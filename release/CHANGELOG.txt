@@ -1,6 +1,6 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
-2.0.0 (unreleased)
+2.0.0-beta (first TRR release)
 - The mod is now called TRR. The settings file is trr.ini and the log trr.log; a 1.x trmod.ini is still read when
   there is no trr.ini.
 - No more installer: the download is a plain zip with tomb1.dll, trr.ini and a README with the three manual

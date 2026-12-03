@@ -2,7 +2,7 @@ TRR  v@VERSION@  -  Tomb Raider Remastered Remastered
 A fan-made gameplay mod for Tomb Raider I-III Remastered (Steam). Changes Tomb Raider I only; II and III
 are not touched.
 
-An in-game menu with 17 gameplay mods you switch on and off while playing: modern over-the-shoulder aiming
+An in-game menu with 18 gameplay mods you switch on and off while playing: modern over-the-shoulder aiming
 with a crosshair, face-forward strafing, auto ledge grab and climb, dash, double / infinite jump, headshots,
 hit feedback, God Mode, Fly Mode and more. No game files are included or overwritten: you rename the game's
 own tomb1.dll so it can be put back at any time.
