@@ -28,17 +28,26 @@ void log(const char* fmt, ...) {
     printf("\n");
     va_end(a);
 }
+// Settings: the first part of the test runs the old-style setup (x10 damage, heads knocked off); g_defaults = true
+// then re-reads everything with the shipped defaults.
+static bool g_defaults = false;
 int cfg_int(const wchar_t* sec, const wchar_t* key, int def) {
-    if (wcscmp(sec, L"hitfx") == 0 && wcscmp(key, L"sound") == 0) return 0;   // keep the test quiet
+    if (!g_defaults && wcscmp(sec, L"headshot") == 0 && wcscmp(key, L"knock_off") == 0) return 1;
     return def;
 }
-void cfg_str(const wchar_t*, const wchar_t*, const wchar_t* def, wchar_t* out, int n) { wcscpy_s(out, n, def); }
+void cfg_str(const wchar_t* sec, const wchar_t* key, const wchar_t* def, wchar_t* out, int n) {
+    if (!g_defaults && wcscmp(sec, L"headshot") == 0 && wcscmp(key, L"damage") == 0) def = L"10";
+    wcscpy_s(out, n, def);
+}
 static double g_kick = 0.0;
 static int g_kicks = 0;
 void camera_kick(double s) { g_kick = s; ++g_kicks; }
-int sfx_add(const int16_t*, int) { return -1; }
-void sfx_play(int) {}
-int16_t* sfx_buffer(int, int* n) { *n = 0; return nullptr; }
+// The hit sounds: sfx_add hands out 101..104 in the order hitfx makes them (hit, kill, headshot, headshot kill).
+static int g_clips = 100;
+static int g_played = 0;
+int sfx_add(const int16_t*, int) { return ++g_clips; }
+void sfx_play(int id) { g_played = id; }
+int16_t* sfx_buffer(int ms, int* n) { *n = ms * kSfxRate / 1000; return new int16_t[*n]; }
 void sfx_mix(int16_t*, int, const float*, double) {}
 static bool g_aim = false;
 bool aim_ray(double o[3], double d[3]) {   // from her shoulder straight along +z at the head's height
@@ -171,18 +180,16 @@ static void enemy(int n, int16_t obj, int16_t hp) {
 }
 static int16_t hp(int n) { return get<int16_t>(item(n), tr1::ITEM_HITPOINTS); }
 static int shoot(int n, int view_hit) {
+    Sleep(95);   // ordinary hits are limited to one sound per 90 ms
+    g_played = 0;
     g_view_hit = view_hit;
     int16_t angles[2] = {0, 0};
     const int r = g_fire_hook(1, item(n), item(0), angles);
     hitfx_mod.post();
     return r;
 }
-// The kind of the last hit, read back from the camera kick it caused (hitfx: kick x 0 / 1.0 / 2.2 / 2.6 / 3.2).
-static int last_impact_kind() {
-    static const double kKick[5] = {0.0, 1.0, 2.2, 2.6, 3.2};
-    for (int k = 1; k <= 4; ++k) if (std::fabs(g_kick - kKick[k]) < 1e-9) return k;
-    return 0;
-}
+// The kind of the last shot (1 hit, 2 kill, 3 headshot, 4 headshot kill), read back from the sound that played.
+static int last_impact_kind() { return g_played ? g_played - 100 : 0; }
 
 int main() {
     g_base = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x500000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
@@ -224,10 +231,10 @@ int main() {
     enemy(1, 27, 50);
     g_kicks = 0;
     check(shoot(1, 2) == 1 && hp(1) == 48, "body hit: the gun's damage only (50 -> 48)");
-    check(g_kicks == 1 && g_kick == 1.0 && hit_marker() == 1 && last_impact_kind() == 1, "hit: kick, white marker");
-    check(shoot(1, -1) == -1 && hp(1) == 48 && g_kicks == 1, "miss: nothing");
+    check(g_kicks == 0 && hit_marker() == 1 && last_impact_kind() == 1, "hit: white marker and a tick, the camera stays still");
+    check(shoot(1, -1) == -1 && hp(1) == 48 && g_kicks == 0 && last_impact_kind() == 0, "miss: nothing");
     check(shoot(1, 6) == 1 && hp(1) == 28, "headshot by the bullet path: x10 (48 -> 46 - 18 = 28)");
-    check(hit_marker() == 3 && last_impact_kind() == 3 && g_kick == 2.6, "headshot: ring marker, harder kick");
+    check(hit_marker() == 3 && last_impact_kind() == 3 && g_kicks == 0, "headshot (pistols): ring marker, its own sound, no kick");
     g_aim = true;
     check(shoot(1, 2) == 1 && hp(1) == 8, "aim mode, crosshair on the head, bullet lower: still a headshot (28 -> 8)");
     g_aim = false;
@@ -308,6 +315,35 @@ int main() {
     headshot_mod.pre();
     check(g_explode_bits.empty() && get<uint32_t>(item(5), tr1::ITEM_MESH_BITS) == 0xFF, "not dead a tick later: head stays on");
 
+    printf("== shotgun: a kill or a headshot kicks the view a little ==\n");
+    put<int16_t>(tr1::lara_info(), tr1::INFO_GUN_TYPE, 4);
+    g_kicks = 0;
+    enemy(1, 27, 50);
+    shoot(1, 2);
+    check(g_kicks == 0, "ordinary hit with the shotgun: no kick");
+    check(shoot(1, 6) == 1 && g_kicks == 1 && g_kick > 0.89 && g_kick < 1.01, "headshot with the shotgun: one small kick");
+    put<int16_t>(tr1::lara_info(), tr1::INFO_GUN_TYPE, 1);
+
+    printf("== the shipped defaults: x3, x1.5 for big enemies, a burst of the game's blood, heads stay on ==\n");
+    g_defaults = true;
+    check(headshot_mod.init() && headshot_mod.on, "headshot init with the defaults");
+    g_explode_bits.clear();
+    enemy(1, 27, 50);
+    int blood0 = g_blood;
+    check(shoot(1, 6) == 1 && hp(1) == 44, "headshot x3: 50 - 2 = 48, then 48 - 2 * 2 = 44");
+    check(g_blood - blood0 == 5, "a burst of 5 blood splats on the head (the game's own DoBloodSplat)");
+    enemy(6, 27, 200);
+    shoot(6, 2);
+    check(hp(6) == 198, "a big enemy (200 hit points): a body hit as usual");
+    check(shoot(6, 6) == 1 && hp(6) == 195, "headshot x1.5 on it: 196 - 1 = 195 (not the x3 of a small one)");
+    enemy(7, 27, 3);
+    blood0 = g_blood;
+    shoot(7, 6);
+    const int burst = g_blood - blood0;   // before pre(): old neck fountains of the knock-off part would add to it
+    headshot_mod.pre();
+    check(hp(7) < 1 && burst == 8 && g_explode_bits.empty(),
+          "a killing headshot: 8 splats, and the head stays on (knock_off is off by default)");
+
     printf("== switched off ==\n");
     headshot_mod.on = false;
     enemy(1, 27, 50);
@@ -316,7 +352,7 @@ int main() {
     hitfx_mod.on = false;
     g_kicks = 0;
     enemy(1, 27, 50);
-    check(shoot(1, 6) == 1 && hp(1) == 30 && g_kicks == 0 && hit_marker() == 0, "Hit Feedback off: headshot damage still, no feedback");
+    check(shoot(1, 6) == 1 && hp(1) == 44 && g_kicks == 0 && hit_marker() == 0, "Hit Feedback off: headshot damage still, no feedback");
 
     printf(g_fail ? "\nRESULT: FAIL (%d)\n" : "\nRESULT: ALL PASS\n", g_fail);
     return g_fail ? 1 : 0;

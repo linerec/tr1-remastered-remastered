@@ -1,4 +1,6 @@
-// Headshots: a shot of Lara's that hits an enemy's head does [headshot] damage times the gun's damage. A headshot
+// Headshots: a shot of Lara's that hits an enemy's head does [headshot] damage times the gun's damage (less for
+// big enemies: damage_big). The head gets an extra burst of the game's own blood effect (DoBloodSplat: drawn,
+// lit and hidden by walls like the blood of any hit). Optionally ([headshot] knock_off=1, off by default) a headshot
 // that kills knocks the head off: it flies away tumbling and trailing blood, bounces, and lies on the floor for a
 // while; blood spurts from the neck for a moment.
 //   * Which mesh is the head: from the bone tree of the enemy's object. Creatures turn their head toward Lara through
@@ -45,10 +47,14 @@ struct Fountain { int16_t idx, obj; int8_t mesh; int ticks; };
 Fountain g_fount[6];
 int g_nfount = 0;
 
-double g_mult = 10.0;
+double g_mult = 3.0;       // damage factor for a headshot ...
+double g_mult_big = 1.5;   // ... and for a big enemy (one that started with g_big_hp or more)
+int g_big_hp = 100;
 double g_assist = 1.3;
-bool g_decap = true;
+bool g_decap = false;
 bool g_blood = true;
+constexpr int kMaxItems = 2048;
+int16_t g_maxhp[kMaxItems];   // the most hit points each item was seen with (its full health, if it was hit early)
 int g_linger = 30 * 30;   // ticks
 uint8_t* g_level = nullptr;
 FxFn g_orig_part = nullptr;
@@ -69,6 +75,7 @@ void level_check() {
     if (lara == g_level) return;
     g_level = lara;
     for (HeadInfo& h : g_head) h = HeadInfo{};
+    for (int16_t& m : g_maxhp) m = 0;
     g_npending = g_nheads = g_nfount = 0;
 }
 
@@ -117,6 +124,26 @@ const HeadInfo& head_of(int16_t obj) {
     return h;
 }
 
+// Yaw (65536 = 360 degrees, 0 = +z) of the line from Lara to the item: blood leaves a head away from her.
+int16_t away_yaw(uint8_t* item) {
+    uint8_t* lara = tr1::lara_item();
+    const double dx = lara ? at<int32_t>(item, tr1::ITEM_POS_X) - at<int32_t>(lara, tr1::ITEM_POS_X) : 0.0;
+    const double dz = lara ? at<int32_t>(item, tr1::ITEM_POS_Z) - at<int32_t>(lara, tr1::ITEM_POS_Z) : 1.0;
+    return static_cast<int16_t>(std::lround(std::atan2(dx, dz) * 32768.0 / kPi));
+}
+
+// The game's own blood, a burst out of the back of the head (a few splats; more for a kill).
+void head_burst(uint8_t* item, const int32_t head[4], bool kill) {
+    const auto blood = reinterpret_cast<BloodFn>(g_base + tr1::RVA_BLOOD_SPLAT);
+    const int16_t room = at<int16_t>(item, tr1::ITEM_ROOM);
+    const int16_t yaw = away_yaw(item);
+    const int n = kill ? 8 : 5;
+    const int j = head[3] / 3 > 8 ? head[3] / 3 : 8;
+    for (int k = 0; k < n; ++k)
+        blood(head[0] + rnd(2 * j + 1) - j, head[1] + rnd(2 * j + 1) - j, head[2] + rnd(2 * j + 1) - j,
+              static_cast<int16_t>(14 + rnd(30)), static_cast<int16_t>(yaw + rnd(0x2400) - 0x1200), room);
+}
+
 // Called in pre(), a tick after the killing headshot (the enemy's own control has run: if it is not dead after
 // all, e.g. Pierre running away, nothing happens).
 void knock_off(const Pending& p) {
@@ -157,7 +184,7 @@ void knock_off(const Pending& p) {
             h.trail = first;
         }
     }
-    if (g_blood) {
+    if (g_blood) {   // a spray of blood where the head was
         const auto blood = reinterpret_cast<BloodFn>(g_base + tr1::RVA_BLOOD_SPLAT);
         const int16_t room = at<int16_t>(it, tr1::ITEM_ROOM);
         for (int k = 0; k < 14; ++k)
@@ -322,15 +349,21 @@ void __fastcall body_part_hook(int16_t fxn) {
 bool headshot_init() {
     if (!cfg_int(L"headshot", L"enabled", 1)) return false;
     wchar_t buf[24];
-    cfg_str(L"headshot", L"damage", L"10", buf, 24);
+    cfg_str(L"headshot", L"damage", L"3", buf, 24);
     g_mult = _wtof(buf);
     if (g_mult < 1.0) g_mult = 1.0;
     if (g_mult > 100.0) g_mult = 100.0;
+    cfg_str(L"headshot", L"damage_big", L"1.5", buf, 24);
+    g_mult_big = _wtof(buf);
+    if (g_mult_big < 1.0) g_mult_big = 1.0;
+    if (g_mult_big > 100.0) g_mult_big = 100.0;
+    g_big_hp = cfg_int(L"headshot", L"big_hp", 100);
+    if (g_big_hp < 2) g_big_hp = 2;
     cfg_str(L"headshot", L"assist", L"1.3", buf, 24);
     g_assist = _wtof(buf);
     if (g_assist < 0.0) g_assist = 0.0;
     if (g_assist > 4.0) g_assist = 4.0;
-    g_decap = cfg_int(L"headshot", L"knock_off", 1) != 0;
+    g_decap = cfg_int(L"headshot", L"knock_off", 0) != 0;
     g_blood = cfg_int(L"headshot", L"blood", 1) != 0;
     int linger = cfg_int(L"headshot", L"linger", 30);
     if (linger < 1) linger = 1;
@@ -352,8 +385,10 @@ bool headshot_init() {
         }
     }
     headshot_mod.on = cfg_int(L"headshot", L"default_on", 1) != 0;
-    log("headshot: x%.1f damage, aim assist x%.2f of the head, knock off %s, blood %s, heads stay %d s, default_on=%d",
-        g_mult, g_assist, g_decap ? "on" : "off", g_blood ? "on" : "off", g_linger / 30, (int)headshot_mod.on);
+    log("headshot: x%.1f damage (x%.1f for enemies of %d+ hit points), aim assist x%.2f of the head, blood %s, "
+        "knock off %s, heads stay %d s, default_on=%d",
+        g_mult, g_mult_big, g_big_hp, g_assist, g_blood ? "on" : "off", g_decap ? "on" : "off", g_linger / 30,
+        (int)headshot_mod.on);
     return true;
 }
 
@@ -361,8 +396,10 @@ bool headshot_init() {
 
 bool headshot_on_hit(int16_t idx, uint8_t* item, int best, const int32_t (*sph)[4], int n, int16_t hp_before,
                      int32_t head[4]) {
-    if (!headshot_mod.on || !item) return false;
+    if (!item) return false;
     level_check();
+    if (idx >= 0 && idx < kMaxItems && hp_before > g_maxhp[idx]) g_maxhp[idx] = hp_before;   // every hit, headshot or not
+    if (!headshot_mod.on) return false;
     const int16_t obj = at<int16_t>(item, tr1::ITEM_OBJECT);
     if (obj < 0 || obj >= kMaxObj || obj == tr1::OBJ_EVIL_LARA) return false;
     const HeadInfo& h = head_of(obj);
@@ -386,11 +423,13 @@ bool headshot_on_hit(int16_t idx, uint8_t* item, int best, const int32_t (*sph)[
     const int hp1 = hp;
     int dealt = hp_before - hp1;
     if (dealt < 1) dealt = 1;
-    int nhp = hp1 - static_cast<int>(dealt * (g_mult - 1.0) + 0.5);
+    const bool big = idx >= 0 && idx < kMaxItems && g_maxhp[idx] >= g_big_hp;
+    int nhp = hp1 - static_cast<int>(dealt * ((big ? g_mult_big : g_mult) - 1.0) + 0.5);
     if (nhp < -16000) nhp = -16000;
     hp = static_cast<int16_t>(nhp);
     if (hp1 > 0 && nhp <= 0) ++*reinterpret_cast<int32_t*>(g_base + tr1::RVA_KILL_STAT);
     for (int k = 0; k < 4; ++k) head[k] = sph[h.mesh][k];
+    if (g_blood) head_burst(item, head, nhp <= 0);
     if (nhp <= 0 && g_decap && g_orig_part && obj != tr1::OBJ_NATLA && g_npending < 8) {
         bool dup = false;
         for (int i = 0; i < g_npending; ++i) dup = dup || g_pending[i].idx == idx;
@@ -399,23 +438,21 @@ bool headshot_on_hit(int16_t idx, uint8_t* item, int best, const int32_t (*sph)[
             p.idx = idx;
             p.obj = obj;
             p.bits = h.bits;
-            uint8_t* lara = tr1::lara_item();
-            const double dx = lara ? at<int32_t>(item, tr1::ITEM_POS_X) - at<int32_t>(lara, tr1::ITEM_POS_X) : 0.0;
-            const double dz = lara ? at<int32_t>(item, tr1::ITEM_POS_Z) - at<int32_t>(lara, tr1::ITEM_POS_Z) : 1.0;
-            p.yaw = static_cast<int16_t>(std::lround(std::atan2(dx, dz) * 32768.0 / kPi));
+            p.yaw = away_yaw(item);
             p.lift = static_cast<int16_t>(sph[h.mesh][3] * 0.8);
             p.wait = 1;
         }
     }
     if (g_logged < 200) {
         ++g_logged;
-        log("headshot: item %d (object %d) hp %d -> %d%s (%s)", idx, obj, hp_before, nhp, nhp <= 0 ? ", killed" : "",
+        log("headshot: item %d (object %d) hp %d -> %d%s%s (%s)", idx, obj, hp_before, nhp, nhp <= 0 ? ", killed" : "",
+            big ? ", big enemy" : "",
             best >= 0 && (h.bits >> best & 1) ? "ray hit the head" : "crosshair on the head");
     }
     return true;
 }
 
-Mod headshot_mod = {"headshot", "Headshots (huge damage; a killing one knocks the head off)", headshot_init, headshot_pre, nullptr,
+Mod headshot_mod = {"headshot", "Headshots (extra damage on the head)", headshot_init, headshot_pre, nullptr,
                     nullptr, false, false};
 
 }  // namespace trmod

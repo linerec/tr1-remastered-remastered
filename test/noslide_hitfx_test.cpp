@@ -147,6 +147,7 @@ int main() {
     uint8_t* info = tr1::lara_info();
     auto flash = [&](int16_t l, int16_t r) { put<int16_t>(info, 0x124, l); put<int16_t>(info, 0x13C, r); };
     flash(0, 0);
+    put<int16_t>(info, tr1::INFO_GUN_TYPE, 1);   // pistols
     hitfx_mod.post();   // first tick: just remembers hit points
     check(hit_marker() == 0 && g_kicks == 0, "nothing on the first tick");
 
@@ -160,36 +161,44 @@ int main() {
     put<int16_t>(item(1), tr1::ITEM_HITPOINTS, 12);
     hitfx_mod.post();
     check(hit_marker() == 1, "hit marker (white)");
-    check(g_kicks == 1 && g_kick > 0.99 && g_kick < 1.01, "camera kick x1");
+    check(g_kicks == 0, "an ordinary hit does not move the camera");
 
     printf("7. A shot that kills it: kill marker\n");
     flash(0, 3);
+    put<int16_t>(info, tr1::INFO_GUN_TYPE, 4);   // shotgun
     put<int16_t>(item(2), tr1::ITEM_HITPOINTS, -2);
     put<int16_t>(item(1), tr1::ITEM_HITPOINTS, 9);
     hitfx_mod.post();
     check(hit_marker() == 2, "kill marker (red) wins over a hit in the same tick (shotgun)");
-    check(g_kicks == 2 && g_kick > 2.1, "a bigger kick, once per tick");
+    check(g_kicks == 1 && g_kick > 0.89 && g_kick < 0.91, "a shotgun kill: one small kick, once per tick");
+
+    printf("7b. A kill with the pistols: marker, but no kick\n");
+    flash(3, 0);
+    put<int16_t>(info, tr1::INFO_GUN_TYPE, 1);
+    put<int16_t>(item(1), tr1::ITEM_HITPOINTS, -1);
+    hitfx_mod.post();
+    check(hit_marker() == 2 && g_kicks == 1, "kill marker, the camera stays still");
 
     printf("8. Firing again at nothing: no feedback; markers fade\n");
     hitfx_mod.post();
-    check(g_kicks == 2, "no new feedback");
-    Sleep(260);
-    check(hit_marker() == 2, "kill marker still up after 260 ms");
-    Sleep(220);
-    check(hit_marker() == 0, "gone after 440 ms");
+    check(g_kicks == 1, "no new feedback");
+    Sleep(180);
+    check(hit_marker() == 2, "kill marker still up after 180 ms (it stays 260)");
+    Sleep(140);
+    check(hit_marker() == 0, "gone after 320 ms");
 
     printf("9. New level (another Lara item): old hit points are forgotten\n");
     put<uint8_t*>(g_base, tr1::RVA_LARA_ITEM_PTR, item(3));
     put<int16_t>(item(3), tr1::ITEM_HITPOINTS, 1000);
     put<int16_t>(item(1), tr1::ITEM_HITPOINTS, 2);
     hitfx_mod.post();
-    check(g_kicks == 2, "no feedback for a drop measured across levels");
+    check(g_kicks == 1, "no feedback for a drop measured across levels");
 
     printf("10. Off: no feedback\n");
     hitfx_mod.on = false;
     put<int16_t>(item(1), tr1::ITEM_HITPOINTS, 1);
     hitfx_mod.post();
-    check(g_kicks == 2 && hit_marker() == 0, "nothing while off");
+    check(g_kicks == 1 && hit_marker() == 0, "nothing while off");
 
     printf("== God Mode: cannot be crushed ==\n");
     put<uint8_t*>(g_base, tr1::RVA_LARA_ITEM_PTR, item(3));

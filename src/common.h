@@ -85,10 +85,9 @@ bool aim_crosshair_wanted();
 bool aim_ray(double origin[3], double dir[3]);
 // menu.cpp: width / height of the game window's client area (16/9 until the window is found). Any thread.
 double game_aspect();
-// hitfx.cpp: one of Lara's shots hit an enemy this tick (kill: it died). Shows the hit marker, plays the hit sound
-// and kicks the camera, when the Hit Feedback mod is on. Game thread.
-void hit_feedback(bool kill);
-// hitfx.cpp: the same by kind: 1 hit, 2 kill, 3 headshot, 4 headshot that killed. Game thread.
+// hitfx.cpp: one of Lara's shots hit an enemy this tick: shows the hit marker, plays the hit sound and (shotgun kill or
+// headshot) kicks the camera, when the Hit Feedback mod is on. Kinds: 1 hit, 2 kill, 3 headshot, 4 headshot that
+// killed. Game thread.
 void hit_feedback_kind(int kind);
 // hitfx.cpp: the hit marker to draw on the crosshair now: 0 none, 1 hit, 2 kill, 3 headshot. Any thread (overlay).
 int hit_marker();
