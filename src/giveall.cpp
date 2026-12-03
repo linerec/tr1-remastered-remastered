@@ -1,7 +1,6 @@
 // Give Everything: a one-shot menu action. Switching it on (Home menu) does, on the next game tick, and then switches
 // itself off again:
-//   1. every gun (pistols, shotgun, magnums, uzis) and plenty of ammo, small and large medipacks, and the super
-//      weapons' ammo (superweapon.cpp: plasma cells, mini-nukes);
+//   1. every gun (pistols, shotgun, magnums, uzis) and plenty of ammo, small and large medipacks;
 //   2. collects every item still lying in this level, wherever it is: weapons, ammo, medipacks, keys, puzzle items,
 //      lead bars and quest pickups. It does what the game's own pickup does (0x38D30): count it in the level stats,
 //      Inv_AddItem, mark the item invisible and take it out of its room's item list. The Scion pieces are left
@@ -21,7 +20,7 @@ using RequestFn = int(__fastcall*)(int);
 using DisplayFn = void(__fastcall*)(int16_t, uint8_t*);
 
 volatile bool g_request = false;
-int g_sg_boxes = 20, g_mag_boxes = 10, g_uzi_boxes = 10, g_medi = 10, g_bigmedi = 10, g_plasma = 10, g_nukes = 3;
+int g_sg_boxes = 20, g_mag_boxes = 10, g_uzi_boxes = 10, g_medi = 10, g_bigmedi = 10;
 bool g_collect = true;
 
 int add(int obj) { return reinterpret_cast<AddItemFn>(g_base + tr1::RVA_INV_ADD_ITEM)(obj); }
@@ -86,14 +85,13 @@ void give_everything() {
     int medi = 0;
     for (int i = 0; i < g_medi; ++i) medi += add(tr1::O_MEDI);
     for (int i = 0; i < g_bigmedi; ++i) medi += add(tr1::O_BIGMEDI);
-    superweapon_give(g_plasma, g_nukes);
     const int level = g_collect ? collect_level() : 0;
     const uint8_t* info = tr1::lara_info();
     log("giveall: %d new gun(s); ammo now shotgun %d, magnums %d, uzis %d (%d boxes as items); %d medipack(s); "
-        "plasma +%d, nukes +%d; %d item(s) collected from this level",
+        "%d item(s) collected from this level",
         guns, *reinterpret_cast<const int32_t*>(info + tr1::INFO_SHOTGUN_AMMO),
         *reinterpret_cast<const int32_t*>(info + tr1::INFO_MAGNUM_AMMO),
-        *reinterpret_cast<const int32_t*>(info + tr1::INFO_UZI_AMMO), boxes, medi, g_plasma, g_nukes, level);
+        *reinterpret_cast<const int32_t*>(info + tr1::INFO_UZI_AMMO), boxes, medi, level);
     beep_async(1500);
 }
 
@@ -126,12 +124,10 @@ bool giveall_init() {
     g_uzi_boxes = clampi(cfg_int(L"giveall", L"uzi_boxes", 10), 0, 200);
     g_medi = clampi(cfg_int(L"giveall", L"medipacks", 10), 0, 100);
     g_bigmedi = clampi(cfg_int(L"giveall", L"large_medipacks", 10), 0, 100);
-    g_plasma = clampi(cfg_int(L"giveall", L"plasma_cells", cfg_int(L"giveall", L"bfg_cells", 10)), 0, 999);   // bfg_cells: before 1.0.1
-    g_nukes = clampi(cfg_int(L"giveall", L"nukes", 3), 0, 999);
     g_collect = cfg_int(L"giveall", L"collect_level_items", 1) != 0;
     giveall_mod.on = false;
-    log("giveall: one-shot action ready (shotgun %d / magnum %d / uzi %d boxes, %d + %d medipacks, plasma %d, nukes %d, "
-        "collect level items %d)", g_sg_boxes, g_mag_boxes, g_uzi_boxes, g_medi, g_bigmedi, g_plasma, g_nukes, (int)g_collect);
+    log("giveall: one-shot action ready (shotgun %d / magnum %d / uzi %d boxes, %d + %d medipacks, "
+        "collect level items %d)", g_sg_boxes, g_mag_boxes, g_uzi_boxes, g_medi, g_bigmedi, (int)g_collect);
     return true;
 }
 

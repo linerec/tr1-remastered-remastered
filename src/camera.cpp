@@ -63,13 +63,6 @@ int g_diag_key = -1;            // what the last "aiming view" log line said (-1
 ULONGLONG g_kick_ms = 0;        // camera_kick(): when, how strong (radians) and which way sideways
 double g_kick_amp = 0.0;
 double g_kick_side = 1.0;
-ULONGLONG g_shake_ms = 0;       // camera_shake(): start, length and strength (radians)
-int g_shake_len = 0;
-double g_shake_amp = 0.0;
-unsigned g_shake_seed = 0x2468ACEu;
-SRWLOCK g_view_lock = SRWLOCK_INIT;   // last_view(): the view handed to the game's LookAt last frame
-double g_view_eye[3] = {0, 0, 0}, g_view_at[3] = {0, 0, 1};
-ULONGLONG g_view_ms = 0;
 ULONGLONG g_diag_ms = 0;
 
 constexpr double kPi = 3.14159265358979323846;
@@ -323,8 +316,8 @@ void transform(int& x, int& y, int& z, int& tx, int& ty, int& tz) {
         g_ray_valid = true;
     }
 
-    // Hit kick (hitfx) and explosion shake (superweapon): the drawn view jolts / trembles, then settles. Only what is
-    // drawn moves; the aim ray and her facing above come from the steady view.
+    // Hit kick (hitfx): the drawn view jolts, then settles. Only what is drawn moves; the aim ray and her facing
+    // above come from the steady view.
     const ULONGLONG now = GetTickCount64();
     const double age = static_cast<double>(now - g_kick_ms);
     double up_off = 0.0, side_off = 0.0;
@@ -332,16 +325,6 @@ void transform(int& x, int& y, int& z, int& tx, int& ty, int& tz) {
         const double k = (1.0 - age / kKickMs) * (1.0 - age / kKickMs);
         up_off += g_kick_amp * k;
         side_off += g_kick_amp * 0.45 * g_kick_side * k;
-    }
-    const double sage = static_cast<double>(now - g_shake_ms);
-    if (g_shake_amp > 0.0 && g_shake_len > 0 && sage < g_shake_len) {
-        const double k = 1.0 - sage / g_shake_len;
-        g_shake_seed = g_shake_seed * 1103515245u + 12345u;
-        const double r1 = ((g_shake_seed >> 16) & 0x7FFF) / 16383.5 - 1.0;
-        g_shake_seed = g_shake_seed * 1103515245u + 12345u;
-        const double r2 = ((g_shake_seed >> 16) & 0x7FFF) / 16383.5 - 1.0;
-        up_off += g_shake_amp * k * r1;
-        side_off += g_shake_amp * k * r2;
     }
     if ((up_off != 0.0 || side_off != 0.0) && rl > 1.0) {
         const double hy = std::sqrt(rx * rx + rz * rz);
@@ -368,12 +351,6 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
             log("camera: access violation while reading game memory; disabling");
         }
     }
-    AcquireSRWLockExclusive(&g_view_lock);
-    g_view_eye[0] = x; g_view_eye[1] = y; g_view_eye[2] = z;
-    g_view_at[0] = tx; g_view_at[1] = ty; g_view_at[2] = tz;
-    g_view_ms = GetTickCount64();
-    ReleaseSRWLockExclusive(&g_view_lock);
-    superweapon_capture();   // her hands, for the super weapon model
     g_orig_lookat(x, y, z, tx, ty, tz, roll);
 }
 
@@ -427,24 +404,6 @@ bool camera_init() {
 }  // namespace
 
 int aim_view_offset() { return g_view_off; }
-void camera_shake(double strength, int ms) {
-    const ULONGLONG now = GetTickCount64();
-    // a stronger shake replaces a weaker one still running
-    const double left = g_shake_len > 0 && now - g_shake_ms < static_cast<ULONGLONG>(g_shake_len)
-                            ? g_shake_amp * (1.0 - static_cast<double>(now - g_shake_ms) / g_shake_len) : 0.0;
-    const double amp = 0.006 * strength;
-    if (amp < left) return;
-    g_shake_ms = now;
-    g_shake_len = ms;
-    g_shake_amp = amp;
-}
-bool last_view(double eye[3], double at[3]) {
-    AcquireSRWLockShared(&g_view_lock);
-    const bool ok = g_view_ms != 0 && GetTickCount64() - g_view_ms < 500;
-    for (int i = 0; i < 3; ++i) { eye[i] = g_view_eye[i]; at[i] = g_view_at[i]; }
-    ReleaseSRWLockShared(&g_view_lock);
-    return ok;
-}
 void camera_kick(double strength) {
     static unsigned seed = 0x1234567u;
     seed = seed * 1103515245u + 12345u;

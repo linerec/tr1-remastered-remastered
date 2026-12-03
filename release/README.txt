@@ -2,9 +2,9 @@ Tomb Raider I Remastered Remastered  v@VERSION@
 A fan-made gameplay mod for Tomb Raider I-III Remastered (Steam). Changes Tomb Raider I only; II and III
 are not touched.
 
-An in-game menu with 18 gameplay mods you switch on and off while playing: modern over-the-shoulder aiming
+An in-game menu with 17 gameplay mods you switch on and off while playing: modern over-the-shoulder aiming
 with a crosshair, face-forward strafing, auto ledge grab and climb, dash, double / infinite jump, headshots,
-hit feedback, super weapons, God Mode, Fly Mode and more. No game files are included or overwritten; the
+hit feedback, God Mode, Fly Mode and more. No game files are included or overwritten; the
 installer only renames the game's own tomb1.dll so it can be put back at any time.
 
 
@@ -49,13 +49,9 @@ ReShade also uses Home by default. If both open, change one of them: in trmod.in
 
 
 THE MODS (default state in brackets)
-- Give Everything now (one shot): every gun with plenty of ammo, medipacks and super-weapon ammo, and every
+- Give Everything now (one shot): every gun with plenty of ammo and medipacks, and every
   item still lying in the level (weapons, ammo, keys, puzzle items...). The Scion pieces stay where they are.
   It switches itself off again; use it once per level.
-- Super Weapons [on]: press B to switch what the shotgun fires: shotgun -> plasma cannon (a slow plasma
-  ball that bursts on the first wall or enemy) -> nuke launcher -> shotgun. They use their own ammo (from Give
-  Everything). A panel at the bottom right shows the choice and the ammo. Careful: the nuke hurts her up close.
-  Works in every level: if she has no shotgun (a new game, Natla's Mines), B gives her one.
 - Fly Mode [off]: swim through the air anywhere.
 - God Mode [off]: infinite health; crushers, boulders and long falls cannot kill her.
 - Infinite Oxygen [off].
@@ -73,8 +69,8 @@ THE MODS (default state in brackets)
 - Modern Camera [off]: closer, over-the-shoulder camera. Turns on aim mode (below).
 - Aim Assist [on]: the game's own lock-on gets a wider cone, longer range, faster arms and a tighter spread.
 - Fireproof [off]: she does not catch fire; flames, lava drops and lava floors do not hurt her.
-- Hit Feedback [on]: a hit flashes on the enemy, a marker flashes on the crosshair (white = hit, red =
-  kill, red with a ring = headshot), a hit sound plays and the view kicks.
+- Hit Feedback [on]: a marker flashes on the crosshair (white = hit, red = kill, red with a ring =
+  headshot), a hit sound plays and the view kicks.
 - Headshots [on]: a hit on an enemy's head does 10x damage; a killing headshot knocks the head off.
   Not for Natla or Lara's double. No blood / no knock-off: [headshot] blood=0 / knock_off=0 in trmod.ini.
 
@@ -101,8 +97,6 @@ TROUBLESHOOTING
 
 KNOWN ISSUES
 - In aim mode, changing direction still plays the game's own stop animations (up to about half a second).
-- Hit flashes, super-weapon models and their effects are drawn over the game picture, so they can show in
-  front of walls.
 
 
 SOURCE CODE

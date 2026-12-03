@@ -1,9 +1,9 @@
 # Tomb Raider I Remastered Remastered
 
 An unofficial fan-made gameplay mod for **Tomb Raider I** in *Tomb Raider I-III Remastered* (Steam): an in-game
-menu (Home) with 18 mods you switch on and off while playing. Modern over-the-shoulder aiming with a crosshair,
-face-forward strafing, auto ledge grab and climb, dash, double / infinite jump, headshots, hit feedback, super
-weapons, God Mode, Fly Mode and more. Tomb Raider II and III are not touched.
+menu (Home) with 17 mods you switch on and off while playing. Modern over-the-shoulder aiming with a crosshair,
+face-forward strafing, auto ledge grab and climb, dash, double / infinite jump, headshots, hit feedback, God Mode,
+Fly Mode and more. Tomb Raider II and III are not touched.
 
 - Download and description: [Nexus Mods](https://www.nexusmods.com/tombraidertrilogyremastered/mods/1147)
 - Requires the Steam version, build 25209630, on Windows 10/11 64-bit.
@@ -21,9 +21,9 @@ mod's DLL (a *proxy*) in its place:
 - It patches one call site in the game code (the per-tick Lara control routine) to go through `pre()` / `post()`
   hooks, plus a few function hooks used by single mods. The addresses come from reverse engineering the original
   DLL; `src/game_tr1.h` lists them.
-- The menu and on-screen effects are drawn on a transparent overlay window above the game.
+- The menu, crosshair and hit marker are drawn on a transparent overlay window above the game.
 - Files it touches, all next to itself in the game's `1\` folder: reads `trmod.ini` (and `ko_glyphs.bin`, if
-  present), writes `trmod.log` and `trmod_state.ini` (super weapon ammo). No network access, no registry writes,
+  present), writes `trmod.log`. No network access, no registry writes,
   no other processes.
 
 `release/files/install.ps1` is what `Install.bat` runs: it finds the game, checks the SHA-256 of the original DLL
@@ -61,7 +61,7 @@ the release notes.
 |---|---|
 | `src/proxy.cpp` | DLL entry, version check, export forwarding, the main hook, config and log |
 | `src/menu.cpp` | the in-game menu and crosshair overlay |
-| `src/<mod>.cpp` | one file per mod (`fly`, `god`, `grab`, `facing`, `camera`, `superweapon`, ...) |
+| `src/<mod>.cpp` | one file per mod (`fly`, `god`, `grab`, `facing`, `camera`, ...) |
 | `src/game_tr1.h` | game addresses and structure offsets |
 | `test/` | offline tests and the pre-flight harness |
 | `release/` | the end-user README, changelog, installer and uninstaller |

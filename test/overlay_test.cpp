@@ -24,8 +24,6 @@ static bool g_test_cross = false;
 bool aim_crosshair_wanted() { return g_test_cross; }
 static int g_test_marker = 0;
 int hit_marker() { return g_test_marker; }
-void fx_overlay_init(HINSTANCE) {}
-void fx_overlay_tick() {}
 }  // namespace trmod
 
 static void pump(DWORD ms) {

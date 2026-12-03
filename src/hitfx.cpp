@@ -1,7 +1,4 @@
 // Hit Feedback: when one of Lara's shots hits an enemy you see it, hear it and feel it, as in current shooters.
-//   * on the enemy itself (effects overlay, fxdraw.cpp): a white-hot flash bursting where the shot hit, spikes, a
-//     ring and sparks, and the whole enemy lighting up for a moment; bigger and orange for a kill; red with blood
-//     mist and "HEADSHOT" for a headshot (headshot.cpp);
 //   * hit marker: four short diagonal ticks around the crosshair (aim mode), white for a hit, red for a kill, red with
 //     a ring for a headshot (menu.cpp draws it through hit_marker());
 //   * hit sound: a punchy synthesized thwack for a hit, a deep boom for a kill, a sharp crack and ring for a
@@ -9,8 +6,8 @@
 //   * kick: the drawn view jolts (camera_kick in camera.cpp; the aim itself does not move).
 // Hits are taken from the game's FireWeapon (hooked): each shot that damages its target, with the mesh its ray hit
 // (seen through a hook on GetSpheres while FireWeapon runs). One sound / marker / kick per tick (a shotgun blast
-// counts once); every pellet that hits gets its own flash. Without the hooks it falls back to comparing the active
-// enemies' hit points after LaraControl while one of her guns is flashing.
+// counts once). Without the hooks it falls back to comparing the active enemies' hit points after LaraControl while
+// one of her guns is flashing.
 #include <cmath>
 #include <cstdlib>
 
@@ -38,7 +35,6 @@ int g_kill_ms = 420;
 double g_kick = 1.0;
 int g_volume = 85;            // percent
 bool g_sound = true;
-bool g_flash = true;
 int g_logged = 0;
 
 // --- the shot hooks ---
@@ -48,12 +44,6 @@ bool g_hooks_tried = false;
 uint8_t* g_fire_target = nullptr;   // while FireWeapon runs
 int g_fire_best = -1;
 int g_tick_kind = 0;                // strongest hit of this tick (from the hook)
-
-// --- impacts for the overlay ---
-SRWLOCK g_imp_lock = SRWLOCK_INIT;
-FxImpact g_imp[12];
-int g_imp_next = 0;
-unsigned g_imp_seed = 0x9E3779B9u;
 
 // --- sound (played through sfx.cpp) ---
 int g_snd[5] = {-1, -1, -1, -1, -1};   // by kind 1..4
@@ -142,40 +132,6 @@ bool fired_now() {
     return *reinterpret_cast<const int16_t*>(info + kLeftFlash) > 0 || *reinterpret_cast<const int16_t*>(info + kRightFlash) > 0;
 }
 
-// The overlay's record of one hit.
-void push_impact(int kind, const int32_t (*sph)[4], int n, int part) {
-    if (!hitfx_mod.on || !g_flash) return;
-    FxImpact im{};
-    im.kind = kind;
-    im.t0 = GetTickCount64();
-    g_imp_seed = g_imp_seed * 1664525u + 1013904223u;
-    im.seed = g_imp_seed;
-    im.nsph = n < 34 ? n : 34;
-    for (int i = 0; i < im.nsph; ++i)
-        for (int k = 0; k < 4; ++k) im.sph[i][k] = static_cast<float>(sph[i][k]);
-    double c[3] = {0, 0, 0}, r = 60.0;
-    if (part >= 0 && part < n) {
-        for (int k = 0; k < 3; ++k) c[k] = sph[part][k];
-        r = sph[part][3];
-    } else if (n > 0) {
-        for (int i = 0; i < n; ++i) for (int k = 0; k < 3; ++k) c[k] += sph[i][k] / n;
-    }
-    if (r < 30.0) r = 30.0;
-    if (r > 220.0) r = 220.0;
-    double eye[3], look[3];
-    if (last_view(eye, look)) {   // on the side of the part that faces the camera
-        const double d[3] = {eye[0] - c[0], eye[1] - c[1], eye[2] - c[2]};
-        const double len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-        if (len > 1.0) for (int k = 0; k < 3; ++k) c[k] += d[k] / len * r * 0.6;
-    }
-    for (int k = 0; k < 3; ++k) im.p[k] = c[k];
-    im.r = r;
-    AcquireSRWLockExclusive(&g_imp_lock);
-    g_imp[g_imp_next] = im;
-    g_imp_next = (g_imp_next + 1) % 12;
-    ReleaseSRWLockExclusive(&g_imp_lock);
-}
-
 int __fastcall spheres_hook(uint8_t* item, int32_t* out, int world) {
     const int n = g_orig_spheres(item, out, world);
     if (g_fire_target && item == g_fire_target && world == 0 && out && n > 0) {
@@ -206,13 +162,6 @@ void on_hit(uint8_t* target, int16_t hp0) {
     const bool kill = *reinterpret_cast<int16_t*>(target + tr1::ITEM_HITPOINTS) <= 0;
     const int kind = hs ? (kill ? 4 : 3) : (kill ? 2 : 1);
     if (kind > g_tick_kind) g_tick_kind = kind;
-    int part = g_fire_best;
-    if (hs) {   // flash on the head sphere
-        part = -1;
-        for (int i = 0; i < n; ++i)
-            if (sph[i][0] == head[0] && sph[i][1] == head[1] && sph[i][2] == head[2]) { part = i; break; }
-    }
-    push_impact(kind, sph, n, part);
     if (g_logged < 60) {
         ++g_logged;
         log("hitfx: %s item %d (%d -> %d), mesh %d", kind == 4 ? "headshot kill" : kind == 3 ? "headshot" : kind == 2 ? "kill" : "hit",
@@ -288,7 +237,6 @@ bool hitfx_init() {
     if (g_volume < 0) g_volume = 0;
     if (g_volume > 100) g_volume = 100;
     g_sound = cfg_int(L"hitfx", L"sound", 1) != 0;
-    g_flash = cfg_int(L"hitfx", L"flash", 1) != 0;
     g_marker_ms = cfg_int(L"hitfx", L"marker_ms", 220);
     if (g_marker_ms < 50) g_marker_ms = 50;
     if (g_marker_ms > 1000) g_marker_ms = 1000;
@@ -301,8 +249,8 @@ bool hitfx_init() {
     if (g_sound && g_volume > 0 && g_snd[1] < 0) sound_init();
     const bool hooked = shot_hooks_install();
     hitfx_mod.on = cfg_int(L"hitfx", L"default_on", 1) != 0;
-    log("hitfx: marker %d ms (kill %d), sound %s (volume %d), flash %s, kick x%.1f, hits from %s, default_on=%d",
-        g_marker_ms, g_kill_ms, g_snd[1] >= 0 ? "on" : "off", g_volume, g_flash ? "on" : "off", g_kick,
+    log("hitfx: marker %d ms (kill %d), sound %s (volume %d), kick x%.1f, hits from %s, default_on=%d",
+        g_marker_ms, g_kill_ms, g_snd[1] >= 0 ? "on" : "off", g_volume, g_kick,
         hooked ? "FireWeapon" : "hit point drops", (int)hitfx_mod.on);
     return true;
 }
@@ -352,18 +300,6 @@ int hit_marker() {
     return 0;
 }
 
-int hitfx_impacts(FxImpact* out, int max) {
-    const ULONGLONG now = GetTickCount64();
-    int n = 0;
-    AcquireSRWLockShared(&g_imp_lock);
-    for (int k = 0; k < 12 && n < max; ++k) {
-        const FxImpact& im = g_imp[(g_imp_next + k) % 12];
-        if (im.kind && now - im.t0 < 1000) out[n++] = im;
-    }
-    ReleaseSRWLockShared(&g_imp_lock);
-    return n;
-}
-
-Mod hitfx_mod = {"hitfx", "Hit Feedback (flash, marker, sound, kick)", hitfx_init, nullptr, hitfx_post, nullptr, false, false};
+Mod hitfx_mod = {"hitfx", "Hit Feedback (marker, sound, kick)", hitfx_init, nullptr, hitfx_post, nullptr, false, false};
 
 }  // namespace trmod

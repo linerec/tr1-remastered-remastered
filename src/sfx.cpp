@@ -1,8 +1,8 @@
-// Sound player for the mods: synthesized 16-bit mono PCM clips played on a few waveOut voices, so a long sound (the
-// nuke's rumble) and short ones (hit ticks) can overlap. Clips are registered with sfx_add() (no device work, fine
+// Sound player for the mods: synthesized 16-bit mono PCM clips played on a few waveOut voices, so a long sound and
+// short ones (hit ticks) can overlap. Clips are registered with sfx_add() (no device work, fine
 // inside Mod::init / DllMain); the voices are opened on the sfx thread the first time something is played, never
 // inside DllMain (waveOutOpen there deadlocks on the loader lock).
-// Also small synthesis helpers (tone, noise) shared by hitfx.cpp and superweapon.cpp.
+// Also small synthesis helpers (tone, noise) shared by hitfx.cpp.
 #include <cmath>
 
 #include "common.h"

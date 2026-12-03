@@ -34,7 +34,6 @@ void cfg_str(const wchar_t* sec, const wchar_t* key, const wchar_t* def, wchar_t
 static bool g_aiming = true;
 bool aim_mode_now() { return g_aiming; }
 double game_aspect() { return 16.0 / 9.0; }
-void superweapon_capture() {}
 static void* g_hook = nullptr;
 static int g_out[7];
 static void __fastcall orig_lookat(int x, int y, int z, int tx, int ty, int tz, int roll) {

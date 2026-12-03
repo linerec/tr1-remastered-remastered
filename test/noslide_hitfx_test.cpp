@@ -34,7 +34,6 @@ void sfx_play(int) {}
 int16_t* sfx_buffer(int, int* n) { *n = 0; return nullptr; }
 void sfx_mix(int16_t*, int, const float*, double) {}
 bool aim_ray(double*, double*) { return false; }
-bool last_view(double*, double*) { return false; }
 static void* g_slide_hook = nullptr;
 static void* g_coll_hook = nullptr;
 static int g_orig_slide_calls = 0;

@@ -342,7 +342,7 @@ void tick(HWND h) {
 
 LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
-        case WM_TIMER: tick(h); cross_tick(); aspect_tick(); fx_overlay_tick(); return 0;
+        case WM_TIMER: tick(h); cross_tick(); aspect_tick(); return 0;
         case WM_PAINT: if (h == g_cross) cross_paint(h); else paint(h); return 0;
         case WM_ERASEBKGND: return 1;
         case WM_NCHITTEST: return HTTRANSPARENT;
@@ -366,7 +366,6 @@ DWORD WINAPI overlay_thread(LPVOID) {
                               kClass, L"TrModCrosshair", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, hi, nullptr);
     if (g_cross) SetLayeredWindowAttributes(g_cross, kCrossKey, 0, LWA_COLORKEY);
     else log("menu: crosshair window failed (%lu)", GetLastError());
-    fx_overlay_init(hi);
     SetTimer(h, 1, 15, nullptr);
     log("menu: overlay thread running");
     MSG msg;

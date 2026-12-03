@@ -3,6 +3,7 @@
 // stubs into fakes here; the hooks are captured from install_entry_hook and called directly.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -46,7 +47,6 @@ bool aim_ray(double o[3], double d[3]) {   // from her shoulder straight along +
     d[0] = 0; d[1] = 0; d[2] = 1;
     return true;
 }
-bool last_view(double*, double*) { return false; }
 using FireFn = int(__fastcall*)(int, uint8_t*, uint8_t*, int16_t*);
 using SpheresFn = int(__fastcall*)(uint8_t*, int32_t*, int);
 using PartFn = void(__fastcall*)(int16_t);
@@ -177,10 +177,11 @@ static int shoot(int n, int view_hit) {
     hitfx_mod.post();
     return r;
 }
+// The kind of the last hit, read back from the camera kick it caused (hitfx: kick x 0 / 1.0 / 2.2 / 2.6 / 3.2).
 static int last_impact_kind() {
-    FxImpact imp[12];
-    const int n = hitfx_impacts(imp, 12);
-    return n > 0 ? imp[n - 1].kind : 0;
+    static const double kKick[5] = {0.0, 1.0, 2.2, 2.6, 3.2};
+    for (int k = 1; k <= 4; ++k) if (std::fabs(g_kick - kKick[k]) < 1e-9) return k;
+    return 0;
 }
 
 int main() {
@@ -223,10 +224,10 @@ int main() {
     enemy(1, 27, 50);
     g_kicks = 0;
     check(shoot(1, 2) == 1 && hp(1) == 48, "body hit: the gun's damage only (50 -> 48)");
-    check(g_kicks == 1 && g_kick == 1.0 && hit_marker() == 1 && last_impact_kind() == 1, "hit: kick, white marker, flash");
+    check(g_kicks == 1 && g_kick == 1.0 && hit_marker() == 1 && last_impact_kind() == 1, "hit: kick, white marker");
     check(shoot(1, -1) == -1 && hp(1) == 48 && g_kicks == 1, "miss: nothing");
     check(shoot(1, 6) == 1 && hp(1) == 28, "headshot by the bullet path: x10 (48 -> 46 - 18 = 28)");
-    check(hit_marker() == 3 && last_impact_kind() == 3 && g_kick == 2.6, "headshot: ring marker, red flash, harder kick");
+    check(hit_marker() == 3 && last_impact_kind() == 3 && g_kick == 2.6, "headshot: ring marker, harder kick");
     g_aim = true;
     check(shoot(1, 2) == 1 && hp(1) == 8, "aim mode, crosshair on the head, bullet lower: still a headshot (28 -> 8)");
     g_aim = false;
@@ -314,10 +315,8 @@ int main() {
     headshot_mod.on = true;
     hitfx_mod.on = false;
     g_kicks = 0;
-    const int imp_before = last_impact_kind();
     enemy(1, 27, 50);
     check(shoot(1, 6) == 1 && hp(1) == 30 && g_kicks == 0 && hit_marker() == 0, "Hit Feedback off: headshot damage still, no feedback");
-    (void)imp_before;
 
     printf(g_fail ? "\nRESULT: FAIL (%d)\n" : "\nRESULT: ALL PASS\n", g_fail);
     return g_fail ? 1 : 0;
