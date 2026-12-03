@@ -116,7 +116,8 @@ try {
     New-Item -ItemType Directory -Force $t | Out-Null
     Copy-Item $orig "$t\tomb1_orig.dll"
     Copy-Item "$root\build\tomb1.dll" "$t\tomb1.dll"
-    Copy-Item "$root\trr.ini" "$t\trr.ini"
+    # knock_off=1 so that the optional flying-heads hook is installed and checked too (it is off in the shipped ini)
+    (Get-Content "$root\trr.ini" -Raw) -replace '(?m)^knock_off=0', 'knock_off=1' | Set-Content "$t\trr.ini" -Encoding ascii
     & "$root\build\harness.exe" $t
     $rc = $LASTEXITCODE
     Write-Host "--- trr.log from harness run ---"
