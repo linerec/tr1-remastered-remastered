@@ -1,0 +1,17 @@
+Tomb Raider I Remastered Remastered - changes
+
+1.0.1
+- The super weapon formerly called "BFG" is now the plasma cannon (menu, panel, log, trmod.ini). Its settings
+  are now plasma_speed / plasma_radius / plasma_cone / plasma_range and [giveall] plasma_cells; the old bfg_*
+  names in an existing trmod.ini and the saved ammo count are still read.
+- Source code is now public (see README).
+
+1.0.0
+- First public release for Tomb Raider I-III Remastered, Steam build 25209630 (Tomb Raider I).
+- In-game menu (Home) with 18 mods: Give Everything, Super Weapons, Fly Mode, God Mode, Infinite Oxygen,
+  Feather Fall, Sure Footing, Auto Grab, Face Forward, Dash, Fast Weapon Draw/Holster, Double Jump,
+  Infinite Jump, Modern Camera with aim mode, Aim Assist, Fireproof, Hit Feedback, Headshots.
+- Aim mode: the upper body and the guns stay locked on the crosshair while she moves in any direction,
+  and her arms no longer swing toward nearby walls.
+- Install.bat / Uninstall.bat with checks of the game file; a clear message instead of a crash when the
+  game's original tomb1.dll is missing.

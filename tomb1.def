@@ -1,0 +1,4 @@
+LIBRARY tomb1
+EXPORTS
+    run
+    patchSaveIfNeeded

@@ -1,0 +1,62 @@
+# Makes the Nexus Mods release zip in dist\ from build\tomb1.dll and release\. Run build.ps1 -Test first,
+# or pass -Build. Nothing in the game folder is touched.
+param([switch]$Build)
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+$product = 'Tomb Raider I Remastered Remastered'
+$zipBase = 'Tomb-Raider-I-Remastered-Remastered'
+if ($Build) { & "$root\build.ps1" -Test }
+
+$ver = [regex]::Match((Get-Content "$root\src\common.h" -Raw), '#define TRMOD_VERSION "([^"]+)"').Groups[1].Value
+if (-not $ver) { throw 'TRMOD_VERSION not found in src\common.h' }
+
+# The DLL must be built from the current sources and carry this version (menu title, UTF-16).
+$dll = "$root\build\tomb1.dll"
+if (-not (Test-Path $dll)) { throw 'build\tomb1.dll is missing: run build.ps1 -Test first' }
+$newest = Get-ChildItem "$root\src" -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if ((Get-Item $dll).LastWriteTime -lt $newest.LastWriteTime) { throw "build\tomb1.dll is older than src\$($newest.Name): rebuild first" }
+$bytes = [IO.File]::ReadAllBytes($dll)
+$title = "TR MODS  v$ver"
+$u0 = [Text.Encoding]::Unicode.GetString($bytes)
+$u1 = [Text.Encoding]::Unicode.GetString($bytes, 1, $bytes.Length - 1)
+if (-not ($u0.Contains($title) -or $u1.Contains($title))) { throw "build\tomb1.dll does not contain '$title': rebuild first" }
+
+$utf8 = New-Object Text.UTF8Encoding $false
+function Write-Text([string]$path, [string]$text) {
+    # CRLF for Notepad and cmd; @VERSION@ stamped in.
+    $t = ($text -replace "`r?`n", "`r`n").Replace('@VERSION@', $ver)
+    [IO.File]::WriteAllText($path, $t, $utf8)
+}
+
+$stage = "$root\dist\stage"
+$folder = "$product $ver"
+$top = "$stage\$folder"
+Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force "$top\files" | Out-Null
+
+Copy-Item $dll "$top\files\tomb1.dll"
+# Release settings: the project defaults without the [korean] section (the Korean tools are not shipped).
+$ini = [regex]::Replace((Get-Content "$root\trmod.ini" -Raw), '(?ms)^\[korean\].*?(?=^\[)', '')
+if ($ini -match '(?m)^\[korean\]') { throw 'could not strip [korean] from trmod.ini' }
+Write-Text "$top\files\trmod.ini" $ini
+foreach ($f in 'README.txt', 'CHANGELOG.txt', 'Install.bat', 'Uninstall.bat') {
+    Write-Text "$top\$f" (Get-Content "$root\release\$f" -Raw)
+}
+foreach ($f in 'install.ps1', 'uninstall.ps1', 'common.ps1') {
+    Write-Text "$top\files\$f" (Get-Content "$root\release\files\$f" -Raw)
+}
+# Scripts must stay ASCII: Windows PowerShell 5.1 reads BOM-less files in the ANSI code page.
+Get-ChildItem $top -Recurse -File -Include *.ps1, *.bat, *.txt, *.ini | ForEach-Object {
+    if ([IO.File]::ReadAllBytes($_.FullName) | Where-Object { $_ -gt 127 } | Select-Object -First 1) { throw "non-ASCII text in $($_.Name)" }
+}
+
+$zip = "$root\dist\$zipBase-$ver.zip"
+Remove-Item $zip -ErrorAction SilentlyContinue
+& "$env:SystemRoot\System32\tar.exe" -a -c -f $zip -C $stage $folder
+if ($LASTEXITCODE -ne 0) { throw "tar failed ($LASTEXITCODE)" }
+
+$sums = foreach ($p in $zip, "$top\files\tomb1.dll") { '{0}  {1}' -f (Get-FileHash $p -Algorithm SHA256).Hash, (Split-Path $p -Leaf) }
+Set-Content "$root\dist\SHA256SUMS.txt" $sums -Encoding ascii
+Write-Host "zip: $zip ($([math]::Round((Get-Item $zip).Length / 1KB)) KB)"
+$sums | ForEach-Object { Write-Host $_ }
+& "$env:SystemRoot\System32\tar.exe" -t -v -f $zip

@@ -1,0 +1,265 @@
+// Memory layout of tomb1.dll (Tomb Raider I Remastered), reverse-engineered.
+// All offsets are RVAs into the build whose file size is EXPECTED_DLL_SIZE
+// (sha256 979990f9a2db7474e2b18f204d748cecb5aae2b72cec5ed05e0a2353683a1687).
+// Every entry below was either verified at runtime (V) or read from decompilation (D).
+#pragma once
+#include "common.h"
+
+namespace tr1 {
+
+constexpr uint64_t EXPECTED_DLL_SIZE = 1204224;
+
+// --- code ---
+constexpr uint32_t RVA_LARA_CONTROL = 0x299D0;  // D: void LaraControl(...)  (function containing water_status state machine)
+constexpr uint32_t RVA_LARA_CALL    = 0x090CE;  // D: the only `call LaraControl` (E8 rel32), inside the per-tick loop 0x8CF0
+
+// --- globals ---
+constexpr uint32_t RVA_LARA_ITEM_PTR = 0x33EA90;  // V: ITEM* lara_item (NULL between levels)
+constexpr uint32_t RVA_LARA_INFO     = 0x33E8E0;  // V: LARA_INFO block
+constexpr uint32_t RVA_ROOMS_PTR     = 0x420D68;  // D: ROOM* rooms   (stride ROOM_SIZE)
+
+// --- input (filled by the exe's poll just before LaraControl each tick) ---
+constexpr uint32_t RVA_INPUT_FLAGS = 0x420A74;  // D: uint32 action bitmask read by Lara's state routines
+constexpr uint32_t RVA_INPUT_AXES  = 0x420CC0;  // D: int16 x2 (movement axes); non-zero => analog movement
+
+constexpr int16_t LARA_MAX_HITPOINTS = 1000;
+constexpr uint32_t IN_JUMP = 0x10;  // V: jump bit in the input flags (bit0 fwd, 2 back, 4 left, 8 right, 0x20 draw)
+
+// --- code ---
+constexpr uint32_t RVA_LARA_GUN = 0x28160;  // V: void LaraGun(void) - advances draw/undraw one frame per call
+
+// --- engine interface table (pointer stored by the exe) and "modern controls" ---
+constexpr uint32_t RVA_IFACE_PTR   = 0x420D70;  // V: uint8_t* table; also holds callbacks (+0x18, +0x60 ...)
+constexpr uint32_t IFACE_FLAGS     = 0x854;     // D: byte, bit 1 (0x02) = modern (analog/camera-relative) controls
+constexpr uint32_t IFACE_SCHEME    = 0x344;     // D: int32, 3 = classic scheme even if the flag above is set
+constexpr uint32_t IN_STEP_LEFT    = 0x400;     // V: STOP state enters STEP_LEFT (22) on this bit
+constexpr uint32_t IN_STEP_RIGHT   = 0x800;     // V: STOP state enters STEP_RIGHT (21) on this bit
+constexpr uint32_t IN_SLOW         = 0x80;      // V: walk modifier
+constexpr uint32_t ITEM_ROT_Y      = 0x66;      // D: int16 yaw, 65536 units = 360 degrees (0 = facing +z, 0x4000 = +x)
+
+// --- camera ---
+constexpr uint32_t RVA_CAMERA_POS_X    = 0x420C40;  // D: int32 camera position x (y +4, z +8)
+constexpr uint32_t RVA_CAMERA_TARGET_X = 0x420C50;  // D: int32 camera look-at x (y +4, z +8)
+// LookAt(x,y,z, tx,ty,tz, roll) builds the final view; every camera mode and the renderer end up here.
+// Entry bytes: 48 89 5C 24 08 | 48 89 74 24 10 | 57 | 48 83 EC 20 (mov [rsp+8],rbx; mov [rsp+10h],rsi; ...)
+constexpr uint32_t RVA_LOOKAT        = 0x74A40;  // V (decompiled + disassembled)
+constexpr uint32_t RVA_CAMERA_TYPE   = 0x420C60;  // D: int32 0=chase 1=fixed 2=look 3=combat 4=cinematic
+constexpr uint32_t RVA_CAMERA_FIXED  = 0x420C6C;  // D: int32, non-zero while a fixed camera is forced
+constexpr uint32_t RVA_MOVE_REF_YAW  = 0x420CC4;  // D: int16 camera yaw the modern controls steer by (lara_as_run: target = atan(axes) + this)
+constexpr uint32_t IN_ACTION_CLASSIC = 0x40;       // D: classic "action" input bit (grab / fire / interact)
+constexpr uint32_t IN_ACTION_MODERN  = 0x2000000;  // D: the action bit Modern Controls read (LaraTestClimb, lara_as_forwardjump, LaraGun)
+constexpr uint32_t IFACE_PAD_SCHEME  = 0x6D0;      // D: int32 interface field; 6 makes the classic code read the modern action bit
+constexpr uint32_t RVA_WEAPON_TABLE  = 0x11C6C0;   // D: WEAPON_INFO[4] (pistols, magnums, uzis, shotgun) in .data, stride 0x30
+constexpr uint32_t WEAPON_STRIDE     = 0x30;
+constexpr uint32_t RVA_GLYPH_TABLE_JA = 0xCF740;   // D,V: CJK glyph table of the Japanese font: 1233 x {code point, 0x1000C, glyph index, 0}, sorted, in .rdata
+constexpr uint32_t GLYPH_TABLE_RECORDS = 1233;     // = glyph cells of TEX\FONT_JA0..2 (441 + 441 + 351); cell = index % 441 in atlas index / 441, 21 columns
+constexpr int      WEAPON_COUNT      = 4;
+// WEAPON_INFO: int16 lock[4] (yaw min,max, pitch min,max) | left arm[4] | right arm[4] | int16 aim_speed, accuracy |
+//              int32 gun_height, damage, target_dist | int16 recoil, flash, sample.   Angles: 182 units per degree.
+constexpr uint32_t WI_LOCK = 0x00, WI_AIM_SPEED = 0x18, WI_ACCURACY = 0x1A, WI_DAMAGE = 0x20, WI_TARGET_DIST = 0x24, WI_SAMPLE = 0x2C;
+constexpr uint32_t ITEM_POS_X        = 0x58;      // V: int32 world position (x, y, z at +0x58/+0x5C/+0x60)
+constexpr uint32_t ITEM_POS_Z        = 0x60;
+constexpr uint32_t ITEM_POS_Y        = 0x5C;      // V: int32 world y of her feet (engine Y grows downward)
+
+// --- floor probes: the engine's own collision lookups (game thread only, e.g. from Mod::pre) ---
+constexpr uint32_t RVA_GET_FLOOR     = 0x9A20;    // D: FLOOR* GetFloor(int x, int y, int z, uint16_t* room_in_out); follows portals
+constexpr uint32_t RVA_GET_HEIGHT    = 0x9E30;    // D: int GetHeight(FLOOR*, int x, int y, int z): floor y there, NO_HEIGHT for a wall
+constexpr int      NO_HEIGHT         = -0x7F00;
+constexpr uint32_t RVA_HEIGHT_TYPE   = 0x120D04;  // D: int height_type, written by GetHeight (save/restore around a probe)
+constexpr uint32_t RVA_TRIGGER_INDEX = 0x420A58;  // D: uint16_t* trigger_index, written by GetHeight (save/restore around a probe)
+constexpr uint32_t RVA_MOVE_ANGLE    = 0x33E9DE;  // D: int16 move_angle: the direction AnimateLara moves her (lara_col_* set it)
+
+// --- fire, lava, falling (fireproof.cpp, featherfall.cpp) ---
+constexpr uint32_t RVA_LAVA_BURN       = 0x48120;  // D: LavaBurn(): lava floor (trigger code 0xA100) / lava wedge (0x48640): hp = -1, 10 flames on her; prologue 48 89 4C 24 08 | 53
+constexpr uint32_t RVA_FLAME_CONTROL   = 0x47B60;  // D: void(int16 fx): effect object 0xB2; counter < 0 = stuck to Lara (damage each tick), 0 = emitter flame (near: damage, very close: sets her alight); water_status 3 = cannot burn; prologue 40 55 56 57 48 83 EC 30
+constexpr uint32_t RVA_LAVA_FX_CONTROL = 0x48470;  // D: void(int16 fx): lava emitter particle (object 0xB0), damages her on contact; prologue 48 89 5C 24 10
+constexpr uint32_t RVA_DAMAGE_LARA     = 0x5AEF0;  // D: int(dmg, dmg_alt, time, flag, src): every hit on Lara; dmg < 0 kills; sets ITEM_FLAGS 0x10 (hit)
+constexpr uint32_t RVA_LANDED_BAD      = 0x26800;  // D: landing damage: none while fall_speed <= 140 (0x8C), death above 154; FAST_FALL above 133
+constexpr uint32_t RVA_EFFECTS_PTR     = 0x41AB68; // D: FX* effects, stride 0x44: object +0x2A, counter +0x36
+constexpr uint32_t INFO_FLAGS_3C       = 0x3C;     // D: uint16 LARA_INFO+0x3C (0x33E91C): 0x10 burning, 0x2000/0x4000 modern-control locks
+
+// --- camera, line of sight, targeting (camera.cpp, aimfire.cpp) ---
+constexpr uint32_t RVA_CAMERA_ROOM     = 0x420C4C; // D: int16 room of the camera position (GAME_VECTOR {x,y,z,room} at 0x420C40)
+constexpr uint32_t RVA_GET_CEILING     = 0xAD00;   // D: int GetCeiling(FLOOR*, x, y, z); no globals written
+constexpr uint32_t RVA_FOV_TAN         = 0x314B48; // D: float tan(vertical FOV / 2), set by AlterFOV 0x6F910 (80 deg across at 4:3 = 0.629)
+constexpr uint32_t RVA_XLOS            = 0x59BF0;  // D: int xLOS(GAME_VECTOR* from, GAME_VECTOR* to): 1 clear; clips `to` to the hit
+constexpr uint32_t RVA_ZLOS            = 0x59830;  // D: int zLOS(...), same
+constexpr uint32_t RVA_CLIP_TARGET     = 0x59FB0;  // D: int ClipTarget(from, to): clips `to` to floor/ceiling; 0 = blocked
+constexpr uint32_t RVA_TARGET_POS      = 0x290D0;  // D: void GetTargetPosition(ITEM*, GAME_VECTOR* out): centre of its bounds
+constexpr uint32_t RVA_VECTOR_ANGLES   = 0x74B00;  // D: void phd_GetVectorAngles(dx, dy, dz, int16 out[2] = {yaw, pitch})
+constexpr uint32_t RVA_TARGET_INFO     = 0x289B0;  // D: void LaraTargetInfo(int16* winfo): target_angles + arm locks (LOS, lock angles); prologue 40 55 41 55 48 8B EC
+constexpr uint32_t RVA_GET_NEW_TARGET  = 0x28BE0;  // D: void LaraGetNewTarget(int16* winfo): active enemy with the smallest yaw offset inside the lock angles, then TargetInfo; prologue 48 89 4C 24 08
+constexpr uint32_t RVA_ITEMS_PTR       = 0x420D78; // D: ITEM* items, stride 0xE50
+constexpr uint32_t ITEM_STRIDE         = 0xE50;
+constexpr uint32_t ITEM_NEXT_ACTIVE    = 0x20;     // D: int16 next item in the active list (-1 = end)
+constexpr uint32_t ITEM_ROT_X          = 0x64;     // D: int16 pitch
+constexpr uint32_t RVA_NEXT_ITEM_ACTIVE = 0x3EF3B0; // D: int16 head of the active item list
+constexpr uint32_t INFO_TARGET         = 0xF0;     // D: ITEM* lara.target (the only item a shot is tested against)
+constexpr uint32_t INFO_TARGET_ANGLES  = 0xF8;     // D: int16[2] yaw, pitch relative to her (the arms turn toward these while locked)
+constexpr uint32_t INFO_LEFT_ARM_LOCK  = 0x11C;    // D: int16 left LARA_ARM lock (+0xC in the arm)
+constexpr uint32_t INFO_RIGHT_ARM_LOCK = 0x134;    // D: int16 right LARA_ARM lock
+constexpr int      GUN_HEIGHT          = 650;      // D: TargetInfo/GetNewTarget aim from her y - 0x28A
+// Shooting (FireWeapon 0x29440): ray from her position (y - weapon gun height) along (yaw + right arm yaw, right arm
+// pitch) plus a random spread (WI_ACCURACY), tested against lara.target's spheres only; a miss ricochets.
+// Pistols 0x27970 / shotgun 0x26990 each tick: action held ? TargetInfo (then GetNewTarget if no target)
+// : (target = NULL, GetNewTarget); then AimWeapon 0x29240 turns each arm toward target_angles (lock) or 0 at
+// WI_AIM_SPEED; then the animate/fire routine.
+
+// --- drawing Lara ---
+// DrawLara (objects[0].draw_routine, stored at 0x420DD0) builds the item matrix from ITEM_ROT_Y, then the bone chain
+// 0x11060 / 0x11B30 (interpolated): hips from the anim frame, legs below them, torso = anim frame + RotYXZ(torso y,x,z),
+// head below the torso. Arms: unarmed and shotgun hang off the torso; pistols, magnums and uzis (gun_status 2..4) copy
+// the ITEM matrix rotation and add RotYXZ(arm y,x,z), so their aim does not follow the hips or the torso.
+constexpr uint32_t RVA_DRAW_LARA     = 0x137D0;   // D: void DrawLara(ITEM*); prologue 40 53 | 48 83 EC 40 | 8B 05 (rip-relative)
+constexpr uint32_t INFO_GUN_TYPE     = 0x04;      // D: int16 0=none 1=pistols 2=magnums 3=uzis 4=shotgun (the arm switch in the bone chain)
+constexpr uint32_t INFO_TORSO_Y_ROT  = 0x106;     // D: int16 torso yaw on top of the hips (photo mode saves it; head yaw is +0x100)
+constexpr uint32_t INFO_LEFT_ARM_Y   = 0x11E;     // D: int16; LARA_ARM (0x18 bytes) at +0x110: frame_base, frame +8, lock +0xA, y +0xE, x +0x10, z +0x12, flash +0x14
+constexpr uint32_t INFO_RIGHT_ARM_Y  = 0x136;     // D: int16; right LARA_ARM at +0x128
+
+// --- animation table: entries are 0x28 bytes; the int16 at +0x14 is the anim's first frame number ---
+constexpr uint32_t RVA_ANIMS_PTR    = 0x420D80;  // D
+constexpr uint32_t ANIM_STRIDE      = 0x28;
+constexpr uint32_t ANIM_FIRST_FRAME = 0x14;
+constexpr int16_t  ANIM_FALL_FORWARD = 34;       // V: pose the engine itself uses when Lara drops out of water
+constexpr int16_t  ANIM_STOP        = 11;        // D: standing still; the engine sets it with state 2/2, speed 0 (e.g. 0x24510)
+
+// --- sliding (no-slide mod) ---
+// TestLaraSlide(item, coll) 0x266A0 (D): when |coll tilt x| or |tilt z| >= 3 it applies the collision shift, starts
+// the slide (state 24, anim 70) or slide back (state 32, anim 104) and returns 1; else returns 0 and the caller
+// shifts her and puts her on the floor. Called by col_stop 0x23A50 and the other ground collision routines.
+// Prologue 40 53 / 44 0F BE 9A 88 00 00 00 (push rbx; movsx r11d, byte [rdx+0x88]).
+constexpr uint32_t RVA_TEST_SLIDE   = 0x266A0;
+
+// --- inventory, pickups, rooms (give-all mod), D ---
+// Inv_AddItem(object id) 0x1F7D0: returns 1 when added. Nothing happens unless the item's object or its inventory
+// option is loaded in this level. Guns also turn carried ammo items into ammo; ammo adds to LARA_INFO counters when
+// the gun is owned (shotgun +12, magnums +50, uzis +100), else one more ammo item in the ring.
+constexpr uint32_t RVA_INV_ADD_ITEM   = 0x1F7D0;
+constexpr uint32_t RVA_INV_REQUEST    = 0x1FED0;  // int Inv_RequestItem(object id): how many she carries
+constexpr uint32_t RVA_DISPLAY_PICKUP = 0x54730;  // void AddDisplayPickup(int16 object id, ITEM*): the pickup sprite
+constexpr uint32_t RVA_PICKUP_STAT    = 0x4F4BE6; // uint8 pickups found this level (incremented on each pickup)
+constexpr uint32_t RVA_ROOM_COUNT     = 0x420C30; // int16
+constexpr uint32_t ROOM_STRIDE        = 0xA8;
+constexpr uint32_t ROOM_ITEM_LIST     = 0x60;     // int16 first item in the room (chained through ITEM_NEXT_ITEM)
+constexpr uint32_t ITEM_OBJECT        = 0x10;     // int16 object id
+constexpr uint32_t ITEM_NEXT_ITEM     = 0x1E;     // int16 next item in the room
+constexpr uint16_t ITEM_STATUS_MASK   = 0x06;     // status bits of ITEM_FLAGS; 0x06 = invisible (picked up / hidden)
+constexpr uint16_t ITEM_HIT_STATUS    = 0x10;
+constexpr uint32_t INFO_MAGNUM_AMMO   = 0x148;    // int32
+constexpr uint32_t INFO_UZI_AMMO      = 0x150;    // int32
+constexpr uint32_t INFO_SHOTGUN_AMMO  = 0x158;    // int32 (a box adds 12)
+constexpr uint32_t INFO_REQUEST_GUN   = 0x06;     // int16 request_gun_type: the gun to switch to
+constexpr uint32_t INFO_RIGHT_FLASH   = 0x13C;    // int16 right arm flash_gun (set in the tick a shot is fired)
+// --- Shooting, headshots (D, 2026-11-30) ---
+// FireWeapon(int weapon 1..4, ITEM* target, ITEM* src, int16* angles) 0x29440: one shot of Lara's. Ray from her
+// position (y - gun height) along angles + random spread; GetSpheres(target, list, 0) in that ray's view space; the
+// hit mesh is the sphere the ray enters first (|x|,|y| < r, x^2 + y^2 <= r^2, z > r; smallest z - r). On a hit it
+// applies the damage inline (hp -= weapon damage, hit flag 0x10, blood, kill stat +1, pain sound) and returns 1;
+// -1 = miss (ricochet), 0 = out of ammo. Prologue 40 55 53 57 41 54 (push rbp, rbx, rdi, r12).
+constexpr uint32_t RVA_FIRE_WEAPON   = 0x29440;
+// int GetSpheres(ITEM*, int32 out[][4] {x, y, z, radius}, int world) 0x43E60: one sphere per mesh of the item's
+// object (mesh_bits ignored); world 0 = view space of the current matrix, 1 = world. Prologue 40 56 41 57 48 83 EC 68.
+constexpr uint32_t RVA_GET_SPHERES   = 0x43E60;
+// void ControlBodyPart(int16 fx) 0x4DAD0: a body part thrown off by ExplodingDeath (object OBJ_BODY_PART): flies
+// along its y_rot, gravity 6, bounces off ceilings, hurts Lara on contact when counter > 0, is removed when it
+// reaches the floor. Prologue 48 89 5C 24 10.
+constexpr uint32_t RVA_BODY_PART_CONTROL = 0x4DAD0;
+constexpr uint32_t RVA_BLOOD_SPLAT   = 0x13D80;   // int16 DoBloodSplat(x, y, z, int16 speed, int16 dir, int16 room)
+constexpr uint32_t RVA_KILL_EFFECT   = 0x20E00;   // void KillEffect(int16 fx)
+constexpr uint32_t RVA_EFFECT_ROOM   = 0x20F80;   // void EffectNewRoom(int16 fx, int16 room)
+constexpr uint32_t RVA_FX_FREE       = 0x3EF3AC;  // int16 first free effect: CreateEffect 0x20D80 takes it (next free at FX_NEXT)
+constexpr uint32_t RVA_KILL_STAT     = 0x4F4BDC;  // int32 enemies killed (FireWeapon: +1 when its damage kills)
+constexpr uint32_t RVA_BONES_PTR     = 0x41D0A0;  // int32* bones: from OBJECT_BONE_INDEX, 4 ints per mesh 1..n-1:
+                                                  // flags (1 pop, 2 push, 8/4/0x10 turned by the creature's head
+                                                  // angles: y/x/z), then x, y, z offset from the parent
+constexpr uint32_t OBJECT_NMESHES    = 0x00;      // int16
+constexpr uint32_t OBJECT_BONE_INDEX = 0x04;      // int32
+constexpr uint32_t ITEM_MESH_BITS    = 0x0C;      // uint32: meshes still drawn (ExplodingDeath clears the thrown ones)
+// FX (stride 0x44 from RVA_EFFECTS_PTR): pos int32 x/y/z +0/+4/+8, int16 rot x/y/z +0xC/+0xE/+0x10 (y = also the
+// travel direction of a body part), room +0x28, object +0x2A, next +0x2C, speed +0x30, fall speed +0x32, frame /
+// mesh index +0x34, counter (body part: damage) +0x36, object it came from +0x3C.
+constexpr uint32_t FX_STRIDE = 0x44, FX_X = 0x00, FX_Y = 0x04, FX_Z = 0x08, FX_ROT_X = 0x0C, FX_ROT_Y = 0x0E,
+                   FX_ROT_Z = 0x10, FX_ROOM = 0x28, FX_OBJECT = 0x2A, FX_NEXT = 0x2C, FX_SPEED = 0x30,
+                   FX_FALL_SPEED = 0x32, FX_FRAME = 0x34, FX_COUNTER = 0x36;
+constexpr int16_t OBJ_BODY_PART = 0xA8;
+constexpr int16_t OBJ_EVIL_LARA = 6, OBJ_NATLA = 33;
+using GetFloorFnT   = void*(__fastcall*)(int, int, int, int16_t*);
+using GetHeightFnT  = int(__fastcall*)(void*, int, int, int);
+
+// Objects table (D): OBJECT_INFO stride 0x900 from 0x420DA0; uint16 flags at +0x56: bit 0 loaded, bit 1 intelligent.
+constexpr uint32_t RVA_OBJECTS        = 0x420DA0;
+constexpr uint32_t OBJECT_STRIDE      = 0x900;
+constexpr uint32_t OBJECT_FLAGS       = 0x56;
+// ExplodingDeath(item number, mesh bits, damage) 0x4D640: the creature's meshes fly apart as body parts (fx object
+// 0xA8) and their bits leave item->mesh_bits; true once every mesh is gone. Creatures call it when blown up.
+constexpr uint32_t RVA_EXPLODING_DEATH = 0x4D640;
+// Joint matrices (D): DrawLara (0x11060 / 0x11B30 from 0x135A0) stores every drawn joint's 3x4 matrix in the item:
+// int32[12] at +0x820 + joint * 0x30, rotation rows in 1/16384, translation (<< 14) relative to the item position,
+// world axes. GetLaraJointAbsPosition 0x55160 reads them (the gun flash uses joint 10 = right hand, 13 = left hand).
+constexpr uint32_t ITEM_JOINT_MATRICES = 0x820;
+constexpr uint32_t JOINT_STRIDE        = 0x30;
+constexpr int      JOINT_HAND_R = 10, JOINT_HAND_L = 13;
+// Lara's mesh pointers (D): LARA_INFO + 0x68, int16* [15]; the guns swap the hand meshes (shotgun draw 0x28160 puts
+// object 2's hands in, holstering puts object 0's bare hands back). meshes: int16** at 0x420A68, an object's first
+// mesh is meshes[OBJECT.mesh_index (int16 at +0x02)].
+constexpr uint32_t INFO_MESH_PTRS      = 0x68;
+constexpr uint32_t RVA_MESHES_PTR      = 0x420A68;
+constexpr uint32_t OBJECT_MESH_INDEX   = 0x02;
+constexpr int16_t  OBJ_LARA = 0, OBJ_LARA_SHOTGUN = 2;
+enum ObjectId : int16_t {
+    O_PISTOLS = 0x54, O_SHOTGUN = 0x55, O_MAGNUMS = 0x56, O_UZIS = 0x57, O_PISTOL_AMMO = 0x58, O_SG_AMMO = 0x59,
+    O_MAG_AMMO = 0x5A, O_UZI_AMMO = 0x5B, O_MEDI = 0x5D, O_BIGMEDI = 0x5E, O_PUZZLE1 = 0x6E, O_PUZZLE4 = 0x71,
+    O_LEADBAR = 0x7E, O_KEY1 = 0x81, O_KEY4 = 0x84, O_PICKUP1 = 0x8D, O_PICKUP2 = 0x8E, O_SCION1 = 0x8F, O_SCION4 = 0x92
+};
+// GetCollisionInfo(coll, x, y, z, room, obj_height) 0x6890 (D): fills coll (floor/ceiling around her). The flags
+// word at coll+0x8C is set by each col_* just before: bit 0 slopes_are_walls, bit 2 slopes_are_pits (steep slopes
+// ahead count as a wall / a drop), bit 1 lava_is_pit. Prologue 40 53 55 56 57 (pushes).
+constexpr uint32_t RVA_COLL_INFO    = 0x6890;
+constexpr uint32_t COLL_TILT_X      = 0x88;      // int8
+constexpr uint32_t COLL_TILT_Z      = 0x89;      // int8
+constexpr uint32_t COLL_FLAGS       = 0x8C;      // uint16
+constexpr uint16_t COLL_SLOPES_ARE_WALLS = 0x1;
+constexpr uint16_t COLL_SLOPES_ARE_PITS  = 0x4;
+
+// --- Lara anim states (current/goal) ---
+enum State : int16_t {
+    ST_WALK = 0, ST_RUN = 1, ST_STOP = 2, ST_FORWARD_JUMP = 3, ST_FAST_FALL = 9, ST_HANG = 10, ST_REACH = 11, ST_COMPRESS = 15, ST_HANG_UP = 19, ST_BACK_JUMP = 25, ST_RIGHT_JUMP = 26,
+    ST_LEFT_JUMP = 27, ST_UP_JUMP = 28, ST_FALL_BACK = 29, ST_STEP_RIGHT = 21, ST_STEP_LEFT = 22,
+    ST_FAST_BACK = 5, ST_TURN_RIGHT = 6, ST_TURN_LEFT = 7, ST_BACK = 16, ST_SLIDE = 24, ST_SLIDE_BACK = 32
+};
+// Classic-input behaviour of those states (axes zero; as_* table 0xC79C0, D):
+//   STOP 0x219E0: 0x400 -> STEP_LEFT, 0x800 -> STEP_RIGHT, 0x4/0x8 -> TURN, jump -> COMPRESS, 0x1 -> RUN (WALK with 0x80),
+//                 0x2 -> FAST_BACK (hop) or BACK with 0x80. Armed + Modern Controls it first turns her toward
+//                 RVA_MOVE_REF_YAW + atan(axes) (0x77E10, sets 0x4/0x8 when more than 1 degree off).
+//   BACK 0x227F0 stays while (input & 0x82) == 0x82; STEP_RIGHT 0x22930 / STEP_LEFT 0x229D0 stay while 0x800 / 0x400.
+//   COMPRESS 0x225C0 (armed + modern: 0x77FF0): 0x1 forward jump, 0x4 left jump (27), 0x8 right jump (26), 0x2 back
+//                 jump (25), each relative to her yaw (the modern one compares her yaw with RVA_MOVE_REF_YAW).
+// Armed check of the modern code: 0x76EE0 = gun_status 2 (drawing) or 4 (ready).
+
+// --- ITEM (lara_item) field offsets ---
+constexpr uint32_t ITEM_STATE      = 0x12;  // V: int16 current anim state (2=stop 13=tread 17=swim ...)
+constexpr uint32_t ITEM_GOAL       = 0x14;  // V: int16 goal anim state
+constexpr uint32_t ITEM_ANIM       = 0x18;  // V: int16 animation number
+constexpr uint32_t ITEM_FRAME      = 0x1A;  // V: int16 frame number
+constexpr uint32_t ITEM_ROOM       = 0x1C;  // D: int16 room number
+constexpr uint32_t ITEM_SPEED      = 0x22;  // V: int16 forward speed, units/tick (run tops out at 47)
+constexpr uint32_t ITEM_FALL_SPEED = 0x24;  // V: int16 vertical speed; jump launch = -104, +6/tick gravity
+constexpr uint32_t ITEM_HITPOINTS  = 0x26;  // D: int16, <1 means dead
+constexpr uint32_t ITEM_FLAGS      = 0x1E4; // V: uint16, bit 3 (0x08) set while airborne (gravity on)
+constexpr uint16_t ITEM_AIRBORNE   = 0x08;
+
+// --- LARA_INFO field offsets ---
+constexpr uint32_t INFO_GUN_STATUS   = 0x02;  // V: int16 0=armless 1=hands busy (hanging, climbing) 2=drawing 3=holstering 4=ready
+constexpr uint32_t INFO_WATER_STATUS = 0x0C;  // V: int16 0=above water 1=underwater 2=surface
+constexpr uint32_t INFO_AIR          = 0x16;  // V: int16 oxygen, max 0x708 (1800) or 0xA8C
+
+// --- ROOM ---
+constexpr uint32_t ROOM_SIZE        = 0xA8;
+constexpr uint32_t ROOM_FLAGS       = 0x66;   // D: uint16, bit0 = underwater room
+constexpr int      MAX_ROOMS_SANITY = 4096;
+
+inline uint8_t* lara_item() { return *reinterpret_cast<uint8_t**>(trmod::g_base + RVA_LARA_ITEM_PTR); }
+inline uint8_t* lara_info() { return trmod::g_base + RVA_LARA_INFO; }
+inline uint8_t* rooms()     { return *reinterpret_cast<uint8_t**>(trmod::g_base + RVA_ROOMS_PTR); }
+
+}  // namespace tr1

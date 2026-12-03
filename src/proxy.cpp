@@ -1,0 +1,364 @@
+// Proxy for tomb1.dll (Tomb Raider I Remastered game logic).
+//
+// tomb123.exe loads "1\tomb1.dll" and calls its two exports, `run` and `patchSaveIfNeeded`.
+// We ship as tomb1.dll, forward both exports to the renamed original (tomb1_orig.dll, see
+// tomb1.def), and from DllMain patch the single `call LaraControl` in the game's per-tick
+// loop so it goes through our hook. No hooking library is needed: the patched call is a
+// plain E8 rel32, redirected via a tiny trampoline allocated within +-2GB of the call site.
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cwchar>
+#include <cwctype>
+#include <share.h>
+
+#include "common.h"
+#include "game_tr1.h"
+
+// Targets of the exported stubs in stubs.asm (jmp [g_fwd_*]). Until the original DLL is found they point
+// at missing_original(), so a broken install shows a message instead of jumping to address 0.
+extern "C" {
+static void missing_original() {
+    MessageBoxW(nullptr,
+                L"Tomb Raider I Remastered Remastered (mod): the game's original tomb1.dll was not found as "
+                L"tomb1_orig.dll in the game's \"1\" folder, so Tomb Raider I cannot start.\n\n"
+                L"Fix: run Uninstall.bat from the mod download, or let Steam restore the game "
+                L"(Library > right-click the game > Properties > Installed Files > Verify integrity), "
+                L"then run Install.bat again.",
+                L"Tomb Raider I Remastered Remastered", MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+    ExitProcess(1);
+}
+void* g_fwd_run = reinterpret_cast<void*>(&missing_original);
+void* g_fwd_patch = reinterpret_cast<void*>(&missing_original);
+}
+
+namespace trmod {
+
+uint8_t* g_base = nullptr;
+
+namespace {
+
+FILE* g_log = nullptr;
+wchar_t g_dir[MAX_PATH];
+wchar_t g_ini[MAX_PATH];
+
+// post() runs in reverse order, so mods that spend extra Lara steps (dash, weapon) are listed after
+// the ones that must wrap them (fly restores its room flag, god/air heal, facing restores her yaw) - those then run later.
+// featherfall sits early so its post() clamps the fall speed after the extra steps of dash/weapon; infjump comes after
+// facing so its pre() can redirect the air direction facing set up for the tick.
+Mod* const k_mods[] = {&autopilot_mod, &kofont_mod, &giveall_mod, &superweapon_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod, &noslide_mod, &grab_mod, &facing_mod,
+                       &dash_mod, &weapon_mod, &jump_mod, &infjump_mod, &camera_mod, &aim_mod, &fireproof_mod,
+                       &aimfire_mod, &hitfx_mod, &headshot_mod};
+constexpr int k_mod_count = sizeof(k_mods) / sizeof(k_mods[0]);
+
+using LaraControlFn = void(__fastcall*)(uintptr_t);
+LaraControlFn g_orig_lara_control = nullptr;
+
+uintptr_t g_hook_arg = 0;
+bool g_snap_valid = false;
+uint32_t g_snap_flags = 0;
+int16_t g_snap_axes[2] = {0, 0};
+
+bool snapshot_input() {
+    __try {
+        g_snap_flags = *reinterpret_cast<uint32_t*>(g_base + tr1::RVA_INPUT_FLAGS);
+        auto* ax = reinterpret_cast<int16_t*>(g_base + tr1::RVA_INPUT_AXES);
+        g_snap_axes[0] = ax[0];
+        g_snap_axes[1] = ax[1];
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void restore_input() {
+    __try {
+        *reinterpret_cast<uint32_t*>(g_base + tr1::RVA_INPUT_FLAGS) = g_snap_flags;
+        auto* ax = reinterpret_cast<int16_t*>(g_base + tr1::RVA_INPUT_AXES);
+        ax[0] = g_snap_axes[0];
+        ax[1] = g_snap_axes[1];
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_snap_valid = false;
+    }
+}
+
+uint32_t g_raw_flags = 0;   // this tick's input before any Mod::pre() (raw_input_flags)
+int16_t g_raw_axes[2] = {0, 0};
+
+void __fastcall lara_control_hook(uintptr_t arg) {
+    menu_suppress_game_input();  // no-op unless the menu is open
+    if (snapshot_input()) {
+        g_raw_flags = g_snap_flags;
+        g_raw_axes[0] = g_snap_axes[0];
+        g_raw_axes[1] = g_snap_axes[1];
+    }
+    for (int i = 0; i < k_mod_count; ++i)
+        if (k_mods[i]->available && k_mods[i]->pre) k_mods[i]->pre();
+    g_hook_arg = arg;
+    g_snap_valid = snapshot_input();
+    g_orig_lara_control(arg);
+    for (int i = k_mod_count - 1; i >= 0; --i)
+        if (k_mods[i]->available && k_mods[i]->post) k_mods[i]->post();
+    g_snap_valid = false;
+}
+
+// Find executable memory within +-2GB of `target` so a rel32 call can reach it.
+void* alloc_near(void* target, size_t size) {
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    const uintptr_t gran = si.dwAllocationGranularity;
+    const uintptr_t t = reinterpret_cast<uintptr_t>(target);
+    for (uintptr_t d = gran; d < 0x70000000u; d += gran) {
+        for (int dir = 0; dir < 2; ++dir) {
+            uintptr_t a = dir ? t + d : (t > d ? t - d : 0);
+            if (!a) continue;
+            a &= ~(gran - 1);
+            void* p = VirtualAlloc(reinterpret_cast<void*>(a), size, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+            if (p) return p;
+        }
+    }
+    return nullptr;
+}
+
+// Redirect the `call expected` at `site` to `hook`. Refuses to patch if the bytes
+// don't match, so an unexpected game build is left untouched.
+bool patch_call(uint8_t* site, void* expected, void* hook) {
+    if (site[0] != 0xE8) {
+        log("patch: no E8 opcode at call site (found 0x%02X)", site[0]);
+        return false;
+    }
+    int32_t rel;
+    memcpy(&rel, site + 1, 4);
+    if (site + 5 + rel != static_cast<uint8_t*>(expected)) {
+        log("patch: call site targets %p, expected %p", static_cast<void*>(site + 5 + rel), expected);
+        return false;
+    }
+    uint8_t* stub = static_cast<uint8_t*>(alloc_near(site, 32));
+    if (!stub) {
+        log("patch: no executable memory near call site");
+        return false;
+    }
+    stub[0] = 0x48; stub[1] = 0xB8;           // mov rax, imm64
+    memcpy(stub + 2, &hook, 8);
+    stub[10] = 0xFF; stub[11] = 0xE0;         // jmp rax
+    intptr_t d = stub - (site + 5);
+    if (d > INT32_MAX || d < INT32_MIN) {
+        log("patch: trampoline out of rel32 range");
+        return false;
+    }
+    int32_t nrel = static_cast<int32_t>(d);
+    DWORD old;
+    if (!VirtualProtect(site + 1, 4, PAGE_EXECUTE_READWRITE, &old)) {
+        log("patch: VirtualProtect failed (%lu)", GetLastError());
+        return false;
+    }
+    memcpy(site + 1, &nrel, 4);
+    VirtualProtect(site + 1, 4, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), site, 5);
+    return true;
+}
+
+bool init(HINSTANCE self) {
+    wchar_t path[MAX_PATH];
+    GetModuleFileNameW(self, path, MAX_PATH);
+    wcscpy_s(g_dir, path);
+    wchar_t* slash = wcsrchr(g_dir, L'\\');
+    if (slash) *slash = 0;
+
+    wchar_t logp[MAX_PATH];
+    swprintf_s(logp, L"%s\\trmod.log", g_dir);
+    g_log = _wfsopen(logp, L"w", _SH_DENYNO);  // readable while the game runs
+    swprintf_s(g_ini, L"%s\\trmod.ini", g_dir);
+    log("trmod proxy starting, version %s, dir=%ls", TRMOD_VERSION, g_dir);
+
+    // Load the real game DLL by full path and point the export stubs (stubs.asm) at it.
+    wchar_t origp[MAX_PATH];
+    swprintf_s(origp, L"%s\\tomb1_orig.dll", g_dir);
+    HMODULE orig = LoadLibraryW(origp);
+    if (!orig) {
+        log("LoadLibrary(tomb1_orig.dll) failed: %lu", GetLastError());
+        return false;
+    }
+    void* run = reinterpret_cast<void*>(GetProcAddress(orig, "run"));
+    void* patch = reinterpret_cast<void*>(GetProcAddress(orig, "patchSaveIfNeeded"));
+    if (!run || !patch) {
+        log("tomb1_orig.dll is missing expected exports (run=%p patchSaveIfNeeded=%p)", run, patch);
+        return false;
+    }
+    g_fwd_run = run;
+    g_fwd_patch = patch;
+    log("tomb1_orig.dll loaded at %p, exports forwarded", static_cast<void*>(orig));
+
+    // Only patch the exact build this was reverse-engineered against.
+    WIN32_FILE_ATTRIBUTE_DATA fad;
+    if (GetFileAttributesExW(origp, GetFileExInfoStandard, &fad)) {
+        uint64_t size = (static_cast<uint64_t>(fad.nFileSizeHigh) << 32) | fad.nFileSizeLow;
+        if (size != tr1::EXPECTED_DLL_SIZE) {
+            log("tomb1_orig.dll size %llu != expected %llu (game updated?); mods disabled, game runs unmodded",
+                static_cast<unsigned long long>(size), static_cast<unsigned long long>(tr1::EXPECTED_DLL_SIZE));
+            return false;
+        }
+    }
+    g_base = reinterpret_cast<uint8_t*>(orig);
+
+    for (int i = 0; i < k_mod_count; ++i) {
+        k_mods[i]->available = k_mods[i]->init ? k_mods[i]->init() : true;
+        log("mod '%s': %s", k_mods[i]->name, k_mods[i]->available ? "available" : "not listed (disabled, or applied at start-up)");
+    }
+
+    g_orig_lara_control = reinterpret_cast<LaraControlFn>(g_base + tr1::RVA_LARA_CONTROL);
+    if (!patch_call(g_base + tr1::RVA_LARA_CALL, g_base + tr1::RVA_LARA_CONTROL,
+                    reinterpret_cast<void*>(&lara_control_hook))) {
+        log("hook NOT installed; game runs unmodded");
+        return false;
+    }
+    log("hook installed at tomb1_orig+0x%X", tr1::RVA_LARA_CALL);
+    menu_start(k_mods, k_mod_count);
+    return true;
+}
+
+UINT parse_vk(const wchar_t* s) {
+    while (*s == L' ' || *s == L'\t') ++s;
+    if (s[0] == L'0' && (s[1] == L'x' || s[1] == L'X')) return static_cast<UINT>(wcstoul(s, nullptr, 16));
+    struct Named { const wchar_t* n; UINT vk; };
+    static const Named names[] = {
+        {L"insert", VK_INSERT}, {L"delete", VK_DELETE}, {L"home", VK_HOME}, {L"end", VK_END},
+        {L"pageup", VK_PRIOR}, {L"pagedown", VK_NEXT}, {L"pause", VK_PAUSE}, {L"scrolllock", VK_SCROLL},
+        {L"numlock", VK_NUMLOCK}, {L"backspace", VK_BACK}, {L"tab", VK_TAB}, {L"capslock", VK_CAPITAL},
+        {L"num0", VK_NUMPAD0}, {L"num1", VK_NUMPAD1}, {L"num2", VK_NUMPAD2}, {L"num3", VK_NUMPAD3},
+        {L"num4", VK_NUMPAD4}, {L"num5", VK_NUMPAD5}, {L"num6", VK_NUMPAD6}, {L"num7", VK_NUMPAD7},
+        {L"num8", VK_NUMPAD8}, {L"num9", VK_NUMPAD9},
+    };
+    for (const auto& e : names)
+        if (_wcsicmp(s, e.n) == 0) return e.vk;
+    if ((s[0] == L'F' || s[0] == L'f') && s[1]) {
+        int n = _wtoi(s + 1);
+        if (n >= 1 && n <= 24) return VK_F1 + n - 1;
+    }
+    if (s[0] && !s[1]) {
+        wchar_t c = static_cast<wchar_t>(towupper(s[0]));
+        if ((c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9')) return static_cast<UINT>(c);
+    }
+    return 0;
+}
+
+}  // namespace
+
+bool install_entry_hook(uint8_t* fn, const uint8_t* expect, size_t expect_len, size_t stolen,
+                        void* hook, void** orig_out) {
+    if (stolen < 5 || stolen > 16 || expect_len < stolen) return false;
+    if (memcmp(fn, expect, expect_len) != 0) {
+        log("entry hook: code at %p does not match the expected prologue; not patching", static_cast<void*>(fn));
+        return false;
+    }
+    // One block near `fn`: [0..32) trampoline (stolen bytes + jump back), [32..64) stub jumping to the hook.
+    uint8_t* blk = static_cast<uint8_t*>(alloc_near(fn, 64));
+    if (!blk) { log("entry hook: no executable memory near %p", static_cast<void*>(fn)); return false; }
+    memcpy(blk, fn, stolen);
+    const uint64_t back = reinterpret_cast<uint64_t>(fn + stolen);
+    blk[stolen] = 0x48; blk[stolen + 1] = 0xB8;          // mov rax, imm64 (rax is a scratch register at entry)
+    memcpy(blk + stolen + 2, &back, 8);
+    blk[stolen + 10] = 0xFF; blk[stolen + 11] = 0xE0;    // jmp rax
+    uint8_t* stub = blk + 32;
+    stub[0] = 0x48; stub[1] = 0xB8;
+    memcpy(stub + 2, &hook, 8);
+    stub[10] = 0xFF; stub[11] = 0xE0;
+
+    const intptr_t d = stub - (fn + 5);
+    if (d > INT32_MAX || d < INT32_MIN) { log("entry hook: stub out of rel32 range"); return false; }
+    DWORD old;
+    if (!VirtualProtect(fn, stolen, PAGE_EXECUTE_READWRITE, &old)) {
+        log("entry hook: VirtualProtect failed (%lu)", GetLastError());
+        return false;
+    }
+    const int32_t rel = static_cast<int32_t>(d);
+    fn[0] = 0xE9;
+    memcpy(fn + 1, &rel, 4);
+    for (size_t i = 5; i < stolen; ++i) fn[i] = 0x90;
+    VirtualProtect(fn, stolen, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), fn, stolen);
+    *orig_out = blk;
+    return true;
+}
+
+const wchar_t* module_dir() { return g_dir; }
+
+uint32_t raw_input_flags() { return g_raw_flags; }
+int16_t raw_input_axis(int i) { return g_raw_axes[i & 1]; }
+
+void lara_extra_steps(int n) {
+    if (n <= 0 || !g_orig_lara_control || !g_snap_valid) return;
+    if (n > 3) n = 3;
+    for (int i = 0; i < n; ++i) {
+        bool alive = false;
+        __try {
+            uint8_t* item = tr1::lara_item();
+            alive = item && *reinterpret_cast<int16_t*>(item + tr1::ITEM_HITPOINTS) > 0;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+        if (!alive) return;  // never fast-forward a dead Lara or a level transition
+        restore_input();
+        g_orig_lara_control(g_hook_arg);
+    }
+}
+
+void log(const char* fmt, ...) {
+    if (!g_log) return;
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    fprintf(g_log, "[%02d:%02d:%02d.%03d] ", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(g_log, fmt, ap);
+    va_end(ap);
+    fputc('\n', g_log);
+    fflush(g_log);
+}
+
+int cfg_int(const wchar_t* section, const wchar_t* key, int def) {
+    return static_cast<int>(GetPrivateProfileIntW(section, key, def, g_ini));
+}
+
+void cfg_str(const wchar_t* section, const wchar_t* key, const wchar_t* def, wchar_t* out, int out_len) {
+    GetPrivateProfileStringW(section, key, def, out, out_len, g_ini);
+}
+
+UINT cfg_vk(const wchar_t* section, const wchar_t* key, const wchar_t* def_name) {
+    wchar_t buf[64];
+    GetPrivateProfileStringW(section, key, def_name, buf, 64, g_ini);
+    UINT vk = parse_vk(buf);
+    if (!vk) {
+        log("config: unrecognized key '%ls' for [%ls] %ls, using '%ls'", buf, section, key, def_name);
+        vk = parse_vk(def_name);
+    }
+    return vk;
+}
+
+bool game_focused() {
+    HWND fg = GetForegroundWindow();
+    if (!fg) return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    return pid == GetCurrentProcessId();
+}
+
+static DWORD WINAPI beep_thread(LPVOID p) {
+    Beep(static_cast<DWORD>(reinterpret_cast<uintptr_t>(p)), 70);
+    return 0;
+}
+
+void beep_async(int freq_hz) {
+    HANDLE t = CreateThread(nullptr, 0, beep_thread, reinterpret_cast<LPVOID>(static_cast<uintptr_t>(freq_hz)), 0, nullptr);
+    if (t) CloseHandle(t);
+}
+
+}  // namespace trmod
+
+BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(self);
+        trmod::init(self);
+    }
+    return TRUE;
+}
