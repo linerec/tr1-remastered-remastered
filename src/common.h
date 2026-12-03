@@ -4,19 +4,19 @@
 #include <windows.h>
 #include <cstdint>
 
-// Release version: shown in the menu title and trmod.log; package.ps1 reads it for the zip name.
-#define TRMOD_VERSION "1.0.1"
-#define TRMOD_VERSION_W L"1.0.1"
+// Release version: shown in the menu title and trr.log; package.ps1 reads it for the zip name.
+#define TRMOD_VERSION "2.0.0-dev"
+#define TRMOD_VERSION_W L"2.0.0-dev"
 
 namespace trmod {
 
 // Base address of the *original* game logic DLL (tomb1_orig.dll) once loaded.
 extern uint8_t* g_base;
 
-// --- logging (trmod.log next to the proxy DLL) ---
+// --- logging (trr.log next to the proxy DLL) ---
 void log(const char* fmt, ...);
 
-// --- configuration (trmod.ini next to the proxy DLL, read once at startup) ---
+// --- configuration (trr.ini next to the proxy DLL, read once at startup; a 1.x trmod.ini is read if there is no trr.ini) ---
 int  cfg_int(const wchar_t* section, const wchar_t* key, int def);
 UINT cfg_vk(const wchar_t* section, const wchar_t* key, const wchar_t* def_name);
 void cfg_str(const wchar_t* section, const wchar_t* key, const wchar_t* def, wchar_t* out, int out_len);
@@ -120,7 +120,7 @@ bool push_direction(uint32_t raw, int16_t ax0, int16_t ax1, int16_t* dir);
 // steers her air yaw this tick and has applied it; otherwise the caller sets her yaw itself. Call from a pre().
 bool facing_air_redirect(int16_t dir);
 
-// Folder of this DLL (where trmod.ini lives), without a trailing backslash.
+// Folder of this DLL (where trr.ini lives), without a trailing backslash.
 const wchar_t* module_dir();
 
 // --- menu overlay (menu.cpp) ---

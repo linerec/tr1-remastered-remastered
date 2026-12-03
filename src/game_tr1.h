@@ -1,6 +1,6 @@
 // Memory layout of tomb1.dll (Tomb Raider I Remastered), reverse-engineered.
-// All offsets are RVAs into the build whose file size is EXPECTED_DLL_SIZE
-// (sha256 979990f9a2db7474e2b18f204d748cecb5aae2b72cec5ed05e0a2353683a1687).
+// All offsets are RVAs into the build whose SHA-256 is EXPECTED_DLL_SHA256 (file size EXPECTED_DLL_SIZE): Steam
+// build 25209630.
 // Every entry below was either verified at runtime (V) or read from decompilation (D).
 #pragma once
 #include "common.h"
@@ -8,6 +8,12 @@
 namespace tr1 {
 
 constexpr uint64_t EXPECTED_DLL_SIZE = 1204224;
+// sha256 979990f9a2db7474e2b18f204d748cecb5aae2b72cec5ed05e0a2353683a1687; the proxy refuses any other file.
+constexpr uint8_t EXPECTED_DLL_SHA256[32] = {
+    0x97, 0x99, 0x90, 0xF9, 0xA2, 0xDB, 0x74, 0x74,
+    0xE2, 0xB1, 0x8F, 0x20, 0x4D, 0x74, 0x8C, 0xEC,
+    0xB5, 0xAA, 0xE2, 0xB7, 0x2C, 0xEC, 0x5E, 0xD0,
+    0x5E, 0x0A, 0x23, 0x53, 0x68, 0x3A, 0x16, 0x87};
 
 // --- code ---
 constexpr uint32_t RVA_LARA_CONTROL = 0x299D0;  // D: void LaraControl(...)  (function containing water_status state machine)

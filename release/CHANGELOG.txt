@@ -1,9 +1,15 @@
-Tomb Raider I Remastered Remastered - changes
+TRR (Tomb Raider Remastered Remastered) - changes
 
-Unreleased
+2.0.0 (unreleased)
+- The mod is now called TRR. The settings file is trr.ini and the log trr.log; a 1.x trmod.ini is still read when
+  there is no trr.ini.
+- No more installer: the download is a plain zip with tomb1.dll, trr.ini and a README with the three manual
+  steps (rename the game's tomb1.dll, copy two files). No scripts or batch files are shipped.
+- The game's file is now recognized by its SHA-256 fingerprint, not only its size; any other version leaves the
+  game completely alone and trr.log says why.
 - Removed the Super Weapons mod (plasma cannon, nuke launcher, their panel and models), together with the
   separate effects window they and the hit flashes were drawn in. Give Everything no longer gives their ammo.
-  Old [superweapon] / plasma / nuke lines in an existing trmod.ini and the saved ammo in trmod_state.ini are
+  Old [superweapon] / plasma / nuke lines in an existing settings file and the saved ammo in trmod_state.ini are
   simply ignored.
 - Hit Feedback: the flash drawn on the enemy is gone (it was drawn over the game picture and did not line up
   with the character); the crosshair marker, the sound and the view kick stay.

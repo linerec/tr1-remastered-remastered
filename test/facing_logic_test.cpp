@@ -1,6 +1,6 @@
 // Offline logic test for facing.cpp: builds a fake game image in memory (only the structures the mod reads)
 // and drives Mod::pre() / Mod::post() through the face-forward scenarios. Input values are the real ones
-// from the game's own trmod.log: W = raw 0x1 axes (0,256), A = raw 0x4 axes (256,0), D = raw 0x8 axes (256,0),
+// from the game's own trr.log: W = raw 0x1 axes (0,256), A = raw 0x4 axes (256,0), D = raw 0x8 axes (256,0),
 // W+A = raw 0x5 axes (256,256).
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>

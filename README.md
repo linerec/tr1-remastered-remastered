@@ -1,4 +1,4 @@
-# Tomb Raider I Remastered Remastered
+# TRR - Tomb Raider Remastered Remastered
 
 An unofficial fan-made gameplay mod for **Tomb Raider I** in *Tomb Raider I-III Remastered* (Steam): an in-game
 menu (Home) with 17 mods you switch on and off while playing. Modern over-the-shoulder aiming with a crosshair,
@@ -7,27 +7,35 @@ Fly Mode and more. Tomb Raider II and III are not touched.
 
 - Download and description: [Nexus Mods](https://www.nexusmods.com/tombraidertrilogyremastered/mods/1147)
 - Requires the Steam version, build 25209630, on Windows 10/11 64-bit.
-- Not affiliated with or endorsed by Crystal Dynamics, Aspyr or Embracer. No game files are included.
+- Unofficial: not affiliated with or endorsed by Crystal Dynamics, Aspyr or Embracer. No game files are included.
+
+## Install
+
+Three steps, by hand (the release zip contains no installer or script, only the DLL, `trr.ini` and a README):
+
+1. Close the game and open its folder `1` (Steam: Manage > Browse local files).
+2. Rename `tomb1.dll` to `tomb1_orig.dll`.
+3. Copy TRR's `tomb1.dll` and `trr.ini` into the same folder. Start the game and press Home.
+
+Uninstall: delete TRR's `tomb1.dll` and rename `tomb1_orig.dll` back (or use Steam's *Verify integrity of game files*).
 
 ## How it works
 
-The game loads `1\tomb1.dll`. The mod's installer renames the game's own DLL to `1\tomb1_orig.dll` and puts the
-mod's DLL (a *proxy*) in its place:
+The game loads `1\tomb1.dll`. TRR's DLL is a *proxy* that takes its place; the game's own DLL is renamed to
+`1\tomb1_orig.dll`:
 
 - `src/proxy.cpp` loads `tomb1_orig.dll` and forwards the game's two exports to it, so the game runs unchanged.
-- It only patches the build it was made for: it checks the size of `tomb1_orig.dll` and the exact bytes at each
-  place it patches. If anything differs (for example after a game update), the mods stay off and the game runs as
-  normal. The installer also checks the SHA-256 of the original DLL before it changes anything.
+- It only patches the build it was made for: it computes the SHA-256 of `tomb1_orig.dll` (`src/sha256.cpp`) and
+  compares it with the one it was reverse-engineered against, and every hook also checks the exact bytes at the place
+  it patches. If anything differs (for example after a game update), the mods stay off, `trr.log` says why and the
+  game runs as normal. Nothing on disk is patched; the hooks live in memory.
 - It patches one call site in the game code (the per-tick Lara control routine) to go through `pre()` / `post()`
   hooks, plus a few function hooks used by single mods. The addresses come from reverse engineering the original
   DLL; `src/game_tr1.h` lists them.
 - The menu, crosshair and hit marker are drawn on a transparent overlay window above the game.
-- Files it touches, all next to itself in the game's `1\` folder: reads `trmod.ini` (and `ko_glyphs.bin`, if
-  present), writes `trmod.log`. No network access, no registry writes,
-  no other processes.
-
-`release/files/install.ps1` is what `Install.bat` runs: it finds the game, checks the SHA-256 of the original DLL
-before renaming it, and refuses unknown versions without changing anything. `uninstall.ps1` puts it back.
+- Files it touches, all next to itself in the game's `1\` folder: reads `trr.ini` (a 1.x `trmod.ini` is read if there
+  is no `trr.ini`) and `ko_glyphs.bin`, if present; writes `trr.log`. No network access, no registry writes, no other
+  processes.
 
 ## Building
 
@@ -38,15 +46,15 @@ Requirements: Windows 10/11 x64, Visual Studio 2022 or the *Build Tools for Visu
 git clone https://github.com/linerec/tr1-remastered-remastered
 cd tr1-remastered-remastered
 powershell -ExecutionPolicy Bypass -File build.ps1 -Test    # build\tomb1.dll, then all offline tests
-powershell -ExecutionPolicy Bypass -File package.ps1        # dist\Tomb-Raider-I-Remastered-Remastered-<ver>.zip
+powershell -ExecutionPolicy Bypass -File package.ps1        # dist\TRR-<ver>.zip
 ```
 
 - `build.ps1` builds `build\tomb1.dll` with `cl` and `ml64` (one command line; see the script).
 - `-Test` also builds and runs the logic tests in `test\`. Each one links the mod code it covers against a fake
   game in memory, so no game is needed. When the game is installed, it also runs `test\harness.cpp`, which loads
-  the new DLL against a scratch copy of the original `tomb1.dll` and checks the forwarders and the hook. The game
-  folder is never changed.
-- `package.ps1` makes the release zip from `build\tomb1.dll`, `trmod.ini` and `release\`, and writes
+  the new DLL against a scratch copy of the original `tomb1.dll` and checks the forwarders and the hooks, and
+  against a deliberately altered copy, which it must refuse. The game folder is never changed.
+- `package.ps1` makes the release zip from `build\tomb1.dll`, `trr.ini` and `release\`, and writes
   `dist\SHA256SUMS.txt`.
 
 The same build runs on GitHub Actions for every push (`.github/workflows/build.yml`).
@@ -60,12 +68,13 @@ the release notes.
 | Path | What |
 |---|---|
 | `src/proxy.cpp` | DLL entry, version check, export forwarding, the main hook, config and log |
+| `src/sha256.cpp` | SHA-256 for the version check (no dependencies) |
 | `src/menu.cpp` | the in-game menu and crosshair overlay |
 | `src/<mod>.cpp` | one file per mod (`fly`, `god`, `grab`, `facing`, `camera`, ...) |
 | `src/game_tr1.h` | game addresses and structure offsets |
 | `test/` | offline tests and the pre-flight harness |
-| `release/` | the end-user README, changelog, installer and uninstaller |
-| `trmod.ini` | default settings, with a comment for every option |
+| `release/` | the end-user README and changelog that go into the zip |
+| `trr.ini` | default settings, with a comment for every option |
 
 ## AI disclosure
 

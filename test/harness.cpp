@@ -45,6 +45,18 @@ int wmain(int argc, wchar_t** argv) {
     check(site[0] == 0xE8, "call site still an E8 call");
     int32_t rel; memcpy(&rel, site + 1, 4);
     uint8_t* target = site + 5 + rel;
+
+    if (argc >= 3 && wcscmp(argv[2], L"refuse") == 0) {
+        // tomb1_orig.dll here is not the supported build (one byte appended): the proxy must forward the exports and
+        // leave every byte of the game code alone.
+        check(target == base + 0x299D0, "refused: the call still goes straight to LaraControl");
+        static const uint8_t look_orig[5] = {0x48, 0x89, 0x5C, 0x24, 0x08};
+        check(memcmp(base + 0x74A40, look_orig, 5) == 0, "refused: LookAt entry untouched");
+        check(base[0x29440] == 0x40 && base[0x137D0] == 0x40, "refused: FireWeapon and DrawLara entries untouched");
+        printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);
+        return g_fail ? 1 : 0;
+    }
+
     check(target != base + 0x299D0, "call no longer goes straight to LaraControl");
     check(target[0] == 0x48 && target[1] == 0xB8 && target[10] == 0xFF && target[11] == 0xE0,
           "call goes to a mov rax,imm64 / jmp rax trampoline");

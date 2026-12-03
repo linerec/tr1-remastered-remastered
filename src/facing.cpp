@@ -306,7 +306,7 @@ struct MoveInput {
 };
 
 // Direction from the key bits (LEFT 0x4 / STEP_LEFT 0x400, RIGHT 0x8 / STEP_RIGHT 0x800). With the keyboard the
-// axis is a positive magnitude for both directions (trmod.log: axes=(256,..) for A and for D), so the axis sign
+// axis is a positive magnitude for both directions (trr.log: axes=(256,..) for A and for D), so the axis sign
 // only decides when no direction bit is set (analog stick).
 MoveInput read_move(uint32_t raw, int16_t cc0, int16_t cc2) {
     MoveInput m = {false, false, 0};

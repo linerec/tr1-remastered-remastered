@@ -115,7 +115,7 @@ int main() {
     g_enabled = 0;
     fill_table();
     kofont_mod.init();
-    check(unchanged(), "[korean] enabled=0 in trmod.ini: untouched");
+    check(unchanged(), "[korean] enabled=0 in trr.ini: untouched");
     g_enabled = 1;
 
     printf("4. the largest list fits exactly\n");

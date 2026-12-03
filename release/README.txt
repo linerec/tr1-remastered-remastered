@@ -1,51 +1,52 @@
-Tomb Raider I Remastered Remastered  v@VERSION@
+TRR  v@VERSION@  -  Tomb Raider Remastered Remastered
 A fan-made gameplay mod for Tomb Raider I-III Remastered (Steam). Changes Tomb Raider I only; II and III
 are not touched.
 
 An in-game menu with 17 gameplay mods you switch on and off while playing: modern over-the-shoulder aiming
 with a crosshair, face-forward strafing, auto ledge grab and climb, dash, double / infinite jump, headshots,
-hit feedback, God Mode, Fly Mode and more. No game files are included or overwritten; the
-installer only renames the game's own tomb1.dll so it can be put back at any time.
+hit feedback, God Mode, Fly Mode and more. No game files are included or overwritten: you rename the game's
+own tomb1.dll so it can be put back at any time.
 
 
 REQUIREMENTS
-- Tomb Raider I-III Remastered, Steam version, build 25209630. The installer checks the exact game file and
-  refuses other versions without changing anything.
+- Tomb Raider I-III Remastered, Steam version, build 25209630.
 - Windows 10 or 11, 64-bit.
 - For aim mode and Face Forward: "Modern" controls in the game's options.
+TRR checks the game's own file (a SHA-256 fingerprint) every time the game starts. On any other version it
+switches itself off, the game runs normally, and trr.log says why. Nothing is ever patched on disk.
 
 
-INSTALL
-1. Close the game.
-2. Extract this archive anywhere (for example to your Desktop).
-3. Double-click Install.bat. It finds the game in your Steam libraries (or asks for the folder), keeps the
-   game's original 1\tomb1.dll as 1\tomb1_orig.dll and copies the mod in.
-4. Start Tomb Raider I and press Home to open the mod menu.
+INSTALL (three steps, by hand)
+1. Close the game. In Steam: right-click Tomb Raider I-III Remastered > Manage > Browse local files, then open
+   the folder named 1.
+2. In that folder rename tomb1.dll to tomb1_orig.dll. Do NOT delete it and do not skip this step: TRR loads
+   the game from tomb1_orig.dll.
+3. Copy tomb1.dll and trr.ini from this archive into that same folder 1. Start Tomb Raider I and press Home.
 
-Manual install, instead of Install.bat:
-1. In <game folder>\1\ rename tomb1.dll to tomb1_orig.dll. Do not delete it: the mod loads the game from it.
-2. Copy files\tomb1.dll and files\trmod.ini into <game folder>\1\.
+If you copied TRR's tomb1.dll over the game's before renaming, the game's own file is gone: in Steam,
+right-click the game > Properties > Installed Files > Verify integrity, then start again from step 2.
 
-Updating from an older version of this mod: run Install.bat again. Your trmod.ini is kept; the new defaults
-are written next to it as trmod.default.ini.
+Updating from an older TRR / 1.x version: replace only tomb1.dll (tomb1_orig.dll stays as it is). Your
+settings file is kept; a 1.x settings file named trmod.ini still works, or rename it to trr.ini. New options
+you do not have in it use their defaults; the full list is in the trr.ini of this archive.
 
 
 UNINSTALL
-Double-click Uninstall.bat. By hand: delete 1\tomb1.dll and rename 1\tomb1_orig.dll back to tomb1.dll.
-Steam's "Verify integrity of game files" also restores the original tomb1.dll.
-Saves stay compatible: the mod does not change the save format.
+Delete 1\tomb1.dll (TRR's) and rename 1\tomb1_orig.dll back to tomb1.dll. Steam's "Verify integrity of game
+files" does the same. Delete trr.ini and trr.log if you like.
+Saves stay compatible: TRR does not change the save format.
 
 
 AFTER A GAME UPDATE
-A Steam update replaces tomb1.dll, which simply turns the mod off; the game runs normally. If only the
-backup is outdated, the mod notices it (trmod.log says "mods disabled") and the game runs unmodded. A new
-game version needs a new version of the mod.
+A Steam update replaces tomb1.dll, which simply turns TRR off; the game runs normally. If only the backup is
+outdated, TRR notices it (trr.log says "mods disabled") and the game runs unmodded. A new game version needs a
+new version of TRR.
 
 
 THE MENU
 Home opens and closes it. While it is open: 8 / 2 (number row or numpad) select, 4 / 6 or Enter switch the
 selected mod on or off. A short tone confirms (high = on, low = off).
-ReShade also uses Home by default. If both open, change one of them: in trmod.ini, [menu] key=Insert.
+ReShade also uses Home by default. If both open, change one of them: in trr.ini, [menu] key=Insert.
 
 
 THE MODS (default state in brackets)
@@ -72,7 +73,7 @@ THE MODS (default state in brackets)
 - Hit Feedback [on]: a marker flashes on the crosshair (white = hit, red = kill, red with a ring =
   headshot), a hit sound plays and the view kicks.
 - Headshots [on]: a hit on an enemy's head does 10x damage; a killing headshot knocks the head off.
-  Not for Natla or Lara's double. No blood / no knock-off: [headshot] blood=0 / knock_off=0 in trmod.ini.
+  Not for Natla or Lara's double. No blood / no knock-off: [headshot] blood=0 / knock_off=0 in trr.ini.
 
 
 AIM MODE
@@ -84,15 +85,15 @@ what she hits; there is no lock-on, only a light aim assist for near misses. Nee
 
 
 SETTINGS
-<game folder>\1\trmod.ini holds every option with an explanation (speeds, keys, camera distance, aim assist
+<game folder>\1\trr.ini holds every option with an explanation (speeds, keys, camera distance, aim assist
 strength, which mods start switched on, ...). It is read when the game starts. enabled=0 removes a mod from
 the menu; default_on=1 starts it switched on.
 
 
 TROUBLESHOOTING
-- Nothing happens on Home: check <game folder>\1\trmod.log. "mods disabled" means a different game version.
+- Nothing happens on Home: check <game folder>\1\trr.log. "mods disabled" means a different game version.
 - Menu or crosshair not visible: they are drawn in a separate window over the game; try windowed mode.
-- When reporting a bug, attach trmod.log and say which mods were on.
+- When reporting a bug, attach trr.log and say which mods were on.
 
 
 KNOWN ISSUES
@@ -101,7 +102,7 @@ KNOWN ISSUES
 
 SOURCE CODE
 https://github.com/linerec/tr1-remastered-remastered (MIT license): the full source of
-files\tomb1.dll, the installer scripts and the build and test scripts.
+tomb1.dll and the build and test scripts.
 
 
 CREDITS

@@ -15,6 +15,7 @@
 
 #include "common.h"
 #include "game_tr1.h"
+#include "sha256.h"
 
 // Targets of the exported stubs in stubs.asm (jmp [g_fwd_*]). Until the original DLL is found they point
 // at missing_original(), so a broken install shows a message instead of jumping to address 0.
@@ -167,10 +168,13 @@ bool init(HINSTANCE self) {
     if (slash) *slash = 0;
 
     wchar_t logp[MAX_PATH];
-    swprintf_s(logp, L"%s\\trmod.log", g_dir);
+    swprintf_s(logp, L"%s\\trr.log", g_dir);
     g_log = _wfsopen(logp, L"w", _SH_DENYNO);  // readable while the game runs
-    swprintf_s(g_ini, L"%s\\trmod.ini", g_dir);
-    log("trmod proxy starting, version %s, dir=%ls", TRMOD_VERSION, g_dir);
+    swprintf_s(g_ini, L"%s\\trr.ini", g_dir);
+    const bool legacy_ini = GetFileAttributesW(g_ini) == INVALID_FILE_ATTRIBUTES;
+    if (legacy_ini) swprintf_s(g_ini, L"%s\\trmod.ini", g_dir);   // the 1.x name: keeps old settings working
+    log("TRR proxy starting, version %s, dir=%ls", TRMOD_VERSION, g_dir);
+    log("settings: %ls%s", g_ini, legacy_ini ? " (1.x file name; rename it to trr.ini)" : "");
 
     // Load the real game DLL by full path and point the export stubs (stubs.asm) at it.
     wchar_t origp[MAX_PATH];
@@ -190,15 +194,22 @@ bool init(HINSTANCE self) {
     g_fwd_patch = patch;
     log("tomb1_orig.dll loaded at %p, exports forwarded", static_cast<void*>(orig));
 
-    // Only patch the exact build this was reverse-engineered against.
-    WIN32_FILE_ATTRIBUTE_DATA fad;
-    if (GetFileAttributesExW(origp, GetFileExInfoStandard, &fad)) {
-        uint64_t size = (static_cast<uint64_t>(fad.nFileSizeHigh) << 32) | fad.nFileSizeLow;
-        if (size != tr1::EXPECTED_DLL_SIZE) {
-            log("tomb1_orig.dll size %llu != expected %llu (game updated?); mods disabled, game runs unmodded",
-                static_cast<unsigned long long>(size), static_cast<unsigned long long>(tr1::EXPECTED_DLL_SIZE));
+    // Only patch the exact build this was reverse-engineered against: the SHA-256 of tomb1_orig.dll must match.
+    // Anything else (a game update, a different edition) runs the game as it is, with the mods off.
+    {
+        uint8_t sum[32];
+        if (!sha256_file(origp, sum)) {
+            log("tomb1_orig.dll could not be read for the version check; mods disabled, game runs unmodded");
             return false;
         }
+        if (memcmp(sum, tr1::EXPECTED_DLL_SHA256, sizeof(sum)) != 0) {
+            char hex[65];
+            for (int i = 0; i < 32; ++i) sprintf_s(hex + i * 2, 3, "%02x", sum[i]);
+            log("tomb1_orig.dll is not the build TRR supports (Steam build 25209630): sha256 %s; "
+                "mods disabled, game runs unmodded", hex);
+            return false;
+        }
+        log("tomb1_orig.dll matches the supported build (Steam build 25209630)");
     }
     g_base = reinterpret_cast<uint8_t*>(orig);
 

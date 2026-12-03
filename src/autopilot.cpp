@@ -1,7 +1,7 @@
 // Diagnostic autopilot ([debug] autopilot=1; off by default, no menu entry). Once a level is running it turns on the
 // Modern Camera, Face Forward and God Mode, draws the weapons and then plays a fixed sequence of movement inputs
 // (all eight directions, quick switches, stops), logging Lara's state every tick. Used to look at the aim-mode
-// movement without anyone at the keyboard: the trace goes to trmod.log ("ap:" lines), screenshots are taken from
+// movement without anyone at the keyboard: the trace goes to trr.log ("ap:" lines), screenshots are taken from
 // outside. It only writes the input flags in its pre(), which runs before every other mod's pre().
 #include <cstdio>
 

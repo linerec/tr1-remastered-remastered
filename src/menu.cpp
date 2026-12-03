@@ -225,7 +225,7 @@ void render(HDC dc, bool draw, int width, int* out_w, int* out_h) {
         TextOutW(dc, x, y, s, static_cast<int>(wcslen(s)));
     };
 
-    const wchar_t* title = L"TR MODS  v" TRMOD_VERSION_W;
+    const wchar_t* title = L"TRR  v" TRMOD_VERSION_W;
     if (draw) out(pad, title, RGB(255, 215, 120));
     maxw = pad * 2 + tw(title);
     y += lh + pad / 2;

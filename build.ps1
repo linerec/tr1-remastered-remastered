@@ -1,10 +1,11 @@
-# Builds build\tomb1.dll (the proxy DLL) with the MSVC x64 tools: Visual Studio 2022 or its Build Tools, with the
+# Builds build\tomb1.dll (the TRR proxy DLL) with the MSVC x64 tools: Visual Studio 2022 or its Build Tools, with the
 # "Desktop development with C++" workload. Run from any folder:
 #   powershell -ExecutionPolicy Bypass -File build.ps1          # the DLL only
 #   powershell -ExecutionPolicy Bypass -File build.ps1 -Test    # the DLL, then every offline test
 # -Test builds and runs the logic tests (no game needed). When the game is installed it also runs the pre-flight
-# harness: it loads the new DLL against a scratch copy of the game's original tomb1.dll. The game folder itself is
-# never changed. -Game picks the game folder; by default it is found through Steam (or the TR123_GAME variable).
+# harness: it loads the new DLL against a scratch copy of the game's original tomb1.dll (and against a deliberately
+# wrong one, which it must refuse). The game folder itself is never changed. -Game picks the game folder; by default
+# it is found through Steam (or the TR123_GAME variable).
 param([switch]$Test,
       [string]$Game = '')
 $ErrorActionPreference = 'Stop'
@@ -37,8 +38,35 @@ function Invoke-Vc([string]$line) {
     if ($rc -ne 0) { throw "command failed (exit $rc): $line" }
 }
 
+# The game folder (it has tomb123.exe and a '1' folder) in a Steam library, for the harness.
+function Find-GameDir {
+    $steam = $null
+    foreach ($k in 'HKCU:\Software\Valve\Steam', 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam', 'HKLM:\SOFTWARE\Valve\Steam') {
+        try {
+            $v = Get-ItemProperty -Path $k -ErrorAction Stop
+            if ($v.SteamPath) { $steam = $v.SteamPath } elseif ($v.InstallPath) { $steam = $v.InstallPath }
+        } catch {}
+        if ($steam) { break }
+    }
+    if (-not $steam) { return $null }
+    $steam = $steam -replace '/', '\'
+    $libs = @($steam)
+    $vdf = Join-Path $steam 'steamapps\libraryfolders.vdf'
+    if (Test-Path -LiteralPath $vdf) {
+        foreach ($m in [regex]::Matches((Get-Content -LiteralPath $vdf -Raw), '"path"\s+"([^"]+)"')) {
+            $libs += ($m.Groups[1].Value -replace '\\\\', '\')
+        }
+    }
+    foreach ($l in ($libs | Select-Object -Unique)) {
+        $d = Join-Path $l 'steamapps\common\Tomb Raider I-III Remastered'
+        if ((Test-Path -LiteralPath "$d\tomb123.exe") -and (Test-Path -LiteralPath "$d\1")) { return $d }
+    }
+    return $null
+}
+
 # Offline logic tests: each one links the mod sources it covers against a fake game in memory.
 $tests = @(
+    @('sha256_test', 'src\sha256.cpp'),
     @('facing_logic_test', 'src\facing.cpp'),
     @('grab_aim_logic_test', 'src\grab.cpp src\aim.cpp'),
     @('aimfire_test', 'src\aimfire.cpp'),
@@ -53,7 +81,7 @@ $tests = @(
 Push-Location $root
 try {
     Invoke-Vc 'ml64 /nologo /c /Cp /Fo build\stubs.obj src\stubs.asm'
-    Invoke-Vc 'cl /nologo /O2 /MT /LD /W4 /EHsc /Fobuild\ /Fe:build\tomb1.dll src\proxy.cpp src\menu.cpp src\fly.cpp src\god.cpp src\air.cpp src\dash.cpp src\weapon.cpp src\jump.cpp src\camera.cpp src\facing.cpp src\grab.cpp src\aim.cpp src\kofont.cpp src\featherfall.cpp src\fireproof.cpp src\aimfire.cpp src\noslide.cpp src\hitfx.cpp src\sfx.cpp src\giveall.cpp src\headshot.cpp src\autopilot.cpp build\stubs.obj /link /DEF:tomb1.def user32.lib gdi32.lib winmm.lib'
+    Invoke-Vc 'cl /nologo /O2 /MT /LD /W4 /EHsc /Fobuild\ /Fe:build\tomb1.dll src\proxy.cpp src\sha256.cpp src\menu.cpp src\fly.cpp src\god.cpp src\air.cpp src\dash.cpp src\weapon.cpp src\jump.cpp src\camera.cpp src\facing.cpp src\grab.cpp src\aim.cpp src\kofont.cpp src\featherfall.cpp src\fireproof.cpp src\aimfire.cpp src\noslide.cpp src\hitfx.cpp src\sfx.cpp src\giveall.cpp src\headshot.cpp src\autopilot.cpp build\stubs.obj /link /DEF:tomb1.def user32.lib gdi32.lib winmm.lib'
     Write-Host "built: $root\build\tomb1.dll"
     if (-not $Test) { return }
 
@@ -72,7 +100,7 @@ try {
     if ($failed) { throw "tests failed: $($failed -join ', ')" }
 
     if (-not $Game) { $Game = $env:TR123_GAME }
-    if (-not $Game) { . "$root\release\files\common.ps1"; $Game = Find-GameDir $root }
+    if (-not $Game) { $Game = Find-GameDir }
     $orig = $null
     if ($Game) {
         # The original may already be renamed to tomb1_orig.dll in the game folder.
@@ -81,15 +109,31 @@ try {
     }
     if (-not $orig) { Write-Host 'harness skipped: the game was not found (pass -Game <folder> to run it)'; return }
     Invoke-Vc 'cl /nologo /MT /EHsc /W4 /Fobuild\ /Fe:build\harness.exe test\harness.cpp /link user32.lib psapi.lib'
+
+    # 1. the supported original: the proxy must hook it
     $t = "$root\build\scratch\1"
     Remove-Item -Recurse -Force "$root\build\scratch" -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Force $t | Out-Null
     Copy-Item $orig "$t\tomb1_orig.dll"
     Copy-Item "$root\build\tomb1.dll" "$t\tomb1.dll"
-    Copy-Item "$root\trmod.ini" "$t\trmod.ini"
+    Copy-Item "$root\trr.ini" "$t\trr.ini"
     & "$root\build\harness.exe" $t
     $rc = $LASTEXITCODE
-    Write-Host "--- trmod.log from harness run ---"
-    Get-Content "$t\trmod.log"
+    Write-Host "--- trr.log from harness run ---"
+    Get-Content "$t\trr.log"
     if ($rc -ne 0) { throw "harness failed" }
+
+    # 2. an original that is not the supported build (one byte appended): the proxy must leave the game alone
+    $b = "$root\build\scratch_bad\1"
+    Remove-Item -Recurse -Force "$root\build\scratch_bad" -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force $b | Out-Null
+    $bytes = [IO.File]::ReadAllBytes($orig) + [byte]0
+    [IO.File]::WriteAllBytes("$b\tomb1_orig.dll", $bytes)
+    Copy-Item "$root\build\tomb1.dll" "$b\tomb1.dll"
+    Copy-Item "$root\trr.ini" "$b\trr.ini"
+    & "$root\build\harness.exe" $b refuse
+    $rc = $LASTEXITCODE
+    Write-Host "--- trr.log from the refusal run ---"
+    Get-Content "$b\trr.log"
+    if ($rc -ne 0) { throw "harness (refusal run) failed" }
 } finally { Pop-Location }
