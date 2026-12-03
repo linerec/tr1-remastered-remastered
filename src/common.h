@@ -60,6 +60,7 @@ extern Mod hitfx_mod;
 extern Mod giveall_mod;
 extern Mod headshot_mod;
 extern Mod autopilot_mod;   // autopilot.cpp: diagnostic input driver, [debug] autopilot=1 only
+extern Mod fair_mod;        // fair.cpp: enemy behaviour that stays fair under free aim ([fair])
 
 // Hook a function at its entry. `expect` (expect_len bytes) must match the code at `fn`, otherwise
 // nothing is patched. The first `stolen` bytes (>= 5, on an instruction boundary, position

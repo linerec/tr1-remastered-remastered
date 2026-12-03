@@ -14,6 +14,9 @@
 //     enemy. With no enemy it is where the crosshair ray hits the level (engine LOS from the camera);
 //   * the arms always lock onto that aim point, so they point at the crosshair and FireWeapon only hits when the
 //     crosshair is really on the enemy.
+//   * close range: an enemy right next to her sits well off the crosshair line (the camera is behind her shoulder),
+//     so the assist radius and the pick radius grow with how close it is, up to x(1 + close_assist) at one floor
+//     tile and less, back to normal from three tiles on.
 // The crosshair ray comes from camera.cpp (aim_ray, last drawn frame). Outside aim mode the originals run.
 // lara.target is only needed inside the tick (FireWeapon runs in LaraGun); post() clears it again, because the
 // combat camera (0x7D880) turns the camera toward lara.target + target_angles whenever it is set, which would
@@ -47,6 +50,7 @@ double g_assist_radius = 120.0;// world units: full pull when the crosshair line
 double g_cone = 0.1745;        // radians (10 degrees)
 double g_pick_radius = 320.0;  // world units from the ray (big enemies up close)
 double g_conv_min = 2048.0;    // world units: nearest aim point along the crosshair ray when no enemy is under it
+double g_close = 2.0;          // close range: radii grow by up to this much extra (x3 at one floor tile), 0 = off
 int g_logged = 0;
 uint8_t* g_last_target = nullptr;
 bool g_ran = false;            // the modern aiming ran this tick: clear lara.target in post()
@@ -98,13 +102,23 @@ OnRay relate(const double o[3], const double d[3], const GameVector& p) {
     return r;
 }
 
+// Close range: an enemy right next to her sits well off the crosshair line (the camera is behind her shoulder), so
+// the radii grow with how close it is: x(1 + close_assist) at one floor tile or less, x1 from three tiles on.
+double close_scale(double dist) {
+    if (g_close <= 0.0) return 1.0;
+    double f = (3072.0 - dist) / 2048.0;
+    f = f < 0.0 ? 0.0 : (f > 1.0 ? 1.0 : f);
+    return 1.0 + g_close * f;
+}
+
 // How strongly the aim is pulled to an enemy's centre: 1 inside `assist` degrees or `assist_radius` units of the
-// crosshair line, fading to 0 at `assist_fade` degrees / twice the radius.
-double assist_pull(const OnRay& r) {
+// crosshair line, fading to 0 at `assist_fade` degrees / twice the radius. `scale` widens the radius (close_scale).
+double assist_pull(const OnRay& r, double scale) {
     double by_angle = r.angle <= g_assist ? 1.0 : 0.0;
     if (g_assist_fade > g_assist) by_angle = (g_assist_fade - r.angle) / (g_assist_fade - g_assist);
     double by_dist = 0.0;
-    if (g_assist_radius > 0.0) by_dist = (2.0 * g_assist_radius - r.perp) / g_assist_radius;
+    const double radius = g_assist_radius * scale;
+    if (radius > 0.0) by_dist = (2.0 * radius - r.perp) / radius;
     const double p = by_angle > by_dist ? by_angle : by_dist;
     return p < 0.0 ? 0.0 : (p > 1.0 ? 1.0 : p);
 }
@@ -126,11 +140,13 @@ void pick_target(const int16_t* winfo, const double o[3], const double d[3]) {
         const double ex = static_cast<double>(*reinterpret_cast<int32_t*>(it + tr1::ITEM_POS_X)) - gun.x;
         const double ey = static_cast<double>(*reinterpret_cast<int32_t*>(it + tr1::ITEM_POS_Y)) - gun.y;
         const double ez = static_cast<double>(*reinterpret_cast<int32_t*>(it + tr1::ITEM_POS_Z)) - gun.z;
-        if (ex * ex + ey * ey + ez * ez > static_cast<double>(range) * range) continue;
+        const double dist2 = ex * ex + ey * ey + ez * ez;
+        if (dist2 > static_cast<double>(range) * range) continue;
         GameVector tp;
         target_pos(it, &tp);
         const OnRay r = relate(o, d, tp);
-        if (r.along <= 0.0 || !(r.angle <= g_cone || r.perp <= g_pick_radius) || r.angle >= best_angle) continue;
+        const double pick_radius = g_pick_radius * close_scale(std::sqrt(dist2));
+        if (r.along <= 0.0 || !(r.angle <= g_cone || r.perp <= pick_radius) || r.angle >= best_angle) continue;
         GameVector to = tp;
         if (!los(gun, &to)) continue;
         best = it;
@@ -158,7 +174,8 @@ void aim_at_crosshair(const int16_t* winfo, const double o[3], const double d[3]
         GameVector tp;
         reinterpret_cast<TargetPosFn>(g_base + tr1::RVA_TARGET_POS)(target, &tp);
         const OnRay r = relate(o, d, tp);
-        const double pull = assist_pull(r);
+        const double gx = tp.x - gun.x, gy = tp.y - gun.y, gz = tp.z - gun.z;
+        const double pull = assist_pull(r, close_scale(std::sqrt(gx * gx + gy * gy + gz * gz)));
         // the crosshair line at the enemy's depth, pulled toward its centre by the assist
         const double px = o[0] + d[0] * r.along, py = o[1] + d[1] * r.along, pz = o[2] + d[2] * r.along;
         ax = px + (tp.x - px) * pull; ay = py + (tp.y - py) * pull; az = pz + (tp.z - pz) * pull;
@@ -249,6 +266,7 @@ bool aimfire_init() {
     g_pick_radius = deg(L"pick_radius", L"320", 0.0, 2048.0);
     if (g_pick_radius < 2.0 * g_assist_radius) g_pick_radius = 2.0 * g_assist_radius;
     g_conv_min = deg(L"converge_min", L"2048", 0.0, 8192.0);
+    g_close = deg(L"close_assist", L"2", 0.0, 6.0);
     if (!g_orig_info) {
         static const uint8_t info_bytes[7] = {0x40, 0x55, 0x41, 0x55, 0x48, 0x8B, 0xEC};   // push rbp; push r13; mov rbp,rsp
         static const uint8_t new_bytes[5] = {0x48, 0x89, 0x4C, 0x24, 0x08};                // mov [rsp+8],rcx
@@ -270,8 +288,8 @@ bool aimfire_init() {
     }
     aimfire_mod.on = true;
     log("aimfire: modern aiming in aim mode: assist full within %.1f deg / %.0f units, fading out by %.1f deg / %.0f units; "
-        "pick cone %.0f deg / %.0f units; aim point at least %.0f units out", assist, g_assist_radius, fade,
-        2.0 * g_assist_radius, cone, g_pick_radius, g_conv_min);
+        "pick cone %.0f deg / %.0f units; aim point at least %.0f units out; close range radii up to x%.1f",
+        assist, g_assist_radius, fade, 2.0 * g_assist_radius, cone, g_pick_radius, g_conv_min, 1.0 + g_close);
     return true;
 }
 

@@ -20,6 +20,19 @@ TRR (Tomb Raider Remastered Remastered) - changes
 - Headshots: 3x damage instead of 10x (1.5x for big enemies, [headshot] damage / damage_big / big_hp). A
   headshot now adds a burst of the game's own blood on the head, which the engine draws with depth and
   lighting like any other blood. Knocking the head off is off by default ([headshot] knock_off=1 turns it on).
+- Fair Combat (new, on by default; menu entry "Fair Combat"): with the free aim of the aim mode, enemies that
+  run behind her, hug her back or shoot from behind the camera can only be answered by turning the view first.
+  Fair Combat leaves everything she is looking at as the game has it and eases only what happens out of her
+  view: an enemy that has not noticed her yet takes a while to when it is behind her; the human enemies' shots
+  hit less often from out of view, only two of those may hit at a time and the first shots miss (the ricochet
+  next to her shows where it comes from); chasing animals (wolves, bears, big cats, gorillas, rats, crocodiles,
+  raptors) cannot run from her front to her back close to her and close in a little slower from afar; bites
+  from out of view do no damage right after the animal arrived, and hits from two enemies out of view do not
+  stack. Bosses are untouched. Only with modern aiming under Modern Controls (not with the game's own auto-aim).
+  [fair] in trr.ini: presets gentle / standard / strict, every rule can be set or switched off; trr.log gets
+  a short summary every 5 seconds of fighting.
+- Aim mode: close range assist. An enemy right next to her sits well off the crosshair line, so the aim assist
+  radius and the radius for picking an enemy grow up to three times as it gets close ([aimmode] close_assist).
 
 1.0.1
 - The super weapon formerly called "BFG" is now the plasma cannon (menu, panel, log, trmod.ini). Its settings

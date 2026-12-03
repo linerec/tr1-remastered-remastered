@@ -16,7 +16,10 @@ namespace trmod {
 uint8_t* g_base = nullptr;
 void log(const char*, ...) {}
 int cfg_int(const wchar_t*, const wchar_t*, int def) { return def; }
-void cfg_str(const wchar_t*, const wchar_t*, const wchar_t* def, wchar_t* out, int n) { wcscpy_s(out, n, def); }
+static const wchar_t* g_close_cfg = L"0";   // [aimmode] close_assist: off for the geometry cases, on in section 8
+void cfg_str(const wchar_t*, const wchar_t* key, const wchar_t* def, wchar_t* out, int n) {
+    wcscpy_s(out, n, wcscmp(key, L"close_assist") == 0 ? g_close_cfg : def);
+}
 void lara_extra_steps(int) {}
 static bool g_aiming = true;
 bool aim_mode_now() { return g_aiming; }
@@ -221,6 +224,24 @@ int main() {
     info(winfo);
     pick(winfo);
     check(g_orig_info_calls == i0 + 1 && g_orig_new_calls == n0 + 1, "the game's own targeting runs");
+
+    printf("8. Close range (close_assist)\n");
+    g_aiming = true;
+    active({1});
+    place(1, 190 + 600, -300, 400, 100);                 // 600 units right of the ray, 890 from her gun: right beside her
+    pick(winfo);
+    check(target() == nullptr, "close_assist off: 600 units from the crosshair line is not under it");
+    g_close_cfg = L"2";
+    check(aimfire_mod.init(), "init again with close_assist=2");
+    pick(winfo);
+    check(target() == item(1), "close_assist on: an enemy this close is picked up to 3x further from the line (960 units)");
+    check(near_units(ta(0), std::atan2(ox + 600.0 / 3.0, 400.0), 24),
+          "and the assist radius grew too: 600 units off (radius 360, fading by 720) pulls a third of the way");
+    place(1, 190 + 1000, -300, 3400, 100);              // 1000 units off the line and far away: nothing changes there
+    pick(winfo);
+    check(target() == nullptr, "far away (3.8 tiles) the radii are the normal ones again: not a target");
+    g_close_cfg = L"0";
+    aimfire_mod.init();
 
     printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);
     return g_fail ? 1 : 0;

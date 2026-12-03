@@ -74,6 +74,13 @@ THE MODS (default state in brackets)
   strokes, told apart by colour (pale grey = hit, white = kill, amber = a shot on the head; the colours are
   in trr.ini). No sound of its own: the game's own blood and hit sounds are not touched. With the shotgun a
   kill or a headshot also jolts the view a little. Presets in trr.ini: [hitfx] preset=subtle, classic or arcade.
+- Fair Combat [on]: with free aim, an enemy that runs behind her or shoots from behind the camera can only be
+  answered by turning the view first. This keeps what she is looking at exactly as the game has it and eases only
+  what happens out of view: enemies that have not noticed her take longer to when they are behind her, shooters
+  out of view hit less (the first shots miss, a ricochet shows where they are), chasing animals cannot run
+  from her front to her back close to her, bites from out of view do no damage right after an animal arrived
+  and do not stack. Bosses are untouched; with the game's own auto-aim nothing changes. In trr.ini:
+  [fair] preset=gentle, standard or strict (off = no rules), every rule can be set or switched off.
 - Headshots [on]: a hit on an enemy's head does 3x damage (1.5x for big enemies such as the T-Rex) and
   the head gets an extra burst of the game's blood. Not for Natla or Lara's double. In trr.ini:
   [headshot] damage, blood=0 for no extra blood, knock_off=1 to let a killing headshot knock the head off
@@ -85,7 +92,8 @@ Switch on Modern Camera, use Modern controls and draw the weapons. A crosshair a
 screen, the camera moves in over her right shoulder and she always faces where the camera looks:
 W runs, A / D side-step, S walks backwards, the diagonals mix them (her hips turn, the upper body keeps
 aiming). Jump plus a direction gives forward / side / back jumps. The crosshair decides where she aims and
-what she hits; there is no lock-on, only a light aim assist for near misses. Needs Face Forward on.
+what she hits; there is no lock-on, only a light aim assist for near misses (stronger for enemies right next
+to her). Needs Face Forward on.
 
 
 SETTINGS

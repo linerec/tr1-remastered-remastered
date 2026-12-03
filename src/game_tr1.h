@@ -227,6 +227,26 @@ constexpr uint32_t COLL_FLAGS       = 0x8C;      // uint16
 constexpr uint16_t COLL_SLOPES_ARE_WALLS = 0x1;
 constexpr uint16_t COLL_SLOPES_ARE_PITS  = 0x4;
 
+// --- enemy behaviour (fair.cpp), D, 2026-12-03 (see docs/ENEMY_FAIRNESS_RESEARCH_2026-12-03.md in the work tools) ---
+// AIInfo(ITEM*, AI_INFO*) 0x1F20: called by every creature control routine each tick. Fills AI_INFO from the item and
+// Lara: zone of its box, zone of her box (| 0x4000 when she cannot be reached), squared distance, ahead (she is within
+// +-90 deg of its heading), bite, angle to her, its heading off her yaw. The engine's own "she is not seen" state is
+// enemy zone 0x4000, distance 0x7FFFFFFF, ahead / bite / angles 0. Prologue 40 53 55 57 48 83 EC 20.
+constexpr uint32_t RVA_CREATURE_AI_INFO = 0x1F20;
+// int CreatureAnimation(int16 item, int16 turn, int16 tilt) 0x32A0: AnimateItem, clamp into its box, turn, and revert
+// to the old x/y/z (return 1) when another creature is in the way; 0 when it is dead. Prologue 66 89 54 24 10 | 66 89 4C 24 08 | 55 56 41 57.
+constexpr uint32_t RVA_CREATURE_ANIM = 0x32A0;
+// bool ShotLara(ITEM* shooter, int dist2, int* gun, int16 damage) 0x35050: one shot of a human enemy (Larson, Pierre,
+// the skater, the cowboy, id 32): hits with ((0x3100000 - dist2) / 0x620 - 0x2000) / 32768, a dist2 above 0x3100000
+// is a certain miss (ricochet near her). Returns the hit. Prologue 66 44 89 4C 24 20 | 55 53 41 54 41 55.
+constexpr uint32_t RVA_SHOT_LARA = 0x35050;
+constexpr int32_t  SHOT_MISS_DIST2 = 0x3100001;
+// DamageLara 0x5AEF0 is RVA_DAMAGE_LARA above; its 5th argument is the attacking ITEM* (null for traps).
+constexpr uint32_t ITEM_CREATURE = 0x50;          // D: pointer to the creature block (null when it has none)
+constexpr uint32_t CREATURE_MOOD = 0x14;          // D: int32: 0 bored, 1 attack, 2 escape, 3 stalk
+constexpr uint32_t AI_ZONE = 0x00, AI_ENEMY_ZONE = 0x02, AI_DISTANCE = 0x04, AI_AHEAD = 0x08, AI_BITE = 0x0C,
+                   AI_ANGLE = 0x10, AI_FACING = 0x14;   // D: AI_INFO field offsets
+
 // --- Lara anim states (current/goal) ---
 enum State : int16_t {
     ST_WALK = 0, ST_RUN = 1, ST_STOP = 2, ST_FORWARD_JUMP = 3, ST_FAST_FALL = 9, ST_HANG = 10, ST_REACH = 11, ST_COMPRESS = 15, ST_HANG_UP = 19, ST_BACK_JUMP = 25, ST_RIGHT_JUMP = 26,

@@ -70,6 +70,7 @@ $tests = @(
     @('facing_logic_test', 'src\facing.cpp'),
     @('grab_aim_logic_test', 'src\grab.cpp src\aim.cpp'),
     @('aimfire_test', 'src\aimfire.cpp'),
+    @('fair_test', 'src\fair.cpp'),
     @('air_fire_test', 'src\featherfall.cpp src\jump.cpp src\fireproof.cpp'),
     @('kofont_test', 'src\kofont.cpp'),
     @('camera_test', 'src\camera.cpp'),
@@ -81,7 +82,7 @@ $tests = @(
 Push-Location $root
 try {
     Invoke-Vc 'ml64 /nologo /c /Cp /Fo build\stubs.obj src\stubs.asm'
-    Invoke-Vc 'cl /nologo /O2 /MT /LD /W4 /EHsc /Fobuild\ /Fe:build\tomb1.dll src\proxy.cpp src\sha256.cpp src\menu.cpp src\fly.cpp src\god.cpp src\air.cpp src\dash.cpp src\weapon.cpp src\jump.cpp src\camera.cpp src\facing.cpp src\grab.cpp src\aim.cpp src\kofont.cpp src\featherfall.cpp src\fireproof.cpp src\aimfire.cpp src\noslide.cpp src\hitfx.cpp src\giveall.cpp src\headshot.cpp src\autopilot.cpp build\stubs.obj /link /DEF:tomb1.def user32.lib gdi32.lib'
+    Invoke-Vc 'cl /nologo /O2 /MT /LD /W4 /EHsc /Fobuild\ /Fe:build\tomb1.dll src\proxy.cpp src\sha256.cpp src\menu.cpp src\fly.cpp src\god.cpp src\air.cpp src\dash.cpp src\weapon.cpp src\jump.cpp src\camera.cpp src\facing.cpp src\grab.cpp src\aim.cpp src\kofont.cpp src\featherfall.cpp src\fireproof.cpp src\aimfire.cpp src\noslide.cpp src\hitfx.cpp src\giveall.cpp src\headshot.cpp src\autopilot.cpp src\fair.cpp build\stubs.obj /link /DEF:tomb1.def user32.lib gdi32.lib'
     Write-Host "built: $root\build\tomb1.dll"
     if (-not $Test) { return }
 
