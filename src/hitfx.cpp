@@ -1,13 +1,12 @@
 // Hit Feedback: when one of Lara's shots hits an enemy you see it, hear it and feel it, as in current shooters.
 //   * hit marker: four short diagonal ticks around the crosshair (aim mode), white for a hit, red for a kill, red with
 //     a ring for a headshot (menu.cpp draws it through hit_marker());
-//   * hit sound: a short, quiet tick for a hit, a tick with a low thud for a kill, a dry crack for a headshot
-//     ([hitfx] volume), played through sfx.cpp. The game's own blood, hit cries and impact effects already play for
-//     every hit (FireWeapon); this is only the confirmation on top;
+//     No sound of its own: the game's own blood, hit cries and impact effects already play for every hit
+//     (FireWeapon);
 //   * kick: with the shotgun, a kill or a headshot jolts the drawn view a little (camera_kick in camera.cpp; the
 //     aim itself does not move). Ordinary hits do not move the camera.
 // Hits are taken from the game's FireWeapon (hooked): each shot that damages its target, with the mesh its ray hit
-// (seen through a hook on GetSpheres while FireWeapon runs). One sound / marker / kick per tick (a shotgun blast
+// (seen through a hook on GetSpheres while FireWeapon runs). One marker / kick per tick (a shotgun blast
 // counts once). Without the hooks it falls back to comparing the active enemies' hit points after LaraControl while
 // one of her guns is flashing.
 #include <cmath>
@@ -31,13 +30,10 @@ uint32_t g_seen[kMaxItems];   // tick stamp of g_hp
 uint32_t g_tick = 10;
 uint8_t* g_last_lara = nullptr;
 volatile ULONGLONG g_hit_ms = 0;
-volatile int g_hit_kind = 0;  // marker: 1 hit, 2 kill, 3 headshot
+volatile int g_hit_kind = 0;  // marker: 1 hit, 2 kill, 3 headshot, 4 headshot that killed
 int g_marker_ms = 130;
 int g_kill_ms = 260;
 double g_kick = 1.0;
-int g_volume = 60;            // percent
-bool g_sound = true;
-ULONGLONG g_snd_ms = 0;       // when the last hit sound started (ordinary hits are limited to one per 90 ms)
 int g_logged = 0;
 
 // --- the shot hooks ---
@@ -47,86 +43,6 @@ bool g_hooks_tried = false;
 uint8_t* g_fire_target = nullptr;   // while FireWeapon runs
 int g_fire_best = -1;
 int g_tick_kind = 0;                // strongest hit of this tick (from the hook)
-
-// --- sound (played through sfx.cpp) ---
-int g_snd[5] = {-1, -1, -1, -1, -1};   // by kind 1..4
-
-// Building blocks of the clips (added into a float buffer).
-void add_thump(float* b, int n, double t0, double f0, double f1, double sweep, double tau, double amp) {
-    const double kPi = 3.14159265358979323846;
-    double ph = 0.0;
-    for (int i = static_cast<int>(t0 * kSfxRate); i < n; ++i) {
-        const double t = i / static_cast<double>(kSfxRate) - t0;
-        const double f = f1 + (f0 - f1) * std::exp(-t / sweep);   // pitch falls from f0 to f1
-        ph += 2.0 * kPi * f / kSfxRate;
-        const double env = std::exp(-t / tau) * (t < 0.002 ? t / 0.002 : 1.0);
-        b[i] += static_cast<float>(amp * env * std::sin(ph));
-    }
-}
-void add_tone(float* b, int n, double t0, double f, double tau, double amp) {
-    const double kPi = 3.14159265358979323846;
-    for (int i = static_cast<int>(t0 * kSfxRate); i < n; ++i) {
-        const double t = i / static_cast<double>(kSfxRate) - t0;
-        b[i] += static_cast<float>(amp * std::exp(-t / tau) * std::sin(2.0 * kPi * f * t) * (t < 0.001 ? t / 0.001 : 1.0));
-    }
-}
-// Noise burst; lp in (0, 1]: one-pole low-pass (small = darker); hp: subtract the low-passed part (crack).
-void add_noise(float* b, int n, double t0, double tau, double amp, double lp, bool hp, unsigned seed) {
-    double low = 0.0, low2 = 0.0;
-    for (int i = static_cast<int>(t0 * kSfxRate); i < n; ++i) {
-        const double t = i / static_cast<double>(kSfxRate) - t0;
-        seed = seed * 1103515245u + 12345u;
-        const double w = ((seed >> 16) & 0x7FFF) / 16383.5 - 1.0;
-        low += lp * (w - low);
-        low2 += 0.08 * (low - low2);
-        const double v = hp ? low - low2 : low;
-        b[i] += static_cast<float>(amp * std::exp(-t / tau) * v);
-    }
-}
-
-int make_clip(int ms, void (*fill)(float*, int), double vol) {
-    int n = 0;
-    int16_t* pcm = sfx_buffer(ms, &n);
-    if (!pcm || n <= 0) return -1;
-    float* f = new float[n]();
-    fill(f, n);
-    for (int i = 0; i < n; ++i) f[i] = static_cast<float>(std::tanh(f[i] * 1.1));   // soft clip
-    sfx_mix(pcm, n, f, vol);
-    delete[] f;
-    return sfx_add(pcm, n);
-}
-
-// The clips are short and dry on purpose: a confirmation that sits under the game's own sounds, not a sound effect
-// of its own. Levels are set by [hitfx] volume (percent).
-void fill_hit(float* b, int n) {        // a soft tick
-    add_noise(b, n, 0.0, 0.0025, 0.55, 0.85, true, 777u);
-    add_tone(b, n, 0.0, 1900.0, 0.011, 0.45);
-    add_thump(b, n, 0.0, 260.0, 150.0, 0.01, 0.018, 0.30);
-}
-void fill_kill(float* b, int n) {       // a tick over a low thud
-    add_noise(b, n, 0.0, 0.003, 0.5, 0.85, true, 4242u);
-    add_tone(b, n, 0.0, 1500.0, 0.012, 0.35);
-    add_thump(b, n, 0.0, 180.0, 80.0, 0.03, 0.045, 0.75);
-}
-void fill_head(float* b, int n) {       // a dry, bright crack
-    add_noise(b, n, 0.0, 0.003, 0.8, 1.0, true, 31337u);
-    add_tone(b, n, 0.0, 2700.0, 0.03, 0.40);
-    add_tone(b, n, 0.0, 4100.0, 0.018, 0.18);
-    add_thump(b, n, 0.0, 220.0, 110.0, 0.012, 0.03, 0.45);
-}
-void fill_headkill(float* b, int n) {   // the crack with a short thud under it
-    fill_head(b, n);
-    add_thump(b, n, 0.012, 150.0, 60.0, 0.03, 0.06, 0.6);
-}
-
-// Synthesizes the clips and registers them (no device work: safe inside Mod::init / DllMain).
-void sound_init() {
-    const double vol = g_volume / 100.0;
-    g_snd[1] = make_clip(70, fill_hit, vol);
-    g_snd[2] = make_clip(140, fill_kill, vol);
-    g_snd[3] = make_clip(150, fill_head, vol);
-    g_snd[4] = make_clip(200, fill_headkill, vol);
-}
 
 bool fired_now() {
     const uint8_t* info = tr1::lara_info();
@@ -232,9 +148,9 @@ void hitfx_post() {
     }
 }
 
-// preset=subtle|classic|arcade sets the defaults of volume, marker_ms and kick; a key in the ini overrides it.
-struct Preset { const wchar_t* name; int volume; int marker_ms; const wchar_t* kick; };
-const Preset kPresets[] = {{L"subtle", 40, 110, L"0"}, {L"classic", 60, 130, L"1.0"}, {L"arcade", 85, 180, L"1.6"}};
+// preset=subtle|classic|arcade sets the defaults of marker_ms and kick; a key in the ini overrides it.
+struct Preset { const wchar_t* name; int marker_ms; const wchar_t* kick; };
+const Preset kPresets[] = {{L"subtle", 110, L"0"}, {L"classic", 130, L"1.0"}, {L"arcade", 180, L"1.6"}};
 
 bool hitfx_init() {
     if (!cfg_int(L"hitfx", L"enabled", 1)) return false;
@@ -242,10 +158,6 @@ bool hitfx_init() {
     cfg_str(L"hitfx", L"preset", L"classic", pname, 24);
     const Preset* pre = &kPresets[1];
     for (const Preset& p : kPresets) if (_wcsicmp(pname, p.name) == 0) pre = &p;
-    g_volume = cfg_int(L"hitfx", L"volume", pre->volume);
-    if (g_volume < 0) g_volume = 0;
-    if (g_volume > 100) g_volume = 100;
-    g_sound = cfg_int(L"hitfx", L"sound", 1) != 0;
     g_marker_ms = cfg_int(L"hitfx", L"marker_ms", pre->marker_ms);
     if (g_marker_ms < 50) g_marker_ms = 50;
     if (g_marker_ms > 1000) g_marker_ms = 1000;
@@ -255,11 +167,10 @@ bool hitfx_init() {
     g_kick = _wtof(buf);
     if (g_kick < 0.0) g_kick = 0.0;
     if (g_kick > 4.0) g_kick = 4.0;
-    if (g_sound && g_volume > 0 && g_snd[1] < 0) sound_init();
     const bool hooked = shot_hooks_install();
     hitfx_mod.on = cfg_int(L"hitfx", L"default_on", 1) != 0;
-    log("hitfx: preset %ls, marker %d ms (kill %d), sound %s (volume %d), kick x%.1f, hits from %s, default_on=%d",
-        pre->name, g_marker_ms, g_kill_ms, g_snd[1] >= 0 ? "on" : "off", g_volume, g_kick,
+    log("hitfx: preset %ls, marker %d ms (kill %d), kick x%.1f, hits from %s, default_on=%d",
+        pre->name, g_marker_ms, g_kill_ms, g_kick,
         hooked ? "FireWeapon" : "hit point drops", (int)hitfx_mod.on);
     return true;
 }
@@ -292,12 +203,8 @@ bool shot_hooks_install() {
 void hit_feedback_kind(int kind) {
     if (!hitfx_mod.on || kind < 1 || kind > 4) return;
     const ULONGLONG now = GetTickCount64();
-    g_hit_kind = kind >= 3 ? 3 : kind;
+    g_hit_kind = kind;
     g_hit_ms = now;
-    if (g_sound && (kind >= 2 || now - g_snd_ms >= 90)) {   // a burst of ordinary hits ticks once per 90 ms
-        sfx_play(g_snd[kind]);
-        g_snd_ms = now;
-    }
     // Only the shotgun moves the view, and only for a kill or a headshot: a small jolt (about 0.4 degrees).
     static const double kKick[5] = {0.0, 0.0, 0.9, 0.9, 1.0};
     const int16_t gun = *reinterpret_cast<const int16_t*>(tr1::lara_info() + tr1::INFO_GUN_TYPE);
@@ -313,6 +220,6 @@ int hit_marker() {
     return 0;
 }
 
-Mod hitfx_mod = {"hitfx", "Hit Feedback (marker, sound, kick)", hitfx_init, nullptr, hitfx_post, nullptr, false, false};
+Mod hitfx_mod = {"hitfx", "Hit Feedback (crosshair marker, shotgun kick)", hitfx_init, nullptr, hitfx_post, nullptr, false, false};
 
 }  // namespace trmod

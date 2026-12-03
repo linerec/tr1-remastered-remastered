@@ -29,10 +29,6 @@ void cfg_str(const wchar_t*, const wchar_t*, const wchar_t* def, wchar_t* out, i
 static double g_kick = 0.0;
 static int g_kicks = 0;
 void camera_kick(double s) { g_kick = s; ++g_kicks; }
-int sfx_add(const int16_t*, int) { return -1; }
-void sfx_play(int) {}
-int16_t* sfx_buffer(int, int* n) { *n = 0; return nullptr; }
-void sfx_mix(int16_t*, int, const float*, double) {}
 bool aim_ray(double*, double*) { return false; }
 static void* g_slide_hook = nullptr;
 static void* g_coll_hook = nullptr;
@@ -169,7 +165,7 @@ int main() {
     put<int16_t>(item(2), tr1::ITEM_HITPOINTS, -2);
     put<int16_t>(item(1), tr1::ITEM_HITPOINTS, 9);
     hitfx_mod.post();
-    check(hit_marker() == 2, "kill marker (red) wins over a hit in the same tick (shotgun)");
+    check(hit_marker() == 2, "kill marker wins over a hit in the same tick (shotgun)");
     check(g_kicks == 1 && g_kick > 0.89 && g_kick < 0.91, "a shotgun kill: one small kick, once per tick");
 
     printf("7b. A kill with the pistols: marker, but no kick\n");

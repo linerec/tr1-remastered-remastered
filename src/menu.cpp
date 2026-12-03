@@ -97,21 +97,28 @@ void fill(HDC dc, int x0, int y0, int x1, int y1, HBRUSH b) {
     FillRect(dc, &r, b);
 }
 
-// Hit marker (hitfx): four short diagonal strokes around the cross, white for a hit, longer and red for a kill,
-// red with a ring for a headshot.
+// Hit marker (hitfx): four short diagonal strokes around the cross, told apart by colour only (no ring: a ring
+// with the strokes through it read as a "not allowed" sign). A hit: pale grey. A kill: white and longer. A shot
+// on the head (aim exactly right): a strong amber, longer and thicker. [hitfx] marker_hit / marker_kill /
+// marker_head set the colours (RRGGBB). Every stroke has a dark outline, so it reads on any background.
+COLORREF g_col_hit = RGB(200, 200, 200), g_col_kill = RGB(255, 255, 255), g_col_head = RGB(255, 190, 0);
+
+COLORREF parse_color(const wchar_t* s, COLORREF def) {
+    while (*s == L' ' || *s == L'#') ++s;
+    wchar_t* end = nullptr;
+    const unsigned long v = wcstoul(s, &end, 16);
+    if (end != s + 6 || (*end != 0 && *end != L' ')) return def;
+    return RGB((v >> 16) & 255, (v >> 8) & 255, v & 255);
+}
+
 void marker_paint(HDC dc, int c, int n, int kind) {
+    const bool head = kind >= 3;
     const double r0 = n * (kind >= 2 ? 0.42 : 0.40), r1 = n * (kind >= 2 ? 0.95 : 0.78);
-    const int w = n >= 40 ? 3 : 2;
-    const COLORREF col = kind >= 2 ? RGB(255, 40, 30) : RGB(255, 255, 255);
+    const int w = (n >= 40 ? 3 : 2) + (head ? 1 : 0);
+    const COLORREF col = head ? g_col_head : (kind == 2 ? g_col_kill : g_col_hit);
     for (int pass = 0; pass < 2; ++pass) {
         HPEN pen = CreatePen(PS_SOLID, pass == 0 ? w + 2 : w, pass == 0 ? RGB(0, 0, 0) : col);
         HGDIOBJ old = SelectObject(dc, pen);
-        if (kind == 3) {   // ring
-            HGDIOBJ ob = SelectObject(dc, GetStockObject(NULL_BRUSH));
-            const int rr = static_cast<int>(n * 0.97);   // the window is 2n+1 wide
-            Ellipse(dc, c - rr, c - rr, c + rr + 1, c + rr + 1);
-            SelectObject(dc, ob);
-        }
         for (int q = 0; q < 4; ++q) {
             const int sx = (q & 1) ? 1 : -1, sy = (q & 2) ? 1 : -1;
             const int a = static_cast<int>(r0 * 0.7071 + 0.5), b = static_cast<int>(r1 * 0.7071 + 0.5);
@@ -390,6 +397,13 @@ void menu_start(Mod* const* mods, int count) {
     g_cross_size = cfg_int(L"aimmode", L"crosshair_size", 24);
     if (g_cross_size < 8) g_cross_size = 8;
     if (g_cross_size > 120) g_cross_size = 120;
+    wchar_t col[16];
+    cfg_str(L"hitfx", L"marker_hit", L"C8C8C8", col, 16);
+    g_col_hit = parse_color(col, g_col_hit);
+    cfg_str(L"hitfx", L"marker_kill", L"FFFFFF", col, 16);
+    g_col_kill = parse_color(col, g_col_kill);
+    cfg_str(L"hitfx", L"marker_head", L"FFBE00", col, 16);
+    g_col_head = parse_color(col, g_col_head);
     log("menu: %d item(s), key '%ls' (vk=0x%02X), beep=%d", g_n, g_key_name, g_menu_vk, (int)g_beep);
     HANDLE t = CreateThread(nullptr, 0, overlay_thread, nullptr, 0, nullptr);
     if (t) CloseHandle(t);

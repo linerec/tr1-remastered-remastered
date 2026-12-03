@@ -70,10 +70,10 @@ THE MODS (default state in brackets)
 - Modern Camera [off]: closer, over-the-shoulder camera. Turns on aim mode (below).
 - Aim Assist [on]: the game's own lock-on gets a wider cone, longer range, faster arms and a tighter spread.
 - Fireproof [off]: she does not catch fire; flames, lava drops and lava floors do not hurt her.
-- Hit Feedback [on]: a small marker flashes on the crosshair (white = hit, red = kill, red with a ring =
-  headshot) and a short, quiet tick plays (a thud under it for a kill, a dry crack for a headshot). With the
-  shotgun a kill or a headshot also jolts the view a little. The game's own blood and hit sounds are not
-  touched. Presets in trr.ini: [hitfx] preset=subtle, classic or arcade.
+- Hit Feedback [on]: a small marker flashes around the crosshair when a shot hits: four short diagonal
+  strokes, told apart by colour (pale grey = hit, white = kill, amber = a shot on the head; the colours are
+  in trr.ini). No sound of its own: the game's own blood and hit sounds are not touched. With the shotgun a
+  kill or a headshot also jolts the view a little. Presets in trr.ini: [hitfx] preset=subtle, classic or arcade.
 - Headshots [on]: a hit on an enemy's head does 3x damage (1.5x for big enemies such as the T-Rex) and
   the head gets an extra burst of the game's blood. Not for Natla or Lara's double. In trr.ini:
   [headshot] damage, blood=0 for no extra blood, knock_off=1 to let a killing headshot knock the head off

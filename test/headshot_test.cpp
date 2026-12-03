@@ -42,13 +42,6 @@ void cfg_str(const wchar_t* sec, const wchar_t* key, const wchar_t* def, wchar_t
 static double g_kick = 0.0;
 static int g_kicks = 0;
 void camera_kick(double s) { g_kick = s; ++g_kicks; }
-// The hit sounds: sfx_add hands out 101..104 in the order hitfx makes them (hit, kill, headshot, headshot kill).
-static int g_clips = 100;
-static int g_played = 0;
-int sfx_add(const int16_t*, int) { return ++g_clips; }
-void sfx_play(int id) { g_played = id; }
-int16_t* sfx_buffer(int ms, int* n) { *n = ms * kSfxRate / 1000; return new int16_t[*n]; }
-void sfx_mix(int16_t*, int, const float*, double) {}
 static bool g_aim = false;
 bool aim_ray(double o[3], double d[3]) {   // from her shoulder straight along +z at the head's height
     if (!g_aim) return false;
@@ -180,16 +173,15 @@ static void enemy(int n, int16_t obj, int16_t hp) {
 }
 static int16_t hp(int n) { return get<int16_t>(item(n), tr1::ITEM_HITPOINTS); }
 static int shoot(int n, int view_hit) {
-    Sleep(95);   // ordinary hits are limited to one sound per 90 ms
-    g_played = 0;
+    Sleep(280);   // let the last marker (130 ms, 260 ms for a kill or a headshot) go out
     g_view_hit = view_hit;
     int16_t angles[2] = {0, 0};
     const int r = g_fire_hook(1, item(n), item(0), angles);
     hitfx_mod.post();
     return r;
 }
-// The kind of the last shot (1 hit, 2 kill, 3 headshot, 4 headshot kill), read back from the sound that played.
-static int last_impact_kind() { return g_played ? g_played - 100 : 0; }
+// The kind of the shot just fired (1 hit, 2 kill, 3 headshot, 4 headshot kill; 0 = none), read back from the marker.
+static int last_impact_kind() { return hit_marker(); }
 
 int main() {
     g_base = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x500000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
@@ -231,10 +223,10 @@ int main() {
     enemy(1, 27, 50);
     g_kicks = 0;
     check(shoot(1, 2) == 1 && hp(1) == 48, "body hit: the gun's damage only (50 -> 48)");
-    check(g_kicks == 0 && hit_marker() == 1 && last_impact_kind() == 1, "hit: white marker and a tick, the camera stays still");
+    check(g_kicks == 0 && hit_marker() == 1 && last_impact_kind() == 1, "hit: a marker (and no sound), the camera stays still");
     check(shoot(1, -1) == -1 && hp(1) == 48 && g_kicks == 0 && last_impact_kind() == 0, "miss: nothing");
     check(shoot(1, 6) == 1 && hp(1) == 28, "headshot by the bullet path: x10 (48 -> 46 - 18 = 28)");
-    check(hit_marker() == 3 && last_impact_kind() == 3 && g_kicks == 0, "headshot (pistols): ring marker, its own sound, no kick");
+    check(hit_marker() == 3 && last_impact_kind() == 3 && g_kicks == 0, "headshot (pistols): its own marker kind, no kick");
     g_aim = true;
     check(shoot(1, 2) == 1 && hp(1) == 8, "aim mode, crosshair on the head, bullet lower: still a headshot (28 -> 8)");
     g_aim = false;

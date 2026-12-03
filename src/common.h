@@ -85,11 +85,11 @@ bool aim_crosshair_wanted();
 bool aim_ray(double origin[3], double dir[3]);
 // menu.cpp: width / height of the game window's client area (16/9 until the window is found). Any thread.
 double game_aspect();
-// hitfx.cpp: one of Lara's shots hit an enemy this tick: shows the hit marker, plays the hit sound and (shotgun kill or
-// headshot) kicks the camera, when the Hit Feedback mod is on. Kinds: 1 hit, 2 kill, 3 headshot, 4 headshot that
-// killed. Game thread.
+// hitfx.cpp: one of Lara's shots hit an enemy this tick: shows the hit marker and (shotgun kill or headshot) kicks the
+// camera, when the Hit Feedback mod is on. Kinds: 1 hit, 2 kill, 3 headshot, 4 headshot that killed. Game thread.
 void hit_feedback_kind(int kind);
-// hitfx.cpp: the hit marker to draw on the crosshair now: 0 none, 1 hit, 2 kill, 3 headshot. Any thread (overlay).
+// hitfx.cpp: the hit marker to draw on the crosshair now: 0 none, 1 hit, 2 kill, 3 headshot, 4 headshot that killed
+// (drawn alike). Any thread (overlay).
 int hit_marker();
 // hitfx.cpp: puts the FireWeapon / GetSpheres hooks in place once (from Mod::init, DllMain-safe). True when they are.
 bool shot_hooks_install();
@@ -100,14 +100,6 @@ bool headshot_on_hit(int16_t idx, uint8_t* item, int best, const int32_t (*sph)[
                      int32_t head[4]);
 // camera.cpp: a short kick of the drawn view (strength 1 = a normal hit). Does not move the aim. Game thread.
 void camera_kick(double strength);
-
-// sfx.cpp: synthesized sound clips on a few waveOut voices. sfx_add registers a clip (the memory must stay valid;
-// no device work, so fine in Mod::init); sfx_play queues it (any thread, never blocks). kSfxRate Hz, mono, 16 bit.
-constexpr int kSfxRate = 44100;
-int sfx_add(const int16_t* pcm, int samples);
-void sfx_play(int id);
-int16_t* sfx_buffer(int ms, int* samples);           // zeroed buffer for a clip of `ms` milliseconds
-void sfx_mix(int16_t* out, int n, const float* in, double gain);   // float [-1,1] -> PCM, with a short fade-out
 
 // proxy.cpp: the input of this tick as the game produced it, before any Mod::pre() changed it (game thread).
 uint32_t raw_input_flags();

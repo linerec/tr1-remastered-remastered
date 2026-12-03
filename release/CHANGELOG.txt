@@ -12,9 +12,11 @@ TRR (Tomb Raider Remastered Remastered) - changes
   Old [superweapon] / plasma / nuke lines in an existing settings file and the saved ammo in trmod_state.ini are
   simply ignored.
 - Hit Feedback, redone: the flash drawn on the enemy is gone (it was drawn over the game picture and did not
-  line up with the character). The crosshair marker is shorter, the sounds are short, quiet and dry (no more
-  boom and ring), a burst of ordinary hits ticks once per 90 ms, and the view kick is now only for a shotgun
-  kill or headshot (about 0.4 degrees). New [hitfx] presets: subtle, classic (default), arcade.
+  line up with the character). The hit sounds are gone (the game's own blood and hit cries are enough). The
+  crosshair marker is shorter and has no ring any more (a ring with the strokes through it looked like a "not
+  allowed" sign): a hit is pale grey, a kill white, a shot on the head amber, all colours settable in [hitfx].
+  The view kick is now only for a shotgun kill or headshot (about 0.4 degrees). New [hitfx] presets: subtle,
+  classic (default), arcade.
 - Headshots: 3x damage instead of 10x (1.5x for big enemies, [headshot] damage / damage_big / big_hp). A
   headshot now adds a burst of the game's own blood on the head, which the engine draws with depth and
   lighting like any other blood. Knocking the head off is off by default ([headshot] knock_off=1 turns it on).
