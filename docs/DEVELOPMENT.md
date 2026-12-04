@@ -13,7 +13,8 @@ that stays fair under free aim). The code builds, all offline tests and the harn
 `tomb1_orig.dll` pass, CI is green. **It has not been played in the game by anyone since the TRR changes**: the
 hit marker colours, the headshot burst, the menu key, and every Fair Combat number are untested by feel. That is
 why the version label is `beta`. It was uploaded to Nexus (mod 1147) as the main file; the virus scan was still
-running at the time of writing.
+running at the time of writing. **2.1.0-beta** (2026-12-03) adds the Flare, the centred camera with empty hands, the
+knock-off fix for the remastered graphics and the armed walk backwards; none of it has been seen in the game yet.
 
 ## 2. Branches and rules
 

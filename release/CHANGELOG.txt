@@ -1,6 +1,6 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
-Next version (not released yet)
+2.1.0-beta
 - Flare (new, off by default; menu entry "Flare (F: light / throw)"): Tomb Raider III's flare, as light only
   (TR1 has no flare model). F lights one in her left hand, F again throws it. Like in TR3 it flares up, burns a
   warm red-orange for about 27 seconds, sputters and dies, and it lights the place around it through the game's
