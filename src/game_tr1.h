@@ -199,6 +199,22 @@ constexpr uint32_t OBJECT_FLAGS       = 0x56;
 // ExplodingDeath(item number, mesh bits, damage) 0x4D640: the creature's meshes fly apart as body parts (fx object
 // 0xA8) and their bits leave item->mesh_bits; true once every mesh is gone. Creatures call it when blown up.
 constexpr uint32_t RVA_EXPLODING_DEATH = 0x4D640;
+// Remastered graphics (D, 2026-12-03): DrawAnimatingItem 0xFD50 sends an object that has a new model (byte at OBJECT
+// +0x68) to 0x6CD00, and that one sends creatures (OBJECT_FLAGS bit 1) on to 0x6C880(item, 0). Both first call
+// 0x6C190(item), which fills the bone matrices handed to the new renderer (interface +0x220): float[12] per bone at
+// RVA_SKIN_MATRICES, 3 rows of (x, y, z, translation) in the same space as the classic joint matrices. 0x6CD00 then
+// zeroes the bones of the meshes missing from mesh_bits, 0x6C880 only does that when its 2nd argument is set: on a
+// creature the remastered graphics ignore mesh_bits (a knocked-off head stays on the body).
+//   * OBJECT_SKIN_BONES 0: one bone per classic mesh, in mesh order.
+//   * otherwise that many bones; bone k follows classic mesh OBJECT_SKIN_MAP[k] (int32*), and 0x6C190 stores each
+//     mesh's joint matrix first at RVA_SKIN_JOINTS: float[16] per mesh, translation (the joint) at [12], [13], [14].
+// Prologue 4C 8B DC | 49 89 53 10 | 49 89 4B 08 (mov r11, rsp; mov [r11+10h], rdx; mov [r11+8], rcx).
+constexpr uint32_t RVA_SKIN_BONES     = 0x6C190;
+constexpr uint32_t RVA_SKIN_MATRICES  = 0x2FF620;   // float[32][12]
+constexpr uint32_t RVA_SKIN_JOINTS    = 0x2FD3A0;   // float[][16]
+constexpr int      SKIN_MAX_BONES     = 32;
+constexpr uint32_t OBJECT_SKIN_BONES  = 0x74;       // int32
+constexpr uint32_t OBJECT_SKIN_MAP    = 0x88;       // int32*
 // Joint matrices (D): DrawLara (0x11060 / 0x11B30 from 0x135A0) stores every drawn joint's 3x4 matrix in the item:
 // int32[12] at +0x820 + joint * 0x30, rotation rows in 1/16384, translation (<< 14) relative to the item position,
 // world axes. GetLaraJointAbsPosition 0x55160 reads them (the gun flash uses joint 10 = right hand, 13 = left hand).
@@ -283,6 +299,30 @@ constexpr uint32_t INFO_AIR          = 0x16;  // V: int16 oxygen, max 0x708 (180
 constexpr uint32_t ROOM_SIZE        = 0xA8;
 constexpr uint32_t ROOM_FLAGS       = 0x66;   // D: uint16, bit0 = underwater room
 constexpr int      MAX_ROOMS_SANITY = 4096;
+
+// --- dynamic lights (D, flare.cpp; see docs/FLARE_RESEARCH.md) ---
+// The remastered TR1 has TR3's dynamic light list: the flame effect (FlameControl 0x47B60) and the gun flash effect
+// (0x14090) add one light per tick, and the remastered graphics light the level with them. ClearDynamics 0x64DF0
+// empties the list at the start of every control tick (from the control phase 0x8CF0), so a light added from
+// Mod::post() is drawn with that tick.
+constexpr uint32_t RVA_DYN_COUNT   = 0x3002C8;  // int32: lights in the list this tick
+constexpr uint32_t RVA_DYN_LIGHTS  = 0x314640;  // DYN_MAX entries of DYN_STRIDE bytes
+constexpr uint32_t RVA_DYN_TYPE    = 0x1262A0;  // uint8: what FlameControl copies into each light's type byte
+constexpr int      DYN_MAX         = 32;
+constexpr uint32_t DYN_STRIDE      = 0x14;
+constexpr uint32_t DYN_X = 0x00, DYN_Y = 0x04, DYN_Z = 0x08;   // int32 world position
+constexpr uint32_t DYN_FALLOFF     = 0x0C;      // uint16, radius << 8 (a flame uses 13, TR3's flare 16)
+constexpr uint32_t DYN_TYPE        = 0x0E;      // uint8
+constexpr uint32_t DYN_ON = 0x10, DYN_R = 0x11, DYN_G = 0x12, DYN_B = 0x13;   // uint8 each
+constexpr uint8_t  IFACE_NEW_GFX   = 0x01;      // IFACE_FLAGS bit 0: remastered graphics (TR3 drops the light jitter then)
+// void GetLaraJointAbsPosition(ITEM*, int32 vec[3], int joint) (D): vec in = offset in the joint's space, out = world
+// position. Reads the joint matrices of the last DrawLara.
+constexpr uint32_t RVA_JOINT_ABS_POS = 0x55160;
+// void SoundEffect(int sample, PHD_3DPOS* pos, int flags) / void StopSoundEffect(int sample) (D): FlameControl plays
+// sample 150 (fire) every tick and stops it when the flame goes out.
+constexpr uint32_t RVA_SOUND_EFFECT = 0x88480;
+constexpr uint32_t RVA_STOP_SOUND   = 0x88E80;
+constexpr int      SFX_FIRE         = 150;
 
 inline uint8_t* lara_item() { return *reinterpret_cast<uint8_t**>(trmod::g_base + RVA_LARA_ITEM_PTR); }
 inline uint8_t* lara_info() { return trmod::g_base + RVA_LARA_INFO; }

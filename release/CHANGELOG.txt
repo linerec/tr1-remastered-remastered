@@ -1,5 +1,21 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+Next version (not released yet)
+- Flare (new, off by default; menu entry "Flare (F: light / throw)"): Tomb Raider III's flare, as light only
+  (TR1 has no flare model). F lights one in her left hand, F again throws it. Like in TR3 it flares up, burns a
+  warm red-orange for about 27 seconds, sputters and dies, and it lights the place around it through the game's
+  own dynamic lights. Thrown flares fly, bounce off walls and keep burning on the floor; up to 4 burn at once
+  (the oldest goes out first). [flare] key, sound, max_thrown in trr.ini.
+- Modern Camera: Lara stays in the middle of the screen while her weapons are away and moves over to the side
+  when she draws them. With empty hands the screen's forward is her forward again (it was about 10 degrees off),
+  which makes lining up jumps easier. [camera] center_unarmed=0 keeps her off-center all the time.
+- Headshots, knock_off=1: with the remastered graphics a knocked-off head was still drawn on the body (one head
+  flying, one on the neck). The remastered renderer ignores the removed parts of animals and humans; their head
+  is now shrunk onto the neck before it is drawn.
+- Face Forward: with weapons out, back (S or the stick pulled back) now walks her backwards while she keeps
+  facing the same way, also with the Modern Camera off. The game used to turn her round and run toward the
+  camera. [facing] armed_back=0 restores that.
+
 2.0.0-beta (first TRR release)
 - The mod is now called TRR. The settings file is trr.ini and the log trr.log; a 1.x trmod.ini is still read when
   there is no trr.ini.
@@ -33,9 +49,6 @@ TRR (Tomb Raider Remastered Remastered) - changes
   a short summary every 5 seconds of fighting.
 - Aim mode: close range assist. An enemy right next to her sits well off the crosshair line, so the aim assist
   radius and the radius for picking an enemy grow up to three times as it gets close ([aimmode] close_assist).
-- Face Forward: with weapons out, back (S or the stick pulled back) now walks her backwards while she keeps
-  facing the same way, also with the Modern Camera off. The game used to turn her round and run toward the
-  camera. [facing] armed_back=0 restores that.
 
 1.0.1
 - The super weapon formerly called "BFG" is now the plasma cannon (menu, panel, log, trmod.ini). Its settings

@@ -61,6 +61,11 @@ extern Mod giveall_mod;
 extern Mod headshot_mod;
 extern Mod autopilot_mod;   // autopilot.cpp: diagnostic input driver, [debug] autopilot=1 only
 extern Mod fair_mod;        // fair.cpp: enemy behaviour that stays fair under free aim ([fair])
+extern Mod flare_mod;       // flare.cpp: TR3's flare as light only ([flare])
+// flare.cpp, game thread (flare_mod.post calls them; the offline test drives them directly): the key was pressed
+// (light a flare in her hand, or throw the one she holds), and one tick of every flare.
+void flare_press_key();
+void flare_tick();
 
 // Hook a function at its entry. `expect` (expect_len bytes) must match the code at `fn`, otherwise
 // nothing is patched. The first `stolen` bytes (>= 5, on an instruction boundary, position

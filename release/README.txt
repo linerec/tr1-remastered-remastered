@@ -2,7 +2,7 @@ TRR  v@VERSION@  -  Tomb Raider Remastered Remastered
 A fan-made gameplay mod for Tomb Raider I-III Remastered (Steam). Changes Tomb Raider I only; II and III
 are not touched.
 
-An in-game menu with 18 gameplay mods you switch on and off while playing: modern over-the-shoulder aiming
+An in-game menu with 19 gameplay mods you switch on and off while playing: modern over-the-shoulder aiming
 with a crosshair, face-forward strafing, auto ledge grab and climb, dash, double / infinite jump, headshots,
 hit feedback, God Mode, Fly Mode and more. No game files are included or overwritten: you rename the game's
 own tomb1.dll so it can be put back at any time.
@@ -68,9 +68,13 @@ THE MODS (default state in brackets)
 - Double Jump [off]: jump once more in the air.
 - Infinite Jump [off]: jump again in the air as often as you like, toward the direction you hold.
   Replaces the Double Jump while on.
-- Modern Camera [off]: closer, over-the-shoulder camera. Turns on aim mode (below).
+- Modern Camera [off]: closer, over-the-shoulder camera. Lara stays in the middle of the screen while her
+  weapons are away and moves to the side when she draws them. Turns on aim mode (below).
 - Aim Assist [on]: the game's own lock-on gets a wider cone, longer range, faster arms and a tighter spread.
 - Fireproof [off]: she does not catch fire; flames, lava drops and lava floors do not hurt her.
+- Flare [off]: a Tomb Raider III style flare, as light only (no flare model). F lights one in her left hand,
+  F again throws it. It burns for about 30 seconds and lights up the place around it; up to 4 thrown flares
+  burn at once. Key, sound and that number are in trr.ini ([flare]).
 - Hit Feedback [on]: a small marker flashes around the crosshair when a shot hits: four short diagonal
   strokes, told apart by colour (pale grey = hit, white = kill, amber = a shot on the head; the colours are
   in trr.ini). No sound of its own: the game's own blood and hit sounds are not touched. With the shotgun a

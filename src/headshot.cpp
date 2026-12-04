@@ -13,6 +13,9 @@
 //   * The head comes off through the game's own ExplodingDeath for those meshes: each becomes a body-part effect
 //     drawing that mesh and is cleared from the enemy's mesh_bits (the renderer then leaves it out, as it does for
 //     the mutant pods' shells). This file hooks the body-part control to fly those heads itself.
+//   * Remastered graphics draw a creature from bone matrices and ignore its mesh_bits (game_tr1.h, RVA_SKIN_BONES),
+//     so the head would stay on the body there. The bone-matrix fill is hooked: the bones of a missing head-group mesh
+//     are collapsed onto that mesh's joint (the neck) before the renderer gets them.
 //   * Not for Natla (her "death" starts her second phase) or Lara's double (hurting it hurts Lara).
 #include <cmath>
 #include <cstdio>
@@ -28,6 +31,7 @@ using ExplodeFn = int(__fastcall*)(int16_t, uint32_t, int16_t);
 using BloodFn = int16_t(__fastcall*)(int, int, int, int16_t, int16_t, int16_t);
 using FxFn = void(__fastcall*)(int16_t);
 using NewRoomFn = void(__fastcall*)(int16_t, int16_t);
+using SkinFn = void(__fastcall*)(uint8_t*);
 
 constexpr int kMaxObj = 256;
 constexpr double kPi = 3.14159265358979323846;
@@ -58,6 +62,8 @@ int16_t g_maxhp[kMaxItems];   // the most hit points each item was seen with (it
 int g_linger = 30 * 30;   // ticks
 uint8_t* g_level = nullptr;
 FxFn g_orig_part = nullptr;
+SkinFn g_orig_skin = nullptr;
+bool g_skin_warned = false;
 uint32_t g_seed = 0x2468ACE1u;
 int g_logged = 0;
 
@@ -346,6 +352,59 @@ void __fastcall body_part_hook(int16_t fxn) {
     g_orig_part(fxn);
 }
 
+// Remastered graphics: after the game has filled this item's bone matrices (RVA_SKIN_BONES), collapse every bone of a
+// head-group mesh that has left mesh_bits onto that mesh's joint: no rotation part, translation = the joint (the neck).
+// Skinned vertices held partly by the neck then end at the neck instead of being pulled toward the world origin, as
+// zeroed matrices would do. Bodies with every mesh (nearly every draw) leave at the first test.
+void collapse_lost_head(uint8_t* item) {
+    const uint32_t bits = at<uint32_t>(item, tr1::ITEM_MESH_BITS);
+    const int16_t obj = at<int16_t>(item, tr1::ITEM_OBJECT);
+    if (obj < 0 || obj >= kMaxObj) return;
+    uint8_t* o = g_base + tr1::RVA_OBJECTS + static_cast<size_t>(obj) * tr1::OBJECT_STRIDE;
+    const int n = at<int16_t>(o, tr1::OBJECT_NMESHES);
+    if (n < 2 || n > 32) return;
+    const uint32_t all = n >= 32 ? 0xFFFFFFFFu : (1u << n) - 1u;
+    if ((bits & all) == all) return;
+    const HeadInfo& h = head_of(obj);
+    const uint32_t gone = h.state == 1 ? h.bits & ~bits : 0u;
+    if (!gone) return;
+    float* out = reinterpret_cast<float*>(g_base + tr1::RVA_SKIN_MATRICES);
+    const int nb = at<int32_t>(o, tr1::OBJECT_SKIN_BONES);
+    if (nb == 0) {   // one bone per mesh: the head meshes are bones `m`, and their own origin is the joint
+        for (int m = 1; m < n && m < tr1::SKIN_MAX_BONES; ++m) {
+            if (!(gone >> m & 1)) continue;
+            float* b = out + m * 12;
+            b[0] = b[1] = b[2] = b[4] = b[5] = b[6] = b[8] = b[9] = b[10] = 0.0f;
+        }
+        return;
+    }
+    const int32_t* map = at<int32_t*>(o, tr1::OBJECT_SKIN_MAP);
+    if (nb < 0 || nb > tr1::SKIN_MAX_BONES || !map) return;
+    const float* joints = reinterpret_cast<const float*>(g_base + tr1::RVA_SKIN_JOINTS);
+    for (int k = 0; k < nb; ++k) {
+        const int m = map[k];
+        if (m < 1 || m >= n || !(gone >> m & 1)) continue;
+        float* b = out + k * 12;
+        const float* j = joints + m * 16;
+        b[0] = b[1] = b[2] = 0.0f;  b[3] = j[12];
+        b[4] = b[5] = b[6] = 0.0f;  b[7] = j[13];
+        b[8] = b[9] = b[10] = 0.0f; b[11] = j[14];
+    }
+}
+
+void __fastcall skin_bones_hook(uint8_t* item) {
+    g_orig_skin(item);
+    if (!item) return;
+    __try {
+        collapse_lost_head(item);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (!g_skin_warned) {
+            g_skin_warned = true;
+            log("headshot: access violation hiding a lost head (remastered graphics); left as drawn");
+        }
+    }
+}
+
 bool headshot_init() {
     if (!cfg_int(L"headshot", L"enabled", 1)) return false;
     wchar_t buf[24];
@@ -384,11 +443,20 @@ bool headshot_init() {
             g_decap = false;
         }
     }
+    if (g_decap && !g_orig_skin) {
+        static const uint8_t skin_bytes[11] = {0x4C, 0x8B, 0xDC, 0x49, 0x89, 0x53, 0x10, 0x49, 0x89, 0x4B, 0x08};
+        void* o = nullptr;
+        if (install_entry_hook(g_base + tr1::RVA_SKIN_BONES, skin_bytes, sizeof(skin_bytes), 7,
+                               reinterpret_cast<void*>(&skin_bones_hook), &o))
+            g_orig_skin = reinterpret_cast<SkinFn>(o);
+        else
+            log("headshot: bone matrix hook not in place; with the remastered graphics a knocked-off head stays drawn");
+    }
     headshot_mod.on = cfg_int(L"headshot", L"default_on", 1) != 0;
     log("headshot: x%.1f damage (x%.1f for enemies of %d+ hit points), aim assist x%.2f of the head, blood %s, "
-        "knock off %s, heads stay %d s, default_on=%d",
-        g_mult, g_mult_big, g_big_hp, g_assist, g_blood ? "on" : "off", g_decap ? "on" : "off", g_linger / 30,
-        (int)headshot_mod.on);
+        "knock off %s%s, heads stay %d s, default_on=%d",
+        g_mult, g_mult_big, g_big_hp, g_assist, g_blood ? "on" : "off", g_decap ? "on" : "off",
+        g_decap && g_orig_skin ? " (remastered graphics too)" : "", g_linger / 30, (int)headshot_mod.on);
     return true;
 }
 

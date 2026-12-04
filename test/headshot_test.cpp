@@ -57,6 +57,15 @@ static SpheresFn g_spheres_hook = nullptr;
 static PartFn g_part_hook = nullptr;
 static int g_orig_part_calls = 0;
 static void __fastcall orig_part(int16_t) { ++g_orig_part_calls; }
+// The game's bone-matrix fill for the remastered renderer: every float 1, joints untouched (set by the test).
+using SkinFn = void(__fastcall*)(uint8_t*);
+static SkinFn g_skin_hook = nullptr;
+static int g_orig_skin_calls = 0;
+static void __fastcall orig_skin(uint8_t*) {
+    ++g_orig_skin_calls;
+    float* out = reinterpret_cast<float*>(g_base + tr1::RVA_SKIN_MATRICES);
+    for (int i = 0; i < tr1::SKIN_MAX_BONES * 12; ++i) out[i] = 1.0f;
+}
 bool install_entry_hook(uint8_t* fn, const uint8_t* expect, size_t, size_t stolen, void* hook, void** orig_out) {
     const uint32_t rva = static_cast<uint32_t>(fn - g_base);
     if (rva == tr1::RVA_FIRE_WEAPON && stolen == 6 && expect[0] == 0x40 && expect[5] == 0x54) {
@@ -67,6 +76,9 @@ bool install_entry_hook(uint8_t* fn, const uint8_t* expect, size_t, size_t stole
     }
     if (rva == tr1::RVA_BODY_PART_CONTROL && stolen == 5 && expect[4] == 0x10) {
         g_part_hook = reinterpret_cast<PartFn>(hook); *orig_out = reinterpret_cast<void*>(&orig_part); return true;
+    }
+    if (rva == tr1::RVA_SKIN_BONES && stolen == 7 && expect[0] == 0x4C && expect[6] == 0x10) {
+        g_skin_hook = reinterpret_cast<SkinFn>(hook); *orig_out = reinterpret_cast<void*>(&orig_skin); return true;
     }
     return false;
 }
@@ -251,6 +263,57 @@ int main() {
     headshot_mod.pre();
     check(g_blood >= b0 + 2, "blood spurts from the neck on the next ticks");
     check(shoot(1, 6) == 1 && hp(1) == -14, "the headless body: no more headshots");
+
+    printf("== remastered graphics: the lost head is not drawn on the body ==\n");
+    check(g_skin_hook != nullptr, "bone-matrix fill hooked");
+    {
+        uint8_t* o = g_base + tr1::RVA_OBJECTS + 27 * tr1::OBJECT_STRIDE;
+        float* out = reinterpret_cast<float*>(g_base + tr1::RVA_SKIN_MATRICES);
+        float* joints = reinterpret_cast<float*>(g_base + tr1::RVA_SKIN_JOINTS);
+        static int32_t map[10] = {0, 1, 2, 3, 4, 5, 6, 6, 7, 5};   // a skinned model: 10 bones on the 8 meshes
+        put<int32_t>(o, tr1::OBJECT_SKIN_BONES, 10);
+        put<int32_t*>(o, tr1::OBJECT_SKIN_MAP, map);
+        joints[6 * 16 + 12] = 11.0f; joints[6 * 16 + 13] = 22.0f; joints[6 * 16 + 14] = 33.0f;   // neck joint
+        joints[7 * 16 + 12] = 44.0f; joints[7 * 16 + 13] = 55.0f; joints[7 * 16 + 14] = 66.0f;   // jaw joint
+        g_skin_hook(item(1));
+        auto collapsed = [&](int k, float x, float y, float z) {
+            const float* b = out + k * 12;
+            return b[0] == 0 && b[1] == 0 && b[2] == 0 && b[4] == 0 && b[5] == 0 && b[6] == 0 && b[8] == 0 &&
+                   b[9] == 0 && b[10] == 0 && b[3] == x && b[7] == y && b[11] == z;
+        };
+        auto untouched = [&](int k) {
+            for (int i = 0; i < 12; ++i) if (out[k * 12 + i] != 1.0f) return false;
+            return true;
+        };
+        bool body = true;
+        for (int k : {0, 1, 2, 3, 4, 5, 9}) body = body && untouched(k);
+        check(g_orig_skin_calls == 1, "the game's own fill runs first");
+        check(collapsed(6, 11, 22, 33) && collapsed(7, 11, 22, 33) && collapsed(8, 44, 55, 66),
+              "skinned: the head's bones (two on the head, one on the jaw) shrink to their joints");
+        check(body, "skinned: the body's bones are left alone");
+        enemy(2, 27, 10);   // all meshes
+        g_skin_hook(item(2));
+        bool whole = true;
+        for (int k = 0; k < 10; ++k) whole = whole && untouched(k);
+        check(whole, "a body with its head: nothing changed");
+        put<int32_t>(o, tr1::OBJECT_SKIN_BONES, 0);   // a rigid model: one bone per mesh
+        g_skin_hook(item(1));
+        bool rigid = untouched(5) && untouched(0);
+        for (int k : {6, 7}) rigid = rigid && collapsed(k, 1, 1, 1);
+        check(rigid, "one bone per mesh: head and jaw lose their size, the rest stays");
+        put<uint32_t>(item(2), tr1::ITEM_MESH_BITS, 0x7F);   // e.g. the game's own explosion took mesh 7 only
+        put<int32_t>(o, tr1::OBJECT_SKIN_BONES, 10);
+        g_skin_hook(item(2));
+        check(untouched(6) && untouched(7) && collapsed(8, 44, 55, 66), "only the head meshes that are gone");
+        put<int16_t>(item(2), tr1::ITEM_OBJECT, 7);   // the "wolf" without a head bone
+        put<uint32_t>(item(2), tr1::ITEM_MESH_BITS, 0x3F);
+        g_skin_hook(item(2));
+        whole = true;
+        for (int k = 0; k < 10; ++k) whole = whole && untouched(k);
+        check(whole, "an object without a known head: nothing changed");
+        put<int32_t>(o, tr1::OBJECT_SKIN_BONES, 0);
+        put<int32_t*>(o, tr1::OBJECT_SKIN_MAP, nullptr);
+    }
 
     printf("== the flying head ==\n");
     g_quiet = true;

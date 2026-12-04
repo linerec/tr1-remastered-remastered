@@ -4,7 +4,8 @@
 //   * distance: the camera position is pulled toward the target along the camera->target line,
 //     which was already collision-free, so it can't end up inside a wall;
 //   * shoulder: the point the camera looks at is shifted sideways so Lara sits to one side of the
-//     screen instead of in the middle.
+//     screen instead of in the middle. With [camera] center_unarmed (the default) only while her weapons are out:
+//     with empty hands she stays in the middle, so the screen's forward is her forward for jumps and ledge grabs.
 // Only applies to the normal chase/combat cameras while Lara exists and the camera target is near
 // her; fixed, look, cinematic cameras and menus are left alone.
 //
@@ -40,6 +41,9 @@ double g_dist = 0.65;      // fraction of the original camera distance
 double g_shoulder = 0.18;  // sideways shift of the look-at point, as a fraction of the distance
 double g_height = 0.0;     // extra camera height in world units (positive = higher)
 int g_sign = 1;            // +1: Lara on the left of the screen, -1: right
+bool g_center_unarmed = true;   // [camera] center_unarmed: no shoulder shift while her hands are empty
+double g_arm = 1.0;             // shoulder shift in use: 0 = she is in the middle, 1 = shifted (eased over blend_ms)
+bool g_arm_init = false;
 double g_aim_back = 400.0;      // aiming: camera this far behind the camera target (world units; Lara is 762 tall)
 double g_aim_back_min = 200.0;  // ...but no closer than this when it comes in because the right side is cramped
 double g_aim_side = 260.0;      // ...at most this far to the right
@@ -85,6 +89,22 @@ double aim_blend() {
     if (g_blend < target) g_blend = std::fmin(target, g_blend + step);
     else if (g_blend > target) g_blend = std::fmax(target, g_blend - step);
     return g_blend * g_blend * (3.0 - 2.0 * g_blend);   // smoothstep
+}
+
+// How much of the normal camera's shoulder shift to use (after aim_blend(), which measures the frame time). With
+// center_unarmed she is in the middle of the screen while her weapons are away and moves to the side (over blend_ms)
+// once they are drawn; with the Modern Controls drawing them starts the aiming camera anyway.
+double shoulder_blend() {
+    double target = 1.0;
+    if (g_center_unarmed) {
+        const int16_t gs = *reinterpret_cast<const int16_t*>(tr1::lara_info() + tr1::INFO_GUN_STATUS);
+        target = (gs == 2 || gs == 4) ? 1.0 : 0.0;   // drawing or ready, as aim_mode_now()
+    }
+    if (!g_arm_init) { g_arm = target; g_arm_init = true; }
+    const double step = g_blend_ms > 0.0 ? g_dt / g_blend_ms : 1.0;
+    if (g_arm < target) g_arm = std::fmin(target, g_arm + step);
+    else if (g_arm > target) g_arm = std::fmax(target, g_arm - step);
+    return g_arm * g_arm * (3.0 - 2.0 * g_arm);   // smoothstep
 }
 
 bool gate(int tx, int tz) {
@@ -213,15 +233,16 @@ void transform(int& x, int& y, int& z, int& tx, int& ty, int& tz) {
     const double cx = x, cy = y, cz = z;      // engine camera
     const double gx = tx, gy = ty, gz = tz;   // engine camera target (her upper body)
 
-    // Normal modern camera: pulled in, look-at shifted to the right.
+    // Normal modern camera: pulled in, look-at shifted to the right (with center_unarmed only while armed).
     const double nx = gx + (cx - gx) * g_dist, ny = gy + (cy - gy) * g_dist - g_height, nz = gz + (cz - gz) * g_dist;
     double lx = gx, ly = gy, lz = gz;
+    const double arm = shoulder_blend();
     {
         const double vx = gx - nx, vz = gz - nz;
         const double hlen = std::sqrt(vx * vx + vz * vz);
         if (hlen >= 1.0) {
             const double dist3 = std::sqrt(vx * vx + (gy - ny) * (gy - ny) + vz * vz);
-            const double s = g_sign * g_shoulder * dist3;
+            const double s = g_sign * g_shoulder * dist3 * arm;
             lx += vz / hlen * s;   // right vector = (vz, -vx) / hlen
             lz += -vx / hlen * s;
         }
@@ -376,6 +397,8 @@ bool camera_init() {
     g_screen_x = clampd(cfg_double(L"screen_x", L"0.22", L"aimmode"), 0.05, 0.5);
     g_max_turn = clampd(cfg_double(L"max_turn", L"15", L"aimmode"), 0.0, 45.0) * kPi / 180.0;
     g_blend_ms = clampd(cfg_double(L"blend_ms", L"250", L"aimmode"), 0.0, 2000.0);
+    g_center_unarmed = cfg_int(L"camera", L"center_unarmed", 1) != 0;
+    g_arm_init = false;
     g_blend = 0.0;
     g_last_ms = 0;
     g_side_init = false;
@@ -393,8 +416,9 @@ bool camera_init() {
     }
     g_orig_lookat = reinterpret_cast<LookAtFn>(orig);
     camera_mod.on = cfg_int(L"camera", L"default_on", 0) != 0;
-    log("camera: hooked LookAt at +0x%X; distance=%.2f shoulder=%.2f height=%.0f side=%ls default_on=%d",
-        tr1::RVA_LOOKAT, g_dist, g_shoulder, g_height, side, (int)camera_mod.on);
+    log("camera: hooked LookAt at +0x%X; distance=%.2f shoulder=%.2f%s height=%.0f side=%ls default_on=%d",
+        tr1::RVA_LOOKAT, g_dist, g_shoulder, g_center_unarmed ? " (weapons out only)" : "", g_height, side,
+        (int)camera_mod.on);
     log("camera: aiming over the shoulder: her upper body at %.2f of the screen width; back %.0f (min %.0f), side up "
         "to %.0f, up %.0f, view turn up to %.0f deg near walls, blend %.0f ms", g_screen_x, g_aim_back, g_aim_back_min,
         g_aim_side, g_aim_up, g_max_turn * 180.0 / kPi, g_blend_ms);

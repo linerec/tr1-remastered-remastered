@@ -117,6 +117,15 @@ Play-test checklist (nothing below has been seen in the game yet):
    notice delay readable, do gentle/strict presets make sense. Is mood 0 really "bored"?
 5. Close-range assist feel (`close_assist`, 0 disables).
 6. Aim mode: the known issue that stopping plays the game's stop animation.
+7. Flare (off by default, `F`): does the remastered renderer light the room with it, and the classic one; does `F`
+   clash with a game key; is the fire sound (sample 150) fitting. Research: `docs/FLARE_RESEARCH.md`.
+8. Modern Camera `center_unarmed`: Lara centred with weapons away, the pan to the shoulder on drawing them.
+9. `knock_off=1` with the remastered graphics: no second head on the neck any more (bones collapsed in the hook of
+   0x6C190, see game_tr1.h `RVA_SKIN_*`); check that the neck looks clean on a wolf, a cat and a human.
+10. Tester report (Nexus, 2026-12-03): ledge grabs while falling are unreliable with Modern Controls; with Auto Grab
+   off they roll and turn the camera toward the ledge. The likely cause is stock Modern Controls: back turns her
+   round, so there is no hop-back grab; Face Forward leaves empty-handed back pushes to the game. The tester is
+   asked on Nexus for the exact moves; nothing is changed for it yet.
 
 Not built (ideas from the research): melee token / slot ring (limit simultaneous melee), chase hesitation, off-view
 threat indicator, quick turn. Roadmap: a signature/AOB fallback so a game update does not switch the mod off,

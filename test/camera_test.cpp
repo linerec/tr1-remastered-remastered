@@ -190,6 +190,13 @@ int main() {
     View n = frame();
     check(!aim_ray(o, d) && !aim_crosshair_wanted(), "no crosshair ray, no crosshair");
     check(n.back > 900.0, "camera back at the normal (pulled-in) distance");
+    printf("    weapons away: her upper body at %.3f of the width\n", n.screen_x);
+    check(std::fabs(n.screen_x - 0.5) < 0.005, "weapons away: she is in the middle of the screen (center_unarmed)");
+    put<int16_t>(tr1::lara_info(), tr1::INFO_GUN_STATUS, 4);   // weapons out, but no aim mode (e.g. tank controls)
+    View na = frame();
+    printf("    weapons out: her upper body at %.3f of the width\n", na.screen_x);
+    check(na.screen_x < 0.45 && na.back > 900.0, "weapons out without the aim mode: the shoulder shift is back");
+    put<int16_t>(tr1::lara_info(), tr1::INFO_GUN_STATUS, 0);
     g_aiming = true;
 
     printf("7. Probing cost\n");
