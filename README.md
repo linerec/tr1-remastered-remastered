@@ -1,9 +1,10 @@
 # TRR - Tomb Raider Remastered Remastered
 
 An unofficial fan-made gameplay mod for **Tomb Raider I** in *Tomb Raider I-III Remastered* (Steam): an in-game
-menu (Home) with 19 mods you switch on and off while playing. Modern over-the-shoulder aiming with a crosshair,
-face-forward strafing, auto ledge grab and climb, dash, double / infinite jump, headshots, hit feedback, fair enemy
-behaviour for free aim (Fair Combat), a Tomb Raider III style flare, God Mode, Fly Mode and more. Tomb Raider II and III are not touched.
+menu (Home) with 18 mods you switch on and off while playing. A weapon wheel (hold the middle mouse button, point,
+let go; with give-all buttons and fast weapon swap), modern over-the-shoulder aiming with a crosshair, face-forward strafing, auto ledge grab and climb, dash,
+double / infinite jump, headshots, hit feedback, fair enemy behaviour for free aim (Fair Combat), a Tomb Raider III
+style flare, God Mode, Fly Mode and more. Tomb Raider II and III are not touched.
 
 - Download and description: [Nexus Mods](https://www.nexusmods.com/tombraidertrilogyremastered/mods/1147)
 - Requires the Steam version, build 25209630, on Windows 10/11 64-bit.

@@ -20,6 +20,8 @@ void log(const char* fmt, ...);
 int  cfg_int(const wchar_t* section, const wchar_t* key, int def);
 UINT cfg_vk(const wchar_t* section, const wchar_t* key, const wchar_t* def_name);
 void cfg_str(const wchar_t* section, const wchar_t* key, const wchar_t* def, wchar_t* out, int out_len);
+void cfg_set_int(const wchar_t* section, const wchar_t* key, int value);   // writes it back to trr.ini (a setting
+                                                                            // changed while playing, kept for next time)
 
 // --- helpers for mods ---
 bool game_focused();           // true if the foreground window belongs to this process
@@ -66,6 +68,16 @@ extern Mod flare_mod;       // flare.cpp: TR3's flare as light only ([flare])
 // (light a flare in her hand, or throw the one she holds), and one tick of every flare.
 void flare_press_key();
 void flare_tick();
+// flare.cpp: how bright the flare's light is, 10-100 % ([flare] brightness; the weapon wheel's dimmer sets it and writes
+// it back to trr.ini). Any thread.
+int flare_brightness();
+void flare_set_brightness(int percent);
+extern Mod wheel_mod;       // wheel.cpp: hold a key, point with the mouse, release: weapons and medipacks ([wheel])
+// wheel.cpp: the weapon wheel is on screen (the crosshair hides meanwhile). Any thread.
+bool wheel_is_open();
+// giveall.cpp: give every gun with ammo (weapons) and / or medipacks plus every item lying in the level (items) on the
+// next game tick. Any thread (the weapon wheel's outer buttons).
+void giveall_request(bool weapons, bool items);
 
 // Hook a function at its entry. `expect` (expect_len bytes) must match the code at `fn`, otherwise
 // nothing is patched. The first `stolen` bytes (>= 5, on an instruction boundary, position
@@ -124,5 +136,8 @@ const wchar_t* module_dir();
 void menu_start(Mod* const* mods, int count);  // spawns the overlay/input thread
 bool menu_is_open();
 void menu_suppress_game_input();               // call on the game thread while the menu is open
+HWND game_window();                            // the game's main window (largest visible one of this process), or null
+bool crosshair_on();                           // the aim mode crosshair is wanted ([aimmode] crosshair). Any thread.
+void crosshair_set(bool on);                   // switch it (the weapon wheel's Crosshair button). Any thread.
 
 }  // namespace trmod

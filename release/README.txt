@@ -2,8 +2,8 @@ TRR  v@VERSION@  -  Tomb Raider Remastered Remastered
 A fan-made gameplay mod for Tomb Raider I-III Remastered (Steam). Changes Tomb Raider I only; II and III
 are not touched.
 
-An in-game menu with 19 gameplay mods you switch on and off while playing: modern over-the-shoulder aiming
-with a crosshair, face-forward strafing, auto ledge grab and climb, dash, double / infinite jump, headshots,
+An in-game menu with 18 gameplay mods you switch on and off while playing: a weapon wheel (with give-all
+buttons and fast weapon swap), modern over-the-shoulder aiming with a crosshair, face-forward strafing, auto ledge grab and climb, dash, double / infinite jump, headshots,
 hit feedback, God Mode, Fly Mode and more. No game files are included or overwritten: you rename the game's
 own tomb1.dll so it can be put back at any time.
 
@@ -50,9 +50,19 @@ ReShade also uses Home by default. If both open, change one of them: in trr.ini,
 
 
 THE MODS (default state in brackets)
-- Give Everything now (one shot): every gun with plenty of ammo and medipacks, and every
-  item still lying in the level (weapons, ammo, keys, puzzle items...). The Scion pieces stay where they are.
-  It switches itself off again; use it once per level.
+- Weapon Wheel [on]: hold the middle mouse button, move the mouse toward a slot and let go: she takes that gun
+  or uses that medipack, without the ring inventory. Slots: pistols, shotgun, magnums, uzis, flare (with the
+  Flare mod on), large and small medipack, with their ammo / count; what she does not have is greyed out.
+  The game runs at a quarter of its speed while the wheel is open, and the camera stays still. Letting go in
+  the middle cancels. Key, slots, speed and mouse distance are in trr.ini ([wheel]). Each slot shows the game's
+  own remastered inventory model; the one you point at turns slowly. On the Flare slot the mouse wheel dims the
+  flare's light (10-100 %).
+  Four buttons sit outside the ring; push the mouse on past the ring toward one and let go:
+  - Give Weapons (top left, one press): every gun with plenty of ammo.
+  - Give Items (top right, one press): medipacks, and every item still lying in the level (weapons, ammo,
+    keys, puzzle items...). The Scion pieces stay where they are.
+  - Fast Swap (bottom right) [on]: draws and holsters three times as fast; the button switches it on and off.
+  - Crosshair (bottom left) [on]: the aim mode's crosshair on or off.
 - Fly Mode [off]: swim through the air anywhere.
 - God Mode [off]: infinite health; crushers, boulders and long falls cannot kill her.
 - Infinite Oxygen [off].
@@ -64,7 +74,6 @@ THE MODS (default state in brackets)
   facing forward; her hips and legs turn toward where she runs. Also while jumping. With weapons out, S walks
   backwards instead of turning her round.
 - Dash [on]: hold V while running to sprint.
-- Fast Weapon Draw/Holster [off]: draws and holsters three times as fast.
 - Double Jump [off]: jump once more in the air.
 - Infinite Jump [off]: jump again in the air as often as you like, toward the direction you hold.
   Replaces the Double Jump while on.

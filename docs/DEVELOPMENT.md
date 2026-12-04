@@ -123,10 +123,37 @@ Play-test checklist (nothing below has been seen in the game yet):
 8. Modern Camera `center_unarmed`: Lara centred with weapons away, the pan to the shoulder on drawing them.
 9. `knock_off=1` with the remastered graphics: no second head on the neck any more (bones collapsed in the hook of
    0x6C190, see game_tr1.h `RVA_SKIN_*`); check that the neck looks clean on a wolf, a cat and a human.
-10. Tester report (Nexus, 2026-12-03): ledge grabs while falling are unreliable with Modern Controls; with Auto Grab
-   off they roll and turn the camera toward the ledge. The likely cause is stock Modern Controls: back turns her
-   round, so there is no hop-back grab; Face Forward leaves empty-handed back pushes to the game. The tester is
-   asked on Nexus for the exact moves; nothing is changed for it yet.
+10. Tester report (Nexus, 2026-12-03, clarified 12-04): the Modern Controls turn-round ledge grab (hold action and
+   run off an edge: she spins round and catches it) never caught the ledge with TRR; tank controls were fine. Cause:
+   Face Forward. The grab is REACH + anim 46 -> 161 (Turn180 effect) -> 95 (see game_tr1.h `RVA_TURN_GRAB_TEST`), and
+   Face Forward's air rules put her yaw back to the take-off direction every tick, so LaraTestHangJump kept looking
+   away from the ledge. Fixed (uncommitted): facing.cpp leaves her to the engine from the grab's first tick, or from
+   any spin in the air (yaw more than 22.5 degrees off while airborne, e.g. the mid-air rolls), until she lands or
+   hangs; facing_logic_test section 19. Check in game: the grab with Face Forward on, a mid-air roll, and that normal
+   jumps still keep her facing forward.
+11. Weapon Wheel (src/wheel.cpp, 2026-12-04, uncommitted): hold [wheel] key (MButton), point, release. The choice is
+   written into the game's own hotkey slot (IFACE_HOTKEY) right before the hotkey handler 0x8750 runs; the control
+   phase 0x8CF0 is hooked for the slow motion; a WH_MOUSE_LL hook on the wheel's overlay thread takes the mouse
+   while it is open. Seen in game by Claude (SendInput in Lara's Home, Give Everything): all five test directions
+   picked the right slot, the shotgun appeared on her back after choosing it, the camera stayed still, mouse look
+   came back after closing. What did not work and why: undoing the camera turn in the poll block (the exe keeps its
+   own running total and the camera caught up after closing); the poll block's mouse fields (0x420CE4) stay 0 in a
+   level. Still to check by a person: the feel of mouse_range 150, whether the middle mouse button is bound in the
+   game, the uzis / medipack slots in a real level, controllers (the wheel takes the mouse only).
+   Outer buttons (owner's request, same day): Give Weapons / Give Items (giveall.cpp split, giveall_request) and
+   Fast Swap (weapon_mod, now default on); giveall and weapon have no menu label any more (the menu shows 18
+   toggles). The buttons sit in the slot gaps nearest top-left / top-right / bottom and need the pointer past
+   kReach 1.3 (it goes to 1.6). Seen in game by Claude: all three worked, the menu no longer lists them.
+   Then a fourth button, Crosshair on / off (menu.cpp crosshair_set, [aimmode] crosshair is the start value); the
+   four buttons now sit at the corners (fast swap bottom right, crosshair bottom left).
+   Item models (src/model.cpp): the game's 1\ITEM\*_OPTION.TRM and its 1\TEX\<id>.DDS (BC7, mip 1 = 256x256) are
+   read when the wheel first opens and drawn by a small software renderer (2x supersampled, z-buffer, bilinear,
+   two-sided light). The pointed-at model is re-rendered every overlay tick at a turning yaw over a cached layer.
+   BC7: all 8 modes; the 3-subset partition / anchor tables are from memory (modes 0 and 2 are under 3 % of these
+   textures' blocks; a wrong entry would only tint a block). Flare dimmer: [flare] brightness scales the light's
+   colour and a third of its reach; the wheel's mouse hook turns WM_MOUSEWHEEL on the Flare slot into 10 % steps
+   and cfg_set_int writes it back. Seen in game by Claude: 6 models loaded, the shotgun turned, the dimmer went
+   90/80/70/80 and trr.ini kept 80. Not seen: how the dimmed flare light looks in a level.
 
 Not built (ideas from the research): melee token / slot ring (limit simultaneous melee), chase hesitation, off-view
 threat indicator, quick turn. Roadmap: a signature/AOB fallback so a game update does not switch the mod off,

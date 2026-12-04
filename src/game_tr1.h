@@ -277,6 +277,16 @@ enum State : int16_t {
 //   COMPRESS 0x225C0 (armed + modern: 0x77FF0): 0x1 forward jump, 0x4 left jump (27), 0x8 right jump (26), 0x2 back
 //                 jump (25), each relative to her yaw (the modern one compares her yaw with RVA_MOVE_REF_YAW).
 // Armed check of the modern code: 0x76EE0 = gun_status 2 (drawing) or 4 (ready).
+// Modern Controls' turn-round ledge grab (D, 2026-12-04): lara_col_run 0x23730 calls 0x77740 when the floor ahead drops
+// by 1024 or more. Running, the modern action bit held, hands empty, a level edge behind her (probed at yaw + 0x7FF8)
+// and 512+ below: state REACH, anim ANIM_TURN_GRAB, airborne, speed 10. The remastered animations (1\DATA\*.PDP, which
+// the level loader 0x90F90 reads; the .PHD numbering differs) chain 46 -> 161, whose frame 4593 runs effect 0
+// (Turn180 0x15480: yaw += 0x8000, x rot negated; for Lara it also turns the camera reference round over 45 ticks via
+// 0x420CC8 / 0x420CCA), -> 95 (reach), and LaraTestHangJump 0x26200 grabs the edge that is now in front of her.
+// Other Turn180s in the air: anims 43 and 113 (forward jump), 48 (back jump), 147.
+constexpr uint32_t RVA_TURN_GRAB_TEST   = 0x77740;
+constexpr int16_t  ANIM_TURN_GRAB       = 46;
+constexpr int16_t  ANIM_TURN_GRAB_SPIN  = 161;
 
 // --- ITEM (lara_item) field offsets ---
 constexpr uint32_t ITEM_STATE      = 0x12;  // V: int16 current anim state (2=stop 13=tread 17=swim ...)
@@ -323,6 +333,40 @@ constexpr uint32_t RVA_JOINT_ABS_POS = 0x55160;
 constexpr uint32_t RVA_SOUND_EFFECT = 0x88480;
 constexpr uint32_t RVA_STOP_SOUND   = 0x88E80;
 constexpr int      SFX_FIRE         = 150;
+
+// --- control phase, input poll, the game's own hotkeys (wheel.cpp), D, 2026-12-04 ---
+// int ControlPhase(int ticks, int demo) 0x8CF0: the game loop 0x174C0 calls it with the ticks elapsed since the last
+// drawn frame (none when 0; at most 10 run). Every tick: input poll -> hotkeys 0x8750 -> ... -> LaraControl ->
+// camera, items, effects. Returns 0 to keep playing. Prologue 48 89 5C 24 08 | 48 89 6C 24 10.
+// The poll is the exe's IFACE_POLL: flags = poll(&RVA_INPUT_AXES block, demo index); bits also in IFACE_HELD_MASK
+// are dropped (and kept there) until released. The block it fills: the axes (+0), the camera yaw the modern controls
+// steer by (+4, RVA_MOVE_REF_YAW; the mouse turns it inside the poll), the camera angle fields up to +0x11, and this
+// poll's mouse movement at +0x24 / +0x28 (int32; the demo player stops on more than 32).
+// Hotkeys 0x8750: IFACE_HOTKEY (int32, -1 = none) names a hotkey pressed since the last tick: 0 pistols, 1 shotgun,
+// 2 magnums, 3 uzis (above water, when carried: request_gun_type, and with Modern Controls the hand meshes), 8 small
+// / 9 large medipack (UseItem 0x2A620, 15 ticks apart); not carried: the "no" sound. It sets it back to -1.
+// Prologue 48 89 5C 24 10 | 48 89 74 24 18.
+constexpr uint32_t RVA_CONTROL_PHASE = 0x8CF0;
+constexpr uint32_t RVA_HOTKEYS       = 0x8750;
+constexpr uint32_t IFACE_POLL        = 0x60;       // uint32 (*)(void* block, int demo_index)
+constexpr uint32_t IFACE_HOTKEY      = 0x6B0;      // int32
+constexpr uint32_t IFACE_HELD_MASK   = 0x6E4;      // uint32
+constexpr uint32_t RVA_DEMO_INDEX    = 0x41D17C;   // int32, the poll's second argument
+// V (2026-12-04): writing the camera angles back after a poll does not hold the camera still for long: the exe keeps
+// its own running total of the mouse turn and the camera catches up with it later. wheel.cpp therefore keeps the mouse
+// from the game with a low-level mouse hook instead.
+constexpr uint32_t RVA_CAMERA_INPUT  = 0x420CC4;   // 14 bytes of camera angles in the poll block (0x420CC4..0x420CD1)
+constexpr uint32_t CAMERA_INPUT_SIZE = 14;
+constexpr uint32_t CAMERA_INPUT_PITCH = 8;         // V: int16 at 0x420CCC, the pitch the mouse turns (up = +); the
+                                                   // yaw at +0 (0x420CC4, to the right = +), both by the same amount per
+                                                   // mouse count. 0x420CD0 copies the pitch.
+constexpr uint32_t RVA_MOUSE_DX      = 0x420CE4;   // int32 mouse movement of the poll (y at +4); V: stays 0 in a level
+constexpr int HOTKEY_PISTOLS = 0, HOTKEY_SHOTGUN = 1, HOTKEY_MAGNUMS = 2, HOTKEY_UZIS = 3, HOTKEY_SMALL_MEDI = 8,
+              HOTKEY_LARGE_MEDI = 9;
+// Inventory option objects (what the hotkeys ask Inv_RequestItem 0x1FED0 for; it also takes the pickup objects).
+constexpr int16_t O_PISTOL_OPTION = 99, O_SHOTGUN_OPTION = 100, O_MAGNUM_OPTION = 0x65, O_UZI_OPTION = 0x66,
+                  O_MEDI_OPTION = 0x6C, O_BIGMEDI_OPTION = 0x6D;
+constexpr int SHOTGUN_AMMO_CLIP = 6;               // the inventory shows shotgun ammo / 6 (0x1E7C0)
 
 inline uint8_t* lara_item() { return *reinterpret_cast<uint8_t**>(trmod::g_base + RVA_LARA_ITEM_PTR); }
 inline uint8_t* lara_info() { return trmod::g_base + RVA_LARA_INFO; }

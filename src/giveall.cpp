@@ -1,10 +1,10 @@
-// Give Everything: a one-shot menu action. Switching it on (Home menu) does, on the next game tick, and then switches
-// itself off again:
-//   1. every gun (pistols, shotgun, magnums, uzis) and plenty of ammo, small and large medipacks;
-//   2. collects every item still lying in this level, wherever it is: weapons, ammo, medipacks, keys, puzzle items,
-//      lead bars and quest pickups. It does what the game's own pickup does (0x38D30): count it in the level stats,
-//      Inv_AddItem, mark the item invisible and take it out of its room's item list. The Scion pieces are left
-//      alone: picking those up runs level-ending / cut-scene logic.
+// Give everything: one-shot actions, on the weapon wheel's outer buttons (giveall_request; not in the toggle menu).
+// On the next game tick:
+//   * weapons: every gun (pistols, shotgun, magnums, uzis) and plenty of ammo;
+//   * items: small and large medipacks, and every item still lying in this level, wherever it is: weapons, ammo,
+//     medipacks, keys, puzzle items, lead bars and quest pickups. It does what the game's own pickup does (0x38D30):
+//     count it in the level stats, Inv_AddItem, mark the item invisible and take it out of its room's item list. The
+//     Scion pieces are left alone: picking those up runs level-ending / cut-scene logic.
 // Inv_AddItem only gives what this level has a model for (the item or its inventory option); the log lists what
 // was given. The achievement checks the game runs on a real pickup are not called.
 #include <initializer_list>
@@ -19,7 +19,7 @@ using AddItemFn = int(__fastcall*)(int);
 using RequestFn = int(__fastcall*)(int);
 using DisplayFn = void(__fastcall*)(int16_t, uint8_t*);
 
-volatile bool g_request = false;
+volatile bool g_want_weapons = false, g_want_items = false;
 int g_sg_boxes = 20, g_mag_boxes = 10, g_uzi_boxes = 10, g_medi = 10, g_bigmedi = 10;
 bool g_collect = true;
 
@@ -73,7 +73,7 @@ int collect_level() {
     return got;
 }
 
-void give_everything() {
+void give_weapons() {
     int guns = 0;
     for (int g : {tr1::O_PISTOLS, tr1::O_SHOTGUN, tr1::O_MAGNUMS, tr1::O_UZIS})
         if (carried(g) == 0 && add(g)) ++guns;
@@ -82,26 +82,29 @@ void give_everything() {
     for (int i = 0; i < g_mag_boxes; ++i) boxes += add(tr1::O_MAG_AMMO) ? 1 : 0;
     for (int i = 0; i < g_uzi_boxes; ++i) boxes += add(tr1::O_UZI_AMMO) ? 1 : 0;
     // ammo for a gun she owns goes straight to the counter, and Inv_AddItem reports 0 for that: count by owned guns
+    const uint8_t* info = tr1::lara_info();
+    log("giveall: weapons: %d new gun(s); ammo now shotgun %d, magnums %d, uzis %d (%d boxes as items)", guns,
+        *reinterpret_cast<const int32_t*>(info + tr1::INFO_SHOTGUN_AMMO),
+        *reinterpret_cast<const int32_t*>(info + tr1::INFO_MAGNUM_AMMO),
+        *reinterpret_cast<const int32_t*>(info + tr1::INFO_UZI_AMMO), boxes);
+}
+
+void give_items() {
     int medi = 0;
     for (int i = 0; i < g_medi; ++i) medi += add(tr1::O_MEDI);
     for (int i = 0; i < g_bigmedi; ++i) medi += add(tr1::O_BIGMEDI);
     const int level = g_collect ? collect_level() : 0;
-    const uint8_t* info = tr1::lara_info();
-    log("giveall: %d new gun(s); ammo now shotgun %d, magnums %d, uzis %d (%d boxes as items); %d medipack(s); "
-        "%d item(s) collected from this level",
-        guns, *reinterpret_cast<const int32_t*>(info + tr1::INFO_SHOTGUN_AMMO),
-        *reinterpret_cast<const int32_t*>(info + tr1::INFO_MAGNUM_AMMO),
-        *reinterpret_cast<const int32_t*>(info + tr1::INFO_UZI_AMMO), boxes, medi, level);
-    beep_async(1500);
+    log("giveall: items: %d medipack(s); %d item(s) collected from this level", medi, level);
 }
 
-void giveall_toggle(bool on) {
-    if (on) g_request = true;
+void giveall_toggle(bool on) {   // the old "everything" switch (the autopilot still uses it)
+    if (on) { g_want_weapons = true; g_want_items = true; }
 }
 
 void giveall_pre() {
-    if (!g_request) return;
-    g_request = false;
+    if (!g_want_weapons && !g_want_items) return;
+    const bool weapons = g_want_weapons, items = g_want_items;
+    g_want_weapons = g_want_items = false;
     giveall_mod.on = false;
     __try {
         uint8_t* lara = tr1::lara_item();
@@ -109,7 +112,9 @@ void giveall_pre() {
             log("giveall: not now (no Lara, or she is dead)");
             return;
         }
-        give_everything();
+        if (weapons) give_weapons();
+        if (items) give_items();
+        beep_async(1500);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         log("giveall: access violation; stopped");
     }
@@ -126,14 +131,19 @@ bool giveall_init() {
     g_bigmedi = clampi(cfg_int(L"giveall", L"large_medipacks", 10), 0, 100);
     g_collect = cfg_int(L"giveall", L"collect_level_items", 1) != 0;
     giveall_mod.on = false;
-    log("giveall: one-shot action ready (shotgun %d / magnum %d / uzi %d boxes, %d + %d medipacks, "
+    log("giveall: one-shot actions ready on the weapon wheel (shotgun %d / magnum %d / uzi %d boxes, %d + %d medipacks, "
         "collect level items %d)", g_sg_boxes, g_mag_boxes, g_uzi_boxes, g_medi, g_bigmedi, (int)g_collect);
     return true;
 }
 
 }  // namespace
 
-Mod giveall_mod = {"giveall", "Give Everything now (guns, ammo, all level items)", giveall_init, giveall_pre, nullptr,
-                   giveall_toggle, false, false};
+void giveall_request(bool weapons, bool items) {
+    if (weapons) g_want_weapons = true;
+    if (items) g_want_items = true;
+}
+
+// No menu label: these are one-shot actions on the weapon wheel, the toggle menu only has switches.
+Mod giveall_mod = {"giveall", nullptr, giveall_init, giveall_pre, nullptr, giveall_toggle, false, false};
 
 }  // namespace trmod

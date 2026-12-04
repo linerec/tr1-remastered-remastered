@@ -2,6 +2,7 @@
 // call (18 frames, ~0.6s, measured), and completion events (mesh swap, sound, ready state) fire
 // from the frame counter, so calling it a few extra times speeds the whole sequence up without
 // skipping any of them. Only runs while gun_status is 2 (drawing) or 3 (holstering).
+// Switched on and off from the weapon wheel's outer button (wheel.cpp), not from the toggle menu. On by default.
 #include <cstdlib>
 
 #include "common.h"
@@ -27,7 +28,7 @@ bool weapon_init() {
     g_speed = static_cast<float>(_wtof(sp));
     if (g_speed < 1.f) g_speed = 1.f;
     if (g_speed > 6.f) g_speed = 6.f;
-    weapon_mod.on = cfg_int(L"weapon", L"default_on", 0) != 0;
+    weapon_mod.on = cfg_int(L"weapon", L"default_on", 1) != 0;
     log("weapon: speed x%.1f default_on=%d", g_speed, (int)weapon_mod.on);
     return true;
 }
@@ -56,6 +57,7 @@ void weapon_post() {
 
 }  // namespace
 
-Mod weapon_mod = {"weapon", "Fast Weapon Draw/Holster", weapon_init, nullptr, weapon_post, nullptr, false, false};
+// No menu label: the weapon wheel has its switch.
+Mod weapon_mod = {"weapon", nullptr, weapon_init, nullptr, weapon_post, nullptr, false, false};
 
 }  // namespace trmod

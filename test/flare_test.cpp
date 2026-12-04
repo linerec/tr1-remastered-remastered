@@ -25,6 +25,8 @@ UINT cfg_vk(const wchar_t*, const wchar_t*, const wchar_t*) { return 'F'; }
 void cfg_str(const wchar_t*, const wchar_t*, const wchar_t* def, wchar_t* out, int n) { wcscpy_s(out, n, def); }
 bool game_focused() { return false; }   // the key is never seen as held: the test presses through flare_press_key()
 bool menu_is_open() { return false; }
+static int g_written = -1;   // what the dimmer wrote back to trr.ini
+void cfg_set_int(const wchar_t*, const wchar_t*, int v) { g_written = v; }
 }  // namespace trmod
 
 using namespace trmod;
@@ -149,9 +151,25 @@ int main() {
         }
         check(max_r - min_r >= 20, "it flickers (r varies)");
     }
+    {   // the weapon wheel's dimmer
+        check(flare_brightness() == 100, "brightness 100% by default");
+        flare_set_brightness(50);
+        tick();
+        e = light(0);
+        check(flare_brightness() == 50 && g_written == 50, "dimmer to 50%: kept and written back to trr.ini");
+        check(e[tr1::DYN_R] >= 96 && e[tr1::DYN_R] <= 127 && e[tr1::DYN_G] >= 64 && e[tr1::DYN_G] <= 79,
+              "half the colour: r 96-127, g 64-79");
+        check(get<uint16_t>(e, tr1::DYN_FALLOFF) == ((16 << 8) * 250 / 300), "reach 5/6 (a third of it dims)");
+        flare_set_brightness(3);
+        check(flare_brightness() == 10, "never below 10%");
+        flare_set_brightness(250);
+        check(flare_brightness() == 100, "never above 100%");
+        tick();
+        check(light(0)[tr1::DYN_R] >= 192 && get<uint16_t>(light(0), tr1::DYN_FALLOFF) == (16 << 8), "100% again: TR3's light");
+    }
 
     printf("3. It sputters and dies down, then goes out after 30 s\n");
-    ticks(810 - 301);   // 301 ticks so far: the next one shines at age 810
+    ticks(810 - 303);   // 303 ticks so far (2 in the dimmer check): the next one shines at age 810
     int dim = 0;
     for (int i = 0; i < 66; ++i) {   // 810..875
         tick();

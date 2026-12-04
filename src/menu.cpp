@@ -37,7 +37,7 @@ uint32_t g_last_sig = 0;
 // crosshair
 constexpr COLORREF kCrossKey = RGB(255, 0, 255);   // transparent colour of the crosshair window
 HWND g_cross = nullptr;
-bool g_cross_cfg = true;
+volatile bool g_cross_cfg = true;   // [aimmode] crosshair; the weapon wheel's Crosshair button switches it
 int g_cross_size = 24;     // pixels at a 1080-pixel-high game window
 bool g_cross_shown = false;
 RECT g_cross_rect = {};
@@ -175,7 +175,7 @@ void aspect_tick() {
 
 void cross_tick() {
     if (!g_cross) return;
-    bool want = g_cross_cfg && aim_crosshair_wanted() && game_focused();
+    bool want = g_cross_cfg && aim_crosshair_wanted() && game_focused() && !wheel_is_open();
     RECT r{};
     if (want) {
         HWND game = game_window_cached();
@@ -410,6 +410,15 @@ void menu_start(Mod* const* mods, int count) {
 }
 
 bool menu_is_open() { return g_open; }
+
+HWND game_window() { return find_game_window(); }
+
+bool crosshair_on() { return g_cross_cfg; }
+
+void crosshair_set(bool on) {
+    g_cross_cfg = on;
+    log("crosshair %s", on ? "ON" : "OFF");
+}
 
 double game_aspect() { return g_aspect; }
 

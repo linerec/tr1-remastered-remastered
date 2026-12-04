@@ -689,6 +689,81 @@ int main() {
     set_info16(tr1::INFO_GUN_STATUS, 0);
     set_info16(tr1::INFO_GUN_TYPE, 0);
 
+    printf("19. Turns the engine makes in the air: the turn-round ledge grab and mid-air spins are left to it\n");
+    // The engine side is faked the way the game runs it (game_tr1.h): col_run's 0x77740 puts her into REACH with
+    // anim 46 (airborne), the chain goes on to anim 161 whose Turn180 effect adds 0x8000 to her yaw, then anim 95
+    // (reach) until LaraTestHangJump catches the edge now in front of her.
+    const uint32_t act = tr1::IN_ACTION_MODERN;
+    drive(tr1::ST_STOP, 0x0, 0, 0);                    // nothing left over from the sections above
+    facing_mod.post();
+    drive(tr1::ST_RUN, act | 0x5, 256, 256);          // running up-left with W+A, action held
+    const int16_t run_yaw = yaw();
+    check(run_yaw == wrap(kRef - 0x2000) && input() == (act | 0x1), "running: the usual swap, the action bit reaches the engine");
+    set_state_after(tr1::ST_REACH);                    // 0x77740 fired: she ran off the edge holding action
+    put<int16_t>(g_item, tr1::ITEM_ANIM, tr1::ANIM_TURN_GRAB);
+    put<uint16_t>(g_item, tr1::ITEM_FLAGS, tr1::ITEM_AIRBORNE);
+    facing_mod.post();
+    check(yaw() == run_yaw, "the grab's first tick: her yaw stays where the engine ran (not turned toward the camera)");
+    for (int i = 0; i < 3; ++i) {
+        drive_air(tr1::ST_REACH, act | 0x5, 256, 256, yaw());
+        check(yaw() == run_yaw && input() == (act | 0x5) && axis0() == 256, "anim 46: yaw and input untouched");
+        facing_mod.post();
+    }
+    put<int16_t>(g_item, tr1::ITEM_ANIM, tr1::ANIM_TURN_GRAB_SPIN);
+    drive_air(tr1::ST_REACH, act | 0x5, 256, 256, yaw());
+    check(yaw() == run_yaw, "anim 161: untouched");
+    put<int16_t>(g_item, tr1::ITEM_ROT_Y, wrap(run_yaw + 0x8000));   // the Turn180 effect
+    facing_mod.post();
+    const int16_t spun = wrap(run_yaw + 0x8000);
+    check(yaw() == spun, "the spin is kept");
+    put<int16_t>(g_item, tr1::ITEM_ANIM, 95);
+    for (int i = 0; i < 3; ++i) {
+        drive_air(tr1::ST_REACH, act | 0x5, 256, 256, yaw());
+        check(yaw() == spun && input() == (act | 0x5), "reaching after the spin: the engine runs with her new yaw (the ledge test faces the ledge)");
+        facing_mod.post();
+        check(yaw() == spun, "and nothing turns her back afterwards");
+    }
+    set_state_after(tr1::ST_HANG);                     // caught it
+    put<uint16_t>(g_item, tr1::ITEM_FLAGS, 0);
+    facing_mod.post();
+    put_state(tr1::ST_HANG, spun);
+    put<uint32_t>(g_base, tr1::RVA_INPUT_FLAGS, 0x0);
+    facing_mod.pre();
+    check(yaw() == spun, "hanging: left alone");
+    facing_mod.post();
+    put<int16_t>(g_item, tr1::ITEM_ANIM, 0);
+    drive(tr1::ST_RUN, 0x5, 256, 256, spun);
+    check(yaw() == wrap(kRef - 0x2000) && input() == 0x1, "on the ground again: Face Forward as usual");
+    set_state_after(tr1::ST_RUN);
+    facing_mod.post();
+
+    drive(tr1::ST_STOP, 0x0, 0, 0);
+    facing_mod.post();
+    drive_air(tr1::ST_FORWARD_JUMP, 0x1, 0, 256, 0x2000);   // a jump...
+    check(yaw() == wrap(0x2000 - air_step), "a forward jump: the air rules");
+    put<int16_t>(g_item, tr1::ITEM_ROT_Y, wrap(0x2000 - air_step + 0x8000));   // ...in which an animation spins her
+    facing_mod.post();
+    const int16_t rolled = wrap(0x2000 - air_step + 0x8000);
+    check(yaw() == rolled, "a spin in the air (mid-air roll): kept");
+    drive_air(tr1::ST_FORWARD_JUMP, 0x1, 0, 256, yaw());
+    check(yaw() == rolled && input() == 0x1 && axis1() == 256, "the rest of that jump is the engine's: no swap back to the take-off direction");
+    facing_mod.post();
+    check(yaw() == rolled, "and her yaw is not eased toward the camera in the air either");
+    facing_air_redirect(0x3000);                       // an air jump (jump.cpp) with a new direction
+    drive_air(tr1::ST_FORWARD_JUMP, 0x0, 0, 0, yaw());
+    check(yaw() == 0x3000, "an air jump with a direction hands her back to the air rules");
+    facing_mod.post();
+    drive_air(tr1::ST_FORWARD_JUMP, 0x1, 0, 256, 0x2000);
+    put<int16_t>(g_item, tr1::ITEM_ROT_Y, wrap(yaw() + 0x8000));
+    facing_mod.post();                                 // another spin...
+    drive(tr1::ST_STOP, 0x0, 0, 0, 0x0400);            // ...then she lands
+    facing_mod.post();
+    drive_air(tr1::ST_FORWARD_JUMP, 0x1, 0, 256, 0x2000);
+    check(yaw() == wrap(0x2000 - air_step), "landing ends it: the next jump uses the air rules again");
+    facing_mod.post();
+    drive(tr1::ST_STOP, 0x0, 0, 0);
+    facing_mod.post();
+
     printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);
     return g_fail ? 1 : 0;
 }

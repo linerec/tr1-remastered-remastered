@@ -39,6 +39,12 @@
 //
 // Armed back ([facing] armed_back, see armed_back()): weapons out but no aim mode (Modern Camera off). A backward push
 // walks her backwards with her facing kept, instead of the armed modern code turning her round.
+//
+// Turns the engine makes in the air (see engine_turn()): the Modern Controls turn-round ledge grab (run off an edge
+// holding action: she spins round with an animation effect and grabs the edge behind her) and the mid-air rolls turn
+// her yaw by 180 degrees themselves. The air rules above would put her yaw back to the take-off direction every tick,
+// so the grab test kept looking away from the ledge and she never caught it. From such a turn until she lands or hangs
+// this mod leaves her completely to the engine.
 #include <cmath>
 #include <cstdlib>
 
@@ -88,6 +94,8 @@ int16_t g_prev_eng = 0;       // engine yaw of the previous aim tick (a motion t
 
 bool g_armed_back = true;     // [facing] armed_back: weapons out without the aim mode, back walks backwards
 
+bool g_engine_air = false;    // the engine turned her in the air itself: the rest of that fall is its own (engine_turn)
+
 bool g_prev_locked = false;
 int g_logged = 0;
 
@@ -105,6 +113,24 @@ bool aim_ground_state(int16_t s) {
            s == tr1::ST_STEP_RIGHT || s == tr1::ST_TURN_LEFT || s == tr1::ST_TURN_RIGHT;
 }
 bool aim_jump_state(int16_t s) { return s == tr1::ST_BACK_JUMP || s == tr1::ST_LEFT_JUMP || s == tr1::ST_RIGHT_JUMP; }
+
+// The Modern Controls turn-round ledge grab is under way (game_tr1.h): from its first tick to the spin.
+bool stock_turn_grab(const uint8_t* item) {
+    return *reinterpret_cast<const int16_t*>(item + tr1::ITEM_STATE) == tr1::ST_REACH &&
+           (*reinterpret_cast<const int16_t*>(item + tr1::ITEM_ANIM) == tr1::ANIM_TURN_GRAB ||
+            *reinterpret_cast<const int16_t*>(item + tr1::ITEM_ANIM) == tr1::ANIM_TURN_GRAB_SPIN);
+}
+
+bool is_airborne(const uint8_t* item) {
+    return (*reinterpret_cast<const uint16_t*>(item + tr1::ITEM_FLAGS) & tr1::ITEM_AIRBORNE) != 0;
+}
+
+// After a tick that ran with the yaw swap: did the engine turn her in the air on its own? The turn-round grab has
+// started, or an animation effect spun her (drift: her yaw is more than 22.5 degrees off the yaw it ran with) while she
+// is still in the air. Then the rest of the fall is left to the engine (g_engine_air, see facing_pre).
+bool engine_turn(const uint8_t* item, int drift) {
+    return stock_turn_grab(item) || (drift > 0x1000 && is_airborne(item));
+}
 
 enum Act { ACT_NONE, ACT_FWD, ACT_LEFT, ACT_RIGHT, ACT_BACK };
 // move_angle = yaw + this, for the animation that moves her that way (lara_col_*: run 0, step -+0x4000, back 0x8000)
@@ -238,7 +264,8 @@ void update_hips(uint8_t* item, bool split_tick) {
         const bool alive_dry = *reinterpret_cast<int16_t*>(item + tr1::ITEM_HITPOINTS) >= 1 &&
                                *reinterpret_cast<int16_t*>(tr1::lara_info() + tr1::INFO_WATER_STATUS) == 0;
         // Rolls, ledges, water, death, a reload...: no twist at all. Plain running/standing/jumping: ease back to straight.
-        if (!facing_mod.on || !alive_dry || !(ground_state(state) || air_state(state)) || std::abs(d) > g_split_max) {
+        if (!facing_mod.on || !alive_dry || g_engine_air || !(ground_state(state) || air_state(state)) ||
+            std::abs(d) > g_split_max) {
             g_hips = yaw;
             return;
         }
@@ -276,6 +303,7 @@ bool facing_init() {
     g_hips_valid = false;
     g_air_valid = false;
     g_last_valid = false;
+    g_engine_air = false;
     g_aim_cfg = cfg_int(L"aimmode", L"enabled", 1) != 0;
     const double aim_turn = read_num(L"aimmode", L"turn", L"45", 1.0, 180.0);
     g_aim_turn = static_cast<int>(aim_turn / 360.0 * 65536.0 + 0.5);
@@ -303,6 +331,13 @@ void note_lock(bool locked, uint32_t raw, int theta, bool air) {
         if (locked) log("facing: lock on  (%s) raw=%08X angle=%d deg", air ? "air" : "ground", raw, theta * 360 / 65536);
         else log("facing: lock off raw=%08X", raw);
     }
+}
+
+void note_engine_turn(const uint8_t* item, int drift) {
+    if (!g_log || g_logged++ >= 300) return;
+    log("facing: the engine turned her in the air (state %d, anim %d, %d deg off the yaw it ran with); left to it until "
+        "she lands or hangs", *reinterpret_cast<const int16_t*>(item + tr1::ITEM_STATE),
+        *reinterpret_cast<const int16_t*>(item + tr1::ITEM_ANIM), drift * 360 / 65536);
 }
 
 struct MoveInput {
@@ -448,21 +483,34 @@ void facing_pre() {
         const uint32_t raw = *in;
         const int16_t cc0 = ax[0], cc2 = ax[1];
 
-        if (!facing_mod.on || !modern_controls()) { g_air_valid = false; return; }
+        if (!facing_mod.on || !modern_controls()) { g_air_valid = false; g_engine_air = false; return; }
         uint8_t* item = tr1::lara_item();
         if (!item || *reinterpret_cast<int16_t*>(item + tr1::ITEM_HITPOINTS) < 1 ||
             *reinterpret_cast<int16_t*>(tr1::lara_info() + tr1::INFO_WATER_STATUS) != 0) {
             g_air_valid = false;
+            g_engine_air = false;
             note_lock(false, raw, 0, false);
             return;
         }
         if (g_armed_only && *reinterpret_cast<int16_t*>(tr1::lara_info() + tr1::INFO_GUN_STATUS) == 0) {
             g_air_valid = false;                   // hands empty: stock behaviour
+            g_engine_air = false;
             note_lock(false, raw, 0, false);
             return;
         }
         const int16_t state = *reinterpret_cast<int16_t*>(item + tr1::ITEM_STATE);
-        const bool airborne = (*reinterpret_cast<uint16_t*>(item + tr1::ITEM_FLAGS) & tr1::ITEM_AIRBORNE) != 0;
+        const bool airborne = is_airborne(item);
+        // The engine turned her in the air (the turn-round ledge grab, a mid-air roll): leave her to it until she lands
+        // or hangs, so its ledge test looks where she now faces.
+        if (g_engine_air || stock_turn_grab(item)) {
+            if (airborne || air_state(state) || aim_jump_state(state) || stock_turn_grab(item)) {
+                g_engine_air = true;
+                g_air_valid = false;
+                note_lock(false, raw, 0, true);
+                return;
+            }
+            g_engine_air = false;
+        }
         const bool aim = aim_mode_now();
         const bool in_air = air_state(state) || (aim && aim_jump_state(state));
         if (!in_air) g_air_valid = false;
@@ -541,7 +589,12 @@ void facing_post() {
             // jump (the take-off) is restored too; the next tick's jump starts from g_last_move.
             const bool handled = aim_tick ? (aim_ground_state(state) || air_state(state) || aim_jump_state(state))
                                           : (ground_state(state) || air_state(state));
-            if (drift <= 0x1000 && handled) {
+            if (engine_turn(item, drift)) {
+                // The turn-round ledge grab started this tick, or an animation spun her in the air: keep the yaw the
+                // engine left (its ledge test needs it) and stay out of the way until she lands or hangs.
+                if (!g_engine_air) note_engine_turn(item, drift);
+                g_engine_air = true;
+            } else if (drift <= 0x1000 && handled) {
                 set_yaw(yaw, g_face);
                 restored = true;
                 if (g_ground_tick) { g_last_move = g_move; g_last_valid = true; }
@@ -599,6 +652,7 @@ bool push_direction(uint32_t raw, int16_t ax0, int16_t ax1, int16_t* dir) {
 bool facing_air_redirect(int16_t dir) {
     g_air_dir = dir;
     g_air_valid = true;
+    g_engine_air = false;   // an air jump with a new direction: the air rules take her over again
     if (!g_swapped || g_ground_tick) return false;   // facing is not steering her air yaw this tick
     __try {
         uint8_t* item = tr1::lara_item();

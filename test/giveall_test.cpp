@@ -135,6 +135,36 @@ int main() {
     giveall_mod.pre();
     check(g_added.empty() && !giveall_mod.on, "she is dead: nothing given, the action switches itself off");
 
+    printf("== The weapon wheel's buttons: weapons only, items only ==\n");
+    put<int16_t>(lara, tr1::ITEM_HITPOINTS, 1000);
+    check(giveall_mod.label == nullptr, "not in the toggle menu (no label)");
+    place(8, tr1::O_KEY1, 0, 0, 0, 0);
+    room_list(2, {8});
+    put<int16_t>(g_base, tr1::RVA_ROOM_COUNT, 3);
+    g_added.clear();
+    giveall_request(true, false);
+    giveall_mod.pre();
+    bool only_weapons = !g_added.empty();
+    for (int o : g_added)
+        only_weapons = only_weapons && (o == tr1::O_SHOTGUN || o == tr1::O_MAGNUMS || o == tr1::O_UZIS ||
+                                        o == tr1::O_PISTOLS || o == tr1::O_SG_AMMO || o == tr1::O_MAG_AMMO ||
+                                        o == tr1::O_UZI_AMMO);
+    check(only_weapons && !invisible(8), "weapons: guns and ammo only; the key in the level stays");
+    g_added.clear();
+    giveall_request(false, true);
+    giveall_mod.pre();
+    int items_med = 0, items_key = 0, items_gun = 0;
+    for (int o : g_added) {
+        items_med += o == tr1::O_MEDI || o == tr1::O_BIGMEDI;
+        items_key += o == tr1::O_KEY1;
+        items_gun += o == tr1::O_SG_AMMO || o == tr1::O_MAG_AMMO;
+    }
+    check(items_med == 20 && items_key == 1 && items_gun == 0 && invisible(8),
+          "items: 10+10 medipacks and the level's key; no ammo boxes");
+    g_added.clear();
+    giveall_mod.pre();
+    check(g_added.empty(), "nothing more without a new request");
+
     printf(g_fail ? "\nRESULT: FAIL (%d)\n" : "\nRESULT: ALL PASS\n", g_fail);
     return g_fail ? 1 : 0;
 }

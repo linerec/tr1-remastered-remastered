@@ -47,6 +47,7 @@ Flare g_thrown[kMaxThrown] = {};
 bool g_burning = false;         // something was lit last tick (the fire sound plays)
 uint32_t g_seed = 0x2545F491u;  // own random numbers: the game's are left alone
 int g_full_logged = 0;
+volatile int g_brightness = 100; // [flare] brightness, %: scales the light's colour and part of its reach (the dimmer)
 
 uint32_t next_rand() {
     g_seed = g_seed * 0x41C64E6Du + 0x3039u;
@@ -60,8 +61,16 @@ bool new_graphics() {
     return iface && (iface[tr1::IFACE_FLAGS] & tr1::IFACE_NEW_GFX) != 0;
 }
 
-// One light in the engine's list for this tick. False when the list is full.
+// One light in the engine's list for this tick. False when the list is full. The dimmer ([flare] brightness) scales
+// the colour (TR3's values are bytes; negative ones wrap, as in TR3) and a third of the reach.
 bool push_light(int x, int y, int z, int falloff, int r, int g, int b) {
+    const int pct = g_brightness;
+    if (pct < 100) {
+        r = (r & 0xFF) * pct / 100;
+        g = (g & 0xFF) * pct / 100;
+        b = (b & 0xFF) * pct / 100;
+        falloff = falloff * (200 + pct) / 300;
+    }
     auto& count = at<int32_t>(g_base, tr1::RVA_DYN_COUNT);
     if (count < 0 || count >= tr1::DYN_MAX) {
         if (g_full_logged++ < 3) log("flare: the dynamic light list is full (%d); no light this tick", count);
@@ -273,9 +282,11 @@ bool flare_init() {
     if (g_max_thrown > kMaxThrown) g_max_thrown = kMaxThrown;
     g_seed ^= GetTickCount();
     clear_all();
+    const int pct = cfg_int(L"flare", L"brightness", 100);
+    g_brightness = pct < 10 ? 10 : (pct > 100 ? 100 : pct);
     flare_mod.on = cfg_int(L"flare", L"default_on", 0) != 0;
-    log("flare: key vk=0x%02X, sound=%d, max_thrown=%d, default_on=%d; lights go to the dynamic light list +0x%X",
-        g_vk, (int)g_sound, g_max_thrown, (int)flare_mod.on, tr1::RVA_DYN_LIGHTS);
+    log("flare: key vk=0x%02X, sound=%d, max_thrown=%d, brightness %d%%, default_on=%d; lights go to the dynamic light "
+        "list +0x%X", g_vk, (int)g_sound, g_max_thrown, g_brightness, (int)flare_mod.on, tr1::RVA_DYN_LIGHTS);
     return true;
 }
 
@@ -299,6 +310,17 @@ void flare_post() {
 }
 
 }  // namespace
+
+int flare_brightness() { return g_brightness; }
+
+// The weapon wheel's dimmer (overlay thread): applies from the next light on and is kept in trr.ini.
+void flare_set_brightness(int percent) {
+    percent = percent < 10 ? 10 : (percent > 100 ? 100 : percent);
+    if (percent == g_brightness) return;
+    g_brightness = percent;
+    cfg_set_int(L"flare", L"brightness", percent);
+    log("flare: brightness %d%%", percent);
+}
 
 // The key was pressed (game thread): light a flare in her hand, or throw the one she holds.
 void flare_press_key() {

@@ -47,8 +47,9 @@ wchar_t g_ini[MAX_PATH];
 // post() runs in reverse order, so mods that spend extra Lara steps (dash, weapon) are listed after
 // the ones that must wrap them (fly restores its room flag, god/air heal, facing restores her yaw) - those then run later.
 // featherfall sits early so its post() clamps the fall speed after the extra steps of dash/weapon; infjump comes after
-// facing so its pre() can redirect the air direction facing set up for the tick.
-Mod* const k_mods[] = {&autopilot_mod, &kofont_mod, &giveall_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod, &noslide_mod, &grab_mod, &facing_mod,
+// facing so its pre() can redirect the air direction facing set up for the tick. wheel comes before the movement mods:
+// while it is open its pre() holds the camera angles still and takes fire / action out of the input.
+Mod* const k_mods[] = {&autopilot_mod, &kofont_mod, &giveall_mod, &wheel_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod, &noslide_mod, &grab_mod, &facing_mod,
                        &dash_mod, &weapon_mod, &jump_mod, &infjump_mod, &camera_mod, &aim_mod, &fireproof_mod,
                        &flare_mod, &aimfire_mod, &fair_mod, &hitfx_mod, &headshot_mod};
 constexpr int k_mod_count = sizeof(k_mods) / sizeof(k_mods[0]);
@@ -240,6 +241,8 @@ UINT parse_vk(const wchar_t* s) {
         {L"num0", VK_NUMPAD0}, {L"num1", VK_NUMPAD1}, {L"num2", VK_NUMPAD2}, {L"num3", VK_NUMPAD3},
         {L"num4", VK_NUMPAD4}, {L"num5", VK_NUMPAD5}, {L"num6", VK_NUMPAD6}, {L"num7", VK_NUMPAD7},
         {L"num8", VK_NUMPAD8}, {L"num9", VK_NUMPAD9},
+        {L"mbutton", VK_MBUTTON}, {L"middlemouse", VK_MBUTTON}, {L"mouse3", VK_MBUTTON},
+        {L"xbutton1", VK_XBUTTON1}, {L"mouse4", VK_XBUTTON1}, {L"xbutton2", VK_XBUTTON2}, {L"mouse5", VK_XBUTTON2},
     };
     for (const auto& e : names)
         if (_wcsicmp(s, e.n) == 0) return e.vk;
@@ -333,6 +336,12 @@ int cfg_int(const wchar_t* section, const wchar_t* key, int def) {
 
 void cfg_str(const wchar_t* section, const wchar_t* key, const wchar_t* def, wchar_t* out, int out_len) {
     GetPrivateProfileStringW(section, key, def, out, out_len, g_ini);
+}
+
+void cfg_set_int(const wchar_t* section, const wchar_t* key, int value) {
+    wchar_t buf[16];
+    swprintf_s(buf, L"%d", value);
+    if (!WritePrivateProfileStringW(section, key, buf, g_ini)) log("config: could not write [%ls] %ls (%lu)", section, key, GetLastError());
 }
 
 UINT cfg_vk(const wchar_t* section, const wchar_t* key, const wchar_t* def_name) {
