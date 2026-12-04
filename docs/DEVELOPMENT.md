@@ -137,6 +137,13 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
 - Mod page: Nexus "Tomb Raider I-III Remastered" mod 1147, name "Tomb Raider I Remastered Remastered" (not renamed).
   The 2.0.0-beta zip (tomb1.dll, trr.ini, README, CHANGELOG, no scripts) was uploaded as an update of the main file;
   the old 1.0.0 and 1.0.1 files (with Install.bat and PowerShell scripts) sit under "Old files" and were quarantined.
+- 2026-12-03: `TRR-2.1.0-beta.zip` (from 138fd6e, tomb1.dll SHA-256 DC3C70B8...B555) was uploaded with "Update existing
+  file" on the 2.0.0-beta main file, which moved 2.0.0-beta to "Old files" (not archived). The mod version is
+  2.1.0-beta, and the file got a 4-line changelog. The short description now says 19 mods with a flare. In the full
+  description: the intro, a Flare highlight, a Flare line in "All mods", the commit and hash, and 2.1.0-beta lines
+  under "Changes since 1.0.1". It was listed with a green check right after the upload.
+- Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
+  (owenkdev, 03 Dec 10:46PM) asks for the exact ledge-grab moves (open item 10).
 - What was learned about the quarantine: Nexus publishes no list of blocked file types. Its help page names
   "potentially malicious file types", scanner hits, nested archives, password protected and unreadable archives. A
   support answer quoted on the Nexus forum says most .bat and almost all .exe/installers are quarantined, and a
