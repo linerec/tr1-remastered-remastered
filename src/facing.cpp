@@ -36,6 +36,9 @@
 // fight the swap; it is put back in post(). Side steps and walking backwards get extra steps (strafe_speed).
 // "Camera yaw" in aim mode is the yaw of the drawn view (RVA_MOVE_REF_YAW + aim_view_offset(), the turn the Modern
 // Camera's shoulder shift adds), so she faces, aims and moves toward the screen centre where the crosshair is.
+//
+// Armed back ([facing] armed_back, see armed_back()): weapons out but no aim mode (Modern Camera off). A backward push
+// walks her backwards with her facing kept, instead of the armed modern code turning her round.
 #include <cmath>
 #include <cstdlib>
 
@@ -82,6 +85,8 @@ bool g_ref_swapped = false;   // RVA_MOVE_REF_YAW holds the engine yaw until pos
 int16_t g_ref_saved = 0;
 bool g_prev_eng_valid = false;
 int16_t g_prev_eng = 0;       // engine yaw of the previous aim tick (a motion that is running out keeps it)
+
+bool g_armed_back = true;     // [facing] armed_back: weapons out without the aim mode, back walks backwards
 
 bool g_prev_locked = false;
 int g_logged = 0;
@@ -277,6 +282,7 @@ bool facing_init() {
     g_strafe_speed = read_num(L"aimmode", L"strafe_speed", L"1.5", 1.0, 3.0);
     g_strafe_acc = 0.0;
     g_prev_eng_valid = false;
+    g_armed_back = cfg_int(L"facing", L"armed_back", 1) != 0;
     g_log = cfg_int(L"facing", L"log", 0) != 0;
     wchar_t when[16];
     cfg_str(L"facing", L"when", L"always", when, 16);
@@ -285,8 +291,8 @@ bool facing_init() {
     log("facing: when=%s, max_angle %.0f deg, turn %.0f deg/tick, air_turn %.1f deg/tick, split=%d (%.0f deg/tick, max %.0f deg), log=%d, default_on=%d",
         g_armed_only ? "armed" : "always", max_angle, turn, air_turn, (int)g_split, split_turn, split_max, (int)g_log,
         (int)facing_mod.on);
-    log("facing: aim mode %s (with the Modern Camera and weapons out), turn %.0f deg/tick, strafe_speed %.2f",
-        g_aim_cfg ? "on" : "off", aim_turn, g_strafe_speed);
+    log("facing: aim mode %s (with the Modern Camera and weapons out), turn %.0f deg/tick, strafe_speed %.2f; armed_back=%d",
+        g_aim_cfg ? "on" : "off", aim_turn, g_strafe_speed, (int)g_armed_back);
     return true;
 }
 
@@ -382,6 +388,41 @@ void aim_ground(uint8_t* item, int16_t state, uint32_t raw, int16_t cc0, int16_t
     note_lock(true, raw, m.theta, false);
 }
 
+// Weapons out without the aim mode (Modern Camera off): a backward push (S, the stick pulled back, S+A / S+D) walks her
+// backwards. Stock, lara_as_stop's armed modern code (0x77E10) turns her toward RVA_MOVE_REF_YAW + the push direction,
+// i.e. right round, and she runs toward the camera. Her yaw is kept, the engine reference is set to it for the tick
+// (restored in post()), the axes are zeroed and the keys become back + walk: BACK, which stays while 0x82 is held. A run
+// or step still going gets no keys first (the engine stops it); on COMPRESS, or with jump while standing, the back bit
+// picks the back jump. Same speed as the aim mode's walk backwards (strafe_speed).
+void armed_back(uint8_t* item, int16_t state, uint32_t raw, uint32_t* in, int16_t* ax) {
+    const int16_t y = *reinterpret_cast<int16_t*>(item + tr1::ITEM_ROT_Y);
+    g_face = y;
+    g_move = y;
+    const bool jump = (raw & tr1::IN_JUMP) != 0;
+    const Act cur = state_act(state);
+    uint32_t bits;
+    if (cur != ACT_NONE && cur != ACT_BACK) bits = 0u;                                  // running / stepping: stop first
+    else if (state == tr1::ST_COMPRESS) bits = 0x2u | (jump ? tr1::IN_JUMP : 0u);     // back jump
+    else if (jump) bits = cur == ACT_NONE ? (tr1::IN_JUMP | 0x2u) : 0u;                // walking back: stop, then jump
+    else bits = move_bits(ACT_BACK, 0u);
+    *in = (raw & ~(0xFu | 0xC00u | tr1::IN_SLOW | tr1::IN_JUMP)) | bits;
+    ax[0] = 0;
+    ax[1] = 0;
+    auto* refp = reinterpret_cast<int16_t*>(g_base + tr1::RVA_MOVE_REF_YAW);
+    g_ref_saved = *refp;
+    *refp = y;
+    g_ref_swapped = true;
+    g_ground_tick = true;
+    g_swapped = true;
+    g_aim_tick = true;   // post(): strafe_speed and the aim-mode state list (BACK counts as handled)
+    note_lock(true, raw, 0x8000, false);
+}
+
+bool armed_now() {
+    const int16_t gs = *reinterpret_cast<int16_t*>(tr1::lara_info() + tr1::INFO_GUN_STATUS);
+    return gs == 2 || gs == 4;   // drawing or ready, as aim_mode_now() and the engine's own check (0x76EE0)
+}
+
 // Side steps and walking backwards are slow (anim speed 9); run them strafe_speed times as fast.
 void aim_extra_steps(uint8_t* item) {
     const int16_t state = *reinterpret_cast<int16_t*>(item + tr1::ITEM_STATE);
@@ -425,6 +466,10 @@ void facing_pre() {
         const bool aim = aim_mode_now();
         const bool in_air = air_state(state) || (aim && aim_jump_state(state));
         if (!in_air) g_air_valid = false;
+        if (!aim && !in_air && !airborne && g_armed_back && aim_ground_state(state) && armed_now()) {
+            const MoveInput mb = read_move_full(raw, cc0, cc2);
+            if (mb.valid && mb.back) { armed_back(item, state, raw, in, ax); return; }
+        }
         const bool on_ground = !airborne && (aim ? aim_ground_state(state) : ground_state(state));
         if (!in_air && !on_ground) { note_lock(false, raw, 0, false); return; }
 

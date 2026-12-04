@@ -33,6 +33,9 @@ TRR (Tomb Raider Remastered Remastered) - changes
   a short summary every 5 seconds of fighting.
 - Aim mode: close range assist. An enemy right next to her sits well off the crosshair line, so the aim assist
   radius and the radius for picking an enemy grow up to three times as it gets close ([aimmode] close_assist).
+- Face Forward: with weapons out, back (S or the stick pulled back) now walks her backwards while she keeps
+  facing the same way, also with the Modern Camera off. The game used to turn her round and run toward the
+  camera. [facing] armed_back=0 restores that.
 
 1.0.1
 - The super weapon formerly called "BFG" is now the plasma cannon (menu, panel, log, trmod.ini). Its settings

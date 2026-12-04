@@ -61,7 +61,8 @@ THE MODS (default state in brackets)
 - Auto Grab [on]: with empty hands she reaches for a ledge by herself when there is one ahead in a jump,
   climbs up after the grab (hold back to stay hanging) and climbs 2-3 block walls she runs into.
 - Face Forward [on]: with Modern controls, W+A / W+D run diagonally while her body, aim and camera keep
-  facing forward; her hips and legs turn toward where she runs. Also while jumping.
+  facing forward; her hips and legs turn toward where she runs. Also while jumping. With weapons out, S walks
+  backwards instead of turning her round.
 - Dash [on]: hold V while running to sprint.
 - Fast Weapon Draw/Holster [off]: draws and holsters three times as fast.
 - Double Jump [off]: jump once more in the air.

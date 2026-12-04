@@ -440,7 +440,7 @@ int main() {
     set_info16(tr1::INFO_GUN_TYPE, 1);
     check(!aim_mode_now(), "Modern Camera off: no aim mode");
     drive(tr1::ST_STOP, 0x2, 0, 256, kRef);
-    check(input() == 0x2 && yaw() == kRef, "...and S keeps the stock behaviour (untouched)");
+    check(input() == 0x82 && yaw() == kRef, "...but S with weapons out walks backwards (armed_back, section 18)");
     facing_mod.post();
     camera_mod.available = true;
     camera_mod.on = true;
@@ -622,6 +622,72 @@ int main() {
     set_info16(tr1::INFO_LEFT_ARM_Y, 0);
     set_info16(tr1::INFO_RIGHT_ARM_Y, 0);
     set_info16(tr1::INFO_TORSO_Y_ROT, 0);
+
+    printf("18. Weapons out, Modern Camera off (no aim mode): back walks backwards, she never turns round\n");
+    camera_mod.on = false;
+    set_info16(tr1::INFO_GUN_STATUS, 4);
+    set_info16(tr1::INFO_GUN_TYPE, 1);
+    check(!aim_mode_now(), "no aim mode");
+    const int16_t away = wrap(kRef + 0x3000);        // she faces 67 degrees off the camera
+    put_state(45, away);
+    facing_mod.pre();
+    facing_mod.post();
+    g_extra = 0;
+    drive(tr1::ST_STOP, 0x2, 0, 256, away);          // S
+    check(input() == 0x82 && axis0() == 0 && axis1() == 0, "S: back + walk, axes zeroed (BACK, no analog turn)");
+    check(yaw() == away && ref_now() == away, "during the tick: her yaw kept, engine reference = her yaw (0x77E10 does not turn her)");
+    facing_mod.post();
+    check(yaw() == away && ref_now() == kRef, "after the tick: same facing, reference back to the camera yaw");
+    for (int i = 0; i < 4; ++i) { drive(tr1::ST_BACK, 0x2, 0, 256, away); facing_mod.post(); }
+    check(input() == 0x82 && yaw() == away, "walking back, S held: keeps walking back, no turn");
+    check(g_extra == 2, "walking back at strafe_speed 1.5, as in aim mode");
+    drive(tr1::ST_STOP, 0x0, 0, -256, away);         // stick pulled back
+    check(input() == 0x82 && yaw() == away, "stick pulled back: same");
+    facing_mod.post();
+    drive(tr1::ST_STOP, 0x6, 256, 256, away);        // S+A
+    check(input() == 0x82 && yaw() == away, "S+A: straight back, the side key is dropped (no turn toward back-left)");
+    facing_mod.post();
+    drive(tr1::ST_STOP, 0x42, 0, 256, away);         // S + fire
+    check(input() == 0xC2, "fire passes through");
+    facing_mod.post();
+    drive(tr1::ST_RUN, 0x2, 0, 256, away);           // running, then S
+    check(input() == 0x0 && yaw() == away, "running, then S: no keys for a tick, the run stops (no turn-around)");
+    facing_mod.post();
+    drive(tr1::ST_STOP, 0x12, 0, 256, away);         // S + jump while standing
+    check(input() == 0x12, "standing, S + jump: jump + back (back jump)");
+    facing_mod.post();
+    drive(tr1::ST_COMPRESS, 0x2, 0, 256, away);
+    check(input() == 0x2 && ref_now() == away, "crouched, S: back bit, reference = her yaw (0x77FF0 does not flip it)");
+    facing_mod.post();
+    drive(tr1::ST_BACK, 0x12, 0, 256, away);
+    check(input() == 0x0, "walking back, S + jump: no keys (she stops, then jumps from standing)");
+    facing_mod.post();
+    drive(tr1::ST_STOP, 0x1, 0, 256, away);          // W: not a back push, Face Forward as before
+    check(input() == 0x1 && yaw() == kRef, "W: the usual Face Forward run toward the camera direction");
+    facing_mod.post();
+    set_info16(tr1::INFO_GUN_STATUS, 3);             // holstering
+    drive(tr1::ST_STOP, 0x2, 0, 256, away);
+    check(input() == 0x2 && yaw() == away, "holstering: S stock again");
+    facing_mod.post();
+    set_info16(tr1::INFO_GUN_STATUS, 0);             // empty hands
+    drive(tr1::ST_STOP, 0x2, 0, 256, away);
+    check(input() == 0x2, "empty hands: S stock");
+    facing_mod.post();
+    set_info16(tr1::INFO_GUN_STATUS, 4);
+    put<uint16_t>(g_item, tr1::ITEM_FLAGS, 0);
+    put_state(tr1::ST_STOP, away);
+    put<uint16_t>(g_item, tr1::ITEM_FLAGS, tr1::ITEM_AIRBORNE);
+    put<uint32_t>(g_base, tr1::RVA_INPUT_FLAGS, 0x2);
+    facing_mod.pre();
+    check(input() == 0x2, "airborne: untouched");
+    facing_mod.post();
+    facing_mod.on = false;
+    drive(tr1::ST_STOP, 0x2, 0, 256, away);
+    check(input() == 0x2, "Face Forward off in the menu: untouched");
+    facing_mod.post();
+    facing_mod.on = true;
+    set_info16(tr1::INFO_GUN_STATUS, 0);
+    set_info16(tr1::INFO_GUN_TYPE, 0);
 
     printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);
     return g_fail ? 1 : 0;
