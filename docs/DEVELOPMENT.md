@@ -223,6 +223,16 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   2.1.0-beta, and the file got a 4-line changelog. The short description now says 19 mods with a flare. In the full
   description: the intro, a Flare highlight, a Flare line in "All mods", the commit and hash, and 2.1.0-beta lines
   under "Changes since 1.0.1". It was listed with a green check right after the upload.
+- 2026-12-06: `TRR-2.2.0-beta.zip` (from b444800, tomb1.dll SHA-256 67AAE482...3987) was uploaded the same way
+  ("Update existing file" on the 2.1.0-beta main file, not archived; 2.1.0-beta is under "Old files"). The mod
+  version is 2.2.0-beta (set by the file form's "Update mod version" box), and the file got a 5-line changelog.
+  Short description: the weapon wheel and 18 mods (the field takes 350 characters; its counter shows 0 whatever
+  is typed). Full description: the intro, a Weapon Wheel highlight first ("new" taken off Fair Combat and the
+  Flare), the "All mods" list with Weapon Wheel in place of Give Everything and without Fast Weapon Draw/Holster,
+  the commit and hash, and two 2.2.0-beta lines under "Changes since 1.0.1". The description editor is SCEditor:
+  `sceditor.instance(<the bbcode textarea>).val(...)` sets it, and a typed key afterwards makes the form save it.
+  The mod's own "Virus scan" line still read "Some suspicious files" right after (the old 1.0.x files); the new
+  file offered a manual download.
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
   (owenkdev, 03 Dec 10:46PM) asks for the exact ledge-grab moves (open item 10).
 - What was learned about the quarantine: Nexus publishes no list of blocked file types. Its help page names
