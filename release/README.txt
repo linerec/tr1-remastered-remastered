@@ -52,9 +52,10 @@ ReShade also uses Home by default. If both open, change one of them: in trr.ini,
 THE MODS (default state in brackets)
 - Weapon Wheel [on]: hold the middle mouse button, move the mouse toward a slot and let go: she takes that gun
   or uses that medipack, without the ring inventory. Slots: pistols, shotgun, magnums, uzis, flare (with the
-  Flare mod on), large and small medipack, with their ammo / count; what she does not have is greyed out.
-  The game runs at a quarter of its speed while the wheel is open, and the camera stays still. Letting go in
-  the middle cancels. Key, slots, speed and mouse distance are in trr.ini ([wheel]). Each slot shows the game's
+  Flare mod on), large and small medipack, with their ammo / count; only what she carries is on the wheel.
+  The game stands still while the wheel is open, as in the pause menu. Letting go in the middle
+  cancels. Key, slots and mouse distance are in trr.ini ([wheel]). If the game's Look is bound to the same
+  key, the wheel takes it: bind Look to another key to keep using it. Each slot shows the game's
   own remastered inventory model; the one you point at turns slowly. On the Flare slot the mouse wheel dims the
   flare's light (10-100 %).
   Four buttons sit outside the ring; push the mouse on past the ring toward one and let go:
@@ -119,7 +120,8 @@ the menu; default_on=1 starts it switched on.
 TROUBLESHOOTING
 - Nothing happens on Home: check <game folder>\1\trr.log. "mods disabled" means a different game version.
 - Menu or crosshair not visible: they are drawn in a separate window over the game; try windowed mode.
-- When reporting a bug, attach trr.log and say which mods were on.
+- When reporting a bug, attach trr.log and say which mods were on. trr.1.log and trr.2.log are the logs of the
+  two sessions before.
 
 
 KNOWN ISSUES

@@ -1,16 +1,22 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
-Next version (not released yet)
+2.2.0-beta
 - Weapon Wheel (new, on by default; menu entry "Weapon Wheel (hold MButton)"): hold the middle mouse button, move
   the mouse toward a slot and let go to take that gun or use that medipack, without the ring inventory. Pistols,
-  shotgun, magnums, uzis, the flare (with the Flare mod on) and both medipacks, with ammo and counts; what she does
-  not have is greyed out and the game says no. The game slows to a quarter of its speed while it is open and the
-  camera stays still; letting go in the middle cancels. The choice goes through the game's own weapon and medipack
-  hotkeys, so guns change the game's usual way. [wheel] key, slots, slowmo, mouse_range in trr.ini.
+  shotgun, magnums, uzis, the flare (with the Flare mod on) and both medipacks, with ammo and counts; only what
+  she carries is on the wheel, and the ring is shared out among those. The game stands still while it is open,
+  as in the pause menu, with the picture held as it was; letting go in the middle cancels. The choice goes through
+  the game's own weapon and medipack hotkeys, so guns change the game's usual way. [wheel] key, slots,
+  mouse_range in trr.ini.
+  The mouse is read on a thread of its own while the wheel is open, so it never holds up the game's (or any other
+  program's) mouse and keyboard input. If the wheel key is also bound to the game's Look (the middle mouse
+  button can be), the game does not get Look while the wheel is used: with Modern Controls Look is a switch, and
+  catching the wheel key's press left Lara in look mode, standing still with W / A / S / D only turning her head.
   Four buttons outside the ring (push past the ring toward one): Give Weapons and Give Items (one press each),
   Fast Swap on / off and the aim Crosshair on / off.
   Each slot shows the game's own remastered inventory model above its name (read from the game folder while
   playing); the one you point at turns slowly, as in the ring inventory. [wheel] models=0 hides them.
+- trr.log of the two sessions before is kept as trr.1.log and trr.2.log.
 - Flare: a brightness dimmer. Point the weapon wheel at the Flare slot and turn the mouse wheel (10 % a notch,
   10-100 %); it is kept in trr.ini ([flare] brightness).
 - The toggle menu only has switches now: Give Everything is split into the wheel's Give Weapons / Give Items

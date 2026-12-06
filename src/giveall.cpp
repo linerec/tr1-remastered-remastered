@@ -76,7 +76,10 @@ int collect_level() {
 void give_weapons() {
     int guns = 0;
     for (int g : {tr1::O_PISTOLS, tr1::O_SHOTGUN, tr1::O_MAGNUMS, tr1::O_UZIS})
-        if (carried(g) == 0 && add(g)) ++guns;
+        if (carried(g) == 0) {
+            add(g);
+            if (carried(g) > 0) ++guns;   // counted by what she carries after: the game's add reports 0 for a gun
+        }
     int boxes = 0;
     for (int i = 0; i < g_sg_boxes; ++i) boxes += add(tr1::O_SG_AMMO) ? 1 : 0;
     for (int i = 0; i < g_mag_boxes; ++i) boxes += add(tr1::O_MAG_AMMO) ? 1 : 0;

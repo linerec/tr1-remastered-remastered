@@ -352,6 +352,25 @@ constexpr uint32_t IFACE_POLL        = 0x60;       // uint32 (*)(void* block, in
 constexpr uint32_t IFACE_HOTKEY      = 0x6B0;      // int32
 constexpr uint32_t IFACE_HELD_MASK   = 0x6E4;      // uint32
 constexpr uint32_t RVA_DEMO_INDEX    = 0x41D17C;   // int32, the poll's second argument
+// D (2026-12-06): int DrawPhase() 0xD900, called by the game loop before every ControlPhase: draws the frame, then
+// ticks = IFACE+0x80(&RVA_FRAME_FRAC), which it returns (and the loop hands to ControlPhase). RVA_FRAME_FRAC is how
+// far the picture is between the last two ticks (0..256): with remastered graphics (IFACE_FLAGS bit 0) the renderer
+// blends item positions and the camera by it (0xDAA0, 0x63CC0). The game's own Capture Mode (IFACE_CAPTURE != 0:
+// ControlPhase runs the free camera 0x7B120 instead of the game) draws with 256, the latest tick as it is.
+// Prologue 40 53 | 48 81 EC 90 00 00 00 (9 bytes, nothing rip-relative).
+constexpr uint32_t RVA_DRAW_PHASE     = 0xD900;
+constexpr uint32_t RVA_FRAME_FRAC     = 0x2CB8D8;  // int32 0..256
+constexpr int32_t  FRAME_FRAC_LATEST  = 0x100;
+constexpr uint32_t IFACE_CAPTURE      = 0x374;     // int32, non-zero in Capture Mode
+// D/V (2026-12-06): Look. Input bit IN_LOOK; with Modern Controls it is a toggle: 0xA10B0 (called by the land control
+// 0x21250 every tick, before the state routine) flips INFO_LOOK bit 0 on a press (and puts 0x200 in IFACE_HELD_MASK).
+// While that bit is set (and LARA_INFO+0x3C bit 0x08), the look routine 0x21150 runs and the input is cut to
+// `& 0x2000020` (action and draw only), so she does not move or aim: the look mode the wheel key switched on (seen in
+// the owner's game: INFO_LOOK = 1, standing, W read but ignored; clearing it let her move).
+constexpr uint32_t IN_LOOK            = 0x200;
+constexpr uint32_t INFO_LOOK          = 0x40;      // uint32 LARA_INFO+0x40 (0x33E920), bit 0 = Modern Controls look mode
+constexpr uint32_t INFO_MOVE_COUNT    = 0x38;      // D: int16 ticks spent walking her to an item's spot (gives up past 15)
+constexpr uint32_t INFO_MOVE_ITEM     = 0x3A;      // D: int16 the item she is being walked to (with INFO_FLAGS_3C 0x2000)
 // V (2026-12-04): writing the camera angles back after a poll does not hold the camera still for long: the exe keeps
 // its own running total of the mouse turn and the camera catches up with it later. wheel.cpp therefore keeps the mouse
 // from the game with a low-level mouse hook instead.

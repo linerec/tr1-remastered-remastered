@@ -168,8 +168,12 @@ bool init(HINSTANCE self) {
     wchar_t* slash = wcsrchr(g_dir, L'\\');
     if (slash) *slash = 0;
 
-    wchar_t logp[MAX_PATH];
+    wchar_t logp[MAX_PATH], log1[MAX_PATH], log2[MAX_PATH];
     swprintf_s(logp, L"%s\\trr.log", g_dir);
+    swprintf_s(log1, L"%s\\trr.1.log", g_dir);
+    swprintf_s(log2, L"%s\\trr.2.log", g_dir);
+    MoveFileExW(log1, log2, MOVEFILE_REPLACE_EXISTING);   // the last two sessions' logs are kept: trr.1.log, trr.2.log
+    MoveFileExW(logp, log1, MOVEFILE_REPLACE_EXISTING);
     g_log = _wfsopen(logp, L"w", _SH_DENYNO);  // readable while the game runs
     swprintf_s(g_ini, L"%s\\trr.ini", g_dir);
     const bool legacy_ini = GetFileAttributesW(g_ini) == INVALID_FILE_ATTRIBUTES;

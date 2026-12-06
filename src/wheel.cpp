@@ -6,17 +6,31 @@
 //     before it runs, the wheel writes the slot's hotkey number into IFACE_HOTKEY. The game checks that she carries it,
 //     changes guns its own way (with Modern Controls she draws the new one while aiming) or uses the medipack, and
 //     plays its "no" sound when she has none.
-//   * While the wheel is open the game runs at [wheel] slowmo of its speed (0 stops it): the control phase (0x8CF0)
-//     gets fewer ticks.
+//   * While the wheel is open the game stands still, as in the pause menu: the control phase (0x8CF0) gets no ticks,
+//     and the picture is held on the last tick. (The remastered renderer blends every frame between the last two
+//     ticks, game_tr1.h RVA_FRAME_FRAC; with no ticks coming that blend kept sliding whatever had moved, the camera
+//     too, back and forth. The draw phase hook pins it on the latest tick, as the game's own Capture Mode does.) If
+//     the overlay thread stops ticking, the wheel closes and the game runs on. (Slow motion, the old [wheel] slowmo,
+//     is gone: the engine only knows whole ticks, 30 a second, so it could only move the picture in steps.)
+//   * The wheel key may also be the game's Look key (the middle mouse button was, in the owner's game). With Modern
+//     Controls Look is a toggle, and a tick that caught the wheel key's press switched look mode on: she stood still
+//     and W / A / S / D only turned her head (and the aim mode stopped). The game gets no Look while the wheel key is
+//     down and for a third of a second after the wheel closes.
+//   * trr.log: the state of the keys, the game's input and Lara 1.5 s after every use, and "watch:" lines when she
+//     is told to move but does not.
 //   * While the wheel is open a low-level mouse hook takes every mouse movement for the pointer and keeps it from the
-//     game, so the camera does not turn. Fire / action are held back.
+//     game, so the camera does not turn. Fire / action are held back. The hook lives on a thread of its own that does
+//     nothing else: Windows hands every mouse event of the whole desktop to it and waits for the answer, so it must
+//     answer at once (on the drawing thread a slow frame held up all input, keyboard included).
 //   * It is drawn on its own thread in a per-pixel-alpha overlay window over the game window (like the menu).
 // Slots ([wheel] slots, clockwise from the top): pistols, shotgun, magnums, uzis, flare (the Flare mod), large_medi,
-// small_medi. What she does not have is greyed out. Letting go in the middle cancels.
+// small_medi. Only what she carries is on the wheel (the flare only while the Flare mod is on); the set is taken when
+// the wheel opens and the ring is shared out among those. Letting go in the middle cancels.
 // Outer buttons ([wheel] buttons): one-shot actions and switches that are not in the toggle menu: give all weapons
 // (giveall.cpp), give all items (giveall.cpp), fast weapon swap on / off (weapon.cpp) and the aim crosshair on / off
-// (menu.cpp). They sit outside the ring near its four corners, in the gaps between two slots (so a flick toward a slot
-// does not end on one), and are reached by pushing the pointer past the ring (kReach).
+// (menu.cpp). They sit outside the ring near its four corners (with 4+ slots in the gaps between two slots, so a flick
+// toward a slot does not end on one) and are reached by pushing the pointer past the ring (kReach); near a slot's
+// middle the slot wins.
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -44,6 +58,9 @@ constexpr int kMaxSlots = 8;
 constexpr int kButtonBase = 100;   // wheel_target(): kButtonBase + button for an outer button
 constexpr double kReach = 1.3;     // pointer this far out (1 = the ring's rim) reaches the outer buttons
 constexpr double kPtrMax = 1.6;    // how far out the pointer goes (1 without outer buttons)
+constexpr double kProtect = 12.0 * kPi / 180.0;   // this close to a slot's middle the slot wins over a button
+constexpr ULONGLONG kStaleMs = 400;  // the mouse hook lets everything through when the drawing thread stops ticking
+constexpr ULONGLONG kGameStaleMs = 1000;   // and the game runs on (the wheel closes) when it stops for this long
 
 enum Kind { K_PISTOLS, K_SHOTGUN, K_MAGNUMS, K_UZIS, K_SMALL_MEDI, K_LARGE_MEDI, K_FLARE, K_COUNT };
 struct KindDef {
@@ -91,41 +108,54 @@ constexpr double kSpinRate = 0.0012;   // radians per ms the pointed-at model tu
 // settings
 UINT g_vk = VK_MBUTTON;
 wchar_t g_key_name[32] = L"MButton";
-double g_slowmo = 0.25;     // game speed while the wheel is open (0 = stopped)
 double g_range = 150.0;     // mouse movement (pixels, after Windows' pointer speed) from the middle to the rim
 double g_dead = 0.35;       // a pointer this close to the middle (fraction of the range) chooses nothing
 bool g_invert_y = false;
 bool g_buttons = true;      // [wheel] buttons: the outer buttons
 bool g_models_cfg = true;   // [wheel] models: the item models above the slot names
-int g_n = 0;
+int g_n = 0;                // the slots of [wheel] slots
 int g_kind[kMaxSlots];
-double g_btn_ang[B_COUNT];  // radians, 0 = up, clockwise
-double g_btn_half = 0.3;    // half the angle a button answers to (radians)
 char g_label[64] = "Weapon Wheel";
 
-// The slots as she has them, written by the game thread and read by the overlay.
+// The slots as she has them, written by the game thread and read by the overlay (indexed like g_kind).
 struct SlotState { bool have; bool infinite; bool active; int count; };
 struct View { SlotState s[kMaxSlots]; int health; bool flare_on; };
 SRWLOCK g_view_lock = SRWLOCK_INIT;
 View g_view = {};
 
-// Between the overlay thread (key, drawing, mouse) and the game thread (applying the choice).
+// What is on the wheel while it is open: the slots she carries, taken when it opens (overlay thread). Index j on the
+// ring = slot g_vis[j] of [wheel] slots.
+int g_vn = 0;
+int g_vis[kMaxSlots];
+double g_btn_ang[B_COUNT];  // radians, 0 = up, clockwise (placed for the slots on the wheel)
+double g_btn_half = 0.3;    // half the angle a button answers to (radians)
+
+// Between the overlay thread (key, drawing), the mouse hook thread and the game thread (applying the choice).
 volatile bool g_open = false;
-volatile LONG g_pending = 0;             // wheel_target() + 1 chosen on release, applied by the game thread
+volatile LONG g_pending = 0;             // [wheel] slots index + 1, or kButtonBase + button + 1, applied by the game
 volatile double g_px = 0.0, g_py = 0.0;  // pointer: 1 = the rim, x to the right, y down
 volatile ULONGLONG g_level_ms = 0;       // the last time the control phase ran in a level
+volatile ULONGLONG g_tick_ms = 0;        // the last overlay tick (wheel_key; the dead man's switch of the mouse
+                                         // hook and of the stopped game)
+volatile ULONGLONG g_closed_ms = 0;      // when it last closed (trr.log)
+volatile LONG g_closed_new = 0;          // it closed since the game thread last looked (trr.log)
+volatile LONG g_hook_in = 0;             // the low-level mouse hook is in place (trr.log)
 volatile LONG g_moves = 0;               // mouse movements taken from the game since it opened (trr.log)
+volatile LONG g_notches = 0;             // mouse wheel notches while open (the flare dimmer, applied by the overlay)
 bool g_key_prev = false;
 
 // Game thread.
 int g_hotkey = -1;
-double g_acc = 0.0;
 using ControlFn = int64_t(__fastcall*)(int, int);
 using HotkeysFn = void(__fastcall*)();
+using DrawFn = int(__fastcall*)();
 using RequestFn = int(__fastcall*)(int);
 ControlFn g_orig_control = nullptr;
 HotkeysFn g_orig_hotkeys = nullptr;
+DrawFn g_orig_draw = nullptr;
+bool g_held = false;        // ticks were held back since the last one that ran: draw the latest tick as it is
 bool g_warned = false;
+int g_check_ticks = 0;      // ticks until the "1.5 s after it closed" log line
 
 uint8_t* iface() { return *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR); }
 int16_t info16(uint32_t off) { return *reinterpret_cast<const int16_t*>(tr1::lara_info() + off); }
@@ -194,24 +224,161 @@ void move_pointer(int dx, int dy) {
     ++g_moves;
 }
 
+// The control phase: while the wheel is open in a level the game gets no ticks (it stands still).
 int64_t __fastcall control_hook(int ticks, int demo) {
-    bool slow = false;
+    bool hold = false;
     __try {
         if (demo == 0 && ticks > 0 && tr1::lara_item()) {
             g_level_ms = GetTickCount64();
-            slow = g_open && wheel_mod.on;
+            hold = g_open && wheel_mod.on;
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        slow = false;
+        hold = false;
     }
-    if (!slow || g_slowmo >= 1.0) {
-        g_acc = 0.0;
+    if (hold && GetTickCount64() - g_tick_ms >= kGameStaleMs) {   // the overlay thread stopped: never keep her stopped
+        g_open = false;
+        hold = false;
+        log("wheel: the wheel stopped answering for %llu ms; closed, the game runs on", GetTickCount64() - g_tick_ms);
+    }
+    if (!hold) {
+        g_held = false;
         return g_orig_control(ticks, demo);
     }
-    g_acc += ticks * g_slowmo;   // slow motion: only that share of the ticks runs, the rest carries over
-    const int n = static_cast<int>(g_acc);
-    g_acc -= n;
-    return n > 0 ? g_orig_control(n, demo) : 0;
+    g_held = true;
+    return 0;
+}
+
+// The draw phase: after it the exe writes how far the next picture is between the last two ticks; while ticks are
+// held back that is the latest tick, as it is (otherwise everything that moved in the last tick slides back and forth).
+int __fastcall draw_hook() {
+    const int ticks = g_orig_draw();
+    if (g_held) {
+        __try {
+            *reinterpret_cast<int32_t*>(g_base + tr1::RVA_FRAME_FRAC) = tr1::FRAME_FRAC_LATEST;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            g_held = false;
+        }
+    }
+    return ticks;
+}
+
+// ---- trr.log: how things stand, and a watch for her not moving when told to (game thread) ----
+
+// The movement keys of a keyboard (WASD and the arrows), as they are now; names into `out`, "none" if none.
+bool movement_keys(char* out, size_t n) {
+    static const struct { int vk; const char* name; } kKeys[] = {
+        {'W', "W"},       {'A', "A"},         {'S', "S"},         {'D', "D"},
+        {VK_UP, "Up"},    {VK_DOWN, "Down"},  {VK_LEFT, "Left"},  {VK_RIGHT, "Right"}};
+    out[0] = 0;
+    bool any = false;
+    for (const auto& k : kKeys)
+        if (GetAsyncKeyState(k.vk) & 0x8000) {
+            if (any) strcat_s(out, n, "+");
+            strcat_s(out, n, k.name);
+            any = true;
+        }
+    if (!any) strcpy_s(out, n, "none");
+    return any;
+}
+
+// Modern Controls (as facing.cpp reads them): the flag, unless the classic scheme is picked.
+bool modern_now(const uint8_t* ifc) {
+    return (ifc[tr1::IFACE_FLAGS] & 2) != 0 && *reinterpret_cast<const int32_t*>(ifc + tr1::IFACE_SCHEME) != 3;
+}
+
+// One line: the keys, what the game reads, Lara, her guns, the wheel.
+void log_state(const char* why) {
+    const uint8_t* lara = tr1::lara_item();
+    const uint8_t* ifc = iface();
+    if (!lara || !ifc) return;
+    auto i16 = [](const uint8_t* p, uint32_t off) {
+        return static_cast<int>(*reinterpret_cast<const int16_t*>(p + off));
+    };
+    auto i32 = [](const uint8_t* p, uint32_t off) { return *reinterpret_cast<const int32_t*>(p + off); };
+    const uint8_t* info = tr1::lara_info();
+    char keys[64];
+    movement_keys(keys, sizeof keys);
+    const ULONGLONG now = GetTickCount64(), closed = g_closed_ms;
+    char since[48] = "";
+    if (closed) sprintf_s(since, " (%.1f s after the wheel closed)", (now - closed) / 1000.0);
+    log("%s%s: keys %s%s; input %08X (%08X before the mods), axes %d %d, held mask %08X; Lara state %d goal %d anim %d "
+        "frame %d, speed %d fall %d%s, at %d %d %d room %d, hp %d, water %d; guns status %d type %d asked %d; flags %04X, "
+        "walked to item %d (%d); look mode %d; controls %s (scheme %d, pad %d); wheel %s, mouse hook %s",
+        why, since, keys, game_focused() ? "" : " (game not in front)",
+        *reinterpret_cast<const uint32_t*>(g_base + tr1::RVA_INPUT_FLAGS),
+        raw_input_flags(), raw_input_axis(0), raw_input_axis(1), static_cast<uint32_t>(i32(ifc, tr1::IFACE_HELD_MASK)),
+        i16(lara, tr1::ITEM_STATE), i16(lara, tr1::ITEM_GOAL), i16(lara, tr1::ITEM_ANIM), i16(lara, tr1::ITEM_FRAME),
+        i16(lara, tr1::ITEM_SPEED), i16(lara, tr1::ITEM_FALL_SPEED),
+        (*reinterpret_cast<const uint16_t*>(lara + tr1::ITEM_FLAGS) & tr1::ITEM_AIRBORNE) ? " (in the air)" : "",
+        i32(lara, tr1::ITEM_POS_X), i32(lara, tr1::ITEM_POS_Y), i32(lara, tr1::ITEM_POS_Z), i16(lara, tr1::ITEM_ROOM),
+        i16(lara, tr1::ITEM_HITPOINTS), i16(info, tr1::INFO_WATER_STATUS), i16(info, tr1::INFO_GUN_STATUS),
+        i16(info, tr1::INFO_GUN_TYPE), i16(info, tr1::INFO_REQUEST_GUN),
+        static_cast<unsigned>(static_cast<uint16_t>(i16(info, tr1::INFO_FLAGS_3C))), i16(info, tr1::INFO_MOVE_ITEM),
+        i16(info, tr1::INFO_MOVE_COUNT), static_cast<int>(i32(info, tr1::INFO_LOOK) & 1), modern_now(ifc) ? "modern" : "tank",
+        i32(ifc, tr1::IFACE_SCHEME),
+        i32(ifc, tr1::IFACE_PAD_SCHEME), g_open ? "open" : "closed", g_hook_in ? "in" : "out");
+}
+
+// Every tick in a level: a movement key down for 1 s while the game reads no movement, or the game reading movement
+// for 1.5 s while she stays on the spot, gets one "watch:" line (once each until everything is let go; at most
+// kWatchLines a session). Walking into a wall or pressing an unbound key also gives one; that is fine.
+constexpr int kWatchLines = 40;
+struct Watch {
+    int key_ticks = 0, told_ticks = 0, lines = 0;
+    int x = 0, z = 0;
+} g_watch;
+
+void watch_tick() {
+    const uint8_t* lara = tr1::lara_item();
+    const uint8_t* ifc = iface();
+    if (!lara || !ifc || g_watch.lines >= kWatchLines) return;
+    if (!game_focused() || menu_is_open() || *reinterpret_cast<const int16_t*>(lara + tr1::ITEM_HITPOINTS) <= 0) {
+        g_watch.key_ticks = g_watch.told_ticks = 0;
+        return;
+    }
+    char keys[64];
+    const bool key = movement_keys(keys, sizeof keys);
+    const uint32_t raw = raw_input_flags();
+    const bool modern = modern_now(ifc);
+    // Tank controls turn her on the spot with left / right: only forward / back count there.
+    const bool told = (raw & (modern ? 0xFu : 0x3u)) != 0 || raw_input_axis(0) != 0 || raw_input_axis(1) != 0;
+    if (key && !told) {
+        if (++g_watch.key_ticks == 30) {
+            ++g_watch.lines;
+            log_state("watch: a movement key is down for 1 s but the game reads no movement");
+        }
+    } else {
+        g_watch.key_ticks = 0;
+    }
+    const int x = *reinterpret_cast<const int32_t*>(lara + tr1::ITEM_POS_X);
+    const int z = *reinterpret_cast<const int32_t*>(lara + tr1::ITEM_POS_Z);
+    if (!told) {
+        g_watch.told_ticks = 0;
+        return;
+    }
+    // Count from where she is; when she gets more than 64 units away, from there again (after a line: no new one
+    // until everything is let go).
+    const bool moved = std::abs(x - g_watch.x) + std::abs(z - g_watch.z) > 64;
+    if (g_watch.told_ticks == 0 || (g_watch.told_ticks < 45 && moved)) {
+        g_watch.x = x;
+        g_watch.z = z;
+        g_watch.told_ticks = 0;
+    }
+    if (++g_watch.told_ticks == 45) {
+        ++g_watch.lines;
+        log_state("watch: the game reads movement for 1.5 s but she stays on the spot");
+    }
+}
+
+// The trr.log lines of a tick, apart from the wheel itself: a fault here only stops them.
+void diagnostics(bool after_close) {
+    __try {
+        if (after_close) log_state("wheel: 1.5 s after it closed");
+        watch_tick();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (g_watch.lines < kWatchLines) log("wheel: access violation in the trr.log watch; watch off");
+        g_watch.lines = kWatchLines;
+    }
 }
 
 // The game's hotkey handler: hand it the wheel's choice (unless a hotkey of the player's own is waiting).
@@ -249,16 +416,41 @@ void apply(int target) {
         return;
     }
     g_hotkey = kKinds[kind].hotkey;   // the game's hotkey handler takes it next tick
-    log("wheel: %ls", kKinds[kind].name);
+    log("wheel: %ls (gun status %d, gun %d, requested %d)", kKinds[kind].name, info16(tr1::INFO_GUN_STATUS),
+        info16(tr1::INFO_GUN_TYPE), info16(tr1::INFO_REQUEST_GUN));
+}
+
+// The wheel key may also be the game's Look key (here it was): with Modern Controls Look is a toggle, so a tick that
+// caught the press (before the wheel stopped the game, or right after it closed) switched look mode on and she stood
+// still, W / A / S / D only turning her head. While the key is down and kLookGrace ticks after, the game gets no Look.
+constexpr int kLookGrace = 10;
+int g_look_block = 0;
+bool g_look_logged = false;
+
+void hold_back_look(bool closed_now) {
+    if (closed_now || (GetAsyncKeyState(static_cast<int>(g_vk)) & 0x8000)) g_look_block = kLookGrace;
+    if (g_look_block <= 0) return;
+    --g_look_block;
+    auto* in = reinterpret_cast<uint32_t*>(g_base + tr1::RVA_INPUT_FLAGS);
+    if (!(*in & tr1::IN_LOOK)) return;
+    *in &= ~tr1::IN_LOOK;
+    if (!g_look_logged) {
+        g_look_logged = true;
+        log("wheel: the wheel key is also the game's Look key; Look is held back while the wheel is used");
+    }
 }
 
 void wheel_pre() {
     __try {
         publish();
-        if (g_open)
+        if (g_open)   // (only when the overlay stopped answering and the game runs on before it closes)
             *reinterpret_cast<uint32_t*>(g_base + tr1::RVA_INPUT_FLAGS) &= ~(tr1::IN_ACTION_CLASSIC | tr1::IN_ACTION_MODERN);
+        const bool closed_now = InterlockedExchange(&g_closed_new, 0) != 0;
+        if (closed_now) g_check_ticks = 45;
+        if (wheel_mod.on) hold_back_look(closed_now);
         const LONG p = InterlockedExchange(&g_pending, 0);
         if (p > 0) apply(p - 1);
+        diagnostics(g_check_ticks > 0 && --g_check_ticks == 0);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_open = false;
         wheel_mod.on = false;
@@ -266,25 +458,45 @@ void wheel_pre() {
     }
 }
 
-// The outer buttons go into the gaps between two slots, as near as possible to where they should be.
-void place_buttons() {
-    const double w = 2.0 * kPi / g_n;
+// The outer buttons for n slots on the wheel: with 4 or more they go into the gaps between two slots, as near as
+// possible to the corner each should be at; with fewer (too few gaps) they sit at the corners themselves.
+void place_buttons(int n) {
+    const double max_half = 20.0 * kPi / 180.0;
+    if (n < B_COUNT) {
+        for (int b = 0; b < B_COUNT; ++b) g_btn_ang[b] = kButtons[b].want_deg * kPi / 180.0;
+        g_btn_half = max_half;
+        return;
+    }
+    const double w = 2.0 * kPi / n;
     bool used[kMaxSlots] = {};
     for (int b = 0; b < B_COUNT; ++b) {
         const double want = kButtons[b].want_deg * kPi / 180.0;
         int best = -1;
         double best_d = 1e9;
-        for (int k = 0; k < g_n; ++k) {
+        for (int k = 0; k < n; ++k) {
             if (used[k]) continue;
             double d = std::fabs((k + 0.5) * w - want);
             if (d > kPi) d = 2.0 * kPi - d;
             if (d < best_d) { best_d = d; best = k; }
         }
-        if (best < 0) best = b % g_n;
+        if (best < 0) best = b % n;
         used[best] = true;
         g_btn_ang[b] = (best + 0.5) * w;
     }
-    g_btn_half = w / 3.0 < 20.0 * kPi / 180.0 ? w / 3.0 : 20.0 * kPi / 180.0;
+    g_btn_half = w / 3.0 < max_half ? w / 3.0 : max_half;
+}
+
+// What goes on the wheel when it opens: the slots she carries (as the game thread last saw them), in [wheel] slots
+// order. Overlay thread.
+void take_visible() {
+    View v;
+    AcquireSRWLockShared(&g_view_lock);
+    v = g_view;
+    ReleaseSRWLockShared(&g_view_lock);
+    g_vn = 0;
+    for (int i = 0; i < g_n; ++i)
+        if (v.s[i].have) g_vis[g_vn++] = i;
+    place_buttons(g_vn);
 }
 
 // ---- drawing (overlay thread) ----
@@ -441,10 +653,11 @@ float ang_diff(float a, float b) {
     return d > static_cast<float>(kPi) ? two_pi - d : d;
 }
 
+// The ring with n slots (ring index j = slot g_vis[j]); n = 0 draws it empty.
 void paint_ring(const View& v, int n, int hl, bool ptr_valid, float ptr_ang) {
     const int d = g_dim;
     const float R = d * kOuter, rin = R * kInner, rc = R * kDisc;
-    const float w = static_cast<float>(2.0 * kPi) / n;
+    const float w = static_cast<float>(2.0 * kPi) / (n > 0 ? n : 1);
     for (int y = 0; y < d; ++y)
         for (int x = 0; x < d; ++x) {
             const int i = y * d + x;
@@ -458,15 +671,17 @@ void paint_ring(const View& v, int n, int hl, bool ptr_valid, float ptr_ang) {
             if (ptr_valid && std::fabs(r - rc) < 3.5f && ang_diff(a, ptr_ang) * rc < R * 0.10f)
                 over(p, 1.f, 0.85f, 0.45f, 0.95f * clamp01(3.5f - std::fabs(r - rc)));
             const float ring = clamp01(R + 0.5f - r) * clamp01(r - rin + 0.5f);
-            if (ring > 0.f) {
+            if (ring > 0.f && n == 0) {
+                over(p, 0.045f, 0.045f, 0.05f, 0.66f * ring);
+            } else if (ring > 0.f) {
                 const float t = (a + w * 0.5f) / w;
                 int k = static_cast<int>(std::floor(t));
                 const float f = t - k;
                 k %= n;
                 const float edge = (f < 1.f - f ? f : 1.f - f) * w * r;   // pixels to the nearest slot border
-                const float cov = ring * clamp01(edge - 1.0f);           // a gap of about 3 pixels between slots
+                const float cov = n == 1 ? ring : ring * clamp01(edge - 1.0f);   // a gap of about 3 pixels between slots
                 if (cov > 0.f) {
-                    const SlotState& s = v.s[k];
+                    const SlotState& s = v.s[g_vis[k]];
                     if (k == hl) over(p, 0.58f, 0.42f, 0.13f, 0.90f * cov);
                     else if (s.have) over(p, 0.06f, 0.06f, 0.075f, 0.84f * cov);
                     else over(p, 0.045f, 0.045f, 0.05f, 0.66f * cov);
@@ -556,9 +771,16 @@ void slot_count_text(int kind, const SlotState& s, bool flare_on, wchar_t* out, 
     else swprintf_s(out, n, L"\x00D7%d", s.count);
 }
 
+// `hl`: what the pointer is on, as wheel_target() says (a ring index, kButtonBase + button, -1).
 void centre_text(const View& v, int hl, wchar_t* title, wchar_t* sub, wchar_t* hint, size_t n) {
     wcscpy_s(hint, n, L"release to select");
     if (hl < 0) {
+        if (g_vn == 0) {
+            wcscpy_s(title, n, L"Nothing yet");
+            wcscpy_s(sub, n, L"No weapons or medipacks carried");
+            wcscpy_s(hint, n, g_buttons ? L"release here to cancel" : L"release to close");
+            return;
+        }
         wcscpy_s(title, n, L"Cancel");
         wcscpy_s(sub, n, L"Point at a slot");
         wcscpy_s(hint, n, L"release here to cancel");
@@ -574,8 +796,8 @@ void centre_text(const View& v, int hl, wchar_t* title, wchar_t* sub, wchar_t* h
         else wcscpy_s(hint, n, L"release to get it now");
         return;
     }
-    const int kind = g_kind[hl];
-    const SlotState& s = v.s[hl];
+    const int kind = g_kind[g_vis[hl]];
+    const SlotState& s = v.s[g_vis[hl]];
     wcscpy_s(title, n, kKinds[kind].name);
     if (kind == K_FLARE) {
         wcscpy_s(sub, n, v.flare_on ? L"Light one / throw it" : L"Turn the Flare mod on first");
@@ -588,10 +810,10 @@ void centre_text(const View& v, int hl, wchar_t* title, wchar_t* sub, wchar_t* h
     else swprintf_s(sub, n, L"None left  \x00B7  health %d%%", v.health);
 }
 
-// Middle of slot k's area in the window; its model sits above it, the name and count below.
-void slot_centre(int k, float* cx, float* cy) {
+// Middle of ring slot j's area in the window; its model sits above it, the name and count below.
+void slot_centre(int j, float* cx, float* cy) {
     const float R = g_dim * kOuter, rm = (R + R * kInner) * 0.5f;
-    const double th = 2.0 * kPi * k / g_n;
+    const double th = 2.0 * kPi * j / (g_vn > 0 ? g_vn : 1);
     *cx = g_cw * 0.5f + rm * static_cast<float>(std::sin(th));
     *cy = g_ch * 0.5f - rm * static_cast<float>(std::cos(th));
 }
@@ -654,7 +876,7 @@ void flare_glow(float cx, float cy, float size, bool on) {
 }
 
 void paint(const View& v, int hl, double px, double py, int spin_slot) {
-    const int d = g_dim, n = g_n;
+    const int d = g_dim, n = g_vn;
     memset(g_pix, 0, static_cast<size_t>(g_cw) * g_ch * 4);
     const double pr = std::sqrt(px * px + py * py);
     float ptr_ang = static_cast<float>(std::atan2(px, -py));
@@ -667,8 +889,8 @@ void paint(const View& v, int hl, double px, double py, int spin_slot) {
     for (int k = 0; k < n; ++k) {
         float cx, cy;
         slot_centre(k, &cx, &cy);
-        const SlotState& s = v.s[k];
-        const int kind = g_kind[k];
+        const SlotState& s = v.s[g_vis[k]];
+        const int kind = g_kind[g_vis[k]];
         const COLORREF name_col = k == hl ? RGB(255, 248, 230) : (s.have ? RGB(236, 236, 236) : RGB(120, 120, 126));
         const COLORREF count_col = k == hl ? RGB(255, 230, 170) : (s.have ? RGB(200, 190, 160) : RGB(105, 105, 110));
         wchar_t cnt[24];
@@ -716,39 +938,62 @@ void paint(const View& v, int hl, double px, double py, int spin_slot) {
     text(hint, g_f_sub, c, cy + d * 62 / 1000, RGB(130, 130, 138));
 }
 
-// Low-level mouse hook, only while the wheel is open (installed and removed by tick() on this thread, whose message
-// loop runs it). A movement moves the pointer and is swallowed, so the game never sees it; buttons and the wheel pass.
-// The cursor does not move, so the movement is where it would have gone minus where it is.
-HHOOK g_mouse_hook = nullptr;
+// Low-level mouse hook, only while the wheel is open. It lives on a thread of its own (mouse_thread) that does nothing
+// but run it: Windows sends every mouse event of the whole desktop to that thread and waits for the answer before it
+// goes on with any input, so the answer must come at once. (On the drawing thread a frame being painted held up the
+// mouse and the keyboard of the whole desktop.) A movement moves the pointer and is swallowed, so the game never sees
+// it; the mouse wheel is counted for the flare dimmer and swallowed; buttons pass. The cursor does not move, so the
+// movement is where it would have gone minus where it is. If the drawing thread stops ticking, everything passes.
+HHOOK g_mouse_hook = nullptr;        // mouse thread only
+HANDLE g_mouse_evt = nullptr;        // set when g_open changes: the mouse thread puts the hook in or takes it out
 
 LRESULT CALLBACK mouse_hook(int code, WPARAM w, LPARAM l) {
-    if (code == HC_ACTION && g_open) {
+    if (code == HC_ACTION && g_open && GetTickCount64() - g_tick_ms < kStaleMs) {
         const auto* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(l);
         if (w == WM_MOUSEMOVE) {
             POINT cur;
             if (GetCursorPos(&cur)) move_pointer(m->pt.x - cur.x, m->pt.y - cur.y);
             return 1;
         }
-        if (w == WM_MOUSEWHEEL) {   // the dimmer: on the flare slot, each notch is 10 %; the game never sees the wheel
-            const int t = wheel_target(g_px, g_py);
-            if (t >= 0 && t < g_n && g_kind[t] == K_FLARE && flare_mod.available) {
-                const int notches = static_cast<short>(HIWORD(m->mouseData)) / WHEEL_DELTA;
-                flare_set_brightness(flare_brightness() + notches * 10);
-            }
+        if (w == WM_MOUSEWHEEL) {
+            InterlockedAdd(&g_notches, static_cast<short>(HIWORD(m->mouseData)) / WHEEL_DELTA);
             return 1;
         }
     }
     return CallNextHookEx(g_mouse_hook, code, w, l);
 }
 
-void hook_mouse(bool on) {
-    if (on && !g_mouse_hook) {
+void sync_mouse_hook() {
+    const bool want = g_open && GetTickCount64() - g_tick_ms < kStaleMs;
+    if (want && !g_mouse_hook) {
         g_mouse_hook = SetWindowsHookExW(WH_MOUSE_LL, mouse_hook, reinterpret_cast<HINSTANCE>(&__ImageBase), 0);
         if (!g_mouse_hook) log("wheel: mouse hook failed (%lu): the mouse cannot point", GetLastError());
-    } else if (!on && g_mouse_hook) {
+    } else if (!want && g_mouse_hook) {
         UnhookWindowsHookEx(g_mouse_hook);
         g_mouse_hook = nullptr;
     }
+    g_hook_in = g_mouse_hook ? 1 : 0;
+}
+
+DWORD WINAPI mouse_thread(LPVOID) {
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+    MSG msg;
+    PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);   // a message queue for the hook's calls
+    for (;;) {
+        // While the hook is in, wake now and then to take it out if the drawing thread stopped ticking.
+        const DWORD r = MsgWaitForMultipleObjects(1, &g_mouse_evt, FALSE, g_mouse_hook ? 100 : INFINITE, QS_ALLINPUT);
+        if (r == WAIT_FAILED) { Sleep(50); continue; }
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        sync_mouse_hook();
+    }
+}
+
+// The drawing thread: the wheel opened or closed.
+void hook_mouse(bool) {
+    if (g_mouse_evt) SetEvent(g_mouse_evt);
 }
 
 void hide() {
@@ -772,6 +1017,9 @@ void present(POINT pos, int alpha) {
     g_pos_shown = pos;
 }
 
+constexpr ULONGLONG kSpinFrameMs = 33;   // the pointed-at model is drawn again at most this often (about 30 a second)
+ULONGLONG g_spin_drawn = 0;
+
 void tick() {
     const ULONGLONG now = GetTickCount64();
     const bool down = (GetAsyncKeyState(static_cast<int>(g_vk)) & 0x8000) != 0;
@@ -782,10 +1030,12 @@ void tick() {
         g_open_ms = now;
         g_game = game_window();
         g_sig = 0;
+        g_spin_drawn = 0;
+        InterlockedExchange(&g_notches, 0);
         hook_mouse(true);
     }
     if (!g_open) {
-        hook_mouse(false);
+        if (was) hook_mouse(false);
         hide();
         return;
     }
@@ -817,6 +1067,10 @@ void tick() {
     ReleaseSRWLockShared(&g_view_lock);
     const double px = g_px, py = g_py;
     const int hl = wheel_target(px, py);
+    // The flare dimmer: mouse wheel notches (counted by the mouse hook) on the flare slot, 10 % each.
+    const LONG notches = InterlockedExchange(&g_notches, 0);
+    if (notches && hl >= 0 && hl < g_vn && g_kind[g_vis[hl]] == K_FLARE && flare_mod.available)
+        flare_set_brightness(flare_brightness() + notches * 10);
     const double pr = std::sqrt(px * px + py * py);
     uint64_t sig = 1469598103934665603ull;
     auto mix = [&](uint64_t x) { sig = (sig ^ x) * 1099511628211ull; };
@@ -828,11 +1082,13 @@ void tick() {
     mix((v.flare_on ? 1 : 0) + (weapon_mod.on ? 2 : 0) + (weapon_mod.available ? 4 : 0) + (giveall_mod.available ? 8 : 0) +
         (crosshair_on() ? 16 : 0));
     mix(static_cast<uint64_t>(flare_brightness()));
-    for (int i = 0; i < g_n; ++i)
-        mix(static_cast<uint64_t>(v.s[i].count) * 8 + (v.s[i].have ? 1 : 0) + (v.s[i].active ? 2 : 0) + (v.s[i].infinite ? 4 : 0));
+    for (int j = 0; j < g_vn; ++j) {
+        const SlotState& s = v.s[g_vis[j]];
+        mix(static_cast<uint64_t>(s.count) * 8 + (s.have ? 1 : 0) + (s.active ? 2 : 0) + (s.infinite ? 4 : 0));
+    }
     // The pointed-at slot's model turns slowly, as the selected item does in the game's ring inventory.
-    const int spin = (hl >= 0 && hl < g_n && has_model(g_kind[hl])) ? hl : -1;
-    if (spin != g_spin_slot) { g_spin_slot = spin; g_spin_ms = now; }
+    const int spin = (hl >= 0 && hl < g_vn && has_model(g_kind[g_vis[hl]])) ? hl : -1;
+    if (spin != g_spin_slot) { g_spin_slot = spin; g_spin_ms = now; g_spin_drawn = 0; }
     mix(static_cast<uint64_t>(spin + 2) * 131);
     const bool repaint = sig != g_sig;
     if (repaint) {
@@ -840,20 +1096,23 @@ void tick() {
         g_layer.assign(g_pix, g_pix + static_cast<size_t>(g_cw) * g_ch);
         g_sig = sig;
     }
-    if (spin >= 0 && g_layer.size() == static_cast<size_t>(g_cw) * g_ch) {
-        const int kind = g_kind[spin];
+    bool spun = false;
+    if (spin >= 0 && g_layer.size() == static_cast<size_t>(g_cw) * g_ch && (repaint || now - g_spin_drawn >= kSpinFrameMs)) {
+        const int kind = g_kind[g_vis[spin]];
         g_spin.assign(static_cast<size_t>(g_icon_size) * g_icon_size, 0);
         const float yaw = kModelViews[kind].yaw + static_cast<float>((now - g_spin_ms) * kSpinRate);
         model_render(g_model[kind], yaw, kModelViews[kind].pitch, 0.f, g_icon_size, g_spin.data());
         memcpy(g_pix, g_layer.data(), g_layer.size() * 4);
         float cx, cy;
         slot_centre(spin, &cx, &cy);
-        blit(g_spin, g_icon_size, cx, cy - d * 0.048f, v.s[spin].have ? 1.f : 0.35f);
+        blit(g_spin, g_icon_size, cx, cy - d * 0.048f, 1.f);
+        g_spin_drawn = now;
+        spun = true;
     }
     const ULONGLONG age = now - g_open_ms;
     const int alpha = age >= 90 ? 255 : static_cast<int>(age * 255 / 90);   // a quick fade-in
     const POINT pos = {o.x + (cw - g_cw) / 2, o.y + (ch - g_ch) / 2};
-    if (repaint || spin >= 0 || alpha != g_alpha_shown || pos.x != g_pos_shown.x || pos.y != g_pos_shown.y)
+    if (repaint || spun || alpha != g_alpha_shown || pos.x != g_pos_shown.x || pos.y != g_pos_shown.y)
         present(pos, alpha);
 }
 
@@ -918,15 +1177,15 @@ bool wheel_init() {
     if (!cfg_int(L"wheel", L"enabled", 1)) return false;
     cfg_str(L"wheel", L"key", L"MButton", g_key_name, 32);
     g_vk = cfg_vk(L"wheel", L"key", L"MButton");
-    g_slowmo = cfg_num(L"slowmo", L"0.25", 0.0, 1.0);
     g_range = cfg_num(L"mouse_range", L"150", 10.0, 5000.0);
     g_dead = cfg_num(L"deadzone", L"0.35", 0.05, 0.9);
     g_invert_y = cfg_int(L"wheel", L"invert_y", 0) != 0;
     g_buttons = cfg_int(L"wheel", L"buttons", 1) != 0;
     g_models_cfg = cfg_int(L"wheel", L"models", 1) != 0;
     read_slots();
-    if (g_n < 2) { log("wheel: fewer than 2 slots in [wheel] slots; wheel off"); return false; }
-    place_buttons();
+    if (g_n < 1) { log("wheel: no slots in [wheel] slots; wheel off"); return false; }
+    g_vn = 0;
+    place_buttons(g_n);
 
     static const uint8_t control_expect[10] = {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C, 0x24, 0x10};
     static const uint8_t hotkeys_expect[10] = {0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18};
@@ -947,6 +1206,14 @@ bool wheel_init() {
         }
         g_orig_hotkeys = reinterpret_cast<HotkeysFn>(orig);
     }
+    static const uint8_t draw_expect[9] = {0x40, 0x53, 0x48, 0x81, 0xEC, 0x90, 0x00, 0x00, 0x00};
+    if (!g_orig_draw) {
+        if (install_entry_hook(g_base + tr1::RVA_DRAW_PHASE, draw_expect, sizeof(draw_expect), 9,
+                               reinterpret_cast<void*>(&draw_hook), &orig))
+            g_orig_draw = reinterpret_cast<DrawFn>(orig);
+        else
+            log("wheel: draw phase hook not in place: the picture may shake while the wheel is open");
+    }
     char key[32];
     WideCharToMultiByte(CP_UTF8, 0, g_key_name, -1, key, 32, nullptr, nullptr);
     sprintf_s(g_label, "Weapon Wheel (hold %s)", key);
@@ -954,19 +1221,24 @@ bool wheel_init() {
     g_open = false;
     g_pending = 0;
     g_hotkey = -1;
-    g_acc = 0.0;
+    g_held = false;
     wchar_t list[160] = L"";
     for (int i = 0; i < g_n; ++i) {
         if (i) wcscat_s(list, L", ");
         wcscat_s(list, kKinds[g_kind[i]].key);
     }
-    log("wheel: hold '%ls' (vk=0x%02X); slots %ls; outer buttons %s; game speed %.2f while open, rim at %.0f pixels of "
-        "mouse movement, dead zone %.2f%s, default_on=%d", g_key_name, g_vk, list,
-        g_buttons ? "give weapons / give items / fast swap / crosshair" : "off", g_slowmo, g_range, g_dead,
+    log("wheel: hold '%ls' (vk=0x%02X); slots %ls (only those she carries are shown); outer buttons %s; the game stands "
+        "still while it is open, rim at %.0f pixels of mouse movement, dead zone %.2f%s, default_on=%d", g_key_name, g_vk,
+        list,
+        g_buttons ? "give weapons / give items / fast swap / crosshair" : "off", g_range, g_dead,
         g_invert_y ? ", y inverted" : "", (int)wheel_mod.on);
-    if (cfg_int(L"wheel", L"overlay", 1)) {
+    if (cfg_int(L"wheel", L"overlay", 1) && !g_mouse_evt) {
+        g_mouse_evt = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         HANDLE t = CreateThread(nullptr, 0, wheel_thread, nullptr, 0, nullptr);
         if (t) CloseHandle(t);
+        t = g_mouse_evt ? CreateThread(nullptr, 0, mouse_thread, nullptr, 0, nullptr) : nullptr;
+        if (t) CloseHandle(t);
+        else log("wheel: mouse thread not started: the mouse cannot point");
     }
     return true;
 }
@@ -984,31 +1256,50 @@ int wheel_pick(double px, double py, int n, double dead) {
     return static_cast<int>(std::floor((a + w * 0.5) / w)) % n;
 }
 
-// What the pointer is on: an outer button (kButtonBase + button: past kReach and within its angle), else the slot
-// (wheel_pick), -1 for nothing.
+// What the pointer is on: an outer button (kButtonBase + button: past kReach, within its angle and not near a slot's
+// middle), else the ring slot (wheel_pick over the slots on the wheel: an index into g_vis), -1 for nothing.
 int wheel_target(double px, double py) {
     if (g_buttons && px * px + py * py >= kReach * kReach) {
         double a = std::atan2(px, -py);
         if (a < 0.0) a += 2.0 * kPi;
-        for (int b = 0; b < B_COUNT; ++b) {
+        bool near_slot = false;
+        for (int j = 0; j < g_vn && !near_slot; ++j) {
+            double d = std::fabs(a - 2.0 * kPi * j / g_vn);
+            if (d > kPi) d = 2.0 * kPi - d;
+            near_slot = d < kProtect;
+        }
+        for (int b = 0; b < B_COUNT && !near_slot; ++b) {
             double d = std::fabs(a - g_btn_ang[b]);
             if (d > kPi) d = 2.0 * kPi - d;
             if (d <= g_btn_half) return kButtonBase + b;
         }
     }
-    return wheel_pick(px, py, g_n, g_dead);
+    return wheel_pick(px, py, g_vn, g_dead);
 }
 
 // Overlay thread, every timer tick: the wheel key `down` now; `can`: the wheel may be used (mod on, game focused, a
-// level running, the TRR menu closed). Opens on the press, chooses on the release, cancels when `can` goes away.
+// level running, the TRR menu closed). Opens on the press (with what she carries then), chooses on the release,
+// cancels when `can` goes away.
 void wheel_key(bool down, bool can) {
+    g_tick_ms = GetTickCount64();
+    const bool was_open = g_open;
     if (!g_open) {
         if (down && !g_key_prev && can) {
-            g_px = 0.0;
-            g_py = 0.0;
-            g_moves = 0;
-            g_open = true;
-            log("wheel: open");
+            take_visible();
+            if (g_vn == 0 && !g_buttons) {
+                log("wheel: nothing to choose (no weapons or medipacks carried)");
+            } else {
+                g_px = 0.0;
+                g_py = 0.0;
+                g_moves = 0;
+                g_open = true;
+                wchar_t list[160] = L"";
+                for (int j = 0; j < g_vn; ++j) {
+                    if (j) wcscat_s(list, L", ");
+                    wcscat_s(list, kKinds[g_kind[g_vis[j]]].key);
+                }
+                log("wheel: open with %d slot(s)%s%ls", g_vn, g_vn ? ": " : "", list);
+            }
         }
     } else if (!can) {
         g_open = false;
@@ -1017,10 +1308,16 @@ void wheel_key(bool down, bool can) {
         const double px = g_px, py = g_py;
         const int sel = wheel_target(px, py);
         g_open = false;
+        const int slot = sel >= 0 && sel < g_vn ? g_vis[sel] : -1;
         log("wheel: released, pointer (%.2f, %.2f) -> %ls; %ld mouse movements kept from the game", px, py,
-            sel >= kButtonBase ? kButtons[sel - kButtonBase].name : (sel >= 0 ? kKinds[g_kind[sel]].key : L"nothing"),
+            sel >= kButtonBase ? kButtons[sel - kButtonBase].name : (slot >= 0 ? kKinds[g_kind[slot]].key : L"nothing"),
             g_moves);
-        if (sel >= 0) InterlockedExchange(&g_pending, sel + 1);
+        if (sel >= kButtonBase) InterlockedExchange(&g_pending, sel + 1);
+        else if (slot >= 0) InterlockedExchange(&g_pending, slot + 1);
+    }
+    if (was_open && !g_open) {   // the state 1.5 s on goes to trr.log
+        g_closed_ms = GetTickCount64();
+        InterlockedExchange(&g_closed_new, 1);
     }
     g_key_prev = down;
 }
@@ -1043,6 +1340,11 @@ void wheel_pointer(double* x, double* y) { *x = g_px; *y = g_py; }
 void wheel_mouse_move(int dx, int dy) { move_pointer(dx, dy); }
 // For the offline test: where outer button b sits (degrees, 0 = up, clockwise).
 double wheel_button_deg(int b) { return b >= 0 && b < B_COUNT ? g_btn_ang[b] * 180.0 / kPi : -1.0; }
+// For the offline test: the slots on the wheel since it last opened ([wheel] slots indexes), how many.
+int wheel_visible(int* slots) {
+    for (int j = 0; j < g_vn; ++j) slots[j] = g_vis[j];
+    return g_vn;
+}
 
 Mod wheel_mod = {"wheel", g_label, wheel_init, wheel_pre, nullptr, nullptr, false, false};
 

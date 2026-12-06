@@ -1,7 +1,9 @@
-// Offline test for wheel.cpp (weapon wheel) against a fake game: the control phase and the hotkey handler are captured
-// through install_entry_hook, the exe's input poll is a fake in the interface table, Inv_RequestItem is a stub at its RVA.
-// The fake control phase does what the game does every tick: poll, hotkeys (through the wheel's hook), LaraControl
-// (the wheel's pre()). The mouse hook is not installed here ([wheel] overlay=0); wheel_mouse_move does what it does.
+// Offline test for wheel.cpp (weapon wheel) against a fake game: the draw phase, the control phase and the hotkey
+// handler are captured through install_entry_hook, the exe's input poll is a fake in the interface table,
+// Inv_RequestItem is a stub at its RVA. A frame is what the game loop does: the draw phase (the fake writes the blend
+// between the last two ticks and returns the ticks), then the control phase with those ticks, which does every tick:
+// poll, hotkeys (through the wheel's hook), LaraControl (the wheel's pre()). The mouse hook is not installed here
+// ([wheel] overlay=0); wheel_mouse_move does what it does.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <cmath>
@@ -15,19 +17,22 @@
 
 namespace trmod {
 uint8_t* g_base = nullptr;
-static const wchar_t* g_slowmo_cfg = L"0.25";
+static char g_last_log[2048];
+static int g_log_after = 0, g_log_watch = 0;   // "1.5 s after it closed" / "watch: the game reads movement" lines
 void log(const char* fmt, ...) {
     va_list a;
     va_start(a, fmt);
-    printf("    log: ");
-    vprintf(fmt, a);
-    printf("\n");
+    vsnprintf(g_last_log, sizeof g_last_log, fmt, a);
     va_end(a);
+    printf("    log: %s\n", g_last_log);
+    if (strncmp(g_last_log, "wheel: 1.5 s after it closed", 28) == 0) ++g_log_after;
+    if (strncmp(g_last_log, "watch: the game reads movement", 30) == 0) ++g_log_watch;
 }
 int cfg_int(const wchar_t*, const wchar_t* key, int def) { return wcscmp(key, L"overlay") == 0 ? 0 : def; }
-void cfg_str(const wchar_t*, const wchar_t* key, const wchar_t* def, wchar_t* out, int n) {
-    wcscpy_s(out, n, wcscmp(key, L"slowmo") == 0 ? g_slowmo_cfg : def);
-}
+void cfg_str(const wchar_t*, const wchar_t*, const wchar_t* def, wchar_t* out, int n) { wcscpy_s(out, n, def); }
+static uint32_t g_raw = 0;   // the input before the mods (the watch)
+uint32_t raw_input_flags() { return g_raw; }
+int16_t raw_input_axis(int) { return 0; }
 UINT cfg_vk(const wchar_t*, const wchar_t*, const wchar_t*) { return VK_MBUTTON; }
 bool game_focused() { return true; }
 bool menu_is_open() { return false; }
@@ -50,11 +55,24 @@ const wchar_t* module_dir() { return L"."; }
 
 using ControlFn = int64_t(__fastcall*)(int, int);
 using HotkeysFn = void(__fastcall*)();
+using DrawFn = int(__fastcall*)();
 static ControlFn g_control = nullptr;   // the wheel's hooks
 static HotkeysFn g_hotkeys = nullptr;
+static DrawFn g_draw = nullptr;
 static int64_t __fastcall fake_control(int ticks, int demo);
 static void __fastcall fake_hotkeys();
+static int g_draw_ticks = 0;
+constexpr int32_t kGameBlend = 77;   // what the fake exe writes as the blend between the last two ticks
+static int __fastcall fake_draw() {
+    memcpy(g_base + tr1::RVA_FRAME_FRAC, &kGameBlend, 4);
+    return g_draw_ticks;
+}
 bool install_entry_hook(uint8_t* fn, const uint8_t* expect, size_t, size_t stolen, void* hook, void** orig_out) {
+    if (fn == g_base + tr1::RVA_DRAW_PHASE && stolen == 9 && expect[0] == 0x40 && expect[4] == 0xEC) {
+        g_draw = reinterpret_cast<DrawFn>(hook);
+        *orig_out = reinterpret_cast<void*>(&fake_draw);
+        return true;
+    }
     if (stolen != 5) return false;
     if (fn == g_base + tr1::RVA_CONTROL_PHASE && expect[0] == 0x48 && expect[4] == 0x08) {
         g_control = reinterpret_cast<ControlFn>(hook);
@@ -75,6 +93,7 @@ void wheel_pointer(double* x, double* y);
 void wheel_mouse_move(int dx, int dy);
 int wheel_target(double px, double py);
 double wheel_button_deg(int b);
+int wheel_visible(int* slots);
 }  // namespace trmod
 
 using namespace trmod;
@@ -120,7 +139,13 @@ static void stub(uint32_t rva, void* fn) {
     memcpy(p + 2, &fn, 8);
     p[10] = 0xFF; p[11] = 0xE0;
 }
-static void frame(int ticks = 1) { g_control(ticks, 0); }
+// One pass of the game loop: draw, then the ticks the draw phase returned.
+static void frame(int ticks = 1) {
+    g_draw_ticks = ticks;
+    const int t = g_draw();
+    if (t != 0) g_control(t, 0);
+}
+static int32_t blend() { return get<int32_t>(g_base, tr1::RVA_FRAME_FRAC); }
 static double ptr_x() { double x, y; wheel_pointer(&x, &y); return x; }
 static double ptr_y() { double x, y; wheel_pointer(&x, &y); return y; }
 // Point the wheel at slot k of n with the mouse and let go.
@@ -141,10 +166,15 @@ int main() {
     put<uint8_t*>(g_base, tr1::RVA_LARA_ITEM_PTR, lara);
     put<int16_t>(lara, tr1::ITEM_HITPOINTS, 500);
     stub(tr1::RVA_INV_REQUEST, reinterpret_cast<void*>(&fake_request));
+    // She carries everything and the Flare mod is on, so all 7 slots are on the wheel (sections 4 - 7).
+    const int all_items[6] = {tr1::O_PISTOL_OPTION, tr1::O_SHOTGUN_OPTION, tr1::O_MAGNUM_OPTION, tr1::O_UZI_OPTION,
+                              tr1::O_MEDI_OPTION, tr1::O_BIGMEDI_OPTION};
+    for (int o : all_items) g_carried[o] = 1;
+    flare_mod.on = true;
 
     printf("1. Start-up\n");
-    check(wheel_mod.init(), "init: both hooks in place");
-    check(g_control && g_hotkeys, "control phase and hotkeys hooked");
+    check(wheel_mod.init(), "init: the hooks in place");
+    check(g_control && g_hotkeys && g_draw, "draw phase, control phase and hotkeys hooked");
     check(strcmp(wheel_mod.label, "Weapon Wheel (hold MButton)") == 0, "menu label names the key");
     check(wheel_mod.on, "on by default");
 
@@ -160,9 +190,14 @@ int main() {
     printf("3. Closed: the game runs as usual\n");
     frame(3);
     check(g_ticks_run == 3 && g_control_calls == 1, "all 3 ticks run");
+    check(blend() == kGameBlend, "the picture is blended between ticks as the game does it");
     check(ptr_x() == 0.0 && ptr_y() == 0.0, "the pointer is in the middle");
+    int vis[8];
+    wheel_key(true, true);
+    check(wheel_visible(vis) == 7, "she carries all of it and the Flare mod is on: all 7 slots on the wheel");
+    wheel_key(false, true);
 
-    printf("4. Open: a quarter of the speed, the mouse moves the pointer\n");
+    printf("4. Open: the game stands still, the mouse moves the pointer\n");
     g_ticks_run = g_control_calls = g_polls = 0;
     wheel_key(true, true);
     check(wheel_is_open(), "the key opens it");
@@ -172,32 +207,34 @@ int main() {
     check(std::fabs(ptr_y() + 0.2) < 1e-9, "30 pixels up: the pointer goes up");
     g_poll_flags = 0x1 | tr1::IN_ACTION_CLASSIC | tr1::IN_ACTION_MODERN;
     frame();
-    check(g_ticks_run == 0 && g_control_calls == 0, "a frame with 1 tick at 0.25 speed: no tick");
+    check(g_ticks_run == 0 && g_control_calls == 0, "a frame: no tick");
+    frame(0);
+    check(blend() == tr1::FRAME_FRAC_LATEST,
+          "from the next frame on the picture is held on the latest tick (blend 256), not blended back and forth");
+    frame(0);
+    check(blend() == tr1::FRAME_FRAC_LATEST, "and stays held");
     frame();
     frame();
-    check(g_ticks_run == 0, "two more frames: still no tick");
-    frame();
-    check(g_ticks_run == 1 && g_control_calls == 1, "the fourth frame runs one tick");
-    check(g_flags_in_pre == 0x1, "during that tick fire / action are held back, movement passes");
+    check(g_ticks_run == 0 && g_control_calls == 0, "two more frames: still no tick");
     for (int i = 0; i < 10; ++i) wheel_mouse_move(60, 0);
     check(std::fabs(std::sqrt(ptr_x() * ptr_x() + ptr_y() * ptr_y()) - 1.6) < 1e-9 && ptr_x() > 1.5,
           "a lot more to the right: it stops 1.6 out (room for the outer buttons)");
-    const int run_before = g_ticks_run;
     frame(10);
-    check(g_ticks_run == run_before + 2 || g_ticks_run == run_before + 3,
-          "10 ticks at once: 2 or 3 of them run (the remainder carries over)");
+    check(g_ticks_run == 0, "10 ticks at once: none of them runs, and none is kept for later");
     g_poll_flags = 0;
-    frame(2);
-    const int demo_before = g_ticks_run;
     g_control(1, 1);
-    check(g_ticks_run == demo_before + 1, "the title demo is never slowed (passes straight through)");
+    check(g_ticks_run == 1, "the title demo is never stopped (passes straight through)");
+    frame();   // a frame of the level again: held
 
     printf("5. Letting go chooses; the game's hotkey handler gets it\n");
     wheel_key(false, true);
     check(!wheel_is_open(), "released: closed");
     const int before = g_ticks_run;
     frame();
-    check(g_ticks_run == before + 1, "closed again: full speed");
+    check(g_ticks_run == before + 1, "closed again: the game runs");
+    check(blend() == tr1::FRAME_FRAC_LATEST, "the frame drawn before that first tick is still held");
+    frame(0);
+    check(blend() == kGameBlend, "after it: the game's own blend again");
     frame();
     check(g_seen_hotkey == tr1::HOTKEY_MAGNUMS, "pointer to the right (slot 2 of 7) = magnums: hotkey 2 the next tick");
     frame();
@@ -245,16 +282,22 @@ int main() {
     wheel_key(false, true);
 
     printf("7. Flare slot\n");
-    flare_mod.on = true;
     choose(4, 7);
     frame();
     check(g_flares == 1 && g_seen_hotkey == -1, "Flare mod on: the flare key action, no game hotkey");
     flare_mod.on = false;
-    choose(4, 7);
     frame();
-    check(g_flares == 1, "Flare mod off: nothing");
+    wheel_key(true, true);
+    const int nv = wheel_visible(vis);
+    wheel_key(false, true);
+    check(nv == 6 && vis[4] == 5 && vis[5] == 6, "Flare mod off: the flare slot is not on the wheel (6 slots)");
+    choose(4, 6);
+    frame();
+    frame();
+    check(g_flares == 1 && g_seen_hotkey == tr1::HOTKEY_LARGE_MEDI, "the slot after the uzis is now the large medipack");
 
     printf("8. What the slots show\n");
+    g_carried[tr1::O_MAGNUM_OPTION] = g_carried[tr1::O_UZI_OPTION] = g_carried[tr1::O_BIGMEDI_OPTION] = 0;
     g_carried[tr1::O_PISTOL_OPTION] = 1;
     g_carried[tr1::O_SHOTGUN_OPTION] = 1;
     g_carried[tr1::O_MEDI_OPTION] = 3;
@@ -271,11 +314,63 @@ int main() {
     check(have && count == 3, "small medipacks: 3");
     wheel_slot(0, &kind, &have, &count, &active);
     check(have && !active, "pistols: carried, not the selected gun");
+    g_carried[tr1::O_MAGNUM_OPTION] = g_carried[tr1::O_UZI_OPTION] = g_carried[tr1::O_BIGMEDI_OPTION] = 0;
+    frame();
+    wheel_key(true, true);
+    const int n3 = wheel_visible(vis);
+    check(n3 == 3 && vis[0] == 0 && vis[1] == 1 && vis[2] == 6,
+          "not carried = not on the wheel: pistols, shotgun, small medipack (3 slots, a third of the ring each)");
+    wheel_mouse_move(130, 75);   // 120 degrees: the second of 3
+    frame();
+    wheel_key(false, true);
+    frame();
+    frame();
+    check(g_seen_hotkey == tr1::HOTKEY_SHOTGUN, "pointing at the second of 3 slots takes the shotgun");
+    choose(2, 3);
+    frame();
+    frame();
+    check(g_seen_hotkey == tr1::HOTKEY_SMALL_MEDI, "the third of 3 is the small medipack");
+    g_carried[tr1::O_PISTOL_OPTION] = 1;
+    g_carried[tr1::O_SHOTGUN_OPTION] = 0;
+    g_carried[tr1::O_MEDI_OPTION] = 0;
+    frame();
+    wheel_key(true, true);
+    check(wheel_visible(vis) == 1 && vis[0] == 0, "only the pistols: one slot, the whole ring");
+    wheel_mouse_move(-80, 80);   // down-left
+    frame();
+    wheel_key(false, true);
+    frame();
+    frame();
+    check(g_seen_hotkey == tr1::HOTKEY_PISTOLS, "anywhere on the ring takes them");
+    g_carried[tr1::O_PISTOL_OPTION] = 0;
+    frame();
+    wheel_key(true, true);
+    check(wheel_is_open() && wheel_visible(vis) == 0, "nothing carried: it still opens (for the outer buttons), empty");
+    wheel_mouse_move(150, 0);
+    frame();
+    wheel_key(false, true);
+    frame();
+    frame();
+    check(g_seen_hotkey == -1, "and the ring chooses nothing");
+    wheel_key(true, true);
+    check(std::fabs(wheel_button_deg(0) - 315.0) < 1e-6 && std::fabs(wheel_button_deg(2) - 135.0) < 1e-6,
+          "with fewer than 4 slots the buttons sit at the corners themselves");
+    wheel_mouse_move(-170, -170);   // top left, 1.6 out
+    frame();
+    wheel_key(false, true);
+    frame();
+    check(g_give_weapons == 1, "and work: top left = give weapons");
+    g_give_weapons = 0;
+    for (int o : all_items) g_carried[o] = 1;
+    flare_mod.on = true;
+    frame();
 
     printf("9. Outer buttons: give weapons, give items, fast swap, crosshair\n");
+    wheel_key(true, true);
     check(std::fabs(wheel_button_deg(0) - 334.2857) < 1e-3 && std::fabs(wheel_button_deg(1) - 25.7143) < 1e-3 &&
               std::fabs(wheel_button_deg(2) - 128.5714) < 1e-3 && std::fabs(wheel_button_deg(3) - 231.4286) < 1e-3,
           "7 slots: the buttons sit in the gaps nearest the four corners");
+    wheel_key(false, true);
     auto at = [](double deg, double r, double* x, double* y) {
         *x = std::sin(deg * 3.14159265358979323846 / 180.0) * r;
         *y = -std::cos(deg * 3.14159265358979323846 / 180.0) * r;
@@ -318,16 +413,88 @@ int main() {
     check(g_give_weapons == 1, "Give Everything switched off in trr.ini: the button does nothing");
     giveall_mod.available = true;
 
-    printf("10. slowmo=0 stops the game while it is open\n");
-    g_slowmo_cfg = L"0";
+    printf("10. A wheel that stops answering never keeps the game stopped\n");
     check(wheel_mod.init(), "init again (hooks kept)");
     g_ticks_run = 0;
     wheel_key(true, true);
     for (int i = 0; i < 5; ++i) frame(2);
-    check(g_ticks_run == 0, "5 frames: no tick");
+    check(g_ticks_run == 0, "open: 5 frames, no tick");
+    Sleep(1100);   // no overlay tick (wheel_key) for over a second
+    frame();
+    check(!wheel_is_open() && g_ticks_run == 1, "no overlay tick for over a second: closed, and the game runs on");
+    wheel_key(true, true);
+    check(!wheel_is_open(), "the key still held does not open it again");
+    wheel_key(false, true);
+    wheel_key(true, true);
+    check(wheel_is_open(), "a fresh press does");
     wheel_key(false, true);
     frame();
-    check(g_ticks_run == 1, "closed: ticks again");
+
+    printf("11. trr.log: the state after every use, and the watch for her not moving\n");
+    for (int i = 0; i < 50; ++i) frame();
+    g_log_after = 0;
+    wheel_key(true, true);
+    frame();
+    wheel_key(false, true);   // let go in the middle: nothing chosen, still logged
+    for (int i = 0; i < 44; ++i) frame();
+    check(g_log_after == 0, "44 ticks after it closed: no line yet");
+    frame();
+    check(g_log_after == 1 && strstr(g_last_log, "guns status") && strstr(g_last_log, "held mask") &&
+              strstr(g_last_log, "after the wheel closed"),
+          "the 45th: one line with the keys, the game's input, Lara and her guns");
+    for (int i = 0; i < 60; ++i) frame();
+    check(g_log_after == 1, "and only one");
+    g_log_watch = 0;
+    put<int32_t>(lara, tr1::ITEM_POS_X, 1000);
+    g_raw = 0x1;   // forward
+    for (int i = 0; i < 44; ++i) frame();
+    check(g_log_watch == 0, "told to move for 44 ticks, on the spot: no line yet");
+    frame();
+    check(g_log_watch == 1 && strstr(g_last_log, "Lara state"), "the 45th: a watch line with the state");
+    for (int i = 0; i < 100; ++i) frame();
+    check(g_log_watch == 1, "still held: no more lines");
+    g_raw = 0;
+    frame();
+    g_raw = 0x1;
+    for (int i = 0; i < 60; ++i) {
+        put<int32_t>(lara, tr1::ITEM_POS_X, 1000 + i * 20);
+        frame();
+    }
+    check(g_log_watch == 1, "let go and told again, and she runs: no line");
+    g_raw = 0;
+    frame();
+    g_raw = 0x4;   // left: tank controls turn her on the spot
+    for (int i = 0; i < 60; ++i) frame();
+    check(g_log_watch == 1, "tank controls, left on the spot (turning): no line");
+    put<uint8_t>(g_iface, tr1::IFACE_FLAGS, 2);   // Modern Controls: left moves her
+    g_raw = 0;
+    frame();
+    g_raw = 0x4;
+    for (int i = 0; i < 45; ++i) frame();
+    check(g_log_watch == 2, "Modern Controls, left on the spot: a line");
+    g_raw = 0;
+    put<uint8_t>(g_iface, tr1::IFACE_FLAGS, 0);
+    frame();
+
+    printf("12. The game's Look is held back around the wheel (with Modern Controls it is a toggle)\n");
+    g_poll_flags = tr1::IN_LOOK;
+    frame();
+    check((g_flags_in_pre & tr1::IN_LOOK) != 0, "wheel not used: Look reaches the game");
+    wheel_key(true, true);
+    frame();
+    wheel_key(false, true);
+    frame();
+    check((g_flags_in_pre & tr1::IN_LOOK) == 0, "the first tick after the wheel closed: no Look (the wheel key's press)");
+    bool blocked = true;
+    for (int i = 0; i < 9; ++i) {
+        frame();
+        blocked = blocked && (g_flags_in_pre & tr1::IN_LOOK) == 0;
+    }
+    check(blocked, "nor for the next 9 ticks (a third of a second)");
+    frame();
+    check((g_flags_in_pre & tr1::IN_LOOK) != 0, "then Look works again");
+    g_poll_flags = 0;
+    frame();
 
     printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);
     return g_fail ? 1 : 0;

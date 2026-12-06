@@ -15,6 +15,9 @@ hit marker colours, the headshot burst, the menu key, and every Fair Combat numb
 why the version label is `beta`. It was uploaded to Nexus (mod 1147) as the main file; the virus scan was still
 running at the time of writing. **2.1.0-beta** (2026-12-03) adds the Flare, the centred camera with empty hands, the
 knock-off fix for the remastered graphics and the armed walk backwards; none of it has been seen in the game yet.
+**2.2.0-beta** (2026-12-06) adds the Weapon Wheel (with item models, outer buttons and the flare dimmer), the
+Modern Controls ledge-grab fix for Face Forward, and the switch-only menu. The owner has played with the wheel; its
+fixes (pause instead of slow motion, held picture, the wheel key no longer switching on the game's Look) are in.
 
 ## 2. Branches and rules
 
@@ -133,7 +136,7 @@ Play-test checklist (nothing below has been seen in the game yet):
    jumps still keep her facing forward.
 11. Weapon Wheel (src/wheel.cpp, 2026-12-04, uncommitted): hold [wheel] key (MButton), point, release. The choice is
    written into the game's own hotkey slot (IFACE_HOTKEY) right before the hotkey handler 0x8750 runs; the control
-   phase 0x8CF0 is hooked for the slow motion; a WH_MOUSE_LL hook on the wheel's overlay thread takes the mouse
+   phase 0x8CF0 is hooked to stop the game while it is open; a WH_MOUSE_LL hook on the wheel's overlay thread takes the mouse
    while it is open. Seen in game by Claude (SendInput in Lara's Home, Give Everything): all five test directions
    picked the right slot, the shotgun appeared on her back after choosing it, the camera stayed still, mouse look
    came back after closing. What did not work and why: undoing the camera turn in the poll block (the exe keeps its
@@ -154,6 +157,57 @@ Play-test checklist (nothing below has been seen in the game yet):
    colour and a third of its reach; the wheel's mouse hook turns WM_MOUSEWHEEL on the Flare slot into 10 % steps
    and cfg_set_int writes it back. Seen in game by Claude: 6 models loaded, the shotgun turned, the dimmer went
    90/80/70/80 and trr.ini kept 80. Not seen: how the dimmed flare light looks in a level.
+   2026-12-05, owner's report: the picture stuttered badly while the wheel was open, after using it movement and the
+   aim mode stopped working, and guns she did not have were on the wheel. Changes (uncommitted):
+   (a) The low-level mouse hook moved off the drawing thread onto a thread of its own (mouse_thread) that only runs
+   the hook. Windows sends every desktop mouse event to the hooking thread and waits for the answer before it handles
+   any further input, keyboard included; on the drawing thread every painted frame held that up. The hook lets
+   everything through when the drawing thread has not ticked for 400 ms, and the flare dimmer's notches are only
+   counted in the hook (the trr.ini write happens on the drawing thread). (b) `slowmo` defaults to 0, the game stands
+   still while the wheel is open: the engine only has whole 30 Hz ticks, so 0.25 meant about 7 picture updates a
+   second. The owner's game trr.ini had `slowmo=0.25` written by the earlier session; it was set to 0. (c) Only carried
+   slots are on the wheel (the flare only with the Flare mod on), taken when it opens (g_vis / g_vn; ring index j =
+   slot g_vis[j]). With fewer than 4 slots the outer buttons sit at the corners; within 12 degrees of a slot's middle
+   the slot wins over a button. An empty wheel still opens for the buttons. (d) trr.log: "open with N slot(s)", and
+   gun status / gun / requested at the choice and 1.5 s later. Which of (a) and (b) caused the lost movement / aim was
+   not pinned down; the owner played the new build right after (23:37, a "Return to Egypt" save) and the log shows the
+   wheel with 2, 4 and 7 slots, Give buttons, shotgun / magnums / uzis taken, and aiming and moving afterwards.
+   Also giveall's "N new gun(s)" log count was always 0 (Inv_AddItem returns 0 for guns); it now counts by
+   Inv_RequestItem before and after.
+   2026-12-06, owner: much better, but under some conditions she still stops moving after using the wheel (they will
+   say when it happens); and the wheel should simply pause the game like ESC, the time fiddling looked like a bug.
+   Found: with the game stopped the picture still shook. The remastered renderer blends every frame between the
+   last two ticks by RVA_FRAME_FRAC (0x2CB8D8, written by IFACE+0x80 at the end of the draw phase 0xD900); with no
+   ticks coming the blend kept running, so whatever moved in the last tick (the camera too) slid back and forth 30
+   times a second. The game's own Capture Mode (IFACE+0x374) draws with 256. Changes (uncommitted): slow motion and
+   [wheel] slowmo are gone, the control hook gives no ticks while the wheel is open, and a draw phase hook pins the
+   blend at 256 from the first frame after ticks were held back until the next tick runs (wheel_test section 4/5).
+   If the overlay thread has not ticked for 1 s the control hook closes the wheel and the game runs on (section 10).
+   For the movement report: trr.log keeps the last two sessions (trr.1.log, trr.2.log; proxy.cpp), every close gets
+   a "wheel: 1.5 s after it closed" line with the movement keys (WASD / arrows), the game's input before and after
+   the mods, the held mask IFACE+0x6E4, Lara's state / anim / speed / position, gun status, LARA_INFO+0x3C flags and
+   the walk-to-item fields (+0x38 / +0x3A), the control scheme and the wheel / mouse hook state; and "watch:" lines
+   (same state) when a movement key is down for 1 s while the game reads no movement, or the game reads movement for
+   1.5 s while she stays within 64 units (forward / back only with tank controls; at most 40 a session; section 11).
+   Ruled out on paper: the overlay window cannot take focus (WS_EX_TRANSPARENT | WS_EX_NOACTIVATE, HTTRANSPARENT,
+   MA_NOACTIVATE); the hotkey handler 0x8750 only sets request_gun_type (and draw / hand meshes); the flare slot
+   only adds a light.
+   Same night, the owner: "she stopped, W A S D do nothing". trr.log: three wheel uses (the first opened while she
+   ran), then "watch:" lines: keys W / D / W+A+S, input 1 / 8 / 0x1004 read, Lara state 2 goal 2 anim 103 (idle
+   frames advancing), speed 0, guns 0, Modern Controls. Even the roll bit (0x1000) did nothing, so the input was cut
+   before the state routine. Cause: Look. With Modern Controls 0xA10B0 (start of the land control 0x21250) toggles
+   LARA_INFO+0x40 bit 0 on IN_LOOK (0x200) and, while it is set, runs the look routine 0x21150 and cuts the input to
+   & 0x2000020. The owner's game had LARA_INFO+0x40 = 1 and head angles 0x33E9E0/E2 = -552 / -1720; clearing the bit
+   with WriteProcessMemory let her move. The wheel key (MButton) is evidently also the game's Look: a tick that
+   polled the press before the wheel stopped the game toggled look mode on (a race, hence "sometimes"; with the
+   older slow motion the polls during the wheel toggled it every time, which was the first report's "movement and
+   aim dead"). Fix: wheel_pre takes IN_LOOK out of the input while the wheel key is down and for 10 ticks after the
+   wheel closed (hold_back_look; wheel_test section 12), and logs once "the wheel key is also the game's Look key".
+   log_state shows "look mode". Installed by Install-OnExit.ps1 when the owner closes the game (DLL 1E3F4CBC).
+   A second, short stop at 00:28:14.8 fits the same race: the wheel opened while she ran (13.8), she kept running
+   (look only cuts the input while she stands: the run states clear the "look allowed" bit LARA_INFO+0x3C 0x08),
+   stood at 14.8 and stayed, and the next wheel press (17.3) toggled look off again. Each use is a coin toss, so
+   the stop came and went. (The game saw the press 3 ms before the overlay opened: raw 0x200 at 00:28:07.592.)
 
 Not built (ideas from the research): melee token / slot ring (limit simultaneous melee), chase hesitation, off-view
 threat indicator, quick turn. Roadmap: a signature/AOB fallback so a game update does not switch the mod off,
