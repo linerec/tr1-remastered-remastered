@@ -52,6 +52,9 @@ static int g_flare_pct = 100;
 int flare_brightness() { return g_flare_pct; }
 void flare_set_brightness(int p) { g_flare_pct = p; }
 const wchar_t* module_dir() { return L"."; }
+bool map_is_open() { return false; }
+static bool g_map_holds = false;   // the map (map.cpp) wants the game held (section 13)
+bool map_holds_game() { return g_map_holds; }
 
 using ControlFn = int64_t(__fastcall*)(int, int);
 using HotkeysFn = void(__fastcall*)();
@@ -495,6 +498,24 @@ int main() {
     check((g_flags_in_pre & tr1::IN_LOOK) != 0, "then Look works again");
     g_poll_flags = 0;
     frame();
+
+    printf("13. The map (map.cpp) holds the game through the same hooks\n");
+    g_ticks_run = 0;
+    g_map_holds = true;
+    frame();
+    frame(2);
+    check(g_ticks_run == 0, "map open: no tick runs");
+    check(blend() == tr1::FRAME_FRAC_LATEST, "and the picture is held on the latest tick");
+    check(game_in_level(), "a level still counts as running (the map's own 'can')");
+    g_map_holds = false;
+    frame();
+    frame();
+    check(g_ticks_run == 2 && blend() == kGameBlend, "map closed: the game runs again");
+    g_control(1, 1);
+    check(demo_running(), "the title demo is seen");
+    frame();
+    check(!demo_running(), "and its end");
+    check(pause_hooks_install(), "installing the hooks again (the map's init) is harmless");
 
     printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);
     return g_fail ? 1 : 0;

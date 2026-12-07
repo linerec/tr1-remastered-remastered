@@ -224,22 +224,26 @@ void move_pointer(int dx, int dy) {
     ++g_moves;
 }
 
-// The control phase: while the wheel is open in a level the game gets no ticks (it stands still).
+// The control phase: while the wheel (or the map, map.cpp) is open in a level the game gets no ticks (it stands still).
+volatile bool g_demo = false;   // the last control phase played the title demo
 int64_t __fastcall control_hook(int ticks, int demo) {
-    bool hold = false;
+    bool hold = false, map_hold = false;
+    g_demo = demo != 0;
     __try {
         if (demo == 0 && ticks > 0 && tr1::lara_item()) {
             g_level_ms = GetTickCount64();
             hold = g_open && wheel_mod.on;
+            map_hold = map_holds_game();
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        hold = false;
+        hold = map_hold = false;
     }
     if (hold && GetTickCount64() - g_tick_ms >= kGameStaleMs) {   // the overlay thread stopped: never keep her stopped
         g_open = false;
         hold = false;
         log("wheel: the wheel stopped answering for %llu ms; closed, the game runs on", GetTickCount64() - g_tick_ms);
     }
+    hold = hold || map_hold;
     if (!hold) {
         g_held = false;
         return g_orig_control(ticks, demo);
@@ -1023,7 +1027,8 @@ ULONGLONG g_spin_drawn = 0;
 void tick() {
     const ULONGLONG now = GetTickCount64();
     const bool down = (GetAsyncKeyState(static_cast<int>(g_vk)) & 0x8000) != 0;
-    const bool can = wheel_mod.on && g_n > 0 && game_focused() && !menu_is_open() && now - g_level_ms < 300;
+    const bool can = wheel_mod.on && g_n > 0 && game_focused() && !menu_is_open() && !map_is_open() &&
+                     now - g_level_ms < 300;
     const bool was = g_open;
     wheel_key(down, can);
     if (g_open && !was) {
@@ -1187,16 +1192,11 @@ bool wheel_init() {
     g_vn = 0;
     place_buttons(g_n);
 
-    static const uint8_t control_expect[10] = {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C, 0x24, 0x10};
     static const uint8_t hotkeys_expect[10] = {0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18};
     void* orig = nullptr;
-    if (!g_orig_control) {
-        if (!install_entry_hook(g_base + tr1::RVA_CONTROL_PHASE, control_expect, sizeof(control_expect), 5,
-                                reinterpret_cast<void*>(&control_hook), &orig)) {
-            log("wheel: control phase hook not in place; wheel off");
-            return false;
-        }
-        g_orig_control = reinterpret_cast<ControlFn>(orig);
+    if (!pause_hooks_install()) {
+        log("wheel: control phase hook not in place; wheel off");
+        return false;
     }
     if (!g_orig_hotkeys) {
         if (!install_entry_hook(g_base + tr1::RVA_HOTKEYS, hotkeys_expect, sizeof(hotkeys_expect), 5,
@@ -1205,14 +1205,6 @@ bool wheel_init() {
             return false;
         }
         g_orig_hotkeys = reinterpret_cast<HotkeysFn>(orig);
-    }
-    static const uint8_t draw_expect[9] = {0x40, 0x53, 0x48, 0x81, 0xEC, 0x90, 0x00, 0x00, 0x00};
-    if (!g_orig_draw) {
-        if (install_entry_hook(g_base + tr1::RVA_DRAW_PHASE, draw_expect, sizeof(draw_expect), 9,
-                               reinterpret_cast<void*>(&draw_hook), &orig))
-            g_orig_draw = reinterpret_cast<DrawFn>(orig);
-        else
-            log("wheel: draw phase hook not in place: the picture may shake while the wheel is open");
     }
     char key[32];
     WideCharToMultiByte(CP_UTF8, 0, g_key_name, -1, key, 32, nullptr, nullptr);
@@ -1323,6 +1315,35 @@ void wheel_key(bool down, bool can) {
 }
 
 bool wheel_is_open() { return g_open; }
+
+// The control phase hook (the game stands still while the wheel or the map is open) and the draw phase hook (the picture
+// is held on the latest tick meanwhile): put in place once, by the wheel or the map, whichever starts first. False when
+// the control phase is not as expected (then neither can stop the game); a missing draw phase hook is only logged.
+bool pause_hooks_install() {
+    static const uint8_t control_expect[10] = {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C, 0x24, 0x10};
+    static const uint8_t draw_expect[9] = {0x40, 0x53, 0x48, 0x81, 0xEC, 0x90, 0x00, 0x00, 0x00};
+    void* orig = nullptr;
+    if (!g_orig_control) {
+        if (!install_entry_hook(g_base + tr1::RVA_CONTROL_PHASE, control_expect, sizeof(control_expect), 5,
+                                reinterpret_cast<void*>(&control_hook), &orig))
+            return false;
+        g_orig_control = reinterpret_cast<ControlFn>(orig);
+        if (!g_orig_draw) {
+            if (install_entry_hook(g_base + tr1::RVA_DRAW_PHASE, draw_expect, sizeof(draw_expect), 9,
+                                   reinterpret_cast<void*>(&draw_hook), &orig))
+                g_orig_draw = reinterpret_cast<DrawFn>(orig);
+            else
+                log("wheel: draw phase hook not in place: the picture may shake while the game is stopped");
+        }
+    }
+    return true;
+}
+
+// A level is being played: the control phase ran in a level within the last 300 ms (it still runs, without ticks,
+// while the wheel or the map holds the game). Any thread.
+bool game_in_level() { return GetTickCount64() - g_level_ms < 300; }
+// The control phase is playing the title demo. Game thread.
+bool demo_running() { return g_demo; }
 
 // For the offline test: slot i as the game thread last saw it.
 bool wheel_slot(int i, int* kind, bool* have, int* count, bool* active) {

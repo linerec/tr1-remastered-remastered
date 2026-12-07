@@ -64,6 +64,17 @@ THE MODS (default state in brackets)
     keys, puzzle items...). The Scion pieces stay where they are.
   - Fast Swap (bottom right) [on]: draws and holsters three times as fast; the button switches it on and off.
   - Crosshair (bottom left) [on]: the aim mode's crosshair on or off.
+- Map [on]: press M for a map of the places Lara has seen. Nothing is on it until she has been there: as she
+  goes, the floor a few blocks around her is filled in, as far as she can see (walls and high steps block her
+  view). Seen from above, north up: walls as bright lines, drops as dark lines, water blue, holes in the floor
+  dark, floors higher than her lighter, other storeys faded, and an arrow where she stands and faces. No items,
+  enemies, switches, secrets or exits: it only keeps track of where she has been. The game stands still while it
+  is open. Drag with the left mouse button (or W A S D) to move it, mouse wheel (or + / -) to zoom, right click
+  (or Space) to go back to Lara, M or Esc to close. What she has seen is kept per level (folder trr_map next to
+  trr.ini); a level started from its beginning starts with an empty map, a loaded save keeps it. Key and view
+  distance in trr.ini ([map]).
+- Minimap [on]: the same map, small and round, in the bottom left corner while playing. It turns with the camera
+  (up is where the camera looks, the N on its rim points north). Corner, size and turning in trr.ini ([minimap]).
 - Fly Mode [off]: swim through the air anywhere.
 - God Mode [off]: infinite health; crushers, boulders and long falls cannot kill her.
 - Infinite Oxygen [off].

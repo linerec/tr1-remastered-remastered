@@ -18,6 +18,7 @@ knock-off fix for the remastered graphics and the armed walk backwards; none of 
 **2.2.0-beta** (2026-12-06) adds the Weapon Wheel (with item models, outer buttons and the flare dimmer), the
 Modern Controls ledge-grab fix for Face Forward, and the switch-only menu. The owner has played with the wheel; its
 fixes (pause instead of slow motion, held picture, the wheel key no longer switching on the game's Look) are in.
+After 2.2.0-beta (2026-12-07, on trr-dev, not released): the **Map** (M) and **Minimap**, see open item 12.
 
 ## 2. Branches and rules
 
@@ -66,6 +67,10 @@ powershell -ExecutionPolicy Bypass -File package.ps1        # dist\TRR-<ver>.zip
 - Mods (one file each): `giveall fly god air featherfall noslide grab facing dash weapon jump(+infjump) camera aim
   aimfire fair hitfx headshot`; `autopilot` and `kofont` are developer tools (Korean glyph slot proof of concept)
   without menu entries. `menu.cpp` draws the menu, crosshair and hit marker on a transparent overlay window.
+- `map_core.cpp` (no game access: rooms read from raw memory, GetFloor-like lookup, sight rays, file format, drawing,
+  the minimap's turned picture; tested by `test/map_test.cpp`) and `map.cpp` (the game side of the map and minimap:
+  level tracking, trr_map files, overlay windows, input hooks). The control / draw phase hooks that stop the game are
+  in `wheel.cpp` (`pause_hooks_install`, shared by the wheel and the map).
 - Settings: `trr.ini` (documented inline, one section per mod). A 1.x `trmod.ini` is read when there is no `trr.ini`.
 - Hooks are guarded: a missing or mismatching prologue turns that rule or mod off and says so in `trr.log`;
   `fair.cpp` additionally wraps each hook body in SEH and switches itself off on a fault.
@@ -208,6 +213,48 @@ Play-test checklist (nothing below has been seen in the game yet):
    (look only cuts the input while she stands: the run states clear the "look allowed" bit LARA_INFO+0x3C 0x08),
    stood at 14.8 and stayed, and the next wheel press (17.3) toggled look off again. Each use is a coin toss, so
    the stop came and went. (The game saw the press 3 ms before the overlay opened: raw 0x200 at 00:28:07.592.)
+
+12. Map and Minimap (2026-12-07, owner's request: "a map that fills in where you have been, like other games, but no
+   more guidance than that; keep it a hard game", then "a minimap too"). Engine facts (game_tr1.h, from GetFloor
+   0x9A20, GetHeight 0x9E30, FlipMap 0x58020, the control phase): ROOM sector grid at +0x10, x / z +0x28 / +0x30,
+   sectors along z / x +0x3C / +0x3E, flip twin +0x64; 12-byte SECTOR (floor data index, pit / sky rooms, floor /
+   ceiling clicks); floor data at 0x420A60 (GetFloor's order: tilt, roof, door); flip status 0x420D64; level number
+   0x105AB8 (V: 0 in Lara's Home); level timer 0x4F4BD0 (+1 per tick after LaraControl, 0 in a fresh level's first
+   tick). Reveal: 36 rays from her feet out to [map] reveal blocks (3), through openings like GetFloor, stopping at
+   walls, floors above her eyes and ceilings below them (eyes kept under the ceiling over her for low water
+   tunnels). Saved per level (number + a flip-proof hash of the room layout) in 1\trr_map, every 10 s and on close;
+   timer < 30 ticks when a level is first seen = started from its beginning = empty. The map pauses the game through
+   wheel.cpp's control hook (map_holds_game). The game sees keys pressed on the map although the low-level hook
+   takes them from Windows (Esc opened the inventory as the map closed): on the first tick after closing the game's
+   held-input mask IFACE+0x6E4 is set to all bits, so every key still down is ignored until let go (seen in game:
+   Esc no longer opens the inventory). The minimap is a second overlay window on the map's thread: paint() into a
+   north-up picture round her, turned by the camera heading (camera position -> target) and cut round.
+   Seen in game by Claude (Lara's Home, Modern Controls): level 0 named, the map opens / closes with M and Esc, zoom,
+   drag (each injected mouse step moved it 55 px: Windows' pointer speed applies), right click centres, the map
+   grows as she runs (20 -> 44 sectors), the minimap turns with the camera and hides under the TRR menu, the menu
+   lists "Map (M)" and "Minimap". Not seen: a real level with water, holes, several storeys and flip maps; a saved
+   game loaded mid-level (the file path is only tested offline); whether M is bound in the game's own controls;
+   controllers (the map takes mouse and keyboard only). [map] debug=1 writes the room she is in to trr.log when the
+   map opens, the game's input bits when the map key is pressed, and room changes.
+   Checks the same day (owner: "test heights, secrets, cases where the map gets out of step"):
+   - Offline against every real level (a throw-away tool that loads 1\DATA\*.PHD and UB\*.PHD into the running game's
+     memory layout and runs map_core on it): GYM's hash equals the one the game produced (CA439040), so the layout
+     matches the game; the 20 levels have 20 different hashes; swapping every flip pair keeps the hash and the twins
+     in all 15 levels with flip maps; no opening ping-pongs or leads into a twin; every floor can be revealed from
+     some floor; the only lookups that do not give back the sector stood on are zero-height sectors under a ceiling
+     opening (the game's GetFloor does the same). Sight costs about 0.01 ms (worst 0.34 ms), a fully explored
+     1600 x 1000 map 2-13 ms, the minimap 1-3 ms. Secrets (sectors with a "secret" trigger, 97): 36 can only be
+     revealed from inside their own room, 33 also from 1-5 places next to it, 25 from more (big halls are made of
+     several rooms), 3 are in flip twins (revealed once the flip has happened). The map shows no items, so a secret
+     shows only as floor once she has been within 3 blocks with a clear view of it.
+   - Found and fixed: the rooms were read only at the level start and on flip maps, but door objects turn a shut door's
+     sectors into walls in memory and back when it opens (0x33540 / 0x33B20 write 0x81FF81FF at sector +8; pushed
+     blocks change floor heights too). The rooms are now read again every 2 s (geometry_sig decides whether anything
+     changed); map_test section 11b.
+   - In game (Lara's Home): down the stairs into the hall (heights shaded, the room above lighter), M is not bound in
+     the game (input bits 0 when pressed), the minimap hides under the game's inventory, the weapon wheel and the TRR
+     menu, Map off hides it and M does nothing, the map closes when another window comes to the front, a smaller game
+     window gets a smaller minimap in its corner.
 
 Not built (ideas from the research): melee token / slot ring (limit simultaneous melee), chase hesitation, off-view
 threat indicator, quick turn. Roadmap: a signature/AOB fallback so a game update does not switch the mod off,

@@ -1,5 +1,18 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+Next version (not released yet)
+- Map (new, on by default; menu entry "Map (M)"): press M for a map of the places Lara has seen. It fills in as she
+  goes, a few blocks around her ([map] reveal, 3), stopped by walls, floors above her eyes and low ceilings, so
+  nothing she has not been near is on it: no items, enemies, switches, secrets or exits. From above, north up:
+  walls, drops, water, holes in the floor, heights (higher floors lighter, other storeys faded), her arrow. The game
+  stands still while it is open; drag / W A S D move it, the mouse wheel / + - zoom, right click / Space go back to
+  her, M / Esc close. Kept per level in the trr_map folder; a level started from its beginning starts empty, a
+  loaded save keeps it.
+- Minimap (new, on by default; menu entry "Minimap"): the same map, small and round, in a corner while playing,
+  turning with the camera. [minimap] corner, size, blocks, rotate.
+- The keys pressed while the map is open do not reach the game afterwards (Esc there no longer opens the inventory
+  as the map closes): the game ignores every key still down until it is let go, as after its own menus.
+
 2.2.0-beta
 - Weapon Wheel (new, on by default; menu entry "Weapon Wheel (hold MButton)"): hold the middle mouse button, move
   the mouse toward a slot and let go to take that gun or use that medipack, without the ring inventory. Pistols,

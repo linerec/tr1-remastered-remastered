@@ -1,8 +1,9 @@
 # TRR - Tomb Raider Remastered Remastered
 
 An unofficial fan-made gameplay mod for **Tomb Raider I** in *Tomb Raider I-III Remastered* (Steam): an in-game
-menu (Home) with 18 mods you switch on and off while playing. A weapon wheel (hold the middle mouse button, point,
-let go; with give-all buttons and fast weapon swap), modern over-the-shoulder aiming with a crosshair, face-forward strafing, auto ledge grab and climb, dash,
+menu (Home) with 20 mods you switch on and off while playing. A weapon wheel (hold the middle mouse button, point,
+let go; with give-all buttons and fast weapon swap), a map and minimap of the places Lara has already seen (M; it
+fills in as she explores and shows nothing else), modern over-the-shoulder aiming with a crosshair, face-forward strafing, auto ledge grab and climb, dash,
 double / infinite jump, headshots, hit feedback, fair enemy behaviour for free aim (Fair Combat), a Tomb Raider III
 style flare, God Mode, Fly Mode and more. Tomb Raider II and III are not touched.
 

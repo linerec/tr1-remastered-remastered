@@ -175,7 +175,7 @@ void aspect_tick() {
 
 void cross_tick() {
     if (!g_cross) return;
-    bool want = g_cross_cfg && aim_crosshair_wanted() && game_focused() && !wheel_is_open();
+    bool want = g_cross_cfg && aim_crosshair_wanted() && game_focused() && !wheel_is_open() && !map_is_open();
     RECT r{};
     if (want) {
         HWND game = game_window_cached();

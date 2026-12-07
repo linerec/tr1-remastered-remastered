@@ -75,6 +75,16 @@ void flare_set_brightness(int percent);
 extern Mod wheel_mod;       // wheel.cpp: hold a key, point with the mouse, release: weapons and medipacks ([wheel])
 // wheel.cpp: the weapon wheel is on screen (the crosshair hides meanwhile). Any thread.
 bool wheel_is_open();
+// wheel.cpp: the control / draw phase hooks that stop the game while the wheel or the map is open, put in place once
+// (from either's init); a level is being played (any thread); the title demo is playing (game thread).
+bool pause_hooks_install();
+bool game_in_level();
+bool demo_running();
+extern Mod map_mod;         // map.cpp: press a key for a map of where she has been ([map])
+extern Mod minimap_mod;     // map.cpp: the same map, small and round, in a corner while playing ([minimap])
+// map.cpp: the map is on screen (any thread); the control phase should hold the game for it (game thread).
+bool map_is_open();
+bool map_holds_game();
 // giveall.cpp: give every gun with ammo (weapons) and / or medipacks plus every item lying in the level (items) on the
 // next game tick. Any thread (the weapon wheel's outer buttons).
 void giveall_request(bool weapons, bool items);

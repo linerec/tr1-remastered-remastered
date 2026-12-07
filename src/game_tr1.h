@@ -309,6 +309,39 @@ constexpr uint32_t INFO_AIR          = 0x16;  // V: int16 oxygen, max 0x708 (180
 constexpr uint32_t ROOM_SIZE        = 0xA8;
 constexpr uint32_t ROOM_FLAGS       = 0x66;   // D: uint16, bit0 = underwater room
 constexpr int      MAX_ROOMS_SANITY = 4096;
+// D (2026-12-07, GetFloor 0x9A20, GetHeight 0x9E30, FlipMap 0x58020; map.cpp): the room's sector grid. Sector (xi, zi)
+// is floor[zi + xi * ROOM_NZ]; xi = (x - ROOM_X) >> 10, zi = (z - ROOM_Z) >> 10 (1024 units a sector).
+constexpr uint32_t ROOM_SECTORS     = 0x10;   // SECTOR* (SECTOR_STRIDE bytes each)
+constexpr uint32_t ROOM_X           = 0x28;   // int32 world x of the grid's corner
+constexpr uint32_t ROOM_Z           = 0x30;   // int32 world z of the grid's corner
+constexpr uint32_t ROOM_NZ          = 0x3C;   // int16 sectors along z (the engine's "x_size")
+constexpr uint32_t ROOM_NX          = 0x3E;   // int16 sectors along x
+constexpr uint32_t ROOM_FLIPPED     = 0x64;   // int16 the room's flip-map twin, -1 none. FlipMap swaps the two ROOM
+                                              // structs, so the index holding it is always the room in use and the
+                                              // twin's index holds the unused one (with -1 here).
+// SECTOR (12 bytes): floor data index, room below / above through it (255 none), floor / ceiling in clicks of 256
+// units (signed; floor -127 = a wall: GetHeight returns NO_HEIGHT).
+// Doors (D, 2026-12-07): 0x33540 / 0x33B20 (door objects) write 0x81FF81FF over +8..+0xB of a shut door's sectors (no
+// room below / above, floor and ceiling -127: walls) and put the saved sectors back when it opens, as TR1 does, so the
+// rooms in memory change while playing (map.cpp reads them again every 2 s).
+constexpr uint32_t SECTOR_STRIDE    = 0x0C;
+constexpr uint32_t SECTOR_FD_INDEX  = 0x00;   // uint16, 0 = no floor data
+constexpr uint32_t SECTOR_PIT       = 0x08;   // uint8
+constexpr uint32_t SECTOR_FLOOR     = 0x09;   // int8
+constexpr uint32_t SECTOR_SKY       = 0x0A;   // uint8
+constexpr uint32_t SECTOR_CEILING   = 0x0B;   // int8
+constexpr int8_t   SECTOR_WALL      = -127;
+// Floor data (uint16 entries; low byte = type, 0x8000 = last entry): GetFloor reads [tilt 2, x] [roof 3, x] then a
+// door 1 whose next entry is the room through that (wall) sector. A tilt's value: low byte x slope, high byte z slope
+// (signed, quarter clicks per 1024 units).
+constexpr uint32_t RVA_FLOOR_DATA   = 0x420A60;   // D: uint16*
+constexpr uint32_t RVA_FLIP_STATUS  = 0x420D64;   // D: int32, flipped by FlipMap
+constexpr uint32_t RVA_FLIP_MAP     = 0x58020;    // D: void FlipMap()
+// D: int32 the level being played (0 = Lara's Home; the control phase tests 1, 2, 3, 8, 16 and 17 for level scripts).
+constexpr uint32_t RVA_LEVEL_NUMBER = 0x105AB8;
+// D: int32 ticks spent in this level (the stats screen's time): the control phase adds 1 every tick after LaraControl,
+// so a level started from its beginning shows 0 in its first tick; a loaded save restores its own count.
+constexpr uint32_t RVA_LEVEL_TIMER  = 0x4F4BD0;
 
 // --- dynamic lights (D, flare.cpp; see docs/FLARE_RESEARCH.md) ---
 // The remastered TR1 has TR3's dynamic light list: the flame effect (FlameControl 0x47B60) and the gun flash effect
