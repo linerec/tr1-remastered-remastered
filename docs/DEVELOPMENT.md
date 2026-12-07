@@ -280,6 +280,17 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   `sceditor.instance(<the bbcode textarea>).val(...)` sets it, and a typed key afterwards makes the form save it.
   The mod's own "Virus scan" line still read "Some suspicious files" right after (the old 1.0.x files); the new
   file offered a manual download.
+- 2026-12-07: `TRR-2.3.0-beta.zip` (from 146ab07, tomb1.dll SHA-256 DE277EC9...B3FE, zip 2ACE5CFD...25D9) was uploaded
+  the same way ("Update existing file" on the 2.2.0-beta main file, not archived; 2.2.0-beta is under "Old files"),
+  mod version 2.3.0-beta, a 5-line changelog; the new file had its green scan check right away. Short description:
+  the weapon wheel, the map and minimap and 20 mods (343 of 350 characters). Full description (changed in place
+  from the page's own text, so the rest stayed byte for byte): intro (20 mods, 2.3.0-beta), a "Map and Minimap
+  (new)" highlight first ("new" taken off the wheel), Map and Minimap in "All mods", commit and hash, two 2.3.0-beta
+  lines under "Changes since 1.0.1", a known issue (the map takes mouse and keyboard only). Gallery: map, minimap and
+  a new menu picture (20 switches, v2.3.0-beta) uploaded with captions and placed 2nd, 3rd and 6th; the old
+  18-switch menu picture is hidden, not deleted. Gallery order only changes by dragging: a script that sends
+  pointerdown on the card's grab handle, 25 pointermoves and pointerup works, then Save. The screenshots were taken
+  in Lara's Home (the title ring ignored injected arrow keys this time, so Caves could not be started).
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
   (owenkdev, 03 Dec 10:46PM) asks for the exact ledge-grab moves (open item 10).
 - What was learned about the quarantine: Nexus publishes no list of blocked file types. Its help page names
