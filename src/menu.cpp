@@ -550,6 +550,7 @@ void build_view(ui::View& v) {
     }
     v.cheat_sel = g_cheat_sel;
     v.cheat_key = g_key_cheats;
+    v.version = L"TRR  v" TRMOD_VERSION_W;
 }
 
 // Reads the mode and builds the menus (also for the offline test, which starts no thread).

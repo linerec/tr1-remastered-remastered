@@ -42,6 +42,7 @@ struct View {
     int cheat_sel = 0, cheat_n = 0;
     Cheat c[kMaxCheats] = {};
     const wchar_t* cheat_key = L"F11";
+    const wchar_t* version = L"";   // "TRR  v..." (Customize, top right; package.ps1 looks for it in the DLL)
 };
 
 // Paints the overlay for v into a w x h top-down 32-bit buffer of premultiplied BGRA (UpdateLayeredWindow's format),

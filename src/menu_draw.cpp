@@ -433,6 +433,10 @@ void customize_bg(const Ctx& c, const View& v) {
     Font group(g_disp, c.L(17), FontStyleRegular, UnitPixel);
     spaced(c, L"TRR  \u00B7  FEATURES", eyebrow, kGold, c.X(394), c.Y(120), c.L(21 * 0.42f));
     text(c, L"Customize", h1, kInk, c.X(394), c.Y(160));
+    if (v.version && *v.version) {
+        Font ver(g_body, c.L(15), FontStyleRegular, UnitPixel);
+        text(c, v.version, ver, kFaint, c.X(1526), c.Y(124), 2);
+    }
     hrule(c, c.X(394), c.Y(245), c.L(1132), kGold, kGoldDim);
     float row_y[kMaxFeatures], head_y[kMaxFeatures];
     customize_layout(v, row_y, head_y);
