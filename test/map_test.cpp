@@ -41,6 +41,8 @@ bool wheel_is_open() { return false; }
 HWND game_window() { return nullptr; }
 bool pause_hooks_install() { return true; }
 uint32_t raw_input_flags() { return 0; }
+static int g_gate_map = 0;   // what the map told the input gate
+void input_gate_set(int source, bool on) { if (source == GATE_MAP) g_gate_map = on; }
 bool game_in_level() { return true; }
 static bool g_demo = false;
 bool demo_running() { return g_demo; }
@@ -421,9 +423,11 @@ int main() {
     put<uint32_t>(iface, tr1::IFACE_HELD_MASK, 0);
     check(!map_holds_game() && *reinterpret_cast<uint32_t*>(iface + tr1::IFACE_HELD_MASK) == 0, "only once");
     map_test_open(true);
+    g_gate_map = 1;   // (the drawing thread shut the input gate as it opened)
     check(map_holds_game(), "open again");
     Sleep(1100);
     check(!map_holds_game() && !map_is_open(), "a map that stops answering lets the game run on (and closes)");
+    check(g_gate_map == 0, "and gives the game its input back");
 
     printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);
     return g_fail ? 1 : 0;

@@ -382,6 +382,12 @@ constexpr int      SFX_FIRE         = 150;
 constexpr uint32_t RVA_CONTROL_PHASE = 0x8CF0;
 constexpr uint32_t RVA_HOTKEYS       = 0x8750;
 constexpr uint32_t IFACE_POLL        = 0x60;       // uint32 (*)(void* block, int demo_index)
+// Who calls the poll (its return address; D, 2026-12-07, logged in game and read in the binary): the photosensitivity
+// warning 0x9EA00 (returns to +0x9EA39), the logo screens 0x63750 (+0x6382E: one picture faded in and out over 90
+// ticks, skipped by input bits 0x300000), the ring inventory 0x1B7B0 (+0x1B8C1, call at 0x1B8BE; the title screen's
+// ring and the in-game one), the control phase (+0x8DBB). TR1's own code polls during the warning and the logos too,
+// so "the game polls" alone does not mean the title is up.
+constexpr uint32_t RVA_RING_POLL_RET = 0x1B8C1;
 constexpr uint32_t IFACE_HOTKEY      = 0x6B0;      // int32
 constexpr uint32_t IFACE_HELD_MASK   = 0x6E4;      // uint32
 constexpr uint32_t RVA_DEMO_INDEX    = 0x41D17C;   // int32, the poll's second argument

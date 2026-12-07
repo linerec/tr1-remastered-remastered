@@ -57,7 +57,7 @@ void weapon_post() {
 
 }  // namespace
 
-// No menu label: the weapon wheel has its switch.
-Mod weapon_mod = {"weapon", nullptr, weapon_init, nullptr, weapon_post, nullptr, false, false};
+// In the Game Options menu; the weapon wheel's Fast Swap button also switches it while playing.
+Mod weapon_mod = {"weapon", "Fast Weapon Swap (3x draw / holster)", weapon_init, nullptr, weapon_post, nullptr, false, false};
 
 }  // namespace trmod

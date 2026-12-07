@@ -142,11 +142,26 @@ bool facing_air_redirect(int16_t dir);
 // Folder of this DLL (where trr.ini lives), without a trailing backslash.
 const wchar_t* module_dir();
 
+// --- input gate (gate.cpp): while a TRR screen that takes the keyboard is open the game reads no input; afterwards
+// what is still held is ignored until let go. Any thread. ---
+enum { GATE_MENU = 1, GATE_MAP = 2 };
+void input_gate_set(int source, bool on);
+bool input_gate_active();
+void input_gate_tick();   // puts the wrapper into the game's interface table (again); from an overlay thread's timer
+bool game_polling(ULONGLONG within_ms);   // TR1's own code read input that recently (title, inventory, a level)
+uint32_t game_poll_caller();              // where in the game DLL the last poll came from (return address offset)
+
 // --- menu overlay (menu.cpp) ---
 void menu_start(Mod* const* mods, int count);  // spawns the overlay/input thread
 bool menu_is_open();
+bool menu_holds_game();                        // Customize / Cheats open: the game stands still (wheel.cpp control hook)
 void menu_suppress_game_input();               // call on the game thread while the menu is open
 HWND game_window();                            // the game's main window (largest visible one of this process), or null
+// For the overlay windows' WM_CLOSE: a tool that closes "the process's main window" may pick a visible TRR overlay
+// (the menu, the minimap); the close goes on to the game's window and the overlay stays.
+inline void overlay_close_to_game() {
+    if (HWND g = game_window()) PostMessageW(g, WM_CLOSE, 0, 0);
+}
 bool crosshair_on();                           // the aim mode crosshair is wanted ([aimmode] crosshair). Any thread.
 void crosshair_set(bool on);                   // switch it (the weapon wheel's Crosshair button). Any thread.
 

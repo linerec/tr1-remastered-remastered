@@ -1,0 +1,352 @@
+// Offline test for menu.cpp (the start screen, Customize, Cheats: what each key does, what is switched and saved),
+// gate.cpp (the game's input poll held back while a menu is open) and menu_draw.cpp (each screen painted: where it is
+// opaque and where it is clear). No window and no thread: the menus are built with menu_test_setup and driven with
+// menu_test_key. With TRR_MENU_PNG=<folder> it also saves each screen as PNG, over <folder>\bg_title.png /
+// bg_level.png when they are there (to look at).
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cwchar>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "../src/common.h"
+#include "../src/game_tr1.h"
+#include "../src/menu_ui.h"
+
+namespace trmod {
+uint8_t* g_base = nullptr;
+void log(const char* fmt, ...) {
+    va_list a;
+    va_start(a, fmt);
+    printf("    log: ");
+    vprintf(fmt, a);
+    printf("\n");
+    va_end(a);
+}
+static std::map<std::wstring, int> g_cfg;     // "section/key" -> value read
+static std::map<std::wstring, int> g_saved;   // what cfg_set_int wrote
+int cfg_int(const wchar_t* s, const wchar_t* k, int def) {
+    auto it = g_cfg.find(std::wstring(s) + L"/" + k);
+    return it == g_cfg.end() ? def : it->second;
+}
+void cfg_str(const wchar_t*, const wchar_t*, const wchar_t* def, wchar_t* out, int n) { wcscpy_s(out, n, def); }
+UINT cfg_vk(const wchar_t*, const wchar_t*, const wchar_t*) { return VK_HOME; }
+void cfg_set_int(const wchar_t* s, const wchar_t* k, int v) { g_saved[std::wstring(s) + L"/" + k] = v; }
+void beep_async(int) {}
+bool game_focused() { return true; }
+bool aim_crosshair_wanted() { return false; }
+int hit_marker() { return 0; }
+bool wheel_is_open() { return false; }
+bool map_is_open() { return false; }
+static bool g_in_level = false;
+bool game_in_level() { return g_in_level; }
+bool demo_running() { return false; }
+bool pause_hooks_install() { return true; }
+static int g_give_w = 0, g_give_i = 0;
+void giveall_request(bool w, bool i) { g_give_w += w; g_give_i += i; }
+
+static int g_toggles = 0;
+static void on_toggle(bool) { ++g_toggles; }
+#define MOD(var, name, on) Mod var = {name, name, nullptr, nullptr, nullptr, on_toggle, on, true}
+MOD(wheel_mod, "wheel", true);
+MOD(map_mod, "map", true);
+MOD(minimap_mod, "minimap", true);
+MOD(weapon_mod, "weapon", true);
+MOD(facing_mod, "facing", true);
+MOD(camera_mod, "camera", false);
+MOD(aim_mod, "aim", true);
+MOD(grab_mod, "grab", true);
+MOD(dash_mod, "dash", true);
+MOD(flare_mod, "flare", false);
+MOD(fair_mod, "fair", true);
+MOD(hitfx_mod, "hitfx", true);
+MOD(headshot_mod, "headshot", true);
+MOD(god_mod, "god", true);   // on in trr.ini: must be off anyway
+MOD(fly_mod, "fly", false);
+MOD(air_mod, "air", false);
+MOD(fireproof_mod, "fireproof", false);
+MOD(featherfall_mod, "featherfall", false);
+MOD(noslide_mod, "noslide", false);
+MOD(jump_mod, "jump", false);
+MOD(infjump_mod, "infjump", false);
+Mod giveall_mod = {"giveall", nullptr, nullptr, nullptr, nullptr, nullptr, false, true};
+Mod aimfire_mod = {"aimfire", nullptr, nullptr, nullptr, nullptr, nullptr, true, true};
+
+void menu_test_setup(Mod* const* mods, int count);
+void menu_test_key(int k);
+void menu_test_start();
+int menu_test_screen();
+bool menu_test_trr();
+void menu_test_view(ui::View* v);
+}  // namespace trmod
+
+using namespace trmod;
+
+static int g_fail = 0;
+static void check(bool ok, const char* what) {
+    printf("  [%s] %s\n", ok ? "PASS" : "FAIL", what);
+    if (!ok) ++g_fail;
+}
+
+enum { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_ESC, K_R, K_OPTIONS, K_CHEATS };
+static void key(int k, int times = 1) {
+    for (int i = 0; i < times; ++i) menu_test_key(k);
+}
+static ui::View view() {
+    ui::View v;
+    menu_test_view(&v);
+    return v;
+}
+static int feature(const wchar_t* name) {
+    const ui::View v = view();
+    for (int i = 0; i < v.n; ++i)
+        if (wcscmp(v.f[i].name, name) == 0) return i;
+    return -1;
+}
+static bool saved(const wchar_t* k, int v) {
+    auto it = g_saved.find(k);
+    return it != g_saved.end() && it->second == v;
+}
+
+static uint32_t g_poll_value = 0;
+static uint32_t __fastcall fake_poll(void*, int) { return g_poll_value; }
+
+static int alpha_at(const std::vector<uint32_t>& px, int w, int x, int y) { return static_cast<int>(px[y * w + x] >> 24); }
+
+int main() {
+    Mod* mods[] = {&giveall_mod, &wheel_mod, &map_mod, &minimap_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod,
+                   &noslide_mod, &grab_mod, &facing_mod, &dash_mod, &weapon_mod, &jump_mod, &infjump_mod, &camera_mod,
+                   &aim_mod, &fireproof_mod, &flare_mod, &aimfire_mod, &fair_mod, &hitfx_mod, &headshot_mod};
+    const int nmods = static_cast<int>(sizeof(mods) / sizeof(mods[0]));
+
+    printf("1. What is in the menus\n");
+    menu_test_setup(mods, nmods);
+    ui::View v = view();
+    check(v.n == 14, "14 features (13 mods and the aim crosshair)");
+    check(wcscmp(v.f[0].name, L"Map") == 0 && wcscmp(v.f[0].group, L"EXPLORATION") == 0 &&
+              wcscmp(v.f[5].name, L"Weapon Wheel") == 0 && wcscmp(v.f[5].group, L"COMBAT") == 0 &&
+              wcscmp(v.f[11].name, L"Modern Camera") == 0 && wcscmp(v.f[11].group, L"CAMERA & CONTROLS") == 0,
+          "in their groups: Exploration, Combat, Camera & Controls");
+    check(wcscmp(v.f[0].meta_val[0], L"M  (drag to move, wheel to zoom)") == 0, "the key in the description (from trr.ini)");
+    check(v.cheat_n == 10 && !v.c[7].action && v.c[8].action && v.c[9].action, "cheats: 8 switches, then Give x2");
+    check(!god_mod.on && g_toggles == 1, "a cheat on in trr.ini is switched off at the start");
+    check(menu_test_trr() && map_mod.on && !camera_mod.on && crosshair_on(), "TRR (the default): the features as set");
+    check(v.features_on == 12 && v.features_total == 14, "12 of 14 features in the TRR set");
+    check(menu_test_screen() == ui::S_NONE && !menu_holds_game(), "nothing open, the game runs");
+
+    printf("2. The start screen: Classic\n");
+    g_toggles = 0;
+    menu_test_start();
+    v = view();
+    check(menu_test_screen() == ui::S_START && v.start_sel == 1, "it opens with TRR (the kept choice) chosen");
+    check(!menu_holds_game() && input_gate_active(), "the title keeps moving, but reads no input");
+    key(K_LEFT);
+    check(view().start_sel == 0 && map_mod.on, "Left: Classic chosen, nothing changed yet");
+    key(K_ENTER);
+    check(menu_test_screen() == ui::S_NONE && !menu_test_trr() && !input_gate_active(), "Enter: started as Classic");
+    check(!map_mod.on && !wheel_mod.on && !minimap_mod.on && !crosshair_on() && !headshot_mod.on,
+          "Classic: every feature off");
+    check(saved(L"menu/trr", 0) && g_saved.find(L"map/default_on") == g_saved.end(), "only the mode is saved");
+    check(view().features_on == 12, "the TRR set is kept");
+
+    printf("3. The start screen again: into Customize and back\n");
+    g_saved.clear();
+    menu_test_start();
+    check(view().start_sel == 0, "Classic chosen (the kept choice)");
+    key(K_DOWN);
+    check(view().start_sel == 2, "Down: Customize");
+    key(K_UP);
+    check(view().start_sel == 0, "Up: back to the card");
+    key(K_DOWN);
+    key(K_ENTER);
+    v = view();
+    check(menu_test_screen() == ui::S_CUSTOMIZE && v.sel == -1 && !v.master, "Enter: Customize, on the TRR switch (off)");
+    check(v.f[0].on && !map_mod.on, "the rows show the TRR set while Classic is on");
+    check(menu_holds_game(), "Customize open: holding (the control phase asks only in a level)");
+    key(K_ENTER);
+    v = view();
+    check(v.master && v.master_changed && !map_mod.on, "Enter on the switch: TRR on, marked, not applied yet");
+    key(K_DOWN);
+    key(K_ENTER);
+    v = view();
+    check(v.sel == 0 && !v.f[0].on && v.f[0].changed, "Down, Enter: Map off, marked");
+    key(K_ENTER);
+    check(view().f[0].on && !view().f[0].changed, "Enter again: back on, the mark gone");
+    key(K_ENTER);
+    key(K_ESC);
+    v = view();
+    check(menu_test_screen() == ui::S_START && v.start_sel == 1, "Esc: done, back on the start screen with TRR chosen");
+    check(menu_test_trr() && !map_mod.on && minimap_mod.on && wheel_mod.on && crosshair_on(), "applied together");
+    check(saved(L"menu/trr", 1) && saved(L"map/default_on", 0) && saved(L"minimap/default_on", 1) &&
+              saved(L"aimmode/crosshair", 1) && saved(L"camera/default_on", 0),
+          "saved: the mode and every feature's start state");
+    check(g_saved.find(L"god/default_on") == g_saved.end(), "cheats are never saved");
+    check(v.features_on == 11, "11 of 14 now");
+    key(K_ENTER);
+    check(menu_test_screen() == ui::S_NONE && menu_test_trr() && !map_mod.on, "Enter: started as TRR");
+
+    printf("4. Customize in a level (Home): Recommended, wrap-around, held game\n");
+    g_in_level = true;
+    g_saved.clear();
+    key(K_OPTIONS);
+    check(menu_test_screen() == ui::S_CUSTOMIZE && menu_holds_game(), "Home: Customize, the game stands still");
+    key(K_UP);
+    check(view().sel == 13, "Up from the TRR switch: the last feature");
+    key(K_DOWN);
+    check(view().sel == -1, "Down from the last: the TRR switch");
+    key(K_R);
+    v = view();
+    check(v.master && v.f[feature(L"Map")].on && !v.f[feature(L"Flare")].on && !v.f[feature(L"Modern Camera")].on,
+          "R: the recommended set (Flare and Modern Camera off)");
+    key(K_CHEATS);
+    check(menu_test_screen() == ui::S_CUSTOMIZE, "F11 does nothing while Customize is open");
+    key(K_OPTIONS);
+    check(menu_test_screen() == ui::S_NONE && map_mod.on && !menu_holds_game(), "Home again: done, closed, Map on");
+    check(saved(L"map/default_on", 1), "and saved");
+
+    printf("5. A switch the wheel changed is what Customize shows (and keeps)\n");
+    g_saved.clear();
+    weapon_mod.on = false;   // the wheel's Fast Swap button
+    key(K_OPTIONS);
+    check(!view().f[feature(L"Fast Weapon Swap")].on, "Fast Weapon Swap shows off");
+    key(K_ESC);
+    check(saved(L"weapon/default_on", 0) && !weapon_mod.on, "closed: kept off, saved");
+
+    printf("6. Cheats (F11)\n");
+    g_saved.clear();
+    g_toggles = 0;
+    key(K_CHEATS);
+    check(menu_test_screen() == ui::S_CHEATS && menu_holds_game() && view().cheat_sel == 0, "F11: Cheats, the game held");
+    key(K_ENTER);
+    check(god_mod.on && g_toggles == 1, "Enter: God Mode on at once");
+    key(K_DOWN, 8);
+    key(K_ENTER);
+    check(g_give_w == 1 && g_give_i == 0, "Down x8, Enter: Give Weapons");
+    key(K_DOWN);
+    key(K_LEFT);
+    check(g_give_i == 0, "Left on a Give row: nothing");
+    key(K_ENTER);
+    check(g_give_i == 1 && menu_test_screen() == ui::S_CHEATS, "Give Items; still open");
+    key(K_DOWN);
+    check(view().cheat_sel == 0, "Down from the last row: the first");
+    key(K_CHEATS);
+    check(menu_test_screen() == ui::S_NONE && god_mod.on && g_saved.empty(), "F11: closed; God Mode stays on, nothing saved");
+    key(K_CHEATS);
+    key(K_OPTIONS);
+    check(menu_test_screen() == ui::S_CUSTOMIZE, "Home from Cheats: Customize");
+    key(K_ESC);
+
+    printf("7. The start screen: Esc keeps what was chosen\n");
+    g_in_level = false;
+    g_saved.clear();
+    menu_test_start();
+    key(K_LEFT);
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_NONE && menu_test_trr() && map_mod.on && g_saved.empty(), "Esc: TRR kept, nothing saved");
+
+    printf("8. The input gate under the menus\n");
+    g_base = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x430000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+    uint8_t* iface = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+    memcpy(g_base + tr1::RVA_IFACE_PTR, &iface, 8);
+    void* fp = reinterpret_cast<void*>(&fake_poll);
+    memcpy(iface + tr1::IFACE_POLL, &fp, 8);
+    input_gate_tick();
+    void* wrapped = nullptr;
+    memcpy(&wrapped, iface + tr1::IFACE_POLL, 8);
+    using Poll = uint32_t(__fastcall*)(void*, int);
+    const Poll poll = reinterpret_cast<Poll>(wrapped);
+    alignas(8) uint8_t blk[64] = {};
+    g_poll_value = 0;
+    poll(blk, 0);
+    menu_test_start();
+    g_poll_value = 0x1000;   // Enter, held
+    check(poll(blk, 0) == 0, "start screen open: the title reads nothing");
+    key(K_ENTER);
+    check(poll(blk, 0) == 0, "closed with Enter still down: the title does not get that Enter");
+    g_poll_value = 0;
+    poll(blk, 0);
+    g_poll_value = 0x1000;
+    check(poll(blk, 0) == 0x1000, "let go, pressed again: it does");
+    g_poll_value = 0;
+    poll(blk, 0);
+
+    printf("9. What is drawn\n");
+    const int W = 1920, H = 1080;
+    std::vector<uint32_t> px(W * H);
+    char dir[MAX_PATH] = "";
+    const bool png = GetEnvironmentVariableA("TRR_MENU_PNG", dir, MAX_PATH) > 0;
+    auto shot = [&](const char* name, const char* bg) {
+        if (!png) return;
+        wchar_t out[MAX_PATH], back[MAX_PATH];
+        swprintf_s(out, L"%hs\\%hs.png", dir, name);
+        swprintf_s(back, L"%hs\\%hs", dir, bg);
+        const bool have_bg = GetFileAttributesW(back) != INVALID_FILE_ATTRIBUTES;
+        const bool ok = ui::save_png_over(px.data(), W, H, have_bg ? back : nullptr, out);
+        printf("    saved %ls: %s\n", out, ok ? "ok" : "FAILED");
+    };
+    menu_test_start();
+    v = view();
+    check(ui::render(v, px.data(), W, H), "start screen painted");
+    check(alpha_at(px, W, 700, 700) > 245 && alpha_at(px, W, 960, 1060) > 220 && alpha_at(px, W, 960, 60) < 40,
+          "cards solid, the bottom dark, the game's logo at the top clear");
+    shot("menu_start", "bg_title.png");
+    auto redraw_ms = [&]() {
+        LARGE_INTEGER f, t0, t1;
+        QueryPerformanceFrequency(&f);
+        const ui::View tv = view();
+        QueryPerformanceCounter(&t0);
+        ui::render(tv, px.data(), W, H);
+        QueryPerformanceCounter(&t1);
+        return (t1.QuadPart - t0.QuadPart) * 1000.0 / f.QuadPart;
+    };
+    printf("    a redraw of the start screen: %.1f ms\n", redraw_ms());
+    key(K_DOWN);
+    v = view();
+    ui::render(v, px.data(), W, H);
+    shot("menu_start_customize", "bg_title.png");
+    key(K_ENTER);
+    key(K_DOWN, 2);
+    key(K_ENTER);   // Minimap off (marked)
+    v = view();
+    check(ui::render(v, px.data(), W, H), "Customize painted");
+    check(alpha_at(px, W, 700, 500) > 225 && alpha_at(px, W, 100, 540) > 100 && alpha_at(px, W, 100, 540) < 250,
+          "the panel solid, the game behind dimmed");
+    shot("menu_customize", "bg_title.png");
+    printf("    a redraw of Customize: %.1f ms\n", redraw_ms());
+    key(K_ENTER);
+    key(K_ESC);
+    key(K_ENTER);
+    g_in_level = true;
+    key(K_OPTIONS);
+    key(K_UP, 3);   // Modern Camera
+    key(K_ENTER);
+    v = view();
+    ui::render(v, px.data(), W, H);
+    shot("menu_customize_level", "bg_level.png");
+    key(K_ENTER);
+    key(K_ESC);
+    key(K_CHEATS);
+    v = view();
+    check(ui::render(v, px.data(), W, H), "Cheats painted");
+    check(alpha_at(px, W, 300, 400) > 225 && alpha_at(px, W, 1600, 800) == 0, "the panel solid, the rest of the game clear");
+    shot("menu_cheats", "bg_level.png");
+    key(K_CHEATS);
+    g_in_level = false;
+    std::vector<uint32_t> small(1280 * 720);
+    menu_test_start();
+    v = view();
+    check(ui::render(v, small.data(), 1280, 720) && (small[400 * 1280 + 470] >> 24) > 245, "a 1280 x 720 window: scaled");
+    std::vector<uint32_t> wide(2560 * 1080);
+    check(ui::render(v, wide.data(), 2560, 1080) && (wide[700 * 2560 + 1020] >> 24) > 245 &&
+              (wide[1060 * 2560 + 10] >> 24) > 200,
+          "a 21:9 window: centred, the veil to the edges");
+    key(K_ESC);
+
+    printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);
+    return g_fail ? 1 : 0;
+}

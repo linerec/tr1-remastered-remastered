@@ -26,11 +26,11 @@
 // Slots ([wheel] slots, clockwise from the top): pistols, shotgun, magnums, uzis, flare (the Flare mod), large_medi,
 // small_medi. Only what she carries is on the wheel (the flare only while the Flare mod is on); the set is taken when
 // the wheel opens and the ring is shared out among those. Letting go in the middle cancels.
-// Outer buttons ([wheel] buttons): one-shot actions and switches that are not in the toggle menu: give all weapons
-// (giveall.cpp), give all items (giveall.cpp), fast weapon swap on / off (weapon.cpp) and the aim crosshair on / off
-// (menu.cpp). They sit outside the ring near its four corners (with 4+ slots in the gaps between two slots, so a flick
-// toward a slot does not end on one) and are reached by pushing the pointer past the ring (kReach); near a slot's
-// middle the slot wins.
+// Outer buttons ([wheel] buttons): quick switches while playing: fast weapon swap on / off (weapon.cpp) and the aim
+// crosshair on / off (menu.cpp); the game options menu (Home) sets how they start. They sit outside the ring near its
+// bottom corners (with 2+ slots in the gaps between two slots, so a flick toward a slot does not end on one) and are
+// reached by pushing the pointer past the ring (kReach); near a slot's middle the slot wins. (Give Weapons / Give
+// Items, cheats, moved to the cheat menu, F11.)
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -81,16 +81,14 @@ const KindDef kKinds[K_COUNT] = {
     {L"flare", L"Flare", L"Flare", -1, 0, 0},
 };
 
-enum Button { B_GIVE_WEAPONS, B_GIVE_ITEMS, B_FAST_SWAP, B_CROSSHAIR, B_COUNT };
+enum Button { B_FAST_SWAP, B_CROSSHAIR, B_COUNT };
 struct ButtonDef {
     const wchar_t* name;    // shown in the middle
     const wchar_t* label;   // on the button
     const wchar_t* about;   // under the name in the middle
-    double want_deg;        // where it should go (the four corners); it snaps to the nearest slot gap
+    double want_deg;        // where it should go (the bottom corners); it snaps to the nearest slot gap
 };
 const ButtonDef kButtons[B_COUNT] = {
-    {L"Give All Weapons", L"Give Weapons", L"All guns + plenty of ammo", 315.0},
-    {L"Give All Items", L"Give Items", L"Medipacks + every item here", 45.0},
     {L"Fast Weapon Swap", L"Fast Swap", L"3x faster draw and holster", 135.0},
     {L"Aim Crosshair", L"Crosshair", L"The aim mode's crosshair", 225.0},
 };
@@ -167,10 +165,7 @@ void warn_once(const char* where) {
     log("wheel: access violation in %s; the wheel is switched off", where);
 }
 
-bool button_usable(int b) {
-    if (b == B_CROSSHAIR) return true;
-    return b == B_FAST_SWAP ? weapon_mod.available : giveall_mod.available;
-}
+bool button_usable(int b) { return b == B_FAST_SWAP ? weapon_mod.available : true; }
 
 // The switches among the outer buttons: their state (ON / OFF), -1 for the one-shot buttons.
 int button_state(int b) {
@@ -233,7 +228,7 @@ int64_t __fastcall control_hook(int ticks, int demo) {
         if (demo == 0 && ticks > 0 && tr1::lara_item()) {
             g_level_ms = GetTickCount64();
             hold = g_open && wheel_mod.on;
-            map_hold = map_holds_game();
+            map_hold = map_holds_game() || menu_holds_game();   // the map, or a TRR menu (menu.cpp)
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         hold = map_hold = false;
@@ -403,9 +398,7 @@ void apply(int target) {
     if (target >= kButtonBase) {
         const int b = target - kButtonBase;
         if (b < 0 || b >= B_COUNT || !button_usable(b)) return;
-        if (b == B_GIVE_WEAPONS) giveall_request(true, false);
-        else if (b == B_GIVE_ITEMS) giveall_request(false, true);
-        else if (b == B_FAST_SWAP) weapon_mod.on = !weapon_mod.on;
+        if (b == B_FAST_SWAP) weapon_mod.on = !weapon_mod.on;
         else crosshair_set(!crosshair_on());
         const int st = button_state(b);
         if (st >= 0) beep_async(st ? 1100 : 700);
@@ -462,7 +455,7 @@ void wheel_pre() {
     }
 }
 
-// The outer buttons for n slots on the wheel: with 4 or more they go into the gaps between two slots, as near as
+// The outer buttons for n slots on the wheel: with 2 or more they go into the gaps between two slots, as near as
 // possible to the corner each should be at; with fewer (too few gaps) they sit at the corners themselves.
 void place_buttons(int n) {
     const double max_half = 20.0 * kPi / 180.0;
@@ -1084,7 +1077,7 @@ void tick() {
     if (pr > 0.14) mix(static_cast<uint64_t>(std::atan2(px, -py) * 90.0 + 1000.0));   // the pointer mark, 2 degree steps
     if (pr > 1.02) mix(static_cast<uint64_t>(pr * 50.0) * 7919);                       // the dot outside the ring
     mix(static_cast<uint64_t>(v.health));
-    mix((v.flare_on ? 1 : 0) + (weapon_mod.on ? 2 : 0) + (weapon_mod.available ? 4 : 0) + (giveall_mod.available ? 8 : 0) +
+    mix((v.flare_on ? 1 : 0) + (weapon_mod.on ? 2 : 0) + (weapon_mod.available ? 4 : 0) +
         (crosshair_on() ? 16 : 0));
     mix(static_cast<uint64_t>(flare_brightness()));
     for (int j = 0; j < g_vn; ++j) {
@@ -1133,6 +1126,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
             return 0;
         case WM_NCHITTEST: return HTTRANSPARENT;
         case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+        case WM_CLOSE: overlay_close_to_game(); return 0;
     }
     return DefWindowProcW(h, m, w, l);
 }
@@ -1222,7 +1216,7 @@ bool wheel_init() {
     log("wheel: hold '%ls' (vk=0x%02X); slots %ls (only those she carries are shown); outer buttons %s; the game stands "
         "still while it is open, rim at %.0f pixels of mouse movement, dead zone %.2f%s, default_on=%d", g_key_name, g_vk,
         list,
-        g_buttons ? "give weapons / give items / fast swap / crosshair" : "off", g_range, g_dead,
+        g_buttons ? "fast swap / crosshair" : "off", g_range, g_dead,
         g_invert_y ? ", y inverted" : "", (int)wheel_mod.on);
     if (cfg_int(L"wheel", L"overlay", 1) && !g_mouse_evt) {
         g_mouse_evt = CreateEventW(nullptr, FALSE, FALSE, nullptr);

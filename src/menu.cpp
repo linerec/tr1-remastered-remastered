@@ -1,38 +1,152 @@
-// Toggle menu: a click-through, always-on-top, non-activating overlay window placed over the
-// game window, plus keyboard handling. Runs on its own thread so it works even while the game
-// is paused. While the menu is open the game thread zeroes Lara's movement input (see
-// menu_suppress_game_input) so the arrow keys navigate the menu instead of moving her.
+// TRR's menus, made to feel part of the game rather than a mod's list (the look is menu_draw.cpp). On a thread of its own
+// (it works on the title screen and while the game is held), through one click-through, never-activated overlay window
+// over the game window, drawn with per-pixel alpha.
+//   * The start screen: once at every start, when the title screen's ring comes up (after the warning and the logo
+//     screens). The game's own TOMB RAIDERS logo stays on top; under it two choices: Classic (the original game, no TRR
+//     feature) or TRR (the features switched on in Customize). Left / Right choose, Enter starts, Down goes to
+//     "Customize TRR features". The choice is kept ([menu] trr) and preselected next time. [menu] show_at_start=0
+//     leaves it out (the kept choice is used).
+//   * Customize ([menu] key, Home, at any time; or from the start screen): the TRR switch (off = Classic) and every
+//     feature with its own switch, grouped, with a description of the selected one. Changes apply together when it
+//     closes (Esc) and are saved for the next start (each feature's default_on, [aimmode] crosshair, [menu] trr).
+//     R puts back the recommended set. The feature switches are the TRR set: in Classic they are kept, not used.
+//   * Cheats ([menu] cheat_key, F11): a panel of its own (crimson): God Mode, Fly Mode, Infinite Oxygen, Fireproof,
+//     Feather Fall, Sure Footing, Double Jump, Infinite Jump switch at once, and Give (all weapons / all items here).
+//     Never saved: all off whenever the game starts.
+// While a menu is open the game reads no input (gate.cpp), and in a level Customize and Cheats hold the game (the wheel's
+// control phase hook, wheel.cpp), as its own menus do.
 //
-// Keys (game window focused): <menu key> open/close, Up/Down select, Enter/Space/Left/Right toggle.
+// Keys (game window focused): Up / Down select (held: repeat), Left / Right / Enter / Space switch or choose, Esc closes
+// (Backspace too); numpad 8 / 2 / 4 / 6 as the arrows.
 //
 // The same thread draws the aim-mode crosshair: a second click-through window, colour-keyed so only the crosshair
 // shows, kept at the centre of the game window while aim_crosshair_wanted() ([aimmode] crosshair, crosshair_size).
+#include <cstring>
 #include <cwchar>
 
 #include "common.h"
 #include "game_tr1.h"
+#include "menu_ui.h"
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
+#pragma comment(lib, "gdi32.lib")
 
 namespace trmod {
 namespace {
 
 constexpr wchar_t kClass[] = L"TrModOverlay";
 
-Mod* g_items[24];
-int g_n = 0;
-int g_sel = 0;
-volatile bool g_open = false;
+// ---------------------------------------------------------------- what is in the menus
 
-UINT g_menu_vk = VK_HOME;
-wchar_t g_key_name[32] = L"Home";
-bool g_beep = true;
+const wchar_t kExplore[] = L"EXPLORATION";
+const wchar_t kCombat[] = L"COMBAT";
+const wchar_t kCamera[] = L"CAMERA & CONTROLS";
+
+struct FeatureDef {
+    const char* mod;           // the mod's name ("*crosshair": the aim crosshair, not a mod)
+    const wchar_t* name;
+    const wchar_t* group;
+    bool recommended;          // in the recommended set (R)
+    const wchar_t* desc;
+    const wchar_t* meta_key[2];
+    const wchar_t* meta_val[2];   // %s: the key from key_section's "key"
+    const wchar_t* key_section;
+    const wchar_t* key_default;
+};
+
+const FeatureDef kFeatures[] = {
+    {"map", L"Map", kExplore, true,
+     L"A map of the places Lara has seen. It fills in as she explores, as far as she can see, and shows nothing else: "
+     L"no items, enemies, secrets or exits. The game waits while it is open.",
+     {L"Key", L"Kept"}, {L"%s  (drag to move, wheel to zoom)", L"per level, in the trr_map folder"}, L"map", L"M"},
+    {"minimap", L"Minimap", kExplore, true,
+     L"The same map, small and round, in a corner while playing. Up is where the camera looks; the N on its rim points "
+     L"north.",
+     {L"Hidden", L"Corner"}, {L"in the inventory, the wheel and menus", L"[minimap] in trr.ini"}, nullptr, nullptr},
+    {"grab", L"Auto Grab", kExplore, true,
+     L"With empty hands she reaches for a ledge by herself when there is one ahead in a jump, climbs up after the grab "
+     L"and climbs walls of two or three blocks she runs into.",
+     {L"Hanging", nullptr}, {L"hold back to stay on the ledge", nullptr}, nullptr, nullptr},
+    {"dash", L"Dash", kExplore, true, L"Hold the dash key while running to sprint.", {L"Key", nullptr},
+     {L"%s (hold while running)", nullptr}, L"dash", L"V"},
+    {"flare", L"Flare", kExplore, false,
+     L"A Tomb Raider III style flare, as light only. The key lights one in her left hand and throws it the next time. "
+     L"It burns for about 30 seconds; up to four thrown flares burn at once.",
+     {L"Key", nullptr}, {L"%s", nullptr}, L"flare", L"F"},
+    {"wheel", L"Weapon Wheel", kCombat, true,
+     L"Hold the wheel key, point at a slot and let go: she takes that gun or uses that medipack, without the ring "
+     L"inventory. The game waits while it is open.",
+     {L"Key", L"Buttons"}, {L"%s", L"Fast Swap, Crosshair"}, L"wheel", L"MButton"},
+    {"weapon", L"Fast Weapon Swap", kCombat, true, L"Draws and holsters her guns three times as fast.",
+     {L"Also", nullptr}, {L"the weapon wheel's Fast Swap button", nullptr}, nullptr, nullptr},
+    {"aim", L"Aim Assist", kCombat, true,
+     L"The game's own lock-on gets a wider cone, a longer range, faster arms and a tighter spread.", {nullptr, nullptr},
+     {nullptr, nullptr}, nullptr, nullptr},
+    {"fair", L"Fair Combat", kCombat, true,
+     L"With free aim, what happens out of view is eased: enemies behind her notice her later, shots from off screen hit "
+     L"less, animals cannot circle to her back. What she looks at stays exactly as the game has it.",
+     {L"Presets", nullptr}, {L"gentle, standard, strict (trr.ini)", nullptr}, nullptr, nullptr},
+    {"hitfx", L"Hit Feedback", kCombat, true,
+     L"A small marker flashes around the crosshair when a shot hits: grey for a hit, white for a kill, amber for the "
+     L"head. A shotgun kill or headshot also jolts the view a little.",
+     {L"Needs", nullptr}, {L"Aim Crosshair", nullptr}, nullptr, nullptr},
+    {"headshot", L"Headshots", kCombat, true,
+     L"A shot on an enemy's head does three times the damage (one and a half for the big ones), with an extra burst of "
+     L"blood. Not for Natla or Lara's double.",
+     {nullptr, nullptr}, {nullptr, nullptr}, nullptr, nullptr},
+    {"camera", L"Modern Camera", kCamera, false,
+     L"A closer camera. Lara stays in the middle while her guns are away and moves over the shoulder when she draws "
+     L"them: then the crosshair decides where she aims.",
+     {L"Needs", nullptr}, {L"Modern controls, Face Forward", nullptr}, nullptr, nullptr},
+    {"*crosshair", L"Aim Crosshair", kCamera, true,
+     L"A crosshair in the middle of the screen in aim mode (the Modern Camera with her guns drawn). She aims where it "
+     L"points.",
+     {L"Also", nullptr}, {L"the weapon wheel's Crosshair button", nullptr}, nullptr, nullptr},
+    {"facing", L"Face Forward", kCamera, true,
+     L"With Modern controls, W+A and W+D run diagonally while her body, aim and camera keep facing forward; her legs turn "
+     L"toward where she runs. With her guns out, S walks backwards.",
+     {L"Needs", nullptr}, {L"Modern controls", nullptr}, nullptr, nullptr},
+};
+
+struct Feat {
+    const FeatureDef* def;
+    Mod* mod;            // null: the crosshair
+    bool custom;         // in the TRR set (saved as default_on)
+    bool draft, draft0;  // Customize: as switched, and as it was when it opened
+    wchar_t meta[2][64];
+};
+Feat g_f[ui::kMaxFeatures];
+int g_nf = 0;
+
+const struct { const char* mod; const wchar_t* name; } kCheats[] = {
+    {"god", L"God Mode"},         {"fly", L"Fly Mode"},       {"air", L"Infinite Oxygen"}, {"fireproof", L"Fireproof"},
+    {"featherfall", L"Feather Fall"}, {"noslide", L"Sure Footing"}, {"jump", L"Double Jump"}, {"infjump", L"Infinite Jump"},
+};
+Mod* g_cheat[8];
+const wchar_t* g_cheat_name[8];
+int g_nc = 0;
+bool g_give = false;   // Give rows (giveall.cpp is there)
+int cheat_rows() { return g_nc + (g_give ? 2 : 0); }
+
+// ---------------------------------------------------------------- state (the menu thread; g_screen read anywhere)
+
+volatile int g_screen = ui::S_NONE;
+volatile ULONGLONG g_alive_ms = 0;   // the menu thread's last tick: a menu that stopped never keeps the game held
+bool g_trr = true;                   // TRR (true) or Classic
+bool g_draft_master = true, g_draft_master0 = true;
+int g_start_sel = 1, g_start_card = 1;
+int g_sel = -1;                      // Customize: -1 the TRR switch, else a feature
+bool g_from_start = false;
+int g_cheat_sel = 0;
+bool g_dirty = true;
+
+UINT g_vk_options = VK_HOME, g_vk_cheats = VK_F11;
+wchar_t g_key_options[32] = L"Home", g_key_cheats[32] = L"F11";
+bool g_show_at_start = true;
+bool g_start_done = false;
+ULONGLONG g_focus_since = 0;
 
 bool g_prev[256];
-HFONT g_font = nullptr;
-int g_font_h = 0;
-bool g_shown = false;
-uint32_t g_last_sig = 0;
 
 // crosshair
 constexpr COLORREF kCrossKey = RGB(255, 0, 255);   // transparent colour of the crosshair window
@@ -46,20 +160,6 @@ int g_marker_drawn = 0;    // hit marker in the last paint (0 none, 1 hit, 2 kil
 HWND g_game_cache = nullptr;
 ULONGLONG g_game_cache_ms = 0;
 volatile double g_aspect = 16.0 / 9.0;   // width / height of the game window's client area (game_aspect())
-
-bool edge(int vk) {
-    bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
-    bool e = down && !g_prev[vk & 0xFF];
-    g_prev[vk & 0xFF] = down;
-    return e;
-}
-
-void toggle(Mod* m) {
-    m->on = !m->on;
-    log("mod '%s' %s", m->name, m->on ? "ON" : "OFF");
-    if (m->on_toggle) m->on_toggle(m->on);
-    if (g_beep) beep_async(m->on ? 1100 : 700);
-}
 
 struct FindCtx { DWORD pid; HWND best; long long best_area; };
 
@@ -175,7 +275,8 @@ void aspect_tick() {
 
 void cross_tick() {
     if (!g_cross) return;
-    bool want = g_cross_cfg && aim_crosshair_wanted() && game_focused() && !wheel_is_open() && !map_is_open();
+    bool want = g_cross_cfg && aim_crosshair_wanted() && game_focused() && !wheel_is_open() && !map_is_open() &&
+                g_screen == ui::S_NONE;
     RECT r{};
     if (want) {
         HWND game = game_window_cached();
@@ -209,151 +310,456 @@ void cross_tick() {
     }
 }
 
-void ensure_font(int fh) {
-    if (g_font && g_font_h == fh) return;
-    if (g_font) DeleteObject(g_font);
-    g_font = CreateFontW(-fh, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                         CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
-    g_font_h = fh;
-}
 
-// One code path for measuring (draw=false) and painting (draw=true).
-void render(HDC dc, bool draw, int width, int* out_w, int* out_h) {
-    const int pad = g_font_h / 2;
-    const int lh = g_font_h * 14 / 10;
-    int y = pad, maxw = 0;
-    auto tw = [&](const wchar_t* s) {
-        SIZE sz;
-        GetTextExtentPoint32W(dc, s, static_cast<int>(wcslen(s)), &sz);
-        return static_cast<int>(sz.cx);
-    };
-    auto out = [&](int x, const wchar_t* s, COLORREF col) {
-        SetTextColor(dc, col);
-        TextOutW(dc, x, y, s, static_cast<int>(wcslen(s)));
-    };
+// ---------------------------------------------------------------- applying and saving
 
-    const wchar_t* title = L"TRR  v" TRMOD_VERSION_W;
-    if (draw) out(pad, title, RGB(255, 215, 120));
-    maxw = pad * 2 + tw(title);
-    y += lh + pad / 2;
+bool effective(const Feat& f) { return f.mod ? f.mod->on : g_cross_cfg; }
 
-    for (int i = 0; i < g_n; ++i) {
-        const Mod* m = g_items[i];
-        const bool sel = (i == g_sel);
-        // Numeric code point on purpose: avoids depending on the source file's encoding.
-        static const wchar_t kArrow[] = {0x25B6, L' ', 0};
-        const wchar_t* prefix = sel ? kArrow : L"";
-        const wchar_t* tag = m->on ? L"[ON]  " : L"[OFF] ";
-        wchar_t label[96];
-        MultiByteToWideChar(CP_UTF8, 0, m->label, -1, label, 96);
-        const int w_prefix = tw(kArrow), w_tag = tw(L"[OFF] ");  // fixed widths keep the columns aligned
-        maxw = max(maxw, pad * 2 + w_prefix + w_tag + tw(label));
-        if (draw) {
-            if (sel) {
-                RECT row{pad / 2, y - pad / 6, width - pad / 2, y + lh - pad / 6};
-                HBRUSH hb = CreateSolidBrush(RGB(54, 58, 90));
-                FillRect(dc, &row, hb);
-                DeleteObject(hb);
-            }
-            out(pad, prefix, RGB(255, 255, 255));
-            out(pad + w_prefix, tag, m->on ? RGB(120, 235, 130) : RGB(150, 150, 150));
-            out(pad + w_prefix + w_tag, label, RGB(240, 240, 240));
-        }
-        y += lh;
+void set_on(Feat& f, bool on) {
+    if (f.mod) {
+        if (f.mod->on == on) return;
+        f.mod->on = on;
+        if (f.mod->on_toggle) f.mod->on_toggle(on);
+        log("mod '%s' %s", f.mod->name, on ? "ON" : "OFF");
+    } else if (g_cross_cfg != on) {
+        crosshair_set(on);
     }
-
-    wchar_t foot[96];
-    swprintf_s(foot, L"8/2 select  4/6 toggle  %s close", g_key_name);
-    y += pad / 3;
-    if (draw) out(pad, foot, RGB(150, 150, 165));
-    maxw = max(maxw, pad * 2 + tw(foot));
-    y += lh;
-
-    if (out_w) *out_w = maxw;
-    if (out_h) *out_h = y + pad / 2;
 }
 
-void paint(HWND h) {
-    PAINTSTRUCT ps;
-    HDC dc = BeginPaint(h, &ps);
-    RECT rc;
-    GetClientRect(h, &rc);
-    HBRUSH bg = CreateSolidBrush(RGB(18, 18, 24));
-    FillRect(dc, &rc, bg);
-    DeleteObject(bg);
-    HBRUSH border = CreateSolidBrush(RGB(200, 160, 60));
-    FrameRect(dc, &rc, border);
-    DeleteObject(border);
-    HGDIOBJ old = SelectObject(dc, g_font);
-    SetBkMode(dc, TRANSPARENT);
-    render(dc, true, rc.right, nullptr, nullptr);
-    SelectObject(dc, old);
-    EndPaint(h, &ps);
+// Every feature as the mode says: TRR = the TRR set, Classic = all off.
+void apply_mode() {
+    for (int i = 0; i < g_nf; ++i) set_on(g_f[i], g_trr && g_f[i].custom);
 }
 
-void tick(HWND h) {
-    // Navigation: 8/2 = up/down, 4/6 = toggle (numpad or top-row digits; Enter/Space also toggle).
-    // '|' not '||' so every key's edge state is updated each tick.
-    const bool k_menu = edge(g_menu_vk);
-    const bool up = edge(VK_NUMPAD8) | edge('8');
-    const bool down = edge(VK_NUMPAD2) | edge('2');
-    const bool left = edge(VK_NUMPAD4) | edge('4');
-    const bool right = edge(VK_NUMPAD6) | edge('6');
-    const bool enter = edge(VK_RETURN);
-    const bool space = edge(VK_SPACE);
+int features_on() {
+    int n = 0;
+    for (int i = 0; i < g_nf; ++i) n += g_f[i].custom ? 1 : 0;
+    return n;
+}
+
+void save_mode() { cfg_set_int(L"menu", L"trr", g_trr ? 1 : 0); }
+
+void save_features() {
+    for (int i = 0; i < g_nf; ++i) {
+        const Feat& f = g_f[i];
+        if (!f.mod) {
+            cfg_set_int(L"aimmode", L"crosshair", f.custom ? 1 : 0);
+            continue;
+        }
+        wchar_t sec[32];
+        MultiByteToWideChar(CP_UTF8, 0, f.mod->name, -1, sec, 32);
+        cfg_set_int(sec, L"default_on", f.custom ? 1 : 0);
+    }
+}
+
+// The menus' contents from the available mods: the features in kFeatures order (their TRR set as the mods started:
+// default_on), the cheats (switched off whatever trr.ini says).
+void build(Mod* const* mods, int count) {
+    auto find = [&](const char* name) -> Mod* {
+        for (int i = 0; i < count; ++i)
+            if (mods[i]->available && strcmp(mods[i]->name, name) == 0) return mods[i];
+        return nullptr;
+    };
+    g_nf = 0;
+    for (const FeatureDef& d : kFeatures) {
+        if (g_nf >= ui::kMaxFeatures) break;
+        Feat f{};
+        f.def = &d;
+        if (strcmp(d.mod, "*crosshair") == 0) {
+            f.custom = g_cross_cfg;
+        } else {
+            f.mod = find(d.mod);
+            if (!f.mod) continue;
+            f.custom = f.mod->on;
+        }
+        wchar_t key[32] = L"";
+        if (d.key_section) cfg_str(d.key_section, L"key", d.key_default, key, 32);
+        for (int k = 0; k < 2; ++k)
+            if (d.meta_val[k]) swprintf_s(f.meta[k], d.meta_val[k], key);
+        g_f[g_nf++] = f;
+    }
+    g_nc = 0;
+    for (const auto& c : kCheats) {
+        Mod* m = find(c.mod);
+        if (!m || g_nc >= 8) continue;
+        if (m->on) {
+            m->on = false;
+            if (m->on_toggle) m->on_toggle(false);
+        }
+        g_cheat[g_nc] = m;
+        g_cheat_name[g_nc] = c.name;
+        ++g_nc;
+    }
+    g_give = find("giveall") != nullptr;
+}
+
+// ---------------------------------------------------------------- the screens
+
+void open_screen(ui::Screen s, const char* why) {
+    const bool was = g_screen != ui::S_NONE;
+    g_screen = s;
+    g_alive_ms = GetTickCount64();
+    g_dirty = true;
+    input_gate_set(GATE_MENU, true);
+    static const char* const names[] = {"", "start screen", "Customize", "Cheats"};
+    log("menu: %s %s (%s)", names[s], was ? "shown" : "opened", why);
+}
+
+void close_menu(const char* why) {
+    const int s = g_screen;
+    g_screen = ui::S_NONE;
+    g_dirty = true;
+    input_gate_set(GATE_MENU, false);
+    static const char* const names[] = {"", "start screen", "Customize", "Cheats"};
+    if (s != ui::S_NONE) log("menu: %s closed (%s)", names[s], why);
+}
+
+void open_start(const char* why) {
+    g_start_sel = g_start_card = g_trr ? 1 : 0;
+    open_screen(ui::S_START, why);
+}
+
+void open_customize(bool from_start, const char* why) {
+    g_draft_master = g_draft_master0 = g_trr;
+    for (int i = 0; i < g_nf; ++i) {
+        Feat& f = g_f[i];
+        f.draft = f.draft0 = g_trr ? effective(f) : f.custom;   // with TRR on, as it is now (the wheel's buttons too)
+    }
+    g_sel = -1;
+    g_from_start = from_start;
+    open_screen(ui::S_CUSTOMIZE, why);
+}
+
+void open_cheats(const char* why) {
+    g_cheat_sel = 0;
+    open_screen(ui::S_CHEATS, why);
+}
+
+void customize_done() {
+    g_trr = g_draft_master;
+    int changed = g_draft_master != g_draft_master0 ? 1 : 0;
+    for (int i = 0; i < g_nf; ++i) {
+        changed += g_f[i].draft != g_f[i].draft0 ? 1 : 0;
+        g_f[i].custom = g_f[i].draft;
+    }
+    apply_mode();
+    save_mode();
+    save_features();
+    log("menu: Customize done: %s, %d of %d features in the TRR set, %d change(s), saved to trr.ini",
+        g_trr ? "TRR" : "Classic", features_on(), g_nf, changed);
+    if (g_from_start) open_start("back from Customize");
+    else close_menu("done");
+}
+
+void start_choose(bool trr) {
+    const bool changed = trr != g_trr;
+    g_trr = trr;
+    apply_mode();
+    if (changed) save_mode();
+    log("menu: started as %s%s", trr ? "TRR" : "Classic", changed ? " (saved)" : "");
+    close_menu(trr ? "TRR" : "Classic");
+}
+
+void cheat_activate(bool sideways) {
+    if (g_cheat_sel < g_nc) {
+        Mod* m = g_cheat[g_cheat_sel];
+        m->on = !m->on;
+        if (m->on_toggle) m->on_toggle(m->on);
+        log("mod '%s' %s", m->name, m->on ? "ON" : "OFF");
+    } else if (!sideways) {
+        const bool weapons = g_cheat_sel == g_nc;
+        giveall_request(weapons, !weapons);
+        log("menu: Give %s", weapons ? "Weapons" : "Items");
+    }
+}
+
+enum Key { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_ESC, K_R, K_OPTIONS, K_CHEATS };
+
+void handle(Key k) {
+    g_dirty = true;
+    switch (g_screen) {
+        case ui::S_NONE:
+            if (k == K_OPTIONS && g_nf > 0) open_customize(false, "key");
+            else if (k == K_CHEATS && cheat_rows() > 0) open_cheats("key");
+            break;
+        case ui::S_START:
+            if ((k == K_LEFT || k == K_RIGHT) && g_start_sel < 2) g_start_sel = g_start_card = k == K_LEFT ? 0 : 1;
+            else if (k == K_DOWN && g_start_sel < 2) g_start_sel = 2;
+            else if (k == K_UP && g_start_sel == 2) g_start_sel = g_start_card;
+            else if (k == K_ENTER) {
+                if (g_start_sel < 2) start_choose(g_start_sel == 1);
+                else if (g_nf > 0) open_customize(true, "start screen");
+            } else if (k == K_OPTIONS && g_nf > 0) open_customize(true, "key");
+            else if (k == K_ESC) close_menu(g_trr ? "kept TRR" : "kept Classic");
+            break;
+        case ui::S_CUSTOMIZE:
+            if (k == K_UP) g_sel = g_sel <= -1 ? g_nf - 1 : g_sel - 1;
+            else if (k == K_DOWN) g_sel = g_sel >= g_nf - 1 ? -1 : g_sel + 1;
+            else if (k == K_LEFT || k == K_RIGHT || k == K_ENTER) {
+                if (g_sel < 0) g_draft_master = !g_draft_master;
+                else g_f[g_sel].draft = !g_f[g_sel].draft;
+            } else if (k == K_R) {
+                g_draft_master = true;
+                for (int i = 0; i < g_nf; ++i) g_f[i].draft = g_f[i].def->recommended;
+            } else if (k == K_ESC || k == K_OPTIONS) {
+                customize_done();
+            }
+            break;
+        case ui::S_CHEATS: {
+            const int n = cheat_rows();
+            if (k == K_UP) g_cheat_sel = (g_cheat_sel + n - 1) % n;
+            else if (k == K_DOWN) g_cheat_sel = (g_cheat_sel + 1) % n;
+            else if (k == K_ENTER) cheat_activate(false);
+            else if (k == K_LEFT || k == K_RIGHT) cheat_activate(true);
+            else if (k == K_ESC || k == K_CHEATS) close_menu("closed");
+            else if (k == K_OPTIONS && g_nf > 0) open_customize(false, "key");
+            break;
+        }
+    }
+}
+
+void build_view(ui::View& v) {
+    v.screen = static_cast<ui::Screen>(g_screen);
+    v.in_level = game_in_level();
+    v.start_sel = g_start_sel;
+    v.features_on = features_on();
+    v.features_total = g_nf;
+    const bool cust = g_screen == ui::S_CUSTOMIZE;
+    v.master = cust ? g_draft_master : g_trr;
+    v.master_changed = cust && g_draft_master != g_draft_master0;
+    v.sel = g_sel;
+    v.n = g_nf;
+    for (int i = 0; i < g_nf; ++i) {
+        const Feat& f = g_f[i];
+        ui::Feature& o = v.f[i];
+        o.name = f.def->name;
+        o.group = f.def->group;
+        o.desc = f.def->desc;
+        for (int k = 0; k < 2; ++k) {
+            o.meta_key[k] = f.def->meta_key[k];
+            wcscpy_s(o.meta_val[k], f.meta[k]);
+        }
+        o.on = cust ? f.draft : f.custom;
+        o.changed = cust && f.draft != f.draft0;
+    }
+    v.cheat_n = 0;
+    for (int i = 0; i < g_nc; ++i) v.c[v.cheat_n++] = ui::Cheat{g_cheat_name[i], g_cheat[i]->on, false};
+    if (g_give) {
+        v.c[v.cheat_n++] = ui::Cheat{L"All weapons and ammo", false, true};
+        v.c[v.cheat_n++] = ui::Cheat{L"All items in this level", false, true};
+    }
+    v.cheat_sel = g_cheat_sel;
+    v.cheat_key = g_key_cheats;
+}
+
+// Reads the mode and builds the menus (also for the offline test, which starts no thread).
+void setup(Mod* const* mods, int count) {
+    build(mods, count);
+    g_trr = cfg_int(L"menu", L"trr", 1) != 0;
+    apply_mode();
+}
+
+// ---------------------------------------------------------------- keys
+
+// A press since the last tick: down now and not before, or pressed and let go in between (bit 0: a drawing that took
+// longer than a short tap must not lose it).
+bool edge(int vk) {
+    const SHORT s = GetAsyncKeyState(vk);
+    const bool down = (s & 0x8000) != 0;
+    const bool e = (down && !g_prev[vk & 0xFF]) || (!down && (s & 1));
+    g_prev[vk & 0xFF] = down;
+    return e;
+}
+
+// A press, and while held: again after 380 ms, then every 85 ms (Up / Down through a list).
+struct Repeat { ULONGLONG since = 0, last = 0; };
+bool repeat(bool down, bool pressed, Repeat& r, ULONGLONG now) {
+    if (pressed) {
+        r.since = r.last = now;
+        return true;
+    }
+    if (!down) {
+        r.since = 0;
+        return false;
+    }
+    if (r.since && now - r.since >= 380 && now - r.last >= 85) {
+        r.last = now;
+        return true;
+    }
+    return false;
+}
+
+// ---------------------------------------------------------------- the overlay window
+
+HWND g_wnd = nullptr;
+HDC g_mem = nullptr;
+HBITMAP g_bmp = nullptr;
+void* g_bits = nullptr;
+int g_bw = 0, g_bh = 0;
+int g_alpha = 0;
+bool g_visible = false;
+RECT g_wrect = {};
+
+bool ensure_surface(int w, int h) {
+    if (g_bmp && w == g_bw && h == g_bh) return true;
+    if (!g_mem) g_mem = CreateCompatibleDC(nullptr);
+    if (g_bmp) DeleteObject(g_bmp);
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;   // top-down
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    g_bits = nullptr;
+    g_bmp = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &g_bits, nullptr, 0);
+    if (!g_bmp || !g_bits) {
+        g_bmp = nullptr;
+        g_bw = g_bh = 0;
+        return false;
+    }
+    SelectObject(g_mem, g_bmp);
+    g_bw = w;
+    g_bh = h;
+    return true;
+}
+
+void present(bool content) {
+    BLENDFUNCTION bf{AC_SRC_OVER, 0, static_cast<BYTE>(g_alpha), AC_SRC_ALPHA};
+    if (content) {
+        POINT pos{g_wrect.left, g_wrect.top};
+        SIZE sz{g_bw, g_bh};
+        POINT src{0, 0};
+        HDC scr = GetDC(nullptr);
+        UpdateLayeredWindow(g_wnd, scr, &pos, &sz, g_mem, &src, 0, &bf, ULW_ALPHA);
+        ReleaseDC(nullptr, scr);
+    } else {
+        UpdateLayeredWindow(g_wnd, nullptr, nullptr, nullptr, nullptr, nullptr, 0, &bf, ULW_ALPHA);
+    }
+}
+
+void draw_tick(bool focused) {
+    HWND game = focused && g_screen != ui::S_NONE ? game_window_cached() : nullptr;
+    if (game) {
+        RECT cr;
+        GetClientRect(game, &cr);
+        POINT o{0, 0};
+        ClientToScreen(game, &o);
+        const RECT r{o.x, o.y, o.x + cr.right, o.y + cr.bottom};
+        const bool moved = !EqualRect(&r, &g_wrect);
+        if ((g_dirty || moved || !g_visible) && cr.right > 0 && cr.bottom > 0 && ensure_surface(cr.right, cr.bottom)) {
+            g_wrect = r;
+            ui::View v;
+            build_view(v);
+            static int timed = 0;
+            LARGE_INTEGER f, t0, t1;
+            QueryPerformanceFrequency(&f);
+            QueryPerformanceCounter(&t0);
+            const bool drawn = ui::render(v, g_bits, g_bw, g_bh);
+            QueryPerformanceCounter(&t1);
+            if (timed < 4) {   // the first few, for the log
+                ++timed;
+                log("menu: screen %d drawn at %dx%d in %.1f ms%s", static_cast<int>(v.screen), g_bw, g_bh,
+                    (t1.QuadPart - t0.QuadPart) * 1000.0 / f.QuadPart, drawn ? "" : " (GDI+ failed)");
+            }
+            if (drawn) {
+                present(true);
+                if (!g_visible) {
+                    SetWindowPos(g_wnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                    g_visible = true;
+                }
+            }
+            g_dirty = false;
+        }
+        if (g_visible && g_alpha < 255) {   // fade in
+            g_alpha = g_alpha + 46 > 255 ? 255 : g_alpha + 46;
+            present(false);
+        }
+    } else if (g_visible) {   // fade out from the last picture
+        g_alpha -= 52;
+        if (g_alpha <= 0) {
+            g_alpha = 0;
+            ShowWindow(g_wnd, SW_HIDE);
+            g_visible = false;
+        } else {
+            present(false);
+        }
+    }
+}
+
+Repeat g_rep_up, g_rep_down;
+
+void tick() {
+    const ULONGLONG now = GetTickCount64();
+    g_alive_ms = now;
+    input_gate_tick();
+    {   // which game loop reads input (the first changes only, for the log; game_tr1.h names the callers)
+        static uint32_t last = 0;
+        static int lines = 0;
+        const uint32_t c = game_poll_caller();
+        if (c != last && lines < 24) {
+            ++lines;
+            log("gate: the game reads input from +0x%X%s", c, game_in_level() ? " (a level)" : "");
+        }
+        last = c;
+    }
+    // '|' not '||': every key's edge state is updated each tick.
+    const bool k_opt = edge(static_cast<int>(g_vk_options));
+    const bool k_cheat = edge(static_cast<int>(g_vk_cheats));
+    const bool up_p = edge(VK_UP) | edge(VK_NUMPAD8), down_p = edge(VK_DOWN) | edge(VK_NUMPAD2);
+    const bool up_d = (GetAsyncKeyState(VK_UP) & 0x8000) || (GetAsyncKeyState(VK_NUMPAD8) & 0x8000);
+    const bool down_d = (GetAsyncKeyState(VK_DOWN) & 0x8000) || (GetAsyncKeyState(VK_NUMPAD2) & 0x8000);
+    const bool left = edge(VK_LEFT) | edge(VK_NUMPAD4), right = edge(VK_RIGHT) | edge(VK_NUMPAD6);
+    const bool enter = edge(VK_RETURN) | edge(VK_SPACE);
+    const bool esc = edge(VK_ESCAPE) | edge(VK_BACK);
+    const bool r = edge('R');
+    const bool up = repeat(up_d, up_p, g_rep_up, now), down = repeat(down_d, down_p, g_rep_down, now);
     const bool focused = game_focused();
 
     if (focused) {
-        if (k_menu) {
-            g_open = !g_open;
-            log("menu %s", g_open ? "opened" : "closed");
+        if (k_opt) handle(K_OPTIONS);
+        else if (k_cheat) handle(K_CHEATS);
+        else if (g_screen != ui::S_NONE) {
+            if (up) handle(K_UP);
+            if (down) handle(K_DOWN);
+            if (left) handle(K_LEFT);
+            if (right) handle(K_RIGHT);
+            if (enter) handle(K_ENTER);
+            else if (esc) handle(K_ESC);
+            if (r) handle(K_R);
         }
-        if (g_open && g_n > 0) {
-            if (up) g_sel = (g_sel + g_n - 1) % g_n;
-            if (down) g_sel = (g_sel + 1) % g_n;
-            if (enter || space || left || right) toggle(g_items[g_sel]);
+        // The start screen: once, when TR1's title ring reads input (not the warning or the logo screens before it; the
+        // ring is the title's before a level was played), after the game window has been in front a moment.
+        if (!g_start_done) {
+            const bool level = game_in_level() && !demo_running();
+            if (!g_show_at_start || g_nf == 0 || level) {
+                g_start_done = true;
+            } else {
+                if (!g_focus_since) g_focus_since = now;
+                const bool title = game_polling(500) && game_poll_caller() == tr1::RVA_RING_POLL_RET;
+                if (now - g_focus_since >= 800 && title && g_screen == ui::S_NONE && !wheel_is_open() && !map_is_open()) {
+                    g_start_done = true;
+                    open_start("game start");
+                }
+            }
         }
+    } else {
+        g_focus_since = 0;
     }
-
-    if (g_open && focused) {
-        HWND game = find_game_window();
-        if (!game) return;
-        RECT cr;
-        GetClientRect(game, &cr);
-        POINT origin{0, 0};
-        ClientToScreen(game, &origin);
-        int fh = (cr.bottom - cr.top) / 38;
-        fh = fh < 16 ? 16 : (fh > 40 ? 40 : fh);
-        ensure_font(fh);
-
-        uint32_t sig = static_cast<uint32_t>(g_sel) * 2654435761u ^ static_cast<uint32_t>(origin.x * 31 + origin.y) ^
-                       static_cast<uint32_t>(fh << 20);
-        for (int i = 0; i < g_n; ++i) sig = sig * 31u + (g_items[i]->on ? 7u : 3u);
-        if (g_shown && sig == g_last_sig) return;
-        g_last_sig = sig;
-
-        HDC dc = GetDC(h);
-        HGDIOBJ old = SelectObject(dc, g_font);
-        int w = 0, hh = 0;
-        render(dc, false, 0, &w, &hh);
-        SelectObject(dc, old);
-        ReleaseDC(h, dc);
-        SetWindowPos(h, HWND_TOPMOST, origin.x + fh, origin.y + fh, w, hh, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        InvalidateRect(h, nullptr, FALSE);
-        g_shown = true;
-    } else if (g_shown) {
-        ShowWindow(h, SW_HIDE);
-        g_shown = false;
-    }
+    draw_tick(focused);
 }
 
 LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
-        case WM_TIMER: tick(h); cross_tick(); aspect_tick(); return 0;
-        case WM_PAINT: if (h == g_cross) cross_paint(h); else paint(h); return 0;
+        case WM_TIMER: tick(); cross_tick(); aspect_tick(); return 0;
+        case WM_PAINT:
+            if (h == g_cross) cross_paint(h);
+            else ValidateRect(h, nullptr);
+            return 0;
         case WM_ERASEBKGND: return 1;
         case WM_NCHITTEST: return HTTRANSPARENT;
         case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+        case WM_CLOSE: overlay_close_to_game(); return 0;
     }
     return DefWindowProcW(h, m, w, l);
 }
@@ -365,15 +771,14 @@ DWORD WINAPI overlay_thread(LPVOID) {
     wc.hInstance = hi;
     wc.lpszClassName = kClass;
     if (!RegisterClassW(&wc)) { log("menu: RegisterClass failed (%lu)", GetLastError()); return 1; }
-    HWND h = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-                             kClass, L"TrMod", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, hi, nullptr);
-    if (!h) { log("menu: CreateWindow failed (%lu)", GetLastError()); return 1; }
-    SetLayeredWindowAttributes(h, 0, 232, LWA_ALPHA);
+    g_wnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+                            kClass, L"TRR", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, hi, nullptr);
+    if (!g_wnd) { log("menu: CreateWindow failed (%lu)", GetLastError()); return 1; }
     g_cross = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
                               kClass, L"TrModCrosshair", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, hi, nullptr);
     if (g_cross) SetLayeredWindowAttributes(g_cross, kCrossKey, 0, LWA_COLORKEY);
     else log("menu: crosshair window failed (%lu)", GetLastError());
-    SetTimer(h, 1, 15, nullptr);
+    SetTimer(g_wnd, 1, 15, nullptr);
     log("menu: overlay thread running");
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
@@ -386,14 +791,7 @@ DWORD WINAPI overlay_thread(LPVOID) {
 }  // namespace
 
 void menu_start(Mod* const* mods, int count) {
-    g_n = 0;
-    for (int i = 0; i < count && g_n < 24; ++i)
-        if (mods[i]->available && mods[i]->label) g_items[g_n++] = mods[i];   // label nullptr: no menu entry
-    if (g_n == 0) { log("menu: no mods available, not starting"); return; }
-    cfg_str(L"menu", L"key", L"Home", g_key_name, 32);
-    g_menu_vk = cfg_vk(L"menu", L"key", L"Home");
-    g_beep = cfg_int(L"menu", L"beep", 1) != 0;
-    g_cross_cfg = cfg_int(L"aimmode", L"crosshair", 1) != 0;
+    g_cross_cfg = cfg_int(L"aimmode", L"crosshair", 1) != 0;   // before setup: the crosshair is one of the features
     g_cross_size = cfg_int(L"aimmode", L"crosshair_size", 24);
     if (g_cross_size < 8) g_cross_size = 8;
     if (g_cross_size > 120) g_cross_size = 120;
@@ -404,12 +802,33 @@ void menu_start(Mod* const* mods, int count) {
     g_col_kill = parse_color(col, g_col_kill);
     cfg_str(L"hitfx", L"marker_head", L"FFBE00", col, 16);
     g_col_head = parse_color(col, g_col_head);
-    log("menu: %d item(s), key '%ls' (vk=0x%02X), beep=%d", g_n, g_key_name, g_menu_vk, (int)g_beep);
+    setup(mods, count);
+    cfg_str(L"menu", L"key", L"Home", g_key_options, 32);
+    g_vk_options = cfg_vk(L"menu", L"key", L"Home");
+    cfg_str(L"menu", L"cheat_key", L"F11", g_key_cheats, 32);
+    g_vk_cheats = cfg_vk(L"menu", L"cheat_key", L"F11");
+    if (g_vk_options == g_vk_cheats) {   // e.g. key=F11 from before the cheats had a menu of their own
+        const bool home = g_vk_cheats == VK_HOME;
+        g_vk_options = home ? VK_END : VK_HOME;
+        wcscpy_s(g_key_options, home ? L"End" : L"Home");
+        log("menu: key and cheat_key are the same key; the cheats keep it, Customize moves to %ls", g_key_options);
+    }
+    g_show_at_start = cfg_int(L"menu", L"show_at_start", 1) != 0;
+    pause_hooks_install();   // Customize and Cheats hold the game in a level, even with the wheel and the map off
+    log("menu: %s (%d of %d features in the TRR set); Customize on '%ls', Cheats on '%ls' (%d, all off)%s",
+        g_trr ? "TRR" : "Classic", features_on(), g_nf, g_key_options, g_key_cheats, cheat_rows(),
+        g_show_at_start ? "; start screen on the title" : "");
     HANDLE t = CreateThread(nullptr, 0, overlay_thread, nullptr, 0, nullptr);
     if (t) CloseHandle(t);
 }
 
-bool menu_is_open() { return g_open; }
+bool menu_is_open() { return g_screen != ui::S_NONE; }
+
+// Customize or Cheats is open (and the menu thread still answers): the game stands still meanwhile. Any thread.
+bool menu_holds_game() {
+    const int s = g_screen;
+    return (s == ui::S_CUSTOMIZE || s == ui::S_CHEATS) && GetTickCount64() - g_alive_ms < 1500;
+}
 
 HWND game_window() { return find_game_window(); }
 
@@ -423,16 +842,25 @@ void crosshair_set(bool on) {
 double game_aspect() { return g_aspect; }
 
 void menu_suppress_game_input() {
-    if (!g_open) return;
+    if (g_screen == ui::S_NONE) return;
     __try {
         *reinterpret_cast<uint32_t*>(g_base + tr1::RVA_INPUT_FLAGS) = 0;
         auto* axes = reinterpret_cast<int16_t*>(g_base + tr1::RVA_INPUT_AXES);
         axes[0] = 0;
         axes[1] = 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        g_open = false;
+        g_screen = ui::S_NONE;
+        input_gate_set(GATE_MENU, false);
         log("menu: access violation while suppressing input; closing menu");
     }
 }
+
+// For the offline test (no thread, no window): build, press keys, look at what would be drawn.
+void menu_test_setup(Mod* const* mods, int count) { setup(mods, count); }
+void menu_test_key(int k) { handle(static_cast<Key>(k)); }
+void menu_test_start() { open_start("test"); }
+int menu_test_screen() { return g_screen; }
+bool menu_test_trr() { return g_trr; }
+void menu_test_view(ui::View* v) { build_view(*v); }
 
 }  // namespace trmod

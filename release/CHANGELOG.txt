@@ -1,5 +1,30 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+2.4.0-beta
+- TRR now starts the way an expansion would: on Tomb Raider I's title screen, under the game's own logo, it asks
+  how you want to play: Classic (the original game, no TRR feature) or TRR (your set). Left / Right choose, Enter
+  starts; the choice is kept ([menu] trr) and comes up chosen next time. Down: Customize. [menu] show_at_start=0
+  leaves the start screen out. It waits for the title screen itself (not the warning or the logo screens before).
+- Customize (Home, at any time; or from the start screen) replaces the toggle menu: the TRR switch (off = Classic)
+  and every feature with its own switch, in three groups (Exploration, Combat, Camera & Controls), with a
+  description of the selected one. Changes apply together when it closes (Esc) and are saved for the next start
+  (each feature's default_on, [aimmode] crosshair, [menu] trr); R puts back the recommended set. In a level the
+  game waits while it is open.
+- Cheats (F11, [menu] cheat_key) have a panel of their own: God Mode, Fly Mode, Infinite Oxygen, Fireproof, Feather
+  Fall, Sure Footing, Double Jump, Infinite Jump switch at once and are never saved: all are off whenever the game
+  starts (their default_on is no longer read). Give all weapons / Give all items moved here from the weapon wheel.
+  The game waits while it is open.
+- A new look for the menus: dark glass, gold lines and Palatino headings in the title screen's colours (the cheat
+  panel is crimson), drawn smooth with transparency, scaled to the game window, fading in and out.
+- The weapon wheel keeps two outer buttons: Fast Swap (bottom right) and Crosshair (bottom left).
+- While a TRR menu or the map is open the game reads no input at all, on the title screen, in the ring inventory and
+  in a level: the arrows, Enter and Esc work only the menu, and keys still down when it closes are ignored until let
+  go (before, the menu's keys also moved the title ring and the inventory).
+- [menu] key and cheat_key set to the same key (e.g. key=F11 from an older trr.ini): the cheats keep it and
+  Customize moves to Home. [menu] beep is gone (the menus are silent).
+- A close request sent to one of TRR's windows (menu, map, minimap, wheel), as some tools do when they close "the
+  program's main window", now closes the game; before, that TRR window vanished and the game stayed open.
+
 2.3.0-beta
 - Map (new, on by default; menu entry "Map (M)"): press M for a map of the places Lara has seen. It fills in as she
   goes, a few blocks around her ([map] reveal, 3), stopped by walls, floors above her eyes and low ceilings, so

@@ -704,6 +704,7 @@ void tick() {
     // auto-repeat reaches Windows once the hook is out).
     g_key_prev = by_key ? true : down;
     if (g_open != was && g_input_evt) SetEvent(g_input_evt);
+    input_gate_set(GATE_MAP, g_open);   // the game reads no input while the map is open (gate.cpp)
     if (g_open) tick_big(now);
     else hide(g_big);
     tick_mini(now);
@@ -724,6 +725,7 @@ LRESULT CALLBACK wndproc(HWND hw, UINT m, WPARAM w, LPARAM l) {
             return 0;
         case WM_NCHITTEST: return HTTRANSPARENT;
         case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+        case WM_CLOSE: overlay_close_to_game(); return 0;
     }
     return DefWindowProcW(hw, m, w, l);
 }
@@ -947,6 +949,7 @@ bool map_holds_game() {
         g_open = false;
         hold = false;
         log("map: the map stopped answering; closed, the game runs on");
+        input_gate_set(GATE_MAP, false);
     }
     if (g_was_holding && !hold) {
         uint8_t* ifc = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR);

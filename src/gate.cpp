@@ -1,0 +1,104 @@
+// Input gate: the game's input poll (the exe's IFACE_POLL in the interface table, game_tr1.h) is wrapped. Every loop of
+// the game that reads the keyboard and the pad calls it: the levels (the control phase 0x8CF0), the title screen and
+// the ring inventory (0x189E0, 0x1B7B0), the statistics screens (0x1A230), the demos (0x5FB0). While a TRR screen that
+// takes the keyboard is open (the menus, the map) the game reads no input at all: the poll still runs (it keeps the
+// game's own state), but its flags are dropped, the movement axes and this poll's mouse movement are zeroed, the camera
+// fields the mouse turns inside the poll are put back, and a game hotkey (1-4, medipacks) is forgotten. When the last
+// screen closes, every input still held at the first poll after it is ignored until let go, so the keys pressed in a
+// TRR menu never reach the game (Enter there no longer also chooses on the title ring, Esc no longer opens the
+// inventory), even when the menu closes before the game polls again.
+#include <intrin.h>
+
+#include <cstring>
+
+#include "common.h"
+#include "game_tr1.h"
+
+namespace trmod {
+
+namespace {
+
+using PollFn = uint32_t(__fastcall*)(void* block, int demo);
+PollFn volatile g_orig = nullptr;
+volatile LONG g_sources = 0;   // GATE_* bits of what is open
+volatile LONG g_rearm = 0;     // the last screen closed: hold back what the next poll still sees
+uint32_t g_held = 0;           // game thread: input held back until it is let go
+volatile ULONGLONG g_last_poll_ms = 0;
+volatile uint32_t g_last_caller = 0;   // the return address of the last poll, as an offset in the game DLL
+bool g_logged = false;
+
+// The poll's block (RVA_INPUT_AXES, game_tr1.h): axes int16 x2 at +0, the camera fields the mouse turns at +4..+0x11,
+// this poll's mouse movement int32 at +0x24 / +0x28.
+constexpr size_t kCamFrom = 4, kCamTo = 0x12, kMouseX = 0x24, kMouseY = 0x28;
+
+uint32_t __fastcall poll_hook(void* block, int demo) {
+    g_last_poll_ms = GetTickCount64();
+    g_last_caller = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(_ReturnAddress()) - reinterpret_cast<uintptr_t>(g_base));
+    const PollFn orig = g_orig;
+    const bool shut = g_sources != 0;
+    uint8_t* b = static_cast<uint8_t*>(block);
+    uint8_t cam[kCamTo - kCamFrom];
+    if (shut && b) memcpy(cam, b + kCamFrom, sizeof cam);
+    uint32_t f = orig ? orig(block, demo) : 0;
+    if (shut) {
+        g_held |= f;
+        if (b) {
+            memcpy(b + kCamFrom, cam, sizeof cam);
+            int16_t* axes = reinterpret_cast<int16_t*>(b);
+            axes[0] = 0;
+            axes[1] = 0;
+            *reinterpret_cast<int32_t*>(b + kMouseX) = 0;
+            *reinterpret_cast<int32_t*>(b + kMouseY) = 0;
+        }
+        if (g_base) {
+            uint8_t* ifc = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR);
+            if (ifc) *reinterpret_cast<int32_t*>(ifc + tr1::IFACE_HOTKEY) = -1;
+        }
+        return 0;
+    }
+    if (g_rearm && InterlockedExchange(&g_rearm, 0)) g_held |= f;
+    if (g_held) {
+        g_held &= f;
+        f &= ~g_held;
+    }
+    return f;
+}
+
+}  // namespace
+
+void input_gate_set(int source, bool on) {
+    if (on) {
+        InterlockedOr(&g_sources, source);
+    } else {
+        const LONG before = InterlockedAnd(&g_sources, ~source);
+        if ((before & source) && (before & ~source) == 0) InterlockedExchange(&g_rearm, 1);
+    }
+}
+
+bool input_gate_active() { return g_sources != 0; }
+
+bool game_polling(ULONGLONG within_ms) {
+    const ULONGLONG t = g_last_poll_ms;
+    return t && GetTickCount64() - t < within_ms;
+}
+
+uint32_t game_poll_caller() { return g_last_caller; }
+
+void input_gate_tick() {
+    __try {
+        uint8_t* ifc = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR);
+        if (!ifc) return;
+        void* volatile* slot = reinterpret_cast<void* volatile*>(ifc + tr1::IFACE_POLL);
+        void* cur = *slot;
+        if (!cur || cur == reinterpret_cast<void*>(&poll_hook)) return;
+        g_orig = reinterpret_cast<PollFn>(cur);
+        InterlockedExchangePointer(slot, reinterpret_cast<void*>(&poll_hook));
+        if (!g_logged) log("gate: the game's input poll goes through TRR (no game input while a TRR menu or the map is open)");
+        g_logged = true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (!g_logged) log("gate: the game's interface table could not be read; game input is not blocked under TRR menus");
+        g_logged = true;
+    }
+}
+
+}  // namespace trmod

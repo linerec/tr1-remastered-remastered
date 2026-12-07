@@ -21,7 +21,8 @@ INSTALL (three steps, by hand)
    the folder named 1.
 2. In that folder rename tomb1.dll to tomb1_orig.dll. Do NOT delete it and do not skip this step: TRR loads
    the game from tomb1_orig.dll.
-3. Copy tomb1.dll and trr.ini from this archive into that same folder 1. Start Tomb Raider I and press Home.
+3. Copy tomb1.dll and trr.ini from this archive into that same folder 1. Start Tomb Raider I and choose
+   Classic or TRR on the title screen.
 
 If you copied TRR's tomb1.dll over the game's before renaming, the game's own file is gone: in Steam,
 right-click the game > Properties > Installed Files > Verify integrity, then start again from step 2.
@@ -43,13 +44,27 @@ outdated, TRR notices it (trr.log says "mods disabled") and the game runs unmodd
 new version of TRR.
 
 
-THE MENU
-Home opens and closes it. While it is open: 8 / 2 (number row or numpad) select, 4 / 6 or Enter switch the
-selected mod on or off. A short tone confirms (high = on, low = off).
+HOW YOU START
+On Tomb Raider I's title screen, under the game's logo, TRR asks how you want to play:
+- Classic: the original game with the Remastered graphics. Nothing added, nothing changed.
+- TRR: the features below, as you set them in Customize.
+Left / Right choose, Enter starts (the title screen goes on as usual). Your choice is kept and comes up chosen
+next time, so most of the time it is one Enter. Down, then Enter: Customize.
+In trr.ini: [menu] show_at_start=0 leaves the start screen out (the kept choice is used).
+
+CUSTOMIZE (Home, at any time)
+The TRR switch at the top (off = Classic) and every feature with its own switch, grouped, with a description of
+the one you are on. Up / Down select, Enter (or Left / Right) switch, R puts back the recommended set, Esc closes:
+the changes apply together and are saved for the next start. In a level the game waits while it is open.
+While a TRR menu is open the game reads none of your keys.
 ReShade also uses Home by default. If both open, change one of them: in trr.ini, [menu] key=Insert.
 
+CHEATS (F11)
+A panel of its own. Switches act at once, are never saved and are all off whenever the game starts. Also Give
+all weapons and Give all items. The game waits while it is open.
 
-THE MODS (default state in brackets)
+
+TRR FEATURES (in Customize; default state in brackets)
 - Weapon Wheel [on]: hold the middle mouse button, move the mouse toward a slot and let go: she takes that gun
   or uses that medipack, without the ring inventory. Slots: pistols, shotgun, magnums, uzis, flare (with the
   Flare mod on), large and small medipack, with their ammo / count; only what she carries is on the wheel.
@@ -58,12 +73,8 @@ THE MODS (default state in brackets)
   key, the wheel takes it: bind Look to another key to keep using it. Each slot shows the game's
   own remastered inventory model; the one you point at turns slowly. On the Flare slot the mouse wheel dims the
   flare's light (10-100 %).
-  Four buttons sit outside the ring; push the mouse on past the ring toward one and let go:
-  - Give Weapons (top left, one press): every gun with plenty of ammo.
-  - Give Items (top right, one press): medipacks, and every item still lying in the level (weapons, ammo,
-    keys, puzzle items...). The Scion pieces stay where they are.
-  - Fast Swap (bottom right) [on]: draws and holsters three times as fast; the button switches it on and off.
-  - Crosshair (bottom left) [on]: the aim mode's crosshair on or off.
+  Two buttons sit outside the ring, bottom right and bottom left; push the mouse on past the ring toward one
+  and let go to switch Fast Weapon Swap or the Crosshair while playing.
 - Map [on]: press M for a map of the places Lara has seen. Nothing is on it until she has been there: as she
   goes, the floor a few blocks around her is filled in, as far as she can see (walls and high steps block her
   view). Seen from above, north up: walls as bright lines, drops as dark lines, water blue, holes in the floor
@@ -75,31 +86,20 @@ THE MODS (default state in brackets)
   distance in trr.ini ([map]).
 - Minimap [on]: the same map, small and round, in the bottom left corner while playing. It turns with the camera
   (up is where the camera looks, the N on its rim points north). Corner, size and turning in trr.ini ([minimap]).
-- Fly Mode [off]: swim through the air anywhere.
-- God Mode [off]: infinite health; crushers, boulders and long falls cannot kill her.
-- Infinite Oxygen [off].
-- Feather Fall [off]: a long fall slows to a gentle float, so she never takes fall damage.
-- Sure Footing [off]: no sliding down steep slopes; she can walk and run on them.
-- Auto Grab [on]: with empty hands she reaches for a ledge by herself when there is one ahead in a jump,
-  climbs up after the grab (hold back to stay hanging) and climbs 2-3 block walls she runs into.
+- Fast Weapon Swap [on]: draws and holsters three times as fast.
+- Aim Crosshair [on]: the aim mode's crosshair (see AIM MODE).
 - Face Forward [on]: with Modern controls, W+A / W+D run diagonally while her body, aim and camera keep
   facing forward; her hips and legs turn toward where she runs. Also while jumping. With weapons out, S walks
   backwards instead of turning her round.
-- Dash [on]: hold V while running to sprint.
-- Double Jump [off]: jump once more in the air.
-- Infinite Jump [off]: jump again in the air as often as you like, toward the direction you hold.
-  Replaces the Double Jump while on.
 - Modern Camera [off]: closer, over-the-shoulder camera. Lara stays in the middle of the screen while her
   weapons are away and moves to the side when she draws them. Turns on aim mode (below).
 - Aim Assist [on]: the game's own lock-on gets a wider cone, longer range, faster arms and a tighter spread.
-- Fireproof [off]: she does not catch fire; flames, lava drops and lava floors do not hurt her.
+- Auto Grab [on]: with empty hands she reaches for a ledge by herself when there is one ahead in a jump,
+  climbs up after the grab (hold back to stay hanging) and climbs 2-3 block walls she runs into.
+- Dash [on]: hold V while running to sprint.
 - Flare [off]: a Tomb Raider III style flare, as light only (no flare model). F lights one in her left hand,
   F again throws it. It burns for about 30 seconds and lights up the place around it; up to 4 thrown flares
   burn at once. Key, sound and that number are in trr.ini ([flare]).
-- Hit Feedback [on]: a small marker flashes around the crosshair when a shot hits: four short diagonal
-  strokes, told apart by colour (pale grey = hit, white = kill, amber = a shot on the head; the colours are
-  in trr.ini). No sound of its own: the game's own blood and hit sounds are not touched. With the shotgun a
-  kill or a headshot also jolts the view a little. Presets in trr.ini: [hitfx] preset=subtle, classic or arcade.
 - Fair Combat [on]: with free aim, an enemy that runs behind her or shoots from behind the camera can only be
   answered by turning the view first. This keeps what she is looking at exactly as the game has it and eases only
   what happens out of view: enemies that have not noticed her take longer to when they are behind her, shooters
@@ -107,10 +107,29 @@ THE MODS (default state in brackets)
   from her front to her back close to her, bites from out of view do no damage right after an animal arrived
   and do not stack. Bosses are untouched; with the game's own auto-aim nothing changes. In trr.ini:
   [fair] preset=gentle, standard or strict (off = no rules), every rule can be set or switched off.
+- Hit Feedback [on]: a small marker flashes around the crosshair when a shot hits: four short diagonal
+  strokes, told apart by colour (pale grey = hit, white = kill, amber = a shot on the head; the colours are
+  in trr.ini). No sound of its own: the game's own blood and hit sounds are not touched. With the shotgun a
+  kill or a headshot also jolts the view a little. Presets in trr.ini: [hitfx] preset=subtle, classic or arcade.
 - Headshots [on]: a hit on an enemy's head does 3x damage (1.5x for big enemies such as the T-Rex) and
   the head gets an extra burst of the game's blood. Not for Natla or Lara's double. In trr.ini:
   [headshot] damage, blood=0 for no extra blood, knock_off=1 to let a killing headshot knock the head off
   (off by default).
+
+
+CHEATS (F11; all off at every start)
+- God Mode: infinite health; crushers, boulders and long falls cannot kill her.
+- Fly Mode: swim through the air anywhere.
+- Infinite Oxygen.
+- Fireproof: she does not catch fire; flames, lava drops and lava floors do not hurt her.
+- Feather Fall: a long fall slows to a gentle float, so she never takes fall damage.
+- Sure Footing: no sliding down steep slopes; she can walk and run on them.
+- Double Jump: jump once more in the air.
+- Infinite Jump: jump again in the air as often as you like, toward the direction you hold. Replaces the
+  Double Jump while on.
+- Give Weapons (one press): every gun with plenty of ammo.
+- Give Items (one press): medipacks, and every item still lying in the level (weapons, ammo, keys, puzzle
+  items...). The Scion pieces stay where they are.
 
 
 AIM MODE
@@ -125,7 +144,7 @@ to her). Needs Face Forward on.
 SETTINGS
 <game folder>\1\trr.ini holds every option with an explanation (speeds, keys, camera distance, aim assist
 strength, which mods start switched on, ...). It is read when the game starts. enabled=0 removes a mod from
-the menu; default_on=1 starts it switched on.
+the menus; default_on=1 puts it in the TRR set (Customize writes it for you).
 
 
 TROUBLESHOOTING

@@ -55,6 +55,7 @@ const wchar_t* module_dir() { return L"."; }
 bool map_is_open() { return false; }
 static bool g_map_holds = false;   // the map (map.cpp) wants the game held (section 13)
 bool map_holds_game() { return g_map_holds; }
+bool menu_holds_game() { return false; }
 
 using ControlFn = int64_t(__fastcall*)(int, int);
 using HotkeysFn = void(__fastcall*)();
@@ -356,23 +357,23 @@ int main() {
     frame();
     check(g_seen_hotkey == -1, "and the ring chooses nothing");
     wheel_key(true, true);
-    check(std::fabs(wheel_button_deg(0) - 315.0) < 1e-6 && std::fabs(wheel_button_deg(2) - 135.0) < 1e-6,
-          "with fewer than 4 slots the buttons sit at the corners themselves");
-    wheel_mouse_move(-170, -170);   // top left, 1.6 out
+    check(std::fabs(wheel_button_deg(0) - 135.0) < 1e-6 && std::fabs(wheel_button_deg(1) - 225.0) < 1e-6,
+          "with fewer than 2 slots the buttons sit at the bottom corners themselves");
+    const bool fast0 = weapon_mod.on;
+    wheel_mouse_move(170, 170);   // bottom right, 1.6 out
     frame();
     wheel_key(false, true);
     frame();
-    check(g_give_weapons == 1, "and work: top left = give weapons");
-    g_give_weapons = 0;
+    check(weapon_mod.on == !fast0, "and work: bottom right = fast swap");
+    weapon_mod.on = fast0;
     for (int o : all_items) g_carried[o] = 1;
     flare_mod.on = true;
     frame();
 
-    printf("9. Outer buttons: give weapons, give items, fast swap, crosshair\n");
+    printf("9. Outer buttons: fast swap, crosshair (Give Weapons / Give Items are in the cheat menu now)\n");
     wheel_key(true, true);
-    check(std::fabs(wheel_button_deg(0) - 334.2857) < 1e-3 && std::fabs(wheel_button_deg(1) - 25.7143) < 1e-3 &&
-              std::fabs(wheel_button_deg(2) - 128.5714) < 1e-3 && std::fabs(wheel_button_deg(3) - 231.4286) < 1e-3,
-          "7 slots: the buttons sit in the gaps nearest the four corners");
+    check(std::fabs(wheel_button_deg(0) - 128.5714) < 1e-3 && std::fabs(wheel_button_deg(1) - 231.4286) < 1e-3,
+          "7 slots: the buttons sit in the gaps nearest the two bottom corners");
     wheel_key(false, true);
     auto at = [](double deg, double r, double* x, double* y) {
         *x = std::sin(deg * 3.14159265358979323846 / 180.0) * r;
@@ -380,7 +381,7 @@ int main() {
     };
     double bx, by;
     at(334.0, 1.5, &bx, &by);
-    check(wheel_target(bx, by) == 100, "past the ring toward the top-left gap: give weapons");
+    check(wheel_target(bx, by) == 6, "past the ring toward the top left: no button there any more, the ring slot");
     at(334.0, 1.1, &bx, &by);
     check(wheel_target(bx, by) == 6, "the same direction but not that far: the ring slot (small medipack)");
     at(51.4, 1.6, &bx, &by);
@@ -395,11 +396,6 @@ int main() {
         wheel_key(false, true);
         frame();
     };
-    press(334.3);
-    check(g_give_weapons == 1 && g_give_items == 0, "give weapons: one request for the weapons");
-    press(25.7);
-    check(g_give_weapons == 1 && g_give_items == 1, "give items: one request for the items");
-    check(g_seen_hotkey == -1, "no game hotkey for them");
     const bool fast_before = weapon_mod.on;
     press(128.6);
     check(weapon_mod.on == !fast_before, "fast swap (bottom right): switched");
@@ -411,10 +407,7 @@ int main() {
     check(g_crosshair, "and on again");
     at(180.0, 1.6, &bx, &by);
     check(wheel_target(bx, by) == 3 || wheel_target(bx, by) == 4, "straight down past the ring: no button there, a slot");
-    giveall_mod.available = false;
-    press(334.3);
-    check(g_give_weapons == 1, "Give Everything switched off in trr.ini: the button does nothing");
-    giveall_mod.available = true;
+    check(g_give_weapons == 0 && g_give_items == 0, "nothing on the wheel gives weapons or items away");
 
     printf("10. A wheel that stops answering never keeps the game stopped\n");
     check(wheel_mod.init(), "init again (hooks kept)");

@@ -1,8 +1,10 @@
 # TRR - Tomb Raider Remastered Remastered
 
-An unofficial fan-made gameplay mod for **Tomb Raider I** in *Tomb Raider I-III Remastered* (Steam): an in-game
-menu (Home) with 20 mods you switch on and off while playing. A weapon wheel (hold the middle mouse button, point,
-let go; with give-all buttons and fast weapon swap), a map and minimap of the places Lara has already seen (M; it
+An unofficial fan-made gameplay mod for **Tomb Raider I** in *Tomb Raider I-III Remastered* (Steam). It joins the
+game's own start: on the title screen, under the game's logo, you choose **Classic** (the original game) or **TRR**,
+and **Customize** (Home, at any time) switches each feature on its own, saved for the next start. **Cheats** have a
+panel of their own (F11) and are off at every start. A weapon wheel (hold the middle mouse button, point, let go), a
+map and minimap of the places Lara has already seen (M; it
 fills in as she explores and shows nothing else), modern over-the-shoulder aiming with a crosshair, face-forward strafing, auto ledge grab and climb, dash,
 double / infinite jump, headshots, hit feedback, fair enemy behaviour for free aim (Fair Combat), a Tomb Raider III
 style flare, God Mode, Fly Mode and more. Tomb Raider II and III are not touched.
@@ -17,7 +19,7 @@ Three steps, by hand (the release zip contains no installer or script, only the 
 
 1. Close the game and open its folder `1` (Steam: Manage > Browse local files).
 2. Rename `tomb1.dll` to `tomb1_orig.dll`.
-3. Copy TRR's `tomb1.dll` and `trr.ini` into the same folder. Start the game and press Home.
+3. Copy TRR's `tomb1.dll` and `trr.ini` into the same folder. Start the game: choose Classic or TRR on the title screen.
 
 Uninstall: delete TRR's `tomb1.dll` and rename `tomb1_orig.dll` back (or use Steam's *Verify integrity of game files*).
 
@@ -34,7 +36,8 @@ The game loads `1\tomb1.dll`. TRR's DLL is a *proxy* that takes its place; the g
 - It patches one call site in the game code (the per-tick Lara control routine) to go through `pre()` / `post()`
   hooks, plus a few function hooks used by single mods. The addresses come from reverse engineering the original
   DLL; `src/game_tr1.h` lists them.
-- The menu, crosshair and hit marker are drawn on a transparent overlay window above the game.
+- The menus, crosshair and hit marker are drawn on a transparent overlay window above the game. While a menu or the
+  map is open, the game's input poll is held back (`src/gate.cpp`), so its keys never reach the game.
 - Files it touches, all next to itself in the game's `1\` folder: reads `trr.ini` (a 1.x `trmod.ini` is read if there
   is no `trr.ini`) and `ko_glyphs.bin`, if present; writes `trr.log`. No network access, no registry writes, no other
   processes.
@@ -71,7 +74,9 @@ the release notes.
 |---|---|
 | `src/proxy.cpp` | DLL entry, version check, export forwarding, the main hook, config and log |
 | `src/sha256.cpp` | SHA-256 for the version check (no dependencies) |
-| `src/menu.cpp` | the in-game menu and crosshair overlay |
+| `src/menu.cpp` | the start screen, Customize and Cheats (what they do), the overlay window and the crosshair |
+| `src/menu_draw.cpp` | how the menus look (GDI+), `src/menu_ui.h` between the two |
+| `src/gate.cpp` | holds the game's input back while a TRR menu or the map is open |
 | `src/<mod>.cpp` | one file per mod (`fly`, `god`, `grab`, `facing`, `camera`, ...) |
 | `src/game_tr1.h` | game addresses and structure offsets |
 | `test/` | offline tests and the pre-flight harness |

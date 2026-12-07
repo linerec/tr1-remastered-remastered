@@ -18,7 +18,10 @@ knock-off fix for the remastered graphics and the armed walk backwards; none of 
 **2.2.0-beta** (2026-12-06) adds the Weapon Wheel (with item models, outer buttons and the flare dimmer), the
 Modern Controls ledge-grab fix for Face Forward, and the switch-only menu. The owner has played with the wheel; its
 fixes (pause instead of slow motion, held picture, the wheel key no longer switching on the game's Look) are in.
-**2.3.0-beta** (2026-12-07) adds the **Map** (M) and the **Minimap** (open item 12).
+**2.3.0-beta** (2026-12-07) adds the **Map** (M) and the **Minimap** (open item 12). Since then (for the next
+version, not released): a start screen on the title (Classic or TRR), Customize (Home: every feature, applied
+together and saved) and a separate Cheats panel (F11, never saved), with a new GDI+ look and the game's input held
+back under them (open item 13).
 
 ## 2. Branches and rules
 
@@ -66,7 +69,11 @@ powershell -ExecutionPolicy Bypass -File package.ps1        # dist\TRR-<ver>.zip
   which checks the prologue and builds a trampoline, logging). `src/game_tr1.h`: every RVA and struct offset.
 - Mods (one file each): `giveall fly god air featherfall noslide grab facing dash weapon jump(+infjump) camera aim
   aimfire fair hitfx headshot`; `autopilot` and `kofont` are developer tools (Korean glyph slot proof of concept)
-  without menu entries. `menu.cpp` draws the menu, crosshair and hit marker on a transparent overlay window.
+  without menu entries. `menu.cpp`: the start screen, Customize and Cheats (state machine `handle(Key)`, the
+  feature table `kFeatures`, saving), one per-pixel-alpha overlay window (UpdateLayeredWindow) and the crosshair /
+  hit marker window; `menu_draw.cpp` paints a `ui::View` (`menu_ui.h`) with GDI+ (a cached layer for what does not
+  change on a screen, the rest per redraw: a few ms at 1080p). `gate.cpp` wraps the game's input poll (IFACE+0x60) so no game loop reads input while a TRR menu
+  or the map is open (`input_gate_set(GATE_MENU / GATE_MAP)`).
 - `map_core.cpp` (no game access: rooms read from raw memory, GetFloor-like lookup, sight rays, file format, drawing,
   the minimap's turned picture; tested by `test/map_test.cpp`) and `map.cpp` (the game side of the map and minimap:
   level tracking, trr_map files, overlay windows, input hooks). The control / draw phase hooks that stop the game are
@@ -119,7 +126,7 @@ Research and sources (Korean): `docs/ENEMY_FAIRNESS_RESEARCH_2026-12-03.md`. Clo
 ## 7. Open items
 
 Play-test checklist (nothing below has been seen in the game yet):
-1. Menu key (default Home; the owner uses F11 via `[menu] key=`), menu draws, toggles work.
+1. Menu keys (Customize on Home, Cheats on F11; see item 13), menus draw, toggles work.
 2. Hit marker colours: pale grey hit, white kill, amber headshot; no ring.
 3. Headshot x3 and the blood burst; knock_off is off by default.
 4. Fair Combat: do enemies still get stuck, does `slow` look like foot sliding, are bats/other flyers fine, is the
@@ -256,9 +263,60 @@ Play-test checklist (nothing below has been seen in the game yet):
      menu, Map off hides it and M does nothing, the map closes when another window comes to the front, a smaller game
      window gets a smaller minimap in its corner.
 
+13. Start screen, Customize, Cheats (2026-12-07). First the owner's request: "cheats can live on F11, but the things
+   that make the game fun, the map, the wheel, should be On/Off at the start or in a menu and applied together" (they
+   chose a window at the start plus Home, the recommended split, cheats off at every start, Give Weapons / Give
+   Items moved from the wheel to the cheat menu). Then: "it should not look like a variant menu a mod adds, but like
+   a well-made expansion that sets the game up to start with these modes: part of how the game starts, as simple as
+   an On/Off switch, details in a menu of their own, cheats elsewhere with a different key". Mockups (HTML over game
+   screenshots, rendered with Edge headless) were approved as they were ("very good, go ahead").
+   - Start screen: when the title ring first polls input (the gate records the poll's return address; +0x1B8C1 in
+     0x1B7B0, game_tr1.h `RVA_RING_POLL_RET`), the window has been in front 0.8 s and no level is played. TR1's own
+     code also polls during the photosensitivity warning (+0x9EA39) and the logo screens (+0x6382E, about 12 s): a
+     first build waited only for "TR1 polls" and opened over the Aspyr logo. The game's own logo stays visible (the
+     veil is clear at the top); two cards, Classic / TRR, and "Customize TRR features" under them. `[menu] trr`.
+   - Customize (`[menu] key`, Home; or from the start screen, which it returns to): `kFeatures` (13 mods + the
+     crosshair, in 3 groups, with a description and up to two key / value lines; `%s` = the key from that section's
+     `key`). The switches are a draft; Esc applies (`apply_mode`: mod on = TRR && in the set) and saves the mode and
+     every feature's default_on / `[aimmode] crosshair`. With TRR on the draft starts from the switches as they are
+     (so a wheel button change shows, and is kept on close). R = the recommended set (all but Flare and Modern
+     Camera). In a level it holds the game (`menu_holds_game` in the wheel's control hook; `pause_hooks_install` is
+     also called from `menu_start`, so this works with the wheel and the map off).
+   - Cheats (`[menu] cheat_key`, F11): `kCheats` switched off in `build` whatever default_on says; Give calls
+     `giveall_request` (it runs when the game goes on). Holds the game too. Same key for both: the cheats keep it,
+     Customize moves to Home (End if the clash is Home).
+   - Look (`menu_draw.cpp`): 1920 x 1080 design scaled to the window and centred; Palatino Linotype / Segoe UI;
+     symbols as `\u` escapes (the compiler reads the source as the ANSI code page: raw UTF-8 arrows came out garbled).
+     Every screen has a cached layer (veil computed per pixel, panel, headings, key hints) rebuilt only when the
+     screen or the size changes; a redraw copies it and paints the rows: 2-5 ms in the game at 1080p (the first
+     build drew everything every time with GDI+ gradients: 160-380 ms, and short key taps were lost meanwhile; the
+     key edge also uses GetAsyncKeyState bit 0 now). Fade in / out with the layered window's constant alpha.
+     `test/menu_test.cpp` drives every screen with keys and checks what is switched and saved, then paints each
+     screen and checks the alpha where it must be solid / clear; with `TRR_MENU_PNG=<folder>` it saves PNGs over
+     `bg_title.png` / `bg_level.png` from that folder (for looking at the design without the game).
+   - Wheel: two outer buttons, Fast Swap (135 deg) and Crosshair (225 deg), placed in the gaps with 2+ slots.
+   - Input gate (`gate.cpp`): every game input loop calls `call [IFACE+0x60]` with the 0x420CC0 block (ControlPhase
+     0x8CF0, menu loop 0x1A230, demo 0x5FB0, title / inventory ring 0x189E0 and 0x1B7B0; checked with REA). The
+     wrapper (installed from the menu thread's timer, re-checked every tick) still calls the game's poll, but while
+     a source is set returns 0, zeroes the axes and the mouse movement (+0x24 / +0x28), puts back the camera fields
+     the mouse turns inside the poll (+4..+0x11) and sets IFACE_HOTKEY to -1. When the last source clears, the first
+     poll after it holds back everything it sees until let go (covers a menu that closes before the game polls
+     again). `test/menu_test.cpp` covers rows, draft / Apply / Cancel, cheats off, Give, and the gate.
+   - Seen in the game by Claude (2026-12-07, SendInput): the start screen opens as the title ring comes up (the
+     same millisecond in the log), also with the window focused from the first second; with it open Left / Enter
+     never reach the ring, and with it closed the same Left turns the ring; Down + Enter opens Customize over the
+     title, a switch marks its row, Esc returns to the start screen, Enter starts as TRR; in Lara's Home, Home and
+     F11 open Customize and Cheats and the level timer stops (+0 ticks in 1.5 s, +30/s after); Give Weapons gives 4
+     guns; the minimap hides under the menus; trr.ini changes only as switched (checked against a backup).
+   - Overlay windows and WM_CLOSE: .NET `Process.CloseMainWindow` (the test scripts) sends WM_CLOSE to the first
+     visible unowned window of the process, which can be a TRR overlay (the menu, the minimap). DefWindowProc then
+     destroyed it (the minimap vanished, the menu thread stopped answering) and the game never got the close; this
+     looked like the game hanging on exit from a level, with 2.3.0-beta too. The overlays now pass WM_CLOSE on to
+     the game window (`overlay_close_to_game`). The test scripts should post WM_CLOSE to the `TombWnd` window.
+
 Not built (ideas from the research): melee token / slot ring (limit simultaneous melee), chase hesitation, off-view
 threat indicator, quick turn. Roadmap: a signature/AOB fallback so a game update does not switch the mod off,
-optional exe-level render hook, signed installer or FOMOD (code signing is on hold), cheats as a separate part.
+optional exe-level render hook, signed installer or FOMOD (code signing is on hold).
 
 ## 8. Release and Nexus
 
