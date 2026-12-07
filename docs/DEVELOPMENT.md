@@ -18,7 +18,7 @@ knock-off fix for the remastered graphics and the armed walk backwards; none of 
 **2.2.0-beta** (2026-12-06) adds the Weapon Wheel (with item models, outer buttons and the flare dimmer), the
 Modern Controls ledge-grab fix for Face Forward, and the switch-only menu. The owner has played with the wheel; its
 fixes (pause instead of slow motion, held picture, the wheel key no longer switching on the game's Look) are in.
-After 2.2.0-beta (2026-12-07, on trr-dev, not released): the **Map** (M) and **Minimap**, see open item 12.
+**2.3.0-beta** (2026-12-07) adds the **Map** (M) and the **Minimap** (open item 12).
 
 ## 2. Branches and rules
 

@@ -1,6 +1,6 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
-Next version (not released yet)
+2.3.0-beta
 - Map (new, on by default; menu entry "Map (M)"): press M for a map of the places Lara has seen. It fills in as she
   goes, a few blocks around her ([map] reveal, 3), stopped by walls, floors above her eyes and low ceilings, so
   nothing she has not been near is on it: no items, enemies, switches, secrets or exits. From above, north up:
