@@ -58,6 +58,7 @@ Color with_alpha(const Color& c, int a) { return C(c.GetR(), c.GetG(), c.GetB(),
 const Color kGold = C(201, 163, 94), kGoldHi = C(236, 210, 154), kGoldDim = C(125, 103, 64);
 const Color kInk = C(239, 230, 214), kMuted = C(163, 152, 134), kFaint = C(111, 103, 91);
 const Color kCrimson = C(192, 80, 74), kCrimsonDim = C(110, 46, 42);
+const Color kMoss = C(169, 196, 98), kMossHi = C(206, 226, 150), kMossDim = C(84, 102, 50);   // the Rough Rock panel
 
 struct Ctx {
     Graphics* g;
@@ -407,18 +408,33 @@ void start_fg(const Ctx& c, const View& v) {
 
 // Where each row and each group header goes (design units).
 void customize_layout(const View& v, float* row_y, float* head_y) {
-    float y = 268;
+    // 36 a row and 36 a group heading, closer together when that would run past the line above the keys (925)
+    int groups = 0;
     const wchar_t* prev = nullptr;
+    for (int i = 0; i < v.n; ++i)
+        if (!prev || wcscmp(prev, v.f[i].group) != 0) {
+            ++groups;
+            prev = v.f[i].group;
+        }
+    float row_h = 36, gap = 12, head = 24;
+    const float room = 915 - 268;
+    if (v.n > 0 && v.n * row_h + groups * (gap + head) > room) {
+        gap = 8;
+        head = 22;
+        row_h = (room - groups * (gap + head)) / v.n;
+    }
+    float y = 268;
+    prev = nullptr;
     for (int i = 0; i < v.n; ++i) {
         head_y[i] = -1;
         if (!prev || wcscmp(prev, v.f[i].group) != 0) {
-            y += 12;
+            y += gap;
             head_y[i] = y;
-            y += 24;
+            y += head;
             prev = v.f[i].group;
         }
         row_y[i] = y;
-        y += 36;
+        y += row_h;
     }
 }
 
@@ -593,6 +609,124 @@ void cheats_fg(const Ctx& c, const View& v) {
     }
 }
 
+// ---------------------------------------------------------------- rough rock
+// A narrow panel on the left (moss green), so the game behind shows every change while a value is moved.
+
+// It starts higher than the other panels and packs its rows closer. Rows that do not fit a 1080-line screen scroll:
+// the list moves with the selection (in proportion), so the selected row is always in view.
+constexpr float kRockTop = 40;
+constexpr float kRockRow = 27;
+constexpr float kRockRowsTop = kRockTop + 184;
+constexpr float kRockRowsEnd = 916;   // the rows end here at the most; the description and keys fit below
+
+// row_y / head_y: where each row and heading is (head_y -1: none); a row outside kRockRowsTop..end is not shown.
+// Returns how far the list is scrolled.
+float rock_layout(const View& v, float* row_y, float* head_y, float* end_y) {
+    float y = kRockRowsTop;
+    for (int i = 0; i < v.rock_n; ++i) {
+        head_y[i] = -1;
+        if (v.rock[i].group) {
+            y += 6;
+            head_y[i] = y;
+            y += 22;
+        }
+        row_y[i] = y;
+        y += kRockRow;
+    }
+    float scroll = 0;
+    if (y > kRockRowsEnd && v.rock_n > 1) {
+        const int sel = v.rock_sel < 0 ? 0 : (v.rock_sel >= v.rock_n ? v.rock_n - 1 : v.rock_sel);
+        scroll = static_cast<float>(static_cast<int>((y - kRockRowsEnd) * sel / (v.rock_n - 1)));
+        for (int i = 0; i < v.rock_n; ++i) {
+            row_y[i] -= scroll;
+            if (head_y[i] >= 0) head_y[i] -= scroll;
+        }
+        y = kRockRowsEnd;
+    }
+    *end_y = y;
+    return scroll;
+}
+bool rock_row_shown(float y, float end) { return y >= kRockRowsTop - 0.5f && y + kRockRow <= end + 0.5f; }
+
+float rock_panel_h(const View& v) {
+    float row_y[kMaxRockRows], head_y[kMaxRockRows], end;
+    rock_layout(v, row_y, head_y, &end);
+    return end + 16 + 84 + 44 - kRockTop;   // description, keys
+}
+
+void rock_bg(const Ctx& c, const View& v) {
+    const RectF panel(c.X(96), c.Y(kRockTop), c.L(640), c.L(rock_panel_h(v)));
+    shadow(c, panel, 150, 6, c.L(6));
+    glow(c, panel, kMoss, 16, 10, c.L(3));
+    vgrad(c, panel, C(22, 26, 18, 236), C(10, 12, 9, 236));
+    frame(c, panel, C(169, 196, 98, 150), c.L(1));
+    Font eyebrow(g_disp, c.L(21), FontStyleRegular, UnitPixel);
+    Font h1(g_disp, c.L(42), FontStyleRegular, UnitPixel);
+    Font sub(g_body, c.L(18), FontStyleRegular, UnitPixel);
+    Font group(g_disp, c.L(16), FontStyleRegular, UnitPixel);
+    spaced(c, L"TRR  \u00B7  LOOK", eyebrow, kMoss, c.X(136), c.Y(kRockTop + 34), c.L(21 * 0.42f));
+    text(c, L"Rough Rock", h1, kInk, c.X(136), c.Y(kRockTop + 62));
+    text(c, L"Every change shows at once  \u00B7  saved when you close", sub, C(160, 168, 140), c.X(136),
+         c.Y(kRockTop + 124));
+    hrule(c, c.X(136), c.Y(kRockTop + 164), c.L(560), kMoss, kMossDim);
+    float row_y[kMaxRockRows], head_y[kMaxRockRows], end;
+    rock_layout(v, row_y, head_y, &end);
+    for (int i = 0; i < v.rock_n; ++i)   // a heading shows with its row
+        if (head_y[i] >= 0 && rock_row_shown(row_y[i], end))
+            spaced(c, v.rock[i].group, group, kMoss, c.X(152), c.Y(head_y[i]), c.L(17 * 0.34f));
+    fill(c, RectF(c.X(136), c.Y(end + 10), c.L(560), c.L(1)), C(169, 196, 98, 60));
+    const float foot = end + 16 + 84;
+    const wchar_t* left[] = {L"\u2191\u2193", L"  Select    ", L"\u2190\u2192", L"  Change    ", L"Enter", L"  Switch"};
+    keyline(c, left, 6, c.X(136), c.Y(foot), 0, kMoss, C(150, 156, 132), 17);
+    const wchar_t* right[] = {L"Esc", v.rock_back ? L"  Back" : L"  Done"};
+    keyline(c, right, 2, c.X(696), c.Y(foot), 2, kMoss, C(150, 156, 132), 17);
+}
+
+void rock_fg(const Ctx& c, const View& v) {
+    Font row(g_body, c.L(19), FontStyleRegular, UnitPixel);
+    Font val(g_body, c.L(17), FontStyleRegular, UnitPixel);
+    Font desc(g_body, c.L(17), FontStyleRegular, UnitPixel);
+    float row_y[kMaxRockRows], head_y[kMaxRockRows], end;
+    const float scroll = rock_layout(v, row_y, head_y, &end);
+    const float right = 696 - 16;
+    if (scroll > 0 || (v.rock_n > 0 && !rock_row_shown(row_y[v.rock_n - 1], end))) {   // more rows above / below
+        Font arrow(g_body, c.L(15), FontStyleRegular, UnitPixel);
+        if (scroll > 0) text(c, L"\u25B2", arrow, kFaint, c.X(right + 34), c.Y(kRockRowsTop + 4), 2);
+        if (!rock_row_shown(row_y[v.rock_n - 1], end)) text(c, L"\u25BC", arrow, kFaint, c.X(right + 34), c.Y(end - 20), 2);
+    }
+    for (int i = 0; i < v.rock_n; ++i) {
+        const RockRow& r = v.rock[i];
+        const float y = row_y[i];
+        if (!rock_row_shown(y, end)) continue;
+        const RectF box(c.X(136), c.Y(y), c.L(560), c.L(kRockRow));
+        const bool sel = v.rock_sel == i;
+        if (sel) {
+            LinearGradientBrush b(PointF(box.X - 1, box.Y), PointF(box.X + box.Width + 1, box.Y), C(169, 196, 98, 70),
+                                  C(169, 196, 98, 8));
+            c.g->FillRectangle(&b, box);
+            fill(c, RectF(box.X, box.Y, c.L(3), box.Height), kMossHi);
+        }
+        text(c, r.name, row, sel ? C(246, 250, 232) : C(214, 218, 198), c.X(152), c.Y(y + 2));
+        if (r.kind == 0) {
+            switch_(c, c.X(right - 54), c.Y(y + 0.5f), r.on, false, false);
+        } else if (r.kind == 1) {
+            const Color vc = sel ? kMossHi : C(196, 206, 170);
+            text(c, L"\u203A", val, sel ? kMossHi : kFaint, c.X(right), c.Y(y + 3), 2);
+            const float vw = text_w(c, r.value, val);
+            text(c, r.value, val, vc, c.X(right - 18) - vw, c.Y(y + 3));
+            text(c, L"\u2039", val, sel ? kMossHi : kFaint, c.X(right - 26) - vw, c.Y(y + 3), 2);
+        } else {
+            const float bx = 420, bw = 190, by = y + 12.5f;
+            fill(c, RectF(c.X(bx), c.Y(by), c.L(bw), c.L(3)), C(70, 78, 58));
+            const float f = r.frac < 0 ? 0 : (r.frac > 1 ? 1 : r.frac);
+            fill(c, RectF(c.X(bx), c.Y(by), c.L(bw * f), c.L(3)), sel ? kMossHi : kMoss);
+            dot(c, c.X(bx + bw * f), c.Y(by + 1.5f), c.L(sel ? 7.0f : 5.5f), sel ? kMossHi : C(196, 206, 170));
+            text(c, r.value, val, sel ? kMossHi : C(196, 206, 170), c.X(right), c.Y(y + 3), 2);
+        }
+    }
+    wrap(c, v.rock_desc ? v.rock_desc : L"", desc, C(190, 194, 176), c.X(136), c.Y(end + 22), c.L(560), c.L(25));
+}
+
 // ---------------------------------------------------------------- the cached layer
 
 // The parts of a screen that do not change while it is open (the veil, the panel, headings, key hints), drawn once
@@ -623,6 +757,7 @@ Ctx make_ctx(Graphics* g, int w, int h) {
 int layer_key(const View& v) {
     if (v.screen == S_CUSTOMIZE) return 100 + (v.in_level ? 1 : 0) + v.n * 2;
     if (v.screen == S_CHEATS) return 300 + v.cheat_n;
+    if (v.screen == S_ROCK) return 500 + v.rock_n + (v.rock_back ? 100 : 0) + 1000 * v.rock_sel;   // headings scroll
     return v.screen;
 }
 
@@ -640,6 +775,7 @@ void build_layer(const View& v, int w, int h) {
     if (v.screen == S_START) start_bg(c, v);
     else if (v.screen == S_CUSTOMIZE) customize_bg(c, v);
     else if (v.screen == S_CHEATS) cheats_bg(c, v);
+    else if (v.screen == S_ROCK) rock_bg(c, v);
     g.Flush(FlushIntentionSync);
 }
 
@@ -678,6 +814,7 @@ bool render(const View& v, void* bits, int w, int h) {
             case S_START: start_fg(c, v); break;
             case S_CUSTOMIZE: customize_fg(c, v); break;
             case S_CHEATS: cheats_fg(c, v); break;
+            case S_ROCK: rock_fg(c, v); break;
             default: break;
         }
         g.Flush(FlushIntentionSync);

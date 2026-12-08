@@ -115,6 +115,13 @@ TRR FEATURES (in Customize; default state in brackets)
   the head gets an extra burst of the game's blood. Not for Natla or Lara's double. In trr.ini:
   [headshot] damage, blood=0 for no extra blood, knock_off=1 to let a killing headshot knock the head off
   (off by default).
+- Rough Rock [on]: cave walls, cliffs and floors become uneven, cracked rock instead of flat block faces,
+  different at every spot and the same every time you come back; buildings keep their edges, and short grass
+  sways on grassy ground. Snowy floors get deep snow: Lara wades through it, leaving a trench and footprints
+  that fill in again after a few seconds, enemies wade too, items lie in a hollow so they stay in sight, and the
+  snow ends in a soft, uneven edge on the stone around it. Sand gets a thin layer with footprints. Enter on it
+  in Customize opens its panel: looks, the rock, grass and snow values, changed live while the game waits
+  behind it; Esc saves them ([rock] in trr.ini). Needs a graphics card with OpenGL 4 tessellation.
 
 
 CHEATS (F11; all off at every start)

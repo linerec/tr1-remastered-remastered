@@ -6,10 +6,21 @@
 namespace trmod {
 namespace ui {
 
-enum Screen { S_NONE, S_START, S_CUSTOMIZE, S_CHEATS };
+enum Screen { S_NONE, S_START, S_CUSTOMIZE, S_CHEATS, S_ROCK };
 
 constexpr int kMaxFeatures = 16;
 constexpr int kMaxCheats = 12;
+constexpr int kMaxRockRows = 40;
+
+// A row of the Rough Rock panel (rock.cpp fills it).
+struct RockRow {
+    const wchar_t* name;
+    const wchar_t* group;     // a heading before it (null: none)
+    int kind;                 // 0 switch, 1 choice  < value >, 2 a value with a bar
+    bool on;
+    float frac;               // the bar: 0..1
+    wchar_t value[40];
+};
 
 struct Feature {
     const wchar_t* name;
@@ -42,6 +53,11 @@ struct View {
     int cheat_sel = 0, cheat_n = 0;
     Cheat c[kMaxCheats] = {};
     const wchar_t* cheat_key = L"F11";
+    // rough rock
+    int rock_sel = 0, rock_n = 0;
+    RockRow rock[kMaxRockRows] = {};
+    const wchar_t* rock_desc = L"";   // the selected row's description
+    bool rock_back = false;           // Esc goes back to Customize (opened from there)
     const wchar_t* version = L"";   // "TRR  v..." (Customize, top right; package.ps1 looks for it in the DLL)
 };
 

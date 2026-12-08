@@ -1,0 +1,2530 @@
+// Rough Rock (sample): the rooms' flat tile faces become uneven, cracked rock.
+//
+// The game draws rooms with a few GLSL programs (vertex + fragment). While this mod is on, every use of such a program
+// is swapped for a copy with tessellation stages: each room triangle is subdivided by distance (finer near the camera)
+// and its points are moved by a displacement field that depends only on the world position. So the same spot always
+// looks the same (nothing random per run), and two faces that share an edge move it alike, which keeps the room closed.
+// The copy's pixel shader adds finer bumps, cracks, darker hollows and colour patches, also from the world position.
+//
+// tomb123.exe loads its GL functions once at start-up (before this DLL) and calls them through a table; the table
+// entries for glUseProgram / glDeleteProgram / glUniform* and the import of glDrawElements are pointed here. The game's
+// own programs are never changed: uniform values the game sets go to both (glProgramUniform keeps the original
+// current), so switching the effect off just stops the swap.
+//
+// Per texture: every HD texture the rooms use has a class (rock_tex.h: rock, ground, snow and sand, masonry, carvings
+// and wood and metal, plants, Atlantis flesh, none). The pixel effects follow the class of the texture a pixel shows. The
+// shape follows a weight per room corner, the smallest of the faces meeting there (read from the level's own .PHD and
+// .TEX files), so a building's edge stays straight and no gap opens where a rough face meets a smooth one.
+//
+// Settings: the Rough Rock panel (Customize, the Rough Rock row, Enter; or [rock] key) changes them live while the game
+// waits behind it, and saves them to [rock] in trr.ini when it closes. The look's ten values match the browser tuning
+// sample; presets: custom (trr.ini), default, rough cliffs, subtle, near original.
+#include "common.h"
+#include "game_tr1.h"
+#include "rock_tex.h"
+
+#include <atomic>
+#include <climits>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace trmod {
+namespace {
+
+// ------------------------------------------------------------------------------------------------ GL declarations
+using GLenum = unsigned int;
+using GLuint = unsigned int;
+using GLint = int;
+using GLsizei = int;
+using GLfloat = float;
+using GLchar = char;
+using GLboolean = unsigned char;
+using GLubyte = unsigned char;
+#define RK_API __stdcall
+
+constexpr GLenum GL_TRIANGLES = 0x0004;
+constexpr GLenum GL_PATCHES = 0x000E;
+constexpr GLenum GL_PATCH_VERTICES = 0x8E72;
+constexpr GLenum GL_VERTEX_SHADER = 0x8B31;
+constexpr GLenum GL_FRAGMENT_SHADER = 0x8B30;
+constexpr GLenum GL_TESS_CONTROL_SHADER = 0x8E88;
+constexpr GLenum GL_TESS_EVALUATION_SHADER = 0x8E87;
+constexpr GLenum GL_GEOMETRY_SHADER = 0x8DD9;
+constexpr GLenum GL_MAX_GEOMETRY_OUTPUT_VERTICES = 0x8DE0;
+constexpr GLenum GL_MAX_GEOMETRY_TOTAL_OUTPUT_COMPONENTS = 0x8DE1;
+constexpr GLenum GL_COMPILE_STATUS = 0x8B81;
+constexpr GLenum GL_LINK_STATUS = 0x8B82;
+constexpr GLenum GL_INFO_LOG_LENGTH = 0x8B84;
+constexpr GLenum GL_SHADER_TYPE = 0x8B4F;
+constexpr GLenum GL_SHADER_SOURCE_LENGTH = 0x8B88;
+constexpr GLenum GL_ACTIVE_UNIFORMS = 0x8B86;
+constexpr GLenum GL_ACTIVE_ATTRIBUTES = 0x8B89;
+constexpr GLenum GL_VERSION = 0x1F02;
+constexpr GLenum GL_RENDERER = 0x1F01;
+constexpr GLenum GL_MAX_TESS_GEN_LEVEL = 0x8E7E;
+constexpr GLenum GL_FLOAT = 0x1406;
+constexpr GLenum GL_FLOAT_VEC2 = 0x8B50;
+constexpr GLenum GL_FLOAT_VEC3 = 0x8B51;
+constexpr GLenum GL_FLOAT_VEC4 = 0x8B52;
+constexpr GLenum GL_FLOAT_MAT4 = 0x8B5C;
+constexpr GLenum GL_INT = 0x1404;
+constexpr GLenum GL_SAMPLER_3D = 0x8B5F;
+constexpr GLenum GL_SAMPLER_2D_ARRAY = 0x8DC1;
+constexpr GLenum GL_SAMPLER_2D_ARRAY_SHADOW = 0x8DC4;
+constexpr GLenum GL_TEXTURE_3D = 0x806F;
+constexpr GLenum GL_RGBA8 = 0x8058;
+constexpr GLenum GL_RGBA = 0x1908;
+constexpr GLenum GL_UNSIGNED_BYTE = 0x1401;
+constexpr GLenum GL_TEXTURE0 = 0x84C0;
+constexpr GLenum GL_ACTIVE_TEXTURE = 0x84E0;
+constexpr GLenum GL_UNPACK_ALIGNMENT = 0x0CF5;
+constexpr GLenum GL_PIXEL_UNPACK_BUFFER = 0x88EC;
+constexpr GLenum GL_PIXEL_UNPACK_BUFFER_BINDING = 0x88EF;
+constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
+constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
+constexpr GLenum GL_NEAREST = 0x2600;
+constexpr GLenum GL_LINEAR = 0x2601;
+constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
+constexpr GLenum GL_TEXTURE_WRAP_T = 0x2803;
+constexpr GLenum GL_TEXTURE_WRAP_R = 0x8072;
+constexpr GLenum GL_CLAMP_TO_EDGE = 0x812F;
+constexpr int kLatUnit = 15;   // texture unit of the corner-weight lattice (the game uses the first few)
+constexpr int kSnowLatUnit = 14;   // the snow corners
+constexpr int kSnowDefUnit = 13;   // the footprint map
+constexpr GLenum GL_TEXTURE_2D = 0x0DE1;
+constexpr GLenum GL_R8 = 0x8229;
+constexpr GLenum GL_RED = 0x1903;
+constexpr GLenum GL_RG8 = 0x822B;
+constexpr GLenum GL_RG = 0x8227;
+
+using PFN_UseProgram = void(RK_API*)(GLuint);
+using PFN_DeleteProgram = void(RK_API*)(GLuint);
+using PFN_Uniform4fv = void(RK_API*)(GLint, GLsizei, const GLfloat*);
+using PFN_Uniform1iv = void(RK_API*)(GLint, GLsizei, const GLint*);
+using PFN_UniformMatrix4fv = void(RK_API*)(GLint, GLsizei, GLboolean, const GLfloat*);
+using PFN_DrawElements = void(RK_API*)(GLenum, GLsizei, GLenum, const void*);
+
+struct Gl {
+    // the game's own entry points (what the table / import held before the hooks)
+    PFN_UseProgram UseProgram = nullptr;
+    PFN_DeleteProgram DeleteProgram = nullptr;
+    PFN_Uniform4fv Uniform4fv = nullptr;
+    PFN_Uniform1iv Uniform1iv = nullptr;
+    PFN_UniformMatrix4fv UniformMatrix4fv = nullptr;
+    PFN_DrawElements DrawElements = nullptr;
+    // loaded on the render thread at the first hooked call
+    void(RK_API* GetAttachedShaders)(GLuint, GLsizei, GLsizei*, GLuint*) = nullptr;
+    void(RK_API* GetShaderiv)(GLuint, GLenum, GLint*) = nullptr;
+    void(RK_API* GetShaderSource)(GLuint, GLsizei, GLsizei*, GLchar*) = nullptr;
+    GLuint(RK_API* CreateShader)(GLenum) = nullptr;
+    void(RK_API* ShaderSource)(GLuint, GLsizei, const GLchar* const*, const GLint*) = nullptr;
+    void(RK_API* CompileShader)(GLuint) = nullptr;
+    void(RK_API* GetShaderInfoLog)(GLuint, GLsizei, GLsizei*, GLchar*) = nullptr;
+    void(RK_API* DeleteShader)(GLuint) = nullptr;
+    GLuint(RK_API* CreateProgram)() = nullptr;
+    void(RK_API* AttachShader)(GLuint, GLuint) = nullptr;
+    void(RK_API* DetachShader)(GLuint, GLuint) = nullptr;
+    void(RK_API* LinkProgram)(GLuint) = nullptr;
+    void(RK_API* GetProgramiv)(GLuint, GLenum, GLint*) = nullptr;
+    void(RK_API* GetProgramInfoLog)(GLuint, GLsizei, GLsizei*, GLchar*) = nullptr;
+    void(RK_API* BindAttribLocation)(GLuint, GLuint, const GLchar*) = nullptr;
+    GLint(RK_API* GetAttribLocation)(GLuint, const GLchar*) = nullptr;
+    void(RK_API* GetActiveAttrib)(GLuint, GLuint, GLsizei, GLsizei*, GLint*, GLenum*, GLchar*) = nullptr;
+    void(RK_API* GetActiveUniform)(GLuint, GLuint, GLsizei, GLsizei*, GLint*, GLenum*, GLchar*) = nullptr;
+    GLint(RK_API* GetUniformLocation)(GLuint, const GLchar*) = nullptr;
+    void(RK_API* GetUniformfv)(GLuint, GLint, GLfloat*) = nullptr;
+    void(RK_API* GetUniformiv)(GLuint, GLint, GLint*) = nullptr;
+    void(RK_API* ProgramUniform1fv)(GLuint, GLint, GLsizei, const GLfloat*) = nullptr;
+    void(RK_API* ProgramUniform2fv)(GLuint, GLint, GLsizei, const GLfloat*) = nullptr;
+    void(RK_API* ProgramUniform3fv)(GLuint, GLint, GLsizei, const GLfloat*) = nullptr;
+    void(RK_API* ProgramUniform4fv)(GLuint, GLint, GLsizei, const GLfloat*) = nullptr;
+    void(RK_API* ProgramUniform1iv)(GLuint, GLint, GLsizei, const GLint*) = nullptr;
+    void(RK_API* ProgramUniformMatrix4fv)(GLuint, GLint, GLsizei, GLboolean, const GLfloat*) = nullptr;
+    void(RK_API* PatchParameteri)(GLenum, GLint) = nullptr;
+    void(RK_API* TexImage3D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*) = nullptr;
+    void(RK_API* ActiveTexture)(GLenum) = nullptr;
+    void(RK_API* BindBuffer)(GLenum, GLuint) = nullptr;
+    const GLubyte*(RK_API* GetString)(GLenum) = nullptr;
+    void(RK_API* GetIntegerv)(GLenum, GLint*) = nullptr;
+    void(RK_API* GenTextures)(GLsizei, GLuint*) = nullptr;
+    void(RK_API* BindTexture)(GLenum, GLuint) = nullptr;
+    void(RK_API* TexParameteri)(GLenum, GLenum, GLint) = nullptr;
+    void(RK_API* PixelStorei)(GLenum, GLint) = nullptr;
+    void(RK_API* TexImage2D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*) = nullptr;
+    void(RK_API* TexSubImage2D)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void*) = nullptr;
+} g;
+
+// tomb123.exe, Steam build 25209630 (PE time stamp / image size checked before anything is patched).
+constexpr DWORD EXE_TIMESTAMP = 0x6AA156AA;
+constexpr DWORD EXE_IMAGE_SIZE = 0xC973000;
+// Its GL function table (filled by wglGetProcAddress in the GL set-up at 0x110F0) and the glDrawElements import.
+constexpr uint32_t EXE_GL_DELETEPROGRAM = 0xC6AB7D0;
+constexpr uint32_t EXE_GL_USEPROGRAM = 0xC6AB7E8;
+constexpr uint32_t EXE_GL_UNIFORM4FV = 0xC6AB898;
+constexpr uint32_t EXE_GL_UNIFORM1IV = 0xC6AB8C8;
+constexpr uint32_t EXE_GL_UNIFORMMATRIX4FV = 0xC6AB8E0;
+constexpr uint32_t EXE_IAT_DRAWELEMENTS = 0x66438;
+
+// ------------------------------------------------------------------------------------------------ settings
+// The look: the same ten values as the browser sample's sliders (and its trr.ini block).
+struct Look {
+    float amp;        // sideways relief of the walls, game units (1024 = one tile, Lara is about 760 tall)
+    float vamp;       // up / down relief everywhere (Lara's feet stand on the flat collision floor)
+    float flat_amp;   // extra up / down relief of floors and ceilings, zero at the tile edges
+    float strata;     // broken horizontal ledges (0-2)
+    float ridge;      // sharp folds instead of round bulges (0-2)
+    float warp;       // how much the pattern is bent so it never lines up with the grid (0-2)
+    float detail;     // pixel-level bumps (0-2)
+    float cracks;     // crack depth and darkness (0-2)
+    float relief;     // how much the bumps shade the light (0-2)
+    float tint;       // colour patches and moss (0-2)
+};
+// [rock] preset: 0 = My look (the values in trr.ini; defaults = the owner's own tuning of 2026-12-07), then the
+// browser sample's buttons. Ctrl+F9 steps through them while playing and writes the choice back.
+constexpr int PRESETS = 5;
+const char* const kPresetName[PRESETS] = {"custom (trr.ini)", "default", "rough cliffs", "subtle", "near original"};
+Look g_look[PRESETS] = {
+    {52, 20, 120, 0.60f, 1.00f, 1.00f, 2.00f, 1.65f, 1.05f, 2.00f},
+    {70, 12, 28, 1.00f, 1.00f, 1.00f, 1.00f, 1.00f, 1.00f, 1.00f},
+    {130, 16, 45, 1.60f, 1.50f, 1.20f, 1.30f, 1.40f, 1.30f, 1.10f},
+    {35, 6, 12, 0.60f, 0.60f, 0.80f, 0.60f, 0.50f, 0.70f, 0.60f},
+    {15, 4, 6, 0.20f, 0.30f, 0.50f, 0.35f, 0.25f, 0.50f, 0.40f},
+};
+struct Settings {
+    float tess_min = 14.0f;   // shortest edge piece near the camera, game units
+    float tess_k = 0.02f;     // edge piece length grows by this much per unit of distance
+    float tess_max = 64.0f;   // most pieces per edge
+    bool cw = false;          // winding of the generated triangles (only if rooms vanish with ccw)
+};
+Settings g_set;
+volatile int g_view = 0;     // 0 normal, 1 plain grey (shapes only), 2 texture classes in colour
+volatile int g_preset = 0;
+volatile bool g_per_texture = true;   // off: every texture is treated as rock
+// The look's parameters changed (any thread bumps it; each program copy takes them when it differs).
+std::atomic<unsigned> g_params_gen{1};
+std::atomic<bool> g_weights_dirty{false};   // the corner weights must be worked out again (render thread)
+
+// Texture classes (rock_tex.h letters): how much of the look each one gets. shape = weight of the displacement at its
+// corners; the others multiply the look's bumps, cracks, relief shading and colour patches / moss.
+// [rock] class_<letter>=shape,bumps,cracks,shade,colour in percent overrides a row.
+struct ClassLook { float shape, detail, cracks, relief, tint; };
+ClassLook g_cls[8] = {
+    {0.00f, 0.00f, 0.00f, 0.00f, 0.00f},   // N none: water, lava, fire, sky, paintings
+    {1.00f, 1.00f, 1.00f, 1.00f, 1.00f},   // R natural rock
+    {1.00f, 1.00f, 0.80f, 1.00f, 1.00f},   // G ground
+    {0.12f, 0.25f, 0.00f, 0.60f, 0.00f},   // S snow and sand: soft, no colour or moss (the snow layer shapes it)
+    {0.00f, 0.50f, 0.50f, 0.80f, 0.60f},   // M masonry: edges stay straight
+    {0.00f, 0.15f, 0.00f, 0.40f, 0.00f},   // O carvings, wood, metal, gold, tiles
+    {0.50f, 0.60f, 0.00f, 0.90f, 0.00f},   // P plants
+    {0.70f, 0.50f, 0.00f, 1.00f, 0.00f},   // F Atlantis flesh
+};
+// Grass and leaves: real blades grown by a geometry shader where a plant, ground or rock texture is green (not on snow,
+// masonry, carvings, water). density 0 = none; height and wind scale the blades. Not part of the looks.
+struct Grass { float density = 1.0f, height = 1.0f, wind = 1.0f; };
+Grass g_grass;
+const float kGrassClass[8] = {0.0f, 0.6f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};   // N R G S M O P F
+LARGE_INTEGER g_t0 = {};   // the blades' clock
+
+// Snow (and sand) floors: the browser sample's values ([rock] snow_*; sample: rock\sample\snow_prints.html). A deep
+// layer of snow (depth, game units: 180 is about shin-deep on Lara) that she wades through, digging a trench with the
+// snow pushed up ahead and to the sides, prints pressed into its bottom; it fills in again over `refill` seconds (0 =
+// it stays). Sand floors get a thin layer (sand) with prints only. Items lying in the snow sit in a hollow.
+struct Snow {
+    float depth = 180.0f, sand = 40.0f, drift = 0.8f;
+    float prints = 1.0f, rim = 0.2f, ragged = 0.7f, tread = 0.3f, drag = 0.0f, size = 1.05f;
+    float shade = 0.9f, slant = 0.35f, ao = 0.6f, packed = 0.8f;   // gentle: the trench reads, the snow stays bright
+    float sparkle = 0.25f, glints = 0.2f;
+    float wade = 0.7f, refill = 5.0f;
+};
+Snow g_snow;
+// [rock] keys of the snow values (the browser sample's block of values for the game): factors in percent, depths and the
+// refill in whole units / seconds.
+struct SnowKey { const wchar_t* key; float Snow::*field; float lo, hi, scale; };
+const SnowKey kSnowKeys[] = {
+    {L"snow_depth", &Snow::depth, 0, 300, 1},     {L"sand_depth", &Snow::sand, 0, 120, 1},
+    {L"snow_drift", &Snow::drift, 0, 2, 100},     {L"snow_wade", &Snow::wade, 0, 1, 100},
+    {L"snow_refill", &Snow::refill, 0, 30, 1},    {L"snow_prints", &Snow::prints, 0, 1, 100},
+    {L"snow_rim", &Snow::rim, 0, 1.5f, 100},      {L"snow_ragged", &Snow::ragged, 0, 1.5f, 100},
+    {L"snow_tread", &Snow::tread, 0, 1, 100},     {L"snow_drag", &Snow::drag, 0, 1, 100},
+    {L"snow_size", &Snow::size, 0.6f, 1.6f, 100}, {L"snow_shade", &Snow::shade, 0, 3, 100},
+    {L"snow_slant", &Snow::slant, 0, 1, 100},     {L"snow_ao", &Snow::ao, 0, 2, 100},
+    {L"snow_packed", &Snow::packed, 0, 2, 100},   {L"snow_sparkle", &Snow::sparkle, 0, 2, 100},
+    {L"snow_glints", &Snow::glints, 0, 1, 100},
+};
+float snow_size() { return g_snow.size < 0.6f ? 0.6f : g_snow.size; }
+// Which snow / sand (class S) textures are snow: the white ones (average colour about 210, 211, 212; texture 80 is
+// snow with rock); the rest are yellow sand (average colours measured from the DDS files).
+bool texture_is_snow(int id) {
+    switch (id) {
+        case 64: case 75: case 76: case 77: case 78: case 79: case 80: case 85: return true;
+        default: return false;
+    }
+}
+
+int class_of_texture(int id) {
+    if (id < 0 || id >= rocktex::kTextureCount) return 4;
+    const char* p = strchr(rocktex::kClassLetters, rocktex::kTextureClass[id]);
+    return p ? static_cast<int>(p - rocktex::kClassLetters) : 4;
+}
+
+// ------------------------------------------------------------------------------------------------ GLSL
+// Integer hash (pcg3d, Jarzynski & Olano 2020): the same numbers on every GPU and driver.
+const char* const kNoise = R"GLSL(
+uvec3 rk_pcg(uvec3 v) {
+    v = v * 1664525u + 1013904223u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    v ^= v >> 16u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    return v;
+}
+vec3 rk_hash(vec3 c) {
+    uvec3 u = rk_pcg(uvec3(ivec3(c) + ivec3(65536)));
+    return vec3(u >> 8u) * (2.0 / 16777215.0) - 1.0;
+}
+// gradient noise, about -1..1
+float rk_noise(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = p - i;
+    vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float n000 = dot(rk_hash(i), f);
+    float n100 = dot(rk_hash(i + vec3(1.0, 0.0, 0.0)), f - vec3(1.0, 0.0, 0.0));
+    float n010 = dot(rk_hash(i + vec3(0.0, 1.0, 0.0)), f - vec3(0.0, 1.0, 0.0));
+    float n110 = dot(rk_hash(i + vec3(1.0, 1.0, 0.0)), f - vec3(1.0, 1.0, 0.0));
+    float n001 = dot(rk_hash(i + vec3(0.0, 0.0, 1.0)), f - vec3(0.0, 0.0, 1.0));
+    float n101 = dot(rk_hash(i + vec3(1.0, 0.0, 1.0)), f - vec3(1.0, 0.0, 1.0));
+    float n011 = dot(rk_hash(i + vec3(0.0, 1.0, 1.0)), f - vec3(0.0, 1.0, 1.0));
+    float n111 = dot(rk_hash(i + vec3(1.0, 1.0, 1.0)), f - vec3(1.0, 1.0, 1.0));
+    return 1.6 * mix(mix(mix(n000, n100, u.x), mix(n010, n110, u.x), u.y),
+                     mix(mix(n001, n101, u.x), mix(n011, n111, u.x), u.y), u.z);
+}
+)GLSL";
+
+// The shape: a height field (world position in, about -1..1 out; game coordinates, y grows downward, a tile is 1024),
+// applied along the room corners' shared inward normal (the PN-AEN idea: one averaged normal per corner, so two faces
+// meeting at an edge move it alike and nothing ever slides sideways and folds). Octaves finer than the tessellation
+// around that point are left out (band-limited like a mip-mapped displacement map), so the shape does not swim as the
+// tessellation changes with distance. Shared by the tessellation evaluation and the pixel shader (which works out the
+// lighting normal from the same field per pixel, not from the triangles).
+const char* const kHeight = R"GLSL(
+uniform vec4 uRock;    // x wall relief, y extra relief everywhere, z floor / ceiling relief, w geometry on
+uniform vec4 uShape;   // x strata, y ridge, z warp
+float rk_band(float seg, float wavelength) { return 1.0 - smoothstep(wavelength * 0.12, wavelength * 0.3, seg); }
+float rk_height(vec3 wp, float seg) {
+    vec3 q = wp * (1.0 / 1024.0);
+    vec3 w = vec3(rk_noise(q * 0.6 + vec3(3.1, 7.7, 1.3)),
+                  rk_noise(q * 0.6 + vec3(17.3, 2.9, 11.1)),
+                  rk_noise(q * 0.6 + vec3(29.9, 13.7, 5.3)));
+    vec3 r = q + w * 0.8 * uShape.z;
+    float h = rk_noise(r * 1.4);
+    h += 0.5 * rk_noise(r * 3.3 + 7.0) * rk_band(seg, 310.0);
+    h += 0.25 * rk_noise(r * 7.9 + 3.0) * rk_band(seg, 130.0);
+    float rid = 1.0 - abs(rk_noise(r * 2.2 + 61.0));
+    h += 0.55 * (rid * rid - 0.45) * uShape.y * rk_band(seg, 460.0);
+    // broken ledges: a soft step every ~260 units of height, only in places
+    float sy = wp.y * (1.0 / 260.0) + 2.5 * rk_noise(q * vec3(0.7, 0.15, 0.7) + 91.0);
+    float st = smoothstep(0.45, 0.98, fract(sy)) - 0.5;
+    float sa = smoothstep(0.0, 0.35, rk_noise(q * 0.45 + 13.0));
+    h += 0.7 * st * sa * uShape.x * rk_band(seg, 260.0);
+    return h;
+}
+// the relief for a corner normal: walls get uRock.x, floors and ceilings uRock.z, everything uRock.y more
+float rk_amp(vec3 dn) { return (mix(uRock.x, uRock.z, dn.y * dn.y) + uRock.y) * 0.75; }
+)GLSL";
+
+// The corners' normal and weight as a field of the world position: the lattice filtered (trilinear) at the point
+// itself. Room faces lie on the lattice's planes, so this is the blend of a face's own corners; and because it depends
+// on the position only, a big face and the small faces along its edge (TR rooms are full of such T-junctions) get the
+// same value at every shared spot and stay closed.
+const char* const kLattice = R"GLSL(
+uniform sampler3D uRockLat;   // per room corner: rgb the shared inward normal (0.5 + 0.5 n), a the shape weight
+uniform vec4 uLatO;           // the lattice's world origin; w: 1 when there is one
+vec4 rk_field(vec3 w) {
+    if (uLatO.w < 0.5) return vec4(0.0);
+    vec3 size = vec3(textureSize(uRockLat, 0));
+    vec3 c = (w - uLatO.xyz) / vec3(1024.0, 256.0, 1024.0);
+    if (any(lessThan(c, vec3(-0.5))) || any(greaterThan(c, size - 0.5))) return vec4(0.0);
+    vec4 t = texture(uRockLat, (c + 0.5) / size);
+    return vec4(t.rgb * 2.0 - 1.0, t.a);
+}
+)GLSL";
+
+// Snow: on snow floors a deep layer stands above the floor (Lara's feet are on the floor, so she wades through it), on
+// sand floors a thin one. It is shaped by soft drifts, dug out where she (or a wolf) went, pressed down to the floor
+// under each print, and piled up where the snow was pushed; the map of all that slowly fills in again (the refill).
+// Where the layer runs out onto the stone beside a snow floor it ends along a wandering line with a soft slope.
+const char* const kSnowMap = R"GLSL(
+uniform vec4 uSnow;    // x snow depth (game units), y prints (0..1), z pushed-up snow, w drifts
+uniform vec4 uSnow2;   // x ragged, y tread, z sand depth, w the level's snow texture layer (-1: none)
+uniform vec4 uSnow3;   // x light and shade, y low light, z hollows, w packed snow
+uniform vec4 uSnow4;   // x sparkle, y glints, z the level's sand texture layer (-1: none), w on
+uniform vec4 uSnowO;   // the map: xy world x / z of its corner, z units per texel, w texels across
+uniform sampler2D uSnowDef;   // r pressed down (1 = to the floor), g pushed up, b the print's heading, a sole
+vec4 rk_def_lin(vec2 xz) {
+    if (uSnowO.w < 1.0) return vec4(0.0);
+    vec2 t = (xz - uSnowO.xy) / (uSnowO.z * uSnowO.w);
+    if (any(lessThan(t, vec2(0.0))) || any(greaterThan(t, vec2(1.0)))) return vec4(0.0);
+    return textureLod(uSnowDef, t, 0.0);
+}
+// smooth: a cubic B-spline of the map from four bilinear taps (no 6-unit texel steps in the slopes)
+vec4 rk_def(vec2 xz) {
+    if (uSnowO.w < 1.0) return vec4(0.0);
+    vec2 t = (xz - uSnowO.xy) / uSnowO.z - 0.5;
+    if (any(lessThan(t, vec2(1.0))) || any(greaterThan(t, vec2(uSnowO.w - 2.0)))) return vec4(0.0);
+    vec2 i = floor(t), f = t - i, f2 = f * f, f3 = f2 * f;
+    vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0;
+    vec2 w2 = 1.0 - w0 - w1 - w3;
+    vec2 g0 = w0 + w1, g1 = w2 + w3;
+    vec2 c0 = (i - 0.5 + w1 / g0) / uSnowO.w, c1 = (i + 1.5 + w3 / g1) / uSnowO.w;
+    return g0.y * (g0.x * textureLod(uSnowDef, c0, 0.0) + g1.x * textureLod(uSnowDef, vec2(c1.x, c0.y), 0.0))
+         + g1.y * (g0.x * textureLod(uSnowDef, vec2(c0.x, c1.y), 0.0) + g1.x * textureLod(uSnowDef, c1, 0.0));
+}
+// the map softened over ~10 units, for the geometry (tessellation pieces are 16 units at best)
+vec4 rk_def_soft(vec2 xz) {
+    return 0.25 * (rk_def(xz + vec2(5.0, 5.0)) + rk_def(xz + vec2(-5.0, 5.0)) + rk_def(xz + vec2(5.0, -5.0))
+                 + rk_def(xz + vec2(-5.0, -5.0)));
+}
+float rk_drift(vec2 xz) {
+    return 0.8 + uSnow.w * (0.3 * rk_noise(vec3(xz * (1.0 / 900.0), 7.7)) + 0.08 * rk_noise(vec3(xz * (1.0 / 210.0), 3.1)));
+}
+// Where the layer runs out: k = the floor corners' marks here (1 on a snow floor, falling to 0 across the stone next to
+// it); > 0 inside the layer. The line where it ends wanders between a fifth and four fifths of the way across.
+float rk_edge_t(vec2 xz, float k) {
+    return 1.8 * k - 0.9 + 0.34 * rk_noise(vec3(xz * (1.0 / 430.0), 2.3)) + 0.1 * rk_noise(vec3(xz * (1.0 / 120.0), 4.1));
+}
+float rk_edge(vec2 xz, float k) { return k >= 0.999 ? 1.0 : smoothstep(0.0, 0.4, rk_edge_t(xz, k)); }   // full on the floor itself
+// the layer's height above the floor (game units). k: r the snow corners' weight here, g the sand corners'
+float rk_snow_h(vec2 xz, vec2 k) {
+    float kk = k.x + k.y;
+    if (kk < 0.002) return 0.0;
+    float e = rk_edge(xz, min(kk, 1.0));
+    if (e <= 0.0) return 0.0;
+    float D = (k.x * uSnow.x + k.y * uSnow2.z) / kk;
+    vec4 d = rk_def_soft(xz);
+    return D * e * max(0.0, rk_drift(xz) + uSnow.y * (uSnow.z * d.g - 1.05 * d.r));
+}
+)GLSL";
+
+// Which room corners have the layer: r a snow floor meets there, g a sand floor, b the top of a wall, a the foot of one.
+// A floor (or slope) takes its own corners' marks across the face. A wall takes only those of its top corners and
+// keeps them for its top part (the layer's edge over a drop lifts the wall's top with it, no gap); a snow floor at its
+// foot rises against it, and the wall stays as it is.
+const char* const kSnowLat = R"GLSL(
+uniform sampler3D uSnowLat;
+vec4 rk_snow_mark(vec3 w) {
+    ivec3 size = textureSize(uSnowLat, 0);
+    ivec3 c = ivec3(floor((w - uLatO.xyz) / vec3(1024.0, 256.0, 1024.0) + 0.5));
+    if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, size))) return vec4(0.0);
+    return texelFetch(uSnowLat, c, 0);
+}
+// a corner of a wall triangle is one of its top corners: above its partner (the corner straight below or above it in
+// the same triangle), or without one, where a wall's top (and no wall's foot) meets
+float rk_wall_top(vec3 a, vec3 b, vec3 c, vec4 m) {
+    vec2 db = b.xz - a.xz, dc = c.xz - a.xz;
+    if (dot(db, db) < 4.0) return a.y < b.y ? 1.0 : 0.0;
+    if (dot(dc, dc) < 4.0) return a.y < c.y ? 1.0 : 0.0;
+    if (m.b > 0.5 && m.a < 0.5) return 1.0;
+    if (m.a > 0.5 && m.b < 0.5) return 0.0;
+    return a.y < (a.y + b.y + c.y) / 3.0 - 1.0 ? 1.0 : 0.0;
+}
+// how far the layer lifts this point (P.y -= it); sw: x the layer's corners here (floors), y sand (0..1), z on a wall
+// under the layer's edge: how far the point now stands above the wall's top (units; -1000 elsewhere)
+float rk_snow_lift(vec3 wp, vec3 b, vec3 w0, vec3 w1, vec3 w2, vec3 n, out vec3 sw) {
+    sw = vec3(0.0, 0.0, -1000.0);
+    if (uSnow4.w < 0.5 || uLatO.w < 0.5) return 0.0;
+    vec4 m0 = rk_snow_mark(w0), m1 = rk_snow_mark(w1), m2 = rk_snow_mark(w2);
+    if (m0.r + m0.g + m1.r + m1.g + m2.r + m2.g <= 0.0) return 0.0;
+    vec3 fn = cross(w1 - w0, w2 - w0);
+    float fl = length(fn);
+    fn = fl > 1e-3 ? fn / fl : n;
+    if (dot(fn, n) < 0.0) fn = -fn;
+    if (fn.y < -0.6) {   // a floor or a slope (up is -y)
+        vec2 k = b.x * m0.rg + b.y * m1.rg + b.z * m2.rg;
+        sw.xy = vec2(k.x + k.y, k.y / max(k.x + k.y, 1e-3));
+        return rk_snow_h(wp.xz, k);
+    }
+    if (fn.y > 0.6) return 0.0;   // a ceiling
+    vec3 top = vec3(rk_wall_top(w0, w1, w2, m0), rk_wall_top(w1, w2, w0, m1), rk_wall_top(w2, w0, w1, m2));
+    vec2 k = top.x * b.x * m0.rg + top.y * b.y * m1.rg + top.z * b.z * m2.rg;
+    if (k.x + k.y < 0.001) return 0.0;
+    float T = dot(top, b);
+    float lift = rk_snow_h(wp.xz, k) * smoothstep(0.65, 1.0, T);
+    // the wall's top above this point: along its top edge (two top corners) or level with its one top corner
+    float nt = dot(top, vec3(1.0));
+    float ytop = dot(top, vec3(w0.y, w1.y, w2.y)) / max(nt, 1.0);
+    if (nt > 1.5 && nt < 2.5) {
+        vec3 A = top.x > 0.5 ? w0 : w1, B = top.z > 0.5 ? w2 : w1;
+        vec2 e = B.xz - A.xz;
+        float s = clamp(dot(wp.xz - A.xz, e) / max(dot(e, e), 1.0), 0.0, 1.0);
+        ytop = mix(A.y, B.y, s);
+    }
+    sw = vec3(0.0, k.y / max(k.x + k.y, 1e-3), lift - (wp.y - ytop));
+    return lift;
+}
+)GLSL";
+
+const char* const kTesMain = R"GLSL(
+    precise vec3 w0 = tc_vWorldPos[0];
+    precise vec3 w1 = tc_vWorldPos[1];
+    precise vec3 w2 = tc_vWorldPos[2];
+    precise vec3 wp = b.x * w0 + b.y * w1 + b.z * w2;
+    vec3 n = normalize(b.x * tc_vNormal[0] + b.y * tc_vNormal[1] + b.z * tc_vNormal[2]);
+    vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
+    // the corners' shared normal and weight at this very point (a field of the position: closed at every T-junction)
+    vec4 fc = rk_field(wp);
+    vec3 an = fc.xyz;
+    float k = fc.w;
+    float al = length(an);
+    vec3 dn = al > 0.05 ? an / al : n;
+    float A = uRock.w > 0.5 ? rk_amp(dn) * k : 0.0;
+    float seg = max(uRock3.x, length(wp - cam) * uRock3.y);
+    float h = A > 0.5 ? rk_height(wp, seg) : 0.0;
+    vec3 P = wp + dn * (h * A);
+    vec3 sw = vec3(0.0, 0.0, -1000.0);
+    if (uRock.w > 0.5) P.y -= rk_snow_lift(wp, b, w0, w1, w2, n, sw);   // the snow layer (y grows downward)
+    vNormal = n;
+    vFaceN = n;
+    vRock = vec4(h * min(k, 1.0), 0.0, A, 0.0);
+    vSnowW = sw;
+    vUndisp = wp;
+    vAvgN = dn;
+    vWorldPos = P;
+    vec3 p = P - cam;
+    vPos = p;
+    vFog = clamp(exp(-((length(p) / 15000.0) * (length(p) / 15000.0))), 0.0, 1.0);
+    gl_Position = uProjMatrix * vec4(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p), dot(uViewMatrix[2].xyz, p), 1.0);
+}
+)GLSL";
+
+// Pixel shader additions. Bumps: Mikkelsen's surface gradient from screen derivatives of a procedural height (no
+// tangents needed). Octaves finer than the pixel footprint fade out, so far walls do not shimmer.
+const char* const kFsFuncs = R"GLSL(
+vec2 rk_worley(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = p - i;
+    float f1 = 9.0, f2 = 9.0;
+    for (int z = -1; z <= 1; z++)
+    for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++) {
+        vec3 c = vec3(float(x), float(y), float(z));
+        vec3 r = c + rk_hash(i + c) * 0.42 + 0.5 - f;
+        float d = dot(r, r);
+        if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; }
+    }
+    return sqrt(vec2(f1, f2));
+}
+// 0..1, 1 in the middle of a crack. q in tiles, fw = pixel footprint in tiles.
+float rk_crack(vec3 q, float fw) {
+    vec3 w = vec3(rk_noise(q * 1.7), rk_noise(q * 1.7 + 19.1), rk_noise(q * 1.7 + 37.7)) * 0.3;
+    vec2 F = rk_worley(q * 1.6 + w);
+    float edge = F.y - F.x;
+    float width = 0.022 * (0.5 + abs(rk_noise(q * 3.1 + 5.0)));
+    float weff = max(width, fw * 1.6 * 3.0);   // thinner than ~3 pixels: wider and fainter, never a flickering line
+    float c = (1.0 - smoothstep(0.0, weff, edge)) * (width / weff);
+    return c * smoothstep(-0.1, 0.3, rk_noise(q * 0.9 + 71.0));
+}
+vec3 rk_bump(vec3 n, vec3 p, float h) {
+    vec3 dpdx = dFdx(p), dpdy = dFdy(p);
+    float dhdx = dFdx(h), dhdy = dFdy(h);
+    vec3 r1 = cross(dpdy, n), r2 = cross(n, dpdx);
+    float det = dot(dpdx, r1);
+    if (abs(det) < 1e-8) return n;
+    vec3 gr = (dhdx * r1 + dhdy * r2) * sign(det);
+    return normalize(abs(det) * n - gr);
+}
+// an octave of this wavelength fades out well before a pixel covers a quarter of it (no crawling specks when moving)
+float rk_oct(float fw, float len) { return 1.0 - smoothstep(len * 0.07, len * 0.18, fw); }
+int rk_cls = 1;          // this pixel's texture class (set by rk_detail)
+float rk_shade_k = 1.0;  // its relief shading multiplier
+float rk_snowmask = 0.0; // how white and colourless its texture is (snow)
+// ---- the snow layer at this pixel (set by rk_snow_surface before the face's own bumps)
+float rk_sn_k = 0.0;          // the layer here (floors): 0 none .. 1 full
+float rk_sn_kk = 0.0;         // the floor corners' weight (where the layer runs out)
+float rk_sn_cover = 0.0;      // how much the layer hides the face's own texture
+float rk_sn_sand = 0.0;       // 1 sand, 0 snow
+float rk_sn_snow = 0.0;       // the pixel shows snow (white): glints, blue in the shade
+vec3 rk_sn_col = vec3(0.82);  // the layer's own colour where it covers the face
+// the surface with the pixel-sized detail: lumps in the pushed-up snow, the sole's lugs, sand ripples or fine snow
+float rk_snow_hp(vec2 xz, float fw, float kk, float sand) {
+    float e = rk_edge(xz, kk);
+    if (e <= 0.0) return 0.0;
+    float D = mix(uSnow.x, uSnow2.z, sand);
+    vec4 d = rk_def(xz);
+    float pr = uSnow.y * d.r;
+    float lump = 1.0 + uSnow2.x * 0.35 * rk_noise(vec3(xz * (1.0 / 16.0), 1.7)) * rk_oct(fw, 16.0);
+    float h = D * max(0.0, rk_drift(xz) + uSnow.z * uSnow.y * d.g * lump - 1.05 * pr);
+    float inside = smoothstep(0.55, 0.9, pr);
+    if (uSnow2.y > 0.0 && inside > 0.0) {   // the sole's lugs at the bottom of a print, along its heading
+        ivec2 tc = clamp(ivec2((xz - uSnowO.xy) / uSnowO.z), ivec2(0), ivec2(int(uSnowO.w) - 1));
+        vec4 tx = texelFetch(uSnowDef, tc, 0);
+        float a = tx.b * 6.2831853;
+        vec2 fwd = vec2(sin(a), cos(a));
+        float u = dot(xz, fwd) * (1.0 / 12.0), v = dot(xz, vec2(fwd.y, -fwd.x)) * (1.0 / 10.0);
+        float ru = abs(fract(u) - 0.5), rv = abs(fract(v + 0.5 * floor(u)) - 0.5);
+        float lug = (1.0 - smoothstep(0.22, 0.3, ru)) * (1.0 - smoothstep(0.26, 0.34, rv));
+        h -= uSnow2.y * 4.0 * lug * inside * tx.a * rk_oct(fw, 12.0);
+    }
+    if (sand > 0.5) {   // wind ripples, flattened where something pressed
+        float ph = dot(xz, vec2(0.8, 0.6)) * (1.0 / 34.0) + 1.6 * rk_noise(vec3(xz * (1.0 / 260.0), 5.5));
+        h += uSnow.w * 2.2 * sin(ph * 6.2831853) * (1.0 - clamp(pr * 1.4, 0.0, 1.0)) * rk_oct(fw, 34.0);
+    } else {
+        h += 0.6 * rk_noise(vec3(xz * (1.0 / 40.0), 9.1)) * (1.0 - 0.7 * clamp(pr, 0.0, 1.0)) * rk_oct(fw, 40.0);
+    }
+    return h * e;
+}
+// the prints alone (drifts left out): the hollows' shade and the shadows
+float rk_ph(vec2 xz, float D) {
+    vec4 d = rk_def_lin(xz);
+    return D * max(-0.8, uSnow.y * (uSnow.z * d.g - 1.05 * d.r));
+}
+// how much the snow around stands above this point (mean slope up to the rims): the hollows' shade
+float rk_cavity(vec2 xz, float p0, float D) {
+    const vec2 K[8] = vec2[8](vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(-1.0, 0.0), vec2(0.0, -1.0),
+                              vec2(0.707, 0.707), vec2(-0.707, 0.707), vec2(-0.707, -0.707), vec2(0.707, -0.707));
+    float occ = 0.0;
+    for (int i = 0; i < 8; i++) {
+        float r = i < 4 ? 18.0 : 40.0;
+        occ += max(0.0, rk_ph(xz + K[i] * r, D) - p0) / r;
+    }
+    return occ * 0.125;
+}
+// the key light: the room's light, brought down toward the horizon by "low light" (so the prints read)
+vec3 rk_key(vec3 pos) {
+    vec3 lv = uLightPos[0].xyz - pos * uLightPos[0].w;
+    vec3 L = dot(lv, lv) > 1.0 ? normalize(lv) : vec3(0.0, -1.0, 0.0);
+    L = normalize(L + vec3(0.2, -0.9, 0.15));
+    vec2 hz = normalize(L.xz + vec2(0.3, 0.2));
+    float el = mix(asin(clamp(-L.y, 0.0, 1.0)), 0.3, uSnow3.y);
+    return vec3(hz.x * cos(el), -sin(el), hz.y * cos(el));
+}
+// in the shadow of a pile or a trench wall: a few steps toward the light over the prints
+float rk_shadow(vec2 xz, float p0, vec3 K, float D) {
+    float hl = length(K.xz);
+    if (hl < 0.05) return 0.0;
+    vec2 dir = K.xz / hl;
+    float tn = -K.y / hl, s = 0.0;
+    for (int i = 1; i <= 5; i++) {
+        float r = 8.0 * float(i) * (1.0 + 0.25 * float(i));
+        s = max(s, smoothstep(0.0, 8.0, rk_ph(xz + dir * r, D) - p0 - r * tn));
+    }
+    return s;
+}
+// Glints: a few crystals (cells of 3 units), each a point that flashes when its facet mirrors the light to the eye;
+// dimmer and gone where a pixel covers several cells (no flicker in the distance).
+float rk_glint(vec3 x, vec3 n, vec3 V, vec3 K, float fw) {
+    const float cell = 3.0;
+    vec2 c = floor(x.xz / cell);
+    vec3 r = rk_hash(vec3(c, 17.0));
+    if (r.x * 0.5 + 0.5 > uSnow4.y * 0.1) return 0.0;
+    vec3 f = normalize(rk_hash(vec3(c, 29.0)) * 0.55 + n);
+    float g = smoothstep(0.975, 0.995, dot(f, normalize(V + K)));
+    vec2 q = x.xz / cell - c - 0.5 - 0.3 * r.yz;
+    float rad = max(0.3, 0.6 * fw / cell);
+    g *= (1.0 - smoothstep(rad * 0.4, rad, length(q))) * min(1.0, 0.09 / (rad * rad));
+    return g * (1.0 - smoothstep(cell * 0.8, cell * 2.0, fw));
+}
+// The layer at this pixel: how much it covers the face (the stone it spilled onto, rock painted in a snow texture, a
+// wall's lifted top under its edge) and with what colour (the level's own snow or sand texture, laid from above), and
+// on floors its normal. x: the point before the layer lifted it, wp: after.
+vec3 rk_snow_surface(vec3 x, vec3 wp, vec3 n, vec3 fn) {
+    int layer = clamp(int(vLayer + 0.5), 0, 255);
+    bool own = int(uLayerCls[layer >> 2][layer & 3] + 0.5) == 3;   // a snow / sand texture: the layer is its own
+    vec3 a = texture(sTex0, vec3(vTexCoord.xy, vLayer)).rgb;
+    float mx = max(a.r, max(a.g, a.b)), mn = min(a.r, min(a.g, a.b));
+    float white = smoothstep(0.45, 0.65, mx) * (1.0 - smoothstep(0.07, 0.16, (mx - mn) / max(mx, 0.001)));
+    float fw = length(fwidth(wp));
+    rk_sn_sand = clamp(vSnowW.y, 0.0, 1.0);
+    float sand = step(0.5, rk_sn_sand);
+    vec2 q;
+    if (vSnowW.z > -500.0) {   // a wall under the layer's edge: its lifted top is the side of the layer
+        rk_sn_cover = smoothstep(-34.0, -18.0, vSnowW.z + 10.0 * rk_noise(wp * (1.0 / 23.0)));
+        q = (abs(fn.x) > abs(fn.z) ? wp.zy : wp.xy) * (1.0 / 1024.0);
+    } else {
+        rk_sn_kk = clamp(vSnowW.x, 0.0, 1.0);
+        float t = rk_edge_t(x.xz, rk_sn_kk);
+        rk_sn_k = rk_sn_kk >= 0.999 ? 1.0 : smoothstep(0.0, 0.4, t);
+        if (own) rk_sn_cover = sand > 0.5 ? 0.0 : (1.0 - white) * rk_sn_k;
+        else rk_sn_cover = max(smoothstep(-0.04, 0.05, t), 0.85 * smoothstep(0.4, 0.62, rk_noise(vec3(x.xz * (1.0 / 38.0), 6.6)))
+                                                                  * smoothstep(-0.28, -0.06, t));   // and a few patches
+        q = x.xz * (1.0 / 1024.0);
+    }
+    if (rk_sn_cover > 0.0) {
+        float lay = sand > 0.5 ? uSnow4.z : uSnow2.w;
+        rk_sn_col = lay >= 0.0 ? textureGrad(sTex0, vec3(fract(q), lay), dFdx(q), dFdy(q)).rgb
+                               : (sand > 0.5 ? vec3(0.66, 0.5, 0.3) : vec3(0.82));
+    }
+    rk_sn_snow = (1.0 - sand) * max(own ? white : 0.0, rk_sn_cover);
+    if (rk_sn_k <= 0.001) return n;
+    float e = clamp(fw * 0.9, 2.0, 6.0);
+    float h0 = rk_snow_hp(x.xz, fw, rk_sn_kk, sand);
+    float hx = rk_snow_hp(x.xz + vec2(e, 0.0), fw, rk_sn_kk, sand);
+    float hz = rk_snow_hp(x.xz + vec2(0.0, e), fw, rk_sn_kk, sand);
+    // the surface is y = floor - h (y grows downward); its upward normal is (dh/dx, -1, dh/dz) negated in x and z
+    vec3 ns = normalize(vec3(-(hx - h0) / e, -1.0, -(hz - h0) / e));
+    return normalize(mix(n, ns, smoothstep(0.0, 0.3, max(rk_sn_k, rk_sn_cover))));
+}
+// The snow's light, gentle: the trench and the prints read, the snow stays bright and soft. Returns what the room's
+// light is multiplied by; tint and add (sheen, glints) are added to.
+vec3 rk_snow_light(vec3 x, vec3 n, vec3 fn, vec3 pos, inout vec3 tint, inout vec3 add) {
+    float ks = rk_sn_k;
+    float D = mix(uSnow.x, uSnow2.z, step(0.5, rk_sn_sand));
+    vec3 K = rk_key(pos);
+    float p0 = rk_ph(x.xz, D);
+    float ao = 1.0 - clamp(uSnow3.z * 0.25 * rk_cavity(x.xz, p0, D), 0.0, 0.3);
+    float sh = uSnow3.x > 0.0 && ks > 0.001 ? rk_shadow(x.xz, p0, K, D) : 0.0;
+    float a = 0.5 + 0.5 * dot(n, K), b = 0.5 + 0.5 * dot(fn, K);
+    float m = pow(clamp(a / max(b, 0.15), 0.3, 1.8), uSnow3.x) * mix(1.0, ao, ks) * (1.0 - 0.2 * min(uSnow3.x, 1.0) * sh * ks);
+    vec3 mul = vec3(clamp(m, 0.62, 1.5));
+    mul *= mix(vec3(1.0), vec3(0.88, 0.94, 1.0), clamp((sh * 0.8 + (1.0 - ao) * 1.2) * ks * rk_sn_snow, 0.0, 1.0));
+    vec4 d = rk_def(x.xz);
+    float pr = clamp(uSnow.y * d.r, 0.0, 1.0) * ks;
+    vec3 pc = mix(vec3(0.84, 0.74, 0.62), vec3(0.88, 0.92, 0.98), rk_sn_snow);   // packed: sand darker, snow bluish
+    tint *= max(mix(vec3(1.0), pc, pr * uSnow3.w), vec3(0.3));
+    tint *= 1.0 + (0.04 + 0.05 * uSnow.y * d.g) * ks * rk_sn_snow;   // fresh snow a touch brighter, piles more
+    vec3 V = normalize(-pos);
+    float fw = length(fwidth(x));
+    add += vec3(pow(max(dot(n, normalize(V + K)), 0.0), 48.0) * 0.25 * pr * min(uSnow3.w, 1.5) * rk_sn_snow);
+    add += vec3(0.92, 0.96, 1.0) * rk_glint(x, n, V, K, fw) * uSnow4.x * 1.4 * ks * rk_sn_snow * (1.0 - pr);
+    return mul;
+}
+vec3 rk_detail(vec3 wp, vec3 n, out float ao, out vec3 tint) {
+    // the class of the texture this face shows, and how much of the look it gets
+    int layer = clamp(int(vLayer + 0.5), 0, 255);
+    rk_cls = int(uLayerCls[layer >> 2][layer & 3] + 0.5);
+    vec4 k = uCls[clamp(rk_cls, 0, 7)];
+    // snow on any texture (white, colourless): soft, no cracks, no colour patches or moss
+    vec3 a = texture(sTex0, vec3(vTexCoord.xy, vLayer)).rgb;
+    float mx = max(a.r, max(a.g, a.b)), mn = min(a.r, min(a.g, a.b));
+    float snow = smoothstep(0.45, 0.65, mx) * (1.0 - smoothstep(0.07, 0.16, (mx - mn) / max(mx, 0.001)));
+    rk_snowmask = snow;
+    snow = max(snow, rk_sn_cover);   // under the snow layer's cover: no rock bumps, cracks, colour or moss
+    vec3 q = wp * (1.0 / 1024.0);
+    float fw = length(fwidth(wp));
+    float h = 0.0;
+    h += 7.0 * rk_noise(q * 5.1) * rk_oct(fw, 200.0);
+    h += 3.5 * rk_noise(q * 12.0 + 5.0) * rk_oct(fw, 85.0);
+    h += 1.6 * rk_noise(q * 28.0 + 9.0) * rk_oct(fw, 36.0);
+    float rid = 1.0 - abs(rk_noise(q * 4.0 + 33.0));
+    h += 5.0 * rid * rid * rk_oct(fw, 120.0);
+    h *= uRock2.x * k.x * (1.0 - 0.75 * snow);
+    float ck = uRock2.y * k.y * (1.0 - snow);
+    float c = ck > 0.0 ? rk_crack(q, fw * (1.0 / 1024.0)) * ck : 0.0;
+    h -= 12.0 * c;
+    vec3 nb = rk_bump(n, wp, h);
+    ao = clamp(1.0 + 0.45 * vRock.x + 0.025 * h - 0.6 * min(c, 1.0), 0.3, 1.15);
+    float m = rk_noise(q * 0.8 + 101.0);
+    vec3 t = mix(vec3(0.80, 0.78, 0.74), vec3(1.10, 1.07, 1.02), clamp(0.5 + 0.9 * m, 0.0, 1.0));
+    float moss = smoothstep(0.6, 0.92, -nb.y) * smoothstep(0.1, 0.5, rk_noise(q * 1.9 + 57.0))
+               * clamp(0.6 - vRock.x, 0.0, 1.0);
+    t = mix(t, t * vec3(0.72, 0.9, 0.6), moss * 0.55);
+    tint = mix(vec3(1.0), t, uRock2.w * k.w * (1.0 - snow));
+    rk_shade_k = k.z;
+    return nb;
+}
+float rk_light(vec3 n, vec3 nf, vec3 pos, float ao) {
+    vec3 lv = uLightPos[0].xyz - pos * uLightPos[0].w;
+    vec3 L = dot(lv, lv) > 1.0 ? normalize(lv) : vec3(0.0, -1.0, 0.0);
+    L = normalize(L + vec3(0.2, -0.9, 0.15));
+    float a = 0.5 + 0.5 * dot(n, L);
+    float b = 0.5 + 0.5 * dot(nf, L);
+    float s = clamp(a / max(b, 0.2), 0.45, 1.6);
+    return mix(1.0, s, uRock2.z * rk_shade_k) * mix(1.0, ao, min(rk_shade_k, 1.0));
+}
+// the "texture classes" view: N blue, R grey, G brown, S white, M orange, O purple, P green, F pink
+vec3 rk_class_colour(int c) {
+    const vec3 col[8] = vec3[8](vec3(0.10, 0.12, 0.35), vec3(0.50, 0.50, 0.50), vec3(0.45, 0.30, 0.15),
+                               vec3(0.92, 0.92, 0.95), vec3(0.85, 0.48, 0.12), vec3(0.55, 0.28, 0.70),
+                               vec3(0.22, 0.62, 0.18), vec3(0.90, 0.45, 0.55));
+    return col[clamp(c, 0, 7)];
+}
+// The shape's normal at this pixel, from the height field itself at the undisplaced point (not from the tessellated
+// triangles, whose points slide as the tessellation changes with distance: lighting from them crawls).
+vec3 rk_pixel_normal(vec3 x, vec3 dn, float A, vec3 fn, vec3 cam) {
+    if (A < 0.5) return fn;
+    vec3 t1 = normalize(cross(fn, abs(fn.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    vec3 t2 = cross(fn, t1);
+    float seg = max(uRock3.x, length(x - cam) * uRock3.y);
+    float e = max(3.0, seg * 0.35);
+    vec3 p0 = x + dn * (rk_height(x, seg) * A);
+    vec3 pa = x + t1 * e + dn * (rk_height(x + t1 * e, seg) * A);
+    vec3 pb = x + t2 * e + dn * (rk_height(x + t2 * e, seg) * A);
+    vec3 nn = normalize(cross(pa - p0, pb - p0));
+    return dot(nn, fn) < 0.0 ? -nn : nn;
+}
+// Where the shape turns a face far from its own direction (the sides of a bulge), its UV mapping stretches: there the
+// texture is projected from the world on the three axes instead (triplanar, as terrain cliffs do in AAA engines),
+// blended by how far the face turned. The game's own texture lookups in main() come here (the #define below).
+float rk_tri_w = 0.0;
+vec3 rk_tri_n = vec3(0.0, -1.0, 0.0);
+vec3 rk_tri_p = vec3(0.0);
+vec4 rk_tex(sampler2DArray s, vec3 c) {
+    vec3 q = rk_tri_p * (1.0 / 1024.0);
+    vec3 qx = dFdx(q), qy = dFdy(q);
+    vec4 a = texture(s, c);
+    if (rk_tri_w <= 0.001) return a;
+    vec3 m = abs(rk_tri_n);
+    m *= m;
+    m *= m;
+    m /= max(m.x + m.y + m.z, 1e-4);
+    vec4 t = vec4(0.0);
+    float used = 0.0;
+    if (m.x > 0.02) { t += m.x * textureGrad(s, vec3(fract(q.zy), c.z), qx.zy, qy.zy); used += m.x; }
+    if (m.y > 0.02) { t += m.y * textureGrad(s, vec3(fract(q.xz), c.z), qx.xz, qy.xz); used += m.y; }
+    if (m.z > 0.02) { t += m.z * textureGrad(s, vec3(fract(q.xy), c.z), qx.xy, qy.xy); used += m.z; }
+    return mix(a, t / max(used, 1e-4), rk_tri_w);
+}
+float rk_tex(sampler2DArrayShadow s, vec4 c) { return texture(s, c); }
+vec4 rk_tex(sampler3D s, vec3 c) { return texture(s, c); }
+)GLSL";
+
+// Grass and leaves (geometry shader). Every room triangle passes through unchanged; on green parts of plant, ground and
+// rock textures it adds blades. Where a blade stands comes from a world grid in the face's plane (12 units), not from
+// the tessellation, so the same spot always has the same blade. Floors grow upright grass, walls broader leaves that
+// grow out and hang down; each takes its colour from the texture where it grows (the pixel shader samples there) and
+// sways a little in the wind.
+const char* const kGsBladeTail = R"GLSL(
+    vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
+    vWorldPos = P;
+    vec3 p = P - cam;
+    vPos = p;
+    vFog = clamp(exp(-((length(p) / 15000.0) * (length(p) / 15000.0))), 0.0, 1.0);
+    vNormal = N;
+    vFaceN = N;
+    vRock = vec4(0.0, 1.0 + v, 0.0, 0.0);
+    vUndisp = P;
+    vAvgN = N;
+    vSnowW = vec3(0.0, 0.0, -1000.0);
+    gl_Position = uProjMatrix * vec4(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p), dot(uViewMatrix[2].xyz, p), 1.0);
+    EmitVertex();
+}
+)GLSL";
+
+const char* const kGsMain = R"GLSL(
+vec2 rk_plane(vec3 w, int ax) { return ax == 1 ? w.xz : (ax == 0 ? w.zy : w.xy); }
+// One blade, wound to face the camera the way the room's own faces are wound (the game culls back faces).
+void rk_blade(vec3 b, vec3 base, vec3 fn, vec3 h, vec3 cam, float ws) {
+    float flr = clamp(-fn.y, 0.0, 1.0);
+    vec3 grow = normalize(mix(fn, vec3(0.0, -1.0, 0.0), 0.6 * flr));
+    float r1 = h.x * 0.5 + 0.5, r2 = h.y * 0.5 + 0.5, r3 = fract(h.z * 7.13 + 0.37);
+    float height = uGrass.y * mix(45.0, 115.0, r1 * r1) * mix(0.55, 1.0, flr);
+    float width = mix(4.5, 8.0, r2) * mix(2.2, 1.0, flr);
+    vec3 t0 = normalize(cross(grow, abs(grow.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    float ang = r3 * 6.2831853;
+    vec3 side = cos(ang) * t0 + sin(ang) * cross(grow, t0);
+    vec3 lean = cross(side, grow);
+    float bend = mix(0.15, 0.55, fract(r1 * 5.3 + r2));
+    vec3 droop = vec3(0.0, 1.0, 0.0) * ((1.0 - flr) * 0.6 * height);
+    float t = uGrass.w;
+    float gust = 0.55 + 0.45 * rk_noise(vec3(base.xz * 0.0012, t * 0.2));
+    float sway = sin(t * 1.9 + dot(base.xz, vec2(0.011, 0.007)) + r1 * 6.0) * gust * uGrass.z;
+    vec3 wind = vec3(0.93, 0.0, 0.37) * (sway * height * 0.07);
+    vec3 tip = base + grow * height + lean * (bend * height) + droop + wind;
+    vec3 mid = base + grow * (height * 0.55) + lean * (bend * height * 0.22) + droop * 0.3 + wind * 0.3;
+    vec3 tocam = cam - base;
+    if (dot(cross(side, mid - base), tocam) * ws < 0.0) side = -side;
+    vec3 N = normalize(grow + normalize(tocam) * 0.4);
+    float w = width * 0.5;
+    rk_blade_out(b, base - side * w, N, 0.0);
+    rk_blade_out(b, base + side * w, N, 0.0);
+    rk_blade_out(b, mid - side * (w * 0.6), N, 0.55);
+    rk_blade_out(b, mid + side * (w * 0.6), N, 0.55);
+    rk_blade_out(b, tip, N, 1.0);
+    EndPrimitive();
+}
+void main() {
+    if (gl_InvocationID == 0) {
+        rk_corner_out(0);
+        rk_corner_out(1);
+        rk_corner_out(2);
+        EndPrimitive();
+    }
+    if (uGrass.x <= 0.0) return;
+    int layer = clamp(int(te_vLayer[0] + 0.5), 0, 255);
+    int cls = clamp(int(uLayerCls[layer >> 2][layer & 3] + 0.5), 0, 7);
+    float cw = uGrassCls[cls >> 2][cls & 3] * uGrass.x;
+    if (cw <= 0.0) return;
+    vec3 W0 = te_vWorldPos[0], W1 = te_vWorldPos[1], W2 = te_vWorldPos[2];
+    vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
+    float lod = 1.0 - smoothstep(2500.0, 7000.0, length((W0 + W1 + W2) * (1.0 / 3.0) - cam));
+    if (lod <= 0.0) return;
+    vec3 fn = normalize(te_vFaceN[0] + te_vFaceN[1] + te_vFaceN[2]);
+    vec3 an = abs(fn);
+    int ax = an.y >= max(an.x, an.z) ? 1 : (an.x >= an.z ? 0 : 2);
+    vec2 a0 = rk_plane(W0, ax), a1 = rk_plane(W1, ax), a2 = rk_plane(W2, ax);
+    float det = (a1.x - a0.x) * (a2.y - a0.y) - (a2.x - a0.x) * (a1.y - a0.y);
+    if (abs(det) < 1e-3) return;
+    float ws = sign(dot(cross(W1 - W0, W2 - W0), fn));
+    const float s = 12.0;
+    vec2 lo = min(a0, min(a1, a2)), hi = max(a0, max(a1, a2));
+    ivec2 c0 = ivec2(floor(lo / s)), c1 = ivec2(floor(hi / s));
+    int made = 0, tried = 0;
+    for (int cy = c0.y; cy <= c1.y; ++cy) {
+        for (int cx = c0.x; cx <= c1.x; ++cx) {
+            if ((cx & 1) + 2 * (cy & 1) != gl_InvocationID) continue;
+            if (made >= RK_BLADES || ++tried > 160) return;
+            vec3 h = rk_hash(vec3(float(cx), float(cy), float(ax) * 257.0 + 11.0));
+            float keep = h.z * 0.5 + 0.5;
+            if (keep > cw * lod) continue;
+            vec2 pt = (vec2(float(cx), float(cy)) + 0.5 + 0.45 * h.xy) * s;
+            float l1 = ((pt.x - a0.x) * (a2.y - a0.y) - (a2.x - a0.x) * (pt.y - a0.y)) / det;
+            float l2 = ((a1.x - a0.x) * (pt.y - a0.y) - (pt.x - a0.x) * (a1.y - a0.y)) / det;
+            vec3 b = vec3(1.0 - l1 - l2, l1, l2);
+            if (any(lessThan(b, vec3(0.0)))) continue;
+            vec2 uv = (b.x * te_vTexCoord[0] + b.y * te_vTexCoord[1] + b.z * te_vTexCoord[2]).xy;
+            vec3 a = textureLod(sTex0, vec3(uv, te_vLayer[0]), 3.0).rgb;
+            float green = smoothstep(0.01, 0.05, a.g - max(a.r, a.b));
+            if (keep > cw * lod * green) continue;
+            ++made;
+            rk_blade(b, b.x * W0 + b.y * W1 + b.z * W2, fn, h, cam, ws);
+        }
+    }
+}
+)GLSL";
+
+// ------------------------------------------------------------------------------------------------ program swap
+struct Var { std::string type, name; };
+struct Uni { GLint lp, lq; GLenum type; };
+struct Swap {
+    bool checked = false;
+    GLuint q = 0;              // our program (0: not a room program, or it failed)
+    bool sync = true;          // copy the game program's uniform values into q before its next use
+    unsigned params_gen = 0;   // which g_params_gen q has
+    std::vector<int> map;      // game program location -> q location (-1: none)
+    std::vector<Uni> unis;
+    // uRock, uRock2, uRock3, uShape, uLayerCls, uCls, uLatO, uRockLat, uGrass, uGrassCls, uSnow, uSnowO, uSnowLat,
+    // uSnowDef, uSnow2, uSnow3, uSnow4
+    GLint rock[17] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    bool grass = false;   // the copy has the blade-growing geometry shader
+};
+std::unordered_map<GLuint, Swap> g_swaps;
+GLuint g_game_prog = 0;    // what the game thinks is bound
+Swap* g_cur = nullptr;     // set while our copy stands in for it
+bool g_gl_ready = false, g_gl_failed = false;
+GLint g_gs_components = 1024, g_gs_vertices = 256;   // the geometry shader's output limits (GL)
+// statistics, logged every 10 s while swapping
+unsigned long long g_stat_t = 0;
+unsigned g_stat_binds = 0, g_stat_patches = 0, g_stat_other = 0;
+
+template <typename T>
+bool load(T& fn, const char* name) {
+    static auto wgl = reinterpret_cast<PROC(WINAPI*)(LPCSTR)>(
+        GetProcAddress(GetModuleHandleW(L"opengl32.dll"), "wglGetProcAddress"));
+    PROC p = wgl ? wgl(name) : nullptr;
+    fn = reinterpret_cast<T>(p);
+    if (!p) log("rock: %s is missing", name);
+    return p != nullptr;
+}
+
+bool gl_ready() {
+    if (g_gl_ready) return true;
+    if (g_gl_failed) return false;
+    g_gl_failed = true;   // until everything below worked
+    HMODULE ogl = GetModuleHandleW(L"opengl32.dll");
+    g.GetString = reinterpret_cast<decltype(g.GetString)>(GetProcAddress(ogl, "glGetString"));
+    g.GetIntegerv = reinterpret_cast<decltype(g.GetIntegerv)>(GetProcAddress(ogl, "glGetIntegerv"));
+    if (!g.GetString || !g.GetIntegerv) return false;
+    const char* ver = reinterpret_cast<const char*>(g.GetString(GL_VERSION));
+    const char* ren = reinterpret_cast<const char*>(g.GetString(GL_RENDERER));
+    GLint maxtess = 0;
+    g.GetIntegerv(GL_MAX_TESS_GEN_LEVEL, &maxtess);
+    g.GetIntegerv(GL_MAX_GEOMETRY_TOTAL_OUTPUT_COMPONENTS, &g_gs_components);
+    g.GetIntegerv(GL_MAX_GEOMETRY_OUTPUT_VERTICES, &g_gs_vertices);
+    log("rock: GL %s on %s, max tessellation level %d", ver ? ver : "?", ren ? ren : "?", maxtess);
+    if (maxtess < 16) {
+        log("rock: no tessellation in this GL context; Rough Rock stays off");
+        return false;
+    }
+    if (g_set.tess_max > static_cast<float>(maxtess)) g_set.tess_max = static_cast<float>(maxtess);
+    bool ok = load(g.GetAttachedShaders, "glGetAttachedShaders") & load(g.GetShaderiv, "glGetShaderiv") &
+              load(g.GetShaderSource, "glGetShaderSource") & load(g.CreateShader, "glCreateShader") &
+              load(g.ShaderSource, "glShaderSource") & load(g.CompileShader, "glCompileShader") &
+              load(g.GetShaderInfoLog, "glGetShaderInfoLog") & load(g.DeleteShader, "glDeleteShader") &
+              load(g.CreateProgram, "glCreateProgram") & load(g.AttachShader, "glAttachShader") &
+              load(g.DetachShader, "glDetachShader") & load(g.LinkProgram, "glLinkProgram") &
+              load(g.GetProgramiv, "glGetProgramiv") & load(g.GetProgramInfoLog, "glGetProgramInfoLog") &
+              load(g.BindAttribLocation, "glBindAttribLocation") & load(g.GetAttribLocation, "glGetAttribLocation") &
+              load(g.GetActiveAttrib, "glGetActiveAttrib") & load(g.GetActiveUniform, "glGetActiveUniform") &
+              load(g.GetUniformLocation, "glGetUniformLocation") & load(g.GetUniformfv, "glGetUniformfv") &
+              load(g.GetUniformiv, "glGetUniformiv") & load(g.ProgramUniform1fv, "glProgramUniform1fv") &
+              load(g.ProgramUniform2fv, "glProgramUniform2fv") & load(g.ProgramUniform3fv, "glProgramUniform3fv") &
+              load(g.ProgramUniform4fv, "glProgramUniform4fv") & load(g.ProgramUniform1iv, "glProgramUniform1iv") &
+              load(g.ProgramUniformMatrix4fv, "glProgramUniformMatrix4fv") &
+              load(g.PatchParameteri, "glPatchParameteri") & load(g.TexImage3D, "glTexImage3D") &
+              load(g.ActiveTexture, "glActiveTexture") & load(g.BindBuffer, "glBindBuffer");
+    g.GenTextures = reinterpret_cast<decltype(g.GenTextures)>(GetProcAddress(ogl, "glGenTextures"));
+    g.BindTexture = reinterpret_cast<decltype(g.BindTexture)>(GetProcAddress(ogl, "glBindTexture"));
+    g.TexParameteri = reinterpret_cast<decltype(g.TexParameteri)>(GetProcAddress(ogl, "glTexParameteri"));
+    g.PixelStorei = reinterpret_cast<decltype(g.PixelStorei)>(GetProcAddress(ogl, "glPixelStorei"));
+    g.TexImage2D = reinterpret_cast<decltype(g.TexImage2D)>(GetProcAddress(ogl, "glTexImage2D"));
+    g.TexSubImage2D = reinterpret_cast<decltype(g.TexSubImage2D)>(GetProcAddress(ogl, "glTexSubImage2D"));
+    ok = ok && g.GenTextures && g.BindTexture && g.TexParameteri && g.PixelStorei && g.TexImage2D && g.TexSubImage2D;
+    if (!ok) return false;
+    g_gl_failed = false;
+    g_gl_ready = true;
+    return true;
+}
+
+std::string shader_source(GLuint s) {
+    GLint len = 0;
+    g.GetShaderiv(s, GL_SHADER_SOURCE_LENGTH, &len);
+    if (len <= 1) return {};
+    std::string src(static_cast<size_t>(len), '\0');
+    GLsizei got = 0;
+    g.GetShaderSource(s, len, &got, &src[0]);
+    src.resize(static_cast<size_t>(got));
+    return src;
+}
+
+// `out <type> <name>;` declarations of a vertex shader (outside any function: the game's shaders declare them at the top)
+std::vector<Var> outputs(const std::string& src) {
+    std::vector<Var> v;
+    size_t main_at = src.find("void main");
+    for (size_t i = src.find("out "); i != std::string::npos && i < main_at; i = src.find("out ", i + 4)) {
+        if (i > 0 && !isspace(static_cast<unsigned char>(src[i - 1])) && src[i - 1] != ';') continue;
+        size_t a = i + 4;
+        while (a < src.size() && src[a] == ' ') ++a;
+        size_t b = a;
+        while (b < src.size() && (isalnum(static_cast<unsigned char>(src[b])) || src[b] == '_')) ++b;
+        size_t c = b;
+        while (c < src.size() && src[c] == ' ') ++c;
+        size_t d = c;
+        while (d < src.size() && (isalnum(static_cast<unsigned char>(src[d])) || src[d] == '_')) ++d;
+        if (b == a || d == c) continue;
+        size_t e = d;
+        while (e < src.size() && src[e] == ' ') ++e;
+        if (e >= src.size() || src[e] != ';') continue;
+        v.push_back({src.substr(a, b - a), src.substr(c, d - c)});
+    }
+    return v;
+}
+
+bool has(const std::vector<Var>& v, const char* name) {
+    for (const auto& x : v)
+        if (x.name == name) return true;
+    return false;
+}
+
+std::string without_version(const std::string& src) {
+    if (src.compare(0, 8, "#version") != 0) return src;
+    size_t nl = src.find('\n');
+    return nl == std::string::npos ? std::string() : src.substr(nl + 1);
+}
+
+GLuint compile(GLenum type, const std::string& src, const char* what, GLuint game_prog) {
+    GLuint s = g.CreateShader(type);
+    const char* p = src.c_str();
+    g.ShaderSource(s, 1, &p, nullptr);
+    g.CompileShader(s);
+    GLint ok = 0;
+    g.GetShaderiv(s, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char msg[2048] = {};
+        g.GetShaderInfoLog(s, sizeof msg - 1, nullptr, msg);
+        log("rock: program %u: the %s does not compile: %s", game_prog, what, msg);
+        g.DeleteShader(s);
+        return 0;
+    }
+    return s;
+}
+
+// Builds the stand-in for game program `p` if it is a room program. Returns false (and leaves s.q = 0) otherwise.
+bool build(GLuint p, Swap& s) {
+    GLuint sh[8] = {};
+    GLsizei n = 0;
+    g.GetAttachedShaders(p, 8, &n, sh);
+    std::string vs, fs;
+    for (GLsizei i = 0; i < n; ++i) {
+        GLint type = 0;
+        g.GetShaderiv(sh[i], GL_SHADER_TYPE, &type);
+        if (type == static_cast<GLint>(GL_VERTEX_SHADER)) vs = shader_source(sh[i]);
+        else if (type == static_cast<GLint>(GL_FRAGMENT_SHADER)) fs = shader_source(sh[i]);
+        else return false;
+    }
+    if (vs.empty() || fs.empty()) return false;
+    // A room vertex shader: world position out, no skinning; a room pixel shader: the room shadow light.
+    // (every shader declares the uJoints array; only skinned ones use it in main)
+    if (vs.find("vWorldPos = wp;") == std::string::npos) return false;
+    size_t vmain = vs.find("void main");
+    if (vmain == std::string::npos || vs.find("uJoints[", vmain) != std::string::npos) return false;
+    const char* anchor_n = "vec3 normal = normalize(vNormal);";
+    const char* anchor_l = "d.xyz *= (pow(max((light)";
+    size_t an = fs.find(anchor_n), al = fs.find(anchor_l), ao = fs.find("out vec4 fragColor;");
+    // Every program that draws room geometry gets the shape (or its faces would stand apart from their neighbours);
+    // the pixel effects go only into pixel shaders with the room lighting the injected code expects.
+    const bool fs_rock = fs.find("GetRoomShadowLight(0, pos)") != std::string::npos && an != std::string::npos &&
+                         al != std::string::npos && ao != std::string::npos && ao < an && an < al;
+    if (ao == std::string::npos) return false;
+    std::vector<Var> outs = outputs(vs);
+    if (!has(outs, "vPos") || !has(outs, "vWorldPos") || !has(outs, "vNormal") || !has(outs, "vFog")) return false;
+
+    // vertex shader: unchanged, its outputs renamed vs_*
+    std::string v2 = "#version 400 core\n";
+    for (const auto& o : outs) v2 += "#define " + o.name + " vs_" + o.name + "\n";
+    v2 += without_version(vs);
+
+    // tessellation control: copy through, edge levels from the undisplaced edge (same for both faces of an edge)
+    std::string tc = "#version 400 core\nlayout(vertices = 3) out;\nuniform vec4 uRock3;\n";
+    for (const auto& o : outs) tc += "in " + o.type + " vs_" + o.name + "[];\nout " + o.type + " tc_" + o.name + "[];\n";
+    tc += "float rk_level(vec3 a, vec3 b) {\n"
+          "    float seg = max(uRock3.x, length((a + b) * 0.5) * uRock3.y);\n"
+          "    return clamp(distance(a, b) / seg, 1.0, uRock3.z);\n}\nvoid main() {\n";
+    for (const auto& o : outs) tc += "    tc_" + o.name + "[gl_InvocationID] = vs_" + o.name + "[gl_InvocationID];\n";
+    tc += "    gl_out[gl_InvocationID].gl_Position = gl_in[gl_InvocationID].gl_Position;\n"
+          "    if (gl_InvocationID == 0) {\n"
+          "        float o0 = rk_level(vs_vPos[1], vs_vPos[2]);\n"
+          "        float o1 = rk_level(vs_vPos[2], vs_vPos[0]);\n"
+          "        float o2 = rk_level(vs_vPos[0], vs_vPos[1]);\n"
+          "        gl_TessLevelOuter[0] = o0;\n        gl_TessLevelOuter[1] = o1;\n        gl_TessLevelOuter[2] = o2;\n"
+          "        gl_TessLevelInner[0] = max(o0, max(o1, o2));\n    }\n}\n";
+
+    // what the tessellation evaluation adds for the pixel shader (and the geometry shader passes on)
+    const std::vector<Var> extra = {{"vec3", "vFaceN"}, {"vec4", "vRock"}, {"vec3", "vUndisp"}, {"vec3", "vAvgN"},
+                                    {"vec3", "vSnowW"}};
+    auto comps = [](const std::string& t) { return t == "vec4" ? 4 : t == "vec3" ? 3 : t == "vec2" ? 2 : 1; };
+    int per_vertex = 4;   // gl_Position
+    for (const auto& o : outs) per_vertex += comps(o.type);
+    for (const auto& o : extra) per_vertex += comps(o.type);
+    const int max_vertices = g_gs_components / per_vertex < g_gs_vertices ? g_gs_components / per_vertex : g_gs_vertices;
+    const int blades = (max_vertices - 3) / 5;
+    const bool want_gs = blades >= 1 && fs_rock;   // blades are shaded by the injected pixel code
+
+    // tessellation evaluation: interpolate, displace along the corners' shared normal, project
+    auto make_te = [&](bool gs) {
+        std::string te = std::string("#version 400 core\nlayout(triangles, fractional_odd_spacing, ") +
+                         (g_set.cw ? "cw" : "ccw") + ") in;\n";
+        if (gs) {   // its outputs go to the geometry shader, which hands the game's names on
+            for (const auto& o : outs) te += "#define " + o.name + " te_" + o.name + "\n";
+            for (const auto& o : extra) te += "#define " + o.name + " te_" + o.name + "\n";
+        }
+        te += "uniform mat4 uProjMatrix;\nuniform vec4 uViewMatrix[4];\nuniform vec4 uRock3;\n";
+        for (const auto& o : outs) te += "in " + o.type + " tc_" + o.name + "[];\nout " + o.type + " " + o.name + ";\n";
+        for (const auto& o : extra) te += "out " + o.type + " " + o.name + ";\n";
+        te += kNoise;
+        te += kHeight;
+        te += kLattice;
+        te += kSnowMap;
+        te += kSnowLat;
+        te += "void main() {\n    vec3 b = gl_TessCoord;\n";
+        for (const auto& o : outs) {
+            if (o.name == "vPos" || o.name == "vWorldPos" || o.name == "vFog" || o.name == "vNormal") continue;
+            bool integer = o.type[0] == 'i' || o.type[0] == 'u';
+            if (integer) te += "    " + o.name + " = tc_" + o.name + "[0];\n";
+            else te += "    " + o.name + " = b.x * tc_" + o.name + "[0] + b.y * tc_" + o.name + "[1] + b.z * tc_" + o.name + "[2];\n";
+        }
+        te += kTesMain;
+        return te;
+    };
+
+    // geometry shader: the triangle through, blades of grass / leaves added
+    std::string gsrc;
+    if (want_gs) {
+        gsrc = "#version 400 core\nlayout(triangles, invocations = 4) in;\nlayout(triangle_strip, max_vertices = " +
+               std::to_string(3 + 5 * blades) + ") out;\nconst int RK_BLADES = " + std::to_string(blades) + ";\n" +
+               "uniform mat4 uProjMatrix;\nuniform vec4 uViewMatrix[4];\nuniform sampler2DArray sTex0;\n"
+               "uniform vec4 uLayerCls[64];\nuniform vec4 uGrass;   // x density (0 none), y height, z wind, w seconds\n"
+               "uniform vec4 uGrassCls[2];   // how much each texture class grows\n";
+        for (const auto& o : outs) gsrc += "in " + o.type + " te_" + o.name + "[];\nout " + o.type + " " + o.name + ";\n";
+        for (const auto& o : extra) gsrc += "in " + o.type + " te_" + o.name + "[];\nout " + o.type + " " + o.name + ";\n";
+        gsrc += kNoise;
+        gsrc += "void rk_corner_out(int i) {\n";
+        for (const auto& o : outs) gsrc += "    " + o.name + " = te_" + o.name + "[i];\n";
+        for (const auto& o : extra) gsrc += "    " + o.name + " = te_" + o.name + "[i];\n";
+        gsrc += "    gl_Position = gl_in[i].gl_Position;\n    EmitVertex();\n}\n";
+        gsrc += "void rk_blade_out(vec3 b, vec3 P, vec3 N, float v) {\n";
+        for (const auto& o : outs) {
+            if (o.name == "vPos" || o.name == "vWorldPos" || o.name == "vFog" || o.name == "vNormal") continue;
+            bool integer = o.type[0] == 'i' || o.type[0] == 'u';
+            if (integer) gsrc += "    " + o.name + " = te_" + o.name + "[0];\n";
+            else gsrc += "    " + o.name + " = b.x * te_" + o.name + "[0] + b.y * te_" + o.name + "[1] + b.z * te_" + o.name + "[2];\n";
+        }
+        gsrc += kGsBladeTail;
+        gsrc += kGsMain;
+    }
+
+    // pixel shader: the game's, with the shape's normal, bumps, hollows, colour, triplanar and blades put in (a pixel
+    // shader without the room lighting stays as it is)
+    std::string f2 = "#version 400 core\n" + without_version(fs);
+    if (fs_rock) {
+    an = f2.find(anchor_n);
+    al = f2.find(anchor_l);
+    ao = f2.find("out vec4 fragColor;");
+    std::string at_l = "if (rk_sn_cover > 0.0) d.xyz = mix(d.xyz, rk_sn_col, rk_sn_cover);\n"   // the snow layer's own colour
+                       "    vec3 rk_add = vec3(0.0);\n"
+                       "    if (vSnowW.z < -500.0 && (rk_sn_k > 0.001 || rk_sn_cover > 0.001))\n"
+                       "        light *= rk_snow_light(vUndisp, normal, normalize(vFaceN), vPos, rk_tint, rk_add);\n"
+                       "    else light *= rk_light(normal, normalize(vFaceN), vPos, rk_ao);\n"
+                       "    light += rk_add;\n"
+                       "    if (vRock.y > 0.5) { d.xyz *= mix(0.28, 1.15, clamp(vRock.y - 1.0, 0.0, 1.0)); d.w = 1.0; }\n"
+                       "    d.xyz = uRock3.w > 1.5 ? rk_class_colour(rk_cls) * d.w\n"
+                       "          : (uRock3.w > 0.5 ? vec3(0.42) * d.w : d.xyz * rk_tint);\n    ";
+    f2.insert(al, at_l);
+    std::string at_n =
+        "\n    vec3 rk_cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);\n"
+        "    vec3 rk_wp = vPos + rk_cam;\n"
+        "    float rk_ao = 1.0; vec3 rk_tint = vec3(1.0);\n"
+        "    if (vRock.y > 0.5) { rk_cls = 6; rk_shade_k = 0.0; }\n"
+        "    else {\n"
+        "        vec3 rk_fn = normalize(vFaceN);\n"
+        "        vec3 rk_n = rk_pixel_normal(vUndisp, normalize(vAvgN), vRock.z, rk_fn, rk_cam);\n"
+        "        if (vSnowW.x > 0.002 || vSnowW.z > -500.0) rk_n = rk_snow_surface(vUndisp, rk_wp, rk_n, rk_fn);\n"
+        "        rk_tri_n = rk_n;\n"
+        "        rk_tri_p = rk_wp;\n"
+        "        rk_tri_w = smoothstep(0.10, 0.30, 1.0 - dot(rk_n, rk_fn));\n"
+        "        normal = rk_detail(rk_wp, rk_n, rk_ao, rk_tint);\n"
+        "    }\n";
+    f2.insert(an + strlen(anchor_n), at_n);
+    std::string decl = std::string("in vec3 vFaceN;\nin vec4 vRock;\nin vec3 vUndisp;\nin vec3 vAvgN;\nin vec3 vSnowW;\n"
+                                   "uniform vec4 uRock2;   // x detail, y cracks, z relief shading, w colour\n"
+                                   "uniform vec4 uRock3;   // tessellation x, y, z; w view: 1 grey, 2 texture classes\n"
+                                   "uniform vec4 uLayerCls[64];   // texture class of each layer, four to an entry\n"
+                                   "uniform vec4 uCls[8];         // per class: bumps, cracks, relief shading, colour\n") +
+                       kNoise + kHeight + kSnowMap + kFsFuncs + "#define texture(s, c) rk_tex(s, c)\n";
+    f2.insert(ao, decl);
+    }
+
+    GLuint s_v = compile(GL_VERTEX_SHADER, v2, "vertex shader", p);
+    GLuint s_c = s_v ? compile(GL_TESS_CONTROL_SHADER, tc, "tessellation control shader", p) : 0;
+    GLuint s_g = s_c && want_gs ? compile(GL_GEOMETRY_SHADER, gsrc, "geometry shader (grass)", p) : 0;
+    GLuint s_e = s_c ? compile(GL_TESS_EVALUATION_SHADER, make_te(s_g != 0), "tessellation evaluation shader", p) : 0;
+    GLuint s_f = s_e ? compile(GL_FRAGMENT_SHADER, f2, "pixel shader", p) : 0;
+    if (!s_f) {
+        if (s_v) g.DeleteShader(s_v);
+        if (s_c) g.DeleteShader(s_c);
+        if (s_g) g.DeleteShader(s_g);
+        if (s_e) g.DeleteShader(s_e);
+        return false;
+    }
+    s.grass = s_g != 0;
+    GLuint q = g.CreateProgram();
+    g.AttachShader(q, s_v);
+    g.AttachShader(q, s_c);
+    g.AttachShader(q, s_e);
+    if (s_g) g.AttachShader(q, s_g);
+    g.AttachShader(q, s_f);
+    // the same attribute slots as the game's program (its vertex arrays are set up for those)
+    GLint na = 0;
+    g.GetProgramiv(p, GL_ACTIVE_ATTRIBUTES, &na);
+    for (GLint i = 0; i < na; ++i) {
+        char name[128] = {};
+        GLint size = 0;
+        GLenum type = 0;
+        g.GetActiveAttrib(p, static_cast<GLuint>(i), sizeof name, nullptr, &size, &type, name);
+        GLint loc = g.GetAttribLocation(p, name);
+        if (loc >= 0 && strncmp(name, "gl_", 3) != 0) g.BindAttribLocation(q, static_cast<GLuint>(loc), name);
+    }
+    g.LinkProgram(q);
+    GLuint all[5] = {s_v, s_c, s_e, s_f, s_g};
+    for (GLuint x : all) {
+        if (!x) continue;
+        g.DetachShader(q, x);
+        g.DeleteShader(x);
+    }
+    GLint linked = 0;
+    g.GetProgramiv(q, GL_LINK_STATUS, &linked);
+    if (!linked) {
+        char msg[2048] = {};
+        g.GetProgramInfoLog(q, sizeof msg - 1, nullptr, msg);
+        log("rock: program %u: link failed: %s", p, msg);
+        g.DeleteProgram(q);
+        return false;
+    }
+    // uniform locations: game program -> ours, element by element
+    GLint nu = 0;
+    g.GetProgramiv(p, GL_ACTIVE_UNIFORMS, &nu);
+    for (GLint i = 0; i < nu; ++i) {
+        char name[128] = {};
+        GLint size = 0;
+        GLenum type = 0;
+        g.GetActiveUniform(p, static_cast<GLuint>(i), sizeof name, nullptr, &size, &type, name);
+        std::string base = name;
+        size_t br = base.find('[');
+        if (br != std::string::npos) base.resize(br);
+        for (GLint e = 0; e < size; ++e) {
+            std::string el = size > 1 ? base + "[" + std::to_string(e) + "]" : std::string(name);
+            GLint lp = g.GetUniformLocation(p, el.c_str());
+            GLint lq = g.GetUniformLocation(q, el.c_str());
+            if (lp < 0) continue;
+            if (static_cast<size_t>(lp) >= s.map.size()) s.map.resize(static_cast<size_t>(lp) + 1, -1);
+            s.map[static_cast<size_t>(lp)] = lq;
+            if (lq >= 0) s.unis.push_back({lp, lq, type});
+        }
+    }
+    s.rock[0] = g.GetUniformLocation(q, "uRock");
+    s.rock[1] = g.GetUniformLocation(q, "uRock2");
+    s.rock[2] = g.GetUniformLocation(q, "uRock3");
+    s.rock[3] = g.GetUniformLocation(q, "uShape");
+    s.rock[4] = g.GetUniformLocation(q, "uLayerCls");
+    s.rock[5] = g.GetUniformLocation(q, "uCls");
+    s.rock[6] = g.GetUniformLocation(q, "uLatO");
+    s.rock[7] = g.GetUniformLocation(q, "uRockLat");
+    s.rock[8] = g.GetUniformLocation(q, "uGrass");
+    s.rock[9] = g.GetUniformLocation(q, "uGrassCls");
+    s.rock[10] = g.GetUniformLocation(q, "uSnow");
+    s.rock[11] = g.GetUniformLocation(q, "uSnowO");
+    s.rock[12] = g.GetUniformLocation(q, "uSnowLat");
+    s.rock[13] = g.GetUniformLocation(q, "uSnowDef");
+    s.rock[14] = g.GetUniformLocation(q, "uSnow2");
+    s.rock[15] = g.GetUniformLocation(q, "uSnow3");
+    s.rock[16] = g.GetUniformLocation(q, "uSnow4");
+    s.q = q;
+    log("rock: program %u gets a rough-rock copy %u (%d uniforms, %zu outputs; vertex shader %zu chars, pixel %zu; "
+        "grass %s)", p, q, nu, outs.size(), vs.size(), fs.size(), s.grass ? "yes" : "no");
+    return true;
+}
+
+void copy_uniforms(GLuint p, Swap& s) {
+    for (const auto& u : s.unis) {
+        float f[16];
+        GLint iv[4];
+        switch (u.type) {
+        case GL_FLOAT: g.GetUniformfv(p, u.lp, f); g.ProgramUniform1fv(s.q, u.lq, 1, f); break;
+        case GL_FLOAT_VEC2: g.GetUniformfv(p, u.lp, f); g.ProgramUniform2fv(s.q, u.lq, 1, f); break;
+        case GL_FLOAT_VEC3: g.GetUniformfv(p, u.lp, f); g.ProgramUniform3fv(s.q, u.lq, 1, f); break;
+        case GL_FLOAT_VEC4: g.GetUniformfv(p, u.lp, f); g.ProgramUniform4fv(s.q, u.lq, 1, f); break;
+        case GL_FLOAT_MAT4: g.GetUniformfv(p, u.lp, f); g.ProgramUniformMatrix4fv(s.q, u.lq, 1, 0, f); break;
+        case GL_INT:
+        case GL_SAMPLER_3D:
+        case GL_SAMPLER_2D_ARRAY:
+        case GL_SAMPLER_2D_ARRAY_SHADOW: g.GetUniformiv(p, u.lp, iv); g.ProgramUniform1iv(s.q, u.lq, 1, iv); break;
+        default: break;
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ the level's textures
+// From the level's own files (1\DATA\<level>.PHD and the remaster's .TEX), on the render thread when a level starts:
+// the texture class of each texture layer (the layer is what the room shader samples), and per room corner the
+// smallest shape weight of the faces that meet there, as a lattice of 1024 x 256 x 1024 cells (TR rooms are built on
+// that grid; > 99 % of all room vertices of TR1 + UB sit on it).
+const char* const kLevelFile[] = {"GYM", "LEVEL1", "LEVEL2", "LEVEL3A", "LEVEL3B", "LEVEL4", "LEVEL5", "LEVEL6",
+                                  "LEVEL7A", "LEVEL7B", "LEVEL8A", "LEVEL8B", "LEVEL8C", "LEVEL10A", "LEVEL10B",
+                                  "LEVEL10C", "UB\\EGYPT", "UB\\CAT", "UB\\END", "UB\\END2"};
+struct Level {
+    int number = -1000;
+    bool ok = false;
+    uint8_t layer_cls[256];                          // texture class per layer
+    int x0 = 0, y0 = 0, z0 = 0, nx = 0, ny = 0, nz = 0;
+    // a face corner: its lattice cell, the face's texture class and its inward normal (x127)
+    // kind: 1 a snow texture, 2 a sand texture (class S); wall: 1 a wall's top corner, 2 its foot (0 not a wall)
+    struct Corner { uint32_t cell; uint8_t cls; int8_t n[3]; uint8_t kind, wall; };
+    std::vector<Corner> corners;
+    // per cell, RGBA: the averaged inward normal of the faces meeting there (0.5 + 0.5 n) and the shape weight (255 =
+    // the full shape). Displacing along this shared normal keeps the room closed and never slides points sideways.
+    std::vector<uint8_t> weight;
+    // per cell, RGBA: r 255 where a snow floor meets it, g a sand floor, b a wall's top, a a wall's foot
+    std::vector<uint8_t> snow;
+    uint8_t layer_kind[256];   // per layer: 1 snow, 2 sand, 0 neither
+    int snow_layer = -1, sand_layer = -1;   // the snow / sand texture most floors use (the layer's own look)
+};
+Level g_level;
+GLuint g_lat_tex = 0;
+
+bool read_file(const std::wstring& path, std::vector<uint8_t>& out) {
+    FILE* f = nullptr;
+    if (_wfopen_s(&f, path.c_str(), L"rb") != 0 || !f) return false;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    out.resize(n > 0 ? static_cast<size_t>(n) : 0);
+    size_t got = out.empty() ? 0 : fread(out.data(), 1, out.size(), f);
+    fclose(f);
+    return got == out.size() && !out.empty();
+}
+
+struct Rd {
+    const uint8_t* p;
+    size_t n, o = 0;
+    bool bad = false;
+    template <typename T>
+    T get() {
+        T v{};
+        if (o + sizeof(T) > n) { bad = true; return v; }
+        memcpy(&v, p + o, sizeof(T));
+        o += sizeof(T);
+        return v;
+    }
+    void skip(size_t k) { if (o + k > n) bad = true; else o += k; }
+};
+
+// Reads the level's files into L. False (and L.ok false) when they are not there or do not parse.
+bool load_level(int number, Level& L) {
+    L.ok = false;
+    L.number = number;
+    L.corners.clear();
+    L.weight.clear();
+    memset(L.layer_cls, 4, sizeof L.layer_cls);
+    memset(L.layer_kind, 0, sizeof L.layer_kind);
+    L.snow_layer = L.sand_layer = -1;
+    if (number < 0 || number >= static_cast<int>(sizeof kLevelFile / sizeof kLevelFile[0])) return false;
+    wchar_t name[32];
+    MultiByteToWideChar(CP_UTF8, 0, kLevelFile[number], -1, name, 32);
+    const std::wstring base = std::wstring(module_dir()) + L"\\DATA\\" + name;
+    std::vector<uint8_t> phd, tex;
+    if (!read_file(base + L".PHD", phd) || !read_file(base + L".TEX", tex)) {
+        log("rock: level %d: %ls.PHD / .TEX not readable; no texture classes here", number, base.c_str());
+        return false;
+    }
+    // .TEX: the HD texture ids (nonzero), then the layer of each object texture
+    const size_t nw = tex.size() / 2;
+    std::vector<uint16_t> w(nw);
+    memcpy(w.data(), tex.data(), nw * 2);
+    size_t nids = 0;
+    while (nids < nw && w[nids]) ++nids;
+    for (size_t i = 0; i < nids && i < 256; ++i) {
+        L.layer_cls[i] = static_cast<uint8_t>(class_of_texture(w[i]));
+        if (L.layer_cls[i] == 3) L.layer_kind[i] = texture_is_snow(w[i]) ? 1 : 2;
+    }
+    int floors_on[256] = {};   // floor faces per snow / sand layer
+    // .PHD: the rooms' vertices and faces
+    Rd r{phd.data(), phd.size()};
+    if (r.get<uint32_t>() != 0x20) return false;
+    r.skip(static_cast<size_t>(r.get<uint32_t>()) * 65536);
+    r.get<uint32_t>();
+    const int nrooms = r.get<uint16_t>();
+    struct Pt { int x, y, z; uint8_t cls; int8_t n[3]; uint8_t kind, wall; };
+    std::vector<Pt> pts;
+    int minx = INT_MAX, miny = INT_MAX, minz = INT_MAX, maxx = INT_MIN, maxy = INT_MIN, maxz = INT_MIN;
+    for (int ri = 0; ri < nrooms && !r.bad; ++ri) {
+        const int rx = r.get<int32_t>(), rz = r.get<int32_t>();
+        r.get<int32_t>();
+        r.get<int32_t>();
+        const uint32_t nwords = r.get<uint32_t>();
+        const size_t end = r.o + static_cast<size_t>(nwords) * 2;
+        const int nv = r.get<int16_t>();
+        std::vector<Pt> v(nv > 0 ? nv : 0);
+        for (auto& p : v) {
+            p.x = rx + r.get<int16_t>();
+            p.y = r.get<int16_t>();
+            p.z = rz + r.get<int16_t>();
+            r.get<int16_t>();
+        }
+        for (int kind = 0; kind < 2 && !r.bad; ++kind) {   // quads, then triangles
+            const int corners = kind == 0 ? 4 : 3;
+            const int nf = r.get<int16_t>();
+            for (int f = 0; f < nf && !r.bad; ++f) {
+                uint16_t idx[4];
+                for (int c = 0; c < corners; ++c) idx[c] = r.get<uint16_t>();
+                const int t = r.get<uint16_t>() & 0x0FFF;
+                const int layer = static_cast<size_t>(t) + nids < nw ? w[nids + t] : 0xFFFF;
+                const uint8_t cls = layer < 256 ? L.layer_cls[layer] : 4;
+                bool in = true;
+                for (int c = 0; c < corners; ++c) in = in && idx[c] < v.size();
+                if (!in) continue;
+                // the face's normal: TR1 winds room faces so that cross(v1 - v0, v2 - v0) points out of the room
+                // (checked on every floor of Caves, Vilcabamba and Palace Midas); quads use their diagonals
+                const Pt &A = v[idx[0]], &B = v[idx[1]], &C = v[idx[2]], &D = corners == 4 ? v[idx[3]] : v[idx[2]];
+                double e1[3], e2[3];
+                if (corners == 4) {
+                    e1[0] = C.x - A.x; e1[1] = C.y - A.y; e1[2] = C.z - A.z;
+                    e2[0] = D.x - B.x; e2[1] = D.y - B.y; e2[2] = D.z - B.z;
+                } else {
+                    e1[0] = B.x - A.x; e1[1] = B.y - A.y; e1[2] = B.z - A.z;
+                    e2[0] = C.x - A.x; e2[1] = C.y - A.y; e2[2] = C.z - A.z;
+                }
+                double fnv[3] = {-(e1[1] * e2[2] - e1[2] * e2[1]), -(e1[2] * e2[0] - e1[0] * e2[2]),
+                                 -(e1[0] * e2[1] - e1[1] * e2[0])};
+                const double len = sqrt(fnv[0] * fnv[0] + fnv[1] * fnv[1] + fnv[2] * fnv[2]);
+                if (len < 1e-6) continue;
+                int8_t n8[3];
+                for (int k = 0; k < 3; ++k) n8[k] = static_cast<int8_t>(fnv[k] / len * 127.0);
+                const uint8_t fkind = layer < 256 ? L.layer_kind[layer] : 0;
+                const bool wall = n8[1] > -64 && n8[1] < 64;
+                if (fkind && n8[1] < -88) ++floors_on[layer];
+                for (int c = 0; c < corners; ++c) {
+                    Pt p = v[idx[c]];
+                    p.cls = cls;
+                    p.kind = fkind;
+                    memcpy(p.n, n8, 3);
+                    // a wall corner is its top or its foot: the face's corner straight below or above it says which
+                    p.wall = 0;
+                    for (int o = 0; wall && o < corners; ++o) {
+                        const Pt& q = v[idx[o]];
+                        if (o != c && q.x == p.x && q.z == p.z && q.y != p.y) p.wall = q.y > p.y ? 1 : 2;
+                    }
+                    pts.push_back(p);
+                    minx = min(minx, p.x); maxx = max(maxx, p.x);
+                    miny = min(miny, p.y); maxy = max(maxy, p.y);
+                    minz = min(minz, p.z); maxz = max(maxz, p.z);
+                }
+            }
+        }
+        r.o = end;
+        r.skip(static_cast<size_t>(r.get<uint16_t>()) * 32);   // portals
+        const int snz = r.get<uint16_t>(), snx = r.get<uint16_t>();
+        r.skip(static_cast<size_t>(snz) * snx * 8);             // sectors
+        r.get<int16_t>();                                       // ambient
+        r.skip(static_cast<size_t>(r.get<uint16_t>()) * 18);   // lights
+        r.skip(static_cast<size_t>(r.get<uint16_t>()) * 18);   // static meshes
+        r.get<int16_t>();
+        r.get<int16_t>();
+    }
+    if (r.bad || pts.empty()) {
+        log("rock: level %d: %ls.PHD did not parse; no texture classes here", number, base.c_str());
+        return false;
+    }
+    auto fl = [](int a, int step) { return a >= 0 ? a / step * step : -((-a + step - 1) / step) * step; };
+    L.x0 = fl(minx, 1024);
+    L.y0 = fl(miny, 256);
+    L.z0 = fl(minz, 1024);
+    L.nx = (maxx - L.x0) / 1024 + 2;
+    L.ny = (maxy - L.y0) / 256 + 2;
+    L.nz = (maxz - L.z0) / 1024 + 2;
+    if (static_cast<long long>(L.nx) * L.ny * L.nz > 64ll * 1024 * 1024) {
+        log("rock: level %d: lattice %d x %d x %d is too big", number, L.nx, L.ny, L.nz);
+        return false;
+    }
+    int off = 0;
+    L.corners.reserve(pts.size());
+    for (const Pt& p : pts) {
+        const int cx = (p.x - L.x0 + 512) / 1024, cy = (p.y - L.y0 + 128) / 256, cz = (p.z - L.z0 + 512) / 1024;
+        off += (p.x - L.x0) % 1024 || (p.y - L.y0) % 256 || (p.z - L.z0) % 1024;
+        L.corners.push_back({static_cast<uint32_t>(cx + L.nx * (cy + L.ny * cz)), p.cls, {p.n[0], p.n[1], p.n[2]},
+                             p.kind, p.wall});
+    }
+    int best_snow = 0, best_sand = 0;
+    for (int i = 0; i < 256; ++i) {
+        if (L.layer_kind[i] == 1 && floors_on[i] > best_snow) { best_snow = floors_on[i]; L.snow_layer = i; }
+        if (L.layer_kind[i] == 2 && floors_on[i] > best_sand) { best_sand = floors_on[i]; L.sand_layer = i; }
+    }
+    if (best_snow || best_sand)
+        log("rock: level %d: the snow layer looks like layer %d (%d floor faces), the sand layer like layer %d (%d)",
+            number, L.snow_layer, best_snow, L.sand_layer, best_sand);
+    int per[8] = {};
+    for (size_t i = 0; i < nids && i < 256; ++i) ++per[L.layer_cls[i]];
+    log("rock: level %d (%s): %zu textures (N%d R%d G%d S%d M%d O%d P%d F%d), %d rooms, %zu face corners (%d off the "
+        "grid), lattice %d x %d x %d", number, kLevelFile[number], nids, per[0], per[1], per[2], per[3], per[4], per[5],
+        per[6], per[7], nrooms, pts.size(), off, L.nx, L.ny, L.nz);
+    L.ok = true;
+    return true;
+}
+
+// The corner weights from the face classes (again when the classes' shapes or the per-texture switch change).
+void weigh_corners(Level& L) {
+    if (!L.ok) return;
+    const size_t cells = static_cast<size_t>(L.nx) * L.ny * L.nz;
+    std::vector<float> sum(cells * 3, 0.0f);
+    std::vector<uint8_t> wmin(cells, 255);
+    uint8_t shape[8];
+    for (int c = 0; c < 8; ++c) {
+        const float s = g_per_texture ? g_cls[c].shape : 1.0f;
+        shape[c] = static_cast<uint8_t>((s < 0 ? 0 : (s > 1 ? 1 : s)) * 255.0f + 0.5f);
+    }
+    L.snow.assign(cells * 4, 0);
+    for (const auto& c : L.corners) {
+        if (shape[c.cls] < wmin[c.cell]) wmin[c.cell] = shape[c.cls];
+        for (int k = 0; k < 3; ++k) sum[c.cell * 3 + k] += c.n[k] / 127.0f;
+        uint8_t* s = &L.snow[c.cell * 4];
+        if (c.kind && c.n[1] < -88) s[c.kind - 1] = 255;   // a snow / sand floor (facing up) has a corner here
+        if (c.wall) s[c.wall == 1 ? 2 : 3] = 255;
+    }
+    L.weight.assign(cells * 4, 0);
+    for (size_t i = 0; i < cells; ++i) {
+        const float x = sum[i * 3], y = sum[i * 3 + 1], z = sum[i * 3 + 2];
+        const float len = sqrtf(x * x + y * y + z * z);
+        uint8_t* o = &L.weight[i * 4];
+        if (len < 0.3f) {   // no face here, or faces turned against each other: no shape
+            o[0] = o[1] = o[2] = 128;
+            o[3] = 0;
+            continue;
+        }
+        o[0] = static_cast<uint8_t>((x / len * 0.5f + 0.5f) * 255.0f + 0.5f);
+        o[1] = static_cast<uint8_t>((y / len * 0.5f + 0.5f) * 255.0f + 0.5f);
+        o[2] = static_cast<uint8_t>((z / len * 0.5f + 0.5f) * 255.0f + 0.5f);
+        o[3] = wmin[i];
+    }
+}
+
+// Runs `put` with texture unit `unit` active and `tex` (made if 0) bound to `target`, unpacking from client memory
+// byte by byte, then leaves the game's texture state as it was.
+template <typename F>
+void with_texture(int unit, GLenum target, GLuint& tex, F put) {
+    GLint active = 0, unpack = 0, align = 4;
+    g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    g.GetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
+    g.GetIntegerv(GL_UNPACK_ALIGNMENT, &align);
+    g.ActiveTexture(GL_TEXTURE0 + unit);
+    const bool fresh = tex == 0;
+    if (fresh) g.GenTextures(1, &tex);
+    g.BindTexture(target, tex);
+    if (unpack) g.BindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    g.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    put();
+    if (fresh) {   // filtered: the shaders read these as smooth fields of the position
+        g.TexParameteri(target, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(GL_LINEAR));
+        g.TexParameteri(target, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(GL_LINEAR));
+        g.TexParameteri(target, GL_TEXTURE_WRAP_S, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+        g.TexParameteri(target, GL_TEXTURE_WRAP_T, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+        g.TexParameteri(target, GL_TEXTURE_WRAP_R, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+    }
+    g.PixelStorei(GL_UNPACK_ALIGNMENT, align);
+    if (unpack) g.BindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(unpack));
+    g.ActiveTexture(static_cast<GLenum>(active));
+}
+
+GLuint g_snow_lat_tex = 0;
+
+// The corner normals / weights (unit kLatUnit) and the snow corners (kSnowLatUnit) as 3D textures.
+void upload_lattice(const Level& L) {
+    if (!L.ok || L.weight.empty()) return;
+    with_texture(kLatUnit, GL_TEXTURE_3D, g_lat_tex, [&] {
+        g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_RGBA8), L.nx, L.ny, L.nz, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     L.weight.data());
+    });
+    with_texture(kSnowLatUnit, GL_TEXTURE_3D, g_snow_lat_tex, [&] {
+        g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_RGBA8), L.nx, L.ny, L.nz, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     L.snow.data());
+    });
+}
+
+// ------------------------------------------------------------------------------------------------ the snow map
+// What Lara (and the wolves) did to the snow, in a map of 2048 x 2048 texels of 6 game units (about 28 m across) that
+// follows her: r pressed down (1 = to the floor), g pushed up, b a print's heading, a its sole (where the tread shows).
+// Game thread: snow_post stamps it every tick and lets it fill in again (the refill). Render thread: upload_prints
+// sends the changed 32 x 32 tiles to the texture. The prints are kept for the level (the latest 8000); when the snow
+// stays (refill 0) they are drawn again into ground that comes into the map as it moves along.
+int level_number_now();
+constexpr int kDefN = 2048;
+constexpr int kTile = 32, kTiles = kDefN / kTile;
+constexpr float kDefCell = 6.0f;
+struct Step {
+    float x, z;       // the print's centre
+    uint16_t yaw;
+};
+std::mutex g_def_mx;
+std::vector<uint8_t> g_def;            // kDefN x kDefN x 4
+std::vector<Step> g_steps;
+int g_def_ox = INT_MIN, g_def_oz = 0;  // world x / z of texel (0, 0); INT_MIN: not placed yet
+int g_def_level = -1000;
+uint8_t g_tile_live[kTiles * kTiles];  // the tile has moved snow (the refill works on it)
+uint8_t g_tile_dirty[kTiles * kTiles]; // the texture does not have it yet
+uint8_t g_tile_tex[kTiles * kTiles];   // the texture's copy of it is not all zero
+std::vector<int> g_dirty;              // the dirty tiles
+float g_def_pending[4] = {0, 0, kDefCell, 0};   // the map's place, for the shaders once its tiles are uploaded
+GLuint g_def_tex = 0;
+float g_def_uniform[4] = {0, 0, kDefCell, 0};   // what the shaders get: corner x, z; units per texel; texels across
+float g_refill_acc = 0.0f;
+
+// The level's snow marks (a copy for the game thread, under g_def_mx): where Lara wades and where items sink.
+struct Ground {
+    int level = -1000;
+    int x0 = 0, y0 = 0, z0 = 0, nx = 0, ny = 0, nz = 0;
+    std::vector<uint8_t> m;   // RGBA per lattice corner, as the snow lattice
+};
+Ground g_ground;
+
+// 1 snow, 2 sand, 0 neither at (x, y, z): the corners of its block at that height (both rows between, on a slope).
+int ground_kind(int x, int y, int z) {
+    const Ground& G = g_ground;
+    if (G.level != g_def_level || G.m.empty()) return 0;
+    const int cx = static_cast<int>(floorf((x - G.x0) / 1024.0f)), cz = static_cast<int>(floorf((z - G.z0) / 1024.0f));
+    const float ry = (y - G.y0) / 256.0f;
+    const int r0 = static_cast<int>(floorf(ry + 0.02f)), r1 = static_cast<int>(ceilf(ry - 0.02f));
+    int snow = 0, sand = 0;
+    for (int r = r0; r <= r1; ++r)
+        for (int dz = 0; dz < 2; ++dz)
+            for (int dx = 0; dx < 2; ++dx) {
+                const int X = cx + dx, Z = cz + dz;
+                if (X < 0 || X >= G.nx || r < 0 || r >= G.ny || Z < 0 || Z >= G.nz) continue;
+                const uint8_t* p = &G.m[(static_cast<size_t>(X) + static_cast<size_t>(G.nx) * (r + static_cast<size_t>(G.ny) * Z)) * 4];
+                snow += p[0] > 0;
+                sand += p[1] > 0;
+            }
+    return snow == 0 && sand == 0 ? 0 : (snow >= sand ? 1 : 2);
+}
+
+float hash01(int x, int z, int s) {
+    uint32_t n = static_cast<uint32_t>(x) * 374761393u + static_cast<uint32_t>(z) * 668265263u +
+                 static_cast<uint32_t>(s) * 982451653u;
+    n = (n ^ (n >> 13)) * 1274126177u;
+    return static_cast<float>((n ^ (n >> 16)) & 0xFFFFFF) / 16777215.0f;
+}
+// smooth value noise of the ground, -1..1, features about one unit of (x, z)
+float vnoise(float x, float z, int s) {
+    const float x0 = floorf(x), z0 = floorf(z);
+    const int xi = static_cast<int>(x0), zi = static_cast<int>(z0);
+    float fx = x - x0, fz = z - z0;
+    fx = fx * fx * (3.0f - 2.0f * fx);
+    fz = fz * fz * (3.0f - 2.0f * fz);
+    const float a = hash01(xi, zi, s), b = hash01(xi + 1, zi, s), c = hash01(xi, zi + 1, s), d = hash01(xi + 1, zi + 1, s);
+    return 2.0f * ((a + (b - a) * fx) * (1.0f - fz) + (c + (d - c) * fx) * fz) - 1.0f;
+}
+float smooth01(float t) {
+    t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+void def_touch(int t) {
+    if (!g_tile_dirty[t]) {
+        g_tile_dirty[t] = 1;
+        g_dirty.push_back(t);
+    }
+}
+// texels x0..x1, z0..x1 changed
+void def_mark(int x0, int z0, int x1, int z1) {
+    x0 = max(0, x0) / kTile;
+    z0 = max(0, z0) / kTile;
+    x1 = min(kDefN - 1, x1) / kTile;
+    z1 = min(kDefN - 1, z1) / kTile;
+    for (int tz = z0; tz <= z1; ++tz)
+        for (int tx = x0; tx <= x1; ++tx) {
+            g_tile_live[tz * kTiles + tx] = 1;
+            def_touch(tz * kTiles + tx);
+        }
+}
+
+// A stamp presses down what was there (old piles included); its own pile rises around it, but hardly inside a hollow.
+void put(uint8_t* t, float press, float rim, uint8_t yaw8, uint8_t sole) {
+    rim *= 1.0f - 0.8f * t[0] / 255.0f;
+    const float kept = t[1] * (1.0f - press), r = rim * 255.0f;
+    t[1] = static_cast<uint8_t>(min(255.0f, max(kept, r)));
+    const float p = press * 255.0f;
+    if (p > t[0] + 0.5f) {
+        t[0] = static_cast<uint8_t>(min(255.0f, p));
+        t[2] = yaw8;
+        t[3] = sole;
+    }
+}
+
+// Runs f(texel pointer, world x, world z) over the texels within `reach` of (x, z), and marks them changed.
+template <typename F>
+void each_texel(float x, float z, float reach, F f) {
+    const int r = static_cast<int>(reach / kDefCell) + 2;
+    const int cx = static_cast<int>(floorf((x - g_def_ox) / kDefCell)), cz = static_cast<int>(floorf((z - g_def_oz) / kDefCell));
+    if (cx + r < 0 || cz + r < 0 || cx - r >= kDefN || cz - r >= kDefN) return;
+    for (int tz = max(0, cz - r); tz <= min(kDefN - 1, cz + r); ++tz)
+        for (int tx = max(0, cx - r); tx <= min(kDefN - 1, cx + r); ++tx)
+            f(&g_def[(static_cast<size_t>(tz) * kDefN + tx) * 4], g_def_ox + (tx + 0.5f) * kDefCell,
+              g_def_oz + (tz + 0.5f) * kDefCell);
+    def_mark(cx - r, cz - r, cx + r, cz + r);
+}
+
+// One boot print (about 27 x 10 cm at size 1): forefoot and heel, the outline broken by a wobble and by the ground's
+// noise, a slope about 24 units wide down to the bottom, the snow pushed up around it in lumps. Every print a little
+// different (place, turn, size, depth), the same each time it is drawn (it all comes from where it lies).
+void stamp_print(const Step& s) {
+    const float rg = g_snow.ragged;
+    const int hx = static_cast<int>(lroundf(s.x)), hz = static_cast<int>(lroundf(s.z));
+    const float j1 = hash01(hx, hz, 7), j2 = hash01(hx, hz, 11), j3 = hash01(hx, hz, 13);
+    const float a = s.yaw * (6.2831853f / 65536.0f) + (j2 - 0.5f) * 0.24f * rg;   // turned up to about 7 degrees
+    const float fx = sinf(a), fz = cosf(a);
+    const float scale = snow_size() * (1.0f + (j3 - 0.5f) * 0.14f * rg);
+    const float L = 58.0f * scale, W = 22.0f * scale, deep = 1.0f - 0.12f * j1 * rg;
+    const float x = s.x + (j2 - 0.5f) * 10.0f * rg, z = s.z + (j3 - 0.5f) * 10.0f * rg;
+    const float p1 = j1 * 370.0f, p2 = j1 * 710.0f, p3 = j1 * 1130.0f;
+    const uint8_t yaw8 = static_cast<uint8_t>(s.yaw >> 8);
+    each_texel(x, z, L * 1.25f + 70.0f, [&](uint8_t* t, float wxw, float wzw) {
+        const float wx = wxw - x, wz = wzw - z;
+        const float u = wx * fx + wz * fz, v = wx * fz - wz * fx;   // along / across the foot
+        float e = min(hypotf((u - 0.2f * L) / (0.8f * L), v / W), hypotf((u + 0.62f * L) / (0.38f * L), v / (0.8f * W)));
+        const float th = atan2f(v / W, u / L);
+        e *= 1.0f + rg * 0.2f * (0.5f * sinf(3 * th + p1) + 0.3f * sinf(5 * th + p2) + 0.2f * sinf(9 * th + p3));
+        const float sd = (e - 1.0f) * W + rg * 6.0f * vnoise(wxw / 14.0f, wzw / 14.0f, 3);   // units outside the outline
+        if (sd > 60.0f) return;
+        const float press = deep * (sd < -10.0f ? 1.0f : smooth01((14.0f - sd) / 24.0f));
+        const float q = (sd - 22.0f) / 16.0f;
+        float rim = sd > -6.0f ? expf(-q * q) : 0.0f;
+        if (rim > 0.0f)
+            rim *= max(0.0f, 1.0f + rg * (0.45f * sinf(2 * th + p2 + 1.7f) * sinf(3 * th + p3) +
+                                          0.35f * vnoise(wxw / 20.0f, wzw / 20.0f, 5)));
+        put(t, press, rim, yaw8, 255);
+    });
+}
+
+// Deep snow, the foot dragged from one print to the next: a trench along her path (snow_drag).
+void stamp_drag(float x0, float z0, float x1, float z1, uint8_t yaw8) {
+    const float dx = x1 - x0, dz = z1 - z0, len2 = dx * dx + dz * dz;
+    if (g_snow.drag <= 0.0f || len2 < 1600.0f || len2 > 640000.0f) return;
+    const float Wd = 34.0f * snow_size();
+    const float len = sqrtf(len2);
+    each_texel((x0 + x1) * 0.5f, (z0 + z1) * 0.5f, len * 0.5f + Wd + 70.0f, [&](uint8_t* t, float px, float pz) {
+        const float k = min(1.0f, max(0.0f, ((px - x0) * dx + (pz - z0) * dz) / len2));
+        const float sd = hypotf(x0 + dx * k - px, z0 + dz * k - pz) - Wd + g_snow.ragged * 8.0f * vnoise(px / 40.0f, pz / 40.0f, 9);
+        if (sd > 60.0f) return;
+        const float depth = g_snow.drag * (1.0f - 0.55f * sinf(3.14159265f * k));
+        const float press = depth * (sd < -10.0f ? 1.0f : smooth01((14.0f - sd) / 24.0f));
+        const float q = (sd - 22.0f) / 16.0f;
+        put(t, press, g_snow.drag * 0.8f * expf(-q * q), yaw8, 0);
+    });
+}
+
+// Deep snow, every tick on the ground: the legs push the snow aside: a hole around them, the snow shoved up ahead and
+// to the sides (behind, the holes of the ticks before are the trench). Its edge wanders with the ground's noise and
+// slopes down over about 44 units. scale: 1 Lara, smaller for a wolf.
+void stamp_wade(float x, float z, float yaw, float speed, bool landing, float scale) {
+    const float fx = sinf(yaw), fz = cosf(yaw);
+    const float sp = min(1.0f, fabsf(speed) / 30.0f), big = landing ? 1.35f : 1.0f;
+    const float Lh = (75.0f + 80.0f * sp) * snow_size() * big * scale, Wh = 62.0f * snow_size() * big * scale;
+    const float rg = g_snow.ragged;
+    each_texel(x, z, Lh + 110.0f, [&](uint8_t* t, float wxw, float wzw) {
+        const float wx = wxw - x, wz = wzw - z;
+        const float u = wx * fx + wz * fz, v = wx * fz - wz * fx;
+        float sd = (hypotf(u / Lh, v / Wh) - 1.0f) * Wh;
+        sd += rg * (16.0f * vnoise(wxw / 55.0f, wzw / 55.0f, 21) + 6.0f * vnoise(wxw / 17.0f, wzw / 17.0f, 23));
+        if (sd > 100.0f) return;
+        const float press = g_snow.wade * (sd < -14.0f ? 1.0f : smooth01((30.0f - sd) / 44.0f));
+        const float ahead = u > 0.0f ? 1.0f + 1.2f * sp * min(1.0f, u / Lh) : max(0.3f, 1.0f + 0.7f * u / Lh);
+        const float q = (sd - 44.0f) / 32.0f;
+        float rim = sd > -10.0f ? min(1.0f, 0.6f * ahead * expf(-q * q)) : 0.0f;
+        rim *= max(0.0f, 1.0f + 0.4f * rg * vnoise(wxw / 24.0f, wzw / 24.0f, 25));
+        put(t, press, rim, 0, 0);
+    });
+}
+
+// An item lying in the snow sits in a hollow: down to the floor under it, a wide soft slope around (so it can be seen
+// from where Lara's camera is), a little snow heaped at the rim.
+void stamp_bowl(float x, float z, float depth) {
+    const float r0 = 60.0f, r1 = r0 + max(70.0f, 1.15f * depth);
+    each_texel(x, z, r1 + 40.0f, [&](uint8_t* t, float wxw, float wzw) {
+        const float d = hypotf(wxw - x, wzw - z) +
+                        g_snow.ragged * (26.0f * vnoise(wxw / 70.0f, wzw / 70.0f, 31) + 9.0f * vnoise(wxw / 23.0f, wzw / 23.0f, 33));
+        if (d > r1 + 40.0f) return;
+        const float press = d < r0 ? 1.0f : smooth01((r1 - d) / (r1 - r0));
+        const float q = (d - r1 - 6.0f) / 14.0f;
+        put(t, press, 0.12f * expf(-q * q), 0, 0);
+    });
+}
+
+// The snow slides back: every tile with moved snow loses a little each tick (all of it after `refill` seconds).
+void def_refill() {
+    if (g_snow.refill <= 0.0f) return;
+    g_refill_acc += 255.0f / (g_snow.refill * 30.0f);
+    const int step = static_cast<int>(g_refill_acc);
+    if (step <= 0) return;
+    g_refill_acc -= static_cast<float>(step);
+    for (int t = 0; t < kTiles * kTiles; ++t) {
+        if (!g_tile_live[t]) continue;
+        const int x0 = (t % kTiles) * kTile, z0 = (t / kTiles) * kTile;
+        bool any = false;
+        for (int z = z0; z < z0 + kTile; ++z) {
+            uint8_t* p = &g_def[(static_cast<size_t>(z) * kDefN + x0) * 4];
+            for (int x = 0; x < kTile; ++x, p += 4) {
+                if (!(p[0] | p[1])) continue;
+                p[0] = p[0] > step ? static_cast<uint8_t>(p[0] - step) : 0;
+                p[1] = p[1] > step ? static_cast<uint8_t>(p[1] - step) : 0;
+                any = true;
+            }
+        }
+        def_touch(t);
+        if (!any) g_tile_live[t] = 0;
+    }
+}
+
+// The map placed around (x, z) again, in whole tiles, so what is in it moves along. Prints that come into it are
+// drawn again when the snow stays.
+void def_recentre(float x, float z) {
+    const int half = static_cast<int>(kDefN * kDefCell / 2), step = static_cast<int>(kTile * kDefCell);
+    const int nox = static_cast<int>(floorf((x - half) / step)) * step, noz = static_cast<int>(floorf((z - half) / step)) * step;
+    const size_t bytes = static_cast<size_t>(kDefN) * kDefN * 4;
+    const bool fresh = g_def_ox == INT_MIN || g_def.size() != bytes;
+    const int oox = g_def_ox, ooz = g_def_oz;
+    std::vector<uint8_t> old;
+    old.swap(g_def);
+    g_def.assign(bytes, 0);
+    uint8_t live[kTiles * kTiles] = {};
+    if (!fresh) {
+        const int sx = (nox - oox) / static_cast<int>(kDefCell), sz = (noz - ooz) / static_cast<int>(kDefCell);
+        const int ax = max(0, -sx), bx = min(kDefN, kDefN - sx);
+        for (int tz = 0; tz < kDefN && ax < bx; ++tz) {
+            const int oz = tz + sz;
+            if (oz < 0 || oz >= kDefN) continue;
+            memcpy(&g_def[(static_cast<size_t>(tz) * kDefN + ax) * 4], &old[(static_cast<size_t>(oz) * kDefN + ax + sx) * 4],
+                   static_cast<size_t>(bx - ax) * 4);
+        }
+        const int tsx = sx / kTile, tsz = sz / kTile;
+        for (int tz = 0; tz < kTiles; ++tz)
+            for (int tx = 0; tx < kTiles; ++tx) {
+                const int ox = tx + tsx, oz = tz + tsz;
+                if (ox >= 0 && ox < kTiles && oz >= 0 && oz < kTiles) live[tz * kTiles + tx] = g_tile_live[oz * kTiles + ox];
+            }
+    }
+    memcpy(g_tile_live, live, sizeof live);
+    for (int t = 0; t < kTiles * kTiles; ++t)
+        if (g_tile_live[t] || g_tile_tex[t]) def_touch(t);   // the texture gets the moved tiles, and loses the old ones
+    g_def_ox = nox;
+    g_def_oz = noz;
+    if (g_snow.refill <= 0.0f) {   // the snow stays: prints that were outside the old map come back
+        const float span = kDefN * kDefCell;
+        for (const Step& s : g_steps) {
+            const bool was_in = !fresh && s.x >= oox && s.x < oox + span && s.z >= ooz && s.z < ooz + span;
+            if (!was_in) stamp_print(s);
+        }
+    }
+    g_def_pending[0] = static_cast<float>(nox);
+    g_def_pending[1] = static_cast<float>(noz);
+    g_def_pending[3] = static_cast<float>(kDefN);
+}
+
+// A print where she stands (foot +1 right, -1 left), and the dragged foot's trench from where she was at the step before.
+void add_step(float x, float z, uint16_t yaw, int foot, bool walking, float& plx, float& plz, bool& prev) {
+    const float a = yaw * (6.2831853f / 65536.0f);
+    const Step s{x + cosf(a) * foot * 30.0f, z - sinf(a) * foot * 30.0f, yaw};
+    if (g_steps.size() >= 8000) g_steps.erase(g_steps.begin(), g_steps.begin() + 1000);
+    g_steps.push_back(s);
+    if (walking && prev) stamp_drag(plx, plz, x, z, static_cast<uint8_t>(yaw >> 8));
+    stamp_print(s);
+    if (walking) {
+        plx = x;
+        plz = z;
+        prev = true;
+    } else {
+        prev = false;
+    }
+}
+
+struct LaraNow { bool ok; int x, y, z; uint16_t yaw; bool air; };
+LaraNow lara_now() {
+    LaraNow r{};
+    __try {
+        uint8_t* it = tr1::lara_item();
+        if (!it) return r;
+        r.x = *reinterpret_cast<int32_t*>(it + tr1::ITEM_POS_X);
+        r.y = *reinterpret_cast<int32_t*>(it + tr1::ITEM_POS_Y);
+        r.z = *reinterpret_cast<int32_t*>(it + tr1::ITEM_POS_Z);
+        r.yaw = *reinterpret_cast<uint16_t*>(it + tr1::ITEM_ROT_Y);
+        r.air = (*reinterpret_cast<uint16_t*>(it + tr1::ITEM_FLAGS) & 0x08) != 0;
+        r.ok = true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        r.ok = false;
+    }
+    return r;
+}
+
+// Items that leave a mark: pickups lying about (a hollow under them) and live creatures on the ground (they wade).
+struct Thing { int x, y, z; uint16_t yaw; int16_t speed; uint8_t what; };   // what: 1 pickup, 2 creature
+bool is_pickup(int obj) {
+    switch (obj) {
+        case tr1::O_PISTOLS: case tr1::O_SHOTGUN: case tr1::O_MAGNUMS: case tr1::O_UZIS: case tr1::O_SG_AMMO:
+        case tr1::O_MAG_AMMO: case tr1::O_UZI_AMMO: case tr1::O_MEDI: case tr1::O_BIGMEDI: case tr1::O_LEADBAR:
+        case tr1::O_PICKUP1: case tr1::O_PICKUP2:
+            return true;
+        default:
+            return (obj >= tr1::O_PUZZLE1 && obj <= tr1::O_PUZZLE4) || (obj >= tr1::O_KEY1 && obj <= tr1::O_KEY4) ||
+                   (obj >= tr1::O_SCION1 && obj <= tr1::O_SCION4);
+    }
+}
+int scan_things(Thing* out, int max_n) {
+    int n = 0;
+    __try {
+        uint8_t* rooms = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_ROOMS_PTR);
+        uint8_t* items = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_ITEMS_PTR);
+        const int nrooms = *reinterpret_cast<int16_t*>(g_base + tr1::RVA_ROOM_COUNT);
+        const uint8_t* lara = tr1::lara_item();
+        if (!rooms || !items || nrooms <= 0) return 0;
+        for (int r = 0; r < nrooms && r < 1024 && n < max_n; ++r) {
+            int guard = 0;
+            for (int16_t idx = *reinterpret_cast<int16_t*>(rooms + static_cast<size_t>(r) * tr1::ROOM_STRIDE + tr1::ROOM_ITEM_LIST);
+                 idx >= 0 && guard < 512 && n < max_n; ++guard) {
+                const uint8_t* it = items + static_cast<size_t>(idx) * tr1::ITEM_STRIDE;
+                idx = *reinterpret_cast<const int16_t*>(it + tr1::ITEM_NEXT_ITEM);
+                const uint16_t flags = *reinterpret_cast<const uint16_t*>(it + tr1::ITEM_FLAGS);
+                if (it == lara || (flags & tr1::ITEM_STATUS_MASK) == tr1::ITEM_STATUS_MASK) continue;
+                const int obj = *reinterpret_cast<const int16_t*>(it + tr1::ITEM_OBJECT);
+                uint8_t what = 0;
+                if (is_pickup(obj)) what = 1;
+                else if (obj >= 6 && obj <= 34 && *reinterpret_cast<const int16_t*>(it + tr1::ITEM_HITPOINTS) > 0 &&
+                         !(flags & 0x08))
+                    what = 2;   // a creature (evil Lara .. the torso), alive, not in the air
+                if (!what) continue;
+                out[n++] = {*reinterpret_cast<const int32_t*>(it + tr1::ITEM_POS_X),
+                            *reinterpret_cast<const int32_t*>(it + tr1::ITEM_POS_Y),
+                            *reinterpret_cast<const int32_t*>(it + tr1::ITEM_POS_Z),
+                            *reinterpret_cast<const uint16_t*>(it + tr1::ITEM_ROT_Y),
+                            *reinterpret_cast<const int16_t*>(it + tr1::ITEM_SPEED), what};
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return n;
+    }
+    return n;
+}
+
+// Game thread, every tick after LaraControl. On snow she wades (a hole every tick, the trench behind), on snow and
+// sand a print every stride while she walks or runs, both feet when she lands or stands still; items sink in, wolves
+// wade too; then everything fills in a little (the refill).
+void snow_post() {
+    static int lx = 0, lz = 0, still = 0, foot = 0;
+    static bool lair = true, have = false;
+    static float walk = 0, plx = 0, plz = 0;
+    static bool prev = false;
+    static unsigned ticks = 0;
+    static Thing things[128];
+    if (!rock_mod.on || !g_base || (g_snow.depth <= 0.0f && g_snow.sand <= 0.0f)) return;
+    const LaraNow l = lara_now();
+    if (!l.ok) return;
+    const int level = level_number_now();
+    const int nthings = scan_things(things, 128);
+    std::lock_guard<std::mutex> lock(g_def_mx);
+    if (level != g_def_level) {
+        g_def_level = level;
+        g_steps.clear();
+        g_def_ox = INT_MIN;
+        have = false;
+        prev = false;
+    }
+    const float half = kDefN * kDefCell / 2;
+    if (g_def_ox == INT_MIN || fabsf(l.x - (g_def_ox + half)) > half * 0.5f || fabsf(l.z - (g_def_oz + half)) > half * 0.5f)
+        def_recentre(static_cast<float>(l.x), static_cast<float>(l.z));
+    const float dx = static_cast<float>(l.x - lx), dz = static_cast<float>(l.z - lz);
+    float d = have ? sqrtf(dx * dx + dz * dz) : 0.0f;
+    if (d > 300.0f) d = 0.0f;   // a jump in position (a new level, a flip, a teleport)
+    const float yaw = l.yaw * (6.2831853f / 65536.0f);
+    const bool landed = have && lair && !l.air;
+    const int kind = ground_kind(l.x, l.y, l.z);
+    if (!l.air && kind == 1 && g_snow.wade > 0.0f && g_snow.depth > 0.0f)
+        stamp_wade(static_cast<float>(l.x), static_cast<float>(l.z), yaw, dx * sinf(yaw) + dz * cosf(yaw) < 0.0f ? -d : d,
+                   landed, 1.0f);
+    if (!l.air && g_snow.prints > 0.0f) {
+        const float x = static_cast<float>(l.x), z = static_cast<float>(l.z);
+        if (landed) {   // landed: both feet
+            add_step(x, z, l.yaw, 1, false, plx, plz, prev);
+            add_step(x, z, l.yaw, -1, false, plx, plz, prev);
+            walk = 0;
+        }
+        walk += d;
+        const float stride = d > 20.0f ? 300.0f : 190.0f;   // running / walking (per print, one foot)
+        if (walk >= stride) {
+            walk -= stride;
+            foot ^= 1;
+            add_step(x, z, l.yaw, foot ? 1 : -1, true, plx, plz, prev);
+        }
+        still = d < 0.5f ? still + 1 : 0;
+        if (still == 10) {   // standing: both feet where she stands
+            add_step(x, z, l.yaw, 1, false, plx, plz, prev);
+            add_step(x, z, l.yaw, -1, false, plx, plz, prev);
+        }
+    }
+    ++ticks;
+    for (int i = 0; i < nthings; ++i) {
+        const Thing& t = things[i];
+        if (fabsf(t.x - (g_def_ox + half)) > half || fabsf(t.z - (g_def_oz + half)) > half) continue;
+        const int k = ground_kind(t.x, t.y, t.z);
+        if (!k) continue;
+        if (t.what == 1 && (ticks & 3) == 0)
+            stamp_bowl(static_cast<float>(t.x), static_cast<float>(t.z), k == 1 ? g_snow.depth : g_snow.sand);
+        else if (t.what == 2 && k == 1 && g_snow.wade > 0.0f && g_snow.depth > 0.0f)
+            stamp_wade(static_cast<float>(t.x), static_cast<float>(t.z), t.yaw * (6.2831853f / 65536.0f), t.speed, false,
+                       0.85f);
+    }
+    def_refill();
+    lx = l.x;
+    lz = l.z;
+    lair = l.air;
+    have = true;
+}
+
+// Render thread: the changed tiles of the snow map go to its texture (unit kSnowDefUnit), and with them the map's
+// place for the shaders. Skipped while the game thread is stamping (the next bind does it).
+constexpr GLenum GL_UNPACK_ROW_LENGTH = 0x0CF2, GL_UNPACK_SKIP_ROWS = 0x0CF3, GL_UNPACK_SKIP_PIXELS = 0x0CF4;
+void upload_prints() {
+    std::unique_lock<std::mutex> lock(g_def_mx, std::try_to_lock);
+    if (!lock.owns_lock() || g_def.empty()) return;
+    if (!g_def_tex) {
+        with_texture(kSnowDefUnit, GL_TEXTURE_2D, g_def_tex, [&] {
+            g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), kDefN, kDefN, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                         g_def.data());
+        });
+        for (int t : g_dirty) g_tile_dirty[t] = 0;
+        g_dirty.clear();
+        memcpy(g_tile_tex, g_tile_live, sizeof g_tile_tex);
+    } else if (!g_dirty.empty()) {
+        with_texture(kSnowDefUnit, GL_TEXTURE_2D, g_def_tex, [&] {
+            GLint rl = 0, sr = 0, sp = 0;
+            g.GetIntegerv(GL_UNPACK_ROW_LENGTH, &rl);
+            g.GetIntegerv(GL_UNPACK_SKIP_ROWS, &sr);
+            g.GetIntegerv(GL_UNPACK_SKIP_PIXELS, &sp);
+            g.PixelStorei(GL_UNPACK_ROW_LENGTH, kDefN);
+            for (int t : g_dirty) {
+                const int x0 = (t % kTiles) * kTile, z0 = (t / kTiles) * kTile;
+                g.PixelStorei(GL_UNPACK_SKIP_PIXELS, x0);
+                g.PixelStorei(GL_UNPACK_SKIP_ROWS, z0);
+                g.TexSubImage2D(GL_TEXTURE_2D, 0, x0, z0, kTile, kTile, GL_RGBA, GL_UNSIGNED_BYTE, g_def.data());
+                g_tile_dirty[t] = 0;
+                g_tile_tex[t] = g_tile_live[t];
+            }
+            g.PixelStorei(GL_UNPACK_ROW_LENGTH, rl);
+            g.PixelStorei(GL_UNPACK_SKIP_ROWS, sr);
+            g.PixelStorei(GL_UNPACK_SKIP_PIXELS, sp);
+        });
+        g_dirty.clear();
+    }
+    memcpy(g_def_uniform, g_def_pending, sizeof g_def_uniform);
+}
+
+int level_number_now() {
+    __try {
+        return *reinterpret_cast<const int32_t*>(g_base + tr1::RVA_LEVEL_NUMBER);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+
+// Render thread, when a room program is about to be swapped in: a new level loads its data; changed weights upload.
+void level_tick() {
+    const int n = g_base ? level_number_now() : -1;
+    if (n != g_level.number) {
+        load_level(n, g_level);
+        weigh_corners(g_level);
+        upload_lattice(g_level);
+        g_weights_dirty = false;
+        ++g_params_gen;
+        std::lock_guard<std::mutex> lock(g_def_mx);   // the snow marks for the game thread
+        g_ground.level = n;
+        g_ground.x0 = g_level.x0;
+        g_ground.y0 = g_level.y0;
+        g_ground.z0 = g_level.z0;
+        g_ground.nx = g_level.nx;
+        g_ground.ny = g_level.ny;
+        g_ground.nz = g_level.nz;
+        if (g_level.ok) g_ground.m = g_level.snow;
+        else g_ground.m.clear();
+    } else if (g_weights_dirty.exchange(false)) {
+        weigh_corners(g_level);
+        upload_lattice(g_level);
+        ++g_params_gen;
+    }
+    upload_prints();
+}
+
+void set_params(Swap& s) {
+    const unsigned gen = g_params_gen;
+    if (s.params_gen == gen) return;
+    s.params_gen = gen;
+    const Look& k = g_look[g_preset];
+    const float r1[4] = {k.amp, k.vamp, k.flat_amp, 1.0f};
+    const float r2[4] = {k.detail, k.cracks, k.relief, k.tint};
+    const float r3[4] = {g_set.tess_min, g_set.tess_k, g_set.tess_max, static_cast<float>(g_view)};
+    const float sh[4] = {k.strata, k.ridge, k.warp, 0.0f};
+    if (s.rock[0] >= 0) g.ProgramUniform4fv(s.q, s.rock[0], 1, r1);
+    if (s.rock[1] >= 0) g.ProgramUniform4fv(s.q, s.rock[1], 1, r2);
+    if (s.rock[2] >= 0) g.ProgramUniform4fv(s.q, s.rock[2], 1, r3);
+    if (s.rock[3] >= 0) g.ProgramUniform4fv(s.q, s.rock[3], 1, sh);
+    float lc[256];
+    for (int i = 0; i < 256; ++i) lc[i] = g_level.layer_cls[i];
+    if (s.rock[4] >= 0) g.ProgramUniform4fv(s.q, s.rock[4], 64, lc);
+    float cl[32];
+    for (int c = 0; c < 8; ++c) {
+        const bool per = g_per_texture;
+        cl[c * 4 + 0] = per ? g_cls[c].detail : 1.0f;
+        cl[c * 4 + 1] = per ? g_cls[c].cracks : 1.0f;
+        cl[c * 4 + 2] = per ? g_cls[c].relief : 1.0f;
+        cl[c * 4 + 3] = per ? g_cls[c].tint : 1.0f;
+    }
+    if (s.rock[5] >= 0) g.ProgramUniform4fv(s.q, s.rock[5], 8, cl);
+    const float lo[4] = {static_cast<float>(g_level.x0), static_cast<float>(g_level.y0), static_cast<float>(g_level.z0),
+                         g_level.ok && !g_level.weight.empty() ? 1.0f : 0.0f};
+    if (s.rock[6] >= 0) g.ProgramUniform4fv(s.q, s.rock[6], 1, lo);
+    const GLint unit = kLatUnit;
+    if (s.rock[7] >= 0) g.ProgramUniform1iv(s.q, s.rock[7], 1, &unit);
+    if (s.rock[9] >= 0) g.ProgramUniform4fv(s.q, s.rock[9], 2, kGrassClass);
+    const GLint su = kSnowLatUnit, du = kSnowDefUnit;
+    if (s.rock[12] >= 0) g.ProgramUniform1iv(s.q, s.rock[12], 1, &su);
+    if (s.rock[13] >= 0) g.ProgramUniform1iv(s.q, s.rock[13], 1, &du);
+}
+
+// Every bind: the snow (the footprint map moves with Lara), then the blades' density, height, wind and clock.
+void set_grass(Swap& s) {
+    const Snow& w = g_snow;
+    const float s1[4] = {w.depth, w.prints, w.rim, w.drift};
+    const float s2[4] = {w.ragged, w.tread, w.sand, static_cast<float>(g_level.snow_layer)};
+    const float s3[4] = {w.shade, w.slant, w.ao, w.packed};
+    const float s4[4] = {w.sparkle, w.glints, static_cast<float>(g_level.sand_layer),
+                         w.depth > 0.0f || w.sand > 0.0f ? 1.0f : 0.0f};
+    if (s.rock[10] >= 0) g.ProgramUniform4fv(s.q, s.rock[10], 1, s1);
+    if (s.rock[14] >= 0) g.ProgramUniform4fv(s.q, s.rock[14], 1, s2);
+    if (s.rock[15] >= 0) g.ProgramUniform4fv(s.q, s.rock[15], 1, s3);
+    if (s.rock[16] >= 0) g.ProgramUniform4fv(s.q, s.rock[16], 1, s4);
+    if (s.rock[11] >= 0) g.ProgramUniform4fv(s.q, s.rock[11], 1, g_def_uniform);
+    if (!s.grass || s.rock[8] < 0) return;
+    LARGE_INTEGER f, t;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&t);
+    if (!g_t0.QuadPart) g_t0 = t;
+    const float sec = static_cast<float>(static_cast<double>(t.QuadPart - g_t0.QuadPart) / f.QuadPart);
+    const float gv[4] = {g_grass.density, g_grass.height, g_grass.wind, fmodf(sec, 3600.0f)};
+    g.ProgramUniform4fv(s.q, s.rock[8], 1, gv);
+}
+
+int mapped(const Swap& s, GLint loc) {
+    return loc >= 0 && static_cast<size_t>(loc) < s.map.size() ? s.map[static_cast<size_t>(loc)] : -1;
+}
+
+void log_preset(const char* why) {
+    const Look& k = g_look[g_preset];
+    log("rock: %s preset %d, %s: amp %.0f vamp %.0f flat_amp %.0f strata %.2f ridge %.2f warp %.2f detail %.2f "
+        "cracks %.2f relief %.2f tint %.2f", why, g_preset, kPresetName[g_preset], k.amp, k.vamp, k.flat_amp, k.strata,
+        k.ridge, k.warp, k.detail, k.cracks, k.relief, k.tint);
+}
+
+// Render thread, every glUseProgram: the switch (its copies take the game's uniform values again after being off) and
+// the statistics line every 10 s.
+bool g_was_on = false;
+void tick() {
+    const bool on = rock_mod.on;
+    if (on && !g_was_on)
+        for (auto& kv : g_swaps) kv.second.sync = true;   // the game kept setting its own while off
+    g_was_on = on;
+    unsigned long long now = GetTickCount64();
+    if (g_stat_t == 0) g_stat_t = now;
+    if (now - g_stat_t >= 10000) {
+        if (g_stat_binds || g_stat_patches || g_stat_other)
+            log("rock: last 10 s: %u swapped binds, %u tessellated draws, %u other draws with the game's program",
+                g_stat_binds, g_stat_patches, g_stat_other);
+        g_stat_binds = g_stat_patches = g_stat_other = 0;
+        g_stat_t = now;
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ hooks
+void RK_API hk_use_program(GLuint p) {
+    g_game_prog = p;
+    g_cur = nullptr;
+    tick();
+    if (p && rock_mod.on && gl_ready()) {
+        Swap& s = g_swaps[p];
+        if (!s.checked) {
+            s.checked = true;
+            if (build(p, s)) g.PatchParameteri(GL_PATCH_VERTICES, 3);
+        }
+        if (s.q) {
+            level_tick();
+            g.UseProgram(s.q);
+            if (s.sync) {
+                copy_uniforms(p, s);
+                s.sync = false;
+            }
+            set_params(s);
+            set_grass(s);
+            g_cur = &s;
+            ++g_stat_binds;
+            return;
+        }
+    }
+    g.UseProgram(p);
+}
+
+void RK_API hk_delete_program(GLuint p) {
+    auto it = g_swaps.find(p);
+    if (it != g_swaps.end()) {
+        if (g_cur == &it->second) g_cur = nullptr;
+        if (it->second.q) g.DeleteProgram(it->second.q);
+        g_swaps.erase(it);
+    }
+    g.DeleteProgram(p);
+}
+
+void RK_API hk_uniform4fv(GLint loc, GLsizei n, const GLfloat* v) {
+    if (g_cur) {
+        g.ProgramUniform4fv(g_game_prog, loc, n, v);
+        int l = mapped(*g_cur, loc);
+        if (l >= 0) g.Uniform4fv(l, n, v);
+        return;
+    }
+    g.Uniform4fv(loc, n, v);
+}
+
+void RK_API hk_uniform1iv(GLint loc, GLsizei n, const GLint* v) {
+    if (g_cur) {
+        g.ProgramUniform1iv(g_game_prog, loc, n, v);
+        int l = mapped(*g_cur, loc);
+        if (l >= 0) g.Uniform1iv(l, n, v);
+        return;
+    }
+    g.Uniform1iv(loc, n, v);
+}
+
+void RK_API hk_uniform_matrix4fv(GLint loc, GLsizei n, GLboolean tr, const GLfloat* v) {
+    if (g_cur) {
+        g.ProgramUniformMatrix4fv(g_game_prog, loc, n, tr, v);
+        int l = mapped(*g_cur, loc);
+        if (l >= 0) g.UniformMatrix4fv(l, n, tr, v);
+        return;
+    }
+    g.UniformMatrix4fv(loc, n, tr, v);
+}
+
+void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx) {
+    if (g_cur) {
+        if (mode == GL_TRIANGLES) {
+            g.DrawElements(GL_PATCHES, count, type, idx);
+            ++g_stat_patches;
+            return;
+        }
+        // not a triangle list: the game's own program draws it
+        g.UseProgram(g_game_prog);
+        g.DrawElements(mode, count, type, idx);
+        g.UseProgram(g_cur->q);
+        ++g_stat_other;
+        return;
+    }
+    g.DrawElements(mode, count, type, idx);
+}
+
+template <typename T>
+bool hook_slot(uint8_t* exe, uint32_t rva, T hook, T* orig, const char* name) {
+    auto* slot = reinterpret_cast<T*>(exe + rva);
+    if (!*slot) {
+        log("rock: %s is not loaded yet", name);
+        return false;
+    }
+    DWORD old = 0;
+    if (!VirtualProtect(slot, sizeof(T), PAGE_READWRITE, &old)) {
+        log("rock: %s: VirtualProtect failed (%lu)", name, GetLastError());
+        return false;
+    }
+    *orig = *slot;
+    *slot = hook;
+    VirtualProtect(slot, sizeof(T), old, &old);
+    return true;
+}
+
+float cfg_f(const wchar_t* key, float def, float lo, float hi, float scale) {
+    float v = static_cast<float>(cfg_int(L"rock", key, static_cast<int>(def * scale + 0.5f))) / scale;
+    return v < lo ? lo : (v > hi ? hi : v);
+}
+
+bool init() {
+    if (!cfg_int(L"rock", L"enabled", 1)) return false;
+    auto* exe = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(exe);
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(exe + dos->e_lfanew);
+    if (nt->FileHeader.TimeDateStamp != EXE_TIMESTAMP || nt->OptionalHeader.SizeOfImage != EXE_IMAGE_SIZE) {
+        log("rock: tomb123.exe is not the supported build (time stamp %08lX, size %lX); Rough Rock off",
+            nt->FileHeader.TimeDateStamp, nt->OptionalHeader.SizeOfImage);
+        return false;
+    }
+    Look& c = g_look[0];   // "custom": trr.ini, defaults = the owner's tuning
+    c.amp = cfg_f(L"amp", c.amp, 0.0f, 300.0f, 1.0f);
+    c.vamp = cfg_f(L"vamp", c.vamp, 0.0f, 200.0f, 1.0f);
+    c.flat_amp = cfg_f(L"flat_amp", c.flat_amp, 0.0f, 200.0f, 1.0f);
+    c.strata = cfg_f(L"strata", c.strata, 0.0f, 3.0f, 100.0f);
+    c.ridge = cfg_f(L"ridge", c.ridge, 0.0f, 3.0f, 100.0f);
+    c.warp = cfg_f(L"warp", c.warp, 0.0f, 3.0f, 100.0f);
+    c.detail = cfg_f(L"detail", c.detail, 0.0f, 3.0f, 100.0f);
+    c.cracks = cfg_f(L"cracks", c.cracks, 0.0f, 3.0f, 100.0f);
+    c.relief = cfg_f(L"relief", c.relief, 0.0f, 3.0f, 100.0f);
+    c.tint = cfg_f(L"tint", c.tint, 0.0f, 3.0f, 100.0f);
+    g_grass.density = cfg_f(L"grass", 1.0f, 0.0f, 2.0f, 100.0f);
+    g_grass.height = cfg_f(L"grass_length", 1.0f, 0.0f, 2.0f, 100.0f);
+    g_grass.wind = cfg_f(L"grass_wind", 1.0f, 0.0f, 3.0f, 100.0f);
+    for (const SnowKey& k : kSnowKeys) g_snow.*k.field = cfg_f(k.key, g_snow.*k.field, k.lo, k.hi, k.scale);
+    g_preset = cfg_int(L"rock", L"preset", 0);
+    if (g_preset < 0 || g_preset >= PRESETS) g_preset = 0;
+    g_set.tess_min = cfg_f(L"tess_min", 14.0f, 4.0f, 512.0f, 1.0f);
+    g_set.tess_k = cfg_f(L"tess_dist", 0.02f, 0.001f, 0.5f, 1000.0f);
+    g_set.tess_max = cfg_f(L"tess_max", 64.0f, 1.0f, 64.0f, 1.0f);
+    g_set.cw = cfg_int(L"rock", L"cw", 0) != 0;
+    g_per_texture = cfg_int(L"rock", L"per_texture", 1) != 0;
+    for (int ci = 0; ci < 8; ++ci) {   // class_<letter>=shape,bumps,cracks,shade,colour (percent)
+        wchar_t key[16], val[64];
+        swprintf_s(key, L"class_%c", rocktex::kClassLetters[ci]);
+        cfg_str(L"rock", key, L"", val, 64);
+        int v[5];
+        if (swscanf_s(val, L"%d,%d,%d,%d,%d", &v[0], &v[1], &v[2], &v[3], &v[4]) == 5)
+            g_cls[ci] = {v[0] / 100.0f, v[1] / 100.0f, v[2] / 100.0f, v[3] / 100.0f, v[4] / 100.0f};
+    }
+    // in the TRR set (Customize; the menu saves default_on), start_on from the first sample build still counts
+    rock_mod.on = cfg_int(L"rock", L"default_on", cfg_int(L"rock", L"start_on", 1)) != 0;
+    bool ok = hook_slot(exe, EXE_GL_USEPROGRAM, &hk_use_program, &g.UseProgram, "glUseProgram") &&
+              hook_slot(exe, EXE_GL_DELETEPROGRAM, &hk_delete_program, &g.DeleteProgram, "glDeleteProgram") &&
+              hook_slot(exe, EXE_GL_UNIFORM4FV, &hk_uniform4fv, &g.Uniform4fv, "glUniform4fv") &&
+              hook_slot(exe, EXE_GL_UNIFORM1IV, &hk_uniform1iv, &g.Uniform1iv, "glUniform1iv") &&
+              hook_slot(exe, EXE_GL_UNIFORMMATRIX4FV, &hk_uniform_matrix4fv, &g.UniformMatrix4fv, "glUniformMatrix4fv") &&
+              hook_slot(exe, EXE_IAT_DRAWELEMENTS, &hk_draw_elements, &g.DrawElements, "glDrawElements");
+    if (!ok) {
+        log("rock: hooks incomplete; Rough Rock off");
+        return false;   // (a partly hooked table only passes calls through: g_cur never gets set without glUseProgram)
+    }
+    log("rock: hooks in place (%s, per texture %s)", rock_mod.on ? "on" : "off", g_per_texture ? "on" : "off");
+    log_preset("starting with");
+    return true;
+}
+
+// ------------------------------------------------------------------------------------------------ the panel's rows
+enum { ROW_ON, ROW_LOOK, ROW_PER_TEXTURE, ROW_VIEW, ROW_FIRST_VALUE };
+struct ValueRow {
+    const wchar_t* name;
+    const wchar_t* group;
+    const wchar_t* desc;
+    float Look::*field;   // a value of the look shown, or
+    float max, step;
+    bool units;           // game units (else a factor)
+    float* global;        // a setting of its own (not part of the looks)
+};
+const ValueRow kValues[] = {
+    {L"Walls", L"SHAPE", L"How far walls go in and out, in game units (a block is 1024, Lara is about 760 tall).",
+     &Look::amp, 200, 4, true},
+    {L"Floors and ceilings", nullptr,
+     L"Rise and fall in the middle of floors and ceilings (none at their edges). Lara walks on the flat floor, so a "
+     L"lot of it can hide her feet or lift them.", &Look::flat_amp, 200, 4, true},
+    {L"Up and down", nullptr, L"A small rise and fall everywhere.", &Look::vamp, 60, 2, true},
+    {L"Ledges", nullptr, L"Broken horizontal steps, like rock layers.", &Look::strata, 2, 0.1f, false},
+    {L"Folds", nullptr, L"Sharp creases instead of round bulges.", &Look::ridge, 2, 0.1f, false},
+    {L"Twist", nullptr, L"How much the shapes are bent so they never line up with the blocks.", &Look::warp, 2, 0.1f,
+     false},
+    {L"Bumps", L"SURFACE", L"Small bumps that show in the light.", &Look::detail, 3, 0.1f, false},
+    {L"Cracks", nullptr, L"How deep and dark the cracks are.", &Look::cracks, 3, 0.1f, false},
+    {L"Light and shade", nullptr, L"How strongly the bumps catch the light and shade the hollows.", &Look::relief, 2,
+     0.05f, false},
+    {L"Colour and moss", nullptr, L"Patches of colour and moss, different at every spot.", &Look::tint, 3, 0.1f, false},
+    {L"Grass and leaves", L"PLANTS",
+     L"Real blades where plant, grass and mossy textures are green: grass standing on floors, leaves hanging from "
+     L"walls, coloured like the texture under them. 0 = none.", nullptr, 2, 0.1f, false, &g_grass.density},
+    {L"Blade length", nullptr, L"How long the grass and leaves grow.", nullptr, 2, 0.1f, false, &g_grass.height},
+    {L"Wind", nullptr, L"How much they sway.", nullptr, 3, 0.1f, false, &g_grass.wind},
+    {L"Snow depth", L"SNOW",
+     L"Deep snow on snow floors, in game units (180 is about shin-deep on Lara). She wades through it. 0 = none.",
+     nullptr, 300, 10, true, &g_snow.depth},
+    {L"Wading", nullptr,
+     L"How deep she digs a trench through the snow, pushing it up ahead and to the sides (wolves too). 0 = off: "
+     L"footprints only.", nullptr, 1, 0.05f, false, &g_snow.wade},
+    {L"Refill (seconds)", nullptr,
+     L"The trench and the prints fill in again over this many seconds. 0 = they stay while you are in the level.",
+     nullptr, 30, 1, true, &g_snow.refill},
+    {L"Drifts", nullptr, L"Soft rises and dips, as if the wind had piled the snow. On sand: the ripples.", nullptr, 2,
+     0.05f, false, &g_snow.drift},
+    {L"Footprints", nullptr, L"How deep a print presses: to the floor at 1.", nullptr, 1, 0.05f, false, &g_snow.prints},
+    {L"Pushed-up snow", nullptr, L"How high the snow piles up around the prints and the trench.", nullptr, 1.5f, 0.05f,
+     false, &g_snow.rim},
+    {L"Ragged edges", nullptr,
+     L"Broken, lumpy edges and every print a little different, instead of smooth ovals.", nullptr, 1.5f, 0.05f,
+     false, &g_snow.ragged},
+    {L"Boot tread", nullptr, L"The sole's pattern at the bottom of a print (seen up close).", nullptr, 1, 0.05f, false,
+     &g_snow.tread},
+    {L"Dragged feet", nullptr, L"A furrow from one print to the next, as when the feet drag through deep snow.",
+     nullptr, 1, 0.05f, false, &g_snow.drag},
+    {L"Print size", nullptr, L"The size of the boot prints (1 is about 26 cm).", nullptr, 1.6f, 0.05f, false,
+     &g_snow.size},
+    {L"Sand depth", nullptr, L"A thin layer on sand floors that takes prints (no trench), in game units. 0 = none.",
+     nullptr, 120, 2, true, &g_snow.sand},
+    {L"Light and shade", L"SNOW LIGHT",
+     L"How much the trench, the prints and the piles shade in the light. Low keeps the snow soft and bright.", nullptr,
+     3, 0.05f, false, &g_snow.shade},
+    {L"Low light", nullptr, L"The light comes more from the side, so the prints and piles cast small shadows.",
+     nullptr, 1, 0.05f, false, &g_snow.slant},
+    {L"Hollows", nullptr, L"How much the bottom of the trench and the prints darken.", nullptr, 2, 0.05f, false,
+     &g_snow.ao},
+    {L"Packed snow", nullptr, L"Pressed snow a little bluish with a soft sheen; pressed sand darker.", nullptr, 2,
+     0.05f, false, &g_snow.packed},
+    {L"Sparkle", nullptr, L"How bright the few glinting snow crystals are.", nullptr, 2, 0.05f, false, &g_snow.sparkle},
+    {L"Glints", nullptr, L"How many of the crystals can glint.", nullptr, 1, 0.05f, false, &g_snow.glints},
+};
+constexpr int kValueRows = sizeof kValues / sizeof kValues[0];
+const wchar_t* const kPresetLabel[PRESETS] = {L"My look", L"Default", L"Rough cliffs", L"Subtle", L"Near original"};
+const wchar_t* const kViewLabel[3] = {L"Normal", L"Shapes only", L"Texture classes"};
+
+}  // namespace
+
+Mod rock_mod = {"rock", "Rough Rock", init, nullptr, snow_post, nullptr, false, false};
+
+int rock_panel_rows() { return ROW_FIRST_VALUE + kValueRows; }
+
+void rock_panel_row(int i, RockRowInfo* r) {
+    *r = RockRowInfo{};
+    switch (i) {
+        case ROW_ON:
+            r->name = L"Rough Rock";
+            r->desc = L"Switch it off and on to compare. The game waits behind this panel and shows every change at once.";
+            r->kind = 0;
+            r->on = rock_mod.on;
+            return;
+        case ROW_LOOK:
+            r->name = L"Look";
+            r->desc = L"My look is the values below. The others are ready-made; changing a value below starts My look "
+                      L"from the one shown.";
+            r->kind = 1;
+            wcscpy_s(r->value, kPresetLabel[g_preset]);
+            return;
+        case ROW_PER_TEXTURE:
+            r->name = L"Per texture";
+            r->desc = L"Each texture its own way: rock and ground rough, snow and sand soft, buildings and carvings keep "
+                      L"their edges, water and lava untouched. Off: everything as rock.";
+            r->kind = 0;
+            r->on = g_per_texture;
+            return;
+        case ROW_VIEW:
+            r->name = L"View";
+            r->desc = L"Shapes only: no textures, to see the shapes. Texture classes: rock grey, ground brown, snow and "
+                      L"sand white, masonry orange, carvings and wood purple, plants green, flesh pink, none blue.";
+            r->kind = 1;
+            wcscpy_s(r->value, kViewLabel[g_view]);
+            return;
+        default: break;
+    }
+    const int k = i - ROW_FIRST_VALUE;
+    if (k < 0 || k >= kValueRows) return;
+    const ValueRow& v = kValues[k];
+    const float x = v.global ? *v.global : g_look[g_preset].*v.field;
+    r->name = v.name;
+    r->group = v.group;
+    r->desc = v.desc;
+    r->kind = 2;
+    r->frac = x / v.max;
+    if (v.units) swprintf_s(r->value, L"%.0f", x);
+    else swprintf_s(r->value, L"%.2f\u00D7", x);
+}
+
+void rock_panel_step(int i, int dir) {
+    switch (i) {
+        case ROW_ON:
+            rock_mod.on = !rock_mod.on;
+            log("mod 'rock' %s (Rough Rock panel)", rock_mod.on ? "ON" : "OFF");
+            return;
+        case ROW_LOOK:
+            g_preset = (g_preset + (dir < 0 ? PRESETS - 1 : 1)) % PRESETS;
+            ++g_params_gen;
+            log_preset("now");
+            return;
+        case ROW_PER_TEXTURE:
+            g_per_texture = !g_per_texture;
+            g_weights_dirty = true;
+            ++g_params_gen;
+            log("rock: per texture %s", g_per_texture ? "on" : "off");
+            return;
+        case ROW_VIEW:
+            g_view = (g_view + (dir < 0 ? 2 : 1)) % 3;
+            ++g_params_gen;
+            log("rock: view %ls", kViewLabel[g_view]);
+            return;
+        default: break;
+    }
+    const int k = i - ROW_FIRST_VALUE;
+    if (k < 0 || k >= kValueRows || dir == 0) return;
+    const ValueRow& v = kValues[k];
+    if (!v.global && g_preset != 0) {   // a ready-made look becomes My look, then changes
+        g_look[0] = g_look[g_preset];
+        g_preset = 0;
+    }
+    float& x = v.global ? *v.global : g_look[0].*v.field;
+    x += dir * v.step;
+    x = x < 0 ? 0 : (x > v.max ? v.max : x);
+    x = static_cast<float>(static_cast<int>(x / v.step + 0.5f)) * v.step;   // no drift from repeated steps
+    ++g_params_gen;
+}
+
+void rock_panel_closed() {
+    const Look& c = g_look[0];
+    cfg_set_int(L"rock", L"preset", g_preset);
+    cfg_set_int(L"rock", L"per_texture", g_per_texture ? 1 : 0);
+    cfg_set_int(L"rock", L"amp", static_cast<int>(c.amp + 0.5f));
+    cfg_set_int(L"rock", L"vamp", static_cast<int>(c.vamp + 0.5f));
+    cfg_set_int(L"rock", L"flat_amp", static_cast<int>(c.flat_amp + 0.5f));
+    cfg_set_int(L"rock", L"strata", static_cast<int>(c.strata * 100 + 0.5f));
+    cfg_set_int(L"rock", L"ridge", static_cast<int>(c.ridge * 100 + 0.5f));
+    cfg_set_int(L"rock", L"warp", static_cast<int>(c.warp * 100 + 0.5f));
+    cfg_set_int(L"rock", L"detail", static_cast<int>(c.detail * 100 + 0.5f));
+    cfg_set_int(L"rock", L"cracks", static_cast<int>(c.cracks * 100 + 0.5f));
+    cfg_set_int(L"rock", L"relief", static_cast<int>(c.relief * 100 + 0.5f));
+    cfg_set_int(L"rock", L"tint", static_cast<int>(c.tint * 100 + 0.5f));
+    cfg_set_int(L"rock", L"grass", static_cast<int>(g_grass.density * 100 + 0.5f));
+    cfg_set_int(L"rock", L"grass_length", static_cast<int>(g_grass.height * 100 + 0.5f));
+    cfg_set_int(L"rock", L"grass_wind", static_cast<int>(g_grass.wind * 100 + 0.5f));
+    for (const SnowKey& k : kSnowKeys)
+        cfg_set_int(L"rock", k.key, static_cast<int>(g_snow.*k.field * k.scale + 0.5f));
+    log_preset("saved:");
+}
+
+}  // namespace trmod

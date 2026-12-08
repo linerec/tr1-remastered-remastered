@@ -1,5 +1,15 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+Next version
+- Rough Rock (new, Customize group Look; on by default, not in the recommended set): cave walls, cliffs and
+  floors become uneven, cracked rock instead of flat block faces, the same at every visit; snow and sand stay soft,
+  buildings keep their edges. Short grass sways on grassy ground. Drawn on the graphics card (tessellation).
+- Deep snow on snowy floors: Lara wades through it, leaving a trench and footprints that fill in again after a few
+  seconds; enemies wade too; items lie in a hollow so they stay in sight; the snow piles against walls, hangs over
+  drops and ends in a soft, uneven edge on the stone around it. Sand gets a thin layer with footprints.
+- Enter on Rough Rock in Customize opens its panel (looks, per texture, rock, plants, snow and snow light values),
+  changed live while the game waits; Esc saves them ([rock] in trr.ini). The panel scrolls when its rows do not fit.
+
 2.4.0-beta
 - TRR now starts the way an expansion would: on Tomb Raider I's title screen, under the game's own logo, it asks
   how you want to play: Classic (the original game, no TRR feature) or TRR (your set). Left / Right choose, Enter

@@ -349,6 +349,20 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   18-switch menu picture is hidden, not deleted. Gallery order only changes by dragging: a script that sends
   pointerdown on the card's grab handle, 25 pointermoves and pointerup works, then Save. The screenshots were taken
   in Lara's Home (the title ring ignored injected arrow keys this time, so Caves could not be started).
+- 2026-12-07: `TRR-2.4.0-beta.zip` (from 1631cea, tomb1.dll SHA-256 B773C3BA...9598, zip D831D099...E4F0) was uploaded
+  with "Update existing file" on the 2.3.0-beta main file (not archived; 2.3.0-beta is under "Old files"), "Update
+  mod version" ticked (2.4.0-beta), a 5-line changelog; the new file had its green scan check right away. The
+  Update button opens a native file picker: upload with file_upload to the hidden input instead. Short description
+  rewritten for the start screen / Customize / Cheats (347 of 350). Full description changed in place by exact
+  anchors (careful: the masked readout shows `=` as `_`, the real text has `[size=4]`): intro, a "Start screen,
+  Customize and Cheats (new)" highlight first, the wheel's two buttons, "All mods" split into Features (Customize)
+  and Cheats (F11), install step 3, "imports kernel32, user32, gdi32 and gdiplus", commit and hash, two 2.4.0-beta
+  lines, known issues (Customize, keyboard only). SCEditor adds a line break after `[/list]` before a heading.
+  Gallery: every picture of the old interface deleted (the three wheel shots with Give buttons, the 20-switch menu,
+  the hidden 1.0 and 18-switch menus); six new ones (start screen, Customize on the title and in Caves, Cheats, the
+  two-button wheel, the flare dimmer) with captions, placed first, the start screen as the thumbnail. Captions:
+  hover a card, the ... menu, Edit title. Order: the same pointer-event drag on the card's grip svg, then Save.
+  Screenshots: tr123-mods\release\nexus\screenshots (README.ko.md there lists files, order and captions).
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
   (owenkdev, 03 Dec 10:46PM) asks for the exact ledge-grab moves (open item 10).
 - What was learned about the quarantine: Nexus publishes no list of blocked file types. Its help page names

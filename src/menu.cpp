@@ -41,6 +41,7 @@ constexpr wchar_t kClass[] = L"TrModOverlay";
 const wchar_t kExplore[] = L"EXPLORATION";
 const wchar_t kCombat[] = L"COMBAT";
 const wchar_t kCamera[] = L"CAMERA & CONTROLS";
+const wchar_t kLook[] = L"LOOK";
 
 struct FeatureDef {
     const char* mod;           // the mod's name ("*crosshair": the aim crosshair, not a mod)
@@ -106,6 +107,10 @@ const FeatureDef kFeatures[] = {
      L"With Modern controls, W+A and W+D run diagonally while her body, aim and camera keep facing forward; her legs turn "
      L"toward where she runs. With her guns out, S walks backwards.",
      {L"Needs", nullptr}, {L"Modern controls", nullptr}, nullptr, nullptr},
+    {"rock", L"Rough Rock", kLook, false,
+     L"Cave walls, cliffs and floors become uneven, cracked rock instead of flat block faces, different at every spot and "
+     L"the same every time you come back. Snow and sand stay soft, buildings keep their edges.",
+     {L"Settings", nullptr}, {L"Enter (the game shows every change at once)", nullptr}, nullptr, nullptr},
 };
 
 struct Feat {
@@ -138,6 +143,9 @@ int g_start_sel = 1, g_start_card = 1;
 int g_sel = -1;                      // Customize: -1 the TRR switch, else a feature
 bool g_from_start = false;
 int g_cheat_sel = 0;
+int g_rock_sel = 0;
+bool g_rock_back = false;            // the Rough Rock panel was opened from Customize: Esc goes back there
+UINT g_vk_rock = 0;                  // [rock] key: opens the Rough Rock panel directly (none by default)
 bool g_dirty = true;
 
 UINT g_vk_options = VK_HOME, g_vk_cheats = VK_F11;
@@ -401,7 +409,7 @@ void open_screen(ui::Screen s, const char* why) {
     g_alive_ms = GetTickCount64();
     g_dirty = true;
     input_gate_set(GATE_MENU, true);
-    static const char* const names[] = {"", "start screen", "Customize", "Cheats"};
+    static const char* const names[] = {"", "start screen", "Customize", "Cheats", "Rough Rock"};
     log("menu: %s %s (%s)", names[s], was ? "shown" : "opened", why);
 }
 
@@ -410,7 +418,7 @@ void close_menu(const char* why) {
     g_screen = ui::S_NONE;
     g_dirty = true;
     input_gate_set(GATE_MENU, false);
-    static const char* const names[] = {"", "start screen", "Customize", "Cheats"};
+    static const char* const names[] = {"", "start screen", "Customize", "Cheats", "Rough Rock"};
     if (s != ui::S_NONE) log("menu: %s closed (%s)", names[s], why);
 }
 
@@ -433,6 +441,37 @@ void open_customize(bool from_start, const char* why) {
 void open_cheats(const char* why) {
     g_cheat_sel = 0;
     open_screen(ui::S_CHEATS, why);
+}
+
+Feat* rock_feat() {
+    for (int i = 0; i < g_nf; ++i)
+        if (g_f[i].mod && strcmp(g_f[i].mod->name, "rock") == 0) return &g_f[i];
+    return nullptr;
+}
+
+// The Rough Rock panel: live changes while the game waits behind it. From Customize the row's switch as drafted
+// there is applied first, and Esc goes back with the draft following the panel.
+void open_rock(bool from_customize, const char* why) {
+    if (from_customize) {
+        if (Feat* f = rock_feat()) set_on(*f, f->draft);
+    }
+    g_rock_back = from_customize;
+    open_screen(ui::S_ROCK, why);
+}
+
+void close_rock() {
+    rock_panel_closed();
+    Feat* f = rock_feat();
+    if (g_rock_back) {
+        if (f) f->draft = f->mod->on;
+        open_screen(ui::S_CUSTOMIZE, "back from Rough Rock");
+        return;
+    }
+    if (f && f->custom != f->mod->on) {   // opened by its own key: the switch counts as the TRR set's
+        f->custom = f->draft = f->mod->on;
+        save_features();
+    }
+    close_menu("done");
 }
 
 void customize_done() {
@@ -473,7 +512,7 @@ void cheat_activate(bool sideways) {
     }
 }
 
-enum Key { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_ESC, K_R, K_OPTIONS, K_CHEATS };
+enum Key { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_ESC, K_R, K_OPTIONS, K_CHEATS, K_ROCK };
 
 void handle(Key k) {
     g_dirty = true;
@@ -481,7 +520,18 @@ void handle(Key k) {
         case ui::S_NONE:
             if (k == K_OPTIONS && g_nf > 0) open_customize(false, "key");
             else if (k == K_CHEATS && cheat_rows() > 0) open_cheats("key");
+            else if (k == K_ROCK && rock_feat()) open_rock(false, "key");
             break;
+        case ui::S_ROCK: {
+            const int n = rock_panel_rows();
+            if (k == K_UP) g_rock_sel = (g_rock_sel + n - 1) % n;
+            else if (k == K_DOWN) g_rock_sel = (g_rock_sel + 1) % n;
+            else if (k == K_LEFT) rock_panel_step(g_rock_sel, -1);
+            else if (k == K_RIGHT) rock_panel_step(g_rock_sel, 1);
+            else if (k == K_ENTER) rock_panel_step(g_rock_sel, 0);
+            else if (k == K_ESC || k == K_ROCK) close_rock();
+            break;
+        }
         case ui::S_START:
             if ((k == K_LEFT || k == K_RIGHT) && g_start_sel < 2) g_start_sel = g_start_card = k == K_LEFT ? 0 : 1;
             else if (k == K_DOWN && g_start_sel < 2) g_start_sel = 2;
@@ -495,7 +545,9 @@ void handle(Key k) {
         case ui::S_CUSTOMIZE:
             if (k == K_UP) g_sel = g_sel <= -1 ? g_nf - 1 : g_sel - 1;
             else if (k == K_DOWN) g_sel = g_sel >= g_nf - 1 ? -1 : g_sel + 1;
-            else if (k == K_LEFT || k == K_RIGHT || k == K_ENTER) {
+            else if (k == K_ENTER && g_sel >= 0 && &g_f[g_sel] == rock_feat()) {
+                open_rock(true, "Customize");   // Enter on Rough Rock: its settings
+            } else if (k == K_LEFT || k == K_RIGHT || k == K_ENTER) {
                 if (g_sel < 0) g_draft_master = !g_draft_master;
                 else g_f[g_sel].draft = !g_f[g_sel].draft;
             } else if (k == K_R) {
@@ -550,6 +602,24 @@ void build_view(ui::View& v) {
     }
     v.cheat_sel = g_cheat_sel;
     v.cheat_key = g_key_cheats;
+    v.rock_n = 0;
+    if (g_screen == ui::S_ROCK) {
+        const int n = rock_panel_rows();
+        for (int i = 0; i < n && v.rock_n < ui::kMaxRockRows; ++i) {
+            RockRowInfo r;
+            rock_panel_row(i, &r);
+            ui::RockRow& o = v.rock[v.rock_n++];
+            o.name = r.name;
+            o.group = r.group;
+            o.kind = r.kind;
+            o.on = r.on;
+            o.frac = r.frac;
+            wcscpy_s(o.value, r.value);
+            if (i == g_rock_sel) v.rock_desc = r.desc ? r.desc : L"";
+        }
+    }
+    v.rock_sel = g_rock_sel;
+    v.rock_back = g_rock_back;
     v.version = L"TRR  v" TRMOD_VERSION_W;
 }
 
@@ -688,7 +758,7 @@ void draw_tick(bool focused) {
     }
 }
 
-Repeat g_rep_up, g_rep_down;
+Repeat g_rep_up, g_rep_down, g_rep_left, g_rep_right;
 
 void tick() {
     const ULONGLONG now = GetTickCount64();
@@ -710,16 +780,24 @@ void tick() {
     const bool up_p = edge(VK_UP) | edge(VK_NUMPAD8), down_p = edge(VK_DOWN) | edge(VK_NUMPAD2);
     const bool up_d = (GetAsyncKeyState(VK_UP) & 0x8000) || (GetAsyncKeyState(VK_NUMPAD8) & 0x8000);
     const bool down_d = (GetAsyncKeyState(VK_DOWN) & 0x8000) || (GetAsyncKeyState(VK_NUMPAD2) & 0x8000);
-    const bool left = edge(VK_LEFT) | edge(VK_NUMPAD4), right = edge(VK_RIGHT) | edge(VK_NUMPAD6);
+    const bool k_rock = g_vk_rock && edge(static_cast<int>(g_vk_rock));
+    const bool left_p = edge(VK_LEFT) | edge(VK_NUMPAD4), right_p = edge(VK_RIGHT) | edge(VK_NUMPAD6);
+    const bool left_d = (GetAsyncKeyState(VK_LEFT) & 0x8000) || (GetAsyncKeyState(VK_NUMPAD4) & 0x8000);
+    const bool right_d = (GetAsyncKeyState(VK_RIGHT) & 0x8000) || (GetAsyncKeyState(VK_NUMPAD6) & 0x8000);
     const bool enter = edge(VK_RETURN) | edge(VK_SPACE);
     const bool esc = edge(VK_ESCAPE) | edge(VK_BACK);
     const bool r = edge('R');
     const bool up = repeat(up_d, up_p, g_rep_up, now), down = repeat(down_d, down_p, g_rep_down, now);
+    // Left / Right repeat while held only on the Rough Rock panel's values (elsewhere they switch: one press each)
+    const bool rock_values = g_screen == ui::S_ROCK;
+    const bool left = rock_values ? repeat(left_d, left_p, g_rep_left, now) : left_p;
+    const bool right = rock_values ? repeat(right_d, right_p, g_rep_right, now) : right_p;
     const bool focused = game_focused();
 
     if (focused) {
-        if (k_opt) handle(K_OPTIONS);
-        else if (k_cheat) handle(K_CHEATS);
+        if (k_opt && g_screen != ui::S_ROCK) handle(K_OPTIONS);
+        else if (k_cheat && g_screen != ui::S_ROCK) handle(K_CHEATS);
+        else if (k_rock) handle(K_ROCK);
         else if (g_screen != ui::S_NONE) {
             if (up) handle(K_UP);
             if (down) handle(K_DOWN);
@@ -815,6 +893,7 @@ void menu_start(Mod* const* mods, int count) {
         log("menu: key and cheat_key are the same key; the cheats keep it, Customize moves to %ls", g_key_options);
     }
     g_show_at_start = cfg_int(L"menu", L"show_at_start", 1) != 0;
+    g_vk_rock = cfg_vk(L"rock", L"key", L"");   // none unless set (the game uses the F keys itself)
     pause_hooks_install();   // Customize and Cheats hold the game in a level, even with the wheel and the map off
     log("menu: %s (%d of %d features in the TRR set); Customize on '%ls', Cheats on '%ls' (%d, all off)%s",
         g_trr ? "TRR" : "Classic", features_on(), g_nf, g_key_options, g_key_cheats, cheat_rows(),
@@ -828,7 +907,7 @@ bool menu_is_open() { return g_screen != ui::S_NONE; }
 // Customize or Cheats is open (and the menu thread still answers): the game stands still meanwhile. Any thread.
 bool menu_holds_game() {
     const int s = g_screen;
-    return (s == ui::S_CUSTOMIZE || s == ui::S_CHEATS) && GetTickCount64() - g_alive_ms < 1500;
+    return (s == ui::S_CUSTOMIZE || s == ui::S_CHEATS || s == ui::S_ROCK) && GetTickCount64() - g_alive_ms < 1500;
 }
 
 HWND game_window() { return find_game_window(); }

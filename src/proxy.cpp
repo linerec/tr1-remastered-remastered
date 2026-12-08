@@ -51,7 +51,7 @@ wchar_t g_ini[MAX_PATH];
 // while it is open its pre() holds the camera angles still and takes fire / action out of the input.
 Mod* const k_mods[] = {&autopilot_mod, &kofont_mod, &giveall_mod, &wheel_mod, &map_mod, &minimap_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod, &noslide_mod, &grab_mod, &facing_mod,
                        &dash_mod, &weapon_mod, &jump_mod, &infjump_mod, &camera_mod, &aim_mod, &fireproof_mod,
-                       &flare_mod, &aimfire_mod, &fair_mod, &hitfx_mod, &headshot_mod};
+                       &flare_mod, &aimfire_mod, &fair_mod, &hitfx_mod, &headshot_mod, &rock_mod};
 constexpr int k_mod_count = sizeof(k_mods) / sizeof(k_mods[0]);
 
 using LaraControlFn = void(__fastcall*)(uintptr_t);
