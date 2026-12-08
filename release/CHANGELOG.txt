@@ -4,9 +4,16 @@ Next version
 - Rough Rock (new, Customize group Look; on by default, not in the recommended set): cave walls, cliffs and
   floors become uneven, cracked rock instead of flat block faces, the same at every visit; snow and sand stay soft,
   buildings keep their edges. Short grass sways on grassy ground. Drawn on the graphics card (tessellation).
-- Deep snow on snowy floors: Lara wades through it, leaving a trench and footprints that fill in again after a few
-  seconds; enemies wade too; items lie in a hollow so they stay in sight; the snow piles against walls, hangs over
+- Deep snow on snowy floors: Lara wades through it, each leg pushing its own hole, leaving a trench and footprints
+  where her feet came down that fill in again after a few seconds; enemies wade too; items lie in a hollow so they stay in sight; the snow piles against walls, hangs over
   drops and ends in a soft, uneven edge on the stone around it. Sand gets a thin layer with footprints.
+- Cold fog in Caves (the first level; the others get their own later): a cold blue haze in the air, mist lying low
+  over the floors and drifting wisps, in the level itself rather than over the picture: Lara, creatures, items and
+  effects sit in it too, each by its own distance, and it is lit by the rooms' own light (dark corners stay dark).
+  The air moves each place its own way, creeping in the dark and faster where the light comes in, with gusts from
+  outside now and then; it swirls around Lara as she moves through it and settles again. Tiny ice crystals float
+  in the air near you, sinking slowly and glinting now and then in the light. Its detail thins out with distance.
+  Panel group COLD FOG: haze, ground mist, drifting wisps, light in the fog, ice crystals.
 - Enter on Rough Rock in Customize opens its panel (looks, per texture, rock, plants, snow and snow light values),
   changed live while the game waits; Esc saves them ([rock] in trr.ini). The panel scrolls when its rows do not fit.
 
