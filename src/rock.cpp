@@ -28,6 +28,7 @@
 #include "game_tr1.h"
 #include "model.h"
 #include "rock_tex.h"
+#include "sha256.h"
 
 #include <algorithm>
 #include <atomic>
@@ -198,12 +199,25 @@ struct Gl {
     void(RK_API* QueryCounter)(GLuint, GLenum) = nullptr;
     void(RK_API* GetQueryObjectiv)(GLuint, GLenum, GLint*) = nullptr;
     void(RK_API* GetQueryObjectui64v)(GLuint, GLenum, unsigned long long*) = nullptr;
-    // the air's volume (froxels): our own small passes
+    // the air's volume (froxels): our own small passes (compute where supported, else layered draws)
     void(RK_API* GenVertexArrays)(GLsizei, GLuint*) = nullptr;
     void(RK_API* BindVertexArray)(GLuint) = nullptr;
     void(RK_API* DrawArraysInstanced)(GLenum, GLint, GLsizei, GLsizei) = nullptr;
     void(RK_API* FramebufferTexture)(GLenum, GLenum, GLuint, GLint) = nullptr;
     void(RK_API* Viewport)(GLint, GLint, GLsizei, GLsizei) = nullptr;
+    void(RK_API* DispatchCompute)(GLuint, GLuint, GLuint) = nullptr;
+    void(RK_API* BindImageTexture)(GLuint, GLuint, GLint, GLboolean, GLint, GLenum, GLenum) = nullptr;
+    void(RK_API* MemoryBarrier)(GLuint) = nullptr;
+    // zero-GS grass pass (SSBO + glDrawArraysIndirect)
+    void(RK_API* GenBuffers)(GLsizei, GLuint*) = nullptr;
+    void(RK_API* DeleteBuffers)(GLsizei, const GLuint*) = nullptr;
+    void(RK_API* BufferData)(GLenum, ptrdiff_t, const void*, GLenum) = nullptr;
+    void(RK_API* BindBufferBase)(GLenum, GLuint, GLuint) = nullptr;
+    void(RK_API* DrawArraysIndirect)(GLenum, const void*) = nullptr;
+    // persistent program binary cache (avoids synchronous shader compile stalls on drivers without parallel compile)
+    void(RK_API* GetProgramBinary)(GLuint, GLsizei, GLsizei*, GLenum*, void*) = nullptr;
+    void(RK_API* ProgramBinary)(GLuint, GLenum, const void*, GLsizei) = nullptr;
+    void(RK_API* ProgramParameteri)(GLuint, GLenum, GLint) = nullptr;
     // the game's own calls of these (its import table points here): what they held before
     void(RK_API* GameEnable)(GLenum) = nullptr;
     void(RK_API* GameDisable)(GLenum) = nullptr;
@@ -492,6 +506,41 @@ float rk_noise(vec3 p) {
     return 1.6 * mix(mix(mix(n000, n100, u.x), mix(n010, n110, u.x), u.y),
                      mix(mix(n001, n101, u.x), mix(n011, n111, u.x), u.y), u.z);
 }
+// gradient noise + exact analytical 3D gradient (x = value, yzw = dn/dp) in one 8-hash evaluation
+vec4 rk_noise_d(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = p - i;
+    vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+    vec3 g000 = rk_hash(i);
+    vec3 g100 = rk_hash(i + vec3(1.0, 0.0, 0.0));
+    vec3 g010 = rk_hash(i + vec3(0.0, 1.0, 0.0));
+    vec3 g110 = rk_hash(i + vec3(1.0, 1.0, 0.0));
+    vec3 g001 = rk_hash(i + vec3(0.0, 0.0, 1.0));
+    vec3 g101 = rk_hash(i + vec3(1.0, 0.0, 1.0));
+    vec3 g011 = rk_hash(i + vec3(0.0, 1.0, 1.0));
+    vec3 g111 = rk_hash(i + vec3(1.0, 1.0, 1.0));
+    float n000 = dot(g000, f);
+    float n100 = dot(g100, f - vec3(1.0, 0.0, 0.0));
+    float n010 = dot(g010, f - vec3(0.0, 1.0, 0.0));
+    float n110 = dot(g110, f - vec3(1.0, 1.0, 0.0));
+    float n001 = dot(g001, f - vec3(0.0, 0.0, 1.0));
+    float n101 = dot(g101, f - vec3(1.0, 0.0, 1.0));
+    float n011 = dot(g011, f - vec3(0.0, 1.0, 1.0));
+    float n111 = dot(g111, f - vec3(1.0, 1.0, 1.0));
+    vec3 g = mix(mix(mix(g000, g100, u.x), mix(g010, g110, u.x), u.y),
+                 mix(mix(g001, g101, u.x), mix(g011, g111, u.x), u.y), u.z);
+    float k0 = n000, k1 = n100 - n000, k2 = n010 - n000, k3 = n001 - n000;
+    float k4 = n000 - n100 - n010 + n110;
+    float k5 = n000 - n010 - n001 + n011;
+    float k6 = n000 - n100 - n001 + n101;
+    float k7 = -n000 + n100 + n010 - n110 + n001 - n101 - n011 + n111;
+    float val = k0 + k1 * u.x + k2 * u.y + k3 * u.z + k4 * u.x * u.y + k5 * u.y * u.z + k6 * u.z * u.x + k7 * u.x * u.y * u.z;
+    vec3 d = g + du * vec3(k1 + k4 * u.y + k6 * u.z + k7 * u.y * u.z,
+                           k2 + k5 * u.z + k4 * u.x + k7 * u.z * u.x,
+                           k3 + k6 * u.x + k5 * u.y + k7 * u.x * u.y);
+    return 1.6 * vec4(val, d);
+}
 )GLSL";
 
 // The shape: a height field (world position in, about -1..1 out; game coordinates, y grows downward, a tile is 1024),
@@ -533,6 +582,50 @@ float rk_height(vec3 wp, float seg) {
         h += 0.7 * st * sa * b;
     }
     return h;
+}
+// Analytical dh/d(wp) in one pass (1/3rd the hashes of 3-tap finite differences, exact smooth surface gradient)
+vec3 rk_height_grad(vec3 wp, float seg) {
+    vec3 q = wp * (1.0 / 1024.0);
+    vec4 wx = rk_noise_d(q * 0.6 + vec3(3.1, 7.7, 1.3));
+    vec4 wy = rk_noise_d(q * 0.6 + vec3(17.3, 2.9, 11.1));
+    vec4 wz = rk_noise_d(q * 0.6 + vec3(29.9, 13.7, 5.3));
+    float ks = 0.8 * uShape.z;
+    vec3 r = q + vec3(wx.x, wy.x, wz.x) * ks;
+    vec3 gr = 1.4 * rk_noise_d(r * 1.4).yzw;
+    float b = rk_band(seg, 310.0);
+    if (b > 0.0) gr += (0.5 * 3.3 * b) * rk_noise_d(r * 3.3 + 7.0).yzw;
+    b = rk_band(seg, 130.0);
+    if (b > 0.0) gr += (0.25 * 7.9 * b) * rk_noise_d(r * 7.9 + 3.0).yzw;
+    b = rk_band(seg, 460.0) * uShape.y;
+    if (b > 0.0) {
+        vec4 nr = rk_noise_d(r * 2.2 + 61.0);
+        float sgn = nr.x * inversesqrt(nr.x * nr.x + 1e-4);
+        float rid = 1.0 - abs(nr.x);
+        gr -= (1.1 * 2.2 * b * rid * sgn) * nr.yzw;
+    }
+    vec3 gq = gr + (0.6 * ks) * (gr.x * wx.yzw + gr.y * wy.yzw + gr.z * wz.yzw);
+    b = rk_band(seg, 260.0) * uShape.x;
+    if (b > 0.0) {
+        vec4 nsa = rk_noise_d(q * 0.45 + 13.0);
+        if (nsa.x > 0.0) {
+            float tsa = clamp(nsa.x * (1.0 / 0.35), 0.0, 1.0);
+            float sa = tsa * tsa * (3.0 - 2.0 * tsa);
+            vec3 dsa = (6.0 * tsa * (1.0 - tsa) * (0.45 / 0.35)) * nsa.yzw;
+            vec4 nsy = rk_noise_d(q * vec3(0.7, 0.15, 0.7) + 91.0);
+            float sy = wp.y * (1.0 / 260.0) + 2.5 * nsy.x;
+            vec3 dsy = vec3(0.0, 1024.0 / 260.0, 0.0) + 2.5 * vec3(0.7, 0.15, 0.7) * nsy.yzw;
+            float fsy = fract(sy);
+            float ww = max(0.02, seg * (0.35 / 260.0));
+            float tst = clamp((fsy - 0.45) * (1.0 / 0.53), 0.0, 1.0);
+            float st = tst * tst * (3.0 - 2.0 * tst) - 0.5;
+            float dst = 6.0 * tst * (1.0 - tst) * (1.0 / 0.53);
+            // Smooth finite-width wrap pulse across fract(sy) = 1 -> 0 matching e-spaced finite difference
+            float wrap = min(fsy, 1.0 - fsy);
+            if (wrap < ww) dst -= (1.0 - wrap / ww) / ww;
+            gq += (0.7 * b) * (sa * dst * dsy + st * dsa);
+        }
+    }
+    return gq * (1.0 / 1024.0);
 }
 // the relief for a corner normal: walls get uRock.x, floors and ceilings uRock.z, everything uRock.y more
 float rk_amp(vec3 dn) { return (mix(uRock.x, uRock.z, dn.y * dn.y) + uRock.y) * 0.75; }
@@ -635,6 +728,16 @@ float rk_snow_field(vec3 p, vec3 fn, out vec4 sw) {
     ivec2 c0 = ivec2(floor(g.xz));
     vec2 f = g.xz - vec2(c0);
     int j0 = int(floor(g.y)) - 1;
+    if (c0.x >= size.x || c0.y >= size.z || c0.x + 1 < 0 || c0.y + 1 < 0 || j0 >= size.y || j0 + 3 < 0) return 0.0;
+    // Fast 2-tap hardware trilinear check covering all 16 [c0..c0+1] x [j0..j0+3] x [c0..c0+1] corners:
+    // if both 2x2x2 blocks average < 0.5/8, none of the 16 texels can have t.x + t.y > 0.5.
+    vec3 invSz = 1.0 / vec3(size);
+    vec2 tc_xz = (clamp(vec2(c0) + 0.5, vec2(0.0), vec2(size.xz) - 1.0) + 0.5) * invSz.xz;
+    float jy0 = (clamp(float(j0) + 0.5, 0.0, float(size.y) - 1.0) + 0.5) * invSz.y;
+    float jy1 = (clamp(float(j0) + 2.5, 0.0, float(size.y) - 1.0) + 0.5) * invSz.y;
+    vec2 s0 = textureLod(uSnowLat, vec3(tc_xz.x, jy0, tc_xz.y), 0.0).rg;
+    vec2 s1 = textureLod(uSnowLat, vec3(tc_xz.x, jy1, tc_xz.y), 0.0).rg;
+    if ((s0.x + s0.y + s1.x + s1.y) < 0.05) return 0.0;
     vec2 k = vec2(0.0);
     float ky = 0.0;
     for (int i = 0; i < 4; i++) {
@@ -920,12 +1023,7 @@ void main() {
 }
 )GLSL";
 // (after kShadowDecl, uViewMatrix / uProjMatrix and kFog)
-const char* const kFroxScatter = R"GLSL(
-uniform mat4 uFroxIP;    // the projection, inverted
-uniform vec4 uFroxD;     // x near end, y log(far / near), z slices
-uniform vec4 uFroxC;     // x y cells across the screen, z w a cell's width and height at 1 unit from the eye
-flat in int gSlice;
-out vec4 fragColor;
+const char* const kFroxAt = R"GLSL(
 // The air at distance d along dir (cam: the eye): rgb the light it scatters toward the eye, a how thick it is. w: the
 // stretch of air the point stands for (rk_fog_layer).
 vec4 rk_frox_at(vec3 dir, vec3 cam, float d, float w) {
@@ -978,6 +1076,13 @@ vec4 rk_frox_at(vec3 dir, vec3 cam, float d, float w) {
 #endif
     return vec4(L, sig);
 }
+)GLSL";
+const char* const kFroxScatter = R"GLSL(
+uniform mat4 uFroxIP;    // the projection, inverted
+uniform vec4 uFroxD;     // x near end, y log(far / near), z slices
+uniform vec4 uFroxC;     // x y cells across the screen, z w a cell's width and height at 1 unit from the eye
+flat in int gSlice;
+out vec4 fragColor;
 void main() {
     vec2 uv = gl_FragCoord.xy / uFroxC.xy;
     vec4 c = uFroxIP * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
@@ -1017,6 +1122,44 @@ void main() {
         T *= st;
     }
     fragColor = vec4(S, T);
+}
+)GLSL";
+// Single-pass compute froxel volume (used whenever GL_ARB_compute_shader + GL_ARB_shader_image_load_store are present,
+// e.g. Intel Arc): one thread per (x, y) column marches slices 0..D-1 once (O(D) instead of O(D^2)), with no geometry
+// shader and no intermediate 3D scatter render target.
+const char* const kFroxCsBody = R"GLSL(
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(rgba16f, binding = 0) writeonly uniform image3D uFroxOut;
+uniform mat4 uFroxIP;
+uniform vec4 uFroxD;   // x near end, y log(far / near), z slices
+uniform vec4 uFroxC;   // x y cells across the screen, z w a cell's width and height at 1 unit from the eye
+void main() {
+    ivec2 ci = ivec2(gl_GlobalInvocationID.xy);
+    int slices = int(uFroxD.z + 0.5);
+    if (ci.x >= int(uFroxC.x + 0.5) || ci.y >= int(uFroxC.y + 0.5) || slices <= 0) return;
+    vec2 uv = (vec2(ci) + 0.5) / uFroxC.xy;
+    vec4 c = uFroxIP * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+    c.xyz /= c.w;
+    vec3 dir = normalize(c.x * uViewMatrix[0].xyz + c.y * uViewMatrix[1].xyz + c.z * uViewMatrix[2].xyz);
+    vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
+    float dir_flat = length(dir * vec3(1.0, 1.8, 1.0));
+    float cell_flat = max(uFroxC.z, 1.8 * uFroxC.w);
+    float stepMul = exp(uFroxD.y / uFroxD.z);
+    float d0 = 0.0, d1 = uFroxD.x * stepMul;
+    vec3 S = vec3(0.0);
+    float T = 1.0;
+    for (int k = 0; k < slices; ++k) {
+        float dm = 0.5 * (d0 + d1);
+        float dt = d1 - d0;
+        float w = max(0.5 * dt * dir_flat, dm * cell_flat);
+        vec4 f = 0.5 * (rk_frox_at(dir, cam, mix(d0, d1, 0.25), w) + rk_frox_at(dir, cam, mix(d0, d1, 0.75), w));
+        float st = exp(-f.a * dt);
+        S += T * (f.a > 1e-7 ? f.rgb * ((1.0 - st) / f.a) : f.rgb * dt);
+        T *= st;
+        imageStore(uFroxOut, ivec3(ci, k), vec4(S, T));
+        d0 = d1;
+        d1 = d0 * stepMul;
+    }
 }
 )GLSL";
 
@@ -1162,22 +1305,41 @@ uniform mat4 uIP;
 uniform vec4 uRes;     // xy one pixel (uv)
 in vec2 vUV;
 out vec4 fragColor;
-float rk_vd(vec2 uv) {
-    float d = textureLod(uDep, uv, 0.0).r;
+float rk_l(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+float rk_vd_d(vec2 uv, float d) {
     vec4 v = uIP * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
     return length(v.xyz / v.w);
 }
 void main() {
-    float z0 = rk_vd(vUV), gap = max(32.0, z0 * 0.04);
+    vec3 c0 = textureLod(uCol, vUV, 0.0).rgb;
+    float d0 = textureLod(uDep, vUV, 0.0).r;
+    if (d0 <= 1e-5) { fragColor = vec4(c0, rk_l(c0)); return; }
+    // A pixel can only have >= 5 of 8 neighbours closer than z0 - gap if at least 1 of its 4 cardinal neighbours has
+    // strictly smaller raw depth. Checking raw cardinal depths first skips 99%+ of pixels with zero matrix math.
+    float dW = textureLod(uDep, vUV - vec2(uRes.x, 0.0), 0.0).r;
+    float dE = textureLod(uDep, vUV + vec2(uRes.x, 0.0), 0.0).r;
+    float dS = textureLod(uDep, vUV - vec2(0.0, uRes.y), 0.0).r;
+    float dN = textureLod(uDep, vUV + vec2(0.0, uRes.y), 0.0).r;
+    int card = int(dW < d0 - 1e-6) + int(dE < d0 - 1e-6) + int(dS < d0 - 1e-6) + int(dN < d0 - 1e-6);
+    if (card < 1) { fragColor = vec4(c0, rk_l(c0)); return; }
+    float z0 = rk_vd_d(vUV, d0), gap = max(32.0, z0 * 0.04);
     vec3 s = vec3(0.0);
     int n = 0;
-    for (int y = -1; y <= 1; ++y)
-        for (int x = -1; x <= 1; ++x) {
-            if (x == 0 && y == 0) continue;
-            vec2 uv = vUV + vec2(float(x), float(y)) * uRes.xy;
-            if (rk_vd(uv) < z0 - gap) { s += textureLod(uCol, uv, 0.0).rgb; ++n; }
+    if (dW < d0 && rk_vd_d(vUV - vec2(uRes.x, 0.0), dW) < z0 - gap) { s += textureLod(uCol, vUV - vec2(uRes.x, 0.0), 0.0).rgb; ++n; }
+    if (dE < d0 && rk_vd_d(vUV + vec2(uRes.x, 0.0), dE) < z0 - gap) { s += textureLod(uCol, vUV + vec2(uRes.x, 0.0), 0.0).rgb; ++n; }
+    if (dS < d0 && rk_vd_d(vUV - vec2(0.0, uRes.y), dS) < z0 - gap) { s += textureLod(uCol, vUV - vec2(0.0, uRes.y), 0.0).rgb; ++n; }
+    if (dN < d0 && rk_vd_d(vUV + vec2(0.0, uRes.y), dN) < z0 - gap) { s += textureLod(uCol, vUV + vec2(0.0, uRes.y), 0.0).rgb; ++n; }
+    if (n >= 1) {
+        const vec2 kDiag[4] = vec2[4](vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0), vec2(1.0, 1.0));
+        for (int i = 0; i < 4; ++i) {
+            if (n + (4 - i) < 5) break;
+            vec2 uv = vUV + kDiag[i] * uRes.xy;
+            float dd = textureLod(uDep, uv, 0.0).r;
+            if (dd < d0 && rk_vd_d(uv, dd) < z0 - gap) { s += textureLod(uCol, uv, 0.0).rgb; ++n; }
         }
-    fragColor = vec4(n >= 5 ? s / float(n) : textureLod(uCol, vUV, 0.0).rgb, 1.0);
+    }
+    vec3 outc = n >= 5 ? s / float(n) : c0;
+    fragColor = vec4(outc, rk_l(outc));
 }
 )GLSL";
 // anti-aliasing (the edge search of FXAA's quality version, by its idea): where the brightness steps across a pixel, the
@@ -1188,15 +1350,19 @@ const char* const kPostAa = R"GLSL(
 #version 400 core
 uniform sampler2D uCol;
 uniform vec4 uRes;     // xy one pixel (uv)
-uniform vec4 uAa;      // x the least step that counts, y the share of the brightest neighbour's, z small details
+uniform vec4 uAa;      // x the least step that counts, y the share of the brightest neighbour's, z small details, w luma in .a
 in vec2 vUV;
 out vec4 fragColor;
 float rk_l(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
-float rk_lt(vec2 uv) { return rk_l(textureLod(uCol, uv, 0.0).rgb); }
+float rk_lt(vec2 uv) {
+    vec4 t = textureLod(uCol, uv, 0.0);
+    return uAa.w > 0.5 ? t.a : rk_l(t.rgb);
+}
 void main() {
     vec2 px = uRes.xy;
-    vec3 cM = textureLod(uCol, vUV, 0.0).rgb;
-    float lM = rk_l(cM);
+    vec4 tM = textureLod(uCol, vUV, 0.0);
+    vec3 cM = tM.rgb;
+    float lM = uAa.w > 0.5 ? tM.a : rk_l(cM);
     float lS = rk_lt(vUV - vec2(0.0, px.y)), lN = rk_lt(vUV + vec2(0.0, px.y));
     float lW = rk_lt(vUV - vec2(px.x, 0.0)), lE = rk_lt(vUV + vec2(px.x, 0.0));
     float lo = min(lM, min(min(lS, lN), min(lW, lE))), hi = max(lM, max(max(lS, lN), max(lW, lE)));
@@ -1351,28 +1517,32 @@ vec2 rk_cw(vec2 p, float t) {
     return sqrt(vec2(f1, f2));
 }
 // the caustic net at a point of the floor (0 dark .. about 2 where two nets cross)
-float rk_caustic(vec2 xz, float t) {
+float rk_caustic(vec2 xz, float t, float detail) {
     vec2 w = xz * (1.0 / 380.0);
     w += 0.25 * vec2(sin(w.y * 1.7 + t * 0.7), cos(w.x * 1.5 - t * 0.6));
     vec2 F = rk_cw(w, t);
     float c1 = 1.0 - smoothstep(0.0, 0.12, F.y - F.x);
 #if RK_Q >= 1
-    vec2 G = rk_cw(xz * (1.0 / 230.0) + 11.3, t * 1.3 + 4.0);
-    float c2 = 1.0 - smoothstep(0.0, 0.10, G.y - G.x);
+    if (detail > 0.01) {
+        vec2 G = rk_cw(xz * (1.0 / 230.0) + 11.3, t * 1.3 + 4.0);
+        float c2 = (1.0 - smoothstep(0.0, 0.10, G.y - G.x)) * detail;
+        return c1 * c1 * mix(0.975, 0.75, detail) + c2 * c2 * 0.45 + 0.8 * c1 * c2;
+    }
+    return c1 * c1 * 0.975;
 #else
-    float c2 = 0.0;   // (one net only)
     c1 *= 1.3;
+    return c1 * c1 * 0.75;
 #endif
-    return c1 * c1 * 0.75 + c2 * c2 * 0.45 + 0.8 * c1 * c2;
 }
 // what the game's underwater shading multiplies by (h: depth below the surface, k: the game's slow noise there)
 float rk_uw_light(vec3 wp, float h, float k) {
     float orig = 0.25 + k * 2.0;
-    if (uWater.x <= 0.0) return orig;
+    if (uWater.x <= 0.0 || h <= -24.0) return orig;
     vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
-    float far = 1.0 - smoothstep(5000.0, 11000.0, length(wp - cam));
+    float dist = length(wp - cam);
+    float far = 1.0 - smoothstep(5000.0, 11000.0, dist);
     float deep = exp(-max(h, 0.0) / 2600.0);
-    float c = rk_caustic(wp.xz + vec2(0.35, 0.2) * max(h, 0.0), uWater.w) * far;   // (cast slantwise: stretched on walls)
+    float c = far > 0.001 ? rk_caustic(wp.xz + vec2(0.35, 0.2) * max(h, 0.0), uWater.w, 1.0 - smoothstep(4200.0, 7200.0, dist)) * far : 0.0;
     float mine = rk_wave_caustic(wp.xz);   // Lara's own waves focusing the light: brighter lines, darker gaps
     // (the net softer than it first was: at full strength it read as white veins, harshest on the walls)
     float lit = (0.5 + 0.45 * k + max(uWater.x, 0.0) * (1.6 * deep + 0.25) * c) * max(0.3, 1.0 + 1.4 * (mine - 1.0) * deep);
@@ -1385,15 +1555,18 @@ vec2 rk_wet(vec3 wp, vec3 n) {
     vec4 m = rk_water_cell(wp.xz);
     if (m.g > 1.5) return vec2(0.0);
     float above = m.r - wp.y;   // (y grows downward) how far above the water
-    if (above < -60.0) return vec2(0.0);   // under it: the game's underwater shading
-    float edge = 60.0 + 45.0 * rk_noise(wp * (1.0 / 150.0)) + 15.0 * rk_noise(wp * (1.0 / 37.0));
-    float wet = (1.0 - smoothstep(edge, edge + 120.0, above)) * (m.g > 0.5 ? 0.85 : 1.0);
+    if (above < -60.0 || above > 600.0) return vec2(0.0);   // under it or far above it: nothing
+    float wet = 0.0;
+    if (above < 260.0) {
+        float edge = 60.0 + 45.0 * rk_noise(wp * (1.0 / 150.0)) + 15.0 * rk_noise(wp * (1.0 / 37.0));
+        wet = (1.0 - smoothstep(edge, edge + 120.0, above)) * (m.g > 0.5 ? 0.85 : 1.0);
+    }
     float play = (1.0 - smoothstep(30.0, 600.0, above)) * smoothstep(-50.0, -10.0, above) * (1.0 - abs(n.y));
     return vec2(min(wet * uWater.z, 1.0), play * uWater.z);
 }
 // the light off the water on a wall: the caustic net, upright
 float rk_water_play(vec3 wp) {
-    return rk_caustic(vec2(wp.x + wp.z, wp.y * 1.7), uWater.w * 1.2);
+    return rk_caustic(vec2(wp.x + wp.z, wp.y * 1.7), uWater.w * 1.2, 1.0);
 }
 // The surface: the slopes of the rings at a point
 vec2 rk_ripple_slope(vec2 xz) {
@@ -1436,6 +1609,8 @@ uniform sampler2D uSceneCol;
 uniform sampler2D uSceneDep;
 uniform vec4 uScene;    // the viewport: xy its corner, zw its size (pixels)
 uniform vec4 uScene2;   // x 1: this frame's copy is there, y refraction, z reflections
+uniform mat4 uWaterIP;  // inverse(uProjMatrix) precomputed once per frame on CPU
+uniform vec4 uScene3;   // x 1 when uWaterIP is valid
 mat4 rk_iP = mat4(1.0); // the projection, inverted (rk_ssr_water sets it)
 // the reflection's march per quality tier: steps, and how fast they grow (about as far in all: ~17000 units)
 #if RK_Q >= 3
@@ -1465,7 +1640,7 @@ vec3 rk_on_screen(vec3 p) {
     return vec3(c.xy / max(abs(c.w), 1e-4) * 0.5 + 0.5, c.w);
 }
 vec4 rk_ssr_water(vec3 p, vec3 n, vec3 fallback) {
-    rk_iP = inverse(uProjMatrix);
+    rk_iP = uScene3.x > 0.5 ? uWaterIP : inverse(uProjMatrix);
     vec2 uv0 = (gl_FragCoord.xy - uScene.xy) / uScene.zw;
     vec3 V = normalize(p);
     vec3 nn = dot(n, V) > 0.0 ? -n : n;   // facing the eye
@@ -1560,12 +1735,6 @@ const char* const kTesMain = R"GLSL(
     precise vec3 wp = b.x * w0 + b.y * w1 + b.z * w2;
     vec3 n = normalize(b.x * tc_vNormal[0] + b.y * tc_vNormal[1] + b.z * tc_vNormal[2]);
     vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
-    if (uIce.x > 0.5 && uIce.x < 1.5) {   // the specks' pass: the geometry shader only needs where the floor is
-        vWorldPos = wp;
-        vNormal = n;
-        gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
-        return;
-    }
     // the corners' shared normal and weight at this very point (a field of the position: closed at every T-junction)
     vec4 fc = rk_field(wp);
     vec3 an = fc.xyz;
@@ -1633,13 +1802,18 @@ vec2 rk_worley(vec3 p) {
 }
 // 0..1, 1 in the middle of a crack. q in tiles, fw = pixel footprint in tiles.
 float rk_crack(vec3 q, float fw) {
+    if (fw * 4.8 > 0.48) return 0.0;
+    float mask = smoothstep(-0.1, 0.3, rk_noise(q * 0.9 + 71.0));
+    if (mask <= 0.001) return 0.0;
     vec3 w = vec3(rk_noise(q * 1.7), rk_noise(q * 1.7 + 19.1), rk_noise(q * 1.7 + 37.7)) * 0.3;
     vec2 F = rk_worley(q * 1.6 + w);
     float edge = F.y - F.x;
+    float fw_min = fw * 4.8;
+    if (edge >= max(0.046, fw_min)) return 0.0;
     float width = 0.022 * (0.5 + abs(rk_noise(q * 3.1 + 5.0)));
-    float weff = max(width, fw * 1.6 * 3.0);   // thinner than ~3 pixels: wider and fainter, never a flickering line
+    float weff = max(width, fw_min);   // thinner than ~3 pixels: wider and fainter, never a flickering line
     float c = (1.0 - smoothstep(0.0, weff, edge)) * (width / weff);
-    return c * smoothstep(-0.1, 0.3, rk_noise(q * 0.9 + 71.0));
+    return c * mask;
 }
 vec3 rk_bump(vec3 n, vec3 p, float h) {
     vec3 dpdx = dFdx(p), dpdy = dFdy(p);
@@ -1664,12 +1838,22 @@ float rk_sn_sand = 0.0;       // 1 sand, 0 snow
 float rk_sn_snow = 0.0;       // the pixel shows snow (white): glints, blue in the shade
 vec3 rk_sn_col = vec3(0.82);  // the layer's own colour where it covers the face
 float rk_cao = 1.0;           // the game's contact shade here (Lara's and things' soft shadows), kept under the layer
+vec4 rk_base_tex = vec4(0.0); // cached base sTex0 sample for this pixel (avoids 3 duplicate fetches)
+bool rk_have_base = false;
+vec4 rk_sn_def = vec4(0.0);   // cached snow footprint map sample at x.xz
+bool rk_have_sndef = false;
+vec4 rk_get_base() {
+    if (!rk_have_base) {
+        rk_base_tex = texture(sTex0, vec3(vTexCoord.xy, vLayer));
+        rk_have_base = true;
+    }
+    return rk_base_tex;
+}
 // the surface with the pixel-sized detail: lumps in the pushed-up snow, the sole's lugs, sand ripples or fine snow
 // (e: where the layer runs out, dr: its drifts; both slow, so worked out once for the three lookups of the normal)
-float rk_snow_hp(vec2 xz, float fw, float e, float dr, float sand) {
+float rk_snow_hp_d(vec2 xz, float fw, float e, float dr, float sand, vec4 d) {
     if (e <= 0.0) return 0.0;
     float D = mix(uSnow.x, uSnow2.z, sand);
-    vec4 d = rk_def(xz);
     float pr = uSnow.y * d.r;
 #if RK_Q >= 1
     float lump = 1.0 + uSnow2.x * 0.35 * rk_noise(vec3(xz * (1.0 / 16.0), 1.7)) * rk_oct(fw, 16.0);
@@ -1698,6 +1882,9 @@ float rk_snow_hp(vec2 xz, float fw, float e, float dr, float sand) {
 #endif
     }
     return h * e;
+}
+float rk_snow_hp(vec2 xz, float fw, float e, float dr, float sand) {
+    return e <= 0.0 ? 0.0 : rk_snow_hp_d(xz, fw, e, dr, sand, rk_def(xz));
 }
 // the prints alone (drifts left out): the hollows' shade and the shadows
 float rk_ph(vec2 xz, float D) {
@@ -1756,7 +1943,7 @@ float rk_glint(vec3 x, vec3 n, vec3 V, vec3 K, float fw) {
 vec3 rk_snow_surface(vec3 x, vec3 wp, vec3 n, vec3 fn) {
     int layer = clamp(int(vLayer + 0.5), 0, 255);
     bool own = int(uLayerCls[layer >> 2][layer & 3] + 0.5) == 3;   // a snow / sand texture: the layer is its own
-    vec3 a = texture(sTex0, vec3(vTexCoord.xy, vLayer)).rgb;
+    vec3 a = rk_get_base().rgb;
     float mx = max(a.r, max(a.g, a.b)), mn = min(a.r, min(a.g, a.b));
     float white = smoothstep(0.45, 0.65, mx) * (1.0 - smoothstep(0.07, 0.16, (mx - mn) / max(mx, 0.001)));
     float fw = length(fwidth(wp));
@@ -1797,7 +1984,9 @@ vec3 rk_snow_surface(vec3 x, vec3 wp, vec3 n, vec3 fn) {
     if (rk_sn_k <= 0.001) return n;
     float e = clamp(fw * 0.9, 2.0, 6.0);
     float se = rk_edge(x.xz, rk_sn_kk), sd = rk_drift(x.xz);
-    float h0 = rk_snow_hp(x.xz, fw, se, sd, sand);
+    rk_sn_def = rk_def(x.xz);
+    rk_have_sndef = true;
+    float h0 = rk_snow_hp_d(x.xz, fw, se, sd, sand, rk_sn_def);
     float hx = rk_snow_hp(x.xz + vec2(e, 0.0), fw, se, sd, sand);
     float hz = rk_snow_hp(x.xz + vec2(0.0, e), fw, se, sd, sand);
     // the surface is y = floor - h (y grows downward); its upward normal is (dh/dx, -1, dh/dz) negated in x and z
@@ -1812,7 +2001,7 @@ vec3 rk_snow_light(vec3 x, vec3 n, vec3 fn, vec3 pos, inout vec3 tint, inout vec
     vec3 K = rk_key(pos);
     float p0 = rk_ph(x.xz, D);
 #if RK_Q >= 1
-    float ao = 1.0 - clamp(uSnow3.z * 0.25 * rk_cavity(x.xz, p0, D), 0.0, 0.3);
+    float ao = uSnow3.z > 0.0 && ks > 0.001 ? 1.0 - clamp(uSnow3.z * 0.25 * rk_cavity(x.xz, p0, D), 0.0, 0.3) : 1.0;
     float sh = uSnow3.x > 0.0 && ks > 0.001 ? rk_shadow(x.xz, p0, K, D) : 0.0;
 #else
     float ao = 1.0, sh = 0.0;   // (no hollows' shade or shadows)
@@ -1821,7 +2010,7 @@ vec3 rk_snow_light(vec3 x, vec3 n, vec3 fn, vec3 pos, inout vec3 tint, inout vec
     float m = pow(clamp(a / max(b, 0.15), 0.3, 1.8), uSnow3.x) * mix(1.0, ao, ks) * (1.0 - 0.2 * min(uSnow3.x, 1.0) * sh * ks);
     vec3 mul = vec3(clamp(m, 0.62, 1.5));
     mul *= mix(vec3(1.0), vec3(0.88, 0.94, 1.0), clamp((sh * 0.8 + (1.0 - ao) * 1.2) * ks * rk_sn_snow, 0.0, 1.0));
-    vec4 d = rk_def(x.xz);
+    vec4 d = rk_have_sndef ? rk_sn_def : rk_def(x.xz);
     float pr = clamp(uSnow.y * d.r, 0.0, 1.0) * ks;
     vec3 pc = mix(vec3(0.84, 0.74, 0.62), vec3(0.88, 0.92, 0.98), rk_sn_snow);   // packed: sand darker, snow bluish
     tint *= max(mix(vec3(1.0), pc, pr * uSnow3.w), vec3(0.3));
@@ -1841,7 +2030,7 @@ vec3 rk_detail(vec3 wp, vec3 n, out float ao, out vec3 tint) {
     rk_cls = int(uLayerCls[layer >> 2][layer & 3] + 0.5);
     vec4 k = uCls[clamp(rk_cls, 0, 7)];
     // snow on any texture (white, colourless): soft, no cracks, no colour patches or moss
-    vec3 a = texture(sTex0, vec3(vTexCoord.xy, vLayer)).rgb;
+    vec3 a = rk_get_base().rgb;
     float mx = max(a.r, max(a.g, a.b)), mn = min(a.r, min(a.g, a.b));
     float snow = smoothstep(0.45, 0.65, mx) * (1.0 - smoothstep(0.07, 0.16, (mx - mn) / max(mx, 0.001)));
     rk_snowmask = snow;
@@ -1852,48 +2041,53 @@ vec3 rk_detail(vec3 wp, vec3 n, out float ao, out vec3 tint) {
     // the grain only showed the compression; not carvings, walls, plants)
     rk_det_w = rk_cls == 1 || rk_cls == 2 || rk_cls == 7 ? 1.0 - snow : 0.0;
     float h = 0.0;
-    float o;
+    float bh = uRock2.x * k.x * (1.0 - 0.75 * snow);
 #if RK_Q >= 0   // (Lowest: no bumps of its own; the shape and the colour patches stay)
-    o = rk_oct(fw, 200.0);   // (an octave that has faded out is not worked out)
-    if (o > 0.0) h += 7.0 * rk_noise(q * 5.1) * o;
-    o = rk_oct(fw, 85.0);
-    if (o > 0.0) h += 3.5 * rk_noise(q * 12.0 + 5.0) * o;
-#endif
-#if RK_Q >= 1   // (Low: the two coarser octaves only)
-    o = rk_oct(fw, 36.0);
-    if (o > 0.0) h += 1.6 * rk_noise(q * 28.0 + 9.0) * o;
+    if (bh > 0.001 && fw < 36.0) {
+        float o = rk_oct(fw, 200.0);
+        if (o > 0.0) h += 7.0 * rk_noise(q * 5.1) * o;
+        o = rk_oct(fw, 85.0);
+        if (o > 0.0) h += 3.5 * rk_noise(q * 12.0 + 5.0) * o;
+#if RK_Q >= 1
+        o = rk_oct(fw, 36.0);
+        if (o > 0.0) h += 1.6 * rk_noise(q * 28.0 + 9.0) * o;
+        o = rk_oct(fw, 120.0);
+        if (o > 0.0) {
+            float rid = 1.0 - abs(rk_noise(q * 4.0 + 33.0));
+            h += 5.0 * rid * rid * o;
+        }
 #endif
 #if RK_Q >= 2
-    o = rk_oct(fw, 15.0);   // a fine grain, seen up close
-    if (o > 0.0) h += 0.8 * rk_noise(q * 68.0 + 21.0) * o;
+        o = rk_oct(fw, 15.0);
+        if (o > 0.0) h += 0.8 * rk_noise(q * 68.0 + 21.0) * o;
 #endif
-#if RK_Q >= 1
-    o = rk_oct(fw, 120.0);
-    if (o > 0.0) {
-        float rid = 1.0 - abs(rk_noise(q * 4.0 + 33.0));
-        h += 5.0 * rid * rid * o;
+        h *= bh;
     }
 #endif
-    h *= uRock2.x * k.x * (1.0 - 0.75 * snow);
     float ck = uRock2.y * k.y * (1.0 - snow);
 #if RK_Q >= 1
-    float c = ck > 0.0 ? rk_crack(q, fw * (1.0 / 1024.0)) * ck : 0.0;
+    float c = ck > 0.001 ? rk_crack(q, fw * (1.0 / 1024.0)) * ck : 0.0;
 #else
     float c = 0.0;   // (no cracks)
 #endif
     h -= 12.0 * c;
     vec3 nb = rk_bump(n, wp, h);
     ao = clamp(1.0 + 0.45 * vRock.x + 0.025 * h - 0.6 * min(c, 1.0), 0.3, 1.15);
-    float m = rk_noise(q * 0.8 + 101.0);
-    vec3 t = mix(vec3(0.80, 0.78, 0.74), vec3(1.10, 1.07, 1.02), clamp(0.5 + 0.9 * m, 0.0, 1.0));
+    float tw = uRock2.w * k.w * (1.0 - snow);
+    if (tw > 0.001) {
+        float m = rk_noise(q * 0.8 + 101.0);
+        vec3 t = mix(vec3(0.80, 0.78, 0.74), vec3(1.10, 1.07, 1.02), clamp(0.5 + 0.9 * m, 0.0, 1.0));
 #if RK_Q >= 1
-    float moss = smoothstep(0.6, 0.92, -nb.y) * smoothstep(0.1, 0.5, rk_noise(q * 1.9 + 57.0))
-               * clamp(0.6 - vRock.x, 0.0, 1.0);
+        float upness = smoothstep(0.6, 0.92, -nb.y) * clamp(0.6 - vRock.x, 0.0, 1.0);
+        float moss = upness > 0.001 ? upness * smoothstep(0.1, 0.5, rk_noise(q * 1.9 + 57.0)) : 0.0;
 #else
-    float moss = 0.0;   // (Low: no moss)
+        float moss = 0.0;   // (Low: no moss)
 #endif
-    t = mix(t, t * vec3(0.72, 0.9, 0.6), moss * 0.55);
-    tint = mix(vec3(1.0), t, uRock2.w * k.w * (1.0 - snow));
+        t = mix(t, t * vec3(0.72, 0.9, 0.6), moss * 0.55);
+        tint = mix(vec3(1.0), t, tw);
+    } else {
+        tint = vec3(1.0);
+    }
     rk_shade_k = k.z;
     return nb;
 }
@@ -1921,11 +2115,10 @@ vec3 rk_pixel_normal(vec3 x, vec3 dn, float A, vec3 fn, vec3 cam) {
     if (A < 0.5) return fn;
     vec3 t1 = normalize(cross(fn, abs(fn.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
     vec3 t2 = cross(fn, t1);
-    float e = max(3.0, seg * 0.35);
-    vec3 p0 = x + dn * (rk_height(x, seg) * A);
-    vec3 pa = x + t1 * e + dn * (rk_height(x + t1 * e, seg) * A);
-    vec3 pb = x + t2 * e + dn * (rk_height(x + t2 * e, seg) * A);
-    vec3 nn = normalize(cross(pa - p0, pb - p0));
+    vec3 gh = rk_height_grad(x, seg) * A;
+    vec3 da = t1 + dn * dot(gh, t1);
+    vec3 db = t2 + dn * dot(gh, t2);
+    vec3 nn = normalize(cross(da, db));
     return dot(nn, fn) < 0.0 ? -nn : nn;
 #elif RK_Q == 1
     // one height lookup; its slope across the screen (two by two pixels) tilts the face's normal: a third of the work
@@ -1955,32 +2148,40 @@ vec4 rk_tex(sampler2DArray s, vec3 c) {
 #endif
     vec3 q = rk_tri_p * (1.0 / 1024.0);
     vec3 qx = dFdx(q), qy = dFdy(q);
-    vec2 tsz = vec2(textureSize(s, 0).xy);
-    vec2 gx = dFdx(c.xy) * tsz, gy = dFdy(c.xy) * tsz;
-    float lod = 0.5 * log2(max(max(dot(gx, gx), dot(gy, gy)), 1e-8));   // texels per pixel (log 2), as the card's
-    vec4 a = texture(s, c);
-    float ks = uRock4.z * (1.0 - smoothstep(-0.5, 1.5, lod));
-    if (ks > 0.0) {
-        vec3 b = textureLod(s, c, max(lod, 0.0) + 1.0).rgb;
-        vec3 hp = a.rgb - b;
-        // (small differences are left alone: on flat, even textures such as snow they are the compression's noise,
-        // and bringing them up drew a crawling pattern)
-        float gate = smoothstep(0.025, 0.07, max(abs(hp.r), max(abs(hp.g), abs(hp.b))));
-        a.rgb = max(a.rgb + clamp(hp * (ks * gate), vec3(-0.1), vec3(0.1)), vec3(0.0));
-    }
+    vec2 gx = dFdx(c.xy), gy = dFdy(c.xy);
+    vec4 a = rk_have_base && abs(c.z - vLayer) < 0.01 && dot(abs(c.xy - vTexCoord.xy), vec2(1.0)) < 1e-5
+           ? rk_base_tex : texture(s, c);
+    bool wantSharp = uRock4.z > 0.0;
 #if RK_Q >= 2
-    float kd = uRock4.w * rk_det_w * (1.0 - smoothstep(-1.2, 0.4, lod));
-    if (kd > 0.0) {
-        vec3 am = abs(rk_tri_n);
-        vec2 u = q.xy, ux = qx.xy, uy = qy.xy;
-        if (am.x >= am.y && am.x >= am.z) { u = q.zy; ux = qx.zy; uy = qy.zy; }
-        else if (am.y >= am.z) { u = q.xz; ux = qx.xz; uy = qy.xz; }
-        vec3 cd = vec3(fract(u * 4.0 + 0.37), c.z);
-        float t1 = dot(textureGrad(s, cd, ux * 4.0, uy * 4.0).rgb, vec3(0.333));
-        float t2 = dot(textureLod(s, cd, 4.0).rgb, vec3(0.333));   // its own colour around (16 texels)
-        a.rgb *= 1.0 + kd * clamp((t1 - t2) / max(t2, 0.05) * 0.45, -0.3, 0.3);
-    }
+    bool wantDet = uRock4.w * rk_det_w > 0.0;
+#else
+    bool wantDet = false;
 #endif
+    if (wantSharp || wantDet) {
+        vec2 tsz = vec2(textureSize(s, 0).xy);
+        vec2 gxs = gx * tsz, gys = gy * tsz;
+        float lod = 0.5 * log2(max(max(dot(gxs, gxs), dot(gys, gys)), 1e-8));
+        float ks = uRock4.z * (1.0 - smoothstep(-0.5, 1.5, lod));
+        if (ks > 0.0) {
+            vec3 b = textureLod(s, c, max(lod, 0.0) + 1.0).rgb;
+            vec3 hp = a.rgb - b;
+            float gate = smoothstep(0.025, 0.07, max(abs(hp.r), max(abs(hp.g), abs(hp.b))));
+            a.rgb = max(a.rgb + clamp(hp * (ks * gate), vec3(-0.1), vec3(0.1)), vec3(0.0));
+        }
+#if RK_Q >= 2
+        float kd = uRock4.w * rk_det_w * (1.0 - smoothstep(-1.2, 0.4, lod));
+        if (kd > 0.0) {
+            vec3 am = abs(rk_tri_n);
+            vec2 u = q.xy, ux = qx.xy, uy = qy.xy;
+            if (am.x >= am.y && am.x >= am.z) { u = q.zy; ux = qx.zy; uy = qy.zy; }
+            else if (am.y >= am.z) { u = q.xz; ux = qx.xz; uy = qy.xz; }
+            vec3 cd = vec3(fract(u * 4.0 + 0.37), c.z);
+            float t1 = dot(textureGrad(s, cd, ux * 4.0, uy * 4.0).rgb, vec3(0.333));
+            float t2 = dot(textureLod(s, cd, 4.0).rgb, vec3(0.333));
+            a.rgb *= 1.0 + kd * clamp((t1 - t2) / max(t2, 0.05) * 0.45, -0.3, 0.3);
+        }
+#endif
+    }
 #if RK_Q <= 0
     return a;   // (no triplanar)
 #else
@@ -2014,31 +2215,26 @@ const char* const kGsBladeTail = R"GLSL(
     vPos = p;
     vFog = clamp(exp(-((length(p) / 15000.0) * (length(p) / 15000.0))), 0.0, 1.0);
     vNormal = N;
-    vFaceN = N;
-    vRock = vec4(0.0, 1.0 + v, 0.0, 0.0);
-    vUndisp = P;
-    vAvgN = N;
-    vSnowW = vec4(0.0, 0.0, -1000.0, 0.0);
+    vBladeV = v;
     gl_Position = uProjMatrix * vec4(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p), dot(uViewMatrix[2].xyz, p), 1.0);
     EmitVertex();
 }
 )GLSL";
 
-// Ice crystals (diamond dust), drawn by a second draw of each opaque room draw (the crystal pass, uIce.x 1: light added
-// on top, no depth written). The tessellation control keeps only floors near the eye, in pieces of 160 units or more;
-// here each piece gets the air columns over a grid of 110 units whose foot lies in its ground plan (one piece owns each
-// column, so no crystal comes twice), up to two crystals in each (three in four of them at full amount), sinking
-// slowly through 900 units and coming round again, swaying. A soft sprite facing the eye, a few pixels across at any
-// distance, lit by the air's light (the fog's volume), faint most of the time and glinting now and then; they fade out
-// from 1500 to 2500 units (and right at the eye).
-const char* const kIceGs = R"GLSL(
-uniform vec4 uIce;      // x 1: the speck pass, y seconds, z how many (0..1), w how bright
-uniform vec4 uIce2;     // x what floats: 1 ice, 2 dust, 3 pollen, 4 embers, 5 spores; y Lara's breath (0 none)
-uniform vec4 uIceC;     // rgb their colour
-uniform vec4 uBreath;   // xyz her mouth (world), w seconds since this breath began (< 0: none)
-uniform vec4 uBreathD;  // xyz the way she faces, w where her feet are (y)
-// Curl noise (Bridson et al. 2007): the curl of a noise vector field is divergence-free, so what it carries swirls in
-// eddies like real air and never bunches up or thins out. Three noise potentials, the curl by central differences.
+// Specks in the air (ice crystals, dust, pollen, embers, spores) and Lara's breath: drawn once per frame by a single
+// instanced triangle-strip draw (no tessellation, no geometry shader, no re-submission of the room meshes). Instances
+// 0..4 emit Lara's 5 breath puffs; instances 5.. cover the 48 x 48 grid of 110-unit air columns within 2600 units of
+// the camera (up to 2 specks and 2 stacked floor levels per column, reading dry floor heights from uSpeckFloor).
+const char* const kSpeckVsBody = R"GLSL(
+uniform vec4 uIce;            // y seconds, z how many (0..1), w how bright
+uniform vec4 uIce2;           // x what floats: 1 ice, 2 dust, 3 pollen, 4 embers, 5 spores; y Lara's breath (0 none)
+uniform vec4 uIceC;           // rgb their colour
+uniform vec4 uBreath;         // xyz her mouth (world), w seconds since this breath began (< 0: none)
+uniform vec4 uBreathD;        // xyz the way she faces, w where her feet are (y)
+uniform sampler2D uSpeckFloor;
+out vec2 vCorner;
+out vec3 vSpeck;
+out vec3 vCol;
 vec3 rk_curl(vec3 p) {
     const float e = 0.1;
     vec3 a = vec3(0.0, 31.4, 0.0), b = vec3(17.7, 0.0, 9.3), c = vec3(5.1, 13.9, 27.2);
@@ -2050,119 +2246,127 @@ vec3 rk_curl(vec3 p) {
     float dxy = rk_noise(p + a + vec3(0.0, e, 0.0)) - rk_noise(p + a - vec3(0.0, e, 0.0));
     return vec3(dzy - dyz, dxz - dzx, dyx - dxy) * (1.0 / (2.0 * e));
 }
-// one sprite facing the eye: vUndisp the corner (-1..1), vRock x brightness, y glint (a cross of light), z 1 a soft puff;
-// vFaceN its colour
-void rk_ice_quad(vec3 c, float r, vec3 cam, float bright, float glint, float puff, vec3 col) {
+void rk_emit_quad(vec3 c, float r, vec3 cam, float bright, float glint, float puff, vec3 col) {
     vec3 rt = uViewMatrix[0].xyz * r, up = uViewMatrix[1].xyz * r;
-    for (int k = 0; k < 4; k++) {
-        vec2 q = vec2((k & 1) == 1 ? 1.0 : -1.0, k >= 2 ? 1.0 : -1.0);
-        vec3 p = c + rt * q.x + up * q.y - cam;
-        vUndisp = vec3(q, 0.0);
-        vRock = vec4(bright, glint, puff, 0.0);
-        vFaceN = col;
-        gl_Position = uProjMatrix * vec4(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p),
-                                         dot(uViewMatrix[2].xyz, p), 1.0);
-        EmitVertex();
-    }
-    EndPrimitive();
+    vec2 q = vec2((gl_VertexID & 1) == 1 ? 1.0 : -1.0, gl_VertexID >= 2 ? 1.0 : -1.0);
+    vec3 p = c + rt * q.x + up * q.y - cam;
+    vCorner = q;
+    vSpeck = vec3(bright, glint, puff);
+    vCol = col;
+    gl_Position = uProjMatrix * vec4(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p),
+                                     dot(uViewMatrix[2].xyz, p), 1.0);
 }
-// Lara's breath in the cold: a little cloud from her mouth every few seconds, drifting forward and up, spreading and
-// fading. Drawn by the floor piece she stands on (one piece, one invocation).
-int rk_breath(vec2 a0, vec2 a1, vec2 a2, float det, vec3 W0, vec3 W1, vec3 W2, vec3 cam) {
-    if (gl_InvocationID != 0 || uIce2.y <= 0.0 || uBreath.w < 0.0 || uBreath.w > 2.2) return 0;
-    vec2 pt = uBreath.xz;
-    float l1 = ((pt.x - a0.x) * (a2.y - a0.y) - (a2.x - a0.x) * (pt.y - a0.y)) / det;
-    float l2 = ((a1.x - a0.x) * (pt.y - a0.y) - (pt.x - a0.x) * (a1.y - a0.y)) / det;
-    vec3 b = vec3(1.0 - l1 - l2, l1, l2);
-    if (any(lessThan(b, vec3(0.0)))) return 0;
-    if (abs(b.x * W0.y + b.y * W1.y + b.z * W2.y - uBreathD.w) > 200.0) return 0;
-    float a = uBreath.w;
-    float g = rk_fog_vol(uBreath.xyz).g;
-    vec3 col = mix(vec3(0.85, 0.9, 1.0), uFogB.rgb, 0.3) * (0.25 + 0.75 * g);
-    float alpha = smoothstep(0.0, 0.18, a) * (1.0 - smoothstep(0.45, 2.1, a)) * 0.075 * uIce2.y;
-    int n = 0;
-    for (int k = 0; k < 5; k++) {
+void main() {
+    vCorner = vec2(0.0);
+    vSpeck = vec3(0.0);
+    vCol = vec3(0.0);
+    vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
+    if (gl_InstanceID < 5) {
+        if (uIce2.y <= 0.0 || uBreath.w < 0.0 || uBreath.w > 2.2) {
+            gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+            return;
+        }
+        int k = gl_InstanceID;
+        float a = uBreath.w;
+        float g = rk_fog_vol(uBreath.xyz).g;
+        vec3 col = mix(vec3(0.85, 0.9, 1.0), uFogB.rgb, 0.3) * (0.25 + 0.75 * g);
+        float alpha = smoothstep(0.0, 0.18, a) * (1.0 - smoothstep(0.45, 2.1, a)) * 0.075 * uIce2.y;
         vec3 j = rk_hash(vec3(float(k), 3.7, 1.1));
         float kk = 0.7 + 0.15 * float(k);
         vec3 c = uBreath.xyz + uBreathD.xyz * (10.0 + a * 52.0 * kk) + vec3(0.0, -a * 16.0, 0.0) + j * (5.0 + a * 20.0);
-        c += rk_shot_move(c);
-        rk_ice_quad(c, 6.0 + a * 30.0 * kk, cam, alpha, 0.0, 1.0, col);
-        ++n;
+        if (uFogE.x > 0.5) c += rk_shot_move(c);
+        rk_emit_quad(c, 6.0 + a * 30.0 * kk, cam, alpha, 0.0, 1.0, col);
+        return;
     }
-    return n;
-}
-void rk_ice() {
-    vec3 W0 = te_vWorldPos[0], W1 = te_vWorldPos[1], W2 = te_vWorldPos[2];
-    vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
-    vec2 a0 = W0.xz, a1 = W1.xz, a2 = W2.xz;
-    float det = (a1.x - a0.x) * (a2.y - a0.y) - (a2.x - a0.x) * (a1.y - a0.y);
-    if (abs(det) < 1.0) return;
-    int made = rk_breath(a0, a1, a2, det, W0, W1, W2, cam);
-    if (uIce.z <= 0.0) return;
-    int kind = int(uIce2.x + 0.5);
+    if (uIce.z <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     const float s = 110.0, H = 900.0;
-    vec2 lo = min(a0, min(a1, a2)), hi = max(a0, max(a1, a2));
-    ivec2 c0 = ivec2(floor(lo / s - 0.5)), c1 = ivec2(floor(hi / s - 0.5)) + 1;
-    float t = uIce.y;
-    for (int cz = c0.y; cz <= c1.y; ++cz) {
-        for (int cx = c0.x; cx <= c1.x; ++cx) {
-            if ((cx & 1) + 2 * (cz & 1) != gl_InvocationID) continue;
-            vec2 pt = (vec2(float(cx), float(cz)) + 0.5) * s;
-            float l1 = ((pt.x - a0.x) * (a2.y - a0.y) - (a2.x - a0.x) * (pt.y - a0.y)) / det;
-            float l2 = ((a1.x - a0.x) * (pt.y - a0.y) - (pt.x - a0.x) * (a1.y - a0.y)) / det;
-            vec3 b = vec3(1.0 - l1 - l2, l1, l2);
-            if (any(lessThan(b, vec3(0.0)))) continue;
-            float fy = b.x * W0.y + b.y * W1.y + b.z * W2.y;
-            for (int k = 0; k < 2; k++) {
-                if (made >= RK_ICE) return;
-                vec3 h = rk_hash(vec3(float(cx), float(cz), 31.0 + 17.0 * float(k))) * 0.5 + 0.5;
-                if (h.z > uIce.z * 0.4) continue;   // (a few: many at once read as a starfield over everything)
-                vec3 h2 = rk_hash(vec3(float(cz), float(cx), 97.0 + 5.0 * float(k))) * 0.5 + 0.5;
-                // how each kind moves (y is down: up from the floor): ice sinks, dust hangs and turns, pollen falls
-                // slowly, embers fly up, spores rise
-                float up, sway, size;
-                if (kind == 4) { up = mod(h.x * H + t * (45.0 + 55.0 * h2.x), H); sway = 26.0; size = 0.0042; }
-                else if (kind == 5) { up = mod(h.x * H + t * (4.0 + 7.0 * h2.x), H); sway = 22.0; size = 0.0085; }
-                else if (kind == 3) { up = mod(h.x * H - t * (3.0 + 5.0 * h2.x), H); sway = 40.0; size = 0.0050; }
-                else if (kind == 2) { up = mod(h.x * H + t * (1.5 + 3.0 * h2.x) * (h2.z > 0.5 ? 1.0 : -1.0), H); sway = 30.0; size = 0.0030; }
-                else { up = mod(h.x * H - t * (6.0 + 10.0 * h2.x), H); sway = 16.0; size = 0.0038; }
-                float sp = kind == 4 ? 1.6 : 1.0;
-                vec3 c = vec3(pt.x + (h.y - 0.5) * s * 0.7 + sway * sin(t * sp * (0.21 + 0.2 * h2.y) + 6.28 * h2.z),
-                              fy - 25.0 - up,
-                              pt.y + (h2.y - 0.5) * s * 0.7 + sway * cos(t * sp * (0.17 + 0.2 * h2.x) + 6.28 * h.y));
-                // carried along eddies of the air (curl noise, slowly changing): they swirl round each other
-                if (kind >= 2) c += rk_curl(c * (1.0 / 900.0) + vec3(t * 0.03, t * 0.05, -t * 0.02)) * (kind == 4 ? 45.0 : 70.0);
-                c += rk_shot_move(c);   // and moved with the air by gunfire (the bullets' wakes, the muzzles' puffs)
-                float d = length(c - cam);
-                float fade = smoothstep(0.0, 90.0, up) * (1.0 - smoothstep(H - 160.0, H, up)) *
-                             (1.0 - smoothstep(1500.0, 2500.0, d)) * smoothstep(150.0, 450.0, d);
-                if (fade <= 0.01) continue;
-                float tw = pow(0.5 + 0.5 * sin(t * (1.3 + 2.6 * h2.z) + 40.0 * h.x), 14.0);   // a glint now and then
-                float g = rk_fog_vol(c).g;
-                float bright, glint = 0.0;
-                vec3 col = uIceC.rgb;
-                if (kind == 1) { bright = (0.08 + 0.6 * g) * (0.15 + 1.6 * tw); glint = tw; }
-                else if (kind == 2 || kind == 3) {   // dust, pollen: lit where the light falls on them (the shafts),
-                    vec3 cr = c - cam;                 // brightest looking toward the light (they scatter forward)
-                    vec4 L = uLightPos[0];
-                    vec3 l = normalize(L.w > 0.5 ? L.xyz - cr : L.xyz);
-                    float cs = max(dot(l, normalize(cr)), 0.0);
-                    float ph = 0.12 + 1.7 * cs * cs * cs * cs * cs * cs;
-                    float lit = rk_lit(cr) * ph;
-                    bright = kind == 2 ? (0.02 + 1.8 * lit) * (0.35 + 0.65 * g) * (0.6 + 1.2 * tw)
-                                       : (0.12 + 0.6 * g) * (0.4 + 1.2 * lit) * (0.7 + 0.6 * tw);
-                } else if (kind == 4) {   // embers glow by themselves and flicker
-                    float fl = 0.5 + 0.5 * sin(t * (9.0 + 7.0 * h2.y) + 30.0 * h.y);
-                    bright = 0.55 + 0.9 * fl * fl;
-                    col = mix(col, vec3(1.0, 0.85, 0.45), fl * 0.5);
-                } else bright = (0.1 + 0.4 * g) * (0.6 + 0.5 * sin(t * 0.7 + 20.0 * h.x));   // spores: a dim glow
-                bright *= fade * uIce.w;
-                float r = max(1.4, size * d) * (0.6 + 0.5 * h.y) * (1.0 + 0.8 * glint);
-                rk_ice_quad(c, r, cam, bright, glint, 0.0, col);
-                ++made;
-            }
+    int idx = gl_InstanceID - 5;
+    int which = idx & 1; idx >>= 1;
+    int k = idx & 1; idx >>= 1;
+    int gx = (idx % 48) - 24;
+    int gz = (idx / 48) - 24;
+    ivec2 base_c = ivec2(floor(cam.xz / s));
+    int cx = base_c.x + gx, cz = base_c.y + gz;
+    vec3 h = rk_hash(vec3(float(cx), float(cz), 31.0 + 17.0 * float(k))) * 0.5 + 0.5;
+    if (h.z > uIce.z * 0.4) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    vec2 pt = (vec2(float(cx), float(cz)) + 0.5) * s;
+    vec2 dxz = pt - cam.xz;
+    if (dot(dxz, dxz) > 2650.0 * 2650.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    ivec2 ic = ivec2(floor((pt - uFogO.xz) * (1.0 / 1024.0)));
+    if (ic.x < 0 || ic.y < 0 || ic.x >= int(uFogN.x + 0.5) || ic.y >= int(uFogN.z + 0.5)) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        return;
+    }
+    vec4 fl = texelFetch(uSpeckFloor, ic, 0);
+    float fy = 1e8;
+    int found = 0;
+    for (int m = 0; m < 4; ++m) {
+        float y = fl[m];
+        if (y < 1e7 && y > cam.y - 1700.0 && y < cam.y + 3450.0) {
+            if (found == which) { fy = y; break; }
+            ++found;
         }
     }
+    if (fy >= 1e7) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    int kind = int(uIce2.x + 0.5);
+    float t = uIce.y;
+    vec3 h2 = rk_hash(vec3(float(cz), float(cx), 97.0 + 5.0 * float(k))) * 0.5 + 0.5;
+    float up, sway, size;
+    if (kind == 4) { up = mod(h.x * H + t * (45.0 + 55.0 * h2.x), H); sway = 26.0; size = 0.0042; }
+    else if (kind == 5) { up = mod(h.x * H + t * (4.0 + 7.0 * h2.x), H); sway = 22.0; size = 0.0085; }
+    else if (kind == 3) { up = mod(h.x * H - t * (3.0 + 5.0 * h2.x), H); sway = 40.0; size = 0.0050; }
+    else if (kind == 2) { up = mod(h.x * H + t * (1.5 + 3.0 * h2.x) * (h2.z > 0.5 ? 1.0 : -1.0), H); sway = 30.0; size = 0.0030; }
+    else { up = mod(h.x * H - t * (6.0 + 10.0 * h2.x), H); sway = 16.0; size = 0.0038; }
+    float sp = kind == 4 ? 1.6 : 1.0;
+    vec3 c = vec3(pt.x + (h.y - 0.5) * s * 0.7 + sway * sin(t * sp * (0.21 + 0.2 * h2.y) + 6.28 * h2.z),
+                  fy - 25.0 - up,
+                  pt.y + (h2.y - 0.5) * s * 0.7 + sway * cos(t * sp * (0.17 + 0.2 * h2.x) + 6.28 * h.y));
+    if (kind >= 2) c += rk_curl(c * (1.0 / 900.0) + vec3(t * 0.03, t * 0.05, -t * 0.02)) * (kind == 4 ? 45.0 : 70.0);
+    if (uFogE.x > 0.5) c += rk_shot_move(c);   // moved with the air by gunfire (bullet wakes and muzzle puffs)
+    float d = length(c - cam);
+    float fade = smoothstep(0.0, 90.0, up) * (1.0 - smoothstep(H - 160.0, H, up)) *
+                 (1.0 - smoothstep(1500.0, 2500.0, d)) * smoothstep(150.0, 450.0, d);
+    if (fade <= 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    float tw = pow(0.5 + 0.5 * sin(t * (1.3 + 2.6 * h2.z) + 40.0 * h.x), 14.0);
+    float g = rk_fog_vol(c).g;
+    float bright, glint = 0.0;
+    vec3 col = uIceC.rgb;
+    if (kind == 1) { bright = (0.08 + 0.6 * g) * (0.15 + 1.6 * tw); glint = tw; }
+    else if (kind == 2 || kind == 3) {
+        vec3 cr = c - cam;
+        vec4 L = uLightPos[0];
+        vec3 l = normalize(L.w > 0.5 ? L.xyz - cr : L.xyz);
+        float cs = max(dot(l, normalize(cr)), 0.0);
+        float ph = 0.12 + 1.7 * cs * cs * cs * cs * cs * cs;
+        float lit = rk_lit(cr) * ph;
+        bright = kind == 2 ? (0.02 + 1.8 * lit) * (0.35 + 0.65 * g) * (0.6 + 1.2 * tw)
+                           : (0.12 + 0.6 * g) * (0.4 + 1.2 * lit) * (0.7 + 0.6 * tw);
+    } else if (kind == 4) {
+        float flk = 0.5 + 0.5 * sin(t * (9.0 + 7.0 * h2.y) + 30.0 * h.y);
+        bright = 0.55 + 0.9 * flk * flk;
+        col = mix(col, vec3(1.0, 0.85, 0.45), flk * 0.5);
+    } else bright = (0.1 + 0.4 * g) * (0.6 + 0.5 * sin(t * 0.7 + 20.0 * h.x));
+    bright *= fade * uIce.w;
+    float r = max(1.4, size * d) * (0.6 + 0.5 * h.y) * (1.0 + 0.8 * glint);
+    rk_emit_quad(c, r, cam, bright, glint, 0.0, col);
+}
+)GLSL";
+
+const char* const kSpeckFs = R"GLSL(
+#version 400 core
+in vec2 vCorner;
+in vec3 vSpeck;
+in vec3 vCol;
+out vec4 fragColor;
+void main() {
+    vec2 rk_c = vCorner;
+    float rk_r2 = dot(rk_c, rk_c);
+    float rk_star = vSpeck.y * (exp(-abs(rk_c.x) * 16.0 - rk_c.y * rk_c.y * 1.2) +
+                                exp(-abs(rk_c.y) * 16.0 - rk_c.x * rk_c.x * 1.2));
+    float rk_a = vSpeck.z > 0.5 ? exp(-rk_r2 * 3.0) * (1.0 - smoothstep(0.75, 1.0, rk_r2)) * vSpeck.x
+               : (exp(-rk_r2 * 6.0) + 0.7 * rk_star) * vSpeck.x * (1.0 - smoothstep(0.7, 1.0, rk_r2));
+    if (rk_a < 0.002) discard;
+    fragColor = vec4(vCol * rk_a, 0.0);
 }
 )GLSL";
 
@@ -2172,6 +2376,7 @@ vec2 rk_plane(vec3 w, int ax) { return ax == 1 ? w.xz : (ax == 0 ? w.zy : w.xy);
 void rk_blade(vec3 b, vec3 base, vec3 fn, vec3 h, vec3 cam, float ws) {
     float flr = clamp(-fn.y, 0.0, 1.0);
     vec3 grow = normalize(mix(fn, vec3(0.0, -1.0, 0.0), 0.6 * flr));
+    base -= grow * 2.5;   // (tucks the root slightly into the moss so it never floats on a rock bulge)
     float r1 = h.x * 0.5 + 0.5, r2 = h.y * 0.5 + 0.5, r3 = fract(h.z * 7.13 + 0.37);
     float height = uGrass.y * mix(45.0, 115.0, r1 * r1) * mix(0.55, 1.0, flr);
     float width = mix(4.5, 8.0, r2) * mix(2.2, 1.0, flr);
@@ -2198,19 +2403,14 @@ void rk_blade(vec3 b, vec3 base, vec3 fn, vec3 h, vec3 cam, float ws) {
     rk_blade_out(b, tip, N, 1.0);
     EndPrimitive();
 }
-// The extras program's geometry shader: its draws come after the room's own (drawn by the copy without a geometry
-// shader), each a pass of its own: uIce.x 1 the specks in the air, 2 the blades of grass and leaves (only the blades).
+// The grass program's geometry shader: drawn after opaque room draws when the level has grass-capable textures.
 #if RK_Q >= 2
 const float RK_GRASS_NEAR = 2500.0, RK_GRASS_FAR = 7000.0;
 #else
 const float RK_GRASS_NEAR = 1400.0, RK_GRASS_FAR = 3800.0;
 #endif
 void main() {
-    if (uIce.x > 0.5 && uIce.x < 1.5) {   // the specks' pass
-        rk_ice();
-        return;
-    }
-    if (uIce.x < 1.5 || uGrass.x <= 0.0) return;
+    if (uGrass.x <= 0.0) return;
     int layer = clamp(int(te_vLayer[0] + 0.5), 0, 255);
     int cls = clamp(int(uLayerCls[layer >> 2][layer & 3] + 0.5), 0, 7);
     float cw = uGrassCls[cls >> 2][cls & 3] * uGrass.x;
@@ -2233,7 +2433,7 @@ void main() {
     for (int cy = c0.y; cy <= c1.y; ++cy) {
         for (int cx = c0.x; cx <= c1.x; ++cx) {
             if ((cx & 1) + 2 * (cy & 1) != gl_InvocationID) continue;
-            if (made >= RK_BLADES || ++tried > 160) return;
+            if (made >= RK_BLADES || ++tried > 64) return;
             vec3 h = rk_hash(vec3(float(cx), float(cy), float(ax) * 257.0 + 11.0));
             float keep = h.z * 0.5 + 0.5;
             if (keep > cw * lod) continue;
@@ -2272,9 +2472,16 @@ struct Prog {
     GLint fog[30] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
                      -1, -1, -1, -1, -1, -1, -1};
     // the game's uniforms the froxel pass takes from this program: uViewMatrix[0..3], uProjMatrix, uShadowMatrix,
-    // uLightPos[0], uLightCol[0], sShadow
+    // uLightPos[0], uLightCol[0], sShadow (locations in q and in game program p, plus CPU-cached values)
     GLint cam[9] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
-    GLint ice = -1;            // uIce (the extras program: which pass)
+    GLint cam_p[9] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
+    float c_view[16] = {}, c_proj[16] = {}, c_shm[16] = {}, c_lpos[4] = {}, c_lcol[4] = {};
+    GLint c_shadow = -1;
+    unsigned c_mask = 0;
+    GLint ice = -1;            // uIce
+    GLint water_ip = -1, scene3 = -1;
+    GLint grass_slot = -1;     // uGrassSlot (zero-GS grass ring slot)
+    unsigned long long ip_frame = kNever;
     float fog_blend = -1.0f;   // what uFogN.w has: 0 the line's own way, 2 added light, 3 multiplied (-1 unknown)
     unsigned long long fog_frame = kNever, snow_frame = kNever;   // the frame its per-frame values are of
     float view_k = -1.0f;      // the uRock3 it has (the viewport's height goes into it)
@@ -2282,12 +2489,14 @@ struct Prog {
 struct Swap {
     bool checked = false;
     Prog m;   // the stand-in for the game's program (0: not one of the programs we change, or it failed)
-    Prog x;   // room copies: the extras program (grass, specks; the geometry shader), drawn after the room's own draw
+    Prog x;   // room copies: the grass blade draw program (instanced VS+FS when nogs_grass, else GS fallback)
+    Prog g;   // room copies: the zero-GS grass gather program (VS+TCS+dummy TES/FS, rasterizer discard)
     // still compiling on the driver's threads (the game's own program draws meanwhile): the programs, their shaders
-    // (vertex, tessellation control, evaluation, pixel, geometry, the evaluation for the geometry shader), and what the
-    // log line says once they are ready
-    GLuint pending = 0, pending_x = 0;
-    GLuint sh[6] = {};
+    GLuint pending = 0, pending_x = 0, pending_g = 0;
+    GLuint sh_q[4] = {}, sh_x[5] = {}, sh_g[4] = {};
+    bool cached_q = false, cached_x = false, cached_g = false;
+    bool nogs_grass = false;
+    uint8_t key_q[32] = {}, key_x[32] = {}, key_g[32] = {};
     size_t n_outs = 0, n_vs = 0, n_fs = 0;
     // a room copy (tessellated: it draws patches) or a cold-fog copy of any other program that draws the world (the
     // game's own stages, the fog put in; it stands in only where the fog is on)
@@ -2301,11 +2510,24 @@ std::unordered_map<GLuint, Swap> g_swaps;
 void samplers_tune();
 void frox_reset();
 bool frox_build();
+void speck_reset();
+bool speck_build();
 bool post_build();
-// ARB_parallel_shader_compile: the copies compile in the background instead of stopping the game for a second or two
-// each (at the start of a level, where the room programs are first used)
 bool g_parallel = false;
+bool g_bin_cache_ok = false;
+bool g_grass_nogs_ok = false;
+std::string g_gl_ver_str, g_gl_ren_str;
 constexpr GLenum GL_COMPLETION_STATUS_ARB = 0x91B1;
+constexpr GLenum GL_COMPUTE_SHADER_ = 0x91B9;
+constexpr GLenum GL_SHADER_STORAGE_BUFFER_ = 0x90D2;
+constexpr GLenum GL_DRAW_INDIRECT_BUFFER_ = 0x8F3F;
+constexpr GLenum GL_RASTERIZER_DISCARD_ = 0x8C89;
+constexpr GLenum GL_DYNAMIC_DRAW_ = 0x88E8;
+constexpr GLuint GL_COMMAND_BARRIER_BIT_ = 0x00000040u;
+constexpr GLuint GL_SHADER_STORAGE_BARRIER_BIT_ = 0x00002000u;
+constexpr GLenum GL_PROGRAM_BINARY_RETRIEVABLE_HINT_ = 0x8257;
+constexpr GLenum GL_PROGRAM_BINARY_LENGTH_ = 0x8741;
+constexpr GLenum GL_NUM_PROGRAM_BINARY_FORMATS_ = 0x87FE;
 GLuint g_game_prog = 0;    // what the game thinks is bound
 Swap* g_cur = nullptr;     // set while our copy stands in for it
 bool g_gl_ready = false, g_gl_failed = false;
@@ -2335,13 +2557,13 @@ void pick_auto_tier(const char* renderer) {
     auto has_s = [&](const char* s) { return r.find(s) != std::string::npos; };
     int t = Q_MEDIUM;
     const bool intel = has_s("intel"), amd = has_s("radeon") || has_s("amd"), nv = has_s("geforce") || has_s("nvidia");
-    // built-in graphics: the newer, stronger ones (Iris Xe, Arc in Core Ultra, Radeon 680M / 780M / 880M / 890M) Low,
-    // the older ones (UHD, HD, Vega) Lowest
-    const bool strong_igpu = has_s("iris") || has_s("arc(tm) graphics") || has_s("680m") || has_s("780m") ||
-                             has_s("880m") || has_s("890m") || has_s("8060s") || has_s("8050s");
-    if (intel) t = has_s("arc(tm) a") || has_s("arc(tm) b") || has_s("arc a") || has_s("arc b") ? Q_MEDIUM
-                 : strong_igpu ? Q_LOW : Q_LOWEST;
-    else if (amd) t = has_s(" rx ") || has_s("rx ") ? Q_HIGH : strong_igpu ? Q_LOW : Q_LOWEST;
+    const bool arc_dgpu_hi = has_s("arc(tm) a5") || has_s("arc(tm) a7") || has_s("arc(tm) b") ||
+                             has_s("arc a5") || has_s("arc a7") || has_s("arc b") || has_s("arc(tm) pro") || has_s("arc pro");
+    const bool arc_gpu = has_s("arc");   // Arc A3xx and Core Ultra built-in Arc Graphics / 130V / 140V / 140T
+    const bool amd_strong_igpu = has_s("780m") || has_s("880m") || has_s("890m") || has_s("8060s") || has_s("8050s");
+    const bool strong_igpu = has_s("iris") || has_s("680m") || amd_strong_igpu;
+    if (intel) t = arc_dgpu_hi ? Q_HIGH : arc_gpu ? Q_HIGH : strong_igpu ? Q_LOW : Q_LOWEST;
+    else if (amd) t = has_s(" rx ") || has_s("rx ") ? Q_HIGH : amd_strong_igpu ? Q_MEDIUM : strong_igpu ? Q_LOW : Q_LOWEST;
     else if (nv) t = has_s(" mx") ? Q_LOW : has_s("gtx") ? Q_MEDIUM : has_s("rtx") ? (has_s("laptop") ? Q_MEDIUM : Q_HIGH)
                                                                            : Q_MEDIUM;
     g_auto_tier = t;
@@ -2356,10 +2578,11 @@ void pick_auto_tier(const char* renderer) {
         std::wstring l = s;
         for (wchar_t& ch : l) ch = static_cast<wchar_t>(towlower(ch));
         const bool card = l.find(L"geforce") != std::wstring::npos || l.find(L"nvidia") != std::wstring::npos ||
-                          l.find(L" rx ") != std::wstring::npos || l.find(L"arc(tm) a") != std::wstring::npos;
+                          l.find(L" rx ") != std::wstring::npos || l.find(L"arc(tm) a") != std::wstring::npos ||
+                          l.find(L"arc(tm) b") != std::wstring::npos;
         if (card && other.find(s) == std::wstring::npos) other = s;
     }
-    const bool integrated = t <= Q_LOW && (intel || amd);
+    const bool integrated = ((intel && !arc_dgpu_hi && ! has_s("arc(tm) a3") && !has_s("arc a3")) || (amd && !has_s(" rx ") && !has_s("rx ")));
     wchar_t gpu[128];
     MultiByteToWideChar(CP_UTF8, 0, renderer, -1, gpu, 128);
     if (integrated && !other.empty()) {
@@ -2456,7 +2679,35 @@ bool gl_ready() {
         opt(g.BindVertexArray, "glBindVertexArray");
         opt(g.DrawArraysInstanced, "glDrawArraysInstanced");
         opt(g.FramebufferTexture, "glFramebufferTexture");
+        opt(g.DispatchCompute, "glDispatchCompute");
+        opt(g.BindImageTexture, "glBindImageTexture");
+        opt(g.MemoryBarrier, "glMemoryBarrier");
+        opt(g.GenBuffers, "glGenBuffers");
+        opt(g.DeleteBuffers, "glDeleteBuffers");
+        opt(g.BufferData, "glBufferData");
+        opt(g.BindBufferBase, "glBindBufferBase");
+        opt(g.DrawArraysIndirect, "glDrawArraysIndirect");
+        opt(g.GetProgramBinary, "glGetProgramBinary");
+        opt(g.ProgramBinary, "glProgramBinary");
+        opt(g.ProgramParameteri, "glProgramParameteri");
         g.Viewport = reinterpret_cast<decltype(g.Viewport)>(GetProcAddress(ogl, "glViewport"));
+    }
+    g_gl_ver_str = ver ? ver : "";
+    g_gl_ren_str = ren ? ren : "";
+    if (g.GetProgramBinary && g.ProgramBinary && g.ProgramParameteri) {
+        GLint nbin = 0;
+        g.GetIntegerv(GL_NUM_PROGRAM_BINARY_FORMATS_, &nbin);
+        while (g.GetError && g.GetError()) {}
+        g_bin_cache_ok = nbin > 0;
+    }
+    if (g.DispatchCompute && g.MemoryBarrier && g.GenBuffers && g.DeleteBuffers && g.BufferData && g.BindBufferBase &&
+        g.DrawArraysIndirect && g.GenVertexArrays && g.BindVertexArray) {
+        GLint vs_ssbo = 0, tes_ssbo = 0, cs_ssbo = 0;
+        g.GetIntegerv(0x90D6 /*GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS*/, &vs_ssbo);
+        g.GetIntegerv(0x90D9 /*GL_MAX_TESS_EVALUATION_SHADER_STORAGE_BLOCKS*/, &tes_ssbo);
+        g.GetIntegerv(0x90DB /*GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS*/, &cs_ssbo);
+        while (g.GetError && g.GetError()) {}
+        g_grass_nogs_ok = vs_ssbo >= 2 && tes_ssbo >= 2 && cs_ssbo >= 2;
     }
     pick_auto_tier(ren ? ren : "");
     {
@@ -2468,7 +2719,11 @@ bool gl_ready() {
             reinterpret_cast<void(RK_API*)(GLuint)>(t)(0xFFFFFFFFu);   // as many threads as the driver likes
             g_parallel = true;
         }
-        log("rock: shaders compile %s", g_parallel ? "in the background (parallel shader compile)" : "on the spot");
+        log("rock: shaders compile %s (binary cache %s, compute %s, zero-GS grass %s)",
+            g_parallel ? "in the background (parallel shader compile)" : "on the spot",
+            g_bin_cache_ok ? "on" : "off",
+            (g.DispatchCompute && g.BindImageTexture && g.MemoryBarrier) ? "on" : "off",
+            g_grass_nogs_ok ? "on" : "off");
     }
     g_gl_failed = false;
     g_gl_ready = true;
@@ -2543,6 +2798,147 @@ std::string with_tier(const std::string& src, int tier) {
 // the offline test's: a comment that makes the sources (all, or those of one stage) new to the driver's shader cache
 std::string g_src_salt;
 GLenum g_salt_only = 0;
+
+struct StageSrc { GLenum type; const std::string* src; };
+struct AttribSlot { GLint loc; std::string name; };
+
+std::vector<AttribSlot> prog_attribs(GLuint p) {
+    std::vector<AttribSlot> out;
+    GLint na = 0;
+    g.GetProgramiv(p, GL_ACTIVE_ATTRIBUTES, &na);
+    for (GLint i = 0; i < na; ++i) {
+        char name[128] = {};
+        GLint size = 0;
+        GLenum type = 0;
+        g.GetActiveAttrib(p, static_cast<GLuint>(i), sizeof name, nullptr, &size, &type, name);
+        GLint loc = g.GetAttribLocation(p, name);
+        if (loc >= 0 && strncmp(name, "gl_", 3) != 0) out.push_back({loc, name});
+    }
+    std::sort(out.begin(), out.end(), [](const AttribSlot& a, const AttribSlot& b) { return a.name < b.name; });
+    return out;
+}
+
+void bind_attribs(GLuint q, const std::vector<AttribSlot>& att) {
+    for (const auto& a : att) g.BindAttribLocation(q, static_cast<GLuint>(a.loc), a.name.c_str());
+}
+
+void prog_cache_key(const StageSrc* stages, size_t nstages, const std::vector<AttribSlot>* att, uint8_t key[32]) {
+    Sha256 h;
+    static const char kTag[] = "TRR-RKB1";
+    h.update(kTag, sizeof kTag);
+    h.update(g_gl_ver_str.data(), g_gl_ver_str.size() + 1);
+    h.update(g_gl_ren_str.data(), g_gl_ren_str.size() + 1);
+    for (size_t i = 0; i < nstages; ++i) {
+        const uint32_t tp = static_cast<uint32_t>(stages[i].type);
+        const uint32_t ln = static_cast<uint32_t>(stages[i].src->size());
+        h.update(&tp, sizeof tp);
+        h.update(&ln, sizeof ln);
+        if (ln) h.update(stages[i].src->data(), ln);
+    }
+    if (att) {
+        const uint32_t na = static_cast<uint32_t>(att->size());
+        h.update(&na, sizeof na);
+        for (const auto& a : *att) {
+            const int32_t lc = static_cast<int32_t>(a.loc);
+            h.update(&lc, sizeof lc);
+            h.update(a.name.data(), a.name.size() + 1);
+        }
+    }
+    h.finish(key);
+}
+
+const std::wstring& prog_cache_dir() {
+    static std::wstring dir;
+    static bool init_done = false;
+    if (!init_done) {
+        init_done = true;
+        std::wstring d1 = std::wstring(module_dir()) + L"\\trr_shaders";
+        CreateDirectoryW(d1.c_str(), nullptr);
+        std::wstring probe = d1 + L"\\_w.tmp";
+        FILE* f = nullptr;
+        if (_wfopen_s(&f, probe.c_str(), L"wb") == 0 && f) {
+            fclose(f);
+            DeleteFileW(probe.c_str());
+            dir = d1;
+        } else {
+            wchar_t app[MAX_PATH] = {};
+            DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", app, MAX_PATH);
+            if (n > 0 && n < MAX_PATH) {
+                std::wstring d2 = std::wstring(app) + L"\\TRR";
+                CreateDirectoryW(d2.c_str(), nullptr);
+                d2 += L"\\shaders";
+                CreateDirectoryW(d2.c_str(), nullptr);
+                dir = d2;
+            }
+        }
+    }
+    return dir;
+}
+
+std::wstring prog_cache_path(const uint8_t key[32]) {
+    const std::wstring& d = prog_cache_dir();
+    if (d.empty()) return {};
+    wchar_t hex[65];
+    static const wchar_t kHex[] = L"0123456789abcdef";
+    for (int i = 0; i < 32; ++i) {
+        hex[i * 2] = kHex[key[i] >> 4];
+        hex[i * 2 + 1] = kHex[key[i] & 15];
+    }
+    hex[64] = 0;
+    return d + L"\\" + hex + L".bin";
+}
+
+GLuint prog_cache_load(const uint8_t key[32]) {
+    if (!g_bin_cache_ok || !g_src_salt.empty()) return 0;
+    const std::wstring path = prog_cache_path(key);
+    if (path.empty()) return 0;
+    FILE* f = nullptr;
+    if (_wfopen_s(&f, path.c_str(), L"rb") != 0 || !f) return 0;
+    fseek(f, 0, SEEK_END);
+    const long sz = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (sz <= 12 || sz > (32 << 20)) { fclose(f); return 0; }
+    uint32_t hdr[3] = {};
+    if (fread(hdr, 1, 12, f) != 12 || hdr[0] != 0x31424B52u || hdr[2] == 0 || static_cast<long>(12 + hdr[2]) != sz) {
+        fclose(f);
+        return 0;
+    }
+    std::vector<uint8_t> bin(hdr[2]);
+    if (fread(bin.data(), 1, bin.size(), f) != bin.size()) { fclose(f); return 0; }
+    fclose(f);
+    while (g.GetError && g.GetError()) {}
+    GLuint q = g.CreateProgram();
+    g.ProgramBinary(q, static_cast<GLenum>(hdr[1]), bin.data(), static_cast<GLsizei>(bin.size()));
+    while (g.GetError && g.GetError()) {}
+    GLint ok = 0;
+    g.GetProgramiv(q, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        g.DeleteProgram(q);
+        return 0;
+    }
+    return q;
+}
+
+void prog_cache_save(const uint8_t key[32], GLuint q) {
+    if (!g_bin_cache_ok || !g_src_salt.empty() || !q) return;
+    GLint len = 0;
+    g.GetProgramiv(q, GL_PROGRAM_BINARY_LENGTH_, &len);
+    if (len <= 0 || len > (32 << 20)) return;
+    std::vector<uint8_t> bin(static_cast<size_t>(len));
+    GLsizei got = 0;
+    GLenum fmt = 0;
+    while (g.GetError && g.GetError()) {}
+    g.GetProgramBinary(q, len, &got, &fmt, bin.data());
+    if ((g.GetError && g.GetError()) || got <= 0 || static_cast<size_t>(got) > bin.size()) return;
+    const std::wstring path = prog_cache_path(key);
+    if (path.empty()) return;
+    FILE* f = nullptr;
+    if (_wfopen_s(&f, path.c_str(), L"wb") != 0 || !f) return;
+    const uint32_t hdr[3] = {0x31424B52u, static_cast<uint32_t>(fmt), static_cast<uint32_t>(got)};
+    fwrite(hdr, 1, 12, f);
+    fwrite(bin.data(), 1, static_cast<size_t>(got), f);
+    fclose(f);
+}
 
 GLuint compile(GLenum type, const std::string& src0, const char* what, GLuint game_prog) {
     GLuint s = g.CreateShader(type);
@@ -2669,101 +3065,147 @@ bool build(GLuint p, Swap& s) {
     for (const auto& o : outs) v2 += "#define " + o.name + " vs_" + o.name + "\n";
     v2 += without_version(vs);
 
-    // tessellation control: copy through, edge levels from the undisplaced edge (same for both faces of an edge), so
-    // many pixels long on the screen. A patch that lies wholly outside the view, even moved every way by as much as the
-    // shape (and the snow) can move a point (uRock4.x), is dropped (level 0): rooms are drawn whole, behind the camera
-    // too. The extras program's passes (uIce.x): 1 the specks, only floors within 2600 units of the eye, in pieces of
-    // 160 units or more; 2 the grass, only faces whose texture can grow it, near enough, tessellated as the room's own
-    // draw was (the blades stand on the same surface).
+    // tessellation control: copy through, edge levels from the undisplaced edge (same for both faces of an edge, sorted
+    // lexicographically so shared edges are 100% bit-identical in both windings), so many pixels long on the screen.
+    // Flat architectural faces (masonry, carvings, tiles, metal, water) where all lattice corners have zero shape weight,
+    // no flesh pulse and no nearby snow/sand stay at tessellation level 1.0 instead of subdividing into thousands of
+    // micro-triangles. Patches wholly outside the view (with margin uRock4.x) are dropped (level 0).
     const bool layer = has(outs, "vLayer");
     const int tier = tier_now();
+    const std::string clip_helpers =
+        "vec4 rk_clip(vec3 p) {\n"
+        "    return uProjMatrix * vec4(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p), dot(uViewMatrix[2].xyz, p), 1.0);\n}\n"
+        "bool rk_outside(float m) {\n"
+        "    vec4 a = rk_clip(vs_vPos[0]), b = rk_clip(vs_vPos[1]), c = rk_clip(vs_vPos[2]);\n"
+        "    mat4 P = uProjMatrix;\n"
+        "    float aw = abs(P[0][3]) + abs(P[1][3]) + abs(P[2][3]);\n"
+        "    float mx = m * (abs(P[0][0]) + abs(P[1][0]) + abs(P[2][0]) + aw);\n"
+        "    float my = m * (abs(P[0][1]) + abs(P[1][1]) + abs(P[2][1]) + aw);\n"
+        "    float mz = m * (abs(P[0][2]) + abs(P[1][2]) + abs(P[2][2]) + aw);\n"
+        "    if (max(a.x + a.w, max(b.x + b.w, c.x + c.w)) < -mx) return true;\n"
+        "    if (min(a.x - a.w, min(b.x - b.w, c.x - c.w)) > mx) return true;\n"
+        "    if (max(a.y + a.w, max(b.y + b.w, c.y + c.w)) < -my) return true;\n"
+        "    if (min(a.y - a.w, min(b.y - b.w, c.y - c.w)) > my) return true;\n"
+        "    return max(a.z + a.w, max(b.z + b.w, c.z + c.w)) < -mz;\n}\n";
     std::string tc = "#version 400 core\n" + rk_defs(tier) +
-                     "layout(vertices = 3) out;\nuniform vec4 uRock3;\nuniform vec4 uRock4;\nuniform vec4 uIce;\n"
-                     "uniform mat4 uProjMatrix;\nuniform vec4 uViewMatrix[4];\n";
-    if (layer)
-        tc += "#define RK_LAYER 1\nuniform vec4 uLayerCls[64];\nuniform vec4 uGrassCls[2];\nuniform vec4 uGrass;\n"
-              "uniform vec4 uLayerGrass[64];   // per layer: 1 its texture has green parts\n";
+                     "layout(vertices = 3) out;\nuniform vec4 uRock;\nuniform vec4 uRock3;\nuniform vec4 uRock4;\n"
+                     "uniform vec4 uSnow4;\nuniform sampler3D uSnowLat;\nuniform vec4 uFlesh;\nuniform sampler3D uFleshLat;\n"
+                     "uniform mat4 uProjMatrix;\nuniform vec4 uViewMatrix[4];\n" + kLattice;
     for (const auto& o : outs) tc += "in " + o.type + " vs_" + o.name + "[];\nout " + o.type + " tc_" + o.name + "[];\n";
     tc += "float rk_level(vec3 a, vec3 b) {\n"
           "    float seg = max(uRock3.x, length((a + b) * 0.5) * uRock3.y / max(abs(uProjMatrix[1][1]), 0.05));\n"
           "    return clamp(distance(a, b) / seg, 1.0, uRock3.z);\n}\n"
-          "float rk_ice_level(vec3 a, vec3 b) {\n"
-          "    return clamp(distance(a, b) / max(160.0, length((a + b) * 0.5) * 0.06), 1.0, 16.0);\n}\n"
-          "vec4 rk_clip(vec3 p) {\n"
-          "    return uProjMatrix * vec4(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p), dot(uViewMatrix[2].xyz, p), 1.0);\n}\n"
-          "// wholly outside one side of the view (or behind the eye), with m units to spare every way\n"
-          "bool rk_outside(float m) {\n"
-          "    vec4 a = rk_clip(vs_vPos[0]), b = rk_clip(vs_vPos[1]), c = rk_clip(vs_vPos[2]);\n"
-          "    mat4 P = uProjMatrix;\n"
-          "    float aw = abs(P[0][3]) + abs(P[1][3]) + abs(P[2][3]);\n"
-          "    float mx = m * (abs(P[0][0]) + abs(P[1][0]) + abs(P[2][0]) + aw);\n"
-          "    float my = m * (abs(P[0][1]) + abs(P[1][1]) + abs(P[2][1]) + aw);\n"
-          "    float mz = m * (abs(P[0][2]) + abs(P[1][2]) + abs(P[2][2]) + aw);\n"
-          "    if (max(a.x + a.w, max(b.x + b.w, c.x + c.w)) < -mx) return true;\n"
-          "    if (min(a.x - a.w, min(b.x - b.w, c.x - c.w)) > mx) return true;\n"
-          "    if (max(a.y + a.w, max(b.y + b.w, c.y + c.w)) < -my) return true;\n"
-          "    if (min(a.y - a.w, min(b.y - b.w, c.y - c.w)) > my) return true;\n"
-          "    return max(a.z + a.w, max(b.z + b.w, c.z + c.w)) < -mz;\n}\n"
+          "bool rk_point_flat(vec3 w) {\n"
+          "    if (uLatO.w < 0.5) return true;\n"
+          "    if (uRock.w > 0.5 && rk_field(w).w > 0.001) return false;\n"
+          "    if (uFlesh.x > 0.0) {\n"
+          "        vec3 fsz = vec3(textureSize(uFleshLat, 0));\n"
+          "        vec3 fc = (w - uLatO.xyz) / vec3(1024.0, 256.0, 1024.0);\n"
+          "        if (all(greaterThanEqual(fc, vec3(-0.5))) && all(lessThanEqual(fc, fsz - 0.5)))\n"
+          "            if (textureLod(uFleshLat, (fc + 0.5) / fsz, 0.0).r >= 0.005) return false;\n"
+          "    }\n"
+          "    if (uRock.w > 0.5 && uSnow4.w >= 0.5) {\n"
+          "        ivec3 ssz = textureSize(uSnowLat, 0);\n"
+          "        vec3 g = (w - uLatO.xyz) / vec3(1024.0, 256.0, 1024.0);\n"
+          "        ivec2 c0 = ivec2(floor(g.xz));\n"
+          "        int j0 = int(floor(g.y)) - 1;\n"
+          "        if (c0.x < ssz.x && c0.y < ssz.z && c0.x + 1 >= 0 && c0.y + 1 >= 0 && j0 < ssz.y && j0 + 3 >= 0) {\n"
+          "            vec3 invSz = 1.0 / vec3(ssz);\n"
+          "            vec2 tc_xz = (clamp(vec2(c0) + 0.5, vec2(0.0), vec2(ssz.xz) - 1.0) + 0.5) * invSz.xz;\n"
+          "            float jy0 = (clamp(float(j0) + 0.5, 0.0, float(ssz.y) - 1.0) + 0.5) * invSz.y;\n"
+          "            float jy1 = (clamp(float(j0) + 2.5, 0.0, float(ssz.y) - 1.0) + 0.5) * invSz.y;\n"
+          "            vec2 s0 = textureLod(uSnowLat, vec3(tc_xz.x, jy0, tc_xz.y), 0.0).rg;\n"
+          "            vec2 s1 = textureLod(uSnowLat, vec3(tc_xz.x, jy1, tc_xz.y), 0.0).rg;\n"
+          "            if ((s0.x + s0.y + s1.x + s1.y) >= 0.01) return false;\n"
+          "        }\n"
+          "    }\n"
+          "    return true;\n}\n"
+          "float rk_edge_level(vec3 pa, vec3 pb, vec3 wa, vec3 wb) {\n"
+          "    if (wa.x > wb.x || (wa.x == wb.x && (wa.y > wb.y || (wa.y == wb.y && wa.z > wb.z)))) {\n"
+          "        vec3 tw = wa; wa = wb; wb = tw;\n"
+          "        vec3 tp = pa; pa = pb; pb = tp;\n"
+          "    }\n"
+          "    vec3 d = abs(wb - wa);\n"
+          "    int n = clamp(int(ceil(max(d.y * (1.0 / 128.0), max(d.x, d.z) * (1.0 / 512.0)))), 1, 16);\n"
+          "    bool flat_e = true;\n"
+          "    for (int i = 0; i <= n; ++i) {\n"
+          "        if (!rk_point_flat(mix(wa, wb, float(i) / float(n)))) { flat_e = false; break; }\n"
+          "    }\n"
+          "    return flat_e ? 1.0 : rk_level(pa, pb);\n}\n" +
+          clip_helpers +
           "void main() {\n";
     for (const auto& o : outs) tc += "    tc_" + o.name + "[gl_InvocationID] = vs_" + o.name + "[gl_InvocationID];\n";
     tc += "    gl_out[gl_InvocationID].gl_Position = gl_in[gl_InvocationID].gl_Position;\n"
           "    if (gl_InvocationID == 0) {\n"
-          "        float o0 = rk_level(vs_vPos[1], vs_vPos[2]);\n"
-          "        float o1 = rk_level(vs_vPos[2], vs_vPos[0]);\n"
-          "        float o2 = rk_level(vs_vPos[0], vs_vPos[1]);\n"
-          "        float near = min(length(vs_vPos[0]), min(length(vs_vPos[1]), length(vs_vPos[2])));\n"
-          "        if (uIce.x > 0.5 && uIce.x < 1.5) {\n"
-          "            bool flr = vs_vNormal[0].y + vs_vNormal[1].y + vs_vNormal[2].y < -1.8;   // (y is down)\n"
-          "            o0 = flr && near < 2600.0 ? rk_ice_level(vs_vPos[1], vs_vPos[2]) : 0.0;\n"
-          "            o1 = flr && near < 2600.0 ? rk_ice_level(vs_vPos[2], vs_vPos[0]) : 0.0;\n"
-          "            o2 = flr && near < 2600.0 ? rk_ice_level(vs_vPos[0], vs_vPos[1]) : 0.0;\n"
+          "        if (rk_outside(uRock4.x)) {\n"
+          "            gl_TessLevelOuter[0] = 0.0; gl_TessLevelOuter[1] = 0.0; gl_TessLevelOuter[2] = 0.0;\n"
+          "            gl_TessLevelInner[0] = 0.0;\n"
           "        } else {\n"
-          "            float m = uRock4.x;\n"
-          "            bool keep = true;\n"
-          "            if (uIce.x > 1.5) {\n"
-          "                m += 260.0;   // (a blade reaches out that far)\n"
-          "#ifdef RK_LAYER\n"
-          "                int layer = clamp(int(vs_vLayer[0] + 0.5), 0, 255);\n"
-          "                int cls = clamp(int(uLayerCls[layer >> 2][layer & 3] + 0.5), 0, 7);\n"
-          "                float edge = max(distance(vs_vPos[0], vs_vPos[1]), max(distance(vs_vPos[1], vs_vPos[2]), distance(vs_vPos[2], vs_vPos[0])));\n"
-          "                keep = uGrass.x > 0.0 && uGrassCls[cls >> 2][cls & 3] > 0.0 && uLayerGrass[layer >> 2][layer & 3] > 0.5\n"
-          "                    && near - edge < (RK_Q >= 2 ? 7000.0 : 3800.0);\n"
-          "#else\n"
-          "                keep = false;\n"
-          "#endif\n"
-          "            }\n"
-          "            if (!keep || rk_outside(m)) { o0 = 0.0; o1 = 0.0; o2 = 0.0; }\n"
           "#if (RK_CUT & 8) != 0\n"
-          "            o0 = min(o0, 1.0); o1 = min(o1, 1.0); o2 = min(o2, 1.0);\n"
+          "            gl_TessLevelOuter[0] = 1.0; gl_TessLevelOuter[1] = 1.0; gl_TessLevelOuter[2] = 1.0;\n"
+          "            gl_TessLevelInner[0] = 1.0;\n"
+          "#else\n"
+          "            float o0 = rk_edge_level(vs_vPos[1], vs_vPos[2], vs_vWorldPos[1], vs_vWorldPos[2]);\n"
+          "            float o1 = rk_edge_level(vs_vPos[2], vs_vPos[0], vs_vWorldPos[2], vs_vWorldPos[0]);\n"
+          "            float o2 = rk_edge_level(vs_vPos[0], vs_vPos[1], vs_vWorldPos[0], vs_vWorldPos[1]);\n"
+          "            float inn = max(o0, max(o1, o2));\n"
+          "            if (inn <= 1.0 && !rk_point_flat((vs_vWorldPos[0] + vs_vWorldPos[1] + vs_vWorldPos[2]) * (1.0 / 3.0)))\n"
+          "                inn = max(rk_level(vs_vPos[1], vs_vPos[2]), max(rk_level(vs_vPos[2], vs_vPos[0]), rk_level(vs_vPos[0], vs_vPos[1])));\n"
+          "            gl_TessLevelOuter[0] = o0; gl_TessLevelOuter[1] = o1; gl_TessLevelOuter[2] = o2;\n"
+          "            gl_TessLevelInner[0] = inn;\n"
           "#endif\n"
-          "        }\n"
-          "        gl_TessLevelOuter[0] = o0;\n        gl_TessLevelOuter[1] = o1;\n        gl_TessLevelOuter[2] = o2;\n"
-          "        gl_TessLevelInner[0] = max(o0, max(o1, o2));\n    }\n}\n";
+          "        }\n    }\n}\n";
 
-    // what the tessellation evaluation adds for the pixel shader (and the geometry shader passes on)
+    // what the tessellation evaluation adds for the room pixel shader
     std::vector<Var> extra = {{"vec3", "vFaceN"}, {"vec4", "vRock"}, {"vec3", "vUndisp"}, {"vec3", "vAvgN"},
                               {"vec4", "vSnowW"}};
     if (tier <= Q_LOW) extra.push_back({"vec3", "vShapeN"});   // (Low, Lowest: the shape's normal per point)
     auto comps = [](const std::string& t) { return t == "vec4" ? 4 : t == "vec3" ? 3 : t == "vec2" ? 2 : 1; };
-    int per_vertex = 4;   // gl_Position
+    int per_vertex = 5;   // gl_Position (4) + vBladeV (1)
     for (const auto& o : outs) per_vertex += comps(o.type);
-    for (const auto& o : extra) per_vertex += comps(o.type);
     const int max_vertices = g_gs_components / per_vertex < g_gs_vertices ? g_gs_components / per_vertex : g_gs_vertices;
-    const int blades = max_vertices / 5;
-    // the extras program: blades are shaded by the injected pixel code; not at all on the lowest tier
-    const bool want_gs = blades >= 1 && fs_rock && kTier[tier].extras;
+    int blades = max_vertices / 5;
+    if (blades > 8) blades = 8;
+    const bool want_grass = fs_rock && layer && has(outs, "vTexCoord") && kTier[tier].extras;
+    // Check whether outs can pack into 6 x vec4 (24 floats) for the zero-GS SSBO + glDrawArraysIndirect grass path.
+    auto out_info = [](const std::string& t, int& nc, char& kind) -> bool {
+        if (t == "float") { nc = 1; kind = 'f'; return true; }
+        if (t == "vec2")  { nc = 2; kind = 'f'; return true; }
+        if (t == "vec3")  { nc = 3; kind = 'f'; return true; }
+        if (t == "vec4")  { nc = 4; kind = 'f'; return true; }
+        if (t == "int")   { nc = 1; kind = 'i'; return true; }
+        if (t == "ivec2") { nc = 2; kind = 'i'; return true; }
+        if (t == "ivec3") { nc = 3; kind = 'i'; return true; }
+        if (t == "ivec4") { nc = 4; kind = 'i'; return true; }
+        if (t == "uint")  { nc = 1; kind = 'u'; return true; }
+        if (t == "uvec2") { nc = 2; kind = 'u'; return true; }
+        if (t == "uvec3") { nc = 3; kind = 'u'; return true; }
+        if (t == "uvec4") { nc = 4; kind = 'u'; return true; }
+        return false;
+    };
+    int blade_floats = 12;   // wp.xyz (3), n.xyz (3), h.xyz (3), snow_tn*ws_scale (3)
+    bool pack_ok = true;
+    for (const auto& o : outs) {
+        if (o.name == "vPos" || o.name == "vWorldPos" || o.name == "vFog" || o.name == "vNormal") continue;
+        int nc = 0; char kind = 0;
+        if (!out_info(o.type, nc, kind)) { pack_ok = false; break; }
+        blade_floats += nc;
+    }
+    const bool use_nogs = want_grass && g_grass_nogs_ok && pack_ok && blade_floats <= 24;
+    const bool want_gs = want_grass && !use_nogs && blades >= 1;
 
     // tessellation evaluation: interpolate, displace along the corners' shared normal, project
     auto make_te = [&](bool gs) {
         std::string te = "#version 400 core\n" + rk_defs(tier) +
                          "layout(triangles, fractional_odd_spacing, " + (g_set.cw ? "cw" : "ccw") + ") in;\n";
-        if (gs) {   // its outputs go to the geometry shader, which hands the game's names on
+        if (gs) {   // its outputs go to the grass geometry shader (slimmed: only game outs + te_vFaceN)
             for (const auto& o : outs) te += "#define " + o.name + " te_" + o.name + "\n";
             for (const auto& o : extra) te += "#define " + o.name + " te_" + o.name + "\n";
         }
-        te += "uniform mat4 uProjMatrix;\nuniform vec4 uViewMatrix[4];\nuniform vec4 uRock3;\nuniform vec4 uIce;\n";
+        te += "uniform mat4 uProjMatrix;\nuniform vec4 uViewMatrix[4];\nuniform vec4 uRock3;\n";
         for (const auto& o : outs) te += "in " + o.type + " tc_" + o.name + "[];\nout " + o.type + " " + o.name + ";\n";
-        for (const auto& o : extra) te += "out " + o.type + " " + o.name + ";\n";
+        if (gs) te += "out vec3 te_vFaceN;\n";
+        else for (const auto& o : extra) te += "out " + o.type + " " + o.name + ";\n";
         te += kNoise;
         te += kHeight;
         te += kLattice;
@@ -2771,6 +3213,7 @@ bool build(GLuint p, Swap& s) {
         te += kSnowMap;
         te += kSnowLat;
         te += "void main() {\n    vec3 b = gl_TessCoord;\n";
+        if (gs) te += "    vec4 te_vRock, te_vSnowW; vec3 te_vUndisp, te_vAvgN, te_vShapeN;\n";
         for (const auto& o : outs) {
             if (o.name == "vPos" || o.name == "vWorldPos" || o.name == "vFog" || o.name == "vNormal") continue;
             bool integer = o.type[0] == 'i' || o.type[0] == 'u';
@@ -2781,18 +3224,342 @@ bool build(GLuint p, Swap& s) {
         return te;
     };
 
-    // geometry shader (the extras program only): blades of grass / leaves, or the specks in the air
-    std::string gsrc;
-    if (want_gs) {
+    // dedicated grass pipeline: zero-GS SSBO gather + indirect instanced 5-vertex strip VS on GL 4.3+ (eliminates Intel
+    // Arc's Geometry Shader EmitVertex serialization bottleneck), with automatic fallback to the slimmed GS pipeline.
+    std::string v2_g, tc_gather, te_dummy, fs_dummy, vs_blade, tc_g, te_g, gsrc, fg;
+    if (use_nogs || want_gs) {
+        fg = std::string(use_nogs ? "#version 430 core\n" : "#version 400 core\n") + rk_defs(tier) + without_version(fs);
+        const size_t gl_at = fg.find(anchor_l);
+        if (gl_at != std::string::npos) {
+            fg.insert(gl_at,
+                      "d.xyz *= mix(0.28, 1.15, clamp(vBladeV, 0.0, 1.0)); d.w = 1.0;\n"
+                      "    if (uRock3.w > 0.5) d.xyz = uRock3.w > 1.5 ? vec3(0.22, 0.62, 0.18) : vec3(0.42);\n    ");
+        }
+        fg.insert(fg.find("out vec4 fragColor;"), "in float vBladeV;\nuniform vec4 uRock3;\n");
+        if (inject_uw(fg)) fg.insert(fg.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
+        inject_fog(fg, nullptr);
+    }
+    if (use_nogs) {
+        const int n_vec4 = (blade_floats + 3) / 4;
+        std::string pack_code, unpack_code;
+        int fi = 12;
+        static const char* const kSwz[4] = {".x", ".y", ".z", ".w"};
+        for (const auto& o : outs) {
+            if (o.name == "vPos" || o.name == "vWorldPos" || o.name == "vFog" || o.name == "vNormal") continue;
+            int nc = 0; char kind = 0;
+            out_info(o.type, nc, kind);
+            if (kind == 'f') {
+                if (nc == 1) {
+                    if (o.name == "vLayer") pack_code += "        bf[" + std::to_string(fi) + "] = tc_vLayer[0];\n";
+                    else pack_code += "        bf[" + std::to_string(fi) + "] = b.x * tc_" + o.name + "[0] + b.y * tc_" + o.name + "[1] + b.z * tc_" + o.name + "[2];\n";
+                    unpack_code += "    " + o.name + " = bf[" + std::to_string(fi) + "];\n";
+                } else {
+                    pack_code += "        {\n            " + o.type + " rk_t = b.x * tc_" + o.name + "[0] + b.y * tc_" + o.name + "[1] + b.z * tc_" + o.name + "[2];\n";
+                    unpack_code += "    " + o.name + " = " + o.type + "(";
+                    for (int c = 0; c < nc; ++c) {
+                        pack_code += "            bf[" + std::to_string(fi + c) + "] = rk_t" + kSwz[c] + ";\n";
+                        unpack_code += (c ? ", " : "") + std::string("bf[") + std::to_string(fi + c) + "]";
+                    }
+                    pack_code += "        }\n";
+                    unpack_code += ");\n";
+                }
+            } else {
+                const char* to_f = kind == 'i' ? "intBitsToFloat(" : "uintBitsToFloat(";
+                const char* fr_f = kind == 'i' ? "floatBitsToInt(" : "floatBitsToUint(";
+                if (nc == 1) {
+                    pack_code += "        bf[" + std::to_string(fi) + "] = " + to_f + "tc_" + o.name + "[0]);\n";
+                    unpack_code += "    " + o.name + " = " + fr_f + "bf[" + std::to_string(fi) + "]);\n";
+                } else {
+                    unpack_code += "    " + o.name + " = " + o.type + "(";
+                    for (int c = 0; c < nc; ++c) {
+                        pack_code += "        bf[" + std::to_string(fi + c) + "] = " + to_f + "tc_" + o.name + "[0]" + kSwz[c] + ");\n";
+                        unpack_code += (c ? ", " : "") + std::string(fr_f) + "bf[" + std::to_string(fi + c) + "])";
+                    }
+                    unpack_code += ");\n";
+                }
+            }
+            fi += nc;
+        }
+        for (int r = blade_floats; r < n_vec4 * 4; ++r)
+            pack_code += "        bf[" + std::to_string(r) + "] = 0.0;\n";
+        std::string store_vec4, load_vec4;
+        for (int k = 0; k < n_vec4; ++k) {
+            const std::string ks = std::to_string(k);
+            store_vec4 += "        rk_b4[ofs + " + ks + "u] = vec4(bf[" + std::to_string(k * 4) + "], bf[" +
+                          std::to_string(k * 4 + 1) + "], bf[" + std::to_string(k * 4 + 2) + "], bf[" +
+                          std::to_string(k * 4 + 3) + "]);\n";
+            load_vec4 += "    { vec4 rv = rk_b4[ofs + " + ks + "u]; bf[" + std::to_string(k * 4) + "] = rv.x; bf[" +
+                         std::to_string(k * 4 + 1) + "] = rv.y; bf[" + std::to_string(k * 4 + 2) + "] = rv.z; bf[" +
+                         std::to_string(k * 4 + 3) + "] = rv.w; }\n";
+        }
+
+        v2_g = "#version 430 core\n" + v2.substr(strlen("#version 400 core\n"));
+        fs_dummy = "#version 430 core\nout vec4 fragColor;\nvoid main() { fragColor = vec4(0.0); }\n";
+
+        tc_gather = "#version 430 core\n" + rk_defs(tier) +
+                    "layout(vertices = 3) out;\n"
+                    "uniform mat4 uProjMatrix;\nuniform vec4 uViewMatrix[4];\n"
+                    "uniform vec4 uRock4;\n"
+                    "uniform vec4 uLayerCls[64];\nuniform vec4 uLayerGrass[64];\n"
+                    "uniform vec4 uGrass;\nuniform vec4 uGrassCls[2];\n"
+                    "patch out vec4 pGrassInfo;\n"
+                    "patch out vec3 pStw;\n"
+                    "patch out vec3 pFnAvg;\n";
+        for (const auto& o : outs)
+            tc_gather += "in " + o.type + " vs_" + o.name + "[];\nout " + o.type + " tc_" + o.name + "[];\n";
+        tc_gather += clip_helpers;
+        tc_gather +=
+            "vec2 rk_plane(vec3 w, int ax) { return ax == 1 ? w.xz : (ax == 0 ? w.zy : w.xy); }\n"
+            "#if RK_Q >= 2\n"
+            "const float RK_GRASS_FAR = 7000.0;\n"
+            "#else\n"
+            "const float RK_GRASS_FAR = 3800.0;\n"
+            "#endif\n"
+            "void main() {\n";
+        for (const auto& o : outs) tc_gather += "    tc_" + o.name + "[gl_InvocationID] = vs_" + o.name + "[gl_InvocationID];\n";
+        tc_gather +=
+            "    gl_out[gl_InvocationID].gl_Position = gl_in[gl_InvocationID].gl_Position;\n"
+            "    if (gl_InvocationID == 0) {\n"
+            "        gl_TessLevelOuter[0] = 0.0; gl_TessLevelOuter[1] = 0.0; gl_TessLevelOuter[2] = 0.0;\n"
+            "        gl_TessLevelInner[0] = 0.0;\n"
+            "        if (uGrass.x <= 0.0) return;\n"
+            "        int layer = clamp(int(vs_vLayer[0] + 0.5), 0, 255);\n"
+            "        if (uLayerGrass[layer >> 2][layer & 3] <= 0.5) return;\n"
+            "        int cls = clamp(int(uLayerCls[layer >> 2][layer & 3] + 0.5), 0, 7);\n"
+            "        float cw = uGrassCls[cls >> 2][cls & 3] * uGrass.x;\n"
+            "        if (cw <= 0.0) return;\n"
+            "        float near_d = min(length(vs_vPos[0]), min(length(vs_vPos[1]), length(vs_vPos[2])));\n"
+            "        float max_e = max(distance(vs_vPos[0], vs_vPos[1]), max(distance(vs_vPos[1], vs_vPos[2]), distance(vs_vPos[2], vs_vPos[0])));\n"
+            "        if (near_d - max_e >= RK_GRASS_FAR || rk_outside(uRock4.x + 260.0)) return;\n"
+            "        vec3 w0 = vs_vWorldPos[0], w1 = vs_vWorldPos[1], w2 = vs_vWorldPos[2];\n"
+            "        vec3 tn_raw = cross(w1 - w0, w2 - w0);\n"
+            "        float tl = length(tn_raw);\n"
+            "        if (tl < 1e-3) return;\n"
+            "        vec3 tn = tn_raw / tl;\n"
+            "        vec3 nsum = vs_vNormal[0] + vs_vNormal[1] + vs_vNormal[2];\n"
+            "        float nl = length(nsum);\n"
+            "        vec3 fn_avg = nl > 1e-3 ? nsum / nl : tn;\n"
+            "        vec3 snow_tn = dot(tn, fn_avg) < 0.0 ? -tn : tn;\n"
+            "        float ws = dot(tn_raw, fn_avg) < 0.0 ? -1.0 : 1.0;\n"
+            "        vec3 an_ax = abs(fn_avg);\n"
+            "        int ax = an_ax.y >= max(an_ax.x, an_ax.z) ? 1 : (an_ax.x >= an_ax.z ? 0 : 2);\n"
+            "        vec2 a0 = rk_plane(w0, ax), a1 = rk_plane(w1, ax), a2 = rk_plane(w2, ax);\n"
+            "        float det = (a1.x - a0.x) * (a2.y - a0.y) - (a2.x - a0.x) * (a1.y - a0.y);\n"
+            "        if (abs(det) < 1e-3) return;\n"
+            "        float cells = 0.5 * abs(det) * (1.0 / 144.0);\n"
+            "        int L = clamp(int(ceil(sqrt(cells * (4.0 / 3.0)))), 1, 64);\n"
+            "        int hm = (L & 1) != 0 ? ((L + 1) >> 1) : (L >> 1);\n"
+            "        int K = (L & 1) != 0 ? (3 * hm * hm) : (3 * hm * (hm + 1) + 1);\n"
+            "        int reps = clamp(int(ceil(cells / float(K))), 1, 16);\n"
+            "        float cw_eff = cw * min(cells / float(K * reps), 1.0);\n"
+            "        pGrassInfo = vec4(float(L), float(reps), cw_eff, 0.0);\n"
+            "        pStw = snow_tn * (ws < 0.0 ? 2.0 : 1.0);\n"
+            "        pFnAvg = fn_avg;\n"
+            "        float lf = float(L);\n"
+            "        gl_TessLevelOuter[0] = lf; gl_TessLevelOuter[1] = lf; gl_TessLevelOuter[2] = lf;\n"
+            "        gl_TessLevelInner[0] = lf;\n"
+            "    }\n}\n";
+
+        te_dummy = "#version 430 core\n" + rk_defs(tier) +
+                   "layout(triangles, equal_spacing, point_mode) in;\n"
+                   "struct RkIndirectCmd { uint count, instanceCount, first, baseInstance; };\n"
+                   "layout(std430, binding = 6) coherent buffer RkGrassCtrl {\n"
+                   "    RkIndirectCmd rk_cmd[512];\n"
+                   "    uint rk_head[4];\n"
+                   "    uint rk_idx[];\n"
+                   "};\n"
+                   "layout(std430, binding = 7) writeonly buffer RkBladeBuf { vec4 rk_b4[]; };\n"
+                   "uniform vec4 uGrassSlot;\n"
+                   "uniform vec4 uViewMatrix[4];\nuniform sampler2DArray sTex0;\n"
+                   "patch in vec4 pGrassInfo;\n"
+                   "patch in vec3 pStw;\n"
+                   "patch in vec3 pFnAvg;\n";
+        for (const auto& o : outs) te_dummy += "in " + o.type + " tc_" + o.name + "[];\n";
+        te_dummy += kNoise;
+        te_dummy +=
+            "#if RK_Q >= 2\n"
+            "const float RK_GRASS_NEAR = 2500.0, RK_GRASS_FAR = 7000.0;\n"
+            "#else\n"
+            "const float RK_GRASS_NEAR = 1400.0, RK_GRASS_FAR = 3800.0;\n"
+            "#endif\n"
+            "void main() {\n"
+            "    gl_Position = vec4(0.0);\n"
+            "    vec3 w0 = tc_vWorldPos[0], w1 = tc_vWorldPos[1], w2 = tc_vWorldPos[2];\n"
+            "    vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);\n"
+            "    vec3 b0 = gl_TessCoord;\n"
+            "    vec3 wp0 = b0.x * w0 + b0.y * w1 + b0.z * w2;\n"
+            "    float jit = 0.55 / max(pGrassInfo.x, 1.0);\n"
+            "    int reps = int(pGrassInfo.y + 0.5);\n"
+            "    float cw_eff = pGrassInfo.z;\n"
+            "    int slot = int(uGrassSlot.x + 0.5);\n"
+            "    uint fs = uint(int(uGrassSlot.z + 0.5)) & 3u;\n"
+            "    for (int r = 0; r < reps; ++r) {\n"
+            "        vec3 h = rk_hash(floor(wp0 * 2.0 + 0.5) + vec3(float(r) * 173.0, float(r) * 97.0, 11.0));\n"
+            "        float keep = h.z * 0.5 + 0.5;\n"
+            "        if (keep > cw_eff) continue;\n"
+            "        vec3 b = abs(b0 + jit * vec3(h.x, h.y, -h.x - h.y));\n"
+            "        b /= max(b.x + b.y + b.z, 1e-5);\n"
+            "        vec3 wp = b.x * w0 + b.y * w1 + b.z * w2;\n"
+            "        float dist = length(wp - cam);\n"
+            "        float lod = 1.0 - smoothstep(RK_GRASS_NEAR, RK_GRASS_FAR, dist);\n"
+            "        if (lod <= 0.0 || keep > cw_eff * lod) continue;\n"
+            "        vec2 uv = (b.x * tc_vTexCoord[0] + b.y * tc_vTexCoord[1] + b.z * tc_vTexCoord[2]).xy;\n"
+            "        vec3 tex_a = textureLod(sTex0, vec3(uv, tc_vLayer[0]), 3.0).rgb;\n"
+            "        float green = smoothstep(0.01, 0.05, tex_a.g - max(tex_a.r, tex_a.b));\n"
+            "        if (keep > cw_eff * lod * green) continue;\n"
+            "        if (rk_head[fs] >= 65536u || rk_cmd[slot].instanceCount >= 16384u) return;\n"
+            "        uint gidx = atomicAdd(rk_head[fs], 1u);\n"
+            "        if (gidx >= 65536u) return;\n"
+            "        uint lidx = atomicAdd(rk_cmd[slot].instanceCount, 1u);\n"
+            "        if (lidx >= 16384u) return;\n"
+            "        uint dst = fs * 65536u + gidx;\n"
+            "        rk_idx[uint(slot) * 16384u + lidx] = dst;\n"
+            "        vec3 nraw = b.x * tc_vNormal[0] + b.y * tc_vNormal[1] + b.z * tc_vNormal[2];\n"
+            "        float nrl = length(nraw);\n"
+            "        vec3 n = nrl > 1e-3 ? nraw / nrl : pFnAvg;\n"
+            "        float bf[24];\n"
+            "        bf[0] = wp.x; bf[1] = wp.y; bf[2] = wp.z;\n"
+            "        bf[3] = n.x; bf[4] = n.y; bf[5] = n.z;\n"
+            "        bf[6] = h.x; bf[7] = h.y; bf[8] = h.z;\n"
+            "        bf[9] = pStw.x; bf[10] = pStw.y; bf[11] = pStw.z;\n" +
+            pack_code +
+            "        uint ofs = dst * 6u;\n" +
+            store_vec4 +
+            "    }\n}\n";
+
+        vs_blade = "#version 430 core\n" + rk_defs(tier) +
+                   "struct RkIndirectCmd { uint count, instanceCount, first, baseInstance; };\n"
+                   "layout(std430, binding = 6) readonly buffer RkGrassCtrl {\n"
+                   "    RkIndirectCmd rk_cmd[512];\n"
+                   "    uint rk_head[4];\n"
+                   "    uint rk_idx[];\n"
+                   "};\n"
+                   "layout(std430, binding = 7) readonly buffer RkBladeBuf { vec4 rk_b4[]; };\n"
+                   "uniform mat4 uProjMatrix;\nuniform vec4 uViewMatrix[4];\n"
+                   "uniform vec4 uRock3;\nuniform vec4 uGrass;\nuniform vec4 uGrassSlot;\n";
+        for (const auto& o : outs) {
+            bool integer = o.type[0] == 'i' || o.type[0] == 'u';
+            vs_blade += (integer ? "flat out " : "out ") + o.type + " " + o.name + ";\n";
+        }
+        vs_blade += "out float vBladeV;\n";
+        vs_blade += kNoise;
+        vs_blade += kHeight;
+        vs_blade += kLattice;
+        vs_blade += kFlesh;
+        vs_blade += kSnowMap;
+        vs_blade += kSnowLat;
+        vs_blade +=
+            "void main() {\n"
+            "    int slot = int(uGrassSlot.x + 0.5);\n"
+            "    uint lidx = uint(gl_InstanceID);\n"
+            "    if (lidx >= 16384u) {\n"
+            "        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n"
+            "        vBladeV = 0.0;\n"
+            "        return;\n"
+            "    }\n"
+            "    uint dst = rk_idx[uint(slot) * 16384u + lidx];\n"
+            "    uint ofs = dst * 6u;\n"
+            "    float bf[24];\n" +
+            load_vec4 +
+            "    vec3 wp = vec3(bf[0], bf[1], bf[2]);\n"
+            "    vec3 fn = vec3(bf[3], bf[4], bf[5]);\n"
+            "    vec3 h = vec3(bf[6], bf[7], bf[8]);\n"
+            "    vec3 stw = vec3(bf[9], bf[10], bf[11]);\n"
+            "    float ws = dot(stw, stw) > 2.0 ? -1.0 : 1.0;\n"
+            "    vec3 snow_tn = ws < 0.0 ? stw * 0.5 : stw;\n" +
+            unpack_code +
+            "    vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);\n"
+            "    float dist = length(wp - cam);\n"
+            "    vec4 fc = rk_field(wp);\n"
+            "    float al = length(fc.xyz);\n"
+            "    vec3 dn = al > 0.05 ? fc.xyz / al : fn;\n"
+            "    float A = uRock.w > 0.5 ? rk_amp(dn) * fc.w : 0.0;\n"
+            "    float seg = rk_seg_at(dist);\n"
+            "    float rh = A > 0.5 ? rk_height(wp, seg) : 0.0;\n"
+            "    float fp = rk_flesh_pulse(wp);\n"
+            "    vec3 base = wp + dn * (rh * A + fp);\n"
+            "    vec4 sw;\n"
+            "    if (uRock.w > 0.5) base.y -= rk_snow_field(wp, snow_tn, sw);\n"
+            "    float flr = clamp(-fn.y, 0.0, 1.0);\n"
+            "    vec3 grow = normalize(mix(fn, vec3(0.0, -1.0, 0.0), 0.6 * flr));\n"
+            "    base -= grow * 2.5;\n"
+            "    float r1 = h.x * 0.5 + 0.5, r2 = h.y * 0.5 + 0.5, r3 = fract(h.z * 7.13 + 0.37);\n"
+            "    float height = uGrass.y * mix(45.0, 115.0, r1 * r1) * mix(0.55, 1.0, flr);\n"
+            "    float width = mix(4.5, 8.0, r2) * mix(2.2, 1.0, flr);\n"
+            "    vec3 t0 = normalize(cross(grow, abs(grow.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));\n"
+            "    float ang = r3 * 6.2831853;\n"
+            "    vec3 side = cos(ang) * t0 + sin(ang) * cross(grow, t0);\n"
+            "    vec3 lean = cross(side, grow);\n"
+            "    float bend = mix(0.15, 0.55, fract(r1 * 5.3 + r2));\n"
+            "    vec3 droop = vec3(0.0, 1.0, 0.0) * ((1.0 - flr) * 0.6 * height);\n"
+            "    float t = uGrass.w;\n"
+            "    float gust = 0.55 + 0.45 * rk_noise(vec3(base.xz * 0.0012, t * 0.2));\n"
+            "    float sway = sin(t * 1.9 + dot(base.xz, vec2(0.011, 0.007)) + r1 * 6.0) * gust * uGrass.z;\n"
+            "    vec3 wind = vec3(0.93, 0.0, 0.37) * (sway * height * 0.07);\n"
+            "    vec3 tip = base + grow * height + lean * (bend * height) + droop + wind;\n"
+            "    vec3 mid = base + grow * (height * 0.55) + lean * (bend * height * 0.22) + droop * 0.3 + wind * 0.3;\n"
+            "    vec3 tocam = cam - base;\n"
+            "    if (dot(cross(side, mid - base), tocam) * ws < 0.0) side = -side;\n"
+            "    vec3 N = normalize(grow + normalize(tocam) * 0.4);\n"
+            "    float w = width * 0.5;\n"
+            "    vec3 P;\n"
+            "    float v;\n"
+            "    int vid = gl_VertexID;\n"
+            "    if (vid == 0) { P = base - side * w; v = 0.0; }\n"
+            "    else if (vid == 1) { P = base + side * w; v = 0.0; }\n"
+            "    else if (vid == 2) { P = mid - side * (w * 0.6); v = 0.55; }\n"
+            "    else if (vid == 3) { P = mid + side * (w * 0.6); v = 0.55; }\n"
+            "    else { P = tip; v = 1.0; }\n"
+            "    vWorldPos = P;\n"
+            "    vec3 p = P - cam;\n"
+            "    vPos = p;\n"
+            "    vFog = clamp(exp(-((length(p) / 15000.0) * (length(p) / 15000.0))), 0.0, 1.0);\n"
+            "    vNormal = N;\n"
+            "    vBladeV = v;\n"
+            "    gl_Position = uProjMatrix * vec4(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p), dot(uViewMatrix[2].xyz, p), 1.0);\n"
+            "}\n";
+    } else if (want_gs) {
+        tc_g = "#version 400 core\n" + rk_defs(tier) +
+               "layout(vertices = 3) out;\nuniform vec4 uRock4;\nuniform mat4 uProjMatrix;\nuniform vec4 uViewMatrix[4];\n"
+               "uniform vec4 uLayerCls[64];\nuniform vec4 uGrassCls[2];\nuniform vec4 uGrass;\nuniform vec4 uLayerGrass[64];\n";
+        for (const auto& o : outs) tc_g += "in " + o.type + " vs_" + o.name + "[];\nout " + o.type + " tc_" + o.name + "[];\n";
+        tc_g += "float rk_grass_level(vec3 a, vec3 b) {\n"
+                "    float seg = max(48.0, length((a + b) * 0.5) * 0.032 / max(abs(uProjMatrix[1][1]) * 0.577, 0.05));\n"
+                "    return clamp(distance(a, b) / seg, 1.0, 22.0);\n}\n" +
+                clip_helpers +
+                "void main() {\n";
+        for (const auto& o : outs) tc_g += "    tc_" + o.name + "[gl_InvocationID] = vs_" + o.name + "[gl_InvocationID];\n";
+        tc_g += "    gl_out[gl_InvocationID].gl_Position = gl_in[gl_InvocationID].gl_Position;\n"
+                "    if (gl_InvocationID == 0) {\n"
+                "        int layer = clamp(int(vs_vLayer[0] + 0.5), 0, 255);\n"
+                "        int cls = clamp(int(uLayerCls[layer >> 2][layer & 3] + 0.5), 0, 7);\n"
+                "        float near = min(length(vs_vPos[0]), min(length(vs_vPos[1]), length(vs_vPos[2])));\n"
+                "        float edge = max(distance(vs_vPos[0], vs_vPos[1]), max(distance(vs_vPos[1], vs_vPos[2]), distance(vs_vPos[2], vs_vPos[0])));\n"
+                "        bool keep = uGrass.x > 0.0 && uGrassCls[cls >> 2][cls & 3] > 0.0 && uLayerGrass[layer >> 2][layer & 3] > 0.5\n"
+                "                 && near - edge < (RK_Q >= 2 ? 7000.0 : 3800.0);\n"
+                "        if (!keep || rk_outside(uRock4.x + 260.0)) {\n"
+                "            gl_TessLevelOuter[0] = 0.0; gl_TessLevelOuter[1] = 0.0; gl_TessLevelOuter[2] = 0.0;\n"
+                "            gl_TessLevelInner[0] = 0.0;\n"
+                "        } else {\n"
+                "#if (RK_CUT & 8) != 0\n"
+                "            float o0 = 1.0, o1 = 1.0, o2 = 1.0;\n"
+                "#else\n"
+                "            float o0 = rk_grass_level(vs_vPos[1], vs_vPos[2]);\n"
+                "            float o1 = rk_grass_level(vs_vPos[2], vs_vPos[0]);\n"
+                "            float o2 = rk_grass_level(vs_vPos[0], vs_vPos[1]);\n"
+                "#endif\n"
+                "            gl_TessLevelOuter[0] = o0; gl_TessLevelOuter[1] = o1; gl_TessLevelOuter[2] = o2;\n"
+                "            gl_TessLevelInner[0] = max(o0, max(o1, o2));\n"
+                "        }\n    }\n}\n";
+        te_g = make_te(true);
+
         gsrc = "#version 400 core\n" + rk_defs(tier) +
                "layout(triangles, invocations = 4) in;\nlayout(triangle_strip, max_vertices = " +
-               std::to_string(5 * blades) + ") out;\nconst int RK_BLADES = " + std::to_string(blades) + ";\n" +
-               "const int RK_ICE = " + std::to_string((5 * blades) / 4) + ";   // crystals per invocation\n" +
+               std::to_string(5 * blades) + ") out;\nconst int RK_BLADES = " + std::to_string(blades) + ";\n"
                "uniform mat4 uProjMatrix;\nuniform vec4 uViewMatrix[4];\nuniform sampler2DArray sTex0;\n"
-               "uniform vec4 uLayerCls[64];\nuniform vec4 uGrass;   // x density (0 none), y height, z wind, w seconds\n"
-               "uniform vec4 uGrassCls[2];   // how much each texture class grows\n";
+               "uniform vec4 uLayerCls[64];\nuniform vec4 uGrass;\nuniform vec4 uGrassCls[2];\n";
         for (const auto& o : outs) gsrc += "in " + o.type + " te_" + o.name + "[];\nout " + o.type + " " + o.name + ";\n";
-        for (const auto& o : extra) gsrc += "in " + o.type + " te_" + o.name + "[];\nout " + o.type + " " + o.name + ";\n";
+        gsrc += "in vec3 te_vFaceN[];\nout float vBladeV;\n";
         gsrc += kNoise;
         gsrc += "void rk_blade_out(vec3 b, vec3 P, vec3 N, float v) {\n";
         for (const auto& o : outs) {
@@ -2802,13 +3569,10 @@ bool build(GLuint p, Swap& s) {
             else gsrc += "    " + o.name + " = b.x * te_" + o.name + "[0] + b.y * te_" + o.name + "[1] + b.z * te_" + o.name + "[2];\n";
         }
         gsrc += kGsBladeTail;
-        gsrc += kShadowDecl;
-        gsrc += kFog;      // (the volume: the specks' light; the shadow map: dust shows in the light)
-        gsrc += kIceGs;
         gsrc += kGsMain;
     }
 
-    // pixel shader: the game's, with the shape's normal, bumps, hollows, colour, triplanar and blades put in (a pixel
+    // pixel shader: the game's, with the shape's normal, bumps, hollows, colour, triplanar put in (a pixel
     // shader without the room lighting stays as it is)
     std::string f2 = "#version 400 core\n" + rk_defs(tier) + without_version(fs);
     if (fs_rock) {
@@ -2821,7 +3585,7 @@ bool build(GLuint p, Swap& s) {
                        "        light *= rk_snow_light(vUndisp, normal, normalize(vFaceN), vPos, rk_tint, rk_add);\n"
                        "    else light *= rk_light(normal, normalize(vFaceN), vPos, rk_ao);\n"
                        // wet by the water: darker, a sheen; the light off the water on the walls above it
-                       "    if (vRock.y < 0.5) {\n"
+                       "    {\n"
                        // flesh that swells flushes a little redder and brighter, and glistens
                        "        if (rk_cls == 7 && vRock.w != 0.0) {\n"
                        "            rk_tint *= vec3(1.0 + 0.16 * vRock.w, 1.0 + 0.04 * vRock.w, 1.0 + 0.04 * vRock.w);\n"
@@ -2839,7 +3603,6 @@ bool build(GLuint p, Swap& s) {
                        "        if (rk_w.y > 0.0) rk_add += (light + 0.15) * (rk_water_play(rk_wp) * 0.9 * rk_w.y);\n"
                        "    }\n"
                        "    light += rk_add;\n"
-                       "    if (vRock.y > 0.5) { d.xyz *= mix(0.28, 1.15, clamp(vRock.y - 1.0, 0.0, 1.0)); d.w = 1.0; }\n"
                        // the two views ignore the texture's alpha (the snow textures' is near 0: they went black)
                        "    d.xyz = uRock3.w > 1.5 ? rk_class_colour(rk_cls)\n"
                        "          : (uRock3.w > 0.5 ? vec3(0.42) : d.xyz * rk_tint);\n    ";
@@ -2848,11 +3611,10 @@ bool build(GLuint p, Swap& s) {
         "\n    vec3 rk_cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);\n"
         "    vec3 rk_wp = vPos + rk_cam;\n"
         "    float rk_ao = 1.0; vec3 rk_tint = vec3(1.0);\n"
-        "    if (vRock.y > 0.5) { rk_cls = 6; rk_shade_k = 0.0; }\n"
         "#if (RK_CUT & 4) != 0\n"
-        "    else { rk_shade_k = 0.0; }\n"
+        "    rk_shade_k = 0.0;\n"
         "#else\n"
-        "    else {\n"
+        "    {\n"
         "        vec3 rk_fn = normalize(vFaceN);\n"
         "#if RK_Q >= 2\n"   // (under a full snow floor the rock's shape normal would only be thrown away: not worked out)
         "        vec3 rk_n = vSnowW.x > 0.999 && vSnowW.y < 1.5 ? rk_fn\n"
@@ -2860,8 +3622,6 @@ bool build(GLuint p, Swap& s) {
         "#else\n"
         "        vec3 rk_n = rk_pixel_normal(vUndisp, normalize(vAvgN), vRock.z, rk_fn, rk_cam);\n"
         "#endif\n"
-        // the triplanar texture follows the rock's turn only: under the snow the face keeps its own mapping (the
-        // snow's slopes are not stretched texture, and a projected texture page shows its empty, black parts)
         "        rk_tri_n = rk_n;\n"
         "        rk_tri_p = rk_wp;\n"
         "        rk_tri_w = smoothstep(0.10, 0.30, 1.0 - dot(rk_n, rk_fn));\n"
@@ -2896,83 +3656,122 @@ bool build(GLuint p, Swap& s) {
     }
     // under water: caustics (the water's functions come with the rock's, or on their own)
     if (inject_uw(f2) && !fs_rock) f2.insert(f2.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
-    // the fog from the tessellation evaluation (worked out per pixel in this big shader, the driver took 0.6 s over
-    // it at its first link-status query, past the parallel compile: the game stopped for that)
     inject_fog(f2, nullptr);
-    // the specks' pass (the extras program; this pixel shader is shared with the room copy, where uIce stays 0): a
-    // crystal is a soft glow, a cross of light when it glints; its light is added on top (blend one, one)
-    const size_t fm = f2.find("void main() {");
-    if (want_gs && fm != std::string::npos) {
-        f2.insert(fm + strlen("void main() {"),
-                  "\n    if (uIce.x > 0.5 && uIce.x < 1.5) {\n"
-                  "        vec2 rk_c = vUndisp.xy;\n"
-                  "        float rk_r2 = dot(rk_c, rk_c);\n"
-                  "        float rk_star = vRock.y * (exp(-abs(rk_c.x) * 16.0 - rk_c.y * rk_c.y * 1.2) +\n"
-                  "                                   exp(-abs(rk_c.y) * 16.0 - rk_c.x * rk_c.x * 1.2));\n"
-                  "        float rk_a = vRock.z > 0.5 ? exp(-rk_r2 * 3.0) * (1.0 - smoothstep(0.75, 1.0, rk_r2)) * vRock.x\n"
-                  "                   : (exp(-rk_r2 * 6.0) + 0.7 * rk_star) * vRock.x * (1.0 - smoothstep(0.7, 1.0, rk_r2));\n"
-                  "        if (rk_a < 0.002) discard;\n"
-                  "        fragColor = vec4(vFaceN * rk_a, 0.0);\n"
-                  "        return;\n"
-                  "    }\n");
-        f2.insert(f2.find("out vec4 fragColor;"), "uniform vec4 uIce;\n");
+
+    const std::string te_room = make_te(false);
+    const std::vector<AttribSlot> att = prog_attribs(p);
+    const StageSrc st_q[4] = {{GL_VERTEX_SHADER, &v2}, {GL_TESS_CONTROL_SHADER, &tc},
+                              {GL_TESS_EVALUATION_SHADER, &te_room}, {GL_FRAGMENT_SHADER, &f2}};
+    prog_cache_key(st_q, 4, &att, s.key_q);
+    GLuint q = prog_cache_load(s.key_q);
+    s.cached_q = q != 0;
+
+    GLuint qx = 0, qg = 0;
+    s.cached_x = s.cached_g = false;
+    s.nogs_grass = use_nogs;
+    memset(s.sh_q, 0, sizeof s.sh_q);
+    memset(s.sh_x, 0, sizeof s.sh_x);
+    memset(s.sh_g, 0, sizeof s.sh_g);
+    if (use_nogs) {
+        const StageSrc st_g[4] = {{GL_VERTEX_SHADER, &v2_g}, {GL_TESS_CONTROL_SHADER, &tc_gather},
+                                  {GL_TESS_EVALUATION_SHADER, &te_dummy}, {GL_FRAGMENT_SHADER, &fs_dummy}};
+        prog_cache_key(st_g, 4, &att, s.key_g);
+        qg = prog_cache_load(s.key_g);
+        s.cached_g = qg != 0;
+        const StageSrc st_x[2] = {{GL_VERTEX_SHADER, &vs_blade}, {GL_FRAGMENT_SHADER, &fg}};
+        prog_cache_key(st_x, 2, nullptr, s.key_x);
+        qx = prog_cache_load(s.key_x);
+        s.cached_x = qx != 0;
+    } else if (want_gs) {
+        const StageSrc st_x[5] = {{GL_VERTEX_SHADER, &v2}, {GL_TESS_CONTROL_SHADER, &tc_g},
+                                  {GL_TESS_EVALUATION_SHADER, &te_g}, {GL_GEOMETRY_SHADER, &gsrc},
+                                  {GL_FRAGMENT_SHADER, &fg}};
+        prog_cache_key(st_x, 5, &att, s.key_x);
+        qx = prog_cache_load(s.key_x);
+        s.cached_x = qx != 0;
     }
 
-    // The room copy (no geometry shader) and, where grass and specks can be, the extras program: the same vertex,
-    // tessellation control and pixel shaders, its own evaluation (outputs to the geometry shader) and geometry shader.
-    GLuint s_v = compile(GL_VERTEX_SHADER, v2, "vertex shader", p);
-    GLuint s_c = s_v ? compile(GL_TESS_CONTROL_SHADER, tc, "tessellation control shader", p) : 0;
-    GLuint s_e = s_c ? compile(GL_TESS_EVALUATION_SHADER, make_te(false), "tessellation evaluation shader", p) : 0;
-    GLuint s_f = s_e ? compile(GL_FRAGMENT_SHADER, f2, "pixel shader", p) : 0;
-    if (!s_f) {
-        if (s_v) g.DeleteShader(s_v);
-        if (s_c) g.DeleteShader(s_c);
-        if (s_e) g.DeleteShader(s_e);
-        return false;
-    }
-    GLuint s_g = want_gs ? compile(GL_GEOMETRY_SHADER, gsrc, "geometry shader (grass, specks)", p) : 0;
-    GLuint s_eg = s_g ? compile(GL_TESS_EVALUATION_SHADER, make_te(true), "tessellation evaluation shader (extras)", p) : 0;
-    if (s_g && !s_eg) {
-        g.DeleteShader(s_g);
-        s_g = 0;
-    }
-    // the same attribute slots as the game's program (its vertex arrays are set up for those)
-    auto attribs = [&](GLuint q) {
-        GLint na = 0;
-        g.GetProgramiv(p, GL_ACTIVE_ATTRIBUTES, &na);
-        for (GLint i = 0; i < na; ++i) {
-            char name[128] = {};
-            GLint size = 0;
-            GLenum type = 0;
-            g.GetActiveAttrib(p, static_cast<GLuint>(i), sizeof name, nullptr, &size, &type, name);
-            GLint loc = g.GetAttribLocation(p, name);
-            if (loc >= 0 && strncmp(name, "gl_", 3) != 0) g.BindAttribLocation(q, static_cast<GLuint>(loc), name);
+    if (!q) {
+        GLuint sv = compile(GL_VERTEX_SHADER, v2, "vertex shader", p);
+        GLuint sc = sv ? compile(GL_TESS_CONTROL_SHADER, tc, "tessellation control shader", p) : 0;
+        GLuint se = sc ? compile(GL_TESS_EVALUATION_SHADER, te_room, "tessellation evaluation shader", p) : 0;
+        GLuint sf = se ? compile(GL_FRAGMENT_SHADER, f2, "pixel shader", p) : 0;
+        if (!sf) {
+            for (GLuint x : {sv, sc, se}) if (x) g.DeleteShader(x);
+            if (qx) g.DeleteProgram(qx);
+            if (qg) g.DeleteProgram(qg);
+            return false;
         }
-    };
-    GLuint q = g.CreateProgram();
-    g.AttachShader(q, s_v);
-    g.AttachShader(q, s_c);
-    g.AttachShader(q, s_e);
-    g.AttachShader(q, s_f);
-    attribs(q);
-    g.LinkProgram(q);
-    s.pending = q;
-    s.pending_x = 0;
-    if (s_g) {
-        GLuint qx = g.CreateProgram();
-        g.AttachShader(qx, s_v);
-        g.AttachShader(qx, s_c);
-        g.AttachShader(qx, s_eg);
-        g.AttachShader(qx, s_g);
-        g.AttachShader(qx, s_f);
-        attribs(qx);
-        g.LinkProgram(qx);
-        s.pending_x = qx;
+        q = g.CreateProgram();
+        g.AttachShader(q, sv);
+        g.AttachShader(q, sc);
+        g.AttachShader(q, se);
+        g.AttachShader(q, sf);
+        bind_attribs(q, att);
+        if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(q, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
+        g.LinkProgram(q);
+        s.sh_q[0] = sv; s.sh_q[1] = sc; s.sh_q[2] = se; s.sh_q[3] = sf;
     }
+    if (use_nogs) {
+        if (!qg) {
+            GLuint gv = compile(GL_VERTEX_SHADER, v2_g, "grass gather vertex shader", p);
+            GLuint gc = gv ? compile(GL_TESS_CONTROL_SHADER, tc_gather, "grass gather control shader", p) : 0;
+            GLuint ge = gc ? compile(GL_TESS_EVALUATION_SHADER, te_dummy, "grass gather evaluation shader", p) : 0;
+            GLuint gf = ge ? compile(GL_FRAGMENT_SHADER, fs_dummy, "grass gather pixel shader", p) : 0;
+            if (gf) {
+                qg = g.CreateProgram();
+                g.AttachShader(qg, gv);
+                g.AttachShader(qg, gc);
+                g.AttachShader(qg, ge);
+                g.AttachShader(qg, gf);
+                bind_attribs(qg, att);
+                if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(qg, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
+                g.LinkProgram(qg);
+                s.sh_g[0] = gv; s.sh_g[1] = gc; s.sh_g[2] = ge; s.sh_g[3] = gf;
+            } else {
+                for (GLuint x : {gv, gc, ge}) if (x) g.DeleteShader(x);
+            }
+        }
+        if (qg && !qx) {
+            GLuint xv = compile(GL_VERTEX_SHADER, vs_blade, "grass blade vertex shader", p);
+            GLuint xf = xv ? compile(GL_FRAGMENT_SHADER, fg, "grass pixel shader", p) : 0;
+            if (xf) {
+                qx = g.CreateProgram();
+                g.AttachShader(qx, xv);
+                g.AttachShader(qx, xf);
+                if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(qx, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
+                g.LinkProgram(qx);
+                s.sh_x[0] = xv; s.sh_x[4] = xf;
+            } else if (xv) {
+                g.DeleteShader(xv);
+            }
+        }
+    } else if (want_gs && !qx) {
+        GLuint xv = compile(GL_VERTEX_SHADER, v2, "vertex shader", p);
+        GLuint xc = xv ? compile(GL_TESS_CONTROL_SHADER, tc_g, "grass tessellation control shader", p) : 0;
+        GLuint xe = xc ? compile(GL_TESS_EVALUATION_SHADER, te_g, "grass tessellation evaluation shader", p) : 0;
+        GLuint xg = xe ? compile(GL_GEOMETRY_SHADER, gsrc, "grass geometry shader", p) : 0;
+        GLuint xf = xg ? compile(GL_FRAGMENT_SHADER, fg, "grass pixel shader", p) : 0;
+        if (xf) {
+            qx = g.CreateProgram();
+            g.AttachShader(qx, xv);
+            g.AttachShader(qx, xc);
+            g.AttachShader(qx, xe);
+            g.AttachShader(qx, xg);
+            g.AttachShader(qx, xf);
+            bind_attribs(qx, att);
+            if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(qx, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
+            g.LinkProgram(qx);
+            s.sh_x[0] = xv; s.sh_x[1] = xc; s.sh_x[2] = xe; s.sh_x[3] = xg; s.sh_x[4] = xf;
+        } else {
+            for (GLuint x : {xv, xc, xe, xg}) if (x) g.DeleteShader(x);
+        }
+    }
+    s.pending = q;
+    s.pending_x = qx;
+    s.pending_g = qg;
     s.tier = tier;
     s.started = GetTickCount64();
-    const GLuint all[6] = {s_v, s_c, s_e, s_f, s_g, s_eg};
-    memcpy(s.sh, all, sizeof all);
     s.n_outs = outs.size();
     s.n_vs = vs.size();
     s.n_fs = fs.size();
@@ -2981,7 +3780,7 @@ bool build(GLuint p, Swap& s) {
 
 // Starts a cold-fog copy of game program `p` (any program that draws the world: Lara, creatures, items, effects, the
 // rooms' other programs): its own two stages, the fog put into the pixel shader. The vertex shader's main runs as it
-// is, then the point is taken back through the projection to where it lies from the eye (world axes), for the fog.
+// is, then the point is taken back through the pre-inverted projection to where it lies from the eye (world axes).
 bool build_fog_copy(GLuint p, Swap& s) {
     GLuint sh[8] = {};
     GLsizei n = 0;
@@ -3005,10 +3804,11 @@ bool build_fog_copy(GLuint p, Swap& s) {
         f2.insert(f2.find("out vec4 fragColor;"), "in vec3 rk_fp;\n");
         if (inject_uw(f2)) f2.insert(f2.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
         v2.replace(vm, strlen("void main("), "void rk_game_main(");
-        v2 += "\nout vec3 rk_fp;\n"
+        v2 += "\nuniform mat4 uWaterIP;\nuniform vec4 uScene3;\nout vec3 rk_fp;\n"
               "void main() {\n"
               "    rk_game_main();\n"
-              "    vec4 rk_v = inverse(uProjMatrix) * gl_Position;\n"
+              "    mat4 rk_ip = uScene3.x > 0.5 ? uWaterIP : inverse(uProjMatrix);\n"
+              "    vec4 rk_v = rk_ip * gl_Position;\n"
               "    rk_v.xyz /= rk_v.w;\n"
               "    rk_fp = rk_v.x * uViewMatrix[0].xyz + rk_v.y * uViewMatrix[1].xyz + rk_v.z * uViewMatrix[2].xyz;\n"
               "}\n";
@@ -3019,32 +3819,39 @@ bool build_fog_copy(GLuint p, Swap& s) {
     }
     s.tier = tier_now();
     f2 = with_tier(f2, s.tier);
-    GLuint s_v = compile(GL_VERTEX_SHADER, v2, "vertex shader", p);
-    GLuint s_f = s_v ? compile(GL_FRAGMENT_SHADER, f2, "pixel shader", p) : 0;
-    if (!s_f) {
-        if (s_v) g.DeleteShader(s_v);
-        return false;
+    const std::vector<AttribSlot> att = prog_attribs(p);
+    const StageSrc st_q[2] = {{GL_VERTEX_SHADER, &v2}, {GL_FRAGMENT_SHADER, &f2}};
+    prog_cache_key(st_q, 2, &att, s.key_q);
+    GLuint q = prog_cache_load(s.key_q);
+    s.cached_q = q != 0;
+    s.cached_x = false;
+    GLuint s_v = 0, s_f = 0;
+    if (!q) {
+        s_v = compile(GL_VERTEX_SHADER, v2, "vertex shader", p);
+        s_f = s_v ? compile(GL_FRAGMENT_SHADER, f2, "pixel shader", p) : 0;
+        if (!s_f) {
+            if (s_v) g.DeleteShader(s_v);
+            return false;
+        }
+        q = g.CreateProgram();
+        g.AttachShader(q, s_v);
+        g.AttachShader(q, s_f);
+        bind_attribs(q, att);
+        if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(q, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
+        g.LinkProgram(q);
     }
-    GLuint q = g.CreateProgram();
-    g.AttachShader(q, s_v);
-    g.AttachShader(q, s_f);
-    GLint na = 0;
-    g.GetProgramiv(p, GL_ACTIVE_ATTRIBUTES, &na);
-    for (GLint i = 0; i < na; ++i) {
-        char name[128] = {};
-        GLint size = 0;
-        GLenum type = 0;
-        g.GetActiveAttrib(p, static_cast<GLuint>(i), sizeof name, nullptr, &size, &type, name);
-        GLint loc = g.GetAttribLocation(p, name);
-        if (loc >= 0 && strncmp(name, "gl_", 3) != 0) g.BindAttribLocation(q, static_cast<GLuint>(loc), name);
-    }
-    g.LinkProgram(q);
     s.tess = false;
+    s.nogs_grass = false;
     s.pending = q;
     s.pending_x = 0;
+    s.pending_g = 0;
+    s.cached_g = false;
     s.started = GetTickCount64();
-    const GLuint all[6] = {s_v, 0, 0, s_f, 0, 0};
-    memcpy(s.sh, all, sizeof all);
+    memset(s.sh_q, 0, sizeof s.sh_q);
+    memset(s.sh_x, 0, sizeof s.sh_x);
+    memset(s.sh_g, 0, sizeof s.sh_g);
+    s.sh_q[0] = s_v;
+    s.sh_q[3] = s_f;
     s.n_vs = vs.size();
     s.n_fs = fs.size();
     return true;
@@ -3063,6 +3870,9 @@ void fog_locations(GLuint q, Prog& r) {
                                         "uProjMatrix", "uShadowMatrix", "uLightPos[0]", "uLightCol[0]", "sShadow"};
     for (int i = 0; i < 9; ++i) r.cam[i] = g.GetUniformLocation(q, kCam[i]);
     r.ice = g.GetUniformLocation(q, "uIce");
+    r.water_ip = g.GetUniformLocation(q, "uWaterIP");
+    r.scene3 = g.GetUniformLocation(q, "uScene3");
+    r.grass_slot = g.GetUniformLocation(q, "uGrassSlot");
     r.q = q;
 }
 
@@ -3095,40 +3905,60 @@ int map_uniforms(GLuint p, GLuint q, Prog& r) {
                                              "uSnowCol", "uSandCol"};
     for (int i = 0; i < 21; ++i) r.rock[i] = g.GetUniformLocation(q, kRockUni[i]);
     fog_locations(q, r);
+    static const char* const kCam[9] = {"uViewMatrix[0]", "uViewMatrix[1]", "uViewMatrix[2]", "uViewMatrix[3]",
+                                        "uProjMatrix", "uShadowMatrix", "uLightPos[0]", "uLightCol[0]", "sShadow"};
+    for (int i = 0; i < 9; ++i) r.cam_p[i] = g.GetUniformLocation(p, kCam[i]);
     return nu;
 }
 
 // The copy is linked (or failed): its shaders go, and its uniforms are mapped to the game program's. Waits for the
-// link if it is still running. (The extras program failing only loses the grass and the specks.)
+// link if it is still running. (The grass program failing only loses the grass.)
 bool finish_build(GLuint p, Swap& s) {
-    const GLuint q = s.pending, qx = s.pending_x;
-    s.pending = s.pending_x = 0;
-    GLint linked = 0, linked_x = 0;
+    const GLuint q = s.pending, qx = s.pending_x, qg = s.pending_g;
+    s.pending = s.pending_x = s.pending_g = 0;
+    GLint linked = 0, linked_x = 0, linked_g = 0;
     g.GetProgramiv(q, GL_LINK_STATUS, &linked);
     if (qx) g.GetProgramiv(qx, GL_LINK_STATUS, &linked_x);
-    static const char* const kStage[6] = {"vertex shader", "tessellation control shader",
-                                          "tessellation evaluation shader", "pixel shader",
-                                          "geometry shader (grass, specks)", "tessellation evaluation shader (extras)"};
-    for (int i = 0; i < 6; ++i) {
-        const GLuint x = s.sh[i];
-        if (!x) continue;
-        GLint ok = 1;
-        if (!linked || (qx && !linked_x)) g.GetShaderiv(x, GL_COMPILE_STATUS, &ok);
-        if (!ok) {
-            char msg[2048] = {};
-            g.GetShaderInfoLog(x, sizeof msg - 1, nullptr, msg);
-            log("rock: program %u: the %s does not compile: %s", p, kStage[i], msg);
+    if (qg) g.GetProgramiv(qg, GL_LINK_STATUS, &linked_g);
+    auto clean_stages = [&](GLuint prog, GLint prog_ok, bool cached, GLuint* arr, int n, const char* const* names) {
+        for (int i = 0; i < n; ++i) {
+            const GLuint x = arr[i];
+            if (!x) continue;
+            if (!prog_ok) {
+                GLint ok = 1;
+                g.GetShaderiv(x, GL_COMPILE_STATUS, &ok);
+                if (!ok) {
+                    char msg[2048] = {};
+                    g.GetShaderInfoLog(x, sizeof msg - 1, nullptr, msg);
+                    log("rock: program %u: the %s does not compile: %s", p, names[i], msg);
+                }
+            }
+            if (prog && !cached) g.DetachShader(prog, x);
+            g.DeleteShader(x);
+            arr[i] = 0;
         }
-        if (i < 4) g.DetachShader(q, x);
-        if (qx && i != 2) g.DetachShader(qx, x);
-        g.DeleteShader(x);
-        s.sh[i] = 0;
-    }
+    };
+    static const char* const kStQ[4] = {"vertex shader", "tessellation control shader",
+                                        "tessellation evaluation shader", "pixel shader"};
+    static const char* const kStX[5] = {"grass vertex shader", "grass tessellation control shader",
+                                        "grass tessellation evaluation shader", "grass geometry shader",
+                                        "grass pixel shader"};
+    static const char* const kStG[4] = {"grass gather vertex shader", "grass gather control shader",
+                                        "grass gather evaluation shader", "grass gather pixel shader"};
+    clean_stages(q, linked, s.cached_q, s.sh_q, 4, kStQ);
+    clean_stages(qx, linked_x, s.cached_x, s.sh_x, 5, kStX);
+    clean_stages(qg, linked_g, s.cached_g, s.sh_g, 4, kStG);
     if (qx && !linked_x) {
         char msg[2048] = {};
         g.GetProgramInfoLog(qx, sizeof msg - 1, nullptr, msg);
-        log("rock: program %u: the extras program (grass, specks) does not link: %s", p, msg);
+        log("rock: program %u: the grass program does not link: %s", p, msg);
         g.DeleteProgram(qx);
+    }
+    if (qg && !linked_g) {
+        char msg[2048] = {};
+        g.GetProgramInfoLog(qg, sizeof msg - 1, nullptr, msg);
+        log("rock: program %u: the grass gather program does not link: %s", p, msg);
+        g.DeleteProgram(qg);
     }
     if (!linked) {
         char msg[2048] = {};
@@ -3136,18 +3966,36 @@ bool finish_build(GLuint p, Swap& s) {
         log("rock: program %u: link failed: %s", p, msg);
         g.DeleteProgram(q);
         if (qx && linked_x) g.DeleteProgram(qx);
+        if (qg && linked_g) g.DeleteProgram(qg);
         return false;
     }
+    if (!s.cached_q) prog_cache_save(s.key_q, q);
+    const bool grass_ok = s.nogs_grass ? (qx && linked_x && qg && linked_g) : (qx && linked_x);
+    if (grass_ok) {
+        if (!s.cached_x) prog_cache_save(s.key_x, qx);
+        if (s.nogs_grass && !s.cached_g) prog_cache_save(s.key_g, qg);
+    } else {
+        if (qx && linked_x) g.DeleteProgram(qx);
+        if (qg && linked_g) g.DeleteProgram(qg);
+    }
     const int nu = map_uniforms(p, q, s.m);
-    if (qx && linked_x) map_uniforms(p, qx, s.x);
-    else s.x = Prog{};
+    if (grass_ok) {
+        map_uniforms(p, qx, s.x);
+        if (s.nogs_grass) map_uniforms(p, qg, s.g);
+        else s.g = Prog{};
+    } else {
+        s.x = Prog{};
+        s.g = Prog{};
+        s.nogs_grass = false;
+    }
     if (s.tess)
         log("rock: program %u gets a rough-rock copy %u (%s; %d uniforms, %zu outputs; vertex shader %zu chars, pixel %zu; "
-            "grass and specks %s; cold fog %s)", p, q, kTier[s.tier < 0 ? 0 : s.tier].name, nu, s.n_outs, s.n_vs, s.n_fs,
-            s.x.q ? "yes" : "no", s.m.fog[0] >= 0 ? "yes" : "no");
+            "grass %s; cold fog %s%s)", p, q, kTier[s.tier < 0 ? 0 : s.tier].name, nu, s.n_outs, s.n_vs, s.n_fs,
+            s.x.q ? (s.nogs_grass ? "yes (zero-GS)" : "yes") : "no", s.m.fog[0] >= 0 ? "yes" : "no",
+            s.cached_q ? "; cached" : "");
     else
-        log("rock: program %u gets a cold-fog copy %u (%d uniforms; vertex shader %zu chars, pixel %zu)", p, q, nu, s.n_vs,
-            s.n_fs);
+        log("rock: program %u gets a cold-fog copy %u (%d uniforms; vertex shader %zu chars, pixel %zu%s)", p, q, nu, s.n_vs,
+            s.n_fs, s.cached_q ? "; cached" : "");
     return true;
 }
 
@@ -3155,11 +4003,13 @@ bool finish_build(GLuint p, Swap& s) {
 // are asked.
 bool build_done(const Swap& s) {
     if (!g_parallel) return true;
-    GLint done = 0;
-    g.GetProgramiv(s.pending, GL_COMPLETION_STATUS_ARB, &done);
-    if (done && s.pending_x) g.GetProgramiv(s.pending_x, GL_COMPLETION_STATUS_ARB, &done);
-    for (GLuint x : s.sh)
-        if (done && x) g.GetShaderiv(x, GL_COMPLETION_STATUS_ARB, &done);
+    GLint done = 1;
+    if (!s.cached_q) g.GetProgramiv(s.pending, GL_COMPLETION_STATUS_ARB, &done);
+    if (done && s.pending_x && !s.cached_x) g.GetProgramiv(s.pending_x, GL_COMPLETION_STATUS_ARB, &done);
+    if (done && s.pending_g && !s.cached_g) g.GetProgramiv(s.pending_g, GL_COMPLETION_STATUS_ARB, &done);
+    for (GLuint x : s.sh_q) if (done && x) g.GetShaderiv(x, GL_COMPLETION_STATUS_ARB, &done);
+    for (GLuint x : s.sh_x) if (done && x) g.GetShaderiv(x, GL_COMPLETION_STATUS_ARB, &done);
+    for (GLuint x : s.sh_g) if (done && x) g.GetShaderiv(x, GL_COMPLETION_STATUS_ARB, &done);
     return done != 0;
 }
 
@@ -3180,6 +4030,13 @@ void copy_uniforms(GLuint p, Prog& s) {
         default: break;
         }
     }
+    for (int i = 0; i < 4; ++i)
+        if (s.cam_p[i] >= 0) { g.GetUniformfv(p, s.cam_p[i], s.c_view + i * 4); s.c_mask |= (1u << i); }
+    if (s.cam_p[4] >= 0) { g.GetUniformfv(p, s.cam_p[4], s.c_proj); s.c_mask |= (1u << 4); }
+    if (s.cam_p[5] >= 0) { g.GetUniformfv(p, s.cam_p[5], s.c_shm); s.c_mask |= (1u << 5); }
+    if (s.cam_p[6] >= 0) { g.GetUniformfv(p, s.cam_p[6], s.c_lpos); s.c_mask |= (1u << 6); }
+    if (s.cam_p[7] >= 0) { g.GetUniformfv(p, s.cam_p[7], s.c_lcol); s.c_mask |= (1u << 7); }
+    if (s.cam_p[8] >= 0) { g.GetUniformiv(p, s.cam_p[8], &s.c_shadow); s.c_mask |= (1u << 8); }
 }
 
 // ------------------------------------------------------------------------------------------------ the level's textures
@@ -3220,6 +4077,7 @@ struct Level {
     uint8_t layer_kind[256];   // per layer: 1 snow, 2 sand, 0 neither
     uint8_t layer_grass[256];  // per layer: 1 its texture has green parts where grass can grow (class R, G, P)
     bool grass = false;        // some layer has
+    bool has_snow = false, has_sand = false;   // at least one upward floor corner uses snow / sand
     int snow_layer = -1, sand_layer = -1;   // the snow / sand texture most floors use (the layer's own look)
     float snow_rgb[3] = {0.815f, 0.823f, 0.83f}, sand_rgb[3] = {0.66f, 0.5f, 0.3f};   // their average colours
     // the cold fog's volume: texels of 1024 x 128 x 1024 units from (x0, y0, z0) (nx x fny x nz; the y texel j is
@@ -3228,6 +4086,7 @@ struct Level {
     int fny = 0;
     std::vector<uint8_t> fog;
     std::vector<FogRoom> fog_rooms;
+    std::vector<float> speck_floors;   // nx x nz x 4: up to 4 floor heights (y) per 1024 x 1024 column (1e8f = none)
     int fog_maxy = 0;
 };
 Level g_level;
@@ -3465,11 +4324,13 @@ bool load_level(int number, Level& L) {
     L.weight.clear();
     L.fog.clear();
     L.fog_rooms.clear();
+    L.speck_floors.clear();
     L.fny = 0;
     memset(L.layer_cls, 4, sizeof L.layer_cls);
     memset(L.layer_kind, 0, sizeof L.layer_kind);
     memset(L.layer_grass, 0, sizeof L.layer_grass);
     L.grass = false;
+    L.has_snow = L.has_sand = false;
     L.snow_layer = L.sand_layer = -1;
     if (number < 0 || number >= static_cast<int>(sizeof kLevelFile / sizeof kLevelFile[0])) return false;
     wchar_t name[32];
@@ -3506,7 +4367,9 @@ bool load_level(int number, Level& L) {
     r.get<uint32_t>();
     const int nrooms = r.get<uint16_t>();
     struct Pt { int x, y, z; uint8_t cls; int8_t n[3]; uint8_t kind, wall; };
+    struct FloorFace { int x0, z0, x1, z1, y; };
     std::vector<Pt> pts;
+    std::vector<FloorFace> ffaces;
     int minx = INT_MAX, miny = INT_MAX, minz = INT_MAX, maxx = INT_MIN, maxy = INT_MIN, maxz = INT_MIN;
     for (int ri = 0; ri < nrooms && !r.bad; ++ri) {
         const int rx = r.get<int32_t>(), rz = r.get<int32_t>();
@@ -3554,6 +4417,16 @@ bool load_level(int number, Level& L) {
                 const uint8_t fkind = layer < 256 ? L.layer_kind[layer] : 0;
                 const bool wall = n8[1] > -64 && n8[1] < 64;
                 if (fkind && n8[1] < -88) ++floors_on[layer];
+                if (n8[1] < -88) {
+                    int fx0 = A.x, fx1 = A.x, fz0 = A.z, fz1 = A.z, fys = 0;
+                    for (int c = 0; c < corners; ++c) {
+                        const Pt& q = v[idx[c]];
+                        fx0 = min(fx0, q.x); fx1 = max(fx1, q.x);
+                        fz0 = min(fz0, q.z); fz1 = max(fz1, q.z);
+                        fys += q.y;
+                    }
+                    ffaces.push_back({fx0, fz0, fx1, fz1, fys / corners});
+                }
                 for (int c = 0; c < corners; ++c) {
                     Pt p = v[idx[c]];
                     p.cls = cls;
@@ -3651,6 +4524,30 @@ bool load_level(int number, Level& L) {
         per[6], per[7], nrooms, pts.size(), off, L.nx, L.ny, L.nz);
     L.fog_rooms = std::move(frooms);
     L.fog_maxy = maxy;
+    L.speck_floors.assign(static_cast<size_t>(L.nx) * L.nz * 4, 1e8f);
+    auto add_speck_floor = [&](int ix, int iz, float fy) {
+        if (ix < 0 || iz < 0 || ix >= L.nx || iz >= L.nz) return;
+        float* sl = &L.speck_floors[(static_cast<size_t>(iz) * L.nx + ix) * 4];
+        for (int m = 0; m < 4; ++m) {
+            if (sl[m] > 1e7f) { sl[m] = fy; return; }
+            if (fabsf(sl[m] - fy) < 160.0f) return;
+        }
+    };
+    for (const FloorFace& ff : ffaces) {
+        const int ix0 = max(0, (ff.x0 + 64 - L.x0) / 1024), ix1 = min(L.nx - 1, (ff.x1 - 64 - L.x0) / 1024);
+        const int iz0 = max(0, (ff.z0 + 64 - L.z0) / 1024), iz1 = min(L.nz - 1, (ff.z1 - 64 - L.z0) / 1024);
+        for (int iz = iz0; iz <= iz1; ++iz)
+            for (int ix = ix0; ix <= ix1; ++ix) add_speck_floor(ix, iz, static_cast<float>(ff.y));
+    }
+    for (const FogRoom& R : L.fog_rooms) {
+        if (R.flags & 1) continue;
+        for (int sx = 0; sx < R.snx; ++sx)
+            for (int sz = 0; sz < R.snz; ++sz) {
+                const FogSector& s = R.sec[static_cast<size_t>(sz) + static_cast<size_t>(sx) * R.snz];
+                if (s.floor == -127 || s.below != 255 || s.floor <= s.ceil) continue;
+                add_speck_floor((R.rx + 1024 * sx - L.x0) / 1024, (R.rz + 1024 * sz - L.z0) / 1024, s.floor * 256.0f);
+            }
+    }
     L.ok = true;
     return true;
 }
@@ -3667,12 +4564,17 @@ void weigh_corners(Level& L) {
         shape[c] = static_cast<uint8_t>((s < 0 ? 0 : (s > 1 ? 1 : s)) * 255.0f + 0.5f);
     }
     L.snow.assign(cells * 4, 0);
+    L.has_snow = L.has_sand = false;
     std::vector<uint16_t> fn(cells, 0), an(cells, 0);
     for (const auto& c : L.corners) {
         if (shape[c.cls] < wmin[c.cell]) wmin[c.cell] = shape[c.cls];
         for (int k = 0; k < 3; ++k) sum[c.cell * 3 + k] += c.n[k] / 127.0f;
         uint8_t* s = &L.snow[c.cell * 4];
-        if (c.kind && c.n[1] < -88) s[c.kind - 1] = 255;   // a snow / sand floor (facing up) has a corner here
+        if (c.kind && c.n[1] < -88) {   // a snow / sand floor (facing up) has a corner here
+            s[c.kind - 1] = 255;
+            if (c.kind == 1) L.has_snow = true;
+            else if (c.kind == 2) L.has_sand = true;
+        }
         if (c.wall) s[c.wall == 1 ? 2 : 3] = 255;
         if (an[c.cell] < 60000) { ++an[c.cell]; fn[c.cell] += c.cls == 7; }
     }
@@ -3775,7 +4677,7 @@ float fog_perlin(float x, float y, float z, int P) {
     const float y0 = x00 + (x10 - x00) * v, y1 = x01 + (x11 - x01) * v;
     return y0 + (y1 - y0) * w;
 }
-GLuint g_fog_tex = 0, g_fog_noise_tex = 0;
+GLuint g_fog_tex = 0, g_fog_noise_tex = 0, g_speck_floor_tex = 0;
 void upload_fog(const Level& L) {
     if (!g_fog_noise_tex) {
         constexpr int N = 64;
@@ -3827,6 +4729,16 @@ void upload_fog(const Level& L) {
         g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_RGBA8), L.nx, L.fny, L.nz, 0, GL_RGBA, GL_UNSIGNED_BYTE,
                      L.fog.data());
     });
+    if (!L.speck_floors.empty()) {
+        with_texture(18 /*kPostUnit*/, GL_TEXTURE_2D, g_speck_floor_tex, [&] {
+            g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(0x8814 /*GL_RGBA32F*/), L.nx, L.nz, 0, GL_RGBA, GL_FLOAT,
+                         L.speck_floors.data());
+        });
+        with_texture(18 /*kPostUnit*/, GL_TEXTURE_2D, g_speck_floor_tex, [&] {
+            g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(GL_NEAREST));
+            g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(GL_NEAREST));
+        });
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ the snow map
@@ -3863,6 +4775,7 @@ float g_refill_acc = 0.0f;
 struct Ground {
     int level = -1000;
     int x0 = 0, y0 = 0, z0 = 0, nx = 0, ny = 0, nz = 0;
+    bool has_snow = false, has_sand = false;
     std::vector<uint8_t> m;   // RGBA per lattice corner, as the snow lattice
 };
 Ground g_ground;
@@ -4316,9 +5229,13 @@ void snow_post() {
     static float ank[2][2], prt[2][2], prt_px[2][2];   // each ankle the tick before; at each foot's last print; that print
     static bool ank_ok = false, prt_ok[2] = {};
     if (!rock_mod.on || !g_base || (g_snow.depth <= 0.0f && g_snow.sand <= 0.0f)) return;
+    const int level = level_number_now();
+    {
+        std::lock_guard<std::mutex> lock(g_def_mx);
+        if (g_ground.level == level && !g_ground.has_snow && !g_ground.has_sand) return;
+    }
     LaraNow l = lara_now();
     if (!l.ok) return;
-    const int level = level_number_now();
     const int nthings = scan_things(things, 128);
     std::lock_guard<std::mutex> lock(g_def_mx);
     if (level != g_def_level) {
@@ -4557,14 +5474,21 @@ void level_tick() {
         g_ground.nx = g_level.nx;
         g_ground.ny = g_level.ny;
         g_ground.nz = g_level.nz;
-        if (g_level.ok) g_ground.m = g_level.snow;
+        g_ground.has_snow = g_level.has_snow;
+        g_ground.has_sand = g_level.has_sand;
+        if (g_level.ok && (g_level.has_snow || g_level.has_sand)) g_ground.m = g_level.snow;
         else g_ground.m.clear();
     } else if (g_weights_dirty.exchange(false)) {
         weigh_corners(g_level);
         upload_lattice(g_level);
         ++g_params_gen;
+        std::lock_guard<std::mutex> lock(g_def_mx);
+        g_ground.has_snow = g_level.has_snow;
+        g_ground.has_sand = g_level.has_sand;
+        if (g_level.ok && (g_level.has_snow || g_level.has_sand)) g_ground.m = g_level.snow;
+        else g_ground.m.clear();
     }
-    upload_prints();
+    if ((g_level.has_snow && g_snow.depth > 0.0f) || (g_level.has_sand && g_snow.sand > 0.0f)) upload_prints();
     upload_water();
     CpuSpan wv(CP_WAVES);
     wave_frame();
@@ -4598,7 +5522,9 @@ void set_params(Prog& s) {
     const float sh[4] = {k.strata, k.ridge, k.warp, 0.0f};
     // how far the shape, the snow and the breathing walls can move a point: the culling's margin
     const float amp = (k.amp > k.flat_amp ? k.amp : k.flat_amp) + k.vamp;
-    const float snow = g_snow.depth > g_snow.sand ? g_snow.depth : g_snow.sand;
+    const float sn_d = g_level.has_snow ? g_snow.depth : 0.0f;
+    const float sa_d = g_level.has_sand ? g_snow.sand : 0.0f;
+    const float snow = sn_d > sa_d ? sn_d : sa_d;
     const float r4[4] = {amp * 0.75f * 3.0f + snow * 1.6f + 80.0f, 0.0f, g_sharpen * 0.4f, g_fine};
     if (s.rock[0] >= 0) g.ProgramUniform4fv(s.q, s.rock[0], 1, r1);
     if (s.rock[1] >= 0) g.ProgramUniform4fv(s.q, s.rock[1], 1, r2);
@@ -4643,8 +5569,8 @@ void set_grass(Prog& s) {
     const float s1[4] = {w.depth, w.prints, w.rim, w.drift};
     const float s2[4] = {w.ragged, w.tread, w.sand, static_cast<float>(g_level.snow_layer)};
     const float s3[4] = {w.shade, w.slant, w.ao, w.packed};
-    const float s4[4] = {w.sparkle, w.glints, static_cast<float>(g_level.sand_layer),
-                         w.depth > 0.0f || w.sand > 0.0f ? 1.0f : 0.0f};
+    const bool snow_on = (g_level.has_snow && w.depth > 0.0f) || (g_level.has_sand && w.sand > 0.0f);
+    const float s4[4] = {w.sparkle, w.glints, static_cast<float>(g_level.sand_layer), snow_on ? 1.0f : 0.0f};
     if (s.rock[10] >= 0) g.ProgramUniform4fv(s.q, s.rock[10], 1, s1);
     if (s.rock[14] >= 0) g.ProgramUniform4fv(s.q, s.rock[14], 1, s2);
     if (s.rock[15] >= 0) g.ProgramUniform4fv(s.q, s.rock[15], 1, s3);
@@ -5145,6 +6071,7 @@ struct Waves {
     float joint[6][3] = {};            // body, hands, feet the step before
     bool joint_ok = false;
     bool on = false;
+    bool calm = true;                  // height field is all zero (no PDE/caustic/upload needed)
     int level_no = -1000;
 };
 Waves g_wv;
@@ -5168,17 +6095,21 @@ bool read_joint(int j, float x, float y, float z, float out[3]) {
 
 // a dip of `depth` units, `r` units across, at (x, z) (where it is water)
 void wave_push(float x, float z, float r, float depth) {
+    if (fabsf(depth) <= 1e-5f) return;
     Waves& w = g_wv;
     const float cx = (x - w.ox) / kWaveCell, cz = (z - w.oz) / kWaveCell, rc = r / kWaveCell;
     const int x0 = max(1, static_cast<int>(cx - rc * 2)), x1 = min(kWaveN - 2, static_cast<int>(cx + rc * 2) + 1);
     const int z0 = max(1, static_cast<int>(cz - rc * 2)), z1 = min(kWaveN - 2, static_cast<int>(cz + rc * 2) + 1);
+    bool touched = false;
     for (int zz = z0; zz <= z1; ++zz)
         for (int xx = x0; xx <= x1; ++xx) {
             const size_t i = static_cast<size_t>(zz) * kWaveN + xx;
             if (!w.wet[i]) continue;
             const float dx = xx - cx, dz = zz - cz;
             w.h[i] -= depth * expf(-(dx * dx + dz * dz) / (rc * rc + 0.25f));
+            touched = true;
         }
+    if (touched) w.calm = false;
 }
 
 // which cells are water at the grid's level (from the water map)
@@ -5211,7 +6142,8 @@ void wave_recentre(float x, float z) {
     if (w.ox == INT_MIN) {
         std::fill(w.h.begin(), w.h.end(), 0.0f);
         std::fill(w.prev.begin(), w.prev.end(), 0.0f);
-    } else {
+        w.calm = true;
+    } else if (!w.calm) {
         const int sx = (nox - w.ox) / static_cast<int>(kWaveCell), sz = (noz - w.oz) / static_cast<int>(kWaveCell);
         for (std::vector<float>* f : {&w.h, &w.prev}) {
             for (int zz = 0; zz < kWaveN; ++zz)
@@ -5235,6 +6167,7 @@ void wave_frame() {
         const size_t n = static_cast<size_t>(kWaveN) * kWaveN;
         w.h.assign(n, 0.0f); w.prev.assign(n, 0.0f); w.tmp.assign(n, 0.0f); w.wet.assign(n, 0);
         w.depth.assign(n, 0.0f); w.caus.assign(n, 1.0f); w.up.assign(n * 2, 0.0f);
+        w.calm = true;
     }
     const double now = fog_seconds();
     double dt = now - w.t;
@@ -5246,6 +6179,7 @@ void wave_frame() {
     if (!l.ok || g_fog.ripples <= 0.0f || level != w.level_no || tier_now() == Q_LOWEST) {   // (Lowest: no waves)
         w.level_no = level;
         w.on = false;
+        w.calm = true;
         w.ox = INT_MIN;
         w.joint_ok = false;
         g_wave_o[3] = 0.0f;
@@ -5262,11 +6196,12 @@ void wave_frame() {
             if (p[1] < 1.5f && fabsf(p[0] - l.y) < 1400.0f) { close_by = true; level_y = p[0]; }
         }
     }
-    if (!close_by && !w.on) { g_wave_o[3] = 0.0f; return; }
+    if (!close_by && (!w.on || w.calm)) { w.on = false; g_wave_o[3] = 0.0f; return; }
     if (close_by && (!w.on || fabsf(level_y - w.level) > 32.0f)) {   // a new water: start still
         w.level = level_y;
         w.ox = INT_MIN;
         w.on = true;
+        w.calm = true;
         w.ripple_t = fmod(now, 20000.0);
     }
     const float half = kWaveN * kWaveCell * 0.5f;
@@ -5301,12 +6236,20 @@ void wave_frame() {
     }
     if (ok) memcpy(w.joint, jp, sizeof jp);
     w.joint_ok = ok;
+    if (w.calm) {
+        g_wave_o[3] = 0.0f;
+        w.acc = 0.0;
+        if (!close_by) w.on = false;
+        return;
+    }
     // the steps (fixed, 60 a second)
     w.acc += dt;
     int steps = 0;
+    float max_h = 0.0f;
     while (w.acc >= 1.0 / 60.0 && steps < 6) {
         w.acc -= 1.0 / 60.0;
         ++steps;
+        max_h = 0.0f;
         float* h = w.h.data();
         float* p = w.prev.data();
         const uint8_t* m = w.wet.data();
@@ -5315,18 +6258,24 @@ void wave_frame() {
             for (int xx = 1; xx < kWaveN - 1; ++xx) {
                 const size_t i = row + xx;
                 if (!m[i]) { p[i] = 0.0f; continue; }
-                const float n = (h[i - 1] + h[i + 1] + h[i - kWaveN] + h[i + kWaveN]) * 0.5f - p[i];
-                p[i] = n * 0.988f;   // (the new heights go into the old array; then the two swap)
+                const float n = ((h[i - 1] + h[i + 1] + h[i - kWaveN] + h[i + kWaveN]) * 0.5f - p[i]) * 0.988f;
+                p[i] = n;   // (the new heights go into the old array; then the two swap)
+                const float an = fabsf(n);
+                if (an > max_h) max_h = an;
             }
         }
         w.h.swap(w.prev);
     }
     if (!steps) return;
-    // Caustics from these very waves (forward photon splatting, the idea behind Wallace's area-ratio caustics): each
-    // cell's share of the light falling straight in is bent by the surface's slope there (refraction into water: the
-    // ray leans by about (1 - 1 / 1.33) of the slope) and carried down to the floor, the water's depth below; where the
-    // shares pile up the floor is brighter (the bright lines), where they spread it is darker. On still water every
-    // cell gets its own share back: 1 everywhere, nothing shows.
+    if (max_h < 1e-4f) {
+        std::fill(w.h.begin(), w.h.end(), 0.0f);
+        std::fill(w.prev.begin(), w.prev.end(), 0.0f);
+        w.calm = true;
+        g_wave_o[3] = 0.0f;
+        if (!close_by) w.on = false;
+        return;
+    }
+    // Caustics from these very waves (forward photon splatting, the idea behind Wallace's area-ratio caustics)
     {
         float* cs = w.caus.data();
         std::fill(w.caus.begin(), w.caus.end(), 0.0f);
@@ -5353,8 +6302,12 @@ void wave_frame() {
             w.up[i * 2 + 1] = cs[i];
         }
     }
+    const bool first_alloc = g_wave_tex == 0;
     with_texture(kWaveUnit, GL_TEXTURE_2D, g_wave_tex, [&] {
-        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(0x8230 /*GL_RG32F*/), kWaveN, kWaveN, 0, GL_RG, GL_FLOAT, w.up.data());
+        if (first_alloc)
+            g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(0x8230 /*GL_RG32F*/), kWaveN, kWaveN, 0, GL_RG, GL_FLOAT, w.up.data());
+        else
+            g.TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kWaveN, kWaveN, GL_RG, GL_FLOAT, w.up.data());
     });
     g_wave_o[0] = static_cast<float>(w.ox);
     g_wave_o[1] = static_cast<float>(w.oz);
@@ -5596,7 +6549,7 @@ unsigned long long frame_id() {
 void tick() {
     const bool on = rock_mod.on;
     if (on && !g_was_on)
-        for (auto& kv : g_swaps) kv.second.m.sync = kv.second.x.sync = true;   // the game kept setting its own while off
+        for (auto& kv : g_swaps) kv.second.m.sync = kv.second.x.sync = kv.second.g.sync = true;   // the game kept setting its own while off
     g_was_on = on;
     unsigned long long now = GetTickCount64();
     if (g_stat_t == 0) g_stat_t = now;
@@ -5621,36 +6574,37 @@ void tick() {
 // The quality tier changed: every copy goes (the game's own programs draw until the new ones are ready), the samplers
 // get the tier's filtering. Render thread, at a glUseProgram.
 bool g_ahead = false;
+unsigned long long g_fog_tick_frame = kNever, g_level_tick_frame = kNever;
 void samplers_tune();
+void drop_swap(Swap& s) {
+    if (s.m.q) g.DeleteProgram(s.m.q);
+    if (s.x.q) g.DeleteProgram(s.x.q);
+    if (s.g.q) g.DeleteProgram(s.g.q);
+    for (int i = 0; i < 4; ++i) {
+        if (s.sh_q[i]) { if (s.pending && !s.cached_q) g.DetachShader(s.pending, s.sh_q[i]); g.DeleteShader(s.sh_q[i]); }
+        if (s.sh_g[i]) { if (s.pending_g && !s.cached_g) g.DetachShader(s.pending_g, s.sh_g[i]); g.DeleteShader(s.sh_g[i]); }
+    }
+    for (int i = 0; i < 5; ++i) {
+        if (s.sh_x[i]) { if (s.pending_x && !s.cached_x) g.DetachShader(s.pending_x, s.sh_x[i]); g.DeleteShader(s.sh_x[i]); }
+    }
+    if (s.pending) g.DeleteProgram(s.pending);
+    if (s.pending_x) g.DeleteProgram(s.pending_x);
+    if (s.pending_g) g.DeleteProgram(s.pending_g);
+}
 void rebuild_all() {
     g.UseProgram(0);   // (none of ours stays bound, so they go at once)
-    for (auto& kv : g_swaps) {
-        Swap& s = kv.second;
-        if (s.m.q) g.DeleteProgram(s.m.q);
-        if (s.x.q) g.DeleteProgram(s.x.q);
-        for (GLuint& x : s.sh) {
-            if (!x) continue;
-            if (s.pending) g.DetachShader(s.pending, x);
-            if (s.pending_x) g.DetachShader(s.pending_x, x);
-            g.DeleteShader(x);
-            x = 0;
-        }
-        if (s.pending) g.DeleteProgram(s.pending);
-        if (s.pending_x) g.DeleteProgram(s.pending_x);
-    }
+    for (auto& kv : g_swaps) drop_swap(kv.second);
     g_swaps.clear();
     g_cur = nullptr;
     g_ahead = false;   // all started again at once, finished one by one
+    g_fog_tick_frame = g_level_tick_frame = kNever;
     frox_reset();
+    speck_reset();
     samplers_tune();
     log("rock: quality now %s (%s): the copies are made again", kTier[tier_now()].name, g_quality == 0 ? "auto" : "set");
 }
 
-// Room copies ahead of time. The driver compiles a new room copy (the cold fog in it) in the background but finishes
-// it only when asked for its link status, which held the game about 0.5 s per copy at the start of the level (once
-// per new shader: the next start takes it from the driver's cache). So at the first program use (the title screens)
-// every room program there is gets its copy started, and the copies are finished there, a few each 100 ms, while
-// nothing is played yet.
+// Room copies ahead of time.
 void ahead_start() {
     g_ahead = true;
     int n = 0, nf = 0, progs = 0;
@@ -5670,7 +6624,8 @@ void ahead_start() {
         }
     }
     log("rock: %d programs; %d room copies and %d others started ahead", progs, n, nf);
-    frox_build();   // the air's volume too (its programs are small), and the picture's finish
+    frox_build();   // the air's volume, the specks, and the picture's finish
+    speck_build();
     post_build();
 }
 void ahead_finish(GLuint now_bound) {
@@ -5703,7 +6658,17 @@ void RK_API hk_use_program(GLuint p) {
             CpuSpan c(CP_COMPILE);
             rebuild_all();
         }
-        fog_tick();
+        const unsigned long long fr = frame_id();
+        const bool level_changed = g_base && level_number_now() != g_level.number;
+        if (g_level_tick_frame != fr || level_changed || g_weights_dirty.load(std::memory_order_relaxed)) {
+            g_level_tick_frame = fr;
+            CpuSpan lv(CP_LEVEL);
+            level_tick();
+        }
+        if (g_fog_tick_frame != fr || level_changed) {
+            g_fog_tick_frame = fr;
+            fog_tick();
+        }
         {
             CpuSpan c(CP_COMPILE);
             if (!g_ahead) ahead_start();
@@ -5742,10 +6707,6 @@ void RK_API hk_use_program(GLuint p) {
         }   // (compiling)
         if (s.m.q && !s.tess && !g_fog_on) s.m.sync = true;   // the game's own draws while the fog is off: take its values again
         if (s.m.q && (s.tess || g_fog_on)) {
-            {
-                CpuSpan lv(CP_LEVEL);
-                level_tick();
-            }
             g.UseProgram(s.m.q);
             prog_ready(p, s.m, s.tess);
             g_cur = &s;
@@ -5761,30 +6722,47 @@ void RK_API hk_delete_program(GLuint p) {
     if (it != g_swaps.end()) {
         Swap& s = it->second;
         if (g_cur == &s) g_cur = nullptr;
-        if (s.m.q) g.DeleteProgram(s.m.q);
-        if (s.x.q) g.DeleteProgram(s.x.q);
-        for (GLuint& x : s.sh) {   // never finished: its shaders and programs go
-            if (!x) continue;
-            if (s.pending) g.DetachShader(s.pending, x);
-            if (s.pending_x) g.DetachShader(s.pending_x, x);
-            g.DeleteShader(x);
-            x = 0;
-        }
-        if (s.pending) g.DeleteProgram(s.pending);
-        if (s.pending_x) g.DeleteProgram(s.pending_x);
+        drop_swap(s);
         g_swaps.erase(it);
     }
     g.DeleteProgram(p);
 }
 
-// A uniform the game sets on its program: kept there (for when ours is not used), into ours (bound) and the extras
-// program (not bound) too.
+// A uniform the game sets on its program: kept there (for when ours is not used), into ours (bound), cached on CPU so
+// froxel_pass never calls glGetUniform*, and forwarded to the grass program only when grass is active in this level.
 void RK_API hk_uniform4fv(GLint loc, GLsizei n, const GLfloat* v) {
     if (g_cur) {
         g.ProgramUniform4fv(g_game_prog, loc, n, v);
-        int l = mapped(g_cur->m, loc);
+        Prog& m = g_cur->m;
+        int l = mapped(m, loc);
         if (l >= 0) g.Uniform4fv(l, n, v);
-        if (g_cur->x.q && (l = mapped(g_cur->x, loc)) >= 0) g.ProgramUniform4fv(g_cur->x.q, l, n, v);
+        if (n > 0 && v) {
+            for (int i = 0; i < 4; ++i) {
+                if (loc == m.cam_p[i]) {
+                    const int cnt = n < (4 - i) ? n : (4 - i);
+                    memcpy(m.c_view + i * 4, v, static_cast<size_t>(cnt) * 4 * sizeof(float));
+                    for (int k = 0; k < cnt; ++k) m.c_mask |= (1u << (i + k));
+                    break;
+                }
+            }
+            if (loc == m.cam_p[6]) { memcpy(m.c_lpos, v, 4 * sizeof(float)); m.c_mask |= (1u << 6); }
+            if (loc == m.cam_p[7]) { memcpy(m.c_lcol, v, 4 * sizeof(float)); m.c_mask |= (1u << 7); }
+        }
+        const bool grass_active = g_grass.density > 0.0f && g_level.grass;
+        if (g_cur->x.q) {
+            if (grass_active) {
+                if ((l = mapped(g_cur->x, loc)) >= 0) g.ProgramUniform4fv(g_cur->x.q, l, n, v);
+            } else {
+                g_cur->x.sync = true;
+            }
+        }
+        if (g_cur->g.q) {
+            if (grass_active) {
+                if ((l = mapped(g_cur->g, loc)) >= 0) g.ProgramUniform4fv(g_cur->g.q, l, n, v);
+            } else {
+                g_cur->g.sync = true;
+            }
+        }
         return;
     }
     g.Uniform4fv(loc, n, v);
@@ -5793,9 +6771,25 @@ void RK_API hk_uniform4fv(GLint loc, GLsizei n, const GLfloat* v) {
 void RK_API hk_uniform1iv(GLint loc, GLsizei n, const GLint* v) {
     if (g_cur) {
         g.ProgramUniform1iv(g_game_prog, loc, n, v);
-        int l = mapped(g_cur->m, loc);
+        Prog& m = g_cur->m;
+        int l = mapped(m, loc);
         if (l >= 0) g.Uniform1iv(l, n, v);
-        if (g_cur->x.q && (l = mapped(g_cur->x, loc)) >= 0) g.ProgramUniform1iv(g_cur->x.q, l, n, v);
+        if (n > 0 && v && loc == m.cam_p[8]) { m.c_shadow = v[0]; m.c_mask |= (1u << 8); }
+        const bool grass_active = g_grass.density > 0.0f && g_level.grass;
+        if (g_cur->x.q) {
+            if (grass_active) {
+                if ((l = mapped(g_cur->x, loc)) >= 0) g.ProgramUniform1iv(g_cur->x.q, l, n, v);
+            } else {
+                g_cur->x.sync = true;
+            }
+        }
+        if (g_cur->g.q) {
+            if (grass_active) {
+                if ((l = mapped(g_cur->g, loc)) >= 0) g.ProgramUniform1iv(g_cur->g.q, l, n, v);
+            } else {
+                g_cur->g.sync = true;
+            }
+        }
         return;
     }
     g.Uniform1iv(loc, n, v);
@@ -5804,63 +6798,173 @@ void RK_API hk_uniform1iv(GLint loc, GLsizei n, const GLint* v) {
 void RK_API hk_uniform_matrix4fv(GLint loc, GLsizei n, GLboolean tr, const GLfloat* v) {
     if (g_cur) {
         g.ProgramUniformMatrix4fv(g_game_prog, loc, n, tr, v);
-        int l = mapped(g_cur->m, loc);
+        Prog& m = g_cur->m;
+        int l = mapped(m, loc);
         if (l >= 0) g.UniformMatrix4fv(l, n, tr, v);
-        if (g_cur->x.q && (l = mapped(g_cur->x, loc)) >= 0) g.ProgramUniformMatrix4fv(g_cur->x.q, l, n, tr, v);
+        if (n > 0 && v && (loc == m.cam_p[4] || loc == m.cam_p[5])) {
+            float* dst = loc == m.cam_p[4] ? m.c_proj : m.c_shm;
+            if (!tr) memcpy(dst, v, 16 * sizeof(float));
+            else for (int r0 = 0; r0 < 4; ++r0) for (int c0 = 0; c0 < 4; ++c0) dst[c0 * 4 + r0] = v[r0 * 4 + c0];
+            m.c_mask |= (1u << (loc == m.cam_p[4] ? 4 : 5));
+        }
+        const bool grass_active = g_grass.density > 0.0f && g_level.grass;
+        if (g_cur->x.q) {
+            if (grass_active) {
+                if ((l = mapped(g_cur->x, loc)) >= 0) g.ProgramUniformMatrix4fv(g_cur->x.q, l, n, tr, v);
+            } else {
+                g_cur->x.sync = true;
+            }
+        }
+        if (g_cur->g.q) {
+            if (grass_active) {
+                if ((l = mapped(g_cur->g, loc)) >= 0) g.ProgramUniformMatrix4fv(g_cur->g.q, l, n, tr, v);
+            } else {
+                g_cur->g.sync = true;
+            }
+        }
         return;
     }
     g.UniformMatrix4fv(loc, n, tr, v);
 }
 
-// The extras after an opaque room draw, with the extras program (the room's own draw had no geometry shader):
-//   * the grass: the same draw again with uIce.x 2: only faces whose texture can grow blades get through the
-//     tessellation control (as finely as the room's draw, so the blades stand on its surface); the geometry shader
-//     makes only the blades; the game's state as it is;
-//   * the specks: uIce.x 1, only floors near the eye; their light added (one, one), no depth written, faces not culled
-//     (the sprites face the eye either way); the game's state put back after.
-void extras_pass(Swap& s, GLsizei count, GLenum type, const void* idx) {
-    if (!s.x.q || s.x.ice < 0) return;
-    const GlState& t = st();
-    if (t.blend) return;   // (opaque room draws only)
-    const bool grass = g_grass.density > 0.0f && g_level.grass;
-    float amount = 0.0f, bright = 1.0f;
-    bool breath = false;
-    if (g_fog_on) {
-        speck_amounts(atmos_of(g_level.number), &amount, &bright);
-        std::lock_guard<std::mutex> lock(g_breath_mx);
-        breath = g_breath.on;
+// Persistent GPU ring buffers and once-per-frame reset compute shader for the zero-GS grass pipeline.
+struct GrassGpu {
+    bool tried = false, ok = false;
+    GLuint p_reset = 0, ctrl_buf = 0, blade_buf = 0, vao = 0;
+    GLint u_slot = -1;
+    int frame_draws = 0;
+    unsigned long long reset_frame = kNever;
+};
+GrassGpu g_grass_gpu;
+
+const char* const kGrassResetCs = R"GLSL(#version 430 core
+layout(local_size_x = 64) in;
+struct RkIndirectCmd { uint count, instanceCount, first, baseInstance; };
+layout(std430, binding = 6) buffer RkGrassCtrl {
+    RkIndirectCmd rk_cmd[512];
+    uint rk_head[4];
+    uint rk_idx[];
+};
+uniform vec4 uGrassSlot;
+void main() {
+    uint tid = gl_GlobalInvocationID.x;
+    if (tid >= 128u) return;
+    uint fs = uint(int(uGrassSlot.z + 0.5)) & 3u;
+    uint s = fs * 128u + tid;
+    rk_cmd[s].count = 5u;
+    rk_cmd[s].instanceCount = 0u;
+    rk_cmd[s].first = 0u;
+    rk_cmd[s].baseInstance = 0u;
+    if (tid == 0u && uGrassSlot.w > 0.5) rk_head[fs] = 0u;
+}
+)GLSL";
+
+bool grass_gpu_build() {
+    GrassGpu& gg = g_grass_gpu;
+    if (gg.tried) return gg.ok;
+    gg.tried = true;
+    if (!g_grass_nogs_ok) return false;
+    const std::string cs_src = kGrassResetCs;
+    uint8_t key[32];
+    const StageSrc st_cs[1] = {{GL_COMPUTE_SHADER_, &cs_src}};
+    prog_cache_key(st_cs, 1, nullptr, key);
+    gg.p_reset = prog_cache_load(key);
+    if (!gg.p_reset) {
+        GLuint cs = compile(GL_COMPUTE_SHADER_, cs_src, "grass reset compute shader", 0);
+        if (!cs) return false;
+        GLuint q = g.CreateProgram();
+        g.AttachShader(q, cs);
+        if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(q, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
+        g.LinkProgram(q);
+        GLint ok = 0;
+        g.GetProgramiv(q, GL_LINK_STATUS, &ok);
+        g.DetachShader(q, cs);
+        g.DeleteShader(cs);
+        if (!ok) { g.DeleteProgram(q); return false; }
+        prog_cache_save(key, q);
+        gg.p_reset = q;
     }
-    const bool specks = g_fog_on && (amount > 0.0f || breath);
-    if (!grass && !specks) return;
+    gg.u_slot = g.GetUniformLocation(gg.p_reset, "uGrassSlot");
+    if (!gg.ctrl_buf) {
+        g.GenBuffers(1, &gg.ctrl_buf);
+        g.BindBuffer(GL_SHADER_STORAGE_BUFFER_, gg.ctrl_buf);
+        const ptrdiff_t sz = static_cast<ptrdiff_t>(512 * 4 + 4 + 512 * 16384) * static_cast<ptrdiff_t>(sizeof(uint32_t));
+        g.BufferData(GL_SHADER_STORAGE_BUFFER_, sz, nullptr, GL_DYNAMIC_DRAW_);
+    }
+    if (!gg.blade_buf) {
+        g.GenBuffers(1, &gg.blade_buf);
+        g.BindBuffer(GL_SHADER_STORAGE_BUFFER_, gg.blade_buf);
+        g.BufferData(GL_SHADER_STORAGE_BUFFER_, static_cast<ptrdiff_t>(4) * 65536 * 6 * 16, nullptr, GL_DYNAMIC_DRAW_);
+    }
+    g.BindBuffer(GL_SHADER_STORAGE_BUFFER_, 0);
+    if (!gg.vao) g.GenVertexArrays(1, &gg.vao);
+    gg.ok = true;
+    return true;
+}
+
+// Resets all 128 indirect grass command slots of this frame in a single compute dispatch (co-dispatched with froxel_pass
+// before 3D draws start, so Intel Arc never switches between 3D and Compute pipelines mid-frame).
+bool grass_frame_reset(unsigned long long frame, bool issue_barrier, bool reset_head = true) {
+    if (!g_grass_nogs_ok || g_grass.density <= 0.0f || !g_level.grass || !kTier[tier_now()].extras || (g_cut & 32))
+        return false;
+    if (!grass_gpu_build()) return false;
+    GrassGpu& gg = g_grass_gpu;
+    gg.reset_frame = frame;
+    gg.frame_draws = 0;
+    const float slot_v[4] = {0.0f, 0.0f, static_cast<float>(frame & 3ull), reset_head ? 1.0f : 0.0f};
+    g.BindBufferBase(GL_SHADER_STORAGE_BUFFER_, 6, gg.ctrl_buf);
+    g.BindBufferBase(GL_SHADER_STORAGE_BUFFER_, 7, gg.blade_buf);
+    g.UseProgram(gg.p_reset);
+    if (gg.u_slot >= 0) g.ProgramUniform4fv(gg.p_reset, gg.u_slot, 1, slot_v);
+    g.DispatchCompute(2, 1, 1);
+    if (issue_barrier) g.MemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT_);
+    return true;
+}
+
+// Grass pass after an opaque room draw (specks and breath draw once per frame via specks_pass).
+void extras_pass(Swap& s, GLsizei count, GLenum type, const void* idx) {
+    if (!s.x.q || g_grass.density <= 0.0f || !g_level.grass) return;
+    if (st().blend) return;   // (opaque room draws only)
+    if (s.nogs_grass && s.g.q && grass_gpu_build()) {
+        GrassGpu& gg = g_grass_gpu;
+        const unsigned long long frame = frame_id();
+        gp_mark(GP_GRASS);
+        if (gg.reset_frame != frame) grass_frame_reset(frame, true, true);
+        else if (gg.frame_draws >= 128) grass_frame_reset(frame, true, false);
+        const int cur_slot = static_cast<int>((frame & 3ull) * 128ull) + gg.frame_draws++;
+        const float slot_v[4] = {static_cast<float>(cur_slot), 0.0f, static_cast<float>(frame & 3ull), 0.0f};
+        GLint vao = 0;
+        g.GetIntegerv(0x85B5 /*GL_VERTEX_ARRAY_BINDING*/, &vao);
+        g.BindBufferBase(GL_SHADER_STORAGE_BUFFER_, 6, gg.ctrl_buf);
+        g.BindBufferBase(GL_SHADER_STORAGE_BUFFER_, 7, gg.blade_buf);
+        // 1. Gather visible green blade roots via 3-vertex TCS + point_mode TES (no 32-vertex URB stall, no GS)
+        g.UseProgram(s.g.q);
+        prog_ready(g_game_prog, s.g, true);
+        if (s.g.grass_slot >= 0) g.ProgramUniform4fv(s.g.q, s.g.grass_slot, 1, slot_v);
+        g.Enable(GL_RASTERIZER_DISCARD_);
+        g.DrawElements(GL_PATCHES, count, type, idx);
+        g.Disable(GL_RASTERIZER_DISCARD_);
+        g.MemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT_ | GL_COMMAND_BARRIER_BIT_);
+        // 2. Draw all gathered 5-vertex triangle-strip blades in one indirect instanced draw (zero GS)
+        g.UseProgram(s.x.q);
+        prog_ready(g_game_prog, s.x, true);
+        if (s.x.grass_slot >= 0) g.ProgramUniform4fv(s.x.q, s.x.grass_slot, 1, slot_v);
+        g.BindVertexArray(gg.vao);
+        g.BindBuffer(GL_DRAW_INDIRECT_BUFFER_, gg.ctrl_buf);
+        g.DrawArraysIndirect(0x0005 /*GL_TRIANGLE_STRIP*/,
+                             reinterpret_cast<const void*>(static_cast<uintptr_t>(cur_slot) * 16));
+        g.BindBuffer(GL_DRAW_INDIRECT_BUFFER_, 0);
+        g.BindVertexArray(static_cast<GLuint>(vao));
+        gp_done();
+        g.UseProgram(s.m.q);
+        ++g_stat_ice;
+        return;
+    }
     g.UseProgram(s.x.q);
     prog_ready(g_game_prog, s.x, true);
-    const float sec = static_cast<float>(fmod(g_air.t, 20000.0));
-    const float off[4] = {0.0f, sec, amount, bright};
-    if (grass) {
-        const float on[4] = {2.0f, sec, amount, bright};
-        g.ProgramUniform4fv(s.x.q, s.x.ice, 1, on);
-        gp_mark(GP_GRASS);
-        g.DrawElements(GL_PATCHES, count, type, idx);
-        gp_done();
-    }
-    if (specks) {
-        const float on[4] = {1.0f, sec, amount, bright};
-        const GLenum src = t.src, dst = t.dst;
-        const bool depth_write = t.depth_write, cull = t.cull;
-        st_enable(GL_BLEND, true);
-        st_blend_func(1, 1);   // GL_ONE, GL_ONE
-        st_depth_mask(false);
-        if (cull) st_enable(GL_CULL_FACE, false);
-        g.ProgramUniform4fv(s.x.q, s.x.ice, 1, on);
-        gp_mark(GP_SPECKS);
-        g.DrawElements(GL_PATCHES, count, type, idx);
-        gp_done();
-        if (cull) st_enable(GL_CULL_FACE, true);
-        st_depth_mask(depth_write);
-        st_blend_func(src, dst);
-        st_enable(GL_BLEND, false);
-    }
-    g.ProgramUniform4fv(s.x.q, s.x.ice, 1, off);
+    gp_mark(GP_GRASS);
+    g.DrawElements(GL_PATCHES, count, type, idx);
+    gp_done();
     g.UseProgram(s.m.q);
     ++g_stat_ice;
 }
@@ -5883,12 +6987,14 @@ constexpr GLenum GL_FRAMEBUFFER_ = 0x8D40, GL_READ_FRAMEBUFFER_ = 0x8CA8, GL_DRA
 struct SceneCopy {
     GLuint fbo = 0, col = 0, dep = 0;
     int w = 0, h = 0;
+    GLint last_fb = -1;
     GLenum fmt = 0;
     double t = -1;
     bool ok = false, broken = false;
     GLint vp[4] = {};
 };
 SceneCopy g_sc;
+void specks_pass();
 bool copy_frame(SceneCopy& c);
 bool scene_copy() {
     SceneCopy& c = g_sc;
@@ -5902,34 +7008,42 @@ bool scene_copy() {
 bool copy_frame(SceneCopy& c) {
     c.ok = false;
     if (!g_ssr_ok || c.broken) return false;
-    while (g.GetError()) {}
     GLint vp[4] = {}, drawfb = 0, readfb = 0;
     g.GetIntegerv(GL_VIEWPORT_, vp);
     g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &drawfb);
     g.GetIntegerv(GL_READ_FRAMEBUFFER_BINDING_, &readfb);
     if (vp[2] < 16 || vp[3] < 16) return false;
     g.BindFramebuffer(GL_READ_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
-    GLint ds = 0, ss = 0, ct = 0, rb = 0;
-    const GLenum att = drawfb ? GL_DEPTH_ATTACHMENT_ : GL_DEPTH_;
-    g.GetFramebufferAttachmentParameteriv(GL_READ_FRAMEBUFFER_, att, GL_ATT_DEPTH_SIZE, &ds);
-    g.GetFramebufferAttachmentParameteriv(GL_READ_FRAMEBUFFER_, att, GL_ATT_STENCIL_SIZE, &ss);
-    g.GetFramebufferAttachmentParameteriv(GL_READ_FRAMEBUFFER_, att, GL_ATT_COMPONENT_TYPE, &ct);
-    g.GetIntegerv(GL_READ_BUFFER_, &rb);
-    const GLenum fmt = ds == 32 && ct == static_cast<GLint>(GL_FLOAT) ? (ss ? GL_DEPTH32F_STENCIL8_ : GL_DEPTH_COMPONENT32F_)
-                     : ds == 24 ? (ss ? GL_DEPTH24_STENCIL8_ : GL_DEPTH_COMPONENT24_)
-                     : ds == 16 ? GL_DEPTH_COMPONENT16_ : 0;
     auto restore = [&] {
         g.BindFramebuffer(GL_READ_FRAMEBUFFER_, static_cast<GLuint>(readfb));
         g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
     };
-    if (!fmt) {
-        log("rock: water reflections off: the game's depth buffer is %d bits (stencil %d, type %X), not one a copy can take",
-            ds, ss, ct);
-        c.broken = true;
-        restore();
-        return false;
+    GLint rb = 0;
+    g.GetIntegerv(GL_READ_BUFFER_, &rb);
+    const bool need_probe = !c.fbo || c.w != vp[2] || c.h != vp[3] || c.last_fb != drawfb || !c.fmt;
+    GLenum fmt = c.fmt;
+    GLint ds = 0, ss = 0, ct = 0;
+    if (need_probe) {
+        while (g.GetError()) {}
+        const GLenum att = drawfb ? GL_DEPTH_ATTACHMENT_ : GL_DEPTH_;
+        g.GetFramebufferAttachmentParameteriv(GL_READ_FRAMEBUFFER_, att, GL_ATT_DEPTH_SIZE, &ds);
+        g.GetFramebufferAttachmentParameteriv(GL_READ_FRAMEBUFFER_, att, GL_ATT_STENCIL_SIZE, &ss);
+        g.GetFramebufferAttachmentParameteriv(GL_READ_FRAMEBUFFER_, att, GL_ATT_COMPONENT_TYPE, &ct);
+        fmt = ds == 32 && ct == static_cast<GLint>(GL_FLOAT) ? (ss ? GL_DEPTH32F_STENCIL8_ : GL_DEPTH_COMPONENT32F_)
+            : ds == 24 ? (ss ? GL_DEPTH24_STENCIL8_ : GL_DEPTH_COMPONENT24_)
+            : ds == 16 ? GL_DEPTH_COMPONENT16_ : 0;
+        if (!fmt) {
+            log("rock: water reflections off: the game's depth buffer is %d bits (stencil %d, type %X), not one a copy can take",
+                ds, ss, ct);
+            c.broken = true;
+            restore();
+            return false;
+        }
+        c.last_fb = drawfb;
     }
+    bool check_err = false;
     if (c.w != vp[2] || c.h != vp[3] || c.fmt != fmt || !c.fbo) {   // (re)made at the viewport's size
+        check_err = true;
         GLint active = 0, bound = 0;
         g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
         g.ActiveTexture(GL_TEXTURE0 + 7);
@@ -5940,16 +7054,17 @@ bool copy_frame(SceneCopy& c) {
         if (!c.col) g.GenTextures(1, &c.col);
         if (!c.dep) g.GenTextures(1, &c.dep);
         g.BindTexture(GL_TEXTURE_2D, c.col);
-        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA16F_), vp[2], vp[3], 0, GL_RGBA, GL_HALF_FLOAT_, nullptr);
+        // RGBA8 matches the game's 8-bit sRGB framebuffer storage at half the memory bandwidth of RGBA16F.
+        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), vp[2], vp[3], 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
         g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(GL_LINEAR));
         g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(GL_LINEAR));
         g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, static_cast<GLint>(GL_CLAMP_TO_EDGE));
         g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, static_cast<GLint>(GL_CLAMP_TO_EDGE));
         g.BindTexture(GL_TEXTURE_2D, c.dep);
-        const bool st = fmt == GL_DEPTH24_STENCIL8_ || fmt == GL_DEPTH32F_STENCIL8_;
+        const bool st_att = fmt == GL_DEPTH24_STENCIL8_ || fmt == GL_DEPTH32F_STENCIL8_;
         const GLenum type = fmt == GL_DEPTH24_STENCIL8_ ? GL_UNSIGNED_INT_24_8_ : fmt == GL_DEPTH32F_STENCIL8_ ? GL_FLOAT_32_24_8_REV_
                           : fmt == GL_DEPTH_COMPONENT32F_ ? GL_FLOAT : GL_UNSIGNED_INT;
-        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(fmt), vp[2], vp[3], 0, st ? GL_DEPTH_STENCIL_ : GL_DEPTH_COMPONENT_, type,
+        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(fmt), vp[2], vp[3], 0, st_att ? GL_DEPTH_STENCIL_ : GL_DEPTH_COMPONENT_, type,
                      nullptr);
         g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(GL_NEAREST));
         g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(GL_NEAREST));
@@ -5962,7 +7077,7 @@ bool copy_frame(SceneCopy& c) {
         if (!c.fbo) g.GenFramebuffers(1, &c.fbo);
         g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, c.fbo);
         g.FramebufferTexture2D(GL_DRAW_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_, GL_TEXTURE_2D, c.col, 0);
-        g.FramebufferTexture2D(GL_DRAW_FRAMEBUFFER_, st ? GL_DEPTH_STENCIL_ATTACHMENT_ : GL_DEPTH_ATTACHMENT_, GL_TEXTURE_2D,
+        g.FramebufferTexture2D(GL_DRAW_FRAMEBUFFER_, st_att ? GL_DEPTH_STENCIL_ATTACHMENT_ : GL_DEPTH_ATTACHMENT_, GL_TEXTURE_2D,
                                c.dep, 0);
         g.DrawBuffer(GL_COLOR_ATTACHMENT0_);
         const GLenum status = g.CheckFramebufferStatus(GL_DRAW_FRAMEBUFFER_);
@@ -5983,11 +7098,13 @@ bool copy_frame(SceneCopy& c) {
     g.BlitFramebuffer(vp[0], vp[1], vp[0] + vp[2], vp[1] + vp[3], 0, 0, vp[2], vp[3], 0x100 /*depth*/, GL_NEAREST);
     if (rb == GL_NONE_) g.ReadBuffer(GL_NONE_);
     restore();
-    const GLenum e = g.GetError();
-    if (e) {
-        log("rock: water reflections off: copying the scene gave GL error %X", e);
-        c.broken = true;
-        return false;
+    if (check_err) {
+        const GLenum e = g.GetError();
+        if (e) {
+            log("rock: water reflections off: copying the scene gave GL error %X", e);
+            c.broken = true;
+            return false;
+        }
     }
     memcpy(c.vp, vp, sizeof vp);
     c.ok = true;
@@ -6048,15 +7165,17 @@ constexpr GLenum GL_TEXTURE_3D_BINDING_ = 0x806A, GL_VERTEX_ARRAY_BINDING_ = 0x8
                  GL_MAX_TEXTURE_IMAGE_UNITS_ = 0x8872, GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS_ = 0x8B4D;
 struct Frox {
     bool tried = false, ok = false;
-    GLuint scatter = 0, integrate = 0;   // the two passes' programs
-    Prog sp;                              // the scatter program's air uniforms (set_fog fills them)
+    GLuint cs = 0;                        // single-pass O(D) compute shader (where supported, e.g. Intel Arc)
+    GLuint scatter = 0, integrate = 0;    // fallback two-pass programs
+    Prog sp;                              // the volume program's air uniforms (set_fog fills them)
     GLint s_ip = -1, s_d = -1, s_c = -1, s_view = -1, s_proj = -1, s_shm = -1, s_lpos = -1, s_lcol = -1, s_sh = -1;
     GLint i_s = -1, i_d = -1;
     GLuint tex_s = 0, tex_i = 0, fbo_s = 0, fbo_i = 0, vao = 0;
     int w = 0, h = 0, d = 0;
     unsigned long long frame = kNever;
-    float shm[16] = {}, lpos[4] = {}, lcol[4] = {};   // the shadow matrix and the main light as last read
+    float view[16] = {}, shm[16] = {}, lpos[4] = {}, lcol[4] = {};   // camera view, shadow matrix and main light
     GLint shadow_unit = -1;
+    GLuint shadow_tex = 0;
 };
 Frox g_fx;
 float g_cam_proj[16] = {}, g_cam_ip[16] = {};   // the main camera's projection and its inverse, as last read
@@ -6090,9 +7209,10 @@ bool invert4(const float* m, float* o) {
 // everything of the volume gone (a new tier or new cuts: it is made again)
 void frox_reset() {
     Frox& f = g_fx;
+    if (f.cs) g.DeleteProgram(f.cs);
     if (f.scatter) g.DeleteProgram(f.scatter);
     if (f.integrate) g.DeleteProgram(f.integrate);
-    f.scatter = f.integrate = 0;
+    f.cs = f.scatter = f.integrate = 0;
     f.tried = f.ok = false;
     f.frame = kNever;
     g_frox_d[3] = 0.0f;
@@ -6106,60 +7226,108 @@ bool frox_build() {
     GLint units = 0, combined = 0;
     g.GetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS_, &units);
     g.GetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS_, &combined);
-    if (!g.GenVertexArrays || !g.BindVertexArray || !g.DrawArraysInstanced || !g.FramebufferTexture || !g.Viewport ||
-        !g.GenFramebuffers || !g.BindFramebuffer || !g.CheckFramebufferStatus || units <= kFroxScatterUnit ||
-        combined <= kFroxScatterUnit) {
+    const bool can_cs = g.DispatchCompute && g.BindImageTexture && g.MemoryBarrier && units > kFroxUnit && combined > kFroxUnit;
+    if (!can_cs && (!g.GenVertexArrays || !g.BindVertexArray || !g.DrawArraysInstanced || !g.FramebufferTexture ||
+                    !g.Viewport || !g.GenFramebuffers || !g.BindFramebuffer || !g.CheckFramebufferStatus ||
+                    units <= kFroxScatterUnit || combined <= kFroxScatterUnit)) {
         log("rock: the air's volume cannot be made here (texture units %d / %d); no fog", units, combined);
         return false;
     }
     const int tier = tier_now();
-    auto program = [&](const std::string& fs_src, const char* what) -> GLuint {
-        GLuint vs = compile(GL_VERTEX_SHADER, kFroxVs, "air volume vertex shader", 0);
-        GLuint gs = compile(GL_GEOMETRY_SHADER, kFroxGs, "air volume geometry shader", 0);
-        GLuint fs = compile(GL_FRAGMENT_SHADER, fs_src, what, 0);
-        if (!vs || !gs || !fs) return 0;
-        GLuint q = g.CreateProgram();
-        g.AttachShader(q, vs);
-        g.AttachShader(q, gs);
-        g.AttachShader(q, fs);
-        g.LinkProgram(q);
-        GLint ok = 0;
-        g.GetProgramiv(q, GL_LINK_STATUS, &ok);
-        if (!ok) {
-            char msg[2048] = {};
-            g.GetProgramInfoLog(q, sizeof msg - 1, nullptr, msg);
-            if (!msg[0]) for (GLuint x : {vs, gs, fs}) { g.GetShaderInfoLog(x, sizeof msg - 1, nullptr, msg); if (msg[0]) break; }
-            log("rock: the air volume's %s does not link: %s", what, msg);
+    if (can_cs) {
+        const std::string cs_src = "#version 430 core\n" + rk_defs(tier) + kShadowDecl +
+                                   "uniform vec4 uViewMatrix[4];\nuniform mat4 uProjMatrix;\n" + kFog + kFroxAt + kFroxCsBody;
+        uint8_t key[32];
+        const StageSrc st_cs[1] = {{GL_COMPUTE_SHADER_, &cs_src}};
+        prog_cache_key(st_cs, 1, nullptr, key);
+        f.cs = prog_cache_load(key);
+        if (!f.cs) {
+            GLuint cs = compile(GL_COMPUTE_SHADER_, cs_src, "air volume compute shader", 0);
+            if (cs) {
+                GLuint q = g.CreateProgram();
+                g.AttachShader(q, cs);
+                if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(q, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
+                g.LinkProgram(q);
+                GLint ok = 0;
+                g.GetProgramiv(q, GL_LINK_STATUS, &ok);
+                g.DetachShader(q, cs);
+                g.DeleteShader(cs);
+                if (ok) {
+                    prog_cache_save(key, q);
+                    f.cs = q;
+                } else {
+                    g.DeleteProgram(q);
+                }
+            }
         }
-        for (GLuint x : {vs, gs, fs}) { g.DetachShader(q, x); g.DeleteShader(x); }
-        if (!ok) { g.DeleteProgram(q); return 0; }
-        return q;
-    };
-    f.scatter = program("#version 400 core\n" + rk_defs(tier) + kShadowDecl +
-                        "uniform vec4 uViewMatrix[4];\nuniform mat4 uProjMatrix;\n" + kFog + kFroxScatter, "pass 1 (the cells)");
-    f.integrate = program(kFroxIntegrate, "pass 2 (from the eye)");
-    if (!f.scatter || !f.integrate) return false;
-    fog_locations(f.scatter, f.sp);
-    f.s_ip = g.GetUniformLocation(f.scatter, "uFroxIP");
-    f.s_d = g.GetUniformLocation(f.scatter, "uFroxD");
-    f.s_c = g.GetUniformLocation(f.scatter, "uFroxC");
-    f.s_view = g.GetUniformLocation(f.scatter, "uViewMatrix");
-    f.s_proj = g.GetUniformLocation(f.scatter, "uProjMatrix");
-    f.s_shm = g.GetUniformLocation(f.scatter, "uShadowMatrix");
-    f.s_lpos = g.GetUniformLocation(f.scatter, "uLightPos");
-    f.s_lcol = g.GetUniformLocation(f.scatter, "uLightCol");
-    f.s_sh = g.GetUniformLocation(f.scatter, "sShadow");
-    f.i_s = g.GetUniformLocation(f.integrate, "uFroxS");
-    f.i_d = g.GetUniformLocation(f.integrate, "uFroxD");
+    }
+    if (!f.cs) {
+        if (!g.GenVertexArrays || !g.BindVertexArray || !g.DrawArraysInstanced || !g.FramebufferTexture || !g.Viewport ||
+            !g.GenFramebuffers || !g.BindFramebuffer || !g.CheckFramebufferStatus || units <= kFroxScatterUnit ||
+            combined <= kFroxScatterUnit)
+            return false;
+        const std::string vs_s = kFroxVs, gs_s = kFroxGs;
+        auto program = [&](const std::string& fs_src, const char* what) -> GLuint {
+            uint8_t key[32];
+            const StageSrc st_p[3] = {{GL_VERTEX_SHADER, &vs_s}, {GL_GEOMETRY_SHADER, &gs_s}, {GL_FRAGMENT_SHADER, &fs_src}};
+            prog_cache_key(st_p, 3, nullptr, key);
+            if (GLuint qc = prog_cache_load(key)) return qc;
+            GLuint vs = compile(GL_VERTEX_SHADER, vs_s, "air volume vertex shader", 0);
+            GLuint gs = compile(GL_GEOMETRY_SHADER, gs_s, "air volume geometry shader", 0);
+            GLuint fs = compile(GL_FRAGMENT_SHADER, fs_src, what, 0);
+            if (!vs || !gs || !fs) {
+                if (vs) g.DeleteShader(vs);
+                if (gs) g.DeleteShader(gs);
+                if (fs) g.DeleteShader(fs);
+                return 0;
+            }
+            GLuint q = g.CreateProgram();
+            g.AttachShader(q, vs);
+            g.AttachShader(q, gs);
+            g.AttachShader(q, fs);
+            if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(q, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
+            g.LinkProgram(q);
+            GLint ok = 0;
+            g.GetProgramiv(q, GL_LINK_STATUS, &ok);
+            if (!ok) {
+                char msg[2048] = {};
+                g.GetProgramInfoLog(q, sizeof msg - 1, nullptr, msg);
+                if (!msg[0]) for (GLuint x : {vs, gs, fs}) { g.GetShaderInfoLog(x, sizeof msg - 1, nullptr, msg); if (msg[0]) break; }
+                log("rock: the air volume's %s does not link: %s", what, msg);
+            }
+            for (GLuint x : {vs, gs, fs}) { g.DetachShader(q, x); g.DeleteShader(x); }
+            if (!ok) { g.DeleteProgram(q); return 0; }
+            prog_cache_save(key, q);
+            return q;
+        };
+        f.scatter = program("#version 400 core\n" + rk_defs(tier) + kShadowDecl +
+                            "uniform vec4 uViewMatrix[4];\nuniform mat4 uProjMatrix;\n" + kFog + kFroxAt + kFroxScatter, "pass 1 (the cells)");
+        f.integrate = program(kFroxIntegrate, "pass 2 (from the eye)");
+        if (!f.scatter || !f.integrate) return false;
+        f.i_s = g.GetUniformLocation(f.integrate, "uFroxS");
+        f.i_d = g.GetUniformLocation(f.integrate, "uFroxD");
+    }
+    const GLuint main_p = f.cs ? f.cs : f.scatter;
+    fog_locations(main_p, f.sp);
+    f.s_ip = g.GetUniformLocation(main_p, "uFroxIP");
+    f.s_d = g.GetUniformLocation(main_p, "uFroxD");
+    f.s_c = g.GetUniformLocation(main_p, "uFroxC");
+    f.s_view = g.GetUniformLocation(main_p, "uViewMatrix");
+    f.s_proj = g.GetUniformLocation(main_p, "uProjMatrix");
+    f.s_shm = g.GetUniformLocation(main_p, "uShadowMatrix");
+    f.s_lpos = g.GetUniformLocation(main_p, "uLightPos");
+    f.s_lcol = g.GetUniformLocation(main_p, "uLightCol");
+    f.s_sh = g.GetUniformLocation(main_p, "sShadow");
     const FroxSize sz = kFroxSize[tier];
-    if (sz.w != f.w || sz.h != f.h || sz.d != f.d || !f.tex_s) {
+    if (sz.w != f.w || sz.h != f.h || sz.d != f.d || !f.tex_i || (!f.cs && !f.tex_s)) {
         GLint active = 0, bound = 0, unpack = 0;
         g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
         g.GetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
         if (unpack) g.BindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
-        g.ActiveTexture(GL_TEXTURE0 + kFroxScatterUnit);
+        g.ActiveTexture(GL_TEXTURE0 + kFroxUnit);
         g.GetIntegerv(GL_TEXTURE_3D_BINDING_, &bound);
         for (GLuint* t : {&f.tex_s, &f.tex_i}) {
+            if (f.cs && t == &f.tex_s) continue;
             if (!*t) g.GenTextures(1, t);
             g.BindTexture(GL_TEXTURE_3D, *t);
             g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_RGBA16F_), sz.w, sz.h, sz.d, 0, GL_RGBA, GL_HALF_FLOAT_, nullptr);
@@ -6173,29 +7341,32 @@ bool frox_build() {
         g.BindTexture(GL_TEXTURE_3D, static_cast<GLuint>(bound));
         if (unpack) g.BindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(unpack));
         g.ActiveTexture(static_cast<GLenum>(active));
-        GLint drawfb = 0;
-        g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &drawfb);
-        bool complete = true;
-        for (int i = 0; i < 2; ++i) {
-            GLuint& fb = i ? f.fbo_i : f.fbo_s;
-            if (!fb) g.GenFramebuffers(1, &fb);
-            g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, fb);
-            g.FramebufferTexture(GL_DRAW_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_, i ? f.tex_i : f.tex_s, 0);   // (all slices)
-            g.DrawBuffer(GL_COLOR_ATTACHMENT0_);
-            complete = complete && g.CheckFramebufferStatus(GL_DRAW_FRAMEBUFFER_) == GL_FRAMEBUFFER_COMPLETE_;
-        }
-        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
-        if (!complete) {
-            log("rock: the air's volume: its framebuffers are not complete; no fog");
-            return false;
+        if (!f.cs) {
+            GLint drawfb = 0;
+            g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &drawfb);
+            bool complete = true;
+            for (int i = 0; i < 2; ++i) {
+                GLuint& fb = i ? f.fbo_i : f.fbo_s;
+                if (!fb) g.GenFramebuffers(1, &fb);
+                g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, fb);
+                g.FramebufferTexture(GL_DRAW_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_, i ? f.tex_i : f.tex_s, 0);
+                g.DrawBuffer(GL_COLOR_ATTACHMENT0_);
+                complete = complete && g.CheckFramebufferStatus(GL_DRAW_FRAMEBUFFER_) == GL_FRAMEBUFFER_COMPLETE_;
+            }
+            g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
+            if (!complete) {
+                log("rock: the air's volume: its framebuffers are not complete; no fog");
+                return false;
+            }
         }
         f.w = sz.w;
         f.h = sz.h;
         f.d = sz.d;
     }
-    if (!f.vao) g.GenVertexArrays(1, &f.vao);
+    if (!f.cs && !f.vao) g.GenVertexArrays(1, &f.vao);
     f.ok = true;
-    log("rock: the air's volume: %d x %d x %d cells, %.0f to %.0f units from the eye", f.w, f.h, f.d, kFroxNear, kFroxFar);
+    log("rock: the air's volume: %d x %d x %d cells, %.0f to %.0f units from the eye (%s)", f.w, f.h, f.d, kFroxNear,
+        kFroxFar, f.cs ? "single-pass compute" : "layered");
     return true;
 }
 
@@ -6209,81 +7380,260 @@ void froxel_pass(Prog& cur) {
         g_frox_d[3] = 0.0f;
         return;
     }
-    // the camera from the program about to draw; the main light and the shadow map where it has them (or as last read)
+    // Read camera & light uniforms from Prog's CPU cache (zero glGetUniform* synchronization calls in steady state).
     float view[16], proj[16], ip[16];
-    for (int i = 0; i < 4; ++i) g.GetUniformfv(cur.q, cur.cam[i], view + i * 4);
-    g.GetUniformfv(cur.q, cur.cam[4], proj);
+    if ((cur.c_mask & 0x0Fu) == 0x0Fu) memcpy(view, cur.c_view, sizeof view);
+    else for (int i = 0; i < 4; ++i) g.GetUniformfv(cur.q, cur.cam[i], view + i * 4);
+    if (cur.c_mask & (1u << 4)) memcpy(proj, cur.c_proj, sizeof proj);
+    else g.GetUniformfv(cur.q, cur.cam[4], proj);
     if (!invert4(proj, ip)) { g_frox_d[3] = 0.0f; return; }
-    memcpy(g_cam_proj, proj, sizeof proj);   // (the picture's finish takes them too)
+    memcpy(f.view, view, sizeof view);
+    memcpy(g_cam_proj, proj, sizeof proj);
     memcpy(g_cam_ip, ip, sizeof ip);
     g_cam_frame = frame;
     const bool shadow = cur.cam[5] >= 0 && cur.cam[6] >= 0 && cur.cam[7] >= 0 && cur.cam[8] >= 0;
     if (shadow) {
-        g.GetUniformfv(cur.q, cur.cam[5], f.shm);
-        g.GetUniformfv(cur.q, cur.cam[6], f.lpos);
-        g.GetUniformfv(cur.q, cur.cam[7], f.lcol);
-        g.GetUniformiv(cur.q, cur.cam[8], &f.shadow_unit);
+        if ((cur.c_mask & 0x1E0u) == 0x1E0u) {
+            memcpy(f.shm, cur.c_shm, sizeof f.shm);
+            memcpy(f.lpos, cur.c_lpos, sizeof f.lpos);
+            memcpy(f.lcol, cur.c_lcol, sizeof f.lcol);
+            f.shadow_unit = cur.c_shadow;
+        } else {
+            g.GetUniformfv(cur.q, cur.cam[5], f.shm);
+            g.GetUniformfv(cur.q, cur.cam[6], f.lpos);
+            g.GetUniformfv(cur.q, cur.cam[7], f.lcol);
+            g.GetUniformiv(cur.q, cur.cam[8], &f.shadow_unit);
+        }
     }
     gp_mark(GP_FROX);
-    GLint drawfb = 0, vao = 0, active = 0, vp[4] = {};
-    g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &drawfb);
-    g.GetIntegerv(GL_VERTEX_ARRAY_BINDING_, &vao);
+    GLint active = 0, vp[4] = {};
     g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
     g.GetIntegerv(GL_VIEWPORT_, vp);
-    const GLboolean scissor = g.IsEnabled(GL_SCISSOR_TEST_);
-    const GlState& t = st();
-    const bool blend = t.blend, cull = t.cull;
-    if (blend) st_enable(GL_BLEND, false);
-    if (cull) st_enable(GL_CULL_FACE, false);
-    if (scissor) g.Disable(GL_SCISSOR_TEST_);
-    g.BindVertexArray(f.vao);
-    // pass 1: the cells
-    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, f.fbo_s);
-    g.Viewport(0, 0, f.w, f.h);
-    g.UseProgram(f.scatter);
-    set_fog(f.sp);
-    if (!shadow && f.shadow_unit < 0 && f.sp.fog[9] >= 0) {   // (no shadow map known yet: no shafts)
-        const float none[4] = {0, 0, 0, 0};
-        g.ProgramUniform4fv(f.scatter, f.sp.fog[9], 1, none);
+    if (f.shadow_unit >= 0) {
+        g.ActiveTexture(GL_TEXTURE0 + f.shadow_unit);
+        GLint stex = 0;
+        g.GetIntegerv(0x8C1D /*GL_TEXTURE_BINDING_2D_ARRAY*/, &stex);
+        if (stex > 0) f.shadow_tex = static_cast<GLuint>(stex);
     }
     const float D[4] = {kFroxNear, logf(kFroxFar / kFroxNear), static_cast<float>(f.d), 1.0f};
     // (z w: a cell's width and height 1 unit from the eye, from the projection's scale on x and y)
     const float sx = fabsf(proj[0]), sy = fabsf(proj[5]);
     const float C[4] = {static_cast<float>(f.w), static_cast<float>(f.h), sx > 1e-6f ? 2.0f / (sx * f.w) : 0.0f,
                         sy > 1e-6f ? 2.0f / (sy * f.h) : 0.0f};
-    g.ProgramUniformMatrix4fv(f.scatter, f.s_ip, 1, 0, ip);
-    g.ProgramUniform4fv(f.scatter, f.s_d, 1, D);
-    g.ProgramUniform4fv(f.scatter, f.s_c, 1, C);
-    g.ProgramUniform4fv(f.scatter, f.s_view, 4, view);
-    g.ProgramUniformMatrix4fv(f.scatter, f.s_proj, 1, 0, proj);
-    g.ProgramUniformMatrix4fv(f.scatter, f.s_shm, 1, 0, f.shm);
-    g.ProgramUniform4fv(f.scatter, f.s_lpos, 1, f.lpos);
-    g.ProgramUniform4fv(f.scatter, f.s_lcol, 1, f.lcol);
-    if (f.shadow_unit >= 0) g.ProgramUniform1iv(f.scatter, f.s_sh, 1, &f.shadow_unit);
-    g.DrawArraysInstanced(GL_TRIANGLES, 0, 3, f.d);
-    // pass 2: from the eye
-    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, f.fbo_i);
-    g.ActiveTexture(GL_TEXTURE0 + kFroxScatterUnit);
-    g.BindTexture(GL_TEXTURE_3D, f.tex_s);
-    g.UseProgram(f.integrate);
-    const GLint su = kFroxScatterUnit;
-    g.ProgramUniform1iv(f.integrate, f.i_s, 1, &su);
-    g.ProgramUniform4fv(f.integrate, f.i_d, 1, D);
-    g.DrawArraysInstanced(GL_TRIANGLES, 0, 3, f.d);
-    // the result where the drawing shaders take it; the game's state back
-    g.ActiveTexture(GL_TEXTURE0 + kFroxUnit);
-    g.BindTexture(GL_TEXTURE_3D, f.tex_i);
-    g.ActiveTexture(static_cast<GLenum>(active));
-    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
-    g.Viewport(vp[0], vp[1], vp[2], vp[3]);
-    g.BindVertexArray(static_cast<GLuint>(vao));
-    g.UseProgram(cur.q);
-    if (scissor) g.Enable(GL_SCISSOR_TEST_);
-    if (cull) st_enable(GL_CULL_FACE, true);
-    if (blend) st_enable(GL_BLEND, true);
+    if (f.cs) {
+        g.UseProgram(f.cs);
+        set_fog(f.sp);
+        if (!shadow && f.shadow_unit < 0 && f.sp.fog[9] >= 0) {
+            const float none[4] = {0, 0, 0, 0};
+            g.ProgramUniform4fv(f.cs, f.sp.fog[9], 1, none);
+        }
+        g.ProgramUniformMatrix4fv(f.cs, f.s_ip, 1, 0, ip);
+        g.ProgramUniform4fv(f.cs, f.s_d, 1, D);
+        g.ProgramUniform4fv(f.cs, f.s_c, 1, C);
+        g.ProgramUniform4fv(f.cs, f.s_view, 4, view);
+        if (f.s_proj >= 0) g.ProgramUniformMatrix4fv(f.cs, f.s_proj, 1, 0, proj);
+        g.ProgramUniformMatrix4fv(f.cs, f.s_shm, 1, 0, f.shm);
+        g.ProgramUniform4fv(f.cs, f.s_lpos, 1, f.lpos);
+        g.ProgramUniform4fv(f.cs, f.s_lcol, 1, f.lcol);
+        if (f.shadow_unit >= 0 && f.s_sh >= 0) g.ProgramUniform1iv(f.cs, f.s_sh, 1, &f.shadow_unit);
+        g.BindImageTexture(0, f.tex_i, 0, 1, 0, 0x88B9 /*GL_WRITE_ONLY*/, GL_RGBA16F_);
+        g.DispatchCompute(static_cast<GLuint>((f.w + 7) / 8), static_cast<GLuint>((f.h + 7) / 8), 1);
+        const bool gr_rst = grass_frame_reset(frame, false, true);
+        g.MemoryBarrier(0x00000008u /*GL_TEXTURE_FETCH_BARRIER_BIT*/ | (gr_rst ? GL_SHADER_STORAGE_BARRIER_BIT_ : 0u));
+        g.ActiveTexture(GL_TEXTURE0 + kFroxUnit);
+        g.BindTexture(GL_TEXTURE_3D, f.tex_i);
+        g.ActiveTexture(static_cast<GLenum>(active));
+        g.UseProgram(cur.q);
+    } else {
+        GLint drawfb = 0, vao = 0;
+        g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &drawfb);
+        g.GetIntegerv(GL_VERTEX_ARRAY_BINDING_, &vao);
+        const GLboolean scissor = g.IsEnabled(GL_SCISSOR_TEST_);
+        const GlState& t = st();
+        const bool blend = t.blend, cull = t.cull;
+        if (blend) st_enable(GL_BLEND, false);
+        if (cull) st_enable(GL_CULL_FACE, false);
+        if (scissor) g.Disable(GL_SCISSOR_TEST_);
+        g.BindVertexArray(f.vao);
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, f.fbo_s);
+        g.Viewport(0, 0, f.w, f.h);
+        g.UseProgram(f.scatter);
+        set_fog(f.sp);
+        if (!shadow && f.shadow_unit < 0 && f.sp.fog[9] >= 0) {
+            const float none[4] = {0, 0, 0, 0};
+            g.ProgramUniform4fv(f.scatter, f.sp.fog[9], 1, none);
+        }
+        g.ProgramUniformMatrix4fv(f.scatter, f.s_ip, 1, 0, ip);
+        g.ProgramUniform4fv(f.scatter, f.s_d, 1, D);
+        g.ProgramUniform4fv(f.scatter, f.s_c, 1, C);
+        g.ProgramUniform4fv(f.scatter, f.s_view, 4, view);
+        g.ProgramUniformMatrix4fv(f.scatter, f.s_proj, 1, 0, proj);
+        g.ProgramUniformMatrix4fv(f.scatter, f.s_shm, 1, 0, f.shm);
+        g.ProgramUniform4fv(f.scatter, f.s_lpos, 1, f.lpos);
+        g.ProgramUniform4fv(f.scatter, f.s_lcol, 1, f.lcol);
+        if (f.shadow_unit >= 0) g.ProgramUniform1iv(f.scatter, f.s_sh, 1, &f.shadow_unit);
+        g.DrawArraysInstanced(GL_TRIANGLES, 0, 3, f.d);
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, f.fbo_i);
+        g.ActiveTexture(GL_TEXTURE0 + kFroxScatterUnit);
+        g.BindTexture(GL_TEXTURE_3D, f.tex_s);
+        g.UseProgram(f.integrate);
+        const GLint su = kFroxScatterUnit;
+        g.ProgramUniform1iv(f.integrate, f.i_s, 1, &su);
+        g.ProgramUniform4fv(f.integrate, f.i_d, 1, D);
+        g.DrawArraysInstanced(GL_TRIANGLES, 0, 3, f.d);
+        g.ActiveTexture(GL_TEXTURE0 + kFroxUnit);
+        g.BindTexture(GL_TEXTURE_3D, f.tex_i);
+        g.ActiveTexture(static_cast<GLenum>(active));
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
+        g.Viewport(vp[0], vp[1], vp[2], vp[3]);
+        g.BindVertexArray(static_cast<GLuint>(vao));
+        g.UseProgram(cur.q);
+        if (scissor) g.Enable(GL_SCISSOR_TEST_);
+        if (cull) st_enable(GL_CULL_FACE, true);
+        if (blend) st_enable(GL_BLEND, true);
+    }
     gp_done();
     for (int i = 0; i < 4; ++i) g_frox_o[i] = static_cast<float>(vp[i]);
     memcpy(g_frox_d, D, sizeof D);
+    if (cur.fog[28] >= 0) g.ProgramUniform4fv(cur.q, cur.fog[28], 1, g_frox_o);
+    if (cur.fog[29] >= 0) g.ProgramUniform4fv(cur.q, cur.fog[29], 1, g_frox_d);
+}
+
+// ------------------------------------------------------------------------------------------------ specks and breath
+struct SpeckPass {
+    bool tried = false, ok = false;
+    GLuint prog = 0, vao = 0;
+    Prog sp;
+    GLint u_view = -1, u_proj = -1, u_shm = -1, u_lpos = -1, u_lcol = -1, u_sh = -1, u_floor = -1;
+    unsigned long long done = kNever;
+};
+SpeckPass g_sp;
+
+void speck_reset() {
+    if (g_sp.prog) { g.DeleteProgram(g_sp.prog); g_sp.prog = 0; }
+    g_sp.tried = g_sp.ok = false;
+    g_sp.done = kNever;
+}
+
+bool speck_build() {
+    SpeckPass& s = g_sp;
+    if (s.tried) return s.ok;
+    s.tried = true;
+    if (!g.GenVertexArrays || !g.BindVertexArray || !g.DrawArraysInstanced) return false;
+    const int tier = tier_now();
+    if (!kTier[tier].extras) return false;
+    const std::string vs_src = "#version 400 core\n" + rk_defs(tier) + kNoise + kShadowDecl +
+                               "uniform vec4 uViewMatrix[4];\nuniform mat4 uProjMatrix;\n" + kFog + kSpeckVsBody;
+    const std::string fs_src = kSpeckFs;
+    uint8_t key[32];
+    const StageSrc st_p[2] = {{GL_VERTEX_SHADER, &vs_src}, {GL_FRAGMENT_SHADER, &fs_src}};
+    prog_cache_key(st_p, 2, nullptr, key);
+    s.prog = prog_cache_load(key);
+    if (!s.prog) {
+        GLuint vs = compile(GL_VERTEX_SHADER, vs_src, "specks vertex shader", 0);
+        GLuint fs = vs ? compile(GL_FRAGMENT_SHADER, fs_src, "specks pixel shader", 0) : 0;
+        if (!fs) {
+            if (vs) g.DeleteShader(vs);
+            return false;
+        }
+        GLuint q = g.CreateProgram();
+        g.AttachShader(q, vs);
+        g.AttachShader(q, fs);
+        if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(q, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
+        g.LinkProgram(q);
+        GLint ok = 0;
+        g.GetProgramiv(q, GL_LINK_STATUS, &ok);
+        if (!ok) {
+            char msg[2048] = {};
+            g.GetProgramInfoLog(q, sizeof msg - 1, nullptr, msg);
+            log("rock: the specks program does not link: %s", msg);
+        }
+        g.DetachShader(q, vs); g.DeleteShader(vs);
+        g.DetachShader(q, fs); g.DeleteShader(fs);
+        if (!ok) { g.DeleteProgram(q); return false; }
+        prog_cache_save(key, q);
+        s.prog = q;
+    }
+    fog_locations(s.prog, s.sp);
+    s.u_view = g.GetUniformLocation(s.prog, "uViewMatrix");
+    s.u_proj = g.GetUniformLocation(s.prog, "uProjMatrix");
+    s.u_shm = g.GetUniformLocation(s.prog, "uShadowMatrix");
+    s.u_lpos = g.GetUniformLocation(s.prog, "uLightPos");
+    s.u_lcol = g.GetUniformLocation(s.prog, "uLightCol");
+    s.u_sh = g.GetUniformLocation(s.prog, "sShadow");
+    s.u_floor = g.GetUniformLocation(s.prog, "uSpeckFloor");
+    if (!s.vao) g.GenVertexArrays(1, &s.vao);
+    s.ok = true;
+    return true;
+}
+
+void specks_pass() {
+    SpeckPass& s = g_sp;
+    const unsigned long long frame = frame_id();
+    if (s.done == frame) return;
+    s.done = frame;
+    if (!g_fog_on || (g_cut & 32) || !kTier[tier_now()].extras || g_cam_frame != frame || !g_speck_floor_tex) return;
+    float amount = 0.0f, bright = 1.0f;
+    speck_amounts(atmos_of(g_level.number), &amount, &bright);
+    bool breath = false;
+    {
+        std::lock_guard<std::mutex> lock(g_breath_mx);
+        breath = g_breath.on;
+    }
+    if (amount <= 0.0f && !breath) return;
+    if (!speck_build()) return;
+    gp_mark(GP_SPECKS);
+    GLint vao = 0, active = 0, prog = 0, b18 = 0, bsh = 0;
+    g.GetIntegerv(GL_VERTEX_ARRAY_BINDING_, &vao);
+    g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    g.GetIntegerv(0x8B8D /*GL_CURRENT_PROGRAM*/, &prog);
+    g.ActiveTexture(GL_TEXTURE0 + 18 /*kPostUnit*/);
+    g.GetIntegerv(GL_TEXTURE_BINDING_2D_, &b18);
+    g.BindTexture(GL_TEXTURE_2D, g_speck_floor_tex);
+    const bool rebind_sh = g_fx.shadow_unit >= 0 && g_fx.shadow_tex != 0;
+    if (rebind_sh) {
+        g.ActiveTexture(GL_TEXTURE0 + g_fx.shadow_unit);
+        g.GetIntegerv(0x8C1D /*GL_TEXTURE_BINDING_2D_ARRAY*/, &bsh);
+        if (static_cast<GLuint>(bsh) != g_fx.shadow_tex) g.BindTexture(0x8C1A /*GL_TEXTURE_2D_ARRAY*/, g_fx.shadow_tex);
+    }
+    const GLboolean depth_test = g.IsEnabled(0x0B71 /*GL_DEPTH_TEST*/);
+    const GlState& t = st();
+    const bool blend = t.blend, cull = t.cull, depth_write = t.depth_write;
+    const GLenum src = t.src, dst = t.dst;
+    if (!depth_test) g.Enable(0x0B71 /*GL_DEPTH_TEST*/);
+    st_enable(GL_BLEND, true);
+    st_blend_func(1, 1);   // GL_ONE, GL_ONE
+    st_depth_mask(false);
+    if (cull) st_enable(GL_CULL_FACE, false);
+    g.BindVertexArray(s.vao);
+    g.UseProgram(s.prog);
+    set_fog(s.sp);
+    const GLint u18 = 18;
+    if (s.u_floor >= 0) g.ProgramUniform1iv(s.prog, s.u_floor, 1, &u18);
+    if (s.u_view >= 0) g.ProgramUniform4fv(s.prog, s.u_view, 4, g_fx.view);
+    if (s.u_proj >= 0) g.ProgramUniformMatrix4fv(s.prog, s.u_proj, 1, 0, g_cam_proj);
+    if (s.u_shm >= 0) g.ProgramUniformMatrix4fv(s.prog, s.u_shm, 1, 0, g_fx.shm);
+    if (s.u_lpos >= 0) g.ProgramUniform4fv(s.prog, s.u_lpos, 1, g_fx.lpos);
+    if (s.u_lcol >= 0) g.ProgramUniform4fv(s.prog, s.u_lcol, 1, g_fx.lcol);
+    if (g_fx.shadow_unit >= 0 && s.u_sh >= 0) g.ProgramUniform1iv(s.prog, s.u_sh, 1, &g_fx.shadow_unit);
+    const GLsizei instances = amount > 0.0f ? (5 + 48 * 48 * 2 * 2) : 5;
+    g.DrawArraysInstanced(0x0005 /*GL_TRIANGLE_STRIP*/, 0, 4, instances);
+    if (rebind_sh && static_cast<GLuint>(bsh) != g_fx.shadow_tex) {
+        g.ActiveTexture(GL_TEXTURE0 + g_fx.shadow_unit);
+        g.BindTexture(0x8C1A /*GL_TEXTURE_2D_ARRAY*/, static_cast<GLuint>(bsh));
+    }
+    g.ActiveTexture(GL_TEXTURE0 + 18 /*kPostUnit*/);
+    g.BindTexture(GL_TEXTURE_2D, static_cast<GLuint>(b18));
+    g.ActiveTexture(static_cast<GLenum>(active));
+    g.BindVertexArray(static_cast<GLuint>(vao));
+    g.UseProgram(static_cast<GLuint>(prog));
+    if (cull) st_enable(GL_CULL_FACE, true);
+    st_depth_mask(depth_write);
+    st_blend_func(src, dst);
+    if (!blend) st_enable(GL_BLEND, false);
+    if (!depth_test) g.Disable(0x0B71 /*GL_DEPTH_TEST*/);
+    gp_done();
+    ++g_stat_ice;
 }
 
 // ------------------------------------------------------------------------------------------------ the picture's finish
@@ -6335,13 +7685,24 @@ bool post_build() {
         log("rock: the picture's finish cannot be made here (texture units %d / %d)", units, combined);
         return false;
     }
+    const std::string vs_s = kPostVs;
     auto program = [&](const char* fs_src, const char* what) -> GLuint {
-        GLuint vs = compile(GL_VERTEX_SHADER, kPostVs, "finish vertex shader", 0);
-        GLuint fs = compile(GL_FRAGMENT_SHADER, fs_src, what, 0);
-        if (!vs || !fs) return 0;
+        const std::string fs_s = fs_src;
+        uint8_t key[32];
+        const StageSrc st_p[2] = {{GL_VERTEX_SHADER, &vs_s}, {GL_FRAGMENT_SHADER, &fs_s}};
+        prog_cache_key(st_p, 2, nullptr, key);
+        if (GLuint qc = prog_cache_load(key)) return qc;
+        GLuint vs = compile(GL_VERTEX_SHADER, vs_s, "finish vertex shader", 0);
+        GLuint fs = compile(GL_FRAGMENT_SHADER, fs_s, what, 0);
+        if (!vs || !fs) {
+            if (vs) g.DeleteShader(vs);
+            if (fs) g.DeleteShader(fs);
+            return 0;
+        }
         GLuint q = g.CreateProgram();
         g.AttachShader(q, vs);
         g.AttachShader(q, fs);
+        if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(q, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
         g.LinkProgram(q);
         GLint ok = 0;
         g.GetProgramiv(q, GL_LINK_STATUS, &ok);
@@ -6353,6 +7714,7 @@ bool post_build() {
         }
         for (GLuint x : {vs, fs}) { g.DetachShader(q, x); g.DeleteShader(x); }
         if (!ok) { g.DeleteProgram(q); return 0; }
+        prog_cache_save(key, q);
         return q;
     };
     p.p_ao = program(kPostAo, "the occlusion");
@@ -6416,7 +7778,7 @@ void post_targets(int w, int h) {
     for (int i = 0; i < 5; ++i) {
         p.bw[i] = w >> (i + 1) > 1 ? w >> (i + 1) : 1;
         p.bh[i] = h >> (i + 1) > 1 ? h >> (i + 1) : 1;
-        make(p.bl[i], p.bl_fb[i], p.bw[i], p.bh[i], static_cast<GLint>(GL_RGBA16F_), GL_RGBA, GL_HALF_FLOAT_);
+        make(p.bl[i], p.bl_fb[i], p.bw[i], p.bh[i], static_cast<GLint>(0x8C3A /*GL_R11F_G11F_B10F*/), 0x1907 /*GL_RGB*/, GL_FLOAT);
     }
     make(p.fix, p.fix_fb, w, h, static_cast<GLint>(GL_RGBA8), GL_RGBA, GL_UNSIGNED_BYTE);
     make(p.aa, p.aa_fb, w, h, static_cast<GLint>(GL_RGBA8), GL_RGBA, GL_UNSIGNED_BYTE);
@@ -6455,7 +7817,7 @@ void post_pass() {
     GLint vao = 0, active = 0, prog = 0;
     g.GetIntegerv(GL_VERTEX_ARRAY_BINDING_, &vao);
     g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
-    g.GetIntegerv(GL_CURRENT_PROGRAM_, &prog);
+    g.GetIntegerv(0x8B8D /*GL_CURRENT_PROGRAM*/, &prog);
     const GLboolean depth_test = g.IsEnabled(GL_DEPTH_TEST_), stencil = g.IsEnabled(GL_STENCIL_TEST_),
                     scissor = g.IsEnabled(GL_SCISSOR_TEST_);
     const GlState& t = st();
@@ -6549,7 +7911,8 @@ void post_pass() {
         g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.aa_fb);
         g.Viewport(0, 0, W, H);
         g.UseProgram(p.p_aa);
-        const float av[4] = {0.0312f, 0.125f, (g_post.aa < 2.0f ? g_post.aa : 2.0f) * 0.375f, 0.0f};
+        const float av[4] = {0.0312f, 0.125f, (g_post.aa < 2.0f ? g_post.aa : 2.0f) * 0.375f,
+                             !(g_cut & 32768) ? 1.0f : 0.0f};
         g.ProgramUniform1iv(p.p_aa, p.aa_col, 1, &uc);
         g.ProgramUniform4fv(p.p_aa, p.aa_res, 1, px);
         g.ProgramUniform4fv(p.p_aa, p.aa_aa, 1, av);
@@ -6651,14 +8014,26 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
     CpuSpan span(CP_HOOKS);
     trace_draw(mode, count);
     if (blob_under_layer()) return;
-    if (g_fog_on && !(g_cut & 1024)) {   // the picture's finish: after the world, before the game's HUD
-        const unsigned long long frame = frame_id();
-        if (g_cur) g_pp.world = frame;
-        else if (g_pp.world == frame && g_pp.done != frame && st().blend) post_pass();
+    const unsigned long long frame = frame_id();
+    if (g_fog_on) {
+        if (g_cur) {
+            g_pp.world = frame;
+        } else if (g_pp.world == frame && st().blend) {
+            specks_pass();
+            if (!(g_cut & 1024) && g_pp.done != frame) post_pass();
+        }
     }
     if (g_cur && g_fog_on && g_cur->m.fog[27] >= 0) froxel_pass(g_cur->m);   // (once a frame, before the first)
+    if (g_cur && (g_cur->m.water_ip >= 0 || g_cur->m.scene3 >= 0) && g_cur->m.ip_frame != frame) {
+        g_cur->m.ip_frame = frame;
+        const bool have_ip = g_cam_frame == frame;
+        if (have_ip && g_cur->m.water_ip >= 0) g.ProgramUniformMatrix4fv(g_cur->m.q, g_cur->m.water_ip, 1, 0, g_cam_ip);
+        const float s3[4] = {have_ip ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f};
+        if (g_cur->m.scene3 >= 0) g.ProgramUniform4fv(g_cur->m.q, g_cur->m.scene3, 1, s3);
+    }
     if (g_cur) fog_blend(g_cur->m);
     if (g_cur && g_cur->surface && g_fog_on && mode == GL_TRIANGLES) {
+        specks_pass();
         gp_mark(GP_WATER);
         surface_draw(g_cur->m, count, type, idx);
         gp_done();
@@ -6666,7 +8041,9 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
     }
     if (g_cur && g_cur->tess) {   // (a cold-fog copy draws what the game asks, as it asks)
         if (mode == GL_TRIANGLES) {
-            if ((g_snow.depth > 0.0f || g_snow.sand > 0.0f) && !(g_cut & (8 | 256))) g_layer_frame = frame_id();
+            if (((g_level.has_snow && g_snow.depth > 0.0f) || (g_level.has_sand && g_snow.sand > 0.0f)) &&
+                !(g_cut & (8 | 256)))
+                g_layer_frame = frame;
             gp_mark(GP_ROOM);
             g.DrawElements(GL_PATCHES, count, type, idx);
             gp_done();
@@ -7005,7 +8382,7 @@ void hud_draw(HDC dc) {
     g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &drawfb);
     g.GetIntegerv(GL_VERTEX_ARRAY_BINDING_, &vao);
     g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
-    g.GetIntegerv(GL_CURRENT_PROGRAM_, &prog);
+    g.GetIntegerv(0x8B8D /*GL_CURRENT_PROGRAM*/, &prog);
     g.GetIntegerv(GL_VIEWPORT_, vp);
     const GLboolean depth_test = g.IsEnabled(GL_DEPTH_TEST_), stencil = g.IsEnabled(GL_STENCIL_TEST_),
                     scissor = g.IsEnabled(GL_SCISSOR_TEST_), srgb = g.IsEnabled(GL_FRAMEBUFFER_SRGB_);
@@ -7061,8 +8438,10 @@ BOOL WINAPI hk_swap_buffers(HDC dc) {
         g_trace_lines = 0;
         log("rock: trace: the next frame");
     }
-    if (gl && g_fog_on && !(g_cut & 1024) && g_pp.world == frame_id() && g_pp.done != frame_id())
-        post_pass();   // (no HUD this frame)
+    if (gl && g_fog_on && g_pp.world == frame_id()) {
+        specks_pass();
+        if (!(g_cut & 1024) && g_pp.done != frame_id()) post_pass();   // (no HUD this frame)
+    }
     if (gl) hud_draw(dc);
     if (gl && g_shot_want != g_shot_done) {
         g_shot_done = g_shot_want;
