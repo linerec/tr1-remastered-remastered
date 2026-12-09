@@ -124,11 +124,18 @@ TRR FEATURES (in Customize; default state in brackets)
   it, lit by the rooms' own light): a cold blue fog with ice crystals and Lara's breath in Caves, dust in the
   tombs and Egypt, damp mist in the Cistern, red heat and spores in Atlantis, embers in the Pyramid. It drifts
   its own way in each place, with gusts from outside, and swirls around Lara as she moves. The main light falls
-  through it in shafts, cut by walls, pillars and Lara, with dust shining in them. Water: the surface mirrors the
+  through it in shafts, cut by walls, pillars and Lara, with dust shining in them (one smooth volume of air that
+  follows the camera, as in modern engines). Water: the surface mirrors the
   room and shows the floor below, bent by real waves that Lara stirs as she swims; a moving net of light under
-  the surface, glints and foam on top, wet stone along the edge. Atlantis' flesh walls breathe. Enter on it in
-  Customize opens its panel: looks, the rock, grass, snow, air and water values, changed live while the game waits
-  behind it; Esc saves them ([rock] in trr.ini). Needs a graphics card with OpenGL 4 tessellation.
+  the surface, glints and foam on top, wet stone along the edge. Atlantis' flesh walls breathe. The game's textures
+  get sharper too: filtered anisotropically, sharpened a little up close, with a fine grain on rock and ground.
+  Over it all a picture finish as in modern games: anti-aliasing, ambient occlusion in creases and corners, soft
+  bloom on bright light, colour grading toward each level's own air and light, a vignette, sharpening and a fine
+  grain. The panel's Frame rate row shows the frames a second and the card's time of a frame on the screen.
+  Enter on it in Customize opens its panel: quality, looks, the texture, picture, rock, grass, snow, air and water
+  values, changed live while the game waits behind it; Esc saves them ([rock] in trr.ini). Quality: Auto picks by
+  the graphics card and steps down by itself while a level runs slow; Lowest and Low are for laptops' built-in
+  graphics, Ultra adds finer shapes. Needs a graphics card with OpenGL 4 tessellation.
 
 
 CHEATS (F11; all off at every start)
@@ -164,6 +171,10 @@ the menus; default_on=1 puts it in the TRR set (Customize writes it for you).
 TROUBLESHOOTING
 - Nothing happens on Home: check <game folder>\1\trr.log. "mods disabled" means a different game version.
 - Menu or crosshair not visible: they are drawn in a separate window over the game; try windowed mode.
+- Slow with Rough Rock on: switch on its Frame rate row to see the frames a second, and set its Quality lower
+  (Customize, Rough Rock, Enter). On a laptop make sure the game
+  runs on the graphics card, not the processor's built-in graphics: trr.log says which one it uses ("rock: GL ...
+  on ..."); in Windows, Settings > Display > Graphics, give tomb123.exe High performance.
 - When reporting a bug, attach trr.log and say which mods were on. trr.1.log and trr.2.log are the logs of the
   two sessions before.
 

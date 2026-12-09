@@ -10,7 +10,7 @@ enum Screen { S_NONE, S_START, S_CUSTOMIZE, S_CHEATS, S_ROCK };
 
 constexpr int kMaxFeatures = 16;
 constexpr int kMaxCheats = 12;
-constexpr int kMaxRockRows = 48;
+constexpr int kMaxRockRows = 64;
 
 // A row of the Rough Rock panel (rock.cpp fills it).
 struct RockRow {

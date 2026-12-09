@@ -26,6 +26,7 @@
 // sample; presets: custom (trr.ini), default, rough cliffs, subtle, near original.
 #include "common.h"
 #include "game_tr1.h"
+#include "model.h"
 #include "rock_tex.h"
 
 #include <algorithm>
@@ -36,6 +37,7 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
@@ -185,6 +187,30 @@ struct Gl {
     void(RK_API* ReadBuffer)(GLenum) = nullptr;
     void(RK_API* DrawBuffer)(GLenum) = nullptr;
     GLenum(RK_API* GetError)() = nullptr;
+    // the game's sampler objects (anisotropic filtering) and the frame timer (timestamps): optional
+    void(RK_API* GetFloatv)(GLenum, GLfloat*) = nullptr;
+    GLboolean(RK_API* IsSampler)(GLuint) = nullptr;
+    void(RK_API* GetSamplerParameteriv)(GLuint, GLenum, GLint*) = nullptr;
+    void(RK_API* GetSamplerParameterfv)(GLuint, GLenum, GLfloat*) = nullptr;
+    void(RK_API* SamplerParameteri)(GLuint, GLenum, GLint) = nullptr;
+    void(RK_API* SamplerParameterf)(GLuint, GLenum, GLfloat) = nullptr;
+    void(RK_API* GenQueries)(GLsizei, GLuint*) = nullptr;
+    void(RK_API* QueryCounter)(GLuint, GLenum) = nullptr;
+    void(RK_API* GetQueryObjectiv)(GLuint, GLenum, GLint*) = nullptr;
+    void(RK_API* GetQueryObjectui64v)(GLuint, GLenum, unsigned long long*) = nullptr;
+    // the air's volume (froxels): our own small passes
+    void(RK_API* GenVertexArrays)(GLsizei, GLuint*) = nullptr;
+    void(RK_API* BindVertexArray)(GLuint) = nullptr;
+    void(RK_API* DrawArraysInstanced)(GLenum, GLint, GLsizei, GLsizei) = nullptr;
+    void(RK_API* FramebufferTexture)(GLenum, GLenum, GLuint, GLint) = nullptr;
+    void(RK_API* Viewport)(GLint, GLint, GLsizei, GLsizei) = nullptr;
+    // the game's own calls of these (its import table points here): what they held before
+    void(RK_API* GameEnable)(GLenum) = nullptr;
+    void(RK_API* GameDisable)(GLenum) = nullptr;
+    void(RK_API* GameBlendFunc)(GLenum, GLenum) = nullptr;
+    void(RK_API* GameDepthMask)(GLboolean) = nullptr;
+    void(RK_API* GameViewport)(GLint, GLint, GLsizei, GLsizei) = nullptr;
+    BOOL(WINAPI* SwapBuffers)(HDC) = nullptr;
 } g;
 bool g_ssr_ok = false;
 
@@ -198,6 +224,14 @@ constexpr uint32_t EXE_GL_UNIFORM4FV = 0xC6AB898;
 constexpr uint32_t EXE_GL_UNIFORM1IV = 0xC6AB8C8;
 constexpr uint32_t EXE_GL_UNIFORMMATRIX4FV = 0xC6AB8E0;
 constexpr uint32_t EXE_IAT_DRAWELEMENTS = 0x66438;
+// More of its imports (opengl32 / gdi32), so the GL state it sets is known without asking GL (a glGet waits for the
+// driver's thread on most drivers) and the end of every frame is seen.
+constexpr uint32_t EXE_IAT_ENABLE = 0x664A0;
+constexpr uint32_t EXE_IAT_DISABLE = 0x66440;
+constexpr uint32_t EXE_IAT_BLENDFUNC = 0x66478;
+constexpr uint32_t EXE_IAT_DEPTHMASK = 0x66490;
+constexpr uint32_t EXE_IAT_VIEWPORT = 0x664B0;
+constexpr uint32_t EXE_IAT_SWAPBUFFERS = 0x66008;
 
 // ------------------------------------------------------------------------------------------------ settings
 // The look: the same ten values as the browser sample's sliders (and its trr.ini block).
@@ -231,6 +265,43 @@ struct Settings {
     bool cw = false;          // winding of the generated triangles (only if rooms vanish with ccw)
 };
 Settings g_set;
+
+// Quality: how much work the graphics card gets. Every tier keeps the look (the same shapes, snow, air and water);
+// lower ones tessellate coarser (a piece is more pixels long on the screen), take fewer steps through the air, leave
+// out the light shafts, the specks and the grass (their own pass with a geometry shader, the costliest part on many
+// cards), the per-pixel shape normal (one height lookup with screen derivatives instead of three), the cracks, the
+// triplanar texture and the fine detail. Each tier is its own set of shaders (#define RK_Q), so the work left out is
+// not in them at all. Auto picks a tier from the graphics card, then measures the card's time per frame (timestamps)
+// in a level and steps down while it is slower than about 45 frames a second. Lowest is for older built-in graphics:
+// the shapes barely tessellated, no bumps of its own on the rock (its colour patches stay), no water waves, a small
+// air volume, the cheapest picture finish. The shaders' RK_Q is the tier less one (Lowest -1, Low 0 ... Ultra 3).
+enum { Q_LOWEST, Q_LOW, Q_MEDIUM, Q_HIGH, Q_ULTRA, Q_TIERS };
+struct Tier {
+    const char* name;
+    float px;          // a tessellation piece's length on the screen (pixels)
+    float min_seg;     // and in the world, at the least (units)
+    float max_level;   // most pieces per edge
+    float aniso;       // anisotropic filtering of the game's textures
+    bool extras;       // grass and the specks in the air (and Lara's breath): their pass with the geometry shader
+};
+const Tier kTier[Q_TIERS] = {
+    {"Lowest", 64.0f, 192.0f, 4.0f, 2.0f, false},
+    {"Low", 30.0f, 48.0f, 16.0f, 4.0f, false},
+    {"Medium", 18.0f, 24.0f, 32.0f, 8.0f, true},
+    {"High", 12.0f, 14.0f, 64.0f, 16.0f, true},
+    {"Ultra", 8.0f, 10.0f, 64.0f, 16.0f, true},
+};
+const wchar_t* const kQualityLabel[Q_TIERS + 1] = {L"Auto", L"Lowest", L"Low", L"Medium", L"High", L"Ultra"};
+volatile int g_quality = 0;        // [rock] quality: 0 auto, 1 lowest, 2 low .. 5 ultra
+std::atomic<int> g_tier{Q_HIGH};   // the tier the shaders are built for
+std::atomic<bool> g_rebuild{false};   // the tier changed: every copy is made again (render thread)
+int g_auto_tier = Q_HIGH;          // what auto picked for this card (and lowered to, when slow)
+char g_gpu[128] = "?";             // the GL renderer
+wchar_t g_gpu_desc[400] = L"";     // the Quality row's description: the card in use (and a hint)
+// textures: sharper texels up close (0..2) and the fine detail on natural surfaces up close (0..2)
+float g_sharpen = 1.0f, g_fine = 1.0f;
+int tier_now() { const int t = g_tier; return t < 0 ? 0 : (t >= Q_TIERS ? Q_TIERS - 1 : t); }
+
 volatile int g_view = 0;     // 0 normal, 1 plain grey (shapes only), 2 texture classes in colour
 volatile int g_preset = 0;
 volatile bool g_per_texture = true;   // off: every texture is treated as rock
@@ -432,6 +503,9 @@ const char* const kHeight = R"GLSL(
 uniform vec4 uRock;    // x wall relief, y extra relief everywhere, z floor / ceiling relief, w geometry on
 uniform vec4 uShape;   // x strata, y ridge, z warp
 float rk_band(float seg, float wavelength) { return 1.0 - smoothstep(wavelength * 0.12, wavelength * 0.3, seg); }
+// The tessellation's piece length at this distance from the eye (units): uRock3.x at the least, else uRock3.y pixels'
+// worth on the screen (uRock3.y = the piece's pixels x 2 / the viewport's height; the projection gives the angle).
+float rk_seg_at(float dist) { return max(uRock3.x, dist * uRock3.y / max(abs(uProjMatrix[1][1]), 0.05)); }
 float rk_height(vec3 wp, float seg) {
     vec3 q = wp * (1.0 / 1024.0);
     vec3 w = vec3(rk_noise(q * 0.6 + vec3(3.1, 7.7, 1.3)),
@@ -439,15 +513,24 @@ float rk_height(vec3 wp, float seg) {
                   rk_noise(q * 0.6 + vec3(29.9, 13.7, 5.3)));
     vec3 r = q + w * 0.8 * uShape.z;
     float h = rk_noise(r * 1.4);
-    h += 0.5 * rk_noise(r * 3.3 + 7.0) * rk_band(seg, 310.0);
-    h += 0.25 * rk_noise(r * 7.9 + 3.0) * rk_band(seg, 130.0);
-    float rid = 1.0 - abs(rk_noise(r * 2.2 + 61.0));
-    h += 0.55 * (rid * rid - 0.45) * uShape.y * rk_band(seg, 460.0);
+    // (octaves finer than the tessellation there are left out: not worked out at all)
+    float b = rk_band(seg, 310.0);
+    if (b > 0.0) h += 0.5 * rk_noise(r * 3.3 + 7.0) * b;
+    b = rk_band(seg, 130.0);
+    if (b > 0.0) h += 0.25 * rk_noise(r * 7.9 + 3.0) * b;
+    b = rk_band(seg, 460.0) * uShape.y;
+    if (b > 0.0) {
+        float rid = 1.0 - abs(rk_noise(r * 2.2 + 61.0));
+        h += 0.55 * (rid * rid - 0.45) * b;
+    }
     // broken ledges: a soft step every ~260 units of height, only in places
-    float sy = wp.y * (1.0 / 260.0) + 2.5 * rk_noise(q * vec3(0.7, 0.15, 0.7) + 91.0);
-    float st = smoothstep(0.45, 0.98, fract(sy)) - 0.5;
-    float sa = smoothstep(0.0, 0.35, rk_noise(q * 0.45 + 13.0));
-    h += 0.7 * st * sa * uShape.x * rk_band(seg, 260.0);
+    b = rk_band(seg, 260.0) * uShape.x;
+    if (b > 0.0) {
+        float sy = wp.y * (1.0 / 260.0) + 2.5 * rk_noise(q * vec3(0.7, 0.15, 0.7) + 91.0);
+        float st = smoothstep(0.45, 0.98, fract(sy)) - 0.5;
+        float sa = smoothstep(0.0, 0.35, rk_noise(q * 0.45 + 13.0));
+        h += 0.7 * st * sa * b;
+    }
     return h;
 }
 // the relief for a corner normal: walls get uRock.x, floors and ceilings uRock.z, everything uRock.y more
@@ -481,6 +564,8 @@ uniform vec4 uSnow2;   // x ragged, y tread, z sand depth, w the level's snow te
 uniform vec4 uSnow3;   // x light and shade, y low light, z hollows, w packed snow
 uniform vec4 uSnow4;   // x sparkle, y glints, z the level's sand texture layer (-1: none), w on
 uniform vec4 uSnowO;   // the map: xy world x / z of its corner, z units per texel, w texels across
+uniform vec4 uSnowCol; // rgb the layer's colour on snow (its texture's average), w that texture's layer (-1 none)
+uniform vec4 uSandCol; // rgb on sand, w its layer
 uniform sampler2D uSnowDef;   // r pressed down (1 = to the floor), g pushed up, b the print's heading, a sole
 vec4 rk_def_lin(vec2 xz) {
     if (uSnowO.w < 1.0) return vec4(0.0);
@@ -627,6 +712,20 @@ uniform vec4 uFogS;   // the light shafts: rgb their colour, w how strong (0 non
 uniform vec4 uFogF;   // x the dust that shows them, y how far they are followed (units)
 uniform sampler3D uFogVol;     // r the ground mist, g the air's light, b a the way gusts blow (x, z; 0.5 none)
 uniform sampler3D uFogNoise;   // tiling noise, 0..1, around 0.5
+// the quality tier (RK_Q): most steps through the air, most steps along the light shafts (0: no shafts)
+#if RK_Q >= 3
+#define RK_FOG_N 14
+#define RK_SHAFT_N 26.0
+#elif RK_Q == 2
+#define RK_FOG_N 12
+#define RK_SHAFT_N 20.0
+#elif RK_Q == 1
+#define RK_FOG_N 8
+#define RK_SHAFT_N 12.0
+#else
+#define RK_FOG_N 5
+#define RK_SHAFT_N 0.0
+#endif
 // Is the point (from the eye) in the main light, not in a shadow? The game's own shadow map of its main light (the
 // one shadows are cast from: walls, pillars, Lara, creatures all in it); outside its view: no light.
 float rk_lit(vec3 p) {
@@ -641,10 +740,13 @@ float rk_lit(vec3 p) {
 // scatters forward), streaked along the light's way (the dust's density, the same all along a beam), a point light
 // fading out far from it. Evenly spaced steps up to uFogF.y.
 vec3 rk_shafts(vec3 dir, float D, vec3 cam) {
+#if RK_Q <= 0 || (RK_CUT & 2) != 0
+    return vec3(0.0);
+#else
     vec4 L = uLightPos[0];
     if (uFogS.w <= 0.0 || dot(uLightCol[0].xyz, vec3(1.0)) <= 0.0) return vec3(0.0);
     float Ds = min(D, uFogF.y);
-    int Ns = int(clamp(6.0 + Ds / 260.0, 6.0, 26.0));
+    int Ns = int(clamp(6.0 + Ds / 260.0, 6.0, RK_SHAFT_N));
     float dt = Ds / float(Ns);
     float R = L.w > 0.5 ? max(3000.0, 0.8 * length(L.xyz)) : 1.0;
     float acc = 0.0;
@@ -663,6 +765,7 @@ vec3 rk_shafts(vec3 dir, float D, vec3 cam) {
         acc += vis * att * ph * st * st;
     }
     return uFogS.rgb * (uFogS.w * uFogF.x * dt * acc);
+#endif
 }
 vec4 rk_fog_vol(vec3 p) {
     if (uFogO.w < 0.5) return vec4(0.0, 0.5, 0.5, 0.5);
@@ -675,10 +778,12 @@ vec4 rk_fog_vol(vec3 p) {
 float rk_fog_layer(vec3 q, float near) {
     q *= vec3(1.0, 1.8, 1.0);
     float n = textureLod(uFogNoise, q * (1.0 / 3200.0), 0.0).r;
+#if RK_Q >= 1
     if (near > 0.0) {
         float f = textureLod(uFogNoise, q * (1.0 / 760.0) + vec3(0.31, 0.57, 0.13), 0.0).r;
         n = mix(n, 0.62 * n + 0.38 * f, near);
     }
+#endif
     return n;
 }
 // how near Lara is, as much as she moves (0 when she stands)
@@ -713,16 +818,19 @@ float rk_fog_n(vec3 p, float near, vec4 v) {
 }
 // rel: the point from the eye (world axes). rgb: the light the fog puts in, a: how much of the point's own gets through
 vec4 rk_cold_fog(vec3 rel) {
+#if (RK_CUT & 16) != 0
+    return vec4(0.0, 0.0, 0.0, 1.0);
+#endif
     if (uFogA.w < 0.5) return vec4(0.0, 0.0, 0.0, 1.0);
     float D = length(rel);
     if (D < 1.0) return vec4(0.0, 0.0, 0.0, 1.0);
     vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
     vec3 dir = rel / D;
     float Dm = min(D, 10000.0);
-    int N = int(clamp(4.0 + Dm / 600.0, 4.0, 14.0));
+    int N = int(clamp(4.0 + Dm / 600.0, 4.0, float(RK_FOG_N)));
     float T = 1.0, lg = 0.5;
     vec3 S = vec3(0.0);
-    for (int i = 0; i < 14; i++) {
+    for (int i = 0; i < RK_FOG_N; i++) {
         if (i >= N) break;
         float a = float(i) / float(N), b = float(i + 1) / float(N);
         float e0 = Dm * a * a, e1 = Dm * b * b;   // closer together near the eye
@@ -757,12 +865,434 @@ vec4 rk_cold_fog(vec3 rel) {
 // to black), 3 multiplied (it fades to white); the draw's own blending (uFogN.w) wins over the game's line.
 const char* const kFogApply = R"GLSL(
 vec4 rk_fog_apply(vec4 d, vec4 f, int mode) {
-    if (uFogN.w > 1.5) mode = int(uFogN.w + 0.5);
+    // (1: an opaque draw, whatever the texture's alpha: the snow textures' is near 0, and taken as premultiplied the
+    // snow got no fog light, only darker, beside faces that did)
+    if (uFogN.w > 0.5) mode = int(uFogN.w + 0.5);
     if (mode == 0) d.xyz = d.xyz * f.a + f.rgb * d.w;
     else if (mode == 1) d.xyz = d.xyz * f.a + f.rgb;
     else if (mode == 2) d.xyz *= f.a;
     else d.xyz = mix(vec3(d.w), d.xyz, f.a);
     return d;
+}
+)GLSL";
+
+// The air as everything that draws the world takes it (rooms, grass, Lara, creatures, items, effects): the froxel
+// volume (below) looked up at the pixel's place on the screen and its distance from the eye, one filtered lookup per
+// pixel, so the fog and the light shafts are the same smooth field on every surface, whatever its triangles. Beyond the
+// volume's far end the haze goes on alone, worked out here.
+const char* const kFroxUse = R"GLSL(
+uniform vec4 uFogA;          // x haze, w on
+uniform vec4 uFogB;          // rgb the fog's colour, w how much the air's light shows in it
+uniform vec4 uFogN;          // w how the draw blends (rk_fog_apply)
+uniform sampler3D uFrox;     // the air integrated from the eye: rgb the light it puts in, a what gets through
+uniform vec4 uFroxO;         // the viewport it was made for: x y its corner, z w its size (pixels)
+uniform vec4 uFroxD;         // x its near end, y log(far / near), z slices, w 1 when it is there
+vec4 rk_air(vec3 rel) {
+    if (uFogA.w < 0.5 || uFroxD.w < 0.5) return vec4(0.0, 0.0, 0.0, 1.0);
+    float d = length(rel);
+    vec2 uv = (gl_FragCoord.xy - uFroxO.xy) / uFroxO.zw;
+    float t = log(max(d, uFroxD.x) / uFroxD.x) / uFroxD.y * uFroxD.z;   // slices from the eye (texel k: up to k + 1)
+    vec4 f = textureLod(uFrox, vec3(uv, clamp((t - 0.5) / uFroxD.z, 0.0, 1.0)), 0.0);
+    float far = uFroxD.x * exp(uFroxD.y);
+    if (d > far) {   // further on: the haze alone
+        float st = exp(-uFogA.x * 0.14e-4 * (d - far));
+        f.rgb += f.a * (1.0 - st) * uFogB.rgb * (0.015 + 0.2 * uFogB.w);
+        f.a *= st;
+    }
+    return f;
+}
+)GLSL";
+
+// The froxel volume (the way modern engines draw fog and light shafts, after Wronski 2014 and Hillaire 2015): cells
+// that follow the camera, a grid over the screen by slices of distance from the eye (closer together near it), worked
+// out once a frame before the world is drawn. Pass 1, each cell: how thick the air is there (haze, the mist over the
+// floors, the drifting wisps, as they move) and the light it scatters toward the eye (the air's own light from the
+// rooms, and the main light where the game's shadow map says it reaches: the shafts, cut by walls, pillars and Lara).
+// Pass 2, each cell: that integrated from the eye to the cell's far side (light gathered, light getting through).
+// Both draw one triangle into every slice at once (the geometry shader picks the slice).
+const char* const kFroxVs = R"GLSL(
+#version 400 core
+flat out int vSlice;
+void main() {
+    vec2 p = vec2(float((gl_VertexID & 1) * 4 - 1), float((gl_VertexID >> 1) * 4 - 1));
+    gl_Position = vec4(p, 0.0, 1.0);
+    vSlice = gl_InstanceID;
+}
+)GLSL";
+const char* const kFroxGs = R"GLSL(
+#version 400 core
+layout(triangles) in;
+layout(triangle_strip, max_vertices = 3) out;
+flat in int vSlice[];
+flat out int gSlice;
+void main() {
+    for (int i = 0; i < 3; ++i) {
+        gl_Position = gl_in[i].gl_Position;
+        gl_Layer = vSlice[0];
+        gSlice = vSlice[0];
+        EmitVertex();
+    }
+    EndPrimitive();
+}
+)GLSL";
+// (after kShadowDecl, uViewMatrix / uProjMatrix and kFog)
+const char* const kFroxScatter = R"GLSL(
+uniform mat4 uFroxIP;    // the projection, inverted
+uniform vec4 uFroxD;     // x near end, y log(far / near), z slices
+uniform vec4 uFroxC;     // x y cells across the screen
+flat in int gSlice;
+out vec4 fragColor;
+void main() {
+    vec2 uv = gl_FragCoord.xy / uFroxC.xy;
+    vec4 c = uFroxIP * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+    c.xyz /= c.w;
+    vec3 dir = normalize(c.x * uViewMatrix[0].xyz + c.y * uViewMatrix[1].xyz + c.z * uViewMatrix[2].xyz);
+    vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
+    float k = float(gSlice);
+    float d0 = gSlice == 0 ? 0.0 : uFroxD.x * exp(uFroxD.y * k / uFroxD.z);
+    float d1 = uFroxD.x * exp(uFroxD.y * (k + 1.0) / uFroxD.z);
+    float d = 0.5 * (d0 + d1);
+    vec3 p = cam + dir * d;
+    vec4 v = rk_fog_vol(p);
+    float n = d < 2.5 * uFogC.w ? rk_fog_n(p, 1.0 - smoothstep(0.4 * uFogC.w, uFogC.w, d), v) : 0.5;
+    float gusty = 1.0 + 0.6 * uFogE.w * smoothstep(0.15, 0.85, v.g);
+    // (thinner than it first was: up close the textures must still read through it; it builds up with distance)
+    float sig = uFogA.x * 0.14e-4 + uFogA.y * 0.42e-3 * v.r * (0.25 + 1.5 * n * n) * (1.0 - 0.4 * rk_fog_lara(p))
+              + uFogA.z * 0.16e-3 * smoothstep(0.56, 0.82, n) * (0.12 + v.r) * gusty;
+    // lit by the air's light there (the rooms' ambient and lights): squared, so a dark cave keeps a dark fog and only
+    // where the light comes in does the air glow
+    vec3 L = sig * uFogB.rgb * (0.015 + 0.8 * uFogB.w * v.g * v.g) * (1.0 + 0.2 * v.r);
+#if RK_Q >= 1 && (RK_CUT & 2) == 0
+    // the shafts: dust lit by the main light where it gets there, brighter looking toward the light
+    vec4 Lp = uLightPos[0];
+    if (uFogS.w > 0.0 && d < uFogF.y && dot(uLightCol[0].xyz, vec3(1.0)) > 0.0) {
+        vec3 q = dir * d;   // (from the eye, as the shadow map takes it)
+        float vis = rk_lit(q);
+        if (vis > 0.0) {
+            vec3 l = Lp.w > 0.5 ? Lp.xyz - q : Lp.xyz;
+            float dl = max(length(l), 1.0);
+            l /= dl;
+            float R = Lp.w > 0.5 ? max(3000.0, 0.8 * length(Lp.xyz)) : 1.0;
+            float att = Lp.w > 0.5 ? 1.0 / (1.0 + dl * dl / (R * R)) : 1.0;
+            // dust scatters forward: the beams show looking toward the light and hardly at all across it (a weak
+            // isotropic part keeps them from vanishing); lit air everywhere was a grey veil over the whole cave
+            float cs = max(dot(l, dir), 0.0);
+            float c2 = cs * cs, c4 = c2 * c2;
+            float ph = 0.05 + 1.8 * c4 * c4;
+            float st = 0.7 + 0.6 * textureLod(uFogNoise, (p - l * dot(p, l)) * (1.0 / 7000.0), 0.0).r;
+            float lum = clamp(dot(uLightCol[0].xyz, vec3(0.3, 0.5, 0.2)), 0.25, 1.5);
+            L += uFogS.rgb * (uFogS.w * uFogF.x * 0.55 * lum * vis * att * ph * st * st) *
+                 (1.0 - smoothstep(0.8 * uFogF.y, uFogF.y, d));
+        }
+    }
+#endif
+    fragColor = vec4(L, sig);
+}
+)GLSL";
+const char* const kFroxIntegrate = R"GLSL(
+#version 400 core
+uniform sampler3D uFroxS;   // pass 1's cells
+uniform vec4 uFroxD;
+flat in int gSlice;
+out vec4 fragColor;
+void main() {
+    ivec2 c = ivec2(gl_FragCoord.xy);
+    vec3 S = vec3(0.0);
+    float T = 1.0;
+    for (int j = 0; j <= gSlice; ++j) {
+        vec4 f = texelFetch(uFroxS, ivec3(c, j), 0);
+        float d0 = j == 0 ? 0.0 : uFroxD.x * exp(uFroxD.y * float(j) / uFroxD.z);
+        float d1 = uFroxD.x * exp(uFroxD.y * float(j + 1) / uFroxD.z);
+        float dt = d1 - d0;
+        float st = exp(-f.a * dt);
+        S += T * (f.a > 1e-7 ? f.rgb * ((1.0 - st) / f.a) : f.rgb * dt);
+        T *= st;
+    }
+    fragColor = vec4(S, T);
+}
+)GLSL";
+
+// The picture's finish (the post-processing of modern games), drawn over the world once it is done and before the
+// game's HUD: ambient occlusion from the depth (the light kept out of creases, corners, under ledges and around Lara's
+// feet), bloom (bright light glowing softly past its edges), contrast-adaptive sharpening of the whole picture (AMD's
+// CAS), grading toward the level's own air and light (the shadows take its colour, the highlights its light's), a
+// little more colour and contrast, a vignette and a fine film grain. Every pass draws one triangle over its target.
+const char* const kPostVs = R"GLSL(
+#version 400 core
+out vec2 vUV;
+void main() {
+    vec2 p = vec2(float((gl_VertexID & 1) * 4 - 1), float((gl_VertexID >> 1) * 4 - 1));
+    vUV = p * 0.5 + 0.5;
+    gl_Position = vec4(p, 0.0, 1.0);
+}
+)GLSL";
+// the occlusion, half size: around each point a spiral of samples in its half sphere, as far as the radius
+const char* const kPostAo = R"GLSL(
+#version 400 core
+uniform sampler2D uDep;
+uniform mat4 uP, uIP;
+uniform vec4 uAo;     // x radius (units), y samples, z where it fades out (units)
+uniform vec4 uRes;    // xy one full-size pixel (uv)
+in vec2 vUV;
+out vec4 fragColor;
+vec3 rk_vpos(vec2 uv) {
+    float d = textureLod(uDep, uv, 0.0).r;
+    vec4 v = uIP * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+    return v.xyz / v.w;
+}
+void main() {
+    float d = textureLod(uDep, vUV, 0.0).r;
+    if (d >= 0.99999) { fragColor = vec4(1.0); return; }
+    vec3 P = rk_vpos(vUV);
+    vec3 px = rk_vpos(vUV + vec2(uRes.x * 2.0, 0.0)) - P, nx = P - rk_vpos(vUV - vec2(uRes.x * 2.0, 0.0));
+    vec3 py = rk_vpos(vUV + vec2(0.0, uRes.y * 2.0)) - P, ny = P - rk_vpos(vUV - vec2(0.0, uRes.y * 2.0));
+    vec3 N = normalize(cross(dot(px, px) < dot(nx, nx) ? px : nx, dot(py, py) < dot(ny, ny) ? py : ny));   // (not across edges)
+    if (dot(N, P) > 0.0) N = -N;   // toward the eye
+    float a0 = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    vec3 T = normalize(cross(N, abs(N.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    vec3 B = cross(N, T);
+    float R = uAo.x, lp = length(P);
+    int n = int(uAo.y);
+    float occ = 0.0;
+    for (int i = 0; i < 16; ++i) {
+        if (i >= n) break;
+        float f = (float(i) + 0.5) / float(n);
+        float ang = a0 + float(i) * 2.39996;   // (the golden angle)
+        float rr = sqrt(f);
+        vec3 s = P + (T * (cos(ang) * rr) + B * (sin(ang) * rr) + N * sqrt(max(1.0 - f, 0.0))) * (R * (0.15 + 0.85 * f * f));
+        vec4 c = uP * vec4(s, 1.0);
+        vec2 suv = c.xy / c.w * 0.5 + 0.5;
+        if (any(lessThan(suv, vec2(0.0))) || any(greaterThan(suv, vec2(1.0)))) continue;
+        vec3 q = rk_vpos(suv);
+        float lq = length(q);
+        float range = 1.0 - smoothstep(0.6 * R, 2.0 * R, abs(lp - lq));
+        occ += step(0.03 * R, length(s) - lq) * range;   // (what is drawn there stands in front of the sample)
+    }
+    float ao = 1.0 - occ / float(max(n, 1));
+    fragColor = vec4(mix(1.0, ao, 1.0 - smoothstep(0.5 * uAo.z, uAo.z, lp)), 0.0, 0.0, 1.0);
+}
+)GLSL";
+// the occlusion smoothed, 4 x 4, across what lies at about the same distance only
+const char* const kPostBlur = R"GLSL(
+#version 400 core
+uniform sampler2D uAoTex;
+uniform sampler2D uDep;
+uniform mat4 uIP;
+uniform vec4 uRes;    // zw one half-size pixel (uv)
+in vec2 vUV;
+out vec4 fragColor;
+float rk_vd(vec2 uv) {
+    float d = textureLod(uDep, uv, 0.0).r;
+    vec4 v = uIP * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+    return length(v.xyz / v.w);
+}
+void main() {
+    float z0 = rk_vd(vUV), s = 0.0, w = 0.0;
+    for (int y = -2; y <= 1; ++y)
+        for (int x = -2; x <= 1; ++x) {
+            vec2 uv = vUV + (vec2(float(x), float(y)) + 0.5) * uRes.zw;
+            float k = exp(-abs(rk_vd(uv) - z0) / max(z0 * 0.03, 6.0));
+            s += textureLod(uAoTex, uv, 0.0).r * k;
+            w += k;
+        }
+    fragColor = vec4(s / max(w, 1e-4), 0.0, 0.0, 1.0);
+}
+)GLSL";
+// bloom: what is brighter than the threshold (a soft knee), half size; then down the chain (Kawase's dual filter);
+// then up again, each level added onto the next larger one (a tent)
+const char* const kPostBright = R"GLSL(
+#version 400 core
+uniform sampler2D uCol;
+uniform vec4 uBloom;   // x threshold, y knee
+in vec2 vUV;
+out vec4 fragColor;
+void main() {
+    vec3 c = textureLod(uCol, vUV, 0.0).rgb;
+    float br = max(c.r, max(c.g, c.b));
+    float soft = clamp(br - uBloom.x + uBloom.y, 0.0, 2.0 * uBloom.y);
+    soft = soft * soft / (4.0 * uBloom.y + 1e-4);
+    fragColor = vec4(c * (max(soft, br - uBloom.x) / max(br, 1e-4)), 1.0);
+}
+)GLSL";
+const char* const kPostDown = R"GLSL(
+#version 400 core
+uniform sampler2D uSrc;
+uniform vec4 uRes;     // xy one source pixel (uv)
+in vec2 vUV;
+out vec4 fragColor;
+void main() {
+    vec3 c = textureLod(uSrc, vUV, 0.0).rgb * 4.0;
+    c += textureLod(uSrc, vUV + uRes.xy * vec2(-1.0, -1.0), 0.0).rgb + textureLod(uSrc, vUV + uRes.xy * vec2(1.0, -1.0), 0.0).rgb;
+    c += textureLod(uSrc, vUV + uRes.xy * vec2(-1.0, 1.0), 0.0).rgb + textureLod(uSrc, vUV + uRes.xy, 0.0).rgb;
+    fragColor = vec4(c * 0.125, 1.0);
+}
+)GLSL";
+const char* const kPostUp = R"GLSL(
+#version 400 core
+uniform sampler2D uSrc;
+uniform vec4 uRes;     // xy one source pixel (uv), z weight
+in vec2 vUV;
+out vec4 fragColor;
+void main() {
+    vec2 t = uRes.xy;
+    vec3 c = textureLod(uSrc, vUV, 0.0).rgb * 4.0;
+    c += (textureLod(uSrc, vUV + vec2(t.x, 0.0), 0.0).rgb + textureLod(uSrc, vUV - vec2(t.x, 0.0), 0.0).rgb +
+          textureLod(uSrc, vUV + vec2(0.0, t.y), 0.0).rgb + textureLod(uSrc, vUV - vec2(0.0, t.y), 0.0).rgb) * 2.0;
+    c += textureLod(uSrc, vUV + t, 0.0).rgb + textureLod(uSrc, vUV - t, 0.0).rgb +
+         textureLod(uSrc, vUV + vec2(t.x, -t.y), 0.0).rgb + textureLod(uSrc, vUV + vec2(-t.x, t.y), 0.0).rgb;
+    fragColor = vec4(c * (uRes.z / 16.0), 1.0);
+}
+)GLSL";
+// the pinholes: where the game's faces do not quite meet (a long edge beside two short ones), single pixels look
+// through the crack at something far behind, a dark dot the grading then turns black. A pixel much farther than most
+// of the pixels around it takes their colour.
+const char* const kPostFix = R"GLSL(
+#version 400 core
+uniform sampler2D uCol;
+uniform sampler2D uDep;
+uniform mat4 uIP;
+uniform vec4 uRes;     // xy one pixel (uv)
+in vec2 vUV;
+out vec4 fragColor;
+float rk_vd(vec2 uv) {
+    float d = textureLod(uDep, uv, 0.0).r;
+    vec4 v = uIP * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+    return length(v.xyz / v.w);
+}
+void main() {
+    float z0 = rk_vd(vUV), gap = max(32.0, z0 * 0.04);
+    vec3 s = vec3(0.0);
+    int n = 0;
+    for (int y = -1; y <= 1; ++y)
+        for (int x = -1; x <= 1; ++x) {
+            if (x == 0 && y == 0) continue;
+            vec2 uv = vUV + vec2(float(x), float(y)) * uRes.xy;
+            if (rk_vd(uv) < z0 - gap) { s += textureLod(uCol, uv, 0.0).rgb; ++n; }
+        }
+    fragColor = vec4(n >= 5 ? s / float(n) : textureLod(uCol, vUV, 0.0).rgb, 1.0);
+}
+)GLSL";
+// anti-aliasing (the edge search of FXAA's quality version, by its idea): where the brightness steps across a pixel, the
+// edge's direction (along x or y), how far it runs both ways until it ends (in steps that grow), and from that how far
+// this pixel lies along the stair: the colour is taken that far across the edge, so the stairs become a slope. Small
+// single-pixel details are softened a little (y). The copy holds the stored (encoded) values: the brightness is as seen.
+const char* const kPostAa = R"GLSL(
+#version 400 core
+uniform sampler2D uCol;
+uniform vec4 uRes;     // xy one pixel (uv)
+uniform vec4 uAa;      // x the least step that counts, y the share of the brightest neighbour's, z small details
+in vec2 vUV;
+out vec4 fragColor;
+float rk_l(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+float rk_lt(vec2 uv) { return rk_l(textureLod(uCol, uv, 0.0).rgb); }
+void main() {
+    vec2 px = uRes.xy;
+    vec3 cM = textureLod(uCol, vUV, 0.0).rgb;
+    float lM = rk_l(cM);
+    float lS = rk_lt(vUV - vec2(0.0, px.y)), lN = rk_lt(vUV + vec2(0.0, px.y));
+    float lW = rk_lt(vUV - vec2(px.x, 0.0)), lE = rk_lt(vUV + vec2(px.x, 0.0));
+    float lo = min(lM, min(min(lS, lN), min(lW, lE))), hi = max(lM, max(max(lS, lN), max(lW, lE)));
+    float range = hi - lo;
+    if (range < max(uAa.x, hi * uAa.y)) { fragColor = vec4(cM, 1.0); return; }
+    float lSW = rk_lt(vUV - px), lNE = rk_lt(vUV + px);
+    float lNW = rk_lt(vUV + vec2(-px.x, px.y)), lSE = rk_lt(vUV + vec2(px.x, -px.y));
+    float lSN = lS + lN, lWE = lW + lE;
+    float cW = lSW + lNW, cS = lSW + lSE, cE = lSE + lNE, cN = lNE + lNW;
+    float eh = abs(-2.0 * lW + cW) + abs(-2.0 * lM + lSN) * 2.0 + abs(-2.0 * lE + cE);
+    float ev = abs(-2.0 * lN + cN) + abs(-2.0 * lM + lWE) * 2.0 + abs(-2.0 * lS + cS);
+    bool horiz = eh >= ev;   // (the edge runs along x: the step is across y)
+    float l1 = horiz ? lS : lW, l2 = horiz ? lN : lE;
+    float g1 = l1 - lM, g2 = l2 - lM;
+    bool steep1 = abs(g1) >= abs(g2);
+    float gs = 0.25 * max(abs(g1), abs(g2));
+    float stepLen = horiz ? px.y : px.x;
+    float avg;
+    if (steep1) { stepLen = -stepLen; avg = 0.5 * (l1 + lM); } else avg = 0.5 * (l2 + lM);
+    vec2 uv = vUV;
+    if (horiz) uv.y += stepLen * 0.5; else uv.x += stepLen * 0.5;
+    vec2 off = horiz ? vec2(px.x, 0.0) : vec2(0.0, px.y);
+    vec2 uv1 = uv - off, uv2 = uv + off;
+    float e1 = rk_lt(uv1) - avg, e2 = rk_lt(uv2) - avg;
+    bool r1 = abs(e1) >= gs, r2 = abs(e2) >= gs;
+    if (!r1) uv1 -= off;
+    if (!r2) uv2 += off;
+    const float kStep[12] = float[12](1.0, 1.0, 1.0, 1.0, 1.0, 1.5, 2.0, 2.0, 2.0, 2.0, 4.0, 8.0);
+    for (int i = 2; i < 12; ++i) {
+        if (r1 && r2) break;
+        if (!r1) e1 = rk_lt(uv1) - avg;
+        if (!r2) e2 = rk_lt(uv2) - avg;
+        r1 = abs(e1) >= gs;
+        r2 = abs(e2) >= gs;
+        if (!r1) uv1 -= off * kStep[i];
+        if (!r2) uv2 += off * kStep[i];
+    }
+    float d1 = horiz ? vUV.x - uv1.x : vUV.y - uv1.y, d2 = horiz ? uv2.x - vUV.x : uv2.y - vUV.y;
+    bool dir1 = d1 < d2;
+    float span = d1 + d2;
+    float pixOff = -min(d1, d2) / max(span, 1e-6) + 0.5;
+    bool good = ((dir1 ? e1 : e2) < 0.0) != (lM < avg);   // (the end that is nearer steps the same way as here)
+    float fin = good ? pixOff : 0.0;
+    float la = (2.0 * (lSN + lWE) + cW + cE) / 12.0;   // small details: how far this pixel stands out of its 3 x 3
+    float s1 = clamp(abs(la - lM) / range, 0.0, 1.0);
+    float s2 = (-2.0 * s1 + 3.0) * s1 * s1;
+    fin = max(fin, s2 * s2 * uAa.z);
+    vec2 fuv = vUV;
+    if (horiz) fuv.y += fin * stepLen; else fuv.x += fin * stepLen;
+    fragColor = vec4(textureLod(uCol, fuv, 0.0).rgb, 1.0);
+}
+)GLSL";
+// the frame-rate readout, over the finished frame: light text with a soft shadow on a dark glass plate (uTex: the
+// text's coverage, drawn top down; uRes.xy one texel). Premultiplied: blended with ONE, ONE_MINUS_SRC_ALPHA.
+const char* const kPostHud = R"GLSL(
+#version 400 core
+uniform sampler2D uTex; uniform vec4 uRes;
+in vec2 vUV; out vec4 fragColor;
+void main() {
+    vec2 uv = vec2(vUV.x, 1.0 - vUV.y);
+    float a = textureLod(uTex, uv, 0.0).g;
+    float s = textureLod(uTex, uv - uRes.xy, 0.0).g;
+    float back = max(0.42, 0.85 * s);
+    fragColor = vec4(vec3(0.96, 0.94, 0.88) * a, a + (1.0 - a) * back);
+}
+)GLSL";
+// the finish, into the game's own framebuffer
+const char* const kPostFinal = R"GLSL(
+#version 400 core
+uniform sampler2D uCol;
+uniform sampler2D uAoTex;
+uniform sampler2D uBloomTex;
+uniform vec4 uPost;    // x ambient occlusion, y bloom, z grading, w vignette
+uniform vec4 uPost2;   // x sharpen, y grain, z seconds, w width / height
+uniform vec4 uTintS;   // rgb the shadows' tint (the level's air, its brightness 1)
+uniform vec4 uTintH;   // rgb the highlights' tint (its main light)
+uniform vec4 uRes;     // xy one pixel (uv)
+in vec2 vUV;
+out vec4 fragColor;
+void main() {
+    vec3 c = textureLod(uCol, vUV, 0.0).rgb;
+    if (uPost2.x > 0.0) {   // CAS: sharpened by the cross around, the less the more contrast there is already
+        vec3 a = textureLod(uCol, vUV - vec2(0.0, uRes.y), 0.0).rgb, b = textureLod(uCol, vUV - vec2(uRes.x, 0.0), 0.0).rgb;
+        vec3 d = textureLod(uCol, vUV + vec2(uRes.x, 0.0), 0.0).rgb, e = textureLod(uCol, vUV + vec2(0.0, uRes.y), 0.0).rgb;
+        vec3 mn = min(min(min(a, b), min(c, d)), e), mx = max(max(max(a, b), max(c, d)), e);
+        vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, vec3(1e-4)), 0.0, 1.0));
+        vec3 w = amp * (-1.0 / mix(8.0, 5.0, clamp(uPost2.x * 0.5, 0.0, 1.0)));
+        c = clamp((c + (a + b + d + e) * w) / (1.0 + 4.0 * w), 0.0, 1.0);
+    }
+    vec3 lin = pow(max(c, vec3(0.0)), vec3(2.2));
+    lin *= mix(1.0, textureLod(uAoTex, vUV, 0.0).r, uPost.x);
+    lin += pow(max(textureLod(uBloomTex, vUV, 0.0).rgb, vec3(0.0)), vec3(2.2)) * uPost.y;
+    float lum = dot(lin, vec3(0.2126, 0.7152, 0.0722));
+    float sw = 1.0 - smoothstep(0.0, 0.2, lum), hw = smoothstep(0.2, 0.8, lum);
+    lin *= mix(vec3(1.0), uTintS.rgb, 0.32 * sw * uPost.z) * mix(vec3(1.0), uTintH.rgb, 0.18 * hw * uPost.z);
+    lum = dot(lin, vec3(0.2126, 0.7152, 0.0722));
+    lin = max(mix(vec3(lum), lin, 1.0 + 0.12 * uPost.z), vec3(0.0));
+    lin = 0.18 * pow(lin / 0.18, vec3(1.0 + 0.08 * uPost.z));   // (a little more contrast about middle grey)
+    c = pow(min(lin, vec3(1.0)), vec3(1.0 / 2.2));
+    vec2 v = (vUV - 0.5) * vec2(uPost2.w, 1.0);
+    c *= 1.0 - uPost.w * 0.3 * smoothstep(0.12, 0.75, dot(v, v));
+    float n = fract(sin(dot(gl_FragCoord.xy + fract(uPost2.z * 7.13) * 97.0, vec2(12.9898, 78.233))) * 43758.5453);
+    c += (n - 0.5) * (0.03 * uPost2.y);
+    fragColor = vec4(c, 1.0);
 }
 )GLSL";
 
@@ -818,8 +1348,13 @@ float rk_caustic(vec2 xz, float t) {
     w += 0.25 * vec2(sin(w.y * 1.7 + t * 0.7), cos(w.x * 1.5 - t * 0.6));
     vec2 F = rk_cw(w, t);
     float c1 = 1.0 - smoothstep(0.0, 0.12, F.y - F.x);
+#if RK_Q >= 1
     vec2 G = rk_cw(xz * (1.0 / 230.0) + 11.3, t * 1.3 + 4.0);
     float c2 = 1.0 - smoothstep(0.0, 0.10, G.y - G.x);
+#else
+    float c2 = 0.0;   // (one net only)
+    c1 *= 1.3;
+#endif
     return c1 * c1 * 0.75 + c2 * c2 * 0.45 + 0.8 * c1 * c2;
 }
 // what the game's underwater shading multiplies by (h: depth below the surface, k: the game's slow noise there)
@@ -831,7 +1366,8 @@ float rk_uw_light(vec3 wp, float h, float k) {
     float deep = exp(-max(h, 0.0) / 2600.0);
     float c = rk_caustic(wp.xz + vec2(0.35, 0.2) * max(h, 0.0), uWater.w) * far;   // (cast slantwise: stretched on walls)
     float mine = rk_wave_caustic(wp.xz);   // Lara's own waves focusing the light: brighter lines, darker gaps
-    float lit = (0.45 + 0.45 * k + max(uWater.x, 0.0) * (2.5 * deep + 0.3) * c) * max(0.25, 1.0 + 1.6 * (mine - 1.0) * deep);
+    // (the net softer than it first was: at full strength it read as white veins, harshest on the walls)
+    float lit = (0.5 + 0.45 * k + max(uWater.x, 0.0) * (1.6 * deep + 0.25) * c) * max(0.3, 1.0 + 1.4 * (mine - 1.0) * deep);
     // (the game shades Lara this way all over while she swims at the surface: no caustics on what is above it)
     return mix(orig, lit, min(uWater.x, 1.0) * smoothstep(-24.0, 40.0, h));
 }
@@ -893,6 +1429,20 @@ uniform sampler2D uSceneDep;
 uniform vec4 uScene;    // the viewport: xy its corner, zw its size (pixels)
 uniform vec4 uScene2;   // x 1: this frame's copy is there, y refraction, z reflections
 mat4 rk_iP = mat4(1.0); // the projection, inverted (rk_ssr_water sets it)
+// the reflection's march per quality tier: steps, and how fast they grow (about as far in all: ~17000 units)
+#if RK_Q >= 3
+#define RK_SSR_N 28
+#define RK_SSR_G 1.2
+#elif RK_Q == 2
+#define RK_SSR_N 22
+#define RK_SSR_G 1.26
+#elif RK_Q == 1
+#define RK_SSR_N 14
+#define RK_SSR_G 1.44
+#else
+#define RK_SSR_N 0
+#define RK_SSR_G 1.44
+#endif
 vec3 rk_view(vec3 p) { return vec3(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p), dot(uViewMatrix[2].xyz, p)); }
 vec3 rk_unview(vec3 v) { return v.x * uViewMatrix[0].xyz + v.y * uViewMatrix[1].xyz + v.z * uViewMatrix[2].xyz; }
 // the scene's point at uv (from the eye, world axes)
@@ -920,15 +1470,17 @@ vec4 rk_ssr_water(vec3 p, vec3 n, vec3 fallback) {
     float dr = length(rk_scene_at(uvr)) - lp;
     if (dr < 0.0) { uvr = uv0; dr = deep; }   // (something in front of the water there: not that)
     vec3 T = exp(-max(dr, 0.0) * vec3(0.00040, 0.00014, 0.00010));
-    vec3 refr = textureLod(uSceneCol, uvr, 0.0).rgb * T + fallback * 0.08 * (1.0 - T);
+    vec3 below = textureLod(uSceneCol, uvr, 0.0).rgb;
+    if (uScene2.w > 0.5) below = pow(below, vec3(2.2));   // (the copy holds the stored, sRGB-encoded values)
+    vec3 refr = below * T + fallback * 0.08 * (1.0 - T);
     // reflection
     vec3 refl = fallback;
-    if (uScene2.z > 0.0) {
+    if (uScene2.z > 0.0 && RK_SSR_N > 0) {
         vec3 R = reflect(V, nn);
         float t = 24.0, t0 = 0.0;
         vec2 uvh = vec2(0.0);
         float hit = 0.0;
-        for (int i = 0; i < 28; i++) {
+        for (int i = 0; i < RK_SSR_N; i++) {
             vec3 s = rk_on_screen(p + R * t);
             if (s.z <= 0.0 || any(lessThan(s.xy, vec2(0.0))) || any(greaterThan(s.xy, vec2(1.0)))) break;
             float ls = length(rk_scene_at(s.xy)), lr = length(p + R * t);
@@ -945,19 +1497,21 @@ vec4 rk_ssr_water(vec3 p, vec3 n, vec3 fallback) {
                 break;
             }
             t0 = t;
-            t = t * 1.2 + 16.0;
+            t = t * RK_SSR_G + 16.0;
         }
         if (hit > 0.0) {
             float edge = smoothstep(0.0, 0.07, min(min(uvh.x, uvh.y), min(1.0 - uvh.x, 1.0 - uvh.y)));
             float k = edge * (1.0 - smoothstep(7000.0, 14000.0, t)) * smoothstep(-0.2, 0.15, R.y * -1.0 + 0.2);
-            refl = mix(fallback, textureLod(uSceneCol, uvh, 0.0).rgb, k * uScene2.z);
+            vec3 seen = textureLod(uSceneCol, uvh, 0.0).rgb;
+            if (uScene2.w > 0.5) seen = pow(seen, vec3(2.2));
+            refl = mix(fallback, seen, k * uScene2.z);
         }
     }
     return vec4(mix(refr, refl, F), 1.0);
 }
 // the surface's slope: the simulated waves where they run, the drawn rings elsewhere
 vec2 rk_surface_slope(vec2 xz) {
-    vec2 s = rk_wave_slope(xz) * 3.0;
+    vec2 s = rk_wave_slope(xz) * 9.0;   // (at 3 they hardly showed next to the game's own ripples)
     if (uWaveO.w < 0.5) s += rk_ripple_slope(xz) * 0.2;
     return s * uWater.y;
 }
@@ -998,7 +1552,7 @@ const char* const kTesMain = R"GLSL(
     precise vec3 wp = b.x * w0 + b.y * w1 + b.z * w2;
     vec3 n = normalize(b.x * tc_vNormal[0] + b.y * tc_vNormal[1] + b.z * tc_vNormal[2]);
     vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
-    if (uIce.x > 0.5) {   // the crystal pass: the geometry shader only needs where the floor is
+    if (uIce.x > 0.5 && uIce.x < 1.5) {   // the specks' pass: the geometry shader only needs where the floor is
         vWorldPos = wp;
         vNormal = n;
         gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
@@ -1011,7 +1565,7 @@ const char* const kTesMain = R"GLSL(
     float al = length(an);
     vec3 dn = al > 0.05 ? an / al : n;
     float A = uRock.w > 0.5 ? rk_amp(dn) * k : 0.0;
-    float seg = max(uRock3.x, length(wp - cam) * uRock3.y);
+    float seg = rk_seg_at(length(wp - cam));
     float h = A > 0.5 ? rk_height(wp, seg) : 0.0;
     float fp = rk_flesh_pulse(wp);
     vec3 P = wp + dn * (h * A + fp);
@@ -1022,6 +1576,22 @@ const char* const kTesMain = R"GLSL(
         tn = tl > 1e-3 ? tn / tl : n;
         P.y -= rk_snow_field(wp, dot(tn, n) < 0.0 ? -tn : tn, sw);
     }
+#if RK_Q <= 0
+    // Low: the shape's normal here, per point of the tessellation (the pixel shader takes it interpolated instead of
+    // working it out per pixel from three heights)
+    vec3 sn = n;
+    if (A > 0.5) {
+        vec3 t1 = normalize(cross(dn, abs(dn.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+        vec3 t2 = cross(dn, t1);
+        float e = max(6.0, seg * 0.5);
+        vec3 p0 = wp + dn * (h * A);
+        vec3 pa = wp + t1 * e + dn * (rk_height(wp + t1 * e, seg) * A);
+        vec3 pb = wp + t2 * e + dn * (rk_height(wp + t2 * e, seg) * A);
+        sn = normalize(cross(pa - p0, pb - p0));
+        if (dot(sn, n) < 0.0) sn = -sn;
+    }
+    vShapeN = sn;
+#endif
     vNormal = n;
     vFaceN = n;
     vRock = vec4(h * min(k, 1.0), 0.0, A, fp * (1.0 / 40.0));   // (w: how far the flesh swelled, -1..1)
@@ -1032,7 +1602,6 @@ const char* const kTesMain = R"GLSL(
     vec3 p = P - cam;
     vPos = p;
     vFog = clamp(exp(-((length(p) / 15000.0) * (length(p) / 15000.0))), 0.0, 1.0);
-    vColdFog = rk_cold_fog(p);   // per point of the tessellation: finer near the eye, coarser far off
     gl_Position = uProjMatrix * vec4(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p), dot(uViewMatrix[2].xyz, p), 1.0);
 }
 )GLSL";
@@ -1076,6 +1645,7 @@ vec3 rk_bump(vec3 n, vec3 p, float h) {
 // an octave of this wavelength fades out well before a pixel covers a quarter of it (no crawling specks when moving)
 float rk_oct(float fw, float len) { return 1.0 - smoothstep(len * 0.07, len * 0.18, fw); }
 int rk_cls = 1;          // this pixel's texture class (set by rk_detail)
+float rk_det_w = 0.0;    // how much fine detail its texture gets up close (set by rk_detail)
 float rk_shade_k = 1.0;  // its relief shading multiplier
 float rk_snowmask = 0.0; // how white and colourless its texture is (snow)
 // ---- the snow layer at this pixel (set by rk_snow_surface before the face's own bumps)
@@ -1085,15 +1655,21 @@ float rk_sn_cover = 0.0;      // how much the layer hides the face's own texture
 float rk_sn_sand = 0.0;       // 1 sand, 0 snow
 float rk_sn_snow = 0.0;       // the pixel shows snow (white): glints, blue in the shade
 vec3 rk_sn_col = vec3(0.82);  // the layer's own colour where it covers the face
+float rk_cao = 1.0;           // the game's contact shade here (Lara's and things' soft shadows), kept under the layer
 // the surface with the pixel-sized detail: lumps in the pushed-up snow, the sole's lugs, sand ripples or fine snow
-float rk_snow_hp(vec2 xz, float fw, float kk, float sand) {
-    float e = rk_edge(xz, kk);
+// (e: where the layer runs out, dr: its drifts; both slow, so worked out once for the three lookups of the normal)
+float rk_snow_hp(vec2 xz, float fw, float e, float dr, float sand) {
     if (e <= 0.0) return 0.0;
     float D = mix(uSnow.x, uSnow2.z, sand);
     vec4 d = rk_def(xz);
     float pr = uSnow.y * d.r;
+#if RK_Q >= 1
     float lump = 1.0 + uSnow2.x * 0.35 * rk_noise(vec3(xz * (1.0 / 16.0), 1.7)) * rk_oct(fw, 16.0);
-    float h = D * max(0.0, rk_drift(xz) + uSnow.z * uSnow.y * d.g * lump - 1.05 * pr);
+#else
+    float lump = 1.0;   // (Low: no lumps in the pushed-up snow)
+#endif
+    // (pressed right down, a thin packed layer stays over the floor: no flat face lying on the floor fights with it)
+    float h = max(D * (dr + uSnow.z * uSnow.y * d.g * lump - 1.05 * pr), min(10.0, 0.25 * D));
     float inside = smoothstep(0.55, 0.9, pr);
     if (uSnow2.y > 0.0 && inside > 0.0) {   // the sole's lugs at the bottom of a print, along its heading
         ivec2 tc = clamp(ivec2((xz - uSnowO.xy) / uSnowO.z), ivec2(0), ivec2(int(uSnowO.w) - 1));
@@ -1109,7 +1685,9 @@ float rk_snow_hp(vec2 xz, float fw, float kk, float sand) {
         float ph = dot(xz, vec2(0.8, 0.6)) * (1.0 / 34.0) + 1.6 * rk_noise(vec3(xz * (1.0 / 260.0), 5.5));
         h += uSnow.w * 2.2 * sin(ph * 6.2831853) * (1.0 - clamp(pr * 1.4, 0.0, 1.0)) * rk_oct(fw, 34.0);
     } else {
+#if RK_Q >= 1
         h += 0.6 * rk_noise(vec3(xz * (1.0 / 40.0), 9.1)) * (1.0 - 0.7 * clamp(pr, 0.0, 1.0)) * rk_oct(fw, 40.0);
+#endif
     }
     return h * e;
 }
@@ -1174,31 +1752,46 @@ vec3 rk_snow_surface(vec3 x, vec3 wp, vec3 n, vec3 fn) {
     float mx = max(a.r, max(a.g, a.b)), mn = min(a.r, min(a.g, a.b));
     float white = smoothstep(0.45, 0.65, mx) * (1.0 - smoothstep(0.07, 0.16, (mx - mn) / max(mx, 0.001)));
     float fw = length(fwidth(wp));
+    // the layer here, worked out for this very pixel from the position field (the tessellation's points carry it too,
+    // but interpolated over its triangles the layer's edges came out as saw teeth where the pieces are big)
+    // (on walls only: the layer's side and lip are where that showed; floors take the points' values, which is cheap)
     bool wall = vSnowW.y > 1.5;
-    rk_sn_sand = clamp(vSnowW.y - (wall ? 2.0 : 0.0), 0.0, 1.0);
+    vec4 sw = vSnowW;
+    if (wall) rk_snow_field(x, vec3(1.0, 0.0, 0.0), sw);
+    rk_sn_sand = clamp(sw.y - (wall ? 2.0 : 0.0), 0.0, 1.0);
     float sand = step(0.5, rk_sn_sand);
     if (wall) {   // white where the layer lifted it: the side of the layer over a drop, a lip where it meets a wall
-        float ls = vSnowW.w, h = vSnowW.z + 10.0 * rk_noise(wp * (1.0 / 23.0));
+        float ls = sw.w, h = sw.z + 10.0 * rk_noise(wp * (1.0 / 23.0));
         rk_sn_cover = smoothstep(0.5, 6.0, ls) * smoothstep(-34.0, -18.0, h) * (1.0 - smoothstep(ls + 2.0, ls + 18.0, h));
     } else {
-        rk_sn_kk = clamp(vSnowW.x, 0.0, 1.0);
+        rk_sn_kk = clamp(sw.x, 0.0, 1.0);
         float t = rk_edge_t(x.xz, rk_sn_kk);
         rk_sn_k = rk_sn_kk >= 0.999 ? 1.0 : smoothstep(0.0, 0.4, t);
         if (own) rk_sn_cover = sand > 0.5 ? 0.0 : (1.0 - white) * rk_sn_k;
         else rk_sn_cover = max(smoothstep(-0.04, 0.05, t), 0.85 * smoothstep(0.4, 0.62, rk_noise(vec3(x.xz * (1.0 / 38.0), 6.6)))
-                                                                  * smoothstep(-0.28, -0.06, t));   // and a few patches
+                                                                  * smoothstep(-0.28, -0.06, t))   // and a few patches
+                         // (a face painted white already keeps its own snow: covered, it stood out as a flat slab)
+                         * (1.0 - white * (1.0 - sand));
     }
-    // the layer's colour: matched to the snow floors next to it in Caves, or sand, softly varied. Not the texture
-    // page projected from above: a page holds other pictures too, and empty parts that are black.
-    if (rk_sn_cover > 0.0)
-        rk_sn_col = (sand > 0.5 ? vec3(0.66, 0.5, 0.3) : vec3(0.76, 0.77, 0.79))
-                  * (1.0 + 0.05 * rk_noise(wp * (1.0 / 90.0)) + 0.03 * rk_noise(wp * (1.0 / 23.0) + 4.4));
+    // the layer's colour: the level's own snow (or sand) texture, the one most of its floors show, laid from above one
+    // picture a block as the floors have it (on a wall along the wall), so a covered face looks like the snow floors
+    // next to it, grain and all; without one, that texture's average (a flat colour, softly varied)
+    if (rk_sn_cover > 0.0) {
+        float tl = sand > 0.5 ? uSandCol.w : uSnowCol.w;
+        float v = 1.0 + 0.03 * rk_noise(wp * (1.0 / 90.0));
+        if (tl >= 0.0) {
+            vec2 tuv = (wall ? vec2(dot(x.xz, normalize(vec2(-fn.z, fn.x) + vec2(1e-4, 0.0))), x.y) : x.xz) * (1.0 / 1024.0);
+            rk_sn_col = textureGrad(sTex0, vec3(fract(tuv), tl), dFdx(tuv), dFdy(tuv)).rgb * v;
+        } else
+            rk_sn_col = (sand > 0.5 ? uSandCol.rgb : uSnowCol.rgb) * (v + 0.02 * rk_noise(wp * (1.0 / 23.0) + 4.4));
+    }
     rk_sn_snow = (1.0 - sand) * max(own ? white : 0.0, rk_sn_cover);
     if (rk_sn_k <= 0.001) return n;
     float e = clamp(fw * 0.9, 2.0, 6.0);
-    float h0 = rk_snow_hp(x.xz, fw, rk_sn_kk, sand);
-    float hx = rk_snow_hp(x.xz + vec2(e, 0.0), fw, rk_sn_kk, sand);
-    float hz = rk_snow_hp(x.xz + vec2(0.0, e), fw, rk_sn_kk, sand);
+    float se = rk_edge(x.xz, rk_sn_kk), sd = rk_drift(x.xz);
+    float h0 = rk_snow_hp(x.xz, fw, se, sd, sand);
+    float hx = rk_snow_hp(x.xz + vec2(e, 0.0), fw, se, sd, sand);
+    float hz = rk_snow_hp(x.xz + vec2(0.0, e), fw, se, sd, sand);
     // the surface is y = floor - h (y grows downward); its upward normal is (dh/dx, -1, dh/dz) negated in x and z
     vec3 ns = normalize(vec3(-(hx - h0) / e, -1.0, -(hz - h0) / e));
     return normalize(mix(n, ns, smoothstep(0.0, 0.3, max(rk_sn_k, rk_sn_cover))));
@@ -1210,8 +1803,12 @@ vec3 rk_snow_light(vec3 x, vec3 n, vec3 fn, vec3 pos, inout vec3 tint, inout vec
     float D = mix(uSnow.x, uSnow2.z, step(0.5, rk_sn_sand));
     vec3 K = rk_key(pos);
     float p0 = rk_ph(x.xz, D);
+#if RK_Q >= 1
     float ao = 1.0 - clamp(uSnow3.z * 0.25 * rk_cavity(x.xz, p0, D), 0.0, 0.3);
     float sh = uSnow3.x > 0.0 && ks > 0.001 ? rk_shadow(x.xz, p0, K, D) : 0.0;
+#else
+    float ao = 1.0, sh = 0.0;   // (no hollows' shade or shadows)
+#endif
     float a = 0.5 + 0.5 * dot(n, K), b = 0.5 + 0.5 * dot(fn, K);
     float m = pow(clamp(a / max(b, 0.15), 0.3, 1.8), uSnow3.x) * mix(1.0, ao, ks) * (1.0 - 0.2 * min(uSnow3.x, 1.0) * sh * ks);
     vec3 mul = vec3(clamp(m, 0.62, 1.5));
@@ -1227,6 +1824,9 @@ vec3 rk_snow_light(vec3 x, vec3 n, vec3 fn, vec3 pos, inout vec3 tint, inout vec
     add += vec3(0.92, 0.96, 1.0) * rk_glint(x, n, V, K, fw) * uSnow4.x * 1.4 * ks * rk_sn_snow * (1.0 - pr);
     return mul;
 }
+)GLSL";
+// (one literal can hold only so much: the rest of the pixel shader's functions)
+const char* const kFsFuncs2 = R"GLSL(
 vec3 rk_detail(vec3 wp, vec3 n, out float ao, out vec3 tint) {
     // the class of the texture this face shows, and how much of the look it gets
     int layer = clamp(int(vLayer + 0.5), 0, 255);
@@ -1240,22 +1840,50 @@ vec3 rk_detail(vec3 wp, vec3 n, out float ao, out vec3 tint) {
     snow = max(snow, rk_sn_cover);   // under the snow layer's cover: no rock bumps, cracks, colour or moss
     vec3 q = wp * (1.0 / 1024.0);
     float fw = length(fwidth(wp));
+    // the fine detail texture up close: natural rock and ground, flesh (not snow or sand: their textures are too even,
+    // the grain only showed the compression; not carvings, walls, plants)
+    rk_det_w = rk_cls == 1 || rk_cls == 2 || rk_cls == 7 ? 1.0 - snow : 0.0;
     float h = 0.0;
-    h += 7.0 * rk_noise(q * 5.1) * rk_oct(fw, 200.0);
-    h += 3.5 * rk_noise(q * 12.0 + 5.0) * rk_oct(fw, 85.0);
-    h += 1.6 * rk_noise(q * 28.0 + 9.0) * rk_oct(fw, 36.0);
-    float rid = 1.0 - abs(rk_noise(q * 4.0 + 33.0));
-    h += 5.0 * rid * rid * rk_oct(fw, 120.0);
+    float o;
+#if RK_Q >= 0   // (Lowest: no bumps of its own; the shape and the colour patches stay)
+    o = rk_oct(fw, 200.0);   // (an octave that has faded out is not worked out)
+    if (o > 0.0) h += 7.0 * rk_noise(q * 5.1) * o;
+    o = rk_oct(fw, 85.0);
+    if (o > 0.0) h += 3.5 * rk_noise(q * 12.0 + 5.0) * o;
+#endif
+#if RK_Q >= 1   // (Low: the two coarser octaves only)
+    o = rk_oct(fw, 36.0);
+    if (o > 0.0) h += 1.6 * rk_noise(q * 28.0 + 9.0) * o;
+#endif
+#if RK_Q >= 2
+    o = rk_oct(fw, 15.0);   // a fine grain, seen up close
+    if (o > 0.0) h += 0.8 * rk_noise(q * 68.0 + 21.0) * o;
+#endif
+#if RK_Q >= 1
+    o = rk_oct(fw, 120.0);
+    if (o > 0.0) {
+        float rid = 1.0 - abs(rk_noise(q * 4.0 + 33.0));
+        h += 5.0 * rid * rid * o;
+    }
+#endif
     h *= uRock2.x * k.x * (1.0 - 0.75 * snow);
     float ck = uRock2.y * k.y * (1.0 - snow);
+#if RK_Q >= 1
     float c = ck > 0.0 ? rk_crack(q, fw * (1.0 / 1024.0)) * ck : 0.0;
+#else
+    float c = 0.0;   // (no cracks)
+#endif
     h -= 12.0 * c;
     vec3 nb = rk_bump(n, wp, h);
     ao = clamp(1.0 + 0.45 * vRock.x + 0.025 * h - 0.6 * min(c, 1.0), 0.3, 1.15);
     float m = rk_noise(q * 0.8 + 101.0);
     vec3 t = mix(vec3(0.80, 0.78, 0.74), vec3(1.10, 1.07, 1.02), clamp(0.5 + 0.9 * m, 0.0, 1.0));
+#if RK_Q >= 1
     float moss = smoothstep(0.6, 0.92, -nb.y) * smoothstep(0.1, 0.5, rk_noise(q * 1.9 + 57.0))
                * clamp(0.6 - vRock.x, 0.0, 1.0);
+#else
+    float moss = 0.0;   // (Low: no moss)
+#endif
     t = mix(t, t * vec3(0.72, 0.9, 0.6), moss * 0.55);
     tint = mix(vec3(1.0), t, uRock2.w * k.w * (1.0 - snow));
     rk_shade_k = k.z;
@@ -1280,31 +1908,79 @@ vec3 rk_class_colour(int c) {
 // The shape's normal at this pixel, from the height field itself at the undisplaced point (not from the tessellated
 // triangles, whose points slide as the tessellation changes with distance: lighting from them crawls).
 vec3 rk_pixel_normal(vec3 x, vec3 dn, float A, vec3 fn, vec3 cam) {
+    float seg = rk_seg_at(length(x - cam));
+#if RK_Q >= 2
     if (A < 0.5) return fn;
     vec3 t1 = normalize(cross(fn, abs(fn.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
     vec3 t2 = cross(fn, t1);
-    float seg = max(uRock3.x, length(x - cam) * uRock3.y);
     float e = max(3.0, seg * 0.35);
     vec3 p0 = x + dn * (rk_height(x, seg) * A);
     vec3 pa = x + t1 * e + dn * (rk_height(x + t1 * e, seg) * A);
     vec3 pb = x + t2 * e + dn * (rk_height(x + t2 * e, seg) * A);
     vec3 nn = normalize(cross(pa - p0, pb - p0));
     return dot(nn, fn) < 0.0 ? -nn : nn;
+#elif RK_Q == 1
+    // one height lookup; its slope across the screen (two by two pixels) tilts the face's normal: a third of the work
+    float h = A > 0.5 ? rk_height(x, seg) * A : 0.0;
+    vec3 nb = rk_bump(fn, x, h);   // (the derivatives outside any branch)
+    return A > 0.5 ? nb : fn;
+#else
+    // Low: the tessellation's points worked it out (vShapeN)
+    return A > 0.5 ? normalize(vShapeN) : fn;
+#endif
 }
 // Where the shape turns a face far from its own direction (the sides of a bulge), its UV mapping stretches: there the
 // texture is projected from the world on the three axes instead (triplanar, as terrain cliffs do in AAA engines),
 // blended by how far the face turned. The game's own texture lookups in main() come here (the #define below).
+// The texture itself, sharper and finer where it is seen up close (the game's are 512 texels to a block, so a wall at
+// arm's length shows each texel over several pixels, softly):
+//   * sharpened: the texel-sized detail (this mip less the next coarser one) brought up a little, as the sharpening of
+//     AAA games' upscalers does; strongest where a texel covers pixels, gone from 4 pixels a texel down;
+//   * fine detail (High and Ultra) on natural surfaces: the same texture four times smaller, projected from the world
+//     along the face's main axis, its small-scale light and dark laid on as grain where the texture is magnified.
 float rk_tri_w = 0.0;
 vec3 rk_tri_n = vec3(0.0, -1.0, 0.0);
 vec3 rk_tri_p = vec3(0.0);
 vec4 rk_tex(sampler2DArray s, vec3 c) {
+#if (RK_CUT & 128) != 0
+    return texture(s, c);
+#endif
     vec3 q = rk_tri_p * (1.0 / 1024.0);
     vec3 qx = dFdx(q), qy = dFdy(q);
+    vec2 tsz = vec2(textureSize(s, 0).xy);
+    vec2 gx = dFdx(c.xy) * tsz, gy = dFdy(c.xy) * tsz;
+    float lod = 0.5 * log2(max(max(dot(gx, gx), dot(gy, gy)), 1e-8));   // texels per pixel (log 2), as the card's
     vec4 a = texture(s, c);
+    float ks = uRock4.z * (1.0 - smoothstep(-0.5, 1.5, lod));
+    if (ks > 0.0) {
+        vec3 b = textureLod(s, c, max(lod, 0.0) + 1.0).rgb;
+        vec3 hp = a.rgb - b;
+        // (small differences are left alone: on flat, even textures such as snow they are the compression's noise,
+        // and bringing them up drew a crawling pattern)
+        float gate = smoothstep(0.025, 0.07, max(abs(hp.r), max(abs(hp.g), abs(hp.b))));
+        a.rgb = max(a.rgb + clamp(hp * (ks * gate), vec3(-0.1), vec3(0.1)), vec3(0.0));
+    }
+#if RK_Q >= 2
+    float kd = uRock4.w * rk_det_w * (1.0 - smoothstep(-1.2, 0.4, lod));
+    if (kd > 0.0) {
+        vec3 am = abs(rk_tri_n);
+        vec2 u = q.xy, ux = qx.xy, uy = qy.xy;
+        if (am.x >= am.y && am.x >= am.z) { u = q.zy; ux = qx.zy; uy = qy.zy; }
+        else if (am.y >= am.z) { u = q.xz; ux = qx.xz; uy = qy.xz; }
+        vec3 cd = vec3(fract(u * 4.0 + 0.37), c.z);
+        float t1 = dot(textureGrad(s, cd, ux * 4.0, uy * 4.0).rgb, vec3(0.333));
+        float t2 = dot(textureLod(s, cd, 4.0).rgb, vec3(0.333));   // its own colour around (16 texels)
+        a.rgb *= 1.0 + kd * clamp((t1 - t2) / max(t2, 0.05) * 0.45, -0.3, 0.3);
+    }
+#endif
+#if RK_Q <= 0
+    return a;   // (no triplanar)
+#else
     if (rk_tri_w <= 0.001) return a;
     vec3 m = abs(rk_tri_n);
     m *= m;
     m *= m;
+    m *= m;   // (narrow blends: less of two pictures over each other)
     m /= max(m.x + m.y + m.z, 1e-4);
     vec4 t = vec4(0.0);
     float used = 0.0;
@@ -1312,6 +1988,7 @@ vec4 rk_tex(sampler2DArray s, vec3 c) {
     if (m.y > 0.02) { t += m.y * textureGrad(s, vec3(fract(q.xz), c.z), qx.xz, qy.xz); used += m.y; }
     if (m.z > 0.02) { t += m.z * textureGrad(s, vec3(fract(q.xy), c.z), qx.xy, qy.xy); used += m.z; }
     return mix(a, t / max(used, 1e-4), rk_tri_w);
+#endif
 }
 float rk_tex(sampler2DArrayShadow s, vec4 c) { return texture(s, c); }
 vec4 rk_tex(sampler3D s, vec3 c) { return texture(s, c); }
@@ -1323,7 +2000,6 @@ vec4 rk_tex(sampler3D s, vec3 c) { return texture(s, c); }
 // grow out and hang down; each takes its colour from the texture where it grows (the pixel shader samples there) and
 // sways a little in the wind.
 const char* const kGsBladeTail = R"GLSL(
-    vColdFog = b.x * te_vColdFog[0] + b.y * te_vColdFog[1] + b.z * te_vColdFog[2];   // the fog of the face it grows on
     vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
     vWorldPos = P;
     vec3 p = P - cam;
@@ -1431,7 +2107,7 @@ void rk_ice() {
             for (int k = 0; k < 2; k++) {
                 if (made >= RK_ICE) return;
                 vec3 h = rk_hash(vec3(float(cx), float(cz), 31.0 + 17.0 * float(k))) * 0.5 + 0.5;
-                if (h.z > uIce.z * 0.75) continue;
+                if (h.z > uIce.z * 0.4) continue;   // (a few: many at once read as a starfield over everything)
                 vec3 h2 = rk_hash(vec3(float(cz), float(cx), 97.0 + 5.0 * float(k))) * 0.5 + 0.5;
                 // how each kind moves (y is down: up from the floor): ice sinks, dust hangs and turns, pollen falls
                 // slowly, embers fly up, spores rise
@@ -1449,13 +2125,13 @@ void rk_ice() {
                 if (kind >= 2) c += rk_curl(c * (1.0 / 900.0) + vec3(t * 0.03, t * 0.05, -t * 0.02)) * (kind == 4 ? 45.0 : 70.0);
                 float d = length(c - cam);
                 float fade = smoothstep(0.0, 90.0, up) * (1.0 - smoothstep(H - 160.0, H, up)) *
-                             (1.0 - smoothstep(1500.0, 2500.0, d)) * smoothstep(60.0, 160.0, d);
+                             (1.0 - smoothstep(1500.0, 2500.0, d)) * smoothstep(150.0, 450.0, d);
                 if (fade <= 0.01) continue;
                 float tw = pow(0.5 + 0.5 * sin(t * (1.3 + 2.6 * h2.z) + 40.0 * h.x), 14.0);   // a glint now and then
                 float g = rk_fog_vol(c).g;
                 float bright, glint = 0.0;
                 vec3 col = uIceC.rgb;
-                if (kind == 1) { bright = (0.12 + 0.88 * g) * (0.22 + 2.4 * tw); glint = tw; }
+                if (kind == 1) { bright = (0.08 + 0.6 * g) * (0.15 + 1.6 * tw); glint = tw; }
                 else if (kind == 2 || kind == 3) {   // dust, pollen: lit where the light falls on them (the shafts),
                     vec3 cr = c - cam;                 // brightest looking toward the light (they scatter forward)
                     vec4 L = uLightPos[0];
@@ -1512,25 +2188,26 @@ void rk_blade(vec3 b, vec3 base, vec3 fn, vec3 h, vec3 cam, float ws) {
     rk_blade_out(b, tip, N, 1.0);
     EndPrimitive();
 }
+// The extras program's geometry shader: its draws come after the room's own (drawn by the copy without a geometry
+// shader), each a pass of its own: uIce.x 1 the specks in the air, 2 the blades of grass and leaves (only the blades).
+#if RK_Q >= 2
+const float RK_GRASS_NEAR = 2500.0, RK_GRASS_FAR = 7000.0;
+#else
+const float RK_GRASS_NEAR = 1400.0, RK_GRASS_FAR = 3800.0;
+#endif
 void main() {
-    if (uIce.x > 0.5) {   // the crystal pass: only the crystals
+    if (uIce.x > 0.5 && uIce.x < 1.5) {   // the specks' pass
         rk_ice();
         return;
     }
-    if (gl_InvocationID == 0) {
-        rk_corner_out(0);
-        rk_corner_out(1);
-        rk_corner_out(2);
-        EndPrimitive();
-    }
-    if (uGrass.x <= 0.0) return;
+    if (uIce.x < 1.5 || uGrass.x <= 0.0) return;
     int layer = clamp(int(te_vLayer[0] + 0.5), 0, 255);
     int cls = clamp(int(uLayerCls[layer >> 2][layer & 3] + 0.5), 0, 7);
     float cw = uGrassCls[cls >> 2][cls & 3] * uGrass.x;
     if (cw <= 0.0) return;
     vec3 W0 = te_vWorldPos[0], W1 = te_vWorldPos[1], W2 = te_vWorldPos[2];
     vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
-    float lod = 1.0 - smoothstep(2500.0, 7000.0, length((W0 + W1 + W2) * (1.0 / 3.0) - cam));
+    float lod = 1.0 - smoothstep(RK_GRASS_NEAR, RK_GRASS_FAR, length((W0 + W1 + W2) * (1.0 / 3.0) - cam));
     if (lod <= 0.0) return;
     vec3 fn = normalize(te_vFaceN[0] + te_vFaceN[1] + te_vFaceN[2]);
     vec3 an = abs(fn);
@@ -1569,36 +2246,52 @@ void main() {
 // ------------------------------------------------------------------------------------------------ program swap
 struct Var { std::string type, name; };
 struct Uni { GLint lp, lq; GLenum type; };
-struct Swap {
-    bool checked = false;
-    GLuint q = 0;              // our program (0: not a room program, or it failed)
+constexpr unsigned long long kNever = ~0ull;
+// One of our programs: its uniforms mapped from the game program's, and what was last put into them.
+struct Prog {
+    GLuint q = 0;              // 0: none
     bool sync = true;          // copy the game program's uniform values into q before its next use
     unsigned params_gen = 0;   // which g_params_gen q has
     std::vector<int> map;      // game program location -> q location (-1: none)
     std::vector<Uni> unis;
     // uRock, uRock2, uRock3, uShape, uLayerCls, uCls, uLatO, uRockLat, uGrass, uGrassCls, uSnow, uSnowO, uSnowLat,
-    // uSnowDef, uSnow2, uSnow3, uSnow4
-    GLint rock[17] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
-    bool grass = false;   // the copy has the blade-growing geometry shader
-    // still compiling on the driver's threads (the game's own program draws meanwhile): the program, its shaders, and
-    // what the log line says once it is ready
-    GLuint pending = 0;
-    GLuint sh[5] = {};
+    // uSnowDef, uSnow2, uSnow3, uSnow4, uRock4, uLayerGrass, uSnowCol, uSandCol
+    GLint rock[21] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    // uFogA, B, C, O, N, Vol, Noise, D, E, S, F, uWater, uWaterO, uWaterMap, uRipple, uFlesh, uFleshLat, uIce2, uIceC,
+    // uBreath, uBreathD, uWaveTex, uWaveO, uSceneCol, uSceneDep, uScene, uScene2, uFrox, uFroxO, uFroxD
+    GLint fog[30] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+                     -1, -1, -1, -1, -1, -1, -1};
+    // the game's uniforms the froxel pass takes from this program: uViewMatrix[0..3], uProjMatrix, uShadowMatrix,
+    // uLightPos[0], uLightCol[0], sShadow
+    GLint cam[9] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
+    GLint ice = -1;            // uIce (the extras program: which pass)
+    float fog_blend = -1.0f;   // what uFogN.w has: 0 the line's own way, 2 added light, 3 multiplied (-1 unknown)
+    unsigned long long fog_frame = kNever, snow_frame = kNever;   // the frame its per-frame values are of
+    float view_k = -1.0f;      // the uRock3 it has (the viewport's height goes into it)
+};
+struct Swap {
+    bool checked = false;
+    Prog m;   // the stand-in for the game's program (0: not one of the programs we change, or it failed)
+    Prog x;   // room copies: the extras program (grass, specks; the geometry shader), drawn after the room's own draw
+    // still compiling on the driver's threads (the game's own program draws meanwhile): the programs, their shaders
+    // (vertex, tessellation control, evaluation, pixel, geometry, the evaluation for the geometry shader), and what the
+    // log line says once they are ready
+    GLuint pending = 0, pending_x = 0;
+    GLuint sh[6] = {};
     size_t n_outs = 0, n_vs = 0, n_fs = 0;
     // a room copy (tessellated: it draws patches) or a cold-fog copy of any other program that draws the world (the
     // game's own stages, the fog put in; it stands in only where the fog is on)
     bool tess = true;
     bool fog_tried = false;
-    // uFogA, B, C, O, N, Vol, Noise, D, E, S, F, uWater, uWaterO, uWaterMap, uRipple, uFlesh, uFleshLat, uIce2, uIceC,
-    // uBreath, uBreathD, uWaveTex, uWaveO, uSceneCol, uSceneDep, uScene, uScene2
-    GLint fog[27] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-                     -1, -1, -1, -1};
     bool surface = false;   // the water surface's copy (screen-space reflections, its own blending)
-    float fog_blend = 0.0f;   // what uFogN.w has: 0 the line's own way, 2 added light, 3 multiplied
-    GLint ice = -1;           // uIce: a room copy with the crystal pass (it has the geometry shader)
+    int tier = -1;          // the quality tier its shaders are
     unsigned long long started = 0;   // when the copy's compile started (GetTickCount64)
 };
 std::unordered_map<GLuint, Swap> g_swaps;
+void samplers_tune();
+void frox_reset();
+bool frox_build();
+bool post_build();
 // ARB_parallel_shader_compile: the copies compile in the background instead of stopping the game for a second or two
 // each (at the start of a level, where the room programs are first used)
 bool g_parallel = false;
@@ -1619,6 +2312,60 @@ bool load(T& fn, const char* name) {
     fn = reinterpret_cast<T>(p);
     if (!p) log("rock: %s is missing", name);
     return p != nullptr;
+}
+
+// Auto's first tier, from the graphics card's name: integrated graphics and GeForce MX low, GTX and RTX laptop cards
+// medium, other RTX and Radeon RX cards high (Ultra only when chosen). The frame timer lowers it later where needed.
+// The Quality row's description says which card the game draws with, and warns when it is the processor's built-in
+// graphics while this PC also has a graphics card (Windows decides per program: Settings > Display > Graphics).
+void pick_auto_tier(const char* renderer) {
+    strncpy_s(g_gpu, renderer, _TRUNCATE);
+    std::string r = renderer;
+    for (char& ch : r) ch = static_cast<char>(tolower(static_cast<unsigned char>(ch)));
+    auto has_s = [&](const char* s) { return r.find(s) != std::string::npos; };
+    int t = Q_MEDIUM;
+    const bool intel = has_s("intel"), amd = has_s("radeon") || has_s("amd"), nv = has_s("geforce") || has_s("nvidia");
+    // built-in graphics: the newer, stronger ones (Iris Xe, Arc in Core Ultra, Radeon 680M / 780M / 880M / 890M) Low,
+    // the older ones (UHD, HD, Vega) Lowest
+    const bool strong_igpu = has_s("iris") || has_s("arc(tm) graphics") || has_s("680m") || has_s("780m") ||
+                             has_s("880m") || has_s("890m") || has_s("8060s") || has_s("8050s");
+    if (intel) t = has_s("arc(tm) a") || has_s("arc(tm) b") || has_s("arc a") || has_s("arc b") ? Q_MEDIUM
+                 : strong_igpu ? Q_LOW : Q_LOWEST;
+    else if (amd) t = has_s(" rx ") || has_s("rx ") ? Q_HIGH : strong_igpu ? Q_LOW : Q_LOWEST;
+    else if (nv) t = has_s(" mx") ? Q_LOW : has_s("gtx") ? Q_MEDIUM : has_s("rtx") ? (has_s("laptop") ? Q_MEDIUM : Q_HIGH)
+                                                                           : Q_MEDIUM;
+    g_auto_tier = t;
+    // the PC's display adapters: is there a graphics card the game does not use?
+    std::wstring other;
+    DISPLAY_DEVICEW dd;
+    for (DWORD i = 0; i < 16; ++i) {
+        dd = {};
+        dd.cb = sizeof dd;
+        if (!EnumDisplayDevicesW(nullptr, i, &dd, 0)) break;
+        std::wstring s = dd.DeviceString;
+        std::wstring l = s;
+        for (wchar_t& ch : l) ch = static_cast<wchar_t>(towlower(ch));
+        const bool card = l.find(L"geforce") != std::wstring::npos || l.find(L"nvidia") != std::wstring::npos ||
+                          l.find(L" rx ") != std::wstring::npos || l.find(L"arc(tm) a") != std::wstring::npos;
+        if (card && other.find(s) == std::wstring::npos) other = s;
+    }
+    const bool integrated = t <= Q_LOW && (intel || amd);
+    wchar_t gpu[128];
+    MultiByteToWideChar(CP_UTF8, 0, renderer, -1, gpu, 128);
+    if (integrated && !other.empty()) {
+        swprintf_s(g_gpu_desc, L"The game draws with %ls, the built-in graphics, though this PC also has %ls. In Windows: "
+                               L"Settings > Display > Graphics, give tomb123.exe High performance. Auto: lower tiers "
+                               L"when slow.", gpu, other.c_str());
+        log("rock: the game draws with %s, the built-in graphics, though this PC also has %ls: set tomb123.exe to High "
+            "performance in Windows' graphics settings", renderer, other.c_str());
+    } else {
+        swprintf_s(g_gpu_desc, L"How much the graphics card does. Auto picks by the card (this game draws with %ls) and "
+                               L"steps down while a level runs slow. Lowest and Low are for built-in graphics; Ultra adds "
+                               L"finer shapes.", gpu);
+    }
+    if (g_quality == 0) g_tier = g_auto_tier;
+    log("rock: quality %s: %s (auto would pick %s)", g_quality == 0 ? "auto" : "set", kTier[tier_now()].name,
+        kTier[g_auto_tier].name);
 }
 
 bool gl_ready() {
@@ -1681,6 +2428,27 @@ bool gl_ready() {
                load(g.CheckFramebufferStatus, "glCheckFramebufferStatus") &
                load(g.GetFramebufferAttachmentParameteriv, "glGetFramebufferAttachmentParameteriv");
     g_ssr_ok = g_ssr_ok && g.ReadBuffer && g.DrawBuffer && g.GetError;
+    {   // optional: the samplers' anisotropic filtering, the frame timer
+        static auto wgl = reinterpret_cast<PROC(WINAPI*)(LPCSTR)>(
+            GetProcAddress(GetModuleHandleW(L"opengl32.dll"), "wglGetProcAddress"));
+        auto opt = [&](auto& fn, const char* name) { fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(wgl ? wgl(name) : nullptr); };
+        g.GetFloatv = reinterpret_cast<decltype(g.GetFloatv)>(GetProcAddress(ogl, "glGetFloatv"));
+        opt(g.IsSampler, "glIsSampler");
+        opt(g.GetSamplerParameteriv, "glGetSamplerParameteriv");
+        opt(g.GetSamplerParameterfv, "glGetSamplerParameterfv");
+        opt(g.SamplerParameteri, "glSamplerParameteri");
+        opt(g.SamplerParameterf, "glSamplerParameterf");
+        opt(g.GenQueries, "glGenQueries");
+        opt(g.QueryCounter, "glQueryCounter");
+        opt(g.GetQueryObjectiv, "glGetQueryObjectiv");
+        opt(g.GetQueryObjectui64v, "glGetQueryObjectui64v");
+        opt(g.GenVertexArrays, "glGenVertexArrays");
+        opt(g.BindVertexArray, "glBindVertexArray");
+        opt(g.DrawArraysInstanced, "glDrawArraysInstanced");
+        opt(g.FramebufferTexture, "glFramebufferTexture");
+        g.Viewport = reinterpret_cast<decltype(g.Viewport)>(GetProcAddress(ogl, "glViewport"));
+    }
+    pick_auto_tier(ren ? ren : "");
     {
         static auto wgl = reinterpret_cast<PROC(WINAPI*)(LPCSTR)>(
             GetProcAddress(GetModuleHandleW(L"opengl32.dll"), "wglGetProcAddress"));
@@ -1743,6 +2511,25 @@ std::string without_version(const std::string& src) {
     return nl == std::string::npos ? std::string() : src.substr(nl + 1);
 }
 
+// The measuring mode's cuts ([rock] debug_cut, with profile=1; bits): 1 no air in the rooms' tessellation, 2 no light
+// shafts, 4 none of the rooms' pixel work (shape normal, bumps, cracks, snow), 8 no tessellation (one piece per
+// face), 16 no air anywhere, 32 no grass / specks pass, 64 no water reflections, 128 the textures as the game samples
+// them (no sharpening, detail, triplanar), 256 no snow on the surfaces, 512 no fine detail, 1024 no picture finish,
+// 2048 no bloom, 4096 no occlusion, 8192 no grading / sharpening / vignette / grain, 16384 no anti-aliasing, 32768
+// no pinhole filling. Compiled into the shaders (RK_CUT) or checked by the draws.
+volatile int g_cut = 0;
+// The defines every shader of ours starts with: the quality tier and the cuts.
+std::string rk_defs(int tier) {
+    return "#define RK_Q " + std::to_string(tier - 1) + "\n#define RK_CUT " + std::to_string(g_cut) + "\n";
+}
+// ...put after a shader's #version line (or first, without one).
+std::string with_tier(const std::string& src, int tier) {
+    const std::string def = rk_defs(tier);
+    if (src.compare(0, 8, "#version") != 0) return def + src;
+    const size_t nl = src.find('\n');
+    return nl == std::string::npos ? src + "\n" + def : src.substr(0, nl + 1) + def + src.substr(nl + 1);
+}
+
 // the offline test's: a comment that makes the sources (all, or those of one stage) new to the driver's shader cache
 std::string g_src_salt;
 GLenum g_salt_only = 0;
@@ -1791,19 +2578,14 @@ bool inject_fog(std::string& f, const char* rel) {
         const size_t e = b + strlen(kTail);
         const std::string line = f.substr(a, e - a);
         // braces: the game's line may be the whole body of an if / else
-        const std::string f_of = rel ? std::string("rk_cold_fog(") + rel + ")" : std::string("vColdFog");
+        const std::string f_of = std::string("rk_air(") + (rel ? rel : "vPos") + ")";
         const std::string put = "{ " + line + " d = rk_fog_apply(d, " + f_of + ", " + std::to_string(mode) + "); }";
         f.replace(a, e - a, put);
         a += put.size() - 1;
         ++lines;
     }
     if (!lines) return false;
-    if (!rel) {
-        f.insert(ao, std::string("in vec4 vColdFog;\nuniform vec4 uFogN;\n") + kFogApply);
-        return true;
-    }
-    const bool view = f.find("uViewMatrix") < ao;
-    f.insert(ao, std::string(view ? "" : "uniform vec4 uViewMatrix[4];\n") + kFog + kFogApply);
+    f.insert(ao, std::string(kFroxUse) + kFogApply);   // (the air from the froxel volume, per pixel)
     return true;
 }
 
@@ -1877,47 +2659,94 @@ bool build(GLuint p, Swap& s) {
     for (const auto& o : outs) v2 += "#define " + o.name + " vs_" + o.name + "\n";
     v2 += without_version(vs);
 
-    // tessellation control: copy through, edge levels from the undisplaced edge (same for both faces of an edge)
-    // (the crystal pass, uIce.x 1: only floors within 2600 units of the eye, in pieces of 160 units or more; the rest
-    // is dropped here, level 0)
-    std::string tc = "#version 400 core\nlayout(vertices = 3) out;\nuniform vec4 uRock3;\nuniform vec4 uIce;\n";
+    // tessellation control: copy through, edge levels from the undisplaced edge (same for both faces of an edge), so
+    // many pixels long on the screen. A patch that lies wholly outside the view, even moved every way by as much as the
+    // shape (and the snow) can move a point (uRock4.x), is dropped (level 0): rooms are drawn whole, behind the camera
+    // too. The extras program's passes (uIce.x): 1 the specks, only floors within 2600 units of the eye, in pieces of
+    // 160 units or more; 2 the grass, only faces whose texture can grow it, near enough, tessellated as the room's own
+    // draw was (the blades stand on the same surface).
+    const bool layer = has(outs, "vLayer");
+    const int tier = tier_now();
+    std::string tc = "#version 400 core\n" + rk_defs(tier) +
+                     "layout(vertices = 3) out;\nuniform vec4 uRock3;\nuniform vec4 uRock4;\nuniform vec4 uIce;\n"
+                     "uniform mat4 uProjMatrix;\nuniform vec4 uViewMatrix[4];\n";
+    if (layer)
+        tc += "#define RK_LAYER 1\nuniform vec4 uLayerCls[64];\nuniform vec4 uGrassCls[2];\nuniform vec4 uGrass;\n"
+              "uniform vec4 uLayerGrass[64];   // per layer: 1 its texture has green parts\n";
     for (const auto& o : outs) tc += "in " + o.type + " vs_" + o.name + "[];\nout " + o.type + " tc_" + o.name + "[];\n";
     tc += "float rk_level(vec3 a, vec3 b) {\n"
-          "    float seg = max(uRock3.x, length((a + b) * 0.5) * uRock3.y);\n"
+          "    float seg = max(uRock3.x, length((a + b) * 0.5) * uRock3.y / max(abs(uProjMatrix[1][1]), 0.05));\n"
           "    return clamp(distance(a, b) / seg, 1.0, uRock3.z);\n}\n"
           "float rk_ice_level(vec3 a, vec3 b) {\n"
-          "    return clamp(distance(a, b) / max(160.0, length((a + b) * 0.5) * 0.06), 1.0, 16.0);\n}\nvoid main() {\n";
+          "    return clamp(distance(a, b) / max(160.0, length((a + b) * 0.5) * 0.06), 1.0, 16.0);\n}\n"
+          "vec4 rk_clip(vec3 p) {\n"
+          "    return uProjMatrix * vec4(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p), dot(uViewMatrix[2].xyz, p), 1.0);\n}\n"
+          "// wholly outside one side of the view (or behind the eye), with m units to spare every way\n"
+          "bool rk_outside(float m) {\n"
+          "    vec4 a = rk_clip(vs_vPos[0]), b = rk_clip(vs_vPos[1]), c = rk_clip(vs_vPos[2]);\n"
+          "    mat4 P = uProjMatrix;\n"
+          "    float aw = abs(P[0][3]) + abs(P[1][3]) + abs(P[2][3]);\n"
+          "    float mx = m * (abs(P[0][0]) + abs(P[1][0]) + abs(P[2][0]) + aw);\n"
+          "    float my = m * (abs(P[0][1]) + abs(P[1][1]) + abs(P[2][1]) + aw);\n"
+          "    float mz = m * (abs(P[0][2]) + abs(P[1][2]) + abs(P[2][2]) + aw);\n"
+          "    if (max(a.x + a.w, max(b.x + b.w, c.x + c.w)) < -mx) return true;\n"
+          "    if (min(a.x - a.w, min(b.x - b.w, c.x - c.w)) > mx) return true;\n"
+          "    if (max(a.y + a.w, max(b.y + b.w, c.y + c.w)) < -my) return true;\n"
+          "    if (min(a.y - a.w, min(b.y - b.w, c.y - c.w)) > my) return true;\n"
+          "    return max(a.z + a.w, max(b.z + b.w, c.z + c.w)) < -mz;\n}\n"
+          "void main() {\n";
     for (const auto& o : outs) tc += "    tc_" + o.name + "[gl_InvocationID] = vs_" + o.name + "[gl_InvocationID];\n";
     tc += "    gl_out[gl_InvocationID].gl_Position = gl_in[gl_InvocationID].gl_Position;\n"
           "    if (gl_InvocationID == 0) {\n"
           "        float o0 = rk_level(vs_vPos[1], vs_vPos[2]);\n"
           "        float o1 = rk_level(vs_vPos[2], vs_vPos[0]);\n"
           "        float o2 = rk_level(vs_vPos[0], vs_vPos[1]);\n"
-          "        if (uIce.x > 0.5) {\n"
-          "            float near = min(length(vs_vPos[0]), min(length(vs_vPos[1]), length(vs_vPos[2])));\n"
+          "        float near = min(length(vs_vPos[0]), min(length(vs_vPos[1]), length(vs_vPos[2])));\n"
+          "        if (uIce.x > 0.5 && uIce.x < 1.5) {\n"
           "            bool flr = vs_vNormal[0].y + vs_vNormal[1].y + vs_vNormal[2].y < -1.8;   // (y is down)\n"
           "            o0 = flr && near < 2600.0 ? rk_ice_level(vs_vPos[1], vs_vPos[2]) : 0.0;\n"
           "            o1 = flr && near < 2600.0 ? rk_ice_level(vs_vPos[2], vs_vPos[0]) : 0.0;\n"
           "            o2 = flr && near < 2600.0 ? rk_ice_level(vs_vPos[0], vs_vPos[1]) : 0.0;\n"
+          "        } else {\n"
+          "            float m = uRock4.x;\n"
+          "            bool keep = true;\n"
+          "            if (uIce.x > 1.5) {\n"
+          "                m += 260.0;   // (a blade reaches out that far)\n"
+          "#ifdef RK_LAYER\n"
+          "                int layer = clamp(int(vs_vLayer[0] + 0.5), 0, 255);\n"
+          "                int cls = clamp(int(uLayerCls[layer >> 2][layer & 3] + 0.5), 0, 7);\n"
+          "                float edge = max(distance(vs_vPos[0], vs_vPos[1]), max(distance(vs_vPos[1], vs_vPos[2]), distance(vs_vPos[2], vs_vPos[0])));\n"
+          "                keep = uGrass.x > 0.0 && uGrassCls[cls >> 2][cls & 3] > 0.0 && uLayerGrass[layer >> 2][layer & 3] > 0.5\n"
+          "                    && near - edge < (RK_Q >= 2 ? 7000.0 : 3800.0);\n"
+          "#else\n"
+          "                keep = false;\n"
+          "#endif\n"
+          "            }\n"
+          "            if (!keep || rk_outside(m)) { o0 = 0.0; o1 = 0.0; o2 = 0.0; }\n"
+          "#if (RK_CUT & 8) != 0\n"
+          "            o0 = min(o0, 1.0); o1 = min(o1, 1.0); o2 = min(o2, 1.0);\n"
+          "#endif\n"
           "        }\n"
           "        gl_TessLevelOuter[0] = o0;\n        gl_TessLevelOuter[1] = o1;\n        gl_TessLevelOuter[2] = o2;\n"
           "        gl_TessLevelInner[0] = max(o0, max(o1, o2));\n    }\n}\n";
 
     // what the tessellation evaluation adds for the pixel shader (and the geometry shader passes on)
-    const std::vector<Var> extra = {{"vec3", "vFaceN"}, {"vec4", "vRock"}, {"vec3", "vUndisp"}, {"vec3", "vAvgN"},
-                                    {"vec4", "vSnowW"}, {"vec4", "vColdFog"}};
+    std::vector<Var> extra = {{"vec3", "vFaceN"}, {"vec4", "vRock"}, {"vec3", "vUndisp"}, {"vec3", "vAvgN"},
+                              {"vec4", "vSnowW"}};
+    if (tier <= Q_LOW) extra.push_back({"vec3", "vShapeN"});   // (Low, Lowest: the shape's normal per point)
     auto comps = [](const std::string& t) { return t == "vec4" ? 4 : t == "vec3" ? 3 : t == "vec2" ? 2 : 1; };
     int per_vertex = 4;   // gl_Position
     for (const auto& o : outs) per_vertex += comps(o.type);
     for (const auto& o : extra) per_vertex += comps(o.type);
     const int max_vertices = g_gs_components / per_vertex < g_gs_vertices ? g_gs_components / per_vertex : g_gs_vertices;
-    const int blades = (max_vertices - 3) / 5;
-    const bool want_gs = blades >= 1 && fs_rock;   // blades are shaded by the injected pixel code
+    const int blades = max_vertices / 5;
+    // the extras program: blades are shaded by the injected pixel code; not at all on the lowest tier
+    const bool want_gs = blades >= 1 && fs_rock && kTier[tier].extras;
 
     // tessellation evaluation: interpolate, displace along the corners' shared normal, project
     auto make_te = [&](bool gs) {
-        std::string te = std::string("#version 400 core\nlayout(triangles, fractional_odd_spacing, ") +
-                         (g_set.cw ? "cw" : "ccw") + ") in;\n";
+        std::string te = "#version 400 core\n" + rk_defs(tier) +
+                         "layout(triangles, fractional_odd_spacing, " + (g_set.cw ? "cw" : "ccw") + ") in;\n";
         if (gs) {   // its outputs go to the geometry shader, which hands the game's names on
             for (const auto& o : outs) te += "#define " + o.name + " te_" + o.name + "\n";
             for (const auto& o : extra) te += "#define " + o.name + " te_" + o.name + "\n";
@@ -1931,8 +2760,6 @@ bool build(GLuint p, Swap& s) {
         te += kFlesh;
         te += kSnowMap;
         te += kSnowLat;
-        te += kShadowDecl;
-        te += kFog;
         te += "void main() {\n    vec3 b = gl_TessCoord;\n";
         for (const auto& o : outs) {
             if (o.name == "vPos" || o.name == "vWorldPos" || o.name == "vFog" || o.name == "vNormal") continue;
@@ -1944,22 +2771,19 @@ bool build(GLuint p, Swap& s) {
         return te;
     };
 
-    // geometry shader: the triangle through, blades of grass / leaves added
+    // geometry shader (the extras program only): blades of grass / leaves, or the specks in the air
     std::string gsrc;
     if (want_gs) {
-        gsrc = "#version 400 core\nlayout(triangles, invocations = 4) in;\nlayout(triangle_strip, max_vertices = " +
-               std::to_string(3 + 5 * blades) + ") out;\nconst int RK_BLADES = " + std::to_string(blades) + ";\n" +
-               "const int RK_ICE = " + std::to_string((3 + 5 * blades) / 4) + ";   // crystals per invocation\n" +
+        gsrc = "#version 400 core\n" + rk_defs(tier) +
+               "layout(triangles, invocations = 4) in;\nlayout(triangle_strip, max_vertices = " +
+               std::to_string(5 * blades) + ") out;\nconst int RK_BLADES = " + std::to_string(blades) + ";\n" +
+               "const int RK_ICE = " + std::to_string((5 * blades) / 4) + ";   // crystals per invocation\n" +
                "uniform mat4 uProjMatrix;\nuniform vec4 uViewMatrix[4];\nuniform sampler2DArray sTex0;\n"
                "uniform vec4 uLayerCls[64];\nuniform vec4 uGrass;   // x density (0 none), y height, z wind, w seconds\n"
                "uniform vec4 uGrassCls[2];   // how much each texture class grows\n";
         for (const auto& o : outs) gsrc += "in " + o.type + " te_" + o.name + "[];\nout " + o.type + " " + o.name + ";\n";
         for (const auto& o : extra) gsrc += "in " + o.type + " te_" + o.name + "[];\nout " + o.type + " " + o.name + ";\n";
         gsrc += kNoise;
-        gsrc += "void rk_corner_out(int i) {\n";
-        for (const auto& o : outs) gsrc += "    " + o.name + " = te_" + o.name + "[i];\n";
-        for (const auto& o : extra) gsrc += "    " + o.name + " = te_" + o.name + "[i];\n";
-        gsrc += "    gl_Position = gl_in[i].gl_Position;\n    EmitVertex();\n}\n";
         gsrc += "void rk_blade_out(vec3 b, vec3 P, vec3 N, float v) {\n";
         for (const auto& o : outs) {
             if (o.name == "vPos" || o.name == "vWorldPos" || o.name == "vFog" || o.name == "vNormal") continue;
@@ -1976,12 +2800,12 @@ bool build(GLuint p, Swap& s) {
 
     // pixel shader: the game's, with the shape's normal, bumps, hollows, colour, triplanar and blades put in (a pixel
     // shader without the room lighting stays as it is)
-    std::string f2 = "#version 400 core\n" + without_version(fs);
+    std::string f2 = "#version 400 core\n" + rk_defs(tier) + without_version(fs);
     if (fs_rock) {
     an = f2.find(anchor_n);
     al = f2.find(anchor_l);
     ao = f2.find("out vec4 fragColor;");
-    std::string at_l = "if (rk_sn_cover > 0.0) d.xyz = mix(d.xyz, rk_sn_col, rk_sn_cover);\n"   // the snow layer's own colour
+    std::string at_l = "if (rk_sn_cover > 0.0) d.xyz = mix(d.xyz, rk_sn_col * rk_cao, rk_sn_cover);\n"   // the snow layer's own colour
                        "    vec3 rk_add = vec3(0.0);\n"
                        "    if (vSnowW.y < 1.5 && (rk_sn_k > 0.001 || rk_sn_cover > 0.001))\n"   // a floor
                        "        light *= rk_snow_light(vUndisp, normal, normalize(vFaceN), vPos, rk_tint, rk_add);\n"
@@ -2015,40 +2839,62 @@ bool build(GLuint p, Swap& s) {
         "    vec3 rk_wp = vPos + rk_cam;\n"
         "    float rk_ao = 1.0; vec3 rk_tint = vec3(1.0);\n"
         "    if (vRock.y > 0.5) { rk_cls = 6; rk_shade_k = 0.0; }\n"
+        "#if (RK_CUT & 4) != 0\n"
+        "    else { rk_shade_k = 0.0; }\n"
+        "#else\n"
         "    else {\n"
         "        vec3 rk_fn = normalize(vFaceN);\n"
+        "#if RK_Q >= 2\n"   // (under a full snow floor the rock's shape normal would only be thrown away: not worked out)
+        "        vec3 rk_n = vSnowW.x > 0.999 && vSnowW.y < 1.5 ? rk_fn\n"
+        "                  : rk_pixel_normal(vUndisp, normalize(vAvgN), vRock.z, rk_fn, rk_cam);\n"
+        "#else\n"
         "        vec3 rk_n = rk_pixel_normal(vUndisp, normalize(vAvgN), vRock.z, rk_fn, rk_cam);\n"
+        "#endif\n"
         // the triplanar texture follows the rock's turn only: under the snow the face keeps its own mapping (the
         // snow's slopes are not stretched texture, and a projected texture page shows its empty, black parts)
         "        rk_tri_n = rk_n;\n"
         "        rk_tri_p = rk_wp;\n"
         "        rk_tri_w = smoothstep(0.10, 0.30, 1.0 - dot(rk_n, rk_fn));\n"
+        "#if (RK_CUT & 256) == 0\n"
         "        if (vSnowW.x > 0.002) {\n"
         "            rk_n = rk_snow_surface(vUndisp, rk_wp, rk_n, rk_fn);\n"
         "            rk_tri_w *= 1.0 - smoothstep(0.0, 0.3, max(rk_sn_k, rk_sn_cover));\n"
         "        }\n"
+        "#endif\n"
+        "#if (RK_CUT & 512) == 0\n"
         "        normal = rk_detail(rk_wp, rk_n, rk_ao, rk_tint);\n"
-        "    }\n";
+        "#else\n"
+        "        normal = rk_n;\n"
+        "#endif\n"
+        "    }\n"
+        "#endif\n";
     f2.insert(an + strlen(anchor_n), at_n);
-    std::string decl = std::string("in vec3 vFaceN;\nin vec4 vRock;\nin vec3 vUndisp;\nin vec3 vAvgN;\nin vec4 vSnowW;\n"
+    std::string decl = std::string("in vec3 vFaceN;\nin vec4 vRock;\nin vec3 vUndisp;\nin vec3 vAvgN;\nin vec4 vSnowW;\n") +
+                       (tier <= Q_LOW ? "in vec3 vShapeN;\n" : "") + std::string(
                                    "uniform vec4 uRock2;   // x detail, y cracks, z relief shading, w colour\n"
                                    "uniform vec4 uRock3;   // tessellation x, y, z; w view: 1 grey, 2 texture classes\n"
+                                   "uniform vec4 uRock4;   // x the culling margin, z sharpen the texture, w fine detail\n"
                                    "uniform vec4 uLayerCls[64];   // texture class of each layer, four to an entry\n"
                                    "uniform vec4 uCls[8];         // per class: bumps, cracks, relief shading, colour\n") +
-                       kNoise + kHeight + kSnowMap + kFsFuncs + kWater + "#define texture(s, c) rk_tex(s, c)\n";
+                       kNoise + kHeight + kLattice + kSnowMap + kSnowLat + kFsFuncs + kFsFuncs2 + kWater +
+                       "#define texture(s, c) rk_tex(s, c)\n";
     f2.insert(ao, decl);
+    // the game's contact shade kept aside, so the snow layer (which replaces the colour) can keep it
+    const char* const cao = "d.xyz *= getContactAO(pos, normal);";
+    const size_t ci = f2.find(cao);
+    if (ci != std::string::npos) f2.replace(ci, strlen(cao), "rk_cao = getContactAO(pos, normal); d.xyz *= rk_cao;");
     }
     // under water: caustics (the water's functions come with the rock's, or on their own)
     if (inject_uw(f2) && !fs_rock) f2.insert(f2.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
     // the fog from the tessellation evaluation (worked out per pixel in this big shader, the driver took 0.6 s over
     // it at its first link-status query, past the parallel compile: the game stopped for that)
     inject_fog(f2, nullptr);
-    // the crystal pass (programs with the geometry shader): a crystal is a soft glow, a cross of light when it glints;
-    // its light is added on top (blend one, one)
+    // the specks' pass (the extras program; this pixel shader is shared with the room copy, where uIce stays 0): a
+    // crystal is a soft glow, a cross of light when it glints; its light is added on top (blend one, one)
     const size_t fm = f2.find("void main() {");
     if (want_gs && fm != std::string::npos) {
         f2.insert(fm + strlen("void main() {"),
-                  "\n    if (uIce.x > 0.5) {\n"
+                  "\n    if (uIce.x > 0.5 && uIce.x < 1.5) {\n"
                   "        vec2 rk_c = vUndisp.xy;\n"
                   "        float rk_r2 = dot(rk_c, rk_c);\n"
                   "        float rk_star = vRock.y * (exp(-abs(rk_c.x) * 16.0 - rk_c.y * rk_c.y * 1.2) +\n"
@@ -2062,40 +2908,60 @@ bool build(GLuint p, Swap& s) {
         f2.insert(f2.find("out vec4 fragColor;"), "uniform vec4 uIce;\n");
     }
 
+    // The room copy (no geometry shader) and, where grass and specks can be, the extras program: the same vertex,
+    // tessellation control and pixel shaders, its own evaluation (outputs to the geometry shader) and geometry shader.
     GLuint s_v = compile(GL_VERTEX_SHADER, v2, "vertex shader", p);
     GLuint s_c = s_v ? compile(GL_TESS_CONTROL_SHADER, tc, "tessellation control shader", p) : 0;
-    GLuint s_g = s_c && want_gs ? compile(GL_GEOMETRY_SHADER, gsrc, "geometry shader (grass)", p) : 0;
-    GLuint s_e = s_c ? compile(GL_TESS_EVALUATION_SHADER, make_te(s_g != 0), "tessellation evaluation shader", p) : 0;
+    GLuint s_e = s_c ? compile(GL_TESS_EVALUATION_SHADER, make_te(false), "tessellation evaluation shader", p) : 0;
     GLuint s_f = s_e ? compile(GL_FRAGMENT_SHADER, f2, "pixel shader", p) : 0;
     if (!s_f) {
         if (s_v) g.DeleteShader(s_v);
         if (s_c) g.DeleteShader(s_c);
-        if (s_g) g.DeleteShader(s_g);
         if (s_e) g.DeleteShader(s_e);
         return false;
     }
-    s.grass = s_g != 0;
+    GLuint s_g = want_gs ? compile(GL_GEOMETRY_SHADER, gsrc, "geometry shader (grass, specks)", p) : 0;
+    GLuint s_eg = s_g ? compile(GL_TESS_EVALUATION_SHADER, make_te(true), "tessellation evaluation shader (extras)", p) : 0;
+    if (s_g && !s_eg) {
+        g.DeleteShader(s_g);
+        s_g = 0;
+    }
+    // the same attribute slots as the game's program (its vertex arrays are set up for those)
+    auto attribs = [&](GLuint q) {
+        GLint na = 0;
+        g.GetProgramiv(p, GL_ACTIVE_ATTRIBUTES, &na);
+        for (GLint i = 0; i < na; ++i) {
+            char name[128] = {};
+            GLint size = 0;
+            GLenum type = 0;
+            g.GetActiveAttrib(p, static_cast<GLuint>(i), sizeof name, nullptr, &size, &type, name);
+            GLint loc = g.GetAttribLocation(p, name);
+            if (loc >= 0 && strncmp(name, "gl_", 3) != 0) g.BindAttribLocation(q, static_cast<GLuint>(loc), name);
+        }
+    };
     GLuint q = g.CreateProgram();
     g.AttachShader(q, s_v);
     g.AttachShader(q, s_c);
     g.AttachShader(q, s_e);
-    if (s_g) g.AttachShader(q, s_g);
     g.AttachShader(q, s_f);
-    // the same attribute slots as the game's program (its vertex arrays are set up for those)
-    GLint na = 0;
-    g.GetProgramiv(p, GL_ACTIVE_ATTRIBUTES, &na);
-    for (GLint i = 0; i < na; ++i) {
-        char name[128] = {};
-        GLint size = 0;
-        GLenum type = 0;
-        g.GetActiveAttrib(p, static_cast<GLuint>(i), sizeof name, nullptr, &size, &type, name);
-        GLint loc = g.GetAttribLocation(p, name);
-        if (loc >= 0 && strncmp(name, "gl_", 3) != 0) g.BindAttribLocation(q, static_cast<GLuint>(loc), name);
-    }
+    attribs(q);
     g.LinkProgram(q);
     s.pending = q;
+    s.pending_x = 0;
+    if (s_g) {
+        GLuint qx = g.CreateProgram();
+        g.AttachShader(qx, s_v);
+        g.AttachShader(qx, s_c);
+        g.AttachShader(qx, s_eg);
+        g.AttachShader(qx, s_g);
+        g.AttachShader(qx, s_f);
+        attribs(qx);
+        g.LinkProgram(qx);
+        s.pending_x = qx;
+    }
+    s.tier = tier;
     s.started = GetTickCount64();
-    const GLuint all[5] = {s_v, s_c, s_e, s_f, s_g};
+    const GLuint all[6] = {s_v, s_c, s_e, s_f, s_g, s_eg};
     memcpy(s.sh, all, sizeof all);
     s.n_outs = outs.size();
     s.n_vs = vs.size();
@@ -2141,6 +3007,8 @@ bool build_fog_copy(GLuint p, Swap& s) {
     } else {
         return false;   // neither the world nor the water's surface (the HUD, shadow maps, the sky...)
     }
+    s.tier = tier_now();
+    f2 = with_tier(f2, s.tier);
     GLuint s_v = compile(GL_VERTEX_SHADER, v2, "vertex shader", p);
     GLuint s_f = s_v ? compile(GL_FRAGMENT_SHADER, f2, "pixel shader", p) : 0;
     if (!s_f) {
@@ -2163,45 +3031,33 @@ bool build_fog_copy(GLuint p, Swap& s) {
     g.LinkProgram(q);
     s.tess = false;
     s.pending = q;
+    s.pending_x = 0;
     s.started = GetTickCount64();
-    const GLuint all[5] = {s_v, 0, 0, s_f, 0};
+    const GLuint all[6] = {s_v, 0, 0, s_f, 0, 0};
     memcpy(s.sh, all, sizeof all);
     s.n_vs = vs.size();
     s.n_fs = fs.size();
     return true;
 }
 
-// The copy is linked (or failed): its shaders go, and its uniforms are mapped to the game program's. Waits for the
-// link if it is still running.
-bool finish_build(GLuint p, Swap& s) {
-    const GLuint q = s.pending;
-    s.pending = 0;
-    GLint linked = 0;
-    g.GetProgramiv(q, GL_LINK_STATUS, &linked);
-    static const char* const kStage[5] = {"vertex shader", "tessellation control shader",
-                                          "tessellation evaluation shader", "pixel shader", "geometry shader (grass)"};
-    for (int i = 0; i < 5; ++i) {
-        const GLuint x = s.sh[i];
-        if (!x) continue;
-        GLint ok = 1;
-        if (!linked) g.GetShaderiv(x, GL_COMPILE_STATUS, &ok);
-        if (!ok) {
-            char msg[2048] = {};
-            g.GetShaderInfoLog(x, sizeof msg - 1, nullptr, msg);
-            log("rock: program %u: the %s does not compile: %s", p, kStage[i], msg);
-        }
-        g.DetachShader(q, x);
-        g.DeleteShader(x);
-        s.sh[i] = 0;
-    }
-    if (!linked) {
-        char msg[2048] = {};
-        g.GetProgramInfoLog(q, sizeof msg - 1, nullptr, msg);
-        log("rock: program %u: link failed: %s", p, msg);
-        g.DeleteProgram(q);
-        return false;
-    }
-    // uniform locations: game program -> ours, element by element
+// Our own uniforms of the air and the water in program q (and the game's that the froxel pass reads from it).
+void fog_locations(GLuint q, Prog& r) {
+    static const char* const kFogUni[30] = {"uFogA", "uFogB", "uFogC", "uFogO", "uFogN", "uFogVol", "uFogNoise",
+                                            "uFogD", "uFogE", "uFogS", "uFogF", "uWater", "uWaterO", "uWaterMap",
+                                            "uRipple", "uFlesh", "uFleshLat", "uIce2", "uIceC", "uBreath", "uBreathD",
+                                            "uWaveTex", "uWaveO", "uSceneCol", "uSceneDep", "uScene", "uScene2",
+                                            "uFrox", "uFroxO", "uFroxD"};
+    for (int i = 0; i < 30; ++i) r.fog[i] = g.GetUniformLocation(q, kFogUni[i]);
+    static const char* const kCam[9] = {"uViewMatrix[0]", "uViewMatrix[1]", "uViewMatrix[2]", "uViewMatrix[3]",
+                                        "uProjMatrix", "uShadowMatrix", "uLightPos[0]", "uLightCol[0]", "sShadow"};
+    for (int i = 0; i < 9; ++i) r.cam[i] = g.GetUniformLocation(q, kCam[i]);
+    r.ice = g.GetUniformLocation(q, "uIce");
+    r.q = q;
+}
+
+// A linked program of ours: its uniform locations, game program -> ours, element by element; and our own uniforms.
+int map_uniforms(GLuint p, GLuint q, Prog& r) {
+    r = Prog{};
     GLint nu = 0;
     g.GetProgramiv(p, GL_ACTIVE_UNIFORMS, &nu);
     for (GLint i = 0; i < nu; ++i) {
@@ -2217,56 +3073,86 @@ bool finish_build(GLuint p, Swap& s) {
             GLint lp = g.GetUniformLocation(p, el.c_str());
             GLint lq = g.GetUniformLocation(q, el.c_str());
             if (lp < 0) continue;
-            if (static_cast<size_t>(lp) >= s.map.size()) s.map.resize(static_cast<size_t>(lp) + 1, -1);
-            s.map[static_cast<size_t>(lp)] = lq;
-            if (lq >= 0) s.unis.push_back({lp, lq, type});
+            if (static_cast<size_t>(lp) >= r.map.size()) r.map.resize(static_cast<size_t>(lp) + 1, -1);
+            r.map[static_cast<size_t>(lp)] = lq;
+            if (lq >= 0) r.unis.push_back({lp, lq, type});
         }
     }
-    s.rock[0] = g.GetUniformLocation(q, "uRock");
-    s.rock[1] = g.GetUniformLocation(q, "uRock2");
-    s.rock[2] = g.GetUniformLocation(q, "uRock3");
-    s.rock[3] = g.GetUniformLocation(q, "uShape");
-    s.rock[4] = g.GetUniformLocation(q, "uLayerCls");
-    s.rock[5] = g.GetUniformLocation(q, "uCls");
-    s.rock[6] = g.GetUniformLocation(q, "uLatO");
-    s.rock[7] = g.GetUniformLocation(q, "uRockLat");
-    s.rock[8] = g.GetUniformLocation(q, "uGrass");
-    s.rock[9] = g.GetUniformLocation(q, "uGrassCls");
-    s.rock[10] = g.GetUniformLocation(q, "uSnow");
-    s.rock[11] = g.GetUniformLocation(q, "uSnowO");
-    s.rock[12] = g.GetUniformLocation(q, "uSnowLat");
-    s.rock[13] = g.GetUniformLocation(q, "uSnowDef");
-    s.rock[14] = g.GetUniformLocation(q, "uSnow2");
-    s.rock[15] = g.GetUniformLocation(q, "uSnow3");
-    s.rock[16] = g.GetUniformLocation(q, "uSnow4");
-    static const char* const kFogUni[27] = {"uFogA", "uFogB", "uFogC", "uFogO", "uFogN", "uFogVol", "uFogNoise",
-                                            "uFogD", "uFogE", "uFogS", "uFogF", "uWater", "uWaterO", "uWaterMap",
-                                            "uRipple", "uFlesh", "uFleshLat", "uIce2", "uIceC", "uBreath", "uBreathD",
-                                            "uWaveTex", "uWaveO", "uSceneCol", "uSceneDep", "uScene", "uScene2"};
-    for (int i = 0; i < 27; ++i) s.fog[i] = g.GetUniformLocation(q, kFogUni[i]);
-    s.ice = s.grass ? g.GetUniformLocation(q, "uIce") : -1;
-    s.q = q;
+    static const char* const kRockUni[21] = {"uRock", "uRock2", "uRock3", "uShape", "uLayerCls", "uCls", "uLatO",
+                                             "uRockLat", "uGrass", "uGrassCls", "uSnow", "uSnowO", "uSnowLat",
+                                             "uSnowDef", "uSnow2", "uSnow3", "uSnow4", "uRock4", "uLayerGrass",
+                                             "uSnowCol", "uSandCol"};
+    for (int i = 0; i < 21; ++i) r.rock[i] = g.GetUniformLocation(q, kRockUni[i]);
+    fog_locations(q, r);
+    return nu;
+}
+
+// The copy is linked (or failed): its shaders go, and its uniforms are mapped to the game program's. Waits for the
+// link if it is still running. (The extras program failing only loses the grass and the specks.)
+bool finish_build(GLuint p, Swap& s) {
+    const GLuint q = s.pending, qx = s.pending_x;
+    s.pending = s.pending_x = 0;
+    GLint linked = 0, linked_x = 0;
+    g.GetProgramiv(q, GL_LINK_STATUS, &linked);
+    if (qx) g.GetProgramiv(qx, GL_LINK_STATUS, &linked_x);
+    static const char* const kStage[6] = {"vertex shader", "tessellation control shader",
+                                          "tessellation evaluation shader", "pixel shader",
+                                          "geometry shader (grass, specks)", "tessellation evaluation shader (extras)"};
+    for (int i = 0; i < 6; ++i) {
+        const GLuint x = s.sh[i];
+        if (!x) continue;
+        GLint ok = 1;
+        if (!linked || (qx && !linked_x)) g.GetShaderiv(x, GL_COMPILE_STATUS, &ok);
+        if (!ok) {
+            char msg[2048] = {};
+            g.GetShaderInfoLog(x, sizeof msg - 1, nullptr, msg);
+            log("rock: program %u: the %s does not compile: %s", p, kStage[i], msg);
+        }
+        if (i < 4) g.DetachShader(q, x);
+        if (qx && i != 2) g.DetachShader(qx, x);
+        g.DeleteShader(x);
+        s.sh[i] = 0;
+    }
+    if (qx && !linked_x) {
+        char msg[2048] = {};
+        g.GetProgramInfoLog(qx, sizeof msg - 1, nullptr, msg);
+        log("rock: program %u: the extras program (grass, specks) does not link: %s", p, msg);
+        g.DeleteProgram(qx);
+    }
+    if (!linked) {
+        char msg[2048] = {};
+        g.GetProgramInfoLog(q, sizeof msg - 1, nullptr, msg);
+        log("rock: program %u: link failed: %s", p, msg);
+        g.DeleteProgram(q);
+        if (qx && linked_x) g.DeleteProgram(qx);
+        return false;
+    }
+    const int nu = map_uniforms(p, q, s.m);
+    if (qx && linked_x) map_uniforms(p, qx, s.x);
+    else s.x = Prog{};
     if (s.tess)
-        log("rock: program %u gets a rough-rock copy %u (%d uniforms, %zu outputs; vertex shader %zu chars, pixel %zu; "
-            "grass %s; cold fog %s)", p, q, nu, s.n_outs, s.n_vs, s.n_fs, s.grass ? "yes" : "no", s.fog[0] >= 0 ? "yes" : "no");
+        log("rock: program %u gets a rough-rock copy %u (%s; %d uniforms, %zu outputs; vertex shader %zu chars, pixel %zu; "
+            "grass and specks %s; cold fog %s)", p, q, kTier[s.tier < 0 ? 0 : s.tier].name, nu, s.n_outs, s.n_vs, s.n_fs,
+            s.x.q ? "yes" : "no", s.m.fog[0] >= 0 ? "yes" : "no");
     else
         log("rock: program %u gets a cold-fog copy %u (%d uniforms; vertex shader %zu chars, pixel %zu)", p, q, nu, s.n_vs,
             s.n_fs);
     return true;
 }
 
-// Is the copy's link done? (Without parallel compile, asking waits for it.) The program and each of its shaders are
-// asked.
+// Is the copy's link done? (Without parallel compile, asking waits for it.) The programs and each of their shaders
+// are asked.
 bool build_done(const Swap& s) {
     if (!g_parallel) return true;
     GLint done = 0;
     g.GetProgramiv(s.pending, GL_COMPLETION_STATUS_ARB, &done);
+    if (done && s.pending_x) g.GetProgramiv(s.pending_x, GL_COMPLETION_STATUS_ARB, &done);
     for (GLuint x : s.sh)
         if (done && x) g.GetShaderiv(x, GL_COMPLETION_STATUS_ARB, &done);
     return done != 0;
 }
 
-void copy_uniforms(GLuint p, Swap& s) {
+void copy_uniforms(GLuint p, Prog& s) {
     for (const auto& u : s.unis) {
         float f[16];
         GLint iv[4];
@@ -2321,7 +3207,10 @@ struct Level {
     std::vector<uint8_t> flesh;
     int flesh_cells = 0;
     uint8_t layer_kind[256];   // per layer: 1 snow, 2 sand, 0 neither
+    uint8_t layer_grass[256];  // per layer: 1 its texture has green parts where grass can grow (class R, G, P)
+    bool grass = false;        // some layer has
     int snow_layer = -1, sand_layer = -1;   // the snow / sand texture most floors use (the layer's own look)
+    float snow_rgb[3] = {0.815f, 0.823f, 0.83f}, sand_rgb[3] = {0.66f, 0.5f, 0.3f};   // their average colours
     // the cold fog's volume: texels of 1024 x 128 x 1024 units from (x0, y0, z0) (nx x fny x nz; the y texel j is
     // centred on y0 + 128 j), RGBA: the mist lying over the floors, the air's light, the way gusts blow (x, z: 0.5 +
     // 0.5 v); from the rooms (fog_maxy: their lowest point)
@@ -2484,6 +3373,79 @@ void build_fog_volume(Level& L) {
         imax, gusty);
 }
 
+// HD texture `id` (1\TEX\<id>.DDS, BC7 with mips): its 16 x 16 mip (the last 256 bytes or so of the file) decoded into
+// 256 RGBA8 pixels (r in the low byte). False if the file is not one.
+bool texture_mip16(int id, uint32_t out[256]) {
+    wchar_t path[MAX_PATH];
+    swprintf_s(path, L"%s\\TEX\\%d.DDS", module_dir(), id);
+    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    bool ok = false;
+    uint8_t head[148] = {};
+    DWORD got = 0;
+    if (ReadFile(f, head, sizeof head, &got, nullptr) && got == sizeof head && memcmp(head, "DDS ", 4) == 0 &&
+        memcmp(head + 84, "DX10", 4) == 0) {
+        const uint32_t h = *reinterpret_cast<const uint32_t*>(head + 12), w = *reinterpret_cast<const uint32_t*>(head + 16);
+        const uint32_t mips = *reinterpret_cast<const uint32_t*>(head + 28), fmt = *reinterpret_cast<const uint32_t*>(head + 128);
+        if ((fmt == 98 || fmt == 99) && w >= 16 && h >= 16 && w <= 8192 && h <= 8192) {
+            uint64_t off = sizeof head;
+            uint32_t mw = w, mh = h;
+            for (uint32_t m = 0; m < mips && (mw > 16 || mh > 16); ++m) {   // the mips before the 16 x 16 one
+                off += static_cast<uint64_t>((mw + 3) / 4) * ((mh + 3) / 4) * 16;
+                mw = mw > 1 ? mw / 2 : 1;
+                mh = mh > 1 ? mh / 2 : 1;
+            }
+            const DWORD blocks = ((mw + 3) / 4) * ((mh + 3) / 4);
+            std::vector<uint8_t> data(blocks * 16);
+            LARGE_INTEGER at;
+            at.QuadPart = static_cast<LONGLONG>(off);
+            if (mw == 16 && mh == 16 && SetFilePointerEx(f, at, nullptr, FILE_BEGIN) &&
+                ReadFile(f, data.data(), static_cast<DWORD>(data.size()), &got, nullptr) && got == data.size()) {
+                for (DWORD b = 0; b < blocks; ++b) {   // (blocks row by row, 4 x 4 pixels each)
+                    uint32_t px[16];
+                    bc7_block(&data[b * 16], px);
+                    const int bx = static_cast<int>(b % 4) * 4, by = static_cast<int>(b / 4) * 4;
+                    for (int i = 0; i < 16; ++i) out[(by + i / 4) * 16 + bx + i % 4] = px[i];
+                }
+                ok = true;
+            }
+        }
+    }
+    CloseHandle(f);
+    return ok;
+}
+
+// Does the texture have green parts, where the geometry shader grows blades? Green where g stands out over r and b,
+// as the geometry shader tests; a few of the 256 pixels are enough.
+bool texture_green(int id) {
+    uint32_t px[256];
+    if (!texture_mip16(id, px)) return false;
+    int n = 0;
+    for (uint32_t c : px) {
+        const int r = c & 0xFF, gg = (c >> 8) & 0xFF, bl = (c >> 16) & 0xFF, a = c >> 24;
+        n += a > 64 && gg - (r > bl ? r : bl) > 6;
+    }
+    return n >= 4;
+}
+
+// The texture's average colour (0..1), all its pixels (the snow textures' alpha is near 0, yet they are drawn whole).
+// False if it cannot be read.
+bool texture_average(int id, float rgb[3]) {
+    uint32_t px[256];
+    if (!texture_mip16(id, px)) return false;
+    double s[3] = {0, 0, 0};
+    int n = 0;
+    for (uint32_t c : px) {
+        s[0] += c & 0xFF;
+        s[1] += (c >> 8) & 0xFF;
+        s[2] += (c >> 16) & 0xFF;
+        ++n;
+    }
+    if (!n) return false;
+    for (int i = 0; i < 3; ++i) rgb[i] = static_cast<float>(s[i] / n / 255.0);
+    return true;
+}
+
 // Reads the level's files into L. False (and L.ok false) when they are not there or do not parse.
 bool load_level(int number, Level& L) {
     L.ok = false;
@@ -2495,6 +3457,8 @@ bool load_level(int number, Level& L) {
     L.fny = 0;
     memset(L.layer_cls, 4, sizeof L.layer_cls);
     memset(L.layer_kind, 0, sizeof L.layer_kind);
+    memset(L.layer_grass, 0, sizeof L.layer_grass);
+    L.grass = false;
     L.snow_layer = L.sand_layer = -1;
     if (number < 0 || number >= static_cast<int>(sizeof kLevelFile / sizeof kLevelFile[0])) return false;
     wchar_t name[32];
@@ -2511,10 +3475,17 @@ bool load_level(int number, Level& L) {
     memcpy(w.data(), tex.data(), nw * 2);
     size_t nids = 0;
     while (nids < nw && w[nids]) ++nids;
+    int green = 0;
     for (size_t i = 0; i < nids && i < 256; ++i) {
         L.layer_cls[i] = static_cast<uint8_t>(class_of_texture(w[i]));
         if (L.layer_cls[i] == 3) L.layer_kind[i] = texture_is_snow(w[i]) ? 1 : 2;
+        if (kGrassClass[L.layer_cls[i]] > 0.0f && texture_green(w[i])) {
+            L.layer_grass[i] = 1;
+            L.grass = true;
+            ++green;
+        }
     }
+    log("rock: level %d: %d of %zu textures can grow grass", number, green, nids);
     int floors_on[256] = {};   // floor faces per snow / sand layer
     std::vector<FogRoom> frooms;
     // .PHD: the rooms' vertices and faces
@@ -2653,6 +3624,15 @@ bool load_level(int number, Level& L) {
     if (best_snow || best_sand)
         log("rock: level %d: the snow layer looks like layer %d (%d floor faces), the sand layer like layer %d (%d)",
             number, L.snow_layer, best_snow, L.sand_layer, best_sand);
+    // the layer's colour where it covers other faces: these textures' own average (so a covered face does not stand
+    // out next to a snow-textured one)
+    L.snow_rgb[0] = 0.815f; L.snow_rgb[1] = 0.823f; L.snow_rgb[2] = 0.83f;
+    L.sand_rgb[0] = 0.66f; L.sand_rgb[1] = 0.5f; L.sand_rgb[2] = 0.3f;
+    if (L.snow_layer >= 0 && static_cast<size_t>(L.snow_layer) < nids) texture_average(w[L.snow_layer], L.snow_rgb);
+    if (L.sand_layer >= 0 && static_cast<size_t>(L.sand_layer) < nids) texture_average(w[L.sand_layer], L.sand_rgb);
+    if (best_snow || best_sand)
+        log("rock: level %d: snow colour %.3f %.3f %.3f, sand %.3f %.3f %.3f", number, L.snow_rgb[0], L.snow_rgb[1],
+            L.snow_rgb[2], L.sand_rgb[0], L.sand_rgb[1], L.sand_rgb[2]);
     int per[8] = {};
     for (size_t i = 0; i < nids && i < 256; ++i) ++per[L.layer_cls[i]];
     log("rock: level %d (%s): %zu textures (N%d R%d G%d S%d M%d O%d P%d F%d), %d rooms, %zu face corners (%d off the "
@@ -3068,6 +4048,20 @@ void stamp_leg(const Leg& was, const Leg& now, float yaw, float speed, bool land
     });
 }
 
+// Deep snow, between her legs: pushed down too, a little less than around them (a low saddle: she stands in one hole,
+// not in two with a block of snow standing between them, flat-topped, which read as a slab under her)
+void stamp_saddle(const Leg& a, const Leg& b) {
+    const float R = kLegR * snow_size() * 0.8f, rg = g_snow.ragged;
+    const float d = hypotf(b.ax - a.ax, b.az - a.az);
+    if (d < 1.0f || d > 240.0f) return;
+    each_texel((a.ax + b.ax) * 0.5f, (a.az + b.az) * 0.5f, d * 0.5f + R + 50.0f, [&](uint8_t* t, float px, float pz) {
+        float sd = seg_dist(px, pz, a.ax, a.az, b.ax, b.az) - R;
+        sd += rg * (9.0f * vnoise(px / 40.0f, pz / 40.0f, 21) + 4.0f * vnoise(px / 13.0f, pz / 13.0f, 23));
+        if (sd > 40.0f) return;
+        put(t, 0.8f * g_snow.wade * (sd < -12.0f ? 1.0f : smooth01((16.0f - sd) / 28.0f)), 0.0f, 0, 0);
+    });
+}
+
 // An item lying in the snow sits in a hollow: down to the floor under it, a wide soft slope around (so it can be seen
 // from where Lara's camera is), a little snow heaped at the rim.
 void stamp_bowl(float x, float z, float depth) {
@@ -3321,12 +4315,14 @@ void snow_post() {
     if (!l.air && kind == 1 && g_snow.wade > 0.0f && g_snow.depth > 0.0f) {
         if (l.legs) {   // a hole for each leg
             const float top = static_cast<float>(l.y) - g_snow.depth;
+            Leg legs[2];
             for (int s = 0; s < 2; ++s) {
-                const Leg now = leg_in_snow(l.knee[s], l.ankle[s], top);
+                const Leg now = legs[s] = leg_in_snow(l.knee[s], l.ankle[s], top);
                 const bool cont = leg_was_ok && leg_was[s].in && hypotf(now.ax - leg_was[s].ax, now.az - leg_was[s].az) < 200.0f;
                 if (now.in) stamp_leg(cont ? leg_was[s] : now, now, yaw, speed, landed);
                 leg_was[s] = now;
             }
+            if (legs[0].in && legs[1].in) stamp_saddle(legs[0], legs[1]);
             leg_was_ok = true;
         } else {
             stamp_wade(static_cast<float>(l.x), static_cast<float>(l.z), yaw, speed, landed, 1.0f);
@@ -3442,6 +4438,70 @@ int level_number_now() {
     }
 }
 
+// ------------------------------------------------------------------------------------------------ measuring
+// [rock] profile=1: where the frame's time goes, every 2 s in trr.log. On the card: a GL timestamp before and after
+// every draw (read 4 frames later, never waited for), summed by what drew: the game's own programs, our rock rooms,
+// the grass and specks passes, the air on everything else (Lara, creatures, items, effects), the water's surface (its
+// scene copy too). On the processor: the time spent in this mod's hooks, compiling, and the level's uploads. And the
+// frames: how many took over 25 ms, the longest. Always (profile or not): a frame of over 60 ms in a level is logged
+// with what this mod did in it.
+enum { GP_GAME, GP_ROOM, GP_GRASS, GP_SPECKS, GP_AIR, GP_WATER, GP_FROX, GP_POST, GP_N };
+const char* const kGpName[GP_N] = {"game's own", "rock rooms", "grass", "specks", "air on things", "water surface",
+                                   "air volume", "picture finish"};
+enum { CP_HOOKS, CP_COMPILE, CP_LEVEL, CP_WAVES, CP_N };
+const char* const kCpName[CP_N] = {"in the hooks", "compiling", "level uploads", "waves"};
+constexpr GLenum GL_TIMESTAMP_ = 0x8E28, GL_QUERY_RESULT_ = 0x8866, GL_QUERY_RESULT_AVAILABLE_ = 0x8867;
+struct Profile {
+    bool on = false;
+    std::vector<GLuint> q[4];      // per frame slot: two timestamps per draw
+    std::vector<uint8_t> cat[4];   // what drew
+    size_t n[4] = {};
+    int slot = 0;
+    double gpu[GP_N] = {};
+    unsigned draws[GP_N] = {};
+    unsigned gpu_frames = 0, frames = 0, slow = 0;
+    double frame_sum = 0, frame_max = 0;
+    double cpu[CP_N] = {};          // over the window
+    double cpu_frame[CP_N] = {};    // this frame (the slow-frame line)
+    ULONGLONG t0 = 0, cut_asked = 0;
+};
+Profile g_pf;
+bool gp_ok() { return g_pf.on && g.QueryCounter && g.GenQueries; }
+void gp_mark(int cat) {
+    if (!gp_ok()) return;
+    const int s = g_pf.slot;
+    std::vector<GLuint>& q = g_pf.q[s];
+    if (q.size() < (g_pf.n[s] + 1) * 2) {
+        const size_t old = q.size();
+        q.resize(old + 256);
+        g.GenQueries(256, &q[old]);
+        g_pf.cat[s].resize(q.size() / 2);
+    }
+    g.QueryCounter(q[g_pf.n[s] * 2], GL_TIMESTAMP_);
+    g_pf.cat[s][g_pf.n[s]] = static_cast<uint8_t>(cat);
+}
+void gp_done() {
+    if (!gp_ok()) return;
+    const int s = g_pf.slot;
+    g.QueryCounter(g_pf.q[s][g_pf.n[s] * 2 + 1], GL_TIMESTAMP_);
+    ++g_pf.n[s];
+}
+// processor time of a part of this mod (QueryPerformanceCounter), into the frame's and the window's sums
+struct CpuSpan {
+    int c;
+    LARGE_INTEGER t0;
+    explicit CpuSpan(int cat) : c(cat) { QueryPerformanceCounter(&t0); }
+    ~CpuSpan() {
+        LARGE_INTEGER t1;
+        static LARGE_INTEGER fq = {};
+        if (!fq.QuadPart) QueryPerformanceFrequency(&fq);
+        QueryPerformanceCounter(&t1);
+        const double ms = 1000.0 * (t1.QuadPart - t0.QuadPart) / fq.QuadPart;
+        g_pf.cpu_frame[c] += ms;
+        g_pf.cpu[c] += ms;
+    }
+};
+
 // Render thread, when a room program is about to be swapped in: a new level loads its data; changed weights upload.
 void level_tick() {
     const int n = g_base ? level_number_now() : -1;
@@ -3451,6 +4511,7 @@ void level_tick() {
         upload_lattice(g_level);
         build_fog_volume(g_level);
         upload_fog(g_level);
+        samplers_tune();
         g_weights_dirty = false;
         ++g_params_gen;
         std::lock_guard<std::mutex> lock(g_def_mx);   // the snow marks for the game thread
@@ -3470,25 +4531,53 @@ void level_tick() {
     }
     upload_prints();
     upload_water();
+    CpuSpan wv(CP_WAVES);
     wave_frame();
 }
 
-void set_params(Swap& s) {
+// The viewport's height as the game set it last (its glViewport; 0: not seen, then GL is asked now and then).
+int g_vp_h = 0;
+int viewport_h();
+
+// The tessellation's uRock3: x the shortest piece (units), y the piece's length on the screen (pixels x 2 / the
+// viewport's height; the shaders divide by the projection's scale), z the most pieces per edge, w the view.
+void set_view(Prog& s) {
+    const Tier& t = kTier[tier_now()];
+    const int h = viewport_h();
+    const float k = t.px * 2.0f / static_cast<float>(h > 64 ? h : 1080);
+    if (s.rock[2] < 0 || (k == s.view_k && s.params_gen == g_params_gen)) return;
+    s.view_k = k;
+    const float tmax = t.max_level < g_set.tess_max ? t.max_level : g_set.tess_max;
+    const float r3[4] = {t.min_seg, k, tmax, static_cast<float>(g_view)};
+    g.ProgramUniform4fv(s.q, s.rock[2], 1, r3);
+}
+
+void set_params(Prog& s) {
     const unsigned gen = g_params_gen;
+    set_view(s);
     if (s.params_gen == gen) return;
     s.params_gen = gen;
     const Look& k = g_look[g_preset];
     const float r1[4] = {k.amp, k.vamp, k.flat_amp, 1.0f};
     const float r2[4] = {k.detail, k.cracks, k.relief, k.tint};
-    const float r3[4] = {g_set.tess_min, g_set.tess_k, g_set.tess_max, static_cast<float>(g_view)};
     const float sh[4] = {k.strata, k.ridge, k.warp, 0.0f};
+    // how far the shape, the snow and the breathing walls can move a point: the culling's margin
+    const float amp = (k.amp > k.flat_amp ? k.amp : k.flat_amp) + k.vamp;
+    const float snow = g_snow.depth > g_snow.sand ? g_snow.depth : g_snow.sand;
+    const float r4[4] = {amp * 0.75f * 3.0f + snow * 1.6f + 80.0f, 0.0f, g_sharpen * 0.4f, g_fine};
     if (s.rock[0] >= 0) g.ProgramUniform4fv(s.q, s.rock[0], 1, r1);
     if (s.rock[1] >= 0) g.ProgramUniform4fv(s.q, s.rock[1], 1, r2);
-    if (s.rock[2] >= 0) g.ProgramUniform4fv(s.q, s.rock[2], 1, r3);
     if (s.rock[3] >= 0) g.ProgramUniform4fv(s.q, s.rock[3], 1, sh);
+    if (s.rock[17] >= 0) g.ProgramUniform4fv(s.q, s.rock[17], 1, r4);
     float lc[256];
     for (int i = 0; i < 256; ++i) lc[i] = g_level.layer_cls[i];
     if (s.rock[4] >= 0) g.ProgramUniform4fv(s.q, s.rock[4], 64, lc);
+    for (int i = 0; i < 256; ++i) lc[i] = g_level.layer_grass[i];
+    if (s.rock[18] >= 0) g.ProgramUniform4fv(s.q, s.rock[18], 64, lc);
+    const float sc[4] = {g_level.snow_rgb[0], g_level.snow_rgb[1], g_level.snow_rgb[2], static_cast<float>(g_level.snow_layer)};
+    const float sa[4] = {g_level.sand_rgb[0], g_level.sand_rgb[1], g_level.sand_rgb[2], static_cast<float>(g_level.sand_layer)};
+    if (s.rock[19] >= 0) g.ProgramUniform4fv(s.q, s.rock[19], 1, sc);
+    if (s.rock[20] >= 0) g.ProgramUniform4fv(s.q, s.rock[20], 1, sa);
     float cl[32];
     for (int c = 0; c < 8; ++c) {
         const bool per = g_per_texture;
@@ -3509,8 +4598,12 @@ void set_params(Swap& s) {
     if (s.rock[13] >= 0) g.ProgramUniform1iv(s.q, s.rock[13], 1, &du);
 }
 
-// Every bind: the snow (the footprint map moves with Lara), then the blades' density, height, wind and clock.
-void set_grass(Swap& s) {
+// Once a frame: the snow (the footprint map moves with Lara), then the blades' density, height, wind and clock.
+unsigned long long frame_id();
+void set_grass(Prog& s) {
+    const unsigned long long fr = frame_id();
+    if (s.snow_frame == fr) return;
+    s.snow_frame = fr;
     const Snow& w = g_snow;
     const float s1[4] = {w.depth, w.prints, w.rim, w.drift};
     const float s2[4] = {w.ragged, w.tread, w.sand, static_cast<float>(g_level.snow_layer)};
@@ -3522,7 +4615,7 @@ void set_grass(Swap& s) {
     if (s.rock[15] >= 0) g.ProgramUniform4fv(s.q, s.rock[15], 1, s3);
     if (s.rock[16] >= 0) g.ProgramUniform4fv(s.q, s.rock[16], 1, s4);
     if (s.rock[11] >= 0) g.ProgramUniform4fv(s.q, s.rock[11], 1, g_def_uniform);
-    if (!s.grass || s.rock[8] < 0) return;
+    if (s.rock[8] < 0) return;
     LARGE_INTEGER f, t;
     QueryPerformanceFrequency(&f);
     QueryPerformanceCounter(&t);
@@ -3989,7 +5082,7 @@ void wave_frame() {
     if (dt > 0.1) dt = 0.1;
     const LaraNow l = lara_now();
     const int level = g_level.number;
-    if (!l.ok || g_fog.ripples <= 0.0f || level != w.level_no) {
+    if (!l.ok || g_fog.ripples <= 0.0f || level != w.level_no || tier_now() == Q_LOWEST) {   // (Lowest: no waves)
         w.level_no = level;
         w.on = false;
         w.ox = INT_MIN;
@@ -4042,7 +5135,7 @@ void wave_frame() {
             const float move = sqrtf(vx * vx + vz * vz) + fabsf(vy) * 1.5f;
             if (move < 0.5f || move > 300.0f) continue;
             const float k = (1.0f - fabsf(dy) / 90.0f) * (i == 0 ? 0.5f : 1.0f);
-            wave_push(jp[i][0], jp[i][2], i == 0 ? 40.0f : 18.0f, k * min(move, 60.0f) * 0.12f);
+            wave_push(jp[i][0], jp[i][2], i == 0 ? 40.0f : 22.0f, k * min(move, 60.0f) * 0.2f);
         }
     }
     if (ok) memcpy(w.joint, jp, sizeof jp);
@@ -4134,7 +5227,16 @@ bool breath_now(float* b, float* bd) {
     return true;
 }
 
-void set_fog(Swap& s) {
+// the froxel volume as the drawing shaders take it (the pass below fills them): its texture's unit, the viewport it
+// was made for, and its near end, log(far / near), slices, 1 when it is there
+constexpr int kFroxUnit = 16, kFroxScatterUnit = 17;   // (the game uses the first few units; ours go from 6 up)
+float g_frox_o[4] = {0, 0, 1, 1};
+float g_frox_d[4] = {60.0f, 5.3f, 64.0f, 0.0f};
+
+void set_fog(Prog& s) {
+    const unsigned long long frame = frame_id();
+    if (s.fog_frame == frame) return;   // (once a frame: the values are the frame's)
+    s.fog_frame = frame;
     const FogAir& w = g_air;
     const Atmos* at = atmos_of(g_level.number);
     const Atmos none = {{0.5f, 0.5f, 0.5f}, 0, 0, 0, 1, SP_NONE, 0, 0, {1, 1, 1}, false, 0};
@@ -4158,6 +5260,7 @@ void set_fog(Swap& s) {
     put(0, a); put(1, b); put(2, c); put(3, o); put(4, n); put(7, d); put(8, e); put(9, sh); put(10, sf); put(11, wa);
     put(12, g_water_o); put(15, fl); put(22, g_wave_o);
     unit(5, kFogUnit); unit(6, kFogNoiseUnit); unit(13, kWaterUnit); unit(16, kFleshUnit); unit(21, 8);   // (kWaveUnit)
+    unit(27, kFroxUnit); put(28, g_frox_o); put(29, g_frox_d);
     if (s.fog[14] >= 0) {
         float rp[8][4];
         {
@@ -4182,18 +5285,101 @@ void set_fog(Swap& s) {
     s.fog_blend = 0.0f;
 }
 
+// ------------------------------------------------------------------------------------------------ the GL state
+// What the game has set, as it sets it (its glEnable / glDisable / glBlendFunc / glDepthMask / glViewport come through
+// here), so the draws need not ask GL: a glGet* waits for the driver's own thread to catch up on most drivers, and
+// asking before every draw made the frames slow. Our own changes go through the st_* functions. Before the hooks see
+// the first call (and once a frame, in case anything else changed it) the state is read from GL.
+struct GlState {
+    bool hooked = false;   // the game's calls come through the hooks
+    bool known = false;    // the values below are what GL has
+    bool blend = false, cull = false, depth_write = true;
+    GLenum src = 1, dst = 0;
+};
+GlState g_st;
+constexpr GLenum GL_BLEND = 0x0BE2, GL_BLEND_DST_RGB = 0x80C8, GL_BLEND_SRC_RGB = 0x80C9;
+constexpr GLenum GL_CULL_FACE = 0x0B44, GL_DEPTH_WRITEMASK = 0x0B72, GL_BLEND_SRC_ALPHA = 0x80CB,
+                 GL_BLEND_DST_ALPHA = 0x80CA, GL_VIEWPORT_ = 0x0BA2;
+void st_read() {
+    g_st.blend = g.IsEnabled(GL_BLEND) != 0;
+    g_st.cull = g.IsEnabled(GL_CULL_FACE) != 0;
+    GLint src = 1, dst = 0;
+    g.GetIntegerv(GL_BLEND_SRC_RGB, &src);
+    g.GetIntegerv(GL_BLEND_DST_RGB, &dst);
+    g_st.src = static_cast<GLenum>(src);
+    g_st.dst = static_cast<GLenum>(dst);
+    GLboolean dw = 1;
+    g.GetBooleanv(GL_DEPTH_WRITEMASK, &dw);
+    g_st.depth_write = dw != 0;
+    g_st.known = g_st.hooked;   // (without the hooks: asked again next time)
+}
+const GlState& st() {
+    if (!g_st.known) st_read();
+    return g_st;
+}
+void st_enable(GLenum cap, bool on) {
+    if (on) g.Enable(cap);
+    else g.Disable(cap);
+    if (cap == GL_BLEND) g_st.blend = on;
+    else if (cap == GL_CULL_FACE) g_st.cull = on;
+}
+void st_blend_func(GLenum src, GLenum dst) {
+    g.BlendFunc(src, dst);
+    g_st.src = src;
+    g_st.dst = dst;
+}
+void st_depth_mask(bool on) {
+    g.DepthMask(on ? 1 : 0);
+    g_st.depth_write = on;
+}
+void RK_API hk_enable(GLenum cap) {
+    g.GameEnable(cap);
+    if (cap == GL_BLEND) g_st.blend = true;
+    else if (cap == GL_CULL_FACE) g_st.cull = true;
+}
+void RK_API hk_disable(GLenum cap) {
+    g.GameDisable(cap);
+    if (cap == GL_BLEND) g_st.blend = false;
+    else if (cap == GL_CULL_FACE) g_st.cull = false;
+}
+void RK_API hk_blend_func(GLenum src, GLenum dst) {
+    g.GameBlendFunc(src, dst);
+    g_st.src = src;
+    g_st.dst = dst;
+}
+void RK_API hk_depth_mask(GLboolean on) {
+    g.GameDepthMask(on);
+    g_st.depth_write = on != 0;
+}
+void RK_API hk_viewport(GLint x, GLint y, GLsizei w, GLsizei h) {
+    g.GameViewport(x, y, w, h);
+    if (w > 0 && h > 0) g_vp_h = h;
+}
+int viewport_h() {
+    if (g_vp_h > 0) return g_vp_h;
+    static ULONGLONG asked = 0;
+    static int h = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (now - asked > 1000) {   // (no hook: GL is asked once a second)
+        asked = now;
+        GLint vp[4] = {};
+        g.GetIntegerv(GL_VIEWPORT_, vp);
+        if (vp[3] > 0) h = vp[3];
+    }
+    return h;
+}
+
 // Every draw of a copy with the fog: how the game blends it. The game's fog line assumes premultiplied colour (its own
 // fog colour is black in the dark levels, where that does not matter); light added on top (light shafts, glows,
 // waterfalls) only fades in the cold fog, it gets none of its light, or each layer would glow.
-constexpr GLenum GL_BLEND = 0x0BE2, GL_BLEND_DST_RGB = 0x80C8, GL_BLEND_SRC_RGB = 0x80C9;
 constexpr GLint GL_ONE_ = 1, GL_SRC_COLOR_ = 0x0300, GL_DST_COLOR_ = 0x0306;
-void fog_blend(Swap& s) {
+void fog_blend(Prog& s) {
     if (s.fog[4] < 0 || !g_fog_on) return;
-    float m = 0.0f;
-    if (g.IsEnabled(GL_BLEND)) {
-        GLint src = 0, dst = 0;
-        g.GetIntegerv(GL_BLEND_SRC_RGB, &src);
-        g.GetIntegerv(GL_BLEND_DST_RGB, &dst);
+    float m = 1.0f;   // opaque
+    const GlState& t = st();
+    if (t.blend) {
+        const GLint src = static_cast<GLint>(t.src), dst = static_cast<GLint>(t.dst);
+        m = 0.0f;   // the game's line: premultiplied
         if (dst == GL_ONE_) m = 2.0f;
         else if (src == GL_DST_COLOR_ || dst == GL_SRC_COLOR_) m = 3.0f;
     }
@@ -4203,8 +5389,22 @@ void fog_blend(Swap& s) {
     g.ProgramUniform4fv(s.q, s.fog[4], 1, n);
 }
 
-int mapped(const Swap& s, GLint loc) {
+int mapped(const Prog& s, GLint loc) {
     return loc >= 0 && static_cast<size_t>(loc) < s.map.size() ? s.map[static_cast<size_t>(loc)] : -1;
+}
+
+// A program of ours about to draw: the game program's values if it missed them, then ours (each only when changed or
+// once a frame).
+void prog_ready(GLuint p, Prog& r, bool tess) {
+    if (r.sync) {
+        copy_uniforms(p, r);
+        r.sync = false;
+    }
+    if (tess) {
+        set_params(r);
+        set_grass(r);
+    }
+    set_fog(r);
 }
 
 void log_preset(const char* why) {
@@ -4217,21 +5417,70 @@ void log_preset(const char* why) {
 // Render thread, every glUseProgram: the switch (its copies take the game's uniform values again after being off) and
 // the statistics line every 10 s.
 bool g_was_on = false;
+// the frames (SwapBuffers): how many, the last 10 s's count and time, the card's time over them
+struct Frames {
+    unsigned long long n = 0;            // frames since the start
+    unsigned stat_frames = 0;            // in the 10 s of the statistics line
+    double stat_gpu_ms = 0;              // the card's time over those frames (of those timed)
+    unsigned stat_gpu_n = 0;
+    bool hooked = false;                 // SwapBuffers comes through hk_swap_buffers
+};
+Frames g_fr;
+unsigned long long frame_id() {
+    // (without the SwapBuffers hook: a new "frame" every 4 ms, so the per-frame values still move)
+    return g_fr.hooked ? g_fr.n : GetTickCount64() / 4;
+}
 void tick() {
     const bool on = rock_mod.on;
     if (on && !g_was_on)
-        for (auto& kv : g_swaps) kv.second.sync = true;   // the game kept setting its own while off
+        for (auto& kv : g_swaps) kv.second.m.sync = kv.second.x.sync = true;   // the game kept setting its own while off
     g_was_on = on;
     unsigned long long now = GetTickCount64();
     if (g_stat_t == 0) g_stat_t = now;
     if (now - g_stat_t >= 10000) {
-        if (g_stat_binds || g_stat_patches || g_stat_other)
-            log("rock: last 10 s: %u swapped binds, %u tessellated draws, %u other draws with the game's program, %u crystal "
-                "passes",
-                g_stat_binds, g_stat_patches, g_stat_other, g_stat_ice);
+        if (g_stat_binds || g_stat_patches || g_stat_other) {
+            char gpu[64] = "";
+            if (g_fr.stat_gpu_n)
+                sprintf_s(gpu, ", the card %.1f ms a frame", g_fr.stat_gpu_ms / g_fr.stat_gpu_n);
+            log("rock: last 10 s: %u swapped binds, %u tessellated draws, %u other draws with the game's program, %u "
+                "extras passes; %.1f frames a second%s; quality %s (%s)",
+                g_stat_binds, g_stat_patches, g_stat_other, g_stat_ice, g_fr.stat_frames * 1000.0 / (now - g_stat_t), gpu,
+                kTier[tier_now()].name, g_quality == 0 ? "auto" : "set");
+        }
         g_stat_binds = g_stat_patches = g_stat_other = g_stat_ice = 0;
+        g_fr.stat_frames = 0;
+        g_fr.stat_gpu_ms = 0;
+        g_fr.stat_gpu_n = 0;
         g_stat_t = now;
     }
+}
+
+// The quality tier changed: every copy goes (the game's own programs draw until the new ones are ready), the samplers
+// get the tier's filtering. Render thread, at a glUseProgram.
+bool g_ahead = false;
+void samplers_tune();
+void rebuild_all() {
+    g.UseProgram(0);   // (none of ours stays bound, so they go at once)
+    for (auto& kv : g_swaps) {
+        Swap& s = kv.second;
+        if (s.m.q) g.DeleteProgram(s.m.q);
+        if (s.x.q) g.DeleteProgram(s.x.q);
+        for (GLuint& x : s.sh) {
+            if (!x) continue;
+            if (s.pending) g.DetachShader(s.pending, x);
+            if (s.pending_x) g.DetachShader(s.pending_x, x);
+            g.DeleteShader(x);
+            x = 0;
+        }
+        if (s.pending) g.DeleteProgram(s.pending);
+        if (s.pending_x) g.DeleteProgram(s.pending_x);
+    }
+    g_swaps.clear();
+    g_cur = nullptr;
+    g_ahead = false;   // all started again at once, finished one by one
+    frox_reset();
+    samplers_tune();
+    log("rock: quality now %s (%s): the copies are made again", kTier[tier_now()].name, g_quality == 0 ? "auto" : "set");
 }
 
 // Room copies ahead of time. The driver compiles a new room copy (the cold fog in it) in the background but finishes
@@ -4239,7 +5488,6 @@ void tick() {
 // per new shader: the next start takes it from the driver's cache). So at the first program use (the title screens)
 // every room program there is gets its copy started, and the copies are finished there, a few each 100 ms, while
 // nothing is played yet.
-bool g_ahead = false;
 void ahead_start() {
     g_ahead = true;
     int n = 0, nf = 0, progs = 0;
@@ -4259,6 +5507,8 @@ void ahead_start() {
         }
     }
     log("rock: %d programs; %d room copies and %d others started ahead", progs, n, nf);
+    frox_build();   // the air's volume too (its programs are small), and the picture's finish
+    post_build();
 }
 void ahead_finish(GLuint now_bound) {
     static ULONGLONG last = 0;
@@ -4281,14 +5531,24 @@ void ahead_finish(GLuint now_bound) {
 
 // ------------------------------------------------------------------------------------------------ hooks
 void RK_API hk_use_program(GLuint p) {
+    CpuSpan span(CP_HOOKS);
     g_game_prog = p;
     g_cur = nullptr;
     tick();
     if (p && rock_mod.on && gl_ready()) {
+        if (g_rebuild.exchange(false)) {
+            CpuSpan c(CP_COMPILE);
+            rebuild_all();
+        }
         fog_tick();
-        if (!g_ahead) ahead_start();
-        ahead_finish(p);
+        {
+            CpuSpan c(CP_COMPILE);
+            if (!g_ahead) ahead_start();
+            ahead_finish(p);
+        }
         Swap& s = g_swaps[p];
+        {
+        CpuSpan compiling(CP_COMPILE);
         LARGE_INTEGER t0, t1, fq;
         if (!s.checked) {
             s.checked = true;
@@ -4299,7 +5559,7 @@ void RK_API hk_use_program(GLuint p) {
             const double ms = 1000.0 * (t1.QuadPart - t0.QuadPart) / fq.QuadPart;
             if (ms > 30.0) log("rock: program %u: starting its copy held the game %.0f ms", p, ms);
         }
-        if (!s.q && !s.pending && !s.fog_tried && g_fog_on) {   // not a room program: a cold-fog copy, if it draws the world
+        if (!s.m.q && !s.pending && !s.fog_tried && g_fog_on) {   // not a room program: a cold-fog copy, if it draws the world
             s.fog_tried = true;
             QueryPerformanceCounter(&t0);
             build_fog_copy(p, s);
@@ -4316,19 +5576,15 @@ void RK_API hk_use_program(GLuint p) {
             const double ms = 1000.0 * (t1.QuadPart - t0.QuadPart) / fq.QuadPart;
             if (ms > 30.0) log("rock: program %u: finishing its copy held the game %.0f ms", p, ms);
         }
-        if (s.q && !s.tess && !g_fog_on) s.sync = true;   // the game's own draws while the fog is off: take its values again
-        if (s.q && (s.tess || g_fog_on)) {
-            level_tick();
-            g.UseProgram(s.q);
-            if (s.sync) {
-                copy_uniforms(p, s);
-                s.sync = false;
+        }   // (compiling)
+        if (s.m.q && !s.tess && !g_fog_on) s.m.sync = true;   // the game's own draws while the fog is off: take its values again
+        if (s.m.q && (s.tess || g_fog_on)) {
+            {
+                CpuSpan lv(CP_LEVEL);
+                level_tick();
             }
-            if (s.tess) {
-                set_params(s);
-                set_grass(s);
-            }
-            set_fog(s);
+            g.UseProgram(s.m.q);
+            prog_ready(p, s.m, s.tess);
             g_cur = &s;
             ++g_stat_binds;
             return;
@@ -4340,23 +5596,32 @@ void RK_API hk_use_program(GLuint p) {
 void RK_API hk_delete_program(GLuint p) {
     auto it = g_swaps.find(p);
     if (it != g_swaps.end()) {
-        if (g_cur == &it->second) g_cur = nullptr;
-        if (it->second.q) g.DeleteProgram(it->second.q);
-        if (it->second.pending) {   // never finished: its shaders and program go
-            for (GLuint& x : it->second.sh)
-                if (x) { g.DetachShader(it->second.pending, x); g.DeleteShader(x); x = 0; }
-            g.DeleteProgram(it->second.pending);
+        Swap& s = it->second;
+        if (g_cur == &s) g_cur = nullptr;
+        if (s.m.q) g.DeleteProgram(s.m.q);
+        if (s.x.q) g.DeleteProgram(s.x.q);
+        for (GLuint& x : s.sh) {   // never finished: its shaders and programs go
+            if (!x) continue;
+            if (s.pending) g.DetachShader(s.pending, x);
+            if (s.pending_x) g.DetachShader(s.pending_x, x);
+            g.DeleteShader(x);
+            x = 0;
         }
+        if (s.pending) g.DeleteProgram(s.pending);
+        if (s.pending_x) g.DeleteProgram(s.pending_x);
         g_swaps.erase(it);
     }
     g.DeleteProgram(p);
 }
 
+// A uniform the game sets on its program: kept there (for when ours is not used), into ours (bound) and the extras
+// program (not bound) too.
 void RK_API hk_uniform4fv(GLint loc, GLsizei n, const GLfloat* v) {
     if (g_cur) {
         g.ProgramUniform4fv(g_game_prog, loc, n, v);
-        int l = mapped(*g_cur, loc);
+        int l = mapped(g_cur->m, loc);
         if (l >= 0) g.Uniform4fv(l, n, v);
+        if (g_cur->x.q && (l = mapped(g_cur->x, loc)) >= 0) g.ProgramUniform4fv(g_cur->x.q, l, n, v);
         return;
     }
     g.Uniform4fv(loc, n, v);
@@ -4365,8 +5630,9 @@ void RK_API hk_uniform4fv(GLint loc, GLsizei n, const GLfloat* v) {
 void RK_API hk_uniform1iv(GLint loc, GLsizei n, const GLint* v) {
     if (g_cur) {
         g.ProgramUniform1iv(g_game_prog, loc, n, v);
-        int l = mapped(*g_cur, loc);
+        int l = mapped(g_cur->m, loc);
         if (l >= 0) g.Uniform1iv(l, n, v);
+        if (g_cur->x.q && (l = mapped(g_cur->x, loc)) >= 0) g.ProgramUniform1iv(g_cur->x.q, l, n, v);
         return;
     }
     g.Uniform1iv(loc, n, v);
@@ -4375,50 +5641,64 @@ void RK_API hk_uniform1iv(GLint loc, GLsizei n, const GLint* v) {
 void RK_API hk_uniform_matrix4fv(GLint loc, GLsizei n, GLboolean tr, const GLfloat* v) {
     if (g_cur) {
         g.ProgramUniformMatrix4fv(g_game_prog, loc, n, tr, v);
-        int l = mapped(*g_cur, loc);
+        int l = mapped(g_cur->m, loc);
         if (l >= 0) g.UniformMatrix4fv(l, n, tr, v);
+        if (g_cur->x.q && (l = mapped(g_cur->x, loc)) >= 0) g.ProgramUniformMatrix4fv(g_cur->x.q, l, n, tr, v);
         return;
     }
     g.UniformMatrix4fv(loc, n, tr, v);
 }
 
-// The crystal pass: the same room draw again with uIce.x 1 (only floors near the eye get through the tessellation
-// control; the geometry shader makes the crystals), their light added (one, one), no depth written, faces not culled
-// (the sprites face the eye either way); the game's state put back after.
-constexpr GLenum GL_CULL_FACE = 0x0B44, GL_DEPTH_WRITEMASK = 0x0B72, GL_BLEND_SRC_ALPHA = 0x80CB,
-                 GL_BLEND_DST_ALPHA = 0x80CA;
-void ice_pass(Swap& s, GLsizei count, GLenum type, const void* idx) {
-    if (s.ice < 0 || !g_fog_on || g.IsEnabled(GL_BLEND)) return;   // (opaque room draws only)
-    float amount, bright;
-    speck_amounts(atmos_of(g_level.number), &amount, &bright);
-    bool breath;
-    {
+// The extras after an opaque room draw, with the extras program (the room's own draw had no geometry shader):
+//   * the grass: the same draw again with uIce.x 2: only faces whose texture can grow blades get through the
+//     tessellation control (as finely as the room's draw, so the blades stand on its surface); the geometry shader
+//     makes only the blades; the game's state as it is;
+//   * the specks: uIce.x 1, only floors near the eye; their light added (one, one), no depth written, faces not culled
+//     (the sprites face the eye either way); the game's state put back after.
+void extras_pass(Swap& s, GLsizei count, GLenum type, const void* idx) {
+    if (!s.x.q || s.x.ice < 0) return;
+    const GlState& t = st();
+    if (t.blend) return;   // (opaque room draws only)
+    const bool grass = g_grass.density > 0.0f && g_level.grass;
+    float amount = 0.0f, bright = 1.0f;
+    bool breath = false;
+    if (g_fog_on) {
+        speck_amounts(atmos_of(g_level.number), &amount, &bright);
         std::lock_guard<std::mutex> lock(g_breath_mx);
         breath = g_breath.on;
     }
-    if (amount <= 0.0f && !breath) return;
-    GLint src = 0, dst = 0, srca = 0, dsta = 0;
-    g.GetIntegerv(GL_BLEND_SRC_RGB, &src);
-    g.GetIntegerv(GL_BLEND_DST_RGB, &dst);
-    g.GetIntegerv(GL_BLEND_SRC_ALPHA, &srca);
-    g.GetIntegerv(GL_BLEND_DST_ALPHA, &dsta);
-    GLboolean depth_write = 1;
-    g.GetBooleanv(GL_DEPTH_WRITEMASK, &depth_write);
-    const GLboolean cull = g.IsEnabled(GL_CULL_FACE);
-    g.Enable(GL_BLEND);
-    g.BlendFunc(1, 1);   // GL_ONE, GL_ONE
-    g.DepthMask(0);
-    if (cull) g.Disable(GL_CULL_FACE);
+    const bool specks = g_fog_on && (amount > 0.0f || breath);
+    if (!grass && !specks) return;
+    g.UseProgram(s.x.q);
+    prog_ready(g_game_prog, s.x, true);
     const float sec = static_cast<float>(fmod(g_air.t, 20000.0));
-    const float on[4] = {1.0f, sec, amount, bright}, off[4] = {0.0f, sec, amount, bright};
-    g.ProgramUniform4fv(s.q, s.ice, 1, on);
-    g.DrawElements(GL_PATCHES, count, type, idx);
-    g.ProgramUniform4fv(s.q, s.ice, 1, off);
-    if (cull) g.Enable(GL_CULL_FACE);
-    g.DepthMask(depth_write);
-    g.BlendFuncSeparate(static_cast<GLenum>(src), static_cast<GLenum>(dst), static_cast<GLenum>(srca),
-                        static_cast<GLenum>(dsta));
-    g.Disable(GL_BLEND);
+    const float off[4] = {0.0f, sec, amount, bright};
+    if (grass) {
+        const float on[4] = {2.0f, sec, amount, bright};
+        g.ProgramUniform4fv(s.x.q, s.x.ice, 1, on);
+        gp_mark(GP_GRASS);
+        g.DrawElements(GL_PATCHES, count, type, idx);
+        gp_done();
+    }
+    if (specks) {
+        const float on[4] = {1.0f, sec, amount, bright};
+        const GLenum src = t.src, dst = t.dst;
+        const bool depth_write = t.depth_write, cull = t.cull;
+        st_enable(GL_BLEND, true);
+        st_blend_func(1, 1);   // GL_ONE, GL_ONE
+        st_depth_mask(false);
+        if (cull) st_enable(GL_CULL_FACE, false);
+        g.ProgramUniform4fv(s.x.q, s.x.ice, 1, on);
+        gp_mark(GP_SPECKS);
+        g.DrawElements(GL_PATCHES, count, type, idx);
+        gp_done();
+        if (cull) st_enable(GL_CULL_FACE, true);
+        st_depth_mask(depth_write);
+        st_blend_func(src, dst);
+        st_enable(GL_BLEND, false);
+    }
+    g.ProgramUniform4fv(s.x.q, s.x.ice, 1, off);
+    g.UseProgram(s.m.q);
     ++g_stat_ice;
 }
 
@@ -4435,7 +5715,7 @@ constexpr GLenum GL_FRAMEBUFFER_ = 0x8D40, GL_READ_FRAMEBUFFER_ = 0x8CA8, GL_DRA
                  GL_DEPTH24_STENCIL8_ = 0x88F0, GL_DEPTH32F_STENCIL8_ = 0x8CAD, GL_DEPTH_COMPONENT24_ = 0x81A6,
                  GL_DEPTH_COMPONENT32F_ = 0x8CAC, GL_DEPTH_COMPONENT16_ = 0x81A5, GL_DEPTH_STENCIL_ = 0x84F9,
                  GL_DEPTH_COMPONENT_ = 0x1902, GL_UNSIGNED_INT_24_8_ = 0x84FA, GL_FLOAT_32_24_8_REV_ = 0x8DAD,
-                 GL_RGBA16F_ = 0x881A, GL_HALF_FLOAT_ = 0x140B, GL_VIEWPORT_ = 0x0BA2, GL_FRAMEBUFFER_COMPLETE_ = 0x8CD5,
+                 GL_RGBA16F_ = 0x881A, GL_HALF_FLOAT_ = 0x140B, GL_FRAMEBUFFER_COMPLETE_ = 0x8CD5,
                  GL_TEXTURE_BINDING_2D_ = 0x8069, GL_TEXTURE_COMPARE_MODE_ = 0x884C, GL_UNSIGNED_INT = 0x1405;
 struct SceneCopy {
     GLuint fbo = 0, col = 0, dep = 0;
@@ -4446,11 +5726,17 @@ struct SceneCopy {
     GLint vp[4] = {};
 };
 SceneCopy g_sc;
+bool copy_frame(SceneCopy& c);
 bool scene_copy() {
     SceneCopy& c = g_sc;
     const double now = fog_seconds();
     if (now - c.t < 0.003 && now >= c.t) return c.ok;   // (this frame's)
     c.t = now;
+    return copy_frame(c);
+}
+// The game's framebuffer as drawn so far (colour and depth, the viewport's rectangle) into c's textures (made or
+// remade at the viewport's size and the game's depth format).
+bool copy_frame(SceneCopy& c) {
     c.ok = false;
     if (!g_ssr_ok || c.broken) return false;
     while (g.GetError()) {}
@@ -4548,14 +5834,12 @@ bool scene_copy() {
 // The water surface's copy: the scene copy on units 6 and 7, blending one / one minus source alpha (the shader's
 // alpha 0 adds light as the game's own does; alpha 1 is the whole water, reflected and refracted), then the game's
 // state back.
-void surface_draw(Swap& s, GLsizei count, GLenum type, const void* idx) {
+void surface_draw(Prog& s, GLsizei count, GLenum type, const void* idx) {
     const bool ok = g_fog.reflect > 0.0f && scene_copy();
-    GLint active = 0, b6 = 0, b7 = 0, src = 0, dst = 0, srca = 0, dsta = 0;
-    const GLboolean blend = g.IsEnabled(GL_BLEND);
-    g.GetIntegerv(GL_BLEND_SRC_RGB, &src);
-    g.GetIntegerv(GL_BLEND_DST_RGB, &dst);
-    g.GetIntegerv(GL_BLEND_SRC_ALPHA, &srca);
-    g.GetIntegerv(GL_BLEND_DST_ALPHA, &dsta);
+    GLint active = 0, b6 = 0, b7 = 0;
+    const GlState& t = st();
+    const bool blend = t.blend;
+    const GLenum src = t.src, dst = t.dst;
     if (ok) {
         g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
         g.ActiveTexture(GL_TEXTURE0 + 6);
@@ -4572,13 +5856,14 @@ void surface_draw(Swap& s, GLsizei count, GLenum type, const void* idx) {
                              static_cast<float>(g_sc.vp[3])};
         if (s.fog[25] >= 0) g.ProgramUniform4fv(s.q, s.fog[25], 1, sv);
     }
-    const float s2[4] = {ok ? 1.0f : 0.0f, g_fog.reflect, g_fog.reflect, 0.0f};
+    // (w: the game writes through sRGB conversion, so the copy holds encoded values: the shader decodes them)
+    const float s2[4] = {ok ? 1.0f : 0.0f, g_fog.reflect, g_fog.reflect, ok && g.IsEnabled(0x8DB9) ? 1.0f : 0.0f};
     if (s.fog[26] >= 0) g.ProgramUniform4fv(s.q, s.fog[26], 1, s2);
-    g.Enable(GL_BLEND);
-    g.BlendFuncSeparate(1, 0x0303, 1, 0x0303);   // one, one minus source alpha
+    st_enable(GL_BLEND, true);
+    st_blend_func(1, 0x0303);   // one, one minus source alpha
     g.DrawElements(GL_TRIANGLES, count, type, idx);
-    g.BlendFuncSeparate(static_cast<GLenum>(src), static_cast<GLenum>(dst), static_cast<GLenum>(srca), static_cast<GLenum>(dsta));
-    if (!blend) g.Disable(GL_BLEND);
+    st_blend_func(src, dst);
+    if (!blend) st_enable(GL_BLEND, false);
     if (ok) {
         g.ActiveTexture(GL_TEXTURE0 + 6);
         g.BindTexture(GL_TEXTURE_2D, static_cast<GLuint>(b6));
@@ -4588,27 +5873,1096 @@ void surface_draw(Swap& s, GLsizei count, GLenum type, const void* idx) {
     }
 }
 
+// ------------------------------------------------------------------------------------------------ the air's volume
+// The froxel volume (kFroxUse / kFroxScatter / kFroxIntegrate): made once a frame, just before the first draw of a
+// program of ours that takes the air (the rooms come first), with that program's camera, main light and shadow map
+// (our copy holds the game's values; the shadow map is bound where its sampler says). Its size per tier; 60 to 12000
+// units from the eye. Our own small framebuffers, programs and an empty vertex array; the game's state put back.
+struct FroxSize { int w, h, d; };
+const FroxSize kFroxSize[Q_TIERS] = {{64, 36, 24}, {96, 54, 32}, {128, 72, 48}, {160, 90, 64}, {192, 108, 80}};
+constexpr float kFroxNear = 60.0f, kFroxFar = 12000.0f;
+constexpr GLenum GL_TEXTURE_3D_BINDING_ = 0x806A, GL_VERTEX_ARRAY_BINDING_ = 0x85B5, GL_SCISSOR_TEST_ = 0x0C11,
+                 GL_MAX_TEXTURE_IMAGE_UNITS_ = 0x8872, GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS_ = 0x8B4D;
+struct Frox {
+    bool tried = false, ok = false;
+    GLuint scatter = 0, integrate = 0;   // the two passes' programs
+    Prog sp;                              // the scatter program's air uniforms (set_fog fills them)
+    GLint s_ip = -1, s_d = -1, s_c = -1, s_view = -1, s_proj = -1, s_shm = -1, s_lpos = -1, s_lcol = -1, s_sh = -1;
+    GLint i_s = -1, i_d = -1;
+    GLuint tex_s = 0, tex_i = 0, fbo_s = 0, fbo_i = 0, vao = 0;
+    int w = 0, h = 0, d = 0;
+    unsigned long long frame = kNever;
+    float shm[16] = {}, lpos[4] = {}, lcol[4] = {};   // the shadow matrix and the main light as last read
+    GLint shadow_unit = -1;
+};
+Frox g_fx;
+float g_cam_proj[16] = {}, g_cam_ip[16] = {};   // the main camera's projection and its inverse, as last read
+unsigned long long g_cam_frame = kNever;        // the frame they are of
+
+// a 4 x 4 matrix (column major, as GL has it) inverted; false if it has none
+bool invert4(const float* m, float* o) {
+    float inv[16];
+    inv[0] = m[5] * m[10] * m[15] - m[5] * m[11] * m[14] - m[9] * m[6] * m[15] + m[9] * m[7] * m[14] + m[13] * m[6] * m[11] - m[13] * m[7] * m[10];
+    inv[4] = -m[4] * m[10] * m[15] + m[4] * m[11] * m[14] + m[8] * m[6] * m[15] - m[8] * m[7] * m[14] - m[12] * m[6] * m[11] + m[12] * m[7] * m[10];
+    inv[8] = m[4] * m[9] * m[15] - m[4] * m[11] * m[13] - m[8] * m[5] * m[15] + m[8] * m[7] * m[13] + m[12] * m[5] * m[11] - m[12] * m[7] * m[9];
+    inv[12] = -m[4] * m[9] * m[14] + m[4] * m[10] * m[13] + m[8] * m[5] * m[14] - m[8] * m[6] * m[13] - m[12] * m[5] * m[10] + m[12] * m[6] * m[9];
+    inv[1] = -m[1] * m[10] * m[15] + m[1] * m[11] * m[14] + m[9] * m[2] * m[15] - m[9] * m[3] * m[14] - m[13] * m[2] * m[11] + m[13] * m[3] * m[10];
+    inv[5] = m[0] * m[10] * m[15] - m[0] * m[11] * m[14] - m[8] * m[2] * m[15] + m[8] * m[3] * m[14] + m[12] * m[2] * m[11] - m[12] * m[3] * m[10];
+    inv[9] = -m[0] * m[9] * m[15] + m[0] * m[11] * m[13] + m[8] * m[1] * m[15] - m[8] * m[3] * m[13] - m[12] * m[1] * m[11] + m[12] * m[3] * m[9];
+    inv[13] = m[0] * m[9] * m[14] - m[0] * m[10] * m[13] - m[8] * m[1] * m[14] + m[8] * m[2] * m[13] + m[12] * m[1] * m[10] - m[12] * m[2] * m[9];
+    inv[2] = m[1] * m[6] * m[15] - m[1] * m[7] * m[14] - m[5] * m[2] * m[15] + m[5] * m[3] * m[14] + m[13] * m[2] * m[7] - m[13] * m[3] * m[6];
+    inv[6] = -m[0] * m[6] * m[15] + m[0] * m[7] * m[14] + m[4] * m[2] * m[15] - m[4] * m[3] * m[14] - m[12] * m[2] * m[7] + m[12] * m[3] * m[6];
+    inv[10] = m[0] * m[5] * m[15] - m[0] * m[7] * m[13] - m[4] * m[1] * m[15] + m[4] * m[3] * m[13] + m[12] * m[1] * m[7] - m[12] * m[3] * m[5];
+    inv[14] = -m[0] * m[5] * m[14] + m[0] * m[6] * m[13] + m[4] * m[1] * m[14] - m[4] * m[2] * m[13] - m[12] * m[1] * m[6] + m[12] * m[2] * m[5];
+    inv[3] = -m[1] * m[6] * m[11] + m[1] * m[7] * m[10] + m[5] * m[2] * m[11] - m[5] * m[3] * m[10] - m[9] * m[2] * m[7] + m[9] * m[3] * m[6];
+    inv[7] = m[0] * m[6] * m[11] - m[0] * m[7] * m[10] - m[4] * m[2] * m[11] + m[4] * m[3] * m[10] + m[8] * m[2] * m[7] - m[8] * m[3] * m[6];
+    inv[11] = -m[0] * m[5] * m[11] + m[0] * m[7] * m[9] + m[4] * m[1] * m[11] - m[4] * m[3] * m[9] - m[8] * m[1] * m[7] + m[8] * m[3] * m[5];
+    inv[15] = m[0] * m[5] * m[10] - m[0] * m[6] * m[9] - m[4] * m[1] * m[10] + m[4] * m[2] * m[9] + m[8] * m[1] * m[6] - m[8] * m[2] * m[5];
+    const float det = m[0] * inv[0] + m[1] * inv[4] + m[2] * inv[8] + m[3] * inv[12];
+    if (fabsf(det) < 1e-30f) return false;
+    for (int i = 0; i < 16; ++i) o[i] = inv[i] / det;
+    return true;
+}
+
+// everything of the volume gone (a new tier or new cuts: it is made again)
+void frox_reset() {
+    Frox& f = g_fx;
+    if (f.scatter) g.DeleteProgram(f.scatter);
+    if (f.integrate) g.DeleteProgram(f.integrate);
+    f.scatter = f.integrate = 0;
+    f.tried = f.ok = false;
+    f.frame = kNever;
+    g_frox_d[3] = 0.0f;
+}
+
+// The programs, textures and framebuffers, at the tier's size. Once (again after frox_reset); false if this GL cannot.
+bool frox_build() {
+    Frox& f = g_fx;
+    if (f.tried) return f.ok;
+    f.tried = true;
+    GLint units = 0, combined = 0;
+    g.GetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS_, &units);
+    g.GetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS_, &combined);
+    if (!g.GenVertexArrays || !g.BindVertexArray || !g.DrawArraysInstanced || !g.FramebufferTexture || !g.Viewport ||
+        !g.GenFramebuffers || !g.BindFramebuffer || !g.CheckFramebufferStatus || units <= kFroxScatterUnit ||
+        combined <= kFroxScatterUnit) {
+        log("rock: the air's volume cannot be made here (texture units %d / %d); no fog", units, combined);
+        return false;
+    }
+    const int tier = tier_now();
+    auto program = [&](const std::string& fs_src, const char* what) -> GLuint {
+        GLuint vs = compile(GL_VERTEX_SHADER, kFroxVs, "air volume vertex shader", 0);
+        GLuint gs = compile(GL_GEOMETRY_SHADER, kFroxGs, "air volume geometry shader", 0);
+        GLuint fs = compile(GL_FRAGMENT_SHADER, fs_src, what, 0);
+        if (!vs || !gs || !fs) return 0;
+        GLuint q = g.CreateProgram();
+        g.AttachShader(q, vs);
+        g.AttachShader(q, gs);
+        g.AttachShader(q, fs);
+        g.LinkProgram(q);
+        GLint ok = 0;
+        g.GetProgramiv(q, GL_LINK_STATUS, &ok);
+        if (!ok) {
+            char msg[2048] = {};
+            g.GetProgramInfoLog(q, sizeof msg - 1, nullptr, msg);
+            if (!msg[0]) for (GLuint x : {vs, gs, fs}) { g.GetShaderInfoLog(x, sizeof msg - 1, nullptr, msg); if (msg[0]) break; }
+            log("rock: the air volume's %s does not link: %s", what, msg);
+        }
+        for (GLuint x : {vs, gs, fs}) { g.DetachShader(q, x); g.DeleteShader(x); }
+        if (!ok) { g.DeleteProgram(q); return 0; }
+        return q;
+    };
+    f.scatter = program("#version 400 core\n" + rk_defs(tier) + kShadowDecl +
+                        "uniform vec4 uViewMatrix[4];\nuniform mat4 uProjMatrix;\n" + kFog + kFroxScatter, "pass 1 (the cells)");
+    f.integrate = program(kFroxIntegrate, "pass 2 (from the eye)");
+    if (!f.scatter || !f.integrate) return false;
+    fog_locations(f.scatter, f.sp);
+    f.s_ip = g.GetUniformLocation(f.scatter, "uFroxIP");
+    f.s_d = g.GetUniformLocation(f.scatter, "uFroxD");
+    f.s_c = g.GetUniformLocation(f.scatter, "uFroxC");
+    f.s_view = g.GetUniformLocation(f.scatter, "uViewMatrix");
+    f.s_proj = g.GetUniformLocation(f.scatter, "uProjMatrix");
+    f.s_shm = g.GetUniformLocation(f.scatter, "uShadowMatrix");
+    f.s_lpos = g.GetUniformLocation(f.scatter, "uLightPos");
+    f.s_lcol = g.GetUniformLocation(f.scatter, "uLightCol");
+    f.s_sh = g.GetUniformLocation(f.scatter, "sShadow");
+    f.i_s = g.GetUniformLocation(f.integrate, "uFroxS");
+    f.i_d = g.GetUniformLocation(f.integrate, "uFroxD");
+    const FroxSize sz = kFroxSize[tier];
+    if (sz.w != f.w || sz.h != f.h || sz.d != f.d || !f.tex_s) {
+        GLint active = 0, bound = 0, unpack = 0;
+        g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+        g.GetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
+        if (unpack) g.BindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        g.ActiveTexture(GL_TEXTURE0 + kFroxScatterUnit);
+        g.GetIntegerv(GL_TEXTURE_3D_BINDING_, &bound);
+        for (GLuint* t : {&f.tex_s, &f.tex_i}) {
+            if (!*t) g.GenTextures(1, t);
+            g.BindTexture(GL_TEXTURE_3D, *t);
+            g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_RGBA16F_), sz.w, sz.h, sz.d, 0, GL_RGBA, GL_HALF_FLOAT_, nullptr);
+            const GLint filt = t == &f.tex_i ? static_cast<GLint>(GL_LINEAR) : static_cast<GLint>(GL_NEAREST);
+            g.TexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, filt);
+            g.TexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, filt);
+            g.TexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+            g.TexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+            g.TexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+        }
+        g.BindTexture(GL_TEXTURE_3D, static_cast<GLuint>(bound));
+        if (unpack) g.BindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(unpack));
+        g.ActiveTexture(static_cast<GLenum>(active));
+        GLint drawfb = 0;
+        g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &drawfb);
+        bool complete = true;
+        for (int i = 0; i < 2; ++i) {
+            GLuint& fb = i ? f.fbo_i : f.fbo_s;
+            if (!fb) g.GenFramebuffers(1, &fb);
+            g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, fb);
+            g.FramebufferTexture(GL_DRAW_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_, i ? f.tex_i : f.tex_s, 0);   // (all slices)
+            g.DrawBuffer(GL_COLOR_ATTACHMENT0_);
+            complete = complete && g.CheckFramebufferStatus(GL_DRAW_FRAMEBUFFER_) == GL_FRAMEBUFFER_COMPLETE_;
+        }
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
+        if (!complete) {
+            log("rock: the air's volume: its framebuffers are not complete; no fog");
+            return false;
+        }
+        f.w = sz.w;
+        f.h = sz.h;
+        f.d = sz.d;
+    }
+    if (!f.vao) g.GenVertexArrays(1, &f.vao);
+    f.ok = true;
+    log("rock: the air's volume: %d x %d x %d cells, %.0f to %.0f units from the eye", f.w, f.h, f.d, kFroxNear, kFroxFar);
+    return true;
+}
+
+// Once a frame, before the first draw of `cur` (a program of ours that takes the air).
+void froxel_pass(Prog& cur) {
+    Frox& f = g_fx;
+    const unsigned long long frame = frame_id();
+    if (f.frame == frame) return;
+    f.frame = frame;
+    if ((g_cut & 16) || !frox_build() || cur.cam[0] < 0 || cur.cam[4] < 0) {
+        g_frox_d[3] = 0.0f;
+        return;
+    }
+    // the camera from the program about to draw; the main light and the shadow map where it has them (or as last read)
+    float view[16], proj[16], ip[16];
+    for (int i = 0; i < 4; ++i) g.GetUniformfv(cur.q, cur.cam[i], view + i * 4);
+    g.GetUniformfv(cur.q, cur.cam[4], proj);
+    if (!invert4(proj, ip)) { g_frox_d[3] = 0.0f; return; }
+    memcpy(g_cam_proj, proj, sizeof proj);   // (the picture's finish takes them too)
+    memcpy(g_cam_ip, ip, sizeof ip);
+    g_cam_frame = frame;
+    const bool shadow = cur.cam[5] >= 0 && cur.cam[6] >= 0 && cur.cam[7] >= 0 && cur.cam[8] >= 0;
+    if (shadow) {
+        g.GetUniformfv(cur.q, cur.cam[5], f.shm);
+        g.GetUniformfv(cur.q, cur.cam[6], f.lpos);
+        g.GetUniformfv(cur.q, cur.cam[7], f.lcol);
+        g.GetUniformiv(cur.q, cur.cam[8], &f.shadow_unit);
+    }
+    gp_mark(GP_FROX);
+    GLint drawfb = 0, vao = 0, active = 0, vp[4] = {};
+    g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &drawfb);
+    g.GetIntegerv(GL_VERTEX_ARRAY_BINDING_, &vao);
+    g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    g.GetIntegerv(GL_VIEWPORT_, vp);
+    const GLboolean scissor = g.IsEnabled(GL_SCISSOR_TEST_);
+    const GlState& t = st();
+    const bool blend = t.blend, cull = t.cull;
+    if (blend) st_enable(GL_BLEND, false);
+    if (cull) st_enable(GL_CULL_FACE, false);
+    if (scissor) g.Disable(GL_SCISSOR_TEST_);
+    g.BindVertexArray(f.vao);
+    // pass 1: the cells
+    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, f.fbo_s);
+    g.Viewport(0, 0, f.w, f.h);
+    g.UseProgram(f.scatter);
+    set_fog(f.sp);
+    if (!shadow && f.shadow_unit < 0 && f.sp.fog[9] >= 0) {   // (no shadow map known yet: no shafts)
+        const float none[4] = {0, 0, 0, 0};
+        g.ProgramUniform4fv(f.scatter, f.sp.fog[9], 1, none);
+    }
+    const float D[4] = {kFroxNear, logf(kFroxFar / kFroxNear), static_cast<float>(f.d), 1.0f};
+    const float C[4] = {static_cast<float>(f.w), static_cast<float>(f.h), 0.0f, 0.0f};
+    g.ProgramUniformMatrix4fv(f.scatter, f.s_ip, 1, 0, ip);
+    g.ProgramUniform4fv(f.scatter, f.s_d, 1, D);
+    g.ProgramUniform4fv(f.scatter, f.s_c, 1, C);
+    g.ProgramUniform4fv(f.scatter, f.s_view, 4, view);
+    g.ProgramUniformMatrix4fv(f.scatter, f.s_proj, 1, 0, proj);
+    g.ProgramUniformMatrix4fv(f.scatter, f.s_shm, 1, 0, f.shm);
+    g.ProgramUniform4fv(f.scatter, f.s_lpos, 1, f.lpos);
+    g.ProgramUniform4fv(f.scatter, f.s_lcol, 1, f.lcol);
+    if (f.shadow_unit >= 0) g.ProgramUniform1iv(f.scatter, f.s_sh, 1, &f.shadow_unit);
+    g.DrawArraysInstanced(GL_TRIANGLES, 0, 3, f.d);
+    // pass 2: from the eye
+    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, f.fbo_i);
+    g.ActiveTexture(GL_TEXTURE0 + kFroxScatterUnit);
+    g.BindTexture(GL_TEXTURE_3D, f.tex_s);
+    g.UseProgram(f.integrate);
+    const GLint su = kFroxScatterUnit;
+    g.ProgramUniform1iv(f.integrate, f.i_s, 1, &su);
+    g.ProgramUniform4fv(f.integrate, f.i_d, 1, D);
+    g.DrawArraysInstanced(GL_TRIANGLES, 0, 3, f.d);
+    // the result where the drawing shaders take it; the game's state back
+    g.ActiveTexture(GL_TEXTURE0 + kFroxUnit);
+    g.BindTexture(GL_TEXTURE_3D, f.tex_i);
+    g.ActiveTexture(static_cast<GLenum>(active));
+    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
+    g.Viewport(vp[0], vp[1], vp[2], vp[3]);
+    g.BindVertexArray(static_cast<GLuint>(vao));
+    g.UseProgram(cur.q);
+    if (scissor) g.Enable(GL_SCISSOR_TEST_);
+    if (cull) st_enable(GL_CULL_FACE, true);
+    if (blend) st_enable(GL_BLEND, true);
+    gp_done();
+    for (int i = 0; i < 4; ++i) g_frox_o[i] = static_cast<float>(vp[i]);
+    memcpy(g_frox_d, D, sizeof D);
+}
+
+// ------------------------------------------------------------------------------------------------ the picture's finish
+// kPostVs ... kPostFinal, once a frame in a level: just before the first blended draw of a program of the game's own
+// after the world (that is the HUD: the world's own blended effects are our air copies), or at the end of the frame.
+// Ambient occlusion from Medium up (8 / 12 / 16 samples), bloom from Low up (3 / 5 levels); the grading, vignette,
+// sharpening and grain on every tier. The frame is copied (colour, depth) first; the passes read the copy.
+struct PostLook { float aa = 1.0f, ao = 1.0f, bloom = 1.0f, grade = 1.0f, vignette = 1.0f, sharpen = 1.0f, grain = 0.5f; };
+PostLook g_post;
+constexpr int kPostUnit = 18;   // 18 colour, 19 depth, 20 occlusion, 21 bloom (ours from 6 up; the game uses the first)
+constexpr GLenum GL_DEPTH_TEST_ = 0x0B71, GL_STENCIL_TEST_ = 0x0B90, GL_CURRENT_PROGRAM_ = 0x8B8D,
+                 GL_FRAMEBUFFER_SRGB_ = 0x8DB9;
+struct Post {
+    bool tried = false, ok = false;
+    GLuint p_ao = 0, p_blur = 0, p_bright = 0, p_down = 0, p_up = 0, p_fix = 0, p_aa = 0, p_final = 0, p_hud = 0, vao = 0;
+    SceneCopy frame;                     // the picture as the world left it
+    GLuint ao[2] = {}, ao_fb[2] = {};    // half size: the occlusion, then smoothed
+    GLuint bl[5] = {}, bl_fb[5] = {};    // the bloom's chain: 1/2, 1/4 ...
+    int bw[5] = {}, bh[5] = {};
+    GLuint fix = 0, fix_fb = 0;          // the picture with its pinholes filled
+    GLuint aa = 0, aa_fb = 0;            // and with its edges smoothed
+    int w = 0, h = 0;
+    unsigned long long done = kNever, world = kNever;   // the frame it was drawn in; the last frame with world draws
+    GLint ao_dep = -1, ao_p = -1, ao_ip = -1, ao_ao = -1, ao_res = -1;
+    GLint bu_ao = -1, bu_dep = -1, bu_ip = -1, bu_res = -1;
+    GLint br_col = -1, br_bloom = -1, dn_src = -1, dn_res = -1, up_src = -1, up_res = -1;
+    GLint fx_col = -1, fx_dep = -1, fx_ip = -1, fx_res = -1, aa_col = -1, aa_res = -1, aa_aa = -1;
+    GLint fi_col = -1, fi_ao = -1, fi_bloom = -1, fi_post = -1, fi_post2 = -1, fi_ts = -1, fi_th = -1, fi_res = -1;
+    GLint hu_tex = -1, hu_res = -1;
+};
+Post g_pp;
+
+void post_reset() {
+    Post& p = g_pp;
+    for (GLuint* q : {&p.p_ao, &p.p_blur, &p.p_bright, &p.p_down, &p.p_up, &p.p_fix, &p.p_aa, &p.p_final, &p.p_hud})
+        if (*q) { g.DeleteProgram(*q); *q = 0; }
+    p.tried = p.ok = false;
+}
+
+bool post_build() {
+    Post& p = g_pp;
+    if (p.tried) return p.ok;
+    p.tried = true;
+    GLint units = 0, combined = 0;
+    g.GetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS_, &units);
+    g.GetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS_, &combined);
+    if (!g_ssr_ok || !g.GenVertexArrays || !g.DrawArraysInstanced || !g.Viewport || units < kPostUnit + 4 ||
+        combined < kPostUnit + 4) {
+        log("rock: the picture's finish cannot be made here (texture units %d / %d)", units, combined);
+        return false;
+    }
+    auto program = [&](const char* fs_src, const char* what) -> GLuint {
+        GLuint vs = compile(GL_VERTEX_SHADER, kPostVs, "finish vertex shader", 0);
+        GLuint fs = compile(GL_FRAGMENT_SHADER, fs_src, what, 0);
+        if (!vs || !fs) return 0;
+        GLuint q = g.CreateProgram();
+        g.AttachShader(q, vs);
+        g.AttachShader(q, fs);
+        g.LinkProgram(q);
+        GLint ok = 0;
+        g.GetProgramiv(q, GL_LINK_STATUS, &ok);
+        if (!ok) {
+            char msg[2048] = {};
+            g.GetProgramInfoLog(q, sizeof msg - 1, nullptr, msg);
+            if (!msg[0]) for (GLuint x : {vs, fs}) { g.GetShaderInfoLog(x, sizeof msg - 1, nullptr, msg); if (msg[0]) break; }
+            log("rock: the picture's finish: %s does not link: %s", what, msg);
+        }
+        for (GLuint x : {vs, fs}) { g.DetachShader(q, x); g.DeleteShader(x); }
+        if (!ok) { g.DeleteProgram(q); return 0; }
+        return q;
+    };
+    p.p_ao = program(kPostAo, "the occlusion");
+    p.p_blur = program(kPostBlur, "its smoothing");
+    p.p_bright = program(kPostBright, "the bloom's bright parts");
+    p.p_down = program(kPostDown, "the bloom going down");
+    p.p_up = program(kPostUp, "the bloom going up");
+    p.p_fix = program(kPostFix, "the pinholes' filling");
+    p.p_aa = program(kPostAa, "the anti-aliasing");
+    p.p_final = program(kPostFinal, "the finish");
+    p.p_hud = program(kPostHud, "the frame-rate readout");
+    if (!p.p_ao || !p.p_blur || !p.p_bright || !p.p_down || !p.p_up || !p.p_fix || !p.p_aa || !p.p_final || !p.p_hud)
+        return false;
+    auto loc = [](GLuint q, const char* n) { return g.GetUniformLocation(q, n); };
+    p.ao_dep = loc(p.p_ao, "uDep"); p.ao_p = loc(p.p_ao, "uP"); p.ao_ip = loc(p.p_ao, "uIP");
+    p.ao_ao = loc(p.p_ao, "uAo"); p.ao_res = loc(p.p_ao, "uRes");
+    p.bu_ao = loc(p.p_blur, "uAoTex"); p.bu_dep = loc(p.p_blur, "uDep"); p.bu_ip = loc(p.p_blur, "uIP");
+    p.bu_res = loc(p.p_blur, "uRes");
+    p.br_col = loc(p.p_bright, "uCol"); p.br_bloom = loc(p.p_bright, "uBloom");
+    p.dn_src = loc(p.p_down, "uSrc"); p.dn_res = loc(p.p_down, "uRes");
+    p.up_src = loc(p.p_up, "uSrc"); p.up_res = loc(p.p_up, "uRes");
+    p.fx_col = loc(p.p_fix, "uCol"); p.fx_dep = loc(p.p_fix, "uDep"); p.fx_ip = loc(p.p_fix, "uIP");
+    p.fx_res = loc(p.p_fix, "uRes");
+    p.aa_col = loc(p.p_aa, "uCol"); p.aa_res = loc(p.p_aa, "uRes"); p.aa_aa = loc(p.p_aa, "uAa");
+    p.fi_col = loc(p.p_final, "uCol"); p.fi_ao = loc(p.p_final, "uAoTex"); p.fi_bloom = loc(p.p_final, "uBloomTex");
+    p.fi_post = loc(p.p_final, "uPost"); p.fi_post2 = loc(p.p_final, "uPost2"); p.fi_ts = loc(p.p_final, "uTintS");
+    p.fi_th = loc(p.p_final, "uTintH"); p.fi_res = loc(p.p_final, "uRes");
+    p.hu_tex = loc(p.p_hud, "uTex"); p.hu_res = loc(p.p_hud, "uRes");
+    if (!p.vao) g.GenVertexArrays(1, &p.vao);
+    p.ok = true;
+    log("rock: the picture's finish is ready (anti-aliasing, occlusion, bloom, sharpening, grading, vignette, grain)");
+    return true;
+}
+
+// its textures and framebuffers at the frame's size (w x h)
+void post_targets(int w, int h) {
+    Post& p = g_pp;
+    if (p.w == w && p.h == h && p.ao[0] && p.aa && p.fix) return;
+    GLint active = 0, bound = 0, unpack = 0, drawfb = 0;
+    g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    g.GetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
+    g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &drawfb);
+    if (unpack) g.BindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    g.ActiveTexture(GL_TEXTURE0 + kPostUnit + 2);
+    g.GetIntegerv(GL_TEXTURE_BINDING_2D_, &bound);
+    auto make = [&](GLuint& tex, GLuint& fb, int tw, int th, GLint fmt, GLenum layout, GLenum type) {
+        if (!tex) g.GenTextures(1, &tex);
+        g.BindTexture(GL_TEXTURE_2D, tex);
+        g.TexImage2D(GL_TEXTURE_2D, 0, fmt, tw, th, 0, layout, type, nullptr);
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(GL_LINEAR));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(GL_LINEAR));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+        if (!fb) g.GenFramebuffers(1, &fb);
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, fb);
+        g.FramebufferTexture2D(GL_DRAW_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_, GL_TEXTURE_2D, tex, 0);
+        g.DrawBuffer(GL_COLOR_ATTACHMENT0_);
+    };
+    const int hw = w / 2 > 1 ? w / 2 : 1, hh = h / 2 > 1 ? h / 2 : 1;
+    for (int i = 0; i < 2; ++i) make(p.ao[i], p.ao_fb[i], hw, hh, static_cast<GLint>(GL_R8), GL_RED, GL_UNSIGNED_BYTE);
+    for (int i = 0; i < 5; ++i) {
+        p.bw[i] = w >> (i + 1) > 1 ? w >> (i + 1) : 1;
+        p.bh[i] = h >> (i + 1) > 1 ? h >> (i + 1) : 1;
+        make(p.bl[i], p.bl_fb[i], p.bw[i], p.bh[i], static_cast<GLint>(GL_RGBA16F_), GL_RGBA, GL_HALF_FLOAT_);
+    }
+    make(p.fix, p.fix_fb, w, h, static_cast<GLint>(GL_RGBA8), GL_RGBA, GL_UNSIGNED_BYTE);
+    make(p.aa, p.aa_fb, w, h, static_cast<GLint>(GL_RGBA8), GL_RGBA, GL_UNSIGNED_BYTE);
+    g.BindTexture(GL_TEXTURE_2D, static_cast<GLuint>(bound));
+    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
+    if (unpack) g.BindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(unpack));
+    g.ActiveTexture(static_cast<GLenum>(active));
+    p.w = w;
+    p.h = h;
+}
+
+// a level's grading colours: the shadows toward its air, the highlights toward its light (each at brightness 1)
+void post_tints(float* ts, float* th) {
+    const Atmos* at = atmos_of(g_level.number);
+    const float a[3] = {at ? at->rgb[0] : 1.0f, at ? at->rgb[1] : 1.0f, at ? at->rgb[2] : 1.0f};
+    const float l[3] = {at ? at->shaft_rgb[0] : 1.0f, at ? at->shaft_rgb[1] : 1.0f, at ? at->shaft_rgb[2] : 1.0f};
+    const float la = 0.2126f * a[0] + 0.7152f * a[1] + 0.0722f * a[2], ll = 0.2126f * l[0] + 0.7152f * l[1] + 0.0722f * l[2];
+    for (int i = 0; i < 3; ++i) {
+        ts[i] = a[i] / (la > 0.05f ? la : 0.05f);
+        th[i] = l[i] / (ll > 0.05f ? ll : 0.05f);
+    }
+    ts[3] = th[3] = 0.0f;
+}
+
+void post_pass() {
+    Post& p = g_pp;
+    const unsigned long long frame = frame_id();
+    if (p.done == frame) return;
+    p.done = frame;
+    if (!post_build() || g_cam_frame != frame) return;
+    gp_mark(GP_POST);
+    const GLint drawfb_was = [] { GLint f = 0; g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &f); return f; }();
+    if (!copy_frame(p.frame)) { gp_done(); return; }
+    const int W = p.frame.w, H = p.frame.h;
+    post_targets(W, H);
+    GLint vao = 0, active = 0, prog = 0;
+    g.GetIntegerv(GL_VERTEX_ARRAY_BINDING_, &vao);
+    g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    g.GetIntegerv(GL_CURRENT_PROGRAM_, &prog);
+    const GLboolean depth_test = g.IsEnabled(GL_DEPTH_TEST_), stencil = g.IsEnabled(GL_STENCIL_TEST_),
+                    scissor = g.IsEnabled(GL_SCISSOR_TEST_);
+    const GlState& t = st();
+    const bool blend = t.blend, cull = t.cull, depth_write = t.depth_write;
+    const GLenum src = t.src, dst = t.dst;
+    if (depth_test) g.Disable(GL_DEPTH_TEST_);
+    if (stencil) g.Disable(GL_STENCIL_TEST_);
+    if (scissor) g.Disable(GL_SCISSOR_TEST_);
+    if (blend) st_enable(GL_BLEND, false);
+    if (cull) st_enable(GL_CULL_FACE, false);
+    if (depth_write) st_depth_mask(false);
+    g.BindVertexArray(p.vao);
+    auto bind = [](int unit, GLuint tex) { g.ActiveTexture(GL_TEXTURE0 + unit); g.BindTexture(GL_TEXTURE_2D, tex); };
+    auto draw = [] { g.DrawArraysInstanced(GL_TRIANGLES, 0, 3, 1); };
+    bind(kPostUnit, p.frame.col);
+    bind(kPostUnit + 1, p.frame.dep);
+    const GLint uc = kPostUnit, ud = kPostUnit + 1, ua = kPostUnit + 2, ub = kPostUnit + 3;
+    const int tier = tier_now();
+    const float px[4] = {1.0f / W, 1.0f / H, 2.0f / W, 2.0f / H};
+    // the occlusion
+    const bool ao = tier >= Q_MEDIUM && g_post.ao > 0.0f && !(g_cut & 4096);
+    if (ao) {
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.ao_fb[0]);
+        g.Viewport(0, 0, W / 2 > 1 ? W / 2 : 1, H / 2 > 1 ? H / 2 : 1);
+        g.UseProgram(p.p_ao);
+        const float aov[4] = {220.0f, tier >= Q_ULTRA ? 16.0f : tier >= Q_HIGH ? 12.0f : 8.0f, 7000.0f, 0.0f};
+        g.ProgramUniform1iv(p.p_ao, p.ao_dep, 1, &ud);
+        g.ProgramUniformMatrix4fv(p.p_ao, p.ao_p, 1, 0, g_cam_proj);
+        g.ProgramUniformMatrix4fv(p.p_ao, p.ao_ip, 1, 0, g_cam_ip);
+        g.ProgramUniform4fv(p.p_ao, p.ao_ao, 1, aov);
+        g.ProgramUniform4fv(p.p_ao, p.ao_res, 1, px);
+        draw();
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.ao_fb[1]);
+        bind(kPostUnit + 2, p.ao[0]);
+        g.UseProgram(p.p_blur);
+        g.ProgramUniform1iv(p.p_blur, p.bu_ao, 1, &ua);
+        g.ProgramUniform1iv(p.p_blur, p.bu_dep, 1, &ud);
+        g.ProgramUniformMatrix4fv(p.p_blur, p.bu_ip, 1, 0, g_cam_ip);
+        g.ProgramUniform4fv(p.p_blur, p.bu_res, 1, px);
+        draw();
+    }
+    // the bloom
+    const int levels = g_post.bloom <= 0.0f || (g_cut & 2048) ? 0 : tier == Q_LOWEST ? 0 : tier == Q_LOW ? 3 : 5;
+    if (levels) {
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.bl_fb[0]);
+        g.Viewport(0, 0, p.bw[0], p.bh[0]);
+        g.UseProgram(p.p_bright);
+        const float bv[4] = {0.9f, 0.08f, 0.0f, 0.0f};   // (only what is near white: the snow lit full on, lights)
+        g.ProgramUniform1iv(p.p_bright, p.br_col, 1, &uc);
+        g.ProgramUniform4fv(p.p_bright, p.br_bloom, 1, bv);
+        draw();
+        g.UseProgram(p.p_down);
+        g.ProgramUniform1iv(p.p_down, p.dn_src, 1, &ub);
+        for (int i = 1; i < levels; ++i) {
+            g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.bl_fb[i]);
+            g.Viewport(0, 0, p.bw[i], p.bh[i]);
+            bind(kPostUnit + 3, p.bl[i - 1]);
+            const float r[4] = {1.0f / p.bw[i - 1], 1.0f / p.bh[i - 1], 0.0f, 0.0f};
+            g.ProgramUniform4fv(p.p_down, p.dn_res, 1, r);
+            draw();
+        }
+        g.UseProgram(p.p_up);
+        g.ProgramUniform1iv(p.p_up, p.up_src, 1, &ub);
+        st_enable(GL_BLEND, true);
+        st_blend_func(1, 1);
+        for (int i = levels - 2; i >= 0; --i) {
+            g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.bl_fb[i]);
+            g.Viewport(0, 0, p.bw[i], p.bh[i]);
+            bind(kPostUnit + 3, p.bl[i + 1]);
+            const float r[4] = {1.0f / p.bw[i + 1], 1.0f / p.bh[i + 1], 1.0f, 0.0f};
+            g.ProgramUniform4fv(p.p_up, p.up_res, 1, r);
+            draw();
+        }
+        st_enable(GL_BLEND, false);
+    }
+    // the pinholes filled (the finish reads this picture from here on)
+    if (!(g_cut & 32768)) {
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.fix_fb);
+        g.Viewport(0, 0, W, H);
+        g.UseProgram(p.p_fix);
+        g.ProgramUniform1iv(p.p_fix, p.fx_col, 1, &uc);
+        g.ProgramUniform1iv(p.p_fix, p.fx_dep, 1, &ud);
+        g.ProgramUniformMatrix4fv(p.p_fix, p.fx_ip, 1, 0, g_cam_ip);
+        g.ProgramUniform4fv(p.p_fix, p.fx_res, 1, px);
+        draw();
+        bind(kPostUnit, p.fix);
+    }
+    // the anti-aliasing: the picture with its edges smoothed, which the finish then reads (before it sharpens)
+    const bool aa = g_post.aa > 0.0f && !(g_cut & 16384);
+    if (aa) {
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.aa_fb);
+        g.Viewport(0, 0, W, H);
+        g.UseProgram(p.p_aa);
+        const float av[4] = {0.0312f, 0.125f, (g_post.aa < 2.0f ? g_post.aa : 2.0f) * 0.375f, 0.0f};
+        g.ProgramUniform1iv(p.p_aa, p.aa_col, 1, &uc);
+        g.ProgramUniform4fv(p.p_aa, p.aa_res, 1, px);
+        g.ProgramUniform4fv(p.p_aa, p.aa_aa, 1, av);
+        draw();
+        bind(kPostUnit, p.aa);
+    }
+    // the finish into the game's framebuffer (it draws with sRGB writes on, but the copy already holds the stored,
+    // encoded values: written through the conversion they were encoded twice and the picture went pale)
+    const GLboolean srgb = g.IsEnabled(GL_FRAMEBUFFER_SRGB_);
+    if (srgb) g.Disable(GL_FRAMEBUFFER_SRGB_);
+    static bool told = false;
+    if (!told) {
+        told = true;
+        log("rock: the picture's finish: %d x %d, the game writes %s", W, H, srgb ? "through sRGB conversion" : "plainly");
+    }
+    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb_was));
+    g.Viewport(p.frame.vp[0], p.frame.vp[1], p.frame.vp[2], p.frame.vp[3]);
+    bind(kPostUnit + 2, ao ? p.ao[1] : p.frame.col);
+    bind(kPostUnit + 3, p.bl[0]);
+    g.UseProgram(p.p_final);
+    float ts[4], th[4];
+    post_tints(ts, th);
+    const bool plain = (g_cut & 8192) != 0;
+    const float pv[4] = {ao ? 0.75f * g_post.ao : 0.0f, levels ? 0.2f * g_post.bloom : 0.0f, plain ? 0.0f : g_post.grade,
+                         plain ? 0.0f : g_post.vignette};
+    const float pv2[4] = {plain ? 0.0f : g_post.sharpen, plain ? 0.0f : g_post.grain,
+                          static_cast<float>(fmod(g_air.t, 1000.0)), static_cast<float>(W) / static_cast<float>(H > 0 ? H : 1)};
+    g.ProgramUniform1iv(p.p_final, p.fi_col, 1, &uc);
+    g.ProgramUniform1iv(p.p_final, p.fi_ao, 1, &ua);
+    g.ProgramUniform1iv(p.p_final, p.fi_bloom, 1, &ub);
+    g.ProgramUniform4fv(p.p_final, p.fi_post, 1, pv);
+    g.ProgramUniform4fv(p.p_final, p.fi_post2, 1, pv2);
+    g.ProgramUniform4fv(p.p_final, p.fi_ts, 1, ts);
+    g.ProgramUniform4fv(p.p_final, p.fi_th, 1, th);
+    g.ProgramUniform4fv(p.p_final, p.fi_res, 1, px);
+    draw();
+    // the game's state back
+    if (srgb) g.Enable(GL_FRAMEBUFFER_SRGB_);
+    g.ActiveTexture(static_cast<GLenum>(active));
+    g.BindVertexArray(static_cast<GLuint>(vao));
+    g.UseProgram(static_cast<GLuint>(prog));
+    if (depth_write) st_depth_mask(true);
+    if (cull) st_enable(GL_CULL_FACE, true);
+    if (blend) { st_enable(GL_BLEND, true); st_blend_func(src, dst); }
+    else st_blend_func(src, dst);
+    if (scissor) g.Enable(GL_SCISSOR_TEST_);
+    if (stencil) g.Enable(GL_STENCIL_TEST_);
+    if (depth_test) g.Enable(GL_DEPTH_TEST_);
+    gp_done();
+}
+
+// The measuring mode's trace: [rock] debug_trace=n (read every 2 s) logs every draw of the next whole frame: which
+// program (ours or the game's), how, where (framebuffer, viewport), blending and depth writes.
+int g_trace_want = 0, g_trace_done = 0, g_trace_lines = 0;
+bool g_tracing = false;
+void trace_draw(GLenum mode, GLsizei count) {
+    if (!g_tracing || g_trace_lines >= 400) return;
+    ++g_trace_lines;
+    GLint fb = 0, vp[4] = {};
+    g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &fb);
+    g.GetIntegerv(GL_VIEWPORT_, vp);
+    const char* kind = !g_cur ? "game" : g_cur->surface ? "water surface" : g_cur->tess ? "rock room" : "air copy";
+    const GlState& t = st();
+    log("rock: trace: program %u (%s) mode %u count %d; framebuffer %d, viewport %d,%d %dx%d, blend %s %X/%X, depth "
+        "writes %s", g_game_prog, kind, mode, count, fb, vp[0], vp[1], vp[2], vp[3], t.blend ? "on" : "off", t.src, t.dst,
+        t.depth_write ? "on" : "off");
+}
+
+// The game's blob shadow under a body (a flat patch on the floor, multiplied in): over a snow or sand layer the floor
+// is under the layer, so it showed only where the layer was pressed down nearly to it, cut to the shape of that (a
+// light / dark rectangle between Lara's feet). There the game's soft contact shade on the layer does its work.
+unsigned long long g_layer_frame = kNever;   // the frame a room copy with the layer drew in
+bool blob_under_layer() {
+    const GlState& t = st();
+    if (!t.blend || t.src != GL_DST_COLOR_ || t.dst != 0 || g_layer_frame != frame_id()) return false;
+    static GLuint prog = 0;
+    static GLint lm[3], lv[3];
+    if (prog != g_game_prog) {
+        prog = g_game_prog;
+        static const char* const kM[3] = {"uModelMatrix[0]", "uModelMatrix[1]", "uModelMatrix[2]"};
+        static const char* const kV[3] = {"uViewMatrix[0]", "uViewMatrix[1]", "uViewMatrix[2]"};
+        for (int i = 0; i < 3; ++i) {
+            lm[i] = g.GetUniformLocation(prog, kM[i]);
+            lv[i] = g.GetUniformLocation(prog, kV[i]);
+        }
+    }
+    float p[3];
+    for (int i = 0; i < 3; ++i) {   // its middle: the model's offset from the eye, and the eye (the view's w column)
+        float m[4], v[4];
+        if (lm[i] < 0 || lv[i] < 0) return false;
+        g.GetUniformfv(prog, lm[i], m);
+        g.GetUniformfv(prog, lv[i], v);
+        p[i] = m[3] + v[3];
+    }
+    return ground_kind(static_cast<int>(lroundf(p[0])), static_cast<int>(lroundf(p[1])), static_cast<int>(lroundf(p[2]))) != 0;
+}
+
 void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx) {
-    if (g_cur) fog_blend(*g_cur);
+    CpuSpan span(CP_HOOKS);
+    trace_draw(mode, count);
+    if (blob_under_layer()) return;
+    if (g_fog_on && !(g_cut & 1024)) {   // the picture's finish: after the world, before the game's HUD
+        const unsigned long long frame = frame_id();
+        if (g_cur) g_pp.world = frame;
+        else if (g_pp.world == frame && g_pp.done != frame && st().blend) post_pass();
+    }
+    if (g_cur && g_fog_on && g_cur->m.fog[27] >= 0) froxel_pass(g_cur->m);   // (once a frame, before the first)
+    if (g_cur) fog_blend(g_cur->m);
     if (g_cur && g_cur->surface && g_fog_on && mode == GL_TRIANGLES) {
-        surface_draw(*g_cur, count, type, idx);
+        gp_mark(GP_WATER);
+        surface_draw(g_cur->m, count, type, idx);
+        gp_done();
         return;
     }
     if (g_cur && g_cur->tess) {   // (a cold-fog copy draws what the game asks, as it asks)
         if (mode == GL_TRIANGLES) {
+            if ((g_snow.depth > 0.0f || g_snow.sand > 0.0f) && !(g_cut & (8 | 256))) g_layer_frame = frame_id();
+            gp_mark(GP_ROOM);
             g.DrawElements(GL_PATCHES, count, type, idx);
+            gp_done();
             ++g_stat_patches;
-            ice_pass(*g_cur, count, type, idx);
+            if (!(g_cut & 32)) extras_pass(*g_cur, count, type, idx);
             return;
         }
         // not a triangle list: the game's own program draws it
         g.UseProgram(g_game_prog);
+        gp_mark(GP_GAME);
         g.DrawElements(mode, count, type, idx);
-        g.UseProgram(g_cur->q);
+        gp_done();
+        g.UseProgram(g_cur->m.q);
         ++g_stat_other;
         return;
     }
+    gp_mark(g_cur ? GP_AIR : GP_GAME);
     g.DrawElements(mode, count, type, idx);
+    gp_done();
+}
+
+// ------------------------------------------------------------------------------------------------ frames
+// The end of each frame (the game's SwapBuffers): the card's time for the frame (GL timestamps at the start and end
+// of each frame, read a few frames later, never waited for), the statistics, auto quality: in a level, while the card
+// takes over 22 ms a frame (slower than about 45 frames a second) for 4 s, one tier lower (the lowest is Low). Also
+// the GL state read again (in case anything besides the game changed it).
+struct Timer {
+    GLuint q[8][2] = {};    // a ring of frames: their start and end timestamps
+    bool used[8] = {};
+    int slot = 0;
+    bool ok = false, tried = false;
+    // auto quality's window
+    double win_ms = 0, win_gpu = 0;
+    int win_frames = 0, win_gpu_n = 0;
+    LARGE_INTEGER last = {};
+    ULONGLONG changed = 0;   // when the tier last changed
+};
+Timer g_tm;
+void frame_timer_end() {
+    if (!g_tm.ok) return;
+    g.QueryCounter(g_tm.q[g_tm.slot][1], GL_TIMESTAMP_);
+    g_tm.used[g_tm.slot] = true;
+}
+// the card's time for the frame 4 back (-1: not there)
+double frame_timer_read() {
+    if (!g_tm.ok) return -1.0;
+    const int s = (g_tm.slot + 4) & 7;
+    if (!g_tm.used[s]) return -1.0;
+    GLint avail = 0;
+    g.GetQueryObjectiv(g_tm.q[s][1], GL_QUERY_RESULT_AVAILABLE_, &avail);
+    if (!avail) return -1.0;
+    unsigned long long a = 0, b = 0;
+    g.GetQueryObjectui64v(g_tm.q[s][0], GL_QUERY_RESULT_, &a);
+    g.GetQueryObjectui64v(g_tm.q[s][1], GL_QUERY_RESULT_, &b);
+    g_tm.used[s] = false;
+    return b > a ? (b - a) / 1e6 : -1.0;
+}
+void frame_timer_start() {
+    if (!g_tm.tried) {
+        g_tm.tried = true;
+        g_tm.ok = g.GenQueries && g.QueryCounter && g.GetQueryObjectiv && g.GetQueryObjectui64v;
+        if (g_tm.ok) g.GenQueries(16, &g_tm.q[0][0]);
+        log("rock: the card's time per frame %s", g_tm.ok ? "is measured (timestamps)" : "cannot be measured here");
+    }
+    if (!g_tm.ok) return;
+    g_tm.slot = (g_tm.slot + 1) & 7;
+    g.QueryCounter(g_tm.q[g_tm.slot][0], GL_TIMESTAMP_);
+}
+void auto_quality(double frame_ms, double gpu_ms) {
+    Timer& t = g_tm;
+    const bool in_level = game_in_level() && g_fog_on;   // (in a level, not in the inventory ring)
+    bool pending = false;
+    for (const auto& kv : g_swaps) pending = pending || kv.second.pending;
+    if (!in_level || frame_ms > 250.0 || pending || !rock_mod.on) {   // loading, menus, a hitch, copies being made
+        t.win_ms = t.win_gpu = 0;
+        t.win_frames = t.win_gpu_n = 0;
+        return;
+    }
+    t.win_ms += frame_ms;
+    ++t.win_frames;
+    if (gpu_ms >= 0) {
+        t.win_gpu += gpu_ms;
+        ++t.win_gpu_n;
+    }
+    if (t.win_ms < 4000.0) return;
+    const double fps = t.win_frames * 1000.0 / t.win_ms;
+    const double gpu = t.win_gpu_n ? t.win_gpu / t.win_gpu_n : -1.0;
+    t.win_ms = t.win_gpu = 0;
+    t.win_frames = t.win_gpu_n = 0;
+    const int tier = tier_now();
+    const bool slow = gpu >= 0 ? gpu > 22.0 : fps < 40.0;
+    if (g_quality != 0 || tier == Q_LOWEST || !slow || GetTickCount64() - t.changed < 8000) return;
+    log("rock: quality auto: %.0f frames a second, the card %.1f ms a frame: from %s to %s", fps, gpu, kTier[tier].name,
+        kTier[tier - 1].name);
+    g_auto_tier = tier - 1;
+    g_tier = tier - 1;
+    t.changed = GetTickCount64();
+    g_rebuild = true;
+}
+// The measuring at the end of a frame: the slow-frame line; with profile=1 the draws' timestamps of 4 frames ago,
+// the 2 s line, and the cuts ([rock] debug_cut, read every 2 s: a change makes the copies again).
+int g_shot_want = 0, g_shot_done = 0;   // the measuring mode's screenshot (debug_shot below)
+void prof_frame(double ms, double gpu) {
+    Profile& p = g_pf;
+    if (ms > 60.0 && game_in_level() && g_fog_on) {
+        static ULONGLONG last = 0;
+        const ULONGLONG now = GetTickCount64();
+        if (now - last > 1000) {
+            last = now;
+            log("rock: a slow frame, %.0f ms (the card %.1f ms); this mod in it: %.1f ms in the hooks, %.1f compiling, "
+                "%.1f level uploads, %.1f waves", ms, gpu, p.cpu_frame[CP_HOOKS], p.cpu_frame[CP_COMPILE],
+                p.cpu_frame[CP_LEVEL], p.cpu_frame[CP_WAVES]);
+        }
+    }
+    for (double& c : p.cpu_frame) c = 0.0;
+    if (!p.on) return;
+    p.slot = (p.slot + 1) & 3;
+    const int s = p.slot;   // (its draws are from 4 frames ago; this frame's go into it next)
+    if (p.n[s] && gp_ok()) {
+        GLint avail = 0;
+        g.GetQueryObjectiv(p.q[s][p.n[s] * 2 - 1], GL_QUERY_RESULT_AVAILABLE_, &avail);
+        if (avail) {
+            for (size_t i = 0; i < p.n[s]; ++i) {
+                unsigned long long a = 0, b = 0;
+                g.GetQueryObjectui64v(p.q[s][i * 2], GL_QUERY_RESULT_, &a);
+                g.GetQueryObjectui64v(p.q[s][i * 2 + 1], GL_QUERY_RESULT_, &b);
+                const int c = p.cat[s][i];
+                if (b > a) p.gpu[c] += (b - a) / 1e6;
+                ++p.draws[c];
+            }
+            ++p.gpu_frames;
+        }
+    }
+    p.n[s] = 0;
+    if (ms > 0.0) {
+        ++p.frames;
+        p.frame_sum += ms;
+        if (ms > p.frame_max) p.frame_max = ms;
+        if (ms > 25.0) ++p.slow;
+    }
+    const ULONGLONG now = GetTickCount64();
+    if (!p.t0) p.t0 = now;
+    if (now - p.cut_asked >= 2000) {
+        p.cut_asked = now;
+        const int cut = cfg_int(L"rock", L"debug_cut", 0);
+        if (cut != g_cut) {
+            g_cut = cut;
+            g_rebuild = true;
+            log("rock: profile: cuts now %d", cut);
+        }
+        g_shot_want = cfg_int(L"rock", L"debug_shot", g_shot_want);
+        g_trace_want = cfg_int(L"rock", L"debug_trace", g_trace_want);
+        const int view = cfg_int(L"rock", L"debug_view", g_view);   // (the panel's View: 0 normal, 1 shapes, 2 classes)
+        if (view != g_view && view >= 0 && view <= 2) {
+            g_view = view;
+            ++g_params_gen;
+        }
+    }
+    if (now - p.t0 < 2000 || !p.frames) return;
+    char line[700];
+    int pending = 0, copies = 0;
+    for (const auto& kv : g_swaps) {
+        pending += kv.second.pending != 0;
+        copies += kv.second.m.q != 0;
+    }
+    int at = sprintf_s(line, "rock: profile %s, cuts %d, copies %d (%d compiling): %.1f frames a second (%u over 25 ms, "
+                       "the longest %.0f ms); the card a frame:", kTier[tier_now()].name, g_cut, copies, pending,
+                       p.frames * 1000.0 / p.frame_sum, p.slow, p.frame_max);
+    double total = 0;
+    const double gf = p.gpu_frames ? static_cast<double>(p.gpu_frames) : 1.0;
+    for (int c = 0; c < GP_N; ++c) {
+        total += p.gpu[c];
+        if (p.draws[c])
+            at += sprintf_s(line + at, sizeof line - at, " %s %.2f ms (%.0f draws),", kGpName[c], p.gpu[c] / gf,
+                            p.draws[c] / gf);
+    }
+    at += sprintf_s(line + at, sizeof line - at, " in all %.2f ms; this mod on the processor a frame:", total / gf);
+    for (int c = 0; c < CP_N; ++c)
+        at += sprintf_s(line + at, sizeof line - at, " %s %.2f ms%s", kCpName[c], p.cpu[c] / p.frames, c + 1 < CP_N ? "," : "");
+    log("%s", line);
+    for (int c = 0; c < GP_N; ++c) { p.gpu[c] = 0; p.draws[c] = 0; }
+    for (double& c : p.cpu) c = 0;
+    p.gpu_frames = p.frames = p.slow = 0;
+    p.frame_sum = p.frame_max = 0;
+    p.t0 = now;
+}
+
+// The measuring mode's screenshot: [rock] debug_shot=n (read every 2 s) writes the next frame, as drawn, to
+// trr_shot_<n>.bmp beside trr.ini (read from the frame itself: the game window need not be in front).
+void debug_shot(HDC dc) {
+    HWND w = WindowFromDC(dc);
+    RECT rc = {};
+    if (!w || !GetClientRect(w, &rc) || rc.right < 16 || rc.bottom < 16) return;
+    const int W = rc.right, H = rc.bottom;
+    static auto ReadPixels = reinterpret_cast<void(RK_API*)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void*)>(
+        GetProcAddress(GetModuleHandleW(L"opengl32.dll"), "glReadPixels"));
+    if (!ReadPixels || !g.BindFramebuffer || !g.ReadBuffer) return;
+    GLint readfb = 0, pack = 0, rb = 0;
+    g.GetIntegerv(0x8CAA /*GL_READ_FRAMEBUFFER_BINDING*/, &readfb);
+    g.GetIntegerv(0x88ED /*GL_PIXEL_PACK_BUFFER_BINDING*/, &pack);
+    g.GetIntegerv(0x0C02 /*GL_READ_BUFFER*/, &rb);
+    if (pack) g.BindBuffer(0x88EB /*GL_PIXEL_PACK_BUFFER*/, 0);
+    g.BindFramebuffer(0x8CA8 /*GL_READ_FRAMEBUFFER*/, 0);
+    g.ReadBuffer(0x0405 /*GL_BACK*/);
+    std::vector<uint8_t> px(static_cast<size_t>(W) * H * 4);
+    ReadPixels(0, 0, W, H, 0x80E1 /*GL_BGRA*/, GL_UNSIGNED_BYTE, px.data());
+    g.ReadBuffer(static_cast<GLenum>(rb));
+    g.BindFramebuffer(0x8CA8, static_cast<GLuint>(readfb));
+    if (pack) g.BindBuffer(0x88EB, static_cast<GLuint>(pack));
+    wchar_t path[MAX_PATH];
+    swprintf_s(path, L"%s\\trr_shot_%d.bmp", module_dir(), g_shot_want);
+    FILE* f = nullptr;
+    if (_wfopen_s(&f, path, L"wb") || !f) return;
+    BITMAPFILEHEADER fh = {};
+    BITMAPINFOHEADER ih = {};
+    ih.biSize = sizeof ih;
+    ih.biWidth = W;
+    ih.biHeight = H;   // (bottom-up, as GL reads)
+    ih.biPlanes = 1;
+    ih.biBitCount = 32;
+    ih.biSizeImage = static_cast<DWORD>(px.size());
+    fh.bfType = 0x4D42;
+    fh.bfOffBits = sizeof fh + sizeof ih;
+    fh.bfSize = fh.bfOffBits + ih.biSizeImage;
+    fwrite(&fh, sizeof fh, 1, f);
+    fwrite(&ih, sizeof ih, 1, f);
+    fwrite(px.data(), 1, px.size(), f);
+    fclose(f);
+    log("rock: profile: frame written to %ls (%d x %d)", path, W, H);
+}
+
+// ------------------------------------------------------------------------------------------------ the frame-rate readout
+// [rock] fps=1 (the panel's Frame rate row): top left over the picture, twice a second, the frames a second, the time
+// of a frame (and the slowest of that half second), the card's time of a frame and the quality in use. Drawn last,
+// over the game's HUD; the text is drawn with GDI into a small texture whenever it changes.
+struct Hud {
+    double sum = 0, worst = 0, gsum = 0;
+    int n = 0, gn = 0;
+    ULONGLONG t0 = 0;
+    wchar_t text[160] = {};
+    bool fresh = false;   // the text changed since the texture was made
+    GLuint tex = 0;
+    int tw = 0, th = 0, font = 0;
+};
+Hud g_hud;
+volatile bool g_hud_on = false;
+
+void hud_count(double ms, double gpu) {
+    Hud& h = g_hud;
+    if (!g_hud_on) {
+        h.n = h.gn = 0;
+        h.sum = h.gsum = h.worst = 0;
+        h.t0 = 0;
+        return;
+    }
+    if (ms > 0.0 && ms < 2000.0) {
+        h.sum += ms;
+        ++h.n;
+        if (ms > h.worst) h.worst = ms;
+    }
+    if (gpu >= 0.0) {
+        h.gsum += gpu;
+        ++h.gn;
+    }
+    const ULONGLONG now = GetTickCount64();
+    if (!h.t0) h.t0 = now;
+    if (now - h.t0 < 500 || !h.n) return;
+    const double avg = h.sum / h.n;
+    wchar_t card[48] = L"";
+    if (h.gn) swprintf_s(card, L"     card %.1f ms", h.gsum / h.gn);
+    swprintf_s(h.text, L"%.0f fps     %.1f ms a frame (slowest %.0f)%ls     %hs%ls", 1000.0 / avg, avg, h.worst, card,
+               kTier[tier_now()].name, g_quality == 0 ? L" (auto)" : L"");
+    h.fresh = true;
+    h.t0 = now;
+    h.n = h.gn = 0;
+    h.sum = h.gsum = h.worst = 0;
+}
+
+// the text into the texture, px high: white on black (its green is the coverage)
+void hud_paint(int px) {
+    Hud& h = g_hud;
+    const int len = static_cast<int>(wcslen(h.text));
+    HDC dc = CreateCompatibleDC(nullptr);
+    if (!dc) return;
+    HFONT f = CreateFontW(-px, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                          CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Segoe UI");
+    HGDIOBJ of = SelectObject(dc, f);
+    SIZE sz = {};
+    GetTextExtentPoint32W(dc, h.text, len, &sz);
+    const int pad = px / 2 > 2 ? px / 2 : 2, w = sz.cx + 2 * pad, ht = sz.cy + pad;
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -ht;   // top down
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP bm = w > 0 && ht > 0 ? CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    if (bm && bits) {
+        HGDIOBJ ob = SelectObject(dc, bm);
+        memset(bits, 0, static_cast<size_t>(w) * static_cast<size_t>(ht) * 4);
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, RGB(255, 255, 255));
+        TextOutW(dc, pad, pad / 2, h.text, len);
+        GdiFlush();
+        with_texture(kPostUnit, GL_TEXTURE_2D, h.tex, [&] {
+            g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), w, ht, 0, GL_RGBA, GL_UNSIGNED_BYTE, bits);
+        });
+        h.tw = w;
+        h.th = ht;
+        SelectObject(dc, ob);
+    }
+    if (bm) DeleteObject(bm);
+    SelectObject(dc, of);
+    DeleteObject(f);
+    DeleteDC(dc);
+}
+
+// over the finished frame, at the top left of the window, the GL state left as it was
+void hud_draw(HDC dc) {
+    Hud& h = g_hud;
+    if (!g_hud_on || !h.text[0] || !post_build()) return;
+    RECT rc = {};
+    const HWND wnd = WindowFromDC(dc);
+    if (!wnd || !GetClientRect(wnd, &rc) || rc.right <= 0 || rc.bottom <= 0) return;
+    const int H = rc.bottom, px = H / 52 > 12 ? H / 52 : 12;
+    if (h.fresh || px != h.font) {
+        hud_paint(px);
+        h.fresh = false;
+        h.font = px;
+    }
+    if (!h.tex || h.tw <= 0) return;
+    const Post& p = g_pp;
+    GLint drawfb = 0, vao = 0, active = 0, prog = 0, vp[4] = {};
+    g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &drawfb);
+    g.GetIntegerv(GL_VERTEX_ARRAY_BINDING_, &vao);
+    g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    g.GetIntegerv(GL_CURRENT_PROGRAM_, &prog);
+    g.GetIntegerv(GL_VIEWPORT_, vp);
+    const GLboolean depth_test = g.IsEnabled(GL_DEPTH_TEST_), stencil = g.IsEnabled(GL_STENCIL_TEST_),
+                    scissor = g.IsEnabled(GL_SCISSOR_TEST_), srgb = g.IsEnabled(GL_FRAMEBUFFER_SRGB_);
+    const GlState& t = st();
+    const bool blend = t.blend, cull = t.cull, depth_write = t.depth_write;
+    const GLenum src = t.src, dst = t.dst;
+    constexpr GLenum GL_ONE_MINUS_SRC_ALPHA_ = 0x0303;
+    if (depth_test) g.Disable(GL_DEPTH_TEST_);
+    if (stencil) g.Disable(GL_STENCIL_TEST_);
+    if (scissor) g.Disable(GL_SCISSOR_TEST_);
+    if (srgb) g.Disable(GL_FRAMEBUFFER_SRGB_);
+    if (cull) st_enable(GL_CULL_FACE, false);
+    if (depth_write) st_depth_mask(false);
+    if (!blend) st_enable(GL_BLEND, true);
+    st_blend_func(GL_ONE_, GL_ONE_MINUS_SRC_ALPHA_);
+    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, 0);
+    const int m = px * 2 / 3;
+    g.Viewport(m, H - m - h.th, h.tw, h.th);
+    g.BindVertexArray(p.vao);
+    g.ActiveTexture(GL_TEXTURE0 + kPostUnit);
+    g.BindTexture(GL_TEXTURE_2D, h.tex);
+    g.UseProgram(p.p_hud);
+    const GLint u = kPostUnit;
+    const float r[4] = {1.0f / static_cast<float>(h.tw), 1.0f / static_cast<float>(h.th), 0.0f, 0.0f};
+    g.ProgramUniform1iv(p.p_hud, p.hu_tex, 1, &u);
+    g.ProgramUniform4fv(p.p_hud, p.hu_res, 1, r);
+    g.DrawArraysInstanced(GL_TRIANGLES, 0, 3, 1);
+    // the game's state back
+    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
+    g.Viewport(vp[0], vp[1], vp[2], vp[3]);
+    g.ActiveTexture(static_cast<GLenum>(active));
+    g.BindVertexArray(static_cast<GLuint>(vao));
+    g.UseProgram(static_cast<GLuint>(prog));
+    st_blend_func(src, dst);
+    if (!blend) st_enable(GL_BLEND, false);
+    if (depth_write) st_depth_mask(true);
+    if (cull) st_enable(GL_CULL_FACE, true);
+    if (srgb) g.Enable(GL_FRAMEBUFFER_SRGB_);
+    if (scissor) g.Enable(GL_SCISSOR_TEST_);
+    if (stencil) g.Enable(GL_STENCIL_TEST_);
+    if (depth_test) g.Enable(GL_DEPTH_TEST_);
+}
+
+BOOL WINAPI hk_swap_buffers(HDC dc) {
+    g_fr.hooked = true;
+    const bool gl = g_gl_ready;
+    if (g_tracing) {
+        g_tracing = false;
+        log("rock: trace: the frame ends (SwapBuffers), %d draws", g_trace_lines);
+    } else if (g_trace_want != g_trace_done) {
+        g_trace_done = g_trace_want;
+        g_tracing = true;
+        g_trace_lines = 0;
+        log("rock: trace: the next frame");
+    }
+    if (gl && g_fog_on && !(g_cut & 1024) && g_pp.world == frame_id() && g_pp.done != frame_id())
+        post_pass();   // (no HUD this frame)
+    if (gl) hud_draw(dc);
+    if (gl && g_shot_want != g_shot_done) {
+        g_shot_done = g_shot_want;
+        debug_shot(dc);
+    }
+    if (gl) frame_timer_end();
+    const BOOL r = g.SwapBuffers(dc);
+    ++g_fr.n;
+    ++g_fr.stat_frames;
+    LARGE_INTEGER now, fq;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&fq);
+    const double ms = g_tm.last.QuadPart ? 1000.0 * (now.QuadPart - g_tm.last.QuadPart) / fq.QuadPart : 0.0;
+    g_tm.last = now;
+    if (gl) {
+        const double gpu = frame_timer_read();
+        if (gpu >= 0) {
+            g_fr.stat_gpu_ms += gpu;
+            ++g_fr.stat_gpu_n;
+        }
+        auto_quality(ms, gpu);
+        prof_frame(ms, gpu);
+        hud_count(ms, gpu);
+        frame_timer_start();
+        if (g_st.hooked) st_read();   // (the state as GL has it, once a frame)
+    }
+    return r;
+}
+
+// The game's samplers (it draws through sampler objects): anisotropic filtering at the tier's level, trilinear between
+// the mips, for every sampler with mips (so the floors and walls seen at a slant stay sharp into the distance; the
+// game leaves them at its own setting). Raised only, never lowered below what the game set. When a level starts, when
+// the tier changes, and a few seconds after the first level.
+constexpr GLenum GL_TEXTURE_MAX_ANISOTROPY_ = 0x84FE, GL_MAX_TEXTURE_MAX_ANISOTROPY_ = 0x84FF,
+                 GL_LINEAR_MIPMAP_LINEAR_ = 0x2703, GL_LINEAR_MIPMAP_NEAREST_ = 0x2701,
+                 GL_NEAREST_MIPMAP_NEAREST_ = 0x2700, GL_NEAREST_MIPMAP_LINEAR_ = 0x2702;
+void samplers_tune() {
+    if (!g.IsSampler || !g.GetSamplerParameteriv || !g.SamplerParameterf || !g.SamplerParameteri || !g.GetFloatv) return;
+    GLfloat maxa = 1.0f;
+    g.GetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_, &maxa);
+    const float want = kTier[tier_now()].aniso < maxa ? kTier[tier_now()].aniso : maxa;
+    int n = 0, raised = 0, tri = 0;
+    float was = 0.0f;
+    for (GLuint id = 1; id < 256; ++id) {
+        if (!g.IsSampler(id)) continue;
+        GLint minf = 0;
+        g.GetSamplerParameteriv(id, GL_TEXTURE_MIN_FILTER, &minf);
+        const bool mips = minf == static_cast<GLint>(GL_LINEAR_MIPMAP_LINEAR_) || minf == static_cast<GLint>(GL_LINEAR_MIPMAP_NEAREST_) ||
+                          minf == static_cast<GLint>(GL_NEAREST_MIPMAP_LINEAR_) || minf == static_cast<GLint>(GL_NEAREST_MIPMAP_NEAREST_);
+        if (!mips) continue;
+        ++n;
+        GLfloat a = 1.0f;
+        if (g.GetSamplerParameterfv) g.GetSamplerParameterfv(id, GL_TEXTURE_MAX_ANISOTROPY_, &a);
+        if (a > was) was = a;
+        if (minf == static_cast<GLint>(GL_LINEAR_MIPMAP_NEAREST_)) {
+            g.SamplerParameteri(id, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(GL_LINEAR_MIPMAP_LINEAR_));
+            ++tri;
+        }
+        if (a < want) {
+            g.SamplerParameterf(id, GL_TEXTURE_MAX_ANISOTROPY_, want);
+            ++raised;
+        }
+    }
+    while (g.GetError && g.GetError()) {}   // (a sampler without the extension's state: nothing to keep)
+    log("rock: textures: %d samplers with mips (anisotropic filtering was up to %.0fx; %d now %.0fx, %d made trilinear)", n,
+        was, raised, want, tri);
 }
 
 template <typename T>
@@ -4667,6 +7021,21 @@ bool init() {
     g_set.tess_max = cfg_f(L"tess_max", 64.0f, 1.0f, 64.0f, 1.0f);
     g_set.cw = cfg_int(L"rock", L"cw", 0) != 0;
     g_per_texture = cfg_int(L"rock", L"per_texture", 1) != 0;
+    g_quality = cfg_int(L"rock", L"quality", 0);
+    g_hud_on = cfg_int(L"rock", L"fps", 0) != 0;
+    if (g_quality < 0 || g_quality > Q_TIERS) g_quality = 0;
+    if (g_quality) g_tier = g_quality - 1;
+    g_sharpen = cfg_f(L"tex_sharpen", 1.0f, 0.0f, 2.0f, 100.0f);
+    g_fine = cfg_f(L"tex_detail", 1.0f, 0.0f, 2.0f, 100.0f);
+    g_post.aa = cfg_f(L"pic_aa", g_post.aa, 0.0f, 2.0f, 100.0f);
+    g_post.ao = cfg_f(L"pic_ao", g_post.ao, 0.0f, 2.0f, 100.0f);
+    g_post.bloom = cfg_f(L"pic_bloom", g_post.bloom, 0.0f, 2.0f, 100.0f);
+    g_post.grade = cfg_f(L"pic_grade", g_post.grade, 0.0f, 2.0f, 100.0f);
+    g_post.vignette = cfg_f(L"pic_vignette", g_post.vignette, 0.0f, 2.0f, 100.0f);
+    g_post.sharpen = cfg_f(L"pic_sharpen", g_post.sharpen, 0.0f, 2.0f, 100.0f);
+    g_post.grain = cfg_f(L"pic_grain", g_post.grain, 0.0f, 2.0f, 100.0f);
+    g_pf.on = cfg_int(L"rock", L"profile", 0) != 0;
+    g_cut = g_pf.on ? cfg_int(L"rock", L"debug_cut", 0) : 0;
     for (int ci = 0; ci < 8; ++ci) {   // class_<letter>=shape,bumps,cracks,shade,colour (percent)
         wchar_t key[16], val[64];
         swprintf_s(key, L"class_%c", rocktex::kClassLetters[ci]);
@@ -4687,13 +7056,22 @@ bool init() {
         log("rock: hooks incomplete; Rough Rock off");
         return false;   // (a partly hooked table only passes calls through: g_cur never gets set without glUseProgram)
     }
-    log("rock: hooks in place (%s, per texture %s)", rock_mod.on ? "on" : "off", g_per_texture ? "on" : "off");
+    // the GL state the game sets, and its frames: each only helps (without them GL is asked, frames go by the clock)
+    const bool st_ok = hook_slot(exe, EXE_IAT_ENABLE, &hk_enable, &g.GameEnable, "glEnable") &&
+                       hook_slot(exe, EXE_IAT_DISABLE, &hk_disable, &g.GameDisable, "glDisable") &&
+                       hook_slot(exe, EXE_IAT_BLENDFUNC, &hk_blend_func, &g.GameBlendFunc, "glBlendFunc") &&
+                       hook_slot(exe, EXE_IAT_DEPTHMASK, &hk_depth_mask, &g.GameDepthMask, "glDepthMask");
+    g_st.hooked = st_ok;   // (until the first frame's read, the state is asked from GL)
+    if (!hook_slot(exe, EXE_IAT_VIEWPORT, &hk_viewport, &g.GameViewport, "glViewport")) g_vp_h = 0;
+    const bool frames = hook_slot(exe, EXE_IAT_SWAPBUFFERS, &hk_swap_buffers, &g.SwapBuffers, "SwapBuffers");
+    log("rock: hooks in place (%s, per texture %s; GL state %s, frames %s)", rock_mod.on ? "on" : "off",
+        g_per_texture ? "on" : "off", st_ok ? "followed" : "asked", frames ? "seen" : "not seen");
     log_preset("starting with");
     return true;
 }
 
 // ------------------------------------------------------------------------------------------------ the panel's rows
-enum { ROW_ON, ROW_LOOK, ROW_PER_TEXTURE, ROW_VIEW, ROW_FIRST_VALUE };
+enum { ROW_ON, ROW_QUALITY, ROW_FPS, ROW_LOOK, ROW_PER_TEXTURE, ROW_VIEW, ROW_FIRST_VALUE };
 struct ValueRow {
     const wchar_t* name;
     const wchar_t* group;
@@ -4704,6 +7082,31 @@ struct ValueRow {
     float* global;        // a setting of its own (not part of the looks)
 };
 const ValueRow kValues[] = {
+    {L"Sharpen", L"TEXTURES",
+     L"Up close the game's textures show each texel over several pixels, softly: this brings their small detail up a "
+     L"little, as the sharpening of modern games does. 0 = as the game draws them.", nullptr, 2, 0.1f, false, &g_sharpen},
+    {L"Fine detail", nullptr,
+     L"High and Ultra: rock and ground get a fine grain of their own texture where you see them up close. 0 = none.",
+     nullptr, 2, 0.1f, false, &g_fine},
+    {L"Anti-aliasing", L"PICTURE",
+     L"The stairs along the edges of things smoothed into clean lines. 1 = as modern games do it; 2 also softens the "
+     L"smallest specks a little more. 0 = none.", nullptr, 2, 0.1f, false, &g_post.aa},
+    {L"Ambient occlusion", nullptr,
+     L"Medium and up: the light kept out of creases, corners, under ledges and around Lara's feet, from the depth of "
+     L"the picture, as modern games do it. 0 = none.", nullptr, 2, 0.1f, false, &g_post.ao},
+    {L"Bloom", nullptr, L"Low and up: bright light (openings, the snow in the sun, fire, flares) glows softly past its "
+     L"edges. 0 = none.", nullptr, 2, 0.1f, false, &g_post.bloom},
+    {L"Colour grading", nullptr,
+     L"The shadows take the colour of each level's air and the highlights its light's (cold in Caves, warm in Egypt), "
+     L"with a little more colour and contrast, like a film. 0 = the game's own colours.", nullptr, 2, 0.1f, false,
+     &g_post.grade},
+    {L"Vignette", nullptr, L"The corners of the picture a little darker. 0 = none.", nullptr, 2, 0.1f, false,
+     &g_post.vignette},
+    {L"Sharpen picture", nullptr,
+     L"The whole picture sharpened where it is soft and left alone where it is sharp already (AMD's CAS). 0 = none.",
+     nullptr, 2, 0.1f, false, &g_post.sharpen},
+    {L"Film grain", nullptr, L"A fine, moving grain over the picture. 0 = none.", nullptr, 2, 0.1f, false,
+     &g_post.grain},
     {L"Walls", L"SHAPE", L"How far walls go in and out, in game units (a block is 1024, Lara is about 760 tall).",
      &Look::amp, 200, 4, true},
     {L"Floors and ceilings", nullptr,
@@ -4816,6 +7219,22 @@ void rock_panel_row(int i, RockRowInfo* r) {
             r->kind = 0;
             r->on = rock_mod.on;
             return;
+        case ROW_QUALITY:
+            r->name = L"Quality";
+            r->desc = g_gpu_desc[0] ? g_gpu_desc
+                                    : L"How much the graphics card does. Auto picks by the card and steps down while a "
+                                      L"level runs slow. Lowest and Low are for built-in graphics; Ultra adds finer shapes.";
+            r->kind = 1;
+            if (g_quality == 0) swprintf_s(r->value, L"Auto (%hs)", kTier[tier_now()].name);
+            else wcscpy_s(r->value, kQualityLabel[g_quality]);
+            return;
+        case ROW_FPS:
+            r->name = L"Frame rate";
+            r->desc = L"Top left on the screen: the frames a second, the time of a frame (and the slowest of the last "
+                      L"half second), the graphics card's time of it and the quality in use. To see how a computer keeps up.";
+            r->kind = 0;
+            r->on = g_hud_on;
+            return;
         case ROW_LOOK:
             r->name = L"Look";
             r->desc = L"My look is the values below. The others are ready-made; changing a value below starts My look "
@@ -4858,6 +7277,20 @@ void rock_panel_step(int i, int dir) {
             rock_mod.on = !rock_mod.on;
             log("mod 'rock' %s (Rough Rock panel)", rock_mod.on ? "ON" : "OFF");
             return;
+        case ROW_QUALITY: {
+            g_quality = (g_quality + (dir < 0 ? Q_TIERS : 1)) % (Q_TIERS + 1);
+            const int t = g_quality ? g_quality - 1 : g_auto_tier;
+            if (t != tier_now()) {
+                g_tier = t;
+                g_rebuild = true;   // (the render thread makes the copies again)
+            }
+            log("rock: quality %ls (%s)", kQualityLabel[g_quality], kTier[t].name);
+            return;
+        }
+        case ROW_FPS:
+            g_hud_on = !g_hud_on;
+            log("rock: frame rate on the screen %s", g_hud_on ? "on" : "off");
+            return;
         case ROW_LOOK:
             g_preset = (g_preset + (dir < 0 ? PRESETS - 1 : 1)) % PRESETS;
             ++g_params_gen;
@@ -4893,6 +7326,17 @@ void rock_panel_step(int i, int dir) {
 void rock_panel_closed() {
     const Look& c = g_look[0];
     cfg_set_int(L"rock", L"preset", g_preset);
+    cfg_set_int(L"rock", L"quality", g_quality);
+    cfg_set_int(L"rock", L"fps", g_hud_on ? 1 : 0);
+    cfg_set_int(L"rock", L"tex_sharpen", static_cast<int>(g_sharpen * 100 + 0.5f));
+    cfg_set_int(L"rock", L"tex_detail", static_cast<int>(g_fine * 100 + 0.5f));
+    cfg_set_int(L"rock", L"pic_aa", static_cast<int>(g_post.aa * 100 + 0.5f));
+    cfg_set_int(L"rock", L"pic_ao", static_cast<int>(g_post.ao * 100 + 0.5f));
+    cfg_set_int(L"rock", L"pic_bloom", static_cast<int>(g_post.bloom * 100 + 0.5f));
+    cfg_set_int(L"rock", L"pic_grade", static_cast<int>(g_post.grade * 100 + 0.5f));
+    cfg_set_int(L"rock", L"pic_vignette", static_cast<int>(g_post.vignette * 100 + 0.5f));
+    cfg_set_int(L"rock", L"pic_sharpen", static_cast<int>(g_post.sharpen * 100 + 0.5f));
+    cfg_set_int(L"rock", L"pic_grain", static_cast<int>(g_post.grain * 100 + 0.5f));
     cfg_set_int(L"rock", L"per_texture", g_per_texture ? 1 : 0);
     cfg_set_int(L"rock", L"amp", static_cast<int>(c.amp + 0.5f));
     cfg_set_int(L"rock", L"vamp", static_cast<int>(c.vamp + 0.5f));

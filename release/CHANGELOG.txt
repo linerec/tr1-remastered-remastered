@@ -3,10 +3,52 @@ TRR (Tomb Raider Remastered Remastered) - changes
 Next version
 - Rough Rock (new, Customize group Look; on by default, not in the recommended set): cave walls, cliffs and
   floors become uneven, cracked rock instead of flat block faces, the same at every visit; snow and sand stay soft,
-  buildings keep their edges. Short grass sways on grassy ground. Drawn on the graphics card (tessellation).
+  buildings keep their edges. Short grass sways on grassy ground. Drawn on the graphics card (tessellation). Enter
+  on it in Customize opens its panel (quality, looks, per texture, textures, rock, plants, snow, air and water
+  values), changed live while the game waits; Esc saves them ([rock] in trr.ini). The panel scrolls when its rows do
+  not fit.
+- Rough Rock quality (the panel's first choice: Auto, Lowest, Low, Medium, High, Ultra): Auto picks a level from the
+  graphics card and, while a level runs slower than about 45 frames a second on the card, steps down by itself (to
+  Lowest at the most). Every level keeps the look; lower ones use coarser shapes, fewer steps through the air, no
+  light shafts, and leave out the floating specks, the grass, the cracks and the finest detail. Low is for newer
+  built-in graphics (Iris Xe, Radeon 680M / 780M), Lowest for older ones (UHD, Vega): the shapes barely subdivided,
+  no bumps of the rock's own, no water waves, the simplest picture finish.
+- The picture's finish (Rough Rock, panel group PICTURE), drawn over the world before the game's HUD as modern games
+  do: ambient occlusion (Medium and up: the light kept out of creases, corners, under ledges and around Lara's feet),
+  bloom (Low and up: bright light glowing softly), colour grading toward each level's air and light (cold shadows in
+  Caves, warm in Egypt) with a little more colour and contrast, a vignette, sharpening of the whole picture (AMD's
+  CAS) and a fine film grain. Each one has its own value (0 = off).
+- Anti-aliasing (the picture finish's first row): the stairs along the edges of things are smoothed into clean lines
+  (FXAA, as modern games do it; 2 also softens the smallest specks). Single dark pixels the game leaves in seams
+  between faces are filled from what lies behind them.
+- Frame rate on the screen (Rough Rock panel, under Quality; [rock] fps=1): top left, the frames a second, the time
+  of a frame and the slowest of the last half second, the graphics card's time of a frame and the quality in use,
+  to see how a computer keeps up.
+- Water: Lara's own waves show more strongly, and the net of light under water is softer (it read as white veins on
+  the walls). The water's reflections and refraction take the scene's colours as they are (they came out a little
+  too bright). All levels
+  draw much faster than before: what lies outside the view is no longer shaped, the shapes are only as fine as the
+  screen shows, the grass and the specks have their own pass, and the mod no longer stops the graphics driver to ask
+  it about its state on every draw. trr.log names the graphics card the game draws with (and says when it is the
+  processor's built-in graphics while the PC also has a graphics card: give tomb123.exe High performance in
+  Windows' graphics settings), with the frames a second and the card's time per frame every 10 s.
+- Sharper textures (Rough Rock): the game's textures are filtered anisotropically (16x on High and Ultra) and
+  trilinearly, so floors and walls seen at a slant stay sharp into the distance; up close their texels are sharpened
+  a little (the compression's faint noise on even textures such as snow is left alone), and rock and ground get a
+  fine grain of their own texture (High, Ultra). Panel group TEXTURES: Sharpen, Fine detail.
+- The air (fog, mist, light shafts) is now one smooth volume that follows the camera, worked out once a frame and
+  taken by every pixel at its own distance (the froxel technique of modern engines), instead of at the corners of
+  the rock's triangles: no more patterns of triangles or rings in the fog and the shafts, and less work for the card.
+  It is thinner up close (the textures read through it; it builds up with distance), a dark place keeps a dark fog,
+  and the light shafts show looking toward the light rather than as a grey veil over everything. The snow textures
+  get the fog like the faces next to them (they stood out as darker patches), fewer ice crystals float in the air,
+  and the snow's edge on walls no longer shows saw teeth.
 - Deep snow on snowy floors: Lara wades through it, each leg pushing its own hole, leaving a trench and footprints
   where her feet came down that fill in again after a few seconds; enemies wade too; items lie in a hollow so they stay in sight; the snow piles against walls, hangs over
-  drops and ends in a soft, uneven edge on the stone around it. Sand gets a thin layer with footprints.
+  drops and ends in a soft, uneven edge on the stone around it. Sand gets a thin layer with footprints. Where the
+  layer covers a face it takes the level's own snow (or sand) texture, so it joins the snow faces beside it without
+  a seam, keeps the soft shade the game puts under Lara and things, and stands in one hole between her feet; the
+  game's flat blob shadow, which lay under the layer and showed through as a patch, is left out there.
 - Cold fog in Caves (the first level; the others get their own later): a cold blue haze in the air, mist lying low
   over the floors and drifting wisps, in the level itself rather than over the picture: Lara, creatures, items and
   effects sit in it too, each by its own distance, and it is lit by the rooms' own light (dark corners stay dark).
@@ -33,8 +75,7 @@ Next version
   (screen-space reflections and refraction, as in modern engines). Panel row Reflections (0 = the game's own).
 - Real waves around Lara: a wave simulation stirred by her hands, feet and body as she swims, wades, climbs in or out
   or falls in; the waves run out and bounce off the pool's walls, and the floor's net of light follows them.
-- Dust, pollen, spores and embers drift on little swirls of air instead of in straight lines. in Customize opens its panel (looks, per texture, rock, plants, snow and snow light values),
-  changed live while the game waits; Esc saves them ([rock] in trr.ini). The panel scrolls when its rows do not fit.
+- Dust, pollen, spores and embers drift on little swirls of air instead of in straight lines.
 
 2.4.0-beta
 - TRR now starts the way an expansion would: on Tomb Raider I's title screen, under the game's own logo, it asks
