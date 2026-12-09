@@ -166,6 +166,14 @@ constexpr uint32_t RVA_FIRE_WEAPON   = 0x29440;
 // int GetSpheres(ITEM*, int32 out[][4] {x, y, z, radius}, int world) 0x43E60: one sphere per mesh of the item's
 // object (mesh_bits ignored); world 0 = view space of the current matrix, 1 = world. Prologue 40 56 41 57 48 83 EC 68.
 constexpr uint32_t RVA_GET_SPHERES   = 0x43E60;
+// When FireWeapon has returned (D, 2026-12-09), phd_mxptr (int32* at RVA_PHD_MXPTR) still points at the view matrix it
+// made for the shot (0x74450 from her gun point along the angles plus the random spread): row 2 (+0x20) is the
+// bullet's direction in 1/16384. A miss flies 16384 units along it, to the first wall (0x292F0: LOS, ricochet there).
+constexpr uint32_t RVA_PHD_MXPTR     = 0x110928;
+// The pistols' (magnums', uzis') animate routine fires the right gun, then the left: FireWeapon returns to 0x27F2B
+// (right arm angles; then the flash at joint 10) and to 0x280BA (left arm; joint 13). The shotgun: six calls,
+// 0x270E0 to 0x27386, one a pellet.
+constexpr uint32_t RVA_FIRE_RET_RIGHT = 0x27F2B, RVA_FIRE_RET_LEFT = 0x280BA;
 // void ControlBodyPart(int16 fx) 0x4DAD0: a body part thrown off by ExplodingDeath (object OBJ_BODY_PART): flies
 // along its y_rot, gravity 6, bounces off ceilings, hurts Lara on contact when counter > 0, is removed when it
 // reaches the floor. Prologue 48 89 5C 24 10.

@@ -124,9 +124,10 @@ TRR FEATURES (in Customize; default state in brackets)
   thin layer with footprints. Every level has its own air in the level itself (Lara and everything else sit in
   it, lit by the rooms' own light): a cold blue fog with ice crystals and Lara's breath in Caves, dust in the
   tombs and Egypt, damp mist in the Cistern, red heat and spores in Atlantis, embers in the Pyramid. It drifts
-  its own way in each place, with gusts from outside, and swirls around Lara as she moves. The main light falls
-  through it in shafts, cut by walls, pillars and Lara, with dust shining in them (one smooth volume of air that
-  follows the camera, as in modern engines). Water: the surface mirrors the
+  its own way in each place, with gusts from outside, and looks the same whether Lara runs or stands; her shots
+  leave a puff of smoke that rises and spreads into it, and drag it along each bullet's path. The main
+  light falls through it in shafts, cut by walls, pillars and Lara, with dust shining in them (one smooth volume
+  of air that follows the camera, as in modern engines). Water: the surface mirrors the
   room and shows the floor below, bent by real waves that Lara stirs as she swims; a moving net of light under
   the surface, glints and foam on top, wet stone along the edge. Atlantis' flesh walls breathe. The game's textures
   get sharper too: filtered anisotropically, sharpened a little up close, with a fine grain on rock and ground.

@@ -376,6 +376,7 @@ struct Fog {
     float reflect = 1.0f;    // the surface mirrors the scene and shows what is below, bent by the waves (screen space)
     float breath = 1.0f;     // Lara's breath in the cold
     float flesh = 1.0f;      // Atlantis: the flesh walls breathe
+    float gunfire = 10.0f;   // what her shots do to the air: 1 a real cartridge, 10 as if ten times the powder (rk_shot)
 };
 Fog g_fog;
 struct FogKey { const wchar_t* key; float Fog::*field; float lo, hi; };
@@ -384,7 +385,7 @@ const FogKey kFogKeys[] = {
     {L"fog_light", &Fog::light, 0, 3},       {L"fog_ice", &Fog::ice, 0, 2},       {L"fog_shafts", &Fog::shafts, 0, 3},
     {L"water_caustics", &Fog::caustics, 0, 3}, {L"water_ripples", &Fog::ripples, 0, 3}, {L"water_wet", &Fog::wet, 0, 3},
     {L"fog_breath", &Fog::breath, 0, 2},     {L"flesh_breathe", &Fog::flesh, 0, 3},
-    {L"water_reflect", &Fog::reflect, 0, 2},
+    {L"water_reflect", &Fog::reflect, 0, 2}, {L"fog_gunfire", &Fog::gunfire, 0, 30},
 };
 
 // Each level's own air (the values above scale it: 1 = as made for that level). The fog's colour is the colour of the
@@ -683,13 +684,9 @@ float rk_flesh_pulse(vec3 wp) {
 const char* const kShadowDecl = "uniform sampler2DArrayShadow sShadow;\nuniform mat4 uShadowMatrix;\n"
                                 "uniform vec4 uLightPos[4];\nuniform vec4 uLightCol[4];\n";
 
-// The cold fog, for everything that draws the world (put in at the game's own fog line): per pixel for Lara, creatures,
-// items and effects; for the rooms per point of their tessellation (the tessellation evaluation works it out, the pixel
-// shader puts it on; dense near the eye, sparse far off). From the eye to the
-// point it gathers what the air holds: the haze, the mist lying over the floors (the volume's r: thick at the floor,
-// thinning out upward), and clumps moving with the air (the noise), each lit by the air's own light there (the
-// volume's g), so a dark corner keeps a dark fog. LOD: the steps thin out with distance (and are closer together near
-// the eye), the noise loses its fine octave and then goes; beyond 10000 units only the haze, worked out in one go.
+// What the air's passes share (the froxel volume below; the specks' and the grass's pass): the cold fog's volume (the
+// mist lying over the floors, the air's light, the way gusts blow), the clumps moving with the air (the noise) and the
+// game's shadow map of its main light (where the shafts show).
 // Textures only through textureLod (the room pixel shader redefines texture()).
 //
 // How the air moves (a flow map: two copies of the clumps, each carried along for 8 s and then put back while the
@@ -697,35 +694,23 @@ const char* const kShadowDecl = "uniform sampler2DArrayShadow sShadow;\nuniform 
 //   * its own drift: a direction that wanders from place to place and slowly with time; it creeps in the dark and goes
 //     faster where it is lit (where the outside comes in);
 //   * gusts from outside now and then: from the lit side into the dark (the volume's b, a), strongest where it is lit;
-//     how far a gust has carried each copy comes from the CPU (uFogC.y / z), so it settles when the gust dies down;
-//   * Lara: while she moves, the air around her swirls, is carried a little her way and clears, then settles again.
+//     how far a gust has carried each copy comes from the CPU (uFogC.y / z), so it settles when the gust dies down.
+// Lara does not move it: it looks the same whether she runs or stands. (It used to swirl, follow her and clear around
+// her while she moved: the fog seemed to churn whenever she ran.) Her shots do, a little and briefly: each bullet
+// drags the air along its line and warms it, each muzzle's hot gas carries a puff of powder smoke forward that dries
+// the mist it takes in and rises (rk_shot).
 const char* const kFog = R"GLSL(
 uniform vec4 uFogA;   // x haze, y ground mist, z wisps, w on
 uniform vec4 uFogB;   // rgb the fog's colour, w how much the air's light shows in it
 uniform vec4 uFogC;   // x seconds, y z how far the gusts carried the two copies (s at full strength), w the reach
                       // of the near detail (units)
-uniform vec4 uFogD;   // xyz Lara (her middle), w how much she moves (0..1)
-uniform vec4 uFogE;   // xyz the way she moves, w the gust now (0..1)
+uniform vec4 uFogE;   // x the entries in uShot (rk_shot), w the gust now (0..1)
 uniform vec4 uFogO;   // the volume's corner (world), w 1 when it is there
 uniform vec4 uFogN;   // its texels across x, y, z (1024 x 128 x 1024 units each)
 uniform vec4 uFogS;   // the light shafts: rgb their colour, w how strong (0 none)
 uniform vec4 uFogF;   // x the dust that shows them, y how far they are followed (units)
 uniform sampler3D uFogVol;     // r the ground mist, g the air's light, b a the way gusts blow (x, z; 0.5 none)
-uniform sampler3D uFogNoise;   // tiling noise, 0..1, around 0.5
-// the quality tier (RK_Q): most steps through the air, most steps along the light shafts (0: no shafts)
-#if RK_Q >= 3
-#define RK_FOG_N 14
-#define RK_SHAFT_N 26.0
-#elif RK_Q == 2
-#define RK_FOG_N 12
-#define RK_SHAFT_N 20.0
-#elif RK_Q == 1
-#define RK_FOG_N 8
-#define RK_SHAFT_N 12.0
-#else
-#define RK_FOG_N 5
-#define RK_SHAFT_N 0.0
-#endif
+uniform sampler3D uFogNoise;   // tiling noise, 0..1, around 0.5 (64 texels a tile, with its mip levels)
 // Is the point (from the eye) in the main light, not in a shadow? The game's own shadow map of its main light (the
 // one shadows are cast from: walls, pillars, Lara, creatures all in it); outside its view: no light.
 float rk_lit(vec3 p) {
@@ -735,64 +720,33 @@ float rk_lit(vec3 p) {
     if (any(lessThan(sp.xy, vec2(0.002))) || any(greaterThan(sp.xy, vec2(0.998)))) return 0.0;
     return texture(sShadow, vec4(sp.xy, 0.0, clamp(sp.z, 0.0, 1.0)));
 }
-// The light shafts (volumetric light): along the ray from the eye the main light's light scattered toward the eye by
-// the dust in the air, where the shadow map says the light gets there. Brighter looking toward the light (the dust
-// scatters forward), streaked along the light's way (the dust's density, the same all along a beam), a point light
-// fading out far from it. Evenly spaced steps up to uFogF.y.
-vec3 rk_shafts(vec3 dir, float D, vec3 cam) {
-#if RK_Q <= 0 || (RK_CUT & 2) != 0
-    return vec3(0.0);
-#else
-    vec4 L = uLightPos[0];
-    if (uFogS.w <= 0.0 || dot(uLightCol[0].xyz, vec3(1.0)) <= 0.0) return vec3(0.0);
-    float Ds = min(D, uFogF.y);
-    int Ns = int(clamp(6.0 + Ds / 260.0, 6.0, RK_SHAFT_N));
-    float dt = Ds / float(Ns);
-    float R = L.w > 0.5 ? max(3000.0, 0.8 * length(L.xyz)) : 1.0;
-    float acc = 0.0;
-    for (int i = 0; i < Ns; i++) {   // (a bound the compiler cannot unroll: the copies compile in a fraction)
-        vec3 p = dir * (dt * (float(i) + 0.5));
-        float vis = rk_lit(p);
-        if (vis <= 0.0) continue;
-        vec3 l = L.w > 0.5 ? L.xyz - p : L.xyz;
-        float dl = max(length(l), 1.0);
-        l /= dl;
-        float att = L.w > 0.5 ? 1.0 / (1.0 + dl * dl / (R * R)) : 1.0;
-        float cs = max(dot(l, dir), 0.0);
-        float ph = 0.3 + 1.5 * cs * cs * cs * cs;
-        vec3 w = p + cam;
-        float st = 0.45 + 1.1 * textureLod(uFogNoise, (w - l * dot(w, l)) * (1.0 / 7000.0), 0.0).r;
-        acc += vis * att * ph * st * st;
-    }
-    return uFogS.rgb * (uFogS.w * uFogF.x * dt * acc);
-#endif
-}
 vec4 rk_fog_vol(vec3 p) {
     if (uFogO.w < 0.5) return vec4(0.0, 0.5, 0.5, 0.5);
     vec3 t = vec3((p.x - uFogO.x) / (1024.0 * uFogN.x), ((p.y - uFogO.y) / 128.0 + 0.5) / uFogN.y,
                   (p.z - uFogO.z) / (1024.0 * uFogN.z));
     return textureLod(uFogVol, t, 0.0);
 }
+// The mip level of the noise at `scale` that averages about w units (a tile is 64 texels): what a value stands for
+// is the average over the stretch of air it covers, so a cell that slides through the clumps as the camera moves
+// changes smoothly instead of catching another clump every frame.
+float rk_noise_lod(float w, float scale) {
+    return max(log2(w * (64.0 / scale)), 0.0);
+}
 // one copy of the clumps: flattened (mist lies in layers); the fine octave fades out with `near` (1 close by, 0 from
-// the reach on)
-float rk_fog_layer(vec3 q, float near) {
+// the reach on). w: the stretch of air the value stands for (units, flattened like q).
+float rk_fog_layer(vec3 q, float near, float w) {
     q *= vec3(1.0, 1.8, 1.0);
-    float n = textureLod(uFogNoise, q * (1.0 / 3200.0), 0.0).r;
+    float n = textureLod(uFogNoise, q * (1.0 / 3200.0), rk_noise_lod(w, 3200.0)).r;
 #if RK_Q >= 1
     if (near > 0.0) {
-        float f = textureLod(uFogNoise, q * (1.0 / 760.0) + vec3(0.31, 0.57, 0.13), 0.0).r;
+        float f = textureLod(uFogNoise, q * (1.0 / 760.0) + vec3(0.31, 0.57, 0.13), rk_noise_lod(w, 760.0)).r;
         n = mix(n, 0.62 * n + 0.38 * f, near);
     }
 #endif
     return n;
 }
-// how near Lara is, as much as she moves (0 when she stands)
-float rk_fog_lara(vec3 p) {
-    vec3 dl = p - uFogD.xyz;
-    return uFogD.w * exp(-dot(dl, dl) * (1.0 / (700.0 * 700.0)));
-}
-// the clumps at p, moved by the air (v: the volume there)
-float rk_fog_n(vec3 p, float near, vec4 v) {
+// the clumps at p, moved by the air (v: the volume there; w as above)
+float rk_fog_n(vec3 p, float near, vec4 v, float w) {
     const float T = 8.0;
     float f0 = fract(uFogC.x / T), f1 = fract(uFogC.x / T + 0.5);
     float w0 = 1.0 - abs(2.0 * f0 - 1.0);
@@ -804,64 +758,94 @@ float rk_fog_n(vec3 p, float near, vec4 v) {
     vec3 gust = vec3(gd.x, 0.0, gd.y) * mix(25.0, 130.0, lit);
     vec3 q0 = p - drift * (f0 * T) - gust * uFogC.y;
     vec3 q1 = p - drift * (f1 * T) - gust * uFogC.z + vec3(517.0, 211.0, 333.0);
-    float k = rk_fog_lara(p);
-    if (k > 0.01) {   // Lara stirs it: a swirl (cells of about 750 units, moved at most 100: no folding), carried her way
-        vec3 s = p * (1.0 / 6000.0);
-        vec3 sw = vec3(textureLod(uFogNoise, s + uFogC.x * vec3(0.11, 0.07, 0.09), 0.0).r,
-                       textureLod(uFogNoise, s + uFogC.x * vec3(-0.08, 0.10, 0.05) + 0.4, 0.0).r,
-                       textureLod(uFogNoise, s + uFogC.x * vec3(0.06, -0.09, 0.12) + 0.7, 0.0).r) - 0.5;
-        vec3 wv = (sw * 200.0 - uFogE.xyz * 240.0) * k;
-        q0 += wv;
-        q1 += wv;
-    }
-    return mix(rk_fog_layer(q1, near), rk_fog_layer(q0, near), w0);
+    return mix(rk_fog_layer(q1, near, w), rk_fog_layer(q0, near, w), w0);
 }
-// rel: the point from the eye (world axes). rgb: the light the fog puts in, a: how much of the point's own gets through
-vec4 rk_cold_fog(vec3 rel) {
-#if (RK_CUT & 16) != 0
-    return vec4(0.0, 0.0, 0.0, 1.0);
-#endif
-    if (uFogA.w < 0.5) return vec4(0.0, 0.0, 0.0, 1.0);
-    float D = length(rel);
-    if (D < 1.0) return vec4(0.0, 0.0, 0.0, 1.0);
-    vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
-    vec3 dir = rel / D;
-    float Dm = min(D, 10000.0);
-    int N = int(clamp(4.0 + Dm / 600.0, 4.0, float(RK_FOG_N)));
-    float T = 1.0, lg = 0.5;
-    vec3 S = vec3(0.0);
-    for (int i = 0; i < RK_FOG_N; i++) {
-        if (i >= N) break;
-        float a = float(i) / float(N), b = float(i + 1) / float(N);
-        float e0 = Dm * a * a, e1 = Dm * b * b;   // closer together near the eye
-        float t = 0.5 * (e0 + e1);   // (no per-pixel jitter: without the game smoothing over frames it shows as a grid)
-        vec3 p = cam + dir * t;
-        vec4 v = rk_fog_vol(p);
-        lg = v.g;
-        float n = t < 2.5 * uFogC.w ? rk_fog_n(p, 1.0 - smoothstep(0.4 * uFogC.w, uFogC.w, t), v) : 0.5;
-        // the haze; the mist (thick in its clumps; cleared a little around Lara while she moves); the wisps, mostly
-        // low down, more of them while a gust blows in where it is lit
-        float gusty = 1.0 + 0.6 * uFogE.w * smoothstep(0.15, 0.85, v.g);
-        float sig = uFogA.x * 0.2e-4 + uFogA.y * 1.1e-3 * v.r * (0.3 + 1.4 * n * n) * (1.0 - 0.4 * rk_fog_lara(p))
-                  + uFogA.z * 0.3e-3 * smoothstep(0.56, 0.82, n) * (0.12 + v.r) * gusty;
-        // lit by the air's light: dark where the room is dark, glowing where it is lit; the mist a little whiter
-        vec3 c = uFogB.rgb * (0.03 + 0.65 * uFogB.w * v.g) * (1.0 + 0.2 * v.r);
-        float st = exp(-sig * (e1 - e0));
-        S += T * (1.0 - st) * c;
-        T *= st;
+// Gunfire (gunfire_air on the CPU): the air Lara's shots have moved and warmed, for a few seconds after each. uFogE x
+// how many entries: each a bullet's wake or a muzzle's puff (shots close together share one puff), 3 vec4: [0] xyz
+// where it starts (the muzzle), w its age (s); [1] xyz the way the bullet went, w how far it flew; [2] a wake: x its
+// strength Q (units), y the bullet's speed (units/s), z the mist its heat dries H (g/m^3 units^2), w 0; a puff: x how
+// far it gets forward (units at 1 s), y how far it rises (units at 1 s), z the mist its heat dries V (g/m^3 units^3),
+// w its smoke S (how much light it takes out: units^2, more than 0).
+uniform vec4 uShot[48];
+// E1(x) + ln(x): the exponential integral less its pole at 0 (Abramowitz & Stegun 5.1.53 below 1, 5.1.56 above)
+float rk_e1l(float x) {
+    if (x < 1.0)
+        return ((((0.00107857 * x - 0.00976004) * x + 0.05519968) * x - 0.24991055) * x + 0.99999193) * x - 0.57721566;
+    return exp(-x) / x * ((x + 2.334733) * x + 0.250621) / ((x + 3.330657) * x + 1.681534) + log(x);
+}
+// How gunfire has changed the air at p: xyz how far it moved it (the air now at p was at p - xyz), w the stretch it
+// has stirred it over (units: its clumps are mixed there, as the noise's mip levels average them); dm.x how much of
+// the mist's water its heat has evaporated there (g/m^3; rk_frox_at takes it out of the fog), dm.y the powder smoke
+// there (how much light it takes out a unit, as the fog's thickness).
+//   * the bullet's wake: its drag hands the air on its line momentum (Cd A U / 2 a unit of length, over the air's
+//     density), which spreads out sideways by turbulent diffusion (eddy viscosity nu); the air r from the line has
+//     moved x(r, t) = Q (E1(r^2/c^2) - E1(r^2/r0^2)) along it, Q = Cd A U / (8 pi nu), c^2 = r0^2 + 4 nu t, t counted from
+//     when the bullet went by (it flies at U: the wake runs out along the path behind it); it is stirred over
+//     sqrt(2 nu t) near the line. The drag's work ends up as heat in the wake, which dries the mist it spreads through
+//     (the water it took spreads as the heat does: H / (pi c^2) e^(-r^2/c^2));
+//   * the muzzle's puff: the powder gas leaves the barrel as a turbulent puff that takes in the air around and carries
+//     it along; such a puff gets X(t) = c (I / rho)^(1/4) t^(1/4) from the muzzle (I: the gas's momentum) and is about
+//     0.3 X across: the air in it has come from the muzzle, well stirred. Its heat dries the mist it takes in and makes
+//     it a thermal that rises Z(t) = (3 / (2 pi a^3))^(1/4) B^(1/4) t^(1/2) (B: its buoyancy, a = 0.25: it is a Z
+//     across), and the cave's own slow stirring (kappa) spreads it further. It carries the powder's smoke, which is
+//     what of a shot shows in the air: S spread over the puff, S e^(-g^2) / (pi^(3/2) R^3) a unit (through its middle:
+//     S / (pi R^2)), and dragged along by the wakes of the bullets that went through it.
+// The wakes fade into the drifting clumps over their last second, the puffs (dried out, risen and spread thin by then)
+// over a second and a half.
+vec4 rk_shot(vec3 p, out vec2 dm) {
+    vec4 r = vec4(0.0);
+    dm = vec2(0.0);
+    int n = int(uFogE.x + 0.5);
+    // 0.04 m^2/s in units^2/s; the wake's first width (8 units), squared; the cave's air: 0.01 m^2/s
+    const float nu = 7569.0, r02 = 64.0, kappa = 1892.0;
+    for (int i = 0; i < n; ++i) {   // the bullets' wakes
+        vec4 A = uShot[3 * i], B = uShot[3 * i + 1], K = uShot[3 * i + 2];
+        if (K.w > 0.5) continue;
+        vec3 rel = p - A.xyz;
+        float fw = 1.0 - smoothstep(1.2, 2.2, A.w);
+        float s = clamp(dot(rel, B.xyz), 0.0, B.w);
+        float t = A.w - s / K.y;
+        if (t > 0.0 && fw > 0.0) {
+            vec3 off = rel - B.xyz * s;
+            float r2 = dot(off, off), c2 = r02 + 4.0 * nu * t;
+            if (r2 < 9.0 * c2) {
+                float x = r2 / c2, e = exp(-x);
+                r.xyz += B.xyz * (fw * K.x * (rk_e1l(x) - rk_e1l(r2 / r02) + log(c2 / r02)));
+                float m = fw * e;
+                r.w += m * m * 2.0 * nu * t;
+                dm.x += fw * K.z * e / (3.14159265 * c2);
+            }
+        }
     }
-    if (D > Dm) {   // further on: the haze alone
-        float st = exp(-uFogA.x * 0.2e-4 * (D - Dm));
-        S += T * (1.0 - st) * uFogB.rgb * (0.03 + 0.65 * uFogB.w * lg);
-        T *= st;
+    vec3 wake = r.xyz;   // (the smoke here came from p - wake)
+    for (int i = 0; i < n; ++i) {   // the muzzles' puffs
+        vec4 A = uShot[3 * i], B = uShot[3 * i + 1], K = uShot[3 * i + 2];
+        if (K.w < 0.5) continue;
+        float fp = 1.0 - smoothstep(3.5, 5.0, A.w);
+        float X = min(K.x * (pow(A.w + 0.002, 0.25) - 0.2115), B.w);   // (from t = 2 ms: the gas is out)
+        float Z = K.y * sqrt(A.w);
+        float a = 4.0 + 0.3 * X, b = 0.25 * Z;
+        float R2 = a * a + b * b + 4.0 * kappa * A.w;
+        vec3 mv = B.xyz * X - vec3(0.0, Z, 0.0);   // (y is down)
+        vec3 dc = p - wake - A.xyz - mv;
+        float g2 = dot(dc, dc) / R2;
+        if (g2 < 9.0 && fp > 0.0) {
+            float e = exp(-g2), g = fp * e;
+            r.xyz += mv * g;
+            r.w += 0.36 * R2 * g * g;
+            vec2 per = fp * e / (5.5683280 * R2 * sqrt(R2)) * K.zw;   // (pi^(3/2) R^3)
+            dm += per;
+        }
     }
-    // the shafts, seen through about half the haze in front of them
-    S += rk_shafts(dir, D, cam) * exp(-uFogA.x * 0.1e-4 * min(D, uFogF.y));
-    return vec4(S, T);
+    return vec4(r.xyz, sqrt(r.w));
+}
+vec3 rk_shot_move(vec3 p) {
+    vec2 dm;
+    return rk_shot(p, dm).xyz;
 }
 )GLSL";
 
-// The fog put onto a pixel (f: rk_cold_fog's answer). mode: 0 premultiplied colour, 1 opaque, 2 added light (it fades
+// The fog put onto a pixel (f: rk_air's answer). mode: 0 premultiplied colour, 1 opaque, 2 added light (it fades
 // to black), 3 multiplied (it fades to white); the draw's own blending (uFogN.w) wins over the game's line.
 const char* const kFogApply = R"GLSL(
 vec4 rk_fog_apply(vec4 d, vec4 f, int mode) {
@@ -939,26 +923,32 @@ void main() {
 const char* const kFroxScatter = R"GLSL(
 uniform mat4 uFroxIP;    // the projection, inverted
 uniform vec4 uFroxD;     // x near end, y log(far / near), z slices
-uniform vec4 uFroxC;     // x y cells across the screen
+uniform vec4 uFroxC;     // x y cells across the screen, z w a cell's width and height at 1 unit from the eye
 flat in int gSlice;
 out vec4 fragColor;
-void main() {
-    vec2 uv = gl_FragCoord.xy / uFroxC.xy;
-    vec4 c = uFroxIP * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
-    c.xyz /= c.w;
-    vec3 dir = normalize(c.x * uViewMatrix[0].xyz + c.y * uViewMatrix[1].xyz + c.z * uViewMatrix[2].xyz);
-    vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
-    float k = float(gSlice);
-    float d0 = gSlice == 0 ? 0.0 : uFroxD.x * exp(uFroxD.y * k / uFroxD.z);
-    float d1 = uFroxD.x * exp(uFroxD.y * (k + 1.0) / uFroxD.z);
-    float d = 0.5 * (d0 + d1);
+// The air at distance d along dir (cam: the eye): rgb the light it scatters toward the eye, a how thick it is. w: the
+// stretch of air the point stands for (rk_fog_layer).
+vec4 rk_frox_at(vec3 dir, vec3 cam, float d, float w) {
     vec3 p = cam + dir * d;
     vec4 v = rk_fog_vol(p);
-    float n = d < 2.5 * uFogC.w ? rk_fog_n(p, 1.0 - smoothstep(0.4 * uFogC.w, uFogC.w, d), v) : 0.5;
+    float n = 0.5;
+    vec2 dm = vec2(0.0);
+    if (d < 2.5 * uFogC.w) {
+        // what gunfire did to the air here: moved it, stirred it (mixed over sh.w), dried it, smoked it
+        vec4 sh = rk_shot(p, dm);
+        n = rk_fog_n(p - sh.xyz, 1.0 - smoothstep(0.4 * uFogC.w, uFogC.w, d), v, sqrt(w * w + sh.w * sh.w));
+    }
     float gusty = 1.0 + 0.6 * uFogE.w * smoothstep(0.15, 0.85, v.g);
     // (thinner than it first was: up close the textures must still read through it; it builds up with distance)
-    float sig = uFogA.x * 0.14e-4 + uFogA.y * 0.42e-3 * v.r * (0.25 + 1.5 * n * n) * (1.0 - 0.4 * rk_fog_lara(p))
+    float sig = uFogA.x * 0.14e-4 + uFogA.y * 0.42e-3 * v.r * (0.25 + 1.5 * n * n)
               + uFogA.z * 0.16e-3 * smoothstep(0.56, 0.82, n) * (0.12 + v.r) * gusty;
+    // what the shots' heat evaporated: the water the mist holds here, from how thick it is (fog's droplets, Kunkel
+    // 1984: extinction 144.7 LWC^0.88 a km, LWC in g/m^3; a unit is 1/435 m), less that, as thick as what is left
+    if (dm.x > 0.0) {
+        float lwc = pow(sig * (435000.0 / 144.7), 1.0 / 0.88);
+        sig *= pow(max(1.0 - dm.x / max(lwc, 1e-6), 0.0), 0.88);
+    }
+    sig += dm.y;   // and the powder smoke they left, lit as the mist is
     // lit by the air's light there (the rooms' ambient and lights): squared, so a dark cave keeps a dark fog and only
     // where the light comes in does the air glow
     vec3 L = sig * uFogB.rgb * (0.015 + 0.8 * uFogB.w * v.g * v.g) * (1.0 + 0.2 * v.r);
@@ -979,14 +969,32 @@ void main() {
             float cs = max(dot(l, dir), 0.0);
             float c2 = cs * cs, c4 = c2 * c2;
             float ph = 0.05 + 1.8 * c4 * c4;
-            float st = 0.7 + 0.6 * textureLod(uFogNoise, (p - l * dot(p, l)) * (1.0 / 7000.0), 0.0).r;
+            float st = 0.7 + 0.6 * textureLod(uFogNoise, (p - l * dot(p, l)) * (1.0 / 7000.0), rk_noise_lod(w, 7000.0)).r;
             float lum = clamp(dot(uLightCol[0].xyz, vec3(0.3, 0.5, 0.2)), 0.25, 1.5);
             L += uFogS.rgb * (uFogS.w * uFogF.x * 0.55 * lum * vis * att * ph * st * st) *
                  (1.0 - smoothstep(0.8 * uFogF.y, uFogF.y, d));
         }
     }
 #endif
-    fragColor = vec4(L, sig);
+    return vec4(L, sig);
+}
+void main() {
+    vec2 uv = gl_FragCoord.xy / uFroxC.xy;
+    vec4 c = uFroxIP * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+    c.xyz /= c.w;
+    vec3 dir = normalize(c.x * uViewMatrix[0].xyz + c.y * uViewMatrix[1].xyz + c.z * uViewMatrix[2].xyz);
+    vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
+    float k = float(gSlice);
+    float d0 = gSlice == 0 ? 0.0 : uFroxD.x * exp(uFroxD.y * k / uFroxD.z);
+    float d1 = uFroxD.x * exp(uFroxD.y * (k + 1.0) / uFroxD.z);
+    // A cell is what its whole slice holds, not what one point in it happens to catch: the cells stay with the camera,
+    // so while it moves their points slide through the air, and with one point a cell the clumps flickered in and out
+    // (the fog seemed to boil while Lara ran and sat still while she stood). Two points, a quarter and three quarters
+    // through the slice, each taking the noise averaged over its half of the slice or the cell's width (the clumps
+    // flattened as the noise is: y 1.8 times), whichever is more.
+    float dm = 0.5 * (d0 + d1);
+    float w = max(0.5 * (d1 - d0) * length(dir * vec3(1.0, 1.8, 1.0)), dm * max(uFroxC.z, 1.8 * uFroxC.w));
+    fragColor = 0.5 * (rk_frox_at(dir, cam, mix(d0, d1, 0.25), w) + rk_frox_at(dir, cam, mix(d0, d1, 0.75), w));
 }
 )GLSL";
 const char* const kFroxIntegrate = R"GLSL(
@@ -2077,6 +2085,7 @@ int rk_breath(vec2 a0, vec2 a1, vec2 a2, float det, vec3 W0, vec3 W1, vec3 W2, v
         vec3 j = rk_hash(vec3(float(k), 3.7, 1.1));
         float kk = 0.7 + 0.15 * float(k);
         vec3 c = uBreath.xyz + uBreathD.xyz * (10.0 + a * 52.0 * kk) + vec3(0.0, -a * 16.0, 0.0) + j * (5.0 + a * 20.0);
+        c += rk_shot_move(c);
         rk_ice_quad(c, 6.0 + a * 30.0 * kk, cam, alpha, 0.0, 1.0, col);
         ++n;
     }
@@ -2123,6 +2132,7 @@ void rk_ice() {
                               pt.y + (h2.y - 0.5) * s * 0.7 + sway * cos(t * sp * (0.17 + 0.2 * h2.x) + 6.28 * h.y));
                 // carried along eddies of the air (curl noise, slowly changing): they swirl round each other
                 if (kind >= 2) c += rk_curl(c * (1.0 / 900.0) + vec3(t * 0.03, t * 0.05, -t * 0.02)) * (kind == 4 ? 45.0 : 70.0);
+                c += rk_shot_move(c);   // and moved with the air by gunfire (the bullets' wakes, the muzzles' puffs)
                 float d = length(c - cam);
                 float fade = smoothstep(0.0, 90.0, up) * (1.0 - smoothstep(H - 160.0, H, up)) *
                              (1.0 - smoothstep(1500.0, 2500.0, d)) * smoothstep(150.0, 450.0, d);
@@ -2257,7 +2267,7 @@ struct Prog {
     // uRock, uRock2, uRock3, uShape, uLayerCls, uCls, uLatO, uRockLat, uGrass, uGrassCls, uSnow, uSnowO, uSnowLat,
     // uSnowDef, uSnow2, uSnow3, uSnow4, uRock4, uLayerGrass, uSnowCol, uSandCol
     GLint rock[21] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
-    // uFogA, B, C, O, N, Vol, Noise, D, E, S, F, uWater, uWaterO, uWaterMap, uRipple, uFlesh, uFleshLat, uIce2, uIceC,
+    // uFogA, B, C, O, N, Vol, Noise, uShot, E, S, F, uWater, uWaterO, uWaterMap, uRipple, uFlesh, uFleshLat, uIce2, uIceC,
     // uBreath, uBreathD, uWaveTex, uWaveO, uSceneCol, uSceneDep, uScene, uScene2, uFrox, uFroxO, uFroxD
     GLint fog[30] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
                      -1, -1, -1, -1, -1, -1, -1};
@@ -3043,7 +3053,8 @@ bool build_fog_copy(GLuint p, Swap& s) {
 // Our own uniforms of the air and the water in program q (and the game's that the froxel pass reads from it).
 void fog_locations(GLuint q, Prog& r) {
     static const char* const kFogUni[30] = {"uFogA", "uFogB", "uFogC", "uFogO", "uFogN", "uFogVol", "uFogNoise",
-                                            "uFogD", "uFogE", "uFogS", "uFogF", "uWater", "uWaterO", "uWaterMap",
+                                            "uShot" /* (gunfire; was uFogD) */, "uFogE", "uFogS", "uFogF",
+                                            "uWater", "uWaterO", "uWaterMap",
                                             "uRipple", "uFlesh", "uFleshLat", "uIce2", "uIceC", "uBreath", "uBreathD",
                                             "uWaveTex", "uWaveO", "uSceneCol", "uSceneDep", "uScene", "uScene2",
                                             "uFrox", "uFroxO", "uFroxD"};
@@ -3778,13 +3789,37 @@ void upload_fog(const Level& L) {
                     nz[static_cast<size_t>(x) + N * (static_cast<size_t>(y) + static_cast<size_t>(N) * z)] =
                         static_cast<uint8_t>((v < 0 ? 0 : (v > 1 ? 1 : v)) * 255.0f + 0.5f);
                 }
+        // its mip levels down to one texel, each the average of 2 x 2 x 2 of the one above: the air's cells take the
+        // noise averaged over the stretch of air they stand for (rk_noise_lod)
+        std::vector<std::vector<uint8_t>> mips(1, nz);
+        for (int s = N / 2; s >= 1; s /= 2) {
+            const std::vector<uint8_t>& up = mips.back();
+            const int u = s * 2;
+            std::vector<uint8_t> m(static_cast<size_t>(s) * s * s);
+            for (int z = 0; z < s; ++z)
+                for (int y = 0; y < s; ++y)
+                    for (int x = 0; x < s; ++x) {
+                        int sum = 0;
+                        for (int k = 0; k < 8; ++k)
+                            sum += up[static_cast<size_t>(2 * x + (k & 1)) +
+                                      u * (static_cast<size_t>(2 * y + ((k >> 1) & 1)) + static_cast<size_t>(u) * (2 * z + (k >> 2)))];
+                        m[static_cast<size_t>(x) + s * (static_cast<size_t>(y) + static_cast<size_t>(s) * z)] =
+                            static_cast<uint8_t>((sum + 4) / 8);
+                    }
+            mips.push_back(std::move(m));
+        }
         with_texture(kFogNoiseUnit, GL_TEXTURE_3D, g_fog_noise_tex, [&] {
-            g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_R8), N, N, N, 0, GL_RED, GL_UNSIGNED_BYTE, nz.data());
+            for (size_t l = 0; l < mips.size(); ++l) {
+                const GLsizei s = N >> l;
+                g.TexImage3D(GL_TEXTURE_3D, static_cast<GLint>(l), static_cast<GLint>(GL_R8), s, s, s, 0, GL_RED, GL_UNSIGNED_BYTE,
+                             mips[l].data());
+            }
         });
         with_texture(kFogNoiseUnit, GL_TEXTURE_3D, g_fog_noise_tex, [&] {   // it tiles
             g.TexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, static_cast<GLint>(GL_REPEAT));
             g.TexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, static_cast<GLint>(GL_REPEAT));
             g.TexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, static_cast<GLint>(GL_REPEAT));
+            g.TexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, 0x2703 /*GL_LINEAR_MIPMAP_LINEAR*/);
         });
     }
     if (!L.ok || L.fog.empty()) return;
@@ -4632,15 +4667,12 @@ float g_fog_rgb[3] = {0.6f, 0.7f, 0.84f};
 
 // How the air moves (kFog): its clock; gusts from outside now and then (one every 6 to 18 s, rising and dying away
 // over 2.5 to 6 s, of random strength); how far the gusts carried each of the flow map's two copies since it was last
-// put back (its phase came round), so the clumps settle when a gust dies down; and Lara: where she is (her middle),
-// how much and which way she moves (rising in a quarter of a second, settling over about a second after she stops).
+// put back (its phase came round), so the clumps settle when a gust dies down.
 struct FogAir {
     double t = 0;
     double gust_start = 6.0, gust_len = 4.0, gust_peak = 0.8;
     float gust = 0;
     double carried[2] = {};
-    float lara[3] = {}, move = 0, dir[3] = {0, 0, 1}, last[3] = {};
-    bool have = false;
     uint32_t rng = 0x9E3779B9u;
 };
 FogAir g_air;
@@ -4675,33 +4707,162 @@ void air_tick() {
         if (ph < was) a.carried[i] = 0.0;
         a.carried[i] += a.gust * dt;
     }
-    const LaraNow l = lara_now();
-    if (!l.ok) {
-        a.have = false;
+}
+
+// ------------------------------------------------------------------------------------------------ gunfire in the air
+// Lara's shots change the air (rk_shot in kFog has the physics), handed over by the FireWeapon hook (hitfx.cpp, game
+// thread). Each shot leaves a wake along the bullet's path (2.2 s) and a puff at the muzzle (5 s; shots fired close
+// together from about the same place share one: the two pistols, a burst, a blast's pellets). What each gun gives the
+// air comes from real cartridges: the bullet's speed, calibre and drag coefficient (the wake: its drag, Cd A rho U^2 / 2
+// a metre, handed over as momentum and, once the wake has stirred it into the air, as heat) and the powder's mass and
+// the gas's speed (the puff: its momentum, its heat). The air is a cold cave's: 0 C, saturated, holding the droplets
+// the fog's thickness says (rk_frox_at). Heat in such air evaporates droplets until it is saturated again: of heat Q,
+// gamma / (1 + gamma) goes into that (gamma = L dqs/dT / cp, 0.68 at 0 C) and the rest warms it (the puff's buoyancy);
+// the powder gas's own water (a fifth of the gas) takes back some. The gas carries the powder's smoke (a percent of it
+// leaves as particles), which is what of a shot shows in the air: a pistol's heat dries some 0.05 g of the mist, a
+// pocket of a metre or two that changes the cave's thin mist by less than a percent, while its few mg of smoke veil
+// the puff for a moment.
+// The wake takes one liberty: the air takes each bullet as kWiden times as wide as it is (a wake kWiden times as wide:
+// A kWiden^3 times, as a turbulent wake grows like (Cd A x)^(1/3)). A real 9 mm bullet's wake moves the air a few
+// centimetres in a tube some 20 cm across and dries it for a frame, too little to see. The puffs are as they are.
+// fog_gunfire scales the charge: 1 is a real cartridge (as in life, a pistol's smoke hardly shows in this light and is
+// gone within a few frames), 10 (the default) as if it held ten times the powder: ten times the smoke, the heat and the
+// push, the puff going a fourth root of that (1.8 times) further and higher; then it shows, a little.
+constexpr float kUnitsPerMetre = 435.0f;   // (Lara, about 1.75 m, is about 760 units tall)
+constexpr float kShotNu = 0.04f;           // m^2/s, the wake's eddy viscosity (rk_shot: nu = 7569 units^2/s)
+constexpr float kWiden = 2.0f;
+constexpr float kAirRho = 1.27f, kAirCp = 1005.0f, kAirT = 273.0f;   // the air at 0 C: kg/m^3, J/(kg K), K
+constexpr float kLatent = 2.5e6f, kGammaWet = 0.68f;                 // J/kg; L dqs/dT / cp at 0 C
+// the powder: J/kg; the share of that the gas leaves the muzzle with as heat; water's share of the gas
+constexpr float kPowderJ = 4.0e6f, kPowderGas = 0.4f, kPowderWater = 0.2f;
+// its smoke: the share of the powder that leaves as particles (smokeless powder: about 1 %, a few mg a 9 mm round),
+// and how much light a gram of fresh smoke takes out (m^2/g: its mass extinction)
+constexpr float kSmokeShare = 0.01f, kSmokeExt = 5.0f;
+struct GunAir { float speed, calibre_mm, cd, gas_g, gas_speed; };
+const GunAir kGunAir[4] = {
+    {360.0f, 9.0f, 0.30f, 0.35f, 540.0f},         // pistols: 9 mm Parabellum (m/s, mm, -, g of powder, m/s)
+    {450.0f, 10.9f, 0.30f, 1.0f, 700.0f},         // magnums: .44 Magnum
+    {390.0f, 9.0f, 0.30f, 0.35f, 590.0f},         // uzis: 9 mm from a longer barrel
+    {400.0f, 8.4f, 0.47f, 2.0f / 6.0f, 600.0f},   // shotgun: a 00 buckshot pellet (a sphere drags more), a sixth of
+                                                  // the charge (six a blast, sharing one puff)
+};
+struct AirShot {
+    int kind;                // 0 none, 1 a wake, 2 a puff
+    float m[3], d[3], len;   // where it starts, the way the bullet went, how far it flew
+    float k[4];              // as uShot [2]
+    float charge, push;      // a puff: its powder (kg, times fog_gunfire), its gas's momentum (kg m/s)
+    double t0;
+};
+constexpr int kShots = 16;   // (uShot[48])
+AirShot g_shots[kShots] = {};
+std::mutex g_shot_mx;
+
+bool shot_live(const AirShot& s, double now) {
+    return s.kind != 0 && now - s.t0 <= (s.kind == 1 ? 2.2 : 5.0);
+}
+
+// A puff's reach, rise and drying, from its powder and its gas's momentum (rk_shot).
+void puff_physics(AirShot& s) {
+    // the reach after 1 s: c (I / rho)^(1/4), c about 2 (turbulent puffs)
+    s.k[0] = 2.0f * powf(s.push / kAirRho, 0.25f) * kUnitsPerMetre;
+    const float heat = kPowderGas * kPowderJ * s.charge;   // J
+    const float dried = fmaxf(kGammaWet * heat / kLatent - kPowderWater * s.charge, 0.0f) / (1.0f + kGammaWet);   // kg
+    const float buoyancy = 9.81f * (heat - kLatent * dried) / (kAirRho * kAirCp * kAirT);   // m^4/s^2
+    s.k[1] = 2.351f * powf(buoyancy, 0.25f) * kUnitsPerMetre;   // the rise after 1 s: (3 / (2 pi 0.25^3))^(1/4) B^(1/4)
+    s.k[2] = dried * 1000.0f * kUnitsPerMetre * kUnitsPerMetre * kUnitsPerMetre;   // g/m^3 units^3
+    // the smoke S: how much light it takes out, all of it (m^2, in units^2)
+    s.k[3] = s.charge * 1000.0f * kSmokeShare * kSmokeExt * kUnitsPerMetre * kUnitsPerMetre;
+}
+
+// The shots still changing the air now, as uShot takes them (3 vec4 each); how many. Render thread.
+int shots_now(float* out) {
+    const double now = g_air.t;
+    std::lock_guard<std::mutex> lock(g_shot_mx);
+    int n = 0;
+    for (const AirShot& s : g_shots) {
+        if (!shot_live(s, now)) continue;
+        const double age = now - s.t0;
+        float* o = out + 12 * n++;
+        o[0] = s.m[0]; o[1] = s.m[1]; o[2] = s.m[2]; o[3] = age > 0.0 ? static_cast<float>(age) : 0.0f;
+        o[4] = s.d[0]; o[5] = s.d[1]; o[6] = s.d[2]; o[7] = s.len;
+        o[8] = s.k[0]; o[9] = s.k[1]; o[10] = s.k[2]; o[11] = s.kind == 2 ? s.k[3] : 0.0f;
+    }
+    return n;
+}
+
+// Where a new entry goes: a free one, else the one that matters least now: the oldest wake (its heat long spread
+// out), else the oldest puff. Not `keep`.
+AirShot& shot_slot(double now, const AirShot* keep) {
+    AirShot* best = nullptr;
+    double worth = -1.0;
+    for (AirShot& s : g_shots) {
+        if (&s == keep) continue;
+        if (!shot_live(s, now)) return s;
+        const double w = (s.kind == 1 ? 10.0 : 0.0) + (now - s.t0);
+        if (w > worth) { worth = w; best = &s; }
+    }
+    return *best;
+}
+
+}  // namespace
+
+bool gunfire_air_wanted() { return rock_mod.on && g_fog_on && g_fog.gunfire > 0.0f; }
+
+void gunfire_air(int weapon, const float muzzle[3], const float dir[3], float length) {
+    if (weapon < 1 || weapon > 4) return;
+    const GunAir& gun = kGunAir[weapon - 1];
+    const float gain = g_fog.gunfire;
+    const double now = fog_seconds();
+    std::lock_guard<std::mutex> lock(g_shot_mx);
+    // the wake
+    const float area = 3.14159265f * 0.25e-6f * gun.calibre_mm * gun.calibre_mm * kWiden * kWiden * kWiden;   // m^2
+    const float drag = 0.5f * kAirRho * gun.speed * gun.speed * gun.cd * area;   // N: the J it leaves a metre
+    AirShot& w = shot_slot(now, nullptr);
+    w = {};
+    w.kind = 1;
+    for (int k = 0; k < 3; ++k) { w.m[k] = muzzle[k]; w.d[k] = dir[k]; }
+    w.len = length;
+    w.k[0] = gain * gun.cd * area * gun.speed / (8.0f * 3.14159265f * kShotNu) * kUnitsPerMetre;   // Q (units)
+    w.k[1] = gun.speed * kUnitsPerMetre;
+    // H: the water its heat evaporates a metre (g), times units^2 a m^2
+    w.k[2] = gain * kGammaWet / (1.0f + kGammaWet) * drag / kLatent * 1000.0f * kUnitsPerMetre * kUnitsPerMetre;
+    w.t0 = now;
+    // the puff, or its share of one from about the same place just before (the other pistol, the burst so far, the
+    // blast's other pellets): the gas mixes into the same air; it starts between them
+    const float charge = gain * gun.gas_g * 1e-3f, push = charge * gun.gas_speed;
+    for (AirShot& s : g_shots) {
+        if (s.kind != 2 || now - s.t0 > 0.5 || s.charge <= 0.0f) continue;
+        float d2 = 0.0f;
+        for (int k = 0; k < 3; ++k) d2 += (s.m[k] - muzzle[k]) * (s.m[k] - muzzle[k]);
+        if (d2 > 200.0f * 200.0f) continue;
+        const float a = s.charge / (s.charge + charge);
+        float dl = 0.0f;
+        for (int k = 0; k < 3; ++k) {
+            s.m[k] = a * s.m[k] + (1.0f - a) * muzzle[k];
+            s.d[k] = a * s.d[k] + (1.0f - a) * dir[k];
+            dl += s.d[k] * s.d[k];
+        }
+        dl = sqrtf(dl);
+        if (dl > 1e-3f)
+            for (float& c : s.d) c /= dl;
+        s.len = fminf(s.len, length);
+        s.charge += charge;
+        s.push += push;
+        puff_physics(s);
         return;
     }
-    const float p[3] = {static_cast<float>(l.x), static_cast<float>(l.y) - 420.0f, static_cast<float>(l.z)};
-    float target = 0.0f;
-    if (a.have) {
-        const float vx = static_cast<float>((p[0] - a.last[0]) / dt), vz = static_cast<float>((p[2] - a.last[2]) / dt);
-        const float sp = sqrtf(vx * vx + vz * vz);
-        if (sp < 20000.0f) {   // (not a jump to another place)
-            target = sp / 600.0f > 1.0f ? 1.0f : sp / 600.0f;
-            if (sp > 60.0f) {
-                const float k = static_cast<float>(dt * 6.0 > 1.0 ? 1.0 : dt * 6.0);
-                a.dir[0] += (vx / sp - a.dir[0]) * k;
-                a.dir[2] += (vz / sp - a.dir[2]) * k;
-                const float n = sqrtf(a.dir[0] * a.dir[0] + a.dir[2] * a.dir[2]);
-                if (n > 1e-3f) { a.dir[0] /= n; a.dir[2] /= n; }
-            }
-        }
-    }
-    const float rate = static_cast<float>(target > a.move ? dt * 4.0 : dt * 1.0);
-    a.move += (target - a.move) * (rate > 1.0f ? 1.0f : rate);
-    memcpy(a.last, p, sizeof p);
-    memcpy(a.lara, p, sizeof p);
-    a.have = true;
+    AirShot& p = shot_slot(now, &w);
+    p = {};
+    p.kind = 2;
+    for (int k = 0; k < 3; ++k) { p.m[k] = muzzle[k]; p.d[k] = dir[k]; }
+    p.len = length;
+    p.charge = charge;
+    p.push = push;
+    p.t0 = now;
+    puff_physics(p);
 }
+
+namespace {
 
 // ------------------------------------------------------------------------------------------------ water, breath
 // The water map: per cell of 1024 x 1024 units over the level, where the water's surface is (a water room's sector
@@ -5247,8 +5408,10 @@ void set_fog(Prog& s) {
     const float a[4] = {g_fog.haze * at->haze, g_fog.mist * at->mist, g_fog.wisps * at->wisps, g_fog_on ? 1.0f : 0.0f};
     const float b[4] = {g_fog_rgb[0], g_fog_rgb[1], g_fog_rgb[2], g_fog.light * at->light};
     const float c[4] = {sec, static_cast<float>(w.carried[0]), static_cast<float>(w.carried[1]), 2600.0f};
-    const float d[4] = {w.lara[0], w.lara[1], w.lara[2], w.have ? w.move : 0.0f};
-    const float e[4] = {w.dir[0], 0.0f, w.dir[2], w.gust};
+    float shots[kShots * 12];
+    const int nshots = s.fog[7] >= 0 && g_fog.gunfire > 0.0f ? shots_now(shots) : 0;
+    const float e[4] = {static_cast<float>(nshots), 0.0f, 0.0f, w.gust};
+    if (nshots > 0) put(7, shots, 3 * nshots);
     const float o[4] = {static_cast<float>(g_level.x0), static_cast<float>(g_level.y0), static_cast<float>(g_level.z0),
                         g_level.ok && !g_level.fog.empty() ? 1.0f : 0.0f};
     const float n[4] = {static_cast<float>(g_level.nx), static_cast<float>(g_level.fny), static_cast<float>(g_level.nz),
@@ -5257,7 +5420,7 @@ void set_fog(Prog& s) {
     const float sf[4] = {0.7e-4f, 7000.0f, 0.0f, 0.0f};
     const float wa[4] = {g_fog.caustics, g_fog.ripples, g_fog.wet, sec};
     const float fl[4] = {g_fog.flesh * at->flesh, sec, 0.0f, 0.0f};
-    put(0, a); put(1, b); put(2, c); put(3, o); put(4, n); put(7, d); put(8, e); put(9, sh); put(10, sf); put(11, wa);
+    put(0, a); put(1, b); put(2, c); put(3, o); put(4, n); put(8, e); put(9, sh); put(10, sf); put(11, wa);
     put(12, g_water_o); put(15, fl); put(22, g_wave_o);
     unit(5, kFogUnit); unit(6, kFogNoiseUnit); unit(13, kWaterUnit); unit(16, kFleshUnit); unit(21, 8);   // (kWaveUnit)
     unit(27, kFroxUnit); put(28, g_frox_o); put(29, g_frox_d);
@@ -6084,7 +6247,10 @@ void froxel_pass(Prog& cur) {
         g.ProgramUniform4fv(f.scatter, f.sp.fog[9], 1, none);
     }
     const float D[4] = {kFroxNear, logf(kFroxFar / kFroxNear), static_cast<float>(f.d), 1.0f};
-    const float C[4] = {static_cast<float>(f.w), static_cast<float>(f.h), 0.0f, 0.0f};
+    // (z w: a cell's width and height 1 unit from the eye, from the projection's scale on x and y)
+    const float sx = fabsf(proj[0]), sy = fabsf(proj[5]);
+    const float C[4] = {static_cast<float>(f.w), static_cast<float>(f.h), sx > 1e-6f ? 2.0f / (sx * f.w) : 0.0f,
+                        sy > 1e-6f ? 2.0f / (sy * f.h) : 0.0f};
     g.ProgramUniformMatrix4fv(f.scatter, f.s_ip, 1, 0, ip);
     g.ProgramUniform4fv(f.scatter, f.s_d, 1, D);
     g.ProgramUniform4fv(f.scatter, f.s_c, 1, C);
@@ -7066,6 +7232,8 @@ bool init() {
     const bool frames = hook_slot(exe, EXE_IAT_SWAPBUFFERS, &hk_swap_buffers, &g.SwapBuffers, "SwapBuffers");
     log("rock: hooks in place (%s, per texture %s; GL state %s, frames %s)", rock_mod.on ? "on" : "off",
         g_per_texture ? "on" : "off", st_ok ? "followed" : "asked", frames ? "seen" : "not seen");
+    // Lara's shots for the air (the FireWeapon hook is hitfx.cpp's; it is put in place once, whoever asks first)
+    log("rock: gunfire in the air x%.2f (shots %s)", g_fog.gunfire, shot_hooks_install() ? "seen" : "not seen");
     log_preset("starting with");
     return true;
 }
@@ -7192,6 +7360,11 @@ const ValueRow kValues[] = {
      &g_fog.breath},
     {L"Breathing walls", nullptr, L"Atlantis: the flesh walls slowly swell and sink back. 0 = still.", nullptr, 3,
      0.05f, false, &g_fog.flesh},
+    {L"Gunfire in the air", nullptr,
+     L"What Lara's shots do to the air, worked out from real cartridges: each muzzle's hot gas blows a puff of powder "
+     L"smoke forward that rises as it warms and spreads into the mist within a second or two, its heat drying the "
+     L"mist it takes in, and each bullet drags the air and the smoke along its path. 1 = a real cartridge (as in "
+     L"life it hardly shows), 10 = as if ten times the powder. 0 = none.", nullptr, 30, 0.5f, false, &g_fog.gunfire},
     {L"Caustics", L"WATER",
      L"Under water the light the waves focus dances on the floor and the walls in a moving net, bright near the "
      L"surface, fading with depth. 0 = the game's own.", nullptr, 3, 0.05f, false, &g_fog.caustics},

@@ -140,6 +140,12 @@ void hit_feedback_kind(int kind);
 int hit_marker();
 // hitfx.cpp: puts the FireWeapon / GetSpheres hooks in place once (from Mod::init, DllMain-safe). True when they are.
 bool shot_hooks_install();
+// rock.cpp: the air wants Lara's shots (the Graphics mod is on and this level has its air). Any thread.
+bool gunfire_air_wanted();
+// rock.cpp: one of Lara's shots, for the air: the gun (1 pistols, 2 magnums, 3 uzis, 4 shotgun: one call a pellet),
+// where it left the gun (world units), its unit direction, how far the bullet flew from there. Game thread (the
+// FireWeapon hook); the fog and the specks react to it over the next seconds.
+void gunfire_air(int weapon, const float muzzle[3], const float dir[3], float length);
 // headshot.cpp: called by the FireWeapon hook after one of Lara's shots damaged `item` (game thread). best = the
 // mesh the game's ray hit (-1 unknown), sph = world spheres of its meshes. A headshot gets the extra damage (and,
 // when it kills, the head is knocked off next tick). Returns true for a headshot; head = that head's sphere.

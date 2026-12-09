@@ -30,6 +30,8 @@ static double g_kick = 0.0;
 static int g_kicks = 0;
 void camera_kick(double s) { g_kick = s; ++g_kicks; }
 bool aim_ray(double*, double*) { return false; }
+bool gunfire_air_wanted() { return false; }
+void gunfire_air(int, const float*, const float*, float) {}
 static void* g_slide_hook = nullptr;
 static void* g_coll_hook = nullptr;
 static int g_orig_slide_calls = 0;

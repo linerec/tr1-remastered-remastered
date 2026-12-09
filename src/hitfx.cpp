@@ -9,6 +9,10 @@
 // (seen through a hook on GetSpheres while FireWeapon runs). One marker / kick per tick (a shotgun blast
 // counts once). Without the hooks it falls back to comparing the active enemies' hit points after LaraControl while
 // one of her guns is flashing.
+// The same hook hands every shot, hit or miss, to the air (rock.cpp gunfire_air: the fog and the specks react to the
+// bullet and the muzzle's blast), whether or not this mod is on.
+#include <intrin.h>
+
 #include <cmath>
 #include <cstdlib>
 
@@ -86,12 +90,111 @@ void on_hit(uint8_t* target, int16_t hp0) {
     }
 }
 
+// --- each shot for the air (rock.cpp: gunfire_air): where the bullet left the gun, which way it flew, how far ---
+struct GameVec { int32_t x, y, z; int16_t room, pad; };
+using LosFn = int(__fastcall*)(GameVec*, GameVec*);
+using FloorFn = void*(__fastcall*)(int, int, int, int16_t*);
+using TargetPosFn = void(__fastcall*)(uint8_t*, GameVec*);
+int g_air_logged = 0;
+
+// The engine's line of sight (as LOS does it): `to` ends at the first wall, floor or ceiling on the way.
+void los_clip(GameVec from, GameVec* to) {
+    auto xlos = reinterpret_cast<LosFn>(g_base + tr1::RVA_XLOS);
+    auto zlos = reinterpret_cast<LosFn>(g_base + tr1::RVA_ZLOS);
+    auto clip = reinterpret_cast<LosFn>(g_base + tr1::RVA_CLIP_TARGET);
+    auto get_floor = reinterpret_cast<FloorFn>(g_base + tr1::RVA_GET_FLOOR);
+    int l2;
+    if (std::abs(to->x - from.x) < std::abs(to->z - from.z)) {
+        xlos(&from, to);
+        l2 = zlos(&from, to);
+    } else {
+        zlos(&from, to);
+        l2 = xlos(&from, to);
+    }
+    if (l2 == 0) return;
+    get_floor(to->x, to->y, to->z, &to->room);
+    clip(&from, to);
+}
+
+// After FireWeapon (result 1 hit, -1 miss): the shot's own direction from the view matrix FireWeapon left (its
+// random spread included; the arm's angles if that does not look right), its length to the target it hit or the
+// first wall, and the muzzle: where the game puts the gun flash (DrawGunFlash: 155 / 180 units along the hand, 55
+// across; the shotgun about 285 along the right hand). Reads game memory: called inside __try.
+void shot_to_air(int weapon, int result, uint8_t* target, const int16_t* angles, uintptr_t ret) {
+    uint8_t* lara = tr1::lara_item();
+    if (!lara || !angles) return;
+    const int32_t lx = *reinterpret_cast<int32_t*>(lara + tr1::ITEM_POS_X);
+    const int32_t ly = *reinterpret_cast<int32_t*>(lara + tr1::ITEM_POS_Y);
+    const int32_t lz = *reinterpret_cast<int32_t*>(lara + tr1::ITEM_POS_Z);
+    const GameVec s = {lx, ly - tr1::GUN_HEIGHT, lz, *reinterpret_cast<int16_t*>(lara + tr1::ITEM_ROOM), 0};
+    constexpr double kAngle = 3.14159265358979323846 / 32768.0;
+    const double yaw = angles[0] * kAngle, pitch = angles[1] * kAngle;
+    double d[3] = {std::sin(yaw) * std::cos(pitch), -std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
+    bool from_matrix = false;
+    const int32_t* mx = *reinterpret_cast<int32_t* const*>(g_base + tr1::RVA_PHD_MXPTR);
+    if (mx) {
+        const double v[3] = {mx[8] / 16384.0, mx[9] / 16384.0, mx[10] / 16384.0};
+        const double len = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        // (the spread is a few degrees: further off, the matrix is not the shot's)
+        if (len > 0.9 && len < 1.1 && (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / len > 0.9) {
+            for (int k = 0; k < 3; ++k) d[k] = v[k] / len;
+            from_matrix = true;
+        }
+    }
+    GameVec t = s;
+    t.x += static_cast<int32_t>(d[0] * 16384.0);
+    t.y += static_cast<int32_t>(d[1] * 16384.0);
+    t.z += static_cast<int32_t>(d[2] * 16384.0);
+    los_clip(s, &t);
+    double reach = (t.x - s.x) * d[0] + (t.y - s.y) * d[1] + (t.z - s.z) * d[2];
+    if (result == 1 && target) {   // a hit: it stopped in the target (about its middle)
+        GameVec c = {};
+        reinterpret_cast<TargetPosFn>(g_base + tr1::RVA_TARGET_POS)(target, &c);
+        const double along = (c.x - s.x) * d[0] + (c.y - s.y) * d[1] + (c.z - s.z) * d[2];
+        if (along > 0.0 && along < reach) reach = along;
+    }
+    if (reach < 0.0) reach = 0.0;
+    // the muzzle
+    const bool left = weapon != 4 && ret == reinterpret_cast<uintptr_t>(g_base + tr1::RVA_FIRE_RET_LEFT);
+    const int32_t* j = reinterpret_cast<const int32_t*>(lara + tr1::ITEM_JOINT_MATRICES +
+                                                        (left ? tr1::JOINT_HAND_L : tr1::JOINT_HAND_R) * tr1::JOINT_STRIDE);
+    static const double kAlong[5] = {0.0, 155.0, 155.0, 180.0, 285.0}, kAcross[5] = {0.0, 55.0, 55.0, 55.0, 0.0};
+    const double base[3] = {static_cast<double>(lx), static_cast<double>(ly), static_cast<double>(lz)};
+    double m[3];
+    for (int k = 0; k < 3; ++k)
+        m[k] = base[k] + (j[4 * k + 3] >> 14) + (j[4 * k + 1] * kAlong[weapon] + j[4 * k + 2] * kAcross[weapon]) / 16384.0;
+    const double rel[3] = {m[0] - s.x, m[1] - s.y, m[2] - s.z};
+    const double along = rel[0] * d[0] + rel[1] * d[1] + rel[2] * d[2];
+    const double r2 = rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2];
+    const bool hand_ok = (j[3] | j[7] | j[11]) != 0 && along > -50.0 && r2 - along * along < 450.0 * 450.0;
+    if (!hand_ok)   // (no hand drawn yet, or a pose far off the shot: in front of her chest instead)
+        for (int k = 0; k < 3; ++k) m[k] = base[k] + (k == 1 ? -tr1::GUN_HEIGHT : 0) + d[k] * (weapon == 4 ? 330.0 : 150.0);
+    const double end = reach - ((m[0] - s.x) * d[0] + (m[1] - s.y) * d[1] + (m[2] - s.z) * d[2]);
+    const float fm[3] = {static_cast<float>(m[0]), static_cast<float>(m[1]), static_cast<float>(m[2])};
+    const float fd[3] = {static_cast<float>(d[0]), static_cast<float>(d[1]), static_cast<float>(d[2])};
+    gunfire_air(weapon, fm, fd, static_cast<float>(end > 0.0 ? end : 0.0));
+    if (g_air_logged < 8) {
+        ++g_air_logged;
+        log("hitfx: shot for the air: gun %d (%s), muzzle %.0f %.0f %.0f (%s), dir %.3f %.3f %.3f (%s), %.0f units%s",
+            weapon, weapon == 4 ? "shotgun" : (left ? "left" : "right"), m[0], m[1], m[2], hand_ok ? "hand" : "chest",
+            d[0], d[1], d[2], from_matrix ? "matrix" : "arm angles", end, result == 1 ? " (hit)" : "");
+    }
+}
+
 int __fastcall fire_hook(int weapon, uint8_t* target, uint8_t* src, int16_t* angles) {
     const int16_t hp0 = target ? *reinterpret_cast<int16_t*>(target + tr1::ITEM_HITPOINTS) : 0;
+    const uintptr_t ret = reinterpret_cast<uintptr_t>(_ReturnAddress());   // (the hook is jumped to: the caller's)
     g_fire_target = target;
     g_fire_best = -1;
     const int r = g_orig_fire(weapon, target, src, angles);
     g_fire_target = nullptr;
+    if (r != 0 && weapon >= 1 && weapon <= 4 && gunfire_air_wanted()) {
+        __try {
+            shot_to_air(weapon, r, target, angles, ret);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            log("hitfx: access violation following a shot for the air; ignored");
+        }
+    }
     if (r == 1 && target && hp0 > 0 && *reinterpret_cast<int16_t*>(target + tr1::ITEM_HITPOINTS) < hp0) {
         __try {
             on_hit(target, hp0);

@@ -42,6 +42,8 @@ void cfg_str(const wchar_t* sec, const wchar_t* key, const wchar_t* def, wchar_t
 static double g_kick = 0.0;
 static int g_kicks = 0;
 void camera_kick(double s) { g_kick = s; ++g_kicks; }
+bool gunfire_air_wanted() { return false; }   // (the air is rock.cpp's; not in this test)
+void gunfire_air(int, const float*, const float*, float) {}
 static bool g_aim = false;
 bool aim_ray(double o[3], double d[3]) {   // from her shoulder straight along +z at the head's height
     if (!g_aim) return false;

@@ -45,6 +45,17 @@ Next version
   and the light shafts show looking toward the light rather than as a grey veil over everything. The snow textures
   get the fog like the faces next to them (they stood out as darker patches), fewer ice crystals float in the air,
   and the snow's edge on walls no longer shows saw teeth.
+- The fog looks the same whether Lara runs or stands. It no longer swirls, follows her and thins out around her
+  while she moves, and each cell of the air volume now takes what its whole stretch of air holds (two points, the
+  noise averaged over the cell's size) instead of one point: as the camera moved, that point caught different
+  clumps from frame to frame and the fog seemed to boil.
+- Gunfire in the air: each shot's muzzle gas blows a puff of powder smoke forward that rises as it warms and
+  spreads into the mist within a second or two, its heat drying the mist it takes in, and each bullet drags the air
+  and the smoke along its path; the ice crystals move with the air too. Worked out from real cartridges (bullet
+  speed, calibre and drag, powder charge and gas speed; turbulent wake and puff growth, buoyant rise, evaporation in
+  saturated 0 C air, smoke's light extinction). A real cartridge hardly shows in this light, as in life, so the
+  default is as if ten times the powder. World panel row "Gunfire in the air", ini key fog_gunfire (100 = a real
+  cartridge, 1000 the default, 0 none).
 - Deep snow on snowy floors: Lara wades through it, each leg pushing its own hole, leaving a trench and footprints
   where her feet came down that fill in again after a few seconds; enemies wade too; items lie in a hollow so they stay in sight; the snow piles against walls, hangs over
   drops and ends in a soft, uneven edge on the stone around it. Sand gets a thin layer with footprints. Where the
@@ -55,8 +66,8 @@ Next version
   over the floors and drifting wisps, in the level itself rather than over the picture: Lara, creatures, items and
   effects sit in it too, each by its own distance, and it is lit by the rooms' own light (dark corners stay dark).
   The air moves each place its own way, creeping in the dark and faster where the light comes in, with gusts from
-  outside now and then; it swirls around Lara as she moves through it and settles again. Tiny ice crystals float
-  in the air near you, sinking slowly and glinting now and then in the light. Its detail thins out with distance.
+  outside now and then. Tiny ice crystals float in the air near you, sinking slowly and glinting now and then in
+  the light. Its detail thins out with distance.
   Panel group COLD FOG: haze, ground mist, drifting wisps, light in the fog, ice crystals.
 - Every level has its own air now, not only Caves: cool mountain air in Vilcabamba, warm damp air and pollen in the
   Lost Valley, tomb dust, dusty sun in the Colosseum, golden Midas, damp Cistern, hot sandy Egypt, grimy mines, red
