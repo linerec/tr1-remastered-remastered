@@ -14,7 +14,26 @@ Next version
   outside now and then; it swirls around Lara as she moves through it and settles again. Tiny ice crystals float
   in the air near you, sinking slowly and glinting now and then in the light. Its detail thins out with distance.
   Panel group COLD FOG: haze, ground mist, drifting wisps, light in the fog, ice crystals.
-- Enter on Rough Rock in Customize opens its panel (looks, per texture, rock, plants, snow and snow light values),
+- Every level has its own air now, not only Caves: cool mountain air in Vilcabamba, warm damp air and pollen in the
+  Lost Valley, tomb dust, dusty sun in the Colosseum, golden Midas, damp Cistern, hot sandy Egypt, grimy mines, red
+  heat and spores in Atlantis, embers in the Great Pyramid; Lara's Home a little dust in the light. The panel group
+  is now AIR; its values scale every level's own (1 = as made).
+- Light shafts: the main light falls through the dusty air in beams, cut by everything that casts a shadow (walls,
+  pillars, Lara, creatures): the game's own shadow map followed along each line of sight. Dust floating in the air
+  shines where the light catches it, brightest looking toward the light.
+- Lara's breath shows in the cold (Caves): a little cloud from her mouth every few seconds, drifting away.
+- Atlantis: the flesh walls breathe, slowly swelling and sinking back, flushing and glistening as they swell.
+- Water, in every level: under the surface a moving net of light (caustics) dances on the floor and the walls, bright
+  near the surface and fading with depth, on Lara and creatures too; on the surface rings spread around Lara as she
+  swims, climbs in or out or falls in, the light glints off the waves and foam laps along the edges; the stone along
+  the water is wet up to a ragged line and the light thrown off the water plays on the walls just above it. The
+  water is found in the rooms as they are, so flooding and draining (the Cistern) follows. Panel group WATER.
+- Water surface, seen from above: it mirrors what stands around it (walls, pillars, Lara) and shows the floor below,
+  bent by the waves and fading into the water's blue-green with depth, mixed by the viewing angle as real water is
+  (screen-space reflections and refraction, as in modern engines). Panel row Reflections (0 = the game's own).
+- Real waves around Lara: a wave simulation stirred by her hands, feet and body as she swims, wades, climbs in or out
+  or falls in; the waves run out and bounce off the pool's walls, and the floor's net of light follows them.
+- Dust, pollen, spores and embers drift on little swirls of air instead of in straight lines. in Customize opens its panel (looks, per texture, rock, plants, snow and snow light values),
   changed live while the game waits; Esc saves them ([rock] in trr.ini). The panel scrolls when its rows do not fit.
 
 2.4.0-beta

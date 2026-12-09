@@ -120,11 +120,14 @@ TRR FEATURES (in Customize; default state in brackets)
   sways on grassy ground. Snowy floors get deep snow: Lara wades through it, each leg pushing its own hole,
   leaving a trench and footprints that fill in again after a few seconds, enemies wade too, items lie in a
   hollow so they stay in sight, and the snow ends in a soft, uneven edge on the stone around it. Sand gets a
-  thin layer with footprints. Caves has a cold fog in the level itself (a blue haze, mist lying low over the
-  floors, drifting wisps; Lara and everything else sit in it, lit by the rooms' own light); it drifts its own
-  way in each place, with gusts from outside, and swirls around Lara as she moves, and tiny ice crystals glint
-  in the air. Enter on it in
-  Customize opens its panel: looks, the rock, grass, snow and fog values, changed live while the game waits
+  thin layer with footprints. Every level has its own air in the level itself (Lara and everything else sit in
+  it, lit by the rooms' own light): a cold blue fog with ice crystals and Lara's breath in Caves, dust in the
+  tombs and Egypt, damp mist in the Cistern, red heat and spores in Atlantis, embers in the Pyramid. It drifts
+  its own way in each place, with gusts from outside, and swirls around Lara as she moves. The main light falls
+  through it in shafts, cut by walls, pillars and Lara, with dust shining in them. Water: the surface mirrors the
+  room and shows the floor below, bent by real waves that Lara stirs as she swims; a moving net of light under
+  the surface, glints and foam on top, wet stone along the edge. Atlantis' flesh walls breathe. Enter on it in
+  Customize opens its panel: looks, the rock, grass, snow, air and water values, changed live while the game waits
   behind it; Esc saves them ([rock] in trr.ini). Needs a graphics card with OpenGL 4 tessellation.
 
 

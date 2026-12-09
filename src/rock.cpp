@@ -28,6 +28,7 @@
 #include "game_tr1.h"
 #include "rock_tex.h"
 
+#include <algorithm>
 #include <atomic>
 #include <climits>
 #include <cmath>
@@ -174,7 +175,18 @@ struct Gl {
     void(RK_API* PixelStorei)(GLenum, GLint) = nullptr;
     void(RK_API* TexImage2D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*) = nullptr;
     void(RK_API* TexSubImage2D)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void*) = nullptr;
+    // the water's scene copy (screen-space reflections): loaded on their own, the rest works without them
+    void(RK_API* GenFramebuffers)(GLsizei, GLuint*) = nullptr;
+    void(RK_API* BindFramebuffer)(GLenum, GLuint) = nullptr;
+    void(RK_API* FramebufferTexture2D)(GLenum, GLenum, GLenum, GLuint, GLint) = nullptr;
+    void(RK_API* BlitFramebuffer)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLuint, GLenum) = nullptr;
+    GLenum(RK_API* CheckFramebufferStatus)(GLenum) = nullptr;
+    void(RK_API* GetFramebufferAttachmentParameteriv)(GLenum, GLenum, GLenum, GLint*) = nullptr;
+    void(RK_API* ReadBuffer)(GLenum) = nullptr;
+    void(RK_API* DrawBuffer)(GLenum) = nullptr;
+    GLenum(RK_API* GetError)() = nullptr;
 } g;
+bool g_ssr_ok = false;
 
 // tomb123.exe, Steam build 25209630 (PE time stamp / image size checked before anything is patched).
 constexpr DWORD EXE_TIMESTAMP = 0x6AA156AA;
@@ -284,22 +296,85 @@ struct Fog {
     float mist = 1.0f;    // the mist lying over the floors
     float wisps = 1.0f;   // drifting clumps
     float light = 1.0f;   // how much the air's light shows in it (low: a dark fog)
-    float ice = 1.0f;     // ice crystals glinting in the air (up to 1: how many; above: brighter)
+    float ice = 1.0f;     // the specks in the air (ice crystals, dust, pollen, embers, spores; up to 1: how many; above: brighter)
+    float shafts = 1.0f;  // light shafts: the room's main light through the dusty air, cut by everything that casts a shadow
+    // water
+    float caustics = 1.0f;   // the light's net dancing on everything under water
+    float ripples = 1.0f;    // the surface: rings around Lara, the light's glints, foam along the edges
+    float wet = 1.0f;        // stone wet along the water's edge, the light off the water playing on the walls above it
+    float reflect = 1.0f;    // the surface mirrors the scene and shows what is below, bent by the waves (screen space)
+    float breath = 1.0f;     // Lara's breath in the cold
+    float flesh = 1.0f;      // Atlantis: the flesh walls breathe
 };
 Fog g_fog;
 struct FogKey { const wchar_t* key; float Fog::*field; float lo, hi; };
 const FogKey kFogKeys[] = {
-    {L"fog_haze", &Fog::haze, 0, 3}, {L"fog_mist", &Fog::mist, 0, 3}, {L"fog_wisps", &Fog::wisps, 0, 3},
-    {L"fog_light", &Fog::light, 0, 3}, {L"fog_ice", &Fog::ice, 0, 2},
+    {L"fog_haze", &Fog::haze, 0, 3},         {L"fog_mist", &Fog::mist, 0, 3},     {L"fog_wisps", &Fog::wisps, 0, 3},
+    {L"fog_light", &Fog::light, 0, 3},       {L"fog_ice", &Fog::ice, 0, 2},       {L"fog_shafts", &Fog::shafts, 0, 3},
+    {L"water_caustics", &Fog::caustics, 0, 3}, {L"water_ripples", &Fog::ripples, 0, 3}, {L"water_wet", &Fog::wet, 0, 3},
+    {L"fog_breath", &Fog::breath, 0, 2},     {L"flesh_breathe", &Fog::flesh, 0, 3},
+    {L"water_reflect", &Fog::reflect, 0, 2},
 };
-// the levels with the fog, and its colour there
-bool fog_level(int n, float rgb[3]) {
-    if (n != 1) return false;
-    rgb[0] = 0.52f;   // Caves: a cold blue
-    rgb[1] = 0.66f;
-    rgb[2] = 0.88f;
-    return true;
-}
+
+// Each level's own air (the values above scale it: 1 = as made for that level). The fog's colour is the colour of the
+// air where it is lit; haze, mist and wisps as for Caves at 1; specks: what floats in the air; shafts: how much the
+// main light shows as beams, and their colour; breath: Lara's breath shows (cold).
+enum Speck { SP_NONE, SP_ICE, SP_DUST, SP_POLLEN, SP_EMBERS, SP_SPORES };
+struct Atmos {
+    float rgb[3];
+    float haze, mist, wisps, light;
+    int speck;
+    float specks;
+    float shafts;
+    float shaft_rgb[3];
+    bool breath;
+    float flesh;
+};
+const Atmos kAtmos[] = {
+    // 0 Lara's Home: still indoor air, a little dust in the light from the windows
+    {{0.78f, 0.76f, 0.72f}, 0.25f, 0.0f, 0.0f, 1.0f, SP_DUST, 0.5f, 1.0f, {1.00f, 0.93f, 0.80f}, false, 0.0f},
+    // 1 Caves: the cold
+    {{0.52f, 0.66f, 0.88f}, 1.0f, 1.0f, 1.0f, 1.0f, SP_ICE, 1.0f, 0.8f, {0.86f, 0.93f, 1.00f}, true, 0.0f},
+    // 2 City of Vilcabamba: cool mountain air, a light mist over the ponds
+    {{0.60f, 0.68f, 0.76f}, 0.35f, 0.3f, 0.25f, 1.0f, SP_DUST, 0.4f, 1.0f, {0.95f, 0.95f, 0.92f}, false, 0.0f},
+    // 3 The Lost Valley: warm, damp air, mist by the falls, pollen
+    {{0.64f, 0.72f, 0.62f}, 0.45f, 0.5f, 0.35f, 1.0f, SP_POLLEN, 0.6f, 1.1f, {1.00f, 0.94f, 0.78f}, false, 0.0f},
+    // 4 Tomb of Qualopec: dry tomb dust
+    {{0.64f, 0.60f, 0.54f}, 0.3f, 0.12f, 0.15f, 1.0f, SP_DUST, 0.7f, 1.2f, {1.00f, 0.90f, 0.74f}, false, 0.0f},
+    // 5 St. Francis' Folly: a deep shaft, the air thickening below
+    {{0.66f, 0.70f, 0.76f}, 0.35f, 0.25f, 0.15f, 1.0f, SP_DUST, 0.5f, 1.3f, {0.95f, 0.95f, 1.00f}, false, 0.0f},
+    // 6 Colosseum: sun and dust
+    {{0.80f, 0.72f, 0.58f}, 0.25f, 0.08f, 0.12f, 1.0f, SP_DUST, 0.6f, 1.0f, {1.00f, 0.90f, 0.70f}, false, 0.0f},
+    // 7 Palace Midas: warm, golden
+    {{0.80f, 0.72f, 0.56f}, 0.25f, 0.1f, 0.12f, 1.0f, SP_DUST, 0.4f, 1.0f, {1.00f, 0.86f, 0.60f}, false, 0.0f},
+    // 8 The Cistern: damp, cool, mist over the water
+    {{0.50f, 0.66f, 0.70f}, 0.4f, 0.45f, 0.25f, 1.0f, SP_DUST, 0.3f, 0.8f, {0.85f, 0.95f, 1.00f}, false, 0.0f},
+    // 9 Tomb of Tihocan
+    {{0.52f, 0.64f, 0.68f}, 0.35f, 0.35f, 0.2f, 1.0f, SP_DUST, 0.4f, 0.9f, {0.90f, 0.95f, 1.00f}, false, 0.0f},
+    // 10 City of Khamoon: hot, sandy air
+    {{0.86f, 0.72f, 0.52f}, 0.35f, 0.1f, 0.2f, 1.0f, SP_DUST, 0.8f, 1.3f, {1.00f, 0.86f, 0.62f}, false, 0.0f},
+    // 11 Obelisk of Khamoon
+    {{0.86f, 0.72f, 0.52f}, 0.35f, 0.1f, 0.2f, 1.0f, SP_DUST, 0.8f, 1.3f, {1.00f, 0.86f, 0.62f}, false, 0.0f},
+    // 12 Sanctuary of the Scion
+    {{0.84f, 0.72f, 0.54f}, 0.4f, 0.12f, 0.2f, 1.0f, SP_DUST, 0.6f, 1.2f, {1.00f, 0.88f, 0.66f}, false, 0.0f},
+    // 13 Natla's Mines: dust and grime
+    {{0.66f, 0.58f, 0.48f}, 0.35f, 0.18f, 0.2f, 1.0f, SP_DUST, 0.6f, 0.8f, {1.00f, 0.86f, 0.66f}, false, 0.0f},
+    // 14 Atlantis: hot red air, spores, the walls breathe
+    {{0.86f, 0.46f, 0.36f}, 0.35f, 0.25f, 0.25f, 1.0f, SP_SPORES, 0.7f, 0.6f, {1.00f, 0.62f, 0.45f}, false, 1.0f},
+    // 15 The Great Pyramid: lava's heat, embers
+    {{0.90f, 0.52f, 0.32f}, 0.3f, 0.12f, 0.2f, 1.0f, SP_EMBERS, 0.8f, 0.6f, {1.00f, 0.66f, 0.40f}, false, 1.0f},
+    // 16 Return to Egypt, 17 Temple of the Cat
+    {{0.86f, 0.72f, 0.52f}, 0.35f, 0.1f, 0.2f, 1.0f, SP_DUST, 0.8f, 1.3f, {1.00f, 0.86f, 0.62f}, false, 0.0f},
+    {{0.84f, 0.72f, 0.54f}, 0.35f, 0.12f, 0.2f, 1.0f, SP_DUST, 0.7f, 1.2f, {1.00f, 0.88f, 0.66f}, false, 0.0f},
+    // 18 Atlantean Stronghold, 19 The Hive
+    {{0.86f, 0.46f, 0.36f}, 0.35f, 0.25f, 0.25f, 1.0f, SP_SPORES, 0.7f, 0.6f, {1.00f, 0.62f, 0.45f}, false, 1.0f},
+    {{0.86f, 0.46f, 0.36f}, 0.35f, 0.25f, 0.25f, 1.0f, SP_SPORES, 0.8f, 0.6f, {1.00f, 0.62f, 0.45f}, false, 1.0f},
+};
+constexpr int kAtmosLevels = sizeof kAtmos / sizeof kAtmos[0];
+const Atmos* atmos_of(int n) { return n >= 0 && n < kAtmosLevels ? &kAtmos[n] : nullptr; }
+// the colour of what floats in the air, per kind
+const float kSpeckRgb[6][3] = {{0, 0, 0}, {0.80f, 0.90f, 1.00f}, {1.00f, 0.92f, 0.78f}, {1.00f, 0.95f, 0.70f},
+                               {1.00f, 0.55f, 0.18f}, {1.00f, 0.78f, 0.52f}};
 // Which snow / sand (class S) textures are snow: the white ones (average colour about 210, 211, 212; texture 80 is
 // snow with rock); the rest are yellow sand (average colours measured from the DDS files).
 bool texture_is_snow(int id) {
@@ -500,6 +575,29 @@ float rk_snow_field(vec3 p, vec3 fn, out vec4 sw) {
 }
 )GLSL";
 
+// Atlantis: the flesh walls breathe, slowly swelling and sinking back, each part in its own time. How much of the faces
+// at a room corner are flesh is a field of the position (like the shape's), so neighbouring faces move together.
+const char* const kFlesh = R"GLSL(
+uniform sampler3D uFleshLat;   // per room corner: how much of the faces meeting there are flesh
+uniform vec4 uFlesh;           // x how much they breathe (0 none), y seconds
+float rk_flesh_pulse(vec3 wp) {
+    if (uFlesh.x <= 0.0 || uLatO.w < 0.5) return 0.0;
+    vec3 size = vec3(textureSize(uFleshLat, 0));
+    vec3 c = (wp - uLatO.xyz) / vec3(1024.0, 256.0, 1024.0);
+    if (any(lessThan(c, vec3(-0.5))) || any(greaterThan(c, size - 0.5))) return 0.0;
+    float k = textureLod(uFleshLat, (c + 0.5) / size, 0.0).r;
+    if (k < 0.01) return 0.0;
+    float t = uFlesh.y;
+    float ph = rk_noise(wp * (1.0 / 2200.0)) * 4.0;
+    float b = sin(t * 1.25 + ph) * 0.65 + sin(t * 0.53 + ph * 1.7 + wp.y * (1.0 / 500.0)) * 0.35;
+    return uFlesh.x * k * 40.0 * b;
+}
+)GLSL";
+
+// What the shafts need from the game's uniforms, for the stages that do not declare them (tessellation, geometry).
+const char* const kShadowDecl = "uniform sampler2DArrayShadow sShadow;\nuniform mat4 uShadowMatrix;\n"
+                                "uniform vec4 uLightPos[4];\nuniform vec4 uLightCol[4];\n";
+
 // The cold fog, for everything that draws the world (put in at the game's own fog line): per pixel for Lara, creatures,
 // items and effects; for the rooms per point of their tessellation (the tessellation evaluation works it out, the pixel
 // shader puts it on; dense near the eye, sparse far off). From the eye to the
@@ -525,8 +623,47 @@ uniform vec4 uFogD;   // xyz Lara (her middle), w how much she moves (0..1)
 uniform vec4 uFogE;   // xyz the way she moves, w the gust now (0..1)
 uniform vec4 uFogO;   // the volume's corner (world), w 1 when it is there
 uniform vec4 uFogN;   // its texels across x, y, z (1024 x 128 x 1024 units each)
+uniform vec4 uFogS;   // the light shafts: rgb their colour, w how strong (0 none)
+uniform vec4 uFogF;   // x the dust that shows them, y how far they are followed (units)
 uniform sampler3D uFogVol;     // r the ground mist, g the air's light, b a the way gusts blow (x, z; 0.5 none)
 uniform sampler3D uFogNoise;   // tiling noise, 0..1, around 0.5
+// Is the point (from the eye) in the main light, not in a shadow? The game's own shadow map of its main light (the
+// one shadows are cast from: walls, pillars, Lara, creatures all in it); outside its view: no light.
+float rk_lit(vec3 p) {
+    vec4 sp = uShadowMatrix * vec4(p, 1.0);
+    if (sp.w <= 1.0) return 0.0;
+    sp.xyz /= sp.w;
+    if (any(lessThan(sp.xy, vec2(0.002))) || any(greaterThan(sp.xy, vec2(0.998)))) return 0.0;
+    return texture(sShadow, vec4(sp.xy, 0.0, clamp(sp.z, 0.0, 1.0)));
+}
+// The light shafts (volumetric light): along the ray from the eye the main light's light scattered toward the eye by
+// the dust in the air, where the shadow map says the light gets there. Brighter looking toward the light (the dust
+// scatters forward), streaked along the light's way (the dust's density, the same all along a beam), a point light
+// fading out far from it. Evenly spaced steps up to uFogF.y.
+vec3 rk_shafts(vec3 dir, float D, vec3 cam) {
+    vec4 L = uLightPos[0];
+    if (uFogS.w <= 0.0 || dot(uLightCol[0].xyz, vec3(1.0)) <= 0.0) return vec3(0.0);
+    float Ds = min(D, uFogF.y);
+    int Ns = int(clamp(6.0 + Ds / 260.0, 6.0, 26.0));
+    float dt = Ds / float(Ns);
+    float R = L.w > 0.5 ? max(3000.0, 0.8 * length(L.xyz)) : 1.0;
+    float acc = 0.0;
+    for (int i = 0; i < Ns; i++) {   // (a bound the compiler cannot unroll: the copies compile in a fraction)
+        vec3 p = dir * (dt * (float(i) + 0.5));
+        float vis = rk_lit(p);
+        if (vis <= 0.0) continue;
+        vec3 l = L.w > 0.5 ? L.xyz - p : L.xyz;
+        float dl = max(length(l), 1.0);
+        l /= dl;
+        float att = L.w > 0.5 ? 1.0 / (1.0 + dl * dl / (R * R)) : 1.0;
+        float cs = max(dot(l, dir), 0.0);
+        float ph = 0.3 + 1.5 * cs * cs * cs * cs;
+        vec3 w = p + cam;
+        float st = 0.45 + 1.1 * textureLod(uFogNoise, (w - l * dot(w, l)) * (1.0 / 7000.0), 0.0).r;
+        acc += vis * att * ph * st * st;
+    }
+    return uFogS.rgb * (uFogS.w * uFogF.x * dt * acc);
+}
 vec4 rk_fog_vol(vec3 p) {
     if (uFogO.w < 0.5) return vec4(0.0, 0.5, 0.5, 0.5);
     vec3 t = vec3((p.x - uFogO.x) / (1024.0 * uFogN.x), ((p.y - uFogO.y) / 128.0 + 0.5) / uFogN.y,
@@ -610,6 +747,8 @@ vec4 rk_cold_fog(vec3 rel) {
         S += T * (1.0 - st) * uFogB.rgb * (0.03 + 0.65 * uFogB.w * lg);
         T *= st;
     }
+    // the shafts, seen through about half the haze in front of them
+    S += rk_shafts(dir, D, cam) * exp(-uFogA.x * 0.1e-4 * min(D, uFogF.y));
     return vec4(S, T);
 }
 )GLSL";
@@ -624,6 +763,231 @@ vec4 rk_fog_apply(vec4 d, vec4 f, int mode) {
     else if (mode == 2) d.xyz *= f.a;
     else d.xyz = mix(vec3(d.w), d.xyz, f.a);
     return d;
+}
+)GLSL";
+
+// Water. Under the surface the game shades everything by a slow noise (shadeUW: d *= 0.25 + k * 2); that becomes
+// caustics: the net of light the waves focus onto the floor, moving all the time, sharp near the surface and fading
+// with depth, stretched on the walls. Along the edge the stone is wet (darker, with a sheen) up to a ragged line above
+// the water, and on the walls just above it the light thrown off the water plays. On the surface: rings spreading from
+// Lara (swimming, climbing in or out, falling in), the main light glinting, foam along the edges where the water meets
+// the stone. The water map (built from the rooms as they are now, flipped rooms too) says where the water is.
+const char* const kWater = R"GLSL(
+uniform vec4 uWater;    // x caustics, y the surface (rings, glints, foam), z wet stone, w seconds
+uniform vec4 uWaterO;   // the water map: x z its corner (world), z w its cells across x and z (1024 units each)
+uniform sampler2D uWaterMap;   // per cell: r the water's surface (y) here or next to it, g how far from water (cells,
+                               // 0 water), b which sides meet the stone (1 -x, 2 +x, 4 -z, 8 +z), a its depth (0: no water)
+uniform vec4 uRipple[8];       // rings: x z where, y when (seconds), w how strong (0 none)
+uniform sampler2D uWaveTex;    // the waves around Lara, 256 x 256: r the height (units), g the light their caustics
+                               // bring to the floor below (1 as on still water)
+uniform vec4 uWaveO;           // x z the grid's corner (world), z units per cell, w 1 while it runs
+// the waves' own caustics at a point of the floor (1 where they bring nothing)
+float rk_wave_caustic(vec2 xz) {
+    if (uWaveO.w < 0.5) return 1.0;
+    const float N = 256.0;
+    vec2 t = (xz - uWaveO.xy) / uWaveO.z;
+    if (any(lessThan(t, vec2(2.0))) || any(greaterThan(t, vec2(N - 3.0)))) return 1.0;
+    float edge = smoothstep(2.0, 30.0, min(min(t.x, t.y), min(N - t.x, N - t.y)));
+    return mix(1.0, textureLod(uWaveTex, t / N, 0.0).g, edge);
+}
+vec4 rk_water_cell(vec2 xz) {
+    if (uWaterO.z < 1.0) return vec4(0.0, 9.0, 0.0, 0.0);
+    ivec2 c = ivec2(floor((xz - uWaterO.xy) * (1.0 / 1024.0)));
+    if (any(lessThan(c, ivec2(0))) || c.x >= int(uWaterO.z) || c.y >= int(uWaterO.w)) return vec4(0.0, 9.0, 0.0, 0.0);
+    return texelFetch(uWaterMap, c, 0);
+}
+// cells of moving points: the distances to the nearest two
+vec2 rk_cw(vec2 p, float t) {
+    vec2 i = floor(p), f = p - i;
+    float f1 = 9.0, f2 = 9.0;
+    for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++) {
+            vec2 c = vec2(float(x), float(y));
+            vec3 h = rk_hash(vec3(i + c, 7.0)) * 0.5 + 0.5;
+            vec2 o = 0.5 + 0.36 * vec2(sin(t * (0.55 + 0.45 * h.z) + 6.2831853 * h.x),
+                                       cos(t * (0.5 + 0.45 * h.x) + 6.2831853 * h.y));
+            vec2 r = c + o - f;
+            float d = dot(r, r);
+            if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; }
+        }
+    return sqrt(vec2(f1, f2));
+}
+// the caustic net at a point of the floor (0 dark .. about 2 where two nets cross)
+float rk_caustic(vec2 xz, float t) {
+    vec2 w = xz * (1.0 / 380.0);
+    w += 0.25 * vec2(sin(w.y * 1.7 + t * 0.7), cos(w.x * 1.5 - t * 0.6));
+    vec2 F = rk_cw(w, t);
+    float c1 = 1.0 - smoothstep(0.0, 0.12, F.y - F.x);
+    vec2 G = rk_cw(xz * (1.0 / 230.0) + 11.3, t * 1.3 + 4.0);
+    float c2 = 1.0 - smoothstep(0.0, 0.10, G.y - G.x);
+    return c1 * c1 * 0.75 + c2 * c2 * 0.45 + 0.8 * c1 * c2;
+}
+// what the game's underwater shading multiplies by (h: depth below the surface, k: the game's slow noise there)
+float rk_uw_light(vec3 wp, float h, float k) {
+    float orig = 0.25 + k * 2.0;
+    if (uWater.x <= 0.0) return orig;
+    vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
+    float far = 1.0 - smoothstep(5000.0, 11000.0, length(wp - cam));
+    float deep = exp(-max(h, 0.0) / 2600.0);
+    float c = rk_caustic(wp.xz + vec2(0.35, 0.2) * max(h, 0.0), uWater.w) * far;   // (cast slantwise: stretched on walls)
+    float mine = rk_wave_caustic(wp.xz);   // Lara's own waves focusing the light: brighter lines, darker gaps
+    float lit = (0.45 + 0.45 * k + max(uWater.x, 0.0) * (2.5 * deep + 0.3) * c) * max(0.25, 1.0 + 1.6 * (mine - 1.0) * deep);
+    // (the game shades Lara this way all over while she swims at the surface: no caustics on what is above it)
+    return mix(orig, lit, min(uWater.x, 1.0) * smoothstep(-24.0, 40.0, h));
+}
+// Wet stone by the water: x how wet (0..1), y the light off the water playing here (walls just above it)
+vec2 rk_wet(vec3 wp, vec3 n) {
+    if (uWater.z <= 0.0) return vec2(0.0);
+    vec4 m = rk_water_cell(wp.xz);
+    if (m.g > 1.5) return vec2(0.0);
+    float above = m.r - wp.y;   // (y grows downward) how far above the water
+    if (above < -60.0) return vec2(0.0);   // under it: the game's underwater shading
+    float edge = 60.0 + 45.0 * rk_noise(wp * (1.0 / 150.0)) + 15.0 * rk_noise(wp * (1.0 / 37.0));
+    float wet = (1.0 - smoothstep(edge, edge + 120.0, above)) * (m.g > 0.5 ? 0.85 : 1.0);
+    float play = (1.0 - smoothstep(30.0, 600.0, above)) * smoothstep(-50.0, -10.0, above) * (1.0 - abs(n.y));
+    return vec2(min(wet * uWater.z, 1.0), play * uWater.z);
+}
+// the light off the water on a wall: the caustic net, upright
+float rk_water_play(vec3 wp) {
+    return rk_caustic(vec2(wp.x + wp.z, wp.y * 1.7), uWater.w * 1.2);
+}
+// The surface: the slopes of the rings at a point
+vec2 rk_ripple_slope(vec2 xz) {
+    vec2 s = vec2(0.0);
+    for (int i = 0; i < 8; i++) {
+        vec4 r = uRipple[i];
+        if (r.w <= 0.0) continue;
+        float age = uWater.w - r.y;
+        if (age < 0.0 || age > 4.5) continue;
+        vec2 dv = xz - r.xz;
+        float d = length(dv);
+        float x = d - (50.0 + age * 300.0);
+        float env = exp(-x * x * (1.0 / (2.0 * 110.0 * 110.0))) * exp(-age * 0.8) * r.w / (1.0 + d * (1.0 / 450.0));
+        s += dv / max(d, 1.0) * (cos(x * (6.2831853 / 52.0)) * env);
+    }
+    return s;
+}
+// The water's own waves around Lara: a wave equation solved on a grid of 8-unit cells that follows her (the CPU,
+// 60 steps a second), stirred by her hands, feet and body where they move through the surface, by her falling in
+// and climbing out, and thrown back by the pool's walls. The slope of its height field.
+vec2 rk_wave_slope(vec2 xz) {
+    if (uWaveO.w < 0.5) return vec2(0.0);
+    const float N = 256.0;
+    vec2 t = (xz - uWaveO.xy) / uWaveO.z;
+    if (any(lessThan(t, vec2(2.0))) || any(greaterThan(t, vec2(N - 3.0)))) return vec2(0.0);
+    vec2 uv = t / N;
+    float e = 1.0 / N;
+    float hx = textureLod(uWaveTex, uv + vec2(e, 0.0), 0.0).r - textureLod(uWaveTex, uv - vec2(e, 0.0), 0.0).r;
+    float hz = textureLod(uWaveTex, uv + vec2(0.0, e), 0.0).r - textureLod(uWaveTex, uv - vec2(0.0, e), 0.0).r;
+    float edge = smoothstep(2.0, 30.0, min(min(t.x, t.y), min(N - t.x, N - t.y)));
+    return vec2(hx, hz) * (edge / (2.0 * uWaveO.z));
+}
+// Screen-space reflections and refraction (the way UE's single-layer water and most AAA water do it): the scene drawn
+// before the water (colour and depth, copied once a frame) is looked into. Below: the scene behind the surface, pushed
+// aside by the waves' tilt as far as the water is deep there, and darkened toward the water's own colour with depth
+// (Beer-Lambert). Above: a ray along the mirrored view, marched across the depth buffer (growing steps, then a binary
+// search between the last two) until it passes behind what is drawn there; that colour, faded at the screen's edges
+// and with distance; where it finds nothing, the game's own reflection of the room's ambient light. Mixed by Fresnel.
+uniform sampler2D uSceneCol;
+uniform sampler2D uSceneDep;
+uniform vec4 uScene;    // the viewport: xy its corner, zw its size (pixels)
+uniform vec4 uScene2;   // x 1: this frame's copy is there, y refraction, z reflections
+mat4 rk_iP = mat4(1.0); // the projection, inverted (rk_ssr_water sets it)
+vec3 rk_view(vec3 p) { return vec3(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p), dot(uViewMatrix[2].xyz, p)); }
+vec3 rk_unview(vec3 v) { return v.x * uViewMatrix[0].xyz + v.y * uViewMatrix[1].xyz + v.z * uViewMatrix[2].xyz; }
+// the scene's point at uv (from the eye, world axes)
+vec3 rk_scene_at(vec2 uv) {
+    float d = textureLod(uSceneDep, uv, 0.0).r;
+    vec4 q = rk_iP * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+    return rk_unview(q.xyz / q.w);
+}
+// a point (from the eye) on the screen: uv, and w > 0 when it is in front of the eye
+vec3 rk_on_screen(vec3 p) {
+    vec4 c = uProjMatrix * vec4(rk_view(p), 1.0);
+    return vec3(c.xy / max(abs(c.w), 1e-4) * 0.5 + 0.5, c.w);
+}
+vec4 rk_ssr_water(vec3 p, vec3 n, vec3 fallback) {
+    rk_iP = inverse(uProjMatrix);
+    vec2 uv0 = (gl_FragCoord.xy - uScene.xy) / uScene.zw;
+    vec3 V = normalize(p);
+    vec3 nn = dot(n, V) > 0.0 ? -n : n;   // facing the eye
+    float lp = length(p);
+    float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(-V, nn), 0.0, 1.0), 5.0);
+    // refraction
+    float deep = max(length(rk_scene_at(uv0)) - lp, 0.0);
+    vec3 vt = rk_view(nn - vec3(0.0, -1.0, 0.0));   // the waves' tilt (a still surface's normal is (0, -1, 0))
+    vec2 uvr = clamp(uv0 + vt.xy * (0.05 * uScene2.y * clamp(deep / 500.0, 0.0, 1.0)), vec2(0.001), vec2(0.999));
+    float dr = length(rk_scene_at(uvr)) - lp;
+    if (dr < 0.0) { uvr = uv0; dr = deep; }   // (something in front of the water there: not that)
+    vec3 T = exp(-max(dr, 0.0) * vec3(0.00040, 0.00014, 0.00010));
+    vec3 refr = textureLod(uSceneCol, uvr, 0.0).rgb * T + fallback * 0.08 * (1.0 - T);
+    // reflection
+    vec3 refl = fallback;
+    if (uScene2.z > 0.0) {
+        vec3 R = reflect(V, nn);
+        float t = 24.0, t0 = 0.0;
+        vec2 uvh = vec2(0.0);
+        float hit = 0.0;
+        for (int i = 0; i < 28; i++) {
+            vec3 s = rk_on_screen(p + R * t);
+            if (s.z <= 0.0 || any(lessThan(s.xy, vec2(0.0))) || any(greaterThan(s.xy, vec2(1.0)))) break;
+            float ls = length(rk_scene_at(s.xy)), lr = length(p + R * t);
+            if (lr > ls && lr - ls < 90.0 + t * 0.12) {
+                float a = t0, b = t;   // between the last step in front and this one behind
+                for (int k = 0; k < 5; k++) {
+                    float m = 0.5 * (a + b);
+                    vec3 sm = rk_on_screen(p + R * m);
+                    if (length(p + R * m) > length(rk_scene_at(sm.xy))) b = m; else a = m;
+                }
+                uvh = rk_on_screen(p + R * b).xy;
+                t = b;
+                hit = 1.0;
+                break;
+            }
+            t0 = t;
+            t = t * 1.2 + 16.0;
+        }
+        if (hit > 0.0) {
+            float edge = smoothstep(0.0, 0.07, min(min(uvh.x, uvh.y), min(1.0 - uvh.x, 1.0 - uvh.y)));
+            float k = edge * (1.0 - smoothstep(7000.0, 14000.0, t)) * smoothstep(-0.2, 0.15, R.y * -1.0 + 0.2);
+            refl = mix(fallback, textureLod(uSceneCol, uvh, 0.0).rgb, k * uScene2.z);
+        }
+    }
+    return vec4(mix(refr, refl, F), 1.0);
+}
+// the surface's slope: the simulated waves where they run, the drawn rings elsewhere
+vec2 rk_surface_slope(vec2 xz) {
+    vec2 s = rk_wave_slope(xz) * 3.0;
+    if (uWaveO.w < 0.5) s += rk_ripple_slope(xz) * 0.2;
+    return s * uWater.y;
+}
+// what the surface adds: the main light glinting off the waves, foam along the edges (lev: how bright it is around)
+vec3 rk_water_add(vec3 wp, vec3 pos, vec3 n, float lev) {
+    vec3 vv = normalize(-pos);
+    vec4 L = uLightPos[0];
+    vec3 l = normalize(L.xyz - pos * L.w);
+    vec3 add = vec3(0.0);
+    if (dot(n, vv) > 0.0 && dot(n, l) > 0.0) {
+        float nh = max(dot(n, normalize(l + vv)), 0.0);
+        float sp = pow(nh, 260.0) * 3.0 + pow(nh, 40.0) * 0.12;
+        add += vec3(1.0, 0.97, 0.9) * sp * lev;
+    }
+    vec4 m = rk_water_cell(wp.xz);
+    if (m.a > 0.5 && m.b > 0.5) {
+        vec2 f = fract((wp.xz - uWaterO.xy) * (1.0 / 1024.0)) * 1024.0;
+        int sides = int(m.b + 0.5);
+        float d = 1e6;
+        if ((sides & 1) != 0) d = min(d, f.x);
+        if ((sides & 2) != 0) d = min(d, 1024.0 - f.x);
+        if ((sides & 4) != 0) d = min(d, f.y);
+        if ((sides & 8) != 0) d = min(d, 1024.0 - f.y);
+        float nz = rk_noise(vec3(wp.xz * (1.0 / 42.0), uWater.w * 0.35)) * 0.6
+                 + rk_noise(vec3(wp.xz * (1.0 / 13.0), uWater.w * 0.6)) * 0.3;
+        float width = 85.0 + 35.0 * sin(uWater.w * 0.9 + dot(wp.xz, vec2(0.004, 0.003)));   // lapping
+        float foam = (1.0 - smoothstep(width * 0.2, width, d + nz * 32.0)) * smoothstep(-0.35, 0.3, nz);
+        add += vec3(0.82, 0.88, 0.92) * foam * 0.75 * lev;
+    }
+    return add * uWater.y;
 }
 )GLSL";
 
@@ -649,7 +1013,8 @@ const char* const kTesMain = R"GLSL(
     float A = uRock.w > 0.5 ? rk_amp(dn) * k : 0.0;
     float seg = max(uRock3.x, length(wp - cam) * uRock3.y);
     float h = A > 0.5 ? rk_height(wp, seg) : 0.0;
-    vec3 P = wp + dn * (h * A);
+    float fp = rk_flesh_pulse(wp);
+    vec3 P = wp + dn * (h * A + fp);
     vec4 sw = vec4(0.0, 0.0, -1000.0, 0.0);
     if (uRock.w > 0.5) {   // the snow layer (y grows downward): a floor or a wall by the triangle itself
         vec3 tn = cross(w1 - w0, w2 - w0);
@@ -659,7 +1024,7 @@ const char* const kTesMain = R"GLSL(
     }
     vNormal = n;
     vFaceN = n;
-    vRock = vec4(h * min(k, 1.0), 0.0, A, 0.0);
+    vRock = vec4(h * min(k, 1.0), 0.0, A, fp * (1.0 / 40.0));   // (w: how far the flesh swelled, -1..1)
     vSnowW = sw;
     vUndisp = wp;
     vAvgN = dn;
@@ -983,19 +1348,63 @@ const char* const kGsBladeTail = R"GLSL(
 // distance, lit by the air's light (the fog's volume), faint most of the time and glinting now and then; they fade out
 // from 1500 to 2500 units (and right at the eye).
 const char* const kIceGs = R"GLSL(
-uniform vec4 uIce;   // x 1: the crystal pass, y seconds, z how many (0..1), w how bright
-void rk_ice_quad(vec3 c, float r, vec3 cam, float bright, float glint) {
+uniform vec4 uIce;      // x 1: the speck pass, y seconds, z how many (0..1), w how bright
+uniform vec4 uIce2;     // x what floats: 1 ice, 2 dust, 3 pollen, 4 embers, 5 spores; y Lara's breath (0 none)
+uniform vec4 uIceC;     // rgb their colour
+uniform vec4 uBreath;   // xyz her mouth (world), w seconds since this breath began (< 0: none)
+uniform vec4 uBreathD;  // xyz the way she faces, w where her feet are (y)
+// Curl noise (Bridson et al. 2007): the curl of a noise vector field is divergence-free, so what it carries swirls in
+// eddies like real air and never bunches up or thins out. Three noise potentials, the curl by central differences.
+vec3 rk_curl(vec3 p) {
+    const float e = 0.1;
+    vec3 a = vec3(0.0, 31.4, 0.0), b = vec3(17.7, 0.0, 9.3), c = vec3(5.1, 13.9, 27.2);
+    float dzy = rk_noise(p + c + vec3(0.0, e, 0.0)) - rk_noise(p + c - vec3(0.0, e, 0.0));
+    float dyz = rk_noise(p + b + vec3(0.0, 0.0, e)) - rk_noise(p + b - vec3(0.0, 0.0, e));
+    float dxz = rk_noise(p + a + vec3(0.0, 0.0, e)) - rk_noise(p + a - vec3(0.0, 0.0, e));
+    float dzx = rk_noise(p + c + vec3(e, 0.0, 0.0)) - rk_noise(p + c - vec3(e, 0.0, 0.0));
+    float dyx = rk_noise(p + b + vec3(e, 0.0, 0.0)) - rk_noise(p + b - vec3(e, 0.0, 0.0));
+    float dxy = rk_noise(p + a + vec3(0.0, e, 0.0)) - rk_noise(p + a - vec3(0.0, e, 0.0));
+    return vec3(dzy - dyz, dxz - dzx, dyx - dxy) * (1.0 / (2.0 * e));
+}
+// one sprite facing the eye: vUndisp the corner (-1..1), vRock x brightness, y glint (a cross of light), z 1 a soft puff;
+// vFaceN its colour
+void rk_ice_quad(vec3 c, float r, vec3 cam, float bright, float glint, float puff, vec3 col) {
     vec3 rt = uViewMatrix[0].xyz * r, up = uViewMatrix[1].xyz * r;
     for (int k = 0; k < 4; k++) {
         vec2 q = vec2((k & 1) == 1 ? 1.0 : -1.0, k >= 2 ? 1.0 : -1.0);
         vec3 p = c + rt * q.x + up * q.y - cam;
         vUndisp = vec3(q, 0.0);
-        vRock = vec4(bright, glint, 0.0, 0.0);
+        vRock = vec4(bright, glint, puff, 0.0);
+        vFaceN = col;
         gl_Position = uProjMatrix * vec4(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p),
                                          dot(uViewMatrix[2].xyz, p), 1.0);
         EmitVertex();
     }
     EndPrimitive();
+}
+// Lara's breath in the cold: a little cloud from her mouth every few seconds, drifting forward and up, spreading and
+// fading. Drawn by the floor piece she stands on (one piece, one invocation).
+int rk_breath(vec2 a0, vec2 a1, vec2 a2, float det, vec3 W0, vec3 W1, vec3 W2, vec3 cam) {
+    if (gl_InvocationID != 0 || uIce2.y <= 0.0 || uBreath.w < 0.0 || uBreath.w > 2.2) return 0;
+    vec2 pt = uBreath.xz;
+    float l1 = ((pt.x - a0.x) * (a2.y - a0.y) - (a2.x - a0.x) * (pt.y - a0.y)) / det;
+    float l2 = ((a1.x - a0.x) * (pt.y - a0.y) - (pt.x - a0.x) * (a1.y - a0.y)) / det;
+    vec3 b = vec3(1.0 - l1 - l2, l1, l2);
+    if (any(lessThan(b, vec3(0.0)))) return 0;
+    if (abs(b.x * W0.y + b.y * W1.y + b.z * W2.y - uBreathD.w) > 200.0) return 0;
+    float a = uBreath.w;
+    float g = rk_fog_vol(uBreath.xyz).g;
+    vec3 col = mix(vec3(0.85, 0.9, 1.0), uFogB.rgb, 0.3) * (0.25 + 0.75 * g);
+    float alpha = smoothstep(0.0, 0.18, a) * (1.0 - smoothstep(0.45, 2.1, a)) * 0.075 * uIce2.y;
+    int n = 0;
+    for (int k = 0; k < 5; k++) {
+        vec3 j = rk_hash(vec3(float(k), 3.7, 1.1));
+        float kk = 0.7 + 0.15 * float(k);
+        vec3 c = uBreath.xyz + uBreathD.xyz * (10.0 + a * 52.0 * kk) + vec3(0.0, -a * 16.0, 0.0) + j * (5.0 + a * 20.0);
+        rk_ice_quad(c, 6.0 + a * 30.0 * kk, cam, alpha, 0.0, 1.0, col);
+        ++n;
+    }
+    return n;
 }
 void rk_ice() {
     vec3 W0 = te_vWorldPos[0], W1 = te_vWorldPos[1], W2 = te_vWorldPos[2];
@@ -1003,11 +1412,13 @@ void rk_ice() {
     vec2 a0 = W0.xz, a1 = W1.xz, a2 = W2.xz;
     float det = (a1.x - a0.x) * (a2.y - a0.y) - (a2.x - a0.x) * (a1.y - a0.y);
     if (abs(det) < 1.0) return;
+    int made = rk_breath(a0, a1, a2, det, W0, W1, W2, cam);
+    if (uIce.z <= 0.0) return;
+    int kind = int(uIce2.x + 0.5);
     const float s = 110.0, H = 900.0;
     vec2 lo = min(a0, min(a1, a2)), hi = max(a0, max(a1, a2));
     ivec2 c0 = ivec2(floor(lo / s - 0.5)), c1 = ivec2(floor(hi / s - 0.5)) + 1;
     float t = uIce.y;
-    int made = 0;
     for (int cz = c0.y; cz <= c1.y; ++cz) {
         for (int cx = c0.x; cx <= c1.x; ++cx) {
             if ((cx & 1) + 2 * (cz & 1) != gl_InvocationID) continue;
@@ -1022,18 +1433,46 @@ void rk_ice() {
                 vec3 h = rk_hash(vec3(float(cx), float(cz), 31.0 + 17.0 * float(k))) * 0.5 + 0.5;
                 if (h.z > uIce.z * 0.75) continue;
                 vec3 h2 = rk_hash(vec3(float(cz), float(cx), 97.0 + 5.0 * float(k))) * 0.5 + 0.5;
-                float up = mod(h.x * H - t * (6.0 + 10.0 * h2.x), H);   // (y is down: up from the floor)
-                vec3 c = vec3(pt.x + (h.y - 0.5) * s * 0.7 + 16.0 * sin(t * (0.21 + 0.2 * h2.y) + 6.28 * h2.z),
+                // how each kind moves (y is down: up from the floor): ice sinks, dust hangs and turns, pollen falls
+                // slowly, embers fly up, spores rise
+                float up, sway, size;
+                if (kind == 4) { up = mod(h.x * H + t * (45.0 + 55.0 * h2.x), H); sway = 26.0; size = 0.0042; }
+                else if (kind == 5) { up = mod(h.x * H + t * (4.0 + 7.0 * h2.x), H); sway = 22.0; size = 0.0085; }
+                else if (kind == 3) { up = mod(h.x * H - t * (3.0 + 5.0 * h2.x), H); sway = 40.0; size = 0.0050; }
+                else if (kind == 2) { up = mod(h.x * H + t * (1.5 + 3.0 * h2.x) * (h2.z > 0.5 ? 1.0 : -1.0), H); sway = 30.0; size = 0.0030; }
+                else { up = mod(h.x * H - t * (6.0 + 10.0 * h2.x), H); sway = 16.0; size = 0.0038; }
+                float sp = kind == 4 ? 1.6 : 1.0;
+                vec3 c = vec3(pt.x + (h.y - 0.5) * s * 0.7 + sway * sin(t * sp * (0.21 + 0.2 * h2.y) + 6.28 * h2.z),
                               fy - 25.0 - up,
-                              pt.y + (h2.y - 0.5) * s * 0.7 + 16.0 * cos(t * (0.17 + 0.2 * h2.x) + 6.28 * h.y));
+                              pt.y + (h2.y - 0.5) * s * 0.7 + sway * cos(t * sp * (0.17 + 0.2 * h2.x) + 6.28 * h.y));
+                // carried along eddies of the air (curl noise, slowly changing): they swirl round each other
+                if (kind >= 2) c += rk_curl(c * (1.0 / 900.0) + vec3(t * 0.03, t * 0.05, -t * 0.02)) * (kind == 4 ? 45.0 : 70.0);
                 float d = length(c - cam);
                 float fade = smoothstep(0.0, 90.0, up) * (1.0 - smoothstep(H - 160.0, H, up)) *
                              (1.0 - smoothstep(1500.0, 2500.0, d)) * smoothstep(60.0, 160.0, d);
                 if (fade <= 0.01) continue;
                 float tw = pow(0.5 + 0.5 * sin(t * (1.3 + 2.6 * h2.z) + 40.0 * h.x), 14.0);   // a glint now and then
-                float bright = fade * uIce.w * (0.12 + 0.88 * rk_fog_vol(c).g) * (0.22 + 2.4 * tw);
-                float r = max(1.4, 0.0038 * d) * (0.6 + 0.5 * h.y) * (1.0 + 0.8 * tw);
-                rk_ice_quad(c, r, cam, bright, tw);
+                float g = rk_fog_vol(c).g;
+                float bright, glint = 0.0;
+                vec3 col = uIceC.rgb;
+                if (kind == 1) { bright = (0.12 + 0.88 * g) * (0.22 + 2.4 * tw); glint = tw; }
+                else if (kind == 2 || kind == 3) {   // dust, pollen: lit where the light falls on them (the shafts),
+                    vec3 cr = c - cam;                 // brightest looking toward the light (they scatter forward)
+                    vec4 L = uLightPos[0];
+                    vec3 l = normalize(L.w > 0.5 ? L.xyz - cr : L.xyz);
+                    float cs = max(dot(l, normalize(cr)), 0.0);
+                    float ph = 0.12 + 1.7 * cs * cs * cs * cs * cs * cs;
+                    float lit = rk_lit(cr) * ph;
+                    bright = kind == 2 ? (0.02 + 1.8 * lit) * (0.35 + 0.65 * g) * (0.6 + 1.2 * tw)
+                                       : (0.12 + 0.6 * g) * (0.4 + 1.2 * lit) * (0.7 + 0.6 * tw);
+                } else if (kind == 4) {   // embers glow by themselves and flicker
+                    float fl = 0.5 + 0.5 * sin(t * (9.0 + 7.0 * h2.y) + 30.0 * h.y);
+                    bright = 0.55 + 0.9 * fl * fl;
+                    col = mix(col, vec3(1.0, 0.85, 0.45), fl * 0.5);
+                } else bright = (0.1 + 0.4 * g) * (0.6 + 0.5 * sin(t * 0.7 + 20.0 * h.x));   // spores: a dim glow
+                bright *= fade * uIce.w;
+                float r = max(1.4, size * d) * (0.6 + 0.5 * h.y) * (1.0 + 0.8 * glint);
+                rk_ice_quad(c, r, cam, bright, glint, 0.0, col);
                 ++made;
             }
         }
@@ -1150,7 +1589,11 @@ struct Swap {
     // game's own stages, the fog put in; it stands in only where the fog is on)
     bool tess = true;
     bool fog_tried = false;
-    GLint fog[9] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};   // uFogA, B, C, O, N, Vol, Noise, D, E
+    // uFogA, B, C, O, N, Vol, Noise, D, E, S, F, uWater, uWaterO, uWaterMap, uRipple, uFlesh, uFleshLat, uIce2, uIceC,
+    // uBreath, uBreathD, uWaveTex, uWaveO, uSceneCol, uSceneDep, uScene, uScene2
+    GLint fog[27] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+                     -1, -1, -1, -1};
+    bool surface = false;   // the water surface's copy (screen-space reflections, its own blending)
     float fog_blend = 0.0f;   // what uFogN.w has: 0 the line's own way, 2 added light, 3 multiplied
     GLint ice = -1;           // uIce: a room copy with the crystal pass (it has the geometry shader)
     unsigned long long started = 0;   // when the copy's compile started (GetTickCount64)
@@ -1230,6 +1673,14 @@ bool gl_ready() {
     g.TexSubImage2D = reinterpret_cast<decltype(g.TexSubImage2D)>(GetProcAddress(ogl, "glTexSubImage2D"));
     ok = ok && g.GenTextures && g.BindTexture && g.TexParameteri && g.PixelStorei && g.TexImage2D && g.TexSubImage2D;
     if (!ok) return false;
+    g.ReadBuffer = reinterpret_cast<decltype(g.ReadBuffer)>(GetProcAddress(ogl, "glReadBuffer"));
+    g.DrawBuffer = reinterpret_cast<decltype(g.DrawBuffer)>(GetProcAddress(ogl, "glDrawBuffer"));
+    g.GetError = reinterpret_cast<decltype(g.GetError)>(GetProcAddress(ogl, "glGetError"));
+    g_ssr_ok = load(g.GenFramebuffers, "glGenFramebuffers") & load(g.BindFramebuffer, "glBindFramebuffer") &
+               load(g.FramebufferTexture2D, "glFramebufferTexture2D") & load(g.BlitFramebuffer, "glBlitFramebuffer") &
+               load(g.CheckFramebufferStatus, "glCheckFramebufferStatus") &
+               load(g.GetFramebufferAttachmentParameteriv, "glGetFramebufferAttachmentParameteriv");
+    g_ssr_ok = g_ssr_ok && g.ReadBuffer && g.DrawBuffer && g.GetError;
     {
         static auto wgl = reinterpret_cast<PROC(WINAPI*)(LPCSTR)>(
             GetProcAddress(GetModuleHandleW(L"opengl32.dll"), "wglGetProcAddress"));
@@ -1356,6 +1807,40 @@ bool inject_fog(std::string& f, const char* rel) {
     return true;
 }
 
+// Under water: the game's shadeUW multiplies by a slow noise (d.xyz *= 0.25 + k * 2.0;); that becomes rk_uw_light (the
+// caustics), declared ahead of shadeUW (the caller puts kNoise + kWater in). False when the shader has no shadeUW.
+bool inject_uw(std::string& f) {
+    static const char* const kLine = "d.xyz *= 0.25 + k * 2.0;";
+    const size_t kl = f.find(kLine), uw = f.find("vec4 shadeUW(");
+    if (kl == std::string::npos || uw == std::string::npos || kl < uw) return false;
+    f.replace(kl, strlen(kLine), "d.xyz *= rk_uw_light(wp, h, k);");
+    f.insert(uw, "float rk_uw_light(vec3 wp, float h, float k);\n");
+    return true;
+}
+
+// The water's surface (the game draws it as the light the waves reflect, added on top): rings around Lara tilt its
+// normal, the main light glints, foam lies along the edges. False when this is not that shader.
+bool inject_surface(std::string& f) {
+    static const char* const kN = "n = -normalize(n);";
+    static const char* const kColor = "vec4 color = vec4(ref * Fd * 2.0, 0.0);";
+    const size_t a = f.find(kN), c = f.find(kColor), ao = f.find("out vec4 fragColor;");
+    if (a == std::string::npos || c == std::string::npos || ao == std::string::npos || c < a || ao > a) return false;
+    f.replace(c, strlen(kColor),
+              "vec3 rk_cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);\n"
+              "    vec3 rk_wadd = rk_water_add(pos + rk_cam, pos, n, clamp(dot(ref, vec3(0.333)) * 4.0, 0.15, 1.2));\n"
+              "    vec4 color = vec4(ref * Fd * 2.0 + rk_wadd, 0.0);\n"
+              // seen from above with this frame's scene copy: the whole water, opaque (alpha 1 with the copy's blend:
+              // one, one minus source alpha)
+              "    if (uScene2.x > 0.5 && pos.y > 1.0) color = rk_ssr_water(pos, n, ref * 2.0) + vec4(rk_wadd, 0.0);");
+    f.insert(a + strlen(kN),
+             "\n    {\n"
+             "        vec2 rk_s = rk_surface_slope(vPos.xz + vec2(uViewMatrix[0].w, uViewMatrix[2].w));\n"
+             "        n = normalize(n + vec3(rk_s.x, 0.0, rk_s.y));\n"
+             "    }");
+    f.insert(f.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
+    return true;
+}
+
 // Starts the stand-in for game program `p` if it is a room program: compiled and linked into s.pending, finished by
 // finish_build once the link is done. Returns false (nothing pending, s.q stays 0) otherwise.
 bool build(GLuint p, Swap& s) {
@@ -1443,8 +1928,10 @@ bool build(GLuint p, Swap& s) {
         te += kNoise;
         te += kHeight;
         te += kLattice;
+        te += kFlesh;
         te += kSnowMap;
         te += kSnowLat;
+        te += kShadowDecl;
         te += kFog;
         te += "void main() {\n    vec3 b = gl_TessCoord;\n";
         for (const auto& o : outs) {
@@ -1481,7 +1968,8 @@ bool build(GLuint p, Swap& s) {
             else gsrc += "    " + o.name + " = b.x * te_" + o.name + "[0] + b.y * te_" + o.name + "[1] + b.z * te_" + o.name + "[2];\n";
         }
         gsrc += kGsBladeTail;
-        gsrc += kFog;      // (the volume: the crystals' light)
+        gsrc += kShadowDecl;
+        gsrc += kFog;      // (the volume: the specks' light; the shadow map: dust shows in the light)
         gsrc += kIceGs;
         gsrc += kGsMain;
     }
@@ -1498,6 +1986,24 @@ bool build(GLuint p, Swap& s) {
                        "    if (vSnowW.y < 1.5 && (rk_sn_k > 0.001 || rk_sn_cover > 0.001))\n"   // a floor
                        "        light *= rk_snow_light(vUndisp, normal, normalize(vFaceN), vPos, rk_tint, rk_add);\n"
                        "    else light *= rk_light(normal, normalize(vFaceN), vPos, rk_ao);\n"
+                       // wet by the water: darker, a sheen; the light off the water on the walls above it
+                       "    if (vRock.y < 0.5) {\n"
+                       // flesh that swells flushes a little redder and brighter, and glistens
+                       "        if (rk_cls == 7 && vRock.w != 0.0) {\n"
+                       "            rk_tint *= vec3(1.0 + 0.16 * vRock.w, 1.0 + 0.04 * vRock.w, 1.0 + 0.04 * vRock.w);\n"
+                       "            vec3 rk_fl = normalize(uLightPos[0].xyz - pos * uLightPos[0].w);\n"
+                       "            rk_add += light * (pow(max(dot(normal, normalize(rk_fl + normalize(-pos))), 0.0), 30.0) * 0.5\n"
+                       "                               * (0.6 + 0.4 * vRock.w));\n"
+                       "        }\n"
+                       "        vec2 rk_w = rk_wet(rk_wp, normal);\n"
+                       "        if (rk_w.x > 0.0) {\n"
+                       "            vec3 rk_l = normalize(uLightPos[0].xyz - pos * uLightPos[0].w);\n"
+                       "            float rk_nh = max(dot(normal, normalize(rk_l + normalize(-pos))), 0.0);\n"
+                       "            rk_tint *= mix(1.0, 0.6, rk_w.x);\n"
+                       "            rk_add += light * (pow(rk_nh, 45.0) * 1.6 * rk_w.x);\n"
+                       "        }\n"
+                       "        if (rk_w.y > 0.0) rk_add += (light + 0.15) * (rk_water_play(rk_wp) * 0.9 * rk_w.y);\n"
+                       "    }\n"
                        "    light += rk_add;\n"
                        "    if (vRock.y > 0.5) { d.xyz *= mix(0.28, 1.15, clamp(vRock.y - 1.0, 0.0, 1.0)); d.w = 1.0; }\n"
                        // the two views ignore the texture's alpha (the snow textures' is near 0: they went black)
@@ -1529,9 +2035,11 @@ bool build(GLuint p, Swap& s) {
                                    "uniform vec4 uRock3;   // tessellation x, y, z; w view: 1 grey, 2 texture classes\n"
                                    "uniform vec4 uLayerCls[64];   // texture class of each layer, four to an entry\n"
                                    "uniform vec4 uCls[8];         // per class: bumps, cracks, relief shading, colour\n") +
-                       kNoise + kHeight + kSnowMap + kFsFuncs + "#define texture(s, c) rk_tex(s, c)\n";
+                       kNoise + kHeight + kSnowMap + kFsFuncs + kWater + "#define texture(s, c) rk_tex(s, c)\n";
     f2.insert(ao, decl);
     }
+    // under water: caustics (the water's functions come with the rock's, or on their own)
+    if (inject_uw(f2) && !fs_rock) f2.insert(f2.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
     // the fog from the tessellation evaluation (worked out per pixel in this big shader, the driver took 0.6 s over
     // it at its first link-status query, past the parallel compile: the game stopped for that)
     inject_fog(f2, nullptr);
@@ -1545,9 +2053,10 @@ bool build(GLuint p, Swap& s) {
                   "        float rk_r2 = dot(rk_c, rk_c);\n"
                   "        float rk_star = vRock.y * (exp(-abs(rk_c.x) * 16.0 - rk_c.y * rk_c.y * 1.2) +\n"
                   "                                   exp(-abs(rk_c.y) * 16.0 - rk_c.x * rk_c.x * 1.2));\n"
-                  "        float rk_a = (exp(-rk_r2 * 6.0) + 0.7 * rk_star) * vRock.x * (1.0 - smoothstep(0.7, 1.0, rk_r2));\n"
+                  "        float rk_a = vRock.z > 0.5 ? exp(-rk_r2 * 3.0) * (1.0 - smoothstep(0.75, 1.0, rk_r2)) * vRock.x\n"
+                  "                   : (exp(-rk_r2 * 6.0) + 0.7 * rk_star) * vRock.x * (1.0 - smoothstep(0.7, 1.0, rk_r2));\n"
                   "        if (rk_a < 0.002) discard;\n"
-                  "        fragColor = vec4(vec3(0.80, 0.90, 1.0) * rk_a, 0.0);\n"
+                  "        fragColor = vec4(vFaceN * rk_a, 0.0);\n"
                   "        return;\n"
                   "    }\n");
         f2.insert(f2.find("out vec4 fragColor;"), "uniform vec4 uIce;\n");
@@ -1615,17 +2124,23 @@ bool build_fog_copy(GLuint p, Swap& s) {
     const size_t vm = vs.find("void main(");
     if (vm == std::string::npos || vs.find("void main(", vm + 1) != std::string::npos) return false;
     std::string f2 = fs;
-    if (!inject_fog(f2, "rk_fp")) return false;
-    f2.insert(f2.find("out vec4 fragColor;"), "in vec3 rk_fp;\n");
     std::string v2 = vs;
-    v2.replace(vm, strlen("void main("), "void rk_game_main(");
-    v2 += "\nout vec3 rk_fp;\n"
-          "void main() {\n"
-          "    rk_game_main();\n"
-          "    vec4 rk_v = inverse(uProjMatrix) * gl_Position;\n"
-          "    rk_v.xyz /= rk_v.w;\n"
-          "    rk_fp = rk_v.x * uViewMatrix[0].xyz + rk_v.y * uViewMatrix[1].xyz + rk_v.z * uViewMatrix[2].xyz;\n"
-          "}\n";
+    if (inject_fog(f2, "rk_fp")) {
+        f2.insert(f2.find("out vec4 fragColor;"), "in vec3 rk_fp;\n");
+        if (inject_uw(f2)) f2.insert(f2.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
+        v2.replace(vm, strlen("void main("), "void rk_game_main(");
+        v2 += "\nout vec3 rk_fp;\n"
+              "void main() {\n"
+              "    rk_game_main();\n"
+              "    vec4 rk_v = inverse(uProjMatrix) * gl_Position;\n"
+              "    rk_v.xyz /= rk_v.w;\n"
+              "    rk_fp = rk_v.x * uViewMatrix[0].xyz + rk_v.y * uViewMatrix[1].xyz + rk_v.z * uViewMatrix[2].xyz;\n"
+              "}\n";
+    } else if (inject_surface(f2)) {
+        s.surface = true;
+    } else {
+        return false;   // neither the world nor the water's surface (the HUD, shadow maps, the sky...)
+    }
     GLuint s_v = compile(GL_VERTEX_SHADER, v2, "vertex shader", p);
     GLuint s_f = s_v ? compile(GL_FRAGMENT_SHADER, f2, "pixel shader", p) : 0;
     if (!s_f) {
@@ -1724,9 +2239,11 @@ bool finish_build(GLuint p, Swap& s) {
     s.rock[14] = g.GetUniformLocation(q, "uSnow2");
     s.rock[15] = g.GetUniformLocation(q, "uSnow3");
     s.rock[16] = g.GetUniformLocation(q, "uSnow4");
-    static const char* const kFogUni[9] = {"uFogA", "uFogB", "uFogC", "uFogO", "uFogN", "uFogVol", "uFogNoise",
-                                           "uFogD", "uFogE"};
-    for (int i = 0; i < 9; ++i) s.fog[i] = g.GetUniformLocation(q, kFogUni[i]);
+    static const char* const kFogUni[27] = {"uFogA", "uFogB", "uFogC", "uFogO", "uFogN", "uFogVol", "uFogNoise",
+                                            "uFogD", "uFogE", "uFogS", "uFogF", "uWater", "uWaterO", "uWaterMap",
+                                            "uRipple", "uFlesh", "uFleshLat", "uIce2", "uIceC", "uBreath", "uBreathD",
+                                            "uWaveTex", "uWaveO", "uSceneCol", "uSceneDep", "uScene", "uScene2"};
+    for (int i = 0; i < 27; ++i) s.fog[i] = g.GetUniformLocation(q, kFogUni[i]);
     s.ice = s.grass ? g.GetUniformLocation(q, "uIce") : -1;
     s.q = q;
     if (s.tess)
@@ -1800,6 +2317,9 @@ struct Level {
     std::vector<uint8_t> weight;
     // per cell, RGBA: r 255 where a snow floor meets it, g a sand floor, b a wall's top, a a wall's foot
     std::vector<uint8_t> snow;
+    // per cell: how many of the faces meeting there are Atlantis flesh (255 all)
+    std::vector<uint8_t> flesh;
+    int flesh_cells = 0;
     uint8_t layer_kind[256];   // per layer: 1 snow, 2 sand, 0 neither
     int snow_layer = -1, sand_layer = -1;   // the snow / sand texture most floors use (the layer's own look)
     // the cold fog's volume: texels of 1024 x 128 x 1024 units from (x0, y0, z0) (nx x fny x nz; the y texel j is
@@ -2156,13 +2676,22 @@ void weigh_corners(Level& L) {
         shape[c] = static_cast<uint8_t>((s < 0 ? 0 : (s > 1 ? 1 : s)) * 255.0f + 0.5f);
     }
     L.snow.assign(cells * 4, 0);
+    std::vector<uint16_t> fn(cells, 0), an(cells, 0);
     for (const auto& c : L.corners) {
         if (shape[c.cls] < wmin[c.cell]) wmin[c.cell] = shape[c.cls];
         for (int k = 0; k < 3; ++k) sum[c.cell * 3 + k] += c.n[k] / 127.0f;
         uint8_t* s = &L.snow[c.cell * 4];
         if (c.kind && c.n[1] < -88) s[c.kind - 1] = 255;   // a snow / sand floor (facing up) has a corner here
         if (c.wall) s[c.wall == 1 ? 2 : 3] = 255;
+        if (an[c.cell] < 60000) { ++an[c.cell]; fn[c.cell] += c.cls == 7; }
     }
+    L.flesh.assign(cells, 0);
+    L.flesh_cells = 0;
+    for (size_t i = 0; i < cells; ++i)
+        if (fn[i]) {
+            L.flesh[i] = static_cast<uint8_t>(255 * fn[i] / an[i]);
+            ++L.flesh_cells;
+        }
     L.weight.assign(cells * 4, 0);
     for (size_t i = 0; i < cells; ++i) {
         const float x = sum[i * 3], y = sum[i * 3 + 1], z = sum[i * 3 + 2];
@@ -2219,6 +2748,11 @@ void upload_lattice(const Level& L) {
     with_texture(kSnowLatUnit, GL_TEXTURE_3D, g_snow_lat_tex, [&] {
         g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_RGBA8), L.nx, L.ny, L.nz, 0, GL_RGBA, GL_UNSIGNED_BYTE,
                      L.snow.data());
+    });
+    static GLuint flesh_tex = 0;
+    with_texture(10, GL_TEXTURE_3D, flesh_tex, [&] {   // (kFleshUnit)
+        g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_R8), L.nx, L.ny, L.nz, 0, GL_RED, GL_UNSIGNED_BYTE,
+                     L.flesh.data());
     });
 }
 
@@ -2287,6 +2821,8 @@ void upload_fog(const Level& L) {
 // sends the changed 32 x 32 tiles to the texture. The prints are kept for the level (the latest 8000); when the snow
 // stays (refill 0) they are drawn again into ground that comes into the map as it moves along.
 int level_number_now();
+void upload_water();
+void wave_frame();
 constexpr int kDefN = 2048;
 constexpr int kTile = 32, kTiles = kDefN / kTile;
 constexpr float kDefCell = 6.0f;
@@ -2933,6 +3469,8 @@ void level_tick() {
         ++g_params_gen;
     }
     upload_prints();
+    upload_water();
+    wave_frame();
 }
 
 void set_params(Swap& s) {
@@ -3072,44 +3610,575 @@ void air_tick() {
     a.have = true;
 }
 
+// ------------------------------------------------------------------------------------------------ water, breath
+// The water map: per cell of 1024 x 1024 units over the level, where the water's surface is (a water room's sector
+// with a dry room above it: its ceiling), which of its sides meet the stone (foam), and for the cells around the water
+// how far it is and its height (wet stone). From the rooms as they are in memory now (flipped rooms swap water in and
+// out: the Cistern), on the game thread when they change; the render thread uploads it (unit kWaterUnit).
+constexpr int kWaterUnit = 9;    // the water map
+constexpr int kFleshUnit = 10;   // the flesh corners
+struct WaterMap {
+    int level = -1000;
+    uint32_t sig = 0;
+    int x0 = 0, z0 = 0, nx = 0, nz = 0;
+    std::vector<float> px;   // RGBA: surface y, distance (cells), sides, water
+    bool dirty = false;
+    int cells = 0;
+};
+WaterMap g_water;
+std::mutex g_water_mx;
+float g_water_o[4] = {0, 0, 0, 0};   // what the shaders get (render thread, after the upload)
+GLuint g_water_tex = 0;
+// rings on the water (x, when, z, strength), the game thread adds them
+float g_ripple[8][4] = {};
+int g_ripple_next = 0;
+std::mutex g_ripple_mx;
+// Lara's breath: where the current one left her mouth, which way she faced, where her feet were, when it began
+struct Breath { float mouth[3], fwd[3], feet; double start; bool on; };
+Breath g_breath = {};
+std::mutex g_breath_mx;
+
+void add_ripple(float x, float z, float strength) {
+    std::lock_guard<std::mutex> lock(g_ripple_mx);
+    float* r = g_ripple[g_ripple_next];
+    g_ripple_next = (g_ripple_next + 1) & 7;
+    r[0] = x;
+    r[1] = static_cast<float>(fmod(fog_seconds(), 20000.0));
+    r[2] = z;
+    r[3] = strength;
+}
+
+// The rooms as they are in memory: position, size, water flag (and their sectors: floor, room above, ceiling, 3 bytes
+// each, into sec). The number of rooms, 0 when they cannot be read.
+struct RoomSnap { int x, z, sx, sz, water; size_t sec; };
+int snapshot_rooms(RoomSnap* out, int max_rooms, uint8_t* sec, size_t sec_max) {
+    __try {
+        uint8_t* rooms = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_ROOMS_PTR);
+        const int n = *reinterpret_cast<int16_t*>(g_base + tr1::RVA_ROOM_COUNT);
+        if (!rooms || n <= 0 || n > max_rooms) return 0;
+        size_t used = 0;
+        for (int i = 0; i < n; ++i) {
+            const uint8_t* r = rooms + static_cast<size_t>(i) * tr1::ROOM_SIZE;
+            RoomSnap& o = out[i];
+            o.x = *reinterpret_cast<const int32_t*>(r + tr1::ROOM_X);
+            o.z = *reinterpret_cast<const int32_t*>(r + tr1::ROOM_Z);
+            o.sx = *reinterpret_cast<const int16_t*>(r + tr1::ROOM_NX);
+            o.sz = *reinterpret_cast<const int16_t*>(r + tr1::ROOM_NZ);
+            o.water = *reinterpret_cast<const uint16_t*>(r + tr1::ROOM_FLAGS) & 1;
+            o.sec = used;
+            const uint8_t* s = *reinterpret_cast<uint8_t* const*>(r + tr1::ROOM_SECTORS);
+            if (o.sx <= 0 || o.sz <= 0 || o.sx > 256 || o.sz > 256 || !s) { o.sx = o.sz = 0; continue; }
+            const size_t k = static_cast<size_t>(o.sx) * o.sz;
+            if (used + k * 4 > sec_max) return 0;
+            for (size_t j = 0; j < k; ++j) {
+                sec[used + j * 4] = s[j * tr1::SECTOR_STRIDE + tr1::SECTOR_FLOOR];
+                sec[used + j * 4 + 1] = s[j * tr1::SECTOR_STRIDE + tr1::SECTOR_SKY];
+                sec[used + j * 4 + 2] = s[j * tr1::SECTOR_STRIDE + tr1::SECTOR_CEILING];
+                sec[used + j * 4 + 3] = s[j * tr1::SECTOR_STRIDE + tr1::SECTOR_PIT];
+            }
+            used += k * 4;
+        }
+        return n;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
+void water_build(int level) {
+    static std::vector<RoomSnap> rs(1024);
+    static std::vector<uint8_t> secs(4u << 20);
+    const int n = snapshot_rooms(rs.data(), 1024, secs.data(), secs.size());
+    if (n <= 0) return;
+    uint32_t sig = 2166136261u;
+    int minx = INT_MAX, minz = INT_MAX, maxx = INT_MIN, maxz = INT_MIN;
+    for (int i = 0; i < n; ++i) {
+        const RoomSnap& r = rs[i];
+        const int v[5] = {r.x, r.z, r.sx, r.sz, r.water};
+        for (int k : v) sig = (sig ^ static_cast<uint32_t>(k)) * 16777619u;
+        if (r.sx <= 0) continue;
+        minx = min(minx, r.x); minz = min(minz, r.z);
+        maxx = max(maxx, r.x + r.sx * 1024); maxz = max(maxz, r.z + r.sz * 1024);
+    }
+    if (level == g_water.level && sig == g_water.sig) return;
+    if (minx >= maxx || minz >= maxz) return;
+    {
+        const int gx = (maxx - minx) / 1024 + 1, gz = (maxz - minz) / 1024 + 1;
+        if (gx * gz > 1 << 20) return;
+        const float kNone = 1e9f;
+        std::vector<float> surf(static_cast<size_t>(gx) * gz, kNone), depth(static_cast<size_t>(gx) * gz, 2048.0f);
+        for (int i = 0; i < n; ++i) {
+            const RoomSnap& r = rs[i];
+            if (!r.water || r.sx <= 0) continue;
+            for (int ix = 0; ix < r.sx; ++ix)
+                for (int iz = 0; iz < r.sz; ++iz) {
+                    const uint8_t* s = &secs[r.sec + (static_cast<size_t>(iz) + static_cast<size_t>(ix) * r.sz) * 4];
+                    if (static_cast<int8_t>(s[0]) == tr1::SECTOR_WALL) continue;
+                    const int above = s[1];
+                    if (above == 255 || above >= n || rs[above].water) continue;   // more water above: not the surface
+                    const int cx = (r.x + ix * 1024 - minx) / 1024, cz = (r.z + iz * 1024 - minz) / 1024;
+                    if (cx < 0 || cz < 0 || cx >= gx || cz >= gz) continue;
+                    float& o = surf[static_cast<size_t>(cz) * gx + cx];
+                    const float sy = static_cast<float>(static_cast<int8_t>(s[2]) * 256);
+                    if (sy < o) {
+                        o = sy;   // the water's depth there: to this room's floor (a way further down: deep)
+                        depth[static_cast<size_t>(cz) * gx + cx] =
+                            s[3] == 255 ? max(64.0f, static_cast<int8_t>(s[0]) * 256.0f - sy) : 2048.0f;
+                    }
+                }
+        }
+        std::vector<float> px(static_cast<size_t>(gx) * gz * 4, 0.0f);
+        int cells = 0;
+        for (int cz = 0; cz < gz; ++cz)
+            for (int cx = 0; cx < gx; ++cx) {
+                float* o = &px[(static_cast<size_t>(cz) * gx + cx) * 4];
+                const float s = surf[static_cast<size_t>(cz) * gx + cx];
+                if (s < kNone) {   // water: which sides meet the stone
+                    ++cells;
+                    int sides = 0;
+                    const int d[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+                    for (int k = 0; k < 4; ++k) {
+                        const int x = cx + d[k][0], z = cz + d[k][1];
+                        const float t = x >= 0 && z >= 0 && x < gx && z < gz ? surf[static_cast<size_t>(z) * gx + x] : kNone;
+                        if (t >= kNone || fabsf(t - s) > 64.0f) sides |= 1 << k;
+                    }
+                    o[0] = s; o[1] = 0; o[2] = static_cast<float>(sides);
+                    o[3] = depth[static_cast<size_t>(cz) * gx + cx];   // (> 0: water, its depth)
+                    continue;
+                }
+                float best = kNone;
+                int dist = 9;
+                for (int r = 1; r <= 2 && best >= kNone; ++r)
+                    for (int z = cz - r; z <= cz + r; ++z)
+                        for (int x = cx - r; x <= cx + r; ++x) {
+                            if (x < 0 || z < 0 || x >= gx || z >= gz) continue;
+                            const float t = surf[static_cast<size_t>(z) * gx + x];
+                            if (t < best) { best = t; dist = r; }
+                        }
+                o[0] = best < kNone ? best : 0.0f; o[1] = static_cast<float>(dist); o[2] = 0; o[3] = 0;
+            }
+        std::lock_guard<std::mutex> lock(g_water_mx);
+        g_water.level = level;
+        g_water.sig = sig;
+        g_water.x0 = minx; g_water.z0 = minz; g_water.nx = gx; g_water.nz = gz;
+        g_water.px.swap(px);
+        g_water.cells = cells;
+        g_water.dirty = true;
+    }
+}
+
+int water_status_now() {
+    __try {
+        return *reinterpret_cast<const int16_t*>(tr1::lara_info() + tr1::INFO_WATER_STATUS);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+// her mouth and the way her head faces, from the head's joint (mesh 14: its z axis faces forward, its -y is up); the
+// joint is relative to her position (x, y, z)
+bool read_head(float x, float y, float z, float mouth[3], float fwd[3]) {
+    __try {
+        const uint8_t* it = tr1::lara_item();
+        if (!it) return false;
+        const int32_t* m = reinterpret_cast<const int32_t*>(it + tr1::ITEM_JOINT_MATRICES + 14 * tr1::JOINT_STRIDE);
+        const float k = 1.0f / 16384.0f;
+        const float up[3] = {-m[1] * k, -m[5] * k, -m[9] * k};
+        for (int a = 0; a < 3; ++a) fwd[a] = m[2 + 4 * a] * k;
+        const float piv[3] = {x + static_cast<float>(m[3] >> 14), y + static_cast<float>(m[7] >> 14),
+                              z + static_cast<float>(m[11] >> 14)};
+        for (int a = 0; a < 3; ++a) mouth[a] = piv[a] + up[a] * 55.0f + fwd[a] * 42.0f;
+        return fabsf(mouth[0] - x) < 1500.0f && fabsf(mouth[2] - z) < 1500.0f && (m[3] | m[7] | m[11]) != 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+// Render thread: the changed water map to its texture.
+constexpr GLenum GL_RGBA32F = 0x8814;
+void upload_water() {
+    std::unique_lock<std::mutex> lock(g_water_mx, std::try_to_lock);
+    if (!lock.owns_lock() || !g_water.dirty) return;
+    g_water.dirty = false;
+    with_texture(kWaterUnit, GL_TEXTURE_2D, g_water_tex, [&] {
+        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA32F), g_water.nx, g_water.nz, 0, GL_RGBA, GL_FLOAT,
+                     g_water.px.data());
+    });
+    g_water_o[0] = static_cast<float>(g_water.x0);
+    g_water_o[1] = static_cast<float>(g_water.z0);
+    g_water_o[2] = g_water.cells ? static_cast<float>(g_water.nx) : 0.0f;
+    g_water_o[3] = static_cast<float>(g_water.nz);
+    log("rock: level %d: water map %d x %d, %d cells of water surface", g_water.level, g_water.nx, g_water.nz, g_water.cells);
+}
+
+// Game thread, every tick: the water map when the rooms changed; rings where Lara swims, climbs in or out, falls in;
+// her breath in the cold.
+void water_post() {
+    static unsigned ticks = 0;
+    static int ws_was = 0;
+    static float swim_acc = 0;
+    static int lx = 0, lz = 0;
+    static bool have = false;
+    if (!rock_mod.on || !g_base) return;
+    const int level = level_number_now();
+    if ((ticks++ % 15) == 0 || level != g_water.level) water_build(level);
+    const LaraNow l = lara_now();
+    if (!l.ok) { have = false; return; }
+    const int ws = water_status_now();
+    const float d = have ? hypotf(static_cast<float>(l.x - lx), static_cast<float>(l.z - lz)) : 0.0f;
+    const float x = static_cast<float>(l.x), z = static_cast<float>(l.z);
+    if (have && d < 400.0f) {
+        if (ws_was == 0 && ws != 0) add_ripple(x, z, 2.4f);          // in: a splash
+        else if (ws_was == 2 && ws == 0) add_ripple(x, z, 1.3f);     // out
+        else if (ws_was == 2 && ws == 1) add_ripple(x, z, 1.5f);     // under
+        else if (ws_was == 1 && ws == 2) add_ripple(x, z, 1.2f);     // up for air
+        if (ws == 2) {   // swimming on the surface: rings all the while, more when she moves
+            swim_acc += 1.0f / 30.0f;
+            const float every = d > 4.0f ? 0.3f : 1.2f;
+            if (swim_acc >= every) {
+                swim_acc = 0;
+                add_ripple(x, z, d > 4.0f ? 1.0f : 0.45f);
+            }
+        }
+    }
+    ws_was = ws;
+    lx = l.x;
+    lz = l.z;
+    have = true;
+    // the breath: her head's joint (mesh 14; its z axis faces forward, its -y is up)
+    const Atmos* at = atmos_of(level);
+    if (!at || !at->breath || g_fog.breath <= 0.0f || ws == 1) {
+        std::lock_guard<std::mutex> lock(g_breath_mx);
+        g_breath.on = false;
+        return;
+    }
+    float mouth[3], fwd[3];
+    if (!read_head(x, static_cast<float>(l.y), z, mouth, fwd)) return;
+    const double now = fog_seconds();
+    std::lock_guard<std::mutex> lock(g_breath_mx);
+    const double every = d > 20.0f ? 1.6 : 2.9;
+    if (!g_breath.on || now - g_breath.start > every) {
+        memcpy(g_breath.mouth, mouth, sizeof mouth);
+        memcpy(g_breath.fwd, fwd, sizeof fwd);
+        g_breath.feet = static_cast<float>(l.y);
+        g_breath.start = now;
+        g_breath.on = true;
+    }
+}
+
+void rock_post() {
+    water_post();
+    snow_post();
+}
+
+// ------------------------------------------------------------------------------------------------ the water's waves
+// A height field around Lara (256 x 256 cells of 8 units, about 2 km... 2048 units across), solved with the discrete
+// wave equation (each cell: half the sum of its four neighbours minus its value a step ago, damped), 60 steps a
+// second, on the render thread when a water copy binds. Only cells of the water surface at her water's level take
+// part; the others are walls the waves bounce off. Stirred by: her body, hands and feet where they move through the
+// surface (each by its own speed), the splashes water_post records (falling in, climbing out, diving, coming up), and
+// creatures swimming. The heights go to a texture (unit kWaveUnit) the surface shader takes its slope from.
+constexpr int kWaveN = 256;
+constexpr float kWaveCell = 8.0f;
+constexpr int kWaveUnit = 8;
+constexpr GLenum GL_R32F = 0x822E;
+struct Waves {
+    std::vector<float> h, prev, tmp;
+    std::vector<float> depth, caus, up;   // the water's depth per cell; the light reaching the floor; what is uploaded
+    std::vector<uint8_t> wet;
+    int ox = INT_MIN, oz = 0;          // world x, z of cell (0, 0)
+    float level = 0;                    // the water's surface (y) the grid lies on
+    uint32_t water_sig = 0;            // the water map it was masked from
+    double t = 0, acc = 0, ripple_t = 0;
+    float joint[6][3] = {};            // body, hands, feet the step before
+    bool joint_ok = false;
+    bool on = false;
+    int level_no = -1000;
+};
+Waves g_wv;
+float g_wave_o[4] = {0, 0, kWaveCell, 0};
+GLuint g_wave_tex = 0;
+
+// the joint's place (mesh j of Lara's model; relative to her position)
+bool read_joint(int j, float x, float y, float z, float out[3]) {
+    __try {
+        const uint8_t* it = tr1::lara_item();
+        if (!it) return false;
+        const int32_t* m = reinterpret_cast<const int32_t*>(it + tr1::ITEM_JOINT_MATRICES + j * tr1::JOINT_STRIDE);
+        out[0] = x + static_cast<float>(m[3] >> 14);
+        out[1] = y + static_cast<float>(m[7] >> 14);
+        out[2] = z + static_cast<float>(m[11] >> 14);
+        return (m[3] | m[7] | m[11]) != 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+// a dip of `depth` units, `r` units across, at (x, z) (where it is water)
+void wave_push(float x, float z, float r, float depth) {
+    Waves& w = g_wv;
+    const float cx = (x - w.ox) / kWaveCell, cz = (z - w.oz) / kWaveCell, rc = r / kWaveCell;
+    const int x0 = max(1, static_cast<int>(cx - rc * 2)), x1 = min(kWaveN - 2, static_cast<int>(cx + rc * 2) + 1);
+    const int z0 = max(1, static_cast<int>(cz - rc * 2)), z1 = min(kWaveN - 2, static_cast<int>(cz + rc * 2) + 1);
+    for (int zz = z0; zz <= z1; ++zz)
+        for (int xx = x0; xx <= x1; ++xx) {
+            const size_t i = static_cast<size_t>(zz) * kWaveN + xx;
+            if (!w.wet[i]) continue;
+            const float dx = xx - cx, dz = zz - cz;
+            w.h[i] -= depth * expf(-(dx * dx + dz * dz) / (rc * rc + 0.25f));
+        }
+}
+
+// which cells are water at the grid's level (from the water map)
+void wave_mask() {
+    Waves& w = g_wv;
+    std::lock_guard<std::mutex> lock(g_water_mx);
+    w.water_sig = g_water.sig;
+    for (int zz = 0; zz < kWaveN; ++zz)
+        for (int xx = 0; xx < kWaveN; ++xx) {
+            const int cx = static_cast<int>(floorf((w.ox + (xx + 0.5f) * kWaveCell - g_water.x0) / 1024.0f));
+            const int cz = static_cast<int>(floorf((w.oz + (zz + 0.5f) * kWaveCell - g_water.z0) / 1024.0f));
+            bool wet = false;
+            float d = 0.0f;
+            if (cx >= 0 && cz >= 0 && cx < g_water.nx && cz < g_water.nz && !g_water.px.empty()) {
+                const float* p = &g_water.px[(static_cast<size_t>(cz) * g_water.nx + cx) * 4];
+                wet = p[3] > 0.5f && fabsf(p[0] - w.level) < 64.0f;
+                d = p[3];
+            }
+            const bool edge = xx == 0 || zz == 0 || xx == kWaveN - 1 || zz == kWaveN - 1;
+            w.wet[static_cast<size_t>(zz) * kWaveN + xx] = wet && !edge;
+            w.depth[static_cast<size_t>(zz) * kWaveN + xx] = min(d, 1600.0f);
+        }
+}
+
+// moves the grid by whole cells so it stays around (x, z)
+void wave_recentre(float x, float z) {
+    Waves& w = g_wv;
+    const int nox = static_cast<int>(floorf(x / kWaveCell)) * static_cast<int>(kWaveCell) - kWaveN / 2 * static_cast<int>(kWaveCell);
+    const int noz = static_cast<int>(floorf(z / kWaveCell)) * static_cast<int>(kWaveCell) - kWaveN / 2 * static_cast<int>(kWaveCell);
+    if (w.ox == INT_MIN) {
+        std::fill(w.h.begin(), w.h.end(), 0.0f);
+        std::fill(w.prev.begin(), w.prev.end(), 0.0f);
+    } else {
+        const int sx = (nox - w.ox) / static_cast<int>(kWaveCell), sz = (noz - w.oz) / static_cast<int>(kWaveCell);
+        for (std::vector<float>* f : {&w.h, &w.prev}) {
+            for (int zz = 0; zz < kWaveN; ++zz)
+                for (int xx = 0; xx < kWaveN; ++xx) {
+                    const int fx = xx + sx, fz = zz + sz;
+                    w.tmp[static_cast<size_t>(zz) * kWaveN + xx] =
+                        fx >= 0 && fz >= 0 && fx < kWaveN && fz < kWaveN ? (*f)[static_cast<size_t>(fz) * kWaveN + fx] : 0.0f;
+                }
+            f->swap(w.tmp);
+        }
+    }
+    w.ox = nox;
+    w.oz = noz;
+    wave_mask();
+}
+
+// Render thread, at a water copy's bind: the steps due since the last frame, then the upload.
+void wave_frame() {
+    Waves& w = g_wv;
+    if (w.h.empty()) {
+        const size_t n = static_cast<size_t>(kWaveN) * kWaveN;
+        w.h.assign(n, 0.0f); w.prev.assign(n, 0.0f); w.tmp.assign(n, 0.0f); w.wet.assign(n, 0);
+        w.depth.assign(n, 0.0f); w.caus.assign(n, 1.0f); w.up.assign(n * 2, 0.0f);
+    }
+    const double now = fog_seconds();
+    double dt = now - w.t;
+    if (dt < 1.0 / 60.0) return;
+    w.t = now;
+    if (dt > 0.1) dt = 0.1;
+    const LaraNow l = lara_now();
+    const int level = g_level.number;
+    if (!l.ok || g_fog.ripples <= 0.0f || level != w.level_no) {
+        w.level_no = level;
+        w.on = false;
+        w.ox = INT_MIN;
+        w.joint_ok = false;
+        g_wave_o[3] = 0.0f;
+        return;
+    }
+    // the water near her: her own cell's surface, or one next to it within reach of her feet
+    float level_y = 0;
+    bool close_by = false;
+    {
+        std::lock_guard<std::mutex> lock(g_water_mx);
+        const int cx = static_cast<int>(floorf((l.x - g_water.x0) / 1024.0f)), cz = static_cast<int>(floorf((l.z - g_water.z0) / 1024.0f));
+        if (cx >= 0 && cz >= 0 && cx < g_water.nx && cz < g_water.nz && !g_water.px.empty()) {
+            const float* p = &g_water.px[(static_cast<size_t>(cz) * g_water.nx + cx) * 4];
+            if (p[1] < 1.5f && fabsf(p[0] - l.y) < 1400.0f) { close_by = true; level_y = p[0]; }
+        }
+    }
+    if (!close_by && !w.on) { g_wave_o[3] = 0.0f; return; }
+    if (close_by && (!w.on || fabsf(level_y - w.level) > 32.0f)) {   // a new water: start still
+        w.level = level_y;
+        w.ox = INT_MIN;
+        w.on = true;
+        w.ripple_t = fmod(now, 20000.0);
+    }
+    const float half = kWaveN * kWaveCell * 0.5f;
+    if (w.ox == INT_MIN || fabsf(l.x - (w.ox + half)) > half * 0.4f || fabsf(l.z - (w.oz + half)) > half * 0.4f)
+        wave_recentre(static_cast<float>(l.x), static_cast<float>(l.z));
+    else if (w.water_sig != g_water.sig)
+        wave_mask();
+    // the splashes since the last frame
+    {
+        std::lock_guard<std::mutex> lock(g_ripple_mx);
+        for (const float* r : g_ripple)
+            if (r[3] > 0.0f && r[1] > w.ripple_t && r[1] <= static_cast<float>(fmod(now, 20000.0))) {
+                wave_push(r[0], r[2], 46.0f + 14.0f * r[3], 9.0f * r[3]);
+            }
+        w.ripple_t = static_cast<float>(fmod(now, 20000.0));
+    }
+    // body, hands and feet through the surface: a push as deep as they move
+    static const int kJ[6] = {0, 10, 13, 3, 6, 14};   // hips, hands, feet, head
+    float jp[6][3];
+    bool ok = true;
+    for (int i = 0; i < 6; ++i) ok = ok && read_joint(kJ[i], static_cast<float>(l.x), static_cast<float>(l.y), static_cast<float>(l.z), jp[i]);
+    if (ok && w.joint_ok) {
+        for (int i = 0; i < 6; ++i) {
+            const float dy = jp[i][1] - w.level;   // > 0: below the surface
+            if (fabsf(dy) > 90.0f) continue;
+            const float vx = jp[i][0] - w.joint[i][0], vy = jp[i][1] - w.joint[i][1], vz = jp[i][2] - w.joint[i][2];
+            const float move = sqrtf(vx * vx + vz * vz) + fabsf(vy) * 1.5f;
+            if (move < 0.5f || move > 300.0f) continue;
+            const float k = (1.0f - fabsf(dy) / 90.0f) * (i == 0 ? 0.5f : 1.0f);
+            wave_push(jp[i][0], jp[i][2], i == 0 ? 40.0f : 18.0f, k * min(move, 60.0f) * 0.12f);
+        }
+    }
+    if (ok) memcpy(w.joint, jp, sizeof jp);
+    w.joint_ok = ok;
+    // the steps (fixed, 60 a second)
+    w.acc += dt;
+    int steps = 0;
+    while (w.acc >= 1.0 / 60.0 && steps < 6) {
+        w.acc -= 1.0 / 60.0;
+        ++steps;
+        float* h = w.h.data();
+        float* p = w.prev.data();
+        const uint8_t* m = w.wet.data();
+        for (int zz = 1; zz < kWaveN - 1; ++zz) {
+            const size_t row = static_cast<size_t>(zz) * kWaveN;
+            for (int xx = 1; xx < kWaveN - 1; ++xx) {
+                const size_t i = row + xx;
+                if (!m[i]) { p[i] = 0.0f; continue; }
+                const float n = (h[i - 1] + h[i + 1] + h[i - kWaveN] + h[i + kWaveN]) * 0.5f - p[i];
+                p[i] = n * 0.988f;   // (the new heights go into the old array; then the two swap)
+            }
+        }
+        w.h.swap(w.prev);
+    }
+    if (!steps) return;
+    // Caustics from these very waves (forward photon splatting, the idea behind Wallace's area-ratio caustics): each
+    // cell's share of the light falling straight in is bent by the surface's slope there (refraction into water: the
+    // ray leans by about (1 - 1 / 1.33) of the slope) and carried down to the floor, the water's depth below; where the
+    // shares pile up the floor is brighter (the bright lines), where they spread it is darker. On still water every
+    // cell gets its own share back: 1 everywhere, nothing shows.
+    {
+        float* cs = w.caus.data();
+        std::fill(w.caus.begin(), w.caus.end(), 0.0f);
+        const float* h = w.h.data();
+        const uint8_t* m = w.wet.data();
+        for (int zz = 1; zz < kWaveN - 1; ++zz)
+            for (int xx = 1; xx < kWaveN - 1; ++xx) {
+                const size_t i = static_cast<size_t>(zz) * kWaveN + xx;
+                if (!m[i]) { cs[i] += 1.0f; continue; }
+                const float gx = (h[i + 1] - h[i - 1]) * (0.5f / kWaveCell), gz = (h[i + kWaveN] - h[i - kWaveN]) * (0.5f / kWaveCell);
+                const float k = 0.25f * w.depth[i] / kWaveCell;
+                const float fx = xx + gx * k, fz = zz + gz * k;
+                const int x0 = static_cast<int>(floorf(fx)), z0 = static_cast<int>(floorf(fz));
+                if (x0 < 0 || z0 < 0 || x0 >= kWaveN - 1 || z0 >= kWaveN - 1) continue;
+                const float ax = fx - x0, az = fz - z0;
+                const size_t j = static_cast<size_t>(z0) * kWaveN + x0;
+                cs[j] += (1 - ax) * (1 - az);
+                cs[j + 1] += ax * (1 - az);
+                cs[j + kWaveN] += (1 - ax) * az;
+                cs[j + kWaveN + 1] += ax * az;
+            }
+        for (size_t i = 0; i < w.caus.size(); ++i) {
+            w.up[i * 2] = w.h[i];
+            w.up[i * 2 + 1] = cs[i];
+        }
+    }
+    with_texture(kWaveUnit, GL_TEXTURE_2D, g_wave_tex, [&] {
+        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(0x8230 /*GL_RG32F*/), kWaveN, kWaveN, 0, GL_RG, GL_FLOAT, w.up.data());
+    });
+    g_wave_o[0] = static_cast<float>(w.ox);
+    g_wave_o[1] = static_cast<float>(w.oz);
+    g_wave_o[2] = kWaveCell;
+    g_wave_o[3] = 1.0f;
+}
+
 void fog_tick() {
-    float rgb[3];
     const bool ring = game_polling(400) && game_poll_caller() == tr1::RVA_RING_POLL_RET;
-    const bool on = rock_mod.on && g_level.ok && !g_level.fog.empty() && fog_level(g_level.number, rgb) && !ring &&
-                    (g_fog.haze > 0.0f || g_fog.mist > 0.0f || g_fog.wisps > 0.0f);
-    if (on) memcpy(g_fog_rgb, rgb, sizeof rgb);
+    const Atmos* at = g_level.ok ? atmos_of(g_level.number) : nullptr;
+    const bool on = rock_mod.on && at && !g_level.fog.empty() && !ring;
+    if (on) memcpy(g_fog_rgb, at->rgb, sizeof g_fog_rgb);
     g_fog_on = on;
     if (on) air_tick();
 }
 
 // Every bind of a copy with the fog: its amounts, colour, how the air moves, and the volume.
+// the specks' amount and brightness in this level (uIce z, w)
+void speck_amounts(const Atmos* at, float* amount, float* bright) {
+    const float k = at ? at->specks : 0.0f;
+    *amount = (g_fog.ice < 1.0f ? g_fog.ice : 1.0f) * k;
+    *bright = g_fog.ice > 1.0f ? g_fog.ice : 1.0f;
+}
+bool breath_now(float* b, float* bd) {
+    std::lock_guard<std::mutex> lock(g_breath_mx);
+    if (!g_breath.on) return false;
+    b[0] = g_breath.mouth[0]; b[1] = g_breath.mouth[1]; b[2] = g_breath.mouth[2];
+    b[3] = static_cast<float>(fog_seconds() - g_breath.start);
+    bd[0] = g_breath.fwd[0]; bd[1] = g_breath.fwd[1]; bd[2] = g_breath.fwd[2];
+    bd[3] = g_breath.feet;
+    return true;
+}
+
 void set_fog(Swap& s) {
-    if (s.fog[0] < 0) return;
     const FogAir& w = g_air;
+    const Atmos* at = atmos_of(g_level.number);
+    const Atmos none = {{0.5f, 0.5f, 0.5f}, 0, 0, 0, 1, SP_NONE, 0, 0, {1, 1, 1}, false, 0};
+    if (!at) at = &none;
     const float sec = static_cast<float>(fmod(w.t, 20000.0));   // (20000 s: a whole number of 8 s phases)
-    const float a[4] = {g_fog.haze, g_fog.mist, g_fog.wisps, g_fog_on ? 1.0f : 0.0f};
-    const float b[4] = {g_fog_rgb[0], g_fog_rgb[1], g_fog_rgb[2], g_fog.light};
+    auto put = [&](int i, const float* v, int n = 1) { if (s.fog[i] >= 0) g.ProgramUniform4fv(s.q, s.fog[i], n, v); };
+    auto unit = [&](int i, GLint u) { if (s.fog[i] >= 0) g.ProgramUniform1iv(s.q, s.fog[i], 1, &u); };
+    const float a[4] = {g_fog.haze * at->haze, g_fog.mist * at->mist, g_fog.wisps * at->wisps, g_fog_on ? 1.0f : 0.0f};
+    const float b[4] = {g_fog_rgb[0], g_fog_rgb[1], g_fog_rgb[2], g_fog.light * at->light};
     const float c[4] = {sec, static_cast<float>(w.carried[0]), static_cast<float>(w.carried[1]), 2600.0f};
     const float d[4] = {w.lara[0], w.lara[1], w.lara[2], w.have ? w.move : 0.0f};
     const float e[4] = {w.dir[0], 0.0f, w.dir[2], w.gust};
-    if (s.fog[7] >= 0) g.ProgramUniform4fv(s.q, s.fog[7], 1, d);
-    if (s.fog[8] >= 0) g.ProgramUniform4fv(s.q, s.fog[8], 1, e);
-    if (s.ice >= 0) {   // (x 0: the ordinary draw; the crystal pass sets it to 1 for its own)
-        const float ice[4] = {0.0f, sec, g_fog.ice < 1.0f ? g_fog.ice : 1.0f, g_fog.ice > 1.0f ? g_fog.ice : 1.0f};
-        g.ProgramUniform4fv(s.q, s.ice, 1, ice);
-    }
     const float o[4] = {static_cast<float>(g_level.x0), static_cast<float>(g_level.y0), static_cast<float>(g_level.z0),
                         g_level.ok && !g_level.fog.empty() ? 1.0f : 0.0f};
     const float n[4] = {static_cast<float>(g_level.nx), static_cast<float>(g_level.fny), static_cast<float>(g_level.nz),
                         0.0f};
-    const GLint vu = kFogUnit, nu = kFogNoiseUnit;
-    g.ProgramUniform4fv(s.q, s.fog[0], 1, a);
-    if (s.fog[1] >= 0) g.ProgramUniform4fv(s.q, s.fog[1], 1, b);
-    if (s.fog[2] >= 0) g.ProgramUniform4fv(s.q, s.fog[2], 1, c);
-    if (s.fog[3] >= 0) g.ProgramUniform4fv(s.q, s.fog[3], 1, o);
-    if (s.fog[4] >= 0) g.ProgramUniform4fv(s.q, s.fog[4], 1, n);
-    if (s.fog[5] >= 0) g.ProgramUniform1iv(s.q, s.fog[5], 1, &vu);
-    if (s.fog[6] >= 0) g.ProgramUniform1iv(s.q, s.fog[6], 1, &nu);
+    const float sh[4] = {at->shaft_rgb[0], at->shaft_rgb[1], at->shaft_rgb[2], g_fog.shafts * at->shafts};
+    const float sf[4] = {0.7e-4f, 7000.0f, 0.0f, 0.0f};
+    const float wa[4] = {g_fog.caustics, g_fog.ripples, g_fog.wet, sec};
+    const float fl[4] = {g_fog.flesh * at->flesh, sec, 0.0f, 0.0f};
+    put(0, a); put(1, b); put(2, c); put(3, o); put(4, n); put(7, d); put(8, e); put(9, sh); put(10, sf); put(11, wa);
+    put(12, g_water_o); put(15, fl); put(22, g_wave_o);
+    unit(5, kFogUnit); unit(6, kFogNoiseUnit); unit(13, kWaterUnit); unit(16, kFleshUnit); unit(21, 8);   // (kWaveUnit)
+    if (s.fog[14] >= 0) {
+        float rp[8][4];
+        {
+            std::lock_guard<std::mutex> lock(g_ripple_mx);
+            memcpy(rp, g_ripple, sizeof rp);
+        }
+        g.ProgramUniform4fv(s.q, s.fog[14], 8, &rp[0][0]);
+    }
+    if (s.ice >= 0) {   // (x 0: the ordinary draw; the speck pass sets it to 1 for its own)
+        float amount, bright;
+        speck_amounts(at, &amount, &bright);
+        const float ice[4] = {0.0f, sec, amount, bright};
+        g.ProgramUniform4fv(s.q, s.ice, 1, ice);
+        const float i2[4] = {static_cast<float>(at->speck), at->breath ? g_fog.breath : 0.0f, 0.0f, 0.0f};
+        const float* rgb = kSpeckRgb[at->speck < 0 || at->speck > 5 ? 0 : at->speck];
+        const float ic[4] = {rgb[0], rgb[1], rgb[2], 0.0f};
+        put(17, i2); put(18, ic);
+        float br[4] = {0, 0, 0, -1}, bd[4] = {0, 0, 1, 0};
+        breath_now(br, bd);
+        put(19, br); put(20, bd);
+    }
     s.fog_blend = 0.0f;
 }
 
@@ -3173,16 +4242,23 @@ void tick() {
 bool g_ahead = false;
 void ahead_start() {
     g_ahead = true;
-    int n = 0, progs = 0;
-    for (GLuint p = 1; p < 4096; ++p) {
-        if (!g.IsProgram(p)) continue;
+    int n = 0, nf = 0, progs = 0;
+    std::vector<GLuint> game;   // the game's programs (first all of them: the copies made below are programs too)
+    for (GLuint p = 1; p < 4096; ++p)
+        if (g.IsProgram(p)) game.push_back(p);
+    for (GLuint p : game) {
         ++progs;
         Swap& s = g_swaps[p];
         if (s.checked) continue;
         s.checked = true;
-        if (build(p, s)) ++n;
+        if (build(p, s)) {
+            ++n;
+        } else if (!s.fog_tried) {   // the air's and the water's copies of the others
+            s.fog_tried = true;
+            nf += build_fog_copy(p, s);
+        }
     }
-    log("rock: %d programs; %d room copies started ahead", progs, n);
+    log("rock: %d programs; %d room copies and %d others started ahead", progs, n, nf);
 }
 void ahead_finish(GLuint now_bound) {
     static ULONGLONG last = 0;
@@ -3191,13 +4267,13 @@ void ahead_finish(GLuint now_bound) {
     last = t;
     for (auto& kv : g_swaps) {
         Swap& s = kv.second;
-        if (kv.first == now_bound || !s.pending || !s.tess || !build_done(s)) continue;
+        if (kv.first == now_bound || !s.pending || !build_done(s)) continue;
         LARGE_INTEGER t0, t1, fq;
         QueryPerformanceCounter(&t0);
-        if (finish_build(kv.first, s)) g.PatchParameteri(GL_PATCH_VERTICES, 3);
+        if (finish_build(kv.first, s) && s.tess) g.PatchParameteri(GL_PATCH_VERTICES, 3);
         QueryPerformanceCounter(&t1);
         QueryPerformanceFrequency(&fq);
-        log("rock: program %u: its room copy finished ahead (%.0f ms)", kv.first,
+        log("rock: program %u: its %s copy finished ahead (%.0f ms)", kv.first, s.tess ? "room" : "air / water",
             1000.0 * (t1.QuadPart - t0.QuadPart) / fq.QuadPart);
         return;   // one each time
     }
@@ -3312,7 +4388,15 @@ void RK_API hk_uniform_matrix4fv(GLint loc, GLsizei n, GLboolean tr, const GLflo
 constexpr GLenum GL_CULL_FACE = 0x0B44, GL_DEPTH_WRITEMASK = 0x0B72, GL_BLEND_SRC_ALPHA = 0x80CB,
                  GL_BLEND_DST_ALPHA = 0x80CA;
 void ice_pass(Swap& s, GLsizei count, GLenum type, const void* idx) {
-    if (s.ice < 0 || !g_fog_on || g_fog.ice <= 0.0f || g.IsEnabled(GL_BLEND)) return;   // (opaque room draws only)
+    if (s.ice < 0 || !g_fog_on || g.IsEnabled(GL_BLEND)) return;   // (opaque room draws only)
+    float amount, bright;
+    speck_amounts(atmos_of(g_level.number), &amount, &bright);
+    bool breath;
+    {
+        std::lock_guard<std::mutex> lock(g_breath_mx);
+        breath = g_breath.on;
+    }
+    if (amount <= 0.0f && !breath) return;
     GLint src = 0, dst = 0, srca = 0, dsta = 0;
     g.GetIntegerv(GL_BLEND_SRC_RGB, &src);
     g.GetIntegerv(GL_BLEND_DST_RGB, &dst);
@@ -3326,7 +4410,6 @@ void ice_pass(Swap& s, GLsizei count, GLenum type, const void* idx) {
     g.DepthMask(0);
     if (cull) g.Disable(GL_CULL_FACE);
     const float sec = static_cast<float>(fmod(g_air.t, 20000.0));
-    const float amount = g_fog.ice < 1.0f ? g_fog.ice : 1.0f, bright = g_fog.ice > 1.0f ? g_fog.ice : 1.0f;
     const float on[4] = {1.0f, sec, amount, bright}, off[4] = {0.0f, sec, amount, bright};
     g.ProgramUniform4fv(s.q, s.ice, 1, on);
     g.DrawElements(GL_PATCHES, count, type, idx);
@@ -3339,8 +4422,178 @@ void ice_pass(Swap& s, GLsizei count, GLenum type, const void* idx) {
     ++g_stat_ice;
 }
 
+// ------------------------------------------------------------------------------------------------ the scene copy
+// For the water's screen-space reflections and refraction: the scene as drawn so far (colour and depth of the game's
+// own framebuffer, the viewport's rectangle), copied into textures of our own at the first water surface of each
+// frame (later surfaces in the same frame use it). The depth copy needs the game's depth format (a blit does not
+// convert depth); it is read from the framebuffer. Units 6 and 7 hold the copies while the surface draws.
+constexpr GLenum GL_FRAMEBUFFER_ = 0x8D40, GL_READ_FRAMEBUFFER_ = 0x8CA8, GL_DRAW_FRAMEBUFFER_ = 0x8CA9,
+                 GL_DRAW_FRAMEBUFFER_BINDING_ = 0x8CA6, GL_READ_FRAMEBUFFER_BINDING_ = 0x8CAA,
+                 GL_COLOR_ATTACHMENT0_ = 0x8CE0, GL_DEPTH_ATTACHMENT_ = 0x8D00, GL_DEPTH_STENCIL_ATTACHMENT_ = 0x821A,
+                 GL_DEPTH_ = 0x1801, GL_BACK_ = 0x0405, GL_NONE_ = 0, GL_READ_BUFFER_ = 0x0C02,
+                 GL_ATT_DEPTH_SIZE = 0x8216, GL_ATT_STENCIL_SIZE = 0x8217, GL_ATT_COMPONENT_TYPE = 0x8211,
+                 GL_DEPTH24_STENCIL8_ = 0x88F0, GL_DEPTH32F_STENCIL8_ = 0x8CAD, GL_DEPTH_COMPONENT24_ = 0x81A6,
+                 GL_DEPTH_COMPONENT32F_ = 0x8CAC, GL_DEPTH_COMPONENT16_ = 0x81A5, GL_DEPTH_STENCIL_ = 0x84F9,
+                 GL_DEPTH_COMPONENT_ = 0x1902, GL_UNSIGNED_INT_24_8_ = 0x84FA, GL_FLOAT_32_24_8_REV_ = 0x8DAD,
+                 GL_RGBA16F_ = 0x881A, GL_HALF_FLOAT_ = 0x140B, GL_VIEWPORT_ = 0x0BA2, GL_FRAMEBUFFER_COMPLETE_ = 0x8CD5,
+                 GL_TEXTURE_BINDING_2D_ = 0x8069, GL_TEXTURE_COMPARE_MODE_ = 0x884C, GL_UNSIGNED_INT = 0x1405;
+struct SceneCopy {
+    GLuint fbo = 0, col = 0, dep = 0;
+    int w = 0, h = 0;
+    GLenum fmt = 0;
+    double t = -1;
+    bool ok = false, broken = false;
+    GLint vp[4] = {};
+};
+SceneCopy g_sc;
+bool scene_copy() {
+    SceneCopy& c = g_sc;
+    const double now = fog_seconds();
+    if (now - c.t < 0.003 && now >= c.t) return c.ok;   // (this frame's)
+    c.t = now;
+    c.ok = false;
+    if (!g_ssr_ok || c.broken) return false;
+    while (g.GetError()) {}
+    GLint vp[4] = {}, drawfb = 0, readfb = 0;
+    g.GetIntegerv(GL_VIEWPORT_, vp);
+    g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &drawfb);
+    g.GetIntegerv(GL_READ_FRAMEBUFFER_BINDING_, &readfb);
+    if (vp[2] < 16 || vp[3] < 16) return false;
+    g.BindFramebuffer(GL_READ_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
+    GLint ds = 0, ss = 0, ct = 0, rb = 0;
+    const GLenum att = drawfb ? GL_DEPTH_ATTACHMENT_ : GL_DEPTH_;
+    g.GetFramebufferAttachmentParameteriv(GL_READ_FRAMEBUFFER_, att, GL_ATT_DEPTH_SIZE, &ds);
+    g.GetFramebufferAttachmentParameteriv(GL_READ_FRAMEBUFFER_, att, GL_ATT_STENCIL_SIZE, &ss);
+    g.GetFramebufferAttachmentParameteriv(GL_READ_FRAMEBUFFER_, att, GL_ATT_COMPONENT_TYPE, &ct);
+    g.GetIntegerv(GL_READ_BUFFER_, &rb);
+    const GLenum fmt = ds == 32 && ct == static_cast<GLint>(GL_FLOAT) ? (ss ? GL_DEPTH32F_STENCIL8_ : GL_DEPTH_COMPONENT32F_)
+                     : ds == 24 ? (ss ? GL_DEPTH24_STENCIL8_ : GL_DEPTH_COMPONENT24_)
+                     : ds == 16 ? GL_DEPTH_COMPONENT16_ : 0;
+    auto restore = [&] {
+        g.BindFramebuffer(GL_READ_FRAMEBUFFER_, static_cast<GLuint>(readfb));
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
+    };
+    if (!fmt) {
+        log("rock: water reflections off: the game's depth buffer is %d bits (stencil %d, type %X), not one a copy can take",
+            ds, ss, ct);
+        c.broken = true;
+        restore();
+        return false;
+    }
+    if (c.w != vp[2] || c.h != vp[3] || c.fmt != fmt || !c.fbo) {   // (re)made at the viewport's size
+        GLint active = 0, bound = 0;
+        g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+        g.ActiveTexture(GL_TEXTURE0 + 7);
+        g.GetIntegerv(GL_TEXTURE_BINDING_2D_, &bound);
+        GLint unpack = 0;
+        g.GetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
+        if (unpack) g.BindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        if (!c.col) g.GenTextures(1, &c.col);
+        if (!c.dep) g.GenTextures(1, &c.dep);
+        g.BindTexture(GL_TEXTURE_2D, c.col);
+        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA16F_), vp[2], vp[3], 0, GL_RGBA, GL_HALF_FLOAT_, nullptr);
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(GL_LINEAR));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(GL_LINEAR));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+        g.BindTexture(GL_TEXTURE_2D, c.dep);
+        const bool st = fmt == GL_DEPTH24_STENCIL8_ || fmt == GL_DEPTH32F_STENCIL8_;
+        const GLenum type = fmt == GL_DEPTH24_STENCIL8_ ? GL_UNSIGNED_INT_24_8_ : fmt == GL_DEPTH32F_STENCIL8_ ? GL_FLOAT_32_24_8_REV_
+                          : fmt == GL_DEPTH_COMPONENT32F_ ? GL_FLOAT : GL_UNSIGNED_INT;
+        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(fmt), vp[2], vp[3], 0, st ? GL_DEPTH_STENCIL_ : GL_DEPTH_COMPONENT_, type,
+                     nullptr);
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(GL_NEAREST));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(GL_NEAREST));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE_, 0);
+        g.BindTexture(GL_TEXTURE_2D, static_cast<GLuint>(bound));
+        if (unpack) g.BindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(unpack));
+        g.ActiveTexture(static_cast<GLenum>(active));
+        if (!c.fbo) g.GenFramebuffers(1, &c.fbo);
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, c.fbo);
+        g.FramebufferTexture2D(GL_DRAW_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_, GL_TEXTURE_2D, c.col, 0);
+        g.FramebufferTexture2D(GL_DRAW_FRAMEBUFFER_, st ? GL_DEPTH_STENCIL_ATTACHMENT_ : GL_DEPTH_ATTACHMENT_, GL_TEXTURE_2D,
+                               c.dep, 0);
+        g.DrawBuffer(GL_COLOR_ATTACHMENT0_);
+        const GLenum status = g.CheckFramebufferStatus(GL_DRAW_FRAMEBUFFER_);
+        c.w = vp[2];
+        c.h = vp[3];
+        c.fmt = fmt;
+        log("rock: water reflections: scene copy %d x %d, depth format %X (%d bits, stencil %d), game framebuffer %d, %s",
+            vp[2], vp[3], fmt, ds, ss, drawfb, status == GL_FRAMEBUFFER_COMPLETE_ ? "ready" : "NOT COMPLETE");
+        if (status != GL_FRAMEBUFFER_COMPLETE_) {
+            c.broken = true;
+            restore();
+            return false;
+        }
+    }
+    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, c.fbo);
+    if (rb == GL_NONE_) g.ReadBuffer(drawfb ? GL_COLOR_ATTACHMENT0_ : GL_BACK_);
+    g.BlitFramebuffer(vp[0], vp[1], vp[0] + vp[2], vp[1] + vp[3], 0, 0, vp[2], vp[3], 0x4000 /*colour*/, GL_NEAREST);
+    g.BlitFramebuffer(vp[0], vp[1], vp[0] + vp[2], vp[1] + vp[3], 0, 0, vp[2], vp[3], 0x100 /*depth*/, GL_NEAREST);
+    if (rb == GL_NONE_) g.ReadBuffer(GL_NONE_);
+    restore();
+    const GLenum e = g.GetError();
+    if (e) {
+        log("rock: water reflections off: copying the scene gave GL error %X", e);
+        c.broken = true;
+        return false;
+    }
+    memcpy(c.vp, vp, sizeof vp);
+    c.ok = true;
+    return true;
+}
+
+// The water surface's copy: the scene copy on units 6 and 7, blending one / one minus source alpha (the shader's
+// alpha 0 adds light as the game's own does; alpha 1 is the whole water, reflected and refracted), then the game's
+// state back.
+void surface_draw(Swap& s, GLsizei count, GLenum type, const void* idx) {
+    const bool ok = g_fog.reflect > 0.0f && scene_copy();
+    GLint active = 0, b6 = 0, b7 = 0, src = 0, dst = 0, srca = 0, dsta = 0;
+    const GLboolean blend = g.IsEnabled(GL_BLEND);
+    g.GetIntegerv(GL_BLEND_SRC_RGB, &src);
+    g.GetIntegerv(GL_BLEND_DST_RGB, &dst);
+    g.GetIntegerv(GL_BLEND_SRC_ALPHA, &srca);
+    g.GetIntegerv(GL_BLEND_DST_ALPHA, &dsta);
+    if (ok) {
+        g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+        g.ActiveTexture(GL_TEXTURE0 + 6);
+        g.GetIntegerv(GL_TEXTURE_BINDING_2D_, &b6);
+        g.BindTexture(GL_TEXTURE_2D, g_sc.col);
+        g.ActiveTexture(GL_TEXTURE0 + 7);
+        g.GetIntegerv(GL_TEXTURE_BINDING_2D_, &b7);
+        g.BindTexture(GL_TEXTURE_2D, g_sc.dep);
+        g.ActiveTexture(static_cast<GLenum>(active));
+        const GLint u6 = 6, u7 = 7;
+        if (s.fog[23] >= 0) g.ProgramUniform1iv(s.q, s.fog[23], 1, &u6);
+        if (s.fog[24] >= 0) g.ProgramUniform1iv(s.q, s.fog[24], 1, &u7);
+        const float sv[4] = {static_cast<float>(g_sc.vp[0]), static_cast<float>(g_sc.vp[1]), static_cast<float>(g_sc.vp[2]),
+                             static_cast<float>(g_sc.vp[3])};
+        if (s.fog[25] >= 0) g.ProgramUniform4fv(s.q, s.fog[25], 1, sv);
+    }
+    const float s2[4] = {ok ? 1.0f : 0.0f, g_fog.reflect, g_fog.reflect, 0.0f};
+    if (s.fog[26] >= 0) g.ProgramUniform4fv(s.q, s.fog[26], 1, s2);
+    g.Enable(GL_BLEND);
+    g.BlendFuncSeparate(1, 0x0303, 1, 0x0303);   // one, one minus source alpha
+    g.DrawElements(GL_TRIANGLES, count, type, idx);
+    g.BlendFuncSeparate(static_cast<GLenum>(src), static_cast<GLenum>(dst), static_cast<GLenum>(srca), static_cast<GLenum>(dsta));
+    if (!blend) g.Disable(GL_BLEND);
+    if (ok) {
+        g.ActiveTexture(GL_TEXTURE0 + 6);
+        g.BindTexture(GL_TEXTURE_2D, static_cast<GLuint>(b6));
+        g.ActiveTexture(GL_TEXTURE0 + 7);
+        g.BindTexture(GL_TEXTURE_2D, static_cast<GLuint>(b7));
+        g.ActiveTexture(static_cast<GLenum>(active));
+    }
+}
+
 void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx) {
     if (g_cur) fog_blend(*g_cur);
+    if (g_cur && g_cur->surface && g_fog_on && mode == GL_TRIANGLES) {
+        surface_draw(*g_cur, count, type, idx);
+        return;
+    }
     if (g_cur && g_cur->tess) {   // (a cold-fog copy draws what the game asks, as it asks)
         if (mode == GL_TRIANGLES) {
             g.DrawElements(GL_PATCHES, count, type, idx);
@@ -3507,19 +4760,42 @@ const ValueRow kValues[] = {
      0.05f, false, &g_snow.packed},
     {L"Sparkle", nullptr, L"How bright the few glinting snow crystals are.", nullptr, 2, 0.05f, false, &g_snow.sparkle},
     {L"Glints", nullptr, L"How many of the crystals can glint.", nullptr, 1, 0.05f, false, &g_snow.glints},
-    {L"Haze", L"COLD FOG",
-     L"A cold haze in the air: things fade into it with distance. In the level itself (Lara, creatures and effects "
-     L"too), Caves only for now. 0 = none.", nullptr, 3, 0.05f, false, &g_fog.haze},
-    {L"Ground mist", nullptr, L"Mist lying low over the floors, thick at the floor and thinning out upward, drifting.",
-     nullptr, 3, 0.05f, false, &g_fog.mist},
-    {L"Drifting wisps", nullptr, L"Clumps of fog drifting through the air on a slow draught.", nullptr, 3, 0.05f, false,
-     &g_fog.wisps},
-    {L"Light in the fog", nullptr,
-     L"How much the rooms' light shows in the fog: low keeps it dark and cold, high lets lit places glow.", nullptr, 3,
-     0.05f, false, &g_fog.light},
-    {L"Ice crystals", nullptr,
-     L"Tiny ice crystals floating in the air near you, sinking slowly and glinting now and then in the light. Up to 1: "
-     L"how many; above: brighter. 0 = none.", nullptr, 2, 0.05f, false, &g_fog.ice},
+    {L"Haze", L"AIR",
+     L"Every level has its own air (cold blue in Caves, warm dust in Egypt, damp in the Cistern, red heat in "
+     L"Atlantis), in the level itself: Lara, creatures and effects sit in it too. Haze: things fade into it with "
+     L"distance. 1 = as made for each level, 0 = none.", nullptr, 3, 0.05f, false, &g_fog.haze},
+    {L"Ground mist", nullptr,
+     L"Mist (or dust) lying low over the floors, thick at the floor and thinning out upward, drifting.", nullptr, 3,
+     0.05f, false, &g_fog.mist},
+    {L"Drifting wisps", nullptr, L"Clumps of mist or dust drifting through the air on a slow draught.", nullptr, 3,
+     0.05f, false, &g_fog.wisps},
+    {L"Light in the air", nullptr,
+     L"How much the rooms' light shows in the air: low keeps it dark, high lets lit places glow.", nullptr, 3, 0.05f,
+     false, &g_fog.light},
+    {L"Light shafts", nullptr,
+     L"The main light falling through the dusty air in beams, cut by everything that casts a shadow (walls, pillars, "
+     L"Lara). 0 = none.", nullptr, 3, 0.05f, false, &g_fog.shafts},
+    {L"Specks in the air", nullptr,
+     L"What floats in the air near you: ice crystals in Caves, dust shining where the light falls, pollen in the Lost "
+     L"Valley, spores in Atlantis, embers by the lava. Up to 1: how many; above: brighter. 0 = none.", nullptr, 2,
+     0.05f, false, &g_fog.ice},
+    {L"Breath", nullptr, L"Lara's breath shows in the cold (Caves). 0 = none.", nullptr, 2, 0.05f, false,
+     &g_fog.breath},
+    {L"Breathing walls", nullptr, L"Atlantis: the flesh walls slowly swell and sink back. 0 = still.", nullptr, 3,
+     0.05f, false, &g_fog.flesh},
+    {L"Caustics", L"WATER",
+     L"Under water the light the waves focus dances on the floor and the walls in a moving net, bright near the "
+     L"surface, fading with depth. 0 = the game's own.", nullptr, 3, 0.05f, false, &g_fog.caustics},
+    {L"Reflections", nullptr,
+     L"The surface mirrors what stands around it (walls, pillars, Lara) and shows what lies below, bent by the waves "
+     L"and fading into the water's colour with depth. 0 = the game's own.", nullptr, 2, 0.05f, false, &g_fog.reflect},
+    {L"Waves", nullptr,
+     L"The water moves: waves stirred by Lara's hands, feet and body as she swims, wades, climbs in or out or falls "
+     L"in, bouncing off the walls; the light glinting off them; foam along the edges. 0 = the game's own.", nullptr, 3,
+     0.05f, false, &g_fog.ripples},
+    {L"Wet stone", nullptr,
+     L"The stone along the water is wet, darker and shiny up to a ragged line, and the light thrown off the water plays "
+     L"on the walls just above it. 0 = none.", nullptr, 3, 0.05f, false, &g_fog.wet},
 };
 constexpr int kValueRows = sizeof kValues / sizeof kValues[0];
 const wchar_t* const kPresetLabel[PRESETS] = {L"My look", L"Default", L"Rough cliffs", L"Subtle", L"Near original"};
@@ -3527,7 +4803,7 @@ const wchar_t* const kViewLabel[3] = {L"Normal", L"Shapes only", L"Texture class
 
 }  // namespace
 
-Mod rock_mod = {"rock", "Rough Rock", init, nullptr, snow_post, nullptr, false, false};
+Mod rock_mod = {"rock", "Rough Rock", init, nullptr, rock_post, nullptr, false, false};
 
 int rock_panel_rows() { return ROW_FIRST_VALUE + kValueRows; }
 
