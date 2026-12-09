@@ -1,19 +1,21 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
 Next version
-- Rough Rock (new, Customize group Look; on by default, not in the recommended set): cave walls, cliffs and
-  floors become uneven, cracked rock instead of flat block faces, the same at every visit; snow and sand stay soft,
-  buildings keep their edges. Short grass sways on grassy ground. Drawn on the graphics card (tessellation). Enter
-  on it in Customize opens its panel (quality, looks, per texture, textures, rock, plants, snow, air and water
-  values), changed live while the game waits; Esc saves them ([rock] in trr.ini). The panel scrolls when its rows do
-  not fit.
-- Rough Rock quality (the panel's first choice: Auto, Lowest, Low, Medium, High, Ultra): Auto picks a level from the
+- Graphics (new, Customize group Look; on by default, not in the recommended set): a modern picture and richer
+  places. Enter on it in Customize opens the Graphics panel: PERFORMANCE (Quality, Frame rate), PICTURE
+  (anti-aliasing and the finish), TEXTURES, and a row that opens the World panel (rough rock, plants, snow, air and
+  water). Changed live while the game waits; Esc goes back and saves them ([rock] in trr.ini, as before). The
+  panels scroll when their rows do not fit.
+- Rough Rock (Graphics, World panel): cave walls, cliffs and floors become uneven, cracked rock instead of flat block
+  faces, the same at every visit; snow and sand stay soft, buildings keep their edges. Short grass sways on grassy
+  ground. Drawn on the graphics card (tessellation).
+- Quality (Graphics panel, PERFORMANCE: Auto, Lowest, Low, Medium, High, Ultra): Auto picks a level from the
   graphics card and, while a level runs slower than about 45 frames a second on the card, steps down by itself (to
   Lowest at the most). Every level keeps the look; lower ones use coarser shapes, fewer steps through the air, no
   light shafts, and leave out the floating specks, the grass, the cracks and the finest detail. Low is for newer
   built-in graphics (Iris Xe, Radeon 680M / 780M), Lowest for older ones (UHD, Vega): the shapes barely subdivided,
   no bumps of the rock's own, no water waves, the simplest picture finish.
-- The picture's finish (Rough Rock, panel group PICTURE), drawn over the world before the game's HUD as modern games
+- The picture's finish (Graphics panel, group PICTURE), drawn over the world before the game's HUD as modern games
   do: ambient occlusion (Medium and up: the light kept out of creases, corners, under ledges and around Lara's feet),
   bloom (Low and up: bright light glowing softly), colour grading toward each level's air and light (cold shadows in
   Caves, warm in Egypt) with a little more colour and contrast, a vignette, sharpening of the whole picture (AMD's
@@ -21,7 +23,7 @@ Next version
 - Anti-aliasing (the picture finish's first row): the stairs along the edges of things are smoothed into clean lines
   (FXAA, as modern games do it; 2 also softens the smallest specks). Single dark pixels the game leaves in seams
   between faces are filled from what lies behind them.
-- Frame rate on the screen (Rough Rock panel, under Quality; [rock] fps=1): top left, the frames a second, the time
+- Frame rate on the screen (Graphics panel, PERFORMANCE, under Quality; [rock] fps=1): top left, the frames a second, the time
   of a frame and the slowest of the last half second, the graphics card's time of a frame and the quality in use,
   to see how a computer keeps up.
 - Water: Lara's own waves show more strongly, and the net of light under water is softer (it read as white veins on
@@ -32,10 +34,10 @@ Next version
   it about its state on every draw. trr.log names the graphics card the game draws with (and says when it is the
   processor's built-in graphics while the PC also has a graphics card: give tomb123.exe High performance in
   Windows' graphics settings), with the frames a second and the card's time per frame every 10 s.
-- Sharper textures (Rough Rock): the game's textures are filtered anisotropically (16x on High and Ultra) and
+- Sharper textures (Graphics): the game's textures are filtered anisotropically (16x on High and Ultra) and
   trilinearly, so floors and walls seen at a slant stay sharp into the distance; up close their texels are sharpened
   a little (the compression's faint noise on even textures such as snow is left alone), and rock and ground get a
-  fine grain of their own texture (High, Ultra). Panel group TEXTURES: Sharpen, Fine detail.
+  fine grain of their own texture (High, Ultra). Graphics panel, group TEXTURES: Sharpen, Fine detail.
 - The air (fog, mist, light shafts) is now one smooth volume that follows the camera, worked out once a frame and
   taken by every pixel at its own distance (the froxel technique of modern engines), instead of at the corners of
   the rock's triangles: no more patterns of triangles or rings in the fog and the shafts, and less work for the card.

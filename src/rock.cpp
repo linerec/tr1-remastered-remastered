@@ -21,8 +21,8 @@
 // only where the fog is on. The fog lies in the level (a volume built from the rooms' floors and lights), so each
 // surface takes what lies between it and the eye.
 //
-// Settings: the Rough Rock panel (Customize, the Rough Rock row, Enter; or [rock] key) changes them live while the game
-// waits behind it, and saves them to [rock] in trr.ini when it closes. The look's ten values match the browser tuning
+// Settings: the Graphics panel (Customize, the Graphics row, Enter; or [rock] key) and the World panel it opens change
+// them live while the game waits behind them, and save them to [rock] in trr.ini when Graphics closes. The look's ten values match the browser tuning
 // sample; presets: custom (trr.ini), default, rough cliffs, subtle, near original.
 #include "common.h"
 #include "game_tr1.h"
@@ -7070,8 +7070,12 @@ bool init() {
     return true;
 }
 
-// ------------------------------------------------------------------------------------------------ the panel's rows
-enum { ROW_ON, ROW_QUALITY, ROW_FPS, ROW_LOOK, ROW_PER_TEXTURE, ROW_VIEW, ROW_FIRST_VALUE };
+// ------------------------------------------------------------------------------------------------ the panels' rows
+// Graphics: the switch, quality, the frame rate, the picture's and the textures' values (kValues[0, kPictureValues)),
+// then the row that opens World. World: the switch, rough rock's look, per texture, the view, then the other values.
+enum RowKind { RK_SWITCH, RK_QUALITY, RK_FPS, RK_WORLD, RK_LOOK, RK_PER_TEXTURE, RK_VIEW, RK_VALUE, RK_NONE };
+constexpr int kPictureValues = 9;
+constexpr int kGraphicsHead = 3, kWorldHead = 4;   // the rows before the values
 struct ValueRow {
     const wchar_t* name;
     const wchar_t* group;
@@ -7082,12 +7086,7 @@ struct ValueRow {
     float* global;        // a setting of its own (not part of the looks)
 };
 const ValueRow kValues[] = {
-    {L"Sharpen", L"TEXTURES",
-     L"Up close the game's textures show each texel over several pixels, softly: this brings their small detail up a "
-     L"little, as the sharpening of modern games does. 0 = as the game draws them.", nullptr, 2, 0.1f, false, &g_sharpen},
-    {L"Fine detail", nullptr,
-     L"High and Ultra: rock and ground get a fine grain of their own texture where you see them up close. 0 = none.",
-     nullptr, 2, 0.1f, false, &g_fine},
+    // Graphics (kPictureValues of them)
     {L"Anti-aliasing", L"PICTURE",
      L"The stairs along the edges of things smoothed into clean lines. 1 = as modern games do it; 2 also softens the "
      L"smallest specks a little more. 0 = none.", nullptr, 2, 0.1f, false, &g_post.aa},
@@ -7107,7 +7106,14 @@ const ValueRow kValues[] = {
      nullptr, 2, 0.1f, false, &g_post.sharpen},
     {L"Film grain", nullptr, L"A fine, moving grain over the picture. 0 = none.", nullptr, 2, 0.1f, false,
      &g_post.grain},
-    {L"Walls", L"SHAPE", L"How far walls go in and out, in game units (a block is 1024, Lara is about 760 tall).",
+    {L"Sharpen", L"TEXTURES",
+     L"Up close the game's textures show each texel over several pixels, softly: this brings their small detail up a "
+     L"little, as the sharpening of modern games does. 0 = as the game draws them.", nullptr, 2, 0.1f, false, &g_sharpen},
+    {L"Fine detail", nullptr,
+     L"High and Ultra: rock and ground get a fine grain of their own texture where you see them up close. 0 = none.",
+     nullptr, 2, 0.1f, false, &g_fine},
+    // World
+    {L"Walls", L"ROCK SHAPE", L"How far walls go in and out, in game units (a block is 1024, Lara is about 760 tall).",
      &Look::amp, 200, 4, true},
     {L"Floors and ceilings", nullptr,
      L"Rise and fall in the middle of floors and ceilings (none at their edges). Lara walks on the flat floor, so a "
@@ -7117,7 +7123,7 @@ const ValueRow kValues[] = {
     {L"Folds", nullptr, L"Sharp creases instead of round bulges.", &Look::ridge, 2, 0.1f, false},
     {L"Twist", nullptr, L"How much the shapes are bent so they never line up with the blocks.", &Look::warp, 2, 0.1f,
      false},
-    {L"Bumps", L"SURFACE", L"Small bumps that show in the light.", &Look::detail, 3, 0.1f, false},
+    {L"Bumps", L"ROCK SURFACE", L"Small bumps that show in the light.", &Look::detail, 3, 0.1f, false},
     {L"Cracks", nullptr, L"How deep and dark the cracks are.", &Look::cracks, 3, 0.1f, false},
     {L"Light and shade", nullptr, L"How strongly the bumps catch the light and shade the hollows.", &Look::relief, 2,
      0.05f, false},
@@ -7206,21 +7212,54 @@ const wchar_t* const kViewLabel[3] = {L"Normal", L"Shapes only", L"Texture class
 
 }  // namespace
 
-Mod rock_mod = {"rock", "Rough Rock", init, nullptr, rock_post, nullptr, false, false};
+Mod rock_mod = {"rock", "Graphics", init, nullptr, rock_post, nullptr, false, false};
 
-int rock_panel_rows() { return ROW_FIRST_VALUE + kValueRows; }
+namespace {
+// What row i of a panel is (k: the value's index in kValues).
+RowKind row_kind(int panel, int i, int* k) {
+    *k = -1;
+    if (panel == kPanelGraphics) {
+        if (i == 0) return RK_SWITCH;
+        if (i == 1) return RK_QUALITY;
+        if (i == 2) return RK_FPS;
+        if (i >= kGraphicsHead && i < kGraphicsHead + kPictureValues) {
+            *k = i - kGraphicsHead;
+            return RK_VALUE;
+        }
+        return i == kGraphicsHead + kPictureValues ? RK_WORLD : RK_NONE;
+    }
+    if (panel != kPanelWorld) return RK_NONE;
+    if (i == 0) return RK_SWITCH;
+    if (i == 1) return RK_LOOK;
+    if (i == 2) return RK_PER_TEXTURE;
+    if (i == 3) return RK_VIEW;
+    const int v = kPictureValues + i - kWorldHead;
+    if (i < kWorldHead || v >= kValueRows) return RK_NONE;
+    *k = v;
+    return RK_VALUE;
+}
+}  // namespace
 
-void rock_panel_row(int i, RockRowInfo* r) {
+int rock_panel_rows(int panel) {
+    if (panel == kPanelGraphics) return kGraphicsHead + kPictureValues + 1;
+    if (panel == kPanelWorld) return kWorldHead + kValueRows - kPictureValues;
+    return 0;
+}
+
+void rock_panel_row(int panel, int i, RockRowInfo* r) {
     *r = RockRowInfo{};
-    switch (i) {
-        case ROW_ON:
-            r->name = L"Rough Rock";
-            r->desc = L"Switch it off and on to compare. The game waits behind this panel and shows every change at once.";
+    int k;
+    switch (row_kind(panel, i, &k)) {
+        case RK_SWITCH:
+            r->name = L"Graphics";
+            r->desc = L"Everything TRR adds to the picture and the places. Switch it off and on to compare: the game waits "
+                      L"behind this panel and shows every change at once.";
             r->kind = 0;
             r->on = rock_mod.on;
             return;
-        case ROW_QUALITY:
+        case RK_QUALITY:
             r->name = L"Quality";
+            r->group = L"PERFORMANCE";
             r->desc = g_gpu_desc[0] ? g_gpu_desc
                                     : L"How much the graphics card does. Auto picks by the card and steps down while a "
                                       L"level runs slow. Lowest and Low are for built-in graphics; Ultra adds finer shapes.";
@@ -7228,56 +7267,67 @@ void rock_panel_row(int i, RockRowInfo* r) {
             if (g_quality == 0) swprintf_s(r->value, L"Auto (%hs)", kTier[tier_now()].name);
             else wcscpy_s(r->value, kQualityLabel[g_quality]);
             return;
-        case ROW_FPS:
+        case RK_FPS:
             r->name = L"Frame rate";
             r->desc = L"Top left on the screen: the frames a second, the time of a frame (and the slowest of the last "
                       L"half second), the graphics card's time of it and the quality in use. To see how a computer keeps up.";
             r->kind = 0;
             r->on = g_hud_on;
             return;
-        case ROW_LOOK:
+        case RK_WORLD:
+            r->name = L"Rock, plants, snow, air, water";
+            r->group = L"WORLD";
+            r->desc = L"The places themselves: rough rock, grass and leaves, deep snow, the air of each level and the "
+                      L"water, how much of each and how it looks. Enter opens them.";
+            r->kind = 3;
+            wcscpy_s(r->value, L"Open");
+            return;
+        case RK_LOOK:
             r->name = L"Look";
-            r->desc = L"My look is the values below. The others are ready-made; changing a value below starts My look "
+            r->group = L"ROUGH ROCK";
+            r->desc = L"My look is the rock values below. The others are ready-made; changing a rock value starts My look "
                       L"from the one shown.";
             r->kind = 1;
             wcscpy_s(r->value, kPresetLabel[g_preset]);
             return;
-        case ROW_PER_TEXTURE:
+        case RK_PER_TEXTURE:
             r->name = L"Per texture";
             r->desc = L"Each texture its own way: rock and ground rough, snow and sand soft, buildings and carvings keep "
                       L"their edges, water and lava untouched. Off: everything as rock.";
             r->kind = 0;
             r->on = g_per_texture;
             return;
-        case ROW_VIEW:
+        case RK_VIEW:
             r->name = L"View";
             r->desc = L"Shapes only: no textures, to see the shapes. Texture classes: rock grey, ground brown, snow and "
                       L"sand white, masonry orange, carvings and wood purple, plants green, flesh pink, none blue.";
             r->kind = 1;
             wcscpy_s(r->value, kViewLabel[g_view]);
             return;
-        default: break;
+        case RK_VALUE: {
+            const ValueRow& v = kValues[k];
+            const float x = v.global ? *v.global : g_look[g_preset].*v.field;
+            r->name = v.name;
+            r->group = v.group;
+            r->desc = v.desc;
+            r->kind = 2;
+            r->frac = x / v.max;
+            if (v.units) swprintf_s(r->value, L"%.0f", x);
+            else swprintf_s(r->value, L"%.2f\u00D7", x);
+            return;
+        }
+        default: return;
     }
-    const int k = i - ROW_FIRST_VALUE;
-    if (k < 0 || k >= kValueRows) return;
-    const ValueRow& v = kValues[k];
-    const float x = v.global ? *v.global : g_look[g_preset].*v.field;
-    r->name = v.name;
-    r->group = v.group;
-    r->desc = v.desc;
-    r->kind = 2;
-    r->frac = x / v.max;
-    if (v.units) swprintf_s(r->value, L"%.0f", x);
-    else swprintf_s(r->value, L"%.2f\u00D7", x);
 }
 
-void rock_panel_step(int i, int dir) {
-    switch (i) {
-        case ROW_ON:
+void rock_panel_step(int panel, int i, int dir) {
+    int k;
+    switch (row_kind(panel, i, &k)) {
+        case RK_SWITCH:
             rock_mod.on = !rock_mod.on;
-            log("mod 'rock' %s (Rough Rock panel)", rock_mod.on ? "ON" : "OFF");
+            log("mod 'rock' %s (Graphics panel)", rock_mod.on ? "ON" : "OFF");
             return;
-        case ROW_QUALITY: {
+        case RK_QUALITY: {
             g_quality = (g_quality + (dir < 0 ? Q_TIERS : 1)) % (Q_TIERS + 1);
             const int t = g_quality ? g_quality - 1 : g_auto_tier;
             if (t != tier_now()) {
@@ -7287,40 +7337,42 @@ void rock_panel_step(int i, int dir) {
             log("rock: quality %ls (%s)", kQualityLabel[g_quality], kTier[t].name);
             return;
         }
-        case ROW_FPS:
+        case RK_FPS:
             g_hud_on = !g_hud_on;
             log("rock: frame rate on the screen %s", g_hud_on ? "on" : "off");
             return;
-        case ROW_LOOK:
+        case RK_LOOK:
             g_preset = (g_preset + (dir < 0 ? PRESETS - 1 : 1)) % PRESETS;
             ++g_params_gen;
             log_preset("now");
             return;
-        case ROW_PER_TEXTURE:
+        case RK_PER_TEXTURE:
             g_per_texture = !g_per_texture;
             g_weights_dirty = true;
             ++g_params_gen;
             log("rock: per texture %s", g_per_texture ? "on" : "off");
             return;
-        case ROW_VIEW:
+        case RK_VIEW:
             g_view = (g_view + (dir < 0 ? 2 : 1)) % 3;
             ++g_params_gen;
             log("rock: view %ls", kViewLabel[g_view]);
             return;
-        default: break;
+        case RK_VALUE: {
+            if (dir == 0) return;
+            const ValueRow& v = kValues[k];
+            if (!v.global && g_preset != 0) {   // a ready-made look becomes My look, then changes
+                g_look[0] = g_look[g_preset];
+                g_preset = 0;
+            }
+            float& x = v.global ? *v.global : g_look[0].*v.field;
+            x += dir * v.step;
+            x = x < 0 ? 0 : (x > v.max ? v.max : x);
+            x = static_cast<float>(static_cast<int>(x / v.step + 0.5f)) * v.step;   // no drift from repeated steps
+            ++g_params_gen;
+            return;
+        }
+        default: return;   // (World: menu.cpp opens it)
     }
-    const int k = i - ROW_FIRST_VALUE;
-    if (k < 0 || k >= kValueRows || dir == 0) return;
-    const ValueRow& v = kValues[k];
-    if (!v.global && g_preset != 0) {   // a ready-made look becomes My look, then changes
-        g_look[0] = g_look[g_preset];
-        g_preset = 0;
-    }
-    float& x = v.global ? *v.global : g_look[0].*v.field;
-    x += dir * v.step;
-    x = x < 0 ? 0 : (x > v.max ? v.max : x);
-    x = static_cast<float>(static_cast<int>(x / v.step + 0.5f)) * v.step;   // no drift from repeated steps
-    ++g_params_gen;
 }
 
 void rock_panel_closed() {

@@ -107,9 +107,9 @@ const FeatureDef kFeatures[] = {
      L"With Modern controls, W+A and W+D run diagonally while her body, aim and camera keep facing forward; her legs turn "
      L"toward where she runs. With her guns out, S walks backwards.",
      {L"Needs", nullptr}, {L"Modern controls", nullptr}, nullptr, nullptr},
-    {"rock", L"Rough Rock", kLook, false,
-     L"Cave walls, cliffs and floors become uneven, cracked rock instead of flat block faces, different at every spot and "
-     L"the same every time you come back. Snow and sand stay soft, buildings keep their edges.",
+    {"rock", L"Graphics", kLook, false,
+     L"A modern picture: quality for this computer, anti-aliasing and a film-like finish. And the places themselves: "
+     L"rough, cracked rock instead of flat block faces, grass, deep snow, the air of each level and moving water.",
      {L"Settings", nullptr}, {L"Enter (the game shows every change at once)", nullptr}, nullptr, nullptr},
 };
 
@@ -143,9 +143,11 @@ int g_start_sel = 1, g_start_card = 1;
 int g_sel = -1;                      // Customize: -1 the TRR switch, else a feature
 bool g_from_start = false;
 int g_cheat_sel = 0;
+int g_rock_panel = kPanelGraphics;  // the Graphics panel, or World (opened from it)
 int g_rock_sel = 0;
-bool g_rock_back = false;            // the Rough Rock panel was opened from Customize: Esc goes back there
-UINT g_vk_rock = 0;                  // [rock] key: opens the Rough Rock panel directly (none by default)
+int g_rock_sel_graphics = 0;         // the row Graphics had while World is open
+bool g_rock_back = false;            // the Graphics panel was opened from Customize: Esc goes back there
+UINT g_vk_rock = 0;                  // [rock] key: opens the Graphics panel directly (none by default)
 bool g_dirty = true;
 
 UINT g_vk_options = VK_HOME, g_vk_cheats = VK_F11;
@@ -409,7 +411,7 @@ void open_screen(ui::Screen s, const char* why) {
     g_alive_ms = GetTickCount64();
     g_dirty = true;
     input_gate_set(GATE_MENU, true);
-    static const char* const names[] = {"", "start screen", "Customize", "Cheats", "Rough Rock"};
+    static const char* const names[] = {"", "start screen", "Customize", "Cheats", "Graphics"};
     log("menu: %s %s (%s)", names[s], was ? "shown" : "opened", why);
 }
 
@@ -418,7 +420,7 @@ void close_menu(const char* why) {
     g_screen = ui::S_NONE;
     g_dirty = true;
     input_gate_set(GATE_MENU, false);
-    static const char* const names[] = {"", "start screen", "Customize", "Cheats", "Rough Rock"};
+    static const char* const names[] = {"", "start screen", "Customize", "Cheats", "Graphics"};
     if (s != ui::S_NONE) log("menu: %s closed (%s)", names[s], why);
 }
 
@@ -449,22 +451,38 @@ Feat* rock_feat() {
     return nullptr;
 }
 
-// The Rough Rock panel: live changes while the game waits behind it. From Customize the row's switch as drafted
-// there is applied first, and Esc goes back with the draft following the panel.
+// The Graphics panel: live changes while the game waits behind it. From Customize the row's switch as drafted
+// there is applied first, and Esc goes back with the draft following the panel. Its World row opens the World panel
+// (Esc there: back to Graphics).
 void open_rock(bool from_customize, const char* why) {
     if (from_customize) {
         if (Feat* f = rock_feat()) set_on(*f, f->draft);
     }
     g_rock_back = from_customize;
+    g_rock_panel = kPanelGraphics;
+    if (g_rock_sel >= rock_panel_rows(kPanelGraphics)) g_rock_sel = 0;
     open_screen(ui::S_ROCK, why);
+}
+
+void rock_world(bool open) {
+    if (open) {
+        g_rock_sel_graphics = g_rock_sel;
+        g_rock_panel = kPanelWorld;
+        g_rock_sel = 0;
+    } else {
+        g_rock_panel = kPanelGraphics;
+        g_rock_sel = g_rock_sel_graphics;
+    }
+    log("menu: %s shown", open ? "World" : "Graphics");
 }
 
 void close_rock() {
     rock_panel_closed();
+    g_rock_panel = kPanelGraphics;
     Feat* f = rock_feat();
     if (g_rock_back) {
         if (f) f->draft = f->mod->on;
-        open_screen(ui::S_CUSTOMIZE, "back from Rough Rock");
+        open_screen(ui::S_CUSTOMIZE, "back from Graphics");
         return;
     }
     if (f && f->custom != f->mod->on) {   // opened by its own key: the switch counts as the TRR set's
@@ -523,12 +541,20 @@ void handle(Key k) {
             else if (k == K_ROCK && rock_feat()) open_rock(false, "key");
             break;
         case ui::S_ROCK: {
-            const int n = rock_panel_rows();
+            const int n = rock_panel_rows(g_rock_panel);
+            if (n <= 0) {
+                close_rock();
+                break;
+            }
+            RockRowInfo r;
+            rock_panel_row(g_rock_panel, g_rock_sel, &r);
             if (k == K_UP) g_rock_sel = (g_rock_sel + n - 1) % n;
             else if (k == K_DOWN) g_rock_sel = (g_rock_sel + 1) % n;
-            else if (k == K_LEFT) rock_panel_step(g_rock_sel, -1);
-            else if (k == K_RIGHT) rock_panel_step(g_rock_sel, 1);
-            else if (k == K_ENTER) rock_panel_step(g_rock_sel, 0);
+            else if (r.kind == 3 && (k == K_ENTER || k == K_RIGHT)) rock_world(true);
+            else if (k == K_LEFT) rock_panel_step(g_rock_panel, g_rock_sel, -1);
+            else if (k == K_RIGHT) rock_panel_step(g_rock_panel, g_rock_sel, 1);
+            else if (k == K_ENTER) rock_panel_step(g_rock_panel, g_rock_sel, 0);
+            else if (k == K_ESC && g_rock_panel == kPanelWorld) rock_world(false);
             else if (k == K_ESC || k == K_ROCK) close_rock();
             break;
         }
@@ -546,7 +572,7 @@ void handle(Key k) {
             if (k == K_UP) g_sel = g_sel <= -1 ? g_nf - 1 : g_sel - 1;
             else if (k == K_DOWN) g_sel = g_sel >= g_nf - 1 ? -1 : g_sel + 1;
             else if (k == K_ENTER && g_sel >= 0 && &g_f[g_sel] == rock_feat()) {
-                open_rock(true, "Customize");   // Enter on Rough Rock: its settings
+                open_rock(true, "Customize");   // Enter on Graphics: its settings
             } else if (k == K_LEFT || k == K_RIGHT || k == K_ENTER) {
                 if (g_sel < 0) g_draft_master = !g_draft_master;
                 else g_f[g_sel].draft = !g_f[g_sel].draft;
@@ -603,11 +629,12 @@ void build_view(ui::View& v) {
     v.cheat_sel = g_cheat_sel;
     v.cheat_key = g_key_cheats;
     v.rock_n = 0;
+    v.rock_panel = g_rock_panel;
     if (g_screen == ui::S_ROCK) {
-        const int n = rock_panel_rows();
+        const int n = rock_panel_rows(g_rock_panel);
         for (int i = 0; i < n && v.rock_n < ui::kMaxRockRows; ++i) {
             RockRowInfo r;
-            rock_panel_row(i, &r);
+            rock_panel_row(g_rock_panel, i, &r);
             ui::RockRow& o = v.rock[v.rock_n++];
             o.name = r.name;
             o.group = r.group;
@@ -788,7 +815,7 @@ void tick() {
     const bool esc = edge(VK_ESCAPE) | edge(VK_BACK);
     const bool r = edge('R');
     const bool up = repeat(up_d, up_p, g_rep_up, now), down = repeat(down_d, down_p, g_rep_down, now);
-    // Left / Right repeat while held only on the Rough Rock panel's values (elsewhere they switch: one press each)
+    // Left / Right repeat while held only on the Graphics / World panels' values (elsewhere they switch: one press each)
     const bool rock_values = g_screen == ui::S_ROCK;
     const bool left = rock_values ? repeat(left_d, left_p, g_rep_left, now) : left_p;
     const bool right = rock_values ? repeat(right_d, right_p, g_rep_right, now) : right_p;

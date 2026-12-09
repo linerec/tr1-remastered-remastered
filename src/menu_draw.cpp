@@ -664,8 +664,10 @@ void rock_bg(const Ctx& c, const View& v) {
     Font h1(g_disp, c.L(42), FontStyleRegular, UnitPixel);
     Font sub(g_body, c.L(18), FontStyleRegular, UnitPixel);
     Font group(g_disp, c.L(16), FontStyleRegular, UnitPixel);
-    spaced(c, L"TRR  \u00B7  LOOK", eyebrow, kMoss, c.X(136), c.Y(kRockTop + 34), c.L(21 * 0.42f));
-    text(c, L"Rough Rock", h1, kInk, c.X(136), c.Y(kRockTop + 62));
+    const bool world = v.rock_panel == 1;
+    spaced(c, world ? L"TRR  \u00B7  GRAPHICS" : L"TRR  \u00B7  LOOK", eyebrow, kMoss, c.X(136), c.Y(kRockTop + 34),
+           c.L(21 * 0.42f));
+    text(c, world ? L"World" : L"Graphics", h1, kInk, c.X(136), c.Y(kRockTop + 62));
     text(c, L"Every change shows at once  \u00B7  saved when you close", sub, C(160, 168, 140), c.X(136),
          c.Y(kRockTop + 124));
     hrule(c, c.X(136), c.Y(kRockTop + 164), c.L(560), kMoss, kMossDim);
@@ -676,9 +678,10 @@ void rock_bg(const Ctx& c, const View& v) {
             spaced(c, v.rock[i].group, group, kMoss, c.X(152), c.Y(head_y[i]), c.L(17 * 0.34f));
     fill(c, RectF(c.X(136), c.Y(end + 10), c.L(560), c.L(1)), C(169, 196, 98, 60));
     const float foot = end + 16 + 84;
-    const wchar_t* left[] = {L"\u2191\u2193", L"  Select    ", L"\u2190\u2192", L"  Change    ", L"Enter", L"  Switch"};
+    const wchar_t* left[] = {L"\u2191\u2193", L"  Select    ", L"\u2190\u2192", L"  Change    ", L"Enter",
+                             world ? L"  Switch" : L"  Switch, open"};
     keyline(c, left, 6, c.X(136), c.Y(foot), 0, kMoss, C(150, 156, 132), 17);
-    const wchar_t* right[] = {L"Esc", v.rock_back ? L"  Back" : L"  Done"};
+    const wchar_t* right[] = {L"Esc", world || v.rock_back ? L"  Back" : L"  Done"};
     keyline(c, right, 2, c.X(696), c.Y(foot), 2, kMoss, C(150, 156, 132), 17);
 }
 
@@ -715,6 +718,10 @@ void rock_fg(const Ctx& c, const View& v) {
             const float vw = text_w(c, r.value, val);
             text(c, r.value, val, vc, c.X(right - 18) - vw, c.Y(y + 3));
             text(c, L"\u2039", val, sel ? kMossHi : kFaint, c.X(right - 26) - vw, c.Y(y + 3), 2);
+        } else if (r.kind == 3) {   // opens a panel: what is in it, and an arrow
+            const float vw = text_w(c, r.value, val);
+            text(c, r.value, val, sel ? kMossHi : kFaint, c.X(right - 18) - vw, c.Y(y + 3));
+            text(c, L"\u203A", row, sel ? kMossHi : C(196, 206, 170), c.X(right), c.Y(y + 1), 2);
         } else {
             const float bx = 420, bw = 190, by = y + 12.5f;
             fill(c, RectF(c.X(bx), c.Y(by), c.L(bw), c.L(3)), C(70, 78, 58));
@@ -757,7 +764,8 @@ Ctx make_ctx(Graphics* g, int w, int h) {
 int layer_key(const View& v) {
     if (v.screen == S_CUSTOMIZE) return 100 + (v.in_level ? 1 : 0) + v.n * 2;
     if (v.screen == S_CHEATS) return 300 + v.cheat_n;
-    if (v.screen == S_ROCK) return 500 + v.rock_n + (v.rock_back ? 100 : 0) + 1000 * v.rock_sel;   // headings scroll
+    if (v.screen == S_ROCK)   // (headings scroll with the selection; each panel its own title)
+        return 500 + v.rock_n + (v.rock_back ? 100 : 0) + 1000 * v.rock_sel + 1000000 * v.rock_panel;
     return v.screen;
 }
 

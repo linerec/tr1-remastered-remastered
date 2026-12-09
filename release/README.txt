@@ -115,7 +115,8 @@ TRR FEATURES (in Customize; default state in brackets)
   the head gets an extra burst of the game's blood. Not for Natla or Lara's double. In trr.ini:
   [headshot] damage, blood=0 for no extra blood, knock_off=1 to let a killing headshot knock the head off
   (off by default).
-- Rough Rock [on]: cave walls, cliffs and floors become uneven, cracked rock instead of flat block faces,
+- Graphics [on]: a modern picture and richer places. Rough Rock: cave walls, cliffs and floors become uneven,
+  cracked rock instead of flat block faces,
   different at every spot and the same every time you come back; buildings keep their edges, and short grass
   sways on grassy ground. Snowy floors get deep snow: Lara wades through it, each leg pushing its own hole,
   leaving a trench and footprints that fill in again after a few seconds, enemies wade too, items lie in a
@@ -131,11 +132,14 @@ TRR FEATURES (in Customize; default state in brackets)
   get sharper too: filtered anisotropically, sharpened a little up close, with a fine grain on rock and ground.
   Over it all a picture finish as in modern games: anti-aliasing, ambient occlusion in creases and corners, soft
   bloom on bright light, colour grading toward each level's own air and light, a vignette, sharpening and a fine
-  grain. The panel's Frame rate row shows the frames a second and the card's time of a frame on the screen.
-  Enter on it in Customize opens its panel: quality, looks, the texture, picture, rock, grass, snow, air and water
-  values, changed live while the game waits behind it; Esc saves them ([rock] in trr.ini). Quality: Auto picks by
-  the graphics card and steps down by itself while a level runs slow; Lowest and Low are for laptops' built-in
-  graphics, Ultra adds finer shapes. Needs a graphics card with OpenGL 4 tessellation.
+  grain.
+  Enter on Graphics in Customize opens the Graphics panel, everything about speed and the picture in one place:
+  PERFORMANCE (Quality; Frame rate, which shows the frames a second and the card's time of a frame on the screen),
+  PICTURE (anti-aliasing and the finish), TEXTURES, and a row that opens the World panel with the rock, grass,
+  snow, air and water values. Changes show live while the game waits behind it; Esc saves them ([rock] in
+  trr.ini). Quality: Auto picks by the graphics card and steps down by itself while a level runs slow; Lowest and
+  Low are for laptops' built-in graphics, Ultra adds finer shapes. Needs a graphics card with OpenGL 4
+  tessellation.
 
 
 CHEATS (F11; all off at every start)
@@ -171,8 +175,8 @@ the menus; default_on=1 puts it in the TRR set (Customize writes it for you).
 TROUBLESHOOTING
 - Nothing happens on Home: check <game folder>\1\trr.log. "mods disabled" means a different game version.
 - Menu or crosshair not visible: they are drawn in a separate window over the game; try windowed mode.
-- Slow with Rough Rock on: switch on its Frame rate row to see the frames a second, and set its Quality lower
-  (Customize, Rough Rock, Enter). On a laptop make sure the game
+- Slow with Graphics on: in its panel (Customize, Graphics, Enter) switch on Frame rate to see the frames a second,
+  and set Quality lower. On a laptop make sure the game
   runs on the graphics card, not the processor's built-in graphics: trr.log says which one it uses ("rock: GL ...
   on ..."); in Windows, Settings > Display > Graphics, give tomb123.exe High performance.
 - When reporting a bug, attach trr.log and say which mods were on. trr.1.log and trr.2.log are the logs of the

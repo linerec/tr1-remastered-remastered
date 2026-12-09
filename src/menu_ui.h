@@ -12,11 +12,12 @@ constexpr int kMaxFeatures = 16;
 constexpr int kMaxCheats = 12;
 constexpr int kMaxRockRows = 64;
 
-// A row of the Rough Rock panel (rock.cpp fills it).
+// A row of the Graphics / World panel (rock.cpp fills it).
 struct RockRow {
     const wchar_t* name;
     const wchar_t* group;     // a heading before it (null: none)
-    int kind;                 // 0 switch, 1 choice  < value >, 2 a value with a bar
+    int kind;                 // 0 switch, 1 choice  < value >, 2 a value with a bar, 3 opens World  value >
+
     bool on;
     float frac;               // the bar: 0..1
     wchar_t value[40];
@@ -53,11 +54,12 @@ struct View {
     int cheat_sel = 0, cheat_n = 0;
     Cheat c[kMaxCheats] = {};
     const wchar_t* cheat_key = L"F11";
-    // rough rock
+    // graphics (panel 0) and world (panel 1)
+    int rock_panel = 0;
     int rock_sel = 0, rock_n = 0;
     RockRow rock[kMaxRockRows] = {};
     const wchar_t* rock_desc = L"";   // the selected row's description
-    bool rock_back = false;           // Esc goes back to Customize (opened from there)
+    bool rock_back = false;           // Graphics: Esc goes back to Customize (opened from there); World: always back
     const wchar_t* version = L"";   // "TRR  v..." (Customize, top right; package.ps1 looks for it in the DLL)
 };
 

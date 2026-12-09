@@ -76,23 +76,36 @@ MOD(jump_mod, "jump", false);
 MOD(infjump_mod, "infjump", false);
 Mod giveall_mod = {"giveall", nullptr, nullptr, nullptr, nullptr, nullptr, false, true};
 Mod aimfire_mod = {"aimfire", nullptr, nullptr, nullptr, nullptr, nullptr, true, true};
-Mod rock_mod = {"rock", "Rough Rock", nullptr, nullptr, nullptr, nullptr, true, true};
+Mod rock_mod = {"rock", "Graphics", nullptr, nullptr, nullptr, nullptr, true, true};
 
-// A stand-in for rock.cpp's panel: the switch, a choice and two values.
-static int g_rock_look = 0, g_rock_steps = 0, g_rock_saves = 0;
-static float g_rock_amp = 52;
-int rock_panel_rows() { return 4; }
-void rock_panel_row(int i, RockRowInfo* r) {
+// A stand-in for rock.cpp's panels. Graphics: the switch, Quality, a value and the World row. World: the switch, a
+// choice and two values.
+static int g_rock_look = 0, g_rock_quality = 0, g_rock_steps = 0, g_rock_saves = 0;
+static float g_rock_amp = 52, g_rock_aa = 1;
+int rock_panel_rows(int panel) { return panel == kPanelGraphics ? 4 : panel == kPanelWorld ? 4 : 0; }
+void rock_panel_row(int panel, int i, RockRowInfo* r) {
     *r = RockRowInfo{};
     static const wchar_t* const looks[] = {L"My look", L"Default", L"Rough cliffs"};
-    if (i == 0) { r->name = L"Rough Rock"; r->kind = 0; r->on = rock_mod.on; r->desc = L"Switch it to compare."; }
-    if (i == 1) { r->name = L"Look"; r->kind = 1; wcscpy_s(r->value, looks[g_rock_look]); r->desc = L"Ready-made looks."; }
-    if (i == 2) { r->name = L"Walls"; r->group = L"SHAPE"; r->kind = 2; r->frac = g_rock_amp / 200; swprintf_s(r->value, L"%.0f", g_rock_amp); }
-    if (i == 3) { r->name = L"Cracks"; r->group = L"SURFACE"; r->kind = 2; r->frac = 0.55f; wcscpy_s(r->value, L"1.65\u00D7"); }
+    static const wchar_t* const tiers[] = {L"Auto (High)", L"Lowest", L"Low"};
+    if (i == 0) { r->name = L"Graphics"; r->kind = 0; r->on = rock_mod.on; r->desc = L"Switch it to compare."; return; }
+    if (panel == kPanelGraphics) {
+        if (i == 1) { r->name = L"Quality"; r->group = L"PERFORMANCE"; r->kind = 1; wcscpy_s(r->value, tiers[g_rock_quality]); }
+        if (i == 2) { r->name = L"Anti-aliasing"; r->group = L"PICTURE"; r->kind = 2; r->frac = g_rock_aa / 2; swprintf_s(r->value, L"%.2f\u00D7", g_rock_aa); }
+        if (i == 3) { r->name = L"World"; r->group = L"WORLD"; r->kind = 3; wcscpy_s(r->value, L"rock, snow, air, water"); r->desc = L"Enter opens them."; }
+        return;
+    }
+    if (i == 1) { r->name = L"Look"; r->group = L"ROUGH ROCK"; r->kind = 1; wcscpy_s(r->value, looks[g_rock_look]); r->desc = L"Ready-made looks."; }
+    if (i == 2) { r->name = L"Walls"; r->group = L"ROCK SHAPE"; r->kind = 2; r->frac = g_rock_amp / 200; swprintf_s(r->value, L"%.0f", g_rock_amp); }
+    if (i == 3) { r->name = L"Cracks"; r->group = L"ROCK SURFACE"; r->kind = 2; r->frac = 0.55f; wcscpy_s(r->value, L"1.65\u00D7"); }
 }
-void rock_panel_step(int i, int dir) {
+void rock_panel_step(int panel, int i, int dir) {
     ++g_rock_steps;
     if (i == 0) rock_mod.on = !rock_mod.on;
+    if (panel == kPanelGraphics) {
+        if (i == 1) g_rock_quality = (g_rock_quality + (dir < 0 ? 2 : 1)) % 3;
+        if (i == 2 && dir) g_rock_aa += 0.1f * dir;
+        return;
+    }
     if (i == 1) g_rock_look = (g_rock_look + (dir < 0 ? 2 : 1)) % 3;
     if (i == 2 && dir) g_rock_amp += 4.0f * dir;
 }
@@ -118,8 +131,10 @@ enum { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_ESC, K_R, K_OPTIONS, K_CHEATS }
 static void key(int k, int times = 1) {
     for (int i = 0; i < times; ++i) menu_test_key(k);
 }
-static ui::View view() {
-    ui::View v;
+// (one View kept aside: a View returned by value for every check filled main's stack with temporaries)
+static const ui::View& view() {
+    static ui::View v;
+    v = ui::View();
     menu_test_view(&v);
     return v;
 }
@@ -368,7 +383,7 @@ int main() {
           "a 21:9 window: centred, the veil to the edges");
     key(K_ESC);
 
-    printf("10. Rough Rock: a row in Customize, Enter opens its panel\n");
+    printf("10. Graphics: a row in Customize, Enter opens its panel, its World row the World panel\n");
     Mod* mods2[] = {&giveall_mod, &wheel_mod, &map_mod, &minimap_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod,
                     &noslide_mod, &grab_mod, &facing_mod, &dash_mod, &weapon_mod, &jump_mod, &infjump_mod, &camera_mod,
                     &aim_mod, &fireproof_mod, &flare_mod, &aimfire_mod, &fair_mod, &hitfx_mod, &headshot_mod, &rock_mod};
@@ -376,35 +391,58 @@ int main() {
     g_in_level = true;
     g_saved.clear();
     v = view();
-    const int rk = feature(L"Rough Rock");
-    check(v.n == 15 && rk == 14 && wcscmp(v.f[rk].group, L"LOOK") == 0 && v.f[rk].on, "15 features, Rough Rock last, under LOOK");
+    const int rk = feature(L"Graphics");
+    check(v.n == 15 && rk == 14 && wcscmp(v.f[rk].group, L"LOOK") == 0 && v.f[rk].on, "15 features, Graphics last, under LOOK");
     key(K_OPTIONS);
     key(K_UP);   // from the TRR switch to the last row
-    check(view().sel == rk, "Up from the TRR switch: Rough Rock");
+    check(view().sel == rk, "Up from the TRR switch: Graphics");
     key(K_LEFT);
     check(!view().f[rk].on && rock_mod.on, "Left: switched off in the draft only");
     key(K_ENTER);
     v = view();
     check(menu_test_screen() == ui::S_ROCK && menu_holds_game() && v.rock_back && !rock_mod.on,
-          "Enter: the Rough Rock panel, the game held, the drafted switch applied (off)");
-    check(v.rock_n == 4 && v.rock_sel == 0 && wcscmp(v.rock[2].group, L"SHAPE") == 0, "its rows, the first selected");
+          "Enter: the Graphics panel, the game held, the drafted switch applied (off)");
+    check(v.rock_panel == kPanelGraphics && v.rock_n == 4 && v.rock_sel == 0 &&
+              wcscmp(v.rock[1].group, L"PERFORMANCE") == 0 && v.rock[3].kind == 3,
+          "its rows (the switch, PERFORMANCE first, the World row last), the first selected");
     key(K_ENTER);
     check(rock_mod.on && view().rock[0].on, "Enter on the switch: on at once");
+    key(K_DOWN);
+    key(K_RIGHT);
+    check(g_rock_quality == 1 && wcscmp(view().rock[1].value, L"Lowest") == 0, "Right on Quality: the next tier");
+    key(K_DOWN);
+    key(K_RIGHT, 2);
+    check(wcscmp(view().rock[2].value, L"1.20\u00D7") == 0, "Right x2 on Anti-aliasing: 1.00 -> 1.20");
+    check(wcscmp(view().rock_desc, L"") == 0, "a row without a description: none shown");
+    v = view();
+    check(ui::render(v, px.data(), W, H), "the Graphics panel painted");
+    shot("menu_graphics", "bg_level.png");
+    key(K_DOWN);
+    const int steps = g_rock_steps;
+    key(K_ENTER);
+    v = view();
+    check(menu_test_screen() == ui::S_ROCK && v.rock_panel == kPanelWorld && v.rock_sel == 0 && g_rock_steps == steps,
+          "Enter on World: the World panel, its first row (not a step)");
+    check(v.rock_n == 4 && wcscmp(v.rock[1].group, L"ROUGH ROCK") == 0 && wcscmp(v.rock[2].group, L"ROCK SHAPE") == 0,
+          "World's rows");
     key(K_DOWN);
     key(K_RIGHT);
     check(g_rock_look == 1 && wcscmp(view().rock[1].value, L"Default") == 0, "Right on Look: the next look");
     key(K_DOWN);
     key(K_RIGHT, 3);
     check(g_rock_amp == 64 && wcscmp(view().rock[2].value, L"64") == 0, "Right x3 on Walls: 52 -> 64");
-    check(wcscmp(view().rock_desc, L"") == 0, "a row without a description: none shown");
     key(K_UP, 2);
     check(wcscmp(view().rock_desc, L"Switch it to compare.") == 0, "the selected row's description");
     key(K_OPTIONS);
     check(menu_test_screen() == ui::S_ROCK, "Home does nothing while the panel is open");
     v = view();
-    check(ui::render(v, px.data(), W, H), "the Rough Rock panel painted");
+    check(ui::render(v, px.data(), W, H), "the World panel painted");
     check(alpha_at(px, W, 300, 400) > 225 && alpha_at(px, W, 1600, 600) == 0, "a panel on the left, the game clear beside it");
-    shot("menu_rock", "bg_level.png");
+    shot("menu_world", "bg_level.png");
+    key(K_ESC);
+    v = view();
+    check(menu_test_screen() == ui::S_ROCK && v.rock_panel == kPanelGraphics && v.rock_sel == 3 && g_rock_saves == 0,
+          "Esc in World: back in Graphics on the World row, nothing saved yet");
     key(K_ESC);
     v = view();
     check(menu_test_screen() == ui::S_CUSTOMIZE && g_rock_saves == 1 && v.f[rk].on, "Esc: saved, back in Customize, the row on");

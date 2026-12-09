@@ -65,20 +65,23 @@ extern Mod autopilot_mod;   // autopilot.cpp: diagnostic input driver, [debug] a
 extern Mod fair_mod;        // fair.cpp: enemy behaviour that stays fair under free aim ([fair])
 extern Mod flare_mod;       // flare.cpp: TR3's flare as light only ([flare])
 extern Mod rock_mod;        // rock.cpp: room surfaces as rough, cracked rock (tessellation sample, [rock])
-// rock.cpp: the Rough Rock panel (menu.cpp draws it). Rows: the switch, the look, per texture, the view, then the
-// look's values. Any thread; changes show at once, rock_panel_closed() saves them to trr.ini.
+// rock.cpp: the Graphics panels (menu.cpp draws them; Customize, the Graphics row, Enter).
+//   kPanelGraphics: the switch, quality, the frame rate readout, the picture, the textures, and a row opening World.
+//   kPanelWorld: the switch, rough rock's look and values, plants, snow, the air, the water.
+// Any thread; changes show at once, rock_panel_closed() saves them to trr.ini.
+constexpr int kPanelGraphics = 0, kPanelWorld = 1;
 struct RockRowInfo {
     const wchar_t* name;
     const wchar_t* group;    // a heading before this row (null: none)
     const wchar_t* desc;     // shown while it is selected
-    int kind;                // 0 switch (on), 1 choice (value), 2 value (value, frac = how far along)
+    int kind;                // 0 switch (on), 1 choice (value), 2 value (value, frac = how far along), 3 opens World
     bool on;
     float frac;
     wchar_t value[40];
 };
-int rock_panel_rows();
-void rock_panel_row(int i, RockRowInfo* r);
-void rock_panel_step(int i, int dir);   // Left -1 / Right +1 / Enter 0
+int rock_panel_rows(int panel);
+void rock_panel_row(int panel, int i, RockRowInfo* r);
+void rock_panel_step(int panel, int i, int dir);   // Left -1 / Right +1 / Enter 0
 void rock_panel_closed();
 // flare.cpp, game thread (flare_mod.post calls them; the offline test drives them directly): the key was pressed
 // (light a flare in her hand, or throw the one she holds), and one tick of every flare.
