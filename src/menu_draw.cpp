@@ -376,14 +376,24 @@ void start_fg(const Ctx& c, const View& v) {
         const float strength = v.start_sel == i ? 1.0f : (v.start_sel == 2 && i == mode_card ? 0.5f : 0.0f);
         card(c, v, i, 398.0f + i * 584.0f, strength > 0.99f ? 494.0f : 500.0f, strength);
     }
-    // Customize TRR features
+    // Customize TRR features (and beside it Graphics, on G)
     const bool csel = v.start_sel == 2;
     Font link(g_body, c.L(22), FontStyleRegular, UnitPixel);
     Font arrow(g_body, c.L(16), FontStyleRegular, UnitPixel);
     const wchar_t* label = L"Customize TRR features";
+    const wchar_t* glabel = L"Graphics";
     const float lw = text_w(c, label, link), box = c.L(26), gap = c.L(12);
-    float x = c.X(960) - (lw + gap + box) / 2;
+    const float gw = v.graphics_key ? text_w(c, glabel, link) + gap + box : 0, apart = v.graphics_key ? c.L(72) : 0;
+    float x = c.X(960) - (lw + gap + box + apart + gw) / 2;
     const float y = c.Y(916);
+    if (v.graphics_key) {
+        const float gx = x + lw + gap + box + apart;
+        text(c, glabel, link, kMuted, gx, y);
+        fill(c, RectF(gx, y + c.L(32), gw - gap - box, c.L(1)), C(201, 163, 94, 90));
+        const RectF gb(gx + gw - box, y + c.L(2), box, box);
+        frame(c, gb, kGoldDim, c.L(1));
+        text(c, L"G", arrow, kGold, gb.X + box / 2, gb.Y + c.L(2), 1);
+    }
     if (csel) {
         RectF hl(x - c.L(22), y - c.L(10), lw + gap + box + c.L(44), c.L(50));
         fill(c, hl, C(201, 163, 94, 34));
@@ -460,8 +470,9 @@ void customize_bg(const Ctx& c, const View& v) {
         if (head_y[i] >= 0) spaced(c, v.f[i].group, group, kGold, c.X(410), c.Y(head_y[i]), c.L(17 * 0.34f));
     fill(c, RectF(c.X(1080), c.Y(268), c.L(1), c.L(618)), C(201, 163, 94, 51));
     fill(c, RectF(c.X(394), c.Y(925), c.L(1132), c.L(1)), C(201, 163, 94, 51));
-    const wchar_t* left[] = {L"\u2191\u2193", L"  Select      ", L"Enter", L"  Switch      ", L"R", L"  Recommended"};
-    keyline(c, left, 6, c.X(394), c.Y(944), 0, kGold, kMuted, 19);
+    const wchar_t* left[] = {L"\u2191\u2193", L"  Select      ", L"Enter", L"  Switch      ", L"R", L"  Recommended      ",
+                             L"G", L"  Graphics"};
+    keyline(c, left, v.graphics_key ? 8 : 6, c.X(394), c.Y(944), 0, kGold, kMuted, 19);
     const wchar_t* right[] = {L"Esc", L"  Done  \u00B7  saved for the next start"};
     keyline(c, right, 2, c.X(1526), c.Y(944), 2, kGold, kMuted, 19);
 }
@@ -679,8 +690,8 @@ void rock_bg(const Ctx& c, const View& v) {
     fill(c, RectF(c.X(136), c.Y(end + 10), c.L(560), c.L(1)), C(169, 196, 98, 60));
     const float foot = end + 16 + 84;
     const wchar_t* left[] = {L"\u2191\u2193", L"  Select    ", L"\u2190\u2192", L"  Change    ", L"Enter",
-                             world ? L"  Switch" : L"  Switch, open"};
-    keyline(c, left, 6, c.X(136), c.Y(foot), 0, kMoss, C(150, 156, 132), 17);
+                             world ? L"  Switch" : L"  Switch    ", L"W", L"  World"};
+    keyline(c, left, world ? 6 : 8, c.X(136), c.Y(foot), 0, kMoss, C(150, 156, 132), 17);
     const wchar_t* right[] = {L"Esc", world || v.rock_back ? L"  Back" : L"  Done"};
     keyline(c, right, 2, c.X(696), c.Y(foot), 2, kMoss, C(150, 156, 132), 17);
 }

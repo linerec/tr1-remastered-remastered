@@ -133,10 +133,10 @@ TRR FEATURES (in Customize; default state in brackets)
   Over it all a picture finish as in modern games: anti-aliasing, ambient occlusion in creases and corners, soft
   bloom on bright light, colour grading toward each level's own air and light, a vignette, sharpening and a fine
   grain.
-  Enter on Graphics in Customize opens the Graphics panel, everything about speed and the picture in one place:
-  PERFORMANCE (Quality; Frame rate, which shows the frames a second and the card's time of a frame on the screen),
-  PICTURE (anti-aliasing and the finish), TEXTURES, and a row that opens the World panel with the rock, grass,
-  snow, air and water values. Changes show live while the game waits behind it; Esc saves them ([rock] in
+  G on the start screen or anywhere in Customize (or Enter on the Graphics row) opens the Graphics panel,
+  everything about speed and the picture in one place: PERFORMANCE (Quality; Frame rate, which shows the frames a
+  second and the card's time of a frame on the screen), PICTURE (anti-aliasing and the finish), TEXTURES, and a
+  row that opens the World panel with the rock, grass, snow, air and water values (W opens it from any row). Changes show live while the game waits behind it; Esc saves them ([rock] in
   trr.ini). Quality: Auto picks by the graphics card and steps down by itself while a level runs slow; Lowest and
   Low are for laptops' built-in graphics, Ultra adds finer shapes. Needs a graphics card with OpenGL 4
   tessellation.
@@ -175,7 +175,7 @@ the menus; default_on=1 puts it in the TRR set (Customize writes it for you).
 TROUBLESHOOTING
 - Nothing happens on Home: check <game folder>\1\trr.log. "mods disabled" means a different game version.
 - Menu or crosshair not visible: they are drawn in a separate window over the game; try windowed mode.
-- Slow with Graphics on: in its panel (Customize, Graphics, Enter) switch on Frame rate to see the frames a second,
+- Slow with Graphics on: in its panel (Home, then G) switch on Frame rate to see the frames a second,
   and set Quality lower. On a laptop make sure the game
   runs on the graphics card, not the processor's built-in graphics: trr.log says which one it uses ("rock: GL ...
   on ..."); in Windows, Settings > Display > Graphics, give tomb123.exe High performance.

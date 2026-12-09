@@ -2,10 +2,10 @@ TRR (Tomb Raider Remastered Remastered) - changes
 
 Next version
 - Graphics (new, Customize group Look; on by default, not in the recommended set): a modern picture and richer
-  places. Enter on it in Customize opens the Graphics panel: PERFORMANCE (Quality, Frame rate), PICTURE
-  (anti-aliasing and the finish), TEXTURES, and a row that opens the World panel (rough rock, plants, snow, air and
-  water). Changed live while the game waits; Esc goes back and saves them ([rock] in trr.ini, as before). The
-  panels scroll when their rows do not fit.
+  places. G on the start screen or anywhere in Customize (or Enter on its row) opens the Graphics panel:
+  PERFORMANCE (Quality, Frame rate), PICTURE (anti-aliasing and the finish), TEXTURES, and a row that opens the
+  World panel (rough rock, plants, snow, air and water; W opens it from any row). Changed live while the game waits;
+  Esc goes back and saves them ([rock] in trr.ini, as before). The panels scroll when their rows do not fit.
 - Rough Rock (Graphics, World panel): cave walls, cliffs and floors become uneven, cracked rock instead of flat block
   faces, the same at every visit; snow and sand stay soft, buildings keep their edges. Short grass sways on grassy
   ground. Drawn on the graphics card (tessellation).

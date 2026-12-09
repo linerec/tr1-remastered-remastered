@@ -7278,7 +7278,7 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
             r->name = L"Rock, plants, snow, air, water";
             r->group = L"WORLD";
             r->desc = L"The places themselves: rough rock, grass and leaves, deep snow, the air of each level and the "
-                      L"water, how much of each and how it looks. Enter opens them.";
+                      L"water, how much of each and how it looks. Enter here, or W from any row, opens them.";
             r->kind = 3;
             wcscpy_s(r->value, L"Open");
             return;

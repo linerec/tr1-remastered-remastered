@@ -59,7 +59,8 @@ struct View {
     int rock_sel = 0, rock_n = 0;
     RockRow rock[kMaxRockRows] = {};
     const wchar_t* rock_desc = L"";   // the selected row's description
-    bool rock_back = false;           // Graphics: Esc goes back to Customize (opened from there); World: always back
+    bool rock_back = false;           // Graphics: Esc goes back (opened from Customize / the start screen); World: always
+    bool graphics_key = false;        // G opens Graphics (start screen, Customize): shown there
     const wchar_t* version = L"";   // "TRR  v..." (Customize, top right; package.ps1 looks for it in the DLL)
 };
 

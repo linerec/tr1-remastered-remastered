@@ -127,7 +127,7 @@ static void check(bool ok, const char* what) {
     if (!ok) ++g_fail;
 }
 
-enum { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_ESC, K_R, K_OPTIONS, K_CHEATS };
+enum { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_ESC, K_R, K_OPTIONS, K_CHEATS, K_ROCK, K_G, K_W };
 static void key(int k, int times = 1) {
     for (int i = 0; i < times; ++i) menu_test_key(k);
 }
@@ -448,6 +448,41 @@ int main() {
     check(menu_test_screen() == ui::S_CUSTOMIZE && g_rock_saves == 1 && v.f[rk].on, "Esc: saved, back in Customize, the row on");
     key(K_ESC);
     check(menu_test_screen() == ui::S_NONE && rock_mod.on && saved(L"rock/default_on", 1), "Customize done: kept on, saved");
+
+    printf("11. G opens Graphics at once (Customize, the start screen), W opens World at once\n");
+    key(K_OPTIONS);
+    check(view().sel == -1 && view().graphics_key, "Customize, on the TRR switch; G shown");
+    check(ui::render(view(), px.data(), W, H), "Customize painted with G Graphics");
+    shot("menu_customize_graphics", "bg_level.png");
+    key(K_G);
+    v = view();
+    check(menu_test_screen() == ui::S_ROCK && v.rock_panel == kPanelGraphics && v.rock_back, "G: Graphics, from the top row");
+    check(view().rock_sel == 3, "on the row it had last time (World)");
+    key(K_UP, 2);
+    check(view().rock_sel == 1, "Up x2: Quality");
+    key(K_W);
+    v = view();
+    check(v.rock_panel == kPanelWorld && v.rock_sel == 0, "W: World, from any row");
+    key(K_W);
+    check(view().rock_panel == kPanelWorld, "W in World: stays");
+    key(K_G);
+    v = view();
+    check(v.rock_panel == kPanelGraphics && v.rock_sel == 1, "G in World: back to Graphics, on the row it had");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_CUSTOMIZE && g_rock_saves == 2, "Esc: saved, back in Customize");
+    key(K_ESC);
+    menu_test_start();
+    key(K_G);
+    v = view();
+    check(menu_test_screen() == ui::S_ROCK && v.rock_panel == kPanelGraphics && v.rock_back, "start screen, G: Graphics");
+    check(ui::render(v, px.data(), W, H), "painted");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_START && g_rock_saves == 3, "Esc: saved, back on the start screen");
+    v = view();
+    check(ui::render(v, px.data(), W, H), "the start screen painted with Graphics beside Customize");
+    shot("menu_start_graphics", "bg_title.png");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_NONE, "Esc: the start screen closes");
     g_in_level = false;
 
     printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);
