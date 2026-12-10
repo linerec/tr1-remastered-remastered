@@ -367,6 +367,18 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   two-button wheel, the flare dimmer) with captions, placed first, the start screen as the thumbnail. Captions:
   hover a card, the ... menu, Edit title. Order: the same pointer-event drag on the card's grip svg, then Save.
   Screenshots: tr123-mods\release\nexus\screenshots (README.ko.md there lists files, order and captions).
+- 2026-12-10: `TRR-2.5.0-beta.zip` (from 99fda95, tomb1.dll SHA-256 0E589F24...A160, zip 19B48792...2060) was uploaded
+  with "Update existing file" on the 2.4.0-beta main file (not archived; 2.4.0-beta is under "Old files"), "Update
+  mod version" ticked (2.5.0-beta), a 5-line changelog, the file description with the new commit and hash; the new
+  file had its green scan check right away. The Update button only arms the hidden second file input: click it with
+  HTMLInputElement.prototype.click patched to swallow the file input's click (no native picker), then file_upload to
+  that input. Short description: Graphics added (350 of 350). Full description changed in place by exact anchors:
+  "gameplay and graphics mod", intro and version, a "Graphics (new)" highlight first ("new" taken off the start
+  screen), "Graphics [on]" in Features, commit and hash, "the graphics draw through the game's own OpenGL" (the DLL
+  still imports only kernel32, user32, gdi32, gdiplus), two 2.5.0-beta lines, a Graphics known issue (lower Quality
+  or switch it off). Gallery: six Graphics shots (Caves air, deep snow, Egypt relief, Atlantis, Lara's Home finish,
+  the Graphics panel; 1920x1080 on Ultra, DLL 0E589F24) with captions, placed first; the start screen stays the
+  thumbnail. An image title with an apostrophe got a 403 from media/save: write captions without apostrophes.
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
   (owenkdev, 03 Dec 10:46PM) asks for the exact ledge-grab moves (open item 10).
 - What was learned about the quarantine: Nexus publishes no list of blocked file types. Its help page names
