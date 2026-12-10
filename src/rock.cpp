@@ -27,6 +27,7 @@
 #include "common.h"
 #include "game_tr1.h"
 #include "model.h"
+#include "relief.h"
 #include "rock_tex.h"
 #include "sha256.h"
 
@@ -36,8 +37,10 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <type_traits>
 #include <unordered_map>
 #include <vector>
@@ -107,6 +110,8 @@ constexpr int kSnowLatUnit = 14;   // the snow corners
 constexpr int kSnowDefUnit = 13;   // the footprint map
 constexpr int kFogUnit = 12;       // the cold fog's volume (ground mist, the air's light)
 constexpr int kFogNoiseUnit = 11;  // the cold fog's tiling noise
+constexpr int kReliefUnit = 22;    // the relief maps of masonry and carvings (above the picture's 18..21)
+constexpr int kFogAirUnit = 23;    // the rooms' air (where the light shafts can go)
 constexpr GLenum GL_REPEAT = 0x2901;
 constexpr GLenum GL_TEXTURE_2D = 0x0DE1;
 constexpr GLenum GL_R8 = 0x8229;
@@ -383,6 +388,7 @@ struct Fog {
     float light = 1.0f;   // how much the air's light shows in it (low: a dark fog)
     float ice = 1.0f;     // the specks in the air (ice crystals, dust, pollen, embers, spores; up to 1: how many; above: brighter)
     float shafts = 1.0f;  // light shafts: the room's main light through the dusty air, cut by everything that casts a shadow
+                          // and by the rock (it comes into a room only through its openings)
     // water
     float caustics = 1.0f;   // the light's net dancing on everything under water
     float ripples = 1.0f;    // the surface: rings around Lara, the light's glints, foam along the edges
@@ -461,11 +467,13 @@ const Atmos* atmos_of(int n) { return n >= 0 && n < kAtmosLevels ? &kAtmos[n] : 
 // the colour of what floats in the air, per kind
 const float kSpeckRgb[6][3] = {{0, 0, 0}, {0.80f, 0.90f, 1.00f}, {1.00f, 0.92f, 0.78f}, {1.00f, 0.95f, 0.70f},
                                {1.00f, 0.55f, 0.18f}, {1.00f, 0.78f, 0.52f}};
-// Which snow / sand (class S) textures are snow: the white ones (average colour about 210, 211, 212; texture 80 is
-// snow with rock); the rest are yellow sand (average colours measured from the DDS files).
+// Which snow / sand (class S) textures are snow: the white ones (average colour about 210, 211, 212: Caves' plain snow
+// 64 and its paw-print ones); the rest are yellow sand (average colours measured from the DDS files). 80, half snow and
+// half bare ground, is class R: deep snow on it would bury its bare half; its corners shared with snow faces still
+// lift, so the drift thins out across it.
 bool texture_is_snow(int id) {
     switch (id) {
-        case 64: case 75: case 76: case 77: case 78: case 79: case 80: case 85: return true;
+        case 64: case 75: case 76: case 77: case 78: case 79: case 85: return true;
         default: return false;
     }
 }
@@ -807,7 +815,8 @@ uniform vec4 uFogA;   // x haze, y ground mist, z wisps, w on
 uniform vec4 uFogB;   // rgb the fog's colour, w how much the air's light shows in it
 uniform vec4 uFogC;   // x seconds, y z how far the gusts carried the two copies (s at full strength), w the reach
                       // of the near detail (units)
-uniform vec4 uFogE;   // x the entries in uShot (rk_shot), w the gust now (0..1)
+uniform vec4 uFogE;   // x the entries in uShot (rk_shot), y 1 when the rooms' air is there (uFogAir), w the gust
+                      // now (0..1)
 uniform vec4 uFogO;   // the volume's corner (world), w 1 when it is there
 uniform vec4 uFogN;   // its texels across x, y, z (1024 x 128 x 1024 units each)
 uniform vec4 uFogS;   // the light shafts: rgb their colour, w how strong (0 none)
@@ -822,6 +831,39 @@ float rk_lit(vec3 p) {
     sp.xyz /= sp.w;
     if (any(lessThan(sp.xy, vec2(0.002))) || any(greaterThan(sp.xy, vec2(0.998)))) return 0.0;
     return texture(sShadow, vec4(sp.xy, 0.0, clamp(sp.z, 0.0, 1.0)));
+}
+uniform sampler3D uFogAir;   // r 1 in the rooms' air, 0 in the rock (texels as uFogVol's; read one by one)
+// Does the light at lw reach p through the rooms' air (world points; point false: lw the way toward the light)? The
+// game's shadow map lets through a light set behind the rock (above a cave's ceiling, say), so a shaft came down
+// through solid stone; this walks the texels on the line from p to the light (a sector across, half a click high) and
+// gives 0 at the first one in the rock: light comes into a room only through its openings. The light's own texel does
+// not count (one set into a ceiling or a wall still shines from its face). The walk starts a little toward the light:
+// the air just over a floor is in the floor's texel, and under a shaft it would have stayed dark.
+float rk_air_reach(vec3 p, vec3 lw, bool point) {
+    if (uFogE.y < 0.5) return 1.0;
+    const vec3 k = vec3(1.0 / 1024.0, 1.0 / 128.0, 1.0 / 1024.0);
+    vec3 w = point ? lw - p : lw;
+    float lw_d = max(length(w), 1e-3);
+    w /= lw_d;
+    p += w * (point ? min(96.0, 0.5 * lw_d) : 96.0);
+    vec3 a = (p - uFogO.xyz) * k + vec3(0.0, 0.5, 0.0);   // (in texels)
+    vec3 v = (point ? lw - p : w * 30000.0) * k;
+    ivec3 n = ivec3(uFogN.xyz + 0.5);
+    ivec3 c = ivec3(floor(a)), e = ivec3(floor(a + v)), st = ivec3(sign(v));
+    vec3 dt = 1.0 / max(abs(v), vec3(1e-6));
+    // (the share of the line to the next texel boundary on each axis)
+    vec3 tm = mix(a - vec3(c), vec3(c) + 1.0 - a, step(0.0, v)) * dt;
+    for (int i = 0; i < 64; ++i) {
+        if (c == e) return 1.0;
+        if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, n))) return point ? 0.0 : 1.0;
+        if (texelFetch(uFogAir, c, 0).r < 0.5) return 0.0;
+        float t = min(tm.x, min(tm.y, tm.z));
+        if (t > 1.0) return 1.0;
+        if (tm.x == t) { c.x += st.x; tm.x += dt.x; }
+        else if (tm.y == t) { c.y += st.y; tm.y += dt.y; }
+        else { c.z += st.z; tm.z += dt.z; }
+    }
+    return point ? 0.0 : 1.0;
 }
 vec4 rk_fog_vol(vec3 p) {
     if (uFogO.w < 0.5) return vec4(0.0, 0.5, 0.5, 0.5);
@@ -1056,6 +1098,7 @@ vec4 rk_frox_at(vec3 dir, vec3 cam, float d, float w) {
     if (uFogS.w > 0.0 && d < uFogF.y && dot(uLightCol[0].xyz, vec3(1.0)) > 0.0) {
         vec3 q = dir * d;   // (from the eye, as the shadow map takes it)
         float vis = rk_lit(q);
+        if (vis > 0.0) vis *= rk_air_reach(p, Lp.w > 0.5 ? cam + Lp.xyz : Lp.xyz, Lp.w > 0.5);
         if (vis > 0.0) {
             vec3 l = Lp.w > 0.5 ? Lp.xyz - q : Lp.xyz;
             float dl = max(length(l), 1.0);
@@ -1785,6 +1828,98 @@ const char* const kTesMain = R"GLSL(
 
 // Pixel shader additions. Bumps: Mikkelsen's surface gradient from screen derivatives of a procedural height (no
 // tangents needed). Octaves finer than the pixel footprint fade out, so far walls do not shimmer.
+// The parallax of masonry and carvings (relief occlusion mapping, as games have done since the late 2000s): the joints
+// between stones are grooves in a height map made from the texture itself (relief.cpp). The ray to the eye is followed
+// down into the map until it meets the surface and the texture is read there, so the stones stand out and the joints
+// sink as the view moves; the map's slope tilts the normal (the light catches the stones' rounded edges) and the stones
+// shade the grooves from the light above. Close up only (uRelief.z), High and up (Medium: the light only, no parallax).
+const char* const kRelief = R"GLSL(
+uniform sampler2DArray sRelief;   // the maps: 1 the top of a stone .. 0 the bottom of the deepest groove
+uniform vec4 uRelief;             // x the deepest groove (units), y on, z how far it reaches (units), w its shadows
+uniform vec4 uLayerRelief[64];    // per layer: its map's slice + 1 (0: none), four to an entry
+bool rk_pom = false;              // the lookups of this face's own texture are shifted by rk_pom_ofs
+vec2 rk_pom_ofs = vec2(0.0);
+vec2 rk_pom_dx = vec2(0.0), rk_pom_dy = vec2(0.0);   // the texture coordinates' slope across the screen
+vec3 rk_pom_g = vec3(0.0);        // the relief's slope where the ray met it (world): it tilts the normal
+float rk_pom_light = 1.0;         // the stones' shadow in the grooves and the grooves' dark
+float rk_rh(vec2 uv, float sl) { return textureGrad(sRelief, vec3(uv, sl), rk_pom_dx, rk_pom_dy).r; }
+// pos: the pixel from the camera, fn: the face's normal, k: 0 .. 1 how much (none under the snow layer)
+void rk_relief(vec3 pos, vec3 fn, float k) {
+    vec3 dp1 = dFdx(pos), dp2 = dFdy(pos);   // (the slopes first, outside any branch)
+    rk_pom_dx = dFdx(vTexCoord.xy);
+    rk_pom_dy = dFdy(vTexCoord.xy);
+#if RK_Q >= 1 && (RK_CUT & 1024) == 0
+    int l = clamp(int(vLayer + 0.5), 0, 255);
+    float rs = uLayerRelief[l >> 2][l & 3];
+    float dist = length(pos);
+    k *= uRelief.y * (1.0 - smoothstep(uRelief.z * 0.6, uRelief.z, dist));
+    // none where a texel of the map is under a pixel or so: nothing would show
+    vec2 tx = vec2(textureSize(sRelief, 0).xy);
+    vec2 ax = rk_pom_dx * tx, ay = rk_pom_dy * tx;
+    k *= 1.0 - smoothstep(0.7, 2.0, 0.5 * log2(max(max(dot(ax, ax), dot(ay, ay)), 1e-8)));
+    if (rs < 0.5 || k <= 0.001) return;
+    float sl = rs - 1.0;
+    vec3 V = -pos / max(dist, 1e-3);
+    vec3 N = dot(fn, V) < 0.0 ? -fn : fn;
+    vec3 c2 = cross(dp2, N), c1 = cross(N, dp1);
+    float det = dot(dp1, c2);
+    if (abs(det) < 1e-12) return;
+    vec3 gu = (c2 * rk_pom_dx.x + c1 * rk_pom_dy.x) / det;   // the texture coordinates' gradients (per unit)
+    vec3 gv = (c2 * rk_pom_dx.y + c1 * rk_pom_dy.y) / det;
+    int cl = int(uLayerCls[l >> 2][l & 3] + 0.5);
+    float D = uRelief.x * k * (cl == 4 ? 1.0 : 0.7);   // masonry deep, carvings and wood less
+    vec2 uv0 = vTexCoord.xy;
+    float t = 0.0;   // where the ray meets the surface: its depth, 0 the top .. 1 the bottom
+#if RK_Q >= 2
+    float NV = max(dot(N, V), 0.2);
+    vec2 dir = -vec2(dot(gu, V), dot(gv, V)) * (D / NV);   // the texture coordinates along the ray, per depth 0 .. 1
+    float dt = 1.0 / mix(RK_Q >= 3 ? 30.0 : 18.0, 6.0, NV);   // (more steps where it is seen at a slant)
+    float sd = 1.0 - rk_rh(uv0, sl);   // the surface's depth under the ray
+    float pt = 0.0, ps = sd;
+    for (int i = 0; i < 32 && t < sd; ++i) {
+        pt = t;
+        ps = sd;
+        t = min(t + dt, 1.0);
+        sd = 1.0 - rk_rh(uv0 + dir * t, sl);
+    }
+    if (t > 0.0) {   // between the last two steps, where the ray crossed the surface
+        float a = ps - pt, b = sd - t;
+        t = mix(pt, t, clamp(a / max(a - b, 1e-5), 0.0, 1.0));
+    }
+    rk_pom_ofs = dir * t;
+    rk_pom = true;
+#else
+    t = 1.0 - rk_rh(uv0, sl);   // (Medium: no parallax)
+#endif
+    vec2 uvh = uv0 + rk_pom_ofs;
+    float e = 1.0 / tx.x;
+    float hx = rk_rh(uvh + vec2(e, 0.0), sl) - rk_rh(uvh - vec2(e, 0.0), sl);
+    float hy = rk_rh(uvh + vec2(0.0, e), sl) - rk_rh(uvh - vec2(0.0, e), sl);
+    rk_pom_g = (D * 0.5 / e) * (hx * gu + hy * gv);
+    float sh = 0.0;
+#if RK_Q >= 2
+    vec3 lv = uLightPos[0].xyz - pos * uLightPos[0].w;
+    vec3 L = dot(lv, lv) > 1.0 ? normalize(lv) : vec3(0.0, -1.0, 0.0);
+    L = normalize(L + vec3(0.2, -0.9, 0.15));   // (as rk_light: the light mostly from above)
+    float NL = dot(N, L);
+    if (NL < 0.35) {   // (a wall that faces away: the light still comes over its top)
+        L = normalize(L + N * (0.35 - NL));
+        NL = dot(N, L);
+    }
+    if (uRelief.w > 0.0 && t > 0.02) {
+        vec2 ld = vec2(dot(gu, L), dot(gv, L)) * (D / NL);   // the texture coordinates toward the light, per depth risen
+        for (int j = 1; j <= 8; ++j) {
+            float r = t * float(j) * 0.125;
+            float over = (t - r) - (1.0 - rk_rh(uvh + ld * r, sl));   // the surface over the ray (> 0: its shadow)
+            sh = max(sh, over * (1.0 - float(j) * 0.1));
+        }
+    }
+#endif
+    rk_pom_light = (1.0 - uRelief.w * k * clamp(sh * 5.0, 0.0, 0.75)) * (1.0 - 0.2 * t * k);
+#endif
+}
+)GLSL";
+
 const char* const kFsFuncs = R"GLSL(
 vec2 rk_worley(vec3 p) {
     vec3 i = floor(p);
@@ -1844,7 +1979,8 @@ vec4 rk_sn_def = vec4(0.0);   // cached snow footprint map sample at x.xz
 bool rk_have_sndef = false;
 vec4 rk_get_base() {
     if (!rk_have_base) {
-        rk_base_tex = texture(sTex0, vec3(vTexCoord.xy, vLayer));
+        rk_base_tex = rk_pom ? textureGrad(sTex0, vec3(fract(vTexCoord.xy + rk_pom_ofs), vLayer), rk_pom_dx, rk_pom_dy)
+                             : texture(sTex0, vec3(vTexCoord.xy, vLayer));
         rk_have_base = true;
     }
     return rk_base_tex;
@@ -2149,8 +2285,9 @@ vec4 rk_tex(sampler2DArray s, vec3 c) {
     vec3 q = rk_tri_p * (1.0 / 1024.0);
     vec3 qx = dFdx(q), qy = dFdy(q);
     vec2 gx = dFdx(c.xy), gy = dFdy(c.xy);
-    vec4 a = rk_have_base && abs(c.z - vLayer) < 0.01 && dot(abs(c.xy - vTexCoord.xy), vec2(1.0)) < 1e-5
-           ? rk_base_tex : texture(s, c);
+    bool own = abs(c.z - vLayer) < 0.01 && dot(abs(c.xy - vTexCoord.xy), vec2(1.0)) < 1e-5;   // the face's own texture
+    if (own && rk_pom) c.xy = fract(c.xy + rk_pom_ofs);   // (the relief: where the ray met the surface)
+    vec4 a = own && rk_have_base ? rk_base_tex : (own && rk_pom ? textureGrad(s, c, gx, gy) : texture(s, c));
     bool wantSharp = uRock4.z > 0.0;
 #if RK_Q >= 2
     bool wantDet = uRock4.w * rk_det_w > 0.0;
@@ -2339,6 +2476,7 @@ void main() {
         float cs = max(dot(l, normalize(cr)), 0.0);
         float ph = 0.12 + 1.7 * cs * cs * cs * cs * cs * cs;
         float lit = rk_lit(cr) * ph;
+        if (lit > 0.0) lit *= rk_air_reach(c, L.w > 0.5 ? cam + L.xyz : L.xyz, L.w > 0.5);
         bright = kind == 2 ? (0.02 + 1.8 * lit) * (0.35 + 0.65 * g) * (0.6 + 1.2 * tw)
                            : (0.12 + 0.6 * g) * (0.4 + 1.2 * lit) * (0.7 + 0.6 * tw);
     } else if (kind == 4) {
@@ -2465,12 +2603,12 @@ struct Prog {
     std::vector<int> map;      // game program location -> q location (-1: none)
     std::vector<Uni> unis;
     // uRock, uRock2, uRock3, uShape, uLayerCls, uCls, uLatO, uRockLat, uGrass, uGrassCls, uSnow, uSnowO, uSnowLat,
-    // uSnowDef, uSnow2, uSnow3, uSnow4, uRock4, uLayerGrass, uSnowCol, uSandCol
-    GLint rock[21] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    // uSnowDef, uSnow2, uSnow3, uSnow4, uRock4, uLayerGrass, uSnowCol, uSandCol, uRelief, uLayerRelief, sRelief
+    GLint rock[24] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     // uFogA, B, C, O, N, Vol, Noise, uShot, E, S, F, uWater, uWaterO, uWaterMap, uRipple, uFlesh, uFleshLat, uIce2, uIceC,
-    // uBreath, uBreathD, uWaveTex, uWaveO, uSceneCol, uSceneDep, uScene, uScene2, uFrox, uFroxO, uFroxD
-    GLint fog[30] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-                     -1, -1, -1, -1, -1, -1, -1};
+    // uBreath, uBreathD, uWaveTex, uWaveO, uSceneCol, uSceneDep, uScene, uScene2, uFrox, uFroxO, uFroxD, uFogAir
+    GLint fog[31] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+                     -1, -1, -1, -1, -1, -1, -1, -1};
     // the game's uniforms the froxel pass takes from this program: uViewMatrix[0..3], uProjMatrix, uShadowMatrix,
     // uLightPos[0], uLightCol[0], sShadow (locations in q and in game program p, plus CPU-cached values)
     GLint cam[9] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
@@ -3584,6 +3722,7 @@ bool build(GLuint p, Swap& s) {
                        "    if (vSnowW.y < 1.5 && (rk_sn_k > 0.001 || rk_sn_cover > 0.001))\n"   // a floor
                        "        light *= rk_snow_light(vUndisp, normal, normalize(vFaceN), vPos, rk_tint, rk_add);\n"
                        "    else light *= rk_light(normal, normalize(vFaceN), vPos, rk_ao);\n"
+                       "    light *= rk_pom_light;\n"
                        // wet by the water: darker, a sheen; the light off the water on the walls above it
                        "    {\n"
                        // flesh that swells flushes a little redder and brighter, and glistens
@@ -3616,6 +3755,7 @@ bool build(GLuint p, Swap& s) {
         "#else\n"
         "    {\n"
         "        vec3 rk_fn = normalize(vFaceN);\n"
+        "        rk_relief(vPos, rk_fn, 1.0 - smoothstep(0.0, 0.01, vSnowW.x));\n"
         "#if RK_Q >= 2\n"   // (under a full snow floor the rock's shape normal would only be thrown away: not worked out)
         "        vec3 rk_n = vSnowW.x > 0.999 && vSnowW.y < 1.5 ? rk_fn\n"
         "                  : rk_pixel_normal(vUndisp, normalize(vAvgN), vRock.z, rk_fn, rk_cam);\n"
@@ -3636,6 +3776,7 @@ bool build(GLuint p, Swap& s) {
         "#else\n"
         "        normal = rk_n;\n"
         "#endif\n"
+        "        normal = normalize(normal - rk_pom_g);\n"
         "    }\n"
         "#endif\n";
     f2.insert(an + strlen(anchor_n), at_n);
@@ -3646,7 +3787,7 @@ bool build(GLuint p, Swap& s) {
                                    "uniform vec4 uRock4;   // x the culling margin, z sharpen the texture, w fine detail\n"
                                    "uniform vec4 uLayerCls[64];   // texture class of each layer, four to an entry\n"
                                    "uniform vec4 uCls[8];         // per class: bumps, cracks, relief shading, colour\n") +
-                       kNoise + kHeight + kLattice + kSnowMap + kSnowLat + kFsFuncs + kFsFuncs2 + kWater +
+                       kNoise + kHeight + kLattice + kSnowMap + kSnowLat + kRelief + kFsFuncs + kFsFuncs2 + kWater +
                        "#define texture(s, c) rk_tex(s, c)\n";
     f2.insert(ao, decl);
     // the game's contact shade kept aside, so the snow layer (which replaces the colour) can keep it
@@ -3859,13 +4000,13 @@ bool build_fog_copy(GLuint p, Swap& s) {
 
 // Our own uniforms of the air and the water in program q (and the game's that the froxel pass reads from it).
 void fog_locations(GLuint q, Prog& r) {
-    static const char* const kFogUni[30] = {"uFogA", "uFogB", "uFogC", "uFogO", "uFogN", "uFogVol", "uFogNoise",
+    static const char* const kFogUni[31] = {"uFogA", "uFogB", "uFogC", "uFogO", "uFogN", "uFogVol", "uFogNoise",
                                             "uShot" /* (gunfire; was uFogD) */, "uFogE", "uFogS", "uFogF",
                                             "uWater", "uWaterO", "uWaterMap",
                                             "uRipple", "uFlesh", "uFleshLat", "uIce2", "uIceC", "uBreath", "uBreathD",
                                             "uWaveTex", "uWaveO", "uSceneCol", "uSceneDep", "uScene", "uScene2",
-                                            "uFrox", "uFroxO", "uFroxD"};
-    for (int i = 0; i < 30; ++i) r.fog[i] = g.GetUniformLocation(q, kFogUni[i]);
+                                            "uFrox", "uFroxO", "uFroxD", "uFogAir"};
+    for (int i = 0; i < 31; ++i) r.fog[i] = g.GetUniformLocation(q, kFogUni[i]);
     static const char* const kCam[9] = {"uViewMatrix[0]", "uViewMatrix[1]", "uViewMatrix[2]", "uViewMatrix[3]",
                                         "uProjMatrix", "uShadowMatrix", "uLightPos[0]", "uLightCol[0]", "sShadow"};
     for (int i = 0; i < 9; ++i) r.cam[i] = g.GetUniformLocation(q, kCam[i]);
@@ -3899,11 +4040,11 @@ int map_uniforms(GLuint p, GLuint q, Prog& r) {
             if (lq >= 0) r.unis.push_back({lp, lq, type});
         }
     }
-    static const char* const kRockUni[21] = {"uRock", "uRock2", "uRock3", "uShape", "uLayerCls", "uCls", "uLatO",
+    static const char* const kRockUni[24] = {"uRock", "uRock2", "uRock3", "uShape", "uLayerCls", "uCls", "uLatO",
                                              "uRockLat", "uGrass", "uGrassCls", "uSnow", "uSnowO", "uSnowLat",
                                              "uSnowDef", "uSnow2", "uSnow3", "uSnow4", "uRock4", "uLayerGrass",
-                                             "uSnowCol", "uSandCol"};
-    for (int i = 0; i < 21; ++i) r.rock[i] = g.GetUniformLocation(q, kRockUni[i]);
+                                             "uSnowCol", "uSandCol", "uRelief", "uLayerRelief", "sRelief"};
+    for (int i = 0; i < 24; ++i) r.rock[i] = g.GetUniformLocation(q, kRockUni[i]);
     fog_locations(q, r);
     static const char* const kCam[9] = {"uViewMatrix[0]", "uViewMatrix[1]", "uViewMatrix[2]", "uViewMatrix[3]",
                                         "uProjMatrix", "uShadowMatrix", "uLightPos[0]", "uLightCol[0]", "sShadow"};
@@ -4049,7 +4190,7 @@ const char* const kLevelFile[] = {"GYM", "LEVEL1", "LEVEL2", "LEVEL3A", "LEVEL3B
                                   "LEVEL10C", "UB\\EGYPT", "UB\\CAT", "UB\\END", "UB\\END2"};
 // A room as the fog needs it: its sectors' floor and ceiling (in 256s; floor -127 a wall; below != 255: no floor, a
 // way down), its ambient (0 bright .. 8191 dark) and lights, its flags (1: under water).
-struct FogSector { uint8_t below; int8_t floor, ceil; };
+struct FogSector { uint8_t below, above; int8_t floor, ceil; };   // (below, above: the room through it; 255 none)
 struct FogLight { int x, y, z, intensity, fade; };
 struct FogRoom {
     int rx = 0, rz = 0, snx = 0, snz = 0, ambient = 0, flags = 0;
@@ -4061,6 +4202,7 @@ struct Level {
     int number = -1000;
     bool ok = false;
     uint8_t layer_cls[256];                          // texture class per layer
+    std::vector<uint16_t> tex_ids;                   // the HD texture (1\TEX\<id>.DDS) of each layer
     int x0 = 0, y0 = 0, z0 = 0, nx = 0, ny = 0, nz = 0;
     // a face corner: its lattice cell, the face's texture class and its inward normal (x127)
     // kind: 1 a snow texture, 2 a sand texture (class S); wall: 1 a wall's top corner, 2 its foot (0 not a wall)
@@ -4085,6 +4227,10 @@ struct Level {
     // 0.5 v); from the rooms (fog_maxy: their lowest point)
     int fny = 0;
     std::vector<uint8_t> fog;
+    // per texel of the fog's volume: 255 in a room's air, 0 in the rock. A texel on a floor or a ceiling is rock (two
+    // rooms one over the other share theirs, the rock between them as thin as nothing), unless the rooms open into
+    // each other there; the light shafts are not let through it (rk_air_reach)
+    std::vector<uint8_t> air;
     std::vector<FogRoom> fog_rooms;
     std::vector<float> speck_floors;   // nx x nz x 4: up to 4 floor heights (y) per 1024 x 1024 column (1e8f = none)
     int fog_maxy = 0;
@@ -4131,6 +4277,7 @@ void build_fog_volume(Level& L) {
     L.fny = (maxy - L.y0) / 128 + 4;
     const size_t cells = static_cast<size_t>(L.nx) * L.fny * L.nz;
     L.fog.assign(cells * 4, 0);
+    L.air.assign(cells, 0);
     std::vector<uint8_t> inside(cells, 0);
     auto at = [&](int x, int y, int z) { return static_cast<size_t>(x) + L.nx * (static_cast<size_t>(y) + static_cast<size_t>(L.fny) * z); };
     double lsum = 0;
@@ -4156,8 +4303,12 @@ void build_fog_volume(Level& L) {
                         snowy = snowy || L.snow[(static_cast<size_t>(X) + L.nx * (static_cast<size_t>(jl) + static_cast<size_t>(L.ny) * Z)) * 4] > 0;
                 }
                 const float base = snowy ? snow_top : 0.0f;
+                // its air: off the floor and the ceiling (their texels are the rock), into the room below or above
+                // where it opens into one
+                const bool up = s.above != 255, down = s.below != 255;
                 for (int j = 0; j < L.fny; ++j) {
                     const float yc = static_cast<float>(L.y0 + 128 * j);
+                    if ((up ? yc >= cy : yc > cy + 32) && (down ? yc <= fy : yc < fy - 32)) L.air[at(ix, j, iz)] = 255;
                     if (yc < cy || yc > fy) continue;
                     const size_t c = at(ix, j, iz);
                     uint8_t* t = &L.fog[c * 4];
@@ -4229,6 +4380,10 @@ void build_fog_volume(Level& L) {
                 gusty += inside[at(x, y, z)] && s > 0.5f;
             }
     int amin = INT_MAX, amax = INT_MIN, imin = INT_MAX, imax = INT_MIN, nlights = 0;
+    int lit_air = 0, lit_face = 0, lit_rock = 0;   // the lights: in the air, set into a floor, ceiling or wall, behind rock
+    auto air_at = [&](int x, int y, int z) {
+        return x >= 0 && y >= 0 && z >= 0 && x < L.nx && y < L.fny && z < L.nz && L.air[at(x, y, z)] != 0;
+    };
     for (const FogRoom& R : rooms) {
         amin = min(amin, R.ambient);
         amax = max(amax, R.ambient);
@@ -4236,11 +4391,21 @@ void build_fog_volume(Level& L) {
             imin = min(imin, l.intensity);
             imax = max(imax, l.intensity);
             ++nlights;
+            const int x = static_cast<int>(floorf((l.x - L.x0) / 1024.0f));
+            const int y = static_cast<int>(floorf((l.y - L.y0) / 128.0f + 0.5f));
+            const int z = static_cast<int>(floorf((l.z - L.z0) / 1024.0f));
+            if (air_at(x, y, z)) ++lit_air;
+            else if (air_at(x - 1, y, z) || air_at(x + 1, y, z) || air_at(x, y - 1, z) || air_at(x, y + 1, z) ||
+                     air_at(x, y, z - 1) || air_at(x, y, z + 1)) ++lit_face;
+            else ++lit_rock;
         }
     }
+    size_t nair = 0;
+    for (uint8_t a : L.air) nair += a != 0;
     log("rock: level %d: fog volume %d x %d x %d, the air's light %.2f on average (ambient %d..%d, %d lights %d..%d), "
-        "%d texels in strong gusts", L.number, L.nx, L.fny, L.nz, lcount ? lsum / lcount : 0.0, amin, amax, nlights, imin,
-        imax, gusty);
+        "%d texels in strong gusts; %zu texels of air; the lights: %d in the air, %d set into a floor, ceiling or wall, "
+        "%d behind rock", L.number, L.nx, L.fny, L.nz, lcount ? lsum / lcount : 0.0, amin, amax, nlights, imin, imax,
+        gusty, nair, lit_air, lit_face, lit_rock);
 }
 
 // HD texture `id` (1\TEX\<id>.DDS, BC7 with mips): its 16 x 16 mip (the last 256 bytes or so of the file) decoded into
@@ -4332,6 +4497,7 @@ bool load_level(int number, Level& L) {
     L.grass = false;
     L.has_snow = L.has_sand = false;
     L.snow_layer = L.sand_layer = -1;
+    L.tex_ids.clear();
     if (number < 0 || number >= static_cast<int>(sizeof kLevelFile / sizeof kLevelFile[0])) return false;
     wchar_t name[32];
     MultiByteToWideChar(CP_UTF8, 0, kLevelFile[number], -1, name, 32);
@@ -4341,17 +4507,22 @@ bool load_level(int number, Level& L) {
         log("rock: level %d: %ls.PHD / .TEX not readable; no texture classes here", number, base.c_str());
         return false;
     }
-    // .TEX: the HD texture ids (nonzero), then the layer of each object texture
+    // .TEX (u16s): the count n, then n HD texture ids (1\TEX\<id>.DDS, the layers of the game's texture array in this
+    // order; 0 is a real id, in GYM), then the layer of each object texture (0xFFFF none). Every TR1-3 .TEX is laid
+    // out so (the table has exactly one entry per object texture of the .PHD). Until 2026-12-10 w[0] was read as the
+    // first id, so every layer took the class of the texture listed before its own (Caves' dark ground was snow).
     const size_t nw = tex.size() / 2;
     std::vector<uint16_t> w(nw);
     memcpy(w.data(), tex.data(), nw * 2);
-    size_t nids = 0;
-    while (nids < nw && w[nids]) ++nids;
+    const size_t nids = nw ? (static_cast<size_t>(w[0]) < nw ? static_cast<size_t>(w[0]) : nw - 1) : 0;
+    const uint16_t* const ids = w.data() + 1;
+    const size_t table = 1 + nids;   // where the object textures' layers start
+    L.tex_ids.assign(ids, ids + (nids < 256 ? nids : 256));
     int green = 0;
     for (size_t i = 0; i < nids && i < 256; ++i) {
-        L.layer_cls[i] = static_cast<uint8_t>(class_of_texture(w[i]));
-        if (L.layer_cls[i] == 3) L.layer_kind[i] = texture_is_snow(w[i]) ? 1 : 2;
-        if (kGrassClass[L.layer_cls[i]] > 0.0f && texture_green(w[i])) {
+        L.layer_cls[i] = static_cast<uint8_t>(class_of_texture(ids[i]));
+        if (L.layer_cls[i] == 3) L.layer_kind[i] = texture_is_snow(ids[i]) ? 1 : 2;
+        if (kGrassClass[L.layer_cls[i]] > 0.0f && texture_green(ids[i])) {
             L.layer_grass[i] = 1;
             L.grass = true;
             ++green;
@@ -4392,7 +4563,7 @@ bool load_level(int number, Level& L) {
                 uint16_t idx[4];
                 for (int c = 0; c < corners; ++c) idx[c] = r.get<uint16_t>();
                 const int t = r.get<uint16_t>() & 0x0FFF;
-                const int layer = static_cast<size_t>(t) + nids < nw ? w[nids + t] : 0xFFFF;
+                const int layer = table + static_cast<size_t>(t) < nw ? w[table + t] : 0xFFFF;
                 const uint8_t cls = layer < 256 ? L.layer_cls[layer] : 4;
                 bool in = true;
                 for (int c = 0; c < corners; ++c) in = in && idx[c] < v.size();
@@ -4458,7 +4629,7 @@ bool load_level(int number, Level& L) {
             r.get<uint16_t>();
             s.below = r.get<uint8_t>();
             s.floor = r.get<int8_t>();
-            r.get<uint8_t>();
+            s.above = r.get<uint8_t>();
             s.ceil = r.get<int8_t>();
         }
         fr.ambient = r.get<int16_t>();
@@ -4512,8 +4683,8 @@ bool load_level(int number, Level& L) {
     // out next to a snow-textured one)
     L.snow_rgb[0] = 0.815f; L.snow_rgb[1] = 0.823f; L.snow_rgb[2] = 0.83f;
     L.sand_rgb[0] = 0.66f; L.sand_rgb[1] = 0.5f; L.sand_rgb[2] = 0.3f;
-    if (L.snow_layer >= 0 && static_cast<size_t>(L.snow_layer) < nids) texture_average(w[L.snow_layer], L.snow_rgb);
-    if (L.sand_layer >= 0 && static_cast<size_t>(L.sand_layer) < nids) texture_average(w[L.sand_layer], L.sand_rgb);
+    if (L.snow_layer >= 0 && static_cast<size_t>(L.snow_layer) < nids) texture_average(ids[L.snow_layer], L.snow_rgb);
+    if (L.sand_layer >= 0 && static_cast<size_t>(L.sand_layer) < nids) texture_average(ids[L.sand_layer], L.sand_rgb);
     if (best_snow || best_sand)
         log("rock: level %d: snow colour %.3f %.3f %.3f, sand %.3f %.3f %.3f", number, L.snow_rgb[0], L.snow_rgb[1],
             L.snow_rgb[2], L.sand_rgb[0], L.sand_rgb[1], L.sand_rgb[2]);
@@ -4649,6 +4820,134 @@ void upload_lattice(const Level& L) {
     });
 }
 
+// ------------------------------------------------------------------------------------------------ relief
+// The parallax of masonry and carvings (the pixel shader's rk_relief): a height map of each of the level's masonry and
+// carving textures (relief.cpp), made from its .DDS on worker threads when the level loads (about 5 ms a texture),
+// then one R8 texture array with its mips (unit kReliefUnit). Textures with no joints to speak of (plain plaster,
+// gold, paint) get none and stay flat.
+constexpr GLenum GL_TEXTURE_2D_ARRAY_ = 0x8C1A;
+struct ReliefSet {
+    int level = -1;
+    int tried = 0, slices = 0;
+    double ms = 0.0;
+    std::vector<std::vector<uint8_t>> mips;   // kReliefSize^2 x slices, then a quarter of that ... down to 1 x 1
+    float slice_of[256] = {};                 // per layer: its slice + 1 (0: none)
+};
+std::mutex g_relief_mx;
+std::shared_ptr<ReliefSet> g_relief_done;   // made, waiting for the render thread to upload it
+std::atomic<int> g_relief_want{-1000};      // the level being made (a newer level stops an older job)
+GLuint g_relief_tex = 0;
+bool g_relief_ready = false;                // the array holds the current level's maps
+float g_layer_relief[256] = {};             // uLayerRelief
+float g_relief = 1.0f;                      // the panel's depth: 0 off .. 2
+constexpr float kReliefDepth = 28.0f;       // the deepest groove at 1, units (a block is 1024, Lara about 760 tall)
+constexpr float kReliefFar = 5000.0f;       // how far from the camera it reaches, units
+
+// Render thread, when a level loads: the maps of its masonry (M) and carving (O) layers are made in the background.
+void relief_start(const Level& L) {
+    g_relief_ready = false;
+    memset(g_layer_relief, 0, sizeof g_layer_relief);
+    g_relief_want = L.number;
+    if (!L.ok || L.tex_ids.empty()) return;
+    std::vector<std::pair<int, int>> todo;   // layer, texture id
+    for (size_t i = 0; i < L.tex_ids.size(); ++i)
+        if (L.layer_cls[i] == 4 || L.layer_cls[i] == 5) todo.emplace_back(static_cast<int>(i), L.tex_ids[i]);
+    if (todo.empty()) return;
+    const int level = L.number;
+    const std::wstring dir = module_dir();
+    std::thread([todo, level, dir] {
+        LARGE_INTEGER fq, t0, t1;
+        QueryPerformanceFrequency(&fq);
+        QueryPerformanceCounter(&t0);
+        constexpr size_t S2 = static_cast<size_t>(kReliefSize) * kReliefSize;
+        std::vector<std::vector<uint8_t>> maps(todo.size());
+        std::atomic<size_t> next{0};
+        auto work = [&] {
+            for (size_t j; (j = next++) < todo.size();) {
+                if (g_relief_want != level) return;
+                float grooves = 0.0f;
+                std::vector<uint8_t> hm;
+                // (under 2.5 % grooves: a plain texture; over 40 %: dark all over, the joints not found)
+                if (relief_load(dir.c_str(), todo[j].second, &hm, &grooves) && grooves >= 0.025f && grooves <= 0.4f)
+                    maps[j].swap(hm);
+            }
+        };
+        unsigned n = std::thread::hardware_concurrency();
+        n = n > 2 ? (n - 1 < 4 ? n - 1 : 4) : 1;
+        std::vector<std::thread> pool;
+        for (unsigned i = 1; i < n; ++i) pool.emplace_back(work);
+        work();
+        for (auto& t : pool) t.join();
+        if (g_relief_want != level) return;
+        auto set = std::make_shared<ReliefSet>();
+        set->level = level;
+        set->tried = static_cast<int>(todo.size());
+        for (size_t j = 0; j < todo.size(); ++j)
+            if (!maps[j].empty()) set->slice_of[todo[j].first] = static_cast<float>(++set->slices);
+        if (set->slices) {
+            std::vector<uint8_t> top;
+            top.reserve(S2 * set->slices);
+            for (const auto& m : maps) top.insert(top.end(), m.begin(), m.end());
+            set->mips.push_back(std::move(top));
+            for (int w = kReliefSize / 2; w >= 1; w /= 2) {   // each texel the average of 2 x 2 of the one above
+                const std::vector<uint8_t>& up = set->mips.back();
+                const size_t uw = static_cast<size_t>(w) * 2;
+                std::vector<uint8_t> m(static_cast<size_t>(w) * w * set->slices);
+                for (int sl = 0; sl < set->slices; ++sl)
+                    for (int y = 0; y < w; ++y)
+                        for (int x = 0; x < w; ++x) {
+                            const uint8_t* u = &up[uw * uw * sl + uw * (2 * y) + 2 * x];
+                            m[static_cast<size_t>(w) * w * sl + static_cast<size_t>(w) * y + x] =
+                                static_cast<uint8_t>((u[0] + u[1] + u[uw] + u[uw + 1] + 2) / 4);
+                        }
+                set->mips.push_back(std::move(m));
+            }
+        }
+        QueryPerformanceCounter(&t1);
+        set->ms = 1000.0 * (t1.QuadPart - t0.QuadPart) / fq.QuadPart;
+        std::lock_guard<std::mutex> lock(g_relief_mx);
+        g_relief_done = set;
+    }).detach();
+}
+
+// Render thread, every frame: the maps, once made, into the texture array.
+void relief_poll() {
+    std::shared_ptr<ReliefSet> s;
+    {
+        std::lock_guard<std::mutex> lock(g_relief_mx);
+        if (!g_relief_done) return;
+        s.swap(g_relief_done);
+    }
+    if (s->level != g_level.number) return;
+    log("rock: level %d: relief maps for %d of %d masonry / carving textures (%.0f ms)", s->level, s->slices, s->tried,
+        s->ms);
+    if (!s->slices) return;
+    GLint units = 0, combined = 0;
+    g.GetIntegerv(0x8872 /*GL_MAX_TEXTURE_IMAGE_UNITS*/, &units);
+    g.GetIntegerv(0x8B4D /*GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS*/, &combined);
+    if (units <= kReliefUnit || combined <= kReliefUnit) {
+        log("rock: no relief here (texture units %d / %d)", units, combined);
+        return;
+    }
+    with_texture(kReliefUnit, GL_TEXTURE_2D_ARRAY_, g_relief_tex, [&] {
+        for (size_t m = 0; m < s->mips.size(); ++m) {
+            const GLsizei w = kReliefSize >> m;
+            g.TexImage3D(GL_TEXTURE_2D_ARRAY_, static_cast<GLint>(m), static_cast<GLint>(GL_R8), w, w, s->slices, 0, GL_RED,
+                         GL_UNSIGNED_BYTE, s->mips[m].data());
+        }
+    });
+    with_texture(kReliefUnit, GL_TEXTURE_2D_ARRAY_, g_relief_tex, [&] {   // the textures tile
+        g.TexParameteri(GL_TEXTURE_2D_ARRAY_, GL_TEXTURE_WRAP_S, static_cast<GLint>(GL_REPEAT));
+        g.TexParameteri(GL_TEXTURE_2D_ARRAY_, GL_TEXTURE_WRAP_T, static_cast<GLint>(GL_REPEAT));
+        g.TexParameteri(GL_TEXTURE_2D_ARRAY_, GL_TEXTURE_MIN_FILTER, 0x2703 /*GL_LINEAR_MIPMAP_LINEAR*/);
+        g.TexParameteri(GL_TEXTURE_2D_ARRAY_, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(GL_LINEAR));
+        g.TexParameteri(GL_TEXTURE_2D_ARRAY_, 0x813D /*GL_TEXTURE_MAX_LEVEL*/, static_cast<GLint>(s->mips.size()) - 1);
+    });
+    memcpy(g_layer_relief, s->slice_of, sizeof g_layer_relief);
+    g_relief_ready = true;
+    ++g_params_gen;
+}
+
 // Tiling gradient noise, 64^3 (two octaves: 8 and 16 cells across), 0..1 around 0.5: the fog's clumps.
 float fog_grad(int x, int y, int z, int P, float dx, float dy, float dz) {
     static const int8_t G[12][3] = {{1, 1, 0}, {-1, 1, 0}, {1, -1, 0}, {-1, -1, 0}, {1, 0, 1}, {-1, 0, 1},
@@ -4677,7 +4976,8 @@ float fog_perlin(float x, float y, float z, int P) {
     const float y0 = x00 + (x10 - x00) * v, y1 = x01 + (x11 - x01) * v;
     return y0 + (y1 - y0) * w;
 }
-GLuint g_fog_tex = 0, g_fog_noise_tex = 0, g_speck_floor_tex = 0;
+GLuint g_fog_tex = 0, g_fog_noise_tex = 0, g_speck_floor_tex = 0, g_fog_air_tex = 0;
+bool g_fog_air = false;   // the rooms' air is on its unit (the shafts stop at the rock)
 void upload_fog(const Level& L) {
     if (!g_fog_noise_tex) {
         constexpr int N = 64;
@@ -4724,11 +5024,21 @@ void upload_fog(const Level& L) {
             g.TexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, 0x2703 /*GL_LINEAR_MIPMAP_LINEAR*/);
         });
     }
+    g_fog_air = false;
     if (!L.ok || L.fog.empty()) return;
     with_texture(kFogUnit, GL_TEXTURE_3D, g_fog_tex, [&] {
         g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_RGBA8), L.nx, L.fny, L.nz, 0, GL_RGBA, GL_UNSIGNED_BYTE,
                      L.fog.data());
     });
+    GLint combined = 0;
+    g.GetIntegerv(0x8B4D /*GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS*/, &combined);
+    if (L.air.size() == static_cast<size_t>(L.nx) * L.fny * L.nz && combined > kFogAirUnit) {
+        with_texture(kFogAirUnit, GL_TEXTURE_3D, g_fog_air_tex, [&] {   // (read texel by texel: texelFetch)
+            g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_R8), L.nx, L.fny, L.nz, 0, GL_RED, GL_UNSIGNED_BYTE,
+                         L.air.data());
+        });
+        g_fog_air = true;
+    }
     if (!L.speck_floors.empty()) {
         with_texture(18 /*kPostUnit*/, GL_TEXTURE_2D, g_speck_floor_tex, [&] {
             g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(0x8814 /*GL_RGBA32F*/), L.nx, L.nz, 0, GL_RGBA, GL_FLOAT,
@@ -5459,6 +5769,7 @@ void level_tick() {
     const int n = g_base ? level_number_now() : -1;
     if (n != g_level.number) {
         load_level(n, g_level);
+        relief_start(g_level);
         weigh_corners(g_level);
         upload_lattice(g_level);
         build_fog_volume(g_level);
@@ -5488,6 +5799,7 @@ void level_tick() {
         if (g_level.ok && (g_level.has_snow || g_level.has_sand)) g_ground.m = g_level.snow;
         else g_ground.m.clear();
     }
+    relief_poll();
     if ((g_level.has_snow && g_snow.depth > 0.0f) || (g_level.has_sand && g_snow.sand > 0.0f)) upload_prints();
     upload_water();
     CpuSpan wv(CP_WAVES);
@@ -5557,6 +5869,13 @@ void set_params(Prog& s) {
     const GLint su = kSnowLatUnit, du = kSnowDefUnit;
     if (s.rock[12] >= 0) g.ProgramUniform1iv(s.q, s.rock[12], 1, &su);
     if (s.rock[13] >= 0) g.ProgramUniform1iv(s.q, s.rock[13], 1, &du);
+    // the relief: x the deepest groove (units), y on, z how far it reaches, w its self-shadow
+    const bool rl_on = g_relief_ready && g_relief > 0.0f;
+    const float rl[4] = {kReliefDepth * g_relief, rl_on ? 1.0f : 0.0f, kReliefFar, 0.8f};
+    if (s.rock[21] >= 0) g.ProgramUniform4fv(s.q, s.rock[21], 1, rl);
+    if (s.rock[22] >= 0) g.ProgramUniform4fv(s.q, s.rock[22], 64, g_layer_relief);
+    const GLint ru = kReliefUnit;
+    if (s.rock[23] >= 0 && rl_on) g.ProgramUniform1iv(s.q, s.rock[23], 1, &ru);
 }
 
 // Once a frame: the snow (the footprint map moves with Lara), then the blades' density, height, wind and clock.
@@ -6363,7 +6682,7 @@ void set_fog(Prog& s) {
     const float c[4] = {sec, static_cast<float>(w.carried[0]), static_cast<float>(w.carried[1]), 2600.0f};
     float shots[kShots * 12];
     const int nshots = s.fog[7] >= 0 && g_fog.gunfire > 0.0f ? shots_now(shots) : 0;
-    const float e[4] = {static_cast<float>(nshots), 0.0f, 0.0f, w.gust};
+    const float e[4] = {static_cast<float>(nshots), g_fog_air ? 1.0f : 0.0f, 0.0f, w.gust};
     if (nshots > 0) put(7, shots, 3 * nshots);
     const float o[4] = {static_cast<float>(g_level.x0), static_cast<float>(g_level.y0), static_cast<float>(g_level.z0),
                         g_level.ok && !g_level.fog.empty() ? 1.0f : 0.0f};
@@ -6377,6 +6696,7 @@ void set_fog(Prog& s) {
     put(12, g_water_o); put(15, fl); put(22, g_wave_o);
     unit(5, kFogUnit); unit(6, kFogNoiseUnit); unit(13, kWaterUnit); unit(16, kFleshUnit); unit(21, 8);   // (kWaveUnit)
     unit(27, kFroxUnit); put(28, g_frox_o); put(29, g_frox_d);
+    if (g_fog_air) unit(30, kFogAirUnit);
     if (s.fog[14] >= 0) {
         float rp[8][4];
         {
@@ -8572,6 +8892,7 @@ bool init() {
     if (g_quality) g_tier = g_quality - 1;
     g_sharpen = cfg_f(L"tex_sharpen", 1.0f, 0.0f, 2.0f, 100.0f);
     g_fine = cfg_f(L"tex_detail", 1.0f, 0.0f, 2.0f, 100.0f);
+    g_relief = cfg_f(L"tex_relief", 1.0f, 0.0f, 2.0f, 100.0f);
     g_post.aa = cfg_f(L"pic_aa", g_post.aa, 0.0f, 2.0f, 100.0f);
     g_post.ao = cfg_f(L"pic_ao", g_post.ao, 0.0f, 2.0f, 100.0f);
     g_post.bloom = cfg_f(L"pic_bloom", g_post.bloom, 0.0f, 2.0f, 100.0f);
@@ -8621,7 +8942,7 @@ bool init() {
 // Graphics: the switch, quality, the frame rate, the picture's and the textures' values (kValues[0, kPictureValues)),
 // then the row that opens World. World: the switch, rough rock's look, per texture, the view, then the other values.
 enum RowKind { RK_SWITCH, RK_QUALITY, RK_FPS, RK_WORLD, RK_LOOK, RK_PER_TEXTURE, RK_VIEW, RK_VALUE, RK_NONE };
-constexpr int kPictureValues = 9;
+constexpr int kPictureValues = 10;
 constexpr int kGraphicsHead = 3, kWorldHead = 4;   // the rows before the values
 struct ValueRow {
     const wchar_t* name;
@@ -8659,6 +8980,10 @@ const ValueRow kValues[] = {
     {L"Fine detail", nullptr,
      L"High and Ultra: rock and ground get a fine grain of their own texture where you see them up close. 0 = none.",
      nullptr, 2, 0.1f, false, &g_fine},
+    {L"Relief", nullptr,
+     L"Medium and up: the joints between stones and bricks, the gaps between planks and carved lines sink in and the "
+     L"stones stand out, with their shadows, as the view moves (parallax, from the textures themselves). 0 = flat.",
+     nullptr, 2, 0.1f, false, &g_relief},
     // World
     {L"Walls", L"ROCK SHAPE", L"How far walls go in and out, in game units (a block is 1024, Lara is about 760 tall).",
      &Look::amp, 200, 4, true},
@@ -8730,7 +9055,8 @@ const ValueRow kValues[] = {
      false, &g_fog.light},
     {L"Light shafts", nullptr,
      L"The main light falling through the dusty air in beams, cut by everything that casts a shadow (walls, pillars, "
-     L"Lara). 0 = none.", nullptr, 3, 0.05f, false, &g_fog.shafts},
+     L"Lara). It comes into a room only through its openings, never through the rock. 0 = none.", nullptr, 3, 0.05f,
+     false, &g_fog.shafts},
     {L"Specks in the air", nullptr,
      L"What floats in the air near you: ice crystals in Caves, dust shining where the light falls, pollen in the Lost "
      L"Valley, spores in Atlantis, embers by the lava. Up to 1: how many; above: brighter. 0 = none.", nullptr, 2,
@@ -8934,6 +9260,7 @@ void rock_panel_closed() {
     cfg_set_int(L"rock", L"fps", g_hud_on ? 1 : 0);
     cfg_set_int(L"rock", L"tex_sharpen", static_cast<int>(g_sharpen * 100 + 0.5f));
     cfg_set_int(L"rock", L"tex_detail", static_cast<int>(g_fine * 100 + 0.5f));
+    cfg_set_int(L"rock", L"tex_relief", static_cast<int>(g_relief * 100 + 0.5f));
     cfg_set_int(L"rock", L"pic_aa", static_cast<int>(g_post.aa * 100 + 0.5f));
     cfg_set_int(L"rock", L"pic_ao", static_cast<int>(g_post.ao * 100 + 0.5f));
     cfg_set_int(L"rock", L"pic_bloom", static_cast<int>(g_post.bloom * 100 + 0.5f));

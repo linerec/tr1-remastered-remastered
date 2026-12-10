@@ -314,6 +314,11 @@ bool trm_parse(const uint8_t* d, size_t n, ItemModel* m, uint16_t* texture_id) {
     return true;
 }
 
+bool dds_bc7_file(const wchar_t* path, int mip, std::vector<uint32_t>* out, int* w, int* h) {
+    std::vector<uint8_t> data;
+    return read_file(path, &data) && dds_bc7(data, mip, out, w, h);
+}
+
 bool model_load(const wchar_t* game_dir, const wchar_t* name, int mip, ItemModel* out) {
     wchar_t path[MAX_PATH];
     std::vector<uint8_t> data;

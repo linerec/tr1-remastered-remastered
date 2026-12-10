@@ -1,6 +1,6 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
-Next version
+2.5.0-beta
 - Graphics (new, Customize group Look; on by default, not in the recommended set): a modern picture and richer
   places. G on the start screen or anywhere in Customize (or Enter on its row) opens the Graphics panel:
   PERFORMANCE (Quality, Frame rate), PICTURE (anti-aliasing and the finish), TEXTURES, and a row that opens the
@@ -34,6 +34,11 @@ Next version
   it about its state on every draw. trr.log names the graphics card the game draws with (and says when it is the
   processor's built-in graphics while the PC also has a graphics card: give tomb123.exe High performance in
   Windows' graphics settings), with the frames a second and the card's time per frame every 10 s.
+- Relief (Graphics panel, TEXTURES): brick, masonry and carved stone look raised from the wall instead of painted
+  on: the joints sink in, the stones stand out with rounded edges, and they hide one another and cast small shadows
+  as you look along them (parallax occlusion mapping). Worked out from each texture's own picture when a level
+  loads, only for those with real joints (plain plaster and rock are left as they are); High and Ultra trace the
+  depth, Medium tilts the light only. Its value: 0 none, 1 as made, up to 2.
 - Sharper textures (Graphics): the game's textures are filtered anisotropically (16x on High and Ultra) and
   trilinearly, so floors and walls seen at a slant stay sharp into the distance; up close their texels are sharpened
   a little (the compression's faint noise on even textures such as snow is left alone), and rock and ground get a
@@ -56,6 +61,9 @@ Next version
   saturated 0 C air, smoke's light extinction). A real cartridge hardly shows in this light, as in life, so the
   default is as if ten times the powder. World panel row "Gunfire in the air", ini key fog_gunfire (100 = a real
   cartridge, 1000 the default, 0 none).
+- Snow only where the floor is snow: the game's textures are now matched to the right pictures (they were one
+  off), so ordinary stone and earth floors no longer get the snow layer, and the snowy start of Caves has it from
+  the first step. Sand in St. Francis' Folly and Tihocan likewise.
 - Deep snow on snowy floors: Lara wades through it, each leg pushing its own hole, leaving a trench and footprints
   where her feet came down that fill in again after a few seconds; enemies wade too; items lie in a hollow so they stay in sight; the snow piles against walls, hangs over
   drops and ends in a soft, uneven edge on the stone around it. Sand gets a thin layer with footprints. Where the
@@ -74,7 +82,9 @@ Next version
   heat and spores in Atlantis, embers in the Great Pyramid; Lara's Home a little dust in the light. The panel group
   is now AIR; its values scale every level's own (1 = as made).
 - Light shafts: the main light falls through the dusty air in beams, cut by everything that casts a shadow (walls,
-  pillars, Lara, creatures): the game's own shadow map followed along each line of sight. Dust floating in the air
+  pillars, Lara, creatures): the game's own shadow map followed along each line of sight. Light comes into a room
+  only through its openings: a light set behind the rock (above a cave's ceiling) no longer sends a shaft down
+  through solid stone, and one above a hole in the ceiling shines down through the hole only. Dust floating in the air
   shines where the light catches it, brightest looking toward the light.
 - Lara's breath shows in the cold (Caves): a little cloud from her mouth every few seconds, drifting away.
 - Atlantis: the flesh walls breathe, slowly swelling and sinking back, flushing and glistening as they swell.

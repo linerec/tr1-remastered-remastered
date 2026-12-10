@@ -21,12 +21,16 @@ fixes (pause instead of slow motion, held picture, the wheel key no longer switc
 **2.3.0-beta** (2026-12-07) adds the **Map** (M) and the **Minimap** (open item 12). **2.4.0-beta** (2026-12-07)
 starts like part of the game: a start screen on the title (Classic or TRR), Customize (Home: every feature, applied
 together and saved) and a separate Cheats panel (F11, never saved), with a new GDI+ look and the game's input held
-back under them (open item 13).
+back under them (open item 13). **2.5.0-beta** (2026-12-10) adds **Graphics** (`src/rock.cpp`, `src/relief.cpp`):
+tessellated rough rock, grass, deep snow and sand with prints, each level's own air (a froxel volume of fog, mist and
+light shafts that enter rooms only through their openings), water with reflections and waves, Relief (parallax
+occlusion mapping on masonry), a picture finish (AA, AO, bloom, grading) and quality tiers with Auto; the Graphics and
+World panels (G, W). The owner has played most of it in Caves on a 4070 Super and an Intel Arc laptop.
 
 ## 2. Branches and rules
 
-- `trr-dev` is the active branch and the source of truth. `main` and the tag `v1.0.1` are the old 1.0.1 release
-  and are untouched. The earlier private repository (`tr123-mods`) is obsolete for TRR work; do not export it over
+- `trr-dev` is the active branch and the source of truth. Since 2026-12-09 `main` follows it (the owner's call: a
+  laptop builds from `main`); the tag `v1.0.1` marks the old 1.0.1 release. The earlier private repository (`tr123-mods`) is obsolete for TRR work; do not export it over
   `trr-dev`.
 - Do not, without the owner's explicit go-ahead: merge into `main`, create a tag or a GitHub release, rename the
   repository, or upload to Nexus. Pushing to `trr-dev` is fine once the build is green.

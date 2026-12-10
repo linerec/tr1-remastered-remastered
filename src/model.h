@@ -23,6 +23,8 @@ struct ItemModel {
 bool trm_parse(const uint8_t* data, size_t size, ItemModel* out, uint16_t* texture_id);
 // Decode one 4x4 BC7 block into 16 RGBA8 pixels (r in the low byte), row by row.
 void bc7_block(const uint8_t block[16], uint32_t out[16]);
+// One mip of a DX10 BC7 .DDS file into RGBA8 (r in the low byte), w x h. False if missing or not one.
+bool dds_bc7_file(const wchar_t* path, int mip, std::vector<uint32_t>* out, int* w, int* h);
 // Load <dir>\ITEM\<name>.TRM and the texture it names from <dir>\TEX (mip `mip` of the DDS). False if missing.
 bool model_load(const wchar_t* game_dir, const wchar_t* name, int mip, ItemModel* out);
 // Draw the model turned by yaw (about the vertical axis) then pitch (about the horizontal one), both radians, fitted

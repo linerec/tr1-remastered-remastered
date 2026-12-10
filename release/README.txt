@@ -126,11 +126,13 @@ TRR FEATURES (in Customize; default state in brackets)
   tombs and Egypt, damp mist in the Cistern, red heat and spores in Atlantis, embers in the Pyramid. It drifts
   its own way in each place, with gusts from outside, and looks the same whether Lara runs or stands; her shots
   leave a puff of smoke that rises and spreads into it, and drag it along each bullet's path. The main
-  light falls through it in shafts, cut by walls, pillars and Lara, with dust shining in them (one smooth volume
+  light falls through it in shafts, cut by walls, pillars and Lara and coming in only through real openings,
+  with dust shining in them (one smooth volume
   of air that follows the camera, as in modern engines). Water: the surface mirrors the
   room and shows the floor below, bent by real waves that Lara stirs as she swims; a moving net of light under
   the surface, glints and foam on top, wet stone along the edge. Atlantis' flesh walls breathe. The game's textures
-  get sharper too: filtered anisotropically, sharpened a little up close, with a fine grain on rock and ground.
+  get sharper too: filtered anisotropically, sharpened a little up close, with a fine grain on rock and ground,
+  and brick, masonry and carvings look raised from the wall (Relief).
   Over it all a picture finish as in modern games: anti-aliasing, ambient occlusion in creases and corners, soft
   bloom on bright light, colour grading toward each level's own air and light, a vignette, sharpening and a fine
   grain.
