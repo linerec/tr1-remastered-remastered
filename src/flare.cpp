@@ -1,17 +1,11 @@
-// Flare: TR3's flare for TR1, as light only (TR1 has no flare model or flare animations). Menu toggle, off by default.
-// Press the key ([flare] key, F) to light one in her left hand; press it again to throw it. A flare burns for 30 s.
-//
-// From tomb3.dll (docs/FLARE_RESEARCH.md):
-//   DoFlareLight 0x6C600: the light's colour, radius and flicker by age (see flare_light below), 900 ticks.
-//   DoFlareInHand 0x6C9D0: light at the left hand (mesh 13) + (11, -64, 41), age + 1 per tick, burn sound every tick.
-//   CreateFlare 0x6CF60: thrown from the left hand + (-16, 32, 42) (her position if that point is in a wall). Speed is
-//       her speed + 50 and fall is her fall - 50; dropped it is +10 and +50.
-//   FlareControl 0x6D660: moves along its yaw, gravity 6 (under water both speeds ease toward 5), bounces
-//       (DoProperDetection), light and sound every tick, gone once it is out (900) and lies still.
-// In TR1 the light goes into the engine's own dynamic light list (RVA_DYN_LIGHTS, the one the flame effect uses), so
-// the remastered graphics light the level with it. The bounce is a simple version of DoProperDetection: walls send it
-// back at half speed, the floor takes a quarter of a fast fall back up and slows it down, the ceiling stops it.
+// Chest-mounted tactical flashlight (replaces Flare): mounted on Lara's sternum (torso joint 7), ON by default.
+// Press the key ([flare] key, F) or select Flashlight on the weapon wheel to switch it on or off while exploring dark
+// caves. The beam follows her torso orientation with gentle camera elevation tracking, casts a volumetric cone through
+// cave mist and directional spotlight relief across rough rock (via FlashlightState read by rock.cpp), and adds soft
+// close-range fill + single-bounce indirect illumination through the engine's dynamic light list.
 #include <cmath>
+#include <cstring>
+#include <mutex>
 
 #include "common.h"
 #include "game_tr1.h"
@@ -19,61 +13,41 @@
 namespace trmod {
 namespace {
 
-constexpr int kAge = 900;        // ticks a flare burns (30 s)
-constexpr int kMaxThrown = 8;    // upper bound of [flare] max_thrown
 constexpr double kPi = 3.14159265358979323846;
-
-using JointPosFn = void(__fastcall*)(uint8_t* item, int32_t* vec, int joint);
-using SoundFn = void(__fastcall*)(int sample, int32_t* pos, int flags);
-using StopSoundFn = void(__fastcall*)(int sample);
-
-struct Flare {
-    bool used;
-    int32_t pos[3];
-    int16_t room;
-    int16_t yaw;
-    int speed;
-    int fall;
-    int age;
-};
+constexpr float kMaxRange = 4600.0f;
 
 UINT g_vk = 'F';
 bool g_was_down = false;
 bool g_sound = true;
-int g_max_thrown = 4;
-bool g_hand = false;            // a flare burns in her left hand
-int g_hand_age = 0;
-Flare g_thrown[kMaxThrown] = {};
-bool g_burning = false;         // something was lit last tick (the fire sound plays)
-uint32_t g_seed = 0x2545F491u;  // own random numbers: the game's are left alone
+bool g_on = true;                // flashlight switch (ON by default while exploring)
 int g_full_logged = 0;
-volatile int g_brightness = 100; // [flare] brightness, %: scales the light's colour and part of its reach (the dimmer)
+volatile int g_brightness = 100; // [flare] brightness, 10..100 % (weapon wheel dimmer)
 
-uint32_t next_rand() {
-    g_seed = g_seed * 0x41C64E6Du + 0x3039u;
-    return g_seed;
-}
+bool g_smooth_ok = false;
+float g_spos[3] = {};
+float g_sdir[3] = {0.0f, 0.06f, 1.0f};
+float g_srange = kMaxRange;
+
+std::mutex g_state_mx;
+FlashlightState g_state = {};
 
 template <class T> T& at(uint8_t* p, uint32_t off) { return *reinterpret_cast<T*>(p + off); }
 
-bool new_graphics() {
-    uint8_t* iface = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR);
-    return iface && (iface[tr1::IFACE_FLAGS] & tr1::IFACE_NEW_GFX) != 0;
-}
-
-// One light in the engine's list for this tick. False when the list is full. The dimmer ([flare] brightness) scales
-// the colour (TR3's values are bytes; negative ones wrap, as in TR3) and a third of the reach.
+// One soft light in the engine's dynamic light list for this tick (scaled by brightness dimmer).
 bool push_light(int x, int y, int z, int falloff, int r, int g, int b) {
     const int pct = g_brightness;
     if (pct < 100) {
-        r = (r & 0xFF) * pct / 100;
-        g = (g & 0xFF) * pct / 100;
-        b = (b & 0xFF) * pct / 100;
+        r = r * pct / 100;
+        g = g * pct / 100;
+        b = b * pct / 100;
         falloff = falloff * (200 + pct) / 300;
     }
+    if (r < 0) r = 0; else if (r > 255) r = 255;
+    if (g < 0) g = 0; else if (g > 255) g = 255;
+    if (b < 0) b = 0; else if (b > 255) b = 255;
     auto& count = at<int32_t>(g_base, tr1::RVA_DYN_COUNT);
     if (count < 0 || count >= tr1::DYN_MAX) {
-        if (g_full_logged++ < 3) log("flare: the dynamic light list is full (%d); no light this tick", count);
+        if (g_full_logged++ < 3) log("flashlight: the dynamic light list is full (%d); no light this tick", count);
         return false;
     }
     uint8_t* e = g_base + tr1::RVA_DYN_LIGHTS + static_cast<size_t>(count) * tr1::DYN_STRIDE;
@@ -90,203 +64,162 @@ bool push_light(int x, int y, int z, int falloff, int r, int g, int b) {
     return true;
 }
 
-// TR3's DoFlareLight. Age 0-3 ignites, 4-15 flares up, 16-809 burns (radius 16, red-orange), 810-875 sputters (1 tick in
-// 4 dim and random), 876-899 dies down (radius 16 -> 4, flickering), 900 out. True when it shone this tick.
-bool flare_light(const int32_t p[3], int age) {
-    if (age >= kAge) return false;
-    const uint32_t u13 = next_rand() >> 10;
-    const uint32_t u5 = u13 & 0x7FFF;
-    int x = p[0], y = p[1], z = p[2];
-    if (new_graphics()) {
-        y -= 128;
-    } else {   // the classic graphics get a jitter of up to 120 on each axis
-        x += static_cast<int>(u13 & 0xF) * 8;
-        y += static_cast<int>((u5 >> 1) & 0x78);
-        z += static_cast<int>((u5 >> 5) & 0x78);
-    }
-    const int b2 = static_cast<int>(u13 & 0xFF), b3 = static_cast<int>((u5 >> 8) & 0xFF);
-    int r, g, b, radius;
-    if (age < 4) {
-        r = age * 16 - 0x60 + (b2 & 0x1F);
-        g = static_cast<int>((u5 >> 4) & 0x1F) + (age + 4) * 8;
-        b = (b3 & 0x1F) + age * 16;
-        radius = static_cast<int>(u13 & 3) + (age + 1) * 4;
-        if (radius > 16) radius -= static_cast<int>((u5 >> 12) & 3);
-    } else if (age < 16) {
-        r = age * 4 - 0x80 + (b2 & 0x3F);
-        g = age * 4 + 0x40 + static_cast<int>((u5 >> 4) & 0x1F);
-        b = age * 4 + 0x10 + (b3 & 0x1F);
-        radius = age + 2 + static_cast<int>(u13 & 1);
-    } else {
-        if (age < 810) {
-            g = static_cast<int>((u5 >> 4) & 0x1F) + 0x80;
-        } else if (age > 875) {   // dying
-            const uint32_t s1 = next_rand() >> 10, s2 = next_rand() >> 10, s3 = next_rand() >> 10;
-            push_light(x, y, z, (16 - ((age - 876) >> 1)) << 8, static_cast<int>(s1 & 0x3F) - 0x40,
-                       static_cast<int>(s2 & 0x3F) + 0x40, static_cast<int>(s3 & 0x1F));
-            return (u13 & 1) != 0;
-        } else if (u5 < 0x2001) {   // sputtering: a dim, random tick
-            const uint32_t s1 = next_rand() >> 10, s2 = next_rand() >> 10, s3 = next_rand() >> 10, s4 = next_rand() >> 10;
-            push_light(x, y, z, (static_cast<int>(s4 & 6) + 8) << 8, static_cast<int>(s1 & 0x3F) - 0x40,
-                       static_cast<int>(s2 & 0x3F) + 0x40, static_cast<int>(s3 & 0x7F));
-            return false;
-        } else {
-            g = static_cast<int>((u5 >> 4) & 0x1F) + 0x40;
-        }
-        r = (b2 & 0x3F) - 0x40;
-        b = (b3 & 0x20) + static_cast<int>((u5 >> 5) & 0x20);
-        radius = 16;
-    }
-    push_light(x, y, z, radius << 8, r, g, b);
-    return true;
-}
-
-void play_fire(const int32_t p[3]) {
-    if (!g_sound) return;
-    int32_t pos[5] = {p[0], p[1], p[2], 0, 0};   // PHD_3DPOS: x y z, then the rotation the sound code ignores
-    reinterpret_cast<SoundFn>(g_base + tr1::RVA_SOUND_EFFECT)(tr1::SFX_FIRE, pos, 0);
-}
-
-void stop_fire() {
-    if (g_sound && g_burning) reinterpret_cast<StopSoundFn>(g_base + tr1::RVA_STOP_SOUND)(tr1::SFX_FIRE);
-    g_burning = false;
-}
-
-void hand_pos(uint8_t* lara, int ox, int oy, int oz, int32_t out[3]) {
-    out[0] = ox;
-    out[1] = oy;
-    out[2] = oz;
-    reinterpret_cast<JointPosFn>(g_base + tr1::RVA_JOINT_ABS_POS)(lara, out, tr1::JOINT_HAND_L);
-}
-
-bool underwater(int16_t room) {
-    uint8_t* rs = tr1::rooms();
-    if (!rs || room < 0) return false;
-    return (at<uint16_t>(rs + static_cast<size_t>(room) * tr1::ROOM_SIZE, tr1::ROOM_FLAGS) & 1) != 0;
-}
-
 // The engine's floor lookups write two globals the game's own collision relies on; put them back.
 struct ProbeGuard {
     int32_t height_type;
     void* trigger_index;
     ProbeGuard()
-        : height_type(at<int32_t>(g_base, tr1::RVA_HEIGHT_TYPE)), trigger_index(at<void*>(g_base, tr1::RVA_TRIGGER_INDEX)) {}
+        : height_type(at<int32_t>(g_base, tr1::RVA_HEIGHT_TYPE)),
+          trigger_index(at<void*>(g_base, tr1::RVA_TRIGGER_INDEX)) {}
     ~ProbeGuard() {
         at<int32_t>(g_base, tr1::RVA_HEIGHT_TYPE) = height_type;
         at<void*>(g_base, tr1::RVA_TRIGGER_INDEX) = trigger_index;
     }
 };
 
-int floor_at(int x, int y, int z, int16_t* room, void** floor_out) {
-    void* floor = reinterpret_cast<tr1::GetFloorFnT>(g_base + tr1::RVA_GET_FLOOR)(x, y, z, room);
-    if (floor_out) *floor_out = floor;
-    return floor ? reinterpret_cast<tr1::GetHeightFnT>(g_base + tr1::RVA_GET_HEIGHT)(floor, x, y, z) : tr1::NO_HEIGHT;
-}
-
-// One tick of a thrown flare (FlareControl's movement, with a simple bounce).
-void move(Flare& f) {
+// March along the flashlight beam using TR1's own room/floor/ceiling probes to estimate the first wall or floor hit.
+float probe_beam_hit(const float pos[3], const float dir[3], int16_t start_room) {
     const ProbeGuard guard;
-    const int ox = f.pos[0], oy = f.pos[1], oz = f.pos[2];
-    const double a = f.yaw * (2.0 * kPi / 65536.0);
-    int x = ox + static_cast<int>(std::lround(std::sin(a) * f.speed));
-    int z = oz + static_cast<int>(std::lround(std::cos(a) * f.speed));
-    if (underwater(f.room)) {
-        f.fall += (5 - f.fall) / 2;
-        f.speed += (5 - f.speed) / 2;
+    auto get_floor = reinterpret_cast<tr1::GetFloorFnT>(g_base + tr1::RVA_GET_FLOOR);
+    auto get_height = reinterpret_cast<tr1::GetHeightFnT>(g_base + tr1::RVA_GET_HEIGHT);
+    auto get_ceiling = reinterpret_cast<tr1::GetHeightFnT>(g_base + tr1::RVA_GET_CEILING);
+    int16_t room = start_room;
+    float prev_t = 80.0f;
+    for (int i = 1; i <= 18; ++i) {
+        const float t = static_cast<float>(i) * 256.0f;
+        const int x = static_cast<int>(std::lround(pos[0] + dir[0] * t));
+        const int y = static_cast<int>(std::lround(pos[1] + dir[1] * t));
+        const int z = static_cast<int>(std::lround(pos[2] + dir[2] * t));
+        int16_t r = room;
+        void* floor = get_floor(x, y, z, &r);
+        if (!floor) return prev_t;
+        const int h = get_height(floor, x, y, z);
+        if (h == tr1::NO_HEIGHT || y >= h - 16) {
+            // Refine halfway between prev_t and t for smoother bounce light placement
+            const float mid = 0.5f * (prev_t + t);
+            int16_t rm = room;
+            const int mx = static_cast<int>(std::lround(pos[0] + dir[0] * mid));
+            const int my = static_cast<int>(std::lround(pos[1] + dir[1] * mid));
+            const int mz = static_cast<int>(std::lround(pos[2] + dir[2] * mid));
+            void* mf = get_floor(mx, my, mz, &rm);
+            const int mh = mf ? get_height(mf, mx, my, mz) : tr1::NO_HEIGHT;
+            return (mh == tr1::NO_HEIGHT || my >= mh - 16) ? (0.5f * (prev_t + mid)) : mid;
+        }
+        const int c = get_ceiling(floor, x, y, z);
+        if (c != tr1::NO_HEIGHT && y <= c + 16) return 0.5f * (prev_t + t);
+        room = r;
+        prev_t = t;
+    }
+    return kMaxRange;
+}
+
+// Compute chest mount position (sternum on torso joint 7) and beam direction (torso forward + gentle camera pitch).
+void compute_chest_beam(uint8_t* lara, float pos[3], float dir[3]) {
+    const float lx = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X));
+    const float ly = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Y));
+    const float lz = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z));
+
+    bool have_joint = false;
+    const int32_t* m = reinterpret_cast<const int32_t*>(lara + tr1::ITEM_JOINT_MATRICES +
+                                                        tr1::JOINT_TORSO * tr1::JOINT_STRIDE);
+    if ((m[3] | m[7] | m[11]) != 0) {
+        const float k = 1.0f / 16384.0f;
+        const float up[3] = {-m[1] * k, -m[5] * k, -m[9] * k};
+        const float fwd[3] = {m[2] * k, m[6] * k, m[10] * k};
+        const float fl = std::sqrt(fwd[0] * fwd[0] + fwd[1] * fwd[1] + fwd[2] * fwd[2]);
+        const float piv[3] = {lx + static_cast<float>(m[3] >> 14), ly + static_cast<float>(m[7] >> 14),
+                              lz + static_cast<float>(m[11] >> 14)};
+        if (fl > 0.5f && fl < 1.5f && std::fabs(piv[0] - lx) < 1500.0f && std::fabs(piv[2] - lz) < 1500.0f) {
+            const float inv = 1.0f / fl;
+            dir[0] = fwd[0] * inv;
+            dir[1] = fwd[1] * inv;
+            dir[2] = fwd[2] * inv;
+            // Mount right on Lara's upper chest harness / sternum, clear of her torso mesh
+            pos[0] = piv[0] + up[0] * 115.0f + dir[0] * 54.0f;
+            pos[1] = piv[1] + up[1] * 115.0f + dir[1] * 54.0f;
+            pos[2] = piv[2] + up[2] * 115.0f + dir[2] * 54.0f;
+            have_joint = true;
+        }
+    }
+    if (!have_joint) {
+        const double yaw = static_cast<double>(at<int16_t>(lara, tr1::ITEM_ROT_Y)) * (2.0 * kPi / 65536.0);
+        dir[0] = static_cast<float>(std::sin(yaw));
+        dir[1] = 0.06f;
+        dir[2] = static_cast<float>(std::cos(yaw));
+        const float l = std::sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]);
+        dir[0] /= l; dir[1] /= l; dir[2] /= l;
+        pos[0] = lx + dir[0] * 54.0f;
+        pos[1] = ly - 520.0f;
+        pos[2] = lz + dir[2] * 54.0f;
+    }
+
+    // Gently blend in camera vertical pitch so looking up at cave ceilings or down into pits tilts the beam naturally
+    const float cx = static_cast<float>(at<int32_t>(g_base, tr1::RVA_CAMERA_POS_X));
+    const float cy = static_cast<float>(at<int32_t>(g_base, tr1::RVA_CAMERA_POS_X + 4));
+    const float cz = static_cast<float>(at<int32_t>(g_base, tr1::RVA_CAMERA_POS_X + 8));
+    const float tx = static_cast<float>(at<int32_t>(g_base, tr1::RVA_CAMERA_TARGET_X));
+    const float ty = static_cast<float>(at<int32_t>(g_base, tr1::RVA_CAMERA_TARGET_X + 4));
+    const float tz = static_cast<float>(at<int32_t>(g_base, tr1::RVA_CAMERA_TARGET_X + 8));
+    const float cdx = tx - cx, cdy = ty - cy, cdz = tz - cz;
+    const float cdist = std::sqrt(cdx * cdx + cdy * cdy + cdz * cdz);
+    if (cdist > 16.0f && cdist < 65536.0f) {
+        float pitch_y = cdy / cdist;
+        if (pitch_y < -0.52f) pitch_y = -0.52f;
+        if (pitch_y > 0.58f) pitch_y = 0.58f;
+        dir[1] = dir[1] * 0.50f + (pitch_y + 0.05f) * 0.50f;
     } else {
-        f.fall += 6;
-        if (f.fall > 160) f.fall = 160;
+        dir[1] += 0.05f;
     }
-    int y = oy + f.fall;
-    int16_t room = f.room;
-    void* floor = nullptr;
-    int h = floor_at(x, y, z, &room, &floor);
-    if (h == tr1::NO_HEIGHT || h < oy - 128) {   // a wall or a step up ahead: back the way it came, at half speed
-        x = ox;
-        z = oz;
-        f.yaw = static_cast<int16_t>(f.yaw + 0x8000);
-        f.speed /= 2;
-        room = f.room;
-        h = floor_at(x, y, z, &room, &floor);
-    }
-    if (floor) {
-        const int c = reinterpret_cast<tr1::GetHeightFnT>(g_base + tr1::RVA_GET_CEILING)(floor, x, y, z);
-        if (c != tr1::NO_HEIGHT && y < c) {
-            y = c;
-            if (f.fall < 0) f.fall = 0;
-        }
-    }
-    if (h != tr1::NO_HEIGHT && y >= h) {
-        y = h;
-        if (f.fall > 16) {   // bounce: a quarter of the fall back up
-            f.fall = -(f.fall / 4);
-            f.speed = f.speed * 3 / 4;
-        } else {             // on the floor: it slides to a stop
-            f.fall = 0;
-            f.speed -= f.speed / 4 + 1;
-            if (f.speed < 0) f.speed = 0;
-        }
-    }
-    f.pos[0] = x;
-    f.pos[1] = y;
-    f.pos[2] = z;
-    f.room = room;
+    const float dl = std::sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]);
+    if (dl > 1e-4f) { dir[0] /= dl; dir[1] /= dl; dir[2] /= dl; }
 }
 
-void clear_all() {
-    stop_fire();
-    g_hand = false;
-    for (Flare& f : g_thrown) f.used = false;
+void publish_off(const float* pos = nullptr) {
+    g_smooth_ok = false;
+    std::lock_guard<std::mutex> lk(g_state_mx);
+    g_state.on = false;
+    g_state.power = 0.0f;
+    if (pos) {
+        std::memcpy(g_state.pos, pos, sizeof g_state.pos);
+        g_state.range = -1.0f;   // marks pos as valid Lara chest position even while flashlight is OFF
+    } else {
+        g_state.range = 0.0f;
+    }
 }
 
-// The flare in her hand leaves it: thrown (key) or dropped (she died).
-void release_hand(uint8_t* lara, bool thrown) {
-    g_hand = false;
-    if (g_max_thrown <= 0) return;
-    Flare* slot = nullptr;
-    for (int i = 0; i < g_max_thrown; ++i) {
-        if (!g_thrown[i].used) { slot = &g_thrown[i]; break; }
-        if (!slot || g_thrown[i].age > slot->age) slot = &g_thrown[i];   // all taken: the oldest makes way
-    }
-    Flare f = {};
-    f.used = true;
-    f.age = g_hand_age;
-    f.room = at<int16_t>(lara, tr1::ITEM_ROOM);
-    hand_pos(lara, -16, 32, 42, f.pos);
-    {
-        const ProbeGuard guard;
-        int16_t room = f.room;
-        const int h = floor_at(f.pos[0], f.pos[1], f.pos[2], &room, nullptr);
-        if (h == tr1::NO_HEIGHT || h < f.pos[1]) {   // the hand is in a wall or below the floor: start from her
-            f.pos[0] = at<int32_t>(lara, tr1::ITEM_POS_X);
-            f.pos[2] = at<int32_t>(lara, tr1::ITEM_POS_Z);
-            if (h != tr1::NO_HEIGHT && h < f.pos[1]) f.pos[1] = h;
-        } else {
-            f.room = room;
-        }
-    }
-    f.yaw = at<int16_t>(lara, tr1::ITEM_ROT_Y);
-    const int speed = at<int16_t>(lara, tr1::ITEM_SPEED), fall = at<int16_t>(lara, tr1::ITEM_FALL_SPEED);
-    f.speed = speed + (thrown ? 50 : 10);
-    f.fall = fall + (thrown ? -50 : 50);
-    *slot = f;
-    log("flare: %s at age %d (%d, %d, %d)", thrown ? "thrown" : "dropped", f.age, f.pos[0], f.pos[1], f.pos[2]);
+void publish_state(const float pos[3], const float dir[3], float range, float power) {
+    std::lock_guard<std::mutex> lk(g_state_mx);
+    g_state.on = true;
+    std::memcpy(g_state.pos, pos, sizeof g_state.pos);
+    std::memcpy(g_state.dir, dir, sizeof g_state.dir);
+    g_state.range = range;
+    g_state.power = power;
+}
+
+DWORD WINAPI click_beep_thread(LPVOID p) {
+    const DWORD freq = static_cast<DWORD>(reinterpret_cast<uintptr_t>(p));
+    Beep(freq, 18);
+    return 0;
+}
+
+void play_click(bool on) {
+    if (!g_sound) return;
+    HANDLE h = CreateThread(nullptr, 0, &click_beep_thread,
+                            reinterpret_cast<LPVOID>(static_cast<uintptr_t>(on ? 1350 : 920)), 0, nullptr);
+    if (h) CloseHandle(h);
 }
 
 bool flare_init() {
     if (!cfg_int(L"flare", L"enabled", 1)) return false;
     g_vk = cfg_vk(L"flare", L"key", L"F");
     g_sound = cfg_int(L"flare", L"sound", 1) != 0;
-    g_max_thrown = cfg_int(L"flare", L"max_thrown", 4);
-    if (g_max_thrown < 0) g_max_thrown = 0;
-    if (g_max_thrown > kMaxThrown) g_max_thrown = kMaxThrown;
-    g_seed ^= GetTickCount();
-    clear_all();
     const int pct = cfg_int(L"flare", L"brightness", 100);
     g_brightness = pct < 10 ? 10 : (pct > 100 ? 100 : pct);
-    flare_mod.on = cfg_int(L"flare", L"default_on", 0) != 0;
-    log("flare: key vk=0x%02X, sound=%d, max_thrown=%d, brightness %d%%, default_on=%d; lights go to the dynamic light "
-        "list +0x%X", g_vk, (int)g_sound, g_max_thrown, g_brightness, (int)flare_mod.on, tr1::RVA_DYN_LIGHTS);
+    g_on = true;   // chest flashlight starts ON by default
+    publish_off();
+    flare_mod.on = cfg_int(L"flare", L"default_on", 1) != 0;
+    log("flashlight: chest-mounted PLS, key vk=0x%02X, sound=%d, brightness %d%%, default_on=%d, starts ON",
+        g_vk, (int)g_sound, g_brightness, (int)flare_mod.on);
     return true;
 }
 
@@ -295,17 +228,16 @@ void flare_post() {
     const bool pressed = down && !g_was_down;
     g_was_down = down;
     __try {
-        if (!flare_mod.on) {   // switched off in the menu: every flare goes out
-            clear_all();
+        if (!flare_mod.on) {
+            publish_off();
             return;
         }
         if (pressed) flare_press_key();
         flare_tick();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         flare_mod.on = false;
-        g_hand = false;
-        for (Flare& f : g_thrown) f.used = false;
-        log("flare: access violation; switched off");
+        publish_off();
+        log("flashlight: access violation; switched off");
     }
 }
 
@@ -313,68 +245,93 @@ void flare_post() {
 
 int flare_brightness() { return g_brightness; }
 
-// The weapon wheel's dimmer (overlay thread): applies from the next light on and is kept in trr.ini.
+// The weapon wheel's dimmer (overlay thread): applies from the next tick on and is kept in trr.ini.
 void flare_set_brightness(int percent) {
     percent = percent < 10 ? 10 : (percent > 100 ? 100 : percent);
     if (percent == g_brightness) return;
     g_brightness = percent;
     cfg_set_int(L"flare", L"brightness", percent);
-    log("flare: brightness %d%%", percent);
+    log("flashlight: brightness %d%%", percent);
 }
 
-// The key was pressed (game thread): light a flare in her hand, or throw the one she holds.
+// The key (F) or weapon wheel slot was activated: toggle the chest flashlight on or off.
 void flare_press_key() {
     uint8_t* lara = tr1::lara_item();
     if (!lara || at<int16_t>(lara, tr1::ITEM_HITPOINTS) < 1) return;
-    if (!g_hand) {
-        g_hand = true;
-        g_hand_age = 0;
-        log("flare: lit in her hand");
-    } else {
-        release_hand(lara, true);
-    }
+    g_on = !g_on;
+    play_click(g_on);
+    log("flashlight: %s", g_on ? "ON" : "OFF");
 }
 
-// One game tick of every flare: the one in her hand, then the thrown ones.
+// One game tick of the chest flashlight: update world beam state for rock.cpp and emit soft fill/bounce lights.
 void flare_tick() {
     uint8_t* lara = tr1::lara_item();
-    if (!lara) {   // between levels
-        clear_all();
+    if (!lara || at<int16_t>(lara, tr1::ITEM_HITPOINTS) < 1) {
+        publish_off();
         return;
     }
-    bool burning = false;
-    if (g_hand) {
-        if (at<int16_t>(lara, tr1::ITEM_HITPOINTS) < 1) {
-            release_hand(lara, false);
-        } else {
-            int32_t p[3];
-            hand_pos(lara, 11, -64, 41, p);
-            flare_light(p, g_hand_age);
-            play_fire(p);
-            burning = true;
-            if (++g_hand_age >= kAge) {
-                g_hand = false;
-                log("flare: the one in her hand burnt out");
-            }
-        }
+    float pos[3], dir[3];
+    compute_chest_beam(lara, pos, dir);
+    if (!flare_mod.on || !g_on) {
+        publish_off(pos);
+        return;
     }
-    for (int i = 0; i < kMaxThrown; ++i) {
-        Flare& f = g_thrown[i];
-        if (!f.used) continue;
-        move(f);
-        if (f.age < kAge) {
-            ++f.age;
-            flare_light(f.pos, f.age);
-            play_fire(f.pos);
-            burning = true;
-        } else if (f.speed == 0 && f.fall == 0) {
-            f.used = false;
+    const int16_t room = at<int16_t>(lara, tr1::ITEM_ROOM);
+    const float hit_d = probe_beam_hit(pos, dir, room);
+
+    const float jump = g_smooth_ok
+                           ? std::sqrt((pos[0] - g_spos[0]) * (pos[0] - g_spos[0]) +
+                                       (pos[1] - g_spos[1]) * (pos[1] - g_spos[1]) +
+                                       (pos[2] - g_spos[2]) * (pos[2] - g_spos[2]))
+                           : 9999.0f;
+    if (!g_smooth_ok || jump > 600.0f) {
+        std::memcpy(g_spos, pos, sizeof pos);
+        std::memcpy(g_sdir, dir, sizeof dir);
+        g_srange = hit_d;
+        g_smooth_ok = true;
+    } else {
+        for (int i = 0; i < 3; ++i) {
+            g_spos[i] += (pos[i] - g_spos[i]) * 0.65f;
+            g_sdir[i] += (dir[i] - g_sdir[i]) * 0.38f;
         }
+        const float dl = std::sqrt(g_sdir[0] * g_sdir[0] + g_sdir[1] * g_sdir[1] + g_sdir[2] * g_sdir[2]);
+        if (dl > 1e-4f) { g_sdir[0] /= dl; g_sdir[1] /= dl; g_sdir[2] /= dl; }
+        g_srange += (hit_d - g_srange) * 0.35f;
     }
-    if (!burning) stop_fire();
-    g_burning = burning;
+
+    const float power = static_cast<float>(g_brightness) * 0.01f;
+    publish_state(g_spos, g_sdir, g_srange, power);
+
+    // 1. Soft camera-side fill slightly behind & above Lara's shoulders so she isn't harshly backlit against the beam
+    push_light(static_cast<int>(std::lround(g_spos[0] - g_sdir[0] * 78.0f)),
+               static_cast<int>(std::lround(g_spos[1] - 68.0f)),
+               static_cast<int>(std::lround(g_spos[2] - g_sdir[2] * 78.0f)),
+               8 << 8, 132, 128, 120);
+
+    // 2. Gentle single-bounce indirect cave GI where the beam hits a nearby wall or floor (kept soft to avoid blowout)
+    if (g_srange < 2800.0f) {
+        const float bd = g_srange > 220.0f ? g_srange - 120.0f : 100.0f;
+        const float att = 1.0f / (1.0f + (g_srange / 1700.0f) * (g_srange / 1700.0f));
+        push_light(static_cast<int>(std::lround(g_spos[0] + g_sdir[0] * bd)),
+                   static_cast<int>(std::lround(g_spos[1] + g_sdir[1] * bd)),
+                   static_cast<int>(std::lround(g_spos[2] + g_sdir[2] * bd)),
+                   11 << 8, static_cast<int>(std::lround(105.0f * att)),
+                   static_cast<int>(std::lround(100.0f * att)), static_cast<int>(std::lround(92.0f * att)));
+    }
 }
 
-Mod flare_mod = {"flare", "Flare (F: light / throw)", flare_init, nullptr, flare_post, nullptr, false, false};
+bool flashlight_state(FlashlightState* out) {
+    if (!out) return false;
+    std::lock_guard<std::mutex> lk(g_state_mx);
+    *out = g_state;
+    return g_state.on && g_state.power > 0.001f;
+}
+
+bool flashlight_is_on() {
+    std::lock_guard<std::mutex> lk(g_state_mx);
+    return g_state.on && g_state.power > 0.001f;
+}
+
+Mod flare_mod = {"flare", "Flashlight (F: on / off)", flare_init, nullptr, flare_post, nullptr, false, false};
 
 }  // namespace trmod

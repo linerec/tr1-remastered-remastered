@@ -237,8 +237,8 @@ int main() {
     check(view().sel == -1, "Down from the last: the TRR switch");
     key(K_R);
     v = view();
-    check(v.master && v.f[feature(L"Map")].on && !v.f[feature(L"Flare")].on && !v.f[feature(L"Modern Camera")].on,
-          "R: the recommended set (Flare and Modern Camera off)");
+    check(v.master && v.f[feature(L"Map")].on && v.f[feature(L"Flashlight")].on && !v.f[feature(L"Modern Camera")].on,
+          "R: the recommended set (Flashlight on, Modern Camera off)");
     key(K_CHEATS);
     check(menu_test_screen() == ui::S_CUSTOMIZE, "F11 does nothing while Customize is open");
     key(K_OPTIONS);

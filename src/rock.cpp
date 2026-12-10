@@ -35,14 +35,17 @@
 #include <atomic>
 #include <climits>
 #include <cmath>
+#include <condition_variable>
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <type_traits>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace trmod {
@@ -306,7 +309,7 @@ struct Tier {
 const Tier kTier[Q_TIERS] = {
     {"Lowest", 64.0f, 192.0f, 4.0f, 2.0f, false},
     {"Low", 30.0f, 48.0f, 16.0f, 4.0f, false},
-    {"Medium", 18.0f, 24.0f, 32.0f, 8.0f, true},
+    {"Medium", 18.0f, 24.0f, 32.0f, 16.0f, true},
     {"High", 12.0f, 14.0f, 64.0f, 16.0f, true},
     {"Ultra", 8.0f, 10.0f, 64.0f, 16.0f, true},
 };
@@ -314,6 +317,7 @@ const wchar_t* const kQualityLabel[Q_TIERS + 1] = {L"Auto", L"Lowest", L"Low", L
 volatile int g_quality = 0;        // [rock] quality: 0 auto, 1 lowest, 2 low .. 5 ultra
 std::atomic<int> g_tier{Q_HIGH};   // the tier the shaders are built for
 std::atomic<bool> g_rebuild{false};   // the tier changed: every copy is made again (render thread)
+float g_dyn_tess = 1.0f;           // smooth dynamic tessellation scale (1.0 .. 2.5) without shader recompilation
 int g_auto_tier = Q_HIGH;          // what auto picked for this card (and lowered to, when slow)
 char g_gpu[128] = "?";             // the GL renderer
 wchar_t g_gpu_desc[400] = L"";     // the Quality row's description: the card in use (and a hint)
@@ -745,7 +749,7 @@ float rk_snow_field(vec3 p, vec3 fn, out vec4 sw) {
     float jy1 = (clamp(float(j0) + 2.5, 0.0, float(size.y) - 1.0) + 0.5) * invSz.y;
     vec2 s0 = textureLod(uSnowLat, vec3(tc_xz.x, jy0, tc_xz.y), 0.0).rg;
     vec2 s1 = textureLod(uSnowLat, vec3(tc_xz.x, jy1, tc_xz.y), 0.0).rg;
-    if ((s0.x + s0.y + s1.x + s1.y) < 0.05) return 0.0;
+    if ((s0.x + s0.y + s1.x + s1.y) < 0.005) return 0.0;
     vec2 k = vec2(0.0);
     float ky = 0.0;
     for (int i = 0; i < 4; i++) {
@@ -821,6 +825,8 @@ uniform vec4 uFogO;   // the volume's corner (world), w 1 when it is there
 uniform vec4 uFogN;   // its texels across x, y, z (1024 x 128 x 1024 units each)
 uniform vec4 uFogS;   // the light shafts: rgb their colour, w how strong (0 none)
 uniform vec4 uFogF;   // x the dust that shows them, y how far they are followed (units)
+uniform vec4 uFlashP; // chest flashlight: xyz world pos, w power (0 off .. 1 full)
+uniform vec4 uFlashD; // chest flashlight: xyz unit beam direction, w ray hit distance
 uniform sampler3D uFogVol;     // r the ground mist, g the air's light, b a the way gusts blow (x, z; 0.5 none)
 uniform sampler3D uFogNoise;   // tiling noise, 0..1, around 0.5 (64 texels a tile, with its mip levels)
 // Is the point (from the eye) in the main light, not in a shadow? The game's own shadow map of its main light (the
@@ -1016,6 +1022,54 @@ uniform vec4 uFogN;          // w how the draw blends (rk_fog_apply)
 uniform sampler3D uFrox;     // the air integrated from the eye: rgb the light it puts in, a what gets through
 uniform vec4 uFroxO;         // the viewport it was made for: x y its corner, z w its size (pixels)
 uniform vec4 uFroxD;         // x its near end, y log(far / near), z slices, w 1 when it is there
+uniform vec4 uFlashP;        // chest flashlight: xyz world pos, w power (0 off .. 1 full)
+uniform vec4 uFlashD;        // chest flashlight: xyz unit beam direction, w ray hit distance (<0: pos valid, light off)
+vec3 rk_flash_obj(vec3 wp) {
+    vec3 res = vec3(0.0);
+    vec3 to_p = wp - uFlashP.xyz;
+    float d = length(to_p);
+    // Soft character fill around Lara so she stays naturally readable instead of a dark backlit silhouette
+    if (uFlashP.w > 0.001 || uFlashD.w < -0.5) {
+        float lara_zone = 1.0 - smoothstep(130.0, 290.0, d);
+        if (lara_zone > 0.001) {
+            float fill = lara_zone * (0.34 + 0.44 * uFlashP.w);
+            res += vec3(0.98, 0.96, 0.92) * fill;
+        }
+    }
+    if (uFlashP.w <= 0.001 || d < 55.0 || d > 5400.0) return res;
+    float ca = dot(to_p / d, uFlashD.xyz);
+    if (ca < 0.56) return res;
+    // Broad, even cave-exploring beam (gentle center lift, no harsh overexposed hotspot)
+    float beam = smoothstep(0.56, 0.89, ca) * 0.62 + smoothstep(0.84, 0.985, ca) * 0.22;
+    float eff_d = max(d, 360.0);
+    float att = (1.0 / (1.0 + (eff_d * 0.00046) * (eff_d * 0.00046))) * (1.0 - smoothstep(3200.0, 5400.0, d));
+    float nf = smoothstep(65.0, 165.0, d);
+    float occ = 1.0 - smoothstep(uFlashD.w + 350.0, uFlashD.w + 1350.0, d);
+    vec3 col = mix(vec3(1.00, 0.93, 0.82), vec3(1.03, 0.99, 0.92), smoothstep(0.76, 0.95, ca));
+    vec3 fl = col * (beam * att * nf * occ * uFlashP.w * 1.15);
+    return res + fl / (vec3(1.0) + fl * 0.45);
+}
+vec3 rk_flash_surf(vec3 wp, vec3 n, vec3 fn, vec3 cur_light) {
+    if (uFlashP.w <= 0.001) return vec3(0.0);
+    vec3 to_p = wp - uFlashP.xyz;
+    float d = length(to_p);
+    if (d > 5600.0) return vec3(0.0);
+    vec3 v = to_p / max(d, 1.0);
+    float ca = dot(v, uFlashD.xyz);
+    if (ca < 0.54) return vec3(0.0);
+    // Broad, even illumination profile with soft highlight shoulder so close walls/snow never overexpose
+    float beam = smoothstep(0.54, 0.88, ca) * 0.66 + smoothstep(0.83, 0.985, ca) * 0.22
+               + exp(-pow((ca - 0.72) * 14.0, 2.0)) * 0.04;
+    float eff_d = max(d, 380.0);
+    float att = (1.0 / (1.0 + (eff_d * 0.00045) * (eff_d * 0.00045))) * (1.0 - smoothstep(3200.0, 5600.0, d));
+    float occ = 1.0 - smoothstep(uFlashD.w + 350.0, uFlashD.w + 1350.0, d);
+    float ndl = max(dot(n, -v), 0.0);
+    float fndl = smoothstep(-0.14, 0.26, dot(fn, -v));
+    float lit = (ndl * 0.82 + 0.18 * fndl) * fndl;
+    vec3 col = mix(vec3(1.00, 0.92, 0.80), vec3(1.03, 0.99, 0.92), smoothstep(0.75, 0.95, ca));
+    vec3 fl = col * (beam * att * occ * lit * uFlashP.w * 1.25);
+    return fl / (vec3(1.0) + max(cur_light, vec3(0.0)) * 0.55 + fl * 0.40);
+}
 vec4 rk_air(vec3 rel) {
     if (uFogA.w < 0.5 || uFroxD.w < 0.5) return vec4(0.0, 0.0, 0.0, 1.0);
     float d = length(rel);
@@ -1117,6 +1171,23 @@ vec4 rk_frox_at(vec3 dir, vec3 cam, float d, float w) {
         }
     }
 #endif
+    // chest-mounted flashlight volumetric cone cutting through the cave mist
+    if (uFlashP.w > 0.001) {
+        vec3 fp = p - uFlashP.xyz;
+        float fd = length(fp);
+        float fmax = min(uFlashD.w + 260.0, 4000.0);
+        if (fd > 24.0 && fd < fmax) {
+            float ca = dot(fp / fd, uFlashD.xyz);
+            if (ca > 0.64) {
+                float cone = smoothstep(0.66, 0.90, ca) * 0.62 + smoothstep(0.86, 0.985, ca) * 0.24;
+                float att = (1.0 / (1.0 + (fd * 0.00095) * (fd * 0.00095))) * (1.0 - smoothstep(fmax * 0.55, fmax, fd));
+                float nf = smoothstep(45.0, 170.0, fd);
+                float phase = 0.72 + 0.45 * (1.0 - abs(dot(dir, uFlashD.xyz)) * 0.5);
+                float scatter = (sig * 0.72 + 0.00018) * cone * att * nf * phase * uFlashP.w;
+                L += vec3(1.00, 0.95, 0.86) * (scatter * 0.92);
+            }
+        }
+    }
     return vec4(L, sig);
 }
 )GLSL";
@@ -1470,6 +1541,15 @@ void main() {
     float s = textureLod(uTex, uv - uRes.xy, 0.0).g;
     float back = max(0.42, 0.85 * s);
     fragColor = vec4(vec3(0.96, 0.94, 0.88) * a, a + (1.0 - a) * back);
+}
+)GLSL";
+const char* const kPostUi = R"GLSL(
+#version 400 core
+uniform sampler2D uTex;
+in vec2 vUV; out vec4 fragColor;
+void main() {
+    vec4 c = textureLod(uTex, vec2(vUV.x, 1.0 - vUV.y), 0.0);
+    fragColor = vec4(c.bgr * c.a, c.a);
 }
 )GLSL";
 // the finish, into the game's own framebuffer
@@ -2287,7 +2367,7 @@ vec4 rk_tex(sampler2DArray s, vec3 c) {
     vec2 gx = dFdx(c.xy), gy = dFdy(c.xy);
     bool own = abs(c.z - vLayer) < 0.01 && dot(abs(c.xy - vTexCoord.xy), vec2(1.0)) < 1e-5;   // the face's own texture
     if (own && rk_pom) c.xy = fract(c.xy + rk_pom_ofs);   // (the relief: where the ray met the surface)
-    vec4 a = own && rk_have_base ? rk_base_tex : (own && rk_pom ? textureGrad(s, c, gx, gy) : texture(s, c));
+    vec4 a = own && rk_pom ? textureGrad(s, c, gx, gy) : texture(s, c);
     bool wantSharp = uRock4.z > 0.0;
 #if RK_Q >= 2
     bool wantDet = uRock4.w * rk_det_w > 0.0;
@@ -2619,6 +2699,7 @@ struct Prog {
     GLint ice = -1;            // uIce
     GLint water_ip = -1, scene3 = -1;
     GLint grass_slot = -1;     // uGrassSlot (zero-GS grass ring slot)
+    GLint flash_p = -1, flash_d = -1;   // uFlashP, uFlashD (chest flashlight)
     unsigned long long ip_frame = kNever;
     float fog_blend = -1.0f;   // what uFogN.w has: 0 the line's own way, 2 added light, 3 multiplied (-1 unknown)
     unsigned long long fog_frame = kNever, snow_frame = kNever;   // the frame its per-frame values are of
@@ -2634,8 +2715,19 @@ struct Swap {
     GLuint sh_q[4] = {}, sh_x[5] = {}, sh_g[4] = {};
     bool cached_q = false, cached_x = false, cached_g = false;
     bool nogs_grass = false;
+    bool p_tess = true, p_nogs_grass = false, p_surface = false;
+    int p_tier = -1;
     uint8_t key_q[32] = {}, key_x[32] = {}, key_g[32] = {};
     size_t n_outs = 0, n_vs = 0, n_fs = 0;
+    // non-blocking background compilation (when !g_parallel && g_bg_ok): keeps active m/x/g drawing during tier switch
+    bool bg_wait = false;
+    bool bg_tess = false, bg_nogs = false, bg_surface = false;
+    bool bg_want_x = false, bg_want_g = false;
+    int bg_tier = -1;
+    unsigned bg_gen = 0;
+    uint8_t bg_key_q[32] = {}, bg_key_x[32] = {}, bg_key_g[32] = {};
+    size_t bg_n_outs = 0, bg_n_vs = 0, bg_n_fs = 0;
+    unsigned long long bg_started = 0;
     // a room copy (tessellated: it draws patches) or a cold-fog copy of any other program that draws the world (the
     // game's own stages, the fog put in; it stands in only where the fog is on)
     bool tess = true;
@@ -2650,11 +2742,17 @@ void frox_reset();
 bool frox_build();
 void speck_reset();
 bool speck_build();
+bool eye_build();
 bool post_build();
 bool g_parallel = false;
 bool g_bin_cache_ok = false;
 bool g_grass_nogs_ok = false;
+bool g_bg_ok = false;
+unsigned g_bg_gen = 1;
+GLint g_gl_major = 3, g_gl_minor = 2, g_gl_profile = 1;
 std::string g_gl_ver_str, g_gl_ren_str;
+void bg_init();
+const std::wstring& prog_cache_dir();
 constexpr GLenum GL_COMPLETION_STATUS_ARB = 0x91B1;
 constexpr GLenum GL_COMPUTE_SHADER_ = 0x91B9;
 constexpr GLenum GL_SHADER_STORAGE_BUFFER_ = 0x90D2;
@@ -2700,7 +2798,7 @@ void pick_auto_tier(const char* renderer) {
     const bool arc_gpu = has_s("arc");   // Arc A3xx and Core Ultra built-in Arc Graphics / 130V / 140V / 140T
     const bool amd_strong_igpu = has_s("780m") || has_s("880m") || has_s("890m") || has_s("8060s") || has_s("8050s");
     const bool strong_igpu = has_s("iris") || has_s("680m") || amd_strong_igpu;
-    if (intel) t = arc_dgpu_hi ? Q_HIGH : arc_gpu ? Q_HIGH : strong_igpu ? Q_LOW : Q_LOWEST;
+    if (intel) t = arc_dgpu_hi ? Q_HIGH : arc_gpu ? Q_MEDIUM : strong_igpu ? Q_LOW : Q_LOWEST;
     else if (amd) t = has_s(" rx ") || has_s("rx ") ? Q_HIGH : amd_strong_igpu ? Q_MEDIUM : strong_igpu ? Q_LOW : Q_LOWEST;
     else if (nv) t = has_s(" mx") ? Q_LOW : has_s("gtx") ? Q_MEDIUM : has_s("rtx") ? (has_s("laptop") ? Q_MEDIUM : Q_HIGH)
                                                                            : Q_MEDIUM;
@@ -2832,12 +2930,17 @@ bool gl_ready() {
     }
     g_gl_ver_str = ver ? ver : "";
     g_gl_ren_str = ren ? ren : "";
+    g.GetIntegerv(0x821B /*GL_MAJOR_VERSION*/, &g_gl_major);
+    g.GetIntegerv(0x821C /*GL_MINOR_VERSION*/, &g_gl_minor);
+    g.GetIntegerv(0x9126 /*GL_CONTEXT_PROFILE_MASK*/, &g_gl_profile);
+    while (g.GetError && g.GetError()) {}
     if (g.GetProgramBinary && g.ProgramBinary && g.ProgramParameteri) {
         GLint nbin = 0;
         g.GetIntegerv(GL_NUM_PROGRAM_BINARY_FORMATS_, &nbin);
         while (g.GetError && g.GetError()) {}
         g_bin_cache_ok = nbin > 0;
     }
+    if (g_bin_cache_ok) (void)prog_cache_dir();   // initialize cache path once on the render thread
     if (g.DispatchCompute && g.MemoryBarrier && g.GenBuffers && g.DeleteBuffers && g.BufferData && g.BindBufferBase &&
         g.DrawArraysIndirect && g.GenVertexArrays && g.BindVertexArray) {
         GLint vs_ssbo = 0, tes_ssbo = 0, cs_ssbo = 0;
@@ -2857,8 +2960,10 @@ bool gl_ready() {
             reinterpret_cast<void(RK_API*)(GLuint)>(t)(0xFFFFFFFFu);   // as many threads as the driver likes
             g_parallel = true;
         }
+        if (!g_parallel && g_bin_cache_ok) bg_init();
         log("rock: shaders compile %s (binary cache %s, compute %s, zero-GS grass %s)",
-            g_parallel ? "in the background (parallel shader compile)" : "on the spot",
+            g_parallel ? "in the background (parallel shader compile)"
+                       : (g_bg_ok ? "in the background (worker contexts)" : "on the spot"),
             g_bin_cache_ok ? "on" : "off",
             (g.DispatchCompute && g.BindImageTexture && g.MemoryBarrier) ? "on" : "off",
             g_grass_nogs_ok ? "on" : "off");
@@ -3026,6 +3131,40 @@ std::wstring prog_cache_path(const uint8_t key[32]) {
     return d + L"\\" + hex + L".bin";
 }
 
+std::string prog_key_hex(const uint8_t key[32]) {
+    char hex[65];
+    static const char kHex[] = "0123456789abcdef";
+    for (int i = 0; i < 32; ++i) {
+        hex[i * 2] = kHex[key[i] >> 4];
+        hex[i * 2 + 1] = kHex[key[i] & 15];
+    }
+    hex[64] = 0;
+    return std::string(hex, 64);
+}
+
+bool prog_cache_exists(const uint8_t key[32]) {
+    if (!g_bin_cache_ok || !g_src_salt.empty()) return false;
+    const std::wstring path = prog_cache_path(key);
+    if (path.empty()) return false;
+    const DWORD attr = GetFileAttributesW(path.c_str());
+    return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+GLuint prog_load_binary(GLenum fmt, const uint8_t* data, size_t len) {
+    if (!g_bin_cache_ok || !data || !len) return 0;
+    while (g.GetError && g.GetError()) {}
+    GLuint q = g.CreateProgram();
+    g.ProgramBinary(q, fmt, data, static_cast<GLsizei>(len));
+    while (g.GetError && g.GetError()) {}
+    GLint ok = 0;
+    g.GetProgramiv(q, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        g.DeleteProgram(q);
+        return 0;
+    }
+    return q;
+}
+
 GLuint prog_cache_load(const uint8_t key[32]) {
     if (!g_bin_cache_ok || !g_src_salt.empty()) return 0;
     const std::wstring path = prog_cache_path(key);
@@ -3044,17 +3183,30 @@ GLuint prog_cache_load(const uint8_t key[32]) {
     std::vector<uint8_t> bin(hdr[2]);
     if (fread(bin.data(), 1, bin.size(), f) != bin.size()) { fclose(f); return 0; }
     fclose(f);
-    while (g.GetError && g.GetError()) {}
-    GLuint q = g.CreateProgram();
-    g.ProgramBinary(q, static_cast<GLenum>(hdr[1]), bin.data(), static_cast<GLsizei>(bin.size()));
-    while (g.GetError && g.GetError()) {}
-    GLint ok = 0;
-    g.GetProgramiv(q, GL_LINK_STATUS, &ok);
+    return prog_load_binary(static_cast<GLenum>(hdr[1]), bin.data(), bin.size());
+}
+
+bool prog_cache_save_bytes(const uint8_t key[32], GLenum fmt, const uint8_t* data, size_t len) {
+    if (!g_bin_cache_ok || !g_src_salt.empty() || !data || !len) return false;
+    const std::wstring path = prog_cache_path(key);
+    if (path.empty()) return false;
+    wchar_t suf[32];
+    swprintf_s(suf, L".%lu.tmp", GetCurrentThreadId());
+    const std::wstring tmp = path + suf;
+    FILE* f = nullptr;
+    if (_wfopen_s(&f, tmp.c_str(), L"wb") != 0 || !f) return false;
+    const uint32_t hdr[3] = {0x31424B52u, static_cast<uint32_t>(fmt), static_cast<uint32_t>(len)};
+    const bool ok = fwrite(hdr, 1, 12, f) == 12 && fwrite(data, 1, len, f) == len;
+    fclose(f);
     if (!ok) {
-        g.DeleteProgram(q);
-        return 0;
+        DeleteFileW(tmp.c_str());
+        return false;
     }
-    return q;
+    if (!MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        DeleteFileW(tmp.c_str());
+        return false;
+    }
+    return true;
 }
 
 void prog_cache_save(const uint8_t key[32], GLuint q) {
@@ -3068,14 +3220,342 @@ void prog_cache_save(const uint8_t key[32], GLuint q) {
     while (g.GetError && g.GetError()) {}
     g.GetProgramBinary(q, len, &got, &fmt, bin.data());
     if ((g.GetError && g.GetError()) || got <= 0 || static_cast<size_t>(got) > bin.size()) return;
-    const std::wstring path = prog_cache_path(key);
-    if (path.empty()) return;
-    FILE* f = nullptr;
-    if (_wfopen_s(&f, path.c_str(), L"wb") != 0 || !f) return;
-    const uint32_t hdr[3] = {0x31424B52u, static_cast<uint32_t>(fmt), static_cast<uint32_t>(got)};
-    fwrite(hdr, 1, 12, f);
-    fwrite(bin.data(), 1, static_cast<size_t>(got), f);
-    fclose(f);
+    prog_cache_save_bytes(key, fmt, bin.data(), static_cast<size_t>(got));
+}
+
+// Background shader compiler for drivers without GL_ARB/KHR_parallel_shader_compile (e.g. Intel Arc OpenGL):
+// independent off-screen WGL contexts compile GLSL on worker threads, extract the program binary via glGetProgramBinary,
+// persist it atomically to disk, and hand it back to the render thread for ~1 ms glProgramBinary loading (zero freeze).
+struct BgStage { GLenum type; std::string src; std::string what; };
+struct BgJob {
+    std::string hex;
+    uint8_t key[32] = {};
+    std::vector<BgStage> stages;
+    std::vector<AttribSlot> att;
+    GLuint game_prog = 0;
+    unsigned gen = 0;
+};
+struct BgResult {
+    bool ok = false;
+    bool on_disk = false;
+    GLenum fmt = 0;
+    std::vector<uint8_t> bin;
+    std::string err;
+};
+struct BgCompiler {
+    std::mutex mu;
+    std::condition_variable cv;
+    std::deque<BgJob> q;
+    std::unordered_set<std::string> inflight;
+    std::unordered_map<std::string, BgResult> done;
+    bool paused = false;
+    std::atomic<unsigned> cur_gen{1};
+    std::atomic<int> active_jobs{0};
+    std::atomic<int> batch_done{0};
+    std::atomic<int> batch_total{0};
+    std::atomic<unsigned> done_gen{0};
+    unsigned seen_gen = 0;
+    HANDLE ready_ev = nullptr;
+    std::atomic<int> ready_ok{0};
+    std::atomic<int> ready_left{0};
+};
+BgCompiler* g_bg = nullptr;
+
+struct BgGl {
+    GLuint(RK_API* CreateShader)(GLenum) = nullptr;
+    void(RK_API* ShaderSource)(GLuint, GLsizei, const GLchar* const*, const GLint*) = nullptr;
+    void(RK_API* CompileShader)(GLuint) = nullptr;
+    void(RK_API* GetShaderiv)(GLuint, GLenum, GLint*) = nullptr;
+    void(RK_API* GetShaderInfoLog)(GLuint, GLsizei, GLsizei*, GLchar*) = nullptr;
+    void(RK_API* DeleteShader)(GLuint) = nullptr;
+    GLuint(RK_API* CreateProgram)() = nullptr;
+    void(RK_API* AttachShader)(GLuint, GLuint) = nullptr;
+    void(RK_API* DetachShader)(GLuint, GLuint) = nullptr;
+    void(RK_API* BindAttribLocation)(GLuint, GLuint, const GLchar*) = nullptr;
+    void(RK_API* ProgramParameteri)(GLuint, GLenum, GLint) = nullptr;
+    void(RK_API* LinkProgram)(GLuint) = nullptr;
+    void(RK_API* GetProgramiv)(GLuint, GLenum, GLint*) = nullptr;
+    void(RK_API* GetProgramInfoLog)(GLuint, GLsizei, GLsizei*, GLchar*) = nullptr;
+    void(RK_API* GetProgramBinary)(GLuint, GLsizei, GLsizei*, GLenum*, void*) = nullptr;
+    void(RK_API* DeleteProgram)(GLuint) = nullptr;
+    GLenum(RK_API* GetError)() = nullptr;
+};
+
+DWORD WINAPI bg_worker_entry(LPVOID param) {
+    const bool notify = param != nullptr;
+    HMODULE ogl = GetModuleHandleW(L"opengl32.dll");
+    using WglCreate = HGLRC(WINAPI*)(HDC);
+    using WglMakeCurrent = BOOL(WINAPI*)(HDC, HGLRC);
+    using WglDelete = BOOL(WINAPI*)(HGLRC);
+    using WglGetProc = PROC(WINAPI*)(LPCSTR);
+    using WglCreateAttribs = HGLRC(WINAPI*)(HDC, HGLRC, const int*);
+    auto wglCreate = ogl ? reinterpret_cast<WglCreate>(GetProcAddress(ogl, "wglCreateContext")) : nullptr;
+    auto wglMake = ogl ? reinterpret_cast<WglMakeCurrent>(GetProcAddress(ogl, "wglMakeCurrent")) : nullptr;
+    auto wglDel = ogl ? reinterpret_cast<WglDelete>(GetProcAddress(ogl, "wglDeleteContext")) : nullptr;
+    auto wglProc = ogl ? reinterpret_cast<WglGetProc>(GetProcAddress(ogl, "wglGetProcAddress")) : nullptr;
+    auto getErr = ogl ? reinterpret_cast<GLenum(RK_API*)()>(GetProcAddress(ogl, "glGetError")) : nullptr;
+    HINSTANCE hinst = GetModuleHandleW(nullptr);
+    HWND hwnd = CreateWindowExW(0, L"TRR_RK_BGGL", L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, hinst, nullptr);
+    HDC hdc = hwnd ? GetDC(hwnd) : nullptr;
+    HGLRC rc = nullptr;
+    BgGl gl{};
+    bool ok = false;
+    if (hdc && wglCreate && wglMake && wglDel && wglProc) {
+        PIXELFORMATDESCRIPTOR pfd{};
+        pfd.nSize = sizeof pfd;
+        pfd.nVersion = 1;
+        pfd.dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER;
+        pfd.iPixelType = PFD_TYPE_RGBA;
+        pfd.cColorBits = 32;
+        pfd.cDepthBits = 24;
+        const int pf = ChoosePixelFormat(hdc, &pfd);
+        if (pf && SetPixelFormat(hdc, pf, &pfd)) {
+            HGLRC tmp = wglCreate(hdc);
+            if (tmp && wglMake(hdc, tmp)) {
+                rc = tmp;
+                auto wglAttribs = reinterpret_cast<WglCreateAttribs>(wglProc("wglCreateContextAttribsARB"));
+                if (wglAttribs && g_gl_major >= 3) {
+                    const int attr[] = {0x2091 /*MAJOR*/, g_gl_major, 0x2092 /*MINOR*/, g_gl_minor,
+                                        0x9126 /*PROFILE*/, g_gl_profile ? g_gl_profile : 1, 0};
+                    HGLRC core = wglAttribs(hdc, nullptr, attr);
+                    if (core && wglMake(hdc, core)) {
+                        wglDel(tmp);
+                        rc = core;
+                    } else if (core) {
+                        wglDel(core);
+                    }
+                }
+                auto ld = [&](auto& fn, const char* nm) {
+                    fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(wglProc(nm));
+                    return fn != nullptr;
+                };
+                gl.GetError = getErr;
+                ok = ld(gl.CreateShader, "glCreateShader") & ld(gl.ShaderSource, "glShaderSource") &
+                     ld(gl.CompileShader, "glCompileShader") & ld(gl.GetShaderiv, "glGetShaderiv") &
+                     ld(gl.GetShaderInfoLog, "glGetShaderInfoLog") & ld(gl.DeleteShader, "glDeleteShader") &
+                     ld(gl.CreateProgram, "glCreateProgram") & ld(gl.AttachShader, "glAttachShader") &
+                     ld(gl.DetachShader, "glDetachShader") & ld(gl.BindAttribLocation, "glBindAttribLocation") &
+                     ld(gl.ProgramParameteri, "glProgramParameteri") & ld(gl.LinkProgram, "glLinkProgram") &
+                     ld(gl.GetProgramiv, "glGetProgramiv") & ld(gl.GetProgramInfoLog, "glGetProgramInfoLog") &
+                     ld(gl.GetProgramBinary, "glGetProgramBinary") & ld(gl.DeleteProgram, "glDeleteProgram");
+            } else if (tmp) {
+                wglDel(tmp);
+            }
+        }
+    }
+    if (notify) {
+        if (ok) g_bg->ready_ok.fetch_add(1, std::memory_order_release);
+        if (g_bg->ready_left.fetch_sub(1, std::memory_order_acq_rel) == 1 && g_bg->ready_ev)
+            SetEvent(g_bg->ready_ev);
+    }
+    if (!ok) {
+        if (rc && wglMake && wglDel) { wglMake(nullptr, nullptr); wglDel(rc); }
+        if (hdc && hwnd) ReleaseDC(hwnd, hdc);
+        if (hwnd) DestroyWindow(hwnd);
+        return 0;
+    }
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    for (;;) {
+        BgJob job;
+        {
+            std::unique_lock<std::mutex> lk(g_bg->mu);
+            g_bg->cv.wait(lk, [] { return !g_bg->paused && !g_bg->q.empty(); });
+            job = std::move(g_bg->q.front());
+            g_bg->q.pop_front();
+        }
+        BgResult res;
+        const bool stale = job.gen != 0 && job.gen != g_bg->cur_gen.load(std::memory_order_acquire);
+        if (stale) {
+            std::lock_guard<std::mutex> lk(g_bg->mu);
+            g_bg->inflight.erase(job.hex);
+            g_bg->active_jobs.fetch_sub(1, std::memory_order_acq_rel);
+            continue;
+        }
+        if (prog_cache_exists(job.key)) {
+            res.ok = true;
+            res.on_disk = true;
+        } else {
+            std::vector<GLuint> shs;
+            bool compiled = true;
+            for (const auto& st : job.stages) {
+                GLuint sh = gl.CreateShader(st.type);
+                const char* srcp = st.src.c_str();
+                gl.ShaderSource(sh, 1, &srcp, nullptr);
+                gl.CompileShader(sh);
+                GLint st_ok = 0;
+                gl.GetShaderiv(sh, GL_COMPILE_STATUS, &st_ok);
+                if (!st_ok) {
+                    char msg[1024] = {};
+                    gl.GetShaderInfoLog(sh, sizeof msg - 1, nullptr, msg);
+                    res.err = "the " + st.what + " does not compile: " + msg;
+                    gl.DeleteShader(sh);
+                    compiled = false;
+                    break;
+                }
+                shs.push_back(sh);
+            }
+            if (compiled) {
+                GLuint q = gl.CreateProgram();
+                for (GLuint sh : shs) gl.AttachShader(q, sh);
+                for (const auto& a : job.att) gl.BindAttribLocation(q, static_cast<GLuint>(a.loc), a.name.c_str());
+                gl.ProgramParameteri(q, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
+                gl.LinkProgram(q);
+                GLint lnk = 0;
+                gl.GetProgramiv(q, GL_LINK_STATUS, &lnk);
+                for (GLuint sh : shs) { gl.DetachShader(q, sh); gl.DeleteShader(sh); }
+                shs.clear();
+                if (!lnk) {
+                    char msg[1024] = {};
+                    gl.GetProgramInfoLog(q, sizeof msg - 1, nullptr, msg);
+                    res.err = std::string("link failed: ") + msg;
+                } else {
+                    GLint len = 0;
+                    gl.GetProgramiv(q, GL_PROGRAM_BINARY_LENGTH_, &len);
+                    if (len > 0 && len <= (32 << 20)) {
+                        res.bin.resize(static_cast<size_t>(len));
+                        GLsizei got = 0;
+                        GLenum fmt = 0;
+                        while (gl.GetError && gl.GetError()) {}
+                        gl.GetProgramBinary(q, len, &got, &fmt, res.bin.data());
+                        if (!(gl.GetError && gl.GetError()) && got > 0 && static_cast<size_t>(got) <= res.bin.size()) {
+                            res.bin.resize(static_cast<size_t>(got));
+                            res.fmt = fmt;
+                            res.ok = true;
+                            res.on_disk = prog_cache_save_bytes(job.key, fmt, res.bin.data(), res.bin.size());
+                        } else {
+                            res.bin.clear();
+                            res.err = "glGetProgramBinary failed";
+                        }
+                    } else {
+                        res.err = "program binary length zero";
+                    }
+                }
+                gl.DeleteProgram(q);
+            } else {
+                for (GLuint sh : shs) gl.DeleteShader(sh);
+            }
+        }
+        {
+            std::lock_guard<std::mutex> lk(g_bg->mu);
+            g_bg->inflight.erase(job.hex);
+            g_bg->done[job.hex] = std::move(res);
+            if (job.gen == g_bg->cur_gen.load(std::memory_order_acquire))
+                g_bg->batch_done.fetch_add(1, std::memory_order_release);
+            g_bg->active_jobs.fetch_sub(1, std::memory_order_acq_rel);
+            g_bg->done_gen.fetch_add(1, std::memory_order_release);
+        }
+    }
+}
+
+void bg_pause(bool p) {
+    if (!g_bg) return;
+    {
+        std::lock_guard<std::mutex> lk(g_bg->mu);
+        g_bg->paused = p;
+    }
+    if (!p) g_bg->cv.notify_all();
+}
+
+void bg_init() {
+    if (g_bg) return;
+    WNDCLASSW wc{};
+    wc.style = CS_OWNDC;
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"TRR_RK_BGGL";
+    RegisterClassW(&wc);
+    g_bg = new BgCompiler();
+    SYSTEM_INFO si{};
+    GetSystemInfo(&si);
+    // 2 worker contexts keep Intel IGC's internal multi-threading saturated without contending on the ICD lock
+    const int n_workers = si.dwNumberOfProcessors >= 4 ? 2 : 1;
+    g_bg->ready_ev = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_bg->ready_left.store(n_workers, std::memory_order_release);
+    int spawned = 0;
+    for (int i = 0; i < n_workers; ++i) {
+        HANDLE h = CreateThread(nullptr, 0, &bg_worker_entry, reinterpret_cast<LPVOID>(1), 0, nullptr);
+        if (h) { CloseHandle(h); ++spawned; }
+    }
+    if (spawned < n_workers) {
+        const int rem = g_bg->ready_left.fetch_sub(n_workers - spawned, std::memory_order_acq_rel) - (n_workers - spawned);
+        if (rem <= 0 && g_bg->ready_ev) SetEvent(g_bg->ready_ev);
+    }
+    if (g_bg->ready_ev) {
+        WaitForSingleObject(g_bg->ready_ev, 4000);
+        CloseHandle(g_bg->ready_ev);
+        g_bg->ready_ev = nullptr;
+    }
+    if (g_bg->ready_ok.load(std::memory_order_acquire) >= 1) g_bg_ok = true;
+}
+
+void bg_submit(const uint8_t key[32], std::vector<BgStage> stages, const std::vector<AttribSlot>* att,
+               GLuint game_prog, bool front = true) {
+    if (!g_bg_ok || !g_bg) return;
+    if (prog_cache_exists(key)) {
+        g_bg->done_gen.fetch_add(1, std::memory_order_release);
+        return;
+    }
+    const std::string hex = prog_key_hex(key);
+    std::lock_guard<std::mutex> lk(g_bg->mu);
+    if (g_bg->done.count(hex)) {
+        g_bg->done_gen.fetch_add(1, std::memory_order_release);
+        return;
+    }
+    if (g_bg->inflight.count(hex)) return;
+    g_bg->inflight.insert(hex);
+    BgJob job;
+    job.hex = hex;
+    memcpy(job.key, key, 32);
+    job.stages = std::move(stages);
+    if (att) job.att = *att;
+    job.game_prog = game_prog;
+    job.gen = g_bg_gen;
+    if (front) g_bg->q.push_front(std::move(job));
+    else g_bg->q.push_back(std::move(job));
+    g_bg->active_jobs.fetch_add(1, std::memory_order_acq_rel);
+    g_bg->batch_total.fetch_add(1, std::memory_order_release);
+    g_bg->cv.notify_one();
+}
+
+// 0: still compiling, 1: ready (on disk or in done), -1: failed
+int bg_key_state(const uint8_t key[32]) {
+    if (prog_cache_exists(key)) return 1;
+    if (!g_bg) return -1;
+    const std::string hex = prog_key_hex(key);
+    std::lock_guard<std::mutex> lk(g_bg->mu);
+    auto it = g_bg->done.find(hex);
+    if (it != g_bg->done.end()) return it->second.ok ? 1 : -1;
+    return g_bg->inflight.count(hex) ? 0 : -1;
+}
+
+GLuint bg_take_program(const uint8_t key[32], std::string* err_out = nullptr) {
+    if (g_bg) {
+        const std::string hex = prog_key_hex(key);
+        GLenum fmt = 0;
+        std::vector<uint8_t> bin;
+        bool has_mem = false;
+        {
+            std::lock_guard<std::mutex> lk(g_bg->mu);
+            auto it = g_bg->done.find(hex);
+            if (it != g_bg->done.end()) {
+                if (!it->second.ok) {
+                    if (err_out) *err_out = it->second.err;
+                    return 0;
+                }
+                if (!it->second.bin.empty()) {
+                    fmt = it->second.fmt;
+                    if (it->second.on_disk) bin = std::move(it->second.bin);
+                    else bin = it->second.bin;
+                    has_mem = true;
+                }
+            }
+        }
+        if (has_mem) {
+            GLuint q = prog_load_binary(fmt, bin.data(), bin.size());
+            if (q) return q;
+        }
+    }
+    return prog_cache_load(key);
 }
 
 GLuint compile(GLenum type, const std::string& src0, const char* what, GLuint game_prog) {
@@ -3123,7 +3603,10 @@ bool inject_fog(std::string& f, const char* rel) {
         const std::string line = f.substr(a, e - a);
         // braces: the game's line may be the whole body of an if / else
         const std::string f_of = std::string("rk_air(") + (rel ? rel : "vPos") + ")";
-        const std::string put = "{ " + line + " d = rk_fog_apply(d, " + f_of + ", " + std::to_string(mode) + "); }";
+        const std::string fl_hit = rel && (mode == 0 || mode == 1)
+                                       ? " { vec3 rk_fl = rk_flash_obj(rk_fwp); d.xyz = d.xyz * (1.0 + rk_fl * 1.55) + rk_fl * (0.045 * d.w); }"
+                                       : "";
+        const std::string put = "{ " + line + fl_hit + " d = rk_fog_apply(d, " + f_of + ", " + std::to_string(mode) + "); }";
         f.replace(a, e - a, put);
         a += put.size() - 1;
         ++lines;
@@ -3169,7 +3652,7 @@ bool inject_surface(std::string& f) {
 
 // Starts the stand-in for game program `p` if it is a room program: compiled and linked into s.pending, finished by
 // finish_build once the link is done. Returns false (nothing pending, s.q stays 0) otherwise.
-bool build(GLuint p, Swap& s) {
+bool build(GLuint p, Swap& s, bool cache_only = false) {
     GLuint sh[8] = {};
     GLsizei n = 0;
     g.GetAttachedShaders(p, 8, &n, sh);
@@ -3371,6 +3854,7 @@ bool build(GLuint p, Swap& s) {
         if (gl_at != std::string::npos) {
             fg.insert(gl_at,
                       "d.xyz *= mix(0.28, 1.15, clamp(vBladeV, 0.0, 1.0)); d.w = 1.0;\n"
+                      "    light += rk_flash_obj(vWorldPos) * 0.85;\n"
                       "    if (uRock3.w > 0.5) d.xyz = uRock3.w > 1.5 ? vec3(0.22, 0.62, 0.18) : vec3(0.42);\n    ");
         }
         fg.insert(fg.find("out vec4 fragColor;"), "in float vBladeV;\nuniform vec4 uRock3;\n");
@@ -3741,6 +4225,7 @@ bool build(GLuint p, Swap& s) {
                        "        }\n"
                        "        if (rk_w.y > 0.0) rk_add += (light + 0.15) * (rk_water_play(rk_wp) * 0.9 * rk_w.y);\n"
                        "    }\n"
+                       "    rk_add += rk_flash_surf(rk_wp, normal, normalize(vFaceN), light + rk_add);\n"
                        "    light += rk_add;\n"
                        // the two views ignore the texture's alpha (the snow textures' is near 0: they went black)
                        "    d.xyz = uRock3.w > 1.5 ? rk_class_colour(rk_cls)\n"
@@ -3754,6 +4239,7 @@ bool build(GLuint p, Swap& s) {
         "    rk_shade_k = 0.0;\n"
         "#else\n"
         "    {\n"
+        "        rk_get_base();\n"
         "        vec3 rk_fn = normalize(vFaceN);\n"
         "        rk_relief(vPos, rk_fn, 1.0 - smoothstep(0.0, 0.01, vSnowW.x));\n"
         "#if RK_Q >= 2\n"   // (under a full snow floor the rock's shape normal would only be thrown away: not worked out)
@@ -3801,36 +4287,93 @@ bool build(GLuint p, Swap& s) {
 
     const std::string te_room = make_te(false);
     const std::vector<AttribSlot> att = prog_attribs(p);
+    uint8_t key_q[32] = {}, key_g[32] = {}, key_x[32] = {};
     const StageSrc st_q[4] = {{GL_VERTEX_SHADER, &v2}, {GL_TESS_CONTROL_SHADER, &tc},
                               {GL_TESS_EVALUATION_SHADER, &te_room}, {GL_FRAGMENT_SHADER, &f2}};
-    prog_cache_key(st_q, 4, &att, s.key_q);
-    GLuint q = prog_cache_load(s.key_q);
-    s.cached_q = q != 0;
-
-    GLuint qx = 0, qg = 0;
-    s.cached_x = s.cached_g = false;
-    s.nogs_grass = use_nogs;
-    memset(s.sh_q, 0, sizeof s.sh_q);
-    memset(s.sh_x, 0, sizeof s.sh_x);
-    memset(s.sh_g, 0, sizeof s.sh_g);
+    prog_cache_key(st_q, 4, &att, key_q);
     if (use_nogs) {
         const StageSrc st_g[4] = {{GL_VERTEX_SHADER, &v2_g}, {GL_TESS_CONTROL_SHADER, &tc_gather},
                                   {GL_TESS_EVALUATION_SHADER, &te_dummy}, {GL_FRAGMENT_SHADER, &fs_dummy}};
-        prog_cache_key(st_g, 4, &att, s.key_g);
-        qg = prog_cache_load(s.key_g);
-        s.cached_g = qg != 0;
+        prog_cache_key(st_g, 4, &att, key_g);
         const StageSrc st_x[2] = {{GL_VERTEX_SHADER, &vs_blade}, {GL_FRAGMENT_SHADER, &fg}};
-        prog_cache_key(st_x, 2, nullptr, s.key_x);
-        qx = prog_cache_load(s.key_x);
-        s.cached_x = qx != 0;
+        prog_cache_key(st_x, 2, nullptr, key_x);
     } else if (want_gs) {
         const StageSrc st_x[5] = {{GL_VERTEX_SHADER, &v2}, {GL_TESS_CONTROL_SHADER, &tc_g},
                                   {GL_TESS_EVALUATION_SHADER, &te_g}, {GL_GEOMETRY_SHADER, &gsrc},
                                   {GL_FRAGMENT_SHADER, &fg}};
-        prog_cache_key(st_x, 5, &att, s.key_x);
-        qx = prog_cache_load(s.key_x);
-        s.cached_x = qx != 0;
+        prog_cache_key(st_x, 5, &att, key_x);
     }
+    const bool has_q = prog_cache_exists(key_q);
+    const bool has_g = !use_nogs || prog_cache_exists(key_g);
+    const bool has_x = (!use_nogs && !want_gs) || prog_cache_exists(key_x);
+    const bool files_ready = has_q && has_g && has_x;
+    if (cache_only && !files_ready) return false;
+    GLuint q = files_ready ? prog_cache_load(key_q) : 0;
+    GLuint qg = (files_ready && use_nogs) ? prog_cache_load(key_g) : 0;
+    GLuint qx = (files_ready && (use_nogs || want_gs)) ? prog_cache_load(key_x) : 0;
+    const bool all_cached = q && (!use_nogs || (qg && qx)) && (!want_gs || qx);
+    if (cache_only && !all_cached) {
+        if (q) g.DeleteProgram(q);
+        if (qg) g.DeleteProgram(qg);
+        if (qx) g.DeleteProgram(qx);
+        return false;
+    }
+    if (!all_cached && !g_parallel && g_bg_ok && g_src_salt.empty()) {
+        if (q) g.DeleteProgram(q);
+        if (qg) g.DeleteProgram(qg);
+        if (qx) g.DeleteProgram(qx);
+        if (!has_q || !q)
+            bg_submit(key_q, {{GL_VERTEX_SHADER, v2, "vertex shader"},
+                              {GL_TESS_CONTROL_SHADER, tc, "tessellation control shader"},
+                              {GL_TESS_EVALUATION_SHADER, te_room, "tessellation evaluation shader"},
+                              {GL_FRAGMENT_SHADER, f2, "pixel shader"}}, &att, p, true);
+        if (use_nogs) {
+            if (!has_g || !qg)
+                bg_submit(key_g, {{GL_VERTEX_SHADER, v2_g, "grass gather vertex shader"},
+                                  {GL_TESS_CONTROL_SHADER, tc_gather, "grass gather control shader"},
+                                  {GL_TESS_EVALUATION_SHADER, te_dummy, "grass gather evaluation shader"},
+                                  {GL_FRAGMENT_SHADER, fs_dummy, "grass gather pixel shader"}}, &att, p, true);
+            if (!has_x || !qx)
+                bg_submit(key_x, {{GL_VERTEX_SHADER, vs_blade, "grass blade vertex shader"},
+                                  {GL_FRAGMENT_SHADER, fg, "grass pixel shader"}}, nullptr, p, true);
+        } else if (want_gs && (!has_x || !qx)) {
+            bg_submit(key_x, {{GL_VERTEX_SHADER, v2, "vertex shader"},
+                              {GL_TESS_CONTROL_SHADER, tc_g, "grass tessellation control shader"},
+                              {GL_TESS_EVALUATION_SHADER, te_g, "grass tessellation evaluation shader"},
+                              {GL_GEOMETRY_SHADER, gsrc, "grass geometry shader"},
+                              {GL_FRAGMENT_SHADER, fg, "grass pixel shader"}}, &att, p, true);
+        }
+        s.bg_wait = true;
+        s.bg_tess = true;
+        s.bg_nogs = use_nogs;
+        s.bg_surface = false;
+        s.bg_want_x = use_nogs || want_gs;
+        s.bg_want_g = use_nogs;
+        s.bg_tier = tier;
+        s.bg_gen = g_bg_gen;
+        memcpy(s.bg_key_q, key_q, 32);
+        memcpy(s.bg_key_g, key_g, 32);
+        memcpy(s.bg_key_x, key_x, 32);
+        s.bg_n_outs = outs.size();
+        s.bg_n_vs = vs.size();
+        s.bg_n_fs = fs.size();
+        s.bg_started = GetTickCount64();
+        return true;
+    }
+
+    memcpy(s.key_q, key_q, 32);
+    memcpy(s.key_g, key_g, 32);
+    memcpy(s.key_x, key_x, 32);
+    s.cached_q = q != 0;
+    s.cached_g = qg != 0;
+    s.cached_x = qx != 0;
+    s.p_tess = true;
+    s.p_nogs_grass = use_nogs;
+    s.p_surface = false;
+    s.p_tier = tier;
+    memset(s.sh_q, 0, sizeof s.sh_q);
+    memset(s.sh_x, 0, sizeof s.sh_x);
+    memset(s.sh_g, 0, sizeof s.sh_g);
 
     if (!q) {
         GLuint sv = compile(GL_VERTEX_SHADER, v2, "vertex shader", p);
@@ -3911,7 +4454,6 @@ bool build(GLuint p, Swap& s) {
     s.pending = q;
     s.pending_x = qx;
     s.pending_g = qg;
-    s.tier = tier;
     s.started = GetTickCount64();
     s.n_outs = outs.size();
     s.n_vs = vs.size();
@@ -3922,7 +4464,7 @@ bool build(GLuint p, Swap& s) {
 // Starts a cold-fog copy of game program `p` (any program that draws the world: Lara, creatures, items, effects, the
 // rooms' other programs): its own two stages, the fog put into the pixel shader. The vertex shader's main runs as it
 // is, then the point is taken back through the pre-inverted projection to where it lies from the eye (world axes).
-bool build_fog_copy(GLuint p, Swap& s) {
+bool build_fog_copy(GLuint p, Swap& s, bool cache_only = false) {
     GLuint sh[8] = {};
     GLsizei n = 0;
     g.GetAttachedShaders(p, 8, &n, sh);
@@ -3941,31 +4483,57 @@ bool build_fog_copy(GLuint p, Swap& s) {
     if (vm == std::string::npos || vs.find("void main(", vm + 1) != std::string::npos) return false;
     std::string f2 = fs;
     std::string v2 = vs;
+    bool is_surf = false;
     if (inject_fog(f2, "rk_fp")) {
-        f2.insert(f2.find("out vec4 fragColor;"), "in vec3 rk_fp;\n");
+        f2.insert(f2.find("out vec4 fragColor;"), "in vec3 rk_fp;\nin vec3 rk_fwp;\n");
         if (inject_uw(f2)) f2.insert(f2.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
         v2.replace(vm, strlen("void main("), "void rk_game_main(");
-        v2 += "\nuniform mat4 uWaterIP;\nuniform vec4 uScene3;\nout vec3 rk_fp;\n"
+        v2 += "\nuniform mat4 uWaterIP;\nuniform vec4 uScene3;\nout vec3 rk_fp;\nout vec3 rk_fwp;\n"
               "void main() {\n"
               "    rk_game_main();\n"
               "    mat4 rk_ip = uScene3.x > 0.5 ? uWaterIP : inverse(uProjMatrix);\n"
               "    vec4 rk_v = rk_ip * gl_Position;\n"
               "    rk_v.xyz /= rk_v.w;\n"
               "    rk_fp = rk_v.x * uViewMatrix[0].xyz + rk_v.y * uViewMatrix[1].xyz + rk_v.z * uViewMatrix[2].xyz;\n"
+              "    rk_fwp = rk_fp + vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);\n"
               "}\n";
     } else if (inject_surface(f2)) {
-        s.surface = true;
+        is_surf = true;
     } else {
         return false;   // neither the world nor the water's surface (the HUD, shadow maps, the sky...)
     }
-    s.tier = tier_now();
-    f2 = with_tier(f2, s.tier);
+    const int tier = tier_now();
+    f2 = with_tier(f2, tier);
     const std::vector<AttribSlot> att = prog_attribs(p);
+    uint8_t key_q[32] = {};
     const StageSrc st_q[2] = {{GL_VERTEX_SHADER, &v2}, {GL_FRAGMENT_SHADER, &f2}};
-    prog_cache_key(st_q, 2, &att, s.key_q);
-    GLuint q = prog_cache_load(s.key_q);
+    prog_cache_key(st_q, 2, &att, key_q);
+    const bool has_q = prog_cache_exists(key_q);
+    if (cache_only && !has_q) return false;
+    GLuint q = has_q ? prog_cache_load(key_q) : 0;
+    if (cache_only && !q) return false;
+    if (!q && !g_parallel && g_bg_ok && g_src_salt.empty()) {
+        bg_submit(key_q, {{GL_VERTEX_SHADER, v2, "vertex shader"},
+                          {GL_FRAGMENT_SHADER, f2, "pixel shader"}}, &att, p, false);
+        s.bg_wait = true;
+        s.bg_tess = false;
+        s.bg_nogs = false;
+        s.bg_surface = is_surf;
+        s.bg_want_x = false;
+        s.bg_want_g = false;
+        s.bg_tier = tier;
+        s.bg_gen = g_bg_gen;
+        memcpy(s.bg_key_q, key_q, 32);
+        s.bg_n_outs = 0;
+        s.bg_n_vs = vs.size();
+        s.bg_n_fs = fs.size();
+        s.bg_started = GetTickCount64();
+        return true;
+    }
+    memcpy(s.key_q, key_q, 32);
     s.cached_q = q != 0;
     s.cached_x = false;
+    s.cached_g = false;
     GLuint s_v = 0, s_f = 0;
     if (!q) {
         s_v = compile(GL_VERTEX_SHADER, v2, "vertex shader", p);
@@ -3981,12 +4549,13 @@ bool build_fog_copy(GLuint p, Swap& s) {
         if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(q, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
         g.LinkProgram(q);
     }
-    s.tess = false;
-    s.nogs_grass = false;
+    s.p_tess = false;
+    s.p_nogs_grass = false;
+    s.p_surface = is_surf;
+    s.p_tier = tier;
     s.pending = q;
     s.pending_x = 0;
     s.pending_g = 0;
-    s.cached_g = false;
     s.started = GetTickCount64();
     memset(s.sh_q, 0, sizeof s.sh_q);
     memset(s.sh_x, 0, sizeof s.sh_x);
@@ -4014,6 +4583,8 @@ void fog_locations(GLuint q, Prog& r) {
     r.water_ip = g.GetUniformLocation(q, "uWaterIP");
     r.scene3 = g.GetUniformLocation(q, "uScene3");
     r.grass_slot = g.GetUniformLocation(q, "uGrassSlot");
+    r.flash_p = g.GetUniformLocation(q, "uFlashP");
+    r.flash_d = g.GetUniformLocation(q, "uFlashD");
     r.q = q;
 }
 
@@ -4111,14 +4682,26 @@ bool finish_build(GLuint p, Swap& s) {
         return false;
     }
     if (!s.cached_q) prog_cache_save(s.key_q, q);
-    const bool grass_ok = s.nogs_grass ? (qx && linked_x && qg && linked_g) : (qx && linked_x);
+    const bool grass_ok = s.p_nogs_grass ? (qx && linked_x && qg && linked_g) : (qx && linked_x);
     if (grass_ok) {
         if (!s.cached_x) prog_cache_save(s.key_x, qx);
-        if (s.nogs_grass && !s.cached_g) prog_cache_save(s.key_g, qg);
+        if (s.p_nogs_grass && !s.cached_g) prog_cache_save(s.key_g, qg);
     } else {
         if (qx && linked_x) g.DeleteProgram(qx);
         if (qg && linked_g) g.DeleteProgram(qg);
     }
+    // Replace any previous tier's programs seamlessly (zero flash during mid-game quality changes)
+    if (s.m.q || s.x.q || s.g.q) {
+        if (g_cur == &s) g_cur = nullptr;
+        g.UseProgram(0);
+        if (s.m.q) g.DeleteProgram(s.m.q);
+        if (s.x.q) g.DeleteProgram(s.x.q);
+        if (s.g.q) g.DeleteProgram(s.g.q);
+    }
+    s.tess = s.p_tess;
+    s.surface = s.p_surface;
+    s.tier = s.p_tier;
+    s.nogs_grass = grass_ok && s.p_nogs_grass;
     const int nu = map_uniforms(p, q, s.m);
     if (grass_ok) {
         map_uniforms(p, qx, s.x);
@@ -4127,7 +4710,6 @@ bool finish_build(GLuint p, Swap& s) {
     } else {
         s.x = Prog{};
         s.g = Prog{};
-        s.nogs_grass = false;
     }
     if (s.tess)
         log("rock: program %u gets a rough-rock copy %u (%s; %d uniforms, %zu outputs; vertex shader %zu chars, pixel %zu; "
@@ -4165,6 +4747,9 @@ void copy_uniforms(GLuint p, Prog& s) {
         case GL_FLOAT_VEC4: g.GetUniformfv(p, u.lp, f); g.ProgramUniform4fv(s.q, u.lq, 1, f); break;
         case GL_FLOAT_MAT4: g.GetUniformfv(p, u.lp, f); g.ProgramUniformMatrix4fv(s.q, u.lq, 1, 0, f); break;
         case GL_INT:
+        case 0x8B5E /*GL_SAMPLER_2D*/:
+        case 0x8B60 /*GL_SAMPLER_CUBE*/:
+        case 0x8B62 /*GL_SAMPLER_2D_SHADOW*/:
         case GL_SAMPLER_3D:
         case GL_SAMPLER_2D_ARRAY:
         case GL_SAMPLER_2D_ARRAY_SHADOW: g.GetUniformiv(p, u.lp, iv); g.ProgramUniform1iv(s.q, u.lq, 1, iv); break;
@@ -5815,11 +6400,16 @@ int viewport_h();
 void set_view(Prog& s) {
     const Tier& t = kTier[tier_now()];
     const int h = viewport_h();
-    const float k = t.px * 2.0f / static_cast<float>(h > 64 ? h : 1080);
+    const float sc = g_dyn_tess < 1.0f ? 1.0f : (g_dyn_tess > 2.5f ? 2.5f : g_dyn_tess);
+    const float k = (t.px * sc) * 2.0f / static_cast<float>(h > 64 ? h : 1080);
     if (s.rock[2] < 0 || (k == s.view_k && s.params_gen == g_params_gen)) return;
     s.view_k = k;
-    const float tmax = t.max_level < g_set.tess_max ? t.max_level : g_set.tess_max;
-    const float r3[4] = {t.min_seg, k, tmax, static_cast<float>(g_view)};
+    float tmax = t.max_level < g_set.tess_max ? t.max_level : g_set.tess_max;
+    if (sc > 1.01f) {
+        tmax = floorf(tmax / sc);
+        if (tmax < 4.0f) tmax = 4.0f;
+    }
+    const float r3[4] = {t.min_seg * sc, k, tmax, static_cast<float>(g_view)};
     g.ProgramUniform4fv(s.q, s.rock[2], 1, r3);
 }
 
@@ -6363,9 +6953,11 @@ void water_post() {
     }
 }
 
+void eyes_post();
 void rock_post() {
     water_post();
     snow_post();
+    eyes_post();
 }
 
 // ------------------------------------------------------------------------------------------------ the water's waves
@@ -6634,6 +7226,9 @@ void wave_frame() {
     g_wave_o[3] = 1.0f;
 }
 
+float g_flash_p[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+float g_flash_d[4] = {0.0f, 0.0f, 1.0f, 4600.0f};
+
 void fog_tick() {
     const bool ring = game_polling(400) && game_poll_caller() == tr1::RVA_RING_POLL_RET;
     const Atmos* at = g_level.ok ? atmos_of(g_level.number) : nullptr;
@@ -6641,6 +7236,18 @@ void fog_tick() {
     if (on) memcpy(g_fog_rgb, at->rgb, sizeof g_fog_rgb);
     g_fog_on = on;
     if (on) air_tick();
+    FlashlightState fl{};
+    const bool fl_on = !ring && flashlight_state(&fl);
+    if (fl_on) {
+        g_flash_p[0] = fl.pos[0]; g_flash_p[1] = fl.pos[1]; g_flash_p[2] = fl.pos[2]; g_flash_p[3] = fl.power;
+        g_flash_d[0] = fl.dir[0]; g_flash_d[1] = fl.dir[1]; g_flash_d[2] = fl.dir[2]; g_flash_d[3] = fl.range;
+    } else if (!ring && fl.range < -0.5f) {
+        g_flash_p[0] = fl.pos[0]; g_flash_p[1] = fl.pos[1]; g_flash_p[2] = fl.pos[2]; g_flash_p[3] = 0.0f;
+        g_flash_d[3] = -1.0f;
+    } else {
+        g_flash_p[3] = 0.0f;
+        g_flash_d[3] = 0.0f;
+    }
 }
 
 // Every bind of a copy with the fog: its amounts, colour, how the air moves, and the volume.
@@ -6697,6 +7304,8 @@ void set_fog(Prog& s) {
     unit(5, kFogUnit); unit(6, kFogNoiseUnit); unit(13, kWaterUnit); unit(16, kFleshUnit); unit(21, 8);   // (kWaveUnit)
     unit(27, kFroxUnit); put(28, g_frox_o); put(29, g_frox_d);
     if (g_fog_air) unit(30, kFogAirUnit);
+    if (s.flash_p >= 0) g.ProgramUniform4fv(s.q, s.flash_p, 1, g_flash_p);
+    if (s.flash_d >= 0) g.ProgramUniform4fv(s.q, s.flash_d, 1, g_flash_d);
     if (s.fog[14] >= 0) {
         float rp[8][4];
         {
@@ -6896,27 +7505,64 @@ void tick() {
 bool g_ahead = false;
 unsigned long long g_fog_tick_frame = kNever, g_level_tick_frame = kNever;
 void samplers_tune();
+void drop_pending(Swap& s) {
+    for (int i = 0; i < 4; ++i) {
+        if (s.sh_q[i]) { if (s.pending && !s.cached_q) g.DetachShader(s.pending, s.sh_q[i]); g.DeleteShader(s.sh_q[i]); s.sh_q[i] = 0; }
+        if (s.sh_g[i]) { if (s.pending_g && !s.cached_g) g.DetachShader(s.pending_g, s.sh_g[i]); g.DeleteShader(s.sh_g[i]); s.sh_g[i] = 0; }
+    }
+    for (int i = 0; i < 5; ++i) {
+        if (s.sh_x[i]) { if (s.pending_x && !s.cached_x) g.DetachShader(s.pending_x, s.sh_x[i]); g.DeleteShader(s.sh_x[i]); s.sh_x[i] = 0; }
+    }
+    if (s.pending) { g.DeleteProgram(s.pending); s.pending = 0; }
+    if (s.pending_x) { g.DeleteProgram(s.pending_x); s.pending_x = 0; }
+    if (s.pending_g) { g.DeleteProgram(s.pending_g); s.pending_g = 0; }
+    s.bg_wait = false;
+}
 void drop_swap(Swap& s) {
     if (s.m.q) g.DeleteProgram(s.m.q);
     if (s.x.q) g.DeleteProgram(s.x.q);
     if (s.g.q) g.DeleteProgram(s.g.q);
-    for (int i = 0; i < 4; ++i) {
-        if (s.sh_q[i]) { if (s.pending && !s.cached_q) g.DetachShader(s.pending, s.sh_q[i]); g.DeleteShader(s.sh_q[i]); }
-        if (s.sh_g[i]) { if (s.pending_g && !s.cached_g) g.DetachShader(s.pending_g, s.sh_g[i]); g.DeleteShader(s.sh_g[i]); }
-    }
-    for (int i = 0; i < 5; ++i) {
-        if (s.sh_x[i]) { if (s.pending_x && !s.cached_x) g.DetachShader(s.pending_x, s.sh_x[i]); g.DeleteShader(s.sh_x[i]); }
-    }
-    if (s.pending) g.DeleteProgram(s.pending);
-    if (s.pending_x) g.DeleteProgram(s.pending_x);
-    if (s.pending_g) g.DeleteProgram(s.pending_g);
+    drop_pending(s);
 }
+struct Precompile {
+    bool active = false;
+    int total = 0, done = 0;
+    int rooms_total = 0, rooms_done = 0;
+    int other_total = 0, other_done = 0;
+    ULONGLONG t0 = 0;
+    ULONGLONG finished_at = 0;
+    int tier = -1;
+    GLuint tex = 0;
+    int tw = 0, th = 0;
+    int drawn_comp = -1, drawn_done = -1, drawn_total = -1;
+    ULONGLONG drawn_at = 0;
+    bool drawn_warm = false, drawn_finish = false;
+};
+Precompile g_pc;
+void warmup_program(GLuint prog, bool tess, bool bind_ssbo);
+
 void rebuild_all() {
-    g.UseProgram(0);   // (none of ours stays bound, so they go at once)
-    for (auto& kv : g_swaps) drop_swap(kv.second);
-    g_swaps.clear();
-    g_cur = nullptr;
-    g_ahead = false;   // all started again at once, finished one by one
+    ++g_bg_gen;
+    if (g_bg) g_bg->cur_gen.store(g_bg_gen, std::memory_order_release);
+    g_dyn_tess = 1.0f;
+    ++g_params_gen;
+    g_pc.active = false;
+    g_pc.finished_at = 0;
+    if (!g_parallel && g_bg_ok && g_src_salt.empty()) {
+        // Keep active copies drawing seamlessly while the new tier loads from cache or compiles in the background
+        for (auto& kv : g_swaps) {
+            Swap& s = kv.second;
+            drop_pending(s);
+            s.checked = false;
+            s.fog_tried = false;
+        }
+    } else {
+        g.UseProgram(0);   // (none of ours stays bound, so they go at once)
+        for (auto& kv : g_swaps) drop_swap(kv.second);
+        g_swaps.clear();
+        g_cur = nullptr;
+    }
+    g_ahead = false;
     g_fog_tick_frame = g_level_tick_frame = kNever;
     frox_reset();
     speck_reset();
@@ -6925,16 +7571,60 @@ void rebuild_all() {
 }
 
 // Room copies ahead of time.
+std::vector<GLuint> g_game_progs;
 void ahead_start() {
     g_ahead = true;
-    int n = 0, nf = 0, progs = 0;
-    std::vector<GLuint> game;   // the game's programs (first all of them: the copies made below are programs too)
-    for (GLuint p = 1; p < 4096; ++p)
-        if (g.IsProgram(p)) game.push_back(p);
-    for (GLuint p : game) {
+    int n = 0, nf = 0, q_rooms = 0, q_other = 0, progs = 0;
+    if (g_game_progs.empty()) {
+        for (GLuint p = 1; p < 4096; ++p)
+            if (g.IsProgram(p)) g_game_progs.push_back(p);
+    }
+    const bool use_bg_precompile = !g_parallel && g_bin_cache_ok && g_bg_ok && g_src_salt.empty();
+    const bool cache_only = !g_parallel && g_bin_cache_ok && !g_bg_ok && g_src_salt.empty();
+    // Pause background workers while inspecting game programs and compiling small helper shaders on the main thread
+    // so Intel's ICD compiler lock never stalls startup.
+    if (use_bg_precompile) {
+        bg_pause(true);
+        g_bg->cur_gen.store(g_bg_gen, std::memory_order_release);
+        g_bg->batch_done.store(0, std::memory_order_release);
+        g_bg->batch_total.store(0, std::memory_order_release);
+    }
+    const ULONGLONG t_start = GetTickCount64();
+    for (GLuint p : g_game_progs) {
+        if (!g.IsProgram(p)) continue;
         ++progs;
         Swap& s = g_swaps[p];
         if (s.checked) continue;
+        if (use_bg_precompile) {
+            s.checked = true;
+            if (build(p, s, false)) {
+                if (s.bg_wait) ++q_rooms;
+                else {
+                    if (finish_build(p, s) && s.tess) g.PatchParameteri(GL_PATCH_VERTICES, 3);
+                    ++n;
+                }
+            } else if (!s.fog_tried) {
+                s.fog_tried = true;
+                if (build_fog_copy(p, s, false)) {
+                    if (s.bg_wait) ++q_other;
+                    else { finish_build(p, s); ++nf; }
+                }
+            }
+            continue;
+        }
+        if (cache_only) {
+            if (build(p, s, true)) {
+                s.checked = true;
+                if (finish_build(p, s) && s.tess) g.PatchParameteri(GL_PATCH_VERTICES, 3);
+                ++n;
+            } else if (!s.fog_tried && build_fog_copy(p, s, true)) {
+                s.checked = true;
+                s.fog_tried = true;
+                finish_build(p, s);
+                ++nf;
+            }
+            continue;
+        }
         s.checked = true;
         if (build(p, s)) {
             ++n;
@@ -6943,12 +7633,140 @@ void ahead_start() {
             nf += build_fog_copy(p, s);
         }
     }
-    log("rock: %d programs; %d room copies and %d others started ahead", progs, n, nf);
-    frox_build();   // the air's volume, the specks, and the picture's finish
+    frox_build();   // the air's volume, the specks, the glowing animal eyes, and the picture's finish
     speck_build();
+    eye_build();
     post_build();
+    const unsigned long long ms_ahead = GetTickCount64() - t_start;
+    if (use_bg_precompile) {
+        if (q_rooms + q_other > 0) {
+            g_pc.active = true;
+            g_pc.total = q_rooms + q_other;
+            g_pc.done = 0;
+            g_pc.rooms_total = q_rooms;
+            g_pc.rooms_done = 0;
+            g_pc.other_total = q_other;
+            g_pc.other_done = 0;
+            g_pc.t0 = GetTickCount64();
+            g_pc.finished_at = 0;
+            g_pc.tier = tier_now();
+            g_pc.drawn_comp = -1;
+            g_pc.drawn_done = -1;
+            g_pc.drawn_total = -1;
+            g_pc.drawn_warm = false;
+            g_pc.drawn_finish = false;
+            log("rock: %d programs (%llu ms); %d room and %d other cached; precompiling %d (%d room, %d other) in background",
+                progs, ms_ahead, n, nf, g_pc.total, q_rooms, q_other);
+        } else {
+            g_pc.active = false;
+            g_pc.finished_at = 0;
+            log("rock: %d programs (%llu ms); %d room copies and %d others loaded from cache (ready)", progs, ms_ahead, n, nf);
+        }
+        bg_pause(false);
+    } else if (cache_only) {
+        log("rock: %d programs (%llu ms); %d room copies and %d others loaded from cache (uncached compile on demand)",
+            progs, ms_ahead, n, nf);
+    } else {
+        log("rock: %d programs (%llu ms); %d room copies and %d others started ahead", progs, ms_ahead, n, nf);
+    }
+}
+void bg_poll() {
+    if (!g_bg_ok || !g_bg) return;
+    // Phase 1 -> Phase 2 barrier: while background workers are actively compiling shaders in Intel's ICD, avoid
+    // calling glProgramBinary / warmup_program on the main thread (which blocks on Intel's global compiler lock and
+    // stalls the window). Once all background jobs finish (active_jobs == 0), Phase 2 loads & warms 1 program/frame
+    // at 1..120 ms each with zero lock contention and 100% responsive UI.
+    if (g_pc.active && g_bg->active_jobs.load(std::memory_order_acquire) > 0) return;
+    static unsigned long long s_last_load_frame = kNever;
+    const unsigned long long cur_frame = frame_id();
+    if (s_last_load_frame == cur_frame) return;
+    const unsigned cur_gen = g_bg->done_gen.load(std::memory_order_acquire);
+    if (!g_pc.active && cur_gen == g_bg->seen_gen) return;
+    LARGE_INTEGER fq, start_t, now_t;
+    QueryPerformanceFrequency(&fq);
+    QueryPerformanceCounter(&start_t);
+    bool all_checked = true;
+    auto pc_step = [&](bool is_room) {
+        if (!g_pc.active) return;
+        ++g_pc.done;
+        if (is_room) ++g_pc.rooms_done;
+        else ++g_pc.other_done;
+        if (g_pc.done >= g_pc.total) {
+            g_pc.active = false;
+            g_pc.finished_at = GetTickCount64();
+            log("rock: shader precompile complete (%d / %d in %.1f s)", g_pc.done, g_pc.total,
+                (g_pc.finished_at - g_pc.t0) / 1000.0);
+        }
+    };
+    for (auto& kv : g_swaps) {
+        Swap& s = kv.second;
+        if (!s.bg_wait) continue;
+        if (s.bg_gen != g_bg_gen) { s.bg_wait = false; continue; }
+        const int sq = bg_key_state(s.bg_key_q);
+        const int sg = s.bg_want_g ? bg_key_state(s.bg_key_g) : 1;
+        const int sx = s.bg_want_x ? bg_key_state(s.bg_key_x) : 1;
+        if (sq == 0 || sg == 0 || sx == 0) continue;
+        s.bg_wait = false;
+        const bool is_room = s.bg_tess;
+        if (sq < 0) {
+            std::string err;
+            (void)bg_take_program(s.bg_key_q, &err);
+            log("rock: program %u: background compile failed: %s", kv.first, err.empty() ? "unknown error" : err.c_str());
+            pc_step(is_room);
+            continue;
+        }
+        LARGE_INTEGER t0, t1;
+        QueryPerformanceCounter(&t0);
+        std::string err;
+        GLuint q = bg_take_program(s.bg_key_q, &err);
+        if (!q) {
+            log("rock: program %u: loading background binary failed%s%s", kv.first,
+                err.empty() ? "" : ": ", err.c_str());
+            pc_step(is_room);
+            continue;
+        }
+        GLuint qg = (s.bg_want_g && sg > 0) ? bg_take_program(s.bg_key_g) : 0;
+        GLuint qx = (s.bg_want_x && sx > 0) ? bg_take_program(s.bg_key_x) : 0;
+        s.pending = q;
+        s.pending_g = qg;
+        s.pending_x = qx;
+        s.cached_q = true;
+        s.cached_g = qg != 0;
+        s.cached_x = qx != 0;
+        s.p_tess = s.bg_tess;
+        s.p_nogs_grass = s.bg_nogs;
+        s.p_surface = s.bg_surface;
+        s.p_tier = s.bg_tier;
+        s.n_outs = s.bg_n_outs;
+        s.n_vs = s.bg_n_vs;
+        s.n_fs = s.bg_n_fs;
+        memset(s.sh_q, 0, sizeof s.sh_q);
+        memset(s.sh_x, 0, sizeof s.sh_x);
+        memset(s.sh_g, 0, sizeof s.sh_g);
+        if (finish_build(kv.first, s)) {
+            if (s.tess) g.PatchParameteri(GL_PATCH_VERTICES, 3);
+            // Warm up GPU pipeline ISA right now so the first real draw in-game never stalls on Intel Arc
+            warmup_program(s.m.q, s.tess, false);
+            if (s.g.q) warmup_program(s.g.q, true, true);
+            if (s.x.q) warmup_program(s.x.q, !s.nogs_grass, s.nogs_grass);
+        }
+        pc_step(is_room);
+        QueryPerformanceCounter(&t1);
+        const double load_ms = 1000.0 * (t1.QuadPart - t0.QuadPart) / fq.QuadPart;
+        const double wall_s = (GetTickCount64() - s.bg_started) / 1000.0;
+        log("rock: program %u: its %s copy ready from background (%.1f ms load+warm, %.1f s background)",
+            kv.first, s.tess ? "room" : "air / water", load_ms, wall_s);
+        QueryPerformanceCounter(&now_t);
+        s_last_load_frame = cur_frame;
+        if (g_pc.active || s.tess || 1000.0 * (now_t.QuadPart - start_t.QuadPart) / fq.QuadPart > 8.0) {
+            all_checked = false;
+            break;
+        }
+    }
+    if (all_checked) g_bg->seen_gen = cur_gen;
 }
 void ahead_finish(GLuint now_bound) {
+    bg_poll();
     static ULONGLONG last = 0;
     const ULONGLONG t = GetTickCount64();
     if (t - last < 100) return;
@@ -7007,7 +7825,7 @@ void RK_API hk_use_program(GLuint p) {
             const double ms = 1000.0 * (t1.QuadPart - t0.QuadPart) / fq.QuadPart;
             if (ms > 30.0) log("rock: program %u: starting its copy held the game %.0f ms", p, ms);
         }
-        if (!s.m.q && !s.pending && !s.fog_tried && g_fog_on) {   // not a room program: a cold-fog copy, if it draws the world
+        if ((!s.m.q || s.tier != tier_now()) && !s.pending && !s.bg_wait && !s.fog_tried && g_fog_on) {   // not a room program: a cold-fog copy, if it draws the world
             s.fog_tried = true;
             QueryPerformanceCounter(&t0);
             build_fog_copy(p, s);
@@ -7956,6 +8774,329 @@ void specks_pass() {
     ++g_stat_ice;
 }
 
+// ------------------------------------------------------------------------------------------------ glowing animal eyes
+// Living animal / beast enemies (wolves, bears, bats, lions, panthers, crocs, gorillas, rats, raptors, T-Rex, mutants)
+// get eerie glowing tapetum-lucidum eyes in dark caves that blaze brighter when Lara's chest flashlight sweeps across
+// them. Drawn in 1 depth-tested additive instanced billboard pass right before post_pass() so bloom catches them.
+constexpr int kMaxEyes = 64;
+struct EyeSample {
+    float p[4];   // xyz world pos, w billboard radius
+    float d[4];   // xyz head facing unit dir, w shimmer phase
+    float c[4];   // rgb eye colour, w base gain
+};
+std::mutex g_eyes_mx;
+EyeSample g_eyes_buf[kMaxEyes];
+int g_eyes_count = 0;
+int8_t g_eye_head[256] = {};   // -2 unknown, -1 none, >=0 head mesh index
+uint8_t* g_eyes_level = nullptr;
+
+struct EyeSpec { bool ok; float r, g, b; float sep, fwd, up, sz; };
+EyeSpec animal_eye_spec(int16_t obj) {
+    switch (obj) {
+    case 7:  return {true, 1.00f, 0.80f, 0.20f, 0.33f, 0.68f, 0.16f, 13.0f};   // wolf
+    case 8:  return {true, 1.00f, 0.54f, 0.14f, 0.29f, 0.70f, 0.18f, 16.0f};   // bear
+    case 9:  return {true, 1.00f, 0.16f, 0.10f, 0.28f, 0.58f, 0.08f, 10.0f};   // bat
+    case 10:
+    case 11: return {true, 0.70f, 1.00f, 0.18f, 0.35f, 0.52f, 0.26f, 14.0f};   // crocodile
+    case 12:
+    case 13:
+    case 14: return {true, 1.00f, 0.86f, 0.24f, 0.33f, 0.70f, 0.17f, 15.0f};   // lion / lioness / panther
+    case 15: return {true, 1.00f, 0.44f, 0.14f, 0.28f, 0.66f, 0.18f, 15.0f};   // gorilla
+    case 16:
+    case 17: return {true, 1.00f, 0.20f, 0.10f, 0.30f, 0.60f, 0.14f,  9.0f};   // rat
+    case 18: return {true, 1.00f, 0.66f, 0.12f, 0.35f, 0.54f, 0.24f, 28.0f};   // T-Rex
+    case 19: return {true, 0.80f, 1.00f, 0.18f, 0.34f, 0.60f, 0.20f, 16.0f};   // raptor
+    case 20:
+    case 21:
+    case 22:
+    case 23:
+    case 24:
+    case 25: return {true, 1.00f, 0.28f, 0.12f, 0.30f, 0.66f, 0.16f, 15.0f};   // Atlantean beasts / mummy / centaur
+    default: return {false, 0, 0, 0, 0, 0, 0, 0};
+    }
+}
+
+int eye_head_mesh(int16_t obj) {
+    if (obj < 0 || obj >= 256) return 0;
+    if (g_eye_head[obj] != -2) return g_eye_head[obj] >= 0 ? g_eye_head[obj] : 0;
+    int head = 0;
+    const uint8_t* o = g_base + tr1::RVA_OBJECTS + static_cast<size_t>(obj) * tr1::OBJECT_STRIDE;
+    const int n = *reinterpret_cast<const int16_t*>(o + tr1::OBJECT_NMESHES);
+    const int32_t* bones = *reinterpret_cast<const int32_t* const*>(g_base + tr1::RVA_BONES_PTR);
+    if (n >= 2 && n <= 32 && bones) {
+        const int32_t* b = bones + *reinterpret_cast<const int32_t*>(o + tr1::OBJECT_BONE_INDEX);
+        for (int i = 1; i < n; ++i) {
+            const uint32_t f = static_cast<uint32_t>(b[(i - 1) * 4]);
+            if (f & 0x1C) head = i;
+        }
+    }
+    g_eye_head[obj] = static_cast<int8_t>(head);
+    return head;
+}
+
+int eyes_collect(EyeSample tmp[kMaxEyes]) {
+    __try {
+        uint8_t* lara = tr1::lara_item();
+        if (lara != g_eyes_level) {
+            g_eyes_level = lara;
+            memset(g_eye_head, -2, sizeof g_eye_head);
+        }
+        if (!lara) return 0;
+        uint8_t* items = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_ITEMS_PTR);
+        if (!items) return 0;
+        using GetSpheresFn = int(__fastcall*)(uint8_t*, int32_t(*)[4], int);
+        auto get_spheres = reinterpret_cast<GetSpheresFn>(g_base + tr1::RVA_GET_SPHERES);
+        int cnt = 0;
+        int16_t idx = *reinterpret_cast<const int16_t*>(g_base + tr1::RVA_NEXT_ITEM_ACTIVE);
+        for (int guard = 0; idx >= 0 && guard < 512 && cnt + 2 <= kMaxEyes; ++guard) {
+            uint8_t* it = items + static_cast<size_t>(idx) * tr1::ITEM_STRIDE;
+            const int16_t next_idx = *reinterpret_cast<const int16_t*>(it + tr1::ITEM_NEXT_ACTIVE);
+            const int16_t obj = *reinterpret_cast<const int16_t*>(it + tr1::ITEM_OBJECT);
+            const int16_t hp = *reinterpret_cast<const int16_t*>(it + tr1::ITEM_HITPOINTS);
+            const uint16_t flags = *reinterpret_cast<const uint16_t*>(it + tr1::ITEM_FLAGS);
+            const EyeSpec sp = animal_eye_spec(obj);
+            if (sp.ok && hp > 0 && (flags & tr1::ITEM_STATUS_MASK) != tr1::ITEM_STATUS_MASK) {
+                const int hm = eye_head_mesh(obj);
+                int32_t sph[32][4] = {};
+                const int ns = get_spheres(it, sph, 1);
+                if (ns > hm && sph[hm][3] > 8 && sph[hm][3] < 2000) {
+                    const float hx = static_cast<float>(sph[hm][0]);
+                    const float hy = static_cast<float>(sph[hm][1]);
+                    const float hz = static_cast<float>(sph[hm][2]);
+                    const float hr = static_cast<float>(sph[hm][3]);
+                    const float yaw = static_cast<float>(*reinterpret_cast<const int16_t*>(it + tr1::ITEM_ROT_Y)) *
+                                      (6.2831853f / 65536.0f);
+                    float fx = sinf(yaw), fy = 0.0f, fz = cosf(yaw);
+                    if (hm > 0 && ns > 0) {
+                        const float dx = hx - static_cast<float>(sph[0][0]);
+                        const float dz = hz - static_cast<float>(sph[0][2]);
+                        const float dl = hypotf(dx, dz);
+                        if (dl > 16.0f) {
+                            const float bx = dx / dl, bz = dz / dl;
+                            if (bx * fx + bz * fz > 0.25f) {
+                                fx = fx * 0.65f + bx * 0.35f;
+                                fz = fz * 0.65f + bz * 0.35f;
+                                const float fl = hypotf(fx, fz);
+                                if (fl > 1e-4f) { fx /= fl; fz /= fl; }
+                            }
+                        }
+                    }
+                    const float rx = fz, rz = -fx;
+                    const float fwd_off = sp.fwd * hr + 16.0f;
+                    const float sep_off = sp.sep * hr;
+                    const float up_off = sp.up * hr;
+                    const float phase = static_cast<float>(idx) * 1.73f;
+                    for (int side = -1; side <= 1; side += 2) {
+                        EyeSample& e = tmp[cnt++];
+                        e.p[0] = hx + fx * fwd_off + rx * (sep_off * static_cast<float>(side));
+                        e.p[1] = hy - up_off;
+                        e.p[2] = hz + fz * fwd_off + rz * (sep_off * static_cast<float>(side));
+                        e.p[3] = sp.sz;
+                        e.d[0] = fx; e.d[1] = fy; e.d[2] = fz; e.d[3] = phase;
+                        e.c[0] = sp.r; e.c[1] = sp.g; e.c[2] = sp.b; e.c[3] = 1.0f;
+                    }
+                }
+            }
+            idx = next_idx;
+        }
+        return cnt;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
+void eyes_post() {
+    if (!rock_mod.on || !g_base) return;
+    EyeSample tmp[kMaxEyes];
+    const int cnt = eyes_collect(tmp);
+    std::lock_guard<std::mutex> lk(g_eyes_mx);
+    g_eyes_count = cnt;
+    if (cnt > 0) memcpy(g_eyes_buf, tmp, static_cast<size_t>(cnt) * sizeof(EyeSample));
+}
+
+const char* const kEyeVs = R"GLSL(#version 400 core
+uniform vec4 uViewMatrix[4];
+uniform mat4 uProjMatrix;
+uniform vec4 uEyeP[64];
+uniform vec4 uEyeD[64];
+uniform vec4 uEyeC[64];
+uniform vec4 uEyeT;      // x seconds
+uniform vec4 uFogO;
+uniform vec4 uFogN;
+uniform sampler3D uFogVol;
+uniform vec4 uFlashP;
+uniform vec4 uFlashD;
+out vec2 vUV;
+out vec3 vPos;
+out vec3 vCol;
+out float vCore;
+void main() {
+    int id = gl_InstanceID;
+    vec4 ep = uEyeP[id];
+    vec4 ed = uEyeD[id];
+    vec4 ec = uEyeC[id];
+    vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
+    vec3 rel = ep.xyz - cam;
+    float dist = length(rel);
+    vec3 to_cam = -rel / max(dist, 1.0);
+    float facing = smoothstep(-0.15, 0.35, dot(ed.xyz, to_cam));
+    if (facing <= 0.001 || dist < 30.0 || dist > 11000.0) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        vUV = vec2(0.0); vPos = vec3(0.0); vCol = vec3(0.0); vCore = 0.0;
+        return;
+    }
+    // Darkness at the animal's position from the room ambient volume (bright in dark caves, subtle in bright rooms)
+    float amb = 0.35;
+    if (uFogO.w > 0.5) {
+        vec3 tv = vec3((ep.x - uFogO.x) / (1024.0 * uFogN.x), ((ep.y - uFogO.y) / 128.0 + 0.5) / uFogN.y,
+                       (ep.z - uFogO.z) / (1024.0 * uFogN.z));
+        amb = textureLod(uFogVol, tv, 0.0).g;
+    }
+    float dark_k = mix(1.90, 0.32, smoothstep(0.18, 0.82, amb));
+    // Tapetum lucidum eyeshine: flashes brightly when Lara's chest flashlight beam hits the eyes
+    float shine = 0.0;
+    if (uFlashP.w > 0.001) {
+        vec3 fp = ep.xyz - uFlashP.xyz;
+        float fd = length(fp);
+        if (fd > 40.0 && fd < 5600.0) {
+            float ca = dot(fp / fd, uFlashD.xyz);
+            shine = smoothstep(0.70, 0.94, ca) * (1.0 - smoothstep(2600.0, 5600.0, fd)) * uFlashP.w;
+        }
+    }
+    float shimmer = 0.92 + 0.08 * sin(uEyeT.x * 3.1 + ed.w);
+    float gain = (dark_k + shine * 2.8) * facing * shimmer * (1.0 - smoothstep(7000.0, 11000.0, dist));
+    vec2 c = vec2((gl_VertexID & 1) * 2 - 1, (gl_VertexID >> 1) * 2 - 1);
+    float rad = max(ep.w, dist * 0.0046);
+    vec3 P = ep.xyz + to_cam * 18.0 + (uViewMatrix[0].xyz * c.x + uViewMatrix[1].xyz * c.y) * rad;
+    vec3 p = P - cam;
+    vUV = c;
+    vPos = p;
+    vCol = ec.rgb * gain;
+    vCore = 0.75 + shine * 1.1;
+    gl_Position = uProjMatrix * vec4(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p), dot(uViewMatrix[2].xyz, p), 1.0);
+}
+)GLSL";
+const char* const kEyeFs = R"GLSL(#version 400 core
+in vec2 vUV;
+in vec3 vPos;
+in vec3 vCol;
+in float vCore;
+out vec4 fragColor;
+)GLSL";
+const char* const kEyeFsMain = R"GLSL(
+void main() {
+    float r2 = dot(vUV, vUV);
+    if (r2 > 1.0) discard;
+    float core = exp(-r2 * 16.0) * vCore;
+    float iris = exp(-r2 * 4.4) * 0.95;
+    float halo = exp(-r2 * 1.6) * 0.24 * (1.0 - r2);
+    vec3 col = vCol * (iris + halo) + mix(vCol, vec3(1.0, 0.98, 0.92), 0.65) * core;
+    float trans = rk_air(vPos).a;
+    fragColor = vec4(col * mix(0.28, 1.0, trans), 0.0);
+}
+)GLSL";
+
+struct EyePass {
+    bool tried = false, ok = false;
+    GLuint prog = 0, vao = 0;
+    Prog sp;
+    GLint u_view = -1, u_proj = -1, u_p = -1, u_d = -1, u_c = -1, u_t = -1;
+    unsigned long long done = kNever;
+};
+EyePass g_ep;
+
+bool eye_build() {
+    EyePass& e = g_ep;
+    if (e.tried) return e.ok;
+    e.tried = true;
+    if (!g.GenVertexArrays || !g.BindVertexArray || !g.DrawArraysInstanced) return false;
+    const std::string vs_src = kEyeVs;
+    const std::string fs_src = std::string(kEyeFs) + kFroxUse + kEyeFsMain;
+    uint8_t key[32];
+    const StageSrc st_p[2] = {{GL_VERTEX_SHADER, &vs_src}, {GL_FRAGMENT_SHADER, &fs_src}};
+    prog_cache_key(st_p, 2, nullptr, key);
+    e.prog = prog_cache_load(key);
+    if (!e.prog) {
+        GLuint vs = compile(GL_VERTEX_SHADER, vs_src, "animal eyes vertex shader", 0);
+        GLuint fs = vs ? compile(GL_FRAGMENT_SHADER, fs_src, "animal eyes pixel shader", 0) : 0;
+        if (!fs) { if (vs) g.DeleteShader(vs); return false; }
+        GLuint q = g.CreateProgram();
+        g.AttachShader(q, vs);
+        g.AttachShader(q, fs);
+        if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(q, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
+        g.LinkProgram(q);
+        GLint ok = 0;
+        g.GetProgramiv(q, GL_LINK_STATUS, &ok);
+        g.DetachShader(q, vs); g.DeleteShader(vs);
+        g.DetachShader(q, fs); g.DeleteShader(fs);
+        if (!ok) { g.DeleteProgram(q); return false; }
+        prog_cache_save(key, q);
+        e.prog = q;
+    }
+    fog_locations(e.prog, e.sp);
+    e.u_view = g.GetUniformLocation(e.prog, "uViewMatrix");
+    e.u_proj = g.GetUniformLocation(e.prog, "uProjMatrix");
+    e.u_p = g.GetUniformLocation(e.prog, "uEyeP");
+    e.u_d = g.GetUniformLocation(e.prog, "uEyeD");
+    e.u_c = g.GetUniformLocation(e.prog, "uEyeC");
+    e.u_t = g.GetUniformLocation(e.prog, "uEyeT");
+    if (!e.vao) g.GenVertexArrays(1, &e.vao);
+    e.ok = true;
+    return true;
+}
+
+void eyes_pass() {
+    EyePass& e = g_ep;
+    const unsigned long long frame = frame_id();
+    if (e.done == frame) return;
+    e.done = frame;
+    if (g_cam_frame != frame) return;
+    EyeSample local[kMaxEyes];
+    int count = 0;
+    {
+        std::lock_guard<std::mutex> lk(g_eyes_mx);
+        count = g_eyes_count;
+        if (count > 0) memcpy(local, g_eyes_buf, static_cast<size_t>(count) * sizeof(EyeSample));
+    }
+    if (count <= 0 || !eye_build()) return;
+    float p_arr[kMaxEyes * 4], d_arr[kMaxEyes * 4], c_arr[kMaxEyes * 4];
+    for (int i = 0; i < count; ++i) {
+        memcpy(p_arr + i * 4, local[i].p, 16);
+        memcpy(d_arr + i * 4, local[i].d, 16);
+        memcpy(c_arr + i * 4, local[i].c, 16);
+    }
+    GLint vao = 0, prog = 0;
+    g.GetIntegerv(GL_VERTEX_ARRAY_BINDING_, &vao);
+    g.GetIntegerv(0x8B8D /*GL_CURRENT_PROGRAM*/, &prog);
+    const GLboolean depth_test = g.IsEnabled(0x0B71 /*GL_DEPTH_TEST*/);
+    const GlState& t = st();
+    const bool blend = t.blend, cull = t.cull, depth_write = t.depth_write;
+    const GLenum src = t.src, dst = t.dst;
+    if (!depth_test) g.Enable(0x0B71 /*GL_DEPTH_TEST*/);
+    st_enable(GL_BLEND, true);
+    st_blend_func(1, 1);   // GL_ONE, GL_ONE
+    st_depth_mask(false);
+    if (cull) st_enable(GL_CULL_FACE, false);
+    g.BindVertexArray(e.vao);
+    g.UseProgram(e.prog);
+    set_fog(e.sp);
+    if (e.u_view >= 0) g.ProgramUniform4fv(e.prog, e.u_view, 4, g_fx.view);
+    if (e.u_proj >= 0) g.ProgramUniformMatrix4fv(e.prog, e.u_proj, 1, 0, g_cam_proj);
+    if (e.u_p >= 0) g.ProgramUniform4fv(e.prog, e.u_p, count, p_arr);
+    if (e.u_d >= 0) g.ProgramUniform4fv(e.prog, e.u_d, count, d_arr);
+    if (e.u_c >= 0) g.ProgramUniform4fv(e.prog, e.u_c, count, c_arr);
+    const float tm[4] = {static_cast<float>(fmod(g_air.t, 10000.0)), 0.0f, 0.0f, 0.0f};
+    if (e.u_t >= 0) g.ProgramUniform4fv(e.prog, e.u_t, 1, tm);
+    g.DrawArraysInstanced(0x0005 /*GL_TRIANGLE_STRIP*/, 0, 4, count);
+    g.BindVertexArray(static_cast<GLuint>(vao));
+    g.UseProgram(static_cast<GLuint>(prog));
+    if (cull) st_enable(GL_CULL_FACE, true);
+    st_depth_mask(depth_write);
+    st_blend_func(src, dst);
+    if (!blend) st_enable(GL_BLEND, false);
+    if (!depth_test) g.Disable(0x0B71 /*GL_DEPTH_TEST*/);
+}
+
 // ------------------------------------------------------------------------------------------------ the picture's finish
 // kPostVs ... kPostFinal, once a frame in a level: just before the first blended draw of a program of the game's own
 // after the world (that is the HUD: the world's own blended effects are our air copies), or at the end of the frame.
@@ -7968,7 +9109,7 @@ constexpr GLenum GL_DEPTH_TEST_ = 0x0B71, GL_STENCIL_TEST_ = 0x0B90, GL_CURRENT_
                  GL_FRAMEBUFFER_SRGB_ = 0x8DB9;
 struct Post {
     bool tried = false, ok = false;
-    GLuint p_ao = 0, p_blur = 0, p_bright = 0, p_down = 0, p_up = 0, p_fix = 0, p_aa = 0, p_final = 0, p_hud = 0, vao = 0;
+    GLuint p_ao = 0, p_blur = 0, p_bright = 0, p_down = 0, p_up = 0, p_fix = 0, p_aa = 0, p_final = 0, p_hud = 0, p_ui = 0, vao = 0;
     SceneCopy frame;                     // the picture as the world left it
     GLuint ao[2] = {}, ao_fb[2] = {};    // half size: the occlusion, then smoothed
     GLuint bl[5] = {}, bl_fb[5] = {};    // the bloom's chain: 1/2, 1/4 ...
@@ -7982,13 +9123,13 @@ struct Post {
     GLint br_col = -1, br_bloom = -1, dn_src = -1, dn_res = -1, up_src = -1, up_res = -1;
     GLint fx_col = -1, fx_dep = -1, fx_ip = -1, fx_res = -1, aa_col = -1, aa_res = -1, aa_aa = -1;
     GLint fi_col = -1, fi_ao = -1, fi_bloom = -1, fi_post = -1, fi_post2 = -1, fi_ts = -1, fi_th = -1, fi_res = -1;
-    GLint hu_tex = -1, hu_res = -1;
+    GLint hu_tex = -1, hu_res = -1, ui_tex = -1;
 };
 Post g_pp;
 
 void post_reset() {
     Post& p = g_pp;
-    for (GLuint* q : {&p.p_ao, &p.p_blur, &p.p_bright, &p.p_down, &p.p_up, &p.p_fix, &p.p_aa, &p.p_final, &p.p_hud})
+    for (GLuint* q : {&p.p_ao, &p.p_blur, &p.p_bright, &p.p_down, &p.p_up, &p.p_fix, &p.p_aa, &p.p_final, &p.p_hud, &p.p_ui})
         if (*q) { g.DeleteProgram(*q); *q = 0; }
     p.tried = p.ok = false;
 }
@@ -8046,7 +9187,8 @@ bool post_build() {
     p.p_aa = program(kPostAa, "the anti-aliasing");
     p.p_final = program(kPostFinal, "the finish");
     p.p_hud = program(kPostHud, "the frame-rate readout");
-    if (!p.p_ao || !p.p_blur || !p.p_bright || !p.p_down || !p.p_up || !p.p_fix || !p.p_aa || !p.p_final || !p.p_hud)
+    p.p_ui = program(kPostUi, "the loading overlay");
+    if (!p.p_ao || !p.p_blur || !p.p_bright || !p.p_down || !p.p_up || !p.p_fix || !p.p_aa || !p.p_final || !p.p_hud || !p.p_ui)
         return false;
     auto loc = [](GLuint q, const char* n) { return g.GetUniformLocation(q, n); };
     p.ao_dep = loc(p.p_ao, "uDep"); p.ao_p = loc(p.p_ao, "uP"); p.ao_ip = loc(p.p_ao, "uIP");
@@ -8063,6 +9205,7 @@ bool post_build() {
     p.fi_post = loc(p.p_final, "uPost"); p.fi_post2 = loc(p.p_final, "uPost2"); p.fi_ts = loc(p.p_final, "uTintS");
     p.fi_th = loc(p.p_final, "uTintH"); p.fi_res = loc(p.p_final, "uRes");
     p.hu_tex = loc(p.p_hud, "uTex"); p.hu_res = loc(p.p_hud, "uRes");
+    p.ui_tex = loc(p.p_ui, "uTex");
     if (!p.vao) g.GenVertexArrays(1, &p.vao);
     p.ok = true;
     log("rock: the picture's finish is ready (anti-aliasing, occlusion, bloom, sharpening, grading, vignette, grain)");
@@ -8339,8 +9482,14 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
         if (g_cur) {
             g_pp.world = frame;
         } else if (g_pp.world == frame && st().blend) {
-            specks_pass();
-            if (!(g_cut & 1024) && g_pp.done != frame) post_pass();
+            // Do not trigger post-processing mid-frame while a blended world program is still compiling
+            auto it = g_swaps.find(g_game_prog);
+            const bool world_pending = it != g_swaps.end() && (it->second.bg_wait || it->second.pending != 0);
+            if (!world_pending) {
+                specks_pass();
+                eyes_pass();
+                if (!(g_cut & 1024) && g_pp.done != frame) post_pass();
+            }
         }
     }
     if (g_cur && g_fog_on && g_cur->m.fog[27] >= 0) froxel_pass(g_cur->m);   // (once a frame, before the first)
@@ -8354,6 +9503,7 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
     if (g_cur) fog_blend(g_cur->m);
     if (g_cur && g_cur->surface && g_fog_on && mode == GL_TRIANGLES) {
         specks_pass();
+        eyes_pass();
         gp_mark(GP_WATER);
         surface_draw(g_cur->m, count, type, idx);
         gp_done();
@@ -8398,6 +9548,7 @@ struct Timer {
     // auto quality's window
     double win_ms = 0, win_gpu = 0;
     int win_frames = 0, win_gpu_n = 0;
+    int slow_wins = 0;
     LARGE_INTEGER last = {};
     ULONGLONG changed = 0;   // when the tier last changed
 };
@@ -8436,10 +9587,11 @@ void auto_quality(double frame_ms, double gpu_ms) {
     Timer& t = g_tm;
     const bool in_level = game_in_level() && g_fog_on;   // (in a level, not in the inventory ring)
     bool pending = false;
-    for (const auto& kv : g_swaps) pending = pending || kv.second.pending;
+    for (const auto& kv : g_swaps) pending = pending || kv.second.pending || kv.second.bg_wait;
     if (!in_level || frame_ms > 250.0 || pending || !rock_mod.on) {   // loading, menus, a hitch, copies being made
         t.win_ms = t.win_gpu = 0;
         t.win_frames = t.win_gpu_n = 0;
+        t.slow_wins = 0;
         return;
     }
     t.win_ms += frame_ms;
@@ -8454,8 +9606,35 @@ void auto_quality(double frame_ms, double gpu_ms) {
     t.win_ms = t.win_gpu = 0;
     t.win_frames = t.win_gpu_n = 0;
     const int tier = tier_now();
-    const bool slow = gpu >= 0 ? gpu > 22.0 : fps < 40.0;
-    if (g_quality != 0 || tier == Q_LOWEST || !slow || GetTickCount64() - t.changed < 8000) return;
+    const bool slow = gpu >= 0 ? gpu > 20.5 : fps < 42.0;
+    const bool fast = gpu >= 0 ? gpu < 13.5 : fps > 56.0;
+    if (g_quality != 0) return;
+    if (!g_parallel) {
+        // On sync-compile drivers (e.g. Intel Arc), scale tessellation dynamically via uniforms instead of rebuilding
+        // shaders mid-game (avoids first-draw ISA compile stalls and visual pop, and recovers detail when load drops).
+        if (slow) {
+            if (g_dyn_tess < 2.49f) {
+                const float next = g_dyn_tess * 1.25f > 2.5f ? 2.5f : g_dyn_tess * 1.25f;
+                log("rock: quality auto: %.0f fps, card %.1f ms: dynamic tessellation scale %.2f -> %.2f (no recompile)",
+                    fps, gpu, g_dyn_tess, next);
+                g_dyn_tess = next;
+                ++g_params_gen;
+                t.changed = GetTickCount64();
+            }
+        } else if (fast && g_dyn_tess > 1.01f && GetTickCount64() - t.changed >= 6000) {
+            const float next = g_dyn_tess * 0.8f < 1.05f ? 1.0f : g_dyn_tess * 0.8f;
+            log("rock: quality auto: %.0f fps, card %.1f ms: dynamic tessellation scale %.2f -> %.2f",
+                fps, gpu, g_dyn_tess, next);
+            g_dyn_tess = next;
+            ++g_params_gen;
+            t.changed = GetTickCount64();
+        }
+        return;
+    }
+    if (!slow) { t.slow_wins = 0; return; }
+    if (++t.slow_wins < 2) return;   // require 2 consecutive slow 4 s windows (8 s sustained) before stepping down
+    t.slow_wins = 0;
+    if (tier == Q_LOWEST || GetTickCount64() - t.changed < 8000) return;
     log("rock: quality auto: %.0f frames a second, the card %.1f ms a frame: from %s to %s", fps, gpu, kTier[tier].name,
         kTier[tier - 1].name);
     g_auto_tier = tier - 1;
@@ -8526,7 +9705,7 @@ void prof_frame(double ms, double gpu) {
     char line[700];
     int pending = 0, copies = 0;
     for (const auto& kv : g_swaps) {
-        pending += kv.second.pending != 0;
+        pending += (kv.second.pending != 0 || kv.second.bg_wait) ? 1 : 0;
         copies += kv.second.m.q != 0;
     }
     int at = sprintf_s(line, "rock: profile %s, cuts %d, copies %d (%d compiling): %.1f frames a second (%u over 25 ms, "
@@ -8746,9 +9925,348 @@ void hud_draw(HDC dc) {
     if (depth_test) g.Enable(GL_DEPTH_TEST_);
 }
 
+// Issue a tiny 1-triangle / 1-patch off-screen draw so drivers that compile final GPU ISA lazily on first draw
+// (e.g. Intel Arc Xe-LPG) finish pipeline compilation during pre-compile instead of stalling mid-gameplay.
+void warmup_program(GLuint prog, bool tess, bool bind_ssbo) {
+    if (!prog || !g_ssr_ok || !g.GenVertexArrays || !g.DrawArraysInstanced || !g.Viewport) return;
+    struct WarmTarget { bool tried = false, ok = false; GLuint fbo = 0, col = 0, dep = 0, vao = 0; };
+    static WarmTarget w;
+    GLint drawfb = 0, vao = 0, prev_prog = 0, vp[4] = {};
+    g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &drawfb);
+    g.GetIntegerv(GL_VERTEX_ARRAY_BINDING_, &vao);
+    g.GetIntegerv(GL_CURRENT_PROGRAM_, &prev_prog);
+    g.GetIntegerv(GL_VIEWPORT_, vp);
+    if (!w.tried) {
+        w.tried = true;
+        GLint active = 0, bound = 0, unpack = 0;
+        g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+        g.GetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
+        if (unpack) g.BindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        g.ActiveTexture(GL_TEXTURE0 + kPostUnit);
+        g.GetIntegerv(GL_TEXTURE_BINDING_2D_, &bound);
+        g.GenTextures(1, &w.col);
+        g.BindTexture(GL_TEXTURE_2D, w.col);
+        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(GL_NEAREST));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(GL_NEAREST));
+        g.GenTextures(1, &w.dep);
+        g.BindTexture(GL_TEXTURE_2D, w.dep);
+        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(GL_DEPTH_COMPONENT24_), 4, 4, 0, GL_DEPTH_COMPONENT_,
+                     GL_UNSIGNED_INT, nullptr);
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(GL_NEAREST));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(GL_NEAREST));
+        g.BindTexture(GL_TEXTURE_2D, static_cast<GLuint>(bound));
+        if (unpack) g.BindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(unpack));
+        g.ActiveTexture(static_cast<GLenum>(active));
+        g.GenFramebuffers(1, &w.fbo);
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, w.fbo);
+        g.FramebufferTexture2D(GL_DRAW_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_, GL_TEXTURE_2D, w.col, 0);
+        g.FramebufferTexture2D(GL_DRAW_FRAMEBUFFER_, GL_DEPTH_ATTACHMENT_, GL_TEXTURE_2D, w.dep, 0);
+        g.DrawBuffer(GL_COLOR_ATTACHMENT0_);
+        w.ok = g.CheckFramebufferStatus(GL_DRAW_FRAMEBUFFER_) == GL_FRAMEBUFFER_COMPLETE_;
+        g.GenVertexArrays(1, &w.vao);
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
+        while (g.GetError()) {}
+    }
+    if (!w.ok || !w.vao) return;
+    const GLboolean depth_test = g.IsEnabled(GL_DEPTH_TEST_), stencil = g.IsEnabled(GL_STENCIL_TEST_),
+                    scissor = g.IsEnabled(GL_SCISSOR_TEST_), srgb = g.IsEnabled(GL_FRAMEBUFFER_SRGB_),
+                    rast_disc = g.IsEnabled(GL_RASTERIZER_DISCARD_);
+    const GlState& t = st();
+    const bool blend = t.blend, cull = t.cull, depth_write = t.depth_write;
+    if (depth_test) g.Disable(GL_DEPTH_TEST_);
+    if (stencil) g.Disable(GL_STENCIL_TEST_);
+    if (scissor) g.Disable(GL_SCISSOR_TEST_);
+    if (srgb) g.Disable(GL_FRAMEBUFFER_SRGB_);
+    if (blend) st_enable(GL_BLEND, false);
+    if (cull) st_enable(GL_CULL_FACE, false);
+    if (depth_write) st_depth_mask(false);
+    const bool want_discard = bind_ssbo && tess;
+    if (want_discard && !rast_disc) g.Enable(GL_RASTERIZER_DISCARD_);
+    else if (!want_discard && rast_disc) g.Disable(GL_RASTERIZER_DISCARD_);
+    if (bind_ssbo && grass_gpu_build()) {
+        g.BindBufferBase(GL_SHADER_STORAGE_BUFFER_, 6, g_grass_gpu.ctrl_buf);
+        g.BindBufferBase(GL_SHADER_STORAGE_BUFFER_, 7, g_grass_gpu.blade_buf);
+    }
+    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, w.fbo);
+    g.Viewport(0, 0, 4, 4);
+    g.BindVertexArray(w.vao);
+    if (tess) g.PatchParameteri(GL_PATCH_VERTICES, 3);
+    g.UseProgram(prog);
+    g.DrawArraysInstanced(tess ? GL_PATCHES : GL_TRIANGLES, 0, 3, 1);
+    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
+    g.Viewport(vp[0], vp[1], vp[2], vp[3]);
+    g.BindVertexArray(static_cast<GLuint>(vao));
+    g.UseProgram(static_cast<GLuint>(prev_prog));
+    if (want_discard && !rast_disc) g.Disable(GL_RASTERIZER_DISCARD_);
+    else if (!want_discard && rast_disc) g.Enable(GL_RASTERIZER_DISCARD_);
+    if (depth_write) st_depth_mask(true);
+    if (cull) st_enable(GL_CULL_FACE, true);
+    if (blend) st_enable(GL_BLEND, true);
+    if (srgb) g.Enable(GL_FRAMEBUFFER_SRGB_);
+    if (scissor) g.Enable(GL_SCISSOR_TEST_);
+    if (stencil) g.Enable(GL_STENCIL_TEST_);
+    if (depth_test) g.Enable(GL_DEPTH_TEST_);
+    while (g.GetError()) {}
+}
+
+// Render the shader pre-compilation progress card (title, progress bar, count, ETA) into g_pc.tex via GDI.
+void precompile_paint(int win_w, bool warming, bool finished, int comp_done, int comp_total) {
+    Precompile& pc = g_pc;
+    int w = win_w * 44 / 100;
+    if (w < 480) w = 480;
+    if (w > 680) w = 680;
+    const int ht = 114;
+    HDC dc = CreateCompatibleDC(nullptr);
+    if (!dc) return;
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -ht;   // top-down
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP bm = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!bm || !bits) {
+        if (bm) DeleteObject(bm);
+        DeleteDC(dc);
+        return;
+    }
+    HGDIOBJ ob = SelectObject(dc, bm);
+    const COLORREF bg_col = RGB(16, 19, 25);
+    const COLORREF accent = finished ? RGB(92, 206, 132) : (warming ? RGB(92, 184, 238) : RGB(224, 174, 68));
+    const COLORREF accent_hi = finished ? RGB(144, 232, 174) : (warming ? RGB(148, 214, 252) : RGB(248, 210, 118));
+    const COLORREF border_col = finished ? RGB(88, 192, 124) : (warming ? RGB(86, 168, 220) : RGB(196, 152, 68));
+    const COLORREF trough_bg = RGB(32, 38, 50);
+    const COLORREF trough_bd = RGB(66, 76, 94);
+    HBRUSH br_bg = CreateSolidBrush(bg_col);
+    HBRUSH br_bd = CreateSolidBrush(border_col);
+    HBRUSH br_acc = CreateSolidBrush(accent);
+    HBRUSH br_hi = CreateSolidBrush(accent_hi);
+    HBRUSH br_tr = CreateSolidBrush(trough_bg);
+    HBRUSH br_tbd = CreateSolidBrush(trough_bd);
+    RECT full = {0, 0, w, ht};
+    FillRect(dc, &full, br_bg);
+    FrameRect(dc, &full, br_bd);
+    RECT top_bar = {1, 1, w - 1, 3};
+    FillRect(dc, &top_bar, br_acc);
+
+    const int pad = 18;
+    const int tot = pc.total > 0 ? pc.total : 1;
+    const int dn = finished ? tot : (pc.done < tot ? pc.done : tot);
+    const int ctot = comp_total > 0 ? comp_total : 1;
+    const int cdn = comp_done > ctot ? ctot : (comp_done < 0 ? 0 : comp_done);
+    double frac = 1.0;
+    if (!finished) {
+        if (!warming) frac = 0.85 * (static_cast<double>(cdn) / static_cast<double>(ctot));
+        else frac = 0.85 + 0.15 * (static_cast<double>(dn) / static_cast<double>(tot));
+    }
+    const int pct = finished ? 100 : (static_cast<int>(frac * 100.0) > 99 ? 99 : static_cast<int>(frac * 100.0));
+
+    // Progress bar trough + fill
+    const int bx0 = pad, bx1 = w - pad, by0 = 42, by1 = 58;
+    RECT bar_rc = {bx0, by0, bx1, by1};
+    FillRect(dc, &bar_rc, br_tr);
+    FrameRect(dc, &bar_rc, br_tbd);
+    const int fill_w = static_cast<int>(static_cast<double>(bx1 - bx0 - 2) * frac + 0.5);
+    if (fill_w > 0) {
+        RECT fl = {bx0 + 1, by0 + 1, bx0 + 1 + fill_w, by1 - 1};
+        FillRect(dc, &fl, br_acc);
+        RECT fl_hi = {bx0 + 1, by0 + 1, bx0 + 1 + fill_w, by0 + 4};
+        FillRect(dc, &fl_hi, br_hi);
+    }
+
+    HFONT f_title = CreateFontW(-17, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                                CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
+    HFONT f_body = CreateFontW(-13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                               CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
+    HFONT f_hint = CreateFontW(-11, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                               CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
+    SetBkMode(dc, TRANSPARENT);
+    const char* tier_name = (pc.tier >= 0 && pc.tier < Q_TIERS) ? kTier[pc.tier].name : kTier[tier_now()].name;
+
+    // Row 1: Title + Percentage
+    HGDIOBJ of = SelectObject(dc, f_title);
+    wchar_t title[128];
+    if (finished) swprintf_s(title, L"TRR Shader Optimization Complete  -  %hs", tier_name);
+    else if (warming) swprintf_s(title, L"TRR Warming Up GPU Shaders  -  %hs", tier_name);
+    else swprintf_s(title, L"TRR Compiling Shaders  -  %hs", tier_name);
+    SetTextColor(dc, RGB(242, 245, 250));
+    RECT r_title = {pad, 13, w - pad - 72, 36};
+    DrawTextW(dc, title, -1, &r_title, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+
+    wchar_t pct_s[16];
+    swprintf_s(pct_s, L"%d%%", pct);
+    SetTextColor(dc, accent_hi);
+    RECT r_pct = {w - pad - 76, 12, w - pad, 36};
+    DrawTextW(dc, pct_s, -1, &r_pct, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+
+    // Row 3: Count breakdown + Live ETA
+    SelectObject(dc, f_body);
+    wchar_t left_s[128];
+    if (finished) {
+        swprintf_s(left_s, L"Ready: %d / %d  (Rooms %d, Environment %d)", tot, tot, pc.rooms_total, pc.other_total);
+    } else if (warming) {
+        swprintf_s(left_s, L"GPU Pipeline Warmup: %d / %d  (Rooms %d/%d, Env %d/%d)", dn, tot,
+                   pc.rooms_done, pc.rooms_total, pc.other_done, pc.other_total);
+    } else {
+        swprintf_s(left_s, L"Compiling: %d / %d  (Rooms %d, Environment %d)", cdn, ctot,
+                   pc.rooms_total, pc.other_total);
+    }
+    SetTextColor(dc, RGB(214, 220, 232));
+    RECT r_left = {pad, 65, w - pad - 180, 86};
+    DrawTextW(dc, left_s, -1, &r_left, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+
+    wchar_t eta_s[64];
+    const ULONGLONG now = GetTickCount64();
+    const double elapsed_s = pc.t0 && now > pc.t0 ? static_cast<double>(now - pc.t0) / 1000.0 : 0.0;
+    if (finished) {
+        const double total_s = pc.t0 && pc.finished_at > pc.t0 ? static_cast<double>(pc.finished_at - pc.t0) / 1000.0 : elapsed_s;
+        swprintf_s(eta_s, L"Finished in %.1fs", total_s);
+        SetTextColor(dc, accent_hi);
+    } else if (warming) {
+        const int r_rem = pc.rooms_total > pc.rooms_done ? pc.rooms_total - pc.rooms_done : 0;
+        const int rem_s = static_cast<int>(ceil(r_rem * 0.14 + (tot - dn) * 0.02));
+        if (rem_s <= 1) swprintf_s(eta_s, L"ETA: almost done...");
+        else swprintf_s(eta_s, L"ETA: ~%ds", rem_s);
+        SetTextColor(dc, accent_hi);
+    } else if (cdn <= 0 || elapsed_s < 0.3) {
+        swprintf_s(eta_s, L"ETA: calculating...");
+        SetTextColor(dc, RGB(228, 210, 160));
+    } else {
+        const double warm_est = pc.rooms_total * 0.14 + 0.5;
+        const int rem_s = static_cast<int>(ceil((elapsed_s / static_cast<double>(cdn)) * static_cast<double>(ctot - cdn) + warm_est));
+        if (rem_s <= 1) swprintf_s(eta_s, L"ETA: almost done...");
+        else if (rem_s >= 60) swprintf_s(eta_s, L"ETA: ~%dm %ds", rem_s / 60, rem_s % 60);
+        else swprintf_s(eta_s, L"ETA: ~%ds", rem_s);
+        SetTextColor(dc, RGB(242, 212, 134));
+    }
+    RECT r_eta = {w - pad - 185, 65, w - pad, 86};
+    DrawTextW(dc, eta_s, -1, &r_eta, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+
+    // Row 4: Sub-note
+    SelectObject(dc, f_hint);
+    SetTextColor(dc, RGB(144, 156, 176));
+    RECT r_hint = {pad, 90, w - pad, 108};
+    const wchar_t* hint = finished
+        ? L"All shaders cached to disk. Gameplay will now run smoothly without stutters."
+        : L"Generated once per graphics quality preset and cached to disk for stutter-free play.";
+    DrawTextW(dc, hint, -1, &r_hint, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+
+    GdiFlush();
+    // Set explicit alpha for GDI 32-bit BGRA pixels (GDI leaves alpha byte 0).
+    uint8_t* px = static_cast<uint8_t*>(bits);
+    for (int y = 0; y < ht; ++y) {
+        for (int x = 0; x < w; ++x) {
+            uint8_t* p = px + (static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)) * 4;
+            const bool edge = (x == 0 || x == w - 1 || y <= 2 || y == ht - 1);
+            const bool is_bg = (p[0] == 25 && p[1] == 19 && p[2] == 16);
+            p[3] = (edge || !is_bg) ? 255 : 226;
+        }
+    }
+    with_texture(kPostUnit, GL_TEXTURE_2D, pc.tex, [&] {
+        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), w, ht, 0, GL_RGBA, GL_UNSIGNED_BYTE, bits);
+    });
+    pc.tw = w;
+    pc.th = ht;
+    pc.drawn_comp = comp_done;
+    pc.drawn_done = pc.done;
+    pc.drawn_total = pc.total;
+    pc.drawn_warm = warming;
+    pc.drawn_finish = finished;
+    pc.drawn_at = now;
+
+    SelectObject(dc, of);
+    SelectObject(dc, ob);
+    DeleteObject(f_title);
+    DeleteObject(f_body);
+    DeleteObject(f_hint);
+    DeleteObject(br_bg);
+    DeleteObject(br_bd);
+    DeleteObject(br_acc);
+    DeleteObject(br_hi);
+    DeleteObject(br_tr);
+    DeleteObject(br_tbd);
+    DeleteObject(bm);
+    DeleteDC(dc);
+}
+
+void precompile_draw(HDC dc) {
+    Precompile& pc = g_pc;
+    const ULONGLONG now = GetTickCount64();
+    const bool finished = !pc.active && pc.finished_at != 0 && (now - pc.finished_at < 1800);
+    if (!pc.active && !finished) return;
+    if (!post_build()) return;
+    RECT rc = {};
+    const HWND wnd = WindowFromDC(dc);
+    if (!wnd || !GetClientRect(wnd, &rc) || rc.right <= 0 || rc.bottom <= 0) return;
+    const int W = rc.right, H = rc.bottom;
+    const int comp_done = g_bg ? g_bg->batch_done.load(std::memory_order_acquire) : 0;
+    const int comp_total = g_bg ? g_bg->batch_total.load(std::memory_order_acquire) : 0;
+    const bool warming = pc.active && (!g_bg || g_bg->active_jobs.load(std::memory_order_acquire) <= 0);
+    const bool need_paint = !pc.tex || pc.tw <= 0 || comp_done != pc.drawn_comp || pc.done != pc.drawn_done ||
+                            pc.total != pc.drawn_total || warming != pc.drawn_warm || finished != pc.drawn_finish ||
+                            (pc.active && now - pc.drawn_at >= 250);
+    if (need_paint) precompile_paint(W, warming, finished, comp_done, comp_total);
+    if (!pc.tex || pc.tw <= 0) return;
+    const Post& p = g_pp;
+    GLint drawfb = 0, vao = 0, active = 0, prog = 0, vp[4] = {};
+    g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &drawfb);
+    g.GetIntegerv(GL_VERTEX_ARRAY_BINDING_, &vao);
+    g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    g.GetIntegerv(GL_CURRENT_PROGRAM_, &prog);
+    g.GetIntegerv(GL_VIEWPORT_, vp);
+    const GLboolean depth_test = g.IsEnabled(GL_DEPTH_TEST_), stencil = g.IsEnabled(GL_STENCIL_TEST_),
+                    scissor = g.IsEnabled(GL_SCISSOR_TEST_), srgb = g.IsEnabled(GL_FRAMEBUFFER_SRGB_);
+    const GlState& t = st();
+    const bool blend = t.blend, cull = t.cull, depth_write = t.depth_write;
+    const GLenum src = t.src, dst = t.dst;
+    constexpr GLenum GL_ONE_MINUS_SRC_ALPHA_ = 0x0303;
+    if (depth_test) g.Disable(GL_DEPTH_TEST_);
+    if (stencil) g.Disable(GL_STENCIL_TEST_);
+    if (scissor) g.Disable(GL_SCISSOR_TEST_);
+    if (srgb) g.Disable(GL_FRAMEBUFFER_SRGB_);
+    if (cull) st_enable(GL_CULL_FACE, false);
+    if (depth_write) st_depth_mask(false);
+    if (!blend) st_enable(GL_BLEND, true);
+    st_blend_func(GL_ONE_, GL_ONE_MINUS_SRC_ALPHA_);
+    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, 0);
+    const int x0 = (W - pc.tw) / 2;
+    const int y0 = H / 16 > 20 ? H / 16 : 20;
+    g.Viewport(x0, y0, pc.tw, pc.th);
+    g.BindVertexArray(p.vao);
+    g.ActiveTexture(GL_TEXTURE0 + kPostUnit);
+    g.BindTexture(GL_TEXTURE_2D, pc.tex);
+    g.UseProgram(p.p_ui);
+    const GLint u = kPostUnit;
+    g.ProgramUniform1iv(p.p_ui, p.ui_tex, 1, &u);
+    g.DrawArraysInstanced(GL_TRIANGLES, 0, 3, 1);
+    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
+    g.Viewport(vp[0], vp[1], vp[2], vp[3]);
+    g.ActiveTexture(static_cast<GLenum>(active));
+    g.BindVertexArray(static_cast<GLuint>(vao));
+    g.UseProgram(static_cast<GLuint>(prog));
+    st_blend_func(src, dst);
+    if (!blend) st_enable(GL_BLEND, false);
+    if (depth_write) st_depth_mask(true);
+    if (cull) st_enable(GL_CULL_FACE, true);
+    if (srgb) g.Enable(GL_FRAMEBUFFER_SRGB_);
+    if (scissor) g.Enable(GL_SCISSOR_TEST_);
+    if (stencil) g.Enable(GL_STENCIL_TEST_);
+    if (depth_test) g.Enable(GL_DEPTH_TEST_);
+}
+
 BOOL WINAPI hk_swap_buffers(HDC dc) {
     g_fr.hooked = true;
     const bool gl = g_gl_ready;
+    if (gl && rock_mod.on) {
+        if (g_rebuild.exchange(false)) {
+            rebuild_all();
+            ahead_start();
+        }
+        if (g_ahead) bg_poll();
+    }
     if (g_tracing) {
         g_tracing = false;
         log("rock: trace: the frame ends (SwapBuffers), %d draws", g_trace_lines);
@@ -8760,9 +10278,11 @@ BOOL WINAPI hk_swap_buffers(HDC dc) {
     }
     if (gl && g_fog_on && g_pp.world == frame_id()) {
         specks_pass();
+        eyes_pass();
         if (!(g_cut & 1024) && g_pp.done != frame_id()) post_pass();   // (no HUD this frame)
     }
     if (gl) hud_draw(dc);
+    if (gl) precompile_draw(dc);
     if (gl && g_shot_want != g_shot_done) {
         g_shot_done = g_shot_want;
         debug_shot(dc);

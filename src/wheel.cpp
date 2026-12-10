@@ -78,7 +78,7 @@ const KindDef kKinds[K_COUNT] = {
     {L"uzis", L"Uzis", L"Uzis", tr1::HOTKEY_UZIS, tr1::O_UZI_OPTION, 3},
     {L"small_medi", L"Small Medipack", L"Small Medi", tr1::HOTKEY_SMALL_MEDI, tr1::O_MEDI_OPTION, 0},
     {L"large_medi", L"Large Medipack", L"Large Medi", tr1::HOTKEY_LARGE_MEDI, tr1::O_BIGMEDI_OPTION, 0},
-    {L"flare", L"Flare", L"Flare", -1, 0, 0},
+    {L"flare", L"Flashlight", L"Flashlight", -1, 0, 0},
 };
 
 enum Button { B_FAST_SWAP, B_CROSSHAIR, B_COUNT };

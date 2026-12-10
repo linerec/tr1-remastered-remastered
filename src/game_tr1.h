@@ -228,7 +228,7 @@ constexpr uint32_t OBJECT_SKIN_MAP    = 0x88;       // int32*
 // world axes. GetLaraJointAbsPosition 0x55160 reads them (the gun flash uses joint 10 = right hand, 13 = left hand).
 constexpr uint32_t ITEM_JOINT_MATRICES = 0x820;
 constexpr uint32_t JOINT_STRIDE        = 0x30;
-constexpr int      JOINT_HAND_R = 10, JOINT_HAND_L = 13;
+constexpr int      JOINT_TORSO = 7, JOINT_HAND_R = 10, JOINT_HAND_L = 13;
 // Lara's mesh pointers (D): LARA_INFO + 0x68, int16* [15]; the guns swap the hand meshes (shotgun draw 0x28160 puts
 // object 2's hands in, holstering puts object 0's bare hands back). meshes: int16** at 0x420A68, an object's first
 // mesh is meshes[OBJECT.mesh_index (int16 at +0x02)].
