@@ -4239,9 +4239,9 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
         "    rk_shade_k = 0.0;\n"
         "#else\n"
         "    {\n"
-        "        rk_get_base();\n"
         "        vec3 rk_fn = normalize(vFaceN);\n"
         "        rk_relief(vPos, rk_fn, 1.0 - smoothstep(0.0, 0.01, vSnowW.x));\n"
+        "        rk_get_base();\n"
         "#if RK_Q >= 2\n"   // (under a full snow floor the rock's shape normal would only be thrown away: not worked out)
         "        vec3 rk_n = vSnowW.x > 0.999 && vSnowW.y < 1.5 ? rk_fn\n"
         "                  : rk_pixel_normal(vUndisp, normalize(vAvgN), vRock.z, rk_fn, rk_cam);\n"
