@@ -30,7 +30,10 @@ World panels (G, W). The owner has played most of it in Caves on a 4070 Super an
 surface in view froze and smeared the picture (reported on Nexus from City of Vilcabamba); the fix is also on
 `trr-dev`.
 
-**On `trr-dev` after 2.5.1-beta, not released yet** (2026-12-11, `release/CHANGELOG.txt` "Next version"): the chest
+**2.6.0-beta** (2026-12-11, 69ff606; on Nexus, with the extended Lara's Home from `trr_home` as the optional folder
+`LarasHome`, `package.ps1 -LarasHome`) adds the **map markers** (keyholes, puzzle slots, levers and locked doors once
+seen; open item 14), a flashlight that no longer lights Lara's back, light shafts that fade at the shadow map's edge,
+and everything that was on `trr-dev` after 2.5.1-beta: the chest
 **Flashlight** replaces the Flare (`src/flare.cpp`, still `flare_mod` and `[flare]`; the light starts off, F), the
 shaders compile in the background behind a warm-up overlay, **NPCs, dialogue and quests** from `.quest` files
 (`docs/QUESTS.md`; tried in game with the Lara's Home extension's quest at its mountain gate), Lara's Home ends into
@@ -438,6 +441,21 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   (10 Dec 5:33PM) with the update steps and the Graphics-off fallback. The game's mod page path is
   `tombraidertrilogyremastered`, not `tombraideriiiiremastered`. Unlike the last uploads, the virus scan was still
   running several minutes after this one.
+- 2026-12-11: `TRR-2.6.0-beta.zip` (from 69ff606 on `trr-dev` and `main`; tomb1.dll SHA-256 0FF56B92...003A, zip
+  73508656...60B6, 98.1 MB with the extended Lara's Home in `LarasHome\1`) was uploaded with "Update existing file" on
+  the 2.5.1-beta main file (not archived), "Update mod version" ticked (2.6.0-beta), a 5-line changelog, the file
+  description with branch, commit and hash. The zip is far over the Chrome extension's 10 MB file_upload limit, and a
+  page on nexusmods.com cannot fetch from a local server (Chrome blocks it). What worked: split the zip into 9 MB
+  parts, file_upload each part into a file input added to the page, join them in the page into one File (SHA-256
+  checked in the page against the local zip), arm the row's Update (patched input click) and set the File on that
+  input with a DataTransfer plus input/change events. Description: an author's note at the top (stabilizing next,
+  report bugs at once with trr.log, Lara's Home ideas welcome, an apology to GOG players: Steam build 25209630 only,
+  GOG to be bought and tested, no promise), Lara's Home and Map markers highlights, the Flashlight in place of the
+  Flare (highlight, Features, Weapon Wheel text), install step 4 and its uninstall, "no game files" in About the DLL,
+  commit and hash, three 2.6.0-beta lines, two known issues (long first start after a new version, Lara's Home a
+  work in progress). Short description rewritten (350 of 350). Gallery: four pictures placed first (the coast, the
+  town square, townsfolk talking, the map markers) and the two Flare pictures hidden (Hidden images, not deleted).
+  The gallery's drag needs a pause after pointerdown (400 ms) and about 1.5 s between drags.
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
   (owenkdev, 03 Dec 10:46PM) asks for the exact ledge-grab moves (open item 10).
 - What was learned about the quarantine: Nexus publishes no list of blocked file types. Its help page names
