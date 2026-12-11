@@ -31,7 +31,7 @@ surface in view froze and smeared the picture (reported on Nexus from City of Vi
 `trr-dev`.
 
 **On `trr-dev` after 2.5.1-beta, not released yet** (2026-12-11, `release/CHANGELOG.txt` "Next version"): the chest
-**Flashlight** replaces the Flare (`src/flare.cpp`, still `flare_mod` and `[flare]`; on by default, F), the
+**Flashlight** replaces the Flare (`src/flare.cpp`, still `flare_mod` and `[flare]`; the light starts off, F), the
 shaders compile in the background behind a warm-up overlay, **NPCs, dialogue and quests** from `.quest` files
 (`docs/QUESTS.md`; tried in game with the Lara's Home extension's quest at its mountain gate), Lara's Home ends into
 Caves (`home_exit_patch` in `proxy.cpp`) and the **room bounds guard** (`room_bounds_guard`, bug B0004: two rooms

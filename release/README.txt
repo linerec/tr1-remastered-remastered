@@ -2,10 +2,14 @@ TRR  v@VERSION@  -  Tomb Raider Remastered Remastered
 A fan-made gameplay mod for Tomb Raider I-III Remastered (Steam). Changes Tomb Raider I only; II and III
 are not touched.
 
-An in-game menu with 18 gameplay mods you switch on and off while playing: a weapon wheel (with give-all
-buttons and fast weapon swap), modern over-the-shoulder aiming with a crosshair, face-forward strafing, auto ledge grab and climb, dash, double / infinite jump, headshots,
-hit feedback, God Mode, Fly Mode and more. No game files are included or overwritten: you rename the game's
-own tomb1.dll so it can be put back at any time.
+Features you switch on and off in the game (Customize, Home): a weapon wheel, a map and minimap that mark the
+keyholes, levers and locked doors Lara has found, modern over-the-shoulder aiming with a crosshair, face-forward
+strafing, auto ledge grab and climb, dash, a chest flashlight, headshots, hit feedback, modern graphics, NPCs and
+dialogue, and cheats such as God Mode and Fly Mode. And an extended Lara's Home (optional, folder LarasHome): the
+grounds, a town, a church, the coast and the mountains around the house, with people to talk to.
+TRR itself overwrites no game file: you rename the game's own tomb1.dll so it can be put back at any time. The
+extended Lara's Home replaces Lara's Home's level files and the sound file of Tomb Raider I; Steam's "Verify
+integrity of game files" puts the originals back.
 
 
 REQUIREMENTS
@@ -23,6 +27,10 @@ INSTALL (three steps, by hand)
    the game from tomb1_orig.dll.
 3. Copy tomb1.dll and trr.ini from this archive into that same folder 1. Start Tomb Raider I and choose
    Classic or TRR on the title screen.
+4. (Optional) The extended Lara's Home: open this archive's folder LarasHome, copy the folder 1 in it onto the
+   game folder (the one that holds the folder 1, tomb123.exe and the folders 2 and 3), and let Windows replace
+   the files. It puts the level into 1\DATA (GYM.*), the sounds into 1\SFX (MAIN.SFX), pictures into 1\TEX,
+   models into 1\ITEM and the dialogue into 1\trr_quests. Then choose Lara's Home on the title screen.
 
 If you copied TRR's tomb1.dll over the game's before renaming, the game's own file is gone: in Steam,
 right-click the game > Properties > Installed Files > Verify integrity, then start again from step 2.
@@ -36,6 +44,9 @@ UNINSTALL
 Delete 1\tomb1.dll (TRR's) and rename 1\tomb1_orig.dll back to tomb1.dll. Steam's "Verify integrity of game
 files" does the same. Delete trr.ini and trr.log if you like.
 Saves stay compatible: TRR does not change the save format.
+The extended Lara's Home: Steam's "Verify integrity of game files" (right-click the game > Properties >
+Installed Files) brings back the game's own Lara's Home and sounds. The pictures, models and dialogue it added
+(the files of LarasHome\1\TEX, ITEM and trr_quests) are not used by anything else; delete them if you like.
 
 
 AFTER A GAME UPDATE
@@ -62,9 +73,17 @@ ReShade also uses Home by default. If both open, change one of them: in trr.ini,
 NPCS, DIALOGUE AND QUESTS
 TRR plays story scenes written in plain text: characters who stand in a level and talk to Lara, places that start a
 talk when she walks in, and paths that stay closed until she has done what the story asks. They come from .quest
-files in the folder 1\trr_quests (TRR itself brings none; level mods that use it bring their own). Near a
+files in the folder 1\trr_quests (the extended Lara's Home brings one; level mods can bring their own). Near a
 character, "Talk to ..." shows at the bottom: Action or E talks. In a talk, Action, E, Enter or Space shows the
 whole line and then the next one; Esc skips the rest. Writing your own: QUESTS.md in this archive.
+
+LARA'S HOME (extended; folder LarasHome, optional)
+Lara's Home opens up outside the house: the grounds, the estate's countryside with its lanes, fields and woods,
+a village church with a bell tower, a golden coast with a beach and the sound of the sea, a mountain track up
+to a gate in the snow, and, through a door in the sunken garden's wall, a town with some forty townsfolk from
+Tomb Raider II and III. Winston has things to say about where Lara is going, and the house has a few new doors.
+The way out past the mountain gate leads on to Caves. Built and tested with the Remastered graphics; it is a
+work in progress, and ideas for it are welcome (see the mod page). It needs TRR for the people and the talks.
 
 CHEATS (F11)
 A panel of its own. Switches act at once, are never saved and are all off whenever the game starts. Also Give
@@ -85,14 +104,18 @@ TRR FEATURES (in Customize; default state in brackets)
 - Map [on]: press M for a map of the places Lara has seen. Nothing is on it until she has been there: as she
   goes, the floor a few blocks around her is filled in, as far as she can see (walls and high steps block her
   view). Seen from above, north up: walls as bright lines, drops as dark lines, water blue, holes in the floor
-  dark, floors higher than her lighter, other storeys faded, and an arrow where she stands and faces. No items,
-  enemies, switches, secrets or exits: it only keeps track of where she has been. The game stands still while it
-  is open. Drag with the left mouse button (or W A S D) to move it, mouse wheel (or + / -) to zoom, right click
-  (or Space) to go back to Lara, M or Esc to close. What she has seen is kept per level (folder trr_map next to
-  trr.ini); a level started from its beginning starts with an empty map, a loaded save keeps it. Key and view
-  distance in trr.ini ([map]).
+  dark, floors higher than her lighter, other storeys faded, and an arrow where she stands and faces. Once she
+  has seen them, keyholes, puzzle slots, levers and the doors that something must open are marked: a keyhole or
+  slot glows when she carries what fits it, a lever until it is pulled; a locked door is red with a badge for what
+  opens it (key, puzzle piece, lever), an open door green, whatever is used grey. The big map lists them in its
+  bottom left corner. Behind a locked door stays unexplored until it opens. No items, enemies, secrets or exits.
+  The game stands still while it is open. Drag with the left mouse button (or W A S D) to move it, mouse wheel
+  (or + / -) to zoom, right click (or Space) to go back to Lara, M or Esc to close. What she has seen is kept
+  per level (folder trr_map next to trr.ini); a level started from its beginning starts with an empty map, a
+  loaded save keeps it. Key and view distance in trr.ini ([map]).
 - Minimap [on]: the same map, small and round, in the bottom left corner while playing. It turns with the camera
-  (up is where the camera looks, the N on its rim points north). Corner, size and turning in trr.ini ([minimap]).
+  (up is where the camera looks, the N on its rim points north). A marker that is ready to use but off the
+  minimap gets a pointer on its rim. Corner, size and turning in trr.ini ([minimap]).
 - Fast Weapon Swap [on]: draws and holsters three times as fast.
 - Aim Crosshair [on]: the aim mode's crosshair (see AIM MODE).
 - Face Forward [on]: with Modern controls, W+A / W+D run diagonally while her body, aim and camera keep
@@ -104,7 +127,8 @@ TRR FEATURES (in Customize; default state in brackets)
 - Auto Grab [on]: with empty hands she reaches for a ledge by herself when there is one ahead in a jump,
   climbs up after the grab (hold back to stay hanging) and climbs 2-3 block walls she runs into.
 - Dash [on]: hold V while running to sprint.
-- Flashlight [on]: a tactical flashlight on Lara's chest (it replaces the Flare). F switches it on and off.
+- Flashlight [on]: a tactical flashlight on Lara's chest (it replaces the Flare). The light is off when the
+  game starts; F (or its slot on the weapon wheel) switches it on and off.
   The beam cuts through the mist and lights the rough rock; animal eyes glow in the dark. Key, click sound and
   brightness are in trr.ini ([flare]).
 - Fair Combat [on]: with free aim, an enemy that runs behind her or shoots from behind the camera can only be
@@ -194,7 +218,11 @@ TROUBLESHOOTING
 
 
 KNOWN ISSUES
+- The first start after installing a new version takes longer (up to a few minutes on some graphics cards):
+  the card compiles the Graphics shaders once, with a progress overlay at the start. Later starts are quick.
 - In aim mode, changing direction still plays the game's own stop animations (up to about half a second).
+- The extended Lara's Home is a work in progress: a few places may not look right yet, and the Classic graphics
+  (the game's graphics switch) have not been tested with it.
 
 
 SOURCE CODE
@@ -204,5 +232,6 @@ tomb1.dll and the build and test scripts.
 
 CREDITS
 Code generated with AI (Anthropic's Claude) under the author's direction, design and in-game testing.
-No original game files are included.
+TRR's own files include no game files. The extended Lara's Home (folder LarasHome) is Lara's Home rebuilt from
+the game's own Tomb Raider I-III Remastered data; it works only with the game installed.
 Unofficial: not affiliated with or endorsed by the game's developers or publishers.

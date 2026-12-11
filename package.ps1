@@ -1,7 +1,11 @@
 # Makes the TRR release zip in dist\ from build\tomb1.dll and release\. Run build.ps1 -Test first, or pass -Build.
 # Nothing in the game folder is touched. The zip holds no scripts or installers: the DLL, the settings file, a
 # README with the (three) manual install steps, the changelog and the quest authoring guide.
-param([switch]$Build)
+# -LarasHome <folder>: also the extended Lara's Home, from that level project's build\ and quests\ (the trr_home
+# builder, not in this repository), under LarasHome\1\ in the game folder's own layout: DATA\GYM.*, SFX\MAIN.SFX,
+# TEX\<id>.DDS, ITEM\<name>.TRM, trr_quests\*.quest.
+param([switch]$Build,
+      [string]$LarasHome = '')
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $zipBase = 'TRR'
@@ -44,6 +48,23 @@ foreach ($f in 'README.txt', 'CHANGELOG.txt') {
 }
 # The quest authoring guide (Markdown, UTF-8: its translation example has Korean in it).
 Write-Text "$top\QUESTS.md" (Get-Content "$root\docs\QUESTS.md" -Raw -Encoding UTF8)
+if ($LarasHome) {
+    $hb = Join-Path $LarasHome 'build'
+    $dst = "$top\LarasHome\1"
+    foreach ($d in 'DATA', 'SFX', 'TEX', 'ITEM', 'trr_quests') { New-Item -ItemType Directory -Force "$dst\$d" | Out-Null }
+    foreach ($f in 'GYM.PHD', 'GYM.TRG', 'GYM.TEX', 'GYM.PDP', 'GYM.MAP') {
+        if (-not (Test-Path "$hb\$f")) { throw "Lara's Home: $hb\$f is missing" }
+        Copy-Item "$hb\$f" "$dst\DATA\$f"
+    }
+    # The game drops the tail of a level picture file past 64 MiB (trr_home build_home asserts it too).
+    if ((Get-Item "$dst\DATA\GYM.TRG").Length -ge 64MB) { throw "Lara's Home: GYM.TRG is 64 MiB or more" }
+    Copy-Item "$hb\MAIN.SFX" "$dst\SFX\MAIN.SFX"
+    Copy-Item "$hb\TEX\*.DDS" "$dst\TEX\"
+    Copy-Item "$hb\ITEM\*.TRM" "$dst\ITEM\"
+    Copy-Item (Join-Path $LarasHome 'quests\*.quest') "$dst\trr_quests\"
+    $n = (Get-ChildItem $dst -Recurse -File).Count
+    Write-Host "Lara's Home: $n files from $LarasHome"
+}
 # Text files stay ASCII: nothing in the package depends on a code page.
 Get-ChildItem $top -Recurse -File -Include *.txt, *.ini | ForEach-Object {
     if ([IO.File]::ReadAllBytes($_.FullName) | Where-Object { $_ -gt 127 } | Select-Object -First 1) { throw "non-ASCII text in $($_.Name)" }
@@ -57,7 +78,9 @@ Remove-Item $zip -ErrorAction SilentlyContinue
 & "$env:SystemRoot\System32\tar.exe" -a -c -f $zip -C $stage $folder
 if ($LASTEXITCODE -ne 0) { throw "tar failed ($LASTEXITCODE)" }
 
-$sums = foreach ($p in $zip, "$top\tomb1.dll") { '{0}  {1}' -f (Get-FileHash $p -Algorithm SHA256).Hash, (Split-Path $p -Leaf) }
+$hashed = @($zip, "$top\tomb1.dll")
+if ($LarasHome) { $hashed += Get-ChildItem "$top\LarasHome\1\DATA", "$top\LarasHome\1\SFX" -File | ForEach-Object { $_.FullName } }
+$sums = foreach ($p in $hashed) { '{0}  {1}' -f (Get-FileHash $p -Algorithm SHA256).Hash, (Split-Path $p -Leaf) }
 Set-Content "$root\dist\SHA256SUMS.txt" $sums -Encoding ascii
 Write-Host "zip: $zip ($([math]::Round((Get-Item $zip).Length / 1KB)) KB)"
 $sums | ForEach-Object { Write-Host $_ }

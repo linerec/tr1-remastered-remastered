@@ -1,4 +1,5 @@
-// Chest-mounted tactical flashlight (replaces Flare): mounted on Lara's sternum (torso joint 7), ON by default.
+// Chest-mounted tactical flashlight (replaces Flare): mounted on Lara's sternum (torso joint 7). The light
+// is off when the game starts.
 // Press the key ([flare] key, F) or select Flashlight on the weapon wheel to switch it on or off while exploring dark
 // caves. The beam follows her torso orientation with gentle camera elevation tracking, casts a volumetric cone through
 // cave mist and directional spotlight relief across rough rock (via FlashlightState read by rock.cpp), and adds a
@@ -20,7 +21,7 @@ constexpr float kMaxRange = 4600.0f;
 UINT g_vk = 'F';
 bool g_was_down = false;
 bool g_sound = true;
-bool g_on = true;                // flashlight switch (ON by default while exploring)
+bool g_on = false;               // flashlight switch: off until the player presses the key
 int g_full_logged = 0;
 volatile int g_brightness = 100; // [flare] brightness, 10..100 % (weapon wheel dimmer)
 
@@ -216,10 +217,10 @@ bool flare_init() {
     g_sound = cfg_int(L"flare", L"sound", 1) != 0;
     const int pct = cfg_int(L"flare", L"brightness", 100);
     g_brightness = pct < 10 ? 10 : (pct > 100 ? 100 : pct);
-    g_on = true;   // chest flashlight starts ON by default
+    g_on = false;   // the light is off when the game starts; the key switches it on
     publish_off();
     flare_mod.on = cfg_int(L"flare", L"default_on", 1) != 0;
-    log("flashlight: chest-mounted PLS, key vk=0x%02X, sound=%d, brightness %d%%, default_on=%d, starts ON",
+    log("flashlight: chest-mounted PLS, key vk=0x%02X, sound=%d, brightness %d%%, default_on=%d, starts off",
         g_vk, (int)g_sound, g_brightness, (int)flare_mod.on);
     return true;
 }

@@ -6,22 +6,31 @@ and **Customize** (Home, at any time) switches each feature on its own, saved fo
 panel of their own (F11) and are off at every start. A weapon wheel (hold the middle mouse button, point, let go), a
 map and minimap of the places Lara has already seen (M; it
 fills in as she explores and marks the keyholes, puzzle slots, levers and locked doors she has found), modern over-the-shoulder aiming with a crosshair, face-forward strafing, auto ledge grab and climb, dash,
-double / infinite jump, headshots, hit feedback, fair enemy behaviour for free aim (Fair Combat), a Tomb Raider III
-style flare, God Mode, Fly Mode and more. Tomb Raider II and III are not touched.
+double / infinite jump, headshots, hit feedback, fair enemy behaviour for free aim (Fair Combat), a chest
+flashlight (off until F), modern graphics, NPCs and dialogue from `.quest` files, God Mode, Fly Mode and more.
+Tomb Raider II and III are not touched. The release zip also carries an optional **extended Lara's Home** (folder
+`LarasHome`): the grounds, countryside, a church, the coast, the mountains and a town with townsfolk round the
+house, built with a separate level builder (not in this repository) from the game's own data.
 
 - Download and description: [Nexus Mods](https://www.nexusmods.com/tombraidertrilogyremastered/mods/1147)
 - Requires the Steam version, build 25209630, on Windows 10/11 64-bit.
-- Unofficial: not affiliated with or endorsed by Crystal Dynamics, Aspyr or Embracer. No game files are included.
+- Unofficial: not affiliated with or endorsed by Crystal Dynamics, Aspyr or Embracer. This repository holds no game
+  files; the optional extended Lara's Home in the release zip is rebuilt from the game's own data and needs the game.
 
 ## Install
 
-Three steps, by hand (the release zip contains no installer or script, only the DLL, `trr.ini` and a README):
+Three steps, by hand (the release zip contains no installer or script: the DLL, `trr.ini`, a README and the optional
+Lara's Home files):
 
 1. Close the game and open its folder `1` (Steam: Manage > Browse local files).
 2. Rename `tomb1.dll` to `tomb1_orig.dll`.
 3. Copy TRR's `tomb1.dll` and `trr.ini` into the same folder. Start the game: choose Classic or TRR on the title screen.
 
-Uninstall: delete TRR's `tomb1.dll` and rename `tomb1_orig.dll` back (or use Steam's *Verify integrity of game files*).
+4. Optional, the extended Lara's Home: copy the zip's `LarasHome\1` folder onto the game folder (it fills `1\DATA`,
+   `1\SFX`, `1\TEX`, `1\ITEM` and `1\trr_quests`).
+
+Uninstall: delete TRR's `tomb1.dll` and rename `tomb1_orig.dll` back (or use Steam's *Verify integrity of game files*,
+which also brings back the game's own Lara's Home).
 
 ## How it works
 

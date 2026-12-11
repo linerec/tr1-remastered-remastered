@@ -86,7 +86,7 @@ int main() {
     stub(tr1::RVA_GET_CEILING, reinterpret_cast<void*>(&fake_get_ceiling));
     lara_at(1000, 0, 1000, 0x4000);   // facing +X toward the wall at x = 2200
 
-    printf("1. Defaults: enabled and ON by default\n");
+    printf("1. Defaults: enabled, the light starts off\n");
     check(flare_mod.init(), "init: available");
     check(flare_mod.on, "on by default (default_on=1)");
     put<int32_t>(g_base, tr1::RVA_HEIGHT_TYPE, 11);
@@ -96,7 +96,10 @@ int main() {
           get<void*>(g_base, tr1::RVA_TRIGGER_INDEX) == reinterpret_cast<void*>(0x5678),
           "ProbeGuard restores collision globals");
     FlashlightState st{};
-    check(flashlight_state(&st) && st.on && flashlight_is_on(), "chest flashlight starts ON");
+    check(!flashlight_is_on() && !flashlight_state(&st) && lights() == 0, "chest flashlight starts off");
+    flare_press_key();
+    tick();
+    check(flashlight_state(&st) && st.on && flashlight_is_on(), "F switches it on");
     check(std::fabs(st.pos[1] - (-520.0f)) < 5.0f && st.dir[0] > 0.9f, "positioned at chest facing +X");
     check(st.range > 800.0f && st.range < 1400.0f, "beam probe detects wall ~1150 units ahead");
     check(lights() == 1, "wall bounce light added to engine list (no light behind her)");

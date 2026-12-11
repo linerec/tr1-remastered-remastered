@@ -72,8 +72,8 @@ const FeatureDef kFeatures[] = {
     {"dash", L"Dash", kExplore, true, L"Hold the dash key while running to sprint.", {L"Key", nullptr},
      {L"%s (hold while running)", nullptr}, L"dash", L"V"},
     {"flare", L"Flashlight", kExplore, true,
-     L"A tactical flashlight mounted on Lara's chest, on by default. Press the key to switch it on or off while exploring "
-     L"dark caves; the beam cuts through mist and reflects off animal eyes in the dark.",
+     L"A tactical flashlight mounted on Lara's chest. It is off when the game starts: press the key to switch it on or "
+     L"off while exploring dark caves; the beam cuts through mist and reflects off animal eyes in the dark.",
      {L"Key", nullptr}, {L"%s (toggle on / off)", nullptr}, L"flare", L"F"},
     {"wheel", L"Weapon Wheel", kCombat, true,
      L"Hold the wheel key, point at a slot and let go: she takes that gun or uses that medipack, without the ring "
