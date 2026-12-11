@@ -192,6 +192,8 @@ struct Gl {
     void(RK_API* FramebufferTexture2D)(GLenum, GLenum, GLenum, GLuint, GLint) = nullptr;
     void(RK_API* BlitFramebuffer)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLuint, GLenum) = nullptr;
     GLenum(RK_API* CheckFramebufferStatus)(GLenum) = nullptr;
+    void(RK_API* GenerateMipmap)(GLenum) = nullptr;                          // (optional: the sky haze)
+    void(RK_API* ClearBufferfv)(GLenum, GLint, const float*) = nullptr;      // (optional: the sky haze)
     void(RK_API* GetFramebufferAttachmentParameteriv)(GLenum, GLenum, GLenum, GLint*) = nullptr;
     void(RK_API* ReadBuffer)(GLenum) = nullptr;
     void(RK_API* DrawBuffer)(GLenum) = nullptr;
@@ -1417,12 +1419,19 @@ void main() {
 // the pinholes: where the game's faces do not quite meet (a long edge beside two short ones), single pixels look
 // through the crack at something far behind, a dark dot the grading then turns black. A pixel much farther than most
 // of the pixels around it takes their colour.
+// The sky haze first (uHaze.x 1: the sky was drawn again behind everything this frame, sky_capture): the game fades
+// what is far toward one flat colour (exp(-(d / 15000)^2) of the surface left), so where the world ends against the
+// sky dome its last faces showed as a pale band with a hard edge. Here the colour the game faded toward gives way to
+// the sky behind the pixel by the same amount: the far world goes into the picture of the sky, not onto a band.
 const char* const kPostFix = R"GLSL(
 #version 400 core
 uniform sampler2D uCol;
 uniform sampler2D uDep;
+uniform sampler2D uSky;   // the sky behind everything (sRGB texture: reads linear)
 uniform mat4 uIP;
 uniform vec4 uRes;     // xy one pixel (uv)
+uniform vec4 uHaze;    // x 1 on, y the game's fog distance; rgb of uHazeC: the game's fog colour (linear)
+uniform vec4 uHazeC;
 in vec2 vUV;
 out vec4 fragColor;
 float rk_l(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -1430,10 +1439,24 @@ float rk_vd_d(vec2 uv, float d) {
     vec4 v = uIP * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
     return length(v.xyz / v.w);
 }
+vec3 rk_dec(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }
+vec3 rk_enc(vec3 l) { return mix(l * 12.92, 1.055 * pow(l, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), l)); }
 void main() {
     vec3 c0 = textureLod(uCol, vUV, 0.0).rgb;
     float d0 = textureLod(uDep, vUV, 0.0).r;
     if (d0 <= 1e-5) { fragColor = vec4(c0, rk_l(c0)); return; }
+    // (depth 1: the sky itself, nothing in front of it. Where the world is only partly gone the sky is taken blurred,
+    // its broad colour, or a pillar against the clouds showed them through itself; the far edge takes it sharp, the
+    // picture of the sea going on where the faces end.)
+    if (uHaze.x > 0.5 && d0 < 0.9999999) {
+        float k = rk_vd_d(vUV, d0) / uHaze.y;
+        float gone = 1.0 - exp(-k * k);
+        if (gone > 0.002) {
+            float g2 = gone * gone, g6 = g2 * g2 * g2;
+            vec3 sky = textureLod(uSky, vUV, uHaze.z * (1.0 - g6)).rgb;
+            c0 = rk_enc(max(rk_dec(c0) + gone * (sky - uHazeC.rgb), vec3(0.0)));
+        }
+    }
     // A pixel can only have >= 5 of 8 neighbours closer than z0 - gap if at least 1 of its 4 cardinal neighbours has
     // strictly smaller raw depth. Checking raw cardinal depths first skips 99%+ of pixels with zero matrix math.
     float dW = textureLod(uDep, vUV - vec2(uRes.x, 0.0), 0.0).r;
@@ -2914,6 +2937,8 @@ bool gl_ready() {
         opt(g.SamplerParameteri, "glSamplerParameteri");
         opt(g.SamplerParameterf, "glSamplerParameterf");
         opt(g.GenQueries, "glGenQueries");
+        opt(g.GenerateMipmap, "glGenerateMipmap");
+        opt(g.ClearBufferfv, "glClearBufferfv");
         opt(g.QueryCounter, "glQueryCounter");
         opt(g.GetQueryObjectiv, "glGetQueryObjectiv");
         opt(g.GetQueryObjectui64v, "glGetQueryObjectui64v");
@@ -3030,7 +3055,7 @@ std::string without_version(const std::string& src) {
 // face), 16 no air anywhere, 32 no grass / specks pass, 64 no water reflections, 128 the textures as the game samples
 // them (no sharpening, detail, triplanar), 256 no snow on the surfaces, 512 no fine detail, 1024 no picture finish,
 // 2048 no bloom, 4096 no occlusion, 8192 no grading / sharpening / vignette / grain, 16384 no anti-aliasing, 32768
-// no pinhole filling. Compiled into the shaders (RK_CUT) or checked by the draws.
+// no pinhole filling, 65536 no sky haze (Lara's Home). Compiled into the shaders (RK_CUT) or checked by the draws.
 volatile int g_cut = 0;
 // The defines every shader of ours starts with: the quality tier and the cuts.
 std::string rk_defs(int tier) {
@@ -9236,11 +9261,23 @@ struct Post {
     GLint ao_dep = -1, ao_p = -1, ao_ip = -1, ao_ao = -1, ao_res = -1;
     GLint bu_ao = -1, bu_dep = -1, bu_ip = -1, bu_res = -1;
     GLint br_col = -1, br_bloom = -1, dn_src = -1, dn_res = -1, up_src = -1, up_res = -1;
-    GLint fx_col = -1, fx_dep = -1, fx_ip = -1, fx_res = -1, aa_col = -1, aa_res = -1, aa_aa = -1;
+    GLint fx_col = -1, fx_dep = -1, fx_ip = -1, fx_res = -1, fx_sky = -1, fx_haze = -1, fx_hazec = -1;
+    GLint aa_col = -1, aa_res = -1, aa_aa = -1;
     GLint fi_col = -1, fi_ao = -1, fi_bloom = -1, fi_post = -1, fi_post2 = -1, fi_ts = -1, fi_th = -1, fi_res = -1;
     GLint hu_tex = -1, hu_res = -1, ui_tex = -1;
 };
 Post g_pp;
+constexpr int kSkyUnit = 24;   // the sky haze's picture of the sky (the finish's first pass)
+struct SkyHaze {
+    GLuint tex = 0, fb = 0;
+    int w = 0, h = 0, level = -1000;
+    unsigned long long frame = ~0ull;   // the frame it was drawn in
+    unsigned long long fog_try = ~0ull;  // the frame the fog colour was last looked for
+    GLuint prog = 0;                    // the game's program that draws the sky
+    float fog[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    bool fog_ok = false, broken = false;
+};
+SkyHaze g_sky;
 
 void post_reset() {
     Post& p = g_pp;
@@ -9314,7 +9351,8 @@ bool post_build() {
     p.dn_src = loc(p.p_down, "uSrc"); p.dn_res = loc(p.p_down, "uRes");
     p.up_src = loc(p.p_up, "uSrc"); p.up_res = loc(p.p_up, "uRes");
     p.fx_col = loc(p.p_fix, "uCol"); p.fx_dep = loc(p.p_fix, "uDep"); p.fx_ip = loc(p.p_fix, "uIP");
-    p.fx_res = loc(p.p_fix, "uRes");
+    p.fx_res = loc(p.p_fix, "uRes"); p.fx_sky = loc(p.p_fix, "uSky"); p.fx_haze = loc(p.p_fix, "uHaze");
+    p.fx_hazec = loc(p.p_fix, "uHazeC");
     p.aa_col = loc(p.p_aa, "uCol"); p.aa_res = loc(p.p_aa, "uRes"); p.aa_aa = loc(p.p_aa, "uAa");
     p.fi_col = loc(p.p_final, "uCol"); p.fi_ao = loc(p.p_final, "uAoTex"); p.fi_bloom = loc(p.p_final, "uBloomTex");
     p.fi_post = loc(p.p_final, "uPost"); p.fi_post2 = loc(p.p_final, "uPost2"); p.fi_ts = loc(p.p_final, "uTintS");
@@ -9379,6 +9417,101 @@ void post_tints(float* ts, float* th) {
         th[i] = l[i] / (ll > 0.05f ? ll : 0.05f);
     }
     ts[3] = th[3] = 0.0f;
+}
+
+// The sky haze (Lara's Home, outdoors): the game draws the sky dome after the world's solid faces, depth-tested, so
+// it only fills what they left. Its draw is made once more first, into a picture of our own with no depth test: the
+// whole sky as it would show behind every pixel. The finish's first pass (kPostFix) then lets the far world fade into
+// that instead of the game's flat fog colour. Only Lara's Home (level 0) has a sky to do this with; its draw is the
+// one the game makes itself (no copy of ours) after the world began, solid and without depth writes, depth-tested.
+// The game's fog colour (uFogColor, linear) is read from the game's program of a world draw (the sky's has none), once
+// a level (sky_fog_note). [rock] debug_cut 65536 leaves it out.
+void sky_fog_note() {
+    const unsigned long long frame = frame_id();
+    if (!g_level.ok || g_level.number != 0 || (g_sky.fog_ok && g_sky.level == g_level.number) || g_sky.fog_try == frame)
+        return;
+    g_sky.fog_try = frame;
+    const GLint lc = g.GetUniformLocation(g_game_prog, "uFogColor");
+    if (lc < 0) return;
+    float f[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    g.GetUniformfv(g_game_prog, lc, f);
+    memcpy(g_sky.fog, f, sizeof f);
+    g_sky.fog[3] = 0.0f;
+    g_sky.fog_ok = true;
+    g_sky.level = g_level.number;
+    log("rock: the sky haze: the game's fog colour %.3f %.3f %.3f (program %u)", f[0], f[1], f[2], g_game_prog);
+}
+void sky_capture(GLenum mode, GLsizei count, GLenum type, const void* idx) {
+    const unsigned long long frame = frame_id();
+    if (g_sky.frame == frame || mode != GL_TRIANGLES || !g_fog_on || !g_level.ok || g_level.number != 0) return;
+    if (g_pp.world != frame || (g_cut & 65536) || g_sky.broken) return;
+    const GlState& t = st();
+    if (t.blend || t.depth_write || !g.IsEnabled(GL_DEPTH_TEST_)) return;
+    // (the program that drew the sky last time, unless it has not been seen for a while: then whichever comes first)
+    if (g_sky.prog && g_sky.prog != g_game_prog && frame - g_sky.frame < 300) return;
+    GLint vp[4] = {}, drawfb = 0, active = 0, bound = 0;
+    g.GetIntegerv(GL_VIEWPORT_, vp);
+    if (vp[2] < 16 || vp[3] < 16) return;
+    if (!g_sky.fog_ok) return;   // (sky_fog_note: not yet read from a world draw)
+    if (g_sky.prog != g_game_prog) {
+        g_sky.prog = g_game_prog;
+        log("rock: the sky haze: the sky is program %u", g_game_prog);
+    }
+    g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &drawfb);
+    if (!g_sky.tex || g_sky.w != vp[2] || g_sky.h != vp[3]) {
+        g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+        g.ActiveTexture(GL_TEXTURE0 + kSkyUnit);
+        g.GetIntegerv(GL_TEXTURE_BINDING_2D_, &bound);
+        if (!g_sky.tex) g.GenTextures(1, &g_sky.tex);
+        g.BindTexture(GL_TEXTURE_2D, g_sky.tex);
+        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(0x8C43 /*GL_SRGB8_ALPHA8*/), vp[2], vp[3], 0, GL_RGBA,
+                     GL_UNSIGNED_BYTE, nullptr);
+        if (g.GenerateMipmap) g.GenerateMipmap(GL_TEXTURE_2D);   // (the levels' storage)
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+                        static_cast<GLint>(g.GenerateMipmap ? 0x2703 /*GL_LINEAR_MIPMAP_LINEAR*/ : GL_LINEAR));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(GL_LINEAR));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+        if (!g_sky.fb) g.GenFramebuffers(1, &g_sky.fb);
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, g_sky.fb);
+        g.FramebufferTexture2D(GL_DRAW_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_, GL_TEXTURE_2D, g_sky.tex, 0);
+        g.DrawBuffer(GL_COLOR_ATTACHMENT0_);
+        const bool complete = g.CheckFramebufferStatus(GL_DRAW_FRAMEBUFFER_) == GL_FRAMEBUFFER_COMPLETE_;
+        g.BindTexture(GL_TEXTURE_2D, static_cast<GLuint>(bound));
+        g.ActiveTexture(static_cast<GLenum>(active));
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
+        if (!complete) {
+            log("rock: the sky haze: its picture's framebuffer is not complete; off");
+            g_sky.broken = true;
+            return;
+        }
+        g_sky.w = vp[2];
+        g_sky.h = vp[3];
+    }
+    const GLboolean scissor = g.IsEnabled(GL_SCISSOR_TEST_);
+    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, g_sky.fb);
+    g.Viewport(0, 0, vp[2], vp[3]);
+    if (scissor) g.Disable(GL_SCISSOR_TEST_);
+    g.Disable(GL_DEPTH_TEST_);
+    if (g.ClearBufferfv) {
+        const float fog[4] = {g_sky.fog[0], g_sky.fog[1], g_sky.fog[2], 1.0f};   // (linear: the sRGB picture encodes it)
+        g.ClearBufferfv(0x1800 /*GL_COLOR*/, 0, fog);
+    }
+    g.DrawElements(mode, count, type, idx);
+    g.Enable(GL_DEPTH_TEST_);
+    if (scissor) g.Enable(GL_SCISSOR_TEST_);
+    if (g.GenerateMipmap) {
+        g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+        g.ActiveTexture(GL_TEXTURE0 + kSkyUnit);
+        g.GetIntegerv(GL_TEXTURE_BINDING_2D_, &bound);
+        g.BindTexture(GL_TEXTURE_2D, g_sky.tex);
+        g.GenerateMipmap(GL_TEXTURE_2D);
+        g.BindTexture(GL_TEXTURE_2D, static_cast<GLuint>(bound));
+        g.ActiveTexture(static_cast<GLenum>(active));
+    }
+    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
+    g.Viewport(vp[0], vp[1], vp[2], vp[3]);
+    g_sky.frame = frame;
 }
 
 void post_pass() {
@@ -9480,6 +9613,13 @@ void post_pass() {
         g.ProgramUniform1iv(p.p_fix, p.fx_dep, 1, &ud);
         g.ProgramUniformMatrix4fv(p.p_fix, p.fx_ip, 1, 0, g_cam_ip);
         g.ProgramUniform4fv(p.p_fix, p.fx_res, 1, px);
+        const bool haze = g_sky.frame == frame && g_sky.w == W && g_sky.h == H && !(g_cut & 65536);
+        const GLint us = kSkyUnit;
+        if (haze) bind(kSkyUnit, g_sky.tex);
+        const float hz[4] = {haze ? 1.0f : 0.0f, 15000.0f, g.GenerateMipmap ? 5.5f : 0.0f, 0.0f};
+        g.ProgramUniform1iv(p.p_fix, p.fx_sky, 1, &us);
+        g.ProgramUniform4fv(p.p_fix, p.fx_haze, 1, hz);
+        g.ProgramUniform4fv(p.p_fix, p.fx_hazec, 1, g_sky.fog);
         draw();
         bind(kPostUnit, p.fix);
     }
@@ -9607,6 +9747,7 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
     if (g_fog_on) {
         if (g_cur) {
             g_pp.world = frame;
+            sky_fog_note();
         } else if (g_pp.world == frame && st().blend && (g_pp.done == frame || !partial_scissor())) {
             // Do not trigger post-processing mid-frame while a blended world program is still compiling
             auto it = g_swaps.find(g_game_prog);
@@ -9656,6 +9797,7 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
         ++g_stat_other;
         return;
     }
+    if (!g_cur) sky_capture(mode, count, type, idx);
     gp_mark(g_cur ? GP_AIR : GP_GAME);
     g.DrawElements(mode, count, type, idx);
     gp_done();

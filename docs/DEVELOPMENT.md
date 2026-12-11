@@ -47,6 +47,16 @@ fixes the pale nested rectangles round Lara at the mouth of Caves (44609bc): the
 were added onto the game's additive sprites (program 184, blend ONE/ONE) over each sprite's whole square; `inject_fog`
 now gives them only to opaque and premultiplied draws (`uFogN.w < 1.5`).
 
+**Unreleased on `trr-dev`: the sky haze** (Lara's Home only, with the far-sea rooms of `trr_home` coastland.py). The
+game fades far faces toward one flat fog colour (`exp(-(d / 15000)^2)` left), so where the world ends against the sky
+dome its last faces showed as a pale band with a hard edge (the beach's far seabed). `sky_capture` makes the game's sky
+draw once more, just before the game's own, into a texture of our own (no depth test, cleared to the fog colour,
+mipmapped); the first finish pass (`kPostFix`) then swaps the flat fog colour for the sky behind the pixel by the same
+amount, blurred where the face is only partly gone (no clouds through the sea stacks), sharp at the far edge. The fog
+colour is read from a world draw's `uFogColor` (the sky's program has none). Sky pixels (depth 1) are left alone.
+`[rock] debug_cut` 65536 turns it off. Seen in game by Claude (2026-12-11): the beach looking E, NE and SE, the
+parkland W and SSW; no seam where the sea faces end. Not seen: other screen sizes, Graphics off (then the band stays).
+
 ## 2. Branches and rules
 
 - `trr-dev` is the active branch and the source of truth. Since 2026-12-09 `main` follows it (the owner's call: a
