@@ -485,6 +485,16 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   by exact anchors: the intro's version, commit and hash, "(2.0.0-beta to 2.6.1-beta)", one 2.6.1-beta line (the
   rectangles round Lara, the shader progress) and the first-start known issue now names the progress card; the
   short description has no version and was not touched. The virus scan was in progress right after the upload.
+- 2026-12-11: `TRR-2.6.2-beta.zip` (from b269dc0 on `trr-dev` and `main`, Lara's Home files from `trr_home` a7a6b44;
+  tomb1.dll SHA-256 3B025A3D...3E66, zip 8FAED8BC...F4E3, 98.3 MB; against 2.6.1-beta only CHANGELOG, README,
+  tomb1.dll, GYM.PHD and GYM.TRG differ) was uploaded the same way: "Update existing file" on the 2.6.1-beta main
+  file (not archived), display name "TRR 2.6.2-beta", file version typed in full, "Update mod version" ticked, a
+  4-line changelog (the seabed, far things into the sky picture, no white far water, the two changed GYM files), the
+  file description with the new commit and hash. Full description by anchors: the intro's version, commit and hash,
+  "(2.0.0-beta to 2.6.2-beta)" and one 2.6.2-beta line. One Chrome profile's new-site session had gone stale
+  ("You have been logged out", then "Failed to fetch mod settings (403)" on every edit page while the account page
+  still showed the user signed in); another Chrome window where the user was signed in worked at once. The virus
+  scan was in progress right after the upload.
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
   (owenkdev, 03 Dec 10:46PM) asks for the exact ledge-grab moves (open item 10).
 - What was learned about the quarantine: Nexus publishes no list of blocked file types. Its help page names
