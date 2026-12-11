@@ -1,6 +1,8 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
 Next version (not released yet)
+- Lara's Home: when it ends (the tutorial's last line at the pool, or an end-level trigger in a level mod's
+  home) the game goes on to Caves, as New Game does, instead of back to the title.
 - Fixed: two rooms that see each other through openings in opposite walls could send the view spinning and
   rolling (the game's walk through room openings ran over its own camera). The walk now stops at the first
   repeat, and never runs past the end of its stack.

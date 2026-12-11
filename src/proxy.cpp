@@ -123,6 +123,39 @@ void* alloc_near(void* target, size_t size) {
     return nullptr;
 }
 
+// Lara's Home -> Caves. When a level ends (the end-level trigger) the game's level runner 0x17180 returns the next
+// option: level | 0x140 (statistics, then the next level) for a real level, but 0x100 (the title) for Lara's Home
+// (level 0, after its achievement check at 0x17326). Three byte edits there make Lara's Home return 1 instead: the
+// run loop then starts level 1 exactly as New Game does (opening FMVs, level 1's start kit), and Caves leads on to
+// Vilcabamba as usual. An extended home level with an end-level trigger (trr_home's mountain entrance) becomes the way
+// into the game. Vanilla Lara's Home has no end-level trigger, but it does end by itself: the tutorial's last line
+// (CD track 50, on the pool's rim) arms a countdown (0xB0BC: 4 s after its one-shot flag, LevelComplete), which with
+// this patch starts level 1 instead of going back to the title. trr_home's build drops those track-50 triggers.
+void home_exit_patch() {
+    struct Edit { uint32_t rva; uint8_t len; uint8_t old_[6]; uint8_t new_[6]; };
+    static const Edit k_edits[] = {
+        {0x17338, 2, {0x75, 0x86}, {0x75, 0x24}},                                        // jnz 0x172C0 -> jnz 0x1735E
+        {0x17348, 6, {0x0F, 0x85, 0x72, 0xFF, 0xFF, 0xFF}, {0x0F, 0x85, 0x10, 0, 0, 0}},  // the same
+        {0x1735E, 5, {0xB8, 0x00, 0x01, 0x00, 0x00}, {0xB8, 0x01, 0x00, 0x00, 0x00}},     // mov eax,0x100 -> mov eax,1
+    };
+    for (const Edit& e : k_edits)
+        if (memcmp(g_base + e.rva, e.old_, e.len) != 0) {
+            log("home exit: bytes at +0x%X differ; Lara's Home ends at the title as before", e.rva);
+            return;
+        }
+    uint8_t* lo = g_base + 0x17338;
+    const SIZE_T n = 0x17363 - 0x17338;
+    DWORD old;
+    if (!VirtualProtect(lo, n, PAGE_EXECUTE_READWRITE, &old)) {
+        log("home exit: VirtualProtect failed (%lu)", GetLastError());
+        return;
+    }
+    for (const Edit& e : k_edits) memcpy(g_base + e.rva, e.new_, e.len);
+    VirtualProtect(lo, n, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), lo, n);
+    log("home exit: an end-level trigger in Lara's Home now starts level 1");
+}
+
 // SetRoomBounds, guarded (see game_tr1.h RVA_SET_ROOM_BOUNDS): "go on into the room behind this portal" only when the
 // room is new to the draw list or its screen box grew. Recursing again into an unchanged box would set exactly the
 // same bounds below it (each room's matrix is absolute, the clip is against the parent's box), so nothing visible is
@@ -253,6 +286,7 @@ bool init(HINSTANCE self) {
         log("tomb1_orig.dll matches the supported build (Steam build 25209630)");
     }
     g_base = reinterpret_cast<uint8_t*>(orig);
+    home_exit_patch();
     room_bounds_guard();
 
     for (int i = 0; i < k_mod_count; ++i) {
