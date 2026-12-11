@@ -41,6 +41,12 @@ Caves (`home_exit_patch` in `proxy.cpp`) and the **room bounds guard** (`room_bo
 seeing each other through openings ran GetRoomBounds over the camera's matrix). A new game reaches Caves with all of
 it on. Note for test scripts: on 2026-12-11 the start screen came 58 s after launch, so wait longer than 30 s.
 
+**2.6.1-beta** (2026-12-11; patch release from `trr-dev`, same Lara's Home files as 2.6.0-beta) adds the shader
+progress card and menu line on every graphics card (copies taken up as soon as the driver has them ready, e3f801a) and
+fixes the pale nested rectangles round Lara at the mouth of Caves (44609bc): the flashlight and the fill round Lara
+were added onto the game's additive sprites (program 184, blend ONE/ONE) over each sprite's whole square; `inject_fog`
+now gives them only to opaque and premultiplied draws (`uFogN.w < 1.5`).
+
 ## 2. Branches and rules
 
 - `trr-dev` is the active branch and the source of truth. Since 2026-12-09 `main` follows it (the owner's call: a

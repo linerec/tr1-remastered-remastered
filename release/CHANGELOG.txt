@@ -1,6 +1,6 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
-Next (not released yet)
+2.6.1-beta
 - Graphics: the shaders' progress shows whenever they are compiled or loaded, on every graphics card: a card on
   the game's picture says what is done, how far it is (per cent) and how long is left, and while a TRR menu is
   open (changing Quality in the Graphics panel, say) a line at its foot says the same. The copies are taken up as
