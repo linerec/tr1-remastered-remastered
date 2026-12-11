@@ -82,6 +82,13 @@ Mod rock_mod = {"rock", "Graphics", nullptr, nullptr, nullptr, nullptr, true, tr
 // choice and two values.
 static int g_rock_look = 0, g_rock_quality = 0, g_rock_steps = 0, g_rock_saves = 0;
 static float g_rock_amp = 52, g_rock_aa = 1;
+// A stand-in for rock.cpp's shader progress: none, unless a check sets it.
+static int g_sp_test = -1;
+bool rock_shader_progress(ShaderProgress* p) {
+    if (g_sp_test < 0) return false;
+    *p = ShaderProgress{g_sp_test, 37, 12, 21, 56};
+    return true;
+}
 int rock_panel_rows(int panel) { return panel == kPanelGraphics ? 4 : panel == kPanelWorld ? 4 : 0; }
 void rock_panel_row(int panel, int i, RockRowInfo* r) {
     *r = RockRowInfo{};
@@ -331,6 +338,14 @@ int main() {
     check(alpha_at(px, W, 700, 700) > 245 && alpha_at(px, W, 960, 1060) > 220 && alpha_at(px, W, 960, 60) < 40,
           "cards solid, the bottom dark, the game's logo at the top clear");
     shot("menu_start", "bg_title.png");
+    check(v.shader_state == -1, "no shaders under way: no progress at the bottom");
+    g_sp_test = 0;
+    v = view();
+    check(v.shader_state == 0 && v.shader_pct == 37 && v.shader_eta == 12, "shaders compiling: the start screen has it");
+    check(ui::render(v, px.data(), W, H), "start screen painted with the shaders' progress");
+    shot("menu_start_compiling", "bg_title.png");
+    g_sp_test = -1;
+    v = view();
     auto redraw_ms = [&]() {
         LARGE_INTEGER f, t0, t1;
         QueryPerformanceFrequency(&f);

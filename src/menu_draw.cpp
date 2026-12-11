@@ -816,6 +816,31 @@ bool png_encoder(CLSID* id) {
 
 }  // namespace
 
+// The shaders' progress, at the bottom of every screen while copies are compiled or loaded: what, how far, how long.
+void shader_strip(const Ctx& c, const View& v) {
+    if (v.shader_state < 0) return;
+    const bool ready = v.shader_state == 2;
+    const wchar_t* what = ready ? L"Shaders ready"
+                          : v.shader_state == 1 ? L"Warming up shaders"
+                          : v.shader_state == 3 ? L"Loading shaders"
+                                                : L"Compiling shaders";
+    wchar_t right[64];
+    if (ready) wcscpy_s(right, L"100%");
+    else if (v.shader_eta <= 1) swprintf_s(right, L"%d%%  \u00B7  almost done", v.shader_pct);
+    else if (v.shader_eta >= 60)
+        swprintf_s(right, L"%d%%  \u00B7  about %d min %d s left", v.shader_pct, v.shader_eta / 60, v.shader_eta % 60);
+    else swprintf_s(right, L"%d%%  \u00B7  about %d s left", v.shader_pct, v.shader_eta);
+    const float x0 = c.X(660), x1 = c.X(1260), y = c.Y(1018);
+    fill(c, RectF(x0 - c.L(18), y - c.L(10), x1 - x0 + c.L(36), c.L(58)), C(10, 8, 6, 170));
+    Font f(g_body, c.L(18), FontStyleRegular, UnitPixel);
+    text(c, what, f, ready ? kMossHi : kGoldHi, x0, y);
+    text(c, right, f, kInk, x1, y, 2);
+    const float by = y + c.L(32), bh = c.L(4);
+    fill(c, RectF(x0, by, x1 - x0, bh), C(201, 163, 94, 45));
+    const float fw = (x1 - x0) * (v.shader_pct < 0 ? 0 : v.shader_pct > 100 ? 100 : v.shader_pct) / 100.0f;
+    if (fw > 0) fill(c, RectF(x0, by, fw, bh), ready ? kMoss : kGold);
+}
+
 bool render(const View& v, void* bits, int w, int h) {
     if (!startup() || w <= 0 || h <= 0) return false;
     if (v.screen == S_NONE) {
@@ -836,6 +861,7 @@ bool render(const View& v, void* bits, int w, int h) {
             case S_ROCK: rock_fg(c, v); break;
             default: break;
         }
+        shader_strip(c, v);
         g.Flush(FlushIntentionSync);
     }
     return true;

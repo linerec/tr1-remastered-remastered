@@ -659,6 +659,19 @@ void build_view(ui::View& v) {
     v.rock_back = g_rock_from != FROM_KEY;
     v.graphics_key = rock_feat() != nullptr;
     v.version = L"TRR  v" TRMOD_VERSION_W;
+    ShaderProgress sp;
+    if (rock_shader_progress(&sp)) {
+        v.shader_state = sp.state;
+        v.shader_pct = sp.pct;
+        v.shader_eta = sp.eta_s;
+    }
+}
+
+// The shaders' progress as last drawn: the menu is drawn again when it changes (at most 4 times a second).
+int shader_key() {
+    ShaderProgress sp;
+    if (!rock_shader_progress(&sp)) return -1;
+    return sp.state * 1000000 + sp.pct * 10000 + (sp.eta_s < 9999 ? sp.eta_s : 9999);
 }
 
 // Reads the mode and builds the menus (also for the offline test, which starts no thread).
@@ -749,7 +762,18 @@ void present(bool content) {
 
 void draw_tick(bool focused) {
     HWND game = focused && g_screen != ui::S_NONE ? game_window_cached() : nullptr;
+    static int s_shader_key = -1;
+    static ULONGLONG s_shader_at = 0;
     if (game) {
+        const ULONGLONG now = GetTickCount64();
+        if (now - s_shader_at >= 250) {
+            const int k = shader_key();
+            if (k != s_shader_key) {
+                s_shader_key = k;
+                s_shader_at = now;
+                g_dirty = true;
+            }
+        }
         RECT cr;
         GetClientRect(game, &cr);
         POINT o{0, 0};

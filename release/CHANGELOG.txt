@@ -1,5 +1,12 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+Next (not released yet)
+- Graphics: the shaders' progress shows whenever they are compiled or loaded, on every graphics card: a card on
+  the game's picture says what is done, how far it is (per cent) and how long is left, and while a TRR menu is
+  open (changing Quality in the Graphics panel, say) a line at its foot says the same. The copies are taken up as
+  soon as the driver has them ready: on a GeForce RTX 4070 SUPER the first start after an update compiles them
+  in about 2 s instead of 19 s, and changing Quality no longer holds the game for seconds.
+
 2.6.0-beta
 - Lara's Home, extended (new, optional: the folder LarasHome in this archive; README, INSTALL step 4): the
   grounds round the house, the estate's countryside, a village church with a bell tower, a golden coast with

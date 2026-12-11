@@ -96,6 +96,13 @@ int rock_panel_rows(int panel);
 void rock_panel_row(int panel, int i, RockRowInfo* r);
 void rock_panel_step(int panel, int i, int dir);   // Left -1 / Right +1 / Enter 0
 void rock_panel_closed();
+// rock.cpp: how far the shaders are while copies are compiled or loaded (the card on the game's picture shows it; the
+// menus, drawn over it, show it too). Any thread. False when none are under way. state: 0 compiling, 1 warming the
+// card up, 2 ready (for a moment after), 3 loading from the disk cache.
+struct ShaderProgress {
+    int state, pct, eta_s, done, total;
+};
+bool rock_shader_progress(ShaderProgress* p);
 // flare.cpp, game thread (flare_mod.post calls them; the offline test drives them directly): toggle the chest
 // flashlight on/off, and update its world beam / dynamic fill lights each tick.
 void flare_press_key();

@@ -62,6 +62,8 @@ struct View {
     bool rock_back = false;           // Graphics: Esc goes back (opened from Customize / the start screen); World: always
     bool graphics_key = false;        // G opens Graphics (start screen, Customize): shown there
     const wchar_t* version = L"";   // "TRR  v..." (Customize, top right; package.ps1 looks for it in the DLL)
+    // the shaders, while copies are compiled or loaded (every screen, at the bottom): -1 none, else as ShaderProgress
+    int shader_state = -1, shader_pct = 0, shader_eta = 0;
 };
 
 // Paints the overlay for v into a w x h top-down 32-bit buffer of premultiplied BGRA (UpdateLayeredWindow's format),

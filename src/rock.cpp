@@ -7511,7 +7511,48 @@ void tick() {
 bool g_ahead = false;
 unsigned long long g_fog_tick_frame = kNever, g_level_tick_frame = kNever;
 void samplers_tune();
+// Copies dropped while the driver still compiles them (parallel shader compile: a quality change, say). Deleting a
+// program the driver is still compiling waits for the compile to end, which held the game for seconds with nothing on
+// the screen; they are kept here and deleted once a frame sees them done (grave_tick).
+struct Grave {
+    GLuint prog;
+    GLuint sh[5];
+    int n;
+};
+std::vector<Grave> g_grave;
+bool grave_keep(GLuint prog, bool cached, GLuint* sh, int n) {
+    if (!g_parallel || !prog || cached) return false;
+    GLint done = 1;
+    g.GetProgramiv(prog, GL_COMPLETION_STATUS_ARB, &done);
+    if (done) return false;
+    Grave gr{prog, {}, 0};
+    for (int i = 0; i < n; ++i)
+        if (sh[i]) {
+            gr.sh[gr.n++] = sh[i];
+            sh[i] = 0;
+        }
+    g_grave.push_back(gr);
+    return true;
+}
+void grave_tick() {
+    for (size_t i = 0; i < g_grave.size();) {
+        Grave& gr = g_grave[i];
+        GLint done = 1;
+        g.GetProgramiv(gr.prog, GL_COMPLETION_STATUS_ARB, &done);
+        if (!done) { ++i; continue; }
+        for (int k = 0; k < gr.n; ++k) {
+            g.DetachShader(gr.prog, gr.sh[k]);
+            g.DeleteShader(gr.sh[k]);
+        }
+        g.DeleteProgram(gr.prog);
+        gr = g_grave.back();
+        g_grave.pop_back();
+    }
+}
 void drop_pending(Swap& s) {
+    if (grave_keep(s.pending, s.cached_q, s.sh_q, 4)) s.pending = 0;
+    if (grave_keep(s.pending_g, s.cached_g, s.sh_g, 4)) s.pending_g = 0;
+    if (grave_keep(s.pending_x, s.cached_x, s.sh_x, 5)) s.pending_x = 0;
     for (int i = 0; i < 4; ++i) {
         if (s.sh_q[i]) { if (s.pending && !s.cached_q) g.DetachShader(s.pending, s.sh_q[i]); g.DeleteShader(s.sh_q[i]); s.sh_q[i] = 0; }
         if (s.sh_g[i]) { if (s.pending_g && !s.cached_g) g.DetachShader(s.pending_g, s.sh_g[i]); g.DeleteShader(s.sh_g[i]); s.sh_g[i] = 0; }
@@ -7530,6 +7571,18 @@ void drop_swap(Swap& s) {
     if (s.g.q) g.DeleteProgram(s.g.q);
     drop_pending(s);
 }
+// The card on the screen while the copies are made (precompile_draw): what it says.
+struct CardText {
+    int state = 0;          // 0 compiling, 1 warming the card up, 2 ready, 3 loading from the disk cache
+    int pct = 0;            // 0..100
+    int eta_s = 0;          // seconds left (not when ready)
+    double took_s = 0.0;    // how long it took (ready)
+    wchar_t count[128] = {};
+    bool same(const CardText& o) const {
+        return state == o.state && pct == o.pct && eta_s == o.eta_s && wcscmp(count, o.count) == 0;
+    }
+};
+// The copies made by the worker contexts (when the driver has no parallel compile): ahead_start counts them.
 struct Precompile {
     bool active = false;
     int total = 0, done = 0;
@@ -7540,14 +7593,31 @@ struct Precompile {
     int tier = -1;
     GLuint tex = 0;
     int tw = 0, th = 0;
-    int drawn_comp = -1, drawn_done = -1, drawn_total = -1;
+    CardText drawn;          // (the card is painted again when its text changes, or every 250 ms)
+    bool drawn_ok = false;
     ULONGLONG drawn_at = 0;
-    bool drawn_warm = false, drawn_finish = false;
 };
 Precompile g_pc;
+// Every other way of making the copies (parallel shader compile, the worker contexts' later copies, on the spot):
+// the copies still pending, counted each frame, so the card shows them as well. A batch runs from the first copy
+// pending to none; its card comes up at once if anything in it is compiled, or after a second if it only loads
+// copies from the disk cache.
+struct CompileWatch {
+    bool on = false;         // a batch is under way
+    bool shown = false;      // its card is up
+    bool compiled = false;   // some of it is compiled (not only loaded from the cache)
+    int total = 0, done = 0, left = 0;
+    int logged_q = 0;        // the last quarter written to trr.log
+    ULONGLONG t0 = 0, finished_at = 0;
+};
+CompileWatch g_cw;
+int g_ahead_left = 0;
+// What the card shows, for the menus (rock_shader_progress, any thread): -1 nothing under way.
+std::atomic<int> g_sp_state{-1}, g_sp_pct{0}, g_sp_eta{0}, g_sp_done{0}, g_sp_total{0};   // game programs ahead_start has still to look at (on the spot it takes a few each frame)
 void warmup_program(GLuint prog, bool tess, bool bind_ssbo);
 
 void rebuild_all() {
+    const ULONGLONG t0 = GetTickCount64();
     ++g_bg_gen;
     if (g_bg) g_bg->cur_gen.store(g_bg_gen, std::memory_order_release);
     g_dyn_tess = 1.0f;
@@ -7569,24 +7639,41 @@ void rebuild_all() {
         g_cur = nullptr;
     }
     g_ahead = false;
+    g_ahead_left = 0;
+    g_cw = CompileWatch{};   // (the new quality's copies are a batch of their own)
     g_fog_tick_frame = g_level_tick_frame = kNever;
     frox_reset();
     speck_reset();
     samplers_tune();
-    log("rock: quality now %s (%s): the copies are made again", kTier[tier_now()].name, g_quality == 0 ? "auto" : "set");
+    log("rock: quality now %s (%s): the copies are made again (the old ones let go in %llu ms; %zu still compiling)",
+        kTier[tier_now()].name, g_quality == 0 ? "auto" : "set", GetTickCount64() - t0, g_grave.size());
 }
 
-// Room copies ahead of time.
+// Room copies ahead of time. On the spot (no parallel compile, no worker contexts) each copy holds the game while it
+// compiles, so they are made a slice of about 40 ms a frame: the frames in between show the card with how far it is.
 std::vector<GLuint> g_game_progs;
 void ahead_start() {
+    static unsigned long long s_slice_frame = kNever;
+    static int s_n = 0, s_nf = 0;
+    static ULONGLONG s_first = 0;
+    if (g_ahead_left > 0 && s_slice_frame == frame_id()) return;   // (one slice a frame)
+    s_slice_frame = frame_id();
+    if (g_ahead_left <= 0) { s_n = s_nf = 0; s_first = GetTickCount64(); }
     g_ahead = true;
-    int n = 0, nf = 0, q_rooms = 0, q_other = 0, progs = 0;
+    int n = 0, nf = 0, q_rooms = 0, q_other = 0, progs = 0, left = 0;
     if (g_game_progs.empty()) {
         for (GLuint p = 1; p < 4096; ++p)
             if (g.IsProgram(p)) g_game_progs.push_back(p);
     }
     const bool use_bg_precompile = !g_parallel && g_bin_cache_ok && g_bg_ok && g_src_salt.empty();
     const bool cache_only = !g_parallel && g_bin_cache_ok && !g_bg_ok && g_src_salt.empty();
+    const bool on_spot = !use_bg_precompile && !cache_only && !g_parallel;
+    if (on_spot) {   // the card needs the picture's finish; the rest are made here too, once (each tries once)
+        frox_build();
+        speck_build();
+        eye_build();
+        post_build();
+    }
     // Pause background workers while inspecting game programs and compiling small helper shaders on the main thread
     // so Intel's ICD compiler lock never stalls startup.
     if (use_bg_precompile) {
@@ -7631,6 +7718,7 @@ void ahead_start() {
             }
             continue;
         }
+        if (on_spot && GetTickCount64() - t_start >= 40) { ++left; continue; }   // (the next frame's slice)
         s.checked = true;
         if (build(p, s)) {
             ++n;
@@ -7639,11 +7727,22 @@ void ahead_start() {
             nf += build_fog_copy(p, s);
         }
     }
+    g_ahead_left = left;
+    if (left > 0) {
+        s_n += n;
+        s_nf += nf;
+        g_ahead = false;   // (called again next frame)
+        return;
+    }
+    if (on_spot) {
+        n += s_n;
+        nf += s_nf;
+    }
     frox_build();   // the air's volume, the specks, the glowing animal eyes, and the picture's finish
     speck_build();
     eye_build();
     post_build();
-    const unsigned long long ms_ahead = GetTickCount64() - t_start;
+    const unsigned long long ms_ahead = GetTickCount64() - (on_spot ? s_first : t_start);
     if (use_bg_precompile) {
         if (q_rooms + q_other > 0) {
             g_pc.active = true;
@@ -7656,11 +7755,7 @@ void ahead_start() {
             g_pc.t0 = GetTickCount64();
             g_pc.finished_at = 0;
             g_pc.tier = tier_now();
-            g_pc.drawn_comp = -1;
-            g_pc.drawn_done = -1;
-            g_pc.drawn_total = -1;
-            g_pc.drawn_warm = false;
-            g_pc.drawn_finish = false;
+            g_pc.drawn_ok = false;
             log("rock: %d programs (%llu ms); %d room and %d other cached; precompiling %d (%d room, %d other) in background",
                 progs, ms_ahead, n, nf, g_pc.total, q_rooms, q_other);
         } else {
@@ -7777,17 +7872,21 @@ void ahead_finish(GLuint now_bound) {
     const ULONGLONG t = GetTickCount64();
     if (t - last < 100) return;
     last = t;
+    LARGE_INTEGER fq, start;
+    QueryPerformanceFrequency(&fq);
+    QueryPerformanceCounter(&start);
     for (auto& kv : g_swaps) {
         Swap& s = kv.second;
         if (kv.first == now_bound || !s.pending || !build_done(s)) continue;
-        LARGE_INTEGER t0, t1, fq;
+        LARGE_INTEGER t0, t1;
         QueryPerformanceCounter(&t0);
         if (finish_build(kv.first, s) && s.tess) g.PatchParameteri(GL_PATCH_VERTICES, 3);
         QueryPerformanceCounter(&t1);
-        QueryPerformanceFrequency(&fq);
         log("rock: program %u: its %s copy finished ahead (%.0f ms)", kv.first, s.tess ? "room" : "air / water",
             1000.0 * (t1.QuadPart - t0.QuadPart) / fq.QuadPart);
-        return;   // one each time
+        // the ones done, until 4 ms are spent (the rest next time): one each time made 56 copies from the disk
+        // cache take 6 s
+        if (1000.0 * (t1.QuadPart - start.QuadPart) / fq.QuadPart >= 4.0) return;
     }
 }
 
@@ -10034,9 +10133,154 @@ void warmup_program(GLuint prog, bool tess, bool bind_ssbo) {
     while (g.GetError()) {}
 }
 
-// Render the shader pre-compilation progress card (title, progress bar, count, ETA) into g_pc.tex via GDI.
-void precompile_paint(int win_w, bool warming, bool finished, int comp_done, int comp_total) {
+// How long a copy takes to compile on this PC, so the card can say how long is left before the first copy of a batch
+// is done: the pace of the last batch compiled here (pace.txt in the cache folder), the first time a pace seen on a
+// fast card.
+double g_pace_compile = 0.0;          // seconds a copy, compiled
+constexpr double kPaceLoad = 0.12;    // seconds a copy loaded from the disk cache (they are taken one each 100 ms)
+std::wstring pace_path() {
+    if (!g_bin_cache_ok) return {};
+    const std::wstring& d = prog_cache_dir();
+    return d.empty() ? std::wstring() : d + L"\\pace.txt";
+}
+double pace_compile() {
+    if (g_pace_compile > 0.0) return g_pace_compile;
+    g_pace_compile = 0.15;
+    const std::wstring path = pace_path();
+    FILE* f = nullptr;
+    if (!path.empty() && _wfopen_s(&f, path.c_str(), L"rb") == 0 && f) {
+        double v = 0.0;
+        if (fscanf_s(f, "%lf", &v) == 1 && v > 0.01 && v < 30.0) g_pace_compile = v;
+        fclose(f);
+    }
+    return g_pace_compile;
+}
+void pace_keep(double each) {
+    if (!(each > 0.01 && each < 30.0)) return;
+    g_pace_compile = each;
+    const std::wstring path = pace_path();
+    FILE* f = nullptr;
+    if (!path.empty() && _wfopen_s(&f, path.c_str(), L"wb") == 0 && f) {
+        fprintf(f, "%.3f\n", each);
+        fclose(f);
+    }
+}
+
+// Seconds still to go in a batch of copies: at first from the usual pace, then more and more from the pace seen in
+// it (only that once 8 copies are done).
+int card_eta(double elapsed, int done, int total, double each) {
+    const int left = total - done;
+    if (left <= 0) return 0;
+    const double k = done >= 8 ? 1.0 : done / 8.0;
+    double usual = each * total - elapsed;
+    if (usual < each * left * 0.3) usual = each * left * 0.3;
+    const double seen = done > 0 ? elapsed * left / done : usual;
+    return static_cast<int>(ceil(usual * (1.0 - k) + seen * k));
+}
+
+// The batch of copies pending now, outside the worker contexts' precompile (CompileWatch): once a frame.
+void compile_watch_tick(ULONGLONG now) {
+    int left = g_ahead_left, fresh = g_ahead_left;
+    for (const auto& kv : g_swaps) {
+        const Swap& s = kv.second;
+        if (!s.pending && !s.bg_wait) continue;
+        ++left;
+        if (s.bg_wait || !s.cached_q || (s.pending_x && !s.cached_x) || (s.pending_g && !s.cached_g)) ++fresh;
+    }
+    CompileWatch& w = g_cw;
+    if (!w.on) {
+        if (left <= 0) return;
+        w = CompileWatch{};
+        w.on = true;
+        w.t0 = now;
+        w.total = w.left = left;
+    }
+    if (left < w.left) w.done += w.left - left;
+    else w.total += left - w.left;
+    w.left = left;
+    if (fresh) w.compiled = true;
+    const double el = static_cast<double>(now - w.t0) / 1000.0;
+    const char* what = w.compiled ? "compiling" : "loading";
+    if (!w.shown && left > 0 && (w.compiled || el >= 1.0)) {
+        w.shown = true;
+        log("rock: %s shaders (%s): %d copies, about %d s", what, kTier[tier_now()].name, w.total,
+            card_eta(el, w.done, w.total, w.compiled ? pace_compile() : kPaceLoad));
+    }
+    if (w.shown && left > 0 && w.done * 4 / w.total > w.logged_q) {
+        w.logged_q = w.done * 4 / w.total;
+        log("rock: %s shaders %d%% (%d / %d), about %d s left", what, w.done * 100 / w.total, w.done, w.total,
+            card_eta(el, w.done, w.total, w.compiled ? pace_compile() : kPaceLoad));
+    }
+    if (left == 0) {
+        w.on = false;
+        w.finished_at = now;
+        if (w.shown) log("rock: shaders ready: %d copies in %.1f s (%s)", w.total, el,
+                         w.compiled ? "compiled" : "from the disk cache");
+        if (w.compiled && w.total >= 8) pace_keep(el / w.total);
+    }
+}
+
+// The card's text for the worker contexts' precompile (g_pc): compiling (85 % of the bar), then warming each copy up
+// on the card (the last 15 %).
+CardText precompile_text(bool warming, bool finished, int comp_done, int comp_total) {
+    const Precompile& pc = g_pc;
+    CardText t;
+    const int tot = pc.total > 0 ? pc.total : 1;
+    const int dn = finished ? tot : (pc.done < tot ? pc.done : tot);
+    const int ctot = comp_total > 0 ? comp_total : 1;
+    const int cdn = comp_done > ctot ? ctot : (comp_done < 0 ? 0 : comp_done);
+    double frac = 1.0;
+    if (!finished) {
+        if (!warming) frac = 0.85 * (static_cast<double>(cdn) / static_cast<double>(ctot));
+        else frac = 0.85 + 0.15 * (static_cast<double>(dn) / static_cast<double>(tot));
+    }
+    t.pct = finished ? 100 : (static_cast<int>(frac * 100.0) > 99 ? 99 : static_cast<int>(frac * 100.0));
+    const ULONGLONG now = GetTickCount64();
+    const double elapsed_s = pc.t0 && now > pc.t0 ? static_cast<double>(now - pc.t0) / 1000.0 : 0.0;
+    const double warm_s = pc.rooms_total * 0.14 + (tot - dn) * 0.02;
+    if (finished) {
+        t.state = 2;
+        t.took_s = pc.t0 && pc.finished_at > pc.t0 ? static_cast<double>(pc.finished_at - pc.t0) / 1000.0 : elapsed_s;
+        swprintf_s(t.count, L"Ready: %d / %d  (Rooms %d, Environment %d)", tot, tot, pc.rooms_total, pc.other_total);
+    } else if (warming) {
+        t.state = 1;
+        const int r_rem = pc.rooms_total > pc.rooms_done ? pc.rooms_total - pc.rooms_done : 0;
+        t.eta_s = static_cast<int>(ceil(r_rem * 0.14 + (tot - dn) * 0.02));
+        swprintf_s(t.count, L"Warming up: %d / %d  (Rooms %d/%d, Environment %d/%d)", dn, tot, pc.rooms_done,
+                   pc.rooms_total, pc.other_done, pc.other_total);
+    } else {
+        t.state = 0;
+        t.eta_s = card_eta(elapsed_s, cdn, ctot, pace_compile()) + static_cast<int>(ceil(warm_s));
+        swprintf_s(t.count, L"Compiling: %d / %d  (Rooms %d, Environment %d)", cdn, ctot, pc.rooms_total,
+                   pc.other_total);
+    }
+    return t;
+}
+
+// The card's text for any other batch (g_cw).
+CardText watch_text(ULONGLONG now) {
+    const CompileWatch& w = g_cw;
+    CardText t;
+    const int tot = w.total > 0 ? w.total : 1;
+    const double el = static_cast<double>((w.on ? now : w.finished_at) - w.t0) / 1000.0;
+    if (!w.on) {
+        t.state = 2;
+        t.pct = 100;
+        t.took_s = el;
+        swprintf_s(t.count, L"Ready: %d / %d shader copies", tot, tot);
+        return t;
+    }
+    t.state = w.compiled ? 0 : 3;
+    t.pct = w.done * 100 / tot > 99 ? 99 : w.done * 100 / tot;
+    t.eta_s = card_eta(el, w.done, tot, w.compiled ? pace_compile() : kPaceLoad);
+    swprintf_s(t.count, L"%ls: %d / %d shader copies", w.compiled ? L"Compiling" : L"Loading", w.done, tot);
+    return t;
+}
+
+// Paint the card (title and percentage, the bar, the count and the time left, a note) into g_pc.tex with GDI.
+void precompile_paint(int win_w, const CardText& t, int tier) {
     Precompile& pc = g_pc;
+    const bool finished = t.state == 2, warming = t.state == 1 || t.state == 3;
     int w = win_w * 44 / 100;
     if (w < 480) w = 480;
     if (w > 680) w = 680;
@@ -10077,18 +10321,9 @@ void precompile_paint(int win_w, bool warming, bool finished, int comp_done, int
     FillRect(dc, &top_bar, br_acc);
 
     const int pad = 18;
-    const int tot = pc.total > 0 ? pc.total : 1;
-    const int dn = finished ? tot : (pc.done < tot ? pc.done : tot);
-    const int ctot = comp_total > 0 ? comp_total : 1;
-    const int cdn = comp_done > ctot ? ctot : (comp_done < 0 ? 0 : comp_done);
-    double frac = 1.0;
-    if (!finished) {
-        if (!warming) frac = 0.85 * (static_cast<double>(cdn) / static_cast<double>(ctot));
-        else frac = 0.85 + 0.15 * (static_cast<double>(dn) / static_cast<double>(tot));
-    }
-    const int pct = finished ? 100 : (static_cast<int>(frac * 100.0) > 99 ? 99 : static_cast<int>(frac * 100.0));
+    const double frac = t.pct / 100.0;
 
-    // Progress bar trough + fill
+    // The bar
     const int bx0 = pad, bx1 = w - pad, by0 = 42, by1 = 58;
     RECT bar_rc = {bx0, by0, bx1, by1};
     FillRect(dc, &bar_rc, br_tr);
@@ -10108,78 +10343,51 @@ void precompile_paint(int win_w, bool warming, bool finished, int comp_done, int
     HFONT f_hint = CreateFontW(-11, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                                CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
     SetBkMode(dc, TRANSPARENT);
-    const char* tier_name = (pc.tier >= 0 && pc.tier < Q_TIERS) ? kTier[pc.tier].name : kTier[tier_now()].name;
+    const char* tier_name = kTier[(tier >= 0 && tier < Q_TIERS) ? tier : tier_now()].name;
 
-    // Row 1: Title + Percentage
+    // Title and percentage
     HGDIOBJ of = SelectObject(dc, f_title);
     wchar_t title[128];
-    if (finished) swprintf_s(title, L"TRR Shader Optimization Complete  -  %hs", tier_name);
-    else if (warming) swprintf_s(title, L"TRR Warming Up GPU Shaders  -  %hs", tier_name);
+    if (finished) swprintf_s(title, L"TRR Shaders Ready  -  %hs", tier_name);
+    else if (t.state == 1) swprintf_s(title, L"TRR Warming Up Shaders  -  %hs", tier_name);
+    else if (t.state == 3) swprintf_s(title, L"TRR Loading Shaders  -  %hs", tier_name);
     else swprintf_s(title, L"TRR Compiling Shaders  -  %hs", tier_name);
     SetTextColor(dc, RGB(242, 245, 250));
     RECT r_title = {pad, 13, w - pad - 72, 36};
     DrawTextW(dc, title, -1, &r_title, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
     wchar_t pct_s[16];
-    swprintf_s(pct_s, L"%d%%", pct);
+    swprintf_s(pct_s, L"%d%%", t.pct);
     SetTextColor(dc, accent_hi);
     RECT r_pct = {w - pad - 76, 12, w - pad, 36};
     DrawTextW(dc, pct_s, -1, &r_pct, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
-    // Row 3: Count breakdown + Live ETA
+    // The count and the time left
     SelectObject(dc, f_body);
-    wchar_t left_s[128];
-    if (finished) {
-        swprintf_s(left_s, L"Ready: %d / %d  (Rooms %d, Environment %d)", tot, tot, pc.rooms_total, pc.other_total);
-    } else if (warming) {
-        swprintf_s(left_s, L"GPU Pipeline Warmup: %d / %d  (Rooms %d/%d, Env %d/%d)", dn, tot,
-                   pc.rooms_done, pc.rooms_total, pc.other_done, pc.other_total);
-    } else {
-        swprintf_s(left_s, L"Compiling: %d / %d  (Rooms %d, Environment %d)", cdn, ctot,
-                   pc.rooms_total, pc.other_total);
-    }
     SetTextColor(dc, RGB(214, 220, 232));
     RECT r_left = {pad, 65, w - pad - 180, 86};
-    DrawTextW(dc, left_s, -1, &r_left, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    DrawTextW(dc, t.count, -1, &r_left, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
 
     wchar_t eta_s[64];
-    const ULONGLONG now = GetTickCount64();
-    const double elapsed_s = pc.t0 && now > pc.t0 ? static_cast<double>(now - pc.t0) / 1000.0 : 0.0;
-    if (finished) {
-        const double total_s = pc.t0 && pc.finished_at > pc.t0 ? static_cast<double>(pc.finished_at - pc.t0) / 1000.0 : elapsed_s;
-        swprintf_s(eta_s, L"Finished in %.1fs", total_s);
-        SetTextColor(dc, accent_hi);
-    } else if (warming) {
-        const int r_rem = pc.rooms_total > pc.rooms_done ? pc.rooms_total - pc.rooms_done : 0;
-        const int rem_s = static_cast<int>(ceil(r_rem * 0.14 + (tot - dn) * 0.02));
-        if (rem_s <= 1) swprintf_s(eta_s, L"ETA: almost done...");
-        else swprintf_s(eta_s, L"ETA: ~%ds", rem_s);
-        SetTextColor(dc, accent_hi);
-    } else if (cdn <= 0 || elapsed_s < 0.3) {
-        swprintf_s(eta_s, L"ETA: calculating...");
-        SetTextColor(dc, RGB(228, 210, 160));
-    } else {
-        const double warm_est = pc.rooms_total * 0.14 + 0.5;
-        const int rem_s = static_cast<int>(ceil((elapsed_s / static_cast<double>(cdn)) * static_cast<double>(ctot - cdn) + warm_est));
-        if (rem_s <= 1) swprintf_s(eta_s, L"ETA: almost done...");
-        else if (rem_s >= 60) swprintf_s(eta_s, L"ETA: ~%dm %ds", rem_s / 60, rem_s % 60);
-        else swprintf_s(eta_s, L"ETA: ~%ds", rem_s);
-        SetTextColor(dc, RGB(242, 212, 134));
-    }
+    if (finished) swprintf_s(eta_s, L"Done in %.1f s", t.took_s);
+    else if (t.eta_s <= 1) swprintf_s(eta_s, L"Almost done");
+    else if (t.eta_s >= 60) swprintf_s(eta_s, L"About %d min %d s left", t.eta_s / 60, t.eta_s % 60);
+    else swprintf_s(eta_s, L"About %d s left", t.eta_s);
+    SetTextColor(dc, finished || warming ? accent_hi : RGB(242, 212, 134));
     RECT r_eta = {w - pad - 185, 65, w - pad, 86};
     DrawTextW(dc, eta_s, -1, &r_eta, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
-    // Row 4: Sub-note
+    // A note
     SelectObject(dc, f_hint);
     SetTextColor(dc, RGB(144, 156, 176));
     RECT r_hint = {pad, 90, w - pad, 108};
-    const wchar_t* hint = finished
-        ? L"All shaders cached to disk. Gameplay will now run smoothly without stutters."
-        : L"Generated once per graphics quality preset and cached to disk for stutter-free play.";
+    const wchar_t* hint = finished       ? L"Kept on disk: the next start loads them in a moment."
+                          : t.state == 3 ? L"Loading the copies compiled at an earlier start from the disk cache."
+                                         : L"Made once for each graphics quality and kept on disk. You can play meanwhile.";
     DrawTextW(dc, hint, -1, &r_hint, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
     GdiFlush();
-    // Set explicit alpha for GDI 32-bit BGRA pixels (GDI leaves alpha byte 0).
+    // GDI leaves the alpha byte 0: the card's own colour slightly see-through, everything drawn on it solid.
     uint8_t* px = static_cast<uint8_t*>(bits);
     for (int y = 0; y < ht; ++y) {
         for (int x = 0; x < w; ++x) {
@@ -10194,12 +10402,9 @@ void precompile_paint(int win_w, bool warming, bool finished, int comp_done, int
     });
     pc.tw = w;
     pc.th = ht;
-    pc.drawn_comp = comp_done;
-    pc.drawn_done = pc.done;
-    pc.drawn_total = pc.total;
-    pc.drawn_warm = warming;
-    pc.drawn_finish = finished;
-    pc.drawn_at = now;
+    pc.drawn = t;
+    pc.drawn_ok = true;
+    pc.drawn_at = GetTickCount64();
 
     SelectObject(dc, of);
     SelectObject(dc, ob);
@@ -10216,23 +10421,43 @@ void precompile_paint(int win_w, bool warming, bool finished, int comp_done, int
     DeleteDC(dc);
 }
 
+// The card, once a frame (from SwapBuffers): while copies are compiled or loaded, and for 1.8 s once they are ready.
 void precompile_draw(HDC dc) {
     Precompile& pc = g_pc;
     const ULONGLONG now = GetTickCount64();
-    const bool finished = !pc.active && pc.finished_at != 0 && (now - pc.finished_at < 1800);
-    if (!pc.active && !finished) return;
+    const bool pc_finished = !pc.active && pc.finished_at != 0 && (now - pc.finished_at < 1800);
+    CardText ct;
+    int tier = tier_now();
+    if (pc.active || pc_finished) {
+        g_cw.on = false;   // (the worker contexts' own count shows)
+        const int comp_done = g_bg ? g_bg->batch_done.load(std::memory_order_acquire) : 0;
+        const int comp_total = g_bg ? g_bg->batch_total.load(std::memory_order_acquire) : 0;
+        const bool warming = pc.active && (!g_bg || g_bg->active_jobs.load(std::memory_order_acquire) <= 0);
+        ct = precompile_text(warming, pc_finished, comp_done, comp_total);
+        tier = pc.tier;
+    } else {
+        compile_watch_tick(now);
+        const CompileWatch& w = g_cw;
+        if (!w.shown || (!w.on && now - w.finished_at >= 1800)) {
+            g_sp_state.store(-1, std::memory_order_release);
+            return;
+        }
+        ct = watch_text(now);
+    }
+    g_sp_pct.store(ct.pct, std::memory_order_relaxed);
+    g_sp_eta.store(ct.eta_s, std::memory_order_relaxed);
+    g_sp_done.store(pc.active || pc_finished ? pc.done : g_cw.done, std::memory_order_relaxed);
+    g_sp_total.store(pc.active || pc_finished ? pc.total : g_cw.total, std::memory_order_relaxed);
+    g_sp_state.store(ct.state, std::memory_order_release);
+    if (menu_is_open()) return;   // (a TRR menu over the game shows it at its foot instead)
     if (!post_build()) return;
     RECT rc = {};
     const HWND wnd = WindowFromDC(dc);
     if (!wnd || !GetClientRect(wnd, &rc) || rc.right <= 0 || rc.bottom <= 0) return;
     const int W = rc.right, H = rc.bottom;
-    const int comp_done = g_bg ? g_bg->batch_done.load(std::memory_order_acquire) : 0;
-    const int comp_total = g_bg ? g_bg->batch_total.load(std::memory_order_acquire) : 0;
-    const bool warming = pc.active && (!g_bg || g_bg->active_jobs.load(std::memory_order_acquire) <= 0);
-    const bool need_paint = !pc.tex || pc.tw <= 0 || comp_done != pc.drawn_comp || pc.done != pc.drawn_done ||
-                            pc.total != pc.drawn_total || warming != pc.drawn_warm || finished != pc.drawn_finish ||
-                            (pc.active && now - pc.drawn_at >= 250);
-    if (need_paint) precompile_paint(W, warming, finished, comp_done, comp_total);
+    const bool need_paint = !pc.tex || pc.tw <= 0 || !pc.drawn_ok || !ct.same(pc.drawn) ||
+                            (ct.state != 2 && now - pc.drawn_at >= 250);
+    if (need_paint) precompile_paint(W, ct, tier);
     if (!pc.tex || pc.tw <= 0) return;
     const Post& p = g_pp;
     GLint drawfb = 0, vao = 0, active = 0, prog = 0, vp[4] = {};
@@ -10281,6 +10506,21 @@ void precompile_draw(HDC dc) {
     if (depth_test) g.Enable(GL_DEPTH_TEST_);
 }
 
+}  // namespace
+
+bool rock_shader_progress(ShaderProgress* p) {
+    const int state = g_sp_state.load(std::memory_order_acquire);
+    if (state < 0 || !g_gl_ready) return false;
+    p->state = state;
+    p->pct = g_sp_pct.load(std::memory_order_relaxed);
+    p->eta_s = g_sp_eta.load(std::memory_order_relaxed);
+    p->done = g_sp_done.load(std::memory_order_relaxed);
+    p->total = g_sp_total.load(std::memory_order_relaxed);
+    return true;
+}
+
+namespace {
+
 BOOL WINAPI hk_swap_buffers(HDC dc) {
     g_fr.hooked = true;
     const bool gl = g_gl_ready;
@@ -10289,7 +10529,17 @@ BOOL WINAPI hk_swap_buffers(HDC dc) {
             rebuild_all();
             ahead_start();
         }
-        if (g_ahead) bg_poll();
+        if (g_ahead) {
+            // The copies also finish here, between frames: a screen that keeps one program bound (the legal and logo
+            // screens) calls no glUseProgram, and the batch would stand still on them. finish_build unbinds; the
+            // program bound for the next frame is put back.
+            GLint cur = 0, after = 0;
+            g.GetIntegerv(GL_CURRENT_PROGRAM_, &cur);
+            ahead_finish(g_game_prog);
+            g.GetIntegerv(GL_CURRENT_PROGRAM_, &after);
+            if (after != cur) g.UseProgram(static_cast<GLuint>(cur));
+        }
+        if (!g_grave.empty()) grave_tick();
     }
     if (g_tracing) {
         g_tracing = false;
