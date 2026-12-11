@@ -1,5 +1,12 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+2.6.2-beta
+- Lara's Home (extended): the beach. Lara still wades in only as far as before, but the seabed no longer rises
+  in a ridge just past the shallows with the sky's picture behind it: it goes on far out under the sea and
+  fades into the sea painted on the sky.
+- Graphics, Lara's Home: what is far away fades into the picture of the sky behind it instead of into a flat
+  pale band, and the far water no longer turns white with distance: it fades into the painted sea.
+
 2.6.1-beta
 - Graphics: the shaders' progress shows whenever they are compiled or loaded, on every graphics card: a card on
   the game's picture says what is done, how far it is (per cent) and how long is left, and while a TRR menu is
