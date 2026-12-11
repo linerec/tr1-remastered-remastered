@@ -56,6 +56,10 @@ amount, blurred where the face is only partly gone (no clouds through the sea st
 colour is read from a world draw's `uFogColor` (the sky's program has none). Sky pixels (depth 1) are left alone.
 `[rock] debug_cut` 65536 turns it off. Seen in game by Claude (2026-12-11): the beach looking E, NE and SE, the
 parkland W and SSW; no seam where the sea faces end. Not seen: other screen sizes, Graphics off (then the band stays).
+Then the water (owner: the far water went white with distance): faces under the sea's surface (`Atmos::sea_y`, 5120
+in Lara's Home; world y from the depth and the game's view, `uHazeV`) take the sky sharp, so the water becomes the
+painted sea behind it instead of the blurred bright sky over the horizon; and in Lara's Home the game's fog line fades
+added light to nothing (`fog_blend` 4: the sea's 4 to 6 added layers no longer take the pale fog colour with distance).
 
 ## 2. Branches and rules
 

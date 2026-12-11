@@ -427,10 +427,14 @@ struct Atmos {
     float shaft_rgb[3];
     bool breath;
     float flesh;
+    // the sea's surface (world y; the sky haze: faces below it are seen through the sea, which takes the sky's own
+    // picture as it goes, kPostFix); 0 none
+    float sea_y = 0.0f;
 };
 const Atmos kAtmos[] = {
-    // 0 Lara's Home: still indoor air, a little dust in the light from the windows
-    {{0.78f, 0.76f, 0.72f}, 0.25f, 0.0f, 0.0f, 1.0f, SP_DUST, 0.5f, 1.0f, {1.00f, 0.93f, 0.80f}, false, 0.0f},
+    // 0 Lara's Home: still indoor air, a little dust in the light from the windows; the sea of the coast (trr_home
+    // coastland.py SLY) at 5120
+    {{0.78f, 0.76f, 0.72f}, 0.25f, 0.0f, 0.0f, 1.0f, SP_DUST, 0.5f, 1.0f, {1.00f, 0.93f, 0.80f}, false, 0.0f, 5120.0f},
     // 1 Caves: the cold
     {{0.52f, 0.66f, 0.88f}, 1.0f, 1.0f, 1.0f, 1.0f, SP_ICE, 1.0f, 0.8f, {0.86f, 0.93f, 1.00f}, true, 0.0f},
     // 2 City of Vilcabamba: cool mountain air, a light mist over the ponds
@@ -1004,7 +1008,8 @@ vec3 rk_shot_move(vec3 p) {
 )GLSL";
 
 // The fog put onto a pixel (f: rk_air's answer). mode: 0 premultiplied colour, 1 opaque, 2 added light (it fades
-// to black), 3 multiplied (it fades to white); the draw's own blending (uFogN.w) wins over the game's line.
+// to black), 3 multiplied (it fades to white), 4 added light that the game's own fog fades too (fog_blend); the
+// draw's own blending (uFogN.w) wins over the game's line.
 const char* const kFogApply = R"GLSL(
 vec4 rk_fog_apply(vec4 d, vec4 f, int mode) {
     // (1: an opaque draw, whatever the texture's alpha: the snow textures' is near 0, and taken as premultiplied the
@@ -1012,7 +1017,7 @@ vec4 rk_fog_apply(vec4 d, vec4 f, int mode) {
     if (uFogN.w > 0.5) mode = int(uFogN.w + 0.5);
     if (mode == 0) d.xyz = d.xyz * f.a + f.rgb * d.w;
     else if (mode == 1) d.xyz = d.xyz * f.a + f.rgb;
-    else if (mode == 2) d.xyz *= f.a;
+    else if (mode == 2 || mode == 4) d.xyz *= f.a;
     else d.xyz = mix(vec3(d.w), d.xyz, f.a);
     return d;
 }
@@ -1430,8 +1435,9 @@ uniform sampler2D uDep;
 uniform sampler2D uSky;   // the sky behind everything (sRGB texture: reads linear)
 uniform mat4 uIP;
 uniform vec4 uRes;     // xy one pixel (uv)
-uniform vec4 uHaze;    // x 1 on, y the game's fog distance; rgb of uHazeC: the game's fog colour (linear)
-uniform vec4 uHazeC;
+uniform vec4 uHaze;    // x 1 on, y the game's fog distance, z the blur's mip level, w the sea's surface (world y; 0 none)
+uniform vec4 uHazeC;   // rgb the game's fog colour (linear)
+uniform vec4 uHazeV[4];   // the game's view (rows: xyz the axes, w the eye's place)
 in vec2 vUV;
 out vec4 fragColor;
 float rk_l(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -1447,13 +1453,18 @@ void main() {
     if (d0 <= 1e-5) { fragColor = vec4(c0, rk_l(c0)); return; }
     // (depth 1: the sky itself, nothing in front of it. Where the world is only partly gone the sky is taken blurred,
     // its broad colour, or a pillar against the clouds showed them through itself; the far edge takes it sharp, the
-    // picture of the sea going on where the faces end.)
+    // picture of the sea going on where the faces end. Under the sea's surface it is taken sharp all the way: the
+    // blur brought the bright sky over the horizon down onto the water, a pale sheen under the sun.)
     if (uHaze.x > 0.5 && d0 < 0.9999999) {
-        float k = rk_vd_d(vUV, d0) / uHaze.y;
+        vec4 v = uIP * vec4(vUV * 2.0 - 1.0, d0 * 2.0 - 1.0, 1.0);
+        v.xyz /= v.w;
+        float k = length(v.xyz) / uHaze.y;
         float gone = 1.0 - exp(-k * k);
         if (gone > 0.002) {
             float g2 = gone * gone, g6 = g2 * g2 * g2;
-            vec3 sky = textureLod(uSky, vUV, uHaze.z * (1.0 - g6)).rgb;
+            float wy = uHazeV[1].w + v.x * uHazeV[0].y + v.y * uHazeV[1].y + v.z * uHazeV[2].y;
+            float sea = uHaze.w != 0.0 ? smoothstep(uHaze.w - 48.0, uHaze.w + 48.0, wy) : 0.0;
+            vec3 sky = textureLod(uSky, vUV, uHaze.z * (1.0 - g6) * (1.0 - sea)).rgb;
             c0 = rk_enc(max(rk_dec(c0) + gone * (sky - uHazeC.rgb), vec3(0.0)));
         }
     }
@@ -2730,7 +2741,7 @@ struct Prog {
     GLint grass_slot = -1;     // uGrassSlot (zero-GS grass ring slot)
     GLint flash_p = -1, flash_d = -1;   // uFlashP, uFlashD (chest flashlight)
     unsigned long long ip_frame = kNever;
-    float fog_blend = -1.0f;   // what uFogN.w has: 0 the line's own way, 2 added light, 3 multiplied (-1 unknown)
+    float fog_blend = -1.0f;   // what uFogN.w has: 0 the line's own way, 2 added light, 3 multiplied, 4 added light the game's fog fades too (-1 unknown)
     unsigned long long fog_frame = kNever, snow_frame = kNever;   // the frame its per-frame values are of
     float view_k = -1.0f;      // the uRock3 it has (the viewport's height goes into it)
 };
@@ -3640,7 +3651,9 @@ bool inject_fog(std::string& f, const char* rel) {
         const std::string fl_hit = rel && (mode == 0 || mode == 1)
                                        ? " if (uFogN.w < 1.5) { vec3 rk_fl = rk_flash_obj(rk_fwp); d.xyz = d.xyz * (1.0 + rk_fl * 1.55) + rk_fl * (0.045 * d.w); }"
                                        : "";
-        const std::string put = "{ " + line + fl_hit + " d = rk_fog_apply(d, " + f_of + ", " + std::to_string(mode) + "); }";
+        // (uFogN.w 4: added light the game's line fades to nothing instead of toward its fog colour, fog_blend)
+        const std::string put = "{ if (uFogN.w > 3.5) d.xyz *= vFog; else { " + line + " }" + fl_hit +
+                                " d = rk_fog_apply(d, " + f_of + ", " + std::to_string(mode) + "); }";
         f.replace(a, e - a, put);
         a += put.size() - 1;
         ++lines;
@@ -7450,7 +7463,9 @@ int viewport_h() {
 
 // Every draw of a copy with the fog: how the game blends it. The game's fog line assumes premultiplied colour (its own
 // fog colour is black in the dark levels, where that does not matter); light added on top (light shafts, glows,
-// waterfalls) only fades in the cold fog, it gets none of its light, or each layer would glow.
+// waterfalls) only fades in the cold fog, it gets none of its light, or each layer would glow. In Lara's Home (4) the
+// game's own fog fades it to nothing too: its fog colour is pale there, and the sea's added layers (water, foam, the
+// sun's glints, 4 to 6 deep) each took some of it with distance, a white sheen over the far water.
 constexpr GLint GL_ONE_ = 1, GL_SRC_COLOR_ = 0x0300, GL_DST_COLOR_ = 0x0306;
 void fog_blend(Prog& s) {
     if (s.fog[4] < 0 || !g_fog_on) return;
@@ -7459,7 +7474,7 @@ void fog_blend(Prog& s) {
     if (t.blend) {
         const GLint src = static_cast<GLint>(t.src), dst = static_cast<GLint>(t.dst);
         m = 0.0f;   // the game's line: premultiplied
-        if (dst == GL_ONE_) m = 2.0f;
+        if (dst == GL_ONE_) m = g_level.ok && g_level.number == 0 ? 4.0f : 2.0f;
         else if (src == GL_DST_COLOR_ || dst == GL_SRC_COLOR_) m = 3.0f;
     }
     if (m == s.fog_blend) return;
@@ -9261,7 +9276,7 @@ struct Post {
     GLint ao_dep = -1, ao_p = -1, ao_ip = -1, ao_ao = -1, ao_res = -1;
     GLint bu_ao = -1, bu_dep = -1, bu_ip = -1, bu_res = -1;
     GLint br_col = -1, br_bloom = -1, dn_src = -1, dn_res = -1, up_src = -1, up_res = -1;
-    GLint fx_col = -1, fx_dep = -1, fx_ip = -1, fx_res = -1, fx_sky = -1, fx_haze = -1, fx_hazec = -1;
+    GLint fx_col = -1, fx_dep = -1, fx_ip = -1, fx_res = -1, fx_sky = -1, fx_haze = -1, fx_hazec = -1, fx_hazev = -1;
     GLint aa_col = -1, aa_res = -1, aa_aa = -1;
     GLint fi_col = -1, fi_ao = -1, fi_bloom = -1, fi_post = -1, fi_post2 = -1, fi_ts = -1, fi_th = -1, fi_res = -1;
     GLint hu_tex = -1, hu_res = -1, ui_tex = -1;
@@ -9352,7 +9367,7 @@ bool post_build() {
     p.up_src = loc(p.p_up, "uSrc"); p.up_res = loc(p.p_up, "uRes");
     p.fx_col = loc(p.p_fix, "uCol"); p.fx_dep = loc(p.p_fix, "uDep"); p.fx_ip = loc(p.p_fix, "uIP");
     p.fx_res = loc(p.p_fix, "uRes"); p.fx_sky = loc(p.p_fix, "uSky"); p.fx_haze = loc(p.p_fix, "uHaze");
-    p.fx_hazec = loc(p.p_fix, "uHazeC");
+    p.fx_hazec = loc(p.p_fix, "uHazeC"); p.fx_hazev = loc(p.p_fix, "uHazeV");
     p.aa_col = loc(p.p_aa, "uCol"); p.aa_res = loc(p.p_aa, "uRes"); p.aa_aa = loc(p.p_aa, "uAa");
     p.fi_col = loc(p.p_final, "uCol"); p.fi_ao = loc(p.p_final, "uAoTex"); p.fi_bloom = loc(p.p_final, "uBloomTex");
     p.fi_post = loc(p.p_final, "uPost"); p.fi_post2 = loc(p.p_final, "uPost2"); p.fi_ts = loc(p.p_final, "uTintS");
@@ -9616,7 +9631,9 @@ void post_pass() {
         const bool haze = g_sky.frame == frame && g_sky.w == W && g_sky.h == H && !(g_cut & 65536);
         const GLint us = kSkyUnit;
         if (haze) bind(kSkyUnit, g_sky.tex);
-        const float hz[4] = {haze ? 1.0f : 0.0f, 15000.0f, g.GenerateMipmap ? 5.5f : 0.0f, 0.0f};
+        const Atmos* at = atmos_of(g_level.number);
+        const float hz[4] = {haze ? 1.0f : 0.0f, 15000.0f, g.GenerateMipmap ? 5.5f : 0.0f, at ? at->sea_y : 0.0f};
+        g.ProgramUniform4fv(p.p_fix, p.fx_hazev, 4, g_fx.view);
         g.ProgramUniform1iv(p.p_fix, p.fx_sky, 1, &us);
         g.ProgramUniform4fv(p.p_fix, p.fx_haze, 1, hz);
         g.ProgramUniform4fv(p.p_fix, p.fx_hazec, 1, g_sky.fog);
