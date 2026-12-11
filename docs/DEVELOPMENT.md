@@ -25,7 +25,10 @@ back under them (open item 13). **2.5.0-beta** (2026-12-10) adds **Graphics** (`
 tessellated rough rock, grass, deep snow and sand with prints, each level's own air (a froxel volume of fog, mist and
 light shafts that enter rooms only through their openings), water with reflections and waves, Relief (parallax
 occlusion mapping on masonry), a picture finish (AA, AO, bloom, grading) and quality tiers with Auto; the Graphics and
-World panels (G, W). The owner has played most of it in Caves on a 4070 Super and an Intel Arc laptop.
+World panels (G, W). The owner has played most of it in Caves on a 4070 Super and an Intel Arc laptop. **2.5.1-beta**
+(2026-12-11) is a hotfix built from the 2.5.0-beta code (branch `hotfix-2.5.1`): with Graphics on, any engine water
+surface in view froze and smeared the picture (reported on Nexus from City of Vilcabamba); the fix is also on
+`trr-dev`.
 
 ## 2. Branches and rules
 
@@ -379,6 +382,17 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   or switch it off). Gallery: six Graphics shots (Caves air, deep snow, Egypt relief, Atlantis, Lara's Home finish,
   the Graphics panel; 1920x1080 on Ultra, DLL 0E589F24) with captions, placed first; the start screen stays the
   thumbnail. An image title with an apostrophe got a 403 from media/save: write captions without apostrophes.
+- 2026-12-11: `TRR-2.5.1-beta.zip` (from 8053d7f on branch `hotfix-2.5.1`, which starts at f13572a, the 2.5.0-beta
+  code without the two later trr-dev commits; tomb1.dll SHA-256 74C810CE...6E69, zip 8B31AD7F...7EFF) was uploaded
+  with "Update existing file" on the 2.5.0-beta main file (not archived; 2.5.0-beta is under "Old files"), "Update
+  mod version" ticked (2.5.1-beta), a 4-line changelog, the file description with the branch, commit and hash. Same
+  steps as 2.5.0-beta (patched input click, then file_upload). Full description changed in place by exact anchors:
+  the intro's version, branch/commit/hash, "(2.0.0-beta to 2.5.1-beta)" and one 2.5.1-beta line; the short
+  description has no version and was not touched. The fix was checked in game first: a 2.5.0-beta build froze in
+  Vilcabamba on the run north to the first pool, this build did not. Reply posted under TarukNightclaw's report
+  (10 Dec 5:33PM) with the update steps and the Graphics-off fallback. The game's mod page path is
+  `tombraidertrilogyremastered`, not `tombraideriiiiremastered`. Unlike the last uploads, the virus scan was still
+  running several minutes after this one.
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
   (owenkdev, 03 Dec 10:46PM) asks for the exact ledge-grab moves (open item 10).
 - What was learned about the quarantine: Nexus publishes no list of blocked file types. Its help page names
