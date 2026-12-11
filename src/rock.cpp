@@ -3609,8 +3609,11 @@ bool inject_fog(std::string& f, const char* rel) {
         const std::string line = f.substr(a, e - a);
         // braces: the game's line may be the whole body of an if / else
         const std::string f_of = std::string("rk_air(") + (rel ? rel : "vPos") + ")";
+        // The flashlight and the fill round Lara light what the draw covers, not light added on top (uFogN.w 2) or
+        // multiplied (3): an added sprite's texture is opaque over its whole square (black where it shows nothing),
+        // so each sprite near Lara showed as a pale square, a stack of nested rectangles round her head.
         const std::string fl_hit = rel && (mode == 0 || mode == 1)
-                                       ? " { vec3 rk_fl = rk_flash_obj(rk_fwp); d.xyz = d.xyz * (1.0 + rk_fl * 1.55) + rk_fl * (0.045 * d.w); }"
+                                       ? " if (uFogN.w < 1.5) { vec3 rk_fl = rk_flash_obj(rk_fwp); d.xyz = d.xyz * (1.0 + rk_fl * 1.55) + rk_fl * (0.045 * d.w); }"
                                        : "";
         const std::string put = "{ " + line + fl_hit + " d = rk_fog_apply(d, " + f_of + ", " + std::to_string(mode) + "); }";
         f.replace(a, e - a, put);

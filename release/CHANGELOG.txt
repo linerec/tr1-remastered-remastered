@@ -6,6 +6,10 @@ Next (not released yet)
   open (changing Quality in the Graphics panel, say) a line at its foot says the same. The copies are taken up as
   soon as the driver has them ready: on a GeForce RTX 4070 SUPER the first start after an update compiles them
   in about 2 s instead of 19 s, and changing Quality no longer holds the game for seconds.
+- Fixed: with Graphics on, pale nested rectangles still showed round Lara's head at the mouth of Caves, with the
+  flashlight on or off; 2.6.0-beta's change to the light shafts had not removed them. The flashlight's light and
+  the soft fill round Lara were put onto the game's glowing sprites, which add their light to the picture, over
+  each sprite's whole square. Those sprites now get neither.
 
 2.6.0-beta
 - Lara's Home, extended (new, optional: the folder LarasHome in this archive; README, INSTALL step 4): the
