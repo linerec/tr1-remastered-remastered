@@ -30,8 +30,10 @@ WALK = [('WS', (71, 76, 4, 31)), ('WN', (71, 76, 49, 76)),
         ('E2S', (104, 132, 4, 28)), ('E2M', (104, 132, 28, 52)), ('E2N', (104, 132, 52, 76)),
         ('CY', (106, 133, 76, 92)),                     # the churchyard (church.py)
         ('CWS', (132, 149, 52, 76)), ('CWN', (133, 149, 76, 96)), ('CE', (149, 179, 66, 96)),   # coastland.py
-        ('MN', (149, 179, 47, 66)), ('MS', (149, 179, 22, 47))]                                 # mountain.py
-COAST = ('CWS', 'CWN', 'CE', 'MN', 'MS')
+        ('MN', (149, 179, 47, 66)), ('MS', (149, 179, 22, 47)),                                 # mountain.py
+        ('SE1', (179, 209, 16, 46)), ('SE2', (179, 209, 46, 76)), ('SE3', (179, 209, 76, 106)),  # the far sea
+        ('SE4', (179, 209, 106, 126)), ('SN', (149, 179, 96, 126))]                             # (coastland.FAR)
+COAST = ('CWS', 'CWN', 'CE', 'MN', 'MS', 'SE1', 'SE2', 'SE3', 'SE4', 'SN')
 CLASSIC_VMAX = 3900          # classic vertices per room: the engine's transform buffer holds 4096
 # scenery ground outside the boundary hedge (sectors), as far as int16 room coordinates allow
 SCENERY = (70, 136, -4, 99)

@@ -9,7 +9,9 @@ World cells, sectors of 1024 (x east, z north), half-open ranges. Walkable:
   combe     x 143..166, z 81..88   down to the cove beach (sand from x 157); the sea from x 168, its edge is a wall
 Rooms: CWS x 132..148 z 52..75 (fields, a copse), CWN x 133..148 z 76..95 (lane, crest), CE x 149..178 z 66..95
 (headland, combe, beach and the near sea). A room's mesh reaches 32 blocks from its corner, so CE draws the sea out
-to x 179 and the coast south to z 34; past that is the sky dome's endless sea.
+to x 179 and the coast south to z 34. Beyond, sea rooms (FAR: walls only, nobody walks there) carry the seabed and the
+water on: SE1..SE4 x 179..208 from z 16 to z 125 and SN x 149..178 z 96..125, about 40 blocks out from the beach,
+where the haze has long had them; past that is the sky dome's endless sea.
 South of the headland the mountain (mountain.py): rooms MN x 149..178 z 47..65 and MS x 149..178 z 22..46 draw the
 track, the peak, the gateway and the sea east and south of them (to z 16).
 
@@ -29,11 +31,15 @@ VDT = np.dtype([('p', '<i2', 4), ('n', 'u1', 4), ('l', 'u1', 4), ('c', 'u1', 4)]
 SL = 20                                 # sea level, clicks
 SLY = SL * 256
 ROOMS = {'CWS': (132, 149, 52, 76), 'CWN': (133, 149, 76, 96), 'CE': (149, 179, 66, 96),
-         'MN': (149, 179, 47, 66), 'MS': (149, 179, 22, 47)}
+         'MN': (149, 179, 47, 66), 'MS': (149, 179, 22, 47),
+         'SE1': (179, 209, 16, 46), 'SE2': (179, 209, 46, 76), 'SE3': (179, 209, 76, 106), 'SE4': (179, 209, 106, 126),
+         'SN': (149, 179, 96, 126)}
+FAR = ('SE1', 'SE2', 'SE3', 'SE4', 'SN')     # the far sea: seabed and water only, coarser (a quad a cell)
 # cells outside its rectangle that a room draws (the country's own scenery reaches x 135, z 98)
 EXTRA = {'CWS': [(136, 149, 34, 52)], 'CWN': [(136, 149, 96, 106)], 'CE': [],
-         'MN': [], 'MS': [(136, 149, 16, 34), (149, 179, 16, 22), (136, 149, 34, 52)]}   # MS: the west flank too, seen from the forecourt
-GX0, GX1, GZ0, GZ1 = 100, 182, 14, 132      # the corner grid: x GX0..GX1-1, z GZ0..GZ1-1
+         'MN': [], 'MS': [(136, 149, 16, 34), (149, 179, 16, 22), (136, 149, 34, 52)],   # MS: the west flank too, seen from the forecourt
+         **{k: [] for k in FAR}}
+GX0, GX1, GZ0, GZ1 = 100, 211, 14, 132      # the corner grid: x GX0..GX1-1, z GZ0..GZ1-1
 JOFF = GZ0 - 28                             # noise is indexed as when the grid began at z 28
 WALK = ('gravel', 'grass', 'sand', 'mpath')
 
@@ -48,6 +54,18 @@ V = {143: -8, 144: -6, 145: -4, 146: -2, 147: 0, 148: 2, 149: 4, 150: 6, 151: 8,
      156: 13, 157: 14, 158: 15, 159: 15, 160: 16, 161: 16, 162: 17, 163: 17, 164: 18, 165: 18, 166: 18, 167: 19}
 V.update({168: 20, 169: 21, 170: 22})       # the shallows: walkable to knee depth (the sea is at 20)
 Q.update({90: -2, 91: -3, 92: -3})          # the combe, 3 cells wider to the north
+
+
+SEA_NOISE = 0.6                             # clicks of roughness on the seabed (none at the shallows' edge)
+
+
+def seabed(db, dc, edge):
+    """seabed height (clicks) db sectors from the nearest beach corner (height `edge`), dc from other land: the
+    shallows' slope (a click a sector) carried on and easing off, so the floor stays in view to the far edge instead
+    of falling away behind a bar; under the cliffs a shelf from 4 clicks down"""
+    d_beach = 2.0 + 17.0 * (1.0 - math.exp(-db / 15.0)) + (edge - SL - 2.0) * math.exp(-db / 4.0)
+    d_cliff = 4.0 + 15.0 * (1.0 - math.exp(-dc / 10.0))
+    return SL + min(d_beach, d_cliff)
 
 
 def coast_x(cz):
@@ -176,17 +194,19 @@ class Field:
                 else:
                     land[i, j] = cx <= coast_x(cz)
         self.land = land
-        # the seabed: shelving off the beach, deeper under the cliffs
+        # the seabed: shelving gently on from the shallows' edge (no bar past it), deeper under the cliffs, far out a
+        # wide floor that keeps going to the far sea rooms' edge (FAR), where the haze has it
         beach = np.zeros_like(land)
         beach[157 - GX0:171 - GX0, 81 - GZ0:93 - GZ0] = True
         li = np.argwhere(land & ~beach); bi = np.argwhere(beach)
+        bh = np.array([G[i, j] for i, j in bi])                # the beach corners' heights (the shallows' edge: 19..22)
         for i, j in np.argwhere(~land):
             if (GX0 + i, GZ0 + j) in self.walk_c:
                 continue                                       # the shallows keep their walkable heights
             dc = np.sqrt(((li - (i, j)) ** 2).sum(1)).min()
-            db = np.sqrt(((bi - (i, j)) ** 2).sum(1)).min()
-            d = min(19 - SL + db + 0.15 * db * db, 5 + 1.2 * dc)
-            G[i, j] = SL + min(d, 18) + 0.6 * fbm(i * 0.4, (j + JOFF) * 0.4, 5)
+            dbs = np.sqrt(((bi - (i, j)) ** 2).sum(1)); k = int(dbs.argmin()); db = float(dbs[k])
+            G[i, j] = seabed(db, dc, float(bh[k])) + SEA_NOISE * min(max((db - 0.5) / 4.0, 0.0), 1.0) * \
+                fbm(i * 0.4, (j + JOFF) * 0.4, 5)
             fix[i, j] = True
         self.dist_c = None
         # the north ridge and the promontory
@@ -332,17 +352,78 @@ def shadow(P):
     return np.clip(1 - (occ - 40) / 300, 0, 1)
 
 
+# ---------------------------------------------------------------- the sea's own colour
+# Deeper than knee depth the floor shows less and less, and what one sees is the sea itself: the light it gives back
+# at that angle. The sky dome paints that sea all round (coast.SKY); the seabed's colour under deep water is the
+# dome's sea seen from the beach (SEA_EYE) along the same line, its sun path left out (the near water has glints of its
+# own), so the floor runs on into the painted sea instead of ending against it. As vertex colour: the engine shows
+# texture * colour * 2, both linear, so the colour is the target over the sand's mean (SAND_LIN) and that factor.
+SEA_EYE = np.array([166.0 * S, SLY - 1500.0, 86.5 * S])
+SAND_LIN = np.array([0.4354, 0.3091, 0.1867])           # TR3 232.DDS (coast.TEXSRC['sand']), mean linear albedo
+SEA_GAIN = 1.0                                          # (the measured screen colour over the painted one)
+_SEA_TAB = None
+
+
+def sea_table():
+    """(az grid, el grid, rgb 0..1): the dome's sea (and the land haze where the panorama has land) by azimuth and
+    elevation below the horizon, its sun path taken out (a low percentile over 24 degrees of azimuth), smoothed"""
+    global _SEA_TAB
+    if _SEA_TAB is None:
+        from PIL import Image
+        import farrange
+        import skybake
+        im = Image.open(coast.SKY).convert('RGB')
+        im = im.resize((2048, 1024), Image.BOX)
+        img = np.asarray(im, np.float32) / 255.0
+        farrange.FOG_SRGB = tuple(float(c) ** (1 / 2.2) for c in coast.FOG_RGB)
+        sample = farrange.wrap(skybake.equirect_sampler(img, coast.SKY_AZ0, coast.SKY_TOP, coast.SKY_BOT), coast.SUN_AZ)
+        azs = np.arange(0.0, 360.0, 1.0); els = np.arange(-60.0, 0.01, 0.5)
+        A, E = np.meshgrid(azs, els, indexing='ij')
+        acc = []
+        for da in np.arange(-12.0, 12.01, 2.0):
+            a, e = np.radians(A.ravel() + da), np.radians(E.ravel())
+            d = np.stack([np.cos(e) * np.sin(a), -np.sin(e), np.cos(e) * np.cos(a)], 1)
+            acc.append(sample(d).reshape(len(azs), len(els), 3))
+        acc = np.stack(acc, 0)
+        lum = acc @ np.array([0.3, 0.5, 0.2])
+        order = np.argsort(lum, 0)
+        pick = np.take_along_axis(acc, order[3:4, :, :, None].repeat(3, -1), 0)[0]     # 4th darkest of 13
+        for _ in range(3):                                                           # a little smoothing
+            P = np.pad(pick, ((1, 1), (1, 1), (0, 0)), mode='wrap')
+            P[:, 0] = P[:, 1]; P[:, -1] = P[:, -2]
+            pick = (P[:-2, 1:-1] + P[2:, 1:-1] + P[1:-1, :-2] + P[1:-1, 2:] + 4 * P[1:-1, 1:-1]) / 8
+        _SEA_TAB = (azs, els, pick)
+    return _SEA_TAB
+
+
+def sea_colour(P):
+    """vertex colour (0..255, the ambient channel) that shows the dome's sea at points P (on or under the water)"""
+    azs, els, tab = sea_table()
+    d = np.stack([P[:, 0] - SEA_EYE[0], np.full(len(P), SLY - SEA_EYE[1]), P[:, 2] - SEA_EYE[2]], 1)
+    az = np.mod(np.degrees(np.arctan2(d[:, 0], d[:, 2])), 360.0)
+    el = -np.degrees(np.arctan2(d[:, 1], np.hypot(d[:, 0], d[:, 2])))
+    fa = az / 1.0; fe = np.clip((el - els[0]) / 0.5, 0, len(els) - 1.001)
+    i0 = np.floor(fa).astype(int) % len(azs); i1 = (i0 + 1) % len(azs); ta = (fa - np.floor(fa))[:, None]
+    j0 = np.floor(fe).astype(int); j1 = np.minimum(j0 + 1, len(els) - 1); te = (fe - j0)[:, None]
+    rgb = (tab[i0, j0] * (1 - ta) + tab[i1, j0] * ta) * (1 - te) + (tab[i0, j1] * (1 - ta) + tab[i1, j1] * ta) * te
+    lin = np.clip(rgb, 0, 1) ** 2.2 / SEA_GAIN
+    return 255.0 * np.clip(lin / (2.0 * SAND_LIN[None, :]), 0, 1) ** (1 / 2.2)
+
+
 def light(P, N, under=None):
     f = np.clip(N @ SUN_KEY, 0, 1)
     sh = shadow(P)
     l = SUN_C[None, :] * (f * sh)[:, None]
     up = np.clip(-N[:, 1], 0, 1)
     c = AMB_C[None, :] * (0.62 + 0.38 * up)[:, None]
-    depth = np.clip(P[:, 1] - SLY, 0, None)                           # under water: light fades, colour to deep teal
+    depth = np.clip(P[:, 1] - SLY, 0, None)                           # under water: the floor fades into the sea
     k = np.exp(-depth / 650.0)[:, None]
-    deep = np.array([14, 30, 44], float)
+    wet = depth > 0
+    deep = np.zeros_like(c)
+    if wet.any():
+        deep[wet] = sea_colour(P[wet])
     l = l * k
-    c = c * k + deep[None, :] * (1 - k)
+    c = c * k + deep * (1 - k)
     # broad light / dark drifts (so no texture repeat lines up) and the wet band along the waterline
     var = 1.0 + 0.11 * fbm(P[:, 0] / 3100.0, P[:, 2] / 3100.0, 91) + 0.05 * fbm(P[:, 0] / 1100.0, P[:, 2] / 1100.0, 93)
     t = np.clip((P[:, 1] - (SLY - 460)) / 420.0, 0, 1)
@@ -459,8 +540,7 @@ class Mesher:
         return 'grass'
 
     # ------------------------------------------------------------ gentle cells: 256 grid, bilinear
-    def gentle(self, T, cx, cz, kind):
-        n = 4
+    def gentle(self, T, cx, cz, kind, n=4):
         xs = cx * S + np.arange(n + 1) * (S / n); zs = cz * S + np.arange(n + 1) * (S / n)
         X, Z = np.meshgrid(xs, zs, indexing='ij')
         Yv = F.Y(X, Z)
@@ -566,7 +646,8 @@ class Mesher:
                 nrm = nrm / (np.linalg.norm(nrm) + 1e-9)
                 T.quad(P, nrm, layer, uv)
 
-    def terrain(self, T, cells, Kc):
+    def terrain(self, T, cells, Kc, coarse=False):
+        """coarse: the far sea's floor, a quad a cell (it lies deep under the water and the haze)"""
         for cx, cz in cells:
             k = Kc.get((cx, cz), 'scen')
             if k in ('hedge', 'cwall', 'swall', 'gwall'):
@@ -578,12 +659,13 @@ class Mesher:
             if k not in WALK and self.steep(cx, cz):
                 self.rock_face(T, cx, cz)
             else:
-                self.gentle(T, cx, cz, k)
+                self.gentle(T, cx, cz, k, n=1 if coarse else 4)
 
 
 # ---------------------------------------------------------------- the sea
 SEA_RECTS = {'CE': [(149, 179, 66, 96)], 'MN': [(149, 179, 47, 66)],     # where a room lays water (cells
-             'MS': [(149, 179, 16, 47), (136, 149, 16, 22)]}           # whose ground dips under the sea)
+             'MS': [(149, 179, 16, 47), (136, 149, 16, 22)],           # whose ground dips under the sea)
+             **{k: [ROOMS[k]] for k in FAR}}
 
 
 # gull sheets: (room, (x0, z0), (x1, z1) sectors, height of the sheet's foot above the sea, texture, u speed)
@@ -635,12 +717,16 @@ def sea(T, L, key):
     up = np.array([0.0, -1.0, 0.0])
 
     def fade(x, z):
-        """1 inside, 0 at the far edges of what CE can draw"""
-        fx = np.clip((178.8 * S - x) / (6 * S), 0, 1)
-        fz = np.clip((z - 16.2 * S) / (4 * S), 0, 1)
+        """1 inside, 0 at the outer edges of the far sea rooms (east x 209, north z 126, south z 16)"""
+        fx = np.clip((208.6 * S - x) / (8 * S), 0, 1)
+        fz = np.clip((z - 16.2 * S) / (4 * S), 0, 1) * np.clip((125.6 * S - z) / (8 * S), 0, 1)
         return fx * fz
 
-    def plane(key, layer, tile, colf, wf, y=SLY, sub=512):
+    far = key in FAR
+    SUB = 1024 if far else 512                       # the far sea: a quad a cell
+
+    def plane(key, layer, tile, colf, wf, y=SLY, sub=None):
+        sub = SUB if sub is None else sub
         for cx, cz in cells:
             for xa in np.arange(cx * S, (cx + 1) * S, sub):
                 for za in np.arange(cz * S, (cz + 1) * S, sub):
@@ -674,8 +760,8 @@ def sea(T, L, key):
         d = F.shore_dist(x, z)
         k = np.clip(1.0 - (d - 0.15) / 1.3, 0, 1) ** 1.5
         return np.array([235, 232, 220], float) * k * fade(x, z)
-    plane((1, (0.06, 0.03, 6e-05, 100.0)), L['sea_n'][0], 1024, churn, wave_w)
-    plane((1, (-0.05, 0.045, 6e-05, 100.0)), L['sea_n'][0], 1536, lambda x, z: churn(x, z) * 0.7, wave_w)
+    plane((1, (0.06, 0.03, 6e-05, 100.0)), L['sea_n'][0], 1024, churn, wave_w, sub=512)
+    plane((1, (-0.05, 0.045, 6e-05, 100.0)), L['sea_n'][0], 1536, lambda x, z: churn(x, z) * 0.7, wave_w, sub=512)
 
     if key != 'CE':
         return
@@ -703,10 +789,11 @@ def sea(T, L, key):
 
     # 4. the low sun's path on the near water: glints toward the east
     def glit(x, z):
-        k = np.clip((x / S - 166) / 6, 0, 1) * np.exp(-((z / S - 84) / 9.0) ** 2) * fade(x, z)
+        k = np.clip((x / S - 166) / 6, 0, 1) * np.clip((200 - x / S) / 12, 0, 1) * np.exp(-((z / S - 84) / 9.0) ** 2) * \
+            fade(x, z)
         return np.array([255, 196, 120], float) * 0.55 * k
-    plane((1, (0.02, 0.04, 0.0, 0.0)), L['sparkle'][0], 384, glit, lambda x, z: 0.0)
-    plane((1, (-0.03, 0.025, 0.0, 0.0)), L['sparkle'][0], 512, lambda x, z: glit(x, z) * 0.8, lambda x, z: 0.0)
+    plane((1, (0.02, 0.04, 0.0, 0.0)), L['sparkle'][0], 384, glit, lambda x, z: 0.0, sub=512)
+    plane((1, (-0.03, 0.025, 0.0, 0.0)), L['sparkle'][0], 512, lambda x, z: glit(x, z) * 0.8, lambda x, z: 0.0, sub=512)
 
 
 # ---------------------------------------------------------------- sea stacks, the fence, the bench
@@ -845,7 +932,7 @@ def hd(C, r, layer_of, tree_proto, foliage_params):
     T = Tris(r['x0'], r['z0'])
     m = country.Mesh(r['x0'], r['z0'])
     key = r['key']
-    Mesher(L).terrain(T, draw_cells(key), F.K)
+    Mesher(L).terrain(T, draw_cells(key), F.K, coarse=key in FAR)
     x0, x1, z0, z1 = ROOMS[key]
     for sx in range(x0, x1):
         for sz in range(z0, z1):
