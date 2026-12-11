@@ -7412,11 +7412,18 @@ bool copy_frame(SceneCopy& c) {
             return false;
         }
     }
+    // A blit is clipped by the scissor, and the game narrows it to a water room's portal rectangle while it draws the
+    // water surfaces: the copy was fresh only there, stale everywhere else (the post pass then painted the stale
+    // frames back over the screen, graded again each time: the hall of mirrors around the gym's pool). The whole
+    // viewport, always.
+    const GLboolean scissor_was = g.IsEnabled(0x0C11 /*GL_SCISSOR_TEST*/);
+    if (scissor_was) g.Disable(0x0C11);
     g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, c.fbo);
     if (rb == GL_NONE_) g.ReadBuffer(drawfb ? GL_COLOR_ATTACHMENT0_ : GL_BACK_);
     g.BlitFramebuffer(vp[0], vp[1], vp[0] + vp[2], vp[1] + vp[3], 0, 0, vp[2], vp[3], 0x4000 /*colour*/, GL_NEAREST);
     g.BlitFramebuffer(vp[0], vp[1], vp[0] + vp[2], vp[1] + vp[3], 0, 0, vp[2], vp[3], 0x100 /*depth*/, GL_NEAREST);
     if (rb == GL_NONE_) g.ReadBuffer(GL_NONE_);
+    if (scissor_was) g.Enable(0x0C11);
     restore();
     if (check_err) {
         const GLenum e = g.GetError();
@@ -8330,6 +8337,17 @@ bool blob_under_layer() {
     return ground_kind(static_cast<int>(lroundf(p[0])), static_cast<int>(lroundf(p[1])), static_cast<int>(lroundf(p[2]))) != 0;
 }
 
+// The scissor narrowed to part of the viewport: the game does that only while it draws the water surfaces (a water
+// room's portal rectangle, pass 2), so a blended draw then is not the HUD yet and the world is not finished; the
+// specks and the post pass wait for the next one (or SwapBuffers).
+bool partial_scissor() {
+    if (!g.IsEnabled(0x0C11 /*GL_SCISSOR_TEST*/)) return false;
+    GLint b[4] = {}, v[4] = {};
+    g.GetIntegerv(0x0C10 /*GL_SCISSOR_BOX*/, b);
+    g.GetIntegerv(GL_VIEWPORT_, v);
+    return b[0] > v[0] || b[1] > v[1] || b[0] + b[2] < v[0] + v[2] || b[1] + b[3] < v[1] + v[3];
+}
+
 void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx) {
     CpuSpan span(CP_HOOKS);
     trace_draw(mode, count);
@@ -8338,7 +8356,7 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
     if (g_fog_on) {
         if (g_cur) {
             g_pp.world = frame;
-        } else if (g_pp.world == frame && st().blend) {
+        } else if (g_pp.world == frame && st().blend && (g_pp.done == frame || !partial_scissor())) {
             specks_pass();
             if (!(g_cut & 1024) && g_pp.done != frame) post_pass();
         }

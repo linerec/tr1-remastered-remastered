@@ -1,5 +1,12 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+2.5.1-beta
+- Fixed: with Graphics on, the screen smeared into old frames and Lara seemed to vanish as soon as water came into
+  view (first in City of Vilcabamba). The game narrows its drawing area to the water while it draws a water
+  surface; the picture finish copied the frame at that moment and painted the stale rest back over the screen.
+  The copy now always takes the whole picture, and the finish waits until the water is done.
+- Lara's Home: something there does not look right yet; it is being worked on.
+
 2.5.0-beta
 - Graphics (new, Customize group Look; on by default, not in the recommended set): a modern picture and richer
   places. G on the start screen or anywhere in Customize (or Enter on its row) opens the Graphics panel:
