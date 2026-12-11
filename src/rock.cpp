@@ -830,13 +830,18 @@ uniform vec4 uFlashD; // chest flashlight: xyz unit beam direction, w ray hit di
 uniform sampler3D uFogVol;     // r the ground mist, g the air's light, b a the way gusts blow (x, z; 0.5 none)
 uniform sampler3D uFogNoise;   // tiling noise, 0..1, around 0.5 (64 texels a tile, with its mip levels)
 // Is the point (from the eye) in the main light, not in a shadow? The game's own shadow map of its main light (the
-// one shadows are cast from: walls, pillars, Lara, creatures all in it); outside its view: no light.
+// one shadows are cast from: walls, pillars, Lara, creatures all in it); outside its view: no light. Toward the edge
+// of its view the light fades out (the outer 18 %): cut off there, every slice of the air's volume ended at the
+// map's edge in a rectangle of its own size, and the slices stacked into a staircase of nested rectangles around
+// the light (looking out of a cave mouth at the day, say).
 float rk_lit(vec3 p) {
     vec4 sp = uShadowMatrix * vec4(p, 1.0);
     if (sp.w <= 1.0) return 0.0;
     sp.xyz /= sp.w;
-    if (any(lessThan(sp.xy, vec2(0.002))) || any(greaterThan(sp.xy, vec2(0.998)))) return 0.0;
-    return texture(sShadow, vec4(sp.xy, 0.0, clamp(sp.z, 0.0, 1.0)));
+    vec2 e = smoothstep(vec2(0.002), vec2(0.18), min(sp.xy, 1.0 - sp.xy));
+    float edge = e.x * e.y;
+    if (edge <= 0.0) return 0.0;
+    return edge * texture(sShadow, vec4(sp.xy, 0.0, clamp(sp.z, 0.0, 1.0)));
 }
 uniform sampler3D uFogAir;   // r 1 in the rooms' air, 0 in the rock (texels as uFogVol's; read one by one)
 // Does the light at lw reach p through the rooms' air (world points; point false: lw the way toward the light)? The
@@ -1028,11 +1033,12 @@ vec3 rk_flash_obj(vec3 wp) {
     vec3 res = vec3(0.0);
     vec3 to_p = wp - uFlashP.xyz;
     float d = length(to_p);
-    // Soft character fill around Lara so she stays naturally readable instead of a dark backlit silhouette
+    // Soft character fill around Lara so she stays readable instead of a dark backlit silhouette. The same with the
+    // lamp on or off: it lights her from every side, and growing with the lamp it lit her back, hair and arms.
     if (uFlashP.w > 0.001 || uFlashD.w < -0.5) {
         float lara_zone = 1.0 - smoothstep(130.0, 290.0, d);
         if (lara_zone > 0.001) {
-            float fill = lara_zone * (0.34 + 0.44 * uFlashP.w);
+            float fill = lara_zone * 0.34;
             res += vec3(0.98, 0.96, 0.92) * fill;
         }
     }

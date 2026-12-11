@@ -99,7 +99,7 @@ int main() {
     check(flashlight_state(&st) && st.on && flashlight_is_on(), "chest flashlight starts ON");
     check(std::fabs(st.pos[1] - (-520.0f)) < 5.0f && st.dir[0] > 0.9f, "positioned at chest facing +X");
     check(st.range > 800.0f && st.range < 1400.0f, "beam probe detects wall ~1150 units ahead");
-    check(lights() == 2, "fill light + wall bounce light added to engine list");
+    check(lights() == 1, "wall bounce light added to engine list (no light behind her)");
     check(light(0)[tr1::DYN_ON] == 1 && light(0)[tr1::DYN_TYPE] == 7, "dynamic light flags valid");
 
     printf("2. Press F toggles OFF and ON\n");
@@ -108,7 +108,7 @@ int main() {
     check(!flashlight_is_on() && !flashlight_state(&st) && lights() == 0, "first F press turns flashlight OFF");
     flare_press_key();
     tick();
-    check(flashlight_is_on() && flashlight_state(&st) && lights() == 2, "second F press turns flashlight back ON");
+    check(flashlight_is_on() && flashlight_state(&st) && lights() == 1, "second F press turns flashlight back ON");
 
     printf("3. Brightness dimmer\n");
     check(flare_brightness() == 100, "brightness 100% by default");

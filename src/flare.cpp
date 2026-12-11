@@ -1,8 +1,9 @@
 // Chest-mounted tactical flashlight (replaces Flare): mounted on Lara's sternum (torso joint 7), ON by default.
 // Press the key ([flare] key, F) or select Flashlight on the weapon wheel to switch it on or off while exploring dark
 // caves. The beam follows her torso orientation with gentle camera elevation tracking, casts a volumetric cone through
-// cave mist and directional spotlight relief across rough rock (via FlashlightState read by rock.cpp), and adds soft
-// close-range fill + single-bounce indirect illumination through the engine's dynamic light list.
+// cave mist and directional spotlight relief across rough rock (via FlashlightState read by rock.cpp), and adds a
+// single-bounce light where the beam meets a wall through the engine's dynamic light list. Nothing lights Lara from
+// behind: a light at her back lit her back, hair and arms brightly, which a lamp on her chest cannot do.
 #include <cmath>
 #include <cstring>
 #include <mutex>
@@ -302,13 +303,7 @@ void flare_tick() {
     const float power = static_cast<float>(g_brightness) * 0.01f;
     publish_state(g_spos, g_sdir, g_srange, power);
 
-    // 1. Soft camera-side fill slightly behind & above Lara's shoulders so she isn't harshly backlit against the beam
-    push_light(static_cast<int>(std::lround(g_spos[0] - g_sdir[0] * 78.0f)),
-               static_cast<int>(std::lround(g_spos[1] - 68.0f)),
-               static_cast<int>(std::lround(g_spos[2] - g_sdir[2] * 78.0f)),
-               8 << 8, 132, 128, 120);
-
-    // 2. Gentle single-bounce indirect cave GI where the beam hits a nearby wall or floor (kept soft to avoid blowout)
+    // Gentle single-bounce indirect cave GI where the beam hits a nearby wall or floor (kept soft to avoid blowout)
     if (g_srange < 2800.0f) {
         const float bd = g_srange > 220.0f ? g_srange - 120.0f : 100.0f;
         const float att = 1.0f / (1.0f + (g_srange / 1700.0f) * (g_srange / 1700.0f));
