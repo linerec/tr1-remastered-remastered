@@ -74,6 +74,8 @@ bool quest_scene_on();
 // quest.cpp: the quest flags (live for the level session), for code that sets them itself. Game thread.
 bool quest_flag(const char* name);
 void quest_set_flag(const char* name, bool on);
+// quest.cpp: item `item` is an NPC of the quests (the map must not mark it, whatever object slot it uses). Game thread.
+bool quest_npc_item(int item);
 // camera.cpp: puts the LookAt hook in place once (the Modern Camera and the dialogue camera share it). True when it is.
 bool camera_hook_install();
 // rock.cpp: the Graphics panels (menu.cpp draws them; Customize, the Graphics row, Enter).

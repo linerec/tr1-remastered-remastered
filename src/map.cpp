@@ -3,8 +3,9 @@
 // Nothing is shown until she has seen it: as she goes, the floor a few blocks around her ([map] reveal) is marked as
 // explored, along 36 rays that stop at walls, at floors above her eyes and at ceilings below them (map_core.cpp). The
 // map shows those floors from above (north up), walls as bright lines, drops as dark ones, water rooms blue, holes in
-// the floor dark, other heights faded, and where she stands and faces. No items, enemies, switches, secrets or exits:
-// it only keeps track of where she has been, the game stays as hard as it is.
+// the floor dark, other heights faded, and where she stands and faces. Once seen, keyholes, puzzle slots, levers and
+// the doors that something must open are marked ([map] marks; map_core read_marks / paint_marks), with how each
+// stands now (update_marks). No items, enemies, secrets or exits: the game stays as hard as it is.
 //
 //   * The game thread (pre(), every tick in a level) reads the level's rooms (game_tr1.h ROOM_* / SECTOR_*) when a
 //     level starts, again after a flip map, and marks what she sees whenever she has moved.
@@ -53,6 +54,7 @@ wchar_t g_key_name[32] = L"M";
 int g_radius = 3 * trmap::kSector;
 char g_label[64] = "Map";
 bool g_debug = false;   // [map] debug: the room she is in goes to trr.log when the map opens
+bool g_marks_on = true; // [map] marks: keyholes, puzzle slots, levers and doors on the map once seen
 
 // The level as the game thread read it; the drawing thread reads it while the map is open (the game stands still
 // then, so the two never really overlap; the lock is for the moments around opening and closing).
@@ -80,6 +82,9 @@ bool g_dirty = false;
 int g_save_ticks = 0;
 volatile LONG g_save_req = 0;
 bool g_warned = false;
+int g_marks_ticks = 0;                               // ticks since the markers' state was last read
+constexpr int kMarksTicks = 10;                      // read it three times a second
+ULONGLONG g_level_ms = 0;                            // when this level was read: no pings in its first moments
 
 // Between the drawing thread, the input hook thread and the game thread.
 volatile bool g_open = false;
@@ -178,6 +183,70 @@ void publish_pose(const uint8_t* lara) {
     ReleaseSRWLockExclusive(&g_lock);
 }
 
+// ---- markers (game thread) ----
+
+using RequestFn = int(__cdecl*)(int);
+int game_carried(int object) { return reinterpret_cast<RequestFn>(g_base + tr1::RVA_INV_REQUEST)(object); }
+int (*g_carried)(int) = game_carried;   // (the offline test puts its own in)
+
+uint8_t* items_base() { return *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_ITEMS_PTR); }
+
+// The state an object's items start in: that of its first animation (InitialiseItem), -1 unknown.
+int16_t start_state(int object) {
+    const uint8_t* anims = *reinterpret_cast<uint8_t* const*>(g_base + tr1::RVA_ANIMS_PTR);
+    if (!anims || object < 0 || object >= tr1::OBJECT_COUNT) return -1;
+    const uint8_t* obj = g_base + tr1::RVA_OBJECTS + static_cast<size_t>(object) * tr1::OBJECT_STRIDE;
+    const int16_t a = *reinterpret_cast<const int16_t*>(obj + tr1::OBJECT_ANIM_INDEX);
+    if (a < 0) return -1;
+    return *reinterpret_cast<const int16_t*>(anims + static_cast<size_t>(a) * tr1::ANIM_STRIDE + tr1::ANIM_STATE);
+}
+
+// Reads how each marker stands now (g_level, game thread; the caller holds the lock exclusively). True when anything
+// that is drawn changed; *keep: something kept in the file changed.
+bool update_marks(trmap::Level& L, bool* keep) {
+    uint8_t* items = items_base();
+    if (!items) return false;
+    bool changed = false;
+    for (trmap::Mark& m : L.marks) {
+        const uint8_t* it = items + static_cast<size_t>(m.item) * tr1::ITEM_STRIDE;
+        const int16_t obj = *reinterpret_cast<const int16_t*>(it + tr1::ITEM_OBJECT);
+        const int16_t state = *reinterpret_cast<const int16_t*>(it + tr1::ITEM_STATE);
+        const int status = (*reinterpret_cast<const uint16_t*>(it + tr1::ITEM_FLAGS) & tr1::ITEM_STATUS_MASK) >> 1;
+        const bool hidden = status == 3 || trmap::mark_kind(obj, nullptr) != m.kind || quest_npc_item(m.item);
+        bool done = m.done, have = m.have, used = m.used;
+        switch (m.kind) {
+            case trmap::kMarkKeyhole:
+                done = status != 0;   // KeyHoleCollision makes a used keyhole active (never so before)
+                have = !done && g_carried(tr1::O_KEY1 + m.sub) > 0;
+                break;
+            case trmap::kMarkPuzzle:
+                done = obj >= tr1::O_PUZZLE_DONE1 || status != 0;
+                have = !done && g_carried(tr1::O_PUZZLE1 + m.sub) > 0;
+                break;
+            case trmap::kMarkLever:
+                if (m.start_state < 0) m.start_state = start_state(m.object);
+                done = m.start_state >= 0 && state != m.start_state;
+                used = used || done;
+                break;
+            default:
+                done = state == tr1::DOOR_STATE_OPEN;
+                break;
+        }
+        if (done != m.done || have != m.have || used != m.used || hidden != m.hidden) {
+            if (used != m.used) *keep = true;
+            if (g_debug && m.found)
+                log("map: debug: marker item %d (object %d) %s%s%s%s", m.item, m.object, done ? "done " : "",
+                    have ? "fits what she carries " : "", used ? "used " : "", hidden ? "hidden" : "");
+            m.done = done;
+            m.have = have;
+            m.used = used;
+            m.hidden = hidden;
+            changed = true;
+        }
+    }
+    return changed;
+}
+
 void tick_level() {
     const uint8_t* lara = tr1::lara_item();
     if (!lara || demo_running()) return;
@@ -205,23 +274,36 @@ void tick_level() {
             return;
         }
         L.hash = trmap::level_hash(L);
+        if (g_marks_on) {
+            trmap::read_marks(rooms, count, fd, items_base(), &L);
+            bool keep = false;
+            update_marks(L, &keep);
+        }
         const bool fresh = timer < kFreshTicks;
         const bool loaded = !fresh && load_file(L);
+        if (loaded) trmap::find_marks(L, 0);
         int twins = 0, sectors = 0;
         for (const trmap::Room& R : L.rooms) {
             twins += R.twin ? 1 : 0;
             sectors += R.sectors();
         }
         const wchar_t* name = level_name(number);
-        log("map: level %d (%ls), %d rooms (%d flip-map twins), %d sectors; %s%d explored", number,
-            name ? name : L"?", count, twins, sectors,
+        int locked = 0, found = 0;
+        for (const trmap::Mark& m : L.marks) {
+            locked += m.lock >= trmap::kLockOther ? 1 : 0;
+            found += m.found ? 1 : 0;
+        }
+        log("map: level %d (%ls), %d rooms (%d flip-map twins), %d sectors; %s%d explored; %d markers (%d doors that "
+            "need a key, a lever or more; %d found)", number, name ? name : L"?", count, twins, sectors,
             fresh ? "started from its beginning: empty map, " : (loaded ? "from the file: " : "no file yet: "),
-            trmap::count_seen(L));
+            trmap::count_seen(L), static_cast<int>(L.marks.size()), locked, found);
         AcquireSRWLockExclusive(&g_lock);
         g_level = std::move(L);
         ReleaseSRWLockExclusive(&g_lock);
         g_have_level = 1;
         g_last_timer = timer;
+        g_level_ms = GetTickCount64();
+        g_marks_ticks = 0;
         g_look = true;
         InterlockedIncrement(&g_seen_ver);
         if (fresh) save_now();   // an old file of this level (another game) must not come back with a later save
@@ -275,7 +357,16 @@ void tick_level() {
         g_look = false;
         AcquireSRWLockExclusive(&g_lock);
         const int added = trmap::reveal(g_level, x, y, z, room, g_radius);
+        const ULONGLONG now = GetTickCount64();
+        const int found = added && g_marks_on
+                              ? trmap::find_marks(g_level, now - g_level_ms > 2000 ? static_cast<uint32_t>(now) | 1u : 0u)
+                              : 0;
         ReleaseSRWLockExclusive(&g_lock);
+        if (found) {
+            g_dirty = true;
+            InterlockedIncrement(&g_seen_ver);
+            if (g_debug) log("map: debug: %d marker(s) found", found);
+        }
         g_rx = x;
         g_ry = y;
         g_rz = z;
@@ -284,6 +375,15 @@ void tick_level() {
             g_dirty = true;
             InterlockedIncrement(&g_seen_ver);
         }
+    }
+    if (g_marks_on && ++g_marks_ticks >= kMarksTicks) {
+        g_marks_ticks = 0;
+        bool keep = false;
+        AcquireSRWLockExclusive(&g_lock);
+        const bool changed = update_marks(g_level, &keep);
+        ReleaseSRWLockExclusive(&g_lock);
+        if (changed) InterlockedIncrement(&g_seen_ver);
+        if (keep) g_dirty = true;
     }
     const bool asked = InterlockedExchange(&g_save_req, 0) != 0;
     if (g_dirty && (asked || ++g_save_ticks >= kSaveTicks)) save_now();
@@ -473,6 +573,72 @@ Pose read_pose() {
 double min_ppu() { return g_big.h / (160.0 * trmap::kSector); }
 double max_ppu() { return g_big.h / (6.0 * trmap::kSector); }
 
+// The big map's key to the markers, bottom left: one row for each sort of marker she has found, with how many.
+void paint_key(Layer& L, const std::vector<trmap::Mark>& marks, int m) {
+    struct Row {
+        const wchar_t* label;
+        trmap::Mark look;
+        int n;
+    };
+    auto mk = [](uint8_t kind, bool have, bool done, bool used, uint8_t lock) {
+        trmap::Mark k;
+        k.kind = kind;
+        k.found = true;
+        k.have = have;
+        k.done = done;
+        k.used = used;
+        k.lock = lock;
+        return k;
+    };
+    Row rows[] = {
+        {L"Keyhole: you have the key", mk(trmap::kMarkKeyhole, true, false, false, 0), 0},
+        {L"Slot: you have the piece", mk(trmap::kMarkPuzzle, true, false, false, 0), 0},
+        {L"Lever: not pulled yet", mk(trmap::kMarkLever, false, false, false, 0), 0},
+        {L"Keyhole: key not found yet", mk(trmap::kMarkKeyhole, false, false, false, 0), 0},
+        {L"Slot: piece not found yet", mk(trmap::kMarkPuzzle, false, false, false, 0), 0},
+        {L"Locked door: needs a key", mk(trmap::kMarkDoor, false, false, false, trmap::kLockKey), 0},
+        {L"Locked door: needs a piece", mk(trmap::kMarkDoor, false, false, false, trmap::kLockPuzzle), 0},
+        {L"Locked door: a lever opens it", mk(trmap::kMarkDoor, false, false, false, trmap::kLockLever), 0},
+        {L"Locked door: opens some other way", mk(trmap::kMarkDoor, false, false, false, trmap::kLockOther), 0},
+        {L"Door: shut", mk(trmap::kMarkDoor, false, false, false, trmap::kLockWalk), 0},
+        {L"Door: open", mk(trmap::kMarkDoor, false, true, false, trmap::kLockWalk), 0},
+        {L"Keyhole: used", mk(trmap::kMarkKeyhole, false, true, true, 0), 0},
+        {L"Slot: used", mk(trmap::kMarkPuzzle, false, true, true, 0), 0},
+        {L"Lever: pulled", mk(trmap::kMarkLever, false, true, true, 0), 0},
+    };
+    for (const trmap::Mark& k : marks) {
+        if (!trmap::mark_shown(k)) continue;
+        const bool lever = k.kind == trmap::kMarkLever;
+        const bool slot = k.kind == trmap::kMarkKeyhole || k.kind == trmap::kMarkPuzzle;
+        int row = -1;
+        if (lever && k.used) row = 13;
+        else if (slot && k.done) row = k.kind == trmap::kMarkKeyhole ? 11 : 12;
+        else if (slot) row = (k.kind == trmap::kMarkKeyhole ? 0 : 1) + (k.have ? 0 : 3);
+        else if (lever) row = 2;
+        else if (k.done) row = 10;
+        else if (k.lock == trmap::kLockKey) row = 5;
+        else if (k.lock == trmap::kLockPuzzle) row = 6;
+        else if (k.lock == trmap::kLockLever) row = 7;
+        else if (k.lock == trmap::kLockOther) row = 8;
+        else row = 9;
+        ++rows[row].n;
+    }
+    const int rh = std::max(20, L.h * 30 / 1000);
+    const double s = rh * 0.30;
+    int y = L.h - m - rh * 2;
+    for (int i = static_cast<int>(sizeof(rows) / sizeof(rows[0])) - 1; i >= 0; --i) {
+        if (!rows[i].n) continue;
+        const double cx = m + s * 1.6, cy = y;
+        trmap::mark_icon(L.pix, L.w, L.h, cx, cy, s, rows[i].look);
+        wchar_t t[80];
+        swprintf_s(t, L"%ls  %d", rows[i].label, rows[i].n);
+        const bool urgent = trmap::mark_urgent(rows[i].look);
+        text(L, t, L.f_small, static_cast<int>(cx + s * 2.2), static_cast<int>(cy), 0,
+             urgent ? RGB(250, 236, 196) : RGB(196, 190, 176));
+        y -= rh;
+    }
+}
+
 void paint_big(const Pose& pose) {
     Layer& L = g_big;
     trmap::View v;
@@ -486,10 +652,14 @@ void paint_big(const Pose& pose) {
     v.lara_y = pose.y;
     v.lara_z = pose.z;
     v.lara_yaw = pose.yaw;
+    v.marks = g_marks_on;
+    v.now_ms = static_cast<uint32_t>(GetTickCount64());
     int number = -1;
+    std::vector<trmap::Mark> marks;
     AcquireSRWLockShared(&g_lock);
     trmap::paint(g_level, v, L.pix);
     number = g_level.number;
+    if (g_marks_on) marks = g_level.marks;
     ReleaseSRWLockShared(&g_lock);
     const int m = std::max(18, L.h * 30 / 1000);
     const wchar_t* name = level_name(number);
@@ -506,6 +676,7 @@ void paint_big(const Pose& pose) {
     swprintf_s(hint, L"drag / W A S D: move   \x00B7   wheel / + -: zoom   \x00B7   right click / Space: Lara   \x00B7   %ls / Esc: close",
                g_key_name);
     text(L, hint, L.f_small, L.w / 2, L.h - m, 1, RGB(150, 150, 160));
+    if (g_marks_on) paint_key(L, marks, m);
 }
 
 void open_map() {
@@ -646,6 +817,12 @@ void tick_mini(ULONGLONG now) {
     mix(static_cast<uint64_t>(pose.yaw / 64));
     mix(static_cast<uint64_t>(std::llround(rot * 360.0)));   // a sixth of a degree
     mix(static_cast<uint64_t>(g_seen_ver));
+    if (g_marks_on) {
+        AcquireSRWLockShared(&g_lock);
+        const bool ping = trmap::marks_pinging(g_level, static_cast<uint32_t>(now));
+        ReleaseSRWLockShared(&g_lock);
+        if (ping) mix(now / 33);
+    }
     if (g_mm_shown_ms == 0) g_mm_shown_ms = now;
     const int alpha = now - g_mm_shown_ms >= 200 ? 255 : static_cast<int>((now - g_mm_shown_ms) * 255 / 200);
     const bool repaint = sig != g_mm_sig && now - g_mm_drawn >= 30;   // at most about 30 pictures a second
@@ -666,7 +843,26 @@ void tick_mini(ULONGLONG now) {
         AcquireSRWLockShared(&g_lock);
         trmap::paint(g_level, v, g_mm_src.data());
         ReleaseSRWLockShared(&g_lock);
-        trmap::minimap(g_mm_src.data(), d, rot, pose.yaw * (2.0 * 3.14159265358979323846 / 65536.0), size, L.pix);
+        const double yaw = pose.yaw * (2.0 * 3.14159265358979323846 / 65536.0);
+        trmap::minimap(g_mm_src.data(), d, rot, yaw, size, L.pix);
+        if (g_marks_on) {
+            trmap::MarkView mv;
+            mv.cx = pose.x;
+            mv.cz = pose.z;
+            mv.ox = mv.oy = size * 0.5;
+            mv.ppu = v.ppu;
+            mv.rot = rot;
+            mv.clip = size * 0.5 - 3.0 - 2.5;
+            mv.lara_y = pose.y;
+            mv.icon = std::min(11.0, std::max(5.5, size * 0.032));
+            mv.now_ms = static_cast<uint32_t>(now);
+            AcquireSRWLockShared(&g_lock);
+            trmap::paint_marks(g_level, mv, L.pix, size, size);
+            ReleaseSRWLockShared(&g_lock);
+            // Her arrow stays on top of a marker she stands on.
+            const double a = std::min(20.0, std::max(9.0, size * 0.075));
+            trmap::arrow(L.pix, size, size, size * 0.5, size * 0.5, yaw - rot, a, 1.f, 0.66f, 0.20f);
+        }
         double nx, ny;
         trmap::minimap_north(rot, size, &nx, &ny);
         text(L, L"N", L.f_small, static_cast<int>(size * 0.5 + nx), static_cast<int>(size * 0.5 + ny), 1,
@@ -895,13 +1091,15 @@ bool map_init() {
     const int blocks = cfg_int(L"map", L"reveal", 3);
     g_radius = std::min(8, std::max(1, blocks)) * trmap::kSector;
     g_debug = cfg_int(L"map", L"debug", 0) != 0;
+    g_marks_on = cfg_int(L"map", L"marks", 1) != 0;
     if (!pause_hooks_install()) log("map: the game cannot be stopped while the map is open (control phase hook missing)");
     char key[32];
     WideCharToMultiByte(CP_UTF8, 0, g_key_name, -1, key, 32, nullptr, nullptr);
     sprintf_s(g_label, "Map (%s)", key);
     map_mod.on = cfg_int(L"map", L"default_on", 1) != 0;
-    log("map: press '%ls' (vk=0x%02X); she sees %d block(s) around her; default_on=%d; files in %ls\\trr_map",
-        g_key_name, g_vk, g_radius / trmap::kSector, static_cast<int>(map_mod.on), module_dir());
+    log("map: press '%ls' (vk=0x%02X); she sees %d block(s) around her; markers %s; default_on=%d; files in "
+        "%ls\\trr_map", g_key_name, g_vk, g_radius / trmap::kSector, g_marks_on ? "on" : "off",
+        static_cast<int>(map_mod.on), module_dir());
     if (cfg_int(L"map", L"overlay", 1) && !g_input_evt) {
         g_input_evt = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         HANDLE t = CreateThread(nullptr, 0, map_thread, nullptr, 0, nullptr);
@@ -970,6 +1168,7 @@ bool map_test_view(trmap::Level* out, int* x, int* z) {
 }
 void map_test_open(bool open) { g_open = open; g_tick_ms = GetTickCount64(); }
 void map_test_save() { save_now(); }
+void map_test_carried(int (*fn)(int)) { g_carried = fn ? fn : game_carried; }
 
 Mod map_mod = {"map", g_label, map_init, map_pre, nullptr, nullptr, false, false};
 Mod minimap_mod = {"minimap", "Minimap", minimap_init, nullptr, nullptr, nullptr, false, false};

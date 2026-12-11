@@ -5,7 +5,7 @@ game's own start: on the title screen, under the game's logo, you choose **Class
 and **Customize** (Home, at any time) switches each feature on its own, saved for the next start. **Cheats** have a
 panel of their own (F11) and are off at every start. A weapon wheel (hold the middle mouse button, point, let go), a
 map and minimap of the places Lara has already seen (M; it
-fills in as she explores and shows nothing else), modern over-the-shoulder aiming with a crosshair, face-forward strafing, auto ledge grab and climb, dash,
+fills in as she explores and marks the keyholes, puzzle slots, levers and locked doors she has found), modern over-the-shoulder aiming with a crosshair, face-forward strafing, auto ledge grab and climb, dash,
 double / infinite jump, headshots, hit feedback, fair enemy behaviour for free aim (Fair Combat), a Tomb Raider III
 style flare, God Mode, Fly Mode and more. Tomb Raider II and III are not touched.
 

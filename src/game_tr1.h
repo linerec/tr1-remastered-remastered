@@ -264,8 +264,16 @@ constexpr int16_t  OBJ_LARA = 0, OBJ_LARA_SHOTGUN = 2;
 enum ObjectId : int16_t {
     O_PISTOLS = 0x54, O_SHOTGUN = 0x55, O_MAGNUMS = 0x56, O_UZIS = 0x57, O_PISTOL_AMMO = 0x58, O_SG_AMMO = 0x59,
     O_MAG_AMMO = 0x5A, O_UZI_AMMO = 0x5B, O_MEDI = 0x5D, O_BIGMEDI = 0x5E, O_PUZZLE1 = 0x6E, O_PUZZLE4 = 0x71,
-    O_LEADBAR = 0x7E, O_KEY1 = 0x81, O_KEY4 = 0x84, O_PICKUP1 = 0x8D, O_PICKUP2 = 0x8E, O_SCION1 = 0x8F, O_SCION4 = 0x92
+    O_LEADBAR = 0x7E, O_KEY1 = 0x81, O_KEY4 = 0x84, O_PICKUP1 = 0x8D, O_PICKUP2 = 0x8E, O_SCION1 = 0x8F, O_SCION4 = 0x92,
+    // What the map marks (map_core.cpp mark_kind): wall lever, underwater lever, doors 1-8, trapdoors, puzzle slots 1-4
+    // (PUZZLE_DONE1-4 once filled), keyholes 1-4.
+    O_SWITCH1 = 55, O_SWITCH2 = 56, O_DOOR1 = 57, O_TRAPDOOR1 = 65, O_TRAPDOOR2 = 66, O_PUZZLE_HOLE1 = 118,
+    O_PUZZLE_DONE1 = 122, O_KEY_HOLE1 = 137
 };
+// Door / trapdoor states (DoorControl, TrapDoorControl): 0 shut, 1 open. Lever states: those of its own animations.
+constexpr int16_t DOOR_STATE_OPEN = 1;
+// OBJECT_INFO: int16 the object's first animation (TR1's anim_index; items start on it, InitialiseItem).
+constexpr uint32_t OBJECT_ANIM_INDEX = 0x48;
 // GetCollisionInfo(coll, x, y, z, room, obj_height) 0x6890 (D): fills coll (floor/ceiling around her). The flags
 // word at coll+0x8C is set by each col_* just before: bit 0 slopes_are_walls, bit 2 slopes_are_pits (steep slopes
 // ahead count as a wall / a drop), bit 1 lava_is_pit. Prologue 40 53 55 56 57 (pushes).

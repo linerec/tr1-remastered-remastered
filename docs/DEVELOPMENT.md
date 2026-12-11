@@ -89,7 +89,8 @@ powershell -ExecutionPolicy Bypass -File package.ps1        # dist\TRR-<ver>.zip
   hit marker window; `menu_draw.cpp` paints a `ui::View` (`menu_ui.h`) with GDI+ (a cached layer for what does not
   change on a screen, the rest per redraw: a few ms at 1080p). `gate.cpp` wraps the game's input poll (IFACE+0x60) so no game loop reads input while a TRR menu
   or the map is open (`input_gate_set(GATE_MENU / GATE_MAP)`).
-- `map_core.cpp` (no game access: rooms read from raw memory, GetFloor-like lookup, sight rays, file format, drawing,
+- `map_core.cpp` (no game access: rooms read from raw memory, GetFloor-like lookup, sight rays, markers (keyholes,
+  slots, levers, doors and their locks from the floor-data triggers), file format, drawing,
   the minimap's turned picture; tested by `test/map_test.cpp`) and `map.cpp` (the game side of the map and minimap:
   level tracking, trr_map files, overlay windows, input hooks). The control / draw phase hooks that stop the game are
   in `wheel.cpp` (`pause_hooks_install`, shared by the wheel and the map).
@@ -332,6 +333,38 @@ Play-test checklist (nothing below has been seen in the game yet):
      destroyed it (the minimap vanished, the menu thread stopped answering) and the game never got the close; this
      looked like the game hanging on exit from a level, with 2.3.0-beta too. The overlays now pass WM_CLOSE on to
      the game window (`overlay_close_to_game`). The test scripts should post WM_CLOSE to the `TombWnd` window.
+
+14. Map markers (2026-12-11, owner's request: "for this to work like a modern game, the places that need a key, doors
+   (locked or not; the map must not open past a locked door), levers and buttons should show on the map from the
+   moment the player finds them, so while roaming the player always knows the current goal"). Pickups, enemies,
+   secrets and exits stay off the map (the 12-07 "keep it a hard game" choice). `[map] marks=1` (default 1).
+   - Data (map_core `read_marks`, offline): every item in the rooms' item lists (ROOM +0x60, ITEM +0x1E next) whose
+     object is a keyhole 137-140, puzzle slot 118-121 / filled 122-125, lever 55-56, door 57-64 or trapdoor 65-66.
+     A door's lock comes from the floor-data triggers that name it (TO_OBJECT actions): key trigger -> key or puzzle
+     piece (by the keyhole / slot item the trigger names), switch -> lever, trigger / pad -> walk (shown only as
+     shut / open), anything else -> other; the strongest wins; no trigger at all -> not shown (scenery doors, e.g.
+     GYM door 22). Checked offline over every TR1 PHD (a throw-away mirror of the parse): 0 parse anomalies; locks
+     LEVER 108, walk 38, none 23, KEY 17, other 16, PUZZLE 8. Quest NPCs standing in PUZZLE_DONE slots are left
+     out (`quest_npc_item`).
+   - Found: a marker is found once an explored non-wall sector in the 3 x 3 block round it has its floor within 6
+     clicks of the item. The area past a shut door stays unexplored without extra code: the door control writes
+     walls over the door's sectors, so sight stops there until it opens. The file (version 2) keeps found and used
+     per marker; version 1 files still load.
+   - State (map.cpp `update_marks`, every 10 ticks): keyhole / slot done = item status != 0 (or the slot's object
+     became PUZZLE_DONE), ready = she carries the key / piece (Inv_RequestItem); lever done = its state differs from
+     the state of its object's first animation (OBJECT_INFO +0x48 = anim index: lever 192 state 1, door 196, read in
+     game), used once pulled; door open = state 1. Status 3 (invisible) hides a marker.
+   - Drawing (map_core `paint_marks`, `mark_icon`): gold keyhole, violet gem slot, cyan lever (light blue under
+     water); ready ones glow with a second rim, waiting ones dim, used ones grey; doors a bar along the door's face
+     (red + a badge of what opens it when locked, light when shut, thin green when open); trapdoors a square; two
+     rings for 1.5 s when found. Minimap: clipped to its circle, ready markers outside get a pointer on the rim, her
+     arrow drawn again on top. Big map: a key in the bottom left, one row per kind with counts, ready rows bright.
+   - Seen in game by Claude (Lara's Home, 2026-12-11): 7 markers read (museum door, bell-tower lever, scenery door 22,
+     4 NPCs); the museum door shows red with the lever badge from the library, the lever cyan with a halo when she
+     reaches the tower top; pulled (E): lever state 1 -> 0, door state 0 -> 1, the map shows the lever grey and the
+     door green; no markers on the town NPCs. map_test section 13 covers the parse, locks, found, state changes,
+     NPC hiding, the file round trip (v1 and v2) and the drawing. Not seen: a real TR1 level with keys and puzzle
+     slots (Vilcabamba: door 8 key, door 78 puzzle), underwater levers, trapdoors, timed doors.
 
 Not built (ideas from the research): melee token / slot ring (limit simultaneous melee), chase hesitation, off-view
 threat indicator, quick turn. Roadmap: a signature/AOB fallback so a game update does not switch the mod off,

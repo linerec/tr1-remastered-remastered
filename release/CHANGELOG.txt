@@ -1,6 +1,12 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
 Next version (not released yet)
+- Map markers (Map and Minimap; [map] marks=0 turns them off): once Lara has seen them, keyholes, puzzle slots,
+  levers and the doors that something must open are marked, with how each stands now. A keyhole or slot glows when
+  she carries what fits it, a lever until it is pulled; a locked door is red with a badge for what opens it (key,
+  puzzle piece, lever), an open door green, whatever is used grey. A marker off the minimap that is ready to use gets
+  a pointer on its rim, and the big map lists them in its bottom left corner. The area behind a locked door stays
+  unexplored until it opens. Items, enemies, secrets and exits stay off the map.
 - NPCs, dialogue and quests (new, always on; [quests] enabled=0 turns it off): characters stand in a level and talk to
   Lara in an RPG dialogue box, over a letterboxed close-up over one of their shoulders. Walking into a place, pressing
   Action (or E) next to a character or at a spot, or something coming true starts a talk. Talks set flags and give

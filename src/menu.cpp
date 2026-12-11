@@ -57,8 +57,9 @@ struct FeatureDef {
 
 const FeatureDef kFeatures[] = {
     {"map", L"Map", kExplore, true,
-     L"A map of the places Lara has seen. It fills in as she explores, as far as she can see, and shows nothing else: "
-     L"no items, enemies, secrets or exits. The game waits while it is open.",
+     L"A map of the places Lara has seen. It fills in as she explores, as far as she can see, and marks the keyholes, "
+     L"puzzle slots, levers and locked doors she has found, bright when ready to use. No items, enemies, secrets or "
+     L"exits. The game waits while it is open.",
      {L"Key", L"Kept"}, {L"%s  (drag to move, wheel to zoom)", L"per level, in the trr_map folder"}, L"map", L"M"},
     {"minimap", L"Minimap", kExplore, true,
      L"The same map, small and round, in a corner while playing. Up is where the camera looks; the N on its rim points "

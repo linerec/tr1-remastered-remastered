@@ -228,8 +228,209 @@ int reveal(Level& L, int x, int y, int z, int room, int radius, std::vector<int>
     return added;
 }
 
+// ---- markers ----
+
+int mark_kind(int o, int* sub) {
+    int k = 0, s = 0;
+    if (o >= tr1::O_KEY_HOLE1 && o <= tr1::O_KEY_HOLE1 + 3) {
+        k = kMarkKeyhole;
+        s = o - tr1::O_KEY_HOLE1;
+    } else if (o >= tr1::O_PUZZLE_HOLE1 && o <= tr1::O_PUZZLE_DONE1 + 3) {   // a slot, empty or filled
+        k = kMarkPuzzle;
+        s = (o - tr1::O_PUZZLE_HOLE1) & 3;
+    } else if (o == tr1::O_SWITCH1 || o == tr1::O_SWITCH2) {
+        k = kMarkLever;
+        s = o - tr1::O_SWITCH1;
+    } else if (o >= tr1::O_DOOR1 && o <= tr1::O_DOOR1 + 7) {
+        k = kMarkDoor;
+    } else if (o == tr1::O_TRAPDOOR1 || o == tr1::O_TRAPDOOR2) {
+        k = kMarkHatch;
+    }
+    if (sub) *sub = s;
+    return k;
+}
+
+bool mark_shown(const Mark& m) {
+    if (!m.found || m.hidden) return false;
+    return (m.kind != kMarkDoor && m.kind != kMarkHatch) || m.lock != kLockNone;
+}
+
+bool mark_urgent(const Mark& m) {
+    if (m.done || !mark_shown(m)) return false;
+    if (m.kind == kMarkKeyhole || m.kind == kMarkPuzzle) return m.have;
+    return m.kind == kMarkLever && !m.used;
+}
+
+bool mark_locked(const Mark& m) {
+    return (m.kind == kMarkDoor || m.kind == kMarkHatch) && !m.done && m.lock >= kLockOther;
+}
+
+namespace {
+
+// Trigger types (the floor data's trigger entry, bits 8-14) and actions (bits 10-14 of each action word), TR1.
+enum { kTrigTrigger = 0, kTrigPad = 1, kTrigSwitch = 2, kTrigKey = 3, kTrigPickup = 4, kTrigHeavy = 5, kTrigAntipad = 6,
+       kTrigCombat = 7, kTrigDummy = 8 };
+constexpr int kActObject = 0, kActCamera = 1;
+
+// What opens item `target`, from one trigger: its type and (switch, key, pickup) the item that sets it off.
+uint8_t lock_of(int type, int ref_object) {
+    int sub = 0;
+    switch (type) {
+        case kTrigTrigger:
+        case kTrigPad:
+            return kLockWalk;
+        case kTrigSwitch:
+            return kLockLever;
+        case kTrigKey: {
+            const int k = mark_kind(ref_object, &sub);
+            return k == kMarkKeyhole ? kLockKey : (k == kMarkPuzzle ? kLockPuzzle : kLockOther);
+        }
+        case kTrigDummy:
+            return kLockNone;
+        default:
+            return kLockOther;
+    }
+}
+
+// Every trigger in the floor data of every room (the unused flip-map halves too): calls fn(type, ref, target) for each
+// object it works on (ref: the item a switch / key / pickup trigger is about, -1 for the others). The entries are read
+// as TestTriggers reads them: [door] [floor slope] [roof slope] then the trigger: its setup word, the item word for
+// switch / key / pickup triggers, then action words until one with the end bit; a camera action has a second word
+// that carries the end bit instead.
+template <class Fn> void each_trigger(const uint8_t* rooms, int count, const uint16_t* fd, Fn fn) {
+    for (int i = 0; i < count; ++i) {
+        const uint8_t* r = rooms + static_cast<size_t>(i) * tr1::ROOM_SIZE;
+        const int nz = rd<int16_t>(r, tr1::ROOM_NZ), nx = rd<int16_t>(r, tr1::ROOM_NX);
+        const uint8_t* sec = rd<const uint8_t*>(r, tr1::ROOM_SECTORS);
+        if (!sec || nx < 1 || nz < 1 || nx > 256 || nz > 256) continue;
+        for (int k = 0; k < nx * nz; ++k) {
+            const uint16_t fdi = rd<uint16_t>(sec + static_cast<size_t>(k) * tr1::SECTOR_STRIDE, tr1::SECTOR_FD_INDEX);
+            if (!fdi) continue;
+            const uint16_t* p = fd + fdi;
+            for (int guard = 0; guard < 8; ++guard) {
+                const uint16_t e = *p++;
+                const int fn_type = e & 0x1F;
+                if (fn_type == 1 || fn_type == 2 || fn_type == 3) {
+                    ++p;
+                } else if (fn_type == 4) {
+                    const int type = (e >> 8) & 0x7F;
+                    ++p;   // timer, once, mask
+                    int ref = -1;
+                    bool end = false;
+                    if (type == kTrigSwitch || type == kTrigKey || type == kTrigPickup) {
+                        const uint16_t w = *p++;
+                        ref = w & 0x3FF;
+                        end = (w & 0x8000) != 0;
+                    }
+                    for (int a = 0; !end && a < 64; ++a) {
+                        const uint16_t w = *p++;
+                        const int act = (w >> 10) & 0x1F;
+                        end = (w & 0x8000) != 0;
+                        if (act == kActObject) fn(type, ref, w & 0x3FF);
+                        if (act == kActCamera) end = (*p++ & 0x8000) != 0;
+                    }
+                } else if (fn_type != 5) {
+                    break;   // not a TR1 entry: stop here
+                }
+                if (e & 0x8000) break;
+            }
+        }
+    }
+}
+
+}  // namespace
+
+void read_marks(const uint8_t* rooms, int count, const uint16_t* fd, const uint8_t* items, Level* out) {
+    std::vector<Mark> next;
+    std::vector<char> taken;   // items seen in the rooms' lists (index): the item array reaches at least that far
+    if (rooms && items && count > 0 && count <= tr1::MAX_ROOMS_SANITY) {
+        for (int i = 0; i < count; ++i) {
+            int16_t idx = rd<int16_t>(rooms + static_cast<size_t>(i) * tr1::ROOM_SIZE, tr1::ROOM_ITEM_LIST);
+            for (int guard = 0; idx >= 0 && guard < 1024; ++guard) {
+                const uint8_t* it = items + static_cast<size_t>(idx) * tr1::ITEM_STRIDE;
+                if (static_cast<size_t>(idx) >= taken.size()) taken.resize(static_cast<size_t>(idx) + 1, 0);
+                if (taken[idx]) break;   // (a list running in a circle)
+                taken[idx] = 1;
+                Mark m;
+                int sub = 0;
+                m.object = rd<int16_t>(it, tr1::ITEM_OBJECT);
+                m.kind = static_cast<uint8_t>(mark_kind(m.object, &sub));
+                if (m.kind) {
+                    m.item = idx;
+                    m.sub = static_cast<uint8_t>(sub);
+                    m.x = rd<int32_t>(it, tr1::ITEM_POS_X);
+                    m.y = rd<int32_t>(it, tr1::ITEM_POS_Y);
+                    m.z = rd<int32_t>(it, tr1::ITEM_POS_Z);
+                    m.room = rd<int16_t>(it, tr1::ITEM_ROOM);
+                    m.yaw = static_cast<uint16_t>(rd<int16_t>(it, tr1::ITEM_ROT_Y));
+                    next.push_back(m);
+                }
+                idx = rd<int16_t>(it, tr1::ITEM_NEXT_ITEM);
+            }
+        }
+        std::sort(next.begin(), next.end(), [](const Mark& a, const Mark& b) { return a.item < b.item; });
+        if (fd) {
+            each_trigger(rooms, count, fd, [&](int type, int ref, int target) {
+                auto t = std::lower_bound(next.begin(), next.end(), target,
+                                          [](const Mark& m, int v) { return m.item < v; });
+                if (t == next.end() || t->item != target || (t->kind != kMarkDoor && t->kind != kMarkHatch)) return;
+                int ref_object = -1;
+                if (ref >= 0 && static_cast<size_t>(ref) < taken.size()) {
+                    ref_object = rd<int16_t>(items + static_cast<size_t>(ref) * tr1::ITEM_STRIDE, tr1::ITEM_OBJECT);
+                    // A filled puzzle slot is still the slot (a save loaded after it was filled).
+                    int s = 0;
+                    if (mark_kind(ref_object, &s) == kMarkPuzzle) ref_object = tr1::O_PUZZLE_HOLE1 + s;
+                }
+                t->lock = std::max(t->lock, lock_of(type, ref_object));
+            });
+        }
+    }
+    for (Mark& m : next)
+        for (const Mark& o : out->marks)
+            if (o.item == m.item && o.kind == m.kind) {
+                m.found = o.found;
+                m.used = o.used;
+                m.found_ms = o.found_ms;
+            }
+    out->marks.swap(next);
+}
+
+int find_marks(Level& L, uint32_t now_ms) {
+    int added = 0;
+    for (Mark& m : L.marks) {
+        if (m.found) continue;
+        // Explored floor in the block of 3 x 3 sectors round it, not far above or below it: for a door that is either
+        // side of it, for a lever or keyhole the floor in front of it (walls are a whole sector thick).
+        const int cx = m.x >> 10, cz = m.z >> 10;
+        bool hit = false;
+        for (const Room& R : L.rooms) {
+            if (R.twin || hit) continue;
+            const int x0 = R.x >> 10, z0 = R.z >> 10;
+            if (cx + 1 < x0 || cx - 1 >= x0 + R.nx || cz + 1 < z0 || cz - 1 >= z0 + R.nz) continue;
+            for (int dx = -1; dx <= 1 && !hit; ++dx)
+                for (int dz = -1; dz <= 1 && !hit; ++dz) {
+                    const int xi = cx + dx - x0, zi = cz + dz - z0;
+                    if (xi < 0 || xi >= R.nx || zi < 0 || zi >= R.nz) continue;
+                    const int k = zi + xi * R.nz;
+                    if (!R.seen[k] || R.floor[k] == kWall || R.door[k] >= 0) continue;
+                    hit = std::abs(floor_y(R, k, 512, 512) - m.y) <= 6 * kClick;
+                }
+        }
+        if (hit) {
+            m.found = true;
+            m.found_ms = now_ms;
+            ++added;
+        }
+    }
+    return added;
+}
+
 void clear_seen(Level& L) {
     for (Room& R : L.rooms) std::fill(R.seen.begin(), R.seen.end(), static_cast<uint8_t>(0));
+    for (Mark& m : L.marks) {
+        m.found = m.used = false;
+        m.found_ms = 0;
+    }
 }
 
 int count_seen(const Level& L) {
@@ -239,11 +440,12 @@ int count_seen(const Level& L) {
     return n;
 }
 
-// File: "TRRM", version 1, level number, level hash, room count (each uint32), then for every room uint16 nx, uint16
-// nz and its seen bits (index k at byte k / 8, bit k % 8).
+// File: "TRRM", version 2, level number, level hash, room count (each uint32), then for every room uint16 nx, uint16
+// nz and its seen bits (index k at byte k / 8, bit k % 8); then (version 2) uint32 marker count and for each marker
+// uint16 item, uint16 object (as read with the level), uint8 bits (1 found, 2 used).
 namespace {
 constexpr uint32_t kMagic = 0x4D525254;   // "TRRM"
-constexpr uint32_t kVersion = 1;
+constexpr uint32_t kVersion = 2;
 void put32(std::vector<uint8_t>& v, uint32_t x) {
     for (int b = 0; b < 4; ++b) v.push_back(static_cast<uint8_t>(x >> (8 * b)));
 }
@@ -266,6 +468,14 @@ std::vector<uint8_t> save_seen(const Level& L) {
         for (int k = 0; k < R.sectors(); ++k)
             if (R.seen[k]) v[base + k / 8] |= static_cast<uint8_t>(1u << (k % 8));
     }
+    put32(v, static_cast<uint32_t>(L.marks.size()));
+    for (const Mark& m : L.marks) {
+        v.push_back(static_cast<uint8_t>(m.item));
+        v.push_back(static_cast<uint8_t>(m.item >> 8));
+        v.push_back(static_cast<uint8_t>(m.object));
+        v.push_back(static_cast<uint8_t>(m.object >> 8));
+        v.push_back(static_cast<uint8_t>((m.found ? 1 : 0) | (m.used ? 2 : 0)));
+    }
     return v;
 }
 
@@ -275,7 +485,8 @@ bool load_seen(Level& L, const uint8_t* data, size_t n) {
         for (int b = 0; b < 4; ++b) x |= static_cast<uint32_t>(data[off + b]) << (8 * b);
         return x;
     };
-    if (!data || n < 20 || get32(0) != kMagic || get32(4) != kVersion) return false;
+    if (!data || n < 20 || get32(0) != kMagic || get32(4) < 1 || get32(4) > kVersion) return false;
+    const uint32_t version = get32(4);
     if (get32(8) != static_cast<uint32_t>(L.number) || get32(12) != L.hash || get32(16) != L.rooms.size()) return false;
     size_t off = 20;
     for (Room& R : L.rooms) {
@@ -287,6 +498,22 @@ bool load_seen(Level& L, const uint8_t* data, size_t n) {
         if (nx == R.nx && nz == R.nz)
             for (int k = 0; k < R.sectors(); ++k) R.seen[k] = (data[off + k / 8] >> (k % 8)) & 1;
         off += bytes;
+    }
+    if (version < 2) return true;
+    if (off + 4 > n) return false;
+    const uint32_t marks = get32(off);
+    off += 4;
+    if (marks > (n - off) / 5) return false;
+    for (uint32_t i = 0; i < marks; ++i, off += 5) {
+        const int item = data[off] | (data[off + 1] << 8);
+        const int object = static_cast<int16_t>(data[off + 2] | (data[off + 3] << 8));
+        const int kind = mark_kind(object, nullptr);
+        for (Mark& m : L.marks)
+            if (m.item == item && m.kind == kind) {
+                m.found = (data[off + 4] & 1) != 0;
+                m.used = (data[off + 4] & 2) != 0;
+                m.found_ms = 0;
+            }
     }
     return true;
 }
@@ -398,6 +625,254 @@ void arrow(uint32_t* pix, int w, int h, double cx, double cy, double yaw, double
     poly(pix, w, h, body, 4, r, g, b, 1.f);
 }
 
+void lara_arrow(uint32_t* pix, int w, int h, double cx, double cy, double yaw, double size) {
+    glow(pix, w, h, cx, cy, size * 1.25, 1.f, 0.62f, 0.18f, 0.35f);
+    arrow(pix, w, h, cx, cy, yaw, size, 1.f, 0.66f, 0.20f);
+}
+
+// ---- markers ----
+
+namespace {
+
+const Rgb kKeyCol = {1.00f, 0.80f, 0.30f};
+const Rgb kPuzzleCol = {0.80f, 0.64f, 1.00f};
+const Rgb kLeverCol = {0.40f, 0.93f, 0.84f};
+const Rgb kUwLeverCol = {0.50f, 0.78f, 1.00f};
+const Rgb kDoneCol = {0.62f, 0.62f, 0.60f};
+const Rgb kLockCol = {0.97f, 0.33f, 0.26f};
+const Rgb kShutCol = {0.95f, 0.91f, 0.82f};
+const Rgb kOpenCol = {0.48f, 0.86f, 0.48f};
+const Rgb kInk = {0.07f, 0.06f, 0.05f};
+constexpr uint32_t kPingMs = 1500;   // how long a marker just found sends out rings
+
+// Anti-aliased shapes, by distance (premultiplied, over).
+template <class Cov> void shade_box(uint32_t* pix, int w, int h, double x0, double y0, double x1, double y1, Rgb c, float a,
+                                    Cov cov) {
+    for (int y = std::max(0, static_cast<int>(std::floor(y0))); y <= std::min(h - 1, static_cast<int>(std::ceil(y1))); ++y)
+        for (int x = std::max(0, static_cast<int>(std::floor(x0))); x <= std::min(w - 1, static_cast<int>(std::ceil(x1))); ++x) {
+            const float k = cov(x + 0.5, y + 0.5);
+            if (k > 0.f) over(pix[static_cast<size_t>(y) * w + x], premul(c.r, c.g, c.b, a * std::min(1.f, k)));
+        }
+}
+void disc(uint32_t* pix, int w, int h, double cx, double cy, double r, Rgb c, float a) {
+    shade_box(pix, w, h, cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1, c, a, [&](double x, double y) {
+        return clampf(static_cast<float>(r + 0.5 - std::hypot(x - cx, y - cy)), 0.f, 1.f);
+    });
+}
+void ring(uint32_t* pix, int w, int h, double cx, double cy, double r, double t, Rgb c, float a) {
+    shade_box(pix, w, h, cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1, c, a, [&](double x, double y) {
+        const double d = std::hypot(x - cx, y - cy);
+        return clampf(static_cast<float>(r + 0.5 - d), 0.f, 1.f) * clampf(static_cast<float>(d - (r - t) + 0.5), 0.f, 1.f);
+    });
+}
+// A line t pixels thick with round ends.
+void seg(uint32_t* pix, int w, int h, double x0, double y0, double x1, double y1, double t, Rgb c, float a) {
+    const double r = t * 0.5, vx = x1 - x0, vy = y1 - y0, len2 = std::max(1e-9, vx * vx + vy * vy);
+    shade_box(pix, w, h, std::min(x0, x1) - r - 1, std::min(y0, y1) - r - 1, std::max(x0, x1) + r + 1,
+              std::max(y0, y1) + r + 1, c, a, [&](double x, double y) {
+                  const double u = clampf(static_cast<float>(((x - x0) * vx + (y - y0) * vy) / len2), 0.f, 1.f);
+                  return clampf(static_cast<float>(r + 0.5 - std::hypot(x - (x0 + u * vx), y - (y0 + u * vy))), 0.f, 1.f);
+              });
+}
+void shape(uint32_t* pix, int w, int h, double cx, double cy, double s, const double (*pts)[2], int n, Rgb c, float a) {
+    double p[8][2];
+    for (int i = 0; i < n && i < 8; ++i) {
+        p[i][0] = cx + pts[i][0] * s;
+        p[i][1] = cy + pts[i][1] * s;
+    }
+    poly(pix, w, h, p, n, c.r, c.g, c.b, a);
+}
+
+Rgb kind_colour(const Mark& m) {
+    switch (m.kind) {
+        case kMarkKeyhole: return kKeyCol;
+        case kMarkPuzzle: return kPuzzleCol;
+        case kMarkLever: return m.sub ? kUwLeverCol : kLeverCol;
+        default: return kShutCol;
+    }
+}
+
+// The glyphs, s = the badge radius.
+void glyph_keyhole(uint32_t* pix, int w, int h, double cx, double cy, double s, Rgb c, float a) {
+    disc(pix, w, h, cx, cy - 0.20 * s, 0.25 * s, c, a);
+    const double body[4][2] = {{-0.11, -0.10}, {0.11, -0.10}, {0.21, 0.46}, {-0.21, 0.46}};
+    shape(pix, w, h, cx, cy, s, body, 4, c, a);
+}
+void glyph_gem(uint32_t* pix, int w, int h, double cx, double cy, double s, Rgb c, float a) {
+    const double outer[4][2] = {{0.0, -0.52}, {0.44, 0.0}, {0.0, 0.52}, {-0.44, 0.0}};
+    const double inner[4][2] = {{0.0, -0.20}, {0.17, 0.0}, {0.0, 0.20}, {-0.17, 0.0}};
+    shape(pix, w, h, cx, cy, s, outer, 4, c, a);
+    shape(pix, w, h, cx, cy, s, inner, 4, kInk, a * 0.75f);
+}
+void glyph_lever(uint32_t* pix, int w, int h, double cx, double cy, double s, Rgb c, float a, bool moved) {
+    const double t = std::max(1.4, 0.15 * s);
+    seg(pix, w, h, cx - 0.40 * s, cy + 0.40 * s, cx + 0.40 * s, cy + 0.40 * s, t * 1.15, c, a);
+    const double ex = cx + (moved ? 0.34 : -0.34) * s, ey = cy - 0.36 * s;
+    seg(pix, w, h, cx, cy + 0.36 * s, ex, ey, t, c, a);
+    disc(pix, w, h, ex, ey, std::max(1.5, 0.17 * s), c, a);
+}
+void glyph_padlock(uint32_t* pix, int w, int h, double cx, double cy, double s, Rgb c, float a) {
+    ring(pix, w, h, cx, cy - 0.10 * s, 0.26 * s, std::max(1.2, 0.11 * s), c, a);
+    const double body[4][2] = {{-0.34, -0.02}, {0.34, -0.02}, {0.34, 0.44}, {-0.34, 0.44}};
+    shape(pix, w, h, cx, cy, s, body, 4, c, a);
+}
+
+// A round badge (dark disc, coloured rim) for keyholes, slots, levers and the lock on a door.
+void badge(uint32_t* pix, int w, int h, double cx, double cy, double s, Rgb rim, float a) {
+    disc(pix, w, h, cx, cy, s + 1.2, kInk, 0.88f * a);
+    ring(pix, w, h, cx, cy, s, std::max(1.3, s * 0.15), rim, a);
+}
+
+void lock_glyph(uint32_t* pix, int w, int h, double cx, double cy, double s, uint8_t lock, float a) {
+    switch (lock) {
+        case kLockKey: glyph_keyhole(pix, w, h, cx, cy, s, kKeyCol, a); break;
+        case kLockPuzzle: glyph_gem(pix, w, h, cx, cy, s, kPuzzleCol, a); break;
+        case kLockLever: glyph_lever(pix, w, h, cx, cy, s, kLeverCol, a, false); break;
+        default: glyph_padlock(pix, w, h, cx, cy, s, kLockCol, a); break;
+    }
+}
+
+}  // namespace
+
+void mark_icon(uint32_t* pix, int w, int h, double cx, double cy, double s, const Mark& m, float alpha) {
+    const bool spent = m.kind == kMarkLever ? m.used : m.done;
+    const Rgb c = spent ? kDoneCol : kind_colour(m);
+    if (m.kind == kMarkDoor || m.kind == kMarkHatch) {
+        // A door seen on its own (the key): a short bar, and the lock's badge on it when it is locked.
+        const Rgb bc = m.done ? kOpenCol : (mark_locked(m) ? kLockCol : kShutCol);
+        seg(pix, w, h, cx - s * 1.1, cy, cx + s * 1.1, cy, std::max(4.0, s * 0.62), kInk, 0.85f * alpha);
+        seg(pix, w, h, cx - s * 1.1, cy, cx + s * 1.1, cy, std::max(2.5, s * 0.40), bc, (m.done ? 0.7f : 1.f) * alpha);
+        if (mark_locked(m) && m.lock != kLockOther) {
+            badge(pix, w, h, cx, cy, s * 0.72, kLockCol, alpha);
+            lock_glyph(pix, w, h, cx, cy, s * 0.72, m.lock, alpha);
+        }
+        return;
+    }
+    // Ready (she has what fits, a lever not pulled yet): a halo and a second rim. Waiting for a key or piece she has
+    // not found: a dimmer rim and glyph.
+    if (mark_urgent(m)) {
+        glow(pix, w, h, cx, cy, s * 2.7, c.r, c.g, c.b, 0.9f * alpha);
+        ring(pix, w, h, cx, cy, s * 1.45, std::max(1.2, s * 0.13), c, 0.95f * alpha);
+    }
+    const bool waiting = (m.kind == kMarkKeyhole || m.kind == kMarkPuzzle) && !m.have && !m.done;
+    const float ga = waiting ? 0.55f : 1.f;
+    const Rgb rim = waiting ? Rgb{c.r * 0.62f, c.g * 0.62f, c.b * 0.62f} : c;
+    badge(pix, w, h, cx, cy, s, rim, (spent ? 0.75f : 1.f) * alpha);
+    switch (m.kind) {
+        case kMarkKeyhole: glyph_keyhole(pix, w, h, cx, cy, s, c, ga * alpha); break;
+        case kMarkPuzzle: glyph_gem(pix, w, h, cx, cy, s, c, ga * alpha); break;
+        case kMarkLever: glyph_lever(pix, w, h, cx, cy, s, c, alpha, m.done); break;
+        default: break;
+    }
+}
+
+bool marks_pinging(const Level& L, uint32_t now_ms) {
+    for (const Mark& m : L.marks)
+        if (m.found_ms && mark_shown(m) && now_ms - m.found_ms < kPingMs) return true;
+    return false;
+}
+
+void paint_marks(const Level& L, const MarkView& v, uint32_t* pix, int w, int h) {
+    const double cs = std::cos(v.rot), sn = std::sin(v.rot);
+    // World offset -> picture offset (north-up offset (ux, uy), then turned as minimap() turns the picture).
+    auto to_screen = [&](double dx, double dz, double* sx, double* sy) {
+        const double ux = dx * v.ppu, uy = -dz * v.ppu;
+        *sx = ux * cs + uy * sn;
+        *sy = -ux * sn + uy * cs;
+    };
+    const double s = v.icon;
+    const double S = kSector * v.ppu;
+    struct Pip { double d, ang; const Mark* m; };
+    std::vector<Pip> pips;
+    // Doors and hatches first (under the badges), then the rest; urgent ones last.
+    for (int pass = 0; pass < 3; ++pass)
+        for (const Mark& m : L.marks) {
+            if (!mark_shown(m)) continue;
+            const bool door = m.kind == kMarkDoor || m.kind == kMarkHatch;
+            if ((pass == 0) != door || (pass == 2) != (!door && mark_urgent(m))) continue;
+            double ox, oy;
+            to_screen(m.x - v.cx, m.z - v.cz, &ox, &oy);
+            const double px = v.ox + ox, py = v.oy + oy, dist = std::hypot(ox, oy);
+            if (v.clip > 0.0 && dist > v.clip - s * 0.7) {
+                if (mark_urgent(m)) pips.push_back({dist, std::atan2(ox, -oy), &m});
+                continue;
+            }
+            if (v.clip <= 0.0 && (px < -4 * s || py < -4 * s || px > w + 4 * s || py > h + 4 * s)) continue;
+            const float la = std::max(0.45f, layer_alpha(std::abs(m.y - v.lara_y)));
+            if (door) {
+                // A bar across the doorway (along the door's face), a square for a hatch in the floor or ceiling.
+                const Rgb bc = m.done ? kOpenCol : (mark_locked(m) ? kLockCol : kShutCol);
+                const double th = m.yaw * (2.0 * kPi / 65536.0);
+                const double half = std::max(s * 1.1, S * 0.46);
+                const double t = clampf(static_cast<float>(S * 0.16), 3.f, static_cast<float>(s * 0.75));
+                if (m.kind == kMarkDoor) {
+                    double ax, ay;
+                    to_screen(std::cos(th), -std::sin(th), &ax, &ay);   // along the door's face, 1 unit
+                    const double l = std::max(1e-6, std::hypot(ax, ay));
+                    ax /= l;
+                    ay /= l;
+                    const double x0 = px - ax * half, y0 = py - ay * half, x1 = px + ax * half, y1 = py + ay * half;
+                    if (m.done) {
+                        seg(pix, w, h, x0, y0, x1, y1, t * 0.55 + 2.0, kInk, 0.45f * la);
+                        seg(pix, w, h, x0, y0, x1, y1, t * 0.55, bc, 0.75f * la);
+                    } else {
+                        seg(pix, w, h, x0, y0, x1, y1, t + 2.4, kInk, 0.9f * la);
+                        seg(pix, w, h, x0, y0, x1, y1, t, bc, la);
+                    }
+                } else {
+                    double c4[4][2];
+                    const double k[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
+                    for (int i = 0; i < 4; ++i) {
+                        double qx, qy;
+                        to_screen(k[i][0] * half * 0.8 / v.ppu, k[i][1] * half * 0.8 / v.ppu, &qx, &qy);
+                        c4[i][0] = px + qx;
+                        c4[i][1] = py + qy;
+                    }
+                    for (int i = 0; i < 4; ++i) {
+                        const int j = (i + 1) % 4;
+                        seg(pix, w, h, c4[i][0], c4[i][1], c4[j][0], c4[j][1], (m.done ? t * 0.5 : t) + 2.0, kInk,
+                            (m.done ? 0.45f : 0.85f) * la);
+                    }
+                    for (int i = 0; i < 4; ++i) {
+                        const int j = (i + 1) % 4;
+                        seg(pix, w, h, c4[i][0], c4[i][1], c4[j][0], c4[j][1], m.done ? t * 0.5 : t, bc,
+                            (m.done ? 0.75f : 1.f) * la);
+                    }
+                }
+                if (mark_locked(m) && m.lock != kLockOther) {
+                    badge(pix, w, h, px, py, s * 0.78, kLockCol, la);
+                    lock_glyph(pix, w, h, px, py, s * 0.78, m.lock, la);
+                }
+            } else {
+                mark_icon(pix, w, h, px, py, s, m, la);
+            }
+            // Just found: two rings going out from it.
+            if (m.found_ms && v.now_ms - m.found_ms < kPingMs) {
+                const Rgb c = door ? (mark_locked(m) ? kLockCol : kShutCol) : kind_colour(m);
+                for (int r = 0; r < 2; ++r) {
+                    const double f = (static_cast<double>(v.now_ms - m.found_ms) - r * 350.0) / (kPingMs - 350.0);
+                    if (f < 0.0 || f > 1.0) continue;
+                    ring(pix, w, h, px, py, s * (1.2 + 2.8 * f), std::max(1.5, s * 0.22 * (1.0 - f) + 1.0), c,
+                         static_cast<float>(0.9 * (1.0 - f)));
+                }
+            }
+        }
+    // Urgent ones beyond the minimap's edge: a small pointer on the rim toward each (the nearest few).
+    std::sort(pips.begin(), pips.end(), [](const Pip& a, const Pip& b) { return a.d < b.d; });
+    for (size_t i = 0; i < pips.size() && i < 6; ++i) {
+        const Rgb c = kind_colour(*pips[i].m);
+        const double ang = pips[i].ang, r = v.clip - s * 0.55;
+        const double fx = std::sin(ang), fy = -std::cos(ang);   // outward
+        const double px = v.ox + fx * r, py = v.oy + fy * r;
+        const double tip[3][2] = {{fx * 0.75, fy * 0.75}, {-fy * 0.55 - fx * 0.35, fx * 0.55 - fy * 0.35},
+                                  {fy * 0.55 - fx * 0.35, -fx * 0.55 - fy * 0.35}};
+        const double outline[3][2] = {{tip[0][0] * 1.35, tip[0][1] * 1.35}, {tip[1][0] * 1.35, tip[1][1] * 1.35},
+                                      {tip[2][0] * 1.35, tip[2][1] * 1.35}};
+        shape(pix, w, h, px, py, s, outline, 3, kInk, 0.85f);
+        shape(pix, w, h, px, py, s, tip, 3, c, 1.f);
+    }
+}
+
 void paint(const Level& L, const View& v, uint32_t* pix) {
     const int w = v.w, h = v.h;
     if (w <= 0 || h <= 0) return;
@@ -488,6 +963,19 @@ void paint(const Level& L, const View& v, uint32_t* pix) {
             else if (s == 2) fill_rect(pix, w, h, X0, Y0, X1, Y0 + t, col);
             else fill_rect(pix, w, h, X0, Y1 - t, X1, Y1, col);
         }
+    }
+
+    if (v.marks) {
+        MarkView mv;
+        mv.cx = v.cx;
+        mv.cz = v.cz;
+        mv.ox = w * 0.5;
+        mv.oy = h * 0.5;
+        mv.ppu = v.ppu;
+        mv.lara_y = ref;
+        mv.icon = clampf(static_cast<float>(S * 0.30), 7.f, 13.f);
+        mv.now_ms = v.now_ms;
+        paint_marks(L, mv, pix, w, h);
     }
 
     if (v.lara && v.marker) {

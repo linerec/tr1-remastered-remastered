@@ -1359,6 +1359,12 @@ void quest_set_flag(const char* name, bool on) {
     else g_flags.erase(name);
 }
 
+bool quest_npc_item(int item) {
+    for (const NpcRun& r : g_npc)
+        if (r.item == item) return true;
+    return false;
+}
+
 Mod quest_mod = {"quests", "NPCs & Quests", quest_init, quest_pre, quest_post, nullptr, true, false};
 
 }  // namespace trmod

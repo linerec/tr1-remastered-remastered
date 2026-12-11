@@ -49,6 +49,10 @@ static bool g_demo = false;
 bool demo_running() { return g_demo; }
 bool map_test_view(trmap::Level* out, int* x, int* z);
 void map_test_open(bool open);
+void map_test_carried(int (*fn)(int));
+void map_test_save();
+static int g_npc_item = -1;   // the item a quest NPC stands in
+bool quest_npc_item(int item) { return item == g_npc_item; }
 }  // namespace trmod
 
 using namespace trmod;
@@ -63,7 +67,7 @@ template <class T> static void put(uint8_t* p, size_t off, T v) { memcpy(p + off
 // ---- the fake level in the game's own layout ----
 static uint8_t g_rooms[4 * tr1::ROOM_SIZE];
 static std::vector<uint8_t> g_sec[4];
-static uint16_t g_fd[16];
+static uint16_t g_fd[64];
 static const int kNx[4] = {7, 5, 5, 5}, kNz[4] = {7, 7, 7, 7}, kX[4] = {0, 5, 5, 5};
 
 static uint8_t* sector(int r, int xi, int zi) { return g_sec[r].data() + static_cast<size_t>(zi + xi * kNz[r]) * tr1::SECTOR_STRIDE; }
@@ -429,6 +433,190 @@ int main() {
     Sleep(1100);
     check(!map_holds_game() && !map_is_open(), "a map that stops answering lets the game run on (and closes)");
     check(g_gate_map == 0, "and gives the game its input back");
+
+    printf("13. Markers: keyholes, puzzle slots, levers, doors\n");
+    {
+        // Items (index: object, room, sector): 0 keyhole 1 (room 0, 1, 5); 1 door (room 0, 6, 3: the opening into
+        // room 1); 2 wall lever (room 1, 2, 5); 3 door (room 0, 3, 6, in the north wall); 4 trapdoor nothing opens
+        // (room 0, 2, 3); 5 puzzle slot 1 (room 0, 5, 1).
+        // Triggers: room 0 (1, 4) key trigger of item 0 -> door 1, and a pad -> door 1; room 0 (2, 4) switch trigger of
+        // item 2 -> a camera (two words) then door 3.
+        static std::vector<uint8_t> items(8 * tr1::ITEM_STRIDE, 0);
+        struct It { int16_t obj; int room, xi, zi; };
+        const It its[6] = {{137, 0, 1, 5}, {57, 0, 6, 3}, {55, 1, 2, 5}, {58, 0, 3, 6}, {65, 0, 2, 3}, {118, 0, 5, 1}};
+        for (int ri = 0; ri < 4; ++ri) put<int16_t>(g_rooms + ri * tr1::ROOM_SIZE, tr1::ROOM_ITEM_LIST, -1);
+        int16_t last[4] = {-1, -1, -1, -1};
+        for (int i = 0; i < 6; ++i) {
+            uint8_t* it = items.data() + static_cast<size_t>(i) * tr1::ITEM_STRIDE;
+            put<int16_t>(it, tr1::ITEM_OBJECT, its[i].obj);
+            put<int16_t>(it, tr1::ITEM_ROOM, static_cast<int16_t>(its[i].room));
+            put<int32_t>(it, tr1::ITEM_POS_X, wx(its[i].room, its[i].xi));
+            put<int32_t>(it, tr1::ITEM_POS_Y, 0);
+            put<int32_t>(it, tr1::ITEM_POS_Z, wz(its[i].zi));
+            put<int16_t>(it, tr1::ITEM_STATE, static_cast<int16_t>(its[i].obj == 55 ? 1 : 0));
+            put<int16_t>(it, tr1::ITEM_NEXT_ITEM, -1);
+            const int ri = its[i].room;
+            if (last[ri] < 0) put<int16_t>(g_rooms + ri * tr1::ROOM_SIZE, tr1::ROOM_ITEM_LIST, static_cast<int16_t>(i));
+            else put<int16_t>(items.data() + static_cast<size_t>(last[ri]) * tr1::ITEM_STRIDE, tr1::ITEM_NEXT_ITEM, static_cast<int16_t>(i));
+            last[ri] = static_cast<int16_t>(i);
+        }
+        const uint16_t trig[] = {
+            // [16] key trigger: setup, item 0, -> object 1 (end); then (not last) ... the pad is in the same list: no,
+            // a sector has one trigger: the pad goes to (1, 3).
+            0x8304, 0x3E00, 0x0000, 0x8001,
+            // [20] switch trigger: setup, item 2, camera 0 + its word, object 3 (end)
+            0x8204, 0x3E00, 0x0002, 0x0400, 0x0000, 0x8003,
+            // [26] pad trigger -> object 1
+            0x8104, 0x3E00, 0x8001};
+        memcpy(g_fd + 16, trig, sizeof trig);
+        set_sector(0, 1, 4, 0, -16, 255, 255, 16);
+        set_sector(0, 2, 4, 0, -16, 255, 255, 20);
+        set_sector(0, 1, 3, 0, -16, 255, 255, 26);
+        put<uint8_t*>(g_base, tr1::RVA_ITEMS_PTR, items.data());
+        // The lever's object starts on animation 7, which plays in state 1.
+        static std::vector<uint8_t> anims(16 * tr1::ANIM_STRIDE, 0);
+        put<int16_t>(anims.data() + 7 * tr1::ANIM_STRIDE, tr1::ANIM_STATE, 1);
+        put<uint8_t*>(g_base, tr1::RVA_ANIMS_PTR, anims.data());
+        put<int16_t>(g_base + tr1::RVA_OBJECTS + 55 * tr1::OBJECT_STRIDE, tr1::OBJECT_ANIM_INDEX, 7);
+        static int s_keys = 0;
+        map_test_carried([](int object) { return object == tr1::O_KEY1 ? s_keys : 0; });
+
+        auto mark = [&](const trmap::Level& V, int item) -> const trmap::Mark* {
+            for (const trmap::Mark& m : V.marks)
+                if (m.item == item) return &m;
+            return nullptr;
+        };
+        auto ticks = [&](int n) {
+            static int timer = 1000;
+            for (int i = 0; i < n; ++i) {
+                put<int32_t>(g_base, tr1::RVA_LEVEL_TIMER, timer++);
+                map_mod.pre();
+            }
+        };
+        put<int32_t>(g_base, tr1::RVA_LEVEL_NUMBER, 3);
+        put<int32_t>(g_base, tr1::RVA_LEVEL_TIMER, 0);
+        stand(0, wx(0, 1), 0, wz(1));
+        map_mod.pre();
+        V = view();
+        check(V.number == 3 && V.marks.size() == 6, "a new level: its six markers read from the rooms' item lists");
+        const trmap::Mark* kh = mark(V, 0);
+        const trmap::Mark* d1 = mark(V, 1);
+        const trmap::Mark* lv = mark(V, 2);
+        const trmap::Mark* d3 = mark(V, 3);
+        const trmap::Mark* hatch = mark(V, 4);
+        const trmap::Mark* slot = mark(V, 5);
+        check(kh && kh->kind == trmap::kMarkKeyhole && kh->sub == 0 && lv && lv->kind == trmap::kMarkLever && slot &&
+                  slot->kind == trmap::kMarkPuzzle && hatch && hatch->kind == trmap::kMarkHatch,
+              "keyhole, lever, puzzle slot, trapdoor: the right kinds");
+        check(d1 && d1->lock == trmap::kLockKey, "the door the keyhole opens needs a key (a pad on it too: the key wins)");
+        check(d3 && d3->lock == trmap::kLockLever, "the door the lever opens (after a camera action) needs the lever");
+        check(hatch && hatch->lock == trmap::kLockNone, "nothing opens the trapdoor");
+        check(lv && lv->start_state == 1 && !lv->done, "the lever starts the way its first animation stands");
+        check(kh && !kh->found && d3 && !d3->found, "behind the raised blocks: not found yet");
+        stand(0, wx(0, 1), 0, wz(4));
+        ticks(1);
+        V = view();
+        check(mark(V, 0)->found && mark(V, 3)->found && !mark(V, 1)->found && !mark(V, 5)->found,
+              "she walks up: the keyhole and the door in the north wall are found, not what the wall hides");
+        check(trmap::mark_shown(*mark(V, 0)) && trmap::mark_locked(*mark(V, 3)) && !trmap::mark_urgent(*mark(V, 0)),
+              "shown: the keyhole (no key yet), the door locked");
+        s_keys = 1;
+        ticks(10);
+        V = view();
+        check(mark(V, 0)->have && trmap::mark_urgent(*mark(V, 0)), "she has the key: the keyhole wants her");
+        put<uint16_t>(items.data() + 0 * tr1::ITEM_STRIDE, tr1::ITEM_FLAGS, tr1::ITEM_STATUS_ACTIVE);
+        s_keys = 0;
+        ticks(10);
+        V = view();
+        check(mark(V, 0)->done && !mark(V, 0)->have && !trmap::mark_urgent(*mark(V, 0)), "the key is used: done");
+        put<int16_t>(items.data() + 1 * tr1::ITEM_STRIDE, tr1::ITEM_STATE, tr1::DOOR_STATE_OPEN);
+        ticks(10);
+        check(view().marks[1].done && !trmap::mark_locked(view().marks[1]), "the door opens: done, not locked");
+        put<int16_t>(items.data() + 2 * tr1::ITEM_STRIDE, tr1::ITEM_STATE, 0);
+        ticks(10);
+        V = view();
+        check(mark(V, 2)->done && mark(V, 2)->used, "the lever pulled: moved and used");
+        put<int16_t>(items.data() + 2 * tr1::ITEM_STRIDE, tr1::ITEM_STATE, 1);
+        ticks(10);
+        V = view();
+        check(!mark(V, 2)->done && mark(V, 2)->used, "pulled back: where it started, still used");
+        g_npc_item = 5;
+        ticks(10);
+        check(mark(view(), 5)->hidden, "an NPC in the slot's object: hidden");
+        g_npc_item = -1;
+        ticks(10);
+        check(!mark(view(), 5)->hidden, "(and back)");
+
+        // The file keeps found and used: another level, then this one again from its file.
+        map_test_save();
+        put<int32_t>(g_base, tr1::RVA_LEVEL_NUMBER, 2);
+        ticks(1);
+        put<int32_t>(g_base, tr1::RVA_LEVEL_NUMBER, 3);
+        put<int16_t>(items.data() + 2 * tr1::ITEM_STRIDE, tr1::ITEM_STATE, 1);
+        stand(0, wx(0, 5), 0, wz(3));
+        ticks(1);
+        V = view();
+        check(mark(V, 0)->found && mark(V, 3)->found && mark(V, 2)->used, "loaded again: found and used are back");
+
+        // Version 1 files (no markers) still load.
+        std::vector<uint8_t> f = trmap::save_seen(V);
+        trmap::Level W = V;
+        for (trmap::Mark& m : W.marks) m.found = false;
+        f.resize(f.size() - 4 - 5 * V.marks.size());
+        f[4] = 1;
+        check(trmap::load_seen(W, f.data(), f.size()) && !W.marks[0].found && trmap::count_seen(W) == trmap::count_seen(V),
+              "a version 1 file: the explored floors, no markers");
+        f = trmap::save_seen(V);
+        check(trmap::load_seen(W, f.data(), f.size()) && W.marks[0].found && W.marks[2].used, "version 2: the markers too");
+
+        // Drawing: the keyhole's icon is on the big map, and with no markers it is not.
+        trmap::View pv;
+        pv.cx = wx(0, 1);
+        pv.cz = wz(5);
+        pv.ppu = 40.0 / 1024.0;
+        pv.w = pv.h = 160;
+        pv.lara = true;
+        pv.lara_x = wx(0, 5);
+        pv.lara_z = wz(3);
+        std::vector<uint32_t> a(160 * 160), b(160 * 160);
+        trmap::paint(V, pv, a.data());
+        pv.marks = true;
+        trmap::paint(V, pv, b.data());
+        check(a[80 * 160 + 80] != b[80 * 160 + 80], "the keyhole's icon is drawn where it is");
+        // The minimap: an urgent marker beyond its edge gets a pointer on the rim, in its colour.
+        trmap::Level U = V;
+        for (trmap::Mark& m : U.marks)
+            if (m.item == 2) {
+                m.used = false;   // a lever not pulled yet, seen: urgent
+                m.found = true;
+            }
+        trmap::MarkView mv;
+        mv.cx = wx(0, 1);
+        mv.cz = wz(1);
+        mv.ox = mv.oy = 80;
+        mv.ppu = 20.0 / 1024.0;
+        mv.clip = 40;
+        mv.icon = 6;
+        std::vector<uint32_t> c(160 * 160, 0);
+        trmap::paint_marks(U, mv, c.data(), 160, 160);
+        int rim = 0, outside = 0;
+        for (int y = 0; y < 160; ++y)
+            for (int x = 0; x < 160; ++x) {
+                const uint32_t px = c[y * 160 + x];
+                const int rr = (px >> 16) & 0xFF, gg = (px >> 8) & 0xFF, bb = px & 0xFF;
+                const double d = std::hypot(x + 0.5 - 80, y + 0.5 - 80);
+                if (gg > 180 && bb > 160 && rr < 140) {
+                    if (d > 25 && d < 44) ++rim;
+                    if (d >= 46) ++outside;
+                }
+            }
+        check(rim > 4 && outside == 0, "a lever off the minimap: a pointer on its rim, nothing past it");
+        trmap::Level P = V;
+        P.marks[0].found_ms = 5000;
+        check(trmap::marks_pinging(P, 5600) && !trmap::marks_pinging(P, 7000), "a marker just found pings for a moment");
+        map_test_carried(nullptr);
+        put<uint8_t*>(g_base, tr1::RVA_ITEMS_PTR, nullptr);
+    }
 
     printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);
     return g_fail ? 1 : 0;
