@@ -73,13 +73,13 @@ all weapons and Give all items. The game waits while it is open.
 
 TRR FEATURES (in Customize; default state in brackets)
 - Weapon Wheel [on]: hold the middle mouse button, move the mouse toward a slot and let go: she takes that gun
-  or uses that medipack, without the ring inventory. Slots: pistols, shotgun, magnums, uzis, flare (with the
-  Flare mod on), large and small medipack, with their ammo / count; only what she carries is on the wheel.
+  or uses that medipack, without the ring inventory. Slots: pistols, shotgun, magnums, uzis, flashlight (with
+  the Flashlight on), large and small medipack, with their ammo / count; only what she carries is on the wheel.
   The game stands still while the wheel is open, as in the pause menu. Letting go in the middle
   cancels. Key, slots and mouse distance are in trr.ini ([wheel]). If the game's Look is bound to the same
   key, the wheel takes it: bind Look to another key to keep using it. Each slot shows the game's
-  own remastered inventory model; the one you point at turns slowly. On the Flare slot the mouse wheel dims the
-  flare's light (10-100 %).
+  own remastered inventory model; the one you point at turns slowly. On the Flashlight slot the mouse wheel dims the
+  flashlight (10-100 %).
   Two buttons sit outside the ring, bottom right and bottom left; push the mouse on past the ring toward one
   and let go to switch Fast Weapon Swap or the Crosshair while playing.
 - Map [on]: press M for a map of the places Lara has seen. Nothing is on it until she has been there: as she
@@ -104,9 +104,9 @@ TRR FEATURES (in Customize; default state in brackets)
 - Auto Grab [on]: with empty hands she reaches for a ledge by herself when there is one ahead in a jump,
   climbs up after the grab (hold back to stay hanging) and climbs 2-3 block walls she runs into.
 - Dash [on]: hold V while running to sprint.
-- Flare [off]: a Tomb Raider III style flare, as light only (no flare model). F lights one in her left hand,
-  F again throws it. It burns for about 30 seconds and lights up the place around it; up to 4 thrown flares
-  burn at once. Key, sound and that number are in trr.ini ([flare]).
+- Flashlight [on]: a tactical flashlight on Lara's chest (it replaces the Flare). F switches it on and off.
+  The beam cuts through the mist and lights the rough rock; animal eyes glow in the dark. Key, click sound and
+  brightness are in trr.ini ([flare]).
 - Fair Combat [on]: with free aim, an enemy that runs behind her or shoots from behind the camera can only be
   answered by turning the view first. This keeps what she is looking at exactly as the game has it and eases only
   what happens out of view: enemies that have not noticed her take longer to when they are behind her, shooters

@@ -7,6 +7,11 @@ Next version (not released yet)
   items; characters step aside; paths stay closed (the game's own walls) until a condition holds. Everything is read
   from plain text .quest files in 1\trr_quests, changed while the game runs, with optional translations
   (<name>.<language>.quest). TRR itself brings none: level mods do. The format is in QUESTS.md.
+- Flashlight (replaces the Flare; Customize group Explore, on by default): a tactical flashlight on Lara's chest.
+  F switches it on and off. Its beam cuts through the mist and lights the rough rock, and animal eyes glow in
+  the dark. The weapon wheel's dimmer on its slot sets the brightness ([flare] in trr.ini, as before).
+- Graphics: the shaders are compiled in the background, with a progress overlay at the start, so cards whose
+  drivers compile slowly (Intel Arc) no longer stall the game.
 - Lara's Home: when it ends (the tutorial's last line at the pool, or an end-level trigger in a level mod's
   home) the game goes on to Caves, as New Game does, instead of back to the title.
 - Fixed: two rooms that see each other through openings in opposite walls could send the view spinning and
