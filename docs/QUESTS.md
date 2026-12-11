@@ -1,0 +1,242 @@
+# NPCs, dialogue and quests
+
+TRR plays small story scenes from plain text files. The files say who stands where, what they say, what stops Lara,
+and what a talk changes. NPCs talk to Lara in a dialogue box over a letterboxed close-up. Zones start talks, barriers
+block paths until a condition holds, and flags tie everything together. You need no code and no rebuild. Drop
+`.quest` files into `trr_quests\` next to `tomb1.dll`. The game reads them again within two seconds of a change.
+
+The first content is Lara's Home (the trr_home level mod). Winston stands at the foot of the mountain track and will not
+let Lara up until she is dressed for it and carries her pistols.
+
+## Files
+
+```
+1\trr_quests\home.quest        the content (English: the default and the reference)
+1\trr_quests\home.ko.quest     an optional translation: only its text replaces the main file's
+```
+
+* The text is UTF-8, with or without a BOM. A line starting with `;` or `#` is a comment, and so is the end of a line
+  after ` ;` (except in text: `say`, `name`, `prompt`, `title`, `do = note`).
+* A file is made of `[sections]` with `key = value` lines. Ids are case-insensitive and contain no spaces.
+* Ids are shared by every file, and flags are shared by every file. Two files can therefore work together, for example
+  one setting a flag that another checks.
+* Distances are in **blocks**: one floor tile is 1024 units. **x** runs east and **z** runs north, like the game's own
+  coordinates. Heights are in units, and the engine's y grows **downward**.
+* **Facing** is in degrees: 0 faces +z, 90 faces +x.
+
+Problems are written to `trr.log` with their file and line, for example
+`quest: home.quest:31: [talk]: unknown key 'sya'`. Each load also writes a summary line, such as
+`quest: start: 1 files, 1 NPCs, 1 zones, 1 barriers, 7 talks`.
+
+## [quest]
+
+```
+[quest]
+level = 0              ; every section after this belongs to level 0 (Lara's Home); -1 or none = every level
+title = The Mountain Track
+```
+
+## [npc id]
+
+An NPC is an item placed in the level like any other: an object slot with a model and animations. It needs no control
+routine of its own, because TRR animates it.
+
+```
+[npc winston]
+object = 184           ; the TR1 object (slot) id of its item; the first such item in the level is the NPC
+near = 151.5 64.5      ; optional: the item of `object` nearest this spot (x z, blocks; within 3 blocks) instead
+angle = -90            ; optional: the way it faces at rest, in degrees (0 = +z, 90 = +x); default: as placed
+name = Winston         ; shown over its lines (default: the id)
+eye = 700              ; eye height above its feet, in units, for the camera (default 760)
+look = 6               ; turns toward Lara when she is closer than this many blocks (0 = never; default 5)
+reach = 1.8            ; Action or E closer than this, facing it, starts its `on = talk` talks (default 1.6)
+solid = 0.32           ; Lara cannot come closer than this (0 = she walks through; default 0.3)
+idle = 0               ; its idle loop, counted from the object's first animation (-1 = leave it alone)
+walk = 1 2 3           ; start, loop, stop animations for `walk` (or a single loop)
+walk_speed = 9         ; units a tick (30 ticks a second)
+shoulder = right       ; the camera's side over its shoulder (left / right)
+```
+
+The NPC turns back to the way it was placed once Lara walks away.
+
+Several NPCs can share one object: give each a `near`, and each takes the nearest item that no other NPC has taken
+(NPCs with `near` choose first). The engine turns an enemy's item a little at random when the level starts; `angle`
+turns it back.
+
+## [zone id]
+
+A box on the floor plan. Talks start when Lara walks into it (`on = enter`) or presses Action or E inside it
+(`on = use`).
+
+```
+[zone gate]
+area = 150 64.0 153 65.75      ; x0 z0 x1 z1 in blocks (any order)
+height = -5000 -3000           ; optional: y0 y1 in units
+```
+
+An `enter` talk fires once each time Lara comes in. It fires again only after she has left the zone. If she is in the
+air or swimming when she enters, it waits until she is on her feet inside the zone.
+
+## [barrier id]
+
+Floor cells that are a wall until a condition holds. TRR writes them as wall sectors in the room data, so the engine
+itself stops Lara there. It also stops her camera and walking NPCs, and her jumps bounce off it. When the condition
+holds, the cells are put back exactly as they were.
+
+```
+[barrier gate]
+cells = 150 63 152 63          ; x0 z0 x1 z1: whole cells (inclusive); at most 64
+open_when = gate_open          ; conditions (see below); none = always closed
+room = 90                      ; only when two rooms have a floor in those cells
+```
+
+* Put a barrier where the reason for it can be seen, such as an NPC in the way, a gate model or a rock fall, and let a
+  talk explain it.
+* A barrier does not close while Lara stands on its cells. It closes once she has stepped off them.
+
+## [talk id]
+
+```
+[talk gate_dress]
+on = enter gate                ; enter <zone> | use <zone> | talk <npc> | auto
+npc = winston                  ; who is in the scene (camera, facing); `on = talk x` sets it to x
+when = !dressed                ; conditions, comma separated; all must hold
+once = yes                     ; play it only once (auto talks always play once)
+camera = over_npc              ; over_npc | over_lara | auto | none | view <x> <y> <z> look <x> <y> <z>
+prompt = Open the door         ; use / talk: the hint shown in reach (default "Examine" / "Talk to <name>")
+say = winston: Ah. Lady Croft. I'm afraid I cannot let you up the mountain dressed like that.
+say = lara: It's only a walk, Winston.
+say = -: The wind picks up.    ; "-": no name (a narrator, a sign, a thought)
+do = note Change into your expedition gear
+```
+
+**Which talk plays.** When something happens (Lara enters a zone, presses Action by an NPC, and so on), TRR plays
+the **first talk in file order** for that trigger whose conditions hold and that is not a `once` talk already played.
+Put the special cases first and the general case last. For example:
+
+```
+[talk gate_dress]        when = !dressed       once = yes     the first refusal, in full
+[talk gate_dress_again]  when = !dressed                      afterwards, a short reminder
+```
+
+**While a talk plays**, the game reads no input. Lara and the NPC turn to face each other, and the camera eases to
+the shot over about half a second.
+
+| Key | What it does |
+| --- | --- |
+| Action, E, Enter or Space | Shows the whole line; the next press moves to the next line. |
+| Esc | Skips the rest of the talk. Its actions still run. |
+
+* Gamepads work through Action.
+* Keys still held when the talk ends are ignored until they are released, so the last press does not also make Lara
+  act.
+
+**Cameras**
+
+| Value | Shot |
+| --- | --- |
+| `over_npc` | Over the NPC's shoulder, at Lara's face |
+| `over_lara` | Over Lara's shoulder, at the NPC's face |
+| `auto` | Shot and reverse shot: each line shows the face of whoever speaks |
+| `none` | The game's camera, with no letterbox (for hints and thoughts) |
+| `view x y z look x y z` | A fixed shot from one point at another, for a view or a thought with no NPC: x and z in sectors (decimals are fine), y in units (negative is up, as in the game). The camera's room is Lara's. |
+
+For example, at a lookout:
+
+```
+[talk lookout]
+on = enter lookout
+once = yes
+camera = view 153.8 -22000 35.4 look 138.5 -17900 40.5
+say = lara: One of these days I'll take the helicopter and fly out and see where it ends.
+```
+
+A fixed shot needs no `npc`. To try camera positions, put a copy of the talk without `once` into a scratch quest file:
+quest files reload as soon as they are saved.
+
+The distances live in `trr.ini`: `[quests] camera_back` (340) and `camera_side` (230). The second shot of a pair stays
+on the same side of the line between the two speakers.
+
+**Text** in `say` runs to the end of the line. `\n` breaks it, and long lines wrap by themselves. The box types a line
+out (`[quests] text_speed`, 45 characters a second, 0 = at once) and pauses briefly after full stops and commas.
+
+## Conditions
+
+Comma separated. All must hold. Put `!` (or `not `) in front of a condition to negate it.
+
+| Condition | Holds when |
+| --- | --- |
+| `dressed` | The flag `dressed` is set |
+| `has pistols` | Lara carries the item (names below) |
+| `seen gate_pass` | That talk has played |
+
+Item names: `pistols shotgun magnums uzis pistol_ammo shotgun_ammo magnum_ammo uzi_ammo medipack big_medipack
+puzzle1..puzzle4 leadbar key1..key4 pickup1 pickup2 scion`.
+
+## Actions (`do =`, in order, when the lines are over)
+
+| Action | Does |
+| --- | --- |
+| `set gate_open` / `clear gate_open` | Sets or clears a flag |
+| `give medipack 2` | Puts items in Lara's inventory (count 1-99) |
+| `walk winston 150.4 64.3 90` | The NPC walks there in a straight line (blocks), then faces 90 degrees (optional) |
+| `turn winston 180` | The NPC turns to face that way |
+| `note Find your pistols` | A short quest note at the top of the screen |
+| `play other_talk` | Another talk follows at once |
+
+`walk` stops early if the floor ahead is a wall or a step. The NPC may change rooms on the way.
+
+## Flags
+
+* Flags have no declaration: the first `set` creates one. They live until the level is left, restarted or loaded.
+  Lara's Home is always entered fresh. Saving flags with save games is a planned extension.
+* `[quests] flags = dressed, gate_open` in `trr.ini` sets flags at every level start, to try a talk out without playing
+  up to it.
+
+## Translations
+
+`home.ko.quest` sits next to `home.quest`:
+
+```
+[strings]
+font = Malgun Gothic           ; the dialogue font for this language (Segoe UI has no Hangul)
+lara = 라라                     ; Lara's name over her lines
+
+[npc winston]
+name = 윈스턴
+
+[talk gate_dress]
+say = winston: 아, 아가씨. 그런 차림으로는 산에 보내드릴 수 없습니다.
+say = lara: 그냥 산책이야, 윈스턴.
+do = note 탐험 장비로 갈아입기       ; replaces the talk's notes, in order
+```
+
+`[quests] language = ko` in `trr.ini` picks it. A translated talk's `say` lines replace all of the main file's lines,
+and the number of lines may differ. Anything the translation leaves out stays in English, and what talks do always
+comes from the main file.
+
+To check a folder without starting the game, `build\quest_test.exe --check <folder> ko` loads it as the game would and
+prints its problems and every talk's lines in that language (UTF-8; redirect it to a file).
+
+## trr.ini
+
+```
+[quests]
+enabled = 1          ; 0: no NPCs, talks or barriers at all
+language = en        ; reads <name>.<language>.quest over each file
+text_speed = 45      ; characters a second; 0 = whole lines at once
+camera_back = 340    ; dialogue camera: units behind the shoulder
+camera_side = 230    ; and to the side
+flags =              ; set at every level start (testing)
+```
+
+## How it works (for developers)
+
+| File | Role |
+| --- | --- |
+| `src/quest_script.cpp` | Parsing, language files, conditions, choosing the talk (no game access; `test/quest_test.cpp` covers it). |
+| `src/quest.cpp` | The game side, run after LaraControl each tick: sessions, barriers (sector edits, restored byte for byte), NPC animation through the engine's own animation chain (`ANIM_NEXT_ANIM`), solidity, triggers and the talk itself. The dialogue camera is applied in the shared LookAt hook (`camera.cpp`), which also moves the camera's room so the right rooms draw. |
+| `src/quest_ui.cpp` | The overlay: two layered windows (top: letterbox bar and notes; bottom: bar, box, prompt) drawn with GDI+. |
+| `src/gate.cpp` | The input gate (`GATE_DIALOGUE`): it holds the game's input back during a talk and passes the Action presses to the talk (`input_gate_take_shut`). |
+
+Other mods can read and set flags with `quest_flag` / `quest_set_flag` (`common.h`).

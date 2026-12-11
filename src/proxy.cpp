@@ -48,8 +48,9 @@ wchar_t g_ini[MAX_PATH];
 // the ones that must wrap them (fly restores its room flag, god/air heal, facing restores her yaw) - those then run later.
 // featherfall sits early so its post() clamps the fall speed after the extra steps of dash/weapon; infjump comes after
 // facing so its pre() can redirect the air direction facing set up for the tick. wheel comes before the movement mods:
-// while it is open its pre() holds the camera angles still and takes fire / action out of the input.
-Mod* const k_mods[] = {&autopilot_mod, &kofont_mod, &giveall_mod, &wheel_mod, &map_mod, &minimap_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod, &noslide_mod, &grab_mod, &facing_mod,
+// while it is open its pre() holds the camera angles still and takes fire / action out of the input. quest is second
+// so its post() runs nearly last: its barriers and NPCs correct where she ended up after everyone else moved her.
+Mod* const k_mods[] = {&autopilot_mod, &quest_mod, &kofont_mod, &giveall_mod, &wheel_mod, &map_mod, &minimap_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod, &noslide_mod, &grab_mod, &facing_mod,
                        &dash_mod, &weapon_mod, &jump_mod, &infjump_mod, &camera_mod, &aim_mod, &fireproof_mod,
                        &flare_mod, &aimfire_mod, &fair_mod, &hitfx_mod, &headshot_mod, &rock_mod};
 constexpr int k_mod_count = sizeof(k_mods) / sizeof(k_mods[0]);

@@ -59,6 +59,13 @@ the changes apply together and are saved for the next start. In a level the game
 While a TRR menu is open the game reads none of your keys.
 ReShade also uses Home by default. If both open, change one of them: in trr.ini, [menu] key=Insert.
 
+NPCS, DIALOGUE AND QUESTS
+TRR plays story scenes written in plain text: characters who stand in a level and talk to Lara, places that start a
+talk when she walks in, and paths that stay closed until she has done what the story asks. They come from .quest
+files in the folder 1\trr_quests (TRR itself brings none; level mods that use it bring their own). Near a
+character, "Talk to ..." shows at the bottom: Action or E talks. In a talk, Action, E, Enter or Space shows the
+whole line and then the next one; Esc skips the rest. Writing your own: QUESTS.md in this archive.
+
 CHEATS (F11)
 A panel of its own. Switches act at once, are never saved and are all off whenever the game starts. Also Give
 all weapons and Give all items. The game waits while it is open.

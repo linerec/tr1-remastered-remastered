@@ -625,7 +625,7 @@ void tick_mini(ULONGLONG now) {
     POINT o;
     int w, h;
     const bool want = minimap_mod.on && map_mod.on && g_have_level && pose.ok && !pose.capture && !g_open &&
-                      game_focused() && !menu_is_open() && !wheel_is_open() && game_in_level();
+                      game_focused() && !menu_is_open() && !wheel_is_open() && game_in_level() && !quest_scene_on();
     if (!want || !game_client(&o, &w, &h)) {
         hide(L);
         g_mm_shown_ms = 0;

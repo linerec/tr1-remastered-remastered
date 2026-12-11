@@ -126,6 +126,9 @@ constexpr uint32_t INFO_RIGHT_ARM_Y  = 0x136;     // D: int16; right LARA_ARM at
 constexpr uint32_t RVA_ANIMS_PTR    = 0x420D80;  // D
 constexpr uint32_t ANIM_STRIDE      = 0x28;
 constexpr uint32_t ANIM_FIRST_FRAME = 0x14;
+constexpr uint32_t ANIM_FRAME_END   = 0x16;      // int16 last frame (quest.cpp animates NPC items by these)
+constexpr uint32_t ANIM_NEXT_ANIM   = 0x18;      // int16 the animation after it
+constexpr uint32_t ANIM_NEXT_FRAME  = 0x1A;      // int16 and its frame
 constexpr int16_t  ANIM_FALL_FORWARD = 34;       // V: pose the engine itself uses when Lara drops out of water
 constexpr int16_t  ANIM_STOP        = 11;        // D: standing still; the engine sets it with state 2/2, speed 0 (e.g. 0x24510)
 
@@ -194,6 +197,8 @@ constexpr uint32_t RVA_BODY_PART_CONTROL = 0x4DAD0;
 constexpr uint32_t RVA_BLOOD_SPLAT   = 0x13D80;   // int16 DoBloodSplat(x, y, z, int16 speed, int16 dir, int16 room)
 constexpr uint32_t RVA_KILL_EFFECT   = 0x20E00;   // void KillEffect(int16 fx)
 constexpr uint32_t RVA_EFFECT_ROOM   = 0x20F80;   // void EffectNewRoom(int16 fx, int16 room)
+constexpr uint32_t RVA_ITEM_NEW_ROOM = 0x20BB0;   // D: void ItemNewRoom(int16 item, int16 room): moves it between the
+                                                  // rooms' item lists (its log string "ItemNewRoom:%d %d > %d")
 constexpr uint32_t RVA_FX_FREE       = 0x3EF3AC;  // int16 first free effect: CreateEffect 0x20D80 takes it (next free at FX_NEXT)
 constexpr uint32_t RVA_KILL_STAT     = 0x4F4BDC;  // int32 enemies killed (FireWeapon: +1 when its damage kills)
 constexpr uint32_t RVA_BONES_PTR     = 0x41D0A0;  // int32* bones: from OBJECT_BONE_INDEX, 4 ints per mesh 1..n-1:
@@ -217,6 +222,13 @@ using GetHeightFnT  = int(__fastcall*)(void*, int, int, int);
 constexpr uint32_t RVA_OBJECTS        = 0x420DA0;
 constexpr uint32_t OBJECT_STRIDE      = 0x900;
 constexpr uint32_t OBJECT_FLAGS       = 0x56;
+// The object setup (0x42680) gives every pickup (84 GUN_ITEM ... 141 PICKUP_ITEM1) draw = DrawSpriteItem at +0x38
+// and collision = PickUpCollision at +0x40 (doors: DoorCollision, switches: SwitchCollision at +0x40). Copying the
+// collision onto another object makes its items pickups: on land and underwater, Inv_AddItem(its object).
+constexpr uint32_t OBJECT_DRAW        = 0x38;
+constexpr uint32_t OBJECT_COLLISION   = 0x40;
+constexpr int16_t  OBJ_GUN_ITEM       = 84;
+constexpr int      OBJECT_COUNT       = 191;    // TR1: 0 LARA .. 190 ALPHABET
 // ExplodingDeath(item number, mesh bits, damage) 0x4D640: the creature's meshes fly apart as body parts (fx object
 // 0xA8) and their bits leave item->mesh_bits; true once every mesh is gone. Creatures call it when blown up.
 constexpr uint32_t RVA_EXPLODING_DEATH = 0x4D640;
@@ -446,6 +458,50 @@ constexpr int HOTKEY_PISTOLS = 0, HOTKEY_SHOTGUN = 1, HOTKEY_MAGNUMS = 2, HOTKEY
 constexpr int16_t O_PISTOL_OPTION = 99, O_SHOTGUN_OPTION = 100, O_MAGNUM_OPTION = 0x65, O_UZI_OPTION = 0x66,
                   O_MEDI_OPTION = 0x6C, O_BIGMEDI_OPTION = 0x6D;
 constexpr int SHOTGUN_AMMO_CLIP = 6;               // the inventory shows shotgun ammo / 6 (0x1E7C0)
+
+// --- Quests (quest.cpp): what the scripts do to items, Lara and her inventory (D, 2026-12-10) ---
+constexpr uint32_t RVA_INV_REMOVE_ITEM = 0x1FF80;  // D: int Inv_RemoveItem(int object): one fewer (out at 0); 0 = none
+// TR1 item trigger state: uint16 at +0x2C, int16 timer at +0x2A. TriggerActive (the door control 0x33B20 inlines it):
+// active while all five code bits are set, inverted by the reverse bit. A door opens while active, shuts otherwise.
+constexpr uint32_t ITEM_TIMER        = 0x2A;
+constexpr uint32_t ITEM_CODE_FLAGS   = 0x2C;
+constexpr uint16_t IF_CODE_BITS      = 0x3E00;
+constexpr uint16_t IF_REVERSE        = 0x4000;
+// ITEM_FLAGS bit 0: in the active list (RVA_NEXT_ITEM_ACTIVE, chained through ITEM_NEXT_ACTIVE); bits 1-2 the status
+// (2 = active). AddActiveItem is inlined (0xA5CF, 0x20983): no control routine -> status 0; otherwise link it in once.
+constexpr uint16_t ITEM_IN_ACTIVE    = 0x01;
+constexpr uint16_t ITEM_STATUS_ACTIVE = 0x02;
+constexpr uint32_t OBJECT_CONTROL    = 0x18;       // void (*)(int16 item); null: the object is never active
+constexpr uint32_t ANIM_STATE        = 0x0A;       // int16 the state an animation plays in (64-bit ANIM: frame ptr 8 bytes)
+constexpr int16_t  AS_STOP = 2;
+// Lara's HD model (remastered graphics). The interface table: +0x340 level, +0x348 the outfit (OUTFIT_* names at
+// RVA_HD_OUTFIT_NAMES: 1 TR1 classic, 2 TR1 gym, 13 TR1 bloody ...), +0xAE4 load the _HD.TRM variant (DLC outfits).
+// Model slots (0x68 bytes: +0 char* name, +0x10 the loaded model or null) for the outfits, the hands (HAND_* names: 11
+// pistol, 12 uzi, 13 shotgun, 14 magnum; their bare-handed variants 28, 29, 26, 30) and the holsters (1 pistol, 2 uzi,
+// 3 shotgun, 4 magnum). 0x966B0 loads them for a level; in TR1's Lara's Home (level 0) it skips the gun hands and the
+// pistol, uzi and magnum holsters (she has no guns there), so drawn guns are missing in HD. 0x96040 loads one slot from
+// ITEM\<name>.TRM (new texture ids go on RVA_TEX_IDS, count RVA_TEX_COUNT); 0x76040 makes the outfit at +0x348 current
+// (loads it if its slot is empty, then the new textures: callback +0x10 builds the level's path from RVA_LEVEL_PATHS,
+// +0x248 loads textures (path, ids, first, count)), as InitialiseLara and photo mode do.
+constexpr uint32_t IFACE_LEVEL       = 0x340;
+constexpr uint32_t IFACE_OUTFIT      = 0x348;
+constexpr uint32_t IFACE_DLC_LOAD    = 0xAE4;
+constexpr uint32_t IFACE_CB_PATH     = 0x10;       // void (const char* name, char* out)
+constexpr uint32_t IFACE_CB_GET_GAME = 0x18;       // int (): 0 = TR1
+constexpr uint32_t IFACE_CB_SET_GAME = 0x20;       // void (int)
+constexpr uint32_t IFACE_CB_LOAD_TEX = 0x248;      // void (const char* path, uint16* ids, int first, int count)
+constexpr uint32_t RVA_HD_OUTFITS    = 0x3E7AA0;   // 45 slots
+constexpr uint32_t RVA_HD_HANDS      = 0x37E020;   // 41 slots
+constexpr uint32_t RVA_HD_HOLSTERS   = 0x3E4240;   // 13 slots
+constexpr uint32_t RVA_HD_HAND_NAMES = 0xC8810;    // const char*[41]
+constexpr uint32_t RVA_HD_HOLSTER_NAMES = 0xC84E0; // const char*[13]
+constexpr uint32_t HD_SLOT_STRIDE    = 0x68;
+constexpr uint32_t HD_SLOT_DATA      = 0x10;
+constexpr uint32_t RVA_HD_LOAD_SLOT  = 0x96040;    // void (slot*)
+constexpr uint32_t RVA_HD_SET_OUTFIT = 0x76040;    // void ()
+constexpr uint32_t RVA_TEX_IDS       = 0x314340;   // uint16[]
+constexpr uint32_t RVA_TEX_COUNT     = 0x2E1044;   // uint16
+constexpr uint32_t RVA_LEVEL_PATHS   = 0xC7620;    // const char*[0x1A]: "DATA\\GYM.PHD" ...
 
 inline uint8_t* lara_item() { return *reinterpret_cast<uint8_t**>(trmod::g_base + RVA_LARA_ITEM_PTR); }
 inline uint8_t* lara_info() { return trmod::g_base + RVA_LARA_INFO; }

@@ -33,6 +33,7 @@ void cfg_str(const wchar_t* sec, const wchar_t* key, const wchar_t* def, wchar_t
 }
 static bool g_aiming = true;
 bool aim_mode_now() { return g_aiming; }
+bool quest_camera(int*, int*, int*, int*, int*, int*) { return false; }
 double game_aspect() { return 16.0 / 9.0; }
 static void* g_hook = nullptr;
 static int g_out[7];

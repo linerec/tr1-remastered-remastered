@@ -65,6 +65,17 @@ extern Mod autopilot_mod;   // autopilot.cpp: diagnostic input driver, [debug] a
 extern Mod fair_mod;        // fair.cpp: enemy behaviour that stays fair under free aim ([fair])
 extern Mod flare_mod;       // flare.cpp: chest-mounted tactical flashlight ([flare])
 extern Mod rock_mod;        // rock.cpp: room surfaces as rough, cracked rock (tessellation sample, [rock])
+extern Mod quest_mod;       // quest.cpp: NPCs, dialogue and quests from trr_quests\*.quest ([quests]; not in the menu)
+// quest.cpp: the dialogue camera. Called by the LookAt hook (camera.cpp) with the view about to be set; true when it
+// changed it (a talk is playing or its camera is easing back). Game thread.
+bool quest_camera(int* x, int* y, int* z, int* tx, int* ty, int* tz);
+// quest.cpp: a talk is playing (or its camera is still easing back): hide the crosshair, the minimap. Any thread.
+bool quest_scene_on();
+// quest.cpp: the quest flags (live for the level session), for code that sets them itself. Game thread.
+bool quest_flag(const char* name);
+void quest_set_flag(const char* name, bool on);
+// camera.cpp: puts the LookAt hook in place once (the Modern Camera and the dialogue camera share it). True when it is.
+bool camera_hook_install();
 // rock.cpp: the Graphics panels (menu.cpp draws them; Customize, the Graphics row, Enter).
 //   kPanelGraphics: the switch, quality, the frame rate readout, the picture, the textures, and a row opening World.
 //   kPanelWorld: the switch, rough rock's look and values, plants, snow, the air, the water.
@@ -179,12 +190,14 @@ const wchar_t* module_dir();
 
 // --- input gate (gate.cpp): while a TRR screen that takes the keyboard is open the game reads no input; afterwards
 // what is still held is ignored until let go. Any thread. ---
-enum { GATE_MENU = 1, GATE_MAP = 2 };
+enum { GATE_MENU = 1, GATE_MAP = 2, GATE_DIALOGUE = 4 };
 void input_gate_set(int source, bool on);
 bool input_gate_active();
 void input_gate_tick();   // puts the wrapper into the game's interface table (again); from an overlay thread's timer
 bool game_polling(ULONGLONG within_ms);   // TR1's own code read input that recently (title, inventory, a level)
 uint32_t game_poll_caller();              // where in the game DLL the last poll came from (return address offset)
+uint32_t input_gate_take_shut();          // the input flags the game read while shut, since the last call (a talk's
+                                          // Action, from the keyboard or a pad)
 
 // --- menu overlay (menu.cpp) ---
 void menu_start(Mod* const* mods, int count);  // spawns the overlay/input thread

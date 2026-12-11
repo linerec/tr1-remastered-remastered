@@ -23,6 +23,7 @@ PollFn volatile g_orig = nullptr;
 volatile LONG g_sources = 0;   // GATE_* bits of what is open
 volatile LONG g_rearm = 0;     // the last screen closed: hold back what the next poll still sees
 uint32_t g_held = 0;           // game thread: input held back until it is let go
+volatile LONG g_shut = 0;      // what the game read while shut, since input_gate_take_shut()
 volatile ULONGLONG g_last_poll_ms = 0;
 volatile uint32_t g_last_caller = 0;   // the return address of the last poll, as an offset in the game DLL
 bool g_logged = false;
@@ -42,6 +43,7 @@ uint32_t __fastcall poll_hook(void* block, int demo) {
     uint32_t f = orig ? orig(block, demo) : 0;
     if (shut) {
         g_held |= f;
+        InterlockedOr(&g_shut, static_cast<LONG>(f));
         if (b) {
             memcpy(b + kCamFrom, cam, sizeof cam);
             int16_t* axes = reinterpret_cast<int16_t*>(b);
@@ -83,6 +85,8 @@ bool game_polling(ULONGLONG within_ms) {
 }
 
 uint32_t game_poll_caller() { return g_last_caller; }
+
+uint32_t input_gate_take_shut() { return static_cast<uint32_t>(InterlockedExchange(&g_shut, 0)); }
 
 void input_gate_tick() {
     __try {

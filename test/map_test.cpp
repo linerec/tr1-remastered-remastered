@@ -44,6 +44,7 @@ uint32_t raw_input_flags() { return 0; }
 static int g_gate_map = 0;   // what the map told the input gate
 void input_gate_set(int source, bool on) { if (source == GATE_MAP) g_gate_map = on; }
 bool game_in_level() { return true; }
+bool quest_scene_on() { return false; }
 static bool g_demo = false;
 bool demo_running() { return g_demo; }
 bool map_test_view(trmap::Level* out, int* x, int* z);

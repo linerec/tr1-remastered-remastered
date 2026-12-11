@@ -1,6 +1,6 @@
 # Makes the TRR release zip in dist\ from build\tomb1.dll and release\. Run build.ps1 -Test first, or pass -Build.
 # Nothing in the game folder is touched. The zip holds no scripts or installers: the DLL, the settings file, a
-# README with the (three) manual install steps and the changelog.
+# README with the (three) manual install steps, the changelog and the quest authoring guide.
 param([switch]$Build)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -42,6 +42,8 @@ Write-Text "$top\trr.ini" $ini
 foreach ($f in 'README.txt', 'CHANGELOG.txt') {
     Write-Text "$top\$f" (Get-Content "$root\release\$f" -Raw)
 }
+# The quest authoring guide (Markdown, UTF-8: its translation example has Korean in it).
+Write-Text "$top\QUESTS.md" (Get-Content "$root\docs\QUESTS.md" -Raw -Encoding UTF8)
 # Text files stay ASCII: nothing in the package depends on a code page.
 Get-ChildItem $top -Recurse -File -Include *.txt, *.ini | ForEach-Object {
     if ([IO.File]::ReadAllBytes($_.FullName) | Where-Object { $_ -gt 127 } | Select-Object -First 1) { throw "non-ASCII text in $($_.Name)" }

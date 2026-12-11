@@ -372,7 +372,26 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
             log("camera: access violation while reading game memory; disabling");
         }
     }
+    if (quest_camera(&x, &y, &z, &tx, &ty, &tz)) {   // a talk's camera (quest.cpp) over the view above
+        g_view_off = 0;
+        g_cross_want = false;
+        g_ray_valid = false;
+    }
     g_orig_lookat(x, y, z, tx, ty, tz, roll);
+}
+
+bool g_hooked = false;
+
+bool lookat_install() {
+    if (g_hooked) return true;
+    static const uint8_t expect[10] = {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10};
+    void* orig = nullptr;
+    if (!install_entry_hook(g_base + tr1::RVA_LOOKAT, expect, sizeof(expect), 5,
+                            reinterpret_cast<void*>(&lookat_hook), &orig))
+        return false;
+    g_orig_lookat = reinterpret_cast<LookAtFn>(orig);
+    g_hooked = true;
+    return true;
 }
 
 double cfg_double(const wchar_t* key, const wchar_t* def, const wchar_t* section = L"camera") {
@@ -407,14 +426,10 @@ bool camera_init() {
     cfg_str(L"camera", L"side", L"left", side, 16);
     g_sign = (_wcsicmp(side, L"right") == 0) ? -1 : 1;
 
-    static const uint8_t expect[10] = {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10};
-    void* orig = nullptr;
-    if (!install_entry_hook(g_base + tr1::RVA_LOOKAT, expect, sizeof(expect), 5,
-                            reinterpret_cast<void*>(&lookat_hook), &orig)) {
+    if (!lookat_install()) {
         log("camera: LookAt hook not installed; camera mod unavailable");
         return false;
     }
-    g_orig_lookat = reinterpret_cast<LookAtFn>(orig);
     camera_mod.on = cfg_int(L"camera", L"default_on", 0) != 0;
     log("camera: hooked LookAt at +0x%X; distance=%.2f shoulder=%.2f%s height=%.0f side=%ls default_on=%d",
         tr1::RVA_LOOKAT, g_dist, g_shoulder, g_center_unarmed ? " (weapons out only)" : "", g_height, side,
@@ -428,6 +443,7 @@ bool camera_init() {
 }  // namespace
 
 int aim_view_offset() { return g_view_off; }
+bool camera_hook_install() { return lookat_install(); }
 void camera_kick(double strength) {
     static unsigned seed = 0x1234567u;
     seed = seed * 1103515245u + 12345u;

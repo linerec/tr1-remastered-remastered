@@ -1,0 +1,428 @@
+// Offline test for the quest system's script side (quest_script.cpp: parsing, problems, language files, conditions,
+// which talk plays) and the dialogue overlay's drawing (quest_ui.cpp: the typewriter, the box, the prompt, a note).
+// With TRR_QUEST_PNG=<folder> it saves the overlay as PNG files there, over <folder>\bg.png when that is there.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <objidl.h>
+#include <gdiplus.h>
+
+#include <cstdarg>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "../src/common.h"
+#include "../src/quest.h"
+
+#pragma comment(lib, "gdiplus.lib")
+
+namespace trmod {
+uint8_t* g_base = nullptr;
+void log(const char* fmt, ...) {
+    va_list a;
+    va_start(a, fmt);
+    printf("    log: ");
+    vprintf(fmt, a);
+    printf("\n");
+    va_end(a);
+}
+bool game_focused() { return true; }
+bool game_in_level() { return true; }
+bool menu_is_open() { return false; }
+bool map_is_open() { return false; }
+bool wheel_is_open() { return false; }
+HWND game_window() { return nullptr; }
+}  // namespace trmod
+
+using namespace trmod;
+using namespace trmod::quest;
+
+static int g_fail = 0;
+#define CHECK(c)                                                         \
+    do {                                                                 \
+        if (!(c)) {                                                      \
+            printf("FAIL line %d: %s\n", __LINE__, #c);                  \
+            ++g_fail;                                                    \
+        }                                                                \
+    } while (0)
+
+struct FakeWorld : World {
+    std::set<std::string> flags, seen_;
+    std::set<int> items;
+    bool flag(const std::string& n) const override { return flags.count(n) != 0; }
+    bool has(int o) const override { return items.count(o) != 0; }
+    bool seen(const std::string& t) const override { return seen_.count(t) != 0; }
+};
+
+static const char* kScript =
+    "; a comment\n"
+    "[quest]\n"
+    "level = 0\n"
+    "title = The Mountain Track\n"
+    "\n"
+    "[npc winston]\n"
+    "object = 184   ; TEMP5\n"
+    "name = Winston\n"
+    "eye = 700\n"
+    "walk = 1 2 3\n"
+    "shoulder = left\n"
+    "near = 151.5 64.5\n"
+    "angle = -90\n"
+    "\n"
+    "[zone gate]\n"
+    "area = 153 65.75 150 64\n"
+    "\n"
+    "[barrier gate]\n"
+    "cells = 150 63 152 63\n"
+    "open_when = gate_open\n"
+    "\n"
+    "[talk dress]\n"
+    "on = enter gate\n"
+    "npc = winston\n"
+    "when = !dressed\n"
+    "once = yes\n"
+    "camera = over_npc\n"
+    "say = winston: Ah. Lady Croft, not dressed like that.\n"
+    "say = lara: It's only a walk.\n"
+    "do = note Change into your expedition gear\n"
+    "\n"
+    "[talk dress_again]\n"
+    "on = enter gate\n"
+    "npc = winston\n"
+    "when = !dressed\n"
+    "say = winston: Still no.\n"
+    "\n"
+    "[talk pass]\n"
+    "on = enter gate\n"
+    "npc = winston\n"
+    "when = dressed, has pistols\n"
+    "say = winston: Off you go, then.\\nMind the edge.\n"
+    "do = set gate_open\n"
+    "do = walk winston 150.4 64.3 90\n"
+    "do = give medipack 2\n"
+    "\n"
+    "[talk chat]\n"
+    "on = talk winston\n"
+    "say = -: He is polishing a teaspoon.\n"
+    "\n"
+    "[talk found_guns]\n"
+    "on = auto\n"
+    "when = has pistols, not seen pass\n"
+    "camera = none\n"
+    "say = lara: There they are.\n";
+
+static void test_parse() {
+    printf("parse\n");
+    Script s;
+    parse(kScript, "home.quest", s, false);
+    check(s);
+    for (const std::string& p : s.problems) printf("    problem: %s\n", p.c_str());
+    CHECK(s.problems.empty());
+    CHECK(s.npcs.size() == 1 && s.zones.size() == 1 && s.barriers.size() == 1 && s.talks.size() == 5);
+    const Npc& n = s.npcs[0];
+    CHECK(n.object == 184 && n.name == L"Winston" && n.eye == 700 && n.level == 0);
+    CHECK(n.anim_walk_start == 1 && n.anim_walk == 2 && n.anim_walk_stop == 3 && n.shoulder == -1);
+    CHECK(n.has_near && n.x == 151.5 && n.z == 64.5 && n.has_angle && n.angle == -90);
+    const Zone& z = s.zones[0];
+    CHECK(z.x0 == 150 && z.x1 == 153 && z.z0 == 64 && z.z1 == 65.75);
+    const Barrier& b = s.barriers[0];
+    CHECK(b.cx0 == 150 && b.cx1 == 152 && b.cz0 == 63 && b.cz1 == 63 && b.open_when.size() == 1);
+    const Talk& t = s.talks[0];
+    CHECK(t.id == "dress" && t.on == Trigger::kEnter && t.target == "gate" && t.once && t.camera == Shot::kOverNpc);
+    CHECK(t.lines.size() == 2 && t.lines[0].speaker == "winston" && t.lines[1].speaker == "lara");
+    CHECK(t.lines[0].text == L"Ah. Lady Croft, not dressed like that.");
+    CHECK(t.actions.size() == 1 && t.actions[0].kind == Action::kNote &&
+          t.actions[0].text == L"Change into your expedition gear");
+    const Talk& p = s.talks[2];
+    CHECK(p.when.size() == 2 && p.when[0].kind == Cond::kFlag && !p.when[0].neg && p.when[1].kind == Cond::kHas);
+    CHECK(p.lines[0].text == L"Off you go, then.\nMind the edge.");
+    CHECK(p.actions.size() == 3 && p.actions[1].kind == Action::kWalk && p.actions[1].x == 150.4 &&
+          p.actions[1].has_deg && p.actions[1].deg == 90 && p.actions[2].count == 2);
+    CHECK(s.talks[3].on == Trigger::kTalk && s.talks[3].npc == "winston" && s.talks[3].lines[0].speaker.empty());
+    CHECK(s.talks[4].when[1].kind == Cond::kSeen && s.talks[4].when[1].neg);
+}
+
+static void test_pick() {
+    printf("pick\n");
+    Script s;
+    parse(kScript, "home.quest", s, false);
+    FakeWorld w;
+    CHECK(pick(s, 0, Trigger::kEnter, "gate", w) == 0);       // not dressed: the first refusal
+    w.seen_.insert("dress");
+    CHECK(pick(s, 0, Trigger::kEnter, "gate", w) == 1);       // once: then the short one
+    CHECK(pick(s, 1, Trigger::kEnter, "gate", w) == -1);      // another level
+    w.flags.insert("dressed");
+    CHECK(pick(s, 0, Trigger::kEnter, "gate", w) == -1);      // dressed, no pistols: nothing here
+    w.items.insert(item_object("pistols"));
+    CHECK(pick(s, 0, Trigger::kEnter, "gate", w) == 2);
+    CHECK(pick(s, 0, Trigger::kTalk, "winston", w) == 3);
+    CHECK(pick(s, 0, Trigger::kAuto, "", w) == 4);            // auto: once, until `pass` was seen
+    w.seen_.insert("found_guns");
+    CHECK(pick(s, 0, Trigger::kAuto, "", w) == -1);
+    CHECK(holds(s.barriers[0].open_when, w) == false);
+    w.flags.insert("gate_open");
+    CHECK(holds(s.barriers[0].open_when, w));
+    CHECK(item_object("key1") == 0x81 && item_object("medipack") == 0x5D && item_object("nonsense") == -1);
+}
+
+static void test_problems() {
+    printf("problems\n");
+    Script s;
+    parse("[npc bob]\nobject = x\nfrobnicate = 1\n[talk t]\non = enter nowhere\nsay = no colon here\n"
+          "when = has spoon\ndo = dance wildly\nsay = ghost: Boo.\n[wat]\nkey before = nothing\n",
+          "bad.quest", s, false);
+    check(s);
+    for (const std::string& p : s.problems) printf("    problem: %s\n", p.c_str());
+    CHECK(s.problems.size() >= 8);
+    bool line2 = false;
+    for (const std::string& p : s.problems) line2 = line2 || p.find("bad.quest:2:") == 0;
+    CHECK(line2);
+}
+
+static void test_language() {
+    printf("language\n");
+    Script s;
+    parse(kScript, "home.quest", s, false);
+    parse("[strings]\nfont = Malgun Gothic\nlara = \xEB\x9D\xBC\xEB\x9D\xBC\n"
+          "[npc winston]\nname = \xEC\x9C\x88\xEC\x8A\xA4\xED\x84\xB4\n"
+          "[talk dress]\nsay = winston: \xEC\x95\x84.\nsay = lara: \xEC\x82\xB0\xEC\xB1\x85\xEC\x9D\xB4\xEC\x95\xBC.\n"
+          "say = winston: \xEC\x84\xB8 \xEB\xB2\x88\xEC\xA7\xB8.\n"
+          "do = note \xEC\x98\xB7\n"
+          "[talk nope]\nsay = lara: x\n",
+          "home.ko.quest", s, true);
+    for (const std::string& p : s.problems) printf("    problem: %s\n", p.c_str());
+    CHECK(s.problems.size() == 1);   // [talk nope] is not in the main file
+    CHECK(s.font == L"Malgun Gothic" && s.lara_name == L"\uB77C\uB77C" && s.npcs[0].name == L"\uC708\uC2A4\uD134");
+    const Talk& t = s.talks[0];
+    CHECK(t.lines.size() == 3 && t.lines[0].text == L"\uC544." && t.lines[2].text == L"\uC138 \uBC88\uC9F8.");
+    CHECK(t.actions[0].text == L"\uC637");
+    CHECK(t.on == Trigger::kEnter && t.once);   // what it does is the main file's
+}
+
+static void test_sequence() {
+    printf("sequence\n");
+    Script s;
+    parse("[quest]\nlevel = 0\n"
+          "[npc winston]\nobject = 184\n"
+          "[zone wardrobe]\narea = 43.3 47.9 44.95 49.1\n"
+          "[item wardrobe]\nobject = 57\nnear = 44.5 48.5\n"
+          "[item poolkey]\nobject = 133\nnear = 30 20\npickup = yes\n"
+          "[talk dress]\non = use wardrobe\nwhen = has key1, !dressed\ncamera = none\nprompt = Unlock the wardrobe\n"
+          "say = lara: There it is.\n"
+          "do = move lara 44.55 48.5 90\n"
+          "do = anim lara 131\n"
+          "do = wait lara\n"
+          "do = take key1\n"
+          "do = open wardrobe\n"
+          "do = wait 1300\n"
+          "do = walk lara 45.55 48.5\n"
+          "do = fade out 700\n"
+          "do = outfit classic\n"
+          "do = fade in\n"
+          "do = turn lara 270\n"
+          "do = close wardrobe\n"
+          "do = wait winston\n"
+          "do = anim winston 2\n"
+          "do = move winston 150 64\n"
+          "do = outfit 13\n",
+          "seq.quest", s, false);
+    check(s);
+    for (const std::string& p : s.problems) printf("    problem: %s\n", p.c_str());
+    CHECK(s.problems.empty());
+    CHECK(s.items.size() == 2 && s.items[0].object == 57 && s.items[0].x == 44.5 && s.items[0].z == 48.5 &&
+          s.items[0].level == 0 && s.item_index("wardrobe") == 0 && !s.items[0].pickup);
+    CHECK(s.items.size() == 2 && s.items[1].pickup && s.items[1].object == 133 && s.item_index("poolkey") == 1);
+    const std::vector<Action>& a = s.talks[0].actions;
+    CHECK(a.size() == 16);
+    if (a.size() != 16) return;
+    CHECK(a[0].kind == Action::kMove && a[0].arg == "lara" && a[0].x == 44.55 && a[0].has_deg && a[0].deg == 90);
+    CHECK(a[1].kind == Action::kAnim && a[1].count == 131);
+    CHECK(a[2].kind == Action::kWait && a[2].arg == "lara");
+    CHECK(a[3].kind == Action::kTake && a[3].arg == "key1" && a[3].count == 1);
+    CHECK(a[4].kind == Action::kOpen && a[4].arg == "wardrobe");
+    CHECK(a[5].kind == Action::kWait && a[5].arg.empty() && a[5].count == 1300);
+    CHECK(a[6].kind == Action::kWalk && a[6].arg == "lara" && !a[6].has_deg);
+    CHECK(a[7].kind == Action::kFade && !a[7].in && a[7].count == 700);
+    CHECK(a[8].kind == Action::kOutfit && a[8].count == 1);
+    CHECK(a[9].kind == Action::kFade && a[9].in && a[9].count == 600);
+    CHECK(a[10].kind == Action::kTurn && a[10].deg == 270);
+    CHECK(a[11].kind == Action::kClose);
+    CHECK(a[12].kind == Action::kWait && a[12].arg == "winston");
+    CHECK(a[15].kind == Action::kOutfit && a[15].count == 13);
+    CHECK(outfit_number("gym") == 2 && outfit_number("bloody") == 13 && outfit_number("15") == -1 &&
+          outfit_number("0") == -1 && outfit_number("tuxedo") == -1);
+
+    Script b;
+    parse("[item door]\nobject = 57\npickup = perhaps\n"
+          "[talk t]\non = auto\ncamera = none\n"
+          "do = open nodoor\ndo = walk bob 1 2\ndo = wait forever\ndo = fade sideways\ndo = outfit tuxedo\n"
+          "do = anim lara x\ndo = take key1 0\n",
+          "bad2.quest", b, false);
+    check(b);
+    for (const std::string& p : b.problems) printf("    problem: %s\n", p.c_str());
+    CHECK(b.problems.size() == 9);   // pickup; fade, outfit, anim, take; no item, bob, forever; the item without near
+}
+
+static void test_fade() {
+    printf("fade\n");
+    QuestUi u;
+    CHECK(quest_ui_fade(u, 5000) == 0.0f);
+    u.fade_from = 0;
+    u.fade_to = 1;
+    u.fade_ms = 1000;
+    u.fade_len = 500;
+    CHECK(quest_ui_fade(u, 900) == 0.0f);
+    CHECK(std::fabs(quest_ui_fade(u, 1250) - 0.5f) < 0.01f);
+    CHECK(quest_ui_fade(u, 1600) == 1.0f);
+    u.fade_from = 1;
+    u.fade_to = 0;
+    u.fade_len = 0;
+    CHECK(quest_ui_fade(u, 1000) == 0.0f);
+}
+
+static void test_view() {
+    printf("view\n");
+    Script s;
+    parse("[quest]\nlevel = 0\n[zone top]\narea = 1 1 2 2\n"
+          "[talk look]\non = enter top\ncamera = view 150.5 -21000 36 look 140 -17000 44.25\nsay = lara: Lovely.\n"
+          "[talk bad]\non = enter top\ncamera = view 1 2 3 at 4 5 6\nsay = lara: No.\n",
+          "view.quest", s, false);
+    check(s);
+    for (const std::string& p : s.problems) printf("    problem: %s\n", p.c_str());
+    CHECK(s.problems.size() == 2);   // [talk bad]: the shot, then no npc for its auto shot
+    const Talk& t = s.talks[0];
+    CHECK(t.camera == Shot::kView);
+    CHECK(t.view[0] == 150.5 * 1024 && t.view[1] == -21000 && t.view[2] == 36 * 1024);
+    CHECK(t.look[0] == 140 * 1024 && t.look[1] == -17000 && t.look[2] == 44.25 * 1024);
+    CHECK(s.talks[1].camera == Shot::kAuto);
+}
+
+static void test_typewriter() {
+    printf("typewriter\n");
+    QuestUi u;
+    wcscpy_s(u.text, L"Ah. Lady Croft, no.");
+    u.cps = 40;
+    u.line_ms = 1000;
+    CHECK(quest_ui_shown(u, 900) == 0);
+    CHECK(quest_ui_shown(u, 1000 + 50) == 2);                 // 2 characters in 50 ms
+    CHECK(quest_ui_shown(u, 1000 + 75) == 2);                 // "Ah." waits after the full stop (7 steps)
+    CHECK(quest_ui_shown(u, 1000 + 225) == 3);                // then the space after it
+    CHECK(quest_ui_shown(u, 1000 + 100000) == static_cast<int>(wcslen(u.text)));
+    u.complete = true;
+    CHECK(quest_ui_shown(u, 900) == static_cast<int>(wcslen(u.text)));
+}
+
+static bool png_clsid(CLSID* id) {
+    using namespace Gdiplus;
+    UINT n = 0, size = 0;
+    if (GetImageEncodersSize(&n, &size) != Ok || !size) return false;
+    std::vector<BYTE> buf(size);
+    auto* info = reinterpret_cast<ImageCodecInfo*>(buf.data());
+    if (GetImageEncoders(n, size, info) != Ok) return false;
+    for (UINT i = 0; i < n; ++i)
+        if (wcscmp(info[i].MimeType, L"image/png") == 0) {
+            *id = info[i].Clsid;
+            return true;
+        }
+    return false;
+}
+
+static void save(const wchar_t* dir, const wchar_t* name, const QuestUi& u, ULONGLONG now) {
+    using namespace Gdiplus;
+    const int w = 1600, h = 1000;
+    std::vector<uint32_t> px(static_cast<size_t>(w) * h);
+    CHECK(quest_ui_render_test(u, now, px.data(), w, h));
+    Bitmap over(w, h, w * 4, PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(px.data()));
+    Bitmap out(w, h, PixelFormat32bppARGB);
+    {
+        Graphics g(&out);
+        g.Clear(Color(255, 60, 70, 80));
+        Bitmap bg((std::wstring(dir) + L"\\bg.png").c_str());
+        if (bg.GetLastStatus() == Ok && bg.GetWidth() > 0) g.DrawImage(&bg, 0, 0, w, h);
+        g.DrawImage(&over, 0, 0, w, h);
+    }
+    CLSID png;
+    if (png_clsid(&png)) out.Save((std::wstring(dir) + L"\\" + name).c_str(), &png, nullptr);
+    printf("    saved %ls\n", name);
+}
+
+static void test_draw() {
+    printf("draw\n");
+    QuestUi u;
+    u.scene = true;
+    u.box = true;
+    wcscpy_s(u.speaker, L"Winston");
+    wcscpy_s(u.text, L"With respect, Madam, it is a cliff path, it is bitterly cold at the top, and you are wearing "
+                     L"your gym things.");
+    u.line_ms = 1000;
+    u.more = true;
+    std::vector<uint32_t> px(static_cast<size_t>(1280) * 720);
+    CHECK(quest_ui_render_test(u, 1000 + 400, px.data(), 1280, 720));
+    int lit = 0;
+    for (uint32_t p : px) lit += (p >> 24) != 0;
+    CHECK(lit > 1280 * 120);   // the bars and the box at least
+    wchar_t dir[MAX_PATH];
+    if (!GetEnvironmentVariableW(L"TRR_QUEST_PNG", dir, MAX_PATH)) return;
+    save(dir, L"quest_typing.png", u, 1000 + 900);
+    u.complete = true;
+    save(dir, L"quest_line.png", u, 1000 + 900);
+    QuestUi p;
+    wcscpy_s(p.prompt, L"Talk to Winston");
+    save(dir, L"quest_prompt.png", p, 5000);
+    QuestUi n;
+    wcscpy_s(n.note, L"Change into your expedition gear");
+    n.note_ms = 1000;
+    save(dir, L"quest_note.png", n, 3000);
+    QuestUi k;
+    k.scene = true;
+    k.box = true;
+    k.complete = true;
+    wcscpy_s(k.font, L"Malgun Gothic");
+    wcscpy_s(k.speaker, L"\uC708\uC2A4\uD134");
+    wcscpy_s(k.text, L"\uC2E4\uB840\uC9C0\uB9CC \uC544\uAC00\uC528, \uADF8 \uCC28\uB9BC\uC73C\uB85C\uB294 \uC0B0\uC5D0 "
+                     L"\uC62C\uB77C\uAC00\uC2E4 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.");
+    save(dir, L"quest_korean.png", k, 5000);
+}
+
+// quest_test --check <dir> [lang]: loads a quest folder as the game would and prints its problems and every talk's
+// lines (UTF-8), to check content (a translation, say) without starting the game.
+static int check_dir(const char* dir, const char* lang) {
+    quest::Script s;
+    quest::load_dir(quest::widen(dir).c_str(), quest::widen(lang).c_str(), s);
+    printf("%d files, %zu NPCs, %zu zones, %zu barriers, %zu items, %zu talks, language %s, %zu problems\n", s.files,
+           s.npcs.size(), s.zones.size(), s.barriers.size(), s.items.size(), s.talks.size(), lang, s.problems.size());
+    for (const auto& p : s.problems) printf("problem: %s\n", p.c_str());
+    auto narrow = [](const std::wstring& w) {
+        std::string o(WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), nullptr, 0, nullptr, nullptr), 0);
+        WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), &o[0], (int)o.size(), nullptr, nullptr);
+        return o;
+    };
+    printf("lara = %s, font = %s\n", narrow(s.lara_name).c_str(), narrow(s.font).c_str());
+    for (const auto& n : s.npcs) printf("npc %s = %s\n", n.id.c_str(), narrow(n.name).c_str());
+    for (const auto& t : s.talks) {
+        printf("[talk %s]%s%s\n", t.id.c_str(), t.prompt.empty() ? "" : " prompt: ", narrow(t.prompt).c_str());
+        for (const auto& l : t.lines) printf("  %s: %s\n", l.speaker.c_str(), narrow(l.text).c_str());
+    }
+    return s.problems.empty() ? 0 : 1;
+}
+
+int main(int argc, char** argv) {
+    if (argc >= 3 && strcmp(argv[1], "--check") == 0) return check_dir(argv[2], argc >= 4 ? argv[3] : "en");
+    Gdiplus::GdiplusStartupInput in;
+    ULONG_PTR token = 0;
+    Gdiplus::GdiplusStartup(&token, &in, nullptr);
+    test_parse();
+    test_pick();
+    test_problems();
+    test_language();
+    test_sequence();
+    test_fade();
+    test_view();
+    test_typewriter();
+    test_draw();
+    printf(g_fail ? "quest_test: %d FAILED\n" : "quest_test: all passed\n", g_fail);
+    return g_fail ? 1 : 0;
+}
