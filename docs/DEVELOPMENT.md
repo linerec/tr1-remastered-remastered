@@ -462,6 +462,15 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   work in progress). Short description rewritten (350 of 350). Gallery: four pictures placed first (the coast, the
   town square, townsfolk talking, the map markers) and the two Flare pictures hidden (Hidden images, not deleted).
   The gallery's drag needs a pause after pointerdown (400 ms) and about 1.5 s between drags.
+- 2026-12-11: `TRR-2.6.1-beta.zip` (from 203f1c5 on `trr-dev` and `main`; tomb1.dll SHA-256 C676A886...59E7, zip
+  D2607B26...3966, 98.1 MB, the Lara's Home files byte for byte those of 2.6.0-beta) was uploaded with "Update
+  existing file" on the 2.6.0-beta main file (not archived), display name "TRR 2.6.1-beta", "Update mod version"
+  ticked (2.6.1-beta), a 4-line changelog, the file description with the new commit and hash. Same 9 MB parts as
+  2.6.0-beta; the extension takes one part per file_upload call (two in one batch exceed its 10 MB limit). The form
+  guessed the file version "2.6.1" from the zip name: type the full "2.6.1-beta". Full description changed in place
+  by exact anchors: the intro's version, commit and hash, "(2.0.0-beta to 2.6.1-beta)", one 2.6.1-beta line (the
+  rectangles round Lara, the shader progress) and the first-start known issue now names the progress card; the
+  short description has no version and was not touched. The virus scan was in progress right after the upload.
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
   (owenkdev, 03 Dec 10:46PM) asks for the exact ledge-grab moves (open item 10).
 - What was learned about the quarantine: Nexus publishes no list of blocked file types. Its help page names
