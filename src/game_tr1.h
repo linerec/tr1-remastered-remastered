@@ -170,6 +170,19 @@ constexpr uint32_t RVA_GET_SPHERES   = 0x43E60;
 // made for the shot (0x74450 from her gun point along the angles plus the random spread): row 2 (+0x20) is the
 // bullet's direction in 1/16384. A miss flies 16384 units along it, to the first wall (0x292F0: LOS, ricochet there).
 constexpr uint32_t RVA_PHD_MXPTR     = 0x110928;
+// The matrix stack phd_mxptr walks: 40 matrices of 0x30 at 0x2CB0C0..0x2CB83F, and right past it the camera's VIEW
+// (0x2CB880: x y z int32, pitch yaw roll int16) and FRAME_FRAC (0x2CB8D8). GetRoomBounds 0xDED0 pushes one per room
+// it recurses into, unchecked; it recurses whenever SetRoomBounds 0xE0A0 (int (int16* portal, int16 room, ROOM*
+// parent), called only at 0xDFBD) returns 1, which it does for every visible portal, even into a room already in the
+// draw list whose screen box did not grow (it only widens left +0x50 / top +0x54 down, right +0x52 / bottom +0x56 up,
+// then flags +0x4D). Two rooms seeing each other through openings in opposite walls (trr_home's churchyard and the
+// belfry standing in it) recurse forever: the stack runs over VIEW and FRAME_FRAC (B0004, found by the Antigravity
+// agent: the view spun and rolled at the front gate and looking up outdoors). Prologue 66 89 54 24 10 | 53 55 56 57.
+constexpr uint32_t RVA_MATRIX_STACK = 0x2CB0C0, MATRIX_STRIDE = 0x30;
+constexpr int MATRIX_STACK_SLOTS = 40;
+constexpr uint32_t RVA_SET_ROOM_BOUNDS = 0xE0A0;
+constexpr uint32_t ROOM_BOUND_ACTIVE = 0x4D;   // uint8
+constexpr uint32_t ROOM_BOUND_LEFT = 0x50, ROOM_BOUND_RIGHT = 0x52, ROOM_BOUND_TOP = 0x54, ROOM_BOUND_BOTTOM = 0x56;  // int16
 // The pistols' (magnums', uzis') animate routine fires the right gun, then the left: FireWeapon returns to 0x27F2B
 // (right arm angles; then the flash at joint 10) and to 0x280BA (left arm; joint 13). The shotgun: six calls,
 // 0x270E0 to 0x27386, one a pellet.

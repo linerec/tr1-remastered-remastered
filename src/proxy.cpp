@@ -123,6 +123,42 @@ void* alloc_near(void* target, size_t size) {
     return nullptr;
 }
 
+// SetRoomBounds, guarded (see game_tr1.h RVA_SET_ROOM_BOUNDS): "go on into the room behind this portal" only when the
+// room is new to the draw list or its screen box grew. Recursing again into an unchanged box would set exactly the
+// same bounds below it (each room's matrix is absolute, the clip is against the parent's box), so nothing visible is
+// lost, and every portal cycle ends at its first revisit. A depth cap 4 matrices short of the stack's end as well.
+using SetRoomBoundsFn = int (*)(void* portal, int16_t room, void* parent);
+SetRoomBoundsFn g_orig_set_room_bounds = nullptr;
+
+int set_room_bounds_hook(void* portal, int16_t room, void* parent) {
+    uint8_t* const rooms = tr1::rooms();
+    const int16_t count = *reinterpret_cast<const int16_t*>(g_base + tr1::RVA_ROOM_COUNT);
+    if (!rooms || room < 0 || room >= count) return g_orig_set_room_bounds(portal, room, parent);
+    uint8_t* const r = rooms + static_cast<ptrdiff_t>(room) * tr1::ROOM_STRIDE;
+    auto at = [r](uint32_t off) { return *reinterpret_cast<const int16_t*>(r + off); };
+    const bool was_active = r[tr1::ROOM_BOUND_ACTIVE] != 0;
+    const int16_t l = at(tr1::ROOM_BOUND_LEFT), rt = at(tr1::ROOM_BOUND_RIGHT), t = at(tr1::ROOM_BOUND_TOP),
+                  b = at(tr1::ROOM_BOUND_BOTTOM);
+    if (!g_orig_set_room_bounds(portal, room, parent)) return 0;
+    const uintptr_t mx = *reinterpret_cast<const uintptr_t*>(g_base + tr1::RVA_PHD_MXPTR);
+    const uintptr_t cap = reinterpret_cast<uintptr_t>(g_base + tr1::RVA_MATRIX_STACK) +
+                          (tr1::MATRIX_STACK_SLOTS - 4) * tr1::MATRIX_STRIDE;
+    if (mx >= cap) return 0;
+    if (!was_active) return 1;
+    return at(tr1::ROOM_BOUND_LEFT) < l || at(tr1::ROOM_BOUND_RIGHT) > rt || at(tr1::ROOM_BOUND_TOP) < t ||
+           at(tr1::ROOM_BOUND_BOTTOM) > b;
+}
+
+void room_bounds_guard() {
+    static const uint8_t expect[] = {0x66, 0x89, 0x54, 0x24, 0x10, 0x53, 0x55, 0x56, 0x57};
+    void* orig = nullptr;
+    if (install_entry_hook(g_base + tr1::RVA_SET_ROOM_BOUNDS, expect, sizeof(expect), 5,
+                           reinterpret_cast<void*>(&set_room_bounds_hook), &orig)) {
+        g_orig_set_room_bounds = reinterpret_cast<SetRoomBoundsFn>(orig);
+        log("room bounds: SetRoomBounds +0x%X guarded (portal cycles end, matrix stack capped)", tr1::RVA_SET_ROOM_BOUNDS);
+    }
+}
+
 // Redirect the `call expected` at `site` to `hook`. Refuses to patch if the bytes
 // don't match, so an unexpected game build is left untouched.
 bool patch_call(uint8_t* site, void* expected, void* hook) {
@@ -217,6 +253,7 @@ bool init(HINSTANCE self) {
         log("tomb1_orig.dll matches the supported build (Steam build 25209630)");
     }
     g_base = reinterpret_cast<uint8_t*>(orig);
+    room_bounds_guard();
 
     for (int i = 0; i < k_mod_count; ++i) {
         k_mods[i]->available = k_mods[i]->init ? k_mods[i]->init() : true;

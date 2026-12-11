@@ -1,5 +1,10 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+Next version (not released yet)
+- Fixed: two rooms that see each other through openings in opposite walls could send the view spinning and
+  rolling (the game's walk through room openings ran over its own camera). The walk now stops at the first
+  repeat, and never runs past the end of its stack.
+
 2.5.1-beta
 - Fixed: with Graphics on, the screen smeared into old frames and Lara seemed to vanish as soon as water came into
   view (first in City of Vilcabamba). The game narrows its drawing area to the water while it draws a water
