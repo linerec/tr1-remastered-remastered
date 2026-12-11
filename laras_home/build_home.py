@@ -1,0 +1,1207 @@
+"""Build TR1 Lara's Home (GYM) with the grounds of TR2's Lara's Home (ASSAULT) around it.
+
+TR2's house was built from TR1's: rooms 7, 8, 9, 10, 13, 14 sit at the same place and size, moved by
+(-12, +29) sectors. So TR2's outdoor rooms, moved back by (+12, -29) sectors, wrap TR1's house: the house windows
+that showed TR1's small "view" rooms now look onto the real grounds, and a door is opened in the hall (room 11)
+where TR2's courtyard door is.
+
+Reads the user's own game files and writes build/GYM.PHD, GYM.TRG, GYM.TEX and build/TEX/<id>.DDS (TR2 HD textures
+under free TR1 ids). Nothing in the game folder is touched here (install_home.py does that).
+"""
+import hashlib
+import json
+import os
+import shutil
+import struct
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from trlev import read_level, write_tr1, read_tex, write_tex, GAME  # noqa: E402
+from trg import read_trg, write_trg  # noqa: E402
+import country  # noqa: E402
+import extras  # noqa: E402
+import interior  # noqa: E402
+import museum  # noqa: E402
+import closet  # noqa: E402
+import church  # noqa: E402
+import coast  # noqa: E402
+import skybake  # noqa: E402
+import seasky  # noqa: E402
+import coastsnd  # noqa: E402
+import coastland  # noqa: E402
+import town  # noqa: E402
+import subprocess  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, 'build')
+DX, DZ = 12 * 1024, -29 * 1024
+
+# TR2 rooms that are outside the house (ground, air above it, maze, pond / pool water, the arch room 52)
+EX = [0, 1, 2, 3, 4, 5, 6, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 35, 36,
+      37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91,
+      92, 93, 97, 98]
+# TR2 house rooms -> the TR1 room in the same place (for portals from outside)
+HOUSE = {7: 7, 8: 8, 9: 9, 10: 10, 63: 11, 78: 12, 74: 12, 80: 12}
+# TR1 house portals to the old view rooms -> the TR2 outdoor room now behind that window
+TR1_RETARGET = {(7, 0): 27, (8, 2): 23, (8, 6): 23, (9, 16): 20, (10, 17): 50, (10, 18): 50,
+                (12, 3): 45, (12, 4): 5, (12, 5): 5}
+# the new door: TR1 room 11, like TR2 room 63's portal to the courtyard 50
+DOOR_TR1, DOOR_TR2, DOOR_EXT = 11, 63, 50
+FOG_RGB = (0.13, 0.155, 0.19)
+FREE_STATIC_IDS = [5, 6, 7, 8, 9] + list(range(20, 30)) + list(range(36, 50))
+TEXCONV = (os.environ.get('TEXCONV') or os.path.expanduser(r'~\tools\texconv\texconv.exe'))
+HD_ID_BASE = 1100            # free range in 1\TEX (1016-1479 unused)
+MAX_LAYERS = 255             # vertex layer byte: 1..255 address ids[0..254]# room record types whose float params (by index into the record) are texture layers (TRM loader 0x180094340)
+LAYER_PARAMS = {3: (1,), 10: (1,), 11: (1,), 12: (1,), 14: (1,), 17: (1,), 19: (1,), 13: (1, 2, 3), 20: (1, 2)}
+
+VDT = np.dtype([('p', '<i2', 4), ('n', 'u1', 4), ('l', 'u1', 4), ('c', 'u1', 4)])
+log = []
+
+
+def say(*a):
+    s = ' '.join(str(x) for x in a)
+    print(s)
+    log.append(s)
+
+
+# ---------------------------------------------------------------- floor data
+def fd_parse(fd, i):
+    out = []
+    if i == 0:
+        return out
+    while True:
+        w = fd[i]; i += 1
+        f = w & 0x1F
+        data = []
+        if f in (1, 2, 3):
+            data = [fd[i]]; i += 1
+        elif f == 4:
+            data = [fd[i]]; i += 1
+            while True:
+                a = fd[i]; i += 1; data.append(a)
+                if ((a >> 10) & 0xF) == 1:
+                    b2 = fd[i]; i += 1; data.append(b2)
+                    if b2 & 0x8000:
+                        break
+                elif a & 0x8000:
+                    break
+        out.append((w, data))
+        if w & 0x8000:
+            break
+    return out
+
+
+def drop_cd_track(L, track):
+    """removes the CD-track action `track` (TR1 action 8) from every trigger in level L; a trigger left with no
+    action goes. Returns how many actions went."""
+    n = 0
+    for r in L.rooms:
+        for s in r.sectors:
+            if not s[0]:
+                continue
+            out, changed = [], False
+            for w, d in fd_parse(L.floordata, s[0]):
+                if (w & 0x1F) == 4:
+                    acts, i = [], 1
+                    while i < len(d):
+                        if ((d[i] >> 10) & 0xF) == 1:      # camera: a second word
+                            acts.append([d[i] & 0x7FFF, d[i + 1] & 0x7FFF]); i += 2
+                        else:
+                            acts.append([d[i] & 0x7FFF]); i += 1
+                    keep = [a for a in acts if not (((a[0] >> 10) & 0xF) == 8 and (a[0] & 0x3FF) == track)]
+                    if len(keep) != len(acts):
+                        changed = True
+                        n += len(acts) - len(keep)
+                        if not keep:
+                            continue
+                        keep[-1][-1] |= 0x8000
+                        d = [d[0]] + [v for a in keep for v in a]
+                out.append((w, d))
+            if changed:
+                s[0] = fd_append(L.floordata, out)
+    return n
+
+
+def fd_append(fd, funcs):
+    if not funcs:
+        return 0
+    at = len(fd)
+    for k, (w, data) in enumerate(funcs):
+        w &= 0x7FFF
+        if k == len(funcs) - 1:
+            w |= 0x8000
+        fd.append(w)
+        fd.extend(data)
+    return at
+
+
+# ---------------------------------------------------------------- palette
+def nearest_index(pal, cols):
+    """pal (256,3) uint8, cols (n,3) -> index 1..255 (0 is transparent in TR1)"""
+    p = pal[1:].astype(np.int32)
+    out = np.empty(len(cols), np.uint8)
+    for s in range(0, len(cols), 4096):
+        c = cols[s:s + 4096].astype(np.int32)
+        d = ((c[:, None, :] - p[None, :, :]) ** 2).sum(2)
+        out[s:s + 4096] = d.argmin(1) + 1
+    return out
+
+
+def tile16_to_8(tile16, pal):
+    px = np.frombuffer(tile16, '<u2')
+    a = px >> 15
+    rgb = np.stack([((px >> 10) & 31) << 3, ((px >> 5) & 31) << 3, (px & 31) << 3], 1).astype(np.uint8)
+    key = rgb[:, 0].astype(np.int32) << 16 | rgb[:, 1].astype(np.int32) << 8 | rgb[:, 2]
+    uk, inv = np.unique(key, return_inverse=True)
+    ucol = np.stack([(uk >> 16) & 255, (uk >> 8) & 255, uk & 255], 1)
+    idx = nearest_index(pal, ucol)[inv]
+    idx[a == 0] = 0
+    return idx.astype(np.uint8).tobytes()
+
+
+# ---------------------------------------------------------------- meshes
+def mesh_words(meshdata_raw, off):
+    """Return (header dict, end offset) of a TR1/TR2 mesh at byte offset off."""
+    b = meshdata_raw
+    o = off
+    o += 6 + 4                                       # centre, radius
+    nv = struct.unpack_from('<h', b, o)[0]; o += 2 + nv * 6
+    nn = struct.unpack_from('<h', b, o)[0]; o += 2 + (nn * 6 if nn > 0 else -nn * 2)
+    parts = {}
+    for key, size in (('tr', 10), ('tt', 8), ('cr', 10), ('ct', 8)):
+        n = struct.unpack_from('<h', b, o)[0]
+        parts[key] = (o + 2, n)
+        o += 2 + n * size
+    return parts, o
+
+
+def gym_src(name):
+    """The original GYM file: the backup made by install_home.py once the game holds our build."""
+    b = os.path.join(HERE, 'backup', name)
+    return b if os.path.exists(b) else os.path.join(GAME, '1', 'DATA', name)
+
+
+def main():
+    os.makedirs(os.path.join(OUT, 'TEX'), exist_ok=True)
+    A = read_level(gym_src('GYM.PHD'))
+    B = read_level(os.path.join(GAME, '2', 'DATA', 'ASSAULT.TR2'))
+    TA = read_trg(gym_src('GYM.TRG'), False)
+    TB = read_trg(os.path.join(GAME, '2', 'DATA', 'ASSAULT.TRG'), False)
+    idsA, layA = read_tex(gym_src('GYM.TEX'))
+    idsB, layB = read_tex(os.path.join(GAME, '2', 'DATA', 'ASSAULT.TEX'))
+    nA = len(A.rooms)
+    assert len(TA['rooms']) == nA + 1 and len(TB['rooms']) == len(B.rooms) + 1
+    newidx = {e: nA + k for k, e in enumerate(EX)}
+
+    def portal_target(r):
+        if r in newidx:
+            return newidx[r]
+        return HOUSE.get(r)
+
+    def vert_target(r):          # room below / above
+        if r == 255:
+            return 255
+        return newidx.get(r, 255)
+
+    # ---------------- object textures, tiles, static meshes
+    used_ot = set()
+    for e in EX:
+        for q in B.rooms[e].quads:
+            used_ot.add(q[4] & 0x7FFF)
+        for t in B.rooms[e].tris:
+            used_ot.add(t[3] & 0x7FFF)
+    static_ids = sorted({s[-1] for e in EX for s in B.rooms[e].statics})
+    assert len(static_ids) <= len(FREE_STATIC_IDS)
+    sid_map = {s: FREE_STATIC_IDS[k] for k, s in enumerate(static_ids)}
+    smB = {s[0]: s for s in B.staticmeshes}
+    mdB = B.meshdata[1]
+    mptrB = struct.unpack('<%dI' % B.meshptrs[0], B.meshptrs[1])
+    for s in static_ids:
+        parts, _ = mesh_words(mdB, mptrB[smB[s][1]])
+        for key in ('tr', 'tt'):
+            o, n = parts[key]
+            size = 10 if key == 'tr' else 8
+            for k in range(n):
+                used_ot.add(struct.unpack_from('<H', mdB, o + k * size + size - 2)[0] & 0x7FFF)
+    used_ot = sorted(used_ot)
+    tiles = sorted({B.objtex[o][1] & 0x7FFF for o in used_ot})
+    tile_map = {t: len(A.tiles8) + k for k, t in enumerate(tiles)}
+    ot_map = {o: len(A.objtex) + k for k, o in enumerate(used_ot)}
+    say('object textures', len(used_ot), 'tiles', tiles, 'statics', sid_map)
+
+    pal1 = np.frombuffer(A.palette, np.uint8).reshape(256, 3).astype(np.int32) * 4
+    pal1 = np.clip(pal1, 0, 255).astype(np.uint8)
+    pal2 = np.clip(np.frombuffer(B.pal8, np.uint8).reshape(256, 3).astype(np.int32) * 4, 0, 255).astype(np.uint8)
+    for t in tiles:
+        A.tiles8.append(tile16_to_8(B.tiles16[t], pal1))
+    for o in used_ot:
+        attr, tile, uv = B.objtex[o]
+        A.objtex.append([attr, tile_map[tile & 0x7FFF], uv])
+
+    # HD texture ids: TR2 id -> TR1 id (same file already there -> same id)
+    ours = set(json.load(open(os.path.join(HERE, 'backup', 'manifest.json')))['added_tex']) \
+        if os.path.exists(os.path.join(HERE, 'backup', 'manifest.json')) else set()
+    taken = {int(f.split('.')[0]) for f in os.listdir(os.path.join(GAME, '1', 'TEX')) if f not in ours
+             if f.split('.')[0].isdigit()}
+    hd_map = {}
+    next_id = [HD_ID_BASE]
+    gym_hash = {}                               # sha1 of the DDS -> GYM's id (TRG list first, then TEX list)
+    for i in list(TA['ids']) + list(idsA):
+        p = os.path.join(GAME, '1', 'TEX', f'{i}.DDS')
+        if os.path.exists(p):
+            gym_hash.setdefault(hashlib.sha1(open(p, 'rb').read()).hexdigest(), i)
+
+    def map_hd(i2):
+        if i2 in hd_map:
+            return hd_map[i2]
+        src = os.path.join(GAME, '2', 'TEX', f'{i2}.DDS')
+        h = hashlib.sha1(open(src, 'rb').read()).hexdigest()
+        if h in gym_hash:                       # the very same picture is already one of GYM's textures
+            hd_map[i2] = gym_hash[h]
+            return gym_hash[h]
+        while next_id[0] in taken:
+            next_id[0] += 1
+        n = next_id[0]; taken.add(n)
+        hd_map[i2] = n
+        shutil.copyfile(src, os.path.join(OUT, 'TEX', f'{n}.DDS'))
+        for suf in ('_1024', '_2048'):
+            s2 = os.path.join(GAME, '2', 'TEX', f'{i2}{suf}.DDS')
+            if os.path.exists(s2):
+                shutil.copyfile(s2, os.path.join(OUT, 'TEX', f'{n}{suf}.DDS'))
+        return n
+
+    # TEX (fallback table, also read by the Rough Rock mod): object texture -> layer -> id
+    tex_ids = list(idsA)
+    tex_lay = list(layA)
+    for o in used_ot:
+        l2 = layB[o] if o < len(layB) else 0xFFFF
+        if l2 == 0xFFFF or l2 >= len(idsB):
+            tex_lay.append(0xFFFF)
+            continue
+        nid = map_hd(idsB[l2])
+        if nid not in tex_ids:
+            tex_ids.append(nid)
+        tex_lay.append(tex_ids.index(nid))
+
+    # static meshes: copy the mesh, recolour, retexture
+    md = bytearray(A.meshdata[1])
+    mptr = list(struct.unpack('<%dI' % A.meshptrs[0], A.meshptrs[1]))
+    col_cache = {}
+
+    def recolour(c):
+        i8 = c & 0xFF
+        if i8 not in col_cache:
+            col_cache[i8] = int(nearest_index(pal1, pal2[i8:i8 + 1])[0])
+        return col_cache[i8]
+
+    for s in static_ids:
+        off = mptrB[smB[s][1]]
+        parts, end = mesh_words(mdB, off)
+        m = bytearray(mdB[off:end])
+        for key, size in (('tr', 10), ('tt', 8)):
+            o, n = parts[key]
+            for k in range(n):
+                p = o - off + k * size + size - 2
+                t = struct.unpack_from('<H', m, p)[0]
+                struct.pack_into('<H', m, p, ot_map[t & 0x7FFF])
+        for key, size in (('cr', 10), ('ct', 8)):
+            o, n = parts[key]
+            for k in range(n):
+                p = o - off + k * size + size - 2
+                struct.pack_into('<H', m, p, recolour(struct.unpack_from('<H', m, p)[0]))
+        while len(md) % 4:
+            md += b'\0\0'
+        mptr.append(len(md))
+        md += m
+        sm = list(smB[s])
+        sm[0] = sid_map[s]
+        sm[1] = len(mptr) - 1
+        A.staticmeshes.append(tuple(sm))
+    A.meshdata = (len(md) // 2, bytes(md))
+    A.meshptrs = (len(mptr), struct.pack('<%dI' % len(mptr), *mptr))
+
+    # ---------------- boxes, overlaps, zones
+    used_boxes = sorted({s[1] for e in EX for s in B.rooms[e].sectors if s[1] != 0xFFFF})
+    box_map = {b: len(A.boxes) + k for k, b in enumerate(used_boxes)}
+    zoff = [max(z) + 1 for z in A.zones]
+    zsrc = [0, 1, 4, 5, 6, 9]                     # TR2 ground1, ground2, fly, (flipped) -> TR1's six arrays
+    for b in used_boxes:
+        zmin, zmax, xmin, xmax, floor, ov = B.boxes[b]
+        lst = []
+        i = ov & 0x3FFF
+        while True:
+            v = B.overlaps[i]; i += 1
+            if (v & 0x7FFF) in box_map:
+                lst.append(box_map[v & 0x7FFF])
+            if v & 0x8000:
+                break
+        if not lst:
+            lst = [box_map[b]]
+        at = len(A.overlaps)
+        for k, v in enumerate(lst):
+            A.overlaps.append(v | (0x8000 if k == len(lst) - 1 else 0))
+        A.boxes.append((zmin * 1024 + DZ, zmax * 1024 + DZ - 1, xmin * 1024 + DX, xmax * 1024 + DX - 1, floor,
+                        at | (ov & 0xC000)))
+        for k in range(6):
+            A.zones[k].append(B.zones[zsrc[k]][b] + zoff[k])
+    say('boxes', len(used_boxes), 'overlaps now', len(A.overlaps))
+
+    # ---------------- TR1 house: point the windows at the grounds
+    for (r1, old), r2 in TR1_RETARGET.items():
+        rm = A.rooms[r1]
+        n = 0
+        for p in rm.portals:
+            if p['room'] == old:
+                p['room'] = newidx[r2]; n += 1
+        m = 0
+        for s in rm.sectors:
+            funcs = fd_parse(A.floordata, s[0])
+            if any((w & 0x1F) == 1 and d[0] == old for w, d in funcs):
+                funcs = [(w, [newidx[r2]] if (w & 0x1F) == 1 and d[0] == old else d) for w, d in funcs]
+                s[0] = fd_append(A.floordata, funcs); m += 1
+        say(f'TR1 room {r1}: {n} portals, {m} sectors {old} -> TR2 {r2} (now {newidx[r2]})')
+
+    # ---------------- the outdoor rooms
+    seal = {}            # new room index -> list of sealed portals (room-relative)
+    for e in EX:
+        src = B.rooms[e]
+        rm = type(src)()
+        rm.x, rm.z, rm.yb, rm.yt = src.x + DX, src.z + DZ, src.yb, src.yt
+        rm.verts = [tuple(v[:4]) for v in src.verts]
+        rm.quads = [tuple(q[:4]) + (ot_map[q[4] & 0x7FFF],) for q in src.quads]
+        rm.tris = [tuple(t[:3]) + (ot_map[t[3] & 0x7FFF],) for t in src.tris]
+        rm.sprites = []
+        rm.portals = []
+        for p in src.portals:
+            t = portal_target(p['room'])
+            if t is None:
+                seal.setdefault(newidx[e], []).append(p)
+                continue
+            rm.portals.append(dict(room=t, normal=p['normal'], verts=p['verts']))
+        rm.nz, rm.nx = src.nz, src.nx
+        rm.sectors = []
+        nseal = 0
+        for s in src.sectors:
+            fd, box, below, floor, above, ceil = s
+            funcs = []
+            sealed = False
+            for w, d in fd_parse(B.floordata, fd):
+                f = w & 0x1F
+                if f == 1:
+                    t = portal_target(d[0])
+                    if t is None:
+                        sealed = True
+                        continue
+                    funcs.append((w, [t]))
+                elif f in (2, 3, 5):
+                    funcs.append((w, d))
+            if sealed:
+                rm.sectors.append([0, 0xFFFF, 255, -127, 255, -127]); nseal += 1
+                continue
+            rm.sectors.append([fd_append(A.floordata, funcs), box_map.get(box, 0xFFFF), vert_target(below), floor,
+                               vert_target(above), ceil])
+        rm.ambient = src.ambient
+        rm.lights = [(l[0] + DX, l[1], l[2] + DZ, l[3], l[5]) for l in src.lights]
+        rm.statics = [(s[0] + DX, s[1], s[2] + DZ, s[3], s[4], sid_map[s[6]]) for s in src.statics]
+        rm.alt = -1
+        rm.flags = (src.flags & 0x1) | (0x100 if src.flags & 0x28 else 0)
+        A.rooms.append(rm)
+        if nseal:
+            say(f'TR2 room {e} -> {newidx[e]}: sealed {nseal} sectors (portals sealed: {[p["room"] for p in seal.get(newidx[e], [])]})')
+
+    # ---------------- the door in the hall
+    r11 = A.rooms[DOOR_TR1]
+    src = B.rooms[DOOR_TR2]
+    pd = [p for p in src.portals if p['room'] == DOOR_EXT][0]
+    ox = src.x + DX - r11.x
+    oz = src.z + DZ - r11.z
+    dverts = [(v[0] + ox, v[1], v[2] + oz) for v in pd['verts']]
+    r11.portals.append(dict(room=newidx[DOOR_EXT], normal=pd['normal'], verts=dverts))
+    xs = [v[0] for v in dverts]; zs = [v[2] for v in dverts]; ys = [v[1] for v in dverts]
+    wx = r11.x + xs[0]                                   # door plane (world x)
+    z0, z1 = r11.z + min(zs), r11.z + max(zs)
+    y0, y1 = min(ys), max(ys)
+    ix = (wx - r11.x) // 1024 if pd['normal'][0] < 0 else (wx - r11.x) // 1024 - 1
+    for iz in range((z0 - r11.z) // 1024, (z1 - r11.z) // 1024):
+        s = r11.sectors[ix * r11.nz + iz]
+        s[0] = fd_append(A.floordata, [(0x8001, [newidx[DOOR_EXT]])])
+        s[1] = 0xFFFF
+        s[3] = y1 // 256
+        s[5] = y0 // 256
+    before = len(r11.quads)
+    def in_door(P):
+        return all(abs(p[0] - wx) < 8 and z0 - 8 <= p[2] <= z1 + 8 and y0 - 8 <= p[1] <= y1 + 8 for p in P)
+    r11.quads = [q for q in r11.quads
+                 if not in_door([(r11.verts[v][0] + r11.x, r11.verts[v][1], r11.verts[v][2] + r11.z) for v in q[:4]])]
+    say(f'door: room {DOOR_TR1} plane x={wx} z {z0}..{z1} y {y0}..{y1}, sector col {ix}, classic quads removed '
+        f'{before - len(r11.quads)}')
+
+    # ---------------- classic seal quads (dark)
+    for ri, plist in seal.items():
+        rm = A.rooms[ri]
+        tex = rm.quads[0][4] if rm.quads else 0
+        for p in plist:
+            n = np.array(p['normal'], float)
+            v = [np.array(x, float) for x in p['verts']]
+            order = [0, 1, 2, 3]
+            c = np.cross(v[1] - v[0], v[2] - v[0])
+            if np.dot(c, n) > 0:                       # visible side: cross points out of the room
+                order = [0, 3, 2, 1]
+            base = len(rm.verts)
+            for k in order:
+                rm.verts.append((int(v[k][0]), int(v[k][1]), int(v[k][2]), 8000))
+            rm.quads.append((base, base + 1, base + 2, base + 3, tex))
+
+    # ---------------- no engine water surfaces on the TR2 pools
+    # The TR1 engine builds its own water surface grid for every water room ceiling portal with normal (0, +y, 0)
+    # into a dry room (tomb1_orig FUN_1800577e0) and draws it in pass 2 (FUN_18006f4d0, shaders 0x38-0x3a).
+    # On these outdoor pools that pass paints stale frames over the screen (the sky above the courtyard turned
+    # into a smeared hall of mirrors; TRG flag 0x2000, which Lost Valley uses, only skips 0x38). The TR2 HD
+    # meshes already draw the water, so the portal gets the normal (1, 8192, 0): the facing test is the same
+    # (the y term dominates; a pool is at most a few sectors wide) and the generator, which wants x = z = 0, skips it.
+    nfix = 0
+    for ri in range(nA, len(A.rooms)):
+        rm = A.rooms[ri]
+        if not rm.flags & 1:
+            continue
+        for p in rm.portals:
+            if tuple(p['normal']) == (0, 1, 0) and not A.rooms[p['room']].flags & 1:
+                p['normal'] = (1, 8192, 0); nfix += 1
+    say('water surface portals detuned', nfix)
+
+    # ---------------- the countryside outside the front gate (country.py)
+    C = country.Country(A, dict(r60=newidx[50], r76=newidx[97], r77=newidx[98]), fd_append, say)
+    C.edit_phd()
+
+    # ---------------- interiors: the museum behind the library, the church (interior.py, museum.py, church.py)
+    IB = interior.Builder(A, fd_append, say)
+    museum.build(IB)
+    cy = C.index_of('CY')
+    church.build(IB, cy)
+    closet.build(IB)
+    IB.place()
+    IB.link()
+    museum.library_side(IB)
+    closet.library_side(IB)
+    s = IB.existing_sector(cy, church.DOOR_X, 80)                 # the churchyard's side of the south door
+    assert s[3] == -127, s
+    s[:] = [IB.door_fd('NV'), 0xFFFF, 255, -127, 255, -127]
+    IB.add_portal(cy, 'NV', 'N', 80 * 1024, church.DOOR_X * 1024, (church.DOOR_X + 1) * 1024, church.DOOR_TOP,
+                  church.F0)
+    for side, at, a0 in church.BELFRY:                             # looking into the belfry from outside
+        IB.add_portal(cy, 'TW', {'S': 'N', 'N': 'S', 'W': 'E'}[side], at, a0, a0 + 1024, church.OPEN_TOP,
+                      church.OPEN_BOT)
+    IB.apply_decor()
+    say('interiors: rooms', {k: r.index for k, r in IB.rooms.items()}, 'churchyard', cy)
+
+    # ---------------- the town behind the estate, through a gate in the sunken garden's west wall (town.py)
+    TW = town.Town(A, fd_append, say)
+    TW.place()
+    TW.link()
+    TW.connect()
+
+    # ---------------- objects from other levels (switch, door, museum pieces), items, triggers: extras.py
+    E = extras.Extras(HERE, A, fd_append, say)
+    E.import_objects()
+    tex_lay.extend([0xFFFF] * E.new_objtex)
+    extras.place(E, IB, museum, church, say)
+    extras.place_npcs(E, C, coastland.F, say)
+    extras.place_quest_items(E, IB, closet, C, coastland.F, say)
+    extras.place_townsfolk(E, TW, town, say)
+    # The tutorial's last line (CD track 50, on the pool's rim) arms the engine's countdown to the level's end
+    # (tomb1_orig 0xB0BC: 4 s after its one-shot flag, LevelComplete). The home's way out is the mountain passage.
+    say('tutorial end (track 50) dropped from', drop_cd_track(A, 50), 'triggers')
+
+    # ---------------- remastered geometry (TRG)
+    blobA, blobB = TA['blob'], TB['blob']
+    niA, nvA = struct.unpack_from('<II', blobA, 0)
+    niB, nvB = struct.unpack_from('<II', blobB, 0)
+    idxA = np.frombuffer(blobA, '<u4', niA, 8)
+    idxB = np.frombuffer(blobB, '<u4', niB, 8)
+    VA = np.frombuffer(blobA, VDT, nvA, 8 + niA * 4).copy()
+    VB = np.frombuffer(blobB, VDT, nvB, 8 + niB * 4)
+    nidsA, nidsB = len(TA['ids']), len(TB['ids'])
+
+    def room_ranges(T, idx, ri):
+        out = []
+        tr = T['rooms'][ri]
+        for k in range(tr['n44']):
+            rec = list(struct.unpack_from('<iffffiiiiii', tr['r44'], k * 44))
+            s, c1, c2, c3 = rec[5], rec[6], rec[8], rec[10]
+            out.append((rec, [idx[s:s + c1], idx[s + c1:s + c1 + c2], idx[s + c1 + c2:s + c1 + c2 + c3]]))
+        return out
+
+    # HD layers of the ported rooms. Layers are 1-based: layer k samples ids[k - 1], 0 samples nothing (the
+    # original GYM uses 1..150 for its 150 ids). Room records of some types name layers in their float params
+    # (type 3 = reflection map, 14, 17 = overlay...; the TRM loader remaps the same fields), so those count too.
+    usedB = np.unique(np.concatenate([np.concatenate(parts) for e in EX for _, parts in room_ranges(TB, idxB, e)]))
+    layersB = set(VB['n'][usedB, 3].tolist())
+    for e in EX:
+        for rec, _ in room_ranges(TB, idxB, e):
+            for k in LAYER_PARAMS.get(rec[0], ()):
+                layersB.add(int(rec[k] + 0.5))
+    layersB = sorted(layersB - {0})
+    assert max(layersB) <= nidsB, 'ported rooms use engine layers'
+    lay_map = np.arange(256, dtype=np.int32)
+    new_ids = list(TA['ids'])
+    reused = 0
+    for l in layersB:
+        nid = map_hd(TB['ids'][l - 1])
+        if nid in new_ids:                      # same picture as a texture already in the list: share its layer
+            lay_map[l] = new_ids.index(nid) + 1; reused += 1
+        else:
+            new_ids.append(nid)
+            lay_map[l] = len(new_ids)
+    nadd = len(new_ids) - nidsA
+    say('HD layers', nidsA, '+', nadd, '=', len(new_ids), f'({reused} TR2 textures share a GYM layer)')
+    # A vertex layer is one byte, and the engine appends up to 4 ids of its own (sky, 0x2323, 0x238A, 8999)
+    # after the list, which the sky room's vertices address.
+    assert len(new_ids) + 4 <= MAX_LAYERS, (len(new_ids), MAX_LAYERS)
+    # ---------------- new HD textures (coast.py): DDS copied, PNG converted to BC7 with 6 mips like the game's
+    def add_tex(src):
+        while next_id[0] in taken:
+            next_id[0] += 1
+        n = next_id[0]; taken.add(n)
+        dst = os.path.join(OUT, 'TEX', f'{n}.DDS')
+        if src.lower().endswith('.dds'):
+            shutil.copyfile(src, dst)
+        else:
+            tmp = os.path.join(OUT, 'tmp_tex'); os.makedirs(tmp, exist_ok=True)
+            base = os.path.splitext(os.path.basename(src))[0]
+            r = subprocess.run([TEXCONV, '-nologo', '-y', '-f', 'BC7_UNORM', '-m', '6', '-o', tmp, src],
+                               capture_output=True, text=True)
+            assert r.returncode == 0, r.stdout + r.stderr
+            shutil.move(os.path.join(tmp, base + '.DDS'), dst)
+        # the game's level texture array (rooms and HD models alike) takes 512 x 512 pictures with 6 mips only
+        h, w, _, _, mips = struct.unpack_from('<IIIII', open(dst, 'rb').read(32), 12)
+        assert (w, h) == (512, 512) and mips >= 6, ('texture not 512 x 512 x 6 mips', src, w, h, mips)
+        return n
+    # the sky: the dome keeps its geometry, its tiles get new pictures (skybake.py), same layers
+    sky_png = coast.sky_tiles(skybake.Dome(gym_src('GYM.TRG')), os.path.join(OUT, 'sky'))
+    for old, png in sky_png.items():
+        new_ids[TA['ids'].index(old)] = add_tex(png)
+    say('sky: tiles replaced', len(sky_png))
+    CL = {}
+    import sandtex
+    coast.TEXSRC['sand'] = sandtex.make(coast.TEXSRC['sand'], os.path.join(OUT, 'sky'))   # no stripes
+    for key, src in list(coast.TEXSRC.items()) + list(seasky.textures(os.path.join(OUT, 'sky')).items()):
+        new_ids.append(add_tex(src)); CL[key] = len(new_ids)
+    import mountain
+    for key, tid in mountain.TEXIDS.items():            # TR1's own pictures (1\TEX): listed by id, shared if listed
+        if tid in new_ids:
+            CL[key] = new_ids.index(tid) + 1
+        else:
+            new_ids.append(tid); CL[key] = len(new_ids)
+    new_ids.append(add_tex(mountain.make_snowfall(os.path.join(OUT, 'sky')))); CL['snowfall'] = len(new_ids)
+    import greatwall
+    for key, src in greatwall.TEXSRC.items():           # TR2's Great Wall pictures (2\TEX)
+        new_ids.append(add_tex(src)); CL[key] = len(new_ids)
+    # the closet's cloth (interior 'fabric'): TR1's crumpled-cloth picture 3045 again under an id of its own. Drawn
+    # from the dressing room, GYM's own layer for 3045 showed a carved stone with lettering instead of the cloth.
+    TEX_ALIAS = {3045: add_tex(os.path.join(GAME, '1', 'TEX', '3045.DDS'))}
+    new_ids.append(TEX_ALIAS[3045])
+    TL = {}                                             # the town's pictures (town.py): London's, Venice's clock
+    for key, src in town.textures(os.path.join(OUT, 'sky')).items():
+        new_ids.append(add_tex(src)); TL[key] = len(new_ids)
+    say('town textures', TL)
+    say('coast textures', CL)
+    # HD models of objects brought from the other games (extras.IMPORTS_TR2): the TRM with its texture ids moved
+    # into GYM's free range (a TRM names 1\TEX\<id>.DDS directly: u32 count at 0x34, then u16 ids)
+    # A picture several models share (a mercenary's gear, a monk's robe) is copied once: the game appends every
+    # model's texture ids to the level's list, which holds 383 (tomb123.exe 0x14000b2d0) with the room layers.
+    os.makedirs(os.path.join(OUT, 'ITEM'), exist_ok=True)
+    trm_tex = {}
+    for game, _lv, _oid, _slot, line in extras.IMPORTS_TR2:
+        name = line.split('=')[1]
+        src_name = extras.TRM_SRC.get(name, name)
+        b = bytearray(open(os.path.join(GAME, game, 'ITEM', src_name + '.TRM'), 'rb').read())
+        ntex = struct.unpack_from('<I', b, 0x34)[0]
+        moved = []
+        for k in range(ntex):
+            tid = struct.unpack_from('<H', b, 0x38 + 2 * k)[0]
+            if (game, tid) not in trm_tex:
+                trm_tex[(game, tid)] = add_tex(os.path.join(GAME, game, 'TEX', f'{tid}.DDS'))
+            nid = trm_tex[(game, tid)]
+            struct.pack_into('<H', b, 0x38 + 2 * k, nid)
+            moved.append((tid, nid))
+        open(os.path.join(OUT, 'ITEM', name + '.TRM'), 'wb').write(b)
+        say(f'HD model {name}.TRM from game {game}: textures {moved}')
+    coastland.LAYERS = CL
+    assert len(new_ids) + 4 <= MAX_LAYERS, (len(new_ids), MAX_LAYERS)
+    # GYM vertices that use engine-appended layers (past the list) move up with the list
+    hi = VA['n'][:, 3] > nidsA
+    say('GYM vertices on engine layers', int(hi.sum()))
+    VA['n'][hi, 3] += nadd
+    vmapB = np.full(nvB, -1, np.int64)
+    vmapB[usedB] = nvA + np.arange(len(usedB))
+    VBn = VB[usedB].copy()
+    VBn['n'][:, 3] = lay_map[VBn['n'][:, 3]].astype(np.uint8)
+    extra = []                                           # vertices made by clipping the door
+
+    # winding of the HD mesh: sign of cross(v1-v0, v2-v0) . stored normal
+    t = idxA[:30000].reshape(-1, 3)
+    P = VA['p'][t][:, :, :3].astype(float)
+    Nn = VA['n'][t[:, 0], :3].astype(float) - 127
+    hd_sign = np.sign(np.sum(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]) * Nn))
+    say('HD winding sign', hd_sign)
+
+    def clip_rect(tri_idx, room, axis, plane, sgn, a0, a1, b0, b1, tag):
+        """Remove a rectangle from a room's HD wall: triangles at / behind the plane axis = plane (sgn +1: the wall
+        lies at >= plane) over a0..a1 along the wall and b0..b1 in y; their parts outside it are kept (clipped)."""
+        if len(tri_idx) == 0:
+            return tri_idx
+        tri = tri_idx.reshape(-1, 3)
+        allv = getv(np.arange(nvA + len(VBn) + len(extra)))
+        p = allv['p'][tri][:, :, :3].astype(float)
+        W = [p[:, :, 0] + room.x, p[:, :, 1], p[:, :, 2] + room.z]
+        ai, bi = (0, 2) if axis == 'x' else (2, 0)
+        along = 'z' if axis == 'x' else 'x'
+        ys, al = W[1], W[bi]
+        behind = np.all((W[ai] - plane) * sgn >= -24, 1)
+        touch = behind & (al.max(1) > a0 + 1) & (al.min(1) < a1 - 1) & (ys.max(1) > b0 + 1) & (ys.min(1) < b1 - 1)
+        keep = [tri[~touch]]
+        regions = [[(along, '<=', a0)], [(along, '>=', a1)], [(along, '>=', a0), (along, '<=', a1), ('y', '<=', b0)],
+                   [(along, '>=', a0), (along, '<=', a1), ('y', '>=', b1)]]
+        made = 0
+        for ti in np.where(touch)[0]:
+            vs = [allv[i] for i in tri[ti]]
+            for reg in regions:
+                poly = [(v, float(int(v['p'][0]) + room.x), float(int(v['p'][1])), float(int(v['p'][2]) + room.z)) for v in vs]
+                for axis, op, val in reg:
+                    poly = clip_poly(poly, axis, op, val, room)
+                    if len(poly) < 3:
+                        break
+                if len(poly) < 3:
+                    continue
+                ids = []
+                for v, *_ in poly:
+                    extra.append(v)
+                    ids.append(nvA + len(VBn) + len(extra) - 1)
+                for k in range(1, len(ids) - 1):
+                    keep.append(np.array([[ids[0], ids[k], ids[k + 1]]], np.uint32)); made += 1
+        say(f'{tag} HD: {int(touch.sum())} triangles cut, {made} pieces kept')
+        return np.concatenate(keep).astype(np.uint32).reshape(-1)
+
+    def door_sill(tri_idx, room, plane, sgn, a1, yfloor, tag):
+        """The hall floor runs ~100 units past the front-door plane (the closed leaf's recess) at the height of the
+        courtyard gravel outside: coplanar, they z-fight (B0007). Under the open leaf (z < a1) the gravel covers it:
+        drop. Under the closed leaf keep it 2 units lower: the gravel wins where both draw, and the recess is no hole
+        when the courtyard is not drawn."""
+        if len(tri_idx) == 0:
+            return tri_idx
+        tri = tri_idx.reshape(-1, 3)
+        allv = getv(np.arange(nvA + len(VBn) + len(extra)))
+        p = allv['p'][tri][:, :, :3].astype(float)
+        wxv, wzv, ys = p[:, :, 0] + room.x, p[:, :, 2] + room.z, p[:, :, 1]
+        sill = np.all(np.abs(ys - yfloor) < 0.5, 1) & np.all((wxv - plane) * sgn >= -0.5, 1)
+        opened = sill & (wzv.mean(1) < a1)
+        low = sill & ~opened
+        keep = [tri[~sill]]
+        for ti in np.where(low)[0]:
+            ids = []
+            for i in tri[ti]:
+                v = allv[i].copy()
+                v['p'][1] = yfloor + 2                 # y grows downward: 2 units below the gravel
+                extra.append(v)
+                ids.append(nvA + len(VBn) + len(extra) - 1)
+            keep.append(np.array([ids], np.uint32))
+        say(f'{tag}: {int(opened.sum())} floor triangles past the door plane dropped, {int(low.sum())} lowered 2')
+        return np.concatenate(keep).astype(np.uint32).reshape(-1)
+
+    def drop_box(tri_idx, room, axis, plane, sgn, boxes, tag):
+        """Drop the triangles standing proud of a wall (axis = plane, the room on the side -sgn) by 4..80 units that
+        lie wholly inside one of the boxes (a0, a1 along the wall, y0, y1): pictures hung on it."""
+        if len(tri_idx) == 0:
+            return tri_idx
+        tri = tri_idx.reshape(-1, 3)
+        allv = getv(np.arange(nvA + len(VBn) + len(extra)))
+        p = allv['p'][tri][:, :, :3].astype(float)
+        W = [p[:, :, 0] + room.x, p[:, :, 1], p[:, :, 2] + room.z]
+        ai, bi = (0, 2) if axis == 'x' else (2, 0)
+        depth = (plane - W[ai]) * sgn                      # how far in front of the wall
+        near = (depth.max(1) >= 4) & (depth.max(1) <= 80) & (depth.min(1) >= -4)
+        hit = np.zeros(len(tri), bool)
+        for a0, a1, y0, y1 in boxes:
+            hit |= near & (W[bi].min(1) >= a0) & (W[bi].max(1) <= a1) & (W[1].min(1) >= y0) & (W[1].max(1) <= y1)
+        if hit.any():
+            say(f'{tag} HD: {int(hit.sum())} triangles dropped')
+        return tri[~hit].reshape(-1).astype(np.uint32)
+
+    def getv(ids):
+        ids = np.asarray(ids, np.int64)
+        out = np.zeros(len(ids), VDT)
+        a = ids < nvA
+        out[a] = VA[ids[a]]
+        b = (ids >= nvA) & (ids < nvA + len(VBn))
+        out[b] = VBn[ids[b] - nvA]
+        c = ids >= nvA + len(VBn)
+        if c.any():
+            out[c] = np.array(extra, VDT)[ids[c] - nvA - len(VBn)]
+        return out
+
+    def add_verts(arr):
+        base = nvA + len(VBn) + len(extra)
+        extra.extend(list(arr))
+        return base + np.arange(len(arr))
+
+    layer_of = lambda i: new_ids.index(TEX_ALIAS.get(i, i)) + 1      # interiors
+
+    def post7(items):            # the library: the museum doorway's architrave (interior decoration)
+        v = IB.decor_hd(museum.LIB, layer_of)
+        if len(v):
+            ids = add_verts(v).astype(np.uint32)
+            items.append(([0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0, 0, 0, 0], [ids, np.zeros(0, np.uint32), np.zeros(0, np.uint32)]))
+        return items
+
+    # TR1 Remastered bakes the view out of the windows into the house rooms' own meshes (rooms 7, 8, 11 and 12
+    # reach up to 18 sectors past their walls; the view rooms have no HD mesh). Where that fake garden lies over a
+    # ported TR2 room, the real grounds are there now: drop those triangles. Only rooms of the original level, only
+    # their original vertices.
+    tr2_fp = np.array([(r.x, r.x + r.nx * 1024, r.z, r.z + r.nz * 1024) for r in A.rooms[nA:]], float)
+    # measured from the room's INNER wall box (the grid minus its 1-sector wall collar): every real interior detail
+    # (frames, glass, recessed doors, the pool trim) stays within 162 of it, every baked garden piece starts >= 170
+    # out. The old rule (outer grid + 512, i.e. 1536 past the wall) left baked gravel coplanar with the real
+    # courtyard outside the front door and the back windows: z-fighting (B0007, found by the Antigravity agent).
+    EXT_MARGIN = 165
+    stripped = {}
+
+    def strip_exterior(q, room, ri):
+        if len(q) == 0:
+            return q
+        tri = q.reshape(-1, 3)
+        p = VA['p'][tri][:, :, :3].astype(float).mean(1)
+        cx = p[:, 0] + room.x; cz = p[:, 2] + room.z
+        outside = ((cx < room.x + 1024 - EXT_MARGIN) | (cx > room.x + (room.nx - 1) * 1024 + EXT_MARGIN) |
+                   (cz < room.z + 1024 - EXT_MARGIN) | (cz > room.z + (room.nz - 1) * 1024 + EXT_MARGIN))
+        over = np.zeros(len(tri), bool)
+        for x0, x1, z0, z1 in tr2_fp:
+            over |= (cx >= x0) & (cx <= x1) & (cz >= z0) & (cz <= z1)
+        drop = outside & over
+        stripped[ri] = stripped.get(ri, 0) + int(drop.sum())
+        return tri[~drop].reshape(-1)
+
+    new_rooms = []
+    idx_parts = []
+    cursor = 0
+
+    def emit_room(T, idx, ri, vmap=None, fix=None, dxz=None, lmap=None, post=None):
+        nonlocal cursor
+        tr = T['rooms'][ri]
+        recs = b''
+        items = []
+        for rec, parts in room_ranges(T, idx, ri):
+            if lmap is not None:
+                for k in LAYER_PARAMS.get(rec[0], ()):
+                    l = int(rec[k] + 0.5)
+                    rec[k] = float(lmap[l]) if l else 0.0
+            outs = []
+            for part in parts:
+                q = part if vmap is None else vmap[part].astype(np.uint32)
+                if fix is not None:
+                    q = fix(q)
+                outs.append(q)
+            items.append((rec, outs))
+        if post is not None:
+            items = post(items)
+        for rec, outs in items:
+            rec[5] = cursor
+            rec[6] = len(outs[0]); rec[7] = cursor + rec[6]
+            rec[8] = len(outs[1]); rec[9] = rec[7] + rec[8]
+            rec[10] = len(outs[2])
+            for q in outs:
+                idx_parts.append(q.astype(np.uint32)); cursor += len(q)
+            recs += struct.pack('<iffffiiiiii', *rec)
+        r28 = bytearray(tr['r28'])
+        if dxz:
+            for k in range(tr['m']):
+                x, y, z = struct.unpack_from('<fff', r28, k * 28)
+                struct.pack_into('<fff', r28, k * 28, x + dxz[0], y, z + dxz[1])
+        new_rooms.append(dict(n44=len(items), r44=recs, flags=tr['flags'], pad=tr['pad'], m=tr['m'], r28=bytes(r28)))
+
+    door_sgn = 1 if pd['normal'][0] < 0 else -1
+    for ri in range(nA):
+        post = None
+        if ri == DOOR_TR1:
+            fix = lambda q, r=A.rooms[ri], i=ri: door_sill(
+                clip_rect(strip_exterior(q, r, i), r, 'x', wx, door_sgn, z0, z1, y0, y1, 'door'),
+                r, wx, door_sgn, z1, y1, 'door sill')
+        elif ri == museum.LIB:
+            def fix(q, r=A.rooms[ri], i=ri):
+                q = clip_rect(strip_exterior(q, r, i), r, 'z', 47 * 1024, -1, 43 * 1024, 44 * 1024, museum.TOP_DOOR,
+                              museum.F, 'museum door')
+                q = drop_box(q, r, 'x', closet.X, 1, closet.PICTURES_HD, 'library pictures')
+                return clip_rect(q, r, 'x', closet.X, 1, closet.Z0, closet.Z1, closet.TOP_DOOR, closet.F, 'closet door')
+            post = post7
+        else:
+            fix = lambda q, r=A.rooms[ri], i=ri: strip_exterior(q, r, i)
+        emit_room(TA, idxA, ri, fix=fix, post=post)
+    say('fake exterior triangles dropped (room: count)', {k: v for k, v in stripped.items() if v})
+    # ---------------- the gate and the forecourt (rooms 60, 77): see country.py
+    blocks = []                  # vertex arrays of the countryside, after `extra` in the vertex buffer
+    tree_proto = []              # (type, params, vertices relative to the trunk base, indices) of one TR2 tree
+    foliage_params = []
+    gate60 = []
+
+    def post60(items):           # the gate moves to room 77 (swung open there)
+        out = []
+        for rec, outs in items:
+            if rec[0] == 6:
+                gate60.append(np.concatenate(outs))
+            else:
+                out.append((rec, outs))
+        return out
+
+    def post77(items):
+        r77, r60 = A.rooms[C.r77], A.rooms[C.r60]
+        trunks = np.array([s[:3] for s in C.statics77 if s[5] == country.TREE_STATIC], float)
+        keep_tree = trunks[:, 0] < country.CUT_X
+        pi = int(np.argmin(np.hypot(trunks[:, 0] - 76288, trunks[:, 2] - 32256)))
+        tp = trunks[pi]
+        bark = new_ids.index(61) + 1
+        out = []
+        ncut = nclip = 0
+        for rec, outs in items:
+            if rec[0] == 6:
+                new = []
+                for src, room in [(np.concatenate(outs), r77)] + [(g, r60) for g in gate60]:
+                    q = src.astype(np.int64).reshape(-1, 3)
+                    for t in q:
+                        vv = getv(t)
+                        wz = vv['p'][:, 2].astype(float).mean() + room.z
+                        left = wz < (country.GATE_Z0 + country.GATE_Z1) / 2
+                        for j in range(3):
+                            X, Z = country.swing_pt(float(vv['p'][j, 0]) + room.x, float(vv['p'][j, 2]) + room.z, left)
+                            vv['p'][j, 0] = int(round(X)) - r77.x
+                            vv['p'][j, 2] = int(round(Z)) - r77.z
+                            nx2, nz2 = country.swing_n(float(vv['n'][j, 0]) - 127, float(vv['n'][j, 2]) - 127, left)
+                            vv['n'][j, 0] = int(round(nx2 + 127)); vv['n'][j, 2] = int(round(nz2 + 127))
+                        new.append(add_verts(vv))
+                out.append((rec, [np.concatenate(new).astype(np.uint32), np.zeros(0, np.uint32),
+                                  np.zeros(0, np.uint32)]))
+                continue
+            newouts = []
+            for part in outs:
+                q = part.astype(np.int64).reshape(-1, 3)
+                if not len(q):
+                    newouts.append(part); continue
+                V = getv(q.reshape(-1)).reshape(-1, 3)
+                cen = V['p'][:, :, :3].astype(float).mean(1)
+                cx = cen[:, 0] + r77.x; cz = cen[:, 2] + r77.z
+                tree = np.ones(len(q), bool) if rec[0] == 7 else (V['n'][:, 0, 3] == bark)
+                owner = np.full(len(q), -1)
+                if tree.any():
+                    owner[tree] = np.hypot(cx[tree, None] - trunks[None, :, 0], cz[tree, None] - trunks[None, :, 2]).argmin(1)
+                pm = owner == pi
+                if pm.any():                                       # the prototype tree, relative to its trunk base
+                    uniq, inv = np.unique(q[pm].reshape(-1), return_inverse=True)
+                    Vp = getv(uniq)
+                    for k, o in ((0, r77.x - tp[0]), (1, -tp[1]), (2, r77.z - tp[2])):
+                        Vp['p'][:, k] = (Vp['p'][:, k].astype(np.int64) + int(o)).astype(np.int16)
+                    tree_proto.append((rec[0], tuple(rec[1:5]), Vp, inv.reshape(-1).astype(np.uint32)))
+                    if rec[0] == 7:
+                        foliage_params.append(tuple(rec[1:5]))
+                drop = tree & ~keep_tree[np.maximum(owner, 0)]
+                ncut += int(drop.sum())
+                keep = []
+                for t in np.where(~drop)[0]:
+                    wxs = V['p'][t, :, 0].astype(float) + r77.x
+                    if tree[t] or wxs.max() <= country.CUT_X:
+                        if tree[t] or wxs.min() < country.CUT_X - 1:
+                            keep.append(q[t])
+                        continue
+                    if wxs.min() >= country.CUT_X:
+                        continue
+                    poly = [(V[t, j], float(wxs[j]), float(V['p'][t, j, 1]), float(V['p'][t, j, 2]) + r77.z)
+                            for j in range(3)]
+                    poly = clip_poly(poly, 'x', '<=', country.CUT_X, r77)
+                    if len(poly) < 3:
+                        continue
+                    ids = add_verts([pp[0] for pp in poly]); nclip += 1
+                    for k in range(1, len(ids) - 1):
+                        keep.append(np.array([ids[0], ids[k], ids[k + 1]]))
+                newouts.append(np.array(keep, np.int64).reshape(-1).astype(np.uint32))
+            out.append((rec, newouts))
+        say(f'country: room {C.r77} cut at x {country.CUT_X}: {ncut} tree triangles gone, {nclip} clipped; '
+            f'tree prototype {sum(len(p[3]) for p in tree_proto) // 3} triangles')
+        return out
+
+    def town_trees(items, ri):
+        """TR2's trees outside its estate wall (rooms 37-40) stood where the town is now: drop every tree whose
+        trunk is west of the wall (a tree: its bark's connected pieces; leaves go with the nearest trunk)"""
+        room = A.rooms[ri]
+        bark, fol = new_ids.index(61) + 1, new_ids.index(867) + 1
+        tris = []
+        for rec, outs in items:
+            for part in outs:
+                q = part.astype(np.int64).reshape(-1, 3)
+                tris.append(q)
+        allq = np.concatenate(tris) if tris else np.zeros((0, 3), np.int64)
+        if not len(allq):
+            return items
+        V = getv(allq.reshape(-1)).reshape(-1, 3)
+        lay = V['n'][:, 0, 3]
+        isb = lay == bark
+        bq = allq[isb]
+        if not len(bq):
+            return items
+        uniq, inv = np.unique(bq.reshape(-1), return_inverse=True)
+        lab = np.arange(len(uniq))
+        t = inv.reshape(-1, 3)
+        while True:                                       # connected pieces of the bark (label propagation)
+            m = lab[t].min(1)
+            new = lab.copy()
+            for j in range(3):
+                np.minimum.at(new, t[:, j], m)
+            new = new[new]
+            if (new == lab).all():
+                break
+            lab = new
+        tl = lab[t[:, 0]]
+        cen = V['p'][isb][:, :, :3].astype(float).mean(1)
+        trunks = np.array([cen[tl == k].mean(0) for k in np.unique(tl)])
+        trunks[:, 0] += room.x; trunks[:, 2] += room.z
+        west = trunks[:, 0] < town.WALL_X + 1024           # the town's side, and the wall's top
+        out, gone, stray = [], 0, 0
+        for rec, outs in items:
+            newouts = []
+            for part in outs:
+                q = part.astype(np.int64).reshape(-1, 3)
+                if not len(q):
+                    newouts.append(part); continue
+                Vq = getv(q.reshape(-1)).reshape(-1, 3)
+                c = Vq['p'][:, :, :3].astype(float).mean(1)
+                cx, cz = c[:, 0] + room.x, c[:, 2] + room.z
+                tree = (rec[0] == 7) | (Vq['n'][:, 0, 3] == bark) | (Vq['n'][:, 0, 3] == fol)
+                own = np.hypot(cx[:, None] - trunks[None, :, 0], cz[:, None] - trunks[None, :, 2]).argmin(1)
+                drop = tree & west[own]
+                stray += int((~tree & (Vq['p'][:, :, 0].astype(float).max(1) + room.x < town.WALL_X - 8)).sum())
+                gone += int(drop.sum())
+                newouts.append(q[~drop].reshape(-1).astype(np.uint32))
+            out.append((rec, newouts))
+        say(f'town: room {ri}: {int(west.sum())} of {len(trunks)} trees west of the wall dropped ({gone} triangles); '
+            f'{stray} other triangles lie west of the wall')
+        return out
+
+    def town_gate(q, r=A.rooms[24]):
+        """the gate through room 24's west wall: the wall cut away, and the ivy hanging in front of the opening"""
+        # the plane 160 units out from the wall's face: its stones stand up to ~110 proud of it
+        q = clip_rect(q, r, 'x', town.WALL_X + 1024 + 160, -1, town.GATE_Z0 * 1024, town.GATE_Z1 * 1024,
+                      town.GATE_TOP, town.GY, 'back gate')
+        if not len(q) or 1140 not in new_ids:
+            return q
+        tri = q.reshape(-1, 3)
+        Vq = getv(tri.reshape(-1)).reshape(-1, 3)
+        p = Vq['p'][:, :, :3].astype(float)
+        x, y, z = p[:, :, 0] + r.x, p[:, :, 1], p[:, :, 2] + r.z
+        face = town.WALL_X + 1024
+        hit = ((Vq['n'][:, 0, 3] == new_ids.index(1140) + 1) & (x.min(1) >= face - 128) & (x.max(1) <= face + 512) &
+               (z.mean(1) > town.GATE_Z0 * 1024) & (z.mean(1) < town.GATE_Z1 * 1024) &
+               (y.mean(1) > town.GATE_TOP) & (y.mean(1) < town.GY))
+        if hit.any():
+            say(f'back gate HD: {int(hit.sum())} ivy triangles over the opening dropped')
+        return tri[~hit].reshape(-1).astype(np.uint32)
+
+    posts = {C.r60: post60, C.r77: post77}
+    for ui, _a, _b in town.UPPER:
+        posts[ui] = lambda items, ri=ui: town_trees(items, ri)
+    for e in EX:
+        emit_room(TB, idxB, e, vmap=vmapB, dxz=(DX, DZ), lmap=lay_map, post=posts.get(newidx[e]),
+                  fix=town_gate if newidx[e] == 24 else None)
+    # seal quads in HD: a dark quad on every sealed portal
+    for ri, plist in seal.items():
+        recs = b''
+        k = new_rooms[ri]
+        for p in plist:
+            v = [np.array(x, float) for x in p['verts']]
+            n = np.array(p['normal'], float)
+            tri = [(0, 1, 2), (0, 2, 3)]
+            c = np.cross(v[1] - v[0], v[2] - v[0])
+            if np.sign(np.dot(c, n)) != hd_sign:
+                tri = [(0, 2, 1), (0, 3, 2)]
+            base = nvA + len(VBn) + len(extra)
+            for j in range(4):
+                vv = np.zeros((), VDT)
+                vv['p'][:3] = v[j].astype(np.int16)
+                vv['n'][:3] = (n * 127 + 127).astype(np.uint8)
+                vv['n'][3] = lay_map[layersB[0]]
+                vv['l'][:3] = 6; vv['l'][3] = (j in (1, 2)) * 255
+                vv['c'][:3] = 6; vv['c'][3] = (j in (2, 3)) * 255
+                extra.append(vv)
+            q = np.array([base + a for t3 in tri for a in t3], np.uint32)
+            idx_parts.append(q)
+            recs += struct.pack('<iffffiiiiii', 0, 0, 0, 0, 0, cursor, 6, cursor + 6, 0, cursor + 6, 0)
+            cursor += 6
+        k['r44'] += recs
+        k['n44'] += len(plist)
+    # the countryside rooms
+    hd = C.hd_rooms(lambda i: new_ids.index(i) + 1, tree_proto, foliage_params[0])
+    nnew = 0
+    for r in C.rooms:
+        merged = {}
+        for rtype, params, V, I in hd[r['index']]:
+            merged.setdefault((rtype, tuple(params)), []).append((V, I))
+        recs = b''
+        for (rtype, params), lst in merged.items():
+            q = []
+            for V, I in lst:
+                base = nvA + len(VBn) + len(extra) + sum(len(b) for b in blocks)
+                blocks.append(V)
+                q.append(I.astype(np.int64) + base)
+            q = np.concatenate(q).astype(np.uint32)
+            idx_parts.append(q)
+            if rtype in coast.BLEND_TYPES:          # blended layers: the third index range
+                recs += struct.pack('<iffffiiiiii', rtype, *params, cursor, 0, cursor, 0, cursor, len(q))
+            else:
+                recs += struct.pack('<iffffiiiiii', rtype, *params, cursor, len(q), cursor + len(q), 0, cursor + len(q), 0)
+            cursor += len(q); nnew += len(q)
+        new_rooms.append(dict(n44=len(merged), r44=recs, flags=0, pad=new_rooms[C.r77]['pad'], m=0, r28=b''))
+    say('country HD: indices', nnew, 'vertices', sum(len(b) for b in blocks))
+    # the interiors (museum, nave, tower): one opaque record each, their lights, zero ambient cubes
+    ihd = IB.hd(layer_of)
+    for r in IB.rooms.values():
+        v, r28, m, _ = ihd[r.index]
+        assert r.index == len(new_rooms), (r.key, r.index, len(new_rooms))
+        base = nvA + len(VBn) + len(extra) + sum(len(b) for b in blocks)
+        blocks.append(v)
+        q = (np.arange(len(v)) + base).astype(np.uint32)
+        idx_parts.append(q)
+        recs = struct.pack('<iffffiiiiii', 0, 0, 0, 0, 0, cursor, len(q), cursor + len(q), 0, cursor + len(q), 0)
+        cursor += len(q)
+        new_rooms.append(dict(n44=1, r44=recs, flags=0, pad=new_rooms[museum.LIB]['pad'], m=m, r28=r28))
+        say(f'interior HD {r.key}: room {r.index}, {len(v) // 3} triangles, {m} lights')
+    # the town: one opaque record a room, lit by its vertices (the sun's light and the sky's), no lights
+    thd = TW.hd_town(layer_of, TL)
+    for r in TW.rooms.values():
+        v = thd[r.index]
+        assert r.index == len(new_rooms), (r.key, r.index, len(new_rooms))
+        base = nvA + len(VBn) + len(extra) + sum(len(b) for b in blocks)
+        blocks.append(v)
+        q = (np.arange(len(v)) + base).astype(np.uint32)
+        idx_parts.append(q)
+        recs = struct.pack('<iffffiiiiii', 0, 0, 0, 0, 0, cursor, len(q), cursor + len(q), 0, cursor + len(q), 0)
+        cursor += len(q)
+        new_rooms.append(dict(n44=1, r44=recs, flags=0, pad=new_rooms[C.r77]['pad'], m=0, r28=b''))
+    def sky_post(items):                                   # the endless sea inside the dome (seasky.py)
+        nv = 0
+        for rtype, params, V in seasky.records(CL, coast.SUN_AZ, coast.SUN_EL):
+            base = nvA + len(VBn) + len(extra) + sum(len(b) for b in blocks)
+            blocks.append(V)
+            q = (np.arange(len(V)) + base).astype(np.uint32)
+            e = np.zeros(0, np.uint32)
+            items.append(([rtype, *params, 0, 0, 0, 0, 0, 0], [e, e, q] if rtype in coast.BLEND_TYPES else [q, e, e]))
+            nv += len(V)
+        say('sky sea: records', len(items), 'vertices', nv)
+        return items
+    # the sky room stays last. Without its sea layers (B0003): TR1 does not draw a sky room's blended records
+    # around the camera but in the world at the origin of the room drawn last (an opaque black stepped disc hung
+    # over the town by the estate wall); no vanilla TR1 sky has any. The dome's painted sea and the coast rooms'
+    # own moving sea stay. sky_post is kept for a future camera-centred draw.
+    emit_room(TA, idxA, nA)
+
+    allidx = np.concatenate(idx_parts).astype('<u4')
+    allv = np.concatenate([VA, VBn] + ([np.array(extra, VDT)] if extra else []) + blocks)
+    assert allidx.max() < len(allv)
+    # one record per distinct vertex that an index uses, in first-use order: the vertices are room-relative bytes,
+    # so equal records mean the same thing in any room. Keeps the TRG under the engine's 64 MiB (see below).
+    nv0 = len(allv)
+    used = np.unique(allidx)
+    raw = np.ascontiguousarray(allv).view(np.dtype('V20'))
+    _, first, inv = np.unique(raw[used], return_index=True, return_inverse=True)
+    order = np.argsort(first, kind='stable')
+    rank = np.empty_like(order); rank[order] = np.arange(len(order))
+    remap = np.full(nv0, -1, np.int64); remap[used] = rank[inv.ravel()]
+    allidx = remap[allidx].astype('<u4'); allv = allv[used][first[order]]
+    assert allidx.max() < len(allv)
+    say(f'HD vertices merged: {nv0} -> {len(allv)}')
+    blob = struct.pack('<II', len(allidx), len(allv)) + allidx.tobytes() + allv.tobytes()
+    # per-sector ambient cubes, in room order
+    secB = np.cumsum([0] + [r.nz * r.nx for r in B.rooms])
+    # rooms 76 and 77 lost columns at their east end (sectors are x-major: the first columns stay)
+    amb = TA['amb'] + b''.join(TB['amb'][secB[e] * 24:secB[e] * 24 + A.rooms[newidx[e]].nx * A.rooms[newidx[e]].nz * 24]
+                               for e in EX)
+    r77 = A.rooms[C.r77]
+    sample = TB['amb'][(secB[98] + 3 * r77.nz + 10) * 24:(secB[98] + 3 * r77.nz + 11) * 24]
+    amb += C.amb(sample)
+    amb += b''.join(ihd[r.index][3] for r in IB.rooms.values())
+    amb += b''.join(sample * (r.nx * r.nz) for r in TW.rooms.values())       # the town: the forecourt's sunny cube
+    nsec = sum(r.nz * r.nx for r in A.rooms)
+    assert len(amb) == nsec * 24
+    T = dict(TA)
+    T.update(nsec=nsec, amb=amb, rooms=new_rooms, ids=new_ids, blob=blob, cnt1c=sum(r['m'] for r in new_rooms))
+    # distance haze: the first 40-byte global record's rgb is the colour distant things fade to (its range is
+    # fixed in the engine). GYM's was a dark blue-grey (0.014, 0.020, 0.022), a black band over the parkland;
+    # 0.1 shows as ~80/255 on screen. A light grey-blue reads as an English summer haze.
+    r0 = bytearray(T['rec28'][:40])
+    struct.pack_into('<3f', r0, 24, *coast.FOG_RGB)
+    T['rec28'] = bytes(r0) + T['rec28'][40:]
+    # the sun the engine lights moving things with (direction toward the light?, colour)
+    T['glob'] = struct.unpack('<6i', struct.pack('<6f', *coast.SUN_DIR, *coast.SUN_RGB))
+    say('fog', coast.FOG_RGB, 'sun', coast.SUN_DIR, coast.SUN_RGB)
+    say(f'TRG: rooms {len(new_rooms)}, indices {len(allidx)}, vertices {len(allv)} ({len(extra)} new), '
+        f'sectors {nsec}')
+
+    # ---------------- write
+    # the coast's sound: details + sources in the level, clips appended to a copy of the original MAIN.SFX
+    coastsnd.apply(A, say)
+    sfx_orig = os.path.join(HERE, 'backup', 'MAIN.SFX')
+    if not os.path.exists(sfx_orig):
+        sfx_orig = os.path.join(GAME, '1', 'SFX', 'MAIN.SFX')
+    coastsnd.write_sfx(sfx_orig, os.path.join(OUT, 'MAIN.SFX'), say)
+    big = [(i, len(rm.verts)) for i, rm in enumerate(A.rooms) if len(rm.verts) > 4096]
+    assert not big, f'classic rooms over the engine limit of 4096 vertices: {big}'
+    # TR1's loader reads at most 4096 object textures (tomb1_orig 0x180090eb0: past that it skips the read without
+    # seeking, so the rest of the level is read from the wrong place) and 128 texture pages (0x180093640, less the
+    # pages it may add itself)
+    assert len(A.objtex) <= 4096, ('too many object textures', len(A.objtex))
+    assert len(A.tiles8) <= 120, ('too many texture pages', len(A.tiles8))
+    phd = write_tr1(A)
+    open(os.path.join(OUT, 'GYM.PHD'), 'wb').write(phd)
+    trg = write_trg(T)
+    # a bigger TRG loses its tail in the game (the last vertices: the sky dome's sea went black, 2026-12-10)
+    assert len(trg) < (64 << 20) - (1 << 20), f'GYM.TRG {len(trg)} bytes: over the 63 MiB budget'
+    say(f'GYM.TRG {len(trg)} bytes ({len(trg) / (1 << 20):.1f} MiB of 64)')
+    open(os.path.join(OUT, 'GYM.TRG'), 'wb').write(trg)
+    open(os.path.join(OUT, 'GYM.TEX'), 'wb').write(write_tex(tex_ids, tex_lay))
+    E.write(OUT)
+    assert len(tex_lay) == len(A.objtex)
+    say(f'PHD: rooms {len(A.rooms)}, tiles {len(A.tiles8)}, objtex {len(A.objtex)}, floordata {len(A.floordata)}, '
+        f'boxes {len(A.boxes)}, statics {len(A.staticmeshes)}, size {len(phd)}')
+    say('HD textures copied:', len(os.listdir(os.path.join(OUT, 'TEX'))), 'map', hd_map)
+    # sanity: read back
+    R = read_level(os.path.join(OUT, 'GYM.PHD'))
+    assert len(R.rooms) == len(A.rooms)
+    read_trg(os.path.join(OUT, 'GYM.TRG'))
+    open(os.path.join(OUT, 'build.log'), 'w').write('\n'.join(log))
+
+
+def clip_poly(poly, axis, op, val, room):
+    """Sutherland-Hodgman clip of [(vertex, wx, wy, wz)] keeping axis op val; interpolates the vertex record."""
+    ai = {'x': 1, 'y': 2, 'z': 3}[axis]
+    inside = (lambda q: q[ai] <= val) if op == '<=' else (lambda q: q[ai] >= val)
+    out = []
+    for k in range(len(poly)):
+        a, b = poly[k], poly[(k + 1) % len(poly)]
+        ia, ib = inside(a), inside(b)
+        if ia:
+            out.append(a)
+        if ia != ib:
+            t = (val - a[ai]) / (b[ai] - a[ai])
+            out.append(lerp_v(a, b, t, room))
+    return out
+
+
+def lerp_v(a, b, t, room):
+    va, vb = a[0], b[0]
+    v = np.zeros((), VDT)
+    for f in ('p', 'n', 'l', 'c'):
+        v[f] = np.round(va[f].astype(float) * (1 - t) + vb[f].astype(float) * t).astype(v[f].dtype)
+    v['n'][3] = va['n'][3]
+    wx = a[1] + (b[1] - a[1]) * t; wy = a[2] + (b[2] - a[2]) * t; wz = a[3] + (b[3] - a[3]) * t
+    v['p'][0] = int(round(wx - room.x)); v['p'][1] = int(round(wy)); v['p'][2] = int(round(wz - room.z))
+    return (v, wx, wy, wz)
+
+
+if __name__ == '__main__':
+    main()

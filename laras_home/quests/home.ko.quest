@@ -1,0 +1,388 @@
+; 라라의 집: 산길을 지키는 윈스턴 (home.quest의 한국어 번역). 대사, 안내 문구, 메모만 바뀌고 동작은 home.quest를 따릅니다.
+; trr.ini [quests] language = ko 일 때 읽힙니다.
+
+[strings]
+font = Malgun Gothic
+lara = 라라
+
+[npc winston]
+name = 윈스턴
+
+; ----------------------------------------------------------------------------------------------- 옷차림이 안 됐을 때
+
+[talk gate_dress]
+say = winston: 아, 크로프트 아가씨. 그런 차림으로 어딜 가시려는 겁니까?
+say = lara: 산에 좀 올라가려고. 그냥 산책이야, 윈스턴.
+say = winston: 그냥 산책이라. 페루에서도 꼭 그렇게 말씀하셨지요, 아가씨.
+say = winston: "그냥 산책이야. 무덤까지 갔다 올게." 그러셨지요. 그리고 그 불쌍한 안내인은 문 열어 드린다고 앞장섰고요.
+say = lara: 늑대들. 그래, 기억나.
+say = winston: 기억나십니까? 저는 병원비가 기억납니다.
+say = winston: 신문에서는 갈기갈기 찢겼다고 했지요. 아닙니다. 물렸습니다. 아주 많이요.
+say = winston: 견인 치료 14주. 새 이 두 개. 그리고 15분 단위로 돈을 받는 리마의 물리치료사, 구스타보.
+say = winston: 그 사람이 전화를 합니다, 아가씨. 매주 일요일마다. 수신자 부담으로요.
+say = lara: 돈은 줬잖아, 윈스턴.
+say = winston: 제가 드렸지요! 살림 비용에서요! 아침 응접실에 새로 달 커튼값이 페루로 갔습니다, 아가씨. 봉투에 담겨서요.
+say = winston: 왜 아가씨 취미 때문에 남들이 늑대한테 물려야 합니까? 남미에 아가씨 전화를 아직 받아 주는 안내인이 남아 있기는 합니까?
+say = lara: 취미 아니야.
+say = winston: 그런데 이번에는 이 추위에, 운동복 차림으로 절벽 길을 오르시겠다고요. 외투도 없이. 밧줄도 없이. 샌드위치 하나 없이.
+say = winston: 돌아가신 아버님께서 보셨으면 기겁하셨을 겁니다. 크로프트 경께서는 잔디밭 하나 건너실 때도 모자와 술병을 꼭 챙기셨습니다.
+say = lara: 이제 다 끝났어?
+say = winston: 거의요. 제발 제대로 된 옷으로 갈아입으십시오. 탐험 장비는 서재 옆 옷방에 있습니다.
+say = winston: 아가씨가 잠가 두신 그 방이요. 늘 그러셨듯이.
+do = note 탐험 장비로 갈아입기 (서재 옆 옷방)
+
+[talk gate_dress_again]
+say = winston: 아직도 운동복 차림이시군요. 대답은 여전히 '안 됩니다'입니다, 아가씨. 구스타보가 안부 전해 달랍니다.
+
+; ----------------------------------------------------------------------------------------------- 총이 없을 때
+
+[talk gate_guns]
+say = winston: 훨씬 낫군요. 드디어 제대로 된 장화를 신으셨네요. 그런데 설마 맨손으로 올라가시려는 건 아니겠지요?
+say = winston: 저 산에는 늑대가 있습니다, 아가씨. 아가씨와 늑대 사이가 어떤지는 다들 알지요.
+say = lara: 내 권총... 오늘 아침에 해변에 두고 왔네.
+say = winston: 해변에. 장전된 권총 두 자루를. 모래 위에. 목사님이 개를 산책시키시는 바로 그곳에.
+say = winston: 가져오십시오, 부탁드립니다. 저는 여기서 기다리겠습니다. 언제나처럼.
+do = note 권총 찾기 (절벽 아래 해변)
+
+[talk gate_guns_again]
+say = winston: 권총이 없으면 산도 없습니다. 분명 두신 자리에 그대로 있을 겁니다. 아마 목사님 개 밑에 깔려 있겠지요.
+
+; ----------------------------------------------------------------------------------------------- 준비가 끝났을 때
+
+[talk gate_pass]
+say = winston: 옷도 갖추셨고, 무기도 챙기셨군요. 이제 말릴 방법이 없겠습니다.
+say = winston: 아가씨는 늘 이런 식이십니다. 일부터 엄청나게 벌여 놓고, 생각은 나중에 하시지요. 하시기나 한다면요.
+say = winston: 멀쩡한 뒷산을 동굴로 개조하질 않나. "훈련장"이라나요. 밧줄, 함정, 가시, 제가 먼지도 못 털게 하시는 바위까지...
+say = winston: 그러다 어느 날 아침 식사 자리에 내려오셔서는, 만리장성이 "꽤 멋지더라"고 하시더니.
+say = winston: 정신을 차려 보니 뒷산에 돌덩이가 400톤이나 쌓여 있고, 구청에서는 매주 저한테 편지를 보냅니다.
+say = lara: 꽤 잘 만든 복제품이잖아.
+say = winston: 이미 있는 걸 아주 잘 베낀 복제품이지요, 아가씨. 중국에요. 원래 있어야 할 곳에.
+say = winston: 돌아가신 크로프트 경을 뵐 낯이 없습니다. 정말로 없습니다.
+say = lara: 기다리지 마, 윈스턴.
+say = winston: 기다린 적 없습니다, 아가씨. 올라가실 때 낭떠러지 조심하십시오. 그리고 제발 아무도 다치게 하지 마십시오.
+do = note 산길이 열렸다
+
+; ----------------------------------------------------------------------------------------------- 윈스턴 곁에서 행동 / E
+
+[talk winston_before]
+say = winston: 제대로 된 옷과 권총부터 챙기십시오, 아가씨. 산 이야기는 그다음입니다.
+
+[talk winston_after]
+say = winston: 더 필요하신 건 없으십니까, 아가씨? 차가 마냥 따뜻하지는 않습니다.
+
+; ----------------------------------------------------------------------------------------------- 옷방
+
+[talk wardrobe_locked]
+prompt = 문 열기
+say = lara: 잠겼네. 당연하지. 내가 잠갔으니까.
+say = lara: 열쇠가... 아침엔 분명 있었는데. 수영하다가 잃어버렸나 봐.
+say = lara: 수영장 바닥에 있겠지.
+do = note 옷방 열쇠 찾기 (수영장 바닥)
+
+[talk wardrobe_locked_again]
+prompt = 문 열기
+say = lara: 아직 잠겨 있어. 열쇠는 분명 수영장 바닥 어딘가에 있을 거야.
+
+[talk wardrobe_open]
+prompt = 열쇠로 열기
+say = lara: "제대로 된 옷"이라 이거지.
+
+[talk wardrobe_dressed]
+prompt = 문 열기
+say = lara: 필요한 건 다 챙겼어. 윈스턴은 다른 잔소릿거리를 찾아야겠네.
+
+; ----------------------------------------------------------------------------------------------- 전망대
+
+[talk lookout]
+say = lara: "돌덩이 400톤", "구청 편지", 잘도 그러시지.
+say = lara: 그래도 봐. 누가 뭐라든, 멋지기만 하네.
+say = lara: 언제 한번 날 잡아서 헬기 타고 놀러 가야겠어. 저게 어디서 끝나는지 보러.
+
+; ----------------------------------------------------------------------------------------------- 찾았을 때
+
+[talk dressed_line]
+say = lara: 훨씬 낫네. 이제 권총. 해변에 두고 온 것 같은데.
+
+[talk dressed_line_armed]
+say = lara: 훨씬 낫네. 자, 윈스턴이 이번엔 무슨 트집을 잡나 볼까.
+
+[talk found_key]
+say = lara: 여기 있었구나. 이제... 옷방으로.
+
+[talk found_pistols]
+say = lara: 여기 있네. 총열에 또 모래가 들어갔겠지.
+
+[talk found_pistols_dressed]
+say = lara: 여기 있네. 총열에 또 모래가 들어갔겠지. 좋아, 윈스턴. 이제 핑계는 없어.
+
+; --------------------------------------------------------------------------------------------------------------- 시가지
+
+[npc porter]
+name = 문지기
+
+[npc constable]
+name = 순경
+
+[npc punk]
+name = 동네 청년
+
+[npc guard]
+name = 은행 경비원
+
+[npc businesswoman]
+name = 사업가
+
+[npc stranger]
+name = 낯선 사람
+
+[npc colonel]
+name = 퇴역 군인
+
+[npc grocer]
+name = 채소 장수
+
+[npc salesman]
+name = 노점상
+
+[npc fishmonger]
+name = 생선 장수
+
+[npc monk]
+name = 수도승
+
+[npc brother]
+name = 젊은 수도승
+
+[npc tourist]
+name = 관광객
+
+[npc clerk]
+name = 시청 직원
+
+[npc mayor]
+name = 시장
+
+[npc mountaineer]
+name = 등산가
+
+[npc traveller]
+name = 여행자
+
+[npc drifter]
+name = 떠돌이
+
+[npc swat]
+name = 무장 경관
+
+[npc sergeant]
+name = 경사
+
+[npc dealer]
+name = 골동품상
+
+[npc loafer]
+name = 한량
+
+[npc cabby]
+name = 택시 기사
+
+[talk porter]
+say = porter: 안녕하십니까, 크로프트 아가씨. 뒷문이 또 열려 있네요.
+say = porter: 조심히 다니십시오. 시청 시계는 5분 빠릅니다. 원래 늘 그랬어요.
+
+[talk constable]
+say = constable: 안녕하세요, 아가씨. 조용한 날이네요. 반바지 차림의 여자가 시청 건물을 기어오른다는 신고가 들어왔습니다만.
+say = constable: 설마... 아니죠. 아닐 겁니다. 가 보세요.
+
+[talk punk]
+say = punk: 저 위에 좋은 집 있으시던데. 담도 크고, 문도 크고. 좀 나눠 쓸 생각은 없어요?
+say = lara: 별로.
+
+[talk guard]
+say = guard: 은행 문 닫았습니다, 손님. 지난번에 어떤 아가씨가 금고 문이 얼마나 두껍냐고 물어본 뒤로 쭉요.
+
+[talk businesswoman]
+say = businesswoman: 크로프트 씨. 올해만 댁 저택을 사겠다고 세 번이나 제안했어요. 전부 거절하셨죠.
+say = lara: 네 번이야. 헬기장 딸린 거 하나 빠뜨렸네.
+say = businesswoman: 거절당한 건 절대 잊지 않아요, 크로프트 씨.
+
+[talk stranger]
+say = stranger: 저 기념탑 너무 오래 쳐다보지 마쇼, 아가씨. 저것도 쳐다보거든.
+say = lara: 명심할게.
+
+[talk colonel]
+say = colonel: 아가씨 아버님을 알았지요. 사격 솜씨는 형편없었지만, 같이 있으면 그렇게 즐거운 분이 없었소.
+say = colonel: 반면에 아가씨는 매주 일요일 아침마다 소리로 듣고 있소. 여섯 시 반. 한 번도 빠짐없이.
+
+[talk grocer]
+say = grocer: 사과? 배? 댁 집사 양반이 목요일마다 제 가게 절반을 사 가는 거 아세요?
+say = grocer: 아가씨는 하나도 안 드신대요. 비스킷이랑 아드레날린만 드시고 사신다고.
+
+[talk salesman]
+say = salesman: 진짜 골동품이요! 고대 유물이요! 무덤에서 갓 나온 물건이요!
+say = lara: 그건 브라이턴에서 만든 거잖아.
+say = salesman: ...좀 작게 말해요, 아가씨.
+
+[talk fishmonger]
+say = fishmonger: 오늘 아침에 들어온 거요! 음. 대충 오늘 아침쯤.
+
+[talk monk]
+say = monk: 저희는 고향에서 아주 멀리 왔습니다. 이 마을 시계탑 종소리는 음이 살짝 낮지요. 마음이 아주 편안해집니다.
+
+[talk brother]
+say = brother: 형제는 비둘기를 셉니다. 저는 비둘기에게 모이를 주는 사람들을 셉니다. 둘 다 아주 바쁘지요.
+
+[talk tourist]
+say = tourist: 실례합니다, 아가씨. 언덕 위 성은 어느 쪽으로 가야 하오?
+say = lara: 그건 성이 아니야. 우리 집이지.
+say = tourist: 세상에. 저기서 사람이 산단 말이오?
+
+[talk clerk]
+say = clerk: 시의회는 화요일에 모입니다. 화요일에 싸우지요. 그리고 화요일에 아무것도 결정하지 않습니다.
+
+[talk mayor]
+say = mayor: 크로프트 아가씨! 마침 잘 오셨습니다. 그런데 저 언덕 위 성벽 말인데요, 건축 허가가...
+say = lara: 오늘은 안 돼요, 시장님.
+
+[talk mountaineer]
+say = mountaineer: 산길로 올라가시게요? 따뜻하게 입으세요. 그리고 샌드위치도 챙기시고요.
+
+[talk traveller]
+say = traveller: 그냥 지나가는 길입니다. 배를 잃어버렸어요. 얘기하자면 길어요.
+
+[talk drifter]
+say = drifter: 당신 알아. 땅에 난 구멍 속에 들어가는 걸로 먹고사는 사람이지.
+say = lara: 뭐, 비슷해.
+
+[talk swat]
+say = swat: 일상 순찰입니다, 손님. 볼 거 없습니다. 계속 가십시오.
+
+[talk sergeant]
+say = sergeant: 크로프트 아가씨. 이번 달에만 댁에서 총소리가 난다는 신고가 열일곱 건입니다.
+say = lara: 사격 연습이야.
+say = sergeant: 그럼 열여덟 건이군요.
+
+[talk dealer]
+say = dealer: 크로프트 양. 혹시... 특이한 물건을 찾으시면 제 가게가 바로 모퉁이에 있습니다. 비밀은 확실히 지켜 드리지요.
+say = lara: 그게 걱정이라는 거야.
+
+[talk loafer]
+say = loafer: 딱 좋은 날이네.
+say = lara: 뭐 하기에?
+say = loafer: 몰라. 아무것도 안 하기에, 아마.
+
+[talk cabby]
+say = cabby: 택시 타실래요, 아가씨? 아니요? 뭐, 제가 어디 있을지는 아시죠. 바로 여기. 하루 종일.
+
+[npc blackcoat]
+name = 검은 옷의 사내
+
+[npc docker]
+name = 항만 노동자
+
+[npc exterminator]
+name = 해충 구제업자
+
+[npc watchman]
+name = 야경꾼
+
+[npc furtrader]
+name = 모피 상인
+
+[npc butler]
+name = 늙은 집사
+
+[npc hunter]
+name = 사냥꾼
+
+[npc mechanic]
+name = 정비공
+
+[npc dockhand]
+name = 부두 일꾼
+
+[npc woodcutter]
+name = 나무꾼
+
+[npc plumber]
+name = 배관공
+
+[npc deckhand]
+name = 갑판원
+
+[npc musician]
+name = 거리 악사
+
+[npc masked]
+name = 가면 쓴 사람
+
+[npc pilgrim]
+name = 잠든 순례자
+
+[npc explorer]
+name = 극지 탐험가
+
+[npc welder]
+name = 용접공
+
+[talk blackcoat]
+say = blackcoat: 날씨 좋네요. 누굴 미행하는 거 아닙니다. 그냥 이 모퉁이가 좋아서요.
+
+[talk docker]
+say = docker: 예전엔 석유 시추선에서 일했죠. 바다에서 몇 달씩. 지금은 휴가예요.
+say = docker: 별로 즐겁진 않네요.
+
+[talk exterminator]
+say = exterminator: 쥐, 말벌, 두더지. 가끔은 큰 거미도요. 마을 밑에 뭐가 사는지 알면 놀라실걸요.
+say = lara: 전혀 안 놀랄걸.
+
+[talk watchman]
+say = watchman: 전 밤 근무예요. 낮에 나와 있는 건 잠이 안 와서고요. 밤 근무를 하니까.
+
+[talk furtrader]
+say = furtrader: 좋은 외투 있어요! 호랑이 등처럼 따뜻하죠. 호랑이 건 아니고요. 아마도.
+
+[talk butler]
+say = butler: 은퇴했습니다, 아가씨. 사십 년을 모셨지요. 아직도 습관처럼 냉동고를 잠급니다.
+say = lara: 현명하시네.
+
+[talk hunter]
+say = hunter: 산에서 내려왔소. 올해는 설인이 너무 많아서.
+say = lara: 그런 건 없어.
+say = hunter: 놈들이 바라는 게 바로 그 생각이오.
+
+[talk mechanic]
+say = mechanic: 크로프트 아가씨, 사륜 바이크 정비 받으실 때 됐어요. 지프도요. 그리고... 저거 모터보트예요?
+
+[talk dockhand]
+say = dockhand: 오늘은 들어온 배가 없어요. 어제도 없었고. 솔직히 여긴 항구가 없어요.
+
+[talk woodcutter]
+say = woodcutter: 장 보러 왔는데 하나도 못 팔았소. 이 근처 나무는 전부 아가씨 땅에 있더군.
+
+[talk plumber]
+say = plumber: 크로프트 아가씨, 집사 양반이 또 수영장 때문에 전화했어요. 누가 자꾸 발코니에서 뛰어든다고요.
+
+[talk deckhand]
+say = deckhand: 제 동료가 그러는데, 어떤 여자가 우리 배 밑으로 헤엄쳐 가는 걸 봤대요. 밑으로요. 숨도 안 쉬고.
+
+[talk musician]
+say = musician: 신청곡 있어요? 아는 곡은 하나뿐이에요. 좋은 곡이죠.
+
+[talk masked]
+say = masked: 가면무도회 가는 길이 여기 맞나요?
+say = lara: 그건 지난달이었어.
+say = masked: ...아. 그래서들 그렇게 쳐다봤군요.
+
+[talk pilgrim]
+say = pilgrim: 쿨... 차가... 너무 진해... 쿨...
+say = lara: 잘 자.
+
+[talk explorer]
+say = explorer: 남극에서 막 돌아왔어요. 여긴 원래 이렇게 따뜻해요?
+say = lara: 14도야.
+say = explorer: 열대네요.
+
+[talk welder]
+say = welder: 광장 난간 고치는 중이에요. 누가 자꾸 뛰어넘어 다녀서.
+say = lara: 흠.
