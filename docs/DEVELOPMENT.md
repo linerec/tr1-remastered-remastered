@@ -30,6 +30,14 @@ World panels (G, W). The owner has played most of it in Caves on a 4070 Super an
 surface in view froze and smeared the picture (reported on Nexus from City of Vilcabamba); the fix is also on
 `trr-dev`.
 
+**On `trr-dev` after 2.5.1-beta, not released yet** (2026-12-11, `release/CHANGELOG.txt` "Next version"): the chest
+**Flashlight** replaces the Flare (`src/flare.cpp`, still `flare_mod` and `[flare]`; on by default, F), the
+shaders compile in the background behind a warm-up overlay, **NPCs, dialogue and quests** from `.quest` files
+(`docs/QUESTS.md`; tried in game with the Lara's Home extension's quest at its mountain gate), Lara's Home ends into
+Caves (`home_exit_patch` in `proxy.cpp`) and the **room bounds guard** (`room_bounds_guard`, bug B0004: two rooms
+seeing each other through openings ran GetRoomBounds over the camera's matrix). A new game reaches Caves with all of
+it on. Note for test scripts: on 2026-12-11 the start screen came 58 s after launch, so wait longer than 30 s.
+
 ## 2. Branches and rules
 
 - `trr-dev` is the active branch and the source of truth. Since 2026-12-09 `main` follows it (the owner's call: a
@@ -85,6 +93,10 @@ powershell -ExecutionPolicy Bypass -File package.ps1        # dist\TRR-<ver>.zip
   the minimap's turned picture; tested by `test/map_test.cpp`) and `map.cpp` (the game side of the map and minimap:
   level tracking, trr_map files, overlay windows, input hooks). The control / draw phase hooks that stop the game are
   in `wheel.cpp` (`pause_hooks_install`, shared by the wheel and the map).
+- Quests: `quest_script.cpp` (parsing, languages, conditions, which talk plays; no game access, tested by
+  `test/quest_test.cpp`), `quest.cpp` (NPCs, zones, barriers, talks, the dialogue camera through `camera.cpp`'s
+  LookAt hook), `quest_ui.cpp` (the GDI+ dialogue box), `lara_hd.cpp` (outfit switch, gun hands for Lara's Home).
+  The format for level authors is `docs/QUESTS.md`, which `package.ps1` puts in the zip.
 - Settings: `trr.ini` (documented inline, one section per mod). A 1.x `trmod.ini` is read when there is no `trr.ini`.
 - Hooks are guarded: a missing or mismatching prologue turns that rule or mod off and says so in `trr.log`;
   `fair.cpp` additionally wraps each hook body in SEH and switches itself off on a fault.
