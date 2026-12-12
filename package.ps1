@@ -1,8 +1,8 @@
 # Makes the TRR release zip in dist\ from build\tomb1.dll and release\. Run build.ps1 -Test first, or pass -Build.
 # Nothing in the game folder is touched. The zip holds no scripts or installers: the DLL, the settings file, a
 # README with the (three) manual install steps, the changelog and the quest authoring guide.
-# -LarasHome <folder>: also the extended Lara's Home, from that level project's build\ and quests\ (the trr_home
-# builder, not in this repository), under LarasHome\1\ in the game folder's own layout: DATA\GYM.* (.CLB = the climbable walls), SFX\MAIN.SFX,
+# -LarasHome <folder>: also the extended Lara's Home, from its builder's build\ and quests\ (laras_home\ in this
+# repository: run its build_home.py first), under LarasHome\1\ in the game folder's own layout: DATA\GYM.* (.CLB = the climbable walls), SFX\MAIN.SFX,
 # TEX\<id>.DDS, ITEM\<name>.TRM, trr_quests\*.quest.
 param([switch]$Build,
       [string]$LarasHome = '')
@@ -56,7 +56,7 @@ if ($LarasHome) {
         if (-not (Test-Path "$hb\$f")) { throw "Lara's Home: $hb\$f is missing" }
         Copy-Item "$hb\$f" "$dst\DATA\$f"
     }
-    # The game drops the tail of a level picture file past 64 MiB (trr_home build_home asserts it too).
+    # The game drops the tail of a level picture file past 64 MiB (laras_home\build_home.py asserts it too).
     if ((Get-Item "$dst\DATA\GYM.TRG").Length -ge 64MB) { throw "Lara's Home: GYM.TRG is 64 MiB or more" }
     Copy-Item "$hb\MAIN.SFX" "$dst\SFX\MAIN.SFX"
     Copy-Item "$hb\TEX\*.DDS" "$dst\TEX\"

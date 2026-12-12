@@ -20,7 +20,7 @@ import numpy as np
 import mountain
 from mountain import S, FLOOR
 
-GAME = r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered'
+GAME = os.environ.get('TR123_GAME') or r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered'   # the game folder (build.ps1 reads TR123_GAME too)
 TEXSRC = {k: os.path.join(GAME, '2', 'TEX', f'{i}.DDS') for k, i in
           (('gw_body', 117), ('gw_band', 113), ('gw_walk', 130), ('gw_slit', 132))}
 ROOMS = ('MS', 'CWS')

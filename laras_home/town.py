@@ -20,7 +20,7 @@ import interior
 from interior import Room, Builder, S, VDT
 from country import SUN, SUN_RGB, AMB_RGB
 
-GAME = r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered'
+GAME = os.environ.get('TR123_GAME') or r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered'   # the game folder (build.ps1 reads TR123_GAME too)
 GY = 2560                   # street level
 TOP = -7168                 # the town rooms' classic ceiling (open sky above; the clock tower's tip stays below it)
 WALL_X = 27 * S             # the estate wall's town face

@@ -13,7 +13,7 @@ import country
 from country import S, VDT, Y
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GAME = r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered'
+GAME = os.environ.get('TR123_GAME') or r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered'   # the game folder (build.ps1 reads TR123_GAME too)
 
 # textures the coast needs that GYM lacks: key -> source file (DDS copied as is, PNG converted)
 TEXSRC = {

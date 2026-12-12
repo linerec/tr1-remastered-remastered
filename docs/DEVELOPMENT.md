@@ -98,6 +98,7 @@ distance, other screen sizes. Past 128 blocks would need a far-field of our own 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1 -Test    # DLL + 11 offline tests + harness (needs the game)
 powershell -ExecutionPolicy Bypass -File package.ps1        # dist\TRR-<ver>.zip, dist\SHA256SUMS.txt
+powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome laras_home   # with the extended Lara's Home
 ```
 
 - Needs Visual Studio 2022 or its Build Tools (C++ workload). `build.ps1` finds MSVC and the game (Steam registry,
@@ -148,6 +149,12 @@ powershell -ExecutionPolicy Bypass -File package.ps1        # dist\TRR-<ver>.zip
 - Settings: `trr.ini` (documented inline, one section per mod). A 1.x `trmod.ini` is read when there is no `trr.ini`.
 - Hooks are guarded: a missing or mismatching prologue turns that rule or mod off and says so in `trr.log`;
   `fair.cpp` additionally wraps each hook body in SEH and switches itself off on a fault.
+- `laras_home/`: the extended Lara's Home's level builder (Python; `laras_home/README.md`). It writes the
+  level files from the player's own game data, so none are tracked (`build/`, `out/`, `backup/` ignored). It was
+  the local repository `trr_home` until 2026-12-12 (merged with its history; old hashes in `Was-Trr-Home`
+  lines: 28be12c = 2634266, a7a6b44 = f385c88, d96f0c2 = b20434d, 0b18605 = 181f777, c812f0f = 03e0b56).
+  The DLL and the level meet in the quest files, `<LEVEL>.CLB` (climb.cpp), Atmos (rock.cpp) and
+  home_exit_patch (proxy.cpp).
 
 ## 5. What is known about the game binary
 

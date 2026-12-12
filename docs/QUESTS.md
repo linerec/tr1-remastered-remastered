@@ -5,7 +5,7 @@ and what a talk changes. NPCs talk to Lara in a dialogue box over a letterboxed 
 block paths until a condition holds, and flags tie everything together. You need no code and no rebuild. Drop
 `.quest` files into `trr_quests\` next to `tomb1.dll`. The game reads them again within two seconds of a change.
 
-The first content is Lara's Home (the trr_home level mod). Winston stands at the foot of the mountain track and will not
+The first content is Lara's Home (the extended level built by `laras_home/`). Winston stands at the foot of the mountain track and will not
 let Lara up until she is dressed for it and carries her pistols.
 
 ## Files

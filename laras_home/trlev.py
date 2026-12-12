@@ -4,6 +4,7 @@ as shipped in Tomb Raider I-III Remastered.
 Every section is kept: arrays we do not edit stay as raw bytes, so write_tr1() of an unmodified TR1 level gives the
 same file back byte for byte (checked by selftest()).
 """
+import os
 import struct
 
 TR1, TR2, TR3 = 1, 2, 3
@@ -285,7 +286,7 @@ def write_tex(ids, layers):
         struct.pack('<%dH' % len(layers), *layers)
 
 
-GAME = r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered'
+GAME = os.environ.get('TR123_GAME') or r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered'   # the game folder (build.ps1 reads TR123_GAME too)
 
 
 def selftest():
