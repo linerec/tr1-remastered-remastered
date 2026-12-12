@@ -414,6 +414,21 @@ const FogKey kFogKeys[] = {
     {L"water_reflect", &Fog::reflect, 0, 2}, {L"fog_gunfire", &Fog::gunfire, 0, 30},
 };
 
+// How far the view reaches (Graphics panel, DISTANCE; [rock] view_dist / fog_dist, blocks of 1024 units).
+// Render distance: the engine's own cut (its far z, tomb1.dll 0x2CB8DC, set to 64 blocks by its window set-up at 0x75980
+// and tested by the rooms' portals 0xE0A0, the objects' boxes 0x64840 and the sprites): rooms and things further off
+// are not drawn at all. Its view math is 32-bit, z in 1/16384 units, so 128 blocks (2^31) is as far as it can go.
+// Fog distance: how far the air lets you see, about two thirds gone at that distance (Auto: as made for each level,
+// the game's own exp(-(d / 15000)^2) where the level says nothing). The shaders' fog and the sky haze both follow it;
+// where the sky haze is (Lara's Home) the air fades by distance alone (exp(-d / F), as real air does) and the last part
+// before the render distance fades into the sky behind, so the world never ends in a hard edge.
+struct Far {
+    float view = 128.0f;   // render distance, blocks (16..128)
+    float fog = 0.0f;      // fog distance, blocks; 0 Auto
+};
+Far g_far;
+constexpr float kFarMinBlocks = 16.0f, kFarMaxBlocks = 128.0f;
+
 // Each level's own air (the values above scale it: 1 = as made for that level). The fog's colour is the colour of the
 // air where it is lit; haze, mist and wisps as for Caves at 1; specks: what floats in the air; shafts: how much the
 // main light shows as beams, and their colour; breath: Lara's breath shows (cold).
@@ -430,11 +445,15 @@ struct Atmos {
     // the sea's surface (world y; the sky haze: faces below it are seen through the sea, which takes the sky's own
     // picture as it goes, kPostFix); 0 none
     float sea_y = 0.0f;
+    // how far the air lets you see (blocks: about two thirds gone there), when the Fog distance setting is Auto; 0 the
+    // game's own fog (exp(-(d / 15000)^2))
+    float fog_far = 0.0f;
 };
 const Atmos kAtmos[] = {
     // 0 Lara's Home: still indoor air, a little dust in the light from the windows; the sea of the coast (trr_home
-    // coastland.py SLY) at 5120
-    {{0.78f, 0.76f, 0.72f}, 0.25f, 0.0f, 0.0f, 1.0f, SP_DUST, 0.5f, 1.0f, {1.00f, 0.93f, 0.80f}, false, 0.0f, 5120.0f},
+    // coastland.py SLY) at 5120; outdoors the hills, the country and the coast seen far off through a light haze
+    {{0.78f, 0.76f, 0.72f}, 0.25f, 0.0f, 0.0f, 1.0f, SP_DUST, 0.5f, 1.0f, {1.00f, 0.93f, 0.80f}, false, 0.0f, 5120.0f,
+     160.0f},
     // 1 Caves: the cold
     {{0.52f, 0.66f, 0.88f}, 1.0f, 1.0f, 1.0f, 1.0f, SP_ICE, 1.0f, 0.8f, {0.86f, 0.93f, 1.00f}, true, 0.0f},
     // 2 City of Vilcabamba: cool mountain air, a light mist over the ponds
@@ -1424,10 +1443,13 @@ void main() {
 // the pinholes: where the game's faces do not quite meet (a long edge beside two short ones), single pixels look
 // through the crack at something far behind, a dark dot the grading then turns black. A pixel much farther than most
 // of the pixels around it takes their colour.
-// The sky haze first (uHaze.x 1: the sky was drawn again behind everything this frame, sky_capture): the game fades
-// what is far toward one flat colour (exp(-(d / 15000)^2) of the surface left), so where the world ends against the
-// sky dome its last faces showed as a pale band with a hard edge. Here the colour the game faded toward gives way to
-// the sky behind the pixel by the same amount: the far world goes into the picture of the sky, not onto a band.
+// The sky haze first (uHaze.x 1: the sky was drawn again behind everything this frame, sky_capture): the shaders fade
+// what is far toward one flat colour (rk_far_t of the surface left), so where the world ends against the sky dome its
+// last faces showed as a pale band with a hard edge. Here the colour they faded toward gives way, by the same amount,
+// to two colours: what the air took (1 - exp(-d / F)) becomes the sky's broad colour that way, the horizon's haze (a
+// far hill goes pale and blue but stays a solid hill, as through real air: aerial perspective); what the edge of the
+// drawn world took (the last stretch before the render distance) becomes the sky's own picture behind, so the world
+// ends in the painted distance, not on a band.
 const char* const kPostFix = R"GLSL(
 #version 400 core
 uniform sampler2D uCol;
@@ -1435,7 +1457,8 @@ uniform sampler2D uDep;
 uniform sampler2D uSky;   // the sky behind everything (sRGB texture: reads linear)
 uniform mat4 uIP;
 uniform vec4 uRes;     // xy one pixel (uv)
-uniform vec4 uHaze;    // x 1 on, y the game's fog distance, z the blur's mip level, w the sea's surface (world y; 0 none)
+uniform vec4 uHaze;    // x 1 on, y the fog distance, z the sky picture's mip level, w the sea's surface (world y; 0 none)
+uniform vec4 uHazeE;   // xy where the drawn world's edge fades out, z the fog's falloff power, w the air colour's mip level
 uniform vec4 uHazeC;   // rgb the game's fog colour (linear)
 uniform vec4 uHazeV[4];   // the game's view (rows: xyz the axes, w the eye's place)
 in vec2 vUV;
@@ -1451,21 +1474,23 @@ void main() {
     vec3 c0 = textureLod(uCol, vUV, 0.0).rgb;
     float d0 = textureLod(uDep, vUV, 0.0).r;
     if (d0 <= 1e-5) { fragColor = vec4(c0, rk_l(c0)); return; }
-    // (depth 1: the sky itself, nothing in front of it. Where the world is only partly gone the sky is taken blurred,
-    // its broad colour, or a pillar against the clouds showed them through itself; the far edge takes it sharp, the
-    // picture of the sea going on where the faces end. Under the sea's surface it is taken sharp all the way: the
-    // blur brought the bright sky over the horizon down onto the water, a pale sheen under the sun.)
+    // (depth 1: the sky itself, nothing in front of it. The air's colour is the sky taken blurred, its broad colour,
+    // or a pillar against the clouds showed them through itself; the far edge takes it sharp, the picture of the sea
+    // going on where the faces end. Under the sea's surface both are taken sharp: the blur brought the bright sky over
+    // the horizon down onto the water, a pale sheen under the sun.)
     if (uHaze.x > 0.5 && d0 < 0.9999999) {
         vec4 v = uIP * vec4(vUV * 2.0 - 1.0, d0 * 2.0 - 1.0, 1.0);
         v.xyz /= v.w;
-        float k = length(v.xyz) / uHaze.y;
-        float gone = 1.0 - exp(-k * k);
-        if (gone > 0.002) {
-            float g2 = gone * gone, g6 = g2 * g2 * g2;
+        float d = length(v.xyz);
+        float a = exp(-pow(d / uHaze.y, uHazeE.z));
+        float e = uHazeE.y > uHazeE.x ? 1.0 - smoothstep(uHazeE.x, uHazeE.y, d) : 1.0;
+        float ga = 1.0 - a, ge = a * (1.0 - e);
+        if (ga + ge > 0.002) {
             float wy = uHazeV[1].w + v.x * uHazeV[0].y + v.y * uHazeV[1].y + v.z * uHazeV[2].y;
             float sea = uHaze.w != 0.0 ? smoothstep(uHaze.w - 48.0, uHaze.w + 48.0, wy) : 0.0;
-            vec3 sky = textureLod(uSky, vUV, uHaze.z * (1.0 - g6) * (1.0 - sea)).rgb;
-            c0 = rk_enc(max(rk_dec(c0) + gone * (sky - uHazeC.rgb), vec3(0.0)));
+            vec3 air = textureLod(uSky, vUV, uHazeE.w * (1.0 - sea)).rgb;
+            vec3 sky = ge > 0.002 ? textureLod(uSky, vUV, uHaze.z * (1.0 - sea)).rgb : air;
+            c0 = rk_enc(max(rk_dec(c0) + ga * (air - uHazeC.rgb) + ge * (sky - uHazeC.rgb), vec3(0.0)));
         }
     }
     // A pixel can only have >= 5 of 8 neighbours closer than z0 - gap if at least 1 of its 4 cardinal neighbours has
@@ -1891,6 +1916,27 @@ vec3 rk_water_add(vec3 wp, vec3 pos, vec3 n, float lev) {
 }
 )GLSL";
 
+// The fog every vertex takes (vFog: how much of the surface is left), in place of the game's exp(-(d / 15000)^2):
+// x the fog distance (units), y and z where the edge of the drawn world fades out (units), w the falloff's power
+// (2 the game's, 1 air). Unset (0): the game's own.
+const char* const kFarFog = R"GLSL(
+uniform vec4 uRkFar;
+float rk_far_t(vec3 q) {
+    float d = length(q);
+    float f = uRkFar.x > 0.0 ? uRkFar.x : 15000.0;
+    float s = uRkFar.w > 0.0 ? uRkFar.w : 2.0;
+    float e = uRkFar.z > uRkFar.y ? 1.0 - smoothstep(uRkFar.y, uRkFar.z, d) : 1.0;
+    return clamp(exp(-pow(d / f, s)) * e, 0.0, 1.0);
+}
+// (the game's other fog, a straight fade from 12 to 20 blocks: stretched the same way)
+float rk_far_lin(vec3 q) {
+    float d = length(q);
+    float k = uRkFar.x > 0.0 ? 15000.0 / uRkFar.x : 1.0;
+    float e = uRkFar.z > uRkFar.y ? 1.0 - smoothstep(uRkFar.y, uRkFar.z, d) : 1.0;
+    return (1.0 - clamp((d * k - 12288.0) / 8192.0, 0.0, 1.0)) * e;
+}
+)GLSL";
+
 const char* const kTesMain = R"GLSL(
     precise vec3 w0 = tc_vWorldPos[0];
     precise vec3 w1 = tc_vWorldPos[1];
@@ -1941,7 +1987,7 @@ const char* const kTesMain = R"GLSL(
     vWorldPos = P;
     vec3 p = P - cam;
     vPos = p;
-    vFog = clamp(exp(-((length(p) / 15000.0) * (length(p) / 15000.0))), 0.0, 1.0);
+    vFog = rk_far_t(p);
     gl_Position = uProjMatrix * vec4(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p), dot(uViewMatrix[2].xyz, p), 1.0);
 }
 )GLSL";
@@ -2470,7 +2516,7 @@ const char* const kGsBladeTail = R"GLSL(
     vWorldPos = P;
     vec3 p = P - cam;
     vPos = p;
-    vFog = clamp(exp(-((length(p) / 15000.0) * (length(p) / 15000.0))), 0.0, 1.0);
+    vFog = rk_far_t(p);
     vNormal = N;
     vBladeV = v;
     gl_Position = uProjMatrix * vec4(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p), dot(uViewMatrix[2].xyz, p), 1.0);
@@ -2726,9 +2772,9 @@ struct Prog {
     // uSnowDef, uSnow2, uSnow3, uSnow4, uRock4, uLayerGrass, uSnowCol, uSandCol, uRelief, uLayerRelief, sRelief
     GLint rock[24] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     // uFogA, B, C, O, N, Vol, Noise, uShot, E, S, F, uWater, uWaterO, uWaterMap, uRipple, uFlesh, uFleshLat, uIce2, uIceC,
-    // uBreath, uBreathD, uWaveTex, uWaveO, uSceneCol, uSceneDep, uScene, uScene2, uFrox, uFroxO, uFroxD, uFogAir
-    GLint fog[31] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-                     -1, -1, -1, -1, -1, -1, -1, -1};
+    // uBreath, uBreathD, uWaveTex, uWaveO, uSceneCol, uSceneDep, uScene, uScene2, uFrox, uFroxO, uFroxD, uFogAir, uRkFar
+    GLint fog[32] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+                     -1, -1, -1, -1, -1, -1, -1, -1, -1};
     // the game's uniforms the froxel pass takes from this program: uViewMatrix[0..3], uProjMatrix, uShadowMatrix,
     // uLightPos[0], uLightCol[0], sShadow (locations in q and in game program p, plus CPU-cached values)
     GLint cam[9] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
@@ -3697,6 +3743,25 @@ bool inject_surface(std::string& f) {
     return true;
 }
 
+// The game's vertex fog in a copy of one of its vertex shaders (exp(-(d / 15000)^2), and the straight fade from 12 to
+// 20 blocks some of them use) swapped for kFarFog's, which follows the Fog and Render distances. False: none there.
+bool far_fog_vs(std::string& vs) {
+    static const char* const kGauss =
+        "exp(-((length(p.xyz) / ((30.0 * 1000.0) / 2))*(length(p.xyz) / ((30.0 * 1000.0) / 2))))";
+    static const char* const kLin = "(1.0 - clamp((length(p.xyz) - 12288.0) / 8192.0, 0.0, 1.0))";
+    if (vs.find("void main(") == std::string::npos) return false;
+    bool any = false;
+    for (int k = 0; k < 2; ++k) {
+        const std::string from = k ? kLin : kGauss, to = k ? "rk_far_lin(p.xyz)" : "rk_far_t(p.xyz)";
+        for (size_t at = vs.find(from); at != std::string::npos; at = vs.find(from, at + to.size())) {
+            vs.replace(at, from.size(), to);
+            any = true;
+        }
+    }
+    if (any) vs.insert(vs.find("void main("), kFarFog);
+    return any;
+}
+
 // Starts the stand-in for game program `p` if it is a room program: compiled and linked into s.pending, finished by
 // finish_build once the link is done. Returns false (nothing pending, s.q stays 0) otherwise.
 bool build(GLuint p, Swap& s, bool cache_only = false) {
@@ -3728,10 +3793,12 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
     std::vector<Var> outs = outputs(vs);
     if (!has(outs, "vPos") || !has(outs, "vWorldPos") || !has(outs, "vNormal") || !has(outs, "vFog")) return false;
 
-    // vertex shader: unchanged, its outputs renamed vs_*
+    // vertex shader: unchanged but for its fog (the evaluation stage's own decides; the same), its outputs renamed vs_*
     std::string v2 = "#version 400 core\n";
     for (const auto& o : outs) v2 += "#define " + o.name + " vs_" + o.name + "\n";
-    v2 += without_version(vs);
+    std::string vs_far = vs;
+    far_fog_vs(vs_far);
+    v2 += without_version(vs_far);
 
     // tessellation control: copy through, edge levels from the undisplaced edge (same for both faces of an edge, sorted
     // lexicographically so shared edges are 100% bit-identical in both windings), so many pixels long on the screen.
@@ -3875,6 +3942,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
         if (gs) te += "out vec3 te_vFaceN;\n";
         else for (const auto& o : extra) te += "out " + o.type + " " + o.name + ";\n";
         te += kNoise;
+        te += kFarFog;
         te += kHeight;
         te += kLattice;
         te += kFlesh;
@@ -4112,6 +4180,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
         }
         vs_blade += "out float vBladeV;\n";
         vs_blade += kNoise;
+        vs_blade += kFarFog;
         vs_blade += kHeight;
         vs_blade += kLattice;
         vs_blade += kFlesh;
@@ -4182,7 +4251,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
             "    vWorldPos = P;\n"
             "    vec3 p = P - cam;\n"
             "    vPos = p;\n"
-            "    vFog = clamp(exp(-((length(p) / 15000.0) * (length(p) / 15000.0))), 0.0, 1.0);\n"
+            "    vFog = rk_far_t(p);\n"
             "    vNormal = N;\n"
             "    vBladeV = v;\n"
             "    gl_Position = uProjMatrix * vec4(dot(uViewMatrix[0].xyz, p), dot(uViewMatrix[1].xyz, p), dot(uViewMatrix[2].xyz, p), 1.0);\n"
@@ -4230,6 +4299,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
         for (const auto& o : outs) gsrc += "in " + o.type + " te_" + o.name + "[];\nout " + o.type + " " + o.name + ";\n";
         gsrc += "in vec3 te_vFaceN[];\nout float vBladeV;\n";
         gsrc += kNoise;
+        gsrc += kFarFog;
         gsrc += "void rk_blade_out(vec3 b, vec3 P, vec3 N, float v) {\n";
         for (const auto& o : outs) {
             if (o.name == "vPos" || o.name == "vWorldPos" || o.name == "vFog" || o.name == "vNormal") continue;
@@ -4530,11 +4600,12 @@ bool build_fog_copy(GLuint p, Swap& s, bool cache_only = false) {
     if (vm == std::string::npos || vs.find("void main(", vm + 1) != std::string::npos) return false;
     std::string f2 = fs;
     std::string v2 = vs;
+    far_fog_vs(v2);   // (its fog: kFarFog's)
     bool is_surf = false;
     if (inject_fog(f2, "rk_fp")) {
         f2.insert(f2.find("out vec4 fragColor;"), "in vec3 rk_fp;\nin vec3 rk_fwp;\n");
         if (inject_uw(f2)) f2.insert(f2.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
-        v2.replace(vm, strlen("void main("), "void rk_game_main(");
+        v2.replace(v2.find("void main("), strlen("void main("), "void rk_game_main(");
         v2 += "\nuniform mat4 uWaterIP;\nuniform vec4 uScene3;\nout vec3 rk_fp;\nout vec3 rk_fwp;\n"
               "void main() {\n"
               "    rk_game_main();\n"
@@ -4616,13 +4687,13 @@ bool build_fog_copy(GLuint p, Swap& s, bool cache_only = false) {
 
 // Our own uniforms of the air and the water in program q (and the game's that the froxel pass reads from it).
 void fog_locations(GLuint q, Prog& r) {
-    static const char* const kFogUni[31] = {"uFogA", "uFogB", "uFogC", "uFogO", "uFogN", "uFogVol", "uFogNoise",
+    static const char* const kFogUni[32] = {"uFogA", "uFogB", "uFogC", "uFogO", "uFogN", "uFogVol", "uFogNoise",
                                             "uShot" /* (gunfire; was uFogD) */, "uFogE", "uFogS", "uFogF",
                                             "uWater", "uWaterO", "uWaterMap",
                                             "uRipple", "uFlesh", "uFleshLat", "uIce2", "uIceC", "uBreath", "uBreathD",
                                             "uWaveTex", "uWaveO", "uSceneCol", "uSceneDep", "uScene", "uScene2",
-                                            "uFrox", "uFroxO", "uFroxD", "uFogAir"};
-    for (int i = 0; i < 31; ++i) r.fog[i] = g.GetUniformLocation(q, kFogUni[i]);
+                                            "uFrox", "uFroxO", "uFroxD", "uFogAir", "uRkFar"};
+    for (int i = 0; i < 32; ++i) r.fog[i] = g.GetUniformLocation(q, kFogUni[i]);
     static const char* const kCam[9] = {"uViewMatrix[0]", "uViewMatrix[1]", "uViewMatrix[2]", "uViewMatrix[3]",
                                         "uProjMatrix", "uShadowMatrix", "uLightPos[0]", "uLightCol[0]", "sShadow"};
     for (int i = 0; i < 9; ++i) r.cam[i] = g.GetUniformLocation(q, kCam[i]);
@@ -7001,10 +7072,12 @@ void water_post() {
 }
 
 void eyes_post();
+void far_engine();
 void rock_post() {
     water_post();
     snow_post();
     eyes_post();
+    far_engine();
 }
 
 // ------------------------------------------------------------------------------------------------ the water's waves
@@ -7320,6 +7393,100 @@ constexpr int kFroxUnit = 16, kFroxScatterUnit = 17;   // (the game uses the fir
 float g_frox_o[4] = {0, 0, 1, 1};
 float g_frox_d[4] = {60.0f, 5.3f, 64.0f, 0.0f};
 
+// The view's reach in level `level` (Far): the fog distance and its falloff's power, and how far the world is drawn
+// (units). Past what the fog hides (1/500 left) nothing is drawn (it would not show: the cheapest faces are the ones
+// never drawn), but never short of the game's own 64 blocks unless the setting asks for it.
+struct FarVals {
+    float fog, shape, reach;
+};
+FarVals far_vals(int level) {
+    const Atmos* at = atmos_of(level);
+    const bool air = at && at->fog_far > 0.0f;   // (a level that says how far its air lets you see: Lara's Home)
+    const float blocks = g_far.fog > 0.0f ? g_far.fog : (air ? at->fog_far : 0.0f);
+    FarVals v;
+    v.fog = blocks > 0.0f ? blocks * 1024.0f : 15000.0f;
+    v.shape = air ? 1.0f : 2.0f;
+    const float hidden = v.fog * powf(logf(500.0f), 1.0f / v.shape);
+    float view = g_far.view < kFarMinBlocks ? kFarMinBlocks : (g_far.view > kFarMaxBlocks ? kFarMaxBlocks : g_far.view);
+    const float asked = view * 1024.0f;
+    v.reach = hidden > 65536.0f ? hidden : 65536.0f;
+    if (v.reach > asked) v.reach = asked;
+    return v;
+}
+// uRkFar this frame: the fog distance, where the drawn world's edge fades out (from 86% to 98% of the way: what lies
+// further may be cut by the engine, whose test is by depth, not distance), the falloff's power
+float g_far_reach = 65536.0f;   // (render thread: how far the world is drawn this frame, units)
+const float* far_uniform() {
+    static float u[4] = {15000.0f, 0.0f, 0.0f, 2.0f};
+    static unsigned long long at_frame = ~0ull;
+    const unsigned long long frame = frame_id();
+    if (at_frame == frame) return u;
+    at_frame = frame;
+    const FarVals v = far_vals(g_level.ok ? g_level.number : -1);
+    u[0] = v.fog;
+    u[1] = v.reach * 0.86f;
+    u[2] = v.reach * 0.98f;
+    u[3] = v.shape;
+    g_far_reach = v.reach;
+    return u;
+}
+
+// The game's perspective projection reaches 64 blocks (far plane 65536): pushed out to the render distance, the same
+// for every program (they share one depth buffer). A projection is known by its bottom row, (0, 0, -1, 0), and the
+// game's camera by its far plane; others (the shadow map's) are left as they are. 24 bits of depth from 32 units
+// out still part surfaces about 30 units apart at 128 blocks.
+const GLfloat* far_proj(const GLfloat* v, GLboolean tr, GLfloat* out) {
+    auto at = [tr](int r, int c) { return tr ? r * 4 + c : c * 4 + r; };
+    if (v[at(3, 2)] != -1.0f || v[at(3, 3)] != 0.0f || v[at(3, 0)] != 0.0f || v[at(3, 1)] != 0.0f) return v;
+    const float a = v[at(2, 2)], b = v[at(2, 3)];
+    if (a >= -1.0f || b >= 0.0f) return v;
+    const float zn = b / (a - 1.0f), zf = b / (a + 1.0f);
+    if (zf < 65000.0f || zf > 66100.0f || zn <= 0.0f) return v;
+    far_uniform();
+    const float f = g_far_reach * 1.02f > 65536.0f ? g_far_reach * 1.02f : 65536.0f;
+    if (f <= zf + 1.0f) return v;
+    memcpy(out, v, 16 * sizeof(GLfloat));
+    out[at(2, 2)] = -(f + zn) / (f - zn);
+    out[at(2, 3)] = -2.0f * f * zn / (f - zn);
+    return out;
+}
+
+// The engine's far z (game thread, after each step): the render distance while Graphics is on, the game's own (64
+// blocks) when it is off. Its window set-up (0x75980: mov dword [far z], 0x40000000 at 0x759BA) puts the value back
+// whenever it runs, so its immediate is changed too.
+void far_engine() {
+    static int checked = 0;   // 1 the code is the one expected, -1 not (then nothing is touched)
+    static int32_t put = 0x40000000;
+    if (!g_base) return;
+    uint8_t* ins = g_base + 0x759BA;
+    if (!checked) {
+        static const uint8_t kMov[10] = {0xC7, 0x05, 0x18, 0x5F, 0x25, 0x00, 0x00, 0x00, 0x00, 0x40};
+        checked = memcmp(ins, kMov, sizeof kMov) == 0 ? 1 : -1;
+        if (checked < 0) log("rock: the render distance: the engine's window set-up is not the one expected; left alone");
+    }
+    if (checked < 0) return;
+    int32_t want = 0x40000000;
+    const uint8_t* iface = *reinterpret_cast<uint8_t* const*>(g_base + 0x420D70);
+    const bool classic = iface && !(iface[0x854] & 1);   // (the classic look keeps its own short view)
+    if (rock_mod.on && !classic) {
+        const double z = static_cast<double>(far_vals(g_level.ok ? g_level.number : -1).reach) * 16384.0;
+        want = z >= 2147483647.0 ? 0x7FFFFFFF : static_cast<int32_t>(z);
+    }
+    auto* far_z = reinterpret_cast<volatile int32_t*>(g_base + 0x2CB8DC);
+    if (want != put) {
+        DWORD old = 0;
+        if (VirtualProtect(ins + 6, 4, PAGE_EXECUTE_READWRITE, &old)) {
+            memcpy(ins + 6, &want, 4);
+            VirtualProtect(ins + 6, 4, old, &old);
+            FlushInstructionCache(GetCurrentProcess(), ins, 10);
+        }
+        log("rock: the render distance: %.1f blocks (the engine's far z %08X)", want / 16384.0 / 1024.0,
+            static_cast<unsigned>(want));
+        put = want;
+    }
+    if (*far_z != want) *far_z = want;
+}
+
 void set_fog(Prog& s) {
     const unsigned long long frame = frame_id();
     if (s.fog_frame == frame) return;   // (once a frame: the values are the frame's)
@@ -7350,6 +7517,7 @@ void set_fog(Prog& s) {
     put(12, g_water_o); put(15, fl); put(22, g_wave_o);
     unit(5, kFogUnit); unit(6, kFogNoiseUnit); unit(13, kWaterUnit); unit(16, kFleshUnit); unit(21, 8);   // (kWaveUnit)
     unit(27, kFroxUnit); put(28, g_frox_o); put(29, g_frox_d);
+    put(31, far_uniform());
     if (g_fog_air) unit(30, kFogAirUnit);
     if (s.flash_p >= 0) g.ProgramUniform4fv(s.q, s.flash_p, 1, g_flash_p);
     if (s.flash_d >= 0) g.ProgramUniform4fv(s.q, s.flash_d, 1, g_flash_d);
@@ -8082,6 +8250,8 @@ void RK_API hk_uniform1iv(GLint loc, GLsizei n, const GLint* v) {
 }
 
 void RK_API hk_uniform_matrix4fv(GLint loc, GLsizei n, GLboolean tr, const GLfloat* v) {
+    GLfloat far_m[16];
+    if (n == 1 && v && rock_mod.on) v = far_proj(v, tr, far_m);
     if (g_cur) {
         g.ProgramUniformMatrix4fv(g_game_prog, loc, n, tr, v);
         Prog& m = g_cur->m;
@@ -8684,6 +8854,15 @@ void froxel_pass(Prog& cur) {
     memcpy(g_cam_proj, proj, sizeof proj);
     memcpy(g_cam_ip, ip, sizeof ip);
     g_cam_frame = frame;
+    {   // (once a level: where the game's projection clips, near and far; column-major, [10] -(f+n)/(f-n), [14] -2fn/(f-n))
+        static int proj_level = -1000;
+        if (g_level.ok && g_level.number != proj_level) {
+            proj_level = g_level.number;
+            const float a = proj[10], b = proj[14];
+            log("rock: the camera's projection: near %.1f, far %.1f (%.5f %.2f %.2f %.2f)", b / (a - 1.0f),
+                b / (a + 1.0f), a, b, proj[11], proj[15]);
+        }
+    }
     const bool shadow = cur.cam[5] >= 0 && cur.cam[6] >= 0 && cur.cam[7] >= 0 && cur.cam[8] >= 0;
     if (shadow) {
         if ((cur.c_mask & 0x1E0u) == 0x1E0u) {
@@ -9276,7 +9455,8 @@ struct Post {
     GLint ao_dep = -1, ao_p = -1, ao_ip = -1, ao_ao = -1, ao_res = -1;
     GLint bu_ao = -1, bu_dep = -1, bu_ip = -1, bu_res = -1;
     GLint br_col = -1, br_bloom = -1, dn_src = -1, dn_res = -1, up_src = -1, up_res = -1;
-    GLint fx_col = -1, fx_dep = -1, fx_ip = -1, fx_res = -1, fx_sky = -1, fx_haze = -1, fx_hazec = -1, fx_hazev = -1;
+    GLint fx_col = -1, fx_dep = -1, fx_ip = -1, fx_res = -1, fx_sky = -1, fx_haze = -1, fx_hazec = -1, fx_hazev = -1,
+          fx_hazee = -1;
     GLint aa_col = -1, aa_res = -1, aa_aa = -1;
     GLint fi_col = -1, fi_ao = -1, fi_bloom = -1, fi_post = -1, fi_post2 = -1, fi_ts = -1, fi_th = -1, fi_res = -1;
     GLint hu_tex = -1, hu_res = -1, ui_tex = -1;
@@ -9367,6 +9547,7 @@ bool post_build() {
     p.up_src = loc(p.p_up, "uSrc"); p.up_res = loc(p.p_up, "uRes");
     p.fx_col = loc(p.p_fix, "uCol"); p.fx_dep = loc(p.p_fix, "uDep"); p.fx_ip = loc(p.p_fix, "uIP");
     p.fx_res = loc(p.p_fix, "uRes"); p.fx_sky = loc(p.p_fix, "uSky"); p.fx_haze = loc(p.p_fix, "uHaze");
+    p.fx_hazee = loc(p.p_fix, "uHazeE");
     p.fx_hazec = loc(p.p_fix, "uHazeC"); p.fx_hazev = loc(p.p_fix, "uHazeV");
     p.aa_col = loc(p.p_aa, "uCol"); p.aa_res = loc(p.p_aa, "uRes"); p.aa_aa = loc(p.p_aa, "uAa");
     p.fi_col = loc(p.p_final, "uCol"); p.fi_ao = loc(p.p_final, "uAoTex"); p.fi_bloom = loc(p.p_final, "uBloomTex");
@@ -9632,7 +9813,10 @@ void post_pass() {
         const GLint us = kSkyUnit;
         if (haze) bind(kSkyUnit, g_sky.tex);
         const Atmos* at = atmos_of(g_level.number);
-        const float hz[4] = {haze ? 1.0f : 0.0f, 15000.0f, g.GenerateMipmap ? 5.5f : 0.0f, at ? at->sea_y : 0.0f};
+        const float* fu = far_uniform();
+        const float hz[4] = {haze ? 1.0f : 0.0f, fu[0], g.GenerateMipmap ? 1.0f : 0.0f, at ? at->sea_y : 0.0f};
+        const float he[4] = {fu[1], fu[2], fu[3], g.GenerateMipmap ? 6.0f : 0.0f};
+        g.ProgramUniform4fv(p.p_fix, p.fx_hazee, 1, he);
         g.ProgramUniform4fv(p.p_fix, p.fx_hazev, 4, g_fx.view);
         g.ProgramUniform1iv(p.p_fix, p.fx_sky, 1, &us);
         g.ProgramUniform4fv(p.p_fix, p.fx_haze, 1, hz);
@@ -10849,6 +11033,8 @@ bool init() {
     g_sharpen = cfg_f(L"tex_sharpen", 1.0f, 0.0f, 2.0f, 100.0f);
     g_fine = cfg_f(L"tex_detail", 1.0f, 0.0f, 2.0f, 100.0f);
     g_relief = cfg_f(L"tex_relief", 1.0f, 0.0f, 2.0f, 100.0f);
+    g_far.view = cfg_f(L"view_dist", kFarMaxBlocks, kFarMinBlocks, kFarMaxBlocks, 1.0f);
+    g_far.fog = cfg_f(L"fog_dist", 0.0f, 0.0f, 400.0f, 1.0f);
     g_post.aa = cfg_f(L"pic_aa", g_post.aa, 0.0f, 2.0f, 100.0f);
     g_post.ao = cfg_f(L"pic_ao", g_post.ao, 0.0f, 2.0f, 100.0f);
     g_post.bloom = cfg_f(L"pic_bloom", g_post.bloom, 0.0f, 2.0f, 100.0f);
@@ -10898,7 +11084,7 @@ bool init() {
 // Graphics: the switch, quality, the frame rate, the picture's and the textures' values (kValues[0, kPictureValues)),
 // then the row that opens World. World: the switch, rough rock's look, per texture, the view, then the other values.
 enum RowKind { RK_SWITCH, RK_QUALITY, RK_FPS, RK_WORLD, RK_LOOK, RK_PER_TEXTURE, RK_VIEW, RK_VALUE, RK_NONE };
-constexpr int kPictureValues = 10;
+constexpr int kPictureValues = 12;
 constexpr int kGraphicsHead = 3, kWorldHead = 4;   // the rows before the values
 struct ValueRow {
     const wchar_t* name;
@@ -10908,6 +11094,7 @@ struct ValueRow {
     float max, step;
     bool units;           // game units (else a factor)
     float* global;        // a setting of its own (not part of the looks)
+    float lo = 0.0f;      // the least it goes down to
 };
 const ValueRow kValues[] = {
     // Graphics (kPictureValues of them)
@@ -10940,6 +11127,15 @@ const ValueRow kValues[] = {
      L"Medium and up: the joints between stones and bricks, the gaps between planks and carved lines sink in and the "
      L"stones stand out, with their shadows, as the view moves (parallax, from the textures themselves). 0 = flat.",
      nullptr, 2, 0.1f, false, &g_relief},
+    {L"Render distance (blocks)", L"DISTANCE",
+     L"How far the world is drawn (a block is 1024 units; Lara is about 760 tall). Far hills, the country and the "
+     L"coast stay in view instead of fading out; what lies at the very end fades into the sky, never cut off. Indoors "
+     L"the walls end the view anyway. 128 is as far as the game's engine can reach. Lower it if the frames drop "
+     L"outdoors.", nullptr, kFarMaxBlocks, 8, true, &g_far.view, kFarMinBlocks},
+    {L"Fog distance (blocks)", nullptr,
+     L"How far the air lets you see: at this distance things are about two thirds faded. Far things go pale toward "
+     L"the sky's colour, as through real air, but stay solid. 0 = Auto: as made for each level (the game's own fog; "
+     L"a light haze over the country in Lara's Home).", nullptr, 400, 5, true, &g_far.fog},
     // World
     {L"Walls", L"ROCK SHAPE", L"How far walls go in and out, in game units (a block is 1024, Lara is about 760 tall).",
      &Look::amp, 200, 4, true},
@@ -11146,7 +11342,8 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
             r->desc = v.desc;
             r->kind = 2;
             r->frac = x / v.max;
-            if (v.units) swprintf_s(r->value, L"%.0f", x);
+            if (v.global == &g_far.fog && x <= 0.0f) wcscpy_s(r->value, L"Auto");
+            else if (v.units) swprintf_s(r->value, L"%.0f", x);
             else swprintf_s(r->value, L"%.2f\u00D7", x);
             return;
         }
@@ -11200,7 +11397,7 @@ void rock_panel_step(int panel, int i, int dir) {
             }
             float& x = v.global ? *v.global : g_look[0].*v.field;
             x += dir * v.step;
-            x = x < 0 ? 0 : (x > v.max ? v.max : x);
+            x = x < v.lo ? v.lo : (x > v.max ? v.max : x);
             x = static_cast<float>(static_cast<int>(x / v.step + 0.5f)) * v.step;   // no drift from repeated steps
             ++g_params_gen;
             return;
@@ -11217,6 +11414,8 @@ void rock_panel_closed() {
     cfg_set_int(L"rock", L"tex_sharpen", static_cast<int>(g_sharpen * 100 + 0.5f));
     cfg_set_int(L"rock", L"tex_detail", static_cast<int>(g_fine * 100 + 0.5f));
     cfg_set_int(L"rock", L"tex_relief", static_cast<int>(g_relief * 100 + 0.5f));
+    cfg_set_int(L"rock", L"view_dist", static_cast<int>(g_far.view + 0.5f));
+    cfg_set_int(L"rock", L"fog_dist", static_cast<int>(g_far.fog + 0.5f));
     cfg_set_int(L"rock", L"pic_aa", static_cast<int>(g_post.aa * 100 + 0.5f));
     cfg_set_int(L"rock", L"pic_ao", static_cast<int>(g_post.ao * 100 + 0.5f));
     cfg_set_int(L"rock", L"pic_bloom", static_cast<int>(g_post.bloom * 100 + 0.5f));

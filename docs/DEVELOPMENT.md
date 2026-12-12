@@ -61,6 +61,24 @@ in Lara's Home; world y from the depth and the game's view, `uHazeV`) take the s
 painted sea behind it instead of the blurred bright sky over the horizon; and in Lara's Home the game's fog line fades
 added light to nothing (`fog_blend` 4: the sea's 4 to 6 added layers no longer take the pale fog colour with distance).
 
+On `trr-dev` after 2.6.2-beta: **TR3 climbing** (860b01c, `src/climb.cpp`) and **the render and fog distance**
+(Graphics panel, DISTANCE; `[rock] view_dist`, `fog_dist`, blocks). The owner saw far hills and buildings vanish into
+the sunset at Lara's Home: the game cuts the world at 64 blocks and fades it to a flat colour with
+`exp(-(d / 15000)^2)`, and the 2.6.2 sky haze then showed the sky *through* the far faces. Now: (1) the engine's
+far z (rva 0x2CB8DC, written by InitWindow at 0x759BA) is set every step from Render distance, 16 to 128 blocks;
+128 is the most its 32-bit view maths holds (view z is kept <<14), so the menu stops there. Graphics off or the
+classic look leaves 64. (2) The game's projection far plane (65536) is pushed out to match in
+`hk_uniform_matrix4fv` (`far_proj`: only a perspective whose far is the game's 64 blocks). (3) Every world shader's
+fog (the game's 19 gaussian and 7 linear lines, and rock's own) is swapped for `kFarFog` (`uRkFar`: fog distance,
+edge fade start/end, falloff power), and the sky haze in `kPostFix` became aerial perspective: far faces go toward
+the sky's blurred colour (air) and stay solid; only the last 86-98% of the drawn reach fades into the sharp sky, so
+the engine's cut (by depth, not distance) never shows. (4) The reach is never more than what the fog leaves 1/500
+of (but at least the game's 64 blocks), so thick fog costs nothing extra. Fog distance Auto: the game's fog, or the
+level's `Atmos::fog_far` (Lara's Home 160 blocks, exponential). Seen in game by Claude (2026-12-12, Lara's Home):
+the avenue toward the house (35 blocks) solid where the old build showed it see-through; the lookout over the
+church; GPU 3D load the same as before at the same spot (about 25 %). Not seen: other levels with a long fog
+distance, other screen sizes. Past 128 blocks would need a far-field of our own (the engine cannot place it).
+
 ## 2. Branches and rules
 
 - `trr-dev` is the active branch and the source of truth. Since 2026-12-09 `main` follows it (the owner's call: a
@@ -90,6 +108,9 @@ powershell -ExecutionPolicy Bypass -File package.ps1        # dist\TRR-<ver>.zip
   runs the same without the game.
 - `test/overlay_test.cpp` is a manual visual test of the menu overlay and is not part of `build.ps1`.
 - The version is `TRMOD_VERSION` in `src/common.h`; `package.ps1` refuses a DLL that does not contain the title.
+- Test runs can override settings without touching the user's `trr.ini`: a `trr_test.ini` beside it (same sections
+  and keys) wins over it for everything read with `cfg_int` (logged as `(trr_test.ini)`). Delete it afterwards; a
+  panel that saves still writes its values into `trr.ini`.
 - Local install (game closed): a helper that does what is needed is simple to recreate: build with tests, check the
   SHA-256 of `1\tomb1_orig.dll` (979990F9...), refuse while `tomb123.exe` runs, back up the old `1\tomb1.dll`,
   copy `build\tomb1.dll`, never overwrite the user's `trr.ini`.
@@ -144,6 +165,7 @@ marked inferred. Item array stride `0xE50` at RVA `0x420D78`.
 | Mood fn | 0x26D0 | not hooked. Creature block = pointer at item+0x50, mood int at +0x14 (0 bored, 1 attack, 2 escape, 3 stalk: **inferred**, the standard TR1 scheme). |
 | EnableBaddieAI | 0x304D0 | 20 creature AI slots, the farthest enemy loses its slot when full. |
 | Camera | 0x420C40 / 0x420C50 / 0x420C60 | position, target (int32 xyz), camera type (4 = cinematic). Move reference yaw 0x420CC4. |
+| Far z (draw distance) | 0x2CB8DC | int32 view z <<14; InitWindow (0x75980) writes 0x40000000 (64 blocks) at 0x759BA (`C7 05 .. 00 00 00 40`). Read by the portal test 0x0E0A0 (clamped to 0x14000000 for the classic look), S_GetObjectBounds 0x64840, 0x758D0 and the sprite projection 0x736F0. 0x7FFFFFFF = 128 blocks, the 32-bit limit. |
 
 Item fields: +0x10 object id, +0x1C room, +0x22 speed, +0x26 hit points, +0x28 box, +0x58/+0x5C/+0x60 position,
 +0x66 yaw, +0x1E4 flags (0x10 = hit). Boss ids 18, 23, 27-34; human enemies 27, 28, 30, 31, 32; animals 7, 8, 10-17, 19.

@@ -43,6 +43,8 @@ namespace {
 FILE* g_log = nullptr;
 wchar_t g_dir[MAX_PATH];
 wchar_t g_ini[MAX_PATH];
+wchar_t g_test_ini[MAX_PATH];   // trr_test.ini beside it, when there: a test run's overrides (cfg_int)
+bool g_test_ini_on = false;
 
 // post() runs in reverse order, so mods that spend extra Lara steps (dash, weapon) are listed after
 // the ones that must wrap them (fly restores its room flag, god/air heal, facing restores her yaw) - those then run later.
@@ -250,6 +252,9 @@ bool init(HINSTANCE self) {
     if (legacy_ini) swprintf_s(g_ini, L"%s\\trmod.ini", g_dir);   // the 1.x name: keeps old settings working
     log("TRR proxy starting, version %s, dir=%ls", TRMOD_VERSION, g_dir);
     log("settings: %ls%s", g_ini, legacy_ini ? " (1.x file name; rename it to trr.ini)" : "");
+    swprintf_s(g_test_ini, L"%s\\trr_test.ini", g_dir);
+    g_test_ini_on = GetFileAttributesW(g_test_ini) != INVALID_FILE_ATTRIBUTES;
+    if (g_test_ini_on) log("settings: test overrides from %ls", g_test_ini);
 
     // Load the real game DLL by full path and point the export stubs (stubs.asm) at it.
     wchar_t origp[MAX_PATH];
@@ -406,7 +411,20 @@ void log(const char* fmt, ...) {
     fflush(g_log);
 }
 
+// A test run can override values without touching trr.ini: a trr_test.ini beside it (same sections and keys) wins
+// over it. (Only read; a panel that saves still writes what it shows into trr.ini.)
 int cfg_int(const wchar_t* section, const wchar_t* key, int def) {
+    if (g_test_ini_on) {
+        const int v = static_cast<int>(GetPrivateProfileIntW(section, key, INT_MIN, g_test_ini));
+        if (v != INT_MIN) {
+            static int logged = 0;
+            if (logged < 32) {
+                ++logged;
+                log("config: [%ls] %ls = %d (trr_test.ini)", section, key, v);
+            }
+            return v;
+        }
+    }
     return static_cast<int>(GetPrivateProfileIntW(section, key, def, g_ini));
 }
 
