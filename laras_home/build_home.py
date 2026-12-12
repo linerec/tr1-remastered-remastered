@@ -9,6 +9,7 @@ Reads the user's own game files and writes build/GYM.PHD, GYM.TRG, GYM.TEX and b
 under free TR1 ids). Nothing in the game folder is touched here (install_home.py does that).
 """
 import hashlib
+from collections import Counter
 import json
 import os
 import shutil
@@ -49,6 +50,32 @@ TR1_RETARGET = {(7, 0): 27, (8, 2): 23, (8, 6): 23, (9, 16): 20, (10, 17): 50, (
                 (12, 3): 45, (12, 4): 5, (12, 5): 5}
 # the new door: TR1 room 11, like TR2 room 63's portal to the courtyard 50
 DOOR_TR1, DOOR_TR2, DOOR_EXT = 11, 63, 50
+# TR1's hall (room 11) had 15 packing crates on its floor for the vaulting lesson; TR2's and TR3's hall has none.
+# Cells (world sector x, z), and the field they stand in (world x0, x1, z0, z1)
+HALL_CRATES = [(48, 42), (51, 42), (47, 41), (49, 41), (52, 41), (48, 40), (50, 40), (52, 40), (49, 39), (51, 39),
+               (49, 38), (52, 38), (48, 37), (50, 37), (51, 37)]
+HALL_FIELD = (47 * 1024, 53 * 1024, 37 * 1024, 43 * 1024)
+HALL_CRATE_OT = (213, 217)          # classic object textures of the crates' faces
+HALL_CRATE_HD = 37                  # HD texture id of the crates
+HALL_FLOOR_OT = 176                 # the classic checker
+HALL_FLOOR_DONOR = (49, 40)         # an HD floor cell to copy (every cell maps the checker picture alike)
+HALL_FLOOR_HD = (23, 18)            # HD texture ids of the floor: the checker, the blue carpet runner
+HALL_CARPET = {(52, 40): ((53, 40), 170)}   # a crate stood on the runner's end: carpet (HD donor cell, classic ot)
+HALL_RELIGHT = (46 * 1024, 53 * 1024, 37 * 1024, 43 * 1024)     # floor whose baked light held the crates' shadows
+# sides the crates hid, of the two staircases, the pier between the gym doors: (axis, plane, a0, a1, y0, y1,
+# facing sign, classic objtex, HD copies). An HD copy (s0, s1, c0, c1, dy, textures) takes the faces of the same
+# wall (same plane, same facing) over s0..s1 along it, cut to y c0..c1, moves them along the wall to a0 and down
+# by dy; textures: only those HD ids (None: any). The pier's plaster (14) only: its other plaster picture (29)
+# holds a portrait, hidden behind the seascape where the copy would come from.
+HALL_FILLS = [('z', 44032, 49152, 50176, 1536, 2560, -1, 210, [(50176, 51200, 1536, 2560, 0, None)]),
+              ('z', 44032, 52224, 53248, 2048, 2560, -1, 214, [(50176, 51200, 2048, 2560, 0, None)]),
+              ('z', 37888, 49152, 50176, 2048, 2560, 1, 165, [(50176, 51200, 2048, 2560, 0, None)]),
+              ('z', 37888, 51200, 52224, 1792, 2560, 1, 214, [(50176, 51200, 1792, 2560, 0, None)]),
+              ('z', 37888, 52224, 53248, 2048, 2560, 1, 214, [(50176, 51200, 2048, 2560, 0, None)]),
+              ('x', 49152, 40960, 41984, 1792, 2560, 1, 165, [(39936, 40960, 2048, 2560, 0, (14,)),
+                                                              (39936, 40960, 2048, 2304, -256, (14,))]),
+              ('z', 41984, 48128, 49152, 1792, 2560, 1, 169, [(47104, 48128, 1792, 2560, 0, None)])]
+HALL_VAULT_TRACK = 31               # the tutorial line "press Action and I'll vault up onto it", over the crates
 FOG_RGB = (0.13, 0.155, 0.19)
 FREE_STATIC_IDS = [5, 6, 7, 8, 9] + list(range(20, 30)) + list(range(36, 50))
 TEXCONV = (os.environ.get('TEXCONV') or os.path.expanduser(r'~\tools\texconv\texconv.exe'))
@@ -438,6 +465,62 @@ def main():
     say(f'door: room {DOOR_TR1} plane x={wx} z {z0}..{z1} y {y0}..{y1}, sector col {ix}, classic quads removed '
         f'{before - len(r11.quads)}')
 
+    # ---------------- the hall without its crates (classic): faces, floor, the sides they hid, sectors
+    hall = r11
+    hx0, hx1, hz0, hz1 = HALL_FIELD
+
+    def hall_w(v):
+        return (hall.verts[v][0] + hall.x, hall.verts[v][1], hall.verts[v][2] + hall.z)
+
+    def in_field(P):
+        return all(hx0 - 8 <= p[0] <= hx1 + 8 and hz0 - 8 <= p[2] <= hz1 + 8 and 1400 <= p[1] <= 2568 for p in P)
+
+    crate_faces = [f for f in hall.quads if (f[4] & 0x7FFF) in HALL_CRATE_OT] + \
+                  [f for f in hall.tris if (f[3] & 0x7FFF) in HALL_CRATE_OT]
+    stray = [f for f in crate_faces if not in_field([hall_w(v) for v in f[:-1]])]
+    assert not stray, ('crate faces outside the hall field', stray)
+    nq, nt = len(hall.quads), len(hall.tris)
+    hall.quads = [f for f in hall.quads if (f[4] & 0x7FFF) not in HALL_CRATE_OT]
+    hall.tris = [f for f in hall.tris if (f[3] & 0x7FFF) not in HALL_CRATE_OT]
+
+    def hall_vert(x, y, z, light=None):
+        rx, rz = x - hall.x, z - hall.z
+        for i, v in enumerate(hall.verts):
+            if (v[0], v[1], v[2]) == (rx, y, rz):
+                return i
+        if light is None:                                  # the nearest vertex's light
+            light = min(hall.verts, key=lambda v: (v[0] - rx) ** 2 + (v[1] - y) ** 2 + (v[2] - rz) ** 2)[3]
+        hall.verts.append((rx, y, rz, light))
+        return len(hall.verts) - 1
+
+    floor_light = Counter(hall.verts[v][3] for f in hall.quads if f[4] == HALL_FLOOR_OT for v in f[:4]).most_common(1)[0][0]
+    for cx, cz in HALL_CRATES:
+        x0, z0 = cx * 1024, cz * 1024                      # corner order of the hall's own floor quads
+        vs = [hall_vert(x0 + 1024, 2560, z0, floor_light), hall_vert(x0, 2560, z0, floor_light),
+              hall_vert(x0, 2560, z0 + 1024, floor_light), hall_vert(x0 + 1024, 2560, z0 + 1024, floor_light)]
+        hall.quads.append(tuple(vs) + (HALL_CARPET.get((cx, cz), (None, HALL_FLOOR_OT))[1],))
+    for axis, plane, a0, a1, y0, y1, sgn, ot, _src in HALL_FILLS:
+        # clockwise as seen from the side the face looks at; the first vertex is the top left
+        right_pos = (axis == 'z' and sgn < 0) or (axis == 'x' and sgn > 0)
+        al = [a0, a1, a1, a0] if right_pos else [a1, a0, a0, a1]
+        ys = [y0, y0, y1, y1]
+        if axis == 'z':
+            vs = [hall_vert(al[k], ys[k], plane) for k in range(4)]
+        else:
+            vs = [hall_vert(plane, ys[k], al[k]) for k in range(4)]
+        hall.quads.append(tuple(vs) + (ot,))
+    used_by = Counter(s[1] for s in hall.sectors)
+    for cx, cz in HALL_CRATES:
+        s = hall.sectors[(cx - hall.x // 1024) * hall.nz + (cz - hall.z // 1024)]
+        assert s[3] < 10, ('not a crate cell', (cx, cz), s)
+        assert not any((w & 0x1F) == 2 for w, _d in fd_parse(A.floordata, s[0])), ('sloped crate top', (cx, cz))
+        s[3] = 10
+        if s[1] != 0xFFFF and used_by[s[1]] == 1:         # the crate's own box: down to the floor
+            b = list(A.boxes[s[1]]); b[4] = 2560; A.boxes[s[1]] = tuple(b)
+    say(f'hall crates: classic faces {nq - len(hall.quads) + len(HALL_CRATES) + len(HALL_FILLS)} quads and '
+        f'{nt - len(hall.tris)} triangles gone, {len(HALL_CRATES)} floor quads (light {floor_light}), '
+        f'{len(HALL_FILLS)} side quads, sectors down to the floor')
+
     # ---------------- classic seal quads (dark)
     for ri, plist in seal.items():
         rm = A.rooms[ri]
@@ -513,6 +596,8 @@ def main():
     # The tutorial's last line (CD track 50, on the pool's rim) arms the engine's countdown to the level's end
     # (tomb1_orig 0xB0BC: 4 s after its one-shot flag, LevelComplete). The home's way out is the mountain passage.
     say('tutorial end (track 50) dropped from', drop_cd_track(A, 50), 'triggers')
+    # the hall's crates are gone, and with them the line about vaulting onto one
+    say(f'vault line (track {HALL_VAULT_TRACK}) dropped from', drop_cd_track(A, HALL_VAULT_TRACK), 'triggers')
 
     # ---------------- remastered geometry (TRG)
     blobA, blobB = TA['blob'], TB['blob']
@@ -755,6 +840,202 @@ def main():
             items.append(([0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0, 0, 0, 0], [ids, np.zeros(0, np.uint32), np.zeros(0, np.uint32)]))
         return items
 
+    # ---------------- the hall without its crates (HD): see HALL_CRATES and the classic part above
+    lay_crate = TA['ids'].index(HALL_CRATE_HD) + 1
+    lay_floor = [TA['ids'].index(i) + 1 for i in HALL_FLOOR_HD]
+    hall_hd = Counter()
+
+    def drop_crates(q, room):
+        if len(q) == 0:
+            return q
+        tri = q.reshape(-1, 3)
+        Vq = getv(tri.reshape(-1)).reshape(-1, 3)
+        p = Vq['p'][:, :, :3].astype(float)
+        x, y, z = p[:, :, 0] + room.x, p[:, :, 1], p[:, :, 2] + room.z
+        hit = ((Vq['n'][:, 0, 3] == lay_crate) & (x.min(1) >= hx0 - 64) & (x.max(1) <= hx1 + 64) &
+               (z.min(1) >= hz0 - 64) & (z.max(1) <= hz1 + 64) & (y.min(1) >= 1400) & (y.max(1) <= 2600))
+        hall_hd['crate triangles dropped'] += int(hit.sum())
+        return tri[~hit].reshape(-1).astype(np.uint32)
+
+    def post11(items):
+        """the floor under the crates, its light without their shadows, the sides they hid"""
+        room = A.rooms[DOOR_TR1]
+        rx0, rx1, rz0, rz1 = HALL_RELIGHT
+        work = []
+        for rec, outs in items:
+            parts = []
+            for part in outs:
+                q = part.astype(np.int64).reshape(-1, 3)
+                V3 = getv(q.reshape(-1)).reshape(-1, 3) if len(q) else np.zeros((0, 3), VDT)
+                parts.append([q, V3])
+            work.append([rec, parts])
+
+        def world(V3):
+            p = V3['p'][:, :, :3].astype(np.int64)
+            return p[:, :, 0] + room.x, p[:, :, 1], p[:, :, 2] + room.z
+
+        def cell_tris(lay, cell):                              # (item, part, vertex triples) of a floor cell
+            for k, (_rec, parts) in enumerate(work):
+                for j, (q, V3) in enumerate(parts):
+                    if not len(q):
+                        continue
+                    x, y, z = world(V3)
+                    m = ((y == 2560).all(1) & (V3['n'][:, 0, 3] == lay) & (x.mean(1) // 1024 == cell[0]) &
+                         (z.mean(1) // 1024 == cell[1]))
+                    if m.any():
+                        return k, j, V3[m].copy()
+            raise AssertionError(('no HD floor at', cell, lay))
+
+        # 1) the floor where the crates stood: copies of a free cell (the checker, or the runner's next cell)
+        sel = []                                               # [item, part, vertex triple, was there]
+        for cx, cz in HALL_CRATES:
+            donor, _ot = HALL_CARPET.get((cx, cz), (HALL_FLOOR_DONOR, None))
+            k, j, D = cell_tris(lay_floor[1] if (cx, cz) in HALL_CARPET else lay_floor[0], donor)
+            assert len(D) == 18, (donor, len(D))
+            for t in D:
+                t = t.copy()
+                t['p'][:, 0] += (cx - donor[0]) * 1024
+                t['p'][:, 2] += (cz - donor[1]) * 1024
+                sel.append([k, j, t, False])
+        # 2) every floor triangle of the region leaves its record, to come back relit
+        for k, (_rec, parts) in enumerate(work):
+            for j, (q, V3) in enumerate(parts):
+                if not len(q):
+                    continue
+                x, y, z = world(V3)
+                xm, zm = x.mean(1), z.mean(1)
+                m = ((y == 2560).all(1) & np.isin(V3['n'][:, 0, 3], lay_floor) & (xm > rx0) & (xm < rx1) &
+                     (zm > rz0) & (zm < rz1))
+                for t in np.where(m)[0]:
+                    sel.append([k, j, V3[t].copy(), True])
+                parts[j] = [q[~m], V3[~m]]
+        # 3) the baked light (vertex 'l' and 'c' rgb) over the region: a harmonic fill from its border, where the
+        #    floor around keeps its own light. The crates' long shadows go; the light pools blend in smoothly.
+        T3 = np.stack([s[2] for s in sel])
+        was = np.array([s[3] for s in sel])
+        x, _y, z = world(T3)
+        key = (x << 20) + z
+        uk, inv = np.unique(key.reshape(-1), return_inverse=True)
+        inv = inv.reshape(-1, 3)
+        ux, uz = uk >> 20, uk & ((1 << 20) - 1)
+        col = np.concatenate([T3['l'][:, :, :3], T3['c'][:, :, :3]], 2).astype(float)
+        sums = np.zeros((len(uk), 6)); cnt = np.zeros(len(uk))
+        np.add.at(sums, inv[was].reshape(-1), col[was].reshape(-1, 6))
+        np.add.at(cnt, inv[was].reshape(-1), 1)
+        fixed = ((ux <= rx0) | (ux >= rx1) | (uz <= rz0) | (uz >= rz1)) & (cnt > 0)
+        val = sums / np.maximum(cnt, 1)[:, None]
+        val[cnt == 0] = val[fixed].mean(0)
+        e = np.unique(np.sort(np.concatenate([inv[:, [0, 1]], inv[:, [1, 2]], inv[:, [2, 0]]]), 1), axis=0)
+        a, b = np.concatenate([e[:, 0], e[:, 1]]), np.concatenate([e[:, 1], e[:, 0]])
+        deg = np.bincount(a, minlength=len(uk)).astype(float)
+        for _ in range(3000):
+            acc = np.stack([np.bincount(a, weights=val[b, c], minlength=len(uk)) for c in range(6)], 1)
+            val = np.where(fixed[:, None], val, acc / deg[:, None])
+        rgb = np.clip(np.round(val), 0, 255).astype(np.uint8)
+        added = {}
+        for (k, j, t, _w), tri_k in zip(sel, inv):
+            t = t.copy()
+            t['l'][:, :3] = rgb[tri_k, :3]
+            t['c'][:, :3] = rgb[tri_k, 3:]
+            added.setdefault((k, j), []).append(add_verts(t))
+        hall_hd['floor triangles relit'] = int(was.sum())
+        hall_hd['floor triangles added'] = int((~was).sum())
+        hall_hd['relit points'] = int((~fixed).sum())
+        # 4) the sides the crates hid: copies of the same wall's face beside them, cut to height
+        for axis, plane, a0, a1, y0, y1, sgn, _ot, copies in HALL_FILLS:
+            ai, bi = (2, 0) if axis == 'z' else (0, 2)
+            made = 0
+            for s0, s1, c0, c1, dy, only in copies:
+                lays = None if only is None else [TA['ids'].index(i) + 1 for i in only]
+                for k, (rec, parts) in enumerate(work):
+                    if rec[0] != 0:
+                        continue
+                    for j, (q, V3) in enumerate(parts):
+                        if not len(q):
+                            continue
+                        W = np.stack(world(V3), 2)
+                        nrm = V3['n'][:, 0, ai].astype(int) - 127
+                        m = ((np.abs(W[:, :, ai] - plane) <= 2).all(1) & (nrm * sgn > 100) &
+                             (W[:, :, bi] >= s0 - 2).all(1) & (W[:, :, bi] <= s1 + 2).all(1) &
+                             (W[:, :, 1].max(1) > c0) & (W[:, :, 1].min(1) < c1))
+                        if lays is not None:
+                            m &= np.isin(V3['n'][:, 0, 3], lays)
+                        for t in np.where(m)[0]:
+                            poly = [(V3[t, i], float(W[t, i, 0]), float(W[t, i, 1]), float(W[t, i, 2])) for i in range(3)]
+                            poly = clip_poly(poly, 'y', '>=', c0, room)
+                            poly = clip_poly(poly, 'y', '<=', c1, room) if len(poly) >= 3 else poly
+                            if len(poly) < 3:
+                                continue
+                            vs = []
+                            for v, *_ in poly:
+                                v = v.copy()
+                                v['p'][bi] = int(v['p'][bi]) + (a0 - s0)
+                                v['p'][1] = int(v['p'][1]) + dy
+                                vs.append(v)
+                            vs = np.array(vs, VDT)
+                            for i in range(1, len(vs) - 1):
+                                added.setdefault((k, j), []).append(add_verts(vs[[0, i, i + 1]]))
+                                made += 1
+            assert made, ('no HD face to copy for the hall side', axis, plane, a0, a1)
+            hall_hd[f'side {axis}={plane} {a0}..{a1} triangles'] = made
+        out = []
+        for k, (rec, parts) in enumerate(work):
+            outs = []
+            for j, (q, _V3) in enumerate(parts):
+                extra_q = added.get((k, j), [])
+                allq = np.concatenate([q.reshape(-1)] + [np.asarray(e, np.int64) for e in extra_q])
+                outs.append(allq.astype(np.uint32))
+            out.append((rec, outs))
+        say('hall crates HD:', dict(hall_hd))
+        return out
+
+    # ---------------- TR2's window glass where a TR1 window is: TR2's house had its windows where TR1's are, and
+    # each ported facade kept its own pane in front of (or behind) TR1's window, frame and glass: two windows in one
+    # opening, the TR2 pane showing through TR1's glass from inside. The pane records (types 3 and 14) of a ported
+    # room that lie in the plane of a TR1 window portal, over its width, go; TR1's window stays. The pane may run
+    # past the portal's height (the hall's: the portal is room 10's 256..1280, TR1's window and TR2's pane reach
+    # down into room 11's height), so a sector more either way counts.
+    panes = {}
+    for ri in range(nA):
+        rm = A.rooms[ri]
+        for p in rm.portals:
+            if not nA <= p['room'] < nA + len(EX) or p['normal'][1] != 0:
+                continue
+            P = [(v[0] + rm.x, v[1], v[2] + rm.z) for v in p['verts']]
+            ax = 0 if p['normal'][0] else 2
+            al = 2 - ax
+            panes.setdefault(p['room'], []).append((ax, P[0][ax], min(q[al] for q in P), max(q[al] for q in P),
+                                                     min(q[1] for q in P), max(q[1] for q in P)))
+    pane_count = {}
+
+    def drop_panes(items, ri, nxt=None):
+        rects = panes.get(ri)
+        if rects:
+            room = A.rooms[ri]
+            out = []
+            for rec, outs in items:
+                if rec[0] in (3, 14):
+                    new = []
+                    for part in outs:
+                        q = part.astype(np.int64).reshape(-1, 3)
+                        if len(q):
+                            Vq = getv(q.reshape(-1)).reshape(-1, 3)
+                            W = Vq['p'][:, :, :3].astype(float)
+                            W[:, :, 0] += room.x; W[:, :, 2] += room.z
+                            hit = np.zeros(len(q), bool)
+                            for ax, pl, a0, a1, y0, y1 in rects:
+                                al = 2 - ax
+                                hit |= ((np.abs(W[:, :, ax] - pl) <= 8).all(1) & (W[:, :, al] >= a0 - 16).all(1) &
+                                        (W[:, :, al] <= a1 + 16).all(1) & (W[:, :, 1].min(1) >= y0 - 1024) &
+                                        (W[:, :, 1].max(1) <= y1 + 1024))
+                            pane_count[ri] = pane_count.get(ri, 0) + int(hit.sum())
+                            q = q[~hit]
+                        new.append(q.reshape(-1).astype(np.uint32))
+                    outs = new
+                out.append((rec, outs))
+            items = out
+        return nxt(items) if nxt else items
+
     # TR1 Remastered bakes the view out of the windows into the house rooms' own meshes (rooms 7, 8, 11 and 12
     # reach up to 18 sectors past their walls; the view rooms have no HD mesh). Where that fake garden lies over a
     # ported TR2 room, the real grounds are there now: drop those triangles. Only rooms of the original level, only
@@ -824,9 +1105,10 @@ def main():
     for ri in range(nA):
         post = None
         if ri == DOOR_TR1:
-            fix = lambda q, r=A.rooms[ri], i=ri: door_sill(
+            fix = lambda q, r=A.rooms[ri], i=ri: drop_crates(door_sill(
                 clip_rect(strip_exterior(q, r, i), r, 'x', wx, door_sgn, z0, z1, y0, y1, 'door'),
-                r, wx, door_sgn, z1, y1, 'door sill')
+                r, wx, door_sgn, z1, y1, 'door sill'), r)
+            post = post11
         elif ri == museum.LIB:
             def fix(q, r=A.rooms[ri], i=ri):
                 q = clip_rect(strip_exterior(q, r, i), r, 'z', 47 * 1024, -1, 43 * 1024, 44 * 1024, museum.TOP_DOOR,
@@ -1007,8 +1289,11 @@ def main():
     for ui, _a, _b in town.UPPER:
         posts[ui] = lambda items, ri=ui: town_trees(items, ri)
     for e in EX:
-        emit_room(TB, idxB, e, vmap=vmapB, dxz=(DX, DZ), lmap=lay_map, post=posts.get(newidx[e]),
+        emit_room(TB, idxB, e, vmap=vmapB, dxz=(DX, DZ), lmap=lay_map,
+                  post=lambda items, ri=newidx[e], nxt=posts.get(newidx[e]): drop_panes(items, ri, nxt),
                   fix=town_gate if newidx[e] == 24 else None)
+    say('window panes dropped where a TR1 window is (room: triangles)', pane_count)
+    assert set(pane_count) == set(panes) and all(pane_count.values()), ('window without a TR2 pane', panes, pane_count)
     # seal quads in HD: a dark quad on every sealed portal
     for ri, plist in seal.items():
         recs = b''

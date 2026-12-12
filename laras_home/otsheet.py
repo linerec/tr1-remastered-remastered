@@ -7,7 +7,8 @@ from collections import Counter
 import numpy as np
 from PIL import Image, ImageDraw
 
-from trlev import read_level
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from trlev import read_level  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 L = read_level(os.path.join(HERE, 'build', 'GYM.PHD'))
