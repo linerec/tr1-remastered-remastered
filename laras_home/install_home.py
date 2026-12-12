@@ -22,6 +22,7 @@ ITEM = os.path.join(GAME, '1', 'ITEM')
 QUESTS_SRC = os.path.join(HERE, 'quests')               # the NPC / dialogue content (the TRR proxy reads it)
 QUESTS = os.path.join(GAME, '1', 'trr_quests')
 FILES = ['GYM.PHD', 'GYM.TRG', 'GYM.TEX', 'GYM.PDP', 'GYM.MAP', 'MAIN.SFX']
+DATA_ADDED = ['GYM.CLB']                               # new files in 1\\DATA (no original): the climbable walls
 
 
 def gpath(f):
@@ -87,6 +88,16 @@ def install():
         shutil.copyfile(os.path.join(QUESTS_SRC, f), dst)
         quests.add(f)
     m['added_quest'] = sorted(quests)
+    data = set(m.get('added_data', []))
+    for f in DATA_ADDED:
+        if not os.path.exists(os.path.join(BUILD, f)):
+            continue
+        dst = os.path.join(DATA, f)
+        if os.path.exists(dst) and f not in data:
+            sys.exit(f'1\\DATA\\{f} already exists and is not ours')
+        shutil.copyfile(os.path.join(BUILD, f), dst)
+        data.add(f)
+    m['added_data'] = sorted(data)
     m['installed'] = {}
     for f in FILES:
         shutil.copyfile(os.path.join(BUILD, f), gpath(f))
@@ -118,10 +129,15 @@ def restore():
         p = os.path.join(QUESTS, f)
         if os.path.exists(p):
             os.remove(p)
+    for f in m.get('added_data', []):
+        p = os.path.join(DATA, f)
+        if os.path.exists(p):
+            os.remove(p)
     m['installed'] = {}
     m['added_tex'] = []
     m['added_item'] = []
     m['added_quest'] = []
+    m['added_data'] = []
     json.dump(m, open(os.path.join(BACKUP, 'manifest.json'), 'w'), indent=1)
     print('originals restored')
 

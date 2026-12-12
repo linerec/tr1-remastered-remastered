@@ -26,6 +26,7 @@ import extras  # noqa: E402
 import interior  # noqa: E402
 import museum  # noqa: E402
 import closet  # noqa: E402
+import climb  # noqa: E402
 import church  # noqa: E402
 import coast  # noqa: E402
 import skybake  # noqa: E402
@@ -589,6 +590,10 @@ def main():
     E = extras.Extras(HERE, A, fd_append, say)
     E.import_objects()
     tex_lay.extend([0xFFFF] * E.new_objtex)
+    # ---------------- TR3 climbing: Lara's climb anims into the PDP; the climbable nets -> GYM.CLB (climb.py)
+    clb_base = climb.add_climb_anims(E.P, GAME, say)
+    climb.frames_check(E.P, clb_base)
+    climb.write_clb(os.path.join(OUT, 'GYM.CLB'), clb_base, climb.climb_cells(B, EX, (DX, DZ)), say)
     extras.place(E, IB, museum, church, say)
     extras.place_npcs(E, C, coastland.F, say)
     extras.place_quest_items(E, IB, closet, C, coastland.F, say)
