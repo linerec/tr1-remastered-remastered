@@ -66,6 +66,7 @@ extern Mod fair_mod;        // fair.cpp: enemy behaviour that stays fair under f
 extern Mod flare_mod;       // flare.cpp: chest-mounted tactical flashlight ([flare])
 extern Mod rock_mod;        // rock.cpp: room surfaces as rough, cracked rock (tessellation sample, [rock])
 extern Mod quest_mod;       // quest.cpp: NPCs, dialogue and quests from trr_quests\*.quest ([quests]; not in the menu)
+extern Mod climb_mod;       // climb.cpp: TR3 climbing on the walls a level marks climbable (<LEVEL>.CLB; not in the menu)
 // quest.cpp: the dialogue camera. Called by the LookAt hook (camera.cpp) with the view about to be set; true when it
 // changed it (a talk is playing or its camera is easing back). Game thread.
 bool quest_camera(int* x, int* y, int* z, int* tx, int* ty, int* tz);

@@ -52,7 +52,7 @@ wchar_t g_ini[MAX_PATH];
 // so its post() runs nearly last: its barriers and NPCs correct where she ended up after everyone else moved her.
 Mod* const k_mods[] = {&autopilot_mod, &quest_mod, &kofont_mod, &giveall_mod, &wheel_mod, &map_mod, &minimap_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod, &noslide_mod, &grab_mod, &facing_mod,
                        &dash_mod, &weapon_mod, &jump_mod, &infjump_mod, &camera_mod, &aim_mod, &fireproof_mod,
-                       &flare_mod, &aimfire_mod, &fair_mod, &hitfx_mod, &headshot_mod, &rock_mod};
+                       &flare_mod, &aimfire_mod, &fair_mod, &hitfx_mod, &headshot_mod, &rock_mod, &climb_mod};
 constexpr int k_mod_count = sizeof(k_mods) / sizeof(k_mods[0]);
 
 using LaraControlFn = void(__fastcall*)(uintptr_t);

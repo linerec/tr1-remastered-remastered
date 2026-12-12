@@ -106,7 +106,10 @@ powershell -ExecutionPolicy Bypass -File package.ps1        # dist\TRR-<ver>.zip
 - `src/common.h`: shared helpers (`cfg_int`, `cfg_str`, `install_entry_hook(fn, expected_bytes, stolen, hook, &orig)`
   which checks the prologue and builds a trampoline, logging). `src/game_tr1.h`: every RVA and struct offset.
 - Mods (one file each): `giveall fly god air featherfall noslide grab facing dash weapon jump(+infjump) camera aim
-  aimfire fair hitfx headshot`; `autopilot` and `kofont` are developer tools (Korean glyph slot proof of concept)
+  aimfire fair hitfx headshot`; `climb` (TR3 climbing on the walls a level's `<LEVEL>.CLB` marks: TR3's climb
+  animations appended to the level's .PDP by trr_home climb.py, states 59..64 in extended copies of LaraAboveWater's
+  two state tables, TestLaraVault / lara_col_hang / swimming collision wrapped for getting on) has no menu entry;
+  `autopilot` and `kofont` are developer tools (Korean glyph slot proof of concept)
   without menu entries. `menu.cpp`: the start screen, Customize and Cheats (state machine `handle(Key)`, the
   feature table `kFeatures`, saving), one per-pixel-alpha overlay window (UpdateLayeredWindow) and the crosshair /
   hit marker window; `menu_draw.cpp` paints a `ui::View` (`menu_ui.h`) with GDI+ (a cached layer for what does not

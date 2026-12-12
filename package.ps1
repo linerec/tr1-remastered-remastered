@@ -2,7 +2,7 @@
 # Nothing in the game folder is touched. The zip holds no scripts or installers: the DLL, the settings file, a
 # README with the (three) manual install steps, the changelog and the quest authoring guide.
 # -LarasHome <folder>: also the extended Lara's Home, from that level project's build\ and quests\ (the trr_home
-# builder, not in this repository), under LarasHome\1\ in the game folder's own layout: DATA\GYM.*, SFX\MAIN.SFX,
+# builder, not in this repository), under LarasHome\1\ in the game folder's own layout: DATA\GYM.* (.CLB = the climbable walls), SFX\MAIN.SFX,
 # TEX\<id>.DDS, ITEM\<name>.TRM, trr_quests\*.quest.
 param([switch]$Build,
       [string]$LarasHome = '')
@@ -52,7 +52,7 @@ if ($LarasHome) {
     $hb = Join-Path $LarasHome 'build'
     $dst = "$top\LarasHome\1"
     foreach ($d in 'DATA', 'SFX', 'TEX', 'ITEM', 'trr_quests') { New-Item -ItemType Directory -Force "$dst\$d" | Out-Null }
-    foreach ($f in 'GYM.PHD', 'GYM.TRG', 'GYM.TEX', 'GYM.PDP', 'GYM.MAP') {
+    foreach ($f in 'GYM.PHD', 'GYM.TRG', 'GYM.TEX', 'GYM.PDP', 'GYM.MAP', 'GYM.CLB') {
         if (-not (Test-Path "$hb\$f")) { throw "Lara's Home: $hb\$f is missing" }
         Copy-Item "$hb\$f" "$dst\DATA\$f"
     }
