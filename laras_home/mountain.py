@@ -1,8 +1,9 @@
 """The hill track and the gateway: from a gap in the headland's stone hedge a walled track runs south over the downs,
 switches back east along the mountain's flank, turns south up into the snow to a walled forecourt, where an Inca
 gateway is cut into the cliff, after the entrance in the opening film (SNOW.FMV): two leaning slabs, a carved lintel
-hung with icicles (TR1 Caves' own textures), the dark passage behind. Four sectors in lies an end-level trigger; the
-TRR proxy's home-exit patch makes Lara's Home end into level 1 (Caves), which leads on to Vilcabamba as usual.
+hung with icicles (TR1 Caves' own textures), the dark passage behind. The passage runs on north under the mountain
+into the tunnel of wallport.py: its side branch down to the end-level trigger (the TRR proxy's home-exit patch makes
+Lara's Home end into level 1, Caves, which leads on to Vilcabamba as usual), its main way out onto TR2's Great Wall.
 
 Cells (x east, z north), half-open ranges:
   gate      x 150..152, z 66        the gap in the stone hedge south of the headland
@@ -15,7 +16,7 @@ Cells (x east, z north), half-open ranges:
   lookout   x 149..152, z 34..37    the forecourt's west end, a terrace of the Great Wall (greatwall.py): parapets
                                     (kind gwall) on x 148 and along row z 38 (x 148..162), the cliff tower behind
   gateway   x 155..159, z 33        the carved front, its face at z = 34 sectors; the door x 156..158
-  passage   x 156..158, z 26..33    floor FLOOR, ceiling CEIL; the end-level trigger on row z TRIG_Z
+  passage   x 156..158, z 22..33    floor FLOOR, ceiling CEIL; open at its north end (row 21: wallport's tunnel)
 Rooms MN (x 149..178, z 47..65) and MS (x 149..178, z 22..46) are coast rooms (coastland.ROOMS).
 """
 import math
@@ -26,9 +27,11 @@ S = 1024
 FLOOR = -76                     # the forecourt and the passage, clicks
 CEIL = FLOOR - 12               # the passage ceiling (the door is 3072 high)
 CLIFF_TOP = -99                 # the cliff edge above the gateway (row of corners z 33)
-TRIG_Z = 29                     # the end-level trigger's row
+TRIG_Z = None                   # the end-level trigger's row: none (it is in wallport's tunnel now)
 DOOR = (156, 159)               # door / passage cells x
-PASS_Z = (26, 34)               # passage cells z (row 33 is the doorway)
+PASS_Z = (22, 34)               # passage cells z (row 33 is the doorway); row 21 leads into wallport.TUN
+OPEN_NORTH = True               # no far wall: the passage goes on into the tunnel
+KMIN = 0.55                     # the passage's light deep inside (times the forecourt's ambient), as the tunnel's
 GATEWAY = (155, 160)            # cells of row 33 drawn by gateway() instead of the terrain
 ZF = 34 * S                     # the gateway's face
 SNOW_LO, SNOW_HI = 27, 72       # snow cover from none to all, clicks up
@@ -156,7 +159,7 @@ def sector(cell):
     if not (DOOR[0] <= sx < DOOR[1] and PASS_Z[0] <= sz < PASS_Z[1]):
         return None
     funcs = []
-    if sz == TRIG_Z:                    # trigger (type 0), all-bits mask, one action: end the level (7)
+    if TRIG_Z is not None and sz == TRIG_Z:     # trigger (type 0), all-bits mask, one action: end the level (7)
         funcs.append((4, [0x3E00, 0x8000 | (7 << 10)]))
     return FLOOR, CEIL, funcs
 
@@ -284,7 +287,7 @@ def gateway(T, L, light):
 
     def dark(P4, n, layer, Tu=1024, Tv=1024):
         P4 = [np.asarray(p, float) for p in P4]
-        k = np.array([np.clip((p[2] - (zb + 600)) / (ZF - zb - 600), 0, 1) ** 1.7 for p in P4])
+        k = np.array([max(KMIN, np.clip((p[2] - (zb + 600)) / (ZF - zb - 600), 0, 1) ** 1.7) for p in P4])
         Pn = np.array(P4)
         l0, c0 = light(Pn, np.tile(np.asarray(n, float), (4, 1)))
         c = np.maximum(c0, amb * 0.75) * k[:, None]
@@ -302,7 +305,8 @@ def gateway(T, L, light):
         dark([(dl1, y1, za), (dr1, y1, za), (dr1, y1, zc), (dl1, y1, zc)], (0.0, 1.0, 0.0), g('gstone'))
         dark([(dl0, y0, zc), (dr0, y0, zc), (dr0, y0, za), (dl0, y0, za)], (0.0, -1.0, 0.0),
              g('snow' if za >= ZF - 512 else 'cave_floor'))
-    dark([(dr0, y0, zb), (dl0, y0, zb), (dl1, y1, zb), (dr1, y1, zb)], zn, g('cave_floor'))
+    if not OPEN_NORTH:
+        dark([(dr0, y0, zb), (dl0, y0, zb), (dl1, y1, zb), (dr1, y1, zb)], zn, g('cave_floor'))
     return dict(door=(dl0, dr0), y=(y0, y1, yl, yc))
 
 
@@ -381,7 +385,8 @@ def classic(quad):
         quad([(x0, y1, za), (x0, y1, zb), (x0, y0, zb), (x0, y0, za)], 'stone')          # west wall, facing +x
         quad([(x1, y1, zb), (x1, y1, za), (x1, y0, za), (x1, y0, zb)], 'stone')          # east wall, facing -x
     zb0 = PASS_Z[0] * S
-    quad([(x1, y1, zb0), (x0, y1, zb0), (x0, y0, zb0), (x1, y0, zb0)], 'stone')          # the far wall, facing +z
+    if not OPEN_NORTH:
+        quad([(x1, y1, zb0), (x0, y1, zb0), (x0, y0, zb0), (x1, y0, zb0)], 'stone')      # the far wall, facing +z
     ga, gb = GATEWAY[0] * S, GATEWAY[1] * S
     for (a, b) in ((ga, x0), (x1, gb)):                                                    # the front beside the door
         quad([(b, y1, ZF), (a, y1, ZF), (a, y0, ZF), (b, y0, ZF)], 'stone')

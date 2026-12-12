@@ -36,9 +36,17 @@ ROOMS = {'CWS': (132, 149, 52, 76), 'CWN': (133, 149, 76, 96), 'CE': (149, 179, 
          'SN': (149, 179, 96, 126)}
 FAR = ('SE1', 'SE2', 'SE3', 'SE4', 'SN')     # the far sea: seabed and water only, coarser (a quad a cell)
 # cells outside its rectangle that a room draws (the country's own scenery reaches x 135, z 98)
-EXTRA = {'CWS': [(136, 149, 34, 52)], 'CWN': [(136, 149, 96, 106)], 'CE': [],
-         'MN': [], 'MS': [(136, 149, 16, 34), (149, 179, 16, 22), (136, 149, 34, 52)],   # MS: the west flank too, seen from the forecourt
+# (from x 134: the country's rooms reach x 133 at most (int16 room coordinates from x 103), so cells 134 and 135 were
+# drawn by nobody, a gap where the sky showed under the Great Wall's spur)
+EXTRA = {'CWS': [(134, 149, 34, 52)], 'CWN': [(136, 149, 96, 106)], 'CE': [],
+         'MN': [], 'MS': [(134, 149, 16, 34), (149, 179, 16, 22), (134, 149, 34, 52)],   # MS: the west flank too, seen from the forecourt
          **{k: [] for k in FAR}}
+# the mountain's west foot (Field): level with the country at x 134, then a cliff up to the massif at most this many
+# clicks a sector (about 75 degrees), its line wandering by noise. The massif's corners met the country's flat grass
+# at x 133/134 sixty clicks apart, one country cell stretched its grass up the whole height.
+FOOT_SLOPE = 15.0
+FOOT_REACH = 9                              # sectors east of x 133 (past them the massif is as it was)
+FOOT_Z = (14, 56)                           # corner rows z it shapes (the massif's flank)
 GX0, GX1, GZ0, GZ1 = 100, 211, 14, 132      # the corner grid: x GX0..GX1-1, z GZ0..GZ1-1
 JOFF = GZ0 - 28                             # noise is indexed as when the grid began at z 28
 WALK = ('gravel', 'grass', 'sand', 'mpath')
@@ -177,6 +185,20 @@ class Field:
             for cz in range(81, 93):
                 put(cx, cz, V[cx] + Q[cz], True)
         mountain.anchors(put, W, fbm)
+        # the west foot (FOOT_SLOPE): x 134 level with the country, the cliff above it no steeper than the slope
+        for i in range(134 - GX0, 134 - GX0 + FOOT_REACH):
+            d = GX0 + i - 133
+            for j in range(FOOT_Z[0] - GZ0, FOOT_Z[1] - GZ0):
+                if (GX0 + i, GZ0 + j) in self.walk_c:
+                    continue
+                g0 = G[133 - GX0, j]
+                if d == 1:
+                    G[i, j] = g0 - 2; fix[i, j] = True
+                    continue
+                t = max(d - 1 + 0.8 * fbm(j * 0.33, 1.7, 91), 0.5)
+                cap = g0 - 2 - FOOT_SLOPE * t
+                if fix[i, j] and G[i, j] < cap:
+                    G[i, j] = cap
         # land / sea (corners)
         land = np.zeros((nx, nz), bool)
         for i in range(nx):

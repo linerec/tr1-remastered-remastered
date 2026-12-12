@@ -34,6 +34,7 @@ import seasky  # noqa: E402
 import coastsnd  # noqa: E402
 import coastland  # noqa: E402
 import town  # noqa: E402
+import wallport  # noqa: E402
 import subprocess  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -586,6 +587,10 @@ def main():
     TW.link()
     TW.connect()
 
+    # ---------------- TR2's Great Wall behind the mountain's gateway, through a tunnel (wallport.py)
+    WP = wallport.Port(say)
+    WP.classic(A, C, fd_parse, fd_append, tile16_to_8, pal1, tex_ids, tex_lay, map_hd)
+
     # ---------------- objects from other levels (switch, door, museum pieces), items, triggers: extras.py
     E = extras.Extras(HERE, A, fd_append, say)
     E.import_objects()
@@ -593,7 +598,7 @@ def main():
     # ---------------- TR3 climbing: Lara's climb anims into the PDP; the climbable nets -> GYM.CLB (climb.py)
     clb_base = climb.add_climb_anims(E.P, GAME, say)
     climb.frames_check(E.P, clb_base)
-    climb.write_clb(os.path.join(OUT, 'GYM.CLB'), clb_base, climb.climb_cells(B, EX, (DX, DZ)), say)
+    climb.write_clb(os.path.join(OUT, 'GYM.CLB'), clb_base, climb.climb_cells(B, EX, (DX, DZ)) + WP.climb_cells(fd_parse), say)
     extras.place(E, IB, museum, church, say)
     extras.place_npcs(E, C, coastland.F, say)
     extras.place_quest_items(E, IB, closet, C, coastland.F, say)
@@ -697,6 +702,7 @@ def main():
         new_ids.append(add_tex(src)); TL[key] = len(new_ids)
     say('town textures', TL)
     say('coast textures', CL)
+    WP.layers(new_ids, map_hd, CL, greatwall.TEXSRC)
     # HD models of objects brought from the other games (extras.IMPORTS_TR2): the TRM with its texture ids moved
     # into GYM's free range (a TRM names 1\TEX\<id>.DDS directly: u32 count at 0x34, then u16 ids)
     # A picture several models share (a mercenary's gear, a monk's robe) is copied once: the game appends every
@@ -1327,6 +1333,8 @@ def main():
         k['n44'] += len(plist)
     # the countryside rooms
     hd = C.hd_rooms(lambda i: new_ids.index(i) + 1, tree_proto, foliage_params[0])
+    ms = C.index_of('MS')
+    hd[ms] = WP.cut_ms(hd[ms], A.rooms[ms])                # the mountain's sea-cliff skirt, where the tunnel goes
     nnew = 0
     for r in C.rooms:
         merged = {}
@@ -1373,6 +1381,27 @@ def main():
         recs = struct.pack('<iffffiiiiii', 0, 0, 0, 0, 0, cursor, len(q), cursor + len(q), 0, cursor + len(q), 0)
         cursor += len(q)
         new_rooms.append(dict(n44=1, r44=recs, flags=0, pad=new_rooms[C.r77]['pad'], m=0, r28=b''))
+    # TR2's Great Wall: the tunnel, then the WALL rooms (wallport.py), records with all three index ranges
+    secB0 = np.cumsum([0] + [r.nz * r.nx for r in B.rooms])
+    smp = TB['amb'][(secB0[98] + 3 * A.rooms[C.r77].nz + 10) * 24:(secB0[98] + 3 * A.rooms[C.r77].nz + 11) * 24]
+    whd = WP.hd(CL, layer_of, smp, coastland.Tris)
+    nwall = 0
+    for ni, recs, r28, m, rflags, pad, _amb in whd:
+        assert ni == len(new_rooms), (ni, len(new_rooms))
+        rb = b''
+        for head, V, parts in recs:
+            base = nvA + len(VBn) + len(extra) + sum(len(b) for b in blocks)
+            blocks.append(V)
+            q = [pt.astype(np.int64) + base for pt in parts]
+            rec = [head[0], *head[1:5], cursor, len(q[0]), cursor + len(q[0]), len(q[1]),
+                   cursor + len(q[0]) + len(q[1]), len(q[2])]
+            for pt in q:
+                idx_parts.append(pt.astype(np.uint32)); cursor += len(pt); nwall += len(pt)
+            rb += struct.pack('<iffffiiiiii', *rec)
+        new_rooms.append(dict(n44=len(recs), r44=rb, flags=rflags, pad=new_rooms[C.r77]['pad'] if pad is None else pad,
+                              m=m, r28=r28))
+    say('Great Wall HD: rooms', len(whd), 'indices', nwall)
+
     def sky_post(items):                                   # the endless sea inside the dome (seasky.py)
         nv = 0
         for rtype, params, V in seasky.records(CL, coast.SUN_AZ, coast.SUN_EL):
@@ -1416,6 +1445,7 @@ def main():
     amb += C.amb(sample)
     amb += b''.join(ihd[r.index][3] for r in IB.rooms.values())
     amb += b''.join(sample * (r.nx * r.nz) for r in TW.rooms.values())       # the town: the forecourt's sunny cube
+    amb += b''.join(w[6] for w in whd)                                          # the tunnel, the Great Wall
     nsec = sum(r.nz * r.nx for r in A.rooms)
     assert len(amb) == nsec * 24
     T = dict(TA)

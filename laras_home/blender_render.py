@@ -42,11 +42,16 @@ for m in bpy.data.materials:
     mix = nt.nodes.new('ShaderNodeMixShader')
     transp = nt.nodes.new('ShaderNodeBsdfTransparent')
     mix.inputs[0].default_value = 1.0   # TRR alpha is not opacity on opaque surfaces
+    if m.name.startswith('A') and tex:   # alpha-tested records (foliage): alpha is opacity
+        gt = nt.nodes.new('ShaderNodeMath'); gt.operation = 'GREATER_THAN'; gt.inputs[1].default_value = 0.5
+        nt.links.new(tex.outputs['Alpha'], gt.inputs[0]); nt.links.new(gt.outputs[0], mix.inputs[0])
+        m.use_backface_culling = False
     nt.links.new(transp.outputs[0], mix.inputs[1])
     nt.links.new(emit.outputs[0], mix.inputs[2])
     nt.links.new(mix.outputs[0], out_n.inputs['Surface'])
     m.blend_method = 'HASHED' if hasattr(m, 'blend_method') else None
-    m.use_backface_culling = True
+    if not m.name.startswith('A'):
+        m.use_backface_culling = True
 
 mn = Vector((1e9, 1e9, 1e9)); mx = Vector((-1e9, -1e9, -1e9))
 for o in objs:
