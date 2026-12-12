@@ -4,16 +4,19 @@ The mountain's passage (mountain.py) no longer ends the level where it enters th
 tunnel (room TUN, built here) that forks under the mountain:
   * a side branch slopes down west to a cave with the end-level trigger: TR1's level 1 (Caves), as before;
   * the main tunnel jogs east and comes out of a cliff onto TR2 Lara's start ledge, facing the way she faces when
-    The Great Wall begins. From there TR2's own way leads down the slope into the ravine, up the gully to the
-    east tower and onto the wall.
+    The Great Wall begins. From there TR2's own way leads down the slope into the ravine and up the gully to the
+    east tower's door, high in its face. The park is not open yet: the door is a building site (worksite.py), with
+    a foreman on the ledge below it.
 
-The WALL rooms are ported whole (SET: the start, the ravine and its pool, the gully, the hills, the wall with its
-towers and rooms, the valley north of it): classic rooms (faces, sectors, portals, lights), HD meshes, ambient
-cubes, climbable sectors (GYM.CLB). They are turned 180 degrees about y, a TR2 point (x, y, z) going to
+The WALL rooms of TR2's opening are ported whole (SET: the start ledge, the ravine and its pool, the gully, the
+hills round the east tower): classic rooms (faces, sectors, portals, lights), HD meshes, ambient cubes, climbable
+sectors (GYM.CLB). They are turned 180 degrees about y, a TR2 point (x, y, z) going to
 (WX * 1024 - x, y + DY, WZ * 1024 - z), so that the ledge's back faces the mountain. A turn keeps the winding of
 every face; floor tilts and the climb bits flip, ambient cube faces +x/-x and +z/-z swap. Not ported: items
 (enemies, pickups, doors), triggers, cameras, sound sources, boxes (nothing walks by AI here), two static meshes.
-The one portal out of SET (room 4 -> 41, the west tower's door to the rest of the level) is sealed.
+The one portal out of SET (room 70 -> 31, the east tower's door) is sealed by the site's hoarding. The tower was
+the hills' only window onto the wall, so the wall, its towers and rooms and the valley north of it (37 rooms) are
+left out: from the hills none of them could be seen with the door shut.
 
 Placement: the TR2 rooms lie north of the mountain's sea cliff (world z -20..12, x 150..197) and do not overlap
 any GYM room's HD in space (checked offline: the mountain room MS reaches z 16 at the most). The tunnel crosses
@@ -31,11 +34,12 @@ import numpy as np
 
 from trlev import GAME, read_level, read_tex
 from trg import read_trg
+import worksite
 
 S = 1024
-SET = [35, 78, 36, 37, 38, 70, 67, 68, 69, 72, 73, 40, 71, 31] + list(range(0, 31)) + [32, 33, 34, 77]
+SET = [35, 78, 36, 37, 38, 70, 67, 68, 69, 72, 73, 40, 71]
 WX, WZ, DY = 224, 32, -20480         # TR2 (x, y, z) -> (WX * S - x, y + DY, WZ * S - z); start ledge floor -71 clicks
-SEAL = {(4, 41)}                     # (room, beyond): portals out of SET
+SEAL = {(70, 31)}                    # (room, beyond): portals out of SET (the east tower's door: worksite.py)
 
 # TR2 pictures merged into a look-alike (the layer budget), and records drawn only with pictures dropped
 MERGE = {1570: 1567, 1568: 1567, 1569: 1567,                         # bushes
@@ -48,8 +52,9 @@ MERGE = {1570: 1567, 1568: 1567, 1569: 1567,                         # bushes
          108: 109, 135: 117}                                       # 117: greatwall.TEXSRC's gw_body
 DROP_LAYERS = {1474, 3602, 3603, 142}  # cobwebs, a glow in the west tower, the bars of a window
 FOLIAGE_TYPES = (7, 8)
-FOLIAGE_BUDGET = 2_900_000           # bytes of the thinned foliage (indices * 4 + vertices * 20)
-ROUTE = {35: 1.6, 78: 1.3, 36: 1.6, 37: 1.3, 38: 1.6, 70: 1.6, 31: 1.6, 13: 1.4}   # keep more where Lara walks
+FOLIAGE_BUDGET = 2_900_000           # bytes of the thinned foliage (indices * 4 + vertices * 20): the most kept
+FOLIAGE_KEEP = 0.148                 # and at most this share (times ROUTE): the start looks as it did with the wall
+ROUTE = {35: 1.6, 78: 1.3, 36: 1.6, 37: 1.3, 38: 1.6, 70: 1.6}   # keep more where Lara walks
 LAYER_PARAMS = {3: (1,), 10: (1,), 11: (1,), 12: (1,), 14: (1,), 17: (1,), 19: (1,), 13: (1, 2, 3), 20: (1, 2)}
 VDT = np.dtype([('p', '<i2', 4), ('n', 'u1', 4), ('l', 'u1', 4), ('c', 'u1', 4)])
 
@@ -331,18 +336,11 @@ class Port:
             rm.portals.append(dict(room=self.newidx[p['room']], normal=normal, verts=verts))
         if sealed:
             self.seals[self.newidx[ri]] = sealed
-            tex = rm.quads[0][4]
-            for p in sealed:                           # classic: a dark quad, seen from inside the room
-                n = np.array(p['normal'], float)
-                v = [np.array(x, float) for x in p['verts']]
-                order = [0, 1, 2, 3]
-                if np.dot(np.cross(v[1] - v[0], v[2] - v[0]), n) > 0:
-                    order = [0, 3, 2, 1]
-                base = len(rm.verts)
-                for k in order:
-                    rm.verts.append((int(v[k][0]), int(v[k][1]), int(v[k][2]), 8000))
-                    rm.vattr.append(0); rm.vlight2.append(8000)
-                rm.quads.append((base, base + 1, base + 2, base + 3, tex))
+            for p in sealed:                           # classic: the site's hoarding over the door (worksite.py)
+                xs = {v[0] for v in p['verts']}
+                assert len(xs) == 1 and tuple(p['normal']) == (-1, 0, 0) and ri == worksite.WALL_ROOM, (ri, p)
+                self.door_x = xs.pop() + ox
+                worksite.classic_quads(self.door_x, rm)
         rm.nz, rm.nx = src.nz, src.nx
         rm.sectors = []
         clicks = DY // 256
@@ -567,7 +565,7 @@ class Port:
             ni = self.newidx[ri]
             recs = [e for e in recs_by_room[ri] if sum(len(q) for q in e[2])]
             if ni in self.seals:
-                recs += self.seal_hd(ni, r, layer_of, Tris)
+                recs += self.seal_hd(ni, r, CL, Tris)
             tr = self.T['rooms'][ri]
             r28 = bytearray(tr['r28'])
             for k in range(tr['m']):
@@ -613,7 +611,7 @@ class Port:
             p = (lo + hi) / 2
             kept = C[H < np.minimum(1.0, p * Wt)].sum()
             lo, hi = (p, hi) if kept < FOLIAGE_BUDGET else (lo, p)
-        p = lo
+        p = min(lo, FOLIAGE_KEEP)
         keep_cost = 0
         groups = {}
         for it in items:
@@ -637,14 +635,10 @@ class Port:
             e[2][k] = (tri[np.concatenate(keep_t)] if keep_t else tri[:0]).reshape(-1).astype(np.uint32)
         self.say(f'Great Wall: foliage {len(items)} cards/bushes, {total} bytes -> kept {keep_cost} (p {p:.3f})')
 
-    def seal_hd(self, ni, r, layer_of, Tris):
+    def seal_hd(self, ni, r, CL, Tris):
+        """the building site at the sealed door (worksite.py): hoarding, signs, scaffolding"""
         ox, oz = self.origin(r)
-        T = Tris(ox, oz)
-        lay = self.lmap_id(114, layer_of)
-        for p in self.seals[ni]:
-            P = [np.array([v[0] + ox, v[1], v[2] + oz], float) for v in p['verts']]
-            T.quad(P, np.array(p['normal'], float), lay, [(0, 255), (255, 255), (255, 0), (0, 0)], l=0, c=6)
-        return [([rt, *pr], V, [I, np.zeros(0, np.uint32), np.zeros(0, np.uint32)]) for rt, pr, V, I in T.arrays()]
+        return worksite.hd_records(self.door_x, ox, oz, CL['worksite'], Tris)
 
     def lmap_id(self, tr2_id, layer_of):
         for l in range(1, len(self.T['ids']) + 1):

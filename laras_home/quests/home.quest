@@ -800,3 +800,37 @@ on = talk welder
 camera = over_npc
 say = welder: Mending the railings round the square. Somebody keeps vaulting over them.
 say = lara: Hm.
+
+; ----------------------------------------------------------------------------------------------- the building site
+
+; TR2's Great Wall past the mountain tunnel (laras_home: wallport.py) is Lara's theme park, still being built. The
+; east tower's door, high above the gully, is boarded up (worksite.py). The foreman stands on the ledge below it, where
+; she would climb up. He knows who pays the wages, and he tries to mind his language.
+[npc foreman]
+object = 33             ; NATLA's slot: TR2's WORKER3B, the rig hand with the steel pipe (the town's deckhand too)
+near = 169.55 0.5
+angle = -135
+name = Foreman
+look = 6
+reach = 1.8
+solid = 0.32
+idle = 6
+
+[talk foreman]
+on = talk foreman
+once = yes
+camera = auto
+say = foreman: Oi! Hold it right there, you can't just... Ah. Miss Croft. Sorry, ma'am. Didn't see it was you.
+say = foreman: Can't let you up there, though. Not even you. It's a live site, and that tower's held together with scaffold clips and swearing.
+say = foreman: Loose blocks, open drops, a pool nobody's drained. You go in and break your neck, it's my name in the accident book. With respect, ma'am.
+say = lara: When will it be finished?
+say = foreman: A month, give or take. Then she's a proper theme park, top to bottom. Turnstiles, gift shop, the lot.
+say = foreman: Mind if I ask, though? What in God's name is a Great Wall doing up the back of an English mountain?
+say = lara: You'll see. Eventually.
+say = lara: Oh, and looking at you, there'll be a few jobs going for extras when the attraction opens. Send me your CV.
+
+[talk foreman_again]
+on = talk foreman
+camera = auto
+say = foreman: Still shut, Miss Croft. A month, like I said. No hard hat, no entry. Even for the boss.
+say = foreman: Got that CV ready, by the way. Brought my own pipe for the audition and all.

@@ -212,6 +212,20 @@ def place_townsfolk(E, TW, town, say):
     say(f'extras: {len(town.TOWNSFOLK)} townsfolk in the town')
 
 
+def place_foreman(E, WP, worksite, say):
+    """the foreman of the Great Wall's building site, on the ledge below the boarded door (worksite.py; his talk:
+    home.quest `foreman`). His model is the town deckhand's (slot 33): a second item of it."""
+    S = 1024
+    x, z, floor = worksite.NPC_SPOT
+    room = WP.newidx[worksite.WALL_ROOM]
+    s = E.sector(room, int(x * S), int(z * S))
+    assert s[3] == floor, ('the foreman is not on his ledge', s)
+    a = int(round(worksite.NPC_ANGLE / 360.0 * 65536))
+    i = E.item(worksite.FOREMAN, room, x * S, floor * 256, z * S, a)
+    say(f'extras: foreman item {i} (slot {worksite.FOREMAN}) in room {room} at ({x * S:.0f}, {floor * 256}, {z * S:.0f})')
+    return i
+
+
 # ---------------------------------------------------------------- the quest's items (home.quest)
 KEY = 133                       # KEY_OPTION1 (the Neptune key's model): the quest makes it a pickup (pickup = yes)
 GUN_ITEM = 84                   # the pistols, a pickup sprite of GYM's own

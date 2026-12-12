@@ -35,6 +35,7 @@ import coastsnd  # noqa: E402
 import coastland  # noqa: E402
 import town  # noqa: E402
 import wallport  # noqa: E402
+import worksite  # noqa: E402
 import subprocess  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -603,6 +604,7 @@ def main():
     extras.place_npcs(E, C, coastland.F, say)
     extras.place_quest_items(E, IB, closet, C, coastland.F, say)
     extras.place_townsfolk(E, TW, town, say)
+    extras.place_foreman(E, WP, worksite, say)
     # The tutorial's last line (CD track 50, on the pool's rim) arms the engine's countdown to the level's end
     # (tomb1_orig 0xB0BC: 4 s after its one-shot flag, LevelComplete). The home's way out is the mountain passage.
     say('tutorial end (track 50) dropped from', drop_cd_track(A, 50), 'triggers')
@@ -703,6 +705,7 @@ def main():
     say('town textures', TL)
     say('coast textures', CL)
     WP.layers(new_ids, map_hd, CL, greatwall.TEXSRC)
+    new_ids.append(add_tex(worksite.make_atlas(os.path.join(OUT, 'sky')))); CL['worksite'] = len(new_ids)
     # HD models of objects brought from the other games (extras.IMPORTS_TR2): the TRM with its texture ids moved
     # into GYM's free range (a TRM names 1\TEX\<id>.DDS directly: u32 count at 0x34, then u16 ids)
     # A picture several models share (a mercenary's gear, a monk's robe) is copied once: the game appends every
