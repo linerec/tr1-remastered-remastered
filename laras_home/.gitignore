@@ -1,0 +1,11 @@
+# Generated, game or test-output files: build_home.py / install_home.py / the gt scripts make them again.
+build/
+out/
+backup/
+__pycache__/
+*.pyc
+*.png
+*.jpg
+*.bak
+*.bak[0-9]*
+*.log

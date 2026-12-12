@@ -1,0 +1,802 @@
+; Lara's Home: Winston keeps the mountain track.
+;
+; The track to the caves (the old training ground) starts behind the house's coast and climbs north (toward -z) between
+; two walls, cells x 150..152. Winston stands at its foot. He lets Lara up only dressed for it (flag `dressed`, set in
+; the dressing room off the library) and armed (her pistols, left on the beach). Until then the row he stands in is a
+; wall, so she cannot slip past him. The dressing room is locked; its key lies at the bottom of the pool.
+;
+; Coordinates: blocks (one floor tile = 1024 units), x then z. See docs/QUESTS.md in the TRR proxy for the format.
+
+[quest]
+level = 0
+title = The Mountain Track
+
+[npc winston]
+object = 184            ; TEMP5: TR2's Winston (trr_home imports him there)
+name = Winston
+eye = 600               ; he stoops
+look = 6                ; turns to Lara when she is this close
+reach = 1.8             ; Action or E this close: talk
+solid = 0.32
+idle = 0
+walk = 1 2 3            ; start, loop, stop
+walk_speed = 9
+
+; Where she walks into him, coming up from the coast (z 66 and on).
+[zone gate]
+area = 150 64.0 153 65.75
+
+; The row he stands in, wall to wall: she stops in front of him.
+[barrier gate]
+cells = 150 64 152 64
+open_when = gate_open
+
+; The dressing room's door in the library's east wall (trr_home: closet.py), and the floor in front of it.
+[item wardrobe]
+object = 57             ; DOOR_TYPE1: the panelled door from St Francis' Folly
+near = 44.5 48.5
+
+[zone wardrobe]
+area = 43.4 47.95 44.95 49.05
+height = -2816 -1000    ; the library, not the cellar under it
+
+; Its key: the Neptune key's model, lying at the bottom of the pool. The engine picks it up like any key, underwater too.
+[item poolkey]
+object = 133            ; KEY_OPTION1 (Lara carries it as key1)
+near = 39.35 59.6
+pickup = yes
+
+; ----------------------------------------------------------------------------------------------- not dressed for it
+
+[talk gate_dress]
+on = enter gate
+npc = winston
+when = !dressed
+once = yes
+camera = over_npc
+say = winston: Ah. Lady Croft. And where might we be going, dressed like that?
+say = lara: Up the mountain. It's only a walk, Winston.
+say = winston: Only a walk. That is precisely what you said in Peru, Madam.
+say = winston: "Only a walk," you said. "Up to the tomb and back." And that poor guide went on ahead of you to open the doors.
+say = lara: The wolves. Yes, I remember.
+say = winston: Do you? Because I remember the hospital bills.
+say = winston: The newspapers had him torn to pieces, you know. He was not. He was bitten. Rather a lot.
+say = winston: Fourteen weeks in traction. Two new teeth. A physiotherapist in Lima called Gustavo, who charges by the quarter hour.
+say = winston: He telephoned, Madam. Every Sunday. Reverse charges.
+say = lara: He was paid, Winston.
+say = winston: He was paid by me! Out of the household accounts! The new curtains for the morning room went to Peru, Madam. In an envelope.
+say = winston: Why must other people be mauled so that you can enjoy your hobby? Is there a guide left in South America who will still take your calls?
+say = lara: It isn't a hobby.
+say = winston: And now you propose to walk up a cliff path, in the cold, in your gym things. No coat. No rope. Not so much as a sandwich.
+say = winston: Your late father would have been appalled. Lord Croft never crossed so much as the lawn without a hat and a hip flask.
+say = lara: Are you quite finished?
+say = winston: Very nearly. Do change into something sensible. Your expedition gear is in the dressing room off the library.
+say = winston: Where you locked it. As usual.
+do = note Change into your expedition gear (the dressing room, off the library)
+
+[talk gate_dress_again]
+on = enter gate
+npc = winston
+when = !dressed
+camera = over_npc
+say = winston: Still in your gym things, I see. The answer is still no, Madam. Gustavo sends his regards.
+
+; ----------------------------------------------------------------------------------------------- not armed
+
+[talk gate_guns]
+on = enter gate
+npc = winston
+when = dressed, !has pistols
+once = yes
+camera = over_npc
+say = winston: Much better. Proper boots, at last. But you are not going up there unarmed, surely?
+say = winston: There are wolves on that mountain, Madam. And we all know how you and wolves get on.
+say = lara: My pistols... I left them down on the beach this morning.
+say = winston: On the beach. Two loaded pistols. Lying in the sand. Where the vicar walks his dog.
+say = winston: Fetch them, if you please. I shall wait here. As always.
+do = note Find your pistols (the beach, under the cliff)
+
+[talk gate_guns_again]
+on = enter gate
+npc = winston
+when = dressed, !has pistols
+camera = over_npc
+say = winston: No pistols, no mountain. I'm sure they're exactly where you left them. Under the vicar's dog, very likely.
+
+; ----------------------------------------------------------------------------------------------- ready
+
+[talk gate_pass]
+on = enter gate
+npc = winston
+when = dressed, has pistols
+once = yes
+camera = over_npc
+say = winston: Dressed, and armed. I suppose there is no stopping you now.
+say = winston: It is always the same with you, Madam. Begin something enormous first, and think about it afterwards. If at all.
+say = winston: Turning a perfectly good hill into a cave. A "training ground". Ropes, traps, spikes, a boulder I am not allowed to dust...
+say = winston: And then one morning you come down to breakfast and announce that the Great Wall of China is "rather splendid".
+say = winston: And the next thing I know there are four hundred tons of masonry on the back hill, and the planning office writes to me every week.
+say = lara: It's a very good copy.
+say = winston: It is a very good copy of something that already exists, Madam. In China. Where it belongs.
+say = winston: I could not look the late Lord Croft in the eye. I truly could not.
+say = lara: Don't wait up, Winston.
+say = winston: I never do, Madam. Mind the edge on the way up. And do try not to injure anybody.
+do = set gate_open
+do = walk winston 150.4 64.3 90
+do = note The mountain track is open
+
+; ----------------------------------------------------------------------------------------------- Action / E by him
+
+[talk winston_before]
+on = talk winston
+when = !gate_open
+camera = over_npc
+say = winston: Proper clothes and your pistols, Madam. Then we shall talk about mountains.
+
+[talk winston_after]
+on = talk winston
+when = gate_open
+camera = over_npc
+say = winston: Will that be all, Madam? The tea won't keep forever.
+
+; ----------------------------------------------------------------------------------------------- the dressing room
+
+[talk wardrobe_locked]
+on = use wardrobe
+when = !has key1
+once = yes
+camera = none
+prompt = Open the door
+say = lara: Locked. Of course it is. I locked it myself.
+say = lara: The key... I had it this morning. I must have lost it while I was swimming.
+say = lara: It'll be at the bottom of the pool.
+do = note Find the dressing-room key (the bottom of the pool)
+
+[talk wardrobe_locked_again]
+on = use wardrobe
+when = !has key1
+camera = none
+prompt = Open the door
+say = lara: Still locked. The key must be somewhere at the bottom of the pool.
+
+; With the key she unlocks the door, goes in, changes (a moment's black) and comes out in her expedition gear. She
+; keeps the key: Lara's Home is entered fresh each time, and her gym things come back with it.
+[talk wardrobe_open]
+on = use wardrobe
+when = has key1, !dressed
+camera = none
+prompt = Unlock the door
+say = lara: Something sensible, he says.
+do = walk lara 44.35 48.5 90
+do = wait lara
+do = anim lara 131
+do = wait lara
+do = open wardrobe
+do = wait 1400
+do = walk lara 45.8 48.5
+do = wait lara
+do = fade out 600
+do = outfit classic
+do = wait 500
+do = move lara 45.8 48.5 270
+do = fade in 600
+do = walk lara 44.3 48.5
+do = wait lara
+do = close wardrobe
+do = set dressed
+
+[talk wardrobe_dressed]
+on = use wardrobe
+when = dressed
+camera = none
+prompt = Open the door
+say = lara: I have everything I need. Winston will just have to find something else to complain about.
+
+; ----------------------------------------------------------------------------------------------- the lookout
+
+; The terrace at the forecourt's west end (trr_home: greatwall.py). The copy of the Great Wall runs west along the
+; ridge and turns down the hill, and the far ranges carry it on to the horizon. A fixed shot over her shoulder, west.
+[zone lookout]
+area = 149.1 35.0 150.4 37.9
+height = -20500 -18400
+
+[talk lookout]
+on = enter lookout
+once = yes
+camera = view 153.8 -22000 35.4 look 138.5 -17900 40.5
+say = lara: "Four hundred tons of masonry", he says. "The planning office", he says.
+say = lara: Look at it, though. Nothing to be done about it: it's simply magnificent.
+say = lara: One of these days I'll take the helicopter and fly out and see where it ends.
+
+; ----------------------------------------------------------------------------------------------- what she finds
+
+; Two orders: clothes first (dressed_line, then found_pistols_dressed on the beach) or pistols first (found_pistols, then
+; dressed_line_armed in the dressing room). Auto talks play once each.
+[talk dressed_line]
+on = auto
+when = dressed, !has pistols
+camera = none
+say = lara: Much better. Now, the pistols. I left them on the beach, I think.
+
+[talk dressed_line_armed]
+on = auto
+when = dressed, has pistols, !seen dressed_line
+camera = none
+say = lara: Much better. Now let's see what Winston finds to complain about.
+
+[talk found_key]
+on = auto
+when = has key1, !dressed
+camera = none
+say = lara: There you are. Now... the dressing room.
+
+[talk found_pistols]
+on = auto
+when = has pistols, !dressed
+camera = none
+say = lara: There they are. Sand in the barrels again, I expect.
+
+[talk found_pistols_dressed]
+on = auto
+when = has pistols, dressed, seen dressed_line
+camera = none
+say = lara: There they are. Sand in the barrels again, I expect. Right, Winston. No more excuses.
+
+; --------------------------------------------------------------------------------------------------------------- the town
+
+; The town behind the estate (trr_home: town.py): out through the back gate in the sunken garden's west wall.
+; Its folk are humans from all three games, each in a slot of its own or sharing one (`near` tells them apart).
+; `angle` turns them back the way they were placed: the engine turns enemies a little at random when the level
+; starts. None of them is ever triggered, so none of them fights.
+
+[npc porter]
+object = 32            ; TR1 Kold
+name = Gatekeeper
+near = 25.2 43.2
+angle = -90
+look = 3
+idle = 7
+
+[npc constable]
+object = 10            ; TR3 MP1
+name = Constable
+near = 22.6 47
+angle = -110
+look = 3
+idle = 6
+
+[npc punk]
+object = 9             ; TR3 PUNK1
+name = Local Lad
+near = 21.6 39.2
+angle = -60
+look = 3
+idle = 6
+
+[npc guard]
+object = 15            ; TR3 SECURITY_GUARD
+name = Bank Guard
+near = 23 65.6
+angle = 180
+look = 3
+idle = 0
+
+[npc businesswoman]
+object = 16            ; TR3 LON_BOSS
+name = Businesswoman
+near = 20.7 52.8
+angle = 120
+look = 3
+idle = 7
+
+[npc stranger]
+object = 20            ; TR3 TONY
+name = Stranger
+near = 13 45.6
+angle = 100
+look = 3
+idle = 0
+
+[npc colonel]
+object = 23            ; TR3 ARMY_WINSTON
+name = Old Soldier
+near = 15.9 43.4
+angle = -70
+look = 3
+idle = 2
+
+[npc grocer]
+object = 7             ; TR3 CIVVIE
+name = Greengrocer
+near = 11.5 50.85
+angle = 180
+look = 3
+idle = 6
+
+[npc salesman]
+object = 25            ; TR2 CULT2
+name = Stallholder
+near = 14 50.85
+angle = 180
+look = 3
+idle = 0
+
+[npc fishmonger]
+object = 186           ; TR2 WORKER4
+name = Fishmonger
+near = 16.5 50.85
+angle = 180
+look = 3
+idle = 12
+
+[npc monk]
+object = 187           ; TR2 MONK1
+name = Monk
+near = 12.1 41.2
+angle = 40
+look = 3
+idle = 0
+
+[npc brother]
+object = 188           ; TR2 MONK2
+name = Young Monk
+near = 12.8 40.5
+angle = 10
+look = 3
+idle = 0
+
+[npc tourist]
+object = 31            ; TR1 cowboy
+name = Tourist
+near = 17.2 40.3
+angle = -60
+look = 3
+idle = 14
+
+[npc clerk]
+object = 185           ; TR2 CHINESE3
+name = Town Clerk
+near = 10.4 44
+angle = 90
+look = 3
+idle = 3
+
+[npc mayor]
+object = 34            ; TR2 CHINESE1
+name = Mayor
+near = 10.4 46.3
+angle = 90
+look = 3
+idle = 33
+
+[npc mountaineer]
+object = 26            ; TR2 BANDIT1
+name = Mountaineer
+near = 7 30.4
+angle = 90
+look = 3
+idle = 0
+
+[npc traveller]
+object = 24            ; TR3 STHPAC_MERCENARY
+name = Traveller
+near = 17.8 30.6
+angle = -100
+look = 3
+idle = 12
+
+[npc drifter]
+object = 73            ; TR3 LON_MERCENARY1 (PHOTO_OPTION)
+name = Drifter
+near = 23.5 58.2
+angle = -160
+look = 3
+idle = 12
+
+[npc swat]
+object = 18            ; TR3 SWAT_GUN
+name = Armed Officer
+near = 18.8 59.4
+angle = 90
+look = 3
+idle = 12
+
+[npc sergeant]
+object = 11            ; TR3 MP2
+name = Sergeant
+near = 8.6 59
+angle = 90
+look = 3
+idle = 0
+
+[npc dealer]
+object = 28            ; TR1 Pierre
+name = Antiques Dealer
+near = 22 63
+angle = 160
+look = 3
+idle = 0
+
+[npc loafer]
+object = 27            ; TR1 Larson
+name = Idler
+near = 25.4 60
+angle = -90
+look = 3
+idle = 0
+
+[npc cabby]
+object = 7             ; TR3 CIVVIE
+name = Cabby
+near = 21 27
+angle = 30
+look = 3
+idle = 6
+
+[talk porter]
+on = talk porter
+camera = over_npc
+say = porter: Afternoon, Lady Croft. Back gate's open again, I see.
+say = porter: Mind how you go. The town clock's five minutes fast. Always has been.
+
+[talk constable]
+on = talk constable
+camera = over_npc
+say = constable: Afternoon, miss. Quiet day. Someone reported a woman climbing the town hall in her shorts.
+say = constable: I don't suppose... no. No, of course not. Carry on.
+
+[talk punk]
+on = talk punk
+camera = over_npc
+say = punk: Nice house you've got up there. Big wall. Big gate. Ever think of sharing?
+say = lara: Not really.
+
+[talk guard]
+on = talk guard
+camera = over_npc
+say = guard: Bank's shut, madam. Has been since the last lady asked how thick the vault door was.
+
+[talk businesswoman]
+on = talk businesswoman
+camera = over_npc
+say = businesswoman: Ms Croft. I've made three offers on your estate this year. You've turned down every one.
+say = lara: Four. You've forgotten the one with the helicopter pad.
+say = businesswoman: I never forget a refusal, Ms Croft.
+
+[talk stranger]
+on = talk stranger
+camera = over_npc
+say = stranger: Don't look at the monument too long, lady. It looks back.
+say = lara: I'll bear that in mind.
+
+[talk colonel]
+on = talk colonel
+camera = over_npc
+say = colonel: Knew your father, young lady. Shocking shot. Marvellous company.
+say = colonel: You, on the other hand, I hear every Sunday morning. Half past six. Without fail.
+
+[talk grocer]
+on = talk grocer
+camera = over_npc
+say = grocer: Apples? Pears? Your butler buys half my stall every Thursday, you know.
+say = grocer: Says you never eat a bit of it. Says you live on biscuits and adrenaline.
+
+[talk salesman]
+on = talk salesman
+camera = over_npc
+say = salesman: Genuine antiquities! Ancient relics! Straight out of the tomb!
+say = lara: That one was made in Brighton.
+say = salesman: ...Not so loud, love.
+
+[talk fishmonger]
+on = talk fishmonger
+camera = over_npc
+say = fishmonger: Fresh this morning! Well. This morning-ish.
+
+[talk monk]
+on = talk monk
+camera = over_npc
+say = monk: We are a long way from home. Your clock tower rings slightly flat. It is very calming.
+
+[talk brother]
+on = talk brother
+camera = over_npc
+say = brother: My brother counts the pigeons. I count the people who feed them. We are both very busy.
+
+[talk tourist]
+on = talk tourist
+camera = over_npc
+say = tourist: Pardon me, ma'am. Which way to the castle up on the hill?
+say = lara: That's not a castle. That's my house.
+say = tourist: Well, I'll be. Folks live in that?
+
+[talk clerk]
+on = talk clerk
+camera = over_npc
+say = clerk: The council meets on Tuesdays. It argues on Tuesdays. It decides nothing on Tuesdays.
+
+[talk mayor]
+on = talk mayor
+camera = over_npc
+say = mayor: Lady Croft! Splendid. Now, about planning permission for that wall on the hill...
+say = lara: Not today, Mayor.
+
+[talk mountaineer]
+on = talk mountaineer
+camera = over_npc
+say = mountaineer: Going up the mountain track? Wrap up warm. And take a sandwich.
+
+[talk traveller]
+on = talk traveller
+camera = over_npc
+say = traveller: Just passing through. Lost my boat. Long story.
+
+[talk drifter]
+on = talk drifter
+camera = over_npc
+say = drifter: I know you. You're the one who goes down holes in the ground for a living.
+say = lara: Something like that.
+
+[talk swat]
+on = talk swat
+camera = over_npc
+say = swat: Routine patrol, madam. Nothing to see. Please keep moving.
+
+[talk sergeant]
+on = talk sergeant
+camera = over_npc
+say = sergeant: Lady Croft. Seventeen calls this month about gunfire from your estate.
+say = lara: Target practice.
+say = sergeant: Eighteen, then.
+
+[talk dealer]
+on = talk dealer
+camera = over_npc
+say = dealer: Mademoiselle Croft. Should you ever find something... unusual, my shop is just round the corner. Discretion assured.
+say = lara: That's what worries me.
+
+[talk loafer]
+on = talk loafer
+camera = over_npc
+say = loafer: Nice day for it.
+say = lara: For what?
+say = loafer: Dunno. Nothing, probably.
+
+[talk cabby]
+on = talk cabby
+camera = over_npc
+say = cabby: Need a cab, love? No? Well, you know where I'll be. Right here. All day.
+
+; the rest of TR2's and TR3's people
+
+[npc blackcoat]
+object = 12            ; TR2 CULT1
+name = Man in Black
+near = 23.5 24.6
+angle = 0
+look = 3
+idle = 5
+
+[npc docker]
+object = 29            ; TR2 WORKER3
+name = Docker
+near = 24.5 30.2
+angle = -60
+look = 3
+idle = 11
+
+[npc exterminator]
+object = 125           ; TR3 FLAMETHROWER_BLOKE
+name = Exterminator
+near = 22.2 33.8
+angle = 60
+look = 3
+idle = 12
+
+[npc watchman]
+object = 13            ; TR2 CULT1B
+name = Night Watchman
+near = 25.4 35.5
+angle = -90
+look = 3
+idle = 0
+
+[npc furtrader]
+object = 75            ; TR2 BANDIT2B
+name = Fur Trader
+near = 23.6 41.6
+angle = -90
+look = 3
+idle = 0
+
+[npc butler]
+object = 149           ; TR3 WINSTON
+name = Old Butler
+near = 25.6 46.5
+angle = -120
+look = 3
+idle = 2
+
+[npc hunter]
+object = 74            ; TR2 BANDIT2
+name = Hunter
+near = 24.4 51
+angle = -90
+look = 3
+idle = 0
+
+[npc mechanic]
+object = 148           ; TR3 BOB
+name = Mechanic
+near = 23 54.4
+angle = -90
+look = 3
+idle = 6
+
+[npc dockhand]
+object = 14            ; TR2 CULT1C
+name = Dock Hand
+near = 21.6 56
+angle = 90
+look = 3
+idle = 0
+
+[npc woodcutter]
+object = 107           ; TR3 TRIBEAXE
+name = Woodcutter
+near = 24.2 62
+angle = -120
+look = 3
+idle = 0
+
+[npc plumber]
+object = 122           ; TR2 WORKER1 (PUZZLE_DONE1)
+name = Plumber
+near = 10.5 30.5
+angle = 90
+look = 3
+idle = 5
+
+[npc deckhand]
+object = 33            ; TR2 WORKER3B
+name = Deckhand
+near = 13.4 29.4
+angle = 180
+look = 3
+idle = 6
+
+[npc musician]
+object = 123           ; TR3 BLOWPIPE
+name = Street Musician
+near = 15 38.8
+angle = 180
+look = 3
+idle = 0
+
+[npc masked]
+object = 19            ; TR2 CULT3
+name = Masked Reveller
+near = 18.5 48.5
+angle = -135
+look = 3
+idle = 2
+
+[npc pilgrim]
+object = 76            ; TR2 DYING_MONK
+name = Sleeping Pilgrim
+near = 6 59.5
+angle = 90
+look = 3
+idle = 0
+
+[npc explorer]
+object = 124           ; TR3 WHITE_SOLDIER
+name = Polar Explorer
+near = 11.8 58.6
+angle = 90
+look = 3
+idle = 12
+
+[npc welder]
+object = 98            ; TR2 WORKER2 (GAMMA_OPTION)
+name = Welder
+near = 14.5 59.5
+angle = -90
+look = 3
+idle = 12
+
+[talk blackcoat]
+on = talk blackcoat
+camera = over_npc
+say = blackcoat: Lovely weather. I'm not following anyone. I just like this corner.
+
+[talk docker]
+on = talk docker
+camera = over_npc
+say = docker: Used to work on an oil rig. Months out at sea. This is my holiday.
+say = docker: I'm not enjoying it.
+
+[talk exterminator]
+on = talk exterminator
+camera = over_npc
+say = exterminator: Rats, wasps, moles. Big spiders, now and then. You'd be surprised what lives under a town.
+say = lara: I really wouldn't.
+
+[talk watchman]
+on = talk watchman
+camera = over_npc
+say = watchman: I do nights. I'm out in the day because I can't sleep. Because I do nights.
+
+[talk furtrader]
+on = talk furtrader
+camera = over_npc
+say = furtrader: Lovely coats! Warm as a tiger's back. Not from a tiger. Probably.
+
+[talk butler]
+on = talk butler
+camera = over_npc
+say = butler: Retired, madam. Forty years in service. I still lock the freezer out of habit.
+say = lara: Sensible man.
+
+[talk hunter]
+on = talk hunter
+camera = over_npc
+say = hunter: Came down from the mountains. Too many yetis this year.
+say = lara: There's no such thing.
+say = hunter: That's what they want you to think.
+
+[talk mechanic]
+on = talk mechanic
+camera = over_npc
+say = mechanic: Your quad bike's due a service, Lady Croft. And the jeep. And the... is that a motorboat?
+
+[talk dockhand]
+on = talk dockhand
+camera = over_npc
+say = dockhand: No boats in today. None yesterday either. There's no harbour, if I'm honest.
+
+[talk woodcutter]
+on = talk woodcutter
+camera = over_npc
+say = woodcutter: Came for the market. Sold nothing. All the trees round here are on your estate.
+
+[talk plumber]
+on = talk plumber
+camera = over_npc
+say = plumber: Your butler rang about the pool again, Lady Croft. Says someone keeps diving in from the balcony.
+
+[talk deckhand]
+on = talk deckhand
+camera = over_npc
+say = deckhand: My mate swears he saw a woman swim under our ship once. Under it. Never came up for air.
+
+[talk musician]
+on = talk musician
+camera = over_npc
+say = musician: Requests? I know one tune. It's a good tune.
+
+[talk masked]
+on = talk masked
+camera = over_npc
+say = masked: Is this the way to the masked ball?
+say = lara: That was last month.
+say = masked: ...Ah. That explains the looks.
+
+[talk pilgrim]
+on = talk pilgrim
+camera = over_npc
+say = pilgrim: Zzz... the tea... too strong... zzz...
+say = lara: Sleep well.
+
+[talk explorer]
+on = talk explorer
+camera = over_npc
+say = explorer: Just back from the Antarctic. Is it always this warm here?
+say = lara: It's fourteen degrees.
+say = explorer: Tropical.
+
+[talk welder]
+on = talk welder
+camera = over_npc
+say = welder: Mending the railings round the square. Somebody keeps vaulting over them.
+say = lara: Hm.
