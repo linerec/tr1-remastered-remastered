@@ -554,6 +554,9 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   three 2.7.0-beta lines, a known issue). Its first saves answered 403 with a Cloudflare challenge ("Failed to save
   mod", `cf-mitigated: challenge`); opening the edit page afresh and saving once more a little later went through. If
   a check for people comes up on the page itself, that is the owner's to answer.
+  The owner then could not find 2.7.0 on the page: the first heading read "A note from the author (2.6.0-beta)" and the
+  news sat only in the change list far below. So a section "New in <version>" now stands above that note, and the short
+  description (348 of 350) names the news too. At every release: rewrite both, leave the author's note to the owner.
   Checked in game first with this DLL: the new English talks at the gate, the dressing room and the pistols; the way
   from the tunnel into Caves; Caves' air as before.
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
