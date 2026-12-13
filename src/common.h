@@ -66,6 +66,7 @@ extern Mod fair_mod;        // fair.cpp: enemy behaviour that stays fair under f
 extern Mod flare_mod;       // flare.cpp: chest-mounted tactical flashlight ([flare])
 extern Mod rock_mod;        // rock.cpp: room surfaces as rough, cracked rock (tessellation sample, [rock])
 extern Mod quest_mod;       // quest.cpp: NPCs, dialogue and quests from trr_quests\*.quest ([quests]; not in the menu)
+extern Mod sound_mod;       // sound.cpp: acoustic spaces and sounds from trr_sounds\*.sound
 extern Mod climb_mod;       // climb.cpp: TR3 climbing on the walls a level marks climbable (<LEVEL>.CLB; not in the menu)
 // quest.cpp: the dialogue camera. Called by the LookAt hook (camera.cpp) with the view about to be set; true when it
 // changed it (a talk is playing or its camera is easing back). Game thread.
@@ -79,6 +80,15 @@ void quest_set_flag(const char* name, bool on);
 bool quest_npc_item(int item);
 // camera.cpp: puts the LookAt hook in place once (the Modern Camera and the dialogue camera share it). True when it is.
 bool camera_hook_install();
+// A quest look turns only the view; Lara's movement input stays live. Game thread.
+void camera_look(double x, double y, double z, double seconds);
+void camera_look_cancel();
+void camera_look_reset();
+void camera_look_pre();
+void camera_look_tick(bool busy);
+// Camera-only input hold, renewed each game tick (expires if the game stops ticking).
+void input_camera_hold(bool on);
+void wheel_camera_mouse(bool on);
 // rock.cpp: the Graphics panels (menu.cpp draws them; Customize, the Graphics row, Enter).
 //   kPanelGraphics: the switch, quality, the frame rate readout, the picture, the textures, and a row opening World.
 //   kPanelWorld: the switch, rough rock's look and values, plants, snow, the air, the water.

@@ -43,7 +43,7 @@ namespace {
 FILE* g_log = nullptr;
 wchar_t g_dir[MAX_PATH];
 wchar_t g_ini[MAX_PATH];
-wchar_t g_test_ini[MAX_PATH];   // trr_test.ini beside it, when there: a test run's overrides (cfg_int)
+wchar_t g_test_ini[MAX_PATH];   // trr_test.ini beside it, when there: a test run's overrides (cfg_int, cfg_str)
 bool g_test_ini_on = false;
 
 // post() runs in reverse order, so mods that spend extra Lara steps (dash, weapon) are listed after
@@ -52,7 +52,7 @@ bool g_test_ini_on = false;
 // facing so its pre() can redirect the air direction facing set up for the tick. wheel comes before the movement mods:
 // while it is open its pre() holds the camera angles still and takes fire / action out of the input. quest is second
 // so its post() runs nearly last: its barriers and NPCs correct where she ended up after everyone else moved her.
-Mod* const k_mods[] = {&autopilot_mod, &quest_mod, &kofont_mod, &giveall_mod, &wheel_mod, &map_mod, &minimap_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod, &noslide_mod, &grab_mod, &facing_mod,
+Mod* const k_mods[] = {&autopilot_mod, &sound_mod, &quest_mod, &kofont_mod, &giveall_mod, &wheel_mod, &map_mod, &minimap_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod, &noslide_mod, &grab_mod, &facing_mod,
                        &dash_mod, &weapon_mod, &jump_mod, &infjump_mod, &camera_mod, &aim_mod, &fireproof_mod,
                        &flare_mod, &aimfire_mod, &fair_mod, &hitfx_mod, &headshot_mod, &rock_mod, &climb_mod};
 constexpr int k_mod_count = sizeof(k_mods) / sizeof(k_mods[0]);
@@ -429,6 +429,10 @@ int cfg_int(const wchar_t* section, const wchar_t* key, int def) {
 }
 
 void cfg_str(const wchar_t* section, const wchar_t* key, const wchar_t* def, wchar_t* out, int out_len) {
+    if (g_test_ini_on && GetPrivateProfileStringW(section, key, L"", out, out_len, g_test_ini) > 0) {
+        log("config: [%ls] %ls = %ls (trr_test.ini)", section, key, out);
+        return;
+    }
     GetPrivateProfileStringW(section, key, def, out, out_len, g_ini);
 }
 

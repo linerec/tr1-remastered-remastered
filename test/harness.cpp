@@ -53,6 +53,8 @@ int wmain(int argc, wchar_t** argv) {
         static const uint8_t look_orig[5] = {0x48, 0x89, 0x5C, 0x24, 0x08};
         check(memcmp(base + 0x74A40, look_orig, 5) == 0, "refused: LookAt entry untouched");
         check(base[0x29440] == 0x40 && base[0x137D0] == 0x40, "refused: FireWeapon and DrawLara entries untouched");
+        check(memcmp(base + 0x2A15A, "\xFF\x90\x88\x02\x00\x00", 6) == 0 && base[0x174C0] == 0x48,
+              "refused: sound reverb call and level loop untouched");
         printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);
         return g_fail ? 1 : 0;
     }
@@ -65,6 +67,16 @@ int wmain(int argc, wchar_t** argv) {
     GetModuleInformation(GetCurrentProcess(), proxy, &mi, sizeof(mi));
     uint8_t* pb = (uint8_t*)mi.lpBaseOfDll;
     check((uint8_t*)imm >= pb && (uint8_t*)imm < pb + mi.SizeOfImage, "trampoline target lies inside the proxy DLL");
+    uint8_t* reverb = base + 0x2A15A;
+    bool sound_call = reverb[0] == 0xE8 && reverb[5] == 0x90;
+    if (sound_call) {
+        int32_t relative; memcpy(&relative, reverb + 1, 4);
+        uint8_t* stub = reverb + 5 + relative;
+        uint64_t hook; memcpy(&hook, stub + 2, 8);
+        sound_call = stub[0] == 0x48 && stub[1] == 0xB8 && stub[10] == 0xFF && stub[11] == 0xE0 &&
+                     (uint8_t*)hook >= pb && (uint8_t*)hook < pb + mi.SizeOfImage;
+    }
+    check(sound_call, "sound reverb indirect call replaced by checked call into proxy");
     printf("  orig=%p proxy=%p hook=%p trampoline=%p\n", (void*)base, (void*)pb, (void*)imm, (void*)target);
 
     // LookAt entry hook (camera): entry is now `jmp rel32` to a stub that jumps into the proxy,
@@ -103,6 +115,7 @@ int wmain(int argc, wchar_t** argv) {
     // Fireproof entry hooks: LavaBurn (5 stolen), flame control (8), lava drop control (5).
     struct Entry { uint32_t rva; size_t stolen; const char* name; uint8_t bytes[12]; };
     static const Entry entries[] = {
+        {0x174C0, 5, "sound level loop (restore acoustics at exit)", {0x48, 0x89, 0x5C, 0x24, 0x08}},
         {0x48120, 5, "LavaBurn", {0x48, 0x89, 0x4C, 0x24, 0x08}},
         {0x47B60, 8, "flame control", {0x40, 0x55, 0x56, 0x57, 0x48, 0x83, 0xEC, 0x30}},
         {0x48470, 5, "lava drop control", {0x48, 0x89, 0x5C, 0x24, 0x10}},

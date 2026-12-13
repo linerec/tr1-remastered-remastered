@@ -1,0 +1,460 @@
+// Acoustic spaces and a small additional mixer on the host's waveOut stream.
+// Game -> audio is a bounded SPSC queue. Banks stay alive until the audio thread acknowledges the next one.
+#include "common.h"
+#include "game_tr1.h"
+#include "sound.h"
+#include "sound_mix.h"
+#include <mmsystem.h>
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace trmod {
+namespace {
+using namespace sound;
+template<class T> T& at(uint8_t* p, size_t offset) { return *reinterpret_cast<T*>(p + offset); }
+template<class T> T limit(T v, T lo, T hi) { return (std::min)(hi, (std::max)(lo, v)); }
+using ReverbFn = void(*)(int);
+using LevelFn = int(*)(int);
+LevelFn g_level_orig = nullptr;
+int g_type = 3, g_reverb = 1, g_level = -1, g_timer = -1;
+bool g_session = false, g_dead = false, g_lara_outside = false;
+uint8_t *g_rooms = nullptr, *g_lara = nullptr;
+std::vector<uint8_t> g_indoors;
+Hold g_place_hold, g_out_hold;
+uint64_t g_generation = 0, g_bank_generation = 0, g_check = 0, g_stamp = 0;
+float g_beds = 1;
+State g_state;
+std::unique_ptr<Bank> g_bank, g_retiring;
+std::array<int, kMaxSounds> g_last_variant{};
+uint32_t g_random = 0x316B745;
+uint32_t g_serial = 0;   // never starts again: a voice knows a new order by a number it has not seen
+
+// One producer (game), one consumer (waveOut). Neither waits for the other.
+std::array<State, 8> g_queue;
+std::atomic<unsigned> g_write{0}, g_read{0};
+std::atomic<const Bank*> g_audio_bank{nullptr};
+std::atomic<bool> g_enabled{true}, g_in_level{false};
+Mixer g_mixer;
+State g_audio_state;
+void publish() {
+    const unsigned w = g_write.load(std::memory_order_relaxed);
+    if (w - g_read.load(std::memory_order_acquire) == g_queue.size()) return;
+    g_queue[w % g_queue.size()] = g_state;
+    g_write.store(w + 1, std::memory_order_release);
+}
+
+using WriteFn = MMRESULT(WINAPI*)(HWAVEOUT, LPWAVEHDR, UINT);
+using OpenFn = MMRESULT(WINAPI*)(LPHWAVEOUT, UINT, LPCWAVEFORMATEX, DWORD_PTR, DWORD_PTR, DWORD);
+using CloseFn = MMRESULT(WINAPI*)(HWAVEOUT);
+WriteFn g_write_orig = nullptr;
+OpenFn g_open_orig = nullptr;
+CloseFn g_close_orig = nullptr;
+std::atomic<HWAVEOUT> g_device{nullptr};
+std::atomic<int> g_format{0}, g_audio_report{0}; // 0 unknown, 1 verified, -1 unsupported
+bool g_audio_hook = false;
+std::atomic_flag g_rendering = ATOMIC_FLAG_INIT;
+HWAVEOUT g_probe_device = nullptr;
+LPSTR g_probe_buffers[2] = {};
+int g_probe_count = 0;
+
+MMRESULT WINAPI open_hook(LPHWAVEOUT output, UINT id, LPCWAVEFORMATEX format, DWORD_PTR callback, DWORD_PTR instance, DWORD flags) {
+    const MMRESULT result = g_open_orig(output, id, format, callback, instance, flags);
+    if (result == MMSYSERR_NOERROR && !(flags & WAVE_FORMAT_QUERY) && output && format) {
+        const bool ok = format->wFormatTag == WAVE_FORMAT_PCM && format->nChannels == 2 && format->nSamplesPerSec == 44100 &&
+                        format->wBitsPerSample == 16 && format->nBlockAlign == 4 && format->nAvgBytesPerSec == 176400;
+        g_device.store(*output, std::memory_order_release);
+        g_format.store(ok ? 1 : -1, std::memory_order_release);
+        g_audio_report.store(ok ? 1 : -1, std::memory_order_release);
+    }
+    return result;
+}
+MMRESULT WINAPI close_hook(HWAVEOUT device) {
+    const MMRESULT result = g_close_orig(device);
+    if (result == MMSYSERR_NOERROR && device == g_device.load()) { g_device.store(nullptr); g_format.store(0); }
+    return result;
+}
+MMRESULT WINAPI write_hook(HWAVEOUT device, LPWAVEHDR header, UINT size) {
+    if (header && size >= sizeof(WAVEHDR) && header->lpData && (header->dwFlags & WHDR_PREPARED) &&
+        header->dwBufferLength && header->dwBufferLength % 4 == 0 && header->dwBufferLength <= 176400 &&
+        !g_rendering.test_and_set(std::memory_order_acquire)) {
+        int format = g_format.load(std::memory_order_acquire);
+        if (format == 0) {
+            // The host usually opens its device before it loads tomb1.dll. Require its exact alternating buffers.
+            if (header->dwBufferLength != 0x2DF0 || g_probe_device != device) {
+                g_probe_device = device; g_probe_count = 0; g_probe_buffers[0] = g_probe_buffers[1] = nullptr;
+            }
+            if (header->dwBufferLength == 0x2DF0) {
+                const int slot = g_probe_count & 1;
+                if (g_probe_buffers[slot] && g_probe_buffers[slot] != header->lpData) g_probe_count = 0;
+                g_probe_buffers[g_probe_count & 1] = header->lpData;
+                if (++g_probe_count >= 4 && g_probe_buffers[0] != g_probe_buffers[1]) {
+                    g_device.store(device); g_format.store(1); format = 1; g_audio_report.store(2);
+                }
+            }
+        }
+        unsigned r = g_read.load(std::memory_order_relaxed);
+        const unsigned w = g_write.load(std::memory_order_acquire);
+        while (r != w) { g_audio_state = g_queue[r % g_queue.size()]; ++r; }
+        g_read.store(r, std::memory_order_release);
+        State state = g_audio_state;
+        state.active = state.active && g_enabled.load(std::memory_order_relaxed) && g_in_level.load(std::memory_order_relaxed);
+        if (format == 1 && device == g_device.load(std::memory_order_acquire)) {
+            g_mixer.render(reinterpret_cast<int16_t*>(header->lpData), header->dwBufferLength / 4, state, GetTickCount64());
+        } else g_mixer.silence(state.bank); // still acknowledge banks so acoustics can reload without supported audio
+        g_audio_bank.store(g_mixer.bank(), std::memory_order_release);
+        g_rendering.clear(std::memory_order_release);
+    }
+    return g_write_orig(device, header, size);
+}
+
+bool replace_import(uint8_t* image, const char* name, void* hook, void** original) {
+    const auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(image);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0) return false;
+    const auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(image + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC) return false;
+    const DWORD image_size = nt->OptionalHeader.SizeOfImage;
+    const auto& imports = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!imports.VirtualAddress || imports.VirtualAddress >= image_size || imports.Size > image_size - imports.VirtualAddress) return false;
+    auto* desc = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(image + imports.VirtualAddress);
+    for (size_t d = 0; d < imports.Size / sizeof(*desc) && desc[d].Name; ++d) {
+        if (!desc[d].OriginalFirstThunk) continue;
+        for (size_t n = 0;; ++n) {
+            const uint64_t a = uint64_t(desc[d].OriginalFirstThunk) + n * sizeof(IMAGE_THUNK_DATA64);
+            const uint64_t b = uint64_t(desc[d].FirstThunk) + n * sizeof(IMAGE_THUNK_DATA64);
+            if (a + 8 > image_size || b + 8 > image_size) break;
+            const uint64_t item = *reinterpret_cast<const uint64_t*>(image + a);
+            if (!item) break;
+            if (IMAGE_SNAP_BY_ORDINAL64(item) || item + 2 >= image_size) continue;
+            const char* imported = reinterpret_cast<const char*>(image + item + 2);
+            if (!memchr(imported, 0, image_size - static_cast<size_t>(item) - 2) || strcmp(imported, name)) continue;
+            void** slot = reinterpret_cast<void**>(image + b); DWORD old;
+            if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &old)) return false;
+            *original = *slot;
+            InterlockedExchangePointer(slot, hook);
+            VirtualProtect(slot, sizeof(void*), old, &old);
+            return true;
+        }
+    }
+    return false;
+}
+
+void restore_reverb() {
+    auto* host = at<uint8_t*>(g_base, tr1::RVA_IFACE_PTR);
+    if (host && g_type != 3) {
+        if (auto fn = at<ReverbFn>(host, 0x290)) fn(3);
+        g_type = 3;
+    }
+}
+Point camera_point() {
+    const auto* p = reinterpret_cast<const int32_t*>(g_base + tr1::RVA_CAMERA_POS_X);
+    return {p[0] / 1024.0f, p[1] / 1024.0f, p[2] / 1024.0f};
+}
+bool outside_room(int room) {
+    return room >= 0 && static_cast<size_t>(room) < g_indoors.size() && !g_indoors[room];
+}
+void listener() {
+    const uint64_t now = GetTickCount64();
+    const int room = at<int16_t>(g_base, tr1::RVA_CAMERA_ROOM);
+    g_state.eye = camera_point();
+    const bool outside = outside_room(room);
+    g_state.outside = g_out_hold.update(outside ? 1 : 0, now) != 0;
+    const int space = g_bank ? choose_space(*g_bank, g_level, room, g_state.eye, outside) : -1;
+    g_state.space = g_place_hold.update(space, now);
+    g_state.water = room >= 0 && static_cast<size_t>(room) < g_indoors.size() && (at<uint16_t>(g_rooms + room * tr1::ROOM_SIZE, tr1::ROOM_FLAGS) & 1);
+    const auto* target = reinterpret_cast<const int32_t*>(g_base + tr1::RVA_CAMERA_TARGET_X);
+    g_state.forward_x = target[0] / 1024.0f - g_state.eye.x;
+    g_state.forward_z = target[2] / 1024.0f - g_state.eye.z;
+}
+void reverb_hook(int amount) {
+    auto* host = at<uint8_t*>(g_base, tr1::RVA_IFACE_PTR);
+    if (!host) return;
+    int type = 3;
+    if (!g_dead && g_session && g_enabled.load() && g_reverb && g_state.active) {
+        listener();
+        const bool has_spaces = g_bank && g_bank_generation == g_generation && !g_bank->spaces.empty();
+        if (g_reverb == 2 || has_spaces) {
+            if (g_bank && g_state.space >= 0 && static_cast<size_t>(g_state.space) < g_bank->spaces.size()) {
+                type = g_bank->spaces[g_state.space].type; amount = g_bank->spaces[g_state.space].amount;
+            } else if (g_state.outside) { type = 0; amount = 0; }
+        }
+    }
+    if (g_type != type) {
+        if (auto fn = at<ReverbFn>(host, 0x290)) fn(type);
+        g_type = type;
+        log("sound: reverb type %d amount %d (camera room %d)", type, amount, at<int16_t>(g_base, tr1::RVA_CAMERA_ROOM));
+    }
+    if (auto fn = at<ReverbFn>(host, 0x288)) fn(amount);
+}
+bool hook_reverb() {
+    uint8_t* site = g_base + 0x2A15A;
+    static const uint8_t expected[] = {0xFF, 0x90, 0x88, 0x02, 0x00, 0x00};
+    if (memcmp(site, expected, sizeof(expected))) { log("sound: reverb call bytes differ at +0x2A15A; reverb unchanged"); return false; }
+    SYSTEM_INFO info; GetSystemInfo(&info);
+    const uintptr_t center = reinterpret_cast<uintptr_t>(site) & ~(uintptr_t(info.dwAllocationGranularity) - 1);
+    uint8_t* stub = nullptr;
+    for (uintptr_t distance = info.dwAllocationGranularity; distance < 0x70000000 && !stub; distance += info.dwAllocationGranularity) {
+        for (int side = 0; side < 2 && !stub; ++side) {
+            const uintptr_t address = side ? center + distance : center > distance ? center - distance : 0;
+            if (address) stub = static_cast<uint8_t*>(VirtualAlloc(reinterpret_cast<void*>(address), 32, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+        }
+    }
+    if (!stub) { log("sound: cannot allocate reverb trampoline"); return false; }
+    // Preserve the call's return address and ABI; the stub tail-jumps to our normal C++ function.
+    void* target = reinterpret_cast<void*>(&reverb_hook);
+    stub[0] = 0x48; stub[1] = 0xB8; memcpy(stub + 2, &target, 8); stub[10] = 0xFF; stub[11] = 0xE0;
+    DWORD old;
+    if (!VirtualProtect(site, 6, PAGE_EXECUTE_READWRITE, &old)) { VirtualFree(stub, 0, MEM_RELEASE); return false; }
+    const int32_t relative = static_cast<int32_t>(stub - (site + 5));
+    site[0] = 0xE8; memcpy(site + 1, &relative, 4); site[5] = 0x90;
+    VirtualProtect(site, 6, old, &old); FlushInstructionCache(GetCurrentProcess(), site, 6);
+    log("sound: reverb call +0x2A15A hooked (room type restored at level exit)");
+    return true;
+}
+
+struct File { std::wstring name; uint64_t stamp = 0; };
+struct Load {
+    std::wstring dir;
+    int level = -1;
+    uint64_t generation = 0, previous = 0, stamp = 0;
+    bool changed = false;
+    bool failed = false;
+    HMODULE module = nullptr;
+    std::unique_ptr<Bank> bank;
+};
+HANDLE g_worker = nullptr;
+Load* g_load = nullptr; // written by worker, read only after its handle is signalled
+std::wstring wide(const std::string& s) {
+    const int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.data(), static_cast<int>(s.size()), nullptr, 0);
+    std::wstring w(static_cast<size_t>(n), 0);
+    if (n) MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.data(), static_cast<int>(s.size()), &w[0], n);
+    return w;
+}
+std::string utf8(const std::wstring& s) {
+    const int n = WideCharToMultiByte(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0, nullptr, nullptr);
+    std::string out(static_cast<size_t>(n), 0);
+    if (n) WideCharToMultiByte(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), &out[0], n, nullptr, nullptr);
+    return out;
+}
+bool read_file(const std::wstring& path, std::vector<uint8_t>& bytes, size_t maximum) {
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    LARGE_INTEGER size; bool ok = GetFileSizeEx(f, &size) && size.QuadPart >= 0 && static_cast<uint64_t>(size.QuadPart) <= maximum;
+    if (ok) {
+        bytes.resize(static_cast<size_t>(size.QuadPart)); DWORD read = 0;
+        ok = ReadFile(f, bytes.data(), static_cast<DWORD>(bytes.size()), &read, nullptr) && read == bytes.size();
+    }
+    CloseHandle(f); return ok;
+}
+DWORD WINAPI load_worker(void* arg) {
+    Load& job = *static_cast<Load*>(arg);
+    try {
+        std::vector<File> files;
+        WIN32_FIND_DATAW data;
+        HANDLE find = FindFirstFileW((job.dir + L"\\*").c_str(), &data);
+        if (find != INVALID_HANDLE_VALUE) {
+            do {
+                if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+                const wchar_t* ext = wcsrchr(data.cFileName, L'.');
+                if (!ext || (_wcsicmp(ext, L".sound") && _wcsicmp(ext, L".wav"))) continue;
+                const uint64_t time = (uint64_t(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
+                files.push_back({data.cFileName, time ^ (uint64_t(data.nFileSizeHigh) << 32) ^ data.nFileSizeLow});
+            } while (FindNextFileW(find, &data));
+            FindClose(find);
+        }
+        std::sort(files.begin(), files.end(), [](const File& a, const File& b) { return a.name < b.name; });
+        job.stamp = 1469598103934665603ull;
+        for (const File& f : files) { for (wchar_t c : f.name) job.stamp = (job.stamp ^ c) * 1099511628211ull; job.stamp = (job.stamp ^ f.stamp) * 1099511628211ull; }
+        job.changed = job.stamp != job.previous;
+        if (job.changed) {
+            job.bank.reset(new Bank());
+            for (const File& f : files) {
+                const wchar_t* ext = wcsrchr(f.name.c_str(), L'.');
+                if (_wcsicmp(ext, L".sound")) continue;
+                std::vector<uint8_t> bytes;
+                if (!read_file(job.dir + L"\\" + f.name, bytes, 1024 * 1024)) {
+                    job.bank->problems.push_back(utf8(f.name) + ":1: cannot read .sound file (limit 1 MiB)"); continue;
+                }
+                parse(std::string(bytes.begin(), bytes.end()), utf8(f.name), *job.bank);
+            }
+            auto& entries = job.bank->entries; auto& spaces = job.bank->spaces;
+            entries.erase(std::remove_if(entries.begin(), entries.end(), [&](const Entry& e) { return e.level != job.level; }), entries.end());
+            spaces.erase(std::remove_if(spaces.begin(), spaces.end(), [&](const Space& s) { return s.level != job.level; }), spaces.end());
+            size_t memory = 0;
+            for (Entry& e : entries) {
+                for (const std::string& w : e.where) {
+                    if (w != "everywhere" && w != "outdoors" && w != "indoors" &&
+                        std::none_of(spaces.begin(), spaces.end(), [&](const Space& s) { return s.id == w; }))
+                        job.bank->problems.push_back(e.source + ":" + std::to_string(e.line) + ": unknown space " + w);
+                }
+                for (size_t i = 0; i < e.files.size(); ++i) {
+                    std::vector<uint8_t> bytes; Clip clip; std::string error;
+                    const std::wstring filename = wide(e.files[i]);
+                    if (filename.empty() || !read_file(job.dir + L"\\" + filename, bytes, 64 * 1024 * 1024)) error = "cannot read WAV (limit 64 MiB)";
+                    else if (decode_wav(bytes, clip, error)) {
+                        if (memory + clip.pcm.size() * 2 > 256 * 1024 * 1024) error = "decoded bank exceeds 256 MiB";
+                        else { memory += clip.pcm.size() * 2; e.clips.push_back(std::move(clip)); }
+                    }
+                    if (!error.empty()) job.bank->problems.push_back(e.source + ":" + std::to_string(e.file_lines[i]) + ": " + e.files[i] + ": " + error);
+                }
+            }
+        }
+    } catch (...) {
+        job.changed = false; job.failed = true; // retain the last complete bank; retry after the next interval
+    }
+    const HMODULE module = job.module;
+    FreeLibraryAndExitThread(module, 0);
+}
+void service_files(uint64_t now) {
+    if (g_retiring && (!g_audio_hook || g_audio_bank.load(std::memory_order_acquire) == g_bank.get())) g_retiring.reset();
+    if (g_worker && WaitForSingleObject(g_worker, 0) == WAIT_OBJECT_0 && !g_retiring) {
+        CloseHandle(g_worker); g_worker = nullptr;
+        std::unique_ptr<Load> job(g_load); g_load = nullptr;
+        if (job->failed) log("sound: trr_sounds:0: file worker failed; keeping the previous bank and retrying");
+        if (job->generation == g_generation && job->changed && job->bank) {
+            g_stamp = job->stamp;
+            for (const auto& problem : job->bank->problems) log("sound: %s", problem.c_str());
+            g_retiring = std::move(g_bank); g_bank = std::move(job->bank);
+            g_bank_generation = g_generation;
+            g_state.controls = {}; g_last_variant.fill(-1); g_place_hold = Hold();
+            log("sound: level %d loaded: %zu spaces, %zu sounds", g_level, g_bank->spaces.size(), g_bank->entries.size());
+        }
+    }
+    if (!g_worker && !g_retiring && now >= g_check) {
+        g_check = now + 1000;
+        std::unique_ptr<Load> job(new Load());
+        job->dir = std::wstring(module_dir()) + L"\\trr_sounds";
+        job->level = g_level; job->generation = g_generation; job->previous = g_stamp;
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&load_worker), &job->module)) return;
+        g_load = job.release();
+        g_worker = CreateThread(nullptr, 0, load_worker, g_load, 0, nullptr);
+        if (!g_worker) { FreeLibrary(g_load->module); delete g_load; g_load = nullptr; log("sound: cannot start file worker"); }
+    }
+}
+void classify_rooms() {
+    const int count = at<int16_t>(g_base, tr1::RVA_ROOM_COUNT);
+    if (!g_rooms || count <= 0 || count > tr1::MAX_ROOMS_SANITY) { g_indoors.clear(); return; }
+    std::vector<Room> rooms(static_cast<size_t>(count));
+    for (int i = 0; i < count; ++i) {
+        auto* r = g_rooms + i * tr1::ROOM_SIZE;
+        rooms[i].flags = at<uint16_t>(r, tr1::ROOM_FLAGS);
+        const int nx = at<int16_t>(r, tr1::ROOM_NX), nz = at<int16_t>(r, tr1::ROOM_NZ);
+        auto* sectors = at<uint8_t*>(r, tr1::ROOM_SECTORS);
+        if (!sectors || nx <= 0 || nz <= 0 || nx > 256 || nz > 256) continue;
+        for (int j = 0; j < nx * nz; ++j) {
+            auto* s = sectors + j * tr1::SECTOR_STRIDE;
+            rooms[i].sectors.push_back({at<int8_t>(s, tr1::SECTOR_FLOOR), at<uint8_t>(s, tr1::SECTOR_SKY)});
+        }
+    }
+    g_indoors = classify(rooms);
+    log("sound: level %d classified: %zu rooms, %zu outdoors (level-start portals)", g_level, g_indoors.size(),
+        static_cast<size_t>(std::count(g_indoors.begin(), g_indoors.end(), uint8_t(0))));
+}
+void tick() {
+    const uint64_t now = GetTickCount64();
+    g_enabled.store(sound_mod.on);
+    if (!g_session || !tr1::lara_item()) { g_state.active = false; g_lara_outside = false; restore_reverb(); publish(); return; }
+    auto* host = at<uint8_t*>(g_base, tr1::RVA_IFACE_PTR);
+    const auto get_game = host ? at<int(*)()>(host, 0x18) : nullptr;
+    if (!get_game || get_game() != 0 || demo_running()) { g_state.active = false; g_lara_outside = false; restore_reverb(); publish(); return; }
+    const int level = at<int>(g_base, tr1::RVA_LEVEL_NUMBER), timer = at<int>(g_base, tr1::RVA_LEVEL_TIMER);
+    if (level != g_level || tr1::rooms() != g_rooms || tr1::lara_item() != g_lara || timer < g_timer) {
+        restore_reverb(); g_level = level; g_rooms = tr1::rooms(); g_lara = tr1::lara_item();
+        ++g_generation; g_stamp = 0; g_check = 0; g_place_hold = Hold(); g_out_hold = Hold();
+        for (Control& c : g_state.controls) { c.serial = ++g_serial; c.playing = false; }
+        classify_rooms();
+    }
+    g_timer = timer;
+    service_files(now);
+    g_lara_outside = outside_room(at<int16_t>(g_lara, tr1::ITEM_ROOM));
+    g_state.bank = g_bank.get(); g_state.tick = now; g_state.level = level;
+    g_state.active = sound_mod.on; g_state.beds = g_beds;
+    g_state.sfx = limit(at<int16_t>(host, 0x85C), int16_t(0), int16_t(10)) / 10.0f;
+    g_state.music = limit(at<int16_t>(host, 0x85E), int16_t(0), int16_t(10)) / 10.0f;
+    listener(); publish();
+    const int report = g_audio_report.exchange(0);
+    if (report) log("sound: waveOut format %s", report == 1 ? "verified: PCM16 stereo 44100 Hz" : report == 2 ? "inferred: two alternating 11760-byte buffers (PCM16 stereo 44100 Hz)" : "unsupported; custom mixer disabled");
+}
+void pre() {
+    if (g_dead) return;
+    __try { tick(); }
+    __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_dead = true; g_lara_outside = false; g_enabled.store(false);
+        log("sound: game memory read failed; custom sound disabled for this run");
+    }
+}
+void post() {
+    if (g_dead || !g_state.active) return;
+    __try { listener(); g_state.tick = GetTickCount64(); publish(); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { g_dead = true; g_enabled.store(false); log("sound: camera read failed; custom sound disabled"); }
+}
+int level_hook(int demo) {
+    g_level = -1; g_timer = -1; g_lara_outside = false;
+    g_session = demo == 0; g_in_level.store(g_session);
+    const int result = g_level_orig(demo);
+    g_session = false; g_in_level.store(false); g_lara_outside = false;
+    g_state.active = false; publish(); restore_reverb();
+    log("sound: level ended; beds stopped, reverb type 3 restored");
+    return result;
+}
+void toggle(bool on) { g_enabled.store(on); }
+bool init() {
+    if (!cfg_int(L"sound", L"enabled", 1)) { log("sound: disabled in config"); return false; }
+    sound_mod.on = cfg_int(L"sound", L"default_on", 1) != 0;
+    g_enabled.store(sound_mod.on);
+    g_beds = limit(cfg_int(L"sound", L"volume", 100), 0, 100) / 100.0f;
+    wchar_t mode[16]; cfg_str(L"sound", L"reverb", L"home", mode, 16);
+    g_reverb = !_wcsicmp(mode, L"off") ? 0 : !_wcsicmp(mode, L"all") ? 2 : 1;
+    static const uint8_t expected[] = {0x48, 0x89, 0x5C, 0x24, 0x08};
+    void* original = nullptr;
+    if (!install_entry_hook(g_base + 0x174C0, expected, sizeof(expected), sizeof(expected), reinterpret_cast<void*>(&level_hook), &original)) {
+        log("sound: level loop hook refused; sound disabled"); return false;
+    }
+    g_level_orig = reinterpret_cast<LevelFn>(original);
+    if (!hook_reverb()) g_reverb = 0;
+    auto* host = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+    // The host's import table outlives a FreeLibrary of this DLL: keep the DLL mapped for as long as the process runs.
+    HMODULE pinned = nullptr;
+    g_audio_hook = GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                                      reinterpret_cast<LPCWSTR>(&write_hook), &pinned) &&
+                   replace_import(host, "waveOutWrite", reinterpret_cast<void*>(&write_hook), reinterpret_cast<void**>(&g_write_orig));
+    if (g_audio_hook) {
+        replace_import(host, "waveOutOpen", reinterpret_cast<void*>(&open_hook), reinterpret_cast<void**>(&g_open_orig));
+        replace_import(host, "waveOutClose", reinterpret_cast<void*>(&close_hook), reinterpret_cast<void**>(&g_close_orig));
+    }
+    log("sound: waveOutWrite %s; reverb=%ls, beds=%d%%", g_audio_hook ? "import hooked" : "import absent; acoustics only", mode, static_cast<int>(g_beds * 100));
+    return true;
+}
+}
+
+namespace sound {
+bool outdoors() { return !g_dead && g_session && g_lara_outside; }
+bool play(const char* id) {
+    if (!id || !g_bank || !g_session || !g_state.active || !g_enabled.load() || !g_audio_hook) return false;
+    for (size_t i = 0; i < g_bank->entries.size(); ++i) {
+        const Entry& e = g_bank->entries[i];
+        if (e.bed || e.level != g_level || _stricmp(e.id.c_str(), id) != 0 || e.clips.empty()) continue;
+        g_random ^= g_random << 13; g_random ^= g_random >> 17; g_random ^= g_random << 5;
+        int variant = 0; const int n = static_cast<int>(e.clips.size());
+        if (n > 1) { variant = static_cast<int>(g_random % (n - 1)); if (variant >= g_last_variant[i]) ++variant; if (g_last_variant[i] < 0) variant = static_cast<int>(g_random % n); }
+        g_last_variant[i] = variant;
+        Control& c = g_state.controls[i]; c.serial = ++g_serial; c.variant = variant; c.playing = true;
+        publish(); return true;
+    }
+    log("sound: quest:0: cannot play '%s' in level %d (missing sound or WAV)", id, g_level);
+    return false;
+}
+void stop(const char* id) {
+    if (!id || !g_bank) return;
+    for (size_t i = 0; i < g_bank->entries.size(); ++i) if (!g_bank->entries[i].bed && _stricmp(g_bank->entries[i].id.c_str(), id) == 0) {
+        Control& c = g_state.controls[i]; c.serial = ++g_serial; c.playing = false; publish();
+    }
+}
+}
+Mod sound_mod = {"sound", "Sound", init, pre, post, toggle, true, false};
+}

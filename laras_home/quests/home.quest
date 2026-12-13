@@ -1074,3 +1074,288 @@ on = talk foreman
 camera = auto
 say = foreman: Still shut, Miss Croft. A month, like I said. No hard hat, no entry. Even for the boss.
 say = foreman: Got that CV ready, by the way. Brought my own pipe for the audition and all.
+
+; The congregation and village walks (people.py).
+; Seated loops: three poses, two phases each. No talks for the congregation.
+
+[npc parish_couple_a]
+object = 7
+name = Parishioner
+near = 117.22 81.28
+angle = 90
+look = 0
+reach = 0
+solid = 0.22
+idle = 32
+
+[npc parish_couple_b]
+object = 20
+name = Parishioner
+near = 117.22 81.72
+angle = 90
+look = 0
+reach = 0
+solid = 0.22
+idle = 10
+
+[npc parish_reader]
+object = 25
+name = Stallholder
+near = 118.22 81.55
+angle = 90
+look = 0
+reach = 0
+solid = 0.22
+idle = 26
+
+[npc parish_farmer]
+object = 148
+name = Mechanic
+near = 120.22 81.3
+angle = 90
+look = 0
+reach = 0
+solid = 0.22
+idle = 32
+
+[npc parish_elder]
+object = 76
+name = Pilgrim
+near = 121.22 81.62
+angle = 90
+look = 0
+reach = 0
+solid = 0.22
+idle = 5
+
+[npc parish_neighbour]
+object = 148
+name = Workman
+near = 117.22 83.55
+angle = 90
+look = 0
+reach = 0
+solid = 0.22
+idle = 33
+
+[npc parish_walker]
+object = 76
+name = Pilgrim
+near = 118.22 83.55
+angle = 90
+look = 0
+reach = 0
+solid = 0.22
+idle = 4
+
+[npc parish_friend]
+object = 20
+name = Friend
+near = 120.22 83.28
+angle = 90
+look = 0
+reach = 0
+solid = 0.22
+idle = 9
+
+[npc parish_prayer]
+object = 25
+name = Worshipper
+near = 120.22 83.73
+angle = 90
+look = 0
+reach = 0
+solid = 0.22
+idle = 29
+
+[npc parish_regular]
+object = 7
+name = Parishioner
+near = 121.22 83.3
+angle = 90
+look = 0
+reach = 0
+solid = 0.22
+idle = 37
+
+[npc vicar]
+object = 76
+name = Vicar
+near = 123.62 81.5
+angle = -90
+look = 0
+reach = 0
+solid = 0.22
+idle = 7
+
+; Native constant-speed walk loops. CIVVIE and BOB: 5/0/2/6 at 22 units/tick.
+; CULT2: start 16, loop 17, stops 19 then 20, idle 0; 25 units/tick.
+
+[npc villager]
+object = 7
+name = Cheery Villager
+near = 24 44.6
+angle = 0
+look = 4
+reach = 1.8
+solid = 0.30
+idle = 6
+walk = 0
+walk_speed = 22
+route_mode = back
+route = 24 44.6 4 90
+route = 24 49 6 270
+voice = babble
+
+[npc market_walker]
+object = 148
+name = Workman
+near = 19.4 38.5
+angle = 0
+look = 2
+reach = 0
+solid = 0.30
+idle = 6
+walk = 0
+walk_speed = 22
+route_mode = back
+route = 19.4 38.5 3 270
+route = 19.4 42 5 270
+
+[npc lane_walker]
+object = 25
+name = Stallholder
+near = 23 26.5
+angle = 0
+look = 2
+reach = 0
+solid = 0.30
+idle = 0
+walk = 17
+walk_speed = 25
+route_mode = back
+route = 23 26.5 5 90
+route = 23 31.5 3 270
+
+[npc gardener]
+object = 148
+name = Gardener
+near = 74.5 38.5
+angle = 0
+look = 2
+reach = 0
+solid = 0.30
+idle = 6
+walk = 0
+walk_speed = 22
+route_mode = back
+route = 74.5 38.5 6 270
+route = 81.5 38.5 5 90
+
+[npc sexton]
+object = 25
+name = Sexton
+near = 114.5 78.5
+angle = 0
+look = 2
+reach = 0
+solid = 0.30
+idle = 0
+walk = 17
+walk_speed = 25
+route_mode = back
+route = 114.5 78.5 6 0
+route = 119.5 78.5 4 0
+
+[npc coast_walker]
+object = 7
+name = Coastal Walker
+near = 134.5 83.6
+angle = 0
+look = 2
+reach = 0
+solid = 0.30
+idle = 6
+walk = 0
+walk_speed = 22
+route_mode = back
+route = 134.5 83.6 5 90
+route = 139.5 83.6 8 90
+
+; ----------------------------------------------------------------------------------------------------- the church bell
+
+; The first time she steps out of the front door the church bell rings (trr_sounds: home.sound), and she looks over the
+; garden wall at the spire for three seconds, still free to move. The zone is the forecourt, three blocks from the
+; door: there the camera is out of the arch too.
+[zone forecourt]
+area = 60 33 76 50
+
+[talk first_bell]
+on = enter forecourt
+once = yes
+do = sound bell
+do = look 113 82.5 -17000 3.5
+
+; ------------------------------------------------------------------------------------------------------- the villager
+
+; A cheerful soul who walks about the square and lives in a cosy village-life game of their own. The talks come once
+; each, in order; the one about the pistols waits until she carries them, and the last one repeats.
+[talk villager_1]
+on = talk villager
+once = yes
+camera = auto
+say = villager: Hello, hello! A new face! You must be the one who's just moved in, bimble!
+say = lara: I was born here. In the big house past the gate.
+say = villager: Oh, everybody starts small. You'll have it paid off in no time, bimble!
+say = lara: Paid off?
+say = villager: The loan! Four hundred thousand acorns. Most of us pay in fish. Sea bass fetch the best price, bimble!
+say = lara: I don't owe anybody acorns.
+say = villager: Not yet! Then there's beetles. And weeds: pull ten a day and the town goes up a star, bimble!
+say = lara: And what do the stars do?
+say = villager: Nothing! But you feel ever so proud, bimble!
+say = lara: I think you've got the wrong game. In mine, the wildlife bites first.
+say = villager: Then you'll want a bigger net! I'll lend you mine, bimble!
+
+[talk villager_2]
+on = talk villager
+when = seen villager_1
+once = yes
+camera = auto
+say = villager: Good news, bimble! The first payment on your house is due today!
+say = lara: There's no loan. My family has lived in that house for generations.
+say = villager: Generations! Then it's ever so overdue. I'll need a bigger sack, bimble!
+say = lara: Take it up with my butler. Winston. He deals with the post.
+say = villager: Oh, I've been! He gave me a cup of tea and closed the door ever so gently, bimble!
+say = lara: That's Winston for "no".
+say = villager: Is it? I left the bill under the door. And a turnip, so he won't feel left out, bimble!
+
+[talk villager_3]
+on = talk villager
+when = seen villager_2
+once = yes
+camera = auto
+say = villager: Look what I dug up on the hill, bimble! A fossil! I'm having it assessed!
+say = lara: That's a brick. From my wall.
+say = villager: An ancient wall brick! Ever so rare! Well, I've found forty-one, bimble.
+say = lara: Forty-one.
+say = villager: All in the same spot! It's ever so good for fossils up there, bimble!
+say = lara: So that's why it leans.
+
+[talk villager_4]
+on = talk villager
+when = seen villager_3, has pistols
+once = yes
+camera = auto
+say = villager: I've been thinking about your interior, bimble! Those pistols of yours would look lovely on a wall.
+say = lara: They're not decorative.
+say = villager: Everything's decorative if you hang it the right way! Facing the door, bimble!
+say = lara: That's how I usually have them.
+say = villager: See? You've an eye for it! And a matching pair is three extra points, bimble!
+say = lara: ...They do match.
+
+[talk villager_5]
+on = talk villager
+when = seen villager_3
+camera = auto
+say = villager: Turnips are up to ninety acorns! I'd sell the house and buy, bimble!
+say = lara: Bimble.

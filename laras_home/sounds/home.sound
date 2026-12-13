@@ -1,0 +1,80 @@
+; Acoustic spaces, ambient beds and sound effects for Lara's Home (TR1 level 0).
+; Place next to the WAV files in trr_sounds\ beside tomb1.dll.
+
+[level]
+level = 0
+
+; --- Acoustic spaces -------------------------------------------------------
+
+[space church]
+rooms = 98 99
+reverb = hall 3
+
+[space cave]
+rooms = 105
+reverb = large 4
+
+[space outside]
+where = outdoors
+reverb = off
+
+; --- Looping beds ----------------------------------------------------------
+
+[bed wind]
+file = wind.wav
+where = outdoors
+volume = 50
+fade = 2000
+bus = sfx
+start = resume
+
+[bed birds]
+file = birds.wav
+where = outdoors
+volume = 65
+fade = 2500
+bus = sfx
+start = resume
+
+[bed sea]
+file = sea.wav
+where = outdoors
+near = 167 84
+range = 12 45
+volume = 55
+fade = 2000
+bus = sfx
+start = resume
+
+[bed cave]
+file = cave.wav
+where = cave
+volume = 65
+fade = 2000
+bus = sfx
+start = resume
+
+[bed organ]
+file = organ.wav
+where = church
+volume = 55
+fade = 2500
+bus = music
+start = resume
+
+; --- One-shot sounds -------------------------------------------------------
+
+[sound bell]
+file = bell.wav
+at = 112.5 82.5 -9000
+range = 20 200
+volume = 100
+bus = sfx
+
+[sound babble]
+file = babble_a.wav
+file = babble_b.wav
+file = babble_c.wav
+file = babble_d.wav
+volume = 55
+bus = sfx

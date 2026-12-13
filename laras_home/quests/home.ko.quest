@@ -554,3 +554,101 @@ say = lara: 아, 그리고 생긴 걸 보니 어트랙션 개장할 때쯤 엑�
 [talk foreman_again]
 say = foreman: 아직 막혀 있습니다, 아가씨. 한 달이라니까요. 안전모 없으면 출입 금지예요. 사장님이라도요.
 say = foreman: 아, 이력서는 써 놨습니다. 오디션 때 쓰려고 쇠파이프도 따로 챙겨 놨고요.
+
+; The congregation and village walks (people.py).
+
+[npc parish_couple_a]
+name = 교구 주민
+
+[npc parish_couple_b]
+name = 교구 주민
+
+[npc parish_reader]
+name = 상인
+
+[npc parish_farmer]
+name = 정비공
+
+[npc parish_elder]
+name = 순례자
+
+[npc parish_neighbour]
+name = 일꾼
+
+[npc parish_walker]
+name = 순례자
+
+[npc parish_friend]
+name = 친구
+
+[npc parish_prayer]
+name = 기도하는 신도
+
+[npc parish_regular]
+name = 교구 주민
+
+[npc vicar]
+name = 목사
+
+[npc villager]
+name = 싱글벙글 주민
+
+[npc market_walker]
+name = 일꾼
+
+[npc lane_walker]
+name = 상인
+
+[npc gardener]
+name = 정원사
+
+[npc sexton]
+name = 교회 관리인
+
+[npc coast_walker]
+name = 해안 산책객
+
+; ------------------------------------------------------------------------------------------------------- 싱글벙글 주민
+
+; 말버릇: 문장 끝의 '다'를 '무'로 바꿉니다 (좋다 -> 좋무, 왔다 -> 왔무). 무 시세 이야기와 이어집니다.
+[talk villager_1]
+say = villager: 어머, 처음 보는 얼굴이무! 새로 이사 온 분이무?
+say = lara: 여기서 태어났어. 문 너머 큰 집.
+say = villager: 다들 처음엔 작게 시작하무! 대출은 금방 갚무!
+say = lara: 대출?
+say = villager: 집 대출 말이무! 도토리 40만 개. 다들 물고기로 갚무. 농어가 제일 비싸게 팔리무!
+say = lara: 난 누구한테도 도토리 빚진 적 없어.
+say = villager: 이제부터 지무! 벌레도 잡고, 잡초도 뽑무. 하루 열 포기 뽑으면 마을 별이 하나 오르무!
+say = lara: 별이 오르면 뭐가 좋은데?
+say = villager: 아무것도 없무! 근데 엄청 뿌듯하무!
+say = lara: 아무래도 게임을 잘못 찾아온 것 같네. 내 쪽은 야생 동물이 먼저 물어.
+say = villager: 그럼 더 큰 잠자리채가 필요하무! 내 거 빌려주무!
+
+[talk villager_2]
+say = villager: 좋은 소식이무! 오늘이 집 대출 첫 납부일이무!
+say = lara: 대출 같은 거 없어. 그 집은 우리 집안이 대대로 살던 데야.
+say = villager: 대대로! 그럼 엄청 밀렸무! 자루를 더 큰 걸로 가져와야겠무!
+say = lara: 집사한테 얘기해. 윈스턴. 우편물은 그 사람이 받아.
+say = villager: 벌써 가 봤무! 차를 한 잔 주더니 문을 아주 살살 닫았무!
+say = lara: 그게 윈스턴식 거절이야.
+say = villager: 그렇무? 고지서는 문 밑에 끼워 뒀무. 서운하지 말라고 무도 하나 놔뒀무!
+
+[talk villager_3]
+say = villager: 언덕에서 이거 캤무! 화석이무! 감정 받으러 가무!
+say = lara: 그거 벽돌이야. 우리 뒷산 만리장성 거.
+say = villager: 고대 성벽 벽돌이무! 엄청 귀하무! 벌써 마흔한 개째무.
+say = lara: 마흔한 개.
+say = villager: 전부 같은 자리에서 나왔무! 거기 화석이 진짜 잘 나오무!
+say = lara: 어쩐지 기울더라.
+
+[talk villager_4]
+say = villager: 집 인테리어를 생각해 봤무! 그 권총 두 자루, 벽에 걸면 딱이무!
+say = lara: 장식용 아니야.
+say = villager: 잘 걸면 뭐든 장식이무! 현관 쪽을 보게 걸무!
+say = lara: 원래 그렇게 둬.
+say = villager: 거봐, 감각 있무! 세트로 맞추면 3점 추가무!
+say = lara: ...세트긴 하지.
+
+[talk villager_5]
+say = villager: 오늘 무 시세가 도토리 90개무! 집 팔아서 무 사무!
+say = lara: ...그러무.

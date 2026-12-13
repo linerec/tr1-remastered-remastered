@@ -21,6 +21,8 @@ TEX = os.path.join(GAME, '1', 'TEX')
 ITEM = os.path.join(GAME, '1', 'ITEM')
 QUESTS_SRC = os.path.join(HERE, 'quests')               # the NPC / dialogue content (the TRR proxy reads it)
 QUESTS = os.path.join(GAME, '1', 'trr_quests')
+SOUNDS_SRC = [os.path.join(HERE, 'sounds'), os.path.join(BUILD, 'SOUND')]   # home.sound, and the WAVs homesound.py makes
+SOUNDS = os.path.join(GAME, '1', 'trr_sounds')
 FILES = ['GYM.PHD', 'GYM.TRG', 'GYM.TEX', 'GYM.PDP', 'GYM.MAP', 'MAIN.SFX']
 DATA_ADDED = ['GYM.CLB']                               # new files in 1\\DATA (no original): the climbable walls
 
@@ -88,6 +90,18 @@ def install():
         shutil.copyfile(os.path.join(QUESTS_SRC, f), dst)
         quests.add(f)
     m['added_quest'] = sorted(quests)
+    sounds = set(m.get('added_sound', []))
+    os.makedirs(SOUNDS, exist_ok=True)
+    for d in SOUNDS_SRC:
+        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if not f.endswith(('.sound', '.wav')):
+                continue
+            dst = os.path.join(SOUNDS, f)
+            if os.path.exists(dst) and f not in sounds:
+                sys.exit(f'1\\trr_sounds\\{f} already exists and is not ours')
+            shutil.copyfile(os.path.join(d, f), dst)
+            sounds.add(f)
+    m['added_sound'] = sorted(sounds)
     data = set(m.get('added_data', []))
     for f in DATA_ADDED:
         if not os.path.exists(os.path.join(BUILD, f)):
@@ -104,7 +118,7 @@ def install():
         m['installed'][f] = sha(gpath(f))
     m['added_tex'] = sorted(added)
     json.dump(m, open(os.path.join(BACKUP, 'manifest.json'), 'w'), indent=1)
-    print('installed', FILES, 'and', len(added), 'textures,', len(quests), 'quest files')
+    print('installed', FILES, 'and', len(added), 'textures,', len(quests), 'quest files,', len(sounds), 'sound files')
 
 
 def restore():
@@ -129,6 +143,10 @@ def restore():
         p = os.path.join(QUESTS, f)
         if os.path.exists(p):
             os.remove(p)
+    for f in m.get('added_sound', []):
+        p = os.path.join(SOUNDS, f)
+        if os.path.exists(p):
+            os.remove(p)
     for f in m.get('added_data', []):
         p = os.path.join(DATA, f)
         if os.path.exists(p):
@@ -137,6 +155,7 @@ def restore():
     m['added_tex'] = []
     m['added_item'] = []
     m['added_quest'] = []
+    m['added_sound'] = []
     m['added_data'] = []
     json.dump(m, open(os.path.join(BACKUP, 'manifest.json'), 'w'), indent=1)
     print('originals restored')

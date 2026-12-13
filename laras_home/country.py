@@ -417,8 +417,10 @@ class Country:
                   for cz in range(r['z0'] // S, r['z0'] // S + r['nz'] + 1)]
             r['yb'] = max(ys)
             r['yt'] = (min(ys) - HEADROOM) // 256 * 256
-            if r['key'] == 'CY':
-                r['yt'] = CY_TOP
+            # The spire is seen across both northern fields; their shared portal must reach it too.
+            if r['key'] in ('E1N', 'E2N', 'CY'):
+                import church
+                r['yt'] = min(CY_TOP, (church.SPIRE_FINIAL - 256) // 256 * 256)
         # scenery ground outside the walkable rooms: each cell drawn by the nearest room whose 16 bit mesh
         # coordinates reach it
         self.scen = {}
@@ -688,6 +690,9 @@ class Country:
                         self.portal(mb, ia, 'W', X, z0 * S, z1 * S, top, bot2); n += 1
                 if ra[3] == rb[2]:
                     x0, x1 = max(ra[0], rb[0]), min(ra[1], rb[1])
+                    if (self.key_of(ia), self.key_of(ib)) == ('E2N', 'CY'):
+                        # The view from the manor crosses scenery just west of the churchyard's walkable cells.
+                        x0 = ra[0]
                     if x0 < x1:
                         Z = ra[3] * S
                         bot2 = min(bot, max(H(cx, ra[3]) for cx in range(x0, x1 + 1)) * 256)

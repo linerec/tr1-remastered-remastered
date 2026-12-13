@@ -517,6 +517,15 @@ int class_of_texture(int id) {
     return p ? static_cast<int>(p - rocktex::kClassLetters) : 4;
 }
 
+// The class of a texture of the remastered room meshes, for their pixels (class_of_texture() is the classic faces', for
+// the shape: there everything above the table is masonry, which keeps its place).
+int look_of_texture(int id) {
+    if (id >= 0 && id < rocktex::kTextureCount) return class_of_texture(id);
+    for (const auto& r : rocktex::kMoreTextures)
+        if (id >= r.from && id <= r.to) return static_cast<int>(strchr(rocktex::kClassLetters, r.cls) - rocktex::kClassLetters);
+    return 5;   // O
+}
+
 // ------------------------------------------------------------------------------------------------ GLSL
 // Integer hash (pcg3d, Jarzynski & Olano 2020): the same numbers on every GPU and driver.
 const char* const kNoise = R"GLSL(
@@ -5273,6 +5282,48 @@ bool texture_average(int id, float rgb[3]) {
     return true;
 }
 
+// The HD texture ids the remastered room meshes use, in the order of their layers (<LEVEL>.TRG: its own list, not the
+// .TEX's). Read past the big blocks without loading them.
+bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids) {
+    ids.clear();
+    FILE* f = nullptr;
+    if (_wfopen_s(&f, path.c_str(), L"rb") != 0 || !f) return false;
+    bool ok = true;
+    auto get = [&](void* p, size_t n) { ok = ok && fread(p, 1, n, f) == n; };
+    auto skip = [&](int64_t n) { ok = ok && n >= 0 && _fseeki64(f, n, SEEK_CUR) == 0; };
+    uint32_t head[2] = {};   // "TRG\3", sectors (24 bytes each)
+    int16_t lights = 0;
+    int8_t c1 = 0, c2 = 0;
+    int32_t rooms = 0;
+    get(head, 8);
+    ok = ok && head[0] == 0x03475254;
+    skip(static_cast<int64_t>(head[1]) * 24 + 24);
+    get(&lights, 2);
+    get(&c1, 1);
+    get(&c2, 1);
+    skip(static_cast<int64_t>(c1) * 40);
+    skip(static_cast<int64_t>(c2) * 28);
+    get(&rooms, 4);
+    ok = ok && rooms > 0 && rooms <= 1024;
+    for (int i = 0; ok && i < rooms; ++i) {
+        int32_t n = 0;
+        get(&n, 4);
+        skip(static_cast<int64_t>(n) * 44 + 4);   // the meshes, the room's flags
+        get(&n, 4);
+        skip(static_cast<int64_t>(n) * 28);
+    }
+    uint16_t count[2] = {};
+    get(count, 4);
+    ok = ok && count[0] > 0 && count[0] < 256;
+    if (ok) {
+        ids.resize(count[0]);
+        get(ids.data(), ids.size() * 2);
+    }
+    fclose(f);
+    if (!ok) ids.clear();
+    return ok;
+}
+
 // Reads the level's files into L. False (and L.ok false) when they are not there or do not parse.
 bool load_level(int number, Level& L) {
     L.ok = false;
@@ -5301,26 +5352,43 @@ bool load_level(int number, Level& L) {
     }
     // .TEX (u16s): the count n, then n HD texture ids (1\TEX\<id>.DDS, the layers of the game's texture array in this
     // order; 0 is a real id, in GYM), then the layer of each object texture (0xFFFF none). Every TR1-3 .TEX is laid
-    // out so (the table has exactly one entry per object texture of the .PHD). Until 2026-12-10 w[0] was read as the
-    // first id, so every layer took the class of the texture listed before its own (Caves' dark ground was snow).
+    // out so (the table has exactly one entry per object texture of the .PHD). These are the layers of the .PHD's faces,
+    // which give the shape. The remastered room meshes, whose pixels take bumps, relief and grass by their layer, have a
+    // list of their own in the .TRG, and count its layers from 1. (Until 2026-12-13 the pixels took the .TEX's classes
+    // by the .TRG's numbers: Lara's Home had the joints of bricks on a painting, half of Caves the class of another
+    // texture. [rock] debug_layers=1 does that again, to compare.)
     const size_t nw = tex.size() / 2;
     std::vector<uint16_t> w(nw);
     memcpy(w.data(), tex.data(), nw * 2);
     const size_t nids = nw ? (static_cast<size_t>(w[0]) < nw ? static_cast<size_t>(w[0]) : nw - 1) : 0;
     const uint16_t* const ids = w.data() + 1;
     const size_t table = 1 + nids;   // where the object textures' layers start
-    L.tex_ids.assign(ids, ids + (nids < 256 ? nids : 256));
-    int green = 0;
+    uint8_t face_cls[256], face_kind[256] = {};   // per .TEX layer
+    memset(face_cls, 4, sizeof face_cls);
     for (size_t i = 0; i < nids && i < 256; ++i) {
-        L.layer_cls[i] = static_cast<uint8_t>(class_of_texture(ids[i]));
-        if (L.layer_cls[i] == 3) L.layer_kind[i] = texture_is_snow(ids[i]) ? 1 : 2;
-        if (kGrassClass[L.layer_cls[i]] > 0.0f && texture_green(ids[i])) {
+        face_cls[i] = static_cast<uint8_t>(class_of_texture(ids[i]));
+        if (face_cls[i] == 3) face_kind[i] = texture_is_snow(ids[i]) ? 1 : 2;
+    }
+    std::vector<uint16_t> hd;
+    const bool own_list = cfg_int(L"rock", L"debug_layers", 0) == 0 && trg_textures(base + L".TRG", hd);
+    if (own_list) {
+        L.tex_ids.assign(1, 0xFFFF);   // layer 0: none
+        L.tex_ids.insert(L.tex_ids.end(), hd.begin(), hd.end());
+    } else {
+        L.tex_ids.assign(ids, ids + (nids < 256 ? nids : 256));
+        log("rock: level %d: the layers of the .TEX stand in for the .TRG's", number);
+    }
+    int green = 0;
+    for (size_t i = own_list ? 1 : 0; i < L.tex_ids.size(); ++i) {
+        L.layer_cls[i] = static_cast<uint8_t>(own_list ? look_of_texture(L.tex_ids[i]) : class_of_texture(L.tex_ids[i]));
+        if (L.layer_cls[i] == 3) L.layer_kind[i] = texture_is_snow(L.tex_ids[i]) ? 1 : 2;
+        if (kGrassClass[L.layer_cls[i]] > 0.0f && texture_green(L.tex_ids[i])) {
             L.layer_grass[i] = 1;
             L.grass = true;
             ++green;
         }
     }
-    log("rock: level %d: %d of %zu textures can grow grass", number, green, nids);
+    log("rock: level %d: %d of %zu textures can grow grass", number, green, L.tex_ids.size() - (own_list ? 1 : 0));
     int floors_on[256] = {};   // floor faces per snow / sand layer
     std::vector<FogRoom> frooms;
     // .PHD: the rooms' vertices and faces
@@ -5356,7 +5424,7 @@ bool load_level(int number, Level& L) {
                 for (int c = 0; c < corners; ++c) idx[c] = r.get<uint16_t>();
                 const int t = r.get<uint16_t>() & 0x0FFF;
                 const int layer = table + static_cast<size_t>(t) < nw ? w[table + t] : 0xFFFF;
-                const uint8_t cls = layer < 256 ? L.layer_cls[layer] : 4;
+                const uint8_t cls = layer < 256 ? face_cls[layer] : 4;
                 bool in = true;
                 for (int c = 0; c < corners; ++c) in = in && idx[c] < v.size();
                 if (!in) continue;
@@ -5377,7 +5445,7 @@ bool load_level(int number, Level& L) {
                 if (len < 1e-6) continue;
                 int8_t n8[3];
                 for (int k = 0; k < 3; ++k) n8[k] = static_cast<int8_t>(fnv[k] / len * 127.0);
-                const uint8_t fkind = layer < 256 ? L.layer_kind[layer] : 0;
+                const uint8_t fkind = layer < 256 ? face_kind[layer] : 0;
                 const bool wall = n8[1] > -64 && n8[1] < 64;
                 if (fkind && n8[1] < -88) ++floors_on[layer];
                 if (n8[1] < -88) {
@@ -5465,8 +5533,18 @@ bool load_level(int number, Level& L) {
     }
     int best_snow = 0, best_sand = 0;
     for (int i = 0; i < 256; ++i) {
-        if (L.layer_kind[i] == 1 && floors_on[i] > best_snow) { best_snow = floors_on[i]; L.snow_layer = i; }
-        if (L.layer_kind[i] == 2 && floors_on[i] > best_sand) { best_sand = floors_on[i]; L.sand_layer = i; }
+        if (face_kind[i] == 1 && floors_on[i] > best_snow) { best_snow = floors_on[i]; L.snow_layer = i; }
+        if (face_kind[i] == 2 && floors_on[i] > best_sand) { best_sand = floors_on[i]; L.sand_layer = i; }
+    }
+    // the same texture's layer in the room meshes' own list (the shaders read it from there)
+    const int snow_id = L.snow_layer >= 0 ? ids[L.snow_layer] : -1, sand_id = L.sand_layer >= 0 ? ids[L.sand_layer] : -1;
+    if (own_list) {
+        auto hd_layer = [&](int id) {
+            const auto at = std::find(hd.begin(), hd.end(), static_cast<uint16_t>(id));
+            return id >= 0 && at != hd.end() ? static_cast<int>(at - hd.begin()) + 1 : -1;
+        };
+        L.snow_layer = hd_layer(snow_id);
+        L.sand_layer = hd_layer(sand_id);
     }
     if (best_snow || best_sand)
         log("rock: level %d: the snow layer looks like layer %d (%d floor faces), the sand layer like layer %d (%d)",
@@ -5475,15 +5553,15 @@ bool load_level(int number, Level& L) {
     // out next to a snow-textured one)
     L.snow_rgb[0] = 0.815f; L.snow_rgb[1] = 0.823f; L.snow_rgb[2] = 0.83f;
     L.sand_rgb[0] = 0.66f; L.sand_rgb[1] = 0.5f; L.sand_rgb[2] = 0.3f;
-    if (L.snow_layer >= 0 && static_cast<size_t>(L.snow_layer) < nids) texture_average(ids[L.snow_layer], L.snow_rgb);
-    if (L.sand_layer >= 0 && static_cast<size_t>(L.sand_layer) < nids) texture_average(ids[L.sand_layer], L.sand_rgb);
+    if (snow_id >= 0) texture_average(snow_id, L.snow_rgb);
+    if (sand_id >= 0) texture_average(sand_id, L.sand_rgb);
     if (best_snow || best_sand)
         log("rock: level %d: snow colour %.3f %.3f %.3f, sand %.3f %.3f %.3f", number, L.snow_rgb[0], L.snow_rgb[1],
             L.snow_rgb[2], L.sand_rgb[0], L.sand_rgb[1], L.sand_rgb[2]);
     int per[8] = {};
-    for (size_t i = 0; i < nids && i < 256; ++i) ++per[L.layer_cls[i]];
+    for (size_t i = own_list ? 1 : 0; i < L.tex_ids.size(); ++i) ++per[L.layer_cls[i]];
     log("rock: level %d (%s): %zu textures (N%d R%d G%d S%d M%d O%d P%d F%d), %d rooms, %zu face corners (%d off the "
-        "grid), lattice %d x %d x %d", number, kLevelFile[number], nids, per[0], per[1], per[2], per[3], per[4], per[5],
+        "grid), lattice %d x %d x %d", number, kLevelFile[number], L.tex_ids.size() - (own_list ? 1 : 0), per[0], per[1], per[2], per[3], per[4], per[5],
         per[6], per[7], nrooms, pts.size(), off, L.nx, L.ny, L.nz);
     L.fog_rooms = std::move(frooms);
     L.fog_maxy = maxy;

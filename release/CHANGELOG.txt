@@ -1,5 +1,25 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+Next version (not released yet)
+- Sound of a place (new; Lara's Home, or every level with [sound] reverb=all): the game put the same indoor echo on
+  everything. Outdoors is dry now, the house keeps its echo, the church has a church's and the mountain tunnel a
+  cave's, and they change as Lara walks through a door. Levels can bring their own sounds: .sound text files and WAVs
+  in 1\trr_sounds, read while the game runs (SOUNDS.md). [sound] enabled=0 in trr.ini turns it all off.
+- Lara's Home (extended), the sound: a soft wind with a few birds outdoors, joined by the sea as the coast comes near;
+  an organ plays quietly in the church, and air moves in the tunnel. Music and sound follow the game's own volumes.
+- Lara's Home (extended), the church: it has a stone spire, which shows over the garden wall. The first time Lara
+  steps out of the front door its bell rings, and she looks up at it for a few seconds while she walks on. Inside,
+  people sit in the pews and a vicar stands at the reading desk.
+- Lara's Home (extended), the people: six of them walk about now, in the town, the garden, the churchyard and on the
+  beach. One, in the town square, seems to be living in another sort of game altogether.
+- Lara's Home (extended), the house: the front door is a proper doorway with two open leaves. The windows beside it
+  and round the house no longer stand open to the outside, and the black openings at the back have shutters.
+- Graphics, every level: bumps, cracks, joints, snow and grass now go by the right texture. Many walls and floors had
+  another one's: brick joints ran over plaster and paintings in Lara's Home, and ice showed through the snow in Caves.
+- Quests: entering the outdoors or coming in can start a talk, characters can walk a route and have a voice, and a talk
+  can play a sound and turn Lara's eyes to something without taking the controls away (QUESTS.md).
+- If you use the extended Lara's Home, copy the folder LarasHome\1 over the game folder again (README, INSTALL step 4).
+
 2.7.0-beta
 - Lara's Home (extended): past the gate on the mountain, a tunnel now leads out onto the Great Wall of Tomb Raider II:
   the ravine the game opens with, and the foot of the wall. Its east tower is boarded up as a building site, with a

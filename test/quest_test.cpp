@@ -16,6 +16,7 @@
 
 #include "../src/common.h"
 #include "../src/quest.h"
+#include "../src/quest_logic.h"
 
 #pragma comment(lib, "gdiplus.lib")
 
@@ -409,6 +410,135 @@ static int check_dir(const char* dir, const char* lang) {
     return s.problems.empty() ? 0 : 1;
 }
 
+static void test_places_routes_look() {
+    Script s;
+    parse("[npc walker]\nobject = 184\nwalk = 1 2 3\nvoice = Babble\n"
+          "route = 20.5 44\nroute = 20.5 52 6\nroute = 12 52 4 90\nroute_mode = back\n"
+          "[talk bell]\non = enter outdoors\nonce = yes\nwhen = ready\n"
+          "do = sound Bell ; ring once\ndo = look 117.5 81.25 -9000 # default duration\n"
+          "[talk home]\non = enter indoors\ndo = look 58 40 -700 2.5\n", "walk.quest", s, false);
+    check(s);
+    CHECK(s.problems.empty());
+    CHECK(s.npcs[0].route.size() == 3 && s.npcs[0].route_back);
+    CHECK(s.npcs[0].route[1].wait == 6 && s.npcs[0].route[2].has_deg && s.npcs[0].route[2].deg == 90);
+    CHECK(s.npcs[0].voice == "babble");
+    CHECK(s.talks[0].actions[0].kind == Action::kSound && s.talks[0].actions[0].arg == "bell");
+    CHECK(s.talks[0].actions[1].kind == Action::kLook && s.talks[0].actions[1].seconds == 3);
+    CHECK(s.talks[0].actions[1].x == 117.5 && s.talks[0].actions[1].z == 81.25 && s.talks[0].actions[1].y == -9000);
+    CHECK(s.talks[1].actions[0].seconds == 2.5 && s.talks[0].lines.empty());
+    parse("[npc walker]\nname = Translated\n[talk bell]\ndo = sound Changed\n"
+          "[npc walker]\nroute = 0 0\nvoice = Other\n", "walk.ko.quest", s, true);
+    CHECK(s.problems.size() == 3);
+    CHECK(s.npcs[0].voice == "babble" && s.npcs[0].route.size() == 3);
+    CHECK(s.talks[0].actions[0].arg == "bell");
+
+    for (const char* text : {
+        "[npc n]\nobject=184\nroute=1 1\n",
+        "[npc n]\nobject=184\nwalk=1\nroute=1 1\nroute=1 1\n",
+        "[npc n]\nobject=184\nroute=1 1 -2\n",
+        "[npc n]\nobject=184\nroute=nan 1\n",
+        "[npc n]\nobject=184\nroute=1 1 0 inf\n",
+        "[npc n]\nobject=184\nroute_mode=round\n",
+        "[npc n]\nobject=184\nroute=1 2 3 4 5\n",
+        "[talk t]\ndo=look 1 2 3 0\n",
+        "[talk t]\ndo=look 1 2 3 -1\n",
+        "[talk t]\ndo=look 1 2 3 nan\n",
+        "[talk t]\ndo=look 1e100 2 3\n",
+        "[talk t]\ndo=sound two ids\n",
+        "[talk t]\non=use outdoors\n",
+        "[zone outdoors]\narea=1 1 2 2\n"}) {
+        Script bad;
+        parse(text, "bad.quest", bad, false);
+        check(bad);
+        CHECK(!bad.problems.empty());
+    }
+
+    FakeWorld world;
+    char armed = 1;
+    CHECK(!enter_place(armed, true, true, false, 0) && armed); // first half second
+    CHECK(!enter_place(armed, true, false, true, 0) && armed); // water, airborne, scene or cutscene
+    CHECK(!enter_place(armed, true, true, true, pick(s, 0, Trigger::kEnter, "outdoors", world)) && armed);
+    world.flags.insert("ready");
+    CHECK(enter_place(armed, true, true, true, pick(s, 0, Trigger::kEnter, "outdoors", world)) && !armed);
+    CHECK(!enter_place(armed, true, true, true, 0));
+    CHECK(!enter_place(armed, false, false, true, 0) && armed); // leaving during another talk
+    CHECK(enter_place(armed, true, true, true, 0));
+    world.seen_.insert("bell");
+    enter_place(armed, false, true, true, -1);
+    CHECK(!enter_place(armed, true, true, true, pick(s, 0, Trigger::kEnter, "outdoors", world)) && armed);
+    CHECK(builtin_place("indoors") && builtin_place("outdoors") && !builtin_place("church"));
+
+    LookEase e;
+    e.duration = 3;
+    CHECK(e.weight() == 0 && !e.done());
+    e.step(0.25); CHECK(std::fabs(e.weight() - 0.5) < 1e-9);
+    e.step(0.25); CHECK(e.weight() == 1);
+    e.step(2); CHECK(e.weight() == 1);
+    e.step(0.25); CHECK(std::fabs(e.weight() - 0.5) < 1e-9);
+    e.step(0.25); CHECK(e.weight() == 0 && e.done());
+    e = LookEase(); e.duration = 3; e.step(0.2);
+    const double before = e.weight();
+    e.cancel(); CHECK(e.weight() == before);
+    e.cancel(); e.step(0.25); CHECK(std::fabs(e.weight() - before / 2) < 1e-9);
+    e.step(0.25); CHECK(e.done() && e.weight() == 0);
+    e = LookEase(); e.duration = 0.2; e.step(0.1); CHECK(e.weight() == 1);
+    e.step(0.1); CHECK(e.done() && e.weight() == 0);
+
+    const Npc& n = s.npcs[0];
+    RouteRun r;
+    const int expected[] = {1, 2, 1, 0, 1, 2};
+    for (int want : expected) { route_next(r, 3, true); CHECK(r.target == want); }
+    r = RouteRun();
+    for (int want : {1, 2, 0, 1}) { route_next(r, 3, false); CHECK(r.target == want); }
+    route_arrive(r, n); CHECK(r.waiting && r.wait_ticks == 180 && r.advance);
+    route_reverse(r, 3); CHECK(r.target == 0 && r.direction == -1 && !r.advance);
+    route_next(r, 3, false); CHECK(r.target == 2); // reversed loop wraps
+    r = RouteRun(); route_reverse(r, 3); CHECK(r.target == 2);
+    r = RouteRun(); route_reverse(r, 3, true); CHECK(r.target == 1 && r.direction == 1);   // open path: no leg between its ends
+    r = RouteRun(); r.target = 2; r.direction = 1; route_reverse(r, 3, true); CHECK(r.target == 1 && r.direction == -1);
+    CHECK(step_blocked(0, 0, 10, 0, 300, 0, 400) && !step_blocked(0, 0, -10, 0, 300, 0, 400));   // toward / away
+    CHECK(!step_blocked(0, 0, 10, 0, 500, 0, 400) && !step_blocked(0, 0, 0, 0, 300, 0, 400));
+    route_next(r, 1, true); CHECK(r.target == 0);
+
+    double x = 0, z = 0, nx = 0, nz = 0;
+    int16_t yaw = 0;
+    bool arrived = false;
+    int ticks = 0;
+    for (; ticks < 200 && !arrived; ++ticks) {
+        const int16_t old_yaw = yaw;
+        arrived = route_step(x, z, 1024, 0, 10, yaw, nx, nz);
+        CHECK(std::abs(static_cast<int>(static_cast<int16_t>(yaw - old_yaw))) <= 0x300);
+        CHECK(std::hypot(nx - x, nz - z) <= 10.00001 && nz == 0);
+        x = nx; z = nz;
+    }
+    CHECK(arrived && x == 1024 && z == 0 && ticks > 102);
+    CHECK(route_step(x, z, x, z, 10, yaw, nx, nz));
+    CHECK(route_turn(32760, -32760) == -32760); // shortest turn across wrap
+    CHECK(route_floor(1000, 1256, 0, -32512)); // small downward step
+    CHECK(route_floor(1000, 744, -1000, -32512)); // upward step
+    CHECK(!route_floor(1000, 1400, 0, -32512));
+    CHECK(!route_floor(1000, -32512, 0, -32512));
+    CHECK(!route_floor(1000, 1000, 300, -32512)); // headroom
+    int probes = 0;
+    auto flat = [&](int, int, int, int16_t&, int& h) { ++probes; h = 0; return true; };
+    for (int walker = 0; walker < 15; ++walker)
+        CHECK(route_clear(0, 0, 0, 0, 0, 10, 128, flat));
+    CHECK(probes == 135); // nine bounded footprint probes per ordinary walking tick
+    auto wall = [](int px, int, int, int16_t&, int& h) { h = 0; return px < 1024; };
+    CHECK(!route_clear(800, 500, 0, 0, 1000, 500, 128, wall)); // radius reaches closed sector
+    CHECK(!route_clear(800, 500, 0, 0, 1100, 500, 0, wall)); // centre crosses wall
+    auto corner = [](int px, int, int pz, int16_t&, int& h) { h = 0; return px < 1024 || pz < 1024; };
+    CHECK(!route_clear(900, 900, 0, 0, 910, 910, 128, corner)); // diagonal corner, not just cardinal probes
+    bool crossed = false;
+    auto slope = [&](int px, int py, int, int16_t& room, int& h) {
+        if (room == 1) crossed = true;
+        if (px >= 100) room = 1;
+        h = px / 2;
+        return route_floor(py, h, -2048, -32512);
+    };
+    CHECK(route_clear(0, 0, 0, 0, 200, 0, 128, slope) && crossed);
+}
+
 int main(int argc, char** argv) {
     if (argc >= 3 && strcmp(argv[1], "--check") == 0) return check_dir(argv[2], argc >= 4 ? argv[3] : "en");
     Gdiplus::GdiplusStartupInput in;
@@ -421,6 +551,7 @@ int main(int argc, char** argv) {
     test_sequence();
     test_fade();
     test_view();
+    test_places_routes_look();
     test_typewriter();
     test_draw();
     printf(g_fail ? "quest_test: %d FAILED\n" : "quest_test: all passed\n", g_fail);

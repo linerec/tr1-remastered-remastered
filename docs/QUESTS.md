@@ -54,10 +54,31 @@ solid = 0.32           ; Lara cannot come closer than this (0 = she walks throug
 idle = 0               ; its idle loop, counted from the object's first animation (-1 = leave it alone)
 walk = 1 2 3           ; start, loop, stop animations for `walk` (or a single loop)
 walk_speed = 9         ; units a tick (30 ticks a second)
+route = 20.5 44.0      ; optional patrol way points, x z in blocks
+route = 20.5 52.0 6    ; wait 6 seconds here
+route = 12.0 52.0 4 90 ; wait 4 seconds, facing 90 degrees
+route_mode = back     ; loop (default), or back: there and back
+voice = babble        ; a trr_sounds sound id, played for each of this NPC's lines
 shoulder = right       ; the camera's side over its shoulder (left / right)
 ```
 
 The NPC turns back to the way it was placed once Lara walks away.
+
+With a route it instead resumes its patrol. Give at least two distinct adjacent way points and a `walk` animation;
+do not repeat the first point at the end of a loop. The first destination is the first `route` line. It keeps walking
+even far from Lara, turns gradually, follows slopes and steps up to 300 units, and changes rooms through portals.
+Its footprint and headroom must fit; a wall, closed barrier or larger step makes it stop and reverse the route.
+Another NPC or Lara in its path makes it wait. Within its `look` distance (and on the same floor), it stops, faces
+Lara and can talk; it continues the leg or remaining wait when she leaves. `look = 0` disables this greeting stop,
+but it still avoids walking into people. A waypoint's facing applies while waiting there. Route waits use game
+ticks, so menus do not spend them. Start, loop and stop animations are joined explicitly, even if the model's own
+animation chain differs. A scripted `walk` or `turn` temporarily takes priority over the patrol.
+
+Reloading files stops the old animation and starts the route again at its first destination, keeping the same bound
+item even if it has walked away from `near`. A level restart binds items afresh. Routes are straight legs, not path
+finding: place way points along an open, walkable path. The checker validates route syntax and animations, but only
+the game can test the actual floor and doors. A `voice` names a `[sound]` from `trr_sounds/*.sound`; missing sounds
+are handled by the sound system, not by the quest checker. Lara's lines and narrator lines do not play an NPC voice.
 
 Several NPCs can share one object: give each a `near`, and each takes the nearest item that no other NPC has taken
 (NPCs with `near` choose first). The engine turns an enemy's item a little at random when the level starts; `angle`
@@ -75,7 +96,15 @@ height = -5000 -3000           ; optional: y0 y1 in units
 ```
 
 An `enter` talk fires once each time Lara comes in. It fires again only after she has left the zone. If she is in the
-air or swimming when she enters, it waits until she is on her feet inside the zone.
+air or swimming when she enters, it waits until she is on her feet inside the zone. Entry stays armed until an
+eligible talk actually starts: if its conditions become true while she is still inside, it can start then. Cutscenes,
+climbing, scripted movement and other talks do not consume entry. Leaving during a talk still rearms the place.
+
+`on = enter outdoors` and `on = enter indoors` use the sound system's open-sky classification instead of a `[zone]`.
+These two names are reserved. They have the same arming and condition rules as zones; no `use` trigger is built in.
+The first 15 level ticks (half a second) do not count for either built-in place, so an outdoor start can fire only
+after that grace period and once she has normal control. A level start arms all places; after a file reload the place
+she already occupies stays disarmed until she leaves it, just like an existing zone.
 
 ## [barrier id]
 
@@ -98,7 +127,7 @@ room = 90                      ; only when two rooms have a floor in those cells
 
 ```
 [talk gate_dress]
-on = enter gate                ; enter <zone> | use <zone> | talk <npc> | auto
+on = enter gate                ; enter <zone|outdoors|indoors> | use <zone> | talk <npc> | auto
 npc = winston                  ; who is in the scene (camera, facing); `on = talk x` sets it to x
 when = !dressed                ; conditions, comma separated; all must hold
 once = yes                     ; play it only once (auto talks always play once)
@@ -183,8 +212,41 @@ puzzle1..puzzle4 leadbar key1..key4 pickup1 pickup2 scion`.
 | `turn winston 180` | The NPC turns to face that way |
 | `note Find your pistols` | A short quest note at the top of the screen |
 | `play other_talk` | Another talk follows at once |
+| `sound bell` | Starts the named one-shot from `trr_sounds/*.sound` |
+| `look 117.5 81.25 -9000 3` | Turns the view toward x z (blocks), y (units), for 3 seconds; duration defaults to 3 |
 
 `walk` stops early if the floor ahead is a wall or a step. The NPC may change rooms on the way.
+
+`look` leaves Lara in control. It orbits the camera around the chase target near her shoulders by the same eased yaw
+as the view, and keeps Lara and the point side by side: the point a little to one side of the middle, Lara to the other
+(the shoulder camera leaves her on her side). The camera stays at its height, so it sees over walls as well as it did;
+it sinks, by at most 250 units, only for a point more than 18 degrees up. The close modern camera may cut her off below
+the knees to keep a high point in the picture, and keeps
+its shoulder offset. It also turns her head and a little of her torso when the point is in front of her. Both cameras
+ease in and out over about half a second each (included in the duration). Short looks split their duration into equal
+ramps. The pivot-to-camera path is swept in short steps with floor, ceiling and wall clearance through room portals;
+obstacles bring it closer, and its distance eases back out. The drawing room follows the new camera position. With no
+space at the pivot it retains the engine position and turns only the view. A blocked return can take a little longer
+to regain its full distance. Mouse and stick camera turning are held during the look; movement and actions remain live.
+Modern Controls retain the engine yaw from the beginning of the look, so holding forward keeps the same world direction
+through the orbit and its return. Water, death,
+drawing weapons, a cutscene or another talk ends the look early with an eased return. A reload or level change clears
+it immediately. A talk containing only actions and no `say` lines never starts a dialogue scene or letterbox;
+`sound` and `look` return immediately and do not take the input gate. Explicit `wait`, `fade` or scripted Lara movement
+still blocks control as usual. For the first exit bell:
+
+```
+[talk first_bell]
+on = enter outdoors
+once = yes
+do = sound bell
+do = look 117.5 81.25 -9000 3.0
+```
+
+`look` accepts a positive duration up to 60 seconds. Repeating it replaces the previous target. Logs include
+`quest: enter outdoors`, `quest: sound bell`, `quest: look at ... (Lara stays in control)`, and `quest: look finished`.
+An interruption logs `quest: look ending early (0.5 s ease)`. Patrol binding logs `quest: NPC <id> patrol: ...`;
+a blocked leg logs `quest: NPC <id> patrol blocked at ...; turning back`.
 
 ## Flags
 

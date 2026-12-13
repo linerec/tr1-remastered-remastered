@@ -23,6 +23,8 @@ from trlev import read_level, write_tr1, read_tex, write_tex, GAME  # noqa: E402
 from trg import read_trg, write_trg  # noqa: E402
 import country  # noqa: E402
 import extras  # noqa: E402
+import npcanim  # noqa: E402
+import people  # noqa: E402
 import interior  # noqa: E402
 import museum  # noqa: E402
 import closet  # noqa: E402
@@ -32,10 +34,12 @@ import coast  # noqa: E402
 import skybake  # noqa: E402
 import seasky  # noqa: E402
 import coastsnd  # noqa: E402
+import homesound  # noqa: E402
 import coastland  # noqa: E402
 import town  # noqa: E402
 import wallport  # noqa: E402
 import worksite  # noqa: E402
+import frontdoor  # noqa: E402
 import subprocess  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -52,7 +56,7 @@ HOUSE = {7: 7, 8: 8, 9: 9, 10: 10, 63: 11, 78: 12, 74: 12, 80: 12}
 TR1_RETARGET = {(7, 0): 27, (8, 2): 23, (8, 6): 23, (9, 16): 20, (10, 17): 50, (10, 18): 50,
                 (12, 3): 45, (12, 4): 5, (12, 5): 5}
 # the new door: TR1 room 11, like TR2 room 63's portal to the courtyard 50
-DOOR_TR1, DOOR_TR2, DOOR_EXT = 11, 63, 50
+DOOR_TR1, DOOR_EXT = 11, 50
 # TR1's hall (room 11) had 15 packing crates on its floor for the vaulting lesson; TR2's and TR3's hall has none.
 # Cells (world sector x, z), and the field they stand in (world x0, x1, z0, z1)
 HALL_CRATES = [(48, 42), (51, 42), (47, 41), (49, 41), (52, 41), (48, 40), (50, 40), (52, 40), (49, 39), (51, 39),
@@ -441,32 +445,9 @@ def main():
         if nseal:
             say(f'TR2 room {e} -> {newidx[e]}: sealed {nseal} sectors (portals sealed: {[p["room"] for p in seal.get(newidx[e], [])]})')
 
-    # ---------------- the door in the hall
+    # ---------------- the door in the hall (frontdoor.py)
     r11 = A.rooms[DOOR_TR1]
-    src = B.rooms[DOOR_TR2]
-    pd = [p for p in src.portals if p['room'] == DOOR_EXT][0]
-    ox = src.x + DX - r11.x
-    oz = src.z + DZ - r11.z
-    dverts = [(v[0] + ox, v[1], v[2] + oz) for v in pd['verts']]
-    r11.portals.append(dict(room=newidx[DOOR_EXT], normal=pd['normal'], verts=dverts))
-    xs = [v[0] for v in dverts]; zs = [v[2] for v in dverts]; ys = [v[1] for v in dverts]
-    wx = r11.x + xs[0]                                   # door plane (world x)
-    z0, z1 = r11.z + min(zs), r11.z + max(zs)
-    y0, y1 = min(ys), max(ys)
-    ix = (wx - r11.x) // 1024 if pd['normal'][0] < 0 else (wx - r11.x) // 1024 - 1
-    for iz in range((z0 - r11.z) // 1024, (z1 - r11.z) // 1024):
-        s = r11.sectors[ix * r11.nz + iz]
-        s[0] = fd_append(A.floordata, [(0x8001, [newidx[DOOR_EXT]])])
-        s[1] = 0xFFFF
-        s[3] = y1 // 256
-        s[5] = y0 // 256
-    before = len(r11.quads)
-    def in_door(P):
-        return all(abs(p[0] - wx) < 8 and z0 - 8 <= p[2] <= z1 + 8 and y0 - 8 <= p[1] <= y1 + 8 for p in P)
-    r11.quads = [q for q in r11.quads
-                 if not in_door([(r11.verts[v][0] + r11.x, r11.verts[v][1], r11.verts[v][2] + r11.z) for v in q[:4]])]
-    say(f'door: room {DOOR_TR1} plane x={wx} z {z0}..{z1} y {y0}..{y1}, sector col {ix}, classic quads removed '
-        f'{before - len(r11.quads)}')
+    frontdoor.edit_phd(A, newidx[DOOR_EXT], fd_append, say)
 
     # ---------------- the hall without its crates (classic): faces, floor, the sides they hid, sectors
     hall = r11
@@ -524,10 +505,13 @@ def main():
         f'{nt - len(hall.tris)} triangles gone, {len(HALL_CRATES)} floor quads (light {floor_light}), '
         f'{len(HALL_FILLS)} side quads, sectors down to the floor')
 
-    # ---------------- classic seal quads (dark)
+    # ---------------- classic seal quads: closed oak shutters in the low openings, dark behind the panes
+    def shutter(p):
+        ys = [v[1] for v in p['verts']]
+        return max(ys) - min(ys) < 1536
+
     for ri, plist in seal.items():
         rm = A.rooms[ri]
-        tex = rm.quads[0][4] if rm.quads else 0
         for p in plist:
             n = np.array(p['normal'], float)
             v = [np.array(x, float) for x in p['verts']]
@@ -536,8 +520,9 @@ def main():
             if np.dot(c, n) > 0:                       # visible side: cross points out of the room
                 order = [0, 3, 2, 1]
             base = len(rm.verts)
+            tex = frontdoor.OT_OAK if shutter(p) else (rm.quads[0][4] if rm.quads else 0)
             for k in order:
-                rm.verts.append((int(v[k][0]), int(v[k][1]), int(v[k][2]), 8000))
+                rm.verts.append((int(v[k][0]), int(v[k][1]), int(v[k][2]), 5200 if shutter(p) else 8000))
             rm.quads.append((base, base + 1, base + 2, base + 3, tex))
 
     # ---------------- no engine water surfaces on the TR2 pools
@@ -595,6 +580,7 @@ def main():
     # ---------------- objects from other levels (switch, door, museum pieces), items, triggers: extras.py
     E = extras.Extras(HERE, A, fd_append, say)
     E.import_objects()
+    npcanim.add_seated(E)
     tex_lay.extend([0xFFFF] * E.new_objtex)
     # ---------------- TR3 climbing: Lara's climb anims into the PDP; the climbable nets -> GYM.CLB (climb.py)
     clb_base = climb.add_climb_anims(E.P, GAME, say)
@@ -605,6 +591,7 @@ def main():
     extras.place_quest_items(E, IB, closet, C, coastland.F, say)
     extras.place_townsfolk(E, TW, town, say)
     extras.place_foreman(E, WP, worksite, say)
+    people.place(E, IB)
     # The tutorial's last line (CD track 50, on the pool's rim) arms the engine's countdown to the level's end
     # (tomb1_orig 0xB0BC: 4 s after its one-shot flag, LevelComplete). The home's way out is the mountain passage.
     say('tutorial end (track 50) dropped from', drop_cd_track(A, 50), 'triggers')
@@ -781,32 +768,6 @@ def main():
                 for k in range(1, len(ids) - 1):
                     keep.append(np.array([[ids[0], ids[k], ids[k + 1]]], np.uint32)); made += 1
         say(f'{tag} HD: {int(touch.sum())} triangles cut, {made} pieces kept')
-        return np.concatenate(keep).astype(np.uint32).reshape(-1)
-
-    def door_sill(tri_idx, room, plane, sgn, a1, yfloor, tag):
-        """The hall floor runs ~100 units past the front-door plane (the closed leaf's recess) at the height of the
-        courtyard gravel outside: coplanar, they z-fight (B0007). Under the open leaf (z < a1) the gravel covers it:
-        drop. Under the closed leaf keep it 2 units lower: the gravel wins where both draw, and the recess is no hole
-        when the courtyard is not drawn."""
-        if len(tri_idx) == 0:
-            return tri_idx
-        tri = tri_idx.reshape(-1, 3)
-        allv = getv(np.arange(nvA + len(VBn) + len(extra)))
-        p = allv['p'][tri][:, :, :3].astype(float)
-        wxv, wzv, ys = p[:, :, 0] + room.x, p[:, :, 2] + room.z, p[:, :, 1]
-        sill = np.all(np.abs(ys - yfloor) < 0.5, 1) & np.all((wxv - plane) * sgn >= -0.5, 1)
-        opened = sill & (wzv.mean(1) < a1)
-        low = sill & ~opened
-        keep = [tri[~sill]]
-        for ti in np.where(low)[0]:
-            ids = []
-            for i in tri[ti]:
-                v = allv[i].copy()
-                v['p'][1] = yfloor + 2                 # y grows downward: 2 units below the gravel
-                extra.append(v)
-                ids.append(nvA + len(VBn) + len(extra) - 1)
-            keep.append(np.array([ids], np.uint32))
-        say(f'{tag}: {int(opened.sum())} floor triangles past the door plane dropped, {int(low.sum())} lowered 2')
         return np.concatenate(keep).astype(np.uint32).reshape(-1)
 
     def drop_box(tri_idx, room, axis, plane, sgn, boxes, tag):
@@ -1005,11 +966,14 @@ def main():
 
     # ---------------- TR2's window glass where a TR1 window is: TR2's house had its windows where TR1's are, and
     # each ported facade kept its own pane in front of (or behind) TR1's window, frame and glass: two windows in one
-    # opening, the TR2 pane showing through TR1's glass from inside. The pane records (types 3 and 14) of a ported
-    # room that lie in the plane of a TR1 window portal, over its width, go; TR1's window stays. The pane may run
-    # past the portal's height (the hall's: the portal is room 10's 256..1280, TR1's window and TR2's pane reach
-    # down into room 11's height), so a sector more either way counts.
+    # opening, the TR2 pane showing through TR1's glass from inside. The see-through panes (type 14, drawn from both
+    # sides) of a ported room that lie in the plane of a TR1 window portal, over its width, become solid window faces
+    # like their neighbours' (type 3, drawn from outside only): from outside TR2's window, from inside TR1's. Without
+    # them there is only a hole in the facade, for TR1's window has no outside. The pane may run past the portal's
+    # height (the hall's: the portal is room 10's 256..1280, TR1's window and TR2's pane reach down into room 11's
+    # height), so a sector more either way counts.
     panes = {}
+    pane_home = {}                   # (TR2 room, number in panes) -> (the house's room, which way is out)
     for ri in range(nA):
         rm = A.rooms[ri]
         for p in rm.portals:
@@ -1020,15 +984,18 @@ def main():
             al = 2 - ax
             panes.setdefault(p['room'], []).append((ax, P[0][ax], min(q[al] for q in P), max(q[al] for q in P),
                                                      min(q[1] for q in P), max(q[1] for q in P)))
+            pane_home[p['room'], len(panes[p['room']]) - 1] = (ri, -1 if p['normal'][ax] > 0 else 1)
     pane_count = {}
+    windows = set()                  # (TR2 room, portal) of the openings with a window in them (not the front door)
 
     def drop_panes(items, ri, nxt=None):
         rects = panes.get(ri)
         if rects:
             room = A.rooms[ri]
             out = []
+            solid = []
             for rec, outs in items:
-                if rec[0] in (3, 14):
+                if rec[0] in (3, 14):           # a type 3 pane is solid already: only counted
                     new = []
                     for part in outs:
                         q = part.astype(np.int64).reshape(-1, 3)
@@ -1037,18 +1004,78 @@ def main():
                             W = Vq['p'][:, :, :3].astype(float)
                             W[:, :, 0] += room.x; W[:, :, 2] += room.z
                             hit = np.zeros(len(q), bool)
-                            for ax, pl, a0, a1, y0, y1 in rects:
+                            for k, (ax, pl, a0, a1, y0, y1) in enumerate(rects):
                                 al = 2 - ax
-                                hit |= ((np.abs(W[:, :, ax] - pl) <= 8).all(1) & (W[:, :, al] >= a0 - 16).all(1) &
-                                        (W[:, :, al] <= a1 + 16).all(1) & (W[:, :, 1].min(1) >= y0 - 1024) &
-                                        (W[:, :, 1].max(1) <= y1 + 1024))
+                                h1 = ((np.abs(W[:, :, ax] - pl) <= 8).all(1) & (W[:, :, al] >= a0 - 16).all(1) &
+                                      (W[:, :, al] <= a1 + 16).all(1) & (W[:, :, 1].min(1) >= y0 - 1024) &
+                                      (W[:, :, 1].max(1) <= y1 + 1024))
+                                if h1.any():
+                                    windows.add((ri, k))
+                                hit |= h1
                             pane_count[ri] = pane_count.get(ri, 0) + int(hit.sum())
-                            q = q[~hit]
+                            if rec[0] == 14:
+                                solid.append(q[hit].reshape(-1).astype(np.uint32))
+                                shine = rec[1]       # the reflection map's layer, the same for every window
+                                q = q[~hit]
                         new.append(q.reshape(-1).astype(np.uint32))
                     outs = new
-                out.append((rec, outs))
+                if any(len(o) for o in outs):
+                    out.append((rec, outs))
+            if solid:
+                rec3 = [3, shine, 0.0, 1.0, 0.0, 0, 0, 0, 0, 0, 0]
+                none = np.zeros(0, np.uint32)
+                out.append((rec3, [np.concatenate(solid), none, none]))
             items = out
         return nxt(items) if nxt else items
+
+    # TR1's window frames and glass stand up to 110 units outside the facade (TR1 had nothing out there): from outside
+    # their edges hung before TR2's windows as black bars and white rims. They move in behind the facade as they are,
+    # and the reveals (which start 342 units inside) shorten to meet them.
+    def windows_in(allidx, allv):
+        moved = {}
+        for out, k in sorted(windows):
+            ax, pl, a0, a1, y0, y1 = panes[out][k]
+            home, sign = pane_home[out, k]
+            al = 2 - ax
+            for ri in {home, DOOR_TR1} if home == frontdoor.HALL_HI else {home}:
+                room = A.rooms[ri]
+                org = (room.x, 0, room.z)
+                R = new_rooms[ri]
+                ids = [allidx[s[a]:s[a] + s[a + 1]] for s in struct.iter_unpack('<iffffiiiiii', R['r44'])
+                       for a in (5, 7, 9)]
+                ids = np.unique(np.concatenate(ids)).astype(np.int64)
+                p = allv['p'][ids]
+                d = (p[:, ax].astype(float) + org[ax] - pl) * sign
+                w = p[:, al].astype(float) + org[al]
+                m = (d > -342) & (d < 130) & (w > a0 - 330) & (w < a1 + 330) & (p[:, 1] > y0 - 1400) & (p[:, 1] < y1 + 1400)
+                if not m.any() or d[m].max() <= -3:
+                    continue
+                back = d[m].max() + 3
+                new = np.interp(d[m], (-342, -40, 130), (-342, -40 - back, 130 - back))
+                q = allv['p'][ids[m]]
+                q[:, ax] = np.round(new * sign + pl - org[ax]).astype(np.int16)
+                allv['p'][ids[m]] = q
+                moved[ri, int(a0)] = (int(m.sum()), int(back))
+        # the black strips beside them that keep the light out (texture 2), wherever they are along those walls
+        planes = {(panes[o][k][0], panes[o][k][1], pane_home[o, k][1]) for o, k in windows}
+        black = layer_of(frontdoor.TID_BLACK)
+        for ri in range(nA):
+            room = A.rooms[ri]
+            for ax, pl, sign in planes:
+                org, size = (room.x, room.nx) if ax == 0 else (room.z, room.nz)
+                if abs((org + 1024 if sign < 0 else org + (size - 1) * 1024) - pl) > 2:
+                    continue
+                ids = [allidx[s[a]:s[a] + s[a + 1]] for s in struct.iter_unpack('<iffffiiiiii', new_rooms[ri]['r44'])
+                       for a in (5, 7, 9)]
+                ids = np.unique(np.concatenate(ids)).astype(np.int64)
+                d = (allv['p'][ids, ax].astype(float) + org - pl) * sign
+                m = (allv['n'][ids, 3] == black) & (d > -3) & (d < 130)
+                if m.any():
+                    q = allv['p'][ids[m]]
+                    q[:, ax] = int(round(-3 * sign + pl - org))
+                    allv['p'][ids[m]] = q
+                    moved[ri, 'black'] = int(m.sum())
+        say('window frames moved in behind the facade (room, start: vertices, units)', moved)
 
     # TR1 Remastered bakes the view out of the windows into the house rooms' own meshes (rooms 7, 8, 11 and 12
     # reach up to 18 sectors past their walls; the view rooms have no HD mesh). Where that fake garden lies over a
@@ -1115,13 +1142,14 @@ def main():
                 struct.pack_into('<fff', r28, k * 28, x + dxz[0], y, z + dxz[1])
         new_rooms.append(dict(n44=len(items), r44=recs, flags=tr['flags'], pad=tr['pad'], m=tr['m'], r28=bytes(r28)))
 
-    door_sgn = 1 if pd['normal'][0] < 0 else -1
+    FD = frontdoor.FrontDoorHD()
     for ri in range(nA):
         post = None
-        if ri == DOOR_TR1:
-            fix = lambda q, r=A.rooms[ri], i=ri: drop_crates(door_sill(
-                clip_rect(strip_exterior(q, r, i), r, 'x', wx, door_sgn, z0, z1, y0, y1, 'door'),
-                r, wx, door_sgn, z1, y1, 'door sill'), r)
+        if ri == frontdoor.HALL_HI:
+            fix = lambda q, r=A.rooms[ri], i=ri: FD.fix_room10(strip_exterior(q, r, i), r, getv, layer_of)
+        elif ri == DOOR_TR1:
+            fix = lambda q, r=A.rooms[ri], i=ri: drop_crates(
+                FD.fix_room11(strip_exterior(q, r, i), r, getv, add_verts, clip_poly, layer_of), r)
             post = post11
         elif ri == museum.LIB:
             def fix(q, r=A.rooms[ri], i=ri):
@@ -1140,14 +1168,14 @@ def main():
     foliage_params = []
     gate60 = []
 
-    def post60(items):           # the gate moves to room 77 (swung open there)
+    def post60(items):           # the gate moves to room 77 (swung open there); front door opens into the porch
         out = []
         for rec, outs in items:
             if rec[0] == 6:
                 gate60.append(np.concatenate(outs))
             else:
                 out.append((rec, outs))
-        return out
+        return FD.post_room60(out, A.rooms[C.r60], getv, add_verts, clip_poly, layer_of, say)
 
     def post77(items):
         r77, r60 = A.rooms[C.r77], A.rooms[C.r60]
@@ -1306,13 +1334,60 @@ def main():
         emit_room(TB, idxB, e, vmap=vmapB, dxz=(DX, DZ), lmap=lay_map,
                   post=lambda items, ri=newidx[e], nxt=posts.get(newidx[e]): drop_panes(items, ri, nxt),
                   fix=town_gate if newidx[e] == 24 else None)
-    say('window panes dropped where a TR1 window is (room: triangles)', pane_count)
+    say('window panes made solid where a TR1 window is (room: triangles)', pane_count)
     assert set(pane_count) == set(panes) and all(pane_count.values()), ('window without a TR2 pane', panes, pane_count)
-    # seal quads in HD: a dark quad on every sealed portal
+    # seal quads in HD: on every sealed portal closed oak shutters, a leaf a block, in the light of the wall round
+    # them; a dark quad in the two higher openings (they have TR2's panes before them)
+    def shutters(ri, p):
+        P = np.array(p['verts'], float)
+        ax = int(np.argmax(np.abs(p['normal'])))
+        al = 2 - ax
+        ids = np.unique(np.concatenate(
+            [idxB_all[s[5]:s[5] + s[6]] for s in struct.iter_unpack('<iffffiiiiii', new_rooms[ri]['r44'])]))
+        W = getv(ids)
+        q = W['p'][:, :3].astype(float)
+        a0, a1 = P[:, al].min(), P[:, al].max()
+        y0, y1 = P[:, 1].min(), P[:, 1].max()
+        near = ((np.abs(q[:, ax] - P[0, ax]) <= 4) & (q[:, al] >= a0 - 700) & (q[:, al] <= a1 + 700) &
+                (q[:, 1] >= y0 - 700) & (q[:, 1] <= y1 + 700))
+        assert near.any(), ('no wall round a sealed opening', ri, p)
+        light = W['l'][near][:, :3].mean(0), W['c'][near][:, :3].mean(0)
+        quads = []
+        for c0 in np.arange(a0, a1, 1024):
+            quad = []
+            for a, y, uv in ((c0, y0, (0, 0)), (c0 + 1024, y0, (255, 0)), (c0 + 1024, y1, (255, 255)), (c0, y1, (0, 255))):
+                w = np.zeros(3); w[ax] = P[0, ax]; w[al] = a; w[1] = y
+                quad.append((w, uv))
+            quads.append(quad)
+        return quads, light
+
+    idxB_all = np.concatenate(idx_parts)
+    nshut = 0
     for ri, plist in seal.items():
         recs = b''
         k = new_rooms[ri]
-        for p in plist:
+        for p in [p for p in plist if shutter(p)]:
+            n = np.array(p['normal'], float)
+            quads, (sun, sky) = shutters(ri, p)
+            for quad in quads:
+                tri = [(0, 1, 2), (0, 2, 3)]
+                c = np.cross(quad[1][0] - quad[0][0], quad[2][0] - quad[0][0])
+                if np.sign(np.dot(c, n)) != hd_sign:
+                    tri = [(0, 2, 1), (0, 3, 2)]
+                base = nvA + len(VBn) + len(extra)
+                for w, uv in quad:
+                    vv = np.zeros((), VDT)
+                    vv['p'][:3] = w.astype(np.int16)
+                    vv['n'][:3] = (n * 127 + 127).astype(np.uint8)
+                    vv['n'][3] = layer_of(frontdoor.TID_DOOR_IN)
+                    vv['l'][:3] = sun.astype(np.uint8); vv['l'][3] = uv[0]
+                    vv['c'][:3] = sky.astype(np.uint8); vv['c'][3] = uv[1]
+                    extra.append(vv)
+                idx_parts.append(np.array([base + a for t3 in tri for a in t3], np.uint32))
+                recs += struct.pack('<iffffiiiiii', 0, 0, 0, 0, 0, cursor, 6, cursor + 6, 0, cursor + 6, 0)
+                cursor += 6; nshut += 1
+                k['n44'] += 1
+        for p in [p for p in plist if not shutter(p)]:
             v = [np.array(x, float) for x in p['verts']]
             n = np.array(p['normal'], float)
             tri = [(0, 1, 2), (0, 2, 3)]
@@ -1332,8 +1407,9 @@ def main():
             idx_parts.append(q)
             recs += struct.pack('<iffffiiiiii', 0, 0, 0, 0, 0, cursor, 6, cursor + 6, 0, cursor + 6, 0)
             cursor += 6
+            k['n44'] += 1
         k['r44'] += recs
-        k['n44'] += len(plist)
+    say('shutters in the openings of rooms that are not there: leaves', nshut)
     # the countryside rooms
     hd = C.hd_rooms(lambda i: new_ids.index(i) + 1, tree_proto, foliage_params[0])
     ms = C.index_of('MS')
@@ -1425,6 +1501,7 @@ def main():
     allidx = np.concatenate(idx_parts).astype('<u4')
     allv = np.concatenate([VA, VBn] + ([np.array(extra, VDT)] if extra else []) + blocks)
     assert allidx.max() < len(allv)
+    windows_in(allidx, allv)
     # one record per distinct vertex that an index uses, in first-use order: the vertices are room-relative bytes,
     # so equal records mean the same thing in any room. Keeps the TRG under the engine's 64 MiB (see below).
     nv0 = len(allv)
@@ -1472,6 +1549,7 @@ def main():
     if not os.path.exists(sfx_orig):
         sfx_orig = os.path.join(GAME, '1', 'SFX', 'MAIN.SFX')
     coastsnd.write_sfx(sfx_orig, os.path.join(OUT, 'MAIN.SFX'), say)
+    homesound.write(os.path.join(OUT, 'SOUND'), say)
     big = [(i, len(rm.verts)) for i, rm in enumerate(A.rooms) if len(rm.verts) > 4096]
     assert not big, f'classic rooms over the engine limit of 4096 vertices: {big}'
     # TR1's loader reads at most 4096 object textures (tomb1_orig 0x180090eb0: past that it skips the read without

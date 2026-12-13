@@ -30,7 +30,7 @@ INSTALL (three steps, by hand)
 4. (Optional) The extended Lara's Home: open this archive's folder LarasHome, copy the folder 1 in it onto the
    game folder (the one that holds the folder 1, tomb123.exe and the folders 2 and 3), and let Windows replace
    the files. It puts the level into 1\DATA (GYM.*), the sounds into 1\SFX (MAIN.SFX), pictures into 1\TEX,
-   models into 1\ITEM and the dialogue into 1\trr_quests. Then choose Lara's Home on the title screen.
+   models into 1\ITEM, the dialogue into 1\trr_quests and its sounds into 1\trr_sounds. Then choose Lara's Home on the title screen.
    Updating from an older TRR: do this step again, the level changes with most versions.
 
 If you copied TRR's tomb1.dll over the game's before renaming, the game's own file is gone: in Steam,
@@ -47,7 +47,7 @@ files" does the same. Delete trr.ini and trr.log if you like.
 Saves stay compatible: TRR does not change the save format.
 The extended Lara's Home: Steam's "Verify integrity of game files" (right-click the game > Properties >
 Installed Files) brings back the game's own Lara's Home and sounds. The pictures, models and dialogue it added
-(the files of LarasHome\1\TEX, ITEM and trr_quests) are not used by anything else; delete them if you like.
+(the files of LarasHome\1\TEX, ITEM, trr_quests and trr_sounds) are not used by anything else; delete them if you like.
 
 
 AFTER A GAME UPDATE
@@ -78,11 +78,20 @@ files in the folder 1\trr_quests (the extended Lara's Home brings one; level mod
 character, "Talk to ..." shows at the bottom: Action or E talks. In a talk, Action, E, Enter or Space shows the
 whole line and then the next one; Esc skips the rest. Writing your own: QUESTS.md in this archive.
 
+
+SOUND OF A PLACE
+The game gives every place the same indoor echo. TRR makes it follow the place: dry outdoors, the house's own
+indoors, a church's, a cave's. Out of the box this works in the extended Lara's Home; in 1\trr.ini, [sound]
+reverb=all makes the outdoor places of every level dry too, and enabled=0 turns all of it off. Levels can bring
+sounds of their own (wind, sea, music, a bell) in the folder 1\trr_sounds: SOUNDS.md in this archive.
+
 LARA'S HOME (extended; folder LarasHome, optional)
 Lara's Home opens up outside the house: the grounds, the estate's countryside with its lanes, fields and woods,
 a village church with a bell tower, a golden coast with a beach and the sound of the sea, a mountain track up
 to a gate in the snow, and, through a door in the sunken garden's wall, a town with some forty townsfolk from
-Tomb Raider II and III. Winston has things to say about where Lara is going, and the house has a few new doors.
+Tomb Raider II and III, some of whom walk about. Winston has things to say about where Lara is going, and the house
+has a few new doors. A soft wind blows outdoors and the sea joins in near the coast; the church has its bell, its
+organ and its people in the pews.
 Past the mountain gate a tunnel leads out onto Tomb Raider II's Great Wall, with a building site at its tower; a
 side branch of the tunnel goes down to Caves and ends the level. The nets in the back garden can be climbed (see
 CLIMBING). Built and tested with the Remastered graphics; it is a work in progress, and ideas for it are welcome

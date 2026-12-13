@@ -30,11 +30,13 @@ struct Cond {
 // on: `wait lara` / `wait <npc>` waits for it).
 struct Action {
     enum Kind {
-        kSet, kClear, kGive, kTake, kWalk, kTurn, kMove, kAnim, kNote, kPlay, kWait, kFade, kOutfit, kOpen, kClose
+        kSet, kClear, kGive, kTake, kWalk, kTurn, kMove, kAnim, kNote, kPlay, kWait, kFade, kOutfit, kOpen, kClose,
+        kSound, kLook
     } kind = kSet;
     std::string arg;        // flag, item, NPC ("lara" for her), talk, [item] id; wait: "" (a time), lara or an NPC
     std::wstring text;      // note
     double x = 0, z = 0;    // walk, move: where to (blocks)
+    double y = 0, seconds = 3;   // look: height in units and duration
     double deg = 0;         // walk, move: facing when there (has_deg); turn: facing
     bool has_deg = false;
     int count = 1;          // give, take: how many; anim: the animation; wait, fade: milliseconds; outfit: which
@@ -65,6 +67,12 @@ struct Talk {
     std::vector<Action> actions;
 };
 
+struct Waypoint {
+    double x = 0, z = 0;          // blocks
+    double wait = 0, deg = 0;     // seconds, facing while waiting
+    bool has_deg = false;
+};
+
 struct Npc {
     std::string id, file;
     int level = -1;
@@ -82,6 +90,9 @@ struct Npc {
     int anim_walk_start = -1, anim_walk = -1, anim_walk_stop = -1;
     int walk_speed = 10;            // units per tick (30 ticks a second)
     int shoulder = 1;               // the camera's side over its shoulder: +1 right, -1 left
+    std::string voice;               // sound id, played when one of its lines appears
+    std::vector<Waypoint> route;
+    bool route_back = false;         // there and back, otherwise a loop
 };
 
 struct Zone {

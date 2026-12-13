@@ -1,0 +1,328 @@
+#include "sound_mix.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <sstream>
+
+namespace trmod { namespace sound {
+namespace {
+template<class T> T clamp(T v, T lo, T hi) { return (std::min)(hi, (std::max)(lo, v)); }
+std::string trim(const std::string& s) {
+    const size_t a = s.find_first_not_of(" \t\r\n");
+    return a == std::string::npos ? "" : s.substr(a, s.find_last_not_of(" \t\r\n") - a + 1);
+}
+template<class T> bool numbers(const std::string& s, std::vector<T>& values) {
+    std::istringstream in(s); T v;
+    while (in >> v) { if (!std::isfinite(static_cast<double>(v))) return false; values.push_back(v); }
+    return in.eof() && !values.empty();
+}
+std::vector<std::string> words(const std::string& s) {
+    std::istringstream in(s); std::vector<std::string> out; std::string w;
+    while (in >> w) out.push_back(w);
+    return out;
+}
+bool safe_file(const std::string& s) {
+    return !s.empty() && s.find_first_of("/\\:") == std::string::npos && s != "." && s != "..";
+}
+uint16_t u16(const uint8_t* p) { return static_cast<uint16_t>(p[0] | (p[1] << 8)); }
+uint32_t u32(const uint8_t* p) { return p[0] | (p[1] << 8) | (p[2] << 16) | (uint32_t(p[3]) << 24); }
+float approach(float v, float target, float step) { return v + clamp(target - v, -step, step); }
+float sample(const Clip& c, double pos, int channel) {
+    const size_t frames = c.pcm.size() / c.channels;
+    const size_t i = (std::min)(static_cast<size_t>(pos), frames - 1);
+    const size_t j = (std::min)(i + 1, frames - 1);
+    const int ch = c.channels == 1 ? 0 : channel;
+    const float a = static_cast<float>(c.pcm[i * c.channels + ch]);
+    return a + (static_cast<float>(c.pcm[j * c.channels + ch]) - a) * static_cast<float>(pos - i);
+}
+}
+
+void parse(const std::string& text, const std::string& file, Bank& bank) {
+    int level = 0, line = 0, start = 0;
+    std::string kind; Space space; Entry entry; bool bad = false;
+    auto problem = [&](const char* message) {
+        bank.problems.push_back(file + ":" + std::to_string(line) + ": " + message); bad = true;
+    };
+    auto flush = [&]() {
+        if (kind == "space" && !bad) {
+            if (space.rooms.empty() && !space.area && !space.outside) problem("space needs rooms, area or where = outdoors");
+            for (const Space& s : bank.spaces) if (s.level == level && s.id == space.id) problem("duplicate space id");
+            if (!bad) bank.spaces.push_back(space);
+        }
+        if ((kind == "bed" || kind == "sound") && !bad) {
+            if (entry.files.empty()) problem("sound needs a file");
+            for (const Entry& e : bank.entries) if (e.level == level && e.id == entry.id) problem("duplicate sound id");
+            if (bank.entries.size() >= kMaxSounds) problem("more than 64 sound entries");
+            if (!bad) bank.entries.push_back(entry);
+        }
+    };
+    std::istringstream input(text); std::string s;
+    while (std::getline(input, s)) {
+        ++line;
+        if (line == 1 && s.compare(0, 3, "\xEF\xBB\xBF") == 0) s.erase(0, 3);
+        s = trim(s.substr(0, s.find_first_of(";#")));
+        if (s.empty()) continue;
+        if (s[0] == '[') {
+            const int next = line; line = start; flush(); line = next; start = line;
+            kind.clear(); bad = false;
+            if (s.back() != ']') { problem("unfinished section"); continue; }
+            auto w = words(s.substr(1, s.size() - 2));
+            if (w.empty()) { problem("empty section"); continue; }
+            kind = w[0];
+            if (kind == "level" && w.size() == 1) continue;
+            if ((kind != "space" && kind != "bed" && kind != "sound") || w.size() != 2) {
+                problem("expected [level], [space id], [bed id] or [sound id]"); continue;
+            }
+            space = Space(); space.id = w[1]; space.level = level;
+            entry = Entry(); entry.id = w[1]; entry.level = level; entry.bed = kind == "bed";
+            entry.source = file; entry.line = line; entry.where = {"everywhere"};
+            continue;
+        }
+        const size_t eq = s.find('=');
+        if (eq == std::string::npos) { problem("expected key = value"); continue; }
+        const std::string key = trim(s.substr(0, eq)), value = trim(s.substr(eq + 1));
+        std::vector<float> f; const bool numeric = numbers(value, f);
+        auto count = [&](size_t n) { return numeric && f.size() == n; };
+        if (kind == "level") {
+            std::vector<int> n;
+            if (key != "level" || !numbers(value, n) || n.size() != 1 || n[0] < 0 || n[0] > 255)
+                problem("invalid level");
+            else level = n[0];
+        } else if (kind == "space") {
+            if (key == "rooms") {
+                std::vector<int> n;
+                if (!numbers(value, n) || std::any_of(n.begin(), n.end(), [](int i) { return i < 0 || i >= 4096; }))
+                    problem("invalid rooms");
+                else space.rooms = n;
+            } else if (key == "area" && count(4) && f[0] <= f[2] && f[1] <= f[3]) {
+                space.area = true; space.x0 = f[0]; space.z0 = f[1]; space.x1 = f[2]; space.z1 = f[3];
+            } else if (key == "height" && count(2) && f[0] <= f[1]) {
+                space.height = true; space.y0 = f[0]; space.y1 = f[1];
+            } else if (key == "where" && value == "outdoors") space.outside = true;
+            else if (key == "reverb") {
+                const auto w = words(value); const char* types[] = {"off", "room", "small", "studio", "large", "hall", "echo"};
+                int t = -1; for (int i = 0; i < 7; ++i) if (!w.empty() && w[0] == types[i]) t = i;
+                std::vector<int> n;
+                if (t == 0 && w.size() == 1) { space.type = 0; space.amount = 0; }
+                else if (t >= 0 && w.size() == 2 && numbers(w[1], n) && n.size() == 1 && n[0] >= 0 && n[0] <= 4) {
+                    space.type = t; space.amount = t ? n[0] : 0;
+                } else problem("invalid reverb type or amount (0..4)");
+            } else problem("unknown or invalid space property");
+        } else if (kind == "bed" || kind == "sound") {
+            if (key == "file" && safe_file(value)) { entry.files.push_back(value); entry.file_lines.push_back(line); }
+            else if (key == "volume" && count(1) && f[0] >= 0 && f[0] <= 100) entry.volume = f[0] / 100;
+            else if (key == "fade" && entry.bed && count(1) && f[0] >= 0 && f[0] <= 60000) entry.fade = f[0];
+            else if (key == "range" && count(2) && f[0] >= 0 && f[1] > f[0]) { entry.inner = f[0]; entry.outer = f[1]; }
+            else if (key == "bus" && (value == "sfx" || value == "music")) entry.music = value == "music";
+            else if (key == "start" && entry.bed && (value == "resume" || value == "begin")) entry.begin = value == "begin";
+            else if (key == "where" && entry.bed && !value.empty()) entry.where = words(value);
+            else if (key == "near" && entry.bed && count(2)) { entry.positioned = true; entry.at.x = f[0]; entry.at.z = f[1]; }
+            else if (key == "at" && !entry.bed && count(3)) {
+                entry.positioned = true; entry.at.x = f[0]; entry.at.z = f[1]; entry.at.y = f[2] / 1024;
+            } else problem("unknown or invalid sound property");
+        } else problem("property outside a valid section");
+    }
+    line = start; flush();
+}
+
+std::vector<uint8_t> classify(const std::vector<Room>& rooms) {
+    std::vector<uint8_t> in(rooms.size());
+    for (size_t i = 0; i < rooms.size(); ++i) in[i] = !(rooms[i].flags & 0x100);
+    for (bool again = true; again;) {
+        again = false;
+        for (size_t i = 0; i < rooms.size(); ++i) {
+            if (!in[i]) continue;
+            int cells = 0, open = 0;
+            for (const Sector& s : rooms[i].sectors) {
+                if (s.floor == -127) continue;
+                ++cells;
+                open += s.above != 255 && s.above >= 0 && static_cast<size_t>(s.above) < rooms.size() && !in[s.above];
+            }
+            if (open && open * 5 >= cells) { in[i] = 0; again = true; }
+        }
+    }
+    return in;
+}
+int choose_space(const Bank& bank, int level, int room, Point p, bool outside) {
+    int fallback = -1;
+    for (size_t i = 0; i < bank.spaces.size(); ++i) {
+        const Space& s = bank.spaces[i];
+        if (s.level != level) continue;
+        const bool room_match = std::find(s.rooms.begin(), s.rooms.end(), room) != s.rooms.end();
+        const bool area_match = s.area && p.x >= s.x0 && p.x <= s.x1 && p.z >= s.z0 && p.z <= s.z1;
+        const bool height_match = !s.height || (p.y * 1024 >= s.y0 && p.y * 1024 <= s.y1);
+        if ((room_match || area_match) && height_match) return static_cast<int>(i);
+        if (s.outside && outside && fallback < 0 && height_match) fallback = static_cast<int>(i);
+    }
+    return fallback;
+}
+int Hold::update(int next, uint64_t now) {
+    if (value == -999) value = candidate = next;
+    if (candidate != next) { candidate = next; since = now; }
+    if (now - since >= 300) value = candidate;
+    return value;
+}
+float distance_gain(float d, float inner, float outer) {
+    const float t = clamp((d - inner) / (outer - inner), 0.0f, 1.0f);
+    return 1 - t * t * (3 - 2 * t);
+}
+float pan(Point l, Point s, float fx, float fz) {
+    const float dx = s.x - l.x, dz = s.z - l.z;
+    const float len = std::sqrt((dx * dx + dz * dz) * (fx * fx + fz * fz));
+    return len > 0.0001f ? clamp((dx * fz - dz * fx) / len, -1.0f, 1.0f) : 0;
+}
+
+bool decode_wav(const std::vector<uint8_t>& b, Clip& clip, std::string& error) {
+    clip = Clip();
+    auto fail = [&](const char* why) { error = why; clip.pcm.clear(); return false; };
+    if (b.size() < 12 || memcmp(b.data(), "RIFF", 4) || memcmp(b.data() + 8, "WAVE", 4)) return fail("not a RIFF WAVE file");
+    const uint64_t end64 = uint64_t(u32(b.data() + 4)) + 8;
+    if (end64 > b.size() || end64 < 12) return fail("truncated RIFF");
+    const size_t end = static_cast<size_t>(end64);
+    const uint8_t *fmt = nullptr, *data = nullptr; size_t fn = 0, dn = 0; uint32_t fact = 0;
+    for (size_t p = 12; p < end;) {
+        if (end - p < 8) return fail("truncated chunk header");
+        const size_t n = u32(b.data() + p + 4);
+        if (n > end - p - 8) return fail("truncated chunk");
+        if (!memcmp(b.data() + p, "fmt ", 4)) { fmt = b.data() + p + 8; fn = n; }
+        if (!memcmp(b.data() + p, "data", 4)) { data = b.data() + p + 8; dn = n; }
+        if (!memcmp(b.data() + p, "fact", 4) && n >= 4) fact = u32(b.data() + p + 8);
+        p += 8 + n + (n & 1);
+        if (p > end) return fail("missing chunk padding");
+    }
+    if (!fmt || fn < 16 || !data || !dn) return fail("missing fmt or data");
+    const int format = u16(fmt), ch = u16(fmt + 2), align = u16(fmt + 12), bits = u16(fmt + 14);
+    const uint32_t rate = u32(fmt + 4);
+    if ((ch != 1 && ch != 2) || (rate != 22050 && rate != 44100)) return fail("expected mono/stereo at 22050 or 44100 Hz");
+    clip.channels = ch; clip.rate = static_cast<int>(rate);
+    constexpr size_t limit = 32 * 1024 * 1024; // int16 samples: 64 MiB per decoded file
+    if (format == 1) {
+        if (bits != 16 || align != ch * 2 || dn % align || dn / 2 > limit) return fail("invalid or oversized PCM16 data");
+        clip.pcm.resize(dn / 2);
+        for (size_t i = 0; i < dn / 2; ++i) clip.pcm[i] = static_cast<int16_t>(u16(data + i * 2));
+    } else if (format == 0x11) {
+        if (bits != 4 || fn < 20 || u16(fmt + 16) < 2 || align < 4 * ch || dn % align || (align - 4 * ch) % (4 * ch))
+            return fail("invalid IMA block layout");
+        const int samples = 1 + (align - 4 * ch) * 2 / ch;
+        if (u16(fmt + 18) != samples || dn / align > limit / (static_cast<size_t>(samples) * ch)) return fail("invalid or oversized IMA samples per block");
+        static const int steps[89] = {7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767};
+        static const int adjust[8] = {-1,-1,-1,-1,2,4,6,8};
+        clip.pcm.reserve(dn / align * samples * ch);
+        for (size_t p = 0; p < dn; p += align) {
+            int pred[2] = {}, index[2] = {};
+            const size_t base = clip.pcm.size(); clip.pcm.resize(base + samples * ch);
+            for (int c = 0; c < ch; ++c) {
+                pred[c] = static_cast<int16_t>(u16(data + p + c * 4)); index[c] = data[p + c * 4 + 2];
+                if (index[c] > 88 || data[p + c * 4 + 3]) return fail("invalid IMA predictor header");
+                clip.pcm[base + c] = static_cast<int16_t>(pred[c]);
+            }
+            int frame = 1;
+            for (int offset = 4 * ch; offset < align; offset += 4 * ch, frame += 8) {
+                for (int c = 0; c < ch; ++c) for (int k = 0; k < 8; ++k) {
+                    const int nibble = (data[p + offset + c * 4 + k / 2] >> (4 * (k & 1))) & 15;
+                    const int step = steps[index[c]];
+                    const int diff = (step >> 3) + ((nibble & 1) ? step >> 2 : 0) + ((nibble & 2) ? step >> 1 : 0) + ((nibble & 4) ? step : 0);
+                    pred[c] = clamp(pred[c] + ((nibble & 8) ? -diff : diff), -32768, 32767);
+                    index[c] = clamp(index[c] + adjust[nibble & 7], 0, 88);
+                    clip.pcm[base + (frame + k) * ch + c] = static_cast<int16_t>(pred[c]);
+                }
+            }
+        }
+        if (fact) {
+            if (fact > clip.pcm.size() / ch) return fail("fact exceeds decoded sample count");
+            clip.pcm.resize(static_cast<size_t>(fact) * ch);
+        }
+    } else return fail("expected PCM16 or IMA ADPCM (0x11)");
+    error.clear(); return !clip.pcm.empty();
+}
+
+void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t now) {
+    const bool changing = bank_ != state.bank;
+    if (changing && master_ == 0) { bank_ = state.bank; voices_ = {}; }
+    const bool running = state.active && state.tick && now >= state.tick && now - state.tick <= 250;
+    const bool audible = running && bank_ == state.bank;
+    // The state of the old bank is not interpreted with new indices while it fades out.
+    const size_t count = bank_ ? (std::min)(bank_->entries.size(), kMaxSounds) : 0;
+    std::array<float, kMaxSounds> gains{}, filters{}, left{}, right{}, targets{};
+    for (size_t i = 0; i < count; ++i) {
+        const Entry& e = bank_->entries[i]; Voice& v = voices_[i];
+        if (e.clips.empty()) continue;
+        const Control& control = state.controls[i];
+        bool wanted = e.level == state.level;
+        float muffled = 1;
+        bool fresh = false;   // a one-shot starting from silence: its place is right from the first sample
+        if (e.bed) {
+            bool match = false, outdoor_bed = false;
+            for (const std::string& w : e.where) {
+                outdoor_bed = outdoor_bed || w == "outdoors";
+                match = match || w == "everywhere" || (w == "outdoors" && state.outside) || (w == "indoors" && !state.outside);
+                if (state.space >= 0 && static_cast<size_t>(state.space) < bank_->spaces.size()) match = match || w == bank_->spaces[state.space].id;
+            }
+            if (!match && outdoor_bed && !state.outside) { match = true; muffled = 0.18f; }
+            wanted = wanted && match;
+            if (v.variant < 0) { v.variant = 0; v.playing = true; }
+        } else {
+            if (bank_ == state.bank && v.serial != control.serial && v.envelope == 0) {
+                v.serial = control.serial; v.variant = control.variant; v.pos = 0;
+                v.playing = control.playing; v.low[0] = v.low[1] = 0;
+                fresh = true;
+            }
+            wanted = wanted && v.playing && control.playing && v.serial == control.serial;
+            // Positioned one-shots are treated as exterior sources when the listener is inside.
+            if (e.positioned && !state.outside) muffled = 0.35f;
+        }
+        float dist = 1, far = 0, p = 0;
+        if (e.positioned) {
+            const float dx = e.at.x - state.eye.x, dz = e.at.z - state.eye.z;
+            const float dy = e.bed ? 0 : e.at.y - state.eye.y;
+            const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
+            dist = distance_gain(d, e.inner, e.outer); far = clamp(d / e.outer, 0.0f, 1.0f);
+            if (!e.bed) p = pan(state.eye, e.at, state.forward_x, state.forward_z);
+        }
+        targets[i] = wanted ? 1.0f : 0.0f;
+        gains[i] = e.volume * (e.music ? state.music : state.sfx) * (e.bed ? state.beds : 1) * dist * muffled * (state.water ? 0.45f : 1);
+        filters[i] = state.water ? 0.045f : muffled < 1 ? 0.08f : 1 - far * 0.88f;
+        left[i] = e.positioned && !e.bed ? std::sqrt((1 - p) * 0.5f) : 1;
+        right[i] = e.positioned && !e.bed ? std::sqrt((1 + p) * 0.5f) : 1;
+        if (fresh) { v.gain = gains[i]; v.left = left[i]; v.right = right[i]; v.filter = filters[i]; }
+    }
+    for (size_t frame = 0; frame < frames; ++frame) {
+        master_ = approach(master_, audible ? 1.0f : 0.0f, 1.0f / 4410);
+        float sum[2] = {};
+        for (size_t i = 0; i < count; ++i) {
+            const Entry& e = bank_->entries[i]; Voice& v = voices_[i];
+            if (v.variant < 0 || static_cast<size_t>(v.variant) >= e.clips.size()) continue;
+            const Clip& c = e.clips[v.variant]; const size_t n = c.pcm.size() / c.channels;
+            if (!n) continue;
+            const float ms = e.bed ? (std::max)(10.0f, e.fade) : targets[i] ? 10.0f : 100.0f;
+            v.envelope = approach(v.envelope, targets[i], 1000.0f / (44100 * ms));
+            v.gain = approach(v.gain, gains[i], 1.0f / 2205);
+            v.left = approach(v.left, left[i], 1.0f / 2205); v.right = approach(v.right, right[i], 1.0f / 2205);
+            v.filter = approach(v.filter, filters[i], 1.0f / 2205);
+            if (v.envelope == 0) { if (e.bed && e.begin) v.pos = 0; continue; }
+            if (!v.playing || v.pos >= n) continue;
+            // Equal-power place fade. Smooth 10 ms overlap joins even a badly cut ambience file.
+            const double seam = (std::min)(c.rate * 0.01, static_cast<double>(n) / 4);
+            float gain = std::sin(v.envelope * 1.57079632679f) * v.gain * master_;
+            if (!e.bed) gain *= static_cast<float>((std::min)(1.0, (n - v.pos) / (c.rate * 0.01)));
+            for (int ch = 0; ch < 2; ++ch) {
+                float s = sample(c, v.pos, ch);
+                if (e.bed && seam >= 1 && v.pos >= n - seam) {
+                    const double t = v.pos - (n - seam);
+                    const float mix = static_cast<float>(t / seam);
+                    s = s * (1 - mix) + sample(c, t, ch) * mix;
+                }
+                v.low[ch] += v.filter * (s - v.low[ch]);
+                sum[ch] += v.low[ch] * gain * (ch ? v.right : v.left);
+            }
+            // It runs on while the mix fades out (a held sample would thump) and stands still once silent.
+            if (master_ > 0) v.pos += static_cast<double>(c.rate) / 44100;
+            if (v.pos >= n) {
+                if (e.bed) v.pos = (seam >= 1 ? seam : 0) + (v.pos - n);
+                else { v.playing = false; v.envelope = 0; }
+            }
+        }
+        for (int ch = 0; ch < 2; ++ch) stereo[frame * 2 + ch] = static_cast<int16_t>(clamp(static_cast<float>(stereo[frame * 2 + ch]) + sum[ch], -32768.0f, 32767.0f));
+    }
+}
+} }

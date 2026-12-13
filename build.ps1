@@ -83,20 +83,21 @@ $tests = @(
     @('relief_test', 'src\relief.cpp src\model.cpp'),
     @('map_test', 'src\map.cpp src\map_core.cpp'),
     @('menu_test', 'src\menu.cpp src\menu_draw.cpp src\gate.cpp'),
-    @('quest_test', 'src\quest_script.cpp src\quest_ui.cpp')
+    @('quest_test', 'src\quest_script.cpp src\quest_ui.cpp'),
+    @('sound_test', 'src\sound_mix.cpp test\sound_runtime.cpp')
 )
 
 Push-Location $root
 try {
     Invoke-Vc 'ml64 /nologo /c /Cp /Fo build\stubs.obj src\stubs.asm'
-    Invoke-Vc 'cl /nologo /O2 /MT /LD /W4 /EHsc /Fobuild\ /Fe:build\tomb1.dll src\proxy.cpp src\sha256.cpp src\menu.cpp src\menu_draw.cpp src\fly.cpp src\god.cpp src\air.cpp src\dash.cpp src\weapon.cpp src\jump.cpp src\camera.cpp src\facing.cpp src\grab.cpp src\aim.cpp src\kofont.cpp src\featherfall.cpp src\fireproof.cpp src\aimfire.cpp src\noslide.cpp src\hitfx.cpp src\giveall.cpp src\headshot.cpp src\autopilot.cpp src\fair.cpp src\flare.cpp src\wheel.cpp src\model.cpp src\map.cpp src\map_core.cpp src\gate.cpp src\rock.cpp src\relief.cpp src\quest.cpp src\quest_script.cpp src\quest_ui.cpp src\lara_hd.cpp src\climb.cpp build\stubs.obj /link /DEF:tomb1.def user32.lib gdi32.lib'
+    Invoke-Vc 'cl /nologo /O2 /MT /LD /W4 /EHsc /Fobuild\ /Fe:build\tomb1.dll src\proxy.cpp src\sha256.cpp src\menu.cpp src\menu_draw.cpp src\fly.cpp src\god.cpp src\air.cpp src\dash.cpp src\weapon.cpp src\jump.cpp src\camera.cpp src\facing.cpp src\grab.cpp src\aim.cpp src\kofont.cpp src\featherfall.cpp src\fireproof.cpp src\aimfire.cpp src\noslide.cpp src\hitfx.cpp src\giveall.cpp src\headshot.cpp src\autopilot.cpp src\fair.cpp src\flare.cpp src\wheel.cpp src\model.cpp src\map.cpp src\map_core.cpp src\gate.cpp src\rock.cpp src\relief.cpp src\quest.cpp src\quest_script.cpp src\quest_ui.cpp src\lara_hd.cpp src\climb.cpp src\sound.cpp src\sound_mix.cpp build\stubs.obj /link /DEF:tomb1.def user32.lib gdi32.lib'
     Write-Host "built: $root\build\tomb1.dll"
     if (-not $Test) { return }
 
     $failed = @()
     foreach ($t in $tests) {
         $name = $t[0]
-        Invoke-Vc "cl /nologo /MT /EHsc /W4 /Fobuild\ /Fe:build\$name.exe test\$name.cpp $($t[1]) /link user32.lib >build\cl.out || (type build\cl.out & exit /b 1)"
+        Invoke-Vc "cl /nologo /MT /EHsc /W4 /Fobuild\ /Fe:build\$name.exe test\$name.cpp $($t[1]) /link user32.lib >build\cl_$name.out || (type build\cl_$name.out & exit /b 1)"
         $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
         & cmd /c "build\$name.exe > build\$name.out 2>&1"
         $rc = $LASTEXITCODE

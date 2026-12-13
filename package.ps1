@@ -3,7 +3,7 @@
 # README with the (three) manual install steps, the changelog and the quest authoring guide.
 # -LarasHome <folder>: also the extended Lara's Home, from its builder's build\ and quests\ (laras_home\ in this
 # repository: run its build_home.py first), under LarasHome\1\ in the game folder's own layout: DATA\GYM.* (.CLB = the climbable walls), SFX\MAIN.SFX,
-# TEX\<id>.DDS, ITEM\<name>.TRM, trr_quests\*.quest.
+# TEX\<id>.DDS, ITEM\<name>.TRM, trr_quests\*.quest, trr_sounds\*.sound and *.wav.
 param([switch]$Build,
       [string]$LarasHome = '')
 $ErrorActionPreference = 'Stop'
@@ -48,10 +48,11 @@ foreach ($f in 'README.txt', 'CHANGELOG.txt') {
 }
 # The quest authoring guide (Markdown, UTF-8: its translation example has Korean in it).
 Write-Text "$top\QUESTS.md" (Get-Content "$root\docs\QUESTS.md" -Raw -Encoding UTF8)
+Write-Text "$top\SOUNDS.md" (Get-Content "$root\docs\SOUNDS.md" -Raw -Encoding UTF8)
 if ($LarasHome) {
     $hb = Join-Path $LarasHome 'build'
     $dst = "$top\LarasHome\1"
-    foreach ($d in 'DATA', 'SFX', 'TEX', 'ITEM', 'trr_quests') { New-Item -ItemType Directory -Force "$dst\$d" | Out-Null }
+    foreach ($d in 'DATA', 'SFX', 'TEX', 'ITEM', 'trr_quests', 'trr_sounds') { New-Item -ItemType Directory -Force "$dst\$d" | Out-Null }
     foreach ($f in 'GYM.PHD', 'GYM.TRG', 'GYM.TEX', 'GYM.PDP', 'GYM.MAP', 'GYM.CLB') {
         if (-not (Test-Path "$hb\$f")) { throw "Lara's Home: $hb\$f is missing" }
         Copy-Item "$hb\$f" "$dst\DATA\$f"
@@ -62,6 +63,8 @@ if ($LarasHome) {
     Copy-Item "$hb\TEX\*.DDS" "$dst\TEX\"
     Copy-Item "$hb\ITEM\*.TRM" "$dst\ITEM\"
     Copy-Item (Join-Path $LarasHome 'quests\*.quest') "$dst\trr_quests\"
+    Copy-Item (Join-Path $LarasHome 'sounds\*.sound') "$dst\trr_sounds\"
+    Copy-Item "$hb\SOUND\*.wav" "$dst\trr_sounds\"
     $n = (Get-ChildItem $dst -Recurse -File).Count
     Write-Host "Lara's Home: $n files from $LarasHome"
 }

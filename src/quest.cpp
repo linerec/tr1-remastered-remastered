@@ -31,6 +31,8 @@
 #include "common.h"
 #include "game_tr1.h"
 #include "quest.h"
+#include "quest_logic.h"
+#include "sound.h"
 
 namespace trmod {
 
@@ -88,6 +90,10 @@ struct NpcRun {
     int16_t final_yaw = 0;
     bool turning = false;         // a `turn` action
     int16_t turn_yaw = 0;
+    RouteRun route;
+    int route_anim = 0;           // 0 idle, 1 start, 2 loop, 3 stop
+    bool route_moving = false;
+    int route_held = 0;           // ticks another NPC has stood in the way
 };
 std::vector<NpcRun> g_npc;                 // parallel to g_script.npcs
 std::map<int, int> g_item_base;            // item -> its object's first animation, as found at the first bind
@@ -103,6 +109,8 @@ struct BarrierRun {
 };
 std::vector<BarrierRun> g_bar;             // parallel to g_script.barriers
 std::vector<char> g_zone_armed;            // parallel to g_script.zones: Lara was outside since the last talk
+char g_place_armed[2] = {1, 1};
+int g_place_ticks = 0;                    // initial half second, counted in game ticks
 
 struct Session {
     int level = -2;
@@ -117,6 +125,8 @@ struct Scene {
     ULONGLONG start_ms = 0;
     bool held = true;             // the advance input was down when this line came: wait for its release
     int chain = 0;                // talks started by `play` from this one (a loop guard)
+    int voice = -1;               // NPC whose voice waits for the line's typewriter start
+    std::string voice_on;         // the voice sound started last: it stops with its line
 } g_scene;
 
 // The dialogue camera (game thread: LookAt runs in the control and draw phases).
@@ -183,13 +193,14 @@ struct GameWorld : World {
 };
 
 // Floor height at (x, z) seen from y, from `room` (followed through portals; room updated). NO_HEIGHT for a wall.
-int floor_at(int x, int y, int z, int16_t* room) {
+int floor_at(int x, int y, int z, int16_t* room, int* ceiling = nullptr) {
     int32_t& type = *reinterpret_cast<int32_t*>(g_base + tr1::RVA_HEIGHT_TYPE);
     uint16_t*& trig = *reinterpret_cast<uint16_t**>(g_base + tr1::RVA_TRIGGER_INDEX);
     const int32_t keep_type = type;
     uint16_t* const keep_trig = trig;
     void* f = reinterpret_cast<GetFloorFn>(g_base + tr1::RVA_GET_FLOOR)(x, y, z, room);
-    const int h = reinterpret_cast<GetHeightFn>(g_base + tr1::RVA_GET_HEIGHT)(f, x, y, z);
+    const int h = f ? reinterpret_cast<GetHeightFn>(g_base + tr1::RVA_GET_HEIGHT)(f, x, y, z) : tr1::NO_HEIGHT;
+    if (ceiling) *ceiling = f ? reinterpret_cast<GetHeightFn>(g_base + tr1::RVA_GET_CEILING)(f, x, y, z) : tr1::NO_HEIGHT;
     type = keep_type;
     trig = keep_trig;
     return h;
@@ -420,6 +431,8 @@ void npcs_bind(int level) {
             "then %d", d.id.c_str(), r.item, d.object, at<int16_t>(it, tr1::ITEM_ROOM), block(at<int32_t>(it, tr1::ITEM_POS_X)),
             block(at<int32_t>(it, tr1::ITEM_POS_Z)), r.base, at<int16_t>(A, tr1::ANIM_FIRST_FRAME),
             at<int16_t>(A, tr1::ANIM_FRAME_END), at<int16_t>(A, tr1::ANIM_NEXT_ANIM));
+        if (!d.route.empty()) log("quest: NPC %s patrol: %zu way points (%s)", d.id.c_str(), d.route.size(),
+                                  d.route_back ? "back" : "loop");
     }
 }
 
@@ -427,13 +440,121 @@ void npcs_bind(int level) {
 bool npc_move(uint8_t* it, int idx, int x, int z) {
     int16_t room = at<int16_t>(it, tr1::ITEM_ROOM);
     const int y = at<int32_t>(it, tr1::ITEM_POS_Y);
-    const int h = floor_at(x, y - 256, z, &room);
-    if (h == tr1::NO_HEIGHT || std::abs(h - y) > 300) return false;
+    int ceiling = 0;
+    const int h = floor_at(x, y - 256, z, &room, &ceiling);
+    if (!route_floor(y, h, ceiling, tr1::NO_HEIGHT)) return false;
     at<int32_t>(it, tr1::ITEM_POS_X) = x;
     at<int32_t>(it, tr1::ITEM_POS_Z) = z;
     at<int32_t>(it, tr1::ITEM_POS_Y) = h;
     if (room != at<int16_t>(it, tr1::ITEM_ROOM)) reinterpret_cast<NewRoomFn>(g_base + tr1::RVA_ITEM_NEW_ROOM)(idx, room);
     return true;
+}
+
+// The centre and footprint must fit. Small substeps cannot skip a wall sector, even at walk_speed=200.
+bool patrol_clear(uint8_t* it, const Npc& d, int x, int z) {
+    const int ox = at<int32_t>(it, tr1::ITEM_POS_X), oz = at<int32_t>(it, tr1::ITEM_POS_Z);
+    const int y = at<int32_t>(it, tr1::ITEM_POS_Y);
+    const int16_t room = at<int16_t>(it, tr1::ITEM_ROOM);
+    const int radius = static_cast<int>(std::fmax(128.0, d.solid * kBlock));
+    return route_clear(ox, oz, y, room, x, z, radius, [](int px, int py, int pz, int16_t& pr, int& h) {
+        int ceiling = 0;
+        h = floor_at(px, py - 256, pz, &pr, &ceiling);
+        return route_floor(py, h, ceiling, tr1::NO_HEIGHT);
+    });
+}
+
+// Who stands in the way of a step: 0 nobody, 1 Lara, 2 another NPC. A step that leads away from them is free.
+int patrol_occupied(size_t k, uint8_t* lara, int x, int z) {
+    uint8_t* it = item_at(g_npc[k].item);
+    const int ox = at<int32_t>(it, tr1::ITEM_POS_X), y = at<int32_t>(it, tr1::ITEM_POS_Y), oz = at<int32_t>(it, tr1::ITEM_POS_Z);
+    const double radius = std::fmax(160.0, g_script.npcs[k].solid * kBlock);
+    auto close = [&](uint8_t* other, double gap) {
+        if (std::abs(y - at<int32_t>(other, tr1::ITEM_POS_Y)) >= 768) return false;
+        const double px = at<int32_t>(other, tr1::ITEM_POS_X), pz = at<int32_t>(other, tr1::ITEM_POS_Z);
+        return step_blocked(ox, oz, x, z, px, pz, gap);
+    };
+    if (close(lara, radius + 192)) return 1;
+    for (size_t j = 0; j < g_npc.size(); ++j)
+        if (j != k && g_npc[j].item >= 0 &&
+            close(item_at(g_npc[j].item), radius + std::fmax(160.0, g_script.npcs[j].solid * kBlock))) return 2;
+    return 0;
+}
+
+// Explicit transitions also work for models whose original animation chain does not join these loops.
+void patrol_animation(NpcRun& r, const Npc& d, uint8_t* it, bool moving) {
+    if (moving != r.route_moving) {
+        r.route_moving = moving;
+        r.route_anim = moving ? (d.anim_walk_start >= 0 ? 1 : 2) : (d.anim_walk_stop >= 0 ? 3 : 0);
+        const int a = r.route_anim == 1 ? d.anim_walk_start : r.route_anim == 2 ? d.anim_walk :
+                      r.route_anim == 3 ? d.anim_walk_stop : d.anim_idle;
+        if (a >= 0) npc_set_anim(it, r.base + a);
+    }
+    const int rel = r.route_anim == 1 ? d.anim_walk_start : r.route_anim == 2 ? d.anim_walk :
+                    r.route_anim == 3 ? d.anim_walk_stop : d.anim_idle;
+    if (rel < 0) { npc_animate(it); return; }
+    uint8_t* a = anim_at(r.base + rel);
+    if (!npc_anim_is(r, it, rel) || at<int16_t>(it, tr1::ITEM_FRAME) >= at<int16_t>(a, tr1::ANIM_FRAME_END)) {
+        if (r.route_anim == 1) r.route_anim = 2;
+        if (r.route_anim == 3) r.route_anim = 0;
+        const int next = r.route_anim == 2 ? d.anim_walk : d.anim_idle;
+        if (next >= 0) npc_set_anim(it, r.base + next);
+    } else {
+        ++at<int16_t>(it, tr1::ITEM_FRAME);
+    }
+}
+
+void patrol_tick(size_t k, uint8_t* lara, bool in_scene) {
+    NpcRun& r = g_npc[k];
+    const Npc& d = g_script.npcs[k];
+    uint8_t* it = item_at(r.item);
+    int16_t& yaw = at<int16_t>(it, tr1::ITEM_ROT_Y);
+    const int x = at<int32_t>(it, tr1::ITEM_POS_X), z = at<int32_t>(it, tr1::ITEM_POS_Z);
+    const double dx = double(at<int32_t>(lara, tr1::ITEM_POS_X)) - x;
+    const double dz = double(at<int32_t>(lara, tr1::ITEM_POS_Z)) - z;
+    const bool nearby = std::abs(at<int32_t>(lara, tr1::ITEM_POS_Y) - at<int32_t>(it, tr1::ITEM_POS_Y)) < 900 &&
+                      std::hypot(dx, dz) < d.look * kBlock;
+    if (in_scene || nearby) {
+        patrol_animation(r, d, it, false);
+        yaw = route_turn(yaw, yaw_to(dx, dz), 0x180);
+        return;
+    }
+    if (!r.route.waiting && r.route_anim == 3) {
+        patrol_animation(r, d, it, false);   // finish stopping before she leaves and it starts again
+        return;
+    }
+    if (r.route.waiting) {
+        patrol_animation(r, d, it, false);
+        const Waypoint& p = d.route[r.route.target];
+        if (p.has_deg && r.route.advance) yaw = route_turn(yaw, yaw_of(p.deg));
+        if (r.route.wait_ticks > 0) { --r.route.wait_ticks; return; }
+        if (r.route_anim == 3) return;
+        r.route.waiting = false;
+        if (r.route.advance) route_next(r.route, static_cast<int>(d.route.size()), d.route_back);
+    }
+    const Waypoint& p = d.route[r.route.target];
+    double nx = x, nz = z;
+    const bool arrived = route_step(x, z, p.x * kBlock, p.z * kBlock, d.walk_speed, yaw, nx, nz);
+    const int ix = static_cast<int>(std::lround(nx)), iz = static_cast<int>(std::lround(nz));
+    const bool step = ix != x || iz != z;   // turning on the spot needs no room
+    if (const int who = step ? patrol_occupied(k, lara, ix, iz) : 0) {
+        patrol_animation(r, d, it, false);
+        // Lara moves on; two walkers who meet would wait for each other for ever: turn back after two seconds.
+        if (who == 2 && ++r.route_held >= 60) {
+            r.route_held = 0;
+            route_reverse(r.route, static_cast<int>(d.route.size()), d.route_back);
+        }
+        return;
+    }
+    r.route_held = 0;
+    if (step && (!patrol_clear(it, d, ix, iz) || !npc_move(it, r.item, ix, iz))) {
+        patrol_animation(r, d, it, false);
+        route_reverse(r.route, static_cast<int>(d.route.size()), d.route_back);
+        // Reverse already chose the return point; do not advance it again after the pause.
+        log("quest: NPC %s patrol blocked at %.2f %.2f; turning back", d.id.c_str(), block(x), block(z));
+        return;
+    }
+    patrol_animation(r, d, it, !arrived && step);
+    if (arrived) route_arrive(r.route, d);
 }
 
 void npcs_tick(uint8_t* lara) {
@@ -443,10 +564,14 @@ void npcs_tick(uint8_t* lara) {
         if (r.item < 0) continue;
         const Npc& d = g_script.npcs[k];
         uint8_t* it = item_at(r.item);
-        npc_animate(it);
         int16_t& yaw = at<int16_t>(it, tr1::ITEM_ROT_Y);
         const int x = at<int32_t>(it, tr1::ITEM_POS_X), z = at<int32_t>(it, tr1::ITEM_POS_Z);
         const bool in_scene = g_scene.on && g_scene.npc == static_cast<int>(k);
+        if (d.route.size() >= 2 && d.anim_walk >= 0 && !r.walking && !r.turning) {
+            patrol_tick(k, lara, in_scene);
+            continue;
+        }
+        npc_animate(it);
         if (r.walking) {
             const double dx = r.wx * kBlock - x, dz = r.wz * kBlock - z, dist = std::hypot(dx, dz);
             const int16_t want = yaw_to(dx, dz);
@@ -725,9 +850,16 @@ Shot line_shot(const Talk& t, int line) {
     return t.lines[line].speaker == "lara" ? Shot::kOverNpc : Shot::kOverLara;
 }
 
+void voice_stop() {
+    if (!g_scene.voice_on.empty()) sound::stop(g_scene.voice_on.c_str());
+    g_scene.voice_on.clear();
+}
+
 void show_line() {
     const Talk& t = g_script.talks[g_scene.talk];
     const Line& l = t.lines[g_scene.line];
+    voice_stop();
+    g_scene.voice = g_script.npc_index(l.speaker);
     set_wstr(g_ui.speaker, 48, speaker_name(l.speaker));
     set_wstr(g_ui.text, 640, l.text);
     const ULONGLONG now = GetTickCount64();
@@ -754,6 +886,7 @@ void start_talk(int ti, int depth) {
     g_seen.insert(t.id);
     const int npc = t.npc.empty() ? -1 : g_script.npc_index(t.npc);
     log("quest: talk %s (%s, %zu lines)", t.id.c_str(), t.file.c_str(), t.lines.size());
+    camera_look_cancel();
     if (t.lines.empty()) {
         runner_start(ti, depth);
         return;
@@ -781,6 +914,7 @@ void end_talk(bool skipped) {
     if (!g_scene.on) return;
     const int ti = g_scene.talk;
     const int depth = g_scene.chain;
+    voice_stop();
     g_scene.on = false;
     g_talk_end_ms = GetTickCount64();
     g_cam_want = false;
@@ -800,6 +934,12 @@ bool run_action(const Action& a, const char* talk) {
     uint8_t* npc = k >= 0 && g_npc[k].item >= 0 ? item_at(g_npc[k].item) : nullptr;
     const ULONGLONG now = GetTickCount64();
     switch (a.kind) {
+        case Action::kSound:
+            log("quest: sound %s%s", a.arg.c_str(), sound::play(a.arg.c_str()) ? "" : " unavailable");
+            return false;
+        case Action::kLook:
+            camera_look(a.x * kBlock, a.y, a.z * kBlock, a.seconds);
+            return false;
         case Action::kSet:
             g_flags.insert(a.arg);
             log("quest: flag %s set", a.arg.c_str());
@@ -996,6 +1136,11 @@ bool advance_pressed(bool* skip) {
 }
 
 void scene_tick(uint8_t* lara) {
+    if (g_scene.voice >= 0 && GetTickCount64() >= g_ui.line_ms) {
+        const std::string& voice = g_script.npcs[g_scene.voice].voice;
+        if (!voice.empty() && sound::play(voice.c_str())) g_scene.voice_on = voice;
+        g_scene.voice = -1;
+    }
     bool skip = false;
     const bool press = advance_pressed(&skip);
     if (at<int16_t>(lara, tr1::ITEM_HITPOINTS) <= 0) {
@@ -1032,7 +1177,13 @@ void scene_tick(uint8_t* lara) {
 
 // Lara can start a talk: alive, on her feet, out of the water.
 bool lara_free(uint8_t* lara) {
-    return at<int16_t>(lara, tr1::ITEM_HITPOINTS) > 0 && !(at<uint16_t>(lara, tr1::ITEM_FLAGS) & tr1::ITEM_AIRBORNE) &&
+    const int camera = *reinterpret_cast<int32_t*>(g_base + tr1::RVA_CAMERA_TYPE);
+    const int state = at<int16_t>(lara, tr1::ITEM_STATE);
+    // Ordinary land movement only: climbing, hanging and scripted animations do not spend an entry.
+    const bool feet = state == tr1::AS_STOP || state == 0 || state == 1 || state == 5 ||
+                       state == 6 || state == 7 || state == 16 || state == 20 || state == 21 || state == 22;
+    return feet && (camera == 0 || camera == 3) && !input_gate_active() && !g_go.walking && !g_go.turning &&
+           at<int16_t>(lara, tr1::ITEM_HITPOINTS) > 0 && !(at<uint16_t>(lara, tr1::ITEM_FLAGS) & tr1::ITEM_AIRBORNE) &&
            at<int16_t>(tr1::lara_info(), tr1::INFO_WATER_STATUS) == 0;
 }
 
@@ -1054,6 +1205,16 @@ bool action_edge() {
 
 void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
     const bool free = lara_free(lara);
+    const bool outside = sound::outdoors();
+    for (int i = 0; i < 2; ++i) {
+        const char* place = i == 0 ? "outdoors" : "indoors";
+        const int t = pick(g_script, level, Trigger::kEnter, place, w);
+        if (enter_place(g_place_armed[i], i == 0 ? outside : !outside, free, g_place_ticks > 15, t)) {
+            log("quest: enter %s", place);
+            start_talk(t, 0);
+            return;
+        }
+    }
     // zones: entering one (on = enter); inside one with Action (on = use)
     std::wstring prompt;
     for (size_t i = 0; i < g_script.zones.size(); ++i) {
@@ -1067,8 +1228,8 @@ void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
         if (!free) continue;
         if (g_zone_armed[i]) {
             const int t = pick(g_script, level, Trigger::kEnter, z.id, w);
-            g_zone_armed[i] = 0;
             if (t >= 0) {
+                g_zone_armed[i] = 0;
                 start_talk(t, 0);
                 return;
             }
@@ -1137,16 +1298,40 @@ void load_script(const char* why) {
             s.problems.empty() ? "" : " (see the problems above)");
     }
     barriers_release("the quests were reloaded");
+    camera_look_reset();
+    // Keep identity across edits even if a walker is now far from its original `near`.
+    std::map<std::string, NpcRun> bound;
+    for (size_t i = 0; i < g_npc.size(); ++i) {
+        if (g_npc[i].item < 0) continue;
+        bound[g_script.npcs[i].id] = g_npc[i];
+        if (g_script.npcs[i].anim_idle >= 0)
+            npc_set_anim(item_at(g_npc[i].item), g_npc[i].base + g_script.npcs[i].anim_idle);
+    }
     g_script = s;
     g_npc.assign(g_script.npcs.size(), NpcRun());
+    for (size_t i = 0; i < g_npc.size(); ++i) {
+        const Npc& d = g_script.npcs[i];
+        const auto old = bound.find(d.id);
+        if (old == bound.end() || (d.level >= 0 && d.level != g_sess.level)) continue;
+        uint8_t* it = item_at(old->second.item);
+        if (at<int16_t>(it, tr1::ITEM_OBJECT) != d.object) continue;
+        NpcRun& r = g_npc[i];
+        r.item = old->second.item; r.base = old->second.base; r.home_yaw = old->second.home_yaw;
+        if (d.anim_idle >= 0) npc_set_anim(it, r.base + d.anim_idle);
+    }
     g_bar.assign(g_script.barriers.size(), BarrierRun());
     g_zone_armed.assign(g_script.zones.size(), 0);   // a zone she is in fires only after she has left it
+    g_place_armed[0] = g_place_armed[1] = 0;
     g_item_idx.assign(g_script.items.size(), -1);
     set_wstr(g_ui.font, 48, g_script.font);
     ui_dirty();
 }
 
 void session_reset(int level, const char* why) {
+    camera_look_reset();
+    g_place_armed[0] = g_place_armed[1] = 1;
+    g_place_ticks = 0;
+    voice_stop();
     g_scene = Scene();   // a talk playing is dropped: its actions do not run
     g_run = Runner();
     lara_go_cancel();
@@ -1191,6 +1376,14 @@ void tick() {
     g_sess.rooms = rooms;
     g_sess.timer = timer;
     if (why) session_reset(level, why);
+    if (g_place_ticks <= 15) ++g_place_ticks;
+    camera_look_tick(g_scene.on || g_run.on || g_go.walking || g_go.turning);
+    // Leaving a place during another talk still rearms it; no event is consumed while busy.
+    const bool outside = sound::outdoors();
+    if (!outside) g_place_armed[0] = 1;
+    if (outside) g_place_armed[1] = 1;
+    for (size_t i = 0; i < g_script.zones.size(); ++i)
+        if (!in_zone(g_script.zones[i], lara)) g_zone_armed[i] = 1;
     if (!g_scene.on && !g_run.on && ++g_stamp_tick >= 60) {   // two seconds: edited files are read again
         g_stamp_tick = 0;
         const uint64_t st = dir_stamp(g_dir);
@@ -1224,6 +1417,7 @@ void quest_post() {
         tick();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_dead = true;
+        camera_look_reset();
         g_cam_want = false;
         g_go.walking = g_go.turning = false;
         scheme_force(false);
@@ -1238,6 +1432,7 @@ void quest_post() {
 void quest_pre() {
     if (g_dead) return;
     __try {
+        camera_look_pre();
         lara_walk_input();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_go.walking = false;

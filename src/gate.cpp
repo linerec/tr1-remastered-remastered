@@ -27,6 +27,7 @@ volatile LONG g_shut = 0;      // what the game read while shut, since input_gat
 volatile ULONGLONG g_last_poll_ms = 0;
 volatile uint32_t g_last_caller = 0;   // the return address of the last poll, as an offset in the game DLL
 bool g_logged = false;
+ULONGLONG g_camera_until = 0;
 
 // The poll's block (RVA_INPUT_AXES, game_tr1.h): axes int16 x2 at +0, the camera fields the mouse turns at +4..+0x11,
 // this poll's mouse movement int32 at +0x24 / +0x28.
@@ -37,10 +38,16 @@ uint32_t __fastcall poll_hook(void* block, int demo) {
     g_last_caller = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(_ReturnAddress()) - reinterpret_cast<uintptr_t>(g_base));
     const PollFn orig = g_orig;
     const bool shut = g_sources != 0;
+    const bool camera = g_last_poll_ms < g_camera_until;
     uint8_t* b = static_cast<uint8_t*>(block);
     uint8_t cam[kCamTo - kCamFrom];
-    if (shut && b) memcpy(cam, b + kCamFrom, sizeof cam);
+    if ((shut || camera) && b) memcpy(cam, b + kCamFrom, sizeof cam);
     uint32_t f = orig ? orig(block, demo) : 0;
+    if (camera && b) {
+        memcpy(b + kCamFrom, cam, sizeof cam);
+        *reinterpret_cast<int32_t*>(b + kMouseX) = 0;
+        *reinterpret_cast<int32_t*>(b + kMouseY) = 0;
+    }
     if (shut) {
         g_held |= f;
         InterlockedOr(&g_shut, static_cast<LONG>(f));
@@ -78,6 +85,7 @@ void input_gate_set(int source, bool on) {
 }
 
 bool input_gate_active() { return g_sources != 0; }
+void input_camera_hold(bool on) { g_camera_until = on ? GetTickCount64() + 250 : 0; }
 
 bool game_polling(ULONGLONG within_ms) {
     const ULONGLONG t = g_last_poll_ms;

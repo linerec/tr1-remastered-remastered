@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
+#include <initializer_list>
 
 #include "../src/common.h"
 #include "../src/game_tr1.h"
@@ -25,7 +26,11 @@ void log(const char* fmt, ...) {
     va_end(a);
 }
 static const wchar_t* g_side_cfg = L"left";
-int cfg_int(const wchar_t*, const wchar_t*, int def) { return def; }
+static bool g_center_cfg = true;
+int cfg_int(const wchar_t*, const wchar_t* key, int def) {
+    return wcscmp(key, L"center_unarmed") == 0 ? int(g_center_cfg) : def;
+}
+void camera_look_test_step(double seconds);
 void cfg_str(const wchar_t* sec, const wchar_t* key, const wchar_t* def, wchar_t* out, int n) {
     if (wcscmp(sec, L"aimmode") == 0 && wcscmp(key, L"blend_ms") == 0) { wcscpy_s(out, n, L"0"); return; }  // no blend
     if (wcscmp(sec, L"camera") == 0 && wcscmp(key, L"side") == 0) { wcscpy_s(out, n, g_side_cfg); return; }
@@ -34,11 +39,16 @@ void cfg_str(const wchar_t* sec, const wchar_t* key, const wchar_t* def, wchar_t
 static bool g_aiming = true;
 bool aim_mode_now() { return g_aiming; }
 bool quest_camera(int*, int*, int*, int*, int*, int*) { return false; }
+static bool g_camera_held = false, g_mouse_held = false;
+void input_camera_hold(bool on) { g_camera_held = on; }
+void wheel_camera_mouse(bool on) { g_mouse_held = on; }
 double game_aspect() { return 16.0 / 9.0; }
 static void* g_hook = nullptr;
 static int g_out[7];
+static int16_t g_out_room = 0;
 static void __fastcall orig_lookat(int x, int y, int z, int tx, int ty, int tz, int roll) {
     g_out[0] = x; g_out[1] = y; g_out[2] = z; g_out[3] = tx; g_out[4] = ty; g_out[5] = tz; g_out[6] = roll;
+    g_out_room = *reinterpret_cast<int16_t*>(g_base + tr1::RVA_CAMERA_ROOM);
 }
 bool install_entry_hook(uint8_t* fn, const uint8_t*, size_t, size_t stolen, void* hook, void** orig_out) {
     if (static_cast<uint32_t>(fn - g_base) == tr1::RVA_LOOKAT && stolen == 5) {
@@ -64,9 +74,21 @@ static double g_wall_x = 1e9;
 static int g_ceiling = -2048;
 static uint8_t g_floor_dummy[16];
 static int g_probes = 0;
-static void* __fastcall fake_get_floor(int, int, int, int16_t*) { ++g_probes; return g_floor_dummy; }
-static int __fastcall fake_height(void*, int x, int, int) { return x >= g_wall_x ? tr1::NO_HEIGHT : 0; }
-static int __fastcall fake_ceiling(void*, int, int, int) { return g_ceiling; }
+static double g_wall_z = 1e9;
+static double g_back_wall = -1e9;
+static bool g_portal = false, g_low_room = false, g_thin_wall = false, g_no_pivot = false;
+static void* __fastcall fake_get_floor(int x, int, int z, int16_t* room) {
+    ++g_probes;
+    *reinterpret_cast<int32_t*>(g_base + tr1::RVA_HEIGHT_TYPE) = 9;
+    *reinterpret_cast<uint16_t**>(g_base + tr1::RVA_TRIGGER_INDEX) = reinterpret_cast<uint16_t*>(uintptr_t(0x1234));
+    if (g_portal) *room = z >= 256 ? 1 : 0;
+    if (g_no_pivot && std::abs(x) < 64 && std::abs(z) < 64) return nullptr;
+    return g_floor_dummy;
+}
+static int __fastcall fake_height(void*, int x, int, int z) {
+    return x >= g_wall_x || z >= g_wall_z || z <= g_back_wall || (g_thin_wall && z >= 400 && z < 480) ? tr1::NO_HEIGHT : 0;
+}
+static int __fastcall fake_ceiling(void*, int, int, int z) { return g_low_room && z >= 400 ? -600 : g_ceiling; }
 static void stub(uint32_t rva, void* fn) {
     uint8_t* p = g_base + rva;
     p[0] = 0x48; p[1] = 0xB8;
@@ -80,8 +102,10 @@ static const int C[3] = {0, -900, -1600};          // engine camera
 static const int G[3] = {0, -600, 0};              // engine camera target (her upper body)
 
 struct View { double cam[3], fwd[3], screen_x, side, back; };
-static View frame() {
-    reinterpret_cast<void(__fastcall*)(int, int, int, int, int, int, int)>(g_hook)(C[0], C[1], C[2], G[0], G[1], G[2], 0);
+static View frame(double dt = -1, int move_x = 0, int move_z = 0) {
+    if (dt >= 0) camera_look_test_step(dt);
+    reinterpret_cast<void(__fastcall*)(int, int, int, int, int, int, int)>(g_hook)
+        (C[0] + move_x, C[1], C[2] + move_z, G[0] + move_x, G[1], G[2] + move_z, 0);
     View v{};
     for (int i = 0; i < 3; ++i) v.cam[i] = g_out[i];
     double f[3] = {double(g_out[3] - g_out[0]), double(g_out[4] - g_out[1]), double(g_out[5] - g_out[2])};
@@ -100,6 +124,250 @@ static View frame() {
     return v;
 }
 static double deg(int units) { return units * 180.0 / 32768.0; }
+
+static bool project(const View& v, double x, double y, double z, double tan_v, double& sx, double& sy) {
+    const double h = std::hypot(v.fwd[0], v.fwd[2]);
+    const double dx = x - v.cam[0], dy = y - v.cam[1], dz = z - v.cam[2];
+    const double depth = dx * v.fwd[0] + dy * v.fwd[1] + dz * v.fwd[2];
+    if (depth <= 1) return false;
+    const double right = (dx * v.fwd[2] - dz * v.fwd[0]) / h;
+    const double down = dy * h - (dx * v.fwd[0] + dz * v.fwd[2]) * v.fwd[1] / h;
+    sx = 0.5 + 0.5 * right / depth / (tan_v * game_aspect());
+    sy = 0.5 + 0.5 * down / depth / tan_v;
+    return true;
+}
+
+static double view_distance(const View& a, const View& b) {
+    return std::sqrt(std::pow(a.cam[0] - b.cam[0], 2) + std::pow(a.cam[1] - b.cam[1], 2) +
+                     std::pow(a.cam[2] - b.cam[2], 2));
+}
+static double view_angle(const View& a, const View& b) {
+    const double dot = a.fwd[0] * b.fwd[0] + a.fwd[1] * b.fwd[1] + a.fwd[2] * b.fwd[2];
+    return std::acos(std::fmax(-1.0, std::fmin(1.0, dot))) * 180 / kPi;
+}
+
+static void test_orbit(uint8_t* lara) {
+    g_aiming = false;
+    put<int16_t>(lara, tr1::ITEM_HITPOINTS, 1000);
+    uint8_t iface[0x900] = {};
+    iface[tr1::IFACE_FLAGS] = 2;
+    put<uint8_t*>(g_base, tr1::RVA_IFACE_PTR, iface);
+    for (int renderer : {0, 1}) for (bool modern : {false, true}) for (const wchar_t* side : {L"left", L"right"}) {
+        iface[tr1::IFACE_FLAGS] = static_cast<uint8_t>(2 | renderer);
+        g_center_cfg = false; // test the real shoulder offset as well as the classic camera
+        g_side_cfg = side;
+        camera_mod.init();
+        camera_mod.on = modern;
+        for (int fov : {60, 70, 80}) for (int angle : {0, 45, 90, 180}) for (int up : {0, 15, 25}) {
+            camera_look_reset();
+            const double tan_v = std::tan(fov * kPi / 360); // engine FOV_TAN is vertical
+            put<float>(g_base, tr1::RVA_FOV_TAN, static_cast<float>(tan_v));
+            put<int16_t>(g_base, tr1::RVA_MOVE_REF_YAW, 4321);
+            const View normal = frame();
+            const double a = angle * kPi / 180;
+            const double target[3] = {std::sin(a) * 16000, -600 - std::tan(up * kPi / 180) * 16000,
+                                      std::cos(a) * 16000};
+            camera_look(target[0], target[1], target[2], 3);
+            const View first = frame(0);
+            bool continuous = view_distance(first, normal) < 2 && view_angle(first, normal) < 0.1;
+            View last = first, held{};
+            bool stable_move = true;
+            for (int tick = 0; tick < 100; ++tick) {
+                if (g_camera_held) {
+                    put<int16_t>(g_base, tr1::RVA_MOVE_REF_YAW, 12345); // engine tries to change its chase reference
+                    put<uint32_t>(g_base, tr1::RVA_INPUT_FLAGS, 1);
+                    put<int16_t>(g_base, tr1::RVA_INPUT_AXES, 100);
+                    camera_look_pre();
+                    stable_move &= *reinterpret_cast<int16_t*>(g_base + tr1::RVA_MOVE_REF_YAW) == 4321 &&
+                                   *reinterpret_cast<uint32_t*>(g_base + tr1::RVA_INPUT_FLAGS) == 1 &&
+                                   *reinterpret_cast<int16_t*>(g_base + tr1::RVA_INPUT_AXES) == 100;
+                }
+                const View next = frame(1.0 / 30);
+                continuous &= view_distance(last, next) < 530 && view_angle(last, next) < 20;
+                if (tick == 30) held = next;
+                last = next;
+            }
+            bool body = true;
+            double body_y = 0, left = 1, right = 0;
+            const double lowest = modern && up ? -300 : 0;   // the close camera may cut her off below the knees for a high point
+            for (double y : {-762.0, -380.0, lowest}) for (double x : {-150.0, 150.0}) {
+                double sx = 0, sy = 0;
+                body &= project(held, x, y, 0, tan_v, sx, sy) && sx > 0.04 && sx < 0.96 && sy > 0.03 && sy < 0.97;
+                if (y == -380) body_y = sy;
+                left = std::fmin(left, sx);
+                right = std::fmax(right, sx);
+            }
+            double sx = 0, sy = 0;
+            const bool landmark = project(held, target[0], target[1], target[2], tan_v, sx, sy) &&
+                                  sx > 0.05 && sx < 0.95 && sy > 0.02 && sy < 0.8 &&
+                                  (sx < left - 0.03 || sx > right + 0.03);   // beside her, not behind her
+            const bool distance = std::fabs(std::hypot(held.cam[0], held.cam[2]) -
+                                            std::hypot(normal.cam[0], normal.cam[2])) < 2;
+            const bool height = held.cam[1] >= normal.cam[1] - 1 && held.cam[1] <= normal.cam[1] + 251;
+            const bool returned = view_distance(last, normal) < 2 && view_angle(last, normal) < 0.1 && !g_camera_held;
+            if (!body || !landmark || !continuous || !distance || !height || !stable_move || !returned)
+                printf("    orbit modern=%d side=%ls FOV=%d yaw=%d up=%d: body=%d landmark=%d continuity=%d "
+                       "distance=%d height=%d movement=%d return=%d middle_y=%.3f point %.3f %.3f her %.3f-%.3f\n", modern, side, fov, angle, up,
+                       body, landmark, continuous, distance, height, stable_move, returned, body_y, sx, sy, left, right);
+            check(body && landmark && continuous && distance && height && stable_move && returned,
+                  "orbit: Lara and the landmark framed side by side, continuous round trip, movement reference fixed");
+        }
+    }
+    put<uint8_t*>(g_base, tr1::RVA_IFACE_PTR, nullptr);
+    camera_mod.on = false;
+    put<float>(g_base, tr1::RVA_FOV_TAN, 0.629f);
+    const View normal = frame();
+    camera_look(16000, -4900, 0, 3);
+    View last = frame(0);
+    for (int i = 0; i < 9; ++i) last = frame(1.0 / 30);
+    camera_look(-16000, -4900, 0, 3);
+    View next = frame(0);
+    check(view_distance(last, next) < 2 && view_angle(last, next) < 0.1, "replacement starts at the last orbit pose");
+    for (int i = 0; i < 20; ++i) next = frame(1.0 / 30);
+    put<int16_t>(tr1::lara_info(), tr1::INFO_WATER_STATUS, 1);
+    camera_look_tick(false);
+    last = frame(0);
+    check(view_distance(last, next) < 2 && view_angle(last, next) < 0.1, "early release starts without a snap");
+    bool smooth = true;
+    for (int i = 0; i < 20; ++i) {
+        next = frame(1.0 / 30);
+        smooth &= view_distance(last, next) < 530 && view_angle(last, next) < 20;
+        last = next;
+    }
+    check(smooth && view_distance(last, normal) < 2 && !g_camera_held && !g_mouse_held,
+          "early release returns continuously and releases the input hold");
+    put<int16_t>(tr1::lara_info(), tr1::INFO_WATER_STATUS, 0);
+
+    for (bool modern : {false, true}) for (int obstruction = 0; obstruction < 3; ++obstruction) {
+        camera_mod.on = modern;
+        const View ordinary = frame();
+        g_wall_z = obstruction == 0 ? 1000 : 1e9;
+        g_thin_wall = obstruction == 1;
+        g_low_room = obstruction == 2;
+        g_portal = true;
+        camera_look(0, -4900, -16000, 3); // camera orbits behind her, toward +z
+        last = frame(0);
+        bool safe = true, rooms = true, bounded = true;
+        double worst_step = 0, worst_radius = 0;
+        for (int i = 0; i < 120; ++i) {
+            next = frame(1.0 / 30);
+            safe &= next.cam[2] < (obstruction == 0 ? 952 : 352) &&
+                    next.cam[1] > (g_low_room && next.cam[2] >= 400 ? -552 : g_ceiling + 48);
+            rooms &= g_out_room == (next.cam[2] >= 256 ? 1 : 0);
+            worst_step = std::fmax(worst_step, view_distance(next, last));
+            worst_radius = std::fmax(worst_radius, std::fabs(std::hypot(next.cam[0], next.cam[2]) -
+                                                           std::hypot(last.cam[0], last.cam[2])));
+            bounded &= view_distance(next, last) < 540;
+            last = next;
+        }
+        printf("    obstruction %d: largest 30 Hz position step %.1f, radial step %.1f\n", obstruction, worst_step, worst_radius);
+        check(safe && rooms && bounded, "orbit sweep: wall/low ceiling safe, portal room matches drawn position");
+        check(view_distance(last, ordinary) < 2 && !g_camera_held, "collision distance returns without an end pop");
+        camera_look_reset();
+    }
+    g_wall_z = 1e9; g_thin_wall = g_low_room = g_portal = false;
+    camera_mod.on = false;
+    g_no_pivot = true;
+    camera_look(16000, -4900, 0, 3);
+    for (int i = 0; i < 20; ++i) last = frame(1.0 / 30);
+    check(view_distance(last, normal) < 2 && view_angle(last, normal) > 30,
+          "no space at pivot: fall back to the original position and turn the view");
+    camera_look_reset();
+    g_no_pivot = false;
+
+    g_back_wall = -1680; // engine chase is safe but closer to the wall than the orbit's extra margin
+    camera_look(16000, -4900, 16000, 3);
+    last = frame(0);
+    check(view_distance(last, normal) < 2, "near an existing wall: no first-frame clearance jump");
+    smooth = true;
+    for (int i = 0; i < 150; ++i) {
+        next = frame(1.0 / 30);
+        smooth &= view_distance(last, next) < 300 && next.cam[2] > g_back_wall;
+        last = next;
+    }
+    check(smooth && !g_camera_held && view_distance(last, normal) < 2,
+          "near-wall return finishes at the engine chase and cannot leave input held");
+    g_back_wall = -1e9;
+
+    g_wall_z = 1000;
+    camera_look(0, -4900, -16000, 3);
+    for (int i = 0; i < 30; ++i) last = frame(1.0 / 30);
+    g_wall_z = 1e9; // door opens while the look holds
+    next = frame(0);
+    check(view_distance(last, next) < 2, "opening a barrier does not pop the camera out");
+    smooth = true;
+    for (int i = 0; i < 30; ++i) {
+        next = frame(1.0 / 30);
+        smooth &= view_distance(last, next) < 300;
+        last = next;
+    }
+    check(smooth && std::fabs(std::hypot(last.cam[0], last.cam[2]) - 1600) < 2,
+          "clearance grows smoothly back to the original orbit radius");
+    camera_look_reset();
+
+    camera_look(8000, -4000, 8000, 3);
+    for (int i = 0; i < 20; ++i) frame(1.0 / 30);
+    camera_look_tick(false);
+    const int head = *reinterpret_cast<int16_t*>(tr1::lara_info() + 0x100);
+    const int torso = *reinterpret_cast<int16_t*>(tr1::lara_info() + tr1::INFO_TORSO_Y_ROT);
+    check(head > 0 && head <= 9103 && torso >= 0 && torso <= 2731, "orbit retains natural head and torso limits");
+    camera_look_reset();
+    check(*reinterpret_cast<int16_t*>(tr1::lara_info() + 0x100) == 0 && !g_camera_held && !g_mouse_held,
+          "reset restores the engine pose and releases input");
+    check(*reinterpret_cast<int32_t*>(g_base + tr1::RVA_HEIGHT_TYPE) == 0 &&
+          *reinterpret_cast<uint16_t**>(g_base + tr1::RVA_TRIGGER_INDEX) == nullptr,
+          "orbit probes preserve the engine's height and trigger query state");
+
+    // Holding a direction moves Lara and the engine chase together, while the landmark stays fixed in the world.
+    // Cross the 180-degree boundary during the return, where choosing the other equivalent yaw would jump.
+    for (bool modern : {false, true}) {
+        camera_mod.on = modern;
+        camera_look(0, -4900, -16000, 3);
+        last = frame(0);
+        smooth = true;
+        bool framed = true;
+        for (int tick = 0; tick < 110; ++tick) {
+            const int mx = tick < 75 ? -150 : (tick - 75) * 24 - 150;
+            const int mz = tick * 10;
+            put<int32_t>(lara, tr1::ITEM_POS_X, mx);
+            put<int32_t>(lara, tr1::ITEM_POS_Z, mz);
+            next = frame(1.0 / 30, mx, mz);
+            smooth &= view_distance(last, next) < 580 && view_angle(last, next) < 21;
+            if (tick >= 20 && tick <= 65) {
+                for (double body_y : {-762.0, 0.0}) {
+                    double sx = 0, sy = 0;
+                    framed &= project(next, mx, body_y, mz, 0.629, sx, sy) && sx > 0 && sx < 1 && sy > 0 && sy < 1;
+                }
+            }
+            last = next;
+        }
+        check(smooth && framed && !g_camera_held, "moving Lara stays framed; crossing 180 during return keeps one continuous arc");
+        put<int32_t>(lara, tr1::ITEM_POS_X, 0);
+        put<int32_t>(lara, tr1::ITEM_POS_Z, 0);
+    }
+    camera_look_reset();
+
+    // The inventory ring and the title aim the same camera near the world's origin, Capture Mode anywhere at her.
+    camera_look(16000, -4900, 0, 3);
+    for (int i = 0; i < 20; ++i) last = frame(1.0 / 30);
+    put<int32_t>(lara, tr1::ITEM_POS_X, 60000);
+    put<int32_t>(lara, tr1::ITEM_POS_Z, 41000);
+    reinterpret_cast<void(__fastcall*)(int, int, int, int, int, int, int)>(g_hook)(0, -1000, -1000, 0, 0, 0, 0);
+    check(g_out[0] == 0 && g_out[1] == -1000 && g_out[2] == -1000 && g_out[3] == 0 && g_out[4] == 0 && g_out[5] == 0,
+          "the inventory ring's camera is left alone during a look");
+    put<int32_t>(lara, tr1::ITEM_POS_X, 0);
+    put<int32_t>(lara, tr1::ITEM_POS_Z, 0);
+    next = frame(0);
+    check(view_distance(last, next) < 2 && view_angle(last, next) < 0.1, "and the look goes on from where it was");
+    put<uint8_t*>(g_base, tr1::RVA_IFACE_PTR, iface);
+    put<int32_t>(iface, tr1::IFACE_CAPTURE, 1);
+    camera_mod.on = false;
+    for (int i = 0; i < 40; ++i) next = frame();   // (the shoulder camera eases out first)
+    camera_look_reset();
+    last = frame();
+    check(view_distance(last, next) < 2 && view_angle(last, next) < 0.1, "Capture Mode's camera is left alone too");
+    put<uint8_t*>(g_base, tr1::RVA_IFACE_PTR, nullptr);
+}
 
 int main() {
     g_base = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x430000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
@@ -213,6 +481,9 @@ int main() {
     View m = frame();
     printf("    camera %.0f right; at %.3f of the width\n", m.side, m.screen_x);
     check(std::fabs(m.screen_x - 0.78) < 0.01 && m.side < -230.0, "she sits at 0.78 with the camera over her left shoulder");
+
+    printf("9. Quest orbit, collision, continuity and movement reference\n");
+    test_orbit(lara);
 
     printf(g_fail ? "\n%d FAILED\n" : "\nALL PASS\n", g_fail);
     return g_fail ? 1 : 0;

@@ -38,3 +38,14 @@ python -I install_home.py restore    # puts the game's own Lara's Home back
 - `gt\` holds the in-game test scripts (PowerShell): `gt\rock\RestartHome.ps1`, `Teleport.ps1`, `Tour2.ps1` and so
   on drive the running game for screenshots (`gt\rock\shots\`, ignored).
 - `quests\` holds Lara's Home's quest files (Winston, English and Korean); `docs\QUESTS.md` is the format.
+- `people.py` places the congregation and walkers and checks both directions of each route against sectors,
+  floor tilts, room portals, static collision boxes, town furniture and standing townsfolk. `npcanim.py` adds
+  the seated loops and an unarmed monk's standing idle to both animation sets without taking new object slots. After a build, run
+  `python -I itemcheck.py` and `python -I validate.py`; `python -I npcpreview.py out/npc` draws the built classic
+  poses and route plans; add `--models` to draw the human contact sheet. Only five of the forty human models have
+  empty hands and plain clothes, and three of those can walk, so each is used twice, in pews far apart.
+- Windows: TR2's are solid and face out, TR1's face in (`drop_panes`, `windows_in` in `build_home.py`); openings to
+  TR2 rooms that are not there have shutters (`shutters`).
+- `church.py` also builds the stone spire; `frontdoor.py` cuts the front door of the house and hangs its open leaves.
+- `homesound.py` makes every sound of `sounds\home.sound` (wind, sea air, cave, bell, organ, the villager's babble)
+  from nothing, into `build\SOUND`; no recording is used. `python -I sndlook.py <wav>` draws one to look at.

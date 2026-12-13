@@ -9,8 +9,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cmath>
 
 #include "quest.h"
+#include "quest_logic.h"
 
 namespace trmod {
 namespace quest {
@@ -61,14 +63,14 @@ bool number(const std::string& w, double* out) {
     if (w.empty()) return false;
     char* end = nullptr;
     const double d = strtod(w.c_str(), &end);
-    if (!end || *end) return false;
+    if (!end || *end || !std::isfinite(d)) return false;
     *out = d;
     return true;
 }
 
 bool integer(const std::string& w, int* out) {
     double d;
-    if (!number(w, &d) || d != static_cast<double>(static_cast<int>(d))) return false;
+    if (!number(w, &d) || d < INT_MIN || d > INT_MAX || d != static_cast<double>(static_cast<int>(d))) return false;
     *out = static_cast<int>(d);
     return true;
 }
@@ -172,9 +174,25 @@ struct Parser {
     }
 
     bool action(const std::string& v, Action* a) {
-        const std::vector<std::string> w = words(v);
+        std::vector<std::string> w = words(v);
         if (w.empty()) return false;
         const std::string verb = lower(w[0]);
+        if (verb != "note") w = words(uncomment(v));
+        if (verb == "sound" && w.size() == 2) {
+            a->kind = Action::kSound;
+            a->arg = lower(w[1]);
+            return true;
+        }
+        if (verb == "look" && (w.size() == 4 || w.size() == 5)) {
+            a->kind = Action::kLook;
+            if (!number(w[1], &a->x) || !number(w[2], &a->z) || !number(w[3], &a->y) ||
+                std::fabs(a->x) > 100000 || std::fabs(a->z) > 100000 || std::fabs(a->y) > 100000000 ||
+                (w.size() == 5 && !number(w[4], &a->seconds)) || a->seconds <= 0 || a->seconds > 60) {
+                problem("look: x z (blocks) y (units) [seconds, >0 to 60]");
+                return false;
+            }
+            return true;
+        }
         if ((verb == "set" || verb == "clear") && w.size() == 2) {
             a->kind = verb == "set" ? Action::kSet : Action::kClear;
             a->arg = lower(w[1]);
@@ -267,7 +285,7 @@ struct Parser {
             return true;
         }
         problem("cannot read the action '%s' (set, clear, give, take, walk, turn, move, anim, wait, fade, outfit, open, "
-                "close, note, play)", v.c_str());
+                "close, note, play, sound, look)", v.c_str());
         return false;
     }
 
@@ -389,6 +407,31 @@ struct Parser {
                 Npc& n = s.npcs[idx];
                 if (k == "name") { n.name = widen(v); return; }
                 if (lang) { problem("a language file changes only an NPC's name"); return; }
+                if (k == "voice") {
+                    if (w.size() != 1) problem("voice: a sound id");
+                    else n.voice = lower(w[0]);
+                    return;
+                }
+                if (k == "route") {
+                    Waypoint p;
+                    if (w.size() < 2 || w.size() > 4 || !number(w[0], &p.x) || !number(w[1], &p.z) ||
+                        std::fabs(p.x) > 100000 || std::fabs(p.z) > 100000 ||
+                        (w.size() >= 3 && (!number(w[2], &p.wait) || p.wait < 0 || p.wait > 3600)) ||
+                        (w.size() == 4 && (!number(w[3], &p.deg) || std::fabs(p.deg) > 360))) {
+                        problem("route: x z (blocks) [wait seconds 0..3600] [facing degrees -360..360]");
+                        return;
+                    }
+                    if (n.route.size() >= 256) { problem("route: at most 256 way points"); return; }
+                    p.has_deg = w.size() == 4;
+                    n.route.push_back(p);
+                    return;
+                }
+                if (k == "route_mode") {
+                    const std::string mode = lower(v);
+                    if (mode != "loop" && mode != "back") problem("route_mode: loop or back");
+                    else n.route_back = mode == "back";
+                    return;
+                }
                 if (k == "object") {
                     if (!integer(v, &n.object) || n.object < 0 || n.object > 300) problem("object: a TR1 object id");
                 } else if (k == "near") {
@@ -672,7 +715,8 @@ void check(Script& s) {
         s.problems.push_back(file + ": " + buf);
     };
     for (const Talk& t : s.talks) {
-        if ((t.on == Trigger::kEnter || t.on == Trigger::kUse) && s.zone_index(t.target) < 0)
+        if ((t.on == Trigger::kEnter || t.on == Trigger::kUse) && s.zone_index(t.target) < 0 &&
+            !(t.on == Trigger::kEnter && builtin_place(t.target)))
             bad(t.file, "[talk %s]: no [zone %s]", t.id, t.target);
         if (!t.npc.empty() && s.npc_index(t.npc) < 0) bad(t.file, "[talk %s]: no [npc %s]", t.id, t.npc);
         for (const Line& l : t.lines)
@@ -692,8 +736,21 @@ void check(Script& s) {
         if (t.camera != Shot::kNone && t.camera != Shot::kView && t.npc.empty() && !t.lines.empty())
             bad(t.file, "[talk %s]: a camera shot needs an npc (or camera = none)%s", t.id, "");
     }
-    for (const Npc& n : s.npcs)
+    for (const Npc& n : s.npcs) {
         if (n.object < 0) bad(n.file, "[npc %s]: no object%s", n.id, "");
+        if (!n.route.empty()) {
+            if (n.route.size() < 2) bad(n.file, "[npc %s]: route needs at least two way points%s", n.id, "");
+            if (n.anim_walk < 0) bad(n.file, "[npc %s]: route needs a walk animation%s", n.id, "");
+            for (size_t i = 0; i < n.route.size(); ++i) {
+                const Waypoint& p = n.route[i];
+                const Waypoint& q = n.route[(i + 1) % n.route.size()];
+                if (n.route.size() > 1 && std::hypot(p.x - q.x, p.z - q.z) < 1.0 / 1024)
+                    bad(n.file, "[npc %s]: route has adjacent duplicate way points%s", n.id, "");
+            }
+        }
+    }
+    for (const Zone& z : s.zones)
+        if (builtin_place(z.id)) bad(z.file, "[zone %s]: reserved built-in place%s", z.id, "");
     for (const Barrier& b : s.barriers)
         if (b.cx1 == 0 && b.cz1 == 0) bad(b.file, "[barrier %s]: no cells%s", b.id, "");
     for (const Item& i : s.items)

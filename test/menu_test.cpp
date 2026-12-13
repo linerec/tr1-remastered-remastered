@@ -157,7 +157,16 @@ static bool saved(const wchar_t* k, int v) {
 }
 
 static uint32_t g_poll_value = 0;
-static uint32_t __fastcall fake_poll(void*, int) { return g_poll_value; }
+static bool g_turn_camera = false;
+static uint32_t __fastcall fake_poll(void* block, int) {
+    if (g_turn_camera) {
+        auto* b = static_cast<uint8_t*>(block);
+        *reinterpret_cast<int16_t*>(b) = 123;
+        *reinterpret_cast<int16_t*>(b + 4) = 456;
+        *reinterpret_cast<int32_t*>(b + 0x24) = 78;
+    }
+    return g_poll_value;
+}
 
 static int alpha_at(const std::vector<uint32_t>& px, int w, int x, int y) { return static_cast<int>(px[y * w + x] >> 24); }
 
@@ -317,6 +326,19 @@ int main() {
     check(poll(blk, 0) == 0x1000, "let go, pressed again: it does");
     g_poll_value = 0;
     poll(blk, 0);
+
+    g_turn_camera = true;
+    g_poll_value = 1;
+    *reinterpret_cast<int16_t*>(blk + 4) = 42;
+    input_camera_hold(true);
+    check(poll(blk, 0) == 1 && *reinterpret_cast<int16_t*>(blk) == 123,
+          "quest look leaves movement flags and axes live");
+    check(*reinterpret_cast<int16_t*>(blk + 4) == 42 && *reinterpret_cast<int32_t*>(blk + 0x24) == 0,
+          "quest look holds camera fields and discards mouse deltas");
+    input_camera_hold(false);
+    poll(blk, 0);
+    check(*reinterpret_cast<int16_t*>(blk + 4) == 456, "camera input resumes after the look");
+    g_turn_camera = false;
 
     printf("9. What is drawn\n");
     const int W = 1920, H = 1080;

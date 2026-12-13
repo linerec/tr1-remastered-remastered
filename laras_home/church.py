@@ -25,6 +25,9 @@ RC = F0 - 4864                 # chancel ridge
 TT = F0 - 9472                 # tower: inner ceiling
 TOP = F0 - 9984                # tower: roof (outside); the parapet rises PARA above it
 PARA = 384
+SPIRE_H = 11000
+SPIRE_TOP = TOP - SPIRE_H
+SPIRE_FINIAL = SPIRE_TOP - 720
 ZC = 82.5 * S                  # the axis
 NAVE_HW, CH_HW = 2560, 1536
 DOOR_X = 118
@@ -112,6 +115,11 @@ def build(B, cy):
         for z in (81, 83):
             nv.fill(x0, x1, z, z, F0 - 512, R, None, None, WALL, side='panel')
             box_pew(nv, x0, x1, z)
+    from people import SEATED
+    from npcanim import SEAT_HEIGHTS
+    for _, oid, x, z, _ in SEATED:
+        if SEAT_HEIGHTS[oid] > 227:
+            seat_pad(nv, x * S, z * S, SEAT_HEIGHTS[oid])
     nv.fill(116, 116, 83, 83, F0 - 768, R, 'oak', None, WALL, side='oak')           # organ console
     nv.fill(116, 116, 84, 84, F0 - 2048, R, 'oak', None, WALL, side='panel')        # organ case
     nv.fill(122, 122, 83, 83, F0 - 512, R, 'oak', None, WALL, side='oak')           # pulpit steps
@@ -153,9 +161,18 @@ def box_pew(r, x0, x1, z):
     r.box({'top': 'oak', 'side': 'panel'}, (x0 + 1) * S - 30, (x0 + 1) * S + 30, top + 40, F0, Z0 + t, Z1 - t,
           skip=('bottom', 'n', 's'))
     r.quad('oak', [(X0 + t, F0, Z1 - t), (X1 - t, F0, Z1 - t), (X1 - t, F0, Z0 + t), (X0 + t, F0, Z0 + t)], (0, -1, 0))
-    for za, zb in ((Z0 + t, Z0 + t + 320), (Z1 - t - 320, Z1 - t)):              # benches along both sides
-        r.box('oak', X0 + t, X1 - t, F0 - 300, F0 - 250, za, zb, skip=('bottom',))
-        r.box('oak', X0 + t + 40, X1 - t - 40, F0 - 250, F0, za + 60, zb - 60, skip=('bottom', 'top'))
+    # Two east-facing seats: the congregation looks down the nave toward the altar.
+    # Their short depth leaves the bent knees and shins clear of the front edge.
+    for x in (X0, X0 + S):
+        r.box('oak', x + 90, x + 305, F0 - 227, F0 - 194, Z0 + t, Z1 - t, skip=('bottom',))
+        r.box('oak', x + 90, x + 114, F0 - 590, F0 - 227, Z0 + t, Z1 - t)
+        for z in (Z0 + 130, Z1 - 180):
+            r.box('oak', x + 130, x + 265, F0 - 194, F0, z, z + 50, skip=('bottom', 'top'))
+
+
+def seat_pad(r, x, z, height=239):
+    """A thin pad supports the taller skeleton without lifting its feet off the floor."""
+    r.box('cloth', x - 65, x + 79, F0 - height, F0 - 227, z - 120, z + 120, skip=('bottom',))
 
 
 def chandelier(r, x, z, y, chain_top):
@@ -274,13 +291,14 @@ def nave_decor(r):
     r.prism('ashlar', fx, fz, F0 - 680, F0 - 200, 150, 170, n=8, cap=False)
     r.prism('ashlar', fx, fz, F0 - 1000, F0 - 680, 400, 260, n=8)
     r.prism('lead', fx, fz, F0 - 1010, F0 - 1000, 330, 330, n=8)
-    lx, lz = 123.5 * S, 81.5 * S
+    lx, lz = 123.3 * S, 81.5 * S
     r.prism('gold', lx, lz, F0 - 120, F0, 120, 160, n=8)
-    r.prism('gold', lx, lz, F0 - 1150, F0 - 120, 30, 30, n=6, cap=False)
-    r.quad('gold', [(lx - 260, F0 - 1250, lz + 220), (lx + 260, F0 - 1250, lz + 220), (lx + 260, F0 - 1120, lz - 120),
-                    (lx - 260, F0 - 1120, lz - 120)], (0, -0.94, -0.34))
-    r.quad('linen', [(lx - 220, F0 - 1262, lz + 180), (lx + 220, F0 - 1262, lz + 180), (lx + 220, F0 - 1138, lz - 90),
-                     (lx - 220, F0 - 1138, lz - 90)], (0, -0.94, -0.34))
+    # An open reading desk; the robed vicar has empty, folded hands.
+    r.prism('gold', lx, lz, F0 - 420, F0 - 120, 30, 30, n=6, cap=False)
+    r.quad('oak', [(lx - 260, F0 - 420, lz + 260), (lx + 100, F0 - 480, lz + 260),
+                   (lx + 100, F0 - 480, lz - 260), (lx - 260, F0 - 420, lz - 260)], (-.16, -1, 0))
+    r.quad('linen', [(lx - 180, F0 - 445, lz + 160), (lx + 60, F0 - 485, lz + 160),
+                     (lx + 60, F0 - 485, lz - 160), (lx - 180, F0 - 445, lz - 160)], (-.16, -1, 0))
     r.box('oak', 123 * S + 80, 124 * S - 80, F0 - 3000, F0 - 2880, 83 * S + 80, 84 * S - 80)
     r.box('oak', 123 * S + 480, 123 * S + 520, F0 - 2880, F0 - 1024, 84 * S - 60, 84 * S - 20, skip=('top', 'bottom'))
     for z0, z1, x0, x1 in ((83 * S, 83 * S + 50, 123 * S, 124 * S), (83 * S, 84 * S, 123 * S, 123 * S + 50)):
@@ -563,7 +581,8 @@ def roofs(Fc, x0, x1, z0, z1, eave, ridge, over=256, th=170):
 
 
 def tower_top(Fc):
-    """parapet with merlons and four pinnacles"""
+    """parapet with merlons, four pinnacles and the broach spire"""
+    spire(Fc)
     y0 = TOP - PARA
     for (xa, xb, za, zb) in ((111 * S, 115 * S, 81 * S, 81 * S + 160), (111 * S, 115 * S, 84 * S - 160, 84 * S),
                              (111 * S, 111 * S + 160, 81 * S, 84 * S), (115 * S - 160, 115 * S, 81 * S, 84 * S)):
@@ -584,6 +603,82 @@ def tower_top(Fc):
                                       (((x + 200), (z + 200)), ((x - 200), (z + 200)), (0, -0.3, 1)),
                                       (((x - 200), (z + 200)), ((x - 200), (z - 200)), (-1, -0.3, 0))):
             Fc.quad('stone', [apex, apex, (bx, y0 - 900, bz), (ax, y0 - 900, az)], n)
+
+
+def spire(Fc):
+    """A slender stone octagon; short courses keep the texture scale at the tip."""
+    cx, cz = 113 * S, ZC
+    apothem = 960.0                 # 416 units clear of the inner north/south parapet
+
+    def radius(h):
+        t = h / SPIRE_H
+        return apothem * (1 - t) * (1 + 0.10 * t)   # slight entasis
+
+    def ring(h, extra=0):
+        a = radius(h) + extra + (32 if h in (3648, 7232) else 0)
+        b = a * (math.sqrt(2) - 1)
+        return [(cx + x, TOP - h, cz + z) for x, z in
+                ((a, b), (b, a), (-b, a), (-a, b), (-a, -b), (-b, -a), (b, -a), (a, -b))]
+
+    def face(mat, pts, normal=None):
+        q = np.asarray(pts, float)
+        n = np.cross(q[2] - q[0], q[1] - q[0]) + np.cross(q[3] - q[0], q[2] - q[0])
+        if normal is not None:
+            n = np.asarray(normal, float)
+        elif np.dot(n, np.mean(q, axis=0) - np.array([cx, np.mean(q, axis=0)[1], cz])) < 0:
+            n = -n
+        Fc.quad(mat, pts, n)
+
+    def course(h0, h1, e0=0, e1=0, mat='stone'):
+        lo, hi = ring(h0, e0), ring(h1, e1)
+        for k in range(8):
+            j = (k + 1) % 8
+            face(mat, [hi[j], hi[k], lo[k], lo[j]])
+
+    # Broaches rise from a small square foot to the octagon above the parapet.
+    lo, hi = ring(0), ring(640)
+    for k in range(0, 8, 2):
+        j = (k + 1) % 8
+        corner = (cx + math.copysign(apothem, lo[k][0] - cx), TOP,
+                  cz + math.copysign(apothem, lo[k][2] - cz))
+        face('stone_base', [hi[k], hi[j], corner, corner])
+        face('stone', [hi[k], hi[k], corner, lo[k]])
+        face('stone', [hi[j], hi[j], lo[j], corner])
+    levels = sorted({0, SPIRE_H - 180} | set(range(1280, SPIRE_H - 180, 1280)) |
+                    {3584, 3584 + 64, 7168, 7168 + 64})
+    for h0, h1 in zip(levels, levels[1:]):
+        band = any(abs(h0 - h) < 1 for h in (3584, 7168))
+        course(h0, h1, mat='stone_base' if band else 'stone')
+    course(SPIRE_H - 180, SPIRE_H, mat='stone_base')
+
+    # Gabled lucarnes on the cardinal faces: stone cheeks and a dark inset lancet.
+    for h, width, height, depth in ((1900, 420, 680, 230), (6100, 260, 440, 150)):
+        for angle in (0, math.pi / 2, math.pi, 3 * math.pi / 2):
+            nx, nz = math.sin(angle), math.cos(angle)
+            front = radius(h) + depth
+            back = radius(h + height + width / 2) - 30
+            def p(u, v, d):
+                return (cx + nx * d + nz * u, TOP - h - v, cz + nz * d - nx * u)
+            w = width / 2
+            face('stone_base', [p(-w, height, front), p(w, height, front), p(w, 0, front), p(-w, 0, front)])
+            face('glass', [p(-w * .55, height * .8, front + 4), p(w * .55, height * .8, front + 4),
+                           p(w * .55, 90, front + 4), p(-w * .55, 90, front + 4)])
+            peak = p(0, height + w, front)
+            face('stone_base', [peak, peak, p(w, height, front), p(-w, height, front)])
+            for sign in (-1, 1):
+                face('stone', [p(sign * w, height, front), p(sign * w, height, back),
+                               p(sign * w, 0, back), p(sign * w, 0, front)] if sign == 1 else
+                              [p(sign * w, height, back), p(sign * w, height, front),
+                               p(sign * w, 0, front), p(sign * w, 0, back)], (sign * nz, 0, -sign * nx))
+                pts = [p(0, height + w, front + 30), p(0, height + w, back),
+                       p(sign * (w + 35), height - 35, back), p(sign * (w + 35), height - 35, front + 30)]
+                if sign == -1:
+                    pts.reverse()
+                face('stone_base', pts, (sign * nz, -1, -sign * nx))
+    # Iron rod with a small gilded cross, visible as a warm glint at the crown.
+    Fc.box('iron', cx - 16, cx + 16, SPIRE_FINIAL, SPIRE_TOP + 80, cz - 16, cz + 16, skip=('bottom',))
+    Fc.box('gold', cx - 28, cx + 28, SPIRE_FINIAL, SPIRE_TOP - 240, cz - 28, cz + 28)
+    Fc.box('gold', cx - 210, cx + 210, SPIRE_FINIAL + 150, SPIRE_FINIAL + 206, cz - 28, cz + 28)
 
 
 def lychgate(Fc):

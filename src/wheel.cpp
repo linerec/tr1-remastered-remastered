@@ -943,6 +943,8 @@ void paint(const View& v, int hl, double px, double py, int spin_slot) {
 // movement is where it would have gone minus where it is. If the drawing thread stops ticking, everything passes.
 HHOOK g_mouse_hook = nullptr;        // mouse thread only
 HANDLE g_mouse_evt = nullptr;        // set when g_open changes: the mouse thread puts the hook in or takes it out
+volatile ULONGLONG g_camera_mouse_until = 0;
+bool g_wheel_thread_started = false;
 
 LRESULT CALLBACK mouse_hook(int code, WPARAM w, LPARAM l) {
     if (code == HC_ACTION && g_open && GetTickCount64() - g_tick_ms < kStaleMs) {
@@ -957,11 +959,14 @@ LRESULT CALLBACK mouse_hook(int code, WPARAM w, LPARAM l) {
             return 1;
         }
     }
+    if (code == HC_ACTION && w == WM_MOUSEMOVE && GetTickCount64() < g_camera_mouse_until && game_focused() &&
+        !map_is_open() && !menu_is_open())
+        return 1;   // quest look: discard movement, without blocking buttons, the wheel or the map
     return CallNextHookEx(g_mouse_hook, code, w, l);
 }
 
 void sync_mouse_hook() {
-    const bool want = g_open && GetTickCount64() - g_tick_ms < kStaleMs;
+    const bool want = (g_open && GetTickCount64() - g_tick_ms < kStaleMs) || GetTickCount64() < g_camera_mouse_until;
     if (want && !g_mouse_hook) {
         g_mouse_hook = SetWindowsHookExW(WH_MOUSE_LL, mouse_hook, reinterpret_cast<HINSTANCE>(&__ImageBase), 0);
         if (!g_mouse_hook) log("wheel: mouse hook failed (%lu): the mouse cannot point", GetLastError());
@@ -991,6 +996,18 @@ DWORD WINAPI mouse_thread(LPVOID) {
 // The drawing thread: the wheel opened or closed.
 void hook_mouse(bool) {
     if (g_mouse_evt) SetEvent(g_mouse_evt);
+}
+
+void start_mouse_thread() {
+    if (g_mouse_evt) return;
+    g_mouse_evt = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    HANDLE thread = g_mouse_evt ? CreateThread(nullptr, 0, mouse_thread, nullptr, 0, nullptr) : nullptr;
+    if (thread) CloseHandle(thread);
+    else {
+        if (g_mouse_evt) CloseHandle(g_mouse_evt);
+        g_mouse_evt = nullptr;
+        log("wheel: mouse thread not started");
+    }
 }
 
 void hide() {
@@ -1218,18 +1235,21 @@ bool wheel_init() {
         list,
         g_buttons ? "fast swap / crosshair" : "off", g_range, g_dead,
         g_invert_y ? ", y inverted" : "", (int)wheel_mod.on);
-    if (cfg_int(L"wheel", L"overlay", 1) && !g_mouse_evt) {
-        g_mouse_evt = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (cfg_int(L"wheel", L"overlay", 1) && !g_wheel_thread_started) {
+        start_mouse_thread();
         HANDLE t = CreateThread(nullptr, 0, wheel_thread, nullptr, 0, nullptr);
-        if (t) CloseHandle(t);
-        t = g_mouse_evt ? CreateThread(nullptr, 0, mouse_thread, nullptr, 0, nullptr) : nullptr;
-        if (t) CloseHandle(t);
-        else log("wheel: mouse thread not started: the mouse cannot point");
+        if (t) { g_wheel_thread_started = true; CloseHandle(t); }
     }
     return true;
 }
 
 }  // namespace
+
+void wheel_camera_mouse(bool on) {
+    if (on) start_mouse_thread();   // also available with the wheel disabled
+    g_camera_mouse_until = on ? GetTickCount64() + 250 : 0;
+    hook_mouse(on);
+}
 
 // The slot under the pointer (x right, y down; 1 = the rim): slot 0 is at the top, then clockwise. -1 inside the dead
 // zone.

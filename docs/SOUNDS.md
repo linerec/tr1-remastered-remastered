@@ -1,0 +1,165 @@
+# Sounds and acoustic spaces
+
+Put UTF-8 `.sound` files and their WAV files in `trr_sounds` beside the proxy DLL, alongside `trr_quests`.
+Files are read in filename order. Edits, additions and deletions are checked once a second while playing;
+decoding happens on a worker. A reload fades the old bank out before the new one fades in. Large files can
+take longer to decode. Errors in `trr.log` use `sound: filename:line: message`. An invalid section is skipped;
+an unreadable WAV is skipped, leaving the other variants usable.
+
+```ini
+[level]
+level = 0
+
+[space church]
+rooms = 98 99
+reverb = hall 3
+
+[space cave]
+rooms = 105
+reverb = echo 2
+
+[space outside]
+where = outdoors
+reverb = off
+
+[bed wind]
+file = wind.wav
+where = outdoors
+volume = 40
+fade = 2000
+bus = sfx
+start = resume
+
+[bed sea]
+file = sea.wav
+where = outdoors
+near = 167 84
+range = 12 45
+volume = 55
+fade = 2000
+
+[bed organ]
+file = organ.wav
+where = church
+bus = music
+volume = 35
+fade = 2000
+start = begin
+
+[sound bell]
+file = bell.wav
+at = 112.5 82.5 -9000
+range = 8 140
+volume = 90
+bus = sfx
+```
+
+Sections following `[level]` belong to its `level` (0 is Lara's Home; default 0). IDs are case sensitive.
+IDs must be unique within their level: spaces have their own namespace; beds and one-shots share one.
+`;` and `#` start comments. Keys and keywords are lowercase. Each file starts again at level 0.
+
+## Spaces
+
+The listener is the camera, while quest `outdoors` / `indoors` uses Lara's room. Sky rooms are outdoors.
+A room without sky also counts as outdoors when at least a fifth of its non-wall floor sectors open upward
+into outdoor rooms; this propagates through stacked rooms. Classification is taken once at level start,
+including save loads and restarts. Door movements and room flips do not reclassify it during play.
+
+Use `rooms = 98 99` and/or `area = x0 z0 x1 z1`. Areas include their edges. Either selector can match.
+Optional `height = y0 y1` restricts both selectors. X and Z are floor tiles (1024 world units); heights
+are world units, increasing downwards. The first matching explicit space wins. `where = outdoors` is a
+fallback for unclaimed outdoor rooms. The selected camera space and indoor/outdoor state must remain
+stable for 300 ms before changing, to avoid flutter at doorways.
+
+`reverb = off` disables reverb. Other choices take an integer amount from 0 to 4:
+`room`, `small`, `studio`, `large`, `hall`, `echo`. These are the engine's Room, Studio A, Studio B,
+Studio C, Hall and Space Echo presets. Unclaimed indoor rooms use the engine's Studio B and its original
+amount. The engine's effects receive this reverb; custom WAVs are mixed afterwards, so bake any desired
+bell or organ reverberation into the recording.
+
+## Beds
+
+A bed loops while its place is audible. Several beds can overlap: wind continues under the sea.
+
+| Key | Meaning / default |
+| --- | --- |
+| `file` | WAV filename in the same directory; no paths. Required. |
+| `where` | `outdoors`, `indoors`, `everywhere`, or a space ID. Several words mean any of them. Default `everywhere`. |
+| `volume` | 0..100 percent, default 100. |
+| `fade` | Fade in/out in milliseconds, 0..60000; default 2000. A minimum 10 ms ramp prevents clicks. |
+| `near` | Optional X Z in blocks; distance is horizontal for beds. Beds retain their stereo image. |
+| `range` | Full volume inside the first distance, silent beyond the second; smooth falloff between. Default `8 140`. |
+| `bus` | `sfx` (default) or `music`; follows that game volume setting. |
+| `start` | `resume` (default) resumes a silent bed where it stopped; `begin` restarts after it has faded completely out. |
+
+Outdoor beds remain audible indoors at 18% gain with a low-pass filter. If another word in `where` already
+matches the indoor place, it plays normally there. This is a simple wall-muffling rule, not portal tracing;
+it can be heard throughout an interior. Use `near` / `range` to localize exterior sources. Space-only beds,
+such as the organ, fade completely out when the camera leaves that space.
+
+Loops get a 10 ms overlap at their seam (at most a quarter of a very short clip). This slightly shortens
+the loop period. Still author clean loop points for best results. Place fades use a sine equal-power curve;
+volume, pan and filter changes are also ramped per sample.
+
+## One-shots
+
+`[sound id]` uses `file`, `volume`, `bus` and `range` as above. Repeat `file` to provide random variants;
+with two or more usable files the last chosen variant is never immediately repeated. Beds use the first
+usable file. A quest action `do = sound bell` or an NPC `voice = bell` starts the one-shot. The C++ interface
+is `sound::play(id)` and `sound::stop(id)` in `sound.h`. One voice per ID is kept; retriggering fades the
+previous voice out and restarts it. `stop` fades out over 100 ms.
+
+Optional `at = x z y` places the source in the world (X/Z blocks, Y world units). Its distance and pan follow
+the camera throughout playback. Distance gently removes high frequencies. Positioned one-shots are treated
+as exterior sources when the listener is indoors: 35% gain and a low-pass filter. This also affects a
+positioned source inside a building, so use an unpositioned sound for indoor speech or music. Without `at`,
+the source keeps its stereo image and has no wall attenuation or distance falloff.
+
+## WAVs, limits and settings
+
+WAVs must be PCM 16-bit or Microsoft IMA ADPCM (format `0x11`), mono or stereo, 22050 or 44100 Hz.
+IMA uses complete blocks with four-byte channel groups; a `fact` chunk can trim the decoded last block.
+22.05 kHz is linearly interpolated to the host's 44.1 kHz output. Other encodings and rates are rejected.
+Limits are 1 MiB per script, 64 sound sections across the scripts, 64 MiB per file and decoded clip,
+and 256 MiB decoded samples per level bank. Several levels may be declared, but only the current level's
+WAVs are decoded. Avoid huge banks if you need reloads to finish within two seconds.
+
+In `trr.ini`:
+
+```ini
+[sound]
+enabled=1
+default_on=1
+volume=100
+reverb=home
+```
+
+`enabled=0` installs no sound hooks. `default_on=0` starts the feature switched off. `volume` scales beds
+only (percent), in addition to each bed's volume and its game bus setting. `reverb=home` applies space
+rules only to levels having spaces in loaded `.sound` files; `all` also removes outdoor reverb in every
+TR1 level; `off` leaves the original reverb behavior while custom sounds still work. Switching off restores
+Studio B at the next game tick; leaving the level restores it at the level loop's return.
+
+The custom mix fades to silence when ticks stop for 250 ms (inventory, pause, menus or loading), and fades
+back in over 100 ms. It also stops at level exit, in title demos, and outside TR1. Underwater custom sounds
+are low-passed and reduced to 45%. The host's final buffer is saturated after adding the custom sounds;
+keep levels modest to leave headroom alongside the game's effects and music.
+
+## Diagnostics and listening checks
+
+At startup expect `sound: reverb call +0x2A15A hooked` and `sound: waveOutWrite import hooked`.
+The pre-flight harness has no waveOut import, so it reports `import absent; acoustics only`.
+A mismatched reverb call or level-loop prologue is refused without altering those bytes.
+
+At each level start expect `sound: level N classified: ...` followed by `sound: level N loaded: ...`.
+On the first audio buffers, expect `sound: waveOut format verified: PCM16 stereo 44100 Hz` if the open
+was observed, or `inferred: two alternating 11760-byte buffers ...` if the host opened before the DLL.
+The latter is a conservative buffer-shape check, not proof of the sample format. An observed unsupported
+format is never mixed. Edits produce another `loaded` line, and bad assets report their file and line.
+At level exit expect `sound: level ended; beds stopped, reverb type 3 restored`.
+
+Live listening still needs the game: walk house -> outdoors -> church -> cave -> coast and back, swing
+the camera through a doorway, play a bell while turning and moving away, change both game volume sliders,
+enter water, pause/open inventory, return to the title and switch to TR2/TR3. Confirm dry outdoor game
+effects, distinct church/cave acoustics, wind under the sea, muffling indoors, smooth transitions and no
+custom sounds outside active TR1 play. Try editing a WAV and a space while playing and check the reload log.

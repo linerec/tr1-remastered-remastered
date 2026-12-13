@@ -94,6 +94,32 @@ hall, library, museum, church, gym, the Great Wall's passage clearer and darker 
 same to within noise; running out of the church door, no jump. Not seen: the GPU's load, the layered (non-compute)
 volume, a camera outdoors looking far into a building.
 
+**Next (unreleased, 2026-12-13): Lara's Home has sound, people and a bell.** The owner's list: outdoor sound outdoors, a
+soft wind that the sea joins, the hole by the front door, a bell that makes Lara look at the church, church music,
+people in the church and walking about, one of them out of an animal-village game. Built by several agents in their own
+worktrees and merged here.
+(1) **Sound of a place** (`src/sound.cpp`, `src/sound_mix.cpp`, `docs/SOUNDS.md`): the reverb the game sets once for
+all of TR1 (type 3) is set by the camera's room (outdoors dry, house 3, church 5, cave 4, fading over a door), and beds,
+points and one-shots from `1\trr_sounds\*.sound` are mixed into the host's `waveOutWrite` buffers. Recorded at the
+loudspeaker (2026-12-13): hall -55 dB, forecourt -40, field -39, square -41, church -38, coast -37, tunnel -50; nothing while
+the inventory ring is open. Judged by numbers: no one has listened for taste yet.
+(2) **Quest engine**: talks `on = enter outdoors / indoors`, walking NPCs (`path`), voices, `sound`, and `look = x y z seconds`, a
+look that leaves her the controls (`camera.cpp`, `look_view`: the camera orbits round her; she and the landmark stand side
+by side; it waits while the ring or the Capture Mode is open).
+(3) **Lara's Home**: spire and bell (`church.py`), the front door (`frontdoor.py`), 59 people of whom 6 walk and the rest
+stand or sit (`people.py`, `npcanim.py`, `itemcheck.py`), sounds made from nothing (`homesound.py`). **The windows**: TR1's
+house windows have no outside (their frames and glass stood up to 110 units in front of the facade, seen from behind), and
+`build_home.py` had dropped TR2's panes there (b20434d), which left holes in the facade, one on each side of the front door.
+Now TR2's windows are solid from outside and TR1's stay inside (`drop_panes`, `windows_in`), and the openings of TR2 rooms that are
+not there have closed oak shutters (`shutters`) instead of black.
+(4) **The wrong texture class, every level** (`rock.cpp`): the remastered room meshes number their textures by the
+`.TRG`'s own list, from 1; the classes (rock, ground, snow, masonry, worked, plant, flesh) were taken from the `.TEX` list,
+from 0. By area 27 to 83 % of each level's walls had another texture's class: brick joints on paintings and plaster
+in Lara's Home, ice and teeth in the snow at the start of Caves. `trg_textures()` reads the right list; `look_of_texture()` adds
+the textures above the table (`kMoreTextures`); the shape of the walls still follows the `.PHD`'s faces, so nothing moves.
+`[rock] debug_layers=1` shows the old way. Seen in game: Lara's Home and eight places in Caves, old and new from the same spot;
+Lara's Home stays at 60 frames a second, the blades that now grow on its lawns cost under 0.9 ms. Not seen: the other levels.
+
 ## 2. Branches and rules
 
 - `trr-dev` is the active branch and the source of truth. Since 2026-12-09 `main` follows it (the owner's call: a
@@ -162,7 +188,11 @@ powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome laras_home   # w
 - Quests: `quest_script.cpp` (parsing, languages, conditions, which talk plays; no game access, tested by
   `test/quest_test.cpp`), `quest.cpp` (NPCs, zones, barriers, talks, the dialogue camera through `camera.cpp`'s
   LookAt hook), `quest_ui.cpp` (the GDI+ dialogue box), `lara_hd.cpp` (outfit switch, gun hands for Lara's Home).
-  The format for level authors is `docs/QUESTS.md`, which `package.ps1` puts in the zip.
+  The format for level authors is `docs/QUESTS.md`, which `package.ps1` puts in the zip. `quest_logic.h`: routes and
+  zones without game access.
+- Sound: `sound_mix.cpp` (`.sound` files, WAV and IMA decoding, the mixer; no game access, `test/sound_test.cpp`) and
+  `sound.cpp` (the hooks, which room is what space, the host's volumes; `test/sound_runtime.cpp`). The format is
+  `docs/SOUNDS.md`, also in the zip. Settings `[sound]` in trr.ini.
 - Settings: `trr.ini` (documented inline, one section per mod). A 1.x `trmod.ini` is read when there is no `trr.ini`.
 - Hooks are guarded: a missing or mismatching prologue turns that rule or mod off and says so in `trr.log`;
   `fair.cpp` additionally wraps each hook body in SEH and switches itself off on a fault.
@@ -170,7 +200,7 @@ powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome laras_home   # w
   level files from the player's own game data, so none are tracked (`build/`, `out/`, `backup/` ignored). It was
   the local repository `trr_home` until 2026-12-12 (merged with its history; old hashes in `Was-Trr-Home`
   lines: 28be12c = 2634266, a7a6b44 = f385c88, d96f0c2 = b20434d, 0b18605 = 181f777, c812f0f = 03e0b56).
-  The DLL and the level meet in the quest files, `<LEVEL>.CLB` (climb.cpp), Atmos (rock.cpp) and
+  The DLL and the level meet in the quest files, the `.sound` files, `<LEVEL>.CLB` (climb.cpp), Atmos (rock.cpp) and
   home_exit_patch (proxy.cpp).
 
 ## 5. What is known about the game binary
@@ -190,6 +220,12 @@ marked inferred. Item array stride `0xE50` at RVA `0x420D78`.
 | EnableBaddieAI | 0x304D0 | 20 creature AI slots, the farthest enemy loses its slot when full. |
 | Camera | 0x420C40 / 0x420C50 / 0x420C60 | position, target (int32 xyz), camera type (4 = cinematic). Move reference yaw 0x420CC4. |
 | Far z (draw distance) | 0x2CB8DC | int32 view z <<14; InitWindow (0x75980) writes 0x40000000 (64 blocks) at 0x759BA (`C7 05 .. 00 00 00 40`). Read by the portal test 0x0E0A0 (clamped to 0x14000000 for the classic look), S_GetObjectBounds 0x64840, 0x758D0 and the sprite projection 0x736F0. 0x7FFFFFFF = 128 blocks, the 32-bit limit. |
+| Reverb call | 0x2A15A | the call in TR1's level start that sets the host's reverb to type 3 for every level; hooked by `sound.cpp` (bytes checked). |
+| Level loop | 0x174C0 | runs one level from start to end; its return is where the sounds stop and reverb 3 comes back. |
+
+The `.TRG` (remastered rooms): a vertex's `n[3]` is its texture's layer, counted from 1 in the `.TRG`'s own id list; the
+`.TEX` list (from 0) and its table belong to the `.PHD`'s faces. Faces are drawn from one side, except in mesh records
+of type 14 (see-through glass); type 3 is a solid face with a reflection.
 
 Item fields: +0x10 object id, +0x1C room, +0x22 speed, +0x26 hit points, +0x28 box, +0x58/+0x5C/+0x60 position,
 +0x66 yaw, +0x1E4 flags (0x10 = hit). Boss ids 18, 23, 27-34; human enemies 27, 28, 30, 31, 32; animals 7, 8, 10-17, 19.
@@ -437,6 +473,9 @@ Play-test checklist (nothing below has been seen in the game yet):
      door green; no markers on the town NPCs. map_test section 13 covers the parse, locks, found, state changes,
      NPC hiding, the file round trip (v1 and v2) and the drawing. Not seen: a real TR1 level with keys and puzzle
      slots (Vilcabamba: door 8 key, door 78 puzzle), underwater levers, trapdoors, timed doors.
+15. Sound, people and bell (2026-12-13), still open: how it sounds to a person (levels were only measured); the
+    texture classes of levels 2 to 15 have not been looked at since the fix; made-to-measure motions (NVIDIA Kimodo,
+    text to motion) were researched, not tried: the weights want a licence accepted by the owner.
 
 Not built (ideas from the research): melee token / slot ring (limit simultaneous melee), chase hesitation, off-view
 threat indicator, quick turn. Roadmap: a signature/AOB fallback so a game update does not switch the mod off,
