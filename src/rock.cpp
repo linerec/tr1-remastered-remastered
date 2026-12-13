@@ -448,12 +448,16 @@ struct Atmos {
     // how far the air lets you see (blocks: about two thirds gone there), when the Fog distance setting is Auto; 0 the
     // game's own fog (exp(-(d / 15000)^2))
     float fog_far = 0.0f;
+    // how much less haze, and how much weaker light shafts, in the rooms under a roof (0 .. 1; a level that is mostly
+    // outdoors: its air is the open country's)
+    float in_haze = 0.0f, in_shafts = 0.0f;
 };
 const Atmos kAtmos[] = {
     // 0 Lara's Home: still indoor air, a little dust in the light from the windows; the sea of the coast (trr_home
-    // coastland.py SLY) at 5120; outdoors the hills, the country and the coast seen far off through a light haze
+    // coastland.py SLY) at 5120; outdoors the hills, the country and the coast seen far off through a light haze; in
+    // the house and the church next to none of it, and fainter shafts (they lay like fog over dark beams and paintings)
     {{0.78f, 0.76f, 0.72f}, 0.25f, 0.0f, 0.0f, 1.0f, SP_DUST, 0.5f, 1.0f, {1.00f, 0.93f, 0.80f}, false, 0.0f, 5120.0f,
-     160.0f},
+     160.0f, 0.8f, 0.7f},
     // 1 Caves: the cold
     {{0.52f, 0.66f, 0.88f}, 1.0f, 1.0f, 1.0f, 1.0f, SP_ICE, 1.0f, 0.8f, {0.86f, 0.93f, 1.00f}, true, 0.0f},
     // 2 City of Vilcabamba: cool mountain air, a light mist over the ponds
@@ -849,7 +853,8 @@ uniform vec4 uFogE;   // x the entries in uShot (rk_shot), y 1 when the rooms' a
 uniform vec4 uFogO;   // the volume's corner (world), w 1 when it is there
 uniform vec4 uFogN;   // its texels across x, y, z (1024 x 128 x 1024 units each)
 uniform vec4 uFogS;   // the light shafts: rgb their colour, w how strong (0 none)
-uniform vec4 uFogF;   // x the dust that shows them, y how far they are followed (units)
+uniform vec4 uFogF;   // x the dust that shows them, y how far they are followed (units), z w how much less haze and how
+                      // much weaker shafts under a roof (rk_roof)
 uniform vec4 uFlashP; // chest flashlight: xyz world pos, w power (0 off .. 1 full)
 uniform vec4 uFlashD; // chest flashlight: xyz unit beam direction, w ray hit distance
 uniform sampler3D uFogVol;     // r the ground mist, g the air's light, b a the way gusts blow (x, z; 0.5 none)
@@ -868,7 +873,17 @@ float rk_lit(vec3 p) {
     if (edge <= 0.0) return 0.0;
     return edge * texture(sShadow, vec4(sp.xy, 0.0, clamp(sp.z, 0.0, 1.0)));
 }
-uniform sampler3D uFogAir;   // r 1 in the rooms' air, 0 in the rock (texels as uFogVol's; read one by one)
+uniform sampler3D uFogAir;   // r the rooms' air, 1 outdoors, 0.63 under a roof; 0 the rock (texels as uFogVol's; read
+                             // one by one)
+// Is the point (world) under a roof: 1, or 0 outdoors? (Just over a floor the texel is the floor's: the one above tells.)
+float rk_roof(vec3 p) {
+    if (uFogE.y < 0.5) return 0.0;
+    ivec3 c = ivec3(floor((p - uFogO.xyz) * vec3(1.0 / 1024.0, 1.0 / 128.0, 1.0 / 1024.0) + vec3(0.0, 0.5, 0.0)));
+    if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(uFogN.xyz + 0.5)))) return 0.0;
+    float a = texelFetch(uFogAir, c, 0).r;
+    if (a < 0.5 && c.y > 0) a = texelFetch(uFogAir, c - ivec3(0, 1, 0), 0).r;
+    return a > 0.8 ? 0.0 : 1.0;
+}
 // Does the light at lw reach p through the rooms' air (world points; point false: lw the way toward the light)? The
 // game's shadow map lets through a light set behind the rock (above a cave's ceiling, say), so a shaft came down
 // through solid stone; this walks the texels on the line from p to the light (a sector across, half a click high) and
@@ -1165,8 +1180,9 @@ vec4 rk_frox_at(vec3 dir, vec3 cam, float d, float w) {
         n = rk_fog_n(p - sh.xyz, 1.0 - smoothstep(0.4 * uFogC.w, uFogC.w, d), v, sqrt(w * w + sh.w * sh.w));
     }
     float gusty = 1.0 + 0.6 * uFogE.w * smoothstep(0.15, 0.85, v.g);
+    float roof = uFogF.z + uFogF.w > 0.0 ? rk_roof(p) : 0.0;
     // (thinner than it first was: up close the textures must still read through it; it builds up with distance)
-    float sig = uFogA.x * 0.14e-4 + uFogA.y * 0.42e-3 * v.r * (0.25 + 1.5 * n * n)
+    float sig = uFogA.x * (1.0 - uFogF.z * roof) * 0.14e-4 + uFogA.y * 0.42e-3 * v.r * (0.25 + 1.5 * n * n)
               + uFogA.z * 0.16e-3 * smoothstep(0.56, 0.82, n) * (0.12 + v.r) * gusty;
     // what the shots' heat evaporated: the water the mist holds here, from how thick it is (fog's droplets, Kunkel
     // 1984: extinction 144.7 LWC^0.88 a km, LWC in g/m^3; a unit is 1/435 m), less that, as thick as what is left
@@ -1198,7 +1214,7 @@ vec4 rk_frox_at(vec3 dir, vec3 cam, float d, float w) {
             float ph = 0.05 + 1.8 * c4 * c4;
             float st = 0.7 + 0.6 * textureLod(uFogNoise, (p - l * dot(p, l)) * (1.0 / 7000.0), rk_noise_lod(w, 7000.0)).r;
             float lum = clamp(dot(uLightCol[0].xyz, vec3(0.3, 0.5, 0.2)), 0.25, 1.5);
-            L += uFogS.rgb * (uFogS.w * uFogF.x * 0.55 * lum * vis * att * ph * st * st) *
+            L += uFogS.rgb * (uFogS.w * (1.0 - uFogF.w * roof) * uFogF.x * 0.55 * lum * vis * att * ph * st * st) *
                  (1.0 - smoothstep(0.8 * uFogF.y, uFogF.y, d));
         }
     }
@@ -1461,8 +1477,38 @@ uniform vec4 uHaze;    // x 1 on, y the fog distance, z the sky picture's mip le
 uniform vec4 uHazeE;   // xy where the drawn world's edge fades out, z the fog's falloff power, w the air colour's mip level
 uniform vec4 uHazeC;   // rgb the game's fog colour (linear)
 uniform vec4 uHazeV[4];   // the game's view (rows: xyz the axes, w the eye's place)
+uniform vec4 uHazeI;   // x how much the eye is indoors (0: uHaze and uHazeE are the fog as it is; then the shaders' fog
+                       // reaches further or not at all, and here are the real ones:) y the fog distance, zw the edge
+uniform sampler3D uAir;   // the rooms' air: 0 the rock, 0.63 indoors, 1 outdoors (1024 x 128 x 1024 units a texel)
+uniform vec4 uAirO;    // its corner (world)
+uniform vec4 uAirN;    // its texels
 in vec2 vUV;
 out vec4 fragColor;
+// How much of the look along w (world, unit) up to d is still inside the building the eye is in: up to the first air
+// that is outdoors. (A wall's own texels, a window's frame, count as inside; the last bit before the surface does not
+// count: a wall between a room and the open has no thickness.)
+float rk_in_len(vec3 w, float d) {
+    vec3 k = vec3(1.0 / 1024.0, 1.0 / 128.0, 1.0 / 1024.0);
+    vec3 o = (vec3(uHazeV[0].w, uHazeV[1].w, uHazeV[2].w) - uAirO.xyz) * k + vec3(0.0, 0.5, 0.0);
+    vec3 v = w * k;
+    ivec3 n = ivec3(uAirN.xyz + 0.5);
+    float end = d - 48.0, a = 0.0, b = 0.0;
+    for (int i = 0; i < 64; ++i) {
+        if (b >= end) return d;
+        a = b;
+        b = min(b + 384.0, end);
+        ivec3 c = ivec3(floor(o + v * b));
+        if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, n))) return a;
+        if (texelFetch(uAir, c, 0).r > 0.8) {
+            for (int j = 0; j < 4; ++j) {
+                float m = 0.5 * (a + b);
+                if (texelFetch(uAir, ivec3(floor(o + v * m)), 0).r > 0.8) b = m; else a = m;
+            }
+            return b;
+        }
+    }
+    return b;
+}
 float rk_l(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 float rk_vd_d(vec2 uv, float d) {
     vec4 v = uIP * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
@@ -1485,6 +1531,20 @@ void main() {
         float a = exp(-pow(d / uHaze.y, uHazeE.z));
         float e = uHazeE.y > uHazeE.x ? 1.0 - smoothstep(uHazeE.x, uHazeE.y, d) : 1.0;
         float ga = 1.0 - a, ge = a * (1.0 - e);
+        // the eye indoors: what the shaders left out (or put in, on the way through a door) changed for the fog of the
+        // stretch outdoors (c0 = the surface x av + the fog's colour x (1 - av))
+        float av = a * e;
+        if (uHazeI.x > 0.001) {
+            vec3 w = vec3(dot(v.xyz, vec3(uHazeV[0].x, uHazeV[1].x, uHazeV[2].x)),
+                          dot(v.xyz, vec3(uHazeV[0].y, uHazeV[1].y, uHazeV[2].y)),
+                          dot(v.xyz, vec3(uHazeV[0].z, uHazeV[1].z, uHazeV[2].z))) / max(d, 1.0);
+            a = exp(-pow(max(d - uHazeI.x * rk_in_len(w, d), 0.0) / uHazeI.y, uHazeE.z));
+            e = uHazeI.w > uHazeI.z ? 1.0 - smoothstep(uHazeI.z, uHazeI.w, d) : 1.0;
+            ga = 1.0 - a;
+            ge = a * (1.0 - e);
+            c0 = rk_enc(max((rk_dec(c0) - uHazeC.rgb * (1.0 - av)) * min(a * e / max(av, 1e-4), 1.0) +
+                            uHazeC.rgb * (ga + ge), vec3(0.0)));
+        }
         if (ga + ge > 0.002) {
             float wy = uHazeV[1].w + v.x * uHazeV[0].y + v.y * uHazeV[1].y + v.z * uHazeV[2].y;
             float sea = uHaze.w != 0.0 ? smoothstep(uHaze.w - 48.0, uHaze.w + 48.0, wy) : 0.0;
@@ -4901,6 +4961,9 @@ struct FogRoom {
     std::vector<FogLight> lights;
 };
 
+// what a texel of Level::air holds: the air of a room under a roof, the air outdoors (0: the rock)
+constexpr uint8_t kAirIn = 160, kAirOut = 255;
+
 struct Level {
     int number = -1000;
     bool ok = false;
@@ -4930,9 +4993,9 @@ struct Level {
     // 0.5 v); from the rooms (fog_maxy: their lowest point)
     int fny = 0;
     std::vector<uint8_t> fog;
-    // per texel of the fog's volume: 255 in a room's air, 0 in the rock. A texel on a floor or a ceiling is rock (two
-    // rooms one over the other share theirs, the rock between them as thin as nothing), unless the rooms open into
-    // each other there; the light shafts are not let through it (rk_air_reach)
+    // per texel of the fog's volume: kAirIn / kAirOut in a room's air, 0 in the rock. A texel on a floor or a ceiling
+    // is rock (two rooms one over the other share theirs, the rock between them as thin as nothing), unless the rooms
+    // open into each other there; the light shafts are not let through it (rk_air_reach)
     std::vector<uint8_t> air;
     std::vector<FogRoom> fog_rooms;
     std::vector<float> speck_floors;   // nx x nz x 4: up to 4 floor heights (y) per 1024 x 1024 column (1e8f = none)
@@ -4968,6 +5031,27 @@ struct Rd {
     void skip(size_t k) { if (o + k > n) bad = true; else o += k; }
 };
 
+// Which rooms are indoors: those the game does not draw the sky for (room flag 0x100), unless a fair part of the room
+// opens upward into one it does (a hedge maze's lanes, a pit: the rooms over them have the sky, not they).
+std::vector<uint8_t> rooms_indoors(const std::vector<FogRoom>& rooms) {
+    std::vector<uint8_t> in(rooms.size(), 0);
+    for (size_t i = 0; i < rooms.size(); ++i) in[i] = !(rooms[i].flags & 0x100);
+    for (bool again = true; again;) {
+        again = false;
+        for (size_t i = 0; i < rooms.size(); ++i) {
+            if (!in[i]) continue;
+            int cells = 0, open = 0;
+            for (const FogSector& s : rooms[i].sec) {
+                if (s.floor == -127) continue;
+                ++cells;
+                open += s.above != 255 && s.above < rooms.size() && !in[s.above];
+            }
+            if (open * 5 >= cells && open) { in[i] = 0; again = true; }
+        }
+    }
+    return in;
+}
+
 // The fog's volume from the rooms. Over every floor the mist, thick at the floor (on a snow floor: at the snow's top)
 // and thinning out upward (to a third in 220 units), none under water; in every room's air the light an item there
 // would get (ambient and the room's lights, as TR1 lights items), spread one texel into the walls around so the air
@@ -4985,8 +5069,10 @@ void build_fog_volume(Level& L) {
     auto at = [&](int x, int y, int z) { return static_cast<size_t>(x) + L.nx * (static_cast<size_t>(y) + static_cast<size_t>(L.fny) * z); };
     double lsum = 0;
     size_t lcount = 0;
+    const std::vector<uint8_t> indoors = rooms_indoors(rooms);
     for (const FogRoom& R : rooms) {
         const bool water = (R.flags & 1) != 0;
+        const uint8_t air = indoors[static_cast<size_t>(&R - rooms.data())] ? kAirIn : kAirOut;
         const float amb = 1.0f - static_cast<float>(R.ambient < 0 ? 0 : (R.ambient > 8191 ? 8191 : R.ambient)) / 8191.0f;
         for (int sx = 0; sx < R.snx; ++sx)
             for (int sz = 0; sz < R.snz; ++sz) {
@@ -5011,7 +5097,10 @@ void build_fog_volume(Level& L) {
                 const bool up = s.above != 255, down = s.below != 255;
                 for (int j = 0; j < L.fny; ++j) {
                     const float yc = static_cast<float>(L.y0 + 128 * j);
-                    if ((up ? yc >= cy : yc > cy + 32) && (down ? yc <= fy : yc < fy - 32)) L.air[at(ix, j, iz)] = 255;
+                    if ((up ? yc >= cy : yc > cy + 32) && (down ? yc <= fy : yc < fy - 32)) {
+                        uint8_t& a = L.air[at(ix, j, iz)];
+                        a = max(a, air);   // (where rooms meet: outdoors)
+                    }
                     if (yc < cy || yc > fy) continue;
                     const size_t c = at(ix, j, iz);
                     uint8_t* t = &L.fog[c * 4];
@@ -5103,12 +5192,12 @@ void build_fog_volume(Level& L) {
             else ++lit_rock;
         }
     }
-    size_t nair = 0;
-    for (uint8_t a : L.air) nair += a != 0;
+    size_t nair = 0, nin = 0;
+    for (uint8_t a : L.air) { nair += a != 0; nin += a == kAirIn; }
     log("rock: level %d: fog volume %d x %d x %d, the air's light %.2f on average (ambient %d..%d, %d lights %d..%d), "
-        "%d texels in strong gusts; %zu texels of air; the lights: %d in the air, %d set into a floor, ceiling or wall, "
-        "%d behind rock", L.number, L.nx, L.fny, L.nz, lcount ? lsum / lcount : 0.0, amin, amax, nlights, imin, imax,
-        gusty, nair, lit_air, lit_face, lit_rock);
+        "%d texels in strong gusts; %zu texels of air, %zu of them indoors; the lights: %d in the air, %d set into a "
+        "floor, ceiling or wall, %d behind rock", L.number, L.nx, L.fny, L.nz, lcount ? lsum / lcount : 0.0, amin, amax,
+        nlights, imin, imax, gusty, nair, nin, lit_air, lit_face, lit_rock);
 }
 
 // HD texture `id` (1\TEX\<id>.DDS, BC7 with mips): its 16 x 16 mip (the last 256 bytes or so of the file) decoded into
@@ -7413,8 +7502,52 @@ FarVals far_vals(int level) {
     if (v.reach > asked) v.reach = asked;
     return v;
 }
+// Indoors (Lara's Home): the fog stands for the open country's air, its colour the evening sky's, so no part of a look
+// that is inside a building may take any (a hall's far wall, its dark roof beams had a golden veil). The shaders that
+// draw the world only know how far a point is, so while the eye is indoors they leave the fog out, and the finish
+// (kPostFix) puts it in for the stretch of each pixel's look that lies outdoors, what is seen through a window or a
+// door. g_far_in: how much that is so, 0 (outdoors, the shaders' fog) .. 1; it turns over in half a second as the eye
+// goes through a door, at once where the camera cuts. Only while the finish runs (g_haze_frame) and the rooms' air is
+// there to tell the two apart.
+float g_far_in = 0.0f;
+float g_far_real[4] = {15000.0f, 0.0f, 0.0f, 2.0f};   // uRkFar as it is outdoors
+unsigned long long g_haze_frame = ~0ull;             // the last frame the finish could do this
+bool far_eye(float* eye);
+void far_indoors(unsigned long long frame) {
+    static float was[3] = {}, want = 0.0f;
+    static double at_t = 0.0;
+    static bool fresh = true;
+    const Atmos* at = atmos_of(g_level.ok ? g_level.number : -1);
+    const Level& L = g_level;
+    float eye[3];
+    if (!at || at->fog_far <= 0.0f || !g_fog_air || g_haze_frame == ~0ull || frame - g_haze_frame > 3 || !far_eye(eye) ||
+        L.air.size() != static_cast<size_t>(L.nx) * L.fny * L.nz) {
+        g_far_in = 0.0f;
+        fresh = true;
+        return;
+    }
+    const int x = static_cast<int>(floorf((eye[0] - L.x0) / 1024.0f));
+    const int y = static_cast<int>(floorf((eye[1] - L.y0) / 128.0f + 0.5f));
+    const int z = static_cast<int>(floorf((eye[2] - L.z0) / 1024.0f));
+    if (x >= 0 && y >= 0 && z >= 0 && x < L.nx && y < L.fny && z < L.nz) {
+        const uint8_t a = L.air[static_cast<size_t>(x) + L.nx * (static_cast<size_t>(y) + static_cast<size_t>(L.fny) * z)];
+        if (a) want = a == kAirIn ? 1.0f : 0.0f;   // (in the rock, up against a ceiling: as it was)
+    }
+    const float dx = eye[0] - was[0], dy = eye[1] - was[1], dz = eye[2] - was[2];
+    const bool cut = dx * dx + dy * dy + dz * dz > 1200.0f * 1200.0f;
+    memcpy(was, eye, sizeof was);
+    const double now = fog_seconds();
+    const float step = static_cast<float>((now - at_t) * 2.0);
+    at_t = now;
+    if (fresh || cut) g_far_in = want;
+    else if (g_far_in < want) g_far_in = min(want, g_far_in + step);
+    else g_far_in = max(want, g_far_in - step);
+    fresh = false;
+}
+
 // uRkFar this frame: the fog distance, where the drawn world's edge fades out (from 86% to 98% of the way: what lies
-// further may be cut by the engine, whose test is by depth, not distance), the falloff's power
+// further may be cut by the engine, whose test is by depth, not distance), the falloff's power. Indoors all of them
+// go out of reach (far_indoors).
 float g_far_reach = 65536.0f;   // (render thread: how far the world is drawn this frame, units)
 const float* far_uniform() {
     static float u[4] = {15000.0f, 0.0f, 0.0f, 2.0f};
@@ -7423,9 +7556,13 @@ const float* far_uniform() {
     if (at_frame == frame) return u;
     at_frame = frame;
     const FarVals v = far_vals(g_level.ok ? g_level.number : -1);
-    u[0] = v.fog;
-    u[1] = v.reach * 0.86f;
-    u[2] = v.reach * 0.98f;
+    g_far_real[0] = v.fog;
+    g_far_real[1] = v.reach * 0.86f;
+    g_far_real[2] = v.reach * 0.98f;
+    g_far_real[3] = v.shape;
+    far_indoors(frame);
+    const float k = 1.0f / max(1.0f - g_far_in, 1e-4f);
+    for (int i = 0; i < 3; ++i) u[i] = g_far_real[i] * k;
     u[3] = v.shape;
     g_far_reach = v.reach;
     return u;
@@ -7510,7 +7647,7 @@ void set_fog(Prog& s) {
     const float n[4] = {static_cast<float>(g_level.nx), static_cast<float>(g_level.fny), static_cast<float>(g_level.nz),
                         0.0f};
     const float sh[4] = {at->shaft_rgb[0], at->shaft_rgb[1], at->shaft_rgb[2], g_fog.shafts * at->shafts};
-    const float sf[4] = {0.7e-4f, 7000.0f, 0.0f, 0.0f};
+    const float sf[4] = {0.7e-4f, 7000.0f, at->in_haze, at->in_shafts};
     const float wa[4] = {g_fog.caustics, g_fog.ripples, g_fog.wet, sec};
     const float fl[4] = {g_fog.flesh * at->flesh, sec, 0.0f, 0.0f};
     put(0, a); put(1, b); put(2, c); put(3, o); put(4, n); put(8, e); put(9, sh); put(10, sf); put(11, wa);
@@ -8643,6 +8780,12 @@ struct Frox {
 Frox g_fx;
 float g_cam_proj[16] = {}, g_cam_ip[16] = {};   // the main camera's projection and its inverse, as last read
 unsigned long long g_cam_frame = kNever;        // the frame they are of
+// where the main camera's eye was, as last read (world)
+bool far_eye(float* eye) {
+    if (g_cam_frame == kNever) return false;
+    for (int i = 0; i < 3; ++i) eye[i] = g_fx.view[4 * i + 3];
+    return true;
+}
 
 // a 4 x 4 matrix (column major, as GL has it) inverted; false if it has none
 bool invert4(const float* m, float* o) {
@@ -9456,7 +9599,7 @@ struct Post {
     GLint bu_ao = -1, bu_dep = -1, bu_ip = -1, bu_res = -1;
     GLint br_col = -1, br_bloom = -1, dn_src = -1, dn_res = -1, up_src = -1, up_res = -1;
     GLint fx_col = -1, fx_dep = -1, fx_ip = -1, fx_res = -1, fx_sky = -1, fx_haze = -1, fx_hazec = -1, fx_hazev = -1,
-          fx_hazee = -1;
+          fx_hazee = -1, fx_hazei = -1, fx_air = -1, fx_airo = -1, fx_airn = -1;
     GLint aa_col = -1, aa_res = -1, aa_aa = -1;
     GLint fi_col = -1, fi_ao = -1, fi_bloom = -1, fi_post = -1, fi_post2 = -1, fi_ts = -1, fi_th = -1, fi_res = -1;
     GLint hu_tex = -1, hu_res = -1, ui_tex = -1;
@@ -9547,7 +9690,8 @@ bool post_build() {
     p.up_src = loc(p.p_up, "uSrc"); p.up_res = loc(p.p_up, "uRes");
     p.fx_col = loc(p.p_fix, "uCol"); p.fx_dep = loc(p.p_fix, "uDep"); p.fx_ip = loc(p.p_fix, "uIP");
     p.fx_res = loc(p.p_fix, "uRes"); p.fx_sky = loc(p.p_fix, "uSky"); p.fx_haze = loc(p.p_fix, "uHaze");
-    p.fx_hazee = loc(p.p_fix, "uHazeE");
+    p.fx_hazee = loc(p.p_fix, "uHazeE"); p.fx_hazei = loc(p.p_fix, "uHazeI");
+    p.fx_air = loc(p.p_fix, "uAir"); p.fx_airo = loc(p.p_fix, "uAirO"); p.fx_airn = loc(p.p_fix, "uAirN");
     p.fx_hazec = loc(p.p_fix, "uHazeC"); p.fx_hazev = loc(p.p_fix, "uHazeV");
     p.aa_col = loc(p.p_aa, "uCol"); p.aa_res = loc(p.p_aa, "uRes"); p.aa_aa = loc(p.p_aa, "uAa");
     p.fi_col = loc(p.p_final, "uCol"); p.fi_ao = loc(p.p_final, "uAoTex"); p.fi_bloom = loc(p.p_final, "uBloomTex");
@@ -9821,6 +9965,16 @@ void post_pass() {
         g.ProgramUniform1iv(p.p_fix, p.fx_sky, 1, &us);
         g.ProgramUniform4fv(p.p_fix, p.fx_haze, 1, hz);
         g.ProgramUniform4fv(p.p_fix, p.fx_hazec, 1, g_sky.fog);
+        // indoors (far_indoors)
+        const float hi[4] = {g_fog_air ? g_far_in : 0.0f, g_far_real[0], g_far_real[1], g_far_real[2]};
+        const float ao4[4] = {static_cast<float>(g_level.x0), static_cast<float>(g_level.y0), static_cast<float>(g_level.z0), 0.0f};
+        const float an[4] = {static_cast<float>(g_level.nx), static_cast<float>(g_level.fny), static_cast<float>(g_level.nz), 0.0f};
+        const GLint uair = kFogAirUnit;
+        g.ProgramUniform4fv(p.p_fix, p.fx_hazei, 1, hi);
+        g.ProgramUniform4fv(p.p_fix, p.fx_airo, 1, ao4);
+        g.ProgramUniform4fv(p.p_fix, p.fx_airn, 1, an);
+        g.ProgramUniform1iv(p.p_fix, p.fx_air, 1, &uair);
+        if (g_sky.fog_ok && g_sky.level == g_level.number && !g_sky.broken && !(g_cut & 65536)) g_haze_frame = frame;
         draw();
         bind(kPostUnit, p.fix);
     }
