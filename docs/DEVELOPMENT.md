@@ -557,6 +557,14 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   The owner then could not find 2.7.0 on the page: the first heading read "A note from the author (2.6.0-beta)" and the
   news sat only in the change list far below. So a section "New in <version>" now stands above that note, and the short
   description (348 of 350) names the news too. At every release: rewrite both, leave the author's note to the owner.
+  Pictures the same day: six 1920x1080 ones went into the gallery (26 items) and stand first: the Great Wall, the
+  foreman, climbing, the far view in 2.6.2-beta and 2.7.0-beta side by side, Winston at the gate, the casting; the
+  start screen stays the thumbnail. Three of them (wall, climbing, far view) also stand in "New in 2.7.0-beta" as
+  `[img]` with the gallery picture's own address, so deleting one from the gallery empties its place in the text. The
+  note's heading lost its version, "A note from the author"; its text is unchanged. The extension's 10 MB limit counts
+  for a whole batch: two pictures per batch. A card dragged onto the first place lands second, so drag them up in
+  reverse order and at the end drag the old first one down behind them. For pictures of a talk the game must stay in
+  front: the mod's overlay, talk box included, hides while another program has the focus.
   Checked in game first with this DLL: the new English talks at the gate, the dressing room and the pistols; the way
   from the tunnel into Caves; Caves' air as before.
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
