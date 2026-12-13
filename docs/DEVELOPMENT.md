@@ -99,8 +99,10 @@ volume, a camera outdoors looking far into a building.
 - `trr-dev` is the active branch and the source of truth. Since 2026-12-09 `main` follows it (the owner's call: a
   laptop builds from `main`); the tag `v1.0.1` marks the old 1.0.1 release. The earlier private repository (`tr123-mods`) is obsolete for TRR work; do not export it over
   `trr-dev`.
-- Do not, without the owner's explicit go-ahead: merge into `main`, create a tag or a GitHub release, rename the
-  repository, or upload to Nexus. Pushing to `trr-dev` is fine once the build is green.
+- Every push to `trr-dev` goes to `main` too, as a fast-forward (the owner's standing word, 2026-12-13: a one-person
+  project), once the build is green: `git push origin trr-dev trr-dev:main`. Never force it.
+- Do not, without the owner's explicit go-ahead: create a tag or a GitHub release, rename the repository, or upload to
+  Nexus.
 - Commit only after `build.ps1 -Test` exits 0 and shows both harness runs PASS. Never chain commit/push after a
   build in one command that could continue on failure.
 - Keep personal information (names, mail addresses, local user paths) out of the repository and the Nexus text.
@@ -542,7 +544,7 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   ("You have been logged out", then "Failed to fetch mod settings (403)" on every edit page while the account page
   still showed the user signed in); another Chrome window where the user was signed in worked at once. The virus
   scan was in progress right after the upload.
-- 2026-12-13: `TRR-2.7.0-beta.zip` (from b11b579 on `trr-dev`; `main` not moved; tomb1.dll SHA-256 0655676F...5CDA, zip
+- 2026-12-13: `TRR-2.7.0-beta.zip` (from b11b579 on `trr-dev`, `main` the same day; tomb1.dll SHA-256 0655676F...5CDA, zip
   5FD93E28...EB0E, 105 MB with Lara's Home from `laras_home/`: GYM.CLB and 20 TEX files are new, GYM.PDP/PHD/TEX/TRG and
   the quest files changed) was uploaded the same way (13 parts): "Update existing file" on the 2.6.2-beta main file (not
   archived), display name "TRR 2.7.0-beta", file version typed in full, "Update mod version" ticked, the file
