@@ -11,33 +11,35 @@ name = 윈스턴
 ; ----------------------------------------------------------------------------------------------- 옷차림이 안 됐을 때
 
 [talk gate_dress]
-say = winston: 아, 크로프트 아가씨. 그런 차림으로 어딜 가시려는 겁니까?
-say = lara: 산에 좀 올라가려고. 그냥 산책이야, 윈스턴.
-say = winston: 그냥 산책이라. 페루에서도 꼭 그렇게 말씀하셨지요, 아가씨.
-say = winston: "그냥 산책이야. 무덤까지 갔다 올게." 그러셨지요. 그리고 그 불쌍한 안내인은 문 열어 드린다고 앞장섰고요.
-say = lara: 늑대들. 그래, 기억나.
-say = winston: 기억나십니까? 저는 병원비가 기억납니다.
-say = winston: 신문에서는 갈기갈기 찢겼다고 했지요. 아닙니다. 물렸습니다. 아주 많이요.
-say = winston: 견인 치료 14주. 새 이 두 개. 그리고 15분 단위로 돈을 받는 리마의 물리치료사, 구스타보.
-say = winston: 그 사람이 전화를 합니다, 아가씨. 매주 일요일마다. 수신자 부담으로요.
-say = lara: 돈은 줬잖아, 윈스턴.
-say = winston: 제가 드렸지요! 살림 비용에서요! 아침 응접실에 새로 달 커튼값이 페루로 갔습니다, 아가씨. 봉투에 담겨서요.
-say = winston: 왜 아가씨 취미 때문에 남들이 늑대한테 물려야 합니까? 남미에 아가씨 전화를 아직 받아 주는 안내인이 남아 있기는 합니까?
-say = lara: 취미 아니야.
-say = winston: 그런데 이번에는 이 추위에, 운동복 차림으로 절벽 길을 오르시겠다고요. 외투도 없이. 밧줄도 없이. 샌드위치 하나 없이.
-say = winston: 돌아가신 아버님께서 보셨으면 기겁하셨을 겁니다. 크로프트 경께서는 잔디밭 하나 건너실 때도 모자와 술병을 꼭 챙기셨습니다.
-say = lara: 이제 다 끝났어?
-say = winston: 거의요. 제발 제대로 된 옷으로 갈아입으십시오. 탐험 장비는 서재 옆 옷방에 있습니다.
-say = winston: 아가씨가 잠가 두신 그 방이요. 늘 그러셨듯이.
+say = winston: 아가씨. 설마 그 차림으로 올라가시려는 건 아니겠지요.
+say = lara: 금방 갔다 올게.
+say = winston: 페루 그 문 앞에서도 "금방"이라고 하셨습니다.
+say = lara: 또 그 얘기야?
+say = winston: 네, 또 그 얘기입니다! 그때 늑대한테 물린 그 양반, 제가 뒷수습하느라 얼마나 고생했는지 아십니까?
+say = lara: 그래도 살았잖아.
+say = winston: 제가 석 달을 뛰어다녔으니까 살았지요! 병원에, 영사관에, 그 댁 어머님까지!
+say = lara: 어머님은 왜?
+say = winston: 다 큰 아들이 왜 푸들만 보면 식탁 위로 뛰어 올라가는지, 누군가는 설명을 드려야 할 것 아닙니까. 그것도 스페인어로요!
+say = lara: 윈스턴, 스페인어 할 줄 알았어?
+say = winston: 못 합니다!
+say = lara: ...그래도 꽃은 보냈어.
+say = winston: 꽃도 제가 보냈습니다. 병원비도 제가 냈고요. 아침 응접실 커튼 살 돈으로요.
+say = lara: 아. 그래서 거기 커튼이 없구나.
+say = winston: 그걸 이제 아셨습니까?
+say = winston: 사람을 그 고생을 시켜 놓으시고, 이번엔 운동복 바람으로 산엘 가시겠다고요. 소풍 가십니까?
+say = lara: 이게 편해.
+say = winston: 늑대들도 편하겠지요. 씹기에.
+say = lara: 갈아입고 오면 그만할 거야?
+say = winston: 잠깐 쉬기는 하겠습니다. 탐험복은 서재 옆 옷방에 있습니다. 아가씨가 직접 잠그셨으니 열쇠는 저한테 묻지 마시고요.
 do = note 탐험 장비로 갈아입기 (서재 옆 옷방)
 
 [talk gate_dress_again]
-say = winston: 아직도 운동복 차림이시군요. 대답은 여전히 '안 됩니다'입니다, 아가씨. 구스타보가 안부 전해 달랍니다.
+say = winston: 아직 운동복이시군요. 리마행 비행기표를 미리 끊어 둘까요, 아가씨? 아니면 전화가 올 때까지 기다릴까요?
 
 ; ----------------------------------------------------------------------------------------------- 총이 없을 때
 
 [talk gate_guns]
-say = winston: 훨씬 낫군요. 드디어 제대로 된 장화를 신으셨네요. 그런데 설마 맨손으로 올라가시려는 건 아니겠지요?
+say = winston: 제대로 된 장화를 신으셨군요. 하마터면 안심할 뻔했습니다. 그런데 설마 맨손으로 올라가시려는 건 아니겠지요?
 say = winston: 저 산에는 늑대가 있습니다, 아가씨. 아가씨와 늑대 사이가 어떤지는 다들 알지요.
 say = lara: 내 권총... 오늘 아침에 해변에 두고 왔네.
 say = winston: 해변에. 장전된 권총 두 자루를. 모래 위에. 목사님이 개를 산책시키시는 바로 그곳에.
@@ -64,8 +66,22 @@ do = note 산길이 열렸다
 
 ; ----------------------------------------------------------------------------------------------- 윈스턴 곁에서 행동 / E
 
+[talk winston_casting]
+say = winston: 아가씨. 부엌 뒷문에 사람들이 줄을 서 있습니다.
+say = lara: 무슨 줄?
+say = winston: 오디션이랍니다.
+say = lara: 아.
+say = winston: "아"라니요. 한 분은 쇠파이프를 들고 오셨고, 한 분은 제 찻주전자 앞에서 쓰러지는 연습을 하고 계십니다.
+say = lara: 잘 쓰러져?
+say = winston: 세 번째 건 조금 뭉클했습니다. 아니, 지금 그게 문제가 아니지 않습니까!
+say = lara: 윈스턴도 한 자리 줄까?
+say = winston: 저는 이미 맡은 역이 있습니다, 아가씨. 말리는 역이요.
+
 [talk winston_before]
-say = winston: 제대로 된 옷과 권총부터 챙기십시오, 아가씨. 산 이야기는 그다음입니다.
+say = winston: 옷부터 제대로 입고 오십시오, 아가씨. 산 이야기는 그다음입니다.
+
+[talk winston_before_guns]
+say = winston: 권총이요, 아가씨. 해변. 목사님 개. 아까 다 말씀드렸습니다.
 
 [talk winston_after]
 say = winston: 더 필요하신 건 없으십니까, 아가씨? 차가 마냥 따뜻하지는 않습니다.
@@ -85,7 +101,18 @@ say = lara: 아직 잠겨 있어. 열쇠는 분명 수영장 바닥 어딘가에
 
 [talk wardrobe_open]
 prompt = 열쇠로 열기
-say = lara: "제대로 된 옷"이라 이거지.
+say = lara: 입으라니까 입기는 하는데. 늑대가 언제 옷 보고 무나?
+
+[talk wardrobe_open_idle]
+prompt = 열쇠로 열기
+say = lara: 온 김에 옷이나 갈아입을까. 딱히 이유는 없지만.
+
+[talk wardrobe_change]
+prompt = 열쇠로 열기
+
+[talk wardrobe_dressed_idle]
+prompt = 문 열기
+say = lara: 방금 갈아입었잖아. 하루에 한 번이면 됐지.
 
 [talk wardrobe_dressed]
 prompt = 문 열기
@@ -100,20 +127,34 @@ say = lara: 언제 한번 날 잡아서 헬기 타고 놀러 가야겠어. 저�
 
 ; ----------------------------------------------------------------------------------------------- 찾았을 때
 
-[talk dressed_line]
-say = lara: 훨씬 낫네. 이제 권총. 해변에 두고 온 것 같은데.
-
-[talk dressed_line_armed]
-say = lara: 훨씬 낫네. 자, 윈스턴이 이번엔 무슨 트집을 잡나 볼까.
+; 윈스턴에게 잔소리를 듣기 전(_idle)에는 별 이유 없이 챙기고, 들은 뒤에는 투덜거립니다.
+[talk found_key_idle]
+say = lara: 옷방 열쇠네. 여기다 떨어뜨렸구나.
 
 [talk found_key]
-say = lara: 여기 있었구나. 이제... 옷방으로.
+say = lara: 여기 있네. 옷 한 벌 갈아입자고 잠수까지 해야 돼?
+
+[talk dressed_line_idle]
+say = lara: 음, 역시 이게 낫네. 어디 갈 것도 아니지만.
+
+[talk dressed_line]
+say = lara: 자, 제대로 된 옷. ...근데 이거 반바지잖아.
+say = lara: 운동복은 다리라도 가려 줬지. 됐어, 검사받으러 가자.
+
+[talk dressed_line_armed]
+say = lara: 자, 제대로 된 옷. ...근데 이거 반바지잖아.
+say = lara: 됐고. 옷 입었고, 총 있고. 이번엔 또 무슨 트집을 잡나 보자.
+
+[talk found_pistols_idle]
+say = lara: 내 권총이 여기 있었네. 일단 챙겨 둘까. 딱히 쓸 데는 없지만.
+
+[talk found_pistols_quiet]
+say = lara: 내 권총이네. 계속 모래밭에 있었구나.
+say = lara: 윈스턴한텐 말하지 말아야지. 옷 하나 갖고도 그 난리였는데.
 
 [talk found_pistols]
-say = lara: 여기 있네. 총열에 또 모래가 들어갔겠지.
-
-[talk found_pistols_dressed]
-say = lara: 여기 있네. 총열에 또 모래가 들어갔겠지. 좋아, 윈스턴. 이제 핑계는 없어.
+say = lara: 여기 있네. 목사님도 없고, 개도 없고. 그 호들갑은 다 뭐였어.
+say = lara: ...총열에 모래가 들어갔네. 이건 말하지 말자.
 
 ; --------------------------------------------------------------------------------------------------------------- 시가지
 
@@ -203,8 +244,20 @@ say = guard: 은행 문 닫았습니다, 손님. 지난번에 어떤 아가씨�
 
 [talk businesswoman]
 say = businesswoman: 크로프트 씨. 올해만 댁 저택을 사겠다고 세 번이나 제안했어요. 전부 거절하셨죠.
-say = lara: 네 번이야. 헬기장 딸린 거 하나 빠뜨렸네.
-say = businesswoman: 거절당한 건 절대 잊지 않아요, 크로프트 씨.
+say = lara: 네 번이야. 헬기장 딸린 거 하나 빠뜨렸네. 그래서 이번엔 내가 제안 하나 하려고.
+say = businesswoman: 들어는 보죠.
+say = lara: 악당이 필요해. 출구 바로 앞에 나오는 마지막 악당. 런던 고층 빌딩 옥상을 통째로 줄게.
+say = businesswoman: 옥상을 통째로. 제가 이기나요?
+say = lara: 조명이 끝내줄 거야.
+say = businesswoman: 대답이 아닌데요. 일단 계약서 보내세요.
+say = lara: 아, 그리고 내가 배전함 쪽으로 걸어가도 신경 쓰지 마.
+say = businesswoman: 제가 왜 배전함에 신경을 쓰죠?
+say = lara: 그렇지. 바로 그 자세야.
+do = note 캐스팅: 사업가, "마지막 악당" 역 (배전함 주의)
+
+[talk businesswoman_again]
+say = businesswoman: 변호사들이 계약서를 다 읽었어요, 크로프트 씨. 배전함에 대해서만 질문이 마흔 개래요.
+say = lara: 그냥 평범한 배전함이야.
 
 [talk stranger]
 say = stranger: 저 기념탑 너무 오래 쳐다보지 마쇼, 아가씨. 저것도 쳐다보거든.
@@ -228,6 +281,19 @@ say = fishmonger: 오늘 아침에 들어온 거요! 음. 대충 오늘 아침�
 
 [talk monk]
 say = monk: 저희는 고향에서 아주 멀리 왔습니다. 이 마을 시계탑 종소리는 음이 살짝 낮지요. 마음이 아주 편안해집니다.
+say = lara: 산에 절을 하나 들이려는데, 진짜 수도승이 있으면 좋겠어. 혹시 싸움도 해?
+say = monk: 저희가 먼저 손을 대는 일은 없습니다.
+say = lara: 누가 실수로 한 명을 스치면?
+say = monk: ...그러면 다 같이 싸웁니다.
+say = lara: 다 같이?
+say = monk: 절 전체가요. 다들 이런 걸 하나씩 들고.
+say = lara: 합격.
+say = monk: 실수하실 예정이십니까?
+say = lara: 꼭 한 번은 하더라고.
+do = note 캐스팅: 수도승, "아직은 우리 편" 역
+
+[talk monk_again]
+say = monk: 다 함께 용서하는 연습을 하고 있습니다. 젊은 형제가 아직 좀 서툽니다.
 
 [talk brother]
 say = brother: 형제는 비둘기를 셉니다. 저는 비둘기에게 모이를 주는 사람들을 셉니다. 둘 다 아주 바쁘지요.
@@ -242,7 +308,19 @@ say = clerk: 시의회는 화요일에 모입니다. 화요일에 싸우지요. 
 
 [talk mayor]
 say = mayor: 크로프트 아가씨! 마침 잘 오셨습니다. 그런데 저 언덕 위 성벽 말인데요, 건축 허가가...
-say = lara: 오늘은 안 돼요, 시장님.
+say = lara: 시장님, 연기해 보신 적 있으세요?
+say = mayor: 저 정치인입니다, 아가씨.
+say = lara: 경력은 충분하시네요. 의상도 직접 챙겨 오셨고.
+say = mayor: 이건 시장 예복입니다만.
+say = lara: 더 좋네요. 창 들고 달려 나오다가 쓰러지는 역이 하나 있는데요.
+say = mayor: 쓰러지다니요. 안 됩니다. 5월이 선거예요.
+say = lara: 포스터에 얼굴이 이만하게 나가요.
+say = mayor: ...어느 쪽으로 쓰러지면 됩니까?
+say = lara: 건축 허가서 쪽으로요. 도장도 챙겨 오시고요.
+do = note 캐스팅: 시장, "제일 먼저 쓰러지는 사람" 역
+
+[talk mayor_again]
+say = mayor: 시의회에서 두 번 쓰러져 봤습니다, 아가씨. 예산안보다 박수가 많이 나오더군요.
 
 [talk mountaineer]
 say = mountaineer: 산길로 올라가시게요? 따뜻하게 입으세요. 그리고 샌드위치도 챙기시고요.
@@ -270,6 +348,18 @@ say = lara: 그게 걱정이라는 거야.
 say = loafer: 딱 좋은 날이네.
 say = lara: 뭐 하기에?
 say = loafer: 몰라. 아무것도 안 하기에, 아마.
+say = lara: 그거 잘해? 아무것도 안 하는 거.
+say = loafer: 이 동네에선 내가 제일 잘하지.
+say = lara: 그럼 일 하나 할래? 복도 끝에서 벽만 보고 서 있으면 돼. 누가 모퉁이를 돌아 나올 때까지.
+say = loafer: 벽만?
+say = lara: 벽만. 발소리가 나도 돌아보지 마. 총소리가 나도.
+say = loafer: 그건 지금도 하는데.
+say = lara: 알아. 10분 동안 보고 있었어.
+do = note 캐스팅: 한량, "벽 보는 남자" 역
+
+[talk loafer_again]
+say = loafer: 말 걸지 마. 연습 중이야.
+say = loafer: ...벽이란 게, 생각보다 볼 게 많네.
 
 [talk cabby]
 say = cabby: 택시 타실래요, 아가씨? 아니요? 뭐, 제가 어디 있을지는 아시죠. 바로 여기. 하루 종일.
@@ -334,7 +424,20 @@ say = docker: 별로 즐겁진 않네요.
 
 [talk exterminator]
 say = exterminator: 쥐, 말벌, 두더지. 가끔은 큰 거미도요. 마을 밑에 뭐가 사는지 알면 놀라실걸요.
-say = lara: 전혀 안 놀랄걸.
+say = lara: 전혀 안 놀랄걸. 잡을 땐 뭘 써?
+say = exterminator: 불이요.
+say = lara: 집 안에서?
+say = exterminator: 쥐는 확실히 없어집니다.
+say = lara: 집은?
+say = exterminator: 쥐는 확실히 없어집니다.
+say = lara: ...손님들 겁주는 일이 하나 있는데. 겁만 주는 거야.
+say = exterminator: 겁만. 알겠습니다. 그럼... 미디엄으로?
+say = lara: 레어도 안 돼.
+do = note 캐스팅: 해충 구제업자, "불 뿜는 남자" 역 (소화기 별도)
+
+[talk exterminator_again]
+say = exterminator: 연습 중입니다. 말씀하신 대로 겁만 주는 걸로요. 근데 하나만 여쭤볼게요.
+say = exterminator: 댁의 그 산울타리, 혹시 아끼시던 거였나요?
 
 [talk watchman]
 say = watchman: 전 밤 근무예요. 낮에 나와 있는 건 잠이 안 와서고요. 밤 근무를 하니까.
@@ -344,12 +447,35 @@ say = furtrader: 좋은 외투 있어요! 호랑이 등처럼 따뜻하죠. 호�
 
 [talk butler]
 say = butler: 은퇴했습니다, 아가씨. 사십 년을 모셨지요. 아직도 습관처럼 냉동고를 잠급니다.
-say = lara: 현명하시네.
+say = lara: 현명하시네. 다시 일해 볼 생각은 없으세요? 그 쟁반 들고 손님들 뒤만 따라다니면 돼요. 천천히. 달그락달그락.
+say = butler: 무서운 역입니까, 아가씨?
+say = lara: 돌아볼 때마다 뒤에 서 있는 역이죠.
+say = butler: 그거라면 사십 년을 연습했습니다.
+say = butler: 한 가지만 여쭙겠습니다. 거기 냉동고가 있습니까?
+say = lara: ...하나쯤은 있을지도요.
+say = butler: 사양하겠습니다, 아가씨.
+do = note 캐스팅 실패: 늙은 집사 (냉동고 문제로 협상 결렬)
+
+[talk butler_again]
+say = butler: 제 대답은 그대로입니다, 아가씨. 그런 일은 꼭 '철컥' 소리로 끝나더군요.
 
 [talk hunter]
 say = hunter: 산에서 내려왔소. 올해는 설인이 너무 많아서.
 say = lara: 그런 건 없어.
 say = hunter: 놈들이 바라는 게 바로 그 생각이오.
+say = lara: 마침 설인 할 사람을 찾고 있긴 해. 털옷 입고 얼음 동굴에서 튀어나오는 역.
+say = hunter: 털옷은 뭐 하게? 진짜를 데려다주겠소.
+say = lara: ...몇 마리나?
+say = hunter: 몇 마리나 필요하오?
+say = lara: 아이들도 올 텐데, 괜찮을까?
+say = hunter: 그럼. 애들이라면 환장을 하지.
+say = lara: ...그냥 털옷으로 하자.
+do = note 캐스팅: 사냥꾼, "설인" 역 (털옷 착용)
+
+[talk hunter_again]
+say = hunter: 설인들하고 얘기해 봤소. 주말이면 된다는군.
+say = lara: 그런 건 없다니까.
+say = hunter: 재밌군. 놈들도 아가씨를 두고 똑같은 소리를 하던데.
 
 [talk mechanic]
 say = mechanic: 크로프트 아가씨, 사륜 바이크 정비 받으실 때 됐어요. 지프도요. 그리고... 저거 모터보트예요?
@@ -373,10 +499,33 @@ say = musician: 신청곡 있어요? 아는 곡은 하나뿐이에요. 좋은 �
 say = masked: 가면무도회 가는 길이 여기 맞나요?
 say = lara: 그건 지난달이었어.
 say = masked: ...아. 그래서들 그렇게 쳐다봤군요.
+say = lara: 그런데 가면은 아직도 쓰고 있네.
+say = masked: 안 벗겨져서요.
+say = lara: 잘됐네. 베네치아 구역에 자리가 있어. 문 뒤에 숨어 있다가, 누가 들어오면 튀어나와서 그 총 두 자루를 다 쏘는 거야.
+say = masked: 쏘라고요? 이거 쓰면 앞이 거의 안 보이는데요.
+say = lara: 더 잘됐네. 맞히면 안 되는 역이거든.
+say = masked: 그럼 이건 언제 벗겨 주시나요?
+say = lara: 시즌 끝나면.
+do = note 캐스팅: 가면 쓴 사람, "하나도 못 맞히는 총잡이" 역
+
+[talk masked_again]
+say = masked: 튀어나오는 연습을 하고 있어요. 조금 전에는 우체통이었어요.
+say = masked: 사과는 했습니다.
 
 [talk pilgrim]
 say = pilgrim: 쿨... 차가... 너무 진해... 쿨...
-say = lara: 잘 자.
+say = lara: 저기. 거의 누워만 있으면 되는 역이 하나 있는데.
+say = pilgrim: 쿨...
+say = lara: 신음 한 번 하고, 눈 감고, 다들 지나갈 때까지 안 일어나면 돼. 할 수 있겠어?
+say = pilgrim: 으으윽... 쿨.
+say = lara: 세상에. 타고났네.
+say = pilgrim: 쿨... 출연료 절반은... 선불로... 쿨...
+say = lara: ...자는 거 맞지?
+do = note 캐스팅: 잠든 순례자, "죽어 가는 남자" 역 (메소드 연기)
+
+[talk pilgrim_again]
+say = pilgrim: 쿨... 대기실에... 외풍이... 쿨...
+say = lara: 오디션 한 번 봤는데 벌써 스타네.
 
 [talk explorer]
 say = explorer: 남극에서 막 돌아왔어요. 여긴 원래 이렇게 따뜻해요?

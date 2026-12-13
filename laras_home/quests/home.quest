@@ -53,25 +53,27 @@ on = enter gate
 npc = winston
 when = !dressed
 once = yes
-camera = over_npc
-say = winston: Ah. Lady Croft. And where might we be going, dressed like that?
-say = lara: Up the mountain. It's only a walk, Winston.
-say = winston: Only a walk. That is precisely what you said in Peru, Madam.
-say = winston: "Only a walk," you said. "Up to the tomb and back." And that poor guide went on ahead of you to open the doors.
-say = lara: The wolves. Yes, I remember.
-say = winston: Do you? Because I remember the hospital bills.
-say = winston: The newspapers had him torn to pieces, you know. He was not. He was bitten. Rather a lot.
-say = winston: Fourteen weeks in traction. Two new teeth. A physiotherapist in Lima called Gustavo, who charges by the quarter hour.
-say = winston: He telephoned, Madam. Every Sunday. Reverse charges.
-say = lara: He was paid, Winston.
-say = winston: He was paid by me! Out of the household accounts! The new curtains for the morning room went to Peru, Madam. In an envelope.
-say = winston: Why must other people be mauled so that you can enjoy your hobby? Is there a guide left in South America who will still take your calls?
-say = lara: It isn't a hobby.
-say = winston: And now you propose to walk up a cliff path, in the cold, in your gym things. No coat. No rope. Not so much as a sandwich.
-say = winston: Your late father would have been appalled. Lord Croft never crossed so much as the lawn without a hat and a hip flask.
-say = lara: Are you quite finished?
-say = winston: Very nearly. Do change into something sensible. Your expedition gear is in the dressing room off the library.
-say = winston: Where you locked it. As usual.
+camera = auto
+say = winston: Madam. Do tell me you are not going up there dressed like that.
+say = lara: I'll be back before tea.
+say = winston: "Before tea." You said that at those doors in Peru, too.
+say = lara: Oh, not this again.
+say = winston: Yes, this again! Have you any idea what I went through, clearing up after that poor man and the wolves?
+say = lara: He lived, didn't he?
+say = winston: He lived because I spent three months running about for him! The hospital. The consulate. His mother!
+say = lara: Why his mother?
+say = winston: Somebody had to tell her why her grown-up son climbs on the dinner table whenever he sees a poodle. In Spanish!
+say = lara: I didn't know you spoke Spanish.
+say = winston: I don't!
+say = lara: ...I did send flowers.
+say = winston: I sent the flowers, Madam. And I paid the hospital. With the money for the morning room curtains.
+say = lara: Oh. So that's why there aren't any.
+say = winston: You have only just noticed?
+say = winston: And after all that, here you are in your gym things, strolling off up a mountain as if it were a picnic!
+say = lara: They're comfortable.
+say = winston: I'm sure the wolves will find them very comfortable too. To chew.
+say = lara: If I go and change, will you stop?
+say = winston: I shall pause. Your expedition gear is in the dressing room off the library. You locked it yourself, so kindly don't ask me for the key.
 do = note Change into your expedition gear (the dressing room, off the library)
 
 [talk gate_dress_again]
@@ -79,7 +81,7 @@ on = enter gate
 npc = winston
 when = !dressed
 camera = over_npc
-say = winston: Still in your gym things, I see. The answer is still no, Madam. Gustavo sends his regards.
+say = winston: Still in your gym things. Shall I book my flight to Lima now, Madam, or wait for the telephone call?
 
 ; ----------------------------------------------------------------------------------------------- not armed
 
@@ -89,7 +91,7 @@ npc = winston
 when = dressed, !has pistols
 once = yes
 camera = over_npc
-say = winston: Much better. Proper boots, at last. But you are not going up there unarmed, surely?
+say = winston: Proper boots, Madam. I was almost relieved. But you are not going up there unarmed, surely?
 say = winston: There are wolves on that mountain, Madam. And we all know how you and wolves get on.
 say = lara: My pistols... I left them down on the beach this morning.
 say = winston: On the beach. Two loaded pistols. Lying in the sand. Where the vicar walks his dog.
@@ -127,11 +129,41 @@ do = note The mountain track is open
 
 ; ----------------------------------------------------------------------------------------------- Action / E by him
 
+; Once she has started hiring (flag `casting`: the town, the foreman), the applicants turn up at the house. He tells her
+; when she next walks past him with the gate open, or whenever she speaks to him, whichever comes first.
+[talk winston_calls]
+on = enter gate
+when = gate_open, casting, !seen winston_casting
+once = yes
+camera = none
+do = play winston_casting
+
+[talk winston_casting]
+on = talk winston
+when = casting
+once = yes
+camera = auto
+say = winston: Madam. There is a queue at the kitchen door.
+say = lara: What for?
+say = winston: Auditions, I am told.
+say = lara: Ah.
+say = winston: "Ah"? One gentleman has brought his own length of pipe. Another is practising falling over in front of my teapot.
+say = lara: Is he any good?
+say = winston: The third one was rather moving. That is not the point, Madam!
+say = lara: I could find a part for you too, you know.
+say = winston: I already have a part, Madam. I am the one who tells you not to.
+
 [talk winston_before]
 on = talk winston
-when = !gate_open
+when = !gate_open, !dressed, seen gate_dress
 camera = over_npc
-say = winston: Proper clothes and your pistols, Madam. Then we shall talk about mountains.
+say = winston: Proper clothes first, Madam. Then we shall talk about mountains.
+
+[talk winston_before_guns]
+on = talk winston
+when = !gate_open, dressed, !has pistols, seen gate_guns
+camera = over_npc
+say = winston: The pistols, Madam. The beach. The vicar's dog. We have been through this.
 
 [talk winston_after]
 on = talk winston
@@ -161,12 +193,29 @@ say = lara: Still locked. The key must be somewhere at the bottom of the pool.
 
 ; With the key she unlocks the door, goes in, changes (a moment's black) and comes out in her expedition gear. She
 ; keeps the key: Lara's Home is entered fresh each time, and her gym things come back with it.
+; Once Winston has nagged her about her clothes (seen gate_dress) she grumbles about it; before that she just fancies a
+; change. Both go on to wardrobe_change, which never starts by itself (the two above it cover every case).
 [talk wardrobe_open]
+on = use wardrobe
+when = has key1, !dressed, seen gate_dress
+camera = none
+prompt = Unlock the door
+say = lara: Fine. He says change, so I'm changing. As if a wolf ever looked at what one was wearing first.
+do = play wardrobe_change
+
+[talk wardrobe_open_idle]
+on = use wardrobe
+when = has key1, !dressed, !seen gate_dress
+camera = none
+prompt = Unlock the door
+say = lara: I might as well change while I'm here. No particular reason.
+do = play wardrobe_change
+
+[talk wardrobe_change]
 on = use wardrobe
 when = has key1, !dressed
 camera = none
 prompt = Unlock the door
-say = lara: Something sensible, he says.
 do = walk lara 44.35 48.5 90
 do = wait lara
 do = anim lara 131
@@ -184,6 +233,13 @@ do = walk lara 44.3 48.5
 do = wait lara
 do = close wardrobe
 do = set dressed
+
+[talk wardrobe_dressed_idle]
+on = use wardrobe
+when = dressed, !seen gate_dress
+camera = none
+prompt = Open the door
+say = lara: I've only just changed. Once a day is plenty.
 
 [talk wardrobe_dressed]
 on = use wardrobe
@@ -210,37 +266,71 @@ say = lara: One of these days I'll take the helicopter and fly out and see where
 
 ; ----------------------------------------------------------------------------------------------- what she finds
 
-; Two orders: clothes first (dressed_line, then found_pistols_dressed on the beach) or pistols first (found_pistols, then
-; dressed_line_armed in the dressing room). Auto talks play once each.
-[talk dressed_line]
+; What she says depends on what Winston has nagged her about so far: her clothes (seen gate_dress), her pistols (seen
+; gate_guns, which he only gets to once she is dressed). Before that she has no reason to want either, and says so;
+; afterwards she grumbles. Each find gets one remark (flags said_key, said_dressed, said_pistols), so a nagging that
+; comes later does not bring out the other version.
+[talk found_key_idle]
 on = auto
-when = dressed, !has pistols
+when = has key1, !dressed, !seen gate_dress, !said_key
 camera = none
-say = lara: Much better. Now, the pistols. I left them on the beach, I think.
-
-[talk dressed_line_armed]
-on = auto
-when = dressed, has pistols, !seen dressed_line
-camera = none
-say = lara: Much better. Now let's see what Winston finds to complain about.
+say = lara: The dressing-room key. So this is where it got to.
+do = set said_key
 
 [talk found_key]
 on = auto
-when = has key1, !dressed
+when = has key1, !dressed, seen gate_dress, !said_key
 camera = none
-say = lara: There you are. Now... the dressing room.
+say = lara: There you are. All this diving, just so that I can change my clothes.
+do = set said_key
+
+[talk dressed_line_idle]
+on = auto
+when = dressed, !seen gate_dress, !said_dressed
+camera = none
+say = lara: Mm. I do like this one better. Not that I'm going anywhere.
+do = set said_dressed
+
+; (Her gym things have long legs; the expedition gear is the famous shorts.)
+[talk dressed_line]
+on = auto
+when = dressed, seen gate_dress, !has pistols, !said_dressed
+camera = none
+say = lara: There. Proper clothes. ...These are shorts.
+say = lara: The gym things had legs, at least. Right. Let's go and be inspected.
+do = set said_dressed
+
+[talk dressed_line_armed]
+on = auto
+when = dressed, seen gate_dress, has pistols, !said_dressed
+camera = none
+say = lara: There. Proper clothes. ...These are shorts.
+say = lara: Never mind. Clothes, pistols. Let's see what he finds to complain about this time.
+do = set said_dressed
+
+[talk found_pistols_idle]
+on = auto
+when = has pistols, !seen gate_dress, !seen gate_guns, !said_pistols
+camera = none
+say = lara: My pistols. So this is where I left them. I'll hang on to them. Not that I need them for anything.
+do = set said_pistols
+
+; He has only got as far as her clothes.
+[talk found_pistols_quiet]
+on = auto
+when = has pistols, seen gate_dress, !seen gate_guns, !said_pistols
+camera = none
+say = lara: My pistols. Out here in the sand, all this time.
+say = lara: Best not tell Winston. He made enough fuss about the clothes.
+do = set said_pistols
 
 [talk found_pistols]
 on = auto
-when = has pistols, !dressed
+when = has pistols, seen gate_guns, !said_pistols
 camera = none
-say = lara: There they are. Sand in the barrels again, I expect.
-
-[talk found_pistols_dressed]
-on = auto
-when = has pistols, dressed, seen dressed_line
-camera = none
-say = lara: There they are. Sand in the barrels again, I expect. Right, Winston. No more excuses.
+say = lara: There they are. No vicar, no dog. All that fuss over nothing.
+say = lara: ...There's sand in the barrels. He needn't know about that.
+do = set said_pistols
 
 ; --------------------------------------------------------------------------------------------------------------- the town
 
@@ -248,6 +338,10 @@ say = lara: There they are. Sand in the barrels again, I expect. Right, Winston.
 ; Its folk are humans from all three games, each in a slot of its own or sharing one (`near` tells them apart).
 ; `angle` turns them back the way they were placed: the engine turns enemies a little at random when the level
 ; starts. None of them is ever triggered, so none of them fights.
+;
+; Nine of them get a casting scene the first time: Lara needs extras for the theme park on the hill (the building site
+; below), and offers each the part its model really plays in the old games. `<id>_again` is what they say afterwards.
+; Every yes sets `casting`, and the applicants then turn up at Winston's kitchen door (winston_casting).
 
 [npc porter]
 object = 32            ; TR1 Kold
@@ -458,10 +552,26 @@ say = guard: Bank's shut, madam. Has been since the last lady asked how thick th
 
 [talk businesswoman]
 on = talk businesswoman
-camera = over_npc
+once = yes
+camera = auto
 say = businesswoman: Ms Croft. I've made three offers on your estate this year. You've turned down every one.
-say = lara: Four. You've forgotten the one with the helicopter pad.
-say = businesswoman: I never forget a refusal, Ms Croft.
+say = lara: Four. You've forgotten the one with the helicopter pad. So this time I've an offer for you.
+say = businesswoman: I'm listening.
+say = lara: I need a villain. The last one, right before the exit. You'd have the whole roof of a London tower.
+say = businesswoman: The whole roof. And do I win?
+say = lara: The lighting will be marvellous.
+say = businesswoman: That wasn't an answer. Send me the contract.
+say = lara: Oh, and if you see me walking towards the fuse box, pay no attention.
+say = businesswoman: Why would I pay attention to a fuse box?
+say = lara: That's the spirit.
+do = set casting
+do = note Cast: the Businesswoman, as Last Villain (mind the fuse box)
+
+[talk businesswoman_again]
+on = talk businesswoman
+camera = auto
+say = businesswoman: My lawyers have read the contract, Ms Croft. They have forty questions about the fuse box.
+say = lara: It's a perfectly ordinary fuse box.
 
 [talk stranger]
 on = talk stranger
@@ -495,8 +605,25 @@ say = fishmonger: Fresh this morning! Well. This morning-ish.
 
 [talk monk]
 on = talk monk
-camera = over_npc
+once = yes
+camera = auto
 say = monk: We are a long way from home. Your clock tower rings slightly flat. It is very calming.
+say = lara: I'm having a monastery put in, up on the mountain. I could do with some real monks. Do you fight at all?
+say = monk: We never strike first.
+say = lara: And if somebody clipped one of you? By accident?
+say = monk: ...Then we all do.
+say = lara: All of you?
+say = monk: The whole monastery. Everybody has one of these.
+say = lara: You're hired.
+say = monk: Are you planning an accident?
+say = lara: There's always one.
+do = set casting
+do = note Cast: the Monk, as Friend (for now)
+
+[talk monk_again]
+on = talk monk
+camera = auto
+say = monk: We are practising forgiveness. My young brother is not very good at it yet.
 
 [talk brother]
 on = talk brother
@@ -517,9 +644,25 @@ say = clerk: The council meets on Tuesdays. It argues on Tuesdays. It decides no
 
 [talk mayor]
 on = talk mayor
-camera = over_npc
+once = yes
+camera = over_lara      ; from behind him his armour hides her
 say = mayor: Lady Croft! Splendid. Now, about planning permission for that wall on the hill...
-say = lara: Not today, Mayor.
+say = lara: Have you ever done any acting, Mayor?
+say = mayor: I'm a politician, Lady Croft.
+say = lara: Years of experience, then. And you've brought your own costume.
+say = mayor: These are my robes of office.
+say = lara: Even better. I've a part for a man who charges out with a spear and falls over.
+say = mayor: Falls over? Out of the question. There's an election in May.
+say = lara: Your face would be on the poster. About this big.
+say = mayor: ...Which way do I fall?
+say = lara: Towards the planning permission. And bring your stamp.
+do = set casting
+do = note Cast: the Mayor, as First Man Down
+
+[talk mayor_again]
+on = talk mayor
+camera = auto
+say = mayor: I tried falling over at the council meeting, Lady Croft. Twice. It got more applause than the budget.
 
 [talk mountaineer]
 on = talk mountaineer
@@ -557,10 +700,26 @@ say = lara: That's what worries me.
 
 [talk loafer]
 on = talk loafer
-camera = over_npc
+once = yes
+camera = auto
 say = loafer: Nice day for it.
 say = lara: For what?
 say = loafer: Dunno. Nothing, probably.
+say = lara: Are you good at it? Nothing?
+say = loafer: Best in town.
+say = lara: Then I've a job for you. You stand at the end of a corridor and stare at the wall, till somebody comes round the corner.
+say = loafer: Just the wall?
+say = lara: Just the wall. You don't turn round if you hear footsteps. You don't turn round if you hear gunfire.
+say = loafer: I do that now.
+say = lara: I know. I've been watching you for ten minutes.
+do = set casting
+do = note Cast: the Idler, as Man Facing Wall
+
+[talk loafer_again]
+on = talk loafer
+camera = auto
+say = loafer: Not now. Rehearsing.
+say = loafer: ...There's more to a wall than you'd think.
 
 [talk cabby]
 on = talk cabby
@@ -624,6 +783,7 @@ near = 24.4 51
 angle = -90
 look = 3
 idle = 0
+shoulder = left         ; his gun is over the right one
 
 [npc mechanic]
 object = 148           ; TR3 BOB
@@ -684,6 +844,7 @@ idle = 2
 [npc pilgrim]
 object = 76            ; TR2 DYING_MONK
 name = Sleeping Pilgrim
+eye = 160               ; he lies on the ground
 near = 6 59.5
 angle = 90
 look = 3
@@ -718,9 +879,26 @@ say = docker: I'm not enjoying it.
 
 [talk exterminator]
 on = talk exterminator
-camera = over_npc
+once = yes
+camera = auto
 say = exterminator: Rats, wasps, moles. Big spiders, now and then. You'd be surprised what lives under a town.
-say = lara: I really wouldn't.
+say = lara: I really wouldn't. What do you use on them?
+say = exterminator: Fire.
+say = lara: Indoors?
+say = exterminator: You won't see another rat.
+say = lara: And the house?
+say = exterminator: You won't see another rat.
+say = lara: ...I need someone to frighten my visitors. Only frighten them.
+say = exterminator: Only frighten. Right you are. So... medium?
+say = lara: Not even rare.
+do = set casting
+do = note Cast: the Exterminator, as Man with Fire (extinguisher sold separately)
+
+[talk exterminator_again]
+on = talk exterminator
+camera = auto
+say = exterminator: Been practising. Only frightening, like you said. Quick question, though.
+say = exterminator: That hedge of yours. Were you fond of it?
 
 [talk watchman]
 on = talk watchman
@@ -734,16 +912,46 @@ say = furtrader: Lovely coats! Warm as a tiger's back. Not from a tiger. Probabl
 
 [talk butler]
 on = talk butler
-camera = over_npc
+once = yes
+camera = auto
 say = butler: Retired, madam. Forty years in service. I still lock the freezer out of habit.
-say = lara: Sensible man.
+say = lara: Sensible man. You wouldn't consider a comeback? You'd follow my visitors about with that tray. Slowly. Rattling.
+say = butler: Is it a frightening part, madam?
+say = lara: Every time they turn round, there you are.
+say = butler: Then I have been rehearsing it for forty years.
+say = butler: One question, if I may. Will there be a freezer?
+say = lara: ...There might be one.
+say = butler: I must decline, madam.
+do = note Not cast: the Old Butler (talks broke down over a freezer)
+
+[talk butler_again]
+on = talk butler
+camera = auto
+say = butler: The answer is still no, madam. That sort of thing always ends with a click.
 
 [talk hunter]
 on = talk hunter
-camera = over_npc
+once = yes
+camera = auto
 say = hunter: Came down from the mountains. Too many yetis this year.
 say = lara: There's no such thing.
 say = hunter: That's what they want you to think.
+say = lara: I do need somebody to play one, as it happens. Fur suit, ice cave, jumps out at people.
+say = hunter: What do you want a suit for? I'll get you the real thing.
+say = lara: ...How many?
+say = hunter: How many do you need?
+say = lara: There'll be children coming. Would that be all right?
+say = hunter: Oh, they love children.
+say = lara: ...Let's go with the suit.
+do = set casting
+do = note Cast: the Hunter, as Yeti (in a suit)
+
+[talk hunter_again]
+on = talk hunter
+camera = auto
+say = hunter: Had a word with the yetis. They could do weekends.
+say = lara: I told you, there's no such thing.
+say = hunter: Funny. That's what they said about you.
 
 [talk mechanic]
 on = talk mechanic
@@ -777,16 +985,47 @@ say = musician: Requests? I know one tune. It's a good tune.
 
 [talk masked]
 on = talk masked
-camera = over_npc
+once = yes
+camera = over_lara      ; from behind him his raised guns hide her
 say = masked: Is this the way to the masked ball?
 say = lara: That was last month.
 say = masked: ...Ah. That explains the looks.
+say = lara: And you've still got the mask on.
+say = masked: It won't come off.
+say = lara: Perfect. I've a part in Venice. You hide behind a door, and when somebody walks in, you jump out and fire both of those.
+say = masked: Fire them? I can hardly see a thing in this.
+say = lara: Even better. You're not supposed to hit anybody.
+say = masked: And when does somebody help me get it off?
+say = lara: End of the season.
+do = set casting
+do = note Cast: the Masked Reveller, as Gunman Who Misses
+
+[talk masked_again]
+on = talk masked
+camera = auto
+say = masked: I've been practising jumping out at people. The last one was a postbox.
+say = masked: I did apologise.
 
 [talk pilgrim]
 on = talk pilgrim
-camera = over_npc
+once = yes
+camera = auto
 say = pilgrim: Zzz... the tea... too strong... zzz...
-say = lara: Sleep well.
+say = lara: Excuse me. I've a part here that's mostly lying down.
+say = pilgrim: Zzz...
+say = lara: You groan once, you close your eyes, and you don't get up till they've all gone past. Could you manage that?
+say = pilgrim: Uuurgh... zzz.
+say = lara: Good Lord. He's a natural.
+say = pilgrim: Zzz... half the fee... in advance... zzz...
+say = lara: ...You are asleep, aren't you?
+do = set casting
+do = note Cast: the Sleeping Pilgrim, as Dying Man (method actor)
+
+[talk pilgrim_again]
+on = talk pilgrim
+camera = auto
+say = pilgrim: Zzz... my dressing room... is draughty... zzz...
+say = lara: One audition, and he's a star already.
 
 [talk explorer]
 on = talk explorer
@@ -828,6 +1067,7 @@ say = foreman: A month, give or take. Then she's a proper theme park, top to bot
 say = foreman: Mind if I ask, though? What in God's name is a Great Wall doing up the back of an English mountain?
 say = lara: You'll see. Eventually.
 say = lara: Oh, and looking at you, there'll be a few jobs going for extras when the attraction opens. Send me your CV.
+do = set casting
 
 [talk foreman_again]
 on = talk foreman
