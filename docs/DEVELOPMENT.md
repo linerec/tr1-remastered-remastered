@@ -61,9 +61,11 @@ in Lara's Home; world y from the depth and the game's view, `uHazeV`) take the s
 painted sea behind it instead of the blurred bright sky over the horizon; and in Lara's Home the game's fog line fades
 added light to nothing (`fog_blend` 4: the sea's 4 to 6 added layers no longer take the pale fog colour with distance).
 
-On `trr-dev` after 2.6.2-beta: **TR3 climbing** (860b01c, `src/climb.cpp`) and **the render and fog distance**
-(Graphics panel, DISTANCE; `[rock] view_dist`, `fog_dist`, blocks). The owner saw far hills and buildings vanish into
-the sunset at Lara's Home: the game cuts the world at 64 blocks and fades it to a flat colour with
+**2.7.0-beta** (2026-12-13; from `trr-dev`, with the Lara's Home files `laras_home/` builds: the Great Wall past the
+mountain, its building site and foreman, the hall without crates, single windows, the casting scenes, Winston's new
+quarrel and Lara's lines before and after his nagging) adds **TR3 climbing** (860b01c, `src/climb.cpp`), **no country
+air indoors** (below) and **the render and fog distance** (Graphics panel, DISTANCE; `[rock] view_dist`, `fog_dist`,
+blocks). The owner saw far hills and buildings vanish into the sunset at Lara's Home: the game cuts the world at 64 blocks and fades it to a flat colour with
 `exp(-(d / 15000)^2)`, and the 2.6.2 sky haze then showed the sky *through* the far faces. Now: (1) the engine's
 far z (rva 0x2CB8DC, written by InitWindow at 0x759BA) is set every step from Render distance, 16 to 128 blocks;
 128 is the most its 32-bit view maths holds (view z is kept <<14), so the menu stops there. Graphics off or the
@@ -78,6 +80,19 @@ level's `Atmos::fog_far` (Lara's Home 160 blocks, exponential). Seen in game by 
 the avenue toward the house (35 blocks) solid where the old build showed it see-through; the lookout over the
 church; GPU 3D load the same as before at the same spot (about 25 %). Not seen: other levels with a long fog
 distance, other screen sizes. Past 128 blocks would need a far-field of our own (the engine cannot place it).
+
+Then **no country air indoors** (Lara's Home; the owner felt the fog inside the house). Three things lay over dark
+beams and paintings: the far fog (by distance alone, in the sunset's gold), the froxel haze and the light shafts. Now
+`Level::air` tells the air under a roof (`kAirIn`) from the air outdoors (`kAirOut`): `rooms_indoors` takes the rooms
+without the sky flag (0x100), less those that open upward into one that has it over a fifth of their cells or more (the
+hedge maze's lanes). (1) While the eye is indoors (`far_indoors`, over half a second through a door) the world shaders
+leave the far fog out (`uRkFar` scaled out of reach) and `kPostFix` puts it in only for the stretch of each pixel's look
+that is outdoors (`rk_in_len`), so the hills seen through a door keep their haze. This needs the sky haze running; where
+it does not, the old fog stays. (2) `Atmos::in_haze`, `in_shafts`: 80% less haze and 70% weaker shafts at a point under
+a roof (`rk_roof`); 0 for every other level. Seen in game by Claude (2026-12-12, old and new build from the same camera):
+hall, library, museum, church, gym, the Great Wall's passage clearer and darker in the darks; the avenue outdoors the
+same to within noise; running out of the church door, no jump. Not seen: the GPU's load, the layered (non-compute)
+volume, a camera outdoors looking far into a building.
 
 ## 2. Branches and rules
 

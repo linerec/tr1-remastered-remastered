@@ -9,8 +9,9 @@ fills in as she explores and marks the keyholes, puzzle slots, levers and locked
 double / infinite jump, headshots, hit feedback, fair enemy behaviour for free aim (Fair Combat), a chest
 flashlight (off until F), modern graphics, NPCs and dialogue from `.quest` files, God Mode, Fly Mode and more.
 Tomb Raider II and III are not touched. The release zip also carries an optional **extended Lara's Home** (folder
-`LarasHome`): the grounds, countryside, a church, the coast, the mountains and a town with townsfolk round the
-house, built with a separate level builder (not in this repository) from the game's own data.
+`LarasHome`): the grounds, countryside, a church, the coast, the mountains, the foot of Tomb Raider II's Great Wall
+and a town with townsfolk round the house, built from the game's own data by the level builder in
+[`laras_home/`](laras_home/README.md).
 
 - Download and description: [Nexus Mods](https://www.nexusmods.com/tombraidertrilogyremastered/mods/1147)
 - Requires the Steam version, build 25209630, on Windows 10/11 64-bit.

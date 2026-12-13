@@ -1,5 +1,26 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+2.7.0-beta
+- Lara's Home (extended): past the gate on the mountain, a tunnel now leads out onto the Great Wall of Tomb Raider II:
+  the ravine the game opens with, and the foot of the wall. Its east tower is boarded up as a building site, with a
+  foreman who has questions about it. A side branch of the tunnel slopes down to Caves and ends the level. There is
+  no way back up from the ravine yet.
+- Climbing (new): Lara climbs walls as in Tomb Raider III, where a level marks them: in the extended Lara's Home, the
+  nets in the back garden. Hold action (Modern Controls: grab) as she walks into one, then up, down, left and right,
+  over the top, jump to leap off backwards; release action (Modern Controls: roll/drop) lets go. Every other level
+  plays as before. [climb] enabled=0 in trr.ini turns it off.
+- Graphics panel, DISTANCE (new): Render distance (16 to 128 blocks; the game's own is 64, now 128 by default) and Fog
+  distance (0 = Auto, as made for each level). Far hills and buildings stay solid and go pale toward the sky, as through
+  real air, instead of vanishing into it. Lower Render distance if the frames drop outdoors.
+- Graphics, Lara's Home: the open country's haze no longer lies over the rooms inside the house and the church: dark
+  beams, paintings and corners are dark again. The hills seen through a door or a window keep theirs.
+- Lara's Home (extended), the people: Winston's quarrel with Lara at the gate is written anew, and she speaks of her
+  clothes and pistols differently before and after he has nagged her about them. Lara is casting for a theme park:
+  nine of the townsfolk get an audition, and a few words afterwards.
+- Lara's Home (extended), the house: the great hall without its stack of crates, as in Tomb Raider II and III, and no
+  more doubled window panes where Tomb Raider II's front met Tomb Raider I's windows.
+- If you use the extended Lara's Home, copy the folder LarasHome\1 over the game folder again (README, INSTALL step 4).
+
 2.6.2-beta
 - Lara's Home (extended): the beach. Lara still wades in only as far as before, but the seabed no longer rises
   in a ridge just past the shallows with the sky's picture behind it: it goes on far out under the sea and

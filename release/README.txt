@@ -31,6 +31,7 @@ INSTALL (three steps, by hand)
    game folder (the one that holds the folder 1, tomb123.exe and the folders 2 and 3), and let Windows replace
    the files. It puts the level into 1\DATA (GYM.*), the sounds into 1\SFX (MAIN.SFX), pictures into 1\TEX,
    models into 1\ITEM and the dialogue into 1\trr_quests. Then choose Lara's Home on the title screen.
+   Updating from an older TRR: do this step again, the level changes with most versions.
 
 If you copied TRR's tomb1.dll over the game's before renaming, the game's own file is gone: in Steam,
 right-click the game > Properties > Installed Files > Verify integrity, then start again from step 2.
@@ -82,8 +83,16 @@ Lara's Home opens up outside the house: the grounds, the estate's countryside wi
 a village church with a bell tower, a golden coast with a beach and the sound of the sea, a mountain track up
 to a gate in the snow, and, through a door in the sunken garden's wall, a town with some forty townsfolk from
 Tomb Raider II and III. Winston has things to say about where Lara is going, and the house has a few new doors.
-The way out past the mountain gate leads on to Caves. Built and tested with the Remastered graphics; it is a
-work in progress, and ideas for it are welcome (see the mod page). It needs TRR for the people and the talks.
+Past the mountain gate a tunnel leads out onto Tomb Raider II's Great Wall, with a building site at its tower; a
+side branch of the tunnel goes down to Caves and ends the level. The nets in the back garden can be climbed (see
+CLIMBING). Built and tested with the Remastered graphics; it is a work in progress, and ideas for it are welcome
+(see the mod page). It needs TRR for the people, the talks and the climbing.
+
+CLIMBING
+On walls a level marks as climbable (so far the nets in the extended Lara's Home's back garden) Lara climbs as in
+Tomb Raider III. Walk or run into one holding action (Modern Controls: grab), or hang from its top edge, or swim
+up to it. Up, down, left and right move her, up at the top climbs over, jump leaps off backwards, letting go of
+action (Modern Controls: roll/drop) drops her. Every other level plays as before. [climb] in trr.ini.
 
 CHEATS (F11)
 A panel of its own. Switches act at once, are never saved and are all off whenever the game starts. Also Give
@@ -169,8 +178,8 @@ TRR FEATURES (in Customize; default state in brackets)
   grain.
   G on the start screen or anywhere in Customize (or Enter on the Graphics row) opens the Graphics panel,
   everything about speed and the picture in one place: PERFORMANCE (Quality; Frame rate, which shows the frames a
-  second and the card's time of a frame on the screen), PICTURE (anti-aliasing and the finish), TEXTURES, and a
-  row that opens the World panel with the rock, grass, snow, air and water values (W opens it from any row). Changes show live while the game waits behind it; Esc saves them ([rock] in
+  second and the card's time of a frame on the screen), PICTURE (anti-aliasing and the finish), TEXTURES,
+  DISTANCE (how far the world is drawn, and how far the air lets you see), and a row that opens the World panel with the rock, grass, snow, air and water values (W opens it from any row). Changes show live while the game waits behind it; Esc saves them ([rock] in
   trr.ini). Quality: Auto picks by the graphics card and steps down by itself while a level runs slow; Lowest and
   Low are for laptops' built-in graphics, Ultra adds finer shapes. Needs a graphics card with OpenGL 4
   tessellation.
@@ -210,7 +219,7 @@ TROUBLESHOOTING
 - Nothing happens on Home: check <game folder>\1\trr.log. "mods disabled" means a different game version.
 - Menu or crosshair not visible: they are drawn in a separate window over the game; try windowed mode.
 - Slow with Graphics on: in its panel (Home, then G) switch on Frame rate to see the frames a second,
-  and set Quality lower. On a laptop make sure the game
+  and set Quality lower, or Render distance if it is slow outdoors. On a laptop make sure the game
   runs on the graphics card, not the processor's built-in graphics: trr.log says which one it uses ("rock: GL ...
   on ..."); in Windows, Settings > Display > Graphics, give tomb123.exe High performance.
 - When reporting a bug, attach trr.log and say which mods were on. trr.1.log and trr.2.log are the logs of the
@@ -222,7 +231,8 @@ KNOWN ISSUES
   the card compiles the Graphics shaders once, with a progress overlay at the start. Later starts are quick.
 - In aim mode, changing direction still plays the game's own stop animations (up to about half a second).
 - The extended Lara's Home is a work in progress: a few places may not look right yet, and the Classic graphics
-  (the game's graphics switch) have not been tested with it.
+  (the game's graphics switch) have not been tested with it. From the Great Wall's ravine there is no way back up to
+  the tunnel yet: choose Lara's Home on the title screen again.
 
 
 SOURCE CODE
