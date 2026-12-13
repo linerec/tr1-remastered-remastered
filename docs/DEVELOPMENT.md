@@ -550,9 +550,10 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   archived), display name "TRR 2.7.0-beta", file version typed in full, "Update mod version" ticked, the file
   description with the new commit and hash. Saving the file then opened an "Add changelog" window that wants the file
   chosen: type "2.7.0" in its list, pick it, Save (a 6-line changelog, on the page once). The virus scan was in progress
-  right after. **The full description was not saved**: mods/save answered 403 three times with a Cloudflare challenge
-  ("Just a moment...", `cf-mitigated: challenge`), which is a check for people and not for a script to get past, so
-  the owner has to paste and save it. Until then the page's description still names 2.6.2-beta, its commit and hash.
+  right after. Full description by anchors (intro, the Lara's Home and Graphics highlights, updating, commit and hash,
+  three 2.7.0-beta lines, a known issue). Its first saves answered 403 with a Cloudflare challenge ("Failed to save
+  mod", `cf-mitigated: challenge`); opening the edit page afresh and saving once more a little later went through. If
+  a check for people comes up on the page itself, that is the owner's to answer.
   Checked in game first with this DLL: the new English talks at the gate, the dressing room and the pistols; the way
   from the tunnel into Caves; Caves' air as before.
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
