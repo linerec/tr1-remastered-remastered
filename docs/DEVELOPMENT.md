@@ -542,6 +542,17 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   ("You have been logged out", then "Failed to fetch mod settings (403)" on every edit page while the account page
   still showed the user signed in); another Chrome window where the user was signed in worked at once. The virus
   scan was in progress right after the upload.
+- 2026-12-13: `TRR-2.7.0-beta.zip` (from b11b579 on `trr-dev`; `main` not moved; tomb1.dll SHA-256 0655676F...5CDA, zip
+  5FD93E28...EB0E, 105 MB with Lara's Home from `laras_home/`: GYM.CLB and 20 TEX files are new, GYM.PDP/PHD/TEX/TRG and
+  the quest files changed) was uploaded the same way (13 parts): "Update existing file" on the 2.6.2-beta main file (not
+  archived), display name "TRR 2.7.0-beta", file version typed in full, "Update mod version" ticked, the file
+  description with the new commit and hash. Saving the file then opened an "Add changelog" window that wants the file
+  chosen: type "2.7.0" in its list, pick it, Save (a 6-line changelog, on the page once). The virus scan was in progress
+  right after. **The full description was not saved**: mods/save answered 403 three times with a Cloudflare challenge
+  ("Just a moment...", `cf-mitigated: challenge`), which is a check for people and not for a script to get past, so
+  the owner has to paste and save it. Until then the page's description still names 2.6.2-beta, its commit and hash.
+  Checked in game first with this DLL: the new English talks at the gate, the dressing room and the pistols; the way
+  from the tunnel into Caves; Caves' air as before.
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
   (owenkdev, 03 Dec 10:46PM) asks for the exact ledge-grab moves (open item 10).
 - What was learned about the quarantine: Nexus publishes no list of blocked file types. Its help page names
