@@ -263,6 +263,11 @@ a blocked leg logs `quest: NPC <id> patrol blocked at ...; turning back`.
 [strings]
 font = Malgun Gothic           ; the dialogue font for this language (Segoe UI has no Hangul)
 lara = 라라                     ; Lara's name over her lines
+talk = {name}에게 말 걸기        ; the overlay's own words, all optional: "Talk to {name}",
+examine = 살펴보기               ; "Examine" (a `use` talk without a prompt),
+next = 다음                     ; "Next" and "Close" at the end of a line,
+close = 닫기
+quest = 퀘 스 트                 ; and "Q U E S T" over a note
 
 [npc winston]
 name = 윈스턴
@@ -273,7 +278,11 @@ say = lara: 그냥 산책이야, 윈스턴.
 do = note 탐험 장비로 갈아입기       ; replaces the talk's notes, in order
 ```
 
-`[quests] language = ko` in `trr.ini` picks it. A translated talk's `say` lines replace all of the main file's lines,
+The talks follow the game's own text language: `home.de.quest` is read when the game is set to German, and changing
+the language in the game changes the talks between two of them. The codes are the names of the game's `TEXT` folders
+in small letters: en de fr it es cs fi el hu nl pl pt ru uk sk sv tr da ja cn. The game has no Korean; where its
+Japanese has been replaced by Korean (`ko_glyphs.bin`), `ko` is read for it. `[quests] language = ko` in `trr.ini`
+fixes one language whatever the game is set to. A translated talk's `say` lines replace all of the main file's lines,
 and the number of lines may differ. Anything the translation leaves out stays in English, and what talks do always
 comes from the main file.
 
@@ -285,7 +294,7 @@ prints its problems and every talk's lines in that language (UTF-8; redirect it 
 ```
 [quests]
 enabled = 1          ; 0: no NPCs, talks or barriers at all
-language = en        ; reads <name>.<language>.quest over each file
+language = auto      ; the game's language, or a code: reads <name>.<language>.quest over each file
 text_speed = 45      ; characters a second; 0 = whole lines at once
 camera_back = 340    ; dialogue camera: units behind the shoulder
 camera_side = 230    ; and to the side

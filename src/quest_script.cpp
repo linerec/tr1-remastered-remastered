@@ -400,6 +400,14 @@ struct Parser {
             case kStrings:
                 if (k == "font") s.font = widen(v);
                 else if (k == "lara") s.lara_name = widen(v);
+                else if (k == "talk") {
+                    if (v.find("{name}") == std::string::npos) problem("talk: {name} must be in it");
+                    else s.ui_talk = widen(v);
+                }
+                else if (k == "examine") s.ui_examine = widen(v);
+                else if (k == "next") s.ui_next = widen(v);
+                else if (k == "close") s.ui_close = widen(v);
+                else if (k == "quest") s.ui_quest = widen(v);
                 else problem("[strings]: unknown key '%s'", k.c_str());
                 return;
             case kNpc: {
@@ -830,6 +838,20 @@ void load_dir(const wchar_t* dir, const wchar_t* lang, Script& s) {
         const std::wstring f = n + L"." + lang + L".quest";
         if (read_file(std::wstring(dir) + L"\\" + f, &text)) parse(text, narrow(f), s, true);
     }
+}
+
+const wchar_t* language_of(int game_language, bool korean_in_japanese) {
+    static const wchar_t* const kLang[] = {L"en", L"de", L"fr", L"it", L"es", L"cs", L"fi", L"el", L"hu", L"nl",
+                                           L"pl", L"pt", L"ru", L"uk", L"sk", L"sv", L"tr", L"da", L"ja", L"cn"};
+    constexpr int kJapanese = 18;
+    if (game_language < 0 || game_language >= static_cast<int>(sizeof kLang / sizeof kLang[0])) return L"en";
+    return game_language == kJapanese && korean_in_japanese ? L"ko" : kLang[game_language];
+}
+
+std::wstring talk_prompt(const Script& s, const std::wstring& name) {
+    std::wstring t = s.ui_talk;
+    const size_t at = t.find(L"{name}");
+    return at == std::wstring::npos ? t : t.replace(at, 6, name);
 }
 
 uint64_t dir_stamp(const wchar_t* dir) {

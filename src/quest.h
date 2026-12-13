@@ -130,6 +130,9 @@ struct Script {
     std::vector<Talk> talks;
     std::wstring font;                    // a language file's text font ("" = Segoe UI)
     std::wstring lara_name = L"Lara";
+    // The overlay's own words ([strings] of a language file). talk: {name} is the NPC.
+    std::wstring ui_talk = L"Talk to {name}", ui_examine = L"Examine", ui_next = L"Next", ui_close = L"Close",
+                 ui_quest = L"Q U E S T";
     std::vector<std::string> problems;    // "file:line: message" (logged)
     int files = 0;
 
@@ -145,6 +148,11 @@ void parse(const std::string& text, const std::string& file, Script& s, bool lan
 void check(Script& s);
 // Every <dir>\*.quest (not the language files), then each one's <name>.<lang>.quest when lang is not "en".
 void load_dir(const wchar_t* dir, const wchar_t* lang, Script& s);
+// The file suffix for the game's text language (IFACE_LANGUAGE): "en", "de" ... "ja", "cn"; "ko" for Japanese when
+// that slot holds Korean (kofont.cpp). "en" for a number the game does not have.
+const wchar_t* language_of(int game_language, bool korean_in_japanese);
+// The prompt for talking to this NPC, in the script's language.
+std::wstring talk_prompt(const Script& s, const std::wstring& name);
 // The newest write time of the .quest files in dir (0: none): reload when it changes.
 uint64_t dir_stamp(const wchar_t* dir);
 
@@ -187,6 +195,7 @@ struct QuestUi {
     wchar_t note[200] = L"";       // a quest note ("do = note ...")
     ULONGLONG note_ms = 0;
     wchar_t font[48] = L"";        // the language file's font
+    wchar_t next[24] = L"Next", close[24] = L"Close", quest[24] = L"Q U E S T";   // and its words for these
     float fade_from = 0, fade_to = 0;  // the black over the game: from, to (0 clear .. 1 black)
     ULONGLONG fade_ms = 0;         // when the fade started
     int fade_len = 0;              // and how long it takes

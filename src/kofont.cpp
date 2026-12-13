@@ -77,17 +77,22 @@ bool apply(const uint32_t* cps, uint32_t n) {
     }
 }
 
+bool g_applied = false;
+
 bool kofont_init() {
     if (!cfg_int(L"korean", L"enabled", 1)) return false;
     static uint32_t cps[tr1::GLYPH_TABLE_RECORDS];
     uint32_t n = 0;
     if (!load_glyphs(cps, &n)) return false;       // no (valid) ko_glyphs.bin: the usual case, say nothing
-    if (apply(cps, n)) log("korean: glyph table rewritten with %u Hangul syllables (Japanese slot)", n);
+    g_applied = apply(cps, n);
+    if (g_applied) log("korean: glyph table rewritten with %u Hangul syllables (Japanese slot)", n);
     else log("korean: ko_glyphs.bin found but the glyph table is not the known one; left alone");
     return false;
 }
 
 }  // namespace
+
+bool kofont_applied() { return g_applied; }
 
 Mod kofont_mod = {"korean", "Korean glyph table (start-up only)", kofont_init, nullptr, nullptr, nullptr, false, false};
 

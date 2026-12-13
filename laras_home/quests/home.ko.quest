@@ -1,9 +1,14 @@
 ; 라라의 집: 산길을 지키는 윈스턴 (home.quest의 한국어 번역). 대사, 안내 문구, 메모만 바뀌고 동작은 home.quest를 따릅니다.
-; trr.ini [quests] language = ko 일 때 읽힙니다.
+; 게임 언어가 한국어일 때(일본어 자리에 한글을 씌운 경우), 또는 trr.ini [quests] language = ko 일 때 읽힙니다.
 
 [strings]
 font = Malgun Gothic
 lara = 라라
+talk = {name}에게 말 걸기
+examine = 살펴보기
+next = 다음
+close = 닫기
+quest = 퀘 스 트
 
 [npc winston]
 name = 윈스턴

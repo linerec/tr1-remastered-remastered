@@ -201,6 +201,20 @@ static void test_language() {
     CHECK(t.lines.size() == 3 && t.lines[0].text == L"\uC544." && t.lines[2].text == L"\uC138 \uBC88\uC9F8.");
     CHECK(t.actions[0].text == L"\uC637");
     CHECK(t.on == Trigger::kEnter && t.once);   // what it does is the main file's
+    // the overlay's words: English until a language file says otherwise
+    CHECK(talk_prompt(s, L"Winston") == L"Talk to Winston" && s.ui_next == L"Next");
+    Script u;
+    parse(kScript, "home.quest", u, false);
+    parse("[strings]\ntalk = {name}: hablar\nnext = Sigue\nclose = Fin\nexamine = Mirar\nquest = M I S I O N\n", "home.es.quest", u, true);
+    CHECK(u.problems.empty() && talk_prompt(u, L"Winston") == L"Winston: hablar" && u.ui_next == L"Sigue");
+    CHECK(u.ui_close == L"Fin" && u.ui_examine == L"Mirar" && u.ui_quest == L"M I S I O N");
+    parse("[strings]\ntalk = hablar\n", "home.es.quest", u, true);
+    CHECK(u.problems.size() == 1 && talk_prompt(u, L"Winston") == L"Winston: hablar");   // no {name}: kept as it was
+    // the game's language numbers
+    auto is = [](int g, bool ko, const wchar_t* want) { return wcscmp(language_of(g, ko), want) == 0; };
+    CHECK(is(0, false, L"en") && is(1, false, L"de") && is(4, false, L"es") && is(19, false, L"cn"));
+    CHECK(is(18, false, L"ja") && is(18, true, L"ko") && is(0, true, L"en") && is(17, true, L"da"));
+    CHECK(is(-1, true, L"en") && is(20, true, L"en"));
 }
 
 static void test_sequence() {

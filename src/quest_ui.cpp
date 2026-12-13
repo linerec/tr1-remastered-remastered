@@ -265,7 +265,7 @@ void draw_bottom(const Ctx& c, const QuestUi& u, const Anim& a, ULONGLONG now) {
                     c.Y(by + top_pad + i * kLineH), fade(kInk, k));
         }
         if (shown >= static_cast<int>(wcslen(u.text)) && now >= u.line_ms)
-            keyhint(c, text_fam, L"E", u.more ? L"Next" : L"Close", bx + kBoxW - kPadX + 10, by + bh - 44, 19, k, true);
+            keyhint(c, text_fam, L"E", u.more ? u.next : u.close, bx + kBoxW - kPadX + 10, by + bh - 44, 19, k, true);
     }
     if (a.prompt > 0 && u.prompt[0]) {
         const float k = ease(a.prompt);
@@ -292,7 +292,7 @@ void draw_top(const Ctx& c, const QuestUi& u, const Anim& a) {
         families(u.font, &name_fam, &text_fam);
         Font fl(name_fam, 19 * c.s, FontStyleBold, UnitPixel);
         Font fn(text_fam, 27 * c.s, FontStyleRegular, UnitPixel);
-        const wchar_t* label = L"Q U E S T";
+        const wchar_t* label = u.quest;
         const float lw = text_w(c, fl, label, static_cast<int>(wcslen(label))) / c.s;
         const float nw = text_w(c, fn, u.note, static_cast<int>(wcslen(u.note))) / c.s;
         const float y = 120.0f + (a.bars > 0 ? 0 : -30.0f);

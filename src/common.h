@@ -53,6 +53,8 @@ extern Mod facing_mod;
 extern Mod grab_mod;
 extern Mod aim_mod;
 extern Mod kofont_mod;
+// kofont.cpp: the game's Japanese slot holds Korean this run (ko_glyphs.bin was there and went in).
+bool kofont_applied();
 extern Mod featherfall_mod;
 extern Mod infjump_mod;
 extern Mod fireproof_mod;

@@ -492,6 +492,8 @@ constexpr int16_t  AS_STOP = 2;
 // (loads it if its slot is empty, then the new textures: callback +0x10 builds the level's path from RVA_LEVEL_PATHS,
 // +0x248 loads textures (path, ids, first, count)), as InitialiseLara and photo mode do.
 constexpr uint32_t IFACE_LEVEL       = 0x340;
+constexpr uint32_t IFACE_LANGUAGE    = 0x850;      // int32: the game's text language, an index into tomb123.exe's table at 0x7F150
+                                                   // (EN DE FR IT ES CS FI EL HU NL PL PT RU UK SK SV TR DA JA CN); read by 0x8B580
 constexpr uint32_t IFACE_OUTFIT      = 0x348;
 constexpr uint32_t IFACE_DLC_LOAD    = 0xAE4;
 constexpr uint32_t IFACE_CB_PATH     = 0x10;       // void (const char* name, char* out)

@@ -70,6 +70,7 @@ T& at(uint8_t* p, uint32_t off) {
 Script g_script;
 wchar_t g_dir[MAX_PATH] = L"";
 wchar_t g_lang[16] = L"en";
+bool g_lang_auto = false;          // [quests] language=auto: the game's own text language
 uint64_t g_stamp = 0;
 int g_stamp_tick = 0;
 int g_cps = 45;
@@ -1240,7 +1241,7 @@ void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
                 start_talk(u, 0);
                 return;
             }
-            if (prompt.empty()) prompt = g_script.talks[u].prompt.empty() ? L"Examine" : g_script.talks[u].prompt;
+            if (prompt.empty()) prompt = g_script.talks[u].prompt.empty() ? g_script.ui_examine : g_script.talks[u].prompt;
         }
     }
     // NPCs in reach (and in front of her): on = talk
@@ -1267,7 +1268,8 @@ void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
                     return;
                 }
                 if (prompt.empty())
-                    prompt = g_script.talks[t].prompt.empty() ? L"Talk to " + g_script.npcs[best].name : g_script.talks[t].prompt;
+                    prompt = g_script.talks[t].prompt.empty() ? talk_prompt(g_script, g_script.npcs[best].name)
+                                                              : g_script.talks[t].prompt;
             }
         }
     }
@@ -1324,7 +1326,21 @@ void load_script(const char* why) {
     g_place_armed[0] = g_place_armed[1] = 0;
     g_item_idx.assign(g_script.items.size(), -1);
     set_wstr(g_ui.font, 48, g_script.font);
+    set_wstr(g_ui.next, 24, g_script.ui_next);
+    set_wstr(g_ui.close, 24, g_script.ui_close);
+    set_wstr(g_ui.quest, 24, g_script.ui_quest);
     ui_dirty();
+}
+
+// language=auto: the talks follow the game's language menu, also while a level runs (between talks).
+void language_tick() {
+    if (!g_lang_auto || g_scene.on || g_run.on) return;
+    uint8_t* iface = at<uint8_t*>(g_base, tr1::RVA_IFACE_PTR);
+    if (!iface) return;
+    const wchar_t* now = language_of(at<int32_t>(iface, tr1::IFACE_LANGUAGE), kofont_applied());
+    if (_wcsicmp(now, g_lang) == 0) return;
+    wcscpy_s(g_lang, now);
+    load_script("the game's language");
 }
 
 void session_reset(int level, const char* why) {
@@ -1367,6 +1383,7 @@ void tick() {
     const int level = *reinterpret_cast<int32_t*>(g_base + tr1::RVA_LEVEL_NUMBER);
     const int32_t timer = *reinterpret_cast<int32_t*>(g_base + tr1::RVA_LEVEL_TIMER);
     uint8_t* rooms = tr1::rooms();
+    language_tick();
     const char* why = nullptr;
     if (level != g_sess.level) why = "a new level";
     else if (lara != g_sess.lara || rooms != g_sess.rooms) why = "the level was loaded again";
@@ -1445,7 +1462,9 @@ bool quest_init() {
         log("quest: off ([quests] enabled=0)");
         return false;
     }
-    cfg_str(L"quests", L"language", L"en", g_lang, 16);
+    cfg_str(L"quests", L"language", L"auto", g_lang, 16);
+    g_lang_auto = !g_lang[0] || _wcsicmp(g_lang, L"auto") == 0;
+    if (g_lang_auto) wcscpy_s(g_lang, L"en");   // until a level runs: language_tick
     g_cps = cfg_int(L"quests", L"text_speed", 45);
     if (g_cps < 0) g_cps = 0;
     g_ui.cps = g_cps;

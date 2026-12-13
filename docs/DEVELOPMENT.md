@@ -119,6 +119,10 @@ in Lara's Home, ice and teeth in the snow at the start of Caves. `trg_textures()
 the textures above the table (`kMoreTextures`); the shape of the walls still follows the `.PHD`'s faces, so nothing moves.
 `[rock] debug_layers=1` shows the old way. Seen in game: Lara's Home and eight places in Caves, old and new from the same spot;
 Lara's Home stays at 60 frames a second, the blades that now grow on its lawns cost under 0.9 ms. Not seen: the other levels.
+(5) **The talks follow the game's language** (`[quests] language=auto`, now the default): the index at iface+0x850
+(`IFACE_LANGUAGE`) picks `home.<code>.quest`, also when the language is changed while a level runs (between two talks). The
+Japanese slot counts as Korean when `ko_glyphs.bin` has rewritten its glyph table (`kofont_applied()`). The prompt and the
+buttons of the box are texts too: `[strings]` in the language file. Seen in game with the Korean overlay (2026-12-13).
 
 ## 2. Branches and rules
 

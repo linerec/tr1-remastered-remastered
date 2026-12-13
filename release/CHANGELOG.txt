@@ -18,6 +18,8 @@ Next version (not released yet)
   another one's: brick joints ran over plaster and paintings in Lara's Home, and ice showed through the snow in Caves.
 - Quests: entering the outdoors or coming in can start a talk, characters can walk a route and have a voice, and a talk
   can play a sound and turn Lara's eyes to something without taking the controls away (QUESTS.md).
+- Quests: the talks follow the language the game is set to, where a translation is there ([quests] language=auto, the
+  new default); a translation can also change the words Talk to, Next and Close (QUESTS.md).
 - If you use the extended Lara's Home, copy the folder LarasHome\1 over the game folder again (README, INSTALL step 4).
 
 2.7.0-beta
