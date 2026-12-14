@@ -27,6 +27,8 @@ $items = [BitConverter]::ToInt64((Read-Mem ($base + 0x420D78) 8), 0)
 $rooms = [BitConverter]::ToInt64((Read-Mem ($base + 0x420D68) 8), 0)
 $idx = [int](($lara - $items) / 0xE50)
 $old = I16 ($lara + 0x1C)
+$count = I16 ($base + 0x420C30)
+if ($Room -lt 0 -or $Room -ge $count) { throw "no room $Room here (0..$($count - 1)): nothing moved" }
 "lara item $idx, room $old -> $Room"
 # unlink from the old room's list
 $head = $rooms + $old * 0xA8 + 0x60

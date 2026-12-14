@@ -649,6 +649,19 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   front: the mod's overlay, talk box included, hides while another program has the focus.
   Checked in game first with this DLL: the new English talks at the gate, the dressing room and the pistols; the way
   from the tunnel into Caves; Caves' air as before.
+- 2026-12-14: `TRR-2.8.0-beta.zip` (from 26a45a3 on `trr-dev` and `main`; tomb1.dll SHA-256 B74DD83D...D0B3, zip
+  B5362653...6B84, 121.6 MB; new against 2.7.0-beta: SOUNDS.md, `1\trr_sounds`, GYM.BIK and MOTORBIKE.TRM) was uploaded
+  the same way (14 parts): "Update existing file" on the 2.7.0-beta main file (not archived), display name
+  "TRR 2.8.0-beta", file version typed in full, "Update mod version" ticked. This time the form had an "Add changelog"
+  part of its own, so nothing was asked after Save; a file's menu has "Edit changelog" for later. The virus scan was in
+  progress right after. Short description rewritten (350 of 350), "New in 2.8.0-beta" in place of the 2.7.0 section with
+  four gallery pictures as `[img]`, the Lara's Home highlight, install step 4 and uninstall (`1\trr_sounds`), commit and
+  hash, four 2.8.0-beta lines, a known issue (the motorbike's handling). Gallery: six pictures placed first (32 items):
+  the motorbike, the coast, the lane to the church, the congregation, the gestures, the avenue; a card dragged onto the
+  first place landed first this time. The pictures come from the frame itself ([rock] profile=1 and debug_shot=n in a
+  `trr_test.ini`), so nothing of the desktop is in them and the game need not be in front.
+  The check in game before the upload paid off: the first build of 2.8.0-beta (e0e4d23) made 27 frames a second in a
+  window on that PC (open item 9, Frames to the screen) and was never uploaded.
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
   (owenkdev, 03 Dec 10:46PM) asks for the exact ledge-grab moves (open item 10).
 - What was learned about the quarantine: Nexus publishes no list of blocked file types. Its help page names
