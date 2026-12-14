@@ -260,4 +260,5 @@ CREDITS
 Code generated with AI (Anthropic's Claude) under the author's direction, design and in-game testing.
 TRR's own files include no game files. The extended Lara's Home (folder LarasHome) is Lara's Home rebuilt from
 the game's own Tomb Raider I-III Remastered data; it works only with the game installed.
+The gestures of its people were made with NVIDIA Kimodo.
 Unofficial: not affiliated with or endorsed by the game's developers or publishers.

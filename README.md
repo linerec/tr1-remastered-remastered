@@ -10,8 +10,8 @@ double / infinite jump, headshots, hit feedback, fair enemy behaviour for free a
 flashlight (off until F), modern graphics, NPCs and dialogue from `.quest` files, God Mode, Fly Mode and more.
 Tomb Raider II and III are not touched. The release zip also carries an optional **extended Lara's Home** (folder
 `LarasHome`): the grounds, countryside, a church, the coast, the mountains, the foot of Tomb Raider II's Great Wall
-and a town with townsfolk round the house, built from the game's own data by the level builder in
-[`laras_home/`](laras_home/README.md).
+and a town with townsfolk round the house, and a motorbike to ride there, built from the game's own data by the level
+builder in [`laras_home/`](laras_home/README.md).
 
 - Download and description: [Nexus Mods](https://www.nexusmods.com/tombraidertrilogyremastered/mods/1147)
 - Requires the Steam version, build 25209630, on Windows 10/11 64-bit.
@@ -28,7 +28,7 @@ Lara's Home files):
 3. Copy TRR's `tomb1.dll` and `trr.ini` into the same folder. Start the game: choose Classic or TRR on the title screen.
 
 4. Optional, the extended Lara's Home: copy the zip's `LarasHome\1` folder onto the game folder (it fills `1\DATA`,
-   `1\SFX`, `1\TEX`, `1\ITEM` and `1\trr_quests`).
+   `1\SFX`, `1\TEX`, `1\ITEM`, `1\trr_quests` and `1\trr_sounds`).
 
 Uninstall: delete TRR's `tomb1.dll` and rename `tomb1_orig.dll` back (or use Steam's *Verify integrity of game files*,
 which also brings back the game's own Lara's Home).

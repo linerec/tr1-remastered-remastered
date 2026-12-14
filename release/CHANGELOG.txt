@@ -1,6 +1,13 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
-Next version (not released yet)
+2.8.0-beta
+- Lara's motorbike (new; the extended Lara's Home): the one on the loading screen stands in front of the house now, and
+  Lara rides it: out of the gate, down the avenue, through the lanes to the church, the coast and up to the mountain.
+  Action gets on beside it, and stops and gets off again. Forward is the gas, back the brake and reverse, left and
+  right steer, jump is the rear brake, for tight turns; on a pad the triggers are gas and brake, and half a trigger is
+  half the gas. Tomb Raider III's riding movements, with steering that follows the speed, sliding along walls instead
+  of stopping dead, and a camera that looks ahead into the bends. Speed, acceleration, steering and the engine's
+  volume: [bike] in trr.ini.
 - Sound of a place (new; Lara's Home, or every level with [sound] reverb=all): the game put the same indoor echo on
   everything. Outdoors is dry now, the house keeps its echo, the church has a church's and the mountain tunnel a
   cave's, and they change as Lara walks through a door. Levels can bring their own sounds: .sound text files and WAVs
@@ -27,13 +34,6 @@ Next version (not released yet)
 - Graphics, grass: no more blades on leaves (the trees of Lara's Home used them all up, so that squares of the lawns
   stayed bare and others flickered), nor on the mansion's lawns, which have grass of their own. With very much grass in
   view it gets thinner far away instead of missing in places.
-- Lara's motorbike (new; the extended Lara's Home): the one on the loading screen stands in front of the house now, and
-  Lara rides it: out of the gate, down the avenue, through the lanes to the church, the coast and up to the mountain.
-  Action gets on beside it, and stops and gets off again. Forward is the gas, back the brake and reverse, left and
-  right steer, jump is the rear brake, for tight turns; on a pad the triggers are gas and brake, and half a trigger is
-  half the gas. Tomb Raider III's riding movements, with steering that follows the speed, sliding along walls instead
-  of stopping dead, and a camera that looks ahead into the bends. Speed, acceleration, steering and the engine's
-  volume: [bike] in trr.ini.
 - In a window, frames reach the screen evenly: much less judder. Full screen waits until a picture is finished, against
   the short pale flashes while running about in Lara's Home.
 - Lara's Home (extended), the coast: Lara's braid no longer stands on end east of the beach.

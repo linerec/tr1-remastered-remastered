@@ -94,7 +94,8 @@ hall, library, museum, church, gym, the Great Wall's passage clearer and darker 
 same to within noise; running out of the church door, no jump. Not seen: the GPU's load, the layered (non-compute)
 volume, a camera outdoors looking far into a building.
 
-**Next (unreleased, 2026-12-13): Lara's Home has sound, people and a bell.** The owner's list: outdoor sound outdoors, a
+**2.8.0-beta** (2026-12-14; from `trr-dev`, with the Lara's Home files `laras_home/` builds): **Lara's Home has sound, people,
+a bell and a motorbike.** The owner's list: outdoor sound outdoors, a
 soft wind that the sea joins, the hole by the front door, a bell that makes Lara look at the church, church music,
 people in the church and walking about, one of them out of an animal-village game. Built by several agents in their own
 worktrees and merged here.
