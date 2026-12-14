@@ -35,7 +35,8 @@ TRR (Tomb Raider Remastered Remastered) - changes
   stayed bare and others flickered), nor on the mansion's lawns, which have grass of their own. With very much grass in
   view it gets thinner far away instead of missing in places.
 - In a window, frames reach the screen evenly: much less judder. Full screen waits until a picture is finished, against
-  the short pale flashes while running about in Lara's Home.
+  the short pale flashes while running about in Lara's Home. On a computer where that costs frames, TRR notices and goes
+  back to the game's own way.
 - Lara's Home (extended), the coast: Lara's braid no longer stands on end east of the beach.
 - Photo mode (F3): the minimap and the "Talk to ..." line stay out of the picture.
 - If you use the extended Lara's Home, copy the folder LarasHome\1 over the game folder again (README, INSTALL step 4).

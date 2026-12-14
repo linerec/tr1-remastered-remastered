@@ -153,6 +153,10 @@ inventory and photo mode while riding, the keyboard. Not seen: a pad in a hand, 
 not cure the window (44, 30, 15 and 2 times). Now a window swaps at once after `glFinish` and waits for the composition (`DwmFlush`): 0 old
 pictures in 12 seconds, against 19 the game's own way in the same run; the owner finds it much better. Full screen does `glFinish` before the
 swap: no flash in 24 seconds, against one in 23 the game's own way (too few to be sure). `[rock] swap_mode` (window) and `swap_full`, 0..5, for comparing; only with a `trr_test.ini`. Nothing changes when V-sync is off.
+The even way is not for every computer: the day after, with a virtual display beside the real one and the card at 660 MHz, the same build made 27
+frames a second in a window and the game's own way 60 (`DwmFlush` alone came back 52 times a second there, every eighth time after two pictures).
+So `swap_pick.h` times the frames, tries the game's own way for a second when they come late, keeps the faster one and looks again after 2, 4, 8 ...
+minutes (trr.log: "frames to the screen"). `[rock] swap_pick=0` in a `trr_test.ini` switches that off, for comparing the modes.
 (10) **Beyond 128 blocks.** `HairControl` (0x568D0) takes the braid's joints out of a matrix in world units << 14, which wraps at 131072 units:
 east of the beach her braid stood on end. `hair_range_patch` (proxy.cpp) puts each joint back next to the one before. Whatever else keeps
 whole-world positions in a matrix has the same limit; everything else seen so far works relative to the item or the view.

@@ -30,6 +30,7 @@
 #include "relief.h"
 #include "rock_tex.h"
 #include "sha256.h"
+#include "swap_pick.h"
 
 #include <algorithm>
 #include <atomic>
@@ -238,6 +239,7 @@ struct Gl {
     void(RK_API* Finish)() = nullptr;
 } g;
 int g_swap_mode = 2, g_swap_full = 1;   // [rock] swap_mode, swap_full: see swap_before
+bool g_swap_pick = true;               // [rock] swap_pick: the game's own way instead where that is faster (swap_pick.h)
 bool g_ssr_ok = false;
 
 // tomb123.exe, Steam build 25209630 (PE time stamp / image size checked before anything is patched).
@@ -11216,7 +11218,12 @@ struct SwapWait {
     HRESULT(WINAPI* flush)() = nullptr;
     bool ready = false, window = false;
     int mode = -1;            // what is being done
+    int wanted = -1;          // what would be done if it is fast enough
     ULONGLONG asked = 0;
+    HMONITOR screen = nullptr;
+    double period = 1000 / 60.0;   // the screen's time per picture, ms
+    LARGE_INTEGER last = {};
+    SwapPick pick;
 } g_sw;
 
 void swap_before(HDC dc) {
@@ -11235,16 +11242,42 @@ void swap_before(HDC dc) {
         s.asked = now;
         RECT c = {};
         const HWND w = WindowFromDC(dc);
-        MONITORINFO mi = {sizeof mi};
-        s.window = w && GetClientRect(w, &c) && GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &mi) &&
+        MONITORINFOEXW mi = {};
+        mi.cbSize = sizeof mi;
+        const HMONITOR screen = MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST);
+        const bool known = GetMonitorInfoW(screen, &mi) != 0;
+        s.window = w && known && GetClientRect(w, &c) &&
                    (c.right < mi.rcMonitor.right - mi.rcMonitor.left || c.bottom < mi.rcMonitor.bottom - mi.rcMonitor.top);
+        if (known && screen != s.screen) {
+            s.screen = screen;
+            DEVMODEW dm = {};
+            dm.dmSize = sizeof dm;
+            const bool hz = EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm) && dm.dmDisplayFrequency > 1;
+            s.period = 1000.0 / (hz ? dm.dmDisplayFrequency : 60);
+            s.pick.reset();
+        }
         if (cfg_testing()) {
             g_swap_mode = cfg_int(L"rock", L"swap_mode", 2);
             g_swap_full = cfg_int(L"rock", L"swap_full", 1);
+            g_swap_pick = cfg_int(L"rock", L"swap_pick", 1) != 0;
         }
     }
     const int game = *reinterpret_cast<const int*>(reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr)) + EXE_SWAP_INTERVAL);
-    const int mode = game > 0 && s.set && s.flush ? (s.window ? g_swap_mode : g_swap_full) : 0;
+    const int wanted = game > 0 && s.set && s.flush ? (s.window ? g_swap_mode : g_swap_full) : 0;
+    if (wanted != s.wanted) {
+        s.wanted = wanted;
+        s.pick.reset();
+    }
+    LARGE_INTEGER t, fq;
+    QueryPerformanceCounter(&t);
+    QueryPerformanceFrequency(&fq);
+    const double ms = s.last.QuadPart ? 1000.0 * (t.QuadPart - s.last.QuadPart) / fq.QuadPart : 0.0;
+    s.last = t;
+    if (wanted && g_swap_pick && s.pick.frame(ms, s.period))
+        log("rock: frames to the screen: %.1f ms a frame the even way, %.1f the game's own, %.1f the screen: %s", s.pick.even_ms,
+            s.pick.own_ms, s.period, s.pick.state == SwapPick::TRY_OWN ? "trying the game's own" : s.pick.state == SwapPick::TRY_EVEN
+            ? "trying the even one again" : s.pick.state == SwapPick::OWN ? "the game's own stays" : "the even one stays");
+    const int mode = wanted && g_swap_pick && !s.pick.even() ? 0 : wanted;
     if (mode != s.mode) {
         log("rock: frames to the screen: mode %d (%s, the game's swap interval %d, the driver's %d)", mode,
             s.window ? "a window" : "full screen", game, s.get ? s.get() : -9);
@@ -11423,6 +11456,7 @@ bool init() {
     g_hud_on = cfg_int(L"rock", L"fps", 0) != 0;
     g_swap_mode = cfg_int(L"rock", L"swap_mode", 2);
     g_swap_full = cfg_int(L"rock", L"swap_full", 1);
+    g_swap_pick = cfg_int(L"rock", L"swap_pick", 1) != 0;
     if (g_quality < 0 || g_quality > Q_TIERS) g_quality = 0;
     if (g_quality) g_tier = g_quality - 1;
     g_sharpen = cfg_f(L"tex_sharpen", 1.0f, 0.0f, 2.0f, 100.0f);

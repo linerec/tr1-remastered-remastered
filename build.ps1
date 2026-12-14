@@ -85,7 +85,8 @@ $tests = @(
     @('menu_test', 'src\menu.cpp src\menu_draw.cpp src\gate.cpp'),
     @('quest_test', 'src\quest_script.cpp src\quest_ui.cpp'),
     @('sound_test', 'src\sound_mix.cpp src\engine_voice.cpp test\sound_runtime.cpp'),
-    @('bike_test', 'src\bike_sim.cpp src\engine_voice.cpp')
+    @('bike_test', 'src\bike_sim.cpp src\engine_voice.cpp'),
+    @('swap_test', '')
 )
 
 Push-Location $root
