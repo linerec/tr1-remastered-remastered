@@ -9,6 +9,7 @@ int cfg_int(const wchar_t*, const wchar_t*, int value) { return value; }
 void cfg_str(const wchar_t*, const wchar_t*, const wchar_t* value, wchar_t* out, int count) { wcscpy_s(out, count, value); }
 const wchar_t* module_dir() { return L"."; }
 bool demo_running() { return false; }
+void bike_level_end() {}
 bool install_entry_hook(uint8_t*, const uint8_t*, size_t, size_t, void*, void**) { return false; }
 }
 

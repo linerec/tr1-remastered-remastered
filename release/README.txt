@@ -97,6 +97,13 @@ side branch of the tunnel goes down to Caves and ends the level. The nets in the
 CLIMBING). Built and tested with the Remastered graphics; it is a work in progress, and ideas for it are welcome
 (see the mod page). It needs TRR for the people, the talks and the climbing.
 
+THE MOTORBIKE (extended Lara's Home)
+It stands in front of the house, to the left as Lara comes out of the front door. Beside it, Action (E) gets on.
+Riding, Action stops and gets off, at any speed (give it gas again and she rides on). Forward: gas. Back: brake, and
+then reverse. Left / Right: steer. Jump: the rear brake, which lets the back slide round for a tight turn. On a pad:
+right trigger gas, left trigger brake, left stick to steer, Action and Jump as on foot. [bike] in trr.ini has the top
+speed, acceleration, steering and engine volume; enabled=0 takes the riding out.
+
 CLIMBING
 On walls a level marks as climbable (so far the nets in the extended Lara's Home's back garden) Lara climbs as in
 Tomb Raider III. Walk or run into one holding action (Modern Controls: grab), or hang from its top edge, or swim

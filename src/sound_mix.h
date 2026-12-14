@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "engine_voice.h"
+
 namespace trmod { namespace sound {
 constexpr size_t kMaxSounds = 64;
 struct Point { float x = 0, y = 0, z = 0; };
@@ -54,6 +56,8 @@ struct State {
     Point eye;
     float forward_x = 0, forward_z = 1, sfx = 1, music = 1, beds = 1;
     std::array<Control, kMaxSounds> controls{};
+    EngineSound engine;   // the motorbike (bike.cpp), at engine_at
+    Point engine_at;
 };
 struct Voice {
     double pos = 0;
@@ -72,5 +76,7 @@ private:
     const Bank* bank_ = nullptr;
     float master_ = 0;
     std::array<Voice, kMaxSounds> voices_{};
+    EngineVoice engine_;
+    float engine_low_[2] = {}, engine_cut_ = 1;
 };
 } }

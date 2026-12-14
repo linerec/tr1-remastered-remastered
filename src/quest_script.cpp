@@ -102,10 +102,11 @@ struct Parser {
     bool lang;
     int line = 0;
     int level = -1;
-    enum Sec { kNone, kQuest, kStrings, kNpc, kZone, kBarrier, kItem, kTalk, kSkip } sec = kNone;
+    enum Sec { kNone, kQuest, kStrings, kLara, kNpc, kZone, kBarrier, kItem, kTalk, kSkip } sec = kNone;
     int idx = -1;                 // the element of the section (base file), or the one a language section replaces
     bool lang_said = false;       // this language section has replaced the talk's lines already
     int lang_note = 0;            // notes replaced so far in this language section
+    std::vector<std::string> lang_moves;   // the gestures of the lines it replaces, which the translation keeps
 
     Parser(Script& s_, const std::string& f, bool l) : s(s_), file(f), lang(l) {}
 
@@ -226,8 +227,11 @@ struct Parser {
         if (verb == "anim" && w.size() == 3) {
             a->kind = Action::kAnim;
             a->arg = lower(w[1]);
-            if (!integer(w[2], &a->count) || a->count < 0 || a->count > 2000) {
-                problem("anim <lara or npc> <animation>: Lara's animation number, or one of the NPC's from its first");
+            if (!integer(w[2], &a->count)) {
+                a->gesture = lower(w[2]);
+            } else if (a->count < 0 || a->count > 2000) {
+                problem("anim <lara or npc> <animation>: a gesture, Lara's animation number, or one of the NPC's from "
+                        "its first");
                 return false;
             }
             return true;
@@ -289,12 +293,26 @@ struct Parser {
         return false;
     }
 
+    // gesture = <name> <animation>
+    void gesture(const std::vector<std::string>& w, std::vector<Gesture>* out) {
+        Gesture g;
+        int n;
+        if (w.size() != 2 || integer(w[0], &n) || !integer(w[1], &g.anim) || g.anim < 0 || g.anim > 2000) {
+            problem("gesture = <name> <animation>");
+            return;
+        }
+        g.name = lower(w[0]);
+        if (gesture_anim(*out, g.name) >= 0) problem("gesture %s again", g.name.c_str());
+        out->push_back(g);
+    }
+
     void section(const std::string& head) {
         const std::vector<std::string> w = words(lower(head));
         sec = kSkip;
         idx = -1;
         lang_said = false;
         lang_note = 0;
+        lang_moves.clear();
         if (w.empty()) {
             problem("an empty [section]");
             return;
@@ -309,6 +327,11 @@ struct Parser {
         if (type == "strings") {
             if (!lang) problem("[strings] belongs in a language file");
             sec = kStrings;
+            return;
+        }
+        if (type == "lara" && id.empty()) {
+            if (lang) problem("[lara] belongs in the main file");
+            else sec = kLara;
             return;
         }
         if (id.empty()) {
@@ -375,7 +398,7 @@ struct Parser {
             s.talks.push_back(t);
             idx = static_cast<int>(s.talks.size()) - 1;
         } else {
-            problem("unknown section [%s] (quest, npc, zone, barrier, item, talk%s)", type.c_str(), lang ? ", strings" : "");
+            problem("unknown section [%s] (quest, lara, npc, zone, barrier, item, talk%s)", type.c_str(), lang ? ", strings" : "");
         }
     }
 
@@ -405,10 +428,16 @@ struct Parser {
                     else s.ui_talk = widen(v);
                 }
                 else if (k == "examine") s.ui_examine = widen(v);
+                else if (k == "ride") s.ui_ride = widen(v);
+                else if (k == "get_off") s.ui_get_off = widen(v);
                 else if (k == "next") s.ui_next = widen(v);
                 else if (k == "close") s.ui_close = widen(v);
                 else if (k == "quest") s.ui_quest = widen(v);
                 else problem("[strings]: unknown key '%s'", k.c_str());
+                return;
+            case kLara:
+                if (k == "gesture") gesture(w, &s.lara_gestures);
+                else problem("[lara]: unknown key '%s'", k.c_str());
                 return;
             case kNpc: {
                 if (idx < 0) return;
@@ -418,6 +447,14 @@ struct Parser {
                 if (k == "voice") {
                     if (w.size() != 1) problem("voice: a sound id");
                     else n.voice = lower(w[0]);
+                    return;
+                }
+                if (k == "gesture") { gesture(w, &n.gestures); return; }
+                if (k == "greet") {
+                    if (w.empty() || w.size() > 2 ||
+                        (w.size() == 2 && (!number(w[1], &n.greet_at) || n.greet_at <= 0 || n.greet_at > 30)))
+                        problem("greet = <gesture> [blocks]");
+                    else n.greet = lower(w[0]);
                     return;
                 }
                 if (k == "route") {
@@ -546,12 +583,20 @@ struct Parser {
                     if (c == std::string::npos) { problem("say = <who>: <text> (who: lara, an NPC, or - )"); return; }
                     Line l;
                     l.speaker = lower(trim(v.substr(0, c)));
+                    const size_t p = l.speaker.find('(');     // <who> (<gesture>): <text>
+                    if (p != std::string::npos) {
+                        if (l.speaker.back() != ')') { problem("say = <who> (<gesture>): <text>"); return; }
+                        l.gesture = trim(l.speaker.substr(p + 1, l.speaker.size() - p - 2));
+                        l.speaker = trim(l.speaker.substr(0, p));
+                    }
                     if (l.speaker == "-") l.speaker.clear();
                     l.text = text_of(trim(v.substr(c + 1)));
                     if (lang && !lang_said) {
+                        for (const Line& o : t.lines) lang_moves.push_back(o.gesture);
                         t.lines.clear();
                         lang_said = true;
                     }
+                    if (lang && l.gesture.empty() && t.lines.size() < lang_moves.size()) l.gesture = lang_moves[t.lines.size()];
                     t.lines.push_back(l);
                     return;
                 }
@@ -710,6 +755,12 @@ int Script::talk_index(const std::string& id) const {
     return -1;
 }
 
+int gesture_anim(const std::vector<Gesture>& list, const std::string& name) {
+    for (const Gesture& g : list)
+        if (g.name == name) return g.anim;
+    return -1;
+}
+
 void parse(const std::string& text, const std::string& file, Script& s, bool lang) {
     Parser p(s, file, lang);
     p.run(text);
@@ -722,11 +773,19 @@ void check(Script& s) {
         snprintf(buf, sizeof buf, fmt, a.c_str(), b.c_str());
         s.problems.push_back(file + ": " + buf);
     };
+    auto moves = [&](const std::string& who, const std::string& gesture) {
+        const int k = s.npc_index(who);
+        return gesture.empty() || (who == "lara" ? gesture_anim(s.lara_gestures, gesture) >= 0
+                                                 : k < 0 || gesture_anim(s.npcs[k].gestures, gesture) >= 0);
+    };
     for (const Talk& t : s.talks) {
         if ((t.on == Trigger::kEnter || t.on == Trigger::kUse) && s.zone_index(t.target) < 0 &&
             !(t.on == Trigger::kEnter && builtin_place(t.target)))
             bad(t.file, "[talk %s]: no [zone %s]", t.id, t.target);
         if (!t.npc.empty() && s.npc_index(t.npc) < 0) bad(t.file, "[talk %s]: no [npc %s]", t.id, t.npc);
+        for (const Line& l : t.lines)
+            if (!moves(l.speaker, l.gesture) || (l.speaker.empty() && !l.gesture.empty()))
+                bad(t.file, "%s%s", "[talk " + t.id + "]: '" + l.speaker + "' has no gesture ", "'" + l.gesture + "'");
         for (const Line& l : t.lines)
             if (!l.speaker.empty() && l.speaker != "lara" && s.npc_index(l.speaker) < 0)
                 bad(t.file, "[talk %s]: '%s' speaks but is not an NPC (lara, an NPC id, or -)", t.id, l.speaker);
@@ -735,6 +794,8 @@ void check(Script& s) {
                              a.kind == Action::kAnim || (a.kind == Action::kWait && !a.arg.empty());
             if (who && a.arg != "lara" && s.npc_index(a.arg) < 0)
                 bad(t.file, "[talk %s]: '%s' is neither lara nor an [npc]", t.id, a.arg);
+            if (a.kind == Action::kAnim && !moves(a.arg, a.gesture))
+                bad(t.file, "%s%s", "[talk " + t.id + "]: '" + a.arg + "' has no gesture ", "'" + a.gesture + "'");
             if ((a.kind == Action::kOpen || a.kind == Action::kClose) && s.item_index(a.arg) < 0)
                 bad(t.file, "[talk %s]: no [item %s] to open or close", t.id, a.arg);
             if (a.kind == Action::kPlay && s.talk_index(a.arg) < 0) bad(t.file, "[talk %s]: play: no [talk %s]", t.id, a.arg);
@@ -746,6 +807,8 @@ void check(Script& s) {
     }
     for (const Npc& n : s.npcs) {
         if (n.object < 0) bad(n.file, "[npc %s]: no object%s", n.id, "");
+        if (!n.greet.empty() && gesture_anim(n.gestures, n.greet) < 0) bad(n.file, "[npc %s]: greet: no gesture '%s'", n.id, n.greet);
+        if (!n.greet.empty() && n.greet_at > n.look) bad(n.file, "[npc %s]: greet farther away than it looks at her%s", n.id, "");
         if (!n.route.empty()) {
             if (n.route.size() < 2) bad(n.file, "[npc %s]: route needs at least two way points%s", n.id, "");
             if (n.anim_walk < 0) bad(n.file, "[npc %s]: route needs a walk animation%s", n.id, "");

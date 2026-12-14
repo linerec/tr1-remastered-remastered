@@ -53,7 +53,7 @@ if ($LarasHome) {
     $hb = Join-Path $LarasHome 'build'
     $dst = "$top\LarasHome\1"
     foreach ($d in 'DATA', 'SFX', 'TEX', 'ITEM', 'trr_quests', 'trr_sounds') { New-Item -ItemType Directory -Force "$dst\$d" | Out-Null }
-    foreach ($f in 'GYM.PHD', 'GYM.TRG', 'GYM.TEX', 'GYM.PDP', 'GYM.MAP', 'GYM.CLB') {
+    foreach ($f in 'GYM.PHD', 'GYM.TRG', 'GYM.TEX', 'GYM.PDP', 'GYM.MAP', 'GYM.CLB', 'GYM.BIK') {
         if (-not (Test-Path "$hb\$f")) { throw "Lara's Home: $hb\$f is missing" }
         Copy-Item "$hb\$f" "$dst\DATA\$f"
     }

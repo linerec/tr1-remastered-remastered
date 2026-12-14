@@ -261,7 +261,11 @@ void transform(int& x, int& y, int& z, int& tx, int& ty, int& tz) {
     const double gx = tx, gy = ty, gz = tz;   // engine camera target (her upper body)
 
     // Normal modern camera: pulled in, look-at shifted to the right (with center_unarmed only while armed).
-    const double nx = gx + (cx - gx) * g_dist, ny = gy + (cy - gy) * g_dist - g_height, nz = gz + (cz - gz) * g_dist;
+    // On the motorbike it stays back where bike.cpp wants it: the bike has to be in the picture, and the road.
+    static double ride = 0.0;
+    ride = clampd(ride + (bike_riding() ? g_dt : -g_dt) / 900.0, 0.0, 1.0);
+    const double near_by = g_dist + (1.0 - g_dist) * ride * ride * (3.0 - 2.0 * ride);
+    const double nx = gx + (cx - gx) * near_by, ny = gy + (cy - gy) * near_by - g_height, nz = gz + (cz - gz) * near_by;
     double lx = gx, ly = gy, lz = gz;
     const double arm = shoulder_blend();
     {

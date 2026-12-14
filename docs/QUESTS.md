@@ -60,6 +60,9 @@ route = 12.0 52.0 4 90 ; wait 4 seconds, facing 90 degrees
 route_mode = back     ; loop (default), or back: there and back
 voice = babble        ; a trr_sounds sound id, played for each of this NPC's lines
 shoulder = right       ; the camera's side over its shoulder (left / right)
+gesture = wave 38      ; a gesture by name: an animation that plays once, counted from the object's first (any number)
+gesture = chat 39
+greet = wave 3.5       ; it makes this gesture when Lara comes closer than 3.5 blocks (default 3; again once she has been well away)
 ```
 
 The NPC turns back to the way it was placed once Lara walks away.
@@ -83,6 +86,13 @@ are handled by the sound system, not by the quest checker. Lara's lines and narr
 Several NPCs can share one object: give each a `near`, and each takes the nearest item that no other NPC has taken
 (NPCs with `near` choose first). The engine turns an enemy's item a little at random when the level starts; `angle`
 turns it back.
+
+## [lara]
+
+```
+[lara]
+gesture = shrug 162    ; her gestures: a name and one of her own animations (they must be in the level's model)
+```
 
 ## [zone id]
 
@@ -138,6 +148,11 @@ say = lara: It's only a walk, Winston.
 say = -: The wind picks up.    ; "-": no name (a narrator, a sign, a thought)
 do = note Change into your expedition gear
 ```
+
+**Gestures.** `say = winston (wave): Good morning.` makes the speaker play that gesture as the line starts. The names
+are the speaker's own: `gesture` lines in its `[npc]` section, or in `[lara]` for her. The gesture ends by itself and
+the talk does not wait for it; the next line's gesture takes over from it. A translation need not repeat them: its
+lines take the gestures of the main file's lines in order.
 
 **Which talk plays.** When something happens (Lara enters a zone, presses Action by an NPC, and so on), TRR plays
 the **first talk in file order** for that trigger whose conditions hold and that is not a `once` talk already played.
@@ -210,6 +225,7 @@ puzzle1..puzzle4 leadbar key1..key4 pickup1 pickup2 scion`.
 | `give medipack 2` | Puts items in Lara's inventory (count 1-99) |
 | `walk winston 150.4 64.3 90` | The NPC walks there in a straight line (blocks), then faces 90 degrees (optional) |
 | `turn winston 180` | The NPC turns to face that way |
+| `anim winston wave` | The NPC plays a gesture (or an animation number, from its object's first); `anim lara shrug` for Lara |
 | `note Find your pistols` | A short quest note at the top of the screen |
 | `play other_talk` | Another talk follows at once |
 | `sound bell` | Starts the named one-shot from `trr_sounds/*.sound` |
@@ -267,7 +283,9 @@ talk = {name}에게 말 걸기        ; the overlay's own words, all optional: "
 examine = 살펴보기               ; "Examine" (a `use` talk without a prompt),
 next = 다음                     ; "Next" and "Close" at the end of a line,
 close = 닫기
-quest = 퀘 스 트                 ; and "Q U E S T" over a note
+quest = 퀘 스 트                 ; "Q U E S T" over a note,
+ride = 타기                      ; and the motorbike's "Ride" and
+get_off = 내리기                 ; "Get off"
 
 [npc winston]
 name = 윈스턴

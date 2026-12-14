@@ -52,10 +52,19 @@ bool g_test_ini_on = false;
 // facing so its pre() can redirect the air direction facing set up for the tick. wheel comes before the movement mods:
 // while it is open its pre() holds the camera angles still and takes fire / action out of the input. quest is second
 // so its post() runs nearly last: its barriers and NPCs correct where she ended up after everyone else moved her.
-Mod* const k_mods[] = {&autopilot_mod, &sound_mod, &quest_mod, &kofont_mod, &giveall_mod, &wheel_mod, &map_mod, &minimap_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod, &noslide_mod, &grab_mod, &facing_mod,
+Mod* const k_mods[] = {&bike_mod, &autopilot_mod, &sound_mod, &quest_mod, &kofont_mod, &giveall_mod, &wheel_mod, &map_mod, &minimap_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod, &noslide_mod, &grab_mod, &facing_mod,
                        &dash_mod, &weapon_mod, &jump_mod, &infjump_mod, &camera_mod, &aim_mod, &fireproof_mod,
                        &flare_mod, &aimfire_mod, &fair_mod, &hitfx_mod, &headshot_mod, &rock_mod, &climb_mod};
 constexpr int k_mod_count = sizeof(k_mods) / sizeof(k_mods[0]);
+
+// What changes how she moves on foot has nothing to do while she is on the motorbike.
+bool on_foot_only(const Mod* m) {
+    static const Mod* const k_foot[] = {&fly_mod, &dash_mod, &weapon_mod, &jump_mod, &facing_mod, &grab_mod, &featherfall_mod,
+                                        &noslide_mod, &aimfire_mod, &wheel_mod};
+    for (const Mod* k : k_foot)
+        if (k == m) return true;
+    return false;
+}
 
 using LaraControlFn = void(__fastcall*)(uintptr_t);
 LaraControlFn g_orig_lara_control = nullptr;
@@ -98,13 +107,16 @@ void __fastcall lara_control_hook(uintptr_t arg) {
         g_raw_axes[0] = g_snap_axes[0];
         g_raw_axes[1] = g_snap_axes[1];
     }
-    for (int i = 0; i < k_mod_count; ++i)
-        if (k_mods[i]->available && k_mods[i]->pre) k_mods[i]->pre();
+    bool riding = false;         // decided by the bike's own pre(), the first; the same for every pre and post
+    for (int i = 0; i < k_mod_count; ++i) {
+        if (k_mods[i]->available && k_mods[i]->pre && !(riding && on_foot_only(k_mods[i]))) k_mods[i]->pre();
+        if (i == 0) riding = bike_riding();
+    }
     g_hook_arg = arg;
     g_snap_valid = snapshot_input();
     g_orig_lara_control(arg);
     for (int i = k_mod_count - 1; i >= 0; --i)
-        if (k_mods[i]->available && k_mods[i]->post) k_mods[i]->post();
+        if (k_mods[i]->available && k_mods[i]->post && !(riding && on_foot_only(k_mods[i]))) k_mods[i]->post();
     g_snap_valid = false;
 }
 
@@ -193,6 +205,58 @@ void room_bounds_guard() {
         g_orig_set_room_bounds = reinterpret_cast<SetRoomBoundsFn>(orig);
         log("room bounds: SetRoomBounds +0x%X guarded (portal cycles end, matrix stack capped)", tr1::RVA_SET_ROOM_BOUNDS);
     }
+}
+
+// Lara's braid beyond 128 blocks (see game_tr1.h RVA_HAIR_STORE_X): no original level is that large, Lara's Home with
+// its coast is. The low 18 bits of a wrapped coordinate are right, and a segment is never far from the one before it,
+// so: value = previous + sign_extend_18(value - previous). Within 128 blocks this changes nothing.
+void hair_range_patch() {
+    struct Site { uint32_t rva; uint8_t old_[7]; uint8_t len; uint8_t code[32]; };
+    static const Site k_sites[] = {
+        {tr1::RVA_HAIR_STORE_X, {0x41, 0xC1, 0xF8, 0x0E, 0x45, 0x89, 0x06}, 29,
+         {0x41, 0xC1, 0xF8, 0x0E,                            // sar r8d, 14
+          0x45, 0x2B, 0x86, 0x6C, 0xFF, 0xFF, 0xFF,          // sub r8d, [r14 - 0x94]
+          0x41, 0xC1, 0xE0, 0x0E, 0x41, 0xC1, 0xF8, 0x0E,    // shl r8d, 14; sar r8d, 14
+          0x45, 0x03, 0x86, 0x6C, 0xFF, 0xFF, 0xFF,          // add r8d, [r14 - 0x94]
+          0x45, 0x89, 0x06}},                                // mov [r14], r8d
+        {tr1::RVA_HAIR_STORE_Z, {0xC1, 0xF9, 0x0E, 0x41, 0x89, 0x4E, 0x08}, 27,
+         {0xC1, 0xF9, 0x0E,                                  // sar ecx, 14
+          0x41, 0x2B, 0x8E, 0x74, 0xFF, 0xFF, 0xFF,          // sub ecx, [r14 - 0x8C]
+          0xC1, 0xE1, 0x0E, 0xC1, 0xF9, 0x0E,                // shl ecx, 14; sar ecx, 14
+          0x41, 0x03, 0x8E, 0x74, 0xFF, 0xFF, 0xFF,          // add ecx, [r14 - 0x8C]
+          0x41, 0x89, 0x4E, 0x08}},                          // mov [r14 + 8], ecx
+    };
+    for (const Site& s : k_sites)
+        if (memcmp(g_base + s.rva, s.old_, sizeof(s.old_)) != 0) {
+            log("braid: bytes at +0x%X differ; left as it is", s.rva);
+            return;
+        }
+    uint8_t* const blk = static_cast<uint8_t*>(alloc_near(g_base + tr1::RVA_HAIR_STORE_X, 128));
+    if (!blk) { log("braid: no executable memory near the game's code"); return; }
+    uint8_t* const lo = g_base + tr1::RVA_HAIR_STORE_X;
+    const SIZE_T n = tr1::RVA_HAIR_STORE_Z + 7 - tr1::RVA_HAIR_STORE_X;
+    DWORD old;
+    if (!VirtualProtect(lo, n, PAGE_EXECUTE_READWRITE, &old)) {
+        log("braid: VirtualProtect failed (%lu)", GetLastError());
+        return;
+    }
+    uint8_t* out = blk;
+    for (const Site& s : k_sites) {
+        uint8_t* const at = g_base + s.rva;
+        memcpy(out, s.code, s.len);
+        out[s.len] = 0xE9;                                   // and back behind the two instructions
+        const int32_t back = static_cast<int32_t>((at + 7) - (out + s.len + 5));
+        memcpy(out + s.len + 1, &back, 4);
+        const int32_t there = static_cast<int32_t>(out - (at + 5));
+        at[0] = 0xE9;
+        memcpy(at + 1, &there, 4);
+        at[5] = at[6] = 0x90;
+        out += 64;
+    }
+    VirtualProtect(lo, n, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), lo, n);
+    FlushInstructionCache(GetCurrentProcess(), blk, 128);
+    log("braid: Lara's hair works beyond 128 blocks");
 }
 
 // Redirect the `call expected` at `site` to `hook`. Refuses to patch if the bytes
@@ -294,6 +358,7 @@ bool init(HINSTANCE self) {
     g_base = reinterpret_cast<uint8_t*>(orig);
     home_exit_patch();
     room_bounds_guard();
+    hair_range_patch();
 
     for (int i = 0; i < k_mod_count; ++i) {
         k_mods[i]->available = k_mods[i]->init ? k_mods[i]->init() : true;
@@ -413,6 +478,7 @@ void log(const char* fmt, ...) {
 
 // A test run can override values without touching trr.ini: a trr_test.ini beside it (same sections and keys) wins
 // over it. (Only read; a panel that saves still writes what it shows into trr.ini.)
+bool cfg_testing() { return g_test_ini_on; }
 int cfg_int(const wchar_t* section, const wchar_t* key, int def) {
     if (g_test_ini_on) {
         const int v = static_cast<int>(GetPrivateProfileIntW(section, key, INT_MIN, g_test_ini));

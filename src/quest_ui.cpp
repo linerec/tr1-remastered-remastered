@@ -442,7 +442,8 @@ void tick() {
         g_game = game_window();
         g_game_ms = now;
     }
-    const bool can = g_game && game_focused() && game_in_level() && !menu_is_open() && !map_is_open() && !wheel_is_open();
+    const bool can = g_game && game_focused() && game_in_level() && !capture_mode() && !menu_is_open() && !map_is_open() &&
+                     !wheel_is_open();
     RECT cr{};
     POINT o{0, 0};
     if (can && GetClientRect(g_game, &cr) && ClientToScreen(g_game, &o) && cr.right > 0 && cr.bottom > 0) {

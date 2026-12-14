@@ -64,7 +64,6 @@ struct Pose {
     bool ok;
     int x, y, z, yaw, room;
     double cam;      // the camera's heading (radians, 0 = north / +z, clockwise): up on the minimap
-    bool capture;    // the game's Capture Mode (photo mode) is on: no minimap in the pictures
 };
 Pose g_pose = {};
 volatile LONG g_seen_ver = 0;     // bumps when sectors were newly marked
@@ -176,8 +175,6 @@ void publish_pose(const uint8_t* lara) {
     const int32_t* tgt = reinterpret_cast<const int32_t*>(g_base + tr1::RVA_CAMERA_TARGET_X);
     const double dx = static_cast<double>(tgt[0]) - cam[0], dz = static_cast<double>(tgt[2]) - cam[2];
     p.cam = (dx != 0.0 || dz != 0.0) ? std::atan2(dx, dz) : p.yaw * (2.0 * 3.14159265358979323846 / 65536.0);
-    const uint8_t* ifc = *reinterpret_cast<uint8_t* const*>(g_base + tr1::RVA_IFACE_PTR);
-    p.capture = ifc && *reinterpret_cast<const int32_t*>(ifc + tr1::IFACE_CAPTURE) != 0;
     AcquireSRWLockExclusive(&g_lock);
     g_pose = p;
     ReleaseSRWLockExclusive(&g_lock);
@@ -795,7 +792,7 @@ void tick_mini(ULONGLONG now) {
     const Pose pose = read_pose();
     POINT o;
     int w, h;
-    const bool want = minimap_mod.on && map_mod.on && g_have_level && pose.ok && !pose.capture && !g_open &&
+    const bool want = minimap_mod.on && map_mod.on && g_have_level && pose.ok && !capture_mode() && !g_open &&
                       game_focused() && !menu_is_open() && !wheel_is_open() && game_in_level() && !quest_scene_on();
     if (!want || !game_client(&o, &w, &h)) {
         hide(L);

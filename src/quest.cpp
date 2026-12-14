@@ -95,6 +95,8 @@ struct NpcRun {
     int route_anim = 0;           // 0 idle, 1 start, 2 loop, 3 stop
     bool route_moving = false;
     int route_held = 0;           // ticks another NPC has stood in the way
+    int gesture = -1;             // the animation of the gesture it makes now (counted from base)
+    bool greeted = false;         // Lara has had its `greet` since she came
 };
 std::vector<NpcRun> g_npc;                 // parallel to g_script.npcs
 std::map<int, int> g_item_base;            // item -> its object's first animation, as found at the first bind
@@ -128,6 +130,7 @@ struct Scene {
     int chain = 0;                // talks started by `play` from this one (a loop guard)
     int voice = -1;               // NPC whose voice waits for the line's typewriter start
     std::string voice_on;         // the voice sound started last: it stops with its line
+    std::string gesture;          // Lara's gesture of this line, until she stands and makes it
 } g_scene;
 
 // The dialogue camera (game thread: LookAt runs in the control and draw phases).
@@ -437,6 +440,56 @@ void npcs_bind(int level) {
     }
 }
 
+// A gesture by its name. A walker comes to a stand first (a talk, a greeting); a scripted walk is not interrupted.
+bool npc_gesture(size_t k, const std::string& name) {
+    NpcRun& r = g_npc[k];
+    const int a = gesture_anim(g_script.npcs[k].gestures, name);
+    if (a < 0 || r.item < 0 || r.base < 0 || r.walking) return false;
+    r.gesture = a;
+    r.route_moving = false;
+    r.route_anim = 0;
+    npc_set_anim(item_at(r.item), r.base + a);
+    log("quest: NPC %s: %s (animation %d)", g_script.npcs[k].id.c_str(), name.c_str(), r.base + a);
+    return true;
+}
+
+// One tick of it; false when it is over (or something else took over), and the NPC stands idle again.
+bool npc_gesture_tick(NpcRun& r, const Npc& d, uint8_t* it) {
+    if (r.walking || !npc_anim_is(r, it, r.gesture)) {
+        r.gesture = -1;
+        return false;
+    }
+    int16_t& frame = at<int16_t>(it, tr1::ITEM_FRAME);
+    if (frame < at<int16_t>(anim_at(r.base + r.gesture), tr1::ANIM_FRAME_END)) {
+        ++frame;
+        return true;
+    }
+    r.gesture = -1;
+    if (d.anim_idle >= 0) npc_set_anim(it, r.base + d.anim_idle);
+    return true;
+}
+
+// `greet`: once Lara is near and it stands and looks at her; again when she has been away.
+void npc_greet(size_t k, uint8_t* lara, bool in_scene) {
+    NpcRun& r = g_npc[k];
+    const Npc& d = g_script.npcs[k];
+    if (d.greet.empty()) return;
+    uint8_t* it = item_at(r.item);
+    const double dx = double(at<int32_t>(lara, tr1::ITEM_POS_X)) - at<int32_t>(it, tr1::ITEM_POS_X);
+    const double dz = double(at<int32_t>(lara, tr1::ITEM_POS_Z)) - at<int32_t>(it, tr1::ITEM_POS_Z);
+    const double dist = std::hypot(dx, dz) / kBlock;
+    if (in_scene) r.greeted = true;   // they have met
+    if (r.greeted) {
+        if (dist > d.greet_at + 4) r.greeted = false;
+        return;
+    }
+    if (dist > d.greet_at || g_scene.on || g_run.on || r.walking || r.turning || r.route_moving || r.route_anim != 0 ||
+        std::abs(at<int32_t>(lara, tr1::ITEM_POS_Y) - at<int32_t>(it, tr1::ITEM_POS_Y)) >= 900)
+        return;
+    const int off = static_cast<int16_t>(yaw_to(dx, dz) - at<int16_t>(it, tr1::ITEM_ROT_Y));
+    if (std::abs(off) < 0x1800) r.greeted = npc_gesture(k, d.greet);
+}
+
 // Moves an NPC to (x, z) along the floor; false when the floor there is a wall or a step.
 bool npc_move(uint8_t* it, int idx, int x, int z) {
     int16_t room = at<int16_t>(it, tr1::ITEM_ROOM);
@@ -568,6 +621,12 @@ void npcs_tick(uint8_t* lara) {
         int16_t& yaw = at<int16_t>(it, tr1::ITEM_ROT_Y);
         const int x = at<int32_t>(it, tr1::ITEM_POS_X), z = at<int32_t>(it, tr1::ITEM_POS_Z);
         const bool in_scene = g_scene.on && g_scene.npc == static_cast<int>(k);
+        npc_greet(k, lara, in_scene);
+        if (r.gesture >= 0 && npc_gesture_tick(r, d, it)) {
+            if (in_scene || (d.look > 0 && std::hypot(double(lx) - x, double(lz) - z) < d.look * kBlock))
+                yaw = turn_toward(yaw, yaw_to(lx - x, lz - z), in_scene ? 0x280 : 0x120);
+            continue;
+        }
         if (d.route.size() >= 2 && d.anim_walk >= 0 && !r.walking && !r.turning) {
             patrol_tick(k, lara, in_scene);
             continue;
@@ -806,6 +865,27 @@ bool lara_still(uint8_t* lara) {
            at<int16_t>(lara, tr1::ITEM_GOAL) == tr1::AS_STOP;
 }
 
+// A gesture of hers by its name, while she stands. Its animation must be one she stands in (the same state), so her
+// controls go on working: a [lara] number that fits another level does nothing here.
+bool lara_gesture(const std::string& name) {
+    uint8_t* lara = tr1::lara_item();
+    const int a = gesture_anim(g_script.lara_gestures, name);
+    if (a < 0 || !lara || !lara_still(lara)) return false;
+    if (at<int16_t>(anim_at(a), tr1::ANIM_STATE) != tr1::AS_STOP) {
+        log("quest: Lara: %s: animation %d is not a standing one", name.c_str(), a);
+        return true;
+    }
+    npc_set_anim(lara, a);
+    log("quest: Lara: %s (animation %d)", name.c_str(), a);
+    return true;
+}
+
+bool lara_gesturing(uint8_t* lara) {
+    for (const Gesture& g : g_script.lara_gestures)
+        if (at<int16_t>(lara, tr1::ITEM_ANIM) == g.anim) return true;
+    return false;
+}
+
 // Puts an item at (x, z) blocks on the floor there (from its room, through portals). False: no floor there.
 bool place_item(uint8_t* it, double bx, double bz) {
     int16_t room = at<int16_t>(it, tr1::ITEM_ROOM);
@@ -869,6 +949,8 @@ void show_line() {
     g_ui.box = true;
     g_ui.more = g_scene.line + 1 < static_cast<int>(t.lines.size());
     g_cam_shot = line_shot(t, g_scene.line);
+    g_scene.gesture = l.speaker == "lara" ? l.gesture : "";
+    if (g_scene.voice >= 0 && !l.gesture.empty()) npc_gesture(g_scene.voice, l.gesture);
     ui_dirty();
 }
 
@@ -1012,7 +1094,10 @@ bool run_action(const Action& a, const char* talk) {
             return false;
         }
         case Action::kAnim:
-            if (is_lara && lara) {
+            if (!a.gesture.empty()) {
+                if (is_lara ? !lara_gesture(a.gesture) : k < 0 || !npc_gesture(k, a.gesture))
+                    log("quest: [talk %s] anim %s %s: not now", talk, a.arg.c_str(), a.gesture.c_str());
+            } else if (is_lara && lara) {
                 lara_go_cancel();
                 uint8_t* A = anim_at(a.count);
                 at<int16_t>(lara, tr1::ITEM_ANIM) = static_cast<int16_t>(a.count);
@@ -1090,8 +1175,8 @@ void runner_step() {
         bool done = false;
         switch (g_run.wait) {
             case 1: done = now >= g_run.until; break;
-            case 2: done = !lara || lara_still(lara); break;
-            case 3: done = !g_npc[g_run.npc].walking && !g_npc[g_run.npc].turning; break;
+            case 2: done = !lara || (lara_still(lara) && !lara_gesturing(lara)); break;
+            case 3: done = !g_npc[g_run.npc].walking && !g_npc[g_run.npc].turning && g_npc[g_run.npc].gesture < 0; break;
         }
         if (!done && g_run.wait != 1 && now - g_run.since > 20000) {
             log("quest: [talk %s] gave up waiting (20 s)", t.id.c_str());
@@ -1155,6 +1240,7 @@ void scene_tick(uint8_t* lara) {
         yaw = turn_toward(yaw, yaw_to(at<int32_t>(it, tr1::ITEM_POS_X) - at<int32_t>(lara, tr1::ITEM_POS_X),
                                       at<int32_t>(it, tr1::ITEM_POS_Z) - at<int32_t>(lara, tr1::ITEM_POS_Z)), 0x2C0);
     }
+    if (!g_scene.gesture.empty() && lara_gesture(g_scene.gesture)) g_scene.gesture.clear();   // once she stands
     if (skip) {
         end_talk(true);
         return;
@@ -1202,6 +1288,13 @@ bool action_edge() {
     const bool edge = (now & ~g_prev_act) != 0;
     g_prev_act = now;
     return edge;
+}
+
+// The motorbike (bike.cpp): what the action key would do with it, or that done.
+void bike_tick(uint8_t* lara, bool act, std::wstring* prompt) {
+    const int offer = bike_riding() || lara_free(lara) ? bike_offer() : 0;
+    if (offer && act) bike_act();
+    else if (offer == 1 || offer == 2) *prompt = offer == 1 ? g_script.ui_ride : g_script.ui_get_off;
 }
 
 void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
@@ -1281,6 +1374,7 @@ void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
             return;
         }
     }
+    if (prompt.empty()) bike_tick(lara, act, &prompt);
     ui_prompt(prompt);
 }
 
@@ -1411,12 +1505,18 @@ void tick() {
     }
     lara_hd_tick(level, carried);
     if (!g_script.items.empty()) pickups_tick(level);
-    if (g_script.npcs.empty() && g_script.talks.empty() && g_script.barriers.empty()) return;
+    if (g_script.npcs.empty() && g_script.talks.empty() && g_script.barriers.empty()) {
+        std::wstring prompt;
+        bike_tick(lara, action_edge(), &prompt);
+        ui_prompt(prompt);
+        ui_flush();
+        return;
+    }
     const GameWorld w;
     npcs_bind(level);
     barriers_tick(lara, level, w);
     npcs_tick(lara);
-    npcs_push(lara);
+    if (!bike_riding()) npcs_push(lara);   // (the bike asks for itself: quest_npc_push)
     // every tick, so a press that ended a talk does not start the next; and a moment's grace after a talk, so a
     // press too many (players tap through dialogue) does not open the NPC's next talk at once
     const bool act = action_edge() && GetTickCount64() - g_talk_end_ms >= kAfterTalkMs;
@@ -1576,6 +1676,21 @@ void quest_set_flag(const char* name, bool on) {
 bool quest_npc_item(int item) {
     for (const NpcRun& r : g_npc)
         if (r.item == item) return true;
+    return false;
+}
+
+bool quest_npc_push(double x, double y, double z, double radius, double* dx, double* dz) {
+    for (size_t k = 0; k < g_npc.size() && k < g_script.npcs.size(); ++k) {
+        if (g_npc[k].item < 0 || g_script.npcs[k].solid <= 0) continue;
+        const uint8_t* it = item_at(g_npc[k].item);
+        const double ex = x - *reinterpret_cast<const int32_t*>(it + tr1::ITEM_POS_X);
+        const double ez = z - *reinterpret_cast<const int32_t*>(it + tr1::ITEM_POS_Z);
+        const double d = std::hypot(ex, ez), R = g_script.npcs[k].solid * kBlock * 0.6 + radius;
+        if (d >= R || d < 1 || std::fabs(y - *reinterpret_cast<const int32_t*>(it + tr1::ITEM_POS_Y)) > 900) continue;
+        *dx = ex / d * (R - d);
+        *dz = ez / d * (R - d);
+        return true;
+    }
     return false;
 }
 

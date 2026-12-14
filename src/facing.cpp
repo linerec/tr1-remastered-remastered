@@ -222,6 +222,7 @@ int clamp_angle(int v, int lim) { return v > lim ? lim : (v < -lim ? -lim : v); 
 // Drawing wrapper (see the top of the file). Runs on the game thread right after the tick's LaraControl.
 void __fastcall draw_lara_hook(uint8_t* item) {
     int off = 0;
+    if (bike_riding()) g_hips_valid = false;      // her hips belong to the saddle
     if (g_split && facing_mod.on && g_hips_valid && item && item == g_hips_item && item == tr1::lara_item()) {
         if (GetCurrentThreadId() == g_control_thread) {
             off = clamp_angle(static_cast<int16_t>(g_hips - *reinterpret_cast<int16_t*>(item + tr1::ITEM_ROT_Y)), g_split_max);

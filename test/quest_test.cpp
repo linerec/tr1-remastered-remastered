@@ -32,6 +32,7 @@ void log(const char* fmt, ...) {
 }
 bool game_focused() { return true; }
 bool game_in_level() { return true; }
+bool capture_mode() { return false; }
 bool menu_is_open() { return false; }
 bool map_is_open() { return false; }
 bool wheel_is_open() { return false; }
@@ -215,6 +216,38 @@ static void test_language() {
     CHECK(is(0, false, L"en") && is(1, false, L"de") && is(4, false, L"es") && is(19, false, L"cn"));
     CHECK(is(18, false, L"ja") && is(18, true, L"ko") && is(0, true, L"en") && is(17, true, L"da"));
     CHECK(is(-1, true, L"en") && is(20, true, L"en"));
+}
+
+static void test_gestures() {
+    printf("gestures\n");
+    const char* base =
+        "[quest]\nlevel = 0\n[lara]\ngesture = Shrug 162   ; hers\n"
+        "[npc villager]\nobject = 7\nlook = 4\ngesture = wave 38\ngesture = cheer 40\ngreet = wave 3\n"
+        "[talk a]\non = talk villager\nsay = villager (wave): Hello (again): you!\nsay = lara ( Shrug ): Hm.\nsay = villager: So.\n"
+        "do = anim villager cheer\ndo = anim lara 131\n";
+    Script s;
+    parse(base, "g.quest", s, false);
+    check(s);
+    for (const std::string& p : s.problems) printf("    problem: %s\n", p.c_str());
+    CHECK(s.problems.empty() && gesture_anim(s.lara_gestures, "shrug") == 162 && gesture_anim(s.lara_gestures, "wave") == -1);
+    const Npc& n = s.npcs[0];
+    CHECK(n.greet == "wave" && n.greet_at == 3 && gesture_anim(n.gestures, "cheer") == 40);
+    const Talk& t = s.talks[0];
+    CHECK(t.lines[0].speaker == "villager" && t.lines[0].gesture == "wave" && t.lines[0].text == L"Hello (again): you!");
+    CHECK(t.lines[1].speaker == "lara" && t.lines[1].gesture == "shrug" && t.lines[2].gesture.empty());
+    CHECK(t.actions[0].gesture == "cheer" && t.actions[1].gesture.empty() && t.actions[1].count == 131);
+    // a translation changes the text; the gestures stay, unless it names its own
+    parse("[talk a]\nsay = villager: Hola\nsay = lara: Ya.\nsay = villager (cheer): Pues.\n", "g.es.quest", s, true);
+    CHECK(s.problems.empty() && t.lines.size() == 3 && t.lines[0].gesture == "wave" && t.lines[0].text == L"Hola" &&
+          t.lines[1].gesture == "shrug" && t.lines[2].gesture == "cheer");
+    // names that are not there, and lines that cannot be read
+    Script b;
+    parse("[lara]\ngesture = wave\ngesture = 3 4\n[npc v]\nobject = 7\nlook = 2\ngreet = bow 3\ngesture = bow x\n"
+          "[talk a]\non = talk v\nsay = v (nod): Hi.\nsay = - (nod): Hi.\nsay = v (nod: Hi.\ndo = anim v nod\n", "b.quest", b, false);
+    CHECK(b.problems.size() == 4);
+    check(b);
+    for (const std::string& p : b.problems) printf("    (expected) %s\n", p.c_str());
+    CHECK(b.problems.size() == 9);   // and the two lines, the action, the greeting's gesture and its distance
 }
 
 static void test_sequence() {
@@ -562,6 +595,7 @@ int main(int argc, char** argv) {
     test_pick();
     test_problems();
     test_language();
+    test_gestures();
     test_sequence();
     test_fade();
     test_view();

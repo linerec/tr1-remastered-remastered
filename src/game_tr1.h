@@ -184,6 +184,12 @@ constexpr uint32_t RVA_PHD_MXPTR     = 0x110928;
 constexpr uint32_t RVA_MATRIX_STACK = 0x2CB0C0, MATRIX_STRIDE = 0x30;
 constexpr int MATRIX_STACK_SLOTS = 40;
 constexpr uint32_t RVA_SET_ROOM_BOUNDS = 0xE0A0;
+// HairControl 0x568D0 (D, 2026-12-14): seven 0x94 byte segments, position first. Every segment after the first gets
+// its position out of a matrix at (world << 14) >> 14 in 32 bits, so x or z from 128 blocks (131072) on comes back
+// 262144 too low: the braid then points straight up or sideways. The two stores, r14 = the segment, the one before it
+// at r14 - 0x94:  +0x57548 sar r8d,14 / mov [r14],r8d  and  +0x5755C sar ecx,14 / mov [r14+8],ecx.
+constexpr uint32_t RVA_HAIR_STORE_X = 0x57548;
+constexpr uint32_t RVA_HAIR_STORE_Z = 0x5755C;
 constexpr uint32_t ROOM_BOUND_ACTIVE = 0x4D;   // uint8
 constexpr uint32_t ROOM_BOUND_LEFT = 0x50, ROOM_BOUND_RIGHT = 0x52, ROOM_BOUND_TOP = 0x54, ROOM_BOUND_BOTTOM = 0x56;  // int16
 // The pistols' (magnums', uzis') animate routine fires the right gun, then the left: FireWeapon returns to 0x27F2B

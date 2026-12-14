@@ -123,6 +123,40 @@ Lara's Home stays at 60 frames a second, the blades that now grow on its lawns c
 (`IFACE_LANGUAGE`) picks `home.<code>.quest`, also when the language is changed while a level runs (between two talks). The
 Japanese slot counts as Korean when `ko_glyphs.bin` has rewritten its glyph table (`kofont_applied()`). The prompt and the
 buttons of the box are texts too: `[strings]` in the language file. Seen in game with the Korean overlay (2026-12-13).
+(6) **Gestures** (`laras_home/motion.py`, `laras_home/motions/`): clips made with NVIDIA Kimodo become animations after an
+object's own ones (GYM: object 7 gets 38..41, Lara 162..165). The quest files name them (`gesture = wave 38`) and lines use them
+(`say = villager (wave): ...`), also `greet` and `do = anim`. `motions/NOTICE.md` says how the clips were made and under which
+licences; `motions/generate.py` needs Kimodo, the build does not. Limits: a TR1 body has 15 stiff pieces, so no fingers, shoulders
+or faces; only arms move unless the clip says `legs`.
+(7) **Grass** (`rock.cpp`): the list of blades was too short for Lara's Home. `texture_green()` let blades grow on leaf cards (the
+trees' alone are four times the area of the lawns), and which blades got in changed from frame to frame: bare squares, flicker. Cards (a
+texture with holes) grow none now, nor the maze's hedge, whose leaves are modelled, nor the rooms where the level has tufts of its own
+(texture 1142 in the `.TRG`: `trg_textures()` finds them, `uGrassOwn` holds their boxes). If the list still fills up, the reset
+shader thins the far grass (`rk_thin`) instead of dropping blades at random.
+(8) **The motorbike** (`src/bike.cpp`, `bike_sim.cpp`, `engine_voice.cpp`; `laras_home/motorbike.py`, `laras_home/bike/`). TR1 has no
+vehicles, so all of it is here; only a level with a `<LEVEL>.BIK` has one. *Data:* object 182 (TR1's unused BOAT slot) with an HD model of our
+own (`bike/model.py` builds `MOTORBIKE.TRM`), and TR3's quad bike rider's 29 animations, read from the player's own `3/DATA/HOUSE` files
+and re-fitted to the bike (`bike/ride.py`), after Lara's own (states 71..94; the climb has 59..64). The level is at 370 of the game's 383
+pictures. *Riding:* LaraAboveWater (0x21250, her whole tick on land) is not called while she rides; `bike_tick` runs instead, as TR3 does it.
+The mods that act on her on foot skip their `pre()` / `post()` then (`on_foot_only` in proxy.cpp). `bike_sim.cpp` has the ground, walls, speed and
+leaning without any game access (`test/bike_test.cpp`: hedges, narrow gates, a person in the way, hill starts, kerbs); `bike_world.h` is what it asks
+of a level. `engine_voice.cpp` makes the engine's sound itself, sample by sample, into our mixer. *Quests:* getting on and off uses the quest
+prompt (`[strings]` `ride`, `get_off`), barriers and NPCs are solid to the bike (the mountain track stays closed until Winston lets her by), and a talk by
+zone waits until she is off. *Test drives:* with a `1/trr_test.ini`, `[bike] test = warp:63:40.5:90 on20 to:75.5:40.5 gl45 h20 b60 off` rides by
+itself (the steps are explained at `struct Step`); the line is read again while the game runs, so a new line is a new drive. Delete the
+file afterwards. Seen in game (2026-12-14): the whole way from the house to the mountain gate, both sides on and off, hedges, the beach slope, the
+inventory and photo mode while riding, the keyboard. Not seen: a pad in a hand, Classic graphics beyond a look, other people's frame rates.
+(9) **Frames to the screen** (`swap_before` in rock.cpp). Measured by recording every composed frame (2026-12-13, the owner's PC): the game makes
+60 even frames a second, but in a window Windows showed the picture from two frames ago in between, up to 40 times in 12 seconds of running
+(judder), and in full screen a single unfinished picture now and then (no colour grading, sometimes no sky: a pale flash). `glFinish` alone did
+not cure the window (44, 30, 15 and 2 times). Now a window swaps at once after `glFinish` and waits for the composition (`DwmFlush`): 0 old
+pictures in 12 seconds, against 19 the game's own way in the same run; the owner finds it much better. Full screen does `glFinish` before the
+swap: no flash in 24 seconds, against one in 23 the game's own way (too few to be sure). `[rock] swap_mode` (window) and `swap_full`, 0..5, for comparing; only with a `trr_test.ini`. Nothing changes when V-sync is off.
+(10) **Beyond 128 blocks.** `HairControl` (0x568D0) takes the braid's joints out of a matrix in world units << 14, which wraps at 131072 units:
+east of the beach her braid stood on end. `hair_range_patch` (proxy.cpp) puts each joint back next to the one before. Whatever else keeps
+whole-world positions in a matrix has the same limit; everything else seen so far works relative to the item or the view.
+(11) `capture_mode()` (wheel.cpp): overlays ask for the game's photo mode themselves. The minimap took it from what Lara's tick publishes, and that tick
+stands still in photo mode.
 
 ## 2. Branches and rules
 

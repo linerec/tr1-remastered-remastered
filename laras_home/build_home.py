@@ -24,6 +24,8 @@ from trg import read_trg, write_trg  # noqa: E402
 import country  # noqa: E402
 import extras  # noqa: E402
 import npcanim  # noqa: E402
+import motion  # noqa: E402
+import motorbike  # noqa: E402
 import people  # noqa: E402
 import interior  # noqa: E402
 import museum  # noqa: E402
@@ -581,6 +583,7 @@ def main():
     E = extras.Extras(HERE, A, fd_append, say)
     E.import_objects()
     npcanim.add_seated(E)
+    motion.add(E)
     tex_lay.extend([0xFFFF] * E.new_objtex)
     # ---------------- TR3 climbing: Lara's climb anims into the PDP; the climbable nets -> GYM.CLB (climb.py)
     clb_base = climb.add_climb_anims(E.P, GAME, say)
@@ -592,6 +595,7 @@ def main():
     extras.place_townsfolk(E, TW, town, say)
     extras.place_foreman(E, WP, worksite, say)
     people.place(E, IB)
+    motorbike.add(E, OUT, say)
     # The tutorial's last line (CD track 50, on the pool's rim) arms the engine's countdown to the level's end
     # (tomb1_orig 0xB0BC: 4 s after its one-shot flag, LevelComplete). The home's way out is the mountain passage.
     say('tutorial end (track 50) dropped from', drop_cd_track(A, 50), 'triggers')
@@ -714,6 +718,7 @@ def main():
             moved.append((tid, nid))
         open(os.path.join(OUT, 'ITEM', name + '.TRM'), 'wb').write(b)
         say(f'HD model {name}.TRM from game {game}: textures {moved}')
+    motorbike.write_trm(OUT, add_tex, say)
     coastland.LAYERS = CL
     assert len(new_ids) + 4 <= MAX_LAYERS, (len(new_ids), MAX_LAYERS)
     # GYM vertices that use engine-appended layers (past the list) move up with the list

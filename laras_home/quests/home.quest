@@ -11,6 +11,13 @@
 level = 0
 title = The Mountain Track
 
+; Her gestures (motion.py), after her own 162 animations.
+[lara]
+gesture = shrug 162
+gesture = think 163
+gesture = facepalm 164
+gesture = wave 165
+
 [npc winston]
 object = 184            ; TEMP5: TR2's Winston (trr_home imports him there)
 name = Winston
@@ -1206,6 +1213,12 @@ route_mode = back
 route = 24 44.6 4 90
 route = 24 49 6 270
 voice = babble
+; gestures from motion.py, after the seated ones (npcanim.py)
+gesture = wave 38
+gesture = chat 39
+gesture = cheer 40
+gesture = present 41
+greet = wave 3.5
 
 [npc market_walker]
 object = 148
@@ -1304,58 +1317,58 @@ do = look 113 82.5 -17000 3.5
 on = talk villager
 once = yes
 camera = auto
-say = villager: Hello, hello! A new face! You must be the one who's just moved in, bimble!
+say = villager (wave): Hello, hello! A new face! You must be the one who's just moved in, bimble!
 say = lara: I was born here. In the big house past the gate.
-say = villager: Oh, everybody starts small. You'll have it paid off in no time, bimble!
+say = villager (chat): Oh, everybody starts small. You'll have it paid off in no time, bimble!
 say = lara: Paid off?
-say = villager: The loan! Four hundred thousand acorns. Most of us pay in fish. Sea bass fetch the best price, bimble!
-say = lara: I don't owe anybody acorns.
-say = villager: Not yet! Then there's beetles. And weeds: pull ten a day and the town goes up a star, bimble!
-say = lara: And what do the stars do?
-say = villager: Nothing! But you feel ever so proud, bimble!
+say = villager (chat): The loan! Four hundred thousand acorns. Most of us pay in fish. Sea bass fetch the best price, bimble!
+say = lara (shrug): I don't owe anybody acorns.
+say = villager (present): Not yet! Then there's beetles. And weeds: pull ten a day and the town goes up a star, bimble!
+say = lara (think): And what do the stars do?
+say = villager (cheer): Nothing! But you feel ever so proud, bimble!
 say = lara: I think you've got the wrong game. In mine, the wildlife bites first.
-say = villager: Then you'll want a bigger net! I'll lend you mine, bimble!
+say = villager (present): Then you'll want a bigger net! I'll lend you mine, bimble!
 
 [talk villager_2]
 on = talk villager
 when = seen villager_1
 once = yes
 camera = auto
-say = villager: Good news, bimble! The first payment on your house is due today!
+say = villager (cheer): Good news, bimble! The first payment on your house is due today!
 say = lara: There's no loan. My family has lived in that house for generations.
-say = villager: Generations! Then it's ever so overdue. I'll need a bigger sack, bimble!
+say = villager (chat): Generations! Then it's ever so overdue. I'll need a bigger sack, bimble!
 say = lara: Take it up with my butler. Winston. He deals with the post.
-say = villager: Oh, I've been! He gave me a cup of tea and closed the door ever so gently, bimble!
-say = lara: That's Winston for "no".
-say = villager: Is it? I left the bill under the door. And a turnip, so he won't feel left out, bimble!
+say = villager (chat): Oh, I've been! He gave me a cup of tea and closed the door ever so gently, bimble!
+say = lara (shrug): That's Winston for "no".
+say = villager (present): Is it? I left the bill under the door. And a turnip, so he won't feel left out, bimble!
 
 [talk villager_3]
 on = talk villager
 when = seen villager_2
 once = yes
 camera = auto
-say = villager: Look what I dug up on the hill, bimble! A fossil! I'm having it assessed!
+say = villager (present): Look what I dug up on the hill, bimble! A fossil! I'm having it assessed!
 say = lara: That's a brick. From my wall.
-say = villager: An ancient wall brick! Ever so rare! Well, I've found forty-one, bimble.
+say = villager (cheer): An ancient wall brick! Ever so rare! Well, I've found forty-one, bimble.
 say = lara: Forty-one.
-say = villager: All in the same spot! It's ever so good for fossils up there, bimble!
-say = lara: So that's why it leans.
+say = villager (chat): All in the same spot! It's ever so good for fossils up there, bimble!
+say = lara (facepalm): So that's why it leans.
 
 [talk villager_4]
 on = talk villager
 when = seen villager_3, has pistols
 once = yes
 camera = auto
-say = villager: I've been thinking about your interior, bimble! Those pistols of yours would look lovely on a wall.
+say = villager (chat): I've been thinking about your interior, bimble! Those pistols of yours would look lovely on a wall.
 say = lara: They're not decorative.
-say = villager: Everything's decorative if you hang it the right way! Facing the door, bimble!
+say = villager (present): Everything's decorative if you hang it the right way! Facing the door, bimble!
 say = lara: That's how I usually have them.
-say = villager: See? You've an eye for it! And a matching pair is three extra points, bimble!
-say = lara: ...They do match.
+say = villager (cheer): See? You've an eye for it! And a matching pair is three extra points, bimble!
+say = lara (think): ...They do match.
 
 [talk villager_5]
 on = talk villager
 when = seen villager_3
 camera = auto
-say = villager: Turnips are up to ninety acorns! I'd sell the house and buy, bimble!
-say = lara: Bimble.
+say = villager (cheer): Turnips are up to ninety acorns! I'd sell the house and buy, bimble!
+say = lara (shrug): Bimble.

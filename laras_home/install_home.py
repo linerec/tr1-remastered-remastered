@@ -24,7 +24,7 @@ QUESTS = os.path.join(GAME, '1', 'trr_quests')
 SOUNDS_SRC = [os.path.join(HERE, 'sounds'), os.path.join(BUILD, 'SOUND')]   # home.sound, and the WAVs homesound.py makes
 SOUNDS = os.path.join(GAME, '1', 'trr_sounds')
 FILES = ['GYM.PHD', 'GYM.TRG', 'GYM.TEX', 'GYM.PDP', 'GYM.MAP', 'MAIN.SFX']
-DATA_ADDED = ['GYM.CLB']                               # new files in 1\\DATA (no original): the climbable walls
+DATA_ADDED = ['GYM.CLB', 'GYM.BIK']                    # new files in 1\\DATA (no original): climbable walls, motorbike
 
 
 def gpath(f):

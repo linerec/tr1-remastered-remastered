@@ -17,6 +17,7 @@ extern uint8_t* g_base;
 void log(const char* fmt, ...);
 
 // --- configuration (trr.ini next to the proxy DLL, read once at startup; a 1.x trmod.ini is read if there is no trr.ini) ---
+bool cfg_testing();   // a trr_test.ini is there
 int  cfg_int(const wchar_t* section, const wchar_t* key, int def);
 UINT cfg_vk(const wchar_t* section, const wchar_t* key, const wchar_t* def_name);
 void cfg_str(const wchar_t* section, const wchar_t* key, const wchar_t* def, wchar_t* out, int out_len);
@@ -70,6 +71,13 @@ extern Mod rock_mod;        // rock.cpp: room surfaces as rough, cracked rock (t
 extern Mod quest_mod;       // quest.cpp: NPCs, dialogue and quests from trr_quests\*.quest ([quests]; not in the menu)
 extern Mod sound_mod;       // sound.cpp: acoustic spaces and sounds from trr_sounds\*.sound
 extern Mod climb_mod;       // climb.cpp: TR3 climbing on the walls a level marks climbable (<LEVEL>.CLB; not in the menu)
+extern Mod bike_mod;        // bike.cpp: the motorbike of a level that has one (<LEVEL>.BIK; not in the menu)
+// bike.cpp, game thread: she is on the motorbike (or getting on or off); what the action key would do with it now
+// (0 nothing, 1 get on, 2 get off); do it; the level is over.
+bool bike_riding();
+int bike_offer();
+void bike_act();
+void bike_level_end();
 // quest.cpp: the dialogue camera. Called by the LookAt hook (camera.cpp) with the view about to be set; true when it
 // changed it (a talk is playing or its camera is easing back). Game thread.
 bool quest_camera(int* x, int* y, int* z, int* tx, int* ty, int* tz);
@@ -80,6 +88,8 @@ bool quest_flag(const char* name);
 void quest_set_flag(const char* name, bool on);
 // quest.cpp: item `item` is an NPC of the quests (the map must not mark it, whatever object slot it uses). Game thread.
 bool quest_npc_item(int item);
+// quest.cpp: (x, y, z) is within `radius` of a person one cannot walk through; the way out of there. Game thread.
+bool quest_npc_push(double x, double y, double z, double radius, double* dx, double* dz);
 // camera.cpp: puts the LookAt hook in place once (the Modern Camera and the dialogue camera share it). True when it is.
 bool camera_hook_install();
 // A quest look turns only the view; Lara's movement input stays live. Game thread.
@@ -141,6 +151,7 @@ bool wheel_is_open();
 // (from either's init); a level is being played (any thread); the title demo is playing (game thread).
 bool pause_hooks_install();
 bool game_in_level();
+bool capture_mode();      // the game's photo mode is on (wheel.cpp); asked live: Lara's own tick, and what it publishes, stops then
 bool demo_running();
 extern Mod map_mod;         // map.cpp: press a key for a map of where she has been ([map])
 extern Mod minimap_mod;     // map.cpp: the same map, small and round, in a corner while playing ([minimap])

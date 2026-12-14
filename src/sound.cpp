@@ -397,6 +397,8 @@ int level_hook(int demo) {
     g_level = -1; g_timer = -1; g_lara_outside = false;
     g_session = demo == 0; g_in_level.store(g_session);
     const int result = g_level_orig(demo);
+    bike_level_end();
+    g_state.engine = EngineSound();
     g_session = false; g_in_level.store(false); g_lara_outside = false;
     g_state.active = false; publish(); restore_reverb();
     log("sound: level ended; beds stopped, reverb type 3 restored");
@@ -449,6 +451,7 @@ bool play(const char* id) {
     log("sound: quest:0: cannot play '%s' in level %d (missing sound or WAV)", id, g_level);
     return false;
 }
+void engine(const EngineSound& e, float x, float y, float z) { g_state.engine = e; g_state.engine_at = {x, y, z}; }
 void stop(const char* id) {
     if (!id || !g_bank) return;
     for (size_t i = 0; i < g_bank->entries.size(); ++i) if (!g_bank->entries[i].bed && _stricmp(g_bank->entries[i].id.c_str(), id) == 0) {

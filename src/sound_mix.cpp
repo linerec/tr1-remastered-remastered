@@ -286,7 +286,19 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
         right[i] = e.positioned && !e.bed ? std::sqrt((1 + p) * 0.5f) : 1;
         if (fresh) { v.gain = gains[i]; v.left = left[i]; v.right = right[i]; v.filter = filters[i]; }
     }
+    // The motorbike's engine: where the listener hears it, then in pieces into the mix below.
+    EngineSound engine = state.engine;
+    const float ex = state.engine_at.x - state.eye.x, ey = state.engine_at.y - state.eye.y, ez = state.engine_at.z - state.eye.z;
+    engine.gain *= state.sfx * distance_gain(std::sqrt(ex * ex + ey * ey + ez * ez), 4, 60) * (state.water ? 0.45f : 1);
+    engine.pan = pan(state.eye, state.engine_at, state.forward_x, state.forward_z) * 0.6f;
+    engine.on = engine.on && running;
+    constexpr size_t kPiece = 256;
+    float piece[2][kPiece];
     for (size_t frame = 0; frame < frames; ++frame) {
+        if (frame % kPiece == 0) {
+            memset(piece, 0, sizeof(piece));
+            engine_.render(piece[0], piece[1], (std::min)(kPiece, frames - frame), engine);
+        }
         master_ = approach(master_, audible ? 1.0f : 0.0f, 1.0f / 4410);
         float sum[2] = {};
         for (size_t i = 0; i < count; ++i) {
@@ -321,6 +333,11 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
                 if (e.bed) v.pos = (seam >= 1 ? seam : 0) + (v.pos - n);
                 else { v.playing = false; v.envelope = 0; }
             }
+        }
+        engine_cut_ = approach(engine_cut_, state.water ? 0.045f : 1.0f, 1.0f / 2205);
+        for (int ch = 0; ch < 2; ++ch) {
+            engine_low_[ch] += engine_cut_ * (piece[ch][frame % kPiece] - engine_low_[ch]);
+            sum[ch] += engine_low_[ch] * master_;
         }
         for (int ch = 0; ch < 2; ++ch) stereo[frame * 2 + ch] = static_cast<int16_t>(clamp(static_cast<float>(stereo[frame * 2 + ch]) + sum[ch], -32768.0f, 32767.0f));
     }

@@ -33,7 +33,8 @@ python -I install_home.py restore    # puts the game's own Lara's Home back
   `museum.py`, `closet.py`, `interior.py` (generic rooms), `coast.py` / `coastland.py` / `seasky.py` / `coastsnd.py`
   (the coast, its sky and sound), `mountain.py`, `greatwall.py` (the wall on the mountain), `wallport.py` (TR2's
   Great Wall opening rooms past the mountain tunnel), `worksite.py` (the building site and its foreman at the east
-  tower's door, where the port ends), `climb.py` (TR3 climbing data), `extras.py` (imported models).
+  tower's door, where the port ends), `climb.py` (TR3 climbing data), `extras.py` (imported models),
+  `motorbike.py` and `bike\` (Lara's motorbike: the model, built by `bike\model.py`, and TR3's rider animations fitted to it).
 - `trlev.py` / `trg.py` read and write the level files; most other scripts are inspection tools used while building.
 - `gt\` holds the in-game test scripts (PowerShell): `gt\rock\RestartHome.ps1`, `Teleport.ps1`, `Tour2.ps1` and so
   on drive the running game for screenshots (`gt\rock\shots\`, ignored).

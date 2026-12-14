@@ -3,6 +3,8 @@
 // Content: trr_sounds\*.sound next to the proxy DLL, and the WAV files they name.
 #pragma once
 
+#include "engine_voice.h"
+
 namespace trmod {
 namespace sound {
 
@@ -15,6 +17,9 @@ bool play(const char* id);
 
 // Game thread. Fades a one-shot out (a tenth of a second).
 void stop(const char* id);
+
+// Game thread, every tick while it runs. The motorbike's engine as it is now, at (x, y, z) in blocks.
+void engine(const EngineSound& e, float x, float y, float z);
 
 }  // namespace sound
 }  // namespace trmod

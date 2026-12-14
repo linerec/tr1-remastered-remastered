@@ -39,6 +39,7 @@ void cfg_str(const wchar_t* sec, const wchar_t* key, const wchar_t* def, wchar_t
 static bool g_aiming = true;
 bool aim_mode_now() { return g_aiming; }
 bool quest_camera(int*, int*, int*, int*, int*, int*) { return false; }
+bool bike_riding() { return false; }
 static bool g_camera_held = false, g_mouse_held = false;
 void input_camera_hold(bool on) { g_camera_held = on; }
 void wheel_camera_mouse(bool on) { g_mouse_held = on; }

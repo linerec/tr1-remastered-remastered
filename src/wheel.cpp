@@ -1356,6 +1356,11 @@ bool pause_hooks_install() {
 // A level is being played: the control phase ran in a level within the last 300 ms (it still runs, without ticks,
 // while the wheel or the map holds the game). Any thread.
 bool game_in_level() { return GetTickCount64() - g_level_ms < 300; }
+bool capture_mode() {
+    if (!g_base) return false;
+    const uint8_t* ifc = *reinterpret_cast<uint8_t* const*>(g_base + tr1::RVA_IFACE_PTR);
+    return ifc && *reinterpret_cast<const volatile int32_t*>(ifc + tr1::IFACE_CAPTURE) != 0;
+}
 // The control phase is playing the title demo. Game thread.
 bool demo_running() { return g_demo; }
 

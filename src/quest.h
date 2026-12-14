@@ -41,11 +41,20 @@ struct Action {
     bool has_deg = false;
     int count = 1;          // give, take: how many; anim: the animation; wait, fade: milliseconds; outfit: which
     bool in = false;        // fade: in (from black) rather than out
+    std::string gesture;    // anim: a [gesture] by name instead of a number
+};
+
+// A movement with a name: an animation of the NPC's object (counted from its first), or one of Lara's. It plays once
+// and goes back to standing.
+struct Gesture {
+    std::string name;
+    int anim = -1;
 };
 
 struct Line {
     std::string speaker;    // "lara", an NPC id, or "" (no name: a narrator, a hint)
     std::wstring text;
+    std::string gesture;    // what the speaker does with it: `say = villager (wave): Hello!`
 };
 
 enum class Trigger { kEnter, kTalk, kUse, kAuto };
@@ -93,6 +102,9 @@ struct Npc {
     std::string voice;               // sound id, played when one of its lines appears
     std::vector<Waypoint> route;
     bool route_back = false;         // there and back, otherwise a loop
+    std::vector<Gesture> gestures;
+    std::string greet;               // the gesture it meets Lara with, once each time she comes
+    double greet_at = 3.0;           // closer than this (blocks)
 };
 
 struct Zone {
@@ -128,10 +140,11 @@ struct Script {
     std::vector<Barrier> barriers;
     std::vector<Item> items;
     std::vector<Talk> talks;
+    std::vector<Gesture> lara_gestures;   // [lara]
     std::wstring font;                    // a language file's text font ("" = Segoe UI)
     std::wstring lara_name = L"Lara";
     // The overlay's own words ([strings] of a language file). talk: {name} is the NPC.
-    std::wstring ui_talk = L"Talk to {name}", ui_examine = L"Examine", ui_next = L"Next", ui_close = L"Close",
+    std::wstring ui_talk = L"Talk to {name}", ui_examine = L"Examine", ui_ride = L"Ride", ui_get_off = L"Get off", ui_next = L"Next", ui_close = L"Close",
                  ui_quest = L"Q U E S T";
     std::vector<std::string> problems;    // "file:line: message" (logged)
     int files = 0;
@@ -153,6 +166,8 @@ void load_dir(const wchar_t* dir, const wchar_t* lang, Script& s);
 const wchar_t* language_of(int game_language, bool korean_in_japanese);
 // The prompt for talking to this NPC, in the script's language.
 std::wstring talk_prompt(const Script& s, const std::wstring& name);
+// The animation of a gesture, -1 when there is none of that name.
+int gesture_anim(const std::vector<Gesture>& list, const std::string& name);
 // The newest write time of the .quest files in dir (0: none): reload when it changes.
 uint64_t dir_stamp(const wchar_t* dir);
 

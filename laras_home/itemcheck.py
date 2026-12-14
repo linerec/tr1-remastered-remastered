@@ -8,6 +8,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import motion
 from npcanim import frame_at, posed, SKELETONS, SEAT_BASES, SEAT_HEIGHTS
 from objimport import AnimSet, read_pdp
 from people import SEATED, VICAR, WALKERS, WALK_ANIMS, check_routes
@@ -69,6 +70,48 @@ def binding(L, npc):
                 i=choices[0]
             used.add(i)
     print('quest: all',len(npc),'NPCs bind to distinct level items')
+
+
+def gestures(L, sets, text):
+    """motion.py's animations carry the numbers the quest file calls them by, begin and end in the idle they leave, and
+    keep both soles on the floor (a jump: never under it)"""
+    named = {}
+    for line in text.splitlines():
+        w = line.split(';')[0].split()
+        if w and w[0].startswith('['):
+            who = w[-1].strip('[]')
+        elif w and w[0] == 'gesture':
+            named.setdefault(who, {})[w[2]] = int(w[3])
+    lara = {n: motion.LARA_NATIVE + k for k, n in enumerate(motion.LARA[1])}
+    assert named.pop('lara') == lara, ('[lara] gestures', lara)
+    objects = {who: int(text.split(f'[npc {who}]')[1].split('object =')[1].split()[0]) for who in named}
+    checked = 0
+    for label, S in sets:
+        wanted = [(0, motion.LARA[0], lara)] if label == 'PDP' else []
+        for who, names in named.items():
+            idle, order = motion.PEOPLE[objects[who]]
+            m = next(m for m in S.movs if m[0] == objects[who])
+            base = S.anim_count(m) - len(order)
+            assert names == {n: base + k for k, n in enumerate(order)}, (who, names, base)
+            wanted.append((objects[who], idle, names))
+        for oid, idle, names in wanted:
+            m = next(m for m in S.movs if m[0] == oid)
+            feet = [k for k, j in motion.pieces(S, m).items() if j.endswith('Foot')]
+            stand = frame_at(S, m, idle)
+            floor = motion.sole(L, S, m, *stand, feet)
+            for name, rel in names.items():
+                a = S.anims[m[5] + rel]
+                keys = (a[7] - a[6]) // a[1]
+                assert a[3] == S.anims[m[5] + idle][3] and a[8] == m[5] + idle and a[9] == S.anims[a[8]][6], (name, a)
+                for k in range(keys + 1):
+                    off, ang = frame_at(S, m, rel, k)
+                    if k in (0, keys):
+                        assert np.abs(off - stand[0]).max() < 1.1 and np.abs(ang - stand[1]).max() < .5, (oid, name, k)
+                    low = motion.sole(L, S, m, off, ang, feet)
+                    assert low < floor + 3, ('under the floor', oid, name, k, low - floor)
+                    assert low > floor - 3 or motion.load(name)['legs'], ('off the floor', oid, name, k)
+                    checked += 1
+    print('gestures:', checked, 'keys stand on the floor and join their idles; numbers as in the quest file')
 
 
 def sitting(L, sets):
@@ -190,6 +233,7 @@ def main():
     assert npc['villager']['look']==['4'] and npc['villager']['voice']==['babble']
     sitting(L,[('PHD',classic),('PDP',hd)])
     standing(L,[('PHD',classic),('PDP',hd)])
+    gestures(L,[('PHD',classic),('PDP',hd)],(HERE/'quests'/'home.quest').read_text(encoding='utf-8-sig'))
     walking(classic); walking(hd)
     check_routes(L)
     ids,layers=read_tex(str(HERE/'build'/'GYM.TEX'))

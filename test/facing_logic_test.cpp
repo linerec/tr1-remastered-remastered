@@ -30,6 +30,8 @@ void lara_extra_steps(int n) { g_extra += n; }
 Mod camera_mod = {"camera", "camera", nullptr, nullptr, nullptr, nullptr, false, false};
 static int g_test_view_off = 0;   // what the Modern Camera's shoulder shift turned the view by
 int aim_view_offset() { return g_test_view_off; }
+bool g_test_riding = false;
+bool bike_riding() { return g_test_riding; }
 // The DrawLara hook: keep the hook so the test can call it, and hand back a fake "original" that records what it saw.
 static void(__fastcall* g_draw_hook)(uint8_t*) = nullptr;
 static bool g_hook_ok = true;
@@ -376,6 +378,12 @@ int main() {
     off = draw();
     check(off == -0x2000, "a few ticks later the hips point exactly along the run (45 degrees left)");
     check(g_seen_torso == wrap(0x0100 + 0x2000), "and the torso is twisted 45 degrees back to straight ahead");
+    g_test_riding = true;                            // on the motorbike this mod's ticks are left out; drawing is not
+    check(draw() == 0, "on the motorbike: drawn as the saddle has her, not turned by the last run");
+    g_test_riding = false;
+    check(draw() == 0, "off it again: straight until a tick says where the hips go");
+    for (int i = 0; i < 5; ++i) { drive(tr1::ST_RUN, 0x5, 256, 256, kRef); facing_mod.post(); }
+    check(draw() == -0x2000, "and running on, the hips swing to the run as before");
     set_info16(tr1::INFO_GUN_STATUS, 4);             // pistols ready: their arms are built from the item matrix
     set_info16(tr1::INFO_GUN_TYPE, 1);
     off = draw();

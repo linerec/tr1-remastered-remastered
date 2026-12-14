@@ -235,7 +235,9 @@ struct Gl {
     void(RK_API* GameDepthMask)(GLboolean) = nullptr;
     void(RK_API* GameViewport)(GLint, GLint, GLsizei, GLsizei) = nullptr;
     BOOL(WINAPI* SwapBuffers)(HDC) = nullptr;
+    void(RK_API* Finish)() = nullptr;
 } g;
+int g_swap_mode = 2, g_swap_full = 1;   // [rock] swap_mode, swap_full: see swap_before
 bool g_ssr_ok = false;
 
 // tomb123.exe, Steam build 25209630 (PE time stamp / image size checked before anything is patched).
@@ -256,6 +258,7 @@ constexpr uint32_t EXE_IAT_BLENDFUNC = 0x66478;
 constexpr uint32_t EXE_IAT_DEPTHMASK = 0x66490;
 constexpr uint32_t EXE_IAT_VIEWPORT = 0x664B0;
 constexpr uint32_t EXE_IAT_SWAPBUFFERS = 0x66008;
+constexpr uint32_t EXE_SWAP_INTERVAL = 0xF0B70;   // int32: the wglSwapIntervalEXT value the game set last (0xF7FE)
 
 // ------------------------------------------------------------------------------------------------ settings
 // The look: the same ten values as the browser sample's sliders (and its trr.ini block).
@@ -2580,6 +2583,31 @@ vec4 rk_tex(sampler3D s, vec3 c) { return texture(s, c); }
 // the tessellation, so the same spot always has the same blade. Floors grow upright grass, walls broader leaves that
 // grow out and hang down; each takes its colour from the texture where it grows (the pixel shader samples there) and
 // sways a little in the wind.
+// The zero-GS way (blades gathered into a list, then drawn): how many fit, a frame and a draw. A lawn can ask for far more
+// than any list holds, and which of them got in would then differ from frame to frame: the grass flickered and whole tiles
+// went bare. So the blades get sparser with the distance (full up to RK_GRASS_FULL, then as the square of the distance, as
+// many on every bit of the screen) and a little wider; a blade at the edge of being kept is short, so none pops up. If the
+// list still fills, the reset before the next frame thins them all (rk_thin, kGrassResetCs).
+constexpr int kBladesFrame = 131072, kBladesDraw = 32768;
+const char* const kBladeLimits = "const uint RK_BLADES_FRAME = 131072u, RK_BLADES_DRAW = 32768u;\n";
+const std::string kBladeThin = std::string(kBladeLimits) + R"GLSL(
+#if RK_Q >= 2
+const float RK_GRASS_FULL = 1500.0, RK_GRASS_FAR = 7000.0;
+#else
+const float RK_GRASS_FULL = 900.0, RK_GRASS_FAR = 3800.0;
+#endif
+float rk_blade_thin(float d, float thin) {
+    return min(thin * RK_GRASS_FULL * RK_GRASS_FULL / max(d * d, 1.0), 1.0) * (1.0 - smoothstep(0.6 * RK_GRASS_FAR, RK_GRASS_FAR, d));
+}
+)GLSL";
+// Is the triangle on a lawn that has tufts of its own?
+const char* const kOwnGrass =
+    "uniform vec4 uGrassOwn[16];\n"
+    "bool rk_own_grass(vec3 p) {\n"
+    "    for (int i = 0; i < 16 && uGrassOwn[i].w > 0.5; i += 2)\n"
+    "        if (all(greaterThan(p, uGrassOwn[i].xyz)) && all(lessThan(p, uGrassOwn[i + 1].xyz))) return true;\n"
+    "    return false;\n}\n";
+
 const char* const kGsBladeTail = R"GLSL(
     vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
     vWorldPos = P;
@@ -2838,8 +2866,8 @@ struct Prog {
     std::vector<int> map;      // game program location -> q location (-1: none)
     std::vector<Uni> unis;
     // uRock, uRock2, uRock3, uShape, uLayerCls, uCls, uLatO, uRockLat, uGrass, uGrassCls, uSnow, uSnowO, uSnowLat,
-    // uSnowDef, uSnow2, uSnow3, uSnow4, uRock4, uLayerGrass, uSnowCol, uSandCol, uRelief, uLayerRelief, sRelief
-    GLint rock[24] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    // uSnowDef, uSnow2, uSnow3, uSnow4, uRock4, uLayerGrass, uSnowCol, uSandCol, uRelief, uLayerRelief, sRelief, uGrassOwn
+    GLint rock[25] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     // uFogA, B, C, O, N, Vol, Noise, uShot, E, S, F, uWater, uWaterO, uWaterMap, uRipple, uFlesh, uFleshLat, uIce2, uIceC,
     // uBreath, uBreathD, uWaveTex, uWaveO, uSceneCol, uSceneDep, uScene, uScene2, uFrox, uFroxO, uFroxD, uFogAir, uRkFar
     GLint fog[32] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
@@ -3047,6 +3075,7 @@ bool gl_ready() {
     g.ReadBuffer = reinterpret_cast<decltype(g.ReadBuffer)>(GetProcAddress(ogl, "glReadBuffer"));
     g.DrawBuffer = reinterpret_cast<decltype(g.DrawBuffer)>(GetProcAddress(ogl, "glDrawBuffer"));
     g.GetError = reinterpret_cast<decltype(g.GetError)>(GetProcAddress(ogl, "glGetError"));
+    g.Finish = reinterpret_cast<decltype(g.Finish)>(GetProcAddress(ogl, "glFinish"));
     g_ssr_ok = load(g.GenFramebuffers, "glGenFramebuffers") & load(g.BindFramebuffer, "glBindFramebuffer") &
                load(g.FramebufferTexture2D, "glFramebufferTexture2D") & load(g.BlitFramebuffer, "glBlitFramebuffer") &
                load(g.CheckFramebufferStatus, "glCheckFramebufferStatus") &
@@ -4114,6 +4143,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
         for (const auto& o : outs)
             tc_gather += "in " + o.type + " vs_" + o.name + "[];\nout " + o.type + " tc_" + o.name + "[];\n";
         tc_gather += clip_helpers;
+        tc_gather += kOwnGrass;
         tc_gather +=
             "vec2 rk_plane(vec3 w, int ax) { return ax == 1 ? w.xz : (ax == 0 ? w.zy : w.xy); }\n"
             "#if RK_Q >= 2\n"
@@ -4138,6 +4168,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
             "        float max_e = max(distance(vs_vPos[0], vs_vPos[1]), max(distance(vs_vPos[1], vs_vPos[2]), distance(vs_vPos[2], vs_vPos[0])));\n"
             "        if (near_d - max_e >= RK_GRASS_FAR || rk_outside(uRock4.x + 260.0)) return;\n"
             "        vec3 w0 = vs_vWorldPos[0], w1 = vs_vWorldPos[1], w2 = vs_vWorldPos[2];\n"
+            "        if (rk_own_grass((w0 + w1 + w2) / 3.0)) return;\n"
             "        vec3 tn_raw = cross(w1 - w0, w2 - w0);\n"
             "        float tl = length(tn_raw);\n"
             "        if (tl < 1e-3) return;\n"
@@ -4171,7 +4202,8 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
                    "struct RkIndirectCmd { uint count, instanceCount, first, baseInstance; };\n"
                    "layout(std430, binding = 6) coherent buffer RkGrassCtrl {\n"
                    "    RkIndirectCmd rk_cmd[512];\n"
-                   "    uint rk_head[4];\n"
+                   "    uint rk_head[2];\n"
+                   "    float rk_thin, rk_spare;\n"
                    "    uint rk_idx[];\n"
                    "};\n"
                    "layout(std430, binding = 7) writeonly buffer RkBladeBuf { vec4 rk_b4[]; };\n"
@@ -4183,11 +4215,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
         for (const auto& o : outs) te_dummy += "in " + o.type + " tc_" + o.name + "[];\n";
         te_dummy += kNoise;
         te_dummy +=
-            "#if RK_Q >= 2\n"
-            "const float RK_GRASS_NEAR = 2500.0, RK_GRASS_FAR = 7000.0;\n"
-            "#else\n"
-            "const float RK_GRASS_NEAR = 1400.0, RK_GRASS_FAR = 3800.0;\n"
-            "#endif\n"
+            kBladeThin +
             "void main() {\n"
             "    gl_Position = vec4(0.0);\n"
             "    vec3 w0 = tc_vWorldPos[0], w1 = tc_vWorldPos[1], w2 = tc_vWorldPos[2];\n"
@@ -4198,7 +4226,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
             "    int reps = int(pGrassInfo.y + 0.5);\n"
             "    float cw_eff = pGrassInfo.z;\n"
             "    int slot = int(uGrassSlot.x + 0.5);\n"
-            "    uint fs = uint(int(uGrassSlot.z + 0.5)) & 3u;\n"
+            "    uint fs = uint(int(uGrassSlot.z + 0.5)) & 1u;\n"
             "    for (int r = 0; r < reps; ++r) {\n"
             "        vec3 h = rk_hash(floor(wp0 * 2.0 + 0.5) + vec3(float(r) * 173.0, float(r) * 97.0, 11.0));\n"
             "        float keep = h.z * 0.5 + 0.5;\n"
@@ -4207,24 +4235,26 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
             "        b /= max(b.x + b.y + b.z, 1e-5);\n"
             "        vec3 wp = b.x * w0 + b.y * w1 + b.z * w2;\n"
             "        float dist = length(wp - cam);\n"
-            "        float lod = 1.0 - smoothstep(RK_GRASS_NEAR, RK_GRASS_FAR, dist);\n"
-            "        if (lod <= 0.0 || keep > cw_eff * lod) continue;\n"
+            "        float thr = cw_eff * rk_blade_thin(dist, rk_thin);\n"
+            "        if (keep >= thr) continue;\n"
             "        vec2 uv = (b.x * tc_vTexCoord[0] + b.y * tc_vTexCoord[1] + b.z * tc_vTexCoord[2]).xy;\n"
             "        vec3 tex_a = textureLod(sTex0, vec3(uv, tc_vLayer[0]), 3.0).rgb;\n"
             "        float green = smoothstep(0.01, 0.05, tex_a.g - max(tex_a.r, tex_a.b));\n"
-            "        if (keep > cw_eff * lod * green) continue;\n"
-            "        if (rk_head[fs] >= 65536u || rk_cmd[slot].instanceCount >= 16384u) return;\n"
-            "        uint gidx = atomicAdd(rk_head[fs], 1u);\n"
-            "        if (gidx >= 65536u) return;\n"
+            "        thr *= green;\n"
+            "        if (keep >= thr) continue;\n"
+            "        float grown = min((thr - keep) / (0.3 * thr), 1.0);\n"
+            "        uint gidx = atomicAdd(rk_head[fs], 1u);\n"   // (counted past the limits: the reset sees how many too many)
             "        uint lidx = atomicAdd(rk_cmd[slot].instanceCount, 1u);\n"
-            "        if (lidx >= 16384u) return;\n"
-            "        uint dst = fs * 65536u + gidx;\n"
-            "        rk_idx[uint(slot) * 16384u + lidx] = dst;\n"
+            "        if (lidx >= RK_BLADES_DRAW) continue;\n"
+            "        uint dst = gidx < RK_BLADES_FRAME ? fs * RK_BLADES_FRAME + gidx : 0xFFFFFFFFu;\n"
+            "        rk_idx[uint(slot) * RK_BLADES_DRAW + lidx] = dst;\n"
+            "        if (gidx >= RK_BLADES_FRAME) continue;\n"
             "        vec3 nraw = b.x * tc_vNormal[0] + b.y * tc_vNormal[1] + b.z * tc_vNormal[2];\n"
             "        float nrl = length(nraw);\n"
             "        vec3 n = nrl > 1e-3 ? nraw / nrl : pFnAvg;\n"
             "        float bf[24];\n"
             "        bf[0] = wp.x; bf[1] = wp.y; bf[2] = wp.z;\n"
+            "        n *= 1.0 + grown;\n"
             "        bf[3] = n.x; bf[4] = n.y; bf[5] = n.z;\n"
             "        bf[6] = h.x; bf[7] = h.y; bf[8] = h.z;\n"
             "        bf[9] = pStw.x; bf[10] = pStw.y; bf[11] = pStw.z;\n" +
@@ -4237,7 +4267,8 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
                    "struct RkIndirectCmd { uint count, instanceCount, first, baseInstance; };\n"
                    "layout(std430, binding = 6) readonly buffer RkGrassCtrl {\n"
                    "    RkIndirectCmd rk_cmd[512];\n"
-                   "    uint rk_head[4];\n"
+                   "    uint rk_head[2];\n"
+                   "    float rk_thin, rk_spare;\n"
                    "    uint rk_idx[];\n"
                    "};\n"
                    "layout(std430, binding = 7) readonly buffer RkBladeBuf { vec4 rk_b4[]; };\n"
@@ -4248,6 +4279,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
             vs_blade += (integer ? "flat out " : "out ") + o.type + " " + o.name + ";\n";
         }
         vs_blade += "out float vBladeV;\n";
+        vs_blade += kBladeThin;
         vs_blade += kNoise;
         vs_blade += kFarFog;
         vs_blade += kHeight;
@@ -4259,17 +4291,19 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
             "void main() {\n"
             "    int slot = int(uGrassSlot.x + 0.5);\n"
             "    uint lidx = uint(gl_InstanceID);\n"
-            "    if (lidx >= 16384u) {\n"
+            "    uint dst = lidx < RK_BLADES_DRAW ? rk_idx[uint(slot) * RK_BLADES_DRAW + lidx] : 0xFFFFFFFFu;\n"
+            "    if (dst >= 2u * RK_BLADES_FRAME) {\n"
             "        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n"
             "        vBladeV = 0.0;\n"
             "        return;\n"
             "    }\n"
-            "    uint dst = rk_idx[uint(slot) * 16384u + lidx];\n"
             "    uint ofs = dst * 6u;\n"
             "    float bf[24];\n" +
             load_vec4 +
             "    vec3 wp = vec3(bf[0], bf[1], bf[2]);\n"
             "    vec3 fn = vec3(bf[3], bf[4], bf[5]);\n"
+            "    float grown = clamp(length(fn) - 1.0, 0.0, 1.0);\n"
+            "    fn = normalize(fn);\n"
             "    vec3 h = vec3(bf[6], bf[7], bf[8]);\n"
             "    vec3 stw = vec3(bf[9], bf[10], bf[11]);\n"
             "    float ws = dot(stw, stw) > 2.0 ? -1.0 : 1.0;\n"
@@ -4291,8 +4325,8 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
             "    vec3 grow = normalize(mix(fn, vec3(0.0, -1.0, 0.0), 0.6 * flr));\n"
             "    base -= grow * 2.5;\n"
             "    float r1 = h.x * 0.5 + 0.5, r2 = h.y * 0.5 + 0.5, r3 = fract(h.z * 7.13 + 0.37);\n"
-            "    float height = uGrass.y * mix(45.0, 115.0, r1 * r1) * mix(0.55, 1.0, flr);\n"
-            "    float width = mix(4.5, 8.0, r2) * mix(2.2, 1.0, flr);\n"
+            "    float height = uGrass.y * mix(45.0, 115.0, r1 * r1) * mix(0.55, 1.0, flr) * grown;\n"
+            "    float width = mix(4.5, 8.0, r2) * mix(2.2, 1.0, flr) * clamp(dist / RK_GRASS_FULL, 1.0, 2.2);\n"
             "    vec3 t0 = normalize(cross(grow, abs(grow.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));\n"
             "    float ang = r3 * 6.2831853;\n"
             "    vec3 side = cos(ang) * t0 + sin(ang) * cross(grow, t0);\n"
@@ -4333,7 +4367,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
         tc_g += "float rk_grass_level(vec3 a, vec3 b) {\n"
                 "    float seg = max(48.0, length((a + b) * 0.5) * 0.032 / max(abs(uProjMatrix[1][1]) * 0.577, 0.05));\n"
                 "    return clamp(distance(a, b) / seg, 1.0, 22.0);\n}\n" +
-                clip_helpers +
+                clip_helpers + kOwnGrass +
                 "void main() {\n";
         for (const auto& o : outs) tc_g += "    tc_" + o.name + "[gl_InvocationID] = vs_" + o.name + "[gl_InvocationID];\n";
         tc_g += "    gl_out[gl_InvocationID].gl_Position = gl_in[gl_InvocationID].gl_Position;\n"
@@ -4344,7 +4378,8 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
                 "        float edge = max(distance(vs_vPos[0], vs_vPos[1]), max(distance(vs_vPos[1], vs_vPos[2]), distance(vs_vPos[2], vs_vPos[0])));\n"
                 "        bool keep = uGrass.x > 0.0 && uGrassCls[cls >> 2][cls & 3] > 0.0 && uLayerGrass[layer >> 2][layer & 3] > 0.5\n"
                 "                 && near - edge < (RK_Q >= 2 ? 7000.0 : 3800.0);\n"
-                "        if (!keep || rk_outside(uRock4.x + 260.0)) {\n"
+                "        if (!keep || rk_outside(uRock4.x + 260.0)\n"
+                "            || rk_own_grass((vs_vWorldPos[0] + vs_vWorldPos[1] + vs_vWorldPos[2]) / 3.0)) {\n"
                 "            gl_TessLevelOuter[0] = 0.0; gl_TessLevelOuter[1] = 0.0; gl_TessLevelOuter[2] = 0.0;\n"
                 "            gl_TessLevelInner[0] = 0.0;\n"
                 "        } else {\n"
@@ -4798,11 +4833,12 @@ int map_uniforms(GLuint p, GLuint q, Prog& r) {
             if (lq >= 0) r.unis.push_back({lp, lq, type});
         }
     }
-    static const char* const kRockUni[24] = {"uRock", "uRock2", "uRock3", "uShape", "uLayerCls", "uCls", "uLatO",
+    static const char* const kRockUni[25] = {"uRock", "uRock2", "uRock3", "uShape", "uLayerCls", "uCls", "uLatO",
                                              "uRockLat", "uGrass", "uGrassCls", "uSnow", "uSnowO", "uSnowLat",
                                              "uSnowDef", "uSnow2", "uSnow3", "uSnow4", "uRock4", "uLayerGrass",
-                                             "uSnowCol", "uSandCol", "uRelief", "uLayerRelief", "sRelief"};
-    for (int i = 0; i < 24; ++i) r.rock[i] = g.GetUniformLocation(q, kRockUni[i]);
+                                             "uSnowCol", "uSandCol", "uRelief", "uLayerRelief", "sRelief",
+                                             "uGrassOwn"};
+    for (int i = 0; i < 25; ++i) r.rock[i] = g.GetUniformLocation(q, kRockUni[i]);
     fog_locations(q, r);
     static const char* const kCam[9] = {"uViewMatrix[0]", "uViewMatrix[1]", "uViewMatrix[2]", "uViewMatrix[3]",
                                         "uProjMatrix", "uShadowMatrix", "uLightPos[0]", "uLightCol[0]", "sShadow"};
@@ -4994,6 +5030,8 @@ struct Level {
     uint8_t layer_kind[256];   // per layer: 1 snow, 2 sand, 0 neither
     uint8_t layer_grass[256];  // per layer: 1 its texture has green parts where grass can grow (class R, G, P)
     bool grass = false;        // some layer has
+    // Where the level has tufts of its own the mod grows none: pairs (low corner, 1), (high corner, 0); w 0: no more
+    float own_grass[16][4];
     bool has_snow = false, has_sand = false;   // at least one upward floor corner uses snow / sand
     int snow_layer = -1, sand_layer = -1;   // the snow / sand texture most floors use (the layer's own look)
     float snow_rgb[3] = {0.815f, 0.823f, 0.83f}, sand_rgb[3] = {0.66f, 0.5f, 0.3f};   // their average colours
@@ -5252,16 +5290,21 @@ bool texture_mip16(int id, uint32_t out[256]) {
 }
 
 // Does the texture have green parts, where the geometry shader grows blades? Green where g stands out over r and b,
-// as the geometry shader tests; a few of the 256 pixels are enough.
+// as the geometry shader tests; a few of the 256 pixels are enough. A texture with holes is a card of leaves (a tree's
+// twigs, ivy), not ground: blades there stood in the air, and the trees of Lara's Home used up the list of blades, so
+// that squares of its lawns stayed bare. The hedge of the maze has its leaves modelled (such cards) all over.
+constexpr int kTexHedge = 3046, kTexTufts = 1142;   // (kTexTufts: the blades of the mansion's own lawns, trg_textures)
 bool texture_green(int id) {
+    if (id == kTexHedge || id == kTexTufts) return false;
     uint32_t px[256];
     if (!texture_mip16(id, px)) return false;
-    int n = 0;
+    int n = 0, clear = 0;
     for (uint32_t c : px) {
         const int r = c & 0xFF, gg = (c >> 8) & 0xFF, bl = (c >> 16) & 0xFF, a = c >> 24;
         n += a > 64 && gg - (r > bl ? r : bl) > 6;
+        clear += a < 128;
     }
-    return n >= 4;
+    return n >= 4 && clear < 16;
 }
 
 // The texture's average colour (0..1), all its pixels (the snow textures' alpha is near 0, yet they are drawn whole).
@@ -5282,10 +5325,17 @@ bool texture_average(int id, float rgb[3]) {
     return true;
 }
 
+// A part of a room where the remastered mesh has tufts of grass of its own (the mansion's lawns): room, and the box
+// around them in the room's coordinates.
+struct OwnGrass { int room, lo[3], hi[3]; };
+
 // The HD texture ids the remastered room meshes use, in the order of their layers (<LEVEL>.TRG: its own list, not the
-// .TEX's). Read past the big blocks without loading them.
-bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids) {
+// .TEX's). Read past the big blocks without loading them, unless the level has tufts of its own (Lara's Home): `own`.
+bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vector<OwnGrass>& own) {
     ids.clear();
+    own.clear();
+    struct Part { int room; int32_t first, count; };
+    std::vector<Part> parts;
     FILE* f = nullptr;
     if (_wfopen_s(&f, path.c_str(), L"rb") != 0 || !f) return false;
     bool ok = true;
@@ -5308,7 +5358,13 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids) {
     for (int i = 0; ok && i < rooms; ++i) {
         int32_t n = 0;
         get(&n, 4);
-        skip(static_cast<int64_t>(n) * 44 + 4);   // the meshes, the room's flags
+        for (int32_t k = 0; ok && k < n; ++k) {   // the meshes: a kind, a box, three runs of indices
+            int32_t m[11] = {};
+            get(m, sizeof m);
+            for (int j = 5; j < 11; j += 2)
+                if (m[j + 1] > 0) parts.push_back({i, m[j], m[j + 1]});
+        }
+        skip(4);   // the room's flags
         get(&n, 4);
         skip(static_cast<int64_t>(n) * 28);
     }
@@ -5318,6 +5374,33 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids) {
     if (ok) {
         ids.resize(count[0]);
         get(ids.data(), ids.size() * 2);
+    }
+    int tufts = 0;   // their layer
+    for (size_t i = 0; ok && i < ids.size(); ++i)
+        if (ids[i] == kTexTufts) tufts = static_cast<int>(i) + 1;
+    if (tufts) {
+        struct V { int16_t p[4]; uint8_t n[3], layer, rest[8]; };
+        static_assert(sizeof(V) == 20, "a vertex of the .TRG");
+        uint32_t size[2] = {};   // indices, vertices
+        bool more = (count[0] & 1) == 0 || _fseeki64(f, 2, SEEK_CUR) == 0;
+        more = more && fread(size, 4, 2, f) == 2 && size[0] < 64u << 20 && size[1] < 64u << 20;
+        std::vector<uint32_t> idx(more ? size[0] : 0);
+        std::vector<V> vtx(more ? size[1] : 0);
+        more = more && fread(idx.data(), 4, idx.size(), f) == idx.size() &&
+               fread(vtx.data(), sizeof(V), vtx.size(), f) == vtx.size();
+        for (const Part& a : parts) {
+            if (!more || a.first < 0 || static_cast<size_t>(a.first) + a.count > idx.size()) continue;
+            for (int32_t k = 0; k < a.count; ++k) {
+                const uint32_t v = idx[static_cast<size_t>(a.first) + k];
+                if (v >= vtx.size() || vtx[v].layer != tufts) continue;
+                const int16_t* q = vtx[v].p;
+                if (own.empty() || own.back().room != a.room) own.push_back({a.room, {q[0], q[1], q[2]}, {q[0], q[1], q[2]}});
+                for (int c = 0; c < 3; ++c) {
+                    own.back().lo[c] = min(own.back().lo[c], static_cast<int>(q[c]));
+                    own.back().hi[c] = max(own.back().hi[c], static_cast<int>(q[c]));
+                }
+            }
+        }
     }
     fclose(f);
     if (!ok) ids.clear();
@@ -5337,6 +5420,7 @@ bool load_level(int number, Level& L) {
     memset(L.layer_cls, 4, sizeof L.layer_cls);
     memset(L.layer_kind, 0, sizeof L.layer_kind);
     memset(L.layer_grass, 0, sizeof L.layer_grass);
+    memset(L.own_grass, 0, sizeof L.own_grass);
     L.grass = false;
     L.has_snow = L.has_sand = false;
     L.snow_layer = L.sand_layer = -1;
@@ -5370,7 +5454,9 @@ bool load_level(int number, Level& L) {
         if (face_cls[i] == 3) face_kind[i] = texture_is_snow(ids[i]) ? 1 : 2;
     }
     std::vector<uint16_t> hd;
-    const bool own_list = cfg_int(L"rock", L"debug_layers", 0) == 0 && trg_textures(base + L".TRG", hd);
+    std::vector<OwnGrass> own;
+    size_t nown = 0;
+    const bool own_list = cfg_int(L"rock", L"debug_layers", 0) == 0 && trg_textures(base + L".TRG", hd, own);
     if (own_list) {
         L.tex_ids.assign(1, 0xFFFF);   // layer 0: none
         L.tex_ids.insert(L.tex_ids.end(), hd.begin(), hd.end());
@@ -5404,6 +5490,16 @@ bool load_level(int number, Level& L) {
     int minx = INT_MAX, miny = INT_MAX, minz = INT_MAX, maxx = INT_MIN, maxy = INT_MIN, maxz = INT_MIN;
     for (int ri = 0; ri < nrooms && !r.bad; ++ri) {
         const int rx = r.get<int32_t>(), rz = r.get<int32_t>();
+        for (const OwnGrass& o : own) {
+            if (o.room != ri || nown == 8) continue;
+            const float lo[4] = {rx + o.lo[0] - 64.0f, o.lo[1] - 64.0f, rz + o.lo[2] - 64.0f, 1.0f};
+            const float hi[4] = {rx + o.hi[0] + 64.0f, o.hi[1] + 256.0f, rz + o.hi[2] + 64.0f, 0.0f};
+            memcpy(L.own_grass[nown * 2], lo, sizeof lo);
+            memcpy(L.own_grass[nown * 2 + 1], hi, sizeof hi);
+            ++nown;
+            log("rock: level %d: room %d has grass of its own (x %.0f..%.0f, z %.0f..%.0f)", number, ri, lo[0], hi[0],
+                lo[2], hi[2]);
+        }
         r.get<int32_t>();
         r.get<int32_t>();
         const uint32_t nwords = r.get<uint32_t>();
@@ -6722,6 +6818,7 @@ void set_params(Prog& s) {
     if (s.rock[4] >= 0) g.ProgramUniform4fv(s.q, s.rock[4], 64, lc);
     for (int i = 0; i < 256; ++i) lc[i] = g_level.layer_grass[i];
     if (s.rock[18] >= 0) g.ProgramUniform4fv(s.q, s.rock[18], 64, lc);
+    if (s.rock[24] >= 0) g.ProgramUniform4fv(s.q, s.rock[24], 16, g_level.own_grass[0]);
     const float sc[4] = {g_level.snow_rgb[0], g_level.snow_rgb[1], g_level.snow_rgb[2], static_cast<float>(g_level.snow_layer)};
     const float sa[4] = {g_level.sand_rgb[0], g_level.sand_rgb[1], g_level.sand_rgb[2], static_cast<float>(g_level.sand_layer)};
     if (s.rock[19] >= 0) g.ProgramUniform4fv(s.q, s.rock[19], 1, sc);
@@ -8513,14 +8610,24 @@ layout(local_size_x = 64) in;
 struct RkIndirectCmd { uint count, instanceCount, first, baseInstance; };
 layout(std430, binding = 6) buffer RkGrassCtrl {
     RkIndirectCmd rk_cmd[512];
-    uint rk_head[4];
+    uint rk_head[2];
+    float rk_thin, rk_spare;
     uint rk_idx[];
 };
 uniform vec4 uGrassSlot;
 void main() {
     uint tid = gl_GlobalInvocationID.x;
     if (tid >= 128u) return;
-    uint fs = uint(int(uGrassSlot.z + 0.5)) & 3u;
+    uint fs = uint(int(uGrassSlot.z + 0.5)) & 1u;
+    if (tid == 0u && uGrassSlot.w > 0.5) {   // how many the last frame had, and what that says about this one's density
+        uint most = 0u;
+        for (uint i = 0u; i < 128u; ++i) most = max(most, rk_cmd[(1u - fs) * 128u + i].instanceCount);
+        float load = max(float(rk_head[1u - fs]) / (0.85 * float(RK_BLADES_FRAME)), float(most) / (0.85 * float(RK_BLADES_DRAW)));
+        float thin = rk_thin > 0.01 && rk_thin <= 1.0 ? rk_thin : 1.0;
+        if (load > 1.0) thin /= min(load, 2.0);
+        else if (load < 0.75) thin *= 1.01;
+        rk_thin = clamp(thin, 0.02, 1.0);
+    }
     uint s = fs * 128u + tid;
     rk_cmd[s].count = 5u;
     rk_cmd[s].instanceCount = 0u;
@@ -8535,7 +8642,8 @@ bool grass_gpu_build() {
     if (gg.tried) return gg.ok;
     gg.tried = true;
     if (!g_grass_nogs_ok) return false;
-    const std::string cs_src = kGrassResetCs;
+    std::string cs_src = kGrassResetCs;
+    cs_src.insert(cs_src.find("layout(std430"), kBladeLimits);
     uint8_t key[32];
     const StageSrc st_cs[1] = {{GL_COMPUTE_SHADER_, &cs_src}};
     prog_cache_key(st_cs, 1, nullptr, key);
@@ -8559,13 +8667,13 @@ bool grass_gpu_build() {
     if (!gg.ctrl_buf) {
         g.GenBuffers(1, &gg.ctrl_buf);
         g.BindBuffer(GL_SHADER_STORAGE_BUFFER_, gg.ctrl_buf);
-        const ptrdiff_t sz = static_cast<ptrdiff_t>(512 * 4 + 4 + 512 * 16384) * static_cast<ptrdiff_t>(sizeof(uint32_t));
+        const ptrdiff_t sz = static_cast<ptrdiff_t>(512 * 4 + 4 + 2 * 128 * kBladesDraw) * static_cast<ptrdiff_t>(sizeof(uint32_t));
         g.BufferData(GL_SHADER_STORAGE_BUFFER_, sz, nullptr, GL_DYNAMIC_DRAW_);
     }
     if (!gg.blade_buf) {
         g.GenBuffers(1, &gg.blade_buf);
         g.BindBuffer(GL_SHADER_STORAGE_BUFFER_, gg.blade_buf);
-        g.BufferData(GL_SHADER_STORAGE_BUFFER_, static_cast<ptrdiff_t>(4) * 65536 * 6 * 16, nullptr, GL_DYNAMIC_DRAW_);
+        g.BufferData(GL_SHADER_STORAGE_BUFFER_, static_cast<ptrdiff_t>(2) * kBladesFrame * 6 * 16, nullptr, GL_DYNAMIC_DRAW_);
     }
     g.BindBuffer(GL_SHADER_STORAGE_BUFFER_, 0);
     if (!gg.vao) g.GenVertexArrays(1, &gg.vao);
@@ -8582,7 +8690,7 @@ bool grass_frame_reset(unsigned long long frame, bool issue_barrier, bool reset_
     GrassGpu& gg = g_grass_gpu;
     gg.reset_frame = frame;
     gg.frame_draws = 0;
-    const float slot_v[4] = {0.0f, 0.0f, static_cast<float>(frame & 3ull), reset_head ? 1.0f : 0.0f};
+    const float slot_v[4] = {0.0f, 0.0f, static_cast<float>(frame & 1ull), reset_head ? 1.0f : 0.0f};
     g.BindBufferBase(GL_SHADER_STORAGE_BUFFER_, 6, gg.ctrl_buf);
     g.BindBufferBase(GL_SHADER_STORAGE_BUFFER_, 7, gg.blade_buf);
     g.UseProgram(gg.p_reset);
@@ -8602,8 +8710,8 @@ void extras_pass(Swap& s, GLsizei count, GLenum type, const void* idx) {
         gp_mark(GP_GRASS);
         if (gg.reset_frame != frame) grass_frame_reset(frame, true, true);
         else if (gg.frame_draws >= 128) grass_frame_reset(frame, true, false);
-        const int cur_slot = static_cast<int>((frame & 3ull) * 128ull) + gg.frame_draws++;
-        const float slot_v[4] = {static_cast<float>(cur_slot), 0.0f, static_cast<float>(frame & 3ull), 0.0f};
+        const int cur_slot = static_cast<int>((frame & 1ull) * 128ull) + gg.frame_draws++;
+        const float slot_v[4] = {static_cast<float>(cur_slot), 0.0f, static_cast<float>(frame & 1ull), 0.0f};
         GLint vao = 0;
         g.GetIntegerv(0x85B5 /*GL_VERTEX_ARRAY_BINDING*/, &vao);
         g.BindBufferBase(GL_SHADER_STORAGE_BUFFER_, 6, gg.ctrl_buf);
@@ -11099,6 +11207,57 @@ bool rock_shader_progress(ShaderProgress* p) {
 
 namespace {
 
+// How a frame gets to the screen. [rock] swap_mode in a window, swap_full in full screen, while the game's V-sync is on:
+//   0 as the game does it   1 glFinish first   2 glFinish, swap at once, wait for Windows' next composition
+//   3 as 2 without glFinish   4 wait for the composition, then swap   5 glFinish, the composition, swap
+struct SwapWait {
+    BOOL(WINAPI* set)(int) = nullptr;
+    int(WINAPI* get)() = nullptr;
+    HRESULT(WINAPI* flush)() = nullptr;
+    bool ready = false, window = false;
+    int mode = -1;            // what is being done
+    ULONGLONG asked = 0;
+} g_sw;
+
+void swap_before(HDC dc) {
+    SwapWait& s = g_sw;
+    if (!s.ready) {
+        s.ready = true;
+        auto wgl = reinterpret_cast<PROC(WINAPI*)(LPCSTR)>(GetProcAddress(GetModuleHandleW(L"opengl32.dll"), "wglGetProcAddress"));
+        if (wgl) {
+            s.set = reinterpret_cast<decltype(s.set)>(wgl("wglSwapIntervalEXT"));
+            s.get = reinterpret_cast<decltype(s.get)>(wgl("wglGetSwapIntervalEXT"));
+        }
+        if (HMODULE dwm = LoadLibraryW(L"dwmapi.dll")) s.flush = reinterpret_cast<decltype(s.flush)>(GetProcAddress(dwm, "DwmFlush"));
+    }
+    const ULONGLONG now = GetTickCount64();
+    if (now - s.asked >= 250) {
+        s.asked = now;
+        RECT c = {};
+        const HWND w = WindowFromDC(dc);
+        MONITORINFO mi = {sizeof mi};
+        s.window = w && GetClientRect(w, &c) && GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &mi) &&
+                   (c.right < mi.rcMonitor.right - mi.rcMonitor.left || c.bottom < mi.rcMonitor.bottom - mi.rcMonitor.top);
+        if (cfg_testing()) {
+            g_swap_mode = cfg_int(L"rock", L"swap_mode", 2);
+            g_swap_full = cfg_int(L"rock", L"swap_full", 1);
+        }
+    }
+    const int game = *reinterpret_cast<const int*>(reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr)) + EXE_SWAP_INTERVAL);
+    const int mode = game > 0 && s.set && s.flush ? (s.window ? g_swap_mode : g_swap_full) : 0;
+    if (mode != s.mode) {
+        log("rock: frames to the screen: mode %d (%s, the game's swap interval %d, the driver's %d)", mode,
+            s.window ? "a window" : "full screen", game, s.get ? s.get() : -9);
+        if (s.set && game >= 0) s.set(mode >= 2 ? 0 : game);
+        s.mode = mode;
+    }
+    if ((mode == 1 || mode == 2 || mode == 5) && g.Finish) g.Finish();
+    if (mode == 4 || mode == 5) s.flush();
+}
+void swap_after() {
+    if (g_sw.mode == 2 || g_sw.mode == 3) g_sw.flush();
+}
+
 BOOL WINAPI hk_swap_buffers(HDC dc) {
     g_fr.hooked = true;
     const bool gl = g_gl_ready;
@@ -11140,7 +11299,9 @@ BOOL WINAPI hk_swap_buffers(HDC dc) {
         debug_shot(dc);
     }
     if (gl) frame_timer_end();
+    if (gl) swap_before(dc);
     const BOOL r = g.SwapBuffers(dc);
+    if (gl) swap_after();
     ++g_fr.n;
     ++g_fr.stat_frames;
     LARGE_INTEGER now, fq;
@@ -11260,6 +11421,8 @@ bool init() {
     g_per_texture = cfg_int(L"rock", L"per_texture", 1) != 0;
     g_quality = cfg_int(L"rock", L"quality", 0);
     g_hud_on = cfg_int(L"rock", L"fps", 0) != 0;
+    g_swap_mode = cfg_int(L"rock", L"swap_mode", 2);
+    g_swap_full = cfg_int(L"rock", L"swap_full", 1);
     if (g_quality < 0 || g_quality > Q_TIERS) g_quality = 0;
     if (g_quality) g_tier = g_quality - 1;
     g_sharpen = cfg_f(L"tex_sharpen", 1.0f, 0.0f, 2.0f, 100.0f);
