@@ -2,6 +2,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -9,6 +10,7 @@
 
 namespace trmod { namespace sound {
 constexpr size_t kMaxSounds = 64;
+constexpr size_t kHead = 4096;   // frames of an Ogg clip decoded at load: loop seams and restarts read them, not the stream
 struct Point { float x = 0, y = 0, z = 0; };
 struct Sector { int floor = -127, above = 255; };
 struct Room { unsigned flags = 0; std::vector<Sector> sectors; };
@@ -20,7 +22,15 @@ struct Space {
     bool outside = false, area = false, height = false;
     float x0 = 0, z0 = 0, x1 = 0, z1 = 0, y0 = 0, y1 = 0;
 };
-struct Clip { int rate = 44100, channels = 1; std::vector<int16_t> pcm; };
+// A WAV is decoded whole into pcm. An Ogg Vorbis file (a game's own TRACKS\*.OGG) stays compressed in ogg and is
+// decoded while it plays; pcm then holds only its first kHead frames, and frames its whole length.
+struct Clip {
+    int rate = 44100, channels = 1;
+    std::vector<int16_t> pcm;
+    std::vector<uint8_t> ogg;
+    size_t frames = 0;
+};
+inline size_t length(const Clip& c) { return c.ogg.empty() ? c.pcm.size() / c.channels : c.frames; }
 struct Entry {
     std::string id, source;
     int line = 0, level = 0;
@@ -37,8 +47,14 @@ struct Bank {
     std::vector<std::string> problems;
 };
 void parse(const std::string& text, const std::string& file, Bank& bank);
+// `track = 3:27` names the game's own file ..\..\3\TRACKS\27.OGG, relative to trr_sounds (in the game's 1 folder).
+bool track_file(const std::string& value, std::string& path);
 bool decode_wav(const std::vector<uint8_t>& bytes, Clip& clip, std::string& error);
+bool is_ogg(const std::vector<uint8_t>& bytes);
+bool decode_ogg(std::vector<uint8_t> bytes, Clip& clip, std::string& error);
 int choose_space(const Bank& bank, int level, int room, Point p, bool outside);
+// The `where = outdoors` space of the level (the fallback for unclaimed outdoor rooms), or -1.
+int fallback_space(const Bank& bank, int level);
 float distance_gain(float distance, float inner, float outer);
 float pan(Point listener, Point source, float forward_x, float forward_z);
 // Hold a new place for 300 ms; transient doorway rooms never reach the mixer / reverb.
@@ -52,6 +68,7 @@ struct State {
     const Bank* bank = nullptr;
     uint64_t tick = 0;
     int level = -1, space = -1;
+    int region = -1;   // the space the camera was last in outdoors: its beds stay audible, muffled, indoors
     bool active = false, outside = false, water = false;
     Point eye;
     float forward_x = 0, forward_z = 1, sfx = 1, music = 1, beds = 1;
@@ -59,16 +76,20 @@ struct State {
     EngineSound engine;   // the motorbike (bike.cpp), at engine_at
     Point engine_at;
 };
+struct Stream;   // an Ogg decoder of one voice (sound_mix.cpp); it reads its clip's bytes in the Bank
+struct StreamFree { void operator()(Stream* s) const; };
 struct Voice {
     double pos = 0;
     float envelope = 0, gain = 0, left = 1, right = 1, filter = 1, low[2] = {};
     uint32_t serial = 0;
     int variant = -1;
     bool playing = false;
+    std::unique_ptr<Stream, StreamFree> stream;   // opened by the audio thread on first use, closed with the voice
 };
 class Mixer {
 public:
-    // Only the audio thread calls render. bank() acknowledges ownership to the producer.
+    // Only the audio thread calls render. bank() acknowledges ownership to the producer. Voices (and their Ogg
+    // decoders, which read the bank's bytes) are reset before a new bank is acknowledged.
     void render(int16_t* stereo, size_t frames, const State& state, uint64_t now);
     void silence(const Bank* bank) { bank_ = bank; master_ = 0; voices_ = {}; }
     const Bank* bank() const { return bank_; }

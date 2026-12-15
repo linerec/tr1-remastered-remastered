@@ -1,10 +1,53 @@
 #include "sound_mix.h"
+#include "vorbis.h"
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstring>
 #include <sstream>
 
 namespace trmod { namespace sound {
+// One voice's Ogg decoder. Only the audio thread touches it. buf holds frames [start, start + count), and the
+// decoder delivers frame start + count next.
+struct Stream {
+    static constexpr size_t kChunk = 4096;
+    stb_vorbis* dec = nullptr;
+    const Clip* clip = nullptr;
+    size_t start = 0, count = 0;
+    bool failed = false;
+    int16_t buf[kChunk * 2];
+    ~Stream() { if (dec) stb_vorbis_close(dec); }
+    float at(const Clip& c, size_t f, int ch);
+};
+void StreamFree::operator()(Stream* s) const { delete s; }
+
+float Stream::at(const Clip& c, size_t f, int ch) {
+    if (clip != &c) {
+        if (dec) stb_vorbis_close(dec);
+        int code = 0;
+        dec = stb_vorbis_open_memory(c.ogg.data(), static_cast<int>(c.ogg.size()), &code, nullptr);
+        clip = &c; start = count = 0; failed = !dec;
+    }
+    if (failed) return 0;
+    const size_t k = static_cast<size_t>(c.channels);
+    if (f - start < count) return buf[(f - start) * k + ch];
+    // Behind the buffer (a loop or a restart) or far ahead: seek. Just ahead: decode on and drop the frames between.
+    if (f < start || f > start + count + 8 * kChunk) {
+        if (!stb_vorbis_seek(dec, static_cast<unsigned>(f))) { failed = true; return 0; }
+        start = f; count = 0;
+    }
+    while (f - start >= count) {
+        if (count) {   // keep the newest frame: interpolation reads the frame before f too
+            memmove(buf, buf + (count - 1) * k, k * sizeof(int16_t));
+            start += count - 1; count = 1;
+        }
+        const int got = stb_vorbis_get_samples_short_interleaved(dec, c.channels, buf + count * k, static_cast<int>((kChunk - count) * k));
+        if (got <= 0) return 0;   // the data ends before its stated length: silence here, and the loop seeks back
+        count += static_cast<size_t>(got);
+    }
+    return buf[(f - start) * k + ch];
+}
+
 namespace {
 template<class T> T clamp(T v, T lo, T hi) { return (std::min)(hi, (std::max)(lo, v)); }
 std::string trim(const std::string& s) {
@@ -35,6 +78,47 @@ float sample(const Clip& c, double pos, int channel) {
     const float a = static_cast<float>(c.pcm[i * c.channels + ch]);
     return a + (static_cast<float>(c.pcm[j * c.channels + ch]) - a) * static_cast<float>(pos - i);
 }
+Stream* new_stream() {
+    try { return new Stream(); } catch (...) { return nullptr; }
+}
+// A clip's sample at a fractional frame: whole WAVs from memory, Ogg clips from their head or the voice's decoder.
+float voice_sample(Voice& v, const Clip& c, double pos, int channel) {
+    if (c.ogg.empty()) return sample(c, pos, channel);
+    const size_t n = c.frames, head = c.pcm.size() / c.channels;
+    const size_t i = (std::min)(static_cast<size_t>(pos), n - 1), j = (std::min)(i + 1, n - 1);
+    const int ch = c.channels == 1 ? 0 : channel;
+    auto at = [&](size_t f) -> float {
+        if (f < head) return static_cast<float>(c.pcm[f * c.channels + ch]);
+        if (!v.stream) v.stream.reset(new_stream());
+        return v.stream ? v.stream->at(c, f, ch) : 0.0f;
+    };
+    const float a = at(i);
+    return a + (at(j) - a) * static_cast<float>(pos - i);
+}
+bool digits(const std::string& s) {
+    return !s.empty() && s.size() <= 4 && std::all_of(s.begin(), s.end(), [](char ch) { return ch >= '0' && ch <= '9'; });
+}
+// "98 99 119-172": numbers and inclusive ranges of room numbers 0..4095.
+bool room_list(const std::string& s, std::vector<int>& rooms) {
+    for (const std::string& w : words(s)) {
+        const size_t dash = w.find('-');
+        const std::string a = w.substr(0, dash), b = dash == std::string::npos ? a : w.substr(dash + 1);
+        if (!digits(a) || !digits(b)) return false;
+        const int lo = std::stoi(a), hi = std::stoi(b);
+        if (lo > hi || hi >= 4096 || rooms.size() + (hi - lo + 1) > 4096) return false;
+        for (int r = lo; r <= hi; ++r) rooms.push_back(r);
+    }
+    return !rooms.empty();
+}
+}
+
+bool track_file(const std::string& value, std::string& path) {
+    const size_t colon = value.find(':');
+    if (colon == std::string::npos) return false;
+    const std::string game = value.substr(0, colon), number = value.substr(colon + 1);
+    if (game.size() != 1 || game[0] < '1' || game[0] > '3' || !digits(number) || number.size() > 3) return false;
+    path = "..\\..\\" + game + "\\TRACKS\\" + std::to_string(std::stoi(number)) + ".OGG";
+    return true;
 }
 
 void parse(const std::string& text, const std::string& file, Bank& bank) {
@@ -91,8 +175,7 @@ void parse(const std::string& text, const std::string& file, Bank& bank) {
         } else if (kind == "space") {
             if (key == "rooms") {
                 std::vector<int> n;
-                if (!numbers(value, n) || std::any_of(n.begin(), n.end(), [](int i) { return i < 0 || i >= 4096; }))
-                    problem("invalid rooms");
+                if (!room_list(value, n)) problem("invalid rooms");
                 else space.rooms = n;
             } else if (key == "area" && count(4) && f[0] <= f[2] && f[1] <= f[3]) {
                 space.area = true; space.x0 = f[0]; space.z0 = f[1]; space.x1 = f[2]; space.z1 = f[3];
@@ -109,7 +192,9 @@ void parse(const std::string& text, const std::string& file, Bank& bank) {
                 } else problem("invalid reverb type or amount (0..4)");
             } else problem("unknown or invalid space property");
         } else if (kind == "bed" || kind == "sound") {
+            std::string track;
             if (key == "file" && safe_file(value)) { entry.files.push_back(value); entry.file_lines.push_back(line); }
+            else if (key == "track" && track_file(value, track)) { entry.files.push_back(track); entry.file_lines.push_back(line); }
             else if (key == "volume" && count(1) && f[0] >= 0 && f[0] <= 100) entry.volume = f[0] / 100;
             else if (key == "fade" && entry.bed && count(1) && f[0] >= 0 && f[0] <= 60000) entry.fade = f[0];
             else if (key == "range" && count(2) && f[0] >= 0 && f[1] > f[0]) { entry.inner = f[0]; entry.outer = f[1]; }
@@ -155,6 +240,11 @@ int choose_space(const Bank& bank, int level, int room, Point p, bool outside) {
         if (s.outside && outside && fallback < 0 && height_match) fallback = static_cast<int>(i);
     }
     return fallback;
+}
+int fallback_space(const Bank& bank, int level) {
+    for (size_t i = 0; i < bank.spaces.size(); ++i)
+        if (bank.spaces[i].level == level && bank.spaces[i].outside) return static_cast<int>(i);
+    return -1;
 }
 int Hold::update(int next, uint64_t now) {
     if (value == -999) value = candidate = next;
@@ -236,6 +326,39 @@ bool decode_wav(const std::vector<uint8_t>& b, Clip& clip, std::string& error) {
     error.clear(); return !clip.pcm.empty();
 }
 
+bool is_ogg(const std::vector<uint8_t>& b) { return b.size() >= 4 && !memcmp(b.data(), "OggS", 4); }
+
+bool decode_ogg(std::vector<uint8_t> bytes, Clip& clip, std::string& error) {
+    clip = Clip();
+    if (!is_ogg(bytes) || bytes.size() > INT_MAX) { error = "not an Ogg file"; return false; }
+    int code = 0;
+    stb_vorbis* v = stb_vorbis_open_memory(bytes.data(), static_cast<int>(bytes.size()), &code, nullptr);
+    if (!v) { error = "not a readable Ogg Vorbis stream (mono or stereo)"; return false; }
+    const stb_vorbis_info info = stb_vorbis_get_info(v);
+    const unsigned frames = stb_vorbis_stream_length_in_samples(v);
+    const char* why = nullptr;
+    if (info.channels < 1 || info.channels > 2 || info.sample_rate < 8000 || info.sample_rate > 96000 ||
+        frames == 0 || frames == UINT_MAX || frames > 3600u * info.sample_rate)
+        why = "expected mono or stereo Vorbis at 8000..96000 Hz, at most an hour long";
+    else {
+        // The first frames stay decoded: a loop's seam and a restart read them while the stream catches up.
+        const size_t ch = static_cast<size_t>(info.channels), head = (std::min)(static_cast<size_t>(frames), kHead);
+        clip.pcm.resize(head * ch);
+        size_t got = 0;
+        while (got < head) {
+            const int n = stb_vorbis_get_samples_short_interleaved(v, info.channels, clip.pcm.data() + got * ch, static_cast<int>((head - got) * ch));
+            if (n <= 0) break;
+            got += static_cast<size_t>(n);
+        }
+        if (got < head) why = "Ogg Vorbis data ends early";
+    }
+    stb_vorbis_close(v);
+    if (why) { clip = Clip(); error = why; return false; }
+    clip.rate = static_cast<int>(info.sample_rate); clip.channels = info.channels; clip.frames = frames;
+    clip.ogg = std::move(bytes);
+    error.clear(); return true;
+}
+
 void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t now) {
     const bool changing = bank_ != state.bank;
     if (changing && master_ == 0) { bank_ = state.bank; voices_ = {}; }
@@ -253,8 +376,10 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
         bool fresh = false;   // a one-shot starting from silence: its place is right from the first sample
         if (e.bed) {
             bool match = false, outdoor_bed = false;
+            const bool region = state.region >= 0 && static_cast<size_t>(state.region) < bank_->spaces.size();
             for (const std::string& w : e.where) {
-                outdoor_bed = outdoor_bed || w == "outdoors";
+                // Indoors, the beds of outdoors and of the outdoor place the camera came in from stay, muffled.
+                outdoor_bed = outdoor_bed || w == "outdoors" || (region && w == bank_->spaces[state.region].id);
                 match = match || w == "everywhere" || (w == "outdoors" && state.outside) || (w == "indoors" && !state.outside);
                 if (state.space >= 0 && static_cast<size_t>(state.space) < bank_->spaces.size()) match = match || w == bank_->spaces[state.space].id;
             }
@@ -304,7 +429,7 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
         for (size_t i = 0; i < count; ++i) {
             const Entry& e = bank_->entries[i]; Voice& v = voices_[i];
             if (v.variant < 0 || static_cast<size_t>(v.variant) >= e.clips.size()) continue;
-            const Clip& c = e.clips[v.variant]; const size_t n = c.pcm.size() / c.channels;
+            const Clip& c = e.clips[v.variant]; const size_t n = length(c);
             if (!n) continue;
             const float ms = e.bed ? (std::max)(10.0f, e.fade) : targets[i] ? 10.0f : 100.0f;
             v.envelope = approach(v.envelope, targets[i], 1000.0f / (44100 * ms));
@@ -318,11 +443,11 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
             float gain = std::sin(v.envelope * 1.57079632679f) * v.gain * master_;
             if (!e.bed) gain *= static_cast<float>((std::min)(1.0, (n - v.pos) / (c.rate * 0.01)));
             for (int ch = 0; ch < 2; ++ch) {
-                float s = sample(c, v.pos, ch);
+                float s = voice_sample(v, c, v.pos, ch);
                 if (e.bed && seam >= 1 && v.pos >= n - seam) {
                     const double t = v.pos - (n - seam);
                     const float mix = static_cast<float>(t / seam);
-                    s = s * (1 - mix) + sample(c, t, ch) * mix;
+                    s = s * (1 - mix) + voice_sample(v, c, t, ch) * mix;
                 }
                 v.low[ch] += v.filter * (s - v.low[ch]);
                 sum[ch] += v.low[ch] * gain * (ch ? v.right : v.left);

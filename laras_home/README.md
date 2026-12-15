@@ -24,9 +24,11 @@ python -B -I westborough_build.py OUT  # Westborough (2.9.0-beta) on top of buil
 - `build_home.py` also needs files that are made once and not tracked: `out\sky\golden.png` (the sky picture,
   `skyprep.py`) and `out\snd\clips\*.wav` (the coast sounds, `sndprep.py`). `backup\` holds the game's own level
   files, taken by the first install. `build\`, `out\` and `backup\` are ignored.
-- Limits the build asserts: a classic room at most 4096 vertices, GYM.TRG under 63 MiB (the game drops a level
-  picture's tail past 64 MiB), at most 4096 object textures and 120 texture pages. Not asserted but just as hard:
-  251 HD texture layer ids (the build has 250) and 254 rooms.
+- Limits the build asserts: a classic room at most 4096 vertices, GYM.TRG under 2 GiB (the game alone refuses one
+  over 64 MiB and shows the classic rooms without the sky room; TRR's proxy takes up to 2 GiB - 1, `src/trg_size.h`),
+  at most 4096 object textures and 120 texture pages, 251 HD texture layer ids (the build has 250): the DLL takes
+  up to 2047 now (`src/wide_tex.h`), but this builder still writes a layer as one byte (open item 16 in
+  `docs/DEVELOPMENT.md`). Not asserted but just as hard: 254 rooms.
 
 ## Files
 

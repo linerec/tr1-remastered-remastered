@@ -22,7 +22,7 @@ template<class T> T limit(T v, T lo, T hi) { return (std::min)(hi, (std::max)(lo
 using ReverbFn = void(*)(int);
 using LevelFn = int(*)(int);
 LevelFn g_level_orig = nullptr;
-int g_type = 3, g_reverb = 1, g_level = -1, g_timer = -1;
+int g_type = 3, g_reverb = 1, g_level = -1, g_timer = -1, g_region = -1;
 bool g_session = false, g_dead = false, g_lara_outside = false;
 uint8_t *g_rooms = nullptr, *g_lara = nullptr;
 std::vector<uint8_t> g_indoors;
@@ -166,6 +166,9 @@ void listener() {
     g_state.outside = g_out_hold.update(outside ? 1 : 0, now) != 0;
     const int space = g_bank ? choose_space(*g_bank, g_level, room, g_state.eye, outside) : -1;
     g_state.space = g_place_hold.update(space, now);
+    // The outdoor place the camera was last in (before any: the outdoor fallback) keeps its beds, muffled, indoors.
+    if (g_state.outside && g_state.space >= 0) g_region = g_state.space;
+    g_state.region = g_region >= 0 ? g_region : g_bank ? fallback_space(*g_bank, g_level) : -1;
     g_state.water = room >= 0 && static_cast<size_t>(room) < g_indoors.size() && (at<uint16_t>(g_rooms + room * tr1::ROOM_SIZE, tr1::ROOM_FLAGS) & 1);
     const auto* target = reinterpret_cast<const int32_t*>(g_base + tr1::RVA_CAMERA_TARGET_X);
     g_state.forward_x = target[0] / 1024.0f - g_state.eye.x;
@@ -293,12 +296,18 @@ DWORD WINAPI load_worker(void* arg) {
                         job.bank->problems.push_back(e.source + ":" + std::to_string(e.line) + ": unknown space " + w);
                 }
                 for (size_t i = 0; i < e.files.size(); ++i) {
+                    if (e.bed && !e.clips.empty()) break;   // a bed plays its first usable file; the rest are fallbacks
                     std::vector<uint8_t> bytes; Clip clip; std::string error;
                     const std::wstring filename = wide(e.files[i]);
-                    if (filename.empty() || !read_file(job.dir + L"\\" + filename, bytes, 64 * 1024 * 1024)) error = "cannot read WAV (limit 64 MiB)";
-                    else if (decode_wav(bytes, clip, error)) {
-                        if (memory + clip.pcm.size() * 2 > 256 * 1024 * 1024) error = "decoded bank exceeds 256 MiB";
-                        else { memory += clip.pcm.size() * 2; e.clips.push_back(std::move(clip)); }
+                    // `track =` names a file in the game's own TRACKS folders (..\..\N\TRACKS\*.OGG), read where it is.
+                    if (filename.empty() || !read_file(job.dir + L"\\" + filename, bytes, 64 * 1024 * 1024)) error = "cannot read the file (missing, or over 64 MiB)";
+                    else if (is_ogg(bytes) ? decode_ogg(std::move(bytes), clip, error) : decode_wav(bytes, clip, error)) {
+                        const size_t size = clip.pcm.size() * 2 + clip.ogg.size();
+                        if (memory + size > 256 * 1024 * 1024) error = "decoded bank exceeds 256 MiB";
+                        else {
+                            memory += size; e.clips.push_back(std::move(clip));
+                            if (e.bed && i > 0) job.bank->problems.push_back(e.source + ":" + std::to_string(e.file_lines[i]) + ": bed " + e.id + " plays its fallback " + e.files[i]);
+                        }
                     }
                     if (!error.empty()) job.bank->problems.push_back(e.source + ":" + std::to_string(e.file_lines[i]) + ": " + e.files[i] + ": " + error);
                 }
@@ -321,7 +330,7 @@ void service_files(uint64_t now) {
             for (const auto& problem : job->bank->problems) log("sound: %s", problem.c_str());
             g_retiring = std::move(g_bank); g_bank = std::move(job->bank);
             g_bank_generation = g_generation;
-            g_state.controls = {}; g_last_variant.fill(-1); g_place_hold = Hold();
+            g_state.controls = {}; g_last_variant.fill(-1); g_place_hold = Hold(); g_region = -1;
             log("sound: level %d loaded: %zu spaces, %zu sounds", g_level, g_bank->spaces.size(), g_bank->entries.size());
         }
     }
@@ -365,7 +374,7 @@ void tick() {
     const int level = at<int>(g_base, tr1::RVA_LEVEL_NUMBER), timer = at<int>(g_base, tr1::RVA_LEVEL_TIMER);
     if (level != g_level || tr1::rooms() != g_rooms || tr1::lara_item() != g_lara || timer < g_timer) {
         restore_reverb(); g_level = level; g_rooms = tr1::rooms(); g_lara = tr1::lara_item();
-        ++g_generation; g_stamp = 0; g_check = 0; g_place_hold = Hold(); g_out_hold = Hold();
+        ++g_generation; g_stamp = 0; g_check = 0; g_place_hold = Hold(); g_out_hold = Hold(); g_region = -1;
         for (Control& c : g_state.controls) { c.serial = ++g_serial; c.playing = false; }
         classify_rooms();
     }

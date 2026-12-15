@@ -179,6 +179,27 @@ bodies that fall, get up, or stay down at 0). Checked in the game before the upl
 (window 1600 x 1000, Ultra), the 90 driven up the high street, log "Traffic v2 active, 46 road vehicles, 168 physical
 NPCs". Not checked in the game: driving a cab or a bus, hitting people, the Classic graphics.
 
+**After 2.9.0-beta** (2026-12-15; on `trr-dev`, not released): **the town joined up, and no more 383 HD pictures.**
+- World (`laras_home/riverside.py`, `green.py`, `shore.py`; `westborough.py` runs them, so `westborough_build.py OUT`
+  builds everything): the River Wend through the town with five bridges, the seafront (a ragged coast of sandy
+  crescents between rocky points, two piers with lighthouses, a sea that heaves and breaks), Church Green (rooms
+  180..183) from the river walk up to the churchyard's north gate; the town's trees are the countryside's TR2 tree;
+  outdoors the music is the games' own ambience tracks (Ogg, through `stb_vorbis.c`). Seen in the game as a build
+  installed by hand. Not judged by ear yet: the ambience volumes.
+- `src/trg_size.h`: the game takes a `.TRG` of up to 2 GiB - 1 (it refused one over 64 MiB); GYM.TRG is 94 MB now.
+- `src/wide_tex.cpp` / `wide_tex.h` (the header explains it all): **up to 2047 HD pictures a level**. Three limits
+  were in the way: the DLL's list of 384 ids (and its TRM loader's cap), the exe's 512 x 512 texture array of 384
+  slices (class 3, made once at start), and the vertex's layer byte (255). Now the list lives in a buffer of our own
+  (the 4 instructions that address it retargeted), the exe's LoadList / LoadMore (interface table +0x240 / +0x248)
+  are ours and make the array again with as many slices as the level needs (a multiple of 128, at most the GPU's
+  limit, 2048 on a 4070 Super; it never shrinks), and the room vertex shaders are linked again with a decode:
+  a layer 256..2047 keeps its low byte in the normal's w and its high bits, with the sway weight / 8, in a negative
+  p[3] (`wide::encode`; no TR1-3 `.TRG` has a negative p[3]). Rough Rock's per-layer tables (class, grass, relief
+  slice) are one `uvec4 uLayerTab[256]`, 16 bits a layer. `[engine] wide_textures=0` switches it off. Seen in the
+  game with a test GYM.TRG of 450 ids (572 with the TRMs' own): 640 slices, the ground on layer 450 drawn with its
+  picture and Rough Rock's look for it. The builder still writes one byte a layer (open item 16).
+- `src/testctl.cpp` / `testctl.h`: the test channel (section 3), so a test needs neither the keyboard nor the front.
+
 ## 2. Branches and rules
 
 - `trr-dev` is the active branch and the source of truth. Since 2026-12-09 `main` follows it (the owner's call: a
@@ -216,6 +237,18 @@ powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome <that folder>
 - Test runs can override settings without touching the user's `trr.ini`: a `trr_test.ini` beside it (same sections
   and keys) wins over it for everything read with `cfg_int` (logged as `(trr_test.ini)`). Delete it afterwards; a
   panel that saves still writes its values into `trr.ini`.
+- **Test channel** (`src/testctl.h`; on only with a `trr_test.ini`): commands in `1\trr_cmd.txt` (write it whole: a
+  `.tmp` renamed) run inside the game's input poll (`gate.cpp`), so they reach the title and the ring too and the game
+  window can stay small behind other windows while the owner works: `hold <keys> <polls>` (`fwd back left right jump
+  draw action walk look stepl stepr roll inv enter esc`, joined by `+`, or a hex mask), `release`, `wait <polls>`,
+  `tp x y z room yaw` (ItemNewRoom, the camera with her), `shot <png>` (the frame read back from GL after Rough Rock's
+  finish). A poll is a tick (30 a second) in a level, a frame in the menus. When all have run, `1\trr_cmd.done` says
+  `done <n> level <l> lara <x> <y> <z> <room> <yaw>`. `[test] window=x,y,w,h` keeps the window there (on a level load
+  the game grew it to 512 x 32768); a window handle in `1\trr_focus.txt` gets the front back from the game during its
+  first 30 seconds (the game takes it at start, even when started with SW_SHOWNOACTIVATE). The game goes on at 30
+  ticks a second behind other windows. Lara's Home takes 40..60 s to load: send `wait 60` until the line says level 0.
+  Start a test: write `trr_test.ini` and `trr_focus.txt`, start `tomb123.exe` without activating it, send
+  `hold enter 1` + `wait 90` until level 0. End: close the game, delete `trr_test.ini` and the channel's files.
 - Local install (game closed): a helper that does what is needed is simple to recreate: build with tests, check the
   SHA-256 of `1\tomb1_orig.dll` (979990F9...), refuse while `tomb123.exe` runs, back up the old `1\tomb1.dll`,
   copy `build\tomb1.dll`, never overwrite the user's `trr.ini`.
@@ -251,10 +284,13 @@ powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome <that folder>
   LookAt hook), `quest_ui.cpp` (the GDI+ dialogue box), `lara_hd.cpp` (outfit switch, gun hands for Lara's Home).
   The format for level authors is `docs/QUESTS.md`, which `package.ps1` puts in the zip. `quest_logic.h`: routes and
   zones without game access.
-- Sound: `sound_mix.cpp` (`.sound` files, WAV and IMA decoding, the mixer; no game access, `test/sound_test.cpp`) and
+- Sound: `sound_mix.cpp` (`.sound` files, WAV and IMA decoding, the games' Ogg tracks streamed through stb_vorbis
+  (`stb_vorbis.c`, public domain, compiled once in `vorbis.c`), the mixer; no game access, `test/sound_test.cpp`) and
   `sound.cpp` (the hooks, which room is what space, the host's volumes; `test/sound_runtime.cpp`). The format is
   `docs/SOUNDS.md`, also in the zip. Settings `[sound]` in trr.ini.
 - Settings: `trr.ini` (documented inline, one section per mod). A 1.x `trmod.ini` is read when there is no `trr.ini`.
+- Engine limits: `trg_size.h` (a `.TRG` up to 2 GiB - 1), `wide_tex.cpp` (up to 2047 HD pictures a level; section 1,
+  "After 2.9.0-beta"). Test channel: `testctl.cpp` (section 3).
 - Hooks are guarded: a missing or mismatching prologue turns that rule or mod off and says so in `trr.log`;
   `fair.cpp` additionally wraps each hook body in SEH and switches itself off on a fault.
 - `laras_home/`: the extended Lara's Home's level builder (Python; `laras_home/README.md`). It writes the
@@ -537,6 +573,25 @@ Play-test checklist (nothing below has been seen in the game yet):
 15. Sound, people and bell (2026-12-13), still open: how it sounds to a person (levels were only measured); the
     texture classes of levels 2 to 15 have not been looked at since the fix; made-to-measure motions (NVIDIA Kimodo,
     text to motion) were researched, not tried: the weights want a licence accepted by the owner.
+16. **Wide HD textures, the builder's side** (2026-12-15). The DLL takes layers up to 2047 (`src/wide_tex.h`), but
+    `laras_home` still holds a layer in one byte: `VDT['n'][:, 3]` is `u1` and some twenty modules set it directly
+    (`grep -n "\['n'\]\[" laras_home/*.py`), `build_home.py` has `MAX_LAYERS = 255` and two asserts
+    `len(new_ids) + 4 <= MAX_LAYERS` (the engine appends up to 4 ids of its own after the list: sky, 0x2323, 0x238A,
+    8999, and the sky room addresses them), `lay_map = np.arange(256)`, `itemcheck.py` asserts `len(hd_ids) <= 250`,
+    `wallport.py`'s notes count a byte. To do: carry the layer wider until the `.TRG` is written (a field of its own
+    next to `n`, or `n[3]` kept as the low byte and a high part beside it), write it with the same encoding as
+    `wide::encode` (layer <= 255: n3 = layer, p3 = weight; else n3 = layer & 255, p3 = -1 - ((layer >> 8) << 12 |
+    min(4095, (weight + 4) // 8))) and decode it in every reader (`trg.py`, `layhist.py`, `laycount.py`, ...). The
+    budget: the `.TRG`'s ids + 4 + the TRMs' ids <= 2047. Check also the room records whose float params are layers
+    (`LAYER_PARAMS`): read by the DLL's TRM loader, not tried above 255. Then a picture can be added for every new
+    surface instead of sharing the 250 there are.
+17. **Asset tools** (owner's wish, 2026-12-15): "what is needed" in a line, the result made, applied and tried in the
+    game at once, and again. (a) Material maps for a picture (height, gloss) from an image model with the picture as
+    the reference; the engine side: Rough Rock takes a supplied height map in place of the relief it works out
+    (`relief.cpp`), and a gloss term. (b) Motions: `laras_home/motion.py` + `motions/generate.py` (NVIDIA Kimodo) to
+    the level in one command, then played through the test channel. (c) Voice and sound effects from local models:
+    Lara's lines in a new voice designed to suit the character (never cloned from the actor's recordings), NPCs in
+    voices of their own; models are downloaded only with the owner's OK (name and size first).
 
 Not built (ideas from the research): melee token / slot ring (limit simultaneous melee), chase hesitation, off-view
 threat indicator, quick turn. Roadmap: a signature/AOB fallback so a game update does not switch the mod off,

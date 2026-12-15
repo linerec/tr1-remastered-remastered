@@ -1,10 +1,11 @@
 # Sounds and acoustic spaces
 
 Put UTF-8 `.sound` files and their WAV files in `trr_sounds` beside the proxy DLL, alongside `trr_quests`.
+A sound can also be one of the games' own music or ambience tracks, read from the player's install (`track`).
 Files are read in filename order. Edits, additions and deletions are checked once a second while playing;
 decoding happens on a worker. A reload fades the old bank out before the new one fades in. Large files can
 take longer to decode. Errors in `trr.log` use `sound: filename:line: message`. An invalid section is skipped;
-an unreadable WAV is skipped, leaving the other variants usable.
+an unreadable or missing file is skipped, leaving the other variants (or a bed's fallback) usable.
 
 ```ini
 [level]
@@ -18,17 +19,29 @@ reverb = hall 3
 rooms = 105
 reverb = echo 2
 
+[space town]
+rooms = 102-104 119-172
+reverb = off
+
 [space outside]
 where = outdoors
 reverb = off
 
-[bed wind]
+[bed country]
+track = 3:120
 file = wind.wav
-where = outdoors
-volume = 40
-fade = 2000
-bus = sfx
+where = outside
+volume = 100
+fade = 3000
+bus = music
 start = resume
+
+[bed town]
+track = 3:73
+file = wind.wav
+where = town
+volume = 60
+bus = music
 
 [bed sea]
 file = sea.wav
@@ -65,7 +78,7 @@ A room without sky also counts as outdoors when at least a fifth of its non-wall
 into outdoor rooms; this propagates through stacked rooms. Classification is taken once at level start,
 including save loads and restarts. Door movements and room flips do not reclassify it during play.
 
-Use `rooms = 98 99` and/or `area = x0 z0 x1 z1`. Areas include their edges. Either selector can match.
+Use `rooms = 98 99 119-172` (numbers and inclusive ranges) and/or `area = x0 z0 x1 z1`. Areas include their edges. Either selector can match.
 Optional `height = y0 y1` restricts both selectors. X and Z are floor tiles (1024 world units); heights
 are world units, increasing downwards. The first matching explicit space wins. `where = outdoors` is a
 fallback for unclaimed outdoor rooms. The selected camera space and indoor/outdoor state must remain
@@ -83,7 +96,8 @@ A bed loops while its place is audible. Several beds can overlap: wind continues
 
 | Key | Meaning / default |
 | --- | --- |
-| `file` | WAV filename in the same directory; no paths. Required. |
+| `file` | WAV filename in the same directory; no paths. |
+| `track` | `game:number`, one of the games' own tracks: `3:73` is `3\TRACKS\73.OGG` in the game folder (game 1..3, number 0..999). |
 | `where` | `outdoors`, `indoors`, `everywhere`, or a space ID. Several words mean any of them. Default `everywhere`. |
 | `volume` | 0..100 percent, default 100. |
 | `fade` | Fade in/out in milliseconds, 0..60000; default 2000. A minimum 10 ms ramp prevents clicks. |
@@ -92,8 +106,10 @@ A bed loops while its place is audible. Several beds can overlap: wind continues
 | `bus` | `sfx` (default) or `music`; follows that game volume setting. |
 | `start` | `resume` (default) resumes a silent bed where it stopped; `begin` restarts after it has faded completely out. |
 
-Outdoor beds remain audible indoors at 18% gain with a low-pass filter. If another word in `where` already
-matches the indoor place, it plays normally there. This is a simple wall-muffling rule, not portal tracing;
+Outdoor beds remain audible indoors at 18% gain with a low-pass filter: beds of `outdoors`, and beds of the
+outdoor space the camera was last in (before any, the `where = outdoors` fallback space). So a town's bed, not
+the countryside's, is heard muffled inside a town house. If another word in `where` already matches the indoor
+place, it plays normally there. This is a simple wall-muffling rule, not portal tracing;
 it can be heard throughout an interior. Use `near` / `range` to localize exterior sources. Space-only beds,
 such as the organ, fade completely out when the camera leaves that space.
 
@@ -103,9 +119,10 @@ volume, pan and filter changes are also ramped per sample.
 
 ## One-shots
 
-`[sound id]` uses `file`, `volume`, `bus` and `range` as above. Repeat `file` to provide random variants;
-with two or more usable files the last chosen variant is never immediately repeated. Beds use the first
-usable file. A quest action `do = sound bell` or an NPC `voice = bell` starts the one-shot. The C++ interface
+`[sound id]` uses `file`, `track`, `volume`, `bus` and `range` as above. Repeat `file` to provide random
+variants; with two or more usable files the last chosen variant is never immediately repeated. Beds use the
+first usable file (`file` and `track` lines in their order): list a track first and a WAV after it as the
+fallback for an install without that track. A bed on a fallback is noted in `trr.log`. A quest action `do = sound bell` or an NPC `voice = bell` starts the one-shot. The C++ interface
 is `sound::play(id)` and `sound::stop(id)` in `sound.h`. One voice per ID is kept; retriggering fades the
 previous voice out and restarts it. `stop` fades out over 100 ms.
 
@@ -115,13 +132,20 @@ as exterior sources when the listener is indoors: 35% gain and a low-pass filter
 positioned source inside a building, so use an unpositioned sound for indoor speech or music. Without `at`,
 the source keeps its stereo image and has no wall attenuation or distance falloff.
 
-## WAVs, limits and settings
+## WAVs, game tracks, limits and settings
 
 WAVs must be PCM 16-bit or Microsoft IMA ADPCM (format `0x11`), mono or stereo, 22050 or 44100 Hz.
 IMA uses complete blocks with four-byte channel groups; a `fact` chunk can trim the decoded last block.
 22.05 kHz is linearly interpolated to the host's 44.1 kHz output. Other encodings and rates are rejected.
+
+`track` files are Ogg Vorbis, mono or stereo (the remaster's tracks are 44.1 kHz stereo). They are never
+copied: the mod reads them from the player's install, two folders above `trr_sounds`. A level load keeps the
+compressed file in memory and decodes only its first 4096 frames; the rest is decoded while it plays
+(stb_vorbis, `src/stb_vorbis.c`, public domain or MIT), a few milliseconds of one core per second of sound.
+Any file whose first bytes are `OggS` is read as Ogg Vorbis, so `file = x.ogg` works too.
+
 Limits are 1 MiB per script, 64 sound sections across the scripts, 64 MiB per file and decoded clip,
-and 256 MiB decoded samples per level bank. Several levels may be declared, but only the current level's
+and 256 MiB per level bank (decoded samples plus compressed tracks). Several levels may be declared, but only the current level's
 WAVs are decoded. Avoid huge banks if you need reloads to finish within two seconds.
 
 In `trr.ini`:
@@ -158,7 +182,8 @@ The latter is a conservative buffer-shape check, not proof of the sample format.
 format is never mixed. Edits produce another `loaded` line, and bad assets report their file and line.
 At level exit expect `sound: level ended; beds stopped, reverb type 3 restored`.
 
-Live listening still needs the game: walk house -> outdoors -> church -> cave -> coast and back, swing
+Live listening still needs the game: walk house -> outdoors -> church -> cave -> coast -> town -> mountain
+and back, swing
 the camera through a doorway, play a bell while turning and moving away, change both game volume sliders,
 enter water, pause/open inventory, return to the title and switch to TR2/TR3. Confirm dry outdoor game
 effects, distinct church/cave acoustics, wind under the sea, muffling indoors, smooth transitions and no

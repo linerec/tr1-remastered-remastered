@@ -515,7 +515,7 @@ constexpr uint32_t HD_SLOT_STRIDE    = 0x68;
 constexpr uint32_t HD_SLOT_DATA      = 0x10;
 constexpr uint32_t RVA_HD_LOAD_SLOT  = 0x96040;    // void (slot*)
 constexpr uint32_t RVA_HD_SET_OUTFIT = 0x76040;    // void ()
-constexpr uint32_t RVA_TEX_IDS       = 0x314340;   // uint16[]
+constexpr uint32_t RVA_TEX_IDS       = 0x314340;   // uint16[384]; moved by wide_tex.cpp: use wide::list()
 constexpr uint32_t RVA_TEX_COUNT     = 0x2E1044;   // uint16
 constexpr uint32_t RVA_LEVEL_PATHS   = 0xC7620;    // const char*[0x1A]: "DATA\\GYM.PHD" ...
 

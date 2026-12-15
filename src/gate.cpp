@@ -13,6 +13,7 @@
 
 #include "common.h"
 #include "game_tr1.h"
+#include "testctl.h"
 
 namespace trmod {
 
@@ -63,14 +64,14 @@ uint32_t __fastcall poll_hook(void* block, int demo) {
             uint8_t* ifc = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR);
             if (ifc) *reinterpret_cast<int32_t*>(ifc + tr1::IFACE_HOTKEY) = -1;
         }
-        return 0;
+        return testctl::poll(0, block);
     }
     if (g_rearm && InterlockedExchange(&g_rearm, 0)) g_held |= f;
     if (g_held) {
         g_held &= f;
         f &= ~g_held;
     }
-    return f;
+    return testctl::poll(f, block);   // (the test channel: only with trr_test.ini)
 }
 
 }  // namespace

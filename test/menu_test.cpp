@@ -124,6 +124,9 @@ void menu_test_start();
 int menu_test_screen();
 bool menu_test_trr();
 void menu_test_view(ui::View* v);
+namespace testctl {
+uint32_t poll(uint32_t flags, void*) { return flags; }   // (the test channel is off here)
+}  // namespace testctl
 }  // namespace trmod
 
 using namespace trmod;

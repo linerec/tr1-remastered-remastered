@@ -244,7 +244,8 @@ def populate(L,A,H,out):
         actors.append(dict(id=key,oid=oid,item=len(L.items)-1,room=ri,path=path,loop=looping,radius=rad,speed=speed))
     # Each circuit has its own lanes. The vehicle speeds on one circuit match.
     routes=[]
-    for j,widths in enumerate([(1,1,2),(2,2),(2,2,2,3),(3,2,2,2),(2,2,3,2),(3,3,3),(3,3,3)]):
+    # no circuits in the river row; north of it they stop at the esplanade (x 166)
+    for j,widths in enumerate([(1,1,2),(2,2),(),(2,2,2,1),(1,2,2,2),(2,1,2,1,1),(1,1,2,1,2)]):
         x=12
         z=80+24*j
         for n in widths:
@@ -255,10 +256,27 @@ def populate(L,A,H,out):
             r=j*14+(7 if i%3==1 else 0)
             oid=(138,137,139,137,139,138)[(2*i+j)%6]
             add(oid,p[r:]+p[:r],True,(92,114,101,124)[i%4],0,FLEET[oid][1],FLEET[oid][0][2:].lower())
-    # Place many more walkers near the gate, squares and shops than on the outer streets.
+    # Place many more walkers near the gate, squares and shops than on the outer streets; on the river walks
+    # and the promenade too. Always 109 of them (src/street_traffic.h).
+    import riverside as rv
+    walkers=[]
+    extra=[]
     for i,(x,z,r,s) in A.items():
         if i==119:continue
-        clock=(x+11,z+12) in ((45,116),(133,164),(177,212))
+        clock=(x+11,z+12) in rv.CLOCKS
+        if x>=188:
+            continue
+        if z==128:
+            if x==166:
+                walkers+=[(i,0,[(166.6,128.75),(170.4,128.75)],False),(i,1,[(170.4,151.25),(166.6,151.25)],False)]
+            else:
+                walkers+=[(i,0,[(x+3,128.75),(x+19,128.75)],False),(i,1,[(x+19,151.25),(x+3,151.25)],False)]
+                extra+=[(i,2,[(x+17,129.4),(x+5,129.4)],False),(i,3,[(x+5,150.6),(x+17,150.6)],False)]
+            continue
+        if x==166:
+            walkers+=[(i,0,[(168.6,z+2),(168.6,z+22)],False),(i,1,[(170.3,z+22),(170.3,z+2)],False)]
+            extra+=[(i,2,[(169.45,z+6),(169.45,z+18)],False)]
+            continue
         if clock:
             paths=[[(4,7),(4,18)],[(18,5),(18,18)],[(6,3.5),(16,3.5)],[(16,20.5),(6,20.5)],
                    [(5,6),(17,6)],[(17,18),(5,18)]]
@@ -268,14 +286,17 @@ def populate(L,A,H,out):
             if i in (120,121,124,126):
                 paths+=[[(3.5,14.5),(8.25,14.5)],[(18.25,9.5),(14.5,9.5)]]
         for j,local in enumerate(paths):
-            path=[(x+u,z+v) for u,v in local]
-            if (i+j)%3==1:path.reverse()
-            # Start walkers at different positions rather than at every corner simultaneously.
-            a,b=path
-            if (i+j)%2 and not clock:
-                path[0]=(a[0]+(b[0]-a[0])*.25,a[1]+(b[1]-a[1])*.25)
-            oid=(7,25,148)[(i+j)%3]
-            add(oid,path,False,0,1+(i+j)%4,.245,'pedestrian')
+            walkers.append((i,j,[(x+u,z+v) for u,v in local],clock))
+    walkers+=extra[:109-len(walkers)]
+    assert len(walkers)==109,len(walkers)
+    for i,j,path,clock in walkers:
+        if (i+j)%3==1:path.reverse()
+        # Start walkers at different positions rather than at every corner simultaneously.
+        a,b=path
+        if (i+j)%2 and not clock:
+            path[0]=(a[0]+(b[0]-a[0])*.25,a[1]+(b[1]-a[1])*.25)
+        oid=(7,25,148)[(i+j)%3]
+        add(oid,path,False,0,1+(i+j)%4,.245,'pedestrian')
     assert len(L.items)<=240,len(L.items)
     (out/'trr_quests'/'westborough.quest').write_text('\n'.join(lines)+'\n',encoding='ascii')
     return actors

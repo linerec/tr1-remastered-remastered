@@ -16,6 +16,9 @@
 #include "common.h"
 #include "game_tr1.h"
 #include "sha256.h"
+#include "trg_size.h"
+#include "testctl.h"
+#include "wide_tex.h"
 
 // Targets of the exported stubs in stubs.asm (jmp [g_fwd_*]). Until the original DLL is found they point
 // at missing_original(), so a broken install shows a message instead of jumping to address 0.
@@ -297,6 +300,96 @@ bool patch_call(uint8_t* site, void* expected, void* hook) {
     return true;
 }
 
+// A level's HD geometry (<LEVEL>.TRG) up to 2 GiB - 1 instead of 64 MiB: see trg_size.h.
+using LoadTrgFn = uint64_t (*)(const char* level);
+LoadTrgFn g_load_trg = nullptr;
+uint8_t* g_trg_big = nullptr;   // a file over 64 MiB is read into this while LoadTRG runs
+int32_t g_trg_size = 0;         // the size LoadTRG saw last (0: it found no file)
+
+// In LoadTRG in place of its size check and the exe's buffer (rcx = the size, rdx = the open FILE*). Null refuses
+// the file: LoadTRG then returns 0 as it did for a file over 64 MiB, and the level is drawn without its HD geometry.
+void* trg_buffer(int32_t size, void* file) {
+    g_trg_size = size;
+    const int64_t bytes = trg::buffer_bytes(size);
+    if (bytes == 0) {   // the game's own 64 MiB buffer, as without TRR
+        uint8_t* const iface = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR);
+        return reinterpret_cast<void* (*)()>(*reinterpret_cast<void**>(iface + trg::IFACE_SCRATCH))();
+    }
+    if (bytes > 0) {
+        g_trg_big = static_cast<uint8_t*>(
+            VirtualAlloc(nullptr, static_cast<SIZE_T>(bytes), MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+        if (g_trg_big) return g_trg_big;
+        log("trg: no %lld MiB of memory for the level's HD geometry (%lu); the level is drawn without it",
+            static_cast<long long>(bytes >> 20), GetLastError());
+    } else {
+        log("trg: the level's .TRG is empty or 2 GiB or more; the level is drawn without its HD geometry");
+    }
+    reinterpret_cast<int (*)(void*)>(g_base + trg::RVA_FCLOSE)(file);
+    return nullptr;
+}
+
+// LoadTRG, then the big buffer goes: everything it keeps is copied out (the geometry to the GPU, the records into
+// the level memory pool) by the time it returns.
+uint64_t load_trg_hook(const char* level) {
+    g_trg_size = 0;
+    const uint64_t ok = g_load_trg(level);
+    if (g_trg_size > 0) {
+        const int32_t used = *reinterpret_cast<const int32_t*>(g_base + trg::RVA_POOL_USED);
+        const int32_t left = *reinterpret_cast<const int32_t*>(g_base + trg::RVA_POOL_LEFT);
+        log("trg: %s.TRG, %.1f MiB%s: %s; level memory pool %.1f MiB used, %.1f MiB left", level ? level : "?",
+            g_trg_size / 1048576.0, g_trg_big ? " (a buffer of its own)" : "", ok ? "loaded" : "NOT loaded",
+            used / 1048576.0, left / 1048576.0);
+    }
+    if (g_trg_big) {
+        VirtualFree(g_trg_big, 0, MEM_RELEASE);
+        g_trg_big = nullptr;
+    }
+    return ok;
+}
+
+void trg_size_patch() {
+    auto* exe = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(exe + reinterpret_cast<IMAGE_DOS_HEADER*>(exe)->e_lfanew);
+    if (nt->FileHeader.TimeDateStamp != trg::EXE_TIMESTAMP || nt->OptionalHeader.SizeOfImage != trg::EXE_IMAGE_SIZE) {
+        log("trg: the game's exe is not the supported build (time stamp %08lX, size %lX); .TRG files stay at 64 MiB",
+            nt->FileHeader.TimeDateStamp, nt->OptionalHeader.SizeOfImage);
+        return;
+    }
+    uint8_t* const at = g_base + trg::RVA_SIZE_CHECK;
+    uint8_t* const call = g_base + trg::RVA_LOAD_CALL;
+    int32_t rel;
+    memcpy(&rel, call + 1, 4);
+    if (memcmp(at, trg::k_old, trg::PATCH_LEN) != 0 || call[0] != 0xE8 || call + 5 + rel != g_base + trg::RVA_LOAD) {
+        log("trg: LoadTRG's bytes differ; .TRG files stay at 64 MiB");
+        return;
+    }
+    uint8_t* const stub = static_cast<uint8_t*>(alloc_near(at, 16));
+    uint8_t code[trg::PATCH_LEN];
+    if (!stub || !trg::build_patch(reinterpret_cast<uintptr_t>(at), reinterpret_cast<uintptr_t>(stub), code)) {
+        log("trg: no executable memory near LoadTRG; .TRG files stay at 64 MiB");
+        return;
+    }
+    void* const fn = reinterpret_cast<void*>(&trg_buffer);
+    stub[0] = 0x48; stub[1] = 0xB8;           // mov rax, imm64
+    memcpy(stub + 2, &fn, 8);
+    stub[10] = 0xFF; stub[11] = 0xE0;         // jmp rax
+    FlushInstructionCache(GetCurrentProcess(), stub, 16);
+    g_load_trg = reinterpret_cast<LoadTrgFn>(g_base + trg::RVA_LOAD);
+    if (!patch_call(call, g_base + trg::RVA_LOAD, reinterpret_cast<void*>(&load_trg_hook))) {
+        log("trg: LoadTRG's call not hooked; .TRG files stay at 64 MiB");
+        return;
+    }
+    DWORD old;
+    if (!VirtualProtect(at, trg::PATCH_LEN, PAGE_EXECUTE_READWRITE, &old)) {
+        log("trg: VirtualProtect failed (%lu); .TRG files stay at 64 MiB", GetLastError());
+        return;
+    }
+    memcpy(at, code, trg::PATCH_LEN);
+    VirtualProtect(at, trg::PATCH_LEN, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), at, trg::PATCH_LEN);
+    log("trg: a level's .TRG may be up to 2 GiB - 1 (was 64 MiB); one over 64 MiB gets a buffer of its own");
+}
+
 bool init(HINSTANCE self) {
     wchar_t path[MAX_PATH];
     GetModuleFileNameW(self, path, MAX_PATH);
@@ -359,11 +452,15 @@ bool init(HINSTANCE self) {
     home_exit_patch();
     room_bounds_guard();
     hair_range_patch();
+    trg_size_patch();
+    wide::setup();
+    testctl::install();   // (only with trr_test.ini; before rock, whose SwapBuffers hook goes around it)
 
     for (int i = 0; i < k_mod_count; ++i) {
         k_mods[i]->available = k_mods[i]->init ? k_mods[i]->init() : true;
         log("mod '%s': %s", k_mods[i]->name, k_mods[i]->available ? "available" : "not listed (disabled, or applied at start-up)");
     }
+    wide::hook_shaders();   // after rock's hooks: the room shaders are linked again before it copies them
 
     g_orig_lara_control = reinterpret_cast<LaraControlFn>(g_base + tr1::RVA_LARA_CONTROL);
     if (!patch_call(g_base + tr1::RVA_LARA_CALL, g_base + tr1::RVA_LARA_CONTROL,

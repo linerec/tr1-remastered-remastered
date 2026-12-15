@@ -1,5 +1,6 @@
 // White-box host fixture: exercise private hooks without a game or an audio device.
 #include "../src/sound.cpp"
+#include "sound_ogg_fixture.h"
 #include <cstdarg>
 
 namespace trmod {
@@ -122,6 +123,44 @@ int sound_runtime_tests() {
         *reinterpret_cast<void**>(image+1400) == reinterpret_cast<void*>(&write_hook), "PE import hook resolves by name and preserves original function");
     check(!replace_import(image,"absent",reinterpret_cast<void*>(&write_hook),&original), "absent PE import is left alone");
     VirtualFree(image,0,MEM_RELEASE);
+
+    // The file worker in a scratch game folder: a missing game track is logged and its bed plays the next file; a
+    // present track is read from the game's own TRACKS folder, two levels above trr_sounds.
+    wchar_t temp[MAX_PATH] = {}; GetTempPathW(MAX_PATH, temp);
+    const std::wstring root = std::wstring(temp) + L"trr_sound_test_" + std::to_wstring(GetCurrentProcessId());
+    const std::wstring folders[] = {root, root + L"\\1", root + L"\\1\\trr_sounds", root + L"\\2", root + L"\\2\\TRACKS"};
+    for (const std::wstring& d : folders) CreateDirectoryW(d.c_str(), nullptr);
+    const std::wstring files[] = {folders[2] + L"\\t.sound", folders[2] + L"\\quiet.wav", folders[4] + L"\\5.OGG"};
+    auto put = [](const std::wstring& path, const void* data, size_t size) {
+        HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (f == INVALID_HANDLE_VALUE) return false;
+        DWORD written = 0; const bool ok = WriteFile(f, data, static_cast<DWORD>(size), &written, nullptr) && written == size;
+        CloseHandle(f); return ok;
+    };
+    const char script[] = "[bed town]\ntrack = 3:99\nfile = quiet.wav\n[bed fields]\ntrack = 2:5\nfile = quiet.wav\n";
+    const uint8_t wav[] = {'R','I','F','F',44,0,0,0,'W','A','V','E','f','m','t',' ',16,0,0,0,1,0,1,0,0x44,0xAC,0,0,0x88,0x58,1,0,2,0,16,0,
+                           'd','a','t','a',8,0,0,0,1,0,2,0,3,0,4,0};
+    const bool written = put(files[0], script, sizeof(script) - 1) && put(files[1], wav, sizeof(wav)) && put(files[2], kOggFixture, sizeof(kOggFixture));
+    auto* job = new Load(); job->dir = folders[2]; job->level = 0; job->generation = 1;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&load_worker), &job->module);
+    HANDLE worker = CreateThread(nullptr, 0, load_worker, job, 0, nullptr);
+    const bool done = worker && WaitForSingleObject(worker, 20000) == WAIT_OBJECT_0;
+    if (worker) CloseHandle(worker);
+    bool fallback = false, track = false, logged = false, noted = false;
+    if (done && job->bank && job->bank->entries.size() == 2) {
+        const Entry& town = job->bank->entries[0]; const Entry& fields = job->bank->entries[1];
+        fallback = town.clips.size() == 1 && town.clips[0].ogg.empty() && town.clips[0].pcm.size() == 4;
+        track = fields.clips.size() == 1 && !fields.clips[0].ogg.empty() && fields.clips[0].channels == 2;
+        for (const std::string& p : job->bank->problems) {
+            logged = logged || p.find("t.sound:2: ..\\..\\3\\TRACKS\\99.OGG: cannot read") == 0;
+            noted = noted || p == "t.sound:3: bed town plays its fallback quiet.wav";
+        }
+    }
+    check(written && done && fallback && track && logged && noted, "file worker: a missing game track is logged and falls back, a present one is read from the game folder");
+    if (done) delete job;
+    for (const std::wstring& f : files) DeleteFileW(f.c_str());
+    for (int i = 4; i >= 0; --i) RemoveDirectoryW(folders[i].c_str());
+
     g_mixer = Mixer(); g_audio_bank.store(nullptr); g_bank.reset(); g_retiring.reset(); g_rooms = nullptr;
     VirtualFree(g_base,0,MEM_RELEASE); g_base = nullptr;
     return failures;

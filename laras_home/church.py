@@ -48,6 +48,7 @@ CY_RECT = (106, 133, 76, 92)
 GRAVES = [(116, 87), (118, 87), (120, 87), (122, 87), (124, 87), (117, 89), (119, 89), (121, 89), (123, 89),
           (129, 79), (129, 81), (129, 83), (129, 85), (131, 80), (131, 82), (131, 84),
           (122, 77), (124, 77), (126, 77), (108, 80), (108, 82), (108, 84), (108, 86), (110, 79)]
+NORTH_GATE = (119, 120)                     # the gate in the north wall, down to Westborough's Church Green
 YEWS = [(108.5, 77.6, 1.7), (108.6, 89.6, 1.9), (131.5, 89.4, 1.8), (131.5, 77.5, 1.6), (126.5, 89.5, 1.7),
         (113.0, 89.5, 1.8)]
 CHURCH_CENTRE = (119 * S, ZC)
@@ -78,6 +79,8 @@ def churchyard(Kmap):
     for sx in range(x0, x1):
         Kmap[(sx, z1 - 1)] = 'cwall'
     Kmap[(112, 75)] = Kmap[(113, 75)] = 'gravel'                 # through the boundary hedge: the lychgate
+    for sx in NORTH_GATE:                                       # the north gate (green.py's Church Green beyond)
+        Kmap[(sx, z1 - 1)] = Kmap[(sx, z1 - 2)] = 'gravel'
     for sz in range(76, 80):
         Kmap[(112, sz)] = Kmap[(113, sz)] = 'gravel'
     for sx in range(114, 120):

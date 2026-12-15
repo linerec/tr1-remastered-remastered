@@ -1415,7 +1415,10 @@ def main():
             k['n44'] += 1
         k['r44'] += recs
     say('shutters in the openings of rooms that are not there: leaves', nshut)
-    # the countryside rooms
+    # the countryside rooms; the tree is kept for the town (westborough.py plants it in its parks)
+    np.savez(os.path.join(OUT, 'tree_proto.npz'), params=np.array(foliage_params[0], np.float32),
+             **{f'{k}_{n}': a for n, (t, p, V, I) in enumerate(tree_proto)
+                for k, a in (('type', np.array([t])), ('p', np.array(p, np.float32)), ('V', V), ('I', I))})
     hd = C.hd_rooms(lambda i: new_ids.index(i) + 1, tree_proto, foliage_params[0])
     ms = C.index_of('MS')
     hd[ms] = WP.cut_ms(hd[ms], A.rooms[ms])                # the mountain's sea-cliff skirt, where the tunnel goes
@@ -1508,7 +1511,7 @@ def main():
     assert allidx.max() < len(allv)
     windows_in(allidx, allv)
     # one record per distinct vertex that an index uses, in first-use order: the vertices are room-relative bytes,
-    # so equal records mean the same thing in any room. Keeps the TRG under the engine's 64 MiB (see below).
+    # so equal records mean the same thing in any room. Keeps the TRG small (the engine's limit: see below).
     nv0 = len(allv)
     used = np.unique(allidx)
     raw = np.ascontiguousarray(allv).view(np.dtype('V20'))
@@ -1565,9 +1568,10 @@ def main():
     phd = write_tr1(A)
     open(os.path.join(OUT, 'GYM.PHD'), 'wb').write(phd)
     trg = write_trg(T)
-    # a bigger TRG loses its tail in the game (the last vertices: the sky dome's sea went black, 2026-12-10)
-    assert len(trg) < (64 << 20) - (1 << 20), f'GYM.TRG {len(trg)} bytes: over the 63 MiB budget'
-    say(f'GYM.TRG {len(trg)} bytes ({len(trg) / (1 << 20):.1f} MiB of 64)')
+    # The game alone refuses a TRG over 64 MiB and draws the classic rooms instead, which have no sky room: the black
+    # sky and missing sea of 2026-12-10. TRR's proxy (src/trg_size.h) takes up to 2 GiB - 1; over 64 MiB needs it.
+    assert len(trg) < (2 << 30) - 1, f'GYM.TRG {len(trg)} bytes: over the engine\'s 2 GiB'
+    say(f'GYM.TRG {len(trg)} bytes ({len(trg) / (1 << 20):.1f} MiB{"; over 64 MiB: needs TRR" if len(trg) > 64 << 20 else ""})')
     open(os.path.join(OUT, 'GYM.TRG'), 'wb').write(trg)
     open(os.path.join(OUT, 'GYM.TEX'), 'wb').write(write_tex(tex_ids, tex_lay))
     E.write(OUT)

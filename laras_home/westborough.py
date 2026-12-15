@@ -8,14 +8,17 @@ sys.path.insert(0,str(HERE))
 import gray_city as g
 from gray_city import rect,S,Y,SKY,W,D,AVENUE,FIRST,MARKET,CARD,sector,portal_both
 import trlev,trg,people
+import riverside as rv
+import green
+import shore
 from interior import VDT
 from country import SUN
 
 def layout():
     A,H,F,P=g.layout()
     parks=set()
-    clocks={(45,116),(133,164),(177,212)}
-    greens={(1,4),(3,5),(4,3),(6,4),(8,2),(5,5),(0,6),(8,6)}
+    clocks=set(rv.CLOCKS)
+    greens=rv.GREENS
     for j in range(7):
         for i in range(4 if j<2 else 9):
             if i<4 and j<4:
@@ -25,6 +28,8 @@ def layout():
             for p in rect(*A[max(A)]):
                 assert p not in H
                 H[p],F[p]=0,1
+            if j==2 or i>=7:
+                continue    # the river row and the seafront (riverside.py)
             def mass(u,v,w,d,h,t=1):
                 for p in rect(u,v,u+w,v+d):
                     assert h>H[p] and h<=88
@@ -36,9 +41,9 @@ def layout():
             if (i,j) in greens:
                 for u,v in [(3,3),(14,3),(3,15),(14,15)]:
                     parks.update(rect(x+u,z+v,x+u+6,z+v+6))
-                    # tree sites have real, non-walkable bases
+                    # tree pits: a kerbed bed under each tree (the trunk is a static with collision)
                     for a,b in [(1,1),(4,4)]:
-                        mass(x+u+a,z+v+b,1,1,5)
+                        mass(x+u+a,z+v+b,1,1,1)
                     mass(x+u+1,z+v+4,2,1,2)
                 continue
             # Repeated rows of houses and mews, mixed with office buildings and corner shops.
@@ -76,10 +81,12 @@ def layout():
             H[x,z]=0
     for parcel in P:
         parcel[2]=min(parcel[2],19-(parcel[0]-12)%22)
-    return A,H,F,P,parks,clocks
+    world=rv.reshape(H,P,parks)
+    return A,H,F,P,parks,clocks,world
 
-def add_rooms(L,A,H):
-    g.rooms(L,A,H)
+def add_rooms(L,A,H,W):
+    g.rooms(L,A,rv.Lazy(H))
+    rv.fix_sectors(L,A,H,W)
     index={(x,z):i for i,(x,z,_,_) in A.items()}
     fds={}
     for i,(x,z,r,s) in A.items():
@@ -90,6 +97,24 @@ def add_rooms(L,A,H):
             if k is None or max(k,i)<136:
                 continue
             portal_both(L,i,k,axis,r if axis==0 else s,z if axis==0 else x,s if axis==0 else r,SKY,fds)
+    # the scenery rooms north of the town, each joined to the blocks it borders
+    north=rv.north_rooms(len(L.rooms))
+    for ri,box in north.items():
+        rv.scenery_room(L,box)
+    for ri,(a,_,b,_) in north.items():
+        for i,(x,z,r,s) in A.items():
+            if s==rv.NZ0 and max(a,x)<min(b,r):
+                portal_both(L,i,ri,1,s,max(a,x),min(b,r),SKY,fds)
+    for ri,k in zip(north,list(north)[1:]):
+        portal_both(L,ri,k,0,north[ri][2],rv.NZ0,rv.NZ1,SKY,fds)
+    # the Church Green, up to the churchyard
+    greens=green.add_rooms(L,len(L.rooms),fds)
+    # the bay, between the green and the river's mouth
+    bays=shore.add_rooms(L,len(L.rooms),fds,greens,A)
+    rv.deepen(L,FIRST)
+    sea=[ri for ri,(x,z,u,v) in A.items() if x>=166]+[ri for ri,box in north.items() if box[2]>166]
+    shore.deepen(L,sea+list(bays))
+    return north,greens,bays
 
 # DDS identities are from the existing Home, including its London shop and window atlases.
 # Each entry holds DDS id, atlas quadrant (-1 for the full picture), tint and classic texture.
@@ -104,6 +129,11 @@ M={
  'scarlet':(1200,-2,(1.41,.10,.08),1135),'wine':(1200,-2,(.60,.08,.09),1135),
  'gold':(1200,-2,(1.37,.97,.36),1011),'green':(1200,-2,(.09,.42,.32),1065),
  'bulb':(1200,-2,(1.5,1.3,.72),1569),'glass':(1157,-1,(.46,.63,.72),1016),
+ 'deep':(1188,-1,(.40,.52,.54),1016),'sea':(1188,-1,(.36,.56,.66),1016),'sand':(1188,-1,(1.02,.97,.88),1011),
+ 'stone':(1190,-1,(1.75,1.7,1.6),1011),'cap':(1201,-1,(.92,.91,.88),1011),'field':(3041,-1,(.86,1.0,.62),1008),
+ 'bank':(3041,-1,(.62,.66,.45),1008),
+ 'crag':(1189,-1,(1.45,1.4,1.3),1011),'wetrock':(1189,-1,(.8,.82,.84),1011),
+ 'bed1':(1188,-1,(.78,.8,.74),1011),'bed2':(1188,-1,(.48,.6,.64),1016),
 }
 for n,name in enumerate('sash pale lit shop ital bay pillars pediment door clock mansard col'.split()):
     M[name]=(1204+n//4,n%4,(1.03,1,.98),1135)
@@ -113,8 +143,24 @@ for name,(tid,cell,tint,ot) in M.items():
     UV[name]=[(u,v),(u+k,v),(u+k,v+k),(u,v+k)] if cell!=-2 else [(106,142)]*4
 
 class Borough(g.Surface):
+    def __init__(self,rm):
+        super().__init__(rm)
+        self.extra=[]   # (type, params, VDT, local indices): the trees
+        self.blend=[]   # (points, texture id, params, uv, colour): water layers
+        self.hd_faces=[]    # faces only the HD renderer draws (the scenery beyond the district)
+        self.classic_faces=[]   # faces only the classic renderer draws (the coast, a quad a cell)
+
+    hd_mode=False   # while set, faces are HD only
+
     def face(self,q,n,mat):
-        self.faces.append((q,n,mat))
+        (self.hd_faces if self.hd_mode else self.faces).append((q,n,mat))
+
+    def face_hd(self,q,n,mat,shade=None):
+        # shade: an optional colour factor a corner (4 x 3), times the material's tint
+        self.hd_faces.append((q,n,mat) if shade is None else (q,n,mat,shade))
+
+    def face_classic(self,q,n,mat):
+        self.classic_faces.append((q,n,mat))
 
     def flat(self,x,z,r,s,h,mat,lift=0):
         a,b,c,d=[round(i*S) for i in (x,z,r,s)]
@@ -154,7 +200,7 @@ class Borough(g.Surface):
 
     def ground(self,box,H):
         # One quad can cover several adjacent sectors with the same surface.
-        cells={p:(H[p],self.surface(*p,H[p])) for p in rect(*box)}
+        cells={p:(H[p],self.surface(*p,H[p])) for p in rect(*box) if p in H}
         for x,z in rect(*box):
             if (x,z) not in cells:
                 continue
@@ -170,14 +216,15 @@ class Borough(g.Surface):
                 del cells[p]
             self.flat(x,z,a,b,*key)
         for x,z in rect(*box):
+            if (x,z) not in H:
+                continue
             h=H[x,z]
             for dx,dz in CARD:
                 q=x+dx,z+dz
                 if q not in H:
                     if z==67 and dz==-1: continue
-                    rim=15 if self.ri==AVENUE else 10
-                    if h<rim:self.edge(*q,-dx,-dz,h,rim,'border',True)
-                    if h>rim:self.edge(x,z,dx,dz,rim,h,'wall')
+                    if h>0:self.edge(x,z,dx,dz,0,h,'wall')
+                    self.X.edge(x,z,0,dx,dz,q)
                 elif H[q]<h:
                     mat='tree' if (x,z) in self.parks else 'clock' if self.clock and h==48 else 'pier' if self.ri==AVENUE else 'wall'
                     self.edge(x,z,dx,dz,H[q],h,mat)
@@ -197,7 +244,7 @@ class Borough(g.Surface):
                     strip(h-1,h,'base')
                     continue
                 if mat=='tree' or h-base<=6:
-                    strip(base,h,'hedge' if mat=='tree' and h==5 else 'base')
+                    strip(base,h,'base')
                     continue
                 if mat=='clock':
                     strip(base,10,'pillars')
@@ -262,24 +309,20 @@ class Borough(g.Surface):
                 self.box(a,b,1.94-j*.36,1.94-j*.36,48.6+j*1.7,50.3+j*1.7,'roof')
             self.box(a,b,.09,.09,57,60,'gold')
         if self.ri==AVENUE:
-            for u in (20.5,26.5):
+            for u in (20.4,26.6):
                 for v in (69.5,77.5):
-                    self.box(u,v,1.18,1.18,19,19.6,'base')
-                    self.box(u,v,.55,.55,19.6,21,'bulb')
+                    self.X.lamp(u,v,0)
             for k in range(68,80,2):
                 self.flat(23.45,k,23.55,k+1,0,'white',7)
             return
-        for (u,v) in rect(*box):
-            if (u,v) in self.parks and H[u,v]==5:
-                self.box(u+.5,v+.5,.29,.29,5,10,'bark')
-                self.box(u+.5,v+.5,2.2,2.2,9,15,'tree')
-                self.box(u+.5,v+.5,1.75,1.75,15,18,'hedge')
+        self.X.trees([(u+.5,v+.5,1) for u,v in rect(*box) if (u,v) in self.parks and H.get((u,v))==1])
         # Painted road centre lines and zebra crossings at the larger junctions.
         for flip in (False,True):
             a,b,w,d=(x,z,W,D) if not flip else (z,x,D,W)
             def line(u,v,uu,vv,mat='white'):
-                if flip:self.flat(v,u,vv,uu,0,mat,7)
-                else:self.flat(u,v,uu,vv,0,mat,7)
+                if flip:u,v,uu,vv=v,u,vv,uu
+                if all(H.get((int(p),int(q)))==0 for p in (u,uu-1e-6) for q in (v,vv-1e-6)):
+                    self.flat(u,v,uu,vv,0,mat,7)
             for mid in (a,a+w//2):
                 if self.clock and mid!=a:continue
                 if mid==a and ((x-1,z) if not flip else (x,z-1)) not in H:continue
@@ -297,14 +340,15 @@ class Borough(g.Surface):
         # Lamp posts, red glazed kiosks and chimney pots. Keep clear of all traffic paths.
         for u,v in [(2.6,5.2),(19.4,18.8)]:
             a,b=x+u,z+v
+            if H.get((int(a),int(b)))!=0:
+                continue
             self.box(a,b,.17,.17,0,1.6,'iron')
             self.box(a,b,.076,.076,1.6,6.6,'iron')
             self.box(a,b,.32,.32,6.6,7.35,'bulb')
             self.box(a,b,.41,.41,7.35,7.6,'iron')
             self.box(a,b,.19,.19,7.6,7.84,'iron')
-        if self.ri%3==0 or self.clock:
-            a,b=x+8.55,z+9.48
-            if self.clock:a,b=x+4.5,z+5.5
+        a,b=(x+4.5,z+5.5) if self.clock else (x+8.55,z+9.48)
+        if (self.ri%3==0 or self.clock) and H.get((int(a),int(b)))==0:
             self.box(a,b,.54,.54,0,4.3,'scarlet')
             self.box(a,b,.55,.55,.68,3.65,'glass')
             for j in range(4):
@@ -315,7 +359,7 @@ class Borough(g.Surface):
             self.box(a,b,.58,.58,3.78,4.14,'bulb')
             self.box(a,b,.63,.63,4.16,4.4,'scarlet')
         for u,v in [(3,3),(14,15),(3,15),(14,3)]:
-            h=H[x+u,z+v]
+            h=H.get((x+u,z+v),0)
             if 9<=h<=25:
                 a,b=x+u+.52,z+v+.55
                 self.box(a,b,.58,.35,h,h+2.9,'brick')
@@ -324,22 +368,45 @@ class Borough(g.Surface):
     def mesh(self,ri,box,H,F):
         self.ri=ri
         self.x,self.z=box[:2]
+        self.X=rv.Extras(self,self.world,H,box,self.tree)
+        coast=[c for c,o in self.shore_owner.items() if o==ri]
+        if ri in self.bays:
+            shore.draw(self,coast)
+            return
+        if ri in self.scenery_rooms:
+            self.X.scenery([c for c,o in self.owner.items() if o==ri])
+            shore.draw(self,coast)
+            return
+        if ri in self.greens:
+            green.draw(self,self.X,self.greens[ri],box)
+            return
         c=self.x+11,self.z+12
         self.clock=c if c in self.clocks else None
         self.ground(box,H)
         self.furniture(box,H)
+        self.X.finish()
+        self.X.river()
+        self.X.promenade()
+        self.X.scenery([c for c,o in self.owner.items() if o==ri])
+        x0,z0,x1,z1=box
+        shore.draw(self,coast,{c for c in coast if x0<=c[0]<x1 and z0<=c[1]<z1 and c not in H})
+        shore.furniture(self,box)
 
-    def bake(self,grid,layer):
+    def shade(self,faces,grid):
+        """HD vertices (4 a face) of faces, sunlit with the town's roofs' shadows; and the classic brightness"""
         r=self.r
-        Q=np.array([q for q,n,m in self.faces],np.int32)
-        N=np.array([n for q,n,m in self.faces])
-        mats=[m for q,n,m in self.faces]
+        if not faces:
+            return np.zeros(0,VDT),np.zeros((0,3)),np.zeros(0),[]
+        Q=np.array([f[0] for f in faces],np.int32)
+        N=np.array([f[1] for f in faces])
+        mats=[f[2] for f in faces]
         assert np.all((np.cross(Q[:,2]-Q[:,0],Q[:,1]-Q[:,0])*N).sum(1)>0)
         p=Q.reshape(-1,3)
         pos=p-[r.x,0,r.z]
         assert abs(pos).max()<32767
         norm=N.repeat(4,axis=0)
         tint=np.array([M[m][2] for m in mats]).repeat(4,axis=0)
+        tint=tint*np.concatenate([np.broadcast_to(f[3] if len(f)>3 else 1.,(4,3)) for f in faces])
         swatches=np.array([UV[m] for m in mats]).reshape(-1,2)
         sun=np.maximum(0,norm@SUN/.71)
         delta=Q.mean(1).repeat(4,axis=0)-p
@@ -357,6 +424,17 @@ class Borough(g.Surface):
         v['c'][:,:3]=np.minimum(255,tint*np.outer(amb,[119,123,132])).round()
         v['l'][:,3],v['c'][:,3]=swatches.T
         brightness=np.clip(6600-tint.mean(1)*(2380*amb+1470*sun),900,7500)
+        return v,pos,brightness,mats
+
+    def bake(self,grid,layer):
+        """the classic room (faces) and its HD twin; HD-only faces (the scenery) go to self.hd_only"""
+        r=self.r
+        self.hd_only=self.shade(self.hd_faces,grid)[0]
+        v,pos,brightness,mats=self.shade(self.faces+self.classic_faces,grid)
+        rv.CLASSIC_ONLY[self.ri]=len(self.classic_faces)
+        if not len(v):
+            r.verts,r.quads,r.vattr,r.vlight2=[],[],[],[]
+            return v
         idx=[]
         for coord,lit in zip(pos.tolist(),brightness.astype(int).tolist()):
             key=(*coord,lit//300*300)
@@ -368,6 +446,11 @@ class Borough(g.Surface):
         assert len(r.verts)<3900,(self.ri,len(r.verts))
         r.vattr=[0]*len(r.verts)
         r.vlight2=[v[3] for v in r.verts]
+        # the HD twin pairs with every classic quad, in order: a classic quad with no HD face behind it is drawn as
+        # it is (the classic sea showed through the harbour), so the classic-only ones get collapsed HD faces
+        nf=4*len(self.faces)
+        if nf<len(v):
+            v['p'][nf:,:3]=v['p'][nf,:3]
         return v
 
 def build_scene(src):
@@ -375,27 +458,36 @@ def build_scene(src):
         assert g.sha((src/n).read_bytes())==d
     L=trlev.read_level(src/'GYM.PHD')
     T=trg.read_trg(src/'GYM.TRG',False)
-    A,H,F,P,Borough.parks,Borough.clocks=layout()
+    A,H,F,P,Borough.parks,Borough.clocks,W=layout()
     for i,(x,z,u,v) in A.items():
         for j,r in enumerate(L.rooms):
             if j==104:continue
             assert x>=r.x//S+r.nx-1 or z>=r.z//S+r.nz-1 or u<=r.x//S+1 or v<=r.z//S+1,(i,j)
-    add_rooms(L,A,H)
+    north,greens,bays=add_rooms(L,A,H,W)
     Borough.layers={n:i+1 for i,n in enumerate(T['ids'])}
-    tri=g.hd(T,L,A,H,F,Borough)
+    Borough.world=W
+    Borough.tree=rv.Tree(src/'tree_proto.npz')
+    Borough.scenery_rooms=set(north)
+    Borough.greens={ri:k for k,ri in enumerate(sorted(greens))}
+    Borough.bays=set(bays)
+    Borough.shore_owner=shore.owner(A,north,bays)
+    Borough.owner={c:o for c,o in {**rv.scenery_owner(A),**rv.north_owner(north)}.items() if not shore.covers(*c)}
+    tri=rv.hd(T,L,{**A,**north,**greens,**bays},H,Borough)
+    size=len(trg.write_trg(T))
     print("Buildings",len(P),"rooms",len(L.rooms),"sectors",T['nsec'],"tris",tri,"vertices",max(len(r.verts) for r in L.rooms[AVENUE:]))
-    print("TRG",len(trg.write_trg(T)),"spare",63*1024**2-len(trg.write_trg(T)))
-    return L,T,A,H,P
+    print("TRG",size,"MiB %.1f"%(size/2**20))
+    return L,T,A,H,P,W,{**north,**greens,**bays}
 
 
-def verify(out,actors):
+def verify(out,actors,W,north):
     import borough_traffic as traffic
     import itemcheck
     from objimport import AnimSet,read_pdp
     data=out/'DATA'
     L=trlev.read_level(data/'GYM.PHD')
-    A,H,F,P,parks,clocks=layout()
-    checks=g.verify(data,A,H,district=True)
+    A,H,F,P,parks,clocks,W=layout()
+    checks=rv.verify(data,A,H,W,north)
+    checks.update(green.check(L))
     checks['area']=len(H)-91
     checks['ratio']=checks['area']/(88*96)
     checks['buildings']=len(P)
@@ -439,7 +531,7 @@ def build(out):
     src=HERE/'build'
     if out.resolve()==src.resolve() or (out/'tomb1.dll').exists():
         raise RuntimeError('Build to a separate directory first')
-    L,T,A,H,P=build_scene(src)
+    L,T,A,H,P,W,north=build_scene(src)
     for n in ('ITEM','TEX','trr_quests','DATA'):(out/n).mkdir(parents=True,exist_ok=True)
     traffic.vehicles(L,src,out)
     actors=traffic.populate(L,A,H,out)
@@ -448,7 +540,7 @@ def build(out):
     shutil.copyfile(src/'GYM.TEX',out/'DATA'/'GYM.TEX')
     (out/'DATA'/'GYM.PHD').write_bytes(trlev.write_tr1(L))
     (out/'DATA'/'GYM.TRG').write_bytes(trg.write_trg(T))
-    checks=verify(out,actors)
+    checks=verify(out,actors,W,north)
     for n,o in [('routes',actors),('checks',checks)]:
         (out.parent/(n+'.json')).write_text(json.dumps(o,indent=2),encoding='utf-8')
     print(checks)

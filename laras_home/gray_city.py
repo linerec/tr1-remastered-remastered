@@ -22,8 +22,8 @@ from country import Country, SUN
 from interior import VDT
 
 BASE = {
-    'GYM.PHD': '981d5a7b20c985b6ea63a56b5a057ab784dd03d9ace8496c9f012792432f1a31',
-    'GYM.TRG': '969940a6104ed5b4788fb74c223c326c394cba8555d65ed09a52edba660abfc5',
+    'GYM.PHD': '7ff703eeac7d2946b6079e17c365238f4e7d3759fbcb74bdaa361a1762941ed2',
+    'GYM.TRG': '1569141e5507f3f4d883909fa03c2493dd0ccb5d45c19cfb6e5f10d519203e23',
 }
 S, Y, SKY = 1024, 2560, -24576
 X0, Z0, W, D = 12, 80, 22, 24

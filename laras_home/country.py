@@ -426,8 +426,8 @@ class Country:
         self.scen = {}
         for sx in range(71, SCENERY[1]):
             for sz in range(SCENERY[2], SCENERY[3]):
-                if (sx, sz) in self.own:
-                    continue
+                if (sx, sz) in self.own or (sx >= 100 and sz >= 92):     # north of the churchyard: Westborough's
+                    continue                                            # Church Green draws it (green.py)
                 best = None
                 for r in self.rooms:
                     if r['key'] in COAST:

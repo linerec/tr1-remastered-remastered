@@ -55,6 +55,8 @@ int wmain(int argc, wchar_t** argv) {
         check(base[0x29440] == 0x40 && base[0x137D0] == 0x40, "refused: FireWeapon and DrawLara entries untouched");
         check(memcmp(base + 0x2A15A, "\xFF\x90\x88\x02\x00\x00", 6) == 0 && base[0x174C0] == 0x48,
               "refused: sound reverb call and level loop untouched");
+        check(memcmp(base + 0x93EB4, "\x41\x81\xFE\x00\x00\x00\x04", 7) == 0 && memcmp(base + 0x971D4, "\xE8\xF7\xCB\xFF\xFF", 5) == 0,
+              "refused: LoadTRG's 64 MiB check and its call untouched");
         printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);
         return g_fail ? 1 : 0;
     }
@@ -77,6 +79,9 @@ int wmain(int argc, wchar_t** argv) {
                      (uint8_t*)hook >= pb && (uint8_t*)hook < pb + mi.SizeOfImage;
     }
     check(sound_call, "sound reverb indirect call replaced by checked call into proxy");
+    // The .TRG size patch needs tomb123.exe (its buffers and GL upload): in this harness.exe it must stay off.
+    check(memcmp(base + 0x93EB4, "\x41\x81\xFE\x00\x00\x00\x04", 7) == 0 && memcmp(base + 0x971D4, "\xE8\xF7\xCB\xFF\xFF", 5) == 0,
+          "LoadTRG's 64 MiB check left alone outside tomb123.exe");
     printf("  orig=%p proxy=%p hook=%p trampoline=%p\n", (void*)base, (void*)pb, (void*)imm, (void*)target);
 
     // LookAt entry hook (camera): entry is now `jmp rel32` to a stub that jumps into the proxy,

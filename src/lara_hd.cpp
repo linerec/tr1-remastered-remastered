@@ -12,6 +12,7 @@
 
 #include "common.h"
 #include "game_tr1.h"
+#include "wide_tex.h"
 
 namespace trmod {
 namespace {
@@ -48,7 +49,7 @@ void load_new_textures(uint8_t* ifc, uint16_t before) {
     const char* name = reinterpret_cast<const char* const*>(g_base + tr1::RVA_LEVEL_PATHS)[level];
     char path[0x200] = {};
     fn<PathFn>(ifc, tr1::IFACE_CB_PATH)(name, path);
-    fn<LoadTexFn>(ifc, tr1::IFACE_CB_LOAD_TEX)(path, reinterpret_cast<uint16_t*>(g_base + tr1::RVA_TEX_IDS), before,
+    fn<LoadTexFn>(ifc, tr1::IFACE_CB_LOAD_TEX)(path, wide::list(), before,
                                                after - before);
     log("lara_hd: %d new textures loaded (%s)", after - before, name);
 }

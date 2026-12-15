@@ -31,6 +31,7 @@
 #include "rock_tex.h"
 #include "sha256.h"
 #include "swap_pick.h"
+#include "wide_tex.h"
 
 #include <algorithm>
 #include <atomic>
@@ -42,6 +43,7 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <string>
 #include <thread>
 #include <type_traits>
@@ -164,6 +166,7 @@ struct Gl {
     void(RK_API* ProgramUniform2fv)(GLuint, GLint, GLsizei, const GLfloat*) = nullptr;
     void(RK_API* ProgramUniform3fv)(GLuint, GLint, GLsizei, const GLfloat*) = nullptr;
     void(RK_API* ProgramUniform4fv)(GLuint, GLint, GLsizei, const GLfloat*) = nullptr;
+    void(RK_API* ProgramUniform4uiv)(GLuint, GLint, GLsizei, const GLuint*) = nullptr;
     void(RK_API* ProgramUniform1iv)(GLuint, GLint, GLsizei, const GLint*) = nullptr;
     void(RK_API* ProgramUniformMatrix4fv)(GLuint, GLint, GLsizei, GLboolean, const GLfloat*) = nullptr;
     void(RK_API* PatchParameteri)(GLenum, GLint) = nullptr;
@@ -2073,10 +2076,20 @@ const char* const kTesMain = R"GLSL(
 // down into the map until it meets the surface and the texture is read there, so the stones stand out and the joints
 // sink as the view moves; the map's slope tilts the normal (the light catches the stones' rounded edges) and the stones
 // shade the grooves from the light above. Close up only (uRelief.z), High and up (Medium: the light only, no parallax).
+// The per-layer table (layers 0..2047, wide_tex.h): 16 bits a layer, eight to an entry: the texture class (3 bits),
+// grass may grow (1), its relief map's slice + 1 (8; 0 none). (Until 2026-12-15 three vec4[64] tables of 256 layers.)
+const char* const kLayerTab =
+    "uniform uvec4 uLayerTab[256];\n"
+    "uint rk_lt(int l) { l = clamp(l, 0, 2047); uint w = uLayerTab[l >> 3][(l >> 1) & 3];"
+    " return (l & 1) == 0 ? (w & 0xFFFFu) : (w >> 16u); }\n"
+    "float rk_lcls(int l) { return float(rk_lt(l) & 7u); }\n"
+    "float rk_lgrass(int l) { return float((rk_lt(l) >> 3u) & 1u); }\n"
+    "float rk_lrelief(int l) { return float((rk_lt(l) >> 4u) & 255u); }\n";
+constexpr int kLayers = wide::MAX_LAYER + 1;
+
 const char* const kRelief = R"GLSL(
 uniform sampler2DArray sRelief;   // the maps: 1 the top of a stone .. 0 the bottom of the deepest groove
 uniform vec4 uRelief;             // x the deepest groove (units), y on, z how far it reaches (units), w its shadows
-uniform vec4 uLayerRelief[64];    // per layer: its map's slice + 1 (0: none), four to an entry
 bool rk_pom = false;              // the lookups of this face's own texture are shifted by rk_pom_ofs
 vec2 rk_pom_ofs = vec2(0.0);
 vec2 rk_pom_dx = vec2(0.0), rk_pom_dy = vec2(0.0);   // the texture coordinates' slope across the screen
@@ -2089,8 +2102,8 @@ void rk_relief(vec3 pos, vec3 fn, float k) {
     rk_pom_dx = dFdx(vTexCoord.xy);
     rk_pom_dy = dFdy(vTexCoord.xy);
 #if RK_Q >= 1 && (RK_CUT & 1024) == 0
-    int l = clamp(int(vLayer + 0.5), 0, 255);
-    float rs = uLayerRelief[l >> 2][l & 3];
+    int l = clamp(int(vLayer + 0.5), 0, 2047);
+    float rs = rk_lrelief(l);
     float dist = length(pos);
     k *= uRelief.y * (1.0 - smoothstep(uRelief.z * 0.6, uRelief.z, dist));
     // none where a texel of the map is under a pixel or so: nothing would show
@@ -2106,7 +2119,7 @@ void rk_relief(vec3 pos, vec3 fn, float k) {
     if (abs(det) < 1e-12) return;
     vec3 gu = (c2 * rk_pom_dx.x + c1 * rk_pom_dy.x) / det;   // the texture coordinates' gradients (per unit)
     vec3 gv = (c2 * rk_pom_dx.y + c1 * rk_pom_dy.y) / det;
-    int cl = int(uLayerCls[l >> 2][l & 3] + 0.5);
+    int cl = int(rk_lcls(l) + 0.5);
     float D = uRelief.x * k * (cl == 4 ? 1.0 : 0.7);   // masonry deep, carvings and wood less
     vec2 uv0 = vTexCoord.xy;
     float t = 0.0;   // where the ray meets the surface: its depth, 0 the top .. 1 the bottom
@@ -2317,8 +2330,8 @@ float rk_glint(vec3 x, vec3 n, vec3 V, vec3 K, float fw) {
 // wall lifted into it) and with what colour (snow or sand), and on floors its normal. x: the point before the layer
 // lifted it, wp: after.
 vec3 rk_snow_surface(vec3 x, vec3 wp, vec3 n, vec3 fn) {
-    int layer = clamp(int(vLayer + 0.5), 0, 255);
-    bool own = int(uLayerCls[layer >> 2][layer & 3] + 0.5) == 3;   // a snow / sand texture: the layer is its own
+    int layer = clamp(int(vLayer + 0.5), 0, 2047);
+    bool own = int(rk_lcls(layer) + 0.5) == 3;   // a snow / sand texture: the layer is its own
     vec3 a = rk_get_base().rgb;
     float mx = max(a.r, max(a.g, a.b)), mn = min(a.r, min(a.g, a.b));
     float white = smoothstep(0.45, 0.65, mx) * (1.0 - smoothstep(0.07, 0.16, (mx - mn) / max(mx, 0.001)));
@@ -2402,8 +2415,8 @@ vec3 rk_snow_light(vec3 x, vec3 n, vec3 fn, vec3 pos, inout vec3 tint, inout vec
 const char* const kFsFuncs2 = R"GLSL(
 vec3 rk_detail(vec3 wp, vec3 n, out float ao, out vec3 tint) {
     // the class of the texture this face shows, and how much of the look it gets
-    int layer = clamp(int(vLayer + 0.5), 0, 255);
-    rk_cls = int(uLayerCls[layer >> 2][layer & 3] + 0.5);
+    int layer = clamp(int(vLayer + 0.5), 0, 2047);
+    rk_cls = int(rk_lcls(layer) + 0.5);
     vec4 k = uCls[clamp(rk_cls, 0, 7)];
     // snow on any texture (white, colourless): soft, no cracks, no colour patches or moss
     vec3 a = rk_get_base().rgb;
@@ -2814,8 +2827,8 @@ const float RK_GRASS_NEAR = 1400.0, RK_GRASS_FAR = 3800.0;
 #endif
 void main() {
     if (uGrass.x <= 0.0) return;
-    int layer = clamp(int(te_vLayer[0] + 0.5), 0, 255);
-    int cls = clamp(int(uLayerCls[layer >> 2][layer & 3] + 0.5), 0, 7);
+    int layer = clamp(int(te_vLayer[0] + 0.5), 0, 2047);
+    int cls = clamp(int(rk_lcls(layer) + 0.5), 0, 7);
     float cw = uGrassCls[cls >> 2][cls & 3] * uGrass.x;
     if (cw <= 0.0) return;
     vec3 W0 = te_vWorldPos[0], W1 = te_vWorldPos[1], W2 = te_vWorldPos[2];
@@ -2867,8 +2880,8 @@ struct Prog {
     unsigned params_gen = 0;   // which g_params_gen q has
     std::vector<int> map;      // game program location -> q location (-1: none)
     std::vector<Uni> unis;
-    // uRock, uRock2, uRock3, uShape, uLayerCls, uCls, uLatO, uRockLat, uGrass, uGrassCls, uSnow, uSnowO, uSnowLat,
-    // uSnowDef, uSnow2, uSnow3, uSnow4, uRock4, uLayerGrass, uSnowCol, uSandCol, uRelief, uLayerRelief, sRelief, uGrassOwn
+    // uRock, uRock2, uRock3, uShape, uLayerTab, uCls, uLatO, uRockLat, uGrass, uGrassCls, uSnow, uSnowO, uSnowLat,
+    // uSnowDef, uSnow2, uSnow3, uSnow4, uRock4, (18 unused), uSnowCol, uSandCol, uRelief, (22 unused), sRelief, uGrassOwn
     GLint rock[25] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     // uFogA, B, C, O, N, Vol, Noise, uShot, E, S, F, uWater, uWaterO, uWaterMap, uRipple, uFlesh, uFleshLat, uIce2, uIceC,
     // uBreath, uBreathD, uWaveTex, uWaveO, uSceneCol, uSceneDep, uScene, uScene2, uFrox, uFroxO, uFroxD, uFogAir, uRkFar
@@ -3055,7 +3068,7 @@ bool gl_ready() {
               load(g.GetUniformLocation, "glGetUniformLocation") & load(g.GetUniformfv, "glGetUniformfv") &
               load(g.GetUniformiv, "glGetUniformiv") & load(g.ProgramUniform1fv, "glProgramUniform1fv") &
               load(g.ProgramUniform2fv, "glProgramUniform2fv") & load(g.ProgramUniform3fv, "glProgramUniform3fv") &
-              load(g.ProgramUniform4fv, "glProgramUniform4fv") & load(g.ProgramUniform1iv, "glProgramUniform1iv") &
+              load(g.ProgramUniform4fv, "glProgramUniform4fv") & load(g.ProgramUniform4uiv, "glProgramUniform4uiv") & load(g.ProgramUniform1iv, "glProgramUniform1iv") &
               load(g.ProgramUniformMatrix4fv, "glProgramUniformMatrix4fv") &
               load(g.PatchParameteri, "glPatchParameteri") & load(g.TexImage3D, "glTexImage3D") &
               load(g.ActiveTexture, "glActiveTexture") & load(g.BindBuffer, "glBindBuffer") &
@@ -4137,7 +4150,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
                     "layout(vertices = 3) out;\n"
                     "uniform mat4 uProjMatrix;\nuniform vec4 uViewMatrix[4];\n"
                     "uniform vec4 uRock4;\n"
-                    "uniform vec4 uLayerCls[64];\nuniform vec4 uLayerGrass[64];\n"
+                    + std::string(kLayerTab) +
                     "uniform vec4 uGrass;\nuniform vec4 uGrassCls[2];\n"
                     "patch out vec4 pGrassInfo;\n"
                     "patch out vec3 pStw;\n"
@@ -4161,9 +4174,9 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
             "        gl_TessLevelOuter[0] = 0.0; gl_TessLevelOuter[1] = 0.0; gl_TessLevelOuter[2] = 0.0;\n"
             "        gl_TessLevelInner[0] = 0.0;\n"
             "        if (uGrass.x <= 0.0) return;\n"
-            "        int layer = clamp(int(vs_vLayer[0] + 0.5), 0, 255);\n"
-            "        if (uLayerGrass[layer >> 2][layer & 3] <= 0.5) return;\n"
-            "        int cls = clamp(int(uLayerCls[layer >> 2][layer & 3] + 0.5), 0, 7);\n"
+            "        int layer = clamp(int(vs_vLayer[0] + 0.5), 0, 2047);\n"
+            "        if (rk_lgrass(layer) <= 0.5) return;\n"
+            "        int cls = clamp(int(rk_lcls(layer) + 0.5), 0, 7);\n"
             "        float cw = uGrassCls[cls >> 2][cls & 3] * uGrass.x;\n"
             "        if (cw <= 0.0) return;\n"
             "        float near_d = min(length(vs_vPos[0]), min(length(vs_vPos[1]), length(vs_vPos[2])));\n"
@@ -4364,7 +4377,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
     } else if (want_gs) {
         tc_g = "#version 400 core\n" + rk_defs(tier) +
                "layout(vertices = 3) out;\nuniform vec4 uRock4;\nuniform mat4 uProjMatrix;\nuniform vec4 uViewMatrix[4];\n"
-               "uniform vec4 uLayerCls[64];\nuniform vec4 uGrassCls[2];\nuniform vec4 uGrass;\nuniform vec4 uLayerGrass[64];\n";
+               "uniform vec4 uGrassCls[2];\nuniform vec4 uGrass;\n" + std::string(kLayerTab);
         for (const auto& o : outs) tc_g += "in " + o.type + " vs_" + o.name + "[];\nout " + o.type + " tc_" + o.name + "[];\n";
         tc_g += "float rk_grass_level(vec3 a, vec3 b) {\n"
                 "    float seg = max(48.0, length((a + b) * 0.5) * 0.032 / max(abs(uProjMatrix[1][1]) * 0.577, 0.05));\n"
@@ -4374,11 +4387,11 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
         for (const auto& o : outs) tc_g += "    tc_" + o.name + "[gl_InvocationID] = vs_" + o.name + "[gl_InvocationID];\n";
         tc_g += "    gl_out[gl_InvocationID].gl_Position = gl_in[gl_InvocationID].gl_Position;\n"
                 "    if (gl_InvocationID == 0) {\n"
-                "        int layer = clamp(int(vs_vLayer[0] + 0.5), 0, 255);\n"
-                "        int cls = clamp(int(uLayerCls[layer >> 2][layer & 3] + 0.5), 0, 7);\n"
+                "        int layer = clamp(int(vs_vLayer[0] + 0.5), 0, 2047);\n"
+                "        int cls = clamp(int(rk_lcls(layer) + 0.5), 0, 7);\n"
                 "        float near = min(length(vs_vPos[0]), min(length(vs_vPos[1]), length(vs_vPos[2])));\n"
                 "        float edge = max(distance(vs_vPos[0], vs_vPos[1]), max(distance(vs_vPos[1], vs_vPos[2]), distance(vs_vPos[2], vs_vPos[0])));\n"
-                "        bool keep = uGrass.x > 0.0 && uGrassCls[cls >> 2][cls & 3] > 0.0 && uLayerGrass[layer >> 2][layer & 3] > 0.5\n"
+                "        bool keep = uGrass.x > 0.0 && uGrassCls[cls >> 2][cls & 3] > 0.0 && rk_lgrass(layer) > 0.5\n"
                 "                 && near - edge < (RK_Q >= 2 ? 7000.0 : 3800.0);\n"
                 "        if (!keep || rk_outside(uRock4.x + 260.0)\n"
                 "            || rk_own_grass((vs_vWorldPos[0] + vs_vWorldPos[1] + vs_vWorldPos[2]) / 3.0)) {\n"
@@ -4401,7 +4414,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
                "layout(triangles, invocations = 4) in;\nlayout(triangle_strip, max_vertices = " +
                std::to_string(5 * blades) + ") out;\nconst int RK_BLADES = " + std::to_string(blades) + ";\n"
                "uniform mat4 uProjMatrix;\nuniform vec4 uViewMatrix[4];\nuniform sampler2DArray sTex0;\n"
-               "uniform vec4 uLayerCls[64];\nuniform vec4 uGrass;\nuniform vec4 uGrassCls[2];\n";
+               "uniform vec4 uGrass;\nuniform vec4 uGrassCls[2];\n" + std::string(kLayerTab);
         for (const auto& o : outs) gsrc += "in " + o.type + " te_" + o.name + "[];\nout " + o.type + " " + o.name + ";\n";
         gsrc += "in vec3 te_vFaceN[];\nout float vBladeV;\n";
         gsrc += kNoise;
@@ -4494,8 +4507,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
                                    "uniform vec4 uRock2;   // x detail, y cracks, z relief shading, w colour\n"
                                    "uniform vec4 uRock3;   // tessellation x, y, z; w view: 1 grey, 2 texture classes\n"
                                    "uniform vec4 uRock4;   // x the culling margin, z sharpen the texture, w fine detail\n"
-                                   "uniform vec4 uLayerCls[64];   // texture class of each layer, four to an entry\n"
-                                   "uniform vec4 uCls[8];         // per class: bumps, cracks, relief shading, colour\n") +
+                                   "uniform vec4 uCls[8];         // per class: bumps, cracks, relief shading, colour\n") + kLayerTab +
                        kNoise + kHeight + kLattice + kSnowMap + kSnowLat + kRelief + kFsFuncs + kFsFuncs2 + kWater +
                        "#define texture(s, c) rk_tex(s, c)\n";
     f2.insert(ao, decl);
@@ -4835,7 +4847,7 @@ int map_uniforms(GLuint p, GLuint q, Prog& r) {
             if (lq >= 0) r.unis.push_back({lp, lq, type});
         }
     }
-    static const char* const kRockUni[25] = {"uRock", "uRock2", "uRock3", "uShape", "uLayerCls", "uCls", "uLatO",
+    static const char* const kRockUni[25] = {"uRock", "uRock2", "uRock3", "uShape", "uLayerTab", "uCls", "uLatO",
                                              "uRockLat", "uGrass", "uGrassCls", "uSnow", "uSnowO", "uSnowLat",
                                              "uSnowDef", "uSnow2", "uSnow3", "uSnow4", "uRock4", "uLayerGrass",
                                              "uSnowCol", "uSandCol", "uRelief", "uLayerRelief", "sRelief",
@@ -5014,7 +5026,7 @@ constexpr uint8_t kAirIn = 160, kAirOut = 255;
 struct Level {
     int number = -1000;
     bool ok = false;
-    uint8_t layer_cls[256];                          // texture class per layer
+    uint8_t layer_cls[kLayers];                      // texture class per layer
     std::vector<uint16_t> tex_ids;                   // the HD texture (1\TEX\<id>.DDS) of each layer
     int x0 = 0, y0 = 0, z0 = 0, nx = 0, ny = 0, nz = 0;
     // a face corner: its lattice cell, the face's texture class and its inward normal (x127)
@@ -5029,8 +5041,8 @@ struct Level {
     // per cell: how many of the faces meeting there are Atlantis flesh (255 all)
     std::vector<uint8_t> flesh;
     int flesh_cells = 0;
-    uint8_t layer_kind[256];   // per layer: 1 snow, 2 sand, 0 neither
-    uint8_t layer_grass[256];  // per layer: 1 its texture has green parts where grass can grow (class R, G, P)
+    uint8_t layer_kind[kLayers];   // per layer: 1 snow, 2 sand, 0 neither
+    uint8_t layer_grass[kLayers];  // per layer: 1 its texture has green parts where grass can grow (class R, G, P)
     bool grass = false;        // some layer has
     // Where the level has tufts of its own the mod grows none: pairs (low corner, 1), (high corner, 0); w 0: no more
     float own_grass[16][4];
@@ -5372,7 +5384,7 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
     }
     uint16_t count[2] = {};
     get(count, 4);
-    ok = ok && count[0] > 0 && count[0] < 256;
+    ok = ok && count[0] > 0 && count[0] <= wide::MAX_IDS;   // (over 255: wide_tex.h)
     if (ok) {
         ids.resize(count[0]);
         get(ids.data(), ids.size() * 2);
@@ -5383,18 +5395,26 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
     if (tufts) {
         struct V { int16_t p[4]; uint8_t n[3], layer, rest[8]; };
         static_assert(sizeof(V) == 20, "a vertex of the .TRG");
-        uint32_t size[2] = {};   // indices, vertices
+        uint32_t size[2] = {};   // indices, vertices (the game takes up to 2 GiB of each: trg_size.h)
         bool more = (count[0] & 1) == 0 || _fseeki64(f, 2, SEEK_CUR) == 0;
-        more = more && fread(size, 4, 2, f) == 2 && size[0] < 64u << 20 && size[1] < 64u << 20;
-        std::vector<uint32_t> idx(more ? size[0] : 0);
-        std::vector<V> vtx(more ? size[1] : 0);
+        more = more && fread(size, 4, 2, f) == 2 && size[0] <= 0x7FFFFFFFu / 4 && size[1] <= 0x7FFFFFFFu / 20;
+        std::vector<uint32_t> idx;
+        std::vector<V> vtx;
+        try {
+            idx.resize(more ? size[0] : 0);
+            vtx.resize(more ? size[1] : 0);
+        } catch (const std::bad_alloc&) {
+            log("rock: no memory to look through the .TRG's %u indices and %u vertices for its own tufts of grass",
+                size[0], size[1]);
+            more = false;
+        }
         more = more && fread(idx.data(), 4, idx.size(), f) == idx.size() &&
                fread(vtx.data(), sizeof(V), vtx.size(), f) == vtx.size();
         for (const Part& a : parts) {
             if (!more || a.first < 0 || static_cast<size_t>(a.first) + a.count > idx.size()) continue;
             for (int32_t k = 0; k < a.count; ++k) {
                 const uint32_t v = idx[static_cast<size_t>(a.first) + k];
-                if (v >= vtx.size() || vtx[v].layer != tufts) continue;
+                if (v >= vtx.size() || wide::decode(vtx[v].layer, vtx[v].p[3], nullptr) != tufts) continue;
                 const int16_t* q = vtx[v].p;
                 if (own.empty() || own.back().room != a.room) own.push_back({a.room, {q[0], q[1], q[2]}, {q[0], q[1], q[2]}});
                 for (int c = 0; c < 3; ++c) {
@@ -5462,6 +5482,7 @@ bool load_level(int number, Level& L) {
     if (own_list) {
         L.tex_ids.assign(1, 0xFFFF);   // layer 0: none
         L.tex_ids.insert(L.tex_ids.end(), hd.begin(), hd.end());
+        if (L.tex_ids.size() > static_cast<size_t>(kLayers)) L.tex_ids.resize(kLayers);   // (wide::MAX_IDS)
     } else {
         L.tex_ids.assign(ids, ids + (nids < 256 ? nids : 256));
         log("rock: level %d: the layers of the .TEX stand in for the .TRG's", number);
@@ -5799,14 +5820,14 @@ struct ReliefSet {
     int tried = 0, slices = 0;
     double ms = 0.0;
     std::vector<std::vector<uint8_t>> mips;   // kReliefSize^2 x slices, then a quarter of that ... down to 1 x 1
-    float slice_of[256] = {};                 // per layer: its slice + 1 (0: none)
+    float slice_of[kLayers] = {};             // per layer: its slice + 1 (0: none; 255 slices at most)
 };
 std::mutex g_relief_mx;
 std::shared_ptr<ReliefSet> g_relief_done;   // made, waiting for the render thread to upload it
 std::atomic<int> g_relief_want{-1000};      // the level being made (a newer level stops an older job)
 GLuint g_relief_tex = 0;
 bool g_relief_ready = false;                // the array holds the current level's maps
-float g_layer_relief[256] = {};             // uLayerRelief
+float g_layer_relief[kLayers] = {};         // per layer: its relief map's slice + 1 (uLayerTab)
 float g_relief = 1.0f;                      // the panel's depth: 0 off .. 2
 constexpr float kReliefDepth = 28.0f;       // the deepest groove at 1, units (a block is 1024, Lara about 760 tall)
 constexpr float kReliefFar = 5000.0f;       // how far from the camera it reaches, units
@@ -5851,7 +5872,7 @@ void relief_start(const Level& L) {
         set->level = level;
         set->tried = static_cast<int>(todo.size());
         for (size_t j = 0; j < todo.size(); ++j)
-            if (!maps[j].empty()) set->slice_of[todo[j].first] = static_cast<float>(++set->slices);
+            if (!maps[j].empty() && set->slices < 255) set->slice_of[todo[j].first] = static_cast<float>(++set->slices);
         if (set->slices) {
             std::vector<uint8_t> top;
             top.reserve(S2 * set->slices);
@@ -6815,11 +6836,16 @@ void set_params(Prog& s) {
     if (s.rock[1] >= 0) g.ProgramUniform4fv(s.q, s.rock[1], 1, r2);
     if (s.rock[3] >= 0) g.ProgramUniform4fv(s.q, s.rock[3], 1, sh);
     if (s.rock[17] >= 0) g.ProgramUniform4fv(s.q, s.rock[17], 1, r4);
-    float lc[256];
-    for (int i = 0; i < 256; ++i) lc[i] = g_level.layer_cls[i];
-    if (s.rock[4] >= 0) g.ProgramUniform4fv(s.q, s.rock[4], 64, lc);
-    for (int i = 0; i < 256; ++i) lc[i] = g_level.layer_grass[i];
-    if (s.rock[18] >= 0) g.ProgramUniform4fv(s.q, s.rock[18], 64, lc);
+    if (s.rock[4] >= 0) {   // uLayerTab (kLayerTab)
+        uint32_t tab[kLayers / 2] = {};
+        for (int i = 0; i < kLayers; ++i) {
+            const int rs = static_cast<int>(g_layer_relief[i] + 0.5f);
+            const uint32_t v = (g_level.layer_cls[i] & 7u) | (g_level.layer_grass[i] ? 8u : 0u) |
+                               static_cast<uint32_t>(rs < 0 ? 0 : rs > 255 ? 255 : rs) << 4;
+            tab[i >> 1] |= v << ((i & 1) * 16);
+        }
+        g.ProgramUniform4uiv(s.q, s.rock[4], kLayers / 8, tab);
+    }
     if (s.rock[24] >= 0) g.ProgramUniform4fv(s.q, s.rock[24], 16, g_level.own_grass[0]);
     const float sc[4] = {g_level.snow_rgb[0], g_level.snow_rgb[1], g_level.snow_rgb[2], static_cast<float>(g_level.snow_layer)};
     const float sa[4] = {g_level.sand_rgb[0], g_level.sand_rgb[1], g_level.sand_rgb[2], static_cast<float>(g_level.sand_layer)};
@@ -6847,7 +6873,6 @@ void set_params(Prog& s) {
     const bool rl_on = g_relief_ready && g_relief > 0.0f;
     const float rl[4] = {kReliefDepth * g_relief, rl_on ? 1.0f : 0.0f, kReliefFar, 0.8f};
     if (s.rock[21] >= 0) g.ProgramUniform4fv(s.q, s.rock[21], 1, rl);
-    if (s.rock[22] >= 0) g.ProgramUniform4fv(s.q, s.rock[22], 64, g_layer_relief);
     const GLint ru = kReliefUnit;
     if (s.rock[23] >= 0 && rl_on) g.ProgramUniform1iv(s.q, s.rock[23], 1, &ru);
 }

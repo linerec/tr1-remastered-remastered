@@ -359,7 +359,7 @@ def verify(src,out):
     A=trlev.read_level(src/'GYM.PHD')
     L=trlev.read_level(out/'DATA/GYM.PHD')
     assert trlev.write_tr1(L)==(out/'DATA/GYM.PHD').read_bytes()
-    assert len(A.rooms)==len(L.rooms)==173 and A.floordata==L.floordata
+    assert len(A.rooms)==len(L.rooms)>=173 and A.floordata==L.floordata
     for a,b in zip(A.rooms,L.rooms):
         assert trlev.write_room_tr1(a)==trlev.write_room_tr1(b)
     assert A.items==L.items[:-1] and L.items[-1]==[140,120,23328,2560,88576,0,-1,0]
@@ -383,8 +383,8 @@ def verify(src,out):
             assert rot.shape==(15,3)
     B,T=trg.read_trg(src/'GYM.TRG',False),trg.read_trg(out/'DATA/GYM.TRG',False)
     assert trg.write_trg(T)==(out/'DATA/GYM.TRG').read_bytes()
-    assert (out/'DATA/GYM.TRG').stat().st_size < 63*1024**2
-    assert B['ids']==T['ids'] and len(T['ids'])==250 and len(T['rooms'])==174
+    assert (out/'DATA/GYM.TRG').stat().st_size < 2**31-1   # over 64 MiB needs TRR's trg_size_patch
+    assert B["ids"]==T["ids"] and len(T["ids"])==250 and len(T["rooms"])==len(L.rooms)+1
     assert all(b==t for i,(b,t) in enumerate(zip(B['rooms'],T['rooms'])) if i!=120)
     def parse(X):
         b=X['blob']

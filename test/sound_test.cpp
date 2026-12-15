@@ -1,10 +1,13 @@
 // No audio device: generated RIFF fixtures and the same mixer used by waveOutWrite.
 #include "../src/sound_mix.h"
+#include "../src/vorbis.h"
+#include "sound_ogg_fixture.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <vector>
 using namespace trmod::sound;
 static int failures = 0;
@@ -166,6 +169,65 @@ int main() {
     check(change.back() == 0 && jump(change) < 10 && mm.bank() == &music_bank, "reload keeps old bank alive until silent");
     render(mm,ms,8820);
     check(mm.bank() == &replacement, "reload acknowledges new bank only after old voices stop");
+
+    // The games' own tracks: `track = game:number`, room ranges, the indoor region, Ogg Vorbis streamed from memory.
+    Bank tracks;
+    parse("[space town]\nrooms = 102-104 119-121 7\nreverb = off\n[space outside]\nwhere = outdoors\nreverb = off\n[bed town]\ntrack = 3:73\nfile = wind.wav\nwhere = town\nbus = music\n[bed country]\ntrack = 3:120\nwhere = outside\n", "tracks.sound", tracks);
+    check(tracks.problems.empty() && tracks.spaces.size() == 2 && tracks.entries.size() == 2, "track beds and room ranges parse");
+    check(tracks.spaces[0].rooms == std::vector<int>({102,103,104,119,120,121,7}), "room ranges expand in order");
+    check(tracks.entries[0].files == std::vector<std::string>({"..\\..\\3\\TRACKS\\73.OGG", "wind.wav"}) && tracks.entries[0].file_lines == std::vector<int>({8,9}) &&
+          tracks.entries[1].files == std::vector<std::string>({"..\\..\\3\\TRACKS\\120.OGG"}), "a track names the game's own file; a later file is its fallback");
+    Bank badtracks;
+    parse("[bed a]\ntrack = 4:1\n[bed b]\ntrack = 3:\n[bed c]\ntrack = 3:1234\n[bed d]\ntrack = 3:-1\n[bed e]\ntrack = x:2\n[bed f]\ntrack = ..\\3:1\n[space g]\nrooms = 5-3\n[space h]\nrooms = 1--2\n[space i]\nrooms = 4096\n", "badtracks.sound", badtracks);
+    check(badtracks.entries.empty() && badtracks.spaces.empty() && badtracks.problems.size() == 9, "bad tracks and room ranges refused");
+
+    Bank regions;
+    { Entry a; a.bed = true; a.id = "townbed"; a.where = {"town"}; a.fade = 100; a.clips.push_back(constant(10000)); regions.entries.push_back(std::move(a)); }
+    { Entry f; f.bed = true; f.id = "fieldsbed"; f.where = {"outside"}; f.fade = 100; f.clips.push_back(constant(20000)); regions.entries.push_back(std::move(f)); }
+    Space town; town.id = "town"; town.rooms = {5}; Space fields; fields.id = "outside"; fields.outside = true; regions.spaces = {town, fields};
+    check(fallback_space(regions, 0) == 1 && fallback_space(regions, 1) == -1, "the outdoor fallback space is found per level");
+    State gs = state(regions); Mixer gm; gs.outside = true; gs.space = 0; gs.region = 0;
+    check(std::abs(render(gm,gs,22050).back() - 10000) <= 1, "outdoors in the town only the town's bed plays");
+    gs.outside = false; gs.space = -1;
+    check(std::abs(render(gm,gs,22050).back() - 1800) <= 2, "indoors, coming from the town: its bed muffled, the fields' bed silent");
+    gs.region = 1;
+    check(std::abs(render(gm,gs,22050).back() - 3600) <= 2, "indoors, coming from the fields: the fields' bed muffled instead");
+
+    const std::vector<uint8_t> ogg(kOggFixture, kOggFixture + sizeof(kOggFixture));
+    Clip oc;
+    const bool ogg_ok = is_ogg(ogg) && decode_ogg(ogg, oc, error);
+    check(ogg_ok && oc.rate == 44100 && oc.channels == 2 && oc.frames > 20000 && oc.frames < 23000 && oc.pcm.size() == kHead * 2 &&
+          oc.ogg.size() == ogg.size() && length(oc) == oc.frames, "Ogg Vorbis: rate, channels, length, a decoded head, the bytes kept");
+    int whole_channels = 0, whole_rate = 0; short* whole = nullptr;
+    const int whole_frames = stb_vorbis_decode_memory(kOggFixture, static_cast<int>(sizeof(kOggFixture)), &whole_channels, &whole_rate, &whole);
+    check(whole && whole_frames == static_cast<int>(oc.frames) && whole_channels == 2 && std::equal(oc.pcm.begin(), oc.pcm.end(), whole), "the head is the file's first frames");
+    if (ogg_ok && whole && whole_frames > 0) {
+        // Three times round the loop: the head, the stream after it, the seam's 10 ms crossfade into the head, and the
+        // seek back after each wrap must all give the samples of the file decoded whole.
+        Bank ob; Entry oe; oe.bed = true; oe.id = "track"; oe.where = {"everywhere"}; oe.fade = 10;
+        oe.clips.push_back(std::move(oc)); ob.entries.push_back(std::move(oe));
+        State ogs = state(ob); Mixer omx;
+        const size_t n = static_cast<size_t>(whole_frames), total = n * 3 + 1000;
+        const auto out = render(omx, ogs, total);
+        const double cross = 441;   // 10 ms at 44100 Hz
+        int worst = 0; double pos = 0;
+        for (size_t f = 0; f < total; ++f) {
+            for (int ch = 0; ch < 2 && f >= 4410; ++ch) {
+                const size_t i = static_cast<size_t>(pos);
+                double want = whole[i * 2 + ch];
+                if (pos >= n - cross) { const double t = pos - (n - cross); const size_t k = static_cast<size_t>(t); want = want * (1 - t / cross) + whole[k * 2 + ch] * (t / cross); }
+                worst = (std::max)(worst, std::abs(static_cast<int>(out[f * 2 + ch]) - static_cast<int>(want)));
+            }
+            pos += 1; if (pos >= n) pos = cross + (pos - n);
+        }
+        printf("ogg stream: %zu frames, worst difference %d over three loops\n", n, worst);
+        check(worst <= 2, "a streamed Ogg bed plays the file's samples through head, stream, seam and seek");
+    }
+    free(whole);
+    std::vector<uint8_t> cut(kOggFixture, kOggFixture + 200);
+    check(!decode_ogg(cut, oc, error) && !error.empty() && oc.ogg.empty() && oc.pcm.empty(), "a truncated Ogg file is refused with a reason");
+    check(!decode_ogg({'O','g','g','S',0,2,0,0}, oc, error) && !is_ogg({'R','I','F','F'}), "Ogg junk refused; a WAV is not taken for Ogg");
+
     failures += sound_runtime_tests();
     printf(failures ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", failures);
     return failures ? 1 : 0;
