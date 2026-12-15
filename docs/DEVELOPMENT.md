@@ -680,6 +680,19 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   `trr_test.ini`), so nothing of the desktop is in them and the game need not be in front.
   The check in game before the upload paid off: the first build of 2.8.0-beta (e0e4d23) made 27 frames a second in a
   window on that PC (open item 9, Frames to the screen) and was never uploaded.
+- 2026-12-15: `TRR-2.9.0-beta.zip` (from 42fee50 on `trr-dev` and `main`; tomb1.dll SHA-256 838DF5BF...67A8, zip
+  C0D15E54...4BDD, 122.7 MB, 258 files; new against 2.8.0-beta: GYM.DRV, four TRMs, two TEX pictures and
+  `westborough.quest`) was uploaded the same way (14 parts of 9 MB; the browser tool takes about 10 MB per call, and a
+  batch of calls counts as one): "Update existing file" on the 2.8.0-beta main file (not archived), "Update mod
+  version" ticked, seven changelog lines that start with UNFINISHED PREVIEW. Short description 344 of 350; "New in
+  2.9.0-beta: Westborough, an UNFINISHED town (a preview)" with a "Please note" line, four `[img]` pictures and a "Not
+  there yet" item; the Lara's Home highlight, commit, hash, two 2.9.0-beta lines and a known issue (Westborough is
+  unfinished). The description box is SCEditor: setting the hidden textarea is not saved, only
+  `sceditor.instance(textarea).val(...)` plus `updateOriginal()` and one typed key (a space and Backspace). Gallery:
+  five pictures with captions placed first (37 items). Mouse drags did nothing this time; pointer events sent from
+  the page (pointerdown on the card, 30 pointermoves, pointerup) moved the last card onto the first place, so the
+  five went up in reverse order. The pictures come from the frame (`debug_shot`), with Lara put in place by
+  `Teleport.ps1` (positive yaw only) and the camera turned by `CamAim.ps1`.
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
   (owenkdev, 03 Dec 10:46PM) asks for the exact ledge-grab moves (open item 10).
 - What was learned about the quarantine: Nexus publishes no list of blocked file types. Its help page names
