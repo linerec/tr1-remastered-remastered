@@ -28,6 +28,7 @@
 #include <initializer_list>
 
 #include "common.h"
+#include "street_traffic.h"
 #include "game_tr1.h"
 #include "quest_logic.h"
 
@@ -278,7 +279,14 @@ void transform(int& x, int& y, int& z, int& tx, int& ty, int& tz) {
             lz += -vx / hlen * s;
         }
     }
-    double fx = nx, fy = ny, fz = nz, fl_x = lx, fl_y = ly, fl_z = lz;   // final camera and look-at
+    double fx = nx, fy = ny, fz = nz, fl_x = lx, fl_y = ly, fl_z = lz;
+    // Look over the upper deck without lifting the chase view through a ceiling.
+    if(street::state().ready && street::state().model==138 && b<=0.0){
+        const double start[3]={fx,fy,fz},up[3]={0,-1520,0};
+        const double raise=clear_fraction(start,up)*ride;
+        fy-=1520*raise;
+        fl_y-=935*raise;
+    }   // final camera and look-at
 
     if (b > 0.0) {
         // Aiming: over the shoulder, looking parallel to the engine's camera line.

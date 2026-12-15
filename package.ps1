@@ -2,7 +2,8 @@
 # Nothing in the game folder is touched. The zip holds no scripts or installers: the DLL, the settings file, a
 # README with the (three) manual install steps, the changelog and the quest authoring guide.
 # -LarasHome <folder>: also the extended Lara's Home, from its builder's build\ and quests\ (laras_home\ in this
-# repository: run its build_home.py first), under LarasHome\1\ in the game folder's own layout: DATA\GYM.* (.CLB = the climbable walls), SFX\MAIN.SFX,
+# repository: run its build_home.py first, then westborough_build.py for the town, and give that one's folder),
+# under LarasHome\1\ in the game folder's own layout: DATA\GYM.* (.CLB = the climbable walls, .DRV = the town's vehicles), SFX\MAIN.SFX,
 # TEX\<id>.DDS, ITEM\<name>.TRM, trr_quests\*.quest, trr_sounds\*.sound and *.wav.
 param([switch]$Build,
       [string]$LarasHome = '')
@@ -57,6 +58,8 @@ if ($LarasHome) {
         if (-not (Test-Path "$hb\$f")) { throw "Lara's Home: $hb\$f is missing" }
         Copy-Item "$hb\$f" "$dst\DATA\$f"
     }
+    # The town's vehicles (laras_home\westborough_build.py): which models can be driven, and how.
+    if (Test-Path "$hb\GYM.DRV") { Copy-Item "$hb\GYM.DRV" "$dst\DATA\GYM.DRV" }
     # The game drops the tail of a level picture file past 64 MiB (laras_home\build_home.py asserts it too).
     if ((Get-Item "$dst\DATA\GYM.TRG").Length -ge 64MB) { throw "Lara's Home: GYM.TRG is 64 MiB or more" }
     Copy-Item "$hb\MAIN.SFX" "$dst\SFX\MAIN.SFX"

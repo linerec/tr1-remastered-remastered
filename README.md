@@ -11,7 +11,8 @@ flashlight (off until F), modern graphics, NPCs and dialogue from `.quest` files
 Tomb Raider II and III are not touched. The release zip also carries an optional **extended Lara's Home** (folder
 `LarasHome`): the grounds, countryside, a church, the coast, the mountains, the foot of Tomb Raider II's Great Wall
 and a town with townsfolk round the house, and a motorbike to ride there, built from the game's own data by the level
-builder in [`laras_home/`](laras_home/README.md).
+builder in [`laras_home/`](laras_home/README.md). West of the house lies Westborough, an unfinished bigger town with
+cabs, buses and saloons that Lara can drive.
 
 - Download and description: [Nexus Mods](https://www.nexusmods.com/tombraidertrilogyremastered/mods/1147)
 - Requires the Steam version, build 25209630, on Windows 10/11 64-bit.

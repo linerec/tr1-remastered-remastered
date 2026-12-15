@@ -5,8 +5,8 @@
 #include <cstdint>
 
 // Release version: shown in the menu title and trr.log; package.ps1 reads it for the zip name.
-#define TRMOD_VERSION "2.8.0-beta"
-#define TRMOD_VERSION_W L"2.8.0-beta"
+#define TRMOD_VERSION "2.9.0-beta"
+#define TRMOD_VERSION_W L"2.9.0-beta"
 
 namespace trmod {
 
@@ -76,6 +76,8 @@ extern Mod bike_mod;        // bike.cpp: the motorbike of a level that has one (
 // (0 nothing, 1 get on, 2 get off); do it; the level is over.
 bool bike_riding();
 int bike_offer();
+bool estate_car_prompt();
+bool estate_car_blocks(double x, double y, double z, double radius, double fromX, double fromZ);
 void bike_act();
 void bike_level_end();
 // quest.cpp: the dialogue camera. Called by the LookAt hook (camera.cpp) with the view about to be set; true when it
@@ -89,7 +91,7 @@ void quest_set_flag(const char* name, bool on);
 // quest.cpp: item `item` is an NPC of the quests (the map must not mark it, whatever object slot it uses). Game thread.
 bool quest_npc_item(int item);
 // quest.cpp: (x, y, z) is within `radius` of a person one cannot walk through; the way out of there. Game thread.
-bool quest_npc_push(double x, double y, double z, double radius, double* dx, double* dz);
+bool quest_npc_push(double x, double y, double z, double radius, double* dx, double* dz, int ignoreItem=-1, bool moving=false);
 // camera.cpp: puts the LookAt hook in place once (the Modern Camera and the dialogue camera share it). True when it is.
 bool camera_hook_install();
 // A quest look turns only the view; Lara's movement input stays live. Game thread.

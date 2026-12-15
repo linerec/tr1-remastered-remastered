@@ -1,5 +1,24 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+2.9.0-beta  (an unfinished town: a preview, see the last lines here and KNOWN ISSUES in README)
+- Westborough (new, UNFINISHED; the extended Lara's Home): a British town west of the house. Out through the door in
+  the sunken garden's wall, right along the house wall and past the bank guard: 260 buildings along cobbled streets,
+  three squares with clock towers, eight small parks, red phone boxes and street lamps, and at the market entry a row
+  of shops with painted signs (a baker, a pub, books, flowers, a tea room).
+- Westborough, traffic: black cabs, red double-deckers and green saloons go round the streets, 46 in all, and about a
+  hundred people walk the pavements.
+- Driving (new): every cab, bus and saloon can be driven, and the Westborough 90, a green utility wagon parked at the
+  market entry. Empty-handed beside the front of one, "Drive" appears: Action (E) gets in. Forward is the gas, back
+  the brake and then reverse, left and right steer, jump stops hard; on a pad the triggers and the left stick. Action
+  again stops and gets out, where there is room beside the door. The motorbike rides as before.
+- Westborough, people: a vehicle that hits someone knocks them over, and they get up again after a few seconds. Hit hard or
+  often enough, they stay down until Lara's Home is started again, even someone Lara still had to talk to.
+- What is not there yet: past the market entry the buildings are plain blocks with no way in; the vehicles are simple
+  models whose doors and wheels do not move, and they all have the motorbike's engine sound; traffic keeps to fixed
+  loops with no traffic lights and waits whenever Lara comes close; lamp posts and phone boxes can be driven through,
+  and the ends of a bus can go into things. Tested only briefly in the game, with the Remastered graphics.
+- If you use the extended Lara's Home, copy the folder LarasHome\1 over the game folder again (README, INSTALL step 4).
+
 2.8.0-beta
 - Lara's motorbike (new; the extended Lara's Home): the one on the loading screen stands in front of the house now, and
   Lara rides it: out of the gate, down the avenue, through the lanes to the church, the coast and up to the mountain.

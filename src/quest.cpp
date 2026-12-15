@@ -32,6 +32,7 @@
 #include "game_tr1.h"
 #include "quest.h"
 #include "quest_logic.h"
+#include "street_ragdoll.h"
 #include "sound.h"
 
 namespace trmod {
@@ -504,6 +505,8 @@ bool npc_move(uint8_t* it, int idx, int x, int z) {
     return true;
 }
 
+#include "street_npc.inl"
+
 // The centre and footprint must fit. Small substeps cannot skip a wall sector, even at walk_speed=200.
 bool patrol_clear(uint8_t* it, const Npc& d, int x, int z) {
     const int ox = at<int32_t>(it, tr1::ITEM_POS_X), oz = at<int32_t>(it, tr1::ITEM_POS_Z);
@@ -522,6 +525,7 @@ int patrol_occupied(size_t k, uint8_t* lara, int x, int z) {
     uint8_t* it = item_at(g_npc[k].item);
     const int ox = at<int32_t>(it, tr1::ITEM_POS_X), y = at<int32_t>(it, tr1::ITEM_POS_Y), oz = at<int32_t>(it, tr1::ITEM_POS_Z);
     const double radius = std::fmax(160.0, g_script.npcs[k].solid * kBlock);
+    if (estate_car_blocks(x, y, z, radius, ox, oz)) return 2;
     auto close = [&](uint8_t* other, double gap) {
         if (std::abs(y - at<int32_t>(other, tr1::ITEM_POS_Y)) >= 768) return false;
         const double px = at<int32_t>(other, tr1::ITEM_POS_X), pz = at<int32_t>(other, tr1::ITEM_POS_Z);
@@ -529,8 +533,12 @@ int patrol_occupied(size_t k, uint8_t* lara, int x, int z) {
     };
     if (close(lara, radius + 192)) return 1;
     for (size_t j = 0; j < g_npc.size(); ++j)
-        if (j != k && g_npc[j].item >= 0 &&
-            close(item_at(g_npc[j].item), radius + std::fmax(160.0, g_script.npcs[j].solid * kBlock))) return 2;
+        if (j != k && g_npc[j].item >= 0 && !grounded_npc(g_npc[j].item)) {
+            const int other=g_npc[j].item;
+            // People yield to traffic. A moving vehicle still has a physical front bumper.
+            if (street::state().ready && street::fleet(g_npc[k].item) && street::person(other)) continue;
+            if (close(item_at(other),radius+std::fmax(160.0,g_script.npcs[j].solid*kBlock))) return 2;
+        }
     return 0;
 }
 
@@ -589,7 +597,8 @@ void patrol_tick(size_t k, uint8_t* lara, bool in_scene) {
     double nx = x, nz = z;
     const bool arrived = route_step(x, z, p.x * kBlock, p.z * kBlock, d.walk_speed, yaw, nx, nz);
     const int ix = static_cast<int>(std::lround(nx)), iz = static_cast<int>(std::lround(nz));
-    const bool step = ix != x || iz != z;   // turning on the spot needs no room
+    const bool step = ix != x || iz != z;
+    const auto oldPose=street_pose(it);
     if (const int who = step ? patrol_occupied(k, lara, ix, iz) : 0) {
         patrol_animation(r, d, it, false);
         // Lara moves on; two walkers who meet would wait for each other for ever: turn back after two seconds.
@@ -607,6 +616,8 @@ void patrol_tick(size_t k, uint8_t* lara, bool in_scene) {
         log("quest: NPC %s patrol blocked at %.2f %.2f; turning back", d.id.c_str(), block(x), block(z));
         return;
     }
+    if(step && street::state().ready && street::fleet(r.item))
+        contact_people(r.item,d.object,oldPose,street_pose(it),false);
     patrol_animation(r, d, it, !arrived && step);
     if (arrived) route_arrive(r.route, d);
 }
@@ -618,6 +629,12 @@ void npcs_tick(uint8_t* lara) {
         if (r.item < 0) continue;
         const Npc& d = g_script.npcs[k];
         uint8_t* it = item_at(r.item);
+        if(street::owned(r.item))continue;
+        if(street::state().ready&&street::fleet(r.item)&&street::state().wait[r.item]>0){
+            --street::state().wait[r.item];
+            continue;
+        }
+        if(body_tick(r,d,it))continue;
         int16_t& yaw = at<int16_t>(it, tr1::ITEM_ROT_Y);
         const int x = at<int32_t>(it, tr1::ITEM_POS_X), z = at<int32_t>(it, tr1::ITEM_POS_Z);
         const bool in_scene = g_scene.on && g_scene.npc == static_cast<int>(k);
@@ -678,7 +695,7 @@ void npcs_push(uint8_t* lara) {
     for (size_t k = 0; k < g_npc.size(); ++k) {
         const NpcRun& r = g_npc[k];
         const Npc& d = g_script.npcs[k];
-        if (r.item < 0 || d.solid <= 0) continue;
+        if (r.item < 0 || d.solid <= 0 || grounded_npc(r.item)) continue;
         uint8_t* it = item_at(r.item);
         const int x = at<int32_t>(it, tr1::ITEM_POS_X), z = at<int32_t>(it, tr1::ITEM_POS_Z);
         const int lx = at<int32_t>(lara, tr1::ITEM_POS_X), ly = at<int32_t>(lara, tr1::ITEM_POS_Y);
@@ -687,8 +704,19 @@ void npcs_push(uint8_t* lara) {
         const double R = d.solid * kBlock;
         double dx = lx - x, dz = lz - z;
         const double dist = std::hypot(dx, dz);
-        if (dist >= R) continue;
-        if (dist < 1.0) {   // right on top: out the way it faces
+        if(street::state().ready&&street::fleet(r.item)){
+            if(dist>1800)continue;
+            auto p=street_pose(it);
+            auto local=street::relative(p,float(lx),float(lz));
+            auto box=street::spec(d.object);
+            float u=box.width+152-std::fabs(local.u),v=box.front+152-std::fabs(local.v);
+            if(u<=0||v<=0)continue;
+            if(u<v)local.u+=(local.u>=0?u:-u);
+            else local.v+=(local.v>=0?v:-v);
+            dx=(local.u*std::cos(p.yaw)+local.v*std::sin(p.yaw))/R;
+            dz=(local.v*std::cos(p.yaw)-local.u*std::sin(p.yaw))/R;
+        }else if (dist >= R) continue;
+        else if (dist < 1.0) {   // right on top: out the way it faces
             const double a = at<int16_t>(it, tr1::ITEM_ROT_Y) * kPi / 32768.0;
             dx = std::sin(a);
             dz = std::cos(a);
@@ -1292,8 +1320,20 @@ bool action_edge() {
 
 // The motorbike (bike.cpp): what the action key would do with it, or that done.
 void bike_tick(uint8_t* lara, bool act, std::wstring* prompt) {
+    auto& fleet=street::state();
+    if(fleet.blocked){
+        ui_note(!_wcsicmp(g_lang,L"ko")?L"\ubb38 \uc606\uc5d0 \uacf5\uac04\uc774 \ud544\uc694\ud569\ub2c8\ub2e4":L"Keep a door clear");
+        fleet.blocked=0;
+    }
     const int offer = bike_riding() || lara_free(lara) ? bike_offer() : 0;
     if (offer && act) bike_act();
+    else if (offer == 1 && estate_car_prompt()){
+        const bool ko=!_wcsicmp(g_lang,L"ko");
+        if(fleet.offer==137)*prompt=ko?L"\ud0dd\uc2dc \uc6b4\uc804\ud558\uae30":L"Drive taxi";
+        else if(fleet.offer==138)*prompt=ko?L"2\uce35 \ubc84\uc2a4 \uc6b4\uc804\ud558\uae30":L"Drive double-decker";
+        else if(fleet.offer==139)*prompt=ko?L"\uc2b9\uc6a9\ucc28 \uc6b4\uc804\ud558\uae30":L"Drive saloon";
+        else *prompt=ko?L"\uc6b4\uc804\ud558\uae30":L"Drive";
+    }
     else if (offer == 1 || offer == 2) *prompt = offer == 1 ? g_script.ui_ride : g_script.ui_get_off;
 }
 
@@ -1344,7 +1384,7 @@ void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
         int best = -1;
         double best_d = 1e9;
         for (size_t k = 0; k < g_npc.size(); ++k) {
-            if (g_npc[k].item < 0 || g_script.npcs[k].reach <= 0) continue;
+            if (g_npc[k].item < 0 || g_script.npcs[k].reach <= 0 || grounded_npc(g_npc[k].item)) continue;
             uint8_t* it = item_at(g_npc[k].item);
             const double dx = at<int32_t>(it, tr1::ITEM_POS_X) - lx, dz = at<int32_t>(it, tr1::ITEM_POS_Z) - lz;
             const double d = std::hypot(dx, dz);
@@ -1438,6 +1478,7 @@ void language_tick() {
 }
 
 void session_reset(int level, const char* why) {
+    for(auto& s:bodies)s=PhysicalNpc{};
     camera_look_reset();
     g_place_armed[0] = g_place_armed[1] = 1;
     g_place_ticks = 0;
@@ -1679,10 +1720,28 @@ bool quest_npc_item(int item) {
     return false;
 }
 
-bool quest_npc_push(double x, double y, double z, double radius, double* dx, double* dz) {
+void street_contact(int item,int model,street::Pose before,street::Pose after,bool player) {
+    contact_people(item,model,before,after,player);
+}
+
+bool quest_npc_push(double x, double y, double z, double radius, double* dx, double* dz, int ignoreItem, bool moving) {
     for (size_t k = 0; k < g_npc.size() && k < g_script.npcs.size(); ++k) {
         if (g_npc[k].item < 0 || g_script.npcs[k].solid <= 0) continue;
-        const uint8_t* it = item_at(g_npc[k].item);
+        const int item=g_npc[k].item;
+        if(item==ignoreItem||grounded_npc(item)||(moving&&street::person(item)))continue;
+        uint8_t* it = item_at(item);
+        if(street::state().ready&&street::fleet(item)){
+            const auto pos=street_pose(it);
+            if(std::fabs(x-pos.x)>1750||std::fabs(z-pos.z)>1750||std::fabs(y-pos.y)>900)continue;
+            auto p=street::relative(pos,float(x),float(z));
+            const auto box=street::spec(g_script.npcs[k].object);
+            if(street::gap(box,p)>=radius)continue;
+            const float u=box.width+float(radius)-std::fabs(p.u),v=box.front+float(radius)-std::fabs(p.v);
+            float a=u<v?(p.u<0?-u:u):0,b=u<v?0:(p.v<0?-v:v);
+            *dx=a*std::cos(pos.yaw)+b*std::sin(pos.yaw);
+            *dz=b*std::cos(pos.yaw)-a*std::sin(pos.yaw);
+            return true;
+        }
         const double ex = x - *reinterpret_cast<const int32_t*>(it + tr1::ITEM_POS_X);
         const double ez = z - *reinterpret_cast<const int32_t*>(it + tr1::ITEM_POS_Z);
         const double d = std::hypot(ex, ez), R = g_script.npcs[k].solid * kBlock * 0.6 + radius;

@@ -163,6 +163,22 @@ whole-world positions in a matrix has the same limit; everything else seen so fa
 (11) `capture_mode()` (wheel.cpp): overlays ask for the game's photo mode themselves. The minimap took it from what Lara's tick publishes, and that tick
 stands still in photo mode.
 
+**2.9.0-beta** (2026-12-15; from `trr-dev`; a preview, the town is unfinished): **Westborough and driving.** The town
+was built on 2026-12-14/15 by another agent session in the game folder's `TR1-Gray-City`, `TR1-Westborough`,
+`TR1-Westborough-Drive` and `TR1-Westborough-Traffic` work folders (each with Before/Build copies, a manifest and an
+Install/Restore pair; not part of the release), in four steps on top of the 2.8 Lara's Home:
+`gray_city.py` (ground, the opened bank wall, the checks), `westborough.py` + `borough_traffic.py` (260 buildings,
+the cab, bus and saloon models in the empty KEY_HOLE1-3 slots, 23 loops, 109 walkers in `westborough.quest`),
+`west90.py` + `market_mews.py` (the Westborough 90 in KEY_HOLE4, item 239, the shopfronts at the market entry;
+`west90_blender.py` only renders it), `west_traffic.py` (`GYM.DRV`: driver poses and seats for every vehicle).
+`laras_home/westborough_build.py OUT` runs the steps in order and leaves `OUT\build`, `quests`, `sounds` for
+`package.ps1 -LarasHome OUT`; rebuilt that way, all 13 town files are byte for byte the ones tested in the game.
+DLL: `estate_drive.h`, `estate_car.inl` (getting in and out, driving any vehicle through the bike's world and camera),
+`street_traffic.h` (vehicle boxes, seats, contacts), `street_npc.inl` + `street_ragdoll.h` (HP 100 each, 15-point
+bodies that fall, get up, or stay down at 0). Checked in the game before the upload: 60 frames a second in the town
+(window 1600 x 1000, Ultra), the 90 driven up the high street, log "Traffic v2 active, 46 road vehicles, 168 physical
+NPCs". Not checked in the game: driving a cab or a bus, hitting people, the Classic graphics.
+
 ## 2. Branches and rules
 
 - `trr-dev` is the active branch and the source of truth. Since 2026-12-09 `main` follows it (the owner's call: a
@@ -184,7 +200,9 @@ stands still in photo mode.
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1 -Test    # DLL + 11 offline tests + harness (needs the game)
 powershell -ExecutionPolicy Bypass -File package.ps1        # dist\TRR-<ver>.zip, dist\SHA256SUMS.txt
-powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome laras_home   # with the extended Lara's Home
+powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome laras_home   # with the extended Lara's Home (to 2.8)
+python -B -I laras_home\westborough_build.py <new folder>                   # 2.9 on: the town on top of laras_home\build
+powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome <that folder>
 ```
 
 - Needs Visual Studio 2022 or its Build Tools (C++ workload). `build.ps1` finds MSVC and the game (Steam registry,

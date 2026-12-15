@@ -18,7 +18,7 @@ constexpr uint32_t ROOM_STATICS = 0x20, ROOM_STATIC_COUNT = 0x48, ROOM_STATIC_ST
 // Made for one tick: it gathers the static meshes round the bike, and puts back the two globals GetHeight writes.
 class GameWorld : public bike::World {
 public:
-    GameWorld(int16_t room, float x, float y, float z) : room_(room) {
+    GameWorld(int16_t room, float x, float y, float z, int verticalSpace=760) : room_(room), clearance_(verticalSpace) {
         saved_type_ = global<int32_t>(tr1::RVA_HEIGHT_TYPE);
         saved_trigger_ = global<uint16_t*>(tr1::RVA_TRIGGER_INDEX);
         statics(x, y, z);
@@ -50,7 +50,7 @@ public:
         }
         g.floor = static_cast<float>(h);
         const int c = call(tr1::RVA_GET_CEILING, f, x, y, z);
-        if (c != tr1::NO_HEIGHT && h - c < 760) {   // no room for the rider
+        if (c != tr1::NO_HEIGHT && h - c < clearance_) {
             g.wall = true;
             return g;
         }
@@ -59,6 +59,8 @@ public:
         return g;
     }
 
+    int vehicleItem=-1;
+    bool motion=false;
     bool solid(float x, float y, float z, float* dx, float* dz) override {
         constexpr float kGap = 45;
         for (const Box& b : boxes_) {
@@ -71,7 +73,7 @@ public:
             return true;
         }
         double px = 0, pz = 0;
-        if (!quest_npc_push(x, y, z, 70, &px, &pz)) return false;
+        if (!quest_npc_push(x, y, z, 70, &px, &pz, vehicleItem, motion)) return false;
         *dx = static_cast<float>(px);
         *dz = static_cast<float>(pz);
         return true;
@@ -123,6 +125,7 @@ private:
     }
 
     int16_t room_;
+    int clearance_;
     int32_t saved_type_;
     uint16_t* saved_trigger_;
     std::vector<Box> boxes_;

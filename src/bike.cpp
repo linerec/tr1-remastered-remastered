@@ -29,6 +29,7 @@
 
 #include "bike_sim.h"
 #include "bike_world.h"
+#include "estate_drive.h"
 #include "common.h"
 #include "engine_voice.h"
 #include "game_tr1.h"
@@ -594,7 +595,15 @@ void riding(uint8_t* lara) {
     }
     {
         GameWorld w(at<int16_t>(bike_item(), tr1::ITEM_ROOM), r.s.x, r.s.y(), r.s.z);
+        const street::Pose before{r.s.x,r.s.y(),r.s.z,r.s.yaw};
+        w.vehicleItem=g_data.item;
+        w.motion=true;
         bike::step(r.s, in, w, g_tuning, FOOT_LEAN);
+        if(street::state().ready){
+            street::state().drag=0;
+            street_contact(g_data.item,182,before,{r.s.x,r.s.y(),r.s.z,r.s.yaw},true);
+            r.s.speed*=1-street::state().drag;
+        }
     }
     if (r.s.crash > 0) log("bike: ran into something, %.0f, at %.1f %.1f", r.s.crash, r.s.x / 1024, r.s.z / 1024);
     if (r.s.landed > 40) log("bike: landed, %.0f, at %.1f %.1f", r.s.landed, r.s.x / 1024, r.s.z / 1024);
@@ -651,6 +660,8 @@ void ride_tick(uint8_t* lara) {
         reinterpret_cast<void(__fastcall*)(uint16_t*, int)>(g_base + RVA_TEST_TRIGGERS)(global<uint16_t*>(tr1::RVA_TRIGGER_INDEX), 0);
 }
 
+#include "estate_car.inl"
+
 // Off the bike at once, wherever that is.
 void let_go(uint8_t* lara) {
     g_ride.phase = PARKED;
@@ -662,11 +673,14 @@ void let_go(uint8_t* lara) {
 
 void give_up(const char* where) {
     g_dead = true;
+    drive.ready = false;
+    street::reset();
     g_data.ready = false;
     log("bike: access violation %s; no riding for this run", where);
 }
 bool ride_guarded(uint8_t* lara) {   // true: this was Lara's tick
     __try {
+        if (drive.active()) return estate_tick(lara);
         if (g_ride.starting) get_on(lara);
         g_ride.starting = false;
         g_ride.missed = 0;
@@ -762,6 +776,7 @@ void load_level(int level) {
     put_bike();
     pose_model();
     g_data.ready = true;
+    estate_load(level);
     log("bike: item %d at %.2f %.2f, room %d, floor %.0f; riding animations from %d; %d pictures in the level", d.item, x / 1024,
         z / 1024, at<int16_t>(it, tr1::ITEM_ROOM), g_ride.s.y(), d.anim, global<uint16_t>(tr1::RVA_TEX_COUNT));
 }
@@ -805,13 +820,24 @@ void level_tick() {
     uint8_t* lara = tr1::lara_item();
     const int level = global<int32_t>(tr1::RVA_LEVEL_NUMBER);
     if (lara != g_loaded_item || level != g_loaded_level) {
+        estate_reset();
         g_loaded_item = lara;
         g_loaded_level = level;
         if (lara) load_level(level);
         else g_data.ready = false;
     }
     if (!g_data.ready) return;
-    if (cfg_testing()) test_tick();
+    if (cfg_testing() && !drive.active()) test_tick();
+    if (drive.active() && ++drive.missed > 2) {
+        drive.request = drive.stop = false;
+        drive.phase = PARKED;
+        drive.car.speed = 0;
+        estate_camera(false);
+        estate_pose(0);
+        estate_unselect();
+        at<int16_t>(tr1::lara_info(), tr1::INFO_GUN_STATUS) = 0;
+        sound::engine(EngineSound(), 0, 0, 0);
+    }
     g_ride.starting = g_ride.asked_on && g_ride.phase == PARKED && offer() == 1;
     g_ride.asked_on = false;
     if (g_ride.phase != PARKED && ++g_ride.missed > 2) {   // she is in water (a cheat, a script): no bike there
@@ -824,7 +850,7 @@ void level_tick() {
     if (quest_mod.available) return;                    // the quests' prompt asks (quest.cpp)
     static bool held = false;
     const bool act = (raw_input_flags() & (tr1::IN_ACTION_CLASSIC | tr1::IN_ACTION_MODERN)) != 0;
-    if (act && !held && offer()) bike_act();
+    if (act && !held && bike_offer()) bike_act();
     held = act;
 }
 void bike_pre() {
@@ -870,17 +896,36 @@ bool bike_init() {
 
 }  // namespace
 
-bool bike_riding() { return g_data.ready && (g_ride.phase != PARKED || g_ride.starting); }
+bool bike_riding() { return g_data.ready && (drive.active() || g_ride.phase != PARKED || g_ride.starting); }
+
+bool estate_car_prompt() { return drive.ready && (drive.active() || estate_offer() == 1); }
+bool estate_car_blocks(double x,double y,double z,double radius,double fromX,double fromZ) {
+    if (!drive.ready) return false;
+    if (drive.item!=street::wagon && std::fabs(y-drive.homeCar.y)<850) {
+        const float d=estate::distance(drive.homeCar,float(x),float(z));
+        if(d<radius && d<estate::distance(drive.homeCar,float(fromX),float(fromZ)))return true;
+    }
+    if(std::fabs(y-drive.car.y)>850)return false;
+    const float d = estate::distance(drive.car,float(x),float(z));
+    return d < radius && d < estate::distance(drive.car,float(fromX),float(fromZ));
+}
 
 int bike_offer() {
     if (!g_data.ready) return 0;
     __try {
+        const int car = estate_offer();
+        if (car || drive.active()) return car;
         return offer();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
 }
 void bike_act() {
+    if (drive.active()) {
+        if (drive.phase == RIDING) drive.stop = true;
+        return;
+    }
+    if (estate_offer() == 1) { drive.request = true; return; }
     if (g_ride.phase == PARKED) g_ride.asked_on = true;
     else if (g_ride.phase == RIDING && !g_ride.want_off) {
         g_ride.want_off = true;
@@ -888,6 +933,12 @@ void bike_act() {
     }
 }
 void bike_level_end() {
+    street::reset();
+    if (drive.ready) {
+        drive = EstateSession();
+        g_loaded_item = nullptr;
+        __try { vehicle_field(0); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    }
     if (g_ride.phase == PARKED) return;
     g_ride.phase = PARKED;
     g_loaded_item = nullptr;

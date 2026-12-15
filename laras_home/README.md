@@ -15,6 +15,7 @@ python -I build_home.py              # writes build\ (GYM.PHD/TRG/TEX/PDP/MAP/CL
 python -I install_home.py install    # game closed: backs up the originals once into backup\, copies build\ in
 python -I install_home.py status     # which version is in the game
 python -I install_home.py restore    # puts the game's own Lara's Home back
+python -B -I westborough_build.py OUT  # Westborough (2.9.0-beta) on top of build\: OUT\build, quests, sounds
 .\package.ps1 -LarasHome laras_home  # in the repository root: the release zip with the LarasHome folder
 ```
 
@@ -35,6 +36,11 @@ python -I install_home.py restore    # puts the game's own Lara's Home back
   Great Wall opening rooms past the mountain tunnel), `worksite.py` (the building site and its foreman at the east
   tower's door, where the port ends), `climb.py` (TR3 climbing data), `extras.py` (imported models),
   `motorbike.py` and `bike\` (Lara's motorbike: the model, built by `bike\model.py`, and TR3's rider animations fitted to it).
+- Westborough, the town west of the house (unfinished): `westborough_build.py` runs its steps on top of `build\`:
+  `westborough.py` (the streets and 260 buildings; `gray_city.py`'s ground and checks) with `borough_traffic.py` (cab,
+  bus and saloon models, their loops and the walkers, `westborough.quest`), `west90.py` (the Westborough 90 and
+  `market_mews.py`'s shopfronts; `west90_blender.py` renders the car in Blender, not needed for a build) and
+  `west_traffic.py` (`GYM.DRV`: every vehicle's driver poses and seats). Each step checks the hashes of what it builds on.
 - `trlev.py` / `trg.py` read and write the level files; most other scripts are inspection tools used while building.
 - `gt\` holds the in-game test scripts (PowerShell): `gt\rock\RestartHome.ps1`, `Teleport.ps1`, `Tour2.ps1` and so
   on drive the running game for screenshots (`gt\rock\shots\`, ignored).

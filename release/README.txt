@@ -94,8 +94,19 @@ has a few new doors. A soft wind blows outdoors and the sea joins in near the co
 organ and its people in the pews.
 Past the mountain gate a tunnel leads out onto Tomb Raider II's Great Wall, with a building site at its tower; a
 side branch of the tunnel goes down to Caves and ends the level. The nets in the back garden can be climbed (see
-CLIMBING). Built and tested with the Remastered graphics; it is a work in progress, and ideas for it are welcome
-(see the mod page). It needs TRR for the people, the talks and the climbing.
+CLIMBING). West of the house, past the town and the bank guard, lies Westborough, a bigger town with traffic that
+Lara can drive (see WESTBOROUGH); it is unfinished. Built and tested with the Remastered graphics; it is a work in
+progress, and ideas for it are welcome (see the mod page). It needs TRR for the people, the talks and the climbing.
+
+WESTBOROUGH (extended Lara's Home; UNFINISHED, a preview)
+Out through the door in the sunken garden's wall, turn right along the house wall, past the bank guard and between
+the brick pillars. Shops with painted signs at the market entry, three clock-tower squares further on, cabs, red
+double-deckers and saloons in the streets and people on the pavements. Every cab, bus and saloon can be driven, and
+the green Westborough 90 parked at the market entry: empty-handed beside the front of one, "Drive" appears and Action
+(E) gets in. Forward: gas. Back: brake, then reverse. Left / Right: steer. Jump: stop hard. On a pad: right trigger
+gas, left trigger brake, left stick to steer. Action again stops and gets out where there is room beside the door.
+A vehicle knocks people over; they get up again, unless they were hit too hard or too often: then they lie there until Lara's
+Home is started again.
 
 THE MOTORBIKE (extended Lara's Home)
 It stands in front of the house, to the left as Lara comes out of the front door. Beside it, Action (E) gets on.
@@ -249,6 +260,11 @@ KNOWN ISSUES
 - The extended Lara's Home is a work in progress: a few places may not look right yet, and the Classic graphics
   (the game's graphics switch) have not been tested with it. From the Great Wall's ravine there is no way back up to
   the tunnel yet: choose Lara's Home on the title screen again.
+- Westborough, the town in the extended Lara's Home, is unfinished. Past the market entry the buildings are plain
+  blocks with no way in. The vehicles are simple models (doors and wheels do not move, one engine sound for all),
+  traffic keeps to fixed loops without traffic lights and waits whenever Lara is near, lamp posts and phone boxes can
+  be driven through and a bus's ends can go into walls. A person knocked over too often stays down for the visit,
+  even one Lara still has to talk to.
 
 
 SOURCE CODE
