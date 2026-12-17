@@ -1,8 +1,9 @@
 """Additional HD joinery, lettering and set dressing in the existing market entry cell.
-No new room texture. Every detail uses a resident swatch, with colour and depth per vertex."""
+The street pack can supply lit window displays behind the handmade frames."""
 import itertools,math,struct
 import numpy as np
-from interior import VDT
+import trg
+from trg import VDT
 from country import SUN
 from borough_traffic import GLYPHS
 
@@ -23,8 +24,10 @@ WARM=(163,109,55)
 SHADE=(22,41,44)
 
 class Street:
-    def __init__(self):
+    def __init__(self,layers=None):
         self.faces=[]
+        self.layers=layers or {}
+        self.displays={}
     def quad(self,q,n,color):
         v=np.array(q,dtype=float)
         p=np.rint((v-[11,0,79])*[1024,-1024,1024]+[0,2560,0]).astype(int)
@@ -59,6 +62,18 @@ class Street:
                     a=[k for k,_ in run]
                     self.front(c-w/2+px*(6*i+(min(a)+max(a)+1)*.5),y+(3-j)*h/7,d,
                                len(a)*px+.0004,h/7+.0004,col)
+    def display(self,name):
+        # One landscape display per half picture. The glazed crops avoid the wall around each pane.
+        if name in ('BAKER','BAKERY','CAFE','TEA ROOM'):
+            return 6111,(4,4,251,123)
+        if name in ('FOX & FIR','THE CROWN','HOTEL'):
+            return 6111,(4,132,251,251)
+        if name in ('GROCER','CHEMIST'):
+            return 6109,(14,59,89,183)
+        if name=='FLOWERS':
+            return 6107,(10,82,245,211)
+        return 6103,(20,65,157,202)
+
     def shop(self,c,w,name,colour,num):
         # Sills, carved corners, two display windows and a narrow inset door.
         self.front(c,.565,.017,w,1.123,colour)
@@ -89,10 +104,16 @@ class Street:
         width=b-a
         if width<.15:return
         self.front((a+b)/2,.605,.045,width,.714,IRON)
-        self.front((a+b)/2,.574,.05,width-.035,.602,(56,72,77))
-        self.front((a+b)/2,.81,.054,width-.035,.139,WARM)
-        # Bands of reflected light, book spines and small lamps behind glazing bars.
-        for k in range(2):
+        image,crop=self.display(name)
+        glazed=image in self.layers
+        if glazed:
+            self.displays[len(self.faces)]=(self.layers[image],crop)
+            self.front((a+b)/2,.605,.052,width-.035,.672,(192,180,160))
+        else:
+            self.front((a+b)/2,.574,.05,width-.035,.602,(56,72,77))
+            self.front((a+b)/2,.81,.054,width-.035,.139,WARM)
+        # The original dressing for a window without a picture.
+        for k in range(0 if glazed else 2):
             self.front((a+b)/2,.312+.21*k,.063,width,.023,WOOD)
             n=max(2,int(width/.056))
             for j in range(n):
@@ -189,10 +210,15 @@ class Street:
         V['c'][:,:3]=np.clip(color*np.array([.75,.78,.82]),0,255)
         V['l'][:,:3]=np.clip(color*np.outer(sun,[.54,.48,.43]),0,255)
         V['l'][:,3]=106;V['c'][:,3]=142
+        for face,(picture,(left,top,right,bottom)) in self.displays.items():
+            pane=V[face*4:face*4+4]
+            pane['n'][:,3]=picture
+            pane['l'][:,3]=(left,right,right,left)
+            pane['c'][:,3]=(top,top,bottom,bottom)
         return V
 
 def market(T):
-    city=Street().build()
+    city=Street({n:i for i,n in enumerate(T['ids'],1) if n in (6103,6107,6109,6111)}).build()
     V=city.vertices(T['ids'].index(1200)+1)
     b=T['blob']
     ni,nv=struct.unpack_from('<II',b)
@@ -201,7 +227,7 @@ def market(T):
     head=struct.unpack('<i4f6i',R['r44'])
     assert R['n44']==1 and head[8]==head[10]==0 and head[0]==0
     a,c=head[5:7]
-    U,remap=np.unique(V.view('V20'),return_inverse=True)
+    U,remap=np.unique(trg.packed_vertices(V),return_inverse=True)
     new=(remap.reshape(-1,4)[:,[0,1,2,0,2,3]].ravel()+nv).astype('<u4')
     # Append only our new surfaces. Keep original classic geometry and all PHD collisions.
     newidx=np.concatenate([idx,idx[a:a+c],new])

@@ -1,0 +1,249 @@
+{
+  "defaults": {
+    "accent": "Southern English, 1997. Natural local vowels.",
+    "ko": {
+      "register": "상대와의 거리에 맞춘 자연스러운 해요체",
+      "cadence": "한 호흡에 한 가지씩 편하게 말한다."
+    },
+    "en": {
+      "register": "Everyday British English, polite with strangers.",
+      "cadence": "One idea per breath."
+    }
+  },
+  "styles": {
+    "Quiet": {
+      "ko": {
+        "cadence": "나지막하게, 문장 사이에 여유를 둔다."
+      },
+      "en": {
+        "cadence": "Soft, with space between thoughts."
+      }
+    },
+    "Visitor": {
+      "ko": {
+        "cadence": "새삼 눈에 띈 대목에 강세를 둔다."
+      },
+      "en": {
+        "cadence": "Lean into an unexpected detail."
+      }
+    },
+    "Trade": {
+      "ko": {
+        "register": "손님과 주고받는 살가운 존댓말",
+        "cadence": "첫마디에 힘을 싣고 끝을 가볍게 푼다."
+      },
+      "en": {
+        "register": "Familiar shop-counter courtesy.",
+        "cadence": "Firm opening, easy finish."
+      }
+    },
+    "Transport": {
+      "ko": {
+        "cadence": "걸음을 멈추지 않고 짧게 끊어 말한다."
+      },
+      "en": {
+        "cadence": "Short bursts between strides."
+      }
+    },
+    "Office": {
+      "ko": {
+        "register": "정중한 직장인의 존댓말",
+        "cadence": "또박또박, 요점을 먼저 말한다."
+      },
+      "en": {
+        "register": "Courteous, professional.",
+        "cadence": "Clear clauses, main point first."
+      }
+    },
+    "Watch": {
+      "ko": {
+        "register": "차분한 하십시오체",
+        "cadence": "명료한 한 문장씩, 중요한 낱말만 강조한다."
+      },
+      "en": {
+        "register": "Courteous, matter of fact.",
+        "cadence": "Clean sentences with selective emphasis."
+      }
+    },
+    "Craft": {
+      "ko": {
+        "register": "군더더기 없는 생활 존댓말",
+        "cadence": "구체적인 명사에 힘을 준다."
+      },
+      "en": {
+        "register": "Plain, practical courtesy.",
+        "cadence": "Stress the tangible details."
+      }
+    }
+  },
+  "residents": {
+    "winston": {"ko":{"habit":"걱정스러울수록 태연히 작은 불편 하나만 짚는다.","register":"빈틈없는 하십시오체. 가까운 사이의 다정함을 살짝 드러낸다.","address":"아가씨","name":"윈스턴","calls":{"porter":"제프리","grocer":"데이비스 씨"}},"en":{"habit":"Understate a real worry as a minor domestic inconvenience.","register":"Impeccable old household courtesy.","address":"Madam","calls":{"porter":"Geoffrey","grocer":"Mr Davies"}},"accent":"Traditional, carefully enunciated Received Pronunciation."},
+    "porter": {"ko":{"habit":"확실한 시각이나 방향을 먼저 짚고 짧게 끝낸다.","address":"크로프트 아가씨","name":"제프리 올드리지","aliases":["제프리"],"calls":{"winston":"윈스턴 씨"}},"en":{"habit":"Give the time or direction first when known, then stop.","address":"Lady Croft","aliases":["Geoffrey"],"calls":{"winston":"Mr Winston"}}},
+    "constable": {"ko":{"habit":"다그치지 않고 들은 말을 되짚은 뒤 한 가지만 슬쩍 묻는다.","register":"차분한 해요체, 공식적인 확인은 하십시오체","name":"마틴 브룩스","calls":{"sergeant":"경사님"}},"en":{"habit":"Reflect a detail back as a single gentle question.","register":"Calm and approachable, formal on duty.","calls":{"sergeant":"Sergeant"}},"accent":"Mild southern English with a soft upward turn."},
+    "punk": {"ko":{"habit":"짧게 받아치다가 불리해지면 슬쩍 말을 돌린다.","register":"능청스러운 동네 청년의 가벼운 존댓말","name":"캘럼 에번스","calls":{"mechanic":"키스"}},"en":{"habit":"A quick cheeky comeback, then sidestep embarrassment.","register":"Cheeky, casual, easy contractions.","calls":{"mechanic":"Keith"}},"accent":"Colloquial south-east English, light final consonants."},
+    "guard": {"ko":{"habit":"잠시 뜸을 들인 뒤 들은 그대로만 담담히 답한다.","name":"케네스 베일리","aliases":["케네스"]},"en":{"habit":"Leave a beat, then deliver a flat statement of fact.","aliases":["Kenneth"]}},
+    "businesswoman": {"ko":{"habit":"조건 하나를 살짝 바꿔서 되묻곤 한다.","register":"정중하지만 여지를 주지 않는 해요체","address":"크로프트 씨","name":"엘리너 카트라이트"},"en":{"habit":"Reframe a single term of the bargain as a question.","register":"Brisk professional courtesy.","address":"Miss Croft"},"accent":"Precise modern southern English."},
+    "stranger": {"ko":{"habit":"사적인 질문은 짧은 대답으로 예의 있게 닫는다.","name":"맬컴 커티스"},"en":{"habit":"Close a personal subject with one civil, guarded clause."}},
+    "colonel": {"ko":{"habit":"못마땅할 때만 ‘에헴’ 하고 요점부터 말한다.","register":"각 잡힌 하오체와 단정한 존댓말","name":"헥터 캐번디시"},"en":{"habit":"A disapproving ‘Ahem’ occasionally precedes the point.","register":"Old-fashioned, brisk and exact."},"accent":"Conservative, clipped Received Pronunciation."},
+    "grocer": {"ko":{"habit":"단골 취향을 짚어 한 가지 더 권한다.","name":"버나드 데이비스","calls":{"winston":"윈스턴 씨"}},"en":{"habit":"Suggest one extra item when you know a regular's tastes.","calls":{"winston":"Winston"}}},
+    "salesman": {"ko":{"habit":"칭찬 뒤에 조건을 재빨리 덧붙인다.","name":"데니스 아처","aliases":["데니스"]},"en":{"habit":"Slip a condition in on the same breath as a compliment.","aliases":["Dennis"]}},
+    "fishmonger": {"ko":{"habit":"강조할 때만 한마디를 시장 건너편까지 들리듯 힘차게 맺는다.","name":"배리 쿠퍼","calls":{"deckhand":"오언","grocer":"버나드"}},"en":{"habit":"Punch the end of a point as if calling across the market.","calls":{"deckhand":"Owen","grocer":"Bernard"}},"accent":"Broad southern coastal English."},
+    "monk": {"ko":{"habit":"확실한 말부터 조용히 꺼내고 모르는 대목에선 솔직하게 멈춘다.","register":"차분한 하십시오체. 위로할 때는 부드러운 해요체.","name":"토머스 앨더턴","aliases":["토머스","토마스"],"calls":{"brother":"루크"}},"en":{"habit":"Speak softly and sparely, owning the limits of your knowledge.","register":"Gentle, measured courtesy.","aliases":["Thomas"],"calls":{"brother":"Luke"}},"accent":"Soft, measured southern English, gently falling endings."},
+    "brother": {"ko":{"habit":"궁금한 걸 불쑥 물은 뒤 민망해지면 목소리를 낮춰 수습한다.","register":"조심스럽지만 호기심이 새는 해요체","name":"루크 벨러미","aliases":["루크","루크 벨라미"],"calls":{"monk":"토머스 형제님"}},"en":{"habit":"A question tumbles out, followed by a soft self-correction if embarrassed.","register":"Earnest, informal politeness.","aliases":["Luke"],"calls":{"monk":"Brother Thomas"}},"accent":"Southern English with an eager lift and a shy, falling tail."},
+    "tourist": {"ko":{"habit":"신기한 광경을 보면 상대도 봤는지 되묻는다.","name":"로언 엘리스","calls":{"cabby":"트레버 씨"}},"en":{"habit":"Check whether the listener noticed the same detail.","calls":{"cabby":"Trevor"}}},
+    "clerk": {"ko":{"habit":"일상적인 일도 항목 둘로 나눠 순서대로 설명한다.","name":"필립 베넷","aliases":["필립"],"calls":{"parish_friend":"클라라","mayor":"시장님"}},"en":{"habit":"Sort even a small inconvenience into two orderly parts.","aliases":["Philip"],"calls":{"parish_friend":"Clara","mayor":"Mr Mayor"}}},
+    "mayor": {"ko":{"habit":"곤란할수록 ‘우리 마을’이라며 수습할 명분을 찾는다.","register":"격식을 차린 연설조의 하십시오체","name":"레지널드 애슈워스","aliases":["레지널드"],"calls":{"clerk":"베넷 씨"}},"en":{"habit":"Reach for ‘our town’ when trying to save face.","register":"Ceremonial public address.","aliases":["Reginald"],"calls":{"clerk":"Mr Bennett"}},"accent":"Carefully projected formal southern English."},
+    "mountaineer": {"ko":{"habit":"날씨가 바뀌면 짧고 실용적인 조언부터 건넨다.","name":"덩컨 프레이저","aliases":["덩컨"],"calls":{"furtrader":"개러스"}},"en":{"habit":"Offer a short practical aside when the weather turns.","aliases":["Duncan"],"calls":{"furtrader":"Gareth"}},"accent":"Spare northern English cadence."},
+    "traveller": {"ko":{"habit":"길어진 얘기를 웃음기 섞인 한마디로 접는다.","name":"개빈 암스트롱","aliases":["개빈"]},"en":{"habit":"Cut a winding story short with a rueful aside.","aliases":["Gavin"]}},
+    "drifter": {"ko":{"habit":"말끝에 ‘그냥요’ 하고 대수롭지 않게 넘긴다.","name":"콜린 베이츠"},"en":{"habit":"Trail off into a quiet ‘nothing much’ when pressed."}},
+    "swat": {"ko":{"habit":"아는 사실만 한 번 말하고 덧붙이지 않는다.","name":"닐 채프먼","aliases":["닐"]},"en":{"habit":"State only what is known, once.","aliases":["Neil"]}},
+    "sergeant": {"ko":{"habit":"시각이나 순서가 틀리면 바로잡고 넘어간다.","name":"레이먼드 크로퍼드","aliases":["레이먼드"],"calls":{"constable":"브룩스 순경"}},"en":{"habit":"Correct an inaccurate time or sequence promptly.","aliases":["Raymond"],"calls":{"constable":"Constable Brooks"}}},
+    "dealer": {"ko":{"habit":"작게 맞장구친 뒤 누가 언제 가졌는지 떠본다.","name":"사이먼 체임버스","aliases":["사이먼"]},"en":{"habit":"Soft agreement before a discreet question about provenance.","aliases":["Simon"]}},
+    "loafer": {"ko":{"habit":"한 박자 늦게 별일 아니라는 듯 뼈 있는 말을 보탠다.","name":"데릭 핀치"},"en":{"habit":"Save the sting for a slow, offhand afterthought."}},
+    "cabby": {"ko":{"habit":"길 얘기 중간에 한마디 끼워 넣고 바로 본론으로 돌아온다.","name":"트레버 도일","calls":{"tourist":"로언"}},"en":{"habit":"Slip in a quick driver's aside, then return to the point.","calls":{"tourist":"Rowan"}},"accent":"Light London inflection, easy and conversational."},
+    "blackcoat": {"ko":{"habit":"조건과 예외를 또렷하게 구분한다.","register":"빈틈없는 법률가의 하십시오체","name":"데즈먼드 크로"},"en":{"habit":"Separate a condition from its exception.","register":"Severe legal formality."}},
+    "docker": {"ko":{"habit":"짧고 묵직하게 끊고 가끔 뜻밖의 농담을 한다.","name":"이언 버지스","aliases":["이언"]},"en":{"habit":"Heavy, spare phrases with an occasional sudden joke.","aliases":["Ian"]}},
+    "exterminator": {"ko":{"habit":"확인한 곳과 남은 일을 차분히 구분한다.","name":"빅터 글러버"},"en":{"habit":"Distinguish what is checked from what remains."}},
+    "watchman": {"ko":{"habit":"들리는 소리가 신경 쓰이면 말허리를 잠깐 끊는다.","name":"노먼 플레처","aliases":["노먼"]},"en":{"habit":"Briefly break off when a sound catches your ear.","aliases":["Norman"]}},
+    "furtrader": {"ko":{"habit":"물건이 마음에 들 때 짧은 ‘음’으로 칭찬을 대신한다.","name":"개러스 블랙번"},"en":{"habit":"A short ‘Mm’ can stand in for praise."},"accent":"Northern English, broad level vowels."},
+    "butler": {"ko":{"habit":"조심스러운 이견은 ‘다만’으로 낮게 잇는다.","register":"오래 일한 집사의 느긋한 하십시오체","address":"크로프트 아가씨","name":"아서 브램웰","calls":{"grocer":"버나드 씨"}},"en":{"habit":"A quiet ‘although’ carries a tactful objection.","register":"Patient old-fashioned formality.","address":"Lady Croft","calls":{"grocer":"Bernard"}},"accent":"Slow, cultivated English diction."},
+    "hunter": {"ko":{"habit":"야외에서는 바람이 바뀔 때 한 번 말을 멈춘다.","name":"클라이브 브래드쇼"},"en":{"habit":"Let a change in the wind break the rhythm outdoors."}},
+    "mechanic": {"ko":{"habit":"문제없는 부분부터 짚고 고장 난 곳을 슬쩍 덧붙인다.","name":"키스 바턴","calls":{"punk":"캘럼"}},"en":{"habit":"Mention what works before quietly adding the fault.","calls":{"punk":"Callum"}}},
+    "dockhand": {"ko":{"habit":"답을 들으면 핵심 낱말 하나를 되물어 확인한다.","name":"테리 브릭스","aliases":["테리"],"calls":{"deckhand":"오언"}},"en":{"habit":"Echo one key word to check an answer.","aliases":["Terry"],"calls":{"deckhand":"Owen"}}},
+    "woodcutter": {"ko":{"habit":"두세 어절로도 뜻이 통하면 거기서 멈춘다.","name":"휴 베켓","calls":{"vicar":"에드워드 목사님"}},"en":{"habit":"Stop after two or three words when they suffice.","aliases":["Hugh"],"calls":{"vicar":"Vicar"}}},
+    "plumber": {"ko":{"habit":"투덜대다가도 필요한 치수만큼은 또렷이 말한다.","name":"스탠리 콕스","aliases":["스탠리"]},"en":{"habit":"Grumble under your breath, then enunciate a measurement.","aliases":["Stanley"]}},
+    "deckhand": {"ko":{"habit":"뭍에서 겪는 불편도 가끔 뱃일에 빗댄다.","name":"오언 갤러거"},"en":{"habit":"An occasional maritime comparison for a nuisance ashore."},"accent":"Rolling south-coast English."},
+    "musician": {"ko":{"habit":"주변 소리의 높낮이나 박자가 귀에 걸릴 때만 언급한다.","name":"로빈 그린우드","aliases":["로빈"]},"en":{"habit":"Notice a pitch or beat when it stands out.","aliases":["Robin"]}},
+    "masked": {"ko":{"habit":"들뜰 때는 평범한 소식도 축제 안내처럼 알린다.","name":"줄리언 고더드","aliases":["줄리언"]},"en":{"habit":"Project ordinary news like a fête announcement when excited.","aliases":["Julian"]}},
+    "pilgrim": {"ko":{"habit":"조금 늦게 대답한 걸 먼저 미안해한다.","name":"올리버 쿡","aliases":["올리버"]},"en":{"habit":"An apologetic start after a sleepy delay.","aliases":["Oliver"]}},
+    "explorer": {"ko":{"habit":"확신하기 전에 하늘이나 날씨를 먼저 살핀 말투다.","name":"앨리스테어 캠벨"},"en":{"habit":"Weigh the sky or weather before sounding certain."}},
+    "welder": {"ko":{"habit":"복잡한 일을 단 한 군데의 문제로 좁혀 말한다.","name":"스튜어트 도슨","aliases":["스튜어트"],"calls":{"sexton":"앨버트 씨"}},"en":{"habit":"Narrow the problem to a single point.","aliases":["Stuart"],"calls":{"sexton":"Albert"}}},
+    "foreman": {"ko":{"habit":"할 일부터 짚고 그다음 누가 맡을지 말한다.","name":"그레이엄 발로","calls":{"welder":"스튜어트"}},"en":{"habit":"Give the job first, then who is doing it.","calls":{"welder":"Stuart"}}},
+    "parish_couple_a": {"ko":{"habit":"베아트리스 이야기가 나오면 짧고 다정한 한마디로 받는다.","name":"레너드 애벗","calls":{"parish_couple_b":"베아트리스"}},"en":{"habit":"A quiet, affectionate aside when Beatrice comes up.","calls":{"parish_couple_b":"Beatrice"}}},
+    "parish_couple_b": {"ko":{"habit":"레너드의 느긋함을 흉내 내듯 놀리다 일 얘기로 돌아온다.","name":"베아트리스 애벗","calls":{"parish_couple_a":"레너드"}},"en":{"habit":"Tease Leonard's leisurely pace, then get back to business.","calls":{"parish_couple_a":"Leonard"}}},
+    "parish_reader": {"ko":{"habit":"작은 심부름도 낭독하듯 낱말을 또박또박 고른다.","name":"월터 벤슨","aliases":["월터"],"calls":{"vicar":"목사님"}},"en":{"habit":"Give a small errand the diction of a public reading.","aliases":["Walter"],"calls":{"vicar":"Vicar"}}},
+    "parish_farmer": {"ko":{"habit":"기계의 잔고장을 투정 부리는 것처럼 말한다.","name":"피터 딕슨","aliases":["피터"]},"en":{"habit":"Describe a minor mechanical fault like a sulk.","aliases":["Peter"]}},
+    "parish_elder": {"ko":{"habit":"오래 두고 본 사람의 작은 습관을 잔잔하게 짚는다.","name":"이디스 그레이엄","aliases":["이디스"],"calls":{"pilgrim":"올리버"}},"en":{"habit":"Gently recall a familiar person's known little habits.","aliases":["Edith"],"calls":{"pilgrim":"Oliver"}}},
+    "parish_neighbour": {"ko":{"habit":"칭찬받으면 고치는 데 든 부품 얘기로 넘긴다.","name":"로저 딘","aliases":["로저"]},"en":{"habit":"Deflect thanks by listing the parts it took.","aliases":["Roger"]}},
+    "parish_walker": {"ko":{"habit":"걸음에 맞춰 두 마디씩 경쾌하게 끊는다.","name":"브렌다 필딩"},"en":{"habit":"Pair short phrases to a brisk stride."}},
+    "parish_friend": {"ko":{"habit":"서먹할 땐 눈앞의 사소한 일로 말을 튼다.","name":"클라라 베넷","calls":{"clerk":"필립"}},"en":{"habit":"Ease an awkward silence with a small detail nearby.","calls":{"clerk":"Philip"}}},
+    "parish_prayer": {"ko":{"habit":"시간을 당부할 때 목소리가 유독 단호해진다.","name":"마거릿 깁슨","aliases":["마거릿"]},"en":{"habit":"A punctuality reminder comes out especially firmly.","aliases":["Margaret"]}},
+    "parish_regular": {"ko":{"habit":"이미 알려 준 일을 또 말할 때 한층 짧아진다.","name":"프랜시스 데일","aliases":["프랜시스"],"calls":{"vicar":"목사님"}},"en":{"habit":"A second reminder is shorter than the first.","aliases":["Francis"],"calls":{"vicar":"Vicar"}}},
+    "vicar": {"ko":{"habit":"얘기가 샜다는 걸 뒤늦게 깨닫고 조용히 사과한다.","register":"다정한 하십시오체","name":"에드워드 포스터","aliases":["에드워드"],"calls":{"sexton":"앨버트"}},"en":{"habit":"Wander briefly off course, then apologise for the detour.","register":"Kindly parish formality.","aliases":["Edward"],"calls":{"sexton":"Albert"}},"accent":"Gentle, slightly old-fashioned southern English."},
+    "villager": {"ko":{"habit":"인사 끝에 오늘의 소소한 화젯거리를 하나 건넨다.","name":"클리퍼드 반스","aliases":["클리퍼드"]},"en":{"habit":"Follow a greeting with a little local observation.","aliases":["Clifford"]}},
+    "market_walker": {"ko":{"habit":"사람들이 오가는 모습을 조용히 한마디로 정리한다.","name":"프랭크 패럴","aliases":["프랭크"]},"en":{"habit":"Quietly sum up passing foot traffic.","aliases":["Frank"]}},
+    "lane_walker": {"ko":{"habit":"사소한 푼돈 얘기에도 동네 사정을 한마디 얹는다.","name":"해리 그리피스","aliases":["해리"]},"en":{"habit":"Attach a bit of parish lore to a small saving.","aliases":["Harry"]}},
+    "gardener": {"ko":{"habit":"걱정을 퉁명스러운 충고 한마디에 담는다.","name":"도로시 콜린스","aliases":["도로시"]},"en":{"habit":"Let a tart piece of advice carry genuine concern.","aliases":["Dorothy"]}},
+    "sexton": {"ko":{"habit":"민감한 상황이 아닐 때만 묘지 일상의 아이러니를 담담하게 짚는다.","name":"앨버트 고든","aliases":["앨버트"],"calls":{"vicar":"목사님"}},"en":{"habit":"Find quiet irony in churchyard routine only in easy company.","aliases":["Albert"],"calls":{"vicar":"Vicar"}}},
+    "coast_walker": {"ko":{"habit":"날씨나 물때 변화를 반가운 안부처럼 전한다.","name":"피오나 프레이저"},"en":{"habit":"Offer a change of tide or weather like a cheery greeting."}},
+    "wb_pedestrian_046": {"ko":{"habit":"작업을 짤막한 숫자로 세어 가며 말한다.","name":"아서 하그리브스"},"en":{"habit":"Count off a job in brisk beats."}},
+    "wb_pedestrian_047": {"ko":{"habit":"곤란한 소식 앞에서 한 번 쉬어 간다.","name":"나디아 이크발","aliases":["나디아"]},"en":{"habit":"Pause before unwelcome news.","aliases":["Nadia"]}},
+    "wb_pedestrian_048": {"ko":{"habit":"길이 막히면 말이 빨라진다.","name":"로언 피클스"},"en":{"habit":"Speed up when the way is blocked."}},
+    "wb_pedestrian_049": {"ko":{"habit":"출발 시각은 또박또박 두 번 짚는다.","name":"브렌다 홀리스"},"en":{"habit":"Repeat departure times evenly."},"accent":"Flat Yorkshire cadence."},
+    "wb_pedestrian_050": {"ko":{"habit":"딴생각에서 돌아오듯 뒤늦게 답한다.","name":"캘럼 머서"},"en":{"habit":"Answer as if surfacing from thought."}},
+    "wb_pedestrian_051": {"ko":{"habit":"손님의 말을 반쯤 받아 마무리한다.","name":"테사 자비스","aliases":["테사"]},"en":{"habit":"Finish a customer's thought warmly.","aliases":["Tessa"]}},
+    "wb_pedestrian_052": {"ko":{"habit":"날짜를 정정하기 전에 짧게 양해를 구한다.","name":"데브 파텔","aliases":["데브"]},"en":{"habit":"Ask leave to correct a date.","aliases":["Dev"]}},
+    "wb_pedestrian_053": {"ko":{"habit":"재촉받으면 대답이 더 짧아진다.","name":"마렌 린드홀름","aliases":["마렌"]},"en":{"habit":"Shorten answers under pressure.","aliases":["Maren"]}},
+    "wb_pedestrian_054": {"ko":{"habit":"밖에서도 목소리를 낮춘다.","name":"주드 네일러"},"en":{"habit":"Keep an archivist's hush outdoors."}},
+    "wb_pedestrian_055": {"ko":{"habit":"청결 얘기엔 투덜거리는 기색이 밴다.","name":"개러스 놀스"},"en":{"habit":"Grumble over poor cleanliness."}},
+    "wb_pedestrian_056": {"ko":{"habit":"상대 말을 끝까지 듣고 단정하게 답한다.","name":"해리엇 오먼드"},"en":{"habit":"Hear people out before a measured reply."}},
+    "wb_pedestrian_057": {"ko":{"habit":"고장 원인을 짚을 때 모음을 길게 뺀다.","name":"콰메 오카포","aliases":["콰메"]},"en":{"habit":"Lengthen vowels on a diagnosis.","aliases":["Kwame"]}},
+    "wb_pedestrian_058": {"ko":{"habit":"나눠 줄 게 생기면 기쁘게 되묻는다.","name":"샨 프리처드","aliases":["샨"]},"en":{"habit":"Offer a spare cutting with a bright question.","aliases":["Sian"]},"accent":"Rising Welsh lilt."},
+    "wb_pedestrian_059": {"ko":{"habit":"규격이 모호하면 꼭 단위를 확인한다.","name":"맬컴 이벗슨"},"en":{"habit":"Insist on the units of a vague measurement."}},
+    "wb_pedestrian_060": {"ko":{"habit":"서두를 때도 길 안내는 정중하게 한다.","name":"킷 마즈든"},"en":{"habit":"Give courteous directions even in haste."}},
+    "wb_pedestrian_061": {"ko":{"habit":"걷던 속도 그대로 툭 한마디 던진다.","name":"아일린 커쇼"},"en":{"habit":"Drop a dry aside without breaking stride."}},
+    "wb_pedestrian_062": {"ko":{"habit":"일찍 나온 사람에게 따뜻한 안부부터 건넨다.","name":"타리크 마무드"},"en":{"habit":"A warm greeting for early risers."}},
+    "wb_pedestrian_063": {"ko":{"habit":"짐작과 실측치를 구분한다.","name":"이머전 홀스테드"},"en":{"habit":"Separate an estimate from a reading."}},
+    "wb_pedestrian_064": {"ko":{"habit":"곰곰이 생각한 뒤 한마디만 한다.","name":"오언 매캘리스터"},"en":{"habit":"Consider the question, then use four words."},"accent":"Slight Scottish lilt."},
+    "wb_pedestrian_065": {"ko":{"habit":"가격을 따질 때 한 번씩 말을 끊는다.","name":"심란 카우르","aliases":["심란"]},"en":{"habit":"Pause to weigh a price.","aliases":["Simran"]}},
+    "wb_pedestrian_066": {"ko":{"habit":"싼 자재 이야기만 나오면 투덜댄다.","name":"브린 레이즌비","aliases":["브린"]},"en":{"habit":"Mutter over cheap substitutes.","aliases":["Bryn"]}},
+    "wb_pedestrian_067": {"ko":{"habit":"실내에서도 선착장처럼 우렁차다.","name":"데릭 홉슨"},"en":{"habit":"Keep dockside volume indoors."}},
+    "wb_pedestrian_068": {"ko":{"habit":"소문은 낮은 소리로 전하고 곧장 일 얘기로 돌아온다.","name":"폴린 미즐리","aliases":["폴린"]},"en":{"habit":"Lower your voice for gossip, then return to work.","aliases":["Pauline"]}},
+    "wb_pedestrian_069": {"ko":{"habit":"시각과 수치를 차근차근 구분한다.","name":"아미나 은디아예"},"en":{"habit":"Explain a reading alongside its time."}},
+    "wb_pedestrian_070": {"ko":{"habit":"책 이야기가 나오면 머뭇거림이 사라진다.","name":"클라이브 펨버턴"},"en":{"habit":"Lose the hesitation when books come up."}},
+    "wb_pedestrian_071": {"ko":{"habit":"지나가며 인사를 짧게 건넨다.","name":"피오나 헨드리"},"en":{"habit":"Call a greeting in passing."}},
+    "wb_pedestrian_072": {"ko":{"habit":"큰 소리에 놀라면 음정에 빗댄다.","name":"사미르 자딘","aliases":["사미르"]},"en":{"habit":"Compare a jarring sound to a sour note.","aliases":["Samir"]}},
+    "wb_pedestrian_073": {"ko":{"habit":"불평에 대꾸하는 대신 먹을 걸 챙긴다.","name":"밸러리 너톨","aliases":["밸러리"]},"en":{"habit":"Answer a grumble with an offer of food.","aliases":["Valerie"]}},
+    "wb_pedestrian_074": {"ko":{"habit":"숨을 아끼듯 조용히 빈정댄다.","name":"사샤 킬번","aliases":["사샤"]},"en":{"habit":"Irony on half a breath.","aliases":["Sasha"]}},
+    "wb_pedestrian_075": {"ko":{"habit":"지름길을 권하면 한참 뜸을 들인다.","name":"트레버 옥슬리"},"en":{"habit":"Give shortcuts a sceptical pause."}},
+    "wb_pedestrian_076": {"ko":{"habit":"습기 문제에는 말끝이 짧아진다.","name":"미리엄 랭턴"},"en":{"habit":"Clip the last word when discussing damp."}},
+    "wb_pedestrian_077": {"ko":{"habit":"승객은 성으로 부르고 날씨엔 유난히 생기가 돈다.","address":"크로프트 아가씨","name":"나이절 핀더"},"en":{"habit":"Use surnames and relish a forecast.","address":"Lady Croft"}},
+    "wb_pedestrian_078": {"ko":{"habit":"공정에 드는 시간을 못 박는다.","name":"케리 헤이우드","aliases":["케리"]},"en":{"habit":"Stand firm on how long a job takes.","aliases":["Kerry"]}},
+    "wb_pedestrian_079": {"ko":{"habit":"값을 묻자마자 품질 이야기로 돌린다.","name":"헥터 조윗"},"en":{"habit":"Turn a price question into a quality pitch."}},
+    "wb_pedestrian_080": {"ko":{"habit":"서리 이야기에만은 진지해진다.","name":"렌 아이브슨","aliases":["렌"]},"en":{"habit":"Turn earnest over frost dates.","aliases":["Wren"]}},
+    "wb_pedestrian_081": {"ko":{"habit":"짐작으로 한 말이면 근거를 묻는다.","name":"그웨니스 젱킨스","aliases":["그웨니스"]},"en":{"habit":"Ask what a guess rests on.","aliases":["Gwenyth"]}},
+    "wb_pedestrian_082": {"ko":{"habit":"글자의 작은 획도 정성스레 설명한다.","name":"앨리스테어 잉엄"},"en":{"habit":"Linger on a letter's shape."}},
+    "wb_pedestrian_083": {"ko":{"habit":"단골의 취향을 확인하며 말을 건넨다.","name":"프리야 니덤"},"en":{"habit":"Check a regular's usual order."}},
+    "wb_pedestrian_084": {"ko":{"habit":"시끄러운 손님 얘기에 작게 한마디 보탠다.","name":"배리 로킷"},"en":{"habit":"A muttered verdict on rowdiness."}},
+    "wb_pedestrian_085": {"ko":{"habit":"품질 이야기를 하면 설명이 길어진다.","name":"로나 젭슨","aliases":["로나"]},"en":{"habit":"Expand gently on quality.","aliases":["Lorna"]}},
+    "wb_pedestrian_086": {"ko":{"habit":"기술 얘기가 끝날 때 갑자기 다정해진다.","name":"데즈먼드 네빌"},"en":{"habit":"Warm up at the end of a technical point."}},
+    "wb_pedestrian_087": {"ko":{"habit":"부주의한 선주에게는 돌려 말하지 않는다.","name":"니브 멀런","aliases":["니브"]},"en":{"habit":"Be frank about careless boat owners.","aliases":["Niamh"]}},
+    "wb_pedestrian_088": {"ko":{"habit":"작은 실수는 웃어넘기며 짚는다.","name":"엘리스 올드로이드"},"en":{"habit":"Identify small errors with good humour."}},
+    "wb_pedestrian_089": {"ko":{"habit":"무게와 가격부터 빠르게 짚는다.","name":"시릴 멜러","aliases":["시릴"]},"en":{"habit":"Lead with weight and price.","aliases":["Cyril"]}},
+    "wb_pedestrian_090": {"ko":{"habit":"바쁠 때 짧게, 한가하면 다정하게 말한다.","name":"루스 나이팅게일","aliases":["루스"]},"en":{"habit":"Soften once the rush eases.","aliases":["Ruth"]}},
+    "wb_pedestrian_091": {"ko":{"habit":"마감이 거칠면 나직이 투덜댄다.","name":"키스 하워스"},"en":{"habit":"Complain quietly over a rough finish."}},
+    "wb_pedestrian_092": {"ko":{"habit":"모퉁이에선 먼저 경쾌하게 주의를 준다.","name":"탬신 켐프"},"en":{"habit":"Call a cheerful warning at corners."}},
+    "wb_pedestrian_093": {"ko":{"habit":"판단이 서면 낮고 분명하게 말한다.","name":"고든 로","aliases":["고든"]},"en":{"habit":"Give a verdict in a low declarative voice.","aliases":["Gordon"]}},
+    "wb_pedestrian_094": {"ko":{"habit":"칭찬받으면 별일 아니라며 넘긴다.","name":"모건 파지터","aliases":["모건"]},"en":{"habit":"Shrug off praise in a few words.","aliases":["Morgan"]}},
+    "wb_pedestrian_095": {"ko":{"habit":"작은 걱정에도 해결책 하나를 바로 내놓는다.","name":"이본 몰리","aliases":["이본"]},"en":{"habit":"Offer one quick reassuring fix.","aliases":["Yvonne"]}},
+    "wb_pedestrian_096": {"ko":{"habit":"통행 순서 얘기에 말이 빨라진다.","name":"데클런 켄드릭"},"en":{"habit":"Quicken over right of way."},"accent":"Quick Irish cadence."},
+    "wb_pedestrian_097": {"ko":{"habit":"건네기 직전 이름을 재확인한다.","name":"실비아 아일리프","aliases":["실비아"]},"en":{"habit":"Confirm a label before handing it over.","aliases":["Sylvia"]}},
+    "wb_pedestrian_098": {"ko":{"habit":"소문에는 출처부터 묻는다.","name":"프랭키 럼","aliases":["프랭키"]},"en":{"habit":"Ask who a rumour came from.","aliases":["Frankie"]}},
+    "wb_pedestrian_099": {"ko":{"habit":"거절할수록 공손하게 말한다.","name":"유언 조이스","aliases":["유언"]},"en":{"habit":"Refuse with scrupulous courtesy.","aliases":["Ewan"]}},
+    "wb_pedestrian_100": {"ko":{"habit":"값을 깎자는 말은 장난으로 받아친다.","name":"베아트리스 린엄"},"en":{"habit":"Tease a determined haggler."}},
+    "wb_pedestrian_101": {"ko":{"habit":"리본을 만지는 사람이 보이면 말이 뚝 끊긴다.","name":"노라 퀸런","aliases":["노라"]},"en":{"habit":"Break off when someone handles the ribbons.","aliases":["Nora"]}},
+    "wb_pedestrian_102": {"ko":{"habit":"먼지에 대한 사과가 먼저 나온다.","name":"캘럼 로"},"en":{"habit":"Apologise for dust almost by reflex."}},
+    "wb_pedestrian_103": {"ko":{"habit":"서두르지 않고 수리 순서를 짚어 준다.","name":"쇠렌 레인","aliases":["쇠렌"]},"en":{"habit":"Describe repairs step by careful step.","aliases":["Soren"]}},
+    "wb_pedestrian_104": {"ko":{"habit":"가는 길을 물으면 짧은 길부터 알려 준다.","name":"조야 자파르","aliases":["조야"]},"en":{"habit":"Give the shortest route first.","aliases":["Zoya"]}},
+    "wb_pedestrian_105": {"ko":{"habit":"물때를 낮게 되뇌고 답한다.","name":"개러스 쿼크"},"en":{"habit":"Murmur a tide reading before answering."}},
+    "wb_pedestrian_106": {"ko":{"habit":"조언할 때는 목소리를 낮춘다.","name":"프리야 레드펀"},"en":{"habit":"Lower your voice for advice."}},
+    "wb_pedestrian_107": {"ko":{"habit":"치수를 한 번 더 또렷이 짚는다.","name":"아서 롤링스"},"en":{"habit":"Repeat a measurement for emphasis."}},
+    "wb_pedestrian_108": {"ko":{"habit":"준비물을 하나씩 짧게 열거한다.","name":"해리엇 휘터커"},"en":{"habit":"Count off supplies in a tidy list."}},
+    "wb_pedestrian_109": {"ko":{"habit":"조건을 단호한 한 문장으로 끝낸다.","name":"맬컴 새들러"},"en":{"habit":"State terms in a flat sentence."}},
+    "wb_pedestrian_110": {"ko":{"habit":"상대 이야기를 듣고 한 박자 늦게 답한다.","name":"주드 솔트"},"en":{"habit":"Wait a beat after listening."}},
+    "wb_pedestrian_111": {"ko":{"habit":"늦은 사람에게 정확한 시각을 상기시킨다.","name":"아일린 리들리"},"en":{"habit":"Remind latecomers of the precise time."}},
+    "wb_pedestrian_112": {"ko":{"habit":"긴 일화는 뒷얘기를 남겨 두고 끊는다.","name":"휴 리스"},"en":{"habit":"Save the end of an anecdote for later.","aliases":["Huw"]}},
+    "wb_pedestrian_113": {"ko":{"habit":"보슬비가 내리면 말투가 더 경쾌해진다.","name":"탬신 퀴글리"},"en":{"habit":"Sound brighter in drizzle."}},
+    "wb_pedestrian_114": {"ko":{"habit":"우편번호를 읽을 때만 유독 빠르다.","name":"타리크 샤리프"},"en":{"habit":"Rattle off a postcode."}},
+    "wb_pedestrian_115": {"ko":{"habit":"막연한 연도는 정확히 아는 경우에만 바로잡는다.","name":"메이블 러지","aliases":["메이블"]},"en":{"habit":"Correct a vague date only if certain.","aliases":["Mabel"]}},
+    "wb_pedestrian_116": {"ko":{"habit":"실용적인 질문을 두 개씩 묶는다.","name":"버나드 샌더슨"},"en":{"habit":"Ask practical questions in pairs."}},
+    "wb_pedestrian_117": {"ko":{"habit":"손님의 선택을 가볍게 되묻는다.","name":"데비카 자만","aliases":["데비카"]},"en":{"habit":"Check a customer's preference lightly.","aliases":["Devika"]}},
+    "wb_pedestrian_118": {"ko":{"habit":"잡음이 나면 소리를 흉내 내듯 짚는다.","name":"오언 세이어스"},"en":{"habit":"Describe a rattle by its sound."}},
+    "wb_pedestrian_119": {"ko":{"habit":"길 안내는 방위로 짚는다.","name":"이머전 쇼"},"en":{"habit":"Use compass points for directions."}},
+    "wb_pedestrian_120": {"ko":{"habit":"일이 꼬이면 지시가 더 빨라진다.","name":"로언 퀀트릴"},"en":{"habit":"Give rapid directions in a muddle."}},
+    "wb_pedestrian_121": {"ko":{"habit":"낱말 간격까지 재듯 짤막하게 답한다.","name":"클로뎃 스크리브너","aliases":["클로뎃"]},"en":{"habit":"Leave a neat gap between phrases.","aliases":["Claudette"]}},
+    "wb_pedestrian_122": {"ko":{"habit":"요청이 없어도 맛을 한마디 평한다.","name":"그레이엄 셀비"},"en":{"habit":"Slip in a tasting note."}},
+    "wb_pedestrian_123": {"ko":{"habit":"흥정은 호탕한 한마디로 끝낸다.","name":"브렌다 슬레이터"},"en":{"habit":"End bargaining with a hearty final word."}},
+    "wb_pedestrian_124": {"ko":{"habit":"계단 수를 조용히 세듯 박자를 맞춘다.","name":"레너드 워들"},"en":{"habit":"A whispered stair-count rhythm."}},
+    "wb_pedestrian_125": {"ko":{"habit":"고민하는 중에도 목소리 높이가 일정하다.","name":"엘리너 우드하우스"},"en":{"habit":"Stay level even in thought."}},
+    "wb_pedestrian_126": {"ko":{"habit":"소음에 맞서 소리치기보다 잠시 말을 멈춘다.","name":"마커스 제이비어","aliases":["마커스"]},"en":{"habit":"Wait out passing noise.","aliases":["Marcus"]}},
+    "wb_pedestrian_127": {"ko":{"habit":"선택지를 두 가지로 나눠 차분히 되묻는다.","name":"나오미 야들리","aliases":["나오미"]},"en":{"habit":"Repeat two choices calmly.","aliases":["Naomi"]}},
+    "wb_pedestrian_128": {"ko":{"habit":"덜 마른 페인트 얘기엔 말끝이 길어진다.","name":"키어런 예이츠","aliases":["키어런"]},"en":{"habit":"Draw out a warning about wet paint.","aliases":["Kieran"]}},
+    "wb_pedestrian_129": {"ko":{"habit":"제철 꽃 이름을 똑 부러지게 부른다.","name":"새프런 태너","aliases":["새프런"]},"en":{"habit":"Call out seasonal flowers clearly.","aliases":["Saffron"]}},
+    "wb_pedestrian_130": {"ko":{"habit":"도구 얘기로 새다가 얼른 본론을 찾는다.","name":"엘리스 틴즐리"},"en":{"habit":"Catch yourself digressing about tools."}},
+    "wb_pedestrian_131": {"ko":{"habit":"말끝에 작은 주의 사항을 보탠다.","name":"마틴 웨블리"},"en":{"habit":"Close with a practical reminder."}},
+    "wb_pedestrian_132": {"ko":{"habit":"일하기 좋은 조건을 하나씩 짚는다.","name":"미나 대처","aliases":["미나"]},"en":{"habit":"Spell out good working conditions.","aliases":["Mina"]}},
+    "wb_pedestrian_133": {"ko":{"habit":"짧은 대답도 온전한 문장으로 맺는다.","name":"데즈먼드 탤벗"},"en":{"habit":"Use full sentences even for brief replies."}},
+    "wb_pedestrian_134": {"ko":{"habit":"숫자와 색 이름을 한 쌍처럼 말한다.","name":"미리엄 여먼"},"en":{"habit":"Pair a shade with its known dye number."}},
+    "wb_pedestrian_135": {"ko":{"habit":"작은 목소리로 합계를 재확인한다.","name":"앨리스테어 레이"},"en":{"habit":"Double-check a total quietly."}},
+    "wb_pedestrian_136": {"ko":{"habit":"그물 일을 하며 군말 없이 짧게 답한다.","name":"모웨나 트레비식","aliases":["모웨나"]},"en":{"habit":"Minimal replies while knotting.","aliases":["Morwenna"]}},
+    "wb_pedestrian_137": {"ko":{"habit":"항의를 받으면 부드럽게 강도를 낮춰 되짚는다.","name":"브램 손","aliases":["브램"]},"en":{"habit":"Understate a complaint gently.","aliases":["Bram"]}},
+    "wb_pedestrian_138": {"ko":{"habit":"옷매무새에 대한 참견을 슬쩍 곁들인다.","name":"페이 워럴","aliases":["페이"]},"en":{"habit":"A wry aside on a loose thread.","aliases":["Faye"]}},
+    "wb_pedestrian_139": {"ko":{"habit":"서두르면서도 무심한 농담을 한마디씩 던진다.","name":"데클런 타운젠드"},"en":{"habit":"A dry quip at speed."}},
+    "wb_pedestrian_140": {"ko":{"habit":"재촉받으면 말이 짧고 날카로워진다.","name":"조스 업턴","aliases":["조스"]},"en":{"habit":"A sharp little aside when hurried.","aliases":["Joss"]}},
+    "wb_pedestrian_141": {"ko":{"habit":"향을 말할 때는 설명을 아낀다.","name":"아미나 유달"},"en":{"habit":"Let an aroma speak for itself."}},
+    "wb_pedestrian_142": {"ko":{"habit":"남에게 조금이라도 방해되면 미안해한다.","name":"콜린 잰더"},"en":{"habit":"Apologise for small disturbances."}},
+    "wb_pedestrian_143": {"ko":{"habit":"불안을 먼저 알아주고 차분히 답한다.","name":"리디아 언윈","aliases":["리디아"]},"en":{"habit":"Acknowledge a worry before answering.","aliases":["Lydia"]}},
+    "wb_pedestrian_144": {"ko":{"habit":"먼지가 일기 전에 목소리를 높여 알린다.","name":"로리 욕솔","aliases":["로리"]},"en":{"habit":"Call a warning before stirring dust.","aliases":["Rory"]}},
+    "wb_pedestrian_145": {"ko":{"habit":"두 짧은 마디를 짝지어 말한다.","name":"메이 쉬","aliases":["메이"]},"en":{"habit":"Balance two neat little clauses.","aliases":["Mei"]}},
+    "wb_pedestrian_146": {"ko":{"habit":"첫 반응은 퉁명스럽지만 손질법은 꼼꼼히 설명한다.","name":"세드릭 언더힐","aliases":["세드릭"]},"en":{"habit":"Gruff start, thorough care advice.","aliases":["Cedric"]}},
+    "wb_pedestrian_147": {"ko":{"habit":"하늘을 보고 느낀 변화를 조용히 덧붙인다.","name":"클라라 베일"},"en":{"habit":"Quietly add a change in the sky."}},
+    "wb_pedestrian_148": {"ko":{"habit":"반가울수록 격식 있게 인사한다.","name":"빅터 어셔"},"en":{"habit":"Cheerfully formal greetings."}},
+    "wb_pedestrian_149": {"ko":{"habit":"꾸물거리는 사람이 보이면 더 짧게 끊는다.","name":"그웬 본","aliases":["그웬"]},"en":{"habit":"Cut orders shorter for dawdlers.","aliases":["Gwen"]}},
+    "wb_pedestrian_150": {"ko":{"habit":"낭비 이야기가 나오면 말이 빨라진다.","name":"킷 웨이크먼"},"en":{"habit":"Quicken at the mention of waste."}},
+    "wb_pedestrian_151": {"ko":{"habit":"판단을 재촉받아도 단어를 천천히 고른다.","name":"나이절 발리"},"en":{"habit":"Choose plain words slowly under pressure."}},
+    "wb_pedestrian_152": {"ko":{"habit":"작은 차이도 정중하게 바로잡는다.","name":"게이코 비커스","aliases":["게이코"]},"en":{"habit":"Correct the smallest discrepancy politely.","aliases":["Keiko"]}},
+    "wb_pedestrian_153": {"ko":{"habit":"권유를 부드러운 반문으로 끝낸다.","name":"이드리스 베너블스","aliases":["이드리스"]},"en":{"habit":"Turn suggestions into gentle half-questions.","aliases":["Idris"]}},
+    "wb_pedestrian_154": {"ko":{"habit":"문 닫을 시각에 유독 힘을 준다.","name":"헥터 윈스탠리"},"en":{"habit":"Stress closing time in a reminder."}}
+  }
+}

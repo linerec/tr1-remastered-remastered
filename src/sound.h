@@ -6,6 +6,7 @@
 #include "engine_voice.h"
 
 namespace trmod {
+namespace acting { struct Pose; }
 namespace sound {
 
 // Game thread. Lara's room lies under the open sky (false: indoors, a cave, or no level).
@@ -17,6 +18,12 @@ bool play(const char* id);
 
 // Game thread. Fades a one-shot out (a tenth of a second).
 void stop(const char* id);
+
+// Game thread. Bind a zero serial to the current play. -1 if ended or replaced.
+int cursor(const char* id, unsigned& serial);
+// Game thread, only the current spoken WAV. Music and room beds never drive the mouth.
+int speech_lead(const char* id);
+void speech(unsigned serial, int ms, acting::Pose& pose);
 
 // Game thread, every tick while it runs. The motorbike's engine as it is now, at (x, y, z) in blocks.
 void engine(const EngineSound& e, float x, float y, float z);

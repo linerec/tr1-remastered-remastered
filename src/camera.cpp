@@ -82,6 +82,7 @@ double g_turn_s = 0.0;          // view turn in use (eased, so the aim never jum
 int g_view_off = 0;             // yaw of the drawn view minus the camera->target line, last frame (65536 = 360 degrees)
 volatile bool g_cross_want = false;   // read by the overlay thread
 volatile ULONGLONG g_cross_ms = 0;
+int g_render_eye[3]{};
 bool g_ray_valid = false;       // crosshair ray of the last frame (aim_ray)
 double g_ray_o[3] = {0, 0, 0};
 double g_ray_d[3] = {0, 0, 1};
@@ -610,6 +611,9 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
         g_cross_want = false;
         g_ray_valid = false;
     }
+    g_render_eye[0]=x;
+    g_render_eye[1]=y;
+    g_render_eye[2]=z;
     g_orig_lookat(x, y, z, tx, ty, tz, roll);
 }
 
@@ -788,6 +792,9 @@ void camera_kick(double strength) {
     g_kick_side = (seed >> 16) & 1 ? 1.0 : -1.0;
 }
 bool aim_crosshair_wanted() { return g_cross_want && GetTickCount64() - g_cross_ms < 250; }
+const int* camera_render_eye() {
+    return g_hooked && g_cross_ms ? g_render_eye : nullptr;
+}
 bool aim_ray(double origin[3], double dir[3]) {
     if (!g_ray_valid || GetTickCount64() - g_cross_ms > 250) return false;
     for (int i = 0; i < 3; ++i) { origin[i] = g_ray_o[i]; dir[i] = g_ray_d[i]; }

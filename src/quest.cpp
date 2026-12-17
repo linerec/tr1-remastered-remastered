@@ -24,15 +24,36 @@
 #include <cmath>
 #include <cstring>
 #include <map>
+#include <mutex>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "common.h"
+#include <imm.h>
+#pragma comment(lib,"imm32.lib")
 #include "game_tr1.h"
 #include "quest.h"
 #include "quest_logic.h"
-#include "street_ragdoll.h"
+#include "home_objectives.h"
+#include "spar.h"
+#include "fight_style.h"
+#include "driver_pose.h"
+#include "bystander_pose.h"
+#include "crowd_response.h"
+#include "encounter.h"
+#include "town_places.h"
+#include "errands.h"
+#include "residents.h"
+#include "town_day.h"
+#include "home_daylight.h"
+#include "home_weather.h"
+#include "town_memory.h"
+#include "pose_bank.h"
+#include "home_motion.h"
+#include "get_up.h"
+#include "home_draw.h"
+#include "home_story.h"
 #include "sound.h"
 
 namespace trmod {
@@ -127,8 +148,23 @@ struct Scene {
     bool on = false;
     int talk = -1, npc = -1, line = 0;
     ULONGLONG start_ms = 0;
+    int still=-1;
+    double stride=-1,peerStride=-1;
+    bool failed=false;
+    std::string stem;
+    int stemSlate=-1;
+    struct Player { int item=-1,object=-1,anim=0,frame=0; };
+    Player cast[5]{};
     bool held = true;             // the advance input was down when this line came: wait for its release
     int chain = 0;                // talks started by `play` from this one (a loop guard)
+    bool dub_pending = false;
+    unsigned dub_serial = 0, voice_serial = 0;
+    int reveal_ms = 0;
+    int posed = -1, scratch = -1, saved_anim = -1, saved_key = 0, bytes = 0;
+    uint8_t saved_pose[256]{};
+    int dub_ms = 0;
+    ULONGLONG dub_done = 0;
+    ULONGLONG dub_sample = 0;
     int voice = -1;               // NPC whose voice waits for the line's typewriter start
     std::string voice_on;         // the voice sound started last: it stops with its line
     std::string gesture;          // Lara's gesture of this line, until she stands and makes it
@@ -150,7 +186,9 @@ struct Runner {
     size_t pc = 0;
     int depth = 0;
     int play = -1;                // a `play`: started when the actions are over
-    int wait = 0;                 // 0 none, 1 until `until`, 2 Lara stands still, 3 NPC `npc` stands still
+    int wait = 0;                 // 0 none, 1 until `until`, 2 Lara stands still, 3 NPC still, 4 sound cue
+    unsigned cue_serial = 0;
+    int cue_ms = 0;
     int npc = -1;
     ULONGLONG until = 0, since = 0;
 } g_run;
@@ -192,7 +230,16 @@ uint8_t* anim_at(int a) {
 int carried(int object) { return reinterpret_cast<RequestFn>(g_base + tr1::RVA_INV_REQUEST)(object); }
 
 struct GameWorld : World {
-    bool flag(const std::string& n) const override { return g_flags.count(n) != 0; }
+    bool flag(const std::string& n) const override {
+        auto& s=story::state();
+        if(n=="campaign")return s.inHome;
+        if(n=="tr1_complete")return s.inHome && s.unlocked();
+        if(n=="prologue")return s.inHome && !s.unlocked();
+        if(n=="gate_open" && s.inHome && s.unlocked())return true;
+        if(n=="door_open")return !s.inHome || s.unlocked() || g_flags.count("town_clothes")!=0;
+        if(n=="contract")return !s.inHome || s.unlocked() || (s.watched && g_flags.count("hired"));
+        return g_flags.count(n) != 0;
+    }
     bool has(int o) const override { return carried(o) > 0; }
     bool seen(const std::string& t) const override { return g_seen.count(t) != 0; }
 };
@@ -251,8 +298,11 @@ void ui_note(const std::wstring& text) {
     ui_dirty();
 }
 
-void ui_prompt(const std::wstring& text) {
-    if (text == g_ui.prompt) return;
+void ui_prompt(const std::wstring& text, int beat = -1, int end = 0, uint32_t windows = 0) {
+    if (text == g_ui.prompt && beat == g_ui.beat && g_ui.beat_end == end && g_ui.beat_windows == windows) return;
+    g_ui.beat = beat;
+    g_ui.beat_end = end;
+    g_ui.beat_windows = windows;
     set_wstr(g_ui.prompt, 96, text);
     ui_dirty();
 }
@@ -394,7 +444,8 @@ int item_nearest(int object, bool by_spot, double x, double z, const std::set<in
         int16_t i = at<int16_t>(rooms + static_cast<size_t>(ri) * tr1::ROOM_STRIDE, tr1::ROOM_ITEM_LIST);
         for (int guard = 0; i >= 0 && guard < 1024; ++guard) {
             uint8_t* it = item_at(i);
-            if (at<int16_t>(it, tr1::ITEM_OBJECT) == object && !skip.count(i)) {
+            if (!(g_sess.level == 0 && street::state().cabinBytes && street::driver(i)) &&
+                at<int16_t>(it, tr1::ITEM_OBJECT) == object && !skip.count(i)) {
                 if (!by_spot) return i;
                 const double dd = std::hypot(at<int32_t>(it, tr1::ITEM_POS_X) - x * kBlock,
                                              at<int32_t>(it, tr1::ITEM_POS_Z) - z * kBlock);
@@ -423,11 +474,37 @@ void npcs_bind(int level) {
         if (r.item >= 0 || d.object < 0 || (d.level >= 0 && d.level != level) || d.has_near != (pass == 0)) continue;
         r.item = item_nearest(d.object, d.has_near, d.x, d.z, taken);
         if (r.item < 0) continue;
-        taken.insert(r.item);
         uint8_t* it = item_at(r.item);
+        // This MOT was validated against the size of the loaded PDP. Older
+        // inns have no second custom slot. Never index it on an older build.
+        const bool contact=level==0 && d.id=="larson" && d.object==27 && d.anim_idle==1214;
+        if(contact && (!poses::bank().find(0,"inn.cheque") || at<int16_t>(it,tr1::ITEM_ROOM)!=198)){
+            r.item=-1;
+            continue;
+        }
+        // The two regulars have private clips in the extended PDP. Older levels
+        // may contain the same rigs in town. Never take those items for the inn.
+        const bool booth=level==0 && d.id=="inn_pat" && d.object==16;
+        const bool bar=level==0 && d.id=="inn_alf" && d.object==20;
+        if((booth || bar) && (at<int16_t>(it,tr1::ITEM_ROOM)!=198 ||
+            !poses::bank().find(d.object,booth?"stage.nod":"stage.order"))){
+            r.item=-1;
+            continue;
+        }
+        taken.insert(r.item);
         auto b = g_item_base.find(r.item);
         if (b == g_item_base.end()) b = g_item_base.emplace(r.item, at<int16_t>(it, tr1::ITEM_ANIM)).first;
-        r.base = b->second;
+        r.base = contact ? 214 : booth ? 459 : bar ? 531 : b->second;
+        // A save taken during a short visit may still have the door pose.
+        // Only revive the two designated town hall visitors at their own thresholds.
+        if(level==0 && (d.id=="clerk" || d.id=="mayor") && street::person(r.item)){
+            auto& flags=at<uint16_t>(it,tr1::ITEM_FLAGS);
+            const int z=d.id=="clerk"?45568:46592;
+            if((flags&tr1::ITEM_STATUS_MASK)==tr1::ITEM_STATUS_MASK &&
+               std::abs(at<int32_t>(it,tr1::ITEM_POS_X)-9615)<8 &&
+               std::abs(at<int32_t>(it,tr1::ITEM_POS_Z)-z)<8)
+                flags&=uint16_t(~tr1::ITEM_STATUS_MASK);
+        }
         if (d.has_angle) at<int16_t>(it, tr1::ITEM_ROT_Y) = yaw_of(d.angle);
         r.home_yaw = at<int16_t>(it, tr1::ITEM_ROT_Y);
         if (d.anim_idle >= 0) npc_set_anim(it, r.base + d.anim_idle);
@@ -505,7 +582,25 @@ bool npc_move(uint8_t* it, int idx, int x, int z) {
     return true;
 }
 
+namespace life { void event(int item, residents::Event cause); }
+void street_event(crowd::Incident event,int source,int victim=-1,int driver=-1);
 #include "street_npc.inl"
+bool lara_free(uint8_t* lara);
+bool traffic_stop(int car,int model,street::Pose from,street::Pose to,uint8_t* lara);
+bool spar_clear(uint8_t* from, uint8_t* to, bool dialogue=false);
+namespace habits {
+bool commute(size_t k,uint8_t* it,uint8_t* lara);
+void abandon(int i);
+uint64_t offered(int item,uint8_t* lara);
+void interrupted(int item);
+bool tick(size_t k,uint8_t* it,uint8_t* lara);
+}
+int line_clock(ULONGLONG now);
+#include "town_day.inl"
+#include "residents.inl"
+bool spar_reaction(size_t k, uint8_t* it, uint8_t* lara);
+bool witness_tick(size_t k,uint8_t* it,uint8_t* lara);
+namespace social {bool tick(size_t k,uint8_t* it,uint8_t* lara);}
 
 // The centre and footprint must fit. Small substeps cannot skip a wall sector, even at walk_speed=200.
 bool patrol_clear(uint8_t* it, const Npc& d, int x, int z) {
@@ -525,18 +620,23 @@ int patrol_occupied(size_t k, uint8_t* lara, int x, int z) {
     uint8_t* it = item_at(g_npc[k].item);
     const int ox = at<int32_t>(it, tr1::ITEM_POS_X), y = at<int32_t>(it, tr1::ITEM_POS_Y), oz = at<int32_t>(it, tr1::ITEM_POS_Z);
     const double radius = std::fmax(160.0, g_script.npcs[k].solid * kBlock);
-    if (estate_car_blocks(x, y, z, radius, ox, oz)) return 2;
+    // Leave the driven car to traffic_stop. A circular patrol radius would
+    // otherwise turn a cab away just before its bumper touches the door.
+    const auto& streetState = street::state();
+    const bool traffic = streetState.ready && street::fleet(g_npc[k].item);
+    const bool driver = traffic && streetState.active >= 0 && streetState.rider.model != 0;
+    if (estate_car_blocks(x, y, z, radius, ox, oz, driver)) return 2;
     auto close = [&](uint8_t* other, double gap) {
         if (std::abs(y - at<int32_t>(other, tr1::ITEM_POS_Y)) >= 768) return false;
         const double px = at<int32_t>(other, tr1::ITEM_POS_X), pz = at<int32_t>(other, tr1::ITEM_POS_Z);
         return step_blocked(ox, oz, x, z, px, pz, gap);
     };
-    if (close(lara, radius + 192)) return 1;
+    if (!traffic && close(lara, radius + 192)) return 1;
     for (size_t j = 0; j < g_npc.size(); ++j)
         if (j != k && g_npc[j].item >= 0 && !grounded_npc(g_npc[j].item)) {
             const int other=g_npc[j].item;
             // People yield to traffic. A moving vehicle still has a physical front bumper.
-            if (street::state().ready && street::fleet(g_npc[k].item) && street::person(other)) continue;
+            if ((traffic && street::person(other)) || (driver && other == streetState.active)) continue;
             if (close(item_at(other),radius+std::fmax(160.0,g_script.npcs[j].solid*kBlock))) return 2;
         }
     return 0;
@@ -544,6 +644,7 @@ int patrol_occupied(size_t k, uint8_t* lara, int x, int z) {
 
 // Explicit transitions also work for models whose original animation chain does not join these loops.
 void patrol_animation(NpcRun& r, const Npc& d, uint8_t* it, bool moving) {
+    if (!moving && street::person(r.item)) bodies[r.item].pace={};
     if (moving != r.route_moving) {
         r.route_moving = moving;
         r.route_anim = moving ? (d.anim_walk_start >= 0 ? 1 : 2) : (d.anim_walk_stop >= 0 ? 3 : 0);
@@ -573,11 +674,16 @@ void patrol_tick(size_t k, uint8_t* lara, bool in_scene) {
     const int x = at<int32_t>(it, tr1::ITEM_POS_X), z = at<int32_t>(it, tr1::ITEM_POS_Z);
     const double dx = double(at<int32_t>(lara, tr1::ITEM_POS_X)) - x;
     const double dz = double(at<int32_t>(lara, tr1::ITEM_POS_Z)) - z;
+    const bool scheduled=street::person(r.item) && street::state().cabinBytes && d.route_back &&
+                         d.route.size()==2 && g_sess.level==0;
+    auto* card=scheduled?&borough::day.people[r.item]:nullptr;
+    const bool pause = life::rest(r.item, std::hypot(dx,dz) < 2350) &&
+                       (!scheduled || (borough::day.ticks+r.item*31)%480<148);
     const bool nearby = std::abs(at<int32_t>(lara, tr1::ITEM_POS_Y) - at<int32_t>(it, tr1::ITEM_POS_Y)) < 900 &&
                       std::hypot(dx, dz) < d.look * kBlock;
-    if (in_scene || nearby) {
+    if (in_scene || nearby || pause) {
         patrol_animation(r, d, it, false);
-        yaw = route_turn(yaw, yaw_to(dx, dz), 0x180);
+        if (in_scene || nearby || std::hypot(dx,dz) < 2350) yaw = route_turn(yaw, yaw_to(dx, dz), 0x180);
         return;
     }
     if (!r.route.waiting && r.route_anim == 3) {
@@ -593,9 +699,44 @@ void patrol_tick(size_t k, uint8_t* lara, bool in_scene) {
         r.route.waiting = false;
         if (r.route.advance) route_next(r.route, static_cast<int>(d.route.size()), d.route_back);
     }
-    const Waypoint& p = d.route[r.route.target];
+    Waypoint p = d.route[r.route.target];
+    if(card){
+        if(card->phase!=1 || (card->stop<=2)!=(r.route.target==0)){
+            // The two checked endpoints define the whole pavement. Do not
+            // change a destination in the middle of an ordinary walk.
+            int percent=r.route.target?100:0;
+            if(d.id.rfind("wb_pedestrian_",0)==0){
+                int duty=card->today.duty;
+                if(auto plan=life::plan(r.item)){
+                    if(plan->activity==residents::Stroll)duty=town::Meet;
+                    if(plan->activity==residents::Hurry)duty=town::Deliver;
+                }
+                percent=town::stop(duty,(card->trip/2)*2+unsigned(r.route.target),r.item);
+            }
+            card->stop=percent==0?1:percent<50?2:percent<100?3:4;
+            card->phase=1;
+            ++card->trip;
+            if(cfg_testing() && card->trip<=2 && (r.item==78 || r.item%19==0))
+                log("town: route %d duty %d stop %d",r.item,card->today.duty,card->stop);
+        }
+        const double fraction=card->stop==2?.27:card->stop==3?.73:double(r.route.target);
+        p.x=d.route[0].x+(d.route[1].x-d.route[0].x)*fraction;
+        p.z=d.route[0].z+(d.route[1].z-d.route[0].z)*fraction;
+    }
     double nx = x, nz = z;
-    const bool arrived = route_step(x, z, p.x * kBlock, p.z * kBlock, d.walk_speed, yaw, nx, nz);
+    int speed=life::pace_for(r.item,card?(std::max)(1,d.walk_speed*card->today.pace/100):d.walk_speed);
+    if (street::state().ready && street::fleet(r.item)) {
+        const auto car=street_pose(it),player=street_pose(lara);
+        auto& wait=street::state().yield[r.item];
+        speed=street::yieldSpeed(car,d.object,player,speed,wait,!bike_riding() && lara_free(lara));
+        if(!speed){patrol_animation(r,d,it,false);return;}
+    }
+    if (street::person(r.item)) {
+        const float remaining=p.wait>0 || d.route_back ?
+            float(std::hypot(p.x*kBlock-x,p.z*kBlock-z)) : 1e6f;
+        speed=int(std::ceil(bodies[r.item].pace.advance(float(speed),remaining)));
+    }
+    const bool arrived = route_step(x, z, p.x * kBlock, p.z * kBlock, speed, yaw, nx, nz);
     const int ix = static_cast<int>(std::lround(nx)), iz = static_cast<int>(std::lround(nz));
     const bool step = ix != x || iz != z;
     const auto oldPose=street_pose(it);
@@ -609,7 +750,13 @@ void patrol_tick(size_t k, uint8_t* lara, bool in_scene) {
         return;
     }
     r.route_held = 0;
-    if (step && (!patrol_clear(it, d, ix, iz) || !npc_move(it, r.item, ix, iz))) {
+    const bool clear=!step || patrol_clear(it,d,ix,iz);
+    if (step && clear && street::state().ready && street::fleet(r.item) &&
+        traffic_stop(r.item,d.object,oldPose,{float(ix),oldPose.y,float(iz),oldPose.yaw},lara)) {
+        patrol_animation(r,d,it,false);
+        return;
+    }
+    if (!clear || (step && !npc_move(it, r.item, ix, iz))) {
         patrol_animation(r, d, it, false);
         route_reverse(r.route, static_cast<int>(d.route.size()), d.route_back);
         // Reverse already chose the return point; do not advance it again after the pause.
@@ -619,7 +766,13 @@ void patrol_tick(size_t k, uint8_t* lara, bool in_scene) {
     if(step && street::state().ready && street::fleet(r.item))
         contact_people(r.item,d.object,oldPose,street_pose(it),false);
     patrol_animation(r, d, it, !arrived && step);
-    if (arrived) route_arrive(r.route, d);
+    if (arrived){
+        route_arrive(r.route,d);
+        if(card){
+            card->phase=2;
+            r.route.wait_ticks=(std::min)(330,r.route.wait_ticks+card->today.stay);
+        }
+    }
 }
 
 void npcs_tick(uint8_t* lara) {
@@ -629,21 +782,73 @@ void npcs_tick(uint8_t* lara) {
         if (r.item < 0) continue;
         const Npc& d = g_script.npcs[k];
         uint8_t* it = item_at(r.item);
+        // The inn guest shares a rig with the idler in town. The guest owns
+        // a loop and a delivery timed to this particular performance.
+        if(g_sess.level==0 && d.id=="larson" && d.object==27 && d.anim_idle==1214 && r.base==214){
+            bool introduce=false;
+            if(g_scene.on && g_scene.talk>=0){
+                const auto& storyTalk=g_script.talks[g_scene.talk];
+                if(g_scene.line>=0 && size_t(g_scene.line)<storyTalk.lines.size()){
+                    const auto& line=storyTalk.lines[g_scene.line];
+                    introduce=line.speaker==d.id && line.gesture=="connect";
+                }
+            }
+            const int rel=introduce?1213:d.anim_idle;
+            if(!npc_anim_is(r,it,rel))npc_set_anim(it,r.base+rel);
+            if(introduce){
+                const int ms=line_clock(GetTickCount64());
+                at<int16_t>(it,tr1::ITEM_FRAME)=int16_t((std::min)(ms*30/1000,216));
+                r.gesture=rel;
+            }else{
+                r.gesture=-1;
+                npc_animate(it);
+            }
+            if(cfg_testing()){
+                static int prev=-1;
+                int a=at<int16_t>(it,tr1::ITEM_ANIM);
+                if(prev!=a)log("Home: contact pose %d",a);
+                prev=a;
+            }
+            continue;
+        }
         if(street::owned(r.item))continue;
+        if(g_scene.on && g_scene.npc==int(k) && !g_script.talks[g_scene.talk].performance.empty()){
+            // Keep the conversation partner at the meeting point. Their route
+            // and task resume normally after a skip or the last subtitle.
+            auto& yaw=at<int16_t>(it,tr1::ITEM_ROT_Y);
+            yaw=turn_toward(yaw,yaw_to(lx-at<int32_t>(it,tr1::ITEM_POS_X),
+                                      lz-at<int32_t>(it,tr1::ITEM_POS_Z)),0x750);
+            continue;
+        }
+        if(borough::inside(r.item)){
+            auto& c=borough::day.people[r.item];
+            if(borough::day.ticks<c.until || !borough::doorwayClear(r.item,lara))continue;
+            borough::restore(r.item);
+            c.phase=4;
+            if(cfg_testing())log("town: %s left building",d.id.c_str());
+        }
         if(street::state().ready&&street::fleet(r.item)&&street::state().wait[r.item]>0){
             --street::state().wait[r.item];
             continue;
         }
-        if(body_tick(r,d,it))continue;
+        if(street::person(r.item))bodies[r.item].personal.tick();
+        if (body_tick(r, d, it) || spar_reaction(k, it, lara) || witness_tick(k,it,lara) ||
+            social::tick(k,it,lara)) {
+            habits::interrupted(r.item);
+            habits::abandon(r.item);
+            continue;
+        }
         int16_t& yaw = at<int16_t>(it, tr1::ITEM_ROT_Y);
         const int x = at<int32_t>(it, tr1::ITEM_POS_X), z = at<int32_t>(it, tr1::ITEM_POS_Z);
         const bool in_scene = g_scene.on && g_scene.npc == static_cast<int>(k);
         npc_greet(k, lara, in_scene);
         if (r.gesture >= 0 && npc_gesture_tick(r, d, it)) {
+            habits::interrupted(r.item);
             if (in_scene || (d.look > 0 && std::hypot(double(lx) - x, double(lz) - z) < d.look * kBlock))
                 yaw = turn_toward(yaw, yaw_to(lx - x, lz - z), in_scene ? 0x280 : 0x120);
             continue;
         }
+        if (habits::commute(k,it,lara) || habits::tick(k,it,lara)) continue;
         if (d.route.size() >= 2 && d.anim_walk >= 0 && !r.walking && !r.turning) {
             patrol_tick(k, lara, in_scene);
             continue;
@@ -692,6 +897,40 @@ void npcs_tick(uint8_t* lara) {
 
 // Keeps Lara `solid` blocks away from the NPCs (a cylinder), where the floor lets her be.
 void npcs_push(uint8_t* lara) {
+    // Sub-sector furniture. A floor-sector lift here also blocks the gap beside
+    // the bench. Keep authored stage marks independent of walking collisions.
+    if(!g_scene.on && g_sess.level==0 && rock_mod.on && props::saloonReady() &&
+       at<int16_t>(lara,tr1::ITEM_ROOM)==198){
+        int& x=at<int32_t>(lara,tr1::ITEM_POS_X);
+        int& z=at<int32_t>(lara,tr1::ITEM_POS_Z);
+        const int y=at<int32_t>(lara,tr1::ITEM_POS_Y);
+        auto fixture=[&](double cx,double cz,double width,double depth,int top){
+            if(y<2560-top || y>2688)return;
+            double u=x-cx*kBlock,v=z-cz*kBlock;
+            double dx=width*kBlock*.5+101-std::abs(u),dz=depth*kBlock*.5+101-std::abs(v);
+            if(dx<=0 || dz<=0)return;
+            if(dx<dz)x+=int(std::copysign(std::ceil(dx),u));
+            else z+=int(std::copysign(std::ceil(dz),v));
+        };
+        fixture(-.82,173.36,.76,.76,483);
+        fixture(-7.65,175.04,.71,.71,470);
+        fixture(-4.72,176.91,1.62,.10,1110);
+        fixture(-4.73,177.24,1.18,.53,510);
+        fixture(-4.6,178.34,1.25,.77,380);
+        fixture(-4.70,179.23,1.51,.56,685);
+        for(double sx:{-1.49,-.66,2.34,3.34,4.31})fixture(sx,175.49,.34,.34,346);
+        for(double sx:{-7.59,-1.06}){
+            fixture(sx,168.52,2.22,.61,645);
+            fixture(sx,169.32,1.17,.59,364);
+            for(double side:{-.38,.38})fixture(sx+side,169.89,.40,.46,446);
+        }
+        for(double sx:{-6.14,-2.86})fixture(sx,168.21,.23,.29,2980);
+        for(double sx:{-2.02,4.8})fixture(sx,176.23,.22,.24,3190);
+        for(double sz:{172.5,177.5}){
+            fixture(-8.21,sz,.41,.44,406);
+            fixture(-7.44,sz+.74,.42,.43,406);
+        }
+    }
     for (size_t k = 0; k < g_npc.size(); ++k) {
         const NpcRun& r = g_npc[k];
         const Npc& d = g_script.npcs[k];
@@ -964,21 +1203,41 @@ void voice_stop() {
     g_scene.voice_on.clear();
 }
 
+#include "cinema.inl"
 void show_line() {
     const Talk& t = g_script.talks[g_scene.talk];
     const Line& l = t.lines[g_scene.line];
     voice_stop();
-    g_scene.voice = g_script.npc_index(l.speaker);
+    g_scene.dub_pending = t.dub.size() == t.lines.size() && t.dub[g_scene.line] != "-";
+    g_scene.dub_serial = g_scene.voice_serial = 0;
+    g_scene.reveal_ms = g_scene.dub_pending ? sound::speech_lead(t.dub[g_scene.line].c_str()) : 0;
+    const StageCue* stage=cinema_cue();
+    g_scene.still=-1;
+    if(stage){
+        if(stage->slate!=g_scene.stemSlate || stage->sound!="-")stop_stem();
+        g_scene.reveal_ms=(std::max)(0,stage->reveal);
+        if(stage->sound!="-" && sound::play(stage->sound.c_str())){
+            g_scene.stem=stage->sound;
+            g_scene.stemSlate=stage->slate;
+        }
+        if(cfg_testing())log("cinema: %s shot %d line %d",t.id.c_str(),stage->slate,g_scene.line+1);
+    }
+    g_scene.dub_done = 0;
+    g_scene.dub_ms = 0;
+    g_scene.dub_sample = 0;
+    g_scene.voice = g_scene.dub_pending ? -1 : g_script.npc_index(l.speaker);
     set_wstr(g_ui.speaker, 48, speaker_name(l.speaker));
-    set_wstr(g_ui.text, 640, l.text);
+    if (g_scene.reveal_ms) g_ui.text[0] = 0;
+    else set_wstr(g_ui.text, 640, l.text);
     const ULONGLONG now = GetTickCount64();
     g_ui.line_ms = g_scene.line == 0 ? g_scene.start_ms + (g_ui.scene ? kFirstLineMs : 120) : now;
-    g_ui.complete = false;
-    g_ui.box = true;
+    g_ui.complete = stage || g_scene.dub_pending;
+    g_ui.box = !g_scene.reveal_ms && (!stage || stage->reveal>=0);
     g_ui.more = g_scene.line + 1 < static_cast<int>(t.lines.size());
     g_cam_shot = line_shot(t, g_scene.line);
     g_scene.gesture = l.speaker == "lara" ? l.gesture : "";
-    if (g_scene.voice >= 0 && !l.gesture.empty()) npc_gesture(g_scene.voice, l.gesture);
+    const int speaker=g_script.npc_index(l.speaker);
+    if (speaker>=0 && !l.gesture.empty()) npc_gesture(speaker,l.gesture);
     ui_dirty();
 }
 
@@ -1008,7 +1267,8 @@ void start_talk(int ti, int depth) {
     g_scene.npc = npc;
     g_scene.start_ms = GetTickCount64();
     g_scene.chain = depth;
-    const bool shot = t.camera == Shot::kView || (t.camera != Shot::kNone && npc >= 0 && g_npc[npc].item >= 0);
+    if(!t.performance.empty() || !t.cues.empty())g_ui.note[0]=0;
+    const bool shot = t.camera == Shot::kView || t.camera == Shot::kPortrait || (t.camera != Shot::kNone && npc >= 0 && g_npc[npc].item >= 0);
     for (int i = 0; i < 3; ++i) {
         g_cam_view[i] = t.view[i];
         g_cam_look[i] = t.look[i];
@@ -1025,7 +1285,31 @@ void end_talk(bool skipped) {
     if (!g_scene.on) return;
     const int ti = g_scene.talk;
     const int depth = g_scene.chain;
+    // End the private animation before an action can start another talk.
+    const int i=g_scene.posed;
+    if(street::person(i) && street::state().slots[i].anim==g_scene.scratch){
+        auto item=item_at(i);
+        if(auto bytes=at<uint8_t*>(anim_at(g_scene.scratch),0)){
+            std::memcpy(bytes,g_scene.saved_pose,g_scene.bytes);
+            if(at<int16_t>(item,tr1::ITEM_ANIM)==g_scene.scratch){
+                at<int16_t>(item,tr1::ITEM_ANIM)=int16_t(g_scene.saved_anim);
+                at<int16_t>(item,tr1::ITEM_FRAME)=int16_t(g_scene.saved_key);
+            }
+        }
+        if(cfg_testing())log("Home: released paired actor %d",i);
+    }
+    if(cinema_cue()){
+        const auto& last=g_script.talks[ti].cues.back();
+        auto actor=tr1::lara_item();
+        if(actor && at<int16_t>(actor,tr1::ITEM_HITPOINTS)>0)place_cast(actor,last,last.duration);
+    }
+    release_cast();
+    stop_stem();
     voice_stop();
+    acting::pane()=-1.f;
+    acting::lens()=1.f;
+    acting::channel().clear();
+    if (!g_script.talks[ti].cuts.empty()) g_cam_t = 0;
     g_scene.on = false;
     g_talk_end_ms = GetTickCount64();
     g_cam_want = false;
@@ -1045,6 +1329,46 @@ bool run_action(const Action& a, const char* talk) {
     uint8_t* npc = k >= 0 && g_npc[k].item >= 0 ? item_at(g_npc[k].item) : nullptr;
     const ULONGLONG now = GetTickCount64();
     switch (a.kind) {
+        case Action::kChapter: {
+            auto& state=story::state();
+            if(g_sess.level!=0 || !state.inHome)return false;
+            if(a.arg=="cafe"){
+                if(!GameWorld{}.flag("town_clothes") || state.watched || !state.callFilm)return false;
+                state.watched=state.callFilm();
+                if(state.watched)g_flags.insert("briefed");
+                return false;
+            }
+            if (a.arg == "briefing") {
+                if (GameWorld{}.flag("town_clothes") && !state.watched) {
+                    state.watched = true;
+                    g_flags.insert("briefed");
+                    log("story: town briefing complete");
+                }
+                return false;
+            }
+            const bool wall=a.arg=="wall";
+            const bool cleared=state.unlocked();
+            const bool admitted=cleared || (g_flags.count("gate_open") && g_flags.count("hired") &&
+                g_flags.count("dressed") && state.watched && carried(item_object("pistols"))>0);
+            if(state.depart(wall?story::Exit::wall:story::Exit::caves,admitted)){
+                // The same level completion request made by an end-of-level floor sector.
+                *reinterpret_cast<int32_t*>(g_base+0x126284)=1;
+                log("story: Home exit via %s",a.arg.c_str());
+            }else if(wall){
+                ui_note(!_wcsicmp(g_lang,L"ko")?L"\ub9cc\ub9ac\uc7a5\uc131 \uc785\uad6c\ub97c \uc5f4 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.":L"The Great Wall is unavailable.");
+            }
+            return false;
+        }
+        case Action::kStopSound:
+            sound::stop(a.arg.c_str());
+            return false;
+        case Action::kCue:
+            g_run.cue_serial = 0;
+            g_run.cue_ms = sound::cursor(a.arg.c_str(), g_run.cue_serial);
+            if (g_run.cue_ms < 0 || g_run.cue_ms >= a.count) return false;
+            g_run.since = now;
+            g_run.wait = 4;
+            return true;
         case Action::kSound:
             log("quest: sound %s%s", a.arg.c_str(), sound::play(a.arg.c_str()) ? "" : " unavailable");
             return false;
@@ -1202,6 +1526,15 @@ void runner_step() {
         uint8_t* lara = tr1::lara_item();
         bool done = false;
         switch (g_run.wait) {
+            case 4: {
+                const Action& cue = t.actions[g_run.pc - 1];
+                const int ms = sound::cursor(cue.arg.c_str(), g_run.cue_serial);
+                // Pause and frame drops do not consume the stall allowance while the sound moves.
+                if (ms != g_run.cue_ms) { g_run.cue_ms = ms; g_run.since = now; }
+                done = ms < 0 || ms >= cue.count || now - g_run.since > 2500;
+                if (done) log("quest: cue %s %d ms at %d", cue.arg.c_str(), cue.count, ms);
+                break;
+            }
             case 1: done = now >= g_run.until; break;
             case 2: done = !lara || (lara_still(lara) && !lara_gesturing(lara)); break;
             case 3: done = !g_npc[g_run.npc].walking && !g_npc[g_run.npc].turning && g_npc[g_run.npc].gesture < 0; break;
@@ -1249,10 +1582,59 @@ bool advance_pressed(bool* skip) {
     return false;
 }
 
+// Follow the mixer through pauses. Missing audio leaves a manual subtitle.
+bool dub_tick() {
+    const ULONGLONG now = GetTickCount64();
+    if (g_scene.dub_pending && now >= g_ui.line_ms) {
+        g_scene.dub_pending = false;
+        const auto& id = g_script.talks[g_scene.talk].dub[g_scene.line];
+        if (sound::play(id.c_str())) {
+            g_scene.voice_on = id;
+            g_scene.dub_ms = sound::cursor(id.c_str(), g_scene.dub_serial);
+            g_scene.dub_sample = now;
+            log("quest: dub %s started", id.c_str());
+        }
+    }
+    if (g_scene.reveal_ms && !g_scene.dub_pending &&
+        ((!cinema_cue() && !g_scene.dub_serial) || g_scene.dub_done || line_clock(now)>=g_scene.reveal_ms)) {
+        const auto& line=g_script.talks[g_scene.talk].lines[g_scene.line];
+        set_wstr(g_ui.text,640,line.text);
+        g_ui.box=true;
+        if(cfg_testing())log("quest: reveal caption at %d ms",line_clock(now));
+        g_scene.reveal_ms=0;
+        ui_dirty();
+    }
+    if (!g_scene.dub_serial || g_scene.voice_on.empty())
+        return cinema_cue() && line_clock(now)>=cinema_cue()->duration;
+    if (!g_scene.dub_done) {
+        int ms = sound::cursor(g_scene.voice_on.c_str(), g_scene.dub_serial);
+        if (ms >= 0) {
+            if (ms != g_scene.dub_ms) g_scene.dub_sample = now;
+            g_scene.dub_ms = ms;
+            return false;
+        }
+        if (g_scene.dub_ms<=0 && (!cinema_cue() || now<g_ui.line_ms+500)){
+            g_scene.dub_ms=0;
+            return false;
+        }
+        if(g_scene.dub_ms<=0 && cinema_cue()){
+            g_scene.dub_serial=0;
+            return now>=g_ui.line_ms+cinema_cue()->duration;
+        }
+        g_scene.dub_done = now + 170;
+        log("quest: dub %s ended after %d ms", g_scene.voice_on.c_str(), g_scene.dub_ms);
+    }
+    return now >= g_scene.dub_done && now >= g_ui.line_ms + 1400;
+}
+
 void scene_tick(uint8_t* lara) {
+    if(g_scene.still>=0 && at<int16_t>(lara,tr1::ITEM_HITPOINTS)>0)return;
     if (g_scene.voice >= 0 && GetTickCount64() >= g_ui.line_ms) {
         const std::string& voice = g_script.npcs[g_scene.voice].voice;
-        if (!voice.empty() && sound::play(voice.c_str())) g_scene.voice_on = voice;
+        if (!voice.empty() && sound::play(voice.c_str())) {
+            g_scene.voice_on = voice;
+            sound::cursor(voice.c_str(),g_scene.voice_serial);
+        }
         g_scene.voice = -1;
     }
     bool skip = false;
@@ -1262,7 +1644,7 @@ void scene_tick(uint8_t* lara) {
         return;
     }
     // Lara turns to the NPC
-    if (g_scene.npc >= 0 && g_npc[g_scene.npc].item >= 0) {
+    if (!cinema_cue() && g_scene.npc >= 0 && g_npc[g_scene.npc].item >= 0) {
         uint8_t* it = item_at(g_npc[g_scene.npc].item);
         int16_t& yaw = at<int16_t>(lara, tr1::ITEM_ROT_Y);
         yaw = turn_toward(yaw, yaw_to(at<int32_t>(it, tr1::ITEM_POS_X) - at<int32_t>(lara, tr1::ITEM_POS_X),
@@ -1273,7 +1655,7 @@ void scene_tick(uint8_t* lara) {
         end_talk(true);
         return;
     }
-    if (!press) return;
+    if (!press && !dub_tick()) return;
     const ULONGLONG now = GetTickCount64();
     if (now < g_ui.line_ms) return;   // the camera is still coming in
     const int len = static_cast<int>(wcslen(g_ui.text));
@@ -1302,6 +1684,60 @@ bool lara_free(uint8_t* lara) {
            at<int16_t>(tr1::lara_info(), tr1::INFO_WATER_STATUS) == 0;
 }
 
+#include "spar.inl"
+#include "street_player.inl"
+#include "street_scene.inl"
+#include "resident_actions.inl"
+int line_clock(ULONGLONG now) {
+    if(g_scene.still>=0)return g_scene.still;
+    int ms = now > g_ui.line_ms ? int((std::min)(now - g_ui.line_ms, 7200000ULL)) : 0;
+    if (g_scene.dub_pending) ms = 0;
+    if (g_scene.dub_serial) {
+        // The mixer posts a cursor once per 66 ms buffer. Interpolate at most one buffer.
+        ms = (std::max)(0, g_scene.dub_ms);
+        if (g_scene.dub_sample && now > g_scene.dub_sample)
+            ms += int((std::min)(now - g_scene.dub_sample, 66ULL));
+    }
+    return ms;
+}
+
+bool line_pose(acting::Pose& out) {
+    if (!g_scene.on || g_sess.level!=0 || !story::state().inHome ||
+        g_scene.talk<0 || size_t(g_scene.talk)>=g_script.talks.size()) return false;
+    const Talk& talk=g_script.talks[g_scene.talk];
+    if (g_scene.line<0 || size_t(g_scene.line)>=talk.lines.size()) return false;
+    const auto& line=talk.lines[g_scene.line];
+    const int ms=line_clock(GetTickCount64());
+    if(!talk.beats.empty())out=acting::sample(talk.beats,g_scene.line,ms);
+    const bool voiced=!g_scene.dub_done && (g_scene.dub_serial || g_scene.voice_serial);
+    const bool player=line.speaker=="lara";
+    if(player && voiced)sound::speech(g_scene.dub_serial,ms,out);
+    const bool directed=!talk.beats.empty() || !talk.performance.empty() || (player && voiced);
+    const bool listening=!talk.reactions.empty();
+    if(!listening && (!voiced || player))return directed;
+    // The listener owns the expression track. Give the mouth to another
+    // visible speaker for their line without applying the listener's smile.
+    const int speaker=voiced && !player ? g_script.npc_index(line.speaker) : -1;
+    const bool visible=speaker>=0 && g_npc[speaker].item>=0 && g_script.npcs[speaker].mouth.indices;
+    const int k=visible ? speaker : listening ? g_scene.npc : -1;
+    if(k<0 || g_npc[k].item<0 || !g_script.npcs[k].mouth.indices)return directed;
+    auto it=item_at(g_npc[k].item);
+    if(at<int16_t>(it,tr1::ITEM_OBJECT)!=g_script.npcs[k].object)return directed;
+    acting::Pose p;
+    if(listening && k==g_scene.npc)p=acting::sample(talk.reactions,g_scene.line,ms);
+    if(voiced && line.speaker==g_script.npcs[k].id){
+        if(g_scene.voice_serial){
+            int cursor=sound::cursor(g_scene.voice_on.c_str(),g_scene.voice_serial);
+            if(cursor>=0)sound::speech(g_scene.voice_serial,cursor,p);
+        }else sound::speech(g_scene.dub_serial,ms,p);
+    }
+    out.npc={g_script.npcs[k].mouth,float(at<int32_t>(it,tr1::ITEM_POS_X)),
+        float(at<int32_t>(it,tr1::ITEM_POS_Y)),float(at<int32_t>(it,tr1::ITEM_POS_Z)),
+        {p.jaw,p.round,p.wide,p.bite},p.smile,p.lift,p.lid};
+    return true;
+}
+#include "home_motion.inl"
+
 bool in_zone(const Zone& z, uint8_t* lara) {
     const double x = block(at<int32_t>(lara, tr1::ITEM_POS_X)), zz = block(at<int32_t>(lara, tr1::ITEM_POS_Z));
     const int y = at<int32_t>(lara, tr1::ITEM_POS_Y);
@@ -1322,17 +1758,32 @@ bool action_edge() {
 void bike_tick(uint8_t* lara, bool act, std::wstring* prompt) {
     auto& fleet=street::state();
     if(fleet.blocked){
-        ui_note(!_wcsicmp(g_lang,L"ko")?L"\ubb38 \uc606\uc5d0 \uacf5\uac04\uc774 \ud544\uc694\ud569\ub2c8\ub2e4":L"Keep a door clear");
+        if(fleet.blocked==2)ui_note(!_wcsicmp(g_lang,L"ko")?L"\uc6b4\uc804\uc790\uac00 \uc544\uc9c1 \ub0b4\ub9b4 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4":L"Driver still inside");
+        else ui_note(!_wcsicmp(g_lang,L"ko")?L"\ubb38 \uc606\uc5d0 \uacf5\uac04\uc774 \ud544\uc694\ud569\ub2c8\ub2e4":L"Keep a door clear");
         fleet.blocked=0;
     }
     const int offer = bike_riding() || lara_free(lara) ? bike_offer() : 0;
     if (offer && act) bike_act();
+    else if (offer && cycle_prompt()) {
+        const bool ko=!_wcsicmp(g_lang,L"ko");
+        if (offer==1) *prompt=ko?L"\uc790\uc804\uac70 \ud0c0\uae30":L"Ride bicycle";
+        if (offer==2) *prompt=ko?L"\uc790\uc804\uac70\uc5d0\uc11c \ub0b4\ub9ac\uae30":L"Dismount";
+    }
     else if (offer == 1 && estate_car_prompt()){
         const bool ko=!_wcsicmp(g_lang,L"ko");
-        if(fleet.offer==137)*prompt=ko?L"\ud0dd\uc2dc \uc6b4\uc804\ud558\uae30":L"Drive taxi";
+        if(fleet.occupied){
+            const wchar_t* car=ko?(fleet.offer==137?L"\ud0dd\uc2dc":fleet.offer==138?L"2\uce35 \ubc84\uc2a4":L"\uc2b9\uc6a9\ucc28"):
+                                  (fleet.offer==137?L"taxi":fleet.offer==138?L"bus":L"saloon");
+            *prompt=ko?std::wstring(car)+L" \ube7c\uc557\uae30":std::wstring(L"Take ")+car;
+        }
+        else if(fleet.offer==137)*prompt=ko?L"\ud0dd\uc2dc \uc6b4\uc804\ud558\uae30":L"Drive taxi";
         else if(fleet.offer==138)*prompt=ko?L"2\uce35 \ubc84\uc2a4 \uc6b4\uc804\ud558\uae30":L"Drive double-decker";
         else if(fleet.offer==139)*prompt=ko?L"\uc2b9\uc6a9\ucc28 \uc6b4\uc804\ud558\uae30":L"Drive saloon";
         else *prompt=ko?L"\uc6b4\uc804\ud558\uae30":L"Drive";
+    }
+    else if (offer>=2 && estate_car_prompt()) {
+        const bool ko=!_wcsicmp(g_lang,L"ko");
+        *prompt=offer==2?(ko?L"\ucc28\uc5d0\uc11c \ub0b4\ub9ac\uae30":L"Get out"):(ko?L"\uc815\ucc28 \ud6c4 \ub0b4\ub9ac\uae30":L"Stop and get out");
     }
     else if (offer == 1 || offer == 2) *prompt = offer == 1 ? g_script.ui_ride : g_script.ui_get_off;
 }
@@ -1377,6 +1828,10 @@ void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
             if (prompt.empty()) prompt = g_script.talks[u].prompt.empty() ? g_script.ui_examine : g_script.talks[u].prompt;
         }
     }
+    if (free && prompt.empty() && social::apology(lara,act,prompt)) {
+        ui_prompt(prompt);
+        return;
+    }
     // NPCs in reach (and in front of her): on = talk
     if (free) {
         const int lx = at<int32_t>(lara, tr1::ITEM_POS_X), lz = at<int32_t>(lara, tr1::ITEM_POS_Z);
@@ -1400,9 +1855,11 @@ void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
                     start_talk(t, 0);
                     return;
                 }
-                if (prompt.empty())
+                if (prompt.empty()) {
+                    life::live.focus = g_npc[best].item;
                     prompt = g_script.talks[t].prompt.empty() ? talk_prompt(g_script, g_script.npcs[best].name)
                                                               : g_script.talks[t].prompt;
+                }
             }
         }
     }
@@ -1415,11 +1872,13 @@ void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
         }
     }
     if (prompt.empty()) bike_tick(lara, act, &prompt);
+    if (free && prompt.empty() && !bike_riding()) life::offer(lara,act,prompt);
     ui_prompt(prompt);
 }
 
 // --------------------------------------------------------------------------------------------- the session
 
+namespace townEdit {void reset();}
 void load_script(const char* why) {
     Script s;
     load_dir(g_dir, g_lang, s);
@@ -1443,6 +1902,13 @@ void load_script(const char* why) {
         if (g_script.npcs[i].anim_idle >= 0)
             npc_set_anim(item_at(g_npc[i].item), g_npc[i].base + g_script.npcs[i].anim_idle);
     }
+    for(auto& visit:habits::trips)visit={};
+    townEdit::reset();
+    borough::reset(true);
+    life::reset();
+    for(auto& actor:bodies)actor.routine={};
+    social::reset();
+    habits::jobs::reset();
     g_script = s;
     g_npc.assign(g_script.npcs.size(), NpcRun());
     for (size_t i = 0; i < g_npc.size(); ++i) {
@@ -1477,11 +1943,97 @@ void language_tick() {
     load_script("the game's language");
 }
 
+#include "town_editor.inl"
+
+// Home objectives have the same lifetime as the quest script. Keep item indices
+// on the simulation thread, and publish only copied coordinates and names.
+int g_beach_guns = -1;
+void publish_objectives(uint8_t* lara, const GameWorld& w) {
+    if (g_sess.level != 0 || !story::state().inHome) return;
+    using namespace objectives;
+    Page page;
+    page.ko = !_wcsicmp(g_lang, L"ko");
+    const bool show = !g_scene.on && !g_run.on && !g_ui.bicycle && !g_ui.fade_to &&
+                      g_cam_t <= 0 && !fight.busy && !town_editing() && at<int16_t>(lara,tr1::ITEM_HITPOINTS)>0;
+    auto place = [&](Goal goal, const char* id) {
+        if (page.count >= capacity) return;
+        Pin mark;
+        mark.goal = goal;
+        auto bind = [&](int index, int above) {
+            if (index < 0) return false;
+            auto it = item_at(index);
+            mark.x = at<int32_t>(it,tr1::ITEM_POS_X);
+            mark.y = at<int32_t>(it,tr1::ITEM_POS_Y) - above;
+            mark.z = at<int32_t>(it,tr1::ITEM_POS_Z);
+            return true;
+        };
+        switch (goal) {
+        case Goal::Phone:
+            if(g_script.talk_index("pickup_phone")<0)return;
+            // Handset, not the middle of the much wider use zone.
+            mark.x = 38822; mark.y = -2100; mark.z = 48720;
+            break;
+        case Goal::Town: case Goal::Outfit: case Goal::Inn: case Goal::Cave: case Goal::Wall: {
+            const int k = g_script.zone_index(id);
+            if (k < 0) return;
+            const auto& zone = g_script.zones[k];
+            mark.x = int((zone.x0+zone.x1)*kBlock*.5);
+            mark.z = int((zone.z0+zone.z1)*kBlock*.5);
+            mark.y = (goal == Goal::Inn ? 2560 : goal == Goal::Town || goal == Goal::Outfit ? -1280 : -19200) - 770;
+            break;
+        }
+        case Goal::Key:
+            if (!bind(item_of(id), 185)) return;
+            break;
+        case Goal::Guns:
+            if (g_beach_guns == -1) {
+                g_beach_guns = item_nearest(item_object(id),true,166.4,91.45,{});
+                if (g_beach_guns < 0) g_beach_guns = -2;
+            }
+            if (!bind(g_beach_guns, 185)) return;
+            break;
+        default: {
+            const int k = g_script.npc_index(id);
+            if (k < 0 || size_t(k) >= g_npc.size()) return;
+            const auto& d = g_script.npcs[k];
+            // The porter's top hat and coat stand taller than the shared eye anchor.
+            const int above = d.eye + (goal==Goal::Geoffrey ? 392 : 238);
+            if (!bind(g_npc[k].item, above) || grounded_npc(g_npc[k].item)) return;
+            set_wstr(mark.name, 40, d.name);
+            break;
+        }
+        }
+        const int range = side(goal) ? 6200 : 11500;
+        mark.visible = show && std::abs(mark.y-at<int32_t>(lara,tr1::ITEM_POS_Y)) < 4100 &&
+                       std::hypot(mark.x-at<int32_t>(lara,tr1::ITEM_POS_X),mark.z-at<int32_t>(lara,tr1::ITEM_POS_Z)) < range;
+        page.pins[page.count++] = mark;
+    };
+    collect(page, w, w.has(item_object("key1")), w.has(item_object("pistols")), place);
+    channel().publish(page);
+}
+
 void session_reset(int level, const char* why) {
+    g_beach_guns = -1;
+    objectives::channel().publish({});
+    townEdit::reset();
+    acting::pane()=-1.f;
+    weather::exposure()=-1; weather::shower()=-1.f;
+    performance::reset();
+    spar_reset();
+    social::reset();
+    habits::jobs::reset();
+    g_ui.impact_ms=0;
+    street::state().impact={};
+    street::state().rider={};
+    for (auto& t:street::state().touching) t=false;
+    for(auto& visit:habits::trips)visit={};
+    borough::reset(false);
+    life::reset();
     for(auto& s:bodies)s=PhysicalNpc{};
     camera_look_reset();
     g_place_armed[0] = g_place_armed[1] = 1;
     g_place_ticks = 0;
+    stop_stem();
     voice_stop();
     g_scene = Scene();   // a talk playing is dropped: its actions do not run
     g_run = Runner();
@@ -1496,6 +2048,11 @@ void session_reset(int level, const char* why) {
     barriers_release(why);
     g_flags.clear();
     g_seen.clear();
+    auto& chapter=story::state();
+    chapter.reset(level==0 && chapter.installed && g_script.talk_index("natla_call")>=0 &&
+                  *reinterpret_cast<int16_t*>(g_base+tr1::RVA_ROOM_COUNT)==199);
+    if (chapter.inHome && cfg_int(L"quests", L"original_briefing", 0)) g_flags.insert("original_briefing");
+    if(chapter.inHome && cfg_testing())chapter.cheat=cfg_int(L"test",L"tr1_complete",0)!=0;
     for (const wchar_t* p = g_start_flags; *p;) {   // "dressed, gate_open"
         while (*p == L' ' || *p == L',') ++p;
         std::string f;
@@ -1505,7 +2062,7 @@ void session_reset(int level, const char* why) {
     g_npc.assign(g_script.npcs.size(), NpcRun());
     g_item_base.clear();
     g_zone_armed.assign(g_script.zones.size(), 1);
-    g_ui.box = g_ui.scene = false;
+    g_ui.bicycle = g_ui.box = g_ui.scene = false;
     g_ui.note[0] = 0;
     ui_prompt(L"");
     ui_dirty();
@@ -1514,20 +2071,23 @@ void session_reset(int level, const char* why) {
 
 void tick() {
     uint8_t* lara = tr1::lara_item();
-    if (!lara) return;
+    if (!lara) { objectives::channel().publish({}); acting::lens()=1.f; acting::channel().clear(); return; }
     const int level = *reinterpret_cast<int32_t*>(g_base + tr1::RVA_LEVEL_NUMBER);
     const int32_t timer = *reinterpret_cast<int32_t*>(g_base + tr1::RVA_LEVEL_TIMER);
     uint8_t* rooms = tr1::rooms();
-    language_tick();
     const char* why = nullptr;
     if (level != g_sess.level) why = "a new level";
     else if (lara != g_sess.lara || rooms != g_sess.rooms) why = "the level was loaded again";
     else if (timer < g_sess.timer) why = "a restart or a loaded game";
+    // Sector addresses belong to the old room array. Never restore them into a new level.
+    if (rooms != g_sess.rooms || level != g_sess.level || lara != g_sess.lara)
+        g_bar.assign(g_script.barriers.size(), BarrierRun());
     g_sess.level = level;
     g_sess.lara = lara;
     g_sess.rooms = rooms;
     g_sess.timer = timer;
     if (why) session_reset(level, why);
+    language_tick();
     if (g_place_ticks <= 15) ++g_place_ticks;
     camera_look_tick(g_scene.on || g_run.on || g_go.walking || g_go.turning);
     // Leaving a place during another talk still rearms it; no event is consumed while busy.
@@ -1547,6 +2107,7 @@ void tick() {
     lara_hd_tick(level, carried);
     if (!g_script.items.empty()) pickups_tick(level);
     if (g_script.npcs.empty() && g_script.talks.empty() && g_script.barriers.empty()) {
+        objectives::channel().publish({});
         std::wstring prompt;
         bike_tick(lara, action_edge(), &prompt);
         ui_prompt(prompt);
@@ -1554,17 +2115,67 @@ void tick() {
         return;
     }
     const GameWorld w;
+    if(g_script.talk_index("pickup_phone")>=0 && w.flag("prologue") && !w.flag("called") && !g_scene.on && !g_run.on &&
+       (timer%120==10 || timer==2) && at<int16_t>(lara,tr1::ITEM_ROOM)==7)sound::play("manor_ring");
     npcs_bind(level);
     barriers_tick(lara, level, w);
+    borough::begin(lara);
+    townEdit::tick(lara);
+    life::poll(lara);
+    life::live.focus = -1;
+    traffic_tick(lara);
+    spar_tick(lara);
+    social::begin(lara);
+    habits::jobs::begin();
     npcs_tick(lara);
+    drivers_tick(lara);
+    borough::vehicle_lamps();
+    spar_recoil(lara);
     if (!bike_riding()) npcs_push(lara);   // (the bike asks for itself: quest_npc_push)
     // every tick, so a press that ended a talk does not start the next; and a moment's grace after a talk, so a
     // press too many (players tap through dialogue) does not open the NPC's next talk at once
-    const bool act = action_edge() && GetTickCount64() - g_talk_end_ms >= kAfterTalkMs;
+    const bool act = action_edge() && !town_editing() && GetTickCount64() - g_talk_end_ms >= kAfterTalkMs;
     if (g_scene.on) scene_tick(lara);
     else if (g_run.on) runner_step();
-    else triggers_tick(lara, level, w, act);
+    else if (fight.busy) spar_prompt();
+    else if(!town_editing())triggers_tick(lara, level, w, act && !fight.consumed);
+    const bool intro=cycle_intro(level==0 && !g_scene.on && !g_run.on && !fight.busy && !bike_riding());
+    if (g_ui.bicycle!=intro) {
+        if (intro) {
+            // A single reverse angle down the alley, from the far side of the bicycle.
+            auto b=street_pose(item_at(240)), a=street_pose(lara);
+            g_cam_shot=Shot::kView;
+            g_cam_view[0]=b.x+(a.x>b.x?-375:375);
+            g_cam_view[1]=b.y-375;
+            g_cam_view[2]=b.z+(a.z>b.z?-740:740);
+            g_cam_look[0]=b.x;
+            g_cam_look[1]=b.y-219;
+            g_cam_look[2]=b.z;
+            g_cam_want=true;
+        } else if (!g_scene.on && !fight.camera) g_cam_want=false;
+        g_ui.bicycle=intro;
+        ui_dirty();
+    }
+    if(!social::scene.line)life::captions(lara,!fight.busy && !intro);
     lara_turn_tick(lara);
+    stage_tick(lara);
+    if(story::state().inHome && g_script.talk_index("rain_entrance")>=0){
+        const auto* c=cinema_cue();
+        const bool body=w.flag("prologue") && (!w.flag("briefed") || (c && c->slate<=37));
+        if(body && (w.flag("called") || w.seen("natla_call"))){
+            const bool outsideStudy=w.flag("called");
+            const float rain=outsideStudy || (c && c->slate>4)?1.f:
+                c && c->slate==4?acting::ease((shot_clock(line_clock(GetTickCount64()))-1250.f)/7400.f):0.f;
+            weather::exposure()=(outsideStudy?1176-480:1032-480)*90;
+            weather::shower()=rain;
+        }else{
+            weather::exposure()=-1;
+            weather::shower()=-1.f;
+        }
+    }
+    performance::tick(lara);
+    habits::jobs::finishTick();
+    publish_objectives(lara, w);
     gate_update();
     ui_flush();
 }
@@ -1574,6 +2185,10 @@ void quest_post() {
     __try {
         tick();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
+        home_draw::clear();
+        acting::lens()=1.f;
+        acting::channel().clear();
+        objectives::channel().publish({});
         g_dead = true;
         camera_look_reset();
         g_cam_want = false;
@@ -1583,15 +2198,18 @@ void quest_post() {
         g_ui_dirty = true;
         ui_flush();
         input_gate_set(GATE_DIALOGUE, false);
+        townEdit::reset();
         log("quest: access violation in the game tick; NPCs and quests stop for this run");
     }
 }
 
 void quest_pre() {
+    home_draw::clear();
     if (g_dead) return;
     __try {
         camera_look_pre();
         lara_walk_input();
+        spar_pre();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_go.walking = false;
         log("quest: access violation walking Lara");
@@ -1603,6 +2221,7 @@ bool quest_init() {
         log("quest: off ([quests] enabled=0)");
         return false;
     }
+    spar_enabled = cfg_int(L"quests", L"sparring", 1) != 0;
     cfg_str(L"quests", L"language", L"auto", g_lang, 16);
     g_lang_auto = !g_lang[0] || _wcsicmp(g_lang, L"auto") == 0;
     if (g_lang_auto) wcscpy_s(g_lang, L"en");   // until a level runs: language_tick
@@ -1651,6 +2270,112 @@ void shot_points(uint8_t* lara, uint8_t* npc, const Npc& d, Shot shot, double ca
     tgt[2] = bz - rz * side * 0.25;
 }
 
+// On the A37 the ordinary chase camera can settle below the spare wheel.
+// Keep a clear line back to the vehicle at speed, including under the overpass.
+bool road_view(int* x,int* y,int* z,int* tx,int* ty,int* tz) {
+    const auto& fleet = street::state();
+    if (!fleet.ready || fleet.active < 0 || !story::state().inHome || g_scene.on || g_run.on) return false;
+    const auto& ride = fleet.rider;
+    const auto& c = ride.pose;
+    const double speed = std::fabs(ride.speed);
+    if (c.z < 244*1024 || c.z > 458*1024 || c.x < 14*1024 || c.x > 70*1024 || speed <= 18) return false;
+    auto lara = tr1::lara_item();
+    if (!lara) return false;
+    double t = std::fmin(1., (speed-18.)/52.);
+    t = std::fmin(t, (c.z-244.*1024)/4096.);
+    t = std::fmin(t, (458.*1024-c.z)/4096.);
+    t = t*t*(3.-2.*t);
+    const double sx = std::sin(c.yaw), sz = std::cos(c.yaw);
+    const bool bus = ride.model == 138;
+    const double length = (bus ? 5050. : 3700.) + 2.2*speed;
+    const double lift = (bus ? 2450. : 1680.) + speed*1.1;
+    int16_t room = at<int16_t>(lara, tr1::ITEM_ROOM);
+    double reach = 0.;
+    for (int i=1;i<=12;++i) {
+        const double next = length*i/12.;
+        int16_t candidate = room;
+        int ceiling = 0;
+        const int h = floor_at(int(c.x-sx*next), int(c.y-580), int(c.z-sz*next), &candidate, &ceiling);
+        if (h==tr1::NO_HEIGHT || h < c.y-380 || ceiling > c.y-lift-140) break;
+        room = candidate;
+        reach = next;
+    }
+    if (reach < (bus ? 1700. : 1060.)) return false;
+    auto mix = [t](int& value, double target) { value = int(std::lround(value*(1-t)+target*t)); };
+    mix(*x,c.x-sx*reach); mix(*y,c.y-lift); mix(*z,c.z-sz*reach);
+    mix(*tx,c.x+sx*1640); mix(*ty,c.y-(bus ? 940 : 535)); mix(*tz,c.z+sz*1640);
+    room = at<int16_t>(lara, tr1::ITEM_ROOM);
+    floor_at(*x,*y,*z,&room);
+    at<int16_t>(g_base,tr1::RVA_CAMERA_ROOM) = room;
+    return true;
+}
+
+// Anchor inserts to the room and reaction shots to the standing player's eyeline.
+// A blocked setup falls back to the regular dialogue camera.
+bool directed_view(uint8_t* actor, ULONGLONG now, double eye[3], double target[3]) {
+    if (!g_scene.on || g_scene.talk < 0 || g_scene.talk >= static_cast<int>(g_script.talks.size())) return false;
+    const Talk& t = g_script.talks[g_scene.talk];
+    if (t.cuts.empty()) return false;
+    const int ms=line_clock(now);
+    double point[6];
+    const CameraCut* cut = camera_cut(t, g_scene.line, ms, point);
+    if (!cut) return false;
+    if (cut->partner || cut->pair) {
+        if (g_scene.npc<0 || size_t(g_scene.npc)>=g_npc.size() || g_npc[g_scene.npc].item<0)return false;
+        auto peer=item_at(g_npc[g_scene.npc].item);
+        const auto a=street_pose(actor), b=street_pose(peer);
+        const double d=std::hypot(b.x-a.x,b.z-a.z);
+        if (d<64 || d>4096)return false;
+        const double sign=cut->pair?1.:-1.;
+        const double s=sign*(b.x-a.x)/d,c=sign*(b.z-a.z)/d;
+        const double x=cut->pair?(a.x+b.x)*.5:b.x, y=cut->pair?(a.y+b.y)*.5:b.y;
+        const double z=cut->pair?(a.z+b.z)*.5:b.z;
+        for(int i:{0,3}){
+            double right=point[i], forward=point[i+2];
+            if(cut->pair && i==0)right*=std::fmax(.70,std::fmin(1.55,d/1030.));
+            point[i]=x+right*c+forward*s;
+            point[i+1]=y-point[i+1];
+            point[i+2]=z+forward*c-right*s;
+        }
+    } else if (cut->local) {
+        if (performance::setTalk==g_scene.talk) {
+            const auto delta=performance::neckDelta;
+            for(int i:{0,3}) {
+                point[i]+=delta.x; point[i+1]-=delta.y; point[i+2]+=delta.z;
+            }
+        }
+        const double yaw = at<int16_t>(actor, tr1::ITEM_ROT_Y) * kPi / 32768.;
+        const double c = std::cos(yaw), s = std::sin(yaw);
+        for (int i : {0,3}) {
+            const double right = point[i], forward = point[i+2];
+            point[i] = at<int32_t>(actor,tr1::ITEM_POS_X) + right*c + forward*s;
+            point[i+1] = at<int32_t>(actor,tr1::ITEM_POS_Y) - point[i+1];
+            point[i+2] = at<int32_t>(actor,tr1::ITEM_POS_Z) + forward*c - right*s;
+        }
+    }
+    if (std::hypot(point[0]-point[3],point[2]-point[5]) < 16.) return false;
+    for (int i : {0,3}) {
+        if (std::hypot(point[i] - at<int32_t>(actor,tr1::ITEM_POS_X),
+                       point[i+2] - at<int32_t>(actor,tr1::ITEM_POS_Z)) > 32 * kBlock ||
+            std::abs(point[i+1] - at<int32_t>(actor,tr1::ITEM_POS_Y)) > 32 * kBlock) return false;
+    }
+    int16_t room = at<int16_t>(actor,tr1::ITEM_ROOM);
+    for (int step = 0; step <= 8; ++step) {
+        const double u = step / 8.;
+        int ceiling = 0;
+        int y = int(point[4]+(point[1]-point[4])*u);
+        int floor = floor_at(int(point[3]+(point[0]-point[3])*u),y,
+                             int(point[5]+(point[2]-point[5])*u), &room, &ceiling);
+        if (floor == tr1::NO_HEIGHT || floor < y+5 || ceiling > y-5) return false;
+    }
+    for (int i=0;i<3;++i) {
+        eye[i] = point[i];
+        target[i] = point[i+3];
+    }
+    acting::lens()=float(cut->lens);
+    return true;
+}
+
 bool camera_view(int* x, int* y, int* z, int* tx, int* ty, int* tz) {
     const ULONGLONG now = GetTickCount64();
     double dt = g_cam_last ? static_cast<double>(now - g_cam_last) : 0.0;
@@ -1664,10 +2389,41 @@ bool camera_view(int* x, int* y, int* z, int* tx, int* ty, int* tz) {
     }
     uint8_t* lara = tr1::lara_item();
     if (!lara) return false;
-    const bool fixed = g_cam_shot == Shot::kView;
+    const bool portrait = g_cam_shot == Shot::kPortrait;
     uint8_t* npc = nullptr;
     double cam[3], tgt[3];
-    if (fixed) {
+    const bool directed = directed_view(lara, now, cam, tgt);
+    const bool fixed = g_cam_shot == Shot::kView || portrait || directed;
+    if (directed) {
+        // Cut directly between setups instead of sweeping through the counter.
+        g_cam_t = 1.;
+    } else if (portrait) {
+        // Slow push towards the listener. Try either shoulder at a wall.
+        const double ang = at<int16_t>(lara, tr1::ITEM_ROT_Y) * kPi / 32768.0;
+        const int y0 = at<int32_t>(lara, tr1::ITEM_POS_Y);
+        tgt[0] = at<int32_t>(lara, tr1::ITEM_POS_X);
+        tgt[1] = y0 - 540;
+        tgt[2] = at<int32_t>(lara, tr1::ITEM_POS_Z);
+        const double drift = std::fmin(1., double(now - g_scene.start_ms) / 26000.);
+        bool found = false;
+        for (double side : {0.73, -0.73, 1.85, -1.85, 2.55}) {
+            const double a = ang + side;
+            const double distance = 1560 - drift * 410;
+            cam[0] = tgt[0] + std::sin(a) * distance;
+            cam[1] = y0 - 650;
+            cam[2] = tgt[2] + std::cos(a) * distance;
+            int16_t room = at<int16_t>(lara, tr1::ITEM_ROOM);
+            found = true;
+            for (int j = 1; j <= 4; ++j) {
+                int ceil = 0;
+                const int h = floor_at(int(tgt[0] + (cam[0] - tgt[0])*j/4), int(cam[1]),
+                    int(tgt[2] + (cam[2] - tgt[2])*j/4), &room, &ceil);
+                if (h == tr1::NO_HEIGHT || h < cam[1]+80 || ceil > cam[1]-80) { found = false; break; }
+            }
+            if (found) break;
+        }
+        if (!found) return false;
+    } else if (fixed) {
         for (int i = 0; i < 3; ++i) {
             cam[i] = g_cam_view[i];
             tgt[i] = g_cam_look[i];
@@ -1696,14 +2452,93 @@ bool camera_view(int* x, int* y, int* z, int* tx, int* ty, int* tz) {
 }  // namespace
 
 bool quest_camera(int* x, int* y, int* z, int* tx, int* ty, int* tz) {
-    if (g_dead || (!g_cam_want && g_cam_t <= 0)) return false;
+    if (acting::lens().load()!=1.f) acting::lens()=1.f;
+    if (g_dead) return false;
     __try {
+        if (performance::viewTicks && g_sess.level==0 && street::state().ready && cfg_testing()) {
+            int i=performance::follow;
+            auto it=i<0 ? tr1::lara_item() : item_at(i);
+            auto p=street_pose(it);
+            int16_t room=at<int16_t>(it,tr1::ITEM_ROOM);
+            *tx=int(p.x); *ty=int(p.y)-385; *tz=int(p.z);
+            *x=*tx+performance::viewX; *y=int(p.y)+performance::viewY; *z=*tz+performance::viewZ;
+            if(street::fleet(i)){
+                const float offset=at<int16_t>(it,tr1::ITEM_OBJECT)==138?2970.f:2150.f;
+                *x+=530+int(offset*std::cos(p.yaw)-670*std::sin(p.yaw));
+                *z+=1480-int(offset*std::sin(p.yaw)+670*std::cos(p.yaw));
+                *y-=440;
+            }
+            floor_at(*x,*y,*z,&room);
+            at<int16_t>(g_base,tr1::RVA_CAMERA_ROOM)=room;
+            return true;
+        }
+        if (!g_cam_want && g_cam_t <= 0) return road_view(x,y,z,tx,ty,tz);
         return camera_view(x, y, z, tx, ty, tz);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
+        acting::lens()=1.f;
         g_cam_want = false;
         g_cam_t = 0;
         return false;
     }
+}
+
+void quest_test_follow(int item,int ticks,int dx,int dy,int dz) {
+    if (cfg_testing() && g_sess.level==0 && street::state().ready && ticks>=0 && ticks<=1800) {
+        // The inn cast are level items beyond the vehicle and traffic pools.
+        if(item!=-1 && !street::person(item) && !street::fleet(item)){
+            if(item<0 || !std::any_of(g_npc.begin(),g_npc.end(),
+                [item](const NpcRun& r){return r.item==item;}))return;
+        }
+        if(dx < -4096 || dx > 4096 || dy < -4096 || dy > 4096 || dz < -4096 || dz > 4096)return;
+        performance::viewX=dx;performance::viewY=dy;performance::viewZ=dz;
+        const auto subject=item<0?tr1::lara_item():item_at(item);
+        if(!subject)return;
+        const auto atView=street_pose(subject);
+        log("testctl: follow %d at %.0f %.0f %.0f room %d",item,atView.x,atView.y,atView.z,
+            int(at<int16_t>(subject,tr1::ITEM_ROOM)));
+        performance::follow=item;
+        performance::viewTicks=ticks;
+    }
+}
+
+void quest_test_town(const char* cmd){
+    if(g_dead || !cmd || !cfg_testing())return;
+    int shot=0,ms=0;
+    if(cinema_cue() && sscanf_s(cmd,"frame %d %d",&shot,&ms)==2 && ms>=0){
+        const auto& t=g_script.talks[g_scene.talk];
+        for(size_t j=0;j<t.cues.size();++j){
+            const auto& c=t.cues[j];
+            if(c.slate!=shot)continue;
+            if(ms>=c.duration){ms-=c.duration; continue;}
+            stop_stem();
+            voice_stop();
+            g_scene.line=int(j);
+            g_scene.dub_pending=false;
+            g_scene.dub_serial=g_scene.voice_serial=0;
+            g_scene.still=ms;
+            g_ui.box=c.reveal>=0 && ms>=c.reveal;
+            set_wstr(g_ui.speaker,48,speaker_name(t.lines[j].speaker));
+            set_wstr(g_ui.text,640,t.lines[j].text);
+            g_ui.complete=true;
+            ui_dirty();
+            log("cinema: held shot %d line %zu at %d",shot,j+1,ms);
+            return;
+        }
+        log("cinema: no frame %d %d in %s",shot,ms,t.id.c_str());
+        return;
+    }
+    if(cinema_cue() && !std::strcmp(cmd,"resume")){show_line();return;}
+    if(cinema_cue() && !std::strcmp(cmd,"wrap")){end_talk(true);return;}
+    townEdit::test(cmd);
+}
+
+void quest_test_alarm() {
+    if (!g_dead && !g_scene.on && !g_run.on && spar_ready() && tr1::lara_item()) spar_alert(tr1::lara_item(),-1,true);
+}
+
+bool quest_test_gesture(const char* name) {
+    if (g_dead || g_scene.on || g_run.on || fight.busy) return false;
+    return lara_gesture(name);
 }
 
 bool quest_scene_on() { return g_scene.on || g_run.on || g_cam_t > 0; }
@@ -1720,11 +2555,27 @@ bool quest_npc_item(int item) {
     return false;
 }
 
+void street_crash(uint8_t* lara,float speed,bool cabin,int model) {
+    if (!traffic_live() || !lara || god_mod.on) return;
+    auto& hp=at<int16_t>(lara,tr1::ITEM_HITPOINTS);
+    const int loss=street::injury(speed,model,cabin);
+    if (hp<=0 || !street::state().impact.begin(loss)) return;
+    const int taken=(std::min)(int(hp),loss);
+    hp=int16_t(hp-taken);
+    camera_kick(std::fmin(1.85,.4+speed/110.));
+    sound::play(speed>103 ? "spar_kick" : "spar_body");
+    g_ui.impact_ms=GetTickCount64();
+    g_ui.injury=taken;
+    g_ui.health=hp;
+    ui_dirty();
+    log("impact: vehicle %d closing %.1f cabin %d damage %d HP %d",model,speed,int(cabin),taken,int(hp));
+}
+
 void street_contact(int item,int model,street::Pose before,street::Pose after,bool player) {
     contact_people(item,model,before,after,player);
 }
 
-bool quest_npc_push(double x, double y, double z, double radius, double* dx, double* dz, int ignoreItem, bool moving) {
+bool quest_npc_push(double x, double y, double z, double radius, double* dx, double* dz, int ignoreItem, bool moving, int* car) {
     for (size_t k = 0; k < g_npc.size() && k < g_script.npcs.size(); ++k) {
         if (g_npc[k].item < 0 || g_script.npcs[k].solid <= 0) continue;
         const int item=g_npc[k].item;
@@ -1736,6 +2587,7 @@ bool quest_npc_push(double x, double y, double z, double radius, double* dx, dou
             auto p=street::relative(pos,float(x),float(z));
             const auto box=street::spec(g_script.npcs[k].object);
             if(street::gap(box,p)>=radius)continue;
+            if(car)*car=g_script.npcs[k].object;
             const float u=box.width+float(radius)-std::fabs(p.u),v=box.front+float(radius)-std::fabs(p.v);
             float a=u<v?(p.u<0?-u:u):0,b=u<v?0:(p.v<0?-v:v);
             *dx=a*std::cos(pos.yaw)+b*std::sin(pos.yaw);

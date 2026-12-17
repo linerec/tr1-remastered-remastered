@@ -8,6 +8,7 @@
 #include "bike_sim.h"
 #include "common.h"
 #include "game_tr1.h"
+#include "street_traffic.h"
 
 namespace trmod {
 
@@ -59,7 +60,7 @@ public:
         return g;
     }
 
-    int vehicleItem=-1;
+    int vehicleItem=-1, contactedCar=0;
     bool motion=false;
     bool solid(float x, float y, float z, float* dx, float* dz) override {
         constexpr float kGap = 45;
@@ -73,7 +74,7 @@ public:
             return true;
         }
         double px = 0, pz = 0;
-        if (!quest_npc_push(x, y, z, 70, &px, &pz, vehicleItem, motion)) return false;
+        if (!quest_npc_push(x, y, z, street::probeRadius, &px, &pz, vehicleItem, motion, &contactedCar)) return false;
         *dx = static_cast<float>(px);
         *dz = static_cast<float>(pz);
         return true;

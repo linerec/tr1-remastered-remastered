@@ -15,6 +15,7 @@ integrity of game files" puts the originals back.
 REQUIREMENTS
 - Tomb Raider I-III Remastered, Steam version, build 25209630.
 - Windows 10 or 11, 64-bit.
+- For the optional Home preview, use the matching DLL, Remastered graphics, NPCs and modern graphics.
 - For aim mode and Face Forward: "Modern" controls in the game's options.
 TRR checks the game's own file (a SHA-256 fingerprint) every time the game starts. On any other version it
 switches itself off, the game runs normally, and trr.log says why. Nothing is ever patched on disk.
@@ -30,13 +31,15 @@ INSTALL (three steps, by hand)
 4. (Optional) The extended Lara's Home: open this archive's folder LarasHome, copy the folder 1 in it onto the
    game folder (the one that holds the folder 1, tomb123.exe and the folders 2 and 3), and let Windows replace
    the files. It puts the level into 1\DATA (GYM.*), the sounds into 1\SFX (MAIN.SFX), pictures into 1\TEX,
-   models into 1\ITEM, the dialogue into 1\trr_quests and its sounds into 1\trr_sounds. Then choose Lara's Home on the title screen.
-   Updating from an older TRR: do this step again, the level changes with most versions.
+   models into 1\ITEM, the dialogue into 1\trr_quests and its sounds into 1\trr_sounds. There are also
+   materials in 1\trr_materials and an optional video decoder with its license notices in 1\trr_video.
+   Back up the files you are replacing first. Choose TRR and start Lara's Home from the title screen.
+   Updating the extended Home requires repeating step 4 and installing the matching DLL together.
 
 If you copied TRR's tomb1.dll over the game's before renaming, the game's own file is gone: in Steam,
 right-click the game > Properties > Installed Files > Verify integrity, then start again from step 2.
 
-Updating from an older TRR / 1.x version: replace only tomb1.dll (tomb1_orig.dll stays as it is). Your
+Updating the core mod: replace only tomb1.dll (tomb1_orig.dll stays as it is). Your
 settings file is kept; a 1.x settings file named trmod.ini still works, or rename it to trr.ini. New options
 you do not have in it use their defaults; the full list is in the trr.ini of this archive.
 
@@ -47,7 +50,7 @@ files" does the same. Delete trr.ini and trr.log if you like.
 Saves stay compatible: TRR does not change the save format.
 The extended Lara's Home: Steam's "Verify integrity of game files" (right-click the game > Properties >
 Installed Files) brings back the game's own Lara's Home and sounds. The pictures, models and dialogue it added
-(the files of LarasHome\1\TEX, ITEM, trr_quests and trr_sounds) are not used by anything else; delete them if you like.
+can be removed by matching the optional files in this archive. Keep any unrelated files and settings.
 
 
 AFTER A GAME UPDATE
@@ -92,23 +95,27 @@ to a gate in the snow, and, through a door in the sunken garden's wall, a town w
 Tomb Raider II and III, some of whom walk about. Winston has things to say about where Lara is going, and the house
 has a few new doors. A soft wind blows outdoors and the sea joins in near the coast; the church has its bell, its
 organ and its people in the pews.
-Past the mountain gate a tunnel leads out onto Tomb Raider II's Great Wall, with a building site at its tower; a
-side branch of the tunnel goes down to Caves and ends the level. The nets in the back garden can be climbed (see
-CLIMBING). West of the house, past the town and the bank guard, lies Westborough, a bigger town with traffic that
-Lara can drive (see WESTBOROUGH); it is unfinished. Built and tested with the Remastered graphics; it is a work in
-progress, and ideas for it are welcome (see the mod page). It needs TRR for the people, the talks and the climbing.
 
-WESTBOROUGH (extended Lara's Home; UNFINISHED, a preview)
-Out through the door in the sunken garden's wall, turn right along the house wall, past the bank guard and between
-the brick pillars. Shops with painted signs at the market entry, three clock-tower squares further on, cabs, red
-double-deckers and saloons in the streets and people on the pavements. Every cab, bus and saloon can be driven, and
-the green Westborough 90 parked at the market entry: empty-handed beside the front of one, "Drive" appears and Action
-(E) gets in. Forward: gas. Back: brake, then reverse. Left / Right: steer. Jump: stop hard. On a pad: right trigger
-gas, left trigger brake, left stick to steer. Action again stops and gets out where there is room beside the door.
-A vehicle knocks people over; they get up again, unless they were hit too hard or too often: then they lie there until Lara's
-Home is started again.
+THE OPENING (unfinished preview)
+Leave Lara's bedroom to start the call. Change into town clothes, then follow the map to the Rust & Rain.
+Cross Avenue Bridge on the A37 and take the first left. Meet Larson at the inn. Choose Callum or Geoffrey,
+then prepare for the expedition and speak to Winston. M opens the map. Tab cycles objectives and Space
+returns to Lara. Voices are in English, with English and Korean dialogue text. The small video display
+uses your copy of CAFE.OGV. If the decoder or movie is unavailable, the conversation continues on audio.
 
-THE MOTORBIKE (extended Lara's Home)
+WESTBOROUGH (extended Lara's Home)
+Watch for traffic. A collision can hurt Lara or knock someone down. Approach a cab, saloon or bus from
+the side. Use the interaction prompt to board. A driver may get out. Forward accelerates, back brakes
+and reverses, left and right steer, and Jump stops hard. Use Action to leave when there is space.
+The bicycle is between the shops opposite the chemist and bakery. Use Action to ride, hold Space or
+Jump to crouch and release to hop. The rain, lamps and road reflections change with the time of day.
+
+With empty hands, Attack near a person can hit them. Use E to talk. Hold Aim to guard and time separate
+Attack presses to chain hits. With equipment in inventory, hold Walk while entering guard.
+Press F6 near a resident to ask a question, Enter to send or Esc to cancel. F7 opens the memory settings.
+The game runs locally. The optional AI companion, model downloads and API credentials are outside this ZIP.
+
+THE MOTORBIKE (extendedTHE MOTORBIKE (extended Lara's Home)
 It stands in front of the house, to the left as Lara comes out of the front door. Beside it, Action (E) gets on.
 Riding, Action stops and gets off, at any speed (give it gas again and she rides on). Forward: gas. Back: brake, and
 then reverse. Left / Right: steer. Jump: the rear brake, which lets the back slide round for a tight turn. On a pad:
@@ -260,20 +267,23 @@ KNOWN ISSUES
 - The extended Lara's Home is a work in progress: a few places may not look right yet, and the Classic graphics
   (the game's graphics switch) have not been tested with it. From the Great Wall's ravine there is no way back up to
   the tunnel yet: choose Lara's Home on the title screen again.
-- Westborough, the town in the extended Lara's Home, is unfinished. Past the market entry the buildings are plain
-  blocks with no way in. The vehicles are simple models (doors and wheels do not move, one engine sound for all),
-  traffic keeps to fixed loops without traffic lights and waits whenever Lara is near, lamp posts and phone boxes can
-  be driven through and a bus's ends can go into walls. A person knocked over too often stays down for the visit,
-  even one Lara still has to talk to.
+- This Home preview is unfinished. Most shops are facades. Traffic follows fixed routes. People and
+  vehicles can clip scenery. Some poses, hand contact and close-ups still need work. Some background
+  actions repeat. Start a fresh Home visit if an older level or interrupted event leaves a quest stuck.
+- The opening and weather were tested with Remastered graphics. The wet-road effect depends on the
+  camera angle and the visible scene. Use the new level files and DLL together.
 
 
-SOURCE CODE
+SOURCE CODESOURCE CODE
 https://github.com/linerec/tr1-remastered-remastered (MIT license): the full source of
 tomb1.dll and the build and test scripts.
 
 
 CREDITS
-Code generated with AI (Anthropic's Claude) under the author's direction, design and in-game testing.
+AI-generated content includes code, dialogue and synthetic voice performances under the author's
+direction and in-game testing. Development tools include Claude and OpenAI Codex.
+Theorafile and its Ogg, Vorbis and Theora libraries retain their notices in the trr_video folder.
+The video link reads the installed movie locally. This ZIP includes no movie or model weights.
 TRR's own files include no game files. The extended Lara's Home (folder LarasHome) is Lara's Home rebuilt from
 the game's own Tomb Raider I-III Remastered data; it works only with the game installed.
 The gestures of its people were made with NVIDIA Kimodo.

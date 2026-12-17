@@ -137,7 +137,8 @@ class Level:
 
 
 def read_level(path):
-    b = open(path, 'rb').read()
+    with open(path, 'rb') as stream:
+        b = stream.read()
     r = R(b)
     L = Level()
     L.path = path

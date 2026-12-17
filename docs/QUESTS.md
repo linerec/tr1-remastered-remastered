@@ -307,6 +307,199 @@ comes from the main file.
 To check a folder without starting the game, `build\quest_test.exe --check <folder> ko` loads it as the game would and
 prints its problems and every talk's lines in that language (UTF-8; redirect it to a file).
 
+## The Home prologue and timed dialogue
+
+In the 199-room Westborough build, `[quests] prologue=1` (default) enables
+the desk call, wardrobe, Rust & Rain Inn appointment, recruitment and gate.
+Use `prologue=0` for the earlier gate rules. `original_briefing=1` plays the
+installed CAFE movie at the inn in place of the new conversation.
+The regular New Game sequence remains available from the title screen.
+
+- `chapter briefing` records the completed in-world call. `chapter cafe`
+  plays the original first movie and records it. Either suppresses a
+  duplicate screening on the next approved departure from Home.
+- `chapter caves` sends the normal completion request. The engine owns the
+  SNOW movie and level 1. `chapter wall` requires a TR1 completion and a
+  supported TR2 module. The engine changes game after releasing Home.
+- The level 15 ending records a marker in `%LOCALAPPDATA%/TRR/TR1.complete`.
+  F11's completion switch applies only to the current process. It does not
+  clear an earned ending. Test sessions ignore the marker and never write it.
+  This feature does not inspect old saves or change platform achievements.
+- `camera = portrait` frames the listener with a slow push in, sampling
+  floors and ceilings on both sides. `dub = first second -` assigns two
+  sound ids and one manual line to a three-line talk. Every translation
+  must keep the same number of lines. The sound cursor advances the text.
+  Action advances early and stops that line. Escape skips the remaining talk.
+- `do = cue signal 4350` waits for 4,350 milliseconds of mixed audio from
+  a previous `do = sound signal`. Each time is relative to the start of
+  the one-shot. Missing, stopped, replaced or stalled audio releases the
+  wait. `do = stop_sound signal` fades it out.
+
+## Timed dialogue cameras
+
+A `cut` starts one shot on a numbered line of a talk with a camera.
+The first three numbers are the line (starting at 1), the offset in
+milliseconds and the positive duration of the move. The next word selects
+a coordinate system. Give two XYZ triples for the starting eye and aim,
+then `to` and two triples for the ending eye and aim.
+
+```ini
+camera = portrait
+cut = 1 0 2100 world 28.6 1630 658.7 29 1980 659.2 to 28.8 1690 658.8 29 1980 659.2
+cut = 1 2600 3400 player -540 680 750 50 570 38 to -330 680 520 32 620 40
+```
+
+- `world` uses the same axes as `camera = view`. X and Z are in blocks.
+  Y is the absolute engine height, positive down.
+- `player` uses engine units relative to the player's feet and facing.
+  The axes are right, up and forward. Both endpoints use the same basis.
+- `partner` uses the NPC's feet and the direction from the NPC to the
+  player. `pair` uses their midpoint and faces from the player to the NPC.
+  Both use right, up and forward in engine units. The lateral camera offset
+  in a pair shot scales with the distance between the actors.
+- Append `lens 3.15` to narrow the HD world view while keeping the camera
+  clear of the face. The multiplier is 1 to 5, default 1. Each cut resets
+  the lens. Subtitles and menus keep their normal size.
+- List up to 128 cuts in increasing line and offset order. A shot eases
+  between the two poses and holds until another cut or the end of the line.
+  Each line starts fresh. The next cut may interrupt an unfinished move.
+- Voiced lines follow the mixer cursor. Manual lines use elapsed time from
+  the appearance of the text. A missing track still permits manual advance.
+  The talk camera provides the view before the first cut or when a setup
+  fails the floor, ceiling or 32-block distance check. Check furniture in
+  game because floor data cannot describe every prop.
+
+## Dialogue acting in Home
+
+Add beats to a talk to direct the listener. Each line uses the same clock
+as `cut`. Number lines from one, then give the arrival time in milliseconds
+and the pose. A pose holds into the next line. List up to 256 beats in
+strict line and time order.
+
+```ini
+beat = 1 0 distant
+beat = 1 1800 distant
+beat = 1 2240 glance
+beat = 1 2890 attend
+beat = 1 4120 engage
+beat = 2 950 consider
+beat = 2 1860 amused
+beat = 2 2830 rest
+```
+
+Additional directions include `dismiss`, `doubt`, `grin`, `read`, `stung`
+and `irked`. Repeat the
+current pose before a new beat to delay the reaction. Eyes lead the brow,
+then the neck and shoulders catch up. Standing gestures retain their
+original animation clock. At the inn mark, `appointment`, `hill_call` and
+`weighing_up` use the sofa performance instead. A player-relative camera
+there follows the neck displacement, keeping a close shot stable through
+a change of posture. The optical axis still allows small head rotations.
+The draw overrides leave movement and collision with the game.
+
+### Acting with a conversation partner
+
+A talk with an NPC can set `performance = hire_callum`. The first line then
+uses two MOT entries called `hire_callum.1`, one for rig 0 and one for the
+NPC's rig. The two tracks must have matching lengths. Both sample the
+line clock at 30 Hz and hold the last frame. Start the next track in
+the same stance. The actor pauses their route for the conversation.
+A skip and a normal exit both release the resident's pose.
+
+Use `reaction = 2 930 doubt` for the partner's expression on line two.
+Use the same names and timing rules as `beat`. The two lists are independent,
+so the listener can react before speaking. Only the speaker's line plays
+through the mouth animation. Keep these directions in the base script
+when localized versions share the recording.
+
+### Mouth animation
+
+The HD face pass follows the voice playing for the current speaker.
+A dubbed WAV can have a phoneme table beside it, e.g. `line.wav.lip`.
+Generate it from the English recording and the words actually spoken,
+independently of the subtitle language. Install PocketSphinx 5.0.4 in
+the Python environment and put FFmpeg on PATH for the baking step.
+
+```sh
+python -B -I laras_home/lip_sync.py line.wav "Keep the cheque." --word "cheque=CH EH K"
+```
+
+Write out numbers. Supply missing pronunciations with repeatable
+`--word` options. The game checks the WAV checksum and timing. Rebuild
+the table after editing a take. Without valid timing the game estimates
+mouth movement from the voice samples. Music, ambient loops and streamed
+tracks do not drive it. For single-take dubs a silent introduction of
+at least 600 ms delays the caption until the first phone if 1.4 seconds
+of reading time remain.
+
+The player uses the existing HD head joints. For an NPC with a rigid
+face, add a `mouth` entry to its `[npc]` section and use `dub` in the
+talk or a `voice` on the NPC. The innkeeper uses the following values.
+
+```ini
+mouth = 10620 14 -248 64 15
+```
+
+The fields specify the HD draw's index count, head joint, lip centre Y
+and Z in model space, and lip half-width. X is centred on the head.
+Calibrate these per model. The effect checks the speaker's position
+as well as the draw and joint. Unconfigured NPCs keep their usual face.
+This requires Home motion and the supported HD draw path.
+
+## F6 quest dialogue
+
+A `[memory]` topic belongs to a particular NPC and level. It reads the same
+conditions as the scripted talks. The player's question cannot set a flag,
+give or take anything, play a talk or make a `seen` condition true. The
+resident's ordinary memories can fade independently of this dialogue.
+
+```ini
+[memory dressing_key]
+npc = winston
+type = collect
+match = key|dressing room|wardrobe
+phase = complete
+when = dressed
+say = You have changed, Madam. The key is still yours to keep.
+phase = carrying
+when = has key1, !dressed
+say = You have the key, Madam.
+detail = The dressing room is off the library, on the east side, Madam.
+aside = Do dry the key before you put it away.
+phase = missing
+when = !has key1, !dressed
+say = I believe you had the key when you went swimming, Madam.
+```
+
+Choose a type for the subject. Use `collect` for an item, `prepare` for
+several requirements, `meeting` for a conversation or appointment and
+`task` for other objectives. All types use explicit `when` conditions.
+List the most specific topic first, with the most advanced phase first.
+The first matching topic with an active phase wins. A completed objective
+can take priority over a key Lara still carries.
+
+Each phase needs a unique ID, a non-empty `when` and a `say` line. Use
+`detail` for a reason or a hint. The optional `aside` illustrates the voice. With AI on, the companion
+writes the entire reply from required facts and the speaker's background.
+A failed check falls back to the current scripted line. Keep each line within 92 UTF-16 units. Use up to three
+topics per resident and 32 phases per topic. IDs contain lowercase ASCII
+letters, digits and underscores. The topic ID limit is 39 characters,
+the phase ID limit is 23. Separate case-insensitive English or Korean
+search phrases with `|` and keep the entire `match` value within 135 units.
+
+In a language file repeat the topic ID and use the same phase IDs to target
+the translated lines. Translate `match` too. Conditions, type and speaker
+always come from the main file.
+
+```ini
+[memory dressing_key]
+match = 열쇠|옷방|탈의실
+phase = carrying
+say = 열쇠는 찾으셨군요, 아가씨.
+detail = 서재 동쪽 벽에 있는 문입니다, 아가씨. 그 열쇠로 열리지요.
+aside = 열쇠도 수영은 충분히 했을 겁니다.
+```
+
 ## trr.ini
 
 ```

@@ -1,15 +1,17 @@
 // Device-independent content and mixer. The audio thread never changes a Bank.
 #pragma once
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "engine_voice.h"
+#include "lip_sync.h"
 
 namespace trmod { namespace sound {
-constexpr size_t kMaxSounds = 64;
+constexpr size_t kMaxSounds = 256;
 constexpr size_t kHead = 4096;   // frames of an Ogg clip decoded at load: loop seams and restarts read them, not the stream
 struct Point { float x = 0, y = 0, z = 0; };
 struct Sector { int floor = -127, above = 255; };
@@ -29,10 +31,11 @@ struct Clip {
     std::vector<int16_t> pcm;
     std::vector<uint8_t> ogg;
     size_t frames = 0;
+    std::vector<lip::Cue> phones;
 };
 inline size_t length(const Clip& c) { return c.ogg.empty() ? c.pcm.size() / c.channels : c.frames; }
 struct Entry {
-    std::string id, source;
+    std::string id, source, follow;
     int line = 0, level = 0;
     bool bed = false, music = false, begin = false, positioned = false;
     Point at;
@@ -75,6 +78,8 @@ struct State {
     std::array<Control, kMaxSounds> controls{};
     EngineSound engine;   // the motorbike (bike.cpp), at engine_at
     Point engine_at;
+    float rain = 0;
+    bool underCover = false;
 };
 struct Stream;   // an Ogg decoder of one voice (sound_mix.cpp); it reads its clip's bytes in the Bank
 struct StreamFree { void operator()(Stream* s) const; };
@@ -93,10 +98,22 @@ public:
     void render(int16_t* stereo, size_t frames, const State& state, uint64_t now);
     void silence(const Bank* bank) { bank_ = bank; master_ = 0; voices_ = {}; }
     const Bank* bank() const { return bank_; }
+    // Game thread. Milliseconds mixed for this particular play, 0 pending, -1 finished.
+    int cursor(size_t index, uint32_t serial) const;
 private:
     const Bank* bank_ = nullptr;
     float master_ = 0;
     std::array<Voice, kMaxSounds> voices_{};
+    std::array<std::atomic<uint64_t>, kMaxSounds> clocks_{};
+    // Two independent, band-limited fields of impacts. No assets or
+    // allocations on the audio thread, including the first rainy frame.
+    struct RainChannel {
+        float distant=0, nearBed=0, drip=0, last=0, low=0;
+        float sample(unsigned bits, float cutoff);
+    };
+    RainChannel showers_[2];
+    uint32_t noise_=0xeb76c201u;
+    float waterGain_=0, waterCut_=1;
     EngineVoice engine_;
     float engine_low_[2] = {}, engine_cut_ = 1;
 };

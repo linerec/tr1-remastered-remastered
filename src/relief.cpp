@@ -220,4 +220,18 @@ bool relief_load(const wchar_t* game_dir, int id, std::vector<uint8_t>* out, flo
     return true;
 }
 
+bool relief_material(const wchar_t* game_dir, int id, std::vector<uint8_t>* rg) {
+    wchar_t path[520];
+    swprintf_s(path, L"%s\\trr_materials\\%d.DDS", game_dir, id);
+    std::vector<uint32_t> px;
+    int w = 0, h = 0;
+    if (!dds_bc7_file(path, 1, &px, &w, &h) || w != S || h != S) return false;
+    rg->resize(px.size() * 2);
+    for (size_t i = 0; i < px.size(); ++i) {
+        (*rg)[2 * i] = static_cast<uint8_t>(px[i]);
+        (*rg)[2 * i + 1] = static_cast<uint8_t>(px[i] >> 8);
+    }
+    return true;
+}
+
 }  // namespace trmod

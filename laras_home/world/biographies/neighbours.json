@@ -1,0 +1,882 @@
+{
+  "wb_pedestrian_100": {
+    "age": 53,
+    "focus": "people",
+    "ko": [
+      "장날마다 오리알과 닭을 파는 비어트리스예요.",
+      "값 깎는 손님도 내 농담에 웃으면 단골이 되더라고요!",
+      "열두 살 때 오리 두 마리로 시작해서 여동생 교복값을 댔죠.",
+      "알판은 맨 아래 줄을 눈높이까지 들어 봐야 금 간 알이 보여요."
+    ],
+    "en": [
+      "I sell duck eggs and hens on market days.",
+      "Once a haggler laughs at one of my jokes, I've a regular for life!",
+      "I started with two ducks at twelve and paid for my little sister's school uniform.",
+      "Lift the bottom tray to eye level to spot cracks in the shells."
+    ]
+  },
+  "wb_pedestrian_101": {
+    "age": 47,
+    "focus": "duty",
+    "ko": [
+      "단추며 리본이며 바느질에 드는 걸 팔아요.",
+      "칭찬은 아껴요, 그 리본은 좀 내려놓으시고요.",
+      "첫 월급으로 어머니 코트의 단추 일곱 개를 맞췄어요.",
+      "리본은 한 바퀴 풀어 봐야 안쪽에 생긴 물 얼룩이 보여요."
+    ],
+    "en": [
+      "I sell buttons, ribbons and the rest of your haberdashery.",
+      "I'm sparing with praise, and do put that ribbon down.",
+      "I spent my first wages on seven matching buttons for Mother's coat.",
+      "Unwind a turn of ribbon to check for water marks underneath."
+    ]
+  },
+  "wb_pedestrian_102": {
+    "age": 62,
+    "focus": "gossip",
+    "ko": [
+      "헌책방을 합니다만, 이런, 먼지가 묻었군요.",
+      "남의 책값은 기억하는데 제 안경 둔 곳은 늘 잊습니다.",
+      "헌 지도책에서 찾은 편지를 삼십 년 만에 주인께 돌려드렸죠.",
+      "낡은 지도책은 목차에 적힌 접지도 수부터 세어 보세요."
+    ],
+    "en": [
+      "I keep a second-hand bookshop, pardon the dust.",
+      "I remember what other people paid for books but never where I put my glasses.",
+      "I found a letter in an old atlas and got it back to its owner thirty years late.",
+      "Check the list of folding maps in an old atlas and count them before you buy."
+    ]
+  },
+  "wb_pedestrian_103": {
+    "age": 39,
+    "focus": "duty",
+    "ko": [
+      "납선으로 이은 유리창을 고칩니다.",
+      "누가 재촉하면 연필부터 내려놓고 생각해요.",
+      "아버지 구둣방의 깨진 호박색 유리가 제 첫 일감이었어요.",
+      "새 유리와 옛 유리를 같은 창에 대고 색을 맞춰 보세요."
+    ],
+    "en": [
+      "I mend leaded lights.",
+      "If I'm being hurried I put my pencil down and think.",
+      "My first job was a broken amber pane in Dad's boot shop.",
+      "Compare old and new pieces against the same window when matching the colour."
+    ]
+  },
+  "wb_pedestrian_104": {
+    "age": 27,
+    "focus": "danger",
+    "ko": [
+      "걸어서 소포를 배달합니다.",
+      "낯선 골목도 한 번 걸으면 지름길이 보여요.",
+      "버스 파업 때 걸어서 외할머니 댁에 가다가 지금 배달길을 찾았어요.",
+      "돌아오는 길에 닫히는 시장 통로는 배달 수첩에 따로 표시해요."
+    ],
+    "en": [
+      "I deliver parcels on foot.",
+      "One walk down a strange lane and I can usually see a short cut.",
+      "I found my round walking to Gran's during a bus strike.",
+      "Mark the market passages that shut before your return trip in your round book."
+    ]
+  },
+  "wb_pedestrian_105": {
+    "age": 58,
+    "focus": "danger",
+    "ko": [
+      "항구 갑문을 맡고 있습니다.",
+      "물때는 잘 맞힙니다만 사람 속은 영 모르겠어요.",
+      "처음 혼자 갑문을 맡은 날 유람선 악단이 생일 노래를 연주해 줬죠.",
+      "갑문 일지엔 시각 옆에 물이 드는지 나는지도 적습니다."
+    ],
+    "en": [
+      "I'm the lock keeper at the harbour.",
+      "I can read a tide fairly well, but people still defeat me.",
+      "A band on a pleasure boat played Happy Birthday on my first solo shift.",
+      "I put the time in the lock log and note whether the tide is coming in or going out."
+    ]
+  },
+  "wb_pedestrian_106": {
+    "age": 44,
+    "focus": "people",
+    "ko": [
+      "마을 약국에서 처방약을 조제해요.",
+      "누군가 망설이면 제 목소리부터 낮춰요.",
+      "수습 때 귀가 어두운 단골과 작은 칠판으로 이야기를 나눴죠.",
+      "약국에 전화하실 땐 상자를 곁에 두시면 이름을 정확히 읽을 수 있어요."
+    ],
+    "en": [
+      "I'm the dispensing chemist in the village.",
+      "If someone hesitates I lower my voice first.",
+      "As a trainee I kept a little slate for chats with a regular who was hard of hearing.",
+      "Have the packet by the phone when you ring the chemist so you can read out the name."
+    ]
+  },
+  "wb_pedestrian_107": {
+    "age": 55,
+    "focus": "conflict",
+    "ko": [
+      "철물점을 합니다.",
+      "한 푼 더 받아도 화가 나요, 제가 더 받았어도요.",
+      "수습 첫날에 서랍 두 칸 분량의 나사를 뒤섞어 밤새 골랐죠.",
+      "창문 손잡이를 바꿀 땐 나사 구멍 중심 사이의 거리를 재 오세요."
+    ],
+    "en": [
+      "I run the ironmonger's.",
+      "An extra penny on a bill makes me cross even when I'm the one getting it.",
+      "On my first day I mixed up two drawers of screws and spent the night sorting them.",
+      "Bring the distance between the centres of the screw holes for a new sash lift."
+    ]
+  },
+  "wb_pedestrian_108": {
+    "age": 49,
+    "focus": "duty",
+    "ko": [
+      "시에서 관리하는 화단을 돌봐요.",
+      "흙부터 만져 보고, 할 일을 적고, 그다음에 말해요.",
+      "폐허가 된 옛 극장 자리에 동료들과 첫 공공 화단을 만들었죠.",
+      "화단 표찰에는 심은 날과 품종을 함께 적어 둬요."
+    ],
+    "en": [
+      "I look after the council flower beds.",
+      "I feel the soil, make my list and then I speak.",
+      "My mates and I laid out our first public flower bed on the ruins of the old theatre.",
+      "Put the planting date and the variety together on a bed label."
+    ]
+  },
+  "wb_pedestrian_109": {
+    "age": 46,
+    "focus": "conflict",
+    "ko": [
+      "부두에서 뱃줄을 판다오.",
+      "외상은 딱 한 번 허용해 봤고, 그걸로 충분했소.",
+      "예인선 한 척이 밧줄 값을 안 줘서 가게 임대료를 시계로 치렀소.",
+      "잘라 파는 줄은 굵기와 길이를 영수증에 따로 적어야 하오."
+    ],
+    "en": [
+      "I sell rope down on the quay.",
+      "I gave credit once and that was quite enough.",
+      "A tug left its bill unpaid and I had to give my landlord my watch.",
+      "When you sell rope off the coil, list the diameter and length separately."
+    ]
+  },
+  "wb_pedestrian_110": {
+    "age": 42,
+    "focus": "people",
+    "ko": [
+      "돌에 글자를 새깁니다.",
+      "이름을 하나 들으면 마음속으로 천천히 한 번 더 불러 봐요.",
+      "제 첫 간판은 어머니가 글 읽는 법을 배운 야학에 걸렸어요.",
+      "긴 이름은 종이에 실물 크기로 써 보면 어디서 줄을 나눌지 보여요."
+    ],
+    "en": [
+      "I cut letters in stone.",
+      "When you tell me a name I say it again to myself quite slowly.",
+      "My first sign went up at the night school where Mum learnt to read.",
+      "Write the long names out full size on paper to see where to break a line."
+    ]
+  },
+  "wb_pedestrian_111": {
+    "age": 51,
+    "focus": "duty",
+    "ko": [
+      "버스 차고지에서 배차를 맡고 있습니다.",
+      "제가 말한 여덟 시 십이 분은 십삼 분과 꽤 달라요.",
+      "첫 근무 날 시계가 멎어서 옆집 빵 굽는 종에 맞춰 첫차를 보냈죠.",
+      "배차표에는 차가 돌아올 시각과 다음 출발 시각을 나란히 씁니다."
+    ],
+    "en": [
+      "I dispatch the buses at the depot.",
+      "When I say eight twelve I find it quite distinct from eight thirteen.",
+      "My first shift began with a dead clock, so I sent the first bus out on the baker's bell.",
+      "Put the return time beside the next departure on the duty sheet."
+    ]
+  },
+  "wb_pedestrian_112": {
+    "age": 66,
+    "focus": "people",
+    "ko": [
+      "등나무 줄기로 의자 자리를 엮습니다.",
+      "전 이야기 한 토막이면 찬송가 두 곡은 거뜬히 넘겨요.",
+      "성가대 지휘자 의자가 꺼진 날 처음으로 품삯을 받았죠.",
+      "낡은 의자를 풀기 전에 모서리 무늬를 종이에 그려 두세요."
+    ],
+    "en": [
+      "I weave cane seats for chairs.",
+      "I can make a short tale last a good two hymns.",
+      "I earned my first fee the day the choirmaster went through his chair.",
+      "Sketch the pattern at the corners before you strip an old seat."
+    ]
+  },
+  "wb_pedestrian_113": {
+    "age": 22,
+    "focus": "danger",
+    "ko": [
+      "자전거로 갓 구운 빵을 배달해요!",
+      "보슬비만 오면 괜히 한 바퀴 더 돌고 싶어요.",
+      "첫 배달 날엔 빵집 개가 다섯 집이나 따라와 줬어요!",
+      "납작해지기 쉬운 빵은 짐가방 맨 위에 얹어요."
+    ],
+    "en": [
+      "I cycle round with the bakery's fresh bread!",
+      "A bit of drizzle and I fancy another lap!",
+      "The bakery dog came with me for five whole stops on my first round!",
+      "Keep the soft rolls right at the top of the pannier."
+    ]
+  },
+  "wb_pedestrian_114": {
+    "age": 30,
+    "focus": "people",
+    "ko": [
+      "약국 심부름으로 자전거 배달을 합니다.",
+      "얼굴보다 대문 빗장 모양이 먼저 떠올라서 좀 민망해요.",
+      "비슷한 지명의 두 길을 헷갈린 뒤로 우편번호를 줄줄 외우게 됐죠.",
+      "같은 번지라도 길 이름 끝이 로드인지 레인인지 다시 봐요."
+    ],
+    "en": [
+      "I deliver for the chemist by bicycle.",
+      "I'm rather ashamed to say I picture the latch before I see the face.",
+      "I learnt the postcodes by heart after muddling two streets with similar names.",
+      "Even when the numbers match, check whether the name ends in Road or Lane."
+    ]
+  },
+  "wb_pedestrian_115": {
+    "age": 68,
+    "focus": "duty",
+    "ko": [
+      "교구의 옛 문서와 장부를 관리합니다.",
+      "대충 몇 년쯤이라는 말은 제 장부에 못 올려요.",
+      "물에 젖은 1904년 장부 두 권을 잃고 문서함을 위층으로 옮겼죠.",
+      "사본에는 원본의 상자 번호와 쪽수까지 적어 두세요."
+    ],
+    "en": [
+      "I'm in charge of the parish archives.",
+      "I won't put a year in the register on the strength of a guess.",
+      "After damp cost us two ledgers from 1904, I moved the chests upstairs.",
+      "Put the original box number and page on every copy."
+    ]
+  },
+  "wb_pedestrian_116": {
+    "age": 57,
+    "focus": "gossip",
+    "ko": [
+      "아침밥도 드리는 작은 민박집을 운영합니다.",
+      "손님이 오시면 아침은 몇 시에, 장화는 어디에, 두 가지부터 묻죠.",
+      "방 하나를 새 보러 온 부부에게 빌려 드린 게 이 집의 시작이었어요.",
+      "아침 식탁엔 첫 버스 시간표를 놓아두면 손님들이 좋아하세요."
+    ],
+    "en": [
+      "I run a little bed and breakfast.",
+      "I like to settle two things straight away, breakfast time and where the boots go.",
+      "I started by letting one room to a couple who'd come to watch birds.",
+      "Guests appreciate a copy of the first bus times on the breakfast table."
+    ]
+  },
+  "wb_pedestrian_117": {
+    "age": 36,
+    "focus": "people",
+    "ko": [
+      "찻집에서 빵과 과자를 구워요.",
+      "이름은 가물가물해도 어느 빵을 좋아하셨는진 기억해요.",
+      "결혼식 잔치에 구운 자두 타르트 덕에 찻집에 취직했어요.",
+      "타르트 속에 넣을 자두는 한 바구니에서도 몇 알씩 맛봐요."
+    ],
+    "en": [
+      "I bake the bread and cakes at the tea shop.",
+      "Your name might escape me but I'll remember which loaf you like.",
+      "A tray of damson tarts I baked for a wedding got me my job at the tea shop.",
+      "Try a few damsons from each basket before you sweeten the tart filling."
+    ]
+  },
+  "wb_pedestrian_118": {
+    "age": 34,
+    "focus": "duty",
+    "ko": [
+      "자전거를 고쳐 먹고살아요.",
+      "딸깍, 딸깍, 그런 소리는 원인을 찾아야 속이 편하죠.",
+      "학교 다닐 때 친구들 자전거를 고쳐 중고 경주차를 한 대 샀어요.",
+      "잡음이 날 땐 페달 한 바퀴마다 나는지 바퀴가 돌 때마다 나는지 들어 봐요."
+    ],
+    "en": [
+      "I mend bicycles for a living.",
+      "A tick, tick, tick will bother me till I know what's making it.",
+      "I paid for a second-hand racing bike by mending my schoolmates' bikes.",
+      "Listen for whether the tick comes once a turn of the pedals or once a turn of the wheel."
+    ]
+  },
+  "wb_pedestrian_119": {
+    "age": 41,
+    "focus": "conflict",
+    "ko": [
+      "마을의 공공 보행로를 살펴요.",
+      "누가 길을 막으면 끝까지 따져 묻는 편이에요.",
+      "동쪽 목장 지름길을 되찾으려고 이웃 열넷과 옛 지도를 뒤졌죠.",
+      "막힌 길을 알릴 땐 어느 쪽에서 다가갔는지도 적어 주세요."
+    ],
+    "en": [
+      "I patrol the public footpaths.",
+      "If somebody blocks a path I keep asking questions until I get an answer.",
+      "Fourteen neighbours and I dug out old maps to reclaim the short cut by the east pasture.",
+      "When reporting a blocked path, say which direction you approached from."
+    ]
+  },
+  "wb_pedestrian_120": {
+    "age": 28,
+    "focus": "duty",
+    "ko": [
+      "소포 취급소에서 행선지별로 짐을 나눠요.",
+      "표가 뒤죽박죽이면 저도 모르게 말이 빨라져요.",
+      "성탄절 임시직 때 글씨가 번진 상자 열두 개의 주인을 전부 찾았죠.",
+      "헌 상자를 다시 쓸 땐 전에 붙인 주소표부터 떼세요."
+    ],
+    "en": [
+      "I sort the parcels at the office.",
+      "My words tumble out faster when the labels are in a muddle.",
+      "As a Christmas temp I traced the owners of twelve boxes with smudged labels.",
+      "Take the old address label off before you reuse a box."
+    ]
+  },
+  "wb_pedestrian_121": {
+    "age": 45,
+    "focus": "conflict",
+    "ko": [
+      "간판에 손으로 글씨를 그려요.",
+      "글씨 사이가 좁으면 보는 제가 다 답답하거든요.",
+      "처음 그린 여관 간판은 끝 글자 하나 때문에 판자를 덧댔죠.",
+      "간판 초안은 길 건너편에서 읽어 봐야 글자 간격이 보여요."
+    ],
+    "en": [
+      "I paint signs by hand.",
+      "I do feel rather hemmed in when the letters crowd one another.",
+      "My first inn sign needed an extra bit of board for the last letter.",
+      "Read the layout from across the street to judge the spacing."
+    ]
+  },
+  "wb_pedestrian_122": {
+    "age": 52,
+    "focus": "gossip",
+    "ko": [
+      "시장에서 치즈를 파는 그레이엄입니다.",
+      "맛 얘기를 시작하면 손님 버스 시간도 깜빡한다니까요.",
+      "아버지 가게에서 시식용 치즈를 돌리다가 제 첫 주문을 받았죠.",
+      "둥근 치즈는 중심을 향해 잘라야 겉과 속을 고루 맛볼 수 있어요."
+    ],
+    "en": [
+      "I'm Graham, the cheesemonger at the market.",
+      "Get me on to flavour and I quite forget when your bus is due.",
+      "My first order came while I was handing out samples in Dad's shop.",
+      "Cut towards the centre of a round cheese so everyone gets a taste of rind and heart."
+    ]
+  },
+  "wb_pedestrian_123": {
+    "age": 43,
+    "focus": "conflict",
+    "ko": [
+      "부두에서 조개를 크기별로 골라내요!",
+      "제가 웃어도 뚜껑을 톡 치면 흥정은 끝난 거예요!",
+      "언니와 새조개 고르기 시합을 하다 둘 다 일자리를 얻었죠.",
+      "빈 상자 무게부터 빼야 조개 값이 제대로 나오죠."
+    ],
+    "en": [
+      "I grade shellfish down at the quay!",
+      "I'll laugh with you but one tap on the lid means the haggling's over!",
+      "My sister and I raced to sort cockles and both got taken on.",
+      "Allow for the empty crate when you're pricing shellfish by weight."
+    ]
+  },
+  "wb_pedestrian_124": {
+    "age": 59,
+    "focus": "duty",
+    "ko": [
+      "교회 종탑을 맡아 관리합니다.",
+      "목소리는 낮아도 계단 수가 틀리면 꼭 처음부터 다시 세요.",
+      "열여섯에 종탑 열쇠를 맡은 날 밤새 주머니에 손을 넣고 잤죠.",
+      "종 칠 사람 명단엔 대타를 맡을 분의 연락처도 적어 두세요."
+    ],
+    "en": [
+      "I look after the church bell tower.",
+      "I count the steps quietly and I always start again if I lose count.",
+      "I slept with my hand in my pocket the night they gave me the tower key at sixteen.",
+      "Keep a stand-in's telephone number with the ringing rota."
+    ]
+  },
+  "wb_pedestrian_125": {
+    "age": 46,
+    "focus": "duty",
+    "ko": [
+      "책을 묶고 낡은 표지를 고칩니다.",
+      "생각이 복잡할수록 손에 든 종이를 반듯이 접어요.",
+      "집안 요리책을 다시 묶다가 할머니의 결혼 서약문을 발견했어요.",
+      "책을 풀기 전에 삽화와 빈 장의 자리까지 표시해 둡니다."
+    ],
+    "en": [
+      "I bind books and repair old covers.",
+      "The harder I have to think, the neater the folds in my scrap paper.",
+      "I found Gran's wedding vows while rebinding the family recipe book.",
+      "Mark the position of illustrations and blank leaves before taking a book apart."
+    ]
+  },
+  "wb_pedestrian_126": {
+    "age": 54,
+    "focus": "danger",
+    "ko": [
+      "집집마다 피아노를 조율하러 다닙니다.",
+      "큰 소리와 겨루느니 조용해질 때까지 기다리는 쪽입니다.",
+      "기차역 옆 음악실에 다니면서 열차 사이의 고요를 배웠어요.",
+      "조율을 예약하실 땐 집 앞길이 가장 한산한 시간을 골라 주세요."
+    ],
+    "en": [
+      "I tune pianos in people's homes.",
+      "I prefer to wait for quiet rather than raise my voice.",
+      "I learnt to appreciate the gaps between trains in a music room by the station.",
+      "Book the tuner for the quietest hour on your road."
+    ]
+  },
+  "wb_pedestrian_127": {
+    "age": 32,
+    "focus": "people",
+    "ko": [
+      "안경점에서 손님 얼굴에 맞게 안경테를 조정해요.",
+      "고르기 어려우시면 두 개씩 꺼내서 천천히 보여 드려요.",
+      "손이 떨리던 제 첫 실습 날 할아버지가 세 번이나 손님이 돼 주셨어요.",
+      "테를 고르실 땐 웃어 보면서 볼에 닿는지도 살펴보세요."
+    ],
+    "en": [
+      "I fit spectacle frames at the optician's.",
+      "If there's too much choice I'll show you two at a time, at your own pace.",
+      "My hands shook on my first day of training, so Grandpa came in as a customer three times.",
+      "Give us a smile when you try a frame on to see if it catches your cheeks."
+    ]
+  },
+  "wb_pedestrian_128": {
+    "age": 48,
+    "focus": "conflict",
+    "ko": [
+      "부두에 들어오는 배에 칠을 합니다.",
+      "덜 마른 밑칠 위에 한 겹 더 해 달라면 한참을 버텨요.",
+      "처음 맡은 배에 새 이름을 쓰자마자 선주가 옛 이름으로 돌려 달라더군요.",
+      "뱃전에 줄을 그을 땐 물러서서 양 끝의 높이부터 보세요."
+    ],
+    "en": [
+      "I paint boats that come in at the quay.",
+      "I can hold out a good long while against anyone wanting me to paint over damp primer.",
+      "My first ferry owner wanted the old name back the very day I'd painted on the new one.",
+      "Stand well back from a hull to check the two ends of a painted stripe."
+    ]
+  },
+  "wb_pedestrian_129": {
+    "age": 29,
+    "focus": "people",
+    "ko": [
+      "제철 꽃을 시장에서 팔아요.",
+      "꽃봉오리만 안 꼬집으시면 한참 수다를 떨어도 좋아요.",
+      "처음 판 꽃다발은 제 졸업식 날 이웃집 정원에서 꺾은 수선화였어요.",
+      "꽃병 물에 잠길 잎은 꽃다발을 묶기 전에 떼세요."
+    ],
+    "en": [
+      "I sell flowers in season at the market.",
+      "I'll chat for hours as long as you keep those fingers off my buds.",
+      "I sold my first bunch of daffodils from next door's garden the day I left school.",
+      "Strip off any leaves that will sit under water before you tie the bunch."
+    ]
+  },
+  "wb_pedestrian_130": {
+    "age": 35,
+    "focus": "gossip",
+    "ko": [
+      "시립 박물관에서 관람객을 맞아요.",
+      "낡은 도구의 손때를 보면 누가 썼는지 자꾸 상상하게 돼요.",
+      "어릴 때 박물관에 기증한 할아버지의 줄자가 지금도 제 자리 옆에 있어요.",
+      "대여한 도구는 돌려줄 때 대조할 수 있게 양면을 찍어 둬요."
+    ],
+    "en": [
+      "I welcome visitors at the town museum.",
+      "A worn tool sets me wondering about all the hands that held it.",
+      "The tape measure I gave the museum as a child was Grandad's and still sits by my desk.",
+      "Photograph both sides of a tool on loan so you can compare them when it goes back."
+    ]
+  },
+  "wb_pedestrian_131": {
+    "age": 38,
+    "focus": "gossip",
+    "ko": [
+      "셀프 빨래방을 지킵니다.",
+      "혼자 남은 양말도 짝을 찾을 때까지 챙겨 놓는 성미죠.",
+      "어느 겨울엔 짝 잃은 장갑만으로 가게 유리창을 가득 채웠어요.",
+      "세탁기에서 빨래를 꺼낼 땐 통을 한 바퀴 돌려서 한번 더 보세요."
+    ],
+    "en": [
+      "I mind the launderette.",
+      "I'll hang on to a lone sock till I find its mate.",
+      "One winter I filled the whole shop window with odd gloves.",
+      "Give the drum a turn when you empty the washer in case there's anything left."
+    ]
+  },
+  "wb_pedestrian_132": {
+    "age": 40,
+    "focus": "duty",
+    "ko": [
+      "오래된 집에 석회 미장을 합니다.",
+      "제가 손댄 벽은 작은 흠도 제가 먼저 말해요.",
+      "수습 때 고친 부엌 벽엔 동생의 키를 재던 눈금을 그대로 살려 뒀죠.",
+      "벽 색을 맞출 땐 작은 견본을 바르고 다 마른 다음 비교하세요."
+    ],
+    "en": [
+      "I plaster old houses with lime.",
+      "I'll be the first to point out a flaw in my own work.",
+      "As an apprentice I saved the pencil marks of my brother's height on our kitchen wall.",
+      "For a colour match, try a small patch and compare it once it's quite dry."
+    ]
+  },
+  "wb_pedestrian_133": {
+    "age": 63,
+    "focus": "duty",
+    "ko": [
+      "도로변에 남은 옛 이정표를 보존하는 일을 합니다.",
+      "저는 대답이 짧더라도 끝까지 맺어야 직성이 풀립니다.",
+      "학교에서 집으로 걸어오며 이끼 낀 숫자들을 베껴 쓴 게 제 첫 조사였습니다.",
+      "이정표를 촬영할 때는 어느 길을 향한 면인지도 기록해 두십시오."
+    ],
+    "en": [
+      "I conserve the old milestones along our roads.",
+      "I do like to finish a sentence, however short the answer may be.",
+      "My first survey was a copy of mossy figures made on my walks home from school.",
+      "When you photograph a milestone, record which way each face looks."
+    ]
+  },
+  "wb_pedestrian_134": {
+    "age": 56,
+    "focus": "duty",
+    "ko": [
+      "털실과 모직을 파는 미리엄이에요.",
+      "색과 번호는 안 잊어요, 보랏빛 회색 412번처럼요.",
+      "조카 담요 한 귀퉁이만 색이 달라서 그 뒤론 털실 띠지를 다 모아요.",
+      "숄 하나에 들 실은 염색 번호가 같은 걸로 한꺼번에 사세요."
+    ],
+    "en": [
+      "I'm Miriam and I sell wool and cloth.",
+      "I remember colours with numbers, heather four twelve for instance.",
+      "One corner of my first niece's blanket came out a different shade, so I keep every band.",
+      "Buy enough wool for the whole shawl from the same dye lot."
+    ]
+  },
+  "wb_pedestrian_135": {
+    "age": 50,
+    "focus": "conflict",
+    "ko": [
+      "부두 장부를 맡고 있습니다.",
+      "합계는 두 번 내고 남의 실수는 조용히 알려 드리죠.",
+      "어느 목요일엔 소수점 하나 때문에 부두를 세 번 오갔습니다.",
+      "화물을 나눠 내리면 인수증마다 같은 선적 번호를 적어 두세요."
+    ],
+    "en": [
+      "I keep the books at the wharf.",
+      "I add things up twice and mention other people's errors quietly.",
+      "One decimal point sent me back and forth along the quay three times one Thursday.",
+      "Put the same consignment number on each docket when a load comes off in parts."
+    ]
+  },
+  "wb_pedestrian_136": {
+    "age": 61,
+    "focus": "danger",
+    "ko": [
+      "부두에서 그물을 깁니다.",
+      "코를 셀 땐 말수가 더 줄어요.",
+      "어머니가 건네준 첫 그물엔 구멍이 딱 하나였죠.",
+      "찢어진 자리는 옆의 성한 코에 크기를 맞춰요."
+    ],
+    "en": [
+      "I mend nets on the quay.",
+      "I say very little when I'm counting meshes.",
+      "The first net Mum handed me had just the one hole.",
+      "Match the size of the new mesh to a sound one beside the tear."
+    ]
+  },
+  "wb_pedestrian_137": {
+    "age": 47,
+    "focus": "gossip",
+    "ko": [
+      "사과주집을 관리합니다.",
+      "술집에선 한쪽 말만 들어도 양쪽의 단점을 다 알게 돼요.",
+      "처음 맡은 토요일 밤에 동네 합창단 둘이 서로 다른 곡으로 맞붙었죠.",
+      "빈 통을 돌려보낼 땐 통마다 주인 이름이 보이게 놓습니다."
+    ],
+    "en": [
+      "I look after the cider house.",
+      "In my trade one side of a story usually reveals the faults of both parties.",
+      "On my first Saturday night two local choirs had a contest in entirely different tunes.",
+      "When returning empty barrels, turn each owner's mark towards the door."
+    ]
+  },
+  "wb_pedestrian_138": {
+    "age": 42,
+    "focus": "people",
+    "ko": [
+      "의자와 소파에 씌울 천을 꿰매요.",
+      "남의 소맷단에 실밥이 보이면 제 손이 먼저 나가요.",
+      "첫 안락의자 안감에 제 이름을 수놓은 걸 이사 갈 때 딸이 찾았어요.",
+      "줄무늬 천은 좌판 가운데부터 맞춰야 양쪽 팔걸이가 고르게 보여요."
+    ],
+    "en": [
+      "I sew covers for chairs and settees.",
+      "I have a way of picking threads off other people's cuffs before I've asked.",
+      "My daughter found my name stitched into my first armchair's lining when we moved house.",
+      "Centre a stripe on the seat so the pattern looks balanced between the arms."
+    ]
+  },
+  "wb_pedestrian_139": {
+    "age": 20,
+    "focus": "gossip",
+    "ko": [
+      "자전거로 아침 신문을 돌려요.",
+      "전 달리면서 농담을 해요, 반응이 나빠도 금방 멀어지거든요.",
+      "첫 주급을 몽땅 방수 가방에 썼더니 한 달 내내 해가 쨍했죠.",
+      "일요일 신문은 별지를 먼저 끼워 놔야 대문 앞에서 안 흘려요."
+    ],
+    "en": [
+      "I do the morning paper round by bike.",
+      "I tell jokes on the move so I'm well away if they go down badly.",
+      "I spent my first week's pay on a waterproof bag and the sun shone for a month.",
+      "Tuck the supplements inside the Sunday papers before you go or they fall out at the door."
+    ]
+  },
+  "wb_pedestrian_140": {
+    "age": 37,
+    "focus": "conflict",
+    "ko": [
+      "황동 장식과 명판에 광을 냅니다.",
+      "재촉을 받으면 대답도 그만큼 짧아지죠.",
+      "첫 일감이던 호텔 문손잡이는 닦자마자 신혼부부 열 쌍이 잡았어요.",
+      "명판은 정면보다 옆에서 빛을 비춰야 남은 지문이 잘 보입니다."
+    ],
+    "en": [
+      "I polish brass fittings and plaques.",
+      "The more you hurry me, the shorter my answers get.",
+      "Ten honeymoon couples tried my first hotel door handle the instant I'd polished it.",
+      "Light a plaque from one side to see any fingerprints you missed."
+    ]
+  },
+  "wb_pedestrian_141": {
+    "age": 44,
+    "focus": "people",
+    "ko": [
+      "찻잎을 골라 섞는 일을 해요.",
+      "향을 설명하는 대신 차통 뚜껑을 열어 드리죠.",
+      "처음 만든 배합은 어머니가 일요일마다 끓이던 차를 닮았어요.",
+      "찻잎을 비교할 때는 같은 물에 같은 시간 동안 우려 보세요."
+    ],
+    "en": [
+      "I select and blend tea leaves.",
+      "I'd sooner lift the lid of the caddy and let you smell for yourself.",
+      "My first blend tasted like the pot Mother made on Sundays.",
+      "Compare the teas using the same water and the same brewing time."
+    ]
+  },
+  "wb_pedestrian_142": {
+    "age": 53,
+    "focus": "duty",
+    "ko": [
+      "수도 계량기를 검침하러 다녀요.",
+      "자갈 밟는 소리에도 괜히 죄송해서 걸음이 작아져요.",
+      "첫 검침 수첩이 비에 흠뻑 젖은 뒤로 연필을 쓰게 됐어요.",
+      "검침값 앞에 계량기 번호를 적어 두면 옆집 것과 혼동할 일이 없어요."
+    ],
+    "en": [
+      "I read the water meters.",
+      "I find myself tiptoeing on gravel for fear of making a nuisance of myself.",
+      "I've used a pencil since my first reading book got soaked in a downpour.",
+      "Note the meter number before the reading so you don't mix it up with next door's."
+    ]
+  },
+  "wb_pedestrian_143": {
+    "age": 33,
+    "focus": "people",
+    "ko": [
+      "동물병원에서 접수와 예약을 맡고 있어요.",
+      "떨리는 목소리가 들리면 일단 끝까지 들어 드려요.",
+      "잃어버린 고양이를 찾는 전단을 붙이러 갔다가 병원 구인 공고를 봤어요.",
+      "잃어버린 개를 찾는 전단엔 어디서 마지막으로 봤는지 꼭 적으세요."
+    ],
+    "en": [
+      "I look after reception and appointments at the vet's.",
+      "When I hear a tremble in someone's voice I let them finish.",
+      "I saw the advert for my job when I went in to put up a notice about my missing cat.",
+      "On a lost dog poster always say where the dog was last seen."
+    ]
+  },
+  "wb_pedestrian_144": {
+    "age": 39,
+    "focus": "danger",
+    "ko": [
+      "마을 굴뚝을 청소하러 다닙니다!",
+      "제 딴엔 속삭인다는 게 담 너머까지 들린대요!",
+      "견습 첫날에 흰 고양이가 제 가방에서 나오는 바람에 혼쭐이 났죠.",
+      "방문 날짜를 잡을 땐 방마다 벽난로가 몇 개인지도 알려 주세요."
+    ],
+    "en": [
+      "I'm the village chimney sweep!",
+      "They tell me my best whisper carries over the garden wall!",
+      "A white cat climbed out of my bag on my first day and I got quite a telling-off.",
+      "When you book a visit, tell us how many fireplaces there are in each room."
+    ]
+  },
+  "wb_pedestrian_145": {
+    "age": 35,
+    "focus": "duty",
+    "ko": [
+      "문구점에서 펜과 종이를 팔아요.",
+      "저는 장부가 맞아야 잠이 오고, 잉크가 마르면 퇴근해요.",
+      "아홉 살 때 팔리지 않던 달력 뒷면에 제 첫 가게 장부를 그렸어요.",
+      "만년필을 고를 땐 평소 쓰는 종이에 앞뒤로 한 줄씩 써 보세요."
+    ],
+    "en": [
+      "I sell pens and paper at the stationer's.",
+      "I sleep when the books balance and go home when the ink dries.",
+      "At nine I ruled my first shop ledger on the back of an unsold calendar.",
+      "Try a fountain pen on both sides of the paper you usually write on."
+    ]
+  },
+  "wb_pedestrian_146": {
+    "age": 64,
+    "focus": "people",
+    "ko": [
+      "흠, 구두를 수선하오.",
+      "말은 무뚝뚝해도 맡긴 신발의 뒤축이 어땠는지까지 기억하오.",
+      "딸이 첫 출근 날 신었던 구두에 세 번이나 새 밑창을 댔소.",
+      "젖은 가죽 구두엔 마른 신문지를 넣어 그늘에서 말리시오."
+    ],
+    "en": [
+      "Hmph, I mend shoes.",
+      "I may be gruff but I remember the wear on every heel you bring me.",
+      "I've resoled the shoes my daughter wore to her first job three times now.",
+      "Stuff wet leather shoes with dry newspaper and leave them to dry in the shade."
+    ]
+  },
+  "wb_pedestrian_147": {
+    "age": 50,
+    "focus": "danger",
+    "ko": [
+      "장터에서 제가 거둔 꿀을 팔아요.",
+      "손님이 뜸할 땐 저 구름이 어느 쪽으로 가나 보고 있어요.",
+      "첫 장날 바람에 값표를 몽땅 잃어버려서 지금도 돌멩이를 챙겨요.",
+      "서로 다른 꿀을 맛볼 땐 향이 옅은 것부터 시작해 보세요."
+    ],
+    "en": [
+      "I sell my own honey at the market.",
+      "When trade is quiet I watch which way the clouds are travelling.",
+      "A gust took all my price cards on my first market day and I still carry pebbles.",
+      "When you're tasting several honeys, begin with the mildest."
+    ]
+  },
+  "wb_pedestrian_148": {
+    "age": 55,
+    "focus": "people",
+    "ko": [
+      "이동도서관 차를 운전하는 빅터입니다.",
+      "제가 손님 성함보다 좋아하시는 작가를 먼저 떠올리곤 합니다.",
+      "첫 운행 날 손님이 한 분뿐이셨는데 책을 열한 권이나 빌려 가셨죠.",
+      "예약하신 책엔 성함 옆에 들르실 정류장도 적어 둡니다."
+    ],
+    "en": [
+      "I'm Victor and I drive the mobile library.",
+      "I often recall a reader's favourite author before I can place their name.",
+      "I had just one visitor on my first run and she borrowed eleven books.",
+      "On a reserved book I put the reader's stop beside their name."
+    ]
+  },
+  "wb_pedestrian_149": {
+    "age": 45,
+    "focus": "danger",
+    "ko": [
+      "강을 건너는 나룻배를 몹니다.",
+      "급할 때일수록 제 말은 짧아집니다.",
+      "안개로 반나절 발이 묶인 날 승객들이 제 배에서 합창 연습을 했죠.",
+      "돌아올 배 시각은 내리실 선착장의 시간표에서 확인하세요."
+    ],
+    "en": [
+      "I take the ferry across the river.",
+      "The less time I have, the fewer words I use.",
+      "Fog held us up for half a day once and the passengers held choir practice on my boat.",
+      "For your return crossing read the timetable on the landing where you get off."
+    ]
+  },
+  "wb_pedestrian_150": {
+    "age": 31,
+    "focus": "conflict",
+    "ko": [
+      "커피콩을 볶아요!",
+      "멀쩡한 걸 버리는 걸 보면 저도 모르게 말이 빨라져요.",
+      "첫 품평회에선 제가 볶은 커피를 두고도 옆집 커피에 표를 줬죠.",
+      "볶은 정도를 비교할 땐 같은 원두를 조금씩 나눠 볶아 보세요."
+    ],
+    "en": [
+      "I roast coffee beans!",
+      "I do talk a bit fast when I see good things going to waste!",
+      "I voted for next door's coffee over my own at my first tasting.",
+      "To compare roast levels, divide one lot of beans into small batches."
+    ]
+  },
+  "wb_pedestrian_151": {
+    "age": 57,
+    "focus": "duty",
+    "ko": [
+      "교회 묘지의 경계와 길을 측량합니다.",
+      "남의 잘못이라고 적기까지는 시간이 좀 걸립니다.",
+      "첫 도면에서 빠진 아이의 묘를 유족과 함께 찾아 표시했어요.",
+      "돌의 기울기를 비교하려면 같은 기준점을 도면에 남겨야 합니다."
+    ],
+    "en": [
+      "I survey the paths and boundaries of the churchyard.",
+      "I take my time before I put a name to a fault.",
+      "A family helped me find and mark a child's grave I'd missed on my first plan.",
+      "Mark a fixed point on your plan if you want to compare the lean of a stone over time."
+    ]
+  },
+  "wb_pedestrian_152": {
+    "age": 41,
+    "focus": "duty",
+    "ko": [
+      "그림에 맞춰 액자를 짭니다.",
+      "죄송하지만 반 밀리미터 차이도 자꾸 눈에 들어옵니다.",
+      "첫 액자에 넣은 건 어머니의 첫 바닷가 수채화였어요.",
+      "액자 색은 그림을 걸 방의 빛에서 견본을 대 보고 고르세요."
+    ],
+    "en": [
+      "I make picture frames to measure.",
+      "I'm afraid even half a millimetre out will catch my eye.",
+      "The first picture I framed was Mother's first watercolour of the coast.",
+      "Choose the frame colour by holding a sample in the light where the picture will hang."
+    ]
+  },
+  "wb_pedestrian_153": {
+    "age": 60,
+    "focus": "people",
+    "ko": [
+      "나무를 깎아 그릇을 만드는 일을 해요.",
+      "제 생각을 말씀드리기 전에 먼저 여쭤보는 버릇이 있나 봐요.",
+      "처음 만든 그릇은 조금 기울어서 아내가 뜨개실 바구니로 썼죠.",
+      "나뭇결을 고르실 땐 그릇을 한 바퀴 천천히 돌려 보시면 어떨까요?"
+    ],
+    "en": [
+      "I turn wooden bowls.",
+      "I seem to have a habit of asking what you think before I give my own opinion.",
+      "My first bowl leaned a little so my wife kept her knitting wool in it.",
+      "Might you turn the bowl all the way round to choose the grain you like?"
+    ]
+  },
+  "wb_pedestrian_154": {
+    "age": 61,
+    "focus": "conflict",
+    "ko": [
+      "시청 건물은 제가 관리합니다.",
+      "제 시계로 다섯 시면 시장님께도 나가실 시간이라고 말씀드리죠.",
+      "처음 문을 잠그던 날 의회가 끝나길 기다리다 마지막 버스를 놓쳤어요.",
+      "회의실을 예약할 땐 의자를 치울 시간까지 잡아 두세요."
+    ],
+    "en": [
+      "I'm the caretaker at the town hall.",
+      "At five by my watch I even tell the mayor it's time to go.",
+      "I missed the last bus waiting for the council to finish on my first lock-up.",
+      "When you book the hall, allow time to put the chairs away."
+    ]
+  }
+}

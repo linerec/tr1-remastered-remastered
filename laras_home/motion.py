@@ -271,7 +271,7 @@ def add(E):
 
 # ---------------------------------------------------------------------------------------------------- tools
 
-def import_take(path, name, legs, start, end, prompt, note):
+def import_take(path, name, legs, start, end, prompt, note, out=None):
     z = np.load(path)
     names = json.load(open(os.path.join(HERE, 'motions', 'soma77.json')))
     assert names.index('Hips') == 0 and z['posed_joints'].shape[1] == len(names)
@@ -289,10 +289,13 @@ def import_take(path, name, legs, start, end, prompt, note):
             'near': {s: [[round(float(v), 4) for v in G[k, ix['Head']].T @ (J[k, ix[s + 'HandMiddle2']] - J[k, ix['Head']])]
                          for k in f] for s in ('Left', 'Right')},
             'turns': {j: [[round(float(v), 4) for v in to_quat(G[k, ix[j]])] for k in f] for j in JOINTS}}
-    out = os.path.join(HERE, 'motions', name + '.json')
+    if out is None:
+        out = os.path.join(HERE, 'motions', name + '.json')
     text = json.dumps(clip, ensure_ascii=False, separators=(',', ':')).replace('],"', '],\n"').replace(',"', ',\n"', 8)
-    open(out, 'w', encoding='utf-8', newline='\n').write(text + '\n')
+    with open(out, 'w', encoding='utf-8', newline='') as stream:
+        stream.write(text + '\n')
     print(name, len(f), 'keys', os.path.getsize(out), 'bytes; stands at', clip['stand'], 'm, feet up to', max(clip['foot']), 'm')
+    return clip
 
 
 def sheet(out):

@@ -97,7 +97,7 @@ A bed loops while its place is audible. Several beds can overlap: wind continues
 | Key | Meaning / default |
 | --- | --- |
 | `file` | WAV filename in the same directory; no paths. |
-| `track` | `game:number`, one of the games' own tracks: `3:73` is `3\TRACKS\73.OGG` in the game folder (game 1..3, number 0..999). |
+| `track` | `game:number`, one of the games' own tracks: `3:73` is `3\TRACKS\73.OGG` in the game folder (game 1..3, number 0..999). For the installed TR1 opening mixes, use `1:CAFE:EN` (also DE, FR, JA or RU), `1:SNOW` or `1:SNOW:JA`. The files stay in TRACKS. |
 | `where` | `outdoors`, `indoors`, `everywhere`, or a space ID. Several words mean any of them. Default `everywhere`. |
 | `volume` | 0..100 percent, default 100. |
 | `fade` | Fade in/out in milliseconds, 0..60000; default 2000. A minimum 10 ms ramp prevents clicks. |
@@ -126,6 +126,19 @@ fallback for an install without that track. A bed on a fallback is noted in `trr
 is `sound::play(id)` and `sound::stop(id)` in `sound.h`. One voice per ID is kept; retriggering fades the
 previous voice out and restarts it. `stop` fades out over 100 ms.
 
+Use `follow = hill02` in a second `[sound]` to start and stop it with
+`hill02`. Set `bus = music` on this second sound for an independently
+adjustable score. Both start commands reach the mixer in the same update.
+Each clip runs to its own end. A stop on the lead fades both, including when
+the player advances a dubbed line early. Subtitle timing follows the lead.
+A follower takes one file and cannot be started separately. Its target must
+be a regular one-shot at the same level, using the exact ID.
+
+A dialogue WAV on the effects bus may have a matching `filename.wav.lip`
+next to it. Generate one per variant after the final audio edit. The
+[dialogue guide](QUESTS.md#mouth-animation) covers English phoneme
+alignment, silent introductions and per-model mouth settings.
+
 Optional `at = x z y` places the source in the world (X/Z blocks, Y world units). Its distance and pan follow
 the camera throughout playback. Distance gently removes high frequencies. Positioned one-shots are treated
 as exterior sources when the listener is indoors: 35% gain and a low-pass filter. This also affects a
@@ -144,7 +157,7 @@ compressed file in memory and decodes only its first 4096 frames; the rest is de
 (stb_vorbis, `src/stb_vorbis.c`, public domain or MIT), a few milliseconds of one core per second of sound.
 Any file whose first bytes are `OggS` is read as Ogg Vorbis, so `file = x.ogg` works too.
 
-Limits are 1 MiB per script, 64 sound sections across the scripts, 64 MiB per file and decoded clip,
+Limits are 1 MiB per script, 256 sound sections across the scripts, 64 MiB per file and decoded clip,
 and 256 MiB per level bank (decoded samples plus compressed tracks). Several levels may be declared, but only the current level's
 WAVs are decoded. Avoid huge banks if you need reloads to finish within two seconds.
 

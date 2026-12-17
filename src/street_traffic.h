@@ -23,6 +23,14 @@ inline Spec spec(int model){
 }
 inline bool fleet(int item){return item>=firstCar&&item<=lastCar;}
 inline bool trafficModel(int oid){return oid>=137&&oid<=139;}
+// Leave room for the skeleton and camera motion below the 128-block
+// wrap of the fixed-point transform. Subtract in double even on long streets.
+inline bool inDrawRange(const int* eye,int x,int y,int z) {
+    if (!eye) return true;
+    const double dx=double(x)-eye[0],dy=double(y)-eye[1],dz=double(z)-eye[2];
+    constexpr double limit=120.*1024.;
+    return dx*dx+dy*dy+dz*dz < limit*limit;
+}
 struct Pose {float x,y,z,yaw;};
 struct Local {float u,v;};
 inline Local relative(Pose p,float x,float z){
@@ -41,6 +49,23 @@ inline bool reachable(Pose p,int oid,float x,float y,float z,int* side=nullptr){
     if(std::fabs(y-p.y)>=200 || (oid==140&&q.u<0))return false;
     return std::fabs(q.u)>b.width-122 && std::fabs(q.u)<b.door+(oid==140?310:480) &&
            std::fabs(q.v-b.seat)<(oid==138?640.f:535.f);
+}
+// A driver slows to a halt beside a stationary pedestrian. Crossings in
+// front of the bumper remain collision tests. A missed offer expires.
+inline int yieldSpeed(Pose car,int model,Pose p,int speed,int& timer,bool available){
+    if (timer<0) { ++timer; return speed; }
+    const auto box=spec(model);
+    auto local=relative(car,p.x,p.z);
+    const float lane=std::fabs(local.u);
+    const float ahead=local.v-box.seat;
+    if (!available || lane<box.width+85 || lane>box.door+430 ||
+        std::fabs(car.y-p.y)>160 || ahead>900 || ahead<-320) {
+        timer=0;
+        return speed;
+    }
+    if (ahead>54) return int(std::ceil(std::fmin(float(speed),std::sqrt(10.f*(ahead-50)))));
+    if (++timer>96) {timer=-48;return speed;}
+    return 0;
 }
 struct Contact {float vx,vz,speed,side;};
 inline bool swept(Pose a,Pose b,int model,float x,float y,float z,Contact& hit){
@@ -70,6 +95,71 @@ inline int damage(float speed,int model){
     const float mass=model==182?.68f:model==138?1.28f:1.f;
     return int(std::fmin(100.f,std::round((4.f+.19f*speed+.0037f*speed*speed)*mass)));
 }
+// Resolve only closing contacts. A passing wing mirror and a parked car are harmless.
+// Long vehicles are represented by their actual bumper positions, even in reverse.
+inline int injury(float closing,int model,bool cabin) {
+    if (closing < 27.f) return 0;
+    const float mass = model == 138 ? 1.25f : 1.f;
+    const float v = closing - 24.f;
+    return int(std::round(std::fmin(470.f, (12.f + .78f*v + .010f*v*v)*mass*(cabin ? .46f : 1.f))));
+}
+struct Ride {
+    Pose pose;
+    float speed;
+    int model;
+};
+// The motion solver sweeps round probes just inside the body. Keep stopped
+// traffic outside those probes so a side impact cannot pin the driver.
+constexpr float probeRadius=70, sillInset=10, endInset=20;
+inline Spec rideBounds(int model) {
+    Spec b=spec(model);
+    const bool bike=model==182;
+    b.width=(bike?135.f:b.width-sillInset)+probeRadius;
+    b.front=(bike?480.f:b.front-endInset)+probeRadius;
+    b.rear=(bike?480.f:b.rear-endInset)+probeRadius;
+    return b;
+}
+inline bool overlap(Pose a,Spec body,Pose b,Spec other) {
+    if (std::fabs(a.y-b.y)>420 || std::fabs(a.x-b.x)>3400 || std::fabs(a.z-b.z)>3400) return false;
+    auto axes=[](Pose p,Spec box,Pose q,Spec obj) {
+        const float cs=std::cos(q.yaw-p.yaw), sn=std::sin(q.yaw-p.yaw);
+        Local c=relative(p,q.x,q.z);
+        const float length=.5f*(obj.front+obj.rear), offset=.5f*(obj.front-obj.rear);
+        const float w=std::fabs(cs)*obj.width+std::fabs(sn)*length;
+        const float d=std::fabs(sn)*obj.width+std::fabs(cs)*length;
+        return std::fabs(c.u+sn*offset)<=box.width+w &&
+               c.v+cs*offset<=box.front+d && c.v+cs*offset>=-box.rear-d;
+    };
+    return axes(a,body,b,other) && axes(b,other,a,body);
+}
+inline bool bumper(Pose a,Pose b,int model,Pose person,Contact& hit) {
+    if (!swept(a,b,model,person.x,person.y,person.z,hit)) return false;
+    const Spec box=spec(model);
+    const auto before=relative(a,person.x,person.z), after=relative(b,person.x,person.z);
+    const float distance=gap(box,before);
+    if (distance < 1 || gap(box,after)>145) return false;
+    const float du=before.u-std::fmin(box.width,std::fmax(-box.width,before.u));
+    const float dv=before.v-std::fmin(box.front,std::fmax(-box.rear,before.v));
+    const float normal=(du*(before.u-after.u)+dv*(before.v-after.v))/distance;
+    hit.speed=std::fmin(hit.speed,normal);
+    return hit.speed>=27;
+}
+struct Impact {
+    int grace=0, shift=0;
+    float dx=0,dz=0;
+    bool begin(int loss) {
+        if (!loss || grace) return false;
+        grace=32;
+        return true;
+    }
+    void impulse(Contact hit) {
+        shift=13;
+        // Split the impulse between forward travel and clearing the nearer wing.
+        const float v=std::fmin(hit.speed,134.f);
+        dx=v*(.52f*hit.vx+.76f*hit.side*hit.vz);
+        dz=v*(.52f*hit.vz-.76f*hit.side*hit.vx);
+    }
+};
 struct Bone {int16_t parent,x,y,z;};
 struct Rig {
     uint16_t n;
@@ -77,26 +167,43 @@ struct Rig {
     Bone bones[27];
 };
 struct Slot {uint16_t oid,anim;};
+constexpr int handoverTicks=38;
+constexpr int firstDriver=241, driverCount=8, capacity=firstDriver+driverCount;
+inline bool driver(int item) { return item>=firstDriver && item<capacity; }
+struct Driver {
+    int idle, car;             // zero until assigned to a nearby vehicle
+    bool outside;
+};
 struct State {
-    bool ready;
-    int active,model,offer,blocked;
+    uint32_t cabinBytes;
+    Driver drivers[driverCount];
+    bool occupied;
+    int passenger, transfer, doorSide;
+    float door, driverDoor;
+    int yield[240];
+    bool ready, sparring;
+    int active,model,offer,blocked,partner;
     float drag;
+    Impact impact;
+    Ride rider;
+    bool pedestrian[capacity];
+    bool touching[240];
     bool parked[240];
     int wait[240];
-    Slot slots[240];
+    Slot slots[capacity];
     Rig rigs[190];
 };
 inline State& state(){static State s{};return s;}
 inline void reset(){
     auto& s=state();
     std::memset(&s,0,sizeof(s));
-    s.active=-1;
+    s.active=s.partner=-1;
 }
 inline bool owned(int i){
     auto& s=state();
     return s.ready&&fleet(i)&&(s.active==i||s.parked[i]);
 }
-inline bool person(int i){return state().ready&&i>=0&&i<240&&state().slots[i].anim!=0;}
+inline bool person(int i){return state().ready&&i>=0&&i<capacity&&state().slots[i].anim!=0;}
 // GYM.DRV contains fixed-size skeleton mappings and one private animation number per NPC.
 inline bool read(FILE* f,long pdpBytes){
     reset();
@@ -120,8 +227,37 @@ inline bool read(FILE* f,long pdpBytes){
            item>=239||s.slots[item].anim||anim!=1228+i)return false;
         s.slots[item]={oid,anim};
     }
+    // Older traffic builds end here. An optional trailer declares the eleven private Home clips.
+    uint16_t first=0,clips=0;
+    s.sparring=get(magic,4)&&!std::memcmp(magic,"SPR1",4)&&get(&first,2)&&get(&clips,2)&&
+               first==1396&&clips==11;
+    // CAB2 follows SPR1 only in the build with opening doors. The old format still works.
+    if (s.sparring && get(magic,4)) {
+        if (std::memcmp(magic,"CAB2",4) || !get(&s.cabinBytes,4) || !s.cabinBytes) return false;
+        for (int k=0;k<driverCount;++k) {
+            uint16_t row[4];
+            if (!get(row,sizeof(row)) || row[0]!=firstDriver+k || (row[1]!=7 && row[1]!=148) ||
+                row[2]!=1410+k || row[3]>=1210 || s.rigs[row[1]].n!=15) return false;
+            s.slots[row[0]]={row[1],row[2]};
+            s.drivers[k].idle=row[3];
+        }
+    }
     return true;
 }
+inline int occupant(int car) {
+    if (!fleet(car)) return -1;
+    for (int k=0;k<driverCount;++k)
+        if (state().drivers[k].car==car && !state().drivers[k].outside) return firstDriver+k;
+    return -1;
+}
+inline void doorsShut() {
+    auto& s=state();
+    s.occupied=false;
+    s.door=s.driverDoor=0;
+    s.passenger=s.transfer=s.doorSide=0;
+    s.rider={};
+}
 } // street
+void street_crash(uint8_t* lara,float speed,bool cabin,int model);
 void street_contact(int item,int model,street::Pose before,street::Pose after,bool player);
 }

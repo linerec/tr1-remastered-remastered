@@ -386,6 +386,8 @@ int main() {
 
     printf("1. Aiming in the open\n");
     View v = frame();
+    const int* eye=camera_render_eye();
+    check(eye && eye[0]==g_out[0] && eye[1]==g_out[1] && eye[2]==g_out[2], "render origin follows LookAt");
     printf("    camera %.0f right, %.0f back, %.0f high; her upper body at %.3f of the width; view offset %.1f deg\n",
            v.side, v.back, G[1] - v.cam[1], v.screen_x, deg(aim_view_offset()));
     check(std::fabs(v.screen_x - 0.22) < 0.01, "her upper body sits at screen_x 0.22 (left), not in the middle");

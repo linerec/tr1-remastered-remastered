@@ -5,8 +5,8 @@
 #include <cstdint>
 
 // Release version: shown in the menu title and trr.log; package.ps1 reads it for the zip name.
-#define TRMOD_VERSION "2.9.0-beta"
-#define TRMOD_VERSION_W L"2.9.0-beta"
+#define TRMOD_VERSION "2.10.0-beta"
+#define TRMOD_VERSION_W L"2.10.0-beta"
 
 namespace trmod {
 
@@ -76,8 +76,10 @@ extern Mod bike_mod;        // bike.cpp: the motorbike of a level that has one (
 // (0 nothing, 1 get on, 2 get off); do it; the level is over.
 bool bike_riding();
 int bike_offer();
+bool cycle_prompt();
+bool cycle_intro(bool allowed);
 bool estate_car_prompt();
-bool estate_car_blocks(double x, double y, double z, double radius, double fromX, double fromZ);
+bool estate_car_blocks(double x, double y, double z, double radius, double fromX, double fromZ, bool ignoreDriver = false);
 void bike_act();
 void bike_level_end();
 // quest.cpp: the dialogue camera. Called by the LookAt hook (camera.cpp) with the view about to be set; true when it
@@ -85,13 +87,17 @@ void bike_level_end();
 bool quest_camera(int* x, int* y, int* z, int* tx, int* ty, int* tz);
 // quest.cpp: a talk is playing (or its camera is still easing back): hide the crosshair, the minimap. Any thread.
 bool quest_scene_on();
+void quest_test_follow(int item, int ticks, int dx=-530, int dy=-485, int dz=-1480);
+void quest_test_town(const char* cmd);
+void quest_test_alarm(); // trr_test.ini only, exercise the crowd reaction without changing equipment
+bool quest_test_gesture(const char* name);   // trr_test.ini only, a named gesture of the current level
 // quest.cpp: the quest flags (live for the level session), for code that sets them itself. Game thread.
 bool quest_flag(const char* name);
 void quest_set_flag(const char* name, bool on);
 // quest.cpp: item `item` is an NPC of the quests (the map must not mark it, whatever object slot it uses). Game thread.
 bool quest_npc_item(int item);
 // quest.cpp: (x, y, z) is within `radius` of a person one cannot walk through; the way out of there. Game thread.
-bool quest_npc_push(double x, double y, double z, double radius, double* dx, double* dz, int ignoreItem=-1, bool moving=false);
+bool quest_npc_push(double x, double y, double z, double radius, double* dx, double* dz, int ignoreItem=-1, bool moving=false, int* car=nullptr);
 // camera.cpp: puts the LookAt hook in place once (the Modern Camera and the dialogue camera share it). True when it is.
 bool camera_hook_install();
 // A quest look turns only the view; Lara's movement input stays live. Game thread.
@@ -159,6 +165,7 @@ extern Mod map_mod;         // map.cpp: press a key for a map of where she has b
 extern Mod minimap_mod;     // map.cpp: the same map, small and round, in a corner while playing ([minimap])
 // map.cpp: the map is on screen (any thread); the control phase should hold the game for it (game thread).
 bool map_is_open();
+bool map_render_test(uint32_t* pixels, int w, int h, int target);
 bool map_holds_game();
 // giveall.cpp: give every gun with ammo (weapons) and / or medipacks plus every item lying in the level (items) on the
 // next game tick. Any thread (the weapon wheel's outer buttons).
@@ -183,6 +190,8 @@ bool aim_mode_now();
 int aim_view_offset();
 // camera.cpp: aim mode is on and the aiming camera is (mostly) blended in, as of the last drawn frame. Any thread.
 bool aim_crosshair_wanted();
+// Final LookAt origin, including scripted and free views. Game thread, null before the first view.
+const int* camera_render_eye();
 // camera.cpp: the crosshair ray of the last drawn frame (camera position, unit direction; engine y grows downward).
 // False when not aiming or no frame was drawn lately. Game thread.
 bool aim_ray(double origin[3], double dir[3]);
@@ -225,7 +234,9 @@ const wchar_t* module_dir();
 
 // --- input gate (gate.cpp): while a TRR screen that takes the keyboard is open the game reads no input; afterwards
 // what is still held is ignored until let go. Any thread. ---
-enum { GATE_MENU = 1, GATE_MAP = 2, GATE_DIALOGUE = 4 };
+enum { GATE_MENU = 1, GATE_MAP = 2, GATE_DIALOGUE = 4, GATE_TOWN = 8 };
+inline volatile LONG& town_editor(){static volatile LONG mode=0;return mode;}
+inline bool town_editing(){return town_editor()!=0;}
 void input_gate_set(int source, bool on);
 bool input_gate_active();
 void input_gate_tick();   // puts the wrapper into the game's interface table (again); from an overlay thread's timer

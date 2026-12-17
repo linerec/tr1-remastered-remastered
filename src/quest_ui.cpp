@@ -15,6 +15,7 @@
 #include <cstring>
 #include <cwchar>
 #include <initializer_list>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -109,7 +110,7 @@ struct Ctx {
 
 // How far each animation is in (0..1), worked out by the overlay thread from the clock.
 struct Anim {
-    float bars = 0, box = 0, prompt = 0, note = 0;
+    float bars = 0, box = 0, prompt = 0, note = 0, impact = 0;
 };
 
 float ease(float t) { return t * t * (3 - 2 * t); }
@@ -222,6 +223,97 @@ std::vector<Span> wrap(const Ctx& c, const Font& f, const wchar_t* t, float max_
     return out;
 }
 
+// Recent voices at the left edge. Leave the centre free for direct replies.
+void draw_heard(const Ctx& c,const QuestUi& u){
+    if(!u.heard[0].serial || u.bicycle || u.scene || u.box || u.ambient[0] || u.beat>=0)return;
+    FontFamily *names,*body;
+    families(u.font,&names,&body);
+    const float size=std::fmax(23.f,std::fmin(33.f,8.8f/c.s));
+    Font caption(body,size*.89f*c.s,FontStyleBold,UnitPixel);
+    Font speech(body,size*c.s,FontStyleRegular,UnitPixel);
+    const float left=42, width=std::fmax(434.f,size*16.9f);
+    float y=u.prompt[0]?865.f:938.f;
+    for(int j=0;j<3;++j){
+        const auto& line=u.heard[j];
+        if(!line.serial)continue;
+        auto rows=wrap(c,speech,line.text,(width-43)*c.s);
+        int count=(std::min)(int(rows.size()),j?2:3);
+        const float h=size*(1.23f+1.25f*count)+16;
+        y-=h;
+        if(y<395)break;
+        const float alpha=1.f-.115f*j;
+        LinearGradientBrush bg(PointF(c.X(left),0),PointF(c.X(left+width),0),
+            fade(C(14,17,19,212),alpha),fade(C(14,17,19,140),alpha));
+        SolidBrush accent(fade(j?kGoldDim:kGoldHi,alpha));
+        c.g->FillRectangle(&bg,c.X(left),c.Y(y),width*c.s,h*c.s);
+        c.g->FillRectangle(&accent,c.X(left),c.Y(y),std::fmax(1.f,4*c.s),h*c.s);
+        wchar_t clock[12]{};
+        swprintf_s(clock,L"%02u:%02u",line.minute/60%24,line.minute%60);
+        text_at(c,caption,clock,5,c.X(left+18),c.Y(y+6),fade(kGoldHi,alpha));
+        text_at(c,caption,line.name,(std::min)(19,int(wcslen(line.name))),
+                c.X(left+18)+text_w(c,caption,clock,5)+17*c.s,c.Y(y+6),fade(kGoldHi,alpha));
+        for(int k=0;k<count;++k){
+            std::wstring text(line.text+rows[k].start,rows[k].len);
+            if(k==count-1 && int(rows.size())>count && !text.empty())text.back()=L'\u2026';
+            text_at(c,speech,text.c_str(),int(text.size()),c.X(left+18),
+                    c.Y(y+8+size*(1.18f+k*1.25f)),fade(kInk,alpha));
+        }
+        y-=7;
+    }
+}
+
+void draw_town(const Ctx& c,const QuestUi& u){
+    auto& p=u.town;
+    FontFamily *name,*body;
+    families(u.font,&name,&body);
+    Font heading(body,40*c.s,FontStyleBold,UnitPixel);
+    Font speech(body,39*c.s,FontStyleRegular,UnitPixel);
+    const bool options=p.mode==2;
+    Font detail(body,(options?35.f:32.f)*c.s,FontStyleRegular,UnitPixel);
+    const float x=options?292.f:226.f, y=options?218.f:710.f, w=1920-2*x,h=options?686.f:274.f;
+    shadow(c,x,y,w,h,1);
+    SolidBrush bg(C(12,20,23,233)),gold(kGoldHi),selected(C(107,87,47,130));
+    c.g->FillRectangle(&bg,c.X(x),c.Y(y),w*c.s,h*c.s);
+    c.g->FillRectangle(&gold,c.X(x),c.Y(y),w*c.s,4*c.s);
+    auto label=[&](const Font& f,const std::wstring& str,float l,float t,Color ink){
+        text_at(c,f,str.c_str(),int(str.size()),c.X(x+l),c.Y(y+t),ink);
+    };
+    label(heading,p.title,44,24,kGoldHi);
+    if(options){
+        const auto page=std::to_wstring(p.page+1)+L"  /  "+std::to_wstring(p.pages);
+        label(heading,page,w-44-text_w(c,heading,page.c_str(),int(page.size()))/c.s,24,kGoldHi);
+        for(int i=0;i<QuestUi::TownPanel::pageSize;++i){
+            std::wstring row(p.rows[i]);
+            auto split=row.find(L'\t');
+            if(split==std::wstring::npos)continue;
+            const float top=106.f+i*82;
+            if(i==p.selected){
+                c.g->FillRectangle(&selected,c.X(x+24),c.Y(y+top-11),(w-48)*c.s,72*c.s);
+                diamond(c,x+54,y+top+25,9,kGoldHi);
+            }
+            const Color ink=p.fixed[i]?kMuted:kInk;
+            label(speech,row.substr(0,split),86,top,ink);
+            auto value=row.substr(split+1);
+            if(i==p.selected && !p.fixed[i])value=L"<   "+value+L"   >";
+            const float centre=w-278.f;
+            label(speech,value,centre-text_w(c,speech,value.c_str(),int(value.size()))/(2*c.s),
+                  top,i==p.selected?kGoldHi:ink);
+        }
+        label(detail,p.text,45,542,kInk);
+    }else{
+        auto rows=wrap(c,speech,p.text,(w-90)*c.s);
+        const int count=(std::min)(int(rows.size()),p.mode==1?2:3);
+        const int first=p.mode==1?int(rows.size())-count:0;
+        for(int k=0;k<count;++k){
+            auto& line=rows[k+first];
+            std::wstring text(p.text+line.start,line.len);
+            if(p.mode==3 && k==count-1 && int(rows.size())>count && !text.empty())text.back()=L'\u2026';
+            label(speech,text,45,93.f+52*k,kInk);
+        }
+    }
+    label(detail,p.hint,45,h-64,kGoldHi);
+}
+
 // The bottom bar of the letterbox (the whole width), the dialogue box or the prompt. win_y: the window's top in the
 // client area (pixels), so the same design places both windows.
 void draw_bottom(const Ctx& c, const QuestUi& u, const Anim& a, ULONGLONG now) {
@@ -232,6 +324,35 @@ void draw_bottom(const Ctx& c, const QuestUi& u, const Anim& a, ULONGLONG now) {
     }
     FontFamily *name_fam, *text_fam;
     families(u.font, &name_fam, &text_fam);
+    if(u.town.mode && !u.scene && !u.box){draw_town(c,u);return;}
+    draw_heard(c,u);
+    if (u.bicycle && !u.scene && !u.box) {
+        Font f(text_fam,41*c.s,FontStyleRegular,UnitPixel);
+        constexpr wchar_t caption[] = L"Ah... here we go again.";
+        const int n = int(wcslen(caption));
+        text_at(c,f,caption,n,c.X(960)-text_w(c,f,caption,n)/2,c.h-72*c.s,kInk);
+    }
+    if (!u.bicycle && !u.box && !u.scene && u.ambient[0]) {
+        Font fn(text_fam,30*c.s,FontStyleBold,UnitPixel);
+        Font ft(text_fam,36*c.s,FontStyleRegular,UnitPixel);
+        const auto lines = wrap(c,ft,u.ambient,1220*c.s);
+        const int count = (std::min)(3,int(lines.size()));
+        const float base = u.prompt[0] ? 890.f : 994.f;
+        const float top = base - 48*count - 51;
+        const int n = int(wcslen(u.resident));
+        float width = text_w(c,fn,u.resident,n)/c.s;
+        for (int j=0; j<count; ++j)
+            width = std::fmax(width,text_w(c,ft,u.ambient+lines[j].start,lines[j].len)/c.s);
+        const float left = 960-width/2-32;
+        SolidBrush bg(C(13,12,11,199));
+        c.g->FillRectangle(&bg,c.X(left),c.Y(top-11),(width+64)*c.s,(base-top+16)*c.s);
+        hline_gold(c,left,top-11,width+64,.8f);
+        text_at(c,fn,u.resident,n,c.X(960)-text_w(c,fn,u.resident,n)/2,c.Y(top),kGoldHi);
+        for (int j=0;j<count;++j) {
+            auto line = u.ambient+lines[j].start;
+            text_at(c,ft,line,lines[j].len,c.X(960)-text_w(c,ft,line,lines[j].len)/2,c.Y(top+42+j*48),kInk);
+        }
+    }
     if (a.box > 0 && u.text[0]) {
         const float k = ease(a.box);
         Font ft(text_fam, kTextSize * c.s, FontStyleRegular, UnitPixel);
@@ -269,8 +390,26 @@ void draw_bottom(const Ctx& c, const QuestUi& u, const Anim& a, ULONGLONG now) {
     }
     if (a.prompt > 0 && u.prompt[0]) {
         const float k = ease(a.prompt);
-        Font fp(text_fam, 25 * c.s, FontStyleRegular, UnitPixel);
+        Font fp(text_fam, (u.beat_end ? 31 : 25) * c.s, FontStyleRegular, UnitPixel);
         const float tw = text_w(c, fp, u.prompt, static_cast<int>(wcslen(u.prompt))) / c.s;
+        if (u.beat_end != 0) {
+            // The cursor and illuminated intervals are derived from the same simulation tick as contact.
+            const float y = 926, x = 754, w = 412;
+            SolidBrush bg(C(10,9,8,195));
+            c.g->FillRectangle(&bg,c.X(x-18),c.Y(y-9),(w+36)*c.s,72*c.s);
+            hline_gold(c,x-18,y-9,w+36,.8f);
+            text_at(c,fp,u.prompt,int(wcslen(u.prompt)),c.X(960-tw/2),c.Y(y),fade(kGoldHi,1));
+            if (u.beat_end > 0 && u.beat_end < 32) {
+                const float step = w/(u.beat_end+1);
+                const bool lit=u.beat>=0 && u.beat<=u.beat_end && (u.beat_windows & (1u<<u.beat));
+                SolidBrush dim(C(110,102,86,180)), gold(lit ? C(255,217,121,255) : C(183,145,75,255));
+                c.g->FillRectangle(&dim,c.X(x),c.Y(y+39),w*c.s,7*c.s);
+                for (int i=0;i<=u.beat_end;++i) if (u.beat_windows & (1u << i))
+                    c.g->FillRectangle(&gold,c.X(x+i*step),c.Y(y+39),step*c.s+.3f,7*c.s);
+                if (u.beat >= 0) diamond(c,x+(u.beat+.5f)*step,y+42.5f,lit?14.f:10.f,C(255,255,255,255));
+            }
+            return;
+        }
         const float w = 44 + 12 + tw + 40, x = (1920 - w) / 2, y = 1080 - 168 + 10 * (1 - k);
         SolidBrush bg(C(10, 9, 8, static_cast<int>(196 * k)));
         c.g->FillRectangle(&bg, c.X(x), c.Y(y), w * c.s, 52 * c.s);
@@ -285,6 +424,28 @@ void draw_top(const Ctx& c, const QuestUi& u, const Anim& a) {
         const float hpx = kBar * c.s * ease(a.bars);
         SolidBrush b(C(0, 0, 0, 236));
         c.g->FillRectangle(&b, 0.0f, 0.0f, c.w, hpx);
+    }
+    if (a.impact > 0 && !u.scene && !u.bicycle) {
+        const float k=a.impact;
+        FontFamily *labels, *body;
+        families(u.font,&labels,&body);
+        Font label(labels,32*c.s,FontStyleBold,UnitPixel);
+        const auto loss=L"\u2212"+std::to_wstring(u.injury);
+        const auto left=std::to_wstring(u.health)+L" HP";
+        const float x=74,y=111,w=284;
+        SolidBrush shade(C(15,11,9,int(194*k))), track(C(104,94,89,int(220*k)));
+        SolidBrush red(C(225,78,54,int(255*k))), gold(fade(kGoldHi,k));
+        c.g->FillRectangle(&shade,c.X(x-16),c.Y(y-10),(w+32)*c.s,72*c.s);
+        text_at(c,label,loss.c_str(),int(loss.size()),c.X(x),c.Y(y),C(255,132,101,int(255*k)));
+        const float width=text_w(c,label,left.c_str(),int(left.size()));
+        text_at(c,label,left.c_str(),int(left.size()),c.X(x+w)-width,c.Y(y),fade(kInk,k));
+        auto bar=[&](SolidBrush& brush,int hp) {
+            const float f=std::fmin(1.f,std::fmax(0.f,hp*.001f));
+            c.g->FillRectangle(&brush,c.X(x),c.Y(y+44),w*f*c.s,8*c.s);
+        };
+        bar(track,1000);
+        bar(red,u.health+u.injury);
+        bar(gold,u.health);
     }
     if (a.note > 0 && u.note[0]) {
         const float k = a.note;
@@ -317,6 +478,9 @@ void setup(Graphics& g) {
 
 // Draws one window's part. cw, ch: the client area; win_y: where this window's buffer starts in it.
 bool paint(void* bits, int w, int h, int cw, int ch, int win_y, bool bottom, const QuestUi& u, const Anim& a, ULONGLONG now) {
+    // A test-channel shot can paint the same UI into the game's framebuffer copy.
+    static std::mutex render;
+    std::lock_guard<std::mutex> lock(render);
     if (!gdip()) return false;
     memset(bits, 0, static_cast<size_t>(w) * h * 4);
     Bitmap bmp(w, h, w * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(bits));
@@ -334,6 +498,11 @@ bool paint(void* bits, int w, int h, int cw, int ch, int win_y, bool bottom, con
     else draw_top(c, u, a);
     g.Flush(FlushIntentionSync);
     return true;
+}
+
+float impact_alpha(const QuestUi& u, ULONGLONG now) {
+    if (!u.impact_ms || now<u.impact_ms || now-u.impact_ms>=2300) return 0;
+    return std::fmin(1.f,(2300-float(now-u.impact_ms))/520.f);
 }
 
 float note_alpha(const QuestUi& u, ULONGLONG now) {
@@ -434,10 +603,11 @@ void tick() {
     const ULONGLONG now = GetTickCount64();
     const double dt = g_last ? static_cast<double>(now - g_last) : 0.0;
     g_last = now;
-    g_anim.bars = step(g_anim.bars, u.scene, dt, 420);
+    g_anim.bars = step(g_anim.bars, u.scene || u.bicycle, dt, 420);
     g_anim.box = step(g_anim.box, u.box && now + 150 >= u.line_ms, dt, 200);   // after the camera has come in
     g_anim.prompt = step(g_anim.prompt, u.prompt[0] && !u.box && !u.scene, dt, 180);
     g_anim.note = note_alpha(u, now);
+    g_anim.impact = impact_alpha(u, now);
     if (!g_game || now - g_game_ms > 1000) {
         g_game = game_window();
         g_game_ms = now;
@@ -450,15 +620,16 @@ void tick() {
         const int cw = cr.right, ch = cr.bottom;
         const float s = std::fmin(cw / 1920.0f, ch / 1080.0f);
         const int oy = static_cast<int>((ch - 1080.0f * s) / 2);
-        const int bottom_h = static_cast<int>(oy + 400 * s), top_h = static_cast<int>(oy + 240 * s);
+        const int bottom_h = static_cast<int>(oy + (u.town.mode==2?925:u.heard[0].serial?700:400) * s), top_h = static_cast<int>(oy + 240 * s);
         const int shown = quest_ui_shown(u, now);
         // what the pictures show: redrawn when any of it changes
         uint64_t kb = mix(mix(mix(mix(u.serial, static_cast<uint64_t>(g_anim.bars * 1000)),
                                   static_cast<uint64_t>(g_anim.box * 1000)), static_cast<uint64_t>(g_anim.prompt * 1000)),
                           static_cast<uint64_t>(shown) + (now >= u.line_ms ? 7777 : 0));
         uint64_t kt = mix(mix(u.serial, static_cast<uint64_t>(g_anim.bars * 1000)), static_cast<uint64_t>(g_anim.note * 1000));
-        const bool want_bottom = g_anim.bars > 0 || (g_anim.box > 0 && u.text[0]) || (g_anim.prompt > 0 && u.prompt[0]);
-        const bool want_top = g_anim.bars > 0 || g_anim.note > 0;
+        const bool want_bottom = u.town.mode || u.heard[0].serial || u.ambient[0] || g_anim.bars > 0 || (g_anim.box > 0 && u.text[0]) || (g_anim.prompt > 0 && u.prompt[0]);
+        kt=mix(kt,static_cast<uint64_t>(g_anim.impact*1000));
+        const bool want_top = g_anim.bars > 0 || g_anim.note > 0 || g_anim.impact > 0;
         if (want_bottom) show(g_bottom, RECT{o.x, o.y + ch - bottom_h, o.x + cw, o.y + ch}, true, u, kb | 1, now, cw, ch);
         else hide(g_bottom);
         if (want_top) show(g_top, RECT{o.x, o.y, o.x + cw, o.y + top_h}, false, u, kt | 1, now, cw, ch);
@@ -612,11 +783,11 @@ void quest_ui_start() {
 
 bool quest_ui_render_test(const QuestUi& u, ULONGLONG now, void* bits, int w, int h) {
     Anim a;
-    a.bars = u.scene ? 1.0f : 0.0f;
+    a.bars = (u.scene || u.bicycle) ? 1.0f : 0.0f;
     a.box = u.box ? 1.0f : 0.0f;
     a.prompt = u.prompt[0] && !u.box && !u.scene ? 1.0f : 0.0f;
     a.note = note_alpha(u, now);
-    g_anim = a;
+    a.impact = impact_alpha(u, now);
     std::vector<uint32_t> part(static_cast<size_t>(w) * h);
     if (!paint(bits, w, h, w, h, 0, true, u, a, now)) return false;
     if (!paint(part.data(), w, h, w, h, 0, false, u, a, now)) return false;

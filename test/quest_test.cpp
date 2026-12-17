@@ -17,6 +17,8 @@
 #include "../src/common.h"
 #include "../src/quest.h"
 #include "../src/quest_logic.h"
+#include "../src/home_story.h"
+#include "../src/home_objectives.h"
 
 #pragma comment(lib, "gdiplus.lib")
 
@@ -115,6 +117,49 @@ static const char* kScript =
     "when = has pistols, not seen pass\n"
     "camera = none\n"
     "say = lara: There they are.\n";
+
+static void test_quest_memory(){
+    Script s;
+    parse("[quest]\nlevel = 0\n[npc winston]\nobject = 184\n"
+          "[memory gate]\nnpc = winston\ntype = prepare\nmatch = gate|mountain\n"
+          "phase = done\nwhen = gate_open\nsay = Open\n"
+          "phase = ready\nwhen = dressed, has pistols\nsay = Ready\n"
+          "phase = clothed\nwhen = dressed, !has pistols\nsay = Coat\n"
+          "phase = equipped\nwhen = !dressed, has pistols\nsay = Kit\n"
+          "phase = before\nwhen = !dressed, !has pistols\nsay = Before\ndetail = Rock\naside = Tea\n"
+          "[memory key]\nnpc = winston\ntype = collect\nmatch = key\n"
+          "phase = done\nwhen = dressed\nsay = Done\n"
+          "phase = held\nwhen = has key1\nsay = Here\n"
+          "phase = missing\nwhen = !has key1\nsay = Gone\n","q.quest",s,false);
+    check(s);
+    CHECK(s.problems.empty() && s.topics.size()==2);
+    if(s.topics.size()!=2)return;
+    FakeWorld w;
+    const auto& g=s.topics[0];
+    const auto& k=s.topics[1];
+    CHECK(current_phase(g,1,w)==-1 && current_phase(g,0,w)==4);
+    CHECK(topic_matches(g.cue,L"Mountain path?") && !topic_matches(g.cue,L"Keys?"));
+    CHECK(current_phase(k,0,w)==2);
+    w.items.insert(item_object("key1"));
+    CHECK(current_phase(k,0,w)==1);
+    w.items.insert(item_object("pistols"));
+    CHECK(current_phase(g,0,w)==3);
+    w.flags.insert("dressed");
+    CHECK(current_phase(g,0,w)==1 && current_phase(k,0,w)==0);
+    w.items.erase(item_object("pistols"));
+    CHECK(current_phase(g,0,w)==2);
+    w.flags.insert("gate_open");
+    CHECK(current_phase(g,0,w)==0);
+    parse("[memory gate]\nmatch = col\nphase = done\nsay = Ouvert\n","q.fr.quest",s,true);
+    CHECK(s.problems.empty() && g.cue==L"col" && g.phases[0].line[0]==L"Ouvert");
+    parse("[memory gate]\nphase = done\nwhen = !gate_open\n","q.fr.quest",s,true);
+    CHECK(!s.problems.empty() && current_phase(g,0,w)==0);
+    Script bad;
+    parse("[npc w]\nobject = 184\n[memory invalid]\nnpc = w\ntype = task\nmatch = gate\n"
+          "phase = a\nwhen = seen missing\nsay = Hi\ndo = set gate_open\n","b.quest",bad,false);
+    check(bad);
+    CHECK(!bad.problems.empty() && bad.topics.size()==1 && current_phase(bad.topics[0],0,w)<0);
+}
 
 static void test_parse() {
     printf("parse\n");
@@ -412,6 +457,13 @@ static void test_draw() {
     int lit = 0;
     for (uint32_t p : px) lit += (p >> 24) != 0;
     CHECK(lit > 1280 * 120);   // the bars and the box at least
+    QuestUi beat;
+    wcscpy_s(beat.prompt,L"1 HIT   QUICK");
+    beat.beat = 10;
+    beat.beat_end = 24;
+    beat.beat_windows = (63u << 8) | (255u << 17);
+    CHECK(quest_ui_render_test(beat, 5000, px.data(), 1280, 720));
+    CHECK((px[634 * 1280 + 620] >> 24) != 0);
     wchar_t dir[MAX_PATH];
     if (!GetEnvironmentVariableW(L"TRR_QUEST_PNG", dir, MAX_PATH)) return;
     save(dir, L"quest_typing.png", u, 1000 + 900);
@@ -420,6 +472,7 @@ static void test_draw() {
     QuestUi p;
     wcscpy_s(p.prompt, L"Talk to Winston");
     save(dir, L"quest_prompt.png", p, 5000);
+    save(dir, L"quest_combo.png", beat, 5000);
     QuestUi n;
     wcscpy_s(n.note, L"Change into your expedition gear");
     n.note_ms = 1000;
@@ -463,7 +516,7 @@ static void test_places_routes_look() {
           "route = 20.5 44\nroute = 20.5 52 6\nroute = 12 52 4 90\nroute_mode = back\n"
           "[talk bell]\non = enter outdoors\nonce = yes\nwhen = ready\n"
           "do = sound Bell ; ring once\ndo = look 117.5 81.25 -9000 # default duration\n"
-          "[talk home]\non = enter indoors\ndo = look 58 40 -700 2.5\n", "walk.quest", s, false);
+          "[talk home]\non = enter indoors\ndo = look 58 40 -700 2.5\ndo = cue Bell 43200\ndo = stop_sound Bell\n", "walk.quest", s, false);
     check(s);
     CHECK(s.problems.empty());
     CHECK(s.npcs[0].route.size() == 3 && s.npcs[0].route_back);
@@ -473,6 +526,8 @@ static void test_places_routes_look() {
     CHECK(s.talks[0].actions[1].kind == Action::kLook && s.talks[0].actions[1].seconds == 3);
     CHECK(s.talks[0].actions[1].x == 117.5 && s.talks[0].actions[1].z == 81.25 && s.talks[0].actions[1].y == -9000);
     CHECK(s.talks[1].actions[0].seconds == 2.5 && s.talks[0].lines.empty());
+    CHECK(s.talks[1].actions[1].kind == Action::kCue && s.talks[1].actions[1].count == 43200);
+    CHECK(s.talks[1].actions[2].kind == Action::kStopSound && s.talks[1].actions[2].arg == "bell");
     parse("[npc walker]\nname = Translated\n[talk bell]\ndo = sound Changed\n"
           "[npc walker]\nroute = 0 0\nvoice = Other\n", "walk.ko.quest", s, true);
     CHECK(s.problems.size() == 3);
@@ -586,11 +641,269 @@ static void test_places_routes_look() {
     CHECK(route_clear(0, 0, 0, 0, 200, 0, 128, slope) && crossed);
 }
 
+static void test_home_objectives() {
+    using objectives::Goal;
+    FakeWorld w;
+    bool key=false, guns=false;
+    objectives::Page p;
+    std::set<std::string> targets;
+    auto update = [&]() {
+        p = {};
+        targets.clear();
+        objectives::collect(p,w,key,guns,[&](Goal goal,const char* id) {
+            CHECK(p.count < objectives::capacity);
+            CHECK(targets.insert(id).second);
+            if (p.count < objectives::capacity) p.pins[p.count++].goal=goal;
+        });
+    };
+    update();
+    CHECK(p.count==0);
+    w.flags.insert("campaign");
+    update();
+    CHECK(p.count==1 && p.pins[0].goal==Goal::Phone && targets.count("desk"));
+    w.flags.insert("called");
+    update();
+    CHECK(p.count==1 && p.pins[0].goal==Goal::Town);
+    w.flags.insert("town_clothes");
+    w.flags.insert("door_open");
+    update();
+    CHECK(p.pins[0].goal==Goal::Inn && targets.count("villager") && !targets.count("punk"));
+    w.flags.insert("briefed");
+    update();
+    CHECK(p.pins[0].goal==Goal::Callum && p.pins[1].goal==Goal::Geoffrey && targets.count("porter"));
+    CHECK(p.count==objectives::castCount+3);
+    w.flags.insert("hired");
+    update();
+    CHECK(!targets.count("punk") && !targets.count("porter"));
+    CHECK(targets.count("poolkey") && targets.count("pistols"));
+    guns=true;
+    update();
+    CHECK(targets.count("poolkey") && !targets.count("pistols"));
+    key=true;
+    guns=false;
+    update();
+    CHECK(p.pins[0].goal==Goal::Outfit && targets.count("pistols"));
+    w.flags.insert("dressed");
+    w.seen_={"monk","villager_1","villager_2","villager_3"};
+    update();
+    CHECK(p.pins[0].goal==Goal::Guns && !targets.count("wardrobe"));
+    CHECK(p.interviews==1 && !targets.count("monk") && targets.count("mayor"));
+    CHECK(p.visits==3 && p.needsGuns && !targets.count("villager"));
+    guns=true;
+    update();
+    CHECK(p.pins[0].goal==Goal::Gate && targets.count("villager") && !p.needsGuns);
+    w.flags.insert("gate_open");
+    w.flags.insert("casting");
+    w.seen_.insert("villager_4");
+    update();
+    CHECK(p.pins[0].goal==Goal::Cave && targets.count("foreman") && targets.count("winston"));
+    CHECK(!targets.count("villager"));
+    w.seen_.insert("winston_casting");
+    for (auto id: objectives::cast) w.seen_.insert(id);
+    w.flags.insert("tr1_complete");
+    update();
+    CHECK(p.count==1 && p.pins[0].goal==Goal::Wall && p.interviews==objectives::castCount);
+}
+
+static void test_home_campaign() {
+    using story::Exit;
+    Script script;
+    parse("[talk tell]\non = auto\ncamera = portrait\ndub = address -\nsay = -: Here.\nsay = lara: Oh.\n"
+          "do = chapter briefing\n", "tell.quest", script, false);
+    check(script);
+    CHECK(script.problems.empty() && script.talks[0].dub.size() == 2 &&
+          script.talks[0].camera == Shot::kPortrait && script.talks[0].actions[0].kind == Action::kChapter);
+    Script timed;
+    parse("[talk call]\non = auto\ncamera = portrait\ncue = 4 5000 700 phone rain -\n"
+          "mark = 0 38 48 170\nmark = 3000 38 48 180\n"
+          "cut = 1 0 5000 player 10 50 80 10 50 0 to 15 50 80 10 50 0\nsay = -: Hi.\n",
+          "phone.quest",timed,false);
+    check(timed);
+    CHECK(timed.problems.empty() && timed.talks[0].cues.size()==1 &&
+          timed.talks[0].cues[0].path.size()==2 && timed.talks[0].cues[0].reveal==700);
+    Script part;
+    parse("[talk part]\non = auto\ncamera = portrait\ncue = 17 2000 0 greet clear -\n"
+          "role = greet .22 .68\nreaction = 1 0 smirk\nreaction = 1 400 caught\nsay = lara: No.\n",
+          "part.quest",part,false);
+    CHECK(part.problems.empty() && part.talks[0].reactions.size()==2);
+    const auto& role=part.talks[0].cues[0];
+    CHECK(host_slot(role.role)==1430 && role.phase(-1)==.22f && role.phase(1000)==.45f && role.phase(2200)==.68f);
+    Script wrong;
+    parse("[talk part]\non = auto\ncue = 17 2000 0 greet clear -\nrole = bogus 0 1\n"
+          "role = greet .8 .7\nrole = greet 0 1\nrole = pitch 0 1\nsay = lara: No.\n","part.quest",wrong,false);
+    CHECK(wrong.problems.size()>=3);
+    std::vector<StageCue> walk(3);
+    walk[0].slate=walk[1].slate=18;
+    walk[2].slate=19;
+    walk[0].path={{0,0,0,0},{1000,1,0,0}};
+    walk[1].path={{0,1,0,0},{500,1,0,90},{1500,1,.5,90}};
+    walk[2].path=walk[0].path;
+    walk[1].partner=walk[0].path;
+    CHECK(stride_frame(walk,1,250,false)<0);
+    CHECK(stride_frame(walk,1,500,false)==1024./22.);
+    CHECK(stride_frame(walk,1,1000,false)==1280./22.);
+    CHECK(stride_frame(walk,1,500,true)==512./22.);
+    CHECK(stride_frame(walk,2,0,false)==0);
+    CHECK(stride_frame(walk,1,1500,false)<0);
+    Script broken;
+    parse("[talk call]\non = auto\ncamera = portrait\ncue = 4 1500 0 phone rain -\n"
+          "mark = 12 48 48 0\npeer = 0 38 45 0\nmark = 2000 0 0 0\n"
+          "say = -: Hi.\nsay = -: Bye.\n","broken.quest",broken,false);
+    check(broken);
+    CHECK(broken.problems.size()>=4);
+    Script film;
+    parse("[talk camera]\non = auto\ncamera = portrait\n"
+          "cut = 1 0 500 world 2 10 3 4 15 6 to 4 20 1 5 30 6\n"
+          "cut = 1 800 1000 player 430 740 550 0 621 15 to 250 695 400 0 650 20 lens 3.25\n"
+          "say = -: Ring.\nsay = lara: Yes?\n", "camera.quest", film, false);
+    check(film);
+    CHECK(film.problems.empty() && film.talks[0].cuts.size() == 2);
+    double p[6]{};
+    const auto& scene = film.talks[0];
+    CHECK(camera_cut(scene, 0, 250, p) && p[0] == 3072 && p[1] == 15 && p[2] == 2048);
+    CHECK(camera_cut(scene, 0, 799, p) && p[0] == 4096);
+    auto* cut = camera_cut(scene, 0, 800, p);
+    CHECK(cut && cut->local && cut->lens == 3.25 && scene.cuts[0].lens == 1. && p[0] == 430 && p[4] == 621);
+    CHECK(camera_cut(scene, 0, 1801, p) && p[0] == 250);
+    CHECK(!camera_cut(scene, 1, 0, p));
+    Script pair;
+    parse("[npc sam]\nobject = 9\nmouth = 10560 14 -250 70 14\n"
+          "[talk hire]\non = talk sam\nperformance = meet\n"
+          "cut = 1 0 450 pair 1090 750 -10 0 660 0 to 980 740 25 0 670 0\n"
+          "cut = 1 500 400 partner -140 810 300 0 793 0 to -114 812 280 0 790 0 lens 1.8\n"
+          "beat = 1 0 amused\nreaction = 1 0 rest\nreaction = 1 650 doubt\nsay = lara: Ready?\n",
+          "meet.quest",pair,false);
+    check(pair);
+    const auto& meet=pair.talks.front();
+    CHECK(pair.problems.empty() && meet.performance=="meet" && meet.npc=="sam");
+    auto first=camera_cut(meet,0,0,p);
+    CHECK(first && first->pair && !first->partner && p[0]==1090);
+    auto second=camera_cut(meet,0,700,p);
+    CHECK(second && !second->pair && second->partner && p[0]==-127 && second->lens==1.8);
+    CHECK(trmod::acting::sample(meet.reactions,0,650).look<-.4f && meet.beats.size()==1);
+    Script orphan;
+    parse("[talk alone]\non = auto\ncamera = portrait\nperformance = meet\n"
+          "reaction = 2 0 grin\nsay = lara: Alone.\n","orphan.quest",orphan,false);
+    check(orphan);
+    CHECK(orphan.problems.size()>=2);
+    Script delivery;
+    parse("[talk listener]\non = auto\ncamera = portrait\nsay = -: What?\nsay = lara: When?\n"
+          "beat = 1 0 distant\nbeat = 1 1000 attend\nbeat = 2 650 amused\n","stage.quest",delivery,false);
+    check(delivery);
+    CHECK(delivery.problems.empty());
+    const auto& beats=delivery.talks[0].beats;
+    auto eyes=trmod::acting::sample(beats,0,400);
+    CHECK(eyes.look<0 && eyes.lean<0 && trmod::acting::sample(beats,1,0).lean==1);
+    CHECK(trmod::acting::sample(beats,1,720).smile>.6f);
+    short voice[4410]{};
+    trmod::acting::speech(eyes,voice,4410,1,44100,30);
+    CHECK(eyes.jaw==0);
+    for(int k=0;k<4410;++k) voice[k]=short(7300*std::sin(.031*k));
+    trmod::acting::speech(eyes,voice,4410,1,44100,30);
+    CHECK(eyes.jaw>.5f);
+    float matrices[96*4]{};
+    for(int k=0;k<32;++k) for(int j=0;j<3;++j) matrices[12*k+5*j]=1;
+    trmod::acting::deform(matrices,eyes);
+    CHECK(matrices[15*12+7]>0 && matrices[11*12+7]<0 && matrices[1*12+7]==0 && matrices[31*12+7]==0);
+    float rotated[96*4]{};
+    rotated[24]=1; rotated[30]=-1; rotated[33]=1;
+    trmod::acting::deform(rotated,eyes);
+    CHECK(rotated[15*12+11]==matrices[15*12+7] && rotated[16*12+11]==matrices[16*12+7]);
+    trmod::acting::speech(eyes,voice,4410,1,44100,100);
+    CHECK(eyes.jaw==0 && eyes.round==0 && eyes.wide==0);
+    // Contact consonants hold a complete seal. The next shape moves from
+    // spread to round without confusing either with the labiodental bite.
+    {
+        using namespace trmod::lip;
+        std::vector<uint8_t> wav={'1','2','3','4','5','6','7','8','9'};
+        CHECK(crc(wav)==0xcbf43926u);
+        std::vector<uint8_t> bytes={'L','I','P','1',38,57,244,203};
+        for(auto name:{"IY","M","UW","F","SIL"}){
+            unsigned start=unsigned(bytes.size()-8)/12*90,end=start+90;
+            for(auto ms:{start,end})for(int i=0;i<4;++i)bytes.push_back(uint8_t(ms>>(8*i)));
+            for(int i=0;i<4;++i)bytes.push_back(i<int(std::strlen(name))?name[i]:0);
+        }
+        std::vector<Cue> track;
+        CHECK(decode(bytes,wav,450,track) && track.size()==5);
+        CHECK(sample(track,42).wide>.8f && sample(track,90).jaw==0 && sample(track,179).round==0);
+        CHECK(sample(track,230).round>.9f && sample(track,301).bite==1 && sample(track,413).jaw==0);
+        CHECK(sample(track,-1).jaw==0 && sample(track,460).wide==0);
+        CHECK(!lead(track));
+        auto delayed=track;
+        for(auto& c:delayed){c.start+=2800;c.end+=2800;}
+        delayed.back().end+=1800;
+        Cue intro;
+        CHECK(phone("SIL",intro));
+        intro.end=2800;
+        delayed.insert(delayed.begin(),intro);
+        CHECK(lead(delayed)==2800 && !lead({intro}));
+        CHECK(!decode(bytes,wav,400,track) && track.empty());
+        wav[0]=0;
+        CHECK(!decode(bytes,wav,450,track));
+        wav[0]='1'; bytes[20]=0;
+        CHECK(!decode(bytes,wav,450,track));
+    }
+    Script rig;
+    parse("[npc tom]\nobject = 27\nmouth = 98544 8 -335 65 14\n","face.quest",rig,false);
+    CHECK(rig.problems.empty() && rig.npcs.front().mouth.joint==8 && rig.npcs.front().mouth.y==-335);
+    Script bad_rig;
+    parse("[npc tom]\nobject = 27\nmouth = 98544 32 -335 65 14\n","badface.quest",bad_rig,false);
+    CHECK(!bad_rig.problems.empty());
+    Script bad_lens;
+    parse("[talk optics]\non = auto\ncamera = portrait\nsay = -: One.\n"
+          "cut = 1 0 600 player 0 0 0 1 1 1 to 2 2 2 3 3 3 lens 0\n"
+          "cut = 1 0 600 player 0 0 0 1 1 1 to 2 2 2 3 3 3 lens 5.1\n","optics.quest",bad_lens,false);
+    check(bad_lens);
+    CHECK(bad_lens.problems.size()==2 && bad_lens.talks[0].cuts.empty());
+    Script bad_beats;
+    parse("[talk error]\non = auto\ncamera = portrait\nsay = -: One.\n"
+          "beat = 1 0 absent\nbeat = 2 600 distant\nbeat = 1 0 rest\n","check.quest",bad_beats,false);
+    check(bad_beats);
+    CHECK(bad_beats.problems.size()>=3);
+    Script bad_cuts;
+    parse("[talk faults]\non = auto\ncamera = portrait\nsay = -: Line.\n"
+          "cut = 2 1 1 world 0 0 0 1 1 1 to 2 2 2 3 3 3\n"
+          "cut = 1 0 1 world 0 0 0 1 1 1 to 2 2 2 3 3 3\n"
+          "cut = 3 0 0 player 0 0 0 1 1 1 to 2 2 2 3 3 3\n", "faults.quest", bad_cuts, false);
+    check(bad_cuts);
+    CHECK(bad_cuts.problems.size() >= 3);
+    Script bad_dub;
+    parse("[talk bad]\non = auto\ncamera = portrait\ndub = first second\nsay = -: One.\n",
+          "bad.quest", bad_dub, false);
+    check(bad_dub);
+    CHECK(!bad_dub.problems.empty());
+    story::State s;
+    CHECK(!s.depart(Exit::caves, true));
+    s.reset(true);
+    CHECK(!s.depart(Exit::wall, true));
+    CHECK(!s.depart(Exit::caves, false));
+    s.watched = true;
+    CHECK(s.depart(Exit::caves, true));
+    CHECK(!s.depart(Exit::caves, true));
+    CHECK(s.returned(0x100) == Exit::none && !s.consumeCafe());
+    s.reset(true);
+    s.watched = true;
+    CHECK(s.depart(Exit::caves, true) && s.returned(1) == Exit::caves);
+    CHECK(s.consumeCafe() && !s.consumeCafe());
+    s.reset(true);
+    s.cheat = true;
+    CHECK(!s.depart(Exit::wall, true));
+    s.wallReady = [] { return false; };
+    CHECK(!s.depart(Exit::wall, true));
+    s.wallReady = [] { return true; };
+    CHECK(s.depart(Exit::wall, true) && s.returned(1) == Exit::wall && !s.consumeCafe());
+    s.reset(true);
+    CHECK(s.depart(Exit::caves, true) && s.returned(1) == Exit::caves && !s.consumeCafe());
+}
+
 int main(int argc, char** argv) {
     if (argc >= 3 && strcmp(argv[1], "--check") == 0) return check_dir(argv[2], argc >= 4 ? argv[3] : "en");
     Gdiplus::GdiplusStartupInput in;
     ULONG_PTR token = 0;
     Gdiplus::GdiplusStartup(&token, &in, nullptr);
+    test_home_campaign();
+    test_home_objectives();
+    test_quest_memory();
     test_parse();
     test_pick();
     test_problems();

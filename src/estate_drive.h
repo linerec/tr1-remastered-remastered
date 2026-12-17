@@ -46,6 +46,21 @@ inline bool exitClear(const Car& c,bike::World& world){
     }
     return true;
 }
+inline bool transferClear(const Car& right,bike::World& world,bool sameSide){
+    if(!exitClear(right,world))return false;
+    const auto b=street::spec(right.model);
+    // Room behind the open door for the player and beyond it for the driver.
+    for(float u:{b.door,b.door+160,b.door+327}){
+        for(float v:{-344.f,0.f,228.f,366.f}){
+            if(v<0 && (!sameSide || u>b.door+160))continue;
+            const auto p=point(right,u,v+b.seat);
+            const auto g=world.at(p.x,right.y,p.z);
+            float dx,dz;
+            if(g.wall||g.steep||std::fabs(g.floor-right.y)>110||world.solid(p.x,right.y,p.z,&dx,&dz))return false;
+        }
+    }
+    return true;
+}
 inline bool fits(Car& c,bike::World& world){
     // Contact patch at each wheel, sill and bumpers. A step larger than a kerb stops the vehicle.
     const auto b=street::spec(c.model);
@@ -60,8 +75,8 @@ inline bool fits(Car& c,bike::World& world){
     }
     const float y=(front+rear)*.5f;
     const int count=c.model==138?10:6;
-    for(float u:{10.f-b.width,0.f,b.width-10.f})for(int i=0;i<=count;i++){
-        const float v=20-b.rear+(b.front+b.rear-40)*i/count;
+    for(float u:{street::sillInset-b.width,0.f,b.width-street::sillInset})for(int i=0;i<=count;i++){
+        const float v=street::endInset-b.rear+(b.front+b.rear-2*street::endInset)*i/count;
         const Point p=point(c,u,v);
         const auto g=world.at(p.x,y,p.z);
         float dx=0,dz=0;

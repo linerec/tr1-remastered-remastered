@@ -19,7 +19,7 @@ import people
 import trlev
 import trg
 from country import Country, SUN
-from interior import VDT
+from trg import VDT
 
 BASE = {
     'GYM.PHD': '7ff703eeac7d2946b6079e17c365238f4e7d3759fbcb74bdaa361a1762941ed2',
@@ -375,7 +375,7 @@ def hd(T,L,areas,H,paint,factory=Surface):
     b=T['blob']
     ni,nv=struct.unpack_from('<II',b)
     ix=np.frombuffer(b,'<u4',ni,8).copy()
-    vertices=np.frombuffer(b,VDT,nv,8+4*ni)
+    vertices=trg.read_vertices(b)
     assert len(b)==8+4*ni+nv*20 and len(T['rooms'])==AVENUE+1
     # Replace exactly the old NEND triangles, keeping all other ranges (including sky) stable.
     rec=T['rooms'][MARKET]
@@ -415,12 +415,12 @@ def hd(T,L,areas,H,paint,factory=Surface):
         T['amb']+=sample*(r.nx*r.nz)
         T['nsec']+=r.nx*r.nz
     T['rooms'].append(sky)
-    raw=np.concatenate(blocks).view('V20')
+    raw=trg.packed_vertices(np.concatenate(blocks))
     unique,remap=np.unique(raw,return_inverse=True)
     newix=(remap.reshape(-1,4)[:,[0,1,2,0,2,3]].ravel()+nv).astype('<u4')
     assert len(newix)==add
     T['blob']=b''.join([struct.pack('<II',ni+add,nv+len(unique)),ix.tobytes(),
-                         newix.tobytes(),vertices.tobytes(),unique.tobytes()])
+                         newix.tobytes(),b[8+4*ni:],unique.tobytes()])
     return add//3
 
 def verify(out,A,H,*,district=False):
@@ -432,14 +432,15 @@ def verify(out,A,H,*,district=False):
     assert trg.write_trg(T)==(out/'GYM.TRG').read_bytes()
     assert len(R)<255 and len(T['rooms'])==len(R)+1 and len(L.floordata)<65536
     assert len(T['amb'])==T['nsec']*24==sum(r.nx*r.nz for r in R)*24
-    assert len(T['ids'])<=250 and (out/'GYM.TRG').stat().st_size<63*1024**2
+    trg.check_budget(T['ids'])
+    assert (out/'GYM.TRG').stat().st_size<2**31
     assert (84<len(L.items)<256 if district else len(L.items)==84) and len(L.objtex)==3772 and max(len(r.verts) for r in R)<=4096
     assert sum(r['m'] for r in T['rooms'])==T['cnt1c']
     people.check_routes(L,say=lambda *args:None)
     b=T['blob']
     ni,nv=struct.unpack_from('<II',b)
     ix=np.frombuffer(b,'<u4',ni,8)
-    v=np.frombuffer(b,VDT,nv,8+4*ni)
+    v=trg.read_vertices(b)
     assert ix.max()<nv
     links=0
     for ri,box in A.items():
@@ -522,7 +523,7 @@ def build(out,src):
     rooms(L,A,H)
     triangles=hd(T,L,A,H,F)
     payload={'GYM.PHD':trlev.write_tr1(L),'GYM.TRG':trg.write_trg(T)}
-    if len(payload['GYM.TRG'])>=63*1024**2:
+    if len(payload['GYM.TRG'])>=2**31:
         raise ValueError('Over TRG budget')
     out.mkdir(parents=True,exist_ok=True)
     for name,data in payload.items():

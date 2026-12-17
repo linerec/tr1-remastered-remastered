@@ -14,10 +14,11 @@ Ark of the Covenant, leaving a wide open way through for Lara and NPCs).
 import math
 import numpy as np
 
+from trg import VDT
+
 from country import Country
 
 S = 1024
-VDT = np.dtype([('p', '<i2', 4), ('n', 'u1', 4), ('l', 'u1', 4), ('c', 'u1', 4)])
 
 HALL_HI = 10
 HALL_LO = 11

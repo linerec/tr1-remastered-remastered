@@ -49,6 +49,7 @@ struct Tuning {
 
 struct State {
     float x = 0, z = 0, yaw = 0;
+    float axle = kAxle;
     float yf = 0, yr = 0;             // the heights of the two axles' contact points
     float vf = 0, vr = 0;             // and their vertical speeds
     bool gf = true, gr = true;        // on the ground
@@ -72,7 +73,7 @@ struct State {
 };
 
 // Puts it down at rest. The heights come from the world.
-void place(State& s, World& w, float x, float y, float z, float yaw);
+void place(State& s, World& w, float x, float y, float z, float yaw, float axle = kAxle);
 // One tick of riding. idle_lean: what it leans to standing still (her foot is down).
 void step(State& s, const Input& in, World& w, const Tuning& t, float idle_lean);
 // The controls for coming to a stand, whichever way it rolls (the brake alone, held at a stand, walks it back).

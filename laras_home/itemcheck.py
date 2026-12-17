@@ -13,7 +13,7 @@ from npcanim import frame_at, posed, SKELETONS, SEAT_BASES, SEAT_HEIGHTS
 from objimport import AnimSet, read_pdp
 from people import SEATED, VICAR, WALKERS, WALK_ANIMS, check_routes
 from trlev import read_level, read_tex
-from trg import read_trg
+from trg import MAX_IDS, check_home_budget, read_trg
 
 HERE = Path(__file__).resolve().parent
 
@@ -51,6 +51,15 @@ def tables(L, S, label):
           'dispatches',len(S.disp),'command words',len(S.cmds),'mesh tree words',len(S.trees))
 
 
+# These additional roles are placed by layby and cinema after the base
+# town has been built. Several reuse a town rig with a private PDP idle.
+INN_CAST = frozenset(('landlord', 'larson', 'regular', 'biker', 'inn_pat', 'inn_alf'))
+
+
+def town_npcs():
+    return {k:v for k,v in sections(HERE/'quests'/'home.quest','npc').items() if k not in INN_CAST}
+
+
 def binding(L, npc):
     used = set()
     order = sorted(range(len(L.items)), key=lambda i:(L.items[i][1],i))
@@ -84,6 +93,7 @@ def gestures(L, sets, text):
             named.setdefault(who, {})[w[2]] = int(w[3])
     lara = {n: motion.LARA_NATIVE + k for k, n in enumerate(motion.LARA[1])}
     assert named.pop('lara') == lara, ('[lara] gestures', lara)
+    named = {who: clips for who, clips in named.items() if who not in INN_CAST}
     objects = {who: int(text.split(f'[npc {who}]')[1].split('object =')[1].split()[0]) for who in named}
     checked = 0
     for label, S in sets:
@@ -216,7 +226,7 @@ def main():
     for i,it in enumerate(L.items):
         assert it[0] in objects|sprites and 0<=it[1]<len(L.rooms), ('item',i,it)
     tables(L,classic,'PHD'); tables(L,hd,'PDP')
-    npc=sections(HERE/'quests'/'home.quest','npc')
+    npc=town_npcs()
     translations=sections(HERE/'quests'/'home.ko.quest','npc')
     binding(L,npc)
     for name,oid,x,z,idle in SEATED+[VICAR]:
@@ -238,11 +248,12 @@ def main():
     check_routes(L)
     ids,layers=read_tex(str(HERE/'build'/'GYM.TEX'))
     hd_ids=read_trg(str(HERE/'build'/'GYM.TRG'))['ids']
-    assert len(hd_ids)<=250 and len(L.objtex)<=4096 and len(layers)==len(L.objtex)
+    total=check_home_budget(hd_ids, HERE/'build')
+    assert len(L.objtex)<=4096 and len(layers)==len(L.objtex)
     trg=(HERE/'build'/'GYM.TRG').stat().st_size
-    assert trg<63*1024**2
+    assert trg<2**31
     print('limits: items',len(L.items),'/ 256; rooms',len(L.rooms),'/ 254; HD texture ids',len(hd_ids),
-          '/ 250; objtex',len(L.objtex),'/ 4096; TRG',trg,'bytes /',63*1024**2)
+          'with engine and models up to',total,'/',MAX_IDS,'; objtex',len(L.objtex),'/ 4096; TRG',trg,'bytes /',2**31)
     variety()
     print('PASS: itemcheck')
 

@@ -4,6 +4,8 @@
 #include "game_tr1.h"
 #include "sound.h"
 #include "sound_mix.h"
+#include "home_weather.h"
+#include "dialogue_pose.h"
 #include <mmsystem.h>
 #include <algorithm>
 #include <atomic>
@@ -162,6 +164,10 @@ void listener() {
     const uint64_t now = GetTickCount64();
     const int room = at<int16_t>(g_base, tr1::RVA_CAMERA_ROOM);
     g_state.eye = camera_point();
+    const auto& p=g_state.eye;
+    // The inn and the A37 flyover share their rooms with open streets.
+    g_state.underCover=(room==198 && p.x>=-11 && p.x<6 && p.z>=167 && p.z<181 && p.y>-1.1f) ||
+                       (room==190 && p.x>=18 && p.x<29 && p.z>=352 && p.z<357 && p.y>-.75f);
     const bool outside = outside_room(room);
     g_state.outside = g_out_hold.update(outside ? 1 : 0, now) != 0;
     const int space = g_bank ? choose_space(*g_bank, g_level, room, g_state.eye, outside) : -1;
@@ -264,7 +270,7 @@ DWORD WINAPI load_worker(void* arg) {
             do {
                 if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
                 const wchar_t* ext = wcsrchr(data.cFileName, L'.');
-                if (!ext || (_wcsicmp(ext, L".sound") && _wcsicmp(ext, L".wav"))) continue;
+                if (!ext || (_wcsicmp(ext, L".sound") && _wcsicmp(ext, L".wav") && _wcsicmp(ext,L".lip"))) continue;
                 const uint64_t time = (uint64_t(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
                 files.push_back({data.cFileName, time ^ (uint64_t(data.nFileSizeHigh) << 32) ^ data.nFileSizeLow});
             } while (FindNextFileW(find, &data));
@@ -290,6 +296,9 @@ DWORD WINAPI load_worker(void* arg) {
             spaces.erase(std::remove_if(spaces.begin(), spaces.end(), [&](const Space& s) { return s.level != job.level; }), spaces.end());
             size_t memory = 0;
             for (Entry& e : entries) {
+                if (!e.follow.empty() && std::none_of(entries.begin(), entries.end(), [&](const Entry& other) {
+                    return !other.bed && other.follow.empty() && other.id == e.follow;
+                })) job.bank->problems.push_back(e.source + ":" + std::to_string(e.line) + ": unknown or nested follow target " + e.follow);
                 for (const std::string& w : e.where) {
                     if (w != "everywhere" && w != "outdoors" && w != "indoors" &&
                         std::none_of(spaces.begin(), spaces.end(), [&](const Space& s) { return s.id == w; }))
@@ -302,7 +311,15 @@ DWORD WINAPI load_worker(void* arg) {
                     // `track =` names a file in the game's own TRACKS folders (..\..\N\TRACKS\*.OGG), read where it is.
                     if (filename.empty() || !read_file(job.dir + L"\\" + filename, bytes, 64 * 1024 * 1024)) error = "cannot read the file (missing, or over 64 MiB)";
                     else if (is_ogg(bytes) ? decode_ogg(std::move(bytes), clip, error) : decode_wav(bytes, clip, error)) {
-                        const size_t size = clip.pcm.size() * 2 + clip.ogg.size();
+                        if (clip.ogg.empty() && !e.bed && !e.music && e.follow.empty()) {
+                            std::vector<uint8_t> lipdata;
+                            if(read_file(job.dir+L"\\"+filename+L".lip",lipdata,8+4096*12)){
+                                if(!lip::decode(lipdata,bytes,int(length(clip)*1000/clip.rate),clip.phones))
+                                    log("sound: %s stale or invalid lip timing, using envelope",e.id.c_str());
+                                else if(cfg_testing())log("sound: %s aligned %zu phones",e.id.c_str(),clip.phones.size());
+                            }
+                        }
+                        const size_t size = clip.pcm.size() * 2 + clip.ogg.size()+clip.phones.size()*sizeof(lip::Cue);
                         if (memory + size > 256 * 1024 * 1024) error = "decoded bank exceeds 256 MiB";
                         else {
                             memory += size; e.clips.push_back(std::move(clip));
@@ -383,6 +400,8 @@ void tick() {
     g_lara_outside = outside_room(at<int16_t>(g_lara, tr1::ITEM_ROOM));
     g_state.bank = g_bank.get(); g_state.tick = now; g_state.level = level;
     g_state.active = sound_mod.on; g_state.beds = g_beds;
+    g_state.rain=level==0 && rock_mod.on && (host[0x854]&1) ?
+        weather::current(daylight::clock_ticks().load(),weather::override_mode().load()).rate : 0.f;
     g_state.sfx = limit(at<int16_t>(host, 0x85C), int16_t(0), int16_t(10)) / 10.0f;
     g_state.music = limit(at<int16_t>(host, 0x85E), int16_t(0), int16_t(10)) / 10.0f;
     listener(); publish();
@@ -445,26 +464,78 @@ bool init() {
 
 namespace sound {
 bool outdoors() { return !g_dead && g_session && g_lara_outside; }
+// Publish a line and its optional music together. Followers are single takes with their own bus.
+// Their controls have the same start and stop commands, but never drive subtitle timing.
+static void command(size_t index, int variant, bool playing) {
+    const Entry& lead = g_bank->entries[index];
+    const uint32_t serial = ++g_serial;
+    g_state.controls[index] = {serial, variant, playing};
+    for (size_t i = 0; i < g_bank->entries.size(); ++i) {
+        const Entry& part = g_bank->entries[i];
+        if (part.level != lead.level || part.follow != lead.id || part.clips.empty()) continue;
+        g_state.controls[i] = {serial, 0, playing};
+    }
+    publish();
+}
 bool play(const char* id) {
     if (!id || !g_bank || !g_session || !g_state.active || !g_enabled.load() || !g_audio_hook) return false;
     for (size_t i = 0; i < g_bank->entries.size(); ++i) {
         const Entry& e = g_bank->entries[i];
-        if (e.bed || e.level != g_level || _stricmp(e.id.c_str(), id) != 0 || e.clips.empty()) continue;
+        if (e.bed || !e.follow.empty() || e.level != g_level || _stricmp(e.id.c_str(), id) != 0 || e.clips.empty()) continue;
         g_random ^= g_random << 13; g_random ^= g_random >> 17; g_random ^= g_random << 5;
         int variant = 0; const int n = static_cast<int>(e.clips.size());
         if (n > 1) { variant = static_cast<int>(g_random % (n - 1)); if (variant >= g_last_variant[i]) ++variant; if (g_last_variant[i] < 0) variant = static_cast<int>(g_random % n); }
         g_last_variant[i] = variant;
-        Control& c = g_state.controls[i]; c.serial = ++g_serial; c.variant = variant; c.playing = true;
-        publish(); return true;
+        command(i, variant, true);
+        return true;
     }
     log("sound: quest:0: cannot play '%s' in level %d (missing sound or WAV)", id, g_level);
     return false;
 }
 void engine(const EngineSound& e, float x, float y, float z) { g_state.engine = e; g_state.engine_at = {x, y, z}; }
+int cursor(const char* id, unsigned& serial) {
+    if (!id || !g_session || !g_bank || !g_enabled.load() || g_format.load() != 1) return -1;
+    for (size_t i = 0; i < g_bank->entries.size(); ++i) {
+        const Entry& e = g_bank->entries[i];
+        if (e.bed || e.level != g_level || _stricmp(e.id.c_str(), id) != 0) continue;
+        const auto& c = g_state.controls[i];
+        if (!c.playing || (serial && serial != c.serial)) return -1;
+        serial = c.serial;
+        return g_mixer.cursor(i, serial);
+    }
+    return -1;
+}
+int speech_lead(const char* id) {
+    if(!g_session || !g_bank || !g_enabled.load() || !g_audio_hook)return 0;
+    for(const auto& e:g_bank->entries)
+        if(e.level==g_level && !e.bed && e.follow.empty() && e.clips.size()==1 &&
+           !_stricmp(e.id.c_str(),id))return lip::lead(e.clips.front().phones);
+    return 0;
+}
+void speech(unsigned serial, int ms, acting::Pose& pose) {
+    if (!serial || !g_session || !g_bank || ms<0) return;
+    for (size_t i=0;i<g_bank->entries.size();++i) {
+        const auto& e=g_bank->entries[i];
+        const auto& c=g_state.controls[i];
+        if (c.serial!=serial || !c.playing || !e.follow.empty() || e.bed || e.level!=g_level ||
+            c.variant<0 || size_t(c.variant)>=e.clips.size()) continue;
+        const auto& clip=e.clips[c.variant];
+        if (clip.ogg.empty()){
+            acting::speech(pose,clip.pcm.data(),length(clip),clip.channels,clip.rate,ms);
+            if (!clip.phones.empty()) {
+                const auto shape=lip::sample(clip.phones,ms);
+                const float level=.58f+.42f*acting::unit(2.6f*pose.jaw+pose.wide);
+                pose.jaw=shape.jaw*level; pose.round=shape.round*level;
+                pose.wide=shape.wide*level; pose.bite=shape.bite;
+            }
+        }
+        return;
+    }
+}
 void stop(const char* id) {
     if (!id || !g_bank) return;
     for (size_t i = 0; i < g_bank->entries.size(); ++i) if (!g_bank->entries[i].bed && _stricmp(g_bank->entries[i].id.c_str(), id) == 0) {
-        Control& c = g_state.controls[i]; c.serial = ++g_serial; c.playing = false; publish();
+        if (g_bank->entries[i].follow.empty()) command(i, -1, false);
     }
 }
 }

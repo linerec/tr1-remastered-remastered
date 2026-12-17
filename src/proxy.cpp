@@ -18,6 +18,8 @@
 #include "sha256.h"
 #include "trg_size.h"
 #include "testctl.h"
+#include "home_story.h"
+#include <string>
 #include "wide_tex.h"
 
 // Targets of the exported stubs in stubs.asm (jmp [g_fwd_*]). Until the original DLL is found they point
@@ -149,7 +151,7 @@ void* alloc_near(void* target, size_t size) {
 // into the game. Vanilla Lara's Home has no end-level trigger, but it does end by itself: the tutorial's last line
 // (CD track 50, on the pool's rim) arms a countdown (0xB0BC: 4 s after its one-shot flag, LevelComplete), which with
 // this patch starts level 1 instead of going back to the title. trr_home's build drops those track-50 triggers.
-void home_exit_patch() {
+bool home_exit_patch() {
     struct Edit { uint32_t rva; uint8_t len; uint8_t old_[6]; uint8_t new_[6]; };
     static const Edit k_edits[] = {
         {0x17338, 2, {0x75, 0x86}, {0x75, 0x24}},                                        // jnz 0x172C0 -> jnz 0x1735E
@@ -159,19 +161,20 @@ void home_exit_patch() {
     for (const Edit& e : k_edits)
         if (memcmp(g_base + e.rva, e.old_, e.len) != 0) {
             log("home exit: bytes at +0x%X differ; Lara's Home ends at the title as before", e.rva);
-            return;
+            return false;
         }
     uint8_t* lo = g_base + 0x17338;
     const SIZE_T n = 0x17363 - 0x17338;
     DWORD old;
     if (!VirtualProtect(lo, n, PAGE_EXECUTE_READWRITE, &old)) {
         log("home exit: VirtualProtect failed (%lu)", GetLastError());
-        return;
+        return false;
     }
     for (const Edit& e : k_edits) memcpy(g_base + e.rva, e.new_, e.len);
     VirtualProtect(lo, n, old, &old);
     FlushInstructionCache(GetCurrentProcess(), lo, n);
     log("home exit: an end-level trigger in Lara's Home now starts level 1");
+    return true;
 }
 
 // SetRoomBounds, guarded (see game_tr1.h RVA_SET_ROOM_BOUNDS): "go on into the room behind this portal" only when the
@@ -328,6 +331,8 @@ void* trg_buffer(int32_t size, void* file) {
     return nullptr;
 }
 
+#include "home_flow.inl"
+
 // LoadTRG, then the big buffer goes: everything it keeps is copied out (the geometry to the GPU, the records into
 // the level memory pool) by the time it returns.
 uint64_t load_trg_hook(const char* level) {
@@ -449,7 +454,7 @@ bool init(HINSTANCE self) {
         log("tomb1_orig.dll matches the supported build (Steam build 25209630)");
     }
     g_base = reinterpret_cast<uint8_t*>(orig);
-    home_exit_patch();
+    if (home_exit_patch()) campaign::install();
     room_bounds_guard();
     hair_range_patch();
     trg_size_patch();

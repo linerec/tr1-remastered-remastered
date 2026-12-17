@@ -1,0 +1,387 @@
+// Included once in quest.cpp. Sample the native clips after movement and
+// contacts have been resolved. The renderer applies the result for one draw.
+namespace performance {
+struct Track {
+    motion::Actor actor;
+    float ankleHeight[2]{};
+    int idle=-1;
+    street::Frame raw{},visible{};
+};
+Track hero, residents[street::capacity];
+street::Rig playerRig{};
+float landingSpeed=0;
+int ticks=0,steps=0;
+int follow=-1,viewTicks=0,viewX=-530,viewY=-485,viewZ=-1480;
+double slip=0,corrected=0;
+bool enabled=true;
+
+void reset() {
+    acting::lens()=1.f;
+    acting::channel().clear();
+    home_draw::clear();
+    hero={};
+    for (auto& r:residents) r=Track{};
+    playerRig={};
+    ticks=steps=viewTicks=0;
+    slip=corrected=landingSpeed=0;
+    home_draw::cache().heroDraws=home_draw::cache().peopleDraws=0;
+    enabled=cfg_int(L"home",L"motion",1)!=0;
+}
+bool skeleton() {
+    if (playerRig.n) return true;
+    auto o=g_base+tr1::RVA_OBJECTS;
+    auto bones=*reinterpret_cast<int32_t**>(g_base+tr1::RVA_BONES_PTR);
+    if (!bones || at<int16_t>(o,tr1::OBJECT_NMESHES)!=15 || at<int>(o,tr1::OBJECT_BONE_INDEX)!=0) return false;
+    street::Rig rig{};
+    rig.n=15;
+    for (int j=1;j<=6;++j) {
+        auto b=bones+(j-1)*4;
+        if (std::abs(b[1])>120 || b[2]<0 || b[2]>260 || std::abs(b[3])>120) return false;
+        rig.joint[j]=uint8_t(j);
+        rig.bones[j]={int16_t(j==4?0:j-1),int16_t(b[1]),int16_t(b[2]),int16_t(b[3])};
+    }
+    playerRig=rig;
+    return true;
+}
+bool sample(int anim,float offset,int n,street::Frame& out) {
+    auto a=anim_at(anim);
+    const int span=at<int16_t>(a,tr1::ANIM_FRAME_END)-at<int16_t>(a,tr1::ANIM_FIRST_FRAME);
+    const int rate=a[8];
+    if (!rate || span<0 || offset<0 || offset>=span+1.f || n<14 || n>27) return false;
+    auto data=at<uint8_t*>(a,0);
+    if (!data) return false;
+    int key=int(offset)/rate;
+    auto src=data+key*street::bytes(n);
+    if (at<int16_t>(src,18)!=n) return false;
+    std::memcpy(&out,src,street::bytes(n));
+    float part=offset-key*rate;
+    if (part>0 && (key+1)*rate<=span) {
+        street::Frame next{};
+        auto other=src+street::bytes(n);
+        if (at<int16_t>(other,18)!=n) return false;
+        std::memcpy(&next,other,street::bytes(n));
+        street::blend(out,out,next,part/rate);
+    }
+    return true;
+}
+void animate(Track& track,uint8_t* item,const street::Rig& rig,int index,int scratch,
+             int idle,int mode,bool stride,bool feet,int spine,float landing=0) {
+    auto& actor=track.actor;
+    const bool player=index==home_draw::player;
+    const int anim=at<int16_t>(item,tr1::ITEM_ANIM);
+    if (anim<0 || anim>=spar::firstStyle+5 || idle<0 || idle>=1216) { actor.reset(); return; }
+    if (idle!=track.idle) {
+        street::Frame stand{};
+        if (!sample(idle,0,rig.n,stand)) { actor.reset(); return; }
+        for (int k=0;k<2;++k)
+            track.ankleHeight[k]=street::ankle(rig,stand,k).y;
+        track.idle=idle;
+        actor.reset();
+    }
+    auto a=anim_at(anim);
+    auto pose=street_pose(item);
+    const int first=at<int16_t>(a,tr1::ANIM_FIRST_FRAME);
+    int key=at<int16_t>(item,tr1::ITEM_FRAME)-first;
+    float phase=float(key);
+    if (stride) {
+        float pace=std::fabs(at<int32_t>(a,12)/65536.f);
+        phase=actor.stride(pose,mode,key,pace,at<int16_t>(a,tr1::ANIM_FRAME_END)-first+1);
+    }
+    street::Frame frame{};
+    if (!sample(anim,phase,rig.n,frame)) { actor.reset(); return; }
+    auto floor=[&](street::V point) {
+        int16_t room=at<int16_t>(item,tr1::ITEM_ROOM);
+        int y=floor_at(int(std::lround(point.x)),int(pose.y)-256,int(std::lround(point.z)),&room);
+        return y==tr1::NO_HEIGHT ? 1000.f : y-pose.y;
+    };
+    // Transitions are shorter in a contact move. Do not soften its actual impact.
+    const bool test=player && feet && cfg_testing() && actor.continuous(pose);
+    street::Frame raw=frame;
+    auto before=actor.last;
+    street::Frame old=track.visible;
+    actor.pose(rig,frame,pose,mode,feet?5:3,spine,track.ankleHeight,feet,landing,floor);
+    if (test && std::hypot(before.x-pose.x,before.z-pose.z)>3) {
+        for (int leg=0;leg<2;++leg) if (actor.feet[leg].weight==1) {
+            auto prev=motion::world(before,street::ankle(rig,old,leg));
+            auto source=motion::world(before,street::ankle(rig,track.raw,leg));
+            auto initial=motion::world(pose,street::ankle(rig,raw,leg));
+            auto current=motion::world(pose,street::ankle(rig,frame,leg));
+            slip+=std::hypot(initial.x-source.x,initial.z-source.z);
+            corrected+=std::hypot(current.x-prev.x,current.z-prev.z);
+            ++steps;
+        }
+    }
+    if(player && fight.swing.active()){
+        street::Frame upper{};
+        if(sample(spar::first+fight.swing.move,float(fight.swing.age),15,upper))
+            fight.swing.overlay(frame,upper);
+    }else if(!player && !bodies[index].routine.active && bodies[index].mind.mood==spar::Calm && !bodies[index].attention.remaining)
+        social::glance(frame,rig,bodies[index].personal.look);
+    track.raw=raw;
+    track.visible=frame;
+    home_draw::stage(index,item,scratch,frame);
+}
+bool moving_clip(uint8_t* lara) {
+    const int anim=at<int16_t>(lara,tr1::ITEM_ANIM);
+    return enabled && street::state().cabinBytes && anim>=0 && anim<200 &&
+        poses::bank().find(0,"recoil.jab") && skeleton();
+}
+// The seat is a visual performance at a fixed story mark, with the feet
+// planted in model space. A camera can follow the neck without chasing the
+// smaller rotations of the eyes, chin or head.
+street::V neckDelta{};
+int setTalk=-1;
+bool lounge(uint8_t* actor,street::Frame& f,const acting::Pose& pose){
+    const int ti=g_scene.on?g_scene.talk:g_run.on?g_run.talk:-1;
+    if(ti<0 || size_t(ti)>=g_script.talks.size() || !story::state().inHome ||
+       at<int16_t>(actor,tr1::ITEM_ROOM)!=198)return false;
+    const int dx=30167+props::snugX-at<int32_t>(actor,tr1::ITEM_POS_X), dz=674227+props::snugZ-at<int32_t>(actor,tr1::ITEM_POS_Z);
+    const auto& id=g_script.talks[ti].id;
+    const StageCue* c=cinema_cue();
+    if(c && c->body!="sit" && c->body!="listen" && c->body!="chin" && c->body!="palm" &&
+       c->body!="cheque" && c->body!="unfold" && c->body!="rise")return false;
+    const bool bill=id=="appointment", call=id=="hill_call", aside=id=="weighing_up";
+    const bool approach=id=="take_counter" && !g_scene.on && at<int16_t>(actor,tr1::ITEM_ANIM)==103;
+    if(!approach && ((!bill && !call && !aside) || !g_scene.on ||
+                     std::abs(dx)>300 || std::abs(dz)>300))return false;
+    const auto& bank=poses::bank();
+    auto sit=bank.find(0,"inn.sit"),listen=bank.find(0,"inn.listen"),palm=bank.find(0,"inn.palm"),
+         chin=bank.find(0,"inn.chin"),breath=bank.find(0,"inn.breath");
+    if(!sit || !listen || !palm || !chin || !breath)return false;
+    const auto now=GetTickCount64();
+    if(approach){
+        // During the last turn, transfer weight and glance towards the counter.
+        const float t=float(now-g_go.start_ms)*.0038f;
+        f=sit->sample(4.f+2.f*std::sin(t));
+        const auto glance=street::decode((uint32_t(int(24.f*std::cos(t*.65f)))&1023)<<10);
+        f.rot[14]=street::encode(glance*street::decode(f.rot[14]));
+        return f.n==15;
+    }
+    const int line=g_scene.line;
+    const float ms=line>=0?float(line_clock(now)):0.f;
+    const float key=12.f*acting::unit((pose.lean+3.f)/9.f);
+    const float inhale=.5f+.5f*std::sin(float(now%4200)*.001496f);
+    const float raise=c ? float(c->body=="palm") : call && line==1?acting::ease((ms-2670)/540.f)*acting::ease((4630-ms)/1010.f):0;
+    // Unfold from a hand at the chin into the listening pose on the actor's
+    // weight shift. Pauses, different takes and frame previews share this cue.
+    const float chinWeight=c && c->body=="unfold" ? 1.f-acting::ease((pose.lean+2.f)/5.f)
+                                                  : float(c && c->body=="chin");
+    const float reflect=c ? chinWeight : call && line==6?acting::ease(ms/950.f)*acting::ease((3490-ms)/960.f):
+                        aside && line==0?acting::ease(ms/1300.f):0;
+    // blend writes only the root and angles. Keep the source frame's joint count and bounds.
+    f=listen->sample(key);
+    street::blend(f,f,breath->sample(key),inhale);
+    const float drawTime=c?float(shot_clock(int(ms)))*.36f:ms;
+    if(c ? c->body=="cheque" && drawTime<2760 : call && line==1 && ms<2760){
+        if(const auto clip=bank.find(0,"inn.cheque"))
+            street::blend(f,f,clip->sample(drawTime*.03f),acting::ease((2760-drawTime)/530.f));
+    }
+    if(raise>0)street::blend(f,f,palm->sample(key),raise);
+    if(reflect>0)street::blend(f,f,chin->sample(key),reflect);
+    if(c){
+        if(c->body=="sit")f=sit->sample((ms-c->duration+2320.f)*.022f);
+        if(c->body=="rise")f=sit->sample(44.f-44.f*acting::unit(ms/1720.f));
+    }else if(bill && line==0 && now-g_scene.start_ms<1500){
+        f=sit->sample(float(now-g_scene.start_ms)*.030f);
+    }else if(aside && line==1){
+        const float shift=acting::unit(ms/500.f);
+        street::blend(f,f,listen->at(12),acting::ease(shift));
+        if(ms>500.f)street::blend(f,f,sit->sample(44.f-42.f*acting::unit((ms-500.f)/1410.f)),
+                                    acting::ease((ms-500.f)/380.f));
+    }
+    if(f.n!=15)return false;
+    // Walking can finish anywhere within a step of the mark. Ease onto the same
+    // cushion from either aisle. The game retains the actual item position.
+    float lock=bill && line==0 ? acting::ease(float(now-g_scene.start_ms)/1210.f) : 1.f;
+    if(c)lock=1.f;
+    else if(aside && line==1)lock*=1.f-acting::ease((ms-600.f)/1280.f);
+    f.root[0]+=int16_t(std::lround(dx*lock));
+    f.root[2]+=int16_t(std::lround(dz*lock));
+    if(line>=0){
+        auto bones=*reinterpret_cast<int32_t**>(g_base+tr1::RVA_BONES_PTR);
+        if(bones){
+            auto offset=[&](int i){auto b=bones+4*(i-1);return street::V{float(b[1]),float(b[2]),float(b[3])};};
+            street::V root{float(f.root[0]),float(f.root[1]),float(f.root[2])};
+            neckDelta=root+street::decode(f.rot[0])*(offset(7)+street::decode(f.rot[7])*offset(14))-street::V{-8,-684,-20};
+            setTalk=ti;
+        }
+    }
+    return true;
+}
+// Both sides of a conversation sample the same line clock. The resident
+// uses its dedicated two-key slot until end_talk restores the previous pose.
+bool paired(uint8_t* actor,street::Frame& f) {
+    if(!g_scene.on || g_scene.npc<0 || size_t(g_scene.npc)>=g_npc.size())return false;
+    const auto& t=g_script.talks[g_scene.talk];
+    if(g_scene.line<0 || size_t(g_scene.line)>=t.lines.size())return false;
+    const int i=g_npc[g_scene.npc].item;
+    if(!street::person(i))return false;
+    auto item=item_at(i);
+    const auto& slot=street::state().slots[i];
+    if(at<int16_t>(item,tr1::ITEM_OBJECT)!=slot.oid || slot.oid!=g_script.npcs[g_scene.npc].object)return false;
+    const bool pair=!t.performance.empty();
+    if(!pair && (g_npc[g_scene.npc].gesture>=0 || g_npc[g_scene.npc].walking || bodies[i].down))return false;
+    const bool speaking=t.lines[g_scene.line].speaker==g_script.npcs[g_scene.npc].id;
+    const std::string key=pair?t.performance+"."+std::to_string(g_scene.line+1):
+                               speaking?"daily.chat":"daily.listen";
+    auto& bank=poses::bank();
+    auto lead=bank.find(0,key.c_str()), peer=bank.find(slot.oid,key.c_str());
+    if(!peer || (pair && (!lead || lead->size()!=peer->size())))return false;
+    float frame=.030f*line_clock(GetTickCount64());
+    if(!pair && !peer->loop && peer->size()>1){
+        const float span=float(peer->size()-1);
+        frame=span-std::fabs(std::fmod(frame,span*2)-span);
+    }
+    auto friendPose=peer->sample(frame);
+    if(pair)f=lead->sample(frame);
+    if((pair && f.n!=15) || friendPose.n!=street::state().rigs[slot.oid].n ||
+       friendPose.n<14 || friendPose.n>27 || slot.anim<1228 || slot.anim>=1396)return false;
+    auto a=anim_at(slot.anim);
+    auto data=at<uint8_t*>(a,0);
+    if(!data || a[8]!=1 || at<int16_t>(a,tr1::ANIM_FIRST_FRAME) || at<int16_t>(a,tr1::ANIM_FRAME_END) ||
+       at<int16_t>(data,18)!=friendPose.n)return false;
+    const int n=street::bytes(friendPose.n);
+    if(g_scene.posed<0){
+        g_scene.posed=i;
+        g_scene.scratch=slot.anim;
+        g_scene.saved_anim=at<int16_t>(item,tr1::ITEM_ANIM);
+        g_scene.saved_key=at<int16_t>(item,tr1::ITEM_FRAME);
+        g_scene.bytes=2*n;
+        std::memcpy(g_scene.saved_pose,data,2*n);
+    }
+    if(g_scene.posed!=i || slot.anim!=g_scene.scratch || g_scene.bytes!=2*n)return false;
+    std::memcpy(data,&friendPose,n);
+    std::memcpy(data+n,&friendPose,n);
+    npc_set_anim(item,slot.anim);
+    if(cfg_testing()){
+        static int last=-1;
+        int tag=g_scene.talk*1000+g_scene.line;
+        if(last!=tag){
+            auto p=street_pose(actor), q=street_pose(item);
+            log("Home: paired %s rig %d frames %d gap %.0f",key.c_str(),int(slot.oid),peer->size(),std::hypot(q.x-p.x,q.z-p.z));
+            last=tag;
+        }
+    }
+    return pair;
+}
+// Offsets are composed on the actual gesture, including its hand placement.
+// Only the staged frame moves. The game keeps the collision and animation clock.
+void dialogue(uint8_t* actor,int anim,const acting::Pose& pose) {
+    street::Frame f{};
+    const auto* setup=cinema_cue();
+    const int elapsedLine=line_clock(GetTickCount64());
+    const bool approach=setup && setup->body=="sit" && elapsedLine<setup->duration-2320;
+    const bool seated=!approach && (paired(actor,f) || lounge(actor,f,pose));
+    bool staged=false;
+    if(auto c=cinema_cue()){
+        const int localMs=line_clock(GetTickCount64());
+        const int elapsed=shot_clock(localMs);
+        const auto& bank=poses::bank();
+        if(!seated){
+            const std::string key=approach || c->body=="welcome" || c->body=="guide" || c->body=="stride"?"stage.poise":"stage."+c->body;
+            const bool move=g_scene.stride>=0;
+            const auto clip=bank.find(0,move?"stage.stride":key.c_str());
+            const float phase=move?float(g_scene.stride):
+                              (clip && c->role=="greet" && c->body=="greet")?c->phase(localMs)*(clip->size()-1):
+                              (c->body=="lift" ? (std::max)(0,localMs-c->duration+1600):
+                               c->body=="hook" ? localMs:elapsed)*.030f;
+            if(clip){f=clip->sample(phase);staged=f.n==15;}
+        }
+    }
+    if(!staged && !seated && anim==103){
+        if(const auto clip=poses::bank().find(0,"stage.poise")){
+            float time=g_scene.on?float(GetTickCount64()-g_scene.start_ms):float(GetTickCount64()%100000);
+            f=clip->sample(.03f*time);
+            staged=f.n==15;
+        }
+    }
+    if(!staged && !seated && anim!=103 && !lara_gesturing(actor))return;
+    const int local=at<int16_t>(actor,tr1::ITEM_FRAME)-at<int16_t>(anim_at(anim),tr1::ANIM_FIRST_FRAME);
+    if (!staged && !seated && !sample(anim,float(local),15,f)) return;
+    auto turn=[&](int joint,float pitch,float yaw,float roll){
+        auto angle=[](float d) {return uint32_t(int(std::lround(d*(1024.f/360.f))))&1023;};
+        const auto adjust=street::decode((angle(pitch)<<20)|(angle(yaw)<<10)|angle(roll));
+        f.rot[joint]=street::encode(adjust*street::decode(f.rot[joint]));
+    };
+    // Positive local pitch lifts the eyes. Balance a forward bend at the neck.
+    if (!seated && (!setup || setup->body!="ink")) turn(7,-pose.lean,pose.shoulder,-pose.tilt*.31f);
+    turn(14,(seated?0.f:pose.lean)+pose.nod,pose.turn-(seated?0.f:pose.shoulder),pose.tilt);
+    // Settle the hand below the speaking mouth at the apex of the thinking gesture.
+    if (!seated && anim==163 && gesture_anim(g_script.lara_gestures,"think")==anim) {
+        const int span=at<int16_t>(anim_at(anim),tr1::ANIM_FRAME_END)-at<int16_t>(anim_at(anim),tr1::ANIM_FIRST_FRAME);
+        const float t=acting::ease((local-6)/21.f)*acting::ease((span-local-12)/25.f);
+        turn(8,-14.f*t,6.f*t,0);
+    }
+    home_draw::stage(home_draw::player,actor,1409,f);
+}
+void tick(uint8_t* lara) {
+    home_draw::clear();
+    setTalk=-1;
+    acting::Pose expression{};
+    const bool event=g_scene.on || g_run.on;
+    const bool directed=(enabled || event) && line_pose(expression);
+    if (directed) acting::channel().publish(expression);
+    else acting::channel().clear();
+    if (viewTicks) --viewTicks;
+    if ((!enabled && !event) || !street::state().ready || !street::state().sparring || g_sess.level!=0 ||
+        !poses::bank().find(0,"recoil.jab")) return;
+    const auto p=street_pose(lara);
+    const bool free=!g_scene.on && !g_run.on && !bike_riding() && !menu_is_open() && !wheel_is_open();
+    int anim=at<int16_t>(lara,tr1::ITEM_ANIM);
+    if (directed || event) dialogue(lara,anim,expression);
+    if (directed && cfg_testing() && !cinema_cue() && at<int16_t>(lara,tr1::ITEM_ROOM)==198) {
+        static int last=-1;
+        int key=g_scene.talk*100+g_scene.line;
+        if(setTalk<0 || !home_draw::cache().sample[home_draw::player].item)log("Home: seat missing %d",key);
+        else if(key!=last)log("Home: seat active %d (neck %.1f %.1f %.1f)",key,neckDelta.x,neckDelta.y,neckDelta.z);
+        last=key;
+    }
+    const bool spar=(anim>=spar::first && anim<spar::first+spar::Count) || spar::styled(anim);
+    const bool walking=anim>=0 && anim<200 && !lara_gesturing(lara);
+    if (free && (walking || spar || anim==1409) && lara_free(lara) &&
+        !at<int16_t>(tr1::lara_info(),tr1::INFO_GUN_STATUS) && skeleton()) {
+        animate(hero,lara,playerRig,home_draw::player,1409,103,anim,false,walking,7,landingSpeed);
+        if (landingSpeed>0 && cfg_testing()) log("motion: landing %.0f",landingSpeed);
+        landingSpeed=0;
+    } else {
+        hero.actor.reset();
+        if (free && (at<uint16_t>(lara,tr1::ITEM_FLAGS)&tr1::ITEM_AIRBORNE))
+            landingSpeed=std::fmax(0.f,float(at<int16_t>(lara,tr1::ITEM_FALL_SPEED)));
+        else if (!free || at<int16_t>(tr1::lara_info(),tr1::INFO_WATER_STATUS)) landingSpeed=0;
+    }
+    for (size_t k=0;k<g_npc.size();++k) {
+        auto& r=g_npc[k];
+        int i=r.item;
+        if (!street::person(i)) continue;
+        auto& track=residents[i];
+        auto& s=bodies[i];
+        auto item=item_at(i);
+        const auto slot=street::state().slots[i];
+        const auto q=street_pose(item);
+        if (!free || s.down || r.gesture>=0 || r.walking || r.turning ||
+            std::fabs(q.x-p.x)>9800 || std::fabs(q.z-p.z)>9800 || std::fabs(q.y-p.y)>3800 ||
+            at<int16_t>(item,tr1::ITEM_OBJECT)!=slot.oid) {
+            if (track.actor.live) track.actor.reset();
+            continue;
+        }
+        int a=at<int16_t>(item,tr1::ITEM_ANIM);
+        const bool custom=a==slot.anim;
+        if (!custom && (a<0 || a>=1216)) continue;
+        const auto& rig=street::state().rigs[slot.oid];
+        const auto& d=g_script.npcs[k];
+        const bool walk=!custom && r.route_moving && r.route_anim==2;
+        int tag=a;
+        if (custom) tag=2000+int(s.mind.mood)*32+(s.reaction.move!=spar::Rest?16+int(s.reaction.move):
+                       s.mind.wind?1+s.mind.choice:0);
+        const auto* task=daily::find(s.routine.active);
+        const bool seated=task && task->context==daily::Seat && !s.routine.approaching;
+        const bool ground=!custom || (!seated && s.reaction.move==spar::Rest && !s.mind.wind);
+        animate(track,item,rig,i,slot.anim,r.base+(std::max)(0,d.anim_idle),tag,walk,ground,0);
+    }
+    if (cfg_testing() && ++ticks%90==0) {
+        const auto& c=home_draw::cache();
+        log("motion: draws %u player %u residents, planted %d drift %.2f -> %.2f, anim %d",
+            c.heroDraws,c.peopleDraws,steps,steps?slip/steps:0.,steps?corrected/steps:0.,anim);
+    }
+}
+}

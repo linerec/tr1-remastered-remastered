@@ -5,12 +5,14 @@ on the processor) is needed once for each sentence: its vectors are kept in emb/
   python generate.py encode          emb/ for every sentence below
   python generate.py make [id ...]   raw/<id>_<n>.npz, 6 takes each
 Then: motion.py sheet shows them on the game's people, motion.py import takes one over."""
+import json
 import hashlib
 import os
 import sys
 import time
 HERE = os.path.dirname(os.path.abspath(__file__))
-EMB = os.path.join(HERE, 'emb'); RAW = os.path.join(HERE, 'raw')
+JOB = os.environ.get('TRR_MOTION_JOB', HERE)
+EMB = os.path.join(JOB, 'emb'); RAW = os.path.join(JOB, 'raw')
 os.makedirs(EMB, exist_ok=True); os.makedirs(RAW, exist_ok=True)
 K = os.environ.get('KIMODO') or os.path.expanduser('~/kimodo')
 os.environ.setdefault('TEXT_ENCODERS_DIR', K + '/text_encoders')
@@ -26,6 +28,20 @@ CLIPS = {
     'think':    (4.0, 'A person stands in place, puts one hand on the chin and tilts the head, thinking.'),
     'facepalm': (3.5, 'A person stands in place, puts the right hand on the forehead and slowly shakes the head in disbelief.'),
 }
+if 'TRR_MOTION_JOB' in os.environ:
+    with open(os.path.join(JOB, 'motion.json'), encoding='utf8') as stream:
+        request = json.load(stream)
+    if 'clips' in request:
+        import re
+        CLIPS = request['clips']
+        if not CLIPS or any(not re.fullmatch('[a-z][a-z0-9_]{0,39}', name) or not 1 <= seconds <= 12
+                            or not isinstance(text, str) or not text.strip()
+                            for name, (seconds, text) in CLIPS.items()):
+            raise ValueError('Invalid motion batch')
+    else:
+        CLIPS = {'preview': (request['seconds'], request['prompt'])}
+
+
 def path(t): return os.path.join(EMB, hashlib.sha1(t.encode()).hexdigest()[:16] + '.npy')
 class Cached:
     """kimodo's text encoder interface, from emb/"""

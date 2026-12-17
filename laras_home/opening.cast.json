@@ -1,0 +1,70 @@
+{
+  "scenes": {
+    "natla_call": [
+      {
+        "from": 1,
+        "to": 6,
+        "scene": "study",
+        "lara": "tired, wry with an old friend, still ready to hang up",
+        "bea": "smiling, make her ask for the next detail"
+      },
+      {
+        "from": 7,
+        "to": 9,
+        "scene": "study",
+        "lara": "stay dry, let a question slip out, then lower your voice about the rain",
+        "bea": "let her silence land, ease off gently"
+      },
+      {
+        "from": 10,
+        "to": 11,
+        "scene": "study",
+        "lara": "concede as little as possible, soften the last reply",
+        "bea": "give directions in the same intimate voice, then hesitate"
+      }
+    ],
+    "appointment": [
+      {
+        "from": 12,
+        "to": 20,
+        "scene": "inn",
+        "lara": "social courtesy at minimum effort",
+        "larson": "greet her like a celebrity, then ease down to conversational volume. Sell the room with absolute sincerity. Let the excuses slip out a beat late",
+        "landlord": "your hands are occupied, the reply costs nothing"
+      }
+    ],
+    "hill_call": [
+      {
+        "from": 21,
+        "to": 26,
+        "scene": "inn",
+        "lara": "low and dry, barely humour the sales pitch",
+        "natla": "hold the gracious smile, selling a story you have rehearsed"
+      },
+      {
+        "from": 27,
+        "to": 29,
+        "scene": "inn",
+        "lara": "same dry low register, conceal recognition, a short breath and more precise consonants",
+        "natla": "keep her listening, suppress the satisfaction"
+      },
+      {
+        "from": 30,
+        "to": 31,
+        "scene": "inn",
+        "lara": "hold the previous low register, recover your distance, keep the joke private",
+        "natla": "press for commitment without sounding impatient"
+      }
+    ],
+    "weighing_up": [
+      {
+        "from": 32,
+        "to": 37,
+        "scene": "inn",
+        "lara": "same quiet register, deflect the question and sound out the local men",
+        "larson": "same conversational Texas lilt, a fraction quieter. Fishing for a yes to report to the boss, then quietly appeal to the landlord for help",
+        "landlord": "weigh the customer while getting on with the job"
+      }
+    ]
+  }
+}

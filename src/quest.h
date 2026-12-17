@@ -9,6 +9,8 @@
 #include <windows.h>
 
 #include <climits>
+#include <cmath>
+#include "dialogue_pose.h"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -31,7 +33,7 @@ struct Cond {
 struct Action {
     enum Kind {
         kSet, kClear, kGive, kTake, kWalk, kTurn, kMove, kAnim, kNote, kPlay, kWait, kFade, kOutfit, kOpen, kClose,
-        kSound, kLook
+        kSound, kLook, kChapter, kCue, kStopSound
     } kind = kSet;
     std::string arg;        // flag, item, NPC ("lara" for her), talk, [item] id; wait: "" (a time), lara or an NPC
     std::wstring text;      // note
@@ -58,8 +60,64 @@ struct Line {
 };
 
 enum class Trigger { kEnter, kTalk, kUse, kAuto };
-enum class Shot { kAuto, kOverNpc, kOverLara, kNone, kView };
+enum class Shot { kAuto, kOverNpc, kOverLara, kNone, kView, kPortrait };
 
+// A cut is tied to one subtitle. The six components are eye XYZ and target XYZ.
+struct CameraCut {
+    int line = 0, at = 0, duration = 0;
+    bool local = false, partner = false, pair = false;
+    double from[6] = {}, to[6] = {};
+    double lens = 1.;
+};
+// A cue is one timed subtitle or a silent interval. Motion marks and camera
+// keys use the same local mixer clock, including any intentional pre-roll.
+struct Mark { int ms=0; double x=0,z=0,yaw=0; };
+// Clips append to the inn's private bank. Names in the script are stable
+// across re-recordings. Never read an animation index supplied by a script.
+inline int host_slot(const std::string& take) {
+    static constexpr const char* names[]={"welcome","greet","guide","recoil","leak","pitch","press","aside"};
+    static constexpr int slots[]={1429,1430,1431,1437,1438,1439,1440,1441};
+    for(size_t i=0;i<sizeof(slots)/sizeof(*slots);++i)if(take==names[i])return slots[i];
+    return -1;
+}
+struct StageCue {
+    int slate=0, duration=0, reveal=0;
+    std::string body, glass, sound;
+    std::vector<Mark> path, partner;
+    std::string role;
+    double from=0, to=1;
+    // The two ends of a line meet at the same frame even after a voice change.
+    float phase(int ms) const {
+        const double t=ms<=0?0.:ms>=duration?1.:double(ms)/duration;
+        return float(from+(to-from)*t);
+    }
+};
+// A 30-frame stride covers 660 units. Integrate the distance actually
+// walked so a change of pace or a new subtitle cannot swap the lead foot.
+// Stateless for the editor, which can seek to any frame in either direction.
+inline double stride_frame(const std::vector<StageCue>& cues,int line,int ms,bool partner) {
+    if(size_t(line)>=cues.size())return -1;
+    int first=line;
+    while(first>0 && cues[first-1].slate==cues[line].slate)--first;
+    double units=0;
+    for(int j=first;j<=line;++j){
+        const auto& path=partner?cues[j].partner:cues[j].path;
+        for(size_t k=1;k<path.size();++k){
+            const auto& a=path[k-1];
+            const auto& b=path[k];
+            const int duration=b.ms-a.ms;
+            if(duration<=0)continue;
+            const double length=1024.*std::hypot(b.x-a.x,b.z-a.z);
+            const bool walking=length*1000.>180.*duration;
+            if(j==line && ms<b.ms){
+                if(!walking || ms<a.ms)return -1;
+                return (units+length*(ms-a.ms)/duration)/22.;
+            }
+            if(walking)units+=length;
+        }
+    }
+    return -1;
+}
 struct Talk {
     std::string id, file;
     int level = -1;                 // -1: every level
@@ -73,8 +131,16 @@ struct Talk {
     double look[3] = {0, 0, 0};
     std::wstring prompt;            // use / talk: the hint shown in reach ("Open the door"); "" = default
     std::vector<Line> lines;
+    std::vector<std::string> dub;   // One optional sound id per subtitle.
+    std::vector<CameraCut> cuts;
+    std::vector<StageCue> cues;
+    std::vector<acting::Beat> beats, reactions;
+    std::string performance;  // Per-line MOT clips for both actors, indexed by rig.
     std::vector<Action> actions;
 };
+
+// Returns the active movement in its authored coordinates, or null for the talk's normal camera.
+const CameraCut* camera_cut(const Talk& talk, int line, int ms, double frame[6]);
 
 struct Waypoint {
     double x = 0, z = 0;          // blocks
@@ -99,6 +165,7 @@ struct Npc {
     int anim_walk_start = -1, anim_walk = -1, anim_walk_stop = -1;
     int walk_speed = 10;            // units per tick (30 ticks a second)
     int shoulder = 1;               // the camera's side over its shoulder: +1 right, -1 left
+    lip::Profile mouth{};
     std::string voice;               // sound id, played when one of its lines appears
     std::vector<Waypoint> route;
     bool route_back = false;         // there and back, otherwise a loop
@@ -134,7 +201,22 @@ struct Barrier {
     std::vector<Cond> open_when;              // empty: always closed
 };
 
+// Read-only dialogue tied to the current quest session. It is never archived
+// in a resident's book and cannot contain actions.
+struct QuestPhase {
+    std::string id;
+    std::vector<Cond> when;
+    std::wstring line[3];  // answer, detail, aside
+};
+struct QuestTopic {
+    std::string id,file,npc,type;
+    int level=-1;
+    std::wstring cue;
+    std::vector<QuestPhase> phases;
+    bool valid=true;
+};
 struct Script {
+    std::vector<QuestTopic> topics;
     std::vector<Npc> npcs;
     std::vector<Zone> zones;
     std::vector<Barrier> barriers;
@@ -178,6 +260,8 @@ struct World {
     virtual bool seen(const std::string& talk) const = 0;
 };
 bool holds(const std::vector<Cond>& when, const World& w);
+int current_phase(const QuestTopic& topic,int level,const World& w);
+bool topic_matches(std::wstring cue,std::wstring question);
 
 // TR1 object id of an item name ("pistols", "key1" ...), -1 for an unknown name.
 int item_object(const std::string& name);
@@ -198,8 +282,18 @@ std::wstring widen(const std::string& utf8);
 // everything but the clock.
 struct QuestUi {
     uint32_t serial = 0;
+    bool bicycle = false;
     bool scene = false;            // a talk plays with a camera shot: the letterbox is in
     bool box = false;              // a line is up
+    struct Remark { wchar_t name[48],text[192]; unsigned minute,serial; };
+    Remark heard[3]{};
+    struct TownPanel {
+        enum { pageSize=5 };
+        int mode=0,selected=0,page=0,pages=0;
+        bool fixed[pageSize]{};
+        wchar_t title[96]{},hint[112]{},rows[pageSize][80]{},text[256]{};
+    } town;
+    wchar_t resident[48] = L"", ambient[192] = L""; // optional, non-blocking street subtitle
     wchar_t speaker[48] = L"";
     wchar_t text[640] = L"";
     ULONGLONG line_ms = 0;         // when the line started (the typewriter counts from here)
@@ -207,8 +301,12 @@ struct QuestUi {
     int cps = 45;                  // typewriter characters a second (0: at once)
     bool more = false;             // another line follows
     wchar_t prompt[96] = L"";      // in reach of something: "Talk to Winston"
+    int beat = -1, beat_end = 0;    // optional rhythm strip under the combat prompt
+    uint32_t beat_windows = 0;
     wchar_t note[200] = L"";       // a quest note ("do = note ...")
     ULONGLONG note_ms = 0;
+    int injury = 0, health = 0;
+    ULONGLONG impact_ms = 0;
     wchar_t font[48] = L"";        // the language file's font
     wchar_t next[24] = L"Next", close[24] = L"Close", quest[24] = L"Q U E S T";   // and its words for these
     float fade_from = 0, fade_to = 0;  // the black over the game: from, to (0 clear .. 1 black)

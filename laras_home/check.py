@@ -1,7 +1,7 @@
 import sys, os, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from trlev import read_level, GAME
-from trg import read_trg
+from trg import read_vertices, read_trg
 A = read_level(os.path.join(GAME, '1', 'DATA', 'GYM.PHD'))
 B = read_level(os.path.join(GAME, '2', 'DATA', 'ASSAULT.TR2'))
 TB = read_trg(os.path.join(GAME, '2', 'DATA', 'ASSAULT.TRG'), False)
@@ -12,7 +12,7 @@ EX = [0,1,2,3,4,5,6,12,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,35,
 print('n exterior', len(EX), 'alts', [(e, B.rooms[e].alt) for e in EX if B.rooms[e].alt != -1])
 print('sectors', sum(B.rooms[e].nx*B.rooms[e].nz for e in EX))
 blob = TB['blob']; ni, nv = struct.unpack_from('<II', blob, 0)
-V = blob[8+ni*4:]
+V = read_vertices(blob)
 layers = set(); ntri = 0
 idx = struct.unpack_from('<%dI' % ni, blob, 8)
 for e in EX:
@@ -22,7 +22,7 @@ for e in EX:
         s, n = rec[5], rec[6]+rec[8]+rec[10]
         ntri += n // 3
         for i in idx[s:s+n]:
-            layers.add(V[i*20+11])
+            layers.add(int(V['n'][i, 3]))
 print('HD tris', ntri, 'layers used', len(layers), 'of', len(TB['ids']))
 used_ot = set(); tiles = set()
 for e in EX:

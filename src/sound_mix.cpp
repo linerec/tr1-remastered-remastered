@@ -113,6 +113,17 @@ bool room_list(const std::string& s, std::vector<int>& rooms) {
 }
 
 bool track_file(const std::string& value, std::string& path) {
+    // Only the names actually shipped in the game. Scripts cannot supply paths.
+    if (value == "1:SNOW" || value == "1:SNOW:JA") {
+        path = value == "1:SNOW" ? "..\\TRACKS\\SNOW.OGG" : "..\\TRACKS\\JA\\SNOW.OGG";
+        return true;
+    }
+    for (const char* lang : {"EN", "DE", "FR", "JA", "RU"}) {
+        if (value == std::string("1:CAFE:") + lang) {
+            path = std::string("..\\TRACKS\\") + lang + "\\CAFE.OGG";
+            return true;
+        }
+    }
     const size_t colon = value.find(':');
     if (colon == std::string::npos) return false;
     const std::string game = value.substr(0, colon), number = value.substr(colon + 1);
@@ -135,8 +146,10 @@ void parse(const std::string& text, const std::string& file, Bank& bank) {
         }
         if ((kind == "bed" || kind == "sound") && !bad) {
             if (entry.files.empty()) problem("sound needs a file");
+            if (!entry.follow.empty() && (entry.files.size() != 1 || entry.follow == entry.id))
+                problem("follow needs one file and a different sound id");
             for (const Entry& e : bank.entries) if (e.level == level && e.id == entry.id) problem("duplicate sound id");
-            if (bank.entries.size() >= kMaxSounds) problem("more than 64 sound entries");
+            if (bank.entries.size() >= kMaxSounds) problem("more than 256 sound entries");
             if (!bad) bank.entries.push_back(entry);
         }
     };
@@ -195,6 +208,8 @@ void parse(const std::string& text, const std::string& file, Bank& bank) {
             std::string track;
             if (key == "file" && safe_file(value)) { entry.files.push_back(value); entry.file_lines.push_back(line); }
             else if (key == "track" && track_file(value, track)) { entry.files.push_back(track); entry.file_lines.push_back(line); }
+            else if (key == "follow" && !entry.bed && entry.follow.empty() && words(value).size() == 1)
+                entry.follow = value;
             else if (key == "volume" && count(1) && f[0] >= 0 && f[0] <= 100) entry.volume = f[0] / 100;
             else if (key == "fade" && entry.bed && count(1) && f[0] >= 0 && f[0] <= 60000) entry.fade = f[0];
             else if (key == "range" && count(2) && f[0] >= 0 && f[1] > f[0]) { entry.inner = f[0]; entry.outer = f[1]; }
@@ -359,6 +374,27 @@ bool decode_ogg(std::vector<uint8_t> bytes, Clip& clip, std::string& error) {
     error.clear(); return true;
 }
 
+int Mixer::cursor(size_t index, uint32_t serial) const {
+    if (index >= clocks_.size() || !serial) return -1;
+    const uint64_t clock = clocks_[index].load(std::memory_order_relaxed);
+    if (uint32_t(clock >> 32) != serial) return 0;
+    const uint32_t ms = uint32_t(clock);
+    return ms == UINT32_MAX ? -1 : int(ms);
+}
+
+float Mixer::RainChannel::sample(unsigned bits, float cutoff) {
+    // Soft background wash with sparse, short transients on hard surfaces.
+    const float n=float(bits >> 8)*(2.f/16777216.f)-1.f;
+    distant+=.024f*(n-distant);
+    nearBed+=.41f*(n-nearBed);
+    const float hit=(bits & 1023u)<3 ? n : 0.f;
+    drip=.957f*drip+hit-last;
+    last=hit;
+    const float value=1970.f*distant+415.f*nearBed+1560.f*drip;
+    low+=cutoff*(value-low);
+    return low;
+}
+
 void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t now) {
     const bool changing = bank_ != state.bank;
     if (changing && master_ == 0) { bank_ = state.bank; voices_ = {}; }
@@ -417,6 +453,9 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
     engine.gain *= state.sfx * distance_gain(std::sqrt(ex * ex + ey * ey + ez * ez), 4, 60) * (state.water ? 0.45f : 1);
     engine.pan = pan(state.eye, state.engine_at, state.forward_x, state.forward_z) * 0.6f;
     engine.on = engine.on && running;
+    const bool roof=!state.outside || state.underCover;
+    const float rainGain=state.level==0 && !state.water && running ?
+        state.rain*state.sfx*state.beds*(roof?.27f:1.f) : 0.f;
     constexpr size_t kPiece = 256;
     float piece[2][kPiece];
     for (size_t frame = 0; frame < frames; ++frame) {
@@ -426,6 +465,17 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
         }
         master_ = approach(master_, audible ? 1.0f : 0.0f, 1.0f / 4410);
         float sum[2] = {};
+        if (rainGain>0 || waterGain_>0) {
+            waterGain_=approach(waterGain_,rainGain,1.f/13230);
+            waterCut_=approach(waterCut_,roof?.064f:.88f,1.f/8820);
+            for(int ch=0;ch<2;++ch) {
+                noise_^=noise_<<13;
+                noise_^=noise_>>17;
+                noise_^=noise_<<5;
+                if(state.level==0)
+                    sum[ch]=showers_[ch].sample(noise_,waterCut_)*master_*waterGain_;
+            }
+        }
         for (size_t i = 0; i < count; ++i) {
             const Entry& e = bank_->entries[i]; Voice& v = voices_[i];
             if (v.variant < 0 || static_cast<size_t>(v.variant) >= e.clips.size()) continue;
@@ -465,6 +515,15 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
             sum[ch] += engine_low_[ch] * master_;
         }
         for (int ch = 0; ch < 2; ++ch) stereo[frame * 2 + ch] = static_cast<int16_t>(clamp(static_cast<float>(stereo[frame * 2 + ch]) + sum[ch], -32768.0f, 32767.0f));
+    }
+    // Publish progress once per output buffer. No pointers cross back to the game.
+    for (size_t i = 0; i < count; ++i) {
+        const auto& v = voices_[i];
+        if (!v.serial || v.variant < 0 || bank_->entries[i].bed ||
+            size_t(v.variant) >= bank_->entries[i].clips.size()) continue;
+        const auto& clip = bank_->entries[i].clips[v.variant];
+        uint32_t ms = v.playing ? uint32_t(v.pos * 1000.0 / clip.rate) : UINT32_MAX;
+        clocks_[i].store((uint64_t(v.serial) << 32) | ms, std::memory_order_relaxed);
     }
 }
 } }

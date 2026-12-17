@@ -9,17 +9,134 @@ Layout:
       u16 flags (OR'd into room flags), u16 pad, i32 m, m * 28 bytes (x y z floats, 3 floats, int)
   u16 nids, u16 pad, nids * u16 HD texture ids (layers; N\\TEX\\<id>.DDS), padded to an even count
   blob: u32 nidx, u32 nvert, nidx * u32 indices, nvert * 20-byte vertices
-        (i16 x y z (x, z relative to the room), i16 0, u8 normal xyz (+127), u8 layer, u8 light rgb, u8 u,
+        (i16 x y z (x, z relative to the room), i16 weight or wide marker, u8 normal xyz (+127), u8 layer low byte, u8 light rgb, u8 u,
          u8 colour rgb, u8 v)
 """
+import os
+from pathlib import Path
 import struct
 import sys
-import os
+
+import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from trlev import GAME  # noqa: E402
 
-VDT = None
+# See src/wide_tex.h. Layer zero is empty, layer i samples ids[i - 1].
+MAX_IDS = 2047
+ENGINE_IDS = 4  # sky, 0x2323, 0x238A, 8999
+LAYER_PARAMS = {3: (1,), 10: (1,), 11: (1,), 12: (1,), 14: (1,), 17: (1,), 19: (1,), 13: (1, 2, 3), 20: (1, 2)}
+# Keep n[3] wide throughout mesh construction, clipping and remapping.
+VDT = np.dtype([('p', '<i2', 4), ('n', '<u2', 4), ('l', 'u1', 4), ('c', 'u1', 4)])
+_DISK = np.dtype([('p', '<i2', 4), ('n', 'u1', 4), ('l', 'u1', 4), ('c', 'u1', 4)])
+
+
+def read_vertices(blob):
+    """Decode the vertex block into a writable array. Keep the source blob intact."""
+    ni, nv = struct.unpack_from('<II', blob)
+    v = np.frombuffer(blob, _DISK, nv, 8 + 4 * ni).astype(VDT)
+    w = v['p'][:, 3]
+    wide = w < 0
+    q = -1 - w[wide].astype(np.int32)
+    v['n'][wide, 3] += ((q >> 12) << 8).astype(np.uint16)
+    w[wide] = (q & 4095) * 8
+    return v
+
+
+def packed_vertices(v):
+    """Return one opaque 20-byte record per vertex, ready for deduplication and writing."""
+    if v.dtype != VDT or v.ndim != 1:
+        raise TypeError('expected a one-dimensional TRG vertex array')
+    layer, weight = v['n'][:, 3], v['p'][:, 3]
+    if np.any(layer > MAX_IDS) or np.any(weight < 0):
+        raise ValueError('invalid TRG layer or weight')
+    if np.any(v['n'][:, :3] > 255):
+        raise ValueError('invalid TRG normal')
+    disk = v.astype(_DISK)  # normal and low byte of layer
+    wide = layer > 255
+    hi = layer[wide].astype(np.int32) >> 8
+    q = np.minimum(4095, (weight[wide].astype(np.int32) + 4) // 8)
+    disk['p'][wide, 3] = -1 - ((hi << 12) | q)
+    return disk.view('V20')
+
+
+def trm_ids(*item_dirs):
+    """Union of HD model pictures. Later ITEM directories override earlier models by name."""
+    models = {}
+    for folder in item_dirs:
+        models.update((p.name.upper(), p) for p in Path(folder).glob('*.TRM'))
+    pictures = set()
+    for path in models.values():
+        with path.open('rb') as f:
+            header = f.read(56)
+            if len(header) == 24 and header[:8] == b'TRM\x02\0\0\0\0':  # DUMMY.TRM
+                continue
+            if len(header) != 56 or not header.startswith(b'TRM'):
+                raise ValueError(f'bad TRM header in {path.name}')
+            n, = struct.unpack_from('<I', header, 52)
+            if n > MAX_IDS:
+                raise ValueError(f'too many pictures in {path.name}')
+            pictures.update(struct.unpack(f'<{n}H', f.read(2 * n)))
+    return pictures
+
+
+def check_budget(ids, models=()):
+    """TRG slots count even if repeated. Models reuse pictures already in the list."""
+    extra = len(set(models).difference(ids))
+    total = len(ids) + ENGINE_IDS + extra
+    if total > MAX_IDS:
+        raise ValueError(f'HD picture budget: {len(ids)} TRG + {ENGINE_IDS} engine + {extra} TRM > {MAX_IDS}')
+    return total
+
+
+def check_home_budget(ids, *builds):
+    # Include the player's other models as well, so a later outfit change still fits.
+    return check_budget(ids, trm_ids(Path(GAME) / '1' / 'ITEM', *(Path(b) / 'ITEM' for b in builds)))
+
+
+def remap_params(rec, mapping):
+    """Remap the layer-valued floats only. Some types also have non-layer floats."""
+    for k in LAYER_PARAMS.get(rec[0], ()):
+        layer = int(rec[k] + 0.5)
+        if layer:
+            rec[k] = float(mapping[layer])
+
+
+def engine_map(old, new):
+    """Layers past the TRG's picture list move with its end."""
+    mapping = np.arange(old + ENGINE_IDS + 1, dtype=np.int32)
+    mapping[old + 1:] += new - old
+    return mapping
+
+
+def append_pictures(T, pictures, models=()):
+    """Extend a built TRG, shifting engine layers in both vertices and room records."""
+    ids = T['ids'] + list(pictures)
+    check_budget(ids, models)
+    if any(not 0 <= i <= 65535 for i in ids):
+        raise ValueError('invalid HD picture ID')
+    old = len(T['ids'])
+    if old == len(ids):
+        return
+    mapping = engine_map(old, len(ids))
+    blob = T['blob']
+    ni, nv = struct.unpack_from('<II', blob)
+    v = read_vertices(blob)
+    v['n'][:, 3] = mapping[v['n'][:, 3]]
+    offset = 8 + ni * 4
+    packed = packed_vertices(v).tobytes()
+    rec44 = struct.Struct('<i4f6i')
+    rooms = []
+    for r in T['rooms']:
+        data = bytearray(r['r44'])
+        for i, rec in enumerate(rec44.iter_unpack(r['r44'])):
+            if rec[0] in LAYER_PARAMS:
+                values = list(rec)
+                remap_params(values, mapping)
+                if values != list(rec):
+                    rec44.pack_into(data, i * rec44.size, *values)
+        rooms.append(dict(r, r44=bytes(data)))
+    T.update(ids=ids, rooms=rooms, blob=blob[:offset] + packed + blob[offset + nv * _DISK.itemsize:])
 
 
 def read_trg(path, verbose=True):
@@ -74,6 +191,7 @@ def write_trg(T):
         tot28 += r['m']
     assert tot28 == T['cnt1c'], (tot28, T['cnt1c'])
     ids = T['ids']
+    check_budget(ids)
     o += struct.pack('<HH', len(ids), T.get('idpad', 0)) + struct.pack('<%dH' % len(ids), *ids)
     if len(ids) & 1:
         o += b'\0\0'

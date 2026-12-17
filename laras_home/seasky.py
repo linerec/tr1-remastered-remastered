@@ -16,10 +16,11 @@ import math
 import os
 
 import numpy as np
+
+from trg import VDT
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VDT = np.dtype([('p', '<i2', 4), ('n', 'u1', 4), ('l', 'u1', 4), ('c', 'u1', 4)])
 
 HS = 40.0            # the sea plane's depth below the eye (dome units)
 R = 1650.0           # its radius (the dome is ~1700 .. 2300 away)

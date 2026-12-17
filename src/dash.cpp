@@ -49,7 +49,7 @@ bool running_on_ground() {
 }
 
 void dash_post() {
-    if (!dash_mod.on || menu_is_open()) { g_acc = 0.f; return; }
+    if (!dash_mod.on || town_editing() || menu_is_open()) { g_acc = 0.f; return; }
     const bool held = (GetAsyncKeyState(static_cast<int>(g_vk)) & 0x8000) != 0 && game_focused();
     if (!held || !running_on_ground()) { g_acc = 0.f; return; }
     g_acc += g_speed - 1.f;  // fractional factors alternate between 0 and 1 extra steps

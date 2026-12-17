@@ -117,9 +117,9 @@ MAT = dict(
     cloth_green=(3045, 512, (.4, .85, .45)),
     cloth_blue=(3045, 512, (.4, .5, 1.1)),
     cloth_cream=(3045, 512, (1.25, 1.2, 1.0)),
-    fruit_red=(3045, 256, (1.3, .3, .2)),
-    fruit_orange=(3045, 256, (1.4, .75, .25)),
-    fruit_green=(3045, 256, (.6, 1.1, .35)),
+    fruit_red=(3045, 256, (.94, .27, .16)),
+    fruit_orange=(3045, 256, (1.04, .62, .21)),
+    fruit_green=(3045, 256, (.48, .83, .27)),
     terracotta=(3034, 512, (1.05, .6, .42)),
 )
 GLOW = {'lamp': 1.0}
@@ -695,16 +695,42 @@ def bench(M, x, z, deg):
         xs = [pts(f, c)[0] for f in (f0, f1) for c in (c0, c1)]
         zs = [pts(f, c)[1] for f in (f0, f1) for c in (c0, c1)]
         M.box(mat, min(xs), max(xs), y0, y1, min(zs), max(zs))
-    bx(-560, 560, -150, 150, GY - 440, GY - 380, 'wood')                 # seat
-    bx(-560, 560, -190, -150, GY - 900, GY - 520, 'wood')                # back
+    bx(-560, 560, -150, 150, GY - 246, GY - 186, 'wood')                 # seat
+    bx(-560, 560, -190, -150, GY - 706, GY - 326, 'wood')                # back
     for c in (-480, 480):
-        bx(c - 30, c + 30, -180, 160, GY - 900, GY, 'iron')
+        bx(c - 30, c + 30, -180, 160, GY - 706, GY, 'iron')
+
+
+def produce(M, mat, cx, z, rng):
+    """Two offset rows of small faceted fruit, with room for the seller's wrist."""
+    for row in range(8):
+        for side in (-1, 1):
+            x = cx + side*32 + rng.uniform(-3, 3)
+            cz = z - 214 + row*70 + rng.uniform(-4, 4)
+            r = rng.uniform(27, 32)
+            # The short spans fit inside a single patch of peel. Use local UVs
+            # so the mesh stays small even where a tray crosses a tile seam.
+            phase = rng.uniform(0, math.pi)
+            def point(a, height, radius):
+                return (x + r*radius*math.sin(a), GY-535-r*height, cz + r*radius*math.cos(a))
+            for k in range(6):
+                a, b = phase + k*math.pi/3, phase + (k+1)*math.pi/3
+                rings = ((0., .42), (.84, 1.), (1.62, .81), (2., 0.))
+                for (lo,rl),(hi,rh) in zip(rings,rings[1:]):
+                    pts = [point(a,lo,rl), point(b,lo,rl), point(b,hi,rh)]
+                    if rh:
+                        pts.append(point(a,hi,rh))
+                    n = np.array([math.sin((a+b)/2), (rh-rl)/(hi-lo), math.cos((a+b)/2)])
+                    if not M.visible(pts,n):
+                        pts.reverse()
+                    uv = np.array([(92,92),(92,148),(148,148),(148,92)][:len(pts)],float)
+                    M.polys.append((mat,np.array(pts),uv,n/np.linalg.norm(n)))
 
 
 def stall(M, x, z, cloth):
     """a market stall: a table, posts, a sloping canopy, produce"""
-    M.box('wood', x - 560, x + 560, GY - 820, GY - 760, z - 380, z + 380)
-    M.box(cloth, x - 540, x + 540, GY - 760, GY - 40, z - 390, z - 360, skip=('top', 'bottom'))
+    M.box('wood', x - 560, x + 560, GY - 495, GY - 435, z - 380, z + 380)
+    M.box(cloth, x - 540, x + 540, GY - 435, GY - 40, z - 390, z - 360, skip=('top', 'bottom'))
     y_lo, y_hi = GY - 1650, GY - 1870
     for px in (x - 520, x + 520):
         for pz in (z - 360, z + 360):
@@ -716,8 +742,8 @@ def stall(M, x, z, cloth):
     for k in range(6):
         cx = x - 420 + k * 168
         mat = ['fruit_red', 'fruit_orange', 'fruit_green'][int(rng.integers(0, 3))]
-        M.box('wood', cx - 70, cx + 70, GY - 860, GY - 820, z - 260, z + 200)
-        M.box(mat, cx - 56, cx + 56, GY - 930, GY - 860, z - 240, z + 180, skip=('bottom',))
+        M.box('wood', cx - 70, cx + 70, GY - 535, GY - 495, z - 260, z + 330)
+        produce(M, mat, cx, z, np.random.default_rng(int(cx)+int(z)))
 
 
 # ---------------------------------------------------------------- lighting
@@ -885,7 +911,7 @@ class Town(Builder):
             UV = np.array([t[2] for t in ts], float).reshape(-1, 2)
             tint = np.repeat(np.array([MAT[t[0]][2] for t in ts], float), 3, axis=0)
             glow = np.repeat(np.array([GLOW.get(t[0], 0.0) for t in ts], float), 3)
-            L = np.repeat(np.array([layer(t[0]) for t in ts], np.uint8), 3)
+            L = np.repeat(np.array([layer(t[0]) for t in ts], np.uint16), 3)
             l, c = shade(P, N, tint, glow)
             v = np.zeros(nt * 3, VDT)
             ox, oz = r.x0 * S, r.z0 * S

@@ -10,7 +10,6 @@ import motorbike, npcanim, trlev,trg
 from objimport import AnimSet,read_pdp,write_pdp,nearest_index
 import pack,ride
 import borough_traffic as traffic
-from interior import VDT
 from country import SUN
 
 ID,PICTURE=140,1491
@@ -384,7 +383,8 @@ def verify(src,out):
     B,T=trg.read_trg(src/'GYM.TRG',False),trg.read_trg(out/'DATA/GYM.TRG',False)
     assert trg.write_trg(T)==(out/'DATA/GYM.TRG').read_bytes()
     assert (out/'DATA/GYM.TRG').stat().st_size < 2**31-1   # over 64 MiB needs TRR's trg_size_patch
-    assert B["ids"]==T["ids"] and len(T["ids"])==250 and len(T["rooms"])==len(L.rooms)+1
+    trg.check_budget(T["ids"])
+    assert B["ids"]==T["ids"] and len(T["rooms"])==len(L.rooms)+1
     assert all(b==t for i,(b,t) in enumerate(zip(B['rooms'],T['rooms'])) if i!=120)
     def parse(X):
         b=X['blob']
@@ -393,7 +393,7 @@ def verify(src,out):
         a,c=struct.unpack('<i4f6i',X['rooms'][120]['r44'])[5:7]
         ix=np.frombuffer(b,'<u4',ni,8)
         assert ix.max()<nv and a+c<=ni
-        return np.frombuffer(b,VDT,nv,8+4*ni),ix,ix[a:a+c]
+        return trg.read_vertices(b),ix,ix[a:a+c]
     before,oi,old=parse(B)
     v,ix,cur=parse(T)
     assert np.array_equal(before,v[:len(before)]) and np.array_equal(oi,ix[:len(oi)])

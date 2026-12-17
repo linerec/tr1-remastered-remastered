@@ -50,6 +50,7 @@
 
 #include "common.h"
 #include "game_tr1.h"
+#include "home_draw.h"
 
 namespace trmod {
 namespace {
@@ -231,7 +232,7 @@ void __fastcall draw_lara_hook(uint8_t* item) {
             log("facing: DrawLara runs on thread %lu, LaraControl on %lu; split body skipped", GetCurrentThreadId(), g_control_thread);
         }
     }
-    if (off == 0) { g_orig_draw(item); return; }
+    if (off == 0) { home_draw::render(home_draw::player,item,g_orig_draw); return; }
     uint8_t* info = tr1::lara_info();
     auto* yaw = reinterpret_cast<int16_t*>(item + tr1::ITEM_ROT_Y);
     auto* torso = reinterpret_cast<int16_t*>(info + tr1::INFO_TORSO_Y_ROT);
@@ -247,7 +248,7 @@ void __fastcall draw_lara_hook(uint8_t* item) {
         *larm = static_cast<int16_t>(s_l - off);
         *rarm = static_cast<int16_t>(s_r - off);
     }
-    g_orig_draw(item);
+    home_draw::render(home_draw::player,item,g_orig_draw);
     *yaw = s_yaw;
     *torso = s_torso;
     if (item_arms) { *larm = s_l; *rarm = s_r; }

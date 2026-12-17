@@ -226,7 +226,7 @@ bool flare_init() {
 }
 
 void flare_post() {
-    const bool down = (GetAsyncKeyState(static_cast<int>(g_vk)) & 0x8000) != 0 && game_focused() && !menu_is_open();
+    const bool down = (GetAsyncKeyState(static_cast<int>(g_vk)) & 0x8000) != 0 && game_focused() && !town_editing() && !menu_is_open();
     const bool pressed = down && !g_was_down;
     g_was_down = down;
     __try {

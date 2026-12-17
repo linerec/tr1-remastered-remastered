@@ -2,6 +2,8 @@
 #include "common.h"
 #include "game_tr1.h"
 #include "testctl.h"
+#include "street_traffic.h"
+#include "quest.h"
 
 #include <cmath>
 #include <cstdio>
@@ -36,7 +38,8 @@ int g_keys_left = 0;       // for so many more ticks
 // the picture asked for: taken by the render thread at the next SwapBuffers
 std::mutex g_shot_mx;
 std::string g_shot_path;   // empty: none asked
-bool g_shot_done = false;
+bool g_shot_done = false, g_shot_ui = false;
+int g_shot_map = -2;
 
 using SwapFn = BOOL(WINAPI*)(HDC);
 SwapFn g_swap = nullptr;
@@ -75,7 +78,7 @@ bool gl_load() {
     return gl.ok;
 }
 
-void take_shot(HDC dc, const std::string& path) {
+void take_shot(HDC dc, const std::string& path, bool with_ui, int map) {
     HWND w = WindowFromDC(dc);
     RECT rc{};
     if (!w || !GetClientRect(w, &rc) || rc.right <= 0 || rc.bottom <= 0 || !gl_load()) {
@@ -105,6 +108,22 @@ void take_shot(HDC dc, const std::string& path) {
         uint8_t* d = flip.data() + static_cast<size_t>(y) * width * 4;
         memcpy(d, s, static_cast<size_t>(width) * 4);
         for (int x = 0; x < width; ++x) d[x * 4 + 3] = 255;
+    }
+    if (with_ui || map >= -1) {
+        QuestUi u;
+        quest_ui_read(&u);
+        std::vector<uint32_t> overlay(static_cast<size_t>(width)*height);
+        if (with_ui ? quest_ui_render_test(u,GetTickCount64(),overlay.data(),width,height)
+                    : map_render_test(overlay.data(),width,height,map)) {
+            for (size_t i=0; i<overlay.size(); ++i) {
+                const uint32_t pixel = overlay[i], alpha = pixel >> 24;
+                for (int j=0; j<3; ++j) {
+                    auto& v = flip[4*i+j];
+                    uint32_t colour = (pixel >> (16-8*j)) & 255;
+                    v = uint8_t((std::min)(255u,colour + (255-alpha)*v/255));
+                }
+            }
+        }
     }
     std::vector<uint8_t> png;
     png_encode(width, height, flip.data(), png);
@@ -139,12 +158,14 @@ BOOL WINAPI swap_hook(HDC dc) {
         }
     }
     std::string path;
+    bool with_ui = false;
+    int map = -2;
     {
         std::lock_guard<std::mutex> lk(g_shot_mx);
-        if (!g_shot_path.empty() && !g_shot_done) path = g_shot_path;
+        if (!g_shot_path.empty() && !g_shot_done) { path = g_shot_path; with_ui = g_shot_ui; map = g_shot_map; }
     }
     if (!path.empty()) {
-        take_shot(dc, path);
+        take_shot(dc, path, with_ui, map);
         std::lock_guard<std::mutex> lk(g_shot_mx);
         g_shot_done = true;
     }
@@ -226,17 +247,54 @@ bool run_queue() {
             g_keys_left = 0;
         } else if (op == "wait") {
             in >> g_wait;
+        } else if (op == "beside") {
+            int index=0, side=1;
+            auto base=*reinterpret_cast<uint8_t**>(g_base+tr1::RVA_ITEMS_PTR);
+            if(in>>index>>side && street::fleet(index) && (side==1 || side==-1) && base &&
+               *reinterpret_cast<int32_t*>(g_base+tr1::RVA_LEVEL_NUMBER)==0 &&
+               street::state().ready && !bike_riding()){
+                auto it=base+index*tr1::ITEM_STRIDE;
+                auto pos=[&](int off){return *reinterpret_cast<int32_t*>(it+off);};
+                auto field=[&](int off){return *reinterpret_cast<int16_t*>(it+off);};
+                const auto b=street::spec(field(tr1::ITEM_OBJECT));
+                float a=field(tr1::ITEM_ROT_Y)*street::pi/32768;
+                int x=pos(tr1::ITEM_POS_X)+int(std::cos(a)*side*b.door+std::sin(a)*(b.seat+180));
+                int z=pos(tr1::ITEM_POS_Z)+int(-std::sin(a)*side*b.door+std::cos(a)*(b.seat+180));
+                teleport(x,pos(tr1::ITEM_POS_Y),z,field(tr1::ITEM_ROOM),a*180/street::pi-90*side);
+                log("testctl: beside vehicle %d side %d",index,side);
+            }
+        } else if (op == "follow") {
+            int target=0, ticks=0;
+            if (in >> target >> ticks) {
+                int dx,dy,dz;
+                if(in >> dx >> dy >> dz)quest_test_follow(target,ticks,dx,dy,dz);
+                else quest_test_follow(target,ticks);
+            }
+        } else if (op == "town") {
+            std::string cmd;
+            std::getline(in >> std::ws,cmd);
+            quest_test_town(cmd.c_str());
+        } else if (op == "alarm") {
+            quest_test_alarm();
+        } else if (op == "gesture") {
+            std::string name;
+            if (!(in >> name) || !quest_test_gesture(name.c_str()))
+                log("testctl: gesture refused: %s", name.c_str());
         } else if (op == "tp") {
             int x = 0, y = 0, z = 0, room = -1;
             double yaw = 0;
             in >> x >> y >> z >> room >> yaw;
             if (in) teleport(x, y, z, room, yaw);
             else log("testctl: tp needs x y z room yaw");
-        } else if (op == "shot") {
+        } else if (op == "shot" || op == "shotui" || op == "shotmap") {
+            int target = -2;
+            if (op == "shotmap" && (!(in>>target) || target < -1)) continue;
             std::string path;
             std::getline(in >> std::ws, path);
             std::lock_guard<std::mutex> lk(g_shot_mx);
             g_shot_path = path;
+            g_shot_ui = op == "shotui";
+            g_shot_map = target;
             g_shot_done = false;
         } else if (!op.empty() && op[0] != '#') {
             log("testctl: unknown command '%s'", op.c_str());

@@ -525,11 +525,12 @@ def hd(T, L, rooms, H, factory):
     """as gray_city.hd, with any number of records a room: the faces (type 0, first; the tree bark joins them),
     foliage (type 7) and the water's additive layers (type 1, the blended range)"""
     import gray_city as g
-    from interior import VDT
+    import trg
+    from trg import VDT
     b = T['blob']
     ni, nv = struct.unpack_from('<II', b)
     ix = np.frombuffer(b, '<u4', ni, 8).copy()
-    vertices = np.frombuffer(b, VDT, nv, 8 + 4 * ni)
+    vertices = trg.read_vertices(b)
     assert len(b) == 8 + 4 * ni + nv * 20 and len(T['rooms']) == g.AVENUE + 1
     rec = T['rooms'][g.MARKET]
     head = struct.unpack(PACK, rec['r44'])
@@ -583,7 +584,7 @@ def hd(T, L, rooms, H, factory):
             parts.append(V)
             recs.setdefault((1, tuple(params)), []).append((len(parts) - 1, np.array([0, 1, 2, 0, 2, 3], np.int64)))
         plan.append((i, r, recs))
-    raw = np.concatenate(parts).view('V20')
+    raw = trg.packed_vertices(np.concatenate(parts))
     unique, remap = np.unique(raw, return_inverse=True)
     remap = remap.ravel()
     starts = np.cumsum([0] + [len(p) for p in parts])
@@ -606,7 +607,7 @@ def hd(T, L, rooms, H, factory):
         T['nsec'] += r.nx * r.nz
     T['rooms'].append(sky)
     T['blob'] = b''.join([struct.pack('<II', cursor, nv + len(unique)), ix.tobytes(), np.concatenate(chunks).tobytes(),
-                          vertices.tobytes(), unique.tobytes()])
+                          b[8 + 4 * ni:], unique.tobytes()])
     return (cursor - ni) // 3
 
 
@@ -618,7 +619,6 @@ def verify(out, A, H, W, scenery):
     import trg
     import people
     import gray_city as g
-    from interior import VDT
     L = trlev.read_level(out / 'GYM.PHD')
     T = trg.read_trg(out / 'GYM.TRG', False)
     R = L.rooms
@@ -626,14 +626,14 @@ def verify(out, A, H, W, scenery):
     assert trg.write_trg(T) == (out / 'GYM.TRG').read_bytes()
     assert len(R) < 255 and len(T['rooms']) == len(R) + 1 and len(L.floordata) < 65536
     assert len(T['amb']) == T['nsec'] * 24 == sum(r.nx * r.nz for r in R) * 24
-    assert len(T['ids']) <= 250
+    trg.check_budget(T['ids'])
     assert 84 < len(L.items) < 256 and len(L.objtex) == 3772 and max(len(r.verts) for r in R) <= 4096
     assert sum(r['m'] for r in T['rooms']) == T['cnt1c']
     people.check_routes(L, say=lambda *args: None)
     b = T['blob']
     ni, nv = struct.unpack_from('<II', b)
     ix = np.frombuffer(b, '<u4', ni, 8)
-    v = np.frombuffer(b, VDT, nv, 8 + 4 * ni)
+    v = trg.read_vertices(b)
     assert ix.max() < nv
     for ri in list(A) + list(scenery):
         r = R[ri]

@@ -25,6 +25,7 @@
 #include <cwchar>
 
 #include "common.h"
+#include "home_story.h"
 #include "game_tr1.h"
 #include "menu_ui.h"
 
@@ -133,7 +134,7 @@ Mod* g_cheat[8];
 const wchar_t* g_cheat_name[8];
 int g_nc = 0;
 bool g_give = false;   // Give rows (giveall.cpp is there)
-int cheat_rows() { return g_nc + (g_give ? 2 : 0); }
+int cheat_rows() { return g_nc + (story::state().installed ? 1 : 0) + (g_give ? 2 : 0); }
 
 // ---------------------------------------------------------------- state (the menu thread; g_screen read anywhere)
 
@@ -527,8 +528,12 @@ void cheat_activate(bool sideways) {
         m->on = !m->on;
         if (m->on_toggle) m->on_toggle(m->on);
         log("mod '%s' %s", m->name, m->on ? "ON" : "OFF");
+    } else if (story::state().installed && g_cheat_sel==g_nc) {
+        auto& s=story::state();
+        if(!s.earned)s.cheat=!s.cheat;
+        log("story: TR1 completion override %s",s.cheat?"on":"off");
     } else if (!sideways) {
-        const bool weapons = g_cheat_sel == g_nc;
+        const bool weapons = g_cheat_sel == g_nc + int(story::state().installed);
         giveall_request(weapons, !weapons);
         log("menu: Give %s", weapons ? "Weapons" : "Items");
     }
@@ -632,6 +637,8 @@ void build_view(ui::View& v) {
     }
     v.cheat_n = 0;
     for (int i = 0; i < g_nc; ++i) v.c[v.cheat_n++] = ui::Cheat{g_cheat_name[i], g_cheat[i]->on, false};
+    if (story::state().installed)
+        v.c[v.cheat_n++] = ui::Cheat{story::state().earned?L"TR1 complete (earned)":L"TR1 complete / unlock Great Wall",story::state().unlocked(),false};
     if (g_give) {
         v.c[v.cheat_n++] = ui::Cheat{L"All weapons and ammo", false, true};
         v.c[v.cheat_n++] = ui::Cheat{L"All items in this level", false, true};
@@ -857,7 +864,7 @@ void tick() {
     const bool right = rock_values ? repeat(right_d, right_p, g_rep_right, now) : right_p;
     const bool focused = game_focused();
 
-    if (focused) {
+    if (focused && !town_editing()) {
         if (k_opt && g_screen != ui::S_ROCK) handle(K_OPTIONS);
         else if (k_cheat && g_screen != ui::S_ROCK) handle(K_CHEATS);
         else if (k_rock) handle(K_ROCK);

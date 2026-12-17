@@ -28,7 +28,11 @@
 #include <vector>
 
 #include "bike_sim.h"
+#include "cycle_sim.h"
+#include "pose_bank.h"
 #include "bike_world.h"
+#include "home_draw.h"
+#include "fight_style.h"
 #include "estate_drive.h"
 #include "common.h"
 #include "engine_voice.h"
@@ -189,7 +193,7 @@ void __fastcall draw_hook(uint8_t* item) {
 void __fastcall control_none(int16_t) {}
 // Walking into it: solid, like any object (TR3 takes this moment to get on; here she asks, see bike_offer()).
 void __fastcall collision(int16_t number, uint8_t* lara, uint8_t* coll) {
-    if (g_ride.phase != PARKED) return;
+    if (bike_riding()) return;
     uint8_t* item = item_at(number);
     const auto touch = reinterpret_cast<int(__fastcall*)(uint8_t*, uint8_t*, int)>(g_base + RVA_TEST_BOUNDS);
     const auto push = reinterpret_cast<void(__fastcall*)(uint8_t*, uint8_t*, uint8_t*, int, int)>(g_base + RVA_ITEM_PUSH_LARA);
@@ -433,6 +437,7 @@ void animate_rider(const bike::Input& in) {
 
 // ------------------------------------------------------------------------------------------------ getting on and off
 void set_vehicle(bool on) {
+    if (!on) street::state().rider = {};
     vehicle_field(on ? 1 : 0);
     // The mouse turns the view about the bike now, not about the world (0x4A40).
     if (!modern()) return;
@@ -599,6 +604,8 @@ void riding(uint8_t* lara) {
         w.vehicleItem=g_data.item;
         w.motion=true;
         bike::step(r.s, in, w, g_tuning, FOOT_LEAN);
+        street::state().rider={{r.s.x,r.s.y(),r.s.z,r.s.yaw},r.s.speed,182};
+        if (r.s.crash>0 && w.contactedCar) street_crash(lara,r.s.crash,false,w.contactedCar);
         if(street::state().ready){
             street::state().drag=0;
             street_contact(g_data.item,182,before,{r.s.x,r.s.y(),r.s.z,r.s.yaw},true);
@@ -660,7 +667,9 @@ void ride_tick(uint8_t* lara) {
         reinterpret_cast<void(__fastcall*)(uint16_t*, int)>(g_base + RVA_TEST_TRIGGERS)(global<uint16_t*>(tr1::RVA_TRIGGER_INDEX), 0);
 }
 
+#include "resident_skin.inl"
 #include "estate_car.inl"
+#include "cycle.inl"
 
 // Off the bike at once, wherever that is.
 void let_go(uint8_t* lara) {
@@ -674,12 +683,14 @@ void let_go(uint8_t* lara) {
 void give_up(const char* where) {
     g_dead = true;
     drive.ready = false;
+    resident_skin::clear();
     street::reset();
     g_data.ready = false;
     log("bike: access violation %s; no riding for this run", where);
 }
 bool ride_guarded(uint8_t* lara) {   // true: this was Lara's tick
     __try {
+        if (road::ride.active()) return road::tick(lara);
         if (drive.active()) return estate_tick(lara);
         if (g_ride.starting) get_on(lara);
         g_ride.starting = false;
@@ -692,6 +703,7 @@ bool ride_guarded(uint8_t* lara) {   // true: this was Lara's tick
         ride_tick(lara);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
+        road::reset();
         give_up("while she rides");
     }
     __try {
@@ -777,6 +789,8 @@ void load_level(int level) {
     pose_model();
     g_data.ready = true;
     estate_load(level);
+    if (level==0) resident_skin::load();
+    if (level==0) road::load();
     log("bike: item %d at %.2f %.2f, room %d, floor %.0f; riding animations from %d; %d pictures in the level", d.item, x / 1024,
         z / 1024, at<int16_t>(it, tr1::ITEM_ROOM), g_ride.s.y(), d.anim, global<uint16_t>(tr1::RVA_TEX_COUNT));
 }
@@ -820,6 +834,7 @@ void level_tick() {
     uint8_t* lara = tr1::lara_item();
     const int level = global<int32_t>(tr1::RVA_LEVEL_NUMBER);
     if (lara != g_loaded_item || level != g_loaded_level) {
+        road::reset();
         estate_reset();
         g_loaded_item = lara;
         g_loaded_level = level;
@@ -827,12 +842,16 @@ void level_tick() {
         else g_data.ready = false;
     }
     if (!g_data.ready) return;
+    if (road::ride.active()) {
+        if (++road::ride.missed > 2) road::leave(lara);
+        return;
+    }
     if (cfg_testing() && !drive.active()) test_tick();
     if (drive.active() && ++drive.missed > 2) {
+        if (drive.phase != PARKED) estate_camera(false);
         drive.request = drive.stop = false;
         drive.phase = PARKED;
         drive.car.speed = 0;
-        estate_camera(false);
         estate_pose(0);
         estate_unselect();
         at<int16_t>(tr1::lara_info(), tr1::INFO_GUN_STATUS) = 0;
@@ -896,15 +915,37 @@ bool bike_init() {
 
 }  // namespace
 
-bool bike_riding() { return g_data.ready && (drive.active() || g_ride.phase != PARKED || g_ride.starting); }
+bool bike_riding() { return g_data.ready && (road::ride.active() || drive.active() || g_ride.phase != PARKED || g_ride.starting); }
 
+bool cycle_prompt() { return road::ride.ready && (road::ride.active() || road::offer()==1); }
+bool cycle_intro(bool allowed) {
+    auto& r=road::ride;
+    if (!r.ready) return false;
+    if (!allowed || r.active()) {
+        r.intro=0;
+        return false;
+    }
+    if (!r.seen && road::close_to(tr1::lara_item(),1580)) {
+        r.seen=true;
+        r.intro=99;
+        log("cycle: first approach");
+    }
+    if (r.intro==99) {
+        bool ok=sound::play("cycle_again");
+        if(cfg_testing())log("cycle: voice %d",int(ok));
+    }
+    if (!r.intro) return false;
+    --r.intro;
+    return true;
+}
 bool estate_car_prompt() { return drive.ready && (drive.active() || estate_offer() == 1); }
-bool estate_car_blocks(double x,double y,double z,double radius,double fromX,double fromZ) {
+bool estate_car_blocks(double x,double y,double z,double radius,double fromX,double fromZ,bool ignoreDriver) {
     if (!drive.ready) return false;
     if (drive.item!=street::wagon && std::fabs(y-drive.homeCar.y)<850) {
         const float d=estate::distance(drive.homeCar,float(x),float(z));
         if(d<radius && d<estate::distance(drive.homeCar,float(fromX),float(fromZ)))return true;
     }
+    if(ignoreDriver && drive.active())return false;
     if(std::fabs(y-drive.car.y)>850)return false;
     const float d = estate::distance(drive.car,float(x),float(z));
     return d < radius && d < estate::distance(drive.car,float(fromX),float(fromZ));
@@ -913,6 +954,8 @@ bool estate_car_blocks(double x,double y,double z,double radius,double fromX,dou
 int bike_offer() {
     if (!g_data.ready) return 0;
     __try {
+        const int roadster=road::offer();
+        if (roadster || road::ride.active()) return roadster;
         const int car = estate_offer();
         if (car || drive.active()) return car;
         return offer();
@@ -921,11 +964,20 @@ int bike_offer() {
     }
 }
 void bike_act() {
+    if (road::ride.active()) {
+        if (road::ride.phase==RIDING) road::ride.stop=true;
+        return;
+    }
+    if (road::offer()==1) { road::ride.request=true; return; }
     if (drive.active()) {
         if (drive.phase == RIDING) drive.stop = true;
         return;
     }
-    if (estate_offer() == 1) { drive.request = true; return; }
+    if (estate_offer() == 1) {
+        drive.requested=drive.candidate;
+        drive.request=true;
+        return;
+    }
     if (g_ride.phase == PARKED) g_ride.asked_on = true;
     else if (g_ride.phase == RIDING && !g_ride.want_off) {
         g_ride.want_off = true;
@@ -933,6 +985,9 @@ void bike_act() {
     }
 }
 void bike_level_end() {
+    resident_skin::clear();
+    if (road::ride.ready) g_loaded_item=nullptr;
+    road::reset();
     street::reset();
     if (drive.ready) {
         drive = EstateSession();

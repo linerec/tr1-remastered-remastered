@@ -1,11 +1,11 @@
 // Map ([map]): press a key (M) for a map of the places Lara has seen.
 //
-// Nothing is shown until she has seen it: as she goes, the floor a few blocks around her ([map] reveal) is marked as
+// Terrain is hidden until she has seen it: as she goes, the floor a few blocks around her ([map] reveal) is marked as
 // explored, along 36 rays that stop at walls, at floors above her eyes and at ceilings below them (map_core.cpp). The
 // map shows those floors from above (north up), walls as bright lines, drops as dark ones, water rooms blue, holes in
 // the floor dark, other heights faded, and where she stands and faces. Once seen, keyholes, puzzle slots, levers and
 // the doors that something must open are marked ([map] marks; map_core read_marks / paint_marks), with how each
-// stands now (update_marks). No items, enemies, secrets or exits: the game stays as hard as it is.
+// stands now (update_marks). Only the Home prologue adds quest destinations on unexplored terrain.
 //
 //   * The game thread (pre(), every tick in a level) reads the level's rooms (game_tr1.h ROOM_* / SECTOR_*) when a
 //     level starts, again after a flip map, and marks what she sees whenever she has moved.
@@ -35,6 +35,7 @@
 #include "common.h"
 #include "game_tr1.h"
 #include "map_core.h"
+#include "home_objectives.h"
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 #pragma comment(lib, "gdi32.lib")
@@ -411,7 +412,7 @@ struct Layer {
     HBITMAP tbmp = nullptr;
     uint32_t* tpix = nullptr;        // scratch for text: white on black, used as coverage
     HFONT f_big = nullptr, f_small = nullptr;
-    bool shown = false;
+    bool shown = false, korean = false;
     int alpha_shown = -1;
     POINT pos_shown = {-99999, -99999};
 };
@@ -461,20 +462,21 @@ bool make_dib(int w, int h, HDC* dc, HBITMAP* bmp, uint32_t** bits) {
     return true;
 }
 
-HFONT make_font(int h, int weight) {
+HFONT make_font(int h, int weight, bool ko) {
     return CreateFontW(-h, 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                       CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+                       CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, ko ? L"Malgun Gothic" : L"Segoe UI");
 }
 
-bool ensure_layer(Layer& L, int w, int h, int big_px, int small_px) {
-    if (w == L.w && h == L.h && L.pix) return true;
+bool ensure_layer(Layer& L, int w, int h, int big_px, int small_px, bool ko = false) {
+    if (w == L.w && h == L.h && L.pix && ko == L.korean) return true;
     free_layer(L);
     if (!make_dib(w, h, &L.mem, &L.bmp, &L.pix) || !make_dib(w, h, &L.tdc, &L.tbmp, &L.tpix)) {
         free_layer(L);
         return false;
     }
-    L.f_big = make_font(big_px, FW_SEMIBOLD);
-    L.f_small = make_font(small_px, FW_SEMIBOLD);
+    L.korean = ko;
+    L.f_big = make_font(big_px, FW_SEMIBOLD, ko);
+    L.f_small = make_font(small_px, ko ? FW_NORMAL : FW_SEMIBOLD, ko);
     SetBkMode(L.tdc, TRANSPARENT);
     SetTextColor(L.tdc, RGB(255, 255, 255));
     L.w = w;
@@ -571,7 +573,7 @@ double min_ppu() { return g_big.h / (160.0 * trmap::kSector); }
 double max_ppu() { return g_big.h / (6.0 * trmap::kSector); }
 
 // The big map's key to the markers, bottom left: one row for each sort of marker she has found, with how many.
-void paint_key(Layer& L, const std::vector<trmap::Mark>& marks, int m) {
+void paint_key(Layer& L, const std::vector<trmap::Mark>& marks, int m, int bottom = 0) {
     struct Row {
         const wchar_t* label;
         trmap::Mark look;
@@ -622,13 +624,24 @@ void paint_key(Layer& L, const std::vector<trmap::Mark>& marks, int m) {
     }
     const int rh = std::max(20, L.h * 30 / 1000);
     const double s = rh * 0.30;
-    int y = L.h - m - rh * 2;
+    const wchar_t* const ko[] = {
+        L"\uc5f4\uc1e0 \ubcf4\uc720", L"\uc870\uac01 \ubcf4\uc720", L"\ubbf8\uc0ac\uc6a9 \ub808\ubc84", L"\uc5f4\uc1e0 \ud544\uc694", L"\uc870\uac01 \ud544\uc694",
+        L"\uc7a0\uae34 \ubb38 \u00b7 \uc5f4\uc1e0", L"\uc7a0\uae34 \ubb38 \u00b7 \uc870\uac01", L"\uc7a0\uae34 \ubb38 \u00b7 \ub808\ubc84", L"\uc7a0\uae34 \ubb38", L"\ub2eb\ud78c \ubb38", L"\uc5f4\ub9b0 \ubb38",
+        L"\uc0ac\uc6a9\ud55c \uc5f4\uc1e0 \uad6c\uba4d", L"\uc0ac\uc6a9\ud55c \uc2ac\ub86f", L"\ub2f9\uae34 \ub808\ubc84"
+    };
+    const wchar_t* const en[] = {
+        L"Key held", L"Piece held", L"Lever", L"Key needed", L"Piece needed",
+        L"Door \u00b7 key", L"Door \u00b7 piece", L"Door \u00b7 lever", L"Locked door", L"Closed door", L"Open door",
+        L"Used keyhole", L"Used slot", L"Pulled lever"
+    };
+    static_assert(sizeof(ko)/sizeof(*ko)==sizeof(rows)/sizeof(*rows) && sizeof(en)==sizeof(ko),"legend");
+    int y = bottom ? bottom : L.h - m - rh * 2;
     for (int i = static_cast<int>(sizeof(rows) / sizeof(rows[0])) - 1; i >= 0; --i) {
         if (!rows[i].n) continue;
         const double cx = m + s * 1.6, cy = y;
         trmap::mark_icon(L.pix, L.w, L.h, cx, cy, s, rows[i].look);
         wchar_t t[80];
-        swprintf_s(t, L"%ls  %d", rows[i].label, rows[i].n);
+        swprintf_s(t, L"%ls  %d", bottom ? (L.korean ? ko[i] : en[i]) : rows[i].label, rows[i].n);
         const bool urgent = trmap::mark_urgent(rows[i].look);
         text(L, t, L.f_small, static_cast<int>(cx + s * 2.2), static_cast<int>(cy), 0,
              urgent ? RGB(250, 236, 196) : RGB(196, 190, 176));
@@ -636,12 +649,15 @@ void paint_key(Layer& L, const std::vector<trmap::Mark>& marks, int m) {
     }
 }
 
-void paint_big(const Pose& pose) {
-    Layer& L = g_big;
+#include "map_quests.inl"
+
+void paint_big(Layer& L, const Pose& pose, double cx, double cz, double ppu,
+               const objectives::Page& page, int focus) {
+    const int left = page.count ? guide::width(L.w,L.h) : 0;
     trmap::View v;
-    v.cx = g_cx;
-    v.cz = g_cz;
-    v.ppu = g_ppu;
+    v.cx = cx - left*.5/ppu;
+    v.cz = cz;
+    v.ppu = ppu;
     v.w = L.w;
     v.h = L.h;
     v.lara = pose.ok;
@@ -659,6 +675,19 @@ void paint_big(const Pose& pose) {
     if (g_marks_on) marks = g_level.marks;
     ReleaseSRWLockShared(&g_lock);
     const int m = std::max(18, L.h * 30 / 1000);
+    if (left) {
+        guide::pins(L,page,focus,v,left);
+        guide::panel(L,page,focus,left);
+        paint_key(L,marks,std::max(3,L.h/72),L.h-std::max(14,L.h*49/1000)*5);
+        wchar_t keys[120];
+        swprintf_s(keys,page.ko ? L"WASD  \uc774\ub3d9    + / \u2212  \ud655\ub300\u00b7\ucd95\uc18c    %ls  \ub2eb\uae30" :
+                                  L"WASD  Pan    + / \u2212  Zoom    %ls  Close",g_key_name);
+        text(L,keys,L.f_small,(L.w+left)/2,L.h-m,1,guide::muted);
+        const int northX=L.w-m-8;
+        text(L,L"N",L.f_small,northX,m,1,guide::paper);
+        trmap::arrow(L.pix,L.w,L.h,northX,m+std::max(14,L.h/40),0.,std::max(9.,L.h*.014),.93f,.88f,.76f);
+        return;
+    }
     const wchar_t* name = level_name(number);
     wchar_t title[64];
     if (name) wcscpy_s(title, name);
@@ -686,6 +715,8 @@ void open_map() {
     InterlockedExchange(&g_close_req, 0);
     InterlockedExchange(&g_centre_req, 0);
     InterlockedExchange(&g_pan, 0);
+    guide::focus = -1;
+    InterlockedExchange(&guide::next,0);
     g_open_ms = g_last_ms = GetTickCount64();
     g_sig = 0;
     g_open = true;
@@ -736,14 +767,15 @@ HANDLE g_input_evt = nullptr;   // set when g_open changes: the input thread put
 
 // The big map, while it is open.
 void tick_big(ULONGLONG now) {
+    const auto page = objectives::channel().read();
     POINT o;
     int w, h;
     if (!game_client(&o, &w, &h) ||
-        !ensure_layer(g_big, w, h, std::max(16, h * 34 / 1000), std::max(11, h * 19 / 1000))) {
+        !ensure_layer(g_big, w, h, std::max(16, h * 34 / 1000), std::max(11, h * 19 / 1000),page.ko)) {
         hide(g_big);
         return;
     }
-    if (g_ppu <= 0.0) g_ppu = h / (32.0 * trmap::kSector);
+    if (g_ppu <= 0.0) g_ppu = h / ((page.count ? 18. : 32.) * trmap::kSector);
     g_ppu = std::min(max_ppu(), std::max(min_ppu(), g_ppu));
     const Pose pose = read_pose();
     // Input from the hooks: drag, held pan keys, zoom steps, centre on her.
@@ -762,13 +794,23 @@ void tick_big(ULONGLONG now) {
     if (pan & 8) g_cx += step;
     const LONG notches = InterlockedExchange(&g_notches, 0);
     if (notches) g_ppu = std::min(max_ppu(), std::max(min_ppu(), g_ppu * std::pow(1.25, notches)));
+    const int jumps = InterlockedExchange(&guide::next,0);
+    if (guide::focus>=page.count) guide::focus=-1;
+    if (jumps && page.count) {
+        guide::focus = (guide::focus+jumps)%page.count;
+        g_cx = page.pins[guide::focus].x;
+        g_cz = page.pins[guide::focus].z;
+    }
     if (InterlockedExchange(&g_centre_req, 0) && pose.ok) {
+        guide::focus = -1;
         g_cx = pose.x;
         g_cz = pose.z;
     }
     uint64_t sig = 1469598103934665603ull;
     auto mix = [&](uint64_t x) { sig = (sig ^ x) * 1099511628211ull; };
     mix(static_cast<uint64_t>(w) << 32 | static_cast<uint32_t>(h));
+    mix(page.revision);
+    mix(guide::focus+1);
     mix(static_cast<uint64_t>(std::llround(g_cx * 4.0)));
     mix(static_cast<uint64_t>(std::llround(g_cz * 4.0)));
     mix(static_cast<uint64_t>(std::llround(g_ppu * 1e7)));
@@ -777,13 +819,63 @@ void tick_big(ULONGLONG now) {
         static_cast<uint64_t>(pose.y));
     const bool repaint = sig != g_sig;
     if (repaint) {
-        paint_big(pose);
+        paint_big(g_big,pose,g_cx,g_cz,g_ppu,page,guide::focus);
         g_sig = sig;
     }
     const ULONGLONG age = now - g_open_ms;
     const int alpha = age >= 120 ? 255 : static_cast<int>(age * 255 / 120);
     if (repaint || alpha != g_big.alpha_shown || o.x != g_big.pos_shown.x || o.y != g_big.pos_shown.y)
         present(g_big, o, alpha);
+}
+
+int mini_size(int h) { return std::max(96, std::min(600, static_cast<int>(h * g_mm_size))) & ~1; }
+
+void paint_mini(Layer& L, const Pose& pose, const objectives::Page& page, double rot, ULONGLONG now,
+                std::vector<uint32_t>& scratch) {
+    const int size = L.w;
+    const int d = size + 4;
+    scratch.resize(static_cast<size_t>(d) * d);
+    trmap::View v;
+    v.cx = pose.x;
+    v.cz = pose.z;
+    v.ppu = size / (static_cast<double>(g_mm_blocks) * trmap::kSector);
+    v.w = v.h = d;
+    v.lara = true;
+    v.marker = false;
+    v.bg_alpha = 0.62f;
+    v.lara_x = pose.x;
+    v.lara_y = pose.y;
+    v.lara_z = pose.z;
+    AcquireSRWLockShared(&g_lock);
+    trmap::paint(g_level, v, scratch.data());
+    ReleaseSRWLockShared(&g_lock);
+    const double yaw = pose.yaw * (2.0 * 3.14159265358979323846 / 65536.0);
+    trmap::minimap(scratch.data(), d, rot, yaw, size, L.pix);
+    if (g_marks_on) {
+        trmap::MarkView mv;
+        mv.cx = pose.x;
+        mv.cz = pose.z;
+        mv.ox = mv.oy = size * 0.5;
+        mv.ppu = v.ppu;
+        mv.rot = rot;
+        mv.clip = size * 0.5 - 3.0 - 2.5;
+        mv.lara_y = pose.y;
+        mv.icon = std::min(11.0, std::max(5.5, size * 0.032));
+        mv.now_ms = static_cast<uint32_t>(now);
+        AcquireSRWLockShared(&g_lock);
+        trmap::paint_marks(g_level, mv, L.pix, size, size);
+        ReleaseSRWLockShared(&g_lock);
+    }
+    if (page.count) guide::mini(L,page,pose,rot,v.ppu);
+    if (g_marks_on || page.count) {
+        // Her arrow stays on top of a marker she stands on.
+        const double a = std::min(20.0, std::max(9.0, size * 0.075));
+        trmap::arrow(L.pix, size, size, size * 0.5, size * 0.5, yaw - rot, a, 1.f, 0.66f, 0.20f);
+    }
+    double nx, ny;
+    trmap::minimap_north(rot, size, &nx, &ny);
+    text(L, L"N", L.f_small, static_cast<int>(size * 0.5 + nx), static_cast<int>(size * 0.5 + ny), 1,
+         RGB(240, 228, 200));
 }
 
 // The minimap, while playing: the explored map round her in a corner, turned with the camera ([minimap]).
@@ -799,7 +891,7 @@ void tick_mini(ULONGLONG now) {
         g_mm_shown_ms = 0;
         return;
     }
-    const int size = std::max(96, std::min(600, static_cast<int>(h * g_mm_size))) & ~1;
+    const int size = mini_size(h);
     if (!ensure_layer(L, size, size, std::max(11, size * 9 / 100), std::max(10, size * 8 / 100))) {
         hide(L);
         return;
@@ -809,7 +901,16 @@ void tick_mini(ULONGLONG now) {
     const double rot = g_mm_rotate ? pose.cam : 0.0;
     uint64_t sig = 1469598103934665603ull;
     auto mix = [&](uint64_t x) { sig = (sig ^ x) * 1099511628211ull; };
+    const auto page = objectives::channel().read();
     mix(static_cast<uint64_t>(size));
+    // Ordinary movement outside the minimap must not cost a redraw.
+    mix(page.count);
+    for (int i=0; i<page.count; ++i) {
+        const auto& pin=page.pins[i];
+        mix(unsigned(pin.goal));
+        if (!side(pin.goal) || std::hypot(pin.x-pose.x,pin.z-pose.z)<g_mm_blocks*512.)
+            mix(uint64_t(pin.x/32)*31+uint64_t(pin.z/32));
+    }
     mix(static_cast<uint64_t>(pose.x / 8) * 31 + static_cast<uint64_t>(pose.z / 8) * 131 + static_cast<uint64_t>(pose.y / 64));
     mix(static_cast<uint64_t>(pose.yaw / 64));
     mix(static_cast<uint64_t>(std::llround(rot * 360.0)));   // a sixth of a degree
@@ -824,46 +925,7 @@ void tick_mini(ULONGLONG now) {
     const int alpha = now - g_mm_shown_ms >= 200 ? 255 : static_cast<int>((now - g_mm_shown_ms) * 255 / 200);
     const bool repaint = sig != g_mm_sig && now - g_mm_drawn >= 30;   // at most about 30 pictures a second
     if (repaint) {
-        const int d = size + 4;
-        g_mm_src.resize(static_cast<size_t>(d) * d);
-        trmap::View v;
-        v.cx = pose.x;
-        v.cz = pose.z;
-        v.ppu = size / (static_cast<double>(g_mm_blocks) * trmap::kSector);
-        v.w = v.h = d;
-        v.lara = true;
-        v.marker = false;
-        v.bg_alpha = 0.62f;
-        v.lara_x = pose.x;
-        v.lara_y = pose.y;
-        v.lara_z = pose.z;
-        AcquireSRWLockShared(&g_lock);
-        trmap::paint(g_level, v, g_mm_src.data());
-        ReleaseSRWLockShared(&g_lock);
-        const double yaw = pose.yaw * (2.0 * 3.14159265358979323846 / 65536.0);
-        trmap::minimap(g_mm_src.data(), d, rot, yaw, size, L.pix);
-        if (g_marks_on) {
-            trmap::MarkView mv;
-            mv.cx = pose.x;
-            mv.cz = pose.z;
-            mv.ox = mv.oy = size * 0.5;
-            mv.ppu = v.ppu;
-            mv.rot = rot;
-            mv.clip = size * 0.5 - 3.0 - 2.5;
-            mv.lara_y = pose.y;
-            mv.icon = std::min(11.0, std::max(5.5, size * 0.032));
-            mv.now_ms = static_cast<uint32_t>(now);
-            AcquireSRWLockShared(&g_lock);
-            trmap::paint_marks(g_level, mv, L.pix, size, size);
-            ReleaseSRWLockShared(&g_lock);
-            // Her arrow stays on top of a marker she stands on.
-            const double a = std::min(20.0, std::max(9.0, size * 0.075));
-            trmap::arrow(L.pix, size, size, size * 0.5, size * 0.5, yaw - rot, a, 1.f, 0.66f, 0.20f);
-        }
-        double nx, ny;
-        trmap::minimap_north(rot, size, &nx, &ny);
-        text(L, L"N", L.f_small, static_cast<int>(size * 0.5 + nx), static_cast<int>(size * 0.5 + ny), 1,
-             RGB(240, 228, 200));
+        paint_mini(L,pose,page,rot,now,g_mm_src);
         g_mm_sig = sig;
         g_mm_drawn = now;
     }
@@ -874,7 +936,7 @@ void tick() {
     const ULONGLONG now = GetTickCount64();
     g_tick_ms = now;
     const bool down = (GetAsyncKeyState(static_cast<int>(g_vk)) & 0x8000) != 0;
-    const bool can = map_mod.on && g_have_level && game_focused() && !menu_is_open() && !wheel_is_open() &&
+    const bool can = !town_editing() && map_mod.on && g_have_level && game_focused() && !menu_is_open() && !wheel_is_open() &&
                      game_in_level();
     const bool was = g_open;
     bool by_key = false;
@@ -1038,6 +1100,7 @@ LRESULT CALLBACK kb_hook(int code, WPARAM w, LPARAM l) {
             if (vk == g_vk || vk == VK_ESCAPE) closing_press(vk);
             else if (vk == VK_ADD || vk == VK_OEM_PLUS || vk == VK_PRIOR || vk == 'E') InterlockedIncrement(&g_notches);
             else if (vk == VK_SUBTRACT || vk == VK_OEM_MINUS || vk == VK_NEXT || vk == 'Q') InterlockedDecrement(&g_notches);
+            else if (vk == VK_TAB) InterlockedIncrement(&guide::next);
             else if (vk == VK_SPACE || vk == 'C') InterlockedExchange(&g_centre_req, 1);
         }
         InterlockedExchange(&g_pan, pan_bits());
@@ -1152,6 +1215,33 @@ bool map_holds_game() {
     }
     g_was_holding = hold;
     return hold;
+}
+
+// Test channel: run the same painting code without opening overlay windows,
+// pausing the simulation or installing the map's input hooks.
+bool map_render_test(uint32_t* pixels, int w, int h, int target) {
+    const auto pose = read_pose();
+    if (!pose.ok || !g_have_level || !pixels || w<240 || h<180) return false;
+    const auto page = objectives::channel().read();
+    Layer l;
+    if (target == -1) {
+        const int size = mini_size(h);
+        if (!ensure_layer(l,size,size,std::max(11,size*9/100),std::max(10,size*8/100))) return false;
+        std::vector<uint32_t> scratch;
+        paint_mini(l,pose,page,g_mm_rotate?pose.cam:0.,GetTickCount64(),scratch);
+        const int m = std::max(12,h*25/1000);
+        const int x=(g_mm_corner&1)?w-size-m:m, y=(g_mm_corner&2)?h-size-m:m;
+        if (x>=0 && x+size<=w && y>=0 && y+size<=h)
+            for (int j=0; j<size; ++j) memcpy(pixels+(j+y)*w+x,l.pix+j*size,size*sizeof(*pixels));
+    } else {
+        if (!ensure_layer(l,w,h,std::max(16,h*34/1000),std::max(11,h*19/1000),page.ko)) return false;
+        const int i = target>0 && target<=page.count ? target-1 : -1;
+        paint_big(l,pose,i<0?pose.x:page.pins[i].x,i<0?pose.z:page.pins[i].z,
+                  h/((page.count?18.:32.)*trmap::kSector),page,i);
+        memcpy(pixels,l.pix,w*h*sizeof(*pixels));
+    }
+    free_layer(l);
+    return true;
 }
 
 // For the offline test.

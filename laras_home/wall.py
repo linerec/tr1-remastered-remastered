@@ -1,13 +1,13 @@
 import sys, os, struct
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from trg import read_trg
+from trg import read_vertices, read_trg
 from trlev import GAME, read_level
 L = read_level(os.path.join(GAME,'1','DATA','GYM.PHD'))
 T = read_trg(os.path.join(GAME,'1','DATA','GYM.TRG'), False)
 blob = T['blob']; ni, nv = struct.unpack_from('<II', blob, 0)
 idx = np.frombuffer(blob, '<u4', ni, 8)
-V = np.frombuffer(blob, np.dtype([('p','<i2',4),('n','u1',4),('l','u1',4),('c','u1',4)]), nv, 8+ni*4)
+V = read_vertices(blob)
 ri = int(sys.argv[1]); X = float(sys.argv[2]); z0, z1 = float(sys.argv[3]), float(sys.argv[4]); y0, y1 = float(sys.argv[5]), float(sys.argv[6])
 rm = L.rooms[ri]; tr = T['rooms'][ri]
 print('room', ri, 'x', rm.x, 'z', rm.z)

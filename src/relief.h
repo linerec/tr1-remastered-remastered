@@ -16,4 +16,7 @@ float relief_height(const uint32_t* rgba, int n, uint8_t* out);
 // The same from <game_dir>\TEX\<id>.DDS (BC7). False if it cannot be read.
 bool relief_load(const wchar_t* game_dir, int id, std::vector<uint8_t>* out, float* grooves);
 
+// Optional trr_materials\<id>.DDS, BC7 512 square. Red is height, green is gloss.
+bool relief_material(const wchar_t* game_dir, int id, std::vector<uint8_t>* rg);
+
 }  // namespace trmod

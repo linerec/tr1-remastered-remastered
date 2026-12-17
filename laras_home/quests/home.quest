@@ -1,4 +1,4 @@
-; Lara's Home: Winston keeps the mountain track.
+; Lara's Home: the desk call, the A37, the Rust & Rain Inn and Winston's mountain track.
 ;
 ; The track to the caves (the old training ground) starts behind the house's coast and climbs north (toward -z) between
 ; two walls, cells x 150..152. Winston stands at its foot. He lets Lara up only dressed for it (flag `dressed`, set in
@@ -30,6 +30,1277 @@ walk = 1 2 3            ; start, loop, stop
 walk_speed = 9
 
 ; Where she walks into him, coming up from the coast (z 66 and on).
+[barrier study]
+cells = 44 50 44 50
+room = 7
+open_when = door_open
+
+[barrier hall]
+cells = 56 39 56 40
+room = 11
+open_when = door_open
+
+[zone desk]
+area = 35.3 47.0 39.8 51.5
+height = -2450 -1090
+
+[zone study_exit]
+area = 42 49.7 44 51.3
+height = -2200 -1050
+
+[zone hall_door]
+area = 54 38 56 42
+height = 1700 2900
+
+[npc landlord]
+object = 7
+mouth = 10620 14 -248 64 15
+near = 1.50 177.23
+angle = 180
+name = Len
+idle = 6
+solid = 0.23
+look = 3
+reach = 2.4
+gesture = slide_bill 1149
+
+[npc larson]
+object = 27
+near = -5.35 177.83
+angle = 117
+name = Larson
+mouth = 98544 8 -335.4 65 15
+idle = 1214
+solid = 0.21
+look = 2
+gesture = connect 1213
+
+[npc biker]
+object = 148
+near = 1.86 172.3
+angle = 180
+name = Kit
+idle = 6
+solid = 0.25
+look = 2
+reach = 1.6
+
+[npc regular]
+object = 7
+near = -6.77 172.46
+angle = 270
+name = Stan
+idle = 6
+solid = 0.25
+look = 2
+reach = 1.6
+
+[npc inn_pat]
+object = 16
+near = -8.21 172.50
+angle = 90
+name = Pat
+idle = 983
+look = 0
+solid = 0.25
+
+[npc inn_alf]
+object = 20
+near = 0.69 175.78
+angle = 0
+name = Alf
+idle = 912
+look = 0
+solid = 0.23
+
+[zone inn]
+area = -5.98 174.2 2.9 176.1
+height = 1900 3000
+
+[zone sliproad]
+area = 20 153.5 26 158.5
+height = 1800 3000
+
+[talk northbound]
+on = enter sliproad
+when = prologue, town_clothes, !briefed
+camera = none
+do = note Turn left at the next junction for the Rust & Rain
+
+[talk homeward]
+on = enter sliproad
+when = prologue, briefed, !hired
+camera = none
+do = note Continue south over Avenue Bridge to the square and estate
+
+[talk roadside]
+on = talk biker
+camera = auto
+say = biker: They advertise a sea view.
+say = lara: From here?
+say = biker: On the telly. When the aerial works.
+
+[talk resident]
+on = talk regular
+camera = auto
+say = regular: It's four stars here, you know.
+say = lara: Really?
+say = regular: Through the hole above my bed. Five on a clear night.
+
+[zone peru_door]
+area = 156 31.4 159 33.98
+height = -20224 -18432
+
+[zone china]
+area = 149.05 34.1 151.3 37.94
+height = -20400 -18400
+
+[talk natla_call]
+on = enter study_exit
+when = prologue, !called
+once = yes
+camera = portrait
+; begin reel natla_call
+; Shot 01
+cue = 1 4600 -1 poise clear manor_ring
+mark = 0 42 50.5 90
+mark = 1564 42.44 50.5 90
+mark = 4600 42.44 50.5 90
+beat = 1 0 distant
+beat = 1 3404 dismiss
+cut = 1 0 1472 world 37.976 -1882 47.764 37.912 -1742 47.637 to 37.939 -1855 47.772 37.912 -1740 47.64 lens 1.57
+cut = 1 1472 3128 world 37.64 -1830 47.36 39.45 -1850 48.57 to 37.67 -1860 47.36 42.44 -1815 50.5 lens 1.45
+say = -: ...
+; Shot 02
+cue = 2 4300 -1 poise clear manor_ring
+mark = 0 42.44 50.5 90
+mark = 1763 42.44 50.5 90
+mark = 3784 42.44 50.5 228
+mark = 4300 42.44 50.5 242
+beat = 2 0 dismiss
+beat = 2 1376 glance
+beat = 2 3225 doubt
+cut = 2 0 4300 world 42.86 -1950 49.85 42.44 -1990 50.5 to 42.38 -1968 49.87 42.42 -1987 50.48 lens 1.61
+say = -: ...
+; Shot 03
+cue = 3 6800 -1 lift clear manor_ring
+mark = 0 42.44 50.5 242
+mark = 4352 38.44 48.19 234
+mark = 5304 38.02 47.87 180
+mark = 6800 38.02 47.87 180
+beat = 3 0 consider
+beat = 3 5712 read
+cut = 3 0 5236 world 41.9 -1750 48.54 42.38 -1810 50.5 to 37.07 -1670 49.18 38 -1820 47.75 lens 1
+cut = 3 5236 1564 world 37.43 -1910 47.32 37.91 -1770 47.6 to 37.48 -1930 47.38 38 -1970 47.84 lens 1.32
+say = -: ...
+; Shot 04
+cue = 4 12020 5350 phone rain -
+mark = 0 38.02 47.94 -112
+mark = 12020 38.02 47.94 -112
+beat = 4 0 distant
+cut = 4 0 12020 world 35.19 -1970 49.82 37.38 -1900 47.88 to 35.209261 -2008.521793 48.924368 38.054131 -1938.521793 47.966674 lens 2.14
+say = -: Beatrice · So I told her, if you mention money first, Lara will hang up.
+cue = 4 1570 0 phone rain -
+mark = 0 38.02 47.94 -112
+mark = 1570 38.02 47.94 -112
+beat = 5 75 amused
+cut = 5 0 1570 world 35.209261 -2008.521793 48.924368 38.054131 -1938.521793 47.966674 to 35.21 -2010 48.89 38.08 -1940 47.97 lens 2.14
+say = lara: Very wise.
+; Shot 05
+cue = 5 6068 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 6068 38.02 47.94 -112
+beat = 6 0 dismiss
+cut = 6 0 6068 player -370 673 620 35 599 15 to -354.79075 676.802312 601.573409 33.245087 608.067053 17.047399 lens 1.32
+say = -: Beatrice · At least meet her. She's got something rather interesting to offer you.
+cue = 5 6620 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 6620 38.02 47.94 -112
+beat = 7 3259 glance
+cut = 7 0 6620 player -354.79075 676.802312 601.573409 33.245087 608.067053 17.047399 to -326.230468 683.942383 566.971528 29.949669 625.093375 20.892052 lens 1.32
+say = lara: Bea, I only got back from Petra yesterday. I haven't even unpacked.
+cue = 5 1400 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 1400 38.02 47.94 -112
+cut = 8 0 1400 player -326.230468 683.942383 566.971528 29.949669 625.093375 20.892052 to -321.964123 685.008969 561.802687 29.457399 627.636773 21.466368 lens 1.32
+say = -: Beatrice · You unpack?
+cue = 5 2870 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 2870 38.02 47.94 -112
+beat = 9 157 doubt
+cut = 9 0 2870 player -321.964123 685.008969 561.802687 29.457399 627.636773 21.466368 to -318 686 557 29 630 22 lens 1.32
+say = lara: I was going to. Tomorrow.
+; Shot 06
+cue = 6 5670 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 5670 38.02 47.94 -112
+beat = 10 0 distant
+cut = 10 0 5670 player 211 706 498 12 648 13 to 207.596889 705.583293 488.762984 11.861098 650.291891 13.277805 lens 1.5
+say = -: Beatrice · Jacqueline Natla. Natla Technologies. You've heard of her?
+cue = 6 1620 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 1620 38.02 47.94 -112
+cut = 11 0 1620 player 207.596889 705.583293 488.762984 11.861098 650.291891 13.277805 to 205.567767 705.334829 483.255367 11.778276 651.658443 13.443448 lens 1.5
+say = lara: Unfortunately.
+cue = 6 6720 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 6720 38.02 47.94 -112
+beat = 12 104 dismiss
+cut = 12 0 6720 player 205.567767 705.334829 483.255367 11.778276 651.658443 13.443448 to 193.898571 703.905948 451.581837 11.301983 659.517289 14.396035 lens 1.5
+say = -: Beatrice · She sent some of her people to survey a burial chamber. Three archaeologists.
+cue = 6 7720 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 7720 38.02 47.94 -112
+beat = 13 5706 distant
+cut = 13 0 7720 player 193.898571 703.905948 451.581837 11.301983 659.517289 14.396035 to 178.044309 701.964609 408.54884 10.65487 670.194649 15.69026 lens 1.5
+say = -: Beatrice · This morning I got the plans they drew when they got back. Each of them worked independently.
+cue = 6 1400 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 1400 38.02 47.94 -112
+cut = 14 0 1400 player 178.044309 701.964609 408.54884 10.65487 670.194649 15.69026 to 175.342866 701.63382 401.21635 10.544607 672.013988 15.910786 lens 1.5
+say = lara: Mm-hmm.
+cue = 6 6390 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 6390 38.02 47.94 -112
+cut = 15 0 6390 player 175.342866 701.63382 401.21635 10.544607 672.013988 15.910786 to 165.423445 700.419197 374.292207 10.139732 678.694415 16.720535 lens 1.5
+say = -: Beatrice · Exact measurements. The interiors match almost perfectly.
+cue = 6 1620 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 1620 38.02 47.94 -112
+cut = 16 0 1620 player 165.423445 700.419197 374.292207 10.139732 678.694415 16.720535 to 163.811278 700.221789 369.916325 10.07393 679.78016 16.852141 lens 1.5
+say = lara: Clever chaps.
+cue = 6 4068 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 4068 38.02 47.94 -112
+beat = 17 2660 glance
+cut = 17 0 4068 player 163.811278 700.221789 369.916325 10.07393 679.78016 16.852141 to 162 700 365 10 681 17 lens 1.5
+say = -: Beatrice · Except none of them drew a door.
+; Shot 07
+cue = 7 1400 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 1400 38.02 47.94 -112
+beat = 18 0 glance
+cut = 18 0 1400 player -82 714 218 0 725 0 to -79.99065 714.154565 216.918042 0.077283 725.077283 0.309131 lens 2.26
+say = lara: The ceiling?
+cue = 7 1400 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 1400 38.02 47.94 -112
+cut = 19 0 1400 player -79.99065 714.154565 216.918042 0.077283 725.077283 0.309131 to -74.993223 714.538983 214.22712 0.269491 725.269491 1.077966 lens 2.26
+say = -: Beatrice · Solid.
+cue = 7 1400 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 1400 38.02 47.94 -112
+cut = 20 0 1400 player -74.993223 714.538983 214.22712 0.269491 725.269491 1.077966 to -68.553658 715.034334 210.759662 0.517167 725.517167 2.068668 lens 2.26
+say = lara: The floor?
+cue = 7 1400 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 1400 38.02 47.94 -112
+cut = 21 0 1400 player -68.553658 715.034334 210.759662 0.517167 725.517167 2.068668 to -62.217892 715.521701 207.348096 0.76085 725.76085 3.043401 lens 2.26
+say = -: Beatrice · Same again.
+cue = 7 2220 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 2220 38.02 47.94 -112
+beat = 22 521 attend
+cut = 22 0 2220 player -62.217892 715.521701 207.348096 0.76085 725.76085 3.043401 to -56.172077 715.986763 204.092657 0.993382 725.993382 3.973527 lens 2.26
+say = lara: Then how did they get out?
+cue = 7 3370 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 3370 38.02 47.94 -112
+beat = 23 1437 irked
+cut = 23 0 392 player -56.172077 715.986763 204.092657 0.993382 725.993382 3.973527 to -56 716 204 1 726 4 lens 2.26
+cut = 23 392 2978 player 154 726 336 1 690 0 to 164.382372 711.879975 349.289436 3.491769 689.584705 3.737654 lens 1.5
+say = -: Beatrice · Oh! I thought you were tired.
+cue = 7 2220 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 2220 38.02 47.94 -112
+cut = 24 0 2220 player 164.382372 711.879975 349.289436 3.491769 689.584705 3.737654 to 175.739691 696.43402 363.826805 6.217526 689.130412 7.826289 lens 1.5
+say = lara: You're a dreadful friend.
+cue = 7 1520 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 1520 38.02 47.94 -112
+beat = 25 475 amused
+cut = 25 0 1520 player 175.739691 696.43402 363.826805 6.217526 689.130412 7.826289 to 179 692 368 7 689 9 lens 1.5
+say = -: Beatrice · Love you too.
+; Shot 08
+cue = 8 1400 0 phone clear -
+mark = 0 38.02 47.94 -112
+mark = 1400 37.943777 47.994445 -95.666485
+beat = 26 0 distant
+cut = 26 0 1400 world 37.38 -2010 48.67 38 -1960 47.99 to 37.385444 -2009.673347 48.662923 37.991834 -1961.197726 47.992722 lens 1.86
+say = -: Beatrice · Lara?
+cue = 8 2420 0 phone clear -
+mark = 0 37.943777 47.994445 -95.666485
+mark = 1171 37.880022 48.039984 -82.004667
+mark = 2420 37.88 48.04 -82
+cut = 27 0 2420 world 37.385444 -2009.673347 48.662923 37.991834 -1961.197726 47.992722 to 37.413232 -2008.006099 48.626799 37.950152 -1967.31097 48.006616 lens 1.86
+say = lara: I don't much care for the rain.
+cue = 8 1400 0 phone clear -
+mark = 0 37.88 48.04 -82
+mark = 1400 37.88 48.04 -82
+beat = 28 532 consider
+cut = 28 0 1400 world 37.413232 -2008.006099 48.626799 37.950152 -1967.31097 48.006616 to 37.434167 -2006.750005 48.599583 37.91875 -1971.916648 48.017083 lens 1.86
+say = -: Beatrice · I know.
+cue = 8 4670 0 phone clear -
+mark = 0 37.88 48.04 -82
+mark = 4670 37.88 48.04 -82
+beat = 29 2890 distant
+cut = 29 0 4670 world 37.434167 -2006.750005 48.599583 37.91875 -1971.916648 48.017083 to 37.48 -2004 48.54 37.85 -1982 48.04 lens 1.86
+say = lara: It's that feeling. As if something's about to happen.
+; Shot 09
+cue = 9 7920 0 phone clear -
+mark = 0 37.88 48.04 -82
+mark = 7920 37.88 48.04 -82
+beat = 30 0 doubt
+beat = 30 7637 glance
+cut = 30 0 7920 player -201 711 416 -10 690 20 to -179.619026 705.969182 380.784277 -2.873009 690.83847 17.903826 lens 1.55
+say = -: Beatrice · Look, if you really don't fancy it, I'll tell her no. I just thought you'd like it.
+cue = 9 1400 0 phone clear -
+mark = 0 37.88 48.04 -82
+mark = 1400 37.88 48.04 -82
+cut = 31 0 1400 player -179.619026 705.969182 380.784277 -2.873009 690.83847 17.903826 to -173.606281 704.554419 370.880933 -0.86876 691.074263 17.314341 lens 1.55
+say = lara: Bea?
+cue = 9 1400 0 phone clear -
+mark = 0 37.88 48.04 -82
+mark = 1400 37.88 48.04 -82
+cut = 32 0 1400 player -173.606281 704.554419 370.880933 -0.86876 691.074263 17.314341 to -167.687753 703.161824 361.13277 1.104082 691.306363 16.734093 lens 1.55
+say = -: Beatrice · Yes?
+cue = 9 2270 0 phone clear -
+mark = 0 37.88 48.04 -82
+mark = 2270 37.88 48.04 -82
+beat = 33 646 attend
+cut = 33 0 2270 player -167.687753 703.161824 361.13277 1.104082 691.306363 16.734093 to -159.060597 701.131905 346.923337 3.979801 691.644682 15.888294 lens 1.55
+say = lara: Have you still got those plans?
+cue = 9 4770 0 phone clear -
+mark = 0 37.88 48.04 -82
+mark = 4770 37.88 48.04 -82
+beat = 34 2461 amused
+cut = 34 0 4770 player -159.060597 701.131905 346.923337 3.979801 691.644682 15.888294 to -150 699 332 7 692 15 lens 1.55
+say = lara: Oh, very well. I'll meet her. Where do I go?
+; Shot 10
+cue = 10 6570 0 ink clear -
+mark = 0 38.02 47.87 180
+mark = 6570 38.02 47.87 180
+beat = 35 0 consider
+cut = 35 0 6570 world 38.79 -2065 47.36 38.07 -1896 47.75 to 38.915512 -2114.308279 47.297244 38.05207 -1887.034858 47.785861 lens 1.15
+say = -: Beatrice · Across Avenue Bridge, first left at the crossroads. Remember the old road?
+cue = 10 1400 0 ink clear -
+mark = 0 38.02 47.87 180
+mark = 1400 38.02 47.87 180
+cut = 36 0 1400 world 38.915512 -2114.308279 47.297244 38.05207 -1887.034858 47.785861 to 38.929656 -2119.865051 47.290172 38.050049 -1886.024536 47.789902 lens 1.15
+say = lara: Yes.
+cue = 10 8120 0 ink clear -
+mark = 0 38.02 47.87 180
+mark = 8120 38.02 47.87 180
+beat = 37 237 read
+beat = 37 6746 doubt
+cut = 37 0 237 world 38.929656 -2119.865051 47.290172 38.050049 -1886.024536 47.789902 to 38.93 -2120 47.29 38.05 -1886 47.79 lens 1.15
+cut = 37 237 6226 world 38.37 -2025 47.84 38.111 -1710 47.661 to 38.23 -2005 47.82 38.119 -1712 47.661 lens 1.58
+cut = 37 6463 1657 player 263 698 410 12 667 0 to 260.950008 698.867304 409.211542 12.236538 667.709613 0.591344 lens 1.25
+say = -: Beatrice · A little further on there's an inn, the Rust and Rain. Ask for a man called Larson.
+cue = 10 6720 0 phone clear -
+mark = 0 38.02 47.87 180
+mark = 6720 38.02 47.87 180
+cut = 38 0 6720 player 260.950008 698.867304 409.211542 12.236538 667.709613 0.591344 to 228.997818 712.385539 396.922238 15.923329 678.769986 9.808322 lens 1.25
+say = lara: The chairwoman of Natla Technologies wants to meet me at the Rust and Rain?
+cue = 10 2720 0 phone clear -
+mark = 0 38.02 47.87 180
+mark = 2720 38.02 47.87 180
+beat = 39 2094 dismiss
+cut = 39 0 2720 player 228.997818 712.385539 396.922238 15.923329 678.769986 9.808322 to 216.395766 717.717176 392.075295 17.377412 683.132235 13.443529 lens 1.25
+say = -: Beatrice · She'll be joining you by telephone.
+cue = 10 2770 0 phone clear -
+mark = 0 38.02 47.87 180
+mark = 2770 38.02 47.87 180
+cut = 40 0 2770 player 216.395766 717.717176 392.075295 17.377412 683.132235 13.443529 to 211 720 390 18 685 15 lens 1.25
+say = lara: Ah. Very wise.
+; Shot 11
+cue = 11 1400 0 phone clear -
+mark = 0 38.02 47.87 180
+mark = 1400 38.02 47.87 180
+beat = 41 0 consider
+cut = 41 0 1400 player -223 720 401 7 687 5 to -219.69645 717.618371 399.309812 7 686.692693 5.076827 lens 1.26
+say = -: Beatrice · Lara.
+cue = 11 1400 0 phone clear -
+mark = 0 38.02 47.87 180
+mark = 1400 38.02 47.87 180
+cut = 42 0 1400 player -219.69645 717.618371 399.309812 7 686.692693 5.076827 to -211.474209 711.690709 395.103084 7 685.927833 5.268042 lens 1.26
+say = lara: Yes?
+cue = 11 1400 0 phone clear -
+mark = 0 38.02 47.87 180
+mark = 1400 38.02 47.87 180
+beat = 43 1211 attend
+cut = 43 0 1400 player -211.474209 711.690709 395.103084 7 685.927833 5.268042 to -200.865887 704.042848 389.67557 7 684.941013 5.514747 lens 1.26
+say = -: Beatrice · Be careful.
+cue = 11 1400 0 phone clear -
+mark = 0 38.02 47.87 180
+mark = 1400 38.02 47.87 180
+cut = 44 0 1400 player -200.865887 704.042848 389.67557 7 684.941013 5.514747 to -190.404094 696.500626 384.323025 7 683.967823 5.758044 lens 1.26
+say = lara: Always am.
+cue = 11 2070 0 phone clear -
+mark = 0 38.02 47.87 180
+mark = 2070 38.02 47.87 180
+beat = 45 1771 amused
+cut = 45 0 2070 player -190.404094 696.500626 384.323025 7 683.967823 5.758044 to -180.585069 689.421794 379.299337 7 683.054425 5.986394 lens 1.26
+say = -: Beatrice · That's what worries me.
+cue = 11 3170 0 hook clear errand_hook
+mark = 0 38.02 47.87 180
+mark = 3170 38.02 47.87 180
+beat = 46 2303 dismiss
+cut = 46 0 568 player -180.585069 689.421794 379.299337 7 683.054425 5.986394 to -180 689 379 7 683 6 lens 1.26
+cut = 46 568 2602 world 37.14 -1863 48.11 38.04 -1843 47.75 to 36.62 -1960 48.47 38 -1817 47.92 lens 1.06
+say = lara: Something waterproof, I think.
+; end reel natla_call
+do = set called
+do = note Change for town at the east wardrobe in this room
+
+[talk closed_hall]
+on = enter hall_door
+when = prologue, !town_clothes
+camera = none
+do = note The front door is locked. Check the telephone and the wardrobe upstairs.
+
+[talk change_for_town]
+on = use wardrobe
+when = prologue, called, !town_clothes
+camera = none
+prompt = Put on town clothes
+say = lara: Trousers. Last time I went there, the furniture had opinions.
+do = fade out 320
+do = outfit 9
+do = set town_clothes
+do = fade in 380
+do = note Cross Avenue Bridge on the A37. First left, then the Rust & Rain bar.
+
+[talk work_clothes]
+on = use wardrobe
+when = prologue, !hired
+camera = none
+prompt = Check the expedition case
+say = lara: The field kit can wait until I know where I'm going and who's coming.
+
+[zone inn_door]
+area = -5.35 165.22 -3.65 168.8
+height = 1900 3000
+
+[talk rain_entrance]
+on = enter inn_door
+when = prologue, called, town_clothes, !briefed, !original_briefing
+once = yes
+camera = none
+do = play appointment
+
+; Also accept an approach to the counter from the side alley.
+[talk take_counter]
+on = enter inn
+when = prologue, called, town_clothes, !briefed, !original_briefing
+once = yes
+camera = none
+do = play appointment
+
+[talk appointment]
+on = auto
+when = seen rain_entrance, !briefed
+once = yes
+camera = portrait
+; begin reel appointment
+npc = larson
+; Shot 12
+cue = 12 8100 -1 poise clear -
+mark = 0 -4.5 164.83 0
+mark = 8100 -4.5 164.83 0
+peer = 0 -0.59 171.87 -127
+peer = 8100 -0.59 171.87 -127
+beat = 1 0 distant
+cut = 1 0 8100 world -7.2 2510 162.07 -5.6 2534 163.25 to -5.92 2488 162.64 -4.77 2370 165.78 lens 1
+say = -: ...
+; Shot 13
+cue = 13 6500 -1 poise clear -
+mark = 0 -4.5 164.83 0
+mark = 6500 -4.5 164.83 0
+peer = 0 -0.59 171.87 -127
+peer = 6500 -0.59 171.87 -127
+beat = 2 0 distant
+cut = 2 0 6500 world -5.92 2488 162.64 -4.77 2370 165.78 to -5.78 1945 162.45 -4.48 503 166.19 lens 1
+say = -: ...
+; Shot 14
+cue = 14 5400 -1 poise clear -
+mark = 0 -4.5 164.83 0
+mark = 5400 -4.5 168.65 0
+peer = 0 -0.59 171.87 -127
+peer = 5400 -0.59 171.87 -127
+beat = 3 0 glance
+cut = 3 0 5400 player -310 678 -818 200 611 101 to -260 720 -919 100 593 70 lens 1.25
+say = -: ...
+; Shot 15
+cue = 15 5900 -1 poise clear -
+mark = 0 -4.5 168.65 0
+mark = 3599 -3.48 170.58 44
+mark = 5251 -2.98 171.37 10
+mark = 5900 -2.98 171.37 44
+peer = 0 -0.59 171.87 -127
+peer = 5900 -0.59 171.87 -127
+beat = 4 0 distant
+cut = 4 0 5900 world -2.23 2004 173.51 -4.49 2025 168.63 to -2.37 1890 173.39 -2.9 1914 171.23 lens 1.25
+say = -: ...
+; Shot 16
+cue = 16 4211 0 welcome clear -
+role = welcome 0 0.45
+reaction = 5 0 sell
+reaction = 5 716 smirk
+reaction = 5 1600 beam
+reaction = 5 3116 beam
+reaction = 5 3874 smirk
+mark = 0 -2.98 171.37 44
+mark = 4211 -2.98 171.37 16.341544
+peer = 0 -0.59 171.87 -127
+peer = 2871 -0.59 171.87 -93
+peer = 4211 -1.245353 171.86396 -94.208023
+beat = 5 0 glance
+cut = 5 0 3741 world -1.64 2044 171.24 -0.59 1896 171.87 to -1.54 1956 171.31 -0.59 1881 171.87 lens 1.46
+cut = 5 3741 470 pair -1328 655 -205 0 587 0 to -1321.15849 656.464235 -200.279105 0 587.353436 0 lens 1.1
+say = larson: Well, I'll be! Lara Croft!
+cue = 16 4489 0 welcome clear -
+role = welcome 0.45 1
+reaction = 6 0 smirk
+reaction = 6 1302 sell
+reaction = 6 2783 beam
+reaction = 6 4085 smirk
+mark = 0 -2.98 171.37 16.341544
+mark = 2488 -2.98 171.37 0
+mark = 4489 -2.98 171.37 0
+peer = 0 -1.245353 171.86396 -94.208023
+peer = 3097 -2.76 171.85 -97
+peer = 4489 -2.76 171.85 -180
+cut = 6 0 4489 pair -1321.15849 656.464235 -200.279105 0 587.353436 0 to -1057 713 -18 0 601 0 lens 1.1
+say = larson: Finally! Name's Larson. Larson Conway.
+; Shot 17
+cue = 17 1770 0 greet clear -
+role = greet 0 0.146
+reaction = 7 0 smirk
+reaction = 7 1204 beam
+mark = 0 -2.98 171.37 0
+mark = 1770 -2.98 171.37 0
+peer = 0 -2.76 171.85 -180
+peer = 1770 -2.76 171.85 -180
+beat = 7 0 dismiss
+cut = 7 0 1770 world -3.94 1836 171.67 -2.88 1940 171.57 to -3.83845 1852.078799 171.70385 -2.871537 1931.537474 171.578463 lens 1.21
+say = lara: How do you do, Larson?
+cue = 17 4211 0 greet clear -
+role = greet 0.146 0.552
+reaction = 8 0 beam
+reaction = 8 1137 smirk
+reaction = 8 2569 beam
+reaction = 8 3537 smirk
+mark = 0 -2.98 171.37 0
+mark = 4211 -2.98 171.37 0
+peer = 0 -2.76 171.85 -180
+peer = 4211 -2.76 171.85 -180
+beat = 8 233 glance
+beat = 8 3337 doubt
+cut = 8 0 583 world -3.83845 1852.078799 171.70385 -2.871537 1931.537474 171.578463 to -3.82 1855 171.71 -2.87 1930 171.58 lens 1.21
+cut = 8 583 3004 partner -77 748 412 -2 790 16 to -46 757 381 -3 794 14 lens 1.76
+cut = 8 3587 624 player -241 691 417 13 671 10 to -223.937575 695.874979 399.328202 10.562511 672.828117 9.695314 lens 1.33
+say = larson: What an honour! The pleasure's all mine.
+cue = 17 1400 0 greet clear -
+role = greet 0.552 0.68
+reaction = 9 0 smirk
+reaction = 9 546 smirk
+reaction = 9 910 caught
+reaction = 9 1302 wince
+mark = 0 -2.98 171.37 0
+mark = 1400 -2.98 171.37 0
+peer = 0 -2.76 171.85 -180
+peer = 1400 -2.76 171.85 -180
+beat = 9 728 dismiss
+cut = 9 0 1078 player -223.937575 695.874979 399.328202 10.562511 672.828117 9.695314 to -185 707 359 5 677 9 lens 1.33
+cut = 9 1078 322 partner 94 742 410 6 771 25 to 94.595003 742.46278 409.206663 6.066111 771.495836 24.867777 lens 1.72
+say = lara: Do keep it.
+cue = 17 2632 0 greet clear -
+role = greet 0.68 1
+reaction = 10 0 wince
+reaction = 10 368 beam
+reaction = 10 1026 sell
+reaction = 10 1921 smirk
+reaction = 10 2474 puzzle
+mark = 0 -2.98 171.37 0
+mark = 2632 -2.98 171.37 0
+peer = 0 -2.76 171.85 -180
+peer = 2632 -2.76 171.85 -180
+cut = 10 0 2632 partner 94.595003 742.46278 409.206663 6.066111 771.495836 24.867777 to 112 756 386 8 786 21 lens 1.72
+say = larson: Ha! Just like they said!
+; Shot 18
+cue = 18 3320 0 guide clear -
+role = guide 0 0.29
+reaction = 11 0 puzzle
+reaction = 11 531 sell
+reaction = 11 1394 beam
+reaction = 11 2623 smirk
+mark = 0 -2.98 171.37 0
+mark = 2531 -2.980016 171.370332 -5
+mark = 3320 -3.010415 171.993514 -5
+peer = 0 -2.76 171.85 -180
+peer = 1168 -2.760018 171.850021 -153.995151
+peer = 2141 -3.20988 172.369861 -36.031522
+peer = 3320 -4.028394 173.258122 -34.899022
+beat = 11 0 dismiss
+cut = 11 0 2141 world -3.88 1852 171.57 -2.88 1932 171.58 to -3.78 1912 172.02 -2.63 1970 172.17 lens 1.03
+cut = 11 2141 1179 world -2.48 1690 169.67 -3.06 1976 172.3 to -2.328194 1683.399753 170.008263 -3.249757 1977.155043 172.654763 lens 1.1
+say = larson: Right this way. The boss is waiting for you.
+cue = 18 3143 0 guide clear -
+role = guide 0.29 0.66
+reaction = 12 0 smirk
+reaction = 12 754 sell
+reaction = 12 2169 beam
+reaction = 12 2734 smirk
+mark = 0 -3.010415 171.993514 -5
+mark = 2325 -3.099995 173.829889 -5
+mark = 3143 -3.276062 174.478228 -9.001409
+peer = 0 -4.028394 173.258122 -34.899022
+peer = 2033 -5.439896 174.789887 -33.00014
+peer = 3143 -5.62024 175.404288 -24.171903
+beat = 12 2130 doubt
+cut = 12 0 3143 world -2.328194 1683.399753 170.008263 -3.249757 1977.155043 172.654763 to -1.568129 1650.353449 171.701886 -4.199838 1982.938146 174.431002 lens 1.1
+say = larson: I saved you the very best seat in the house.
+cue = 18 1870 0 guide clear -
+role = guide 0.66 0.84
+reaction = 13 0 smirk
+reaction = 13 692 caught
+reaction = 13 1646 sell
+mark = 0 -3.276062 174.478228 -9.001409
+mark = 1226 -3.539985 175.449945 -14.999658
+mark = 1870 -3.580956 175.73039 -13.424775
+peer = 0 -5.62024 175.404288 -24.171903
+peer = 1870 -5.923929 176.439311 -9.297332
+cut = 13 0 253 world -1.568129 1650.353449 171.701886 -4.199838 1982.938146 174.431002 to -1.56 1650 171.72 -4.21 1983 174.45 lens 1.1
+cut = 13 253 1557 player -335 667 583 -5 657 30 to -305 700 528 -15 673 22 lens 1.38
+cut = 13 1810 60 world -5.02 1908 175.95 -5.92 1889 176.43 to -5.020739 1907.847238 175.950641 -5.920049 1888.876805 176.430148 lens 1.32
+say = lara: By what criteria?
+cue = 18 1400 0 guide clear -
+role = guide 0.84 1
+reaction = 14 0 sell
+reaction = 14 868 smirk
+reaction = 14 1218 smirk
+mark = 0 -3.580956 175.73039 -13.424775
+mark = 1400 -3.67 176.34 -10
+peer = 0 -5.923929 176.439311 -9.297332
+peer = 37 -5.929938 176.45979 -9.003023
+peer = 1400 -5.93 176.46 94
+beat = 14 524 glance
+cut = 14 0 1400 world -5.020739 1907.847238 175.950641 -5.920049 1888.876805 176.430148 to -5.17 1877 176.08 -5.93 1864 176.46 lens 1.32
+say = larson: Doesn't leak.
+; Shot 19
+cue = 19 10570 9550 sit clear -
+role = leak 0 1
+reaction = 15 0 smirk
+reaction = 15 2431 beam
+reaction = 15 6448 smirk
+reaction = 15 7822 caught
+reaction = 15 8562 wince
+reaction = 15 9513 puzzle
+reaction = 15 10359 sell
+mark = 0 -3.67 176.34 -10
+mark = 1480 -3.67 176.340082 0
+mark = 4862 -3.67 177.719918 0
+mark = 5602 -3.67 177.72 -89.987836
+mark = 6765 -4.54 177.72 -89.975672
+mark = 7505 -4.54 177.719852 0
+mark = 8033 -4.54 177.460098 0
+mark = 10570 -4.54 177.46 0
+peer = 0 -5.93 176.46 94
+peer = 1268 -5.93 176.46 0.029644
+peer = 3382 -5.93 177.639777 21.995837
+peer = 4968 -5.35 177.83 92.000446
+peer = 10570 -5.35 177.83 117
+beat = 15 0 glance
+beat = 15 6870 read
+beat = 15 9090 glance
+beat = 15 9407 doubt
+beat = 15 10147 dismiss
+cut = 15 0 8879 world -2.35 1726 178.37 -4.5 2090 177.04 to -2.92 1960 177.91 -4.62 2176 177.35 lens 1
+cut = 15 8879 1691 player 183 704 409 -5 683 12 to 137 705 373 -8 681 12 lens 1.36
+say = larson: Much.
+; Shot 20
+cue = 20 4489 0 listen clear -
+role = pitch 0 0.54
+reaction = 16 0 sell
+reaction = 16 808 smirk
+reaction = 16 1571 beam
+reaction = 16 2738 sell
+reaction = 16 3995 smirk
+mark = 0 -4.54 177.46 0
+mark = 4489 -4.54 177.46 0
+peer = 0 -5.35 177.83 117
+peer = 4489 -5.35 177.83 117
+beat = 16 0 distant
+cut = 16 0 4468 world -4.18 1805 177.67 -5.37 1909 177.84 to -4.41 1841 177.48 -5.32 1871 177.81 lens 1.22
+cut = 16 4468 21 partner 124 746 495 5 767 33 to 123.98956 745.997763 494.984091 4.999503 767.003231 32.99826 lens 1.48
+say = larson: State of the art. You can talk to the boss face to face.
+cue = 20 2446 0 listen clear -
+role = pitch 0.54 0.84
+reaction = 17 0 smirk
+reaction = 17 636 caught
+reaction = 17 1174 sell
+reaction = 17 2055 smirk
+mark = 0 -4.54 177.46 0
+mark = 2446 -4.54 177.46 0
+peer = 0 -5.35 177.83 117
+peer = 2446 -5.35 177.83 117
+beat = 17 262 dismiss
+cut = 17 0 2279 partner 123.98956 745.997763 494.984091 4.999503 767.003231 32.99826 to 82 737 431 3 780 26 lens 1.48
+cut = 17 2279 167 world 1.24 1579 175.86 1.45 1939 177.18 to 1.242849 1581.278986 175.861583 1.450633 1937.543981 177.18 lens 1.33
+say = larson: Len, kill the kettle, will ya?
+cue = 20 1400 0 listen clear -
+role = pitch 0.84 1
+reaction = 18 0 smirk
+reaction = 18 378 caught
+reaction = 18 714 wince
+reaction = 18 1344 sell
+mark = 0 -4.54 177.46 0
+mark = 1400 -4.54 177.46 0
+peer = 0 -5.35 177.83 117
+peer = 1400 -5.35 177.83 117
+beat = 18 400 doubt
+cut = 18 0 1400 world 1.242849 1581.278986 175.861583 1.450633 1937.543981 177.18 to 1.33 1651 175.91 1.47 1893 177.18 lens 1.33
+say = landlord: Just did.
+; end reel appointment
+do = play hill_call
+
+[talk hill_call]
+on = auto
+when = prologue, seen appointment, !briefed
+camera = portrait
+; begin reel hill_call
+npc = larson
+; Shot 21
+cue = 21 4020 0 listen video -
+beat = 1 0 distant
+cut = 1 0 3360 world -4.76 2015 177.922 -4.61 2104 178.38 to -4.69 2033 178.029 -4.62 2095 178.39 lens 1.58
+cut = 1 3360 660 player -129 696 277 19 660 14 to -122.94572 692.609603 273.851775 18.031315 658.06263 14.484342 lens 1.38
+say = -: Natla · Miss Croft. What a pleasure to finally meet you.
+cue = 21 1400 0 listen video -
+cut = 2 0 1400 player -122.94572 692.609603 273.851775 18.031315 658.06263 14.484342 to -104 682 264 15 652 16 lens 1.38
+say = lara: So I gather.
+; Shot 22
+cue = 22 2320 0 chin video -
+beat = 3 0 consider
+beat = 3 1137 consider
+beat = 3 2111 amused
+cut = 3 0 2320 world -5.51 1670 178.61 -4.59 1982 177.47 to -5.32 1771 178.59 -4.62 2042 177.38 lens 1.14
+say = -: Natla · Did you receive the cheque I sent you?
+; Shot 23
+cue = 23 7630 -1 cheque video -
+role = recoil 0 1
+reaction = 4 0 sell
+reaction = 4 2136 smirk
+reaction = 4 5265 smirk
+reaction = 4 5799 caught
+reaction = 4 6104 wince
+reaction = 4 6486 caught
+reaction = 4 6943 puzzle
+reaction = 4 7554 sell
+beat = 4 0 amused
+beat = 4 946 grin
+beat = 4 1564 grin
+beat = 4 2388 read
+beat = 4 3426 read
+beat = 4 3640 verify
+beat = 4 3784 verify
+beat = 4 4097 stung
+beat = 4 4364 flat
+beat = 4 4486 flat
+beat = 4 4692 accuse
+beat = 4 4792 accuse
+beat = 4 5204 irked
+beat = 4 6943 irked
+cut = 4 0 2480 player -123 704 270 16 671 13 to -99 697 266 13 657 18 lens 1.53
+cut = 4 2480 847 world -4.51 1933 177.28 -4.514 2105 177.423 to -4.51 1953 177.295 -4.514 2105 177.423 lens 1.77
+cut = 4 3327 2045 player -97 684 240 15 670 23 to -85 701 236 11 689 21 lens 2.06
+cut = 4 5372 1464 world -3.64 1940 177.9 -4.51 2104 177.36 to -3.74 1600 177.92 -4.36 1950 178.06 lens 1.43
+cut = 4 6836 794 world -4.65 1748 177.91 -4.33 2158 178.24 to -4.59 1756 177.91 -4.33 2158 178.22 lens 1.68
+say = -: ...
+; Shot 24
+cue = 24 3970 0 palm video -
+beat = 5 0 irked
+beat = 5 1741 dismiss
+cut = 5 0 3970 player -314 660 485 62 585 27 to -255.75124 684.612152 407.061519 52.155139 606.330532 28.64081 lens 1.26
+say = lara: Put that away. I do this for the challenge.
+cue = 24 1470 0 palm video -
+beat = 6 436 distant
+cut = 6 0 1470 player -255.75124 684.612152 407.061519 52.155139 606.330532 28.64081 to -243 690 390 50 611 29 lens 1.26
+say = -: Natla · I thought you might.
+; Shot 25
+cue = 25 5370 0 listen video -
+beat = 7 0 distant
+beat = 7 3645 glance
+cut = 7 0 4890 player -145 690 282 39 660 0 to -124 690 256 28 665 0 lens 1.28
+cut = 7 4890 480 world -4.57 1808 177.39 -5.34 1876 177.83 to -4.58512 1805.408 177.4116 -5.33784 1874.272 177.82568 lens 1.29
+say = -: Natla · Then you'll like a very big playground. The hill behind your house.
+cue = 25 2120 0 listen video -
+beat = 8 53 doubt
+cut = 8 0 1120 world -4.58512 1805.408 177.4116 -5.33784 1874.272 177.82568 to -4.64 1796 177.49 -5.33 1868 177.81 lens 1.29
+cut = 8 1120 1000 player 152 707 320 -11 690 12 to 155.761574 701.357639 317.743056 -12.128472 686.238426 10.119213 lens 1.32
+say = lara: The hill behind my house?
+cue = 25 1400 0 listen video -
+cut = 9 0 1400 player 155.761574 701.357639 317.743056 -12.128472 686.238426 10.119213 to 162 692 314 -14 680 7 lens 1.32
+say = -: Natla · Yes.
+; Shot 26
+cue = 26 8851 0 chin video -
+beat = 10 0 distant
+cut = 10 0 7729 world -2.79 1751 178.42 -4.63 2008 177.84 to -3.21 1740 178.53 -4.7 2018 177.67 lens 1.17
+cut = 10 7729 1122 player 256 700 364 16 643 17 to 249.569818 697.506664 361.900349 15.081403 645.099651 16.081403 lens 1.1
+say = -: Natla · Vast mountain ranges. Sheer walls of ice. Rocky crags. Savage winds.
+cue = 26 3820 0 chin video -
+beat = 11 1413 dismiss
+cut = 11 0 3820 player 249.569818 697.506664 361.900349 15.081403 645.099651 16.081403 to 207 681 348 9 659 10 lens 1.1
+say = lara: Our gardener caught two rabbits up there last week.
+; Shot 27
+cue = 27 4170 0 unfold video -
+beat = 12 0 dismiss
+beat = 12 1717 dismiss
+beat = 12 3716 drift
+cut = 12 0 4170 player -153 696 332 9 664 8 to -126.190002 703.943703 307.175927 12.971852 670.95074 8.992963 lens 1.48
+say = -: Natla · And there's this little trinket. Something very old.
+cue = 27 3520 0 unfold video -
+beat = 13 1840 drift
+beat = 13 2819 dismiss
+cut = 13 0 216 player -126.190002 703.943703 307.175927 12.971852 670.95074 8.992963 to -126 704 307 13 671 9 lens 1.48
+cut = 13 216 2388 world -4.855 2007 177.934 -4.61 2104 178.38 to -4.8 2023 178.007 -4.62 2095 178.39 lens 1.47
+cut = 13 2604 916 player 187 692 297 -6 658 18 to 180.591612 692.739429 292.8099 -5.507047 659.971812 17.507047 lens 1.64
+say = -: Natla · An ancient artefact of mystical power.
+cue = 27 4320 0 unfold video -
+beat = 14 1485 drift
+beat = 14 3148 drift
+beat = 14 3523 register
+beat = 14 3751 register
+beat = 14 4207 intent
+cut = 14 0 1914 player 180.591612 692.739429 292.8099 -5.507047 659.971812 17.507047 to 161 695 280 -4 666 16 lens 1.64
+cut = 14 1914 2293 player -61 708 184 -1 708 23 to -48 709 166 -4 709 23 lens 2.53
+cut = 14 4207 113 player -214 685 371 21 642 13 to -213.745587 684.984099 370.697884 20.920496 642.095405 12.952298 lens 1.55
+say = -: Natla · Buried in the still undiscovered tomb of Qualopec.
+cue = 27 1400 0 unfold video -
+beat = 15 221 intent
+beat = 15 1226 inquiry
+cut = 15 0 1400 player -213.745587 684.984099 370.697884 20.920496 642.095405 12.952298 to -198 684 352 16 648 10 lens 1.55
+say = lara: Qualopec?
+; Shot 28
+cue = 28 5670 0 listen video -
+beat = 16 0 inquiry
+beat = 16 2711 inquiry
+cut = 16 0 5670 player -198 684 352 16 648 10 to -152.954404 698.506209 312.298797 7.601669 667.850601 6.946061 lens 1.55
+say = lara: Qualopec, as in one of the three rulers of Atlantis?
+cue = 28 2620 0 listen video -
+beat = 17 382 inquiry
+beat = 17 1700 consider
+cut = 17 0 2620 player -152.954404 698.506209 312.298797 7.601669 667.850601 6.946061 to -139 703 300 5 674 6 lens 1.55
+say = -: Natla · I knew I'd come to the right person.
+; Shot 29
+cue = 29 5000 0 listen video -
+beat = 18 0 consider
+cut = 18 0 5000 player -193 687 310 39 653 31 to -113.885016 675.561689 243.27652 18.029763 665.391503 38.625541 lens 1.32
+say = lara: Beatrice told me about the plans. Is that chamber the tomb?
+cue = 29 4370 0 listen video -
+beat = 19 3388 engage
+cut = 19 0 752 player -113.885016 675.561689 243.27652 18.029763 665.391503 38.625541 to -110 675 240 17 666 39 lens 1.32
+cut = 19 752 3116 world -5.29 1908 178.02 -4.975 2106 178.205 to -5.18 1898 177.9 -4.96 2112 178.2 lens 1.4
+cut = 19 3868 502 player -118 703 295 4 686 9 to -118.051582 703.14443 294.690507 3.969051 685.969051 9.051582 lens 1.43
+say = -: Natla · Just the antechamber. The tomb lies much deeper.
+cue = 29 2020 0 listen video -
+cut = 20 0 2020 player -118.051582 703.14443 294.690507 3.969051 685.969051 9.051582 to -119.084209 706.035784 288.494748 3.349475 685.349475 10.084209 lens 1.43
+say = lara: How did your people get out?
+cue = 29 2120 0 listen video -
+beat = 21 1313 doubt
+cut = 21 0 2120 player -119.084209 706.035784 288.494748 3.349475 685.349475 10.084209 to -120.899049 711.117336 277.605708 2.260571 684.260571 11.899049 lens 1.43
+say = -: Natla · That's the interesting part.
+cue = 29 4270 0 listen video -
+beat = 22 2788 attend
+cut = 22 0 3746 player -120.899049 711.117336 277.605708 2.260571 684.260571 11.899049 to -123 717 265 1 683 14 lens 1.43
+cut = 22 3746 524 world -5.37 1590 178.75 -4.51 1953 178.03 to -5.367746 1590.866888 178.747746 -4.51 1953.104027 178.027573 lens 1.07
+say = -: Natla · All three remember going in. Nothing after that.
+cue = 29 1467 0 listen video -
+cut = 23 0 1467 world -5.367746 1590.866888 178.747746 -4.51 1953.104027 178.027573 to -5.342463 1600.591323 178.722463 -4.51 1954.270959 178.000344 lens 1.07
+say = lara: Where are they now?
+cue = 29 4720 0 listen video -
+beat = 24 1365 consider
+cut = 24 0 4720 world -5.342463 1600.591323 178.722463 -4.51 1954.270959 178.000344 to -5.24 1640 178.62 -4.51 1959 177.89 lens 1.07
+say = -: Natla · At home, Miss Croft. I drove each of them back myself.
+; Shot 30
+cue = 30 3680 -1 listen video -
+beat = 25 0 doubt
+cut = 25 0 2282 world -4.69 2033 178.029 -4.62 2095 178.39 to -4.67 2053 178.084 -4.63 2074 178.395 lens 2.4
+cut = 25 2282 1398 player -49 706 151 -3 703 23 to -40 704 143 -6 715 23 lens 2.51
+say = -: ...
+; Shot 31
+cue = 31 4770 0 listen video -
+beat = 26 0 consider
+cut = 26 0 4770 player -326 660 500 41 590 3 to -248.918667 669.390619 432.309287 30.826829 616.215479 8.869137 lens 1.05
+say = -: Natla · All I want is the artefact. Everything else is yours.
+cue = 31 3720 0 listen video -
+beat = 27 959 attend
+beat = 27 3394 consider
+cut = 27 0 3720 player -248.918667 669.390619 432.309287 30.826829 616.215479 8.869137 to -157.594172 680.516446 352.110618 18.77385 647.275079 15.822779 lens 1.05
+say = -: Natla · You could leave tomorrow. Are you busy tomorrow?
+cue = 31 2520 0 listen video -
+cut = 28 0 2520 player -157.594172 680.516446 352.110618 18.77385 647.275079 15.822779 to -129.12158 683.985188 327.106768 15.016046 656.95865 17.990743 lens 1.05
+say = lara: The morning's a bit difficult.
+cue = 31 1792 0 listen video -
+beat = 29 18 amused
+cut = 29 0 161 player -129.12158 683.985188 327.106768 15.016046 656.95865 17.990743 to -129 684 327 15 657 18 lens 1.05
+cut = 29 161 1631 player -193 687 310 39 653 31 to -149.308032 680.683089 273.151352 27.418996 659.84332 35.211274 lens 1.44
+say = -: Natla · A prior engagement?
+cue = 31 1520 0 listen video -
+beat = 30 661 dismiss
+cut = 30 0 1520 player -149.308032 680.683089 273.151352 27.418996 659.84332 35.211274 to -110 675 240 17 666 39 lens 1.44
+say = lara: I'm unpacking.
+; end reel hill_call
+do = chapter briefing
+do = play weighing_up
+
+[talk screening]
+on = enter inn
+when = prologue, called, town_clothes, !briefed, original_briefing
+once = yes
+camera = none
+do = chapter cafe
+do = play weighing_up
+
+[talk weighing_up]
+on = auto
+when = prologue, briefed, !hired
+camera = portrait
+; begin reel weighing_up
+npc = larson
+; Shot 32
+cue = 32 2446 0 rise clear -
+role = press 0 0.37
+reaction = 1 0 sell
+reaction = 1 612 smirk
+reaction = 1 1614 beam
+reaction = 1 2250 sell
+mark = 0 -4.54 177.46 0
+mark = 1596 -4.54 177.46 0
+mark = 2315 -4.53984 177.72 90
+mark = 2446 -4.444651 177.72 90
+beat = 1 0 consider
+cut = 1 0 2446 world -2.92 1960 177.91 -4.62 2176 177.35 to -2.616419 1840.464818 177.448303 -4.316419 2046.345437 177.318377 lens 1
+say = larson: So, what do I tell the boss?
+cue = 32 1670 0 poise clear -
+role = press 0.37 0.51
+reaction = 2 0 sell
+reaction = 2 635 caught
+reaction = 2 1386 puzzle
+mark = 0 -4.444651 177.72 90
+mark = 1066 -3.670058 177.72 90
+mark = 1670 -3.67 177.72 175.117765
+cut = 2 0 1670 world -2.616419 1840.464818 177.448303 -4.316419 2046.345437 177.318377 to -2.440102 1771.040083 177.180155 -4.140102 1971.043477 177.300011 lens 1
+say = lara: That I'm unpacking.
+cue = 32 2396 0 poise clear -
+role = press 0.51 0.79
+reaction = 3 0 puzzle
+reaction = 3 575 caught
+reaction = 3 1653 wince
+reaction = 3 2180 puzzle
+mark = 0 -3.67 177.72 175.117765
+mark = 35 -3.67 177.71965 180.011839
+mark = 1312 -3.67 176.48 222.023302
+mark = 2270 -3.67 176.48 315
+mark = 2396 -3.67 176.48 315
+beat = 3 1392 amused
+cut = 3 0 35 world -2.440102 1771.040083 177.180155 -4.140102 1971.043477 177.300011 to -2.44 1771 177.18 -4.14 1971 177.3 lens 1
+cut = 3 35 2155 partner 125 744 495 12 773 28 to 98 738 481 7 777 29 lens 1.48
+cut = 3 2190 206 world -4.17 1820 176.49 -3.69 1905 176.5 to -4.166671 1820.915379 176.490832 -3.689584 1904.542311 176.5 lens 1.37
+say = larson: Yeah, but, I mean...
+cue = 32 1470 0 poise clear -
+role = press 0.79 1
+reaction = 4 0 puzzle
+reaction = 4 397 caught
+reaction = 4 794 wince
+reaction = 4 1352 puzzle
+mark = 0 -3.67 176.48 315
+mark = 1470 -3.67 176.48 315
+cut = 4 0 1470 world -4.166671 1820.915379 176.490832 -3.689584 1904.542311 176.5 to -4.09 1842 176.51 -3.68 1894 176.5 lens 1.37
+say = lara: Good night, Larson.
+; Shot 33
+cue = 33 10300 -1 poise clear -
+mark = 0 -3.67 176.48 315
+mark = 1339 -3.67 176.48 190
+mark = 5974 -4.45 173.16 180
+mark = 9579 -4.45 169.23 180
+mark = 10300 -4.45 169.23 133
+beat = 5 0 consider
+cut = 5 0 10300 player -277 679 -1103 85 562 173 to -108 710 -791 51 651 115 lens 1.18
+say = -: ...
+; Shot 34
+cue = 34 6970 0 poise clear -
+mark = 0 -4.45 169.23 133
+mark = 1998 -4.45 169.23 39.018815
+mark = 6970 -4.45 169.23 39
+beat = 6 0 glance
+beat = 6 6120 consider
+cut = 6 0 6620 world -3.54 1875 169.47 -4.48 1909 169.19 to -3.71 1873 169.49 -4.45 1871 169.22 lens 1.3
+cut = 6 6620 350 world 1.15 1778 176.34 1.48 1851 177.19 to 1.151127 1778.307246 176.341536 1.48 1851 177.19 lens 1.6
+say = lara: Excuse me. Is there anyone round here particularly fond of minding other people's business?
+cue = 34 1400 0 poise clear -
+mark = 0 -4.45 169.23 39
+mark = 1400 -4.45 169.23 39
+cut = 7 0 1400 world 1.151127 1778.307246 176.341536 1.48 1851 177.19 to 1.173501 1784.409292 176.372046 1.48 1851 177.19 lens 1.6
+say = landlord: Are you paying?
+cue = 34 1400 0 poise clear -
+mark = 0 -4.45 169.23 39
+mark = 1400 -4.45 169.23 39
+cut = 8 0 1400 world 1.173501 1784.409292 176.372046 1.48 1851 177.19 to 1.211033 1794.645263 176.423226 1.48 1851 177.19 lens 1.6
+say = lara: Yes.
+cue = 34 2720 0 poise clear -
+mark = 0 -4.45 169.23 39
+mark = 2720 -4.45 169.23 39
+cut = 9 0 2720 world 1.211033 1794.645263 176.423226 1.48 1851 177.19 to 1.26 1808 176.49 1.48 1851 177.19 lens 1.6
+say = landlord: That narrows it down to two.
+; Shot 35
+cue = 35 6920 0 poise clear -
+mark = 0 -4.45 169.23 39
+mark = 6920 -4.45 169.23 39
+beat = 10 0 consider
+cut = 10 0 6613 world 1.26 1808 176.49 1.48 1851 177.19 to 1.1 1831 176.4 1.51 1865 177.24 lens 1.42
+cut = 10 6613 307 player 267 688 435 -29 676 24 to 263.321734 689.410842 434.042643 -28.395354 676.35271 23.344966 lens 1.45
+say = landlord: There's young Callum, north end of the square. Or Geoffrey, by the gates of Croft Manor.
+cue = 35 1670 0 poise clear -
+mark = 0 -4.45 169.23 39
+mark = 1670 -4.45 169.23 39
+beat = 11 338 attend
+cut = 11 0 1670 player 263.321734 689.410842 434.042643 -28.395354 676.35271 23.344966 to 197.128771 714.799924 416.814338 -17.514318 682.699981 11.557178 lens 1.45
+say = lara: Are they reliable?
+cue = 35 1870 0 poise clear -
+mark = 0 -4.45 169.23 39
+mark = 1870 -4.45 169.23 39
+cut = 12 0 282 player 197.128771 714.799924 416.814338 -17.514318 682.699981 11.557178 to 194 716 416 -17 683 11 lens 1.45
+cut = 12 282 1588 world 1.2 1833 176.49 1.49 1854 177.23 to 1.123298 1804.875767 176.430343 1.481478 1834.398262 177.221478 lens 1.3
+say = landlord: What do you want them to do?
+cue = 35 5670 0 poise clear -
+mark = 0 -4.45 169.23 39
+mark = 5670 -4.45 169.23 39
+beat = 13 2283 distant
+cut = 13 0 508 world 1.123298 1804.875767 176.430343 1.481478 1834.398262 177.221478 to 1.11 1800 176.42 1.48 1831 177.22 lens 1.3
+cut = 13 508 5162 player 192 711 405 -9 671 13 to 105 701 313 1 680 12 lens 1.57
+say = lara: Watch me go into the mountain. And remember how I come out.
+; Shot 36
+cue = 36 1982 0 poise clear -
+role = aside 0 0.53
+reaction = 14 0 puzzle
+reaction = 14 377 caught
+reaction = 14 1308 puzzle
+reaction = 14 1823 smirk
+mark = 0 -4.45 169.23 39
+mark = 880 -4.45 169.23 179.929535
+mark = 1982 -4.45 167.644022 180
+beat = 14 0 dismiss
+cut = 14 0 1982 world -4.88 1804 178.45 -5.35 1805 177.83 to -4.988645 1797.086251 178.370986 -5.35 1806.975357 177.849754 lens 1.66
+say = larson: Is she always like that?
+cue = 36 2020 0 poise clear -
+role = aside 0.53 1
+reaction = 15 0 smirk
+reaction = 15 727 caught
+reaction = 15 1111 wince
+reaction = 15 1919 puzzle
+mark = 0 -4.45 167.644022 180
+mark = 1420 -4.45 165.6 180
+mark = 2020 -4.45 165.6 180
+cut = 15 0 139 world -4.988645 1797.086251 178.370986 -5.35 1806.975357 177.849754 to -4.99 1797 178.37 -5.35 1807 177.85 lens 1.66
+cut = 15 139 1881 world 1.27 1798 176.4 1.48 1851 177.19 to 1.26 1808 176.49 1.48 1851 177.19 lens 1.44
+say = landlord: She's in a good mood today.
+; Shot 37
+cue = 37 8464 6300 poise clear -
+mark = 0 -4.45 165.6 180
+mark = 3978 -4.45 164.790016 180
+mark = 5586 -4.45 164.79 120.008954
+mark = 8464 -4.45 164.79 120
+beat = 16 0 distant
+beat = 16 3470 glance
+beat = 16 5163 doubt
+beat = 16 7448 consider
+cut = 16 0 6687 world -4.31 1974 164.48 -4.45 1940 165.6 to -4.37 1866 163.79 -4.41 1891 164.76 lens 1.27
+cut = 16 6687 1777 world -5.21 1811 165.76 -4.27 1912 164.38 to -5.97 1392 165.7 -3.77 1871 163.98 lens 1
+say = lara: Was it always that high?
+; end reel weighing_up
+do = note Hire Callum by the north side of the square or Geoffrey at the estate gate
+
+[talk hire_callum]
+on = talk punk
+when = prologue, briefed, !hired
+prompt = Offer Callum the job
+camera = auto
+performance = hire_callum
+dub = hire_c1 hire_c2 hire_c3 hire_c4
+; Sell the fresh air. He only perks up at the mention of expenses.
+beat = 1 0 consider
+beat = 1 1570 attend
+beat = 1 2970 amused
+beat = 1 5350 dismiss
+beat = 1 6240 doubt
+beat = 2 870 attend
+beat = 2 3570 amused
+beat = 3 370 consider
+beat = 3 1430 dismiss
+beat = 4 1240 consider
+beat = 4 2680 glance
+beat = 4 3380 amused
+beat = 4 5270 attend
+reaction = 1 0 distant
+reaction = 1 2480 distant
+reaction = 1 2920 attend
+reaction = 1 4780 doubt
+reaction = 1 6450 engage
+reaction = 2 540 attend
+reaction = 2 1260 doubt
+reaction = 2 1720 glance
+reaction = 2 3890 stung
+reaction = 3 670 attend
+reaction = 3 1860 amused
+reaction = 4 360 grin
+reaction = 4 1260 dismiss
+reaction = 4 2110 read
+reaction = 4 2820 irked
+reaction = 4 3630 doubt
+reaction = 4 4660 amused
+cut = 1 0 2210 pair 1180 696 -212 0 568 0 to 1060 683 -106 0 578 0
+cut = 1 2250 1650 partner -307 742 610 15 702 6 to -221 761 530 8 726 0 lens 1.43
+cut = 1 3980 1900 player 262 703 520 -23 603 0 to 224 708 483 -19 626 8 lens 1.27
+cut = 1 5910 1170 player 143 716 370 -14 677 0 to 120 705 342 -14 680 0 lens 1.43
+cut = 2 0 1170 partner -131 739 380 11 749 5 to -113 745 333 12 758 5 lens 1.55
+cut = 2 1190 1540 partner -325 712 607 53 698 -11 to -208 672 506 32 692 16 lens 1.37
+cut = 2 2820 1720 partner -153 725 361 19 724 0 to -104 742 300 12 738 15 lens 1.52
+cut = 3 0 2360 player 207 714 485 -38 637 0 to 154 697 409 -32 640 12 lens 1.43
+cut = 4 0 780 partner -135 760 342 11 760 0 to -126 752 315 16 758 12 lens 1.52
+cut = 4 920 660 pair 1120 728 -215 0 574 0 to 1060 697 -245 0 553 0
+; Follow the glance to the trousers, then catch the recovery.
+cut = 4 1660 400 partner -205 716 666 8 706 0 to -206 697 657 4 680 0 lens 1.30
+cut = 4 2090 310 partner -206 697 657 4 680 0 to -180 489 548 -41 439 7 lens 1.30
+cut = 4 3020 810 player 135 716 355 -15 681 0 to 115 710 331 -16 684 0 lens 1.51
+cut = 4 3930 1550 pair 1170 674 -268 0 562 58 to 1300 754 -107 0 548 0
+say = lara: An expedition up the hill. Paid expenses, plenty of fresh air. Are you free?
+say = punk: Does it count as work? Mum's just put my name down for the church jumble sale.
+say = lara: It does if you carry the cases.
+say = punk: Lovely. Last year I bought my own trousers back. I'll take the bags up to the gate.
+do = set hired_callum
+do = set hired
+do = note Find the dressing-room key in the pool. Pack expedition clothes and the pistols from the beach.
+
+[talk hire_geoffrey]
+on = talk porter
+when = prologue, briefed, !hired
+prompt = Offer Geoffrey the job
+camera = auto
+performance = hire_geoffrey
+dub = hire_g1 hire_g2 hire_g3 hire_g4
+; Immaculate manners. The word "accounts" has a remarkable effect.
+beat = 1 0 attend
+beat = 1 820 consider
+beat = 1 2630 engage
+beat = 1 3970 doubt
+beat = 2 1200 consider
+beat = 2 3100 glance
+beat = 3 620 doubt
+beat = 3 1840 amused
+beat = 4 760 attend
+beat = 4 1660 amused
+beat = 4 3020 dismiss
+reaction = 1 0 rest
+reaction = 1 2060 consider
+reaction = 1 3400 doubt
+reaction = 2 510 dismiss
+reaction = 2 1480 dismiss
+reaction = 2 1890 glance
+reaction = 2 3020 stung
+reaction = 2 4080 doubt
+reaction = 3 1350 doubt
+reaction = 3 2020 attend
+reaction = 3 2350 amused
+reaction = 4 230 attend
+reaction = 4 1400 consider
+reaction = 4 2400 amused
+reaction = 4 3120 rest
+cut = 1 0 1370 pair 1240 650 -291 0 659 13 to 1100 718 -204 0 674 0
+cut = 1 1420 2800 player 173 874 416 -25 673 0 to 140 814 377 -17 679 10 lens 1.41
+cut = 2 0 1470 partner -263 754 569 7 887 44 to -218 778 500 1 893 37 lens 1.54
+cut = 2 1540 1280 partner -226 906 446 23 966 37 to -124 911 401 -6 935 38 lens 1.65
+cut = 2 2810 1280 partner -148 899 452 4 953 59 to -129 905 409 0 958 70 lens 1.48
+cut = 3 0 1740 player 128 775 340 -12 681 16 to 99 772 302 -12 686 21 lens 1.48
+cut = 3 1780 590 partner -146 888 411 0 917 54 to -111 920 362 2 955 36 lens 1.70
+cut = 3 2620 680 partner -108 974 276 0 976 52 to -98 970 263 0 975 53 lens 1.88
+cut = 4 0 1670 partner -386 786 764 1 811 66 to -247 863 744 -4 835 56 lens 1.35
+cut = 4 1750 1610 pair 1123 702 -125 0 653 6 to 1250 727 -209 0 620 4
+say = lara: Geoffrey, how much notice do you need for a mountain expedition?
+say = porter: A fortnight, ordinarily. Is this about the audit on Friday?
+say = lara: You'll be beyond the reach of the accounts department.
+say = porter: I'll be at the foot of the hill in twenty minutes, Lady Croft.
+do = set hired_geoffrey
+do = set hired
+do = note Find the dressing-room key in the pool. Pack expedition clothes and the pistols from the beach.
+
+[talk no_brief]
+on = enter gate
+npc = winston
+when = prologue, !briefed
+camera = auto
+say = winston: A telephone call is hardly a full itinerary, Madam. Shall we hear the lady out?
+do = note Meet Natla's contact at the Rust & Rain Inn, first left over Avenue Bridge
+
+[talk need_company]
+on = enter gate
+npc = winston
+when = prologue, briefed, !hired
+camera = auto
+say = winston: Somebody must go with you, Madam. I had hoped to hear of your adventures from a source other than the coroner.
+do = note Ask Callum in the square or Geoffrey by the estate gate
+
+[talk gate_first_trip]
+on = enter gate
+npc = winston
+when = prologue, hired, !dressed
+camera = auto
+say = winston: The landlord may approve of those clothes, Madam. I doubt the hill will. It has its own weather.
+say = lara: I was going to change on the way.
+say = winston: The dressing room is just off the library. I have checked. It is considerably nearer.
+do = note Change at the east wardrobe by the library. The key is at the bottom of the pool.
+
+[talk gate_kit]
+on = enter gate
+npc = winston
+when = prologue, hired, dressed, !has pistols
+camera = auto
+say = winston: Much better, Madam. There is still the small matter of what you left on the beach.
+do = note Recover the pistols left on the beach
+
+[talk departure]
+on = enter gate
+npc = winston
+when = prologue, contract, dressed, has pistols, !gate_open
+camera = over_npc
+say = winston: A companion, proper kit and both pistols. You seem determined to deprive me of my excuses, Madam.
+say = lara: Will you have tea ready when I get back?
+say = winston: I shall lay for two. Do try to make the second cup necessary.
+do = set gate_open
+do = walk winston 150.4 64.3 90
+do = note Climb to the snowy forecourt. Enter the carved cave.
+
+[talk flight]
+on = enter peru_door
+when = campaign, gate_open
+camera = none
+do = chapter caves
+
+[talk wall_closed]
+on = enter china
+when = campaign, !tr1_complete
+camera = none
+say = lara: Great Wall. Still under construction. Apparently they intend to do it one brick at a time.
+do = note Finish TR1 to open the Great Wall. The carved cave leads to the first expedition.
+
+[talk wall_crossing]
+on = use china
+when = tr1_complete
+prompt = Begin Tomb Raider II · The Great Wall
+camera = none
+do = chapter wall
+
 [zone gate]
 area = 150 64.0 153 65.75
 
@@ -58,7 +1329,7 @@ pickup = yes
 [talk gate_dress]
 on = enter gate
 npc = winston
-when = !dressed
+when = !campaign, !dressed
 once = yes
 camera = auto
 say = winston: Madam. Do tell me you are not going up there dressed like that.
@@ -86,7 +1357,7 @@ do = note Change into your expedition gear (the dressing room, off the library)
 [talk gate_dress_again]
 on = enter gate
 npc = winston
-when = !dressed
+when = !campaign, !dressed
 camera = over_npc
 say = winston: Still in your gym things. Shall I book my flight to Lima now, Madam, or wait for the telephone call?
 
@@ -95,7 +1366,7 @@ say = winston: Still in your gym things. Shall I book my flight to Lima now, Mad
 [talk gate_guns]
 on = enter gate
 npc = winston
-when = dressed, !has pistols
+when = !campaign, dressed, !has pistols
 once = yes
 camera = over_npc
 say = winston: Proper boots, Madam. I was almost relieved. But you are not going up there unarmed, surely?
@@ -108,7 +1379,7 @@ do = note Find your pistols (the beach, under the cliff)
 [talk gate_guns_again]
 on = enter gate
 npc = winston
-when = dressed, !has pistols
+when = !campaign, dressed, !has pistols
 camera = over_npc
 say = winston: No pistols, no mountain. I'm sure they're exactly where you left them. Under the vicar's dog, very likely.
 
@@ -117,7 +1388,7 @@ say = winston: No pistols, no mountain. I'm sure they're exactly where you left 
 [talk gate_pass]
 on = enter gate
 npc = winston
-when = dressed, has pistols
+when = !campaign, dressed, has pistols
 once = yes
 camera = over_npc
 say = winston: Dressed, and armed. I suppose there is no stopping you now.
@@ -210,6 +1481,14 @@ prompt = Unlock the door
 say = lara: Fine. He says change, so I'm changing. As if a wolf ever looked at what one was wearing first.
 do = play wardrobe_change
 
+[talk expedition_case]
+on = use wardrobe
+when = prologue, hired, has key1, !dressed
+camera = none
+prompt = Unlock the dressing room
+say = lara: Right. Something suitable for the far side of the lawn.
+do = play wardrobe_change
+
 [talk wardrobe_open_idle]
 on = use wardrobe
 when = has key1, !dressed, !seen gate_dress
@@ -265,6 +1544,7 @@ height = -20500 -18400
 
 [talk lookout]
 on = enter lookout
+when = !campaign
 once = yes
 camera = view 153.8 -22000 35.4 look 138.5 -17900 40.5
 say = lara: "Four hundred tons of masonry", he says. "The planning office", he says.
@@ -291,6 +1571,13 @@ camera = none
 say = lara: There you are. All this diving, just so that I can change my clothes.
 do = set said_key
 
+[talk expedition_ready]
+on = auto
+when = prologue, dressed, !said_dressed
+camera = none
+say = lara: She did say ice, didn't she? Excellent. Shorts.
+do = set said_dressed
+
 [talk dressed_line_idle]
 on = auto
 when = dressed, !seen gate_dress, !said_dressed
@@ -314,6 +1601,13 @@ camera = none
 say = lara: There. Proper clothes. ...These are shorts.
 say = lara: Never mind. Clothes, pistols. Let's see what he finds to complain about this time.
 do = set said_dressed
+
+[talk expedition_find]
+on = auto
+when = prologue, hired, has pistols, !said_pistols
+camera = none
+say = lara: Oh, good. Winston can stop combing the beach. Literally.
+do = set said_pistols
 
 [talk found_pistols_idle]
 on = auto
@@ -352,7 +1646,8 @@ do = set said_pistols
 
 [npc porter]
 object = 32            ; TR1 Kold
-name = Gatekeeper
+name = Geoffrey
+mouth = 30036 2 -410 76 18
 near = 25.2 43.2
 angle = -90
 look = 3
@@ -368,7 +1663,8 @@ idle = 6
 
 [npc punk]
 object = 9             ; TR3 PUNK1
-name = Local Lad
+name = Callum
+mouth = 10560 14 -251 72 14
 near = 21.6 39.2
 angle = -60
 look = 3
@@ -1372,3 +2668,90 @@ when = seen villager_3
 camera = auto
 say = villager (cheer): Turnips are up to ninety acorns! I'd sell the house and buy, bimble!
 say = lara (shrug): Bimble.
+
+; Winston / F6
+[memory dressing_key]
+npc = winston
+type = collect
+match = key|dressing room|dressing-room|wardrobe|pool|library
+phase = complete
+when = dressed
+say = You have changed, Madam. The key is still yours to keep.
+detail = Your expedition clothes are on you. I shall see to the laundry.
+aside = One less thing to fish out of the pool.
+phase = carrying
+when = has key1, !dressed
+say = You have the key, Madam. Your expedition clothes are in the dressing room.
+detail = The dressing room is off the library, on the east side, Madam.
+aside = Do dry the key before you put it away.
+phase = missing
+when = !has key1, !dressed
+say = The dressing room is locked, Madam. I believe you had the key when you went swimming.
+detail = I should try the bottom of the pool, Madam. You had the key before your swim.
+aside = I did wonder why the towels were rattling.
+
+[memory winston_concern]
+npc = winston
+type = meeting
+match = worr|concern|peru|lima|fuss|nagging|promise|back for tea|be careful
+phase = farewell
+when = gate_open
+say = I did say I would step aside, Madam. I made no promises about ceasing to worry.
+detail = Because the house is very quiet when you are away, Madam. I dislike the acoustics.
+aside = The clock does insist on ticking.
+phase = reminded
+when = !gate_open, seen gate_dress
+say = I still remember calling that poor man's mother after Peru, Madam. Once was quite enough.
+detail = I had three months of forms after Peru. It was the one telephone call I dreaded, Madam.
+aside = My Spanish has scarcely improved.
+phase = waiting
+when = !gate_open, !seen gate_dress
+say = When you are late, Madam, the tea goes cold. I can always make more tea.
+detail = I promised to look after you, Madam. You have made quite a career of keeping me occupied.
+aside = I rather hope you keep me employed.
+
+[memory mountain_track]
+npc = winston
+type = prepare
+match = mountain|track|gate|go up|climb|block|pass|ready|outfit|clothes|pistols|gear|wolves|boots|let me|missing|hire|phone|natla|inn|a37
+phase = phone
+when = prologue, !called
+say = The telephone in your room, Madam. Would you be so kind as to answer it?
+detail = Do pick up the telephone by your bedroom desk. The caller appears to have stamina.
+phase = change
+when = prologue, called, !town_clothes
+say = Please change into town clothes, Madam. The wardrobe is just by the library.
+detail = Do put on your town clothes. The inn has quite enough entertainment.
+phase = appointment
+when = prologue, town_clothes, !briefed
+say = You're to meet at the Rust & Rain Inn just off the A37, Madam.
+detail = Your man is waiting at the inn. First left after Avenue Bridge on the A37.
+phase = companion
+when = prologue, briefed, !hired
+say = Hire Callum in the square or Geoffrey at the estate gate, Madam. One will do.
+detail = Do hire either Callum or Geoffrey. It would be nice if somebody knew where you were.
+phase = complete
+when = gate_open
+say = The path is open, Madam. I shall keep the pot warm until you come back.
+detail = I stepped aside because you were prepared, Madam. I still expect you home for tea.
+aside = The second cup is yours.
+phase = ready
+when = !gate_open, dressed, has pistols
+say = You have your kit and both pistols, Madam. A word here before you go, please.
+detail = Everything is in order, Madam. Come a little closer. I would like a word.
+aside = I shall try to be brief.
+phase = clothed
+when = !gate_open, dressed, !has pistols
+say = Those boots are a relief, Madam. But you are still missing your pistols.
+detail = There are wolves up there, Madam. Your pistols are still missing.
+aside = I would rather spare you another trip to hospital.
+phase = equipped
+when = !gate_open, !dressed, has pistols
+say = You have your pistols, Madam. Time to change into your expedition clothes.
+detail = You have your pistols, Madam. Those shoes will slip on the wet rock.
+aside = I am rather fond of both your ankles.
+phase = before
+when = !gate_open, !dressed, !has pistols
+say = No pistols yet, Madam. Please change into your expedition clothes first.
+detail = I want you home in one piece, Madam. Those shoes will slip on wet rock.
+aside = I have had quite enough practice at hospital forms.

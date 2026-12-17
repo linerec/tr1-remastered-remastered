@@ -56,7 +56,7 @@ int main() {
     parse("[sound a]\nfile=a.wav\n[sound a]\nfile=b.wav\n[level]\nlevel=1\n[sound a]\nfile=c.wav\n", "duplicate.sound", duplicate);
     check(duplicate.entries.size() == 2 && duplicate.problems.size() == 1, "duplicate ids rejected within a level, allowed across levels");
     Bank limit;
-    for (int i = 0; i < 66; ++i) parse("[sound s" + std::to_string(i) + "]\nfile=a.wav\n", "limit.sound", limit);
+    for (size_t i = 0; i < kMaxSounds+2; ++i) parse("[sound s" + std::to_string(i) + "]\nfile=a.wav\n", "limit.sound", limit);
     check(limit.entries.size() == kMaxSounds && limit.problems.size() == 2, "bounded voice count");
 
     std::vector<Room> rooms(5); rooms[0].flags = 0x100;
@@ -128,6 +128,7 @@ int main() {
     Bank spatial = bed(constant(12000)); spatial.entries[0].bed = false; spatial.entries[0].positioned = true; spatial.entries[0].at = {1,0,0};
     State ps = state(spatial); ps.controls[0] = {1,0,true}; Mixer pm; auto positioned = render(pm,ps,10000);
     check(positioned[positioned.size()-2] == 0 && positioned.back() == 12000, "positional one-shot pans right");
+    check(pm.cursor(0, 1) == 226 && pm.cursor(0, 2) == 0, "Mixed time belongs to one play");
     ps.forward_z = -1; auto turn = render(pm,ps,4410);
     check(turn[turn.size()-2] == 12000 && turn.back() == 0 && jump(turn) < 10, "playing one-shot pan updates smoothly");
     ps.controls[0] = {2,0,false}; auto stop = render(pm,ps,8820);
@@ -177,6 +178,11 @@ int main() {
     check(tracks.spaces[0].rooms == std::vector<int>({102,103,104,119,120,121,7}), "room ranges expand in order");
     check(tracks.entries[0].files == std::vector<std::string>({"..\\..\\3\\TRACKS\\73.OGG", "wind.wav"}) && tracks.entries[0].file_lines == std::vector<int>({8,9}) &&
           tracks.entries[1].files == std::vector<std::string>({"..\\..\\3\\TRACKS\\120.OGG"}), "a track names the game's own file; a later file is its fallback");
+    std::string film;
+    check(track_file("1:CAFE:EN", film) && film == "..\\TRACKS\\EN\\CAFE.OGG" &&
+          track_file("1:SNOW", film) && film == "..\\TRACKS\\SNOW.OGG" &&
+          track_file("1:SNOW:JA", film) && film == "..\\TRACKS\\JA\\SNOW.OGG" &&
+          !track_file("1:CAFE:..", film) && !track_file("1:SNOW:EN", film), "Only installed opening track names");
     Bank badtracks;
     parse("[bed a]\ntrack = 4:1\n[bed b]\ntrack = 3:\n[bed c]\ntrack = 3:1234\n[bed d]\ntrack = 3:-1\n[bed e]\ntrack = x:2\n[bed f]\ntrack = ..\\3:1\n[space g]\nrooms = 5-3\n[space h]\nrooms = 1--2\n[space i]\nrooms = 4096\n", "badtracks.sound", badtracks);
     check(badtracks.entries.empty() && badtracks.spaces.empty() && badtracks.problems.size() == 9, "bad tracks and room ranges refused");
@@ -228,6 +234,23 @@ int main() {
     check(!decode_ogg(cut, oc, error) && !error.empty() && oc.ogg.empty() && oc.pcm.empty(), "a truncated Ogg file is refused with a reason");
     check(!decode_ogg({'O','g','g','S',0,2,0,0}, oc, error) && !is_ogg({'R','I','F','F'}), "Ogg junk refused; a WAV is not taken for Ogg");
 
+    {
+        Bank quiet;
+        State rain=state(quiet);
+        Mixer mixer;
+        check(!peak(render(mixer,rain,4410)),"no rain in a clear sky");
+        rain.rain=1;
+        const int open=peak(render(mixer,rain,44100));
+        rain.underCover=true;
+        render(mixer,rain,14000);
+        const int inside=peak(render(mixer,rain,44100));
+        check(open>900 && open<6000 && inside>0 && inside<open/2,"rain under a roof is muffled");
+        rain.beds=0;
+        render(mixer,rain,14000);
+        check(!peak(render(mixer,rain,1024)), "rain follows ambience volume");
+        rain.level=1; rain.beds=1;
+        check(!peak(render(mixer,rain,44100)),"no rain in the campaign");
+    }
     failures += sound_runtime_tests();
     printf(failures ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", failures);
     return failures ? 1 : 0;

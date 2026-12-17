@@ -20,8 +20,9 @@ import math
 
 import numpy as np
 
+from trg import VDT
+
 S = 1024
-VDT = np.dtype([('p', '<i2', 4), ('n', 'u1', 4), ('l', 'u1', 4), ('c', 'u1', 4)])
 CUT_X = 76 * S                                  # room 77 keeps x < CUT_X
 GATE_X, GATE_Z0, GATE_Z1 = 70 * S, 38 * S, 42 * S
 R77_WALK = (71, 76, 31, 49)

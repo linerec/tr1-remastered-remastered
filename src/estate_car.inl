@@ -4,7 +4,8 @@ struct EstateSession {
     int item=-1, object=-1, anim=-1, frame=0, missed=0;
     Phase phase=PARKED;
     estate::Car car,homeCar;
-    int candidate=239,side=1;
+    int candidate=239,side=1,requested=-1;
+    bool transfer=false;
     float offsetX=0, offsetZ=0, angle=0;
     int16_t cameraYaw=0;
     int still=0;
@@ -14,7 +15,7 @@ EstateSession drive;
 constexpr int climbTicks=36;
 uint8_t* estateObject(){return g_base+tr1::RVA_OBJECTS+drive.object*tr1::OBJECT_STRIDE;}
 void estate_pose(float door){
-    if(drive.item!=street::wagon)return; // Traffic meshes are rigid. Never write wheel data into their sole joint.
+    if(drive.item!=street::wagon)return; // Only the estate car has wheel joints.
     // Root, two steered wheels, rear pair, driver's door on the A pillar.
     uint8_t* const frame=*reinterpret_cast<uint8_t**>(anim_rec(at<int16_t>(estateObject(),tr1::OBJECT_ANIM_INDEX)));
     auto pack=[](float a){return static_cast<uint32_t>(std::lround(a*512.f/kPi))&1023u;};
@@ -30,6 +31,7 @@ void __fastcall estate_collision(int16_t num,uint8_t* lara,uint8_t* coll){
     collision(num,lara,coll);
 }
 void estate_reset(){
+    resident_skin::clear();
     if(drive.active())vehicle_field(0);
     street::reset();
     drive=EstateSession();
@@ -73,6 +75,44 @@ void estate_load(int level){
     estate_pose(0);
     drive.ready=true;
     drive.homeCar=c;
+    if(have && street::state().cabinBytes){
+        auto& s=street::state();
+        wchar_t phd[MAX_PATH];
+        swprintf_s(phd,L"%ls\\DATA\\GYM.PHD",module_dir());
+        WIN32_FILE_ATTRIBUTE_DATA info{};
+        have=GetFileAttributesExW(phd,GetFileExInfoStandard,&info) && !info.nFileSizeHigh &&
+             info.nFileSizeLow==s.cabinBytes;
+        for(int i=street::firstDriver;have && i<street::capacity;i++){
+            const auto slot=s.slots[i];
+            auto obj=g_base+tr1::RVA_OBJECTS+slot.oid*tr1::OBJECT_STRIDE;
+            auto record=anim_rec(slot.anim);
+            auto data=at<uint8_t*>(record,0);
+            have=at<int16_t>(item_at(i),tr1::ITEM_OBJECT)==slot.oid &&
+                 at<int16_t>(obj,tr1::OBJECT_ANIM_INDEX)==s.drivers[i-street::firstDriver].idle &&
+                 data && at<int16_t>(data,18)==15 && at<int16_t>(data,98)==15 &&
+                 at<uint8_t*>(anim_rec(slot.anim+1),0)==data+160 && !first_frame(slot.anim) &&
+                 !at<int16_t>(record,tr1::ANIM_FRAME_END);
+        }
+        // append() reserves a duplicate next key for interpolation, including on
+        // the single-pose door and driver tracks that we update in place.
+        for(int id=137;id<=139 && have;++id){
+            const int animId=1418+id-137;
+            auto data=at<uint8_t*>(anim_rec(animId),0);
+            have=at<int16_t>(g_base+tr1::RVA_OBJECTS+id*tr1::OBJECT_STRIDE,tr1::OBJECT_NMESHES)==3 &&
+                 data && at<uint8_t*>(anim_rec(animId+1),0)==data+64 &&
+                 at<int16_t>(data,18)==3 && at<int16_t>(data,50)==3;
+        }
+        for(int j=0;j<5 && have;++j){
+            const auto move=spar::styledMoves[j];
+            auto a=anim_rec(spar::firstStyle+j);
+            auto data=at<uint8_t*>(a,0);
+            have=data && a[8]==1 && first_frame(spar::firstStyle+j)==0 &&
+                at<int16_t>(a,tr1::ANIM_FRAME_END)==spar::length[move]-1;
+            for(int tick=0;have && tick<spar::length[move];++tick)
+                have=at<int16_t>(data+tick*80,18)==15;
+        }
+        log("Westborough: cabins %s",have?"active":"mismatch");
+    }
     if(have){
         for(int i=0;i<240;i++){
             const auto slot=street::state().slots[i];
@@ -98,7 +138,27 @@ estate::Car estate_from_item(int item){
     c.yaw=radians(at<int16_t>(it,tr1::ITEM_ROT_Y));
     return c;
 }
+void door_pose(int item,int model,float right,float left) {
+    if(!street::state().ready || !street::state().cabinBytes || !street::trafficModel(model))return;
+    auto car=item_at(item);
+    const int a=1418+model-137;
+    auto data=at<uint8_t*>(anim_rec(a),0);
+    if(!data || at<int16_t>(data,18)!=3)return;
+    for(int k:{0,32}){
+        at<uint32_t>(data,k+24)=(uint32_t(whole(-right*188))&1023u)<<10;
+        at<uint32_t>(data,k+28)=(uint32_t(whole(left*188))&1023u)<<10;
+    }
+    at<int16_t>(car,tr1::ITEM_ANIM)=int16_t(a);
+    at<int16_t>(car,tr1::ITEM_FRAME)=0;
+}
 void estate_unselect(){
+    if(street::fleet(drive.item)){
+        const int a=at<int16_t>(estateObject(),tr1::OBJECT_ANIM_INDEX);
+        at<int16_t>(item_at(drive.item),tr1::ITEM_ANIM)=int16_t(a);
+        at<int16_t>(item_at(drive.item),tr1::ITEM_FRAME)=first_frame(a);
+    }
+    street::doorsShut();
+    drive.transfer=false;
     if(drive.item==street::wagon)drive.homeCar=drive.car;
     drive.item=street::wagon;drive.object=140;drive.anim=1214;
     drive.car=drive.homeCar;
@@ -115,6 +175,8 @@ int estate_offer(){
     float best=1e9f;
     drive.candidate=-1;
     auto consider=[&](int item,estate::Car c){
+        if(street::fleet(item) && street::state().cabinBytes && !street::owned(item) &&
+           street::occupant(item)<0)return;
         int sign=1;
         if(!street::reachable(estate::pose(c),c.model,x,y,z,&sign))return;
         c.side=sign;
@@ -127,7 +189,8 @@ int estate_offer(){
         for(int i=street::firstCar;i<=street::lastCar;i++)consider(i,estate_from_item(i));
     if(drive.candidate<0)return 0;
     street::state().offer=drive.candidate==street::wagon?140:at<int16_t>(item_at(drive.candidate),tr1::ITEM_OBJECT);
-    if(street::fleet(drive.candidate))street::state().wait[drive.candidate]=18;
+    auto& s=street::state();
+    s.occupied=s.cabinBytes && street::fleet(drive.candidate) && !s.parked[drive.candidate];
     return 1;
 }
 int16_t estate_room(){return at<int16_t>(item_at(drive.item),tr1::ITEM_ROOM);}
@@ -135,7 +198,7 @@ struct EstateWorld:GameWorld {
     explicit EstateWorld(const estate::Car& c):GameWorld(estate_room(),c.x,c.y,c.z,int(street::spec(c.model).clearance)){vehicleItem=drive.item;}
     bool solid(float x,float y,float z,float* dx,float* dz)override{
         if(GameWorld::solid(x,y,z,dx,dz))return true;
-        if(drive.item!=street::wagon&&std::fabs(y-drive.homeCar.y)<850&&estate::distance(drive.homeCar,x,z)<60)return true;
+        if(drive.item!=street::wagon&&std::fabs(y-drive.homeCar.y)<850&&estate::distance(drive.homeCar,x,z)<60){contactedCar=140;return true;}
         if(std::fabs(y-g_ride.s.y())<680 && std::hypot(x-g_ride.s.x,z-g_ride.s.z)<400)return true;
         if(x<12*1024||x>=210*1024||z<80*1024||z>=248*1024||(z<128*1024&&x>=100*1024))return false;
         if(z<102*1024 && std::fabs(std::fabs(x/1024-23.5f)-2.27f)<.21f)
@@ -159,11 +222,17 @@ void estate_camera(bool on){
     drive.cameraYaw=yaw[0];drive.still=0;
 }
 void estate_leave(uint8_t* lara){
+    if(at<int16_t>(lara,tr1::ITEM_HITPOINTS)<=0){
+        EstateWorld w(drive.car);
+        if(!estate::exitClear(drive.car,w))drive.car.side=-drive.car.side;
+        if(!estate::exitClear(drive.car,w))drive.car.side=0;
+    }
     const auto p=estate::doorway(drive.car);
     at<int32_t>(lara,tr1::ITEM_POS_X)=whole(p.x);
     at<int32_t>(lara,tr1::ITEM_POS_Z)=whole(p.z);
     at<int32_t>(lara,tr1::ITEM_POS_Y)=whole(drive.car.y);
     at<int16_t>(lara,tr1::ITEM_ROT_Y)=units(drive.car.yaw-drive.car.side*kPi*.5f);
+    if(!drive.car.side)drive.car.side=1;
     stand_up(lara);
     update_her_room(lara);
     drive.phase=PARKED;drive.request=drive.stop=false;
@@ -182,7 +251,10 @@ bool estate_tick(uint8_t* lara){
     r.missed=0;
     if(r.request){
         r.request=false;
-        if(estate_offer()!=1)return false;
+        if(estate_offer()!=1 || r.candidate!=r.requested)return false;
+        auto& s=street::state();
+        const int occupant=s.occupied?street::occupant(r.candidate):-1;
+        if(s.occupied && occupant<0){s.blocked=2;return false;}
         if(street::fleet(r.candidate)){
             r.homeCar=c;
             r.item=r.candidate;
@@ -192,9 +264,19 @@ bool estate_tick(uint8_t* lara){
             r.anim=1216+(r.object-137)*4+(c.side<0?2:0);
         }
         EstateWorld w(c);
-        if(!estate::exitClear(c,w)){street::state().blocked=1;estate_unselect();return false;}
+        estate::Car right=c;
+        right.side=1;
+        if(!estate::exitClear(c,w) || (s.occupied && !estate::transferClear(right,w,c.side>0))){
+            if(cfg_testing())log("Westborough: door path blocked on item %d",r.item);
+            s.blocked=1;estate_unselect();return false;
+        }
+        r.transfer=s.occupied;
+        s.passenger=occupant;
+        s.transfer=0;
+        if(r.transfer) log("street: transfer from driver %d vehicle %d",occupant,r.item);
         street::state().active=r.item;street::state().model=c.model;
-        if(street::fleet(r.item))street::state().parked[r.item]=true;
+        if(street::fleet(r.item) && !r.transfer)s.parked[r.item]=true;
+        s.rider={estate::pose(c),0,c.model};
         const auto p=estate::doorway(c);
         r.offsetX=at<int32_t>(lara,tr1::ITEM_POS_X)-p.x;
         r.offsetZ=at<int32_t>(lara,tr1::ITEM_POS_Z)-p.z;
@@ -213,7 +295,10 @@ bool estate_tick(uint8_t* lara){
         EstateWorld w(c);
         const auto before=estate::pose(c);
         w.motion=true;
+        const float incoming=std::fabs(c.speed);
         estate::tick(c,w,input,r.stop);
+        street::state().rider={estate::pose(c),c.speed,c.model};
+        if (c.blocked && w.contactedCar) street_crash(lara,incoming,true,w.contactedCar);
         w.motion=false;
         if(street::state().ready){
             street::state().drag=0;
@@ -254,6 +339,19 @@ bool estate_tick(uint8_t* lara){
             at<int16_t>(lara,tr1::ITEM_ROT_Y)=units(angle);
         }
     }
+    auto& s=street::state();
+    if(r.phase==GETTING_ON && r.transfer){
+        // Open the driver's door first. Pause the reach while the driver steps clear.
+        const float t=float(s.transfer);
+        s.driverDoor=ease(t,1,10)*(c.side>0?1.f:1.f-ease(t,28,38));
+        if(c.side>0){
+            const float step=ease(t,0,10)*(1-ease(t,28,38));
+            at<int32_t>(lara,tr1::ITEM_POS_X)-=whole(318*step*std::sin(c.yaw));
+            at<int32_t>(lara,tr1::ITEM_POS_Z)-=whole(318*step*std::cos(c.yaw));
+        }
+    }
+    s.door=door;s.doorSide=c.side;
+    door_pose(r.item,r.object,std::fmax(s.driverDoor,c.side>0?door:0.f),c.side<0?door:0.f);
     estate_pose(door);
     at<int16_t>(lara,tr1::ITEM_ANIM)=static_cast<int16_t>(anim);
     at<int16_t>(lara,tr1::ITEM_FRAME)=static_cast<int16_t>(first_frame(anim)+frame);
@@ -273,7 +371,18 @@ bool estate_tick(uint8_t* lara){
     EngineSound e;
     e.on=r.phase==RIDING;e.load=r.stop?0:input.gas;e.rpm=c.rpm;e.gain=g_engine_volume*.82f;
     sound::engine(e,c.x/1024,c.y/1024,c.z/1024);
-    if(r.phase==GETTING_ON&&++r.frame>climbTicks){r.phase=RIDING;log("Westborough: driving");}
-    else if(r.phase==GETTING_OFF&&--r.frame<0)estate_leave(lara);
+    if(r.phase==GETTING_ON && r.transfer) {
+        if(r.frame<8)++r.frame;
+        if(++s.transfer>=street::handoverTicks) {
+            r.transfer=false;
+            s.parked[r.item]=true;
+            s.driverDoor=0;
+        }
+    } else if(r.phase==GETTING_ON&&++r.frame>climbTicks){r.phase=RIDING;log("Westborough: driving");}
+    else if(r.phase==GETTING_OFF && --r.frame<0) {
+        EstateWorld w(c);
+        if(estate::exitClear(c,w)) estate_leave(lara);
+        else {r.phase=GETTING_ON;r.frame=0;r.angle=r.offsetX=r.offsetZ=0;s.blocked=1;}
+    }
     return true;
 }

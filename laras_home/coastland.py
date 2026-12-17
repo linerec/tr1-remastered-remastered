@@ -24,10 +24,11 @@ import math
 
 import numpy as np
 
+from trg import VDT
+
 import mountain
 
 S = 1024
-VDT = np.dtype([('p', '<i2', 4), ('n', 'u1', 4), ('l', 'u1', 4), ('c', 'u1', 4)])
 SL = 20                                 # sea level, clicks
 SLY = SL * 256
 ROOMS = {'CWS': (132, 149, 52, 76), 'CWN': (133, 149, 76, 96), 'CE': (149, 179, 66, 96),

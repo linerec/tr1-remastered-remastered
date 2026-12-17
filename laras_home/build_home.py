@@ -20,7 +20,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from trlev import read_level, write_tr1, read_tex, write_tex, GAME  # noqa: E402
-from trg import read_trg, write_trg  # noqa: E402
+from trg import (LAYER_PARAMS, VDT, check_budget, check_home_budget, engine_map, packed_vertices,  # noqa: E402
+                 read_trg, read_vertices, remap_params, write_trg)
 import country  # noqa: E402
 import extras  # noqa: E402
 import npcanim  # noqa: E402
@@ -84,15 +85,11 @@ HALL_FILLS = [('z', 44032, 49152, 50176, 1536, 2560, -1, 210, [(50176, 51200, 15
               ('x', 49152, 40960, 41984, 1792, 2560, 1, 165, [(39936, 40960, 2048, 2560, 0, (14,)),
                                                               (39936, 40960, 2048, 2304, -256, (14,))]),
               ('z', 41984, 48128, 49152, 1792, 2560, 1, 169, [(47104, 48128, 1792, 2560, 0, None)])]
-HALL_VAULT_TRACK = 31               # the tutorial line "press Action and I'll vault up onto it", over the crates
 FOG_RGB = (0.13, 0.155, 0.19)
 FREE_STATIC_IDS = [5, 6, 7, 8, 9] + list(range(20, 30)) + list(range(36, 50))
 TEXCONV = (os.environ.get('TEXCONV') or os.path.expanduser(r'~\tools\texconv\texconv.exe'))
 HD_ID_BASE = 1100            # free range in 1\TEX (1016-1479 unused)
-MAX_LAYERS = 255             # vertex layer byte: 1..255 address ids[0..254]# room record types whose float params (by index into the record) are texture layers (TRM loader 0x180094340)
-LAYER_PARAMS = {3: (1,), 10: (1,), 11: (1,), 12: (1,), 14: (1,), 17: (1,), 19: (1,), 13: (1, 2, 3), 20: (1, 2)}
 
-VDT = np.dtype([('p', '<i2', 4), ('n', 'u1', 4), ('l', 'u1', 4), ('c', 'u1', 4)])
 log = []
 
 
@@ -598,9 +595,7 @@ def main():
     motorbike.add(E, OUT, say)
     # The tutorial's last line (CD track 50, on the pool's rim) arms the engine's countdown to the level's end
     # (tomb1_orig 0xB0BC: 4 s after its one-shot flag, LevelComplete). The home's way out is the mountain passage.
-    say('tutorial end (track 50) dropped from', drop_cd_track(A, 50), 'triggers')
-    # the hall's crates are gone, and with them the line about vaulting onto one
-    say(f'vault line (track {HALL_VAULT_TRACK}) dropped from', drop_cd_track(A, HALL_VAULT_TRACK), 'triggers')
+    say('Home tutorial triggers removed:', sum(drop_cd_track(A, t) for t in range(26, 51)))
 
     # ---------------- remastered geometry (TRG)
     blobA, blobB = TA['blob'], TB['blob']
@@ -608,8 +603,8 @@ def main():
     niB, nvB = struct.unpack_from('<II', blobB, 0)
     idxA = np.frombuffer(blobA, '<u4', niA, 8)
     idxB = np.frombuffer(blobB, '<u4', niB, 8)
-    VA = np.frombuffer(blobA, VDT, nvA, 8 + niA * 4).copy()
-    VB = np.frombuffer(blobB, VDT, nvB, 8 + niB * 4)
+    VA = read_vertices(blobA)
+    VB = read_vertices(blobB)
     nidsA, nidsB = len(TA['ids']), len(TB['ids'])
 
     def room_ranges(T, idx, ri):
@@ -632,7 +627,7 @@ def main():
                 layersB.add(int(rec[k] + 0.5))
     layersB = sorted(layersB - {0})
     assert max(layersB) <= nidsB, 'ported rooms use engine layers'
-    lay_map = np.arange(256, dtype=np.int32)
+    lay_map = np.arange(nidsB + 1, dtype=np.int32)
     new_ids = list(TA['ids'])
     reused = 0
     for l in layersB:
@@ -644,9 +639,9 @@ def main():
             lay_map[l] = len(new_ids)
     nadd = len(new_ids) - nidsA
     say('HD layers', nidsA, '+', nadd, '=', len(new_ids), f'({reused} TR2 textures share a GYM layer)')
-    # A vertex layer is one byte, and the engine appends up to 4 ids of its own (sky, 0x2323, 0x238A, 8999)
+    # The engine appends up to 4 ids of its own (sky, 0x2323, 0x238A, 8999)
     # after the list, which the sky room's vertices address.
-    assert len(new_ids) + 4 <= MAX_LAYERS, (len(new_ids), MAX_LAYERS)
+    check_budget(new_ids)
     # ---------------- new HD textures (coast.py): DDS copied, PNG converted to BC7 with 6 mips like the game's
     def add_tex(src):
         while next_id[0] in taken:
@@ -699,8 +694,8 @@ def main():
     new_ids.append(add_tex(worksite.make_atlas(os.path.join(OUT, 'sky')))); CL['worksite'] = len(new_ids)
     # HD models of objects brought from the other games (extras.IMPORTS_TR2): the TRM with its texture ids moved
     # into GYM's free range (a TRM names 1\TEX\<id>.DDS directly: u32 count at 0x34, then u16 ids)
-    # A picture several models share (a mercenary's gear, a monk's robe) is copied once: the game appends every
-    # model's texture ids to the level's list, which holds 383 (tomb123.exe 0x14000b2d0) with the room layers.
+    # A picture several models share (a mercenary's gear, a monk's robe) is copied once: the game appends
+    # new picture IDs to the same list as the room layers.
     os.makedirs(os.path.join(OUT, 'ITEM'), exist_ok=True)
     trm_tex = {}
     for game, _lv, _oid, _slot, line in extras.IMPORTS_TR2:
@@ -720,15 +715,16 @@ def main():
         say(f'HD model {name}.TRM from game {game}: textures {moved}')
     motorbike.write_trm(OUT, add_tex, say)
     coastland.LAYERS = CL
-    assert len(new_ids) + 4 <= MAX_LAYERS, (len(new_ids), MAX_LAYERS)
+    check_home_budget(new_ids, OUT)
     # GYM vertices that use engine-appended layers (past the list) move up with the list
+    home_map = engine_map(nidsA, len(new_ids))
     hi = VA['n'][:, 3] > nidsA
     say('GYM vertices on engine layers', int(hi.sum()))
-    VA['n'][hi, 3] += nadd
+    VA['n'][hi, 3] = home_map[VA['n'][hi, 3]]
     vmapB = np.full(nvB, -1, np.int64)
     vmapB[usedB] = nvA + np.arange(len(usedB))
     VBn = VB[usedB].copy()
-    VBn['n'][:, 3] = lay_map[VBn['n'][:, 3]].astype(np.uint8)
+    VBn['n'][:, 3] = lay_map[VBn['n'][:, 3]]
     extra = []                                           # vertices made by clipping the door
 
     # winding of the HD mesh: sign of cross(v1-v0, v2-v0) . stored normal
@@ -1120,9 +1116,9 @@ def main():
         items = []
         for rec, parts in room_ranges(T, idx, ri):
             if lmap is not None:
-                for k in LAYER_PARAMS.get(rec[0], ()):
-                    l = int(rec[k] + 0.5)
-                    rec[k] = float(lmap[l]) if l else 0.0
+                remap_params(rec, lmap)
+            elif T is TA:
+                remap_params(rec, home_map)
             outs = []
             for part in parts:
                 q = part if vmap is None else vmap[part].astype(np.uint32)
@@ -1514,12 +1510,12 @@ def main():
     # so equal records mean the same thing in any room. Keeps the TRG small (the engine's limit: see below).
     nv0 = len(allv)
     used = np.unique(allidx)
-    raw = np.ascontiguousarray(allv).view(np.dtype('V20'))
+    raw = packed_vertices(allv)
     _, first, inv = np.unique(raw[used], return_index=True, return_inverse=True)
     order = np.argsort(first, kind='stable')
     rank = np.empty_like(order); rank[order] = np.arange(len(order))
     remap = np.full(nv0, -1, np.int64); remap[used] = rank[inv.ravel()]
-    allidx = remap[allidx].astype('<u4'); allv = allv[used][first[order]]
+    allidx = remap[allidx].astype('<u4'); allv = raw[used[first[order]]]
     assert allidx.max() < len(allv)
     say(f'HD vertices merged: {nv0} -> {len(allv)}')
     blob = struct.pack('<II', len(allidx), len(allv)) + allidx.tobytes() + allv.tobytes()

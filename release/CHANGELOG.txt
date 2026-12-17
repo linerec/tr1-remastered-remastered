@@ -1,5 +1,18 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+2.10.0-beta  (Westborough and Lara's Home, unfinished preview)
+- Leave Lara's room to start a voiced prologue. Follow the call to the Rust & Rain, meet Larson and Natla,
+  then choose who will help with the expedition. English voices with English and Korean subtitles.
+- The inn has a public bar, a screened snug, window seats, billiards and regulars. The cast moves through
+  the room in real time. The new camera and performance tracks also cover the telephone scene.
+- Use M to see main and side objectives, Tab to cycle through them and Space to return to Lara.
+- New river crossings, coastal roads, a day and night cycle, lit windows, rain and wet road reflections.
+- Residents have daily routines, conversations, memories and reactions to trouble. Try F6 near a resident.
+- Ride the bicycle, take over a vehicle from its driver or try unarmed combat in town. Watch for traffic.
+- Large levels can use more than 255 HD layers. The included Home needs the matching DLL.
+- Updating the optional Home requires copying LarasHome\1 again. Start a fresh visit from the title screen.
+  Back up your files and keep your own trr.ini. See the README for controls and limitations.
+
 2.9.0-beta  (an unfinished town: a preview, see the last lines here and KNOWN ISSUES in README)
 - Westborough (new, UNFINISHED; the extended Lara's Home): a British town west of the house. Out through the door in
   the sunken garden's wall, right along the house wall and past the bank guard: 260 buildings along cobbled streets,

@@ -1,13 +1,13 @@
 import sys, os, struct, subprocess
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from trg import read_trg
+from trg import read_vertices, read_trg
 from trlev import read_level
 B = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'build')
 L = read_level(os.path.join(B, 'GYM.PHD')); T = read_trg(os.path.join(B, 'GYM.TRG'), False)
 blob = T['blob']; ni, nv = struct.unpack_from('<II', blob, 0)
 idx = np.frombuffer(blob, '<u4', ni, 8)
-V = np.frombuffer(blob, np.dtype([('p','<i2',4),('n','u1',4),('l','u1',4),('c','u1',4)]), nv, 8+ni*4)
+V = read_vertices(blob)
 rm = L.rooms[60]; tr = T['rooms'][60]
 rec = struct.unpack_from('<11i', tr['r44'], 0)
 s, n = rec[5], rec[6]+rec[8]+rec[10]

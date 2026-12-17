@@ -17,6 +17,7 @@
 #include "../src/common.h"
 #include "../src/game_tr1.h"
 #include "../src/menu_ui.h"
+#include "../src/home_story.h"
 
 namespace trmod {
 uint8_t* g_base = nullptr;
@@ -291,6 +292,22 @@ int main() {
     check(view().cheat_sel == 0, "Down from the last row: the first");
     key(K_CHEATS);
     check(menu_test_screen() == ui::S_NONE && god_mod.on && g_saved.empty(), "F11: closed; God Mode stays on, nothing saved");
+    auto& campaign = story::state();
+    campaign.installed = true;
+    key(K_CHEATS);
+    check(view().cheat_n == 11 && !view().c[8].on && !view().c[8].action &&
+          view().c[9].action && view().c[10].action, "Completion toggle comes before both Give rows");
+    key(K_DOWN, 8);
+    key(K_RIGHT);
+    check(view().c[8].on && campaign.unlocked() && !campaign.earned && g_saved.empty(), "Temporary TR1 clear");
+    key(K_ENTER);
+    check(!campaign.unlocked(), "TR1 override is reversible");
+    campaign.earned = true;
+    key(K_LEFT);
+    check(campaign.unlocked() && !campaign.cheat && view().c[8].on, "Cannot revoke actual completion");
+    campaign.installed = false;
+    campaign.earned = false;
+    key(K_CHEATS);
     key(K_CHEATS);
     key(K_OPTIONS);
     check(menu_test_screen() == ui::S_CUSTOMIZE, "Home from Cheats: Customize");

@@ -17,10 +17,11 @@ import struct
 
 import numpy as np
 
+from trg import VDT
+
 from country import Country
 
 S = 1024
-VDT = np.dtype([('p', '<i2', 4), ('n', 'u1', 4), ('l', 'u1', 4), ('c', 'u1', 4)])
 DIRS = dict(E=(1, 0), W=(-1, 0), N=(0, 1), S=(0, -1))
 
 # materials: HD texture id (DDS), world size of one texture repeat (0: fit the face once), classic object texture,
@@ -354,7 +355,7 @@ def hd_arrays(faces, shade, ox, oz, layer_of, scale=170.0):
     UV = np.array([e[3] for e in lst], float)                     # (nq, 4, 2)
     TT = np.array([e[4] for e in lst], float)                     # (nq, 3)
     G = np.array([e[5] for e in lst], float)                      # (nq,)
-    L = np.array([e[0] for e in lst], np.uint8)
+    L = np.array([e[0] for e in lst], np.uint16)
     B = shade(Q.reshape(-1, 3), np.repeat(Nn, 4, axis=0)).reshape(nq, 4, 3)
     B = np.maximum(B, G[:, None, None])
     col = np.clip(TT[:, None, :] * B * scale, 0, 255)            # (nq, 4, 3)

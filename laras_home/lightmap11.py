@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from trlev import read_level  # noqa: E402
-from trg import read_trg  # noqa: E402
+from trg import read_vertices, read_trg  # noqa: E402
 
 here = os.path.dirname(os.path.abspath(__file__))
 which = sys.argv[1] if len(sys.argv) > 1 else 'backup'
@@ -19,8 +19,7 @@ r = L.rooms[11]
 blob = T['blob']
 ni, nv = struct.unpack_from('<II', blob, 0)
 idx = np.frombuffer(blob, '<u4', ni, 8)
-VDT = np.dtype([('p', '<i2', 4), ('n', 'u1', 4), ('l', 'u1', 4), ('c', 'u1', 4)])
-V = np.frombuffer(blob, VDT, nv, 8 + ni * 4)
+V = read_vertices(blob)
 tr = T['rooms'][11]
 rec = struct.unpack_from('<iffffiiiiii', tr['r44'], 0)
 t = idx[rec[5]:rec[5] + rec[6] + rec[8] + rec[10]].reshape(-1, 3)

@@ -1037,7 +1037,7 @@ ULONGLONG g_spin_drawn = 0;
 void tick() {
     const ULONGLONG now = GetTickCount64();
     const bool down = (GetAsyncKeyState(static_cast<int>(g_vk)) & 0x8000) != 0;
-    const bool can = wheel_mod.on && g_n > 0 && game_focused() && !menu_is_open() && !map_is_open() &&
+    const bool can = !town_editing() && wheel_mod.on && g_n > 0 && game_focused() && !menu_is_open() && !map_is_open() &&
                      now - g_level_ms < 300;
     const bool was = g_open;
     wheel_key(down, can);

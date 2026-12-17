@@ -5,11 +5,13 @@
 
 namespace trmod {
 uint8_t* g_base = nullptr;
+Mod rock_mod{};  // Home rain follows the HD weather setting.
 void log(const char*, ...) {}
 int cfg_int(const wchar_t*, const wchar_t*, int value) { return value; }
 void cfg_str(const wchar_t*, const wchar_t*, const wchar_t* value, wchar_t* out, int count) { wcscpy_s(out, count, value); }
 const wchar_t* module_dir() { return L"."; }
 bool demo_running() { return false; }
+bool cfg_testing() { return false; }
 void bike_level_end() {}
 bool install_entry_hook(uint8_t*, const uint8_t*, size_t, size_t, void*, void**) { return false; }
 }
@@ -83,7 +85,36 @@ int sound_runtime_tests() {
     check(!sound::play("missing"), "unknown one-shot refuses playback");
     g_enabled.store(false); check(!sound::play("bell"), "play refuses while mod is off"); g_enabled.store(true);
 
-    g_write.store(0); g_read.store(0); g_audio_state = State(); g_mixer = Mixer();
+    Bank backing;
+    parse("[sound score]\nfile=score.wav\nfollow=bell\nbus=music\n", "pair.sound", backing);
+    check(backing.problems.empty() && backing.entries.size() == 1, "parse a music follower");
+    if (!backing.entries.empty()) {
+        Entry part = backing.entries.front();
+        part.clips.resize(1); part.clips.front().pcm.assign(44100, 2000);
+        g_bank->entries.push_back(part);
+        check(!sound::play("score") && sound::play("bell") &&
+              g_state.controls[1].playing && g_state.controls[0].serial == g_state.controls[1].serial &&
+              g_state.controls[1].variant == 0, "music follows a lead variant with a single play command");
+        Mixer mix;
+        State s = g_state; s.tick = 1000;
+        auto sample = [&](float sfx, float music) {
+            s.music = music; s.sfx = sfx;
+            std::vector<int16_t> out(10000);
+            mix.render(out.data(), out.size() / 2, s, s.tick);
+            return int(out.back());
+        };
+        check(sample(1, 1) == 12000 && sample(1, 0) == 10000 && sample(0, 1) == 2000,
+              "dialogue and underscore stay on independent volume sliders");
+        sound::stop("bell"); s.controls = g_state.controls;
+        check(!s.controls[1].playing && sample(1, 1) == 0, "skip fades both parts");
+        g_bank->entries.pop_back();
+    }
+    Bank bad_pair;
+    parse("[bed a]\nfile=a.wav\nfollow=b\n[sound b]\nfile=b.wav\nfollow=b\n"
+          "[sound c]\nfile=a.wav\nfile=b.wav\nfollow=b\n", "pair.sound", bad_pair);
+    check(bad_pair.entries.empty() && bad_pair.problems.size() == 3, "reject following beds, self and variants");
+
+    g_write.store(0); g_read.store(0); g_audio_state = State(); g_mixer.silence(nullptr);
     g_state = State(); g_state.bank = g_bank.get(); g_state.active = true; g_state.level = 0;
     g_state.tick = GetTickCount64(); g_state.controls[0] = {1,0,true}; g_in_level.store(true);
     for (int i = 0; i < 20; ++i) publish();
@@ -161,7 +192,7 @@ int sound_runtime_tests() {
     for (const std::wstring& f : files) DeleteFileW(f.c_str());
     for (int i = 4; i >= 0; --i) RemoveDirectoryW(folders[i].c_str());
 
-    g_mixer = Mixer(); g_audio_bank.store(nullptr); g_bank.reset(); g_retiring.reset(); g_rooms = nullptr;
+    g_mixer.silence(nullptr); g_audio_bank.store(nullptr); g_bank.reset(); g_retiring.reset(); g_rooms = nullptr;
     VirtualFree(g_base,0,MEM_RELEASE); g_base = nullptr;
     return failures;
 }

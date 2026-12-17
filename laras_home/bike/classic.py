@@ -97,17 +97,19 @@ def parts():
     return out
 
 
-def meshes(nearest, sign):
-    """five meshes as the PHD stores them. nearest(rgb) -> palette index; sign: the winding of the level's own meshes
+def meshes(nearest, sign, geometry=None, pivots=None):
+    """Rigid meshes as the PHD stores them. nearest(rgb) -> palette index; sign: the winding of the level's own meshes
     (sign of cross(b - a, c - a) . outward)"""
-    by = {b: [] for b in range(5)}
-    for b, p, col in parts():
+    if pivots is None:
+        pivots = model.PIVOTS
+    by = {b: [] for b in range(len(pivots))}
+    for b, p, col in (parts() if geometry is None else geometry):
         by[b].append((p, nearest(col)))
     out = []
-    for b in range(5):
+    for b in range(len(pivots)):
         V, N, tris = [], [], []
         for (W, F), c in by[b]:
-            W = np.rint(W - model.PIVOTS[b]).astype(int)
+            W = np.rint(W - pivots[b]).astype(int)
             n = np.zeros((len(W), 3))
             f = np.cross(W[F[:, 1]] - W[F[:, 0]], W[F[:, 2]] - W[F[:, 0]]).astype(float)
             for k in range(3):

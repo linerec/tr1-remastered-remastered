@@ -16,9 +16,8 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from trg import read_trg  # noqa: E402
+from trg import read_vertices, read_trg  # noqa: E402
 
-VDT = np.dtype([('p', '<i2', 4), ('n', 'u1', 4), ('l', 'u1', 4), ('c', 'u1', 4)])
 CY = 0.0            # the dome's eye height (dome coordinates); the original horizon band ends at y = +320
 
 
@@ -28,7 +27,7 @@ class Dome:
         blob = T['blob']
         ni, nv = struct.unpack_from('<II', blob, 0)
         idx = np.frombuffer(blob, '<u4', ni, 8)
-        V = np.frombuffer(blob, VDT, nv, 8 + ni * 4)
+        V = read_vertices(blob)
         sky = T['rooms'][-1]
         tris = []
         for k in range(sky['n44']):

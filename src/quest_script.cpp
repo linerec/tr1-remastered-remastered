@@ -13,9 +13,21 @@
 
 #include "quest.h"
 #include "quest_logic.h"
+#include <map>
 
 namespace trmod {
 namespace quest {
+
+const CameraCut* camera_cut(const Talk& talk, int line, int ms, double frame[6]) {
+    for (auto it = talk.cuts.rbegin(); it != talk.cuts.rend(); ++it) {
+        if (it->line != line || it->at > ms) continue;
+        const double t = std::min(1., double(ms - it->at) / it->duration);
+        const double u = t*t*(3. - 2.*t);
+        for (int i = 0; i < 6; ++i) frame[i] = it->from[i] + u * (it->to[i] - it->from[i]);
+        return &*it;
+    }
+    return nullptr;
+}
 
 std::wstring widen(const std::string& s) {
     if (s.empty()) return std::wstring();
@@ -96,13 +108,19 @@ std::wstring text_of(const std::string& v) {
     return widen(t);
 }
 
+bool identifier(const std::string& value,size_t limit){
+    return !value.empty() && value.size()<=limit &&
+        value.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_")==std::string::npos;
+}
+
 struct Parser {
+    int phase=-1;
     Script& s;
     std::string file;
     bool lang;
     int line = 0;
     int level = -1;
-    enum Sec { kNone, kQuest, kStrings, kLara, kNpc, kZone, kBarrier, kItem, kTalk, kSkip } sec = kNone;
+    enum Sec { kNone, kQuest, kStrings, kLara, kNpc, kZone, kBarrier, kItem, kTalk, kMemory, kSkip } sec = kNone;
     int idx = -1;                 // the element of the section (base file), or the one a language section replaces
     bool lang_said = false;       // this language section has replaced the talk's lines already
     int lang_note = 0;            // notes replaced so far in this language section
@@ -179,8 +197,17 @@ struct Parser {
         if (w.empty()) return false;
         const std::string verb = lower(w[0]);
         if (verb != "note") w = words(uncomment(v));
-        if (verb == "sound" && w.size() == 2) {
-            a->kind = Action::kSound;
+        if (verb == "cue" && w.size() == 3) {
+            if (!integer(w[2], &a->count) || a->count < 0 || a->count > 3600000) {
+                problem("cue: sound id and milliseconds (0 to 3600000)");
+                return false;
+            }
+            a->kind = Action::kCue;
+            a->arg = lower(w[1]);
+            return true;
+        }
+        if ((verb == "sound" || verb == "stop_sound") && w.size() == 2) {
+            a->kind = verb == "sound" ? Action::kSound : Action::kStopSound;
             a->arg = lower(w[1]);
             return true;
         }
@@ -248,6 +275,11 @@ struct Parser {
             }
             return true;
         }
+        if(verb=="chapter" && w.size()==2 && (w[1]=="cafe" || w[1]=="briefing" || w[1]=="caves" || w[1]=="wall")){
+            a->kind=Action::kChapter;
+            a->arg=w[1];
+            return true;
+        }
         if (verb == "fade" && (w.size() == 2 || w.size() == 3)) {
             a->kind = Action::kFade;
             const std::string dir = lower(w[1]);
@@ -289,7 +321,7 @@ struct Parser {
             return true;
         }
         problem("cannot read the action '%s' (set, clear, give, take, walk, turn, move, anim, wait, fade, outfit, open, "
-                "close, note, play, sound, look)", v.c_str());
+                "close, note, play, sound, cue, stop_sound, look, chapter)", v.c_str());
         return false;
     }
 
@@ -383,6 +415,20 @@ struct Parser {
             it.level = level;
             s.items.push_back(it);
             idx = static_cast<int>(s.items.size()) - 1;
+        } else if (type == "memory") {
+            phase=-1;
+            if(!identifier(id,39)){problem("invalid memory id %s",id.c_str());return;}
+            for(size_t i=0;i<s.topics.size();++i)if(s.topics[i].id==id)idx=int(i);
+            if(lang){
+                if(idx<0)problem("[memory %s] is not in the main file",id.c_str());
+                else sec=kMemory;
+                return;
+            }
+            if(idx>=0){problem("duplicate memory %s",id.c_str());return;}
+            idx=int(s.topics.size());
+            s.topics.emplace_back();
+            auto& m=s.topics.back();
+            m.id=id;m.file=file;m.level=level;sec=kMemory;
         } else if (type == "talk") {
             sec = kTalk;
             idx = s.talk_index(id);
@@ -398,12 +444,12 @@ struct Parser {
             s.talks.push_back(t);
             idx = static_cast<int>(s.talks.size()) - 1;
         } else {
-            problem("unknown section [%s] (quest, lara, npc, zone, barrier, item, talk%s)", type.c_str(), lang ? ", strings" : "");
+            problem("unknown section [%s] (quest, lara, npc, zone, barrier, item, memory, talk%s)", type.c_str(), lang ? ", strings" : "");
         }
     }
 
     void key(const std::string& k, const std::string& raw) {
-        const std::string v = (k == "say" || k == "do" || k == "name" || k == "title" || k == "prompt" ||
+        const std::string v = (k == "detail" || k == "aside" || k == "say" || k == "do" || k == "name" || k == "title" || k == "prompt" ||
                                k == "font" || k == "lara") ? raw : uncomment(raw);
         const std::vector<std::string> w = words(v);
         double d;
@@ -491,6 +537,15 @@ struct Parser {
                         return;
                     }
                     n.has_angle = true;
+                } else if (k == "mouth") {
+                    int count=0,head=0;
+                    double y=0,z=0,width=0;
+                    if(w.size()!=5 || !integer(w[0],&count) || !integer(w[1],&head) ||
+                       !number(w[2],&y) || !number(w[3],&z) || !number(w[4],&width) ||
+                       count<3 || count%3 || count>2000000 || head<0 || head>=32 ||
+                       std::abs(y)>2000 || std::abs(z)>1000 || width<4 || width>80)
+                        problem("mouth: expected index count, head joint, lip Y, Z and half width");
+                    else n.mouth={count,head,float(y),float(z),float(width)};
                 } else if (k == "eye") {
                     if (!integer(v, &n.eye) || n.eye < 100 || n.eye > 3000) problem("eye: units above its feet");
                 } else if (k == "look" || k == "reach" || k == "solid") {
@@ -575,6 +630,43 @@ struct Parser {
                 }
                 return;
             }
+            case kMemory: {
+                auto& m=s.topics[idx];
+                auto invalid=[&](){
+                    problem("[memory %s]: invalid %s",m.id.c_str(),k.c_str());
+                    if(!lang)m.valid=false;
+                };
+                if(k=="phase"){
+                    phase=-1;
+                    if(!identifier(v,23)){invalid();return;}
+                    for(size_t i=0;i<m.phases.size();++i)
+                        if(m.phases[i].id==v)phase=int(i);
+                    if(lang){if(phase<0)invalid();return;}
+                    if(phase>=0 || m.phases.size()>=32){invalid();return;}
+                    phase=int(m.phases.size());
+                    m.phases.emplace_back();
+                    m.phases.back().id=v;
+                }else if(k=="match"){
+                    auto text=widen(v);
+                    if(text.empty() || text.size()>135 || text.front()==L'|' || text.back()==L'|' ||
+                       text.find(L"||")!=std::wstring::npos){invalid();return;}
+                    m.cue=text;
+                }else if(k=="say" || k=="detail" || k=="aside"){
+                    auto text=widen(v);
+                    if(phase<0 || text.empty() || text.size()>92 || text.find_first_of(L"\t\r\n")!=std::wstring::npos){
+                        invalid();return;
+                    }
+                    m.phases[phase].line[k=="say"?0:k=="detail"?1:2]=text;
+                }else if(lang)invalid();
+                else if(k=="npc" && identifier(v,47))m.npc=v;
+                else if(k=="type" && (v=="collect" || v=="prepare" || v=="meeting" || v=="task"))m.type=v;
+                else if(k=="when" && phase>=0){
+                    auto& values=m.phases[phase].when;
+                    size_t n=s.problems.size();
+                    if(!conds(v,&values) || s.problems.size()!=n || values.empty())invalid();
+                }else invalid();
+                return;
+            }
             case kTalk: {
                 if (idx < 0) return;
                 Talk& t = s.talks[idx];
@@ -640,6 +732,7 @@ struct Parser {
                     else if (l == "over_npc") t.camera = Shot::kOverNpc;
                     else if (l == "over_lara") t.camera = Shot::kOverLara;
                     else if (l == "none") t.camera = Shot::kNone;
+                    else if (l == "portrait") t.camera = Shot::kPortrait;
                     else if (l.compare(0, 5, "view ") == 0) {
                         // view <x> <y> <z> look <x> <y> <z>: x and z in blocks, y in units (y down, as heights)
                         const std::vector<std::string> vw = words(l);
@@ -654,7 +747,92 @@ struct Parser {
                             problem("camera: view <x> <y> <z> look <x> <y> <z> (x, z blocks; y units), not '%s' (%zu words)", l.c_str(), w.size());
                         }
                     }
-                    else problem("camera: auto, over_npc, over_lara, none or view ... look ...");
+                    else problem("camera: auto, over_npc, over_lara, none, portrait or view ... look ...");
+                } else if (k == "performance") {
+                    if(!t.performance.empty() || !identifier(v,32))problem("performance: expected one motion prefix");
+                    else t.performance=v;
+                } else if (k == "beat" || k == "reaction") {
+                    auto& keys = k=="beat" ? t.beats : t.reactions;
+                    acting::Beat b;
+                    bool ok = w.size()==3 && integer(w[0], &b.line) && b.line>0 &&
+                              integer(w[1], &b.at) && b.at>=0 && b.at<=3600000 &&
+                              acting::direction(w[2].c_str(), b.pose);
+                    if (ok) {
+                        --b.line;
+                        if (!keys.empty()) {
+                            const auto& prev=keys.back();
+                            ok=b.line>prev.line || (b.line==prev.line && b.at>prev.at);
+                        }
+                    }
+                    if (ok && keys.size()<256) keys.push_back(b);
+                    else problem("%s: expected ordered line, time in ms and a known expression",k.c_str());
+                } else if (k == "cue") {
+                    StageCue c;
+                    if(w.size()!=6 || !integer(w[0],&c.slate) || c.slate<1 || c.slate>9999 ||
+                       !integer(w[1],&c.duration) || c.duration<100 || c.duration>120000 ||
+                       !integer(w[2],&c.reveal) || c.reveal< -1 || c.reveal>=c.duration ||
+                       !identifier(w[3],32) || !identifier(w[4],32) ||
+                       (w[5]!="-" && !identifier(w[5],63)) || t.cues.size()>=256)
+                        problem("cue: expected shot, duration, caption time (-1 silent), body, glass and sound");
+                    else {
+                        c.body=w[3]; c.glass=w[4]; c.sound=w[5];
+                        t.cues.push_back(c);
+                    }
+                } else if(k=="role"){
+                    double a=0,b=0;
+                    if(t.cues.empty() || !t.cues.back().role.empty() || w.size()!=3 ||
+                       host_slot(w[0])<0 || !number(w[1],&a) || !number(w[2],&b) ||
+                       !(0<=a && a<b && b<=1))
+                        problem("role: expected clip and its start and end fractions");
+                    else {
+                        auto& cue=t.cues.back();
+                        cue.role=w[0]; cue.from=a; cue.to=b;
+                    }
+                } else if (k=="mark" || k=="peer") {
+                    Mark m;
+                    if(t.cues.empty() || w.size()!=4 || !integer(w[0],&m.ms) || m.ms<0 ||
+                       m.ms>t.cues.back().duration || !number(w[1],&m.x) || !number(w[2],&m.z) ||
+                       !number(w[3],&m.yaw) || !(std::abs(m.x)<2048 && std::abs(m.z)<2048 && std::abs(m.yaw)<=720))
+                        problem("mark: expected ms within cue, x z in blocks and yaw");
+                    else {
+                        auto& path=k=="mark"?t.cues.back().path:t.cues.back().partner;
+                        if(path.size()>=64 || (path.empty()?m.ms!=0:m.ms<=path.back().ms))
+                            problem("mark: start at zero and use increasing times");
+                        else path.push_back(m);
+                    }
+                } else if (k == "cut") {
+                    CameraCut c;
+                    bool ok = (w.size() == 17 || (w.size() == 19 && w[17] == "lens" &&
+                        number(w[18], &c.lens) && c.lens >= 1. && c.lens <= 5.)) && integer(w[0], &c.line) && c.line >= 1 &&
+                        integer(w[1], &c.at) && c.at >= 0 && c.at <= 3600000 &&
+                        integer(w[2], &c.duration) && c.duration > 0 && c.duration <= 3600000 &&
+                        (w[3] == "world" || w[3] == "player" || w[3] == "partner" || w[3] == "pair") && w[10] == "to";
+                    if (ok) {
+                        --c.line;
+                        c.local = w[3] != "world";
+                        c.partner = w[3] == "partner";
+                        c.pair = w[3] == "pair";
+                        for (int i = 0; ok && i < 6; ++i) {
+                            const double scale = !c.local && i % 3 != 1 ? 1024. : 1.;
+                            ok = number(w[4+i], &c.from[i]) && number(w[11+i], &c.to[i]);
+                            c.from[i] *= scale;
+                            c.to[i] *= scale;
+                            const double limit = c.local ? 32768. : 16000000.;
+                            ok = ok && std::abs(c.from[i]) <= limit && std::abs(c.to[i]) <= limit;
+                        }
+                        if (!t.cuts.empty()) {
+                            const auto& prev = t.cuts.back();
+                            ok = ok && (c.line > prev.line || (c.line == prev.line && c.at > prev.at));
+                        }
+                    }
+                    if (ok && t.cuts.size() < 128) t.cuts.push_back(c);
+                    else problem("cut: expected ordered line, offset ms, duration ms, world/player/partner/pair, eye and look XYZ, to, eye and look XYZ, optional lens 1..5");
+                } else if (k == "dub") {
+                    if (!t.dub.empty() || w.empty()) problem("dub: expected one list of sound ids");
+                    for (const auto& id : w) {
+                        if (id != "-" && !identifier(id, 63)) problem("dub: invalid sound id");
+                        t.dub.push_back(lower(id));
+                    }
                 } else if (k == "do") {
                     Action a;
                     if (action(v, &a)) t.actions.push_back(a);
@@ -778,6 +956,17 @@ void check(Script& s) {
         return gesture.empty() || (who == "lara" ? gesture_anim(s.lara_gestures, gesture) >= 0
                                                  : k < 0 || gesture_anim(s.npcs[k].gestures, gesture) >= 0);
     };
+    std::map<std::string,int> topicsPerNpc;
+    for(auto& m:s.topics){
+        if(s.npc_index(m.npc)<0 || m.type.empty() || m.cue.empty() || m.phases.empty() ||
+           ++topicsPerNpc[m.npc]>3)m.valid=false;
+        for(auto& phase:m.phases){
+            if(phase.when.empty() || phase.line[0].empty())m.valid=false;
+            for(const auto& c:phase.when)
+                if(c.kind==Cond::kSeen && s.talk_index(c.arg)<0)m.valid=false;
+        }
+        if(!m.valid)bad(m.file,"[memory %s]: check npc, type, match, conditions, lines and limit of three topics per resident%s",m.id,"");
+    }
     for (const Talk& t : s.talks) {
         if ((t.on == Trigger::kEnter || t.on == Trigger::kUse) && s.zone_index(t.target) < 0 &&
             !(t.on == Trigger::kEnter && builtin_place(t.target)))
@@ -802,7 +991,30 @@ void check(Script& s) {
         }
         for (const Cond& c : t.when)
             if (c.kind == Cond::kSeen && s.talk_index(c.arg) < 0) bad(t.file, "[talk %s]: seen: no [talk %s]", t.id, c.arg);
-        if (t.camera != Shot::kNone && t.camera != Shot::kView && t.npc.empty() && !t.lines.empty())
+        if (!t.reactions.empty() && t.reactions.back().line>=static_cast<int>(t.lines.size()))
+            bad(t.file,"[talk %s]: reaction needs a valid line%s",t.id,"");
+        if(t.npc.empty() && (!t.performance.empty() || !t.reactions.empty() ||
+            std::any_of(t.cuts.begin(),t.cuts.end(),[](const CameraCut& c){return c.partner || c.pair;})))
+            bad(t.file,"[talk %s]: paired acting needs an npc%s",t.id,"");
+        if (!t.beats.empty() && t.beats.back().line>=static_cast<int>(t.lines.size()))
+            bad(t.file, "[talk %s]: beat needs a valid line%s",t.id,"");
+        if (!t.cuts.empty() && (t.camera == Shot::kNone || t.cuts.back().line >= static_cast<int>(t.lines.size())))
+            bad(t.file, "[talk %s]: cut needs a valid line and enabled camera%s", t.id, "");
+        if(!t.cues.empty()){
+            if(t.cues.size()!=t.lines.size() || t.camera==Shot::kNone)
+                bad(t.file,"[talk %s]: one timed cue per line and camera required%s",t.id,"");
+            for(size_t j=0;j<t.cues.size();++j){
+                if(std::none_of(t.cuts.begin(),t.cuts.end(),[&](const CameraCut& c){return c.line==int(j) && !c.at;}))
+                    bad(t.file,"[talk %s]: cue missing opening shot%s",t.id,"");
+                if(!t.cues[j].role.empty() && t.npc!="larson")
+                    bad(t.file,"[talk %s]: inn performance needs its host%s",t.id,"");
+                if(!t.cues[j].partner.empty() && t.npc.empty())
+                    bad(t.file,"[talk %s]: peer mark needs an npc%s",t.id,"");
+            }
+        }
+        if (!t.dub.empty() && t.dub.size() != t.lines.size())
+            bad(t.file, "[talk %s]: dub needs one sound id per line%s", t.id, "");
+        if (t.camera != Shot::kNone && t.camera != Shot::kView && t.camera != Shot::kPortrait && t.npc.empty() && !t.lines.empty())
             bad(t.file, "[talk %s]: a camera shot needs an npc (or camera = none)%s", t.id, "");
     }
     for (const Npc& n : s.npcs) {
@@ -843,6 +1055,27 @@ bool holds(const std::vector<Cond>& when, const World& w) {
         if (v == c.neg) return false;
     }
     return true;
+}
+
+int current_phase(const QuestTopic& topic,int level,const World& w){
+    if(!topic.valid || (topic.level>=0 && topic.level!=level))return -1;
+    for(size_t i=0;i<topic.phases.size();++i)
+        if(!topic.phases[i].when.empty() && holds(topic.phases[i].when,w))return int(i);
+    return -1;
+}
+
+bool topic_matches(std::wstring cue,std::wstring question){
+    for(auto& c:cue)if(c>=L'A' && c<=L'Z')c+=32;
+    for(auto& c:question)if(c>=L'A' && c<=L'Z')c+=32;
+    size_t pos=0;
+    while(pos<cue.size()){
+        const size_t end=cue.find(L'|',pos);
+        const auto term=cue.substr(pos,end-pos);
+        if(!term.empty() && question.find(term)!=std::wstring::npos)return true;
+        if(end==std::wstring::npos)break;
+        pos=end+1;
+    }
+    return false;
 }
 
 int item_object(const std::string& name) {

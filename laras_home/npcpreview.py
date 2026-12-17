@@ -211,9 +211,9 @@ def plans(L, out):
 
 def models(P, out):
     """Every human object used by the quest, plus Lara; keep the native quest idle pose."""
-    from itemcheck import sections
+    from itemcheck import town_npcs
     entries = {0: ('Lara', 0)}
-    for n in sections(HERE/'quests'/'home.quest', 'npc').values():
+    for n in town_npcs().values():
         oid = int(n['object'][0])
         if oid not in entries:
             entries[oid] = (n['name'][0], max(0, int(n.get('idle', ['0'])[0])))

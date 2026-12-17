@@ -64,7 +64,13 @@ uint32_t __fastcall poll_hook(void* block, int demo) {
             uint8_t* ifc = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR);
             if (ifc) *reinterpret_cast<int32_t*>(ifc + tr1::IFACE_HOTKEY) = -1;
         }
-        return testctl::poll(0, block);
+        const uint32_t injected = testctl::poll(0, block);
+        if (injected && (g_sources & GATE_DIALOGUE)) {
+            // Let a background test advance the same line as Action on a controller.
+            InterlockedOr(&g_shut, static_cast<LONG>(injected));
+            return 0;
+        }
+        return injected;
     }
     if (g_rearm && InterlockedExchange(&g_rearm, 0)) g_held |= f;
     if (g_held) {

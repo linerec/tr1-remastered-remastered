@@ -1,0 +1,100 @@
+// Apply mouth offsets in the speaker's bind space, then skin as usual.
+void add_speech(std::string& vs,std::string& fs){
+    const char* decl="vec4 coord = vec4(aCoord, 1.0);";
+    const auto p=vs.find(decl),a=vs.find("void main("),b=fs.find("void main(");
+    if(p==std::string::npos || a==std::string::npos || b==std::string::npos ||
+       vs.find("uJoints[",p)==std::string::npos || vs.find("aLight",p)==std::string::npos ||
+       fs.find("out vec4 fragColor;")==std::string::npos)return;
+    vs.insert(p+std::strlen(decl),R"GLSL(
+    rkLip=vec4(0.);
+    if(uSpeech[0].w<0. && gl_VertexID>=0 && gl_VertexID<1874){
+        int side=gl_VertexID<937?0:1;
+        if((side==0 && abs(aLight.x-13.)<1.1) || (side==1 && abs(aLight.x-10.)<1.1))
+            coord.xyz+=texelFetch(uGrip,ivec2(gl_VertexID,side),0).xyz*uSpeech[0][side];
+    }
+    if(uSpeech[0].w>0.){
+        vec3 anchor=vec3(uJoints[0].w,uJoints[1].w,uJoints[2].w)+
+                    vec3(uViewMatrix[0].w,uViewMatrix[1].w,uViewMatrix[2].w);
+        vec3 dist=anchor-uSpeech[0].xyz;
+        vec4 v=uSpeech[1], m=uSpeech[2];
+        bool matchActor=length(dist.xz)<155. && abs(dist.y)<900.;
+        // Keep the two Home performances empty-handed. The stock meshes
+        // attach stage props to one hand, one as two disjoint index spans.
+        // The inn guest shares his rig with a stage encounter. Only his
+        // separate prop material, only at the inn, is suppressed.
+        if(uSpeech[0].w==3. && length(anchor.xz-vec2(-1700.,177000.))<9600. &&
+           gl_VertexID>=17724 && gl_VertexID<=18802 && abs(aLight.x-13.)<.25)
+            rkLip.w=-1.;
+        bool hood=uSpeech[3].w==1.;
+        if(matchActor && ((uSpeech[3].w==2. && abs(aLight.x-9.)<.25) ||
+            (hood && abs(aLight.x-13.)<.25 && ((gl_VertexID>=1744 && gl_VertexID<=1920) ||
+                                               (gl_VertexID>=2357 && gl_VertexID<=2366)))))
+            rkLip.w=-1.;
+        if(matchActor && abs(aLight.x-v.x)<.25){
+            vec3 d=coord.xyz-vec3(0.,v.y,v.z);
+            float x=d.x/v.w;
+            float side=1.-smoothstep(.56,1.65,abs(x));
+            float face=smoothstep(-16.,-4.,d.z)*(1.-smoothstep(10.,28.,abs(d.y)));
+            float bottom=smoothstep(-1.8,1.65,d.y);
+            float gape=m.x*(1.-.47*m.w);
+            coord.y+=face*side*(mix(-1.7,7.9,bottom)*gape-bottom*m.w);
+            coord.x+=face*side*x*(2.3*m.z-2.7*m.y);
+            coord.z+=face*side*(2.5*m.y-bottom*(1.9*m.w+gape));
+            vec3 mood=uSpeech[3].xyz;
+            float corner=abs(x)*side*face;
+            // The host leads with one corner. Keep the lip seal on M/B/P.
+            bool host=uSpeech[0].w==3.;
+            float curl=host ? mix(.58,1.40,smoothstep(-.68,.68,x)) : 1.;
+            // Spread the pull across the outer lip instead of pinching a
+            // single row of vertices when the smile overlaps a wide vowel.
+            if(host)corner=smoothstep(.14,1.04,abs(x))*face*(1.-smoothstep(1.,1.78,abs(x)));
+            // The host's mouth is set in a permanent frown on the bind mesh.
+            // Lift the commissure and bunch the cheek above it, not the nose.
+            if(host){
+                float cheek=smoothstep(-19.,-6.,d.z)*smoothstep(.36,1.,abs(x))*
+                    (1.-smoothstep(1.2,1.96,abs(x)))*(1.-smoothstep(2.,15.,abs(d.y+9.)));
+                float pull=max(0.,mood.x)*curl;
+                coord.y-=pull*(1.85*cheek+.85*corner);
+                coord.z+=.86*pull*cheek;
+                coord.x+=.64*x*side*face*pull;
+            }
+            coord.y-=2.35*corner*mood.x*curl;
+            coord.x+=1.2*x*side*face*mood.x*curl;
+            // The brows and lids are part of the same rigid head as the lips.
+            float mask=smoothstep(-29.,-9.,d.z)*(1.-smoothstep(1.6,2.3,abs(x)));
+            float h=d.y/v.w;
+            float arch=1.-smoothstep(.18,.83,abs(h+2.57));
+            float lid=1.-smoothstep(.0,.48,abs(h+1.92));
+            float raise=host ? mix(-.12,1.69,smoothstep(-.43,.43,x)) : (x<0.?.57:1.);
+            coord.y+=mask*(2.3*lid*mood.z-3.35*arch*mood.y*raise);
+            // Cloth moves with the jaw. Never paint a mouth over it.
+            rkLip=vec4(x,d.y,face,hood ? 0. : gape);
+            if(uSpeech[3].w>.5)rkLip.z+=2.;
+        }
+    }
+)GLSL");
+    vs.insert(a,"uniform sampler2D uGrip;\nuniform vec4 uSpeech[4];\nout vec4 rkLip;\n");
+    fs.replace(b,std::strlen("void main("),"in vec4 rkLip;\nvoid rkDialogueBase(");
+    fs+=R"GLSL(
+void main(){
+    rkDialogueBase();
+    if(rkLip.w<-.5)discard;
+    float nearFace=rkLip.z;
+    if(nearFace>1.5){
+        nearFace-=2.;
+        fragColor.rgb=fragColor.rgb*1.34+vec3(.018,.015,.011);
+    }
+    if(rkLip.w>.03 && nearFace>.3){
+        float span=1.-smoothstep(.52,1.,abs(rkLip.x));
+        float d=rkLip.y-.7*rkLip.x*rkLip.x;
+        float gap=span*(.3+1.45*rkLip.w);
+        float cover=(1.-smoothstep(gap*.5,gap+.45,abs(d)))*span;
+        float light=clamp(dot(fragColor.rgb,vec3(.3,.5,.2)),.04,.8);
+        vec3 cavity=vec3(.19,.065,.055)*light;
+        vec3 teeth=vec3(.98,.92,.83)*light;
+        vec3 inside=mix(cavity,teeth,smoothstep(.26,.9,-d)*.82);
+        fragColor.rgb=mix(fragColor.rgb,inside,cover*nearFace*min(1.,3.5*rkLip.w));
+    }
+}
+)GLSL";
+}

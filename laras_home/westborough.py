@@ -119,6 +119,7 @@ def add_rooms(L,A,H,W):
 # DDS identities are from the existing Home, including its London shop and window atlases.
 # Each entry holds DDS id, atlas quadrant (-1 for the full picture), tint and classic texture.
 M={
+ 'asphalt':(592,-1,(.71,.73,.79),1004),
  'road':(1200,-1,(.43,.47,.51),1004),'walk':(1201,-1,(.94,.9,.83),1011),
  'court':(3037,-1,(1.02,1,.92),1011),'roof':(1203,-1,(.74,.79,.88),1016),
  'brick':(1202,-1,(1.16,.94,.82),1135),'brick2':(1202,-1,(.8,.74,.69),1135),
@@ -137,10 +138,15 @@ M={
 }
 for n,name in enumerate('sash pale lit shop ital bay pillars pediment door clock mansard col'.split()):
     M[name]=(1204+n//4,n%4,(1.03,1,.98),1135)
+M.update({'portrait':(158,-1,(1.2,1.2,1.2),1135), 'etching':(161,-1,(1.25,1.25,1.25),1135),
+          'oak':(25,-1,(.59,.52,.47),1135), 'turf':(592,-1,(.91,1.33,.52),1008)})
 UV={}
 for name,(tid,cell,tint,ot) in M.items():
     u,v,k=(1+128*(cell%2),1+128*(cell//2),125) if cell>=0 else (0,0,255)
     UV[name]=[(u,v),(u+k,v),(u+k,v+k),(u,v+k)] if cell!=-2 else [(106,142)]*4
+
+# Picture 592 has soot-dark borders. Only the central grain tiles as tarmac.
+UV['asphalt']=UV['turf']=[(42,42),(213,42),(213,213),(42,213)]
 
 class Borough(g.Surface):
     def __init__(self,rm):
@@ -150,6 +156,7 @@ class Borough(g.Surface):
         self.hd_faces=[]    # faces only the HD renderer draws (the scenery beyond the district)
         self.classic_faces=[]   # faces only the classic renderer draws (the coast, a quad a cell)
 
+    finish=None
     hd_mode=False   # while set, faces are HD only
 
     def face(self,q,n,mat):
@@ -383,6 +390,8 @@ class Borough(g.Surface):
         c=self.x+11,self.z+12
         self.clock=c if c in self.clocks else None
         self.ground(box,H)
+        if self.finish:
+            self.finish.trim(self,box,H)
         self.furniture(box,H)
         self.X.finish()
         self.X.river()
@@ -420,10 +429,12 @@ class Borough(g.Surface):
         v['p'][:,:3]=pos
         v['n'][:,:3]=norm*127+127
         v['n'][:,3]=np.repeat([self.layers[M[m][0]] for m in mats],4)
+        brightness=np.clip(6600-tint.mean(1)*(2380*amb+1470*sun),900,7500)
+        v['l'][:,3],v['c'][:,3]=swatches.T
+        if self.finish:
+            self.finish.paint(v,Q,mats,tint,M)
         v['l'][:,:3]=np.minimum(255,tint*np.outer(sun,[167,148,128])).round()
         v['c'][:,:3]=np.minimum(255,tint*np.outer(amb,[119,123,132])).round()
-        v['l'][:,3],v['c'][:,3]=swatches.T
-        brightness=np.clip(6600-tint.mean(1)*(2380*amb+1470*sun),900,7500)
         return v,pos,brightness,mats
 
     def bake(self,grid,layer):
@@ -453,11 +464,16 @@ class Borough(g.Surface):
             v['p'][nf:,:3]=v['p'][nf,:3]
         return v
 
-def build_scene(src):
+def build_scene(src,streets=None):
     for n,d in g.BASE.items():
         assert g.sha((src/n).read_bytes())==d
     L=trlev.read_level(src/'GYM.PHD')
     T=trg.read_trg(src/'GYM.TRG',False)
+    Borough.finish=None
+    if streets:
+        from street_finish import Streets
+        Borough.finish=Streets(streets,T)
+        trg.check_home_budget(T['ids'],src)
     A,H,F,P,Borough.parks,Borough.clocks,W=layout()
     for i,(x,z,u,v) in A.items():
         for j,r in enumerate(L.rooms):
@@ -507,7 +523,7 @@ def verify(out,actors,W,north):
                 assert anim.anim_count(mov)==1
             else:
                 assert anim.anim_count(mov)>max(traffic.WALK_ANIMS[a['oid']][:4])
-    npcs=itemcheck.sections(HERE/'quests'/'home.quest','npc')
+    npcs=itemcheck.town_npcs()
     others=itemcheck.sections(out/'trr_quests'/'westborough.quest','npc')
     assert len(others)==len(actors) and not npcs.keys()&others.keys()
     itemcheck.binding(L,{**npcs,**others})
@@ -524,15 +540,17 @@ def verify(out,actors,W,north):
         assert f'KEY_HOLE{oid-136}={name}' in (data/'GYM.MAP').read_text('ascii')
     return checks
 
-def build(out):
+def build(out,streets=None):
     import borough_traffic as traffic
     import shutil
     if not __debug__:raise RuntimeError('Use Python without -O')
     src=HERE/'build'
     if out.resolve()==src.resolve() or (out/'tomb1.dll').exists():
         raise RuntimeError('Build to a separate directory first')
-    L,T,A,H,P,W,north=build_scene(src)
+    L,T,A,H,P,W,north=build_scene(src,streets)
     for n in ('ITEM','TEX','trr_quests','DATA'):(out/n).mkdir(parents=True,exist_ok=True)
+    if Borough.finish:
+        Borough.finish.copy(out)
     traffic.vehicles(L,src,out)
     actors=traffic.populate(L,A,H,out)
     for f in ('home.quest','home.ko.quest'):
@@ -548,4 +566,6 @@ def build(out):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('out',type=Path,help='staging root with DATA, TEX, ITEM and trr_quests')
-    build(parser.parse_args().out)
+    parser.add_argument('--streets',type=Path)
+    args=parser.parse_args()
+    build(args.out,args.streets)

@@ -3,7 +3,7 @@ Args: x y z [az0 az1 step] [el0 el1 step]. TR axes: y down, azimuth 0 = +z, 90 =
 import sys, os, struct
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from trg import read_trg
+from trg import read_vertices, read_trg
 from trlev import read_level
 here = os.path.dirname(os.path.abspath(__file__))
 a = [float(v) for v in sys.argv[1:]]
@@ -11,9 +11,8 @@ cam = np.array(a[0:3])
 az0, az1, azs = a[3:6] if len(a) >= 6 else (0, 360, 10)
 el0, el1, els = a[6:9] if len(a) >= 9 else (2, 26, 4)
 T = read_trg(os.path.join(here, 'build', 'GYM.TRG'), False); L = read_level(os.path.join(here, 'build', 'GYM.PHD'))
-VDT = np.dtype([('p', '<i2', 4), ('n', 'u1', 4), ('l', 'u1', 4), ('c', 'u1', 4)])
 blob = T['blob']; ni, nv = struct.unpack_from('<II', blob, 0)
-idx = np.frombuffer(blob, '<u4', ni, 8); V = np.frombuffer(blob, VDT, nv, 8 + ni * 4)
+idx = np.frombuffer(blob, '<u4', ni, 8); V = read_vertices(blob)
 tris, tag = [], []
 info = []
 for r, tr in enumerate(T['rooms'][:len(L.rooms)]):

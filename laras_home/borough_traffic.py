@@ -40,7 +40,7 @@ def palette(out):
         subprocess.run([str(exe),'-nologo','-y','-f','BC7_UNORM','-m','6','-o',str(out),str(tga)],check=True,stdout=subprocess.PIPE)
     assert (out/'1490.DDS').is_file()
 
-def model(oid):
+def model(oid, cabin=None):
     bus=oid==138
     cab=oid==137
     w,l=(477,1360) if bus else (373,916) if cab else (360,867)
@@ -55,8 +55,11 @@ def model(oid):
         add(col,(V,quads[:,[0,1,2,0,2,3]].reshape(-1,3)))
     # y arguments are heights; model space has +Z forward.
     box(10,0,148,0,w-52,49,l-46)
-    box(paint,0,291,0,w,151,l)
-    box(accent,0,173,0,w+4,25,l+3)
+    if cabin is None:
+        box(paint,0,291,0,w,151,l)
+        box(accent,0,173,0,w+4,25,l+3)
+    else:
+        cabin(box,w,l,paint,accent)
     for sign in (-1,1):
         box(6,0,183,sign*(l+9),w-6,21,16)
         for side in (-1,1):
@@ -70,6 +73,8 @@ def model(oid):
             tyre,discs=classic.wheel(z,156 if bus else 136,50,91 if bus else 76)
             for p,col in ((tyre,10),(discs[0],11),(discs[1],6)):
                 add(col,(np.asarray(p[0])+[side*(w-19),0,0],p[1]))
+    if cabin is not None:
+        return parts
     if bus:
         # Enclosed double-decker, cream waist band, front route board and paired decks.
         box(paint,0,1024,0,w-8,601,l-6)
@@ -117,10 +122,10 @@ def model(oid):
             box(5,0,roof+11,-57,w-58,13,410)
     return parts
 
-def meshes(oid,path,pal,sign):
+def meshes(oid,path,pal,sign,cabin=None):
     vertices,normals,triangles,colors=[],[],[],[]
     base=0
-    for W,F,c in model(oid):
+    for W,F,c in model(oid,cabin):
         f=np.cross(W[F[:,1]]-W[F[:,0]],W[F[:,2]]-W[F[:,0]]).astype(float)
         keep=np.linalg.norm(f,axis=1)>0
         F,f=F[keep],f[keep]
@@ -133,10 +138,11 @@ def meshes(oid,path,pal,sign):
         colors.extend([c]*len(F))
         base+=len(W)
     V,F,N,C=map(np.concatenate,[vertices,triangles,normals,[np.array(colors)]])
-    faces=V[F]
-    norm=np.cross(faces[:,1]-faces[:,0],faces[:,2]-faces[:,0]).astype(float)
-    norm/=np.linalg.norm(norm,axis=1,keepdims=True)
-    uv=np.column_stack([(C%4+.5)/4,(C//4+.5)/4])
+    faces,paint=V[F],C
+    if cabin is not None:
+        from coachwork import body
+        faces,paint=body(oid)
+    uv=np.column_stack([(paint%4+.5)/4,(paint//4+.5)/4])
     # Flat shading and one rigid bone. Counter-clockwise triangles go to the TRM packer.
     tris=[faces]
     tt=[uv[:,None,:].repeat(3,axis=1)]
@@ -155,11 +161,18 @@ def meshes(oid,path,pal,sign):
         plate((0,-1018,1381),(-1,0,0),294,62,1)
     if oid==137:
         plate((0,-792,266),(-1,0,0),100,28,2)
+    bones=[np.zeros(sum(map(len,tris)),dtype=np.uint8)]
+    if cabin is not None:
+        for joint,panel in enumerate(cabin.panels,1):
+            for points,faces,c in panel:
+                tris.append(points[faces])
+                tt.append(np.tile([[(c%4+.5)/4,(c//4+.5)/4]],(len(faces),3,1)))
+                bones.append(np.full(len(faces),joint,dtype=np.uint8))
     Q=np.concatenate(tris)
     normal=np.cross(Q[:,1]-Q[:,0],Q[:,2]-Q[:,0]).astype(float)
     normal/=np.linalg.norm(normal,axis=1,keepdims=True)
     Dct=dict(V=Q.reshape(-1,3),F=np.arange(len(Q)*3).reshape(-1,3),
-             N=normal[:,None,:].repeat(3,axis=1),bone=np.zeros(len(Q),dtype=np.uint8),
+             N=normal[:,None,:].repeat(3,axis=1),bone=np.concatenate(bones),
              mat=np.full(len(Q),'matte'),uv=np.concatenate(tt))
     pack.write(path,Dct,np.ones((len(Q),3)),(ATLAS,))
     # The bike exporter emits additional empty reflective passes. Keep only the matte pass.
@@ -168,6 +181,9 @@ def meshes(oid,path,pal,sign):
     for k in range(1,groups):
         assert not any(struct.unpack_from('<6I',buf,28+k*44)[1::2])
     path.write_bytes(buf[:4]+struct.pack('<I',1)+buf[8:52]+buf[8+44*groups:])
+    return classic_mesh(V,F,N,C,pal,sign,oid),np.column_stack((Q.min((0,1)),Q.max((0,1)))).ravel().tolist()
+
+def classic_mesh(V,F,N,C,pal,sign,oid):
     idx=nearest_index(pal,np.array(COLORS))
     cen=(V.min(0)+V.max(0))//2
     rad=math.ceil(np.linalg.norm(V-cen,axis=1).max())
@@ -177,7 +193,7 @@ def meshes(oid,path,pal,sign):
     out=struct.pack('<6h',*cen,rad,0,len(V))+V.astype('<i2').tobytes()
     out+=struct.pack('<h',len(V))+np.rint(N*16384).astype('<i2').tobytes()
     out+=struct.pack('<4h',0,0,0,len(F))+np.column_stack([classic_faces,idx[C]]).astype('<u2').tobytes()
-    return out,np.column_stack((Q.min((0,1)),Q.max((0,1)))).ravel().tolist()
+    return out
 
 def vehicles(L,src,out):
     M=(src/'GYM.MAP').read_bytes()

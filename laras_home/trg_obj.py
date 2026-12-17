@@ -3,7 +3,7 @@ usage: trg_obj.py <game 1/2/3> <LEVEL> [rooms comma list]"""
 import sys, os, struct, subprocess
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from trg import read_trg
+from trg import read_vertices, read_trg
 from trlev import read_level, GAME
 g, lv = sys.argv[1], sys.argv[2]
 only = set(int(v) for v in sys.argv[3].split(',')) if len(sys.argv) > 3 else None
@@ -16,7 +16,7 @@ blob = T['blob']
 ni, nv = struct.unpack_from('<II', blob, 0)
 assert 8 + ni * 4 + nv * 20 == len(blob), 'blob size'
 idx = np.frombuffer(blob, '<u4', ni, 8)
-V = np.frombuffer(blob, np.dtype([('p', '<i2', 4), ('n', 'u1', 4), ('l', 'u1', 4), ('c', 'u1', 4)]), nv, 8 + ni * 4)
+V = read_vertices(blob)
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out', f'obj_{g}_{lv}' + ('_build' if BUILD else ''))
 os.makedirs(os.path.join(out, 'tex'), exist_ok=True)
 TEXC = (os.environ.get('TEXCONV') or os.path.expanduser(r'~\tools\texconv\texconv.exe'))

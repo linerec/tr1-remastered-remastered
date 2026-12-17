@@ -5,9 +5,17 @@ struct PhysicalNpc {
     bool down=false;
     street::Body body;
     street::Frame target;
+    motion::Pace pace;
+    spar::Reaction reaction;
+    spar::Mind mind;
+    crowd::Reaction attention;
+    encounter::Memory personal;
+    daily::Routine routine;
+    float shiftX=0,shiftZ=0;
 };
-PhysicalNpc bodies[240];
-bool grounded_npc(int i){return street::person(i)&&bodies[i].down;}
+PhysicalNpc bodies[street::capacity];
+namespace borough { bool inside(int i); }
+bool grounded_npc(int i){return street::person(i)&&(bodies[i].down || borough::inside(i));}
 street::Pose street_pose(uint8_t* it){
     return {float(at<int32_t>(it,tr1::ITEM_POS_X)),float(at<int32_t>(it,tr1::ITEM_POS_Y)),
             float(at<int32_t>(it,tr1::ITEM_POS_Z)),at<int16_t>(it,tr1::ITEM_ROT_Y)*street::pi/32768};
@@ -30,12 +38,15 @@ void update_body(uint8_t* it,int item,PhysicalNpc& s){
     auto frame=at<uint8_t*>(anim_at(slot.anim),0);
     const int size=street::bytes(rig.n);
     std::memcpy(frame,&s.body.out,size);
+    // Every private pose has a duplicate key for the renderer's next-frame read.
     std::memcpy(frame+size,&s.body.out,size);
     npc_set_anim(it,slot.anim);
 }
 void contact_people(int vehicle,int model,street::Pose from,street::Pose to,bool player){
     if(!street::state().ready||g_sess.level!=0||g_scene.on||g_run.on)return;
     if(std::fabs(to.x-from.x)+std::fabs(to.z-from.z)<1)return;
+    const bool alert=std::hypot(to.x-from.x,to.z-from.z)>38 &&
+        (player || std::hypot(to.x-street_pose(tr1::lara_item()).x,to.z-street_pose(tr1::lara_item()).z)<5400);
     for(size_t k=0;k<g_npc.size();k++){
         auto& npc=g_npc[k];
         const int item=npc.item;
@@ -47,7 +58,17 @@ void contact_people(int vehicle,int model,street::Pose from,street::Pose to,bool
         if(at<int16_t>(it,tr1::ITEM_OBJECT)!=slot.oid)continue;
         const auto pos=street_pose(it);
         street::Contact h;
-        if(!street::swept(from,to,model,pos.x,pos.y,pos.z,h))continue;
+        if(!street::swept(from,to,model,pos.x,pos.y,pos.z,h)){
+            if(alert && !s.down && !s.attention.cooldown && std::fabs(pos.y-to.y)<310 &&
+                std::fabs(pos.x-to.x)<2200 && std::fabs(pos.z-to.z)<2200){
+                const auto box=street::spec(model);
+                const auto pt=street::relative(to,pos.x,pos.z);
+                if(pt.v>box.front-85 && pt.v<box.front+560 &&
+                   std::fabs(pt.u)<box.width+492 && std::fabs(pt.u)>box.width+145)
+                    street_event(crowd::NearMiss,vehicle,item);
+            }
+            continue;
+        }
         if(s.down&&s.source==vehicle)continue;
         const auto& rig=street::state().rigs[slot.oid];
         const int n=rig.n;
@@ -63,6 +84,11 @@ void contact_people(int vehicle,int model,street::Pose from,street::Pose to,bool
         }else s.body.impulse(h,pos.yaw);
         s.hp-=street::damage(h.speed,model);
         if(s.hp<0)s.hp=0;
+        s.reaction = {};
+        s.mind = {};
+        s.attention={};
+        s.personal.interrupt();
+        street_event(crowd::Collision,item,item);
         s.source=vehicle;s.down=true;s.age=0;s.guard=20;
         at<int16_t>(it,tr1::ITEM_HITPOINTS)=int16_t(s.hp);
         npc.gesture=-1;npc.route_moving=false;npc.route_anim=0;
@@ -84,6 +110,7 @@ bool body_tick(NpcRun& npc,const Npc& d,uint8_t* it){
     at<int16_t>(it,tr1::ITEM_HITPOINTS)=int16_t(s.hp);
     if(s.guard>0)--s.guard;
     if(!s.down)return false;
+    s.pace={};
     const auto slot=street::state().slots[i];
     if(at<int16_t>(it,tr1::ITEM_OBJECT)!=slot.oid)return false;
     auto& b=s.body;
@@ -115,6 +142,11 @@ bool body_tick(NpcRun& npc,const Npc& d,uint8_t* it){
             b.rebase({q.u,pos.y-origin.y,q.v});
         }
         b.pose(street::state().rigs[slot.oid]);
+        if (s.source < 0 && s.mind.mood == spar::Return) {
+            // The broad traffic draw bounds are also used for native player collision.
+            // Keep the normal footprint throughout a close-range knockdown and get-up.
+            std::memcpy(b.out.bounds,s.target.bounds,sizeof(b.out.bounds));
+        }
         b.down=b.out;
     }else if(s.hp==0){
         if(at<int16_t>(it,tr1::ITEM_ANIM)!=slot.anim)update_body(it,i,s);
@@ -133,11 +165,12 @@ bool body_tick(NpcRun& npc,const Npc& d,uint8_t* it){
         if(s.age>=145){
             s.down=false;s.guard=20;s.source=-1;
             npc_set_anim(it,npc.base+(d.anim_idle>=0?d.anim_idle:0));
+            life::event(i,residents::Recovered);
             log("Westborough: NPC %d recovered, HP %d",i,s.hp);
             return true;
         }
         float t=(s.age-110)/35.f;
-        street::blend(b.out,b.down,s.target,t*t*(3-2*t));
+        street::get_up(b.out,b.down,s.target,street::state().rigs[slot.oid],t);
     }
     ++s.age;
     update_body(it,i,s);

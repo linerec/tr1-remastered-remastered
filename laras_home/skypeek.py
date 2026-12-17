@@ -1,15 +1,14 @@
 import sys, os, struct
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from trg import read_trg
+from trg import read_vertices, read_trg
 from trlev import GAME, read_level
 here = os.path.dirname(os.path.abspath(__file__))
-VDT = np.dtype([('p','<i2',4),('n','u1',4),('l','u1',4),('c','u1',4)])
 for name, tp, pp in (('TR1 GYM', os.path.join(here, 'backup', 'GYM.TRG'), os.path.join(here, 'backup', 'GYM.PHD')),
                      ('TR2 ASSAULT', os.path.join(GAME, '2', 'DATA', 'ASSAULT.TRG'), os.path.join(GAME, '2', 'DATA', 'ASSAULT.TR2'))):
     T = read_trg(tp, False); L = read_level(pp)
     blob = T['blob']; ni, nv = struct.unpack_from('<II', blob, 0)
-    idx = np.frombuffer(blob, '<u4', ni, 8); V = np.frombuffer(blob, VDT, nv, 8 + ni * 4)
+    idx = np.frombuffer(blob, '<u4', ni, 8); V = read_vertices(blob)
     sky = T['rooms'][-1]
     print(name, 'TRG rooms', len(T['rooms']), 'level rooms', len(L.rooms), 'sky flags', hex(sky['flags']), 'n44', sky['n44'], 'm', sky['m'])
     for k in range(sky['n44']):

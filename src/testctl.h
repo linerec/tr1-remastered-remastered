@@ -9,6 +9,21 @@
 //   release                no keys held
 //   wait <polls>           the next command waits that long
 //   tp <x> <y> <z> <room> <yaw degrees>     Lara there (ItemNewRoom), the camera just above her
+//   follow <item> <polls> [dx dy dz]  Home test camera. Optional world offset from feet.
+//                                    -1 selects the player, 0 polls stops the camera.
+//   beside <item> <side>   position beside a Home road vehicle (84..129, right 1 or left -1)
+//   alarm                 nearby disturbance for the Home crowd (no inventory or quest changes)
+//   town frame <shot> <ms>  hold a shot inside an active timed talk (town resume restarts the line, town wrap ends it)
+//   town chat <text>      open the nearby resident editor with a UTF-8 question (wait a tick before send)
+//   town menu             open the resident memory settings
+//   town up/down/left/right/send/close   one editor action without touching the keyboard
+//   town weather auto|clear|rain|wet   Home weather for this test session
+//   town time HH:MM       advance to that borough time (00:00 through 23:59, next day if earlier)
+//   town later/day/week   advance only the isolated borough clock by three hours, a day or a week
+//   town checkpoint       write, validate and remove a temporary test memory file
+//   gesture <name>        play a [lara] gesture from the level's quest while standing
+//   shotmap <n> <file.png> map from its live state, 0 Lara, 1..n objective, -1 minimap
+//   shotui <file.png>     the game frame plus the current quest overlay rendered from its state
 //   shot <file.png>        the next frame as the game shows it (after Rough Rock's finish), read back from GL
 // The file is taken (deleted) when read; when every command has run, <dir>\trr_cmd.done holds
 // "done <n> level <level> lara <x> <y> <z> <room> <yaw degrees>" (lara 0 0 0 -1 0 without her).

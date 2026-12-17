@@ -1,0 +1,216 @@
+{
+  "version": 1,
+  "actors": {
+    "lara": {
+      "direction": "Precise upper-class English RP. Privacy is a point of pride. When drawn in she listens harder and speaks more quietly. Let the listener discover the joke."
+    },
+    "bea": {
+      "direction": "Warm, intimate Oxford English. Knows when to stop pushing her friend. Let concern interrupt the teasing only once."
+    },
+    "larson": {
+      "direction": "Texan, early middle age. Easy mid-register American voice, a light Southern twang and a salesman's smile. Natla's fixer plays the perfect host. When the pitch fails he checks the boss's reaction and tries to recover his dignity.",
+      "voice": "larson_b",
+      "reference": "1873a5df93c6fe9e",
+      "delivery": "Adult American man, easy medium-low speaking voice, relaxed Texan vowels, clear light twang, smooth close conversational delivery",
+      "review": "Keep the same timbre through the call across the room, the laugh and the quiet correction. Check the neighbouring takes together."
+    },
+    "natla": {
+      "direction": "Cultivated American English. Sells a dangerous proposition with carefully rationed warmth. Let a pause betray the strain."
+    },
+    "landlord": {
+      "direction": "West Country English, economical, deals with regulars. Never signal the punchline."
+    }
+  },
+  "performances": {
+    "larson.welcome": {
+      "actor": "larson",
+      "clip": "welcome",
+      "body": "welcome",
+      "intent": "Make an entrance. Let her come to the conclusion that he owns the place.",
+      "lines": [
+        {
+          "speaker": "larson",
+          "end": 0.45,
+          "face": [[0.0, "sell"], [0.17, "smirk"], [0.38, "beam"], [0.74, "beam"], [0.92, "smirk"]],
+          "delivery": "Lazy, low-pitched, a soft warm drawl to someone quite near. Pleased to see her"
+        },
+        {
+          "speaker": "larson",
+          "end": 1,
+          "face": [[0.0, "smirk"], [0.29, "sell"], [0.62, "beam"], [0.91, "smirk"]],
+          "delivery": "Lower the volume, a practiced salesman smile, ever so pleased with the name"
+        }
+      ]
+    },
+    "larson.snub": {
+      "actor": "larson",
+      "clip": "greet",
+      "body": "greet",
+      "intent": "The extended hand hangs in the air. He covers the refusal with a laugh.",
+      "lines": [
+        {
+          "speaker": "lara",
+          "end": 0.146,
+          "face": [[0.0, "smirk"], [0.68, "beam"]],
+          "delivery": ""
+        },
+        {
+          "speaker": "larson",
+          "end": 0.552,
+          "face": [[0.0, "beam"], [0.27, "smirk"], [0.61, "beam"], [0.84, "smirk"]],
+          "delivery": "Keep the smile mostly private. Quietly delighted with your own manners"
+        },
+        {
+          "speaker": "lara",
+          "end": 0.68,
+          "face": [[0.0, "smirk"], [0.39, "smirk"], [0.65, "caught"], [0.93, "wince"]],
+          "delivery": ""
+        },
+        {
+          "speaker": "larson",
+          "end": 1,
+          "face": [[0.0, "wince"], [0.14, "beam"], [0.39, "sell"], [0.73, "smirk"], [0.94, "puzzle"]],
+          "delivery": "Relaxed quiet voice. A small breath through the nose to cover the rejection. Go back to work"
+        }
+      ]
+    },
+    "larson.escort": {
+      "actor": "larson",
+      "clip": "guide",
+      "body": "guide",
+      "intent": "Present a leaking seat as if it were the royal box.",
+      "lines": [
+        {
+          "speaker": "larson",
+          "end": 0.29,
+          "face": [[0.0, "puzzle"], [0.16, "sell"], [0.42, "beam"], [0.79, "smirk"]],
+          "delivery": "Quietly charming, matter of fact. Keep the joke to yourself"
+        },
+        {
+          "speaker": "larson",
+          "end": 0.66,
+          "face": [[0.0, "smirk"], [0.24, "sell"], [0.69, "beam"], [0.87, "smirk"]],
+          "delivery": "Quietly charming, matter of fact. Keep the joke to yourself"
+        },
+        {
+          "speaker": "lara",
+          "end": 0.84,
+          "face": [[0.0, "smirk"], [0.37, "caught"], [0.88, "sell"]],
+          "delivery": ""
+        },
+        {
+          "speaker": "larson",
+          "end": 1,
+          "face": [[0.0, "sell"], [0.62, "smirk"], [0.87, "smirk"]],
+          "delivery": "Quietly charming, matter of fact. Keep the joke to yourself"
+        }
+      ]
+    },
+    "larson.correction": {
+      "actor": "larson",
+      "clip": "leak",
+      "body": "sit",
+      "intent": "He notices a drip. After a long silence, concede only one word.",
+      "lines": [
+        {
+          "speaker": "larson",
+          "end": 1,
+          "face": [[0.0, "smirk"], [0.23, "beam"], [0.61, "smirk"], [0.74, "caught"], [0.81, "wince"], [0.9, "puzzle"], [0.98, "sell"]],
+          "delivery": "One conversational word in the same easy register, as if you almost forgot to add it"
+        }
+      ]
+    },
+    "larson.demonstrate": {
+      "actor": "larson",
+      "clip": "pitch",
+      "body": "listen",
+      "intent": "Present the machine, then lose the floor to a kettle.",
+      "lines": [
+        {
+          "speaker": "larson",
+          "end": 0.54,
+          "face": [[0.0, "sell"], [0.18, "smirk"], [0.35, "beam"], [0.61, "sell"], [0.89, "smirk"]],
+          "delivery": "Matter of fact. Effortless confidence, relaxed and low, you have sold this many times before"
+        },
+        {
+          "speaker": "larson",
+          "end": 0.84,
+          "face": [[0.0, "smirk"], [0.26, "caught"], [0.48, "sell"], [0.84, "smirk"]],
+          "delivery": "Talking to the barman just beside you, casual and familiar, low conversational tone"
+        },
+        {
+          "speaker": "landlord",
+          "end": 1,
+          "face": [[0.0, "smirk"], [0.27, "caught"], [0.51, "wince"], [0.96, "sell"]],
+          "delivery": ""
+        }
+      ]
+    },
+    "larson.dodge": {
+      "actor": "larson",
+      "clip": "recoil",
+      "body": "cheque",
+      "intent": "Duck the flying cheque, check the boss, smooth the waistcoat.",
+      "lines": [
+        {
+          "speaker": "",
+          "end": 1,
+          "face": [[0.0, "sell"], [0.28, "smirk"], [0.69, "smirk"], [0.76, "caught"], [0.8, "wince"], [0.85, "caught"], [0.91, "puzzle"], [0.99, "sell"]],
+          "delivery": ""
+        }
+      ]
+    },
+    "larson.bargain": {
+      "actor": "larson",
+      "clip": "press",
+      "body": "rise",
+      "intent": "Fish for a commitment and lose the argument halfway through an objection.",
+      "lines": [
+        {
+          "speaker": "larson",
+          "end": 0.37,
+          "face": [[0.0, "sell"], [0.25, "smirk"], [0.66, "beam"], [0.92, "sell"]],
+          "delivery": "The same confident salesman smile, now fishing for reassurance"
+        },
+        {
+          "speaker": "lara",
+          "end": 0.51,
+          "face": [[0.0, "sell"], [0.38, "caught"], [0.83, "puzzle"]],
+          "delivery": ""
+        },
+        {
+          "speaker": "larson",
+          "end": 0.79,
+          "face": [[0.0, "puzzle"], [0.24, "caught"], [0.69, "wince"], [0.91, "puzzle"]],
+          "delivery": "Quiet caught off guard, try to interrupt, then run out of words"
+        },
+        {
+          "speaker": "lara",
+          "end": 1,
+          "face": [[0.0, "puzzle"], [0.27, "caught"], [0.54, "wince"], [0.92, "puzzle"]],
+          "delivery": ""
+        }
+      ]
+    },
+    "larson.aside": {
+      "actor": "larson",
+      "clip": "aside",
+      "body": "poise",
+      "intent": "Watch her go. Appeal to the barman and wait for sympathy.",
+      "lines": [
+        {
+          "speaker": "larson",
+          "end": 0.53,
+          "face": [[0.0, "puzzle"], [0.19, "caught"], [0.66, "puzzle"], [0.92, "smirk"]],
+          "delivery": "Quiet aside to a fellow sufferer, keep it low, asking him for a little sympathy"
+        },
+        {
+          "speaker": "landlord",
+          "end": 1,
+          "face": [[0.0, "smirk"], [0.36, "caught"], [0.55, "wince"], [0.95, "puzzle"]],
+          "delivery": ""
+        }
+      ]
+    }
+  }
+}

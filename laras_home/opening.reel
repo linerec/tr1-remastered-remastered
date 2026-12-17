@@ -1,0 +1,409 @@
+talk natla_call
+# Behind the desk. Settle a half step after the bell, then turn.
+shot 1 4600 poise distant clear manor_ring
+path 0 42 50.5 90 > .34 42.44 50.5 90 > 1 42.44 50.5 90
+cam 0 world 1.57 37.976 -1882 47.764 37.912 -1742 47.637 > 37.939 -1855 47.772 37.912 -1740 47.64
+cam .32 world 1.45 37.64 -1830 47.36 39.45 -1850 48.57 > 37.67 -1860 47.36 42.44 -1815 50.5
+beat .74 dismiss
+
+shot 2 4300 poise dismiss clear manor_ring
+path 0 42.44 50.5 90 > .41 42.44 50.5 90 > .88 42.44 50.5 228 > 1 42.44 50.5 242
+cam 0 world 1.61 42.86 -1950 49.85 42.44 -1990 50.5 > 42.38 -1968 49.87 42.42 -1987 50.48
+beat .32 glance
+beat .75 doubt
+
+shot 3 6800 lift consider clear manor_ring
+path 0 42.44 50.5 242 > .64 38.44 48.19 234 > .78 38.02 47.87 180 > 1 38.02 47.87 180
+cam 0 world 1 41.9 -1750 48.54 42.38 -1810 50.5 > 37.07 -1670 49.18 38 -1820 47.75
+cam .77 world 1.32 37.43 -1910 47.32 37.91 -1770 47.6 > 37.48 -1930 47.38 38 -1970 47.84
+beat .84 read
+
+# The reverse of the window is opaque. Shoot along its inside face.
+shot 4 12000 phone distant rain
+proof handset_v1
+lead 5350
+path 0 38.02 47.94 -112
+cam 0 world 2.14 35.19 -1970 49.82 37.38 -1900 47.88 > 35.21 -2010 48.89 38.08 -1940 47.97
+beat .89 amused
+say bea|confiding, laughing softly|So I told her, if you mention money first, Lara will hang up.|…그러니까, 돈 얘기부터 꺼내면 라라는 전화를 끊을 거라고 했지.
+say lara|a faint smile|Very wise.|현명하네.
+
+shot 5 14500 phone dismiss
+path 0 38.02 47.94 -112
+cam 0 player 1.32 -370 673 620 35 599 15 > -318 686 557 29 630 22
+beat .55 glance
+beat .84 doubt
+say bea|gently persuasive|At least meet her. She's got something rather interesting to offer you.|그래도 한 번 만나 봐. 꽤 흥미로운 일을 제안하고 싶은가 봐.
+say lara|tired, reproachful, soft breath|Bea, I only got back from Petra yesterday. I haven't even unpacked.|비. 나 어제 페트라에서 돌아왔어. 아직 여행 가방도 안 풀었어.
+say bea|teasing|You unpack?|네가 여행 가방을 푸는 사람이었어?
+say lara|caught out, delayed answer|I was going to. Tomorrow.|…내일 풀려고 했어.
+
+shot 6 24400 phone distant
+path 0 38.02 47.94 -112
+cam 0 player 1.5 211 706 498 12 648 13 > 162 700 365 10 681 17
+beat .21 dismiss
+beat .56 distant
+beat .96 glance
+say bea|a conspiratorial introduction|Jacqueline Natla. Natla Technologies. You've heard of her?|재클린 나틀라라는 여자야. 나틀라 테크놀로지스. 들어봤지?
+say lara|unimpressed|Unfortunately.|안타깝게도.
+say bea|drawing a friend in, confidential|She sent some of her people to survey a burial chamber. Three archaeologists.|고고학자 세 명을 보내서 어떤 석실을 조사했대.
+say bea|careful emphasis on independently|This morning I got the plans they drew when they got back. Each of them worked independently.|세 사람이 돌아와서 각자 따로 그린 실측 도면을 오늘 아침에 받았거든.
+say lara|distracted murmur|Mm-hmm.|으음.
+say bea|building suspense|Exact measurements. The interiors match almost perfectly.|치수도 정확하고, 내부 구조도 거의 완벽하게 일치해.
+say lara|bored, dry|Clever chaps.|훌륭한 사람들이네.
+say bea|low, a tiny smile, stress door|Except none of them drew a door.|그런데 셋 다 문을 안 그렸어.
+
+shot 7 15200 phone glance
+path 0 38.02 47.94 -112
+cam 0 player 2.26 -82 714 218 0 725 0 > -56 716 204 1 726 4
+cam .55 player 1.5 154 726 336 1 690 0 > 179 692 368 7 689 9
+beat .41 attend
+beat .62 irked
+beat .93 amused
+say lara|alert, clipped|The ceiling?|천장은?
+say bea|quick, amused|Solid.|막혀 있어.
+say lara|curious|The floor?|바닥은?
+say bea|quick reply|Same again.|마찬가지.
+say lara|quiet, suddenly curious|Then how did they get out?|그럼 어떻게 나왔는데?
+say bea|suppressing a laugh|Oh! I thought you were tired.|어머. 피곤하다며?
+say lara|amused resignation|You're a dreadful friend.|넌 정말 끔찍한 친구야.
+say bea|affectionate, smiling|Love you too.|나도 사랑해.
+
+shot 8 14400 phone distant
+path 0 38.02 47.94 -112 > .26 37.88 48.04 -82 > 1 37.88 48.04 -82
+cam 0 world 1.86 37.38 -2010 48.67 38 -1960 47.99 > 37.48 -2004 48.54 37.85 -1982 48.04
+beat .44 consider
+beat .82 distant
+say bea|checking in, gentle|Lara?|라라?
+say lara|a low intimate confession, uneasy|I don't much care for the rain.|나, 비 오는 날은 별로야.
+say bea|gentle and sincere|I know.|알아.
+say lara|haunted, almost a whisper, slower|It's that feeling. [brief pause] As if something's about to happen.|꼭 무슨 일이 일어날 것 같거든.
+
+shot 9 16600 phone doubt
+path 0 37.88 48.04 -82
+cam 0 player 1.55 -201 711 416 -10 690 20 > -150 699 332 7 692 15
+beat .43 glance
+beat .64 attend
+beat .87 amused
+say bea|protective, no teasing|Look, if you really don't fancy it, I'll tell her no. I just thought you'd like it.|정말 내키지 않으면 내가 거절할게. 그냥 네가 좋아할 만한 일 같아서 그랬어.
+say lara|gentle|Bea?|비.
+say bea|listening|Yes?|응?
+say lara|a reluctant smile|Have you still got those plans?|그 도면들, 가지고 있어?
+say lara|surrendering, wry, brisk finish|Oh, very well. I'll meet her. Where do I go?|…좋아. 한 번 만나 볼게. 어디로 가면 돼?
+
+# Left hand on the envelope. Phone remains in the right hand.
+shot 10 23400 ink consider
+proof pen_v3
+path 0 38.02 47.87 180
+cam 0 world 1.15 38.79 -2065 47.36 38.07 -1896 47.75 > 38.93 -2120 47.29 38.05 -1886 47.79
+cam .29 world 1.58 38.37 -2025 47.84 38.111 -1710 47.661 > 38.23 -2005 47.82 38.119 -1712 47.661
+cam .51 player 1.25 263 698 410 12 667 0 > 211 720 390 18 685 15
+beat .29 read
+beat .52 doubt
+beat .88 dismiss
+say bea|clear, practical directions|Across Avenue Bridge, first left at the crossroads. Remember the old road?|애비뉴 다리를 건너서 첫 번째 사거리에서 왼쪽. 옛날 국도 기억하지?
+say lara|listening|Yes.|응.
+say bea|warm and clear, stress the name|A little further on there's an inn, the Rust and Rain. Ask for a man called Larson.|조금만 더 가면 러스트 앤 레인이라는 여관이 있어. 거기서 라슨이라는 남자를 찾으면 돼.
+finish phone -
+say lara|incredulous, read the name slowly|The chairwoman of Natla Technologies wants to meet me at the Rust and Rain?|나틀라 테크놀로지스의 회장이… 러스트 앤 레인에서 날 만나겠다고?
+say bea|suppressing laughter|She'll be joining you by telephone.|회장님은 전화로 참석하신대.
+say lara|a beat then wry understatement|Ah. [brief pause] Very wise.|아. 현명하네.
+
+shot 11 13700 phone consider clear -
+path 0 38.02 47.87 180
+cam 0 player 1.26 -223 720 401 7 687 5 > -180 689 379 7 683 6
+cam .76 world 1.06 37.14 -1863 48.11 38.04 -1843 47.75 > 36.62 -1960 48.47 38 -1817 47.92
+beat .37 attend
+beat .68 amused
+beat .92 dismiss
+say bea|a sudden serious note|Lara.|라라.
+say lara|soft question|Yes?|응?
+say bea|quiet concern|Be careful.|조심해.
+say lara|easy reassurance|Always am.|언제나 그렇듯이.
+say bea|a rueful smile|That's what worries me.|바로 그게 걱정이라니까.
+finish hook errand_hook
+say lara|muttered to herself, a weary sigh|Something waterproof, I think.|…방수 되는 걸로.
+
+
+talk appointment
+# Exterior to room 198, entering through the double doors.
+shot 12 8100 poise distant
+path 0 -4.5 164.83 0
+peer 0 -.59 171.87 -127
+cam 0 world 1 -7.2 2510 162.07 -5.6 2534 163.25 > -5.92 2488 162.64 -4.77 2370 165.78
+
+shot 13 6500 poise distant
+path 0 -4.5 164.83 0
+peer 0 -.59 171.87 -127
+cam 0 world 1 -5.92 2488 162.64 -4.77 2370 165.78 > -5.78 1945 162.45 -4.48 503 166.19
+
+shot 14 5400 poise glance
+path 0 -4.5 164.83 0 > 1 -4.5 168.65 0
+peer 0 -.59 171.87 -127
+cam 0 player 1.25 -310 678 -818 200 611 101 > -260 720 -919 100 593 70
+
+shot 15 5900 poise distant
+path 0 -4.5 168.65 0 > .61 -3.48 170.58 44 > .89 -2.98 171.37 10 > 1 -2.98 171.37 44
+peer 0 -.59 171.87 -127
+cam 0 world 1.25 -2.23 2004 173.51 -4.49 2025 168.63 > -2.37 1890 173.39 -2.9 1914 171.23
+
+shot 16 8100 welcome glance
+play larson.welcome
+clearance .49
+path 0 -2.98 171.37 44 > .77 -2.98 171.37 0
+peer 0 -.59 171.87 -127 > .33 -.59 171.87 -93 > .84 -2.76 171.85 -97 > 1 -2.76 171.85 -180
+cam 0 world 1.46 -1.64 2044 171.24 -.59 1896 171.87 > -1.54 1956 171.31 -.59 1881 171.87
+cam .43 pair 1.1 -1328 655 -205 0 587 0 > -1057 713 -18 0 601 0
+say larson|very loud, delighted, call across a bar|Well, I'll be! Lara Croft!|세상에! 라라 크로프트!
+say larson|beaming, proud introduction|Finally! Name's Larson. Larson Conway.|드디어 만나 뵙는군요! 라슨입니다. 라슨 콘웨이.
+
+# The offered hand hangs there through the boast. Let the laugh die away.
+shot 17 10800 greet dismiss
+play larson.snub
+clearance .49
+path 0 -2.98 171.37 0
+peer 0 -2.76 171.85 -180
+cam 0 world 1.21 -3.94 1836 171.67 -2.88 1940 171.57 > -3.82 1855 171.71 -2.87 1930 171.58
+cam .235 partner 1.76 -77 748 412 -2 790 16 > -46 757 381 -3 794 14
+cam .535 player 1.33 -241 691 417 13 671 10 > -185 707 359 5 677 9
+cam .705 partner 1.72 94 742 410 6 771 25 > 112 756 386 8 786 21
+beat .2 glance
+beat .51 doubt
+beat .67 dismiss
+say lara|cool polite|How do you do, Larson?|반가워요, 라슨.
+say larson|smug, flirty, broad smile|What an honour! The pleasure's all mine.|이거 정말 영광입니다. 영광은 전부 제 몫이군요.
+say lara|drily, unimpressed|Do keep it.|그럼 다 가지세요.
+say larson|laugh then falter|Ha! Just like they said!|하하! 듣던 대로시네!
+
+shot 18 13000 guide dismiss
+play larson.escort
+clearance .49
+path 0 -2.98 171.37 0 > .26 -2.98 171.37 -5 > .58 -3.1 173.83 -5 > .79 -3.54 175.45 -15 > 1 -3.67 176.34 -10
+peer 0 -2.76 171.85 -180 > .12 -2.76 171.85 -154 > .22 -3.21 172.37 -36 > .55 -5.44 174.79 -33 > .86 -5.93 176.46 -9 > 1 -5.93 176.46 94
+cam 0 world 1.03 -3.88 1852 171.57 -2.88 1932 171.58 > -3.78 1912 172.02 -2.63 1970 172.17
+cam .22 world 1.10 -2.48 1690 169.67 -3.06 1976 172.3 > -1.56 1650 171.72 -4.21 1983 174.45
+cam .69 player 1.38 -335 667 583 -5 657 30 > -305 700 528 -15 673 22
+cam .85 world 1.32 -5.02 1908 175.95 -5.92 1889 176.43 > -5.17 1877 176.08 -5.93 1864 176.46
+beat .56 doubt
+beat .91 glance
+say larson|ushering, salesman swagger|Right this way. The boss is waiting for you.|자, 이쪽으로 오시죠. 사장님께서 기다리고 계십니다.
+say larson|proud and pleased|I saved you the very best seat in the house.|제가 특별히 이 집에서 가장 좋은 자리를 잡아 뒀습니다.
+say lara|politely dubious|By what criteria?|기준이 궁금하네요.
+say larson|confident|Doesn't leak.|저긴 안 새거든요.
+
+shot 19 11100 sit glance
+play larson.correction
+clearance .49
+lead 9550
+path 0 -3.67 176.34 -10 > .14 -3.67 176.34 0 > .46 -3.67 177.72 0 > .53 -3.67 177.72 -90 > .64 -4.54 177.72 -90 > .71 -4.54 177.72 0 > .76 -4.54 177.46 0 > 1 -4.54 177.46 0
+peer 0 -5.93 176.46 94 > .12 -5.93 176.46 0 > .32 -5.93 177.64 22 > .47 -5.35 177.83 92 > 1 -5.35 177.83 117
+# Leave the seat in view through the turn. Catch the drip just before the apology.
+cam 0 world 1 -2.35 1726 178.37 -4.5 2090 177.04 > -2.92 1960 177.91 -4.62 2176 177.35
+cam .84 player 1.36 183 704 409 -5 683 12 > 137 705 373 -8 681 12
+beat .65 read
+beat .86 glance
+beat .89 doubt
+beat .96 dismiss
+say larson|slightly embarrassed, muttered|Much.|…거의요.
+
+shot 20 10100 listen distant
+play larson.demonstrate
+path 0 -4.54 177.46 0
+peer 0 -5.35 177.83 117
+cam 0 world 1.22 -4.18 1805 177.67 -5.37 1909 177.84 > -4.41 1841 177.48 -5.32 1871 177.81
+cam .536 partner 1.48 124 746 495 5 767 33 > 82 737 431 3 780 26
+cam .812 world 1.33 1.24 1579 175.86 1.45 1939 177.18 > 1.33 1651 175.91 1.47 1893 177.18
+beat .57 dismiss
+beat .88 doubt
+say larson|showing off the equipment|State of the art. You can talk to the boss face to face.|자, 최신 기술의 결정체입니다. 사장님과 직접 얼굴을 보면서 대화할 수 있죠.
+say larson|calling over shoulder|Len, kill the kettle, will ya?|렌, 주전자 좀 꺼 줄래?
+say landlord|unmoved|Just did.|방금 껐어.
+
+
+talk hill_call
+shot 21 8500 listen distant video
+cam 0 world 1.58 -4.76 2015 177.922 -4.61 2104 178.38 > -4.69 2033 178.029 -4.62 2095 178.39
+cam .62 player 1.38 -129 696 277 19 660 14 > -104 682 264 15 652 16
+say natla|warm but rehearsed, a breath after the name|Miss Croft. [brief pause] What a pleasure to finally meet you.|크로프트 양. 이렇게 만나게 돼서 정말 기쁘군요.
+say lara|bored|So I gather.|그러시군요.
+
+shot 22 4750 chin consider video
+cam 0 world 1.14 -5.51 1670 178.61 -4.59 1982 177.47 > -5.32 1771 178.59 -4.62 2042 177.38
+beat .49 consider
+beat .91 amused
+say natla|falsely solicitous|Did you receive the cheque I sent you?|혹시 제가 보내드린 수표는 받으셨나요?
+
+# The amount is the punch line. Stay on her through the second look.
+shot 23 7630 cheque amused video
+play larson.dodge
+cam 0 player 1.53 -123 704 270 16 671 13 > -99 697 266 13 657 18
+cam .325 world 1.77 -4.51 1933 177.28 -4.514 2105 177.423 > -4.51 1953 177.295 -4.514 2105 177.423
+cam .436 player 2.06 -97 684 240 15 670 23 > -85 701 236 11 689 21
+cam .704 world 1.43 -3.64 1940 177.9 -4.51 2104 177.36 > -3.74 1600 177.92 -4.36 1950 178.06
+cam .896 world 1.68 -4.65 1748 177.91 -4.33 2158 178.24 > -4.59 1756 177.91 -4.33 2158 178.22
+beat .124 grin
+beat .205 grin
+beat .313 read
+beat .449 read
+beat .477 verify
+beat .496 verify
+beat .537 stung
+beat .572 flat
+beat .588 flat
+beat .615 accuse
+beat .628 accuse
+beat .682 irked
+beat .91 irked
+
+shot 24 7400 palm irked video
+cam 0 player 1.26 -314 660 485 62 585 27 > -243 690 390 50 611 29
+beat .32 dismiss
+beat .81 distant
+say lara|clipped, irritated but composed|Put that away. I do this for the challenge.|수표는 넣어 두시죠. 제가 좋아하는 건 도전이거든요.
+say natla|soft knowing laugh|I thought you might.|그럴 줄 알았어요.
+
+shot 25 12700 listen distant video
+cam 0 player 1.28 -145 690 282 39 660 0 > -124 690 256 28 665 0
+cam .55 world 1.29 -4.57 1808 177.39 -5.34 1876 177.83 > -4.64 1796 177.49 -5.33 1868 177.81
+cam .73 player 1.32 152 707 320 -11 690 12 > 162 692 314 -14 680 7
+beat .41 glance
+beat .61 doubt
+say natla|grand, seductive, hold a beat before the destination|Then you'll like a very big playground. [long pause] The hill behind your house.|그렇다면 아주 넓은 놀이터가 마음에 드실 것 같군요. 크로프트 양 댁 뒷산이에요.
+say lara|quiet disbelief|The hill behind my house?|…우리 집 뒷산이요?
+say natla|cheerful|Yes.|네.
+
+shot 26 13300 chin distant video
+cam 0 world 1.17 -2.79 1751 178.42 -4.63 2008 177.84 > -3.21 1740 178.53 -4.7 2018 177.67
+cam .61 player 1.1 256 700 364 16 643 17 > 207 681 348 9 659 10
+beat .81 dismiss
+say natla|grand, luxuriate in the images|Vast mountain ranges. [brief pause] Sheer walls of ice. [brief pause] Rocky crags. [brief pause] Savage winds.|끝없이 펼쳐진 산맥. 깎아지른 듯한 얼음 절벽. 험준한 바위산. 그리고 사나운 바람까지.
+say lara|dry as dust|Our gardener caught two rabbits up there last week.|지난주에 정원사가 거기서 토끼 두 마리를 잡았는데요.
+
+# Keep the hand on the chin from the gardener joke. On the name the eyes
+# find the screen first. Only the quiet echo lets the audience see her move.
+shot 27 16100 unfold dismiss video
+proof qualopec_v2
+sync .80 3 .704
+cam 0 player 1.48 -153 696 332 9 664 8 > -126 704 307 13 671 9
+cam .327 world 1.47 -4.855 2007 177.934 -4.61 2104 178.38 > -4.8 2023 178.007 -4.62 2095 178.39
+cam .505 player 1.64 187 692 297 -6 658 18 > 161 695 280 -4 666 16
+cam .716 player 2.53 -61 708 184 -1 708 23 > -48 709 166 -4 709 23
+cam .887 player 1.55 -214 685 371 21 642 13 > -198 684 352 16 648 10
+beat .128 dismiss
+beat .277 drift
+beat .448 drift
+beat .521 dismiss
+beat .684 drift
+beat .808 drift
+beat .836 register
+beat .853 register
+beat .887 intent
+beat .912 intent
+beat .987 inquiry
+say natla|lower and intimate|And there's this little trinket. Something very old.|그리고 거기엔 아주 작은 장신구가 하나 있답니다. 아주 오래전에 만들어진 물건이죠.
+say natla|hypnotic, lean on artefact|An ancient artefact of mystical power.|신비한 힘을 지닌 고대 유물이에요.
+say natla|savour the final name, slow|Buried in the still undiscovered tomb of Qualopec.|아직 누구도 발견하지 못한 콸로펙의 무덤에 묻혀 있어요.
+say lara|one breath, recognise the name under her breath|Qualopec?|…콸로펙?
+
+shot 28 10600 listen inquiry video
+cam 0 player 1.55 -198 684 352 16 648 10 > -139 703 300 5 674 6
+# Stay on the listener. Don't cut away when the offer starts to work.
+beat .327 inquiry
+beat .73 inquiry
+beat .889 consider
+say lara|continue in the same low register, test her knowledge, keep the interest private|Qualopec, as in one of the three rulers of Atlantis?|애틀랜티스의 세 통치자 중 한 명인 그 콸로펙을 말씀하시는 건가요?
+say natla|genuinely satisfied|I knew I'd come to the right person.|역시 제대로 찾아왔군요.
+
+shot 29 29100 listen consider video
+cam 0 player 1.32 -193 687 310 39 653 31 > -110 675 240 17 666 39
+cam .24 world 1.4 -5.29 1908 178.02 -4.975 2106 178.205 > -5.18 1898 177.9 -4.96 2112 178.2
+cam .37 player 1.43 -118 703 295 4 686 9 > -123 717 265 1 683 14
+cam .72 world 1.07 -5.37 1590 178.75 -4.51 1953 178.03 > -5.24 1640 178.62 -4.51 1959 177.89
+beat .35 engage
+beat .53 doubt
+beat .68 attend
+beat .86 consider
+say lara|same restrained voice, make her commit to an answer|Beatrice told me about the plans. Is that chamber the tomb?|비어트리스가 도면 얘기를 해 줬어요. 그 석실이 무덤인가요?
+say natla|relaxed, reassuring|Just the antechamber. The tomb lies much deeper.|전실에 불과해요. 무덤은 그보다 훨씬 깊은 곳에 있죠.
+say lara|abrupt, direct|How did your people get out?|조사단은 어떻게 나왔죠?
+say natla|deliberately evasive|That's the interesting part.|그게 참 흥미로운 부분이에요.
+say natla|disquietingly soft, stress going in|All three remember going in. [brief pause] Nothing after that.|세 사람 모두 들어간 것까지는 기억하더군요.
+say lara|sudden suspicion|Where are they now?|지금 그 사람들은 어디 있죠?
+say natla|almost tender, chillingly calm|At home, Miss Croft. [brief pause] I drove each of them back myself.|집에요, 크로프트 양. 제가 직접 한 분씩 모셔다 드렸어요.
+
+shot 30 3680 listen doubt video
+cam 0 world 2.4 -4.69 2033 178.029 -4.62 2095 178.39 > -4.67 2053 178.084 -4.63 2074 178.395
+cam .62 player 2.51 -49 706 151 -3 703 23 > -40 704 143 -6 715 23
+
+shot 31 19600 listen consider video
+cam 0 player 1.05 -326 660 500 41 590 3 > -129 684 327 15 657 18
+cam .78 player 1.44 -193 687 310 39 653 31 > -110 675 240 17 666 39
+beat .4 attend
+beat .57 consider
+beat .77 amused
+beat .94 dismiss
+say natla|composed, conciliatory|All I want is the artefact. Everything else is yours.|제가 원하는 건 그 유물 하나뿐이에요. 나머지는 전부 크로프트 양의 몫으로 하죠.
+say natla|velvety, expectant|You could leave tomorrow. Are you busy tomorrow?|원하신다면 내일 바로 출발하셔도 돼요. 내일 바쁘신가요?
+say lara|measured, holding back a smile|The morning's a bit difficult.|오전엔 좀 곤란한데요.
+say natla|taken aback|A prior engagement?|다른 약속이 있으신가요?
+say lara|absolutely serious|I'm unpacking.|여행 가방을 풀기로 했거든요.
+
+
+talk weighing_up
+shot 32 12200 rise consider
+play larson.bargain
+path 0 -4.54 177.46 0 > .2 -4.54 177.46 0 > .29 -4.54 177.72 90 > .44 -3.67 177.72 90 > .52 -3.67 177.72 180 > .68 -3.67 176.48 222 > .8 -3.67 176.48 315 > 1 -3.67 176.48 315
+cam 0 world 1 -2.92 1960 177.91 -4.62 2176 177.35 > -2.44 1771 177.18 -4.14 1971 177.3
+cam .52 partner 1.48 125 744 495 12 773 28 > 98 738 481 7 777 29
+cam .79 world 1.37 -4.17 1820 176.49 -3.69 1905 176.5 > -4.09 1842 176.51 -3.68 1894 176.5
+beat .69 amused
+say larson|unsure, seeking reassurance|So, what do I tell the boss?|그래서… 사장님께 어떻게 전해 드릴까요?
+finish poise -
+say lara|matter of fact|That I'm unpacking.|가방을 풀겠다고요.
+say larson|confused, trailing off|Yeah, but, I mean...|그게… 그러니까…
+say lara|pleasant, dismissive|Good night, Larson.|좋은 저녁 보내요, 라슨.
+
+shot 33 10300 poise consider
+path 0 -3.67 176.48 315 > .13 -3.67 176.48 190 > .58 -4.45 173.16 180 > .93 -4.45 169.23 180 > 1 -4.45 169.23 133
+cam 0 player 1.18 -277 679 -1103 85 562 173 > -108 710 -791 51 651 115
+
+shot 34 16000 poise glance
+path 0 -4.45 169.23 133 > .16 -4.45 169.23 39 > 1 -4.45 169.23 39
+cam 0 world 1.3 -3.54 1875 169.47 -4.48 1909 169.19 > -3.71 1873 169.49 -4.45 1871 169.22
+cam .53 world 1.6 1.15 1778 176.34 1.48 1851 177.19 > 1.26 1808 176.49 1.48 1851 177.19
+beat .49 consider
+say lara|a polite interruption|Excuse me. Is there anyone round here particularly fond of minding other people's business?|실례지만. 이 근처에 남의 일에 참견하는 걸 아주 좋아하는 사람 있나요?
+say landlord|businesslike|Are you paying?|돈 주실 겁니까?
+say lara|brisk|Yes.|네.
+say landlord|deadpan|That narrows it down to two.|그럼 둘로 줄어드네요.
+
+shot 35 20300 poise consider
+path 0 -4.45 169.23 39
+cam 0 world 1.42 1.26 1808 176.49 1.48 1851 177.19 > 1.1 1831 176.4 1.51 1865 177.24
+cam .41 player 1.45 267 688 435 -29 676 24 > 194 716 416 -17 683 11
+cam .55 world 1.3 1.2 1833 176.49 1.49 1854 177.23 > 1.11 1800 176.42 1.48 1831 177.22
+cam .68 player 1.57 192 711 405 -9 671 13 > 105 701 313 1 680 12
+beat .45 attend
+beat .79 distant
+say landlord|casual directions|There's young Callum, north end of the square. Or Geoffrey, by the gates of Croft Manor.|광장 북쪽에 캘럼이라는 녀석이 하나 있고… 크로프트 저택 대문 근처에 제프리라는 양반이 있죠.
+say lara|polite but searching|Are they reliable?|믿을 만한 사람들인가요?
+say landlord|suspicious|What do you want them to do?|…어떤 일을 시키시려고요?
+say lara|quietly unsettling, a deliberate pause|Watch me go into the mountain. [long pause] And remember how I come out.|제가 산에 들어가는 걸 지켜보다가… 제가 어떻게 나오는지 기억해 줄 사람이요.
+
+shot 36 7200 poise dismiss
+play larson.aside
+path 0 -4.45 169.23 39 > .22 -4.45 169.23 180 > .85 -4.45 165.6 180
+cam 0 world 1.66 -4.88 1804 178.45 -5.35 1805 177.83 > -4.99 1797 178.37 -5.35 1807 177.85
+cam .53 world 1.44 1.27 1798 176.4 1.48 1851 177.19 > 1.26 1808 176.49 1.48 1851 177.19
+say larson|genuinely baffled|Is she always like that?|저 양반, 원래 저래요?
+say landlord|calm deadpan|She's in a good mood today.|오늘은 기분이 좋은 편인데.
+
+shot 37 11400 poise distant
+lead 6300
+path 0 -4.45 165.6 180 > .47 -4.45 164.79 180 > .66 -4.45 164.79 120 > 1 -4.45 164.79 120
+cam 0 world 1.27 -4.31 1974 164.48 -4.45 1940 165.6 > -4.37 1866 163.79 -4.41 1891 164.76
+cam .79 world 1 -5.21 1811 165.76 -4.27 1912 164.38 > -5.97 1392 165.7 -3.77 1871 163.98
+beat .41 glance
+beat .61 doubt
+beat .88 consider
+say lara|under her breath, a little surprised|Was it always that high?|…저게 원래 저렇게 높았나?

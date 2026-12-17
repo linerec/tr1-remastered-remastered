@@ -179,6 +179,13 @@ bodies that fall, get up, or stay down at 0). Checked in the game before the upl
 (window 1600 x 1000, Ultra), the 90 driven up the high street, log "Traffic v2 active, 46 road vehicles, 168 physical
 NPCs". Not checked in the game: driving a cab or a bus, hitting people, the Classic graphics.
 
+**2.10.0-beta** (2026-12-17, release candidate). A voiced Home prologue, the A37 and Rust & Rain,
+objective markers, the bicycle, traffic boarding, street combat, local conversations and memory, weather
+and night lighting. The offline companion is optional and ships separately as source. See
+[CINEMA](CINEMA.md) for the staging pipeline, [ROADSTER](../laras_home/ROADSTER.md) for controls and
+[residents](../laras_home/world/README.md) for the player-facing settings. Check both language packs,
+all active WAV references and the matching motion, vehicle and level headers before distributing.
+
 **After 2.9.0-beta** (2026-12-15; on `trr-dev`, not released): **the town joined up, and no more 383 HD pictures.**
 - World (`laras_home/riverside.py`, `green.py`, `shore.py`; `westborough.py` runs them, so `westborough_build.py OUT`
   builds everything): the River Wend through the town with five bridges, the seafront (a ragged coast of sandy
@@ -197,7 +204,7 @@ NPCs". Not checked in the game: driving a cab or a bus, hitting people, the Clas
   p[3] (`wide::encode`; no TR1-3 `.TRG` has a negative p[3]). Rough Rock's per-layer tables (class, grass, relief
   slice) are one `uvec4 uLayerTab[256]`, 16 bits a layer. `[engine] wide_textures=0` switches it off. Seen in the
   game with a test GYM.TRG of 450 ids (572 with the TRMs' own): 640 slices, the ground on layer 450 drawn with its
-  picture and Rough Rock's look for it. The builder still writes one byte a layer (open item 16).
+  picture and Rough Rock's look for it. The builder also supports wide layers (item 16).
 - `src/testctl.cpp` / `testctl.h`: the test channel (section 3), so a test needs neither the keyboard nor the front.
 
 ## 2. Branches and rules
@@ -219,13 +226,19 @@ NPCs". Not checked in the game: driving a cab or a bus, hitting people, the Clas
 ## 3. Build, test, package, install
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File build.ps1 -Test    # DLL + 11 offline tests + harness (needs the game)
+powershell -ExecutionPolicy Bypass -File build.ps1 -Test    # DLL + offline tests + harness (needs the game)
 powershell -ExecutionPolicy Bypass -File package.ps1        # dist\TRR-<ver>.zip, dist\SHA256SUMS.txt
 powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome laras_home   # with the extended Lara's Home (to 2.8)
 python -B -I laras_home\westborough_build.py <new folder>                   # 2.9 on: the town on top of laras_home\build
 powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome <that folder>
+# 2.10 Home preview, with the complete CAB2 town build and its matching reviewed cinema output
+powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome <town> -Cinema <reel>
 ```
 
+- For the complete Home ZIP, use the town's `build`, `quests` and `sounds` trees. Put optional DDS material maps
+  in `build/trr_materials` and the local Theorafile DLL and all four notices in `build/trr_video`. Supply the
+  reviewed `cinema.py` directory via `-Cinema`. This replaces the PHD, PDP, MOT, DRV and both dialogue files
+  together and adds the SET, GRP and sound manifest. Only referenced WAVs and matching lip tracks are packed.
 - Needs Visual Studio 2022 or its Build Tools (C++ workload). `build.ps1` finds MSVC and the game (Steam registry,
   or the `TR123_GAME` variable). The game is only read; a scratch copy is used.
 - Offline tests (`test/*_test.cpp`) link the mod source against a fake game image in memory. `test/harness.cpp`
@@ -241,8 +254,11 @@ powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome <that folder>
   `.tmp` renamed) run inside the game's input poll (`gate.cpp`), so they reach the title and the ring too and the game
   window can stay small behind other windows while the owner works: `hold <keys> <polls>` (`fwd back left right jump
   draw action walk look stepl stepr roll inv enter esc`, joined by `+`, or a hex mask), `release`, `wait <polls>`,
-  `tp x y z room yaw` (ItemNewRoom, the camera with her), `shot <png>` (the frame read back from GL after Rough Rock's
-  finish). A poll is a tick (30 a second) in a level, a frame in the menus. When all have run, `1\trr_cmd.done` says
+  `tp x y z room yaw` (ItemNewRoom, the camera with her), `gesture <name>` (Home standing gesture),
+  `alarm` (Home crowd alarm with the optional `--spar` build), `shot <png>` (the frame read back from GL after Rough Rock's
+  finish), `shotui <png>` (with the dialogue overlay) and `shotmap <n> <png>` (with the map drawn offscreen
+  without taking input). For `shotmap`, use 0 to centre on Lara, 1 and up to centre on a quest destination in
+  Tab order, or -1 for the minimap. A poll is a tick (30 a second) in a level, a frame in the menus. When all have run, `1\trr_cmd.done` says
   `done <n> level <l> lara <x> <y> <z> <room> <yaw>`. `[test] window=x,y,w,h` keeps the window there (on a level load
   the game grew it to 512 x 32768); a window handle in `1\trr_focus.txt` gets the front back from the game during its
   first 30 seconds (the game takes it at start, even when started with SW_SHOWNOACTIVATE). The game goes on at 30
@@ -573,25 +589,23 @@ Play-test checklist (nothing below has been seen in the game yet):
 15. Sound, people and bell (2026-12-13), still open: how it sounds to a person (levels were only measured); the
     texture classes of levels 2 to 15 have not been looked at since the fix; made-to-measure motions (NVIDIA Kimodo,
     text to motion) were researched, not tried: the weights want a licence accepted by the owner.
-16. **Wide HD textures, the builder's side** (2026-12-15). The DLL takes layers up to 2047 (`src/wide_tex.h`), but
-    `laras_home` still holds a layer in one byte: `VDT['n'][:, 3]` is `u1` and some twenty modules set it directly
-    (`grep -n "\['n'\]\[" laras_home/*.py`), `build_home.py` has `MAX_LAYERS = 255` and two asserts
-    `len(new_ids) + 4 <= MAX_LAYERS` (the engine appends up to 4 ids of its own after the list: sky, 0x2323, 0x238A,
-    8999, and the sky room addresses them), `lay_map = np.arange(256)`, `itemcheck.py` asserts `len(hd_ids) <= 250`,
-    `wallport.py`'s notes count a byte. To do: carry the layer wider until the `.TRG` is written (a field of its own
-    next to `n`, or `n[3]` kept as the low byte and a high part beside it), write it with the same encoding as
-    `wide::encode` (layer <= 255: n3 = layer, p3 = weight; else n3 = layer & 255, p3 = -1 - ((layer >> 8) << 12 |
-    min(4095, (weight + 4) // 8))) and decode it in every reader (`trg.py`, `layhist.py`, `laycount.py`, ...). The
-    budget: the `.TRG`'s ids + 4 + the TRMs' ids <= 2047. Check also the room records whose float params are layers
-    (`LAYER_PARAMS`): read by the DLL's TRM loader, not tried above 255. Then a picture can be added for every new
-    surface instead of sharing the 250 there are.
-17. **Asset tools** (owner's wish, 2026-12-15): "what is needed" in a line, the result made, applied and tried in the
-    game at once, and again. (a) Material maps for a picture (height, gloss) from an image model with the picture as
-    the reference; the engine side: Rough Rock takes a supplied height map in place of the relief it works out
-    (`relief.cpp`), and a gloss term. (b) Motions: `laras_home/motion.py` + `motions/generate.py` (NVIDIA Kimodo) to
-    the level in one command, then played through the test channel. (c) Voice and sound effects from local models:
-    Lara's lines in a new voice designed to suit the character (never cloned from the actor's recordings), NPCs in
-    voices of their own; models are downloaded only with the owner's OK (name and size first).
+16. **Wide HD textures in the builder** (2026-12-15, implemented). See `laras_home/trg.py` and
+    `laras_home/wide_test.py`. The final build with the original 250 IDs matched every file in the shore6 build.
+    A separate test added 270 distinct DDS pictures and moved the original layers above 255. In the game all 642
+    pictures loaded including models and the engine's four. Room floats of types 3, 14 and 17 moved to layers
+    288..449. Room 11 kept its tiled floor and room 183 drew the new stone surface on layer 520. Other room
+    parameter types still need a visual check on a level that uses them. The builder reserves space for all
+    installed model pictures, so the computed upper bound can exceed the active count.
+17. **Asset tools** (2026-12-15). `material.py` makes height and gloss maps for one picture or an entire TRG.
+    The DLL accepts optional BC7 maps from `1/trr_materials` and keeps automatic relief for uncovered masonry.
+    `preview_motion.py` retargets a Kimodo take into copies of GYM.PDP and GYM.DRV. The test channel accepts
+    `gesture <name>` while standing. Keep the local test launcher, media jobs and model weights outside this
+    repository. Voice, sound effects and timed music are local experiments. Use only original text-designed
+    voices. Get the owner's approval for new model names, sizes and licenses before downloading anything.
+
+    The optional Westborough finishes (`westborough_build.py --streets`) exercise layers 251 through 262
+    in the playable town. Street geometry uses HD-only kerbs and sills so collision, vehicle routes and saves
+    keep the same room layout. See `laras_home/README.md` for the picture slots and local pack layout.
 
 Not built (ideas from the research): melee token / slot ring (limit simultaneous melee), chase hesitation, off-view
 threat indicator, quick turn. Roadmap: a signature/AOB fallback so a game update does not switch the mod off,

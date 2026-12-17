@@ -22,9 +22,8 @@ Placement: the TR2 rooms lie north of the mountain's sea cliff (world z -20..12,
 any GYM room's HD in space (checked offline: the mountain room MS reaches z 16 at the most). The tunnel crosses
 MS's HD skirt (the cliff face down to the sea, z 17..19): cut_ms() removes the skirt inside the tube.
 
-Budgets (asserted by build_home): HD layers are a byte (255 less the engine's 4): the Great Wall's 40 new pictures
-are merged down to 9 (MERGE, DROP_LAYERS); GYM.TRG must stay under 63 MiB: the TR2 foliage (leaf cards, bushes)
-is thinned to FOLIAGE_BUDGET bytes, whole cards and bushes at a time, the kept ones a little larger.
+The original Great Wall port still shares 9 pictures (MERGE, DROP_LAYERS) and thins the TR2 foliage
+(leaf cards, bushes) to FOLIAGE_BUDGET bytes, whole cards and bushes at a time, the kept ones a little larger.
 """
 import os
 import math
@@ -33,7 +32,7 @@ import struct
 import numpy as np
 
 from trlev import GAME, read_level, read_tex
-from trg import read_trg
+from trg import LAYER_PARAMS, VDT, read_vertices, remap_params, read_trg
 import worksite
 
 S = 1024
@@ -55,8 +54,6 @@ FOLIAGE_TYPES = (7, 8)
 FOLIAGE_BUDGET = 2_900_000           # bytes of the thinned foliage (indices * 4 + vertices * 20): the most kept
 FOLIAGE_KEEP = 0.148                 # and at most this share (times ROUTE): the start looks as it did with the wall
 ROUTE = {35: 1.6, 78: 1.3, 36: 1.6, 37: 1.3, 38: 1.6, 70: 1.6}   # keep more where Lara walks
-LAYER_PARAMS = {3: (1,), 10: (1,), 11: (1,), 12: (1,), 14: (1,), 17: (1,), 19: (1,), 13: (1, 2, 3), 20: (1, 2)}
-VDT = np.dtype([('p', '<i2', 4), ('n', 'u1', 4), ('l', 'u1', 4), ('c', 'u1', 4)])
 
 # ---------------------------------------------------------------- the tunnel (world sectors, clicks)
 FLOOR, CEIL = -76, -88               # = mountain.FLOOR, mountain.CEIL: the passage
@@ -217,7 +214,7 @@ class Port:
         b = self.T['blob']
         ni, nv = struct.unpack_from('<II', b, 0)
         self.idx = np.frombuffer(b, '<u4', ni, 8)
-        self.V = np.frombuffer(b, VDT, nv, 8 + ni * 4)
+        self.V = read_vertices(b)
         self.secW = np.cumsum([0] + [r.nx * r.nz for r in self.W.rooms])
 
     # ------------------------------------------------------------ helpers
@@ -476,7 +473,7 @@ class Port:
             if nid not in self.tex_ids:
                 self.tex_ids.append(nid)
             self.tex_lay[k] = self.tex_ids.index(nid)
-        self.lmap = np.zeros(256, np.int32)
+        self.lmap = np.zeros(len(self.T['ids']) + 1, np.int32)
         added = []
         for l in sorted(used):
             i = self.tr2_id(l)
@@ -521,9 +518,7 @@ class Port:
                 V['n'][:, 2] = 254 - np.minimum(V['n'][:, 2], 254)
                 V['n'][:, 3] = self.lmap[V['n'][:, 3]]
                 head = list(rec[:5])
-                for k in LAYER_PARAMS.get(rec[0], ()):
-                    l = int(rec[k] + 0.5)
-                    head[k] = float(self.lmap[l]) if l else 0.0
+                remap_params(head, self.lmap)
                 cuts = np.cumsum([0] + [len(q) for q in parts])
                 I = [inv[cuts[k]:cuts[k + 1]].astype(np.uint32) for k in range(3)]
                 recs.append([head, V, I])

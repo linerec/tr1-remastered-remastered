@@ -19,7 +19,8 @@ PDP_ARRAYS = (('anims', 32), ('statechanges', 6), ('dispatches', 8), ('commands'
 
 # ---------------------------------------------------------------- PDP
 def read_pdp(path):
-    b = open(path, 'rb').read()
+    with open(path, 'rb') as stream:
+        b = stream.read()
     o = 0
     P = {}
     for name, size in PDP_ARRAYS:

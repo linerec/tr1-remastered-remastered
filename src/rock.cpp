@@ -32,6 +32,11 @@
 #include "sha256.h"
 #include "swap_pick.h"
 #include "wide_tex.h"
+#include "home_props.h"
+#include "home_daylight.h"
+#include "home_weather.h"
+#include "home_objectives.h"
+#include "dialogue_pose.h"
 
 #include <algorithm>
 #include <atomic>
@@ -223,6 +228,8 @@ struct Gl {
     void(RK_API* BindImageTexture)(GLuint, GLuint, GLint, GLboolean, GLint, GLenum, GLenum) = nullptr;
     void(RK_API* MemoryBarrier)(GLuint) = nullptr;
     // zero-GS grass pass (SSBO + glDrawArraysIndirect)
+    void(RK_API* VertexAttribPointer)(GLuint, GLint, GLenum, GLboolean, GLsizei, const void*) = nullptr;
+    void(RK_API* EnableVertexAttribArray)(GLuint) = nullptr;
     void(RK_API* GenBuffers)(GLsizei, GLuint*) = nullptr;
     void(RK_API* DeleteBuffers)(GLsizei, const GLuint*) = nullptr;
     void(RK_API* BufferData)(GLenum, ptrdiff_t, const void*, GLenum) = nullptr;
@@ -536,6 +543,9 @@ int look_of_texture(int id) {
 
 // ------------------------------------------------------------------------------------------------ GLSL
 // Integer hash (pcg3d, Jarzynski & Olano 2020): the same numbers on every GPU and driver.
+#include "home_night.inl"
+#include "home_rain.inl"
+
 const char* const kNoise = R"GLSL(
 uvec3 rk_pcg(uvec3 v) {
     v = v * 1664525u + 1013904223u;
@@ -1541,7 +1551,15 @@ void main() {
     // or a pillar against the clouds showed them through itself; the far edge takes it sharp, the picture of the sea
     // going on where the faces end. Under the sea's surface both are taken sharp: the blur brought the bright sky over
     // the horizon down onto the water, a pale sheen under the sun.)
+    if (uHomeTime.x > 0. && d0 >= 0.9999999) {
+        vec3 ray = rk_look((uIP * vec4(vUV*2.-1.,.5,1.)).xyz);
+        c0 = rk_enc(max(vec3(0.),rk_clouds(rk_dec(c0),ray) + rk_stars(ray)));
+        c0 = rk_weather(c0,d0);
+        fragColor = vec4(c0, rk_l(c0));
+        return;
+    }
     if (uHaze.x > 0.5 && d0 < 0.9999999) {
+        vec3 fog = rk_horizon(uHazeC.rgb);
         vec4 v = uIP * vec4(vUV * 2.0 - 1.0, d0 * 2.0 - 1.0, 1.0);
         v.xyz /= v.w;
         float d = length(v.xyz);
@@ -1559,17 +1577,23 @@ void main() {
             e = uHazeI.w > uHazeI.z ? 1.0 - smoothstep(uHazeI.z, uHazeI.w, d) : 1.0;
             ga = 1.0 - a;
             ge = a * (1.0 - e);
-            c0 = rk_enc(max((rk_dec(c0) - uHazeC.rgb * (1.0 - av)) * min(a * e / max(av, 1e-4), 1.0) +
-                            uHazeC.rgb * (ga + ge), vec3(0.0)));
+            c0 = rk_enc(max((rk_dec(c0) - fog * (1.0 - av)) * min(a * e / max(av, 1e-4), 1.0) +
+                            fog * (ga + ge), vec3(0.0)));
         }
         if (ga + ge > 0.002) {
             float wy = uHazeV[1].w + v.x * uHazeV[0].y + v.y * uHazeV[1].y + v.z * uHazeV[2].y;
             float sea = uHaze.w != 0.0 ? smoothstep(uHaze.w - 48.0, uHaze.w + 48.0, wy) : 0.0;
             vec3 air = textureLod(uSky, vUV, uHazeE.w * (1.0 - sea)).rgb;
             vec3 sky = ge > 0.002 ? textureLod(uSky, vUV, uHaze.z * (1.0 - sea)).rgb : air;
-            c0 = rk_enc(max(rk_dec(c0) + ga * (air - uHazeC.rgb) + ge * (sky - uHazeC.rgb), vec3(0.0)));
+            if (uHomeTime.x > 0.) {
+                vec3 ray = rk_look(v.xyz);
+                air = rk_clouds(air,ray);
+                sky = rk_clouds(sky,ray) + (1.-sea)*rk_stars(ray);
+            }
+            c0 = rk_enc(max(rk_dec(c0) + ga * (air - fog) + ge * (sky - fog), vec3(0.0)));
         }
     }
+    c0 = rk_weather(c0,d0);
     // A pixel can only have >= 5 of 8 neighbours closer than z0 - gap if at least 1 of its 4 cardinal neighbours has
     // strictly smaller raw depth. Checking raw cardinal depths first skips 99%+ of pixels with zero matrix math.
     float dW = textureLod(uDep, vUV - vec2(uRes.x, 0.0), 0.0).r;
@@ -1700,6 +1724,7 @@ const char* const kPostFinal = R"GLSL(
 uniform sampler2D uCol;
 uniform sampler2D uAoTex;
 uniform sampler2D uBloomTex;
+uniform vec4 uGlass;
 uniform vec4 uPost;    // x ambient occlusion, y bloom, z grading, w vignette
 uniform vec4 uPost2;   // x sharpen, y grain, z seconds, w width / height
 uniform vec4 uTintS;   // rgb the shadows' tint (the level's air, its brightness 1)
@@ -1709,7 +1734,36 @@ in vec2 vUV;
 out vec4 fragColor;
 void main() {
     vec3 c = textureLod(uCol, vUV, 0.0).rgb;
-    if (uPost2.x > 0.0) {   // CAS: sharpened by the cross around, the less the more contrast there is already
+    // Pull from the actor to a virtual rain pane. Hold each drop in
+    // glass space while the dolly moves, with a narrow refracted rim.
+    if (uGlass.x >= 0.0) {
+        float sec = uGlass.x, rack = smoothstep(1.4, 3.9, sec) * (1.0 - smoothstep(6.0, 9.5, sec));
+        vec2 pane = vUV + vec2(min(sec, 10.0)*0.012, 0.0);
+        vec3 soft = vec3(0.0);
+        for (int i=0; i<16; ++i) {
+            float a = 2.39996*float(i);
+            vec2 d = vec2(cos(a)/uPost2.w,sin(a))*sqrt(float(i)+.5)*.0038*rack;
+            soft += textureLod(uCol, clamp(vUV+d,0.001,0.999),0.0).rgb;
+        }
+        c = mix(c, soft/16.0, .95);
+        for (int i=0; i<9; ++i) {
+            float k=float(i), age=sec-1.25-k*.91;
+            vec2 centre=vec2(fract(.52+k*.38197),.68+.16*sin(2.67*k)-.022*max(0.0,age-1.25));
+            vec2 d=(pane-centre)*vec2(uPost2.w, .82);
+            float r=(.007+.003*cos(k))*smoothstep(0.,.22,age);
+            float edge=length(d)/max(.0001,r);
+            if (age>0.0 && edge<1.25) {
+                float f=1.0-smoothstep(.8,1.25,edge);
+                vec3 glass=textureLod(uCol,clamp(vUV-4.2*d,0.001,0.999),0.0).rgb;
+                c=mix(c,glass*.87+.08,f);
+                c+=.48*f*smoothstep(.18,.87,edge)*max(0.,dot(d/r,vec2(-.45,.91)));
+            }
+        }
+        // The near sash is intentionally out of focus at the start.
+        float sash=abs(fract(pane.x*1.82+.13)-.5);
+        c=mix(c*vec3(.88,.96,1.04)+vec3(.012,.019,.032),vec3(.065,.048,.041),
+              .93*(1.-smoothstep(.015,.029+.015*(1.-rack),sash)));
+    } else if (uPost2.x > 0.0) {   // CAS: sharpened by the cross around, the less the more contrast there is already
         vec3 a = textureLod(uCol, vUV - vec2(0.0, uRes.y), 0.0).rgb, b = textureLod(uCol, vUV - vec2(uRes.x, 0.0), 0.0).rgb;
         vec3 d = textureLod(uCol, vUV + vec2(uRes.x, 0.0), 0.0).rgb, e = textureLod(uCol, vUV + vec2(0.0, uRes.y), 0.0).rgb;
         vec3 mn = min(min(min(a, b), min(c, d)), e), mx = max(max(max(a, b), max(c, d)), e);
@@ -2057,7 +2111,11 @@ const char* const kTesMain = R"GLSL(
 #endif
     vNormal = n;
     vFaceN = n;
-    vRock = vec4(h * min(k, 1.0), 0.0, A, fp * (1.0 / 40.0));   // (w: how far the flesh swelled, -1..1)
+    // Both triangles of an axis-aligned sash have the same bounds. Use the
+    // centre before displacement so changing tessellation never flickers.
+    vec3 mid = .5 * (min(w0,min(w1,w2)) + max(w0,max(w1,w2)));
+    float pane = fract(dot(floor(mid/64.),vec3(.3721,.2653,.7187)));
+    vRock = vec4(h * min(k, 1.0), pane, A, fp * (1.0 / 40.0));
     vSnowW = sw;
     vUndisp = wp;
     vAvgN = dn;
@@ -2077,14 +2135,14 @@ const char* const kTesMain = R"GLSL(
 // sink as the view moves; the map's slope tilts the normal (the light catches the stones' rounded edges) and the stones
 // shade the grooves from the light above. Close up only (uRelief.z), High and up (Medium: the light only, no parallax).
 // The per-layer table (layers 0..2047, wide_tex.h): 16 bits a layer, eight to an entry: the texture class (3 bits),
-// grass may grow (1), its relief map's slice + 1 (8; 0 none). (Until 2026-12-15 three vec4[64] tables of 256 layers.)
+// grass may grow (1), its relief map's slice + 1 (11; 0 none). (Until 2026-12-15 three vec4[64] tables of 256 layers.)
 const char* const kLayerTab =
     "uniform uvec4 uLayerTab[256];\n"
     "uint rk_lt(int l) { l = clamp(l, 0, 2047); uint w = uLayerTab[l >> 3][(l >> 1) & 3];"
     " return (l & 1) == 0 ? (w & 0xFFFFu) : (w >> 16u); }\n"
     "float rk_lcls(int l) { return float(rk_lt(l) & 7u); }\n"
     "float rk_lgrass(int l) { return float((rk_lt(l) >> 3u) & 1u); }\n"
-    "float rk_lrelief(int l) { return float((rk_lt(l) >> 4u) & 255u); }\n";
+    "float rk_lrelief(int l) { return float((rk_lt(l) >> 4u) & 2047u); }\n";
 constexpr int kLayers = wide::MAX_LAYER + 1;
 
 const char* const kRelief = R"GLSL(
@@ -2094,6 +2152,7 @@ bool rk_pom = false;              // the lookups of this face's own texture are 
 vec2 rk_pom_ofs = vec2(0.0);
 vec2 rk_pom_dx = vec2(0.0), rk_pom_dy = vec2(0.0);   // the texture coordinates' slope across the screen
 vec3 rk_pom_g = vec3(0.0);        // the relief's slope where the ray met it (world): it tilts the normal
+float rk_pom_gloss = 0.0;
 float rk_pom_light = 1.0;         // the stones' shadow in the grooves and the grooves' dark
 float rk_rh(vec2 uv, float sl) { return textureGrad(sRelief, vec3(uv, sl), rk_pom_dx, rk_pom_dy).r; }
 // pos: the pixel from the camera, fn: the face's normal, k: 0 .. 1 how much (none under the snow layer)
@@ -2105,13 +2164,19 @@ void rk_relief(vec3 pos, vec3 fn, float k) {
     int l = clamp(int(vLayer + 0.5), 0, 2047);
     float rs = rk_lrelief(l);
     float dist = length(pos);
+    // The broader highlight on polished glass outlives the individual grooves.
+    float gloss = k * uRelief.y * (1.0 - smoothstep(uRelief.z, 2.0 * uRelief.z, dist));
     k *= uRelief.y * (1.0 - smoothstep(uRelief.z * 0.6, uRelief.z, dist));
     // none where a texel of the map is under a pixel or so: nothing would show
     vec2 tx = vec2(textureSize(sRelief, 0).xy);
     vec2 ax = rk_pom_dx * tx, ay = rk_pom_dy * tx;
     k *= 1.0 - smoothstep(0.7, 2.0, 0.5 * log2(max(max(dot(ax, ax), dot(ay, ay)), 1e-8)));
-    if (rs < 0.5 || k <= 0.001) return;
+    if (rs < 0.5 || gloss <= 0.001) return;
     float sl = rs - 1.0;
+    if (k <= 0.001) {
+        rk_pom_gloss = gloss * textureGrad(sRelief, vec3(vTexCoord.xy, sl), rk_pom_dx, rk_pom_dy).g;
+        return;
+    }
     vec3 V = -pos / max(dist, 1e-3);
     vec3 N = dot(fn, V) < 0.0 ? -fn : fn;
     vec3 c2 = cross(dp2, N), c1 = cross(N, dp1);
@@ -2145,6 +2210,7 @@ void rk_relief(vec3 pos, vec3 fn, float k) {
     t = 1.0 - rk_rh(uv0, sl);   // (Medium: no parallax)
 #endif
     vec2 uvh = uv0 + rk_pom_ofs;
+    rk_pom_gloss = gloss * textureGrad(sRelief, vec3(uvh, sl), rk_pom_dx, rk_pom_dy).g;
     float e = 1.0 / tx.x;
     float hx = rk_rh(uvh + vec2(e, 0.0), sl) - rk_rh(uvh - vec2(e, 0.0), sl);
     float hy = rk_rh(uvh + vec2(0.0, e), sl) - rk_rh(uvh - vec2(0.0, e), sl);
@@ -2875,6 +2941,8 @@ struct Uni { GLint lp, lq; GLenum type; };
 constexpr unsigned long long kNever = ~0ull;
 // One of our programs: its uniforms mapped from the game program's, and what was last put into them.
 struct Prog {
+    home_night::Uniforms home;
+    GLint speech=-1;
     GLuint q = 0;              // 0: none
     bool sync = true;          // copy the game program's uniform values into q before its next use
     unsigned params_gen = 0;   // which g_params_gen q has
@@ -3119,6 +3187,8 @@ bool gl_ready() {
         opt(g.DispatchCompute, "glDispatchCompute");
         opt(g.BindImageTexture, "glBindImageTexture");
         opt(g.MemoryBarrier, "glMemoryBarrier");
+        opt(g.VertexAttribPointer, "glVertexAttribPointer");
+        opt(g.EnableVertexAttribArray, "glEnableVertexAttribArray");
         opt(g.GenBuffers, "glGenBuffers");
         opt(g.DeleteBuffers, "glDeleteBuffers");
         opt(g.BufferData, "glBufferData");
@@ -3784,7 +3854,7 @@ GLuint compile(GLenum type, const std::string& src0, const char* what, GLuint ga
 // The game's fog colour says how the pixel is blended: premultiplied, opaque, added (black) or multiplied (white).
 // False when the shader has no fog line (it does not draw the world: the HUD, the shadow maps...).
 // rel nullptr: a room copy's pixel shader, whose fog the tessellation evaluation worked out (vColdFog).
-bool inject_fog(std::string& f, const char* rel) {
+bool inject_fog(std::string& f, const char* rel, bool room = false) {
     static const char* const kHead = "d.xyz = mix(";
     static const char* const kTail = ", d.xyz, vFog);";
     size_t ao = f.find("out vec4 fragColor;");
@@ -3801,7 +3871,16 @@ bool inject_fog(std::string& f, const char* rel) {
         else if (arg == "vec3(1.0, 1.0, 1.0) * d.w") mode = 3;
         else continue;
         const size_t e = b + strlen(kTail);
-        const std::string line = f.substr(a, e - a);
+        std::string line = f.substr(a, e - a);
+        std::string home;
+        if (mode == 0 || mode == 1) {
+            line.replace(line.find("uFogColor.xyz"), strlen("uFogColor.xyz"), "rk_horizon(uFogColor.xyz)");
+            if (room) home = "d.xyz = rk_lantern(d.xyz); ";
+            else if (rel) home = "d.xyz = rk_lenses(d.xyz * rk_local_light(rk_fwp,vec3(0.),true),rk_fwp); ";
+            else if (f.find("in vec3 vWorldPos;") != std::string::npos)
+                home = "d.xyz = rk_lenses(d.xyz * rk_local_light(vWorldPos,vec3(0.,-1.,0.),false),vWorldPos); ";
+            if (!home.empty()) home = "if ((uHomeTime.x > 0. || uShowers.x > 0.) && uFogN.w < 1.5) { " + home + "} ";
+        }
         // braces: the game's line may be the whole body of an if / else
         const std::string f_of = std::string("rk_air(") + (rel ? rel : "vPos") + ")";
         // The flashlight and the fill round Lara light what the draw covers, not light added on top (uFogN.w 2) or
@@ -3811,14 +3890,15 @@ bool inject_fog(std::string& f, const char* rel) {
                                        ? " if (uFogN.w < 1.5) { vec3 rk_fl = rk_flash_obj(rk_fwp); d.xyz = d.xyz * (1.0 + rk_fl * 1.55) + rk_fl * (0.045 * d.w); }"
                                        : "";
         // (uFogN.w 4: added light the game's line fades to nothing instead of toward its fog colour, fog_blend)
-        const std::string put = "{ if (uFogN.w > 3.5) d.xyz *= vFog; else { " + line + " }" + fl_hit +
+        const std::string put = "{ " + home + "if (uFogN.w > 3.5) d.xyz *= vFog; else { " + line + " }" + fl_hit +
                                 " d = rk_fog_apply(d, " + f_of + ", " + std::to_string(mode) + "); }";
         f.replace(a, e - a, put);
         a += put.size() - 1;
         ++lines;
     }
     if (!lines) return false;
-    f.insert(ao, std::string(kFroxUse) + kFogApply);   // (the air from the froxel volume, per pixel)
+    f.insert(ao, std::string(kFroxUse) + kFogApply + home_night::common + home_night::surface +
+                 (room ? home_night::windows : ""));   // (the air from the froxel volume, per pixel)
     return true;
 }
 
@@ -3843,6 +3923,8 @@ bool inject_surface(std::string& f) {
     f.replace(c, strlen(kColor),
               "vec3 rk_cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);\n"
               "    vec3 rk_wadd = rk_water_add(pos + rk_cam, pos, n, clamp(dot(ref, vec3(0.333)) * 4.0, 0.15, 1.2));\n"
+              "    ref = rk_horizon(ref);\n"
+              "    rk_wadd *= mix(1.0, .34, uHomeTime.x);\n"
               "    vec4 color = vec4(ref * Fd * 2.0 + rk_wadd, 0.0);\n"
               // seen from above with this frame's scene copy: the whole water, opaque (alpha 1 with the copy's blend:
               // one, one minus source alpha)
@@ -3852,7 +3934,7 @@ bool inject_surface(std::string& f) {
              "        vec2 rk_s = rk_surface_slope(vPos.xz + vec2(uViewMatrix[0].w, uViewMatrix[2].w));\n"
              "        n = normalize(n + vec3(rk_s.x, 0.0, rk_s.y));\n"
              "    }");
-    f.insert(f.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
+    f.insert(f.find("out vec4 fragColor;"), std::string(kNoise) + kWater + home_night::common);
     return true;
 }
 
@@ -4443,6 +4525,21 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
                        "        light *= rk_snow_light(vUndisp, normal, normalize(vFaceN), vPos, rk_tint, rk_add);\n"
                        "    else light *= rk_light(normal, normalize(vFaceN), vPos, rk_ao);\n"
                        "    light *= rk_pom_light;\n"
+                       "    if (rk_pom_gloss > 0.001) {\n"
+                       "        vec3 lv = uLightPos[0].xyz - pos * uLightPos[0].w;\n"
+                       "        vec3 L = dot(lv, lv) > 1.0 ? normalize(lv) : vec3(0.0, -1.0, 0.0);\n"
+                       "        vec3 V = -pos / max(length(pos), 0.001);\n"
+                       "        vec3 h = L + V;\n"
+                       "        float nh = clamp(dot(normal, h) / max(length(h), 0.001), 0.0, 1.0);\n"
+                       "        float spec = max(dot(normal, L), 0.0) * pow(nh, mix(10.0, 90.0, rk_pom_gloss));\n"
+                       // Dielectric surfaces pick up more ambient light at grazing angles, even over dark paint.
+                       "        float edge = pow(1.0 - clamp(abs(dot(normal, V)), 0.0, 1.0), 5.0);\n"
+                       "        float sky = smoothstep(-0.18, 0.72, -reflect(-V, normal).y);\n"
+                       "        float polish = rk_pom_gloss * rk_pom_gloss;\n"
+                       "        vec3 hemi = mix(vec3(0.22, 0.19, 0.17), vec3(0.53, 0.67, 0.82), sky);\n"
+                       "        d.xyz = mix(d.xyz, hemi, polish * (0.04 + 0.32 * edge));\n"
+                       "        d.xyz += vec3(0.38 * spec * rk_pom_gloss);\n"
+                       "    }\n"
                        // wet by the water: darker, a sheen; the light off the water on the walls above it
                        "    {\n"
                        // flesh that swells flushes a little redder and brighter, and glistens
@@ -4460,6 +4557,10 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
                        "            rk_add += light * (pow(rk_nh, 45.0) * 1.6 * rk_w.x);\n"
                        "        }\n"
                        "        if (rk_w.y > 0.0) rk_add += (light + 0.15) * (rk_water_play(rk_wp) * 0.9 * rk_w.y);\n"
+                       "    }\n"
+                       "    if (uHomeTime.x > 0. || uShowers.x > 0.) {\n"
+                       "        vec3 rk_lux = rk_local_light(rk_wp, normal, false);\n"
+                       "        light *= rk_lux; rk_add *= rk_lux;\n"
                        "    }\n"
                        "    rk_add += rk_flash_surf(rk_wp, normal, normalize(vFaceN), light + rk_add);\n"
                        "    light += rk_add;\n"
@@ -4518,7 +4619,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
     }
     // under water: caustics (the water's functions come with the rock's, or on their own)
     if (inject_uw(f2) && !fs_rock) f2.insert(f2.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
-    inject_fog(f2, nullptr);
+    inject_fog(f2, nullptr, fs_rock);
 
     const std::string te_room = make_te(false);
     const std::vector<AttribSlot> att = prog_attribs(p);
@@ -4699,6 +4800,8 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
 // Starts a cold-fog copy of game program `p` (any program that draws the world: Lara, creatures, items, effects, the
 // rooms' other programs): its own two stages, the fog put into the pixel shader. The vertex shader's main runs as it
 // is, then the point is taken back through the pre-inverted projection to where it lies from the eye (world axes).
+#include "npc_speech_gl.inl"
+
 bool build_fog_copy(GLuint p, Swap& s, bool cache_only = false) {
     GLuint sh[8] = {};
     GLsizei n = 0;
@@ -4721,6 +4824,7 @@ bool build_fog_copy(GLuint p, Swap& s, bool cache_only = false) {
     far_fog_vs(v2);   // (its fog: kFarFog's)
     bool is_surf = false;
     if (inject_fog(f2, "rk_fp")) {
+        add_speech(v2,f2);
         f2.insert(f2.find("out vec4 fragColor;"), "in vec3 rk_fp;\nin vec3 rk_fwp;\n");
         if (inject_uw(f2)) f2.insert(f2.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
         v2.replace(v2.find("void main("), strlen("void main("), "void rk_game_main(");
@@ -4805,6 +4909,7 @@ bool build_fog_copy(GLuint p, Swap& s, bool cache_only = false) {
 
 // Our own uniforms of the air and the water in program q (and the game's that the froxel pass reads from it).
 void fog_locations(GLuint q, Prog& r) {
+    r.home.locate(q);
     static const char* const kFogUni[32] = {"uFogA", "uFogB", "uFogC", "uFogO", "uFogN", "uFogVol", "uFogNoise",
                                             "uShot" /* (gunfire; was uFogD) */, "uFogE", "uFogS", "uFogF",
                                             "uWater", "uWaterO", "uWaterMap",
@@ -4818,6 +4923,9 @@ void fog_locations(GLuint q, Prog& r) {
     r.ice = g.GetUniformLocation(q, "uIce");
     r.water_ip = g.GetUniformLocation(q, "uWaterIP");
     r.scene3 = g.GetUniformLocation(q, "uScene3");
+    r.speech = g.GetUniformLocation(q, "uSpeech[0]");
+    const GLint gripUnit=7, grip=g.GetUniformLocation(q,"uGrip");
+    if(grip>=0)g.ProgramUniform1iv(q,grip,1,&gripUnit);
     r.grass_slot = g.GetUniformLocation(q, "uGrassSlot");
     r.flash_p = g.GetUniformLocation(q, "uFlashP");
     r.flash_d = g.GetUniformLocation(q, "uFlashD");
@@ -5024,6 +5132,7 @@ struct FogRoom {
 constexpr uint8_t kAirIn = 160, kAirOut = 255;
 
 struct Level {
+    home_night::Map home;
     int number = -1000;
     bool ok = false;
     uint8_t layer_cls[kLayers];                      // texture class per layer
@@ -5345,7 +5454,7 @@ struct OwnGrass { int room, lo[3], hi[3]; };
 
 // The HD texture ids the remastered room meshes use, in the order of their layers (<LEVEL>.TRG: its own list, not the
 // .TEX's). Read past the big blocks without loading them, unless the level has tufts of its own (Lara's Home): `own`.
-bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vector<OwnGrass>& own) {
+bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vector<OwnGrass>& own, home_night::Map* home) {
     ids.clear();
     own.clear();
     struct Part { int room; int32_t first, count; };
@@ -5392,7 +5501,21 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
     int tufts = 0;   // their layer
     for (size_t i = 0; ok && i < ids.size(); ++i)
         if (ids[i] == kTexTufts) tufts = static_cast<int>(i) + 1;
-    if (tufts) {
+    if (home) {
+        for (size_t i = 0; ok && i < ids.size(); ++i) {
+            const int id = ids[i];
+            if (id == home_night::bulb_id) home->bulbs = static_cast<int>(i) + 1;
+            if (id < 6102 || id > 6111) continue;
+            const auto j = std::find(ids.begin(), ids.end(), id + 210);
+            uint32_t mip[256];
+            if (j == ids.end() || !texture_mip16(id + 210, mip)) continue;
+            const int slot = id - 6102;
+            float* pair = &home->pairs[slot/2][(slot%2)*2];
+            pair[0] = static_cast<float>(i + 1);
+            pair[1] = static_cast<float>(j - ids.begin() + 1);
+        }
+    }
+    if (tufts || (home && home->bulbs)) {
         struct V { int16_t p[4]; uint8_t n[3], layer, rest[8]; };
         static_assert(sizeof(V) == 20, "a vertex of the .TRG");
         uint32_t size[2] = {};   // indices, vertices (the game takes up to 2 GiB of each: trg_size.h)
@@ -5414,8 +5537,11 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
             if (!more || a.first < 0 || static_cast<size_t>(a.first) + a.count > idx.size()) continue;
             for (int32_t k = 0; k < a.count; ++k) {
                 const uint32_t v = idx[static_cast<size_t>(a.first) + k];
-                if (v >= vtx.size() || wide::decode(vtx[v].layer, vtx[v].p[3], nullptr) != tufts) continue;
+                if (v >= vtx.size()) continue;
+                const int layer = wide::decode(vtx[v].layer, vtx[v].p[3], nullptr);
                 const int16_t* q = vtx[v].p;
+                if (home && layer && layer == home->bulbs) home->add(a.room, q);
+                if (!tufts || layer != tufts) continue;
                 if (own.empty() || own.back().room != a.room) own.push_back({a.room, {q[0], q[1], q[2]}, {q[0], q[1], q[2]}});
                 for (int c = 0; c < 3; ++c) {
                     own.back().lo[c] = min(own.back().lo[c], static_cast<int>(q[c]));
@@ -5447,6 +5573,7 @@ bool load_level(int number, Level& L) {
     L.has_snow = L.has_sand = false;
     L.snow_layer = L.sand_layer = -1;
     L.tex_ids.clear();
+    L.home = {};
     if (number < 0 || number >= static_cast<int>(sizeof kLevelFile / sizeof kLevelFile[0])) return false;
     wchar_t name[32];
     MultiByteToWideChar(CP_UTF8, 0, kLevelFile[number], -1, name, 32);
@@ -5478,7 +5605,8 @@ bool load_level(int number, Level& L) {
     std::vector<uint16_t> hd;
     std::vector<OwnGrass> own;
     size_t nown = 0;
-    const bool own_list = cfg_int(L"rock", L"debug_layers", 0) == 0 && trg_textures(base + L".TRG", hd, own);
+    const bool own_list = cfg_int(L"rock", L"debug_layers", 0) == 0 && trg_textures(base + L".TRG", hd, own, number == 0 ? &L.home : nullptr);
+    if (!own_list) L.home = {};
     if (own_list) {
         L.tex_ids.assign(1, 0xFFFF);   // layer 0: none
         L.tex_ids.insert(L.tex_ids.end(), hd.begin(), hd.end());
@@ -5513,6 +5641,7 @@ bool load_level(int number, Level& L) {
     int minx = INT_MAX, miny = INT_MAX, minz = INT_MAX, maxx = INT_MIN, maxy = INT_MIN, maxz = INT_MIN;
     for (int ri = 0; ri < nrooms && !r.bad; ++ri) {
         const int rx = r.get<int32_t>(), rz = r.get<int32_t>();
+        for (auto& l : L.home.lights) if (l.room == ri) { l.x += rx; l.z += rz; }
         for (const OwnGrass& o : own) {
             if (o.room != ri || nown == 8) continue;
             const float lo[4] = {rx + o.lo[0] - 64.0f, o.lo[1] - 64.0f, rz + o.lo[2] - 64.0f, 1.0f};
@@ -5812,15 +5941,15 @@ void upload_lattice(const Level& L) {
 // ------------------------------------------------------------------------------------------------ relief
 // The parallax of masonry and carvings (the pixel shader's rk_relief): a height map of each of the level's masonry and
 // carving textures (relief.cpp), made from its .DDS on worker threads when the level loads (about 5 ms a texture),
-// then one R8 texture array with its mips (unit kReliefUnit). Textures with no joints to speak of (plain plaster,
-// gold, paint) get none and stay flat.
+// then one R8 or RG8 texture array with its mips (unit kReliefUnit). A supplied height and gloss map overrides
+// estimation on any layer. In its absence flat surfaces remain flat.
 constexpr GLenum GL_TEXTURE_2D_ARRAY_ = 0x8C1A;
 struct ReliefSet {
     int level = -1;
-    int tried = 0, slices = 0;
+    int tried = 0, slices = 0, supplied = 0;
     double ms = 0.0;
     std::vector<std::vector<uint8_t>> mips;   // kReliefSize^2 x slices, then a quarter of that ... down to 1 x 1
-    float slice_of[kLayers] = {};             // per layer: its slice + 1 (0: none; 255 slices at most)
+    float slice_of[kLayers] = {};             // per layer: its slice + 1 (0: none)
 };
 std::mutex g_relief_mx;
 std::shared_ptr<ReliefSet> g_relief_done;   // made, waiting for the render thread to upload it
@@ -5838,9 +5967,10 @@ void relief_start(const Level& L) {
     memset(g_layer_relief, 0, sizeof g_layer_relief);
     g_relief_want = L.number;
     if (!L.ok || L.tex_ids.empty()) return;
-    std::vector<std::pair<int, int>> todo;   // layer, texture id
-    for (size_t i = 0; i < L.tex_ids.size(); ++i)
-        if (L.layer_cls[i] == 4 || L.layer_cls[i] == 5) todo.emplace_back(static_cast<int>(i), L.tex_ids[i]);
+    struct Job { int layer, id; bool infer; };
+    std::vector<Job> todo;
+    for (size_t i = 1; i < L.tex_ids.size() && i < kLayers; ++i)
+        todo.push_back({static_cast<int>(i), L.tex_ids[i], L.layer_cls[i] == 4 || L.layer_cls[i] == 5});
     if (todo.empty()) return;
     const int level = L.number;
     const std::wstring dir = module_dir();
@@ -5850,14 +5980,20 @@ void relief_start(const Level& L) {
         QueryPerformanceCounter(&t0);
         constexpr size_t S2 = static_cast<size_t>(kReliefSize) * kReliefSize;
         std::vector<std::vector<uint8_t>> maps(todo.size());
+        std::atomic<int> supplied{0};
         std::atomic<size_t> next{0};
         auto work = [&] {
             for (size_t j; (j = next++) < todo.size();) {
                 if (g_relief_want != level) return;
+                if (relief_material(dir.c_str(), todo[j].id, &maps[j])) {
+                    ++supplied;
+                    continue;
+                }
+                if (!todo[j].infer) continue;
                 float grooves = 0.0f;
                 std::vector<uint8_t> hm;
                 // (under 2.5 % grooves: a plain texture; over 40 %: dark all over, the joints not found)
-                if (relief_load(dir.c_str(), todo[j].second, &hm, &grooves) && grooves >= 0.025f && grooves <= 0.4f)
+                if (relief_load(dir.c_str(), todo[j].id, &hm, &grooves) && grooves >= 0.025f && grooves <= 0.4f)
                     maps[j].swap(hm);
             }
         };
@@ -5872,22 +6008,37 @@ void relief_start(const Level& L) {
         set->level = level;
         set->tried = static_cast<int>(todo.size());
         for (size_t j = 0; j < todo.size(); ++j)
-            if (!maps[j].empty() && set->slices < 255) set->slice_of[todo[j].first] = static_cast<float>(++set->slices);
+            if (!maps[j].empty()) set->slice_of[todo[j].layer] = static_cast<float>(++set->slices);
         if (set->slices) {
             std::vector<uint8_t> top;
-            top.reserve(S2 * set->slices);
-            for (const auto& m : maps) top.insert(top.end(), m.begin(), m.end());
+            set->supplied = supplied.load();
+            const size_t channels = set->supplied ? 2 : 1;
+            top.reserve(S2 * set->slices * channels);
+            for (auto& m : maps) {
+                if (channels == 2 && m.size() == S2) {   // inferred maps have no gloss
+                    const size_t base = top.size();
+                    top.resize(base + S2 * 2);
+                    for (size_t i = 0; i < S2; ++i) top[base + i * 2] = m[i];
+                } else {
+                    top.insert(top.end(), m.begin(), m.end());
+                }
+                std::vector<uint8_t>().swap(m);
+            }
             set->mips.push_back(std::move(top));
             for (int w = kReliefSize / 2; w >= 1; w /= 2) {   // each texel the average of 2 x 2 of the one above
                 const std::vector<uint8_t>& up = set->mips.back();
                 const size_t uw = static_cast<size_t>(w) * 2;
-                std::vector<uint8_t> m(static_cast<size_t>(w) * w * set->slices);
+                std::vector<uint8_t> m(static_cast<size_t>(w) * w * set->slices * channels);
                 for (int sl = 0; sl < set->slices; ++sl)
                     for (int y = 0; y < w; ++y)
                         for (int x = 0; x < w; ++x) {
-                            const uint8_t* u = &up[uw * uw * sl + uw * (2 * y) + 2 * x];
-                            m[static_cast<size_t>(w) * w * sl + static_cast<size_t>(w) * y + x] =
-                                static_cast<uint8_t>((u[0] + u[1] + u[uw] + u[uw + 1] + 2) / 4);
+                            const size_t dst = (static_cast<size_t>(w) * (w * sl + y) + x) * channels;
+                            const size_t src = (uw * (uw * sl + 2 * y) + 2 * x) * channels;
+                            for (size_t c = 0; c < channels; ++c) {
+                                const uint8_t* u = &up[src + c];
+                                const size_t row = uw * channels;
+                                m[dst + c] = static_cast<uint8_t>((u[0] + u[channels] + u[row] + u[row + channels] + 2) / 4);
+                            }
                         }
                 set->mips.push_back(std::move(m));
             }
@@ -5908,8 +6059,8 @@ void relief_poll() {
         s.swap(g_relief_done);
     }
     if (s->level != g_level.number) return;
-    log("rock: level %d: relief maps for %d of %d masonry / carving textures (%.0f ms)", s->level, s->slices, s->tried,
-        s->ms);
+    log("rock: level %d: relief maps for %d of %d layers (%d supplied, %.0f ms)", s->level, s->slices, s->tried,
+        s->supplied, s->ms);
     if (!s->slices) return;
     GLint units = 0, combined = 0;
     g.GetIntegerv(0x8872 /*GL_MAX_TEXTURE_IMAGE_UNITS*/, &units);
@@ -5921,8 +6072,8 @@ void relief_poll() {
     with_texture(kReliefUnit, GL_TEXTURE_2D_ARRAY_, g_relief_tex, [&] {
         for (size_t m = 0; m < s->mips.size(); ++m) {
             const GLsizei w = kReliefSize >> m;
-            g.TexImage3D(GL_TEXTURE_2D_ARRAY_, static_cast<GLint>(m), static_cast<GLint>(GL_R8), w, w, s->slices, 0, GL_RED,
-                         GL_UNSIGNED_BYTE, s->mips[m].data());
+            g.TexImage3D(GL_TEXTURE_2D_ARRAY_, static_cast<GLint>(m), static_cast<GLint>(s->supplied ? GL_RG8 : GL_R8),
+                         w, w, s->slices, 0, s->supplied ? GL_RG : GL_RED, GL_UNSIGNED_BYTE, s->mips[m].data());
         }
     });
     with_texture(kReliefUnit, GL_TEXTURE_2D_ARRAY_, g_relief_tex, [&] {   // the textures tile
@@ -6841,8 +6992,18 @@ void set_params(Prog& s) {
         for (int i = 0; i < kLayers; ++i) {
             const int rs = static_cast<int>(g_layer_relief[i] + 0.5f);
             const uint32_t v = (g_level.layer_cls[i] & 7u) | (g_level.layer_grass[i] ? 8u : 0u) |
-                               static_cast<uint32_t>(rs < 0 ? 0 : rs > 255 ? 255 : rs) << 4;
+                               static_cast<uint32_t>(rs < 0 ? 0 : rs > wide::MAX_LAYER ? wide::MAX_LAYER : rs) << 4;
             tab[i >> 1] |= v << ((i & 1) * 16);
+        }
+        // Bit 15 is spare above the 11-bit relief slice. Only these layers
+        // need to inspect the night pairs in the fragment shader.
+        auto mark = [&](int l) {
+            if (l > 0 && l < kLayers) tab[l >> 1] |= 32768u << ((l & 1) * 16);
+        };
+        mark(g_level.home.bulbs);
+        for (const auto& row : g_level.home.pairs) {
+            mark(static_cast<int>(row[0]));
+            mark(static_cast<int>(row[2]));
         }
         g.ProgramUniform4uiv(s.q, s.rock[4], kLayers / 8, tab);
     }
@@ -7640,11 +7801,31 @@ void wave_frame() {
 float g_flash_p[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 float g_flash_d[4] = {0.0f, 0.0f, 1.0f, 4600.0f};
 
+bool far_eye(float* eye);
 void fog_tick() {
     const bool ring = game_polling(400) && game_poll_caller() == tr1::RVA_RING_POLL_RET;
     const Atmos* at = g_level.ok ? atmos_of(g_level.number) : nullptr;
     const bool on = rock_mod.on && at && !g_level.fog.empty() && !ring;
+    auto& sun = home_night::light;
+    const auto iface=on && g_level.number==0 && g_base ?
+        *reinterpret_cast<uint8_t* const*>(g_base+tr1::RVA_IFACE_PTR) : nullptr;
+    const bool home=iface && (iface[0x854]&1);
+    const int ticks=daylight::clock_ticks().load(std::memory_order_relaxed);
+    const int hour=weather::exposure().load();
+    sun=home ? daylight::sample(hour>=0 ? hour : ticks) : daylight::Light{};
+    auto& streetLight=home_night::frame;
+    streetLight.rain=home ? weather::current(ticks,weather::override_mode().load()) : weather::Rain{};
+    streetLight.seconds=float(fmod(fog_seconds(),4096.0));
+    float eye[3];
+    const float* camera=home && far_eye(eye) ? eye : nullptr;
+    streetLight.traffic(camera);
+    streetLight.select(g_level.home, camera);
     if (on) memcpy(g_fog_rgb, at->rgb, sizeof g_fog_rgb);
+    if (sun.night > 0.f) {
+        g_fog_rgb[0] *= 1.f - .942f*sun.night + .18f*sun.amber;
+        g_fog_rgb[1] *= 1.f - .903f*sun.night;
+        g_fog_rgb[2] *= 1.f - .818f*sun.night;
+    }
     g_fog_on = on;
     if (on) air_tick();
     FlashlightState fl{};
@@ -7714,7 +7895,6 @@ FarVals far_vals(int level) {
 float g_far_in = 0.0f;
 float g_far_real[4] = {15000.0f, 0.0f, 0.0f, 2.0f};   // uRkFar as it is outdoors
 unsigned long long g_haze_frame = ~0ull;             // the last frame the finish could do this
-bool far_eye(float* eye);
 void far_indoors(unsigned long long frame) {
     static float was[3] = {}, want = 0.0f;
     static double at_t = 0.0;
@@ -7781,10 +7961,15 @@ const GLfloat* far_proj(const GLfloat* v, GLboolean tr, GLfloat* out) {
     if (a >= -1.0f || b >= 0.0f) return v;
     const float zn = b / (a - 1.0f), zf = b / (a + 1.0f);
     if (zf < 65000.0f || zf > 66100.0f || zn <= 0.0f) return v;
-    far_uniform();
-    const float f = g_far_reach * 1.02f > 65536.0f ? g_far_reach * 1.02f : 65536.0f;
-    if (f <= zf + 1.0f) return v;
+    // Narrow only the world camera. Leave the HUD, shadow maps and clip distances alone.
+    const float zoom=acting::lens().load();
+    if (rock_mod.on) far_uniform();
+    const float f = rock_mod.on && g_far_reach * 1.02f > 65536.0f ? g_far_reach * 1.02f : 65536.0f;
+    if (f <= zf + 1.0f && zoom == 1.f) return v;
     memcpy(out, v, 16 * sizeof(GLfloat));
+    out[at(0,0)] *= zoom;
+    out[at(1,1)] *= zoom;
+    if (f <= zf + 1.0f) return out;
     out[at(2, 2)] = -(f + zn) / (f - zn);
     out[at(2, 3)] = -2.0f * f * zn / (f - zn);
     return out;
@@ -7830,6 +8015,7 @@ void set_fog(Prog& s) {
     const unsigned long long frame = frame_id();
     if (s.fog_frame == frame) return;   // (once a frame: the values are the frame's)
     s.fog_frame = frame;
+    home_night::frame.apply(s.q, s.home, g_level.home, g_far_in);
     const FogAir& w = g_air;
     const Atmos* at = atmos_of(g_level.number);
     const Atmos none = {{0.5f, 0.5f, 0.5f}, 0, 0, 0, 1, SP_NONE, 0, 0, {1, 1, 1}, false, 0};
@@ -7848,7 +8034,7 @@ void set_fog(Prog& s) {
                         g_level.ok && !g_level.fog.empty() ? 1.0f : 0.0f};
     const float n[4] = {static_cast<float>(g_level.nx), static_cast<float>(g_level.fny), static_cast<float>(g_level.nz),
                         0.0f};
-    const float sh[4] = {at->shaft_rgb[0], at->shaft_rgb[1], at->shaft_rgb[2], g_fog.shafts * at->shafts};
+    const float sh[4] = {at->shaft_rgb[0], at->shaft_rgb[1], at->shaft_rgb[2], g_fog.shafts * at->shafts * (1.f - .94f*home_night::light.night)};
     const float sf[4] = {0.7e-4f, 7000.0f, at->in_haze, at->in_shafts};
     const float wa[4] = {g_fog.caustics, g_fog.ripples, g_fog.wet, sec};
     const float fl[4] = {g_fog.flesh * at->flesh, sec, 0.0f, 0.0f};
@@ -7857,7 +8043,7 @@ void set_fog(Prog& s) {
     unit(5, kFogUnit); unit(6, kFogNoiseUnit); unit(13, kWaterUnit); unit(16, kFleshUnit); unit(21, 8);   // (kWaveUnit)
     unit(27, kFroxUnit); put(28, g_frox_o); put(29, g_frox_d);
     put(31, far_uniform());
-    if (g_fog_air) unit(30, kFogAirUnit);
+    unit(30, g_fog_air ? kFogAirUnit : kFogUnit);
     if (s.flash_p >= 0) g.ProgramUniform4fv(s.q, s.flash_p, 1, g_flash_p);
     if (s.flash_d >= 0) g.ProgramUniform4fv(s.q, s.flash_d, 1, g_flash_d);
     if (s.fog[14] >= 0) {
@@ -8523,7 +8709,25 @@ void RK_API hk_delete_program(GLuint p) {
 
 // A uniform the game sets on its program: kept there (for when ours is not used), into ours (bound), cached on CPU so
 // froxel_pass never calls glGetUniform*, and forwarded to the grass program only when grass is active in this level.
+// The game submits one 32-joint palette before the HD face and its small overlay.
+// Keep it only for this program and frame, and put it back after each draw.
+struct FacePalette {
+    GLuint program=0;
+    GLint location=-1;
+    unsigned long long frame=0;
+    bool head=false;
+    float pose[96*4]{};
+};
+static FacePalette facePalette;
+
 void RK_API hk_uniform4fv(GLint loc, GLsizei n, const GLfloat* v) {
+    if (n==96 && v && acting::channel().on.load(std::memory_order_acquire)) {
+        facePalette.program=g_game_prog;
+        facePalette.location=loc;
+        facePalette.frame=frame_id();
+        facePalette.head=false;
+        std::memcpy(facePalette.pose,v,sizeof(facePalette.pose));
+    }
     if (g_cur) {
         g.ProgramUniform4fv(g_game_prog, loc, n, v);
         Prog& m = g_cur->m;
@@ -8590,7 +8794,7 @@ void RK_API hk_uniform1iv(GLint loc, GLsizei n, const GLint* v) {
 
 void RK_API hk_uniform_matrix4fv(GLint loc, GLsizei n, GLboolean tr, const GLfloat* v) {
     GLfloat far_m[16];
-    if (n == 1 && v && rock_mod.on) v = far_proj(v, tr, far_m);
+    if (n == 1 && v && (rock_mod.on || acting::lens().load()!=1.f)) v = far_proj(v, tr, far_m);
     if (g_cur) {
         g.ProgramUniformMatrix4fv(g_game_prog, loc, n, tr, v);
         Prog& m = g_cur->m;
@@ -9735,7 +9939,9 @@ bool eye_build() {
     return true;
 }
 
+#include "home_props_gl.inl"
 void eyes_pass() {
+    g_props.draw();
     EyePass& e = g_ep;
     const unsigned long long frame = frame_id();
     if (e.done == frame) return;
@@ -9811,10 +10017,11 @@ struct Post {
     GLint ao_dep = -1, ao_p = -1, ao_ip = -1, ao_ao = -1, ao_res = -1;
     GLint bu_ao = -1, bu_dep = -1, bu_ip = -1, bu_res = -1;
     GLint br_col = -1, br_bloom = -1, dn_src = -1, dn_res = -1, up_src = -1, up_res = -1;
+    home_night::Uniforms home;
     GLint fx_col = -1, fx_dep = -1, fx_ip = -1, fx_res = -1, fx_sky = -1, fx_haze = -1, fx_hazec = -1, fx_hazev = -1,
           fx_hazee = -1, fx_hazei = -1, fx_air = -1, fx_airo = -1, fx_airn = -1;
     GLint aa_col = -1, aa_res = -1, aa_aa = -1;
-    GLint fi_col = -1, fi_ao = -1, fi_bloom = -1, fi_post = -1, fi_post2 = -1, fi_ts = -1, fi_th = -1, fi_res = -1;
+    GLint fi_glass = -1, fi_col = -1, fi_ao = -1, fi_bloom = -1, fi_post = -1, fi_post2 = -1, fi_ts = -1, fi_th = -1, fi_res = -1;
     GLint hu_tex = -1, hu_res = -1, ui_tex = -1;
 };
 Post g_pp;
@@ -9886,7 +10093,9 @@ bool post_build() {
     p.p_bright = program(kPostBright, "the bloom's bright parts");
     p.p_down = program(kPostDown, "the bloom going down");
     p.p_up = program(kPostUp, "the bloom going up");
-    p.p_fix = program(kPostFix, "the pinholes' filling");
+    std::string fix = kPostFix;
+    fix.insert(fix.find("void main()"), std::string(home_night::common) + home_night::sky + storm);
+    p.p_fix = program(fix.c_str(), "the pinholes' filling");
     p.p_aa = program(kPostAa, "the anti-aliasing");
     p.p_final = program(kPostFinal, "the finish");
     p.p_hud = program(kPostHud, "the frame-rate readout");
@@ -9902,11 +10111,13 @@ bool post_build() {
     p.dn_src = loc(p.p_down, "uSrc"); p.dn_res = loc(p.p_down, "uRes");
     p.up_src = loc(p.p_up, "uSrc"); p.up_res = loc(p.p_up, "uRes");
     p.fx_col = loc(p.p_fix, "uCol"); p.fx_dep = loc(p.p_fix, "uDep"); p.fx_ip = loc(p.p_fix, "uIP");
+    p.home.locate(p.p_fix);
     p.fx_res = loc(p.p_fix, "uRes"); p.fx_sky = loc(p.p_fix, "uSky"); p.fx_haze = loc(p.p_fix, "uHaze");
     p.fx_hazee = loc(p.p_fix, "uHazeE"); p.fx_hazei = loc(p.p_fix, "uHazeI");
     p.fx_air = loc(p.p_fix, "uAir"); p.fx_airo = loc(p.p_fix, "uAirO"); p.fx_airn = loc(p.p_fix, "uAirN");
     p.fx_hazec = loc(p.p_fix, "uHazeC"); p.fx_hazev = loc(p.p_fix, "uHazeV");
     p.aa_col = loc(p.p_aa, "uCol"); p.aa_res = loc(p.p_aa, "uRes"); p.aa_aa = loc(p.p_aa, "uAa");
+    p.fi_glass = loc(p.p_final,"uGlass");
     p.fi_col = loc(p.p_final, "uCol"); p.fi_ao = loc(p.p_final, "uAoTex"); p.fi_bloom = loc(p.p_final, "uBloomTex");
     p.fi_post = loc(p.p_final, "uPost"); p.fi_post2 = loc(p.p_final, "uPost2"); p.fi_ts = loc(p.p_final, "uTintS");
     p.fi_th = loc(p.p_final, "uTintH"); p.fi_res = loc(p.p_final, "uRes");
@@ -10129,7 +10340,7 @@ void post_pass() {
         g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.bl_fb[0]);
         g.Viewport(0, 0, p.bw[0], p.bh[0]);
         g.UseProgram(p.p_bright);
-        const float bv[4] = {0.9f, 0.08f, 0.0f, 0.0f};   // (only what is near white: the snow lit full on, lights)
+        const float bv[4] = {0.9f - .11f * home_night::light.lamps, 0.08f, 0.0f, 0.0f};   // (only what is near white: the snow lit full on, lights)
         g.ProgramUniform1iv(p.p_bright, p.br_col, 1, &uc);
         g.ProgramUniform4fv(p.p_bright, p.br_bloom, 1, bv);
         draw();
@@ -10166,6 +10377,8 @@ void post_pass() {
         g.ProgramUniform1iv(p.p_fix, p.fx_dep, 1, &ud);
         g.ProgramUniformMatrix4fv(p.p_fix, p.fx_ip, 1, 0, g_cam_ip);
         g.ProgramUniform4fv(p.p_fix, p.fx_res, 1, px);
+        home_night::frame.apply(p.p_fix, p.home, g_level.home, g_far_in);
+        if (p.home.project>=0) g.ProgramUniformMatrix4fv(p.p_fix, p.home.project, 1, 0, g_cam_proj);
         const bool haze = g_sky.frame == frame && g_sky.w == W && g_sky.h == H && !(g_cut & 65536);
         const GLint us = kSkyUnit;
         if (haze) bind(kSkyUnit, g_sky.tex);
@@ -10229,6 +10442,8 @@ void post_pass() {
     g.ProgramUniform1iv(p.p_final, p.fi_col, 1, &uc);
     g.ProgramUniform1iv(p.p_final, p.fi_ao, 1, &ua);
     g.ProgramUniform1iv(p.p_final, p.fi_bloom, 1, &ub);
+    const float glass[4]={acting::pane().load(),0,0,0};
+    g.ProgramUniform4fv(p.p_final,p.fi_glass,1,glass);
     g.ProgramUniform4fv(p.p_final, p.fi_post, 1, pv);
     g.ProgramUniform4fv(p.p_final, p.fi_post2, 1, pv2);
     g.ProgramUniform4fv(p.p_final, p.fi_ts, 1, ts);
@@ -10367,6 +10582,97 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
     }
     if (!g_cur) sky_capture(mode, count, type, idx);
     gp_mark(g_cur ? GP_AIR : GP_GAME);
+    // The seated regular uses LON_BOSS. The two contiguous staff materials
+    // (1226, 1227) occupy [4608,9486) in its opaque range. Keep both hands
+    // and the separate transparent face draw. The town rig stays intact.
+    if(count==72033 && g_level.number==0 && mode==GL_TRIANGLES &&
+       (type==0x1403 || type==GL_UNSIGNED_INT) && props::saloonReady() &&
+       std::abs(g_fx.view[11]-174.f*1024)<12288.f && std::abs(g_fx.view[3]+2560.f)<13312.f){
+        const uintptr_t offset=9486u*(type==GL_UNSIGNED_INT?4u:2u);
+        g.DrawElements(mode,4608,type,idx);
+        g.DrawElements(mode,count-9486,type,reinterpret_cast<const void*>(uintptr_t(idx)+offset));
+        gp_done();
+        return;
+    }
+    const bool homeActor=g_level.number==0 && mode==GL_TRIANGLES && acting::channel().on.load();
+    if(homeActor && g_props.grips && (count==8436 || count==11016)){
+        const auto pose=props::channel().read();
+        if(pose.penGrip>0 || pose.phoneGrip>0){
+            if(cfg_testing()){
+                static int last=-1;
+                const int kind=pose.penGrip>0?2:1;
+                if(kind!=last){
+                    log("cinema: grip %d indices %d shader %d",kind,count,g_cur?g_cur->m.speech:-1);
+                    last=kind;
+                }
+            }
+            if(count==8436 && g_cur && g_cur->m.speech>=0){
+                if(pose.penGrip>0 && facePalette.program==g_game_prog && facePalette.frame==frame)
+                    g_props.bind_pen(facePalette.pose,g_cur->m.c_view);
+                const float hands[]={pose.penGrip,pose.phoneGrip,0,-1}, clear[4]{};
+                GLint active=0,bound=0;
+                g.GetIntegerv(GL_ACTIVE_TEXTURE,&active);
+                g.ActiveTexture(GL_TEXTURE0+7);
+                g.GetIntegerv(GL_TEXTURE_BINDING_2D_,&bound);
+                g.BindTexture(GL_TEXTURE_2D,g_props.grips);
+                g.Uniform4fv(g_cur->m.speech,1,hands);
+                g.DrawElements(mode,count,type,idx);
+                g.Uniform4fv(g_cur->m.speech,1,clear);
+                g.BindTexture(GL_TEXTURE_2D,GLuint(bound));
+                g.ActiveTexture(GLenum(active));
+                gp_done();
+                return;
+            }
+        }
+    }
+    if(g_cur && g_cur->m.speech>=0 && mode==GL_TRIANGLES &&
+        (acting::channel().on.load() || (g_level.number==0 && count==98544))){
+        const auto npc=acting::channel().read().npc;
+        const auto& v=npc.face;
+        const bool host=g_level.number==0 && count==98544;
+        bool match=v.indices && count==v.indices;
+        if(host || match){
+            const float data[]={match?npc.x:1.e8f,npc.y,npc.z,host?3.f:1.f,float(v.joint),v.y,v.z,v.width,
+                                npc.shape.jaw,npc.shape.round,npc.shape.wide,npc.shape.bite,
+                                npc.smile,npc.brow,npc.lid,
+                                count==10560 && v.joint==14 ? 1.f : count==30036 && v.joint==2 ? 2.f : 0.f};
+            const float blank[4]{};
+            g.Uniform4fv(g_cur->m.speech,4,data);
+            g.DrawElements(mode,count,type,idx);
+            g.Uniform4fv(g_cur->m.speech,1,blank);
+            if(cfg_testing()){
+                static GLsizei prior=0;
+                static int lastJoint=-1, lastSmile=-1, lastJaw=-1;
+                int smile=int(npc.smile*2.f), jaw=int(npc.shape.jaw>.22f);
+                if(count!=prior || lastJoint!=v.joint || (host && match && (smile!=lastSmile || jaw!=lastJaw)))
+                    log("Home: speaking rig %d joint %d smile %.2f brow %.2f jaw %.2f",
+                        count,v.joint,npc.smile,npc.brow,npc.shape.jaw);
+                prior=count; lastJoint=v.joint; lastSmile=smile; lastJaw=jaw;
+            }
+            gp_done();
+            return;
+        }
+    }
+    const bool head=count==22140;
+    const bool detail=count==120 && facePalette.head;
+    if ((head || detail) && mode==GL_TRIANGLES && g_game_prog &&
+        acting::channel().on.load(std::memory_order_acquire) &&
+        facePalette.program==g_game_prog && facePalette.frame==frame &&
+        facePalette.location>=0 && g.GetUniformLocation(g_game_prog,"uJoints[0]")==facePalette.location) {
+        const GLint target=g_cur ? mapped(g_cur->m,facePalette.location):facePalette.location;
+        if (target>=0) {
+            facePalette.head=true;
+            float posed[96*4];
+            std::memcpy(posed,facePalette.pose,sizeof(posed));
+            const auto p=acting::channel().read();
+            acting::deform(posed,p);
+            g.Uniform4fv(target,96,posed);
+            g.DrawElements(mode,count,type,idx);
+            g.Uniform4fv(target,96,facePalette.pose);
+            gp_done();
+            return;
+        }
+    }
     g.DrawElements(mode, count, type, idx);
     gp_done();
 }

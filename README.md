@@ -14,6 +14,12 @@ and a town with townsfolk round the house, and a motorbike to ride there, built 
 builder in [`laras_home/`](laras_home/README.md). West of the house lies Westborough, an unfinished bigger town with
 cabs, buses and saloons that Lara can drive.
 
+The **2.10.0-beta Home preview** starts when Lara leaves her room. Follow the telephone call to the Rust & Rain,
+choose a companion and prepare for the expedition. Press **M** for objectives, **Tab** to cycle through them and
+**Space** to return to Lara. Westborough has changing weather, a bicycle and street encounters.
+The [cinema guide](docs/CINEMA.md) covers the in-game scenes and the [resident guide](laras_home/world/README.md)
+covers local conversations and the optional companion. The companion is separate from the game ZIP.
+
 - Download and description: [Nexus Mods](https://www.nexusmods.com/tombraidertrilogyremastered/mods/1147)
 - Requires the Steam version, build 25209630, on Windows 10/11 64-bit.
 - Unofficial: not affiliated with or endorsed by Crystal Dynamics, Aspyr or Embracer. This repository holds no game
@@ -29,7 +35,8 @@ Lara's Home files):
 3. Copy TRR's `tomb1.dll` and `trr.ini` into the same folder. Start the game: choose Classic or TRR on the title screen.
 
 4. Optional, the extended Lara's Home: copy the zip's `LarasHome\1` folder onto the game folder (it fills `1\DATA`,
-   `1\SFX`, `1\TEX`, `1\ITEM`, `1\trr_quests` and `1\trr_sounds`).
+   `1\SFX`, `1\TEX`, `1\ITEM`, `1\trr_quests`, `1\trr_sounds`, `1\trr_materials` and `1\trr_video`).
+   Back up replaced files first. Update the Home folder and DLL together and keep your own settings.
 
 Uninstall: delete TRR's `tomb1.dll` and rename `tomb1_orig.dll` back (or use Steam's *Verify integrity of game files*,
 which also brings back the game's own Lara's Home).

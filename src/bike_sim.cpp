@@ -39,7 +39,7 @@ struct Body {
         for (int i = 0; i < kCount; ++i) {
             float x, z;
             old.at(kProbes[i], &x, &z);
-            const float y = s.y() + (s.yf - s.yr) * kProbes[i].z / (2 * kAxle);
+            const float y = s.y() + (s.yf - s.yr) * kProbes[i].z / (2 * s.axle);
             const Ground g = w.at(x, y, z);
             skip[i] = g.wall || g.floor < y - 2 * t.climb;
             // the higher of the bike and its ground: a wheel still rising onto a step counts from the step
@@ -159,14 +159,15 @@ float wrap(float a) {
     return a;
 }
 
-float State::pitch() const { return std::atan2(yr - yf, 2 * kAxle); }
+float State::pitch() const { return std::atan2(yr - yf, 2 * axle); }
 
-void place(State& s, World& w, float x, float y, float z, float yaw) {
+void place(State& s, World& w, float x, float y, float z, float yaw, float axle) {
     s = State();
+    s.axle = axle;
     s.x = x;
     s.z = z;
     s.yaw = s.dir = yaw;
-    const float dx = std::sin(yaw) * kAxle, dz = std::cos(yaw) * kAxle;
+    const float dx = std::sin(yaw) * s.axle, dz = std::cos(yaw) * s.axle;
     const Ground f = w.at(x + dx, y, z + dz), r = w.at(x - dx, y, z - dz);
     s.yf = f.wall ? y : f.floor;
     s.yr = r.wall ? y : r.floor;
@@ -305,11 +306,11 @@ void step(State& s, const Input& raw, World& w, const Tuning& t, float idle_lean
     s.yaw = p.yaw;
 
     // the axles
-    const float dx = std::sin(s.yaw) * kAxle, dz = std::cos(s.yaw) * kAxle;
+    const float dx = std::sin(s.yaw) * s.axle, dz = std::cos(s.yaw) * s.axle;
     const float v = std::fabs(s.speed);
     axle(s.yf, s.vf, s.gf, w.at(s.x + dx, s.yf, s.z + dz), t, v, &s.landed);
     axle(s.yr, s.vr, s.gr, w.at(s.x - dx, s.yr, s.z - dz), t, v, &s.landed);
-    const float most = 2 * kAxle * 0.8f;                               // the frame: one end hangs from the other
+    const float most = 2 * s.axle * 0.8f;                               // the frame: one end hangs from the other
     if (s.yf - s.yr > most) { s.yf = s.yr + most; s.vf = std::min(s.vf, s.vr + 10); }
     if (s.yr - s.yf > most) { s.yr = s.yf + most; s.vr = std::min(s.vr, s.vf + 10); }
 
