@@ -21,7 +21,11 @@ TRR checks the game's own file (a SHA-256 fingerprint) every time the game start
 switches itself off, the game runs normally, and trr.log says why. Nothing is ever patched on disk.
 
 
-INSTALL (three steps, by hand)
+UPDATING TRR
+Already using TRR? Close the game and replace only TRR's tomb1.dll. Keep tomb1_orig.dll and trr.ini.
+If you use the extended Lara's Home, repeat step 4 as well. Start a fresh visit from the title screen.
+
+FIRST INSTALL
 1. Close the game. In Steam: right-click Tomb Raider I-III Remastered > Manage > Browse local files, then open
    the folder named 1.
 2. In that folder rename tomb1.dll to tomb1_orig.dll. Do NOT delete it and do not skip this step: TRR loads
@@ -39,9 +43,8 @@ INSTALL (three steps, by hand)
 If you copied TRR's tomb1.dll over the game's before renaming, the game's own file is gone: in Steam,
 right-click the game > Properties > Installed Files > Verify integrity, then start again from step 2.
 
-Updating the core mod: replace only tomb1.dll (tomb1_orig.dll stays as it is). Your
-settings file is kept; a 1.x settings file named trmod.ini still works, or rename it to trr.ini. New options
-you do not have in it use their defaults; the full list is in the trr.ini of this archive.
+A 1.x settings file named trmod.ini still works. You can also rename it to trr.ini. New options use
+their defaults. The full list is in the trr.ini of this archive.
 
 
 UNINSTALL
@@ -115,7 +118,7 @@ Attack presses to chain hits. With equipment in inventory, hold Walk while enter
 Press F6 near a resident to ask a question, Enter to send or Esc to cancel. F7 opens the memory settings.
 The game runs locally. The optional AI companion, model downloads and API credentials are outside this ZIP.
 
-THE MOTORBIKE (extendedTHE MOTORBIKE (extended Lara's Home)
+THE MOTORBIKE (extended Lara's Home)
 It stands in front of the house, to the left as Lara comes out of the front door. Beside it, Action (E) gets on.
 Riding, Action stops and gets off, at any speed (give it gas again and she rides on). Forward: gas. Back: brake, and
 then reverse. Left / Right: steer. Jump: the rear brake, which lets the back slide round for a tight turn. On a pad:
