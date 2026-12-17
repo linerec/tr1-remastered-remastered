@@ -277,7 +277,7 @@ KNOWN ISSUES
   camera angle and the visible scene. Use the new level files and DLL together.
 
 
-SOURCE CODESOURCE CODE
+SOURCE CODE
 https://github.com/linerec/tr1-remastered-remastered (MIT license): the full source of
 tomb1.dll and the build and test scripts.
 

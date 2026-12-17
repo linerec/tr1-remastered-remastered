@@ -179,7 +179,7 @@ bodies that fall, get up, or stay down at 0). Checked in the game before the upl
 (window 1600 x 1000, Ultra), the 90 driven up the high street, log "Traffic v2 active, 46 road vehicles, 168 physical
 NPCs". Not checked in the game: driving a cab or a bus, hitting people, the Classic graphics.
 
-**2.10.0-beta** (2026-12-17, release candidate). A voiced Home prologue, the A37 and Rust & Rain,
+**2.10.0-beta** (2026-12-17, on Nexus; an unfinished preview). A voiced Home prologue, the A37 and Rust & Rain,
 objective markers, the bicycle, traffic boarding, street combat, local conversations and memory, weather
 and night lighting. The offline companion is optional and ships separately as source. See
 [CINEMA](CINEMA.md) for the staging pipeline, [ROADSTER](../laras_home/ROADSTER.md) for controls and
@@ -762,6 +762,21 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   the page (pointerdown on the card, 30 pointermoves, pointerup) moved the last card onto the first place, so the
   five went up in reverse order. The pictures come from the frame (`debug_shot`), with Lara put in place by
   `Teleport.ps1` (positive yaw only) and the camera turned by `CamAim.ps1`.
+- 2026-12-17: `TRR-2.10.0-beta.zip` (packaged by Codex from 4d36ab9 on `trr-dev` and `main`; tomb1.dll SHA-256
+  1D704FAD...FD6B7, zip 9B3E3995...DEDA3, 227.2 MB, with `1\trr_materials` and `1\trr_video`: libtheorafile.dll and
+  four licence notices) was uploaded the same way (27 parts of 9 MB, joined in the page and checked there by SHA-256):
+  "Update existing file" on the 2.9.0-beta main file (not archived), "Update mod version" ticked, eight changelog lines
+  that start with UNFINISHED PREVIEW. Before the upload: `build.ps1 -Test` passed, a fresh DLL matched the zip's except
+  the PE timestamp, and Lara's Home loaded in a small background window (393 HD pictures, a 512-slice array, "Traffic
+  v2 active, 46 road vehicles, 168 physical NPCs"). In the background the game runs at about 4 frames a second with the
+  2.9 DLL too: that is the background window, not 2.10. Short description 328 of 350; "New in 2.10.0-beta: A call at
+  Croft Manor (an UNFINISHED preview)" with a "Please note" line, five `[img]` pictures and a "Not there yet" item; the
+  intro, the Lara's Home highlight, install step 4 (`1\trr_materials`, `1\trr_video`), the imports (imm32 is new),
+  commit, DLL and zip hashes, two 2.10.0-beta lines, and the known issue now covers the opening as well as the town.
+  Gallery: Codex's five pictures of the Rust & Rain with captions, placed first (42 items) by the same pointer events
+  sent from the page. "Generative AI usage" on the General page: AI-Generated ticked for the mod content and for media
+  (the page text), with a line on how AI was used. One Save answered 403; the same Save went through on the next try.
+  The file's scan: "Safe to use"; the mod page's "Virus scan" line reads "Some suspicious files".
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
   (owenkdev, 03 Dec 10:46PM) asks for the exact ledge-grab moves (open item 10).
 - What was learned about the quarantine: Nexus publishes no list of blocked file types. Its help page names
