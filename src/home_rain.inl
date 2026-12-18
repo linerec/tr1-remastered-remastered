@@ -4,6 +4,7 @@
 const char* const storm = R"GLSL(
 uniform mat4 uHomeProj;
 uniform vec4 uHomeLamp[12], uHomeInfo;
+uniform vec4 uSnowAir; // x snow falling, y snow lying (0..1)
 vec3 rk_eye() {return vec3(uHazeV[0].w,uHazeV[1].w,uHazeV[2].w);}
 vec3 rk_project_view(vec3 p) {
     return vec3(dot(uHazeV[0].xyz,p),dot(uHazeV[1].xyz,p),dot(uHazeV[2].xyz,p));
@@ -108,14 +109,23 @@ float rk_glint(vec3 p,vec3 dir,vec3 bulb,float rough) {
     return exp2(-1.55*x*x-13.*e*e)*(1.-smoothstep(3400.,10000.,r));
 }
 vec3 rk_wet_road(vec3 c,vec3 p,vec3 v,float dist) {
-    float coverage=uShowers.y*(1.-smoothstep(12500.,22200.,dist));
-    if(coverage<=.001 || v.y<=.012 || !rk_street(p))return c;
+    float coverage=uShowers.y*(1.-.85*uSnowAir.y)*(1.-smoothstep(12500.,22200.,dist));
+    if(coverage<=.001 || v.y<=.012)return c;
+    // Off the roads: any open, level ground takes the rain too (yards, pavements, paths), with smaller pools.
+    float level=1.;
+    if(!rk_street(p)) {
+        vec3 face=cross(dFdx(p),dFdy(p));
+        level=smoothstep(.90,.985,abs(face.y)/max(1e-6,length(face)));
+        if(level<=0. || dist>9000. || !rk_open(p-vec3(0.,96.,0.)))return c;
+        level*=.82*(1.-smoothstep(6000.,9000.,dist));
+    }
     // Preserve turf and tree beds along the kerb.
     if(c.g>1.27*c.r && c.g>1.13*c.b)return c;
     vec2 xz=p.xz/1024.;
     float broad=rk_paving(xz*1.27);
     float fine=rk_paving(xz*8.7);
-    float puddle=smoothstep(.30,.69,broad*.77+.23*fine-.25*(1.-coverage));
+    // Pools gather in the low places first and spread as the ground soaks; they shrink the same way as it dries.
+    float puddle=smoothstep(.30,.69,broad*.77+.23*fine-.25*(1.-coverage)-.16*(1.-level))*smoothstep(.12,.5,uShowers.y);
     float grain=rk_paving(xz*53.);
     vec2 slope;
     float ring=rk_ring(xz*4.8,slope)*uShowers.x*(1.-smoothstep(1900.,5900.,dist));
@@ -152,7 +162,7 @@ vec3 rk_wet_road(vec3 c,vec3 p,vec3 v,float dist) {
     wet+=max(mirror-.29,vec3(0.))*(.36+.56*puddle);
     wet+=shine/(1.+shine*.186)*grainLight*(.42+.51*puddle);
     wet+=ring*(.11+min(vec3(.35),shine*.26));
-    return mix(c,wet,coverage);
+    return mix(c,wet,coverage*level);
 }
 // Thin planes fixed to the world, sampled only up to the first solid
 // surface. The distribution is constant per cell as drops pass the camera.
@@ -185,6 +195,33 @@ float rk_drops(vec3 eye,vec3 dir,float dist) {
     }
     return min(1.,total);
 }
+// Snow: soft flakes on planes fixed to the world, drifting down and sideways.
+float rk_flakes(vec3 eye,vec3 dir,float dist) {
+    bool east=abs(dir.x)>abs(dir.z);
+    float travel=east?dir.x:dir.z;
+    if(abs(travel)<.12)return 0.;
+    float origin=east?eye.x:eye.z;
+    float total=0.;
+    for(int j=0;j<9;++j) {
+        float plane=(floor(origin/420.)+.5+float(j)*sign(travel))*420.;
+        float t=(plane-origin)/travel;
+        if(t<60. || t>dist || t>4200.) continue;
+        vec3 p=eye+t*dir;
+        vec2 grid=vec2(east?p.z:p.x,p.y);
+        grid.x+=plane*.37+46.*sin(uShowers.z*.9+plane*.01+p.y*.004);
+        grid.y-=uShowers.z*(215.+70.*rk_random(vec2(plane,3.)));
+        vec2 uv=grid/170.;
+        float f=rk_random(floor(uv)+plane*.013);
+        if(f>.6*uSnowAir.x)continue;
+        vec2 d=fract(uv)-.5-.6*vec2(fract(f*73.11)-.5,fract(f*35.6)-.5);
+        float r=length(d)*170.;
+        float size=max(5.+7.*fract(f*11.3),t*uRes.y*1.3);
+        float a=1.-smoothstep(size*.3,size,r);
+        if(a>0. && rk_open(p))
+            total+=a*(1.-smoothstep(2500.,4200.,t))*smoothstep(60.,320.,t);
+    }
+    return min(1.,total);
+}
 vec3 rk_traffic_halo(vec3 eye,vec3 dir,float dist) {
     vec3 glow=vec3(0.);
     for(int i=0;i<int(uShowers.w);++i) {
@@ -211,7 +248,7 @@ vec3 rk_traffic_halo(vec3 eye,vec3 dir,float dist) {
     return glow*rk_driving();
 }
 vec3 rk_weather(vec3 c,float depth) {
-    if(uShowers.x+uShowers.y+uShowers.w<=0.)return c;
+    if(uShowers.x+uShowers.y+uShowers.w+uSnowAir.x<=0.)return c;
     vec3 eye=rk_eye();
     vec4 p=uIP*vec4(vUV*2.-1.,depth*2.-1.,1.);
     vec3 ray=rk_look(p.xyz);
@@ -219,14 +256,22 @@ vec3 rk_weather(vec3 c,float depth) {
     vec3 world=eye+ray*dist;
     if(uShowers.y>0. && dist<22200.) c=rk_wet_road(c,world,ray,dist);
     if(uShowers.w>0.) c+=rk_traffic_halo(eye,ray,dist);
-    if(uShowers.x<=0.)return c;
+    if(uShowers.x<=0. && uSnowAir.x<=0.)return c;
     bool outside=rk_open(eye);
     if(!outside && dist<1300.)return c;
-    vec3 veil=mix(vec3(.42,.487,.56),vec3(.081,.138,.216),uHomeTime.x);
-    float amount=smoothstep(1800.,32000.,dist)*uShowers.x;
-    if(!outside)amount=0.;
-    c=mix(c,veil,amount*(depth>=.9999999?.78:.57));
-    float streak=rk_drops(eye,ray,dist);
-    return c+streak*vec3(.288,.34,.42)*(.64+.4*uHomeTime.x);
+    if(uShowers.x>0.) {
+        vec3 veil=mix(vec3(.42,.487,.56),vec3(.081,.138,.216),uHomeTime.x);
+        float amount=smoothstep(1800.,32000.,dist)*uShowers.x;
+        if(!outside)amount=0.;
+        c=mix(c,veil,amount*(depth>=.9999999?.78:.57));
+        float streak=rk_drops(eye,ray,dist);
+        c+=streak*vec3(.288,.34,.42)*(.64+.4*uHomeTime.x);
+    }
+    if(uSnowAir.x>0.) {
+        vec3 pale=mix(vec3(.74,.78,.83),vec3(.115,.16,.235),uHomeTime.x);
+        if(outside)c=mix(c,pale,smoothstep(1500.,26000.,dist)*uSnowAir.x*(depth>=.9999999?.62:.46));
+        c+=rk_flakes(eye,ray,dist)*mix(vec3(.6,.63,.68),vec3(.2,.23,.3),uHomeTime.x);
+    }
+    return c;
 }
 )GLSL";

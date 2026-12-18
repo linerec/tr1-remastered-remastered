@@ -169,6 +169,74 @@ class Tests(unittest.TestCase):
             self.assertEqual(file.read_bytes(),b'{broken')
             speech.load_overrides()
 
+    def test_auto_detection_order(self):
+        none = lambda name: None
+        both = lambda name: 'C:/bin/' + name
+        self.assertEqual(api.detect({}, none, lambda: [])[0], 'offline')
+        self.assertEqual(api.detect({'ANTHROPIC_API_KEY':'k','GEMINI_API_KEY':'g'}, both, lambda: ['m'])[0], 'anthropic')
+        self.assertEqual(api.detect({'TRR_WORLD_ENDPOINT':'https://x/v1/chat/completions','TRR_WORLD_MODEL':'m1',
+                                     'GEMINI_API_KEY':'g'}, both, lambda: [])[:2], ('compatible','m1'))
+        self.assertEqual(api.detect({'TRR_WORLD_ENDPOINT':'https://x/v1/chat/completions'}, none, lambda: [])[0], 'offline')
+        self.assertEqual(api.detect({'GEMINI_API_KEY':'g'}, both, lambda: ['m'])[0], 'gemini')
+        self.assertEqual(api.detect({}, both, lambda: ['llama3','b'])[:2], ('local','llama3'))
+        self.assertEqual(api.detect({}, both, lambda: [])[0], 'claude')
+        self.assertEqual(api.detect({}, lambda n: 'C:/bin/codex' if n == 'codex' else None, lambda: [])[0], 'codex')
+        rows = []
+        self.assertEqual(api.check(rows.append, {}, none, lambda: []), 'offline')
+        self.assertEqual(len(rows), 7)
+        self.assertFalse(any('sk-' in r for r in rows))
+
+    def test_retry_once_then_give_up(self):
+        calls = []
+        def flaky(scene):
+            calls.append(1)
+            if len(calls) == 1:
+                raise OSError('reset')
+            return [{'line':'ok'}]
+        self.assertEqual(api.Resilient(flaky)({}), [{'line':'ok'}])
+        self.assertEqual(len(calls), 2)
+        def dead(scene):
+            calls.append(1)
+            raise OSError('down')
+        calls.clear()
+        with self.assertRaises(OSError):
+            api.Resilient(dead)({})
+        self.assertEqual(len(calls), 2)
+        def refused(scene):
+            calls.append(1)
+            raise api.ProviderError('no')
+        calls.clear()
+        with self.assertRaises(api.ProviderError):
+            api.Resilient(refused)({})
+        self.assertEqual(len(calls), 1)
+
+    def test_codex_runs_read_only_without_keys(self):
+        seen = {}
+        def run(args, **kw):
+            seen.update(args=args, kw=kw)
+            out = args[args.index('--output-last-message') + 1]
+            Path(out).write_text(CONTENT, encoding='utf-8')
+            return SimpleNamespace(returncode=0)
+        codex = api.CodexPlan('', 9, which=lambda n: 'C:/tools/codex.exe', run=run)
+        scene = dict(player_question='뭘 봤어요?', language='ko')
+        self.assertEqual(codex(scene), [{'line':LINE}])
+        self.assertEqual(seen['args'][1:5], ['exec','--skip-git-repo-check','--sandbox','read-only'])
+        self.assertNotIn('--model', seen['args'])
+        self.assertEqual(seen['kw']['timeout'], 9)
+        with self.assertRaises(api.ProviderError):
+            api.CodexPlan(which=lambda n: None)
+
+    def test_status_block(self):
+        import bridge
+        buf = bytearray(bridge.STATUS.size)
+        s = bridge.Status('Claude API', tick=lambda: 1234, buf=buf)
+        s.set(bridge.THINKING)
+        s.set(bridge.IDLE, ai_line=True)
+        magic, state, tick, lines, label = bridge.STATUS.unpack(buf)
+        self.assertEqual((magic, state, tick, lines), (bridge.MAGIC, bridge.IDLE, 1234, 1))
+        self.assertEqual(label.rstrip(b'\0'), b'Claude API')
+        self.assertEqual(bridge.STATUS.size, 32)
+
 
 if __name__ == '__main__':
     unittest.main()

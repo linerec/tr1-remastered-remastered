@@ -476,6 +476,40 @@ void setup(Graphics& g) {
     g.SetPixelOffsetMode(PixelOffsetModeHighSpeed);
 }
 
+// The Home companion's mark, bottom right: a hollow dim ring for the built-in lines, a soft dot while an AI is
+// connected, a ring round it while it is answering. Its name shows for a few seconds after a change.
+void draw_ai(const Ctx& c, const QuestUi& u, ULONGLONG now) {
+    if (!u.ai_show || u.scene) return;
+    const float x = 1920 - 46.f, y = 1080 - 44.f, r = 6.5f;
+    const float age = u.ai_ms && now >= u.ai_ms ? float(now - u.ai_ms) : 1e9f;
+    const float label = u.ai_show > 1 && age < 6000 ? std::fmin(1.f, (6000 - age) / 900.f) : 0;
+    c.g->SetSmoothingMode(SmoothingModeAntiAlias);
+    if (u.ai == 0) return;          // nothing runs: nothing is drawn
+    if (u.ai == 1) {
+        Pen ring(fade(kMuted, .5f), std::fmax(1.f, 1.6f * c.s));
+        c.g->DrawEllipse(&ring, c.X(x - r), c.Y(y - r), 2 * r * c.s, 2 * r * c.s);
+    } else {
+        SolidBrush halo(C(120, 214, 190, u.ai == 3 ? 70 : 34)), dot(C(132, 226, 200, u.ai == 3 ? 235 : 150));
+        c.g->FillEllipse(&halo, c.X(x - 2.1f * r), c.Y(y - 2.1f * r), 4.2f * r * c.s, 4.2f * r * c.s);
+        c.g->FillEllipse(&dot, c.X(x - r), c.Y(y - r), 2 * r * c.s, 2 * r * c.s);
+        if (u.ai == 3) {
+            Pen ring(C(170, 240, 220, 210), std::fmax(1.f, 1.8f * c.s));
+            c.g->DrawEllipse(&ring, c.X(x - 1.75f * r), c.Y(y - 1.75f * r), 3.5f * r * c.s, 3.5f * r * c.s);
+        }
+    }
+    if (u.ai_line && u.ambient[0]) {   // this street line was written by the AI: a second small dot beside the mark
+        SolidBrush spark(C(236, 210, 154, 220));
+        c.g->FillEllipse(&spark, c.X(x - 3.6f * r), c.Y(y - .45f * r), .9f * r * c.s, .9f * r * c.s);
+    }
+    if (label > 0 && u.ai_label[0]) {
+        FontFamily *names, *body;
+        families(u.font, &names, &body);
+        Font f(body, 22 * c.s, FontStyleRegular, UnitPixel);
+        const int n = int(wcslen(u.ai_label));
+        text_at(c, f, u.ai_label, n, c.X(x - 3.2f * r) - text_w(c, f, u.ai_label, n) - 14 * c.s, c.Y(y - 15), fade(kInk, .8f * label));
+    }
+}
+
 // Draws one window's part. cw, ch: the client area; win_y: where this window's buffer starts in it.
 bool paint(void* bits, int w, int h, int cw, int ch, int win_y, bool bottom, const QuestUi& u, const Anim& a, ULONGLONG now) {
     // A test-channel shot can paint the same UI into the game's framebuffer copy.
@@ -494,7 +528,7 @@ bool paint(void* bits, int w, int h, int cw, int ch, int win_y, bool bottom, con
     c.oy = (ch - 1080.0f * c.s) / 2 - win_y;
     c.w = static_cast<float>(w);
     c.h = static_cast<float>(h);
-    if (bottom) draw_bottom(c, u, a, now);
+    if (bottom) { draw_bottom(c, u, a, now); draw_ai(c, u, now); }
     else draw_top(c, u, a);
     g.Flush(FlushIntentionSync);
     return true;

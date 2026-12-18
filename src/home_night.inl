@@ -27,9 +27,14 @@ struct Map {
 };
 struct Uniforms {
     GLint time = -1, pairs = -1, lamps = -1, info = -1;
-    GLint shower=-1, cars=-1, project=-1;
+    GLint shower=-1, cars=-1, project=-1, snow=-1;
+    GLint lying=-1, snowmap=-1, snowo=-1;   // home_snow.inl
     void locate(GLuint q) {
         shower=g.GetUniformLocation(q,"uShowers");
+        snow=g.GetUniformLocation(q,"uSnowAir");
+        lying=g.GetUniformLocation(q,"uSnowFall");
+        snowmap=g.GetUniformLocation(q,"uSnowMap");
+        snowo=g.GetUniformLocation(q,"uSnowMapO");
         cars=g.GetUniformLocation(q,"uHomeCar[0]");
         project=g.GetUniformLocation(q,"uHomeProj");
         time = g.GetUniformLocation(q, "uHomeTime");
@@ -40,13 +45,15 @@ struct Uniforms {
 };
 daylight::Light light = {};
 struct Frame {
-    weather::Rain rain{};
+    weather::Fall rain{};
+    float snowfall=0, cover=0;
+    float lie[4]={};   // home_snow.inl: lying 0..1, falling 0..1, -, the snow map is bound
     int cars=0;
     float engine[weather::visible*2][4]={};
     float seconds=0;
     void traffic(const float* eye) {
         cars=0;
-        if(!eye || (light.lamps<=0 && rain.rate<=0))return;
+        if(!eye || (light.lamps<=0 && rain.rate<=0 && rain.wet<=0))return;
         const auto fleet=weather::channel().read();
         float dist[weather::visible]={};
         for(int i=0;i<fleet.count;++i){
@@ -98,6 +105,9 @@ struct Frame {
         g.ProgramUniform4fv(q, u.time, 1, t);
         const float weather[4]={rain.rate,rain.wet,seconds,float(cars)};
         if(u.shower>=0)g.ProgramUniform4fv(q,u.shower,1,weather);
+        const float flakes[4]={snowfall,cover,0.f,0.f};
+        if(u.snow>=0)g.ProgramUniform4fv(q,u.snow,1,flakes);
+        if(u.lying>=0){const float s[4]={lie[0],lie[1],seconds,lie[3]};g.ProgramUniform4fv(q,u.lying,1,s);}
         if(u.cars>=0 && cars)g.ProgramUniform4fv(q,u.cars,2*cars,engine[0]);
         if (light.night == 0.f && rain.wet<=0 && rain.rate<=0) return;
         const float data[4] = {float(map.bulbs), float(count), inside, 0.f};

@@ -5,6 +5,7 @@
 #include "sound.h"
 #include "sound_mix.h"
 #include "home_weather.h"
+#include "weather.h"
 #include "dialogue_pose.h"
 #include <mmsystem.h>
 #include <algorithm>
@@ -401,7 +402,7 @@ void tick() {
     g_state.bank = g_bank.get(); g_state.tick = now; g_state.level = level;
     g_state.active = sound_mod.on; g_state.beds = g_beds;
     g_state.rain=level==0 && rock_mod.on && (host[0x854]&1) ?
-        weather::current(daylight::clock_ticks().load(),weather::override_mode().load()).rate : 0.f;
+        weather::effective(daylight::clock_ticks().load()).rate : 0.f;
     g_state.sfx = limit(at<int16_t>(host, 0x85C), int16_t(0), int16_t(10)) / 10.0f;
     g_state.music = limit(at<int16_t>(host, 0x85E), int16_t(0), int16_t(10)) / 10.0f;
     listener(); publish();

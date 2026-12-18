@@ -84,12 +84,14 @@ $tests = @(
     @('model_test', 'src\model.cpp'),
     @('relief_test', 'src\relief.cpp src\model.cpp'),
     @('map_test', 'src\map.cpp src\map_core.cpp'),
-    @('menu_test', 'src\menu.cpp src\menu_draw.cpp src\gate.cpp'),
+    @('menu_test', 'src\menu.cpp src\menu_draw.cpp src\gate.cpp src\ai_panel.cpp'),
     @('quest_test', 'src\quest_script.cpp src\quest_ui.cpp'),
     @('sound_test', 'src\sound_mix.cpp src\vorbis.c src\engine_voice.cpp test\sound_runtime.cpp'),
     @('bike_test', 'src\bike_sim.cpp src\engine_voice.cpp'),
     @('swap_test', ''),
     @('trg_size_test', ''),
+    @('snow_tracks_test', ''),
+    @('weather_test', ''),
     @('wide_tex_test', ''),
     @('spar_test', ''),
     @('traffic_test', ''),
@@ -109,7 +111,7 @@ try {
     Invoke-Vc 'ml64 /nologo /c /Cp /Fo build\stubs.obj src\stubs.asm'
     # Production only. CRT asserts in stb_vorbis embed the absolute source path.
     # All offline tests below keep their assertions enabled.
-    Invoke-Vc 'cl /nologo /O2 /DNDEBUG /MT /LD /W4 /EHsc /Fobuild\ /Fe:build\tomb1.dll src\proxy.cpp src\sha256.cpp src\menu.cpp src\menu_draw.cpp src\fly.cpp src\god.cpp src\air.cpp src\dash.cpp src\weapon.cpp src\jump.cpp src\camera.cpp src\facing.cpp src\grab.cpp src\aim.cpp src\kofont.cpp src\featherfall.cpp src\fireproof.cpp src\aimfire.cpp src\noslide.cpp src\hitfx.cpp src\giveall.cpp src\headshot.cpp src\autopilot.cpp src\fair.cpp src\flare.cpp src\wheel.cpp src\model.cpp src\map.cpp src\map_core.cpp src\gate.cpp src\rock.cpp src\relief.cpp src\quest.cpp src\quest_script.cpp src\quest_ui.cpp src\lara_hd.cpp src\wide_tex.cpp src\testctl.cpp src\climb.cpp src\bike.cpp src\bike_sim.cpp src\engine_voice.cpp src\sound.cpp src\sound_mix.cpp src\vorbis.c build\stubs.obj /link /DEF:tomb1.def user32.lib gdi32.lib'
+    Invoke-Vc 'cl /nologo /O2 /DNDEBUG /MT /LD /W4 /EHsc /Fobuild\ /Fe:build\tomb1.dll src\proxy.cpp src\sha256.cpp src\menu.cpp src\menu_draw.cpp src\fly.cpp src\god.cpp src\air.cpp src\dash.cpp src\weapon.cpp src\jump.cpp src\camera.cpp src\facing.cpp src\grab.cpp src\aim.cpp src\kofont.cpp src\featherfall.cpp src\fireproof.cpp src\aimfire.cpp src\noslide.cpp src\hitfx.cpp src\giveall.cpp src\headshot.cpp src\autopilot.cpp src\fair.cpp src\flare.cpp src\wheel.cpp src\model.cpp src\map.cpp src\map_core.cpp src\gate.cpp src\rock.cpp src\relief.cpp src\quest.cpp src\quest_script.cpp src\quest_ui.cpp src\lara_hd.cpp src\wide_tex.cpp src\testctl.cpp src\ai_panel.cpp src\climb.cpp src\bike.cpp src\bike_sim.cpp src\engine_voice.cpp src\sound.cpp src\sound_mix.cpp src\vorbis.c build\stubs.obj /link /DEF:tomb1.def user32.lib gdi32.lib'
     Write-Host "built: $root\build\tomb1.dll"
     if (-not $Test) { return }
 

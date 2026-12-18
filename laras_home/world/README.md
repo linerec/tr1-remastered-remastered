@@ -251,6 +251,32 @@ against the current question and the resident's record. Only new schedule
 requests can replace a timetable. `--verbose` prints request counts and
 resident IDs, never keys or provider responses.
 
+## Ways to connect, at a glance
+
+`python -B -I world.py --check` lists every way and whether it is ready on this PC. It sends nothing.
+`--connect --provider auto` takes the first ready one, in this order, and says which and why:
+
+| `--provider` | What it uses | What it needs |
+|---|---|---|
+| `anthropic` | Anthropic's API (default `claude-haiku-5-5`; `--model claude-sonnet-5-5` for more care) | `ANTHROPIC_API_KEY` in the environment |
+| `compatible` | Any Chat Completions endpoint: OpenAI, vLLM, a hosted gateway | `TRR_WORLD_ENDPOINT`, `TRR_WORLD_MODEL`, and `TRR_WORLD_KEY` if it wants one |
+| `gemini` | Google's compatible API | `GEMINI_API_KEY` |
+| `local` / `ollama` | A server on this PC: Ollama, LM Studio, llama.cpp (`--endpoint` for another port; `TRR_WORLD_LOCAL` for what auto probes) | The server running with a model loaded; no key |
+| `claude` | Claude Code with your own sign-in, no tools | Claude Code installed and signed in |
+| `codex` | Codex CLI with your own sign-in, read-only sandbox | Codex CLI installed and signed in |
+| none (`--demo`) | The built-in lines | Nothing |
+
+Keys are read from the environment only and are never written anywhere. A request that fails is tried once
+more; after that the resident answers with a built-in line, so the game never waits for a model.
+
+### The mark in the game
+
+Bottom right of the screen in Lara's Home: a dim ring means the companion runs with its built-in lines, a soft
+green dot means an AI is connected, and a ring round the dot means it is writing an answer. The AI's name shows
+for a few seconds when it connects. A small gold dot beside the mark means the street line on screen was
+written by the AI. No mark: no companion is running. `[residents] ai_indicator` in trr.ini: 0 off, 1 the mark,
+2 the mark and the name. The game reads a 32-byte local status block for this and makes no network requests.
+
 ## The street clock
 
 `src/town_day.h` defines eleven periods with seven occupational schedules.

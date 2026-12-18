@@ -15,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bridge import Channel
 from residents import CAST, Resident, check_cast, grounded, render, profile_topic
 from providers import Chat, LOCAL, MODELS, ProviderError, endpoint_url, provider_for
+import providers
+import bridge
 import speech
 import knowledge
 import quest_memory
@@ -62,6 +64,7 @@ class Director:
         self.serial += 1
         answer = actor.respond(p, text, generated, self.request_id or self.serial, self.tick, connected=bool(self.provider))
         self.responses.append((p.item, CAST[p.id]['name'], answer))
+        self.ai_lines = getattr(self, 'ai_lines', 0) + bool(getattr(actor, 'used_ai', False))
         if self.provider and (self.verbose or self.interactive):
             source = 'AI' if actor.used_ai else '기본 대사'
             print(f'[{source}]  {self.calls}/{self.limit}', flush=True)
@@ -298,7 +301,9 @@ def main(args=None):
     choice.add_argument('--setup', action='store_true', help='Choose a mode interactively')
     choice.add_argument('--demo', action='store_true', help='Offline dialogue and schedules')
     choice.add_argument('--connect', action='store_true', help='Opt in to the selected provider')
-    parser.add_argument('--provider', choices=['compatible','local','gemini','anthropic','claude'],default='compatible')
+    choice.add_argument('--check', action='store_true', help='List the ways to connect and which are ready; sends nothing')
+    parser.add_argument('--provider', choices=['auto','compatible','local','ollama','gemini','anthropic','claude','codex'],default='compatible',
+                        help='auto tries: Anthropic key, custom endpoint, Gemini key, a local server, Claude Code, Codex')
     parser.add_argument('--background', action='store_true', help='Also request AI timetables and ambient lines')
     parser.add_argument('--endpoint', help='Custom Chat Completions URL (or TRR_WORLD_ENDPOINT)')
     parser.add_argument('--model', help='Override the preset model ID')
@@ -310,6 +315,9 @@ def main(args=None):
     parser.add_argument('--chat', action='store_true', help='Allow chat in this terminal')
     parser.add_argument('--verbose', action='store_true', help='Print request count and resident IDs')
     opts = parser.parse_args(args)
+    if opts.check:
+        providers.check()
+        return 0
     if opts.setup and not setup(opts):
         return 0
     if not (opts.demo or opts.connect):
@@ -323,7 +331,16 @@ def main(args=None):
     if warning:
         print(warning, flush=True)
     provider = None
+    if opts.connect and opts.provider == 'auto':
+        kind, model, why = providers.detect()
+        print(f'auto: {kind} - {why}', flush=True)
+        if kind == 'offline':
+            opts.connect = False
+        else:
+            opts.provider, opts.model = kind, opts.model or model
     if opts.connect:
+        if opts.provider == 'ollama':
+            opts.provider = 'local'
         if opts.provider == 'compatible':
             opts.endpoint = opts.endpoint or os.getenv('TRR_WORLD_ENDPOINT')
             opts.model = opts.model or os.getenv('TRR_WORLD_MODEL')
@@ -331,9 +348,11 @@ def main(args=None):
             parser.error('Specify --model')
         if opts.provider == 'compatible' and not opts.endpoint:
             parser.error('Specify --endpoint')
-        provider = provider_for(opts.provider,opts.endpoint,opts.model,opts.timeout)
+        provider = providers.Resilient(provider_for(opts.provider,opts.endpoint,opts.model,opts.timeout))
         print(f'{opts.provider} / {provider.model}   최대 {opts.requests}회', flush=True)
     channel = Channel()
+    status = bridge.Status(providers.LABELS.get(opts.provider if provider else 'offline', 'AI'))
+    seen = 0
     director = Director(provider, opts.requests, opts.interval, opts.language, opts.verbose, opts.background)
     terminal = Conversation() if opts.setup or opts.chat else None
     director.interactive = bool(terminal)
@@ -352,12 +371,16 @@ def main(args=None):
                 records = director.frame(*frame, time.monotonic(), channel.question)
                 if records is not None:
                     channel.publish(frame[0], records)
+            ai = getattr(director, 'ai_lines', 0)
+            status.set(bridge.THINKING if provider and director.pending else bridge.IDLE if provider else bridge.OFFLINE, ai > seen)
+            seen = ai
             if terminal and not terminal.tick(director, channel):
                 break
             time.sleep(0.08)
     except KeyboardInterrupt:
         pass
     finally:
+        status.close()
         channel.close()
         director.close()
     return 0

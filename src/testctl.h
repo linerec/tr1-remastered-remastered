@@ -18,6 +18,7 @@
 //   town menu             open the resident memory settings
 //   town up/down/left/right/send/close   one editor action without touching the keyboard
 //   town weather auto|clear|rain|wet   Home weather for this test session
+//   town weather snow | choose clear|rain|snow|auto | hour auto|morning|noon|evening|night   the player's choices (weather.h)
 //   town time HH:MM       advance to that borough time (00:00 through 23:59, next day if earlier)
 //   town later/day/week   advance only the isolated borough clock by three hours, a day or a week
 //   town checkpoint       write, validate and remove a temporary test memory file

@@ -238,7 +238,57 @@ void collect(uint8_t* lara, Packet& data) {
     }
 }
 
+// The companion's own small status block (bridge.py Status): read only, never locked, never written here.
+struct AiStatus { uint32_t magic, state, tick, lines; char label[16]; };
+static_assert(sizeof(AiStatus) == 32, "bridge.py STATUS");
+uint32_t g_ai_lines = 0;
+std::atomic<int> g_ai_show{-1};          // [residents] ai_indicator (the Lara's Home panel changes it)
+std::atomic<int> g_ai_state{0};          // as last read, for the panel
+std::atomic<uint32_t> g_ai_lines_now{0};  // the AI lines the companion has written this run, for the panel
+std::mutex g_ai_label_mx;
+wchar_t g_ai_label_now[20] = L"";
+void ai_mark(bool home) {
+    int show = g_ai_show.load();
+    if (show < 0) g_ai_show = show = cfg_int(L"residents", L"ai_indicator", 2);
+    AiStatus s{};
+    if (home) {   // (read with the mark off too: the AI panel shows it)
+        if (HANDLE h = OpenFileMappingW(FILE_MAP_READ, FALSE, L"Local\\TRR.Home.World.v7.status")) {
+            if (void* v = MapViewOfFile(h, FILE_MAP_READ, 0, 0, sizeof s)) { memcpy(&s, v, sizeof s); UnmapViewOfFile(v); }
+            CloseHandle(h);
+        }
+    }
+    int state = 0;
+    if (s.magic == magic && s.state >= 1 && s.state <= 3 && GetTickCount() - s.tick < 4000) state = int(s.state);
+    wchar_t label[20]{};
+    for (int i = 0; i < 15 && s.label[i] >= 32 && s.label[i] < 127; ++i) label[i] = wchar_t(s.label[i]);
+    g_ai_state = state;
+    g_ai_lines_now = state ? s.lines : 0;
+    {
+        std::lock_guard<std::mutex> lk(g_ai_label_mx);
+        wcscpy_s(g_ai_label_now, label);
+    }
+    const ULONGLONG now = GetTickCount64();
+    bool dirty = false;
+    if (state != g_ui.ai || wcscmp(label, g_ui.ai_label) || show != g_ui.ai_show) {
+        // Answering and back is not news: the label comes up only when a companion arrives, leaves or changes.
+        if ((state >= 2) != (g_ui.ai >= 2) || (state == 0) != (g_ui.ai == 0) || wcscmp(label, g_ui.ai_label)) g_ui.ai_ms = now;
+        if (state != g_ui.ai) log("world: companion status %d (%ls)", state, label);
+        g_ui.ai = state; g_ui.ai_show = show;
+        wcscpy_s(g_ui.ai_label, label);
+        dirty = true;
+    }
+    if (state && s.lines != g_ai_lines) { g_ai_lines = s.lines; if (g_ui.ambient[0]) { g_ui.ai_line = true; dirty = true; } }
+    if (!g_ui.ambient[0] && g_ui.ai_line) { g_ui.ai_line = false; dirty = true; }
+    static bool shown = false;      // one repaint when the label's few seconds are over
+    const bool up = g_ui.ai_ms && now - g_ui.ai_ms < 6000;
+    if (up != shown) { shown = up; dirty = true; }
+    if (dirty) ui_dirty();
+}
+
 void poll(uint8_t* lara) {
+    static uint32_t ai_tick = 0;
+    const bool home = g_sess.level == 0;
+    if (!home || ++ai_tick % 8 == 0) ai_mark(home);
     if (g_sess.level != 0 || !street::state().ready) {
         if (live.owner) reset();
         return;

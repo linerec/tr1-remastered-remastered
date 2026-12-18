@@ -274,6 +274,10 @@ bool run_queue() {
             std::string cmd;
             std::getline(in >> std::ws,cmd);
             quest_test_town(cmd.c_str());
+        } else if (op == "ai") {   // ai start demo | stop | check (the AI panel's companion)
+            std::string cmd;
+            std::getline(in >> std::ws, cmd);
+            if (!ai_test(cmd.c_str())) log("testctl: ai refused: %s", cmd.c_str());
         } else if (op == "alarm") {
             quest_test_alarm();
         } else if (op == "gesture") {

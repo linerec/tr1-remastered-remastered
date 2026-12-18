@@ -1,8 +1,9 @@
 // Offline test for menu.cpp (the start screen, Customize, Cheats: what each key does, what is switched and saved),
 // gate.cpp (the game's input poll held back while a menu is open) and menu_draw.cpp (each screen painted: where it is
 // opaque and where it is clear). No window and no thread: the menus are built with menu_test_setup and driven with
-// menu_test_key. With TRR_MENU_PNG=<folder> it also saves each screen as PNG, over <folder>\bg_title.png /
-// bg_level.png when they are there (to look at).
+// menu_test_key, and the mouse with menu_test_mouse (where the last drawing put each row). The AI panel is
+// ai_panel.cpp itself (its settings in the stubs below; nothing started, no key written). With TRR_MENU_PNG=<folder> it
+// also saves each screen as PNG, over <folder>\bg_title.png / bg_level.png when they are there (to look at).
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <cstdarg>
@@ -38,6 +39,17 @@ int cfg_int(const wchar_t* s, const wchar_t* k, int def) {
 void cfg_str(const wchar_t*, const wchar_t*, const wchar_t* def, wchar_t* out, int n) { wcscpy_s(out, n, def); }
 UINT cfg_vk(const wchar_t*, const wchar_t*, const wchar_t*) { return VK_HOME; }
 void cfg_set_int(const wchar_t* s, const wchar_t* k, int v) { g_saved[std::wstring(s) + L"/" + k] = v; }
+static std::map<std::wstring, std::wstring> g_saved_str;   // what cfg_set_str wrote
+void cfg_set_str(const wchar_t* s, const wchar_t* k, const wchar_t* v) { g_saved_str[std::wstring(s) + L"/" + k] = v; }
+const wchar_t* cfg_dir() { return L"Z:\\trr_menu_test"; }
+int ai_companion(wchar_t* label, int n, uint32_t* lines) {
+    if (label && n > 0) label[0] = 0;
+    if (lines) *lines = 0;
+    return 0;
+}
+static int g_ai_mark = 1;
+int ai_indicator() { return g_ai_mark; }
+void ai_indicator_set(int m) { g_ai_mark = m; }
 void beep_async(int) {}
 bool game_focused() { return true; }
 bool aim_crosshair_wanted() { return false; }
@@ -90,16 +102,44 @@ bool rock_shader_progress(ShaderProgress* p) {
     *p = ShaderProgress{g_sp_test, 37, 12, 21, 56};
     return true;
 }
-int rock_panel_rows(int panel) { return panel == kPanelGraphics ? 4 : panel == kPanelWorld ? 4 : 0; }
+int g_home_steps = 0, g_home_kind = 0;
+float g_home_frac = -1;   // what the mouse set on a bar
+int rock_panel_rows(int panel) {
+    if (panel == kPanelAi) return ai_panel_rows();
+    return panel == kPanelGraphics ? 4 : panel == kPanelWorld ? 4 : panel == kPanelHome ? 9 : 0;
+}
 void rock_panel_row(int panel, int i, RockRowInfo* r) {
     *r = RockRowInfo{};
+    if (panel == kPanelAi) {
+        ai_panel_row(i, r);
+        return;
+    }
     static const wchar_t* const looks[] = {L"My look", L"Default", L"Rough cliffs"};
     static const wchar_t* const tiers[] = {L"Auto (High)", L"Lowest", L"Low"};
+    if (panel == kPanelHome) {   // (as rock.cpp has them)
+        static const wchar_t* const kinds[] = {L"Clear", L"Rain", L"Snow", L"Auto"};
+        struct H { const wchar_t *name, *group; int kind; float frac; const wchar_t* value; };
+        static const H h[] = {{L"Weather", L"WEATHER AND TIME", 1, 0, nullptr}, {L"Time of day", nullptr, 1, 0, L"Evening"},
+                              {L"How hard it falls", nullptr, 2, 0.8f, L"80%"}, {L"Changes", nullptr, 1, 0, L"Natural"},
+                              {L"Wet ground and pools", L"RAIN", 2, 0.67f, L"1.0\u00D7"}, {L"Snow depth", L"SNOW", 2, 0.3f, L"90"},
+                              {L"Tracks of cars and people", nullptr, 0, 0, nullptr}, {L"Clear the ground now", nullptr, 6, 0, L"Clear"},
+                              {L"AI companion", L"TOWNSFOLK", 3, 0, L"Built-in lines"}};
+        r->name = h[i].name; r->group = h[i].group; r->kind = h[i].kind; r->frac = h[i].frac; r->on = true;
+        if (i == 2 && g_home_frac >= 0) {
+            r->frac = g_home_frac;
+            swprintf_s(r->value, L"%.0f%%", g_home_frac * 100);
+        } else {
+            wcscpy_s(r->value, h[i].value ? h[i].value : kinds[g_home_kind]);
+        }
+        if (i == 8) r->opens = kPanelAi;
+        if (i == 0) r->desc = L"Rain wets the ground and fills pools; snow falls and lies deep.";
+        return;
+    }
     if (i == 0) { r->name = L"Graphics"; r->kind = 0; r->on = rock_mod.on; r->desc = L"Switch it to compare."; return; }
     if (panel == kPanelGraphics) {
         if (i == 1) { r->name = L"Quality"; r->group = L"PERFORMANCE"; r->kind = 1; wcscpy_s(r->value, tiers[g_rock_quality]); }
         if (i == 2) { r->name = L"Anti-aliasing"; r->group = L"PICTURE"; r->kind = 2; r->frac = g_rock_aa / 2; swprintf_s(r->value, L"%.2f\u00D7", g_rock_aa); }
-        if (i == 3) { r->name = L"World"; r->group = L"WORLD"; r->kind = 3; wcscpy_s(r->value, L"rock, snow, air, water"); r->desc = L"Enter opens them."; }
+        if (i == 3) { r->name = L"World"; r->group = L"WORLD"; r->kind = 3; r->opens = kPanelWorld; wcscpy_s(r->value, L"rock, snow, air, water"); r->desc = L"Enter opens them."; }
         return;
     }
     if (i == 1) { r->name = L"Look"; r->group = L"ROUGH ROCK"; r->kind = 1; wcscpy_s(r->value, looks[g_rock_look]); r->desc = L"Ready-made looks."; }
@@ -107,7 +147,16 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
     if (i == 3) { r->name = L"Cracks"; r->group = L"ROCK SURFACE"; r->kind = 2; r->frac = 0.55f; wcscpy_s(r->value, L"1.65\u00D7"); }
 }
 void rock_panel_step(int panel, int i, int dir) {
+    if (panel == kPanelAi) {
+        ai_panel_step(i, dir);
+        return;
+    }
     ++g_rock_steps;
+    if (panel == kPanelHome) {
+        ++g_home_steps;
+        if (i == 0) g_home_kind = (g_home_kind + (dir < 0 ? 3 : 1)) % 4;
+        return;
+    }
     if (i == 0) rock_mod.on = !rock_mod.on;
     if (panel == kPanelGraphics) {
         if (i == 1) g_rock_quality = (g_rock_quality + (dir < 0 ? 2 : 1)) % 3;
@@ -117,7 +166,21 @@ void rock_panel_step(int panel, int i, int dir) {
     if (i == 1) g_rock_look = (g_rock_look + (dir < 0 ? 2 : 1)) % 3;
     if (i == 2 && dir) g_rock_amp += 4.0f * dir;
 }
-void rock_panel_closed() { ++g_rock_saves; }
+void rock_panel_closed() {
+    ai_panel_closed();
+    ++g_rock_saves;
+}
+void rock_panel_set(int panel, int i, float frac) {
+    if (panel == kPanelAi) ai_panel_set(i, frac);
+    else if (panel == kPanelHome && i == 2) g_home_frac = frac < 0 ? 0 : frac > 1 ? 1 : frac;
+}
+void rock_panel_text_get(int panel, int i, wchar_t* out, int n) {
+    if (panel == kPanelAi) ai_panel_text_get(i, out, n);
+    else if (n > 0) out[0] = 0;
+}
+void rock_panel_text(int panel, int i, const wchar_t* text) {
+    if (panel == kPanelAi) ai_panel_text(i, text);
+}
 
 void menu_test_setup(Mod* const* mods, int count);
 void menu_test_key(int k);
@@ -125,6 +188,9 @@ void menu_test_start();
 int menu_test_screen();
 bool menu_test_trr();
 void menu_test_view(ui::View* v);
+void menu_test_mouse(float x, float y, int press, int release, int wheel);
+void menu_test_char(wchar_t ch);
+bool menu_test_editing();
 namespace testctl {
 uint32_t poll(uint32_t flags, void*) { return flags; }   // (the test channel is off here)
 }  // namespace testctl
@@ -138,7 +204,7 @@ static void check(bool ok, const char* what) {
     if (!ok) ++g_fail;
 }
 
-enum { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_ESC, K_R, K_OPTIONS, K_CHEATS, K_ROCK, K_G, K_W };
+enum { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_ESC, K_R, K_OPTIONS, K_CHEATS, K_ROCK, K_G, K_W, K_H, K_A };
 static void key(int k, int times = 1) {
     for (int i = 0; i < times; ++i) menu_test_key(k);
 }
@@ -173,6 +239,43 @@ static uint32_t __fastcall fake_poll(void* block, int) {
 }
 
 static int alpha_at(const std::vector<uint32_t>& px, int w, int x, int y) { return static_cast<int>(px[y * w + x] >> 24); }
+
+// The mouse: the middle of a place the last drawing has (false: not there).
+static bool point(int what, int index, int part, float* x, float* y) { return ui::hit_find(what, index, part, x, y); }
+static bool click(int what, int index, int part = ui::PART_ROW) {
+    float x, y;
+    if (!point(what, index, part, &x, &y)) return false;
+    menu_test_mouse(x, y, 1, 1, 0);
+    return true;
+}
+static int ai_row(const wchar_t* name) {
+    const ui::View& v = view();
+    for (int i = 0; i < v.rock_n; ++i)
+        if (wcscmp(v.rock[i].name, name) == 0) return i;
+    return -1;
+}
+static void type(const wchar_t* s) {
+    for (; *s; ++s) menu_test_char(*s);
+}
+// The pointer drawn over a picture (it is a window of its own in the game).
+static void pointer_over(std::vector<uint32_t>& px, int w, int h, float fx, float fy) {
+    const int n = 26;
+    std::vector<uint32_t> p(n * n);
+    if (!ui::render_pointer(p.data(), n)) return;
+    for (int y = 0; y < n; ++y)
+        for (int x = 0; x < n; ++x) {
+            const int tx = static_cast<int>(fx) - 1 + x, ty = static_cast<int>(fy) - 1 + y;
+            if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
+            const uint32_t s = p[y * n + x], d = px[ty * w + tx];
+            const uint32_t a = s >> 24;
+            uint32_t o = 0;
+            for (int c = 0; c < 32; c += 8) {
+                const uint32_t sc = (s >> c) & 255, dc = (d >> c) & 255;
+                o |= ((sc + dc * (255 - a) / 255) & 255) << c;
+            }
+            px[ty * w + tx] = o;
+        }
+}
 
 int main() {
     Mod* mods[] = {&giveall_mod, &wheel_mod, &map_mod, &minimap_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod,
@@ -525,8 +628,41 @@ int main() {
     key(K_G);
     v = view();
     check(v.rock_panel == kPanelGraphics && v.rock_sel == 1, "G in World: back to Graphics, on the row it had");
+    printf("11b. H opens Lara's Home (weather, time, snow, AI) from Graphics, World and Customize\n");
+    key(K_H);
+    v = view();
+    check(v.rock_panel == kPanelHome && v.rock_sel == 0 && v.rock_n == 9 && wcscmp(v.rock[8].group, L"TOWNSFOLK") == 0,
+          "H: Lara's Home, its nine rows, the first selected");
+    key(K_RIGHT, 2);
+    check(g_home_kind == 2 && wcscmp(view().rock[0].value, L"Snow") == 0, "Right x2 on Weather: Snow");
+    key(K_DOWN, 7);
+    const int hs = g_home_steps;
+    key(K_LEFT);
+    key(K_RIGHT);
+    check(g_home_steps == hs && view().rock_panel == kPanelHome, "Left / Right on Clear the ground now (a button): nothing");
+    key(K_ENTER);
+    check(g_home_steps == hs + 1, "Enter on Clear the ground now: acts");
+    v = view();
+    check(ui::render(v, px.data(), W, H), "Lara's Home painted");
+    shot("menu_home", "bg_level.png");
+    key(K_DOWN);
+    key(K_ENTER);
+    check(view().rock_panel == kPanelAi && view().rock_sel == 0, "Enter on AI companion: the AI panel, its own");
+    key(K_ESC);
+    check(view().rock_panel == kPanelHome && view().rock_sel == 8, "Esc: back in Lara's Home, on AI companion");
+    key(K_W);
+    check(view().rock_panel == kPanelWorld, "W in Lara's Home: World");
+    key(K_H);
+    check(view().rock_panel == kPanelHome, "H in World: Lara's Home");
+    key(K_ESC);
+    v = view();
+    check(v.rock_panel == kPanelGraphics && v.rock_sel == 1, "Esc in Lara's Home: back to Graphics, on the row it had");
     key(K_ESC);
     check(menu_test_screen() == ui::S_CUSTOMIZE && g_rock_saves == 2, "Esc: saved, back in Customize");
+    key(K_H);
+    check(menu_test_screen() == ui::S_ROCK && view().rock_panel == kPanelHome, "H in Customize: Lara's Home at once");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_CUSTOMIZE && g_rock_saves == 3, "Esc: saved, back in Customize");
     key(K_ESC);
     menu_test_start();
     key(K_G);
@@ -534,12 +670,147 @@ int main() {
     check(menu_test_screen() == ui::S_ROCK && v.rock_panel == kPanelGraphics && v.rock_back, "start screen, G: Graphics");
     check(ui::render(v, px.data(), W, H), "painted");
     key(K_ESC);
-    check(menu_test_screen() == ui::S_START && g_rock_saves == 3, "Esc: saved, back on the start screen");
+    check(menu_test_screen() == ui::S_START && g_rock_saves == 4, "Esc: saved, back on the start screen");
     v = view();
     check(ui::render(v, px.data(), W, H), "the start screen painted with Graphics beside Customize");
     shot("menu_start_graphics", "bg_title.png");
     key(K_ESC);
     check(menu_test_screen() == ui::S_NONE, "Esc: the start screen closes");
+    g_in_level = false;
+
+    printf("12. The AI panel (A in Customize): text rows typed in, the mouse in every panel\n");
+    g_in_level = true;
+    key(K_OPTIONS);
+    key(K_A);
+    v = view();
+    check(menu_test_screen() == ui::S_ROCK && v.rock_panel == kPanelAi && v.rock_n >= 8, "A in Customize: the AI panel");
+    check(wcscmp(v.rock[0].name, L"Companion") == 0 && v.rock[0].kind == 4 && v.rock[1].kind == 6,
+          "its status first, then Start");
+    check(ui::render(v, px.data(), W, H), "the AI panel painted (Built-in lines)");
+    shot("menu_ai", "bg_level.png");
+    int svc = ai_row(L"Service");
+    for (int i = 0; i < 6; ++i) {   // Built-in -> Local model: the arrow on the right, six clicks
+        ui::render(view(), px.data(), W, H);
+        click(ui::HIT_ROCK, svc, ui::PART_MORE);
+    }
+    v = view();
+    const int model = ai_row(L"Model"), server = ai_row(L"Server address");
+    check(model > 0 && server > 0 && ai_row(L"API key") < 0 && v.rock[model].kind == 5,
+          "clicked to Local model: Model and Server address, no key");
+    ui::render(view(), px.data(), W, H);
+    float mx = 0, my = 0;
+    check(point(ui::HIT_ROCK, model, ui::PART_ROW, &mx, &my), "the Model row is where it was drawn");
+    menu_test_mouse(mx, my, 0, 0, 0);
+    check(view().rock_sel == model, "pointing: Model selected");
+    menu_test_mouse(mx, my, 1, 1, 0);
+    check(menu_test_editing() && view().edit_row == model, "a click: typing in it");
+    type(L"qwen3:8x");
+    menu_test_char(0x08);
+    type(L"b");
+    check(wcscmp(view().edit_text, L"qwen3:8b") == 0, "typed (a Backspace too)");
+    v = view();
+    ui::render(v, px.data(), W, H);
+    pointer_over(px, W, H, mx + 160, my + 6);
+    shot("menu_ai_typing", "bg_level.png");
+    menu_test_char(0x0D);
+    check(!menu_test_editing() && wcsstr(view().rock[model].value, L"qwen3:8b") != nullptr, "Enter: kept, the row shows it");
+    ui::render(view(), px.data(), W, H);
+    click(ui::HIT_ROCK, model);
+    menu_test_char(0x01);
+    type(L"llama3.2");
+    check(wcscmp(view().edit_text, L"llama3.2") == 0 && view().edit_all == false, "Ctrl+A, then typing: all of it replaced");
+    menu_test_char(0x1B);
+    check(!menu_test_editing() && wcsstr(view().rock[model].value, L"qwen3:8b") != nullptr, "Esc: dropped, the old one kept");
+    ui::render(view(), px.data(), W, H);
+    click(ui::HIT_ROCK, server);
+    type(L"x");
+    float ox = 0, oy = 0;
+    check(point(ui::HIT_PANEL, -1, ui::PART_ROW, &ox, &oy), "the panel");
+    menu_test_mouse(ox, oy, 1, 1, 0);
+    check(!menu_test_editing() && wcscmp(view().rock[server].value, L"x") == 0, "a click elsewhere: kept");
+    for (int i = 0; i < 3; ++i) {   // Local -> Claude API (key): the arrow on the left
+        ui::render(view(), px.data(), W, H);
+        click(ui::HIT_ROCK, svc, ui::PART_LESS);
+    }
+    const int keyrow = ai_row(L"API key");
+    check(keyrow > 0 && view().rock[keyrow].secret, "Claude API: an API key row, typed unseen");
+    ui::render(view(), px.data(), W, H);
+    click(ui::HIT_ROCK, keyrow);
+    check(menu_test_editing() && view().edit_text[0] == 0, "a key starts empty (never shown)");
+    type(L"abc");
+    check(wcscmp(view().edit_text, L"\u2022\u2022\u2022") == 0, "shown as dots");
+    menu_test_char(0x1B);
+    check(!menu_test_editing(), "Esc: dropped (nothing written)");
+    for (int i = 0; i < 3; ++i) {   // back to Built-in lines
+        ui::render(view(), px.data(), W, H);
+        click(ui::HIT_ROCK, svc, ui::PART_LESS);
+    }
+    check(ai_row(L"Model") < 0, "Built-in lines again");
+    const int anchor = view().rock_anchor;
+    ui::render(view(), px.data(), W, H);
+    menu_test_mouse(ox, oy, 0, 0, -1);
+    check(view().rock_anchor == anchor + 2, "the wheel scrolls the list");
+    ui::render(view(), px.data(), W, H);
+    check(click(ui::HIT_KEY, ui::KEY_ESC), "the keys line: Esc there");
+    check(menu_test_screen() == ui::S_CUSTOMIZE, "clicked Esc: back in Customize");
+    check(g_saved[L"ai/service"] == 0 && g_saved_str[L"ai/model_local"] == L"qwen3:8b" &&
+              g_saved_str[L"ai/server_local"] == L"x",
+          "the AI panel closed: its settings saved (the model typed for Local model)");
+    ui::render(view(), px.data(), W, H);
+    const int mm = feature(L"Minimap");
+    const bool before = view().f[mm].on;
+    check(click(ui::HIT_FEATURE, mm) && view().sel == mm && view().f[mm].on != before, "Customize: a click switches a row");
+    click(ui::HIT_FEATURE, mm);
+    ui::render(view(), px.data(), W, H);
+    check(click(ui::HIT_KEY, ui::KEY_H) && view().rock_panel == kPanelHome, "the keys line: H, Lara's Home");
+    ui::render(view(), px.data(), W, H);
+    const int st = g_home_steps;
+    click(ui::HIT_ROCK, 6);
+    check(g_home_steps == st + 1 && view().rock_sel == 6, "a switch clicked");
+    const int kind = g_home_kind;
+    click(ui::HIT_ROCK, 0, ui::PART_LESS);
+    check(g_home_kind == (kind + 3) % 4, "a choice: the left arrow goes back");
+    ui::render(view(), px.data(), W, H);
+    float bx = 0, by = 0;
+    check(point(ui::HIT_ROCK, 2, ui::PART_BAR, &bx, &by), "the bar of How hard it falls");
+    ui::Hit bar = ui::hit_at(bx, by);
+    const float bw = bar.x1 - bar.x0;
+    menu_test_mouse(bar.x0 + bw * 0.25f, by, 1, 0, 0);
+    check(g_home_frac > 0.2f && g_home_frac < 0.3f, "pressed on the bar: the value there");
+    menu_test_mouse(bar.x0 + bw * 0.75f, by + 40, 0, 0, 0);
+    check(g_home_frac > 0.7f && g_home_frac < 0.8f, "dragged (off the row too): follows");
+    v = view();
+    ui::render(v, px.data(), W, H);
+    pointer_over(px, W, H, bar.x0 + bw * 0.75f, by);
+    shot("menu_home_drag", "bg_level.png");
+    menu_test_mouse(bar.x0 + bw * 0.75f, by, 0, 1, 0);
+    menu_test_mouse(bar.x0, by + 200, 0, 0, 0);
+    check(g_home_frac > 0.7f && g_home_frac < 0.8f, "let go: it stays");
+    ui::render(view(), px.data(), W, H);
+    check(click(ui::HIT_KEY, ui::KEY_ESC) && menu_test_screen() == ui::S_CUSTOMIZE, "Esc clicked: Customize");
+    key(K_ESC);
+    key(K_CHEATS);
+    ui::render(view(), px.data(), W, H);
+    const int gi = g_give_i;
+    float cx = 0, cy = 0;
+    bool given = false;
+    for (int i = 0; i < view().cheat_n; ++i)
+        if (wcsstr(view().c[i].name, L"items") && point(ui::HIT_CHEAT, i, ui::PART_ROW, &cx, &cy)) {
+            menu_test_mouse(cx, cy, 1, 1, 0);
+            given = true;
+        }
+    check(given && g_give_i == gi + 1, "Cheats: a click gives");
+    key(K_CHEATS);
+    menu_test_start();
+    ui::render(view(), px.data(), W, H);
+    float tx = 0, ty = 0;
+    point(ui::HIT_CARD, 0, ui::PART_ROW, &tx, &ty);
+    menu_test_mouse(tx, ty, 0, 0, 0);
+    check(view().start_sel == 0, "start screen: pointing at Classic chooses it");
+    point(ui::HIT_CARD, 1, ui::PART_ROW, &tx, &ty);
+    menu_test_mouse(tx, ty, 0, 0, 0);
+    check(view().start_sel == 1, "and at TRR");
+    key(K_ESC);
     g_in_level = false;
 
     printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);

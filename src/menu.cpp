@@ -13,16 +13,29 @@
 //   * Cheats ([menu] cheat_key, F11): a panel of its own (crimson): God Mode, Fly Mode, Infinite Oxygen, Fireproof,
 //     Feather Fall, Sure Footing, Double Jump, Infinite Jump switch at once, and Give (all weapons / all items here).
 //     Never saved: all off whenever the game starts.
+//   * The Graphics panels (Graphics, World, Lara's Home) and the AI panel: rows of switches, choices, values with a
+//     bar, text fields and buttons; Esc goes back to the panel before.
 // While a menu is open the game reads no input (gate.cpp), and in a level Customize and Cheats hold the game (the wheel's
 // control phase hook, wheel.cpp), as its own menus do.
+//
+// The mouse works in every menu too: while one is open (the game in front) a low-level mouse hook, on a thread of its
+// own, takes the mouse from the game. The game keeps Windows' cursor where it is, so the menu has a pointer of its own
+// (a small window over the overlay, moved without drawing the menu again). Pointing selects; a click switches, chooses
+// (on the left half of a choice: back), opens, presses; a value's bar follows a drag; the wheel scrolls; the right
+// button goes back (Esc); the keys line at the bottom can be clicked. A click on a text row types in it: the letters
+// come to the game window as WM_CHAR, taken there while typing (its window procedure wrapped once); Ctrl+V pastes,
+// Ctrl+A selects all, Enter keeps, Esc drops; a click elsewhere keeps.
 //
 // Keys (game window focused): Up / Down select (held: repeat), Left / Right / Enter / Space switch or choose, Esc closes
 // (Backspace too); numpad 8 / 2 / 4 / 6 as the arrows.
 //
 // The same thread draws the aim-mode crosshair: a second click-through window, colour-keyed so only the crosshair
 // shows, kept at the centre of the game window while aim_crosshair_wanted() ([aimmode] crosshair, crosshair_size).
+#include <atomic>
 #include <cstring>
 #include <cwchar>
+#include <mutex>
+#include <string>
 
 #include "common.h"
 #include "home_story.h"
@@ -146,9 +159,11 @@ int g_start_sel = 1, g_start_card = 1;
 int g_sel = -1;                      // Customize: -1 the TRR switch, else a feature
 bool g_from_start = false;
 int g_cheat_sel = 0;
-int g_rock_panel = kPanelGraphics;  // the Graphics panel, or World (opened from it)
+int g_rock_panel = kPanelGraphics;  // the Graphics panel, or World / Lara's Home (opened from it)
 int g_rock_sel = 0;
-int g_rock_sel_graphics = 0;         // the row Graphics had while World is open
+int g_rock_sel_graphics = 0;         // the row Graphics had while another panel is open
+int g_rock_anchor = 0;               // the row the panel's list scrolls to show (the keys' selection; the mouse wheel)
+int g_rock_stack[4] = {}, g_rock_stack_sel[4] = {}, g_rock_stack_n = 0;   // the panels Esc goes back to, their rows
 enum RockFrom { FROM_KEY, FROM_CUSTOMIZE, FROM_START };
 int g_rock_from = FROM_KEY;          // where the Graphics panel was opened (Esc goes back there)
 UINT g_vk_rock = 0;                  // [rock] key: opens the Graphics panel directly (none by default)
@@ -407,9 +422,155 @@ void build(Mod* const* mods, int count) {
     g_give = find("giveall") != nullptr;
 }
 
+// ---------------------------------------------------------------- typing (a text row of a panel)
+struct Edit {
+    bool on = false, all = false, secret = false;
+    int panel = 0, row = 0;
+    int done = 0;   // 1 keep it (Enter), 2 drop it (Esc): the menu thread finishes
+    std::wstring text;
+};
+Edit g_edit;
+std::mutex g_edit_mx;
+std::atomic<bool> g_editing{false}, g_edit_dirty{false};
+ULONGLONG g_edit_quiet = 0;   // until then the keys are not the menu's (the Enter or Esc that ended the typing)
+WNDPROC g_game_proc = nullptr;
+HWND g_game_proc_wnd = nullptr;
+
+void wipe(std::wstring& s) {
+    if (!s.empty()) SecureZeroMemory(&s[0], s.size() * sizeof(wchar_t));
+    s.clear();
+}
+
+// A character typed into the game window (its thread), or the test's.
+void edit_char(HWND h, wchar_t ch) {
+    std::wstring add;
+    if (ch == 0x16) {   // Ctrl+V: the clipboard's text, its first line, without the spaces round it
+        if (OpenClipboard(h)) {
+            if (HANDLE d = GetClipboardData(CF_UNICODETEXT)) {
+                if (const wchar_t* p = static_cast<const wchar_t*>(GlobalLock(d))) {
+                    add = p;
+                    GlobalUnlock(d);
+                }
+            }
+            CloseClipboard();
+        }
+        const size_t a = add.find_first_not_of(L" \t\r\n");
+        if (a == std::wstring::npos) {
+            wipe(add);
+        } else {
+            add.erase(0, a);
+            const size_t e = add.find_first_of(L"\r\n");
+            if (e != std::wstring::npos) add.resize(e);
+            while (!add.empty() && (add.back() == L' ' || add.back() == L'\t')) add.pop_back();
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lk(g_edit_mx);
+        if (g_edit.on && !g_edit.done) {
+            if (ch == 0x0D) {
+                g_edit.done = 1;
+            } else if (ch == 0x1B) {
+                g_edit.done = 2;
+            } else if (ch == 0x01) {   // Ctrl+A
+                g_edit.all = true;
+            } else if (ch == 0x08 || ch == 0x7F) {   // Backspace (Ctrl+Backspace, or all selected: all of it)
+                if (g_edit.all || ch == 0x7F) wipe(g_edit.text);
+                else if (!g_edit.text.empty()) g_edit.text.pop_back();
+                g_edit.all = false;
+            } else if (ch == 0x16 || ch >= 32) {
+                if (ch != 0x16) add.assign(1, ch);
+                if (!add.empty() && g_edit.all) wipe(g_edit.text);
+                if (!add.empty()) g_edit.all = false;
+                for (wchar_t c : add)
+                    if (c >= 32 && c != 127 && !(c >= 0xD800 && c <= 0xDFFF) && g_edit.text.size() < 300) g_edit.text += c;
+            }
+        }
+    }
+    wipe(add);
+    g_edit_dirty = true;
+}
+
+LRESULT CALLBACK edit_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (g_editing) {
+        if (m == WM_CHAR) {
+            edit_char(h, static_cast<wchar_t>(w));
+            return 0;
+        }
+        if (m == WM_KEYDOWN || m == WM_KEYUP || m == WM_DEADCHAR) return 0;   // the game sees no keys meanwhile
+    }
+    return CallWindowProcW(g_game_proc, h, m, w, l);
+}
+
+// The game window's procedure wrapped (once): where the typed letters arrive.
+void edit_hook() {
+    HWND game = game_window_cached();
+    if (!game || g_game_proc_wnd == game) return;
+    DWORD pid = 0;
+    if (!GetWindowThreadProcessId(game, &pid) || pid != GetCurrentProcessId()) return;
+    g_game_proc = reinterpret_cast<WNDPROC>(GetWindowLongPtrW(game, GWLP_WNDPROC));   // (before: it may run at once)
+    if (!g_game_proc) return;
+    const LONG_PTR prev = SetWindowLongPtrW(game, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(edit_proc));
+    if (!prev) {
+        log("menu: typing not possible (%lu)", GetLastError());
+        return;
+    }
+    g_game_proc = reinterpret_cast<WNDPROC>(prev);
+    g_game_proc_wnd = game;
+    log("menu: typing ready (window Unicode %d)", static_cast<int>(IsWindowUnicode(game)));
+}
+
+void edit_begin(int row, bool secret) {
+    wchar_t buf[320] = L"";
+    if (!secret) rock_panel_text_get(g_rock_panel, row, buf, 320);   // (a key starts empty: it is never shown)
+    {
+        std::lock_guard<std::mutex> lk(g_edit_mx);
+        wipe(g_edit.text);
+        g_edit = Edit{};
+        g_edit.on = true;
+        g_edit.secret = secret;
+        g_edit.panel = g_rock_panel;
+        g_edit.row = row;
+        g_edit.text = buf;
+    }
+    g_editing = true;
+    edit_hook();
+    g_dirty = true;
+    log("menu: typing in row %d of panel %d", row, g_rock_panel);
+}
+
+void edit_end(bool keep) {
+    std::wstring t;
+    int panel = 0, row = 0;
+    {
+        std::lock_guard<std::mutex> lk(g_edit_mx);
+        if (!g_edit.on) return;
+        t.swap(g_edit.text);
+        panel = g_edit.panel;
+        row = g_edit.row;
+        g_edit = Edit{};
+    }
+    g_editing = false;
+    if (keep) rock_panel_text(panel, row, t.c_str());
+    wipe(t);
+    g_edit_quiet = GetTickCount64() + 250;
+    g_dirty = true;
+    log("menu: typing %s", keep ? "kept" : "dropped");
+}
+
+// The menu thread: Enter or Esc was typed.
+void edit_poll() {
+    int done = 0;
+    {
+        std::lock_guard<std::mutex> lk(g_edit_mx);
+        done = g_edit.on ? g_edit.done : 0;
+    }
+    if (done) edit_end(done == 1);
+}
+
 // ---------------------------------------------------------------- the screens
 
 void open_screen(ui::Screen s, const char* why) {
+    edit_end(false);
     const bool was = g_screen != ui::S_NONE;
     g_screen = s;
     g_alive_ms = GetTickCount64();
@@ -420,6 +581,7 @@ void open_screen(ui::Screen s, const char* why) {
 }
 
 void close_menu(const char* why) {
+    edit_end(false);
     const int s = g_screen;
     g_screen = ui::S_NONE;
     g_dirty = true;
@@ -457,30 +619,73 @@ Feat* rock_feat() {
 
 // The Graphics panel: live changes while the game waits behind it. From Customize (its row, or G anywhere there) the
 // row's switch as drafted there is applied first, and Esc goes back with the draft following the panel; from the start
-// screen (G) Esc goes back to it. Its World row (or W) opens the World panel (Esc there: back to Graphics).
-void open_rock(int from, const char* why) {
+// screen (G) Esc goes back to it. Its World row (or W) opens the World panel (Esc there: back to Graphics). From
+// Customize H and A open Lara's Home and the AI panel at once (Esc there: back to Customize).
+const char* panel_name(int p) {
+    return p == kPanelWorld ? "World" : p == kPanelHome ? "Lara's Home" : p == kPanelAi ? "AI" : "Graphics";
+}
+
+void open_rock(int from, const char* why, int panel = kPanelGraphics) {
     if (from == FROM_CUSTOMIZE) {
         if (Feat* f = rock_feat()) set_on(*f, f->draft);
     }
     g_rock_from = from;
-    g_rock_panel = kPanelGraphics;
-    if (g_rock_sel >= rock_panel_rows(kPanelGraphics)) g_rock_sel = 0;
+    g_rock_panel = panel;
+    g_rock_stack_n = 0;
+    g_rock_sel = panel == kPanelGraphics ? g_rock_sel_graphics : 0;
+    if (g_rock_sel >= rock_panel_rows(panel)) g_rock_sel = 0;
+    g_rock_anchor = g_rock_sel;
     open_screen(ui::S_ROCK, why);
+    if (panel != kPanelGraphics) log("menu: %s shown", panel_name(panel));
 }
 
-void rock_world(bool open) {
-    if (open) {
-        g_rock_sel_graphics = g_rock_sel;
-        g_rock_panel = kPanelWorld;
-        g_rock_sel = 0;
-    } else {
+// Another panel (World, Lara's Home, AI); one it came from: back to it, on the row it had. G: Graphics, from anywhere.
+void rock_open(int panel) {
+    if (panel == g_rock_panel) return;
+    edit_end(false);
+    if (g_rock_panel == kPanelGraphics) g_rock_sel_graphics = g_rock_sel;
+    int at = -1;
+    for (int i = 0; i < g_rock_stack_n; ++i)
+        if (g_rock_stack[i] == panel && at < 0) at = i;
+    if (at >= 0) {
+        g_rock_panel = panel;
+        g_rock_sel = g_rock_stack_sel[at];
+        g_rock_stack_n = at;
+    } else if (panel == kPanelGraphics) {
         g_rock_panel = kPanelGraphics;
         g_rock_sel = g_rock_sel_graphics;
+        g_rock_stack_n = 0;
+    } else {
+        if (g_rock_stack_n < 4) {
+            g_rock_stack[g_rock_stack_n] = g_rock_panel;
+            g_rock_stack_sel[g_rock_stack_n++] = g_rock_sel;
+        }
+        g_rock_panel = panel;
+        g_rock_sel = 0;
     }
-    log("menu: %s shown", open ? "World" : "Graphics");
+    g_rock_anchor = g_rock_sel;
+    log("menu: %s shown", panel_name(panel));
+}
+
+void close_rock();
+// Esc: the panel before, or out of the panels.
+void rock_back() {
+    edit_end(false);
+    if (g_rock_stack_n == 0) {
+        close_rock();
+        return;
+    }
+    --g_rock_stack_n;
+    g_rock_panel = g_rock_stack[g_rock_stack_n];
+    g_rock_sel = g_rock_stack_sel[g_rock_stack_n];
+    g_rock_anchor = g_rock_sel;
+    log("menu: %s shown (back)", panel_name(g_rock_panel));
 }
 
 void close_rock() {
+    edit_end(false);
+    if (g_rock_panel == kPanelGraphics) g_rock_sel_graphics = g_rock_sel;
+    g_rock_stack_n = 0;
     rock_panel_closed();
     g_rock_panel = kPanelGraphics;
     Feat* f = rock_feat();
@@ -539,8 +744,9 @@ void cheat_activate(bool sideways) {
     }
 }
 
-// K_G: Graphics at once (start screen, Customize); K_W: World at once (the Graphics panel)
-enum Key { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_ESC, K_R, K_OPTIONS, K_CHEATS, K_ROCK, K_G, K_W };
+// K_G: Graphics at once (start screen, Customize); K_W: World at once, K_H: Lara's Home at once, K_A: the AI panel at
+// once (the Graphics panels, Customize)
+enum Key { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_ESC, K_R, K_OPTIONS, K_CHEATS, K_ROCK, K_G, K_W, K_H, K_A };
 
 void handle(Key k) {
     g_dirty = true;
@@ -556,18 +762,23 @@ void handle(Key k) {
                 close_rock();
                 break;
             }
+            if (g_rock_sel >= n) g_rock_sel = n - 1;
             RockRowInfo r;
             rock_panel_row(g_rock_panel, g_rock_sel, &r);
-            if (k == K_UP) g_rock_sel = (g_rock_sel + n - 1) % n;
-            else if (k == K_DOWN) g_rock_sel = (g_rock_sel + 1) % n;
-            else if (k == K_W && g_rock_panel == kPanelGraphics) rock_world(true);
-            else if (k == K_G && g_rock_panel == kPanelWorld) rock_world(false);
-            else if (r.kind == 3 && (k == K_ENTER || k == K_RIGHT)) rock_world(true);
+            if (k == K_UP) g_rock_anchor = g_rock_sel = (g_rock_sel + n - 1) % n;
+            else if (k == K_DOWN) g_rock_anchor = g_rock_sel = (g_rock_sel + 1) % n;
+            else if (k == K_W) rock_open(kPanelWorld);
+            else if (k == K_H) rock_open(kPanelHome);
+            else if (k == K_A) rock_open(kPanelAi);
+            else if (k == K_G) rock_open(kPanelGraphics);
+            else if (r.kind == 3 && (k == K_ENTER || k == K_RIGHT)) rock_open(r.opens);
+            else if (r.kind >= 4 && (k == K_LEFT || k == K_RIGHT)) {}   // (shown only, a text, a button: Enter)
+            else if (r.kind == 5 && k == K_ENTER) edit_begin(g_rock_sel, r.secret);
             else if (k == K_LEFT) rock_panel_step(g_rock_panel, g_rock_sel, -1);
             else if (k == K_RIGHT) rock_panel_step(g_rock_panel, g_rock_sel, 1);
             else if (k == K_ENTER) rock_panel_step(g_rock_panel, g_rock_sel, 0);
-            else if (k == K_ESC && g_rock_panel == kPanelWorld) rock_world(false);
-            else if (k == K_ESC || k == K_ROCK) close_rock();
+            else if (k == K_ESC) rock_back();
+            else if (k == K_ROCK) close_rock();
             break;
         }
         case ui::S_START:
@@ -588,6 +799,10 @@ void handle(Key k) {
                 open_rock(FROM_CUSTOMIZE, "Customize");   // Enter on Graphics: its settings
             } else if (k == K_G && rock_feat()) {
                 open_rock(FROM_CUSTOMIZE, "G in Customize");   // from any row
+            } else if (k == K_H && rock_feat()) {
+                open_rock(FROM_CUSTOMIZE, "H in Customize", kPanelHome);
+            } else if (k == K_A) {
+                open_rock(FROM_CUSTOMIZE, "A in Customize", kPanelAi);
             } else if (k == K_LEFT || k == K_RIGHT || k == K_ENTER) {
                 if (g_sel < 0) g_draft_master = !g_draft_master;
                 else g_f[g_sel].draft = !g_f[g_sel].draft;
@@ -649,6 +864,7 @@ void build_view(ui::View& v) {
     v.rock_panel = g_rock_panel;
     if (g_screen == ui::S_ROCK) {
         const int n = rock_panel_rows(g_rock_panel);
+        if (g_rock_sel >= n) g_rock_sel = n > 0 ? n - 1 : 0;   // (the AI panel's rows come and go)
         for (int i = 0; i < n && v.rock_n < ui::kMaxRockRows; ++i) {
             RockRowInfo r;
             rock_panel_row(g_rock_panel, i, &r);
@@ -658,11 +874,29 @@ void build_view(ui::View& v) {
             o.kind = r.kind;
             o.on = r.on;
             o.frac = r.frac;
+            o.secret = r.secret;
+            o.dim = r.dim;
             wcscpy_s(o.value, r.value);
             if (i == g_rock_sel) v.rock_desc = r.desc ? r.desc : L"";
         }
     }
     v.rock_sel = g_rock_sel;
+    v.rock_anchor = g_rock_anchor >= v.rock_n ? (v.rock_n > 0 ? v.rock_n - 1 : 0) : g_rock_anchor;
+    {
+        std::lock_guard<std::mutex> lk(g_edit_mx);
+        if (g_edit.on && g_screen == ui::S_ROCK && g_edit.panel == g_rock_panel) {
+            v.edit_row = g_edit.row;
+            if (g_edit.secret) {
+                const size_t n = g_edit.text.size() < 40 ? g_edit.text.size() : 40;
+                for (size_t i = 0; i < n; ++i) v.edit_text[i] = L'\u2022';
+                v.edit_text[n] = 0;
+            } else {
+                wcsncpy_s(v.edit_text, g_edit.text.c_str(), _TRUNCATE);
+            }
+            v.edit_all = g_edit.all;
+        }
+    }
+    v.edit_caret = (GetTickCount64() / 530) % 2 == 0;
     v.rock_back = g_rock_from != FROM_KEY;
     v.graphics_key = rock_feat() != nullptr;
     v.version = L"TRR  v" TRMOD_VERSION_W;
@@ -827,6 +1061,308 @@ void draw_tick(bool focused) {
     }
 }
 
+// ---------------------------------------------------------------- the mouse
+std::atomic<LONG> g_m_dx{0}, g_m_dy{0}, g_m_wheel{0};
+std::atomic<int> g_m_down{0}, g_m_up{0}, g_m_rdown{0};
+std::atomic<bool> g_m_want{false};
+std::atomic<ULONGLONG> g_m_alive{0};   // the menu thread's last tick: a stale one and the hook lets everything pass
+HHOOK g_m_hook = nullptr;              // the mouse thread's
+HANDLE g_m_evt = nullptr;
+HWND g_ptr = nullptr;                  // the pointer's window
+int g_ptr_size = 0;
+float g_px = 0, g_py = 0;              // the pointer, in the overlay's pixels (the game window's client area)
+bool g_ptr_on = false, g_ptr_placed = false;
+struct Drag {
+    bool on = false;
+    int panel = 0, row = 0;
+    float x0 = 0, x1 = 1;
+};
+Drag g_drag;
+
+bool mouse_live() { return g_m_want.load() && GetTickCount64() - g_m_alive.load() < 400; }
+
+LRESULT CALLBACK menu_mouse_hook(int code, WPARAM w, LPARAM l) {
+    if (code == HC_ACTION && mouse_live()) {
+        const auto* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(l);
+        switch (w) {
+            case WM_MOUSEMOVE: {
+                POINT cur;
+                if (GetCursorPos(&cur)) {
+                    g_m_dx += m->pt.x - cur.x;
+                    g_m_dy += m->pt.y - cur.y;
+                }
+                return 1;
+            }
+            case WM_LBUTTONDOWN: ++g_m_down; return 1;
+            case WM_LBUTTONUP: ++g_m_up; return 1;
+            case WM_RBUTTONDOWN: ++g_m_rdown; return 1;
+            case WM_MOUSEWHEEL: g_m_wheel += static_cast<short>(HIWORD(m->mouseData)); return 1;
+            case WM_RBUTTONUP: case WM_MBUTTONDOWN: case WM_MBUTTONUP: case WM_XBUTTONDOWN: case WM_XBUTTONUP:
+            case WM_LBUTTONDBLCLK: case WM_MOUSEHWHEEL:
+                return 1;
+            default: break;
+        }
+    }
+    return CallNextHookEx(g_m_hook, code, w, l);
+}
+
+DWORD WINAPI menu_mouse_thread(LPVOID) {
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+    MSG msg;
+    PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);   // a message queue for the hook's calls
+    for (;;) {
+        const DWORD r = MsgWaitForMultipleObjects(1, &g_m_evt, FALSE, g_m_hook ? 100 : INFINITE, QS_ALLINPUT);
+        if (r == WAIT_FAILED) {
+            Sleep(50);
+            continue;
+        }
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        const bool want = mouse_live();
+        if (want && !g_m_hook) {
+            g_m_hook = SetWindowsHookExW(WH_MOUSE_LL, menu_mouse_hook, reinterpret_cast<HINSTANCE>(&__ImageBase), 0);
+            if (!g_m_hook) log("menu: mouse hook failed (%lu): the menus answer the keys only", GetLastError());
+        } else if (!want && g_m_hook) {
+            UnhookWindowsHookEx(g_m_hook);
+            g_m_hook = nullptr;
+        }
+    }
+}
+
+void mouse_start() {
+    if (g_m_evt) return;
+    g_m_evt = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    HANDLE t = g_m_evt ? CreateThread(nullptr, 0, menu_mouse_thread, nullptr, 0, nullptr) : nullptr;
+    if (t) CloseHandle(t);
+    else log("menu: mouse thread not started");
+}
+
+void mouse_want(bool want) {
+    if (want == g_m_want.load()) return;
+    if (want) {   // (what the mouse did before is the game's)
+        g_m_dx = 0;
+        g_m_dy = 0;
+        g_m_wheel = 0;
+        g_m_down = 0;
+        g_m_up = 0;
+        g_m_rdown = 0;
+    }
+    g_m_want = want;
+    if (g_m_evt) SetEvent(g_m_evt);
+}
+
+// The pointer's window: drawn once for its size, then only moved.
+void pointer_show(bool moved, ULONGLONG now) {
+    if (!g_ptr) return;
+    if (!g_ptr_on || !g_visible) {
+        if (IsWindowVisible(g_ptr)) ShowWindow(g_ptr, SW_HIDE);
+        return;
+    }
+    int size = static_cast<int>(26.0f * g_bh / 1080.0f + 0.5f);
+    size = size < 18 ? 18 : (size > 64 ? 64 : size);
+    if (size != g_ptr_size) {
+        BITMAPINFO bi{};
+        bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bi.bmiHeader.biWidth = size;
+        bi.bmiHeader.biHeight = -size;
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        void* bits = nullptr;
+        HDC screen = GetDC(nullptr);
+        HDC mem = CreateCompatibleDC(screen);
+        HBITMAP bmp = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (bmp && bits && ui::render_pointer(bits, size)) {
+            HGDIOBJ old = SelectObject(mem, bmp);
+            SIZE sz{size, size};
+            POINT src{0, 0};
+            BLENDFUNCTION bf{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+            UpdateLayeredWindow(g_ptr, screen, nullptr, &sz, mem, &src, 0, &bf, ULW_ALPHA);
+            SelectObject(mem, old);
+            g_ptr_size = size;
+            moved = true;
+        }
+        if (bmp) DeleteObject(bmp);
+        DeleteDC(mem);
+        ReleaseDC(nullptr, screen);
+    }
+    static ULONGLONG raised = 0;
+    if (!moved && IsWindowVisible(g_ptr) && now - raised < 250) return;
+    raised = now;   // (now and then again on top: the overlay may have come up over it)
+    const int k = g_ptr_size / 26 > 0 ? g_ptr_size / 26 : 1;
+    SetWindowPos(g_ptr, HWND_TOPMOST, g_wrect.left + static_cast<int>(g_px) - k, g_wrect.top + static_cast<int>(g_py) - k,
+                 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
+Key key_of(int id) {
+    switch (id) {
+        case ui::KEY_R: return K_R;
+        case ui::KEY_G: return K_G;
+        case ui::KEY_W: return K_W;
+        case ui::KEY_H: return K_H;
+        case ui::KEY_A: return K_A;
+        case ui::KEY_CHEATS: return K_CHEATS;
+        default: return K_ESC;
+    }
+}
+
+// What is under the pointer is selected.
+void mouse_hover() {
+    const ui::Hit h = ui::hit_at(g_px, g_py);
+    int* sel = nullptr;
+    int to = h.index;
+    if (g_screen == ui::S_ROCK && h.what == ui::HIT_ROCK) {
+        sel = &g_rock_sel;
+    } else if (g_screen == ui::S_CUSTOMIZE && h.what == ui::HIT_FEATURE) {
+        sel = &g_sel;
+    } else if (g_screen == ui::S_CUSTOMIZE && h.what == ui::HIT_MASTER) {
+        sel = &g_sel;
+        to = -1;
+    } else if (g_screen == ui::S_CHEATS && h.what == ui::HIT_CHEAT) {
+        sel = &g_cheat_sel;
+    } else if (g_screen == ui::S_START && h.what == ui::HIT_CARD) {
+        if (g_start_sel != h.index) g_dirty = true;
+        g_start_sel = g_start_card = h.index;
+        return;
+    } else if (g_screen == ui::S_START && h.what == ui::HIT_CUSTOMIZE_LINK) {
+        sel = &g_start_sel;
+        to = 2;
+    }
+    if (sel && *sel != to) {
+        *sel = to;
+        g_dirty = true;
+    }
+}
+
+void drag_to() {
+    if (!g_drag.on || g_screen != ui::S_ROCK || g_drag.panel != g_rock_panel) {
+        g_drag.on = false;
+        return;
+    }
+    const float w = g_drag.x1 - g_drag.x0;
+    rock_panel_set(g_drag.panel, g_drag.row, w > 1 ? (g_px - g_drag.x0) / w : 0.0f);
+    g_dirty = true;
+}
+
+void mouse_click() {
+    const ui::Hit h = ui::hit_at(g_px, g_py);
+    if (g_editing) {
+        bool same;
+        {
+            std::lock_guard<std::mutex> lk(g_edit_mx);
+            same = g_screen == ui::S_ROCK && h.what == ui::HIT_ROCK && h.index == g_edit.row && g_edit.panel == g_rock_panel;
+        }
+        if (same) return;
+        edit_end(true);   // a click elsewhere keeps what was typed
+    }
+    if (h.what == ui::HIT_KEY) {
+        handle(key_of(h.index));
+        return;
+    }
+    mouse_hover();
+    switch (g_screen) {
+        case ui::S_ROCK: {
+            if (h.what != ui::HIT_ROCK || h.index >= rock_panel_rows(g_rock_panel)) return;
+            RockRowInfo r;
+            rock_panel_row(g_rock_panel, h.index, &r);
+            g_rock_sel = h.index;
+            g_dirty = true;
+            if (r.kind == 0 || r.kind == 6) {
+                rock_panel_step(g_rock_panel, h.index, 0);
+            } else if (r.kind == 1) {
+                rock_panel_step(g_rock_panel, h.index, h.part == ui::PART_LESS ? -1 : 1);
+            } else if (r.kind == 2 && h.part == ui::PART_BAR) {
+                g_drag.on = true;
+                g_drag.panel = g_rock_panel;
+                g_drag.row = h.index;
+                g_drag.x0 = h.x0;
+                g_drag.x1 = h.x1;
+                drag_to();
+            } else if (r.kind == 3) {
+                rock_open(r.opens);
+            } else if (r.kind == 5) {
+                edit_begin(h.index, r.secret);
+            } else if (r.kind == 4) {
+                rock_panel_step(g_rock_panel, h.index, 0);
+            }
+            return;
+        }
+        case ui::S_CUSTOMIZE:
+            if (h.what == ui::HIT_FEATURE || h.what == ui::HIT_MASTER) handle(K_RIGHT);
+            return;
+        case ui::S_CHEATS:
+            if (h.what == ui::HIT_CHEAT) handle(K_ENTER);
+            return;
+        case ui::S_START:
+            if (h.what == ui::HIT_CARD || h.what == ui::HIT_CUSTOMIZE_LINK) handle(K_ENTER);
+            else if (h.what == ui::HIT_GRAPHICS_LINK) handle(K_G);
+            return;
+        default: return;
+    }
+}
+
+void mouse_wheel(int notches) {
+    if (g_screen == ui::S_ROCK) {
+        const int n = rock_panel_rows(g_rock_panel);
+        const int a = g_rock_anchor - 2 * notches;
+        g_rock_anchor = a < 0 ? 0 : (a >= n ? (n > 0 ? n - 1 : 0) : a);
+        g_dirty = true;
+    } else if (g_screen == ui::S_CUSTOMIZE || g_screen == ui::S_CHEATS) {
+        for (int i = 0; i < (notches > 0 ? notches : -notches); ++i) handle(notches > 0 ? K_UP : K_DOWN);
+    }
+}
+
+void mouse_events(bool moved, int downs, int ups, int rdowns, int notches) {
+    if (moved && g_drag.on) drag_to();
+    else if (moved) mouse_hover();
+    for (int i = 0; i < downs; ++i) mouse_click();
+    if (ups) g_drag.on = false;
+    if (rdowns) {
+        if (g_editing) edit_end(false);
+        else handle(K_ESC);
+    }
+    if (notches) mouse_wheel(notches);
+}
+
+// The menu thread, every tick: what the mouse did since the last one.
+void mouse_tick(bool live, ULONGLONG now) {
+    const LONG dx = g_m_dx.exchange(0), dy = g_m_dy.exchange(0);
+    const int downs = g_m_down.exchange(0), ups = g_m_up.exchange(0), rdowns = g_m_rdown.exchange(0);
+    const LONG wheel = g_m_wheel.load();
+    const int notches = wheel / WHEEL_DELTA;
+    if (notches) g_m_wheel -= notches * WHEEL_DELTA;
+    if (!live || g_bw <= 0) {
+        g_drag.on = false;
+        if (g_ptr_on) {
+            g_ptr_on = false;
+            pointer_show(false, now);
+        }
+        if (g_screen == ui::S_NONE) g_ptr_placed = false;
+        return;
+    }
+    bool moved = false;
+    if (!g_ptr_on && (dx || dy || downs || notches)) {
+        if (!g_ptr_placed) {   // where it shows first: the middle of the game window
+            g_px = g_bw / 2.0f;
+            g_py = g_bh / 2.0f;
+            g_ptr_placed = true;
+        }
+        g_ptr_on = true;
+        moved = true;
+    }
+    if (dx || dy) {
+        g_px += static_cast<float>(dx);
+        g_py += static_cast<float>(dy);
+        g_px = g_px < 0 ? 0 : (g_px > g_bw - 1 ? static_cast<float>(g_bw - 1) : g_px);
+        g_py = g_py < 0 ? 0 : (g_py > g_bh - 1 ? static_cast<float>(g_bh - 1) : g_py);
+        moved = true;
+    }
+    pointer_show(moved, now);
+    if (!g_ptr_on) return;
+    mouse_events(moved, downs, ups, rdowns, notches);
+}
+
 Repeat g_rep_up, g_rep_down, g_rep_left, g_rep_right;
 
 void tick() {
@@ -856,7 +1392,7 @@ void tick() {
     const bool enter = edge(VK_RETURN) | edge(VK_SPACE);
     const bool esc = edge(VK_ESCAPE) | edge(VK_BACK);
     const bool r = edge('R');
-    const bool g_key = edge('G'), w_key = edge('W');
+    const bool g_key = edge('G'), w_key = edge('W'), h_key = edge('H'), a_key = edge('A');
     const bool up = repeat(up_d, up_p, g_rep_up, now), down = repeat(down_d, down_p, g_rep_down, now);
     // Left / Right repeat while held only on the Graphics / World panels' values (elsewhere they switch: one press each)
     const bool rock_values = g_screen == ui::S_ROCK;
@@ -864,7 +1400,8 @@ void tick() {
     const bool right = rock_values ? repeat(right_d, right_p, g_rep_right, now) : right_p;
     const bool focused = game_focused();
 
-    if (focused && !town_editing()) {
+    const bool typing = g_editing || now < g_edit_quiet;   // (the keys were pressed for the text)
+    if (focused && !town_editing() && !typing) {
         if (k_opt && g_screen != ui::S_ROCK) handle(K_OPTIONS);
         else if (k_cheat && g_screen != ui::S_ROCK) handle(K_CHEATS);
         else if (k_rock) handle(K_ROCK);
@@ -878,6 +1415,8 @@ void tick() {
             if (r) handle(K_R);
             if (g_key) handle(K_G);
             else if (w_key) handle(K_W);
+            else if (h_key) handle(K_H);
+            else if (a_key) handle(K_A);
         }
         // The start screen: once, when TR1's title ring reads input (not the warning or the logo screens before it; the
         // ring is the title's before a level was played), after the game window has been in front a moment.
@@ -894,9 +1433,21 @@ void tick() {
                 }
             }
         }
-    } else {
+    } else if (!focused) {
         g_focus_since = 0;
     }
+    edit_poll();
+    if (g_edit_dirty.exchange(false)) g_dirty = true;
+    static bool caret = true;
+    if (g_editing && caret != ((now / 530) % 2 == 0)) {
+        caret = !caret;
+        g_dirty = true;
+    }
+    if (g_editing && !focused) edit_end(true);   // (another window in front: kept as typed)
+    const bool mouse = focused && g_screen != ui::S_NONE && !town_editing();
+    mouse_want(mouse);
+    g_m_alive = now;
+    mouse_tick(mouse, now);
     draw_tick(focused);
 }
 
@@ -928,6 +1479,9 @@ DWORD WINAPI overlay_thread(LPVOID) {
     g_cross = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
                               kClass, L"TrModCrosshair", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, hi, nullptr);
     if (g_cross) SetLayeredWindowAttributes(g_cross, kCrossKey, 0, LWA_COLORKEY);
+    g_ptr = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+                            kClass, L"TrModPointer", WS_POPUP, 0, 0, 26, 26, nullptr, nullptr, hi, nullptr);
+    if (!g_ptr) log("menu: pointer window failed (%lu)", GetLastError());
     else log("menu: crosshair window failed (%lu)", GetLastError());
     SetTimer(g_wnd, 1, 15, nullptr);
     log("menu: overlay thread running");
@@ -972,6 +1526,8 @@ void menu_start(Mod* const* mods, int count) {
         g_show_at_start ? "; start screen on the title" : "");
     HANDLE t = CreateThread(nullptr, 0, overlay_thread, nullptr, 0, nullptr);
     if (t) CloseHandle(t);
+    mouse_start();
+    ai_panel_start_saved();
 }
 
 bool menu_is_open() { return g_screen != ui::S_NONE; }
@@ -1010,6 +1566,19 @@ void menu_suppress_game_input() {
 // For the offline test (no thread, no window): build, press keys, look at what would be drawn.
 void menu_test_setup(Mod* const* mods, int count) { setup(mods, count); }
 void menu_test_key(int k) { handle(static_cast<Key>(k)); }
+// The mouse as the test moves it (the overlay's pixels of the last render): presses, releases, wheel notches.
+void menu_test_mouse(float x, float y, int press, int release, int wheel) {
+    const bool moved = !g_ptr_on || x != g_px || y != g_py;
+    g_ptr_on = g_ptr_placed = true;
+    g_px = x;
+    g_py = y;
+    mouse_events(moved, press, release, 0, wheel);
+}
+void menu_test_char(wchar_t ch) {
+    edit_char(nullptr, ch);
+    edit_poll();
+}
+bool menu_test_editing() { return g_editing; }
 void menu_test_start() { open_start("test"); }
 int menu_test_screen() { return g_screen; }
 bool menu_test_trr() { return g_trr; }

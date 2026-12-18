@@ -23,6 +23,8 @@ UINT cfg_vk(const wchar_t* section, const wchar_t* key, const wchar_t* def_name)
 void cfg_str(const wchar_t* section, const wchar_t* key, const wchar_t* def, wchar_t* out, int out_len);
 void cfg_set_int(const wchar_t* section, const wchar_t* key, int value);   // writes it back to trr.ini (a setting
                                                                             // changed while playing, kept for next time)
+void cfg_set_str(const wchar_t* section, const wchar_t* key, const wchar_t* value);
+const wchar_t* cfg_dir();   // the folder of the proxy DLL (trr.ini, trr.log), no trailing backslash
 
 // --- helpers for mods ---
 bool game_focused();           // true if the foreground window belongs to this process
@@ -112,20 +114,45 @@ void wheel_camera_mouse(bool on);
 // rock.cpp: the Graphics panels (menu.cpp draws them; Customize, the Graphics row, Enter).
 //   kPanelGraphics: the switch, quality, the frame rate readout, the picture, the textures, and a row opening World.
 //   kPanelWorld: the switch, rough rock's look and values, plants, snow, the air, the water.
+//   kPanelHome: Lara's Home: the weather, the hour, the rain, the snow lying.
+//   kPanelAi: the AI companion (ai_panel.cpp): which service, its model, address and key, how much it may do, start/stop.
 // Any thread; changes show at once, rock_panel_closed() saves them to trr.ini.
-constexpr int kPanelGraphics = 0, kPanelWorld = 1;
+constexpr int kPanelGraphics = 0, kPanelWorld = 1, kPanelHome = 2, kPanelAi = 3;
 struct RockRowInfo {
     const wchar_t* name;
     const wchar_t* group;    // a heading before this row (null: none)
     const wchar_t* desc;     // shown while it is selected
-    int kind;                // 0 switch (on), 1 choice (value), 2 value (value, frac = how far along), 3 opens World
+    int kind;                // 0 switch (on), 1 choice (value), 2 value (value, frac = how far along), 3 opens a panel
+                             // (opens), 4 a value only shown, 5 a text (Enter or a click types it), 6 a button (Enter)
     bool on;
     float frac;
-    wchar_t value[40];
+    wchar_t value[64];
+    int opens;               // kind 3: the panel
+    bool secret;             // kind 5: typed unseen (a key), never handed back by rock_panel_text_get
+    bool dim;                // shown faded (not in use with the other choices)
 };
+// quest.cpp: the Home companion as the corner mark shows it: 0 none, 1 built-in lines, 2 AI connected, 3 AI answering
+// (label: the provider). The mark itself: 0 off, 1 a dot, 2 a dot and the name ([residents] ai_indicator). Any thread.
+int ai_companion(wchar_t* label, int n, uint32_t* lines = nullptr);
+int ai_indicator();
+void ai_indicator_set(int show);
+// ai_panel.cpp: the AI panel's rows (rock.cpp hands kPanelAi to them), the companion it starts (python, world.py) and
+// stops; the game itself never goes online, the companion does. ai_test: the test channel ("start demo", "stop").
+int ai_panel_rows();
+void ai_panel_row(int i, RockRowInfo* r);
+void ai_panel_step(int i, int dir);
+void ai_panel_set(int i, float frac);
+void ai_panel_text_get(int i, wchar_t* out, int n);
+void ai_panel_text(int i, const wchar_t* text);
+void ai_panel_closed();
+void ai_panel_start_saved();   // at the start: [ai] autostart=1 starts the companion as it was set
+bool ai_test(const char* cmd);
 int rock_panel_rows(int panel);
 void rock_panel_row(int panel, int i, RockRowInfo* r);
 void rock_panel_step(int panel, int i, int dir);   // Left -1 / Right +1 / Enter 0
+void rock_panel_set(int panel, int i, float frac);  // kind 2: the value at frac (0..1) of its bar (the mouse)
+void rock_panel_text_get(int panel, int i, wchar_t* out, int n);   // kind 5: the text to start typing from
+void rock_panel_text(int panel, int i, const wchar_t* text);       // kind 5: the text typed (Enter)
 void rock_panel_closed();
 // rock.cpp: how far the shaders are while copies are compiled or loaded (the card on the game's picture shows it; the
 // menus, drawn over it, show it too). Any thread. False when none are under way. state: 0 compiling, 1 warming the

@@ -6,17 +6,17 @@
 #include "home_daylight.h"
 
 namespace trmod { namespace weather {
-struct Rain {
+struct Fall {
     float rate, wet;
 };
 enum class Mode { Auto, Clear, Shower, Wet };
 // The photographed hour is independent of the residents' persistent clock.
 inline std::atomic<int>& exposure(){static std::atomic<int> t{-1};return t;}
 inline std::atomic<float>& shower(){static std::atomic<float> s{-1};return s;}
-inline Rain current(int ticks, Mode mode);
+inline Fall current(int ticks, Mode mode);
 
 
-inline Rain sample(int ticks, Mode mode = Mode::Auto) {
+inline Fall sample(int ticks, Mode mode = Mode::Auto) {
     if (mode == Mode::Clear) return {};
     if (mode == Mode::Shower) return {1.f,1.f};
     if (mode == Mode::Wet) return {0.f,1.f};
@@ -24,7 +24,7 @@ inline Rain sample(int ticks, Mode mode = Mode::Auto) {
     // last shower so road water does not disappear at midnight.
     const int minutes = town::minutes(ticks);
     const float minute = float(minutes%1440) + float(ticks%90)/90.f;
-    Rain result{};
+    Fall result{};
     for (int i=0; i<=1 && i<=minutes/1440; ++i) {
         const unsigned day = unsigned(minutes/1440-i);
         const unsigned key = (day * 1664525u + 1013904223u) ^ (day * 2246822519u);
@@ -45,9 +45,9 @@ inline Rain sample(int ticks, Mode mode = Mode::Auto) {
     return result;
 }
 
-inline Rain current(int ticks, Mode mode){
+inline Fall current(int ticks, Mode mode){
     float s=shower().load();
-    return mode==Mode::Auto && s>=0?Rain{s,s}:sample(ticks,mode);
+    return mode==Mode::Auto && s>=0?Fall{s,s}:sample(ticks,mode);
 }
 // coachwork.py uses a pair of recessed lamps at each end of the vehicle.
 constexpr int capacity = 46, visible = 6;

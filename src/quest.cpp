@@ -21,6 +21,7 @@
 //     it waits, or she is walked or turned, the game reads no input;
 //   * Lara's HD gun hands in Lara's Home, which the level does not load (lara_hd.cpp).
 // Flags and played talks live as long as the level session. The overlay reads a QuestUi published from here.
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <map>
@@ -48,6 +49,7 @@
 #include "town_day.h"
 #include "home_daylight.h"
 #include "home_weather.h"
+#include "weather.h"
 #include "town_memory.h"
 #include "pose_bank.h"
 #include "home_motion.h"
@@ -2606,5 +2608,19 @@ bool quest_npc_push(double x, double y, double z, double radius, double* dx, dou
 }
 
 Mod quest_mod = {"quests", "NPCs & Quests", quest_init, quest_pre, quest_post, nullptr, true, false};
+
+int ai_companion(wchar_t* label, int n, uint32_t* lines) {
+    if (lines) *lines = life::g_ai_lines_now.load();
+    if (label && n > 0) {
+        std::lock_guard<std::mutex> lk(life::g_ai_label_mx);
+        wcsncpy_s(label, static_cast<size_t>(n), life::g_ai_label_now, _TRUNCATE);
+    }
+    return life::g_ai_state.load();
+}
+int ai_indicator() {
+    const int s = life::g_ai_show.load();
+    return s < 0 ? cfg_int(L"residents", L"ai_indicator", 2) : s;
+}
+void ai_indicator_set(int show) { life::g_ai_show = show < 0 || show > 2 ? 2 : show; }
 
 }  // namespace trmod

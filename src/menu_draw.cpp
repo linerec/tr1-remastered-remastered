@@ -60,6 +60,26 @@ const Color kInk = C(239, 230, 214), kMuted = C(163, 152, 134), kFaint = C(111, 
 const Color kCrimson = C(192, 80, 74), kCrimsonDim = C(110, 46, 42);
 const Color kMoss = C(169, 196, 98), kMossHi = C(206, 226, 150), kMossDim = C(84, 102, 50);   // the Rough Rock panel
 
+// The places the mouse can use, as the screen is painted: the cached layer's (the panel, the keys line) and the
+// rows' (painted every time). Later ones lie over earlier ones.
+struct HitBox {
+    float x0, y0, x1, y1;
+    Hit h;
+};
+std::vector<HitBox> g_fg_hits;
+std::vector<HitBox>* g_sink = nullptr;
+void add_hit(float x0, float y0, float x1, float y1, int what, int index = -1, int part = PART_ROW, float bx0 = 0,
+             float bx1 = 0) {
+    if (!g_sink) return;
+    HitBox b{x0, y0, x1, y1, Hit{}};
+    b.h.what = what;
+    b.h.index = index;
+    b.h.part = part;
+    b.h.x0 = bx0;
+    b.h.x1 = bx1;
+    g_sink->push_back(b);
+}
+
 struct Ctx {
     Graphics* g;
     float s, ox, oy;
@@ -270,15 +290,36 @@ void hint(const Ctx& c, const wchar_t* key, const wchar_t* rest, float x, float 
 }
 
 // Several runs on one line: odd parts are keys (coloured `key`), even parts plain; align 2 = right of x.
+// ids: for each key and its words, the KeyId a click on them presses (null or KEY_NONE: none).
 void keyline(const Ctx& c, const wchar_t* const* parts, int n, float x, float y, int align, const Color& key,
-             const Color& plain, float size) {
+             const Color& plain, float size, const int* ids = nullptr) {
     Font body(g_body, c.L(size), FontStyleRegular, UnitPixel);
     Font disp(g_disp, c.L(size), FontStyleRegular, UnitPixel);
     auto font_of = [&](int i) -> const Font& { return (i % 2 == 0 && !has_symbol(parts[i])) ? disp : body; };
     float total = 0;
     for (int i = 0; i < n; ++i) total += text_w(c, parts[i], font_of(i));
     if (align == 2) x -= total;
-    for (int i = 0; i < n; ++i) x = text(c, parts[i], font_of(i), i % 2 == 0 ? key : plain, x, y);
+    for (int i = 0; i < n; ++i) {
+        const float x0 = x;
+        x = text(c, parts[i], font_of(i), i % 2 == 0 ? key : plain, x, y);
+        if (ids && i % 2 == 1 && ids[i / 2] != KEY_NONE) {
+            const float start = x0 - text_w(c, parts[i - 1], font_of(i - 1));
+            add_hit(start - c.L(6), y - c.L(6), x + c.L(2), y + c.L(size * 1.5f), HIT_KEY, ids[i / 2]);
+        }
+    }
+}
+
+// s cut to fit maxw: from the front (an address, a path: its end matters) or from the back, with an ellipsis.
+std::wstring fit(const Ctx& c, const wchar_t* s, const Font& f, float maxw, bool keep_end) {
+    std::wstring t = s;
+    if (text_w(c, t.c_str(), f) <= maxw) return t;
+    while (t.size() > 1) {
+        if (keep_end) t.erase(0, 1);
+        else t.pop_back();
+        const std::wstring shown = keep_end ? L"\u2026" + t : t + L"\u2026";
+        if (text_w(c, shown.c_str(), f) <= maxw) return shown;
+    }
+    return t;
 }
 
 // ---------------------------------------------------------------- the veils behind (straight into the pixels: a
@@ -374,7 +415,9 @@ void start_fg(const Ctx& c, const View& v) {
     const int mode_card = v.master ? 1 : 0;
     for (int i = 0; i < 2; ++i) {
         const float strength = v.start_sel == i ? 1.0f : (v.start_sel == 2 && i == mode_card ? 0.5f : 0.0f);
-        card(c, v, i, 398.0f + i * 584.0f, strength > 0.99f ? 494.0f : 500.0f, strength);
+        const float x0 = 398.0f + i * 584.0f, y0 = strength > 0.99f ? 494.0f : 500.0f;
+        card(c, v, i, x0, y0, strength);
+        add_hit(c.X(x0), c.Y(y0), c.X(x0 + 540), c.Y(y0 + 384), HIT_CARD, i);
     }
     // Customize TRR features (and beside it Graphics, on G)
     const bool csel = v.start_sel == 2;
@@ -391,6 +434,7 @@ void start_fg(const Ctx& c, const View& v) {
         text(c, glabel, link, kMuted, gx, y);
         fill(c, RectF(gx, y + c.L(32), gw - gap - box, c.L(1)), C(201, 163, 94, 90));
         const RectF gb(gx + gw - box, y + c.L(2), box, box);
+        add_hit(gx - c.L(10), y - c.L(10), gx + gw + c.L(10), y + c.L(40), HIT_GRAPHICS_LINK);
         frame(c, gb, kGoldDim, c.L(1));
         text(c, L"G", arrow, kGold, gb.X + box / 2, gb.Y + c.L(2), 1);
     }
@@ -400,6 +444,7 @@ void start_fg(const Ctx& c, const View& v) {
         frame(c, hl, C(201, 163, 94, 150), c.L(1));
         corners(c, hl, kGoldHi, c.L(12), c.L(2));
     }
+    add_hit(x - c.L(22), y - c.L(10), x + lw + gap + box + c.L(22), y + c.L(40), HIT_CUSTOMIZE_LINK);
     text(c, label, link, csel ? kGoldHi : kMuted, x, y);
     fill(c, RectF(x, y + c.L(32), lw, c.L(1)), csel ? kGold : C(201, 163, 94, 90));
     const RectF kb(x + lw + gap, y + c.L(2), box, box);
@@ -470,11 +515,14 @@ void customize_bg(const Ctx& c, const View& v) {
         if (head_y[i] >= 0) spaced(c, v.f[i].group, group, kGold, c.X(410), c.Y(head_y[i]), c.L(17 * 0.34f));
     fill(c, RectF(c.X(1080), c.Y(268), c.L(1), c.L(618)), C(201, 163, 94, 51));
     fill(c, RectF(c.X(394), c.Y(925), c.L(1132), c.L(1)), C(201, 163, 94, 51));
-    const wchar_t* left[] = {L"\u2191\u2193", L"  Select      ", L"Enter", L"  Switch      ", L"R", L"  Recommended      ",
-                             L"G", L"  Graphics"};
-    keyline(c, left, v.graphics_key ? 8 : 6, c.X(394), c.Y(944), 0, kGold, kMuted, 19);
-    const wchar_t* right[] = {L"Esc", L"  Done  \u00B7  saved for the next start"};
-    keyline(c, right, 2, c.X(1526), c.Y(944), 2, kGold, kMuted, 19);
+    add_hit(panel.X, panel.Y, panel.X + panel.Width, panel.Y + panel.Height, HIT_PANEL);
+    const wchar_t* left[] = {L"\u2191\u2193", L"  Select    ", L"Enter", L"  Switch    ", L"R", L"  Recommended    ",
+                             L"A", L"  AI    ", L"G", L"  Graphics    ", L"H", L"  Home"};
+    static const int ids[] = {KEY_NONE, KEY_NONE, KEY_R, KEY_A, KEY_G, KEY_H};
+    keyline(c, left, v.graphics_key ? 12 : 8, c.X(394), c.Y(944), 0, kGold, kMuted, 19, ids);
+    const wchar_t* right[] = {L"Esc", L"  Done  \u00B7  saved"};
+    static const int ids_esc[] = {KEY_ESC};
+    keyline(c, right, 2, c.X(1526), c.Y(944), 2, kGold, kMuted, 19, ids_esc);
 }
 
 void customize_fg(const Ctx& c, const View& v) {
@@ -492,6 +540,7 @@ void customize_fg(const Ctx& c, const View& v) {
     const float pill_x = xr - c.L(64) - c.L(18) - c.L(54);
     const float trr_w = spaced_w(c, L"TRR", master, c.L(24 * 0.18f));
     const float trr_x = pill_x - c.L(18) - trr_w;
+    add_hit(trr_x - c.L(20), cy - c.L(28), xr + c.L(16), cy + c.L(28), HIT_MASTER);
     if (v.sel == -1) {
         RectF hl(trr_x - c.L(20), cy - c.L(28), xr + c.L(16) - (trr_x - c.L(20)), c.L(56));
         fill(c, hl, C(201, 163, 94, 40));
@@ -510,6 +559,7 @@ void customize_fg(const Ctx& c, const View& v) {
         const Feature& f = v.f[i];
         const float y = row_y[i];
         const RectF r(c.X(394), c.Y(y), c.L(640), c.L(36));
+        add_hit(r.X, r.Y, r.X + r.Width, r.Y + r.Height, HIT_FEATURE, i);
         const bool sel = v.sel == i;
         if (sel) {
             LinearGradientBrush b(PointF(r.X - 1, r.Y), PointF(r.X + r.Width + 1, r.Y), C(201, 163, 94, 60), C(201, 163, 94, 8));
@@ -581,10 +631,12 @@ void cheats_bg(const Ctx& c, const View& v) {
     hrule(c, c.X(136), c.Y(266), c.L(540), kCrimson, kCrimsonDim);
     if (l.actions && l.switches)
         fill(c, RectF(c.X(136), c.Y(l.rows_y + l.switches * 42 + 10), c.L(540), c.L(1)), C(192, 80, 74, 64));
+    add_hit(panel.X, panel.Y, panel.X + panel.Width, panel.Y + panel.Height, HIT_PANEL);
     const wchar_t* left[] = {L"\u2191\u2193", L"  Select     ", L"Enter", L"  Switch"};
     keyline(c, left, 4, c.X(136), c.Y(l.foot_y), 0, kCrimson, C(156, 135, 131), 17);
     const wchar_t* right[] = {v.cheat_key, L"  Close"};
-    keyline(c, right, 2, c.X(676), c.Y(l.foot_y), 2, kCrimson, C(156, 135, 131), 17);
+    static const int ids_close[] = {KEY_CHEATS};
+    keyline(c, right, 2, c.X(676), c.Y(l.foot_y), 2, kCrimson, C(156, 135, 131), 17, ids_close);
 }
 
 void cheats_fg(const Ctx& c, const View& v) {
@@ -600,6 +652,7 @@ void cheats_fg(const Ctx& c, const View& v) {
             sep_done = true;
         }
         const RectF r(c.X(136), c.Y(y), c.L(540), c.L(42));
+        add_hit(r.X, r.Y, r.X + r.Width, r.Y + r.Height, HIT_CHEAT, i);
         const bool sel = v.cheat_sel == i;
         if (sel) {
             LinearGradientBrush b(PointF(r.X - 1, r.Y), PointF(r.X + r.Width + 1, r.Y), C(192, 80, 74, 75), C(192, 80, 74, 8));
@@ -646,7 +699,7 @@ float rock_layout(const View& v, float* row_y, float* head_y, float* end_y) {
     }
     float scroll = 0;
     if (y > kRockRowsEnd && v.rock_n > 1) {
-        const int sel = v.rock_sel < 0 ? 0 : (v.rock_sel >= v.rock_n ? v.rock_n - 1 : v.rock_sel);
+        const int sel = v.rock_anchor < 0 ? 0 : (v.rock_anchor >= v.rock_n ? v.rock_n - 1 : v.rock_anchor);
         scroll = static_cast<float>(static_cast<int>((y - kRockRowsEnd) * sel / (v.rock_n - 1)));
         for (int i = 0; i < v.rock_n; ++i) {
             row_y[i] -= scroll;
@@ -675,12 +728,16 @@ void rock_bg(const Ctx& c, const View& v) {
     Font h1(g_disp, c.L(42), FontStyleRegular, UnitPixel);
     Font sub(g_body, c.L(18), FontStyleRegular, UnitPixel);
     Font group(g_disp, c.L(16), FontStyleRegular, UnitPixel);
-    const bool world = v.rock_panel == 1;
-    spaced(c, world ? L"TRR  \u00B7  GRAPHICS" : L"TRR  \u00B7  LOOK", eyebrow, kMoss, c.X(136), c.Y(kRockTop + 34),
-           c.L(21 * 0.42f));
-    text(c, world ? L"World" : L"Graphics", h1, kInk, c.X(136), c.Y(kRockTop + 62));
-    text(c, L"Every change shows at once  \u00B7  saved when you close", sub, C(160, 168, 140), c.X(136),
-         c.Y(kRockTop + 124));
+    add_hit(panel.X, panel.Y, panel.X + panel.Width, panel.Y + panel.Height, HIT_PANEL);
+    const bool world = v.rock_panel == 1, home = v.rock_panel == 2, ai = v.rock_panel == 3, inner = world || home || ai;
+    spaced(c, ai ? L"TRR  \u00B7  AI" : inner ? L"TRR  \u00B7  GRAPHICS" : L"TRR  \u00B7  LOOK", eyebrow, kMoss, c.X(136),
+           c.Y(kRockTop + 34), c.L(21 * 0.42f));
+    text(c, world ? L"World" : home ? L"Lara\u2019s Home" : ai ? L"AI companion" : L"Graphics", h1, kInk, c.X(136),
+         c.Y(kRockTop + 62));
+    text(c, home ? L"Weather, the hour, the snow  \u00B7  saved when you close"
+         : ai    ? L"Who gives the townsfolk their words  \u00B7  saved when you close"
+                 : L"Every change shows at once  \u00B7  saved when you close",
+         sub, C(160, 168, 140), c.X(136), c.Y(kRockTop + 124));
     hrule(c, c.X(136), c.Y(kRockTop + 164), c.L(560), kMoss, kMossDim);
     float row_y[kMaxRockRows], head_y[kMaxRockRows], end;
     rock_layout(v, row_y, head_y, &end);
@@ -689,11 +746,15 @@ void rock_bg(const Ctx& c, const View& v) {
             spaced(c, v.rock[i].group, group, kMoss, c.X(152), c.Y(head_y[i]), c.L(17 * 0.34f));
     fill(c, RectF(c.X(136), c.Y(end + 10), c.L(560), c.L(1)), C(169, 196, 98, 60));
     const float foot = end + 16 + 84;
-    const wchar_t* left[] = {L"\u2191\u2193", L"  Select    ", L"\u2190\u2192", L"  Change    ", L"Enter",
-                             world ? L"  Switch" : L"  Switch    ", L"W", L"  World"};
-    keyline(c, left, world ? 6 : 8, c.X(136), c.Y(foot), 0, kMoss, C(150, 156, 132), 17);
-    const wchar_t* right[] = {L"Esc", world || v.rock_back ? L"  Back" : L"  Done"};
-    keyline(c, right, 2, c.X(696), c.Y(foot), 2, kMoss, C(150, 156, 132), 17);
+    const wchar_t* left_inner[] = {L"\u2191\u2193", L"  Select    ", L"\u2190\u2192", L"  Change    ", L"Enter", L"  Switch"};
+    const wchar_t* left_top[] = {L"\u2191\u2193", L"  Select    ", L"\u2190\u2192", L"  Change    ", L"W", L"  World    ",
+                                 L"H", L"  Home"};
+    static const int ids_top[] = {KEY_NONE, KEY_NONE, KEY_W, KEY_H};
+    keyline(c, inner ? left_inner : left_top, inner ? 6 : 8, c.X(136), c.Y(foot), 0, kMoss, C(150, 156, 132), 17,
+            inner ? nullptr : ids_top);
+    const wchar_t* right[] = {L"Esc", inner || v.rock_back ? L"  Back" : L"  Done"};
+    static const int ids_esc[] = {KEY_ESC};
+    keyline(c, right, 2, c.X(696), c.Y(foot), 2, kMoss, C(150, 156, 132), 17, ids_esc);
 }
 
 void rock_fg(const Ctx& c, const View& v) {
@@ -721,6 +782,47 @@ void rock_fg(const Ctx& c, const View& v) {
             fill(c, RectF(box.X, box.Y, c.L(3), box.Height), kMossHi);
         }
         text(c, r.name, row, sel ? C(246, 250, 232) : C(214, 218, 198), c.X(152), c.Y(y + 2));
+        add_hit(box.X, box.Y, box.X + box.Width, box.Y + box.Height, HIT_ROCK, i);
+        const Color faint_val = C(132, 140, 116);
+        if (r.kind == 5) {   // a text field: what is set (or typed), its end in view
+            const bool editing = v.edit_row == i;
+            const RectF fb(c.X(392), c.Y(y + 1), c.X(right + 10) - c.X(392), c.L(kRockRow - 2));
+            fill(c, fb, editing ? C(8, 10, 7, 230) : C(16, 19, 13, sel ? 220 : 160));
+            frame(c, fb, editing ? kMossHi : sel ? C(169, 196, 98, 150) : C(169, 196, 98, 60), c.L(1));
+            const float maxw = fb.Width - c.L(18);
+            if (editing) {
+                const std::wstring t = fit(c, v.edit_text, val, maxw - c.L(6), true);
+                if (v.edit_all && !t.empty()) {
+                    RectF tb;
+                    c.g->MeasureString(t.c_str(), -1, &val, PointF(0, 0), &tb);
+                    fill(c, RectF(fb.X + c.L(6), c.Y(y + 4), tb.Width, c.L(19)), C(169, 196, 98, 110));
+                }
+                const float tail = text(c, t.c_str(), val, C(240, 244, 228), fb.X + c.L(8), c.Y(y + 3));
+                if (v.edit_caret) fill(c, RectF(tail + c.L(1), c.Y(y + 5), c.L(1.5f), c.L(17)), kMossHi);
+            } else {
+                const std::wstring t = fit(c, r.value, val, maxw, true);
+                text(c, t.c_str(), val, r.dim ? faint_val : sel ? kMossHi : C(196, 206, 170), fb.X + c.L(8), c.Y(y + 3));
+            }
+            continue;
+        }
+        if (r.kind == 6) {   // a button
+            const float bw = text_w(c, r.value, val) + c.L(30);
+            const RectF bb(c.X(right + 10) - bw, c.Y(y + 1), bw, c.L(kRockRow - 2));
+            fill(c, bb, sel ? C(169, 196, 98, 120) : C(169, 196, 98, 34));
+            frame(c, bb, sel ? kMossHi : C(169, 196, 98, 120), c.L(1));
+            text(c, r.value, val, sel ? C(250, 252, 240) : C(214, 222, 186), bb.X + bw / 2, c.Y(y + 3), 1);
+            continue;
+        }
+        if (r.kind == 1) {
+            const float vw = text_w(c, r.value, val);
+            const float mid = c.X(right - 18) - vw / 2;
+            add_hit(c.X(right - 26) - vw - c.L(16), box.Y, mid, box.Y + box.Height, HIT_ROCK, i, PART_LESS);
+            add_hit(mid, box.Y, c.X(right + 16), box.Y + box.Height, HIT_ROCK, i, PART_MORE);
+        }
+        if (r.kind == 2) {
+            const float bx = 420, bw = 190;
+            add_hit(c.X(bx - 10), box.Y, c.X(bx + bw + 10), box.Y + box.Height, HIT_ROCK, i, PART_BAR, c.X(bx), c.X(bx + bw));
+        }
         if (r.kind == 0) {
             switch_(c, c.X(right - 54), c.Y(y + 0.5f), r.on, false, false);
         } else if (r.kind == 1) {
@@ -729,6 +831,10 @@ void rock_fg(const Ctx& c, const View& v) {
             const float vw = text_w(c, r.value, val);
             text(c, r.value, val, vc, c.X(right - 18) - vw, c.Y(y + 3));
             text(c, L"\u2039", val, sel ? kMossHi : kFaint, c.X(right - 26) - vw, c.Y(y + 3), 2);
+        } else if (r.kind == 4) {   // a value only shown (cut to the room beside the name)
+            const float room = c.X(right) - (c.X(152) + text_w(c, r.name, row) + c.L(24));
+            const std::wstring t = fit(c, r.value, val, room, false);
+            text(c, t.c_str(), val, r.dim ? faint_val : sel ? kMossHi : C(176, 184, 156), c.X(right), c.Y(y + 3), 2);
         } else if (r.kind == 3) {   // opens a panel: what is in it, and an arrow
             const float vw = text_w(c, r.value, val);
             text(c, r.value, val, sel ? kMossHi : kFaint, c.X(right - 18) - vw, c.Y(y + 3));
@@ -752,6 +858,7 @@ void rock_fg(const Ctx& c, const View& v) {
 struct Layer {
     int w = 0, h = 0, key = -1;
     std::vector<uint32_t> px;
+    std::vector<HitBox> hits;   // its places for the mouse (the panel, the keys line)
 };
 Layer g_layer;
 
@@ -776,7 +883,7 @@ int layer_key(const View& v) {
     if (v.screen == S_CUSTOMIZE) return 100 + (v.in_level ? 1 : 0) + v.n * 2;
     if (v.screen == S_CHEATS) return 300 + v.cheat_n;
     if (v.screen == S_ROCK)   // (headings scroll with the selection; each panel its own title)
-        return 500 + v.rock_n + (v.rock_back ? 100 : 0) + 1000 * v.rock_sel + 1000000 * v.rock_panel;
+        return 500 + v.rock_n + (v.rock_back ? 100 : 0) + 1000 * v.rock_anchor + 1000000 * v.rock_panel;
     return v.screen;
 }
 
@@ -785,6 +892,8 @@ void build_layer(const View& v, int w, int h) {
     g_layer.h = h;
     g_layer.key = layer_key(v);
     g_layer.px.assign(static_cast<size_t>(w) * h, 0);
+    g_layer.hits.clear();
+    g_sink = &g_layer.hits;
     if (v.screen == S_START) veil_start(g_layer.px.data(), w, h);
     else if (v.screen == S_CUSTOMIZE) veil_radial(g_layer.px.data(), w, h, v.in_level ? 90 : 120, v.in_level ? 190 : 240);
     Bitmap bmp(w, h, w * 4, PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(g_layer.px.data()));
@@ -796,6 +905,7 @@ void build_layer(const View& v, int w, int h) {
     else if (v.screen == S_CHEATS) cheats_bg(c, v);
     else if (v.screen == S_ROCK) rock_bg(c, v);
     g.Flush(FlushIntentionSync);
+    g_sink = nullptr;
 }
 
 bool png_encoder(CLSID* id) {
@@ -845,10 +955,15 @@ bool render(const View& v, void* bits, int w, int h) {
     if (!startup() || w <= 0 || h <= 0) return false;
     if (v.screen == S_NONE) {
         memset(bits, 0, static_cast<size_t>(w) * h * 4);
+        g_fg_hits.clear();
+        g_layer.hits.clear();
+        g_layer.key = -1;
         return true;
     }
     if (g_layer.w != w || g_layer.h != h || g_layer.key != layer_key(v)) build_layer(v, w, h);
     memcpy(bits, g_layer.px.data(), static_cast<size_t>(w) * h * 4);
+    g_fg_hits.clear();
+    g_sink = &g_fg_hits;
     {
         Bitmap bmp(w, h, w * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(bits));
         Graphics g(&bmp);
@@ -864,6 +979,49 @@ bool render(const View& v, void* bits, int w, int h) {
         shader_strip(c, v);
         g.Flush(FlushIntentionSync);
     }
+    g_sink = nullptr;
+    return true;
+}
+
+Hit hit_at(float x, float y) {
+    for (auto it = g_fg_hits.rbegin(); it != g_fg_hits.rend(); ++it)
+        if (x >= it->x0 && x < it->x1 && y >= it->y0 && y < it->y1) return it->h;
+    for (auto it = g_layer.hits.rbegin(); it != g_layer.hits.rend(); ++it)
+        if (x >= it->x0 && x < it->x1 && y >= it->y0 && y < it->y1) return it->h;
+    return Hit{};
+}
+
+bool hit_find(int what, int index, int part, float* x, float* y) {
+    for (const auto* list : {&g_fg_hits, &g_layer.hits})
+        for (auto it = list->rbegin(); it != list->rend(); ++it)
+            if (it->h.what == what && it->h.index == index && it->h.part == part) {
+                *x = (it->x0 + it->x1) / 2;
+                *y = (it->y0 + it->y1) / 2;
+                return true;
+            }
+    return false;
+}
+
+bool render_pointer(void* bits, int size) {
+    if (!startup() || size <= 0) return false;
+    memset(bits, 0, static_cast<size_t>(size) * size * 4);
+    Bitmap bmp(size, size, size * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(bits));
+    Graphics g(&bmp);
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    const float k = size / 26.0f;
+    const PointF arrow[7] = {PointF(1.5f * k, 1.5f * k),  PointF(1.5f * k, 19.0f * k), PointF(6.0f * k, 15.0f * k),
+                             PointF(9.2f * k, 22.0f * k), PointF(12.2f * k, 20.8f * k), PointF(9.0f * k, 14.0f * k),
+                             PointF(14.5f * k, 14.0f * k)};
+    PointF shade[7];
+    for (int i = 0; i < 7; ++i) shade[i] = PointF(arrow[i].X + 1.2f * k, arrow[i].Y + 1.6f * k);
+    SolidBrush dark(Color(90, 0, 0, 0));
+    g.FillPolygon(&dark, shade, 7);
+    SolidBrush body(Color(255, 246, 248, 236));
+    g.FillPolygon(&body, arrow, 7);
+    Pen edge(Color(255, 30, 34, 24), 1.3f * k);
+    edge.SetLineJoin(LineJoinRound);
+    g.DrawPolygon(&edge, arrow, 7);
+    g.Flush(FlushIntentionSync);
     return true;
 }
 

@@ -222,3 +222,25 @@ class Channel:
                 self.k.ReleaseMutex(self.lock)
         self.buf.close()
         self.k.CloseHandle(self.lock)
+
+
+STATUS_TAG = TAG + '.status'
+STATUS = struct.Struct('<4I16s')    # magic, state, tick, AI lines so far, label
+OFFLINE, IDLE, THINKING = 1, 2, 3   # 0: nothing is running
+
+
+class Status:
+    """What the companion is doing, for the game's small mark. Written whole; the game only reads it."""
+    def __init__(self, label='', tick=None, buf=None):
+        self.buf = mmap.mmap(-1, STATUS.size, tagname=STATUS_TAG, access=mmap.ACCESS_WRITE) if buf is None else buf
+        self.tick = tick or ct.WinDLL('kernel32').GetTickCount
+        self.label = label.encode('ascii', 'replace')[:15]
+        self.lines = 0
+
+    def set(self, state, ai_line=False):
+        self.lines += bool(ai_line)
+        STATUS.pack_into(self.buf, 0, MAGIC, state, self.tick() & 0xFFFFFFFF, self.lines, self.label)
+
+    def close(self):
+        self.buf[:STATUS.size] = bytes(STATUS.size)
+        self.buf.close()

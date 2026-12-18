@@ -1,5 +1,23 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+Next version (not released)
+- Weather and time of day (Lara's Home, with Graphics on): Home, H opens the Lara's Home panel. Weather: Clear, Rain,
+  Snow or Auto (the forecast). Time of day: Auto (the clock runs), Morning, Noon, Evening or Night. Also how hard it
+  falls, how fast it changes, how wet the ground looks, how deep the snow lies, and a Clear button. They change
+  while you watch and are kept in [weather] in trr.ini.
+- Rain: the ground soaks, pools gather in the low places, on yards and pavements as well as the roads, mirror the
+  lamps and the sky and take the rings of the drops; after the rain they shrink and dry.
+- Snow: flakes fall and settle into real deep snow that Lara wades through. Cars cut tyre lanes and walkers leave
+  footprints (can be turned off).
+- AI companion: its own panel (A in Customize, or the AI companion row in Lara's Home). Choose the service
+  (built-in lines with no AI, Claude, Gemini, Codex, a local model or another server), the model, the server and a
+  key, how much it may do; start and stop it. Keys are kept outside trr.ini, in %LOCALAPPDATA%\TRR\ai_keys.ini.
+  The game itself makes no network requests; the companion is a separate Python program. A faint ring in the
+  corner shows when it is running.
+- The mouse works in every TRR menu: point to choose, click to switch or open, drag the bars, the wheel scrolls,
+  right click goes back. Text rows (model, server, key, folders) take typing and Ctrl+V; Enter keeps, Esc drops.
+- Esc in a panel goes back to the panel you came from.
+
 2.10.0-beta  (Westborough and Lara's Home, unfinished preview)
 - Leave Lara's room to start a voiced prologue. Follow the call to the Rust & Rain, meet Larson and Natla,
   then choose who will help with the expedition. English voices with English and Korean subtitles.

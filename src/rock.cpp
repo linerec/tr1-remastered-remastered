@@ -35,6 +35,8 @@
 #include "home_props.h"
 #include "home_daylight.h"
 #include "home_weather.h"
+#include "weather.h"
+#include "snow_tracks.h"
 #include "home_objectives.h"
 #include "dialogue_pose.h"
 
@@ -397,6 +399,14 @@ const SnowKey kSnowKeys[] = {
     {L"snow_glints", &Snow::glints, 0, 1, 100},
 };
 float snow_size() { return g_snow.size < 0.6f ? 0.6f : g_snow.size; }
+// Snow that fell with the weather (Lara's Home): it lies as the levels' own deep snow does, a layer with a thickness
+// that grows with weather::snow_cover(). g_wsnow_depth is that layer's depth now (< 0: no weather snow, the level's own
+// depth applies); g_wsnow_marks says the snow corners were worked out for it (every open floor under the sky).
+std::atomic<float> g_wsnow_depth{-1.0f};
+std::atomic<bool> g_wsnow_marks{false};
+float g_wsnow_full = 90.0f;   // [weather] snow_depth: the layer at full cover, in game units (the Lara's Home panel)
+int level_number_now();
+float sdepth() { const float w = g_wsnow_depth.load(); return w >= 0.0f ? w : g_snow.depth; }
 
 // Cold fog: a cold haze in the air, mist lying low over the floors, and wisps drifting through, in the world itself:
 // every surface the game draws (rooms, Lara, creatures, items, effects) takes the fog that lies between it and the eye,
@@ -545,6 +555,7 @@ int look_of_texture(int id) {
 // Integer hash (pcg3d, Jarzynski & Olano 2020): the same numbers on every GPU and driver.
 #include "home_night.inl"
 #include "home_rain.inl"
+#include "home_snow.inl"
 
 const char* const kNoise = R"GLSL(
 uvec3 rk_pcg(uvec3 v) {
@@ -1554,7 +1565,8 @@ void main() {
     if (uHomeTime.x > 0. && d0 >= 0.9999999) {
         vec3 ray = rk_look((uIP * vec4(vUV*2.-1.,.5,1.)).xyz);
         c0 = rk_enc(max(vec3(0.),rk_clouds(rk_dec(c0),ray) + rk_stars(ray)));
-        c0 = rk_weather(c0,d0);
+        c0 = rk_snowfall(c0,d0);
+    c0 = rk_weather(c0,d0);
         fragColor = vec4(c0, rk_l(c0));
         return;
     }
@@ -1593,6 +1605,7 @@ void main() {
             c0 = rk_enc(max(rk_dec(c0) + ga * (air - fog) + ge * (sky - fog), vec3(0.0)));
         }
     }
+    c0 = rk_snowfall(c0,d0);
     c0 = rk_weather(c0,d0);
     // A pixel can only have >= 5 of 8 neighbours closer than z0 - gap if at least 1 of its 4 cardinal neighbours has
     // strictly smaller raw depth. Checking raw cardinal depths first skips 99%+ of pixels with zero matrix math.
@@ -5230,7 +5243,7 @@ void build_fog_volume(Level& L) {
     if (!L.ok || L.snow.empty()) return;
     const std::vector<FogRoom>& rooms = L.fog_rooms;
     const int maxy = L.fog_maxy;
-    const float snow_top = 0.8f * g_snow.depth;   // the layer's height at its usual drift
+    const float snow_top = 0.8f * sdepth();   // the layer's height at its usual drift
     L.fny = (maxy - L.y0) / 128 + 4;
     const size_t cells = static_cast<size_t>(L.nx) * L.fny * L.nz;
     L.fog.assign(cells * 4, 0);
@@ -5855,11 +5868,33 @@ void weigh_corners(Level& L) {
     L.snow.assign(cells * 4, 0);
     L.has_snow = L.has_sand = false;
     std::vector<uint16_t> fn(cells, 0), an(cells, 0);
+    // weather snow: every floor corner with open sky's air just above it (the fog volume's air, two texels a cell in y)
+    const bool wsnow = g_wsnow_marks.load() && L.air.size() == static_cast<size_t>(L.nx) * L.fny * L.nz;
+    const bool home = level_number_now() == 0;   // (its few floors on a snow texture are not snow: only the weather's)
+    auto open_above = [&](uint32_t cell) {
+        const int cx = static_cast<int>(cell % L.nx), cy = static_cast<int>((cell / L.nx) % L.ny), cz = static_cast<int>(cell / (static_cast<uint32_t>(L.nx) * L.ny));
+        bool out = false;
+        for (int k = 0; k < 4; ++k) {
+            const int x = cx - (k & 1), z = cz - (k >> 1);
+            if (x < 0 || z < 0) continue;
+            for (int j = 2 * cy - 1; j >= 2 * cy - 3 && j >= 0; --j) {
+                if (j >= L.fny) continue;
+                const uint8_t a = L.air[static_cast<size_t>(x) + L.nx * (static_cast<size_t>(j) + static_cast<size_t>(L.fny) * z)];
+                if (a == kAirIn) return false;   // a roof over part of it: none (doorsteps, arcades)
+                out = out || a == kAirOut;
+            }
+        }
+        return out;
+    };
     for (const auto& c : L.corners) {
         if (shape[c.cls] < wmin[c.cell]) wmin[c.cell] = shape[c.cls];
         for (int k = 0; k < 3; ++k) sum[c.cell * 3 + k] += c.n[k] / 127.0f;
         uint8_t* s = &L.snow[c.cell * 4];
-        if (c.kind && c.n[1] < -88) {   // a snow / sand floor (facing up) has a corner here
+        if (wsnow && c.n[1] < -88 && !s[0] && open_above(c.cell)) {
+            s[0] = 255;
+            L.has_snow = true;
+        }
+        if (c.kind && c.n[1] < -88 && !(home && c.kind == 1)) {   // a snow / sand floor (facing up) has a corner here
             s[c.kind - 1] = 255;
             if (c.kind == 1) L.has_snow = true;
             else if (c.kind == 2) L.has_sand = true;
@@ -6678,7 +6713,7 @@ void snow_post() {
     static bool leg_was_ok = false;
     static float ank[2][2], prt[2][2], prt_px[2][2];   // each ankle the tick before; at each foot's last print; that print
     static bool ank_ok = false, prt_ok[2] = {};
-    if (!rock_mod.on || !g_base || (g_snow.depth <= 0.0f && g_snow.sand <= 0.0f)) return;
+    if (!rock_mod.on || !g_base || (sdepth() <= 0.0f && g_snow.sand <= 0.0f)) return;
     const int level = level_number_now();
     {
         std::lock_guard<std::mutex> lock(g_def_mx);
@@ -6714,9 +6749,9 @@ void snow_post() {
     const bool landed = have && lair && !l.air;
     const int kind = ground_kind(l.x, l.y, l.z);
     const float speed = dx * sinf(yaw) + dz * cosf(yaw) < 0.0f ? -d : d;
-    if (!l.air && kind == 1 && g_snow.wade > 0.0f && g_snow.depth > 0.0f) {
+    if (!l.air && kind == 1 && g_snow.wade > 0.0f && sdepth() > 0.0f) {
         if (l.legs) {   // a hole for each leg
-            const float top = static_cast<float>(l.y) - g_snow.depth;
+            const float top = static_cast<float>(l.y) - sdepth();
             Leg legs[2];
             for (int s = 0; s < 2; ++s) {
                 const Leg now = legs[s] = leg_in_snow(l.knee[s], l.ankle[s], top);
@@ -6776,8 +6811,8 @@ void snow_post() {
         const int k = ground_kind(t.x, t.y, t.z);
         if (!k) continue;
         if (t.what == 1 && (ticks & 3) == 0)
-            stamp_bowl(static_cast<float>(t.x), static_cast<float>(t.z), k == 1 ? g_snow.depth : g_snow.sand);
-        else if (t.what == 2 && k == 1 && g_snow.wade > 0.0f && g_snow.depth > 0.0f)
+            stamp_bowl(static_cast<float>(t.x), static_cast<float>(t.z), k == 1 ? sdepth() : g_snow.sand);
+        else if (t.what == 2 && k == 1 && g_snow.wade > 0.0f && sdepth() > 0.0f)
             stamp_wade(static_cast<float>(t.x), static_cast<float>(t.z), t.yaw * (6.2831853f / 65536.0f), t.speed, false,
                        0.85f);
     }
@@ -6910,6 +6945,7 @@ void level_tick() {
     if (n != g_level.number) {
         load_level(n, g_level);
         relief_start(g_level);
+        g_wsnow_marks = false;
         weigh_corners(g_level);
         upload_lattice(g_level);
         build_fog_volume(g_level);
@@ -6940,7 +6976,9 @@ void level_tick() {
         else g_ground.m.clear();
     }
     relief_poll();
-    if ((g_level.has_snow && g_snow.depth > 0.0f) || (g_level.has_sand && g_snow.sand > 0.0f)) upload_prints();
+    if ((g_level.has_snow && sdepth() > 0.0f) || (g_level.has_sand && g_snow.sand > 0.0f) ||
+        weather::snow_cover() > 0.03f)   // snow that fell with the weather keeps its tracks in the same map
+        upload_prints();
     upload_water();
     CpuSpan wv(CP_WAVES);
     wave_frame();
@@ -6979,7 +7017,7 @@ void set_params(Prog& s) {
     const float sh[4] = {k.strata, k.ridge, k.warp, 0.0f};
     // how far the shape, the snow and the breathing walls can move a point: the culling's margin
     const float amp = (k.amp > k.flat_amp ? k.amp : k.flat_amp) + k.vamp;
-    const float sn_d = g_level.has_snow ? g_snow.depth : 0.0f;
+    const float sn_d = g_level.has_snow ? sdepth() : 0.0f;
     const float sa_d = g_level.has_sand ? g_snow.sand : 0.0f;
     const float snow = sn_d > sa_d ? sn_d : sa_d;
     const float r4[4] = {amp * 0.75f * 3.0f + snow * 1.6f + 80.0f, 0.0f, g_sharpen * 0.4f, g_fine};
@@ -7008,7 +7046,9 @@ void set_params(Prog& s) {
         g.ProgramUniform4uiv(s.q, s.rock[4], kLayers / 8, tab);
     }
     if (s.rock[24] >= 0) g.ProgramUniform4fv(s.q, s.rock[24], 16, g_level.own_grass[0]);
-    const float sc[4] = {g_level.snow_rgb[0], g_level.snow_rgb[1], g_level.snow_rgb[2], static_cast<float>(g_level.snow_layer)};
+    const bool wsn = g_wsnow_marks.load();
+    const float sc[4] = {wsn ? 0.80f : g_level.snow_rgb[0], wsn ? 0.82f : g_level.snow_rgb[1], wsn ? 0.86f : g_level.snow_rgb[2],
+                         wsn ? -1.0f : static_cast<float>(g_level.snow_layer)};
     const float sa[4] = {g_level.sand_rgb[0], g_level.sand_rgb[1], g_level.sand_rgb[2], static_cast<float>(g_level.sand_layer)};
     if (s.rock[19] >= 0) g.ProgramUniform4fv(s.q, s.rock[19], 1, sc);
     if (s.rock[20] >= 0) g.ProgramUniform4fv(s.q, s.rock[20], 1, sa);
@@ -7045,10 +7085,10 @@ void set_grass(Prog& s) {
     if (s.snow_frame == fr) return;
     s.snow_frame = fr;
     const Snow& w = g_snow;
-    const float s1[4] = {w.depth, w.prints, w.rim, w.drift};
+    const float s1[4] = {sdepth(), w.prints, w.rim, w.drift};
     const float s2[4] = {w.ragged, w.tread, w.sand, static_cast<float>(g_level.snow_layer)};
     const float s3[4] = {w.shade, w.slant, w.ao, w.packed};
-    const bool snow_on = (g_level.has_snow && w.depth > 0.0f) || (g_level.has_sand && w.sand > 0.0f);
+    const bool snow_on = (g_level.has_snow && sdepth() > 0.0f) || (g_level.has_sand && w.sand > 0.0f);
     const float s4[4] = {w.sparkle, w.glints, static_cast<float>(g_level.sand_layer), snow_on ? 1.0f : 0.0f};
     if (s.rock[10] >= 0) g.ProgramUniform4fv(s.q, s.rock[10], 1, s1);
     if (s.rock[14] >= 0) g.ProgramUniform4fv(s.q, s.rock[14], 1, s2);
@@ -7523,11 +7563,14 @@ void water_post() {
     }
 }
 
+#include "snow_tracks.inl"
+
 void eyes_post();
 void far_engine();
 void rock_post() {
     water_post();
     snow_post();
+    snow_weather_post();
     eyes_post();
     far_engine();
 }
@@ -7812,10 +7855,30 @@ void fog_tick() {
     const bool home=iface && (iface[0x854]&1);
     const int ticks=daylight::clock_ticks().load(std::memory_order_relaxed);
     const int hour=weather::exposure().load();
-    sun=home ? daylight::sample(hour>=0 ? hour : ticks) : daylight::Light{};
+    (void)hour;
+    {   // the player's weather and hour (weather.h) over the town's forecast and clock
+        static double last = 0;
+        const double t = fog_seconds();
+        const auto fc = weather::sample(ticks);
+        weather::feed(fc.rate, fc.wet);
+        if (home) weather::tick(last > 0 ? static_cast<float>(t - last) : 0.f);
+        last = t;
+    }
+    sun=home ? daylight::sample(weather::light_ticks(ticks)) : daylight::Light{};
     auto& streetLight=home_night::frame;
-    streetLight.rain=home ? weather::current(ticks,weather::override_mode().load()) : weather::Rain{};
+    streetLight.rain=home ? weather::effective(ticks) : weather::Fall{};
+    streetLight.rain.wet*=weather::wet_scale();   // (as drawn: the panel's Wet ground and pools)
+    streetLight.snowfall=home ? weather::snow() : 0.f;
+    streetLight.cover=home ? weather::snow_cover() : 0.f;
     streetLight.seconds=float(fmod(fog_seconds(),4096.0));
+    streetLight.lie[0]=0.f;   // (the flat cover of the post pass: off, the snow lies as a layer now)
+    {
+        const float cv = home && g_level.ok ? weather::snow_cover() : 0.0f;
+        const bool want = cv > 0.004f;
+        g_wsnow_depth = want ? g_wsnow_full * cv : -1.0f;
+        if (want != g_wsnow_marks.exchange(want)) g_weights_dirty = true;
+    }
+    streetLight.lie[1]=home ? weather::snow() : 0.f;
     float eye[3];
     const float* camera=home && far_eye(eye) ? eye : nullptr;
     streetLight.traffic(camera);
@@ -10094,7 +10157,7 @@ bool post_build() {
     p.p_down = program(kPostDown, "the bloom going down");
     p.p_up = program(kPostUp, "the bloom going up");
     std::string fix = kPostFix;
-    fix.insert(fix.find("void main()"), std::string(home_night::common) + home_night::sky + storm);
+    fix.insert(fix.find("void main()"), std::string(home_night::common) + home_night::sky + storm + snowfall);
     p.p_fix = program(fix.c_str(), "the pinholes' filling");
     p.p_aa = program(kPostAa, "the anti-aliasing");
     p.p_final = program(kPostFinal, "the finish");
@@ -10377,6 +10440,17 @@ void post_pass() {
         g.ProgramUniform1iv(p.p_fix, p.fx_dep, 1, &ud);
         g.ProgramUniformMatrix4fv(p.p_fix, p.fx_ip, 1, 0, g_cam_ip);
         g.ProgramUniform4fv(p.p_fix, p.fx_res, 1, px);
+        if (p.home.snowmap >= 0 && home_night::frame.lie[0] > 0.f) {   // the lying snow reads the tracks
+            GLint was_unit = 0;
+            const GLint unit = kSnowDefUnit;
+            g.GetIntegerv(GL_ACTIVE_TEXTURE, &was_unit);
+            g.ActiveTexture(GL_TEXTURE0 + kSnowDefUnit);
+            if (g_def_tex) g.BindTexture(GL_TEXTURE_2D, g_def_tex);
+            g.ActiveTexture(static_cast<GLenum>(was_unit));
+            g.ProgramUniform1iv(p.p_fix, p.home.snowmap, 1, &unit);
+            if (p.home.snowo >= 0) g.ProgramUniform4fv(p.p_fix, p.home.snowo, 1, g_def_uniform);
+            home_night::frame.lie[3] = g_def_tex ? 1.f : 0.f;
+        }
         home_night::frame.apply(p.p_fix, p.home, g_level.home, g_far_in);
         if (p.home.project>=0) g.ProgramUniformMatrix4fv(p.p_fix, p.home.project, 1, 0, g_cam_proj);
         const bool haze = g_sky.frame == frame && g_sky.w == W && g_sky.h == H && !(g_cut & 65536);
@@ -10561,7 +10635,7 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
     }
     if (g_cur && g_cur->tess) {   // (a cold-fog copy draws what the game asks, as it asks)
         if (mode == GL_TRIANGLES) {
-            if (((g_level.has_snow && g_snow.depth > 0.0f) || (g_level.has_sand && g_snow.sand > 0.0f)) &&
+            if (((g_level.has_snow && sdepth() > 0.0f) || (g_level.has_sand && g_snow.sand > 0.0f)) &&
                 !(g_cut & (8 | 256)))
                 g_layer_frame = frame;
             gp_mark(GP_ROOM);
@@ -11795,6 +11869,16 @@ bool init() {
     g_relief = cfg_f(L"tex_relief", 1.0f, 0.0f, 2.0f, 100.0f);
     g_far.view = cfg_f(L"view_dist", kFarMaxBlocks, kFarMinBlocks, kFarMaxBlocks, 1.0f);
     g_far.fog = cfg_f(L"fog_dist", 0.0f, 0.0f, 400.0f, 1.0f);
+    weather::set_mode(cfg_int(L"weather", L"kind", weather::kAuto));
+    weather::set_time_choice(cfg_int(L"weather", L"time", 0));
+    weather::set_strength(static_cast<float>(cfg_int(L"weather", L"strength", 100)) / 100.0f);
+    weather::set_speed(cfg_int(L"weather", L"changes", 1));
+    weather::set_wet_scale(static_cast<float>(cfg_int(L"weather", L"wet", 100)) / 100.0f);
+    weather::set_tracks(cfg_int(L"weather", L"tracks", 1) != 0);
+    {
+        const int d = cfg_int(L"weather", L"snow_depth", 90);
+        g_wsnow_full = static_cast<float>(d < 0 ? 0 : (d > 300 ? 300 : d));
+    }
     g_post.aa = cfg_f(L"pic_aa", g_post.aa, 0.0f, 2.0f, 100.0f);
     g_post.ao = cfg_f(L"pic_ao", g_post.ao, 0.0f, 2.0f, 100.0f);
     g_post.bloom = cfg_f(L"pic_bloom", g_post.bloom, 0.0f, 2.0f, 100.0f);
@@ -11843,7 +11927,15 @@ bool init() {
 // ------------------------------------------------------------------------------------------------ the panels' rows
 // Graphics: the switch, quality, the frame rate, the picture's and the textures' values (kValues[0, kPictureValues)),
 // then the row that opens World. World: the switch, rough rock's look, per texture, the view, then the other values.
-enum RowKind { RK_SWITCH, RK_QUALITY, RK_FPS, RK_WORLD, RK_LOOK, RK_PER_TEXTURE, RK_VIEW, RK_VALUE, RK_NONE };
+// Lara's Home: the weather and the hour, how hard and how fast, the rain's pools, the snow lying, the AI companion.
+enum RowKind { RK_SWITCH, RK_QUALITY, RK_FPS, RK_WORLD, RK_HOME, RK_LOOK, RK_PER_TEXTURE, RK_VIEW, RK_VALUE, RK_WEATHER, RK_TIME,
+               RK_W_STRENGTH, RK_W_SPEED, RK_W_WET, RK_W_DEPTH, RK_W_TRACKS, RK_W_CLEAR, RK_AI, RK_NONE };
+const wchar_t* const kWeatherLabel[4] = {L"Clear", L"Rain", L"Snow", L"Auto"};
+const wchar_t* const kTimeLabel[5] = {L"Auto", L"Morning", L"Noon", L"Evening", L"Night"};
+const wchar_t* const kSpeedLabel[weather::kSpeeds] = {L"Slow", L"Natural", L"Fast", L"At once"};
+const RowKind kHomeRows[] = {RK_WEATHER, RK_TIME, RK_W_STRENGTH, RK_W_SPEED, RK_W_WET, RK_W_DEPTH,
+                             RK_W_TRACKS, RK_W_CLEAR, RK_AI};
+constexpr int kHomeRowsN = static_cast<int>(sizeof(kHomeRows) / sizeof(kHomeRows[0]));
 constexpr int kPictureValues = 12;
 constexpr int kGraphicsHead = 3, kWorldHead = 4;   // the rows before the values
 struct ValueRow {
@@ -12016,8 +12108,10 @@ RowKind row_kind(int panel, int i, int* k) {
             *k = i - kGraphicsHead;
             return RK_VALUE;
         }
+        if (i == kGraphicsHead + kPictureValues + 1) return RK_HOME;
         return i == kGraphicsHead + kPictureValues ? RK_WORLD : RK_NONE;
     }
+    if (panel == kPanelHome) return i >= 0 && i < kHomeRowsN ? kHomeRows[i] : RK_NONE;
     if (panel != kPanelWorld) return RK_NONE;
     if (i == 0) return RK_SWITCH;
     if (i == 1) return RK_LOOK;
@@ -12031,13 +12125,19 @@ RowKind row_kind(int panel, int i, int* k) {
 }  // namespace
 
 int rock_panel_rows(int panel) {
-    if (panel == kPanelGraphics) return kGraphicsHead + kPictureValues + 1;
+    if (panel == kPanelAi) return ai_panel_rows();
+    if (panel == kPanelGraphics) return kGraphicsHead + kPictureValues + 2;
+    if (panel == kPanelHome) return kHomeRowsN;
     if (panel == kPanelWorld) return kWorldHead + kValueRows - kPictureValues;
     return 0;
 }
 
 void rock_panel_row(int panel, int i, RockRowInfo* r) {
     *r = RockRowInfo{};
+    if (panel == kPanelAi) {
+        ai_panel_row(i, r);
+        return;
+    }
     int k;
     switch (row_kind(panel, i, &k)) {
         case RK_SWITCH:
@@ -12070,8 +12170,95 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
             r->desc = L"The places themselves: rough rock, grass and leaves, deep snow, the air of each level and the "
                       L"water, how much of each and how it looks. Enter here, or W from any row, opens them.";
             r->kind = 3;
+            r->opens = kPanelWorld;
             wcscpy_s(r->value, L"Open");
             return;
+        case RK_HOME:
+            r->name = L"Weather, time of day, snow, AI";
+            r->desc = L"Lara\u2019s Home: the weather and the hour, how hard it rains or snows and how fast it changes, the "
+                      L"pools, the snow lying and its tracks, and the AI companion. Enter here, or H from any row.";
+            r->kind = 3;
+            r->opens = kPanelHome;
+            wcscpy_s(r->value, L"Lara\u2019s Home");
+            return;
+        case RK_WEATHER:
+            r->name = L"Weather";
+            r->group = L"WEATHER AND TIME";
+            r->desc = L"Rain wets the ground and fills pools that mirror the lamps and the sky; they dry again slowly. "
+                      L"Snow falls and settles. Auto follows the town's own forecast. It changes while you watch.";
+            r->kind = 1;
+            wcscpy_s(r->value, kWeatherLabel[weather::mode()]);
+            return;
+        case RK_TIME:
+            r->name = L"Time of day";
+            r->desc = L"Auto lets the town's clock run (a day and a night of its own). The others hold the light at "
+                      L"that hour: the sun, the dusk, the street lamps and the lit windows follow.";
+            r->kind = 1;
+            wcscpy_s(r->value, kTimeLabel[weather::time_choice()]);
+            return;
+        case RK_W_STRENGTH: {
+            const float s = weather::strength();
+            r->name = L"How hard it falls";
+            r->desc = L"The rain or the snow you chose: a drizzle and a few flakes at 10%, a downpour and a blizzard at "
+                      L"100%. Light snow also lies thinner.";
+            r->kind = 2;
+            r->frac = s;
+            swprintf_s(r->value, L"%.0f%%", s * 100.0f);
+            return;
+        }
+        case RK_W_SPEED:
+            r->name = L"Changes";
+            r->desc = L"How fast the weather and the hour move to what you chose: the rain setting in, the ground soaking "
+                      L"and drying, the snow settling and melting. At once: straight there.";
+            r->kind = 1;
+            wcscpy_s(r->value, kSpeedLabel[weather::speed()]);
+            return;
+        case RK_W_WET: {
+            const float s = weather::wet_scale();
+            r->name = L"Wet ground and pools";
+            r->group = L"RAIN";
+            r->desc = L"How much the rain shows on the ground: the dark wet film, the shine, and the pools that mirror the "
+                      L"lamps and the sky. 0: the ground stays dry to look at.";
+            r->kind = 2;
+            r->frac = s / 1.5f;
+            swprintf_s(r->value, L"%.1f\u00D7", s);
+            return;
+        }
+        case RK_W_DEPTH:
+            r->name = L"Snow depth";
+            r->group = L"SNOW";
+            r->desc = L"How deep the snow lies once it has settled, in game units (Lara is about 760 tall; the deep snow "
+                      L"of the caves is 180). It builds up as it falls, Lara wades through it and leaves a trench.";
+            r->kind = 2;
+            r->frac = g_wsnow_full / 300.0f;
+            swprintf_s(r->value, L"%.0f", g_wsnow_full);
+            return;
+        case RK_W_TRACKS:
+            r->name = L"Tracks of cars and people";
+            r->desc = L"The town\u2019s cars cut four tyre lanes into the snow and the walkers leave their footprints. "
+                      L"Off: only Lara marks it.";
+            r->kind = 0;
+            r->on = weather::tracks();
+            return;
+        case RK_W_CLEAR:
+            r->name = L"Clear the ground now";
+            r->desc = L"Enter: the snow lying and the wet ground gone at once (whatever is falling goes on falling).";
+            r->kind = 6;
+            wcscpy_s(r->value, L"Clear");
+            return;
+        case RK_AI: {
+            wchar_t label[20] = L"";
+            const int st = ai_companion(label, 20);
+            r->name = L"AI companion";
+            r->group = L"TOWNSFOLK";
+            r->desc = L"Who gives the townsfolk their words: an AI you choose, or lines written in advance. Its own "
+                      L"panel: the service, the model, a key, how much it may do; start and stop. A from Customize too.";
+            r->kind = 3;
+            r->opens = kPanelAi;
+            if (st >= 2) swprintf_s(r->value, L"%ls, connected", label[0] ? label : L"AI");
+            else wcscpy_s(r->value, st == 1 ? L"Built-in lines" : L"Not running");
+            return;
+        }
         case RK_LOOK:
             r->name = L"Look";
             r->group = L"ROUGH ROCK";
@@ -12112,6 +12299,10 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
 }
 
 void rock_panel_step(int panel, int i, int dir) {
+    if (panel == kPanelAi) {
+        ai_panel_step(i, dir);
+        return;
+    }
     int k;
     switch (row_kind(panel, i, &k)) {
         case RK_SWITCH:
@@ -12128,6 +12319,41 @@ void rock_panel_step(int panel, int i, int dir) {
             log("rock: quality %ls (%s)", kQualityLabel[g_quality], kTier[t].name);
             return;
         }
+        case RK_WEATHER:
+            weather::set_mode((weather::mode() + (dir < 0 ? 3 : 1)) % 4);
+            log("weather: %ls", kWeatherLabel[weather::mode()]);
+            return;
+        case RK_TIME:
+            weather::set_time_choice((weather::time_choice() + (dir < 0 ? 4 : 1)) % 5);
+            log("weather: time of day %ls", kTimeLabel[weather::time_choice()]);
+            return;
+        case RK_W_STRENGTH:
+            if (dir) weather::set_strength(static_cast<float>(static_cast<int>(weather::strength() * 10.0f + 0.5f) + dir) / 10.0f);
+            return;
+        case RK_W_SPEED:
+            weather::set_speed((weather::speed() + (dir < 0 ? weather::kSpeeds - 1 : 1)) % weather::kSpeeds);
+            log("weather: changes %ls", kSpeedLabel[weather::speed()]);
+            return;
+        case RK_W_WET:
+            if (dir) weather::set_wet_scale(static_cast<float>(static_cast<int>(weather::wet_scale() * 10.0f + 0.5f) + dir) / 10.0f);
+            return;
+        case RK_W_DEPTH:
+            if (dir) {
+                const float d = g_wsnow_full + 10.0f * dir;
+                g_wsnow_full = d < 0.0f ? 0.0f : (d > 300.0f ? 300.0f : d);
+            }
+            return;
+        case RK_W_TRACKS:
+            weather::set_tracks(!weather::tracks());
+            log("weather: tracks %s", weather::tracks() ? "on" : "off");
+            return;
+        case RK_W_CLEAR:
+            if (dir == 0) {
+                weather::clear_ground();
+                log("weather: the ground cleared");
+            }
+            return;
+
         case RK_FPS:
             g_hud_on = !g_hud_on;
             log("rock: frame rate on the screen %s", g_hud_on ? "on" : "off");
@@ -12166,10 +12392,59 @@ void rock_panel_step(int panel, int i, int dir) {
     }
 }
 
+void rock_panel_set(int panel, int i, float frac) {
+    if (panel == kPanelAi) {
+        ai_panel_set(i, frac);
+        return;
+    }
+    frac = frac < 0.0f ? 0.0f : (frac > 1.0f ? 1.0f : frac);
+    int k;
+    switch (row_kind(panel, i, &k)) {
+        case RK_W_STRENGTH: weather::set_strength(static_cast<float>(static_cast<int>(frac * 10.0f + 0.5f)) / 10.0f); return;
+        case RK_W_WET: weather::set_wet_scale(static_cast<float>(static_cast<int>(frac * 15.0f + 0.5f)) / 10.0f); return;
+        case RK_W_DEPTH: g_wsnow_full = static_cast<float>(static_cast<int>(frac * 30.0f + 0.5f)) * 10.0f; return;
+        case RK_VALUE: {
+            const ValueRow& v = kValues[k];
+            if (!v.global && g_preset != 0) {   // (as a step: a ready-made look becomes My look first)
+                g_look[0] = g_look[g_preset];
+                g_preset = 0;
+            }
+            float& x = v.global ? *v.global : g_look[0].*v.field;
+            float y = frac * v.max;
+            y = y < v.lo ? v.lo : y;
+            y = static_cast<float>(static_cast<int>(y / v.step + 0.5f)) * v.step;
+            if (y > v.max) y = v.max;
+            if (y != x) {
+                x = y;
+                ++g_params_gen;
+            }
+            return;
+        }
+        default: return;
+    }
+}
+
+void rock_panel_text_get(int panel, int i, wchar_t* out, int n) {
+    if (n > 0) out[0] = 0;
+    if (panel == kPanelAi) ai_panel_text_get(i, out, n);
+}
+
+void rock_panel_text(int panel, int i, const wchar_t* text) {
+    if (panel == kPanelAi) ai_panel_text(i, text);
+}
+
 void rock_panel_closed() {
+    ai_panel_closed();
     const Look& c = g_look[0];
     cfg_set_int(L"rock", L"preset", g_preset);
     cfg_set_int(L"rock", L"quality", g_quality);
+    cfg_set_int(L"weather", L"kind", weather::mode());
+    cfg_set_int(L"weather", L"time", weather::time_choice());
+    cfg_set_int(L"weather", L"strength", static_cast<int>(weather::strength() * 100 + 0.5f));
+    cfg_set_int(L"weather", L"changes", weather::speed());
+    cfg_set_int(L"weather", L"wet", static_cast<int>(weather::wet_scale() * 100 + 0.5f));
+    cfg_set_int(L"weather", L"snow_depth", static_cast<int>(g_wsnow_full + 0.5f));
+    cfg_set_int(L"weather", L"tracks", weather::tracks() ? 1 : 0);
     cfg_set_int(L"rock", L"fps", g_hud_on ? 1 : 0);
     cfg_set_int(L"rock", L"tex_sharpen", static_cast<int>(g_sharpen * 100 + 0.5f));
     cfg_set_int(L"rock", L"tex_detail", static_cast<int>(g_fine * 100 + 0.5f));

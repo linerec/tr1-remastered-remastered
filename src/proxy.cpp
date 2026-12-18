@@ -610,6 +610,12 @@ void cfg_set_int(const wchar_t* section, const wchar_t* key, int value) {
     if (!WritePrivateProfileStringW(section, key, buf, g_ini)) log("config: could not write [%ls] %ls (%lu)", section, key, GetLastError());
 }
 
+void cfg_set_str(const wchar_t* section, const wchar_t* key, const wchar_t* value) {
+    if (!WritePrivateProfileStringW(section, key, value, g_ini)) log("config: could not write [%ls] %ls (%lu)", section, key, GetLastError());
+}
+
+const wchar_t* cfg_dir() { return g_dir; }
+
 UINT cfg_vk(const wchar_t* section, const wchar_t* key, const wchar_t* def_name) {
     wchar_t buf[64];
     GetPrivateProfileStringW(section, key, def_name, buf, 64, g_ini);

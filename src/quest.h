@@ -294,6 +294,11 @@ struct QuestUi {
         wchar_t title[96]{},hint[112]{},rows[pageSize][80]{},text[256]{};
     } town;
     wchar_t resident[48] = L"", ambient[192] = L""; // optional, non-blocking street subtitle
+    // The Home companion, for the small mark in the corner: 0 none, 1 built-in lines, 2 AI connected, 3 AI answering.
+    int ai = 0, ai_show = 0;       // ai_show: [residents] ai_indicator (0 off, 1 dot, 2 dot and label)
+    bool ai_line = false;          // the street subtitle up now came from the AI
+    wchar_t ai_label[20] = L"";
+    ULONGLONG ai_ms = 0;           // when the state last changed (the label shows for a few seconds)
     wchar_t speaker[48] = L"";
     wchar_t text[640] = L"";
     ULONGLONG line_ms = 0;         // when the line started (the typewriter counts from here)

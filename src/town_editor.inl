@@ -389,6 +389,19 @@ void test(const std::string& cmd){
     if(cmd.compare(0,8,"weather ")==0) {
         using weather::Mode;
         const auto m=cmd.substr(8);
+        // The player's own choices (weather.h): "weather snow", "weather choose clear|rain|snow|auto",
+        // "weather hour auto|morning|noon|evening|night".
+        if(m=="snow"){weather::override_mode().store(Mode::Auto);weather::set_mode(weather::Snow);log("town: weather snow");return;}
+        if(m.compare(0,7,"choose ")==0){
+            const auto k=m.substr(7);
+            weather::set_mode(k=="clear"?0:k=="rain"?1:k=="snow"?2:3);
+            log("town: weather chosen %s",k.c_str());return;
+        }
+        if(m.compare(0,5,"hour ")==0){
+            const auto k=m.substr(5);
+            weather::set_time_choice(k=="morning"?1:k=="noon"?2:k=="evening"?3:k=="night"?4:0);
+            log("town: hour chosen %s",k.c_str());return;
+        }
         if(m!="auto" && m!="rain" && m!="clear" && m!="wet")return;
         const auto mode=m=="rain"?Mode::Shower:m=="clear"?Mode::Clear:m=="wet"?Mode::Wet:Mode::Auto;
         weather::override_mode().store(mode);

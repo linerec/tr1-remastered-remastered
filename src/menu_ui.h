@@ -16,11 +16,12 @@ constexpr int kMaxRockRows = 64;
 struct RockRow {
     const wchar_t* name;
     const wchar_t* group;     // a heading before it (null: none)
-    int kind;                 // 0 switch, 1 choice  < value >, 2 a value with a bar, 3 opens World  value >
-
+    int kind;                 // 0 switch, 1 choice  < value >, 2 a value with a bar, 3 opens a panel  value >, 4 value,
+                              // 5 a text field, 6 a button
     bool on;
     float frac;               // the bar: 0..1
-    wchar_t value[40];
+    wchar_t value[64];
+    bool secret, dim;         // a text typed unseen; a value shown faded
 };
 
 struct Feature {
@@ -54,9 +55,14 @@ struct View {
     int cheat_sel = 0, cheat_n = 0;
     Cheat c[kMaxCheats] = {};
     const wchar_t* cheat_key = L"F11";
-    // graphics (panel 0) and world (panel 1)
+    // graphics (panel 0), world (panel 1) and Lara's Home (panel 2)
     int rock_panel = 0;
     int rock_sel = 0, rock_n = 0;
+    int rock_anchor = 0;              // the row the list scrolls to keep in view (the keys' selection; the mouse wheel)
+    int edit_row = -1;                // a text row being typed in, its text so far (dots for a key)
+    wchar_t edit_text[320] = L"";
+    bool edit_caret = true;
+    bool edit_all = false;            // Ctrl+A: what is typed next replaces it all
     RockRow rock[kMaxRockRows] = {};
     const wchar_t* rock_desc = L"";   // the selected row's description
     bool rock_back = false;           // Graphics: Esc goes back (opened from Customize / the start screen); World: always
@@ -69,6 +75,20 @@ struct View {
 // Paints the overlay for v into a w x h top-down 32-bit buffer of premultiplied BGRA (UpdateLayeredWindow's format),
 // all of it (transparent where nothing is). False when GDI+ is not there.
 bool render(const View& v, void* bits, int w, int h);
+
+// The mouse: what the last render() put where (in its pixels). A click on the keys line presses that key.
+enum KeyId { KEY_NONE, KEY_ESC, KEY_R, KEY_G, KEY_W, KEY_H, KEY_A, KEY_CHEATS };
+enum HitWhat { HIT_NONE, HIT_PANEL, HIT_ROCK, HIT_FEATURE, HIT_MASTER, HIT_CHEAT, HIT_CARD, HIT_CUSTOMIZE_LINK,
+               HIT_GRAPHICS_LINK, HIT_KEY };
+enum HitPart { PART_ROW, PART_LESS, PART_MORE, PART_BAR };
+struct Hit {
+    int what = HIT_NONE, index = -1, part = PART_ROW;
+    float x0 = 0, x1 = 0;     // PART_BAR: the bar's ends
+};
+Hit hit_at(float x, float y);
+bool hit_find(int what, int index, int part, float* x, float* y);   // the middle of such a place (the offline test)
+// The mouse pointer drawn into a size x size premultiplied BGRA buffer (its tip at 1, 1).
+bool render_pointer(void* bits, int size);
 
 // For the offline test: the buffer drawn over a picture (a game screenshot, scaled to w x h), saved as PNG.
 bool save_png_over(const void* bits, int w, int h, const wchar_t* background, const wchar_t* path);
