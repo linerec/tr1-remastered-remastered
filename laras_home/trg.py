@@ -64,17 +64,31 @@ def trm_ids(*item_dirs):
     """Union of HD model pictures. Later ITEM directories override earlier models by name."""
     models = {}
     for folder in item_dirs:
-        models.update((p.name.upper(), p) for p in Path(folder).glob('*.TRM'))
+        p = Path(folder)
+        if p.is_file():
+            models[p.name.upper()] = p
+        else:
+            models.update((f.name.upper(), f) for f in p.glob('*.TRM'))
     pictures = set()
     for path in models.values():
         with path.open('rb') as f:
-            header = f.read(56)
-            if len(header) == 24 and header[:8] == b'TRM\x02\0\0\0\0':  # DUMMY.TRM
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            f.seek(0)
+            head = f.read(8)
+            if size == 24 and head == b'TRM\x02\0\0\0\0':  # DUMMY.TRM
                 continue
-            if len(header) != 56 or not header.startswith(b'TRM'):
+            if len(head) != 8 or not head.startswith(b'TRM'):
                 raise ValueError(f'bad TRM header in {path.name}')
-            n, = struct.unpack_from('<I', header, 52)
-            if n > MAX_IDS:
+            nsh, = struct.unpack_from('<I', head, 4)
+            if nsh == 0:
+                raise ValueError(f'bad TRM shader count in {path.name}')
+            off = 8 + 44 * nsh
+            if off + 4 > size:
+                raise ValueError(f'truncated TRM header in {path.name}')
+            f.seek(off)
+            n, = struct.unpack('<I', f.read(4))
+            if n > MAX_IDS or off + 4 + 2 * n > size:
                 raise ValueError(f'too many pictures in {path.name}')
             pictures.update(struct.unpack(f'<{n}H', f.read(2 * n)))
     return pictures
