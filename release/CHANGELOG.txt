@@ -1,5 +1,10 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+Next version (not released)
+- Remote mouse for streamed single-window remote desktop (such as Workdock): mouse look in all three games uses cursor
+  movement instead of centring the cursor, turns slowly at the window edges and ignores large re-sync jumps (Customize
+  -> Remote Mouse, kept under Classic; [camera] remote_mouse and remote_mouse_edge in trr.ini).
+
 2.11.0-beta  (weather, sky and sea for Lara's Home; still an unfinished preview)
 - Weather and time of day (Lara's Home, with Graphics on): Home, H opens the Lara's Home panel. Weather: Clear, Rain,
   Snow or Auto (the forecast). Time of day: Auto (the clock runs), Morning, Noon, Evening or Night. Also how hard it

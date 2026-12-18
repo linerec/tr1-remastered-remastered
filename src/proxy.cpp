@@ -474,6 +474,7 @@ bool init(HINSTANCE self) {
         return false;
     }
     log("hook installed at tomb1_orig+0x%X", tr1::RVA_LARA_CALL);
+    remote_mouse_init();
     menu_start(k_mods, k_mod_count);
     return true;
 }

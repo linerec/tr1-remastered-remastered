@@ -461,9 +461,9 @@ void start_fg(const Ctx& c, const View& v) {
 
 // ---------------------------------------------------------------- customize
 
-// Where each row and each group header goes (design units).
-void customize_layout(const View& v, float* row_y, float* head_y) {
-    // 36 a row and 36 a group heading, closer together when that would run past the line above the keys (925)
+// Where each row and each group header goes (design units). Returns the row pitch (36 for up to 16 rows).
+float customize_layout(const View& v, float* row_y, float* head_y) {
+    // 36 a row and 36 a group heading (no gap before the first group), tightening inter-group space before pitch
     int groups = 0;
     const wchar_t* prev = nullptr;
     for (int i = 0; i < v.n; ++i)
@@ -471,19 +471,24 @@ void customize_layout(const View& v, float* row_y, float* head_y) {
             ++groups;
             prev = v.f[i].group;
         }
+    const int gaps = groups > 0 ? groups - 1 : 0;
     float row_h = 36, gap = 12, head = 24;
-    const float room = 915 - 268;
-    if (v.n > 0 && v.n * row_h + groups * (gap + head) > room) {
-        gap = 8;
-        head = 22;
-        row_h = (room - groups * (gap + head)) / v.n;
+    const float y0 = 245, room = 935 - y0;
+    if (v.n > 0 && v.n * row_h + groups * head + gaps * gap > room) {
+        gap = 10;
+        head = 21;
+        if (v.n * row_h + groups * head + gaps * gap > room) {
+            gap = 6;
+            head = 20;
+            row_h = (room - groups * head - gaps * gap) / v.n;
+        }
     }
-    float y = 268;
+    float y = y0;
     prev = nullptr;
     for (int i = 0; i < v.n; ++i) {
         head_y[i] = -1;
         if (!prev || wcscmp(prev, v.f[i].group) != 0) {
-            y += gap;
+            if (prev) y += gap;
             head_y[i] = y;
             y += head;
             prev = v.f[i].group;
@@ -491,10 +496,11 @@ void customize_layout(const View& v, float* row_y, float* head_y) {
         row_y[i] = y;
         y += row_h;
     }
+    return row_h;
 }
 
 void customize_bg(const Ctx& c, const View& v) {
-    const RectF panel(c.X(340), c.Y(78), c.L(1240), c.L(924));
+    const RectF panel(c.X(340), c.Y(64), c.L(1240), c.L(952));
     shadow(c, panel, 170, 8, c.L(7));
     fill(c, panel, C(13, 11, 9, 232));
     frame(c, panel, C(201, 163, 94, 115), c.L(1));
@@ -502,27 +508,27 @@ void customize_bg(const Ctx& c, const View& v) {
     Font eyebrow(g_disp, c.L(21), FontStyleRegular, UnitPixel);
     Font h1(g_disp, c.L(46), FontStyleRegular, UnitPixel);
     Font group(g_disp, c.L(17), FontStyleRegular, UnitPixel);
-    spaced(c, L"TRR  \u00B7  FEATURES", eyebrow, kGold, c.X(394), c.Y(120), c.L(21 * 0.42f));
-    text(c, L"Customize", h1, kInk, c.X(394), c.Y(160));
+    spaced(c, L"TRR  \u00B7  FEATURES", eyebrow, kGold, c.X(394), c.Y(104), c.L(21 * 0.42f));
+    text(c, L"Customize", h1, kInk, c.X(394), c.Y(144));
     if (v.version && *v.version) {
         Font ver(g_body, c.L(15), FontStyleRegular, UnitPixel);
-        text(c, v.version, ver, kFaint, c.X(1526), c.Y(124), 2);
+        text(c, v.version, ver, kFaint, c.X(1526), c.Y(108), 2);
     }
-    hrule(c, c.X(394), c.Y(245), c.L(1132), kGold, kGoldDim);
+    hrule(c, c.X(394), c.Y(229), c.L(1132), kGold, kGoldDim);
     float row_y[kMaxFeatures], head_y[kMaxFeatures];
     customize_layout(v, row_y, head_y);
     for (int i = 0; i < v.n; ++i)
         if (head_y[i] >= 0) spaced(c, v.f[i].group, group, kGold, c.X(410), c.Y(head_y[i]), c.L(17 * 0.34f));
-    fill(c, RectF(c.X(1080), c.Y(268), c.L(1), c.L(618)), C(201, 163, 94, 51));
-    fill(c, RectF(c.X(394), c.Y(925), c.L(1132), c.L(1)), C(201, 163, 94, 51));
+    fill(c, RectF(c.X(1080), c.Y(249), c.L(1), c.L(676)), C(201, 163, 94, 51));
+    fill(c, RectF(c.X(394), c.Y(944), c.L(1132), c.L(1)), C(201, 163, 94, 51));
     add_hit(panel.X, panel.Y, panel.X + panel.Width, panel.Y + panel.Height, HIT_PANEL);
     const wchar_t* left[] = {L"\u2191\u2193", L"  Select    ", L"Enter", L"  Switch    ", L"R", L"  Recommended    ",
                              L"A", L"  AI    ", L"G", L"  Graphics    ", L"H", L"  Home"};
     static const int ids[] = {KEY_NONE, KEY_NONE, KEY_R, KEY_A, KEY_G, KEY_H};
-    keyline(c, left, v.graphics_key ? 12 : 8, c.X(394), c.Y(944), 0, kGold, kMuted, 19, ids);
+    keyline(c, left, v.graphics_key ? 12 : 8, c.X(394), c.Y(962), 0, kGold, kMuted, 19, ids);
     const wchar_t* right[] = {L"Esc", L"  Done  \u00B7  saved"};
     static const int ids_esc[] = {KEY_ESC};
-    keyline(c, right, 2, c.X(1526), c.Y(944), 2, kGold, kMuted, 19, ids_esc);
+    keyline(c, right, 2, c.X(1526), c.Y(962), 2, kGold, kMuted, 19, ids_esc);
 }
 
 void customize_fg(const Ctx& c, const View& v) {
@@ -534,7 +540,7 @@ void customize_fg(const Ctx& c, const View& v) {
     Font meta(g_body, c.L(18), FontStyleRegular, UnitPixel);
 
     // the TRR switch, top right
-    const float xr = c.X(1526), cy = c.Y(195);
+    const float xr = c.X(1526), cy = c.Y(179);
     const wchar_t* state = v.master ? L"ON" : L"OFF";
     const float sw_w = spaced_w(c, state, master, c.L(24 * 0.18f));
     const float pill_x = xr - c.L(64) - c.L(18) - c.L(54);
@@ -554,11 +560,11 @@ void customize_fg(const Ctx& c, const View& v) {
 
     // the rows
     float row_y[kMaxFeatures], head_y[kMaxFeatures];
-    customize_layout(v, row_y, head_y);
+    const float row_h = customize_layout(v, row_y, head_y);
     for (int i = 0; i < v.n; ++i) {
         const Feature& f = v.f[i];
         const float y = row_y[i];
-        const RectF r(c.X(394), c.Y(y), c.L(640), c.L(36));
+        const RectF r(c.X(394), c.Y(y), c.L(640), c.L(row_h));
         add_hit(r.X, r.Y, r.X + r.Width, r.Y + r.Height, HIT_FEATURE, i);
         const bool sel = v.sel == i;
         if (sel) {
@@ -566,28 +572,29 @@ void customize_fg(const Ctx& c, const View& v) {
             c.g->FillRectangle(&b, r);
             fill(c, RectF(r.X, r.Y, c.L(3), r.Height), kGoldHi);
         }
-        const Color name_col = sel ? C(255, 244, 220) : (v.master ? C(217, 207, 191) : C(150, 141, 127));
+        const bool active = v.master || f.independent;
+        const Color name_col = sel ? C(255, 244, 220) : (active ? C(217, 207, 191) : C(150, 141, 127));
         const float end = text(c, f.name, row, name_col, c.X(410), c.Y(y + 4));
         if (f.changed) dot(c, end + c.L(12), c.Y(y + 19), c.L(3.5f), kGoldHi);
-        switch_(c, c.X(394 + 640 - 16 - 54), c.Y(y + 5), f.on, false, !v.master);
+        switch_(c, c.X(394 + 640 - 16 - 54), c.Y(y + 5), f.on, false, !active);
     }
 
     // the description of what is selected
     const float dx = c.X(1126);
     if (v.sel < 0) {
-        spaced(c, L"MODE", deyebrow, kGold, dx, c.Y(290), c.L(16 * 0.42f));
-        text(c, v.master ? L"TRR" : L"Classic", dtitle, kGoldHi, dx, c.Y(318));
+        spaced(c, L"MODE", deyebrow, kGold, dx, c.Y(272), c.L(16 * 0.42f));
+        text(c, v.master ? L"TRR" : L"Classic", dtitle, kGoldHi, dx, c.Y(300));
         wrap(c,
              v.master ? L"TRR is on: the features switched on below are used. Switch it off to play Classic, the "
                         L"original game with nothing added; your choices below are kept for when you switch it on again."
                       : L"Classic: the original game, with nothing added. Switch TRR on to use the features switched "
                         L"on below.",
-             dpara, C(207, 197, 180), dx, c.Y(394), c.L(400), c.L(34));
+             dpara, C(207, 197, 180), dx, c.Y(376), c.L(400), c.L(34));
     } else if (v.sel < v.n) {
         const Feature& f = v.f[v.sel];
-        spaced(c, f.group, deyebrow, kGold, dx, c.Y(290), c.L(16 * 0.42f));
-        text(c, f.name, dtitle, kGoldHi, dx, c.Y(318));
-        float yy = wrap(c, f.desc, dpara, C(207, 197, 180), dx, c.Y(394), c.L(400), c.L(34));
+        spaced(c, f.group, deyebrow, kGold, dx, c.Y(272), c.L(16 * 0.42f));
+        text(c, f.name, dtitle, kGoldHi, dx, c.Y(300));
+        float yy = wrap(c, f.desc, dpara, C(207, 197, 180), dx, c.Y(376), c.L(400), c.L(34));
         yy += c.L(24);
         for (int k = 0; k < 2; ++k) {
             if (!f.meta_key[k]) continue;

@@ -66,7 +66,7 @@ const wchar_t kCamera[] = L"CAMERA & CONTROLS";
 const wchar_t kLook[] = L"LOOK";
 
 struct FeatureDef {
-    const char* mod;           // the mod's name ("*crosshair": the aim crosshair, not a mod)
+    const char* mod;           // the mod's name ("*crosshair", "*remote_mouse": settings, not mods)
     const wchar_t* name;
     const wchar_t* group;
     bool recommended;          // in the recommended set (R)
@@ -130,6 +130,11 @@ const FeatureDef kFeatures[] = {
      L"With Modern controls, W+A and W+D run diagonally while her body, aim and camera keep facing forward; her legs turn "
      L"toward where she runs. With her guns out, S walks backwards.",
      {L"Needs", nullptr}, {L"Modern controls", nullptr}, nullptr, nullptr},
+    {"*remote_mouse", L"Remote Mouse", kCamera, false,
+     L"Mouse look for a streamed single window (such as Workdock): turns by cursor movement instead of centring the "
+     L"cursor, and turns slowly when the cursor reaches the window edges. Applies in TRR and Classic (all three games).",
+     {L"For", L"Edge turn"}, {L"streamed window remote desktop", L"[camera] remote_mouse_edge in trr.ini"}, nullptr,
+     nullptr},
     {"rock", L"Graphics", kLook, false,
      L"A modern picture: quality for this computer, anti-aliasing and a film-like finish. And the places themselves: "
      L"rough, cracked rock instead of flat block faces, grass, deep snow, the air of each level and moving water.",
@@ -139,7 +144,7 @@ const FeatureDef kFeatures[] = {
 
 struct Feat {
     const FeatureDef* def;
-    Mod* mod;            // null: the crosshair
+    Mod* mod;            // null: a non-mod setting (*crosshair, *remote_mouse)
     bool custom;         // in the TRR set (saved as default_on)
     bool draft, draft0;  // Customize: as switched, and as it was when it opened
     wchar_t meta[2][64];
@@ -376,7 +381,13 @@ void cross_tick() {
 
 // ---------------------------------------------------------------- applying and saving
 
-bool effective(const Feat& f) { return f.mod ? f.mod->on : g_cross_cfg; }
+bool is_remote_mouse(const Feat& f) { return !f.mod && strcmp(f.def->mod, "*remote_mouse") == 0; }
+
+bool effective(const Feat& f) {
+    if (f.mod) return f.mod->on;
+    if (is_remote_mouse(f)) return remote_mouse_on();
+    return g_cross_cfg;
+}
 
 void set_on(Feat& f, bool on) {
     if (f.mod) {
@@ -384,14 +395,18 @@ void set_on(Feat& f, bool on) {
         f.mod->on = on;
         if (f.mod->on_toggle) f.mod->on_toggle(on);
         log("mod '%s' %s", f.mod->name, on ? "ON" : "OFF");
+    } else if (is_remote_mouse(f)) {
+        if (remote_mouse_on() != on) remote_mouse_set(on);
     } else if (g_cross_cfg != on) {
         crosshair_set(on);
     }
 }
 
 // Every feature as the mode says: TRR = the TRR set, Classic = all off.
+// Remote Mouse is a session setting, not part of the TRR feature set: it keeps its value under Classic.
 void apply_mode() {
-    for (int i = 0; i < g_nf; ++i) set_on(g_f[i], g_trr && g_f[i].custom);
+    for (int i = 0; i < g_nf; ++i)
+        set_on(g_f[i], is_remote_mouse(g_f[i]) ? g_f[i].custom : (g_trr && g_f[i].custom));
 }
 
 int features_on() {
@@ -406,7 +421,8 @@ void save_features() {
     for (int i = 0; i < g_nf; ++i) {
         const Feat& f = g_f[i];
         if (!f.mod) {
-            cfg_set_int(L"aimmode", L"crosshair", f.custom ? 1 : 0);
+            if (strcmp(f.def->mod, "*remote_mouse") == 0) cfg_set_int(L"camera", L"remote_mouse", f.custom ? 1 : 0);
+            else cfg_set_int(L"aimmode", L"crosshair", f.custom ? 1 : 0);
             continue;
         }
         wchar_t sec[32];
@@ -430,6 +446,8 @@ void build(Mod* const* mods, int count) {
         f.def = &d;
         if (strcmp(d.mod, "*crosshair") == 0) {
             f.custom = g_cross_cfg;
+        } else if (strcmp(d.mod, "*remote_mouse") == 0) {
+            f.custom = cfg_int(L"camera", L"remote_mouse", 0) != 0;
         } else {
             f.mod = find(d.mod);
             if (!f.mod) continue;
@@ -634,7 +652,9 @@ void open_customize(int from, const char* why) {
     g_draft_master = g_draft_master0 = g_trr;
     for (int i = 0; i < g_nf; ++i) {
         Feat& f = g_f[i];
-        f.draft = f.draft0 = g_trr ? effective(f) : f.custom;   // with TRR on, as it is now (the wheel's buttons too)
+        // With TRR on, follow live state (the wheel's buttons too); Remote Mouse starts from what trr.ini says
+        // (f.custom) so an unsupported exe or failed hook never erases the saved setting.
+        f.draft = f.draft0 = (g_trr && !is_remote_mouse(f)) ? effective(f) : f.custom;
     }
     g_sel = -1;
     g_cust_from = from;
@@ -946,7 +966,8 @@ void handle(Key k) {
                 else g_f[g_sel].draft = !g_f[g_sel].draft;
             } else if (k == K_R) {
                 g_draft_master = true;
-                for (int i = 0; i < g_nf; ++i) g_f[i].draft = g_f[i].def->recommended;
+                for (int i = 0; i < g_nf; ++i)
+                    if (!is_remote_mouse(g_f[i])) g_f[i].draft = g_f[i].def->recommended;
             } else if (k == K_ESC || k == K_OPTIONS) {
                 customize_done();
             } else if (k == K_CHEATS && g_cust_from == FROM_HUB) {   // F11: done, and the TRR menu closed too
@@ -991,6 +1012,7 @@ void build_view(ui::View& v) {
         }
         o.on = cust ? f.draft : f.custom;
         o.changed = cust && f.draft != f.draft0;
+        o.independent = is_remote_mouse(f);
     }
     v.cheat_n = 0;
     for (int i = 0; i < g_nc; ++i) v.c[v.cheat_n++] = ui::Cheat{g_cheat_name[i], g_cheat[i]->on, false};
@@ -1529,6 +1551,7 @@ void tick() {
     const ULONGLONG now = GetTickCount64();
     g_alive_ms = now;
     input_gate_tick();
+    remote_mouse_tick();
     {   // which game loop reads input (the first changes only, for the log; game_tr1.h names the callers)
         static uint32_t last = 0;
         static int lines = 0;

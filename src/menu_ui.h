@@ -8,7 +8,7 @@ namespace ui {
 
 enum Screen { S_NONE, S_START, S_CUSTOMIZE, S_CHEATS, S_ROCK, S_HUB };
 
-constexpr int kMaxFeatures = 16;
+constexpr int kMaxFeatures = 20;
 constexpr int kMaxCheats = 12;
 constexpr int kMaxRockRows = 64;
 constexpr int kMaxHub = 8;
@@ -44,6 +44,7 @@ struct Feature {
     wchar_t meta_val[2][64];
     bool on;                  // as the switch shows it (the draft)
     bool changed;             // differs from when the panel opened
+    bool independent;         // session setting: stays active under Classic too (not dimmed when !master)
 };
 
 struct Cheat {

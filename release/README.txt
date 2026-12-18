@@ -169,6 +169,10 @@ TRR FEATURES (in Customize; default state in brackets)
   backwards instead of turning her round.
 - Modern Camera [off]: closer, over-the-shoulder camera. Lara stays in the middle of the screen while her
   weapons are away and moves to the side when she draws them. Turns on aim mode (below).
+- Remote Mouse [off]: mouse look for a streamed single window (such as Workdock), applying to all three games' mouse
+  look (and kept under Classic). Turns by cursor movement instead of centring the cursor, ignores stream re-sync jumps,
+  and turns slowly when the cursor reaches the edges of the game window's client area ([camera] remote_mouse takes
+  effect when you close Customize; remote_mouse_edge is read at start-up).
 - Aim Assist [on]: the game's own lock-on gets a wider cone, longer range, faster arms and a tighter spread.
 - Auto Grab [on]: with empty hands she reaches for a ledge by herself when there is one ahead in a jump,
   climbs up after the grab (hold back to stay hanging) and climbs 2-3 block walls she runs into.

@@ -63,6 +63,14 @@ bool demo_running() { return false; }
 bool pause_hooks_install() { return true; }
 static int g_give_w = 0, g_give_i = 0;
 void giveall_request(bool w, bool i) { g_give_w += w; g_give_i += i; }
+static bool g_remote_mouse = false;
+static bool g_remote_mouse_fail = false;
+bool remote_mouse_on() { return g_remote_mouse; }
+void remote_mouse_set(bool on) {
+    if (on && g_remote_mouse_fail) return;
+    g_remote_mouse = on;
+}
+void remote_mouse_tick() {}
 
 static int g_toggles = 0;
 static void on_toggle(bool) { ++g_toggles; }
@@ -303,16 +311,18 @@ int main() {
     printf("1. What is in the menus\n");
     menu_test_setup(mods, nmods);
     ui::View v = view();
-    check(v.n == 14, "14 features (13 mods and the aim crosshair)");
+    check(v.n == 15, "15 features (13 mods, the aim crosshair and remote mouse)");
     check(wcscmp(v.f[0].name, L"Map") == 0 && wcscmp(v.f[0].group, L"EXPLORATION") == 0 &&
               wcscmp(v.f[5].name, L"Weapon Wheel") == 0 && wcscmp(v.f[5].group, L"COMBAT") == 0 &&
-              wcscmp(v.f[11].name, L"Modern Camera") == 0 && wcscmp(v.f[11].group, L"CAMERA & CONTROLS") == 0,
-          "in their groups: Exploration, Combat, Camera & Controls");
+              wcscmp(v.f[11].name, L"Modern Camera") == 0 && wcscmp(v.f[11].group, L"CAMERA & CONTROLS") == 0 &&
+              wcscmp(v.f[14].name, L"Remote Mouse") == 0 && wcscmp(v.f[14].group, L"CAMERA & CONTROLS") == 0,
+          "in their groups: Exploration, Combat, Camera & Controls (including Remote Mouse)");
     check(wcscmp(v.f[0].meta_val[0], L"M  (drag to move, wheel to zoom)") == 0, "the key in the description (from trr.ini)");
     check(v.cheat_n == 10 && !v.c[7].action && v.c[8].action && v.c[9].action, "cheats: 8 switches, then Give x2");
     check(!god_mod.on && g_toggles == 1, "a cheat on in trr.ini is switched off at the start");
-    check(menu_test_trr() && map_mod.on && !camera_mod.on && crosshair_on(), "TRR (the default): the features as set");
-    check(v.features_on == 12 && v.features_total == 14, "12 of 14 features in the TRR set");
+    check(menu_test_trr() && map_mod.on && !camera_mod.on && crosshair_on() && !remote_mouse_on(),
+          "TRR (the default): the features as set (Remote Mouse off)");
+    check(v.features_on == 12 && v.features_total == 15, "12 of 15 features in the TRR set");
     check(menu_test_screen() == ui::S_NONE && !menu_holds_game(), "nothing open, the game runs");
 
     printf("2. The start screen: Classic\n");
@@ -359,10 +369,10 @@ int main() {
     check(menu_test_screen() == ui::S_START && v.start_sel == 1, "Esc: done, back on the start screen with TRR chosen");
     check(menu_test_trr() && !map_mod.on && minimap_mod.on && wheel_mod.on && crosshair_on(), "applied together");
     check(saved(L"menu/trr", 1) && saved(L"map/default_on", 0) && saved(L"minimap/default_on", 1) &&
-              saved(L"aimmode/crosshair", 1) && saved(L"camera/default_on", 0),
+              saved(L"aimmode/crosshair", 1) && saved(L"camera/default_on", 0) && saved(L"camera/remote_mouse", 0),
           "saved: the mode and every feature's start state");
     check(g_saved.find(L"god/default_on") == g_saved.end(), "cheats are never saved");
-    check(v.features_on == 11, "11 of 14 now");
+    check(v.features_on == 11, "11 of 15 now");
     key(K_ENTER);
     check(menu_test_screen() == ui::S_NONE && menu_test_trr() && !map_mod.on, "Enter: started as TRR");
 
@@ -372,18 +382,70 @@ int main() {
     key(K_OPTIONS);
     check(menu_test_screen() == ui::S_CUSTOMIZE && menu_holds_game(), "Home: Customize, the game stands still");
     key(K_UP);
-    check(view().sel == 13, "Up from the TRR switch: the last feature");
+    check(view().sel == 14, "Up from the TRR switch: the last feature (Remote Mouse)");
+    key(K_ENTER);
+    check(view().f[14].on && !remote_mouse_on(), "Enter on Remote Mouse: drafted on, not applied yet");
     key(K_DOWN);
     check(view().sel == -1, "Down from the last: the TRR switch");
     key(K_R);
     v = view();
-    check(v.master && v.f[feature(L"Map")].on && v.f[feature(L"Flashlight")].on && !v.f[feature(L"Modern Camera")].on,
-          "R: the recommended set (Flashlight on, Modern Camera off)");
+    check(v.master && v.f[feature(L"Map")].on && v.f[feature(L"Flashlight")].on && !v.f[feature(L"Modern Camera")].on &&
+              v.f[feature(L"Remote Mouse")].on,
+          "R: the recommended set (Flashlight on, Modern Camera off; Remote Mouse keeps its value)");
     key(K_CHEATS);
     check(menu_test_screen() == ui::S_CUSTOMIZE, "F11 does nothing while Customize is open");
     key(K_OPTIONS);
-    check(menu_test_screen() == ui::S_NONE && map_mod.on && !menu_holds_game(), "Home again: done, closed, Map on");
-    check(saved(L"map/default_on", 1), "and saved");
+    check(menu_test_screen() == ui::S_NONE && map_mod.on && remote_mouse_on() && !menu_holds_game(),
+          "Home again: done, closed, Map and Remote Mouse on");
+    check(saved(L"map/default_on", 1) && saved(L"camera/remote_mouse", 1), "and saved");
+    // Remote Mouse keeps its value under Classic (both from Customize and on startup with menu/trr=0).
+    g_saved.clear();
+    key(K_OPTIONS);
+    key(K_ENTER);   // TRR switch -> Classic
+    key(K_ESC);
+    check(!menu_test_trr() && !map_mod.on && remote_mouse_on() && saved(L"camera/remote_mouse", 1),
+          "Classic: TRR features off, Remote Mouse stays on");
+    key(K_OPTIONS);
+    key(K_ENTER);   // back to TRR
+    key(K_UP);      // Remote Mouse
+    key(K_ENTER);   // switch Remote Mouse off
+    key(K_R);
+    check(!view().f[feature(L"Remote Mouse")].on, "R while Remote Mouse is off also keeps it off");
+    key(K_ESC);
+    check(menu_test_trr() && !remote_mouse_on() && saved(L"camera/remote_mouse", 0),
+          "Remote Mouse switched off: takes effect and saves");
+    // Failed hook / unsupported exe: Remote Mouse draft starts from trr.ini, never erasing the saved setting.
+    {
+        std::vector<bool> saved_on(nmods);
+        for (int i = 0; i < nmods; ++i) saved_on[i] = mods[i]->on;
+        const bool saved_cross = crosshair_on();
+        g_cfg[L"menu/trr"] = 0;
+        g_cfg[L"camera/remote_mouse"] = 1;
+        g_remote_mouse = false;
+        g_remote_mouse_fail = false;
+        menu_test_setup(mods, nmods);
+        check(!menu_test_trr() && !map_mod.on && remote_mouse_on(),
+              "startup in Classic with remote_mouse=1 keeps Remote Mouse active");
+        for (int i = 0; i < nmods; ++i) mods[i]->on = saved_on[i];
+        crosshair_set(saved_cross);
+        g_cfg[L"menu/trr"] = 1;
+        g_remote_mouse = false;
+        g_remote_mouse_fail = true;
+        menu_test_setup(mods, nmods);
+        check(menu_test_trr() && !remote_mouse_on(), "failed hook leaves remote_mouse_on() false");
+        g_saved.clear();
+        key(K_OPTIONS);
+        check(view().f[feature(L"Remote Mouse")].on,
+              "Customize starts Remote Mouse draft from trr.ini even when the hook failed");
+        key(K_ESC);
+        check(saved(L"camera/remote_mouse", 1), "closing Customize does not erase remote_mouse=1 when hook failed");
+        g_remote_mouse_fail = false;
+        g_remote_mouse = false;
+        g_cfg.clear();
+        for (int i = 0; i < nmods; ++i) mods[i]->on = saved_on[i];
+        crosshair_set(saved_cross);
+        menu_test_setup(mods, nmods);
+    }
 
     printf("5. A switch the wheel changed is what Customize shows (and keeps)\n");
     g_saved.clear();
@@ -545,7 +607,7 @@ int main() {
     key(K_ENTER);
     g_in_level = true;
     key(K_OPTIONS);
-    key(K_UP, 3);   // Modern Camera
+    key(K_UP, 4);   // Modern Camera
     key(K_ENTER);
     v = view();
     ui::render(v, px.data(), W, H);
@@ -579,7 +641,7 @@ int main() {
     g_saved.clear();
     v = view();
     const int rk = feature(L"Graphics");
-    check(v.n == 15 && rk == 14 && wcscmp(v.f[rk].group, L"LOOK") == 0 && v.f[rk].on, "15 features, Graphics last, under LOOK");
+    check(v.n == 16 && rk == 15 && wcscmp(v.f[rk].group, L"LOOK") == 0 && v.f[rk].on, "16 features, Graphics last, under LOOK");
     key(K_OPTIONS);
     key(K_UP);   // from the TRR switch to the last row
     check(view().sel == rk, "Up from the TRR switch: Graphics");
@@ -640,7 +702,24 @@ int main() {
     key(K_OPTIONS);
     check(view().sel == -1 && view().graphics_key, "Customize, on the TRR switch; G shown");
     check(ui::render(view(), px.data(), W, H), "Customize painted with G Graphics");
+    {
+        // With 16 features in 4 groups, rows must have 36-unit spacing with zero hit-area overlap.
+        bool spacing_ok = true;
+        float prev_y = -1.0f;
+        for (int i = 0; i < 16; ++i) {
+            float rx = 0, ry = 0;
+            if (!point(ui::HIT_FEATURE, i, ui::PART_ROW, &rx, &ry)) { spacing_ok = false; break; }
+            if (prev_y >= 0.0f && ry - prev_y < 35.5f) spacing_ok = false;
+            if (ui::hit_at(rx, ry - 17.0f).index != i || ui::hit_at(rx, ry + 17.0f).index != i) spacing_ok = false;
+            prev_y = ry;
+        }
+        check(spacing_ok, "Customize 16 rows: 36-unit hit areas do not overlap");
+    }
     shot("menu_customize_graphics", "bg_level.png");
+    key(K_UP, 2);   // Remote Mouse selected (for visual inspection of the 16-row highlight & description)
+    check(ui::render(view(), px.data(), W, H), "Customize painted with Remote Mouse selected");
+    shot("menu_customize_remote_mouse", "bg_level.png");
+    key(K_DOWN, 2);
     key(K_G);
     v = view();
     check(menu_test_screen() == ui::S_ROCK && v.rock_panel == kPanelGraphics && v.rock_back, "G: Graphics, from the top row");

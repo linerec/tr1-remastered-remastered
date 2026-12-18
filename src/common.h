@@ -286,4 +286,10 @@ inline void overlay_close_to_game() {
 bool crosshair_on();                           // the aim mode crosshair is wanted ([aimmode] crosshair). Any thread.
 void crosshair_set(bool on);                   // switch it (the weapon wheel's Crosshair button). Any thread.
 
+// --- remote-desktop mouse look (remote_mouse.cpp) ---
+void remote_mouse_init();                      // reads [camera] remote_mouse / remote_mouse_edge; hooks only when on
+bool remote_mouse_on();                        // [camera] remote_mouse is active. Any thread.
+void remote_mouse_set(bool on);                // switch at runtime (Customize). Any thread.
+void remote_mouse_tick();                      // overlay thread: logs once if look runs without reaching pinned sites
+
 }  // namespace trmod
