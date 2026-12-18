@@ -15,16 +15,17 @@ class ReelTests(unittest.TestCase):
 
     def test_coverage(self):
         shots=[s for group in self.book.values() for s in group]
-        self.assertEqual([s.slate for s in shots],list(range(1,38)))
-        self.assertEqual(len([l for s in shots for l in s.lines]),100)
+        # Slate 38 is the small talk cut in after the answer.
+        self.assertEqual([s.slate for s in shots],[1,2,3,4,38]+list(range(5,38)))
+        self.assertEqual(len([l for s in shots for l in s.lines]),109)
         self.assertTrue(all(s.body in c.BODIES for s in shots))
         for name,group in self.book.items():
             en,ko=c.compile_talk(name,group,{},{},{},[])
             self.assertEqual(en.count('say = '),ko.count('say = '))
             self.assertEqual(en.count('say = '),en.count('cue = '))
-        self.assertIn('실측 도면',' '.join(l.ko for l in shots[5].lines))
-        self.assertIn('애비뉴 다리',shots[9].lines[0].ko)
-        self.assertEqual(shots[9].body,'ink')
+        self.assertIn('실측 도면',' '.join(l.ko for l in shots[6].lines))
+        self.assertIn('애비뉴 다리',shots[10].lines[0].ko)
+        self.assertEqual(shots[10].body,'ink')
 
     def test_proof_gate(self):
         from types import SimpleNamespace
@@ -59,14 +60,14 @@ class ReelTests(unittest.TestCase):
         book=json.loads((ROOT/'opening.cast.json').read_text('utf8'))
         rows=cinema_voice.notes(self.book,book)
         self.assertTrue(all(r['objective'] and r['casting'] for r in rows))
-        self.assertEqual(rows[71]['shot'],28)
-        self.assertEqual(rows[71]['previous']['key'],rows[70]['key'])
-        self.assertEqual(rows[70]['following']['key'],rows[71]['key'])
-        self.assertEqual(rows[71]['anchor']['key'],rows[45]['key'])
-        self.assertEqual(rows[71]['following']['key'],rows[73]['key'])
-        self.assertIsNone(rows[45]['previous'])
-        self.assertEqual(rows[45]['cue']['actor'],'larson')
-        self.assertEqual(rows[86]['previous']['key'],rows[84]['key'])
+        self.assertEqual(rows[80]['shot'],28)
+        self.assertEqual(rows[80]['previous']['key'],rows[79]['key'])
+        self.assertEqual(rows[79]['following']['key'],rows[80]['key'])
+        self.assertEqual(rows[80]['anchor']['key'],rows[54]['key'])
+        self.assertEqual(rows[80]['following']['key'],rows[82]['key'])
+        self.assertIsNone(rows[54]['previous'])
+        self.assertEqual(rows[54]['cue']['actor'],'larson')
+        self.assertEqual(rows[95]['previous']['key'],rows[93]['key'])
 
     def test_blocking(self):
         for s in self.book['appointment']:
@@ -78,17 +79,24 @@ class ReelTests(unittest.TestCase):
         self.assertEqual(c.closest_approach(path,peer),(0.,.25))
 
     def test_footfalls(self):
-        from cinema_foley import heel_strikes,inn_steps
+        import cinema_foley as cf
         import numpy as np
         # Hold, then double the speed. The same foot should land next.
         track=[(0,0,0,0),(.25,330/1024,0,0),(.75,330/1024,0,0),(1,990/1024,0,0)]
-        ticks=list(heel_strikes(track,4.))
+        ticks=list(cf.heel_strikes(track,4.))
         self.assertEqual(ticks,[.5,3.25,3.75])
-        for shot in self.book['appointment']:
-            audio=np.zeros(16000)
-            inn_steps(audio,shot,2.,8000)
-            self.assertTrue(np.isfinite(audio).all() and abs(audio).max()<.45)
-            self.assertEqual(bool(audio.any()),shot.slate in (14,15,16,18,19))
+        with tempfile.TemporaryDirectory() as tmp:
+            names=[n for n in cf.SOUNDS if n.startswith('step_')]
+            for k,n in enumerate(names):
+                foley_take(Path(tmp)/(n+'.wav'),8000,.2,k)
+            for takes in (None,tmp):
+                cf.TAKES=takes
+                for shot in self.book['appointment']:
+                    audio=np.zeros(16000)
+                    cf.inn_steps(audio,shot,2.,8000)
+                    self.assertTrue(np.isfinite(audio).all() and abs(audio).max()<.45)
+                    self.assertEqual(bool(audio.any()),bool(takes) and shot.slate in (14,15,16,18,19))
+        cf.TAKES=None
 
     def test_sofa(self):
         for s in (self.book['appointment'][7],self.book['weighing_up'][0]):
@@ -202,7 +210,7 @@ class ReelTests(unittest.TestCase):
             path=library.snapshot(*args)
             self.assertEqual(path,library.snapshot(*args))
             data=json.loads(path.read_text('utf8'))
-            self.assertEqual(len(data['shots']),37)
+            self.assertEqual(len(data['shots']),38)
             script=folder/'borrow.reel'
             for shot in data['shots']:
                 c.write(script,'talk review\n'+library.borrow(data,shot['shot']))
@@ -241,11 +249,16 @@ class ReelTests(unittest.TestCase):
             self.assertGreater(lo+duration,name-sum(times[:2])+600)
 
     def test_paper_sound(self):
-        from cinema_foley import foley
-        import numpy as np
-        wave=foley(23,7.63,24000)
+        import cinema_foley as cf
+        self.assertFalse(cf.foley(23,7.63,24000).any())
+        with tempfile.TemporaryDirectory() as tmp:
+            for k,n in enumerate(('paper_lift','paper_flick','paper_land')):
+                foley_take(Path(tmp)/(n+'.wav'),24000,.3,k)
+            cf.TAKES=tmp
+            wave=cf.foley(23,7.63,24000)
+            cf.TAKES=None
         self.assertLessEqual(max(abs(wave)),.45+1e-8)
-        for a,b in [(1,2.4),(5.6,5.85),(6.8,7.1)]:
+        for a,b in [(1.08,1.3),(5.6,5.85),(6.84,7.1)]:
             self.assertGreater(max(abs(wave[round(a*24000):round(b*24000)])),.02)
         for a,b in [(2.55,5.2),(7.25,7.6)]:
             self.assertEqual(max(abs(wave[round(a*24000):round(b*24000)])),0.)
@@ -256,7 +269,7 @@ class ReelTests(unittest.TestCase):
         report=[]
         en,_=c.compile_talk('natla_call',[shot],{(line.key,shot.lead):'voice'},
                             {},{'voice':8000},report)
-        self.assertIn('cue = 4 8170 5350 phone rain -',en)
+        self.assertIn('cue = 4 8170 900 phone rain -',en)
         self.assertEqual(report[0]['lines'][1]['start'],8170)
         self.assertEqual(report[0]['ms'],sum(l.duration for l in shot.lines))
         self.assertIn('cut = 2 0 ',en)
@@ -269,6 +282,15 @@ class ReelTests(unittest.TestCase):
                 self.assertNotIn(b'\r',b)
                 self.assertNotIn(b'film_',b)
                 self.assertEqual(b.count(b'; begin reel '),4)
+
+
+def foley_take(path,rate,seconds,seed):
+    import numpy as np, wave
+    n=round(seconds*rate)
+    x=np.random.default_rng(seed).standard_normal(n)*np.exp(-np.arange(n)/(.05*rate))
+    with wave.open(str(path),'wb') as w:
+        w.setparams((1,2,rate,0,'NONE',''))
+        w.writeframes(np.rint(x/abs(x).max()*20000).astype('<i2').tobytes())
 
 
 if __name__=='__main__':

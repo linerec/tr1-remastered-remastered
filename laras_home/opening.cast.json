@@ -9,6 +9,13 @@
         "bea": "smiling, make her ask for the next detail"
       },
       {
+        "from": 38,
+        "to": 38,
+        "scene": "study",
+        "lara": "pleased to hear her, deadpan about the danger, honest only about the tomb",
+        "bea": "genuinely glad to catch her, tease, take the danger in your stride"
+      },
+      {
         "from": 7,
         "to": 9,
         "scene": "study",

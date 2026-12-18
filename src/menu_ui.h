@@ -6,11 +6,23 @@
 namespace trmod {
 namespace ui {
 
-enum Screen { S_NONE, S_START, S_CUSTOMIZE, S_CHEATS, S_ROCK };
+enum Screen { S_NONE, S_START, S_CUSTOMIZE, S_CHEATS, S_ROCK, S_HUB };
 
 constexpr int kMaxFeatures = 16;
 constexpr int kMaxCheats = 12;
 constexpr int kMaxRockRows = 64;
+constexpr int kMaxHub = 8;
+
+// A row of the TRR menu (F11): one panel it opens.
+struct HubRow {
+    const wchar_t* name;
+    const wchar_t* desc;      // one line: what is in it (or, when it cannot open, why not)
+    const wchar_t* key;       // the key that opens it from the TRR menu, shown beside the name (null: none)
+    wchar_t status[48];       // how it stands now, on the right (blank: nothing)
+    int accent;               // the colour of the panel it opens: 0 gold, 1 moss, 2 crimson
+    bool gap;                 // a hairline and a little room before it
+    bool enabled;             // false: greyed, it cannot be chosen
+};
 
 // A row of the Graphics / World panel (rock.cpp fills it).
 struct RockRow {
@@ -55,6 +67,9 @@ struct View {
     int cheat_sel = 0, cheat_n = 0;
     Cheat c[kMaxCheats] = {};
     const wchar_t* cheat_key = L"F11";
+    // the TRR menu (F11)
+    int hub_sel = 0, hub_n = 0;
+    HubRow hub[kMaxHub] = {};
     // graphics (panel 0), world (panel 1) and Lara's Home (panel 2)
     int rock_panel = 0;
     int rock_sel = 0, rock_n = 0;
@@ -79,7 +94,7 @@ bool render(const View& v, void* bits, int w, int h);
 // The mouse: what the last render() put where (in its pixels). A click on the keys line presses that key.
 enum KeyId { KEY_NONE, KEY_ESC, KEY_R, KEY_G, KEY_W, KEY_H, KEY_A, KEY_CHEATS };
 enum HitWhat { HIT_NONE, HIT_PANEL, HIT_ROCK, HIT_FEATURE, HIT_MASTER, HIT_CHEAT, HIT_CARD, HIT_CUSTOMIZE_LINK,
-               HIT_GRAPHICS_LINK, HIT_KEY };
+               HIT_GRAPHICS_LINK, HIT_KEY, HIT_HUB };
 enum HitPart { PART_ROW, PART_LESS, PART_MORE, PART_BAR };
 struct Hit {
     int what = HIT_NONE, index = -1, part = PART_ROW;

@@ -152,6 +152,10 @@ struct Scene {
     ULONGLONG start_ms = 0;
     int still=-1;
     double stride=-1,peerStride=-1;
+    // A turn on the spot: the eyes and head lead, the chest follows, the hips
+    // and feet come round last. lead is the head's yaw ahead of the hips.
+    float turnLead=0,turnStep=0,turnWeight=0;
+    bool turnRight=false;
     bool failed=false;
     std::string stem;
     int stemSlate=-1;

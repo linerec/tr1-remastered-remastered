@@ -129,10 +129,13 @@ inline Fall effective(int ticks) {
 }
 // The clock the light is taken from: a scene's own hour, the player's, or the town's.
 inline int light_ticks(int ticks) {
-    const int scene = exposure().load();
-    if (scene >= 0) return scene;
-    const float h = state().shown.load(std::memory_order_relaxed);
-    if (h < 0) return ticks;
+    float h = test_hour().load(std::memory_order_relaxed);
+    if (h < 0) {
+        const int scene = exposure().load();
+        if (scene >= 0) return scene;
+        h = state().shown.load(std::memory_order_relaxed);
+        if (h < 0) return ticks;
+    }
     int t = static_cast<int>((h * 60.f - 480.f) * 90.f);
     if (t < 0) t += 1440 * 90;
     return t;

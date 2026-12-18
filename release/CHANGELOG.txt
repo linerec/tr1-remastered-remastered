@@ -1,10 +1,19 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
-Next version (not released)
+2.11.0-beta  (weather, sky and sea for Lara's Home; still an unfinished preview)
 - Weather and time of day (Lara's Home, with Graphics on): Home, H opens the Lara's Home panel. Weather: Clear, Rain,
   Snow or Auto (the forecast). Time of day: Auto (the clock runs), Morning, Noon, Evening or Night. Also how hard it
   falls, how fast it changes, how wet the ground looks, how deep the snow lies, and a Clear button. They change
   while you watch and are kept in [weather] in trr.ini.
+- The coast's sky follows the hour and the weather: a blue noon, the sun going down in the west behind the
+  church, red clouds over the sea, then stars, the moon on the water and the town's glow; a grey deck in the rain
+  and the snow. The photographed sunrise stays as the sky at seven in the morning. It costs little: the sky is
+  worked out on a background thread only when the hour or the weather moves, the screen reads it from a small
+  table. [weather] sky=0 in trr.ini keeps the photograph at every hour.
+- The sea is a moving ocean out to the horizon: long swell, chop and ripples worked out on the graphics card,
+  calmer in the shallows and on the river, foam on the crests and surf along the beaches, the sun's and the
+  moon's glitter on the water, storm waves in bad weather. Its detail falls off with distance, so it stays
+  cheap. [weather] ocean=0 in trr.ini brings back the old flat sea.
 - Rain: the ground soaks, pools gather in the low places, on yards and pavements as well as the roads, mirror the
   lamps and the sky and take the rings of the drops; after the rain they shrink and dry.
 - Snow: flakes fall and settle into real deep snow that Lara wades through. Cars cut tyre lanes and walkers leave
@@ -17,6 +26,19 @@ Next version (not released)
 - The mouse works in every TRR menu: point to choose, click to switch or open, drag the bars, the wheel scrolls,
   right click goes back. Text rows (model, server, key, folders) take typing and Ctrl+V; Enter keeps, Esc drops.
 - Esc in a panel goes back to the panel you came from.
+- F11 opens the TRR menu: one large row each for Features (Customize), Graphics, World, Weather (Lara's Home), AI
+  Companion and Cheats, each opened at once (Enter, a click, or G / W / H / A / Home). Esc in a panel comes back to
+  it; F11 closes it all. Home still opens Customize directly.
+- Lara walks like a model in Lara's Home and Westborough: the hips ride over the standing foot, the feet come in
+  towards the line of travel, the chest lifts and the shoulders answer the hips.
+- The telephone call in the opening has a new conversation: a greeting and some catching up before the news. When
+  Lara turns on the spot in a scene, her eyes and head lead, the chest follows and the hips and feet come round
+  last with small steps, instead of the whole body turning at once.
+- Larson's face keeps its own look in the scenes (no more forced eye changes).
+- Snow (Lara's Home): the road markings stay under the snow; no snow settles indoors or under a roof; snow on the
+  road and on the pavement is the same white (the ground's own colour no longer tints it).
+- The opening's sound effects (rain on the window, the pen, the chair, the cheque and more) are new recorded-
+  sounding takes; the old synthesized placeholders are gone.
 
 2.10.0-beta  (Westborough and Lara's Home, unfinished preview)
 - Leave Lara's room to start a voiced prologue. Follow the call to the Rust & Rain, meet Larson and Natla,

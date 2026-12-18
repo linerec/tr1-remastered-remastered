@@ -634,9 +634,9 @@ void cheats_bg(const Ctx& c, const View& v) {
     add_hit(panel.X, panel.Y, panel.X + panel.Width, panel.Y + panel.Height, HIT_PANEL);
     const wchar_t* left[] = {L"\u2191\u2193", L"  Select     ", L"Enter", L"  Switch"};
     keyline(c, left, 4, c.X(136), c.Y(l.foot_y), 0, kCrimson, C(156, 135, 131), 17);
-    const wchar_t* right[] = {v.cheat_key, L"  Close"};
-    static const int ids_close[] = {KEY_CHEATS};
-    keyline(c, right, 2, c.X(676), c.Y(l.foot_y), 2, kCrimson, C(156, 135, 131), 17, ids_close);
+    const wchar_t* right[] = {L"Esc", L"  Back     ", v.cheat_key, L"  Close"};   // (back to the TRR menu)
+    static const int ids_close[] = {KEY_ESC, KEY_CHEATS};
+    keyline(c, right, 4, c.X(676), c.Y(l.foot_y), 2, kCrimson, C(156, 135, 131), 17, ids_close);
 }
 
 void cheats_fg(const Ctx& c, const View& v) {
@@ -670,6 +670,115 @@ void cheats_fg(const Ctx& c, const View& v) {
             switch_(c, c.X(136 + 540 - 16 - 54), c.Y(y + 8), ch.on, true, false);
         }
         y += 42;
+    }
+}
+
+// ---------------------------------------------------------------- the TRR menu (F11)
+// A panel in the middle, like the game's own menus: one large row a panel it opens, its name (and the key that opens
+// it from here), a line of what is in it (or why it cannot open), how it stands on the right, an arrow. The left edge
+// of each row has its panel's colour: gold Customize, moss the Graphics panels, crimson Cheats.
+
+constexpr float kHubX = 520, kHubW = 880, kHubTop = 104;
+constexpr float kHubRowsTop = kHubTop + 206, kHubRowH = 86, kHubGap = 16;
+
+struct HubLayout {
+    float row_y[kMaxHub];
+    float end;   // below the last row
+};
+
+HubLayout hub_layout(const View& v) {
+    HubLayout l{};
+    float y = kHubRowsTop;
+    for (int i = 0; i < v.hub_n && i < kMaxHub; ++i) {
+        if (v.hub[i].gap && i > 0) y += kHubGap;
+        l.row_y[i] = y;
+        y += kHubRowH;
+    }
+    l.end = y;
+    return l;
+}
+
+struct Accent {
+    Color base, hi, dim;
+};
+Accent accent_of(int a) {
+    if (a == 1) return Accent{kMoss, kMossHi, kMossDim};
+    if (a == 2) return Accent{kCrimson, C(240, 138, 128), kCrimsonDim};
+    return Accent{kGold, kGoldHi, kGoldDim};
+}
+
+void hub_bg(const Ctx& c, const View& v) {
+    const HubLayout l = hub_layout(v);
+    const RectF panel(c.X(kHubX), c.Y(kHubTop), c.L(kHubW), c.L(l.end + 84 - kHubTop));
+    shadow(c, panel, 170, 8, c.L(7));
+    vgrad(c, panel, C(22, 19, 15, 238), C(10, 9, 7, 240));
+    frame(c, panel, C(201, 163, 94, 115), c.L(1));
+    corners(c, panel, kGoldHi, c.L(22), c.L(2));
+    add_hit(panel.X, panel.Y, panel.X + panel.Width, panel.Y + panel.Height, HIT_PANEL);
+    Font eyebrow(g_disp, c.L(21), FontStyleRegular, UnitPixel);
+    Font h1(g_disp, c.L(54), FontStyleRegular, UnitPixel);
+    Font sub(g_body, c.L(19), FontStyleRegular, UnitPixel);
+    const float x0 = kHubX + 56, x1 = kHubX + kHubW - 56;
+    spaced(c, L"REMASTERED REMASTERED", eyebrow, kGold, c.X(x0), c.Y(kHubTop + 42), c.L(21 * 0.42f));
+    spaced(c, L"TRR", h1, kInk, c.X(x0), c.Y(kHubTop + 72), c.L(6));
+    if (v.version && *v.version) {
+        Font ver(g_body, c.L(15), FontStyleRegular, UnitPixel);
+        text(c, v.version, ver, kFaint, c.X(x1), c.Y(kHubTop + 46), 2);
+    }
+    text(c, L"Choose a panel  \u00B7  Esc there comes back here", sub, kMuted, c.X(x0), c.Y(kHubTop + 146));
+    hrule(c, c.X(x0), c.Y(kHubTop + 188), c.L(x1 - x0), kGold, kGoldDim);
+    for (int i = 1; i < v.hub_n && i < kMaxHub; ++i)   // a hairline between the groups
+        if (v.hub[i].gap)
+            fill(c, RectF(c.X(x0), c.Y(l.row_y[i] - kHubGap / 2 - 1), c.L(x1 - x0), c.L(1)), C(201, 163, 94, 45));
+    fill(c, RectF(c.X(x0), c.Y(l.end + 12), c.L(x1 - x0), c.L(1)), C(201, 163, 94, 51));
+    const wchar_t* left[] = {L"\u2191\u2193", L"  Select    ", L"Enter", L"  Open"};
+    keyline(c, left, 4, c.X(x0), c.Y(l.end + 30), 0, kGold, kMuted, 19);
+    const wchar_t* right[] = {L"Esc", L"  Close"};
+    static const int ids_esc[] = {KEY_ESC};
+    keyline(c, right, 2, c.X(x1), c.Y(l.end + 30), 2, kGold, kMuted, 19, ids_esc);
+}
+
+void hub_fg(const Ctx& c, const View& v) {
+    const HubLayout l = hub_layout(v);
+    Font name(g_disp, c.L(34), FontStyleRegular, UnitPixel);
+    Font desc(g_body, c.L(19), FontStyleRegular, UnitPixel);
+    Font badge(g_body, c.L(15), FontStyleRegular, UnitPixel);
+    Font chevron(g_disp, c.L(40), FontStyleRegular, UnitPixel);
+    const float x0 = kHubX + 40, x1 = kHubX + kHubW - 40;
+    for (int i = 0; i < v.hub_n && i < kMaxHub; ++i) {
+        const HubRow& r = v.hub[i];
+        const Accent a = accent_of(r.accent);
+        const float y = l.row_y[i];
+        const RectF box(c.X(x0), c.Y(y + 3), c.L(x1 - x0), c.L(kHubRowH - 6));
+        add_hit(box.X, box.Y, box.X + box.Width, box.Y + box.Height, HIT_HUB, i);
+        const bool sel = r.enabled && v.hub_sel == i;
+        if (sel) {
+            LinearGradientBrush b(PointF(box.X - 1, box.Y), PointF(box.X + box.Width + 1, box.Y),
+                                  with_alpha(a.base, 72), with_alpha(a.base, 6));
+            c.g->FillRectangle(&b, box);
+            frame(c, box, with_alpha(a.base, 130), c.L(1));
+            corners(c, box, a.hi, c.L(14), c.L(2));
+        }
+        fill(c, RectF(box.X, box.Y, c.L(sel ? 4.0f : 3.0f), box.Height),
+             sel ? a.hi : with_alpha(a.base, r.enabled ? 150 : 45));
+        const float tx = c.X(x0 + 28);
+        const float end = text(c, r.name, name, !r.enabled ? kFaint : sel ? C(255, 244, 220) : C(217, 207, 191), tx,
+                               c.Y(y + 12));
+        if (r.key && *r.key) {   // the key that opens it from here, in a small frame
+            float kw = text_w(c, r.key, badge) + c.L(14);
+            if (kw < c.L(24)) kw = c.L(24);
+            const RectF kb(end + c.L(16), c.Y(y + 24), kw, c.L(24));
+            frame(c, kb, sel ? a.base : with_alpha(a.base, 110), c.L(1));
+            text(c, r.key, badge, sel ? a.hi : with_alpha(a.base, 210), kb.X + kw / 2, kb.Y + c.L(3), 1);
+        }
+        float right_room = 0;
+        if (r.enabled) {
+            text(c, L"\u203A", chevron, sel ? a.hi : kFaint, c.X(x1 - 22), c.Y(y + 14), 2);
+            if (r.status[0]) text(c, r.status, desc, sel ? a.hi : kMuted, c.X(x1 - 58), c.Y(y + 22), 2);
+            right_room = 70;
+        }
+        const std::wstring d = fit(c, r.desc, desc, c.L(x1 - x0 - 28 - right_room), false);
+        text(c, d.c_str(), desc, !r.enabled ? kFaint : sel ? C(214, 204, 186) : kMuted, tx, c.Y(y + 54));
     }
 }
 
@@ -884,6 +993,7 @@ int layer_key(const View& v) {
     if (v.screen == S_CHEATS) return 300 + v.cheat_n;
     if (v.screen == S_ROCK)   // (headings scroll with the selection; each panel its own title)
         return 500 + v.rock_n + (v.rock_back ? 100 : 0) + 1000 * v.rock_anchor + 1000000 * v.rock_panel;
+    if (v.screen == S_HUB) return 900000000 + (v.in_level ? 1 : 0) + v.hub_n * 2;
     return v.screen;
 }
 
@@ -896,6 +1006,7 @@ void build_layer(const View& v, int w, int h) {
     g_sink = &g_layer.hits;
     if (v.screen == S_START) veil_start(g_layer.px.data(), w, h);
     else if (v.screen == S_CUSTOMIZE) veil_radial(g_layer.px.data(), w, h, v.in_level ? 90 : 120, v.in_level ? 190 : 240);
+    else if (v.screen == S_HUB) veil_radial(g_layer.px.data(), w, h, v.in_level ? 80 : 120, v.in_level ? 185 : 240);
     Bitmap bmp(w, h, w * 4, PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(g_layer.px.data()));
     Graphics g(&bmp);
     setup_graphics(g);
@@ -904,6 +1015,7 @@ void build_layer(const View& v, int w, int h) {
     else if (v.screen == S_CUSTOMIZE) customize_bg(c, v);
     else if (v.screen == S_CHEATS) cheats_bg(c, v);
     else if (v.screen == S_ROCK) rock_bg(c, v);
+    else if (v.screen == S_HUB) hub_bg(c, v);
     g.Flush(FlushIntentionSync);
     g_sink = nullptr;
 }
@@ -974,6 +1086,7 @@ bool render(const View& v, void* bits, int w, int h) {
             case S_CUSTOMIZE: customize_fg(c, v); break;
             case S_CHEATS: cheats_fg(c, v); break;
             case S_ROCK: rock_fg(c, v); break;
+            case S_HUB: hub_fg(c, v); break;
             default: break;
         }
         shader_strip(c, v);

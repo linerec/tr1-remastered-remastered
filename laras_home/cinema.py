@@ -441,6 +441,8 @@ def bake(scripts, args):
     if args.libs:
         sys.path.insert(0,str(args.libs.resolve()))
     from cinema_audio import recording, score_pack
+    import cinema_foley
+    cinema_foley.TAKES=args.foley
     for group in scripts.values():
         for s in group:
             for i,l in enumerate(s.lines):
@@ -520,6 +522,7 @@ if __name__=='__main__':
     cli.add_argument('--cast',type=Path,help='Optional voice direction by actor and scene')
     cli.add_argument('--plan',action='store_true',help='List fittings before recording or staging anything')
     cli.add_argument('--decisions',type=Path,help='Local review decisions keyed by proof name')
+    cli.add_argument('--foley',type=Path,help='Local foley takes, one WAV per name in cinema_foley.SOUNDS')
     cli.add_argument('--worker',type=Path)
     cli.add_argument('--python',type=Path,default=Path(sys.executable))
     cli.add_argument('--libs',type=Path,help='Optional local PocketSphinx site directory')

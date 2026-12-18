@@ -29,7 +29,9 @@ struct Uniforms {
     GLint time = -1, pairs = -1, lamps = -1, info = -1;
     GLint shower=-1, cars=-1, project=-1, snow=-1;
     GLint lying=-1, snowmap=-1, snowo=-1;   // home_snow.inl
+    GLint atm=-1;   // home_sky.inl
     void locate(GLuint q) {
+        atm=g.GetUniformLocation(q,"uAtmHaze");
         shower=g.GetUniformLocation(q,"uShowers");
         snow=g.GetUniformLocation(q,"uSnowAir");
         lying=g.GetUniformLocation(q,"uSnowFall");
@@ -48,6 +50,7 @@ struct Frame {
     weather::Fall rain{};
     float snowfall=0, cover=0;
     float lie[4]={};   // home_snow.inl: lying 0..1, falling 0..1, -, the snow map is bound
+    float atm[4]={1.f,1.f,1.f,0.f};   // home_sky.inl: the haze's colour by the hour and the weather
     int cars=0;
     float engine[weather::visible*2][4]={};
     float seconds=0;
@@ -103,6 +106,7 @@ struct Frame {
         if (u.time < 0) return;
         const float t[4] = {light.night, light.amber, light.lamps, light.hour};
         g.ProgramUniform4fv(q, u.time, 1, t);
+        if (u.atm >= 0) g.ProgramUniform4fv(q, u.atm, 1, atm);
         const float weather[4]={rain.rate,rain.wet,seconds,float(cars)};
         if(u.shower>=0)g.ProgramUniform4fv(q,u.shower,1,weather);
         const float flakes[4]={snowfall,cover,0.f,0.f};
@@ -123,8 +127,10 @@ const char* const common = R"GLSL(
 uniform vec4 uHomeTime; // night, amber, street lights, hour
 uniform vec4 uShowers; // rain, road film, seconds, number of powered vehicles
 uniform vec4 uHomeCar[12]; // position and braking, then XZ heading and lamp offsets
+uniform vec4 uAtmHaze; // the sky by the hour (home_sky.inl): rgb the haze over the photographed hour's, w on
 float rk_driving() { return max(uHomeTime.z,smoothstep(.04,.6,uShowers.x)); }
 vec3 rk_horizon(vec3 c) {
+    if (uAtmHaze.w > .5) return c * uAtmHaze.rgb;
     return c * (mix(vec3(1.0), vec3(.045,.075,.15), uHomeTime.x)
                 + vec3(.20,.044,-.012) * uHomeTime.y);
 }

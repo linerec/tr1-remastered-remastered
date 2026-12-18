@@ -35,6 +35,10 @@
 #include "home_props.h"
 #include "home_daylight.h"
 #include "home_weather.h"
+#include "sky_atmo.h"
+#include "home_sky_glsl.h"
+#include "ocean_spec.h"
+#include "home_ocean_glsl.h"
 #include "weather.h"
 #include "snow_tracks.h"
 #include "home_objectives.h"
@@ -125,6 +129,7 @@ constexpr int kFogUnit = 12;       // the cold fog's volume (ground mist, the ai
 constexpr int kFogNoiseUnit = 11;  // the cold fog's tiling noise
 constexpr int kReliefUnit = 22;    // the relief maps of masonry and carvings (above the picture's 18..21)
 constexpr int kFogAirUnit = 23;    // the rooms' air (where the light shafts can go)
+constexpr int kSkyTopUnit = 32;    // Lara's Home: the topmost surface over each column (the weather's snow)
 constexpr GLenum GL_REPEAT = 0x2901;
 constexpr GLenum GL_TEXTURE_2D = 0x0DE1;
 constexpr GLenum GL_R8 = 0x8229;
@@ -187,6 +192,7 @@ struct Gl {
     void(RK_API* BlendFunc)(GLenum, GLenum) = nullptr;
     void(RK_API* BlendFuncSeparate)(GLenum, GLenum, GLenum, GLenum) = nullptr;
     void(RK_API* DepthMask)(GLboolean) = nullptr;
+    void(RK_API* DepthFunc)(GLenum) = nullptr;
     void(RK_API* GetBooleanv)(GLenum, GLboolean*) = nullptr;
     const GLubyte*(RK_API* GetString)(GLenum) = nullptr;
     void(RK_API* GetIntegerv)(GLenum, GLint*) = nullptr;
@@ -737,7 +743,8 @@ uniform vec4 uSnow2;   // x ragged, y tread, z sand depth, w the level's snow te
 uniform vec4 uSnow3;   // x light and shade, y low light, z hollows, w packed snow
 uniform vec4 uSnow4;   // x sparkle, y glints, z the level's sand texture layer (-1: none), w on
 uniform vec4 uSnowO;   // the map: xy world x / z of its corner, z units per texel, w texels across
-uniform vec4 uSnowCol; // rgb the layer's colour on snow (its texture's average), w that texture's layer (-1 none)
+uniform vec4 uSnowCol; // rgb the layer's colour on snow (its texture's average), w that texture's layer (-1 none, -2 snow
+                       // that fell with the weather: it covers white paint as well)
 uniform vec4 uSandCol; // rgb on sand, w its layer
 uniform sampler2D uSnowDef;   // r pressed down (1 = to the floor), g pushed up, b the print's heading, a sole
 vec4 rk_def_lin(vec2 xz) {
@@ -795,6 +802,20 @@ float rk_snow_h(vec2 xz, vec2 k) {
 // pushed up at its foot and squeezed a little above the snow, a floor one step away keeps almost all of its height.
 const char* const kSnowLat = R"GLSL(
 uniform sampler3D uSnowLat;
+// Lara's Home's weather snow lies only where nothing of the level is over it. uSkyTop: the topmost surface's height
+// (y + 32768, over 65535) over each column of uSkyO.z units from (uSkyO.x, uSkyO.y); uSkyO.w 1: in use
+uniform sampler2D uSkyTop;
+uniform vec4 uSkyO;
+// 1: open sky over this point (it is the topmost surface there, a ledge of 40 units allowed), 0: a roof, a ceiling,
+// anything of the level over it
+float rk_sky_open(vec3 p) {
+    if (uSkyO.w < 0.5) return 1.0;
+    ivec2 sz = textureSize(uSkyTop, 0);
+    ivec2 c = ivec2(floor((p.xz - uSkyO.xy) / uSkyO.z));
+    if (c.x < 0 || c.y < 0 || c.x >= sz.x || c.y >= sz.y) return 1.0;
+    float top = texelFetch(uSkyTop, c, 0).r * 65535.0 - 32768.0;
+    return p.y <= top + 40.0 ? 1.0 : 0.0;
+}
 // how far the layer lifts this point (P.y -= it). fn: the face's normal (up is -y). sw: x how much layer (0..1), y sand
 // (0..1; + 2 on a wall, a steep slope or a ceiling), z how high the lifted point stands above the floor's own level
 // (units; -1000 no layer near), w the layer's height on the floor here
@@ -1395,14 +1416,21 @@ void main() {
     float d = textureLod(uDep, vUV, 0.0).r;
     if (d >= 0.99999) { fragColor = vec4(1.0); return; }
     vec3 P = rk_vpos(vUV);
+    float lp = length(P);
+    // (past where it fades out: none, and no work. A face seen edge on far out, a wave's crest over its trough, gave
+    // no normal: not a number, which the blur spread into black blots over the sea)
+    if (!(lp < uAo.z)) { fragColor = vec4(1.0); return; }
     vec3 px = rk_vpos(vUV + vec2(uRes.x * 2.0, 0.0)) - P, nx = P - rk_vpos(vUV - vec2(uRes.x * 2.0, 0.0));
     vec3 py = rk_vpos(vUV + vec2(0.0, uRes.y * 2.0)) - P, ny = P - rk_vpos(vUV - vec2(0.0, uRes.y * 2.0));
-    vec3 N = normalize(cross(dot(px, px) < dot(nx, nx) ? px : nx, dot(py, py) < dot(ny, ny) ? py : ny));   // (not across edges)
+    vec3 cr = cross(dot(px, px) < dot(nx, nx) ? px : nx, dot(py, py) < dot(ny, ny) ? py : ny);   // (not across edges)
+    float cl = dot(cr, cr);
+    if (!(cl > 1e-12 && cl < 1e30)) { fragColor = vec4(1.0); return; }
+    vec3 N = cr * inversesqrt(cl);
     if (dot(N, P) > 0.0) N = -N;   // toward the eye
     float a0 = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     vec3 T = normalize(cross(N, abs(N.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
     vec3 B = cross(N, T);
-    float R = uAo.x, lp = length(P);
+    float R = uAo.x;
     int n = int(uAo.y);
     float occ = 0.0;
     for (int i = 0; i < 16; ++i) {
@@ -1416,6 +1444,7 @@ void main() {
         if (any(lessThan(suv, vec2(0.0))) || any(greaterThan(suv, vec2(1.0)))) continue;
         vec3 q = rk_vpos(suv);
         float lq = length(q);
+        if (!(lq < 1e30)) continue;   // (the sky's depth)
         float range = 1.0 - smoothstep(0.6 * R, 2.0 * R, abs(lp - lq));
         occ += step(0.03 * R, length(s) - lq) * range;   // (what is drawn there stands in front of the sample)
     }
@@ -1442,11 +1471,12 @@ void main() {
     for (int y = -2; y <= 1; ++y)
         for (int x = -2; x <= 1; ++x) {
             vec2 uv = vUV + (vec2(float(x), float(y)) + 0.5) * uRes.zw;
-            float k = exp(-abs(rk_vd(uv) - z0) / max(z0 * 0.03, 6.0));
-            s += textureLod(uAoTex, uv, 0.0).r * k;
+            float k = exp(-abs(rk_vd(uv) - z0) / max(z0 * 0.03, 6.0)), o = textureLod(uAoTex, uv, 0.0).r;
+            if (!(k >= 0.0 && k <= 1.0 && o >= 0.0 && o <= 1.0)) continue;   // (the sky's depth: nothing)
+            s += o * k;
             w += k;
         }
-    fragColor = vec4(s / max(w, 1e-4), 0.0, 0.0, 1.0);
+    fragColor = vec4(w > 1e-4 ? s / w : 1.0, 0.0, 0.0, 1.0);
 }
 )GLSL";
 // bloom: what is brighter than the threshold (a soft knee), half size; then down the chain (Kawase's dual filter);
@@ -1558,13 +1588,18 @@ void main() {
     vec3 c0 = textureLod(uCol, vUV, 0.0).rgb;
     float d0 = textureLod(uDep, vUV, 0.0).r;
     if (d0 <= 1e-5) { fragColor = vec4(c0, rk_l(c0)); return; }
+    float o = 0.0;   // (the sea drawn to the horizon, home_ocean.inl: this pixel on it)
     // (depth 1: the sky itself, nothing in front of it. The air's colour is the sky taken blurred, its broad colour,
     // or a pillar against the clouds showed them through itself; the far edge takes it sharp, the picture of the sea
     // going on where the faces end. Under the sea's surface both are taken sharp: the blur brought the bright sky over
     // the horizon down onto the water, a pale sheen under the sun.)
-    if (uHomeTime.x > 0. && d0 >= 0.9999999) {
+    if (d0 >= 0.9999999 && (uAtm[0].x > .5 || uHomeTime.x > 0.)) {
         vec3 ray = rk_look((uIP * vec4(vUV*2.-1.,.5,1.)).xyz);
-        c0 = rk_enc(max(vec3(0.),rk_clouds(rk_dec(c0),ray) + rk_stars(ray)));
+        if (uAtm[0].x > .5) {   // (the sky by the hour and the weather: home_sky_glsl.h)
+            float det = uHaze.x > .5 && uHaze.z > 0. ? rk_atm_detail(rk_dec(c0), textureLod(uSky, vUV, 4.).rgb) : 1.;
+            c0 = rk_atm_sky(c0, ray, det);
+        } else
+            c0 = rk_enc(max(vec3(0.),rk_clouds(rk_dec(c0),ray) + rk_stars(ray)));
         c0 = rk_snowfall(c0,d0);
     c0 = rk_weather(c0,d0);
         fragColor = vec4(c0, rk_l(c0));
@@ -1575,8 +1610,12 @@ void main() {
         vec4 v = uIP * vec4(vUV * 2.0 - 1.0, d0 * 2.0 - 1.0, 1.0);
         v.xyz /= v.w;
         float d = length(v.xyz);
-        float a = exp(-pow(d / uHaze.y, uHazeE.z));
-        float e = uHazeE.y > uHazeE.x ? 1.0 - smoothstep(uHazeE.x, uHazeE.y, d) : 1.0;
+        float wy = uHazeV[1].w + v.x * uHazeV[0].y + v.y * uHazeV[1].y + v.z * uHazeV[2].y;
+        // the sea drawn to the horizon (home_ocean.inl), and what lies at its level: its own haze, thinner past the
+        // drawn world's reach, and no edge there to fade into the sky's picture
+        o = uOcean.x > 0.5 ? smoothstep(uOcean.y - 2200.0, uOcean.y - 1300.0, wy) : 0.0;
+        float a = mix(exp(-pow(d / uHaze.y, uHazeE.z)), rk_ocean_a(d, uHaze.y, uHazeE.z), o);
+        float e = mix(uHazeE.y > uHazeE.x ? 1.0 - smoothstep(uHazeE.x, uHazeE.y, d) : 1.0, 1.0, o);
         float ga = 1.0 - a, ge = a * (1.0 - e);
         // the eye indoors: what the shaders left out (or put in, on the way through a door) changed for the fog of the
         // stretch outdoors (c0 = the surface x av + the fog's colour x (1 - av))
@@ -1585,19 +1624,25 @@ void main() {
             vec3 w = vec3(dot(v.xyz, vec3(uHazeV[0].x, uHazeV[1].x, uHazeV[2].x)),
                           dot(v.xyz, vec3(uHazeV[0].y, uHazeV[1].y, uHazeV[2].y)),
                           dot(v.xyz, vec3(uHazeV[0].z, uHazeV[1].z, uHazeV[2].z))) / max(d, 1.0);
-            a = exp(-pow(max(d - uHazeI.x * rk_in_len(w, d), 0.0) / uHazeI.y, uHazeE.z));
-            e = uHazeI.w > uHazeI.z ? 1.0 - smoothstep(uHazeI.z, uHazeI.w, d) : 1.0;
+            float dout = max(d - uHazeI.x * rk_in_len(w, d), 0.0);
+            a = mix(exp(-pow(dout / uHazeI.y, uHazeE.z)), rk_ocean_a(dout, uHazeI.y, uHazeE.z), o);
+            e = mix(uHazeI.w > uHazeI.z ? 1.0 - smoothstep(uHazeI.z, uHazeI.w, d) : 1.0, 1.0, o);
             ga = 1.0 - a;
             ge = a * (1.0 - e);
             c0 = rk_enc(max((rk_dec(c0) - fog * (1.0 - av)) * min(a * e / max(av, 1e-4), 1.0) +
                             fog * (ga + ge), vec3(0.0)));
         }
         if (ga + ge > 0.002) {
-            float wy = uHazeV[1].w + v.x * uHazeV[0].y + v.y * uHazeV[1].y + v.z * uHazeV[2].y;
             float sea = uHaze.w != 0.0 ? smoothstep(uHaze.w - 48.0, uHaze.w + 48.0, wy) : 0.0;
             vec3 air = textureLod(uSky, vUV, uHazeE.w * (1.0 - sea)).rgb;
             vec3 sky = ge > 0.002 ? textureLod(uSky, vUV, uHaze.z * (1.0 - sea)).rgb : air;
-            if (uHomeTime.x > 0.) {
+            if (uAtm[0].x > .5) {   // (the photograph as the air is now: the broad colour cheaply, the edge in full)
+                vec3 ray = rk_look(v.xyz);
+                air = rk_atm_haze(air, ray);
+                if (o > 0.0) air = mix(air, rk_ocean_air(ray), o);   // (the air over the sea: the horizon's)
+                if (ge > 0.002) sky = rk_dec(rk_atm_sky(rk_enc(sky), ray, 1.));
+                else sky = air;
+            } else if (uHomeTime.x > 0.) {
                 vec3 ray = rk_look(v.xyz);
                 air = rk_clouds(air,ray);
                 sky = rk_clouds(sky,ray) + (1.-sea)*rk_stars(ray);
@@ -1614,7 +1659,9 @@ void main() {
     float dS = textureLod(uDep, vUV - vec2(0.0, uRes.y), 0.0).r;
     float dN = textureLod(uDep, vUV + vec2(0.0, uRes.y), 0.0).r;
     int card = int(dW < d0 - 1e-6) + int(dE < d0 - 1e-6) + int(dS < d0 - 1e-6) + int(dN < d0 - 1e-6);
-    if (card < 1) { fragColor = vec4(c0, rk_l(c0)); return; }
+    // (the sea has no cracks: a trough behind a crest is no pinhole, and its neighbours' colours here are still without
+    // the haze, the game's black fog)
+    if (card < 1 || o > 0.0) { fragColor = vec4(c0, rk_l(c0)); return; }
     float z0 = rk_vd_d(vUV, d0), gap = max(32.0, z0 * 0.04);
     vec3 s = vec3(0.0);
     int n = 0;
@@ -2104,7 +2151,19 @@ const char* const kTesMain = R"GLSL(
         vec3 tn = cross(w1 - w0, w2 - w0);
         float tl = length(tn);
         tn = tl > 1e-3 ? tn / tl : n;
-        P.y -= rk_snow_field(wp, dot(tn, n) < 0.0 ? -tn : tn, sw);
+        tn = dot(tn, n) < 0.0 ? -tn : tn;
+        float lift = rk_snow_field(wp, tn, sw);
+        // the weather's snow: none under a roof or a ceiling. The point is asked a step into its own face and out
+        // to its open side, so a corner on a wall's line belongs to the room it is in.
+        if (lift != 0.0 || sw.x > 0.0) {
+            vec3 cen = (w0 + w1 + w2) * (1.0 / 3.0);
+            vec3 tq = wp + tn * 12.0 + (cen - wp) * min(1.0, 12.0 / max(length(cen - wp), 0.001));
+            if (rk_sky_open(tq) < 0.5) {
+                lift = 0.0;
+                sw = vec4(0.0, sw.y, -1000.0, 0.0);
+            }
+        }
+        P.y -= lift;
     }
 #if RK_Q <= 0
     // Low: the shape's normal here, per point of the tessellation (the pixel shader takes it interpolated instead of
@@ -2304,6 +2363,9 @@ float rk_sn_cover = 0.0;      // how much the layer hides the face's own texture
 float rk_sn_sand = 0.0;       // 1 sand, 0 snow
 float rk_sn_snow = 0.0;       // the pixel shows snow (white): glints, blue in the shade
 vec3 rk_sn_col = vec3(0.82);  // the layer's own colour where it covers the face
+bool rk_uv_flat = false;      // the face shows one flat colour (the same picture point all over it)
+bool rk_sn_hide = false;      // a road marking under the weather's snow: not drawn (the floor's snow under it shows)
+vec3 rk_lbase = vec3(0.0);    // the game's light from the vertices (sun in the room's shadow, and the ambient colour)
 float rk_cao = 1.0;           // the game's contact shade here (Lara's and things' soft shadows), kept under the layer
 vec4 rk_base_tex = vec4(0.0); // cached base sTex0 sample for this pixel (avoids 3 duplicate fetches)
 bool rk_have_base = false;
@@ -2405,6 +2467,13 @@ float rk_glint(vec3 x, vec3 n, vec3 V, vec3 K, float fw) {
     g *= (1.0 - smoothstep(rad * 0.4, rad, length(q))) * min(1.0, 0.09 / (rad * rad));
     return g * (1.0 - smoothstep(cell * 0.8, cell * 2.0, fw));
 }
+// A road marking's pixel: the lattice's b marks the cells where markings lie (flat colours just over a floor).
+bool rk_decal(vec3 x) {
+    ivec3 size = textureSize(uSnowLat, 0);
+    ivec3 c = ivec3(floor((x - uLatO.xyz + vec3(512.0, 128.0, 512.0)) / vec3(1024.0, 256.0, 1024.0)));
+    if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, size))) return false;
+    return texelFetch(uSnowLat, c, 0).b > 0.5;
+}
 // The layer at this pixel: how much it covers the face (the stone it spilled onto, rock painted in a snow texture, a
 // wall lifted into it) and with what colour (snow or sand), and on floors its normal. x: the point before the layer
 // lifted it, wp: after.
@@ -2414,13 +2483,18 @@ vec3 rk_snow_surface(vec3 x, vec3 wp, vec3 n, vec3 fn) {
     vec3 a = rk_get_base().rgb;
     float mx = max(a.r, max(a.g, a.b)), mn = min(a.r, min(a.g, a.b));
     float white = smoothstep(0.45, 0.65, mx) * (1.0 - smoothstep(0.07, 0.16, (mx - mn) / max(mx, 0.001)));
+    // Fresh weather snow buries road markings and anything else painted white. A level's own snow keeps them.
+    float keeps = uSnowCol.w < -1.5 ? 0.0 : 1.0;
     float fw = length(fwidth(wp));
     // the layer here, worked out for this very pixel from the position field (the tessellation's points carry it too,
     // but interpolated over its triangles the layer's edges came out as saw teeth where the pieces are big)
     // (on walls only: the layer's side and lip are where that showed; floors take the points' values, which is cheap)
     bool wall = vSnowW.y > 1.5;
     vec4 sw = vSnowW;
-    if (wall) rk_snow_field(x, vec3(1.0, 0.0, 0.0), sw);
+    if (wall) {
+        rk_snow_field(x, vec3(1.0, 0.0, 0.0), sw);
+        if (rk_sky_open(x + fn * 12.0) < 0.5) sw = vec4(0.0, sw.y, -1000.0, 0.0);   // (under a roof: no layer)
+    }
     rk_sn_sand = clamp(sw.y - (wall ? 2.0 : 0.0), 0.0, 1.0);
     float sand = step(0.5, rk_sn_sand);
     if (wall) {   // white where the layer lifted it: the side of the layer over a drop, a lip where it meets a wall
@@ -2430,11 +2504,18 @@ vec3 rk_snow_surface(vec3 x, vec3 wp, vec3 n, vec3 fn) {
         rk_sn_kk = clamp(sw.x, 0.0, 1.0);
         float t = rk_edge_t(x.xz, rk_sn_kk);
         rk_sn_k = rk_sn_kk >= 0.999 ? 1.0 : smoothstep(0.0, 0.4, t);
-        if (own) rk_sn_cover = sand > 0.5 ? 0.0 : (1.0 - white) * rk_sn_k;
+        if (own) rk_sn_cover = sand > 0.5 ? 0.0 : (1.0 - white * keeps) * rk_sn_k;
         else rk_sn_cover = max(smoothstep(-0.04, 0.05, t), 0.85 * smoothstep(0.4, 0.62, rk_noise(vec3(x.xz * (1.0 / 38.0), 6.6)))
                                                                   * smoothstep(-0.28, -0.06, t))   // and a few patches
                          // (a face painted white already keeps its own snow: covered, it stood out as a flat slab)
-                         * (1.0 - white * (1.0 - sand));
+                         * (1.0 - white * (1.0 - sand) * keeps);
+        // a road marking under the weather's snow is not drawn: the snow on the floor under it shows (its own colour
+        // would only be the snow's with the paint's brightness). Any snow at all hides it (a thin edge too: the paint
+        // would ride on the layer's slope); on bare ground it keeps its paint
+        if (keeps < 0.5 && rk_uv_flat && rk_decal(x)) {
+            rk_sn_hide = rk_sn_cover > 0.02 || sw.w > 0.5 || rk_sn_k > 0.02;
+            rk_sn_cover = 0.0;
+        }
     }
     // the layer's colour: the level's own snow (or sand) texture, the one most of its floors show, laid from above one
     // picture a block as the floors have it (on a wall along the wall), so a covered face looks like the snow floors
@@ -2962,8 +3043,10 @@ struct Prog {
     std::vector<int> map;      // game program location -> q location (-1: none)
     std::vector<Uni> unis;
     // uRock, uRock2, uRock3, uShape, uLayerTab, uCls, uLatO, uRockLat, uGrass, uGrassCls, uSnow, uSnowO, uSnowLat,
-    // uSnowDef, uSnow2, uSnow3, uSnow4, uRock4, (18 unused), uSnowCol, uSandCol, uRelief, (22 unused), sRelief, uGrassOwn
-    GLint rock[25] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    // uSnowDef, uSnow2, uSnow3, uSnow4, uRock4, (18 unused), uSnowCol, uSandCol, uRelief, (22 unused), sRelief, uGrassOwn,
+    // uSkyTop, uSkyO
+    GLint rock[27] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+                      -1, -1};
     // uFogA, B, C, O, N, Vol, Noise, uShot, E, S, F, uWater, uWaterO, uWaterMap, uRipple, uFlesh, uFleshLat, uIce2, uIceC,
     // uBreath, uBreathD, uWaveTex, uWaveO, uSceneCol, uSceneDep, uScene, uScene2, uFrox, uFroxO, uFroxD, uFogAir, uRkFar
     GLint fog[32] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
@@ -3158,6 +3241,7 @@ bool gl_ready() {
     g.Disable = reinterpret_cast<decltype(g.Disable)>(GetProcAddress(ogl, "glDisable"));
     g.BlendFunc = reinterpret_cast<decltype(g.BlendFunc)>(GetProcAddress(ogl, "glBlendFunc"));
     g.DepthMask = reinterpret_cast<decltype(g.DepthMask)>(GetProcAddress(ogl, "glDepthMask"));
+    g.DepthFunc = reinterpret_cast<decltype(g.DepthFunc)>(GetProcAddress(ogl, "glDepthFunc"));
     g.GetBooleanv = reinterpret_cast<decltype(g.GetBooleanv)>(GetProcAddress(ogl, "glGetBooleanv"));
     ok = ok && g.Enable && g.Disable && g.BlendFunc && g.DepthMask && g.GetBooleanv;
     g.GenTextures = reinterpret_cast<decltype(g.GenTextures)>(GetProcAddress(ogl, "glGenTextures"));
@@ -4532,7 +4616,30 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
     an = f2.find(anchor_n);
     al = f2.find(anchor_l);
     ao = f2.find("out vec4 fragColor;");
-    std::string at_l = "if (rk_sn_cover > 0.0) d.xyz = mix(d.xyz, rk_sn_col * rk_cao, rk_sn_cover);\n"   // the snow layer's own colour
+    std::string at_l = "if (rk_sn_hide) discard;\n"
+                       // the snow layer's own colour. Lara's Home's builders bake each material's tint into both
+                       // vertex lights (the road dark and blue, the pavement light and warm): the weather's snow over
+                       // them is one white. The tint is the ambient colour over the builders' grey ambient; the snow's
+                       // colour (only: the floor showing through a thin layer keeps its light) gets what the light
+                       // without the tint would give it.
+                       "    if (rk_sn_cover > 0.0) {\n"
+                       "        vec3 rk_sc = rk_sn_col * rk_cao;\n"
+                       "        if (uSnowCol.w < -1.5) {\n"
+                       "            vec3 rk_amb = pow(vec3(120.0, 124.0, 131.0) / 255.0, vec3(2.2));\n"
+                       "            vec3 rk_t = clamp(vColor / rk_amb, vec3(0.1), vec3(2.5));\n"
+                       // (and the sun white on it, a touch warm: the builders' sun is orange, and on the snow's
+                       // bumps the lit sides came out peach)
+                       "            vec3 rk_sun = max(rk_lbase - vColor, vec3(0.0)) / rk_t;\n"
+                       "            rk_sun = dot(rk_sun, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.0, 0.98, 0.94);\n"
+                       "            vec3 rk_l2 = mix(light, light - rk_lbase + rk_sun + vColor / rk_t,\n"
+                       "                             smoothstep(0.002, 0.006, dot(vColor, vec3(1.0 / 3.0))));\n"
+                       "            float rk_b = uBrightness.x;\n"
+                       "            vec3 rk_f1 = pow(max(light, vec3(0.0)), vec3(rk_b)) + max(light, vec3(0.0)) * (1.0 - rk_b) * 2.0;\n"
+                       "            vec3 rk_f2 = pow(max(rk_l2, vec3(0.0)), vec3(rk_b)) + max(rk_l2, vec3(0.0)) * (1.0 - rk_b) * 2.0;\n"
+                       "            rk_sc *= clamp(rk_f2 / max(rk_f1, vec3(1e-4)), vec3(0.2), vec3(12.0));\n"
+                       "        }\n"
+                       "        d.xyz = mix(d.xyz, rk_sc, rk_sn_cover);\n"
+                       "    }\n"
                        "    vec3 rk_add = vec3(0.0);\n"
                        "    if (vSnowW.y < 1.5 && (rk_sn_k > 0.001 || rk_sn_cover > 0.001))\n"   // a floor
                        "        light *= rk_snow_light(vUndisp, normal, normalize(vFaceN), vPos, rk_tint, rk_add);\n"
@@ -4585,6 +4692,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
         "\n    vec3 rk_cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);\n"
         "    vec3 rk_wp = vPos + rk_cam;\n"
         "    float rk_ao = 1.0; vec3 rk_tint = vec3(1.0);\n"
+        "    rk_uv_flat = dot(fwidth(vTexCoord.xy), vec2(1.0)) < 1e-6;\n"   // (here: derivatives need every pixel)
         "#if (RK_CUT & 4) != 0\n"
         "    rk_shade_k = 0.0;\n"
         "#else\n"
@@ -4629,6 +4737,11 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
     const char* const cao = "d.xyz *= getContactAO(pos, normal);";
     const size_t ci = f2.find(cao);
     if (ci != std::string::npos) f2.replace(ci, strlen(cao), "rk_cao = getContactAO(pos, normal); d.xyz *= rk_cao;");
+    // ...and its light from the vertices kept aside (the weather's snow takes the materials' tint out of it)
+    const char* const lc = "light += color;";
+    const size_t li = f2.find(lc);
+    if (li != std::string::npos && f2.find(lc, li + 1) == std::string::npos)
+        f2.replace(li, strlen(lc), "light += color; rk_lbase = light;");
     }
     // under water: caustics (the water's functions come with the rock's, or on their own)
     if (inject_uw(f2) && !fs_rock) f2.insert(f2.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
@@ -4968,12 +5081,12 @@ int map_uniforms(GLuint p, GLuint q, Prog& r) {
             if (lq >= 0) r.unis.push_back({lp, lq, type});
         }
     }
-    static const char* const kRockUni[25] = {"uRock", "uRock2", "uRock3", "uShape", "uLayerTab", "uCls", "uLatO",
+    static const char* const kRockUni[27] = {"uRock", "uRock2", "uRock3", "uShape", "uLayerTab", "uCls", "uLatO",
                                              "uRockLat", "uGrass", "uGrassCls", "uSnow", "uSnowO", "uSnowLat",
                                              "uSnowDef", "uSnow2", "uSnow3", "uSnow4", "uRock4", "uLayerGrass",
                                              "uSnowCol", "uSandCol", "uRelief", "uLayerRelief", "sRelief",
-                                             "uGrassOwn"};
-    for (int i = 0; i < 25; ++i) r.rock[i] = g.GetUniformLocation(q, kRockUni[i]);
+                                             "uGrassOwn", "uSkyTop", "uSkyO"};
+    for (int i = 0; i < 27; ++i) r.rock[i] = g.GetUniformLocation(q, kRockUni[i]);
     fog_locations(q, r);
     static const char* const kCam[9] = {"uViewMatrix[0]", "uViewMatrix[1]", "uViewMatrix[2]", "uViewMatrix[3]",
                                         "uProjMatrix", "uShadowMatrix", "uLightPos[0]", "uLightCol[0]", "sShadow"};
@@ -5155,6 +5268,12 @@ struct Level {
     // kind: 1 a snow texture, 2 a sand texture (class S); wall: 1 a wall's top corner, 2 its foot (0 not a wall)
     struct Corner { uint32_t cell; uint8_t cls; int8_t n[3]; uint8_t kind, wall; };
     std::vector<Corner> corners;
+    // Lara's Home: the topmost surface over each 128 x 128 column from (x0, z0) (y + 32768; 65535 nothing over it),
+    // sky_nx x sky_nz: the weather's snow lies only on it (rk_sky_open). decal_cells: the lattice cells over the road
+    // markings (flat faces lying just over a floor; rk_decal)
+    int sky_nx = 0, sky_nz = 0;
+    std::vector<uint16_t> sky_top;
+    std::vector<uint32_t> decal_cells;
     // per cell, RGBA: the averaged inward normal of the faces meeting there (0.5 + 0.5 n) and the shape weight (255 =
     // the full shape). Displacing along this shared normal keeps the room closed and never slides points sideways.
     std::vector<uint8_t> weight;
@@ -5182,6 +5301,11 @@ struct Level {
     std::vector<uint8_t> air;
     std::vector<FogRoom> fog_rooms;
     std::vector<float> speck_floors;   // nx x nz x 4: up to 4 floor heights (y) per 1024 x 1024 column (1e8f = none)
+    // Lara's Home: the old sea (the .TRG's additive layers lying at the sea's level; home_ocean.inl draws a real one in
+    // their place): their draws ((byte offset of the run's first index << 32) | its count, sorted), and the cells
+    // (x, z pairs of 1024 x 1024 units, world) under them
+    std::vector<uint64_t> sea_draws;
+    std::vector<int> sea_cells;
     int fog_maxy = 0;
 };
 Level g_level;
@@ -5467,11 +5591,18 @@ struct OwnGrass { int room, lo[3], hi[3]; };
 
 // The HD texture ids the remastered room meshes use, in the order of their layers (<LEVEL>.TRG: its own list, not the
 // .TEX's). Read past the big blocks without loading them, unless the level has tufts of its own (Lara's Home): `own`.
-bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vector<OwnGrass>& own, home_night::Map* home) {
+// sea: where the old sea is (Lara's Home): its draws and the room cells under it (room, x, z: sectors from the room's
+// corner), the additive layers whose every corner lies at sea_y. flats: the thin flat triangles of the HD mesh (room,
+// x0, z0, x1, z1, y from the room's corner; the road markings drawn there only are among them)
+struct SeaFound { int sea_y = 5120; std::vector<uint64_t> draws; std::vector<int> cells; };
+bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vector<OwnGrass>& own, home_night::Map* home,
+                  SeaFound* sea = nullptr, std::vector<int>* flats = nullptr) {
     ids.clear();
     own.clear();
     struct Part { int room; int32_t first, count; };
     std::vector<Part> parts;
+    struct Layer { int room; int32_t run[6]; };
+    std::vector<Layer> added;   // (the additive layers: kind 1)
     FILE* f = nullptr;
     if (_wfopen_s(&f, path.c_str(), L"rb") != 0 || !f) return false;
     bool ok = true;
@@ -5499,6 +5630,7 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
             get(m, sizeof m);
             for (int j = 5; j < 11; j += 2)
                 if (m[j + 1] > 0) parts.push_back({i, m[j], m[j + 1]});
+            if (sea && m[0] == 1) added.push_back({i, {m[5], m[6], m[7], m[8], m[9], m[10]}});
         }
         skip(4);   // the room's flags
         get(&n, 4);
@@ -5528,7 +5660,7 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
             pair[1] = static_cast<float>(j - ids.begin() + 1);
         }
     }
-    if (tufts || (home && home->bulbs)) {
+    if (tufts || (home && home->bulbs) || (sea && !added.empty()) || flats) {
         struct V { int16_t p[4]; uint8_t n[3], layer, rest[8]; };
         static_assert(sizeof(V) == 20, "a vertex of the .TRG");
         uint32_t size[2] = {};   // indices, vertices (the game takes up to 2 GiB of each: trg_size.h)
@@ -5562,6 +5694,63 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
                 }
             }
         }
+        for (const Part& a : parts) {   // (lists of triangles)
+            if (!flats || !more || a.first < 0 || static_cast<size_t>(a.first) + a.count > idx.size()) continue;
+            for (int32_t k = 0; k + 2 < a.count; k += 3) {
+                const int16_t* q[3] = {};
+                bool in = true;
+                for (int c = 0; c < 3 && in; ++c) {
+                    const uint32_t v = idx[static_cast<size_t>(a.first) + k + c];
+                    in = v < vtx.size();
+                    if (in) q[c] = vtx[v].p;
+                }
+                if (!in) continue;
+                int lo[3] = {q[0][0], q[0][1], q[0][2]}, hi[3] = {q[0][0], q[0][1], q[0][2]};
+                for (int c = 1; c < 3; ++c)
+                    for (int e = 0; e < 3; ++e) {
+                        lo[e] = min(lo[e], static_cast<int>(q[c][e]));
+                        hi[e] = max(hi[e], static_cast<int>(q[c][e]));
+                    }
+                const int dx = hi[0] - lo[0], dz = hi[2] - lo[2];
+                if (hi[1] - lo[1] > 2 || min(dx, dz) > 320 || max(dx, dz) < 8) continue;   // (flat, thin, not a speck)
+                flats->insert(flats->end(), {a.room, lo[0], lo[2], hi[0], hi[2], (lo[1] + hi[1]) / 2});
+            }
+        }
+        std::vector<uint32_t> cells;   // (room << 20 | (x + 512) << 10 | (z + 512))
+        for (const Layer& a : added) {
+            if (!more) break;
+            bool flat = true, any = false;
+            for (int j = 0; j < 6 && flat; j += 2) {
+                if (a.run[j] < 0 || a.run[j + 1] < 0 || static_cast<size_t>(a.run[j]) + a.run[j + 1] > idx.size()) flat = false;
+                for (int32_t k = 0; flat && k < a.run[j + 1]; ++k) {
+                    const uint32_t v = idx[static_cast<size_t>(a.run[j]) + k];
+                    flat = v < vtx.size() && vtx[v].p[1] == sea->sea_y;
+                    any = true;
+                }
+            }
+            if (!flat || !any) continue;
+            for (int j = 0; j < 6; j += 2) {
+                if (a.run[j + 1] <= 0) continue;
+                sea->draws.push_back((static_cast<uint64_t>(a.run[j]) * 4u) << 32 | static_cast<uint32_t>(a.run[j + 1]));
+                for (int32_t k = 0; k < a.run[j + 1]; ++k) {
+                    const int16_t* q = vtx[idx[static_cast<size_t>(a.run[j]) + k]].p;
+                    const int x = static_cast<int>(floorf(q[0] / 1024.0f)), z = static_cast<int>(floorf(q[2] / 1024.0f));
+                    for (int dz = (q[2] % 1024 == 0 ? -1 : 0); dz <= 0; ++dz)
+                        for (int dx = (q[0] % 1024 == 0 ? -1 : 0); dx <= 0; ++dx)
+                            if (x + dx >= -512 && x + dx < 512 && z + dz >= -512 && z + dz < 512)
+                                cells.push_back(static_cast<uint32_t>(a.room) << 20 | static_cast<uint32_t>(x + dx + 512) << 10 |
+                                                static_cast<uint32_t>(z + dz + 512));
+                }
+            }
+        }
+        std::sort(cells.begin(), cells.end());
+        cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
+        for (uint32_t c : cells) {
+            sea->cells.push_back(static_cast<int>(c >> 20));
+            sea->cells.push_back(static_cast<int>((c >> 10) & 1023u) - 512);
+            sea->cells.push_back(static_cast<int>(c & 1023u) - 512);
+        }
+        std::sort(sea->draws.begin(), sea->draws.end());
     }
     fclose(f);
     if (!ok) ids.clear();
@@ -5587,6 +5776,8 @@ bool load_level(int number, Level& L) {
     L.snow_layer = L.sand_layer = -1;
     L.tex_ids.clear();
     L.home = {};
+    L.sea_draws.clear();
+    L.sea_cells.clear();
     if (number < 0 || number >= static_cast<int>(sizeof kLevelFile / sizeof kLevelFile[0])) return false;
     wchar_t name[32];
     MultiByteToWideChar(CP_UTF8, 0, kLevelFile[number], -1, name, 32);
@@ -5618,7 +5809,13 @@ bool load_level(int number, Level& L) {
     std::vector<uint16_t> hd;
     std::vector<OwnGrass> own;
     size_t nown = 0;
-    const bool own_list = cfg_int(L"rock", L"debug_layers", 0) == 0 && trg_textures(base + L".TRG", hd, own, number == 0 ? &L.home : nullptr);
+    SeaFound sea;
+    std::vector<int> tflat;   // (trg_textures: flats)
+    if (const Atmos* at = atmos_of(number)) sea.sea_y = at->sea_y != 0.0f ? static_cast<int>(at->sea_y) : 5120;
+    const bool own_list = cfg_int(L"rock", L"debug_layers", 0) == 0 &&
+                          trg_textures(base + L".TRG", hd, own, number == 0 ? &L.home : nullptr, number == 0 ? &sea : nullptr,
+                                       number == 0 ? &tflat : nullptr);
+    if (own_list) L.sea_draws = sea.draws;
     if (!own_list) L.home = {};
     if (own_list) {
         L.tex_ids.assign(1, 0xFFFF);   // layer 0: none
@@ -5651,10 +5848,24 @@ bool load_level(int number, Level& L) {
     struct FloorFace { int x0, z0, x1, z1, y; };
     std::vector<Pt> pts;
     std::vector<FloorFace> ffaces;
+    struct SkyFace { int n; bool up; int x[4], y[4], z[4]; };
+    std::vector<SkyFace> sfaces;   // Lara's Home: every face but the walls (the sky map, the road markings)
+    for (size_t k = 0; k + 5 < tflat.size(); k += 6) tflat[k] = -1 - tflat[k];   // (the room loop moves them: room -1 - r)
     int minx = INT_MAX, miny = INT_MAX, minz = INT_MAX, maxx = INT_MIN, maxy = INT_MIN, maxz = INT_MIN;
     for (int ri = 0; ri < nrooms && !r.bad; ++ri) {
         const int rx = r.get<int32_t>(), rz = r.get<int32_t>();
         for (auto& l : L.home.lights) if (l.room == ri) { l.x += rx; l.z += rz; }
+        for (size_t k = 0; k + 2 < sea.cells.size(); k += 3)
+            if (sea.cells[k] == ri) {
+                L.sea_cells.push_back(static_cast<int>(floorf(rx / 1024.0f)) + sea.cells[k + 1]);
+                L.sea_cells.push_back(static_cast<int>(floorf(rz / 1024.0f)) + sea.cells[k + 2]);
+            }
+        for (size_t k = 0; k + 5 < tflat.size(); k += 6)
+            if (tflat[k] == -1 - ri) {
+                tflat[k] = ri;
+                tflat[k + 1] += rx; tflat[k + 3] += rx;
+                tflat[k + 2] += rz; tflat[k + 4] += rz;
+            }
         for (const OwnGrass& o : own) {
             if (o.room != ri || nown == 8) continue;
             const float lo[4] = {rx + o.lo[0] - 64.0f, o.lo[1] - 64.0f, rz + o.lo[2] - 64.0f, 1.0f};
@@ -5708,6 +5919,14 @@ bool load_level(int number, Level& L) {
                 for (int k = 0; k < 3; ++k) n8[k] = static_cast<int8_t>(fnv[k] / len * 127.0);
                 const uint8_t fkind = layer < 256 ? face_kind[layer] : 0;
                 const bool wall = n8[1] > -64 && n8[1] < 64;
+                if (number == 0 && !wall) {
+                    SkyFace sf{corners, n8[1] < -88, {}, {}, {}};
+                    for (int c = 0; c < corners; ++c) {
+                        const Pt& q = v[idx[c]];
+                        sf.x[c] = q.x; sf.y[c] = q.y; sf.z[c] = q.z;
+                    }
+                    sfaces.push_back(sf);
+                }
                 if (fkind && n8[1] < -88) ++floors_on[layer];
                 if (n8[1] < -88) {
                     int fx0 = A.x, fx1 = A.x, fz0 = A.z, fz1 = A.z, fys = 0;
@@ -5783,6 +6002,115 @@ bool load_level(int number, Level& L) {
     if (static_cast<long long>(L.nx) * L.ny * L.nz > 64ll * 1024 * 1024) {
         log("rock: level %d: lattice %d x %d x %d is too big", number, L.nx, L.ny, L.nz);
         return false;
+    }
+    // Lara's Home: the sky map (the topmost face's height at each column's centre) and the road markings (a flat face
+    // whose middle lies 1 to 24 units over another floor face)
+    L.sky_top.clear();
+    L.decal_cells.clear();
+    L.sky_nx = L.sky_nz = 0;
+    if (!sfaces.empty()) {
+        constexpr int T = 128;
+        L.sky_nx = (maxx - L.x0) / T + 2;
+        L.sky_nz = (maxz - L.z0) / T + 2;
+        std::vector<int> top(static_cast<size_t>(L.sky_nx) * L.sky_nz, INT_MAX);
+        // the height of triangle a b c of a face at (px, pz), if it covers that point (y grows downward)
+        auto tri_at = [](const SkyFace& f, int a, int b, int c, double px, double pz, double& out) {
+            const double bx = f.x[b] - f.x[a], bz = f.z[b] - f.z[a], cx = f.x[c] - f.x[a], cz = f.z[c] - f.z[a];
+            const double d = bx * cz - cx * bz;
+            if (fabs(d) < 1e-6) return false;
+            const double qx = px - f.x[a], qz = pz - f.z[a];
+            const double u = (qx * cz - cx * qz) / d, w = (bx * qz - qx * bz) / d;
+            if (u < -1e-9 || w < -1e-9 || u + w > 1.0 + 1e-9) return false;
+            out = f.y[a] + u * (f.y[b] - f.y[a]) + w * (f.y[c] - f.y[a]);
+            return true;
+        };
+        auto face_at = [&](const SkyFace& f, double px, double pz, double& out) {
+            return tri_at(f, 0, 1, 2, px, pz, out) || (f.n == 4 && tri_at(f, 0, 2, 3, px, pz, out));
+        };
+        for (const SkyFace& f : sfaces) {
+            int fx0 = f.x[0], fx1 = f.x[0], fz0 = f.z[0], fz1 = f.z[0];
+            for (int c = 1; c < f.n; ++c) {
+                fx0 = min(fx0, f.x[c]); fx1 = max(fx1, f.x[c]);
+                fz0 = min(fz0, f.z[c]); fz1 = max(fz1, f.z[c]);
+            }
+            const int i0 = max(0, static_cast<int>(ceil((fx0 - L.x0 - T / 2) / static_cast<double>(T))));
+            const int i1 = min(L.sky_nx - 1, static_cast<int>(floor((fx1 - L.x0 - T / 2) / static_cast<double>(T))));
+            const int k0 = max(0, static_cast<int>(ceil((fz0 - L.z0 - T / 2) / static_cast<double>(T))));
+            const int k1 = min(L.sky_nz - 1, static_cast<int>(floor((fz1 - L.z0 - T / 2) / static_cast<double>(T))));
+            for (int k = k0; k <= k1; ++k)
+                for (int i = i0; i <= i1; ++i) {
+                    double y;
+                    if (!face_at(f, L.x0 + T * i + T / 2, L.z0 + T * k + T / 2, y)) continue;
+                    int& at = top[static_cast<size_t>(k) * L.sky_nx + i];
+                    at = min(at, static_cast<int>(floor(y)));
+                }
+        }
+        L.sky_top.resize(top.size());
+        for (size_t i = 0; i < top.size(); ++i)
+            L.sky_top[i] = top[i] == INT_MAX ? 65535 : static_cast<uint16_t>(max(0, min(65534, top[i] + 32768)));
+        // the markings: each floor face's middle against the floor faces under it (found by 1024 x 1024 cell)
+        const int cnx = (maxx - L.x0) / 1024 + 2, cnz = (maxz - L.z0) / 1024 + 2;
+        std::vector<std::vector<uint32_t>> bins(static_cast<size_t>(cnx) * cnz);
+        for (size_t fi = 0; fi < sfaces.size(); ++fi) {
+            const SkyFace& f = sfaces[fi];
+            if (!f.up) continue;
+            int fx0 = f.x[0], fx1 = f.x[0], fz0 = f.z[0], fz1 = f.z[0];
+            for (int c = 1; c < f.n; ++c) {
+                fx0 = min(fx0, f.x[c]); fx1 = max(fx1, f.x[c]);
+                fz0 = min(fz0, f.z[c]); fz1 = max(fz1, f.z[c]);
+            }
+            for (int k = (fz0 - L.z0) / 1024; k <= min(cnz - 1, (fz1 - L.z0) / 1024); ++k)
+                for (int i = (fx0 - L.x0) / 1024; i <= min(cnx - 1, (fx1 - L.x0) / 1024); ++i)
+                    bins[static_cast<size_t>(k) * cnx + i].push_back(static_cast<uint32_t>(fi));
+        }
+        int ndecal = 0;
+        for (size_t fi = 0; fi < sfaces.size(); ++fi) {
+            const SkyFace& f = sfaces[fi];
+            if (!f.up) continue;
+            double mx = 0, mz = 0, my;
+            for (int c = 0; c < f.n; ++c) { mx += f.x[c]; mz += f.z[c]; }
+            mx /= f.n; mz /= f.n;
+            if (!face_at(f, mx, mz, my)) continue;
+            const int bi = static_cast<int>((mx - L.x0) / 1024), bk = static_cast<int>((mz - L.z0) / 1024);
+            if (bi < 0 || bk < 0 || bi >= cnx || bk >= cnz) continue;
+            bool over = false;
+            for (uint32_t gi : bins[static_cast<size_t>(bk) * cnx + bi]) {
+                double gy;
+                if (gi != fi && face_at(sfaces[gi], mx, mz, gy) && gy - my >= 1.0 && gy - my <= 24.0) { over = true; break; }
+            }
+            if (!over) continue;
+            ++ndecal;
+            int fx0 = f.x[0], fx1 = f.x[0], fz0 = f.z[0], fz1 = f.z[0];
+            for (int c = 1; c < f.n; ++c) {
+                fx0 = min(fx0, f.x[c]); fx1 = max(fx1, f.x[c]);
+                fz0 = min(fz0, f.z[c]); fz1 = max(fz1, f.z[c]);
+            }
+            const int cy = (static_cast<int>(my) - L.y0 + 128) / 256;
+            if (cy < 0 || cy >= L.ny) continue;
+            for (int cz = (fz0 - L.z0 + 512) / 1024; cz <= (fz1 - L.z0 + 512) / 1024 && cz < L.nz; ++cz)
+                for (int cx = (fx0 - L.x0 + 512) / 1024; cx <= (fx1 - L.x0 + 512) / 1024 && cx < L.nx; ++cx)
+                    L.decal_cells.push_back(static_cast<uint32_t>(cx + L.nx * (cy + L.ny * cz)));
+        }
+        // the markings drawn in the HD mesh only: a thin flat triangle 1 to 24 units over the topmost face of the level
+        int nhd = 0;
+        for (size_t k = 0; k + 5 < tflat.size(); k += 6) {
+            if (tflat[k] < 0) continue;
+            const int ax = tflat[k + 1], az = tflat[k + 2], bx = tflat[k + 3], bz = tflat[k + 4], y = tflat[k + 5];
+            const int i = ((ax + bx) / 2 - L.x0) / T, kk = ((az + bz) / 2 - L.z0) / T;
+            if (i < 0 || kk < 0 || i >= L.sky_nx || kk >= L.sky_nz) continue;
+            const int at = top[static_cast<size_t>(kk) * L.sky_nx + i];
+            if (at == INT_MAX || at - y < 1 || at - y > 24) continue;
+            ++nhd;
+            const int cy = (y - L.y0 + 128) / 256;
+            if (cy < 0 || cy >= L.ny) continue;
+            for (int cz = max(0, (az - L.z0 + 512) / 1024); cz <= (bz - L.z0 + 512) / 1024 && cz < L.nz; ++cz)
+                for (int cx = max(0, (ax - L.x0 + 512) / 1024); cx <= (bx - L.x0 + 512) / 1024 && cx < L.nx; ++cx)
+                    L.decal_cells.push_back(static_cast<uint32_t>(cx + L.nx * (cy + L.ny * cz)));
+        }
+        int covered = 0;
+        for (int v0 : top) covered += v0 != INT_MAX;
+        log("rock: level %d: sky map %d x %d (%d columns under a face), %d road markings (%d more in the HD mesh of %zu "
+            "thin flat triangles)", number, L.sky_nx, L.sky_nz, covered, ndecal, nhd, tflat.size() / 6);
     }
     int off = 0;
     L.corners.reserve(pts.size());
@@ -5866,6 +6194,8 @@ void weigh_corners(Level& L) {
         shape[c] = static_cast<uint8_t>((s < 0 ? 0 : (s > 1 ? 1 : s)) * 255.0f + 0.5f);
     }
     L.snow.assign(cells * 4, 0);
+    for (uint32_t i : L.decal_cells)
+        if (i < cells) L.snow[static_cast<size_t>(i) * 4 + 2] = 255;
     L.has_snow = L.has_sand = false;
     std::vector<uint16_t> fn(cells, 0), an(cells, 0);
     // weather snow: every floor corner with open sky's air just above it (the fog volume's air, two texels a cell in y)
@@ -5899,7 +6229,7 @@ void weigh_corners(Level& L) {
             if (c.kind == 1) L.has_snow = true;
             else if (c.kind == 2) L.has_sand = true;
         }
-        if (c.wall) s[c.wall == 1 ? 2 : 3] = 255;
+        if (c.wall) s[3] = 255;   // (b is the road markings')
         if (an[c.cell] < 60000) { ++an[c.cell]; fn[c.cell] += c.cls == 7; }
     }
     L.flesh.assign(cells, 0);
@@ -5965,6 +6295,13 @@ void upload_lattice(const Level& L) {
     with_texture(kSnowLatUnit, GL_TEXTURE_3D, g_snow_lat_tex, [&] {
         g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_RGBA8), L.nx, L.ny, L.nz, 0, GL_RGBA, GL_UNSIGNED_BYTE,
                      L.snow.data());
+    });
+    static GLuint sky_tex = 0;
+    with_texture(kSkyTopUnit, GL_TEXTURE_2D, sky_tex, [&] {   // (a texel of nothing elsewhere: uSkyO.w says)
+        static const uint16_t none = 65535;
+        const bool have = !L.sky_top.empty();
+        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(0x822A /*GL_R16*/), have ? L.sky_nx : 1, have ? L.sky_nz : 1, 0,
+                     GL_RED, static_cast<GLenum>(0x1403 /*GL_UNSIGNED_SHORT*/), have ? static_cast<const void*>(L.sky_top.data()) : &none);
     });
     static GLuint flesh_tex = 0;
     with_texture(10, GL_TEXTURE_3D, flesh_tex, [&] {   // (kFleshUnit)
@@ -7048,9 +7385,14 @@ void set_params(Prog& s) {
     if (s.rock[24] >= 0) g.ProgramUniform4fv(s.q, s.rock[24], 16, g_level.own_grass[0]);
     const bool wsn = g_wsnow_marks.load();
     const float sc[4] = {wsn ? 0.80f : g_level.snow_rgb[0], wsn ? 0.82f : g_level.snow_rgb[1], wsn ? 0.86f : g_level.snow_rgb[2],
-                         wsn ? -1.0f : static_cast<float>(g_level.snow_layer)};
+                         wsn ? -2.0f : static_cast<float>(g_level.snow_layer)};
     const float sa[4] = {g_level.sand_rgb[0], g_level.sand_rgb[1], g_level.sand_rgb[2], static_cast<float>(g_level.sand_layer)};
     if (s.rock[19] >= 0) g.ProgramUniform4fv(s.q, s.rock[19], 1, sc);
+    const GLint ku = kSkyTopUnit;
+    const float so[4] = {static_cast<float>(g_level.x0), static_cast<float>(g_level.z0), 128.0f,
+                         wsn && !g_level.sky_top.empty() ? 1.0f : 0.0f};
+    if (s.rock[25] >= 0) g.ProgramUniform1iv(s.q, s.rock[25], 1, &ku);
+    if (s.rock[26] >= 0) g.ProgramUniform4fv(s.q, s.rock[26], 1, so);
     if (s.rock[20] >= 0) g.ProgramUniform4fv(s.q, s.rock[20], 1, sa);
     float cl[32];
     for (int c = 0; c < 8; ++c) {
@@ -7845,6 +8187,8 @@ float g_flash_p[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 float g_flash_d[4] = {0.0f, 0.0f, 1.0f, 4600.0f};
 
 bool far_eye(float* eye);
+#include "home_sky.inl"
+
 void fog_tick() {
     const bool ring = game_polling(400) && game_poll_caller() == tr1::RVA_RING_POLL_RET;
     const Atmos* at = g_level.ok ? atmos_of(g_level.number) : nullptr;
@@ -7879,12 +8223,16 @@ void fog_tick() {
         if (want != g_wsnow_marks.exchange(want)) g_weights_dirty = true;
     }
     streetLight.lie[1]=home ? weather::snow() : 0.f;
+    home_sky::tick(home, sun.hour, streetLight.rain.rate, streetLight.snowfall, sun.lamps, streetLight.seconds);
+    memcpy(streetLight.atm, home_sky::st.haze, sizeof streetLight.atm);
     float eye[3];
     const float* camera=home && far_eye(eye) ? eye : nullptr;
     streetLight.traffic(camera);
     streetLight.select(g_level.home, camera);
     if (on) memcpy(g_fog_rgb, at->rgb, sizeof g_fog_rgb);
-    if (sun.night > 0.f) {
+    if (streetLight.atm[3] > .5f)   // (the air's colour by the hour and the weather, as the sky's haze: home_sky.inl)
+        for (int i = 0; i < 3; ++i) g_fog_rgb[i] *= streetLight.atm[i];
+    else if (sun.night > 0.f) {
         g_fog_rgb[0] *= 1.f - .942f*sun.night + .18f*sun.amber;
         g_fog_rgb[1] *= 1.f - .903f*sun.night;
         g_fog_rgb[2] *= 1.f - .818f*sun.night;
@@ -7994,6 +8342,7 @@ void far_indoors(unsigned long long frame) {
 // further may be cut by the engine, whose test is by depth, not distance), the falloff's power. Indoors all of them
 // go out of reach (far_indoors).
 float g_far_reach = 65536.0f;   // (render thread: how far the world is drawn this frame, units)
+float g_ocean_far = 0.0f;       // while the sea is drawn (home_ocean.inl): the camera's far plane, past the horizon
 const float* far_uniform() {
     static float u[4] = {15000.0f, 0.0f, 0.0f, 2.0f};
     static unsigned long long at_frame = ~0ull;
@@ -8027,7 +8376,8 @@ const GLfloat* far_proj(const GLfloat* v, GLboolean tr, GLfloat* out) {
     // Narrow only the world camera. Leave the HUD, shadow maps and clip distances alone.
     const float zoom=acting::lens().load();
     if (rock_mod.on) far_uniform();
-    const float f = rock_mod.on && g_far_reach * 1.02f > 65536.0f ? g_far_reach * 1.02f : 65536.0f;
+    float f = rock_mod.on && g_far_reach * 1.02f > 65536.0f ? g_far_reach * 1.02f : 65536.0f;
+    if (rock_mod.on && g_ocean_far > f && g_level.number == 0) f = g_ocean_far;
     if (f <= zf + 1.0f && zoom == 1.f) return v;
     memcpy(out, v, 16 * sizeof(GLfloat));
     out[at(0,0)] *= zoom;
@@ -10082,7 +10432,8 @@ struct Post {
     GLint br_col = -1, br_bloom = -1, dn_src = -1, dn_res = -1, up_src = -1, up_res = -1;
     home_night::Uniforms home;
     GLint fx_col = -1, fx_dep = -1, fx_ip = -1, fx_res = -1, fx_sky = -1, fx_haze = -1, fx_hazec = -1, fx_hazev = -1,
-          fx_hazee = -1, fx_hazei = -1, fx_air = -1, fx_airo = -1, fx_airn = -1;
+          fx_hazee = -1, fx_hazei = -1, fx_air = -1, fx_airo = -1, fx_airn = -1, fx_atm = -1, fx_atm_lut = -1, fx_atm_photo = -1,
+          fx_ocean = -1;
     GLint aa_col = -1, aa_res = -1, aa_aa = -1;
     GLint fi_glass = -1, fi_col = -1, fi_ao = -1, fi_bloom = -1, fi_post = -1, fi_post2 = -1, fi_ts = -1, fi_th = -1, fi_res = -1;
     GLint hu_tex = -1, hu_res = -1, ui_tex = -1;
@@ -10099,6 +10450,7 @@ struct SkyHaze {
     bool fog_ok = false, broken = false;
 };
 SkyHaze g_sky;
+#include "home_ocean.inl"
 
 void post_reset() {
     Post& p = g_pp;
@@ -10157,7 +10509,8 @@ bool post_build() {
     p.p_down = program(kPostDown, "the bloom going down");
     p.p_up = program(kPostUp, "the bloom going up");
     std::string fix = kPostFix;
-    fix.insert(fix.find("void main()"), std::string(home_night::common) + home_night::sky + storm + snowfall);
+    fix.insert(fix.find("void main()"), std::string(home_night::common) + home_night::sky + sky_glsl::kGlsl + ocean_glsl::kFix +
+                                            storm + snowfall);
     p.p_fix = program(fix.c_str(), "the pinholes' filling");
     p.p_aa = program(kPostAa, "the anti-aliasing");
     p.p_final = program(kPostFinal, "the finish");
@@ -10176,9 +10529,10 @@ bool post_build() {
     p.fx_col = loc(p.p_fix, "uCol"); p.fx_dep = loc(p.p_fix, "uDep"); p.fx_ip = loc(p.p_fix, "uIP");
     p.home.locate(p.p_fix);
     p.fx_res = loc(p.p_fix, "uRes"); p.fx_sky = loc(p.p_fix, "uSky"); p.fx_haze = loc(p.p_fix, "uHaze");
-    p.fx_hazee = loc(p.p_fix, "uHazeE"); p.fx_hazei = loc(p.p_fix, "uHazeI");
+    p.fx_hazee = loc(p.p_fix, "uHazeE"); p.fx_hazei = loc(p.p_fix, "uHazeI"); p.fx_ocean = loc(p.p_fix, "uOcean");
     p.fx_air = loc(p.p_fix, "uAir"); p.fx_airo = loc(p.p_fix, "uAirO"); p.fx_airn = loc(p.p_fix, "uAirN");
     p.fx_hazec = loc(p.p_fix, "uHazeC"); p.fx_hazev = loc(p.p_fix, "uHazeV");
+    p.fx_atm = loc(p.p_fix, "uAtm[0]"); p.fx_atm_lut = loc(p.p_fix, "uAtmLut"); p.fx_atm_photo = loc(p.p_fix, "uAtmPhoto");
     p.aa_col = loc(p.p_aa, "uCol"); p.aa_res = loc(p.p_aa, "uRes"); p.aa_aa = loc(p.p_aa, "uAa");
     p.fi_glass = loc(p.p_final,"uGlass");
     p.fi_col = loc(p.p_final, "uCol"); p.fi_ao = loc(p.p_final, "uAoTex"); p.fi_bloom = loc(p.p_final, "uBloomTex");
@@ -10397,9 +10751,11 @@ void post_pass() {
         g.ProgramUniform4fv(p.p_blur, p.bu_res, 1, px);
         draw();
     }
-    // the bloom
+    // the bloom (after the pinholes' filling when the home's sky is drawn there: the picture before it still holds the
+    // photograph, whose morning sun then glowed through the night and the rain)
     const int levels = g_post.bloom <= 0.0f || (g_cut & 2048) ? 0 : tier == Q_LOWEST ? 0 : tier == Q_LOW ? 3 : 5;
-    if (levels) {
+    const bool bloom_late = !(g_cut & 32768) && home_sky::live();
+    auto bloom = [&] {
         g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.bl_fb[0]);
         g.Viewport(0, 0, p.bw[0], p.bh[0]);
         g.UseProgram(p.p_bright);
@@ -10430,7 +10786,8 @@ void post_pass() {
             draw();
         }
         st_enable(GL_BLEND, false);
-    }
+    };
+    if (levels && !bloom_late) bloom();
     // the pinholes filled (the finish reads this picture from here on)
     if (!(g_cut & 32768)) {
         g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.fix_fb);
@@ -10458,13 +10815,18 @@ void post_pass() {
         if (haze) bind(kSkyUnit, g_sky.tex);
         const Atmos* at = atmos_of(g_level.number);
         const float* fu = far_uniform();
-        const float hz[4] = {haze ? 1.0f : 0.0f, fu[0], g.GenerateMipmap ? 1.0f : 0.0f, at ? at->sea_y : 0.0f};
+        const bool sea = ocean::shown(frame);   // (the sea drawn: no picture of one under the horizon to keep sharp)
+        const float hz[4] = {haze ? 1.0f : 0.0f, fu[0], g.GenerateMipmap ? 1.0f : 0.0f, at && !sea ? at->sea_y : 0.0f};
+        const float oc[4] = {sea ? 1.0f : 0.0f, at ? at->sea_y : 5120.0f, g_far_reach,
+                             static_cast<float>(ocean::s.haze > 0 ? ocean::s.haze : 1)};
+        if (p.fx_ocean >= 0) g.ProgramUniform4fv(p.p_fix, p.fx_ocean, 1, oc);
         const float he[4] = {fu[1], fu[2], fu[3], g.GenerateMipmap ? 6.0f : 0.0f};
         g.ProgramUniform4fv(p.p_fix, p.fx_hazee, 1, he);
         g.ProgramUniform4fv(p.p_fix, p.fx_hazev, 4, g_fx.view);
         g.ProgramUniform1iv(p.p_fix, p.fx_sky, 1, &us);
         g.ProgramUniform4fv(p.p_fix, p.fx_haze, 1, hz);
         g.ProgramUniform4fv(p.p_fix, p.fx_hazec, 1, g_sky.fog);
+        home_sky::apply(p.p_fix, p.fx_atm_lut, p.fx_atm_photo, p.fx_atm);   // (the sky by the hour)
         // indoors (far_indoors)
         const float hi[4] = {g_fog_air ? g_far_in : 0.0f, g_far_real[0], g_far_real[1], g_far_real[2]};
         const float ao4[4] = {static_cast<float>(g_level.x0), static_cast<float>(g_level.y0), static_cast<float>(g_level.z0), 0.0f};
@@ -10478,6 +10840,7 @@ void post_pass() {
         draw();
         bind(kPostUnit, p.fix);
     }
+    if (levels && bloom_late) bloom();
     // the anti-aliasing: the picture with its edges smoothed, which the finish then reads (before it sharpens)
     const bool aa = g_post.aa > 0.0f && !(g_cut & 16384);
     if (aa) {
@@ -10601,6 +10964,10 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
     trace_draw(mode, count);
     if (blob_under_layer()) return;
     const unsigned long long frame = frame_id();
+    if (g_level.number == 0 && !g_level.sea_draws.empty() && st().blend) {   // the sea (home_ocean.inl)
+        if (g_pp.world == frame) ocean::draw(frame);
+        if (ocean::hides(frame, count, idx)) return;
+    }
     if (g_fog_on) {
         if (g_cur) {
             g_pp.world = frame;
@@ -10708,7 +11075,8 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
         if(host || match){
             const float data[]={match?npc.x:1.e8f,npc.y,npc.z,host?3.f:1.f,float(v.joint),v.y,v.z,v.width,
                                 npc.shape.jaw,npc.shape.round,npc.shape.wide,npc.shape.bite,
-                                npc.smile,npc.brow,npc.lid,
+                                // The host (Larson) keeps a still face: speech moves the mouth only.
+                                host?0.f:npc.smile,host?0.f:npc.brow,host?0.f:npc.lid,
                                 count==10560 && v.joint==14 ? 1.f : count==30036 && v.joint==2 ? 2.f : 0.f};
             const float blank[4]{};
             g.Uniform4fv(g_cur->m.speech,4,data);
@@ -11726,10 +12094,12 @@ BOOL WINAPI hk_swap_buffers(HDC dc) {
         log("rock: trace: the next frame");
     }
     if (gl && g_fog_on && g_pp.world == frame_id()) {
+        if (g_level.number == 0 && !g_level.sea_draws.empty()) ocean::draw(frame_id());   // (no blended draw this frame)
         specks_pass();
         eyes_pass();
         if (!(g_cut & 1024) && g_pp.done != frame_id()) post_pass();   // (no HUD this frame)
     }
+    if (gl) ocean::frame_end(frame_id());
     if (gl) hud_draw(dc);
     if (gl) precompile_draw(dc);
     if (gl && g_shot_want != g_shot_done) {
@@ -12192,7 +12562,7 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
         case RK_TIME:
             r->name = L"Time of day";
             r->desc = L"Auto lets the town's clock run (a day and a night of its own). The others hold the light at "
-                      L"that hour: the sun, the dusk, the street lamps and the lit windows follow.";
+                      L"that hour: the sun, the dusk, the street lamps, the lit windows and the coast's sky follow.";
             r->kind = 1;
             wcscpy_s(r->value, kTimeLabel[weather::time_choice()]);
             return;

@@ -6,17 +6,25 @@
 //     feature) or TRR (the features switched on in Customize). Left / Right choose, Enter starts, Down goes to
 //     "Customize TRR features". The choice is kept ([menu] trr) and preselected next time. [menu] show_at_start=0
 //     leaves it out (the kept choice is used).
-//   * Customize ([menu] key, Home, at any time; or from the start screen): the TRR switch (off = Classic) and every
-//     feature with its own switch, grouped, with a description of the selected one. Changes apply together when it
-//     closes (Esc) and are saved for the next start (each feature's default_on, [aimmode] crosshair, [menu] trr).
-//     R puts back the recommended set. The feature switches are the TRR set: in Classic they are kept, not used.
-//   * Cheats ([menu] cheat_key, F11): a panel of its own (crimson): God Mode, Fly Mode, Infinite Oxygen, Fireproof,
-//     Feather Fall, Sure Footing, Double Jump, Infinite Jump switch at once, and Give (all weapons / all items here).
-//     Never saved: all off whenever the game starts.
+//   * The TRR menu ([menu] cheat_key, F11, at any time): one large row a panel, each opening it at once: Features
+//     (Customize), Graphics, World, Weather (Lara's Home), AI Companion, Cheats. Up / Down select, Enter opens; G, W,
+//     H, A and the Customize key open theirs from it directly. Esc in a panel opened from it comes back to it (each
+//     panel applies and saves as it does on its own); Esc in it closes it, and F11 in it or in a panel opened from it
+//     closes it all. A row whose panel cannot open (Graphics, World, Weather without the Graphics mod; no features; no
+//     cheats) is greyed with the reason and skipped. The row last opened stays chosen while the game runs.
+//   * Customize ([menu] key, Home, at any time; or from the start screen or the TRR menu): the TRR switch (off =
+//     Classic) and every feature with its own switch, grouped, with a description of the selected one. Changes apply
+//     together when it closes (Esc) and are saved for the next start (each feature's default_on, [aimmode] crosshair,
+//     [menu] trr). R puts back the recommended set. The feature switches are the TRR set: in Classic they are kept,
+//     not used.
+//   * Cheats (the TRR menu): a panel of its own (crimson): God Mode, Fly Mode, Infinite Oxygen, Fireproof, Feather
+//     Fall, Sure Footing, Double Jump, Infinite Jump switch at once, and Give (all weapons / all items here). Never
+//     saved: all off whenever the game starts.
 //   * The Graphics panels (Graphics, World, Lara's Home) and the AI panel: rows of switches, choices, values with a
-//     bar, text fields and buttons; Esc goes back to the panel before.
-// While a menu is open the game reads no input (gate.cpp), and in a level Customize and Cheats hold the game (the wheel's
-// control phase hook, wheel.cpp), as its own menus do.
+//     bar, text fields and buttons; Esc goes back to the panel before (the TRR menu, Customize or the start screen
+//     when it was the first). Closing them saves them ([rock], [weather], [ai]).
+// While a menu is open the game reads no input (gate.cpp), and in a level the TRR menu, Customize, Cheats and the
+// panels hold the game (the wheel's control phase hook, wheel.cpp), as its own menus do.
 //
 // The mouse works in every menu too: while one is open (the game in front) a low-level mouse hook, on a thread of its
 // own, takes the mouse from the game. The game keeps Windows' cursor where it is, so the menu has a pointer of its own
@@ -149,6 +157,29 @@ int g_nc = 0;
 bool g_give = false;   // Give rows (giveall.cpp is there)
 int cheat_rows() { return g_nc + (story::state().installed ? 1 : 0) + (g_give ? 2 : 0); }
 
+// The TRR menu (F11): its rows, in this order. key: the key that opens it from there (null: the Customize key).
+enum HubEntry { HUB_FEATURES, HUB_GRAPHICS, HUB_WORLD, HUB_WEATHER, HUB_AI, HUB_CHEATS, HUB_N };
+struct HubDef {
+    const wchar_t* name;
+    const wchar_t* desc;
+    const wchar_t* off;   // why it cannot open (greyed)
+    const wchar_t* key;
+    int accent;           // 0 gold (Customize), 1 moss (the Graphics panels), 2 crimson (Cheats)
+    bool gap;
+};
+const wchar_t kNoRock[] = L"Not available: Graphics is off in trr.ini ([rock] enabled=0) or the game build differs";
+const HubDef kHub[HUB_N] = {
+    {L"Features", L"TRR on or off, and each feature: map, weapon wheel, camera, aiming", L"No TRR features available",
+     nullptr, 0, false},
+    {L"Graphics", L"Quality, frame rate, anti-aliasing and the look of the picture", kNoRock, L"G", 1, true},
+    {L"World", L"Rough rock, grass, deep snow, the air of each level and the water", kNoRock, L"W", 1, false},
+    {L"Weather", L"Lara\u2019s Home: the weather, the time of day, the rain and the snow lying", kNoRock, L"H", 1,
+     false},
+    {L"AI Companion", L"Who gives the townsfolk their words: service, model, start and stop", nullptr, L"A", 1, false},
+    {L"Cheats", L"God Mode, Fly Mode, all weapons and items  \u00B7  never saved", L"No cheats available", nullptr, 2,
+     true},
+};
+
 // ---------------------------------------------------------------- state (the menu thread; g_screen read anywhere)
 
 volatile int g_screen = ui::S_NONE;
@@ -157,15 +188,18 @@ bool g_trr = true;                   // TRR (true) or Classic
 bool g_draft_master = true, g_draft_master0 = true;
 int g_start_sel = 1, g_start_card = 1;
 int g_sel = -1;                      // Customize: -1 the TRR switch, else a feature
-bool g_from_start = false;
+// Where Customize or a Graphics panel was opened (Esc goes back there): a key, Customize (the panels), the start
+// screen, the TRR menu.
+enum From { FROM_KEY, FROM_CUSTOMIZE, FROM_START, FROM_HUB };
+int g_cust_from = FROM_KEY;          // Customize's
+int g_hub_sel = 0;                   // the TRR menu: the row chosen (kept while the game runs)
 int g_cheat_sel = 0;
 int g_rock_panel = kPanelGraphics;  // the Graphics panel, or World / Lara's Home (opened from it)
 int g_rock_sel = 0;
 int g_rock_sel_graphics = 0;         // the row Graphics had while another panel is open
 int g_rock_anchor = 0;               // the row the panel's list scrolls to show (the keys' selection; the mouse wheel)
 int g_rock_stack[4] = {}, g_rock_stack_sel[4] = {}, g_rock_stack_n = 0;   // the panels Esc goes back to, their rows
-enum RockFrom { FROM_KEY, FROM_CUSTOMIZE, FROM_START };
-int g_rock_from = FROM_KEY;          // where the Graphics panel was opened (Esc goes back there)
+int g_rock_from = FROM_KEY;          // where the first Graphics panel was opened (Esc there goes back to it)
 UINT g_vk_rock = 0;                  // [rock] key: opens the Graphics panel directly (none by default)
 bool g_dirty = true;
 
@@ -569,6 +603,8 @@ void edit_poll() {
 
 // ---------------------------------------------------------------- the screens
 
+const char* const kScreenName[] = {"", "start screen", "Customize", "Cheats", "Graphics", "TRR menu"};
+
 void open_screen(ui::Screen s, const char* why) {
     edit_end(false);
     const bool was = g_screen != ui::S_NONE;
@@ -576,8 +612,7 @@ void open_screen(ui::Screen s, const char* why) {
     g_alive_ms = GetTickCount64();
     g_dirty = true;
     input_gate_set(GATE_MENU, true);
-    static const char* const names[] = {"", "start screen", "Customize", "Cheats", "Graphics"};
-    log("menu: %s %s (%s)", names[s], was ? "shown" : "opened", why);
+    log("menu: %s %s (%s)", kScreenName[s], was ? "shown" : "opened", why);
 }
 
 void close_menu(const char* why) {
@@ -586,8 +621,7 @@ void close_menu(const char* why) {
     g_screen = ui::S_NONE;
     g_dirty = true;
     input_gate_set(GATE_MENU, false);
-    static const char* const names[] = {"", "start screen", "Customize", "Cheats", "Graphics"};
-    if (s != ui::S_NONE) log("menu: %s closed (%s)", names[s], why);
+    if (s != ui::S_NONE) log("menu: %s closed (%s)", kScreenName[s], why);
 }
 
 void open_start(const char* why) {
@@ -595,14 +629,15 @@ void open_start(const char* why) {
     open_screen(ui::S_START, why);
 }
 
-void open_customize(bool from_start, const char* why) {
+// from: FROM_KEY (Esc closes), FROM_START or FROM_HUB (Esc goes back there).
+void open_customize(int from, const char* why) {
     g_draft_master = g_draft_master0 = g_trr;
     for (int i = 0; i < g_nf; ++i) {
         Feat& f = g_f[i];
         f.draft = f.draft0 = g_trr ? effective(f) : f.custom;   // with TRR on, as it is now (the wheel's buttons too)
     }
     g_sel = -1;
-    g_from_start = from_start;
+    g_cust_from = from;
     open_screen(ui::S_CUSTOMIZE, why);
 }
 
@@ -617,10 +652,40 @@ Feat* rock_feat() {
     return nullptr;
 }
 
+// The TRR menu's row i can open its panel (the same rules as the keys that open them elsewhere: the Graphics panels
+// need the Graphics mod, the AI panel nothing).
+bool hub_enabled(int i) {
+    switch (i) {
+        case HUB_FEATURES: return g_nf > 0;
+        case HUB_GRAPHICS: case HUB_WORLD: case HUB_WEATHER: return rock_feat() != nullptr;
+        case HUB_AI: return true;
+        case HUB_CHEATS: return cheat_rows() > 0;
+        default: return false;
+    }
+}
+
+bool hub_any() {
+    for (int i = 0; i < HUB_N; ++i)
+        if (hub_enabled(i)) return true;
+    return false;
+}
+
+// The TRR menu, on the row it had (the first that can open, if that one cannot).
+void open_hub(const char* why) {
+    if (!hub_enabled(g_hub_sel))
+        for (int i = 0; i < HUB_N; ++i)
+            if (hub_enabled(i)) {
+                g_hub_sel = i;
+                break;
+            }
+    open_screen(ui::S_HUB, why);
+}
+
 // The Graphics panel: live changes while the game waits behind it. From Customize (its row, or G anywhere there) the
 // row's switch as drafted there is applied first, and Esc goes back with the draft following the panel; from the start
 // screen (G) Esc goes back to it. Its World row (or W) opens the World panel (Esc there: back to Graphics). From
-// Customize H and A open Lara's Home and the AI panel at once (Esc there: back to Customize).
+// Customize H and A open Lara's Home and the AI panel at once (Esc there: back to Customize). From the TRR menu any of
+// them opens at once (Esc there: back to the TRR menu).
 const char* panel_name(int p) {
     return p == kPanelWorld ? "World" : p == kPanelHome ? "Lara's Home" : p == kPanelAi ? "AI" : "Graphics";
 }
@@ -686,20 +751,30 @@ void close_rock() {
     edit_end(false);
     if (g_rock_panel == kPanelGraphics) g_rock_sel_graphics = g_rock_sel;
     g_rock_stack_n = 0;
-    rock_panel_closed();
-    g_rock_panel = kPanelGraphics;
     Feat* f = rock_feat();
+    // Without the Graphics mod (its init stopped before reading [rock] and [weather]) only the AI panel could open:
+    // only it is saved, so trr.ini keeps the graphics and weather values it has.
+    if (f) rock_panel_closed();
+    else ai_panel_closed();
+    g_rock_panel = kPanelGraphics;
     if (g_rock_from == FROM_CUSTOMIZE) {
         if (f) f->draft = f->mod->on;
         open_screen(ui::S_CUSTOMIZE, "back from Graphics");
         return;
     }
-    if (f && f->custom != f->mod->on) {   // opened by a key: the switch counts as the TRR set's
+    if (f && f->custom != f->mod->on) {   // opened by a key (or the TRR menu): the switch counts as the TRR set's
         f->custom = f->draft = f->mod->on;
         save_features();
     }
     if (g_rock_from == FROM_START) open_start("back from Graphics");
+    else if (g_rock_from == FROM_HUB) open_hub("back from the panels");
     else close_menu("done");
+}
+
+// F11 in a panel the TRR menu opened: closed as Esc would close it, and the TRR menu with it.
+void close_rock_all() {
+    g_rock_from = FROM_KEY;
+    close_rock();
 }
 
 void customize_done() {
@@ -714,8 +789,59 @@ void customize_done() {
     save_features();
     log("menu: Customize done: %s, %d of %d features in the TRR set, %d change(s), saved to trr.ini",
         g_trr ? "TRR" : "Classic", features_on(), g_nf, changed);
-    if (g_from_start) open_start("back from Customize");
+    if (g_cust_from == FROM_START) open_start("back from Customize");
+    else if (g_cust_from == FROM_HUB) open_hub("back from Customize");
     else close_menu("done");
+}
+
+// The TRR menu: the next row that can open, up (-1) or down (+1), round the ends.
+void hub_step(int dir) {
+    int i = g_hub_sel;
+    for (int k = 0; k < HUB_N; ++k) {
+        i = (i + dir + HUB_N) % HUB_N;
+        if (hub_enabled(i)) {
+            g_hub_sel = i;
+            return;
+        }
+    }
+}
+
+// Row i's panel, opened from the TRR menu (Esc there comes back). A row that cannot open does nothing.
+void hub_open(int i, const char* why) {
+    if (i < 0 || i >= HUB_N || !hub_enabled(i)) return;
+    g_hub_sel = i;
+    switch (i) {
+        case HUB_FEATURES: open_customize(FROM_HUB, why); break;
+        case HUB_GRAPHICS: open_rock(FROM_HUB, why); break;
+        case HUB_WORLD: open_rock(FROM_HUB, why, kPanelWorld); break;
+        case HUB_WEATHER: open_rock(FROM_HUB, why, kPanelHome); break;
+        case HUB_AI: open_rock(FROM_HUB, why, kPanelAi); break;
+        case HUB_CHEATS: open_cheats(why); break;
+        default: break;
+    }
+}
+
+// What the TRR menu's row i shows on its right.
+void hub_status(int i, wchar_t* out, int n) {
+    out[0] = 0;
+    if (!hub_enabled(i)) return;
+    if (i == HUB_FEATURES) {
+        if (g_trr) swprintf_s(out, n, L"%d of %d on", features_on(), g_nf);
+        else wcscpy_s(out, n, L"Classic");
+    } else if (i == HUB_GRAPHICS) {
+        const Feat* f = rock_feat();
+        wcscpy_s(out, n, f && f->mod->on ? L"On" : L"Off");
+    } else if (i == HUB_AI) {
+        wchar_t label[20] = L"";
+        const int st = ai_companion(label, 20);
+        if (st >= 2) swprintf_s(out, n, L"%ls, connected", label[0] ? label : L"AI");
+        else wcscpy_s(out, n, st == 1 ? L"Built-in lines" : L"Not running");
+    } else if (i == HUB_CHEATS) {
+        int on = 0;
+        for (int c = 0; c < g_nc; ++c) on += g_cheat[c]->on ? 1 : 0;
+        if (on) swprintf_s(out, n, L"%d on", on);
+        else wcscpy_s(out, n, L"All off");
+    }
 }
 
 void start_choose(bool trr) {
@@ -752,9 +878,20 @@ void handle(Key k) {
     g_dirty = true;
     switch (g_screen) {
         case ui::S_NONE:
-            if (k == K_OPTIONS && g_nf > 0) open_customize(false, "key");
-            else if (k == K_CHEATS && cheat_rows() > 0) open_cheats("key");
+            if (k == K_OPTIONS && g_nf > 0) open_customize(FROM_KEY, "key");
+            else if (k == K_CHEATS && hub_any()) open_hub("key");
             else if (k == K_ROCK && rock_feat()) open_rock(FROM_KEY, "key");
+            break;
+        case ui::S_HUB:
+            if (k == K_UP) hub_step(-1);
+            else if (k == K_DOWN) hub_step(1);
+            else if (k == K_ENTER || k == K_RIGHT) hub_open(g_hub_sel, "TRR menu");
+            else if (k == K_OPTIONS) hub_open(HUB_FEATURES, "key in the TRR menu");
+            else if (k == K_G || k == K_ROCK) hub_open(HUB_GRAPHICS, "G in the TRR menu");
+            else if (k == K_W) hub_open(HUB_WORLD, "W in the TRR menu");
+            else if (k == K_H) hub_open(HUB_WEATHER, "H in the TRR menu");
+            else if (k == K_A) hub_open(HUB_AI, "A in the TRR menu");
+            else if (k == K_ESC || k == K_CHEATS) close_menu("closed");
             break;
         case ui::S_ROCK: {
             const int n = rock_panel_rows(g_rock_panel);
@@ -767,10 +904,10 @@ void handle(Key k) {
             rock_panel_row(g_rock_panel, g_rock_sel, &r);
             if (k == K_UP) g_rock_anchor = g_rock_sel = (g_rock_sel + n - 1) % n;
             else if (k == K_DOWN) g_rock_anchor = g_rock_sel = (g_rock_sel + 1) % n;
-            else if (k == K_W) rock_open(kPanelWorld);
-            else if (k == K_H) rock_open(kPanelHome);
+            else if (k == K_W && rock_feat()) rock_open(kPanelWorld);
+            else if (k == K_H && rock_feat()) rock_open(kPanelHome);
             else if (k == K_A) rock_open(kPanelAi);
-            else if (k == K_G) rock_open(kPanelGraphics);
+            else if (k == K_G && rock_feat()) rock_open(kPanelGraphics);
             else if (r.kind == 3 && (k == K_ENTER || k == K_RIGHT)) rock_open(r.opens);
             else if (r.kind >= 4 && (k == K_LEFT || k == K_RIGHT)) {}   // (shown only, a text, a button: Enter)
             else if (r.kind == 5 && k == K_ENTER) edit_begin(g_rock_sel, r.secret);
@@ -779,6 +916,7 @@ void handle(Key k) {
             else if (k == K_ENTER) rock_panel_step(g_rock_panel, g_rock_sel, 0);
             else if (k == K_ESC) rock_back();
             else if (k == K_ROCK) close_rock();
+            else if (k == K_CHEATS && g_rock_from == FROM_HUB) close_rock_all();
             break;
         }
         case ui::S_START:
@@ -787,8 +925,8 @@ void handle(Key k) {
             else if (k == K_UP && g_start_sel == 2) g_start_sel = g_start_card;
             else if (k == K_ENTER) {
                 if (g_start_sel < 2) start_choose(g_start_sel == 1);
-                else if (g_nf > 0) open_customize(true, "start screen");
-            } else if (k == K_OPTIONS && g_nf > 0) open_customize(true, "key");
+                else if (g_nf > 0) open_customize(FROM_START, "start screen");
+            } else if (k == K_OPTIONS && g_nf > 0) open_customize(FROM_START, "key");
             else if (k == K_G && rock_feat()) open_rock(FROM_START, "G on the start screen");
             else if (k == K_ESC) close_menu(g_trr ? "kept TRR" : "kept Classic");
             break;
@@ -811,16 +949,20 @@ void handle(Key k) {
                 for (int i = 0; i < g_nf; ++i) g_f[i].draft = g_f[i].def->recommended;
             } else if (k == K_ESC || k == K_OPTIONS) {
                 customize_done();
+            } else if (k == K_CHEATS && g_cust_from == FROM_HUB) {   // F11: done, and the TRR menu closed too
+                g_cust_from = FROM_KEY;
+                customize_done();
             }
             break;
-        case ui::S_CHEATS: {
+        case ui::S_CHEATS: {   // (the TRR menu opens it: Esc goes back there, F11 closes both)
             const int n = cheat_rows();
             if (k == K_UP) g_cheat_sel = (g_cheat_sel + n - 1) % n;
             else if (k == K_DOWN) g_cheat_sel = (g_cheat_sel + 1) % n;
             else if (k == K_ENTER) cheat_activate(false);
             else if (k == K_LEFT || k == K_RIGHT) cheat_activate(true);
-            else if (k == K_ESC || k == K_CHEATS) close_menu("closed");
-            else if (k == K_OPTIONS && g_nf > 0) open_customize(false, "key");
+            else if (k == K_ESC) open_hub("back from Cheats");
+            else if (k == K_CHEATS) close_menu("closed");
+            else if (k == K_OPTIONS && g_nf > 0) hub_open(HUB_FEATURES, "key in Cheats");
             break;
         }
     }
@@ -860,6 +1002,19 @@ void build_view(ui::View& v) {
     }
     v.cheat_sel = g_cheat_sel;
     v.cheat_key = g_key_cheats;
+    v.hub_n = 0;
+    for (int i = 0; i < HUB_N && v.hub_n < ui::kMaxHub; ++i) {
+        const HubDef& d = kHub[i];
+        ui::HubRow& o = v.hub[v.hub_n++];
+        o.name = d.name;
+        o.enabled = hub_enabled(i);
+        o.desc = o.enabled || !d.off ? d.desc : d.off;
+        o.key = o.enabled ? (d.key ? d.key : (i == HUB_FEATURES ? g_key_options : nullptr)) : nullptr;
+        o.accent = d.accent;
+        o.gap = d.gap;
+        if (g_screen == ui::S_HUB) hub_status(i, o.status, 48);
+    }
+    v.hub_sel = g_hub_sel;
     v.rock_n = 0;
     v.rock_panel = g_rock_panel;
     if (g_screen == ui::S_ROCK) {
@@ -1221,6 +1376,8 @@ void mouse_hover() {
         to = -1;
     } else if (g_screen == ui::S_CHEATS && h.what == ui::HIT_CHEAT) {
         sel = &g_cheat_sel;
+    } else if (g_screen == ui::S_HUB && h.what == ui::HIT_HUB) {
+        if (hub_enabled(h.index)) sel = &g_hub_sel;   // (a greyed row is not chosen)
     } else if (g_screen == ui::S_START && h.what == ui::HIT_CARD) {
         if (g_start_sel != h.index) g_dirty = true;
         g_start_sel = g_start_card = h.index;
@@ -1294,6 +1451,9 @@ void mouse_click() {
         case ui::S_CHEATS:
             if (h.what == ui::HIT_CHEAT) handle(K_ENTER);
             return;
+        case ui::S_HUB:
+            if (h.what == ui::HIT_HUB) hub_open(h.index, "click in the TRR menu");
+            return;
         case ui::S_START:
             if (h.what == ui::HIT_CARD || h.what == ui::HIT_CUSTOMIZE_LINK) handle(K_ENTER);
             else if (h.what == ui::HIT_GRAPHICS_LINK) handle(K_G);
@@ -1308,7 +1468,7 @@ void mouse_wheel(int notches) {
         const int a = g_rock_anchor - 2 * notches;
         g_rock_anchor = a < 0 ? 0 : (a >= n ? (n > 0 ? n - 1 : 0) : a);
         g_dirty = true;
-    } else if (g_screen == ui::S_CUSTOMIZE || g_screen == ui::S_CHEATS) {
+    } else if (g_screen == ui::S_CUSTOMIZE || g_screen == ui::S_CHEATS || g_screen == ui::S_HUB) {
         for (int i = 0; i < (notches > 0 ? notches : -notches); ++i) handle(notches > 0 ? K_UP : K_DOWN);
     }
 }
@@ -1403,7 +1563,7 @@ void tick() {
     const bool typing = g_editing || now < g_edit_quiet;   // (the keys were pressed for the text)
     if (focused && !town_editing() && !typing) {
         if (k_opt && g_screen != ui::S_ROCK) handle(K_OPTIONS);
-        else if (k_cheat && g_screen != ui::S_ROCK) handle(K_CHEATS);
+        else if (k_cheat && (g_screen != ui::S_ROCK || g_rock_from == FROM_HUB)) handle(K_CHEATS);
         else if (k_rock) handle(K_ROCK);
         else if (g_screen != ui::S_NONE) {
             if (up) handle(K_UP);
@@ -1516,12 +1676,13 @@ void menu_start(Mod* const* mods, int count) {
         const bool home = g_vk_cheats == VK_HOME;
         g_vk_options = home ? VK_END : VK_HOME;
         wcscpy_s(g_key_options, home ? L"End" : L"Home");
-        log("menu: key and cheat_key are the same key; the cheats keep it, Customize moves to %ls", g_key_options);
+        log("menu: key and cheat_key are the same key; the TRR menu keeps it, Customize moves to %ls", g_key_options);
     }
     g_show_at_start = cfg_int(L"menu", L"show_at_start", 1) != 0;
     g_vk_rock = cfg_vk(L"rock", L"key", L"");   // none unless set (the game uses the F keys itself)
     pause_hooks_install();   // Customize and Cheats hold the game in a level, even with the wheel and the map off
-    log("menu: %s (%d of %d features in the TRR set); Customize on '%ls', Cheats on '%ls' (%d, all off)%s",
+    log("menu: %s (%d of %d features in the TRR set); Customize on '%ls', the TRR menu on '%ls' (%d cheat rows, all "
+        "off)%s",
         g_trr ? "TRR" : "Classic", features_on(), g_nf, g_key_options, g_key_cheats, cheat_rows(),
         g_show_at_start ? "; start screen on the title" : "");
     HANDLE t = CreateThread(nullptr, 0, overlay_thread, nullptr, 0, nullptr);
@@ -1532,10 +1693,12 @@ void menu_start(Mod* const* mods, int count) {
 
 bool menu_is_open() { return g_screen != ui::S_NONE; }
 
-// Customize or Cheats is open (and the menu thread still answers): the game stands still meanwhile. Any thread.
+// The TRR menu, Customize, Cheats or a panel is open (and the menu thread still answers): the game stands still
+// meanwhile. Any thread.
 bool menu_holds_game() {
     const int s = g_screen;
-    return (s == ui::S_CUSTOMIZE || s == ui::S_CHEATS || s == ui::S_ROCK) && GetTickCount64() - g_alive_ms < 1500;
+    return (s == ui::S_CUSTOMIZE || s == ui::S_CHEATS || s == ui::S_ROCK || s == ui::S_HUB) &&
+           GetTickCount64() - g_alive_ms < 1500;
 }
 
 HWND game_window() { return find_game_window(); }
@@ -1574,6 +1737,7 @@ void menu_test_mouse(float x, float y, int press, int release, int wheel) {
     g_py = y;
     mouse_events(moved, press, release, 0, wheel);
 }
+void menu_test_right_click() { mouse_events(false, 0, 0, 1, 0); }
 void menu_test_char(wchar_t ch) {
     edit_char(nullptr, ch);
     edit_poll();

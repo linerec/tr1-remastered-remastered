@@ -1,0 +1,154 @@
+"""The photographed sky's clear background, for the DLL's sky at other hours (src/sky_photo.h, generated here).
+
+The coast's sky dome shows one photograph: a clear morning over the sea, the sun 8.9 degrees up in the east-north-east
+(coast.SUN_AZ, golden.json), with the far land and ranges painted in to the west (farrange.wrap). At any other hour
+or in other weather the DLL draws a physically based sky instead (src/sky_atmo.h) and keeps what the photograph has
+that a sky model has not: its clouds and the painted land. To tell those apart from the clear sky behind them, it
+needs that clear sky: this script finds it.
+
+    python skyphoto.py [--preview DIR]
+
+The dome picture is sampled as an equirectangular image (elevation EL_BOT .. EL_TOP), and a smooth background is fitted
+to it by normalized convolution (a wide blur that leaves out what deviates from the blur: clouds, the sun, the land),
+a few rounds over. The DLL compares each pixel of the drawn dome with this background (sky_atmo.h cloud_alpha: the
+same test as here) and calls what differs a cloud. The table is small (the background is smooth): TW x TH texels,
+rgb the background (sRGB), a the clouds' coverage blurred (for what the sea mirrors and the haze).
+"""
+import math
+import os
+import sys
+
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import coast  # noqa: E402
+import farrange  # noqa: E402
+import skybake  # noqa: E402
+
+W, H = 1920, 512                 # the working picture (a whole number of texels a table texel)
+EL_TOP, EL_BOT = 62.0, -8.0      # its elevations (degrees)
+TW, TH = 96, 64                  # the table
+OUT_H = os.path.join(os.path.dirname(HERE), 'src', 'sky_photo.h')
+
+
+def dome_picture():
+    """the dome as drawn: the panorama with the land and the ranges painted in (W x H, sRGB 0..1), and the dirs"""
+    img = np.asarray(Image.open(coast.SKY).convert('RGB'), np.float32) / 255.0
+    sample = skybake.equirect_sampler(img, coast.SKY_AZ0, coast.SKY_TOP, coast.SKY_BOT)
+    farrange.FOG_SRGB = tuple(float(c) ** (1 / 2.2) for c in coast.FOG_RGB)
+    sample = farrange.wrap(sample, coast.SUN_AZ)
+    az = coast.SKY_AZ0 - 180.0 + (np.arange(W) + 0.5) / W * 360.0
+    el = EL_TOP - (np.arange(H) + 0.5) / H * (EL_TOP - EL_BOT)
+    A, E = np.meshgrid(np.radians(az), np.radians(el))
+    d = np.stack([np.cos(E) * np.sin(A), -np.sin(E), np.cos(E) * np.cos(A)], -1).reshape(-1, 3)
+    return np.clip(sample(d).reshape(H, W, 3), 0, 1), d.reshape(H, W, 3), np.degrees(E)
+
+
+def lin(c):
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def srgb(c):
+    c = np.clip(c, 0, None)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
+
+
+def blur1(a, r, axis, wrap):
+    """box blur of radius r along axis, three times (about a gaussian)"""
+    n = a.shape[axis]
+    for _ in range(3):
+        if wrap:
+            pad = np.concatenate([np.take(a, range(n - r - 1, n), axis), a, np.take(a, range(0, r), axis)], axis)
+        else:
+            pad = np.concatenate([np.repeat(np.take(a, [0], axis), r + 1, axis), a,
+                                  np.repeat(np.take(a, [n - 1], axis), r, axis)], axis)
+        c = np.cumsum(pad, axis)
+        a = (np.take(c, range(2 * r + 1, 2 * r + 1 + n), axis) - np.take(c, range(0, n), axis)) / (2 * r + 1)
+    return a
+
+
+def gblur(a, rx, ry):
+    return blur1(blur1(a, rx, 1, True), ry, 0, False)
+
+
+LUM = np.array([0.2126, 0.7152, 0.0722])
+
+
+def cloud_alpha(P, B):
+    """what differs from the clear background (both linear): the same test as the DLL's (home_sky.inl rk_cloud_a)"""
+    lp, lb = P @ LUM, B @ LUM
+    rel = np.abs(lp - lb) / (lb + 0.01)
+    chrom = np.abs(P / (lp[..., None] + 1e-3) - B / (lb[..., None] + 1e-3)).sum(-1)
+    return np.clip((rel + 0.8 * chrom - 0.06) / 0.25, 0, 1)
+
+
+def fit():
+    P, d, el = dome_picture()
+    L = lin(P)
+    sun = np.degrees(np.arccos(np.clip(d @ np.array(coast.SUN_DIR), -1, 1)))
+    w = np.ones((H, W), np.float32)
+    for _ in range(8):
+        B = gblur(L * w[..., None], 60, 6) / np.maximum(gblur(w[..., None], 60, 6), 1e-4)
+        a = cloud_alpha(L, B)
+        w = (1 - a) ** 3 + 1e-3
+        w[el < 0.3] = 1e-3           # below the horizon: the sea, the plain
+        w[sun < 3.5] = 1e-3          # the sun's disc
+    return P, L, B, a, el
+
+
+def table(B, a):
+    """TW x TH: rgb the background (sRGB 0..255), a the coverage blurred"""
+    sx, sy = W // TW, H // TH
+    Bt = B.reshape(TH, sy, TW, sx, 3).mean((1, 3))
+    at = gblur(a[..., None], 12, 3)[..., 0].reshape(TH, sy, TW, sx).mean((1, 3))
+    at[np.arange(TH) * (EL_TOP - EL_BOT) / TH > EL_TOP - 0.5] = 0   # (no clouds below the horizon)
+    rgb = np.round(np.clip(srgb(Bt), 0, 1) * 255).astype(np.uint8)
+    return np.concatenate([rgb, np.round(np.clip(at, 0, 1) * 255).astype(np.uint8)[..., None]], -1)
+
+
+def write_header(t, cloud):
+    lines = ['// Generated by laras_home/skyphoto.py from the coast\'s sky photograph: do not edit.',
+             '// The photograph\'s clear sky (rgb, sRGB) and its clouds\' coverage blurred (a), as an equirectangular',
+             '// table: column 0 at azimuth kPhotoAz0 (degrees from north toward east), rows from kPhotoElTop down to',
+             '// kPhotoElBot (degrees), texel centres. home_sky.inl reads it.',
+             '#pragma once',
+             '#include <cstdint>',
+             'namespace trmod { namespace sky {',
+             f'constexpr int kPhotoW = {TW}, kPhotoH = {TH};',
+             f'constexpr float kPhotoAz0 = {coast.SKY_AZ0 - 180.0:.4f}f, kPhotoElTop = {EL_TOP:.4f}f, '
+             f'kPhotoElBot = {EL_BOT:.4f}f;',
+             f'constexpr float kPhotoSun[3] = {{{coast.SUN_DIR[0]:.6f}f, {coast.SUN_DIR[1]:.6f}f, {coast.SUN_DIR[2]:.6f}f}};',
+             f'constexpr float kLand[4] = {{{farrange.AZ_LAND[0]:.1f}f, {farrange.AZ_LAND[1]:.1f}f, '
+             f'{farrange.AZ_LAND[2]:.1f}f, 6.0f}};   // the painted land: azimuths, fade, up to (degrees)',
+             f'constexpr float kCloudMean[3] = {{{cloud[0]:.5f}f, {cloud[1]:.5f}f, {cloud[2]:.5f}f}};   '
+             '// the clouds\' mean colour (linear)',
+             'constexpr uint8_t kPhoto[kPhotoW * kPhotoH * 4] = {']
+    flat = t.reshape(-1)
+    for i in range(0, len(flat), 32):
+        lines.append('    ' + ','.join(str(int(v)) for v in flat[i:i + 32]) + ',')
+    lines += ['};', '} }', '']
+    with open(OUT_H, 'wb') as f:
+        f.write('\n'.join(lines).encode('ascii'))
+    print('wrote', OUT_H, t.shape)
+
+
+def main():
+    P, L, B, a, el = fit()
+    t = table(B, a)
+    clouds = (a > 0.6) & (el > 3.0)
+    write_header(t, L[clouds].mean(0))
+    if '--preview' in sys.argv:
+        out = sys.argv[sys.argv.index('--preview') + 1]
+        os.makedirs(out, exist_ok=True)
+        with open(os.path.join(out, 'dome_eq.rgb'), 'wb') as f:      # (test/sky_preview.cpp reads it)
+            f.write((P * 255 + 0.5).astype(np.uint8).tobytes())
+        rows = [P, srgb(B), np.repeat(a[..., None], 3, -1)]
+        Image.fromarray((np.concatenate(rows, 0) * 255 + 0.5).astype(np.uint8)).resize((W // 2, H * 3 // 2)).save(
+            os.path.join(out, 'skyphoto.png'))
+        Image.fromarray(t[..., :3]).resize((TW * 8, TH * 8), Image.NEAREST).save(os.path.join(out, 'skyphoto_table.png'))
+
+
+if __name__ == '__main__':
+    main()

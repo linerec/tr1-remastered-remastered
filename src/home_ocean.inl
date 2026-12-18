@@ -1,0 +1,551 @@
+// The sea at Lara's Home (included by rock.cpp after the sky haze): a real sea out to the horizon, in place of the
+// level's flat scrolling layers. How the big games do it, cheaply:
+// - the waves: Tessendorf's FFT ocean (Sea of Thieves, Assassin's Creed IV, Crest, Atlas): ocean_spec.h's spectrum, three
+//   grids of 256 x 256 waves (11, 67 and 420 m), run forward each frame by compute shaders (about a tenth of a
+//   millisecond), calm and storm blended by the weather;
+// - the surface: a geometry clipmap (Losasso and Hoppe; Crest's rings): a fine square round the eye, then rings, each
+//   twice as coarse, twelve of them, out past the horizon; each ring follows the eye in steps of two of its cells, its
+//   edge corners sliding onto the coarser ring's (no cracks); bent down by the earth's curve, so the sea itself makes
+//   the horizon, where it really is (about 5 km from the beach);
+// - the colour: home_ocean_glsl.h; the far haze in the picture's finish (rock.cpp kPostFix, uOcean).
+// The level's old sea (its additive layers at the sea's level, found in the .TRG: Level::sea_draws) is left out while
+// this one is drawn; where it lay (Level::sea_cells) and past the level to the east is where this one is (the sea map).
+// Drawn once a frame at the first blended draw after the world (the layers of light added on top come after it), with
+// depth, so the land in front hides it. [weather] ocean=0 turns it off (the old sea comes back).
+namespace ocean {
+using ocean_spec::kCascades;
+constexpr int kDispUnit = 27, kDerUnit = 28, kMaskUnit = 29, kColUnit = 30, kDepUnit = 31;
+constexpr float kUnits = 435.f;                    // game units a metre (Lara is 1.75 m, 760 units)
+constexpr double kEarthR = 6.371e6 * 435.0;        // the earth's radius (units)
+constexpr int kRings = 12;
+constexpr float kFarSeaX = 150.f * 1024.f;         // past the level's rooms, the sea goes on east of this (world x)
+// The old water's dark body: a flat floor 0.6 click under the sea's level (laras_home shore.py and riverside.py: DEEP,
+// -10.6 clicks), under the old sea's moving layers. Not a sea bed: off the coast the bed is below it (east of the
+// promenade's edge, kCoastX); in the river (west of it) it is the river's only floor, and the river stays calm on it.
+constexpr float kOldBody = 154.f;                  // units under the sea's level
+constexpr float kCoastX = 171.f * 1024.f;           // the promenade's edge (world x)
+constexpr float kFar = 1.25e7f;                    // the camera's far plane while the sea is drawn
+constexpr GLenum kArr = 0x8C1A;                    // GL_TEXTURE_2D_ARRAY
+const ocean_spec::Sea kCalm = {6.f, 60000.f, 6.f, 0.45f, 10.f}, kStorm = {10.5f, 70000.f, 4.f, 0.7f, 11.f};
+
+struct Made {   // the spectra (a worker makes them once)
+    std::vector<float> h[2];
+    ocean_spec::Slopes sl[2];
+    std::atomic<bool> done{false};
+};
+struct State {
+    bool tried = false, ok = false;
+    int N = 256, n = 128;
+    float c0 = 64.f;   // the finest ring's cell (units)
+    ocean_spec::Setup setup;
+    Made* made = nullptr;
+    bool uploaded = false;
+    GLuint p_spec = 0, p_fft = 0, p_out = 0, p_draw = 0, p_sink = 0;
+    GLuint h0[2] = {}, pk[2] = {}, disp = 0, der = 0, mask = 0;
+    GLuint vao = 0, vbo = 0, ibo = 0;
+    GLsizei ring_count = 0, full_count = 0;
+    size_t ring_at[9] = {};
+    GLint s_t = -1, s_l = -1, f_dir = -1, o_f = -1;
+    GLint d_v = -1, d_p = -1, d_lev = -1, d_cam = -1, d_geo = -1, d_cas = -1, d_masko = -1, d_disp = -1, d_mask = -1,
+          d_der = -1, d_var = -1, d_shade = -1, d_haze = -1, d_fog = -1, d_scene = -1, d_ip = -1, d_scol = -1,
+          d_sdep = -1, d_res = -1, d_lut = -1, d_photo = -1, d_atm = -1, d_dbg = -1;
+    GLint k_dep = -1, k_mask = -1, k_ip = -1, k_v = -1, k_scene = -1, k_masko = -1, k_sink = -1;
+    int mask_level = -1000;
+    size_t mask_cells = 0;
+    float mask_o[4] = {};
+    unsigned long long drawn = kNever, shown = kNever;
+    double t_last = -1.0;
+    bool fresh = true;
+    int want = 1, haze = 10, foam = 100, shore = 100, debug = 0;
+    ULONGLONG asked = 0;
+};
+State s;
+
+void settings() {
+    const ULONGLONG t = GetTickCount64();
+    if (s.asked && t - s.asked < 2000) return;
+    s.asked = t;
+    s.want = cfg_int(L"weather", L"ocean", 1);
+    s.haze = cfg_int(L"weather", L"ocean_haze", 10);       // how much thinner the air is over the open sea
+    s.foam = cfg_int(L"weather", L"ocean_foam", 100);      // the whitecaps (percent)
+    s.shore = cfg_int(L"weather", L"ocean_shore", 100);    // the surf along the shore (percent)
+    s.debug = cfg_testing() ? cfg_int(L"weather", L"ocean_debug", 0) : 0;   // (a test view: home_ocean_glsl.h uODbg)
+}
+
+// The sea this frame: Lara's Home (its old sea found), the sky by the hour drawn (the sea mirrors it), the camera known.
+bool active(unsigned long long frame) {
+    settings();
+    return s.want != 0 && g_level.ok && g_level.number == 0 && !g_level.sea_draws.empty() && home_sky::live() &&
+           home_sky::st.lut && home_sky::st.photo && g_cam_frame == frame && g.DispatchCompute && g.BindImageTexture &&
+           g.MemoryBarrier && g.TexImage3D && g.GenerateMipmap && g.VertexAttribPointer && g.GenBuffers;
+}
+
+GLuint link(const StageSrc* st, int n, const char* what) {
+    uint8_t key[32];
+    prog_cache_key(st, static_cast<size_t>(n), nullptr, key);
+    if (GLuint q = prog_cache_load(key)) return q;
+    GLuint sh[2] = {};
+    for (int i = 0; i < n; ++i) {
+        sh[i] = compile(st[i].type, *st[i].src, what, 0);
+        if (!sh[i]) {
+            for (int j = 0; j < i; ++j) g.DeleteShader(sh[j]);
+            return 0;
+        }
+    }
+    GLuint q = g.CreateProgram();
+    for (int i = 0; i < n; ++i) g.AttachShader(q, sh[i]);
+    if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(q, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
+    g.LinkProgram(q);
+    GLint ok = 0;
+    g.GetProgramiv(q, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        char msg[2048] = {};
+        g.GetProgramInfoLog(q, sizeof msg - 1, nullptr, msg);
+        log("rock: the sea: %s does not link: %s", what, msg);
+    }
+    for (int i = 0; i < n; ++i) { g.DetachShader(q, sh[i]); g.DeleteShader(sh[i]); }
+    if (!ok) { g.DeleteProgram(q); return 0; }
+    prog_cache_save(key, q);
+    return q;
+}
+
+// a 2D array texture of 3 layers at unit kDispUnit (left bound there)
+void array_tex(GLuint& tex, GLenum ifmt, int levels, GLenum type, const void* data, bool mips) {
+    with_texture(kDispUnit, kArr, tex, [&] {
+        for (int l = 0, w = s.N; l < levels; ++l, w = w > 1 ? w / 2 : 1)
+            g.TexImage3D(kArr, l, static_cast<GLint>(ifmt), w, w, kCascades, 0, GL_RGBA, type, l == 0 ? data : nullptr);
+    });
+    GLint active = 0;
+    g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    g.ActiveTexture(GL_TEXTURE0 + kDispUnit);
+    g.BindTexture(kArr, tex);
+    g.TexParameteri(kArr, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(mips ? 0x2703 /*LINEAR_MIPMAP_LINEAR*/ : GL_NEAREST));
+    g.TexParameteri(kArr, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(mips ? GL_LINEAR : GL_NEAREST));
+    g.TexParameteri(kArr, GL_TEXTURE_WRAP_S, static_cast<GLint>(GL_REPEAT));
+    g.TexParameteri(kArr, GL_TEXTURE_WRAP_T, static_cast<GLint>(GL_REPEAT));
+    g.TexParameteri(kArr, 0x813D /*GL_TEXTURE_MAX_LEVEL*/, levels - 1);
+    if (mips) g.TexParameteri(kArr, 0x84FE /*GL_TEXTURE_MAX_ANISOTROPY*/, 16);
+    g.ActiveTexture(static_cast<GLenum>(active));
+}
+
+bool build() {
+    if (s.tried) return s.ok;
+    s.tried = true;
+    const int tier = tier_now();
+    s.N = tier >= 2 ? 256 : 128;
+    s.n = tier >= 2 ? 128 : 64;
+    s.c0 = tier >= 2 ? 64.f : 128.f;
+    s.setup.n = s.N;
+    int logn = 0;
+    while ((1 << logn) < s.N) ++logn;
+    // the programs
+    const std::string spec = ocean_glsl::kSpecCs, out = ocean_glsl::kOutCs;
+    const std::string fft = "#version 430 core\n#define OCEAN_N " + std::to_string(s.N) + "\n#define OCEAN_HALF " + std::to_string(s.N / 2) + "\n#define OCEAN_LOGN " +
+                            std::to_string(logn) + "\n" + ocean_glsl::kFftCs;
+    const std::string vs = ocean_glsl::kVs;
+    const std::string fs = std::string("#version 430 core\nuniform vec4 uRes;\n") +
+                           "vec3 rk_dec(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }\n"
+                           "vec3 rk_enc(vec3 l) { return mix(l * 12.92, 1.055 * pow(l, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), l)); }\n" +
+                           sky_glsl::kGlsl + ocean_glsl::kFs;
+    const StageSrc a[1] = {{GL_COMPUTE_SHADER_, &spec}}, b[1] = {{GL_COMPUTE_SHADER_, &fft}},
+                   c[1] = {{GL_COMPUTE_SHADER_, &out}}, d[2] = {{GL_VERTEX_SHADER, &vs}, {GL_FRAGMENT_SHADER, &fs}};
+    s.p_spec = link(a, 1, "the waves' spectrum (compute)");
+    s.p_fft = link(b, 1, "the waves' FFT (compute)");
+    s.p_out = link(c, 1, "the waves' fields (compute)");
+    s.p_draw = link(d, 2, "the sea's surface");
+    const std::string kvs = ocean_glsl::kSinkVs, kfs = ocean_glsl::kSinkFs;
+    const StageSrc k[2] = {{GL_VERTEX_SHADER, &kvs}, {GL_FRAGMENT_SHADER, &kfs}};
+    s.p_sink = g.DepthFunc ? link(k, 2, "the old sea's floor sunk") : 0;   // (without it: the sea as it was)
+    if (!s.p_spec || !s.p_fft || !s.p_out || !s.p_draw) {
+        log("rock: the sea cannot be made here (its shaders); the level's own sea stays");
+        return false;
+    }
+    auto L = [](GLuint q, const char* name) { return g.GetUniformLocation(q, name); };
+    s.s_t = L(s.p_spec, "uOT"); s.s_l = L(s.p_spec, "uOL");
+    s.f_dir = L(s.p_fft, "uODir");
+    s.o_f = L(s.p_out, "uOF");
+    const GLuint q = s.p_draw;
+    s.d_v = L(q, "uOV"); s.d_p = L(q, "uOP"); s.d_lev = L(q, "uOLev"); s.d_cam = L(q, "uOCam"); s.d_geo = L(q, "uOGeo");
+    s.d_cas = L(q, "uOCas"); s.d_masko = L(q, "uOMaskO"); s.d_disp = L(q, "uODisp"); s.d_mask = L(q, "uOMask");
+    s.d_der = L(q, "uODer"); s.d_var = L(q, "uOVar"); s.d_shade = L(q, "uOShade"); s.d_haze = L(q, "uOHaze");
+    s.d_fog = L(q, "uOFog"); s.d_scene = L(q, "uOScene"); s.d_ip = L(q, "uOIP"); s.d_scol = L(q, "uOSceneCol");
+    s.d_sdep = L(q, "uOSceneDep"); s.d_res = L(q, "uRes"); s.d_lut = L(q, "uAtmLut"); s.d_photo = L(q, "uAtmPhoto");
+    s.d_atm = L(q, "uAtm");
+    s.d_dbg = L(q, "uODbg");
+    if (const GLuint ks = s.p_sink) {
+        s.k_dep = L(ks, "uOSceneDep"); s.k_mask = L(ks, "uOMask"); s.k_ip = L(ks, "uOIP"); s.k_v = L(ks, "uOV");
+        s.k_scene = L(ks, "uOScene"); s.k_masko = L(ks, "uOMaskO"); s.k_sink = L(ks, "uOSink");
+    }
+    // the textures: the waves' working fields and what the surface reads (mipmapped)
+    int levels = 0;
+    for (int w = s.N; w >= 1; w /= 2) ++levels;
+    array_tex(s.pk[0], GL_RGBA32F, 1, GL_FLOAT, nullptr, false);
+    array_tex(s.pk[1], GL_RGBA32F, 1, GL_FLOAT, nullptr, false);
+    array_tex(s.disp, GL_RGBA16F_, levels, GL_FLOAT, nullptr, true);
+    array_tex(s.der, GL_RGBA16F_, levels, GL_FLOAT, nullptr, true);
+    // the surface's grid: (n + 1)^2 corners; its triangles: the full square, and the ring with its hole in each of the 9
+    // places the finer ring can be (it steps by its own cells, the coarser by twice theirs)
+    const int n = s.n, m = n + 1;
+    std::vector<float> corners(static_cast<size_t>(m) * m * 2);
+    for (int z = 0; z < m; ++z)
+        for (int x = 0; x < m; ++x) {
+            corners[(static_cast<size_t>(z) * m + x) * 2] = static_cast<float>(x);
+            corners[(static_cast<size_t>(z) * m + x) * 2 + 1] = static_cast<float>(z);
+        }
+    std::vector<uint16_t> idx;
+    auto cell = [&](int x, int z) {
+        const uint16_t a0 = static_cast<uint16_t>(z * m + x), b0 = static_cast<uint16_t>(a0 + 1),
+                       c0 = static_cast<uint16_t>(a0 + m), d0 = static_cast<uint16_t>(c0 + 1);
+        const uint16_t t[6] = {a0, c0, b0, b0, c0, d0};
+        idx.insert(idx.end(), t, t + 6);
+    };
+    for (int z = 0; z < n; ++z)
+        for (int x = 0; x < n; ++x) cell(x, z);
+    s.full_count = static_cast<GLsizei>(idx.size());
+    for (int v = 0; v < 9; ++v) {
+        s.ring_at[v] = idx.size() * 2;
+        const int hx = n / 4 + v % 3 - 1, hz = n / 4 + v / 3 - 1;
+        for (int z = 0; z < n; ++z)
+            for (int x = 0; x < n; ++x)
+                if (!(x >= hx && x < hx + n / 2 && z >= hz && z < hz + n / 2)) cell(x, z);
+        if (v == 0) s.ring_count = static_cast<GLsizei>(idx.size() - s.ring_at[0] / 2);
+    }
+    GLint vao_was = 0, buf_was = 0;
+    g.GetIntegerv(GL_VERTEX_ARRAY_BINDING_, &vao_was);
+    g.GetIntegerv(0x8894 /*GL_ARRAY_BUFFER_BINDING*/, &buf_was);
+    g.GenVertexArrays(1, &s.vao);
+    g.GenBuffers(1, &s.vbo);
+    g.GenBuffers(1, &s.ibo);
+    g.BindVertexArray(s.vao);
+    g.BindBuffer(0x8892 /*GL_ARRAY_BUFFER*/, s.vbo);
+    g.BufferData(0x8892, static_cast<ptrdiff_t>(corners.size() * sizeof(float)), corners.data(), 0x88E4 /*GL_STATIC_DRAW*/);
+    g.VertexAttribPointer(0, 2, GL_FLOAT, 0, 8, nullptr);
+    g.EnableVertexAttribArray(0);
+    g.BindBuffer(0x8893 /*GL_ELEMENT_ARRAY_BUFFER*/, s.ibo);
+    g.BufferData(0x8893, static_cast<ptrdiff_t>(idx.size() * sizeof(uint16_t)), idx.data(), 0x88E4);
+    g.BindVertexArray(static_cast<GLuint>(vao_was));
+    g.BindBuffer(0x8892, static_cast<GLuint>(buf_was));
+    // the spectra, on a worker (a few tens of milliseconds)
+    s.made = new Made;
+    Made* mk = s.made;
+    const ocean_spec::Setup st = s.setup;
+    std::thread([mk, st] {
+        ocean_spec::h0(st, kCalm, mk->h[0]);
+        ocean_spec::h0(st, kStorm, mk->h[1]);
+        mk->sl[0] = ocean_spec::slopes(st, kCalm);
+        mk->sl[1] = ocean_spec::slopes(st, kStorm);
+        mk->done.store(true);
+    }).detach();
+    log("rock: the sea: %d x %d waves in 3 grids, rings of %d x %d cells from %.0f units", s.N, s.N, n, n, s.c0);
+    s.ok = true;
+    return true;
+}
+
+bool spectra_ready() {
+    if (s.uploaded) return true;
+    if (!s.made || !s.made->done.load()) return false;
+    array_tex(s.h0[0], GL_RGBA32F, 1, GL_FLOAT, s.made->h[0].data(), false);
+    array_tex(s.h0[1], GL_RGBA32F, 1, GL_FLOAT, s.made->h[1].data(), false);
+    s.made->h[0].clear(); s.made->h[0].shrink_to_fit();
+    s.made->h[1].clear(); s.made->h[1].shrink_to_fit();
+    log("rock: the sea: calm Hs %.2f m (mean square slope %.4f), storm Hs %.2f m", s.made->sl[0].hs,
+        s.made->sl[0].total[0] + s.made->sl[0].total[1] + s.made->sl[0].total[2] + s.made->sl[0].sub, s.made->sl[1].hs);
+    s.uploaded = true;
+    return true;
+}
+
+// The sea map over the level's fog grid (1024 x 1024 units a texel) and a texel more all round: r where the sea is
+// (under the old sea's layers and a cell more round them, and everywhere east of kFarSeaX: the rooms there that are
+// not under the old sea are the sky's, the clouds and the gulls, and the land above the water, which hides it), g its
+// depth (to 32 m: to the shallowest floor below the water or just above it, the beach; none: open sea), b 255 where
+// the water is calm (the river: its floor the old water's dark body; no surf along it). Clamped at its edges, so beyond
+// the level the sea goes on east of kFarSeaX, and nowhere west of it.
+bool mask_ready() {
+    const Level& L = g_level;
+    if (s.mask && s.mask_level == L.number && s.mask_cells == L.sea_cells.size()) return true;
+    const int nx = L.nx, nz = L.nz, mx = nx + 2, mz = nz + 2;
+    if (nx <= 0 || nz <= 0 || L.speck_floors.size() != static_cast<size_t>(nx) * nz * 4) return false;
+    const Atmos* at = atmos_of(L.number);
+    const float sea_y = at && at->sea_y != 0.f ? at->sea_y : 5120.f;
+    std::vector<uint8_t> sea(static_cast<size_t>(nx) * nz, 0), px(static_cast<size_t>(mx) * mz * 4, 0);
+    const int cx0 = static_cast<int>(floorf(L.x0 / 1024.f)), cz0 = static_cast<int>(floorf(L.z0 / 1024.f));
+    for (size_t k = 0; k + 1 < L.sea_cells.size(); k += 2) {
+        const int ix = L.sea_cells[k] - cx0, iz = L.sea_cells[k + 1] - cz0;
+        if (ix >= 0 && iz >= 0 && ix < nx && iz < nz) sea[static_cast<size_t>(iz) * nx + ix] = 1;
+    }
+    int cells = 0;
+    for (int jz = 0; jz < mz; ++jz)
+        for (int jx = 0; jx < mx; ++jx) {
+            const int ix = jx - 1, iz = jz - 1;
+            const bool inside = ix >= 0 && iz >= 0 && ix < nx && iz < nz;
+            bool on = L.x0 + 1024.f * ix + 512.f >= kFarSeaX;
+            for (int dz = -1; dz <= 1 && !on; ++dz)
+                for (int dx = -1; dx <= 1 && !on; ++dx) {
+                    const int x = ix + dx, z = iz + dz;
+                    on = x >= 0 && z >= 0 && x < nx && z < nz && sea[static_cast<size_t>(z) * nx + x];
+                }
+            float top = 1e9f;
+            bool calm = false;
+            if (inside) {
+                const float* fl = &L.speck_floors[(static_cast<size_t>(iz) * nx + ix) * 4];
+                const bool coast = L.x0 + 1024.f * ix + 512.f >= kCoastX;
+                for (int m = 0; m < 4; ++m) {
+                    if (!(fl[m] < 1e7f && fl[m] > sea_y - 2048.f)) continue;
+                    const bool body = fabsf(fl[m] - (sea_y + kOldBody)) < 8.f;
+                    if (coast && body) continue;
+                    if (fl[m] < top) { top = fl[m]; calm = body; }
+                }
+            }
+            const float depth = top < 1e8f ? max(0.f, (top - sea_y) / kUnits) : 30.f;
+            uint8_t* const o = &px[(static_cast<size_t>(jz) * mx + jx) * 4];
+            o[0] = on ? 255 : 0;
+            o[1] = static_cast<uint8_t>(min(255.f, depth / 32.f * 255.f + 0.5f));
+            o[2] = calm ? 255 : 0;
+            o[3] = 255;
+            cells += on && inside;
+        }
+    if (cfg_testing() && cfg_int(L"weather", L"ocean_debug", 0) == 9) {   // (a test: the map as a picture, 1\ocean_map.ppm)
+        FILE* f = nullptr;
+        if (_wfopen_s(&f, L"ocean_map.ppm", L"wb") == 0 && f) {
+            fprintf(f, "P6 %d %d 255\n", mx, mz);
+            for (int jz = mz - 1; jz >= 0; --jz)
+                for (int jx = 0; jx < mx; ++jx) {
+                    const uint8_t* q = &px[(static_cast<size_t>(jz) * mx + jx) * 4];
+                    const int ix = jx - 1, iz = jz - 1;
+                    const bool rooms = ix >= 0 && iz >= 0 && ix < nx && iz < nz && L.speck_floors[(static_cast<size_t>(iz) * nx + ix) * 4] < 1e7f;
+                    const uint8_t c[3] = {q[0], q[1], static_cast<uint8_t>(rooms ? 255 : 0)};
+                    fwrite(c, 1, 3, f);
+                }
+            fclose(f);
+            log("rock: the sea's map written (x0 %d z0 %d, a pixel 1024 units, north up)", L.x0 - 1024, L.z0 - 1024);
+        }
+    }
+    with_texture(kMaskUnit, GL_TEXTURE_2D, s.mask, [&] {
+        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(0x8058 /*GL_RGBA8*/), mx, mz, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+    });
+    s.mask_level = L.number;
+    s.mask_cells = L.sea_cells.size();
+    s.mask_o[0] = static_cast<float>(L.x0) - 1024.f;
+    s.mask_o[1] = static_cast<float>(L.z0) - 1024.f;
+    s.mask_o[2] = 1.f / (1024.f * mx);
+    s.mask_o[3] = 1.f / (1024.f * mz);
+    log("rock: the sea's map: %d x %d cells, %d of them sea (%zu draws of the old sea left out)", nx, nz, cells,
+        L.sea_draws.size());
+    return true;
+}
+
+float storm_share() { return home_sky::st.u[7][3]; }   // (ATM_SUNP.w: the sea's roughness by the weather)
+
+// the waves this frame: the spectrum run forward, the two FFT passes, the fields and their mips
+void simulate() {
+    const double now = fog_seconds();
+    float dt = s.t_last < 0.0 ? 0.f : static_cast<float>(now - s.t_last);
+    s.t_last = now;
+    dt = dt < 0.f ? 0.f : (dt > 0.25f ? 0.25f : dt);
+    const float T = s.setup.period;
+    const int N = s.N;
+    const float ot[4] = {static_cast<float>(fmod(now, static_cast<double>(T))), storm_share(), 6.2831853f / T,
+                         static_cast<float>(N)};
+    const float ol[4] = {s.setup.size[0], s.setup.size[1], s.setup.size[2], s.setup.chop};
+    g.UseProgram(s.p_spec);
+    g.ProgramUniform4fv(s.p_spec, s.s_t, 1, ot);
+    g.ProgramUniform4fv(s.p_spec, s.s_l, 1, ol);
+    g.BindImageTexture(0, s.h0[0], 0, 1, 0, 0x88B8 /*GL_READ_ONLY*/, GL_RGBA32F);
+    g.BindImageTexture(1, s.h0[1], 0, 1, 0, 0x88B8, GL_RGBA32F);
+    g.BindImageTexture(2, s.pk[0], 0, 1, 0, 0x88BA /*GL_READ_WRITE*/, GL_RGBA32F);
+    g.BindImageTexture(3, s.pk[1], 0, 1, 0, 0x88BA, GL_RGBA32F);
+    g.DispatchCompute(static_cast<GLuint>(N / 16), static_cast<GLuint>(N / 16), kCascades);
+    g.MemoryBarrier(0x20 /*GL_SHADER_IMAGE_ACCESS_BARRIER_BIT*/);
+    g.UseProgram(s.p_fft);
+    for (int dir = 0; dir < 2; ++dir) {
+        g.ProgramUniform1iv(s.p_fft, s.f_dir, 1, &dir);
+        g.DispatchCompute(static_cast<GLuint>(N), 1, kCascades);
+        g.MemoryBarrier(0x20);
+    }
+    g.UseProgram(s.p_out);
+    const float of[4] = {expf(-dt / 2.2f), 0.55f, 1.6f, s.fresh ? 1.f : 0.f};
+    s.fresh = false;
+    g.ProgramUniform4fv(s.p_out, s.o_f, 1, of);
+    g.BindImageTexture(4, s.disp, 0, 1, 0, 0x88BA, GL_RGBA16F_);
+    g.BindImageTexture(5, s.der, 0, 1, 0, 0x88B9 /*GL_WRITE_ONLY*/, GL_RGBA16F_);
+    g.DispatchCompute(static_cast<GLuint>(N / 16), static_cast<GLuint>(N / 16), kCascades);
+    g.MemoryBarrier(0xFFFFFFFFu);
+    g.ActiveTexture(GL_TEXTURE0 + kDerUnit);
+    g.BindTexture(kArr, s.der);
+    g.GenerateMipmap(kArr);
+    g.ActiveTexture(GL_TEXTURE0 + kDispUnit);
+    g.BindTexture(kArr, s.disp);
+    g.GenerateMipmap(kArr);
+}
+
+// the surface: the rings round the eye, finest first
+void surface(bool copy) {
+    const GLuint q = s.p_draw;
+    g.UseProgram(q);
+    const float* V = g_fx.view;
+    const double ex = V[3], ey = V[7], ez = V[11];
+    const Atmos* at = atmos_of(0);
+    const float sea_y = at && at->sea_y != 0.f ? at->sea_y : 5120.f;
+    const float cam[4] = {static_cast<float>(ex), static_cast<float>(ey), static_cast<float>(ez), sea_y};
+    const int n = s.n;
+    const float geo[4] = {static_cast<float>(1.0 / (2.0 * kEarthR)), kUnits, 0.72f, 1.f / (0.35f * n)};
+    float cas[12];
+    for (int i = 0; i < kCascades; ++i) {
+        const float L = s.setup.size[i] * kUnits;
+        cas[i * 4 + 0] = 1.f / L;
+        cas[i * 4 + 1] = L / static_cast<float>(s.N);
+        cas[i * 4 + 2] = i == 0 ? 1.f : (i == 1 ? 0.8f : 0.55f);   // (the shallows calm the short waves most)
+        cas[i * 4 + 3] = static_cast<float>(s.N);
+    }
+    const float st_k = storm_share();
+    float var[24];
+    for (int c = 0; c < kCascades; ++c)
+        for (int l = 0; l < 8; ++l)
+            var[c * 8 + l] = s.made->sl[0].lost[c][l] * (1.f - st_k) + s.made->sl[1].lost[c][l] * st_k;
+    const float sub = s.made->sl[0].sub * (1.f - st_k) + s.made->sl[1].sub * st_k;
+    const GLboolean srgb = g.IsEnabled(GL_FRAMEBUFFER_SRGB_);
+    const float shade[4] = {sub, 1.6f * s.foam / 100.f, static_cast<float>(s.haze > 0 ? s.haze : 1), srgb ? 0.f : 1.f};
+    const float* fu = far_uniform();
+    const float haze[4] = {fu[0], fu[3], g_far_reach, copy ? s.shore / 100.f : 0.f};
+    float fog[4] = {g_sky.fog[0], g_sky.fog[1], g_sky.fog[2], 0.f};
+    if (home_sky::st.haze[3] > 0.5f)
+        for (int i = 0; i < 3; ++i) fog[i] *= home_sky::st.haze[i];
+    const float scene[4] = {static_cast<float>(g_sc.vp[0]), static_cast<float>(g_sc.vp[1]),
+                            static_cast<float>(g_sc.vp[2] > 0 ? g_sc.vp[2] : 1), static_cast<float>(g_sc.vp[3] > 0 ? g_sc.vp[3] : 1)};
+    GLint vp[4] = {};
+    g.GetIntegerv(GL_VIEWPORT_, vp);
+    const float res[4] = {1.f / static_cast<float>(vp[2] > 0 ? vp[2] : 1), 1.f / static_cast<float>(vp[3] > 0 ? vp[3] : 1), 0.f, 0.f};
+    g.ProgramUniform4fv(q, s.d_v, 4, V);
+    g.ProgramUniformMatrix4fv(q, s.d_p, 1, 0, g_cam_proj);
+    g.ProgramUniform4fv(q, s.d_cam, 1, cam);
+    g.ProgramUniform4fv(q, s.d_geo, 1, geo);
+    g.ProgramUniform4fv(q, s.d_cas, 3, cas);
+    g.ProgramUniform4fv(q, s.d_masko, 1, s.mask_o);
+    g.ProgramUniform4fv(q, s.d_var, 6, var);
+    g.ProgramUniform4fv(q, s.d_shade, 1, shade);
+    g.ProgramUniform4fv(q, s.d_haze, 1, haze);
+    g.ProgramUniform4fv(q, s.d_fog, 1, fog);
+    g.ProgramUniform4fv(q, s.d_scene, 1, scene);
+    g.ProgramUniformMatrix4fv(q, s.d_ip, 1, 0, g_cam_ip);
+    g.ProgramUniform4fv(q, s.d_res, 1, res);
+    const float dbg[4] = {static_cast<float>(s.debug), 0.f, 0.f, 0.f};
+    g.ProgramUniform4fv(q, s.d_dbg, 1, dbg);
+    const GLint ud = kDispUnit, ur = kDerUnit, um = kMaskUnit, uc = kColUnit, up = kDepUnit;
+    g.ProgramUniform1iv(q, s.d_disp, 1, &ud);
+    g.ProgramUniform1iv(q, s.d_der, 1, &ur);
+    g.ProgramUniform1iv(q, s.d_mask, 1, &um);
+    g.ProgramUniform1iv(q, s.d_scol, 1, &uc);
+    g.ProgramUniform1iv(q, s.d_sdep, 1, &up);
+    home_sky::bind(q, s.d_lut, s.d_photo, s.d_atm);
+    g.ActiveTexture(GL_TEXTURE0 + kDispUnit); g.BindTexture(kArr, s.disp);
+    g.ActiveTexture(GL_TEXTURE0 + kDerUnit); g.BindTexture(kArr, s.der);
+    g.ActiveTexture(GL_TEXTURE0 + kMaskUnit); g.BindTexture(GL_TEXTURE_2D, s.mask);
+    g.ActiveTexture(GL_TEXTURE0 + kColUnit); g.BindTexture(GL_TEXTURE_2D, copy ? g_sc.col : 0);
+    g.ActiveTexture(GL_TEXTURE0 + kDepUnit); g.BindTexture(GL_TEXTURE_2D, copy ? g_sc.dep : 0);
+    g.BindVertexArray(s.vao);
+    // how far to go: the horizon from the eye's height (and a margin for the waves), past it the sea is hidden behind
+    // itself
+    const double h = max(50.0, static_cast<double>(sea_y) - ey + 400.0);
+    const double horizon = sqrt(2.0 * kEarthR * h);
+    double prev_x = 0.0, prev_z = 0.0;
+    for (int i = 0; i < kRings; ++i) {
+        const double c = static_cast<double>(s.c0) * static_cast<double>(1 << i);
+        const double cx = floor(ex / (2.0 * c) + 0.5) * 2.0 * c, cz = floor(ez / (2.0 * c) + 0.5) * 2.0 * c;
+        if (i > 0 && c * n / 4.0 > horizon * 1.3) break;
+        const float lev[4] = {static_cast<float>(cx - c * n / 2.0), static_cast<float>(cz - c * n / 2.0),
+                              static_cast<float>(c), static_cast<float>(n)};
+        g.ProgramUniform4fv(q, s.d_lev, 1, lev);
+        if (i == 0) {
+            g.DrawElements(GL_TRIANGLES, s.full_count, 0x1403 /*GL_UNSIGNED_SHORT*/, nullptr);
+        } else {
+            const int dx = static_cast<int>(floor((prev_x - cx) / c + 0.5)), dz = static_cast<int>(floor((prev_z - cz) / c + 0.5));
+            const int v = (dx < -1 ? -1 : dx > 1 ? 1 : dx) + 1 + 3 * ((dz < -1 ? -1 : dz > 1 ? 1 : dz) + 1);
+            g.DrawElements(GL_TRIANGLES, s.ring_count, 0x1403, reinterpret_cast<const void*>(s.ring_at[v]));
+        }
+        prev_x = cx;
+        prev_z = cz;
+    }
+}
+
+// What lies under the old sea's level, out from the eye, and the old water's dark body anywhere, to the back (kSinkFs):
+// the waves' troughs go below them, and they showed through as dark specks. The state as draw() set it: depth test
+// and writes on, no blending, no culling; the depth test's function and the blending's back after.
+void sink() {
+    if (!s.p_sink) return;
+    const GLuint k = s.p_sink;
+    const Atmos* at = atmos_of(0);
+    const float sea_y = at && at->sea_y != 0.f ? at->sea_y : 5120.f;
+    const float scene[4] = {static_cast<float>(g_sc.vp[0]), static_cast<float>(g_sc.vp[1]),
+                            static_cast<float>(g_sc.vp[2] > 0 ? g_sc.vp[2] : 1), static_cast<float>(g_sc.vp[3] > 0 ? g_sc.vp[3] : 1)};
+    const float sk[4] = {sea_y, 2500.f, 16.f, kOldBody};
+    const GLint um = kMaskUnit, up = kDepUnit;
+    g.UseProgram(k);
+    g.ProgramUniform1iv(k, s.k_dep, 1, &up);
+    g.ProgramUniform1iv(k, s.k_mask, 1, &um);
+    g.ProgramUniformMatrix4fv(k, s.k_ip, 1, 0, g_cam_ip);
+    g.ProgramUniform4fv(k, s.k_v, 4, g_fx.view);
+    g.ProgramUniform4fv(k, s.k_scene, 1, scene);
+    g.ProgramUniform4fv(k, s.k_masko, 1, s.mask_o);
+    g.ProgramUniform4fv(k, s.k_sink, 1, sk);
+    g.ActiveTexture(GL_TEXTURE0 + kMaskUnit); g.BindTexture(GL_TEXTURE_2D, s.mask);
+    g.ActiveTexture(GL_TEXTURE0 + kDepUnit); g.BindTexture(GL_TEXTURE_2D, g_sc.dep);
+    GLint func = 0x0201 /*GL_LESS*/;
+    g.GetIntegerv(0x0B74 /*GL_DEPTH_FUNC*/, &func);
+    const GlState& t = st();
+    const GLenum src = t.src, dst = t.dst;
+    st_enable(GL_BLEND, true);
+    st_blend_func(0 /*GL_ZERO*/, 1 /*GL_ONE*/);
+    g.DepthFunc(0x0207 /*GL_ALWAYS*/);
+    g.BindVertexArray(s.vao);
+    g.DrawArraysInstanced(GL_TRIANGLES, 0, 3, 1);
+    g.DepthFunc(static_cast<GLenum>(func));
+    st_blend_func(src, dst);
+    st_enable(GL_BLEND, false);
+}
+
+// Once a frame, at the first blended draw after the world (rock.cpp hk_draw_elements).
+void draw(unsigned long long frame) {
+    if (s.drawn == frame) return;
+    s.drawn = frame;
+    if (!active(frame) || !build() || !spectra_ready() || !mask_ready()) return;
+    gp_mark(GP_WATER);
+    GLint prog = 0, vao = 0, active_unit = 0, buf = 0;
+    g.GetIntegerv(0x8B8D /*GL_CURRENT_PROGRAM*/, &prog);
+    g.GetIntegerv(GL_VERTEX_ARRAY_BINDING_, &vao);
+    g.GetIntegerv(GL_ACTIVE_TEXTURE, &active_unit);
+    g.GetIntegerv(0x8894 /*GL_ARRAY_BUFFER_BINDING*/, &buf);
+    const GlState& t = st();
+    const bool blend = t.blend, cull = t.cull, depth_write = t.depth_write;
+    const GLboolean depth_test = g.IsEnabled(GL_DEPTH_TEST_);
+    simulate();
+    const bool copy = scene_copy();
+    if (blend) st_enable(GL_BLEND, false);
+    if (cull) st_enable(GL_CULL_FACE, false);
+    if (!depth_write) st_depth_mask(true);
+    if (!depth_test) g.Enable(GL_DEPTH_TEST_);
+    if (copy) sink();
+    surface(copy);
+    if (!depth_test) g.Disable(GL_DEPTH_TEST_);
+    if (!depth_write) st_depth_mask(false);
+    if (cull) st_enable(GL_CULL_FACE, true);
+    if (blend) st_enable(GL_BLEND, true);
+    g.BindVertexArray(static_cast<GLuint>(vao));
+    g.BindBuffer(0x8892, static_cast<GLuint>(buf));
+    g.UseProgram(static_cast<GLuint>(prog));
+    g.ActiveTexture(static_cast<GLenum>(active_unit));
+    gp_done();
+    s.shown = frame;
+}
+
+bool shown(unsigned long long frame) { return s.shown == frame; }
+// the old sea's draws, left out while this one is drawn
+bool hides(unsigned long long frame, GLsizei count, const void* idx) {
+    if (s.shown != frame) return false;
+    const uint64_t key = (static_cast<uint64_t>(reinterpret_cast<uintptr_t>(idx)) << 32) | static_cast<uint32_t>(count);
+    return std::binary_search(g_level.sea_draws.begin(), g_level.sea_draws.end(), key);
+}
+// After the frame (SwapBuffers): the camera reaches past the horizon while the sea is drawn.
+void frame_end(unsigned long long frame) { g_ocean_far = s.shown == frame || s.shown + 1 == frame ? kFar : 0.f; }
+}   // namespace ocean

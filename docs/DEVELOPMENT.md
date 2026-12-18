@@ -186,6 +186,16 @@ and night lighting. The offline companion is optional and ships separately as so
 [residents](../laras_home/world/README.md) for the player-facing settings. Check both language packs,
 all active WAV references and the matching motion, vehicle and level headers before distributing.
 
+**2.11.0-beta** (2026-12-18; from `trr-dev`, still an unfinished preview; Lara's Home files: the 2.10.0-beta town
+build with the opening's new cinema output, `package.ps1 -LarasHome <town> -Cinema <reel>`): weather and the hour
+at Lara's Home (panel H), a sky worked out by the hour and the weather (`src/home_sky.inl`, `sky_atmo.h`,
+`sky_photo.h`), a moving ocean (`src/home_ocean.inl`, `ocean_spec.h`), the F11 TRR menu (`menu.cpp` hub), the
+model walk and the head-first turns in scenes (`home_motion.inl`), a new telephone conversation (`opening.reel`,
+shot 38), recorded-sounding foley (`cinema_foley.py`, takes from a local worker via `cinema.py --foley`), and the
+snow fixes in `rock.cpp`: a sky map (the highest face over each 128-unit column, Lara's Home only) keeps snow out
+from under roofs, road markings (thin flat faces just above the road, PHD and HD mesh) are hidden under weather
+snow, and the snow's light leaves out the material tint and the warm sun the builders bake into the vertices.
+
 **After 2.9.0-beta** (2026-12-15; on `trr-dev`, not released): **the town joined up, and no more 383 HD pictures.**
 - World (`laras_home/riverside.py`, `green.py`, `shore.py`; `westborough.py` runs them, so `westborough_build.py OUT`
   builds everything): the River Wend through the town with five bridges, the seafront (a ragged coast of sandy

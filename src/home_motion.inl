@@ -64,6 +64,24 @@ bool sample(int anim,float offset,int n,street::Frame& out) {
     }
     return true;
 }
+// Lara's own walk (anim 1), carried like a model's. The pelvis rides over
+// the standing foot and its free side drops, the feet come in towards the
+// line of travel, the chest lifts and the shoulders answer the hips.
+void catwalk(street::Frame& f,float key) {
+    auto adjust=[&](int joint,float pitch,float yaw,float roll){
+        auto angle=[](float d){return uint32_t(int(std::lround(d*(1024.f/360.f))))&1023;};
+        f.rot[joint]=street::encode(street::decode((angle(pitch)<<20)|(angle(yaw)<<10)|angle(roll))*
+                                    street::decode(f.rot[joint]));
+    };
+    // 36 frames a cycle. The right foot is furthest forward at frame 20.
+    const float t=(key-20.f)/36.f+.25f;
+    const float s=std::sin(2*street::pi*t),c=std::cos(2*street::pi*t);
+    f.root[0]=int16_t(f.root[0]-std::lround(10*c));
+    adjust(0,0,-3*s,4*c);
+    adjust(1,0,0,-2.5f);
+    adjust(4,0,0,2.5f);
+    adjust(7,2,3*s,-4*c);
+}
 void animate(Track& track,uint8_t* item,const street::Rig& rig,int index,int scratch,
              int idle,int mode,bool stride,bool feet,int spine,float landing=0) {
     auto& actor=track.actor;
@@ -89,6 +107,7 @@ void animate(Track& track,uint8_t* item,const street::Rig& rig,int index,int scr
     }
     street::Frame frame{};
     if (!sample(anim,phase,rig.n,frame)) { actor.reset(); return; }
+    if (player && anim==1 && rig.n==15) catwalk(frame,phase);
     auto floor=[&](street::V point) {
         int16_t room=at<int16_t>(item,tr1::ITEM_ROOM);
         int y=floor_at(int(std::lround(point.x)),int(pose.y)-256,int(std::lround(point.z)),&room);
@@ -303,6 +322,27 @@ void dialogue(uint8_t* actor,int anim,const acting::Pose& pose) {
         const auto adjust=street::decode((angle(pitch)<<20)|(angle(yaw)<<10)|angle(roll));
         f.rot[joint]=street::encode(adjust*street::decode(f.rot[joint]));
     };
+    // A turn on the spot. Small shuffling steps from Lara's own turn cycle
+    // carry the hips; the chest and head are already looking at the goal.
+    if (staged && !seated && g_scene.on) {
+        if (g_scene.turnWeight>0) {
+            const int id=g_scene.turnRight?12:13;
+            auto a=anim_at(id);
+            const int span=at<int16_t>(a,tr1::ANIM_FRAME_END)-at<int16_t>(a,tr1::ANIM_FIRST_FRAME);
+            street::Frame legs{};
+            if (span>0 && sample(id,std::fmod(g_scene.turnStep/110.f*(span+1),float(span)),15,legs)) {
+                street::Frame mixed=f;
+                street::blend(mixed,f,legs,g_scene.turnWeight);
+                for (int j=1;j<=6;++j) f.rot[j]=mixed.rot[j];
+            }
+        }
+        if (g_scene.turnLead!=0) {
+            const float lead=std::fmax(-80.f,std::fmin(80.f,g_scene.turnLead));
+            const float chest=std::fmax(-28.f,std::fmin(28.f,lead*.35f));
+            turn(7,0,chest,0);
+            turn(14,0,lead-chest,0);
+        }
+    }
     // Positive local pitch lifts the eyes. Balance a forward bend at the neck.
     if (!seated && (!setup || setup->body!="ink")) turn(7,-pose.lean,pose.shoulder,-pose.tilt*.31f);
     turn(14,(seated?0.f:pose.lean)+pose.nod,pose.turn-(seated?0.f:pose.shoulder),pose.tilt);

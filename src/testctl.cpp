@@ -4,6 +4,7 @@
 #include "testctl.h"
 #include "street_traffic.h"
 #include "quest.h"
+#include "weather.h"
 
 #include <cmath>
 #include <cstdio>
@@ -189,6 +190,10 @@ void teleport(int x, int y, int z, int room, double yaw) {
     double a = fmod(yaw, 360.0);
     if (a < 0) a += 360.0;
     *reinterpret_cast<uint16_t*>(lara + tr1::ITEM_ROT_Y) = static_cast<uint16_t>(static_cast<int>(a * 65536.0 / 360.0 + 0.5) & 0xFFFF);
+    // and the view the same way: with Modern Controls the camera keeps its own yaw (the mouse's, as bike.cpp sets it)
+    // and the facing turns her back to it
+    int16_t* const view = reinterpret_cast<int16_t*>(g_base + tr1::RVA_MOVE_REF_YAW);
+    view[0] = view[1] = *reinterpret_cast<int16_t*>(lara + tr1::ITEM_ROT_Y);
     // the camera just above her, in her room (as Teleport.ps1): no frame drawn from the room it was in
     uint8_t* const cam = g_base + tr1::RVA_CAMERA_POS_X;
     uint8_t* const tgt = g_base + tr1::RVA_CAMERA_TARGET_X;
@@ -284,6 +289,23 @@ bool run_queue() {
             std::string name;
             if (!(in >> name) || !quest_test_gesture(name.c_str()))
                 log("testctl: gesture refused: %s", name.c_str());
+        } else if (op == "sky") {   // sky <hour 0..24> | clock: the light's hour, over a scene's and the player's
+            std::string h;
+            in >> h;
+            const float hour = h == "clock" ? -1.f : static_cast<float>(std::atof(h.c_str()));
+            weather::test_hour().store(hour < 0.f || hour >= 24.f ? -1.f : hour);
+            log("testctl: sky %s", h.c_str());
+        } else if (op == "weather") {   // weather clear|rain|snow|auto [speed 0..3]
+            std::string k;
+            int speed = -1;
+            in >> k >> speed;
+            if (k == "clear") weather::set(weather::Clear);
+            else if (k == "rain") weather::set(weather::Rain);
+            else if (k == "snow") weather::set(weather::Snow);
+            else if (k == "auto") weather::set_mode(weather::kAuto);
+            else { log("testctl: weather: no kind '%s'", k.c_str()); continue; }
+            if (speed >= 0) weather::set_speed(speed);
+            log("testctl: weather %s", k.c_str());
         } else if (op == "tp") {
             int x = 0, y = 0, z = 0, room = -1;
             double yaw = 0;

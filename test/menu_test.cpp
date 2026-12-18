@@ -1,4 +1,5 @@
-// Offline test for menu.cpp (the start screen, Customize, Cheats: what each key does, what is switched and saved),
+// Offline test for menu.cpp (the start screen, the TRR menu, Customize, Cheats, the panels: what each key does, what is
+// switched and saved, where Esc goes),
 // gate.cpp (the game's input poll held back while a menu is open) and menu_draw.cpp (each screen painted: where it is
 // opaque and where it is clear). No window and no thread: the menus are built with menu_test_setup and driven with
 // menu_test_key, and the mouse with menu_test_mouse (where the last drawing put each row). The AI panel is
@@ -191,6 +192,7 @@ void menu_test_view(ui::View* v);
 void menu_test_mouse(float x, float y, int press, int release, int wheel);
 void menu_test_char(wchar_t ch);
 bool menu_test_editing();
+void menu_test_right_click();
 namespace testctl {
 uint32_t poll(uint32_t flags, void*) { return flags; }   // (the test channel is off here)
 }  // namespace testctl
@@ -224,6 +226,21 @@ static int feature(const wchar_t* name) {
 static bool saved(const wchar_t* k, int v) {
     auto it = g_saved.find(k);
     return it != g_saved.end() && it->second == v;
+}
+// The TRR menu (F11): the row called name.
+static int hub_row(const wchar_t* name) {
+    const ui::View& v = view();
+    for (int i = 0; i < v.hub_n; ++i)
+        if (wcscmp(v.hub[i].name, name) == 0) return i;
+    return -1;
+}
+// The TRR menu open: Down to the row called name, Enter (false: it could not be chosen).
+static bool hub_go(const wchar_t* name) {
+    const int want = hub_row(name);
+    for (int i = 0; i < 8 && view().hub_sel != want; ++i) key(K_DOWN);
+    if (want < 0 || view().hub_sel != want) return false;
+    key(K_ENTER);
+    return true;
 }
 
 static uint32_t g_poll_value = 0;
@@ -376,11 +393,13 @@ int main() {
     key(K_ESC);
     check(saved(L"weapon/default_on", 0) && !weapon_mod.on, "closed: kept off, saved");
 
-    printf("6. Cheats (F11)\n");
+    printf("6. Cheats (F11: the TRR menu, its Cheats row)\n");
     g_saved.clear();
     g_toggles = 0;
     key(K_CHEATS);
-    check(menu_test_screen() == ui::S_CHEATS && menu_holds_game() && view().cheat_sel == 0, "F11: Cheats, the game held");
+    check(menu_test_screen() == ui::S_HUB && menu_holds_game(), "F11: the TRR menu, the game held");
+    check(hub_go(L"Cheats"), "Down to Cheats (the Graphics rows greyed without the Graphics mod), Enter");
+    check(menu_test_screen() == ui::S_CHEATS && menu_holds_game() && view().cheat_sel == 0, "Cheats, the game held");
     key(K_ENTER);
     check(god_mod.on && g_toggles == 1, "Enter: God Mode on at once");
     key(K_DOWN, 8);
@@ -398,6 +417,8 @@ int main() {
     auto& campaign = story::state();
     campaign.installed = true;
     key(K_CHEATS);
+    check(view().hub_sel == hub_row(L"Cheats"), "F11 again: the TRR menu on Cheats (the row last opened)");
+    hub_go(L"Cheats");
     check(view().cheat_n == 11 && !view().c[8].on && !view().c[8].action &&
           view().c[9].action && view().c[10].action, "Completion toggle comes before both Give rows");
     key(K_DOWN, 8);
@@ -410,11 +431,16 @@ int main() {
     check(campaign.unlocked() && !campaign.cheat && view().c[8].on, "Cannot revoke actual completion");
     campaign.installed = false;
     campaign.earned = false;
-    key(K_CHEATS);
-    key(K_CHEATS);
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_HUB, "Esc in Cheats: back in the TRR menu");
+    hub_go(L"Cheats");
     key(K_OPTIONS);
     check(menu_test_screen() == ui::S_CUSTOMIZE, "Home from Cheats: Customize");
     key(K_ESC);
+    check(menu_test_screen() == ui::S_HUB && view().hub_sel == hub_row(L"Features"),
+          "Esc: done, back in the TRR menu (on Features)");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_NONE, "Esc in the TRR menu: closed");
 
     printf("7. The start screen: Esc keeps what was chosen\n");
     g_in_level = false;
@@ -527,6 +553,7 @@ int main() {
     key(K_ENTER);
     key(K_ESC);
     key(K_CHEATS);
+    hub_go(L"Cheats");
     v = view();
     check(ui::render(v, px.data(), W, H), "Cheats painted");
     check(alpha_at(px, W, 300, 400) > 225 && alpha_at(px, W, 1600, 800) == 0, "the panel solid, the rest of the game clear");
@@ -790,6 +817,7 @@ int main() {
     check(click(ui::HIT_KEY, ui::KEY_ESC) && menu_test_screen() == ui::S_CUSTOMIZE, "Esc clicked: Customize");
     key(K_ESC);
     key(K_CHEATS);
+    hub_go(L"Cheats");
     ui::render(view(), px.data(), W, H);
     const int gi = g_give_i;
     float cx = 0, cy = 0;
@@ -811,6 +839,217 @@ int main() {
     menu_test_mouse(tx, ty, 0, 0, 0);
     check(view().start_sel == 1, "and at TRR");
     key(K_ESC);
+    g_in_level = false;
+
+    printf("13. The TRR menu (F11): a row a panel, each opened at once, Esc back to it\n");
+    g_in_level = true;
+    g_saved.clear();
+    key(K_CHEATS);
+    v = view();
+    check(menu_test_screen() == ui::S_HUB && menu_holds_game() && input_gate_active(),
+          "F11: the TRR menu, the game held, its input shut");
+    check(v.hub_n == 6 && wcscmp(v.hub[0].name, L"Features") == 0 && wcscmp(v.hub[1].name, L"Graphics") == 0 &&
+              wcscmp(v.hub[2].name, L"World") == 0 && wcscmp(v.hub[3].name, L"Weather") == 0 &&
+              wcscmp(v.hub[4].name, L"AI Companion") == 0 && wcscmp(v.hub[5].name, L"Cheats") == 0,
+          "six rows: Features, Graphics, World, Weather, AI Companion, Cheats");
+    bool open_all = true;
+    for (int i = 0; i < v.hub_n; ++i) open_all = open_all && v.hub[i].enabled && v.hub[i].desc && v.hub[i].desc[0];
+    check(open_all, "with the Graphics mod every row can open, each with its line");
+    check(wcscmp(v.hub[0].key, L"Home") == 0 && wcscmp(v.hub[1].key, L"G") == 0 && wcscmp(v.hub[2].key, L"W") == 0 &&
+              wcscmp(v.hub[3].key, L"H") == 0 && wcscmp(v.hub[4].key, L"A") == 0 && v.hub[5].key == nullptr,
+          "the keys shown beside them: Home, G, W, H, A");
+    {
+        wchar_t feat[48];
+        swprintf_s(feat, L"%d of %d on", v.features_on, v.features_total);
+        check(wcscmp(v.hub[0].status, feat) == 0 && wcscmp(v.hub[1].status, rock_mod.on ? L"On" : L"Off") == 0 &&
+                  v.hub[2].status[0] == 0 && wcscmp(v.hub[4].status, L"Not running") == 0 &&
+                  wcscmp(v.hub[5].status, L"All off") == 0,
+              "how each stands: the features on, Graphics on or off, the AI companion, the cheats");
+    }
+    check(v.hub_sel == 5, "on Cheats, the row last opened");
+    key(K_DOWN);
+    check(view().hub_sel == 0, "Down from the last row: the first");
+    key(K_UP);
+    check(view().hub_sel == 5, "Up from the first: the last");
+    key(K_DOWN);
+    v = view();
+    check(ui::render(v, px.data(), W, H), "the TRR menu painted");
+    check(alpha_at(px, W, 960, 560) > 225 && alpha_at(px, W, 100, 540) > 60 && alpha_at(px, W, 100, 540) < 250,
+          "its panel solid in the middle, the game behind dimmed");
+    shot("menu_hub", "bg_level.png");
+    printf("    a redraw of the TRR menu: %.1f ms\n", redraw_ms());
+
+    key(K_ENTER);
+    check(menu_test_screen() == ui::S_CUSTOMIZE && view().sel == -1, "Enter on Features: Customize");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_HUB && view().hub_sel == 0 && g_saved.count(L"menu/trr") == 1,
+          "Esc: done and saved, back in the TRR menu on Features");
+    int saves = g_rock_saves;
+    key(K_DOWN);
+    key(K_ENTER);
+    v = view();
+    check(menu_test_screen() == ui::S_ROCK && v.rock_panel == kPanelGraphics && v.rock_back,
+          "Enter on Graphics: the Graphics panel (its Esc: Back)");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_HUB && view().hub_sel == 1 && g_rock_saves == saves + 1,
+          "Esc: saved, back in the TRR menu on Graphics");
+    key(K_DOWN);
+    key(K_ENTER);
+    check(menu_test_screen() == ui::S_ROCK && view().rock_panel == kPanelWorld && view().rock_sel == 0,
+          "Enter on World: the World panel at once");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_HUB && view().hub_sel == 2 && g_rock_saves == saves + 2,
+          "Esc: saved, back in the TRR menu on World");
+    key(K_DOWN);
+    key(K_ENTER);
+    v = view();
+    check(menu_test_screen() == ui::S_ROCK && v.rock_panel == kPanelHome && v.rock_n == 9,
+          "Enter on Weather: Lara's Home (weather, time, rain, snow) at once");
+    check(ui::render(v, px.data(), W, H), "Lara's Home painted (opened from the TRR menu)");
+    shot("menu_hub_weather_panel", "bg_level.png");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_HUB && view().hub_sel == 3 && g_rock_saves == saves + 3,
+          "Esc: saved, back in the TRR menu on Weather");
+    key(K_DOWN);
+    key(K_ENTER);
+    check(menu_test_screen() == ui::S_ROCK && view().rock_panel == kPanelAi,
+          "Enter on AI Companion: the AI panel at once");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_HUB && view().hub_sel == 4 && g_rock_saves == saves + 4,
+          "Esc: saved, back in the TRR menu on AI Companion");
+    key(K_DOWN);
+    key(K_ENTER);
+    check(menu_test_screen() == ui::S_CHEATS, "Enter on Cheats: the Cheats panel");
+    ui::render(view(), px.data(), W, H);
+    check(click(ui::HIT_KEY, ui::KEY_ESC) && menu_test_screen() == ui::S_HUB && view().hub_sel == 5,
+          "Cheats' keys line: Esc clicked, back in the TRR menu on Cheats");
+    v = view();
+    check(ui::render(v, px.data(), W, H), "the TRR menu painted with Cheats chosen");
+    shot("menu_hub_cheats", "bg_level.png");
+
+    printf("13b. Panels within panels, the keys, F11, the right button\n");
+    key(K_UP, 4);
+    key(K_ENTER);
+    key(K_W);
+    check(view().rock_panel == kPanelWorld, "Graphics from the TRR menu, W: World");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_ROCK && view().rock_panel == kPanelGraphics, "Esc: back in Graphics");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_HUB && view().hub_sel == 1, "Esc: back in the TRR menu");
+    key(K_DOWN, 2);
+    key(K_ENTER);
+    key(K_DOWN, 8);
+    key(K_ENTER);
+    check(view().rock_panel == kPanelAi, "Weather from the TRR menu, its AI companion row: the AI panel");
+    key(K_ESC);
+    check(view().rock_panel == kPanelHome && view().rock_sel == 8, "Esc: back in Lara's Home on that row");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_HUB && view().hub_sel == 3, "Esc: back in the TRR menu on Weather");
+    struct { int k; const wchar_t* row; int screen, panel; } direct[] = {
+        {K_G, L"Graphics", ui::S_ROCK, kPanelGraphics}, {K_W, L"World", ui::S_ROCK, kPanelWorld},
+        {K_H, L"Weather", ui::S_ROCK, kPanelHome},      {K_A, L"AI Companion", ui::S_ROCK, kPanelAi},
+        {K_OPTIONS, L"Features", ui::S_CUSTOMIZE, -1},
+    };
+    bool direct_ok = true;
+    for (const auto& d : direct) {
+        key(d.k);
+        const bool opened = menu_test_screen() == d.screen && (d.panel < 0 || view().rock_panel == d.panel);
+        key(K_ESC);
+        direct_ok = direct_ok && opened && menu_test_screen() == ui::S_HUB && view().hub_sel == hub_row(d.row);
+    }
+    check(direct_ok, "G, W, H, A and Home in the TRR menu: their panels at once, Esc back on their rows");
+    saves = g_rock_saves;
+    key(K_G);
+    key(K_CHEATS);
+    check(menu_test_screen() == ui::S_NONE && g_rock_saves == saves + 1 && !input_gate_active(),
+          "F11 in a panel from the TRR menu: saved, everything closed");
+    g_saved.clear();
+    key(K_CHEATS);
+    key(K_OPTIONS);
+    key(K_CHEATS);
+    check(menu_test_screen() == ui::S_NONE && g_saved.count(L"menu/trr") == 1,
+          "F11 in Customize from the TRR menu: done (saved), everything closed");
+    key(K_CHEATS);
+    hub_go(L"Cheats");
+    key(K_CHEATS);
+    check(menu_test_screen() == ui::S_NONE, "F11 in Cheats: everything closed");
+    g_saved.clear();
+    saves = g_rock_saves;
+    key(K_CHEATS);
+    key(K_CHEATS);
+    check(menu_test_screen() == ui::S_NONE && g_saved.empty() && g_rock_saves == saves && !menu_holds_game(),
+          "F11 twice: open and closed, nothing saved");
+    key(K_CHEATS);
+    hub_go(L"World");
+    menu_test_right_click();
+    check(menu_test_screen() == ui::S_HUB && view().hub_sel == 2, "the right button in World: back in the TRR menu");
+    menu_test_right_click();
+    check(menu_test_screen() == ui::S_NONE, "the right button in the TRR menu: closed");
+    key(K_OPTIONS);
+    check(menu_test_screen() == ui::S_CUSTOMIZE, "Home still opens Customize directly");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_NONE, "and Esc there closes it (not the TRR menu)");
+
+    printf("13c. The mouse in the TRR menu\n");
+    key(K_CHEATS);
+    ui::render(view(), px.data(), W, H);
+    float hx = 0, hy = 0;
+    check(point(ui::HIT_HUB, 3, ui::PART_ROW, &hx, &hy), "the Weather row is where it was drawn");
+    menu_test_mouse(hx, hy, 0, 0, 0);
+    check(view().hub_sel == 3, "pointing: Weather chosen");
+    v = view();
+    ui::render(v, px.data(), W, H);
+    pointer_over(px, W, H, hx + 120, hy - 6);
+    shot("menu_hub_pointer", "bg_level.png");
+    menu_test_mouse(hx, hy, 1, 1, 0);
+    check(menu_test_screen() == ui::S_ROCK && view().rock_panel == kPanelHome, "a click: Lara's Home");
+    ui::render(view(), px.data(), W, H);
+    check(click(ui::HIT_KEY, ui::KEY_ESC) && menu_test_screen() == ui::S_HUB,
+          "Esc clicked there: back in the TRR menu");
+    ui::render(view(), px.data(), W, H);
+    menu_test_mouse(hx, hy, 0, 0, -1);
+    check(view().hub_sel == 4, "the wheel down: the next row");
+    ui::render(view(), px.data(), W, H);
+    check(click(ui::HIT_KEY, ui::KEY_ESC) && menu_test_screen() == ui::S_NONE, "Esc clicked in the TRR menu: closed");
+
+    printf("14. The TRR menu without the Graphics mod: those rows greyed and skipped\n");
+    menu_test_setup(mods, nmods);
+    key(K_CHEATS);
+    v = view();
+    check(v.hub[0].enabled && !v.hub[1].enabled && !v.hub[2].enabled && !v.hub[3].enabled && v.hub[4].enabled &&
+              v.hub[5].enabled,
+          "Graphics, World and Weather greyed; Features, AI Companion and Cheats not");
+    check(wcsstr(v.hub[1].desc, L"[rock] enabled=0") && v.hub[1].key == nullptr && v.hub[1].status[0] == 0,
+          "a greyed row says why, without a key or a status");
+    check(v.hub_sel == 4, "still on AI Companion");
+    key(K_UP);
+    check(view().hub_sel == 0, "Up from AI Companion: Features (the greyed rows skipped)");
+    key(K_DOWN);
+    check(view().hub_sel == 4, "Down from Features: AI Companion");
+    key(K_G);
+    key(K_H);
+    check(menu_test_screen() == ui::S_HUB, "G, H: nothing (their panels cannot open)");
+    ui::render(view(), px.data(), W, H);
+    point(ui::HIT_HUB, 2, ui::PART_ROW, &hx, &hy);
+    menu_test_mouse(hx, hy, 1, 1, 0);
+    check(menu_test_screen() == ui::S_HUB && view().hub_sel == 4, "a click on a greyed row: nothing");
+    v = view();
+    ui::render(v, px.data(), W, H);
+    shot("menu_hub_no_graphics", "bg_level.png");
+    g_saved.clear();
+    saves = g_rock_saves;
+    key(K_ENTER);
+    check(menu_test_screen() == ui::S_ROCK && view().rock_panel == kPanelAi,
+          "Enter on AI Companion: the AI panel (it needs no Graphics mod)");
+    key(K_G);
+    key(K_W);
+    key(K_H);
+    check(view().rock_panel == kPanelAi, "G, W, H there: nothing (the Graphics panels cannot open)");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_HUB && g_rock_saves == saves && g_saved.count(L"ai/service") == 1,
+          "Esc: only the AI panel saved (trr.ini keeps the graphics and weather values), back in the TRR menu");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_NONE, "Esc: closed");
     g_in_level = false;
 
     printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);

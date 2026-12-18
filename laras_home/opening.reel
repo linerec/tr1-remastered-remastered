@@ -19,20 +19,41 @@ cam .77 world 1.32 37.43 -1910 47.32 37.91 -1770 47.6 > 37.48 -1930 47.38 38 -19
 beat .84 read
 
 # The reverse of the window is opaque. Shoot along its inside face.
+# She answers at once. The friend comes before the favour.
 shot 4 12000 phone distant rain
 proof handset_v1
-lead 5350
+lead 900
 path 0 38.02 47.94 -112
 cam 0 world 2.14 35.19 -1970 49.82 37.38 -1900 47.88 > 35.21 -2010 48.89 38.08 -1940 47.97
-beat .89 amused
-say bea|confiding, laughing softly|So I told her, if you mention money first, Lara will hang up.|…그러니까, 돈 얘기부터 꺼내면 라라는 전화를 끊을 거라고 했지.
-say lara|a faint smile|Very wise.|현명하네.
+beat .42 amused
+say lara|answering the telephone, composed, a little tired|Croft Manor.|크로프트 저택입니다.
+say bea|delighted, bright, relieved to reach her|Lara! You're actually home. I've been ringing all week.|라라! 진짜 집에 있었네. 일주일 내내 전화했잖아.
+say lara|warm recognition, dry|Bea. [brief pause] I've been abroad. Somewhere without telephones.|비. …외국에 있었어. 전화 같은 건 없는 곳에.
+
+# Small talk. She keeps it light; the tomb is the one thing she means.
+shot 38 8000 phone dismiss
+path 0 38.02 47.94 -112
+cam 0 player 1.42 236 702 540 14 650 12 > 196 704 452 12 668 14
+beat .14 doubt
+beat .62 amused
+beat .82 distant
+say bea|curious, teasing|Somewhere nice?|좋은 데였어?
+say lara|dry, deadpan|Hot. Dusty. Somebody shot at me.|덥고, 먼지투성이에, 누가 날 쐈어.
+say bea|amused, unsurprised|So, the usual.|늘 그렇듯이네.
+say lara|softening, a private smile|The tomb was lovely, though.|그래도 무덤은 근사했어.
 
 shot 5 14500 phone dismiss
 path 0 38.02 47.94 -112
 cam 0 player 1.32 -370 673 620 35 599 15 > -318 686 557 29 630 22
-beat .55 glance
-beat .84 doubt
+beat .06 attend
+beat .2 doubt
+beat .33 amused
+beat .74 glance
+beat .92 doubt
+say bea|a little sheepish, getting to it|Listen, I'm actually ringing about something. Someone wants to meet you.|저기, 사실 용건이 있어서 전화했어. 널 만나고 싶다는 사람이 있어.
+say lara|wary, dry|That sounds like work.|일 얘기 같은데.
+say bea|confiding, laughing softly|So I told her, if you mention money first, Lara will hang up.|그래서 말해 뒀지. 돈 얘기부터 꺼내면 라라는 전화를 끊을 거라고.
+say lara|a faint smile|Very wise.|현명하네.
 say bea|gently persuasive|At least meet her. She's got something rather interesting to offer you.|그래도 한 번 만나 봐. 꽤 흥미로운 일을 제안하고 싶은가 봐.
 say lara|tired, reproachful, soft breath|Bea, I only got back from Petra yesterday. I haven't even unpacked.|비. 나 어제 페트라에서 돌아왔어. 아직 여행 가방도 안 풀었어.
 say bea|teasing|You unpack?|네가 여행 가방을 푸는 사람이었어?

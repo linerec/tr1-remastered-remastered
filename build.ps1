@@ -103,7 +103,9 @@ $tests = @(
     @('residents_test', ''),
     @('resident_actions_test', ''),
     @('cycle_test', 'src\bike_sim.cpp'),
-    @('testctl_test', '')
+    @('testctl_test', ''),
+    @('sky_test', ''),
+    @('ocean_test', '')
 )
 
 Push-Location $root

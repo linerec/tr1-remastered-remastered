@@ -2,8 +2,9 @@
 
 An unofficial fan-made gameplay mod for **Tomb Raider I** in *Tomb Raider I-III Remastered* (Steam). It joins the
 game's own start: on the title screen, under the game's logo, you choose **Classic** (the original game) or **TRR**,
-and **Customize** (Home, at any time) switches each feature on its own, saved for the next start. **Cheats** have a
-panel of their own (F11) and are off at every start. A weapon wheel (hold the middle mouse button, point, let go), a
+and **Customize** (Home, at any time) switches each feature on its own, saved for the next start. **F11** opens the
+TRR menu, one press from each panel: Features, Graphics, World, Weather, AI Companion and **Cheats** (off at every
+start). A weapon wheel (hold the middle mouse button, point, let go), a
 map and minimap of the places Lara has already seen (M; it
 fills in as she explores and marks the keyholes, puzzle slots, levers and locked doors she has found), modern over-the-shoulder aiming with a crosshair, face-forward strafing, auto ledge grab and climb, dash,
 double / infinite jump, headshots, hit feedback, fair enemy behaviour for free aim (Fair Combat), a chest
@@ -14,9 +15,10 @@ and a town with townsfolk round the house, and a motorbike to ride there, built 
 builder in [`laras_home/`](laras_home/README.md). West of the house lies Westborough, an unfinished bigger town with
 cabs, buses and saloons that Lara can drive.
 
-The **2.10.0-beta Home preview** starts when Lara leaves her room. Follow the telephone call to the Rust & Rain,
+The **Home preview** (since 2.10.0-beta) starts when Lara leaves her room. Follow the telephone call to the Rust & Rain,
 choose a companion and prepare for the expedition. Press **M** for objectives, **Tab** to cycle through them and
-**Space** to return to Lara. Westborough has changing weather, a bicycle and street encounters.
+**Space** to return to Lara. Westborough has changing weather, a bicycle and street encounters. Since 2.11.0-beta the weather, the hour, the
+sky and a moving sea at Lara's Home are set from its own panel (**H**, or **F11**).
 The [cinema guide](docs/CINEMA.md) covers the in-game scenes and the [resident guide](laras_home/world/README.md)
 covers local conversations and the optional companion. The companion is separate from the game ZIP.
 
@@ -92,7 +94,7 @@ the release notes.
 |---|---|
 | `src/proxy.cpp` | DLL entry, version check, export forwarding, the main hook, config and log |
 | `src/sha256.cpp` | SHA-256 for the version check (no dependencies) |
-| `src/menu.cpp` | the start screen, Customize and Cheats (what they do), the overlay window and the crosshair |
+| `src/menu.cpp` | the start screen, the TRR menu, Customize and Cheats (what they do), the overlay window and the crosshair |
 | `src/menu_draw.cpp` | how the menus look (GDI+), `src/menu_ui.h` between the two |
 | `src/gate.cpp` | holds the game's input back while a TRR menu or the map is open |
 | `src/<mod>.cpp` | one file per mod (`fly`, `god`, `grab`, `facing`, `camera`, ...) |

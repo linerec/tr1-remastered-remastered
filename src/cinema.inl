@@ -12,7 +12,8 @@ int shot_clock(int ms) {
     for(int j=g_scene.line-1;j>=0 && list[j].slate==c->slate;--j)ms+=list[j].duration;
     return ms;
 }
-bool mark_on_floor(uint8_t* it,const std::vector<Mark>& path,int ms){
+bool mark_on_floor(uint8_t* it,const std::vector<Mark>& path,int ms,bool lead=false){
+    if(lead)g_scene.turnLead=g_scene.turnWeight=0;
     if(path.empty())return false;
     const Mark* a=&path.front();
     const Mark* b=a;
@@ -34,13 +35,31 @@ bool mark_on_floor(uint8_t* it,const std::vector<Mark>& path,int ms){
     at<int32_t>(it,tr1::ITEM_POS_X)=x;
     at<int32_t>(it,tr1::ITEM_POS_Z)=z;
     at<int32_t>(it,tr1::ITEM_POS_Y)=h;
-    at<int16_t>(it,tr1::ITEM_ROT_Y)=yaw_of(a->yaw+std::remainder(b->yaw-a->yaw,360.)*u*u*(3-2*u));
+    const double d=std::remainder(b->yaw-a->yaw,360.);
+    double yaw=a->yaw+d*u*u*(3-2*u);
+    // Standing still, Lara looks before she turns. The hips start late and
+    // finish on the mark. The head takes the difference.
+    if(lead && a!=b && a->x==b->x && a->z==b->z && std::fabs(d)>3){
+        auto ease=[](double s){s=s<0?0.:s>1?1.:s;return s*s*(3-2*s);};
+        const double late=std::fabs(d)<50?.45:.3;
+        const double hips=(u-late)/(1-late);
+        yaw=a->yaw+d*ease(hips);
+        g_scene.turnLead=float(a->yaw+d*ease(u*1.4)-yaw);
+        if(hips>0 && hips<1){
+            const double seconds=(b->ms-a->ms)*(1-late)/1000.;
+            const double rate=std::fabs(d)*6*hips*(1-hips)/(std::max)(.05,seconds);
+            g_scene.turnWeight=float((std::min)(1.,rate/35.)*(std::min)(1.,hips*5)*(std::min)(1.,(1-hips)*5));
+            g_scene.turnStep=float(std::fabs(yaw-a->yaw));
+            g_scene.turnRight=d>0;
+        }
+    }
+    at<int16_t>(it,tr1::ITEM_ROT_Y)=yaw_of(yaw);
     return true;
 }
 void place_cast(uint8_t* actor,const StageCue& c,int ms){
     g_scene.stride=g_scene.peerStride=-1;
     const auto& cues=g_script.talks[g_scene.talk].cues;
-    if(mark_on_floor(actor,c.path,ms)){
+    if(mark_on_floor(actor,c.path,ms,true)){
         g_scene.stride=stride_frame(cues,g_scene.line,ms,false);
         if(at<int16_t>(actor,tr1::ITEM_ANIM)!=tr1::ANIM_STOP)lara_stand(actor);
     }else if(!c.path.empty() && !g_scene.failed){

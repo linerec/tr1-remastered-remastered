@@ -260,7 +260,7 @@ vec3 rk_weather(vec3 c,float depth) {
     bool outside=rk_open(eye);
     if(!outside && dist<1300.)return c;
     if(uShowers.x>0.) {
-        vec3 veil=mix(vec3(.42,.487,.56),vec3(.081,.138,.216),uHomeTime.x);
+        vec3 veil=uAtm[0].x>.5 ? rk_enc(uAtm[10].rgb*.5) : mix(vec3(.42,.487,.56),vec3(.081,.138,.216),uHomeTime.x);
         float amount=smoothstep(1800.,32000.,dist)*uShowers.x;
         if(!outside)amount=0.;
         c=mix(c,veil,amount*(depth>=.9999999?.78:.57));
@@ -268,7 +268,7 @@ vec3 rk_weather(vec3 c,float depth) {
         c+=streak*vec3(.288,.34,.42)*(.64+.4*uHomeTime.x);
     }
     if(uSnowAir.x>0.) {
-        vec3 pale=mix(vec3(.74,.78,.83),vec3(.115,.16,.235),uHomeTime.x);
+        vec3 pale=uAtm[0].x>.5 ? rk_enc(uAtm[10].rgb*.62) : mix(vec3(.74,.78,.83),vec3(.115,.16,.235),uHomeTime.x);
         if(outside)c=mix(c,pale,smoothstep(1500.,26000.,dist)*uSnowAir.x*(depth>=.9999999?.62:.46));
         c+=rk_flakes(eye,ray,dist)*mix(vec3(.6,.63,.68),vec3(.2,.23,.3),uHomeTime.x);
     }

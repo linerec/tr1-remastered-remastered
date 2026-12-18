@@ -12,6 +12,8 @@ struct Fall {
 enum class Mode { Auto, Clear, Shower, Wet };
 // The photographed hour is independent of the residents' persistent clock.
 inline std::atomic<int>& exposure(){static std::atomic<int> t{-1};return t;}
+// The test channel's hour (testctl: sky <hour>), over a scene's and the player's: -1 none.
+inline std::atomic<float>& test_hour(){static std::atomic<float> h{-1.f};return h;}
 inline std::atomic<float>& shower(){static std::atomic<float> s{-1};return s;}
 inline Fall current(int ticks, Mode mode);
 
