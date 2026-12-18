@@ -186,7 +186,7 @@ and night lighting. The offline companion is optional and ships separately as so
 [residents](../laras_home/world/README.md) for the player-facing settings. Check both language packs,
 all active WAV references and the matching motion, vehicle and level headers before distributing.
 
-**2.11.0-beta** (2026-12-18; from `trr-dev`, still an unfinished preview; Lara's Home files: the 2.10.0-beta town
+**2.11.0-beta** (2026-12-18, 5c991f3, on Nexus; still an unfinished preview; Lara's Home files: the 2.10.0-beta town
 build with the opening's new cinema output, `package.ps1 -LarasHome <town> -Cinema <reel>`): weather and the hour
 at Lara's Home (panel H), a sky worked out by the hour and the weather (`src/home_sky.inl`, `sky_atmo.h`,
 `sky_photo.h`), a moving ocean (`src/home_ocean.inl`, `ocean_spec.h`), the F11 TRR menu (`menu.cpp` hub), the
@@ -786,7 +786,22 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   Gallery: Codex's five pictures of the Rust & Rain with captions, placed first (42 items) by the same pointer events
   sent from the page. "Generative AI usage" on the General page: AI-Generated ticked for the mod content and for media
   (the page text), with a line on how AI was used. One Save answered 403; the same Save went through on the next try.
-  The file's scan: "Safe to use"; the mod page's "Virus scan" line reads "Some suspicious files".
+  The file's scan: "Safe to use"; the mod page's "Virus scan" line read "Some suspicious files" that day and "Safe
+  to use" by the next.
+- 2026-12-18: `TRR-2.11.0-beta.zip` (from 5c991f3 on `trr-dev` and `main`, CI green on both; tomb1.dll SHA-256
+  6D3CE4DC...2DD3F, zip 3092EE5A...14E49, 230.0 MB; Lara's Home from the 2.10.0-beta town build plus the opening's new
+  cinema output) was uploaded the same way (26 parts of 9 MB, joined and checked in the page): "Update existing file"
+  on the 2.10.0-beta main file, which moved to "Old files", "Update mod version" ticked, eight changelog lines that
+  start with UNFINISHED PREVIEW. Before the upload: `build.ps1 -Test` passed, the zip's Lara's Home files matched the
+  installed ones byte for byte, and the new DLL loaded Lara's Home in a small background window. Short description
+  329 of 350. Description: "New in 2.11.0-beta: Weather, sky and sea (an UNFINISHED preview)" with five items and
+  seven `[img]` pictures, then the 2.10 text under "Also in this preview (since 2.10.0-beta)"; the intro, the cheats
+  now reached through the F11 menu (three places), commit and hashes, a 2.11.0-beta line under the changes, a known
+  issue for the new weather, and the new sound effects named as AI-generated. Gallery: eight pictures with captions
+  placed first (50 items) by the pointer events sent from the page; the coast ones were taken in clear weather set
+  through `trr_test.ini` (`[weather] kind=0`, `wet=0`), because the saved setting was snow, and the menu picture
+  was redrawn by `menu_test` (`TRR_MENU_PNG`) so that it shows the new version. Every Save went through first time;
+  the mod page's "Virus scan" line reads "Safe to use".
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
   (owenkdev, 03 Dec 10:46PM) asks for the exact ledge-grab moves (open item 10).
 - What was learned about the quarantine: Nexus publishes no list of blocked file types. Its help page names
