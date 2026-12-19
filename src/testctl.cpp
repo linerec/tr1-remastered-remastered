@@ -223,20 +223,17 @@ void write_done() {
     }
 }
 
-// Runs commands until one waits. True while the queue is not empty.
+// Runs commands until one waits or requests a shot. True while work, a wait, or a shot is pending.
 bool run_queue() {
+    if (wait_tick_consume(g_wait)) return true;
+    {
+        std::lock_guard<std::mutex> lk(g_shot_mx);
+        if (!g_shot_path.empty()) {
+            if (!g_shot_done) return true;   // the picture is not taken yet
+            g_shot_path.clear();
+        }
+    }
     while (!g_queue.empty()) {
-        if (g_wait > 0) {
-            --g_wait;
-            return true;
-        }
-        {
-            std::lock_guard<std::mutex> lk(g_shot_mx);
-            if (!g_shot_path.empty()) {
-                if (!g_shot_done) return true;   // the picture is not taken yet
-                g_shot_path.clear();
-            }
-        }
         std::istringstream in(g_queue.front());
         g_queue.pop_front();
         ++g_ran;
@@ -252,7 +249,8 @@ bool run_queue() {
             g_keys = 0;
             g_keys_left = 0;
         } else if (op == "wait") {
-            in >> g_wait;
+            int n = 0;
+            if (in >> n && wait_command_begin(g_wait, n)) return true;
         } else if (op == "beside") {
             int index=0, side=1;
             auto base=*reinterpret_cast<uint8_t**>(g_base+tr1::RVA_ITEMS_PTR);
@@ -362,18 +360,12 @@ bool run_queue() {
             g_shot_ui = op == "shotui";
             g_shot_map = target;
             g_shot_done = false;
+            return true;
         } else if (!op.empty() && op[0] != '#') {
             log("testctl: unknown command '%s'", op.c_str());
         }
     }
-    {   // a picture asked for last: wait for it before saying done
-        std::lock_guard<std::mutex> lk(g_shot_mx);
-        if (!g_shot_path.empty()) {
-            if (!g_shot_done) return true;
-            g_shot_path.clear();
-        }
-    }
-    return false;
+    return g_wait > 0;
 }
 
 }  // namespace

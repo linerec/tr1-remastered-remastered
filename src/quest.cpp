@@ -2698,19 +2698,41 @@ bool quest_test_playclip(const char* kind, const char* id, int start_frame) {
     if (std::strcmp(kind, "mot") == 0) {
         if (!id || !*id) return false;
         const poses::Clip* clip = poses::bank().find(0, id);
-        if (!clip || clip->size() <= 0) return false;
-        int sf = start_frame;
-        if (sf < 0) sf = 0;
-        if (sf >= clip->size()) sf = clip->loop ? (sf % clip->size()) : (clip->size() - 1);
-        performance::playclip = performance::Playclip{};
-        performance::playclip.mode = 1;
-        strncpy_s(performance::playclip.name, id, _TRUNCATE);
-        performance::playclip.frame = sf;
-        performance::playclip.pdp_anim = -1;
-        home_draw::stage(home_draw::player, lara, 1409, clip->at(sf));
-        log("testctl: playclip mot %s start=%d len=%d loop=%d",
-            id, sf, clip->size(), clip->loop ? 1 : 0);
-        return true;
+        if (clip && clip->size() > 0) {
+            int sf = start_frame;
+            if (sf < 0) sf = 0;
+            if (sf >= clip->size()) sf = clip->loop ? (sf % clip->size()) : (clip->size() - 1);
+            performance::playclip = performance::Playclip{};
+            performance::playclip.mode = 1;
+            strncpy_s(performance::playclip.name, id, _TRUNCATE);
+            performance::playclip.frame = sf;
+            performance::playclip.pdp_anim = -1;
+            home_draw::stage(home_draw::player, lara, 1409, clip->at(sf));
+            log("testctl: playclip mot %s start=%d len=%d loop=%d",
+                id, sf, clip->size(), clip->loop ? 1 : 0);
+            return true;
+        }
+        veh_rt::LaraRiderFrame cf{};
+        int ccount = 0;
+        bool cloop = false;
+        if (veh_rt::find_car_clip_frame(id, start_frame, cf, &ccount, &cloop) && ccount > 0) {
+            int sf = start_frame;
+            if (sf < 0) sf = 0;
+            if (sf >= ccount) sf = cloop ? (sf % ccount) : (ccount - 1);
+            veh_rt::find_car_clip_frame(id, sf, cf, nullptr, nullptr);
+            street::Frame sf_frame{};
+            std::memcpy(&sf_frame, &cf, sizeof(cf));
+            performance::playclip = performance::Playclip{};
+            performance::playclip.mode = 1;
+            strncpy_s(performance::playclip.name, id, _TRUNCATE);
+            performance::playclip.frame = sf;
+            performance::playclip.pdp_anim = -1;
+            home_draw::stage(home_draw::player, lara, 1409, sf_frame);
+            log("testctl: playclip mot %s (car_clips) start=%d len=%d loop=%d",
+                id, sf, ccount, cloop ? 1 : 0);
+            return true;
+        }
+        return false;
     }
     if (std::strcmp(kind, "pdp") == 0) {
         if (!id || !*id) return false;

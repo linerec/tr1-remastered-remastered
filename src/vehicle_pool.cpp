@@ -1189,6 +1189,118 @@ bool VehicleRegistry::verify_invariants(const veh::GarageData* g, std::string* o
 }
 
 // ---------------------------------------------------------------------------
+// VehicleRegistryOwner (single runtime lifetime owner + explicit final-exit unbind)
+// ---------------------------------------------------------------------------
+void VehicleRegistryOwner::bind_external_backend(IItemReservationBackend* external_backend) {
+    if (external_backend == bound_external_ && (external_backend != nullptr) == reg_.has_external_backend()) {
+        return;
+    }
+    if (bound_external_ || reg_.has_external_backend()) {
+        (void)reg_.unbind_reservation_backend(bound_external_, true);
+        bound_external_ = nullptr;
+    }
+    if (external_backend) {
+        reg_.set_reservation_backend(external_backend);
+        bound_external_ = external_backend;
+    }
+}
+
+bool VehicleRegistryOwner::unbind_external_backend(IItemReservationBackend* expected, bool force_clear) {
+    const bool ok = reg_.unbind_reservation_backend(expected, force_clear);
+    if (ok && !reg_.has_external_backend()) {
+        bound_external_ = nullptr;
+    }
+    return ok;
+}
+
+void VehicleRegistryOwner::reset_for_reload() {
+    // Ordinary level reload resets active instances while preserving an attached external backend.
+    reg_.reset();
+}
+
+void VehicleRegistryOwner::shutdown_final() {
+    // Final runtime exit / DLL unload explicitly unbinds any borrowed external backend first
+    // (releasing vehicle-owned slots and preserving foreign claims), then resets to the default backend.
+    if (bound_external_ || reg_.has_external_backend()) {
+        (void)reg_.unbind_reservation_backend(bound_external_, true);
+        bound_external_ = nullptr;
+    }
+    reg_.reset(nullptr);
+}
+
+VehicleHandle VehicleRegistryOwner::register_fixed(int native_item, const char* def_id, int object_id,
+                                                   float x, float y, float z, float yaw, int room) {
+    return reg_.register_fixed(native_item, def_id, object_id, x, y, z, yaw, room);
+}
+
+VehicleHandle VehicleRegistryOwner::register_traffic(int native_item, const char* def_id, int object_id, int orig_quest_npc,
+                                                     float x, float y, float z, float yaw, int room) {
+    return reg_.register_traffic(native_item, def_id, object_id, orig_quest_npc, x, y, z, yaw, room);
+}
+
+VehicleHandle VehicleRegistryOwner::acquire_carrier(const char* def_id, CarrierRole role, int bay_index, const char* spawn_id,
+                                                    float lara_x, float lara_z, float cam_fx, float cam_fz,
+                                                    float spawn_x, float spawn_y, float spawn_z, float spawn_yaw, int spawn_room,
+                                                    veh::GarageData* garage,
+                                                    CarrierOccupiedFn occupied_fn, void* occupied_ctx) {
+    return reg_.acquire_carrier(def_id, role, bay_index, spawn_id,
+                                lara_x, lara_z, cam_fx, cam_fz,
+                                spawn_x, spawn_y, spawn_z, spawn_yaw, spawn_room,
+                                garage, occupied_fn, occupied_ctx);
+}
+
+bool VehicleRegistryOwner::release_carrier(VehicleHandle h, veh::GarageData* garage) {
+    return reg_.release_carrier(h, garage);
+}
+
+bool VehicleRegistryOwner::bind_to_bay(VehicleHandle h, int bay, veh::GarageData& g) {
+    return reg_.bind_to_bay(h, bay, g);
+}
+
+bool VehicleRegistryOwner::release_bay_binding(int bay, veh::GarageData& g, bool despawn_if_leased) {
+    return reg_.release_bay_binding(bay, g, despawn_if_leased);
+}
+
+bool VehicleRegistryOwner::mark_instance_wrecked(VehicleHandle h, veh::GarageData* g, bool* out_permanent_loss) {
+    return reg_.mark_instance_wrecked(h, g, out_permanent_loss);
+}
+
+bool VehicleRegistryOwner::recover_bay_instance(int bay, veh::GarageData& g,
+                                                float x, float y, float z, float yaw, int room) {
+    return reg_.recover_bay_instance(bay, g, x, y, z, yaw, room);
+}
+
+bool VehicleRegistryOwner::apply_direct_part_damage(VehicleHandle h, const veh::VehicleDef& def,
+                                                    const char* part_id, float amount, veh::DamageEvents& out_ev) {
+    VehicleInstance* inst = reg_.find(h);
+    if (!inst) return false;
+    return VehicleRegistry::apply_direct_part_damage(*inst, def, part_id, amount, out_ev);
+}
+
+GunHitResult VehicleRegistryOwner::ray_test(float ox, float oy, float oz, float dx, float dy, float dz,
+                                            float max_dist, VehicleHandle ignore_handle) const {
+    return ray_test_vehicles(reg_, ox, oy, oz, dx, dy, dz, max_dist, ignore_handle);
+}
+
+VehicleInstance* VehicleRegistryOwner::find_by_id(uint32_t id) {
+    if (id == 0u) return nullptr;
+    for (int i = 0; i < reg_.slot_count(); ++i) {
+        VehicleInstance* inst = reg_.slot(i);
+        if (inst && inst->active && !inst->suspended && inst->handle.id == id) return inst;
+    }
+    return nullptr;
+}
+
+const VehicleInstance* VehicleRegistryOwner::find_by_id(uint32_t id) const {
+    if (id == 0u) return nullptr;
+    for (int i = 0; i < reg_.slot_count(); ++i) {
+        const VehicleInstance* inst = reg_.slot(i);
+        if (inst && inst->active && !inst->suspended && inst->handle.id == id) return inst;
+    }
+    return nullptr;
+}
+
+// ---------------------------------------------------------------------------
 // ReloadDetector & Narrow Dismount Guard
 // ---------------------------------------------------------------------------
 bool ReloadDetector::check(uint32_t level_gen, int level, uintptr_t rooms_ptr, uintptr_t lara_ptr,
@@ -1731,6 +1843,13 @@ bool parse_veh_command(const char* args, VehCmd& out) {
         copy_str(out.part_id, part);
         return true;
     }
+    if (std::strcmp(verb, "despawn") == 0) {
+        int id = -1;
+        if (sscanf_s(args, "%d", &id) != 1 || id <= 0) return false;
+        out.kind = VehCmdKind::Despawn;
+        out.inst_id = id;
+        return true;
+    }
     if (std::strcmp(verb, "drive") == 0) {
         int id = -1;
         char sc[128] = {};
@@ -1738,6 +1857,33 @@ bool parse_veh_command(const char* args, VehCmd& out) {
         out.kind = VehCmdKind::Drive;
         out.inst_id = id;
         copy_str(out.script, sc);
+        return true;
+    }
+    if (std::strcmp(verb, "route") == 0) {
+        int id = -1;
+        float max_spd = 0.0f;
+        int consumed = 0;
+        if (sscanf_s(args, "%d %f%n", &id, &max_spd, &consumed) < 2 || id <= 0 || max_spd <= 5.0f || max_spd > 350.0f) {
+            return false;
+        }
+        const char* p = args + consumed;
+        int cnt = 0;
+        while (*p && cnt < VehicleInstance::kMaxRoutePoints) {
+            while (*p && std::isspace(static_cast<unsigned char>(*p))) ++p;
+            if (!*p) break;
+            float rx = 0.0f, rz = 0.0f;
+            int step_n = 0;
+            if (sscanf_s(p, "%f,%f%n", &rx, &rz, &step_n) < 2 || step_n <= 0) return false;
+            out.route_x[cnt] = rx;
+            out.route_z[cnt] = rz;
+            ++cnt;
+            p += step_n;
+        }
+        if (cnt <= 0) return false;
+        out.kind = VehCmdKind::Route;
+        out.inst_id = id;
+        out.max_speed = max_spd;
+        out.route_count = cnt;
         return true;
     }
     if (std::strcmp(verb, "bail") == 0) {
@@ -1755,7 +1901,225 @@ bool parse_veh_command(const char* args, VehCmd& out) {
         out.inst_id = id;
         return true;
     }
+    if (std::strcmp(verb, "garage") == 0) {
+        char sub[24] = {};
+        int consumed = 0;
+        if (sscanf_s(args, "%23s%n", sub, static_cast<unsigned>(sizeof(sub)), &consumed) < 1) return false;
+        for (char* c = sub; *c; ++c) *c = static_cast<char>(std::tolower(static_cast<unsigned char>(*c)));
+        const char* rest = args + consumed;
+        out.kind = VehCmdKind::Garage;
+        if (std::strcmp(sub, "state") == 0) {
+            out.garage_op = VehGarageOp::State;
+            return true;
+        }
+        if (std::strcmp(sub, "claim") == 0) {
+            int id = -1, bay = -1;
+            if (sscanf_s(rest, "%d %d", &id, &bay) != 2 || id <= 0 || bay < 0 || bay >= veh::kGarageBays) return false;
+            out.garage_op = VehGarageOp::Claim;
+            out.inst_id = id;
+            out.bay = bay;
+            return true;
+        }
+        if (std::strcmp(sub, "release") == 0) {
+            int bay = -1;
+            if (sscanf_s(rest, "%d", &bay) != 1 || bay < 0 || bay >= veh::kGarageBays) return false;
+            out.garage_op = VehGarageOp::Release;
+            out.bay = bay;
+            return true;
+        }
+        if (std::strcmp(sub, "repair") == 0) {
+            int bay = -1;
+            if (sscanf_s(rest, "%d", &bay) != 1 || bay < 0 || bay >= veh::kGarageBays) return false;
+            out.garage_op = VehGarageOp::Repair;
+            out.bay = bay;
+            return true;
+        }
+        if (std::strcmp(sub, "cover") == 0) {
+            int bay = -1;
+            if (sscanf_s(rest, "%d", &bay) != 1 || bay < 0 || bay >= veh::kGarageBays) return false;
+            out.garage_op = VehGarageOp::Cover;
+            out.bay = bay;
+            return true;
+        }
+        if (std::strcmp(sub, "rebuild") == 0) {
+            int bay = -1;
+            if (sscanf_s(rest, "%d", &bay) != 1 || bay < 0 || bay >= veh::kGarageBays) return false;
+            out.garage_op = VehGarageOp::Rebuild;
+            out.bay = bay;
+            return true;
+        }
+        if (std::strcmp(sub, "upgrade") == 0) {
+            int bay = -1;
+            char slot_s[24] = {};
+            if (sscanf_s(rest, "%d %23s", &bay, slot_s, static_cast<unsigned>(sizeof(slot_s))) != 2 ||
+                bay < 0 || bay >= veh::kGarageBays) return false;
+            out.garage_op = VehGarageOp::Upgrade;
+            out.bay = bay;
+            if (ieq(slot_s, "engine")) out.upgrade_slot = veh::UpgradeSlot::Engine;
+            else if (ieq(slot_s, "brakes")) out.upgrade_slot = veh::UpgradeSlot::Brakes;
+            else if (ieq(slot_s, "tyres_sport")) out.upgrade_slot = veh::UpgradeSlot::TyresSport;
+            else if (ieq(slot_s, "tyres_offroad")) out.upgrade_slot = veh::UpgradeSlot::TyresOffroad;
+            else if (ieq(slot_s, "susp_sport")) out.upgrade_slot = veh::UpgradeSlot::SuspensionSport;
+            else if (ieq(slot_s, "susp_rally")) out.upgrade_slot = veh::UpgradeSlot::SuspensionRally;
+            else if (ieq(slot_s, "armour")) out.upgrade_slot = veh::UpgradeSlot::Armour;
+            else if (ieq(slot_s, "nitrous")) out.upgrade_slot = veh::UpgradeSlot::Nitrous;
+            else return false;
+            return true;
+        }
+        if (std::strcmp(sub, "trial") == 0) {
+            int id = -1, idx = -1;
+            if (sscanf_s(rest, "%d %d", &id, &idx) != 2 || id <= 0 || idx < 0 || idx >= veh::kMaxTrials) return false;
+            out.garage_op = VehGarageOp::Trial;
+            out.inst_id = id;
+            out.trial_idx = idx;
+            return true;
+        }
+        return false;
+    }
     return false;
+}
+
+bool compute_route_input(VehicleInstance& inst, const veh::VehicleDef& def, veh::Input& out_in) {
+    out_in = veh::Input{};
+    if (!inst.route_active || inst.route_count <= 0 || inst.route_at >= inst.route_count) {
+        inst.route_active = false;
+        return false;
+    }
+
+    const veh::SimState& s = inst.sim;
+    auto clampf = [](float v, float lo, float hi) -> float {
+        return (v < lo) ? lo : ((v > hi) ? hi : v);
+    };
+
+    // Advance intermediate waypoints when reached or passed along current segment
+    while (inst.route_at + 1 < inst.route_count) {
+        const float wx = inst.route_x[inst.route_at];
+        const float wz = inst.route_z[inst.route_at];
+        const float dist = std::hypot(wx - s.x, wz - s.z);
+        const float sx = wx - inst.route_seg_x0;
+        const float sz = wz - inst.route_seg_z0;
+        const float slen = std::hypot(sx, sz);
+        const float proj = (slen > 1.0f) ? (((s.x - inst.route_seg_x0) * sx + (s.z - inst.route_seg_z0) * sz) / slen) : 0.0f;
+        if (dist < 1750.0f || (slen > 256.0f && proj >= slen - 900.0f && dist < 3072.0f)) {
+            inst.route_seg_x0 = wx;
+            inst.route_seg_z0 = wz;
+            ++inst.route_at;
+        } else {
+            break;
+        }
+    }
+
+    const float wx = inst.route_x[inst.route_at];
+    const float wz = inst.route_z[inst.route_at];
+    const float dist = std::hypot(wx - s.x, wz - s.z);
+    const bool is_last = (inst.route_at == inst.route_count - 1);
+
+    // Final waypoint arrival: brake smoothly to rest
+    if (is_last && dist < 1200.0f) {
+        if (std::fabs(s.speed) <= 4.0f) {
+            inst.route_active = false;
+            return false;
+        }
+        out_in.gas = 0.0f;
+        out_in.brake = (s.speed > 0.5f) ? 1.0f : 0.0f;
+        ++inst.route_ticks;
+        return true;
+    }
+
+    // Pure-pursuit lookahead point projected onto active polyline (converges smoothly onto road centerline)
+    const float lookahead = clampf(1500.0f + std::fabs(s.speed) * 14.0f, 1500.0f, 3400.0f);
+    float tx = wx, tz = wz;
+    {
+        const float sx = wx - inst.route_seg_x0;
+        const float sz = wz - inst.route_seg_z0;
+        const float slen = std::hypot(sx, sz);
+        if (slen > 64.0f) {
+            const float ux = sx / slen, uz = sz / slen;
+            const float proj = clampf((s.x - inst.route_seg_x0) * ux + (s.z - inst.route_seg_z0) * uz, 0.0f, slen);
+            const float adv = proj + lookahead;
+            if (adv <= slen || is_last) {
+                const float cadv = (adv <= slen) ? adv : slen;
+                tx = inst.route_seg_x0 + ux * cadv;
+                tz = inst.route_seg_z0 + uz * cadv;
+            } else {
+                const float rem = adv - slen;
+                const float nx = inst.route_x[inst.route_at + 1] - wx;
+                const float nz = inst.route_z[inst.route_at + 1] - wz;
+                const float nlen = std::hypot(nx, nz);
+                if (nlen > 64.0f) {
+                    const float crem = (rem < nlen) ? rem : nlen;
+                    tx = wx + (nx / nlen) * crem;
+                    tz = wz + (nz / nlen) * crem;
+                }
+            }
+        }
+    }
+
+    const float dx = tx - s.x;
+    const float dz = tz - s.z;
+    const float tdist = std::hypot(dx, dz);
+    const float wb = clampf((def.body.front + def.body.rear) * 0.58f, 600.0f, 2200.0f);
+    const float max_steer_rad = (std::max)(0.15f, clampf(def.handling.steer_deg, 1.0f, 75.0f) * (3.14159265f / 180.0f));
+
+    float target_spd = clampf(inst.route_max_speed, 18.0f, def.handling.top_speed * 0.85f);
+    if (tdist > 32.0f) {
+        const float want_yaw = std::atan2(dx, dz);
+        const float err = veh::wrap_angle(want_yaw - s.yaw);
+        const float kappa = (2.0f * std::sin(err)) / (std::max)(tdist, wb * 0.95f);
+        float want_steer = std::atan(kappa * wb);
+        if (std::fabs(err) > 0.65f) {
+            want_steer = (err >= 0.0f) ? max_steer_rad : -max_steer_rad;
+        }
+        out_in.steer = clampf(want_steer / max_steer_rad, -1.0f, 1.0f);
+
+        const float abs_k = std::fabs(kappa);
+        if (abs_k > 1e-4f) {
+            const float safe_lat = 4.2f * clampf(def.handling.grip, 0.25f, 3.0f);
+            float v_curv = std::sqrt(safe_lat / abs_k);
+            if (std::fabs(want_steer) > max_steer_rad * 0.60f) {
+                v_curv = (std::min)(v_curv, (std::max)(28.0f, def.handling.top_speed * 0.24f));
+            }
+            target_spd = (std::min)(target_spd, (std::max)(26.0f, v_curv));
+        }
+    }
+
+    // Look ahead to upcoming corner angle so the car brakes BEFORE 90-degree turns
+    if (!is_last) {
+        const float sx0 = wx - inst.route_seg_x0;
+        const float sz0 = wz - inst.route_seg_z0;
+        const float sx1 = inst.route_x[inst.route_at + 1] - wx;
+        const float sz1 = inst.route_z[inst.route_at + 1] - wz;
+        const float l0 = std::hypot(sx0, sz0);
+        const float l1 = std::hypot(sx1, sz1);
+        if (l0 > 64.0f && l1 > 64.0f) {
+            const float dot = clampf((sx0 * sx1 + sz0 * sz1) / (l0 * l1), -1.0f, 1.0f);
+            const float turn_ang = std::acos(dot);
+            if (turn_ang > 0.45f && dist < 14336.0f) {
+                const float apex_spd = (turn_ang > 1.05f) ? 34.0f : 48.0f;
+                const float blend = clampf((dist - 3584.0f) / 10752.0f, 0.0f, 1.0f);
+                const float v_turn = apex_spd + blend * (target_spd - apex_spd);
+                target_spd = (std::min)(target_spd, v_turn);
+            }
+        }
+    } else if (dist < 12288.0f) {
+        // Braking approach toward final destination
+        const float v_stop = (std::max)(14.0f, std::sqrt(2.0f * 1.4f * dist));
+        target_spd = (std::min)(target_spd, v_stop);
+    }
+
+    if (s.speed < target_spd - 2.0f) {
+        out_in.gas = clampf((target_spd - s.speed) / 22.0f, 0.22f, 1.0f);
+        out_in.brake = 0.0f;
+    } else if (s.speed > target_spd + 5.0f) {
+        out_in.gas = 0.0f;
+        out_in.brake = clampf((s.speed - target_spd) / 28.0f, 0.20f, 0.95f);
+    } else {
+        out_in.gas = 0.20f;
+        out_in.brake = 0.0f;
+    }
+
+    ++inst.route_ticks;
+    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -2623,12 +2987,13 @@ void stabilize_vehicle_step(veh::SimState& s, const veh::VehicleDef& def, veh::W
     }
 
     // 3. Grounded attitude & ride-height stabilization: prevents positive-feedback pitch/roll
-    //    lift when wheels unload under hard acceleration or sharp cornering, while preserving
-    //    real jumps, hops, blast impulses (vy < -22 or floor drop), and road hills/slopes.
+    //    lift when wheels unload under hard acceleration or sharp cornering, and keeps all four
+    //    wheels planted on road ramps (e.g. room 199 14-deg climb), while preserving real jumps,
+    //    hops, and blast impulses (upward vy relative to the road slope > 24 u/t).
     int grounded_cnt = 0;
     for (int w = 0; w < 4; ++w) if (s.wheel_ground[w]) ++grounded_cnt;
     const bool overturned = (std::fabs(s.roll) > 1.2f || std::fabs(s.pitch) > 1.2f);
-    if (!overturned && !s.submerged && s.vy >= -22.0f && s.vy <= 45.0f) {
+    if (!overturned && !s.submerged && s.vy <= 45.0f) {
         const float sn = std::sin(s.yaw), cs = std::cos(s.yaw);
         const float fz = (def.wheel_count >= 2) ? def.wheels[0].pos.z : (def.body.front * 0.63f);
         const float rz = (def.wheel_count >= 4) ? def.wheels[2].pos.z : -(def.body.rear * 0.63f);
@@ -2644,17 +3009,27 @@ void stabilize_vehicle_step(veh::SimState& s, const veh::VehicleDef& def, veh::W
         const float yl = gl.wall ? cg.floor : gl.floor;
         const float yx = gx.wall ? cg.floor : gx.floor;
         const float mid_floor = 0.5f * (yf + yr);
+        const float true_terr_pitch = std::atan2(yr - yf, wb);
+        const float expected_slope_vy = -s.speed * std::sin(true_terr_pitch);
+        const bool jump_launch = (s.vy < expected_slope_vy - 24.0f);
         const float max_lift = (std::max)(18.0f, def.handling.susp_travel * 0.35f);
-        const bool was_on_floor = (std::fabs(prev_y - mid_floor) <= max_lift + 16.0f);
+        const bool was_on_floor = (std::fabs(prev_y - mid_floor) <= max_lift + 64.0f);
         const bool near_floor   = (std::fabs(s.y - mid_floor) <= 180.0f);
 
-        if (grounded_cnt >= 1 || (def.wheel_count > 2 && was_on_floor && near_floor)) {
-            const float true_terr_pitch = std::atan2(yr - yf, wb);
+        if (!jump_launch && (grounded_cnt >= 1 || (def.wheel_count > 2 && was_on_floor && near_floor))) {
             const float max_dyn_pitch = ((def.handling.pitch_deg > 1.0f ? def.handling.pitch_deg : 4.0f) * kPiLocal / 180.0f) * 1.15f;
-            const float lo_p = true_terr_pitch - max_dyn_pitch;
-            const float hi_p = true_terr_pitch + max_dyn_pitch;
-            if (s.pitch < lo_p) s.pitch = lo_p;
-            if (s.pitch > hi_p) s.pitch = hi_p;
+            if (def.wheel_count > 2 && std::fabs(true_terr_pitch) > 0.04f) {
+                // Blend chassis pitch toward steep road ramps so driven rear wheels never unload into mid-air.
+                s.pitch += (true_terr_pitch - s.pitch) * 0.50f;
+                const float slope_tol = (std::min)(max_dyn_pitch, 0.025f);
+                if (s.pitch < true_terr_pitch - slope_tol) s.pitch = true_terr_pitch - slope_tol;
+                if (s.pitch > true_terr_pitch + slope_tol) s.pitch = true_terr_pitch + slope_tol;
+            } else {
+                const float lo_p = true_terr_pitch - max_dyn_pitch;
+                const float hi_p = true_terr_pitch + max_dyn_pitch;
+                if (s.pitch < lo_p) s.pitch = lo_p;
+                if (s.pitch > hi_p) s.pitch = hi_p;
+            }
 
             if (def.wheel_count > 2) {
                 const float true_terr_roll = std::atan2(yx - yl, 2.0f * hw);
@@ -2667,7 +3042,7 @@ void stabilize_vehicle_step(veh::SimState& s, const veh::VehicleDef& def, veh::W
 
             if (s.y < mid_floor - max_lift || s.y > mid_floor + max_lift) {
                 s.y = mid_floor;
-                s.vy = 0.0f;
+                s.vy = expected_slope_vy;
                 const float travel = (std::max)(12.0f, (std::min)(1000.0f, def.handling.susp_travel));
                 const float stiff  = (std::max)(0.05f, (std::min)(5.0f, def.handling.susp_stiff));
                 const float comp_eq = (std::min)(6.0f / stiff, travel * 0.45f);
@@ -2753,6 +3128,549 @@ int emit_checkpoint_beacon_billboards(const veh::ActivityState& st, uint32_t tic
         b.kind = FxSpriteKind::Spark;
     }
     return n;
+}
+
+// ---------------------------------------------------------------------------
+// Kimodo / animtool named car clips (MOT1 + motions.json / clip_events.json)
+// ---------------------------------------------------------------------------
+namespace {
+
+struct Quat4f {
+    float x = 0.0f, y = 0.0f, z = 0.0f, w = 1.0f;
+};
+
+Quat4f mat3_to_quat(const float m[9]) {
+    Quat4f q{};
+    const float tr = m[0] + m[4] + m[8];
+    if (tr > 0.0f) {
+        const float s = std::sqrt(tr + 1.0f) * 2.0f;
+        q.w = 0.25f * s;
+        q.x = (m[7] - m[5]) / s;
+        q.y = (m[2] - m[6]) / s;
+        q.z = (m[3] - m[1]) / s;
+    } else if (m[0] > m[4] && m[0] > m[8]) {
+        const float s = std::sqrt((std::max)(1e-12f, 1.0f + m[0] - m[4] - m[8])) * 2.0f;
+        q.w = (m[7] - m[5]) / s;
+        q.x = 0.25f * s;
+        q.y = (m[1] + m[3]) / s;
+        q.z = (m[2] + m[6]) / s;
+    } else if (m[4] > m[8]) {
+        const float s = std::sqrt((std::max)(1e-12f, 1.0f + m[4] - m[0] - m[8])) * 2.0f;
+        q.w = (m[2] - m[6]) / s;
+        q.x = (m[1] + m[3]) / s;
+        q.y = 0.25f * s;
+        q.z = (m[5] + m[7]) / s;
+    } else {
+        const float s = std::sqrt((std::max)(1e-12f, 1.0f + m[8] - m[0] - m[4])) * 2.0f;
+        q.w = (m[3] - m[1]) / s;
+        q.x = (m[2] + m[6]) / s;
+        q.y = (m[5] + m[7]) / s;
+        q.z = 0.25f * s;
+    }
+    const float len = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    if (len > 1e-6f) { q.x /= len; q.y /= len; q.z /= len; q.w /= len; }
+    else { q = Quat4f{}; }
+    return q;
+}
+
+void quat_to_mat3(const Quat4f& q, float m[9]) {
+    const float xx = q.x * q.x, yy = q.y * q.y, zz = q.z * q.z;
+    const float xy = q.x * q.y, xz = q.x * q.z, yz = q.y * q.z;
+    const float wx = q.w * q.x, wy = q.w * q.y, wz = q.w * q.z;
+    m[0] = 1.0f - 2.0f * (yy + zz); m[1] = 2.0f * (xy - wz);        m[2] = 2.0f * (xz + wy);
+    m[3] = 2.0f * (xy + wz);        m[4] = 1.0f - 2.0f * (xx + zz); m[5] = 2.0f * (yz - wx);
+    m[6] = 2.0f * (xz - wy);        m[7] = 2.0f * (yz + wx);        m[8] = 1.0f - 2.0f * (xx + yy);
+}
+
+Quat4f quat_slerp(Quat4f a, Quat4f b, float t) {
+    float d = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+    if (d < 0.0f) {
+        d = -d;
+        b.x = -b.x; b.y = -b.y; b.z = -b.z; b.w = -b.w;
+    }
+    if (d > 0.9995f) {
+        Quat4f r{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t};
+        const float len = std::sqrt(r.x * r.x + r.y * r.y + r.z * r.z + r.w * r.w);
+        if (len > 1e-6f) { r.x /= len; r.y /= len; r.z /= len; r.w /= len; }
+        return r;
+    }
+    if (d > 1.0f) d = 1.0f;
+    const float th = std::acos(d);
+    const float sn = std::sin(th);
+    const float wa = std::sin((1.0f - t) * th) / sn;
+    const float wb = std::sin(t * th) / sn;
+    return {a.x * wa + b.x * wb, a.y * wa + b.y * wb, a.z * wa + b.z * wb, a.w * wa + b.w * wb};
+}
+
+// Minimal recursive JSON scanner for `car_clips.motions.json` and `clip_events.json`
+struct JsonScan {
+    const char* s = nullptr;
+    size_t      n = 0;
+    size_t      p = 0;
+
+    void ws() {
+        while (p < n && (s[p] == ' ' || s[p] == '\t' || s[p] == '\r' || s[p] == '\n')) ++p;
+    }
+    bool peek(char c) { ws(); return p < n && s[p] == c; }
+    bool consume(char c) { ws(); if (p < n && s[p] == c) { ++p; return true; } return false; }
+
+    bool parse_string(std::string& out) {
+        ws();
+        if (p >= n || s[p] != '"') return false;
+        ++p;
+        out.clear();
+        while (p < n) {
+            const char c = s[p++];
+            if (c == '"') return true;
+            if (c == '\\' && p < n) {
+                const char e = s[p++];
+                if (e == '"' || e == '\\' || e == '/') out.push_back(e);
+                else if (e == 'n') out.push_back('\n');
+                else if (e == 'r') out.push_back('\r');
+                else if (e == 't') out.push_back('\t');
+                else out.push_back(e);
+            } else {
+                out.push_back(c);
+            }
+        }
+        return false;
+    }
+
+    bool parse_number(double& out) {
+        ws();
+        if (p >= n) return false;
+        const size_t start = p;
+        if (s[p] == '-') ++p;
+        bool digits = false;
+        while (p < n && s[p] >= '0' && s[p] <= '9') { ++p; digits = true; }
+        if (p < n && s[p] == '.') {
+            ++p;
+            while (p < n && s[p] >= '0' && s[p] <= '9') { ++p; digits = true; }
+        }
+        if (p < n && (s[p] == 'e' || s[p] == 'E')) {
+            ++p;
+            if (p < n && (s[p] == '+' || s[p] == '-')) ++p;
+            while (p < n && s[p] >= '0' && s[p] <= '9') ++p;
+        }
+        if (!digits) return false;
+        char buf[64];
+        const size_t len = (std::min)(sizeof(buf) - 1, p - start);
+        std::memcpy(buf, s + start, len);
+        buf[len] = '\0';
+        out = std::strtod(buf, nullptr);
+        return true;
+    }
+
+    bool skip_value(int depth = 0) {
+        if (depth > 32) return false;
+        ws();
+        if (p >= n) return false;
+        const char c = s[p];
+        if (c == '"') { std::string tmp; return parse_string(tmp); }
+        if (c == '{') {
+            ++p;
+            if (consume('}')) return true;
+            while (p < n) {
+                std::string k;
+                if (!parse_string(k) || !consume(':') || !skip_value(depth + 1)) return false;
+                if (consume('}')) return true;
+                if (!consume(',')) return false;
+            }
+            return false;
+        }
+        if (c == '[') {
+            ++p;
+            if (consume(']')) return true;
+            while (p < n) {
+                if (!skip_value(depth + 1)) return false;
+                if (consume(']')) return true;
+                if (!consume(',')) return false;
+            }
+            return false;
+        }
+        if (c == '-' || (c >= '0' && c <= '9')) { double v = 0.0; return parse_number(v); }
+        if (p + 4 <= n && std::memcmp(s + p, "true", 4) == 0)  { p += 4; return true; }
+        if (p + 5 <= n && std::memcmp(s + p, "false", 5) == 0) { p += 5; return true; }
+        if (p + 4 <= n && std::memcmp(s + p, "null", 4) == 0)  { p += 4; return true; }
+        return false;
+    }
+
+    bool parse_events_array(CarDoorEventTiming& timing) {
+        if (!consume('[')) return false;
+        if (consume(']')) return true;
+        while (p < n) {
+            if (!consume('{')) return false;
+            double ev_frame = -1.0;
+            std::string ev_type, ev_door;
+            if (!consume('}')) {
+                while (p < n) {
+                    std::string k;
+                    if (!parse_string(k) || !consume(':')) return false;
+                    if (k == "frame") {
+                        if (!parse_number(ev_frame)) return false;
+                    } else if (k == "type") {
+                        if (!parse_string(ev_type)) return false;
+                    } else if (k == "door") {
+                        if (!parse_string(ev_door)) return false;
+                    } else {
+                        if (!skip_value()) return false;
+                    }
+                    if (consume('}')) break;
+                    if (!consume(',')) return false;
+                }
+            }
+            if (ev_frame >= 0.0) {
+                if (ev_type == "door_open_start")       { timing.open_start  = static_cast<float>(ev_frame); timing.has_events = true; }
+                else if (ev_type == "door_open_full")   { timing.open_full   = static_cast<float>(ev_frame); timing.has_events = true; }
+                else if (ev_type == "door_close_start") { timing.close_start = static_cast<float>(ev_frame); timing.has_events = true; }
+                else if (ev_type == "door_close_done")  { timing.close_done  = static_cast<float>(ev_frame); timing.has_events = true; }
+                if (!ev_door.empty() && !timing.door_id[0]) {
+                    copy_str(timing.door_id, ev_door.c_str());
+                }
+            }
+            if (consume(']')) return true;
+            if (!consume(',')) return false;
+        }
+        return false;
+    }
+
+    bool parse_clip_object(CarDoorEventTiming& timing, bool& ok_rig) {
+        if (!consume('{')) return false;
+        if (consume('}')) return true;
+        while (p < n) {
+            std::string k;
+            if (!parse_string(k) || !consume(':')) return false;
+            if (k == "rig") {
+                double rv = 0.0;
+                if (!parse_number(rv)) return false;
+                if (static_cast<int>(std::lround(rv)) != 0) ok_rig = false;
+            } else if (k == "events") {
+                if (!parse_events_array(timing)) return false;
+            } else if (k == "door_events") {
+                bool sub_rig = true;
+                if (!parse_clip_object(timing, sub_rig)) return false;
+            } else if (k == "door_bone") {
+                std::string db;
+                if (!parse_string(db)) return false;
+                if (!db.empty() && !timing.door_id[0]) copy_str(timing.door_id, db.c_str());
+            } else if (k == "door_open_frame") {
+                double v = -1.0;
+                if (!parse_number(v)) return false;
+                if (v >= 0.0 && timing.open_start < 0.0f) { timing.open_start = static_cast<float>(v); timing.has_events = true; }
+            } else if (k == "door_full_open_frame") {
+                double v = -1.0;
+                if (!parse_number(v)) return false;
+                if (v >= 0.0 && timing.open_full < 0.0f) { timing.open_full = static_cast<float>(v); timing.has_events = true; }
+            } else if (k == "door_close_start_frame") {
+                double v = -1.0;
+                if (!parse_number(v)) return false;
+                if (v >= 0.0 && timing.close_start < 0.0f) { timing.close_start = static_cast<float>(v); timing.has_events = true; }
+            } else if (k == "door_close_frame") {
+                double v = -1.0;
+                if (!parse_number(v)) return false;
+                if (v >= 0.0 && timing.close_done < 0.0f) { timing.close_done = static_cast<float>(v); timing.has_events = true; }
+            } else {
+                if (!skip_value()) return false;
+            }
+            if (consume('}')) return true;
+            if (!consume(',')) return false;
+        }
+        return false;
+    }
+
+    bool parse_clip_map(std::map<std::string, CarDoorEventTiming>& out) {
+        if (!consume('{')) return false;
+        if (consume('}')) return true;
+        while (p < n) {
+            std::string key;
+            if (!parse_string(key) || !consume(':')) return false;
+            if (key == "clips" && peek('{')) {
+                if (!parse_clip_map(out)) return false;
+            } else if (peek('[')) {
+                // motions.json format: "car.<...>": [ { "rig": 0, ..., "events": [...] } ]
+                if (!consume('[')) return false;
+                if (!consume(']')) {
+                    while (p < n) {
+                        CarDoorEventTiming timing{};
+                        bool ok_rig = true;
+                        if (!parse_clip_object(timing, ok_rig)) return false;
+                        if (ok_rig && timing.has_events) out[key] = timing;
+                        if (consume(']')) break;
+                        if (!consume(',')) return false;
+                    }
+                }
+            } else if (peek('{')) {
+                // clip_events.json format: "car.<...>": { ..., "door_events": { ... } }
+                CarDoorEventTiming timing{};
+                bool ok_rig = true;
+                if (!parse_clip_object(timing, ok_rig)) return false;
+                if (ok_rig && timing.has_events) out[key] = timing;
+            } else {
+                if (!skip_value()) return false;
+            }
+            if (consume('}')) return true;
+            if (!consume(',')) return false;
+        }
+        return false;
+    }
+};
+
+} // namespace
+
+void CarClipBank::clear() {
+    clips_.clear();
+    pending_events_.clear();
+}
+
+size_t CarClipBank::event_track_count() const {
+    size_t n = 0;
+    for (const auto& kv : clips_) {
+        if (kv.second.door.has_events) ++n;
+    }
+    return n;
+}
+
+bool CarClipBank::insert_clip(const char* name, int contact, bool loop, const LaraRiderFrame* frames, int count) {
+    if (!name || !name[0] || !frames || count <= 0 || count > 4096) return false;
+    CarMotClip clip{};
+    copy_str(clip.name, name);
+    clip.contact = contact;
+    clip.loop = loop;
+    clip.frames.assign(frames, frames + count);
+    auto ev_it = pending_events_.find(clip.name);
+    if (ev_it != pending_events_.end()) clip.door = ev_it->second;
+    clips_[clip.name] = std::move(clip);
+    return true;
+}
+
+bool CarClipBank::load_mot_bytes(const uint8_t* data, size_t len) {
+    if (!data || len < 12) return false;
+    uint32_t h[3]{};
+    std::memcpy(h, data, 12);
+    if (h[0] != 0x31544F4Du || h[2] == 0u || h[2] > 16384u) return false;
+
+    std::map<std::string, CarMotClip> parsed;
+    size_t off = 12;
+    unsigned total = 0;
+    for (uint32_t j = 0; j < h[2]; ++j) {
+        struct MotRecord {
+            char     name[48];
+            uint16_t rig, n, count;
+            int16_t  contact;
+            uint32_t loop;
+        } r{};
+        static_assert(sizeof(MotRecord) == 60, "MOT1 record must be 60 bytes");
+        if (off + sizeof(r) > len) return false;
+        std::memcpy(&r, data + off, sizeof(r));
+        off += sizeof(r);
+
+        if (!r.name[0] || r.name[47] != '\0' || r.rig >= 256u || r.n == 0u || r.n > 27u ||
+            r.count == 0u || r.count > 4096u || r.loop > 1u || r.contact < -1 || r.contact >= static_cast<int>(r.count)) {
+            return false;
+        }
+        total += r.count;
+        if (total > 524288u) return false;
+
+        const size_t fbytes = 20u + static_cast<size_t>(r.n) * 4u;
+        const size_t cbytes = static_cast<size_t>(r.count) * fbytes;
+        if (off + cbytes > len) return false;
+
+        if (r.rig == 0u && r.n == 15u) {
+            if (parsed.find(r.name) != parsed.end()) return false;
+            CarMotClip clip{};
+            copy_str(clip.name, r.name);
+            clip.contact = r.contact;
+            clip.loop = (r.loop != 0u);
+            clip.frames.resize(r.count);
+            for (uint16_t fi = 0; fi < r.count; ++fi) {
+                LaraRiderFrame& fr = clip.frames[fi];
+                std::memcpy(&fr, data + off + static_cast<size_t>(fi) * sizeof(LaraRiderFrame), sizeof(LaraRiderFrame));
+                if (fr.n != 15) return false;
+            }
+            auto ev_it = pending_events_.find(clip.name);
+            if (ev_it != pending_events_.end()) clip.door = ev_it->second;
+            parsed[clip.name] = std::move(clip);
+        }
+        off += cbytes;
+    }
+    if (off != len) return false;
+
+    for (auto& kv : parsed) {
+        clips_[kv.first] = std::move(kv.second);
+    }
+    return !parsed.empty();
+}
+
+bool CarClipBank::load_events_json(const char* json_text, size_t len) {
+    if (!json_text || len == 0) return false;
+    JsonScan sc{json_text, len, 0};
+    std::map<std::string, CarDoorEventTiming> parsed;
+    if (!sc.parse_clip_map(parsed)) return false;
+
+    for (const auto& kv : parsed) {
+        pending_events_[kv.first] = kv.second;
+        auto it = clips_.find(kv.first);
+        if (it != clips_.end()) it->second.door = kv.second;
+    }
+    return !parsed.empty();
+}
+
+const CarMotClip* CarClipBank::find_by_name(const char* name) const {
+    if (!name || !name[0]) return nullptr;
+    auto it = clips_.find(name);
+    return (it != clips_.end() && !it->second.frames.empty()) ? &it->second : nullptr;
+}
+
+const char* CarClipBank::canonical_clip_model(const char* def_id) {
+    if (!def_id || !def_id[0]) return nullptr;
+    if (ieq(def_id, "wendover") || ieq(def_id, "wendover_taxi")) return "wendover";
+    if (ieq(def_id, "aldwych_gt") || ieq(def_id, "aldwych_special")) return "aldwych_gt";
+    if (ieq(def_id, "moorland90")) return "moorland90";
+    return def_id;
+}
+
+const CarMotClip* CarClipBank::find_clip(const char* def_id, CarRiderPhase phase, int side) const {
+    const char* model = canonical_clip_model(def_id);
+    if (!model) return nullptr;
+    const char* act = (phase == CarRiderPhase::Enter) ? "enter" :
+                      (phase == CarRiderPhase::Exit)  ? "exit"  : "drive";
+    const char* sname = (side < 0) ? "left" : "right";
+    char key[64];
+    std::snprintf(key, sizeof(key), "car.%s.%s.%s", model, act, sname);
+    if (const CarMotClip* c = find_by_name(key)) return c;
+    // Drive clips are both in the driver's seat; allow opposite-side drive clip if only one side exists.
+    if (phase == CarRiderPhase::Drive) {
+        const char* alt = (side < 0) ? "right" : "left";
+        std::snprintf(key, sizeof(key), "car.%s.drive.%s", model, alt);
+        return find_by_name(key);
+    }
+    return nullptr;
+}
+
+bool CarClipBank::drive_seat_root(const char* def_id, int side, float out_root[3]) const {
+    if (!out_root) return false;
+    const CarMotClip* drv = find_clip(def_id, CarRiderPhase::Drive, side);
+    if (!drv || drv->frames.empty()) return false;
+    const LaraRiderFrame& f0 = drv->frames.front();
+    out_root[0] = static_cast<float>(f0.root[0]);
+    out_root[1] = static_cast<float>(f0.root[1]);
+    out_root[2] = static_cast<float>(f0.root[2]);
+    return true;
+}
+
+float evaluate_clip_door_curve(float frame_f, int total_frames, const CarDoorEventTiming& timing) {
+    if (!timing.has_events) {
+        return door_open_curve(frame_f, total_frames);
+    }
+    const float os = timing.open_start;
+    const float of = (timing.open_full >= os) ? timing.open_full : (os + 10.0f);
+    const float cs = (timing.close_start >= of) ? timing.close_start : of;
+    const float cd = (timing.close_done >= cs) ? timing.close_done : (cs + 10.0f);
+
+    if (os < 0.0f || frame_f <= os) return 0.0f;
+    if (frame_f < of) {
+        return (of > os) ? smoothstep01(frame_f, os, of) : 1.0f;
+    }
+    if (frame_f <= cs) return 1.0f;
+    if (frame_f < cd) {
+        return (cd > cs) ? (1.0f - smoothstep01(frame_f, cs, cd)) : 0.0f;
+    }
+    return 0.0f;
+}
+
+void blend_rider_frames(const LaraRiderFrame& a, const LaraRiderFrame& b, float t, LaraRiderFrame& out) {
+    if (t <= 0.0f) { out = a; return; }
+    if (t >= 1.0f) { out = b; return; }
+    out = LaraRiderFrame{};
+    out.n = 15;
+    for (int i = 0; i < 6; ++i) {
+        out.bounds[i] = clamp_i16(static_cast<int>(std::lround(
+            static_cast<float>(a.bounds[i]) + (static_cast<float>(b.bounds[i]) - static_cast<float>(a.bounds[i])) * t)));
+    }
+    for (int i = 0; i < 3; ++i) {
+        out.root[i] = clamp_i16(static_cast<int>(std::lround(
+            static_cast<float>(a.root[i]) + (static_cast<float>(b.root[i]) - static_cast<float>(a.root[i])) * t)));
+    }
+    for (int j = 0; j < 15; ++j) {
+        if (a.rot[j] == b.rot[j]) {
+            out.rot[j] = a.rot[j];
+            continue;
+        }
+        float ma[9], mb[9], mr[9];
+        decode_tr1_mat(a.rot[j], ma);
+        decode_tr1_mat(b.rot[j], mb);
+        const Quat4f q = quat_slerp(mat3_to_quat(ma), mat3_to_quat(mb), t);
+        quat_to_mat3(q, mr);
+        out.rot[j] = encode_tr1_mat(mr);
+    }
+}
+
+bool sample_car_rider_clip(const CarClipBank& bank, const char* def_id, const CarSeatRig& rig,
+                           int enter_side, CarRiderPhase phase, int phase_tick, float steer,
+                           const LaraRiderFrame* exit_from_drive,
+                           LaraRiderFrame& out, float* out_door_open,
+                           int* out_total_ticks, bool* out_used_clip) {
+    const int side = (enter_side < 0) ? -1 : 1;
+    const CarMotClip* clip = bank.find_clip(def_id, phase, side);
+    if (clip && clip->size() > 0) {
+        const int tot = clip->size();
+        const int tk = (phase_tick < 0) ? 0 : phase_tick;
+        if (out_total_ticks) *out_total_ticks = tot;
+        if (out_used_clip) *out_used_clip = true;
+
+        if (phase == CarRiderPhase::Enter) {
+            const int cl = (tk < tot) ? tk : (tot - 1);
+            out = clip->at(cl);
+            // Guarantee enter ends cleanly in the exact drive pose over the final 6 ticks.
+            constexpr int kBlend = 6;
+            const CarMotClip* drv = bank.find_clip(def_id, CarRiderPhase::Drive, side);
+            if (drv && drv->size() > 0 && tot > kBlend && cl >= tot - kBlend) {
+                const float bt = static_cast<float>(cl - (tot - kBlend)) / static_cast<float>(kBlend - 1);
+                blend_rider_frames(out, drv->at(0), bt, out);
+            }
+            if (out_door_open) {
+                *out_door_open = evaluate_clip_door_curve(static_cast<float>(cl), tot, clip->door);
+            }
+            return true;
+        }
+        if (phase == CarRiderPhase::Drive) {
+            out = clip->at(tk);
+            if (out_door_open) *out_door_open = 0.0f;
+            return true;
+        }
+        // CarRiderPhase::Exit: start in the exact drive pose and blend into exit clip over first 6 ticks.
+        const int cl = (tk < tot) ? tk : (tot - 1);
+        out = clip->at(cl);
+        constexpr int kBlend = 6;
+        const CarMotClip* drv = bank.find_clip(def_id, CarRiderPhase::Drive, side);
+        const LaraRiderFrame* start_pose = exit_from_drive ? exit_from_drive
+                                                           : ((drv && drv->size() > 0) ? &drv->at(0) : nullptr);
+        if (start_pose && cl < kBlend) {
+            const float bt = static_cast<float>(cl) / static_cast<float>(kBlend - 1);
+            blend_rider_frames(*start_pose, out, bt, out);
+        }
+        if (out_door_open) {
+            *out_door_open = evaluate_clip_door_curve(static_cast<float>(cl), tot, clip->door);
+        }
+        return true;
+    }
+
+    // Fallback: procedural solve_car_rider_frame + door_open_curve
+    const int tot = (rig.enter_ticks > 0) ? rig.enter_ticks : 20;
+    if (out_total_ticks) *out_total_ticks = tot;
+    if (out_used_clip) *out_used_clip = false;
+    float ff = static_cast<float>(tot);
+    if (phase == CarRiderPhase::Enter) {
+        ff = static_cast<float>((phase_tick < 0) ? 0 : ((phase_tick > tot) ? tot : phase_tick));
+        if (out_door_open) *out_door_open = door_open_curve(ff, tot);
+    } else if (phase == CarRiderPhase::Exit) {
+        const int rem = tot - ((phase_tick < 0) ? 0 : phase_tick);
+        ff = static_cast<float>(rem > 0 ? rem : 0);
+        if (out_door_open) *out_door_open = door_open_curve(ff, tot);
+    } else {
+        if (out_door_open) *out_door_open = 0.0f;
+    }
+    return solve_car_rider_frame(rig, side, phase, ff, steer, out);
 }
 
 }} // namespace trmod::veh_rt

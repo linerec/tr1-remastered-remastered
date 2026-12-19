@@ -374,15 +374,29 @@ void tick(uint8_t* lara) {
     if (playclip.mode != 0 && cfg_testing() && g_sess.level == 0 && lara) {
         if (playclip.mode == 1) {
             const poses::Clip* c = poses::bank().find(0, playclip.name);
-            if (!c || c->size() <= 0) {
-                playclip = Playclip{};
-            } else {
+            if (c && c->size() > 0) {
                 const int fi = (playclip.frame < 0) ? 0 : ((playclip.frame >= c->size()) ? (c->size() - 1) : playclip.frame);
                 home_draw::stage(home_draw::player, lara, 1409, c->at(fi));
                 ++playclip.frame;
                 if (playclip.frame >= c->size()) {
                     if (c->loop) playclip.frame = 0;
                     else playclip = Playclip{};
+                }
+            } else {
+                veh_rt::LaraRiderFrame cf{};
+                int ccount = 0;
+                bool cloop = false;
+                if (veh_rt::find_car_clip_frame(playclip.name, playclip.frame, cf, &ccount, &cloop) && ccount > 0) {
+                    street::Frame sf{};
+                    std::memcpy(&sf, &cf, sizeof(cf));
+                    home_draw::stage(home_draw::player, lara, 1409, sf);
+                    ++playclip.frame;
+                    if (playclip.frame >= ccount) {
+                        if (cloop) playclip.frame = 0;
+                        else playclip = Playclip{};
+                    }
+                } else {
+                    playclip = Playclip{};
                 }
             }
         } else if (playclip.mode == 2) {

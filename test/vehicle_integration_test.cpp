@@ -1916,6 +1916,557 @@ void test_round6_fixes() {
           "Round 6: cam orbit and playclip parsers integrate cleanly");
 }
 
+void test_round7_fixes(const DefBank& bank) {
+    std::printf("\n[Round 7] VehicleRegistryOwner lifetime/unbind, new testctl verbs, and Drive 1 road steering\n");
+
+    // 1. VehicleRegistryOwner: default path + external backend reload retention + final-exit unbind + transactional garage
+    {
+        class MockPopBackend final : public IItemReservationBackend {
+        public:
+            bool is_protected(int item) const override {
+                return item < 0 || item >= kItemBudgetLimit || item == 0 ||
+                       (item >= kFirstDriverItem && item <= kLastDriverItem) ||
+                       (item >= kFirstCinemaItem && item <= kLastCinemaItem);
+            }
+            bool reserve(VehicleHandle owner, int item) override {
+                if (!owner.valid() || is_protected(item) || owners_[item].valid()) return false;
+                owners_[item] = owner;
+                return true;
+            }
+            bool release(VehicleHandle owner, int item) override {
+                if (!owner.valid() || item < 0 || item >= kItemBudgetLimit) return false;
+                if (owners_[item] != owner) return false;
+                owners_[item] = VehicleHandle{};
+                return true;
+            }
+            VehicleHandle owner_of(int item) const override {
+                return (item >= 0 && item < kItemBudgetLimit) ? owners_[item] : VehicleHandle{};
+            }
+            void reset() override {
+                ++reset_calls;
+                for (auto& o : owners_) o = VehicleHandle{};
+            }
+            void set_foreign(int item, VehicleHandle h) { owners_[item] = h; }
+            int reset_calls = 0;
+        private:
+            VehicleHandle owners_[kItemBudgetLimit]{};
+        };
+
+        VehicleRegistryOwner owner;
+        owner.set_def_bank(&bank);
+        check(!owner.has_external_backend() && owner.reservation_backend() != nullptr,
+              "Round 7.1: VehicleRegistryOwner starts cleanly on default internal backend");
+
+        // Default-path parity check (population core not wired yet)
+        VehicleHandle def_fix = owner.register_fixed(239, "moorland90", 140, 22000.0f, 2560.0f, 86000.0f, 0.0f, 120);
+        VehicleHandle def_pat = owner.register_traffic(84, "wendover", 139, 84, -100000.0f, 2560.0f, -100000.0f, 0.0f, 120);
+        VehicleHandle def_loan = owner.acquire_carrier("aldwych_gt", CarrierRole::DataOnlyTest, -1, "",
+                                                       0.0f, 0.0f, 0.0f, 1.0f, 24000.0f, 2560.0f, 92000.0f, 0.0f, 120);
+        std::string err;
+        check(def_fix.valid() && def_pat.valid() && def_loan.valid() && owner.find_by_id(def_loan.id) != nullptr &&
+                  owner.verify_invariants(nullptr, &err),
+              "Round 7.1: default internal backend path works end-to-end through VehicleRegistryOwner");
+
+        // External backend binding + reload retention + coordinated transactional garage commit/rollback
+        MockPopBackend pop;
+        owner.bind_external_backend(&pop);
+        check(owner.has_external_backend() && owner.reservation_backend() == &pop,
+              "Round 7.1: bind_external_backend attaches external backend");
+
+        owner.reset_for_reload();
+        check(owner.has_external_backend() && owner.reservation_backend() == &pop,
+              "Round 7.1: reset_for_reload preserves attached external backend across reloads");
+
+        VehicleHandle p84 = owner.register_traffic(84, "wendover", 139, 84, -100000.0f, 2560.0f, -100000.0f, 0.0f, 120);
+        GarageData g{};
+        garage_init_default(g);
+        g.pence = 90000;
+        VehicleHandle sp = owner.acquire_carrier("aldwych_special", CarrierRole::RareSpawn, -1, "night_meet",
+                                                 0.0f, 0.0f, 0.0f, 1.0f, 46080.0f, 2560.0f, 457932.0f, 1.97f, 197, &g);
+        check(p84.valid() && sp.valid() && pop.owner_of(84) == sp && one_off_is_world_live(g, "aldwych_special"),
+              "Round 7.1: external backend tracks leased one-off carrier through owner");
+
+        // Simulated commit failure rolls back BOTH GarageData and VehicleRegistry atomically
+        bool tx_changed = false;
+        TransferError rb_err = TransferError::None;
+        const bool tx_fail = owner.execute_garage_transaction(
+            g,
+            [&]() { return owner.bind_to_bay(sp, 0, g); },
+            [&](GarageData&, const GarageData&) { return false; },
+            &tx_changed, &rb_err);
+        check(!tx_fail && tx_changed && rb_err == TransferError::None && !g.bays[0].occupied &&
+                  owner.find_by_bay(0) == nullptr && owner.find(sp) != nullptr && owner.find(sp)->bay_index == -1 &&
+                  one_off_state(g, "aldwych_special") == 0u && one_off_is_world_live(g, "aldwych_special") &&
+                  owner.verify_invariants(&g, &err),
+              "Round 7.1: execute_garage_transaction atomically rolls back GarageData + Registry on commit failure");
+
+        // Simulated commit success persists BOTH GarageData and VehicleRegistry cleanly
+        const bool tx_ok = owner.execute_garage_transaction(
+            g,
+            [&]() { return owner.bind_to_bay(sp, 0, g); },
+            [&](GarageData&, const GarageData&) { return true; },
+            &tx_changed, &rb_err);
+        check(tx_ok && tx_changed && g.bays[0].occupied && owner.find_by_bay(0) == owner.find(sp) &&
+                  one_off_state(g, "aldwych_special") == 1u && owner.verify_invariants(&g, &err),
+              "Round 7.1: execute_garage_transaction commits GarageData + Registry cleanly on success");
+
+        // Final-exit shutdown explicitly unbinds external backend, releases vehicle items, preserves foreign claims
+        const VehicleHandle foreign_h{777u, 777u};
+        pop.set_foreign(150, foreign_h);
+        owner.shutdown_final();
+        check(!owner.has_external_backend() && owner.reservation_backend() != &pop &&
+                  !pop.owner_of(84).valid() && pop.owner_of(150) == foreign_h &&
+                  owner.active_count() == 0 && !owner.has_live_reservations(),
+              "Round 7.1: shutdown_final explicitly unbinds external backend, preserves foreign claims, restores default");
+
+        // Default path continues working cleanly after final shutdown
+        VehicleHandle after = owner.register_fixed(239, "moorland90", 140, 22000.0f, 2560.0f, 86000.0f, 0.0f, 120);
+        check(after.valid() && !owner.has_external_backend() && owner.find(after) != nullptr,
+              "Round 7.1: default internal backend path stays usable after shutdown_final");
+    }
+
+    // 2. New testctl `veh` commands: despawn, route, garage
+    {
+        VehCmd c{};
+        check(parse_veh_command("despawn 50", c) && c.kind == VehCmdKind::Despawn && c.inst_id == 50,
+              "Round 7.2: parse_veh_command parses `veh despawn`");
+        check(parse_veh_command("route 50 92 86.5,91.5 89.5,89.0 89.5,40.0 72.0,40.0", c) &&
+                  c.kind == VehCmdKind::Route && c.inst_id == 50 && std::fabs(c.max_speed - 92.0f) < 0.1f &&
+                  c.route_count == 4 && std::fabs(c.route_x[3] - 72.0f) < 0.01f && std::fabs(c.route_z[3] - 40.0f) < 0.01f,
+              "Round 7.2: parse_veh_command parses `veh route` waypoints");
+        check(parse_veh_command("garage claim 50 0", c) && c.kind == VehCmdKind::Garage &&
+                  c.garage_op == VehGarageOp::Claim && c.inst_id == 50 && c.bay == 0,
+              "Round 7.2: parse_veh_command parses `veh garage claim`");
+        check(parse_veh_command("garage upgrade 0 tyres_sport", c) && c.kind == VehCmdKind::Garage &&
+                  c.garage_op == VehGarageOp::Upgrade && c.bay == 0 && c.upgrade_slot == UpgradeSlot::TyresSport,
+              "Round 7.2: parse_veh_command parses `veh garage upgrade`");
+        check(parse_veh_command("garage upgrade 0 nitrous", c) && c.kind == VehCmdKind::Garage &&
+                  c.upgrade_slot == UpgradeSlot::Nitrous,
+              "Round 7.2: parse_veh_command parses `veh garage upgrade nitrous`");
+        check(parse_veh_command("garage cover 0", c) && c.garage_op == VehGarageOp::Cover &&
+                  parse_veh_command("garage rebuild 0", c) && c.garage_op == VehGarageOp::Rebuild &&
+                  parse_veh_command("garage repair 0", c) && c.garage_op == VehGarageOp::Repair &&
+                  parse_veh_command("garage release 0", c) && c.garage_op == VehGarageOp::Release &&
+                  parse_veh_command("garage trial 50 0", c) && c.garage_op == VehGarageOp::Trial && c.trial_idx == 0 &&
+                  parse_veh_command("garage state", c) && c.garage_op == VehGarageOp::State,
+              "Round 7.2: parse_veh_command parses all `veh garage` subcommands");
+        check(!parse_veh_command("route 50 90", c) && !parse_veh_command("garage upgrade 9 engine", c) &&
+                  !parse_veh_command("despawn 0", c),
+              "Round 7.2: invalid despawn/route/garage commands rejected cleanly");
+    }
+
+    // 3. Offline full-road physics verification for Drive 1 (Town -> Gateway 199 -> Ridge 82 -> Manor Drive 81 -> Front Gate 77)
+    {
+        class ManorRoadWorld final : public WorldQuery {
+        public:
+            static bool road_floor(float x_u, float z_u, float& out_y) {
+                const float xb = x_u / 1024.0f;
+                const float zb = z_u / 1024.0f;
+                // Westborough High Street (rooms 120..123): z in [89..95], x in [12..100]
+                if (xb >= 12.0f && xb <= 100.0f && zb >= 89.0f && zb <= 95.0f) {
+                    out_y = 2560.0f;
+                    return true;
+                }
+                // Gateway cross-street (room 123): x in [87..92], z in [79..89]
+                if (xb >= 87.0f && xb <= 92.0f && zb >= 79.0f && zb <= 89.0f) {
+                    out_y = 2560.0f;
+                    return true;
+                }
+                // Gateway climb ramp (room 199): x in [88..91], z in [75..79], linear 2560 -> 1792
+                if (xb >= 88.0f && xb <= 91.0f && zb >= 75.0f && zb <= 79.0f) {
+                    const float t = (79.0f - zb) / 4.0f;
+                    out_y = 2560.0f - t * 768.0f;
+                    return true;
+                }
+                // Ridge plateau (room 82): x in [88..92], z in [58..75]
+                if (xb >= 88.0f && xb <= 92.0f && zb >= 58.0f && zb <= 75.0f) {
+                    out_y = 1792.0f;
+                    return true;
+                }
+                // Ridge descent (room 82): x in [88..92], z in [55..58], linear 1792 -> 2560
+                if (xb >= 88.0f && xb <= 92.0f && zb >= 55.0f && zb <= 58.0f) {
+                    const float t = (58.0f - zb) / 3.0f;
+                    out_y = 1792.0f + t * 768.0f;
+                    return true;
+                }
+                // Manor Drive (room 81): x in [86..92], z in [38..55]
+                if (xb >= 86.0f && xb <= 92.0f && zb >= 38.0f && zb <= 55.0f) {
+                    out_y = 2560.0f;
+                    return true;
+                }
+                // Lime Avenue & North Forecourt (rooms 81 -> 77): x in [71..92], z in [38..43]
+                if (xb >= 71.0f && xb <= 92.0f && zb >= 38.0f && zb <= 43.0f) {
+                    out_y = 2560.0f;
+                    return true;
+                }
+                return false;
+            }
+            GroundSample at(float x, float y, float z) override {
+                GroundSample g{};
+                float fy = 2560.0f;
+                if (!road_floor(x, z, fy)) {
+                    g.wall = true;
+                    g.floor = y;
+                    return g;
+                }
+                g.floor = fy;
+                g.ceiling = -32000.0f;
+                g.surface = (z < 79.0f * 1024.0f) ? Surface::Gravel : Surface::Asphalt;
+                return g;
+            }
+            bool solid(float, float, float, float* dx, float* dz, int* hi, Vec3* n, float* om) override {
+                if (dx) *dx = 0.0f;
+                if (dz) *dz = 0.0f;
+                if (hi) *hi = -1;
+                if (n) *n = {0.0f, 0.0f, 0.0f};
+                if (om) *om = 0.0f;
+                return false;
+            }
+        };
+
+        // Shared Drive 1 road waypoints: High Street -> Gateway 199 -> Ridge 82 -> Manor Drive 81 -> Lime Ave -> Front Gate 77
+        const float kWps[][2] = {
+            {55.0f, 91.5f},
+            {84.0f, 91.5f},
+            {89.5f, 91.0f},
+            {89.5f, 84.5f},
+            {89.5f, 77.0f},
+            {89.5f, 65.0f},
+            {89.5f, 55.0f},
+            {89.5f, 44.0f},
+            {89.5f, 40.2f},
+            {82.0f, 40.2f},
+            {72.2f, 40.2f}
+        };
+        constexpr int kWpCount = static_cast<int>(sizeof(kWps) / sizeof(kWps[0]));
+        const char* kCars[3] = {"wendover", "aldwych_gt", "moorland90"};
+
+        ManorRoadWorld world;
+        for (int ci = 0; ci < 3; ++ci) {
+            const VehicleDef* def = bank.find(kCars[ci]);
+            const std::string load_msg = std::string("Round 7.3: loaded def ") + kCars[ci];
+            check(def != nullptr, load_msg.c_str());
+            if (!def) continue;
+
+            VehicleInstance inst{};
+            inst.active = true;
+            std::snprintf(inst.def_id, sizeof(inst.def_id), "%s", def->id);
+            init_health(inst.health, *def, inst.upgrades);
+            place(inst.sim, world, *def, 23.5f * 1024.0f, 2560.0f, 91.5f * 1024.0f, 1.5707963f);
+
+            inst.route_count = kWpCount;
+            inst.route_at = 0;
+            inst.route_ticks = 0;
+            inst.route_max_speed = 92.0f;
+            inst.route_seg_x0 = inst.sim.x;
+            inst.route_seg_z0 = inst.sim.z;
+            for (int w = 0; w < kWpCount; ++w) {
+                inst.route_x[w] = kWps[w][0] * 1024.0f;
+                inst.route_z[w] = kWps[w][1] * 1024.0f;
+            }
+            inst.route_active = true;
+
+            bool left_road = false;
+            bool dropped_below = false;
+            bool stuck_over_3s = false;
+            float min_y = 9999.0f;
+            float sample_x[4] = {inst.sim.x, inst.sim.x, inst.sim.x, inst.sim.x};
+            float sample_z[4] = {inst.sim.z, inst.sim.z, inst.sim.z, inst.sim.z};
+            int sample_n = 0;
+
+            for (int t = 0; t < 3600 && inst.route_active; ++t) {
+                Input in{};
+                const bool running = compute_route_input(inst, *def, in);
+                const float px = inst.sim.x, py = inst.sim.y, pz = inst.sim.z;
+                step(inst.sim, in, world, *def, inst.upgrades, inst.fx, 0.0f, 1.0f);
+                stabilize_vehicle_step(inst.sim, *def, world, px, py, pz);
+
+                float fy = 2560.0f;
+                if (!ManorRoadWorld::road_floor(inst.sim.x, inst.sim.z, fy)) left_road = true;
+                if (inst.sim.y > fy + 180.0f) dropped_below = true;
+                if (inst.sim.y < min_y) min_y = inst.sim.y;
+
+                if (running && (t % 30) == 29) {
+                    const int idx = sample_n & 3;
+                    if (sample_n >= 3) {
+                        const int prev3 = (sample_n - 3) & 3;
+                        const float d3 = std::hypot(inst.sim.x - sample_x[prev3], inst.sim.z - sample_z[prev3]);
+                        if (d3 < 360.0f) stuck_over_3s = true;
+                    }
+                    sample_x[idx] = inst.sim.x;
+                    sample_z[idx] = inst.sim.z;
+                    ++sample_n;
+                }
+            }
+
+            const float end_dist_blk = std::hypot(inst.sim.x - 72.2f * 1024.0f, inst.sim.z - 40.2f * 1024.0f) / 1024.0f;
+            const bool arrived = !inst.route_active && end_dist_blk <= 1.5f;
+            const bool climbed_ridge = (min_y <= 1850.0f);
+            const std::string road_msg =
+                std::string("Round 7.3: ") + kCars[ci] + " completes full Town->Front Gate road cleanly "
+                "(arrived=" + std::to_string(arrived ? 1 : 0) +
+                " pos=" + std::to_string(inst.sim.x / 1024.0f) + "," + std::to_string(static_cast<int>(inst.sim.y)) + "," + std::to_string(inst.sim.z / 1024.0f) +
+                " wp=" + std::to_string(inst.route_at) +
+                " spd=" + std::to_string(inst.sim.speed) +
+                " pitch=" + std::to_string(inst.sim.pitch * 57.3f) +
+                " dist=" + std::to_string(end_dist_blk) +
+                " min_y=" + std::to_string(static_cast<int>(min_y)) +
+                " off=" + std::to_string(left_road ? 1 : 0) +
+                " drop=" + std::to_string(dropped_below ? 1 : 0) +
+                " stuck=" + std::to_string(stuck_over_3s ? 1 : 0) + ")";
+            check(arrived && climbed_ridge && !left_road && !dropped_below && !stuck_over_3s, road_msg.c_str());
+        }
+    }
+}
+
+void test_round8_fixes(const DefBank& bank) {
+    std::printf("\n[Round 8] Kimodo MOT1 car clips, door event curves, drive continuity & procedural fallback\n");
+
+    // 1. Build a synthetic MOT1 buffer with rig=0 15-joint clips + a non-Lara rig=12 clip (must be skipped cleanly)
+    auto append_u16 = [](std::vector<uint8_t>& b, uint16_t v) {
+        const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
+        b.insert(b.end(), p, p + 2);
+    };
+    auto append_i16 = [](std::vector<uint8_t>& b, int16_t v) {
+        const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
+        b.insert(b.end(), p, p + 2);
+    };
+    auto append_u32 = [](std::vector<uint8_t>& b, uint32_t v) {
+        const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
+        b.insert(b.end(), p, p + 4);
+    };
+    auto make_frame = [](int16_t rx, int16_t ry, int16_t rz, uint32_t pelv_rot) -> LaraRiderFrame {
+        LaraRiderFrame f{};
+        f.n = 15;
+        f.root[0] = rx; f.root[1] = ry; f.root[2] = rz;
+        f.bounds[0] = static_cast<int16_t>(rx - 100); f.bounds[1] = static_cast<int16_t>(rx + 100);
+        f.bounds[2] = static_cast<int16_t>(ry - 320); f.bounds[3] = static_cast<int16_t>(ry + 120);
+        f.bounds[4] = static_cast<int16_t>(rz - 100); f.bounds[5] = static_cast<int16_t>(rz + 100);
+        f.rot[0] = pelv_rot;
+        return f;
+    };
+
+    std::vector<uint8_t> mot;
+    append_u32(mot, 0x31544F4Du); // "MOT1"
+    append_u32(mot, 1729560u);    // standalone pdpBytes (must be accepted regardless of live GYM.PDP size)
+    append_u32(mot, 4u);          // 3 Lara clips + 1 NPC rig clip
+
+    auto append_lara_clip = [&](const char* name, int count, int16_t contact, uint32_t loop,
+                                const std::vector<LaraRiderFrame>& frames) {
+        char nbuf[48]{};
+        std::snprintf(nbuf, sizeof(nbuf), "%s", name);
+        mot.insert(mot.end(), nbuf, nbuf + 48);
+        append_u16(mot, 0u);  // rig 0
+        append_u16(mot, 15u); // 15 joints
+        append_u16(mot, static_cast<uint16_t>(count));
+        append_i16(mot, contact);
+        append_u32(mot, loop);
+        for (const auto& fr : frames) {
+            const uint8_t* p = reinterpret_cast<const uint8_t*>(&fr);
+            mot.insert(mot.end(), p, p + sizeof(LaraRiderFrame));
+        }
+    };
+
+    std::vector<LaraRiderFrame> enter_f(30), drive_f(10), exit_f(25);
+    for (int i = 0; i < 30; ++i) {
+        enter_f[i] = make_frame(static_cast<int16_t>(700 - i * 18), static_cast<int16_t>(-450 + i * 9), -20, 0x00000000u);
+    }
+    for (int i = 0; i < 10; ++i) {
+        drive_f[i] = make_frame(152, -169, static_cast<int16_t>(-24 + (i % 3)), (40u << 20));
+    }
+    for (int i = 0; i < 25; ++i) {
+        exit_f[i] = make_frame(static_cast<int16_t>(155 + i * 16), static_cast<int16_t>(-170 - i * 11), -30, 0x00000000u);
+    }
+    append_lara_clip("car.wendover.enter.right", 30, 6, 0u, enter_f);
+    append_lara_clip("car.wendover.drive.right", 10, -1, 1u, drive_f);
+    append_lara_clip("car.wendover.exit.right",  25, 4, 0u, exit_f);
+    // Append a non-Lara rig (rig=12, n=14, count=2) to prove parser skips non-Lara rigs cleanly
+    {
+        char nbuf[48]{};
+        std::snprintf(nbuf, sizeof(nbuf), "npc.other");
+        mot.insert(mot.end(), nbuf, nbuf + 48);
+        append_u16(mot, 12u);
+        append_u16(mot, 14u);
+        append_u16(mot, 2u);
+        append_i16(mot, -1);
+        append_u32(mot, 1u);
+        std::vector<uint8_t> raw_npc(2u * (20u + 14u * 4u), 0u);
+        mot.insert(mot.end(), raw_npc.begin(), raw_npc.end());
+    }
+
+    // Load events BEFORE MOT to verify order independence (motions.json array format)
+    const char* motions_json = R"({
+        "car.wendover.enter.right": [{
+            "rig": 0, "joints": 15, "ticks": 30, "loop": false, "contact": 6,
+            "events": [
+                {"frame": 6, "type": "door_open_start", "door": "door_fr", "side": "right"},
+                {"frame": 12, "type": "door_open_full", "door": "door_fr", "side": "right"},
+                {"frame": 20, "type": "door_close_start", "door": "door_fr", "side": "right"},
+                {"frame": 25, "type": "door_close_done", "door": "door_fr", "side": "right"}
+            ]
+        }],
+        "car.wendover.exit.right": [{
+            "rig": 0, "joints": 15, "ticks": 25, "loop": false, "contact": 4,
+            "events": [
+                {"frame": 4, "type": "door_open_start", "door": "door_fr", "side": "right"},
+                {"frame": 9, "type": "door_open_full", "door": "door_fr", "side": "right"},
+                {"frame": 18, "type": "door_close_start", "door": "door_fr", "side": "right"},
+                {"frame": 23, "type": "door_close_done", "door": "door_fr", "side": "right"}
+            ]
+        }]
+    })";
+
+    CarClipBank cb;
+    check(cb.load_events_json(motions_json, std::strlen(motions_json)),
+          "Round 8.2: CarClipBank parses motions.json door event timing");
+    check(cb.load_mot_bytes(mot.data(), mot.size()) && cb.clip_count() == 3 && cb.event_track_count() == 2,
+          "Round 8.2: CarClipBank loads MOT1 rig-0 clips, skips NPC rig, binds pending door events");
+
+    // Truncated MOT1 rejected cleanly
+    check(!cb.load_mot_bytes(mot.data(), mot.size() - 17),
+          "Round 8.2: CarClipBank rejects truncated MOT1 buffer");
+
+    // Model aliasing: wendover_taxi -> wendover, aldwych_special -> aldwych_gt; unclipped bus -> fallback
+    check(cb.find_clip("wendover", CarRiderPhase::Enter, 1) != nullptr &&
+              cb.find_clip("wendover_taxi", CarRiderPhase::Enter, 1) == cb.find_clip("wendover", CarRiderPhase::Enter, 1) &&
+              cb.find_clip("bus", CarRiderPhase::Enter, 1) == nullptr,
+          "Round 8.2: wendover_taxi aliases wendover clips while unclipped models fall back");
+
+    // Door event curve exact timing
+    const CarMotClip* ec = cb.find_clip("wendover", CarRiderPhase::Enter, 1);
+    check(ec != nullptr && ec->door.has_events && std::strcmp(ec->door.door_id, "door_fr") == 0,
+          "Round 8.2: enter clip exposes door_fr event timing");
+    if (ec) {
+        const float d0 = evaluate_clip_door_curve(0.0f, ec->size(), ec->door);
+        const float d6 = evaluate_clip_door_curve(6.0f, ec->size(), ec->door);
+        const float d9 = evaluate_clip_door_curve(9.0f, ec->size(), ec->door);
+        const float d12 = evaluate_clip_door_curve(12.0f, ec->size(), ec->door);
+        const float d16 = evaluate_clip_door_curve(16.0f, ec->size(), ec->door);
+        const float d22 = evaluate_clip_door_curve(22.5f, ec->size(), ec->door);
+        const float d25 = evaluate_clip_door_curve(25.0f, ec->size(), ec->door);
+        const float d29 = evaluate_clip_door_curve(29.0f, ec->size(), ec->door);
+        check(d0 == 0.0f && d6 == 0.0f && d9 > 0.35f && d9 < 0.65f && d12 == 1.0f && d16 == 1.0f &&
+                  d22 > 0.35f && d22 < 0.65f && d25 == 0.0f && d29 == 0.0f,
+              "Round 8.2: evaluate_clip_door_curve opens [6..12], holds [12..20], closes [20..25]");
+    }
+
+    // Continuity invariant: enter ends in drive pose, exit starts in drive pose, drive loops cleanly
+    const CarSeatRig wrig = car_seat_rig(139, bank.find("wendover"));
+    LaraRiderFrame rf_enter_end{}, rf_drive0{}, rf_drive10{}, rf_exit0{};
+    float door_enter_end = -1.0f, door_exit_mid = -1.0f;
+    int tot_enter = 0, tot_exit = 0;
+    bool used_e = false, used_d = false, used_x = false;
+    check(sample_car_rider_clip(cb, "wendover", wrig, 1, CarRiderPhase::Enter, 29, 0.0f, nullptr,
+                                rf_enter_end, &door_enter_end, &tot_enter, &used_e) &&
+              used_e && tot_enter == 30 && door_enter_end == 0.0f,
+          "Round 8.2: sample_car_rider_clip plays Kimodo enter clip and closes door before drive");
+    check(sample_car_rider_clip(cb, "wendover", wrig, 1, CarRiderPhase::Drive, 0, 0.0f, nullptr,
+                                rf_drive0, nullptr, nullptr, &used_d) &&
+              sample_car_rider_clip(cb, "wendover", wrig, 1, CarRiderPhase::Drive, 10, 0.0f, nullptr,
+                                    rf_drive10, nullptr, nullptr, &used_d) &&
+              used_d && std::memcmp(&rf_drive0, &rf_drive10, sizeof(LaraRiderFrame)) == 0,
+          "Round 8.2: Kimodo drive clip loops seamlessly at tick == count");
+    check(rf_enter_end.root[0] == rf_drive0.root[0] && rf_enter_end.root[1] == rf_drive0.root[1] &&
+              rf_enter_end.root[2] == rf_drive0.root[2] && rf_enter_end.rot[0] == rf_drive0.rot[0],
+          "Round 8.2: enter clip ends in exact drive pose (zero seam on Entering->Driving)");
+
+    LaraRiderFrame custom_drive = rf_drive0;
+    custom_drive.root[2] = -21;
+    check(sample_car_rider_clip(cb, "wendover", wrig, 1, CarRiderPhase::Exit, 0, 0.0f, &custom_drive,
+                                rf_exit0, nullptr, &tot_exit, &used_x) &&
+              used_x && tot_exit == 25 &&
+              rf_exit0.root[0] == custom_drive.root[0] && rf_exit0.root[1] == custom_drive.root[1] &&
+              rf_exit0.root[2] == custom_drive.root[2] && rf_exit0.rot[0] == custom_drive.rot[0],
+          "Round 8.2: exit clip starts in exact live drive pose (zero seam on Driving->Exiting)");
+    sample_car_rider_clip(cb, "wendover", wrig, 1, CarRiderPhase::Exit, 12, 0.0f, &custom_drive,
+                          rf_exit0, &door_exit_mid, nullptr, &used_x);
+    check(door_exit_mid == 1.0f,
+          "Round 8.2: exit clip opens door fully on [open_full..close_start] plateau");
+
+    // Fallback check: bus has no clip -> falls back to solve_car_rider_frame with used_clip=false
+    LaraRiderFrame rf_bus{};
+    bool used_bus = true;
+    int tot_bus = 0;
+    const CarSeatRig brig = car_seat_rig(138, bank.find("bus"));
+    check(sample_car_rider_clip(cb, "bus", brig, 1, CarRiderPhase::Enter, 10, 0.0f, nullptr,
+                                rf_bus, nullptr, &tot_bus, &used_bus) &&
+              !used_bus && tot_bus == brig.enter_ticks && rf_bus.n == 15,
+          "Round 8.2: unclipped vehicles seamlessly fall back to solve_car_rider_frame");
+
+    // clip_events.json object format compatibility check
+    const char* clip_events_json = R"({
+        "clips": {
+            "car.moorland90.enter.left": {
+                "car": "moorland90",
+                "prompt": "A \"quoted\" test prompt with {braces}",
+                "door_events": {
+                    "door_bone": "door_fl",
+                    "door_open_frame": 33,
+                    "door_full_open_frame": 49,
+                    "door_close_start_frame": 92,
+                    "door_close_frame": 105,
+                    "events": []
+                }
+            }
+        }
+    })";
+    CarClipBank cb2;
+    check(cb2.load_events_json(clip_events_json, std::strlen(clip_events_json)),
+          "Round 8.2: CarClipBank also parses clip_events.json door_events format with escaped strings");
+    check(cb2.insert_clip("car.moorland90.enter.left", 33, false, enter_f.data(), static_cast<int>(enter_f.size())),
+          "Round 8.2: insert_clip binds pre-loaded clip_events.json timing");
+    const CarMotClip* mc = cb2.find_clip("moorland90", CarRiderPhase::Enter, -1);
+    check(mc != nullptr && mc->door.has_events && mc->door.open_start == 33.0f &&
+              mc->door.open_full == 49.0f && mc->door.close_start == 92.0f && mc->door.close_done == 105.0f &&
+              std::strcmp(mc->door.door_id, "door_fl") == 0,
+          "Round 8.2: moorland90 left door_fl event frames exact from clip_events.json");
+
+    // Optional live Kimodo output folder smoke test (via env var TRR_TEST_CAR_CLIPS_DIR; no hardcoded user paths)
+    char env_dir[512]{};
+    size_t env_len = 0;
+    if (getenv_s(&env_len, env_dir, sizeof(env_dir), "TRR_TEST_CAR_CLIPS_DIR") == 0 && env_len > 1 && env_dir[0]) {
+        auto read_bin = [](const std::string& p, std::vector<uint8_t>& out) -> bool {
+            FILE* f = nullptr;
+            if (fopen_s(&f, p.c_str(), "rb") != 0 || !f) return false;
+            std::fseek(f, 0, SEEK_END);
+            const long sz = std::ftell(f);
+            std::fseek(f, 0, SEEK_SET);
+            if (sz <= 0) { std::fclose(f); return false; }
+            out.resize(static_cast<size_t>(sz));
+            const size_t got = std::fread(out.data(), 1, out.size(), f);
+            std::fclose(f);
+            return got == out.size();
+        };
+        std::vector<uint8_t> real_mot, real_json;
+        const std::string base(env_dir);
+        if (read_bin(base + "\\car_clips.mot", real_mot) &&
+            read_bin(base + "\\car_clips.motions.json", real_json)) {
+            CarClipBank rcb;
+            check(rcb.load_mot_bytes(real_mot.data(), real_mot.size()) && rcb.clip_count() == 18,
+                  "Round 8.2 (live Kimodo): loaded all 18 clips from car_clips.mot");
+            check(rcb.load_events_json(reinterpret_cast<const char*>(real_json.data()), real_json.size()) &&
+                      rcb.event_track_count() == 12,
+                  "Round 8.2 (live Kimodo): loaded all 12 enter/exit door event tracks from car_clips.motions.json");
+            const char* models[3] = {"wendover", "aldwych_gt", "moorland90"};
+            const int oids[3] = {139, 119, 140};
+            for (int mi = 0; mi < 3; ++mi) {
+                const CarSeatRig mrig = car_seat_rig(oids[mi], bank.find(models[mi]));
+                for (int side : {1, -1}) {
+                    const CarMotClip* me = rcb.find_clip(models[mi], CarRiderPhase::Enter, side);
+                    const CarMotClip* md = rcb.find_clip(models[mi], CarRiderPhase::Drive, side);
+                    const CarMotClip* mx = rcb.find_clip(models[mi], CarRiderPhase::Exit, side);
+                    LaraPoseEval ev{};
+                    if (md) eval_lara_frame_pose(md->at(0), ev);
+                    const bool ok = me && md && mx && me->door.has_events && mx->door.has_events &&
+                                    ev.head_crown_cl_y > mrig.roof_outer_y;
+                    check(ok, (std::string("Round 8.2 (live Kimodo): ") + models[mi] +
+                               (side > 0 ? " right" : " left") + " enter/drive/exit + door events + under roofline").c_str());
+                }
+            }
+        }
+    }
+}
+
 } // namespace
 
 int main() {
@@ -1936,6 +2487,8 @@ int main() {
     test_round4_fixes(bank);
     test_round5_fixes(bank);
     test_round6_fixes();
+    test_round7_fixes(bank);
+    test_round8_fixes(bank);
 
     std::printf("\nSummary: %d passed, %d failed\n", g_pass, g_fail);
     if (g_fail == 0) {

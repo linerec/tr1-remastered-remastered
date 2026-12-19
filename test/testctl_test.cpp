@@ -112,6 +112,35 @@ int main() {
               "playclip invalid syntax refused");
     }
 
+    // Round 8: solo/trailing `wait N` waits all N ticks instead of returning immediately
+    {
+        auto simulate_queue = [](std::vector<int> cmds) -> int {
+            // cmd > 0 => `wait <cmd>`, cmd == 0 => instant command
+            int pending = 0;
+            size_t idx = 0;
+            int polls = 0;
+            while (polls < 1000) {
+                ++polls;
+                if (testctl::wait_tick_consume(pending)) continue;
+                bool paused = false;
+                while (idx < cmds.size()) {
+                    const int c = cmds[idx++];
+                    if (c > 0 && testctl::wait_command_begin(pending, c)) {
+                        paused = true;
+                        break;
+                    }
+                }
+                if (!paused && pending <= 0) break;
+            }
+            return polls - 1; // total wait ticks elapsed before completion poll
+        };
+        check(simulate_queue({5}) == 5, "Round 8: solo trailing `wait 5` waits exactly 5 polls");
+        check(simulate_queue({1}) == 1, "Round 8: solo trailing `wait 1` waits exactly 1 poll");
+        check(simulate_queue({0}) == 0, "Round 8: instant command waits 0 polls");
+        check(simulate_queue({0, 4, 0}) == 4, "Round 8: mid-queue `wait 4` waits exactly 4 polls");
+        check(simulate_queue({0, 3, 2}) == 5, "Round 8: consecutive `wait 3` + trailing `wait 2` waits 5 polls");
+    }
+
     FILE* f = nullptr;
     if (fopen_s(&f, "build\\testctl_test.png", "wb") == 0 && f) {
         fwrite(png.data(), 1, png.size(), f);

@@ -293,5 +293,21 @@ inline bool parse_playclip_command(const char* args, PlayclipCmd& out) {
     return false;
 }
 
+// Pure wait-tick helper used by run_queue() so solo/trailing `wait N` waits all N polls.
+// Returns true if the current poll is consumed by waiting (caller returns true without finishing).
+inline bool wait_tick_consume(int& pending_wait) {
+    if (pending_wait > 0) {
+        --pending_wait;
+        return true;
+    }
+    return false;
+}
+
+inline bool wait_command_begin(int& pending_wait, int ticks) {
+    if (ticks <= 0) return false;
+    pending_wait = ticks - 1;
+    return true;
+}
+
 }  // namespace testctl
 }  // namespace trmod

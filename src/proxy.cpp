@@ -19,6 +19,7 @@
 #include "trg_size.h"
 #include "testctl.h"
 #include "home_story.h"
+#include "vehicle_rt.h"
 #include <string>
 #include "wide_tex.h"
 
@@ -648,10 +649,12 @@ void beep_async(int freq_hz) {
 
 }  // namespace trmod
 
-BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
+BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved) {
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(self);
         trmod::init(self);
+    } else if (reason == DLL_PROCESS_DETACH) {
+        trmod::veh_rt::shutdown(reserved != nullptr);
     }
     return TRUE;
 }

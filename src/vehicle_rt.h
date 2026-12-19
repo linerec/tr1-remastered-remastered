@@ -15,6 +15,7 @@ namespace trmod { namespace veh_rt {
 bool init();
 void on_level_exit(bool touch_native_items = true);
 void on_level_load(int level, const uint8_t* drv_bytes, size_t drv_len, int bike_anim_base);
+void shutdown(bool process_terminating = false);
 bool owns_object_slot(int object_id);
 
 // Per-tick runtime hooks (called from bike_mod pre/post & above_water_hook)
@@ -50,7 +51,11 @@ void set_legacy_cycle_state(bool riding, int item, float x, float y, float z, fl
 // Exact Section 3 testctl `veh` command dispatcher (active only when cfg_testing())
 bool testctl_command(const char* args);
 
-// Access registry (game thread)
-VehicleRegistry& registry();
+// Access single lifetime owner for VehicleRegistry (game thread)
+VehicleRegistryOwner& registry_owner();
+
+// Lookup a loaded car_clips.mot frame by clip name (for `playclip mot <name>` preview).
+bool find_car_clip_frame(const char* name, int frame, LaraRiderFrame& out,
+                         int* out_count = nullptr, bool* out_loop = nullptr);
 
 }} // namespace trmod::veh_rt

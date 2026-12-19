@@ -4,6 +4,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -150,6 +151,18 @@ struct VehicleInstance {
     int                  script_at     = 0;
     int                  script_tick   = 0;
     bool                 script_active = false;
+    // Per-instance testctl road-following steering route (`veh route`, pure physics Input)
+    static constexpr int kMaxRoutePoints = 24;
+    float                route_x[kMaxRoutePoints] = {}; // world units
+    float                route_z[kMaxRoutePoints] = {}; // world units
+    int                  route_count     = 0;
+    int                  route_at        = 0;
+    float                route_max_speed = 95.0f;
+    float                route_seg_x0    = 0.0f;
+    float                route_seg_z0    = 0.0f;
+    int                  route_ticks     = 0;
+    bool                 route_active    = false;
+    veh::Surface         last_surface    = veh::Surface::Asphalt;
     veh::SimState        sim{};
     veh::HealthState     health{};
     veh::UpgradeLevels   upgrades{};
@@ -289,6 +302,103 @@ public:
 private:
     VehicleRegistry*         reg_     = nullptr;
     IItemReservationBackend* backend_ = nullptr;
+};
+
+struct GunHitResult;
+
+// Single lifetime owner for the runtime VehicleRegistry.
+// All runtime mutations, garage transactions, reload resets, and final-exit backend unbinds
+// route through this owner so no caller bypasses backend lifetime discipline.
+class VehicleRegistryOwner {
+public:
+    VehicleRegistryOwner() = default;
+    ~VehicleRegistryOwner() = default;
+    VehicleRegistryOwner(const VehicleRegistryOwner&) = delete;
+    VehicleRegistryOwner& operator=(const VehicleRegistryOwner&) = delete;
+
+    // Backend lifetime management:
+    // - bind_external_backend() switches cleanly to a borrowed external backend (or nullptr -> default).
+    // - reset_for_reload() resets level instances while keeping an attached external backend across reloads.
+    // - shutdown_final() explicitly unbinds any external backend on final runtime exit and restores default.
+    void bind_external_backend(IItemReservationBackend* external_backend);
+    bool unbind_external_backend(IItemReservationBackend* expected = nullptr, bool force_clear = true);
+    void reset_for_reload();
+    void shutdown_final();
+
+    void set_def_bank(const veh::DefBank* bank) { reg_.set_def_bank(bank); }
+    const veh::DefBank* def_bank() const { return reg_.def_bank(); }
+    IItemReservationBackend* reservation_backend() const { return reg_.reservation_backend(); }
+    bool has_external_backend() const { return reg_.has_external_backend(); }
+    bool has_live_reservations() const { return reg_.has_live_reservations(); }
+    TransferError last_transfer_error() const { return reg_.last_transfer_error(); }
+
+    // Coordinated mutations
+    VehicleHandle register_fixed(int native_item, const char* def_id, int object_id,
+                                 float x, float y, float z, float yaw, int room);
+    VehicleHandle register_traffic(int native_item, const char* def_id, int object_id, int orig_quest_npc,
+                                   float x, float y, float z, float yaw, int room);
+    VehicleHandle acquire_carrier(const char* def_id, CarrierRole role, int bay_index, const char* spawn_id,
+                                  float lara_x, float lara_z, float cam_fx, float cam_fz,
+                                  float spawn_x, float spawn_y, float spawn_z, float spawn_yaw, int spawn_room,
+                                  veh::GarageData* garage = nullptr,
+                                  CarrierOccupiedFn occupied_fn = nullptr, void* occupied_ctx = nullptr);
+    bool release_carrier(VehicleHandle h, veh::GarageData* garage = nullptr);
+    bool bind_to_bay(VehicleHandle h, int bay, veh::GarageData& g);
+    bool release_bay_binding(int bay, veh::GarageData& g, bool despawn_if_leased = true);
+    bool mark_instance_wrecked(VehicleHandle h, veh::GarageData* g, bool* out_permanent_loss = nullptr);
+    bool recover_bay_instance(int bay, veh::GarageData& g, float x, float y, float z, float yaw, int room);
+    bool apply_direct_part_damage(VehicleHandle h, const veh::VehicleDef& def,
+                                  const char* part_id, float amount, veh::DamageEvents& out_ev);
+
+    // Transactional GarageData + VehicleRegistry execution: rolls back BOTH atomically on commit failure.
+    template <class ActionFn, class CommitFn>
+    bool execute_garage_transaction(veh::GarageData& garage, ActionFn&& action, CommitFn&& commit,
+                                    bool* out_changed = nullptr, TransferError* out_rollback_err = nullptr) {
+        if (out_changed) *out_changed = false;
+        if (out_rollback_err) *out_rollback_err = TransferError::None;
+        const veh::GarageData prior = garage;
+        RegistrySnapshot reg_prior{};
+        reg_.take_snapshot(reg_prior);
+        const bool changed = action();
+        if (out_changed) *out_changed = changed;
+        if (!changed) return true;
+        if (commit(garage, prior)) return true;
+        garage = prior;
+        if (!reg_.restore_snapshot(reg_prior)) {
+            if (out_rollback_err) *out_rollback_err = reg_.last_transfer_error();
+        }
+        return false;
+    }
+
+    // Coordinated read/query & ray-test helpers
+    GunHitResult ray_test(float ox, float oy, float oz, float dx, float dy, float dz,
+                          float max_dist, VehicleHandle ignore_handle = {}) const;
+    VehicleInstance*       find(VehicleHandle h) { return reg_.find(h); }
+    const VehicleInstance* find(VehicleHandle h) const { return reg_.find(h); }
+    VehicleInstance*       find_by_id(uint32_t id);
+    const VehicleInstance* find_by_id(uint32_t id) const;
+    VehicleInstance*       find_by_item(int native_item) { return reg_.find_by_item(native_item); }
+    const VehicleInstance* find_by_item(int native_item) const { return reg_.find_by_item(native_item); }
+    VehicleInstance*       find_by_bay(int bay) { return reg_.find_by_bay(bay); }
+    const VehicleInstance* find_by_bay(int bay) const { return reg_.find_by_bay(bay); }
+    VehicleInstance*       find_by_def_oneoff(const char* def_id) { return reg_.find_by_def_oneoff(def_id); }
+
+    bool is_leased_carrier(int native_item) const { return reg_.is_leased_carrier(native_item); }
+    bool is_runtime_controlled(int native_item) const { return reg_.is_runtime_controlled(native_item); }
+    const CarrierBackup* backup_for_item(int native_item) const { return reg_.backup_for_item(native_item); }
+    int  leased_count() const { return reg_.leased_count(); }
+    int  active_count() const { return reg_.active_count(); }
+    int  slot_count() const { return reg_.slot_count(); }
+    VehicleInstance*       slot(int i) { return reg_.slot(i); }
+    const VehicleInstance* slot(int i) const { return reg_.slot(i); }
+    void sync_item_mask() const { reg_.sync_item_mask(); }
+    bool verify_invariants(const veh::GarageData* g = nullptr, std::string* out_err = nullptr) const {
+        return reg_.verify_invariants(g, out_err);
+    }
+
+private:
+    VehicleRegistry          reg_{};
+    IItemReservationBackend* bound_external_ = nullptr;
 };
 
 // ---------------------------------------------------------------------------
@@ -432,25 +542,42 @@ struct ScopedBurntShellSwap {
 // Exact Section 3 testctl `veh` command grammar parser
 // ---------------------------------------------------------------------------
 enum class VehCmdKind : uint8_t {
-    Invalid = 0, Spawn, Cash, Damage, Burn, AimShot, Drive, Bail, Exit, State
+    Invalid = 0, Spawn, Despawn, Cash, Damage, Burn, AimShot, Drive, Route, Bail, Exit, State, Garage
+};
+
+enum class VehGarageOp : uint8_t {
+    None = 0, Claim, Release, Repair, Upgrade, Cover, Rebuild, Trial, State
 };
 
 struct VehCmd {
-    VehCmdKind kind = VehCmdKind::Invalid;
-    char       def_id[32]  = {};
-    char       part_id[32] = {};
-    char       script[128] = {};
-    int        inst_id     = -1;
-    int        room        = 0;
-    int32_t    pence       = 0;
-    float      x_blk       = 0.0f;
-    float      z_blk       = 0.0f;
-    float      y_u         = 2560.0f;
-    float      yaw_deg     = 0.0f;
-    float      amount      = 0.0f;
+    VehCmdKind  kind = VehCmdKind::Invalid;
+    VehGarageOp garage_op = VehGarageOp::None;
+    char        def_id[32]   = {};
+    char        part_id[32]  = {};
+    char        script[128]  = {};
+    int         inst_id      = -1;
+    int         room         = 0;
+    int         bay          = -1;
+    int         trial_idx    = -1;
+    veh::UpgradeSlot upgrade_slot = veh::UpgradeSlot::Engine;
+    int32_t     pence        = 0;
+    float       x_blk        = 0.0f;
+    float       z_blk        = 0.0f;
+    float       y_u          = 2560.0f;
+    float       yaw_deg      = 0.0f;
+    float       amount       = 0.0f;
+    float       max_speed    = 95.0f;
+    int         route_count  = 0;
+    float       route_x[VehicleInstance::kMaxRoutePoints] = {}; // blocks
+    float       route_z[VehicleInstance::kMaxRoutePoints] = {}; // blocks
 };
 
 bool parse_veh_command(const char* args, VehCmd& out);
+
+// Pure C++ pure-pursuit waypoint steering controller for testctl `veh route`.
+// Generates genuine veh::Input (gas, brake, steer) fed into veh::step() with zero teleportation.
+// Returns true while the route is still active, false once arrived and halted.
+bool compute_route_input(VehicleInstance& inst, const veh::VehicleDef& def, veh::Input& out_in);
 
 // ---------------------------------------------------------------------------
 // Car boarding/driving/exit 15-joint rider solver, 32-bone HD meshtree FK, and activity HUD/beacon helpers
@@ -521,6 +648,72 @@ bool  solve_car_walk_frame(float walk_phase_rad, LaraRiderFrame& out);
 bool  solve_car_walk_frame_local(float walk_phase_rad, float car_lx, float car_lz, float rel_yaw_rad,
                                  LaraRiderFrame& out);
 bool  eval_lara_frame_pose(const LaraRiderFrame& frame, LaraPoseEval& out);
+
+// Kimodo / animtool named car clips (MOT1 binary + motions.json / clip_events.json door timing).
+// Clip naming: `car.<model>.<enter|drive|exit>.<left|right>` for rig=0 (15-joint Lara).
+// Fallback to procedural solve_car_rider_frame() whenever a model or phase has no clip.
+struct CarDoorEventTiming {
+    bool  has_events  = false;
+    float open_start  = -1.0f;
+    float open_full   = -1.0f;
+    float close_start = -1.0f;
+    float close_done  = -1.0f;
+    char  door_id[16] = {}; // e.g. "door_fr" / "door_fl"
+};
+
+struct CarMotClip {
+    char                        name[48] = {};
+    int                         contact  = -1;
+    bool                        loop     = false;
+    CarDoorEventTiming          door{};
+    std::vector<LaraRiderFrame> frames;
+
+    int size() const { return static_cast<int>(frames.size()); }
+    const LaraRiderFrame& at(int tick) const {
+        if (frames.empty()) {
+            static const LaraRiderFrame kEmpty{};
+            return kEmpty;
+        }
+        if (tick <= 0) return frames.front();
+        const int n = static_cast<int>(frames.size());
+        if (loop) return frames[static_cast<size_t>(tick % n)];
+        return frames[static_cast<size_t>(tick < n ? tick : (n - 1))];
+    }
+};
+
+class CarClipBank {
+public:
+    void   clear();
+    bool   empty() const { return clips_.empty(); }
+    size_t clip_count() const { return clips_.size(); }
+    size_t event_track_count() const;
+
+    // Parse MOT1 binary bytes (`car_clips.mot`); accepts standalone pdpBytes header values and
+    // imports all rig=0, 15-joint clips while skipping non-Lara rigs cleanly.
+    bool load_mot_bytes(const uint8_t* data, size_t len);
+    // Import a single 15-joint rig-0 clip (e.g. from already-loaded GYM.MOT poses::bank()).
+    bool insert_clip(const char* name, int contact, bool loop, const LaraRiderFrame* frames, int count);
+    // Parse door timing events from `car_clips.motions.json` or `clip_events.json`.
+    bool load_events_json(const char* json_text, size_t len);
+
+    const CarMotClip* find_by_name(const char* name) const;
+    static const char* canonical_clip_model(const char* def_id);
+    const CarMotClip* find_clip(const char* def_id, CarRiderPhase phase, int side) const;
+    // Query seated drive target root in car-local space (from drive clip if loaded, else false).
+    bool drive_seat_root(const char* def_id, int side, float out_root[3]) const;
+
+private:
+    std::map<std::string, CarMotClip>         clips_;
+    std::map<std::string, CarDoorEventTiming> pending_events_;
+};
+
+float evaluate_clip_door_curve(float frame_f, int total_frames, const CarDoorEventTiming& timing);
+void  blend_rider_frames(const LaraRiderFrame& a, const LaraRiderFrame& b, float t, LaraRiderFrame& out);
+bool  sample_car_rider_clip(const CarClipBank& bank, const char* def_id, const CarSeatRig& rig,
+                            int enter_side, CarRiderPhase phase, int phase_tick, float steer,
+                            const LaraRiderFrame* exit_from_drive,
+                            LaraRiderFrame& out, float* out_door_open = nullptr,
+                            int* out_total_ticks = nullptr, bool* out_used_clip = nullptr);
 
 // Exact TR1 item transform helpers (RotYXZ = Ry(yaw) * Rx(pitch) * Rz(roll)) for ride_log & veh state.
 void  car_local_to_world(float car_x, float car_y, float car_z, float yaw, float pitch, float roll,
