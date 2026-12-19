@@ -63,16 +63,32 @@ void snow_weather_post() {
     if (g_def.empty()) return;
     const float mx = g_def_ox + half, mz = g_def_oz + half;
     ++ticks;
-    // the traffic: four tyres each, every tick (at 30 ticks a second the patches run into one track)
+    // vehicles: 2- or 4-wheel grounded tyres, deduplicating any boarded vehicle item_idx
     const bool others = weather::tracks();   // (the Lara's Home panel)
     const auto fleet = weather::channel().read();
+    bool saw_boarded = false;
     for (int i = 0; i < fleet.count && others; ++i) {
         const auto& c = fleet.car[i];
+        if (fleet.boarded_item >= 0 && c.item_idx == fleet.boarded_item) {
+            if (saw_boarded) continue;
+            saw_boarded = true;
+        }
         if (fabsf(c.x - mx) > half + 900.0f || fabsf(c.z - mz) > half + 900.0f) continue;
-        for (int w = 0; w < 4; ++w) {
-            float wx, wz;
-            snowtracks::wheel(w, c.x, c.z, c.dx, c.dz, c.halfTrack, c.length, wx, wz);
-            track_patch(wx, wz, c.dx, c.dz, 74.0f, c.halfTrack > 350.0f ? 40.0f : 30.0f, 0.95f);
+        if (c.wheel_count == 2) {
+            for (int w = 0; w < 2; ++w) {
+                if (!((c.grounded_mask >> w) & 1u)) continue;
+                const float sgn = (w == 0) ? 0.34f : -0.34f;
+                const float wx = c.x + c.dx * (c.length * sgn);
+                const float wz = c.z + c.dz * (c.length * sgn);
+                track_patch(wx, wz, c.dx, c.dz, 56.0f, 18.0f, 0.90f);
+            }
+        } else {
+            for (int w = 0; w < 4; ++w) {
+                if (!((c.grounded_mask >> w) & 1u)) continue;
+                float wx, wz;
+                snowtracks::wheel(w, c.x, c.z, c.dx, c.dz, c.halfTrack, c.length, wx, wz);
+                track_patch(wx, wz, c.dx, c.dz, 74.0f, c.halfTrack > 350.0f ? 40.0f : 30.0f, 0.95f);
+            }
         }
     }
     // the townsfolk: a print about every third of a second, left and right in turn
@@ -85,9 +101,8 @@ void snow_weather_post() {
         snowtracks::foot(static_cast<int>((ticks + static_cast<unsigned>(i) * 3u) / 10u), w.x, w.z, fx, fz, px, pz);
         track_patch(px, pz, fx, fz, 27.0f, 10.0f, 0.85f);
     }
-    // Lara (on foot, on the bicycle, in a car she drives): where she is
-    // (not while the snow lies as a layer: snow_post presses her legs into it then, as in the levels' deep snow)
-    if (!l.air && ticks % 6u == 0 && !g_wsnow_marks.load()) {
+    // Lara on foot only: suppress walking footprints while mounted in any vehicle!
+    if (!bike_riding() && !l.air && ticks % 6u == 0 && !g_wsnow_marks.load()) {
         const float yaw = l.yaw * (6.2831853f / 65536.0f), fx = sinf(yaw), fz = cosf(yaw);
         float px, pz;
         snowtracks::foot(static_cast<int>(ticks / 6u), static_cast<float>(l.x), static_cast<float>(l.z), fx, fz, px, pz);

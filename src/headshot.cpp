@@ -333,6 +333,18 @@ bool fly_head(Head& h, int16_t fxn) {
 
 void __fastcall body_part_hook(int16_t fxn) {
     level_check();
+    {
+        const auto& h = shared_anim_hooks();
+        for (int i = 0; i < h.part_n; ++i) {
+            bool handled = false;
+            __try {
+                if (h.part_cbs[i]) handled = h.part_cbs[i](fxn);
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                handled = false;
+            }
+            if (handled) return;
+        }
+    }
     int found = -1;
     for (int i = 0; i < g_nheads; ++i)
         if (g_heads[i].fx == fxn) { found = i; break; }
@@ -395,14 +407,40 @@ void collapse_lost_head(uint8_t* item) {
 void __fastcall skin_bones_hook(uint8_t* item) {
     g_orig_skin(item);
     if (!item) return;
-    __try {
-        collapse_lost_head(item);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        if (!g_skin_warned) {
-            g_skin_warned = true;
-            log("headshot: access violation hiding a lost head (remastered graphics); left as drawn");
+    if (g_decap) {
+        __try {
+            collapse_lost_head(item);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            if (!g_skin_warned) {
+                g_skin_warned = true;
+                log("headshot: access violation hiding a lost head (remastered graphics); left as drawn");
+            }
         }
     }
+    const auto& h = shared_anim_hooks();
+    for (int i = 0; i < h.skin_n; ++i) {
+        __try {
+            if (h.skin_cbs[i]) h.skin_cbs[i](item);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    }
+}
+
+bool install_shared_part_and_skin() {
+    if (!g_orig_part) {
+        static const uint8_t part_bytes[5] = {0x48, 0x89, 0x5C, 0x24, 0x10};   // mov [rsp+10h],rbx
+        void* o = nullptr;
+        if (install_entry_hook(g_base + tr1::RVA_BODY_PART_CONTROL, part_bytes, sizeof(part_bytes), 5,
+                               reinterpret_cast<void*>(&body_part_hook), &o))
+            g_orig_part = reinterpret_cast<FxFn>(o);
+    }
+    if (!g_orig_skin) {
+        static const uint8_t skin_bytes[11] = {0x4C, 0x8B, 0xDC, 0x49, 0x89, 0x53, 0x10, 0x49, 0x89, 0x4B, 0x08};
+        void* o = nullptr;
+        if (install_entry_hook(g_base + tr1::RVA_SKIN_BONES, skin_bytes, sizeof(skin_bytes), 7,
+                               reinterpret_cast<void*>(&skin_bones_hook), &o))
+            g_orig_skin = reinterpret_cast<SkinFn>(o);
+    }
+    return g_orig_part != nullptr || g_orig_skin != nullptr;
 }
 
 bool headshot_init() {
@@ -432,24 +470,13 @@ bool headshot_init() {
         log("headshot: FireWeapon hook not in place; headshots unavailable");
         return false;
     }
-    if (g_decap && !g_orig_part) {
-        static const uint8_t part_bytes[5] = {0x48, 0x89, 0x5C, 0x24, 0x10};   // mov [rsp+10h],rbx
-        void* o = nullptr;
-        if (install_entry_hook(g_base + tr1::RVA_BODY_PART_CONTROL, part_bytes, sizeof(part_bytes), 5,
-                               reinterpret_cast<void*>(&body_part_hook), &o))
-            g_orig_part = reinterpret_cast<FxFn>(o);
-        else {
+    if (g_decap) {
+        install_shared_part_and_skin();
+        if (!g_orig_part) {
             log("headshot: body part hook not in place; heads are not knocked off");
             g_decap = false;
         }
-    }
-    if (g_decap && !g_orig_skin) {
-        static const uint8_t skin_bytes[11] = {0x4C, 0x8B, 0xDC, 0x49, 0x89, 0x53, 0x10, 0x49, 0x89, 0x4B, 0x08};
-        void* o = nullptr;
-        if (install_entry_hook(g_base + tr1::RVA_SKIN_BONES, skin_bytes, sizeof(skin_bytes), 7,
-                               reinterpret_cast<void*>(&skin_bones_hook), &o))
-            g_orig_skin = reinterpret_cast<SkinFn>(o);
-        else
+        if (g_decap && !g_orig_skin)
             log("headshot: bone matrix hook not in place; with the remastered graphics a knocked-off head stays drawn");
     }
     headshot_mod.on = cfg_int(L"headshot", L"default_on", 1) != 0;
@@ -519,6 +546,8 @@ bool headshot_on_hit(int16_t idx, uint8_t* item, int best, const int32_t (*sph)[
     }
     return true;
 }
+
+bool shared_anim_hooks_install() { return install_shared_part_and_skin(); }
 
 Mod headshot_mod = {"headshot", "Headshots (extra damage on the head)", headshot_init, headshot_pre, nullptr,
                     nullptr, false, false};

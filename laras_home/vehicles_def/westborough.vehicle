@@ -1,0 +1,327 @@
+; 1\trr_vehicles\westborough.vehicle
+; Wendover 2000 saloon and Westborough Hackney Cab (shared body rig, 32 bones).
+
+[vehicle wendover]
+name = Wendover 2000
+level = 0
+object = 139
+model = WBSALOON
+wreck_object = 58
+archetype = car
+rarity = common
+value = 900
+lock_chance = 0.35
+alarm = no
+hotwire_sec = 2.0
+traffic_role = saloon
+
+[body]
+half_width = 358
+front = 900
+rear = 920
+height = 562
+clearance = 760
+mass_kg = 1380
+camera_dist = 2780
+bone_count = 32
+steering_bone = 1
+steering_axis = 0 -0.45 0.89
+steering_max_deg = 420
+
+[handling]
+drive = rwd
+top_speed = 220
+reverse_speed = 48
+accel = 4.4
+brake = 7.2
+handbrake = 5.2
+coast = 0.55
+aero_drag = 0.25
+steer_deg = 31
+steer_speed_drop = 0.52
+grip = 0.95
+offroad_grip = 0.02
+handbrake_grip = 0.28
+drift_assist = 0.58
+abs = no
+susp_travel = 84
+susp_stiff = 0.25
+susp_damp = 0.32
+roll_deg = 5.8
+pitch_deg = 4.2
+kerb_climb = 190
+
+[engine]
+timbre = inline4
+gears = 5
+idle_rpm = 820
+redline_rpm = 6200
+turbo = 0.0
+backfire = 0.10
+horn = dual_tone
+volume = 0.82
+
+[damage]
+engine_hp = 180
+fuel_hp = 90
+steering_hp = 120
+susp_hp = 130
+tyre_hp = 50
+door_glass_hp = 35
+bumper_absorb = 0.45
+cabin_protect = 0.46
+can_burn = yes
+can_explode = yes
+fire_drain_rate = 1.6
+roll_fire_sec = 4.0
+burn_sec = 3.5
+blast_radius = 4.5
+blast_lift = 55
+blast_damage = 500
+smoulder_sec = 25
+engine_pos = 0 -270 630
+fuel_pos = 0 -220 -660
+
+[wheel fl]
+pos = -298 -134 560
+radius = 134
+rim_radius = 92
+rim_bone = 2
+tyre_bone = 3
+steers = yes
+driven = no
+
+[wheel fr]
+pos = 298 -134 560
+radius = 134
+rim_radius = 92
+rim_bone = 4
+tyre_bone = 5
+steers = yes
+driven = no
+
+[wheel rl]
+pos = -298 -134 -560
+radius = 134
+rim_radius = 92
+rim_bone = 6
+tyre_bone = 7
+steers = no
+driven = yes
+
+[wheel rr]
+pos = 298 -134 -560
+radius = 134
+rim_radius = 92
+rim_bone = 8
+tyre_bone = 9
+steers = no
+driven = yes
+
+[door door_fl]
+bone = 10
+glass_bone = 11
+kind = door
+hinge = front
+pivot = -326 -280 345
+axis = 0 1 0
+open_deg = 65
+hp = 110
+board_side = left
+
+[door door_fr]
+bone = 12
+glass_bone = 13
+kind = door
+hinge = front
+pivot = 326 -280 345
+axis = 0 1 0
+open_deg = -65
+hp = 110
+board_side = right
+
+[door door_rl]
+bone = 14
+glass_bone = 15
+kind = door
+hinge = front
+pivot = -326 -280 -90
+axis = 0 1 0
+open_deg = 62
+hp = 105
+board_side = none
+
+[door door_rr]
+bone = 16
+glass_bone = 17
+kind = door
+hinge = front
+pivot = 326 -280 -90
+axis = 0 1 0
+open_deg = -62
+hp = 105
+board_side = none
+
+[door bonnet]
+bone = 18
+kind = bonnet
+hinge = rear
+pivot = 0 -392 365
+axis = 1 0 0
+open_deg = 48
+hp = 110
+
+[door boot]
+bone = 19
+kind = boot
+hinge = front
+pivot = 0 -408 -625
+axis = 1 0 0
+open_deg = -58
+hp = 110
+
+[seat driver]
+rider_set = car_pdp
+pos = 168 -250 85
+door = door_fr
+alt_door = door_fl
+entry_x = 788
+entry_z = 102
+anim_enter_r = 1224
+anim_enter_l = 1226
+anim_drive = 1225
+clip_bail_r = bail.car.right
+clip_bail_l = bail.car.left
+enter_ticks = 36
+
+[part bumper_f]
+bone = 20
+zone = front
+kind = bumper
+hp = 120
+
+[part bumper_r]
+bone = 21
+zone = rear
+kind = bumper
+hp = 120
+
+[part wing_fl]
+bone = 22
+zone = fl
+kind = wing
+hp = 100
+
+[part wing_fr]
+bone = 23
+zone = fr
+kind = wing
+hp = 100
+
+[part glass_front]
+bone = 24
+alt_bone = 25
+zone = front
+kind = glass_front
+hp = 60
+detachable = no
+
+[part glass_rear]
+bone = 26
+zone = rear
+kind = glass_rear
+hp = 45
+detachable = no
+
+[light fl]
+bone = 27
+pos = -255 -282 875
+kind = headlight
+hp = 40
+
+[light fr]
+bone = 28
+pos = 255 -282 875
+kind = headlight
+hp = 40
+
+[light rl]
+bone = 29
+pos = -262 -312 -895
+kind = taillight
+hp = 40
+
+[light rr]
+bone = 30
+pos = 262 -312 -895
+kind = taillight
+hp = 40
+
+[livery navy]
+name = Midnight Navy
+paint = 34 52 84
+weight = 24
+
+[livery moss]
+name = Moss Green
+paint = 42 74 52
+weight = 22
+
+[livery claret]
+name = Claret Burgundy
+paint = 108 32 42
+weight = 18
+
+[livery pewter]
+name = Pewter Silver
+paint = 164 170 176
+weight = 22
+
+[livery cream]
+name = Old English Cream
+paint = 214 206 184
+weight = 14
+
+[vehicle wendover_taxi]
+base_def = wendover
+name = Westborough Hackney Cab
+object = 137
+model = WBCAB
+value = 750
+traffic_role = taxi
+
+[body]
+mass_kg = 1440
+
+[handling]
+top_speed = 205
+accel = 4.0
+steer_deg = 32
+grip = 0.92
+kerb_climb = 195
+
+[seat driver]
+entry_x = 798
+entry_z = 108
+anim_enter_r = 1216
+anim_enter_l = 1218
+anim_drive = 1217
+
+[part roof_extra]
+bone = 31
+zone = roof
+kind = roof_extra
+hp = 50
+
+[light roof]
+bone = 31
+pos = 0 -585 45
+kind = taxi_sign
+hp = 50
+
+[livery hackney]
+name = Hackney Black & Cream
+paint = 26 28 32
+roof_paint = 222 212 178
+show_extra = yes
+weight = 100

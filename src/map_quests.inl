@@ -205,4 +205,68 @@ void mini(Layer& l, const Page& page, const Pose& p, double rot, double ppu) {
         badge(l,int(std::round(c+k*(u*cs+v*sn))),int(std::round(c+k*(v*cs-u*sn))),r,side(pin.goal));
     }
 }
+
+void draw_veh_dot(Layer& l, int x, int y, int r, uint32_t col, bool square, bool crossed) {
+    for (int dy = -r - 1; dy <= r + 1; ++dy) {
+        const int py = y + dy;
+        if (py < 0 || py >= l.h) continue;
+        for (int dx = -r - 1; dx <= r + 1; ++dx) {
+            const int px = x + dx;
+            if (px < 0 || px >= l.w) continue;
+            const bool in = square ? (std::abs(dx) <= r && std::abs(dy) <= r) : (dx * dx + dy * dy <= r * r);
+            const bool border = square ? (std::abs(dx) == r + 1 || std::abs(dy) == r + 1)
+                                       : (dx * dx + dy * dy <= (r + 1) * (r + 1) && !in);
+            if (border) l.pix[py * l.w + px] = ink;
+            else if (in) {
+                const bool xline = crossed && (std::abs(std::abs(dx) - std::abs(dy)) <= 1);
+                l.pix[py * l.w + px] = xline ? 0xffff3838u : col;
+            }
+        }
+    }
+}
+
+void vehicle_pins(Layer& l, const trmap::View& v, int left) {
+    const auto vp = trmod::veh_rt::snapshot_map_pins();
+    if (vp.count <= 0) return;
+    const int r = std::max(6, l.h / 92);
+    const double mid = (l.w + left) * 0.5;
+    for (int i = 0; i < vp.count; ++i) {
+        const auto& pin = vp.pins[i];
+        const double wx = pin.x_blk * 1024.0, wz = pin.z_blk * 1024.0;
+        const int x = static_cast<int>(std::round(mid + (wx - v.cx) * v.ppu - left * 0.5));
+        const int y = static_cast<int>(std::round(l.h * 0.5 + (v.cz - wz) * v.ppu));
+        if (x < left + r || x >= l.w - r || y < r || y >= l.h - r) continue;
+        const uint32_t col = 0xff000000u | (static_cast<uint32_t>(pin.paint[0]) << 16) |
+                             (static_cast<uint32_t>(pin.paint[1]) << 8) | static_cast<uint32_t>(pin.paint[2]);
+        const bool is_garage = (pin.kind == trmod::veh_rt::MapPinKind::ManorGarage ||
+                                pin.kind == trmod::veh_rt::MapPinKind::Coachworks);
+        draw_veh_dot(l, x, y, is_garage ? r + 1 : r, col, is_garage, pin.wrecked);
+        if (pin.label[0]) {
+            wchar_t wlbl[40];
+            swprintf_s(wlbl, L"%hs", pin.label);
+            text(l, wlbl, l.f_small, x, y - r - 8, 1, is_garage ? gold : paper);
+        }
+    }
+}
+
+void vehicle_mini(Layer& l, const Pose& p, double rot, double ppu) {
+    const auto vp = trmod::veh_rt::snapshot_map_pins();
+    if (vp.count <= 0) return;
+    const int r = std::max(4, l.w / 42);
+    const double c = l.w * 0.5, rim = c - r - 4, cs = std::cos(rot), sn = std::sin(rot);
+    for (int i = 0; i < vp.count; ++i) {
+        const auto& pin = vp.pins[i];
+        const double u = (pin.x_blk * 1024.0 - p.x) * ppu;
+        const double v = (p.z - pin.z_blk * 1024.0) * ppu;
+        const double d = std::hypot(u, v);
+        if (d > rim && pin.kind != trmod::veh_rt::MapPinKind::TrialCheckpoint) continue;
+        const double k = (d > rim) ? (rim / d) : 1.0;
+        const uint32_t col = 0xff000000u | (static_cast<uint32_t>(pin.paint[0]) << 16) |
+                             (static_cast<uint32_t>(pin.paint[1]) << 8) | static_cast<uint32_t>(pin.paint[2]);
+        const bool is_garage = (pin.kind == trmod::veh_rt::MapPinKind::ManorGarage ||
+                                pin.kind == trmod::veh_rt::MapPinKind::Coachworks);
+        draw_veh_dot(l, static_cast<int>(std::round(c + k * (u * cs + v * sn))),
+                     static_cast<int>(std::round(c + k * (v * cs - u * sn))), r, col, is_garage, pin.wrecked);
+    }
+}
 } // namespace guide

@@ -44,13 +44,14 @@ void restore(int i){
     f=uint16_t((f & ~tr1::ITEM_STATUS_MASK)|c.doorFlags);
     c.indoors=false;
 }
-static_assert(weather::capacity == street::lastCar-street::firstCar+1, "traffic lamp slots");
-weather::Track tracks[weather::capacity];
+weather::Track tracks[street::lastCar - street::firstCar + 1];
 void vehicle_lamps(){
     const auto& s=street::state();
-    if(g_sess.level!=0 || !s.ready || !s.cabinBytes)return;
+    if(g_sess.level!=0 || !s.ready)return;
     weather::Fleet lights{};
-    for(int i=street::firstCar;i<=street::lastCar;++i){
+    if (veh_rt::publish_weather_fleet(lights)) return;
+    if(!s.cabinBytes)return;
+    for(int i=street::firstCar;i<=street::lastCar && lights.count < weather::capacity;++i){
         auto& track=tracks[i-street::firstCar];
         auto it=item_at(i);
         const int model=at<int16_t>(it,tr1::ITEM_OBJECT);
@@ -59,7 +60,9 @@ void vehicle_lamps(){
             continue;
         }
         const auto p=street_pose(it);
-        lights.car[lights.count++]=track.update(model,p.x,p.y,p.z,p.yaw);
+        auto c=track.update(model,p.x,p.y,p.z,p.yaw);
+        c.item_idx=static_cast<int16_t>(i);
+        lights.car[lights.count++]=c;
     }
     weather::channel().publish(lights);
 }

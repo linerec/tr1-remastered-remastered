@@ -52,14 +52,27 @@ inline Fall current(int ticks, Mode mode){
     return mode==Mode::Auto && s>=0?Fall{s,s}:sample(ticks,mode);
 }
 // coachwork.py uses a pair of recessed lamps at each end of the vehicle.
-constexpr int capacity = 46, visible = 6;
+constexpr int capacity = 64, visible = 6;
 struct Car {
-    float x,y,z,brake;
-    float dx,dz,halfTrack,length;
+    float x = 0, y = 0, z = 0, brake = 0;
+    float dx = 0, dz = 1, halfTrack = 280.f, length = 891.f;
+    uint8_t lamp_mask = 0x0Fu;     // bits 0..3: fl, fr, rl, rr working
+    uint8_t high_beam = 0;         // 0 low, 1 high beam
+    uint8_t hazard = 0;            // 1 daytime/night flashing hazard or alarm
+    uint8_t wheel_count = 4;       // 2 (bike/cycle) or 4 (car/bus)
+    uint8_t grounded_mask = 0x0Fu; // bits 0..3: grounded wheels for snow tracks
+    int16_t item_idx = -1;         // TR1 item index for boarded-car deduplication
 };
+inline void pack_car_lamp_ext(const Car& c, float out[4]) {
+    out[0] = static_cast<float>(c.lamp_mask & 0x0Fu);
+    out[1] = c.high_beam ? 1.55f : 1.0f;
+    out[2] = c.hazard ? 1.0f : 0.0f;
+    out[3] = (c.wheel_count == 2) ? 0.0f : 1.0f;
+}
 struct Fleet {
     Car car[capacity];
-    int count;
+    int count = 0;
+    int boarded_item = -1;
 };
 struct Track {
     float x=0, z=0, speed=0, stop=0;
@@ -72,9 +85,15 @@ struct Track {
         speed = seen && now<=420 ? now : 0.f;
         seen=true;
         x=px; z=pz;
-        return {x,py-308.f,z,stop,std::sin(yaw),std::cos(yaw),
-                model==138 ? 397.f : model==137 ? 293.f : 280.f,
-                model==138 ? 1384.f : model==137 ? 940.f : 891.f};
+        Car c{};
+        c.x = x; c.y = py - 308.f; c.z = z; c.brake = stop;
+        c.dx = std::sin(yaw); c.dz = std::cos(yaw);
+        c.halfTrack = model==138 ? 397.f : model==137 ? 293.f : 280.f;
+        c.length = model==138 ? 1384.f : model==137 ? 940.f : 891.f;
+        c.lamp_mask = 0x0Fu;
+        c.wheel_count = (model == 182 || model == 118) ? 2 : 4;
+        c.grounded_mask = (c.wheel_count == 2) ? 0x03u : 0x0Fu;
+        return c;
     }
 };
 struct Channel {

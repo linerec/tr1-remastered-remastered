@@ -9,6 +9,7 @@
 
 #include "engine_voice.h"
 #include "lip_sync.h"
+#include "vehicle_sound_bridge.h"
 
 namespace trmod { namespace sound {
 constexpr size_t kMaxSounds = 256;
@@ -116,5 +117,8 @@ private:
     float waterGain_=0, waterCut_=1;
     EngineVoice engine_;
     float engine_low_[2] = {}, engine_cut_ = 1;
+    veh::VehicleAudio veh_audio_;
+    float veh_low_[2] = {}, veh_cut_ = 1;
+    int veh_tail_ = 0;
 };
 } }

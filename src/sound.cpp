@@ -422,15 +422,25 @@ void post() {
     __try { listener(); g_state.tick = GetTickCount64(); publish(); }
     __except (EXCEPTION_EXECUTE_HANDLER) { g_dead = true; g_enabled.store(false); log("sound: camera read failed; custom sound disabled"); }
 }
-int level_hook(int demo) {
+void sound_level_enter(int demo) {
     g_level = -1; g_timer = -1; g_lara_outside = false;
     g_session = demo == 0; g_in_level.store(g_session);
-    const int result = g_level_orig(demo);
+}
+void sound_level_exit() {
     bike_level_end();
     g_state.engine = EngineSound();
     g_session = false; g_in_level.store(false); g_lara_outside = false;
     g_state.active = false; publish(); restore_reverb();
     log("sound: level ended; beds stopped, reverb type 3 restored");
+}
+void sound_lifecycle_cb(int demo, bool exiting) {
+    if (!exiting) sound_level_enter(demo);
+    else sound_level_exit();
+}
+int level_hook(int demo) {
+    sound_level_enter(demo);
+    const int result = g_level_orig(demo);
+    sound_level_exit();
     return result;
 }
 void toggle(bool on) { g_enabled.store(on); }
@@ -441,12 +451,11 @@ bool init() {
     g_beds = limit(cfg_int(L"sound", L"volume", 100), 0, 100) / 100.0f;
     wchar_t mode[16]; cfg_str(L"sound", L"reverb", L"home", mode, 16);
     g_reverb = !_wcsicmp(mode, L"off") ? 0 : !_wcsicmp(mode, L"all") ? 2 : 1;
-    static const uint8_t expected[] = {0x48, 0x89, 0x5C, 0x24, 0x08};
-    void* original = nullptr;
-    if (!install_entry_hook(g_base + 0x174C0, expected, sizeof(expected), sizeof(expected), reinterpret_cast<void*>(&level_hook), &original)) {
+    if (!level_lifecycle_install()) {
         log("sound: level loop hook refused; sound disabled"); return false;
     }
-    g_level_orig = reinterpret_cast<LevelFn>(original);
+    level_lifecycle_register(&sound_lifecycle_cb);
+    g_level_orig = level_lifecycle().orig;
     if (!hook_reverb()) g_reverb = 0;
     auto* host = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
     // The host's import table outlives a FreeLibrary of this DLL: keep the DLL mapped for as long as the process runs.

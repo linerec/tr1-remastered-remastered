@@ -57,6 +57,7 @@
 #include "home_draw.h"
 #include "home_story.h"
 #include "sound.h"
+#include "vehicle_rt.h"
 
 namespace trmod {
 
@@ -817,7 +818,7 @@ void npcs_tick(uint8_t* lara) {
             }
             continue;
         }
-        if(street::owned(r.item))continue;
+        if (street::owned(r.item) || veh_rt::is_runtime_controlled(r.item)) continue;
         if(g_scene.on && g_scene.npc==int(k) && !g_script.talks[g_scene.talk].performance.empty()){
             // Keep the conversation partner at the meeting point. Their route
             // and task resume normally after a skip or the last subtitle.
@@ -857,6 +858,11 @@ void npcs_tick(uint8_t* lara) {
         if (habits::commute(k,it,lara) || habits::tick(k,it,lara)) continue;
         if (d.route.size() >= 2 && d.anim_walk >= 0 && !r.walking && !r.turning) {
             patrol_tick(k, lara, in_scene);
+            if (street::state().ready && street::fleet(r.item)) {
+                const auto np = street_pose(it);
+                veh_rt::notify_traffic_pose(r.item, d.object, np.x, np.y, np.z, np.yaw,
+                                            at<int16_t>(it, tr1::ITEM_ROOM), false);
+            }
             continue;
         }
         npc_animate(it);
@@ -1768,6 +1774,14 @@ void bike_tick(uint8_t* lara, bool act, std::wstring* prompt) {
         else ui_note(!_wcsicmp(g_lang,L"ko")?L"\ubb38 \uc606\uc5d0 \uacf5\uac04\uc774 \ud544\uc694\ud569\ub2c8\ub2e4":L"Keep a door clear");
         fleet.blocked=0;
     }
+    const bool veh_ko = !_wcsicmp(g_lang, L"ko");
+    std::wstring vprompt;
+    const int voffer = veh_rt::offer(lara, &vprompt, veh_ko);
+    if (voffer) {
+        if (act) bike_act();
+        else if (!vprompt.empty()) *prompt = vprompt;
+        return;
+    }
     const int offer = bike_riding() || lara_free(lara) ? bike_offer() : 0;
     if (offer && act) bike_act();
     else if (offer && cycle_prompt()) {
@@ -2136,6 +2150,84 @@ void tick() {
     npcs_tick(lara);
     drivers_tick(lara);
     borough::vehicle_lamps();
+    {
+        veh::EventQueue vev;
+        if (veh_rt::drain_events(vev)) {
+            for (int e = 0; e < vev.count; ++e) {
+                const auto& ev = vev.items[e];
+                const bool valid_src = (ev.vehicle_instance >= 0 && ev.vehicle_instance < veh_rt::kItemBudgetLimit);
+                if (ev.kind == veh::VehEventKind::AlarmPulse || ev.kind == veh::VehEventKind::HornHonk) {
+                    if (valid_src) street_event(crowd::Noise, ev.vehicle_instance);
+                } else if (ev.kind == veh::VehEventKind::TheftStarted) {
+                    if (valid_src)
+                        street_event(crowd::Takeover, ev.vehicle_instance, -1, ev.npc_item);
+                    if (ev.npc_item >= 0 && street::person(ev.npc_item)) {
+                        borough::journal::personal(ev.npc_item, neighbours::Dispute);
+                    }
+                    for (size_t k = 0; k < g_npc.size(); ++k) {
+                        const int item = g_npc[k].item;
+                        if (!street::person(item) || item == ev.npc_item) continue;
+                        const auto pos = street_pose(item_at(item));
+                        if (std::hypot(pos.x - ev.x, pos.z - ev.z) <= 16.0f * float(kBlock)) {
+                            borough::journal::personal(item, neighbours::Sight);
+                        }
+                    }
+                } else if (ev.kind == veh::VehEventKind::Explosion) {
+                    if (valid_src) street_event(crowd::Noise, ev.vehicle_instance);
+                    const float radius = (std::max)(2048.0f, ev.intensity * float(kBlock));
+                    for (size_t k = 0; k < g_npc.size(); ++k) {
+                        const int item = g_npc[k].item;
+                        if (!street::person(item)) continue;
+                        auto& s = bodies[item];
+                        if (s.hp <= 0) continue;
+                        uint8_t* it = item_at(item);
+                        const auto pos = street_pose(it);
+                        const float dx = pos.x - ev.x, dz = pos.z - ev.z, dy = pos.y - ev.y;
+                        const float d = std::hypot(dx, dz);
+                        if (d > radius || std::fabs(dy) > 1200.0f) continue;
+                        const float frac = 1.0f - d / radius;
+                        const float nx = (d > 1.0f) ? (dx / d) : 1.0f;
+                        const float nz = (d > 1.0f) ? (dz / d) : 0.0f;
+                        const street::Contact h{nx, nz, 95.0f + 130.0f * frac, 1.0f};
+                        const auto slot = street::state().slots[item];
+                        if (slot.oid >= 0 && at<int16_t>(it, tr1::ITEM_OBJECT) == slot.oid) {
+                            const auto& rig = street::state().rigs[slot.oid];
+                            const int n = rig.n;
+                            auto output = at<uint8_t*>(anim_at(slot.anim), 0);
+                            if (output && at<int16_t>(output, 18) == n) {
+                                if (!s.down) {
+                                    int idle = g_npc[k].base;
+                                    if (g_script.npcs[k].anim_idle >= 0) idle += g_script.npcs[k].anim_idle;
+                                    if (read_pose(idle, -1, n, s.target)) {
+                                        street::Frame start = s.target;
+                                        read_pose(at<int16_t>(it, tr1::ITEM_ANIM), at<int16_t>(it, tr1::ITEM_FRAME), n, start);
+                                        s.body.startPose(rig, start, h, pos.yaw);
+                                    }
+                                } else {
+                                    s.body.impulse(h, pos.yaw);
+                                }
+                                s.hp = (std::max)(0, s.hp - static_cast<int>(90.0f * frac + 20.0f));
+                                s.reaction = {};
+                                s.mind = {};
+                                s.attention = {};
+                                s.personal.interrupt();
+                                s.source = ev.vehicle_instance;
+                                s.down = true;
+                                s.age = 0;
+                                s.guard = 25;
+                                at<int16_t>(it, tr1::ITEM_HITPOINTS) = static_cast<int16_t>(s.hp);
+                                g_npc[k].gesture = -1;
+                                g_npc[k].route_moving = false;
+                                g_npc[k].route_anim = 0;
+                                g_npc[k].walking = g_npc[k].turning = false;
+                                update_body(it, item, s);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     spar_recoil(lara);
     if (!bike_riding()) npcs_push(lara);   // (the bike asks for itself: quest_npc_push)
     // every tick, so a press that ended a talk does not start the next; and a moment's grace after a talk, so a

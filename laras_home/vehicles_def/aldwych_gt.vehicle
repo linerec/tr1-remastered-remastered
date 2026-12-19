@@ -1,0 +1,316 @@
+; 1\trr_vehicles\aldwych_gt.vehicle
+; Aldwych GT rare twin-turbo coupe and one-off Aldwych Special (28 depth-first bones).
+
+[vehicle aldwych_gt]
+name = Aldwych GT
+level = 0
+object = 119
+model = ALDWYCHGT
+wreck_object = 60
+archetype = car
+rarity = rare
+value = 3200
+lock_chance = 1.0
+alarm = yes
+hotwire_sec = 3.5
+traffic_role = rare_cruiser
+
+[body]
+half_width = 428
+front = 895
+rear = 895
+height = 548
+clearance = 680
+mass_kg = 1180
+camera_dist = 2720
+bone_count = 28
+steering_bone = 1
+steering_axis = 0 -0.34 0.94
+steering_max_deg = 340
+
+[handling]
+drive = rwd
+top_speed = 285
+reverse_speed = 58
+accel = 6.8
+brake = 9.6
+handbrake = 6.2
+coast = 0.46
+aero_drag = 0.22
+steer_deg = 30
+steer_speed_drop = 0.56
+grip = 1.18
+offroad_grip = 0.0
+handbrake_grip = 0.25
+drift_assist = 0.65
+abs = yes
+susp_travel = 62
+susp_stiff = 0.38
+susp_damp = 0.36
+roll_deg = 3.2
+pitch_deg = 2.8
+kerb_climb = 165
+
+[engine]
+timbre = turbo6
+gears = 6
+idle_rpm = 950
+redline_rpm = 7800
+turbo = 0.85
+backfire = 0.72
+horn = sport
+volume = 0.95
+
+[damage]
+engine_hp = 160
+fuel_hp = 80
+steering_hp = 105
+susp_hp = 110
+tyre_hp = 45
+door_glass_hp = 35
+bumper_absorb = 0.40
+cabin_protect = 0.48
+can_burn = yes
+can_explode = yes
+fire_drain_rate = 1.9
+roll_fire_sec = 3.8
+burn_sec = 3.0
+blast_radius = 4.6
+blast_lift = 60
+blast_damage = 520
+smoulder_sec = 25
+engine_pos = 0 -220 580
+fuel_pos = 0 -210 -610
+
+[wheel fl]
+pos = -355 -148 530
+radius = 148
+rim_radius = 106
+rim_bone = 2
+tyre_bone = 3
+steers = yes
+driven = no
+
+[wheel fr]
+pos = 355 -148 530
+radius = 148
+rim_radius = 106
+rim_bone = 4
+tyre_bone = 5
+steers = yes
+driven = no
+
+[wheel rl]
+pos = -355 -148 -530
+radius = 148
+rim_radius = 106
+rim_bone = 6
+tyre_bone = 7
+steers = no
+driven = yes
+
+[wheel rr]
+pos = 355 -148 -530
+radius = 148
+rim_radius = 106
+rim_bone = 8
+tyre_bone = 9
+steers = no
+driven = yes
+
+[door door_fl]
+bone = 10
+glass_bone = 11
+kind = door
+hinge = front
+pivot = -408 -280 265
+axis = 0 1 0
+open_deg = 62
+hp = 90
+board_side = left
+
+[door door_fr]
+bone = 12
+glass_bone = 13
+kind = door
+hinge = front
+pivot = 408 -280 265
+axis = 0 1 0
+open_deg = -62
+hp = 90
+board_side = right
+
+[door bonnet]
+bone = 14
+kind = bonnet
+hinge = rear
+pivot = 0 -378 295
+axis = 1 0 0
+open_deg = 45
+hp = 90
+
+[door boot]
+bone = 15
+glass_bone = 16
+kind = hatch
+hinge = lift
+pivot = 0 -525 -320
+axis = 1 0 0
+open_deg = -60
+hp = 90
+
+[seat driver]
+rider_set = car_pdp
+pos = 175 -205 15
+door = door_fr
+alt_door = door_fl
+entry_x = 805
+entry_z = 30
+clip_enter_r = aldwych.enter.right
+clip_enter_l = aldwych.enter.left
+clip_drive = aldwych.steer
+clip_bail_r = bail.car.right
+clip_bail_l = bail.car.left
+enter_ticks = 34
+
+[part bumper_f]
+bone = 17
+zone = front
+kind = bumper
+hp = 95
+
+[part bumper_r]
+bone = 18
+zone = rear
+kind = bumper
+hp = 95
+
+[part wing_fl]
+bone = 19
+zone = fl
+kind = wing
+hp = 85
+
+[part wing_fr]
+bone = 20
+zone = fr
+kind = wing
+hp = 85
+
+[part glass_front]
+bone = 21
+alt_bone = 22
+zone = front
+kind = glass_front
+hp = 55
+detachable = no
+
+[light fl]
+bone = 23
+pos = -300 -280 760
+kind = headlight
+hp = 35
+
+[light fr]
+bone = 24
+pos = 300 -280 760
+kind = headlight
+hp = 35
+
+[light rl]
+bone = 25
+pos = -280 -320 -878
+kind = taillight
+hp = 35
+
+[light rr]
+bone = 26
+pos = 280 -320 -878
+kind = taillight
+hp = 35
+
+[part roof_extra]
+bone = 27
+zone = roof
+kind = roof_extra
+hp = 45
+
+[livery midnight]
+name = Metallic Midnight Blue
+paint = 28 48 92
+roof_paint = 28 48 92
+show_extra = no
+weight = 40
+
+[livery signal_red]
+name = Signal Red
+paint = 178 28 32
+roof_paint = 178 28 32
+show_extra = no
+weight = 35
+
+[livery champagne]
+name = Champagne Silver
+paint = 192 186 172
+roof_paint = 192 186 172
+show_extra = no
+weight = 25
+
+[spawn esplanade_evening]
+at = 167.00 188.50 2560 180
+room = 153
+hours = 18 2
+weather = any
+owner_npc = yes
+
+[spawn clock_square_evening]
+at = 133.00 156.75 2560 90
+room = 142
+hours = 18 2
+weather = any
+owner_npc = yes
+
+[spawn inn_evening]
+at = 4.50 162.60 2560 90
+room = 198
+hours = 19 1
+weather = dry
+owner_npc = yes
+
+[vehicle aldwych_special]
+base_def = aldwych_gt
+name = Aldwych Special
+rarity = one_off
+value = 5500
+hotwire_sec = 4.0
+
+[body]
+mass_kg = 1110
+
+[handling]
+top_speed = 310
+accel = 7.6
+brake = 10.5
+grip = 1.28
+susp_stiff = 0.44
+roll_deg = 2.4
+kerb_climb = 155
+
+[engine]
+turbo = 1.0
+backfire = 0.90
+
+[livery night_meet_gold]
+name = Night Meet Green & Gold
+paint = 18 76 46
+roof_paint = 212 174 68
+show_extra = yes
+weight = 100
+
+[spawn night_meet]
+at = 45.00 447.20 2560 113
+room = 197
+hours = 22 2
+weather = clear
+livery = night_meet_gold
+owner_npc = yes

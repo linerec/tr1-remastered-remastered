@@ -1,0 +1,281 @@
+; 1\trr_vehicles\moorland90.vehicle
+; Moorland 90 short-wheelbase 4x4 utility wagon (29 depth-first bones).
+
+[vehicle moorland90]
+name = Moorland 90
+level = 0
+object = 140
+model = WB90
+wreck_object = 59
+archetype = car
+rarity = uncommon
+value = 1400
+lock_chance = 0.45
+alarm = no
+hotwire_sec = 2.2
+traffic_role = utility
+
+[body]
+half_width = 432
+front = 850
+rear = 910
+height = 950
+clearance = 960
+mass_kg = 1950
+camera_dist = 2940
+bone_count = 29
+steering_bone = 1
+steering_axis = 0 -0.58 0.81
+steering_max_deg = 480
+
+[handling]
+drive = awd
+top_speed = 208
+reverse_speed = 46
+accel = 4.1
+brake = 6.6
+handbrake = 5.6
+coast = 0.62
+aero_drag = 0.32
+steer_deg = 33
+steer_speed_drop = 0.48
+grip = 0.92
+offroad_grip = 0.30
+handbrake_grip = 0.36
+drift_assist = 0.48
+abs = no
+susp_travel = 135
+susp_stiff = 0.22
+susp_damp = 0.34
+roll_deg = 7.4
+pitch_deg = 5.2
+kerb_climb = 265
+
+[engine]
+timbre = diesel4x4
+gears = 5
+idle_rpm = 720
+redline_rpm = 4600
+turbo = 0.20
+backfire = 0.05
+horn = truck
+volume = 0.90
+
+[damage]
+engine_hp = 280
+fuel_hp = 150
+steering_hp = 200
+susp_hp = 240
+tyre_hp = 85
+door_glass_hp = 45
+bumper_absorb = 0.55
+cabin_protect = 0.42
+can_burn = yes
+can_explode = yes
+fire_drain_rate = 1.3
+roll_fire_sec = 4.5
+burn_sec = 4.0
+blast_radius = 4.8
+blast_lift = 42
+blast_damage = 540
+smoulder_sec = 28
+engine_pos = 0 -360 560
+fuel_pos = 0 -260 -620
+
+[wheel fl]
+pos = -338 -182 530
+radius = 182
+rim_radius = 116
+rim_bone = 2
+tyre_bone = 3
+steers = yes
+driven = yes
+
+[wheel fr]
+pos = 338 -182 530
+radius = 182
+rim_radius = 116
+rim_bone = 4
+tyre_bone = 5
+steers = yes
+driven = yes
+
+[wheel rl]
+pos = -338 -182 -530
+radius = 182
+rim_radius = 116
+rim_bone = 6
+tyre_bone = 7
+steers = no
+driven = yes
+
+[wheel rr]
+pos = 338 -182 -530
+radius = 182
+rim_radius = 116
+rim_bone = 8
+tyre_bone = 9
+steers = no
+driven = yes
+
+[door door_fl]
+bone = 10
+glass_bone = 11
+kind = door
+hinge = front
+pivot = -376 -455 290
+axis = 0 1 0
+open_deg = 70
+hp = 160
+board_side = left
+
+[door door_fr]
+bone = 12
+glass_bone = 13
+kind = door
+hinge = front
+pivot = 376 -455 290
+axis = 0 1 0
+open_deg = -70
+hp = 160
+board_side = right
+
+[door bonnet]
+bone = 14
+kind = bonnet
+hinge = rear
+pivot = 0 -575 315
+axis = 1 0 0
+open_deg = 50
+hp = 160
+
+[door boot]
+bone = 15
+glass_bone = 16
+kind = tailgate
+hinge = side_left
+pivot = -225 -490 -745
+axis = 0 1 0
+open_deg = 85
+hp = 170
+
+[seat driver]
+rider_set = car_pdp
+pos = 185 -375 18
+door = door_fr
+alt_door = door_fl
+entry_x = 813
+entry_z = 0
+anim_enter_r = 1214
+clip_enter_l = moorland.enter.left
+anim_drive = 1215
+clip_bail_r = bail.car.right
+clip_bail_l = bail.car.left
+enter_ticks = 36
+
+[part spare_wheel]
+bone = 17
+zone = rear
+kind = roof_extra
+hp = 95
+
+[part bumper_f]
+bone = 18
+zone = front
+kind = bumper
+hp = 220
+
+[part bumper_r]
+bone = 19
+zone = rear
+kind = bumper
+hp = 200
+
+[part wing_fl]
+bone = 20
+zone = fl
+kind = wing
+hp = 150
+
+[part wing_fr]
+bone = 21
+zone = fr
+kind = wing
+hp = 150
+
+[part glass_front]
+bone = 22
+alt_bone = 23
+zone = front
+kind = glass_front
+hp = 80
+detachable = no
+
+[light fl]
+bone = 24
+pos = -278 -455 795
+kind = headlight
+hp = 60
+
+[light fr]
+bone = 25
+pos = 278 -455 795
+kind = headlight
+hp = 60
+
+[light rl]
+bone = 26
+pos = -320 -405 -750
+kind = taillight
+hp = 60
+
+[light rr]
+bone = 27
+pos = 320 -405 -750
+kind = taillight
+hp = 60
+
+[part roof_extra]
+bone = 28
+zone = roof
+kind = roof_extra
+hp = 90
+
+[livery estate_green]
+name = Heritage Estate Green
+paint = 68 96 66
+roof_paint = 68 96 66
+show_extra = yes
+weight = 40
+
+[livery limestone]
+name = Limestone Sand
+paint = 196 184 152
+roof_paint = 196 184 152
+show_extra = yes
+weight = 20
+
+[livery slate]
+name = Moor Slate Grey
+paint = 78 86 94
+roof_paint = 58 64 70
+show_extra = yes
+weight = 20
+
+[livery coastguard_navy]
+name = Coastguard Navy
+paint = 36 60 92
+roof_paint = 218 218 212
+show_extra = yes
+weight = 20
+
+[spawn market_mews]
+at = 22.78 86.50 2560 0
+room = 120
+livery = estate_green
+
+[spawn a37_farm_court]
+at = 28.80 317.80 2560 0
+room = 188
+hours = 7 19
+weather = any

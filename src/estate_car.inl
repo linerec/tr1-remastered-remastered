@@ -37,11 +37,26 @@ void estate_reset(){
     drive=EstateSession();
 }
 void estate_load(int level){
-    if(level!=0||!g_data.ready)return;
+    if(level!=0)return;
     wchar_t path[MAX_PATH];
     swprintf_s(path,L"%ls\\DATA\\GYM.DRV",module_dir());
     FILE* f=nullptr;
-    if(_wfopen_s(&f,path,L"rb")!=0||!f)return;
+    if(_wfopen_s(&f,path,L"rb")!=0||!f){
+        veh_rt::on_level_load(level, nullptr, 0, g_data.ready ? g_data.anim : -1);
+        return;
+    }
+    // Capture full GYM.DRV bytes for VEH2 trailer validation before closing
+    std::vector<uint8_t> drv_all;
+    {
+        std::fseek(f, 0, SEEK_END);
+        const long drv_sz = std::ftell(f);
+        std::fseek(f, 0, SEEK_SET);
+        if (drv_sz > 0 && drv_sz < 8 * 1024 * 1024) {
+            drv_all.resize(static_cast<size_t>(drv_sz));
+            std::fread(drv_all.data(), 1, drv_all.size(), f);
+            std::fseek(f, 0, SEEK_SET);
+        }
+    }
     int object=-1, item=-1, anim=-1;
     const int n=fscanf_s(f,"WEST90v1 %d %d %d",&object,&item,&anim);
     char endline[8];
@@ -57,22 +72,35 @@ void estate_load(int level){
         }
     }
     fclose(f);
-    if(n!=3||object!=140||item!=239||anim!=1214)return;
+    veh_rt::Veh2Trailer veh2_probe{};
+    const bool has_veh2 = !drv_all.empty() && veh_rt::parse_veh2_trailer(drv_all.data(), drv_all.size(), veh2_probe);
+    if(n!=3||object!=140||item!=239||anim!=1214){
+        veh_rt::on_level_load(level, drv_all.empty() ? nullptr : drv_all.data(), drv_all.size(), g_data.ready ? g_data.anim : -1);
+        return;
+    }
     drive.item=item;drive.object=object;drive.anim=anim;
     auto o=estateObject();
-    if(!(at<uint16_t>(o,tr1::OBJECT_FLAGS)&1)||at<int16_t>(o,tr1::OBJECT_NMESHES)!=6||
-       at<int16_t>(o,tr1::OBJECT_ANIM_INDEX)!=anim-1)return;
+    const int m90_meshes = at<int16_t>(o,tr1::OBJECT_NMESHES);
+    const bool m90_ok = (at<uint16_t>(o,tr1::OBJECT_FLAGS)&1) && (m90_meshes==6 || (has_veh2 && m90_meshes==29)) &&
+                        (m90_meshes==29 || at<int16_t>(o,tr1::OBJECT_ANIM_INDEX)==anim-1);
+    if(!m90_ok){
+        veh_rt::on_level_load(level, drv_all.empty() ? nullptr : drv_all.data(), drv_all.size(), g_data.ready ? g_data.anim : -1);
+        return;
+    }
     auto it=item_at(item);
     if(at<int16_t>(it,tr1::ITEM_OBJECT)!=object||at<int16_t>(anim_rec(anim),ANIM_STATE)!=85||
        at<int16_t>(anim_rec(anim),tr1::ANIM_FRAME_END)-first_frame(anim)!=climbTicks||
-       at<int16_t>(anim_rec(anim+1),tr1::ANIM_FRAME_END)-first_frame(anim+1)!=16)return;
+       at<int16_t>(anim_rec(anim+1),tr1::ANIM_FRAME_END)-first_frame(anim+1)!=16){
+        veh_rt::on_level_load(level, drv_all.empty() ? nullptr : drv_all.data(), drv_all.size(), g_data.ready ? g_data.anim : -1);
+        return;
+    }
     auto& c=drive.car;
     c.x=float(at<int32_t>(it,tr1::ITEM_POS_X));c.y=float(at<int32_t>(it,tr1::ITEM_POS_Y));c.z=float(at<int32_t>(it,tr1::ITEM_POS_Z));
     c.yaw=radians(at<int16_t>(it,tr1::ITEM_ROT_Y));
     at<void*>(o,tr1::OBJECT_CONTROL)=reinterpret_cast<void*>(&control_none);
     at<void*>(o,tr1::OBJECT_COLLISION)=reinterpret_cast<void*>(&estate_collision);
     at<int16_t>(o,OBJECT_SHADOW)=380;
-    estate_pose(0);
+    if(m90_meshes==6) estate_pose(0);
     drive.ready=true;
     drive.homeCar=c;
     if(have && street::state().cabinBytes){
@@ -93,13 +121,13 @@ void estate_load(int level){
                  at<uint8_t*>(anim_rec(slot.anim+1),0)==data+160 && !first_frame(slot.anim) &&
                  !at<int16_t>(record,tr1::ANIM_FRAME_END);
         }
-        // append() reserves a duplicate next key for interpolation, including on
-        // the single-pose door and driver tracks that we update in place.
+        // Dual-profile check: accept legacy 3-mesh CAB2 OR upgraded 32-mesh VEH2 slots 137/139.
         for(int id=137;id<=139 && have;++id){
+            const int nm=at<int16_t>(g_base+tr1::RVA_OBJECTS+id*tr1::OBJECT_STRIDE,tr1::OBJECT_NMESHES);
+            if(has_veh2 && (id==137 || id==139) && nm==32) continue;
             const int animId=1418+id-137;
             auto data=at<uint8_t*>(anim_rec(animId),0);
-            have=at<int16_t>(g_base+tr1::RVA_OBJECTS+id*tr1::OBJECT_STRIDE,tr1::OBJECT_NMESHES)==3 &&
-                 data && at<uint8_t*>(anim_rec(animId+1),0)==data+64 &&
+            have=nm==3 && data && at<uint8_t*>(anim_rec(animId+1),0)==data+64 &&
                  at<int16_t>(data,18)==3 && at<int16_t>(data,50)==3;
         }
         for(int j=0;j<5 && have;++j){
@@ -111,7 +139,7 @@ void estate_load(int level){
             for(int tick=0;have && tick<spar::length[move];++tick)
                 have=at<int16_t>(data+tick*80,18)==15;
         }
-        log("Westborough: cabins %s",have?"active":"mismatch");
+        log("Westborough: cabins %s (%s)",have?"active":"mismatch", has_veh2 ? "VEH2" : "CAB2");
     }
     if(have){
         for(int i=0;i<240;i++){
@@ -127,6 +155,7 @@ void estate_load(int level){
         street::state().ready=have;
         log("Westborough: Traffic v2 %s, 46 road vehicles, 168 physical NPCs",have?"active":"data mismatch");
     }
+    veh_rt::on_level_load(level, drv_all.empty() ? nullptr : drv_all.data(), drv_all.size(), g_data.ready ? g_data.anim : -1);
     log("Westborough: 90 in room %d, %.2f %.2f; driver animations %d and %d",at<int16_t>(it,tr1::ITEM_ROOM),
            c.x/1024,c.z/1024,anim,anim+1);
 }
@@ -175,6 +204,9 @@ int estate_offer(){
     float best=1e9f;
     drive.candidate=-1;
     auto consider=[&](int item,estate::Car c){
+        // Do not offer ghost legacy drive prompts for vehicles managed by veh_rt (item 239 or VEH2 slots).
+        if(veh_rt::is_ready() && (item==street::wagon || veh_rt::is_leased_or_owned(item) || veh_rt::owns_object_slot(c.model)))
+            return;
         if(street::fleet(item) && street::state().cabinBytes && !street::owned(item) &&
            street::occupant(item)<0)return;
         int sign=1;
@@ -359,6 +391,10 @@ bool estate_tick(uint8_t* lara){
     at<int16_t>(lara,tr1::ITEM_SPEED)=static_cast<int16_t>(whole(c.speed));
     at<int16_t>(lara,tr1::ITEM_FALL_SPEED)=0;
     at<uint16_t>(lara,tr1::ITEM_FLAGS)&=static_cast<uint16_t>(~tr1::ITEM_AIRBORNE);
+    if (veh_rt::is_ready()) {
+        veh_rt::notify_traffic_pose(r.item, r.object, c.x, c.y, c.z, c.yaw,
+                                    at<int16_t>(item_at(r.item), tr1::ITEM_ROOM), false);
+    }
     global<int16_t>(tr1::RVA_MOVE_ANGLE)=units(c.yaw);
     update_her_room(lara);
     global<int32_t>(RVA_CAMERA_DISTANCE)=whole(street::spec(c.model).camera-.9f*std::fabs(c.speed));

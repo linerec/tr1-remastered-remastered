@@ -120,7 +120,7 @@ void drivers_tick(uint8_t* lara) {
     int preferred=0;
     float best=8100;
     for(int j=street::firstCar;j<=street::lastCar;++j){
-        if(street::owned(j))continue;
+        if(street::owned(j) || veh_rt::is_leased_or_owned(j))continue;
         auto q=street_pose(item_at(j));
         const float dist=std::hypot(q.x-player.x,q.z-player.z);
         if(dist<best && std::fabs(q.y-player.y)<1800){best=dist;preferred=j%street::driverCount;}
@@ -149,13 +149,13 @@ void drivers_tick(uint8_t* lara) {
         }
         if(d.car && d.car!=s.active) {
             auto car=street_pose(item_at(d.car));
-            if(street::owned(d.car) || std::hypot(car.x-player.x,car.z-player.z)>9300)d.car=0;
+            if(street::owned(d.car) || veh_rt::is_leased_or_owned(d.car) || std::hypot(car.x-player.x,car.z-player.z)>9300)d.car=0;
         }
         if(!d.car) {
             flags|=tr1::ITEM_STATUS_MASK;
             float nearest=8100;
             for(int j=street::firstCar;j<=street::lastCar;++j){
-                if(street::owned(j) || street::occupant(j)>=0)continue;
+                if(street::owned(j) || veh_rt::is_leased_or_owned(j) || street::occupant(j)>=0)continue;
                 auto q=street_pose(item_at(j));
                 if(std::fabs(q.y-player.y)>1800)continue;
                 const float dist=std::hypot(q.x-player.x,q.z-player.z);

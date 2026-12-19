@@ -31,6 +31,7 @@
 #include "street_traffic.h"
 #include "game_tr1.h"
 #include "quest_logic.h"
+#include "vehicle_render.h"
 
 namespace trmod {
 namespace {
@@ -606,10 +607,58 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
     bool looking = false;
     __try { looking = look_view(x, y, z, tx, ty, tz, pivot); }
     __except (EXCEPTION_EXECUTE_HANDLER) { camera_look_reset(); }
-    if (quest_camera(&x, &y, &z, &tx, &ty, &tz) || looking) {   // a talk's camera over the free look
+    const bool quest_cam = quest_camera(&x, &y, &z, &tx, &ty, &tz);
+    if (quest_cam || looking) {   // a talk's camera over the free look
         g_view_off = 0;
         g_cross_want = false;
         g_ray_valid = false;
+    }
+    // Dynamic vehicle FOV widening (HD only, clean baseline save/restore) and speed/flat/fire camera shake.
+    // Fast-path skip when vehicles are inactive on stock levels or disabled (zero mutex lock).
+    {
+        static float g_veh_fov_base = 0.0f;
+        static float g_veh_fov_cur  = 0.0f;
+        static bool  g_veh_fov_on   = false;
+        const bool veh_active = veh_rt::active_in_level();
+        if (veh_active || g_veh_fov_on) {
+            const auto cfx = veh_active ? veh_rt::snapshot_camera_fx() : veh_rt::VehicleCameraFx{};
+            const bool want_fov = cfx.active && cfx.hd_fov_enabled && cfx.fov_delta_deg > 0.05f && !quest_cam && !looking;
+            __try {
+                float& fov_tan = *reinterpret_cast<float*>(g_base + tr1::RVA_FOV_TAN);
+                if (want_fov) {
+                    if (!g_veh_fov_on) {
+                        if (fov_tan > 0.3f && fov_tan < 1.5f) {
+                            g_veh_fov_base = fov_tan;
+                            g_veh_fov_on = true;
+                            g_veh_fov_cur = 0.0f;
+                        }
+                    }
+                    if (g_veh_fov_on) {
+                        g_veh_fov_cur += (cfx.fov_delta_deg - g_veh_fov_cur) * 0.14f;
+                        const double base_half = std::atan(static_cast<double>(g_veh_fov_base));
+                        const double next_half = base_half + static_cast<double>(g_veh_fov_cur) * kPi / 360.0;
+                        fov_tan = static_cast<float>(std::tan(next_half));
+                    }
+                } else if (g_veh_fov_on) {
+                    fov_tan = g_veh_fov_base;
+                    g_veh_fov_cur = 0.0f;
+                    g_veh_fov_on = false;
+                }
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                g_veh_fov_on = false;
+            }
+            if (cfx.active && cfx.shake_enabled && !quest_cam && !looking &&
+                (cfx.shake_amp > 0.005f || cfx.shudder_amp > 0.005f)) {
+                const double t = static_cast<double>(GetTickCount64()) * 0.025;
+                const double s = static_cast<double>(cfx.shake_amp) * 18.0;
+                const double sh = static_cast<double>(cfx.shudder_amp) * 26.0;
+                const int jx = static_cast<int>(std::sin(t * 2.7) * s + std::sin(t * 9.1) * sh);
+                const int jy = static_cast<int>(std::cos(t * 3.3) * s + std::cos(t * 11.3) * sh);
+                const int jz = static_cast<int>(std::sin(t * 2.1 + 1.0) * s);
+                x += jx; y += jy; z += jz;
+                tx += jx / 2; ty += jy / 2; tz += jz / 2;
+            }
+        }
     }
     g_render_eye[0]=x;
     g_render_eye[1]=y;

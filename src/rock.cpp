@@ -43,6 +43,7 @@
 #include "snow_tracks.h"
 #include "home_objectives.h"
 #include "dialogue_pose.h"
+#include "vehicle_render.h"
 
 #include <algorithm>
 #include <atomic>
@@ -562,6 +563,7 @@ int look_of_texture(int id) {
 #include "home_night.inl"
 #include "home_rain.inl"
 #include "home_snow.inl"
+#include "vehicle_fx_gl.inl"
 
 const char* const kNoise = R"GLSL(
 uvec3 rk_pcg(uvec3 v) {
@@ -3036,6 +3038,7 @@ constexpr unsigned long long kNever = ~0ull;
 // One of our programs: its uniforms mapped from the game program's, and what was last put into them.
 struct Prog {
     home_night::Uniforms home;
+    veh_gl::Uniforms veh;
     GLint speech=-1;
     GLuint q = 0;              // 0: none
     bool sync = true;          // copy the game program's uniform values into q before its next use
@@ -3976,7 +3979,7 @@ bool inject_fog(std::string& f, const char* rel, bool room = false) {
             else if (rel) home = "d.xyz = rk_lenses(d.xyz * rk_local_light(rk_fwp,vec3(0.),true),rk_fwp); ";
             else if (f.find("in vec3 vWorldPos;") != std::string::npos)
                 home = "d.xyz = rk_lenses(d.xyz * rk_local_light(vWorldPos,vec3(0.,-1.,0.),false),vWorldPos); ";
-            if (!home.empty()) home = "if ((uHomeTime.x > 0. || uShowers.x > 0.) && uFogN.w < 1.5) { " + home + "} ";
+            if (!home.empty()) home = "if ((uHomeTime.x > 0. || uShowers.x > 0. || uShowers.w > 0.) && uFogN.w < 1.5) { " + home + "} ";
         }
         // braces: the game's line may be the whole body of an if / else
         const std::string f_of = std::string("rk_air(") + (rel ? rel : "vPos") + ")";
@@ -4678,7 +4681,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
                        "        }\n"
                        "        if (rk_w.y > 0.0) rk_add += (light + 0.15) * (rk_water_play(rk_wp) * 0.9 * rk_w.y);\n"
                        "    }\n"
-                       "    if (uHomeTime.x > 0. || uShowers.x > 0.) {\n"
+                       "    if (uHomeTime.x > 0. || uShowers.x > 0. || uShowers.w > 0.) {\n"
                        "        vec3 rk_lux = rk_local_light(rk_wp, normal, false);\n"
                        "        light *= rk_lux; rk_add *= rk_lux;\n"
                        "    }\n"
@@ -4951,6 +4954,7 @@ bool build_fog_copy(GLuint p, Swap& s, bool cache_only = false) {
     bool is_surf = false;
     if (inject_fog(f2, "rk_fp")) {
         add_speech(v2,f2);
+        if (::trmod::veh_rt::vehicles_enabled()) veh_gl::inject_vehicle_shader(v2, f2);
         f2.insert(f2.find("out vec4 fragColor;"), "in vec3 rk_fp;\nin vec3 rk_fwp;\n");
         if (inject_uw(f2)) f2.insert(f2.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
         v2.replace(v2.find("void main("), strlen("void main("), "void rk_game_main(");
@@ -5036,6 +5040,7 @@ bool build_fog_copy(GLuint p, Swap& s, bool cache_only = false) {
 // Our own uniforms of the air and the water in program q (and the game's that the froxel pass reads from it).
 void fog_locations(GLuint q, Prog& r) {
     r.home.locate(q);
+    r.veh.locate(q);
     static const char* const kFogUni[32] = {"uFogA", "uFogB", "uFogC", "uFogO", "uFogN", "uFogVol", "uFogNoise",
                                             "uShot" /* (gunfire; was uFogD) */, "uFogE", "uFogS", "uFogF",
                                             "uWater", "uWaterO", "uWaterMap",
@@ -10451,6 +10456,9 @@ struct SkyHaze {
 };
 SkyHaze g_sky;
 #include "home_ocean.inl"
+#define VEH_GL_PART2
+#include "vehicle_fx_gl.inl"
+#undef VEH_GL_PART2
 
 void post_reset() {
     Post& p = g_pp;
@@ -10979,6 +10987,7 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
             if (!world_pending) {
                 specks_pass();
                 eyes_pass();
+                veh_gl::fx_pass().draw(frame);
                 if (!(g_cut & 1024) && g_pp.done != frame) post_pass();
             }
         }
@@ -10995,6 +11004,7 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
     if (g_cur && g_cur->surface && g_fog_on && mode == GL_TRIANGLES) {
         specks_pass();
         eyes_pass();
+        veh_gl::fx_pass().draw(frame);
         gp_mark(GP_WATER);
         surface_draw(g_cur->m, count, type, idx);
         gp_done();
@@ -11114,6 +11124,10 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
             gp_done();
             return;
         }
+    }
+    if (g_cur && veh_gl::draw_qualified_vehicle(g_cur->m.veh, mode, count, type, idx, st().blend)) {
+        gp_done();
+        return;
     }
     g.DrawElements(mode, count, type, idx);
     gp_done();
@@ -11286,7 +11300,7 @@ void prof_frame(double ms, double gpu) {
         }
     }
     if (now - p.t0 < 2000 || !p.frames) return;
-    char line[700];
+    char line[840];
     int pending = 0, copies = 0;
     for (const auto& kv : g_swaps) {
         pending += (kv.second.pending != 0 || kv.second.bg_wait) ? 1 : 0;
@@ -11306,6 +11320,15 @@ void prof_frame(double ms, double gpu) {
     at += sprintf_s(line + at, sizeof line - at, " in all %.2f ms; this mod on the processor a frame:", total / gf);
     for (int c = 0; c < CP_N; ++c)
         at += sprintf_s(line + at, sizeof line - at, " %s %.2f ms%s", kCpName[c], p.cpu[c] / p.frames, c + 1 < CP_N ? "," : "");
+    {
+        uint32_t v_hd = 0, v_cl = 0, v_cu = 0, v_wr = 0, v_fr = 0;
+        ::trmod::veh_rt::lod_stats().reset_window(&v_hd, &v_cl, &v_cu, &v_wr, &v_fr);
+        if (v_fr > 0 && at > 0 && static_cast<size_t>(at) < sizeof(line) - 96) {
+            at += sprintf_s(line + at, sizeof line - at, "; veh LOD/f hd=%.1f classic=%.1f culled=%.1f wrecks=%.1f",
+                            static_cast<double>(v_hd) / v_fr, static_cast<double>(v_cl) / v_fr,
+                            static_cast<double>(v_cu) / v_fr, static_cast<double>(v_wr) / v_fr);
+        }
+    }
     log("%s", line);
     for (int c = 0; c < GP_N; ++c) { p.gpu[c] = 0; p.draws[c] = 0; }
     for (double& c : p.cpu) c = 0;
@@ -12097,8 +12120,10 @@ BOOL WINAPI hk_swap_buffers(HDC dc) {
         if (g_level.number == 0 && !g_level.sea_draws.empty()) ocean::draw(frame_id());   // (no blended draw this frame)
         specks_pass();
         eyes_pass();
+        veh_gl::fx_pass().draw(frame_id());
         if (!(g_cut & 1024) && g_pp.done != frame_id()) post_pass();   // (no HUD this frame)
     }
+    if (gl && ::trmod::veh_rt::active_in_level()) ::trmod::veh_rt::lod_stats().on_render_frame();
     if (gl) ocean::frame_end(frame_id());
     if (gl) hud_draw(dc);
     if (gl) precompile_draw(dc);

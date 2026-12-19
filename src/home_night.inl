@@ -27,7 +27,7 @@ struct Map {
 };
 struct Uniforms {
     GLint time = -1, pairs = -1, lamps = -1, info = -1;
-    GLint shower=-1, cars=-1, project=-1, snow=-1;
+    GLint shower=-1, cars=-1, car_ext=-1, project=-1, snow=-1;
     GLint lying=-1, snowmap=-1, snowo=-1;   // home_snow.inl
     GLint atm=-1;   // home_sky.inl
     void locate(GLuint q) {
@@ -38,6 +38,7 @@ struct Uniforms {
         snowmap=g.GetUniformLocation(q,"uSnowMap");
         snowo=g.GetUniformLocation(q,"uSnowMapO");
         cars=g.GetUniformLocation(q,"uHomeCar[0]");
+        car_ext=g.GetUniformLocation(q,"uHomeCarExt[0]");
         project=g.GetUniformLocation(q,"uHomeProj");
         time = g.GetUniformLocation(q, "uHomeTime");
         pairs = g.GetUniformLocation(q, "uHomePair[0]");
@@ -53,14 +54,17 @@ struct Frame {
     float atm[4]={1.f,1.f,1.f,0.f};   // home_sky.inl: the haze's colour by the hour and the weather
     int cars=0;
     float engine[weather::visible*2][4]={};
+    float engine_ext[weather::visible][4]={};
     float seconds=0;
     void traffic(const float* eye) {
         cars=0;
-        if(!eye || (light.lamps<=0 && rain.rate<=0 && rain.wet<=0))return;
+        if(!eye)return;
         const auto fleet=weather::channel().read();
+        const bool lit = (light.lamps>0 || rain.rate>0 || rain.wet>0);
         float dist[weather::visible]={};
         for(int i=0;i<fleet.count;++i){
             const auto& c=fleet.car[i];
+            if(!lit && !c.hazard)continue;
             const float x=c.x-eye[0],z=c.z-eye[2];
             const float d=x*x+z*z;
             if(d>18432.f*18432.f || fabsf(c.y-eye[1])>6200.f)continue;
@@ -70,12 +74,14 @@ struct Frame {
             while(j && dist[j-1]>d){
                 dist[j]=dist[j-1];
                 memcpy(engine[2*j],engine[2*j-2],2*sizeof engine[0]);
+                memcpy(engine_ext[j],engine_ext[j-1],sizeof engine_ext[0]);
                 --j;
             }
             dist[j]=d;
             const float pose[]={c.x,c.y,c.z,c.brake}, axis[]={c.dx,c.dz,c.halfTrack,c.length};
             memcpy(engine[j*2],pose,sizeof pose);
             memcpy(engine[j*2+1],axis,sizeof axis);
+            weather::pack_car_lamp_ext(c, engine_ext[j]);
         }
     }
     float lamps[nearby][4] = {};
@@ -113,7 +119,8 @@ struct Frame {
         if(u.snow>=0)g.ProgramUniform4fv(q,u.snow,1,flakes);
         if(u.lying>=0){const float s[4]={lie[0],lie[1],seconds,lie[3]};g.ProgramUniform4fv(q,u.lying,1,s);}
         if(u.cars>=0 && cars)g.ProgramUniform4fv(q,u.cars,2*cars,engine[0]);
-        if (light.night == 0.f && rain.wet<=0 && rain.rate<=0) return;
+        if(u.car_ext>=0 && cars)g.ProgramUniform4fv(q,u.car_ext,cars,engine_ext[0]);
+        if (light.night == 0.f && rain.wet<=0 && rain.rate<=0 && cars==0) return;
         const float data[4] = {float(map.bulbs), float(count), inside, 0.f};
         if (u.info >= 0) g.ProgramUniform4fv(q, u.info, 1, data);
         if (u.pairs >= 0 && light.lamps > 0.f) g.ProgramUniform4fv(q, u.pairs, 5, map.pairs[0]);
@@ -127,6 +134,7 @@ const char* const common = R"GLSL(
 uniform vec4 uHomeTime; // night, amber, street lights, hour
 uniform vec4 uShowers; // rain, road film, seconds, number of powered vehicles
 uniform vec4 uHomeCar[12]; // position and braking, then XZ heading and lamp offsets
+uniform vec4 uHomeCarExt[6]; // lamp_mask (bits 0..3 fl/fr/rl/rr), beam_mul, hazard, twin_lamps
 uniform vec4 uAtmHaze; // the sky by the hour (home_sky.inl): rgb the haze over the photographed hour's, w on
 float rk_driving() { return max(uHomeTime.z,smoothstep(.04,.6,uShowers.x)); }
 vec3 rk_horizon(vec3 c) {
@@ -166,39 +174,67 @@ float rk_inside(vec3 p) {
 // have a shallow upper cutoff so the houses are not lit up to their roofs.
 vec3 rk_beam(vec3 p, vec3 normal, bool actor) {
     vec3 colour=vec3(0.);
+    float drv=rk_driving();
     for(int i=0;i<int(uShowers.w);++i) {
-        vec4 c=uHomeCar[i*2], b=uHomeCar[i*2+1];
+        vec4 c=uHomeCar[i*2], b=uHomeCar[i*2+1], ext=uHomeCarExt[i];
+        int mask=int(ext.x+.5);
+        float hz=ext.z*step(.5,fract(uShowers.z*2.2));
+        if(drv<=.001 && hz<=.001) continue;
         vec3 d=p-c.xyz;
         vec2 side=vec2(b.y,-b.x);
         float along=dot(d.xz,b.xy);
-        float across=abs(dot(d.xz,side))-b.z;
+        float lat=dot(d.xz,side);
         float reach=abs(along)-b.w;
-        if (reach < -32. || reach > 6650.) continue;
+        float maxReach=(along>0. ? 6650.*ext.y : 1460.);
+        if (reach < -32. || reach > maxReach) continue;
         float len=max(0.,reach);
         float spread=along>0. ? 154.+.265*len : 210.+.53*len;
-        vec2 q=vec2(across/spread,(d.y-.064*len)/(141.+len*.195));
-        if (along<0.) q.y=d.y/351.;
-        float a=exp2(-1.5*dot(q,q))*smoothstep(28.,145.,reach);
-        float fade=1.-smoothstep(.0,along>0.?6600.:1430.,len);
         float cut=smoothstep(-140.-len*.035,36.,d.y);
         float facing=actor?1.:.34+.66*max(0.,dot(normal,normalize(vec3(-b.x*sign(along),-.4,-b.y*sign(along)))));
-        if(along>0.) colour+=vec3(4.75,3.86,2.58)*a*fade*cut*facing;
-        else colour+=vec3(1.4,.035,.014)*a*fade*facing*(.45+1.7*c.w);
+        float fade=1.-smoothstep(.0,along>0.?6600.*ext.y:1430.,len);
+        float sgn_lo=(ext.w>.5 ? -1. : 0.), sgn_hi=(ext.w>.5 ? 1. : 0.);
+        for(float sj=sgn_lo; sj<=sgn_hi; sj+=2.) {
+            int bit=(along>0. ? (sj>0. ? 1 : 0) : (sj>0. ? 3 : 2));
+            bool on=((mask & (1 << bit)) != 0);
+            if(!on && hz<=.001) continue;
+            float across=lat - sj*b.z;
+            vec2 q=vec2(across/spread,(d.y-.064*len)/(141.+len*.195));
+            if (along<0.) q.y=d.y/351.;
+            float a=exp2(-1.5*dot(q,q))*smoothstep(28.,145.,reach);
+            if(on && drv>.001) {
+                if(along>0.) colour+=vec3(4.75,3.86,2.58)*ext.y*a*fade*cut*facing*drv;
+                else colour+=vec3(1.4,.035,.014)*a*fade*facing*(.45+1.7*c.w)*drv;
+            }
+            if(hz>.001) colour+=vec3(2.2,1.15,.08)*a*fade*facing*hz;
+        }
     }
-    return colour*rk_driving();
+    return colour;
 }
 // Light the lenses on the actual vehicle surfaces before the bloom pass.
 vec3 rk_lenses(vec3 base, vec3 p) {
+    float drv=rk_driving();
     for(int i=0;i<int(uShowers.w);++i) {
-        vec4 c=uHomeCar[i*2], b=uHomeCar[i*2+1];
+        vec4 c=uHomeCar[i*2], b=uHomeCar[i*2+1], ext=uHomeCarExt[i];
+        int mask=int(ext.x+.5);
+        float hz=ext.z*step(.5,fract(uShowers.z*2.2));
+        if(drv<=.001 && hz<=.001) continue;
         vec3 d=p-c.xyz;
         float along=dot(d.xz,b.xy);
         float gap=abs(along)-b.w;
         if (abs(gap)>31.) continue;
-        vec2 xy=vec2(abs(dot(d.xz,vec2(b.y,-b.x)))-b.z,d.y);
-        float lens=1.-smoothstep(.81,1.16,length(xy/vec2(43.,35.)));
-        vec3 col=along>0. ? vec3(1.8,1.47,.92) : vec3(1.06,.01,.004)*(1.+c.w);
-        base=mix(base,col,lens*rk_driving());
+        float lat=dot(d.xz,vec2(b.y,-b.x));
+        float sgn_lo=(ext.w>.5 ? -1. : 0.), sgn_hi=(ext.w>.5 ? 1. : 0.);
+        for(float sj=sgn_lo; sj<=sgn_hi; sj+=2.) {
+            int bit=(along>0. ? (sj>0. ? 1 : 0) : (sj>0. ? 3 : 2));
+            bool on=((mask & (1 << bit)) != 0);
+            vec2 xy=vec2(lat - sj*b.z, d.y);
+            float lens=1.-smoothstep(.81,1.16,length(xy/vec2(43.,35.)));
+            if(on && drv>.001) {
+                vec3 col=along>0. ? vec3(1.8,1.47,.92)*ext.y : vec3(1.06,.01,.004)*(1.+c.w);
+                base=mix(base,col,lens*drv);
+            }
+            if(hz>.001) base=mix(base,vec3(1.9,.92,.06),lens*hz);
+        }
     }
     return base;
 }

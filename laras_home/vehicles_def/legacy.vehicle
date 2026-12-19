@@ -1,0 +1,425 @@
+; 1\trr_vehicles\legacy.vehicle
+; Legacy Westborough vehicles on the shared vehicle module: bus, motorbike, bicycle.
+
+[vehicle bus]
+name = Westborough Double-Decker Bus
+level = 0
+object = 138
+model = WBBUS
+wreck_object = -1
+archetype = heavy
+rarity = common
+value = 2800
+lock_chance = 0.10
+alarm = no
+hotwire_sec = 2.5
+traffic_role = bus
+
+[body]
+half_width = 484
+front = 1378
+rear = 1378
+height = 1710
+clearance = 1710
+mass_kg = 11500
+camera_dist = 4420
+camera_lift = 320
+bone_count = 3
+
+[handling]
+drive = rwd
+top_speed = 146
+reverse_speed = 34
+accel = 2.1
+brake = 4.6
+handbrake = 4.2
+coast = 0.50
+aero_drag = 0.38
+steer_deg = 44
+steer_speed_drop = 0.40
+grip = 0.82
+offroad_grip = 0.0
+handbrake_grip = 0.42
+drift_assist = 0.30
+abs = no
+susp_travel = 95
+susp_stiff = 0.30
+susp_damp = 0.38
+roll_deg = 6.0
+pitch_deg = 3.5
+kerb_climb = 200
+
+[engine]
+timbre = bus_diesel
+gears = 4
+idle_rpm = 620
+redline_rpm = 3400
+turbo = 0.15
+backfire = 0.0
+horn = air_horn
+volume = 0.92
+
+[damage]
+engine_hp = 520
+fuel_hp = 260
+steering_hp = 300
+susp_hp = 360
+tyre_hp = 120
+door_glass_hp = 60
+bumper_absorb = 0.60
+cabin_protect = 0.60
+can_burn = yes
+can_explode = yes
+fire_drain_rate = 0.9
+roll_fire_sec = 5.5
+burn_sec = 5.5
+blast_radius = 5.5
+blast_lift = 25
+blast_damage = 620
+smoulder_sec = 32
+engine_pos = 0 -340 1050
+fuel_pos = 0 -280 -880
+
+[wheel fl]
+pos = -430 -156 870
+radius = 156
+rim_radius = 104
+rim_bone = -1
+tyre_bone = -1
+steers = yes
+driven = no
+
+[wheel fr]
+pos = 430 -156 870
+radius = 156
+rim_radius = 104
+rim_bone = -1
+tyre_bone = -1
+steers = yes
+driven = no
+
+[wheel rl]
+pos = -430 -156 -870
+radius = 156
+rim_radius = 104
+rim_bone = -1
+tyre_bone = -1
+steers = no
+driven = yes
+
+[wheel rr]
+pos = 430 -156 -870
+radius = 156
+rim_radius = 104
+rim_bone = -1
+tyre_bone = -1
+steers = no
+driven = yes
+
+[door door_fr]
+bone = 1
+kind = door
+hinge = front
+pivot = 470 -460 1120
+axis = 0 1 0
+open_deg = -60
+hp = 240
+board_side = right
+
+[door door_fl]
+bone = 2
+kind = door
+hinge = front
+pivot = -470 -460 1120
+axis = 0 1 0
+open_deg = 60
+hp = 240
+board_side = left
+
+[seat driver]
+rider_set = car_pdp
+pos = 210 -420 945
+door = door_fr
+alt_door = door_fl
+entry_x = 890
+entry_z = 945
+anim_enter_r = 1220
+anim_enter_l = 1222
+anim_drive = 1221
+clip_bail_r = bail.car.right
+clip_bail_l = bail.car.left
+enter_ticks = 36
+
+[light fl]
+bone = -1
+pos = -350 -360 1365
+kind = headlight
+hp = 80
+
+[light fr]
+bone = -1
+pos = 350 -360 1365
+kind = headlight
+hp = 80
+
+[light rl]
+bone = -1
+pos = -370 -400 -1365
+kind = taillight
+hp = 80
+
+[light rr]
+bone = -1
+pos = 370 -400 -1365
+kind = taillight
+hp = 80
+
+[livery red_bus]
+name = Westborough Red
+paint = 166 28 32
+weight = 100
+
+[vehicle motorbike]
+name = Cafe Racer Motorbike
+level = 0
+object = 182
+model = BIKE
+wreck_object = -1
+archetype = two_wheel
+rarity = uncommon
+value = 1100
+lock_chance = 0.0
+alarm = no
+hotwire_sec = 0.0
+traffic_role = bike
+
+[body]
+half_width = 170
+front = 493
+rear = 493
+height = 760
+clearance = 760
+mass_kg = 210
+camera_dist = 1400
+bone_count = 5
+steering_bone = 1
+stand_bone = 4
+steering_axis = 0 -1 0
+steering_max_deg = 32
+
+[handling]
+drive = two_wheel
+top_speed = 235
+reverse_speed = 18
+accel = 6.2
+brake = 8.0
+handbrake = 6.0
+coast = 0.58
+aero_drag = 0.24
+steer_deg = 28
+steer_speed_drop = 0.50
+grip = 1.05
+offroad_grip = 0.14
+handbrake_grip = 0.35
+drift_assist = 0.45
+abs = no
+susp_travel = 70
+susp_stiff = 0.32
+susp_damp = 0.36
+roll_deg = 4.0
+pitch_deg = 5.0
+kerb_climb = 280
+lean_max_deg = 38
+
+[engine]
+timbre = twin_bike
+gears = 5
+idle_rpm = 1050
+redline_rpm = 8400
+turbo = 0.0
+backfire = 0.35
+horn = bike_beep
+volume = 0.88
+
+[damage]
+engine_hp = 120
+fuel_hp = 60
+steering_hp = 90
+susp_hp = 100
+tyre_hp = 40
+door_glass_hp = 20
+bumper_absorb = 0.0
+cabin_protect = 1.0
+can_burn = yes
+can_explode = yes
+fire_drain_rate = 2.4
+roll_fire_sec = 4.0
+burn_sec = 2.2
+blast_radius = 2.5
+blast_lift = 70
+blast_damage = 380
+smoulder_sec = 18
+engine_pos = 0 -220 40
+fuel_pos = 0 -360 80
+
+[wheel f]
+pos = 0 -146 322
+radius = 146
+rim_radius = 102
+rim_bone = 2
+tyre_bone = -1
+steers = yes
+driven = no
+
+[wheel r]
+pos = 0 -145 -322
+radius = 145
+rim_radius = 102
+rim_bone = 3
+tyre_bone = -1
+steers = no
+driven = yes
+
+[seat driver]
+rider_set = tr3_bike
+pos = 0 -360 -40
+entry_x = 512
+entry_z = 0
+enter_ticks = 30
+
+[light fl]
+bone = -1
+pos = 0 -460 440
+kind = headlight
+hp = 35
+
+[light rl]
+bone = -1
+pos = 0 -410 -440
+kind = taillight
+hp = 35
+
+[livery racer]
+name = Racing British Green
+paint = 30 68 46
+weight = 100
+
+[vehicle bicycle]
+name = Touring Roadster Bicycle
+level = 0
+object = 118
+model = CYCLE
+wreck_object = -1
+archetype = pedal
+rarity = uncommon
+value = 280
+lock_chance = 0.0
+alarm = no
+hotwire_sec = 0.0
+traffic_role = pedal
+
+[body]
+half_width = 135
+front = 372
+rear = 373
+height = 760
+clearance = 875
+mass_kg = 16
+camera_dist = 1480
+bone_count = 7
+steering_bone = 1
+crank_bone = 4
+steering_axis = 0 -0.95106 -0.30902
+steering_max_deg = 36
+
+[handling]
+drive = pedal
+top_speed = 88
+reverse_speed = 9
+accel = 2.2
+brake = 5.0
+handbrake = 5.0
+coast = 0.68
+aero_drag = 0.25
+steer_deg = 34
+steer_speed_drop = 0.30
+grip = 0.90
+offroad_grip = 0.08
+handbrake_grip = 0.38
+drift_assist = 0.35
+abs = no
+susp_travel = 24
+susp_stiff = 0.45
+susp_damp = 0.42
+roll_deg = 2.5
+pitch_deg = 3.0
+kerb_climb = 160
+lean_max_deg = 26
+hop_impulse = 68
+hop_charge_ticks = 18
+
+[engine]
+timbre = pedal_silent
+gears = 1
+idle_rpm = 80
+redline_rpm = 240
+turbo = 0.0
+backfire = 0.0
+horn = cycle_bell
+volume = 0.70
+
+[damage]
+engine_hp = 100
+fuel_hp = 100
+steering_hp = 80
+susp_hp = 80
+tyre_hp = 30
+door_glass_hp = 10
+bumper_absorb = 0.0
+cabin_protect = 1.0
+can_burn = no
+can_explode = no
+fire_drain_rate = 1.0
+roll_fire_sec = 10.0
+burn_sec = 10.0
+blast_radius = 0.0
+blast_lift = 0.0
+blast_damage = 0.0
+smoulder_sec = 0.0
+
+[wheel f]
+pos = 0 -146 223
+radius = 146
+rim_radius = 132
+rim_bone = 2
+tyre_bone = -1
+steers = yes
+driven = no
+
+[wheel r]
+pos = 0 -146 -223
+radius = 146
+rim_radius = 132
+rim_bone = 3
+tyre_bone = -1
+steers = no
+driven = yes
+
+[seat driver]
+rider_set = mot_cycle
+pos = 0 -410 -15
+entry_x = 460
+entry_z = 0
+clip_enter_r = cycle.mount.right
+clip_enter_l = cycle.mount.left
+clip_exit_r = cycle.dismount.right
+clip_exit_l = cycle.dismount.left
+clip_drive = cycle.pedal
+clip_bail_r = bail.cycle
+clip_bail_l = bail.cycle
+enter_ticks = 29
+
+[livery roadster]
+name = Touring Slate Blue
+paint = 54 78 106
+weight = 100

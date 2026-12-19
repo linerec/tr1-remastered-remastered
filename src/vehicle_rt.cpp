@@ -1,0 +1,3891 @@
+// Unified TR1 vehicle runtime: registry lifecycle, dual-profile CAB2/VEH2 validation,
+// distance LOD + 32-bone rendering + compatible burnt-shell swap, damage/8-stage fire/fuel trail,
+// pre-impact gunfire interception, GTA bail-out, theft/alarm, Garage/Coachworks UI, audio/camera/map/testctl.
+#include "vehicle_rt.h"
+
+#include <windows.h>
+#include <xinput.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cwctype>
+#include <string>
+#include <vector>
+
+#include "bike_world.h"
+#include "common.h"
+#include "game_tr1.h"
+#include "get_up.h"
+#include "home_daylight.h"
+#include "home_draw.h"
+#include "pose_bank.h"
+#include "street_ragdoll.h"
+#include "street_traffic.h"
+#include "vehicle_audio.h"
+#include "vehicle_damage.h"
+#include "vehicle_def.h"
+#include "vehicle_garage.h"
+#include "vehicle_render.h"
+#include "vehicle_sim.h"
+#include "vehicle_sound_bridge.h"
+#include "weather.h"
+
+namespace trmod { namespace veh_rt {
+
+namespace {
+
+constexpr float kPi = 3.14159265358979323846f;
+constexpr uint32_t RVA_UPDATE_ROOM      = 0x7770;
+constexpr uint32_t RVA_CAMERA_DISTANCE  = 0x420C7C;
+constexpr uint32_t IFACE_VEHICLE        = 0x7F4;
+constexpr uint32_t IFACE_CB_GET_GAME    = 0x18;
+constexpr uint32_t OBJECT_HD_MESH       = 0x68;
+constexpr uint32_t OBJECT_HD_RANGES     = 0x70;
+constexpr uint32_t OBJECT_HD_MATERIALS  = 0xB0;
+constexpr uint32_t ITEM_ROT_Z           = 0x68;
+constexpr uint32_t INFO_HEAD_Y          = 0x100;
+constexpr uint32_t INFO_LEFT_FLASH      = 0x124;
+constexpr int      ANIM_STOP            = 11;
+constexpr int      ANIM_FALL_FORWARD    = 34;
+constexpr int      ST_FORWARD_JUMP      = 3;
+constexpr int      LARA_SCRATCH_ANIM    = 1409;
+constexpr int      kMaxDebris           = 12;
+constexpr int      kMaxPromotedAi       = 5;
+constexpr int      kMaxLiveParticles    = 256;
+constexpr int      kMaxLiveSkids        = 192;
+constexpr int      kTrailMaxAgeTicks    = 300; // 10 s
+
+using DrawFn       = void(__fastcall*)(uint8_t*);
+using ExplodeFn    = int(__fastcall*)(int16_t, uint32_t, int16_t);
+using NewRoomFn    = void(__fastcall*)(int16_t, int16_t);
+using KillFxFn     = void(__fastcall*)(int16_t);
+using UpdateRoomFn = void(__fastcall*)(uint8_t*, int);
+using GetGameFn    = int(__fastcall*)();
+using SoundFxFn    = void(__fastcall*)(int, const int32_t*, int);
+
+// RAII guard preserving engine globals written by GetHeight / ClipTarget probes (Finding 7).
+struct ProbeGuard {
+    int32_t  height_type   = 0;
+    void*    trigger_index = nullptr;
+    bool     active        = false;
+    ProbeGuard() {
+        if (g_base) {
+            height_type   = *reinterpret_cast<int32_t*>(g_base + tr1::RVA_HEIGHT_TYPE);
+            trigger_index = *reinterpret_cast<void**>(g_base + tr1::RVA_TRIGGER_INDEX);
+            active = true;
+        }
+    }
+    ~ProbeGuard() {
+        if (active && g_base) {
+            *reinterpret_cast<int32_t*>(g_base + tr1::RVA_HEIGHT_TYPE)   = height_type;
+            *reinterpret_cast<void**>(g_base + tr1::RVA_TRIGGER_INDEX)   = trigger_index;
+        }
+    }
+    ProbeGuard(const ProbeGuard&) = delete;
+    ProbeGuard& operator=(const ProbeGuard&) = delete;
+};
+
+template <class T> T& at(uint8_t* p, uint32_t off) { return *reinterpret_cast<T*>(p + off); }
+template <class T> T& global(uint32_t rva) { return *reinterpret_cast<T*>(g_base + rva); }
+
+uint8_t* items_base()   { return global<uint8_t*>(tr1::RVA_ITEMS_PTR); }
+uint8_t* effects_base() { return global<uint8_t*>(tr1::RVA_EFFECTS_PTR); }
+uint8_t* item_at(int i) { return items_base() + static_cast<size_t>(i) * tr1::ITEM_STRIDE; }
+uint8_t* object_at(int oid) { return g_base + tr1::RVA_OBJECTS + static_cast<size_t>(oid) * tr1::OBJECT_STRIDE; }
+uint8_t* anim_at(int a) { return global<uint8_t*>(tr1::RVA_ANIMS_PTR) + static_cast<size_t>(a) * tr1::ANIM_STRIDE; }
+int16_t  first_frame(int a) { return at<int16_t>(anim_at(a), tr1::ANIM_FIRST_FRAME); }
+int32_t  whole(float x) { return static_cast<int32_t>(std::lround(x)); }
+int16_t  ang_units(float rad) { return static_cast<int16_t>(static_cast<int>(std::lround(rad * 32768.0f / kPi))); }
+float    ang_rad(int16_t u) { return static_cast<float>(u) * (kPi / 32768.0f); }
+float    clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+template <size_t N>
+void copy_cstr(char (&dst)[N], const char* src) {
+    if (!src) { dst[0] = '\0'; return; }
+    size_t n = std::strlen(src);
+    if (n >= N) n = N - 1;
+    if (n > 0) std::memcpy(dst, src, n);
+    dst[n] = '\0';
+}
+
+bool is_active_tr1_gameplay() {
+    if (!g_base || demo_running()) return false;
+    uint8_t* iface = global<uint8_t*>(tr1::RVA_IFACE_PTR);
+    if (!iface) return false;
+    auto fn = at<GetGameFn>(iface, IFACE_CB_GET_GAME);
+    if (fn && fn() != 0) return false; // TR2/TR3 pass straight through
+    return true;
+}
+
+bool valid_room_index(int room) {
+    if (!g_base || room < 0) return false;
+    const int n = global<int16_t>(tr1::RVA_ROOM_COUNT);
+    return n > 0 && n <= tr1::MAX_ROOMS_SANITY && room < n;
+}
+
+bool is_hd_graphics() {
+    uint8_t* iface = global<uint8_t*>(tr1::RVA_IFACE_PTR);
+    return iface && ((iface[tr1::IFACE_FLAGS] & tr1::IFACE_NEW_GFX) != 0);
+}
+
+bool street_carrier_occupied(int native_item, void*) {
+    if (!street::state().ready) return false;
+    return street::owned(native_item) || street::occupant(native_item) >= 0;
+}
+
+// ---------------------------------------------------------------------------
+// Configuration (compiled-in defaults; optional [vehicles] INI overrides)
+// ---------------------------------------------------------------------------
+struct Config {
+    bool    enabled        = true;
+    bool    camera_fov     = true;
+    bool    camera_shake   = true;
+    bool    skid_marks     = true;
+    float   engine_volume  = 0.85f;
+    int     max_hd_cars    = kDefaultMaxHdCars;
+    wchar_t test_garage[MAX_PATH] = {};
+    wchar_t prod_garage[MAX_PATH] = {};
+};
+Config g_cfg;
+
+// ---------------------------------------------------------------------------
+// Runtime State
+// ---------------------------------------------------------------------------
+struct DebrisItem {
+    bool          active = false;
+    int16_t       fx_idx = -1;
+    int16_t       frame  = 0;
+    VehicleHandle owner{};
+    int           ticks  = 0;
+    int16_t       spin_x = 0;
+    int16_t       spin_z = 0;
+    bool          resting = false;
+};
+
+struct LiveParticle {
+    float        x = 0, y = 0, z = 0;
+    float        vx = 0, vy = 0, vz = 0;
+    float        size = 64.0f, grow = 2.0f;
+    float        r = 1, g = 1, b = 1, a = 1;
+    float        rot = 0, rot_vel = 0;
+    int          life = 0, max_life = 30;
+    FxSpriteKind kind = FxSpriteKind::Smoke;
+};
+
+enum class RidePhase : uint8_t {
+    Idle = 0,
+    TheftWait,
+    Entering,
+    Driving,
+    Exiting,
+    Bailing
+};
+
+enum class HeadlightMode : uint8_t { Auto = 0, Low, High, Off };
+
+struct BailState {
+    bool         active = false;
+    int          ticks  = 0;
+    int          phase  = 0; // 0 dive/roll, 1 ragdoll, 2 get_up
+    float        x = 0, y = 0, z = 0;
+    float        vx = 0, vz = 0, yaw = 0;
+    float        launch_speed = 0;
+    int          side = 1;
+    bool         use_ragdoll = false;
+    street::Body body{};
+    street::Frame stand{};
+    bool         have_stand = false;
+};
+
+struct LegacyBridge {
+    bool  bike_riding = false;
+    int   bike_item   = kResidentBikeItem;
+    float bike_x = 0, bike_y = 0, bike_z = 0, bike_yaw = 0, bike_speed = 0;
+    bool  bike_ground = true;
+
+    bool  cycle_riding = false;
+    int   cycle_item   = kResidentCycleItem;
+    float cycle_x = 0, cycle_y = 0, cycle_z = 0, cycle_yaw = 0, cycle_speed = 0;
+    bool  cycle_ground = true;
+};
+
+// Garage / Coachworks overlay panel state (layered GDI window on UI thread / tick)
+struct GarageUiState {
+    bool      open = false;
+    bool      is_coachworks = false;
+    int       bay = -1;
+    int       cursor = 0;
+    VehicleHandle target{};
+    HWND      hwnd = nullptr;
+    HDC       mem_dc = nullptr;
+    HBITMAP   dib = nullptr;
+    HFONT     f_hdr = nullptr;
+    HFONT     f_row = nullptr;
+    uint32_t* pixels = nullptr;
+    int       w = 0, h = 0;
+    uint64_t  dirty_sig = 0;
+    int       shown_x = INT_MIN, shown_y = INT_MIN;
+    bool      prev_up = false, prev_down = false, prev_enter = false, prev_esc = false, prev_g = false;
+    char      notice[96] = {};
+    int       notice_ticks = 0;
+};
+
+struct RuntimeState {
+    bool               initialized = false;
+    bool               anim_hooks_installed = false;
+    bool               ready = false;
+    int                level = -1;
+    int                bike_anim_base = -1;
+    uint32_t           tick = 0;
+    ULONGLONG          last_reload_scan_ms = 0;
+    uint64_t           def_dir_stamp = 0;
+    uint64_t           render_seq = 1;
+    uint32_t           rng = 0x51A7E29Du;
+
+    veh::DefBank       defs{};
+    veh::GarageData    garage{};
+    veh::TheftState    theft{};
+    veh::ActivityState activity{};
+    VehicleHandle      activity_veh{};
+    veh::EventQueue    events{};
+    VehicleRegistry    reg{};
+    ReloadDetector     reload_det{};
+    Veh2Trailer        veh2{};
+    SrfMap             srf{};
+    LegacyBridge       legacy{};
+
+    bool               slot_valid[veh::kMaxObjectId + 1] = {};
+    Veh2Entry          slot_veh2[veh::kMaxObjectId + 1]{};
+    bool               slot_has_veh2[veh::kMaxObjectId + 1] = {};
+    DrawFn             orig_draw[veh::kMaxObjectId + 1] = {};
+
+    // Active player session
+    RidePhase          phase = RidePhase::Idle;
+    VehicleHandle      player_veh{};
+    int                phase_ticks = 0;
+    int                enter_side = 1;
+    float              enter_start_x = 0.0f, enter_start_z = 0.0f, enter_start_yaw = 0.0f;
+    bool               want_stop_exit = false;
+    int                action_tap_timer = 0;
+    bool               prev_action_key = false;
+    bool               prev_roll_key = false;
+    bool               prev_light_key = false;
+    bool               prev_g_key = false;
+    HeadlightMode      light_mode = HeadlightMode::Auto;
+    int16_t            mouse_yaw = 0;
+    int                mouse_still = 0;
+    BailState          bail{};
+
+    // Staged GYM.MOT pose for Lara (applied in post_tick via home_draw::stage after home_motion::tick)
+    street::Frame      pending_lara_frame{};
+    bool               has_pending_lara_frame = false;
+
+    // Debris & VFX pools
+    DebrisItem         debris[kMaxDebris]{};
+    LiveParticle       particles[kMaxLiveParticles]{};
+    int                particle_count = 0;
+    FxSkidQuad         skids[kMaxLiveSkids]{};
+    int                skid_head = 0;
+    int                skid_count = 0;
+    int                rare_spawn_cd = 180;
+    int                last_spawn_tick = -9999;
+
+    // Garage UI
+    GarageUiState      ui{};
+
+    // Scratch pose cache for draw hooks
+    VehiclePoseCache   pose_cache{};
+};
+
+RuntimeState g_rt;
+
+int current_world_ticks() {
+    const int ct = daylight::clock_ticks().load(std::memory_order_relaxed);
+    return (ct > 0) ? ct : static_cast<int>(g_rt.tick);
+}
+
+// Forward declaration for hot-reload slot validation
+void install_draw_wrapper(int obj_id);
+
+bool probe_basic_slot_seh(int object_id) {
+    __try {
+        uint8_t* o = object_at(object_id);
+        const bool loaded = (at<uint16_t>(o, tr1::OBJECT_FLAGS) & 1) != 0;
+        const int nm = at<int16_t>(o, tr1::OBJECT_NMESHES);
+        return loaded && nm >= 1 && nm <= veh::kMaxBones;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+uint32_t next_rng() {
+    g_rt.rng = g_rt.rng * 1664525u + 1013904223u;
+    return g_rt.rng;
+}
+
+float frand01() { return static_cast<float>((next_rng() >> 8) & 0xFFFFFFu) / 16777216.0f; }
+
+// ---------------------------------------------------------------------------
+// File loading & .vehicle hot-reload
+// ---------------------------------------------------------------------------
+bool read_whole_file(const wchar_t* path, std::string& out) {
+    out.clear();
+    FILE* f = nullptr;
+    if (_wfopen_s(&f, path, L"rb") != 0 || !f) return false;
+    std::fseek(f, 0, SEEK_END);
+    const long sz = std::ftell(f);
+    std::fseek(f, 0, SEEK_SET);
+    if (sz < 0 || sz > 512 * 1024) { std::fclose(f); return false; }
+    out.resize(static_cast<size_t>(sz));
+    if (sz > 0) {
+        const size_t got = std::fread(&out[0], 1, static_cast<size_t>(sz), f);
+        out.resize(got);
+    }
+    std::fclose(f);
+    return true;
+}
+
+uint64_t scan_vehicle_dir_stamp(const wchar_t* dir) {
+    wchar_t pat[MAX_PATH];
+    swprintf_s(pat, L"%ls\\*.vehicle", dir);
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0ull;
+    uint64_t stamp = 14695981039346656037ull;
+    do {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        stamp ^= fd.ftLastWriteTime.dwLowDateTime;
+        stamp *= 1099511628211ull;
+        stamp ^= fd.ftLastWriteTime.dwHighDateTime;
+        stamp *= 1099511628211ull;
+        stamp ^= fd.nFileSizeLow;
+        stamp *= 1099511628211ull;
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return stamp;
+}
+
+bool load_def_bank_from_dir(const wchar_t* dir, veh::DefBank& out_bank) {
+    out_bank = veh::DefBank{};
+    wchar_t pat[MAX_PATH];
+    swprintf_s(pat, L"%ls\\*.vehicle", dir);
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return false;
+
+    std::vector<std::wstring> files;
+    do {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        files.push_back(fd.cFileName);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+
+    std::sort(files.begin(), files.end(), [](const std::wstring& a, const std::wstring& b) {
+        return _wcsicmp(a.c_str(), b.c_str()) < 0;
+    });
+
+    // Base pass (non-locale .vehicle files)
+    bool any_ok = false;
+    bool any_fail = false;
+    for (const auto& fn : files) {
+        char utf8_name[MAX_PATH] = {};
+        WideCharToMultiByte(CP_UTF8, 0, fn.c_str(), -1, utf8_name, MAX_PATH, nullptr, nullptr);
+        if (veh::is_locale_vehicle_filename(utf8_name)) continue;
+        wchar_t full[MAX_PATH];
+        swprintf_s(full, L"%ls\\%ls", dir, fn.c_str());
+        std::string text;
+        if (read_whole_file(full, text)) {
+            if (veh::parse_vehicle_text(utf8_name, text, out_bank)) any_ok = true;
+            else any_fail = true;
+        }
+    }
+
+    const bool validated = veh::resolve_and_validate(out_bank);
+    if (!validated || !out_bank.problems.empty()) {
+        for (const auto& p : out_bank.problems) log("%s", p.c_str());
+    }
+    if (!validated || any_fail) return false;
+
+    // Optional locale overlay pass (e.g. *.ko.vehicle)
+    wchar_t lang[16] = L"";
+    cfg_str(L"quests", L"language", L"", lang, 16);
+    if (lang[0]) {
+        wchar_t suffix[32];
+        swprintf_s(suffix, L".%ls.vehicle", lang);
+        const size_t slen = wcslen(suffix);
+        for (const auto& fn : files) {
+            if (fn.size() <= slen) continue;
+            if (_wcsicmp(fn.c_str() + fn.size() - slen, suffix) != 0) continue;
+            char utf8_name[MAX_PATH] = {};
+            WideCharToMultiByte(CP_UTF8, 0, fn.c_str(), -1, utf8_name, MAX_PATH, nullptr, nullptr);
+            wchar_t full[MAX_PATH];
+            swprintf_s(full, L"%ls\\%ls", dir, fn.c_str());
+            std::string text;
+            if (read_whole_file(full, text)) {
+                veh::apply_vehicle_locale(utf8_name, text, out_bank);
+            }
+        }
+    }
+
+    return any_ok && !out_bank.defs.empty();
+}
+
+void maybe_hot_reload_defs() {
+    const ULONGLONG now = GetTickCount64();
+    if (now - g_rt.last_reload_scan_ms < 2000) return;
+    g_rt.last_reload_scan_ms = now;
+
+    wchar_t dir[MAX_PATH];
+    swprintf_s(dir, L"%ls\\trr_vehicles", module_dir());
+    const uint64_t stamp = scan_vehicle_dir_stamp(dir);
+    if (!stamp || stamp == g_rt.def_dir_stamp) return;
+    g_rt.def_dir_stamp = stamp;
+
+    veh::DefBank candidate;
+    if (load_def_bank_from_dir(dir, candidate)) {
+        g_rt.defs = std::move(candidate);
+        g_rt.reg.set_def_bank(&g_rt.defs);
+        // Probe and hook any newly added data-only object_id slots live!
+        if (g_rt.ready && g_rt.level == 0) {
+            for (const auto& def : g_rt.defs.defs) {
+                if (def.object_id < 0 || def.object_id > veh::kMaxObjectId) continue;
+                if (g_rt.slot_valid[def.object_id]) continue;
+                if (probe_basic_slot_seh(def.object_id)) {
+                    g_rt.slot_valid[def.object_id] = true;
+                    install_draw_wrapper(def.object_id);
+                }
+            }
+        }
+        log("vehicles: hot-reloaded %zu definitions from %ls", g_rt.defs.defs.size(), dir);
+    } else {
+        log("vehicles: hot-reload rejected; keeping previous %zu definitions", g_rt.defs.defs.size());
+    }
+}
+
+void resolve_garage_paths() {
+    g_cfg.prod_garage[0] = L'\0';
+    wchar_t appdata[MAX_PATH] = {};
+    if (GetEnvironmentVariableW(L"LOCALAPPDATA", appdata, MAX_PATH) > 0) {
+        wchar_t trr_dir[MAX_PATH];
+        swprintf_s(trr_dir, L"%ls\\TRR", appdata);
+        CreateDirectoryW(trr_dir, nullptr);
+        swprintf_s(g_cfg.prod_garage, L"%ls\\Garage.bin", trr_dir);
+    } else {
+        swprintf_s(g_cfg.prod_garage, L"%ls\\Garage.bin", module_dir());
+    }
+    g_cfg.test_garage[0] = L'\0';
+    if (cfg_testing()) {
+        cfg_str(L"vehicles", L"test_garage_file", L"", g_cfg.test_garage, MAX_PATH);
+    }
+}
+
+const wchar_t* test_garage_override() {
+    return (cfg_testing() && g_cfg.test_garage[0]) ? g_cfg.test_garage : nullptr;
+}
+
+bool save_garage() {
+    return veh::garage_save_file(g_cfg.prod_garage, g_rt.garage, cfg_testing(), test_garage_override());
+}
+
+// ---------------------------------------------------------------------------
+// Particle & skid emitters (batched for VehicleFxPass)
+// ---------------------------------------------------------------------------
+void emit_particle(FxSpriteKind kind, float x, float y, float z,
+                   float vx, float vy, float vz,
+                   float size, float grow, float r, float g, float b, float a, int max_life) {
+    int slot = g_rt.particle_count;
+    if (slot >= kMaxLiveParticles) {
+        // Evict oldest low-priority smoke/dust first
+        slot = 0;
+        for (int i = 1; i < kMaxLiveParticles; ++i) {
+            if (g_rt.particles[i].life > g_rt.particles[slot].life) slot = i;
+        }
+    } else {
+        ++g_rt.particle_count;
+    }
+    LiveParticle& p = g_rt.particles[slot];
+    p.x = x; p.y = y; p.z = z;
+    p.vx = vx; p.vy = vy; p.vz = vz;
+    p.size = size; p.grow = grow;
+    p.r = r; p.g = g; p.b = b; p.a = a;
+    p.rot = frand01() * 6.2831853f;
+    p.rot_vel = (frand01() - 0.5f) * 0.14f;
+    p.life = 0;
+    p.max_life = (max_life > 1) ? max_life : 1;
+    p.kind = kind;
+}
+
+void emit_skid(float x0, float y0, float z0, float x1, float y1, float z1,
+               float half_width, float alpha, uint8_t surface) {
+    if (!g_cfg.skid_marks) return;
+    const float dx = x1 - x0, dz = z1 - z0;
+    const float len = std::hypot(dx, dz);
+    if (len < 4.0f || len > 512.0f) return;
+    FxSkidQuad& q = g_rt.skids[g_rt.skid_head];
+    q.x0 = x0; q.y0 = y0 - 4.0f; q.z0 = z0;
+    q.x1 = x1; q.y1 = y1 - 4.0f; q.z1 = z1;
+    q.nx = -dz / len;
+    q.nz = dx / len;
+    q.half_width = half_width;
+    q.alpha = clampf(alpha, 0.05f, 0.85f);
+    q.surface = surface;
+    g_rt.skid_head = (g_rt.skid_head + 1) % kMaxLiveSkids;
+    if (g_rt.skid_count < kMaxLiveSkids) ++g_rt.skid_count;
+}
+
+void step_particles() {
+    int w = 0;
+    for (int i = 0; i < g_rt.particle_count; ++i) {
+        LiveParticle& p = g_rt.particles[i];
+        ++p.life;
+        if (p.life >= p.max_life) continue;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.z += p.vz;
+        if (p.kind == FxSpriteKind::Spark) {
+            p.vy += 4.0f; // gravity (+Y down)
+            p.vx *= 0.94f; p.vz *= 0.94f;
+        } else if (p.kind == FxSpriteKind::Smoke || p.kind == FxSpriteKind::Steam || p.kind == FxSpriteKind::Flame) {
+            p.vx *= 0.95f; p.vz *= 0.95f;
+            p.vy -= 0.4f; // buoyancy (-Y up)
+        } else {
+            p.vx *= 0.92f; p.vz *= 0.92f;
+        }
+        p.size += p.grow;
+        p.rot += p.rot_vel;
+        if (w != i) g_rt.particles[w] = p;
+        ++w;
+    }
+    g_rt.particle_count = w;
+}
+
+// ---------------------------------------------------------------------------
+// WorldQuery adapter: CPU SRF1 + weather::effective + water + statics + vehicle-to-vehicle solid
+// ---------------------------------------------------------------------------
+constexpr uint16_t kRoomUnderwater = 1u;
+constexpr uint32_t kInForward      = 0x0001u;
+constexpr uint32_t kInBack         = 0x0002u;
+constexpr uint32_t kInLeft         = 0x0404u;
+constexpr uint32_t kInRight        = 0x0808u;
+constexpr uint32_t kInRoll         = 0x0100u;
+
+int world_ceiling(void* f, int x, int y, int z) {
+    if (!f || !g_base) return tr1::NO_HEIGHT;
+    return reinterpret_cast<int(__fastcall*)(void*, int, int, int)>(g_base + tr1::RVA_GET_CEILING)(f, x, y, z);
+}
+
+class Tr1VehicleWorld final : public veh::WorldQuery {
+public:
+    Tr1VehicleWorld(int16_t start_room, float cx, float cy, float cz, VehicleHandle self, float self_hw, float self_len)
+        : gw_(valid_room_index(start_room) ? start_room : 0, cx, cy, cz, 860),
+          start_room_(valid_room_index(start_room) ? start_room : 0),
+          self_(self), self_hw_(self_hw), self_len_(self_len) {}
+
+    veh::GroundSample at(float x, float y, float z) override {
+        veh::GroundSample out{};
+        if (!valid_room_index(start_room_)) {
+            out.wall = true;
+            out.floor = y;
+            return out;
+        }
+        int16_t room = start_room_;
+        const int ix = whole(x), iy = whole(y), iz = whole(z);
+        void* floor_sec = GameWorld::sector(ix, iy - 256, iz, &room);
+        const int h = floor_sec ? GameWorld::height(floor_sec, ix, iy - 256, iz) : tr1::NO_HEIGHT;
+        const int c = floor_sec ? world_ceiling(floor_sec, ix, iy - 256, iz) : tr1::NO_HEIGHT;
+        if (h == tr1::NO_HEIGHT) {
+            out.wall = true;
+            out.floor = y;
+            out.barrier_water = true;
+            return out;
+        }
+        out.floor = static_cast<float>(h);
+        out.ceiling = (c == tr1::NO_HEIGHT) ? -32000.0f : static_cast<float>(c);
+
+        // Check swimmable underwater room (ROOM_FLAGS & 1) with depth >= 512 u
+        uint8_t* rooms = tr1::rooms();
+        if (rooms && valid_room_index(room)) {
+            const uint16_t rflags = *reinterpret_cast<const uint16_t*>(
+                rooms + static_cast<size_t>(room) * tr1::ROOM_STRIDE + tr1::ROOM_FLAGS);
+            if (rflags & kRoomUnderwater) {
+                if (c != tr1::NO_HEIGHT && (h - c) >= 512) out.swimmable_water = true;
+                else out.barrier_water = true;
+            }
+        }
+
+        // Check slope steepness via nearby sample
+        int16_t r2 = room;
+        void* s2 = valid_room_index(r2) ? GameWorld::sector(ix + 64, iy - 256, iz, &r2) : nullptr;
+        const int h2 = s2 ? GameWorld::height(s2, ix + 64, iy - 256, iz) : h;
+        if (h2 != tr1::NO_HEIGHT && std::abs(h2 - h) > 60) out.steep = true;
+
+        // CPU Surface lookup from DATA\GYM.SRF + live borough weather::effective() + snow_cover()
+        const weather::Fall fall = weather::effective(current_world_ticks());
+        const float snow_cov = weather::snow_cover();
+        out.wet = fall.wet;
+        out.snow = snow_cov;
+        if (out.swimmable_water) {
+            out.surface = veh::Surface::Water;
+        } else if (snow_cov > 0.35f) {
+            out.surface = veh::Surface::Snow;
+        } else {
+            out.surface = g_rt.srf.sample(room, x, z, veh::Surface::Asphalt);
+        }
+        return out;
+    }
+
+    bool solid(float x, float y, float z, float* dx, float* dz,
+               int* hit_instance, veh::Vec3* normal, float* other_mass) override {
+        if (dx) *dx = 0.0f;
+        if (dz) *dz = 0.0f;
+        if (hit_instance) *hit_instance = -1;
+        if (normal) *normal = {0.0f, 0.0f, 0.0f};
+        if (other_mass) *other_mass = 0.0f;
+
+        // 1. Check live vehicles in VehicleRegistry (dynamic mass collision)
+        const veh::DefBank* bank = g_rt.reg.def_bank();
+        if (bank) {
+            for (int i = 0; i < g_rt.reg.slot_count(); ++i) {
+                const VehicleInstance* other = g_rt.reg.slot(i);
+                if (!other || !other->active || other->suspended) continue;
+                if (other->handle == self_) continue;
+                if (std::fabs(other->sim.y - y) > 520.0f) continue;
+                const veh::VehicleDef* odef = bank->find(other->def_id);
+                if (!odef) continue;
+
+                const float c = std::cos(other->sim.yaw);
+                const float s = std::sin(other->sim.yaw);
+                const float rx = x - other->sim.x;
+                const float rz = z - other->sim.z;
+                const float lx = rx * c - rz * s;
+                const float lz = rx * s + rz * c;
+                const float hw = odef->body.half_width + self_hw_ * 0.45f;
+                const float lf = odef->body.front + self_hw_ * 0.45f;
+                const float lr = odef->body.rear + self_hw_ * 0.45f;
+                if (std::fabs(lx) < hw && lz > -lr && lz < lf) {
+                    const float pen_x = hw - std::fabs(lx);
+                    const float pen_f = lf - lz;
+                    const float pen_r = lz + lr;
+                    float nlx = 0.0f, nlz = 0.0f, pen = 0.0f;
+                    if (pen_x <= pen_f && pen_x <= pen_r) {
+                        nlx = (lx >= 0.0f) ? 1.0f : -1.0f;
+                        pen = pen_x;
+                    } else if (pen_f <= pen_r) {
+                        nlz = 1.0f;
+                        pen = pen_f;
+                    } else {
+                        nlz = -1.0f;
+                        pen = pen_r;
+                    }
+                    const float wnx = nlx * c + nlz * s;
+                    const float wnz = -nlx * s + nlz * c;
+                    if (dx) *dx = wnx * pen;
+                    if (dz) *dz = wnz * pen;
+                    if (normal) *normal = {wnx, 0.0f, wnz};
+                    if (other_mass) *other_mass = odef->body.mass_kg;
+                    if (hit_instance) *hit_instance = static_cast<int>(other->handle.id);
+                    return true;
+                }
+            }
+        }
+
+        // 2. Check world statics via GameWorld
+        float sdx = 0.0f, sdz = 0.0f;
+        gw_.vehicleItem = -1;
+        gw_.motion = true;
+        if (gw_.solid(x, y, z, &sdx, &sdz)) {
+            if (dx) *dx = sdx;
+            if (dz) *dz = sdz;
+            const float len = std::hypot(sdx, sdz);
+            if (normal && len > 1e-4f) *normal = {sdx / len, 0.0f, sdz / len};
+            return true;
+        }
+        return false;
+    }
+
+private:
+    GameWorld     gw_;
+    int16_t       start_room_ = 0;
+    VehicleHandle self_;
+    float         self_hw_ = 360.0f;
+    float         self_len_ = 900.0f;
+};
+
+// ---------------------------------------------------------------------------
+// Native TR1 item sync & OBJ_BODY_PART debris spawning
+// ---------------------------------------------------------------------------
+void sync_native_item_pose(VehicleInstance& inst) {
+    if (inst.native_item < 0 || inst.native_item >= kItemBudgetLimit) return;
+    uint8_t* it = item_at(inst.native_item);
+    if (!it) return;
+
+    if (at<int16_t>(it, tr1::ITEM_OBJECT) != inst.object_id) {
+        at<int16_t>(it, tr1::ITEM_OBJECT) = static_cast<int16_t>(inst.object_id);
+    }
+    at<int32_t>(it, tr1::ITEM_POS_X) = whole(inst.sim.x);
+    at<int32_t>(it, tr1::ITEM_POS_Y) = whole(inst.sim.y);
+    at<int32_t>(it, tr1::ITEM_POS_Z) = whole(inst.sim.z);
+    at<int16_t>(it, tr1::ITEM_ROT_Y) = ang_units(inst.sim.yaw);
+    at<int16_t>(it, tr1::ITEM_ROT_X) = ang_units(inst.sim.pitch);
+    at<int16_t>(it, ITEM_ROT_Z)      = ang_units(inst.sim.roll + inst.sim.lean);
+    at<uint32_t>(it, tr1::ITEM_MESH_BITS) = inst.wrecked_shell ? 1u : inst.health.mesh_bits;
+
+    int16_t room = at<int16_t>(it, tr1::ITEM_ROOM);
+    if (!valid_room_index(room)) room = static_cast<int16_t>(inst.room);
+    if (valid_room_index(room)) {
+        const ProbeGuard pg;
+        GameWorld::sector(whole(inst.sim.x), whole(inst.sim.y) - 256, whole(inst.sim.z), &room);
+        if (valid_room_index(room)) {
+            if (room != at<int16_t>(it, tr1::ITEM_ROOM)) {
+                reinterpret_cast<NewRoomFn>(g_base + tr1::RVA_ITEM_NEW_ROOM)(static_cast<int16_t>(inst.native_item), room);
+            }
+            inst.room = room;
+        }
+    }
+}
+
+void sync_carrier_to_native(VehicleInstance& inst) {
+    if (inst.native_item < 0 || inst.native_item >= kItemBudgetLimit) return;
+    uint8_t* it = item_at(inst.native_item);
+    if (!it) return;
+    at<int16_t>(it, tr1::ITEM_OBJECT) = static_cast<int16_t>(inst.object_id);
+    if (inst.object_id >= 0 && inst.object_id <= veh::kMaxObjectId) {
+        uint8_t* obj = object_at(inst.object_id);
+        const int16_t anim_idx = at<int16_t>(obj, tr1::OBJECT_ANIM_INDEX);
+        if (anim_idx >= 0) {
+            at<int16_t>(it, tr1::ITEM_ANIM) = anim_idx;
+            at<int16_t>(it, tr1::ITEM_FRAME) = first_frame(anim_idx);
+        }
+    }
+    at<uint16_t>(it, tr1::ITEM_FLAGS) &= static_cast<uint16_t>(~tr1::ITEM_STATUS_MASK);
+    sync_native_item_pose(inst);
+}
+
+void restore_carrier_native(int item_idx) {
+    const CarrierBackup* bk = g_rt.reg.backup_for_item(item_idx);
+    if (!bk || bk->item_idx < 0 || bk->orig_object_id < 0) return;
+    uint8_t* it = item_at(item_idx);
+    if (!it) return;
+    at<int16_t>(it, tr1::ITEM_OBJECT) = static_cast<int16_t>(bk->orig_object_id);
+    at<uint32_t>(it, tr1::ITEM_MESH_BITS) = 0xFFFFFFFFu;
+    uint8_t* obj = object_at(bk->orig_object_id);
+    const int16_t anim_idx = at<int16_t>(obj, tr1::OBJECT_ANIM_INDEX);
+    if (anim_idx >= 0) {
+        at<int16_t>(it, tr1::ITEM_ANIM) = anim_idx;
+        at<int16_t>(it, tr1::ITEM_FRAME) = first_frame(anim_idx);
+    }
+}
+
+// Spawn native OBJ_BODY_PART debris for detached bones WHILE those bits are still live in ITEM_MESH_BITS,
+// then clear them afterwards. Respects kMaxDebris=12 and RVA_FX_FREE != -1 without evicting non-vehicle FX.
+void spawn_detached_debris(VehicleInstance& inst, uint32_t detached_mask, float impulse_scale) {
+    if (!detached_mask || inst.native_item < 0 || inst.native_item >= kItemBudgetLimit) return;
+    uint8_t* it = item_at(inst.native_item);
+    uint8_t* fxs = effects_base();
+    if (!it || !fxs) return;
+
+    // Count active vehicle debris slots
+    int active_deb = 0;
+    for (int i = 0; i < kMaxDebris; ++i) if (g_rt.debris[i].active) ++active_deb;
+
+    const auto explode = reinterpret_cast<ExplodeFn>(g_base + tr1::RVA_EXPLODING_DEATH);
+    uint32_t& item_bits = at<uint32_t>(it, tr1::ITEM_MESH_BITS);
+    // Keep detached bits live during ExplodingDeath so the engine creates the body part meshes!
+    item_bits |= detached_mask;
+
+    for (int b = 1; b < 32; ++b) {
+        if (!((detached_mask >> b) & 1u)) continue;
+        if (active_deb >= kMaxDebris) break;
+        const int16_t f0 = global<int16_t>(tr1::RVA_FX_FREE);
+        if (f0 < 0) break; // FX pool full: skip cleanly, never evict non-vehicle FX
+
+        __try {
+            explode(static_cast<int16_t>(inst.native_item), (1u << b), 0);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            break;
+        }
+        const int16_t f1 = global<int16_t>(tr1::RVA_FX_FREE);
+        if (f1 == f0) continue;
+
+        uint8_t* fx = fxs + static_cast<size_t>(f0) * tr1::FX_STRIDE;
+        if (at<int16_t>(fx, tr1::FX_OBJECT) != tr1::OBJ_BODY_PART) continue;
+
+        const float rand_yaw = frand01() * 2.0f * kPi;
+        at<int16_t>(fx, tr1::FX_ROT_Y)      = ang_units(rand_yaw);
+        at<int16_t>(fx, tr1::FX_SPEED)      = static_cast<int16_t>((20.0f + frand01() * 35.0f) * impulse_scale);
+        at<int16_t>(fx, tr1::FX_FALL_SPEED) = static_cast<int16_t>(-(45.0f + frand01() * 45.0f) * impulse_scale);
+        at<int16_t>(fx, tr1::FX_COUNTER)    = 0; // zero counter so engine won't immediately kill or treat as hurt
+
+        for (int s = 0; s < kMaxDebris; ++s) {
+            if (!g_rt.debris[s].active) {
+                DebrisItem& d = g_rt.debris[s];
+                d.active = true;
+                d.fx_idx = f0;
+                d.frame  = at<int16_t>(fx, tr1::FX_FRAME);
+                d.owner  = inst.handle;
+                d.ticks  = 0;
+                d.spin_x = static_cast<int16_t>((0x380 + static_cast<int>(frand01() * 0x400)) * ((next_rng() & 1u) ? 1 : -1));
+                d.spin_z = static_cast<int16_t>((0x200 + static_cast<int>(frand01() * 0x300)) * ((next_rng() & 1u) ? 1 : -1));
+                d.resting = false;
+                ++active_deb;
+                break;
+            }
+        }
+    }
+
+    // Clear detached bits AFTER ExplodingDeath
+    inst.health.mesh_bits &= ~detached_mask;
+    item_bits = inst.wrecked_shell ? 1u : inst.health.mesh_bits;
+}
+
+// ---------------------------------------------------------------------------
+// Shared RVA_BODY_PART_CONTROL callback (registered with headshot.cpp)
+// ---------------------------------------------------------------------------
+bool on_vehicle_body_part(int16_t fxn) {
+    if (!g_rt.ready) return false;
+    int slot = -1;
+    for (int i = 0; i < kMaxDebris; ++i) {
+        if (g_rt.debris[i].active && g_rt.debris[i].fx_idx == fxn) { slot = i; break; }
+    }
+    if (slot < 0) return false;
+
+    DebrisItem& d = g_rt.debris[slot];
+    uint8_t* fxs = effects_base();
+    if (!fxs) { d.active = false; return false; }
+    uint8_t* fx = fxs + static_cast<size_t>(fxn) * tr1::FX_STRIDE;
+    if (at<int16_t>(fx, tr1::FX_OBJECT) != tr1::OBJ_BODY_PART || at<int16_t>(fx, tr1::FX_FRAME) != d.frame) {
+        d.active = false;
+        return false;
+    }
+
+    ++d.ticks;
+    if (d.ticks > 240) {
+        reinterpret_cast<KillFxFn>(g_base + tr1::RVA_KILL_EFFECT)(fxn);
+        d.active = false;
+        return true;
+    }
+    if (d.resting) return true;
+
+    at<int16_t>(fx, tr1::FX_ROT_X) = static_cast<int16_t>(at<int16_t>(fx, tr1::FX_ROT_X) + d.spin_x);
+    at<int16_t>(fx, tr1::FX_ROT_Z) = static_cast<int16_t>(at<int16_t>(fx, tr1::FX_ROT_Z) + d.spin_z);
+    int x = at<int32_t>(fx, tr1::FX_X);
+    int y = at<int32_t>(fx, tr1::FX_Y);
+    int z = at<int32_t>(fx, tr1::FX_Z);
+    int16_t room = at<int16_t>(fx, tr1::FX_ROOM);
+    int16_t yaw  = at<int16_t>(fx, tr1::FX_ROT_Y);
+    int speed    = at<int16_t>(fx, tr1::FX_SPEED);
+    int fall     = at<int16_t>(fx, tr1::FX_FALL_SPEED) + 6;
+    if (fall > 150) fall = 150;
+
+    const float rad = ang_rad(yaw);
+    int nx = x + whole(std::sin(rad) * speed);
+    int nz = z + whole(std::cos(rad) * speed);
+    int ny = y + fall;
+
+    int16_t room2 = room;
+    int hf = y + 64;
+    if (valid_room_index(room2)) {
+        const ProbeGuard pg;
+        void* fl = GameWorld::sector(nx, ny, nz, &room2);
+        hf = fl ? GameWorld::height(fl, nx, ny, nz) : tr1::NO_HEIGHT;
+        if (hf == tr1::NO_HEIGHT || hf < y - 128) {
+            nx = x; nz = z;
+            yaw = static_cast<int16_t>(yaw + 0x8000);
+            speed /= 2;
+            room2 = room;
+            fl = GameWorld::sector(nx, ny, nz, &room2);
+            hf = fl ? GameWorld::height(fl, nx, ny, nz) : y + 64;
+        }
+    }
+    if (ny >= hf - 24) {
+        ny = hf - 24;
+        if (fall > 16) {
+            fall = -fall * 2 / 5;
+            speed = speed * 3 / 5;
+            d.spin_x = static_cast<int16_t>(d.spin_x / 2);
+            d.spin_z = static_cast<int16_t>(d.spin_z / 2);
+        } else {
+            fall = 0;
+            speed = speed * 3 / 4;
+            if (speed < 3) { speed = 0; d.resting = true; }
+        }
+    }
+    at<int32_t>(fx, tr1::FX_X) = nx;
+    at<int32_t>(fx, tr1::FX_Y) = ny;
+    at<int32_t>(fx, tr1::FX_Z) = nz;
+    at<int16_t>(fx, tr1::FX_ROT_Y) = yaw;
+    at<int16_t>(fx, tr1::FX_SPEED) = static_cast<int16_t>(speed);
+    at<int16_t>(fx, tr1::FX_FALL_SPEED) = static_cast<int16_t>(fall);
+    if (room2 != room) {
+        reinterpret_cast<NewRoomFn>(g_base + tr1::RVA_EFFECT_ROOM)(fxn, room2);
+    }
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// Shared RVA_SKIN_BONES callback (HD 60 fps wheel spin, suspension, missing bone collapse)
+// ---------------------------------------------------------------------------
+void on_vehicle_skin_bones(uint8_t* item) {
+    if (!g_rt.ready || !item) return;
+    uint8_t* base_items = items_base();
+    if (!base_items) return;
+    const ptrdiff_t diff = item - base_items;
+    if (diff < 0 || (diff % static_cast<ptrdiff_t>(tr1::ITEM_STRIDE)) != 0) return;
+    const int item_idx = static_cast<int>(diff / static_cast<ptrdiff_t>(tr1::ITEM_STRIDE));
+    VehicleInstance* inst = g_rt.reg.find_by_item(item_idx);
+    if (!inst) return;
+    const veh::VehicleDef* def = g_rt.defs.find(inst->def_id);
+    if (!def) return;
+
+    const int obj_id = at<int16_t>(item, tr1::ITEM_OBJECT);
+    if (obj_id < 0 || obj_id > veh::kMaxObjectId) return;
+    uint8_t* obj = object_at(obj_id);
+    const int n = at<int16_t>(obj, tr1::OBJECT_NMESHES);
+    if (n < 2 || n > veh::kMaxBones) return;
+
+    float* out = reinterpret_cast<float*>(g_base + tr1::RVA_SKIN_MATRICES);
+    const float* joints = reinterpret_cast<const float*>(g_base + tr1::RVA_SKIN_JOINTS);
+    const uint32_t bits = inst->wrecked_shell ? 1u : inst->health.mesh_bits;
+
+    // 1. Collapse any detached/shattered bone (bit cleared in mesh_bits) cleanly to its joint origin
+    const int nb = at<int32_t>(obj, tr1::OBJECT_SKIN_BONES);
+    if (nb == 0) {
+        for (int m = 1; m < n && m < tr1::SKIN_MAX_BONES; ++m) {
+            if ((bits >> m) & 1u) continue;
+            float* b = out + m * 12;
+            b[0] = b[1] = b[2] = b[4] = b[5] = b[6] = b[8] = b[9] = b[10] = 0.0f;
+        }
+    } else if (nb > 0 && nb <= tr1::SKIN_MAX_BONES) {
+        const int32_t* map = at<int32_t*>(obj, tr1::OBJECT_SKIN_MAP);
+        if (map) {
+            for (int k = 0; k < nb; ++k) {
+                const int m = map[k];
+                if (m < 1 || m >= n || ((bits >> m) & 1u)) continue;
+                float* b = out + k * 12;
+                const float* j = joints + m * 16;
+                b[0] = b[1] = b[2] = 0.0f;  b[3] = j[12];
+                b[4] = b[5] = b[6] = 0.0f;  b[7] = j[13];
+                b[8] = b[9] = b[10] = 0.0f; b[11] = j[14];
+            }
+        }
+    }
+
+    if (inst->wrecked_shell || nb != 0) return;
+
+    // 2. Apply smooth 60 fps suspension Y-travel offset on wheels
+    const float frac = clampf(static_cast<float>(global<int32_t>(tr1::RVA_FRAME_FRAC)) / 256.0f, 0.0f, 1.0f);
+    for (int w = 0; w < def->wheel_count; ++w) {
+        const float y_off = -(inst->sim.wheel_comp[w] * 0.55f) + inst->fx.wheel_drop[w];
+        const int8_t rb = def->wheels[w].rim_bone;
+        const int8_t tb = def->wheels[w].tyre_bone;
+        if (rb > 0 && rb < n && ((bits >> rb) & 1u)) {
+            out[rb * 12 + 7] += y_off;
+            // Smooth 60 fps spin delta on top of 30 Hz pose frame
+            const float dspin = (inst->sim.wheel_spin[w] - inst->prev_wheel_spin[w]) * (frac - 1.0f);
+            if (std::fabs(dspin) > 0.001f) {
+                const float cs = std::cos(dspin), sn = std::sin(dspin);
+                float* m = out + rb * 12;
+                const float r10 = m[4], r11 = m[5], r12 = m[6];
+                const float r20 = m[8], r21 = m[9], r22 = m[10];
+                m[4]  = r10 * cs - r20 * sn;
+                m[5]  = r11 * cs - r21 * sn;
+                m[6]  = r12 * cs - r22 * sn;
+                m[8]  = r10 * sn + r20 * cs;
+                m[9]  = r11 * sn + r21 * cs;
+                m[10] = r12 * sn + r22 * cs;
+            }
+        }
+        if (tb > 0 && tb < n && ((bits >> tb) & 1u)) {
+            out[tb * 12 + 7] += y_off;
+        }
+    }
+
+    // 3. Apply sliding door translation (HingeKind::Slide) if authored
+    for (int d = 0; d < def->door_count; ++d) {
+        const auto& dr = def->doors[d];
+        if (dr.hinge == veh::HingeKind::Slide && dr.bone > 0 && dr.bone < n && ((bits >> dr.bone) & 1u)) {
+            const float slide_u = inst->door_open[d] * 380.0f;
+            out[dr.bone * 12 + 11] -= slide_u;
+            if (dr.glass_bone > 0 && dr.glass_bone < n && ((bits >> dr.glass_bone) & 1u)) {
+                out[dr.glass_bone * 12 + 11] -= slide_u;
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Per-instance 32-bone pose packing + Distance LOD + Burnt-Shell OBJECT_DRAW wrapper
+// ---------------------------------------------------------------------------
+void fill_pose_cache(VehicleInstance& inst, const veh::VehicleDef& def, int nmeshes, const uint8_t* orig_frame) {
+    g_rt.pose_cache.reset(nmeshes, orig_frame);
+    if (inst.wrecked_shell) {
+        g_rt.pose_cache.commit_duplicate();
+        return;
+    }
+
+    // Steering wheel bone
+    if (def.body.steering_bone > 0 && def.body.steering_bone < nmeshes) {
+        const float st_rad = inst.sim.steer * (def.body.steering_max_deg * kPi / 180.0f);
+        g_rt.pose_cache.set_bone_rot(def.body.steering_bone,
+                                     def.body.steering_axis.x * st_rad,
+                                     def.body.steering_axis.y * st_rad,
+                                     def.body.steering_axis.z * st_rad);
+    }
+
+    // Wheels (rim_bone & tyre_bone; bent suspension camber + wobble)
+    const float steer_rad = inst.sim.steer * (def.handling.steer_deg * kPi / 180.0f);
+    for (int w = 0; w < def.wheel_count; ++w) {
+        const auto& wh = def.wheels[w];
+        const float wob = inst.fx.wobble_amp * std::sin(inst.sim.wheel_spin[w] * 2.0f) * 0.14f;
+        const float cam = inst.fx.wheel_camber[w];
+        const float yaw = wh.steers ? (steer_rad + wob) : wob * 0.5f;
+        const float spin = inst.sim.wheel_spin[w];
+        if (wh.rim_bone > 0 && wh.rim_bone < nmeshes) {
+            g_rt.pose_cache.set_bone_rot(wh.rim_bone, spin, yaw, cam);
+        }
+        // Child tyre inherits rim rotation in TR1 meshtree (zero local offset keeps them locked)
+        if (wh.tyre_bone > 0 && wh.tyre_bone < nmeshes && wh.tyre_bone != wh.rim_bone) {
+            g_rt.pose_cache.set_bone_rot(wh.tyre_bone, 0.0f, 0.0f, 0.0f);
+        }
+    }
+
+    // Hinged doors, bonnet, boot/tailgate (combine open_frac + damage flap oscillation)
+    for (int d = 0; d < def.door_count; ++d) {
+        const auto& dr = def.doors[d];
+        if (dr.bone <= 0 || dr.bone >= nmeshes) continue;
+        if (dr.hinge == veh::HingeKind::Slide || dr.hinge == veh::HingeKind::None) continue;
+        const float open_f = clampf(inst.door_open[d] + inst.health.door_flap[d], 0.0f, 1.0f);
+        const float ang = open_f * (dr.open_deg * kPi / 180.0f);
+        g_rt.pose_cache.set_bone_rot(dr.bone, dr.axis.x * ang, dr.axis.y * ang, dr.axis.z * ang);
+    }
+
+    // Pedal crank on bicycle
+    if (def.body.crank_bone > 0 && def.body.crank_bone < nmeshes) {
+        g_rt.pose_cache.set_bone_rot(def.body.crank_bone, -inst.sim.crank_angle, 0.0f, 0.0f);
+    }
+
+    g_rt.pose_cache.commit_duplicate();
+}
+
+void build_render_item(const VehicleInstance& inst, const veh::VehicleDef& def, VehicleLod lod, VehicleRenderItem& out) {
+    out = VehicleRenderItem{};
+    out.handle_id       = inst.handle.id;
+    out.handle_gen      = inst.handle.gen;
+    out.item_idx        = inst.native_item;
+    out.object_id       = inst.object_id;
+    out.wreck_object_id = inst.wreck_object_id;
+    out.is_wreck        = inst.wrecked_shell;
+    out.use_paint_tint  = inst.use_paint_tint && !inst.wrecked_shell;
+    out.has_roof_tint   = inst.has_roof_paint && !inst.wrecked_shell;
+    out.has_rim_tint    = inst.has_rim_paint && !inst.wrecked_shell;
+    out.lod             = lod;
+
+    const float frac = clampf(static_cast<float>(global<int32_t>(tr1::RVA_FRAME_FRAC)) / 256.0f, 0.0f, 1.0f);
+    out.anchor_x = inst.prev_x + (inst.sim.x - inst.prev_x) * frac;
+    out.anchor_y = inst.prev_y + (inst.sim.y - inst.prev_y) * frac;
+    out.anchor_z = inst.prev_z + (inst.sim.z - inst.prev_z) * frac;
+
+    for (int c = 0; c < 3; ++c) {
+        out.paint[c]      = static_cast<float>(inst.paint[c]) / 255.0f;
+        out.roof_paint[c] = static_cast<float>(inst.roof_paint[c]) / 255.0f;
+        out.rim_paint[c]  = static_cast<float>(inst.rim_paint[c]) / 255.0f;
+    }
+    out.dent_count = (inst.health.dent_count > 6) ? 6 : inst.health.dent_count;
+    for (int d = 0; d < out.dent_count; ++d) {
+        out.dents[d][0] = inst.health.dents[d].local_pos.x;
+        out.dents[d][1] = inst.health.dents[d].local_pos.y;
+        out.dents[d][2] = inst.health.dents[d].local_pos.z;
+        out.dents[d][3] = inst.health.dents[d].depth;
+    }
+    out.scorch         = clampf(inst.health.scorch, 0.0f, 1.0f);
+    out.body_bone_mask = def.body_bone_mask();
+    out.mesh_bits      = inst.wrecked_shell ? 1u : inst.health.mesh_bits;
+    out.lamp_mask      = inst.fx.lamp_mask;
+    out.fire_stage     = static_cast<uint8_t>(inst.health.fire_stage);
+    out.fire_intensity = inst.fx.fire_intensity;
+    out.unique_anchor  = inst.unique_anchor;
+
+    // Extract Shader 3 (record 1, metal/rims) and Shader 14 (record 2, solid paint) index ranges from OBJECT_HD_MATERIALS
+    if (g_base && inst.object_id >= 0 && inst.object_id <= veh::kMaxObjectId && !inst.wrecked_shell) {
+        uint8_t* obj = object_at(inst.object_id);
+        const int nsh = at<int32_t>(obj, OBJECT_HD_RANGES);
+        const uint32_t* mats = at<const uint32_t*>(obj, OBJECT_HD_MATERIALS);
+        if (mats && nsh == 4) {
+            // Each TRM shader record is 11 x u32 (44 B): [0]=type, [5]=opaque_start, [6]=opaque_count
+            if (mats[11 + 0] == 3u) {
+                out.rim_idx_start = mats[11 + 5];
+                out.rim_idx_count = mats[11 + 6];
+            }
+            if (mats[22 + 0] == 14u) {
+                out.paint_idx_start = mats[22 + 5];
+                out.paint_idx_count = mats[22 + 6];
+                out.has_shader_ranges = (out.paint_idx_count > 0u);
+            }
+        }
+    }
+}
+
+// Per-item cached LOD assignment from pre_tick
+VehicleLod g_item_lod[kItemBudgetLimit];
+
+void __fastcall veh_draw_hook(uint8_t* item) {
+    if (!item || !g_base) return;
+    const int obj_id = at<int16_t>(item, tr1::ITEM_OBJECT);
+    if (obj_id < 0 || obj_id > veh::kMaxObjectId) return;
+    DrawFn orig = g_rt.orig_draw[obj_id];
+    if (!orig) return;
+
+    if (!g_rt.ready) {
+        orig(item);
+        return;
+    }
+
+    uint8_t* base_items = items_base();
+    const ptrdiff_t diff = base_items ? (item - base_items) : -1;
+    const int item_idx = (diff >= 0 && (diff % static_cast<ptrdiff_t>(tr1::ITEM_STRIDE)) == 0)
+                             ? static_cast<int>(diff / static_cast<ptrdiff_t>(tr1::ITEM_STRIDE))
+                             : -1;
+    VehicleInstance* inst = (item_idx >= 0 && item_idx < kItemBudgetLimit) ? g_rt.reg.find_by_item(item_idx) : nullptr;
+    if (!inst) {
+        orig(item);
+        return;
+    }
+
+    const VehicleLod lod = g_item_lod[item_idx];
+    lod_stats().record_draw(lod, inst->wrecked_shell);
+    if (lod == VehicleLod::Culled) return; // Distance-culled (> 120 blocks or off-range)
+
+    const veh::VehicleDef* def = g_rt.defs.find(inst->def_id);
+    if (!def) {
+        orig(item);
+        return;
+    }
+
+    uint8_t* obj = object_at(obj_id);
+    const int nmeshes = at<int16_t>(obj, tr1::OBJECT_NMESHES);
+
+    // Prepare active draw hint for vehicle_fx_gl.inl
+    VehicleRenderItem ri{};
+    build_render_item(*inst, *def, lod, ri);
+    auto& act = active_draw();
+    act.active = (lod == VehicleLod::Hd);
+    act.item = ri;
+
+    // Save state to restore unconditionally in __finally
+    void*    saved_hd_mesh   = at<void*>(obj, OBJECT_HD_MESH);
+    void*    saved_hd_mats   = at<void*>(obj, OBJECT_HD_MATERIALS);
+    int16_t  saved_mesh_idx  = at<int16_t>(obj, tr1::OBJECT_MESH_INDEX);
+    uint32_t saved_mesh_bits = at<uint32_t>(item, tr1::ITEM_MESH_BITS);
+    int16_t  saved_anim      = at<int16_t>(item, tr1::ITEM_ANIM);
+    int16_t  saved_frame     = at<int16_t>(item, tr1::ITEM_FRAME);
+    uint8_t* anim_ptr_slot   = nullptr;
+    uint8_t* saved_frame_ptr = nullptr;
+
+    __try {
+        // 1. Compatible padded burnt-shell swap (if wrecked and verified)
+        bool swapped_wreck = false;
+        if (inst->wrecked_shell && inst->wreck_object_id >= 0 && inst->wreck_object_id <= veh::kMaxObjectId &&
+            g_rt.slot_valid[inst->wreck_object_id]) {
+            uint8_t* wobj = object_at(inst->wreck_object_id);
+            if (at<int16_t>(wobj, tr1::OBJECT_NMESHES) == nmeshes) {
+                at<void*>(obj, OBJECT_HD_MESH)           = at<void*>(wobj, OBJECT_HD_MESH);
+                at<void*>(obj, OBJECT_HD_MATERIALS)      = at<void*>(wobj, OBJECT_HD_MATERIALS);
+                at<int16_t>(obj, tr1::OBJECT_MESH_INDEX) = at<int16_t>(wobj, tr1::OBJECT_MESH_INDEX);
+                at<uint32_t>(item, tr1::ITEM_MESH_BITS)  = 1u;
+                swapped_wreck = true;
+            }
+        }
+        if (inst->wrecked_shell && !swapped_wreck) {
+            at<uint32_t>(item, tr1::ITEM_MESH_BITS) = 1u; // graceful fallback
+        }
+
+        // 2. Distance LOD: Classic fallback hides HD mesh pointer during draw so native PHD mesh draws
+        if (lod == VehicleLod::Classic) {
+            at<void*>(obj, OBJECT_HD_MESH) = nullptr;
+        }
+
+        // 3. Dedicated 32-bone VehiclePoseCache (duplicate-frame safe for HD + Classic)
+        if (!inst->wrecked_shell && nmeshes >= 2 && nmeshes <= veh::kMaxBones) {
+            const int use_anim = (g_rt.slot_has_veh2[obj_id] && g_rt.slot_veh2[obj_id].scratch_anim != 0xFFFFu)
+                                     ? static_cast<int>(g_rt.slot_veh2[obj_id].scratch_anim)
+                                     : static_cast<int>(saved_anim);
+            if (use_anim >= 0) {
+                uint8_t* arec = anim_at(use_anim);
+                uint8_t* orig_fp = at<uint8_t*>(arec, 0);
+                if (orig_fp) {
+                    fill_pose_cache(*inst, *def, nmeshes, orig_fp);
+                    anim_ptr_slot = arec;
+                    saved_frame_ptr = orig_fp;
+                    at<uint8_t*>(arec, 0) = g_rt.pose_cache.buf;
+                    at<int16_t>(item, tr1::ITEM_ANIM)  = static_cast<int16_t>(use_anim);
+                    at<int16_t>(item, tr1::ITEM_FRAME) = first_frame(use_anim);
+                }
+            }
+        }
+
+        orig(item);
+    } __finally {
+        if (anim_ptr_slot && saved_frame_ptr) at<uint8_t*>(anim_ptr_slot, 0) = saved_frame_ptr;
+        at<void*>(obj, OBJECT_HD_MESH)           = saved_hd_mesh;
+        at<void*>(obj, OBJECT_HD_MATERIALS)      = saved_hd_mats;
+        at<int16_t>(obj, tr1::OBJECT_MESH_INDEX) = saved_mesh_idx;
+        at<uint32_t>(item, tr1::ITEM_MESH_BITS)  = saved_mesh_bits;
+        at<int16_t>(item, tr1::ITEM_ANIM)        = saved_anim;
+        at<int16_t>(item, tr1::ITEM_FRAME)       = saved_frame;
+        act.active = false;
+    }
+}
+
+void install_draw_wrapper(int obj_id) {
+    if (!g_base || obj_id < 0 || obj_id > veh::kMaxObjectId) return;
+    // Never re-wrap an object whose original draw routine is already saved (prevents veh_draw_hook <-> resident_skin::draw recursion!)
+    if (g_rt.orig_draw[obj_id] != nullptr) return;
+    uint8_t* obj = object_at(obj_id);
+    if (!(at<uint16_t>(obj, tr1::OBJECT_FLAGS) & 1)) return;
+    void*& slot = at<void*>(obj, tr1::OBJECT_DRAW);
+    if (slot && slot != reinterpret_cast<void*>(&veh_draw_hook)) {
+        g_rt.orig_draw[obj_id] = reinterpret_cast<DrawFn>(slot);
+        slot = reinterpret_cast<void*>(&veh_draw_hook);
+    }
+}
+
+void uninstall_draw_wrappers() {
+    if (!g_base) return;
+    for (int oid = 0; oid <= veh::kMaxObjectId; ++oid) {
+        if (!g_rt.orig_draw[oid]) continue;
+        uint8_t* obj = object_at(oid);
+        void*& slot = at<void*>(obj, tr1::OBJECT_DRAW);
+        if (slot == reinterpret_cast<void*>(&veh_draw_hook)) {
+            slot = reinterpret_cast<void*>(g_rt.orig_draw[oid]);
+            g_rt.orig_draw[oid] = nullptr;
+        }
+        // If another wrapper (e.g. resident_skin::draw) still wraps us, keep orig_draw[oid] intact
+        // so pass-through during !g_rt.ready succeeds without breaking the chain or creating a cycle.
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Pre-impact gunfire interception (registered with hitfx.cpp BEFORE g_orig_fire)
+// ---------------------------------------------------------------------------
+struct LosVec { int32_t x, y, z; int16_t room, pad; };
+using LosFn = int(__fastcall*)(LosVec*, LosVec*);
+using TargetPosFn = void(__fastcall*)(uint8_t*, LosVec*);
+
+float wall_los_dist(const LosVec& start, float dx, float dy, float dz, float max_d) {
+    if (!valid_room_index(start.room)) return max_d;
+    const ProbeGuard pg;
+    LosVec to = start;
+    to.x += whole(dx * max_d);
+    to.y += whole(dy * max_d);
+    to.z += whole(dz * max_d);
+    auto xlos = reinterpret_cast<LosFn>(g_base + tr1::RVA_XLOS);
+    auto zlos = reinterpret_cast<LosFn>(g_base + tr1::RVA_ZLOS);
+    auto clip = reinterpret_cast<LosFn>(g_base + tr1::RVA_CLIP_TARGET);
+    int l2 = 0;
+    if (std::abs(to.x - start.x) < std::abs(to.z - start.z)) {
+        xlos(const_cast<LosVec*>(&start), &to);
+        l2 = zlos(const_cast<LosVec*>(&start), &to);
+    } else {
+        zlos(const_cast<LosVec*>(&start), &to);
+        l2 = xlos(const_cast<LosVec*>(&start), &to);
+    }
+    if (l2 != 0 && valid_room_index(to.room)) {
+        GameWorld::sector(to.x, to.y, to.z, &to.room);
+        if (valid_room_index(to.room)) clip(const_cast<LosVec*>(&start), &to);
+    }
+    const float along = (to.x - start.x) * dx + (to.y - start.y) * dy + (to.z - start.z) * dz;
+    return clampf(along, 0.0f, max_d);
+}
+
+void handle_damage_events(VehicleInstance& inst, const veh::VehicleDef& def, const veh::DamageEvents& ev) {
+    const float bx = inst.sim.x / 1024.0f, by = inst.sim.y / 1024.0f, bz = inst.sim.z / 1024.0f;
+    if (ev.detached_bones) {
+        spawn_detached_debris(inst, ev.detached_bones, ev.exploded ? 1.6f : 1.0f);
+    }
+    if (ev.shattered_glass) {
+        inst.health.mesh_bits &= ~ev.shattered_glass;
+        veh_audio::push_cue_3d(veh::SoundCue::GlassShatter, 0.9f, bx, by, bz);
+        for (int k = 0; k < 10; ++k) {
+            emit_particle(FxSpriteKind::Spark,
+                          inst.sim.x + (frand01() - 0.5f) * 350.0f,
+                          inst.sim.y - def.body.height * 0.7f,
+                          inst.sim.z + (frand01() - 0.5f) * 350.0f,
+                          (frand01() - 0.5f) * 28.0f, -15.0f - frand01() * 20.0f, (frand01() - 0.5f) * 28.0f,
+                          24.0f, -0.5f, 0.85f, 0.94f, 1.0f, 0.9f, 18);
+        }
+    }
+    if (ev.sparks) {
+        veh_audio::push_cue_3d(veh::SoundCue::MetalScrape, 0.7f, bx, by, bz);
+        for (int k = 0; k < 6; ++k) {
+            emit_particle(FxSpriteKind::Spark,
+                          inst.sim.x + (frand01() - 0.5f) * 240.0f,
+                          inst.sim.y - 160.0f,
+                          inst.sim.z + (frand01() - 0.5f) * 240.0f,
+                          (frand01() - 0.5f) * 36.0f, -18.0f - frand01() * 24.0f, (frand01() - 0.5f) * 36.0f,
+                          22.0f, -0.6f, 1.0f, 0.76f, 0.28f, 1.0f, 14);
+        }
+    }
+    if (ev.started_engine_fire || ev.started_full_fire || ev.fuel_ignited) {
+        veh_audio::push_cue_3d(veh::SoundCue::FireRoar, ev.started_full_fire ? 1.0f : 0.7f, bx, by, bz);
+    }
+    if (ev.exploded) {
+        veh_audio::push_cue_3d(veh::SoundCue::ExplosionBoom, 1.0f, bx, by, bz);
+        veh::apply_blast_impulse(inst.sim, -ev.blast_lift, (frand01() - 0.5f) * 14.0f, (frand01() - 0.5f) * 14.0f);
+        camera_kick(2.0);
+        for (int k = 0; k < 28; ++k) {
+            emit_particle(k < 14 ? FxSpriteKind::Fireball : FxSpriteKind::Smoke,
+                          inst.sim.x + (frand01() - 0.5f) * 420.0f,
+                          inst.sim.y - 180.0f - frand01() * 280.0f,
+                          inst.sim.z + (frand01() - 0.5f) * 420.0f,
+                          (frand01() - 0.5f) * 48.0f, -20.0f - frand01() * 38.0f, (frand01() - 0.5f) * 48.0f,
+                          k < 14 ? 260.0f : 220.0f, 14.0f,
+                          k < 14 ? 1.0f : 0.14f, k < 14 ? 0.52f : 0.14f, k < 14 ? 0.12f : 0.14f,
+                          0.95f, k < 14 ? 26 : 65);
+        }
+
+        // Notify world (bystanders scatter / ragdoll in quest.cpp)
+        g_rt.events.push({veh::VehEventKind::Explosion, inst.native_item, -1,
+                          inst.sim.x, inst.sim.y, inst.sim.z, ev.blast_radius});
+
+        // Bounded chain-reaction blast to adjacent vehicles (max 1 explosion per wreck enforced by exploded_once)
+        for (int i = 0; i < g_rt.reg.slot_count(); ++i) {
+            VehicleInstance* other = g_rt.reg.slot(i);
+            if (!other || !other->active || other->suspended || other->handle == inst.handle) continue;
+            const veh::VehicleDef* odef = g_rt.defs.find(other->def_id);
+            if (!odef) continue;
+            const float d_blk = std::hypot(other->sim.x - inst.sim.x, other->sim.z - inst.sim.z) / 1024.0f;
+            if (d_blk <= ev.blast_radius) {
+                const auto cev = veh::apply_blast_source(other->health, *odef, other->upgrades,
+                                                         d_blk, ev.blast_radius, ev.blast_damage);
+                if (cev.detached_bones) spawn_detached_debris(*other, cev.detached_bones, 1.0f);
+                if (cev.shattered_glass) other->health.mesh_bits &= ~cev.shattered_glass;
+            }
+        }
+
+        // Distance-falloff blast damage to Lara (respecting god_mod.on & fireproof_mod.on)
+        if (uint8_t* lara = tr1::lara_item()) {
+            const float lx = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X));
+            const float lz = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z));
+            const float d_blk = std::hypot(lx - inst.sim.x, lz - inst.sim.z) / 1024.0f;
+            const bool inside = (g_rt.phase == RidePhase::Driving && g_rt.player_veh == inst.handle);
+            if (!god_mod.on && (inside || d_blk < ev.blast_radius)) {
+                int dmg = 0;
+                if (inside) {
+                    dmg = 1000;
+                } else if (!fireproof_mod.on) {
+                    const float falloff = clampf(1.0f - d_blk / ev.blast_radius, 0.0f, 1.0f);
+                    dmg = static_cast<int>(std::lround(ev.blast_damage * falloff * falloff));
+                    if (d_blk >= 2.5f && dmg > 450) dmg = 450; // survivable past 2.5 blocks
+                }
+                int16_t& hp = at<int16_t>(lara, tr1::ITEM_HITPOINTS);
+                hp = static_cast<int16_t>((std::max)(0, static_cast<int>(hp) - dmg));
+            }
+        }
+
+        bool perm_loss = false;
+        g_rt.reg.mark_instance_wrecked(inst.handle, &g_rt.garage, &perm_loss);
+        save_garage();
+    }
+}
+
+bool on_vehicle_shot(int weapon, uint8_t* target, uint8_t* src, const int16_t* angles, uintptr_t ret) {
+    if (!g_rt.ready || g_rt.level != 0 || !is_active_tr1_gameplay() || !angles) return false;
+    uint8_t* lara = tr1::lara_item();
+    if (!lara || src != lara) return false; // only intercept Lara's own shots!
+    if (weapon < 1 || weapon > tr1::WEAPON_COUNT) return false;
+
+    // Check real TR1 ammo offsets BEFORE intercepting (let g_orig_fire handle empty click when ammo <= 0)
+    uint8_t* info = tr1::lara_info();
+    int32_t* ammo_ptr = nullptr;
+    if (info) {
+        if (weapon == 2) ammo_ptr = &at<int32_t>(info, tr1::INFO_MAGNUM_AMMO);
+        else if (weapon == 3) ammo_ptr = &at<int32_t>(info, tr1::INFO_UZI_AMMO);
+        else if (weapon == 4) ammo_ptr = &at<int32_t>(info, tr1::INFO_SHOTGUN_AMMO);
+        if (ammo_ptr && *ammo_ptr <= 0) return false;
+    }
+
+    const int32_t lx = at<int32_t>(lara, tr1::ITEM_POS_X);
+    const int32_t ly = at<int32_t>(lara, tr1::ITEM_POS_Y);
+    const int32_t lz = at<int32_t>(lara, tr1::ITEM_POS_Z);
+    const int16_t lroom = at<int16_t>(lara, tr1::ITEM_ROOM);
+    if (!valid_room_index(lroom)) return false;
+    const LosVec start{lx, ly - tr1::GUN_HEIGHT, lz, lroom, 0};
+
+    // Apply WEAPON_INFO WI_ACCURACY spread (matching FireWeapon so shotgun pellets spread naturally)
+    uint8_t* winfo = g_base + tr1::RVA_WEAPON_TABLE + static_cast<size_t>(weapon - 1) * tr1::WEAPON_STRIDE;
+    const int16_t acc = at<int16_t>(winfo, tr1::WI_ACCURACY);
+    const int16_t syaw = (acc > 0) ? static_cast<int16_t>((frand01() - 0.5f) * static_cast<float>(acc)) : 0;
+    const int16_t spitch = (acc > 0) ? static_cast<int16_t>((frand01() - 0.5f) * static_cast<float>(acc)) : 0;
+
+    const float yaw   = ang_rad(static_cast<int16_t>(angles[0] + syaw));
+    const float pitch = ang_rad(static_cast<int16_t>(angles[1] + spitch));
+    const float dx = std::sin(yaw) * std::cos(pitch);
+    const float dy = -std::sin(pitch);
+    const float dz = std::cos(yaw) * std::cos(pitch);
+
+    const float max_range = 16384.0f;
+    float wall_d = wall_los_dist(start, dx, dy, dz, max_range);
+    float target_d = max_range;
+    if (target) {
+        LosVec c{};
+        reinterpret_cast<TargetPosFn>(g_base + tr1::RVA_TARGET_POS)(target, &c);
+        const float td = (c.x - start.x) * dx + (c.y - start.y) * dy + (c.z - start.z) * dz;
+        if (td > 0.0f && td < target_d) target_d = td;
+    }
+
+    const float limit_d = (std::min)(wall_d, target_d);
+    const GunHitResult hit = ray_test_vehicles(g_rt.reg,
+                                               static_cast<float>(start.x), static_cast<float>(start.y), static_cast<float>(start.z),
+                                               dx, dy, dz, limit_d);
+    if (!hit.hit) return false;
+
+    // Intercepted! Consume real ammo cleanly (pistols are unlimited) and flash ONLY the firing arm
+    if (ammo_ptr && *ammo_ptr > 0) --(*ammo_ptr);
+    if (info) {
+        const uintptr_t rva = (g_base && ret >= reinterpret_cast<uintptr_t>(g_base))
+                                  ? (ret - reinterpret_cast<uintptr_t>(g_base))
+                                  : 0;
+        if (weapon == 4 || rva == tr1::RVA_FIRE_RET_RIGHT || rva != tr1::RVA_FIRE_RET_LEFT) {
+            at<int16_t>(info, tr1::INFO_RIGHT_FLASH) = 3;
+        } else {
+            at<int16_t>(info, INFO_LEFT_FLASH) = 3;
+        }
+    }
+
+    // Play the weapon's native gunshot sample via SoundEffect (RVA_SOUND_EFFECT)
+    const int16_t sample = at<int16_t>(winfo, tr1::WI_SAMPLE);
+    if (sample >= 0) {
+        const int32_t pos3[3] = {lx, ly - tr1::GUN_HEIGHT, lz};
+        reinterpret_cast<SoundFxFn>(g_base + tr1::RVA_SOUND_EFFECT)(sample, pos3, 0);
+    }
+
+    // Apply gunfire damage to struck vehicle
+    if (VehicleInstance* inst = g_rt.reg.find(hit.handle)) {
+        if (const veh::VehicleDef* def = g_rt.defs.find(inst->def_id)) {
+            const float cal = (weapon == 2) ? 28.0f : (weapon == 3) ? 9.0f : (weapon == 4) ? 14.0f : 12.0f;
+            const auto ev = veh::apply_gunshot(inst->health, *def, inst->upgrades, hit.local_hit, cal);
+            handle_damage_events(*inst, *def, ev);
+            // Also ignite nearby petrol trail at impact point
+            const float wx = static_cast<float>(start.x) + dx * hit.dist;
+            const float wz = static_cast<float>(start.z) + dz * hit.dist;
+            if (veh::ignite_fuel_trail(inst->health, wx, wz, 220.0f)) {
+                veh_audio::push_cue_3d(veh::SoundCue::FireRoar, 0.85f, wx / 1024.0f,
+                                       inst->sim.y / 1024.0f, wz / 1024.0f);
+            }
+            if (inst->bay_index >= 0) {
+                veh::garage_sync_deployed_gen(g_rt.garage, inst->bay_index, inst->bay_gen, *def, inst->health,
+                                              inst->sim.x, inst->sim.y, inst->sim.z, inst->sim.yaw, inst->room,
+                                              veh::garage_bay_at(inst->sim.x, inst->sim.z, inst->room) < 0);
+            }
+        }
+    }
+
+    // Clipped gunfire air wake
+    if (gunfire_air_wanted()) {
+        const float muzzle[3] = {static_cast<float>(start.x), static_cast<float>(start.y), static_cast<float>(start.z)};
+        const float dir[3] = {dx, dy, dz};
+        gunfire_air(weapon, muzzle, dir, hit.dist);
+    }
+
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// Narrow Dismount Recovery & Bail-Out
+// ---------------------------------------------------------------------------
+void stand_lara_clean(uint8_t* lara) {
+    at<int16_t>(lara, tr1::ITEM_ANIM)       = ANIM_STOP;
+    at<int16_t>(lara, tr1::ITEM_FRAME)      = first_frame(ANIM_STOP);
+    at<int16_t>(lara, tr1::ITEM_STATE)      = tr1::AS_STOP;
+    at<int16_t>(lara, tr1::ITEM_GOAL)       = tr1::AS_STOP;
+    at<int16_t>(lara, tr1::ITEM_ROT_X)      = 0;
+    at<int16_t>(lara, ITEM_ROT_Z)           = 0;
+    at<int16_t>(lara, tr1::ITEM_SPEED)      = 0;
+    at<int16_t>(lara, tr1::ITEM_FALL_SPEED) = 0;
+    at<uint16_t>(lara, tr1::ITEM_FLAGS) &= static_cast<uint16_t>(~tr1::ITEM_AIRBORNE);
+    uint8_t* info = tr1::lara_info();
+    if (info) {
+        at<int16_t>(info, tr1::INFO_GUN_STATUS) = 0;
+        std::memset(info + INFO_HEAD_Y, 0, 12);
+    }
+    uint8_t* iface = global<uint8_t*>(tr1::RVA_IFACE_PTR);
+    if (iface) at<int32_t>(iface, IFACE_VEHICLE) = 0;
+}
+
+void set_vehicle_flag(bool on) {
+    uint8_t* iface = global<uint8_t*>(tr1::RVA_IFACE_PTR);
+    if (iface) at<int32_t>(iface, IFACE_VEHICLE) = on ? 1 : 0;
+}
+
+void update_lara_room(uint8_t* lara) {
+    reinterpret_cast<UpdateRoomFn>(g_base + RVA_UPDATE_ROOM)(lara, 0);
+}
+
+void recover_mounted_save(uint8_t* lara) {
+    if (!lara) return;
+    const ProbeGuard pg;
+    const float lx = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X));
+    const float ly = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Y));
+    const float lz = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z));
+    int16_t room = at<int16_t>(lara, tr1::ITEM_ROOM);
+    if (valid_room_index(room)) {
+        const float yaw = ang_rad(at<int16_t>(lara, tr1::ITEM_ROT_Y));
+        for (float off : {0.0f, 512.0f, -512.0f, 768.0f}) {
+            const int tx = whole(lx + std::cos(yaw) * off);
+            const int tz = whole(lz - std::sin(yaw) * off);
+            int16_t r = room;
+            void* sec = GameWorld::sector(tx, whole(ly) - 384, tz, &r);
+            if (!sec || !valid_room_index(r)) continue;
+            const int fl = GameWorld::height(sec, tx, whole(ly) - 384, tz);
+            const int ce = world_ceiling(sec, tx, whole(ly) - 384, tz);
+            if (fl == tr1::NO_HEIGHT || (ce != tr1::NO_HEIGHT && fl - ce < 760)) continue;
+            uint8_t* rooms = tr1::rooms();
+            if (rooms && (at<uint16_t>(rooms + static_cast<size_t>(r) * tr1::ROOM_STRIDE, tr1::ROOM_FLAGS) & kRoomUnderwater))
+                continue;
+            at<int32_t>(lara, tr1::ITEM_POS_X) = tx;
+            at<int32_t>(lara, tr1::ITEM_POS_Y) = fl;
+            at<int32_t>(lara, tr1::ITEM_POS_Z) = tz;
+            break;
+        }
+    }
+    stand_lara_clean(lara);
+    update_lara_room(lara);
+    log("vehicles: recovered mounted save cleanly beside vehicle");
+}
+
+void trigger_bail_out(uint8_t* lara) {
+    VehicleInstance* inst = g_rt.reg.find(g_rt.player_veh);
+    if (!inst || !lara) return;
+    const veh::VehicleDef* def = g_rt.defs.find(inst->def_id);
+    if (!def) return;
+
+    // 1. Snap exit door wide open (door_fr fallback door_fl)
+    int side = 1;
+    for (int d = 0; d < def->door_count; ++d) {
+        if (def->doors[d].board_side == 1 && inst->health.door_hp[d] > 0.0f) {
+            inst->door_open[d] = 1.0f;
+            side = 1;
+            break;
+        }
+    }
+    if (side == 1 && valid_room_index(inst->room)) {
+        const ProbeGuard pg;
+        const float cx = std::cos(inst->sim.yaw), sz = std::sin(inst->sim.yaw);
+        const float rx = inst->sim.x + cx * (def->body.half_width + 200.0f);
+        const float rz = inst->sim.z - sz * (def->body.half_width + 200.0f);
+        int16_t r = static_cast<int16_t>(inst->room);
+        void* sec = GameWorld::sector(whole(rx), whole(inst->sim.y) - 256, whole(rz), &r);
+        if (!sec || GameWorld::height(sec, whole(rx), whole(inst->sim.y) - 256, whole(rz)) == tr1::NO_HEIGHT) {
+            side = -1;
+            for (int d = 0; d < def->door_count; ++d) {
+                if (def->doors[d].board_side == -1) inst->door_open[d] = 1.0f;
+            }
+        }
+    }
+
+    // 2. Put empty vehicle into natural coasting
+    const float bias = (inst->sim.steer != 0.0f) ? (inst->sim.steer * 0.12f) : ((frand01() - 0.5f) * 0.16f);
+    veh::begin_empty_coast(inst->sim, bias);
+    inst->occupied_by_player = false;
+    if (street::state().ready) {
+        street::state().rider = {};
+        if (street::fleet(inst->native_item)) street::state().parked[inst->native_item] = true;
+    }
+    g_rt.player_veh = VehicleHandle{};
+    g_rt.want_stop_exit = false;
+    set_vehicle_flag(false);
+
+    // 3. Eject Lara laterally +75 u clear of sill with 75% forward velocity
+    const float spd = std::fabs(inst->sim.speed);
+    const float cs = std::cos(inst->sim.yaw), sn = std::sin(inst->sim.yaw);
+    const float lat = static_cast<float>(side) * (def->body.half_width + 75.0f);
+    BailState& b = g_rt.bail;
+    b = BailState{};
+    b.active = true;
+    b.ticks = 0;
+    b.phase = 0;
+    b.side = side;
+    b.x = inst->sim.x + cs * lat;
+    b.y = inst->sim.y;
+    b.z = inst->sim.z - sn * lat;
+    b.vx = inst->sim.vx * 0.75f + cs * static_cast<float>(side) * 14.0f;
+    b.vz = inst->sim.vz * 0.75f - sn * static_cast<float>(side) * 14.0f;
+    b.yaw = inst->sim.yaw;
+    b.launch_speed = spd;
+    b.use_ragdoll = (spd > 110.0f);
+
+    // Speed-scaled flat-ground health loss (0 below 45 u/t; capped at 420 HP; skipped when god_mod.on)
+    if (!god_mod.on && spd >= 45.0f) {
+        const int loss = (std::min)(420, static_cast<int>(std::lround((spd - 45.0f) * 1.65f)));
+        int16_t& hp = at<int16_t>(lara, tr1::ITEM_HITPOINTS);
+        hp = static_cast<int16_t>((std::max)(1, static_cast<int>(hp) - loss));
+    }
+
+    veh_audio::push_cue_3d(veh::SoundCue::BailRoll, clampf(spd / 160.0f, 0.35f, 1.0f),
+                           b.x / 1024.0f, b.y / 1024.0f, b.z / 1024.0f);
+    camera_kick(clampf(spd / 120.0f, 0.4f, 1.4f));
+    g_rt.events.push({veh::VehEventKind::BailOut, inst->native_item, -1, b.x, b.y, b.z, spd});
+    g_rt.phase = RidePhase::Bailing;
+    log("vehicles: bail out at speed %.1f (side %d)", spd, side);
+}
+
+bool tick_bail_out(uint8_t* lara) {
+    BailState& b = g_rt.bail;
+    if (!b.active) { g_rt.phase = RidePhase::Idle; return false; }
+
+    ++b.ticks;
+    float nx = b.x + b.vx;
+    float nz = b.z + b.vz;
+    int16_t room = at<int16_t>(lara, tr1::ITEM_ROOM);
+    int hf = tr1::NO_HEIGHT;
+    bool hit_wall = false;
+
+    if (valid_room_index(room)) {
+        // Use GameWorld RAII (preserves RVA_HEIGHT_TYPE/RVA_TRIGGER_INDEX and tests static boxes + walls)
+        GameWorld gw(room, b.x, b.y, b.z, 760);
+        float pdx = 0.0f, pdz = 0.0f;
+        if (gw.solid(nx, b.y, nz, &pdx, &pdz)) {
+            nx += pdx;
+            nz += pdz;
+            hit_wall = true;
+        }
+        int16_t r_probe = room;
+        void* sec = GameWorld::sector(whole(nx), whole(b.y) - 256, whole(nz), &r_probe);
+        if (sec && valid_room_index(r_probe)) {
+            room = r_probe;
+            hf = GameWorld::height(sec, whole(nx), whole(b.y) - 256, whole(nz));
+            const int ce = world_ceiling(sec, whole(nx), whole(b.y) - 256, whole(nz));
+            if (ce != tr1::NO_HEIGHT && hf != tr1::NO_HEIGHT && hf - ce < 680) {
+                hf = tr1::NO_HEIGHT;
+                hit_wall = true;
+            }
+        }
+    }
+
+    // Check water entry -> immediate native swim, zero extra damage
+    uint8_t* rooms = tr1::rooms();
+    if (rooms && valid_room_index(room)) {
+        if (at<uint16_t>(rooms + static_cast<size_t>(room) * tr1::ROOM_STRIDE, tr1::ROOM_FLAGS) & kRoomUnderwater) {
+            at<int32_t>(lara, tr1::ITEM_POS_X) = whole(nx);
+            at<int32_t>(lara, tr1::ITEM_POS_Y) = whole(b.y);
+            at<int32_t>(lara, tr1::ITEM_POS_Z) = whole(nz);
+            at<int16_t>(tr1::lara_info(), tr1::INFO_WATER_STATUS) = 1;
+            update_lara_room(lara);
+            b.active = false;
+            g_rt.has_pending_lara_frame = false;
+            g_rt.phase = RidePhase::Idle;
+            return false;
+        }
+    }
+
+    // Check cliff / ledge drop (> 260 u) -> immediate native TR1 fall
+    if (hf != tr1::NO_HEIGHT && hf > whole(b.y) + 260) {
+        at<int32_t>(lara, tr1::ITEM_POS_X) = whole(nx);
+        at<int32_t>(lara, tr1::ITEM_POS_Y) = whole(b.y);
+        at<int32_t>(lara, tr1::ITEM_POS_Z) = whole(nz);
+        at<int16_t>(lara, tr1::ITEM_ROT_Y) = ang_units(b.yaw);
+        at<int16_t>(lara, tr1::ITEM_SPEED) = static_cast<int16_t>(clampf(std::hypot(b.vx, b.vz), 0.0f, 120.0f));
+        at<int16_t>(lara, tr1::ITEM_FALL_SPEED) = 10;
+        at<int16_t>(lara, tr1::ITEM_ANIM)  = ANIM_FALL_FORWARD;
+        at<int16_t>(lara, tr1::ITEM_FRAME) = first_frame(ANIM_FALL_FORWARD);
+        at<int16_t>(lara, tr1::ITEM_STATE) = ST_FORWARD_JUMP;
+        at<int16_t>(lara, tr1::ITEM_GOAL)  = ST_FORWARD_JUMP;
+        at<uint16_t>(lara, tr1::ITEM_FLAGS) |= tr1::ITEM_AIRBORNE;
+        update_lara_room(lara);
+        b.active = false;
+        g_rt.has_pending_lara_frame = false;
+        g_rt.phase = RidePhase::Idle;
+        return false;
+    }
+
+    if (!hit_wall && hf != tr1::NO_HEIGHT && std::abs(hf - whole(b.y)) <= 260) {
+        b.x = nx;
+        b.z = nz;
+        b.y = static_cast<float>(hf);
+    } else {
+        b.vx *= -0.25f;
+        b.vz *= -0.25f;
+    }
+
+    b.vx *= 0.91f;
+    b.vz *= 0.91f;
+
+    at<int32_t>(lara, tr1::ITEM_POS_X) = whole(b.x);
+    at<int32_t>(lara, tr1::ITEM_POS_Y) = whole(b.y);
+    at<int32_t>(lara, tr1::ITEM_POS_Z) = whole(b.z);
+    at<int16_t>(lara, tr1::ITEM_ROT_Y) = ang_units(b.yaw);
+    at<int16_t>(lara, tr1::ITEM_SPEED) = 0;
+    at<int16_t>(lara, tr1::ITEM_FALL_SPEED) = 0;
+    at<int16_t>(lara, tr1::ITEM_ANIM)  = ANIM_STOP;
+    at<int16_t>(lara, tr1::ITEM_FRAME) = first_frame(ANIM_STOP);
+    at<int16_t>(lara, tr1::ITEM_STATE) = 85;
+    at<int16_t>(lara, tr1::ITEM_GOAL)  = 85;
+    update_lara_room(lara);
+
+    // Stage authored GYM.MOT bail clips safely via home_draw::stage in post_tick (never mutating anim_at(1409)!)
+    const char* exit_name = (b.side >= 0) ? "bail.car.right" : "bail.car.left";
+    const poses::Clip* exit_clip = poses::bank().find(0, exit_name);
+    const poses::Clip* roll_clip = poses::bank().find(0, "bail.roll");
+    if (exit_clip && exit_clip->size() > 0 && b.ticks <= exit_clip->size()) {
+        g_rt.pending_lara_frame = exit_clip->at(b.ticks - 1);
+        g_rt.has_pending_lara_frame = true;
+    } else if (roll_clip && roll_clip->size() > 0) {
+        const int offset = (exit_clip && exit_clip->size() > 0) ? (b.ticks - exit_clip->size() - 1) : (b.ticks - 1);
+        const int fi = (offset >= 0) ? (offset % roll_clip->size()) : 0;
+        g_rt.pending_lara_frame = roll_clip->at(fi);
+        g_rt.has_pending_lara_frame = true;
+    }
+
+    const float spd = std::hypot(b.vx, b.vz);
+    if ((spd < 3.0f && b.ticks >= 24) || b.ticks >= 56) {
+        stand_lara_clean(lara);
+        update_lara_room(lara);
+        b.active = false;
+        g_rt.has_pending_lara_frame = false;
+        g_rt.phase = RidePhase::Idle;
+        return false;
+    }
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// Input reading (keyboard + XInput gamepad + per-instance veh drive script)
+// ---------------------------------------------------------------------------
+veh::Input read_vehicle_input(VehicleInstance& inst) {
+    veh::Input in{};
+
+    // Per-instance scripted drive from `veh drive <inst> <script>`
+    if (inst.script_active && inst.script_at < inst.script_count) {
+        const auto& st = inst.script_steps[inst.script_at];
+        for (const char* c = st.held; *c; ++c) {
+            if (*c == 'g') in.gas = 1.0f;
+            if (*c == 'b') in.brake = 1.0f;
+            if (*c == 'h') in.handbrake = true;
+            if (*c == 'l') in.steer = -1.0f;
+            if (*c == 'L') in.steer = -0.5f;
+            if (*c == 'r') in.steer = 1.0f;
+            if (*c == 'R') in.steer = 0.5f;
+        }
+        if (++inst.script_tick >= st.ticks) {
+            inst.script_tick = 0;
+            if (++inst.script_at >= inst.script_count) {
+                inst.script_active = false;
+                veh::begin_empty_coast(inst.sim, 0.0f); // coast smoothly to halt when script ends
+            }
+        }
+        return in;
+    }
+
+    if (g_rt.ui.open) return in;
+
+    const uint32_t raw = raw_input_flags();
+    if (raw & kInForward) in.gas = 1.0f;
+    if (raw & kInBack)    in.brake = 1.0f;
+    if (raw & kInLeft)    in.steer = -1.0f;
+    if (raw & kInRight)   in.steer = 1.0f;
+    if (raw & tr1::IN_JUMP)    { in.handbrake = true; in.hop = true; }
+    if (raw & tr1::IN_SLOW)    in.nitrous = true;
+    if (game_focused()) {
+        if (GetAsyncKeyState('H') & 0x8000) in.horn = true;
+        if (GetAsyncKeyState(VK_SHIFT) & 0x8000) in.nitrous = true;
+    }
+
+    // Analog sticks from raw_input_axis
+    const float ax = static_cast<float>(raw_input_axis(0)) / 32767.0f;
+    const float ay = static_cast<float>(raw_input_axis(1)) / 32767.0f;
+    if (std::fabs(ax) > 0.14f) {
+        const float s = (std::fabs(ax) - 0.14f) / 0.86f;
+        in.steer = (ax < 0.0f ? -1.0f : 1.0f) * s * s; // quadratic stick curve
+    }
+    if (ay > 0.14f && in.gas == 0.0f) in.gas = clampf((ay - 0.14f) / 0.86f, 0.0f, 1.0f);
+    if (ay < -0.14f && in.brake == 0.0f) in.brake = clampf((-ay - 0.14f) / 0.86f, 0.0f, 1.0f);
+
+    return in;
+}
+
+// ---------------------------------------------------------------------------
+// Garage & Coachworks Compact Layered GDI UI (acquires GATE_MENU)
+// ---------------------------------------------------------------------------
+struct GarageMenuItem {
+    wchar_t label[64];
+    int     action_id; // 1 claim, 2 release, 3 repair, 4 wash, 10..17 upgrades, 20 respray, 21 livery, 22 cover, 23 rebuild, 24 tow, 30..37 activities
+    int32_t cost_pence;
+    bool    enabled;
+};
+
+int build_garage_menu(const VehicleInstance* inst, const veh::VehicleDef* def,
+                      GarageMenuItem* out, int max_items) {
+    int n = 0;
+    auto add = [&](const wchar_t* text, int id, int32_t cost, bool en) {
+        if (n >= max_items) return;
+        wcsncpy_s(out[n].label, text, _TRUNCATE);
+        out[n].action_id = id;
+        out[n].cost_pence = cost;
+        out[n].enabled = en;
+        ++n;
+    };
+
+    const int bay = g_rt.ui.bay;
+    const bool owned_here = (inst && inst->bay_index >= 0 && inst->bay_index < veh::kGarageBays);
+    const int eff_bay = owned_here ? inst->bay_index : bay;
+
+    if (!g_rt.ui.is_coachworks && bay >= 0 && bay < veh::kGarageBays) {
+        if (inst && !owned_here) {
+            add(L"Claim bay for this vehicle", 1, 0, !g_rt.garage.bays[bay].occupied && !g_rt.garage.read_only);
+        } else if (g_rt.garage.bays[bay].occupied) {
+            if (g_rt.garage.bays[bay].wrecked) {
+                const int32_t cost = (def && def->rarity == veh::Rarity::OneOff) ? veh::kOneOffRebuildPence : veh::kRebuildPence;
+                add(L"Rebuild wrecked vehicle", 23, cost, g_rt.garage.pence >= cost);
+            }
+            if (g_rt.garage.bays[bay].flooded) {
+                add(L"Drain & tow flooded vehicle", 24, veh::kFloodTowPence, g_rt.garage.pence >= veh::kFloodTowPence);
+            }
+            add(L"Release bay ownership", 2, 0, !g_rt.garage.read_only);
+        }
+    }
+
+    if (inst && def && eff_bay >= 0 && eff_bay < veh::kGarageBays && g_rt.garage.bays[eff_bay].occupied) {
+        const auto& upg = g_rt.garage.bays[eff_bay].upgrades;
+        const int32_t rcost = veh::garage_repair_cost(*def, inst->health, upg);
+        if (rcost > 0) add(L"Full repair", 3, rcost, g_rt.garage.pence >= rcost);
+        if (inst->health.dirt > 0.05f) add(L"Wash & polish", 4, veh::kWashPence, g_rt.garage.pence >= veh::kWashPence);
+
+        if (def->caps.can_upgrade_power) {
+            const int32_t ec = veh::garage_upgrade_cost(veh::UpgradeSlot::Engine, upg);
+            if (ec > 0) add(upg.engine == 0 ? L"Upgrade Engine (Sport S1)" : L"Upgrade Engine (Race S2)", 10, ec, g_rt.garage.pence >= ec);
+            const int32_t nc = veh::garage_upgrade_cost(veh::UpgradeSlot::Nitrous, upg);
+            if (nc > 0) add(L"Install Nitrous (N2O)", 17, nc, g_rt.garage.pence >= nc);
+        }
+        const int32_t bc = veh::garage_upgrade_cost(veh::UpgradeSlot::Brakes, upg);
+        if (bc > 0) add(upg.brakes == 0 ? L"Upgrade Brakes (Vented ABS)" : L"Upgrade Brakes (Carbon)", 11, bc, g_rt.garage.pence >= bc);
+        const int32_t tc = veh::garage_upgrade_cost(veh::UpgradeSlot::TyresSport, upg);
+        if (tc > 0) add(L"Fit Sport Tyres", 12, tc, g_rt.garage.pence >= tc);
+        const int32_t toc = veh::garage_upgrade_cost(veh::UpgradeSlot::TyresOffroad, upg);
+        if (toc > 0) add(L"Fit Off-Road Tyres", 13, toc, g_rt.garage.pence >= toc);
+        const int32_t sc = veh::garage_upgrade_cost(veh::UpgradeSlot::SuspensionSport, upg);
+        if (sc > 0) add(L"Fit Sport Suspension", 14, sc, g_rt.garage.pence >= sc);
+        const int32_t sr = veh::garage_upgrade_cost(veh::UpgradeSlot::SuspensionRally, upg);
+        if (sr > 0) add(L"Fit Rally Suspension", 15, sr, g_rt.garage.pence >= sr);
+        const int32_t ac = veh::garage_upgrade_cost(veh::UpgradeSlot::Armour, upg);
+        if (ac > 0) add(upg.armour == 0 ? L"Install Reinforced Armour" : L"Install Heavy Armour", 16, ac, g_rt.garage.pence >= ac);
+
+        if (def->livery_count > 1) {
+            add(L"Cycle authored livery", 21, veh::kLiveryPence, g_rt.garage.pence >= veh::kLiveryPence);
+        }
+        add(L"Respray custom colour", 20, veh::kResprayPence, g_rt.garage.pence >= veh::kResprayPence);
+
+        if (def->rarity == veh::Rarity::OneOff && !g_rt.garage.bays[eff_bay].insured) {
+            add(L"Buy One-Off Recovery Cover", 22, veh::kOneOffCoverPence, g_rt.garage.pence >= veh::kOneOffCoverPence);
+        }
+    }
+
+    // Built-in Westborough Time Trials, Couriers & Taxi Fares
+    const veh::ActivityDef* acts = nullptr;
+    const int nacts = veh::built_in_activities(&acts);
+    if (acts && inst && def && !g_rt.activity.active) {
+        for (int i = 0; i < nacts && i < 4; ++i) {
+            wchar_t wname[64];
+            swprintf_s(wname, L"Start: %hs", acts[i].name);
+            add(wname, 30 + i, 0, true);
+        }
+    }
+    if (n == 0) add(L"Close (Esc)", 99, 0, true);
+    return n;
+}
+
+void close_garage_ui() {
+    if (!g_rt.ui.open) return;
+    g_rt.ui.open = false;
+    if (!menu_is_open()) input_gate_set(GATE_MENU, false); // preserve menu.cpp's GATE_MENU if F11/Home is open!
+    if (g_rt.ui.hwnd) ShowWindow(g_rt.ui.hwnd, SW_HIDE);
+}
+
+void destroy_garage_overlay() {
+    close_garage_ui();
+    if (g_rt.ui.f_hdr)  { DeleteObject(g_rt.ui.f_hdr); g_rt.ui.f_hdr = nullptr; }
+    if (g_rt.ui.f_row)  { DeleteObject(g_rt.ui.f_row); g_rt.ui.f_row = nullptr; }
+    if (g_rt.ui.dib)    { DeleteObject(g_rt.ui.dib); g_rt.ui.dib = nullptr; }
+    if (g_rt.ui.mem_dc) { DeleteDC(g_rt.ui.mem_dc); g_rt.ui.mem_dc = nullptr; }
+    if (g_rt.ui.hwnd)   { DestroyWindow(g_rt.ui.hwnd); g_rt.ui.hwnd = nullptr; }
+    g_rt.ui.pixels = nullptr;
+    g_rt.ui.w = g_rt.ui.h = 0;
+    g_rt.ui.dirty_sig = 0;
+    g_rt.ui.shown_x = g_rt.ui.shown_y = INT_MIN;
+}
+
+void execute_garage_action(const GarageMenuItem& item) {
+    if (item.action_id == 99) { close_garage_ui(); return; }
+    if (!item.enabled) return;
+
+    const veh::GarageData prior = g_rt.garage;
+    RegistrySnapshot reg_prior{};
+    g_rt.reg.take_snapshot(reg_prior);
+    VehicleInstance* inst = g_rt.reg.find(g_rt.ui.target);
+    const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id) : nullptr;
+    const int bay = (inst && inst->bay_index >= 0) ? inst->bay_index : g_rt.ui.bay;
+    bool changed = false;
+
+    if (item.action_id == 1 && inst && def && bay >= 0) {
+        changed = g_rt.reg.bind_to_bay(inst->handle, bay, g_rt.garage);
+        if (changed) copy_cstr(g_rt.ui.notice, "Vehicle claimed into Croft Manor Garage.");
+    } else if (item.action_id == 2 && bay >= 0) {
+        changed = g_rt.reg.release_bay_binding(bay, g_rt.garage, false);
+        if (changed) copy_cstr(g_rt.ui.notice, "Bay ownership released.");
+    } else if (item.action_id == 3 && inst && def && bay >= 0) {
+        changed = veh::garage_apply_repair(g_rt.garage, bay, *def, inst->health);
+        if (changed) { inst->wrecked_shell = false; copy_cstr(g_rt.ui.notice, "Vehicle repaired to 100%."); }
+    } else if (item.action_id == 4 && inst && bay >= 0) {
+        changed = veh::garage_apply_wash(g_rt.garage, bay, inst->health);
+        if (changed) copy_cstr(g_rt.ui.notice, "Bodywork washed and polished.");
+    } else if (item.action_id >= 10 && item.action_id <= 17 && inst && def && bay >= 0) {
+        static const veh::UpgradeSlot kSlots[8] = {
+            veh::UpgradeSlot::Engine, veh::UpgradeSlot::Brakes, veh::UpgradeSlot::TyresSport,
+            veh::UpgradeSlot::TyresOffroad, veh::UpgradeSlot::SuspensionSport, veh::UpgradeSlot::SuspensionRally,
+            veh::UpgradeSlot::Armour, veh::UpgradeSlot::Nitrous
+        };
+        changed = veh::garage_apply_upgrade(g_rt.garage, bay, *def, kSlots[item.action_id - 10], inst->health);
+        if (changed) {
+            inst->upgrades = g_rt.garage.bays[bay].upgrades;
+            copy_cstr(g_rt.ui.notice, "Upgrade fitted.");
+        }
+    } else if (item.action_id == 20 && inst && bay >= 0) {
+        static const uint8_t kPalette[6][3] = {
+            {34, 52, 84}, {42, 78, 54}, {154, 30, 36}, {178, 182, 188}, {214, 206, 180}, {24, 26, 30}
+        };
+        const uint8_t* rgb = kPalette[(g_rt.tick / 7u) % 6u];
+        changed = veh::garage_apply_paint(g_rt.garage, bay, rgb, "", inst->show_extra, veh::kResprayPence);
+        if (changed) {
+            std::memcpy(inst->paint, rgb, 3);
+            inst->use_paint_tint = true;
+            copy_cstr(g_rt.ui.notice, "Respray complete.");
+        }
+    } else if (item.action_id == 21 && inst && def && bay >= 0 && def->livery_count > 0) {
+        int next_idx = 0;
+        for (int i = 0; i < def->livery_count; ++i) {
+            if (_stricmp(def->liveries[i].id, inst->livery_id) == 0) {
+                next_idx = (i + 1) % def->livery_count;
+                break;
+            }
+        }
+        changed = veh::garage_apply_livery(g_rt.garage, bay, *def, def->liveries[next_idx].id, veh::kLiveryPence);
+        if (changed) {
+            const auto& lv = def->liveries[next_idx];
+            copy_cstr(inst->livery_id, lv.id);
+            std::memcpy(inst->paint, lv.paint, 3);
+            std::memcpy(inst->roof_paint, lv.roof_paint, 3);
+            inst->has_roof_paint = lv.has_roof_paint;
+            inst->show_extra = lv.show_extra;
+            inst->use_paint_tint = true;
+            copy_cstr(g_rt.ui.notice, "Livery applied.");
+        }
+    } else if (item.action_id == 22 && def && bay >= 0) {
+        changed = veh::garage_buy_one_off_cover(g_rt.garage, bay, *def);
+        if (changed) copy_cstr(g_rt.ui.notice, "One-Off Recovery Cover active.");
+    } else if (item.action_id == 23 && bay >= 0) {
+        const auto& sp = veh::kManorBays[bay];
+        changed = g_rt.reg.recover_bay_instance(bay, g_rt.garage, sp.x_blk * 1024.0f, sp.y_u,
+                                                sp.z_blk * 1024.0f, sp.yaw_deg * kPi / 180.0f, sp.room);
+        if (changed) copy_cstr(g_rt.ui.notice, "Wreck rebuilt in bay.");
+    } else if (item.action_id == 24 && inst && def && bay >= 0) {
+        changed = veh::garage_tow_flooded(g_rt.garage, bay, *def, inst->health);
+        if (changed) copy_cstr(g_rt.ui.notice, "Flooded vehicle drained and towed.");
+    } else if (item.action_id >= 30 && item.action_id < 38 && inst && def) {
+        const veh::ActivityDef* acts = nullptr;
+        const int nacts = veh::built_in_activities(&acts);
+        const int idx = item.action_id - 30;
+        if (acts && idx >= 0 && idx < nacts) {
+            const float dmg = veh::overall_damage_ratio(inst->health, *def, inst->upgrades);
+            veh::activity_start_for_vehicle(g_rt.activity, acts[idx], dmg, inst->native_item, *def);
+            g_rt.activity_veh = inst->handle;
+            copy_cstr(g_rt.ui.notice, "Activity started! Follow map checkpoints.");
+            close_garage_ui();
+        }
+    }
+
+    if (changed) {
+        g_rt.ui.notice_ticks = 90;
+        if (!veh::garage_commit_or_rollback(g_cfg.prod_garage, g_rt.garage, prior, cfg_testing(), test_garage_override())) {
+            // Atomically roll back BOTH GarageData and VehicleRegistry so zero desync / duplicate one-off occurs!
+            g_rt.reg.restore_snapshot(reg_prior);
+            copy_cstr(g_rt.ui.notice, "Garage save failed; rolled back.");
+        }
+    }
+}
+
+void render_garage_overlay(const GarageMenuItem* items, int count) {
+    HWND gw = game_window();
+    if (!gw || !IsWindowVisible(gw)) return;
+    RECT rc{};
+    if (!GetClientRect(gw, &rc)) return;
+    POINT pt{0, 0};
+    ClientToScreen(gw, &pt);
+
+    const int pw = 420;
+    const int ph = 110 + count * 28 + 46;
+    const int dx = pt.x + 36, dy = pt.y + 44;
+
+    // Dirty signature check avoids redundant GDI repaints when nothing changed
+    uint64_t sig = 1469598103934665603ull;
+    auto mix = [&](uint64_t v) { sig = (sig ^ v) * 1099511628211ull; };
+    mix(static_cast<uint64_t>(count));
+    mix(static_cast<uint64_t>(g_rt.ui.cursor));
+    mix(static_cast<uint64_t>(g_rt.ui.bay + 2));
+    mix(static_cast<uint64_t>(g_rt.ui.is_coachworks ? 1 : 0));
+    mix(static_cast<uint64_t>(g_rt.garage.pence));
+    mix(static_cast<uint64_t>(g_rt.ui.notice_ticks > 0 ? 1 : 0));
+    for (int i = 0; i < count; ++i) {
+        mix(static_cast<uint64_t>(items[i].action_id));
+        mix(static_cast<uint64_t>(items[i].cost_pence));
+        mix(static_cast<uint64_t>(items[i].enabled ? 1 : 0));
+    }
+    if (g_rt.ui.hwnd && g_rt.ui.dib && g_rt.ui.w == pw && g_rt.ui.h == ph &&
+        sig == g_rt.ui.dirty_sig && dx == g_rt.ui.shown_x && dy == g_rt.ui.shown_y) {
+        return;
+    }
+
+    if (!g_rt.ui.hwnd) {
+        static bool cls_reg = false;
+        if (!cls_reg) {
+            WNDCLASSW wc{};
+            wc.lpfnWndProc = DefWindowProcW;
+            wc.hInstance = GetModuleHandleW(nullptr);
+            wc.lpszClassName = L"TrrGarageOverlay";
+            RegisterClassW(&wc);
+            cls_reg = true;
+        }
+        g_rt.ui.hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+                                       L"TrrGarageOverlay", L"TRR Garage", WS_POPUP,
+                                       dx, dy, pw, ph, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    }
+    if (!g_rt.ui.hwnd) return;
+    if (g_rt.ui.w != pw || g_rt.ui.h != ph || !g_rt.ui.dib) {
+        if (g_rt.ui.dib) { DeleteObject(g_rt.ui.dib); g_rt.ui.dib = nullptr; }
+        if (!g_rt.ui.mem_dc) g_rt.ui.mem_dc = CreateCompatibleDC(nullptr);
+        BITMAPINFO bi{};
+        bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bi.bmiHeader.biWidth = pw;
+        bi.bmiHeader.biHeight = -ph;
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        bi.bmiHeader.biCompression = BI_RGB;
+        g_rt.ui.dib = CreateDIBSection(g_rt.ui.mem_dc, &bi, DIB_RGB_COLORS, reinterpret_cast<void**>(&g_rt.ui.pixels), nullptr, 0);
+        if (g_rt.ui.dib) SelectObject(g_rt.ui.mem_dc, g_rt.ui.dib);
+        g_rt.ui.w = pw;
+        g_rt.ui.h = ph;
+    }
+    if (!g_rt.ui.pixels) return;
+    if (!g_rt.ui.f_hdr) g_rt.ui.f_hdr = CreateFontW(19, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    if (!g_rt.ui.f_row) g_rt.ui.f_row = CreateFontW(15, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+
+    // Dark glass background + gold border (matches quest_ui.cpp aesthetic)
+    for (int y = 0; y < ph; ++y) {
+        for (int x = 0; x < pw; ++x) {
+            const bool border = (x < 2 || y < 2 || x >= pw - 2 || y >= ph - 2);
+            g_rt.ui.pixels[y * pw + x] = border ? 0xE6D4A84Au : 0xDC0E161Eu;
+        }
+    }
+
+    HDC dc = g_rt.ui.mem_dc;
+    SetBkMode(dc, TRANSPARENT);
+    HGDIOBJ old_f = SelectObject(dc, g_rt.ui.f_hdr);
+
+    wchar_t hdr[128];
+    if (g_rt.ui.is_coachworks) {
+        swprintf_s(hdr, L"Westborough Coachworks   \u00a3%d.%02d", g_rt.garage.pence / 100, std::abs(g_rt.garage.pence % 100));
+    } else {
+        swprintf_s(hdr, L"Croft Manor Garage (Bay %d)   \u00a3%d.%02d", g_rt.ui.bay + 1,
+                   g_rt.garage.pence / 100, std::abs(g_rt.garage.pence % 100));
+    }
+    SetTextColor(dc, RGB(245, 208, 108));
+    RECT r_hdr{16, 14, pw - 16, 40};
+    DrawTextW(dc, hdr, -1, &r_hdr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+
+    SelectObject(dc, g_rt.ui.f_row);
+    const VehicleInstance* inst = g_rt.reg.find(g_rt.ui.target);
+    const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id) : nullptr;
+    wchar_t sub[96];
+    swprintf_s(sub, L"%hs", def ? def->name : "Empty bay");
+    SetTextColor(dc, RGB(188, 202, 214));
+    RECT r_sub{16, 42, pw - 16, 62};
+    DrawTextW(dc, sub, -1, &r_sub, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+
+    for (int i = 0; i < count; ++i) {
+        const int ry = 72 + i * 28;
+        if (i == g_rt.ui.cursor) {
+            for (int y = ry; y < ry + 24 && y < ph - 2; ++y)
+                for (int x = 10; x < pw - 10; ++x)
+                    g_rt.ui.pixels[y * pw + x] = 0xE8243646u;
+        }
+        SetTextColor(dc, !items[i].enabled ? RGB(110, 120, 130)
+                         : (i == g_rt.ui.cursor ? RGB(255, 224, 128) : RGB(236, 240, 244)));
+        RECT rl{20, ry, pw - 100, ry + 24};
+        DrawTextW(dc, items[i].label, -1, &rl, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        if (items[i].cost_pence > 0) {
+            wchar_t price[32];
+            swprintf_s(price, L"\u00a3%d", items[i].cost_pence / 100);
+            RECT rp{pw - 100, ry, pw - 18, ry + 24};
+            DrawTextW(dc, price, -1, &rp, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+        }
+    }
+
+    SetTextColor(dc, RGB(150, 170, 185));
+    RECT rf{16, ph - 34, pw - 16, ph - 10};
+    wchar_t foot[128];
+    if (g_rt.ui.notice_ticks > 0 && g_rt.ui.notice[0]) {
+        swprintf_s(foot, L"%hs", g_rt.ui.notice);
+    } else {
+        wcscpy_s(foot, L"Up/Down Select   Enter Confirm   Esc/G Close");
+    }
+    DrawTextW(dc, foot, -1, &rf, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+
+    SelectObject(dc, old_f);
+
+    // Ensure opaque alpha over text pixels
+    for (int i = 0; i < pw * ph; ++i) {
+        if ((g_rt.ui.pixels[i] >> 24) == 0) g_rt.ui.pixels[i] |= 0xFF000000u;
+    }
+
+    POINT dst_pos{dx, dy};
+    POINT src_pos{0, 0};
+    SIZE sz{pw, ph};
+    BLENDFUNCTION bf{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    UpdateLayeredWindow(g_rt.ui.hwnd, nullptr, &dst_pos, &sz, dc, &src_pos, 0, &bf, ULW_ALPHA);
+    ShowWindow(g_rt.ui.hwnd, SW_SHOWNOACTIVATE);
+    g_rt.ui.dirty_sig = sig;
+    g_rt.ui.shown_x = dx;
+    g_rt.ui.shown_y = dy;
+}
+
+void tick_garage_ui() {
+    if (!g_rt.ui.open) return;
+    if (!game_focused()) { close_garage_ui(); return; }
+    if (g_rt.ui.notice_ticks > 0) --g_rt.ui.notice_ticks;
+
+    VehicleInstance* inst = g_rt.reg.find(g_rt.ui.target);
+    const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id) : nullptr;
+    GarageMenuItem items[16]{};
+    const int count = build_garage_menu(inst, def, items, 16);
+    if (g_rt.ui.cursor >= count) g_rt.ui.cursor = (count > 0) ? (count - 1) : 0;
+
+    const bool up    = (GetAsyncKeyState(VK_UP) & 0x8000) != 0;
+    const bool down  = (GetAsyncKeyState(VK_DOWN) & 0x8000) != 0;
+    const bool enter = ((GetAsyncKeyState(VK_RETURN) & 0x8000) != 0) || ((GetAsyncKeyState(VK_SPACE) & 0x8000) != 0);
+    const bool esc   = (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
+    const bool gkey  = (GetAsyncKeyState('G') & 0x8000) != 0;
+
+    if (up && !g_rt.ui.prev_up && count > 0) g_rt.ui.cursor = (g_rt.ui.cursor + count - 1) % count;
+    if (down && !g_rt.ui.prev_down && count > 0) g_rt.ui.cursor = (g_rt.ui.cursor + 1) % count;
+    if (enter && !g_rt.ui.prev_enter && count > 0) execute_garage_action(items[g_rt.ui.cursor]);
+    if ((esc && !g_rt.ui.prev_esc) || (gkey && !g_rt.ui.prev_g)) close_garage_ui();
+
+    g_rt.ui.prev_up = up;
+    g_rt.ui.prev_down = down;
+    g_rt.ui.prev_enter = enter;
+    g_rt.ui.prev_esc = esc;
+    g_rt.ui.prev_g = gkey;
+
+    if (g_rt.ui.open) render_garage_overlay(items, count);
+}
+
+// ---------------------------------------------------------------------------
+// Garage bay reconciliation, rare spawning, LOD selection & snapshot publishing
+// ---------------------------------------------------------------------------
+void reconcile_owned_bays(uint8_t* lara) {
+    const float lx = lara ? static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X)) : 75.0f * 1024.0f;
+    const float lz = lara ? static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z)) : 40.0f * 1024.0f;
+
+    for (int b = 0; b < veh::kGarageBays; ++b) {
+        const auto& slot = g_rt.garage.bays[b];
+        if (!slot.occupied || slot.quarantined || !slot.def_id[0]) continue;
+        if (g_rt.reg.find_by_bay(b) != nullptr) continue;
+
+        const float sx = slot.outside_garage ? slot.parked_x : (veh::kManorBays[b].x_blk * 1024.0f);
+        const float sy = slot.outside_garage ? slot.parked_y : veh::kManorBays[b].y_u;
+        const float sz = slot.outside_garage ? slot.parked_z : (veh::kManorBays[b].z_blk * 1024.0f);
+        const float syaw = slot.outside_garage ? slot.parked_yaw : (veh::kManorBays[b].yaw_deg * kPi / 180.0f);
+        int sroom = slot.outside_garage ? slot.parked_room : veh::kManorBays[b].room;
+        if (!valid_room_index(sroom)) sroom = valid_room_index(veh::kManorBays[b].room) ? veh::kManorBays[b].room : 0;
+
+        VehicleHandle h = g_rt.reg.acquire_carrier(slot.def_id, CarrierRole::OwnedBay, b, "",
+                                                   lx, lz, 0.0f, 1.0f, sx, sy, sz, syaw, sroom,
+                                                   &g_rt.garage, &street_carrier_occupied, nullptr);
+        if (VehicleInstance* inst = g_rt.reg.find(h)) {
+            sync_carrier_to_native(*inst);
+            log("vehicles: restored garage bay %d (%s) onto carrier item %d", b, slot.def_id, inst->native_item);
+        }
+    }
+}
+
+int find_nearest_owner_npc(float sx, float sy, float sz) {
+    if (!street::state().ready) return -1;
+    int best = -1;
+    float best_d = 28.0f * 1024.0f;
+    for (int i = 1; i < street::capacity; ++i) {
+        if (!street::person(i) || street::driver(i)) continue;
+        uint8_t* it = item_at(i);
+        if (!it || at<int16_t>(it, tr1::ITEM_HITPOINTS) <= 0) continue;
+        const float nx = static_cast<float>(at<int32_t>(it, tr1::ITEM_POS_X));
+        const float ny = static_cast<float>(at<int32_t>(it, tr1::ITEM_POS_Y));
+        const float nz = static_cast<float>(at<int32_t>(it, tr1::ITEM_POS_Z));
+        if (std::fabs(ny - sy) > 700.0f) continue;
+        const float d = std::hypot(nx - sx, nz - sz);
+        if (d < best_d) { best_d = d; best = i; }
+    }
+    return best;
+}
+
+void tick_rare_spawns(uint8_t* lara) {
+    if (!lara || --g_rt.rare_spawn_cd > 0) return;
+    g_rt.rare_spawn_cd = 150; // check every 5 seconds
+
+    const float lx = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X));
+    const float lz = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z));
+    const float yaw = ang_rad(at<int16_t>(lara, tr1::ITEM_ROT_Y));
+    const float cfx = std::sin(yaw), cfz = std::cos(yaw);
+
+    // 1. Distance-despawn sweep: reclaim unowned leased carriers > 95 blocks away and behind camera
+    for (int i = 0; i < g_rt.reg.slot_count(); ++i) {
+        VehicleInstance* inst = g_rt.reg.slot(i);
+        if (!inst || !inst->active || inst->suspended) continue;
+        if (!inst->leased_carrier || inst->bay_index >= 0 || inst->occupied_by_player) continue;
+        if (inst->role != CarrierRole::RareSpawn) continue;
+        if (inst->health.fire_stage >= veh::FireStage::EngineFire && inst->health.fire_stage <= veh::FireStage::FullFire)
+            continue;
+        const float dx = inst->sim.x - lx, dz = inst->sim.z - lz;
+        const float d_blk = std::hypot(dx, dz) / 1024.0f;
+        const float dot = dx * cfx + dz * cfz;
+        if (d_blk > 95.0f && dot < 0.0f) {
+            const int native_item = inst->native_item;
+            if (g_rt.reg.release_carrier(inst->handle, &g_rt.garage)) {
+                restore_carrier_native(native_item);
+            }
+        }
+    }
+
+    const int wticks = current_world_ticks();
+    const auto dl = daylight::sample(weather::light_ticks(wticks));
+    const auto wf = weather::effective(wticks);
+    const bool raining = wf.rate > 0.15f;
+    const bool clear_sky = wf.rate <= 0.05f && wf.wet <= 0.15f;
+    const float mins_since = static_cast<float>(static_cast<int>(g_rt.tick) - g_rt.last_spawn_tick) / (30.0f * 60.0f);
+
+    for (const auto& def : g_rt.defs.defs) {
+        if (def.rarity != veh::Rarity::Rare && def.rarity != veh::Rarity::OneOff) continue;
+        if (def.object_id < 0 || def.object_id > veh::kMaxObjectId || !g_rt.slot_valid[def.object_id]) continue;
+        for (int s = 0; s < def.spawn_count; ++s) {
+            const auto& sp = def.spawns[s];
+            if (!valid_room_index(sp.room)) continue;
+            const float sx = sp.x_blk * 1024.0f, sz = sp.z_blk * 1024.0f;
+            const float d_blk = std::hypot(sx - lx, sz - lz) / 1024.0f;
+            if (d_blk > 75.0f || d_blk < 12.0f) continue;
+
+            bool occupied = false;
+            for (int i = 0; i < g_rt.reg.slot_count(); ++i) {
+                const VehicleInstance* inst = g_rt.reg.slot(i);
+                if (!inst || !inst->active || inst->suspended) continue;
+                if (std::hypot(inst->sim.x - sx, inst->sim.z - sz) < 1536.0f) { occupied = true; break; }
+            }
+            if (!veh::spawn_eligible(def, sp, g_rt.garage, dl.hour, raining, clear_sky, mins_since, occupied)) continue;
+
+            VehicleHandle h = g_rt.reg.acquire_carrier(def.id, CarrierRole::RareSpawn, -1, sp.id,
+                                                       lx, lz, cfx, cfz,
+                                                       sx, sp.y_u, sz, sp.yaw_deg * kPi / 180.0f, sp.room,
+                                                       &g_rt.garage, &street_carrier_occupied, nullptr);
+            if (VehicleInstance* inst = g_rt.reg.find(h)) {
+                if (sp.owner_npc) inst->owner_npc = find_nearest_owner_npc(sx, sp.y_u, sz);
+                sync_carrier_to_native(*inst);
+                g_rt.last_spawn_tick = static_cast<int>(g_rt.tick);
+                log("vehicles: spawned %s (%s) at %.1f %.1f on carrier item %d (owner=%d)",
+                    def.id, sp.id, sp.x_blk, sp.z_blk, inst->native_item, inst->owner_npc);
+                return;
+            }
+        }
+    }
+}
+
+void publish_snapshots(uint8_t* lara) {
+    // 1. Frustum-aware Distance LOD selection across all active vehicles
+    const int* eye = camera_render_eye();
+    const float ex = eye ? static_cast<float>(eye[0]) : (lara ? static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X)) : 0.0f);
+    const float ey = eye ? static_cast<float>(eye[1]) : (lara ? static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Y)) : 0.0f);
+    const float ez = eye ? static_cast<float>(eye[2]) : (lara ? static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z)) : 0.0f);
+
+    // Camera forward vector (RVA_CAMERA_POS_X -> RVA_CAMERA_TARGET_X) so cars behind camera never steal HD slots
+    float cfx = 0.0f, cfz = 1.0f;
+    {
+        const float cx = static_cast<float>(global<int32_t>(tr1::RVA_CAMERA_POS_X));
+        const float cz = static_cast<float>(global<int32_t>(tr1::RVA_CAMERA_POS_X + 8));
+        const float tx = static_cast<float>(global<int32_t>(tr1::RVA_CAMERA_TARGET_X));
+        const float tz = static_cast<float>(global<int32_t>(tr1::RVA_CAMERA_TARGET_X + 8));
+        const float dl = std::hypot(tx - cx, tz - cz);
+        if (dl > 1.0f) {
+            cfx = (tx - cx) / dl;
+            cfz = (tz - cz) / dl;
+        } else if (lara) {
+            const float lyaw = ang_rad(at<int16_t>(lara, tr1::ITEM_ROT_Y));
+            cfx = std::sin(lyaw);
+            cfz = std::cos(lyaw);
+        }
+    }
+
+    for (int i = 0; i < kItemBudgetLimit; ++i) g_item_lod[i] = VehicleLod::Classic;
+
+    const bool hd_mode = is_hd_graphics();
+    LodCandidate cands[kRenderMaxCars]{};
+    VehicleInstance* cand_inst[kRenderMaxCars]{};
+    int ncands = 0;
+
+    for (int i = 0; i < g_rt.reg.slot_count() && ncands < kRenderMaxCars; ++i) {
+        VehicleInstance* inst = g_rt.reg.slot(i);
+        if (!inst || !inst->active || inst->suspended) continue;
+        if (inst->native_item < 0 || inst->native_item >= kItemBudgetLimit) continue;
+
+        const float dx = inst->sim.x - ex;
+        const float dy = inst->sim.y - ey;
+        const float dz = inst->sim.z - ez;
+        const float d_horiz = std::hypot(dx, dz);
+
+        LodCandidate& c = cands[ncands];
+        c.index = ncands;
+        c.dist_blk = std::sqrt(dx * dx + dy * dy + dz * dz) / 1024.0f;
+        c.is_player = (g_rt.player_veh.valid() && inst->handle == g_rt.player_veh);
+        c.in_view = c.is_player || (c.dist_blk <= kDefaultCullDistBlocks);
+        // Forward view cone (~75 deg half-angle => cos > 0.25) or within 4.5 blocks of camera eye
+        c.in_frustum = c.is_player || (c.dist_blk <= 4.5f) || (d_horiz > 1.0f && ((dx * cfx + dz * cfz) / d_horiz) > 0.25f);
+        c.is_wreck = inst->wrecked_shell;
+        c.burning = (inst->health.fire_stage >= veh::FireStage::EngineFire && inst->health.fire_stage <= veh::FireStage::FullFire);
+        bool slot_has_trm = false;
+        if (hd_mode && inst->object_id >= 0 && inst->object_id <= veh::kMaxObjectId) {
+            slot_has_trm = (at<void*>(object_at(inst->object_id), OBJECT_HD_MESH) != nullptr);
+        }
+        c.has_hd = hd_mode && slot_has_trm;
+        cand_inst[ncands] = inst;
+        ++ncands;
+    }
+
+    // Precompute unique_anchor once per tick so GL draw_qualified_vehicle never locks render_mu
+    for (int i = 0; i < ncands; ++i) {
+        VehicleInstance* a = cand_inst[i];
+        bool uniq = true;
+        for (int j = 0; j < ncands; ++j) {
+            if (i == j) continue;
+            const VehicleInstance* b = cand_inst[j];
+            if (b->object_id != a->object_id) continue;
+            const float dx = b->sim.x - a->sim.x;
+            const float dz = b->sim.z - a->sim.z;
+            if (dx * dx + dz * dz < 160.0f * 160.0f) { uniq = false; break; }
+        }
+        a->unique_anchor = uniq;
+    }
+
+    LodConfig lcfg{};
+    lcfg.max_hd_cars = g_cfg.max_hd_cars;
+    select_vehicle_lods(cands, ncands, lcfg);
+
+    VehicleRenderFrame rf{};
+    rf.seq = ++g_rt.render_seq;
+    for (int i = 0; i < ncands; ++i) {
+        VehicleInstance* inst = cand_inst[i];
+        g_item_lod[inst->native_item] = cands[i].chosen;
+        if (cands[i].chosen == VehicleLod::Culled) continue;
+        const veh::VehicleDef* def = g_rt.defs.find(inst->def_id);
+        if (!def) continue;
+        if (rf.count < kRenderMaxCars) {
+            build_render_item(*inst, *def, cands[i].chosen, rf.items[rf.count++]);
+        }
+    }
+    publish_render_frame(rf);
+
+    // 2. Batched Pre-Bloom FX packet (particles, skids, petrol trail nodes)
+    VehicleFxPacket fx{};
+    fx.seq = rf.seq;
+    fx.billboard_count = (g_rt.particle_count > kMaxFxBillboards) ? kMaxFxBillboards : g_rt.particle_count;
+    for (int i = 0; i < fx.billboard_count; ++i) {
+        const auto& p = g_rt.particles[i];
+        const float fade = 1.0f - static_cast<float>(p.life) / static_cast<float>(p.max_life);
+        fx.billboards[i] = {p.x, p.y, p.z, p.size, p.r, p.g, p.b, p.a * fade, p.rot, p.kind};
+    }
+    fx.skid_count = (g_rt.skid_count > kMaxFxSkids) ? kMaxFxSkids : g_rt.skid_count;
+    for (int i = 0; i < fx.skid_count; ++i) {
+        fx.skids[i] = g_rt.skids[i];
+    }
+    for (int i = 0; i < g_rt.reg.slot_count() && fx.petrol_count < kMaxFxPetrol; ++i) {
+        const VehicleInstance* inst = g_rt.reg.slot(i);
+        if (!inst || !inst->active || inst->suspended) continue;
+        for (int n = 0; n < inst->health.fuel_trail_count && fx.petrol_count < kMaxFxPetrol; ++n) {
+            const auto& tn = inst->health.fuel_trail[n];
+            if (tn.life <= 0.0f) continue;
+            fx.petrol[fx.petrol_count++] = {tn.x, tn.y - 3.0f, tn.z, 130.0f, clampf(tn.life / 10.0f, 0.1f, 0.85f), tn.burning};
+        }
+    }
+    publish_fx_packet(fx);
+
+    // 3. Map & Minimap pins (Manor Garage, Coachworks, up to 4 owned cars, active Time Trial checkpoint)
+    VehicleMapPins pins{};
+    if (g_rt.level == 0) {
+        auto add_pin = [&](MapPinKind k, float xb, float zb, int rm, int bay, bool wrk, const uint8_t rgb[3], const char* lbl) {
+            if (pins.count >= kMaxMapPins) return;
+            VehicleMapPin& mp = pins.pins[pins.count++];
+            mp.kind = k; mp.x_blk = xb; mp.z_blk = zb; mp.room = rm; mp.bay = bay; mp.wrecked = wrk;
+            std::memcpy(mp.paint, rgb, 3);
+            copy_cstr(mp.label, lbl);
+        };
+        const uint8_t gold[3] = {245, 198, 78};
+        const uint8_t cyan[3] = {96, 218, 224};
+        add_pin(MapPinKind::ManorGarage, 74.5f, 46.8f, 77, -1, false, gold, "Croft Manor Garage");
+        add_pin(MapPinKind::Coachworks, veh::kCoachworksBay.x_blk, veh::kCoachworksBay.z_blk,
+                veh::kCoachworksBay.room, -1, false, cyan, "Westborough Coachworks");
+
+        for (int b = 0; b < veh::kGarageBays; ++b) {
+            const auto& slot = g_rt.garage.bays[b];
+            if (!slot.occupied) continue;
+            const VehicleInstance* inst = g_rt.reg.find_by_bay(b);
+            const float xb = inst ? (inst->sim.x / 1024.0f) : (slot.outside_garage ? slot.parked_x / 1024.0f : veh::kManorBays[b].x_blk);
+            const float zb = inst ? (inst->sim.z / 1024.0f) : (slot.outside_garage ? slot.parked_z / 1024.0f : veh::kManorBays[b].z_blk);
+            const int rm = inst ? inst->room : slot.parked_room;
+            add_pin(MapPinKind::OwnedCar, xb, zb, rm, b, slot.wrecked, slot.paint, slot.def_id);
+        }
+
+        if (g_rt.activity.active && g_rt.activity.next_cp < g_rt.activity.bound_def.checkpoint_count) {
+            const auto& cp = g_rt.activity.bound_def.points[g_rt.activity.next_cp];
+            const uint8_t red[3] = {255, 86, 68};
+            add_pin(MapPinKind::TrialCheckpoint, cp.x_blk, cp.z_blk, -1, -1, false, red, "Checkpoint");
+        }
+    }
+    publish_map_pins(pins);
+
+    // 4. Camera FX (FOV widening + surface/flat-tyre/fire shudder)
+    VehicleCameraFx cam{};
+    cam.hd_fov_enabled = g_cfg.camera_fov && is_hd_graphics();
+    cam.shake_enabled = g_cfg.camera_shake;
+    if (const VehicleInstance* pv = g_rt.reg.find(g_rt.player_veh)) {
+        if (const veh::VehicleDef* def = g_rt.defs.find(pv->def_id)) {
+            cam.active = (g_rt.phase == RidePhase::Driving);
+            const float vnorm = clampf(std::fabs(pv->sim.speed) / (std::max)(40.0f, def->handling.top_speed), 0.0f, 1.25f);
+            cam.speed_norm = vnorm;
+            cam.fov_delta_deg = cam.hd_fov_enabled ? clampf(vnorm * 8.5f + (pv->sim.nitrous_on ? 2.0f : 0.0f), 0.0f, 10.0f) : 0.0f;
+            float flat_shake = 0.0f;
+            for (int w = 0; w < 4; ++w) if (pv->fx.tyre_flat[w]) flat_shake += 0.28f;
+            cam.shake_amp = cam.shake_enabled ? clampf((flat_shake + pv->fx.wobble_amp * 0.4f) * vnorm, 0.0f, 1.0f) : 0.0f;
+            cam.shudder_amp = cam.shake_enabled ? clampf(pv->fx.shudder, 0.0f, 1.0f) : 0.0f;
+        }
+    }
+    publish_camera_fx(cam);
+}
+
+// Inject harmless dynamic light on Classic mode / rock=0 for burning cars (matching flare.cpp DYN_* layout)
+void inject_classic_fire_lights() {
+    if (is_hd_graphics() && rock_mod.on) return;
+    int32_t& dyn_count = global<int32_t>(tr1::RVA_DYN_COUNT);
+    if (dyn_count < 0 || dyn_count >= tr1::DYN_MAX) return;
+    uint8_t* dyn_base = g_base + tr1::RVA_DYN_LIGHTS;
+    const uint8_t dyn_type = g_base[tr1::RVA_DYN_TYPE];
+    for (int i = 0; i < g_rt.reg.slot_count(); ++i) {
+        if (dyn_count >= tr1::DYN_MAX) break;
+        const VehicleInstance* inst = g_rt.reg.slot(i);
+        if (!inst || !inst->active || inst->suspended) continue;
+        if (inst->health.fire_stage != veh::FireStage::EngineFire &&
+            inst->health.fire_stage != veh::FireStage::FullFire) continue;
+        const bool full = (inst->health.fire_stage == veh::FireStage::FullFire);
+        const int jitter = static_cast<int>(std::sin(static_cast<float>(g_rt.tick) * 0.7f + static_cast<float>(i)) * 22.0f);
+        uint8_t* d = dyn_base + static_cast<size_t>(dyn_count++) * tr1::DYN_STRIDE;
+        at<int32_t>(d, tr1::DYN_X) = whole(inst->sim.x);
+        at<int32_t>(d, tr1::DYN_Y) = whole(inst->sim.y) - 240;
+        at<int32_t>(d, tr1::DYN_Z) = whole(inst->sim.z);
+        at<uint16_t>(d, tr1::DYN_FALLOFF) = static_cast<uint16_t>((full ? 18u : 13u) << 8);
+        d[tr1::DYN_TYPE] = dyn_type;
+        d[tr1::DYN_ON]   = 1;
+        d[tr1::DYN_R]    = 255;
+        d[tr1::DYN_G]    = static_cast<uint8_t>(clampf(static_cast<float>((full ? 148 : 124) + jitter), 60.0f, 220.0f));
+        d[tr1::DYN_B]    = 44;
+    }
+}
+
+void emit_fire_and_surface_fx(VehicleInstance& inst, const veh::VehicleDef& def) {
+    const float cs = std::cos(inst.sim.yaw), sn = std::sin(inst.sim.yaw);
+    auto world_pt = [&](const veh::Vec3& lp, float& wx, float& wy, float& wz) {
+        wx = inst.sim.x + lp.x * cs + lp.z * sn;
+        wy = inst.sim.y + lp.y;
+        wz = inst.sim.z - lp.x * sn + lp.z * cs;
+    };
+
+    float ex = 0, ey = 0, ez = 0;
+    world_pt(def.damage.engine_pos, ex, ey, ez);
+
+    switch (inst.health.fire_stage) {
+    case veh::FireStage::SteamWhite:
+        if ((g_rt.tick % 4u) == 0u)
+            emit_particle(FxSpriteKind::Steam, ex, ey, ez, (frand01() - 0.5f) * 6.0f, -12.0f, (frand01() - 0.5f) * 6.0f,
+                          72.0f, 3.0f, 0.92f, 0.94f, 0.96f, 0.42f, 26);
+        break;
+    case veh::FireStage::SmokeGrey:
+        if ((g_rt.tick % 3u) == 0u)
+            emit_particle(FxSpriteKind::Smoke, ex, ey, ez, (frand01() - 0.5f) * 8.0f, -15.0f, (frand01() - 0.5f) * 8.0f,
+                          92.0f, 4.0f, 0.56f, 0.56f, 0.58f, 0.58f, 34);
+        break;
+    case veh::FireStage::SmokeBlack:
+        if ((g_rt.tick % 2u) == 0u)
+            emit_particle(FxSpriteKind::Smoke, ex, ey, ez, (frand01() - 0.5f) * 10.0f, -18.0f, (frand01() - 0.5f) * 10.0f,
+                          112.0f, 5.0f, 0.14f, 0.14f, 0.15f, 0.78f, 40);
+        break;
+    case veh::FireStage::EngineFire:
+        emit_particle(FxSpriteKind::Flame, ex + (frand01() - 0.5f) * 140.0f, ey, ez + (frand01() - 0.5f) * 140.0f,
+                      (frand01() - 0.5f) * 8.0f, -20.0f, (frand01() - 0.5f) * 8.0f,
+                      115.0f, 3.5f, 1.0f, 0.56f, 0.14f, 0.90f, 16);
+        if ((g_rt.tick % 2u) == 0u)
+            emit_particle(FxSpriteKind::Smoke, ex, ey - 80.0f, ez, 0.0f, -22.0f, 0.0f,
+                          130.0f, 5.5f, 0.10f, 0.10f, 0.10f, 0.85f, 42);
+        break;
+    case veh::FireStage::FullFire:
+        for (int k = 0; k < 2; ++k) {
+            emit_particle(FxSpriteKind::Flame,
+                          inst.sim.x + (frand01() - 0.5f) * def.body.half_width * 1.4f,
+                          inst.sim.y - 180.0f - frand01() * 200.0f,
+                          inst.sim.z + (frand01() - 0.5f) * (def.body.front + def.body.rear) * 0.7f,
+                          (frand01() - 0.5f) * 12.0f, -26.0f, (frand01() - 0.5f) * 12.0f,
+                          175.0f, 5.0f, 1.0f, 0.44f, 0.08f, 0.96f, 18);
+        }
+        emit_particle(FxSpriteKind::Smoke, inst.sim.x, inst.sim.y - 380.0f, inst.sim.z,
+                      0.0f, -26.0f, 0.0f, 180.0f, 7.0f, 0.08f, 0.08f, 0.08f, 0.90f, 48);
+        break;
+    case veh::FireStage::Wrecked:
+        if (inst.health.smoulder_timer > 0.0f && (g_rt.tick % 6u) == 0u) {
+            emit_particle(FxSpriteKind::Smoke, ex, ey, ez, 0.0f, -10.0f, 0.0f,
+                          96.0f, 3.0f, 0.34f, 0.34f, 0.36f, 0.40f, 44);
+        }
+        break;
+    default:
+        break;
+    }
+
+    // Wheel slip skid marks, bare-rim sparks, and wet spray
+    const float spd = std::fabs(inst.sim.speed);
+    if (spd > 16.0f) {
+        for (int w = 0; w < def.wheel_count; ++w) {
+            if (!inst.sim.wheel_ground[w]) continue;
+            float wx = 0, wy = 0, wz = 0;
+            world_pt(def.wheels[w].pos, wx, wy, wz);
+            if (inst.fx.tyre_shredded[w]) {
+                emit_particle(FxSpriteKind::Spark, wx, inst.sim.y - 16.0f, wz,
+                              -inst.sim.vx * 0.4f + (frand01() - 0.5f) * 20.0f, -16.0f,
+                              -inst.sim.vz * 0.4f + (frand01() - 0.5f) * 20.0f,
+                              20.0f, -0.5f, 1.0f, 0.72f, 0.22f, 1.0f, 10);
+            }
+            if (inst.sim.wheel_slip[w] > 0.32f || inst.sim.locked_brakes) {
+                const float pwx = inst.prev_x + def.wheels[w].pos.x * std::cos(inst.prev_yaw) + def.wheels[w].pos.z * std::sin(inst.prev_yaw);
+                const float pwz = inst.prev_z - def.wheels[w].pos.x * std::sin(inst.prev_yaw) + def.wheels[w].pos.z * std::cos(inst.prev_yaw);
+                emit_skid(pwx, inst.prev_y, pwz, wx, inst.sim.y, wz, 34.0f, clampf(inst.sim.wheel_slip[w], 0.25f, 0.75f), 0);
+                if ((g_rt.tick % 2u) == 0u) {
+                    emit_particle(FxSpriteKind::Smoke, wx, inst.sim.y - 24.0f, wz,
+                                  (frand01() - 0.5f) * 8.0f, -8.0f, (frand01() - 0.5f) * 8.0f,
+                                  66.0f, 4.0f, 0.80f, 0.80f, 0.82f, 0.42f, 20);
+                }
+            }
+        }
+    }
+}
+
+void publish_vehicle_audio(const VehicleInstance* pv, const veh::VehicleDef* def, const veh::Input& in) {
+    if (!pv || !def) {
+        veh::AudioParams off{};
+        off.on = false;
+        // Pick the NEAREST active alarming or burning vehicle to camera_render_eye()
+        const int* eye = camera_render_eye();
+        const float ex = eye ? static_cast<float>(eye[0]) : 0.0f;
+        const float ey = eye ? static_cast<float>(eye[1]) : 0.0f;
+        const float ez = eye ? static_cast<float>(eye[2]) : 0.0f;
+        const VehicleInstance* best = nullptr;
+        float best_d2 = 1e30f;
+        for (int i = 0; i < g_rt.reg.slot_count(); ++i) {
+            const VehicleInstance* o = g_rt.reg.slot(i);
+            if (!o || !o->active || o->suspended) continue;
+            if (!o->alarm_active && o->fx.fire_intensity <= 0.05f) continue;
+            const float dx = o->sim.x - ex, dy = o->sim.y - ey, dz = o->sim.z - ez;
+            const float d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 < best_d2) { best_d2 = d2; best = o; }
+        }
+        if (best) {
+            off.alarm_on = best->alarm_active;
+            off.fire_intensity = best->fx.fire_intensity;
+            off.gain = g_cfg.engine_volume;
+            veh_audio::publish(off, best->sim.x / 1024.0f, best->sim.y / 1024.0f, best->sim.z / 1024.0f, g_cfg.engine_volume);
+            return;
+        }
+        veh_audio::publish(off, 0.0f, 0.0f, 0.0f, g_cfg.engine_volume);
+        return;
+    }
+
+    veh::AudioParams ap{};
+    ap.on = (g_rt.phase == RidePhase::Driving) && !pv->fx.stalled && !pv->wrecked_shell;
+    ap.timbre = def->engine.timbre;
+    ap.horn = def->engine.horn;
+    ap.rpm = pv->sim.rpm;
+    ap.redline = def->engine.redline_rpm;
+    ap.load = clampf(in.gas, 0.0f, 1.0f);
+    ap.speed = std::fabs(pv->sim.speed);
+    ap.top_speed = def->handling.top_speed;
+    ap.turbo = pv->sim.turbo_boost * def->engine.turbo;
+    float max_slip = 0.0f;
+    bool rim_spark = false;
+    for (int w = 0; w < def->wheel_count; ++w) {
+        if (pv->sim.wheel_slip[w] > max_slip) max_slip = pv->sim.wheel_slip[w];
+        if (pv->fx.tyre_shredded[w] && ap.speed > 12.0f) rim_spark = true;
+    }
+    ap.skid_slip = max_slip;
+    ap.rim_spark = rim_spark ? clampf(ap.speed / 120.0f, 0.2f, 1.0f) : 0.0f;
+    ap.fire_intensity = pv->fx.fire_intensity;
+    ap.gain = def->engine.volume * g_cfg.engine_volume;
+    ap.surface = g_rt.srf.sample(pv->room, pv->sim.x, pv->sim.z, veh::Surface::Asphalt);
+    ap.wet = weather::effective(current_world_ticks()).wet;
+    ap.shift_dip = (pv->sim.shift_ticks > 0);
+    ap.backfire = pv->sim.backfire_pop;
+    ap.misfire = pv->fx.misfire_cut;
+    ap.rev_cut = pv->sim.rev_cut;
+    ap.horn_on = in.horn;
+    ap.alarm_on = pv->alarm_active;
+    ap.nitrous = pv->sim.nitrous_on;
+    ap.open_air = (def->archetype == veh::Archetype::TwoWheel || def->archetype == veh::Archetype::Pedal);
+    veh_audio::publish(ap, pv->sim.x / 1024.0f, pv->sim.y / 1024.0f, pv->sim.z / 1024.0f, g_cfg.engine_volume);
+}
+
+// ---------------------------------------------------------------------------
+// Level lifecycle callback (post-exit: NEVER write into items_base())
+// ---------------------------------------------------------------------------
+void on_level_lifecycle_cb(int /*demo*/, bool exiting) {
+    if (exiting) on_level_exit(false);
+}
+
+} // namespace
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+bool init() {
+    if (g_rt.initialized) return g_cfg.enabled;
+    g_rt.initialized = true;
+
+    g_cfg.enabled       = cfg_int(L"vehicles", L"enabled", 1) != 0;
+    g_cfg.camera_fov    = cfg_int(L"vehicles", L"camera_fov", 1) != 0;
+    g_cfg.camera_shake  = cfg_int(L"vehicles", L"camera_shake", 1) != 0;
+    g_cfg.skid_marks    = cfg_int(L"vehicles", L"skid_marks", 1) != 0;
+    g_cfg.engine_volume = clampf(static_cast<float>(cfg_int(L"vehicles", L"engine_volume", 85)) / 100.0f, 0.0f, 1.5f);
+    g_cfg.max_hd_cars   = cfg_int(L"vehicles", L"max_hd_cars", kDefaultMaxHdCars);
+    if (g_cfg.max_hd_cars < 0) g_cfg.max_hd_cars = 0;
+    if (g_cfg.max_hd_cars > kRenderMaxCars) g_cfg.max_hd_cars = kRenderMaxCars;
+
+    set_vehicles_enabled(g_cfg.enabled);
+    set_active_in_level(false);
+
+    if (!g_cfg.enabled) {
+        log("vehicles: disabled by [vehicles] enabled=0");
+        return false;
+    }
+
+    // Only create/resolve %LOCALAPPDATA%\TRR and install hooks when [vehicles] enabled=1
+    resolve_garage_paths();
+    level_lifecycle_install();
+    level_lifecycle_register(&on_level_lifecycle_cb);
+    skin_bones_register(&on_vehicle_skin_bones);
+    body_part_register(&on_vehicle_body_part);
+    shot_hooks_install();
+    hitfx_vehicle_interceptor() = &on_vehicle_shot;
+    testctl_veh_handler() = &testctl_command;
+
+    wchar_t dir[MAX_PATH];
+    swprintf_s(dir, L"%ls\\trr_vehicles", module_dir());
+    g_rt.def_dir_stamp = scan_vehicle_dir_stamp(dir);
+    load_def_bank_from_dir(dir, g_rt.defs);
+    g_rt.reg.set_def_bank(&g_rt.defs);
+
+    log("vehicles: runtime ready (%zu defs, max_hd_cars=%d, fov=%d, shake=%d, skids=%d, vol=%d%%)",
+        g_rt.defs.defs.size(), g_cfg.max_hd_cars, g_cfg.camera_fov ? 1 : 0,
+        g_cfg.camera_shake ? 1 : 0, g_cfg.skid_marks ? 1 : 0, static_cast<int>(g_cfg.engine_volume * 100.0f));
+    return true;
+}
+
+void on_level_exit(bool touch_native_items) {
+    destroy_garage_overlay();
+    if (touch_native_items) {
+        // Restore leased traffic carriers only during an in-level reset while items_base() is live!
+        for (int i = kFirstTrafficItem; i <= kLastTrafficItem; ++i) {
+            if (g_rt.reg.is_leased_carrier(i)) {
+                __try { restore_carrier_native(i); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+            }
+        }
+    }
+    uninstall_draw_wrappers();
+    set_active_in_level(false);
+    g_rt.ready = false;
+    g_rt.level = -1;
+    g_rt.phase = RidePhase::Idle;
+    g_rt.player_veh = VehicleHandle{};
+    g_rt.activity_veh = VehicleHandle{};
+    g_rt.has_pending_lara_frame = false;
+    g_rt.bail = BailState{};
+    g_rt.theft = veh::TheftState{};
+    g_rt.activity = veh::ActivityState{};
+    g_rt.events.clear();
+    g_rt.particle_count = 0;
+    g_rt.skid_count = 0;
+    g_rt.skid_head = 0;
+    for (auto& d : g_rt.debris) d = DebrisItem{};
+    g_rt.reg.reset();
+    g_rt.reload_det.reset();
+    clear_all_channels();
+    veh_audio::reset();
+}
+
+bool owns_object_slot(int object_id) {
+    if (!g_rt.ready || object_id < 0 || object_id > veh::kMaxObjectId) return false;
+    return g_rt.slot_has_veh2[object_id] || object_id == 140;
+}
+
+bool probe_veh2_slot_seh(const Veh2Entry& e, LiveSlotView& sv) {
+    __try {
+        uint8_t* o = object_at(e.object_id);
+        sv.loaded = (at<uint16_t>(o, tr1::OBJECT_FLAGS) & 1) != 0;
+        sv.nmeshes = at<int16_t>(o, tr1::OBJECT_NMESHES);
+        sv.anim_index = at<int16_t>(o, tr1::OBJECT_ANIM_INDEX);
+        if (!e.is_wreck() && e.scratch_anim != 0xFFFFu) {
+            uint8_t* arec = anim_at(e.scratch_anim);
+            uint8_t* nrec = anim_at(e.scratch_anim + 1);
+            sv.frame_ptr = at<uint8_t*>(arec, 0);
+            sv.next_anim_frame_ptr = at<uint8_t*>(nrec, 0);
+            if (sv.frame_ptr) {
+                sv.frame0_nmeshes = at<int16_t>(const_cast<uint8_t*>(sv.frame_ptr), 18);
+                sv.frame1_nmeshes = at<int16_t>(const_cast<uint8_t*>(sv.frame_ptr) + e.frame_bytes, 18);
+            }
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        sv.loaded = false;
+        return false;
+    }
+}
+
+void register_one_level_item(int item, bool is_traffic) {
+    uint8_t* it = item_at(item);
+    const int oid = at<int16_t>(it, tr1::ITEM_OBJECT);
+    if (oid < 0 || oid > veh::kMaxObjectId || !g_rt.slot_valid[oid]) return;
+    const veh::VehicleDef* def = g_rt.defs.by_object(oid, 0);
+    if (!def) return;
+    const float x = static_cast<float>(at<int32_t>(it, tr1::ITEM_POS_X));
+    const float y = static_cast<float>(at<int32_t>(it, tr1::ITEM_POS_Y));
+    const float z = static_cast<float>(at<int32_t>(it, tr1::ITEM_POS_Z));
+    const float yaw = ang_rad(at<int16_t>(it, tr1::ITEM_ROT_Y));
+    const int room = at<int16_t>(it, tr1::ITEM_ROOM);
+    if (is_traffic) g_rt.reg.register_traffic(item, def->id, oid, item, x, y, z, yaw, room);
+    else g_rt.reg.register_fixed(item, def->id, oid, x, y, z, yaw, room);
+}
+
+void register_level_items_seh() {
+    __try {
+        register_one_level_item(kResidentBikeItem, false);
+        register_one_level_item(kResidentCarItem, false);
+        register_one_level_item(kResidentCycleItem, false);
+        for (int i = kFirstTrafficItem; i <= kLastTrafficItem; ++i) register_one_level_item(i, true);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        log("vehicles: exception registering level items");
+    }
+}
+
+void on_level_load(int level, const uint8_t* drv_bytes, size_t drv_len, int bike_anim_base) {
+    on_level_exit();
+    if (!g_cfg.enabled || level != 0 || !is_active_tr1_gameplay()) return;
+
+    g_rt.level = level;
+    g_rt.bike_anim_base = bike_anim_base;
+    g_rt.reg.set_def_bank(&g_rt.defs);
+
+    // 1. Load CPU surface map DATA\GYM.SRF
+    wchar_t srf_path[MAX_PATH];
+    swprintf_s(srf_path, L"%ls\\DATA\\GYM.SRF", module_dir());
+    if (g_rt.srf.load_file(srf_path)) {
+        log("vehicles: loaded GYM.SRF (%zu rooms)", g_rt.srf.room_count());
+    }
+
+    // 2. Dual-profile CAB2 / VEH2 validation
+    std::memset(g_rt.slot_valid, 0, sizeof(g_rt.slot_valid));
+    std::memset(g_rt.slot_has_veh2, 0, sizeof(g_rt.slot_has_veh2));
+    g_rt.veh2 = Veh2Trailer{};
+
+    // Measure actual PHD / PDP file sizes for VEH2 validation
+    auto file_size32 = [](const wchar_t* rel) -> uint32_t {
+        wchar_t p[MAX_PATH];
+        swprintf_s(p, L"%ls\\%ls", module_dir(), rel);
+        WIN32_FILE_ATTRIBUTE_DATA fi{};
+        if (GetFileAttributesExW(p, GetFileExInfoStandard, &fi) && !fi.nFileSizeHigh) return fi.nFileSizeLow;
+        return 0u;
+    };
+    const uint32_t actual_phd = file_size32(L"DATA\\GYM.PHD");
+    const uint32_t actual_pdp = file_size32(L"DATA\\GYM.PDP");
+
+    if (drv_bytes && drv_len > 0 && parse_veh2_trailer(drv_bytes, drv_len, g_rt.veh2)) {
+        for (const auto& e : g_rt.veh2.entries) {
+            LiveSlotView sv{};
+            probe_veh2_slot_seh(e, sv);
+            if (validate_veh2_entry(e, sv, actual_phd, actual_pdp)) {
+                g_rt.slot_valid[e.object_id] = true;
+                g_rt.slot_veh2[e.object_id] = e;
+                g_rt.slot_has_veh2[e.object_id] = true;
+                if (!e.is_wreck()) install_draw_wrapper(e.object_id);
+            } else {
+                log("vehicles: VEH2 slot %u failed validation; slot disabled", e.object_id);
+            }
+        }
+        log("vehicles: VEH2 validated (%zu trailer entries)", g_rt.veh2.entries.size());
+    }
+
+    // Legacy CAB2 / resident slot validation for any non-VEH2 slots (118, 137..140, 182, plus data-only defs)
+    for (const auto& def : g_rt.defs.defs) {
+        if (def.object_id < 0 || def.object_id > veh::kMaxObjectId) continue;
+        if (g_rt.slot_valid[def.object_id]) continue;
+        if (probe_basic_slot_seh(def.object_id)) {
+            g_rt.slot_valid[def.object_id] = true;
+            install_draw_wrapper(def.object_id);
+        }
+    }
+
+    // 3. Register fixed residents (83 bike, 239 moorland90, 240 bicycle) and traffic pool (84..129)
+    register_level_items_seh();
+
+    // Ensure shared bone & body-part hooks are active even when [headshot] enabled=0.
+    if (!g_rt.anim_hooks_installed) {
+        shared_anim_hooks_install();
+        g_rt.anim_hooks_installed = true;
+    }
+
+    // 4. Load & reconcile Garage.bin (never touches user's real file when cfg_testing())
+    veh::garage_load_file(g_cfg.prod_garage, g_rt.garage, cfg_testing(), test_garage_override());
+    const int room_count = global<int16_t>(tr1::RVA_ROOM_COUNT);
+    veh::garage_reconcile(g_rt.garage, g_rt.defs, room_count > 0 ? room_count : 200);
+    reconcile_owned_bays(tr1::lara_item());
+
+    // on_level_exit() cleared the reload detector; prime it with the state just loaded, or the next tick reads as another
+    // reload and the runtime resets itself every tick.
+    g_rt.reload_det.check(level_lifecycle_gen(), level, reinterpret_cast<uintptr_t>(tr1::rooms()),
+                          reinterpret_cast<uintptr_t>(tr1::lara_item()), global<int32_t>(tr1::RVA_LEVEL_TIMER), true);
+    g_rt.ready = true;
+    set_active_in_level(g_rt.reg.active_count() > 0);
+    log("vehicles: level 0 active (%d instances, %d leased bays)", g_rt.reg.active_count(), g_rt.reg.leased_count());
+}
+
+void pre_tick(uint8_t* lara) {
+    if (!g_cfg.enabled || !is_active_tr1_gameplay() || !lara) return;
+
+    const int level = global<int32_t>(tr1::RVA_LEVEL_NUMBER);
+    const int32_t timer = global<int32_t>(tr1::RVA_LEVEL_TIMER);
+    const uintptr_t rooms_p = reinterpret_cast<uintptr_t>(tr1::rooms());
+    const uintptr_t lara_p  = reinterpret_cast<uintptr_t>(lara);
+    const bool paused_hold = menu_holds_game() || map_holds_game() || wheel_is_open() || g_rt.ui.open;
+
+    // 1. Safe reload & level-transition detection (works even if [sound] enabled=0 or after post-exit reset)
+    const bool reloaded = g_rt.reload_det.check(level_lifecycle_gen(), level, rooms_p, lara_p, timer, paused_hold);
+    if (level != 0) {
+        if (g_rt.ready) on_level_exit(false);
+    } else if (reloaded || !g_rt.ready) {
+        log("vehicles: %s (lvl=%d timer=%d gen=%u); loading Home runtime",
+            g_rt.ready ? "reload detected" : "re-activating after exit/reload",
+            level, timer, level_lifecycle_gen());
+        wchar_t drv_path[MAX_PATH];
+        swprintf_s(drv_path, L"%ls\\DATA\\GYM.DRV", module_dir());
+        std::string drv_data;
+        read_whole_file(drv_path, drv_data);
+        on_level_load(level,
+                      drv_data.empty() ? nullptr : reinterpret_cast<const uint8_t*>(drv_data.data()),
+                      drv_data.size(), g_rt.bike_anim_base);
+    }
+
+    // 2. Narrow dismount guard (state 71..94 AND known rider anim family; preserves death/swimming/TR2/TR3)
+    const int16_t st    = at<int16_t>(lara, tr1::ITEM_STATE);
+    const int16_t an    = at<int16_t>(lara, tr1::ITEM_ANIM);
+    const int16_t hp    = at<int16_t>(lara, tr1::ITEM_HITPOINTS);
+    const int16_t water = at<int16_t>(tr1::lara_info(), tr1::INFO_WATER_STATUS);
+    const bool any_session = is_riding() || g_rt.legacy.bike_riding || g_rt.legacy.cycle_riding;
+    if (should_recover_dismount(0, demo_running(), level, any_session, st, an, hp, water, g_rt.bike_anim_base)) {
+        recover_mounted_save(lara);
+    }
+
+    if (!g_rt.ready || level != 0) return;
+    ++g_rt.tick;
+    maybe_hot_reload_defs();
+    tick_garage_ui();
+
+    // Toggle Garage / Coachworks menu with G or Walk+E when stationary inside a bay
+    if (!g_rt.ui.open && game_focused() && !menu_is_open() && !map_is_open() && !wheel_is_open()) {
+        const bool g_down = (GetAsyncKeyState('G') & 0x8000) != 0;
+        const bool walk_e = ((raw_input_flags() & tr1::IN_SLOW) != 0) && ((GetAsyncKeyState('E') & 0x8000) != 0);
+        const bool trigger = (g_down && !g_rt.prev_g_key) || (walk_e && !g_rt.prev_action_key);
+        g_rt.prev_g_key = g_down;
+
+        if (trigger) {
+            VehicleInstance* cur = g_rt.reg.find(g_rt.player_veh);
+            const float px = cur ? cur->sim.x : static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X));
+            const float pz = cur ? cur->sim.z : static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z));
+            const int   rm = cur ? cur->room  : static_cast<int>(at<int16_t>(lara, tr1::ITEM_ROOM));
+            const bool  still = !cur || std::fabs(cur->sim.speed) < 6.0f;
+            const int   bay = veh::garage_bay_at(px, pz, rm);
+            const bool  cw  = veh::at_coachworks_bay(px, pz, rm);
+            if (still && (bay >= 0 || cw)) {
+                g_rt.ui.open = true;
+                g_rt.ui.is_coachworks = cw && bay < 0;
+                g_rt.ui.bay = bay;
+                g_rt.ui.cursor = 0;
+                g_rt.ui.target = cur ? cur->handle : (bay >= 0 && g_rt.reg.find_by_bay(bay) ? g_rt.reg.find_by_bay(bay)->handle : VehicleHandle{});
+                g_rt.ui.prev_g = true;
+                g_rt.ui.prev_enter = true;
+                input_gate_set(GATE_MENU, true);
+            }
+        }
+    }
+
+    // Headlight toggle key (L)
+    if (game_focused() && !g_rt.ui.open) {
+        const bool l_down = (GetAsyncKeyState('L') & 0x8000) != 0;
+        if (l_down && !g_rt.prev_light_key && g_rt.phase == RidePhase::Driving) {
+            g_rt.light_mode = static_cast<HeadlightMode>((static_cast<int>(g_rt.light_mode) + 1) % 4);
+        }
+        g_rt.prev_light_key = l_down;
+    }
+
+    // Theft state machine step (allow aborting on Back/Jump)
+    if (g_rt.theft.phase != veh::TheftPhase::None && g_rt.theft.phase != veh::TheftPhase::Aborted) {
+        const uint32_t raw_abort = raw_input_flags();
+        if (g_rt.phase == RidePhase::TheftWait && !g_rt.ui.open &&
+            ((raw_abort & kInBack) != 0 || (raw_abort & tr1::IN_JUMP) != 0)) {
+            veh::theft_abort(g_rt.theft);
+            if (VehicleInstance* ti = g_rt.reg.find(g_rt.player_veh)) {
+                ti->occupied_by_player = false;
+                const veh::VehicleDef* tdef = g_rt.defs.find(ti->def_id);
+                const float cs = std::cos(ti->sim.yaw), sn = std::sin(ti->sim.yaw);
+                const float lat = static_cast<float>(g_rt.enter_side) *
+                                  (tdef && tdef->seat_count > 0 && tdef->seats[0].entry_x > 100.0f
+                                       ? tdef->seats[0].entry_x
+                                       : (tdef ? tdef->body.half_width + 240.0f : 650.0f));
+                const float ez = (tdef && tdef->seat_count > 0) ? tdef->seats[0].entry_z : 0.0f;
+                at<int32_t>(lara, tr1::ITEM_POS_X) = whole(ti->sim.x + cs * lat + sn * ez);
+                at<int32_t>(lara, tr1::ITEM_POS_Y) = whole(ti->sim.y);
+                at<int32_t>(lara, tr1::ITEM_POS_Z) = whole(ti->sim.z - sn * lat + cs * ez);
+                stand_lara_clean(lara);
+                update_lara_room(lara);
+            }
+            g_rt.player_veh = VehicleHandle{};
+            g_rt.phase = RidePhase::Idle;
+            set_vehicle_flag(false);
+        } else {
+            VehicleInstance* ti = g_rt.reg.find_by_item(g_rt.theft.vehicle_instance);
+            const veh::VehicleDef* tdef = ti ? g_rt.defs.find(ti->def_id) : nullptr;
+            if (ti && tdef) {
+                veh::theft_step(g_rt.theft, *tdef, ti->sim.x, ti->sim.y, ti->sim.z, g_rt.events);
+                ti->alarm_active = g_rt.theft.alarm_active;
+                ti->hazard_on = g_rt.theft.alarm_active;
+                if (g_rt.theft.window_broken) {
+                    int target_door = -1;
+                    for (int d = 0; d < tdef->door_count; ++d) {
+                        if (tdef->doors[d].board_side == g_rt.enter_side) { target_door = d; break; }
+                    }
+                    if (target_door < 0) {
+                        for (int d = 0; d < tdef->door_count; ++d) {
+                            if (tdef->doors[d].board_side == 1) { target_door = d; break; }
+                        }
+                    }
+                    if (target_door >= 0 && ti->health.door_glass_hp[target_door] > 0.0f) {
+                        veh::break_door_glass(ti->health, *tdef, target_door);
+                        veh_audio::push_cue_3d(veh::SoundCue::GlassShatter, 0.9f,
+                                               ti->sim.x / 1024.0f, ti->sim.y / 1024.0f, ti->sim.z / 1024.0f);
+                    }
+                }
+                if (g_rt.theft.phase == veh::TheftPhase::Complete) {
+                    ti->locked = false;
+                    if (g_rt.phase == RidePhase::TheftWait) g_rt.phase = RidePhase::Driving;
+                }
+            } else {
+                veh::theft_abort(g_rt.theft);
+            }
+        }
+    }
+
+    // Step coasting, burning, and promoted physics vehicles (player + up to 5 promoted)
+    const bool raining = weather::effective(current_world_ticks()).rate > 0.15f;
+    int promoted = 0;
+    for (int i = 0; i < g_rt.reg.slot_count(); ++i) {
+        VehicleInstance* inst = g_rt.reg.slot(i);
+        if (!inst || !inst->active || inst->suspended) continue;
+        const veh::VehicleDef* def = g_rt.defs.find(inst->def_id);
+        if (!def) continue;
+
+        const bool is_player = (g_rt.player_veh.valid() && inst->handle == g_rt.player_veh);
+        const bool is_script = inst->script_active && (inst->script_at < inst->script_count);
+        const bool needs_sim = is_script || inst->sim.coasting_empty ||
+                               (inst->health.fire_stage >= veh::FireStage::EngineFire && inst->health.fire_stage <= veh::FireStage::FullFire) ||
+                               (inst->wrecked_shell && (std::fabs(inst->sim.vy) > 0.5f || std::fabs(inst->sim.speed) > 1.0f));
+
+        if (!is_player && needs_sim && promoted < kMaxPromotedAi) {
+            ++promoted;
+            inst->prev_x = inst->sim.x; inst->prev_y = inst->sim.y; inst->prev_z = inst->sim.z; inst->prev_yaw = inst->sim.yaw;
+            for (int w = 0; w < 4; ++w) inst->prev_wheel_spin[w] = inst->sim.wheel_spin[w];
+
+            Tr1VehicleWorld world(static_cast<int16_t>(inst->room), inst->sim.x, inst->sim.y, inst->sim.z,
+                                  inst->handle, def->body.half_width, def->body.front);
+            const veh::Input in = is_script ? read_vehicle_input(*inst) : veh::Input{};
+            veh::step(inst->sim, in, world, *def, inst->upgrades, inst->fx, 0.0f, 1.0f);
+            if (inst->sim.crash_dv > 14.0f) {
+                const auto cev = veh::apply_impact(inst->health, *def, inst->upgrades,
+                                                   inst->sim.crash_local, inst->sim.crash_dv, inst->sim.crash_mass_ratio);
+                handle_damage_events(*inst, *def, cev);
+            }
+            sync_native_item_pose(*inst);
+            if (inst->sim.coasting_empty && street::state().ready) {
+                const street::Pose before{inst->prev_x, inst->prev_y, inst->prev_z, inst->prev_yaw};
+                const street::Pose after{inst->sim.x, inst->sim.y, inst->sim.z, inst->sim.yaw};
+                if (std::hypot(after.x - before.x, after.z - before.z) > 4.0f) {
+                    street_contact(inst->native_item, inst->object_id, before, after, false);
+                }
+            }
+        }
+
+        // Damage/fire step runs for every damaged, burning, or leaking vehicle
+        if (is_player || needs_sim || inst->health.fire_stage != veh::FireStage::Clean ||
+            inst->health.fuel_leaking || inst->health.smoulder_timer > 0.0f) {
+            const auto dev = veh::step_damage(inst->health, *def, inst->upgrades,
+                                              inst->sim.speed, inst->sim.yaw_rate,
+                                              inst->sim.roll, inst->sim.pitch,
+                                              inst->sim.wheel_slip, inst->sim.x, inst->sim.y, inst->sim.z,
+                                              raining, inst->sim.backfire_pop, 1.0f / 30.0f, inst->fx);
+            handle_damage_events(*inst, *def, dev);
+            emit_fire_and_surface_fx(*inst, *def);
+        }
+
+        // Decay alarm timer
+        if (inst->alarm_ticks > 0) {
+            if (--inst->alarm_ticks == 0) { inst->alarm_active = false; inst->hazard_on = false; }
+        }
+    }
+
+    // Built-in activities tick (consistent native_item ID space + handle identity guard)
+    if (g_rt.activity.active) {
+        VehicleInstance* pv = g_rt.reg.find(g_rt.player_veh);
+        const veh::VehicleDef* def = pv ? g_rt.defs.find(pv->def_id) : nullptr;
+        if (pv && def && (!g_rt.activity_veh.valid() || pv->handle == g_rt.activity_veh)) {
+            const float dmg = veh::overall_damage_ratio(pv->health, *def, pv->upgrades);
+            int32_t payout = 0;
+            uint8_t medal = 0;
+            if (veh::activity_tick(g_rt.activity, g_rt.activity.bound_def,
+                                   pv->sim.x, pv->sim.y, pv->sim.z,
+                                   pv->native_item, dmg, g_rt.garage,
+                                   &payout, &medal, g_rt.events)) {
+                g_rt.activity_veh = VehicleHandle{};
+                save_garage();
+                log("vehicles: activity complete! medal=%u payout=%d pence", medal, payout);
+            }
+        }
+    }
+
+    tick_rare_spawns(lara);
+    step_particles();
+    if (g_rt.action_tap_timer > 0) --g_rt.action_tap_timer;
+    publish_snapshots(lara);
+    if (g_rt.phase != RidePhase::Driving) publish_vehicle_audio(nullptr, nullptr, veh::Input{});
+}
+
+void post_tick(uint8_t* lara) {
+    if (!g_rt.ready || g_rt.level != 0) return;
+    if (g_rt.has_pending_lara_frame && lara) {
+        home_draw::stage(home_draw::player, lara, LARA_SCRATCH_ANIM, g_rt.pending_lara_frame);
+    }
+    inject_classic_fire_lights();
+}
+
+bool handle_lara_tick(uint8_t* lara) {
+    if (!g_rt.ready || !lara) return false;
+    if (g_rt.phase == RidePhase::Bailing) return tick_bail_out(lara);
+    g_rt.has_pending_lara_frame = false;
+    if (g_rt.phase == RidePhase::Idle) return false;
+
+    VehicleInstance* inst = g_rt.reg.find(g_rt.player_veh);
+    const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id) : nullptr;
+    if (!inst || !def) {
+        g_rt.phase = RidePhase::Idle;
+        g_rt.player_veh = VehicleHandle{};
+        if (street::state().ready) street::state().rider = {};
+        set_vehicle_flag(false);
+        return false;
+    }
+
+    if (at<int16_t>(lara, tr1::ITEM_HITPOINTS) <= 0) {
+        inst->occupied_by_player = false;
+        g_rt.player_veh = VehicleHandle{};
+        g_rt.phase = RidePhase::Idle;
+        if (street::state().ready) street::state().rider = {};
+        set_vehicle_flag(false);
+        stand_lara_clean(lara);
+        return false;
+    }
+
+    const veh::SeatDef* seat = (def->seat_count > 0) ? &def->seats[0] : nullptr;
+    auto smooth_ease = [](float v, float a, float b) -> float {
+        const float u = clampf((v - a) / (std::max)(1.0f, b - a), 0.0f, 1.0f);
+        return u * u * (3.0f - 2.0f * u);
+    };
+
+    // Check bail-out keys while moving (Roll or double-tap E within 0.40s = 12 ticks, OR single E in FullFire)
+    const uint32_t raw = raw_input_flags();
+    const bool roll_down = (raw & kInRoll) != 0;
+    const bool roll_edge = roll_down && !g_rt.prev_roll_key;
+    g_rt.prev_roll_key = roll_down;
+
+    if (g_rt.phase == RidePhase::Driving && !g_rt.ui.open) {
+        const float spd = std::fabs(inst->sim.speed);
+        const bool fire_emerg = (inst->health.fire_stage == veh::FireStage::FullFire);
+        if (roll_edge && (spd >= 22.0f || fire_emerg)) {
+            trigger_bail_out(lara);
+            return true;
+        }
+    }
+
+    // Entering / TheftWait / Exiting state transitions
+    const int enter_total = (seat && seat->enter_ticks > 0) ? seat->enter_ticks : 34;
+    if (g_rt.phase == RidePhase::Entering) {
+        ++g_rt.phase_ticks;
+        const float f = static_cast<float>(g_rt.phase_ticks);
+        const float door_a = smooth_ease(f, 1.0f, 9.0f) *
+                             (1.0f - smooth_ease(f, static_cast<float>((std::max)(10, enter_total - 11)), static_cast<float>(enter_total)));
+        for (int d = 0; d < def->door_count; ++d) {
+            if (def->doors[d].board_side == g_rt.enter_side) inst->door_open[d] = door_a;
+        }
+        if (g_rt.phase_ticks >= enter_total) {
+            for (int d = 0; d < def->door_count; ++d) inst->door_open[d] = 0.0f;
+            g_rt.phase = RidePhase::Driving;
+        }
+    } else if (g_rt.phase == RidePhase::Exiting) {
+        ++g_rt.phase_ticks;
+        const float rev_f = static_cast<float>((std::max)(0, enter_total - g_rt.phase_ticks));
+        const float door_a = smooth_ease(rev_f, 1.0f, 9.0f) *
+                             (1.0f - smooth_ease(rev_f, static_cast<float>((std::max)(10, enter_total - 11)), static_cast<float>(enter_total)));
+        for (int d = 0; d < def->door_count; ++d) {
+            if (def->doors[d].board_side == g_rt.enter_side) inst->door_open[d] = door_a;
+        }
+        if (g_rt.phase_ticks >= enter_total) {
+            for (int d = 0; d < def->door_count; ++d) inst->door_open[d] = 0.0f;
+            const float cs = std::cos(inst->sim.yaw), sn = std::sin(inst->sim.yaw);
+            const float ex = (seat && seat->entry_x > 100.0f) ? seat->entry_x : (def->body.half_width + 240.0f);
+            const float ez = seat ? seat->entry_z : 0.0f;
+            const float lat = static_cast<float>(g_rt.enter_side) * ex;
+            at<int32_t>(lara, tr1::ITEM_POS_X) = whole(inst->sim.x + cs * lat + sn * ez);
+            at<int32_t>(lara, tr1::ITEM_POS_Y) = whole(inst->sim.y);
+            at<int32_t>(lara, tr1::ITEM_POS_Z) = whole(inst->sim.z - sn * lat + cs * ez);
+            at<int16_t>(lara, tr1::ITEM_ROT_Y) = ang_units(inst->sim.yaw - static_cast<float>(g_rt.enter_side) * (kPi * 0.5f));
+            stand_lara_clean(lara);
+            update_lara_room(lara);
+            inst->occupied_by_player = false;
+            if (street::state().ready) {
+                street::state().rider = {};
+                if (street::fleet(inst->native_item)) street::state().parked[inst->native_item] = true;
+            }
+            if (inst->bay_index >= 0) {
+                veh::garage_sync_deployed_gen(g_rt.garage, inst->bay_index, inst->bay_gen, *def, inst->health,
+                                              inst->sim.x, inst->sim.y, inst->sim.z, inst->sim.yaw, inst->room,
+                                              veh::garage_bay_at(inst->sim.x, inst->sim.z, inst->room) < 0);
+                save_garage();
+            }
+            g_rt.player_veh = VehicleHandle{};
+            g_rt.phase = RidePhase::Idle;
+            g_rt.want_stop_exit = false;
+            set_vehicle_flag(false);
+            return true;
+        }
+    } else if (g_rt.phase == RidePhase::Driving) {
+        veh::Input in = read_vehicle_input(*inst);
+        if (g_rt.want_stop_exit) {
+            if (in.gas > 0.1f) {
+                g_rt.want_stop_exit = false;
+            } else {
+                in.gas = 0.0f;
+                in.brake = 1.0f;
+                in.handbrake = true;
+            }
+        }
+
+        // Save prev pose for 60 fps interpolation & swept pedestrian contact
+        inst->prev_x = inst->sim.x; inst->prev_y = inst->sim.y; inst->prev_z = inst->sim.z; inst->prev_yaw = inst->sim.yaw;
+        for (int w = 0; w < 4; ++w) inst->prev_wheel_spin[w] = inst->sim.wheel_spin[w];
+
+        const street::Pose before_pose{inst->sim.x, inst->sim.y, inst->sim.z, inst->sim.yaw};
+        Tr1VehicleWorld world(static_cast<int16_t>(inst->room), inst->sim.x, inst->sim.y, inst->sim.z,
+                              inst->handle, def->body.half_width, def->body.front);
+        veh::step(inst->sim, in, world, *def, inst->upgrades, inst->fx, 0.0f, 1.0f);
+
+        if (street::state().ready) {
+            const street::Pose after_pose{inst->sim.x, inst->sim.y, inst->sim.z, inst->sim.yaw};
+            street::state().rider = {after_pose, inst->sim.speed, inst->object_id};
+            street_contact(inst->native_item, inst->object_id, before_pose, after_pose, true);
+        }
+
+        inst->braking = (in.brake > 0.1f && inst->sim.speed >= -2.0f) || in.handbrake;
+        inst->reversing = (inst->sim.speed < -2.0f);
+        inst->high_beam = (g_rt.light_mode == HeadlightMode::High);
+
+        if (in.horn) {
+            g_rt.events.push({veh::VehEventKind::HornHonk, inst->native_item, -1, inst->sim.x, inst->sim.y, inst->sim.z, 1.0f});
+        }
+
+        // Crash damage & vehicle-vehicle momentum exchange
+        if (inst->sim.crash_dv > 14.0f) {
+            const auto cev = veh::apply_impact(inst->health, *def, inst->upgrades,
+                                               inst->sim.crash_local, inst->sim.crash_dv, inst->sim.crash_mass_ratio);
+            handle_damage_events(*inst, *def, cev);
+            veh_audio::push_cue_3d(veh::SoundCue::CrashThud, clampf(inst->sim.crash_dv / 140.0f, 0.25f, 1.0f),
+                                   inst->sim.x / 1024.0f, inst->sim.y / 1024.0f, inst->sim.z / 1024.0f);
+            camera_kick(clampf(inst->sim.crash_dv / 120.0f, 0.2f, 1.3f));
+            g_rt.events.push({veh::VehEventKind::CrashImpact, inst->native_item, -1,
+                              inst->sim.x, inst->sim.y, inst->sim.z, inst->sim.crash_dv});
+
+            // Resolve momentum with struck vehicle instance once per tick
+            if (inst->sim.crash_other_instance > 0) {
+                for (int i = 0; i < g_rt.reg.slot_count(); ++i) {
+                    VehicleInstance* other = g_rt.reg.slot(i);
+                    if (!other || !other->active || other->suspended) continue;
+                    if (static_cast<int>(other->handle.id) != inst->sim.crash_other_instance) continue;
+                    if (const veh::VehicleDef* odef = g_rt.defs.find(other->def_id)) {
+                        const float dx = other->sim.x - inst->sim.x;
+                        const float dz = other->sim.z - inst->sim.z;
+                        const float dl = (std::max)(1.0f, std::hypot(dx, dz));
+                        veh::resolve_vehicle_crash(inst->sim, def->body.mass_kg, other->sim, odef->body.mass_kg, {dx / dl, 0.0f, dz / dl});
+                    }
+                    break;
+                }
+            }
+        }
+
+        if (inst->sim.landed_vy > 75.0f) {
+            const auto fev = veh::apply_fall(inst->health, *def, inst->upgrades, inst->sim.landed_vy);
+            handle_damage_events(*inst, *def, fev);
+            veh_audio::push_cue_3d(veh::SoundCue::SuspThud, clampf(inst->sim.landed_vy / 150.0f, 0.3f, 1.0f),
+                                   inst->sim.x / 1024.0f, inst->sim.y / 1024.0f, inst->sim.z / 1024.0f);
+        }
+
+        if (inst->sim.submerged) {
+            const auto wev = veh::apply_water(inst->health, *def, true);
+            handle_damage_events(*inst, *def, wev);
+            // Flooded -> eject cleanly into TR1 swimming
+            inst->occupied_by_player = false;
+            g_rt.player_veh = VehicleHandle{};
+            g_rt.phase = RidePhase::Idle;
+            if (street::state().ready) street::state().rider = {};
+            set_vehicle_flag(false);
+            at<int16_t>(tr1::lara_info(), tr1::INFO_WATER_STATUS) = 1;
+            update_lara_room(lara);
+            return false;
+        }
+
+        if (g_rt.want_stop_exit && std::fabs(inst->sim.speed) < 3.0f) {
+            g_rt.phase = RidePhase::Exiting;
+            g_rt.phase_ticks = 0;
+            g_rt.want_stop_exit = false;
+        }
+
+        publish_vehicle_audio(inst, def, in);
+    }
+
+    // Sync vehicle & rider transforms. Both PDP car anims (1214..1227) and GYM.MOT car clips
+    // (aldwych.enter.*, aldwych.steer, moorland.enter.left) bake Lara's pelvis in the car's frame!
+    sync_native_item_pose(*inst);
+    at<int32_t>(lara, tr1::ITEM_POS_X) = whole(inst->sim.x);
+    at<int32_t>(lara, tr1::ITEM_POS_Y) = whole(inst->sim.y);
+    at<int32_t>(lara, tr1::ITEM_POS_Z) = whole(inst->sim.z);
+    at<int16_t>(lara, tr1::ITEM_ROT_Y) = ang_units(inst->sim.yaw);
+    at<int16_t>(lara, tr1::ITEM_ROT_X) = ang_units(inst->sim.pitch);
+    at<int16_t>(lara, ITEM_ROT_Z)      = ang_units(inst->sim.roll + inst->sim.lean);
+    at<int16_t>(lara, tr1::ITEM_SPEED) = static_cast<int16_t>(whole(inst->sim.speed));
+    at<int16_t>(lara, tr1::ITEM_FALL_SPEED) = 0;
+    at<uint16_t>(lara, tr1::ITEM_FLAGS) &= static_cast<uint16_t>(~tr1::ITEM_AIRBORNE);
+
+    const int fallback_drive_anim = (seat && seat->anim_drive >= 0) ? seat->anim_drive : 1215;
+    auto set_pdp_anim = [&](int anim_id, int frame_offset) {
+        const int first = first_frame(anim_id);
+        const int last  = at<int16_t>(anim_at(anim_id), tr1::ANIM_FRAME_END);
+        const int span  = (std::max)(0, last - first);
+        const int clamped = (frame_offset < 0) ? 0 : ((frame_offset > span) ? span : frame_offset);
+        at<int16_t>(lara, tr1::ITEM_ANIM)  = static_cast<int16_t>(anim_id);
+        at<int16_t>(lara, tr1::ITEM_FRAME) = static_cast<int16_t>(first + clamped);
+        at<int16_t>(lara, tr1::ITEM_STATE) = 85;
+        at<int16_t>(lara, tr1::ITEM_GOAL)  = 85;
+    };
+
+    if (g_rt.phase == RidePhase::TheftWait && g_rt.theft.phase == veh::TheftPhase::SmashWindow) {
+        // Stay outside the driver door until the glass breaks (Finding 13)
+        const char* clip_name = seat ? ((g_rt.enter_side < 0) ? seat->clip_enter_l : seat->clip_enter_r) : "";
+        const int   anim_id   = seat ? ((g_rt.enter_side < 0) ? seat->anim_enter_l : seat->anim_enter_r) : -1;
+        if (clip_name[0] != '\0') {
+            if (const poses::Clip* cl = poses::bank().find(0, clip_name)) {
+                if (cl->size() > 0) {
+                    g_rt.pending_lara_frame = cl->at(0);
+                    g_rt.has_pending_lara_frame = true;
+                }
+            }
+        }
+        if (g_rt.has_pending_lara_frame) set_pdp_anim(fallback_drive_anim, 8);
+        else if (anim_id >= 0) set_pdp_anim(anim_id, 0);
+        else set_pdp_anim(fallback_drive_anim, 8);
+    } else if (g_rt.phase == RidePhase::Entering || g_rt.phase == RidePhase::Exiting) {
+        const int frame_idx = (g_rt.phase == RidePhase::Entering)
+                                  ? g_rt.phase_ticks
+                                  : (std::max)(0, enter_total - g_rt.phase_ticks);
+        const char* clip_name = seat ? ((g_rt.enter_side < 0) ? seat->clip_enter_l : seat->clip_enter_r) : "";
+        const int   anim_id   = seat ? ((g_rt.enter_side < 0) ? seat->anim_enter_l : seat->anim_enter_r) : -1;
+        if (clip_name[0] != '\0') {
+            if (const poses::Clip* cl = poses::bank().find(0, clip_name)) {
+                if (cl->size() > 0) {
+                    const int ci = (frame_idx < 0) ? 0 : ((frame_idx >= cl->size()) ? cl->size() - 1 : frame_idx);
+                    g_rt.pending_lara_frame = cl->at(ci);
+                    g_rt.has_pending_lara_frame = true;
+                }
+            }
+        }
+        if (g_rt.has_pending_lara_frame) set_pdp_anim(fallback_drive_anim, 8);
+        else if (anim_id >= 0) set_pdp_anim(anim_id, frame_idx);
+        else set_pdp_anim(fallback_drive_anim, 8);
+
+        // Smooth foot-anchored doorway blend over the first 10 frames of Entering
+        if (g_rt.phase == RidePhase::Entering) {
+            const float away = 1.0f - smooth_ease(static_cast<float>(frame_idx), 0.0f, 10.0f);
+            if (away > 0.001f) {
+                const float cs = std::cos(inst->sim.yaw), sn = std::sin(inst->sim.yaw);
+                const float ex = (seat && seat->entry_x > 100.0f) ? seat->entry_x : (def->body.half_width + 240.0f);
+                const float ez = seat ? seat->entry_z : 0.0f;
+                const float door_x = inst->sim.x + static_cast<float>(g_rt.enter_side) * ex * cs + ez * sn;
+                const float door_z = inst->sim.z - static_cast<float>(g_rt.enter_side) * ex * sn + ez * cs;
+                float dyaw = g_rt.enter_start_yaw - inst->sim.yaw;
+                while (dyaw >  kPi) dyaw -= 2.0f * kPi;
+                while (dyaw < -kPi) dyaw += 2.0f * kPi;
+                const float angle = inst->sim.yaw + away * dyaw;
+                const float co = cs - std::cos(angle), si = sn - std::sin(angle);
+                at<int32_t>(lara, tr1::ITEM_POS_X) += whole(away * (g_rt.enter_start_x - door_x) +
+                                                            static_cast<float>(g_rt.enter_side) * ex * co + ez * si);
+                at<int32_t>(lara, tr1::ITEM_POS_Z) += whole(away * (g_rt.enter_start_z - door_z) -
+                                                            static_cast<float>(g_rt.enter_side) * ex * si + ez * co);
+                at<int16_t>(lara, tr1::ITEM_ROT_Y) = ang_units(angle);
+            }
+        }
+    } else {
+        // Driving or Hotwire: sample steer-indexed GYM.MOT clip (aldwych.steer) or PDP anim_drive (1215/1217/1225)
+        const float steer_u = clampf((inst->sim.steer + 1.0f) * 0.5f, 0.0f, 1.0f);
+        if (seat && seat->clip_drive[0] != '\0') {
+            if (const poses::Clip* cl = poses::bank().find(0, seat->clip_drive)) {
+                if (cl->size() > 0) {
+                    g_rt.pending_lara_frame = cl->sample(steer_u * static_cast<float>(cl->size() - 1));
+                    g_rt.has_pending_lara_frame = true;
+                }
+            }
+        }
+        const int first = first_frame(fallback_drive_anim);
+        const int last  = at<int16_t>(anim_at(fallback_drive_anim), tr1::ANIM_FRAME_END);
+        const int span  = (std::max)(0, last - first);
+        const int foff  = static_cast<int>(std::lround(steer_u * static_cast<float>(span)));
+        set_pdp_anim(fallback_drive_anim, foff);
+    }
+
+    update_lara_room(lara);
+
+    // Camera distance scaling
+    const float vfrac = clampf(std::fabs(inst->sim.speed) / (std::max)(40.0f, def->handling.top_speed), 0.0f, 1.0f);
+    const float cdist = def->body.camera_dist + (!is_hd_graphics() ? vfrac * 420.0f : vfrac * 180.0f);
+    global<int32_t>(RVA_CAMERA_DISTANCE) = whole(cdist);
+    return true;
+}
+
+bool is_enabled() { return g_cfg.enabled; }
+bool is_ready()   { return g_rt.ready; }
+bool is_riding()  { return g_rt.phase != RidePhase::Idle; }
+bool is_bailing() { return g_rt.phase == RidePhase::Bailing; }
+bool is_garage_ui_open() { return g_rt.ui.open; }
+bool is_leased_or_owned(int native_item) {
+    const VehicleInstance* inst = g_rt.reg.find_by_item(native_item);
+    return inst && (inst->leased_carrier || inst->bay_index >= 0 || inst->occupied_by_player);
+}
+bool is_runtime_controlled(int native_item) { return g_rt.reg.is_runtime_controlled(native_item); }
+
+int active_item() {
+    const VehicleInstance* inst = g_rt.reg.find(g_rt.player_veh);
+    return inst ? inst->native_item : -1;
+}
+
+int active_model() {
+    const VehicleInstance* inst = g_rt.reg.find(g_rt.player_veh);
+    return inst ? inst->object_id : -1;
+}
+
+namespace {
+VehicleInstance* find_nearest_boardable(uint8_t* lara, int* out_side) {
+    if (!lara) return nullptr;
+    const float lx = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X));
+    const float ly = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Y));
+    const float lz = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z));
+
+    VehicleInstance* best = nullptr;
+    float best_d = 1e9f;
+    int best_side = 1;
+
+    for (int i = 0; i < g_rt.reg.slot_count(); ++i) {
+        VehicleInstance* inst = g_rt.reg.slot(i);
+        if (!inst || !inst->active || inst->suspended || inst->wrecked_shell) continue;
+        // Let legacy motorbike (83) and bicycle (240) keep their existing specialized boarding unless leased/owned
+        if ((inst->native_item == kResidentBikeItem || inst->native_item == kResidentCycleItem) && !inst->leased_carrier)
+            continue;
+        // Board VEH2 traffic Wendovers/Cabs (137/139) directly through veh_rt; keep legacy CAB2-only slots on estate_car
+        if (inst->role == CarrierRole::TrafficPatrol && !inst->leased_carrier && !g_rt.slot_has_veh2[inst->object_id])
+            continue;
+
+        const veh::VehicleDef* def = g_rt.defs.find(inst->def_id);
+        if (!def) continue;
+        if (std::fabs(inst->sim.y - ly) > 220.0f) continue;
+
+        const float cs = std::cos(inst->sim.yaw), sn = std::sin(inst->sim.yaw);
+        const float rx = lx - inst->sim.x, rz = lz - inst->sim.z;
+        const float u = rx * cs - rz * sn;
+        const float v = rx * sn + rz * cs;
+        if (std::fabs(u) > def->body.half_width + 480.0f || std::fabs(v) > def->body.front + 240.0f) continue;
+        const float d = std::hypot(rx, rz);
+        if (d < best_d) {
+            best_d = d;
+            best = inst;
+            best_side = (u < 0.0f) ? -1 : 1;
+        }
+    }
+    if (out_side) *out_side = best_side;
+    return best;
+}
+} // namespace
+
+int offer(uint8_t* lara, std::wstring* out_prompt, bool ko) {
+    if (!g_rt.ready || !lara || g_rt.ui.open) return 0;
+
+    if (g_rt.phase == RidePhase::TheftWait) {
+        if (out_prompt) *out_prompt = ko ? L"\uc9c1\uacb0 \uc2dc\ub3d9 \uc911..." : L"Hot-wiring...";
+        return 3;
+    }
+    if (g_rt.phase == RidePhase::Driving) {
+        const VehicleInstance* inst = g_rt.reg.find(g_rt.player_veh);
+        if (!inst) return 0;
+        if (inst->health.fire_stage == veh::FireStage::FullFire) {
+            if (out_prompt) *out_prompt = ko ? L"\ud0c8\ucd9c!" : L"Bail out!";
+            return 4;
+        }
+        const bool still = std::fabs(inst->sim.speed) < 12.0f;
+        const int bay = veh::garage_bay_at(inst->sim.x, inst->sim.z, inst->room);
+        const bool cw = veh::at_coachworks_bay(inst->sim.x, inst->sim.z, inst->room);
+        if (still && (bay >= 0 || cw)) {
+            if (out_prompt) *out_prompt = ko ? L"\ucc28\uace0 \uba54\ub274 (G) / \ub0b4\ub9ac\uae30" : L"Garage (G) / Get out";
+            return 2;
+        }
+        if (still) {
+            if (out_prompt) *out_prompt = ko ? L"\ucc28\uc5d0\uc11c \ub0b4\ub9ac\uae30" : L"Get out";
+            return 2;
+        }
+        if (out_prompt) *out_prompt = ko ? L"\uc815\ucc28 \ud6c4 \ub0b4\ub9ac\uae30" : L"Stop and get out";
+        return 3;
+    }
+
+    if (g_rt.phase != RidePhase::Idle) return 0;
+    if (at<int16_t>(tr1::lara_info(), tr1::INFO_GUN_STATUS) != 0) return 0;
+    if (at<int16_t>(tr1::lara_info(), tr1::INFO_WATER_STATUS) != 0) return 0;
+
+    VehicleInstance* cand = find_nearest_boardable(lara, nullptr);
+    if (!cand) return 0;
+    const veh::VehicleDef* def = g_rt.defs.find(cand->def_id);
+    if (!def) return 0;
+    if (out_prompt) {
+        wchar_t buf[96];
+        if (cand->locked) swprintf_s(buf, ko ? L"%hs \uce68\uc785" : L"Break into %hs", def->name);
+        else swprintf_s(buf, ko ? L"%hs \uc6b4\uc804" : L"Drive %hs", def->name);
+        *out_prompt = buf;
+    }
+    return 1;
+}
+
+bool act(uint8_t* lara) {
+    if (!g_rt.ready || !lara || g_rt.ui.open) return false;
+
+    if (g_rt.phase == RidePhase::Driving) {
+        VehicleInstance* inst = g_rt.reg.find(g_rt.player_veh);
+        if (!inst) return false;
+        const float spd = std::fabs(inst->sim.speed);
+        // Single E while FullFire OR double-tap E (<= 0.40s = 12 ticks) while moving >= 22 u/t -> bail out!
+        if (inst->health.fire_stage == veh::FireStage::FullFire || (spd >= 22.0f && g_rt.action_tap_timer > 0)) {
+            g_rt.action_tap_timer = 0;
+            trigger_bail_out(lara);
+            return true;
+        }
+        if (spd >= 22.0f) {
+            g_rt.action_tap_timer = 12; // 0.40 s double-tap window
+            g_rt.want_stop_exit = true;
+            return true;
+        }
+        g_rt.phase = RidePhase::Exiting;
+        g_rt.phase_ticks = 0;
+        g_rt.enter_side = 1;
+        return true;
+    }
+
+    if (g_rt.phase == RidePhase::Idle) {
+        int side = 1;
+        VehicleInstance* cand = find_nearest_boardable(lara, &side);
+        if (!cand) return false;
+        const veh::VehicleDef* def = g_rt.defs.find(cand->def_id);
+        if (!def) return false;
+
+        // Detach any seated Westborough traffic driver and take clean ownership of the fleet item
+        if (street::state().ready && street::fleet(cand->native_item)) {
+            for (int k = 0; k < street::driverCount; ++k) {
+                if (street::state().drivers[k].car == cand->native_item) {
+                    street::state().drivers[k].car = 0;
+                    street::state().drivers[k].outside = true;
+                }
+            }
+            street::state().parked[cand->native_item] = true;
+        }
+
+        cand->occupied_by_player = true;
+        cand->sim.coasting_empty = false;
+        cand->sim.speed = 0.0f;
+        cand->sim.vx = 0.0f;
+        cand->sim.vz = 0.0f;
+        g_rt.player_veh = cand->handle;
+        g_rt.enter_side = side;
+        g_rt.enter_start_x = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X));
+        g_rt.enter_start_z = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z));
+        g_rt.enter_start_yaw = ang_rad(at<int16_t>(lara, tr1::ITEM_ROT_Y));
+        g_rt.phase_ticks = 0;
+        if (uint8_t* info = tr1::lara_info()) {
+            at<int16_t>(info, tr1::INFO_GUN_STATUS) = 1;
+            std::memset(info + INFO_HEAD_Y, 0, 12);
+        }
+        set_vehicle_flag(true);
+
+        if (cand->locked) {
+            bool glass_broken = false;
+            for (int d = 0; d < def->door_count; ++d) {
+                if (def->doors[d].board_side == side) {
+                    glass_broken = (cand->health.door_glass_hp[d] <= 0.0f);
+                    break;
+                }
+            }
+            g_rt.phase = RidePhase::TheftWait;
+            veh::theft_begin(g_rt.theft, cand->native_item, cand->owner_npc, *def,
+                             true, glass_broken, cand->sim.x, cand->sim.y, cand->sim.z, g_rt.events);
+        } else {
+            g_rt.phase = RidePhase::Entering;
+        }
+        return true;
+    }
+    return false;
+}
+
+bool blocks_npc(double x, double y, double z, double radius, double /*from_x*/, double /*from_z*/, bool /*ignore_driver*/) {
+    if (!g_rt.ready) return false;
+    for (int i = 0; i < g_rt.reg.slot_count(); ++i) {
+        const VehicleInstance* inst = g_rt.reg.slot(i);
+        if (!inst || !inst->active || inst->suspended) continue;
+        if (!inst->leased_carrier && inst->bay_index < 0 && !inst->occupied_by_player && !inst->wrecked_shell) continue;
+        if (std::fabs(y - inst->sim.y) > 420.0) continue;
+        const veh::VehicleDef* def = g_rt.defs.find(inst->def_id);
+        if (!def) continue;
+        const double cs = std::cos(inst->sim.yaw), sn = std::sin(inst->sim.yaw);
+        const double rx = x - inst->sim.x, rz = z - inst->sim.z;
+        const double lx = rx * cs - rz * sn;
+        const double lz = rx * sn + rz * cs;
+        if (std::fabs(lx) < def->body.half_width + radius && lz > -(def->body.rear + radius) && lz < (def->body.front + radius))
+            return true;
+    }
+    return false;
+}
+
+bool drain_events(veh::EventQueue& out) {
+    out = g_rt.events;
+    g_rt.events.clear();
+    return out.count > 0;
+}
+
+bool theft_owner_hostile(int* out_owner_npc, int* out_vehicle_item) {
+    if (g_rt.theft.phase != veh::TheftPhase::SmashWindow && g_rt.theft.phase != veh::TheftPhase::Hotwire) return false;
+    if (g_rt.theft.owner_npc < 0) return false;
+    if (out_owner_npc) *out_owner_npc = g_rt.theft.owner_npc;
+    if (out_vehicle_item) *out_vehicle_item = g_rt.theft.vehicle_instance;
+    return true;
+}
+
+void theft_owner_pull_out(uint8_t* lara) {
+    if (g_rt.theft.phase == veh::TheftPhase::None) return;
+    veh::theft_abort(g_rt.theft);
+    if (VehicleInstance* inst = g_rt.reg.find(g_rt.player_veh)) {
+        inst->occupied_by_player = false;
+        if (lara) {
+            const float cs = std::cos(inst->sim.yaw), sn = std::sin(inst->sim.yaw);
+            at<int32_t>(lara, tr1::ITEM_POS_X) = whole(inst->sim.x + cs * 720.0f);
+            at<int32_t>(lara, tr1::ITEM_POS_Y) = whole(inst->sim.y);
+            at<int32_t>(lara, tr1::ITEM_POS_Z) = whole(inst->sim.z - sn * 720.0f);
+            stand_lara_clean(lara);
+            update_lara_room(lara);
+        }
+    }
+    g_rt.player_veh = VehicleHandle{};
+    g_rt.phase = RidePhase::Idle;
+    log("vehicles: owner pulled Lara out of car before hot-wire finished");
+}
+
+bool publish_weather_fleet(weather::Fleet& out_fleet) {
+    if (!g_rt.ready) return false;
+    out_fleet = weather::Fleet{};
+    out_fleet.boarded_item = active_item();
+    if (out_fleet.boarded_item < 0 && g_rt.legacy.bike_riding) out_fleet.boarded_item = g_rt.legacy.bike_item;
+    if (out_fleet.boarded_item < 0 && g_rt.legacy.cycle_riding) out_fleet.boarded_item = g_rt.legacy.cycle_item;
+
+    for (int i = 0; i < g_rt.reg.slot_count() && out_fleet.count < weather::capacity; ++i) {
+        const VehicleInstance* inst = g_rt.reg.slot(i);
+        if (!inst || !inst->active || inst->suspended || inst->wrecked_shell) continue;
+        const veh::VehicleDef* def = g_rt.defs.find(inst->def_id);
+        if (!def) continue;
+
+        weather::Car& c = out_fleet.car[out_fleet.count++];
+        c.x = inst->sim.x;
+        c.y = inst->sim.y - 308.0f;
+        c.z = inst->sim.z;
+        c.brake = inst->braking ? 1.0f : 0.0f;
+        c.dx = std::sin(inst->sim.yaw);
+        c.dz = std::cos(inst->sim.yaw);
+        c.halfTrack = (def->wheel_count >= 2 && def->archetype != veh::Archetype::TwoWheel && def->archetype != veh::Archetype::Pedal)
+                          ? std::fabs(def->wheels[0].pos.x)
+                          : (def->body.half_width * 0.72f);
+        c.length = def->body.front;
+        c.lamp_mask = (g_rt.light_mode == HeadlightMode::Off && inst->handle == g_rt.player_veh)
+                          ? static_cast<uint8_t>(inst->fx.lamp_mask & 0x0Cu) // headlights off, tails intact
+                          : inst->fx.lamp_mask;
+        c.high_beam = inst->high_beam ? 1u : 0u;
+        c.hazard = (inst->hazard_on || inst->alarm_active) ? 1u : 0u;
+        c.wheel_count = (def->archetype == veh::Archetype::TwoWheel || def->archetype == veh::Archetype::Pedal) ? 2u : 4u;
+        uint8_t gmask = 0;
+        for (int w = 0; w < 4; ++w) if (inst->sim.wheel_ground[w]) gmask |= static_cast<uint8_t>(1u << w);
+        c.grounded_mask = gmask;
+        c.item_idx = static_cast<int16_t>(inst->native_item);
+    }
+
+    // Update legacy bike/cycle live pose when ridden through legacy handlers
+    if (g_rt.legacy.bike_riding && out_fleet.count < weather::capacity) {
+        for (int i = 0; i < out_fleet.count; ++i) {
+            if (out_fleet.car[i].item_idx == g_rt.legacy.bike_item) {
+                out_fleet.car[i].x = g_rt.legacy.bike_x;
+                out_fleet.car[i].y = g_rt.legacy.bike_y - 308.0f;
+                out_fleet.car[i].z = g_rt.legacy.bike_z;
+                out_fleet.car[i].dx = std::sin(g_rt.legacy.bike_yaw);
+                out_fleet.car[i].dz = std::cos(g_rt.legacy.bike_yaw);
+                out_fleet.car[i].wheel_count = 2;
+                out_fleet.car[i].grounded_mask = g_rt.legacy.bike_ground ? 0x03u : 0x00u;
+                break;
+            }
+        }
+    }
+    if (g_rt.legacy.cycle_riding && out_fleet.count < weather::capacity) {
+        for (int i = 0; i < out_fleet.count; ++i) {
+            if (out_fleet.car[i].item_idx == g_rt.legacy.cycle_item) {
+                out_fleet.car[i].x = g_rt.legacy.cycle_x;
+                out_fleet.car[i].y = g_rt.legacy.cycle_y - 308.0f;
+                out_fleet.car[i].z = g_rt.legacy.cycle_z;
+                out_fleet.car[i].dx = std::sin(g_rt.legacy.cycle_yaw);
+                out_fleet.car[i].dz = std::cos(g_rt.legacy.cycle_yaw);
+                out_fleet.car[i].wheel_count = 2;
+                out_fleet.car[i].lamp_mask = 0; // bicycle has no powered beams
+                out_fleet.car[i].grounded_mask = g_rt.legacy.cycle_ground ? 0x03u : 0x00u;
+                break;
+            }
+        }
+    }
+
+    weather::channel().publish(out_fleet);
+    return true;
+}
+
+void notify_traffic_pose(int item, int object_id, float x, float y, float z, float yaw, int room, bool /*parked*/) {
+    VehicleInstance* inst = g_rt.reg.find_by_item(item);
+    if (!inst || inst->leased_carrier || inst->occupied_by_player || inst->sim.coasting_empty || inst->wrecked_shell)
+        return;
+    inst->prev_x = inst->sim.x; inst->prev_y = inst->sim.y; inst->prev_z = inst->sim.z; inst->prev_yaw = inst->sim.yaw;
+    const float moved = std::hypot(x - inst->sim.x, z - inst->sim.z);
+    inst->sim.x = x; inst->sim.y = y; inst->sim.z = z; inst->sim.yaw = yaw;
+    inst->sim.speed = moved;
+    inst->room = room;
+    inst->object_id = object_id;
+    if (const veh::VehicleDef* def = g_rt.defs.find(inst->def_id)) {
+        for (int w = 0; w < def->wheel_count; ++w) {
+            inst->prev_wheel_spin[w] = inst->sim.wheel_spin[w];
+            if (def->wheels[w].radius > 10.0f) inst->sim.wheel_spin[w] += moved / def->wheels[w].radius;
+        }
+    }
+}
+
+void set_legacy_bike_state(bool riding, int item, float x, float y, float z, float yaw, float speed, bool grounded) {
+    g_rt.legacy.bike_riding = riding;
+    g_rt.legacy.bike_item = item;
+    g_rt.legacy.bike_x = x; g_rt.legacy.bike_y = y; g_rt.legacy.bike_z = z;
+    g_rt.legacy.bike_yaw = yaw; g_rt.legacy.bike_speed = speed; g_rt.legacy.bike_ground = grounded;
+}
+
+void set_legacy_cycle_state(bool riding, int item, float x, float y, float z, float yaw, float speed, bool grounded) {
+    g_rt.legacy.cycle_riding = riding;
+    g_rt.legacy.cycle_item = item;
+    g_rt.legacy.cycle_x = x; g_rt.legacy.cycle_y = y; g_rt.legacy.cycle_z = z;
+    g_rt.legacy.cycle_yaw = yaw; g_rt.legacy.cycle_speed = speed; g_rt.legacy.cycle_ground = grounded;
+}
+
+// ---------------------------------------------------------------------------
+// Exact Section 3 `testctl` `veh` Command Handler (active only when cfg_testing())
+// ---------------------------------------------------------------------------
+bool testctl_command(const char* args) {
+    if (!cfg_testing() || !g_rt.ready) return false;
+    VehCmd cmd{};
+    if (!parse_veh_command(args, cmd)) {
+        log("veh: invalid command '%s'", args ? args : "");
+        return false;
+    }
+
+    auto find_by_id = [&](int id) -> VehicleInstance* {
+        for (int i = 0; i < g_rt.reg.slot_count(); ++i) {
+            VehicleInstance* inst = g_rt.reg.slot(i);
+            if (inst && inst->active && !inst->suspended && static_cast<int>(inst->handle.id) == id) return inst;
+        }
+        return nullptr;
+    };
+
+    switch (cmd.kind) {
+    case VehCmdKind::Spawn: {
+        if (!valid_room_index(cmd.room)) {
+            log("veh: spawn refused (invalid room=%d)", cmd.room);
+            return false;
+        }
+        uint8_t* lara = tr1::lara_item();
+        const float lx = lara ? static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X)) : 0.0f;
+        const float lz = lara ? static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z)) : 0.0f;
+        VehicleHandle h = g_rt.reg.acquire_carrier(cmd.def_id, CarrierRole::DataOnlyTest, -1, "",
+                                                   lx, lz, 0.0f, 1.0f,
+                                                   cmd.x_blk * 1024.0f, cmd.y_u, cmd.z_blk * 1024.0f,
+                                                   cmd.yaw_deg * kPi / 180.0f, cmd.room, &g_rt.garage,
+                                                   &street_carrier_occupied);
+        if (VehicleInstance* inst = g_rt.reg.find(h)) {
+            sync_carrier_to_native(*inst);
+            set_active_in_level(true);
+            log("veh: spawned inst=%u item=%d def=%s", inst->handle.id, inst->native_item, inst->def_id);
+            return true;
+        }
+        log("veh: spawn failed for def=%s", cmd.def_id);
+        return false;
+    }
+    case VehCmdKind::Cash: {
+        if (!test_garage_override()) {
+            log("veh: cash refused (no [vehicles] test_garage_file configured)");
+            return false;
+        }
+        g_rt.garage.pence = cmd.pence;
+        save_garage();
+        log("veh: cash set to %d pence", g_rt.garage.pence);
+        return true;
+    }
+    case VehCmdKind::Damage: {
+        VehicleInstance* inst = find_by_id(cmd.inst_id);
+        const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id) : nullptr;
+        if (!inst || !def) { log("veh: damage: unknown inst=%d", cmd.inst_id); return false; }
+        veh::DamageEvents ev{};
+        if (!VehicleRegistry::apply_direct_part_damage(*inst, *def, cmd.part_id, cmd.amount, ev)) {
+            log("veh: damage: unknown part '%s' on inst=%d", cmd.part_id, cmd.inst_id);
+            return false;
+        }
+        handle_damage_events(*inst, *def, ev);
+        log("veh: damaged inst=%d part=%s amt=%.1f", cmd.inst_id, cmd.part_id, cmd.amount);
+        return true;
+    }
+    case VehCmdKind::Burn: {
+        VehicleInstance* inst = find_by_id(cmd.inst_id);
+        const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id) : nullptr;
+        if (!inst || !def || !def->caps.can_burn) { log("veh: burn refused inst=%d", cmd.inst_id); return false; }
+        inst->health.engine_hp = 0.0f;
+        inst->health.fire_stage = veh::FireStage::FullFire;
+        inst->health.burn_timer = def->damage.burn_sec;
+        veh_audio::push_cue_3d(veh::SoundCue::FireRoar, 1.0f,
+                               inst->sim.x / 1024.0f, inst->sim.y / 1024.0f, inst->sim.z / 1024.0f);
+        log("veh: burn triggered inst=%d (burn_sec=%.1f)", cmd.inst_id, def->damage.burn_sec);
+        return true;
+    }
+    case VehCmdKind::AimShot: {
+        VehicleInstance* inst = find_by_id(cmd.inst_id);
+        const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id) : nullptr;
+        uint8_t* lara = tr1::lara_item();
+        if (!inst || !def || !lara) return false;
+        veh::Vec3 lpos{};
+        if (!find_part_local_center(*def, cmd.part_id, lpos)) lpos = def->damage.engine_pos;
+        const float cs = std::cos(inst->sim.yaw), sn = std::sin(inst->sim.yaw);
+        const float wx = inst->sim.x + lpos.x * cs + lpos.z * sn;
+        const float wy = inst->sim.y + lpos.y;
+        const float wz = inst->sim.z - lpos.x * sn + lpos.z * cs;
+        const float lx = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X));
+        const float ly = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Y) - tr1::GUN_HEIGHT);
+        const float lz = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z));
+        const float dx = wx - lx, dy = wy - ly, dz = wz - lz;
+        const float horiz = (std::max)(1.0f, std::hypot(dx, dz));
+        int16_t angles[2] = {ang_units(std::atan2(dx, dz)), ang_units(std::atan2(-dy, horiz))};
+        at<int16_t>(lara, tr1::ITEM_ROT_Y) = angles[0];
+        using FireFn = int(__fastcall*)(int, uint8_t*, uint8_t*, int16_t*);
+        reinterpret_cast<FireFn>(g_base + tr1::RVA_FIRE_WEAPON)(1, nullptr, lara, angles);
+        log("veh: aim_shot inst=%d part=%s", cmd.inst_id, cmd.part_id);
+        return true;
+    }
+    case VehCmdKind::Drive: {
+        VehicleInstance* inst = find_by_id(cmd.inst_id);
+        if (!inst) return false;
+        inst->script_count = 0;
+        inst->script_at = 0;
+        inst->script_tick = 0;
+        inst->script_active = false;
+        const char* p = cmd.script;
+        while (*p && inst->script_count < VehicleInstance::kMaxScriptSteps) {
+            while (*p == ' ' || *p == '\t') ++p;
+            if (!*p) break;
+            DriveScriptStep s{};
+            int n = 0;
+            while (*p && *p != ' ' && *p != '\t' && (*p < '0' || *p > '9')) {
+                if (n < 7) s.held[n++] = *p;
+                ++p;
+            }
+            s.ticks = std::atoi(p);
+            while (*p && *p != ' ' && *p != '\t') ++p;
+            if (s.ticks > 0) inst->script_steps[inst->script_count++] = s;
+        }
+        inst->script_active = (inst->script_count > 0);
+        log("veh: drive inst=%d (%d steps)", cmd.inst_id, inst->script_count);
+        return true;
+    }
+    case VehCmdKind::Bail: {
+        if (g_rt.phase == RidePhase::Driving) {
+            trigger_bail_out(tr1::lara_item());
+            return true;
+        }
+        return false;
+    }
+    case VehCmdKind::State: {
+        VehicleInstance* inst = find_by_id(cmd.inst_id);
+        if (!inst) { log("veh: state: unknown inst=%d", cmd.inst_id); return false; }
+        log("veh: state inst=%u pos=%.1f,%.1f,%.1f spd=%.1f hp=%.1f fire=%u lamps=0x%X bits=0x%X owned=%d bay=%d",
+            inst->handle.id, inst->sim.x, inst->sim.y, inst->sim.z, inst->sim.speed,
+            inst->health.engine_hp, static_cast<unsigned>(inst->health.fire_stage),
+            static_cast<unsigned>(inst->fx.lamp_mask), inst->health.mesh_bits,
+            inst->bay_index >= 0 ? 1 : 0, inst->bay_index);
+        return true;
+    }
+    default:
+        return false;
+    }
+}
+
+VehicleRegistry& registry() { return g_rt.reg; }
+
+}} // namespace trmod::veh_rt

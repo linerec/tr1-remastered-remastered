@@ -142,17 +142,27 @@ vec3 rk_wet_road(vec3 c,vec3 p,vec3 v,float dist) {
         shine+=vec3(1.,.62,.216)*glow*l.w*uHomeTime.z;
     }
     for(int i=0;i<int(uShowers.w);++i) {
-        vec4 a=uHomeCar[2*i], b=uHomeCar[2*i+1];
+        vec4 a=uHomeCar[2*i], b=uHomeCar[2*i+1], ext=uHomeCarExt[i];
+        int mask=int(ext.x+.5);
+        float hz=ext.z*step(.5,fract(uShowers.z*2.2));
+        float drv=rk_driving();
+        if(drv<=.001 && hz<=.001) continue;
         float signEnd=dot(rk_eye().xz-a.xz,b.xy)>0. ? 1.:-1.;
-        vec3 colour=signEnd>0.?vec3(1.19,.94,.57):vec3(.93,.038,.011)*(1.+a.w);
+        vec3 colour=signEnd>0.?vec3(1.19,.94,.57)*ext.y:vec3(.93,.038,.011)*(1.+a.w);
         vec2 toEye=rk_eye().xz-a.xz;
         float angle=abs(dot(toEye,b.xy))/max(1.,length(toEye));
-        colour*=smoothstep(.08,.73,angle);
-        for(int j=-1;j<=1;j+=2) {
+        float af=smoothstep(.08,.73,angle);
+        int jlo=(ext.w>.5 ? -1 : 0), jhi=(ext.w>.5 ? 1 : 0);
+        for(int j=jlo;j<=jhi;j+=2) {
+            int bit=(signEnd>0. ? (j>0 ? 1 : 0) : (j>0 ? 3 : 2));
+            bool on=((mask & (1 << bit)) != 0);
+            if(!on && hz<=.001) continue;
             vec3 l=a.xyz;
             l.xz+=signEnd*b.w*b.xy+float(j)*vec2(b.y,-b.x)*b.z;
             float outward=signEnd*dot(p.xz-l.xz,b.xy);
-            shine+=colour*rk_driving()*rk_glint(p,reflected,l,.066)*smoothstep(-105.,230.,outward);
+            float gl=rk_glint(p,reflected,l,.066)*smoothstep(-105.,230.,outward)*af;
+            if(on && drv>.001) shine+=colour*drv*gl;
+            if(hz>.001) shine+=vec3(1.15,.58,.05)*hz*gl;
         }
     }
     float grainLight=mix(.46,.98,grain);
@@ -224,28 +234,41 @@ float rk_flakes(vec3 eye,vec3 dir,float dist) {
 }
 vec3 rk_traffic_halo(vec3 eye,vec3 dir,float dist) {
     vec3 glow=vec3(0.);
+    float drv=rk_driving();
     for(int i=0;i<int(uShowers.w);++i) {
-        vec4 a=uHomeCar[i*2], b=uHomeCar[i*2+1];
+        vec4 a=uHomeCar[i*2], b=uHomeCar[i*2+1], ext=uHomeCarExt[i];
+        int mask=int(ext.x+.5);
+        float hz=ext.z*step(.5,fract(uShowers.z*2.2));
+        if(drv<=.001 && hz<=.001) continue;
         vec3 rel=a.xyz-eye;
         float facing=dot(rel.xz,b.xy);
         float s=facing<0.?1.:-1.;
         float strength=smoothstep(.23,.84,abs(facing)/max(length(rel),1.));
         if(strength<=0. || length(rel)>dist+b.w+600.) continue;
         rel.xz+=s*b.w*b.xy;
-        for(int j=-1;j<=1;j+=2) {
+        int jlo=(ext.w>.5 ? -1 : 0), jhi=(ext.w>.5 ? 1 : 0);
+        for(int j=jlo;j<=jhi;j+=2) {
+            int bit=(s>0. ? (j>0 ? 1 : 0) : (j>0 ? 3 : 2));
+            bool on=((mask & (1 << bit)) != 0);
+            if(!on && hz<=.001) continue;
             vec3 l=rel;
             l.xz+=float(j)*vec2(b.y,-b.x)*b.z;
             float t=dot(l,dir);
             if(t<=0. || t>dist+72.) continue;
             float size=length(l-t*dir);
             if(size>380.)continue;
-            vec3 tint=s>0.?vec3(1.,.84,.58):vec3(1.,.028,.011)*(1.+a.w);
             float halo=exp2(-.000061*size*size)*(.15+.095*uShowers.x);
             float core=1.-smoothstep(26.,53.+uRes.y*t*.46,size);
-            glow+=strength*tint*(.83*core+halo);
+            if(on && drv>.001) {
+                vec3 tint=s>0.?vec3(1.,.84,.58)*ext.y:vec3(1.,.028,.011)*(1.+a.w);
+                glow+=strength*tint*(.83*core+halo)*drv;
+            }
+            if(hz>.001) {
+                glow+=strength*vec3(1.15,.55,.04)*(.83*core+halo)*hz;
+            }
         }
     }
-    return glow*rk_driving();
+    return glow;
 }
 vec3 rk_weather(vec3 c,float depth) {
     if(uShowers.x+uShowers.y+uShowers.w+uSnowAir.x<=0.)return c;

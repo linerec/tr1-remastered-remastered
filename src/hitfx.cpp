@@ -184,6 +184,15 @@ void shot_to_air(int weapon, int result, uint8_t* target, const int16_t* angles,
 int __fastcall fire_hook(int weapon, uint8_t* target, uint8_t* src, int16_t* angles) {
     const int16_t hp0 = target ? *reinterpret_cast<int16_t*>(target + tr1::ITEM_HITPOINTS) : 0;
     const uintptr_t ret = reinterpret_cast<uintptr_t>(_ReturnAddress());   // (the hook is jumped to: the caller's)
+    if (VehicleShotFn intercept = hitfx_vehicle_interceptor()) {
+        bool caught = false;
+        __try {
+            caught = intercept(weapon, target, src, angles, ret);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            caught = false;
+        }
+        if (caught) return -1;
+    }
     g_fire_target = target;
     g_fire_best = -1;
     const int r = g_orig_fire(weapon, target, src, angles);

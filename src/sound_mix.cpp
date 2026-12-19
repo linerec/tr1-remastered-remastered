@@ -453,15 +453,57 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
     engine.gain *= state.sfx * distance_gain(std::sqrt(ex * ex + ey * ey + ez * ez), 4, 60) * (state.water ? 0.45f : 1);
     engine.pan = pan(state.eye, state.engine_at, state.forward_x, state.forward_z) * 0.6f;
     engine.on = engine.on && running;
+
+    // Unified multi-timbre vehicle audio bridge (src/vehicle_sound_bridge.h, leaves src/sound.h untouched).
+    veh_audio::Snapshot vsnap{};
+    veh_audio::CueEvent vcues[veh_audio::kCueQueueCap]{};
+    const int n_vcues = veh_audio::drain(vsnap, vcues, veh_audio::kCueQueueCap);
+    if (vsnap.reset_pending) {
+        veh_audio_.reset();
+        veh_tail_ = 0;
+    }
+    for (int i = 0; i < n_vcues; ++i) {
+        float cgain = vcues[i].trig.intensity * state.sfx;
+        float cpan  = vcues[i].trig.pan;
+        if (vcues[i].positioned) {
+            const Point cp{vcues[i].pos[0], vcues[i].pos[1], vcues[i].pos[2]};
+            const float cx = cp.x - state.eye.x, cy = cp.y - state.eye.y, cz = cp.z - state.eye.z;
+            const float cd = std::sqrt(cx * cx + cy * cy + cz * cz);
+            cgain *= distance_gain(cd, 4.0f, 60.0f) * (state.water ? 0.45f : 1.0f);
+            cpan = pan(state.eye, cp, state.forward_x, state.forward_z) * 0.6f;
+        }
+        if (cgain > 0.004f) {
+            veh_audio_.trigger(vcues[i].trig.cue, cgain, cpan);
+            veh_tail_ = 44100 * 2;
+        }
+    }
+    veh::AudioParams vpar = vsnap.params;
+    const Point vpos{vsnap.pos[0], vsnap.pos[1], vsnap.pos[2]};
+    const float vx = vpos.x - state.eye.x, vy = vpos.y - state.eye.y, vz = vpos.z - state.eye.z;
+    const float vd = std::sqrt(vx * vx + vy * vy + vz * vz);
+    vpar.gain *= state.sfx * distance_gain(vd, 4.0f, 60.0f) * (state.water ? 0.45f : 1.0f);
+    vpar.pan = pan(state.eye, vpos, state.forward_x, state.forward_z) * 0.6f;
+    vpar.on = vpar.on && running;
+    vpar.horn_on = vpar.horn_on && running;
+    vpar.alarm_on = vpar.alarm_on && running;
+    if (!running) vpar.fire_intensity = 0.0f;
+    veh_audio_.set(vpar);
+    const bool veh_mix_on = (vsnap.active && running) || veh_tail_ > 0;
+    if (vsnap.active && running) veh_tail_ = 44100;
+
     const bool roof=!state.outside || state.underCover;
     const float rainGain=state.level==0 && !state.water && running ?
         state.rain*state.sfx*state.beds*(roof?.27f:1.f) : 0.f;
     constexpr size_t kPiece = 256;
     float piece[2][kPiece];
+    float vpiece[2][kPiece];
     for (size_t frame = 0; frame < frames; ++frame) {
         if (frame % kPiece == 0) {
+            const size_t chunk = (std::min)(kPiece, frames - frame);
             memset(piece, 0, sizeof(piece));
-            engine_.render(piece[0], piece[1], (std::min)(kPiece, frames - frame), engine);
+            engine_.render(piece[0], piece[1], chunk, engine);
+            memset(vpiece, 0, sizeof(vpiece));
+            if (veh_mix_on) veh_audio_.render(vpiece[0], vpiece[1], static_cast<int>(chunk), 44100.0f);
         }
         master_ = approach(master_, audible ? 1.0f : 0.0f, 1.0f / 4410);
         float sum[2] = {};
@@ -513,6 +555,14 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
         for (int ch = 0; ch < 2; ++ch) {
             engine_low_[ch] += engine_cut_ * (piece[ch][frame % kPiece] - engine_low_[ch]);
             sum[ch] += engine_low_[ch] * master_;
+        }
+        if (veh_mix_on) {
+            veh_cut_ = approach(veh_cut_, state.water ? 0.045f : 1.0f, 1.0f / 2205);
+            for (int ch = 0; ch < 2; ++ch) {
+                veh_low_[ch] += veh_cut_ * (vpiece[ch][frame % kPiece] * 14000.0f - veh_low_[ch]);
+                sum[ch] += veh_low_[ch] * master_;
+            }
+            if (veh_tail_ > 0) --veh_tail_;
         }
         for (int ch = 0; ch < 2; ++ch) stereo[frame * 2 + ch] = static_cast<int16_t>(clamp(static_cast<float>(stereo[frame * 2 + ch]) + sum[ch], -32768.0f, 32767.0f));
     }

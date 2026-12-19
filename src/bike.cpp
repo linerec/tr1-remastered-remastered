@@ -38,6 +38,7 @@
 #include "engine_voice.h"
 #include "game_tr1.h"
 #include "sound.h"
+#include "vehicle_rt.h"
 
 namespace trmod {
 namespace {
@@ -690,8 +691,10 @@ void give_up(const char* where) {
 }
 bool ride_guarded(uint8_t* lara) {   // true: this was Lara's tick
     __try {
+        if (veh_rt::handle_lara_tick(lara)) return true;
         if (road::ride.active()) return road::tick(lara);
         if (drive.active()) return estate_tick(lara);
+        if (!g_data.ready) return false;
         if (g_ride.starting) get_on(lara);
         g_ride.starting = false;
         g_ride.missed = 0;
@@ -701,6 +704,8 @@ bool ride_guarded(uint8_t* lara) {   // true: this was Lara's tick
             return false;
         }
         ride_tick(lara);
+        veh_rt::set_legacy_bike_state(g_ride.phase != PARKED, g_data.item, g_ride.s.x, g_ride.s.y(), g_ride.s.z,
+                                      g_ride.s.yaw, g_ride.s.speed, g_ride.s.ground());
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         road::reset();
@@ -712,7 +717,8 @@ bool ride_guarded(uint8_t* lara) {   // true: this was Lara's tick
     return true;
 }
 void __fastcall above_water_hook(uint8_t* lara) {
-    if (g_data.ready && lara == g_loaded_item && ride_guarded(lara)) return;
+    if ((g_data.ready || drive.ready || road::ride.ready || veh_rt::is_ready()) &&
+        lara == g_loaded_item && ride_guarded(lara)) return;
     g_orig_above_water(lara);
 }
 
@@ -765,34 +771,38 @@ void load_level(int level) {
     g_ride = Ride();
     sound::engine(EngineSound(), 0, 0, 0);
     Data d;
-    if (!read_data(level, &d)) return;
-    g_data = d;
-    uint8_t* o = bike_object();
-    at<void*>(o, tr1::OBJECT_CONTROL) = reinterpret_cast<void*>(&control_none);
-    at<void*>(o, tr1::OBJECT_COLLISION) = reinterpret_cast<void*>(&collision);
-    at<int16_t>(o, OBJECT_SHADOW) = 150;
-    void*& draw = at<void*>(o, tr1::OBJECT_DRAW);
-    if (draw != reinterpret_cast<void*>(&draw_hook)) {
-        g_orig_draw = reinterpret_cast<DrawFn>(draw);
-        draw = reinterpret_cast<void*>(&draw_hook);
+    if (read_data(level, &d)) {
+        g_data = d;
+        uint8_t* o = bike_object();
+        at<void*>(o, tr1::OBJECT_CONTROL) = reinterpret_cast<void*>(&control_none);
+        at<void*>(o, tr1::OBJECT_COLLISION) = reinterpret_cast<void*>(&collision);
+        at<int16_t>(o, OBJECT_SHADOW) = 150;
+        void*& draw = at<void*>(o, tr1::OBJECT_DRAW);
+        if (draw != reinterpret_cast<void*>(&draw_hook)) {
+            g_orig_draw = reinterpret_cast<DrawFn>(draw);
+            draw = reinterpret_cast<void*>(&draw_hook);
+        }
+        uint8_t* it = bike_item();
+        const float x = static_cast<float>(at<int32_t>(it, tr1::ITEM_POS_X)), y = static_cast<float>(at<int32_t>(it, tr1::ITEM_POS_Y));
+        const float z = static_cast<float>(at<int32_t>(it, tr1::ITEM_POS_Z));
+        {
+            GameWorld w(at<int16_t>(it, tr1::ITEM_ROOM), x, y, z);
+            bike::place(g_ride.s, w, x, y, z, radians(at<int16_t>(it, tr1::ITEM_ROT_Y)));
+        }
+        g_ride.s.lean = PARKED_LEAN;
+        g_ride.fork = PARKED_FORK;
+        put_bike();
+        pose_model();
+        g_data.ready = true;
+        log("bike: item %d at %.2f %.2f, room %d, floor %.0f; riding animations from %d; %d pictures in the level", d.item, x / 1024,
+            z / 1024, at<int16_t>(it, tr1::ITEM_ROOM), g_ride.s.y(), d.anim, global<uint16_t>(tr1::RVA_TEX_COUNT));
     }
-    uint8_t* it = bike_item();
-    const float x = static_cast<float>(at<int32_t>(it, tr1::ITEM_POS_X)), y = static_cast<float>(at<int32_t>(it, tr1::ITEM_POS_Y));
-    const float z = static_cast<float>(at<int32_t>(it, tr1::ITEM_POS_Z));
-    {
-        GameWorld w(at<int16_t>(it, tr1::ITEM_ROOM), x, y, z);
-        bike::place(g_ride.s, w, x, y, z, radians(at<int16_t>(it, tr1::ITEM_ROT_Y)));
-    }
-    g_ride.s.lean = PARKED_LEAN;
-    g_ride.fork = PARKED_FORK;
-    put_bike();
-    pose_model();
-    g_data.ready = true;
+    // Cars and bicycle are decoupled from GYM.BIK so missing .BIK never disables them.
+    // Clear resident_skin before veh_rt installs its wrappers so the chain is always rebuilt cleanly.
+    resident_skin::clear();
     estate_load(level);
-    if (level==0) resident_skin::load();
-    if (level==0) road::load();
-    log("bike: item %d at %.2f %.2f, room %d, floor %.0f; riding animations from %d; %d pictures in the level", d.item, x / 1024,
-        z / 1024, at<int16_t>(it, tr1::ITEM_ROOM), g_ride.s.y(), d.anim, global<uint16_t>(tr1::RVA_TEX_COUNT));
+    if (level == 0) resident_skin::load();
+    if (level == 0) road::load();
 }
 
 void test_tick() {
@@ -839,14 +849,20 @@ void level_tick() {
         g_loaded_item = lara;
         g_loaded_level = level;
         if (lara) load_level(level);
-        else g_data.ready = false;
+        else { g_data.ready = false; veh_rt::on_level_exit(false); }
     }
-    if (!g_data.ready) return;
+    veh_rt::pre_tick(lara);
+    if (!g_data.ready && !drive.ready && !road::ride.ready && !veh_rt::is_ready()) return;
+    veh_rt::set_legacy_bike_state(g_data.ready && g_ride.phase != PARKED, g_data.item,
+                                  g_ride.s.x, g_ride.s.y(), g_ride.s.z, g_ride.s.yaw, g_ride.s.speed, g_ride.s.ground());
+    veh_rt::set_legacy_cycle_state(road::ride.active(), road::item,
+                                   road::ride.s.x, road::ride.s.y(), road::ride.s.z, road::ride.s.yaw,
+                                   road::ride.s.speed, road::ride.s.ground());
     if (road::ride.active()) {
         if (++road::ride.missed > 2) road::leave(lara);
         return;
     }
-    if (cfg_testing() && !drive.active()) test_tick();
+    if (g_data.ready && cfg_testing() && !drive.active()) test_tick();
     if (drive.active() && ++drive.missed > 2) {
         if (drive.phase != PARKED) estate_camera(false);
         drive.request = drive.stop = false;
@@ -880,6 +896,12 @@ void bike_pre() {
         give_up("while the level's bike was set up");
     }
 }
+void bike_post() {
+    if (g_dead) return;
+    __try {
+        veh_rt::post_tick(tr1::lara_item());
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
 
 float cfg_float(const wchar_t* key, float def, float lo, float hi) {
     wchar_t buf[24], d[24];
@@ -908,6 +930,10 @@ bool bike_init() {
         g_hooked = true;
     }
     bike_mod.on = true;
+    veh_rt::init();
+    level_lifecycle_register([](int, bool exiting) {
+        if (exiting) bike_level_end();
+    });
     log("bike: hooked LaraAboveWater at +0x%X; top speed %.0f, acceleration %.1f, steering x%.2f", RVA_LARA_ABOVE_WATER, g_tuning.top,
         g_tuning.accel, steering);
     return true;
@@ -915,7 +941,10 @@ bool bike_init() {
 
 }  // namespace
 
-bool bike_riding() { return g_data.ready && (road::ride.active() || drive.active() || g_ride.phase != PARKED || g_ride.starting); }
+bool bike_riding() {
+    return veh_rt::is_riding() || road::ride.active() || drive.active() ||
+           (g_data.ready && (g_ride.phase != PARKED || g_ride.starting));
+}
 
 bool cycle_prompt() { return road::ride.ready && (road::ride.active() || road::offer()==1); }
 bool cycle_intro(bool allowed) {
@@ -940,7 +969,10 @@ bool cycle_intro(bool allowed) {
 }
 bool estate_car_prompt() { return drive.ready && (drive.active() || estate_offer() == 1); }
 bool estate_car_blocks(double x,double y,double z,double radius,double fromX,double fromZ,bool ignoreDriver) {
+    if (veh_rt::blocks_npc(x, y, z, radius, fromX, fromZ, ignoreDriver)) return true;
     if (!drive.ready) return false;
+    // When veh_rt owns item 239 (moorland90) and legacy estate drive is inactive, do not keep a ghost OBB at Market Mews.
+    if (veh_rt::is_ready() && !drive.active()) return false;
     if (drive.item!=street::wagon && std::fabs(y-drive.homeCar.y)<850) {
         const float d=estate::distance(drive.homeCar,float(x),float(z));
         if(d<radius && d<estate::distance(drive.homeCar,float(fromX),float(fromZ)))return true;
@@ -952,18 +984,20 @@ bool estate_car_blocks(double x,double y,double z,double radius,double fromX,dou
 }
 
 int bike_offer() {
-    if (!g_data.ready) return 0;
     __try {
+        const int vo = veh_rt::offer(tr1::lara_item(), nullptr, false);
+        if (vo || veh_rt::is_riding()) return vo;
         const int roadster=road::offer();
         if (roadster || road::ride.active()) return roadster;
         const int car = estate_offer();
         if (car || drive.active()) return car;
-        return offer();
+        return g_data.ready ? offer() : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
 }
 void bike_act() {
+    if (veh_rt::act(tr1::lara_item())) return;
     if (road::ride.active()) {
         if (road::ride.phase==RIDING) road::ride.stop=true;
         return;
@@ -985,6 +1019,7 @@ void bike_act() {
     }
 }
 void bike_level_end() {
+    veh_rt::on_level_exit(false);
     resident_skin::clear();
     if (road::ride.ready) g_loaded_item=nullptr;
     road::reset();
@@ -994,14 +1029,14 @@ void bike_level_end() {
         g_loaded_item = nullptr;
         __try { vehicle_field(0); } __except (EXCEPTION_EXECUTE_HANDLER) {}
     }
+    g_loaded_item = nullptr;
     if (g_ride.phase == PARKED) return;
     g_ride.phase = PARKED;
-    g_loaded_item = nullptr;
     __try {
         vehicle_field(0);
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 
-Mod bike_mod = {"bike", nullptr, bike_init, bike_pre, nullptr, nullptr, false, false};   // no menu entry
+Mod bike_mod = {"bike", nullptr, bike_init, bike_pre, bike_post, nullptr, false, false};   // no menu entry
 
 }  // namespace trmod

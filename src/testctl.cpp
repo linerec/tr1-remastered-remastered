@@ -306,6 +306,11 @@ bool run_queue() {
             else { log("testctl: weather: no kind '%s'", k.c_str()); continue; }
             if (speed >= 0) weather::set_speed(speed);
             log("testctl: weather %s", k.c_str());
+        } else if (op == "veh") {
+            std::string cmd;
+            std::getline(in >> std::ws, cmd);
+            auto fn = testctl_veh_handler();
+            if (!fn || !fn(cmd.c_str())) log("testctl: veh refused: %s", cmd.c_str());
         } else if (op == "tp") {
             int x = 0, y = 0, z = 0, room = -1;
             double yaw = 0;

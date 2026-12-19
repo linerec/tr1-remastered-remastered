@@ -36,6 +36,7 @@
 #include "game_tr1.h"
 #include "map_core.h"
 #include "home_objectives.h"
+#include "vehicle_render.h"
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 #pragma comment(lib, "gdi32.lib")
@@ -210,7 +211,8 @@ bool update_marks(trmap::Level& L, bool* keep) {
         const int16_t obj = *reinterpret_cast<const int16_t*>(it + tr1::ITEM_OBJECT);
         const int16_t state = *reinterpret_cast<const int16_t*>(it + tr1::ITEM_STATE);
         const int status = (*reinterpret_cast<const uint16_t*>(it + tr1::ITEM_FLAGS) & tr1::ITEM_STATUS_MASK) >> 1;
-        const bool hidden = status == 3 || trmap::mark_kind(obj, nullptr) != m.kind || quest_npc_item(m.item);
+        const bool hidden = status == 3 || trmap::mark_kind(obj, nullptr) != m.kind || quest_npc_item(m.item) ||
+                            veh_rt::vehicle_is_item(m.item);
         bool done = m.done, have = m.have, used = m.used;
         switch (m.kind) {
             case trmap::kMarkKeyhole:
@@ -677,6 +679,7 @@ void paint_big(Layer& L, const Pose& pose, double cx, double cz, double ppu,
     const int m = std::max(18, L.h * 30 / 1000);
     if (left) {
         guide::pins(L,page,focus,v,left);
+        if (number == 0 && veh_rt::active_in_level()) guide::vehicle_pins(L,v,left);
         guide::panel(L,page,focus,left);
         paint_key(L,marks,std::max(3,L.h/72),L.h-std::max(14,L.h*49/1000)*5);
         wchar_t keys[120];
@@ -702,6 +705,7 @@ void paint_big(Layer& L, const Pose& pose, double cx, double cz, double ppu,
     swprintf_s(hint, L"drag / W A S D: move   \x00B7   wheel / + -: zoom   \x00B7   right click / Space: Lara   \x00B7   %ls / Esc: close",
                g_key_name);
     text(L, hint, L.f_small, L.w / 2, L.h - m, 1, RGB(150, 150, 160));
+    if (number == 0 && veh_rt::active_in_level()) guide::vehicle_pins(L, v, 0);
     if (g_marks_on) paint_key(L, marks, m);
 }
 
@@ -815,6 +819,7 @@ void tick_big(ULONGLONG now) {
     mix(static_cast<uint64_t>(std::llround(g_cz * 4.0)));
     mix(static_cast<uint64_t>(std::llround(g_ppu * 1e7)));
     mix(static_cast<uint64_t>(g_seen_ver));
+    if (veh_rt::active_in_level()) mix(veh_rt::map_pins_rev());
     mix(static_cast<uint64_t>(pose.x) * 31 + static_cast<uint64_t>(pose.z) * 131 + static_cast<uint64_t>(pose.yaw) * 7 +
         static_cast<uint64_t>(pose.y));
     const bool repaint = sig != g_sig;
@@ -867,6 +872,7 @@ void paint_mini(Layer& L, const Pose& pose, const objectives::Page& page, double
         ReleaseSRWLockShared(&g_lock);
     }
     if (page.count) guide::mini(L,page,pose,rot,v.ppu);
+    if (g_level.number == 0 && veh_rt::active_in_level()) guide::vehicle_mini(L,pose,rot,v.ppu);
     if (g_marks_on || page.count) {
         // Her arrow stays on top of a marker she stands on.
         const double a = std::min(20.0, std::max(9.0, size * 0.075));
@@ -915,6 +921,7 @@ void tick_mini(ULONGLONG now) {
     mix(static_cast<uint64_t>(pose.yaw / 64));
     mix(static_cast<uint64_t>(std::llround(rot * 360.0)));   // a sixth of a degree
     mix(static_cast<uint64_t>(g_seen_ver));
+    if (veh_rt::active_in_level()) mix(veh_rt::map_pins_rev());
     if (g_marks_on) {
         AcquireSRWLockShared(&g_lock);
         const bool ping = trmap::marks_pinging(g_level, static_cast<uint32_t>(now));

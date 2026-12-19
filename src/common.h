@@ -259,6 +259,84 @@ bool facing_air_redirect(int16_t dir);
 // Folder of this DLL (where trr.ini lives), without a trailing backslash.
 const wchar_t* module_dir();
 
+// --- shared one-shot level-loop hook (0x174C0, independent of [sound] enabled=0) ---
+using LevelLifecycleFn = void(*)(int demo, bool exiting);
+struct LevelLifecycle {
+    static constexpr int kMaxCb = 8;
+    using LevelFn = int(__fastcall*)(int);
+    LevelFn orig = nullptr;
+    LevelLifecycleFn cbs[kMaxCb] = {};
+    int count = 0;
+    volatile LONG gen = 0;
+    bool installed = false;
+    bool tried = false;
+};
+inline LevelLifecycle& level_lifecycle() { static LevelLifecycle s; return s; }
+inline uint32_t level_lifecycle_gen() {
+    return static_cast<uint32_t>(InterlockedCompareExchange(&level_lifecycle().gen, 0, 0));
+}
+inline void level_lifecycle_register(LevelLifecycleFn fn) {
+    auto& lc = level_lifecycle();
+    if (!fn) return;
+    for (int i = 0; i < lc.count; ++i) if (lc.cbs[i] == fn) return;
+    if (lc.count < LevelLifecycle::kMaxCb) lc.cbs[lc.count++] = fn;
+}
+inline int __fastcall level_lifecycle_hook(int demo) {
+    auto& lc = level_lifecycle();
+    InterlockedIncrement(&lc.gen);
+    for (int i = 0; i < lc.count; ++i) if (lc.cbs[i]) lc.cbs[i](demo, false);
+    const int r = lc.orig ? lc.orig(demo) : 0;
+    InterlockedIncrement(&lc.gen);
+    for (int i = 0; i < lc.count; ++i) if (lc.cbs[i]) lc.cbs[i](demo, true);
+    return r;
+}
+inline bool level_lifecycle_install() {
+    auto& lc = level_lifecycle();
+    if (lc.installed) return true;
+    if (lc.tried) return false;
+    lc.tried = true;
+    static const uint8_t expected[] = {0x48, 0x89, 0x5C, 0x24, 0x08};
+    void* original = nullptr;
+    if (!install_entry_hook(g_base + 0x174C0, expected, sizeof(expected), sizeof(expected),
+                            reinterpret_cast<void*>(&level_lifecycle_hook), &original))
+        return false;
+    lc.orig = reinterpret_cast<LevelLifecycle::LevelFn>(original);
+    lc.installed = true;
+    return true;
+}
+
+// --- shared unconditional skin-bone & body-part dispatchers (headshot.cpp, independent of knock_off) ---
+using SkinBonesCb = void(*)(uint8_t* item);
+using BodyPartCb = bool(*)(int16_t fxn);
+struct SharedAnimHooks {
+    static constexpr int kMax = 4;
+    SkinBonesCb skin_cbs[kMax] = {};
+    int skin_n = 0;
+    BodyPartCb part_cbs[kMax] = {};
+    int part_n = 0;
+};
+inline SharedAnimHooks& shared_anim_hooks() { static SharedAnimHooks s; return s; }
+inline void skin_bones_register(SkinBonesCb fn) {
+    auto& h = shared_anim_hooks();
+    if (!fn) return;
+    for (int i = 0; i < h.skin_n; ++i) if (h.skin_cbs[i] == fn) return;
+    if (h.skin_n < SharedAnimHooks::kMax) h.skin_cbs[h.skin_n++] = fn;
+}
+inline void body_part_register(BodyPartCb fn) {
+    auto& h = shared_anim_hooks();
+    if (!fn) return;
+    for (int i = 0; i < h.part_n; ++i) if (h.part_cbs[i] == fn) return;
+    if (h.part_n < SharedAnimHooks::kMax) h.part_cbs[h.part_n++] = fn;
+}
+bool shared_anim_hooks_install();
+
+// --- pre-impact vehicle gunshot interceptor (hitfx.cpp) and testctl veh callback ---
+using VehicleShotFn = bool(*)(int weapon, uint8_t* target, uint8_t* src, const int16_t* angles, uintptr_t ret);
+inline VehicleShotFn& hitfx_vehicle_interceptor() { static VehicleShotFn fn = nullptr; return fn; }
+
+using TestctlVehFn = bool(*)(const char* args);
+inline TestctlVehFn& testctl_veh_handler() { static TestctlVehFn fn = nullptr; return fn; }
+
 // --- input gate (gate.cpp): while a TRR screen that takes the keyboard is open the game reads no input; afterwards
 // what is still held is ignored until let go. Any thread. ---
 enum { GATE_MENU = 1, GATE_MAP = 2, GATE_DIALOGUE = 4, GATE_TOWN = 8 };

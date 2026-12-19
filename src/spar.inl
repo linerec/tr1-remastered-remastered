@@ -620,7 +620,14 @@ bool spar_reaction(size_t k, uint8_t* it, uint8_t* lara) {
         update_body(it,i,s);
         return true;
     }
-    if (--mind.life <= 0 || (mind.hostile() && (hp <= 0 || bike_riding() || std::fabs(a.y-b.y) > 650))) {
+    int thief_owner = -1, thief_veh = -1;
+    const bool theft_here = veh_rt::theft_owner_hostile(&thief_owner, &thief_veh) && (i == thief_owner);
+    if (theft_here && mind.mood == spar::Calm) {
+        mind.mood = spar::Rush;
+        mind.life = 260;
+        mind.wind = 0;
+    }
+    if (--mind.life <= 0 || (mind.hostile() && (hp <= 0 || (!theft_here && bike_riding()) || std::fabs(a.y-b.y) > 650))) {
         if (mind.mood == Return) return stop();
         mind.mood = Return;
         mind.life = 220;
@@ -631,6 +638,9 @@ bool spar_reaction(size_t k, uint8_t* it, uint8_t* lara) {
     float dx = (home ? mind.x : escape ? mind.dangerX : a.x) - b.x;
     float dz = (home ? mind.z : escape ? mind.dangerZ : a.z) - b.z;
     float d = std::hypot(dx,dz);
+    if (theft_here && mind.hostile() && d <= 520.0f) {
+        veh_rt::theft_owner_pull_out(lara);
+    }
     if (home && d <= 24) {
         npc_move(it,i,mind.x,mind.z);
         yaw = mind.yaw;

@@ -69,13 +69,14 @@ Write-Text "$top\SOUNDS.md" (Get-Content "$root\docs\SOUNDS.md" -Raw -Encoding U
 if ($LarasHome) {
     $hb = Join-Path $LarasHome 'build'
     $dst = "$top\LarasHome\1"
-    foreach ($d in 'DATA', 'SFX', 'TEX', 'ITEM', 'trr_quests', 'trr_sounds') { New-Item -ItemType Directory -Force "$dst\$d" | Out-Null }
+    foreach ($d in 'DATA', 'SFX', 'TEX', 'ITEM', 'trr_quests', 'trr_sounds', 'trr_vehicles') { New-Item -ItemType Directory -Force "$dst\$d" | Out-Null }
     foreach ($f in 'GYM.PHD', 'GYM.TRG', 'GYM.TEX', 'GYM.PDP', 'GYM.MAP', 'GYM.CLB', 'GYM.BIK') {
         if (-not (Test-Path "$hb\$f")) { throw "Lara's Home: $hb\$f is missing" }
         Copy-Item "$hb\$f" "$dst\DATA\$f"
     }
     # The town's vehicles (laras_home\westborough_build.py): which models can be driven, and how.
     if (Test-Path "$hb\GYM.DRV") { Copy-Item "$hb\GYM.DRV" "$dst\DATA\GYM.DRV" }
+    if (Test-Path "$hb\GYM.SRF") { Copy-Item "$hb\GYM.SRF" "$dst\DATA\GYM.SRF" }
     # trg_size.h allocates a separate buffer above 64 MiB. LoadTRG uses signed lengths.
     $size = (Get-Item "$dst\DATA\GYM.TRG").Length
     if (!$size -or $size -gt [int]::MaxValue) { throw "Lara's Home: unsupported GYM.TRG size $size" }
@@ -83,6 +84,10 @@ if ($LarasHome) {
     if (Test-Path "$hb\trr_materials") {
         New-Item -ItemType Directory "$dst\trr_materials" | Out-Null
         Copy-Item "$hb\trr_materials\*.DDS" "$dst\trr_materials"
+    }
+    if (Test-Path "$hb\VFX") {
+        New-Item -ItemType Directory -Force "$dst\VFX" | Out-Null
+        Copy-Item "$hb\VFX\*.dds" "$dst\VFX"
     }
     if (Test-Path "$hb\trr_video") {
         New-Item -ItemType Directory "$dst\trr_video" | Out-Null
@@ -95,10 +100,15 @@ if ($LarasHome) {
     Copy-Item "$hb\ITEM\*.TRM" "$dst\ITEM\"
     Copy-Item (Join-Path $LarasHome 'quests\*.quest') "$dst\trr_quests\"
     Copy-Item (Join-Path $LarasHome 'sounds\*.sound') "$dst\trr_sounds\"
+    $vehDefs = Join-Path $LarasHome 'vehicles_def\*.vehicle'
+    if (Test-Path $vehDefs) { Copy-Item $vehDefs "$dst\trr_vehicles\" }
     $audio = @("$hb\SOUND")
     if ($Cinema) {
         foreach ($ext in 'PHD','PDP','MOT','DRV','SET','GRP') {
             Copy-Item -LiteralPath "$Cinema\DATA\GYM.$ext" -Destination "$dst\DATA" -Force
+        }
+        if (Test-Path -LiteralPath "$Cinema\DATA\GYM.SRF") {
+            Copy-Item -LiteralPath "$Cinema\DATA\GYM.SRF" -Destination "$dst\DATA" -Force
         }
         foreach ($file in 'home.quest','home.ko.quest') {
             Copy-Item -LiteralPath "$Cinema\trr_quests\$file" -Destination "$dst\trr_quests" -Force
