@@ -500,7 +500,7 @@ struct CarSeatRig {
     float torso_recline_deg  = 12.0f;
     float head_pitch_deg     = -14.0f;
     float half_width         = 358.0f;
-    int   enter_ticks        = 28;
+    int   enter_ticks        = 20;
 };
 
 // Forward-kinematics evaluation of a packed 15-joint Lara frame (using exact GYM.PHD rig-0 offsets).
@@ -518,7 +518,22 @@ CarRiderPlan select_car_rider_plan(int object_id, const veh::SeatDef* seat, int 
 bool  solve_car_rider_frame(const CarSeatRig& rig, int enter_side, CarRiderPhase phase,
                             float frame_f, float steer, LaraRiderFrame& out);
 bool  solve_car_walk_frame(float walk_phase_rad, LaraRiderFrame& out);
+bool  solve_car_walk_frame_local(float walk_phase_rad, float car_lx, float car_lz, float rel_yaw_rad,
+                                 LaraRiderFrame& out);
 bool  eval_lara_frame_pose(const LaraRiderFrame& frame, LaraPoseEval& out);
+
+// Exact TR1 item transform helpers (RotYXZ = Ry(yaw) * Rx(pitch) * Rz(roll)) for ride_log & veh state.
+void  car_local_to_world(float car_x, float car_y, float car_z, float yaw, float pitch, float roll,
+                         float lx, float ly, float lz, float& wx, float& wy, float& wz);
+void  world_to_car_local(float car_x, float car_y, float car_z, float yaw, float pitch, float roll,
+                         float wx, float wy, float wz, float& lx, float& ly, float& lz);
+void  compute_lara_seat_offset(float lara_x, float lara_y, float lara_z,
+                               float lara_yaw, float lara_pitch, float lara_roll,
+                               int16_t root_x, int16_t root_y, int16_t root_z,
+                               float car_x, float car_y, float car_z,
+                               float car_yaw, float car_pitch, float car_roll,
+                               const CarSeatRig& rig,
+                               float out_seat_w[3], float out_off_car[3]);
 
 // Replay TR1 linear meshtree onto float[n][12] skinning matrices (preserving out[0..11] bone-0 transform).
 // Bind-pose TRM vertices are transformed by R_skin[k] = R_0 * R_k, t_skin[k] = t_0 + R_0 * (pos_k - R_k * piv_k).

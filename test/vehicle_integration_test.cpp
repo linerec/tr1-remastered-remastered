@@ -1558,8 +1558,8 @@ void test_round4_fixes(const DefBank& bank) {
         for (int side : {1, -1}) {
             const int tot = rig.enter_ticks;
             bool door_seq_ok = (door_open_curve(0.0f, tot) < 0.01f) &&
-                               (door_open_curve(5.0f, tot) > 0.99f) &&
-                               (door_open_curve(20.0f, tot) > 0.99f) &&
+                               (door_open_curve(4.0f, tot) > 0.99f) &&
+                               (door_open_curve(static_cast<float>(tot - 6), tot) > 0.99f) &&
                                (door_open_curve(static_cast<float>(tot), tot) < 0.01f);
             bool no_split_ok = true;
             bool climb_roof_ok = true;
@@ -1583,7 +1583,7 @@ void test_round4_fixes(const DefBank& bank) {
                 if (std::fabs(ev.joint[0][0]) < rig.half_width - 25.0f && ev.head_crown_hd_y <= roof_outer + 5.0f) {
                     climb_roof_ok = false;
                 }
-                if (t == tot - 7) {
+                if (t == tot - 6) {
                     // Already seated inside driver seat before door begins closing!
                     seated_before_close = (std::fabs(ev.joint[0][0] - rig.seat_x) < 18.0f) &&
                                           (std::fabs(ev.joint[0][1] - rig.seat_y) < 18.0f);
@@ -1779,6 +1779,105 @@ void test_round4_fixes(const DefBank& bank) {
     }
 }
 
+void test_round5_fixes(const DefBank& bank) {
+    std::printf("\n[Round 5] Runtime car-to-Lara transform, zero outside squat, seamless approach/enter & seat_off\n");
+    constexpr float kPiT = 3.14159265358979323846f;
+    struct M5 { int oid; const char* id; };
+    const M5 cars[4] = {
+        {139, "wendover"},
+        {137, "wendover_taxi"},
+        {119, "aldwych_gt"},
+        {140, "moorland90"},
+    };
+
+    for (const auto& mc : cars) {
+        const VehicleDef* def = bank.find(mc.id);
+        const CarSeatRig rig = car_seat_rig(mc.oid, def);
+        check(rig.enter_ticks == 20, (std::string("Round 5: ") + mc.id + " snappy 20-tick enter_ticks").c_str());
+
+        for (int side : {1, -1}) {
+            bool no_outside_squat = true;
+            bool strict_roof_clear = true;
+            for (int t = 0; t <= rig.enter_ticks; ++t) {
+                LaraRiderFrame rf{};
+                LaraPoseEval ev{};
+                solve_car_rider_frame(rig, side, CarRiderPhase::Enter, static_cast<float>(t), 0.0f, rf);
+                eval_lara_frame_pose(rf, ev);
+                // While still outside doorway (|pelvis.x| > half_width + 70), never drop into a deep squat!
+                if (std::fabs(ev.joint[0][0]) > rig.half_width + 70.0f && ev.joint[0][1] > -330.0f) {
+                    no_outside_squat = false;
+                }
+                // Once pelvis crosses into doorway/cabin (|pelvis.x| < half_width + 15), HD crown strictly clears roof!
+                if (std::fabs(ev.joint[0][0]) < rig.half_width + 15.0f && ev.head_crown_hd_y <= rig.roof_outer_y + 5.0f) {
+                    strict_roof_clear = false;
+                }
+            }
+            // Seamless handoff: car-local walk frame at doorway matches Enter frame 0 with zero horizontal pop
+            LaraRiderFrame wf{}, ef0{};
+            solve_car_walk_frame_local(0.0f, static_cast<float>(side) * rig.entry_x, rig.entry_z,
+                                       -static_cast<float>(side) * (kPiT * 0.5f), wf);
+            solve_car_rider_frame(rig, side, CarRiderPhase::Enter, 0.0f, 0.0f, ef0);
+            const bool handoff_ok = (std::abs(wf.root[0] - ef0.root[0]) <= 2) &&
+                                    (std::abs(wf.root[2] - ef0.root[2]) <= 2) &&
+                                    (std::abs(wf.root[1] - ef0.root[1]) <= 12);
+
+            const std::string tag = std::string("Round 5: ") + mc.id + (side > 0 ? " right" : " left");
+            check(no_outside_squat && strict_roof_clear && handoff_ok,
+                  (tag + " no outside squat, strict roofline clearance, seamless Approaching->Entering handoff").c_str());
+        }
+    }
+
+    // Verify car_local_to_world / world_to_car_local / compute_lara_seat_offset across arbitrary orientations
+    const CarSeatRig wrig = car_seat_rig(139, bank.find("wendover"));
+    LaraRiderFrame rf_drive{}, rf_enter0{};
+    solve_car_rider_frame(wrig, 1, CarRiderPhase::Drive, 20.0f, 0.0f, rf_drive);
+    solve_car_rider_frame(wrig, 1, CarRiderPhase::Enter, 0.0f, 0.0f, rf_enter0);
+
+    bool xform_ok = true;
+    const float car_x = 23756.8f, car_y = 2560.0f, car_z = 94720.0f;
+    for (float yaw_deg : {0.0f, 45.0f, 90.0f, 180.0f, -135.0f}) {
+        const float cy = yaw_deg * kPiT / 180.0f;
+        const float cp = 0.06f;  // ~3.4 deg slope pitch
+        const float cr = -0.04f; // ~2.3 deg camber roll
+
+        // Round-trip local -> world -> local
+        float wx = 0, wy = 0, wz = 0, lx = 0, ly = 0, lz = 0;
+        car_local_to_world(car_x, car_y, car_z, cy, cp, cr, wrig.seat_x, wrig.seat_y, wrig.seat_z, wx, wy, wz);
+        world_to_car_local(car_x, car_y, car_z, cy, cp, cr, wx, wy, wz, lx, ly, lz);
+        if (std::fabs(lx - wrig.seat_x) > 0.1f || std::fabs(ly - wrig.seat_y) > 0.1f || std::fabs(lz - wrig.seat_z) > 0.1f) {
+            xform_ok = false;
+        }
+
+        // Seated in Driving: lara_item == car, root == rf_drive.root => seat_off == (0, 0, 0)
+        float sw[3]{}, off_drive[3]{};
+        compute_lara_seat_offset(car_x, car_y, car_z, cy, cp, cr,
+                                 rf_drive.root[0], rf_drive.root[1], rf_drive.root[2],
+                                 car_x, car_y, car_z, cy, cp, cr, wrig, sw, off_drive);
+        if (std::fabs(off_drive[0]) > 2.0f || std::fabs(off_drive[1]) > 2.0f || std::fabs(off_drive[2]) > 2.0f ||
+            std::fabs(sw[0] - wx) > 0.1f || std::fabs(sw[1] - wy) > 0.1f || std::fabs(sw[2] - wz) > 0.1f) {
+            xform_ok = false;
+        }
+
+        // Equivalence of car-anchored standing frame vs exited world-anchored standing item on flat road
+        float off_anchored[3]{}, off_exited[3]{};
+        compute_lara_seat_offset(car_x, car_y, car_z, cy, 0.0f, 0.0f,
+                                 rf_enter0.root[0], rf_enter0.root[1], rf_enter0.root[2],
+                                 car_x, car_y, car_z, cy, 0.0f, 0.0f, wrig, nullptr, off_anchored);
+        const float cs = std::cos(cy), sn = std::sin(cy);
+        const float door_x = car_x + cs * wrig.entry_x + sn * wrig.entry_z;
+        const float door_z = car_z - sn * wrig.entry_x + cs * wrig.entry_z;
+        compute_lara_seat_offset(door_x, car_y, door_z, cy - kPiT * 0.5f, 0.0f, 0.0f,
+                                 0, -439, 0,
+                                 car_x, car_y, car_z, cy, 0.0f, 0.0f, wrig, nullptr, off_exited);
+        if (std::fabs(off_anchored[0] - off_exited[0]) > 2.0f ||
+            std::fabs(off_anchored[1] - off_exited[1]) > 2.0f ||
+            std::fabs(off_anchored[2] - off_exited[2]) > 2.0f) {
+            xform_ok = false;
+        }
+    }
+    check(xform_ok, "Round 5: car<->world transform & compute_lara_seat_offset exact across all yaws/pitch/roll");
+}
+
 } // namespace
 
 int main() {
@@ -1797,6 +1896,7 @@ int main() {
     test_round2_blocker_invariants();
     test_round3_fixes(bank);
     test_round4_fixes(bank);
+    test_round5_fixes(bank);
 
     std::printf("\nSummary: %d passed, %d failed\n", g_pass, g_fail);
     if (g_fail == 0) {

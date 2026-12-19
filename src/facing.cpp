@@ -232,7 +232,16 @@ void __fastcall draw_lara_hook(uint8_t* item) {
             log("facing: DrawLara runs on thread %lu, LaraControl on %lu; split body skipped", GetCurrentThreadId(), g_control_thread);
         }
     }
-    if (off == 0) { home_draw::render(home_draw::player,item,g_orig_draw); return; }
+    const unsigned before_hd = home_draw::cache().heroDraws;
+    auto note_player_draw = [&](int split_off) {
+        auto& c = home_draw::cache();
+        c.playerUsedHome = (c.heroDraws != before_hd);
+        c.playerAnim = item ? *reinterpret_cast<const int16_t*>(item + tr1::ITEM_ANIM) : static_cast<int16_t>(0);
+        c.playerFrame = item ? *reinterpret_cast<const int16_t*>(item + tr1::ITEM_FRAME) : static_cast<int16_t>(0);
+        c.playerSplit = static_cast<int16_t>(split_off);
+        c.playerCalls.fetch_add(1u, std::memory_order_release);
+    };
+    if (off == 0) { home_draw::render(home_draw::player,item,g_orig_draw); note_player_draw(0); return; }
     uint8_t* info = tr1::lara_info();
     auto* yaw = reinterpret_cast<int16_t*>(item + tr1::ITEM_ROT_Y);
     auto* torso = reinterpret_cast<int16_t*>(info + tr1::INFO_TORSO_Y_ROT);
@@ -252,6 +261,7 @@ void __fastcall draw_lara_hook(uint8_t* item) {
     *yaw = s_yaw;
     *torso = s_torso;
     if (item_arms) { *larm = s_l; *rarm = s_r; }
+    note_player_draw(off);
 }
 
 // Where the hips should point after this tick. `split_tick`: she ran/jumped with the yaw swap and her facing was

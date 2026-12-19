@@ -150,6 +150,7 @@ struct Config {
     bool    camera_fov     = true;
     bool    camera_shake   = true;
     bool    skid_marks     = true;
+    bool    ride_log       = false;
     float   engine_volume  = 0.85f;
     int     max_hd_cars    = kDefaultMaxHdCars;
     wchar_t test_garage[MAX_PATH] = {};
@@ -289,7 +290,13 @@ struct RuntimeState {
     int                theft_enter_ticks = 0;
     int                enter_side = 1;
     float              enter_start_x = 0.0f, enter_start_z = 0.0f, enter_start_yaw = 0.0f;
+    float              enter_blend_x = 0.0f, enter_blend_z = 0.0f;
     float              approach_x = 0.0f, approach_z = 0.0f, approach_yaw = 0.0f, walk_phase = 0.0f;
+    int                drive_log_ticks = 0;
+    int                ride_seq_ticks = 0;
+    bool               log_exit_done = false;
+    VehicleHandle      last_exited_veh{};
+    unsigned           prev_lara_draw_calls = 0;
     bool               want_stop_exit = false;
     int                action_tap_timer = 0;
     bool               prev_action_key = false;
@@ -2959,6 +2966,7 @@ bool init() {
     g_cfg.camera_fov    = cfg_int(L"vehicles", L"camera_fov", 1) != 0;
     g_cfg.camera_shake  = cfg_int(L"vehicles", L"camera_shake", 1) != 0;
     g_cfg.skid_marks    = cfg_int(L"vehicles", L"skid_marks", 1) != 0;
+    g_cfg.ride_log      = cfg_int(L"vehicles", L"ride_log", 0) != 0;
     g_cfg.engine_volume = clampf(static_cast<float>(cfg_int(L"vehicles", L"engine_volume", 85)) / 100.0f, 0.0f, 1.5f);
     g_cfg.max_hd_cars   = cfg_int(L"vehicles", L"max_hd_cars", kDefaultMaxHdCars);
     if (g_cfg.max_hd_cars < 0) g_cfg.max_hd_cars = 0;
@@ -3012,7 +3020,14 @@ void on_level_exit(bool touch_native_items) {
     g_rt.phase = RidePhase::Idle;
     g_rt.player_veh = VehicleHandle{};
     g_rt.activity_veh = VehicleHandle{};
+    g_rt.phase_ticks = 0;
     g_rt.theft_enter_ticks = 0;
+    g_rt.enter_blend_x = 0.0f;
+    g_rt.enter_blend_z = 0.0f;
+    g_rt.drive_log_ticks = 0;
+    g_rt.ride_seq_ticks = 0;
+    g_rt.log_exit_done = false;
+    g_rt.last_exited_veh = VehicleHandle{};
     g_rt.has_pending_lara_frame = false;
     g_rt.bail = BailState{};
     g_rt.theft = veh::TheftState{};
@@ -3290,7 +3305,11 @@ void pre_tick(uint8_t* lara) {
                 }
                 if (g_rt.theft.phase == veh::TheftPhase::Complete) {
                     ti->locked = false;
-                    if (g_rt.phase == RidePhase::TheftWait) g_rt.phase = RidePhase::Driving;
+                    if (g_rt.phase == RidePhase::TheftWait) {
+                        g_rt.phase = RidePhase::Driving;
+                        g_rt.phase_ticks = 0;
+                        g_rt.drive_log_ticks = 0;
+                    }
                 }
             } else {
                 veh::theft_abort(g_rt.theft);
@@ -3383,11 +3402,153 @@ void pre_tick(uint8_t* lara) {
     if (g_rt.phase != RidePhase::Driving) publish_vehicle_audio(nullptr, nullptr, veh::Input{});
 }
 
+namespace {
+const char* ride_phase_name(RidePhase p) {
+    switch (p) {
+    case RidePhase::Idle:        return "Idle";
+    case RidePhase::Approaching: return "Approaching";
+    case RidePhase::TheftWait:   return "TheftWait";
+    case RidePhase::Entering:    return "Entering";
+    case RidePhase::Driving:     return "Driving";
+    case RidePhase::Exiting:     return "Exiting";
+    case RidePhase::Bailing:     return "Bailing";
+    }
+    return "Unknown";
+}
+
+bool read_live_lara_frame_root_seh(uint8_t* lara, int16_t out_root[3]) {
+    out_root[0] = out_root[1] = out_root[2] = 0;
+    if (!lara || !g_base) return false;
+    __try {
+        const auto& sample = home_draw::cache().sample[home_draw::player];
+        if (sample.item == lara && at<int16_t>(const_cast<uint8_t*>(sample.data), 18) == 15) {
+            out_root[0] = at<int16_t>(const_cast<uint8_t*>(sample.data), 12);
+            out_root[1] = at<int16_t>(const_cast<uint8_t*>(sample.data), 14);
+            out_root[2] = at<int16_t>(const_cast<uint8_t*>(sample.data), 16);
+            return true;
+        }
+        const int anim = at<int16_t>(lara, tr1::ITEM_ANIM);
+        const int frame = at<int16_t>(lara, tr1::ITEM_FRAME);
+        if (anim < 0 || anim > 4096) return false;
+        uint8_t* arec = anim_at(anim);
+        uint8_t* data = at<uint8_t*>(arec, 0);
+        if (!data) return false;
+        const int first = at<int16_t>(arec, tr1::ANIM_FIRST_FRAME);
+        const int last  = at<int16_t>(arec, tr1::ANIM_FRAME_END);
+        const int rate  = (arec[8] > 0) ? static_cast<int>(arec[8]) : 1;
+        int off = frame - first;
+        if (off < 0) off = 0;
+        const int span = (last >= first) ? (last - first) : 0;
+        if (off > span) off = span;
+        const int key = off / rate;
+        const int n = at<int16_t>(data, 18);
+        if (n < 14 || n > 27) return false;
+        uint8_t* fp = data + static_cast<size_t>(key) * static_cast<size_t>(20 + n * 4);
+        if (at<int16_t>(fp, 18) != n) fp = data;
+        out_root[0] = at<int16_t>(fp, 12);
+        out_root[1] = at<int16_t>(fp, 14);
+        out_root[2] = at<int16_t>(fp, 16);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out_root[0] = out_root[1] = out_root[2] = 0;
+        return false;
+    }
+}
+
+float active_door_angle_deg(const VehicleInstance& inst, const veh::VehicleDef& def, int side) {
+    float best = 0.0f;
+    for (int d = 0; d < def.door_count; ++d) {
+        const auto& dr = def.doors[d];
+        if (dr.kind != veh::DoorKind::Door) continue;
+        const float deg = (inst.door_open[d] + inst.health.door_flap[d]) * std::fabs(dr.open_deg);
+        if (dr.board_side == side) return deg;
+        if (deg > best) best = deg;
+    }
+    return best;
+}
+
+void emit_ride_log_tick(uint8_t* lara) {
+    if (!g_cfg.ride_log || !lara) return;
+    const auto& hc = home_draw::cache();
+    const unsigned cur_draws = hc.playerCalls.load(std::memory_order_acquire);
+    const unsigned draw_delta = cur_draws - g_rt.prev_lara_draw_calls;
+    g_rt.prev_lara_draw_calls = cur_draws;
+
+    const bool active_ride = (g_rt.phase == RidePhase::Approaching ||
+                              g_rt.phase == RidePhase::TheftWait ||
+                              g_rt.phase == RidePhase::Entering ||
+                              g_rt.phase == RidePhase::Exiting ||
+                              (g_rt.phase == RidePhase::Driving && g_rt.drive_log_ticks <= 60));
+    const bool exit_final = (g_rt.log_exit_done && g_rt.phase == RidePhase::Idle);
+    if (!active_ride && !exit_final) return;
+
+    const VehicleInstance* inst = g_rt.reg.find(exit_final ? g_rt.last_exited_veh : g_rt.player_veh);
+    const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id) : nullptr;
+    if (!inst || !def) {
+        g_rt.log_exit_done = false;
+        return;
+    }
+
+    const int32_t lx = at<int32_t>(lara, tr1::ITEM_POS_X);
+    const int32_t ly = at<int32_t>(lara, tr1::ITEM_POS_Y);
+    const int32_t lz = at<int32_t>(lara, tr1::ITEM_POS_Z);
+    const float lyaw_rad   = ang_rad(at<int16_t>(lara, tr1::ITEM_ROT_Y));
+    const float lpitch_rad = ang_rad(at<int16_t>(lara, tr1::ITEM_ROT_X));
+    const float lroll_rad  = ang_rad(at<int16_t>(lara, ITEM_ROT_Z));
+    const int16_t lanim    = at<int16_t>(lara, tr1::ITEM_ANIM);
+    const int16_t lframe   = at<int16_t>(lara, tr1::ITEM_FRAME);
+    int16_t root[3] = {0, 0, 0};
+    read_live_lara_frame_root_seh(lara, root);
+
+    const CarSeatRig rig = car_seat_rig(inst->object_id, def);
+    float seat_w[3] = {0.0f, 0.0f, 0.0f};
+    float seat_off[3] = {0.0f, 0.0f, 0.0f};
+    compute_lara_seat_offset(static_cast<float>(lx), static_cast<float>(ly), static_cast<float>(lz),
+                             lyaw_rad, lpitch_rad, lroll_rad,
+                             root[0], root[1], root[2],
+                             inst->sim.x, inst->sim.y, inst->sim.z,
+                             inst->sim.yaw, inst->sim.pitch, inst->sim.roll + inst->sim.lean,
+                             rig, seat_w, seat_off);
+
+    const float door_deg = active_door_angle_deg(*inst, *def, g_rt.enter_side);
+    char drawn_buf[64] = "none";
+    if (draw_delta > 0u) {
+        if (hc.playerUsedHome) {
+            std::snprintf(drawn_buf, sizeof(drawn_buf), "home_draw(n=%u,anim=%d)", draw_delta, LARA_SCRATCH_ANIM);
+        } else if (hc.playerSplit != 0) {
+            std::snprintf(drawn_buf, sizeof(drawn_buf), "game_split(n=%u,anim=%d,off=%d)",
+                          draw_delta, static_cast<int>(hc.playerAnim), static_cast<int>(hc.playerSplit));
+        } else if (hc.playerAnim == RIDER_SCRATCH_ANIM) {
+            std::snprintf(drawn_buf, sizeof(drawn_buf), "game_1408(n=%u)", draw_delta);
+        } else {
+            std::snprintf(drawn_buf, sizeof(drawn_buf), "game(n=%u,anim=%d,fr=%d)",
+                          draw_delta, static_cast<int>(hc.playerAnim), static_cast<int>(hc.playerFrame));
+        }
+    }
+
+    const float kRadToDeg = 180.0f / kPi;
+    log("veh_ride: phase=%s tick=%d ptk=%d lara=%d,%d,%d lyaw=%.1f anim=%d fr=%d root=%d,%d,%d "
+        "car=%.1f,%.1f,%.1f cyaw=%.1f seat_w=%.1f,%.1f,%.1f seat_off=%.1f,%.1f,%.1f door=%.1f drawn=%s",
+        exit_final ? "Exited" : ride_phase_name(g_rt.phase),
+        g_rt.ride_seq_ticks, g_rt.phase_ticks,
+        lx, ly, lz, lyaw_rad * kRadToDeg,
+        static_cast<int>(lanim), static_cast<int>(lframe),
+        static_cast<int>(root[0]), static_cast<int>(root[1]), static_cast<int>(root[2]),
+        inst->sim.x, inst->sim.y, inst->sim.z, inst->sim.yaw * kRadToDeg,
+        seat_w[0], seat_w[1], seat_w[2],
+        seat_off[0], seat_off[1], seat_off[2],
+        door_deg, drawn_buf);
+
+    if (exit_final) g_rt.log_exit_done = false;
+}
+} // namespace
+
 void post_tick(uint8_t* lara) {
     if (!g_rt.ready || g_rt.level != 0) return;
     if (g_rt.has_pending_lara_frame && lara) {
         home_draw::stage(home_draw::player, lara, LARA_SCRATCH_ANIM, g_rt.pending_lara_frame);
     }
+    emit_ride_log_tick(lara);
     inject_classic_fire_lights();
 }
 
@@ -3420,6 +3581,7 @@ bool handle_lara_tick(uint8_t* lara) {
     const veh::SeatDef* seat = (def->seat_count > 0) ? &def->seats[0] : nullptr;
     const CarSeatRig rig = car_seat_rig(inst->object_id, def);
     const int enter_total = rig.enter_ticks;
+    ++g_rt.ride_seq_ticks;
 
     auto apply_rider_frame = [&](const LaraRiderFrame& rf, int fallback_anim, int fallback_off) {
         street::Frame f{};
@@ -3454,17 +3616,22 @@ bool handle_lara_tick(uint8_t* lara) {
         }
     }
 
-    // Phase 0: Walk smoothly to doorway handle before opening door (car stays stationary, door closed)
+    // Phase 0: Walk briskly to doorway handle in uniform car-anchored space before opening door
+    // (car stays stationary, door closed; zero ITEM_POS jump on Approaching -> Entering).
     if (g_rt.phase == RidePhase::Approaching) {
         inst->sim.speed = 0.0f;
         inst->sim.vx = 0.0f;
         inst->sim.vz = 0.0f;
         for (int d = 0; d < def->door_count; ++d) inst->door_open[d] = 0.0f;
         if (!g_rt.ui.open && ((raw & kInBack) != 0 || (raw & tr1::IN_JUMP) != 0)) {
+            at<int32_t>(lara, tr1::ITEM_POS_X) = whole(g_rt.approach_x);
+            at<int32_t>(lara, tr1::ITEM_POS_Y) = whole(inst->sim.y);
+            at<int32_t>(lara, tr1::ITEM_POS_Z) = whole(g_rt.approach_z);
+            at<int16_t>(lara, tr1::ITEM_ROT_Y) = ang_units(g_rt.approach_yaw);
             inst->occupied_by_player = false;
             g_rt.player_veh = VehicleHandle{};
             g_rt.phase = RidePhase::Idle;
-            set_vehicle_camera(false, inst->sim.yaw);
+            set_vehicle_flag(false);
             stand_lara_clean(lara);
             update_lara_room(lara);
             return false;
@@ -3483,44 +3650,57 @@ bool handle_lara_tick(uint8_t* lara) {
         const float dist = std::hypot(dx, dz);
         const bool walking = (dist > 14.0f);
         if (walking) {
-            const float step = (std::min)(dist, 36.0f);
+            const float step = (std::min)(dist, 55.0f);
             g_rt.approach_x += (dx / dist) * step;
             g_rt.approach_z += (dz / dist) * step;
-            g_rt.walk_phase += 0.44f;
+            g_rt.walk_phase += 0.54f;
         } else {
             g_rt.approach_x = door_x;
             g_rt.approach_z = door_z;
         }
-        const float target_yaw = (dist > 56.0f) ? std::atan2(dx, dz) : door_yaw;
+        const float target_yaw = (dist > 72.0f) ? std::atan2(dx, dz) : door_yaw;
         float dyaw = target_yaw - g_rt.approach_yaw;
         while (dyaw >  kPi) dyaw -= 2.0f * kPi;
         while (dyaw < -kPi) dyaw += 2.0f * kPi;
-        const float max_turn = 0.34f;
+        const float max_turn = 0.45f;
         if (std::fabs(dyaw) <= max_turn) g_rt.approach_yaw = target_yaw;
         else g_rt.approach_yaw += (dyaw > 0.0f ? max_turn : -max_turn);
 
+        float cur_lx = 0.0f, cur_ly = 0.0f, cur_lz = 0.0f;
+        world_to_car_local(inst->sim.x, inst->sim.y, inst->sim.z,
+                           inst->sim.yaw, inst->sim.pitch, inst->sim.roll + inst->sim.lean,
+                           g_rt.approach_x, inst->sim.y, g_rt.approach_z,
+                           cur_lx, cur_ly, cur_lz);
+        float rel_yaw = g_rt.approach_yaw - inst->sim.yaw;
+        while (rel_yaw >  kPi) rel_yaw -= 2.0f * kPi;
+        while (rel_yaw < -kPi) rel_yaw += 2.0f * kPi;
+
         sync_native_item_pose(*inst);
-        at<int32_t>(lara, tr1::ITEM_POS_X) = whole(g_rt.approach_x);
+        at<int32_t>(lara, tr1::ITEM_POS_X) = whole(inst->sim.x);
         at<int32_t>(lara, tr1::ITEM_POS_Y) = whole(inst->sim.y);
-        at<int32_t>(lara, tr1::ITEM_POS_Z) = whole(g_rt.approach_z);
-        at<int16_t>(lara, tr1::ITEM_ROT_Y) = ang_units(g_rt.approach_yaw);
-        at<int16_t>(lara, tr1::ITEM_ROT_X) = 0;
-        at<int16_t>(lara, ITEM_ROT_Z)      = 0;
+        at<int32_t>(lara, tr1::ITEM_POS_Z) = whole(inst->sim.z);
+        at<int16_t>(lara, tr1::ITEM_ROT_Y) = ang_units(inst->sim.yaw);
+        at<int16_t>(lara, tr1::ITEM_ROT_X) = ang_units(inst->sim.pitch);
+        at<int16_t>(lara, ITEM_ROT_Z)      = ang_units(inst->sim.roll + inst->sim.lean);
         at<int16_t>(lara, tr1::ITEM_SPEED) = 0;
         at<int16_t>(lara, tr1::ITEM_FALL_SPEED) = 0;
         at<uint16_t>(lara, tr1::ITEM_FLAGS) &= static_cast<uint16_t>(~tr1::ITEM_AIRBORNE);
 
         LaraRiderFrame wf{};
-        solve_car_walk_frame(walking ? g_rt.walk_phase : 0.0f, wf);
+        solve_car_walk_frame_local(walking ? g_rt.walk_phase : 0.0f, cur_lx, cur_lz, rel_yaw, wf);
         apply_rider_frame(wf, fallback_drive_anim, 0);
         update_lara_room(lara);
 
+        const float rem_dist = std::hypot(door_x - g_rt.approach_x, door_z - g_rt.approach_z);
         float final_dy = door_yaw - g_rt.approach_yaw;
         while (final_dy >  kPi) final_dy -= 2.0f * kPi;
         while (final_dy < -kPi) final_dy += 2.0f * kPi;
-        if ((dist <= 18.0f && std::fabs(final_dy) <= 0.16f) || g_rt.phase_ticks >= 22) {
+        if ((rem_dist <= 18.0f && std::fabs(final_dy) <= 0.18f) || g_rt.phase_ticks >= 16) {
             g_rt.phase_ticks = 0;
             g_rt.theft_enter_ticks = 0;
+            g_rt.enter_blend_x = cur_lx - lat;
+            g_rt.enter_blend_z = cur_lz - rig.entry_z;
+            set_vehicle_camera(true, inst->sim.yaw);
             if (inst->locked) {
                 bool glass_broken = false;
                 for (int d = 0; d < def->door_count; ++d) {
@@ -3567,6 +3747,8 @@ bool handle_lara_tick(uint8_t* lara) {
         if (g_rt.phase_ticks >= enter_total) {
             for (int d = 0; d < def->door_count; ++d) inst->door_open[d] = 0.0f;
             g_rt.phase = RidePhase::Driving;
+            g_rt.phase_ticks = 0;
+            g_rt.drive_log_ticks = 0;
             if (cfg_testing()) log("vehicles: driving inst=%u def=%s", inst->handle.id, inst->def_id);
         }
     } else if (g_rt.phase == RidePhase::Exiting) {
@@ -3604,12 +3786,16 @@ bool handle_lara_tick(uint8_t* lara) {
                 save_garage();
             }
             if (cfg_testing()) log("vehicles: exited inst=%u side=%d", inst->handle.id, g_rt.enter_side);
+            g_rt.last_exited_veh = inst->handle;
+            g_rt.log_exit_done = true;
             g_rt.player_veh = VehicleHandle{};
             g_rt.phase = RidePhase::Idle;
             g_rt.want_stop_exit = false;
             return true;
         }
     } else if (g_rt.phase == RidePhase::Driving) {
+        ++g_rt.phase_ticks;
+        ++g_rt.drive_log_ticks;
         // Keep doors closed while seated and driving (damaged doors still flap via health.door_flap)
         for (int d = 0; d < def->door_count; ++d) inst->door_open[d] = 0.0f;
         veh::Input in = read_vehicle_input(*inst);
@@ -3726,6 +3912,14 @@ bool handle_lara_tick(uint8_t* lara) {
 
     LaraRiderFrame rf{};
     solve_car_rider_frame(rig, g_rt.enter_side, rphase, frame_f, inst->sim.steer, rf);
+    if (rphase == CarRiderPhase::Enter && frame_f < 4.0f &&
+        (std::fabs(g_rt.enter_blend_x) > 0.5f || std::fabs(g_rt.enter_blend_z) > 0.5f)) {
+        const float fade = 1.0f - clampf(frame_f / 4.0f, 0.0f, 1.0f);
+        shift_packed_frame_root(rf.bounds, rf.root,
+                                static_cast<int16_t>(std::lround(g_rt.enter_blend_x * fade)),
+                                0,
+                                static_cast<int16_t>(std::lround(g_rt.enter_blend_z * fade)));
+    }
     apply_rider_frame(rf, fallback_drive_anim, 8);
 
     global<int16_t>(tr1::RVA_MOVE_ANGLE) = ang_units(inst->sim.yaw);
@@ -3738,7 +3932,7 @@ bool handle_lara_tick(uint8_t* lara) {
     if (is_modern_controls()) {
         int16_t* yaw = &global<int16_t>(tr1::RVA_MOVE_REF_YAW);
         g_rt.mouse_still = (yaw[0] != g_rt.mouse_yaw) ? 0 : (g_rt.mouse_still + 1);
-        const bool recenter_enter = (g_rt.phase == RidePhase::Entering && g_rt.phase_ticks >= 16);
+        const bool recenter_enter = (g_rt.phase == RidePhase::Entering && g_rt.phase_ticks >= (enter_total - 8));
         if (recenter_enter || (g_rt.phase == RidePhase::Driving && g_rt.mouse_still > 38 && std::fabs(inst->sim.speed) > 16.0f)) {
             yaw[0] = yaw[1] = static_cast<int16_t>(static_cast<float>(yaw[0]) * 0.91f);
         }
@@ -3919,11 +4113,16 @@ bool act(uint8_t* lara) {
         g_rt.walk_phase = 0.0f;
         g_rt.phase_ticks = 0;
         g_rt.theft_enter_ticks = 0;
+        g_rt.drive_log_ticks = 0;
+        g_rt.ride_seq_ticks = 0;
+        g_rt.log_exit_done = false;
+        g_rt.enter_blend_x = 0.0f;
+        g_rt.enter_blend_z = 0.0f;
+        g_rt.prev_lara_draw_calls = home_draw::cache().playerCalls.load(std::memory_order_acquire);
         if (uint8_t* info = tr1::lara_info()) {
             at<int16_t>(info, tr1::INFO_GUN_STATUS) = 1;
             std::memset(info + INFO_HEAD_Y, 0, 12);
         }
-        set_vehicle_camera(true, cand->sim.yaw);
 
         const CarSeatRig rig = car_seat_rig(cand->object_id, def);
         const float cs = std::cos(cand->sim.yaw), sn = std::sin(cand->sim.yaw);
@@ -3937,26 +4136,38 @@ bool act(uint8_t* lara) {
         while (dyaw >  kPi) dyaw -= 2.0f * kPi;
         while (dyaw < -kPi) dyaw += 2.0f * kPi;
         const float door_dist = std::hypot(door_x - g_rt.enter_start_x, door_z - g_rt.enter_start_z);
+        float start_lx = 0.0f, start_ly = 0.0f, start_lz = 0.0f;
+        world_to_car_local(cand->sim.x, cand->sim.y, cand->sim.z,
+                           cand->sim.yaw, cand->sim.pitch, cand->sim.roll + cand->sim.lean,
+                           g_rt.enter_start_x, cand->sim.y, g_rt.enter_start_z,
+                           start_lx, start_ly, start_lz);
 
-        if (door_dist > 56.0f || std::fabs(dyaw) > 0.35f) {
+        if (door_dist > 95.0f || std::fabs(dyaw) > 0.40f) {
+            set_vehicle_flag(true);
             g_rt.phase = RidePhase::Approaching;
-        } else if (cand->locked) {
-            bool glass_broken = false;
-            for (int d = 0; d < def->door_count; ++d) {
-                if (def->doors[d].board_side == side) {
-                    glass_broken = (cand->health.door_glass_hp[d] <= 0.0f);
-                    break;
-                }
-            }
-            g_rt.phase = RidePhase::TheftWait;
-            veh::theft_begin(g_rt.theft, cand->native_item, cand->owner_npc, *def,
-                             true, glass_broken, cand->sim.x, cand->sim.y, cand->sim.z, g_rt.events);
         } else {
-            g_rt.phase = RidePhase::Entering;
+            g_rt.enter_blend_x = start_lx - lat;
+            g_rt.enter_blend_z = start_lz - rig.entry_z;
+            set_vehicle_camera(true, cand->sim.yaw);
+            if (cand->locked) {
+                bool glass_broken = false;
+                for (int d = 0; d < def->door_count; ++d) {
+                    if (def->doors[d].board_side == side) {
+                        glass_broken = (cand->health.door_glass_hp[d] <= 0.0f);
+                        break;
+                    }
+                }
+                g_rt.phase = RidePhase::TheftWait;
+                veh::theft_begin(g_rt.theft, cand->native_item, cand->owner_npc, *def,
+                                 true, glass_broken, cand->sim.x, cand->sim.y, cand->sim.z, g_rt.events);
+            } else {
+                g_rt.phase = RidePhase::Entering;
+            }
         }
         if (cfg_testing()) {
-            log("vehicles: entering inst=%u def=%s item=%d side=%d locked=%d",
-                cand->handle.id, cand->def_id, cand->native_item, side, cand->locked ? 1 : 0);
+            log("vehicles: entering inst=%u def=%s item=%d side=%d locked=%d phase=%s dist=%.0f",
+                cand->handle.id, cand->def_id, cand->native_item, side, cand->locked ? 1 : 0,
+                ride_phase_name(g_rt.phase), door_dist);
         }
         return true;
     }
@@ -4257,11 +4468,32 @@ bool testctl_command(const char* args) {
     case VehCmdKind::State: {
         VehicleInstance* inst = find_by_id(cmd.inst_id);
         if (!inst) { log("veh: state: unknown inst=%d", cmd.inst_id); return false; }
-        log("veh: state inst=%u pos=%.1f,%.1f,%.1f spd=%.1f hp=%.1f fire=%u lamps=0x%X bits=0x%X owned=%d bay=%d",
+        const veh::VehicleDef* def = g_rt.defs.find(inst->def_id);
+        const CarSeatRig rig = car_seat_rig(inst->object_id, def);
+        const RidePhase inst_phase = (g_rt.player_veh.valid() && g_rt.player_veh == inst->handle)
+                                         ? g_rt.phase : RidePhase::Idle;
+        float seat_off[3] = {0.0f, 0.0f, 0.0f};
+        if (uint8_t* lara = tr1::lara_item()) {
+            int16_t root[3] = {0, 0, 0};
+            read_live_lara_frame_root_seh(lara, root);
+            compute_lara_seat_offset(static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X)),
+                                     static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Y)),
+                                     static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z)),
+                                     ang_rad(at<int16_t>(lara, tr1::ITEM_ROT_Y)),
+                                     ang_rad(at<int16_t>(lara, tr1::ITEM_ROT_X)),
+                                     ang_rad(at<int16_t>(lara, ITEM_ROT_Z)),
+                                     root[0], root[1], root[2],
+                                     inst->sim.x, inst->sim.y, inst->sim.z,
+                                     inst->sim.yaw, inst->sim.pitch, inst->sim.roll + inst->sim.lean,
+                                     rig, nullptr, seat_off);
+        }
+        log("veh: state inst=%u pos=%.1f,%.1f,%.1f spd=%.1f hp=%.1f fire=%u lamps=0x%X bits=0x%X owned=%d bay=%d "
+            "ride=%s seat_off=%.1f,%.1f,%.1f",
             inst->handle.id, inst->sim.x, inst->sim.y, inst->sim.z, inst->sim.speed,
             inst->health.engine_hp, static_cast<unsigned>(inst->health.fire_stage),
             static_cast<unsigned>(inst->fx.lamp_mask), inst->health.mesh_bits,
-            inst->bay_index >= 0 ? 1 : 0, inst->bay_index);
+            inst->bay_index >= 0 ? 1 : 0, inst->bay_index,
+            ride_phase_name(inst_phase), seat_off[0], seat_off[1], seat_off[2]);
         return true;
     }
     default:

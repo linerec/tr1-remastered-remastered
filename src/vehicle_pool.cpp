@@ -2015,7 +2015,7 @@ CarSeatRig car_seat_rig(int object_id, const veh::VehicleDef* def) {
         r.entry_x = 525.0f; r.entry_z = 45.0f; r.sill_y = -85.0f;
         r.roof_outer_y = -548.4f; r.roof_inner_y = -529.0f; r.seat_cushion_y = -165.0f;
         r.pelvis_recline_deg = 8.0f; r.torso_recline_deg = 12.0f; r.head_pitch_deg = -14.0f;
-        r.half_width = 358.0f; r.enter_ticks = 28;
+        r.half_width = 358.0f; r.enter_ticks = 20;
         return r;
     }
     if (object_id == 119) {
@@ -2027,7 +2027,7 @@ CarSeatRig car_seat_rig(int object_id, const veh::VehicleDef* def) {
         r.entry_x = 590.0f; r.entry_z = -35.0f; r.sill_y = -70.0f;
         r.roof_outer_y = -555.0f; r.roof_inner_y = -526.3f; r.seat_cushion_y = -150.0f;
         r.pelvis_recline_deg = 10.0f; r.torso_recline_deg = 14.0f; r.head_pitch_deg = -18.0f;
-        r.half_width = 428.0f; r.enter_ticks = 28;
+        r.half_width = 428.0f; r.enter_ticks = 20;
         return r;
     }
     if (object_id == 140) {
@@ -2039,7 +2039,7 @@ CarSeatRig car_seat_rig(int object_id, const veh::VehicleDef* def) {
         r.entry_x = 595.0f; r.entry_z = 30.0f; r.sill_y = -185.0f;
         r.roof_outer_y = -894.8f; r.roof_inner_y = -865.0f; r.seat_cushion_y = -315.0f;
         r.pelvis_recline_deg = 5.0f; r.torso_recline_deg = 7.0f; r.head_pitch_deg = -8.0f;
-        r.half_width = 432.0f; r.enter_ticks = 28;
+        r.half_width = 432.0f; r.enter_ticks = 20;
         return r;
     }
     if (def) {
@@ -2059,17 +2059,17 @@ CarSeatRig car_seat_rig(int object_id, const veh::VehicleDef* def) {
         r.pedal_z = r.seat_z + 255.0f;
         r.entry_x = hw + 165.0f;
         r.entry_z = r.seat_z;
-        r.enter_ticks = 28;
+        r.enter_ticks = 20;
     }
     return r;
 }
 
 float door_open_curve(float frame_f, int enter_total) {
-    const int tot = (enter_total > 12) ? enter_total : 28;
-    // Open completely before Lara enters (frames 0..5), hold 1.0 throughout climb-in,
-    // then close cleanly over the final 7 frames while she is already seated inside.
-    const float open_up = smoothstep01(frame_f, 0.0f, 5.0f);
-    const float close_dn = 1.0f - smoothstep01(frame_f, static_cast<float>(tot - 7), static_cast<float>(tot));
+    const int tot = (enter_total > 12) ? enter_total : 20;
+    // Open cleanly over frames 0..4, hold 1.0 while Lara climbs inside (4..tot-6),
+    // then close smoothly over the final 6 frames while she is seated in the cabin.
+    const float open_up = smoothstep01(frame_f, 0.0f, 4.0f);
+    const float close_dn = 1.0f - smoothstep01(frame_f, static_cast<float>(tot - 6), static_cast<float>(tot));
     return open_up * close_dn;
 }
 
@@ -2115,53 +2115,117 @@ bool eval_lara_frame_pose(const LaraRiderFrame& frame, LaraPoseEval& out) {
     return true;
 }
 
-bool solve_car_walk_frame(float walk_phase_rad, LaraRiderFrame& out) {
+void car_local_to_world(float car_x, float car_y, float car_z, float yaw, float pitch, float roll,
+                        float lx, float ly, float lz, float& wx, float& wy, float& wz) {
+    float r[9];
+    rot_yxz_matrix(pitch, yaw, roll, r);
+    const float loc[3] = {lx, ly, lz};
+    float w[3];
+    mul3x3_vec(r, loc, w);
+    wx = car_x + w[0];
+    wy = car_y + w[1];
+    wz = car_z + w[2];
+}
+
+void world_to_car_local(float car_x, float car_y, float car_z, float yaw, float pitch, float roll,
+                        float wx, float wy, float wz, float& lx, float& ly, float& lz) {
+    float r[9];
+    rot_yxz_matrix(pitch, yaw, roll, r);
+    const float dx = wx - car_x;
+    const float dy = wy - car_y;
+    const float dz = wz - car_z;
+    // Multiply by R^T (inverse of orthogonal rotation matrix)
+    lx = r[0] * dx + r[3] * dy + r[6] * dz;
+    ly = r[1] * dx + r[4] * dy + r[7] * dz;
+    lz = r[2] * dx + r[5] * dy + r[8] * dz;
+}
+
+void compute_lara_seat_offset(float lara_x, float lara_y, float lara_z,
+                              float lara_yaw, float lara_pitch, float lara_roll,
+                              int16_t root_x, int16_t root_y, int16_t root_z,
+                              float car_x, float car_y, float car_z,
+                              float car_yaw, float car_pitch, float car_roll,
+                              const CarSeatRig& rig,
+                              float out_seat_w[3], float out_off_car[3]) {
+    float swx = 0.0f, swy = 0.0f, swz = 0.0f;
+    car_local_to_world(car_x, car_y, car_z, car_yaw, car_pitch, car_roll,
+                       rig.seat_x, rig.seat_y, rig.seat_z, swx, swy, swz);
+    if (out_seat_w) {
+        out_seat_w[0] = swx;
+        out_seat_w[1] = swy;
+        out_seat_w[2] = swz;
+    }
+    float pwx = 0.0f, pwy = 0.0f, pwz = 0.0f;
+    car_local_to_world(lara_x, lara_y, lara_z, lara_yaw, lara_pitch, lara_roll,
+                       static_cast<float>(root_x), static_cast<float>(root_y), static_cast<float>(root_z),
+                       pwx, pwy, pwz);
+    float pcx = 0.0f, pcy = 0.0f, pcz = 0.0f;
+    world_to_car_local(car_x, car_y, car_z, car_yaw, car_pitch, car_roll,
+                       pwx, pwy, pwz, pcx, pcy, pcz);
+    if (out_off_car) {
+        out_off_car[0] = pcx - rig.seat_x;
+        out_off_car[1] = pcy - rig.seat_y;
+        out_off_car[2] = pcz - rig.seat_z;
+    }
+}
+
+bool solve_car_walk_frame_local(float walk_phase_rad, float car_lx, float car_lz, float rel_yaw_rad,
+                                LaraRiderFrame& out) {
     constexpr float kDeg = 3.14159265358979323846f / 180.0f;
     const float s = std::sin(walk_phase_rad);
-    const float bob = std::fabs(std::cos(walk_phase_rad)) * 12.0f;
-    const V3f pelvis{0.0f, -434.0f - bob, 0.0f};
+    const float bob = std::fabs(std::cos(walk_phase_rad)) * 10.0f;
+    const V3f pelvis_l{0.0f, -434.0f - bob, 0.0f};
 
-    float wrot[15][9]{};
-    V3f   wpos[15]{};
-    wpos[0] = pelvis;
-    rot_yxz_matrix(-4.0f * kDeg, s * 6.0f * kDeg, -s * 3.0f * kDeg, wrot[0]);
+    float wrot_l[15][9]{};
+    V3f   wpos_l[15]{};
+    wpos_l[0] = pelvis_l;
+    rot_yxz_matrix(-4.0f * kDeg, s * 6.0f * kDeg, -s * 3.0f * kDeg, wrot_l[0]);
     float r_loc[9];
     rot_yxz_matrix(-3.0f * kDeg, -s * 8.0f * kDeg, s * 2.0f * kDeg, r_loc);
-    mul3x3(wrot[0], r_loc, wrot[7]);
+    mul3x3(wrot_l[0], r_loc, wrot_l[7]);
     rot_yxz_matrix(4.0f * kDeg, s * 2.0f * kDeg, 0.0f, r_loc);
-    mul3x3(wrot[7], r_loc, wrot[14]);
-    wpos[7]  = wpos[0] + m3_mul_v(wrot[0], {kLaraBoneOff[7][0], kLaraBoneOff[7][1], kLaraBoneOff[7][2]});
-    wpos[14] = wpos[7] + m3_mul_v(wrot[7], {kLaraBoneOff[14][0], kLaraBoneOff[14][1], kLaraBoneOff[14][2]});
+    mul3x3(wrot_l[7], r_loc, wrot_l[14]);
+    wpos_l[7]  = wpos_l[0] + m3_mul_v(wrot_l[0], {kLaraBoneOff[7][0], kLaraBoneOff[7][1], kLaraBoneOff[7][2]});
+    wpos_l[14] = wpos_l[7] + m3_mul_v(wrot_l[7], {kLaraBoneOff[14][0], kLaraBoneOff[14][1], kLaraBoneOff[14][2]});
 
     // Legs swinging smoothly in opposite phase
-    const V3f l_hip = wpos[0] + m3_mul_v(wrot[0], {kLaraBoneOff[1][0], kLaraBoneOff[1][1], kLaraBoneOff[1][2]});
-    const V3f r_hip = wpos[0] + m3_mul_v(wrot[0], {kLaraBoneOff[4][0], kLaraBoneOff[4][1], kLaraBoneOff[4][2]});
+    const V3f l_hip = wpos_l[0] + m3_mul_v(wrot_l[0], {kLaraBoneOff[1][0], kLaraBoneOff[1][1], kLaraBoneOff[1][2]});
+    const V3f r_hip = wpos_l[0] + m3_mul_v(wrot_l[0], {kLaraBoneOff[4][0], kLaraBoneOff[4][1], kLaraBoneOff[4][2]});
     const float l_lift = (std::max)(0.0f, s) * 42.0f;
     const float r_lift = (std::max)(0.0f, -s) * 42.0f;
     const V3f l_foot{-44.0f, -42.0f - l_lift, s * 135.0f};
     const V3f r_foot{ 44.0f, -42.0f - r_lift, -s * 135.0f};
     float foot_id[9];
     rot_yxz_matrix(0.0f, 0.0f, 0.0f, foot_id);
-    solve_limb_ik(l_hip, l_foot, {-0.1f, -0.25f, 1.0f}, 1, 2, 3, 1.0f, foot_id, wrot, wpos);
-    solve_limb_ik(r_hip, r_foot, { 0.1f, -0.25f, 1.0f}, 4, 5, 6, 1.0f, foot_id, wrot, wpos);
+    solve_limb_ik(l_hip, l_foot, {-0.1f, -0.25f, 1.0f}, 1, 2, 3, 1.0f, foot_id, wrot_l, wpos_l);
+    solve_limb_ik(r_hip, r_foot, { 0.1f, -0.25f, 1.0f}, 4, 5, 6, 1.0f, foot_id, wrot_l, wpos_l);
 
     // Arms counter-swinging naturally
-    const V3f r_sh = wpos[7] + m3_mul_v(wrot[7], {kLaraBoneOff[8][0],  kLaraBoneOff[8][1],  kLaraBoneOff[8][2]});
-    const V3f l_sh = wpos[7] + m3_mul_v(wrot[7], {kLaraBoneOff[11][0], kLaraBoneOff[11][1], kLaraBoneOff[11][2]});
+    const V3f r_sh = wpos_l[7] + m3_mul_v(wrot_l[7], {kLaraBoneOff[8][0],  kLaraBoneOff[8][1],  kLaraBoneOff[8][2]});
+    const V3f l_sh = wpos_l[7] + m3_mul_v(wrot_l[7], {kLaraBoneOff[11][0], kLaraBoneOff[11][1], kLaraBoneOff[11][2]});
     const V3f r_hand{r_sh.x + 18.0f, r_sh.y + 180.0f, r_sh.z + s * 65.0f};
     const V3f l_hand{l_sh.x - 18.0f, l_sh.y + 180.0f, l_sh.z - s * 65.0f};
-    solve_limb_ik(r_sh, r_hand, { 0.35f, 0.35f, -0.85f}, 8,  9, 10, -1.0f, nullptr, wrot, wpos);
-    solve_limb_ik(l_sh, l_hand, {-0.35f, 0.35f, -0.85f}, 11, 12, 13, -1.0f, nullptr, wrot, wpos);
+    solve_limb_ik(r_sh, r_hand, { 0.35f, 0.35f, -0.85f}, 8,  9, 10, -1.0f, nullptr, wrot_l, wpos_l);
+    solve_limb_ik(l_sh, l_hand, {-0.35f, 0.35f, -0.85f}, 11, 12, 13, -1.0f, nullptr, wrot_l, wpos_l);
 
-    pack_lara_world_to_frame(pelvis, wrot, out);
+    // Transform into car-local space (root at (car_lx, pelvis_l.y, car_lz), rotated by rel_yaw_rad)
+    float ry_m[9];
+    rot_yxz_matrix(0.0f, rel_yaw_rad, 0.0f, ry_m);
+    float wrot[15][9]{};
+    for (int k = 0; k < 15; ++k) mul3x3(ry_m, wrot_l[k], wrot[k]);
+    pack_lara_world_to_frame({car_lx, pelvis_l.y, car_lz}, wrot, out);
     return true;
+}
+
+bool solve_car_walk_frame(float walk_phase_rad, LaraRiderFrame& out) {
+    return solve_car_walk_frame_local(walk_phase_rad, 0.0f, 0.0f, 0.0f, out);
 }
 
 bool solve_car_rider_frame(const CarSeatRig& rig, int enter_side, CarRiderPhase phase,
                            float frame_f, float steer, LaraRiderFrame& out) {
     constexpr float kDeg = 3.14159265358979323846f / 180.0f;
     const float s = (enter_side < 0) ? -1.0f : 1.0f;
-    const float tot = static_cast<float>((rig.enter_ticks > 12) ? rig.enter_ticks : 28);
+    const float tot = static_cast<float>((rig.enter_ticks > 12) ? rig.enter_ticks : 20);
     const float f_clamped = (frame_f < 0.0f) ? 0.0f : ((frame_f > tot) ? tot : frame_f);
     const float st = (steer < -1.0f) ? -1.0f : ((steer > 1.0f) ? 1.0f : steer);
 
@@ -2175,8 +2239,6 @@ bool solve_car_rider_frame(const CarSeatRig& rig, int enter_side, CarRiderPhase 
     const V3f grip_r = wheel_grip_point(rig,  1, steer_rad);
 
     // Standing feet facing inward toward the car side (yaw = -s * 90 deg):
-    // When facing -X (s=+1): left foot is at z - 44, right foot is at z + 44.
-    // When facing +X (s=-1): left foot is at z + 44, right foot is at z - 44.
     const V3f stand_foot_l{s * rig.entry_x, -42.0f, rig.entry_z - s * 44.0f};
     const V3f stand_foot_r{s * rig.entry_x, -42.0f, rig.entry_z + s * 44.0f};
 
@@ -2198,95 +2260,86 @@ bool solve_car_rider_frame(const CarSeatRig& rig, int enter_side, CarRiderPhase 
     float hand_w_l  = 1.0f, hand_w_r  = 1.0f;
 
     if (phase != CarRiderPhase::Drive) {
-        // Phase timeline over [0..tot] (28 ticks default):
-        //   [0 .. 5.5]   : Stand beside door, reach handle while door swings 0 -> 1.
-        //   [5.5 .. 20.5]: Climb cleanly inside under roof rail & sit on seat (door held 1.0).
-        //   [20.5 .. tot]: Seated inside cabin on driver seat while door closes 1 -> 0.
-        const float door_end = 5.5f;
-        const float seat_end = tot - 7.5f;
-        const float c = smoothstep01(f_clamped, door_end, seat_end); // 0 outside -> 1 seated inside
-
-        // Crouch EARLY (before crossing doorway x=half_width) so head ALWAYS clears roof rail!
-        const float crouch = smoothstep01(c, 0.0f, 0.35f);
-        const float duck = std::sin(3.14159265f * smoothstep01(c, 0.02f, 0.86f));
-        const float turn = smoothstep01(c, 0.14f, 0.78f);
+        // Phase timeline over [0..tot] (20 ticks default):
+        //   [0 .. 4]    : Stand upright beside door, pull handle as door swings 0 -> 1.
+        //   [3 .. tot-6]: Step leading foot into footwell, glide smoothly sideways into seat while
+        //                 ducking torso cleanly under roof rail (NO outside squat, NO wide splits).
+        //   [tot-6..tot]: Seated inside cabin on driver seat while door closes 1 -> 0.
+        const float door_end = 4.0f;
+        const float seat_end = tot - 6.0f;
+        const float c = smoothstep01(f_clamped, 3.0f, seat_end); // 0 outside -> 1 seated inside
+        const float duck = std::sin(3.14159265f * smoothstep01(c, 0.06f, 0.84f));
+        const float turn = smoothstep01(c, 0.14f, 0.80f);
 
         if (enter_side > 0) {
-            // Right (driver) door entry: smooth direct glide into driver seat
-            const float x_move = smoothstep01(c, 0.08f, 0.84f);
+            // Right (driver) door entry: x_move leads slightly ahead of y_drop so she NEVER squats outside!
+            const float x_move = smoothstep01(c, 0.00f, 0.86f);
+            const float y_drop = smoothstep01(c, 0.10f, 0.86f);
             pelvis.x = stand_pelvis.x * (1.0f - x_move) + seat_pelvis.x * x_move;
-            pelvis.y = stand_pelvis.y * (1.0f - crouch) + (seat_pelvis.y + 18.0f * duck) * crouch;
+            pelvis.y = stand_pelvis.y * (1.0f - y_drop) + (seat_pelvis.y + 16.0f * duck) * y_drop;
             pelvis.z = stand_pelvis.z * (1.0f - x_move) + seat_pelvis.z * x_move - 18.0f * duck;
 
             pel_yaw   = -90.0f * (1.0f - turn);
-            pel_pitch = rig.pelvis_recline_deg * smoothstep01(c, 0.55f, 1.0f) - 10.0f * duck;
-            tor_pitch = rig.torso_recline_deg  * smoothstep01(c, 0.60f, 1.0f) - 24.0f * duck;
+            pel_pitch = rig.pelvis_recline_deg * smoothstep01(c, 0.60f, 1.0f) - 16.0f * duck;
+            tor_pitch = rig.torso_recline_deg  * smoothstep01(c, 0.65f, 1.0f) - 46.0f * duck;
             tor_roll  = -10.0f * duck;
-            hd_pitch  = rig.head_pitch_deg     * smoothstep01(c, 0.60f, 1.0f) - 10.0f * duck;
-            hd_yaw    = -12.0f * duck;
+            hd_pitch  = rig.head_pitch_deg     * smoothstep01(c, 0.65f, 1.0f) - 10.0f * duck;
+            hd_yaw    = -10.0f * duck;
 
             // Near/leading leg (left leg from right door) steps into footwell first;
-            // trailing (right) leg tracks tightly right behind it so there is ZERO wide split!
-            foot_in_l = smoothstep01(c, 0.04f, 0.56f);
-            foot_in_r = smoothstep01(c, 0.24f, 0.84f);
+            // trailing (right) leg tracks smoothly right behind pelvis over the sill.
+            foot_in_l = smoothstep01(c, 0.00f, 0.50f);
+            foot_in_r = smoothstep01(c, 0.24f, 0.86f);
             const float arc_l = std::sin(3.14159265f * foot_in_l);
             const float arc_r = std::sin(3.14159265f * foot_in_r);
             foot_l = v3_lerp(stand_foot_l, pedal_l, foot_in_l) + V3f{0.0f, -65.0f * arc_l, 0.0f};
-            // Pull trailing foot smoothly inward toward sill before lifting it in
             const V3f step_r{rig.half_width + 95.0f, -42.0f, rig.entry_z + 10.0f};
-            const float pre_r = smoothstep01(c, 0.06f, 0.30f);
+            const float pre_r = smoothstep01(c, 0.06f, 0.28f);
             const V3f r_base = v3_lerp(stand_foot_r, step_r, pre_r);
             foot_r = v3_lerp(r_base, pedal_r, foot_in_r) + V3f{0.0f, -65.0f * arc_r, 0.0f};
         } else {
-            // Left (passenger) door entry: climb into passenger seat (-seat_x), then slide across to RHD (+seat_x)
-            const float in_cab = smoothstep01(c, 0.06f, 0.58f);
-            const float slide  = smoothstep01(c, 0.52f, 0.96f);
+            // Left (passenger) door entry: glide into passenger seat (-seat_x) with synchronized drop & duck,
+            // then slide smoothly across to RHD driver seat (+seat_x) strictly below roofline.
+            const float in_cab = smoothstep01(c, 0.00f, 0.56f);
+            const float y_drop = smoothstep01(c, 0.08f, 0.56f);
+            const float slide  = smoothstep01(c, 0.50f, 0.96f);
             const V3f pass_seat{-rig.seat_x, rig.seat_y, rig.seat_z};
             const V3f mid_p = v3_lerp(stand_pelvis, pass_seat, in_cab);
             pelvis.x = mid_p.x * (1.0f - slide) + seat_pelvis.x * slide;
-            pelvis.y = stand_pelvis.y * (1.0f - crouch) + (seat_pelvis.y + 18.0f * duck) * crouch;
+            pelvis.y = stand_pelvis.y * (1.0f - y_drop) + (seat_pelvis.y + 16.0f * duck) * y_drop;
             pelvis.z = mid_p.z * (1.0f - slide) + seat_pelvis.z * slide - 16.0f * duck;
 
-            pel_yaw   = 90.0f * (1.0f - smoothstep01(c, 0.12f, 0.58f));
-            pel_pitch = rig.pelvis_recline_deg * smoothstep01(c, 0.65f, 1.0f) - 10.0f * duck;
-            tor_pitch = rig.torso_recline_deg  * smoothstep01(c, 0.70f, 1.0f) - 24.0f * duck;
+            pel_yaw   = 90.0f * (1.0f - smoothstep01(c, 0.12f, 0.56f));
+            pel_pitch = rig.pelvis_recline_deg * smoothstep01(c, 0.70f, 1.0f) - 16.0f * duck;
+            tor_pitch = rig.torso_recline_deg  * smoothstep01(c, 0.75f, 1.0f) - 46.0f * duck;
             tor_roll  = 10.0f * duck;
-            hd_pitch  = rig.head_pitch_deg     * smoothstep01(c, 0.70f, 1.0f) - 10.0f * duck;
-            hd_yaw    = 12.0f * duck;
+            hd_pitch  = rig.head_pitch_deg     * smoothstep01(c, 0.75f, 1.0f) - 10.0f * duck;
+            hd_yaw    = 10.0f * duck;
 
-            // Right leg leads into passenger footwell, left leg follows tightly, then both slide to driver pedals
             const V3f pass_fl{-rig.seat_x - 40.0f, rig.pedal_y, rig.pedal_z - 15.0f};
             const V3f pass_fr{-rig.seat_x + 40.0f, rig.pedal_y, rig.pedal_z - 15.0f};
-            foot_in_r = smoothstep01(c, 0.04f, 0.48f);
-            foot_in_l = smoothstep01(c, 0.20f, 0.66f);
+            foot_in_r = smoothstep01(c, 0.00f, 0.44f);
+            foot_in_l = smoothstep01(c, 0.18f, 0.64f);
             const V3f step_l{-(rig.half_width + 95.0f), -42.0f, rig.entry_z + 10.0f};
-            const V3f l_base = v3_lerp(stand_foot_l, step_l, smoothstep01(c, 0.06f, 0.28f));
+            const V3f l_base = v3_lerp(stand_foot_l, step_l, smoothstep01(c, 0.06f, 0.26f));
             const V3f fr_in = v3_lerp(stand_foot_r, pass_fr, foot_in_r) + V3f{0.0f, -65.0f * std::sin(3.14159265f * foot_in_r), 0.0f};
             const V3f fl_in = v3_lerp(l_base,       pass_fl, foot_in_l) + V3f{0.0f, -65.0f * std::sin(3.14159265f * foot_in_l), 0.0f};
             foot_r = v3_lerp(fr_in, pedal_r, slide);
             foot_l = v3_lerp(fl_in, pedal_l, slide);
         }
 
-        // Clamp pelvis strictly below roofline once torso is inside cabin footprint
-        const float max_pelvis_y = rig.seat_y;
-        if (std::fabs(pelvis.x) < rig.half_width + 40.0f && pelvis.y < max_pelvis_y - 25.0f) {
-            pelvis.y = max_pelvis_y - 25.0f;
-        }
-
-        hand_w_l = smoothstep01(c, 0.58f, 0.96f);
-        hand_w_r = smoothstep01(c, 0.58f, 0.96f);
-        // Handle-reach pulse during door opening (frames 0..5.5)
+        hand_w_l = smoothstep01(c, 0.56f, 0.96f);
+        hand_w_r = smoothstep01(c, 0.56f, 0.96f);
         const float reach_door = std::sin(3.14159265f * smoothstep01(f_clamped, 0.0f, door_end));
         const V3f handle_pos{s * (rig.half_width + 15.0f), rig.sill_y - 215.0f, rig.entry_z - 35.0f};
         if (enter_side > 0) {
             hand_l = v3_lerp(handle_pos, grip_l, hand_w_l);
-            if (reach_door < 0.01f && hand_w_l < 0.01f) hand_w_l = -1.0f; // relaxed at side
+            if (reach_door < 0.01f && hand_w_l < 0.01f) hand_w_l = -1.0f;
         } else {
             hand_r = v3_lerp(handle_pos, grip_r, hand_w_r);
             if (reach_door < 0.01f && hand_w_r < 0.01f) hand_w_r = -1.0f;
         }
         if (reach_door > 0.01f) {
-            // Near hand pulls door handle open while far hand hangs naturally
             if (enter_side > 0) {
                 hand_l = v3_lerp({pelvis.x - 35.0f, pelvis.y + 40.0f, pelvis.z - 55.0f}, handle_pos, reach_door);
                 hand_w_l = 1.0f;
@@ -2311,6 +2364,19 @@ bool solve_car_rider_frame(const CarSeatRig& rig, int enter_side, CarRiderPhase 
 
     wpos[7]  = wpos[0] + m3_mul_v(wrot[0], {kLaraBoneOff[7][0],  kLaraBoneOff[7][1],  kLaraBoneOff[7][2]});
     wpos[14] = wpos[7] + m3_mul_v(wrot[7], {kLaraBoneOff[14][0], kLaraBoneOff[14][1], kLaraBoneOff[14][2]});
+
+    // Guarantee HD hair crown strictly clears outer roof once pelvis crosses into cabin footprint
+    if (phase != CarRiderPhase::Drive && std::fabs(pelvis.x) < rig.half_width + 15.0f) {
+        const V3f crown_hd = wpos[14] + m3_mul_v(wrot[14], {0.0f, -118.0f, 0.0f});
+        const float roof_limit = rig.roof_outer_y + 14.0f;
+        if (crown_hd.y < roof_limit) {
+            const float push_dn = roof_limit - crown_hd.y;
+            pelvis.y += push_dn;
+            wpos[0].y += push_dn;
+            wpos[7].y += push_dn;
+            wpos[14].y += push_dn;
+        }
+    }
 
     // Solve both legs with forward-facing knee poles rotated by pelvis yaw
     const V3f fwd_p = m3_mul_v(wrot[0], {0.0f, 0.0f, 1.0f});

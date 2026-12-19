@@ -1,6 +1,7 @@
 // Temporary visual poses for the matched Home build. Keep the item, its
 // native animation clock, collision bounds and every source clip intact.
 #pragma once
+#include <atomic>
 #include "game_tr1.h"
 #include "street_ragdoll.h"
 
@@ -18,6 +19,9 @@ struct Sample {
 struct Cache {
     Sample sample[player+1]{};
     unsigned heroDraws=0, peopleDraws=0;
+    std::atomic<unsigned> playerCalls{0};
+    bool     playerUsedHome=false;
+    int16_t  playerAnim=0, playerFrame=0, playerSplit=0;
 };
 inline Cache& cache() { static Cache c; return c; }
 inline void clear() {
