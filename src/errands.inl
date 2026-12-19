@@ -366,9 +366,9 @@ void finishTick(){
             street::V feet{float(at<int32_t>(actor,tr1::ITEM_POS_X)),float(at<int32_t>(actor,tr1::ITEM_POS_Y)),
                            float(at<int32_t>(actor,tr1::ITEM_POS_Z))};
             scene.writingDesk(hold,feet,rad,ink,shot_clock(ms));
-            if(!w.flag("door_open"))scene.closedDoor(45064,-1280,51712,512);
+            if(!w.flag("door_open"))scene.closedDoor(46107,-1024,51712,512,1792);
         }
-        if(!w.flag("door_open") && inRange(58000,40960,7200))scene.closedDoor(57344,2560,40960,1024);
+        if(!w.flag("door_open") && inRange(58000,40960,7200))scene.closedDoor(58395,2560,40960,958,1725);
         if(std::hypot(here.x+2560,here.z-174*1024)<12900){
             int video=-1;
             const auto c=cinema_cue();

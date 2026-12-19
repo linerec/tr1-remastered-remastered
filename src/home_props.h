@@ -121,14 +121,15 @@ struct Scene {
             place(Envelope,c,{1.72f,0,0},{0,0,1.72f},{0,-1.72f,0});
         }
     }
-    void closedDoor(float x,float y,float z,float width){
+    void closedDoor(float x,float y,float z,float width,float height=1440.f){
         const V wood{.23f,.107f,.055f},trim{.36f,.185f,.09f};
-        block({x,y-720,z},{27,720,width},wood);
+        const float s=height/1440.f;
+        block({x,y-height*.5f,z},{27,height*.5f,width},wood);
         for(int side:{-1,1}){
             for(int row=0;row<3;++row){
-                V centre{x,y-247-470.f*row,z+side*width*.5f};
-                block(centre,{36,203,width*.41f},trim);
-                block(centre,{39,181,width*.36f},wood);
+                V centre{x,y-(247.f+470.f*row)*s,z+side*width*.5f};
+                block(centre,{36,203.f*s,width*.41f},trim);
+                block(centre,{39,181.f*s,width*.36f},wood);
             }
             block({x-64,y-562,z+side*67},{33,28,24},{.84f,.64f,.26f},true);
         }

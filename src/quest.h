@@ -317,6 +317,8 @@ struct QuestUi {
     float fade_from = 0, fade_to = 0;  // the black over the game: from, to (0 clear .. 1 black)
     ULONGLONG fade_ms = 0;         // when the fade started
     int fade_len = 0;              // and how long it takes
+    float skip_hold = 0.0f;        // 0..1 while Space is held to skip an event scene (0: hidden)
+    wchar_t skip_label[32] = L"Hold to skip";
 };
 // How black the screen is at `now` (0..1).
 float quest_ui_fade(const QuestUi& u, ULONGLONG now);

@@ -2899,6 +2899,8 @@ void main() {
                   fy - 25.0 - up,
                   pt.y + (h2.y - 0.5) * s * 0.7 + sway * cos(t * sp * (0.17 + 0.2 * h2.x) + 6.28 * h.y));
     if (kind >= 2) c += rk_curl(c * (1.0 / 900.0) + vec3(t * 0.03, t * 0.05, -t * 0.02)) * (kind == 4 ? 45.0 : 70.0);
+    // In levels with indoor/outdoor air split (Lara's Home), dust specks belong indoors only so they never look like snow outdoors.
+    if (uFogE.y > 0.5 && uFogF.z + uFogF.w > 0.0 && rk_roof(c) < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     if (uFogE.x > 0.5) c += rk_shot_move(c);   // moved with the air by gunfire (bullet wakes and muzzle puffs)
     float d = length(c - cam);
     float fade = smoothstep(0.0, 90.0, up) * (1.0 - smoothstep(H - 160.0, H, up)) *

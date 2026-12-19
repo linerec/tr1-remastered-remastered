@@ -14,7 +14,8 @@
 //     trigger whose conditions hold plays;
 //   * a talk playing: the game reads no input (the input gate), the camera looks over the NPC's or Lara's shoulder
 //     (the LookAt hook asks quest_camera), they turn to face each other, the overlay (quest_ui.cpp) shows the lines;
-//     Action / E / Enter / Space shows a line whole, then the next; Esc skips the rest. Then its actions run;
+//     Action / E / Enter shows a line whole, then the next; Esc skips the talk's lines; holding Space (~1.5 s) skips
+//     the whole event scene (including its runner and any `do = play` chain) to its final state;
 //   * a talk's actions run one after another (the runner): most at once, `wait` and `fade` take time, `walk lara` walks
 //     her there by the game's own walk (her input is written in quest_mod.pre, with the classic controls for a moment),
 //     `open` / `close` set a door's trigger bits as a trigger would, `outfit` changes her HD outfit (lara_hd.cpp). While
@@ -221,7 +222,8 @@ bool g_gate = false;              // GATE_DIALOGUE is on
 QuestUi g_ui;
 bool g_ui_dirty = false;
 uint32_t g_prev_act = 0;
-bool g_prev_keys[4] = {};
+bool g_prev_keys[3] = {};
+SkipHold g_skip;
 
 // --------------------------------------------------------------------------------------------- game access
 
@@ -1255,9 +1257,9 @@ void show_line() {
 
 void runner_start(int ti, int depth);
 
-// The game reads no input while a talk plays, its actions wait, or Lara is walked or turned.
+// The game reads no input while a talk plays, its actions run, or Lara is walked or turned.
 void gate_update() {
-    const bool want = g_scene.on || (g_run.on && g_run.wait != 0) || g_go.walking || g_go.turning;
+    const bool want = g_scene.on || g_run.on || g_go.walking || g_go.turning;
     if (want == g_gate) return;
     g_gate = want;
     input_gate_set(GATE_DIALOGUE, want);
@@ -1572,16 +1574,224 @@ void runner_start(int ti, int depth) {
     runner_step();
 }
 
-// The advance input: Action from the game's poll (the gate holds it back from the game), E, Enter, Space.
+void barriers_tick(uint8_t* lara, int level, const World& w);
+
+// Ends the active event scene (dialogue, runner, scripted walk/turn, and any `do = play` chain) in its final state.
+void skip_scene(uint8_t* lara) {
+    const bool was_scene = g_scene.on;
+    const bool was_run = g_run.on;
+    const int talk_idx = was_scene ? g_scene.talk : was_run ? g_run.talk : -1;
+    const size_t start_pc = was_scene ? 0 : was_run ? g_run.pc : 0;
+    const bool apply_cues = was_scene;
+    const int initial_play = was_scene ? -1 : was_run ? g_run.play : -1;
+    const int start_depth = was_scene ? g_scene.chain : was_run ? g_run.depth : 0;
+    const bool lara_alive = lara && at<int16_t>(lara, tr1::ITEM_HITPOINTS) > 0;
+
+    auto finish_npc = [&](int k) {
+        if (k < 0 || static_cast<size_t>(k) >= g_npc.size()) return;
+        NpcRun& r = g_npc[k];
+        const Npc& d = g_script.npcs[k];
+        if (r.item >= 0) {
+            uint8_t* it = item_at(r.item);
+            if (r.walking) {
+                place_item(it, r.wx, r.wz);
+                if (r.has_final) {
+                    at<int16_t>(it, tr1::ITEM_ROT_Y) = r.final_yaw;
+                    r.home_yaw = r.final_yaw;
+                }
+            }
+            if (r.turning) {
+                at<int16_t>(it, tr1::ITEM_ROT_Y) = r.turn_yaw;
+                r.home_yaw = r.turn_yaw;
+            }
+            if ((r.walking || r.gesture >= 0) && d.anim_idle >= 0 && r.base >= 0)
+                npc_set_anim(it, r.base + d.anim_idle);
+        }
+        r.walking = false;
+        r.turning = false;
+        r.gesture = -1;
+    };
+
+    if (was_scene) {
+        const int i = g_scene.posed;
+        if (street::person(i) && street::state().slots[i].anim == g_scene.scratch) {
+            auto item = item_at(i);
+            if (auto bytes = at<uint8_t*>(anim_at(g_scene.scratch), 0)) {
+                std::memcpy(bytes, g_scene.saved_pose, g_scene.bytes);
+                if (at<int16_t>(item, tr1::ITEM_ANIM) == g_scene.scratch) {
+                    at<int16_t>(item, tr1::ITEM_ANIM) = int16_t(g_scene.saved_anim);
+                    at<int16_t>(item, tr1::ITEM_FRAME) = int16_t(g_scene.saved_key);
+                }
+            }
+        }
+        if (g_scene.npc >= 0) finish_npc(g_scene.npc);
+        release_cast();
+        stop_stem();
+        voice_stop();
+        if (talk_idx >= 0 && static_cast<size_t>(talk_idx) < g_script.talks.size()) {
+            for (const StageCue& c : g_script.talks[talk_idx].cues)
+                if (!c.sound.empty() && c.sound != "-") sound::stop(c.sound.c_str());
+        }
+    }
+    if (was_run) {
+        if (talk_idx >= 0 && static_cast<size_t>(talk_idx) < g_script.talks.size()) {
+            const Talk& cur = g_script.talks[talk_idx];
+            for (size_t i = 0; i < start_pc && i < cur.actions.size(); ++i) {
+                const Action& a = cur.actions[i];
+                if (a.kind == Action::kSound || a.kind == Action::kCue) sound::stop(a.arg.c_str());
+            }
+        }
+        if (g_run.wait == 3) finish_npc(g_run.npc);
+    }
+    if (lara_alive) {
+        if (g_go.walking) {
+            const double ox = block(at<int32_t>(lara, tr1::ITEM_POS_X));
+            const double oz = block(at<int32_t>(lara, tr1::ITEM_POS_Z));
+            place_item(lara, g_go.x, g_go.z);
+            if (g_go.has_final) at<int16_t>(lara, tr1::ITEM_ROT_Y) = g_go.final_yaw;
+            else if (std::hypot(g_go.x - ox, g_go.z - oz) > 0.05)
+                at<int16_t>(lara, tr1::ITEM_ROT_Y) = yaw_to(g_go.x - ox, g_go.z - oz);
+            lara_stand(lara);
+        } else if (g_go.turning) {
+            at<int16_t>(lara, tr1::ITEM_ROT_Y) = g_go.turn_yaw;
+        }
+    }
+
+    g_scene = Scene();
+    g_run = Runner();
+    lara_go_cancel();
+
+    struct SkipSink {
+        uint8_t* lara;
+        bool lara_alive;
+        void on_seen(const Talk& t) { g_seen.insert(t.id); }
+        void on_cue_mark(const Talk& t, bool partner, const Mark& m) {
+            if (!partner) {
+                if (!lara_alive) return;
+                place_item(lara, m.x, m.z);
+                at<int16_t>(lara, tr1::ITEM_ROT_Y) = yaw_of(m.yaw);
+                lara_stand(lara);
+                return;
+            }
+            const int k = t.npc.empty() ? -1 : g_script.npc_index(t.npc);
+            if (k < 0 || static_cast<size_t>(k) >= g_npc.size() || g_npc[k].item < 0) return;
+            uint8_t* it = item_at(g_npc[k].item);
+            place_item(it, m.x, m.z);
+            const int16_t y = yaw_of(m.yaw);
+            at<int16_t>(it, tr1::ITEM_ROT_Y) = y;
+            g_npc[k].home_yaw = y;
+            g_npc[k].walking = false;
+            g_npc[k].turning = false;
+            g_npc[k].gesture = -1;
+            if (g_script.npcs[k].anim_idle >= 0 && g_npc[k].base >= 0)
+                npc_set_anim(it, g_npc[k].base + g_script.npcs[k].anim_idle);
+        }
+        void on_action(const Talk& t, const Action& a) {
+            switch (a.kind) {
+                case Action::kWait:
+                case Action::kFade:
+                case Action::kAnim:
+                case Action::kSound:
+                case Action::kLook:
+                    return;
+                case Action::kCue:
+                    sound::stop(a.arg.c_str());
+                    return;
+                case Action::kWalk:
+                    if (a.arg == "lara") {
+                        if (!lara_alive) return;
+                        const double ox = block(at<int32_t>(lara, tr1::ITEM_POS_X));
+                        const double oz = block(at<int32_t>(lara, tr1::ITEM_POS_Z));
+                        place_item(lara, a.x, a.z);
+                        if (a.has_deg) at<int16_t>(lara, tr1::ITEM_ROT_Y) = yaw_of(a.deg);
+                        else if (std::hypot(a.x - ox, a.z - oz) > 0.05)
+                            at<int16_t>(lara, tr1::ITEM_ROT_Y) = yaw_to(a.x - ox, a.z - oz);
+                        lara_stand(lara);
+                    } else {
+                        const int k = g_script.npc_index(a.arg);
+                        if (k < 0 || static_cast<size_t>(k) >= g_npc.size() || g_npc[k].item < 0) return;
+                        uint8_t* it = item_at(g_npc[k].item);
+                        const double ox = block(at<int32_t>(it, tr1::ITEM_POS_X));
+                        const double oz = block(at<int32_t>(it, tr1::ITEM_POS_Z));
+                        place_item(it, a.x, a.z);
+                        int16_t y = at<int16_t>(it, tr1::ITEM_ROT_Y);
+                        if (a.has_deg) y = yaw_of(a.deg);
+                        else if (std::hypot(a.x - ox, a.z - oz) > 0.05) y = yaw_to(a.x - ox, a.z - oz);
+                        at<int16_t>(it, tr1::ITEM_ROT_Y) = y;
+                        g_npc[k].home_yaw = y;
+                        g_npc[k].walking = false;
+                        g_npc[k].turning = false;
+                        g_npc[k].gesture = -1;
+                        if (g_script.npcs[k].anim_idle >= 0 && g_npc[k].base >= 0)
+                            npc_set_anim(it, g_npc[k].base + g_script.npcs[k].anim_idle);
+                    }
+                    return;
+                case Action::kTurn:
+                    if (a.arg == "lara") {
+                        if (lara_alive) at<int16_t>(lara, tr1::ITEM_ROT_Y) = yaw_of(a.deg);
+                    } else {
+                        const int k = g_script.npc_index(a.arg);
+                        if (k >= 0 && static_cast<size_t>(k) < g_npc.size() && g_npc[k].item >= 0) {
+                            const int16_t y = yaw_of(a.deg);
+                            at<int16_t>(item_at(g_npc[k].item), tr1::ITEM_ROT_Y) = y;
+                            g_npc[k].home_yaw = y;
+                            g_npc[k].turning = false;
+                        }
+                    }
+                    return;
+                case Action::kChapter:
+                    if (a.arg == "cafe") {
+                        auto& state = story::state();
+                        if (g_sess.level == 0 && state.inHome && GameWorld{}.flag("town_clothes") && !state.watched) {
+                            state.watched = true;
+                            g_flags.insert("briefed");
+                            log("story: cafe briefing skipped");
+                        }
+                        return;
+                    }
+                    run_action(a, t.id.c_str());
+                    return;
+                default:
+                    run_action(a, t.id.c_str());
+                    return;
+            }
+        }
+    } sink{lara, lara_alive};
+
+    const int skipped = talk_idx >= 0
+        ? skip_chain(g_script, talk_idx, start_pc, apply_cues, initial_play, start_depth, sink)
+        : 0;
+
+    acting::pane() = -1.f;
+    acting::lens() = 1.f;
+    acting::channel().clear();
+    camera_look_cancel();
+    g_cam_want = false;
+    g_cam_t = 0.0;
+    g_ui.scene = false;
+    g_ui.box = false;
+    g_ui.skip_hold = 0.0f;
+    g_ui.fade_from = g_ui.fade_to = 0.0f;
+    g_ui.fade_len = 0;
+    g_talk_end_ms = GetTickCount64();
+    if (lara_alive) lara_stand(lara);
+    if (lara) barriers_tick(lara, g_sess.level, GameWorld{});
+    gate_update();
+    ui_dirty();
+    log("quest: scene skipped (%d talks)", skipped);
+}
+
+// The advance input: Action from the game's poll (the gate holds it back from the game), E, Enter.
+// Space is reserved for Hold-Space scene skip so a short tap of Space does nothing.
 bool advance_pressed(bool* skip) {
     const uint32_t act = input_gate_take_shut() & (tr1::IN_ACTION_CLASSIC | tr1::IN_ACTION_MODERN);
     const bool focused = game_focused();
-    const int keys[4] = {'E', VK_RETURN, VK_SPACE, VK_ESCAPE};
-    bool down[4];
-    for (int i = 0; i < 4; ++i) down[i] = focused && (GetAsyncKeyState(keys[i]) & 0x8000) != 0;
-    const bool any = act != 0 || down[0] || down[1] || down[2];
-    const bool edge_esc = down[3] && !g_prev_keys[3];
-    for (int i = 0; i < 4; ++i) g_prev_keys[i] = down[i];
+    const int keys[3] = {'E', VK_RETURN, VK_ESCAPE};
+    bool down[3];
+    for (int i = 0; i < 3; ++i) down[i] = focused && (GetAsyncKeyState(keys[i]) & 0x8000) != 0;
+    const bool any = act != 0 || down[0] || down[1];
+    const bool edge_esc = down[2] && !g_prev_keys[2];
+    for (int i = 0; i < 3; ++i) g_prev_keys[i] = down[i];
     *skip = edge_esc;
     if (g_scene.held) {
         if (!any) g_scene.held = false;
@@ -2058,6 +2268,8 @@ void session_reset(int level, const char* why) {
     g_scene = Scene();   // a talk playing is dropped: its actions do not run
     g_run = Runner();
     lara_go_cancel();
+    g_skip.reset();
+    g_ui.skip_hold = 0.0f;
     gate_update();
     g_ui.fade_from = g_ui.fade_to = 0;
     g_ui.fade_len = 0;
@@ -2233,7 +2445,24 @@ void tick() {
     // every tick, so a press that ended a talk does not start the next; and a moment's grace after a talk, so a
     // press too many (players tap through dialogue) does not open the NPC's next talk at once
     const bool act = action_edge() && !town_editing() && GetTickCount64() - g_talk_end_ms >= kAfterTalkMs;
-    if (g_scene.on) scene_tick(lara);
+    const bool skip_ok = (g_scene.on || g_run.on || g_go.walking || g_go.turning) && g_scene.still < 0 &&
+                         at<int16_t>(lara, tr1::ITEM_HITPOINTS) > 0 && game_focused() &&
+                         !menu_is_open() && !map_is_open() && !wheel_is_open() && !town_editing();
+    const bool space_down = game_focused() && (GetAsyncKeyState(VK_SPACE) & 0x8000) != 0;
+    const bool skip_now = g_skip.step(skip_ok, space_down, GetTickCount64());
+    const float next_hold = skip_ok ? g_skip.progress : 0.0f;
+    if ((next_hold > 0.0f) != (g_ui.skip_hold > 0.0f) || std::fabs(next_hold - g_ui.skip_hold) >= 0.01f) {
+        if (next_hold > 0.0f) {
+            const wchar_t* lbl = !_wcsicmp(g_lang, L"ko")
+                ? L"\uae38\uac8c \ub20c\ub7ec \uac74\ub108\ub6f0\uae30"
+                : L"Hold to skip";
+            set_wstr(g_ui.skip_label, 32, lbl);
+        }
+        g_ui.skip_hold = next_hold;
+        ui_dirty();
+    }
+    if (skip_now) skip_scene(lara);
+    else if (g_scene.on) scene_tick(lara);
     else if (g_run.on) runner_step();
     else if (fight.busy) spar_prompt();
     else if(!town_editing())triggers_tick(lara, level, w, act && !fight.consumed);

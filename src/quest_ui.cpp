@@ -425,6 +425,31 @@ void draw_top(const Ctx& c, const QuestUi& u, const Anim& a) {
         SolidBrush b(C(0, 0, 0, 236));
         c.g->FillRectangle(&b, 0.0f, 0.0f, c.w, hpx);
     }
+    if (u.skip_hold > 0.0f) {
+        const float p = u.skip_hold < 0.0f ? 0.0f : (u.skip_hold > 1.0f ? 1.0f : u.skip_hold);
+        const float alpha = std::fmin(1.0f, p / 0.12f);
+        FontFamily *names, *body;
+        families(u.font, &names, &body);
+        const wchar_t* label = u.skip_label[0] ? u.skip_label : L"Hold to skip";
+        const float right = 1920.0f - 44.0f, top = 26.0f, size = 18.0f;
+        Font fk(body, size * 0.82f * c.s, FontStyleBold, UnitPixel);
+        Font fw(body, size * c.s, FontStyleRegular, UnitPixel);
+        const float kw = text_w(c, fk, L"Space", 5);
+        const float ww = text_w(c, fw, label, static_cast<int>(wcslen(label)));
+        const float total_px = std::fmax(kw + 14 * c.s, size * 1.25f * c.s) + 10 * c.s + ww;
+        const float total = total_px / c.s;
+        const float pad_x = 16.0f, pad_y = 8.0f;
+        const float box_w = total + 2 * pad_x, box_h = 40.0f;
+        const float bx = right - box_w, by = top - pad_y;
+        SolidBrush bg(C(10, 9, 8, static_cast<int>(168 * alpha)));
+        c.g->FillRectangle(&bg, c.X(bx), c.Y(by), box_w * c.s, box_h * c.s);
+        keyhint(c, body, L"Space", label, right - pad_x, top, size, 0.92f * alpha, true);
+        const float bar_y = top + 27.0f, bar_h = 3.5f;
+        SolidBrush track(C(96, 88, 74, static_cast<int>(150 * alpha)));
+        SolidBrush fill(fade(kGoldHi, 0.95f * alpha));
+        c.g->FillRectangle(&track, c.X(bx + pad_x), c.Y(bar_y), total * c.s, std::fmax(1.5f, bar_h * c.s));
+        c.g->FillRectangle(&fill, c.X(bx + pad_x), c.Y(bar_y), total * p * c.s, std::fmax(1.5f, bar_h * c.s));
+    }
     if (a.impact > 0 && !u.scene && !u.bicycle) {
         const float k=a.impact;
         FontFamily *labels, *body;
@@ -662,8 +687,8 @@ void tick() {
                           static_cast<uint64_t>(shown) + (now >= u.line_ms ? 7777 : 0));
         uint64_t kt = mix(mix(u.serial, static_cast<uint64_t>(g_anim.bars * 1000)), static_cast<uint64_t>(g_anim.note * 1000));
         const bool want_bottom = u.town.mode || u.heard[0].serial || u.ambient[0] || g_anim.bars > 0 || (g_anim.box > 0 && u.text[0]) || (g_anim.prompt > 0 && u.prompt[0]);
-        kt=mix(kt,static_cast<uint64_t>(g_anim.impact*1000));
-        const bool want_top = g_anim.bars > 0 || g_anim.note > 0 || g_anim.impact > 0;
+        kt = mix(mix(kt, static_cast<uint64_t>(g_anim.impact * 1000)), static_cast<uint64_t>(u.skip_hold * 1000));
+        const bool want_top = g_anim.bars > 0 || g_anim.note > 0 || g_anim.impact > 0 || u.skip_hold > 0.0f;
         if (want_bottom) show(g_bottom, RECT{o.x, o.y + ch - bottom_h, o.x + cw, o.y + ch}, true, u, kb | 1, now, cw, ch);
         else hide(g_bottom);
         if (want_top) show(g_top, RECT{o.x, o.y, o.x + cw, o.y + top_h}, false, u, kt | 1, now, cw, ch);

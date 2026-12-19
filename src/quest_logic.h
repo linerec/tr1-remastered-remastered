@@ -120,5 +120,102 @@ bool route_clear(int ox, int oz, int y, int16_t room, int x, int z, int radius, 
     return true;
 }
 
+// Hold Space for kHoldMs (1500 ms) to skip an event scene that holds player control.
+// Short taps do nothing; once triggered (or if already down when the scene begins),
+// Space must be released before another skip can start.
+struct SkipHold {
+    static constexpr uint64_t kHoldMs = 1500;
+    static constexpr uint64_t kShowMs = 120;
+    bool active = false;
+    bool latched = false;
+    uint64_t start_ms = 0;
+    float progress = 0.0f;
+
+    void reset(bool latch = false) {
+        active = false;
+        latched = latch;
+        start_ms = 0;
+        progress = 0.0f;
+    }
+
+    bool step(bool eligible, bool down, uint64_t now_ms) {
+        if (!eligible) {
+            reset(down);
+            return false;
+        }
+        if (!down) {
+            active = false;
+            latched = false;
+            progress = 0.0f;
+            return false;
+        }
+        if (latched) {
+            progress = 0.0f;
+            return false;
+        }
+        if (!active) {
+            active = true;
+            start_ms = now_ms;
+            progress = 0.0f;
+            return false;
+        }
+        const uint64_t held = now_ms >= start_ms ? (now_ms - start_ms) : 0;
+        if (held >= kHoldMs) {
+            reset(true);
+            return true;
+        }
+        progress = held >= kShowMs
+            ? static_cast<float>(held - kShowMs) / static_cast<float>(kHoldMs - kShowMs)
+            : 0.0f;
+        return false;
+    }
+};
+
+// Finds the last authored mark in a talk's cues for Lara (partner == false) or the partner NPC (partner == true).
+inline bool final_cue_mark(const Talk& t, bool partner, Mark& out) {
+    for (size_t i = t.cues.size(); i > 0; --i) {
+        const auto& path = partner ? t.cues[i - 1].partner : t.cues[i - 1].path;
+        if (!path.empty()) {
+            out = path.back();
+            return true;
+        }
+    }
+    return false;
+}
+
+// Fast-forwards one talk (from start_pc, optionally applying its final cue marks first) and any chained
+// `do = play <next>` talks (one continuous story beat, up to depth 8).
+template <class Sink>
+int skip_chain(const Script& s, int talk_idx, size_t start_pc, bool apply_cues, int initial_play, int depth, Sink& sink) {
+    int count = 0;
+    int ti = talk_idx;
+    size_t pc = start_pc;
+    bool cues = apply_cues;
+    int play = initial_play;
+    while (ti >= 0 && static_cast<size_t>(ti) < s.talks.size() && depth <= 8) {
+        const Talk& t = s.talks[ti];
+        ++count;
+        sink.on_seen(t);
+        if (cues) {
+            Mark m;
+            if (final_cue_mark(t, false, m)) sink.on_cue_mark(t, false, m);
+            if (final_cue_mark(t, true, m)) sink.on_cue_mark(t, true, m);
+        }
+        int next_play = play;
+        for (size_t i = pc; i < t.actions.size(); ++i) {
+            const Action& a = t.actions[i];
+            if (a.kind == Action::kPlay) next_play = s.talk_index(a.arg);
+            else sink.on_action(t, a);
+        }
+        if (next_play < 0 || depth >= 8) break;
+        ti = next_play;
+        pc = 0;
+        cues = true;
+        play = -1;
+        ++depth;
+    }
+    return count;
+}
+
 }  // namespace quest
 }  // namespace trmod

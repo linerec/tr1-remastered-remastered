@@ -119,9 +119,10 @@ inline void tick(float dt) {
     s.shown.store(h, std::memory_order_relaxed);
 }
 
-// What the renderer and the mixer use: the scripted shower of a scene first, then the player's choice, then the
-// forecast.
+// What the renderer and the mixer use: the player's explicit choice (Clear, Rain, Snow) wins everywhere and in every
+// scene; only Auto lets a scene's scripted shower, a test override, or the forecast decide.
 inline Fall effective(int ticks) {
+    if (mode() != kAuto) return Fall{rain(), wet()};
     const Mode test = override_mode().load();
     const float scene = shower().load();
     if (scene >= 0 || test != Mode::Auto) return current(ticks, test);

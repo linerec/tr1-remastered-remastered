@@ -86,6 +86,7 @@ $tests = @(
     @('map_test', 'src\map.cpp src\map_core.cpp'),
     @('menu_test', 'src\menu.cpp src\menu_draw.cpp src\gate.cpp src\ai_panel.cpp'),
     @('quest_test', 'src\quest_script.cpp src\quest_ui.cpp'),
+    @('scene_skip_test', 'src\quest_script.cpp src\quest_ui.cpp src\gate.cpp'),
     @('sound_test', 'src\sound_mix.cpp src\vorbis.c src\engine_voice.cpp src\vehicle_audio.cpp test\sound_runtime.cpp'),
     @('bike_test', 'src\bike_sim.cpp src\engine_voice.cpp'),
     @('swap_test', ''),

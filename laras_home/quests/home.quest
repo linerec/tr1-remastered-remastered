@@ -31,13 +31,13 @@ walk_speed = 9
 
 ; Where she walks into him, coming up from the coast (z 66 and on).
 [barrier study]
-cells = 44 50 44 50
+cells = 45 50 45 50
 room = 7
 open_when = door_open
 
 [barrier hall]
-cells = 56 39 56 40
-room = 11
+cells = 57 39 57 40
+room = 60
 open_when = door_open
 
 [zone desk]

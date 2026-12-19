@@ -49,8 +49,41 @@ int main() {
     run(10);
     check(std::fabs(weather::rain() - 0.8f) < 0.01f && std::fabs(weather::wet() - 0.6f) < 0.01f, "auto follows the forecast");
     weather::shower() = 0.25f;
-    check(weather::effective(0).rate == 0.25f, "a scene's own shower comes first");
+    check(weather::effective(0).rate == 0.25f, "in auto, a scene's own shower applies");
+    weather::override_mode().store(weather::Mode::Shower);
+    check(weather::effective(0).rate == 1.0f, "in auto, test override applies");
+
+    // Explicit player choices (Clear, Rain, Snow) always win over scripted showers and test overrides.
+    weather::set(weather::Clear);
+    weather::set_speed(3);
+    run(0.1f);
+    check(weather::effective(0).rate == 0.0f && weather::rain() == 0.0f && weather::snow() == 0.0f,
+          "clear stops rain and snow even with a scripted shower and test override");
+
+    weather::set_strength(0.3f);
+    weather::set(weather::Rain);
+    run(0.1f);
+    check(std::fabs(weather::effective(0).rate - 0.3f) < 0.01f && weather::snow() == 0.0f,
+          "chosen rain strength wins over scripted shower and test override");
+
+    weather::set_strength(0.5f);
+    weather::set(weather::Snow);
+    run(0.1f);
+    check(weather::effective(0).rate == 0.0f && std::fabs(weather::snow() - 0.5f) < 0.01f,
+          "chosen snow suppresses scripted shower rain");
+
+    // Clear with natural speed: falling snow stops while lying snow melts gradually.
+    weather::set_speed(1);
+    weather::set_strength(1.0f);
+    run(20);
+    check(weather::snow() == 1.0f && weather::snow_cover() > 0.2f, "snow settled before clearing");
+    weather::set(weather::Clear);
+    run(6);
+    check(weather::snow() == 0.0f && weather::effective(0).rate == 0.0f && weather::snow_cover() > 0.1f,
+          "clear stops falling snow while lying snow melts");
+    weather::clear_ground();
     weather::shower() = -1.f;
+    weather::override_mode().store(weather::Mode::Auto);
 
     check(weather::light_ticks(1234) == 1234, "auto hour: the town's clock");
     weather::set_time_choice(2);

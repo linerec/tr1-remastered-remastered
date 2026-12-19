@@ -157,6 +157,37 @@ def drop_cd_track(L, track):
     return n
 
 
+def drop_camera(L, cam):
+    """removes the fixed-camera action `cam` (TR1 action 1) from every trigger in level L; a trigger left with no
+    action goes while non-trigger floordata (such as ceiling tilts) stays. Returns how many actions went."""
+    n = 0
+    for r in L.rooms:
+        for s in r.sectors:
+            if not s[0]:
+                continue
+            out, changed = [], False
+            for w, d in fd_parse(L.floordata, s[0]):
+                if (w & 0x1F) == 4:
+                    acts, i = [], 1
+                    while i < len(d):
+                        if ((d[i] >> 10) & 0xF) == 1:      # camera: a second word
+                            acts.append([d[i] & 0x7FFF, d[i + 1] & 0x7FFF]); i += 2
+                        else:
+                            acts.append([d[i] & 0x7FFF]); i += 1
+                    keep = [a for a in acts if not (((a[0] >> 10) & 0xF) == 1 and (a[0] & 0x3FF) == cam)]
+                    if len(keep) != len(acts):
+                        changed = True
+                        n += len(acts) - len(keep)
+                        if not keep:
+                            continue
+                        keep[-1][-1] |= 0x8000
+                        d = [d[0]] + [v for a in keep for v in a]
+                out.append((w, d))
+            if changed:
+                s[0] = fd_append(L.floordata, out)
+    return n
+
+
 def fd_append(fd, funcs):
     if not funcs:
         return 0
@@ -596,6 +627,8 @@ def main():
     # The tutorial's last line (CD track 50, on the pool's rim) arms the engine's countdown to the level's end
     # (tomb1_orig 0xB0BC: 4 s after its one-shot flag, LevelComplete). The home's way out is the mountain passage.
     say('Home tutorial triggers removed:', sum(drop_cd_track(A, t) for t in range(26, 51)))
+    # Stock TR1 fixed camera 0 above the main hall balcony fires while walking from Lara's room toward the front hall.
+    say('Hall fixed camera triggers removed:', drop_camera(A, 0))
 
     # ---------------- remastered geometry (TRG)
     blobA, blobB = TA['blob'], TB['blob']
