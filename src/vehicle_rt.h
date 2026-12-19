@@ -51,8 +51,8 @@ void set_legacy_cycle_state(bool riding, int item, float x, float y, float z, fl
 // Exact Section 3 testctl `veh` command dispatcher (active only when cfg_testing())
 bool testctl_command(const char* args);
 
-// Access single lifetime owner for VehicleRegistry (game thread)
-VehicleRegistryOwner& registry_owner();
+// Read-only access to the single lifetime owner for VehicleRegistry (mutations route through veh_rt)
+const VehicleRegistryOwner& registry_owner();
 
 // Lookup a loaded car_clips.mot frame by clip name (for `playclip mot <name>` preview).
 bool find_car_clip_frame(const char* name, int frame, LaraRiderFrame& out,

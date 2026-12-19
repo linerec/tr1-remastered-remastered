@@ -33,6 +33,23 @@
 #include "vehicle_sound_bridge.h"
 #include "weather.h"
 
+#ifndef TRMOD_ENABLE_POPULATION_BRIDGE
+#if defined(__has_include)
+#if __has_include("population_vehicle.h")
+#define TRMOD_ENABLE_POPULATION_BRIDGE 1
+#else
+#define TRMOD_ENABLE_POPULATION_BRIDGE 0
+#endif
+#else
+#define TRMOD_ENABLE_POPULATION_BRIDGE 0
+#endif
+#endif
+
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+#include <memory>
+#include "population_vehicle.h"
+#endif
+
 namespace trmod { namespace veh_rt {
 
 namespace {
@@ -147,6 +164,7 @@ bool street_carrier_occupied(int native_item, void*) {
 // ---------------------------------------------------------------------------
 struct Config {
     bool    enabled        = true;
+    bool    pop_enabled    = true;
     bool    camera_fov     = true;
     bool    camera_shake   = true;
     bool    skid_marks     = true;
@@ -254,6 +272,24 @@ struct ActivityHudState {
     bool      visible = false;
 };
 
+struct NativeRepairEntry {
+    bool          active          = false;
+    int           native_item     = -1;
+    VehicleHandle expected_handle{};
+    int           level           = -1;
+    uint32_t      level_gen       = 0u;
+    uintptr_t     items_ptr       = 0u;
+};
+
+struct LegacyNativePoseSnap {
+    bool    valid   = false;
+    int     item    = -1;
+    int32_t x       = 0;
+    int32_t y       = 0;
+    int32_t z       = 0;
+    int16_t yaw_raw = 0;
+};
+
 struct RuntimeState {
     bool               initialized = false;
     bool               anim_hooks_installed = false;
@@ -271,12 +307,43 @@ struct RuntimeState {
     veh::TheftState    theft{};
     veh::ActivityState activity{};
     VehicleHandle      activity_veh{};
-    veh::EventQueue      events{};
+    veh::EventQueue    events{};
+    // Lifetime order: defs, garage, and pop_backend outlive reg_owner, which outlives pop_coord.
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    scale::PopulationItemReservationBackend pop_backend{};
+#endif
     VehicleRegistryOwner reg_owner{};
-    ReloadDetector       reload_det{};
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    std::unique_ptr<scale::PopulationVehicleCoordinator> pop_coord;
+    NativeRepairEntry  pop_native_repairs[kMaxInstances]{};
+    bool               pop_native_repair_pending = false;
+    bool               pop_active = false;
+    bool               pop_inited_mgr = false;
+    uint64_t           pop_tick_num = 0;
+#endif
+    int                loaded_level = -1;
+    uint32_t           loaded_level_gen = 0u;
+    uintptr_t          loaded_items_ptr = 0u;
+    uintptr_t          loaded_rooms_ptr = 0u;
+    uintptr_t          loaded_lara_ptr = 0u;
+    bool               pop_disabled_for_level = false;
+    bool               pop_fail_safe_logged = false;
+    int                pop_disabled_level = -1;
+    uint32_t           pop_disabled_gen = 0u;
+    uintptr_t          pop_disabled_items_ptr = 0u;
+    char               pop_stop_reason[96] = {};
+    bool               pop_start_logged = false;
+    bool               staged_table_wait_logged = false;
+    bool               level_exited = true;
+    bool               shut_down = false;
+    bool               garage_save_dirty = false;
+    int                bay_retry_cd = 0;
+    ReloadDetector     reload_det{};
     Veh2Trailer        veh2{};
     SrfMap             srf{};
     LegacyBridge       legacy{};
+    LegacyNativePoseSnap legacy_bike_native{};
+    LegacyNativePoseSnap legacy_cycle_native{};
 
     bool               slot_valid[veh::kMaxObjectId + 1] = {};
     Veh2Entry          slot_veh2[veh::kMaxObjectId + 1]{};
@@ -346,8 +413,11 @@ int current_world_ticks() {
     return (ct > 0) ? ct : static_cast<int>(g_rt.tick);
 }
 
-// Forward declaration for hot-reload slot validation
+// Forward declarations for hot-reload, collision pose sync, and fail-safe teardown
 void install_draw_wrapper(int obj_id);
+void sync_instance_pose_to_pop(const VehicleInstance& inst);
+void fail_safe_disable_population_for_level(const char* reason,
+                                            int cur_level, uint32_t cur_gen, uintptr_t cur_items);
 
 bool probe_basic_slot_seh(int object_id) {
     __try {
@@ -549,6 +619,9 @@ void maybe_hot_reload_defs() {
     const ULONGLONG now = GetTickCount64();
     if (now - g_rt.last_reload_scan_ms < 2000) return;
     g_rt.last_reload_scan_ms = now;
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    if (g_rt.pop_active && g_rt.pop_coord && g_rt.pop_coord->needs_recovery()) return;
+#endif
 
     wchar_t dir[MAX_PATH];
     swprintf_s(dir, L"%ls\\trr_vehicles", module_dir());
@@ -558,6 +631,31 @@ void maybe_hot_reload_defs() {
 
     veh::DefBank candidate;
     if (load_def_bank_from_dir(dir, candidate)) {
+        // Validate candidate definitions preserve object_id and rarity/role compatibility for
+        // every live instance before swapping g_rt.defs.
+        for (int i = 0; i < g_rt.reg_owner.slot_count(); ++i) {
+            const VehicleInstance* inst = g_rt.reg_owner.slot(i);
+            if (!inst || !inst->active) continue;
+            const veh::VehicleDef* od = g_rt.defs.find(inst->def_id);
+            const veh::VehicleDef* nd = candidate.find(inst->def_id);
+            if (!nd || nd->object_id != inst->object_id || (od && nd->rarity != od->rarity)) {
+                log("vehicles: hot-reload rejected (live inst=%u def=%s incompatible)", inst->handle.id, inst->def_id);
+                return;
+            }
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+            if (g_rt.pop_active && g_rt.pop_coord && !inst->suspended) {
+                const scale::EntityId eid =
+                    scale::population_manager().find_entity_by_external_handle(inst->handle.id, inst->handle.gen);
+                if (const scale::WorldActor* a = (eid != scale::INVALID_ID)
+                        ? scale::population_manager().find_actor(eid) : nullptr) {
+                    if (!scale::ScopedVehicleRegistryBinding::is_role_compatible(inst->role, a->vehicle_role, nd)) {
+                        log("vehicles: hot-reload rejected (live inst=%u role incompatible)", inst->handle.id);
+                        return;
+                    }
+                }
+            }
+#endif
+        }
         g_rt.defs = std::move(candidate);
         g_rt.reg_owner.set_def_bank(&g_rt.defs);
         // Probe and hook any newly added data-only object_id slots live!
@@ -599,7 +697,15 @@ const wchar_t* test_garage_override() {
 }
 
 bool save_garage() {
-    return veh::garage_save_file(g_cfg.prod_garage, g_rt.garage, cfg_testing(), test_garage_override());
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    if (g_rt.pop_native_repair_pending ||
+        (g_rt.pop_active && g_rt.pop_coord && g_rt.pop_coord->needs_recovery())) {
+        return false;
+    }
+#endif
+    const bool ok = veh::garage_save_file(g_cfg.prod_garage, g_rt.garage, cfg_testing(), test_garage_override());
+    g_rt.garage_save_dirty = !ok;
+    return ok;
 }
 
 // ---------------------------------------------------------------------------
@@ -910,6 +1016,7 @@ void apply_post_step_safety(VehicleInstance& inst, const veh::VehicleDef& def, T
                 const float dl = (std::max)(1.0f, std::hypot(dx, dz));
                 veh::resolve_vehicle_crash(inst.sim, def.body.mass_kg, other->sim, odef->body.mass_kg,
                                            {dx / dl, 0.0f, dz / dl});
+                sync_instance_pose_to_pop(*other);
             }
             break;
         }
@@ -964,6 +1071,10 @@ int16_t find_room_containing_point(int ix, int iy, int iz) {
 
 void sync_native_item_pose(VehicleInstance& inst) {
     if (inst.native_item < 0 || inst.native_item >= kItemBudgetLimit) return;
+    if (g_rt.loaded_items_ptr != 0u &&
+        reinterpret_cast<uintptr_t>(items_base()) != g_rt.loaded_items_ptr) {
+        return;
+    }
     uint8_t* it = item_at(inst.native_item);
     if (!it) return;
 
@@ -1007,16 +1118,27 @@ void sync_native_item_pose(VehicleInstance& inst) {
 
 void sync_carrier_to_native(VehicleInstance& inst) {
     if (inst.native_item < 0 || inst.native_item >= kItemBudgetLimit) return;
+    if (g_rt.loaded_items_ptr != 0u &&
+        reinterpret_cast<uintptr_t>(items_base()) != g_rt.loaded_items_ptr) {
+        return;
+    }
     uint8_t* it = item_at(inst.native_item);
     if (!it) return;
-    at<int16_t>(it, tr1::ITEM_OBJECT) = static_cast<int16_t>(inst.object_id);
+    // Materialize anim index and frame BEFORE mutating native item bytes so a null/faulting
+    // animation table never leaves ITEM_OBJECT or ITEM_ANIM partially updated.
+    int16_t anim_idx = -1;
+    int16_t anim_frame = 0;
     if (inst.object_id >= 0 && inst.object_id <= veh::kMaxObjectId) {
         uint8_t* obj = object_at(inst.object_id);
-        const int16_t anim_idx = at<int16_t>(obj, tr1::OBJECT_ANIM_INDEX);
+        anim_idx = at<int16_t>(obj, tr1::OBJECT_ANIM_INDEX);
         if (anim_idx >= 0) {
-            at<int16_t>(it, tr1::ITEM_ANIM) = anim_idx;
-            at<int16_t>(it, tr1::ITEM_FRAME) = first_frame(anim_idx);
+            anim_frame = first_frame(anim_idx);
         }
+    }
+    at<int16_t>(it, tr1::ITEM_OBJECT) = static_cast<int16_t>(inst.object_id);
+    if (anim_idx >= 0) {
+        at<int16_t>(it, tr1::ITEM_ANIM) = anim_idx;
+        at<int16_t>(it, tr1::ITEM_FRAME) = anim_frame;
     }
     at<uint16_t>(it, tr1::ITEM_FLAGS) &= static_cast<uint16_t>(~tr1::ITEM_STATUS_MASK);
     if (valid_room_index(inst.room) && at<int16_t>(it, tr1::ITEM_ROOM) != static_cast<int16_t>(inst.room)) {
@@ -1027,17 +1149,28 @@ void sync_carrier_to_native(VehicleInstance& inst) {
 }
 
 void restore_carrier_native(int item_idx) {
+    if (g_rt.loaded_items_ptr != 0u &&
+        reinterpret_cast<uintptr_t>(items_base()) != g_rt.loaded_items_ptr) {
+        return;
+    }
     const CarrierBackup* bk = g_rt.reg_owner.backup_for_item(item_idx);
     if (!bk || bk->item_idx < 0 || bk->orig_object_id < 0) return;
     uint8_t* it = item_at(item_idx);
     if (!it) return;
+    int16_t anim_idx = -1;
+    int16_t anim_frame = 0;
+    if (bk->orig_object_id <= veh::kMaxObjectId) {
+        uint8_t* obj = object_at(bk->orig_object_id);
+        anim_idx = at<int16_t>(obj, tr1::OBJECT_ANIM_INDEX);
+        if (anim_idx >= 0) {
+            anim_frame = first_frame(anim_idx);
+        }
+    }
     at<int16_t>(it, tr1::ITEM_OBJECT) = static_cast<int16_t>(bk->orig_object_id);
     at<uint32_t>(it, tr1::ITEM_MESH_BITS) = 0xFFFFFFFFu;
-    uint8_t* obj = object_at(bk->orig_object_id);
-    const int16_t anim_idx = at<int16_t>(obj, tr1::OBJECT_ANIM_INDEX);
     if (anim_idx >= 0) {
         at<int16_t>(it, tr1::ITEM_ANIM) = anim_idx;
-        at<int16_t>(it, tr1::ITEM_FRAME) = first_frame(anim_idx);
+        at<int16_t>(it, tr1::ITEM_FRAME) = anim_frame;
     }
     // Move returned traffic carrier cleanly back to its original Westborough patrol room & pose
     if (VehicleInstance* patrol = g_rt.reg_owner.find(bk->patrol_handle)) {
@@ -1052,6 +1185,755 @@ void restore_carrier_native(int item_idx) {
         at<int16_t>(it, tr1::ITEM_ROT_X) = 0;
         at<int16_t>(it, ITEM_ROT_Z)      = 0;
     }
+}
+
+void read_camera_eye_and_forward(uint8_t* lara, float& fx, float& fy, float& fz,
+                                 float& ex, float& ey, float& ez,
+                                 float& cfx, float& cfz) {
+    fx = lara ? static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X)) : 75.0f * 1024.0f;
+    fy = lara ? static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Y)) : 2560.0f;
+    fz = lara ? static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z)) : 40.0f * 1024.0f;
+    const int* eye = camera_render_eye();
+    ex = eye ? static_cast<float>(eye[0]) : fx;
+    ey = eye ? static_cast<float>(eye[1]) : fy;
+    ez = eye ? static_cast<float>(eye[2]) : fz;
+    cfx = 0.0f;
+    cfz = 1.0f;
+    if (g_base) {
+        const float cx = static_cast<float>(global<int32_t>(tr1::RVA_CAMERA_POS_X));
+        const float cz = static_cast<float>(global<int32_t>(tr1::RVA_CAMERA_POS_X + 8));
+        const float tx = static_cast<float>(global<int32_t>(tr1::RVA_CAMERA_TARGET_X));
+        const float tz = static_cast<float>(global<int32_t>(tr1::RVA_CAMERA_TARGET_X + 8));
+        const float dl = std::hypot(tx - cx, tz - cz);
+        if (dl > 1.0f) {
+            cfx = (tx - cx) / dl;
+            cfz = (tz - cz) / dl;
+            return;
+        }
+    }
+    if (lara) {
+        const float lyaw = ang_rad(at<int16_t>(lara, tr1::ITEM_ROT_Y));
+        cfx = std::sin(lyaw);
+        cfz = std::cos(lyaw);
+    }
+}
+
+bool pop_recovery_pending() {
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    if (g_rt.pop_native_repair_pending) return true;
+    return g_rt.pop_active && g_rt.pop_coord && g_rt.pop_coord->needs_recovery();
+#else
+    return false;
+#endif
+}
+
+bool are_level_pointers_coherent(uintptr_t items_p, uintptr_t lara_p) {
+    if (items_p == 0u || lara_p == 0u || lara_p < items_p) return false;
+    const uintptr_t diff = lara_p - items_p;
+    if ((diff % tr1::ITEM_STRIDE) != 0u) return false;
+    return (diff / tr1::ITEM_STRIDE) < static_cast<uintptr_t>(kItemBudgetLimit);
+}
+
+bool is_new_level_after_stop(int incoming_level, int cur_rva_level,
+                             uint32_t cur_gen, uintptr_t cur_items, uintptr_t cur_lara) {
+    if (!g_rt.pop_disabled_for_level) return true;
+    // Confirmed lifecycle generation advance starts a new level epoch.
+    if (cur_gen != g_rt.pop_disabled_gen) return true;
+    // Confirmed level number change (with incoming and current level agreeing) clears the prior level stop.
+    if (incoming_level == cur_rva_level && cur_rva_level != g_rt.pop_disabled_level) return true;
+    // A replacement item table ONLY clears the stop once incoming level == current level AND
+    // the Lara/table pair coherently agrees on that replacement storage. Incomplete transitions
+    // (e.g. table=B while lara=A[0]) preserve the stopped identity and log flag.
+    if (incoming_level == cur_rva_level &&
+        cur_items != 0u && g_rt.pop_disabled_items_ptr != 0u &&
+        cur_items != g_rt.pop_disabled_items_ptr &&
+        are_level_pointers_coherent(cur_items, cur_lara)) {
+        return true;
+    }
+    return false;
+}
+
+bool consume_level_stop_gate(int incoming_level, int cur_rva_level,
+                             uint32_t cur_gen, uintptr_t cur_items, uintptr_t cur_lara) {
+    if (!g_rt.pop_disabled_for_level) return false;
+    if (!is_new_level_after_stop(incoming_level, cur_rva_level, cur_gen, cur_items, cur_lara)) {
+        return true;
+    }
+    g_rt.pop_disabled_for_level = false;
+    g_rt.pop_fail_safe_logged   = false;
+    g_rt.pop_disabled_level     = -1;
+    g_rt.pop_disabled_gen       = 0u;
+    g_rt.pop_disabled_items_ptr = 0u;
+    g_rt.pop_stop_reason[0]     = '\0';
+    return false;
+}
+
+// Keep native ITEM_MESH_BITS in step when legitimate gameplay damage/repair updates a stationary
+// vehicle, verifying live deployment & native object identity BEFORE writing.
+void sync_native_item_mesh_bits_seh(const VehicleInstance& inst) {
+    if (!g_rt.ready || g_rt.level_exited || g_rt.pop_disabled_for_level || pop_recovery_pending()) return;
+    if (inst.native_item < 0 || inst.native_item >= kItemBudgetLimit) return;
+    const uintptr_t cur_items = reinterpret_cast<uintptr_t>(items_base());
+    if (cur_items == 0u || (g_rt.loaded_items_ptr != 0u && cur_items != g_rt.loaded_items_ptr)) return;
+    const uint32_t want_mask = inst.wrecked_shell ? 1u : inst.health.mesh_bits;
+    __try {
+        uint8_t* it = item_at(inst.native_item);
+        if (!it) return;
+        const int16_t live_oid = at<int16_t>(it, tr1::ITEM_OBJECT);
+        const bool oid_ok =
+            (live_oid == static_cast<int16_t>(inst.object_id)) ||
+            (inst.wrecked_shell && inst.wreck_object_id >= 0 &&
+             live_oid == static_cast<int16_t>(inst.wreck_object_id));
+        if (!oid_ok) return;
+        if (at<uint32_t>(it, tr1::ITEM_MESH_BITS) != want_mask) {
+            at<uint32_t>(it, tr1::ITEM_MESH_BITS) = want_mask;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+
+bool verify_live_deployment_identity_seh(uint32_t cur_gen, int incoming_level, int cur_rva_level,
+                                         uintptr_t items_p, uintptr_t rooms_p, uintptr_t lara_p,
+                                         bool check_lease_poses) {
+    if (g_rt.level_exited || !g_rt.ready) return false;
+    if (incoming_level != g_rt.level || cur_rva_level != g_rt.level || g_rt.loaded_level != g_rt.level) {
+        return false;
+    }
+    if (g_rt.loaded_level_gen != cur_gen) return false;
+    if (items_p == 0u || g_rt.loaded_items_ptr != items_p) return false;
+    if (g_rt.loaded_rooms_ptr != rooms_p || g_rt.loaded_lara_ptr != lara_p) return false;
+    if (lara_p != 0u && !are_level_pointers_coherent(items_p, lara_p)) return false;
+    if (g_rt.reg_owner.active_count() <= 0) return false;
+    __try {
+        int checked = 0;
+        for (int i = 0; i < g_rt.reg_owner.slot_count(); ++i) {
+            const VehicleInstance* inst = g_rt.reg_owner.slot(i);
+            if (!inst || !inst->active || inst->suspended) continue;
+            if (inst->native_item < 0 || inst->native_item >= kItemBudgetLimit) return false;
+            uint8_t* it = item_at(inst->native_item);
+            if (!it) return false;
+            const int16_t live_oid = at<int16_t>(it, tr1::ITEM_OBJECT);
+            const bool oid_match =
+                (live_oid == static_cast<int16_t>(inst->object_id)) ||
+                (inst->wrecked_shell && inst->wreck_object_id >= 0 &&
+                 live_oid == static_cast<int16_t>(inst->wreck_object_id));
+            if (!oid_match) return false;
+            const bool is_leased = inst->leased_carrier || g_rt.reg_owner.is_leased_carrier(inst->native_item);
+            if (check_lease_poses && is_leased) {
+                if (at<int32_t>(it, tr1::ITEM_POS_X) != whole(inst->sim.x) ||
+                    at<int32_t>(it, tr1::ITEM_POS_Y) != whole(inst->sim.y) ||
+                    at<int32_t>(it, tr1::ITEM_POS_Z) != whole(inst->sim.z) ||
+                    at<int16_t>(it, tr1::ITEM_ROT_Y) != ang_units(inst->sim.yaw)) {
+                    return false;
+                }
+                const uint32_t exp_mask = inst->wrecked_shell ? 1u : inst->health.mesh_bits;
+                if (at<uint32_t>(it, tr1::ITEM_MESH_BITS) != exp_mask) {
+                    return false;
+                }
+            }
+            ++checked;
+        }
+        return checked > 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+scale::CameraView build_pop_camera_view(uint8_t* lara) {
+    float fx = 0.0f, fy = 0.0f, fz = 0.0f;
+    float ex = 0.0f, ey = 0.0f, ez = 0.0f;
+    float cfx = 0.0f, cfz = 1.0f;
+    read_camera_eye_and_forward(lara, fx, fy, fz, ex, ey, ez, cfx, cfz);
+    scale::CameraView v{};
+    v.focus_pos    = scale::world_pos_from_float(fx, fy, fz);
+    v.focus_layer  = 0;
+    v.eye_pos      = scale::world_pos_from_float(ex, ey, ez);
+    v.forward_x    = cfx;
+    v.forward_z    = cfz;
+    v.cos_half_fov = 0.5736f; // cos(55 deg) matching VehicleRegistry::pick_farthest_carrier
+    if (const VehicleInstance* pv = g_rt.reg_owner.find(g_rt.player_veh)) {
+        v.velocity = scale::world_pos_from_float(pv->sim.vx, pv->sim.vy, pv->sim.vz);
+    } else if (lara) {
+        const float spd = static_cast<float>(at<int16_t>(lara, tr1::ITEM_SPEED));
+        const float yaw = ang_rad(at<int16_t>(lara, tr1::ITEM_ROT_Y));
+        v.velocity = scale::world_pos_from_float(std::sin(yaw) * spd, 0.0f, std::cos(yaw) * spd);
+    }
+    return v;
+}
+
+void sync_instance_pose_to_pop(const VehicleInstance& inst) {
+    if (!g_rt.pop_active || !g_rt.pop_coord) return;
+    (void)g_rt.pop_coord->sync_pose_from_owner(inst.handle, 0);
+}
+
+void sync_instance_role_to_pop(const VehicleInstance& inst, bool player_driving, bool parked_hint) {
+    if (!g_rt.pop_active || !g_rt.pop_coord || pop_recovery_pending()) return;
+    const veh::VehicleDef* def = g_rt.defs.find(inst.def_id);
+    scale::VehicleRoleKind want = scale::VehicleRoleKind::Traffic;
+    if (player_driving) {
+        want = scale::VehicleRoleKind::PlayerDriven;
+    } else if ((def && def->rarity == veh::Rarity::OneOff) ||
+               inst.role == CarrierRole::RareSpawn ||
+               inst.role == CarrierRole::OwnedBay ||
+               inst.bay_index >= 0) {
+        want = scale::VehicleRoleKind::OwnedOrOneOff;
+    } else if (inst.role == CarrierRole::FixedResident) {
+        want = scale::VehicleRoleKind::FixedResident;
+    } else if (inst.role == CarrierRole::DataOnlyTest) {
+        want = scale::VehicleRoleKind::OwnedOrOneOff;
+    } else {
+        want = parked_hint ? scale::VehicleRoleKind::ParkedCommon : scale::VehicleRoleKind::Traffic;
+    }
+    const scale::WorldPos wp = scale::world_pos_from_float(inst.sim.x, inst.sim.y, inst.sim.z);
+    (void)g_rt.pop_coord->set_vehicle_role_coordinated(inst.handle, want, &wp, 0, inst.sim.yaw);
+}
+
+enum class NativeRepairStatus : uint8_t {
+    Ok = 0,
+    TransientFault,
+    AmbiguousTarget
+};
+
+struct PreparedNativeRepair {
+    bool          valid         = false;
+    int           native_item   = -1;
+    bool          is_live_inst  = false;
+    bool          is_leased     = false;
+    int16_t       target_oid    = -1;
+    bool          has_anim      = false;
+    int16_t       anim_idx      = -1;
+    int16_t       anim_frame    = 0;
+};
+
+// Pass 1 (READ-ONLY): validate storage epoch, logical handle, backend reservation owner, exact
+// native preimage, AND materialize real object/animation/frame reads consumed by Pass 2 so
+// optimizing compilers cannot dead-code-eliminate the preflight reads.
+NativeRepairStatus prepare_one_item_native_repair_seh(int ni, VehicleHandle expected_handle,
+                                                      bool enforce_expected_handle,
+                                                      PreparedNativeRepair& out) {
+    out = PreparedNativeRepair{};
+    if (!g_rt.ready || g_rt.level_exited || ni < 0 || ni >= kItemBudgetLimit) {
+        return NativeRepairStatus::AmbiguousTarget;
+    }
+    const uintptr_t cur_items = reinterpret_cast<uintptr_t>(items_base());
+    if (cur_items == 0u || (g_rt.loaded_items_ptr != 0u && cur_items != g_rt.loaded_items_ptr)) {
+        return NativeRepairStatus::AmbiguousTarget;
+    }
+    const IItemReservationBackend* backend = g_rt.reg_owner.reservation_backend();
+    const VehicleInstance* inst = g_rt.reg_owner.find_by_item(ni);
+    if (inst && inst->active && !inst->suspended) {
+        if (enforce_expected_handle && expected_handle.valid() && inst->handle != expected_handle) {
+            return NativeRepairStatus::AmbiguousTarget;
+        }
+        if (backend && backend->owner_of(ni) != inst->handle) {
+            return NativeRepairStatus::AmbiguousTarget;
+        }
+        int16_t pre_oid = -1;
+        bool pre_read_ok = false;
+        __try {
+            uint8_t* it = item_at(ni);
+            if (it) {
+                pre_oid = *reinterpret_cast<const volatile int16_t*>(it + tr1::ITEM_OBJECT);
+                pre_read_ok = true;
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            return NativeRepairStatus::TransientFault;
+        }
+        if (!pre_read_ok) return NativeRepairStatus::AmbiguousTarget;
+        // Require the exact expected native model for the target instance; a backup patrol model
+        // alone cannot distinguish a reallocated/refreshed table from a live leased slot.
+        const bool expected_pre_oid =
+            (pre_oid == static_cast<int16_t>(inst->object_id)) ||
+            (inst->wrecked_shell && inst->wreck_object_id >= 0 &&
+             pre_oid == static_cast<int16_t>(inst->wreck_object_id));
+        if (!expected_pre_oid) {
+            return NativeRepairStatus::AmbiguousTarget;
+        }
+        const bool is_leased = inst->leased_carrier || g_rt.reg_owner.is_leased_carrier(ni);
+        int16_t anim_idx = -1;
+        int16_t anim_frame = 0;
+        bool has_anim = false;
+        if ((is_leased || (ni >= kFirstTrafficItem && ni <= kLastTrafficItem)) &&
+            inst->object_id >= 0 && inst->object_id <= veh::kMaxObjectId) {
+            __try {
+                uint8_t* obj = object_at(inst->object_id);
+                anim_idx = *reinterpret_cast<const volatile int16_t*>(obj + tr1::OBJECT_ANIM_INDEX);
+                if (anim_idx >= 0) {
+                    uint8_t* anims = global<uint8_t*>(tr1::RVA_ANIMS_PTR);
+                    if (!anims) return NativeRepairStatus::TransientFault;
+                    uint8_t* arec = anims + static_cast<size_t>(anim_idx) * tr1::ANIM_STRIDE;
+                    anim_frame = *reinterpret_cast<const volatile int16_t*>(arec + tr1::ANIM_FIRST_FRAME);
+                    has_anim = true;
+                }
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                return NativeRepairStatus::TransientFault;
+            }
+        }
+        out.valid        = true;
+        out.native_item  = ni;
+        out.is_live_inst = true;
+        out.is_leased    = is_leased;
+        out.target_oid   = static_cast<int16_t>(inst->object_id);
+        out.has_anim     = has_anim;
+        out.anim_idx     = anim_idx;
+        out.anim_frame   = anim_frame;
+        return NativeRepairStatus::Ok;
+    }
+    if (ni >= kFirstTrafficItem && ni <= kLastTrafficItem && !g_rt.reg_owner.is_leased_carrier(ni)) {
+        const CarrierBackup* bk = g_rt.reg_owner.backup_for_item(ni);
+        if (!bk || bk->item_idx != ni || bk->orig_object_id < 0) {
+            return NativeRepairStatus::AmbiguousTarget;
+        }
+        if (enforce_expected_handle && expected_handle.valid() && bk->patrol_handle != expected_handle) {
+            return NativeRepairStatus::AmbiguousTarget;
+        }
+        if (backend && bk->patrol_handle.valid() && backend->owner_of(ni) != bk->patrol_handle) {
+            return NativeRepairStatus::AmbiguousTarget;
+        }
+        int16_t pre_oid = -1;
+        bool pre_read_ok = false;
+        int16_t anim_idx = -1;
+        int16_t anim_frame = 0;
+        bool has_anim = false;
+        __try {
+            uint8_t* it = item_at(ni);
+            if (it) {
+                pre_oid = *reinterpret_cast<const volatile int16_t*>(it + tr1::ITEM_OBJECT);
+                pre_read_ok = true;
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            return NativeRepairStatus::TransientFault;
+        }
+        if (!pre_read_ok || pre_oid != static_cast<int16_t>(bk->orig_object_id)) {
+            return NativeRepairStatus::AmbiguousTarget;
+        }
+        if (bk->orig_object_id <= veh::kMaxObjectId) {
+            __try {
+                uint8_t* obj = object_at(bk->orig_object_id);
+                anim_idx = *reinterpret_cast<const volatile int16_t*>(obj + tr1::OBJECT_ANIM_INDEX);
+                if (anim_idx >= 0) {
+                    uint8_t* anims = global<uint8_t*>(tr1::RVA_ANIMS_PTR);
+                    if (!anims) return NativeRepairStatus::TransientFault;
+                    uint8_t* arec = anims + static_cast<size_t>(anim_idx) * tr1::ANIM_STRIDE;
+                    anim_frame = *reinterpret_cast<const volatile int16_t*>(arec + tr1::ANIM_FIRST_FRAME);
+                    has_anim = true;
+                }
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                return NativeRepairStatus::TransientFault;
+            }
+        }
+        out.valid        = true;
+        out.native_item  = ni;
+        out.is_live_inst = false;
+        out.is_leased    = false;
+        out.target_oid   = static_cast<int16_t>(bk->orig_object_id);
+        out.has_anim     = has_anim;
+        out.anim_idx     = anim_idx;
+        out.anim_frame   = anim_frame;
+        return NativeRepairStatus::Ok;
+    }
+    return NativeRepairStatus::AmbiguousTarget;
+}
+
+// Pass 2 (WRITE): apply native repair using the pre-validated & materialized values from Pass 1.
+NativeRepairStatus apply_prepared_native_repair_seh(const PreparedNativeRepair& prep) {
+    if (!prep.valid || prep.native_item < 0 || prep.native_item >= kItemBudgetLimit) {
+        return NativeRepairStatus::AmbiguousTarget;
+    }
+    const int ni = prep.native_item;
+    if (prep.is_live_inst) {
+        VehicleInstance* inst = g_rt.reg_owner.find_by_item(ni);
+        if (!inst || !inst->active || inst->suspended) return NativeRepairStatus::AmbiguousTarget;
+        __try {
+            uint8_t* it = item_at(ni);
+            if (!it) return NativeRepairStatus::TransientFault;
+            if (prep.is_leased) {
+                at<int16_t>(it, tr1::ITEM_OBJECT) = prep.target_oid;
+                if (prep.has_anim) {
+                    at<int16_t>(it, tr1::ITEM_ANIM)  = prep.anim_idx;
+                    at<int16_t>(it, tr1::ITEM_FRAME) = prep.anim_frame;
+                }
+                at<uint16_t>(it, tr1::ITEM_FLAGS) &= static_cast<uint16_t>(~tr1::ITEM_STATUS_MASK);
+                if (valid_room_index(inst->room) &&
+                    at<int16_t>(it, tr1::ITEM_ROOM) != static_cast<int16_t>(inst->room)) {
+                    reinterpret_cast<NewRoomFn>(g_base + tr1::RVA_ITEM_NEW_ROOM)(
+                        static_cast<int16_t>(ni), static_cast<int16_t>(inst->room));
+                }
+                sync_native_item_pose(*inst);
+            } else if (ni >= kFirstTrafficItem && ni <= kLastTrafficItem) {
+                at<int16_t>(it, tr1::ITEM_OBJECT) = prep.target_oid;
+                at<uint32_t>(it, tr1::ITEM_MESH_BITS) = 0xFFFFFFFFu;
+                if (prep.has_anim) {
+                    at<int16_t>(it, tr1::ITEM_ANIM)  = prep.anim_idx;
+                    at<int16_t>(it, tr1::ITEM_FRAME) = prep.anim_frame;
+                }
+                if (const CarrierBackup* bk = g_rt.reg_owner.backup_for_item(ni)) {
+                    if (VehicleInstance* patrol = g_rt.reg_owner.find(bk->patrol_handle)) {
+                        if (valid_room_index(patrol->room) &&
+                            at<int16_t>(it, tr1::ITEM_ROOM) != static_cast<int16_t>(patrol->room)) {
+                            reinterpret_cast<NewRoomFn>(g_base + tr1::RVA_ITEM_NEW_ROOM)(
+                                static_cast<int16_t>(ni), static_cast<int16_t>(patrol->room));
+                        }
+                        at<int32_t>(it, tr1::ITEM_POS_X) = whole(patrol->sim.x);
+                        at<int32_t>(it, tr1::ITEM_POS_Y) = whole(patrol->sim.y);
+                        at<int32_t>(it, tr1::ITEM_POS_Z) = whole(patrol->sim.z);
+                        at<int16_t>(it, tr1::ITEM_ROT_Y) = ang_units(patrol->sim.yaw);
+                        at<int16_t>(it, tr1::ITEM_ROT_X) = 0;
+                        at<int16_t>(it, ITEM_ROT_Z)      = 0;
+                    }
+                }
+            } else {
+                sync_native_item_pose(*inst);
+            }
+            if (at<int16_t>(it, tr1::ITEM_OBJECT) != prep.target_oid) {
+                return NativeRepairStatus::TransientFault;
+            }
+            if (at<int32_t>(it, tr1::ITEM_POS_Z) != whole(inst->sim.z)) {
+                return NativeRepairStatus::TransientFault;
+            }
+            return NativeRepairStatus::Ok;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            return NativeRepairStatus::TransientFault;
+        }
+    }
+    __try {
+        uint8_t* it = item_at(ni);
+        if (!it) return NativeRepairStatus::TransientFault;
+        at<int16_t>(it, tr1::ITEM_OBJECT) = prep.target_oid;
+        at<uint32_t>(it, tr1::ITEM_MESH_BITS) = 0xFFFFFFFFu;
+        if (prep.has_anim) {
+            at<int16_t>(it, tr1::ITEM_ANIM)  = prep.anim_idx;
+            at<int16_t>(it, tr1::ITEM_FRAME) = prep.anim_frame;
+        }
+        if (const CarrierBackup* bk = g_rt.reg_owner.backup_for_item(ni)) {
+            if (VehicleInstance* patrol = g_rt.reg_owner.find(bk->patrol_handle)) {
+                if (valid_room_index(patrol->room) &&
+                    at<int16_t>(it, tr1::ITEM_ROOM) != static_cast<int16_t>(patrol->room)) {
+                    reinterpret_cast<NewRoomFn>(g_base + tr1::RVA_ITEM_NEW_ROOM)(
+                        static_cast<int16_t>(ni), static_cast<int16_t>(patrol->room));
+                }
+                at<int32_t>(it, tr1::ITEM_POS_X) = whole(patrol->sim.x);
+                at<int32_t>(it, tr1::ITEM_POS_Y) = whole(patrol->sim.y);
+                at<int32_t>(it, tr1::ITEM_POS_Z) = whole(patrol->sim.z);
+                at<int16_t>(it, tr1::ITEM_ROT_Y) = ang_units(patrol->sim.yaw);
+                at<int16_t>(it, tr1::ITEM_ROT_X) = 0;
+                at<int16_t>(it, ITEM_ROT_Z)      = 0;
+            }
+        }
+        return (at<int16_t>(it, tr1::ITEM_OBJECT) == prep.target_oid)
+            ? NativeRepairStatus::Ok : NativeRepairStatus::TransientFault;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return NativeRepairStatus::TransientFault;
+    }
+}
+
+void clear_pending_native_repairs() {
+    g_rt.pop_native_repair_pending = false;
+    for (int i = 0; i < kMaxInstances; ++i) {
+        g_rt.pop_native_repairs[i] = NativeRepairEntry{};
+    }
+}
+
+void record_pending_native_repair(int ni, VehicleHandle expected_handle,
+                                  int level, uint32_t level_gen, uintptr_t items_p) {
+    if (ni < 0 || ni >= kItemBudgetLimit) return;
+    int free_idx = -1;
+    for (int i = 0; i < kMaxInstances; ++i) {
+        if (g_rt.pop_native_repairs[i].active) {
+            if (g_rt.pop_native_repairs[i].native_item == ni) {
+                g_rt.pop_native_repairs[i].expected_handle = expected_handle;
+                g_rt.pop_native_repairs[i].level = level;
+                g_rt.pop_native_repairs[i].level_gen = level_gen;
+                g_rt.pop_native_repairs[i].items_ptr = items_p;
+                return;
+            }
+        } else if (free_idx < 0) {
+            free_idx = i;
+        }
+    }
+    if (free_idx >= 0) {
+        NativeRepairEntry& e = g_rt.pop_native_repairs[free_idx];
+        e.active = true;
+        e.native_item = ni;
+        e.expected_handle = expected_handle;
+        e.level = level;
+        e.level_gen = level_gen;
+        e.items_ptr = items_p;
+    }
+}
+
+NativeRepairStatus sync_pending_native_repairs() {
+    if (!g_rt.ready || g_rt.level_exited) return NativeRepairStatus::AmbiguousTarget;
+    const int cur_level = global<int32_t>(tr1::RVA_LEVEL_NUMBER);
+    const uint32_t cur_gen = level_lifecycle_gen();
+    const uintptr_t cur_items = reinterpret_cast<uintptr_t>(items_base());
+    const uintptr_t cur_rooms = reinterpret_cast<uintptr_t>(tr1::rooms());
+    const uintptr_t cur_lara  = reinterpret_cast<uintptr_t>(tr1::lara_item());
+    if (cur_items == 0u ||
+        cur_items != g_rt.loaded_items_ptr ||
+        cur_level != g_rt.loaded_level ||
+        cur_gen   != g_rt.loaded_level_gen ||
+        cur_rooms != g_rt.loaded_rooms_ptr ||
+        cur_lara  != g_rt.loaded_lara_ptr) {
+        return NativeRepairStatus::AmbiguousTarget;
+    }
+
+    // Pass 1: validate and materialize EVERY active entry read-only BEFORE writing a single byte.
+    PreparedNativeRepair prep[kMaxInstances]{};
+    bool any_transient = false;
+    for (int i = 0; i < kMaxInstances; ++i) {
+        const NativeRepairEntry& e = g_rt.pop_native_repairs[i];
+        if (!e.active) continue;
+        if (e.level != cur_level || e.level_gen != cur_gen || e.items_ptr != cur_items) {
+            return NativeRepairStatus::AmbiguousTarget;
+        }
+        const NativeRepairStatus st =
+            prepare_one_item_native_repair_seh(e.native_item, e.expected_handle, true, prep[i]);
+        if (st == NativeRepairStatus::AmbiguousTarget) {
+            return NativeRepairStatus::AmbiguousTarget;
+        }
+        if (st != NativeRepairStatus::Ok) {
+            any_transient = true;
+        }
+    }
+    if (any_transient) {
+        return NativeRepairStatus::TransientFault;
+    }
+
+    // Pass 2: every entry validated and materialized cleanly; write the batch and retain ALL
+    // batch records until every member verifies cleanly so retries revalidate the complete batch.
+    NativeRepairStatus worst = NativeRepairStatus::Ok;
+    for (int i = 0; i < kMaxInstances; ++i) {
+        if (!g_rt.pop_native_repairs[i].active) continue;
+        const NativeRepairStatus st = apply_prepared_native_repair_seh(prep[i]);
+        if (st == NativeRepairStatus::AmbiguousTarget) {
+            return NativeRepairStatus::AmbiguousTarget;
+        }
+        if (st != NativeRepairStatus::Ok) {
+            worst = NativeRepairStatus::TransientFault;
+        }
+    }
+    if (worst == NativeRepairStatus::Ok) {
+        for (int i = 0; i < kMaxInstances; ++i) {
+            g_rt.pop_native_repairs[i] = NativeRepairEntry{};
+        }
+    }
+    return worst;
+}
+
+bool sync_all_active_native_after_repair(const bool* affected_items = nullptr) {
+    if (!g_rt.ready || g_rt.level_exited || !items_base()) return false;
+    if (g_rt.loaded_items_ptr != 0u &&
+        reinterpret_cast<uintptr_t>(items_base()) != g_rt.loaded_items_ptr) {
+        return false;
+    }
+    if (!affected_items) {
+        return sync_pending_native_repairs() == NativeRepairStatus::Ok;
+    }
+    PreparedNativeRepair prep[kMaxInstances]{};
+    int count = 0;
+    for (int ni = 0; ni < kItemBudgetLimit; ++ni) {
+        if (!affected_items[ni]) continue;
+        if (count >= kMaxInstances) return false;
+        if (prepare_one_item_native_repair_seh(ni, VehicleHandle{}, false, prep[count]) != NativeRepairStatus::Ok) {
+            return false;
+        }
+        ++count;
+    }
+    bool ok = true;
+    for (int k = 0; k < count; ++k) {
+        if (apply_prepared_native_repair_seh(prep[k]) != NativeRepairStatus::Ok) {
+            ok = false;
+        }
+    }
+    return ok;
+}
+
+bool try_recover_population() {
+    if (!g_rt.pop_active || !g_rt.pop_coord) return true;
+    if (!g_rt.pop_coord->needs_recovery() && !g_rt.pop_native_repair_pending) return true;
+
+    // Compare the live item table and deployment identity BEFORE any logical or native repair!
+    const int cur_level = global<int32_t>(tr1::RVA_LEVEL_NUMBER);
+    const uint32_t cur_gen = level_lifecycle_gen();
+    const uintptr_t cur_items = reinterpret_cast<uintptr_t>(items_base());
+    const uintptr_t cur_rooms = reinterpret_cast<uintptr_t>(tr1::rooms());
+    const uintptr_t cur_lara  = reinterpret_cast<uintptr_t>(tr1::lara_item());
+    const bool deployment_matches =
+        g_rt.ready && !g_rt.level_exited &&
+        g_rt.loaded_items_ptr != 0u &&
+        cur_items == g_rt.loaded_items_ptr &&
+        cur_level == g_rt.loaded_level &&
+        cur_gen == g_rt.loaded_level_gen &&
+        cur_rooms == g_rt.loaded_rooms_ptr &&
+        cur_lara == g_rt.loaded_lara_ptr;
+    if (!deployment_matches) {
+        log("vehicles: deployment storage changed before recovery; performing no-write teardown");
+        on_level_exit(false);
+        return false;
+    }
+
+    // Phase 1: logical coordinator recovery (capture affected items before logical records clear).
+    if (g_rt.pop_coord->logical_recovery_pending()) {
+        bool affected[kItemBudgetLimit]{};
+        const int nrec = g_rt.pop_coord->recovery_record_count();
+        for (int k = 0; k < nrec; ++k) {
+            const scale::WiredRecoveryRecord* rec = g_rt.pop_coord->recovery_record(k);
+            if (rec && rec->native_item >= 0 && rec->native_item < kItemBudgetLimit) {
+                affected[rec->native_item] = true;
+            }
+        }
+        for (int i = kFirstTrafficItem; i <= kLastTrafficItem; ++i) {
+            if (const CarrierBackup* bk = g_rt.reg_owner.backup_for_item(i)) {
+                if (bk->recovery_needed) affected[i] = true;
+            }
+        }
+        if (!g_rt.pop_coord->try_repair_recovery(&g_rt.garage)) {
+            return false;
+        }
+        // Bind pending native repairs strictly to the original loaded deployment, NEVER to a swapped table.
+        for (int ni = 0; ni < kItemBudgetLimit; ++ni) {
+            if (!affected[ni]) continue;
+            VehicleHandle exp_h{};
+            if (const VehicleInstance* inst = g_rt.reg_owner.find_by_item(ni)) {
+                exp_h = inst->handle;
+            } else if (ni >= kFirstTrafficItem && ni <= kLastTrafficItem) {
+                if (const CarrierBackup* bk = g_rt.reg_owner.backup_for_item(ni)) {
+                    exp_h = bk->patrol_handle;
+                }
+            }
+            record_pending_native_repair(ni, exp_h,
+                                         g_rt.loaded_level, g_rt.loaded_level_gen, g_rt.loaded_items_ptr);
+        }
+        g_rt.pop_native_repair_pending = true;
+        g_rt.pop_coord->set_native_repair_pending(true);
+    }
+
+    // Phase 2: checked native sync of ONLY the affected items; fail-safe on ambiguous slot identity!
+    if (g_rt.pop_native_repair_pending) {
+        const NativeRepairStatus st = sync_pending_native_repairs();
+        if (st == NativeRepairStatus::AmbiguousTarget) {
+            fail_safe_disable_population_for_level("ambiguous native slot identity during repair",
+                                                   cur_level, cur_gen, cur_items);
+            return false;
+        }
+        if (st != NativeRepairStatus::Ok) {
+            log("vehicles: native carrier repair sync failed; keeping recovery pending");
+            return false;
+        }
+        clear_pending_native_repairs();
+        g_rt.pop_coord->set_native_repair_pending(false);
+    }
+
+    if (g_rt.pop_coord->needs_recovery()) return false;
+    log("vehicles: population recovery repaired cleanly");
+    return true;
+}
+
+bool ensure_population_coordinator_bound() {
+    if (!g_cfg.pop_enabled) {
+        g_rt.pop_active = false;
+        return false;
+    }
+    if (g_rt.pop_coord && g_rt.pop_active) {
+        return true;
+    }
+    // Bind BEFORE any level items are registered so VehicleRegistryOwner never resets populated slots.
+    scale::PopulationManager& pm = scale::population_manager();
+    scale::PopulationConfig pcfg{};
+    pcfg.external_vehicles_only = true;
+    pcfg.carrier_evict_min_blocks = 90.0f;
+    const scale::PoolManifest manifest = scale::make_default_pool_manifest();
+    if (manifest.slots.empty() || !pm.init(pcfg, manifest, nullptr)) {
+        log("vehicles: population manager init failed; falling back to raw VehicleRegistryOwner");
+        g_rt.pop_active = false;
+        return false;
+    }
+    pm.reserve_world(512, 256, 64);
+    g_rt.pop_inited_mgr = true;
+    g_rt.pop_coord.reset(new scale::PopulationVehicleCoordinator(pm, g_rt.pop_backend, g_rt.reg_owner, true, true));
+    if (!g_rt.reg_owner.has_external_backend() || !g_rt.pop_coord->transaction_hook_installed()) {
+        log("vehicles: population coordinator bind verification failed; restoring clean unbound owner");
+        g_rt.pop_coord->shutdown_final();
+        g_rt.pop_coord.reset();
+        g_rt.pop_active = false;
+        return false;
+    }
+    g_rt.pop_active = true;
+    return true;
+}
+#else
+void sync_instance_pose_to_pop(const VehicleInstance&) {}
+void sync_instance_role_to_pop(const VehicleInstance&, bool, bool) {}
+#endif
+
+void snapshot_legacy_native_pose_seh(int item, LegacyNativePoseSnap& snap) {
+    snap = LegacyNativePoseSnap{};
+    if (item < 0 || item >= kItemBudgetLimit || !items_base()) return;
+    __try {
+        uint8_t* it = item_at(item);
+        if (!it) return;
+        snap.valid   = true;
+        snap.item    = item;
+        snap.x       = at<int32_t>(it, tr1::ITEM_POS_X);
+        snap.y       = at<int32_t>(it, tr1::ITEM_POS_Y);
+        snap.z       = at<int32_t>(it, tr1::ITEM_POS_Z);
+        snap.yaw_raw = at<int16_t>(it, tr1::ITEM_ROT_Y);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        snap = LegacyNativePoseSnap{};
+    }
+}
+
+void sync_one_legacy_rider_from_native_seh(bool riding, int item,
+                                           float& leg_x, float& leg_y, float& leg_z,
+                                           float& leg_yaw, float& leg_speed,
+                                           LegacyNativePoseSnap& snap) {
+    if (!riding || item < 0 || item >= kItemBudgetLimit || !items_base()) return;
+    VehicleInstance* inst = g_rt.reg_owner.find_by_item(item);
+    if (!inst || !inst->active || inst->suspended || !inst->occupied_by_player) return;
+    int32_t nx = 0, ny = 0, nz = 0;
+    int16_t nyaw_raw = 0;
+    int16_t noid = -1;
+    bool read_ok = false;
+    __try {
+        uint8_t* it = item_at(item);
+        if (it) {
+            noid     = at<int16_t>(it, tr1::ITEM_OBJECT);
+            nx       = at<int32_t>(it, tr1::ITEM_POS_X);
+            ny       = at<int32_t>(it, tr1::ITEM_POS_Y);
+            nz       = at<int32_t>(it, tr1::ITEM_POS_Z);
+            nyaw_raw = at<int16_t>(it, tr1::ITEM_ROT_Y);
+            read_ok  = true;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        read_ok = false;
+    }
+    if (!read_ok || noid != static_cast<int16_t>(inst->object_id)) return;
+    if (!snap.valid || snap.item != item) return;
+    if (nx == snap.x && ny == snap.y && nz == snap.z && nyaw_raw == snap.yaw_raw) return;
+
+    const float fx = static_cast<float>(nx);
+    const float fy = static_cast<float>(ny);
+    const float fz = static_cast<float>(nz);
+    const float fyaw = ang_rad(nyaw_raw);
+    const float dx = fx - inst->sim.x;
+    const float dy = fy - inst->sim.y;
+    const float dz = fz - inst->sim.z;
+    inst->prev_x = inst->sim.x;
+    inst->prev_y = inst->sim.y;
+    inst->prev_z = inst->sim.z;
+    inst->prev_yaw = inst->sim.yaw;
+    inst->sim.x = fx;
+    inst->sim.y = fy;
+    inst->sim.z = fz;
+    inst->sim.yaw = fyaw;
+    inst->sim.vx = dx;
+    inst->sim.vy = dy;
+    inst->sim.vz = dz;
+    inst->sim.speed = std::hypot(dx, dz);
+    leg_x = fx; leg_y = fy; leg_z = fz; leg_yaw = fyaw; leg_speed = inst->sim.speed;
+    snap.x = nx; snap.y = ny; snap.z = nz; snap.yaw_raw = nyaw_raw;
+    sync_instance_pose_to_pop(*inst);
 }
 
 // Spawn native OBJ_BODY_PART debris for detached bones WHILE those bits are still live in ITEM_MESH_BITS,
@@ -1640,6 +2522,7 @@ void handle_damage_events(VehicleInstance& inst, const veh::VehicleDef& def, con
                           24.0f, -0.5f, 0.85f, 0.94f, 1.0f, 0.9f, 18);
         }
     }
+    sync_native_item_mesh_bits_seh(inst);
     if (ev.sparks) {
         veh_audio::push_cue_3d(veh::SoundCue::MetalScrape, 0.7f, bx, by, bz);
         for (int k = 0; k < 6; ++k) {
@@ -1653,8 +2536,33 @@ void handle_damage_events(VehicleInstance& inst, const veh::VehicleDef& def, con
     }
     if (ev.started_engine_fire || ev.started_full_fire || ev.fuel_ignited) {
         veh_audio::push_cue_3d(veh::SoundCue::FireRoar, ev.started_full_fire ? 1.0f : 0.7f, bx, by, bz);
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+        if (g_rt.pop_active && g_rt.pop_coord && !g_rt.pop_coord->needs_recovery()) {
+            const scale::EntityId eid =
+                scale::population_manager().find_entity_by_external_handle(inst.handle.id, inst.handle.gen);
+            if (eid != scale::INVALID_ID) {
+                (void)scale::population_manager().add_pin_flags(eid, scale::PIN_VEHICLE_HAZARD);
+            }
+        }
+#endif
     }
     if (ev.exploded) {
+        bool perm_loss = false;
+        bool wrecked_ok = false;
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+        if (g_rt.pop_active && g_rt.pop_coord) {
+            wrecked_ok = g_rt.pop_coord->mark_instance_wrecked_coordinated(inst.handle, &g_rt.garage, &perm_loss);
+        } else
+#endif
+        {
+            wrecked_ok = g_rt.reg_owner.mark_instance_wrecked(inst.handle, &g_rt.garage, &perm_loss);
+        }
+        if (!wrecked_ok) {
+            log("vehicles: wreck transition refused for inst=%u; suppressing blast side effects", inst.handle.id);
+            return;
+        }
+        sync_native_item_mesh_bits_seh(inst);
+
         veh_audio::push_cue_3d(veh::SoundCue::ExplosionBoom, 1.0f, bx, by, bz);
         veh::apply_blast_impulse(inst.sim, -ev.blast_lift, (frand01() - 0.5f) * 14.0f, (frand01() - 0.5f) * 14.0f);
         camera_kick(2.0);
@@ -1684,7 +2592,10 @@ void handle_damage_events(VehicleInstance& inst, const veh::VehicleDef& def, con
                 const auto cev = veh::apply_blast_source(other->health, *odef, other->upgrades,
                                                          d_blk, ev.blast_radius, ev.blast_damage);
                 if (cev.detached_bones) spawn_detached_debris(*other, cev.detached_bones, 1.0f);
-                if (cev.shattered_glass) other->health.mesh_bits &= ~cev.shattered_glass;
+                if (cev.shattered_glass) {
+                    other->health.mesh_bits &= ~cev.shattered_glass;
+                }
+                sync_native_item_mesh_bits_seh(*other);
             }
         }
 
@@ -1708,14 +2619,15 @@ void handle_damage_events(VehicleInstance& inst, const veh::VehicleDef& def, con
             }
         }
 
-        bool perm_loss = false;
-        g_rt.reg_owner.mark_instance_wrecked(inst.handle, &g_rt.garage, &perm_loss);
-        save_garage();
+        if (!save_garage()) {
+            log("vehicles: save_garage failed after wreck inst=%u; queued retry", inst.handle.id);
+        }
     }
 }
 
 bool on_vehicle_shot(int weapon, uint8_t* target, uint8_t* src, const int16_t* angles, uintptr_t ret) {
     if (!g_rt.ready || g_rt.level != 0 || !is_active_tr1_gameplay() || !angles) return false;
+    if (pop_recovery_pending()) return false;
     uint8_t* lara = tr1::lara_item();
     if (!lara || src != lara) return false; // only intercept Lara's own shots!
     if (weapon < 1 || weapon > tr1::WEAPON_COUNT) return false;
@@ -1791,6 +2703,7 @@ bool on_vehicle_shot(int weapon, uint8_t* target, uint8_t* src, const int16_t* a
             const float cal = (weapon == 2) ? 28.0f : (weapon == 3) ? 9.0f : (weapon == 4) ? 14.0f : 12.0f;
             const auto ev = veh::apply_gunshot(inst->health, *def, inst->upgrades, hit.local_hit, cal);
             handle_damage_events(*inst, *def, ev);
+            sync_native_item_mesh_bits_seh(*inst);
             // Also ignite nearby petrol trail at impact point
             const float wx = static_cast<float>(start.x) + dx * hit.dist;
             const float wz = static_cast<float>(start.z) + dz * hit.dist;
@@ -1916,7 +2829,7 @@ void update_lara_room(uint8_t* lara) {
 }
 
 void recover_mounted_save(uint8_t* lara) {
-    if (!lara) return;
+    if (!lara || pop_recovery_pending()) return;
     const ProbeGuard pg;
     const float lx = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X));
     const float ly = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Y));
@@ -1985,6 +2898,7 @@ void trigger_bail_out(uint8_t* lara) {
         street::state().rider = {};
         if (street::fleet(inst->native_item)) street::state().parked[inst->native_item] = true;
     }
+    sync_instance_role_to_pop(*inst, false, true);
     g_rt.player_veh = VehicleHandle{};
     g_rt.want_stop_exit = false;
     set_vehicle_camera(false, inst->sim.yaw);
@@ -2442,108 +3356,198 @@ void destroy_garage_overlay() {
 void execute_garage_action(const GarageMenuItem& item) {
     if (item.action_id == 99) { close_garage_ui(); return; }
     if (!item.enabled) return;
+    if (pop_recovery_pending()) {
+        copy_cstr(g_rt.ui.notice, "Vehicle recovery pending; action blocked.");
+        g_rt.ui.notice_ticks = 90;
+        return;
+    }
 
+    // Non-persistent activity start runs outside garage transaction so it never enters rollback.
+    if (item.action_id >= 30 && item.action_id < 38) {
+        VehicleInstance* inst = g_rt.reg_owner.find(g_rt.ui.target);
+        const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id) : nullptr;
+        const veh::ActivityDef* acts = nullptr;
+        const int nacts = veh::built_in_activities(&acts);
+        const int idx = item.action_id - 30;
+        if (inst && def && acts && idx >= 0 && idx < nacts) {
+            const float dmg = veh::overall_damage_ratio(inst->health, *def, inst->upgrades);
+            veh::activity_start_for_vehicle(g_rt.activity, acts[idx], dmg, inst->native_item, *def);
+            g_rt.activity_veh = inst->handle;
+            copy_cstr(g_rt.ui.notice, "Activity started! Follow map checkpoints.");
+            g_rt.ui.notice_ticks = 90;
+            close_garage_ui();
+        }
+        return;
+    }
+
+    char pending_notice[96] = {};
+    int rebuilt_bay = -1;
+    VehicleHandle repaired_h{};
     bool changed = false;
     TransferError rb_err = TransferError::None;
-    const bool committed = g_rt.reg_owner.execute_garage_transaction(
-        g_rt.garage,
-        [&]() -> bool {
-            VehicleInstance* inst = g_rt.reg_owner.find(g_rt.ui.target);
-            const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id) : nullptr;
-            const int bay = (inst && inst->bay_index >= 0) ? inst->bay_index : g_rt.ui.bay;
-            bool ok = false;
+    auto run_action = [&]() -> bool {
+        VehicleInstance* inst = g_rt.reg_owner.find(g_rt.ui.target);
+        const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id) : nullptr;
+        const int bay = (inst && inst->bay_index >= 0) ? inst->bay_index : g_rt.ui.bay;
+        bool ok = false;
 
-            if (item.action_id == 1 && inst && def && bay >= 0) {
-                ok = g_rt.reg_owner.bind_to_bay(inst->handle, bay, g_rt.garage);
-                if (ok) copy_cstr(g_rt.ui.notice, "Vehicle claimed into Croft Manor Garage.");
-            } else if (item.action_id == 2 && bay >= 0) {
-                ok = g_rt.reg_owner.release_bay_binding(bay, g_rt.garage, false);
-                if (ok) copy_cstr(g_rt.ui.notice, "Bay ownership released.");
-            } else if (item.action_id == 3 && inst && def && bay >= 0) {
-                ok = veh::garage_apply_repair(g_rt.garage, bay, *def, inst->health);
-                if (ok) { inst->wrecked_shell = false; copy_cstr(g_rt.ui.notice, "Vehicle repaired to 100%."); }
-            } else if (item.action_id == 4 && inst && bay >= 0) {
-                ok = veh::garage_apply_wash(g_rt.garage, bay, inst->health);
-                if (ok) copy_cstr(g_rt.ui.notice, "Bodywork washed and polished.");
-            } else if (item.action_id >= 10 && item.action_id <= 17 && inst && def && bay >= 0) {
-                static const veh::UpgradeSlot kSlots[8] = {
-                    veh::UpgradeSlot::Engine, veh::UpgradeSlot::Brakes, veh::UpgradeSlot::TyresSport,
-                    veh::UpgradeSlot::TyresOffroad, veh::UpgradeSlot::SuspensionSport, veh::UpgradeSlot::SuspensionRally,
-                    veh::UpgradeSlot::Armour, veh::UpgradeSlot::Nitrous
-                };
-                ok = veh::garage_apply_upgrade(g_rt.garage, bay, *def, kSlots[item.action_id - 10], inst->health);
-                if (ok) {
-                    inst->upgrades = g_rt.garage.bays[bay].upgrades;
-                    copy_cstr(g_rt.ui.notice, "Upgrade fitted.");
-                }
-            } else if (item.action_id == 20 && inst && bay >= 0) {
-                static const uint8_t kPalette[6][3] = {
-                    {34, 52, 84}, {42, 78, 54}, {154, 30, 36}, {178, 182, 188}, {214, 206, 180}, {24, 26, 30}
-                };
-                const uint8_t* rgb = kPalette[(g_rt.tick / 7u) % 6u];
-                ok = veh::garage_apply_paint(g_rt.garage, bay, rgb, "", inst->show_extra, veh::kResprayPence);
-                if (ok) {
-                    std::memcpy(inst->paint, rgb, 3);
-                    inst->use_paint_tint = true;
-                    copy_cstr(g_rt.ui.notice, "Respray complete.");
-                }
-            } else if (item.action_id == 21 && inst && def && bay >= 0 && def->livery_count > 0) {
-                int next_idx = 0;
-                for (int i = 0; i < def->livery_count; ++i) {
-                    if (_stricmp(def->liveries[i].id, inst->livery_id) == 0) {
-                        next_idx = (i + 1) % def->livery_count;
-                        break;
-                    }
-                }
-                ok = veh::garage_apply_livery(g_rt.garage, bay, *def, def->liveries[next_idx].id, veh::kLiveryPence);
-                if (ok) {
-                    const auto& lv = def->liveries[next_idx];
-                    copy_cstr(inst->livery_id, lv.id);
-                    std::memcpy(inst->paint, lv.paint, 3);
-                    std::memcpy(inst->roof_paint, lv.roof_paint, 3);
-                    inst->has_roof_paint = lv.has_roof_paint;
-                    inst->show_extra = lv.show_extra;
-                    inst->use_paint_tint = true;
-                    copy_cstr(g_rt.ui.notice, "Livery applied.");
-                }
-            } else if (item.action_id == 22 && def && bay >= 0) {
-                ok = veh::garage_buy_one_off_cover(g_rt.garage, bay, *def);
-                if (ok) copy_cstr(g_rt.ui.notice, "One-Off Recovery Cover active.");
-            } else if (item.action_id == 23 && bay >= 0) {
-                const auto& sp = veh::kManorBays[bay];
-                ok = g_rt.reg_owner.recover_bay_instance(bay, g_rt.garage, sp.x_blk * 1024.0f, sp.y_u,
-                                                         sp.z_blk * 1024.0f, sp.yaw_deg * kPi / 180.0f, sp.room);
-                if (ok) copy_cstr(g_rt.ui.notice, "Wreck rebuilt in bay.");
-            } else if (item.action_id == 24 && inst && def && bay >= 0) {
-                ok = veh::garage_tow_flooded(g_rt.garage, bay, *def, inst->health);
-                if (ok) copy_cstr(g_rt.ui.notice, "Flooded vehicle drained and towed.");
-            } else if (item.action_id >= 30 && item.action_id < 38 && inst && def) {
-                const veh::ActivityDef* acts = nullptr;
-                const int nacts = veh::built_in_activities(&acts);
-                const int idx = item.action_id - 30;
-                if (acts && idx >= 0 && idx < nacts) {
-                    const float dmg = veh::overall_damage_ratio(inst->health, *def, inst->upgrades);
-                    veh::activity_start_for_vehicle(g_rt.activity, acts[idx], dmg, inst->native_item, *def);
-                    g_rt.activity_veh = inst->handle;
-                    copy_cstr(g_rt.ui.notice, "Activity started! Follow map checkpoints.");
-                    close_garage_ui();
+        if (item.action_id == 1 && inst && def && bay >= 0) {
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+            ok = (g_rt.pop_active && g_rt.pop_coord)
+                 ? g_rt.pop_coord->bind_to_bay_coordinated(inst->handle, bay, g_rt.garage)
+                 : g_rt.reg_owner.bind_to_bay(inst->handle, bay, g_rt.garage);
+#else
+            ok = g_rt.reg_owner.bind_to_bay(inst->handle, bay, g_rt.garage);
+#endif
+            if (ok) copy_cstr(pending_notice, "Vehicle claimed into Croft Manor Garage.");
+        } else if (item.action_id == 2 && bay >= 0) {
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+            ok = (g_rt.pop_active && g_rt.pop_coord)
+                 ? g_rt.pop_coord->release_bay_binding_coordinated(bay, g_rt.garage, false)
+                 : g_rt.reg_owner.release_bay_binding(bay, g_rt.garage, false);
+#else
+            ok = g_rt.reg_owner.release_bay_binding(bay, g_rt.garage, false);
+#endif
+            if (ok) copy_cstr(pending_notice, "Bay ownership released.");
+        } else if (item.action_id == 3 && inst && def && bay >= 0) {
+            ok = veh::garage_apply_repair(g_rt.garage, bay, *def, inst->health);
+            if (ok) {
+                inst->wrecked_shell = false;
+                repaired_h = inst->handle;
+                copy_cstr(pending_notice, "Vehicle repaired to 100%.");
+            }
+        } else if (item.action_id == 4 && inst && bay >= 0) {
+            ok = veh::garage_apply_wash(g_rt.garage, bay, inst->health);
+            if (ok) copy_cstr(pending_notice, "Bodywork washed and polished.");
+        } else if (item.action_id >= 10 && item.action_id <= 17 && inst && def && bay >= 0) {
+            static const veh::UpgradeSlot kSlots[8] = {
+                veh::UpgradeSlot::Engine, veh::UpgradeSlot::Brakes, veh::UpgradeSlot::TyresSport,
+                veh::UpgradeSlot::TyresOffroad, veh::UpgradeSlot::SuspensionSport, veh::UpgradeSlot::SuspensionRally,
+                veh::UpgradeSlot::Armour, veh::UpgradeSlot::Nitrous
+            };
+            ok = veh::garage_apply_upgrade(g_rt.garage, bay, *def, kSlots[item.action_id - 10], inst->health);
+            if (ok) {
+                inst->upgrades = g_rt.garage.bays[bay].upgrades;
+                copy_cstr(pending_notice, "Upgrade fitted.");
+            }
+        } else if (item.action_id == 20 && inst && bay >= 0) {
+            static const uint8_t kPalette[6][3] = {
+                {34, 52, 84}, {42, 78, 54}, {154, 30, 36}, {178, 182, 188}, {214, 206, 180}, {24, 26, 30}
+            };
+            const uint8_t* rgb = kPalette[(g_rt.tick / 7u) % 6u];
+            ok = veh::garage_apply_paint(g_rt.garage, bay, rgb, "", inst->show_extra, veh::kResprayPence);
+            if (ok) {
+                std::memcpy(inst->paint, rgb, 3);
+                inst->use_paint_tint = true;
+                copy_cstr(pending_notice, "Respray complete.");
+            }
+        } else if (item.action_id == 21 && inst && def && bay >= 0 && def->livery_count > 0) {
+            int next_idx = 0;
+            for (int i = 0; i < def->livery_count; ++i) {
+                if (_stricmp(def->liveries[i].id, inst->livery_id) == 0) {
+                    next_idx = (i + 1) % def->livery_count;
+                    break;
                 }
             }
-            return ok;
-        },
-        [&](veh::GarageData& g, const veh::GarageData& prior) -> bool {
-            return veh::garage_commit_or_rollback(g_cfg.prod_garage, g, prior, cfg_testing(), test_garage_override());
-        },
-        &changed, &rb_err);
+            ok = veh::garage_apply_livery(g_rt.garage, bay, *def, def->liveries[next_idx].id, veh::kLiveryPence);
+            if (ok) {
+                const auto& lv = def->liveries[next_idx];
+                copy_cstr(inst->livery_id, lv.id);
+                std::memcpy(inst->paint, lv.paint, 3);
+                std::memcpy(inst->roof_paint, lv.roof_paint, 3);
+                inst->has_roof_paint = lv.has_roof_paint;
+                inst->show_extra = lv.show_extra;
+                inst->use_paint_tint = true;
+                copy_cstr(pending_notice, "Livery applied.");
+            }
+        } else if (item.action_id == 22 && def && bay >= 0) {
+            ok = veh::garage_buy_one_off_cover(g_rt.garage, bay, *def);
+            if (ok) copy_cstr(pending_notice, "One-Off Recovery Cover active.");
+        } else if (item.action_id == 23 && bay >= 0) {
+            const auto& sp = veh::kManorBays[bay];
+            const float sx = sp.x_blk * 1024.0f, sy = sp.y_u, sz = sp.z_blk * 1024.0f;
+            const float syaw = sp.yaw_deg * kPi / 180.0f;
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+            ok = (g_rt.pop_active && g_rt.pop_coord)
+                 ? g_rt.pop_coord->recover_bay_instance_coordinated(
+                       bay, g_rt.garage, scale::world_pos_from_float(sx, sy, sz), syaw, sp.room)
+                 : g_rt.reg_owner.recover_bay_instance(bay, g_rt.garage, sx, sy, sz, syaw, sp.room);
+#else
+            ok = g_rt.reg_owner.recover_bay_instance(bay, g_rt.garage, sx, sy, sz, syaw, sp.room);
+#endif
+            if (ok) {
+                rebuilt_bay = bay;
+                copy_cstr(pending_notice, "Wreck rebuilt in bay.");
+            }
+        } else if (item.action_id == 24 && inst && def && bay >= 0) {
+            ok = veh::garage_tow_flooded(g_rt.garage, bay, *def, inst->health);
+            if (ok) {
+                repaired_h = inst->handle;
+                copy_cstr(pending_notice, "Flooded vehicle drained and towed.");
+            }
+        }
+        return ok;
+    };
+    auto run_commit = [&](veh::GarageData& g, const veh::GarageData& prior) -> bool {
+        return veh::garage_commit_or_rollback(g_cfg.prod_garage, g, prior, cfg_testing(), test_garage_override());
+    };
 
-    if (changed) {
+    bool committed = false;
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    if (g_rt.pop_active && g_rt.pop_coord) {
+        committed = g_rt.pop_coord->execute_garage_transaction_coordinated(
+            g_rt.garage, run_action, run_commit, &changed, &rb_err);
+    } else
+#endif
+    {
+        committed = g_rt.reg_owner.execute_garage_transaction(
+            g_rt.garage, run_action, run_commit, &changed, &rb_err);
+    }
+
+    if (committed && changed) {
+        g_rt.garage_save_dirty = false;
+        if (pending_notice[0]) {
+            copy_cstr(g_rt.ui.notice, pending_notice);
+            g_rt.ui.notice_ticks = 90;
+        }
+        // Defer native item sync & hazard pin clears until AFTER transaction commit succeeds!
+        if (rebuilt_bay >= 0) {
+            if (VehicleInstance* rebuilt = g_rt.reg_owner.find_by_bay(rebuilt_bay)) {
+                sync_carrier_to_native(*rebuilt);
+                sync_instance_pose_to_pop(*rebuilt);
+            }
+        }
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+        if (repaired_h.valid()) {
+            if (const VehicleInstance* rinst = g_rt.reg_owner.find(repaired_h)) {
+                sync_native_item_mesh_bits_seh(*rinst);
+            }
+        }
+        if (repaired_h.valid() && g_rt.pop_active && g_rt.pop_coord) {
+            const scale::EntityId eid =
+                scale::population_manager().find_entity_by_external_handle(repaired_h.id, repaired_h.gen);
+            if (eid != scale::INVALID_ID) {
+                (void)scale::population_manager().clear_pin_flags(eid, scale::PIN_VEHICLE_HAZARD);
+                scale::population_manager().publish_snapshot_now();
+            }
+        }
+#endif
+    } else if (committed && !changed) {
         g_rt.ui.notice_ticks = 90;
-        if (!committed) {
+        copy_cstr(g_rt.ui.notice, "Garage action unavailable.");
+    } else if (!committed) {
+        g_rt.ui.notice_ticks = 90;
+        if (pop_recovery_pending()) {
+            log("vehicles: garage action entered pending recovery (rb_err=%u)", static_cast<unsigned>(rb_err));
+            copy_cstr(g_rt.ui.notice, "Garage save failed; vehicle recovery pending.");
+        } else if (changed || rb_err != TransferError::None) {
             if (rb_err != TransferError::None) {
                 log("vehicles: garage rollback snapshot restore refused by backend (err=%u)",
                     static_cast<unsigned>(rb_err));
             }
             copy_cstr(g_rt.ui.notice, "Garage save failed; rolled back.");
+        } else {
+            copy_cstr(g_rt.ui.notice, "Garage action refused.");
         }
     }
 }
@@ -2727,8 +3731,20 @@ void tick_garage_ui() {
 // Garage bay reconciliation, rare spawning, LOD selection & snapshot publishing
 // ---------------------------------------------------------------------------
 void reconcile_owned_bays(uint8_t* lara) {
-    const float lx = lara ? static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X)) : 75.0f * 1024.0f;
-    const float lz = lara ? static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z)) : 40.0f * 1024.0f;
+    if (pop_recovery_pending() || g_rt.pop_disabled_for_level) return;
+    if (global<int32_t>(tr1::RVA_LEVEL_NUMBER) != 0) return;
+    const uintptr_t items_p = reinterpret_cast<uintptr_t>(items_base());
+    const uintptr_t lara_p  = reinterpret_cast<uintptr_t>(lara);
+    if (!are_level_pointers_coherent(items_p, lara_p)) return;
+    if (g_rt.loaded_items_ptr != 0u && items_p != g_rt.loaded_items_ptr) return;
+    float lx = 0.0f, ly = 0.0f, lz = 0.0f;
+    float ex = 0.0f, ey = 0.0f, ez = 0.0f;
+    float cfx = 0.0f, cfz = 1.0f;
+    read_camera_eye_and_forward(lara, lx, ly, lz, ex, ey, ez, cfx, cfz);
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    const scale::CameraView cam_view = build_pop_camera_view(lara);
+#endif
+    bool any_deferred = false;
 
     for (int b = 0; b < veh::kGarageBays; ++b) {
         const auto& slot = g_rt.garage.bays[b];
@@ -2742,14 +3758,34 @@ void reconcile_owned_bays(uint8_t* lara) {
         int sroom = slot.outside_garage ? slot.parked_room : veh::kManorBays[b].room;
         if (!valid_room_index(sroom)) sroom = valid_room_index(veh::kManorBays[b].room) ? veh::kManorBays[b].room : 0;
 
-        VehicleHandle h = g_rt.reg_owner.acquire_carrier(slot.def_id, CarrierRole::OwnedBay, b, "",
-                                                   lx, lz, 0.0f, 1.0f, sx, sy, sz, syaw, sroom,
-                                                   &g_rt.garage, &street_carrier_occupied, nullptr);
+        VehicleHandle h{};
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+        if (g_rt.pop_active && g_rt.pop_coord) {
+            h = g_rt.pop_coord->acquire_carrier_coordinated(
+                cam_view, slot.def_id, CarrierRole::OwnedBay, b, "",
+                scale::world_pos_from_float(sx, sy, sz), syaw, sroom,
+                scale::VehicleRoleKind::OwnedOrOneOff, &g_rt.garage,
+                &street_carrier_occupied, nullptr);
+            if (!h.valid() && g_rt.pop_coord->needs_recovery()) {
+                any_deferred = true;
+                break;
+            }
+        } else
+#endif
+        {
+            h = g_rt.reg_owner.acquire_carrier(slot.def_id, CarrierRole::OwnedBay, b, "",
+                                               lx, lz, cfx, cfz, sx, sy, sz, syaw, sroom,
+                                               &g_rt.garage, &street_carrier_occupied, nullptr);
+        }
         if (VehicleInstance* inst = g_rt.reg_owner.find(h)) {
             sync_carrier_to_native(*inst);
             log("vehicles: restored garage bay %d (%s) inst=%u onto carrier item %d", b, slot.def_id, inst->handle.id, inst->native_item);
+        } else {
+            // Retain the saved bay and retry deployment once a strict >90b off-camera candidate exists.
+            any_deferred = true;
         }
     }
+    g_rt.bay_retry_cd = any_deferred ? 60 : 0;
 }
 
 int find_nearest_owner_npc(float sx, float sy, float sz) {
@@ -2773,14 +3809,19 @@ int find_nearest_owner_npc(float sx, float sy, float sz) {
 void tick_rare_spawns(uint8_t* lara) {
     if (!lara || --g_rt.rare_spawn_cd > 0) return;
     g_rt.rare_spawn_cd = 150; // check every 5 seconds
+    if (pop_recovery_pending()) return;
 
-    const float lx = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X));
-    const float lz = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z));
-    const float yaw = ang_rad(at<int16_t>(lara, tr1::ITEM_ROT_Y));
-    const float cfx = std::sin(yaw), cfz = std::cos(yaw);
+    float lx = 0.0f, ly = 0.0f, lz = 0.0f;
+    float ex = 0.0f, ey = 0.0f, ez = 0.0f;
+    float cfx = 0.0f, cfz = 1.0f;
+    read_camera_eye_and_forward(lara, lx, ly, lz, ex, ey, ez, cfx, cfz);
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    const scale::CameraView cam_view = build_pop_camera_view(lara);
+#endif
 
     // 1. Distance-despawn sweep: reclaim unowned leased carriers > 95 blocks away and behind camera
     for (int i = 0; i < g_rt.reg_owner.slot_count(); ++i) {
+        if (pop_recovery_pending()) return;
         VehicleInstance* inst = g_rt.reg_owner.slot(i);
         if (!inst || !inst->active || inst->suspended) continue;
         if (!inst->leased_carrier || inst->bay_index >= 0 || inst->occupied_by_player) continue;
@@ -2792,8 +3833,21 @@ void tick_rare_spawns(uint8_t* lara) {
         const float dot = dx * cfx + dz * cfz;
         if (d_blk > 95.0f && dot < 0.0f) {
             const int native_item = inst->native_item;
-            if (g_rt.reg_owner.release_carrier(inst->handle, &g_rt.garage)) {
+            const VehicleHandle h_rel = inst->handle;
+            bool released = false;
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+            if (g_rt.pop_active && g_rt.pop_coord) {
+                released = g_rt.pop_coord->release_carrier_coordinated(h_rel, &g_rt.garage);
+            } else
+#endif
+            {
+                released = g_rt.reg_owner.release_carrier(h_rel, &g_rt.garage);
+            }
+            if (released && g_rt.reg_owner.find(h_rel) == nullptr &&
+                !g_rt.reg_owner.is_leased_carrier(native_item)) {
                 restore_carrier_native(native_item);
+            } else if (!released && pop_recovery_pending()) {
+                return;
             }
         }
     }
@@ -2805,9 +3859,11 @@ void tick_rare_spawns(uint8_t* lara) {
     const bool clear_sky = wf.rate <= 0.05f && wf.wet <= 0.15f;
 
     for (const auto& def : g_rt.defs.defs) {
+        if (pop_recovery_pending()) return;
         if (def.rarity != veh::Rarity::Rare && def.rarity != veh::Rarity::OneOff) continue;
         if (def.object_id < 0 || def.object_id > veh::kMaxObjectId || !g_rt.slot_valid[def.object_id]) continue;
         for (int s = 0; s < def.spawn_count; ++s) {
+            if (pop_recovery_pending()) return;
             const auto& sp = def.spawns[s];
             if (!valid_room_index(sp.room)) continue;
             const float sx = sp.x_blk * 1024.0f, sz = sp.z_blk * 1024.0f;
@@ -2832,10 +3888,23 @@ void tick_rare_spawns(uint8_t* lara) {
                 continue;
             }
 
-            VehicleHandle h = g_rt.reg_owner.acquire_carrier(def.id, CarrierRole::RareSpawn, -1, sp.id,
-                                                       lx, lz, cfx, cfz,
-                                                       sx, sp.y_u, sz, sp.yaw_deg * kPi / 180.0f, sp.room,
-                                                       &g_rt.garage, &street_carrier_occupied, nullptr);
+            VehicleHandle h{};
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+            if (g_rt.pop_active && g_rt.pop_coord) {
+                h = g_rt.pop_coord->acquire_carrier_coordinated(
+                    cam_view, def.id, CarrierRole::RareSpawn, -1, sp.id,
+                    scale::world_pos_from_float(sx, sp.y_u, sz),
+                    sp.yaw_deg * kPi / 180.0f, sp.room,
+                    scale::VehicleRoleKind::OwnedOrOneOff, &g_rt.garage,
+                    &street_carrier_occupied, nullptr);
+            } else
+#endif
+            {
+                h = g_rt.reg_owner.acquire_carrier(def.id, CarrierRole::RareSpawn, -1, sp.id,
+                                                   lx, lz, cfx, cfz,
+                                                   sx, sp.y_u, sz, sp.yaw_deg * kPi / 180.0f, sp.room,
+                                                   &g_rt.garage, &street_carrier_occupied, nullptr);
+            }
             if (VehicleInstance* inst = g_rt.reg_owner.find(h)) {
                 if (sp.owner_npc) inst->owner_npc = find_nearest_owner_npc(sx, sp.y_u, sz);
                 sync_carrier_to_native(*inst);
@@ -2845,9 +3914,15 @@ void tick_rare_spawns(uint8_t* lara) {
                 return;
             }
             if (cfg_testing()) {
-                log("vehicles: rare_carrier_failed %s (%s) leased=%d err=%u",
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+                const unsigned op_st = (g_rt.pop_active && g_rt.pop_coord)
+                    ? static_cast<unsigned>(g_rt.pop_coord->last_op_status()) : 0u;
+#else
+                const unsigned op_st = 0u;
+#endif
+                log("vehicles: rare_carrier_failed %s (%s) leased=%d err=%u op=%u",
                     def.id, sp.id, g_rt.reg_owner.leased_count(),
-                    static_cast<unsigned>(g_rt.reg_owner.last_transfer_error()));
+                    static_cast<unsigned>(g_rt.reg_owner.last_transfer_error()), op_st);
             }
         }
     }
@@ -3204,10 +4279,129 @@ void publish_vehicle_audio(const VehicleInstance* pv, const veh::VehicleDef* def
     veh_audio::publish(ap, pv->sim.x / 1024.0f, pv->sim.y / 1024.0f, pv->sim.z / 1024.0f, g_cfg.engine_volume);
 }
 
+void fail_safe_disable_population_for_level(const char* reason,
+                                            int cur_level, uint32_t cur_gen, uintptr_t cur_items) {
+    const char* why = (reason && reason[0]) ? reason : "ambiguous storage";
+    std::snprintf(g_rt.pop_stop_reason, sizeof(g_rt.pop_stop_reason), "%s", why);
+    if (!g_rt.pop_fail_safe_logged) {
+        g_rt.pop_fail_safe_logged = true;
+        log("vehicles: fail-safe disabling population for level %d (gen=%u): %s",
+            cur_level, cur_gen, why);
+    }
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    if (g_rt.pop_start_logged) {
+        g_rt.pop_start_logged = false;
+        log("population: stopped reason=fail-safe:%s lvl=%d gen=%u ticks=%llu",
+            g_rt.pop_stop_reason, cur_level, cur_gen,
+            static_cast<unsigned long long>(g_rt.pop_tick_num));
+    }
+#endif
+    // Fail-safe: write nothing to native items, drop all leases from the registry,
+    // never save an uncommitted garage state, and keep population off for the rest of this level.
+    on_level_exit(false);
+    g_rt.pop_disabled_for_level = true;
+    g_rt.pop_disabled_level     = cur_level;
+    g_rt.pop_disabled_gen       = cur_gen;
+    g_rt.pop_disabled_items_ptr = cur_items;
+}
+
+void log_population_status() {
+    int cur_level = -1;
+    int32_t cur_timer = -1;
+    uintptr_t items_p = 0u;
+    uintptr_t lara_p  = 0u;
+    if (g_base) {
+        __try {
+            cur_level = global<int32_t>(tr1::RVA_LEVEL_NUMBER);
+            cur_timer = global<int32_t>(tr1::RVA_LEVEL_TIMER);
+            items_p   = reinterpret_cast<uintptr_t>(items_base());
+            lara_p    = reinterpret_cast<uintptr_t>(tr1::lara_item());
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            items_p = 0u;
+            lara_p  = 0u;
+        }
+    }
+    const uint32_t cur_gen = level_lifecycle_gen();
+    const bool coherent = are_level_pointers_coherent(items_p, lara_p);
+    int active_n = 0;
+    int suspended_n = 0;
+    char lease_buf[256] = {};
+    size_t lpos = 0;
+    for (int s = 0; s < g_rt.reg_owner.slot_count(); ++s) {
+        const VehicleInstance* inst = g_rt.reg_owner.slot(s);
+        if (!inst || !inst->active) continue;
+        if (inst->suspended) {
+            ++suspended_n;
+            continue;
+        }
+        ++active_n;
+        const bool is_leased = inst->leased_carrier ||
+            (inst->native_item >= 0 && g_rt.reg_owner.is_leased_carrier(inst->native_item));
+        if (is_leased && inst->native_item >= 0 && lpos + 1 < sizeof(lease_buf)) {
+            uint32_t nat_mask = 0u;
+            bool nat_ok = false;
+            __try {
+                if (uint8_t* it = item_at(inst->native_item)) {
+                    nat_mask = at<uint32_t>(it, tr1::ITEM_MESH_BITS);
+                    nat_ok = true;
+                }
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                nat_ok = false;
+            }
+            const uint32_t sim_mask = inst->wrecked_shell ? 1u : inst->health.mesh_bits;
+            const int n = std::snprintf(
+                lease_buf + lpos, sizeof(lease_buf) - lpos, "%s%d:%s:%x/%x",
+                lpos > 0 ? "," : "", inst->native_item,
+                inst->def_id[0] ? inst->def_id : "?",
+                sim_mask, nat_ok ? nat_mask : 0u);
+            if (n > 0) lpos += static_cast<size_t>((std::min)(n, static_cast<int>(sizeof(lease_buf) - 1 - lpos)));
+        }
+    }
+    if (lpos == 0) std::snprintf(lease_buf, sizeof(lease_buf), "none");
+
+    int pop_on = 0;
+    unsigned long long ticks = 0ull;
+    unsigned long long pub_tick = 0ull;
+    size_t pub_items = 0;
+    int verify_ok = g_rt.reg_owner.verify_invariants(&g_rt.garage) ? 1 : 0;
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    if (g_rt.pop_active && g_rt.pop_coord) {
+        pop_on = 1;
+        ticks = static_cast<unsigned long long>(g_rt.pop_tick_num);
+        const auto& snap = scale::population_manager().snapshot();
+        pub_tick = static_cast<unsigned long long>(snap.tick);
+        pub_items = snap.native_items.size();
+        verify_ok = g_rt.pop_coord->verify_wired_invariants(&g_rt.garage) ? 1 : 0;
+    }
+#endif
+    const char* stop_why = "none";
+    if (!g_cfg.enabled) {
+        stop_why = "vehicles_disabled";
+    } else if (g_rt.pop_disabled_for_level && g_rt.pop_stop_reason[0]) {
+        stop_why = g_rt.pop_stop_reason;
+    } else if (!g_cfg.pop_enabled) {
+        stop_why = "population_disabled";
+    } else if (!g_rt.ready) {
+        stop_why = "waiting";
+    }
+    log("veh: pop ready=%d lvl=%d gen=%u items=0x%llX lara=0x%llX coherent=%d timer=%d "
+        "active=%d suspended=%d leases=%d lease_items=%s pop_on=%d pop_off=%d recovery=%d "
+        "stop_reason=\"%s\" retry=%d ticks=%llu pub_tick=%llu pub_items=%zu verify=%d",
+        g_rt.ready ? 1 : 0, cur_level, cur_gen,
+        static_cast<unsigned long long>(items_p),
+        static_cast<unsigned long long>(lara_p),
+        coherent ? 1 : 0, cur_timer,
+        active_n, suspended_n, g_rt.reg_owner.leased_count(), lease_buf,
+        pop_on, g_rt.pop_disabled_for_level ? 1 : 0,
+        pop_recovery_pending() ? 1 : 0, stop_why, g_rt.bay_retry_cd,
+        ticks, pub_tick, pub_items, verify_ok);
+}
+
 // ---------------------------------------------------------------------------
 // Level lifecycle callback (post-exit: NEVER write into items_base())
 // ---------------------------------------------------------------------------
 void on_level_lifecycle_cb(int /*demo*/, bool exiting) {
+    if (g_rt.shut_down) return;
     if (exiting) on_level_exit(false);
 }
 
@@ -3219,8 +4413,10 @@ void on_level_lifecycle_cb(int /*demo*/, bool exiting) {
 bool init() {
     if (g_rt.initialized) return g_cfg.enabled;
     g_rt.initialized = true;
+    g_rt.shut_down = false;
 
     g_cfg.enabled       = cfg_int(L"vehicles", L"enabled", 1) != 0;
+    g_cfg.pop_enabled   = cfg_int(L"population", L"enabled", 1) != 0;
     g_cfg.camera_fov    = cfg_int(L"vehicles", L"camera_fov", 1) != 0;
     g_cfg.camera_shake  = cfg_int(L"vehicles", L"camera_shake", 1) != 0;
     g_cfg.skid_marks    = cfg_int(L"vehicles", L"skid_marks", 1) != 0;
@@ -3232,6 +4428,7 @@ bool init() {
 
     set_vehicles_enabled(g_cfg.enabled);
     set_active_in_level(false);
+    testctl_veh_handler() = &testctl_command;
 
     if (!g_cfg.enabled) {
         log("vehicles: disabled by [vehicles] enabled=0");
@@ -3246,7 +4443,6 @@ bool init() {
     body_part_register(&on_vehicle_body_part);
     shot_hooks_install();
     hitfx_vehicle_interceptor() = &on_vehicle_shot;
-    testctl_veh_handler() = &testctl_command;
 
     wchar_t dir[MAX_PATH];
     swprintf_s(dir, L"%ls\\trr_vehicles", module_dir());
@@ -3261,6 +4457,22 @@ bool init() {
 }
 
 void on_level_exit(bool touch_native_items) {
+    const int prev_level = g_rt.level;
+    set_active_in_level(false);
+    g_rt.ready = false;
+    g_rt.level = -1;
+    g_rt.garage_save_dirty = false;
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    if (g_rt.pop_start_logged) {
+        g_rt.pop_start_logged = false;
+        log("population: stopped reason=%s lvl=%d gen=%u ticks=%llu",
+            touch_native_items ? "reload_live" : "level_exit",
+            prev_level, level_lifecycle_gen(),
+            static_cast<unsigned long long>(g_rt.pop_tick_num));
+    }
+#else
+    (void)prev_level;
+#endif
     destroy_garage_overlay();
     destroy_activity_hud();
     if (touch_native_items) {
@@ -3272,9 +4484,6 @@ void on_level_exit(bool touch_native_items) {
         }
     }
     uninstall_draw_wrappers();
-    set_active_in_level(false);
-    g_rt.ready = false;
-    g_rt.level = -1;
     g_rt.phase = RidePhase::Idle;
     g_rt.player_veh = VehicleHandle{};
     g_rt.activity_veh = VehicleHandle{};
@@ -3303,22 +4512,70 @@ void on_level_exit(bool touch_native_items) {
     g_rt.rare_spawn_cd = 150;
     g_rt.rare_cd.clear();
     for (auto& d : g_rt.debris) d = DebrisItem{};
-    g_rt.reg_owner.reset_for_reload();
+    g_rt.bay_retry_cd = 0;
+    g_rt.loaded_level = -1;
+    g_rt.loaded_level_gen = 0u;
+    g_rt.loaded_items_ptr = 0u;
+    g_rt.loaded_rooms_ptr = 0u;
+    g_rt.loaded_lara_ptr = 0u;
+    g_rt.legacy_bike_native = LegacyNativePoseSnap{};
+    g_rt.legacy_cycle_native = LegacyNativePoseSnap{};
+    // Clear transient runtime-only live-one-off tracking (never serialized to VEH1) so
+    // g_rt.garage stays invariant-consistent with an empty registry after level teardown.
+    g_rt.garage.live_one_off_count = 0;
+    std::memset(g_rt.garage.live_one_offs, 0, sizeof(g_rt.garage.live_one_offs));
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    clear_pending_native_repairs();
+    if (g_rt.pop_active && g_rt.pop_coord) {
+        if (!g_rt.level_exited) {
+            g_rt.pop_coord->reload();
+        }
+        g_rt.pop_tick_num = 0;
+    } else
+#endif
+    {
+        g_rt.reg_owner.reset_for_reload();
+    }
+    g_rt.level_exited = true;
     g_rt.reload_det.reset();
     clear_all_channels();
     veh_audio::reset();
 }
 
 void shutdown(bool process_terminating) {
+    if (g_rt.shut_down) return;
+    const int prev_level = g_rt.level;
+    g_rt.shut_down = true;
+    set_active_in_level(false);
+    g_rt.ready = false;
+    g_rt.level = -1;
+    g_rt.garage_save_dirty = false;
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    if (g_rt.pop_start_logged && !process_terminating) {
+        g_rt.pop_start_logged = false;
+        log("population: stopped reason=shutdown lvl=%d gen=%u ticks=%llu",
+            prev_level, level_lifecycle_gen(),
+            static_cast<unsigned long long>(g_rt.pop_tick_num));
+    }
+#else
+    (void)prev_level;
+#endif
+    g_rt.pop_disabled_for_level = false;
+    g_rt.pop_fail_safe_logged = false;
+    g_rt.pop_disabled_level = -1;
+    g_rt.pop_disabled_gen = 0u;
+    g_rt.pop_disabled_items_ptr = 0u;
+    g_rt.pop_stop_reason[0] = '\0';
+    g_rt.pop_start_logged = false;
+    g_rt.staged_table_wait_logged = false;
     if (!process_terminating) {
+        hitfx_vehicle_interceptor() = nullptr;
+        testctl_veh_handler() = nullptr;
         destroy_garage_overlay();
         destroy_activity_hud();
         uninstall_draw_wrappers();
         veh_audio::reset();
     }
-    set_active_in_level(false);
-    g_rt.ready = false;
-    g_rt.level = -1;
     g_rt.phase = RidePhase::Idle;
     g_rt.player_veh = VehicleHandle{};
     g_rt.activity_veh = VehicleHandle{};
@@ -3327,7 +4584,36 @@ void shutdown(bool process_terminating) {
     g_rt.rare_cd.clear();
     g_rt.has_last_drive_frame = false;
     g_rt.last_pose_from_clip = false;
+    g_rt.level_exited = true;
+    g_rt.bay_retry_cd = 0;
+    g_rt.loaded_level = -1;
+    g_rt.loaded_level_gen = 0u;
+    g_rt.loaded_items_ptr = 0u;
+    g_rt.loaded_rooms_ptr = 0u;
+    g_rt.loaded_lara_ptr = 0u;
+    g_rt.legacy_bike_native = LegacyNativePoseSnap{};
+    g_rt.legacy_cycle_native = LegacyNativePoseSnap{};
+    // Clear transient runtime-only live-one-off tracking (never serialized to VEH1) so
+    // g_rt.garage stays invariant-consistent with an empty registry after level teardown.
+    g_rt.garage.live_one_off_count = 0;
+    std::memset(g_rt.garage.live_one_offs, 0, sizeof(g_rt.garage.live_one_offs));
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    clear_pending_native_repairs();
+    if (g_rt.pop_coord) {
+        g_rt.pop_coord->shutdown_final();
+        g_rt.pop_coord.reset();
+        g_rt.pop_active = false;
+        g_rt.pop_tick_num = 0;
+    } else {
+        g_rt.reg_owner.shutdown_final();
+    }
+    if (!process_terminating && g_rt.pop_inited_mgr) {
+        scale::population_manager().release_level_storage();
+        g_rt.pop_inited_mgr = false;
+    }
+#else
     g_rt.reg_owner.shutdown_final();
+#endif
     clear_all_channels();
 }
 
@@ -3359,39 +4645,126 @@ bool probe_veh2_slot_seh(const Veh2Entry& e, LiveSlotView& sv) {
     }
 }
 
-void register_one_level_item(int item, bool is_traffic) {
+bool register_one_level_item(int item, bool is_traffic) {
     uint8_t* it = item_at(item);
     const int oid = at<int16_t>(it, tr1::ITEM_OBJECT);
-    if (oid < 0 || oid > veh::kMaxObjectId || !g_rt.slot_valid[oid]) return;
-    const veh::VehicleDef* def = g_rt.defs.by_object(oid, 0);
-    if (!def) return;
+    if (oid < 0 || oid > veh::kMaxObjectId || !g_rt.slot_valid[oid]) return true;
+    const veh::VehicleDef* def = nullptr;
+    int oid_matches = 0;
+    bool oid_has_non_common = false;
+    for (const auto& d : g_rt.defs.defs) {
+        if (d.object_id != oid) continue;
+        if (d.level >= 0 && d.level != 0) continue;
+        ++oid_matches;
+        if (!def) def = &d;
+        if (d.rarity != veh::Rarity::Common) oid_has_non_common = true;
+    }
+    if (!def) return true;
+    // Never resolve an existing item by a model number shared across multiple definitions, and
+    // reject any residual non-Common (Rare/Uncommon/OneOff) model occupying a traffic pool slot.
+    if (oid_matches > 1 || (is_traffic && oid_has_non_common)) {
+        log("vehicles: item %d has ambiguous/residual model %d (matches=%d, traffic=%d); refusing registration",
+            item, oid, oid_matches, is_traffic ? 1 : 0);
+        return false;
+    }
     const float x = static_cast<float>(at<int32_t>(it, tr1::ITEM_POS_X));
     const float y = static_cast<float>(at<int32_t>(it, tr1::ITEM_POS_Y));
     const float z = static_cast<float>(at<int32_t>(it, tr1::ITEM_POS_Z));
     const float yaw = ang_rad(at<int16_t>(it, tr1::ITEM_ROT_Y));
     const int room = at<int16_t>(it, tr1::ITEM_ROOM);
-    if (is_traffic) g_rt.reg_owner.register_traffic(item, def->id, oid, item, x, y, z, yaw, room);
-    else g_rt.reg_owner.register_fixed(item, def->id, oid, x, y, z, yaw, room);
+    VehicleHandle h{};
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    if (g_rt.pop_active && g_rt.pop_coord) {
+        const scale::WorldPos wp = scale::world_pos_from_float(x, y, z);
+        const int32_t hx = (def->body.half_width > 50.0f) ? static_cast<int32_t>(std::lround(def->body.half_width)) : 410;
+        const int32_t hy = (def->body.height > 50.0f) ? static_cast<int32_t>(std::lround(def->body.height * 0.5f)) : 380;
+        const int32_t hz = (def->body.front > 50.0f) ? static_cast<int32_t>(std::lround((std::max)(def->body.front, def->body.rear))) : 910;
+        if (is_traffic) {
+            h = g_rt.pop_coord->register_traffic_coordinated(
+                item, def->id, oid, item, wp, yaw, room, 0, hx, hy, hz, scale::POP_INVALID_ROUTE, 0.0);
+        } else {
+            const scale::VehicleRoleKind role = (def->rarity == veh::Rarity::OneOff)
+                ? scale::VehicleRoleKind::OwnedOrOneOff
+                : scale::VehicleRoleKind::FixedResident;
+            h = g_rt.pop_coord->register_fixed_coordinated(
+                item, def->id, oid, wp, yaw, room, role, 0, hx, hy, hz);
+        }
+    } else
+#endif
+    {
+        if (is_traffic) h = g_rt.reg_owner.register_traffic(item, def->id, oid, item, x, y, z, yaw, room);
+        else h = g_rt.reg_owner.register_fixed(item, def->id, oid, x, y, z, yaw, room);
+    }
+    return h.valid();
 }
 
-void register_level_items_seh() {
+bool register_level_items_seh() {
     __try {
-        register_one_level_item(kResidentBikeItem, false);
-        register_one_level_item(kResidentCarItem, false);
-        register_one_level_item(kResidentCycleItem, false);
-        for (int i = kFirstTrafficItem; i <= kLastTrafficItem; ++i) register_one_level_item(i, true);
+        bool ok = true;
+        ok = register_one_level_item(kResidentBikeItem, false) && ok;
+        ok = register_one_level_item(kResidentCarItem, false) && ok;
+        ok = register_one_level_item(kResidentCycleItem, false) && ok;
+        for (int i = kFirstTrafficItem; i <= kLastTrafficItem; ++i) {
+            ok = register_one_level_item(i, true) && ok;
+        }
+        if (ok) {
+            g_rt.loaded_level     = global<int32_t>(tr1::RVA_LEVEL_NUMBER);
+            g_rt.loaded_level_gen = level_lifecycle_gen();
+            g_rt.loaded_items_ptr = reinterpret_cast<uintptr_t>(items_base());
+            g_rt.loaded_rooms_ptr = reinterpret_cast<uintptr_t>(tr1::rooms());
+            g_rt.loaded_lara_ptr  = reinterpret_cast<uintptr_t>(tr1::lara_item());
+        }
+        return ok;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         log("vehicles: exception registering level items");
+        return false;
     }
 }
 
 void on_level_load(int level, const uint8_t* drv_bytes, size_t drv_len, int bike_anim_base) {
-    on_level_exit();
-    if (!g_cfg.enabled || level != 0 || !is_active_tr1_gameplay()) return;
+    if (g_rt.shut_down) return;
+    const int cur_rva_level = global<int32_t>(tr1::RVA_LEVEL_NUMBER);
+    const uint32_t cur_gen  = level_lifecycle_gen();
+    const uintptr_t items_p = reinterpret_cast<uintptr_t>(items_base());
+    const uintptr_t rooms_p = reinterpret_cast<uintptr_t>(tr1::rooms());
+    const uintptr_t lara_p  = reinterpret_cast<uintptr_t>(tr1::lara_item());
+    const bool level_agrees = (level == cur_rva_level);
+    const bool coherent     = are_level_pointers_coherent(items_p, lara_p);
+
+    // Honor the fail-safe level stop across EVERY activation path (explicit load, bike/estate
+    // callback, temporary null Lara, incomplete table swaps), clearing it ONLY on a confirmed
+    // new level epoch where level and Lara/table pair agree on the new storage.
+    if (consume_level_stop_gate(level, cur_rva_level, cur_gen, items_p, lara_p)) {
+        return;
+    }
+
+    if (!g_rt.level_exited) {
+        const bool same_live = level_agrees && coherent &&
+            verify_live_deployment_identity_seh(
+                cur_gen, level, cur_rva_level, items_p, rooms_p, lara_p, true);
+        // Unwind live carrier leases ONLY when incoming level == current level == recorded level
+        // AND the Lara/table pair, active models, and leased carrier poses all positively match.
+        // Any definite level change, incoherent transition, or replaced storage does a no-write exit.
+        on_level_exit(same_live);
+    }
+    if (!g_cfg.enabled || level != 0 || !level_agrees || !is_active_tr1_gameplay()) return;
+    if (!coherent) {
+        if (!g_rt.staged_table_wait_logged) {
+            g_rt.staged_table_wait_logged = true;
+            log("vehicles: on_level_load waiting for coherent level pointers (items=%p lara=%p)",
+                reinterpret_cast<void*>(items_p), reinterpret_cast<void*>(lara_p));
+        }
+        return;
+    }
+    g_rt.staged_table_wait_logged = false;
 
     g_rt.level = level;
     g_rt.bike_anim_base = bike_anim_base;
     g_rt.reg_owner.set_def_bank(&g_rt.defs);
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    (void)ensure_population_coordinator_bound();
+#endif
+    g_rt.level_exited = false;
 
     // 1. Load CPU surface map DATA\GYM.SRF and optional Kimodo car clips
     wchar_t srf_path[MAX_PATH];
@@ -3444,7 +4817,13 @@ void on_level_load(int level, const uint8_t* drv_bytes, size_t drv_len, int bike
     }
 
     // 3. Register fixed residents (83 bike, 239 moorland90, 240 bicycle) and traffic pool (84..129)
-    register_level_items_seh();
+    const bool reg_ok = register_level_items_seh();
+    if (!reg_ok) {
+        fail_safe_disable_population_for_level("ambiguous level item table on load",
+                                               level, level_lifecycle_gen(),
+                                               reinterpret_cast<uintptr_t>(items_base()));
+        return;
+    }
 
     // Ensure shared bone & body-part hooks are active even when [headshot] enabled=0.
     if (!g_rt.anim_hooks_installed) {
@@ -3452,19 +4831,56 @@ void on_level_load(int level, const uint8_t* drv_bytes, size_t drv_len, int bike
         g_rt.anim_hooks_installed = true;
     }
 
-    // 4. Load & reconcile Garage.bin (never touches user's real file when cfg_testing())
+    // 4. Re-verify level and pointer coherence before loading garage & deploying saved bays
+    if (global<int32_t>(tr1::RVA_LEVEL_NUMBER) != level ||
+        level_lifecycle_gen() != cur_gen ||
+        reinterpret_cast<uintptr_t>(items_base()) != items_p ||
+        !are_level_pointers_coherent(reinterpret_cast<uintptr_t>(items_base()),
+                                     reinterpret_cast<uintptr_t>(tr1::lara_item()))) {
+        on_level_exit(false);
+        return;
+    }
+
+    // Load & reconcile Garage.bin (never touches user's real file when cfg_testing())
     veh::garage_load_file(g_cfg.prod_garage, g_rt.garage, cfg_testing(), test_garage_override());
     const int room_count = global<int16_t>(tr1::RVA_ROOM_COUNT);
     veh::garage_reconcile(g_rt.garage, g_rt.defs, room_count > 0 ? room_count : 200);
     reconcile_owned_bays(tr1::lara_item());
 
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    if (g_rt.pop_active && g_rt.pop_coord && !g_rt.pop_coord->verify_wired_invariants(&g_rt.garage)) {
+        log("vehicles: post-load wired invariant check failed; aborting level activation");
+        // Current level items_base() is live, so restore any partially deployed bay carriers.
+        on_level_exit(true);
+        return;
+    }
+#endif
+
     // on_level_exit() cleared the reload detector; prime it with the state just loaded, or the next tick reads as another
     // reload and the runtime resets itself every tick.
-    g_rt.reload_det.check(level_lifecycle_gen(), level, reinterpret_cast<uintptr_t>(tr1::rooms()),
-                          reinterpret_cast<uintptr_t>(tr1::lara_item()), global<int32_t>(tr1::RVA_LEVEL_TIMER), true);
+    const uint32_t final_gen = level_lifecycle_gen();
+    const uintptr_t final_items_p = reinterpret_cast<uintptr_t>(items_base());
+    const uintptr_t final_rooms_p = reinterpret_cast<uintptr_t>(tr1::rooms());
+    const uintptr_t final_lara_p  = reinterpret_cast<uintptr_t>(tr1::lara_item());
+    g_rt.loaded_level     = level;
+    g_rt.loaded_level_gen = final_gen;
+    g_rt.loaded_items_ptr = final_items_p;
+    g_rt.loaded_rooms_ptr = final_rooms_p;
+    g_rt.loaded_lara_ptr  = final_lara_p;
+    g_rt.reload_det.check(final_gen, level, final_rooms_p, final_lara_p, global<int32_t>(tr1::RVA_LEVEL_TIMER), true);
     g_rt.ready = true;
     set_active_in_level(g_rt.reg_owner.active_count() > 0);
     log("vehicles: level 0 active (%d instances, %d leased bays)", g_rt.reg_owner.active_count(), g_rt.reg_owner.leased_count());
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    if (g_rt.pop_active && g_rt.pop_coord) {
+        g_rt.pop_start_logged = true;
+        log("population: active lvl=%d gen=%u items=0x%llX lara=0x%llX instances=%d leases=%d retry=%d",
+            level, final_gen,
+            static_cast<unsigned long long>(final_items_p),
+            static_cast<unsigned long long>(final_lara_p),
+            g_rt.reg_owner.active_count(), g_rt.reg_owner.leased_count(), g_rt.bay_retry_cd);
+    }
+#endif
 }
 
 void pre_tick(uint8_t* lara) {
@@ -3472,25 +4888,62 @@ void pre_tick(uint8_t* lara) {
 
     const int level = global<int32_t>(tr1::RVA_LEVEL_NUMBER);
     const int32_t timer = global<int32_t>(tr1::RVA_LEVEL_TIMER);
+    const uint32_t cur_gen = level_lifecycle_gen();
+    const uintptr_t items_p = reinterpret_cast<uintptr_t>(items_base());
     const uintptr_t rooms_p = reinterpret_cast<uintptr_t>(tr1::rooms());
     const uintptr_t lara_p  = reinterpret_cast<uintptr_t>(lara);
     const bool paused_hold = menu_holds_game() || map_holds_game() || wheel_is_open() || g_rt.ui.open;
 
-    // 1. Safe reload & level-transition detection (works even if [sound] enabled=0 or after post-exit reset)
-    const bool reloaded = g_rt.reload_det.check(level_lifecycle_gen(), level, rooms_p, lara_p, timer, paused_hold);
+    // 0. If fail-safe disabled population for this level epoch, remain safely off until a confirmed new level arrives.
+    if (consume_level_stop_gate(level, level, cur_gen, items_p, lara_p)) {
+        return;
+    }
+
+    // 1a. Compare the current item table against the loaded table BEFORE any repair or per-frame write,
+    //     independently of the level timer: a replaced table ALWAYS performs an immediate no-write teardown.
+    if (g_rt.ready && g_rt.loaded_items_ptr != 0u && items_p != g_rt.loaded_items_ptr) {
+        log("vehicles: item table replaced (%p -> %p); performing no-write teardown",
+            reinterpret_cast<void*>(g_rt.loaded_items_ptr), reinterpret_cast<void*>(items_p));
+        on_level_exit(false);
+    }
+
+    // 1b. Safe reload & level-transition detection (works even if [sound] enabled=0 or after post-exit reset)
+    const int32_t prev_timer = g_rt.reload_det.initialized ? g_rt.reload_det.prev_timer : timer;
+    const bool reloaded = g_rt.reload_det.check(cur_gen, level, rooms_p, lara_p, timer, paused_hold);
     if (level != 0) {
         if (g_rt.ready) on_level_exit(false);
     } else if (reloaded || !g_rt.ready) {
-        log("vehicles: %s (lvl=%d timer=%d gen=%u); loading Home runtime",
-            g_rt.ready ? "reload detected" : "re-activating after exit/reload",
-            level, timer, level_lifecycle_gen());
-        wchar_t drv_path[MAX_PATH];
-        swprintf_s(drv_path, L"%ls\\DATA\\GYM.DRV", module_dir());
-        std::string drv_data;
-        read_whole_file(drv_path, drv_data);
-        on_level_load(level,
-                      drv_data.empty() ? nullptr : reinterpret_cast<const uint8_t*>(drv_data.data()),
-                      drv_data.size(), g_rt.bike_anim_base);
+        const bool forward_timer_jump = (timer > prev_timer);
+        if (reloaded && g_rt.ready && !pop_recovery_pending() && forward_timer_jump &&
+            verify_live_deployment_identity_seh(cur_gen, level, level, items_p, rooms_p, lara_p, true)) {
+            // Forward timer-only discontinuity on verified unchanged storage, level, generation,
+            // active models, and live leased carrier native poses: preserve deployment and leases.
+            log("vehicles: timer discontinuity (%d -> %d) on verified live deployment; keeping leases",
+                prev_timer, timer);
+        } else {
+            // Any reload, rewind, generation change, or unverified/ambiguous discontinuity exits
+            // with ZERO native writes before waiting for coherent pointers and loading cleanly.
+            if (g_rt.ready) on_level_exit(false);
+            if (!are_level_pointers_coherent(items_p, lara_p)) {
+                if (!g_rt.staged_table_wait_logged) {
+                    g_rt.staged_table_wait_logged = true;
+                    log("vehicles: waiting for coherent level pointers (items=%p lara=%p)",
+                        reinterpret_cast<void*>(items_p), reinterpret_cast<void*>(lara_p));
+                }
+                return;
+            }
+            g_rt.staged_table_wait_logged = false;
+            log("vehicles: %s (lvl=%d timer=%d gen=%u); loading Home runtime",
+                reloaded ? "reload detected" : "re-activating after exit/reload",
+                level, timer, cur_gen);
+            wchar_t drv_path[MAX_PATH];
+            swprintf_s(drv_path, L"%ls\\DATA\\GYM.DRV", module_dir());
+            std::string drv_data;
+            read_whole_file(drv_path, drv_data);
+            on_level_load(level,
+                          drv_data.empty() ? nullptr : reinterpret_cast<const uint8_t*>(drv_data.data()),
+                          drv_data.size(), g_rt.bike_anim_base);
+        }
     }
 
     // 2. Narrow dismount guard (state 71..94 AND known rider anim family; preserves death/swimming/TR2/TR3)
@@ -3505,6 +4958,22 @@ void pre_tick(uint8_t* lara) {
 
     if (!g_rt.ready || level != 0) return;
     ++g_rt.tick;
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    if (g_rt.pop_active && g_rt.pop_coord &&
+        (g_rt.pop_coord->needs_recovery() || g_rt.pop_native_repair_pending)) {
+        if (!try_recover_population()) {
+            publish_snapshots(lara);
+            render_activity_hud();
+            if (g_rt.phase != RidePhase::Driving) publish_vehicle_audio(nullptr, nullptr, veh::Input{});
+            return;
+        }
+    }
+#endif
+    if (g_rt.garage_save_dirty && !pop_recovery_pending()) {
+        if (!save_garage()) {
+            log("vehicles: deferred save_garage retry failed");
+        }
+    }
     maybe_hot_reload_defs();
     tick_garage_ui();
 
@@ -3553,6 +5022,7 @@ void pre_tick(uint8_t* lara) {
             veh::theft_abort(g_rt.theft);
             if (VehicleInstance* ti = g_rt.reg_owner.find(g_rt.player_veh)) {
                 ti->occupied_by_player = false;
+                sync_instance_role_to_pop(*ti, false, true);
                 const veh::VehicleDef* tdef = g_rt.defs.find(ti->def_id);
                 const CarSeatRig rig = car_seat_rig(ti->object_id, tdef);
                 const float cs = std::cos(ti->sim.yaw), sn = std::sin(ti->sim.yaw);
@@ -3588,6 +5058,7 @@ void pre_tick(uint8_t* lara) {
                     }
                     if (target_door >= 0 && ti->health.door_glass_hp[target_door] > 0.0f) {
                         veh::break_door_glass(ti->health, *tdef, target_door);
+                        sync_native_item_mesh_bits_seh(*ti);
                         veh_audio::push_cue_3d(veh::SoundCue::GlassShatter, 0.9f,
                                                ti->sim.x / 1024.0f, ti->sim.y / 1024.0f, ti->sim.z / 1024.0f);
                     }
@@ -3641,6 +5112,7 @@ void pre_tick(uint8_t* lara) {
                 inst->route_active = false;
             }
             sync_native_item_pose(*inst);
+            sync_instance_pose_to_pop(*inst);
             if ((inst->sim.coasting_empty || is_script) && street::state().ready) {
                 const street::Pose before{inst->prev_x, inst->prev_y, inst->prev_z, inst->prev_yaw};
                 const street::Pose after{inst->sim.x, inst->sim.y, inst->sim.z, inst->sim.yaw};
@@ -3669,7 +5141,7 @@ void pre_tick(uint8_t* lara) {
     }
 
     // Built-in activities tick (consistent native_item ID space + handle identity guard)
-    if (g_rt.activity.active) {
+    if (g_rt.activity.active && !pop_recovery_pending()) {
         VehicleInstance* pv = g_rt.reg_owner.find(g_rt.player_veh);
         const veh::VehicleDef* def = pv ? g_rt.defs.find(pv->def_id) : nullptr;
         if (pv && def && (!g_rt.activity_veh.valid() || pv->handle == g_rt.activity_veh)) {
@@ -3681,13 +5153,18 @@ void pre_tick(uint8_t* lara) {
                                    pv->native_item, dmg, g_rt.garage,
                                    &payout, &medal, g_rt.events)) {
                 g_rt.activity_veh = VehicleHandle{};
-                save_garage();
+                if (!save_garage()) log("vehicles: save_garage failed after activity payout");
                 log("vehicles: activity complete! medal=%u payout=%d pence", medal, payout);
             }
         }
     }
 
-    tick_rare_spawns(lara);
+    if (g_rt.bay_retry_cd > 0 && --g_rt.bay_retry_cd == 0) {
+        reconcile_owned_bays(lara);
+    }
+    if (!pop_recovery_pending()) {
+        tick_rare_spawns(lara);
+    }
     step_particles();
     if (g_rt.action_tap_timer > 0) --g_rt.action_tap_timer;
     publish_snapshots(lara);
@@ -3946,17 +5423,47 @@ void emit_ride_log_tick(uint8_t* lara) {
 } // namespace
 
 void post_tick(uint8_t* lara) {
-    if (!g_rt.ready || g_rt.level != 0) return;
+    if (!g_rt.ready || g_rt.level != 0 || g_rt.pop_disabled_for_level) return;
+    const uintptr_t items_p = reinterpret_cast<uintptr_t>(items_base());
+    if (g_rt.loaded_items_ptr != 0u && items_p != g_rt.loaded_items_ptr) {
+        on_level_exit(false);
+        return;
+    }
     if (g_rt.has_pending_lara_frame && lara) {
         home_draw::stage(home_draw::player, lara, LARA_SCRATCH_ANIM, g_rt.pending_lara_frame);
     }
     publish_test_orbit_targets(lara);
     emit_ride_log_tick(lara);
     inject_classic_fire_lights();
+    if (!pop_recovery_pending() &&
+        !menu_holds_game() && !map_holds_game() && !wheel_is_open() && !g_rt.ui.open) {
+        // Pull any post-setter legacy bike/cycle native movement before population publication.
+        sync_one_legacy_rider_from_native_seh(
+            g_rt.legacy.bike_riding, g_rt.legacy.bike_item,
+            g_rt.legacy.bike_x, g_rt.legacy.bike_y, g_rt.legacy.bike_z,
+            g_rt.legacy.bike_yaw, g_rt.legacy.bike_speed, g_rt.legacy_bike_native);
+        sync_one_legacy_rider_from_native_seh(
+            g_rt.legacy.cycle_riding, g_rt.legacy.cycle_item,
+            g_rt.legacy.cycle_x, g_rt.legacy.cycle_y, g_rt.legacy.cycle_z,
+            g_rt.legacy.cycle_yaw, g_rt.legacy.cycle_speed, g_rt.legacy_cycle_native);
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+        // Single 30 Hz population tick runs LAST in mod post-tick order (after handle_lara_tick,
+        // legacy bike/cycle updates, estate_car.inl, and quest.cpp traffic updates) so published
+        // snapshots never lag one tick behind motion writers.
+        if (g_rt.pop_active && g_rt.pop_coord) {
+            scale::population_manager().tick(build_pop_camera_view(lara), ++g_rt.pop_tick_num);
+        }
+#endif
+    }
 }
 
 bool handle_lara_tick(uint8_t* lara) {
-    if (!g_rt.ready || !lara) return false;
+    if (!g_rt.ready || !lara || g_rt.pop_disabled_for_level || pop_recovery_pending()) return false;
+    if (g_rt.loaded_items_ptr != 0u &&
+        reinterpret_cast<uintptr_t>(items_base()) != g_rt.loaded_items_ptr) {
+        on_level_exit(false);
+        return false;
+    }
     if (g_rt.phase == RidePhase::Bailing) return tick_bail_out(lara);
     g_rt.has_pending_lara_frame = false;
     if (g_rt.phase == RidePhase::Idle) return false;
@@ -3973,6 +5480,7 @@ bool handle_lara_tick(uint8_t* lara) {
 
     if (at<int16_t>(lara, tr1::ITEM_HITPOINTS) <= 0) {
         inst->occupied_by_player = false;
+        sync_instance_role_to_pop(*inst, false, true);
         g_rt.player_veh = VehicleHandle{};
         g_rt.phase = RidePhase::Idle;
         if (street::state().ready) street::state().rider = {};
@@ -4035,6 +5543,7 @@ bool handle_lara_tick(uint8_t* lara) {
             at<int32_t>(lara, tr1::ITEM_POS_Z) = whole(g_rt.approach_z);
             at<int16_t>(lara, tr1::ITEM_ROT_Y) = ang_units(g_rt.approach_yaw);
             inst->occupied_by_player = false;
+            sync_instance_role_to_pop(*inst, false, true);
             g_rt.player_veh = VehicleHandle{};
             g_rt.phase = RidePhase::Idle;
             set_vehicle_flag(false);
@@ -4182,6 +5691,7 @@ bool handle_lara_tick(uint8_t* lara) {
                 street::state().rider = {};
                 if (street::fleet(inst->native_item)) street::state().parked[inst->native_item] = true;
             }
+            sync_instance_role_to_pop(*inst, false, true);
             if (inst->bay_index >= 0) {
                 veh::garage_sync_deployed_gen(g_rt.garage, inst->bay_index, inst->bay_gen, *def, inst->health,
                                               inst->sim.x, inst->sim.y, inst->sim.z, inst->sim.yaw, inst->room,
@@ -4264,6 +5774,7 @@ bool handle_lara_tick(uint8_t* lara) {
             handle_damage_events(*inst, *def, wev);
             // Flooded -> eject cleanly into TR1 swimming
             inst->occupied_by_player = false;
+            sync_instance_role_to_pop(*inst, false, true);
             g_rt.player_veh = VehicleHandle{};
             g_rt.phase = RidePhase::Idle;
             if (street::state().ready) street::state().rider = {};
@@ -4287,6 +5798,7 @@ bool handle_lara_tick(uint8_t* lara) {
 
     // Sync vehicle & rider transforms using rig-exact 15-joint solver (pelvis on HD seat, head below HD roof)
     sync_native_item_pose(*inst);
+    sync_instance_pose_to_pop(*inst);
     at<int32_t>(lara, tr1::ITEM_POS_X) = whole(inst->sim.x);
     at<int32_t>(lara, tr1::ITEM_POS_Y) = whole(inst->sim.y);
     at<int32_t>(lara, tr1::ITEM_POS_Z) = whole(inst->sim.z);
@@ -4485,7 +5997,7 @@ int offer(uint8_t* lara, std::wstring* out_prompt, bool ko) {
 }
 
 bool act(uint8_t* lara) {
-    if (!g_rt.ready || !lara || g_rt.ui.open) return false;
+    if (!g_rt.ready || !lara || g_rt.ui.open || pop_recovery_pending()) return false;
 
     if (g_rt.phase == RidePhase::Driving) {
         VehicleInstance* inst = g_rt.reg_owner.find(g_rt.player_veh);
@@ -4536,6 +6048,7 @@ bool act(uint8_t* lara) {
         cand->sim.speed = 0.0f;
         cand->sim.vx = 0.0f;
         cand->sim.vz = 0.0f;
+        sync_instance_role_to_pop(*cand, true, false);
         g_rt.player_veh = cand->handle;
         g_rt.enter_side = side;
         g_rt.enter_start_x = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X));
@@ -4646,10 +6159,11 @@ bool theft_owner_hostile(int* out_owner_npc, int* out_vehicle_item) {
 }
 
 void theft_owner_pull_out(uint8_t* lara) {
-    if (g_rt.theft.phase == veh::TheftPhase::None) return;
+    if (g_rt.theft.phase == veh::TheftPhase::None || pop_recovery_pending()) return;
     veh::theft_abort(g_rt.theft);
     if (VehicleInstance* inst = g_rt.reg_owner.find(g_rt.player_veh)) {
         inst->occupied_by_player = false;
+        sync_instance_role_to_pop(*inst, false, true);
         if (lara) {
             const float cs = std::cos(inst->sim.yaw), sn = std::sin(inst->sim.yaw);
             at<int32_t>(lara, tr1::ITEM_POS_X) = whole(inst->sim.x + cs * 720.0f);
@@ -4739,48 +6253,117 @@ bool publish_weather_fleet(weather::Fleet& out_fleet) {
     return true;
 }
 
-void notify_traffic_pose(int item, int object_id, float x, float y, float z, float yaw, int room, bool /*parked*/) {
+void notify_traffic_pose(int item, int object_id, float x, float y, float z, float yaw, int room, bool parked) {
+    if (pop_recovery_pending()) return;
     VehicleInstance* inst = g_rt.reg_owner.find_by_item(item);
     if (!inst || inst->leased_carrier || inst->occupied_by_player || inst->sim.coasting_empty || inst->wrecked_shell)
         return;
+    if (object_id > 0 && inst->object_id > 0 && object_id != inst->object_id) return;
     inst->prev_x = inst->sim.x; inst->prev_y = inst->sim.y; inst->prev_z = inst->sim.z; inst->prev_yaw = inst->sim.yaw;
-    const float moved = std::hypot(x - inst->sim.x, z - inst->sim.z);
+    const float dx = x - inst->sim.x;
+    const float dy = y - inst->sim.y;
+    const float dz = z - inst->sim.z;
+    const float moved = std::hypot(dx, dz);
     inst->sim.x = x; inst->sim.y = y; inst->sim.z = z; inst->sim.yaw = yaw;
+    inst->sim.vx = dx; inst->sim.vy = dy; inst->sim.vz = dz;
     inst->sim.speed = moved;
     inst->room = room;
-    inst->object_id = object_id;
     if (const veh::VehicleDef* def = g_rt.defs.find(inst->def_id)) {
         for (int w = 0; w < def->wheel_count; ++w) {
             inst->prev_wheel_spin[w] = inst->sim.wheel_spin[w];
             if (def->wheels[w].radius > 10.0f) inst->sim.wheel_spin[w] += moved / def->wheels[w].radius;
         }
     }
+    sync_instance_pose_to_pop(*inst);
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    if (g_rt.pop_active && g_rt.pop_coord && !g_rt.pop_coord->needs_recovery() &&
+        inst->role == CarrierRole::TrafficPatrol) {
+        const scale::EntityId eid =
+            scale::population_manager().find_entity_by_external_handle(inst->handle.id, inst->handle.gen);
+        if (const scale::WorldActor* a = (eid != scale::INVALID_ID)
+                ? scale::population_manager().find_actor(eid) : nullptr) {
+            const scale::VehicleRoleKind want = parked
+                ? scale::VehicleRoleKind::ParkedCommon : scale::VehicleRoleKind::Traffic;
+            if (a->vehicle_role != want) {
+                (void)g_rt.pop_coord->set_vehicle_role_coordinated(inst->handle, want);
+            }
+        }
+    }
+#else
+    (void)parked;
+#endif
+}
+
+static void sync_legacy_vehicle_state(bool riding, int item, float x, float y, float z, float yaw, float speed,
+                                      LegacyNativePoseSnap& native_snap) {
+    if (pop_recovery_pending()) return;
+    VehicleInstance* inst = g_rt.reg_owner.find_by_item(item);
+    if (!inst || !inst->active || inst->suspended) return;
+    const bool was_riding = inst->occupied_by_player;
+    // Only pull pose from legacy bike/cycle handlers while actively ridden (or on the
+    // dismount transition from riding -> parked), avoiding uninitialized parked poses.
+    if (!riding && !was_riding) {
+        native_snap = LegacyNativePoseSnap{};
+        return;
+    }
+    const float prev_y = inst->sim.y;
+    inst->prev_x = inst->sim.x;
+    inst->prev_y = prev_y;
+    inst->prev_z = inst->sim.z;
+    inst->prev_yaw = inst->sim.yaw;
+    inst->sim.x = x;
+    inst->sim.y = y;
+    inst->sim.z = z;
+    inst->sim.yaw = yaw;
+    inst->sim.speed = speed;
+    inst->sim.vx = riding ? (std::sin(yaw) * speed) : 0.0f;
+    inst->sim.vy = (riding && was_riding) ? (y - prev_y) : 0.0f;
+    inst->sim.vz = riding ? (std::cos(yaw) * speed) : 0.0f;
+    inst->occupied_by_player = riding;
+    if (riding) {
+        snapshot_legacy_native_pose_seh(item, native_snap);
+    } else {
+        native_snap = LegacyNativePoseSnap{};
+    }
+    sync_instance_pose_to_pop(*inst);
+    if (was_riding != riding) {
+        sync_instance_role_to_pop(*inst, riding, false);
+    }
 }
 
 void set_legacy_bike_state(bool riding, int item, float x, float y, float z, float yaw, float speed, bool grounded) {
+    if (pop_recovery_pending()) return;
     g_rt.legacy.bike_riding = riding;
     g_rt.legacy.bike_item = item;
     g_rt.legacy.bike_x = x; g_rt.legacy.bike_y = y; g_rt.legacy.bike_z = z;
     g_rt.legacy.bike_yaw = yaw; g_rt.legacy.bike_speed = speed; g_rt.legacy.bike_ground = grounded;
+    sync_legacy_vehicle_state(riding, item, x, y, z, yaw, speed, g_rt.legacy_bike_native);
 }
 
 void set_legacy_cycle_state(bool riding, int item, float x, float y, float z, float yaw, float speed, bool grounded) {
+    if (pop_recovery_pending()) return;
     g_rt.legacy.cycle_riding = riding;
     g_rt.legacy.cycle_item = item;
     g_rt.legacy.cycle_x = x; g_rt.legacy.cycle_y = y; g_rt.legacy.cycle_z = z;
     g_rt.legacy.cycle_yaw = yaw; g_rt.legacy.cycle_speed = speed; g_rt.legacy.cycle_ground = grounded;
+    sync_legacy_vehicle_state(riding, item, x, y, z, yaw, speed, g_rt.legacy_cycle_native);
 }
 
 // ---------------------------------------------------------------------------
 // Exact Section 3 `testctl` `veh` Command Handler (active only when cfg_testing())
 // ---------------------------------------------------------------------------
 bool testctl_command(const char* args) {
-    if (!cfg_testing() || !g_rt.ready) return false;
+    if (!cfg_testing()) return false;
     VehCmd cmd{};
     if (!parse_veh_command(args, cmd)) {
         log("veh: invalid command '%s'", args ? args : "");
         return false;
     }
+    if (cmd.kind == VehCmdKind::Pop) {
+        log_population_status();
+        return true;
+    }
+    if (!g_rt.ready) return false;
 
     auto find_by_id = [&](int id) -> VehicleInstance* {
         return (id > 0) ? g_rt.reg_owner.find_by_id(static_cast<uint32_t>(id)) : nullptr;
@@ -4788,18 +6371,37 @@ bool testctl_command(const char* args) {
 
     switch (cmd.kind) {
     case VehCmdKind::Spawn: {
+        if (pop_recovery_pending()) {
+            log("veh: spawn refused (population recovery pending)");
+            return false;
+        }
         if (!valid_room_index(cmd.room)) {
             log("veh: spawn refused (invalid room=%d)", cmd.room);
             return false;
         }
         uint8_t* lara = tr1::lara_item();
-        const float lx = lara ? static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X)) : 0.0f;
-        const float lz = lara ? static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z)) : 0.0f;
-        VehicleHandle h = g_rt.reg_owner.acquire_carrier(cmd.def_id, CarrierRole::DataOnlyTest, -1, "",
-                                                         lx, lz, 0.0f, 1.0f,
-                                                         cmd.x_blk * 1024.0f, cmd.y_u, cmd.z_blk * 1024.0f,
-                                                         cmd.yaw_deg * kPi / 180.0f, cmd.room, &g_rt.garage,
-                                                         &street_carrier_occupied);
+        float lx = 0.0f, ly = 0.0f, lz = 0.0f;
+        float ex = 0.0f, ey = 0.0f, ez = 0.0f;
+        float cfx = 0.0f, cfz = 1.0f;
+        read_camera_eye_and_forward(lara, lx, ly, lz, ex, ey, ez, cfx, cfz);
+        VehicleHandle h{};
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+        if (g_rt.pop_active && g_rt.pop_coord) {
+            h = g_rt.pop_coord->acquire_carrier_coordinated(
+                build_pop_camera_view(lara), cmd.def_id, CarrierRole::DataOnlyTest, -1, "",
+                scale::world_pos_from_float(cmd.x_blk * 1024.0f, cmd.y_u, cmd.z_blk * 1024.0f),
+                cmd.yaw_deg * kPi / 180.0f, cmd.room,
+                scale::VehicleRoleKind::OwnedOrOneOff, &g_rt.garage,
+                &street_carrier_occupied, nullptr);
+        } else
+#endif
+        {
+            h = g_rt.reg_owner.acquire_carrier(cmd.def_id, CarrierRole::DataOnlyTest, -1, "",
+                                               lx, lz, cfx, cfz,
+                                               cmd.x_blk * 1024.0f, cmd.y_u, cmd.z_blk * 1024.0f,
+                                               cmd.yaw_deg * kPi / 180.0f, cmd.room, &g_rt.garage,
+                                               &street_carrier_occupied);
+        }
         if (VehicleInstance* inst = g_rt.reg_owner.find(h)) {
             if (inst->locked && inst->owner_npc < 0) {
                 inst->owner_npc = find_nearest_owner_npc(inst->sim.x, inst->sim.y, inst->sim.z);
@@ -4815,6 +6417,10 @@ bool testctl_command(const char* args) {
         return false;
     }
     case VehCmdKind::Despawn: {
+        if (pop_recovery_pending()) {
+            log("veh: despawn refused (population recovery pending)");
+            return false;
+        }
         VehicleInstance* inst = find_by_id(cmd.inst_id);
         if (!inst || !inst->leased_carrier) {
             log("veh: despawn refused inst=%d (not a leased carrier)", cmd.inst_id);
@@ -4824,57 +6430,118 @@ bool testctl_command(const char* args) {
             log("veh: despawn refused inst=%d (player inside)", cmd.inst_id);
             return false;
         }
+        const VehicleHandle orig_handle = inst->handle;
         const int native_item = inst->native_item;
-        const uint32_t hid = inst->handle.id;
-        if (inst->bay_index >= 0) {
-            if (!g_rt.reg_owner.release_bay_binding(inst->bay_index, g_rt.garage, true)) {
+        const int bay_idx = inst->bay_index;
+        const uint32_t hid = orig_handle.id;
+        bool ok = false;
+        if (bay_idx >= 0) {
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+            ok = (g_rt.pop_active && g_rt.pop_coord)
+                 ? g_rt.pop_coord->release_bay_binding_coordinated(bay_idx, g_rt.garage, true)
+                 : g_rt.reg_owner.release_bay_binding(bay_idx, g_rt.garage, true);
+#else
+            ok = g_rt.reg_owner.release_bay_binding(bay_idx, g_rt.garage, true);
+#endif
+            if (!ok) {
                 log("veh: despawn bay release failed inst=%u", hid);
                 return false;
             }
-        } else if (!g_rt.reg_owner.release_carrier(inst->handle, &g_rt.garage)) {
-            log("veh: despawn carrier release failed inst=%u", hid);
+        } else {
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+            ok = (g_rt.pop_active && g_rt.pop_coord)
+                 ? g_rt.pop_coord->release_carrier_coordinated(orig_handle, &g_rt.garage)
+                 : g_rt.reg_owner.release_carrier(orig_handle, &g_rt.garage);
+#else
+            ok = g_rt.reg_owner.release_carrier(orig_handle, &g_rt.garage);
+#endif
+            if (!ok) {
+                log("veh: despawn carrier release failed inst=%u", hid);
+                return false;
+            }
+        }
+        // Only restore patrol native item when the leased carrier was confirmed returned; if
+        // bay release fell back to a live RareSpawn loan, keep that surviving loan synchronized!
+        if (VehicleInstance* surviving = g_rt.reg_owner.find(orig_handle)) {
+            sync_carrier_to_native(*surviving);
+            sync_instance_pose_to_pop(*surviving);
+            log("veh: bay unbound but carrier loan survived inst=%u item=%d", hid, native_item);
             return false;
         }
-        restore_carrier_native(native_item);
+        if (!g_rt.reg_owner.is_leased_carrier(native_item)) {
+            restore_carrier_native(native_item);
+        }
         log("veh: despawned inst=%u item=%d", hid, native_item);
         return true;
     }
     case VehCmdKind::Cash: {
+        if (pop_recovery_pending()) {
+            log("veh: cash refused (population recovery pending)");
+            return false;
+        }
         if (!test_garage_override()) {
             log("veh: cash refused (no [vehicles] test_garage_file configured)");
             return false;
         }
         g_rt.garage.pence = cmd.pence;
-        save_garage();
+        if (!save_garage()) log("veh: save_garage failed after cash set");
         log("veh: cash set to %d pence", g_rt.garage.pence);
         return true;
     }
     case VehCmdKind::Damage: {
+        if (pop_recovery_pending()) {
+            log("veh: damage refused (population recovery pending)");
+            return false;
+        }
         VehicleInstance* inst = find_by_id(cmd.inst_id);
         const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id) : nullptr;
         if (!inst || !def) { log("veh: damage: unknown inst=%d", cmd.inst_id); return false; }
         veh::DamageEvents ev{};
-        if (!g_rt.reg_owner.apply_direct_part_damage(inst->handle, *def, cmd.part_id, cmd.amount, ev)) {
+        bool dmg_ok = false;
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+        if (g_rt.pop_active && g_rt.pop_coord) {
+            dmg_ok = g_rt.pop_coord->apply_direct_part_damage_coordinated(inst->handle, *def, cmd.part_id, cmd.amount, ev);
+        } else
+#endif
+        {
+            dmg_ok = g_rt.reg_owner.apply_direct_part_damage(inst->handle, *def, cmd.part_id, cmd.amount, ev);
+        }
+        if (!dmg_ok) {
             log("veh: damage: unknown part '%s' on inst=%d", cmd.part_id, cmd.inst_id);
             return false;
         }
         handle_damage_events(*inst, *def, ev);
+        sync_native_item_mesh_bits_seh(*inst);
         if (inst->bay_index >= 0) {
             veh::garage_sync_deployed_gen(g_rt.garage, inst->bay_index, inst->bay_gen, *def, inst->health,
                                           inst->sim.x, inst->sim.y, inst->sim.z, inst->sim.yaw, inst->room,
                                           veh::garage_bay_at(inst->sim.x, inst->sim.z, inst->room) < 0);
-            save_garage();
+            if (!save_garage()) log("veh: save_garage failed after damage");
         }
         log("veh: damaged inst=%d part=%s amt=%.1f", cmd.inst_id, cmd.part_id, cmd.amount);
         return true;
     }
     case VehCmdKind::Burn: {
+        if (pop_recovery_pending()) {
+            log("veh: burn refused (population recovery pending)");
+            return false;
+        }
         VehicleInstance* inst = find_by_id(cmd.inst_id);
         const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id) : nullptr;
         if (!inst || !def || !def->caps.can_burn) { log("veh: burn refused inst=%d", cmd.inst_id); return false; }
         inst->health.engine_hp = 0.0f;
         inst->health.fire_stage = veh::FireStage::FullFire;
         inst->health.burn_timer = def->damage.burn_sec;
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+        if (g_rt.pop_active && g_rt.pop_coord) {
+            const scale::EntityId eid =
+                scale::population_manager().find_entity_by_external_handle(inst->handle.id, inst->handle.gen);
+            if (eid != scale::INVALID_ID) {
+                (void)scale::population_manager().add_pin_flags(eid, scale::PIN_VEHICLE_HAZARD);
+                scale::population_manager().publish_snapshot_now();
+            }
+        }
+#endif
         veh_audio::push_cue_3d(veh::SoundCue::FireRoar, 1.0f,
                                inst->sim.x / 1024.0f, inst->sim.y / 1024.0f, inst->sim.z / 1024.0f);
         log("veh: burn triggered inst=%d (burn_sec=%.1f)", cmd.inst_id, def->damage.burn_sec);
@@ -4904,6 +6571,7 @@ bool testctl_command(const char* args) {
         return true;
     }
     case VehCmdKind::Drive: {
+        if (pop_recovery_pending()) return false;
         VehicleInstance* inst = find_by_id(cmd.inst_id);
         if (!inst) return false;
         inst->route_active = false;
@@ -4930,6 +6598,7 @@ bool testctl_command(const char* args) {
         return true;
     }
     case VehCmdKind::Route: {
+        if (pop_recovery_pending()) return false;
         VehicleInstance* inst = find_by_id(cmd.inst_id);
         if (!inst || cmd.route_count <= 0) return false;
         inst->script_active = false;
@@ -4950,6 +6619,7 @@ bool testctl_command(const char* args) {
         return true;
     }
     case VehCmdKind::Bail: {
+        if (pop_recovery_pending()) return false;
         if (g_rt.phase == RidePhase::Driving) {
             trigger_bail_out(tr1::lara_item());
             return true;
@@ -4957,6 +6627,7 @@ bool testctl_command(const char* args) {
         return false;
     }
     case VehCmdKind::Exit: {
+        if (pop_recovery_pending()) return false;
         if (g_rt.phase == RidePhase::Idle) {
             log("veh: exit (already Idle)");
             return true;
@@ -4992,6 +6663,7 @@ bool testctl_command(const char* args) {
             }
             set_vehicle_camera(false, inst->sim.yaw);
             inst->occupied_by_player = false;
+            sync_instance_role_to_pop(*inst, false, true);
             g_rt.player_veh = VehicleHandle{};
             g_rt.phase = RidePhase::Idle;
             g_rt.phase_ticks = 0;
@@ -5043,6 +6715,7 @@ bool testctl_command(const char* args) {
             return true;
         }
         if (cmd.garage_op == VehGarageOp::Trial) {
+            if (pop_recovery_pending()) return false;
             VehicleInstance* inst = find_by_id(cmd.inst_id);
             const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id) : nullptr;
             const veh::ActivityDef* acts = nullptr;
@@ -5057,61 +6730,113 @@ bool testctl_command(const char* args) {
             log("veh: garage trial started idx=%d name=%s inst=%u", cmd.trial_idx, acts[cmd.trial_idx].name, inst->handle.id);
             return g_rt.activity.active;
         }
+        if (pop_recovery_pending()) {
+            log("veh: garage write refused (population recovery pending)");
+            return false;
+        }
         if (!test_garage_override()) {
             log("veh: garage write refused (no [vehicles] test_garage_file configured)");
             return false;
         }
+        bool did_rebuild = false;
+        VehicleHandle repaired_h{};
         bool changed = false;
         TransferError rb_err = TransferError::None;
-        const bool committed = g_rt.reg_owner.execute_garage_transaction(
-            g_rt.garage,
-            [&]() -> bool {
-                if (cmd.garage_op == VehGarageOp::Claim) {
-                    VehicleInstance* inst = find_by_id(cmd.inst_id);
-                    if (!inst) return false;
-                    return g_rt.reg_owner.bind_to_bay(inst->handle, cmd.bay, g_rt.garage);
+        auto run_action = [&]() -> bool {
+            if (cmd.garage_op == VehGarageOp::Claim) {
+                VehicleInstance* inst = find_by_id(cmd.inst_id);
+                if (!inst) return false;
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+                return (g_rt.pop_active && g_rt.pop_coord)
+                    ? g_rt.pop_coord->bind_to_bay_coordinated(inst->handle, cmd.bay, g_rt.garage)
+                    : g_rt.reg_owner.bind_to_bay(inst->handle, cmd.bay, g_rt.garage);
+#else
+                return g_rt.reg_owner.bind_to_bay(inst->handle, cmd.bay, g_rt.garage);
+#endif
+            }
+            if (cmd.garage_op == VehGarageOp::Release) {
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+                return (g_rt.pop_active && g_rt.pop_coord)
+                    ? g_rt.pop_coord->release_bay_binding_coordinated(cmd.bay, g_rt.garage, false)
+                    : g_rt.reg_owner.release_bay_binding(cmd.bay, g_rt.garage, false);
+#else
+                return g_rt.reg_owner.release_bay_binding(cmd.bay, g_rt.garage, false);
+#endif
+            }
+            VehicleInstance* inst = g_rt.reg_owner.find_by_bay(cmd.bay);
+            const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id)
+                                              : (g_rt.garage.bays[cmd.bay].occupied ? g_rt.defs.find(g_rt.garage.bays[cmd.bay].def_id) : nullptr);
+            if (cmd.garage_op == VehGarageOp::Repair && inst && def) {
+                const bool ok = veh::garage_apply_repair(g_rt.garage, cmd.bay, *def, inst->health);
+                if (ok) { inst->wrecked_shell = false; repaired_h = inst->handle; }
+                return ok;
+            }
+            if (cmd.garage_op == VehGarageOp::Upgrade && inst && def) {
+                const bool ok = veh::garage_apply_upgrade(g_rt.garage, cmd.bay, *def, cmd.upgrade_slot, inst->health);
+                if (ok) inst->upgrades = g_rt.garage.bays[cmd.bay].upgrades;
+                return ok;
+            }
+            if (cmd.garage_op == VehGarageOp::Cover && def) {
+                return veh::garage_buy_one_off_cover(g_rt.garage, cmd.bay, *def);
+            }
+            if (cmd.garage_op == VehGarageOp::Rebuild) {
+                const auto& sp = veh::kManorBays[cmd.bay];
+                const float sx = sp.x_blk * 1024.0f, sy = sp.y_u, sz = sp.z_blk * 1024.0f;
+                const float syaw = sp.yaw_deg * kPi / 180.0f;
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+                const bool ok = (g_rt.pop_active && g_rt.pop_coord)
+                    ? g_rt.pop_coord->recover_bay_instance_coordinated(
+                          cmd.bay, g_rt.garage, scale::world_pos_from_float(sx, sy, sz), syaw, sp.room)
+                    : g_rt.reg_owner.recover_bay_instance(cmd.bay, g_rt.garage, sx, sy, sz, syaw, sp.room);
+#else
+                const bool ok = g_rt.reg_owner.recover_bay_instance(cmd.bay, g_rt.garage, sx, sy, sz, syaw, sp.room);
+#endif
+                if (ok) did_rebuild = true;
+                return ok;
+            }
+            return false;
+        };
+        auto run_commit = [&](veh::GarageData& g, const veh::GarageData& prior) -> bool {
+            return veh::garage_commit_or_rollback(g_cfg.prod_garage, g, prior, cfg_testing(), test_garage_override());
+        };
+        bool committed = false;
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+        if (g_rt.pop_active && g_rt.pop_coord) {
+            committed = g_rt.pop_coord->execute_garage_transaction_coordinated(
+                g_rt.garage, run_action, run_commit, &changed, &rb_err);
+        } else
+#endif
+        {
+            committed = g_rt.reg_owner.execute_garage_transaction(
+                g_rt.garage, run_action, run_commit, &changed, &rb_err);
+        }
+        // Defer native carrier sync and hazard pin clear until AFTER successful commit!
+        if (committed && changed) {
+            if (did_rebuild) {
+                if (VehicleInstance* rebuilt = g_rt.reg_owner.find_by_bay(cmd.bay)) {
+                    sync_carrier_to_native(*rebuilt);
+                    sync_instance_pose_to_pop(*rebuilt);
                 }
-                if (cmd.garage_op == VehGarageOp::Release) {
-                    return g_rt.reg_owner.release_bay_binding(cmd.bay, g_rt.garage, false);
+            }
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+            if (repaired_h.valid()) {
+            if (const VehicleInstance* rinst = g_rt.reg_owner.find(repaired_h)) {
+                sync_native_item_mesh_bits_seh(*rinst);
+            }
+        }
+        if (repaired_h.valid() && g_rt.pop_active && g_rt.pop_coord) {
+                const scale::EntityId eid =
+                    scale::population_manager().find_entity_by_external_handle(repaired_h.id, repaired_h.gen);
+                if (eid != scale::INVALID_ID) {
+                    (void)scale::population_manager().clear_pin_flags(eid, scale::PIN_VEHICLE_HAZARD);
+                    scale::population_manager().publish_snapshot_now();
                 }
-                VehicleInstance* inst = g_rt.reg_owner.find_by_bay(cmd.bay);
-                const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id)
-                                                  : (g_rt.garage.bays[cmd.bay].occupied ? g_rt.defs.find(g_rt.garage.bays[cmd.bay].def_id) : nullptr);
-                if (cmd.garage_op == VehGarageOp::Repair && inst && def) {
-                    const bool ok = veh::garage_apply_repair(g_rt.garage, cmd.bay, *def, inst->health);
-                    if (ok) inst->wrecked_shell = false;
-                    return ok;
-                }
-                if (cmd.garage_op == VehGarageOp::Upgrade && inst && def) {
-                    const bool ok = veh::garage_apply_upgrade(g_rt.garage, cmd.bay, *def, cmd.upgrade_slot, inst->health);
-                    if (ok) inst->upgrades = g_rt.garage.bays[cmd.bay].upgrades;
-                    return ok;
-                }
-                if (cmd.garage_op == VehGarageOp::Cover && def) {
-                    return veh::garage_buy_one_off_cover(g_rt.garage, cmd.bay, *def);
-                }
-                if (cmd.garage_op == VehGarageOp::Rebuild) {
-                    const auto& sp = veh::kManorBays[cmd.bay];
-                    const bool ok = g_rt.reg_owner.recover_bay_instance(cmd.bay, g_rt.garage,
-                                                                        sp.x_blk * 1024.0f, sp.y_u,
-                                                                        sp.z_blk * 1024.0f, sp.yaw_deg * kPi / 180.0f,
-                                                                        sp.room);
-                    if (ok) {
-                        if (VehicleInstance* rebuilt = g_rt.reg_owner.find_by_bay(cmd.bay)) {
-                            sync_carrier_to_native(*rebuilt);
-                        }
-                    }
-                    return ok;
-                }
-                return false;
-            },
-            [&](veh::GarageData& g, const veh::GarageData& prior) -> bool {
-                return veh::garage_commit_or_rollback(g_cfg.prod_garage, g, prior, cfg_testing(), test_garage_override());
-            },
-            &changed, &rb_err);
-        log("veh: garage op=%u bay=%d changed=%d committed=%d pence=%d rb_err=%u",
+            }
+#endif
+        }
+        log("veh: garage op=%u bay=%d changed=%d committed=%d pence=%d rb_err=%u recovery=%d",
             static_cast<unsigned>(cmd.garage_op), cmd.bay, changed ? 1 : 0, committed ? 1 : 0,
-            g_rt.garage.pence, static_cast<unsigned>(rb_err));
+            g_rt.garage.pence, static_cast<unsigned>(rb_err), pop_recovery_pending() ? 1 : 0);
         return changed && committed;
     }
     case VehCmdKind::State: {
@@ -5160,7 +6885,7 @@ bool testctl_command(const char* args) {
     }
 }
 
-VehicleRegistryOwner& registry_owner() { return g_rt.reg_owner; }
+const VehicleRegistryOwner& registry_owner() { return g_rt.reg_owner; }
 
 bool find_car_clip_frame(const char* name, int frame, LaraRiderFrame& out,
                          int* out_count, bool* out_loop) {

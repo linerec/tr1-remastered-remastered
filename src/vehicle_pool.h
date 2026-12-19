@@ -4,8 +4,11 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <map>
+#include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "vehicle_damage.h"
@@ -193,6 +196,8 @@ public:
 
     void set_reservation_backend(IItemReservationBackend* external_backend);
     bool unbind_reservation_backend(IItemReservationBackend* expected = nullptr, bool force_clear = false);
+    void set_strict_carrier_eligibility(bool strict) { strict_carrier_eligibility_ = strict; }
+    bool strict_carrier_eligibility() const { return strict_carrier_eligibility_; }
     void reset(IItemReservationBackend* external_backend = nullptr);
     void set_def_bank(const veh::DefBank* bank) { bank_ = bank; }
     const veh::DefBank* def_bank() const { return bank_; }
@@ -220,6 +225,7 @@ public:
     // and keeps handle issuance strictly monotonic across rollback; returns false with prior state intact on refusal).
     void take_snapshot(RegistrySnapshot& out) const;
     bool restore_snapshot(const RegistrySnapshot& snap);
+    bool equals_snapshot(const RegistrySnapshot& snap) const;
 
     // Direct deterministic part damage helper for testctl `veh damage`
     static bool apply_direct_part_damage(VehicleInstance& inst, const veh::VehicleDef& def,
@@ -280,6 +286,7 @@ private:
     uint32_t                      next_id_             = 1u;
     uint32_t                      next_gen_            = 1u;
     TransferError                 last_transfer_error_ = TransferError::None;
+    bool                          strict_carrier_eligibility_ = false;
 };
 
 // RAII lifetime guard enforcing single-owner bind and explicit unbind while both registry & backend live.
@@ -307,6 +314,22 @@ private:
 
 struct GunHitResult;
 
+inline bool garage_data_equal(const veh::GarageData& a, const veh::GarageData& b) {
+    static_assert(std::is_trivially_copyable<veh::GarageData>::value,
+                  "GarageData must be trivially copyable for snapshot comparison");
+    return std::memcmp(&a, &b, sizeof(a)) == 0;
+}
+
+// Explicit transaction outcome distinguishing committed change, genuine unchanged no-op,
+// failed action after mutation, rejected commit, and failed rollback.
+enum class TransactionOutcome : uint8_t {
+    Committed      = 0,
+    UnchangedNoOp  = 1,
+    ActionFailed   = 2,
+    CommitFailed   = 3,
+    RollbackFailed = 4,
+};
+
 // Single lifetime owner for the runtime VehicleRegistry.
 // Optional population-side transaction hook (borrowed, never owned or dereferenced in ~VehicleRegistryOwner)
 // so a future population coordinator can snapshot & restore actor membership and publications inside the
@@ -314,6 +337,17 @@ struct GunHitResult;
 struct IPopulationTransactionHook {
     virtual ~IPopulationTransactionHook() = default;
     virtual bool begin_transaction(uint64_t& out_token) = 0;
+    virtual bool begin_transaction_with_garage(uint64_t& out_token, const veh::GarageData* garage) {
+        (void)garage;
+        return begin_transaction(out_token);
+    }
+    virtual bool pre_commit_transaction(uint64_t token) { (void)token; return true; }
+    virtual bool pre_commit_transaction_with_garage(uint64_t token, const veh::GarageData* garage) {
+        (void)garage;
+        return pre_commit_transaction(token);
+    }
+    virtual bool transaction_mutated(uint64_t token) const { (void)token; return false; }
+    virtual bool authorize_owner_snapshot_restore(uint64_t nonce) const { (void)nonce; return false; }
     virtual void commit_transaction(uint64_t token) = 0;
     virtual bool rollback_transaction(uint64_t token) = 0;
 };
@@ -322,7 +356,7 @@ struct IPopulationTransactionHook {
 // route through this owner so no caller bypasses backend lifetime discipline.
 class VehicleRegistryOwner {
 public:
-    VehicleRegistryOwner() = default;
+    VehicleRegistryOwner() : tx_scratch_(new TxScratch()) {}
     ~VehicleRegistryOwner() = default;
     VehicleRegistryOwner(const VehicleRegistryOwner&) = delete;
     VehicleRegistryOwner& operator=(const VehicleRegistryOwner&) = delete;
@@ -333,14 +367,17 @@ public:
     // - shutdown_final() explicitly unbinds any external backend on final runtime exit and restores default.
     void bind_external_backend(IItemReservationBackend* external_backend);
     bool unbind_external_backend(IItemReservationBackend* expected = nullptr, bool force_clear = true);
-    void set_population_transaction_hook(IPopulationTransactionHook* hook) { tx_hook_ = hook; }
-    IPopulationTransactionHook* population_transaction_hook() const { return tx_hook_; }
+    void set_population_transaction_hook(IPopulationTransactionHook* hook) {
+        tx_hook_ = hook;
+        reg_.set_strict_carrier_eligibility(hook != nullptr);
+    }
+    const IPopulationTransactionHook* population_transaction_hook() const { return tx_hook_; }
     void reset_for_reload();
     void shutdown_final();
 
     void set_def_bank(const veh::DefBank* bank) { reg_.set_def_bank(bank); }
     const veh::DefBank* def_bank() const { return reg_.def_bank(); }
-    IItemReservationBackend* reservation_backend() const { return reg_.reservation_backend(); }
+    const IItemReservationBackend* reservation_backend() const { return reg_.reservation_backend(); }
     bool has_external_backend() const { return reg_.has_external_backend(); }
     bool has_live_reservations() const { return reg_.has_live_reservations(); }
     bool has_recovery_needed() const { return reg_.has_recovery_needed(); }
@@ -365,38 +402,95 @@ public:
                                   const char* part_id, float amount, veh::DamageEvents& out_ev);
 
     // Transactional GarageData + VehicleRegistry (+ optional population actor/publication) execution:
-    // rolls back all participating states atomically on commit failure (both despawn modes).
+    // rolls back full captured state generically on any failed action or rejected commit, while
+    // distinguishing genuine unchanged no-op from failure.
     template <class ActionFn, class CommitFn>
     bool execute_garage_transaction(veh::GarageData& garage, ActionFn&& action, CommitFn&& commit,
-                                    bool* out_changed = nullptr, TransferError* out_rollback_err = nullptr) {
+                                    bool* out_changed = nullptr, TransferError* out_rollback_err = nullptr,
+                                    TransactionOutcome* out_outcome = nullptr) {
         if (out_changed) *out_changed = false;
         if (out_rollback_err) *out_rollback_err = TransferError::None;
-        uint64_t pop_token = 0u;
-        const bool have_pop = (tx_hook_ != nullptr);
-        if (have_pop && !tx_hook_->begin_transaction(pop_token)) {
+        if (out_outcome) *out_outcome = TransactionOutcome::ActionFailed;
+        if (tx_in_flight_ || !tx_scratch_) {
             if (out_rollback_err) *out_rollback_err = TransferError::RollbackFailed;
             return false;
         }
-        const veh::GarageData prior = garage;
-        RegistrySnapshot reg_prior{};
+        uint64_t pop_token = 0u;
+        const bool have_pop = (tx_hook_ != nullptr);
+        if (have_pop && !tx_hook_->begin_transaction_with_garage(pop_token, &garage)) {
+            if (out_rollback_err) *out_rollback_err = TransferError::RollbackFailed;
+            return false;
+        }
+        struct TxFlightGuard {
+            bool& flag;
+            explicit TxFlightGuard(bool& f) : flag(f) { flag = true; }
+            ~TxFlightGuard() { flag = false; }
+            TxFlightGuard(const TxFlightGuard&) = delete;
+            TxFlightGuard& operator=(const TxFlightGuard&) = delete;
+        } flight(tx_in_flight_);
+
+        veh::GarageData& prior = tx_scratch_->prior;
+        RegistrySnapshot& reg_prior = tx_scratch_->reg_prior;
+        std::memcpy(&prior, &garage, sizeof(prior));
         reg_.take_snapshot(reg_prior);
         const bool changed = action();
         if (out_changed) *out_changed = changed;
         if (!changed) {
-            if (have_pop) tx_hook_->commit_transaction(pop_token);
+            const bool mutated = !garage_data_equal(garage, prior) ||
+                                 !reg_.equals_snapshot(reg_prior) ||
+                                 (have_pop && tx_hook_->transaction_mutated(pop_token));
+            if (mutated) {
+                if (out_changed) *out_changed = false;
+                std::memcpy(&garage, &prior, sizeof(garage));
+                const bool reg_ok = reg_.restore_snapshot(reg_prior);
+                const bool pop_ok = have_pop ? tx_hook_->rollback_transaction(pop_token) : true;
+                if (!reg_ok || !pop_ok) {
+                    if (out_outcome) *out_outcome = TransactionOutcome::RollbackFailed;
+                    if (out_rollback_err) {
+                        *out_rollback_err = !reg_ok ? reg_.last_transfer_error() : TransferError::RollbackFailed;
+                    }
+                } else if (out_outcome) {
+                    *out_outcome = TransactionOutcome::ActionFailed;
+                }
+                return false;
+            }
+            if (have_pop) {
+                if (!tx_hook_->pre_commit_transaction_with_garage(pop_token, &garage)) {
+                    std::memcpy(&garage, &prior, sizeof(garage));
+                    const bool reg_ok = reg_.restore_snapshot(reg_prior);
+                    const bool pop_ok = tx_hook_->rollback_transaction(pop_token);
+                    if (!reg_ok || !pop_ok) {
+                        if (out_outcome) *out_outcome = TransactionOutcome::RollbackFailed;
+                        if (out_rollback_err) {
+                            *out_rollback_err = !reg_ok ? reg_.last_transfer_error() : TransferError::RollbackFailed;
+                        }
+                    } else if (out_outcome) {
+                        *out_outcome = TransactionOutcome::ActionFailed;
+                    }
+                    return false;
+                }
+                tx_hook_->commit_transaction(pop_token);
+            }
+            if (out_outcome) *out_outcome = TransactionOutcome::UnchangedNoOp;
             return true;
         }
-        if (commit(garage, prior)) {
+        const bool pre_ok = !have_pop || tx_hook_->pre_commit_transaction_with_garage(pop_token, &garage);
+        if (pre_ok && commit(garage, prior)) {
             if (have_pop) tx_hook_->commit_transaction(pop_token);
+            if (out_outcome) *out_outcome = TransactionOutcome::Committed;
             return true;
         }
-        garage = prior;
+        if (!pre_ok && out_changed) *out_changed = false;
+        std::memcpy(&garage, &prior, sizeof(garage));
         const bool reg_ok = reg_.restore_snapshot(reg_prior);
         const bool pop_ok = have_pop ? tx_hook_->rollback_transaction(pop_token) : true;
         if (!reg_ok || !pop_ok) {
+            if (out_outcome) *out_outcome = TransactionOutcome::RollbackFailed;
             if (out_rollback_err) {
                 *out_rollback_err = !reg_ok ? reg_.last_transfer_error() : TransferError::RollbackFailed;
             }
+        } else if (out_outcome) {
+            *out_outcome = pre_ok ? TransactionOutcome::CommitFailed : TransactionOutcome::ActionFailed;
         }
         return false;
     }
@@ -423,14 +517,33 @@ public:
     VehicleInstance*       slot(int i) { return reg_.slot(i); }
     const VehicleInstance* slot(int i) const { return reg_.slot(i); }
     void sync_item_mask() const { reg_.sync_item_mask(); }
+    void take_snapshot(RegistrySnapshot& out) const { reg_.take_snapshot(out); }
+    bool equals_snapshot(const RegistrySnapshot& snap) const { return reg_.equals_snapshot(snap); }
+    bool restore_snapshot(const RegistrySnapshot& snap) {
+        // Sealed whenever an external reservation backend or transaction hook is installed so
+        // callers cannot bypass the hook and overwrite VehicleRegistry out from under population.
+        if (reg_.has_external_backend() || tx_hook_ != nullptr) return false;
+        return reg_.restore_snapshot(snap);
+    }
+    bool restore_snapshot_from_hook(uint64_t auth_nonce, const RegistrySnapshot& snap) {
+        if (tx_hook_ == nullptr || auth_nonce == 0u) return false;
+        if (!tx_hook_->authorize_owner_snapshot_restore(auth_nonce)) return false;
+        return reg_.restore_snapshot(snap);
+    }
     bool verify_invariants(const veh::GarageData* g = nullptr, std::string* out_err = nullptr) const {
         return reg_.verify_invariants(g, out_err);
     }
 
 private:
+    struct TxScratch {
+        veh::GarageData  prior{};
+        RegistrySnapshot reg_prior{};
+    };
     VehicleRegistry             reg_{};
     IItemReservationBackend*    bound_external_ = nullptr;
     IPopulationTransactionHook* tx_hook_        = nullptr;
+    std::unique_ptr<TxScratch>  tx_scratch_;
+    bool                        tx_in_flight_   = false;
 };
 
 // Per-site rare/one-off natural spawn cooldown tracker (zero startup penalty on first visit;
@@ -591,7 +704,7 @@ struct ScopedBurntShellSwap {
 // Exact Section 3 testctl `veh` command grammar parser
 // ---------------------------------------------------------------------------
 enum class VehCmdKind : uint8_t {
-    Invalid = 0, Spawn, Despawn, Cash, Damage, Burn, AimShot, Drive, Route, Bail, Exit, State, Garage
+    Invalid = 0, Spawn, Despawn, Cash, Damage, Burn, AimShot, Drive, Route, Bail, Exit, State, Garage, Pop
 };
 
 enum class VehGarageOp : uint8_t {

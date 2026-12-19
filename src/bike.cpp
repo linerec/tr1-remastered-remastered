@@ -692,7 +692,13 @@ void give_up(const char* where) {
 bool ride_guarded(uint8_t* lara) {   // true: this was Lara's tick
     __try {
         if (veh_rt::handle_lara_tick(lara)) return true;
-        if (road::ride.active()) return road::tick(lara);
+        if (road::ride.active()) {
+            const bool handled = road::tick(lara);
+            veh_rt::set_legacy_cycle_state(road::ride.active(), road::item,
+                                           road::ride.s.x, road::ride.s.y(), road::ride.s.z,
+                                           road::ride.s.yaw, road::ride.s.speed, road::ride.s.ground());
+            return handled;
+        }
         if (drive.active()) return estate_tick(lara);
         if (!g_data.ready) return false;
         if (g_ride.starting) get_on(lara);
@@ -842,14 +848,26 @@ void test_tick() {
 
 void level_tick() {
     uint8_t* lara = tr1::lara_item();
+    uint8_t* items = g_base ? global<uint8_t*>(tr1::RVA_ITEMS_PTR) : nullptr;
+    const uintptr_t ip = reinterpret_cast<uintptr_t>(items);
+    const uintptr_t lp = reinterpret_cast<uintptr_t>(lara);
+    const bool ptrs_coherent = (ip != 0u && lp >= ip &&
+                                ((lp - ip) % tr1::ITEM_STRIDE) == 0u &&
+                                ((lp - ip) / tr1::ITEM_STRIDE) < 255u);
     const int level = global<int32_t>(tr1::RVA_LEVEL_NUMBER);
-    if (lara != g_loaded_item || level != g_loaded_level) {
+    if (lara != g_loaded_item || level != g_loaded_level || (g_loaded_item && !ptrs_coherent)) {
         road::reset();
         estate_reset();
-        g_loaded_item = lara;
-        g_loaded_level = level;
-        if (lara) load_level(level);
-        else { g_data.ready = false; veh_rt::on_level_exit(false); }
+        if (lara && ptrs_coherent) {
+            g_loaded_item = lara;
+            g_loaded_level = level;
+            load_level(level);
+        } else {
+            g_loaded_item = nullptr;
+            g_loaded_level = -1;
+            g_data.ready = false;
+            veh_rt::on_level_exit(false);
+        }
     }
     veh_rt::pre_tick(lara);
     if (!g_data.ready && !drive.ready && !road::ride.ready && !veh_rt::is_ready()) return;
@@ -859,7 +877,12 @@ void level_tick() {
                                    road::ride.s.x, road::ride.s.y(), road::ride.s.z, road::ride.s.yaw,
                                    road::ride.s.speed, road::ride.s.ground());
     if (road::ride.active()) {
-        if (++road::ride.missed > 2) road::leave(lara);
+        if (++road::ride.missed > 2) {
+            road::leave(lara);
+            veh_rt::set_legacy_cycle_state(road::ride.active(), road::item,
+                                           road::ride.s.x, road::ride.s.y(), road::ride.s.z,
+                                           road::ride.s.yaw, road::ride.s.speed, road::ride.s.ground());
+        }
         return;
     }
     if (g_data.ready && cfg_testing() && !drive.active()) test_tick();
@@ -881,6 +904,8 @@ void level_tick() {
         set_vehicle(false);
         at<int16_t>(tr1::lara_info(), tr1::INFO_GUN_STATUS) = 0;
         sound::engine(EngineSound(), 0, 0, 0);
+        veh_rt::set_legacy_bike_state(false, g_data.item, g_ride.s.x, g_ride.s.y(), g_ride.s.z,
+                                      g_ride.s.yaw, 0.0f, g_ride.s.ground());
     }
     if (quest_mod.available) return;                    // the quests' prompt asks (quest.cpp)
     static bool held = false;

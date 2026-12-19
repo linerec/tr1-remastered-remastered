@@ -376,22 +376,24 @@ int VehicleRegistry::pick_farthest_carrier(float lara_x, float lara_z, float cam
         const VehicleInstance* patrol = find(bk.patrol_handle);
         if (!patrol || !patrol->active || patrol->suspended) continue;
         if (patrol->occupied_by_player || patrol->bay_index >= 0) continue;
-        if (patrol->owner_npc >= 0) continue;
+        if (patrol->owner_npc >= 0 || patrol->script_active || patrol->route_active ||
+            patrol->sim.coasting_empty || patrol->wrecked_shell) continue;
         if (patrol->health.fire_stage >= veh::FireStage::EngineFire) continue;
         if (backend_->owner_of(bk.item_idx) != bk.patrol_handle) continue;
 
         const float dx = patrol->sim.x - lara_x;
         const float dz = patrol->sim.z - lara_z;
         const float d2 = dx * dx + dz * dz;
-        const bool far_enough = d2 >= kFarThreshSq;
+        const bool wired_strict = strict_carrier_eligibility_;
+        const bool far_enough = wired_strict ? (d2 > kFarThreshSq) : (d2 >= kFarThreshSq);
         const float dot = dx * fx + dz * fz;
         const bool behind_cam = (dot <= 0.0f);
         const bool outside_frustum = behind_cam || (d2 > 1.0f && (dot * dot) < (kCosHalfFovSq * d2));
 
         int tier = 0;
         if (far_enough && outside_frustum) tier = 3;
-        else if (far_enough) tier = 2;
-        else if (behind_cam) tier = 1;
+        else if (!wired_strict && far_enough) tier = 2;
+        else if (!wired_strict && behind_cam) tier = 1;
         if (tier < 1) continue;
 
         if (tier > best_tier || (tier == best_tier && d2 > best_d2)) {
@@ -743,13 +745,27 @@ bool VehicleRegistry::release_bay_binding(int bay, veh::GarageData& g, bool desp
 }
 
 void VehicleRegistry::take_snapshot(RegistrySnapshot& out) const {
-    for (int i = 0; i < kMaxInstances; ++i) out.slots[i] = slots_[i];
-    for (int i = 0; i < kTrafficPoolCount; ++i) out.backups[i] = backups_[i];
+    static_assert(std::is_trivially_copyable<VehicleInstance>::value,
+                  "VehicleInstance must be trivially copyable for generic snapshot/restore");
+    static_assert(std::is_trivially_copyable<CarrierBackup>::value,
+                  "CarrierBackup must be trivially copyable for generic snapshot/restore");
+    std::memcpy(out.slots, slots_, sizeof(slots_));
+    std::memcpy(out.backups, backups_, sizeof(backups_));
     for (int i = 0; i < kItemBudgetLimit; ++i) {
         out.backend_owners[i] = backend_ ? backend_->owner_of(i) : VehicleHandle{};
     }
     out.next_id = next_id_;
     out.next_gen = next_gen_;
+}
+
+bool VehicleRegistry::equals_snapshot(const RegistrySnapshot& snap) const {
+    if (std::memcmp(slots_, snap.slots, sizeof(slots_)) != 0) return false;
+    if (std::memcmp(backups_, snap.backups, sizeof(backups_)) != 0) return false;
+    for (int i = 0; i < kItemBudgetLimit; ++i) {
+        const VehicleHandle cur = backend_ ? backend_->owner_of(i) : VehicleHandle{};
+        if (cur != snap.backend_owners[i]) return false;
+    }
+    return true;
 }
 
 bool VehicleRegistry::restore_snapshot(const RegistrySnapshot& snap) {
@@ -826,8 +842,8 @@ bool VehicleRegistry::restore_snapshot(const RegistrySnapshot& snap) {
 
     // 3. Commit registry slots & backups while keeping handle issuance STRICTLY MONOTONIC
     //    (restored live instances retain their exact handles; newly issued handles never reuse rolled-back IDs!).
-    for (int i = 0; i < kMaxInstances; ++i) slots_[i] = snap.slots[i];
-    for (int i = 0; i < kTrafficPoolCount; ++i) backups_[i] = snap.backups[i];
+    std::memcpy(slots_, snap.slots, sizeof(slots_));
+    std::memcpy(backups_, snap.backups, sizeof(backups_));
 
     uint32_t max_id  = (next_id_  > snap.next_id)  ? next_id_  : snap.next_id;
     uint32_t max_gen = (next_gen_ > snap.next_gen) ? next_gen_ : snap.next_gen;
@@ -941,17 +957,17 @@ bool VehicleRegistry::mark_instance_wrecked(VehicleHandle h, veh::GarageData* g,
     const veh::VehicleDef* def = bank_->find(inst->def_id);
     if (!def) return false;
 
-    inst->wrecked_shell = true;
-    inst->health.fire_stage = veh::FireStage::Wrecked;
-    inst->health.exploded_once = true;
-
     if (g && inst->bay_index >= 0 && inst->bay_index < veh::kGarageBays) {
         bool perm = false;
-        veh::garage_on_owned_wreck_gen(*g, inst->bay_index, inst->bay_gen, *def, &perm);
+        const bool survived = veh::garage_on_owned_wreck_gen(*g, inst->bay_index, inst->bay_gen, *def, &perm);
+        if (!survived && !perm) return false;
         if (out_permanent_loss) *out_permanent_loss = perm;
         if (perm) {
             inst->bay_index = -1;
             inst->bay_gen = 0u;
+            if (inst->role == CarrierRole::OwnedBay) {
+                inst->role = CarrierRole::RareSpawn;
+            }
         }
     } else if (g && def->rarity == veh::Rarity::OneOff) {
         // Unowned one-off wrecked in the wild -> lost forever
@@ -959,6 +975,10 @@ bool VehicleRegistry::mark_instance_wrecked(VehicleHandle h, veh::GarageData* g,
         veh::set_one_off_world_live(*g, def->id, false);
         if (out_permanent_loss) *out_permanent_loss = true;
     }
+
+    inst->wrecked_shell = true;
+    inst->health.fire_stage = veh::FireStage::Wrecked;
+    inst->health.exploded_once = true;
     return true;
 }
 
@@ -1049,8 +1069,8 @@ bool VehicleRegistry::is_runtime_controlled(int native_item) const {
     const VehicleInstance* inst = find_by_item(native_item);
     if (!inst) return false;
     return inst->leased_carrier || inst->bay_index >= 0 || inst->occupied_by_player ||
-           inst->script_active || inst->sim.coasting_empty || inst->wrecked_shell ||
-           inst->health.fire_stage >= veh::FireStage::EngineFire;
+           inst->script_active || inst->route_active || inst->sim.coasting_empty ||
+           inst->wrecked_shell || inst->health.fire_stage >= veh::FireStage::EngineFire;
 }
 
 const CarrierBackup* VehicleRegistry::backup_for_item(int native_item) const {
@@ -1239,6 +1259,7 @@ void VehicleRegistryOwner::shutdown_final() {
     // (releasing vehicle-owned slots and preserving foreign claims), clears any population tx hook,
     // and resets to the default backend.
     tx_hook_ = nullptr;
+    reg_.set_strict_carrier_eligibility(false);
     if (bound_external_ || reg_.has_external_backend()) {
         (void)reg_.unbind_reservation_backend(bound_external_, true);
         bound_external_ = nullptr;
@@ -1952,6 +1973,10 @@ bool parse_veh_command(const char* args, VehCmd& out) {
     }
     if (std::strcmp(verb, "exit") == 0) {
         out.kind = VehCmdKind::Exit;
+        return true;
+    }
+    if (std::strcmp(verb, "pop") == 0) {
+        out.kind = VehCmdKind::Pop;
         return true;
     }
     if (std::strcmp(verb, "state") == 0) {
