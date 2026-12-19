@@ -695,35 +695,52 @@ def validate_gym_build(
                 )
                 gsampler = GroundSampler(L, T, base_n44_by_room=base_n44_map)
                 reported_ground_errs = 0
-                for pi, pl in enumerate(placements):
-                    ri_p = int(pl['room'])
-                    pos_p = pl['pos']
-                    base_y = float(pl.get('base_y', pos_p[1]))
-                    fp = pl.get('base_footprint')
-                    if fp and len(fp) == 6:
-                        cx_p, cz_p, x0_p, x1_p, z0_p, z1_p = [float(v) for v in fp]
-                    else:
-                        cx_p, cz_p = float(pos_p[0]), float(pos_p[2])
-                        x0_p, x1_p = cx_p - 128.0, cx_p + 128.0
-                        z0_p, z1_p = cz_p - 128.0, cz_p + 128.0
-                    res_g = gsampler.check_base_clearance(
-                        ri_p, base_y, cx_p, cz_p, x0_p, x1_p, z0_p, z1_p,
-                        hd_only=bool(pl.get('hd_only', False)),
-                        max_clearance=float(max_ground_clearance),
-                    )
-                    ground_checked += 1
-                    w_err = float(res_g['worst_error'])
-                    if math.isfinite(w_err) and w_err > ground_max_error:
-                        ground_max_error = w_err
-                    if not res_g['ok']:
-                        ground_violations += 1
-                        if reported_ground_errs < 40:
-                            errors.append(
-                                f"ground[{pi}] {pl['asset_id']} in R{ri_p} at ({cx_p/1024:.2f},{cz_p/1024:.2f}): "
-                                f"{res_g['reason']} (base_y={base_y:.0f}, ground={res_g.get('ground_center_y')}, "
-                                f"float={res_g['float_gap']}, sink={res_g['sink_depth']}, limit={max_ground_clearance:.0f})"
-                            )
-                            reported_ground_errs += 1
+                # Multi-pass check:
+                #   pass 0: base ground-resting pieces (incl. stone terraces/floors/plinths on earth)
+                #   pass 1: masonry pieces on verified level-0 supports (e.g. plinths/columns on a stone terrace)
+                #   pass 2: pieces on verified level-1 supports (e.g. statues on plinths on a stone terrace)
+                def _sup_pass(pl_d: dict[str, Any]) -> int:
+                    if not pl_d.get('on_support', False):
+                        return 0
+                    return 1 if pl_d.get('is_support', False) else 2
+
+                for check_pass in (0, 1, 2):
+                    for pi, pl in enumerate(placements):
+                        if _sup_pass(pl) != check_pass:
+                            continue
+                        ri_p = int(pl['room'])
+                        pos_p = pl['pos']
+                        base_y = float(pl.get('base_y', pos_p[1]))
+                        fp = pl.get('base_footprint')
+                        if fp and len(fp) == 6:
+                            cx_p, cz_p, x0_p, x1_p, z0_p, z1_p = [float(v) for v in fp]
+                        else:
+                            cx_p, cz_p = float(pos_p[0]), float(pos_p[2])
+                            x0_p, x1_p = cx_p - 128.0, cx_p + 128.0
+                            z0_p, z1_p = cz_p - 128.0, cz_p + 128.0
+                        res_g = gsampler.check_base_clearance(
+                            ri_p, base_y, cx_p, cz_p, x0_p, x1_p, z0_p, z1_p,
+                            hd_only=bool(pl.get('hd_only', False)),
+                            max_clearance=float(max_ground_clearance),
+                            allow_supports=(check_pass > 0),
+                        )
+                        ground_checked += 1
+                        w_err = float(res_g['worst_error'])
+                        if math.isfinite(w_err) and w_err > ground_max_error:
+                            ground_max_error = w_err
+                        if res_g['ok']:
+                            if pl.get('is_support') and pl.get('support_xz') and pl.get('support_top_y') is not None:
+                                sx0, sx1, sz0, sz1 = [float(v) for v in pl['support_xz']]
+                                gsampler.add_support_surface(ri_p, sx0, sx1, sz0, sz1, float(pl['support_top_y']))
+                        else:
+                            ground_violations += 1
+                            if reported_ground_errs < 40:
+                                errors.append(
+                                    f"ground[{pi}] {pl['asset_id']} in R{ri_p} at ({cx_p/1024:.2f},{cz_p/1024:.2f}): "
+                                    f"{res_g['reason']} (base_y={base_y:.0f}, ground={res_g.get('ground_center_y')}, "
+                                    f"float={res_g['float_gap']}, sink={res_g['sink_depth']}, limit={max_ground_clearance:.0f})"
+                                )
+                                reported_ground_errs += 1
                 if ground_violations > reported_ground_errs:
                     errors.append(
                         f'ground: {ground_violations - reported_ground_errs} additional floating/sunk placements omitted'

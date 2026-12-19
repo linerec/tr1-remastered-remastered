@@ -168,6 +168,37 @@ class GroundSampler:
             self._trg_idx = np.frombuffer(blob, '<u4', ni, 8)
             self._trg_v = read_trg_vertices(blob)
         self._room_cache: dict[int, _RoomTrgGround] = {}
+        # Verified grounded masonry support surfaces: room -> list of (x0, x1, z0, z1, top_y)
+        self._supports: dict[int, list[tuple[float, float, float, float, float]]] = {}
+
+    def add_support_surface(
+        self,
+        ri: int,
+        x0: float,
+        x1: float,
+        z0: float,
+        z1: float,
+        top_y: float,
+    ) -> None:
+        """Register a verified grounded stone floor/terrace/plinth top surface for masonry stacking."""
+        self._supports.setdefault(int(ri), []).append((float(x0), float(x1), float(z0), float(z1), float(top_y)))
+
+    def _support_y_at(self, ri: int, wx: float, wz: float, y_hint: float | None = None) -> float | None:
+        hits: list[float] = []
+        # Check same room and any neighboring room containing (wx, wz)
+        for room_k, slist in self._supports.items():
+            if room_k != ri:
+                rm = self.L.rooms[room_k]
+                if not (rm.x - 1024 <= wx <= rm.x + rm.nx * 1024 + 1024 and rm.z - 1024 <= wz <= rm.z + rm.nz * 1024 + 1024):
+                    continue
+            for sx0, sx1, sz0, sz1, sy_top in slist:
+                if sx0 - 32.0 <= wx <= sx1 + 32.0 and sz0 - 32.0 <= wz <= sz1 + 32.0:
+                    hits.append(sy_top)
+        if not hits:
+            return None
+        if y_hint is not None:
+            return min(hits, key=lambda h: abs(h - y_hint))
+        return min(hits)  # highest (smallest Y in TR1 Y-down) verified stone surface
 
     def _room_ground(self, ri: int) -> _RoomTrgGround:
         if ri in self._room_cache:
@@ -224,8 +255,17 @@ class GroundSampler:
         y_hint: float | None = None,
         hd_only: bool = False,
         search_neighbors: bool = True,
+        allow_supports: bool = False,
     ) -> float | None:
-        """Compute the real ground height at world (wx, wz) from PHD floor + base TRG ground."""
+        """Compute the real ground height at world (wx, wz) from PHD floor + base TRG ground.
+
+        When `allow_supports=True`, also considers verified grounded stone terraces/plinths
+        strictly covering (wx, wz).
+        """
+        if allow_supports:
+            sy = self._support_y_at(ri, wx, wz, y_hint=y_hint)
+            if sy is not None:
+                return sy
         py = phd_floor_y(self.L, ri, wx, wz)
         ty = self.trg_ground_y(ri, wx, wz, y_hint=(py if py is not None else y_hint))
 
@@ -264,9 +304,10 @@ class GroundSampler:
         *,
         y_hint: float | None = None,
         hd_only: bool = False,
+        allow_supports: bool = False,
     ) -> dict[str, Any]:
         """Sample real ground height at the center and perimeter of a piece's contact footprint."""
-        center_y = self.ground_y_at(ri, cx, cz, y_hint=y_hint, hd_only=hd_only)
+        center_y = self.ground_y_at(ri, cx, cz, y_hint=y_hint, hd_only=hd_only, allow_supports=allow_supports)
         pts: list[tuple[float, float]] = [(cx, cz)]
         dx = max(0.0, x1 - x0)
         dz = max(0.0, z1 - z0)
@@ -283,7 +324,12 @@ class GroundSampler:
         ys: list[float] = []
         missing = 0
         for px, pz in pts:
-            gy = self.ground_y_at(ri, px, pz, y_hint=(center_y if center_y is not None else y_hint), hd_only=hd_only)
+            gy = self.ground_y_at(
+                ri, px, pz,
+                y_hint=(center_y if center_y is not None else y_hint),
+                hd_only=hd_only,
+                allow_supports=allow_supports,
+            )
             if gy is not None:
                 ys.append(gy)
             else:
@@ -321,9 +367,10 @@ class GroundSampler:
         y_hint: float | None = None,
         hd_only: bool = False,
         mode: str = 'midpoint',
+        allow_supports: bool = False,
     ) -> tuple[float, dict[str, Any]]:
         """Compute optimal ground-snapped base Y minimizing worst footprint error."""
-        fp = self.sample_footprint(ri, cx, cz, x0, x1, z0, z1, y_hint=y_hint, hd_only=hd_only)
+        fp = self.sample_footprint(ri, cx, cz, x0, x1, z0, z1, y_hint=y_hint, hd_only=hd_only, allow_supports=allow_supports)
         if fp['min_y'] is None:
             raise ValueError(f'No ground found under footprint in room {ri} near ({cx/1024:.2f}, {cz/1024:.2f})')
         if mode == 'lowest':
@@ -348,9 +395,13 @@ class GroundSampler:
         *,
         hd_only: bool = False,
         max_clearance: float = DEFAULT_MAX_GROUND_CLEARANCE,
+        allow_supports: bool = False,
     ) -> dict[str, Any]:
         """Verify piece base_y is within +/- max_clearance of ground across its base footprint."""
-        fp = self.sample_footprint(ri, cx, cz, x0, x1, z0, z1, y_hint=base_y, hd_only=hd_only)
+        fp = self.sample_footprint(
+            ri, cx, cz, x0, x1, z0, z1,
+            y_hint=base_y, hd_only=hd_only, allow_supports=allow_supports,
+        )
         if fp['min_y'] is None:
             return {
                 'ok': False,

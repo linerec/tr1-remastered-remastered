@@ -25,6 +25,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+from assetlib.camera_check import compute_orbit_eye, orbit_camera_for_lara
 from assetlib.importer import GYMTarget
 from assetlib.limits import UNSAFE_MOVEABLE_SLOTS
 from assetlib.mesh_ops import extract_static_hd
@@ -92,6 +93,69 @@ class TestSceneryHygiene(unittest.TestCase):
         if scenery.DEFAULT_RECIPE.is_file():
             recipe = json.loads(scenery.DEFAULT_RECIPE.read_text(encoding='utf-8'))
             self.assertGreaterEqual(len(recipe.get('areas', [])), 1)
+
+    def test_repo_files_are_strictly_lf(self) -> None:
+        """All scenery repo source and recipe files must use LF line endings (no CRLF)."""
+        files = [
+            HERE / 'scenery.py',
+            HERE / 'scenery_recipe.json',
+            HERE / 'test_scenery.py',
+            *sorted((HERE / 'assetlib').glob('*.py')),
+        ]
+        for fp in files:
+            if not fp.is_file():
+                continue
+            raw = fp.read_bytes()
+            self.assertNotIn(b'\r\n', raw, f'CRLF line ending found in {fp.name}; files must stay LF')
+
+    def test_recipe_per_area_style_rules(self) -> None:
+        """Enforce Round 3 style rules: braziers only in ruins/monastery, no indoor furniture outdoors, modern English town."""
+        if not scenery.DEFAULT_RECIPE.is_file():
+            self.skipTest('scenery_recipe.json absent')
+        recipe = json.loads(scenery.DEFAULT_RECIPE.read_text(encoding='utf-8'))
+        all_pl = [p for a in recipe.get('areas', []) for p in a.get('placements', [])]
+
+        # 1. Fire braziers ONLY at temple ruins (R87, R89 clifftop) and monastery (R85), at most 8 total
+        braziers = [p for p in all_pl if p.get('asset_id') == 'tr2:static:VENICE:48']
+        self.assertLessEqual(len(braziers), 8, f'Too many braziers: {len(braziers)}')
+        for p in braziers:
+            self.assertIn(p['room'], (85, 87, 89), f'Brazier in non-ruins/monastery room R{p["room"]}')
+            if p['room'] == 89:
+                self.assertLess(p['z'], 80 * 1024, 'Brazier must not be placed on cove beach (R89 south)')
+
+        # 2. Zero indoor furniture (bookcases/wardrobes/desks/cabinets) placed outdoors
+        indoor_forbidden = {
+            'tr2:static:MONASTRY:15', 'tr2:static:ASSAULT:22', 'tr2:static:OPERA:16',
+            'tr2:static:MONASTRY:13', 'tr2:static:MONASTRY:14', 'tr2:static:MONASTRY:19',
+            'tr2:static:SKIDOO:11',
+        }
+        for p in all_pl:
+            self.assertNotIn(p.get('asset_id'), indoor_forbidden, f'Indoor furniture {p.get("asset_id")} in R{p["room"]}')
+
+        # 3. Westborough town rooms must stay modern English (no temple, tribal, Egyptian, desert, or tiki/palm props)
+        town_rooms = {102, 103, 104, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 141, 147, 158, 164}
+        non_town_prefixes = (
+            'tr3:static:SHORE:', 'tr3:static:CRASH:', 'tr3:static:TEMPLE:', 'tr3:static:QUADCHAS:',
+            'tr3:static:NEVADA:', 'tr3:kit:NEVADA:', 'tr1:static:LEVEL8A:', 'tr1:kit:LEVEL8A:',
+            'tr2:static:MONASTRY:', 'tr2:static:VENICE:48',
+        )
+        for p in all_pl:
+            if p['room'] in town_rooms:
+                aid = p.get('asset_id', '')
+                for bad in non_town_prefixes:
+                    self.assertFalse(aid.startswith(bad), f'Non-English-town prop {aid} in town room R{p["room"]}')
+
+    def test_camera_orbit_math(self) -> None:
+        """Exact port of vintegrate/src/testctl.h::compute_orbit_eye."""
+        ex, ey, ez = compute_orbit_eye(1000.0, 2000.0, 3000.0, 0.0, 0.0, 0.0, 1000.0)
+        self.assertAlmostEqual(ex, 1000.0, places=4)
+        self.assertAlmostEqual(ey, 2000.0, places=4)
+        self.assertAlmostEqual(ez, 2000.0, places=4)
+        # Positive pitch raises eye upward (more negative Y in TR1 Y-down coords)
+        eye, tgt = orbit_camera_for_lara(1000.0, 2560.0, 3000.0, 180.0, 0.0, 30.0, 2000.0)
+        self.assertAlmostEqual(tgt[1], 2560.0 - 385.0, places=4)
+        self.assertAlmostEqual(eye[1], (2560.0 - 385.0) - 1000.0, places=3)
+        self.assertAlmostEqual(eye[2], 3000.0 + 2000.0 * (3 ** 0.5) / 2.0, places=3)
 
 
 class TestSceneryToolAndValidator(unittest.TestCase):
@@ -195,6 +259,41 @@ class TestSceneryToolAndValidator(unittest.TestCase):
                     fail_on_error=True,
                     max_added_tris_per_room=10,
                 )
+
+    def test_verified_support_stacking_on_plinth(self) -> None:
+        """Statue on a grounded stone plinth must pass; statue floating above plinth must fail."""
+        assert VSTAGE is not None and GAMEDATA is not None
+        plinth = {
+            'id': 'tr1:static:LEVEL6:23', 'hash': 'test_plinth', 'asset_type': 'static',
+            'game': 1, 'source_level': 'LEVEL6', 'object_id': 23, 'name_en': 'Stone Plinth',
+        }
+        statue = {
+            'id': 'tr1:static:LEVEL8A:31', 'hash': 'test_bastet', 'asset_type': 'static',
+            'game': 1, 'source_level': 'LEVEL8A', 'object_id': 31, 'name_en': 'Bastet Statue',
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            t = GYMTarget(VSTAGE, GAMEDATA, catalog_path=None)
+            t.by_id[plinth['id']] = plinth
+            t.by_id[statue['id']] = statue
+            t.place(plinth['id'], 161.2 * 1024, -3584, 72.0 * 1024, room=89, scale=1.65,
+                    hd_only=True, snap_to_ground=True, is_support=True)
+            t.place(statue['id'], 161.2 * 1024, -3584, 72.0 * 1024, room=89, scale=1.15,
+                    hd_only=True, snap_to_ground=True, on_support=True)
+            rep = t.save(Path(tmp) / 'out_plinth_ok', strict_256_items=True)
+            self.assertTrue(rep.ok)
+            self.assertEqual(rep.metrics['ground_violations'], 0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            t = GYMTarget(VSTAGE, GAMEDATA, catalog_path=None)
+            t.by_id[plinth['id']] = plinth
+            t.by_id[statue['id']] = statue
+            t.place(plinth['id'], 161.2 * 1024, -3584, 72.0 * 1024, room=89, scale=1.65,
+                    hd_only=True, snap_to_ground=True, is_support=True)
+            # Deliberately float statue 200u above the plinth top -> MUST FAIL!
+            t.place(statue['id'], 161.2 * 1024, -3584 - 1200, 72.0 * 1024, room=89, scale=1.15,
+                    hd_only=True, snap_to_ground=False, on_support=True)
+            with self.assertRaises(BuildValidationError):
+                t.save(Path(tmp) / 'out_plinth_float', strict_256_items=True)
 
     def test_validator_rejects_phy2_mismatch_and_bad_trg_rtype(self) -> None:
         """Enhanced validator must catch PHY2 OID mismatch and unsupported TR1 TRG rtypes."""

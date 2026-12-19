@@ -268,6 +268,9 @@ def build(
             snap_to_ground = bool(p.get('snap_to_ground', True))
             align_hd_bottom = bool(p.get('align_hd_bottom', True))
             double_sided = bool(p.get('double_sided', False))
+            is_support = bool(p.get('is_support', False))
+            on_support = bool(p.get('on_support', False))
+            y_offset = float(p.get('y_offset', 0.0))
 
             if k == 'kit':
                 hd_only = bool(p.get('hd_only', True))
@@ -279,6 +282,9 @@ def build(
                     align_hd_bottom=align_hd_bottom,
                     snap_to_ground=snap_to_ground,
                     double_sided=double_sided,
+                    is_support=is_support,
+                    on_support=on_support,
+                    y_offset=y_offset,
                 )
                 st['kits'] += 1
                 st['hd_tris'] += int(rec.get('hd_tris', 0))
@@ -295,6 +301,8 @@ def build(
                     align_hd_bottom=align_hd_bottom,
                     snap_to_ground=snap_to_ground,
                     double_sided=double_sided,
+                    is_support=is_support,
+                    on_support=on_support,
                 )
                 if hd_only:
                     st['statics_hd_only'] += 1
@@ -309,6 +317,7 @@ def build(
                     npc_id=p.get('npc_id'), npc_name=p.get('npc_name'),
                     replace_item=p.get('replace_item'),
                     snap_to_ground=snap_to_ground,
+                    on_support=on_support,
                 )
                 st['moveables'] += 1
             else:

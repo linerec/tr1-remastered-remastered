@@ -978,6 +978,9 @@ class GYMTarget:
         align_hd_bottom: bool = True,
         snap_to_ground: bool = False,
         double_sided: bool = False,
+        is_support: bool = False,
+        on_support: bool = False,
+        y_offset: float = 0.0,
     ) -> dict[str, Any]:
         """Place a catalog asset (moveable/NPC, static mesh, or kit) into GYM.
 
@@ -991,7 +994,7 @@ class GYMTarget:
                 asset_id, x, y, z, yaw=yaw, room=room, scale=scale,
                 classic_mesh=(not hd_only), brightness=brightness, relight=relight,
                 align_hd_bottom=align_hd_bottom, snap_to_ground=snap_to_ground,
-                double_sided=double_sided,
+                double_sided=double_sided, is_support=is_support, on_support=on_support,
             )
         if room is None:
             room = self.find_room(x, y, z)
@@ -1003,6 +1006,7 @@ class GYMTarget:
                 a, x, y, z, yaw, room, flat=flat, slot=slot,
                 idle_anim=idle_anim, npc_id=npc_id, npc_name=npc_name,
                 replace_item=replace_item, snap_to_ground=snap_to_ground,
+                on_support=on_support,
             )
         if atype == 'static':
             return self._place_static(
@@ -1010,7 +1014,7 @@ class GYMTarget:
                 solid=solid, hd_only=hd_only, brightness=brightness,
                 relight=relight, center_pivot=center_pivot,
                 align_hd_bottom=align_hd_bottom, snap_to_ground=snap_to_ground,
-                double_sided=double_sided,
+                double_sided=double_sided, is_support=is_support, on_support=on_support,
             )
         raise ValueError(f"Asset type '{atype}' ({asset_id}) cannot be directly placed as 3D geometry")
 
@@ -1030,6 +1034,7 @@ class GYMTarget:
         npc_name: str | None,
         replace_item: int | None,
         snap_to_ground: bool = False,
+        on_support: bool = False,
     ) -> dict[str, Any]:
         h = a['hash']
         game = int(a['game'])
@@ -1037,7 +1042,7 @@ class GYMTarget:
         src_oid = int(a['object_id'])
 
         if snap_to_ground:
-            gy = self.ground.ground_y_at(room, x, z, y_hint=y, hd_only=False)
+            gy = self.ground.ground_y_at(room, x, z, y_hint=y, hd_only=False, allow_supports=on_support)
             if gy is not None:
                 y = gy
 
@@ -1151,6 +1156,8 @@ class GYMTarget:
             'yaw_deg': yaw,
             'idle_anim_rel': chosen_idle,
         }
+        if on_support:
+            rec['on_support'] = True
         self._placements.append(rec)
         return rec
 
@@ -1174,6 +1181,9 @@ class GYMTarget:
         align_hd_bottom: bool = True,
         snap_to_ground: bool = False,
         double_sided: bool = False,
+        is_support: bool = False,
+        on_support: bool = False,
+        y_offset: float = 0.0,
     ) -> dict[str, Any]:
         h = a['hash']
         game = int(a['game'])
@@ -1216,9 +1226,12 @@ class GYMTarget:
             if parts:
                 wpts_tmp = self._preview_world_pts(parts, x, 0.0, z, yaw, scale)
                 _by, cx_fp, cz_fp, x0_fp, x1_fp, z0_fp, z1_fp = compute_hd_base_footprint(wpts_tmp)
-                y, _fp = self.ground.snap_y(room, cx_fp, cz_fp, x0_fp, x1_fp, z0_fp, z1_fp, y_hint=y, hd_only=hd_only)
+                y, _fp = self.ground.snap_y(
+                    room, cx_fp, cz_fp, x0_fp, x1_fp, z0_fp, z1_fp,
+                    y_hint=y, hd_only=hd_only, allow_supports=on_support,
+                )
             else:
-                gy = self.ground.ground_y_at(room, x, z, y_hint=y, hd_only=hd_only)
+                gy = self.ground.ground_y_at(room, x, z, y_hint=y, hd_only=hd_only, allow_supports=on_support)
                 if gy is not None:
                     y = gy
 
@@ -1298,6 +1311,13 @@ class GYMTarget:
             'hd_tris': hd_tris,
             'pivot_shift': [shift_x, hd_shift_y, shift_z],
         }
+        if is_support:
+            rec['is_support'] = True
+            rec['support_top_y'] = world_bbox[2]
+            rec['support_xz'] = [world_bbox[0], world_bbox[1], world_bbox[4], world_bbox[5]]
+            self.ground.add_support_surface(room, world_bbox[0], world_bbox[1], world_bbox[4], world_bbox[5], world_bbox[2])
+        if on_support:
+            rec['on_support'] = True
         self._placements.append(rec)
         return rec
 
@@ -1319,6 +1339,9 @@ class GYMTarget:
         align_hd_bottom: bool = True,
         snap_to_ground: bool = False,
         double_sided: bool = False,
+        is_support: bool = False,
+        on_support: bool = False,
+        y_offset: float = 0.0,
     ) -> dict[str, Any]:
         """Place a building or terrain kit (classic room faces + HD TRG geometry) into GYM.
 
@@ -1363,7 +1386,12 @@ class GYMTarget:
         if snap_to_ground and hd_parts:
             wpts_tmp = self._preview_world_pts(hd_parts, x, 0.0, z, yaw, scale)
             _by, cx_fp, cz_fp, x0_fp, x1_fp, z0_fp, z1_fp = compute_hd_base_footprint(wpts_tmp)
-            y, _fp = self.ground.snap_y(room, cx_fp, cz_fp, x0_fp, x1_fp, z0_fp, z1_fp, y_hint=y, hd_only=(not classic_mesh))
+            y, _fp = self.ground.snap_y(
+                room, cx_fp, cz_fp, x0_fp, x1_fp, z0_fp, z1_fp,
+                y_hint=y, hd_only=(not classic_mesh), allow_supports=on_support,
+            )
+        if y_offset:
+            y += float(y_offset)
 
         ang = math.radians(yaw)
         ca, sa = math.cos(ang), math.sin(ang)
@@ -1447,6 +1475,13 @@ class GYMTarget:
             'hd_tris': hd_added,
             'y_shift_local': y_shift_local,
         }
+        if is_support:
+            rec['is_support'] = True
+            rec['support_top_y'] = world_bbox[2]
+            rec['support_xz'] = [world_bbox[0], world_bbox[1], world_bbox[4], world_bbox[5]]
+            self.ground.add_support_surface(room, world_bbox[0], world_bbox[1], world_bbox[4], world_bbox[5], world_bbox[2])
+        if on_support:
+            rec['on_support'] = True
         self._placements.append(rec)
         self.log.append(f'place_kit {kit_id} in room {room} at ({x/1024:.2f}, {y}, {z/1024:.2f}): classic={classic_added} tris, hd={hd_added} tris')
         return rec

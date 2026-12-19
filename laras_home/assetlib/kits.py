@@ -277,6 +277,8 @@ def extract_kit_from_room(
     for k in range(tr['n44']):
         rec = list(TRG_REC44.unpack_from(tr['r44'], k * 44))
         rtype = rec[0]
+        if rtype == 2:
+            continue  # drop indoor volumetric light-beam / sunbeam quads that float outdoors
         params = tuple(float(x) for x in rec[1:5])
         s, c1, c2, c3 = rec[5], rec[6], rec[8], rec[10]
         for pass_idx, (ps, pc) in enumerate(((s, c1), (s + c1, c2), (s + c1 + c2, c3))):
