@@ -432,7 +432,7 @@ struct ScopedBurntShellSwap {
 // Exact Section 3 testctl `veh` command grammar parser
 // ---------------------------------------------------------------------------
 enum class VehCmdKind : uint8_t {
-    Invalid = 0, Spawn, Cash, Damage, Burn, AimShot, Drive, Bail, State
+    Invalid = 0, Spawn, Cash, Damage, Burn, AimShot, Drive, Bail, Exit, State
 };
 
 struct VehCmd {

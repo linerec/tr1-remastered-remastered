@@ -12,6 +12,13 @@ street::Rig playerRig{};
 float landingSpeed=0;
 int ticks=0,steps=0;
 int follow=-1,viewTicks=0,viewX=-530,viewY=-485,viewZ=-1480;
+struct Playclip {
+    int  mode = 0; // 0=off, 1=mot, 2=pdp
+    char name[64] = {};
+    int  frame = 0;
+    int  pdp_anim = -1;
+};
+Playclip playclip{};
 double slip=0,corrected=0;
 bool enabled=true;
 
@@ -23,6 +30,7 @@ void reset() {
     for (auto& r:residents) r=Track{};
     playerRig={};
     ticks=steps=viewTicks=0;
+    playclip=Playclip{};
     slip=corrected=landingSpeed=0;
     home_draw::cache().heroDraws=home_draw::cache().peopleDraws=0;
     enabled=cfg_int(L"home",L"motion",1)!=0;
@@ -363,6 +371,26 @@ void tick(uint8_t* lara) {
     if (directed) acting::channel().publish(expression);
     else acting::channel().clear();
     if (viewTicks) --viewTicks;
+    if (playclip.mode != 0 && cfg_testing() && g_sess.level == 0 && lara) {
+        if (playclip.mode == 1) {
+            const poses::Clip* c = poses::bank().find(0, playclip.name);
+            if (!c || c->size() <= 0) {
+                playclip = Playclip{};
+            } else {
+                const int fi = (playclip.frame < 0) ? 0 : ((playclip.frame >= c->size()) ? (c->size() - 1) : playclip.frame);
+                home_draw::stage(home_draw::player, lara, 1409, c->at(fi));
+                ++playclip.frame;
+                if (playclip.frame >= c->size()) {
+                    if (c->loop) playclip.frame = 0;
+                    else playclip = Playclip{};
+                }
+            }
+        } else if (playclip.mode == 2) {
+            if (at<int16_t>(lara, tr1::ITEM_ANIM) != playclip.pdp_anim) {
+                playclip = Playclip{};
+            }
+        }
+    }
     if ((!enabled && !event) || !street::state().ready || !street::state().sparring || g_sess.level!=0 ||
         !poses::bank().find(0,"recoil.jab")) return;
     const auto p=street_pose(lara);
@@ -378,7 +406,7 @@ void tick(uint8_t* lara) {
     }
     const bool spar=(anim>=spar::first && anim<spar::first+spar::Count) || spar::styled(anim);
     const bool walking=anim>=0 && anim<200 && !lara_gesturing(lara);
-    if (free && (walking || spar || anim==1409) && lara_free(lara) &&
+    if (playclip.mode == 0 && free && (walking || spar || anim==1409) && lara_free(lara) &&
         !at<int16_t>(tr1::lara_info(),tr1::INFO_GUN_STATUS) && skeleton()) {
         animate(hero,lara,playerRig,home_draw::player,1409,103,anim,false,walking,7,landingSpeed);
         if (landingSpeed>0 && cfg_testing()) log("motion: landing %.0f",landingSpeed);

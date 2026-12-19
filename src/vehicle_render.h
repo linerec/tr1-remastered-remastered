@@ -375,6 +375,14 @@ inline bool vehicle_door_vertex_trimmed(const float trim[4], float abs_x, float 
     return false;
 }
 
+// Lighter factory saloon glass alpha multiplier applied to blended window glass (Q0/Q1, alpha < 0.92)
+// so Lara is clearly visible through rear/side/front glazing while headlamp/taillamp lenses (Q2/Q3) stay untouched.
+inline float vehicle_glass_alpha_scale(int object_id, bool wrecked) {
+    if (wrecked) return 0.0f;
+    if (object_id == 139 || object_id == 137 || object_id == 119 || object_id == 140) return 0.42f;
+    return 0.48f;
+}
+
 struct VehicleRenderFrame {
     uint64_t          seq   = 0;
     int               count = 0;
@@ -556,6 +564,78 @@ inline VehicleCameraFx snapshot_camera_fx() {
     return c.cam_fx;
 }
 
+// Test-only fixed orbit camera state (`cam orbit ...` / `cam off` via testctl).
+struct TestOrbitState {
+    bool  active      = false;
+    bool  target_veh  = false;
+    int   veh_inst_id = -1;
+    float yaw_deg     = 0.0f;
+    float pitch_deg   = 15.0f;
+    float dist        = 1600.0f;
+
+    // Live resolved target updated each tick by vehicle_rt (fallback to tr1::lara_item() in camera.cpp)
+    bool  have_veh    = false;
+    float veh_x = 0.0f, veh_y = 0.0f, veh_z = 0.0f, veh_yaw = 0.0f;
+    int   veh_room = -1;
+
+    bool  have_lara   = false;
+    float lara_x = 0.0f, lara_y = 0.0f, lara_z = 0.0f, lara_yaw = 0.0f;
+    int   lara_room = -1;
+};
+
+struct TestOrbitChannel {
+    std::atomic<bool> active{false};
+    std::mutex        mu;
+    TestOrbitState    state{};
+};
+
+inline TestOrbitChannel& test_orbit_channel() {
+    static TestOrbitChannel ch;
+    return ch;
+}
+
+inline bool test_orbit_active() {
+    return test_orbit_channel().active.load(std::memory_order_acquire);
+}
+
+inline void set_test_orbit_config(bool target_veh, int veh_inst_id, float yaw_deg, float pitch_deg, float dist) {
+    auto& ch = test_orbit_channel();
+    std::lock_guard<std::mutex> lk(ch.mu);
+    ch.state.active      = true;
+    ch.state.target_veh  = target_veh;
+    ch.state.veh_inst_id = veh_inst_id;
+    ch.state.yaw_deg     = yaw_deg;
+    ch.state.pitch_deg   = pitch_deg;
+    ch.state.dist        = dist;
+    ch.state.have_veh    = false;
+    ch.active.store(true, std::memory_order_release);
+}
+
+inline void clear_test_orbit() {
+    auto& ch = test_orbit_channel();
+    std::lock_guard<std::mutex> lk(ch.mu);
+    ch.state = TestOrbitState{};
+    ch.active.store(false, std::memory_order_release);
+}
+
+inline void update_test_orbit_targets(bool have_veh, float vx, float vy, float vz, float vyaw, int vroom,
+                                      bool have_lara, float lx, float ly, float lz, float lyaw, int lroom) {
+    auto& ch = test_orbit_channel();
+    std::lock_guard<std::mutex> lk(ch.mu);
+    ch.state.have_veh  = have_veh;
+    ch.state.veh_x     = vx; ch.state.veh_y = vy; ch.state.veh_z = vz;
+    ch.state.veh_yaw   = vyaw; ch.state.veh_room = vroom;
+    ch.state.have_lara = have_lara;
+    ch.state.lara_x    = lx; ch.state.lara_y = ly; ch.state.lara_z = lz;
+    ch.state.lara_yaw  = lyaw; ch.state.lara_room = lroom;
+}
+
+inline TestOrbitState snapshot_test_orbit() {
+    auto& ch = test_orbit_channel();
+    std::lock_guard<std::mutex> lk(ch.mu);
+    return ch.state;
+}
+
 inline void clear_all_channels() {
     set_active_in_level(false);
     lod_stats().clear_frame_masks();
@@ -563,6 +643,7 @@ inline void clear_all_channels() {
     publish_fx_packet(VehicleFxPacket{});
     publish_map_pins(VehicleMapPins{});
     publish_camera_fx(VehicleCameraFx{});
+    clear_test_orbit();
     auto& c = channels();
     for (int i = 0; i < 4; ++i) c.item_mask[i].store(0ull, std::memory_order_relaxed);
     active_draw().active = false;

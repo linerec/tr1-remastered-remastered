@@ -2639,6 +2639,95 @@ bool quest_test_gesture(const char* name) {
     return lara_gesture(name);
 }
 
+namespace {
+bool apply_pdp_playclip_seh(uint8_t* lara, int anim_id, int start_frame, int* out_first, int* out_last) {
+    if (!lara || !g_base || anim_id < 0 || anim_id > 4096) return false;
+    __try {
+        uint8_t* arec = anim_at(anim_id);
+        uint8_t* data = at<uint8_t*>(arec, 0);
+        if (!data) return false;
+        const int first = at<int16_t>(arec, tr1::ANIM_FIRST_FRAME);
+        const int last  = at<int16_t>(arec, tr1::ANIM_FRAME_END);
+        const int rate  = static_cast<int>(arec[8]);
+        const int state = at<int16_t>(arec, tr1::ANIM_STATE);
+        if (rate < 1 || rate > 16 || first < 0 || last < first || (last - first) > 6000) return false;
+        if (at<int16_t>(data, 18) != 15) return false;
+        int sf = start_frame;
+        if (sf < 0) sf = 0;
+        if (sf > last - first) sf = last - first;
+        at<int16_t>(lara, tr1::ITEM_ANIM)       = static_cast<int16_t>(anim_id);
+        at<int16_t>(lara, tr1::ITEM_FRAME)      = static_cast<int16_t>(first + sf);
+        at<int16_t>(lara, tr1::ITEM_STATE)      = static_cast<int16_t>(state);
+        at<int16_t>(lara, tr1::ITEM_GOAL)       = static_cast<int16_t>(state);
+        at<int16_t>(lara, tr1::ITEM_SPEED)      = 0;
+        at<int16_t>(lara, tr1::ITEM_FALL_SPEED) = 0;
+        if (out_first) *out_first = first;
+        if (out_last)  *out_last  = last;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void restore_lara_idle_seh(uint8_t* lara) {
+    if (!lara || !g_base) return;
+    __try {
+        uint8_t* arec = anim_at(tr1::ANIM_STOP);
+        at<int16_t>(lara, tr1::ITEM_ANIM)       = static_cast<int16_t>(tr1::ANIM_STOP);
+        at<int16_t>(lara, tr1::ITEM_FRAME)      = at<int16_t>(arec, tr1::ANIM_FIRST_FRAME);
+        at<int16_t>(lara, tr1::ITEM_STATE)      = static_cast<int16_t>(tr1::AS_STOP);
+        at<int16_t>(lara, tr1::ITEM_GOAL)       = static_cast<int16_t>(tr1::AS_STOP);
+        at<int16_t>(lara, tr1::ITEM_SPEED)      = 0;
+        at<int16_t>(lara, tr1::ITEM_FALL_SPEED) = 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+} // namespace
+
+bool quest_test_playclip(const char* kind, const char* id, int start_frame) {
+    if (!cfg_testing() || g_dead || g_sess.level != 0 || !kind) return false;
+    uint8_t* lara = tr1::lara_item();
+    if (!lara) return false;
+
+    if (std::strcmp(kind, "stop") == 0) {
+        performance::playclip = performance::Playclip{};
+        home_draw::cache().sample[home_draw::player].item = nullptr;
+        restore_lara_idle_seh(lara);
+        log("testctl: playclip stop");
+        return true;
+    }
+    if (std::strcmp(kind, "mot") == 0) {
+        if (!id || !*id) return false;
+        const poses::Clip* clip = poses::bank().find(0, id);
+        if (!clip || clip->size() <= 0) return false;
+        int sf = start_frame;
+        if (sf < 0) sf = 0;
+        if (sf >= clip->size()) sf = clip->loop ? (sf % clip->size()) : (clip->size() - 1);
+        performance::playclip = performance::Playclip{};
+        performance::playclip.mode = 1;
+        strncpy_s(performance::playclip.name, id, _TRUNCATE);
+        performance::playclip.frame = sf;
+        performance::playclip.pdp_anim = -1;
+        home_draw::stage(home_draw::player, lara, 1409, clip->at(sf));
+        log("testctl: playclip mot %s start=%d len=%d loop=%d",
+            id, sf, clip->size(), clip->loop ? 1 : 0);
+        return true;
+    }
+    if (std::strcmp(kind, "pdp") == 0) {
+        if (!id || !*id) return false;
+        const int anim_id = std::atoi(id);
+        int first = 0, last = 0;
+        if (!apply_pdp_playclip_seh(lara, anim_id, start_frame, &first, &last)) return false;
+        home_draw::cache().sample[home_draw::player].item = nullptr;
+        performance::playclip = performance::Playclip{};
+        performance::playclip.mode = 2;
+        performance::playclip.frame = start_frame;
+        performance::playclip.pdp_anim = anim_id;
+        log("testctl: playclip pdp %d start=%d (frames %d..%d)", anim_id, start_frame, first, last);
+        return true;
+    }
+    return false;
+}
+
 bool quest_scene_on() { return g_scene.on || g_run.on || g_cam_t > 0; }
 
 bool quest_flag(const char* name) { return g_flags.count(name) != 0; }

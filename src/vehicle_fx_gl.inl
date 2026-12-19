@@ -129,6 +129,15 @@ vec3 rk_veh_tint(vec3 col) {
     }
     return col;
 }
+vec4 rk_veh_glass(vec4 d) {
+    if (uVehScorch.z <= 0.01 || d.w >= 0.92) return d;
+    vec2 q = fract(vTexCoord.xy);
+    if (q.y >= 0.5) return d;
+    d.w *= uVehScorch.z;
+    if (uVehScorch.w > 0.5) d.xyz *= uVehScorch.z;
+    else d.xyz *= 0.88;
+    return d;
+}
 )GLSL";
 
     fs.insert(ao, helper);
@@ -137,7 +146,7 @@ vec3 rk_veh_tint(vec3 col) {
     const char* fog_marker = "if (uFogN.w > 3.5) d.xyz *= vFog;";
     int patched = 0;
     for (size_t pos = fs.find(fog_marker); pos != std::string::npos; pos = fs.find(fog_marker, pos + 1)) {
-        const std::string rep = std::string("if (rkVeh.x > 0.5) d.xyz = rk_veh_tint(d.xyz); ") + fog_marker;
+        const std::string rep = std::string("if (rkVeh.x > 0.5) { d.xyz = rk_veh_tint(d.xyz); d = rk_veh_glass(d); } ") + fog_marker;
         fs.replace(pos, std::strlen(fog_marker), rep);
         pos += rep.size();
         ++patched;
@@ -147,12 +156,12 @@ vec3 rk_veh_tint(vec3 col) {
         const size_t b = fs.find("void main(");
         if (b != std::string::npos) {
             fs.replace(b, std::strlen("void main("), "void rkVehBase(");
-            fs += "\nvoid main() { rkVehBase(); if (rkVeh.x > 0.5) fragColor.rgb = rk_veh_tint(fragColor.rgb); }\n";
+            fs += "\nvoid main() { rkVehBase(); if (rkVeh.x > 0.5) { fragColor.rgb = rk_veh_tint(fragColor.rgb); fragColor = rk_veh_glass(fragColor); } }\n";
         }
     }
 }
 
-inline bool draw_qualified_vehicle(const Uniforms& u, GLenum mode, GLsizei count, GLenum type, const void* idx, bool blended) {
+inline bool draw_qualified_vehicle(const Uniforms& u, GLenum mode, GLsizei count, GLenum type, const void* idx, bool blended, bool premul = true) {
     // 1 ns lock-free fast exit on stock levels, non-vehicle draws, or disabled vehicles (zero mutex/copy).
     if (!::trmod::veh_rt::active_in_level()) return false;
     const auto& ad = ::trmod::veh_rt::active_draw();
@@ -188,7 +197,8 @@ inline bool draw_qualified_vehicle(const Uniforms& u, GLenum mode, GLsizei count
                              (is_paint_pass && item.has_roof_tint) ? 1.0f : 0.0f};
     const float rim_v[4]  = {item.rim_paint[0], item.rim_paint[1], item.rim_paint[2],
                              (is_rim_pass && item.has_rim_tint) ? 1.0f : 0.0f};
-    const float sch_v[4]  = {blended ? 0.0f : item.scorch, item.fire_intensity, 0.0f, 0.0f};
+    const float glass_scale = blended ? ::trmod::veh_rt::vehicle_glass_alpha_scale(item.object_id, item.is_wreck) : 0.0f;
+    const float sch_v[4]  = {blended ? 0.0f : item.scorch, item.fire_intensity, glass_scale, premul ? 1.0f : 0.0f};
     const float dmsk_v[4] = {static_cast<float>(item.open_door_mask & 0xFFFFFu), 0.0f, 0.0f, 0.0f};
     const float zero4[4]  = {0.0f, 0.0f, 0.0f, 0.0f};
 

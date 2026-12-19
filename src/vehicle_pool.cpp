@@ -1744,6 +1744,10 @@ bool parse_veh_command(const char* args, VehCmd& out) {
         out.kind = VehCmdKind::Bail;
         return true;
     }
+    if (std::strcmp(verb, "exit") == 0) {
+        out.kind = VehCmdKind::Exit;
+        return true;
+    }
     if (std::strcmp(verb, "state") == 0) {
         int id = -1;
         if (sscanf_s(args, "%d", &id) != 1 || id <= 0) return false;

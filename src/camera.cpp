@@ -31,6 +31,7 @@
 #include "street_traffic.h"
 #include "game_tr1.h"
 #include "quest_logic.h"
+#include "testctl.h"
 #include "vehicle_render.h"
 
 namespace trmod {
@@ -576,6 +577,69 @@ bool look_view(int& x, int& y, int& z, int& tx, int& ty, int& tz, const double p
     return true;
 }
 
+// Test-only fixed orbit camera (`cam orbit <yaw> <pitch> <dist> [target lara|veh <inst>]` via testctl).
+// test_orbit_active() is only ever set by testctl (which only runs when trr_test.ini is present).
+bool apply_test_orbit_camera(int* x, int* y, int* z, int* tx, int* ty, int* tz) {
+    if (!veh_rt::test_orbit_active() || !g_base) return false;
+    const auto st = veh_rt::snapshot_test_orbit();
+    if (!st.active) return false;
+
+    float tpx = 0.0f, tpy = 0.0f, tpz = 0.0f, base_yaw = 0.0f;
+    int16_t base_room = -1;
+    __try {
+        if (st.target_veh) {
+            if (!st.have_veh) return false;
+            tpx = st.veh_x;
+            tpy = st.veh_y - 260.0f;
+            tpz = st.veh_z;
+            base_yaw = st.veh_yaw;
+            base_room = static_cast<int16_t>(st.veh_room);
+        } else if (st.have_lara) {
+            tpx = st.lara_x;
+            tpy = st.lara_y - 40.0f;
+            tpz = st.lara_z;
+            base_yaw = st.lara_yaw;
+            base_room = static_cast<int16_t>(st.lara_room);
+        } else {
+            uint8_t* lara = tr1::lara_item();
+            if (!lara) return false;
+            tpx = static_cast<float>(*reinterpret_cast<int32_t*>(lara + tr1::ITEM_POS_X));
+            tpy = static_cast<float>(*reinterpret_cast<int32_t*>(lara + tr1::ITEM_POS_Y)) - 385.0f;
+            tpz = static_cast<float>(*reinterpret_cast<int32_t*>(lara + tr1::ITEM_POS_Z));
+            base_yaw = static_cast<float>(*reinterpret_cast<int16_t*>(lara + tr1::ITEM_ROT_Y)) * static_cast<float>(kPi / 32768.0);
+            base_room = *reinterpret_cast<int16_t*>(lara + tr1::ITEM_ROOM);
+        }
+
+        float ex = 0.0f, ey = 0.0f, ez = 0.0f;
+        testctl::compute_orbit_eye(tpx, tpy, tpz, base_yaw, st.yaw_deg, st.pitch_deg, st.dist, ex, ey, ez);
+        *tx = static_cast<int>(std::lround(tpx));
+        *ty = static_cast<int>(std::lround(tpy));
+        *tz = static_cast<int>(std::lround(tpz));
+        *x  = static_cast<int>(std::lround(ex));
+        *y  = static_cast<int>(std::lround(ey));
+        *z  = static_cast<int>(std::lround(ez));
+
+        const int16_t room_count = *reinterpret_cast<int16_t*>(g_base + tr1::RVA_ROOM_COUNT);
+        if (base_room >= 0 && room_count > 0 && base_room < room_count) {
+            int16_t room = base_room;
+            auto get_floor = reinterpret_cast<GetFloorFn>(g_base + tr1::RVA_GET_FLOOR);
+            auto* height_type = reinterpret_cast<int32_t*>(g_base + tr1::RVA_HEIGHT_TYPE);
+            auto* trigger_index = reinterpret_cast<void**>(g_base + tr1::RVA_TRIGGER_INDEX);
+            const int32_t saved_type = *height_type;
+            void* const saved_trigger = *trigger_index;
+            get_floor(*x, *y, *z, &room);
+            *height_type = saved_type;
+            *trigger_index = saved_trigger;
+            if (room >= 0 && room < room_count) {
+                *reinterpret_cast<int16_t*>(g_base + tr1::RVA_CAMERA_ROOM) = room;
+            }
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
 void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int roll) {
     const double pivot[3] = {double(tx), double(ty), double(tz)}; // before the shoulder transform shifts the target
     // A reset may come from a reload, outside LookAt. Resolve the next ordinary view's room afresh instead of
@@ -608,7 +672,8 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
     __try { looking = look_view(x, y, z, tx, ty, tz, pivot); }
     __except (EXCEPTION_EXECUTE_HANDLER) { camera_look_reset(); }
     const bool quest_cam = quest_camera(&x, &y, &z, &tx, &ty, &tz);
-    if (quest_cam || looking) {   // a talk's camera over the free look
+    const bool test_cam  = apply_test_orbit_camera(&x, &y, &z, &tx, &ty, &tz);
+    if (quest_cam || looking || test_cam) {   // a talk's or test orbit camera over the free look
         g_view_off = 0;
         g_cross_want = false;
         g_ray_valid = false;
@@ -622,7 +687,7 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
         const bool veh_active = veh_rt::active_in_level();
         if (veh_active || g_veh_fov_on) {
             const auto cfx = veh_active ? veh_rt::snapshot_camera_fx() : veh_rt::VehicleCameraFx{};
-            const bool want_fov = cfx.active && cfx.hd_fov_enabled && cfx.fov_delta_deg > 0.05f && !quest_cam && !looking;
+            const bool want_fov = cfx.active && cfx.hd_fov_enabled && cfx.fov_delta_deg > 0.05f && !quest_cam && !looking && !test_cam;
             __try {
                 float& fov_tan = *reinterpret_cast<float*>(g_base + tr1::RVA_FOV_TAN);
                 if (want_fov) {
@@ -647,7 +712,7 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
             } __except (EXCEPTION_EXECUTE_HANDLER) {
                 g_veh_fov_on = false;
             }
-            if (cfx.active && cfx.shake_enabled && !quest_cam && !looking &&
+            if (cfx.active && cfx.shake_enabled && !quest_cam && !looking && !test_cam &&
                 (cfx.shake_amp > 0.005f || cfx.shudder_amp > 0.005f)) {
                 const double t = static_cast<double>(GetTickCount64()) * 0.025;
                 const double s = static_cast<double>(cfx.shake_amp) * 18.0;

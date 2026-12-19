@@ -93,6 +93,7 @@ void quest_test_follow(int item, int ticks, int dx=-530, int dy=-485, int dz=-14
 void quest_test_town(const char* cmd);
 void quest_test_alarm(); // trr_test.ini only, exercise the crowd reaction without changing equipment
 bool quest_test_gesture(const char* name);   // trr_test.ini only, a named gesture of the current level
+bool quest_test_playclip(const char* kind, const char* id, int start_frame); // trr_test.ini only: mot/pdp/stop
 // quest.cpp: the quest flags (live for the level session), for code that sets them itself. Game thread.
 bool quest_flag(const char* name);
 void quest_set_flag(const char* name, bool on);

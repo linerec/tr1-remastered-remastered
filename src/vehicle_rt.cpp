@@ -304,6 +304,9 @@ struct RuntimeState {
     bool               prev_light_key = false;
     bool               prev_g_key = false;
     HeadlightMode      light_mode = HeadlightMode::Auto;
+    bool               chase_cam_on = false;
+    bool               cam_recenter_blend = false;
+    float              cam_dist_cur = 1536.0f;
     int16_t            mouse_yaw = 0;
     int                mouse_still = 0;
     BailState          bail{};
@@ -1645,13 +1648,32 @@ void set_vehicle_flag(bool on) {
 }
 
 void set_vehicle_camera(bool on, float car_yaw) {
+    if (on == g_rt.chase_cam_on) {
+        set_vehicle_flag(on);
+        return;
+    }
     set_vehicle_flag(on);
-    if (!is_modern_controls()) return;
-    int16_t* yaw = &global<int16_t>(tr1::RVA_MOVE_REF_YAW);
-    yaw[0] = yaw[1] = on ? static_cast<int16_t>(0)
-                         : ang_units(car_yaw + ang_rad(yaw[0]));
-    g_rt.mouse_yaw = yaw[0];
-    g_rt.mouse_still = 0;
+    g_rt.chase_cam_on = on;
+    if (is_modern_controls()) {
+        int16_t* yaw = &global<int16_t>(tr1::RVA_MOVE_REF_YAW);
+        if (on) {
+            // Preserve current world camera angle as car-relative offset (zero snap), then blend behind car.
+            float rel = ang_rad(yaw[0]) - car_yaw;
+            while (rel >  kPi) rel -= 2.0f * kPi;
+            while (rel < -kPi) rel += 2.0f * kPi;
+            yaw[0] = yaw[1] = ang_units(rel);
+            g_rt.cam_recenter_blend = true;
+        } else {
+            yaw[0] = yaw[1] = ang_units(car_yaw + ang_rad(yaw[0]));
+            g_rt.cam_recenter_blend = false;
+        }
+        g_rt.mouse_yaw = yaw[0];
+        g_rt.mouse_still = 0;
+    }
+    if (on) {
+        const float cur_d = static_cast<float>(global<int32_t>(RVA_CAMERA_DISTANCE));
+        g_rt.cam_dist_cur = (cur_d >= 900.0f && cur_d <= 3600.0f) ? cur_d : 1536.0f;
+    }
 }
 
 // Write a 15-joint GYM.MOT street::Frame directly into dedicated 2-frame rider scratch anim 1408
@@ -3028,6 +3050,9 @@ void on_level_exit(bool touch_native_items) {
     g_rt.ride_seq_ticks = 0;
     g_rt.log_exit_done = false;
     g_rt.last_exited_veh = VehicleHandle{};
+    g_rt.chase_cam_on = false;
+    g_rt.cam_recenter_blend = false;
+    g_rt.cam_dist_cur = 1536.0f;
     g_rt.has_pending_lara_frame = false;
     g_rt.bail = BailState{};
     g_rt.theft = veh::TheftState{};
@@ -3309,6 +3334,7 @@ void pre_tick(uint8_t* lara) {
                         g_rt.phase = RidePhase::Driving;
                         g_rt.phase_ticks = 0;
                         g_rt.drive_log_ticks = 0;
+                        set_vehicle_camera(true, ti->sim.yaw);
                     }
                 }
             } else {
@@ -3467,6 +3493,51 @@ float active_door_angle_deg(const VehicleInstance& inst, const veh::VehicleDef& 
     return best;
 }
 
+void publish_test_orbit_targets(uint8_t* lara) {
+    if (!test_orbit_active()) return;
+    const auto st = snapshot_test_orbit();
+    if (!st.active) return;
+
+    bool have_veh = false;
+    float vx = 0.0f, vy = 0.0f, vz = 0.0f, vyaw = 0.0f;
+    int vroom = -1;
+    if (st.target_veh && st.veh_inst_id >= 0) {
+        for (int i = 0; i < g_rt.reg.slot_count(); ++i) {
+            const VehicleInstance* cand = g_rt.reg.slot(i);
+            if (!cand || !cand->active || cand->suspended) continue;
+            if (static_cast<int>(cand->handle.id) == st.veh_inst_id) {
+                have_veh = true;
+                vx = cand->sim.x; vy = cand->sim.y; vz = cand->sim.z;
+                vyaw = cand->sim.yaw; vroom = cand->room;
+                break;
+            }
+        }
+    }
+
+    bool have_lara = false;
+    float lx = 0.0f, ly = 0.0f, lz = 0.0f, lyaw = 0.0f;
+    int lroom = -1;
+    if (lara) {
+        int16_t root[3] = {0, 0, 0};
+        read_live_lara_frame_root_seh(lara, root);
+        const float ix = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_X));
+        const float iy = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Y));
+        const float iz = static_cast<float>(at<int32_t>(lara, tr1::ITEM_POS_Z));
+        const float iyaw = ang_rad(at<int16_t>(lara, tr1::ITEM_ROT_Y));
+        const float ipit = ang_rad(at<int16_t>(lara, tr1::ITEM_ROT_X));
+        const float irol = ang_rad(at<int16_t>(lara, ITEM_ROT_Z));
+        car_local_to_world(ix, iy, iz, iyaw, ipit, irol,
+                           static_cast<float>(root[0]), static_cast<float>(root[1]), static_cast<float>(root[2]),
+                           lx, ly, lz);
+        if (root[1] == 0) ly = iy - 385.0f;
+        const VehicleInstance* pv = g_rt.reg.find(g_rt.player_veh);
+        lyaw = (pv && g_rt.phase != RidePhase::Idle) ? pv->sim.yaw : iyaw;
+        lroom = at<int16_t>(lara, tr1::ITEM_ROOM);
+        have_lara = true;
+    }
+    update_test_orbit_targets(have_veh, vx, vy, vz, vyaw, vroom, have_lara, lx, ly, lz, lyaw, lroom);
+}
+
 void emit_ride_log_tick(uint8_t* lara) {
     if (!g_cfg.ride_log || !lara) return;
     const auto& hc = home_draw::cache();
@@ -3548,6 +3619,7 @@ void post_tick(uint8_t* lara) {
     if (g_rt.has_pending_lara_frame && lara) {
         home_draw::stage(home_draw::player, lara, LARA_SCRATCH_ANIM, g_rt.pending_lara_frame);
     }
+    publish_test_orbit_targets(lara);
     emit_ride_log_tick(lara);
     inject_classic_fire_lights();
 }
@@ -3700,7 +3772,7 @@ bool handle_lara_tick(uint8_t* lara) {
             g_rt.theft_enter_ticks = 0;
             g_rt.enter_blend_x = cur_lx - lat;
             g_rt.enter_blend_z = cur_lz - rig.entry_z;
-            set_vehicle_camera(true, inst->sim.yaw);
+            // Keep normal Lara camera throughout Entering; switch to chase camera only once seated.
             if (inst->locked) {
                 bool glass_broken = false;
                 for (int d = 0; d < def->door_count; ++d) {
@@ -3749,6 +3821,7 @@ bool handle_lara_tick(uint8_t* lara) {
             g_rt.phase = RidePhase::Driving;
             g_rt.phase_ticks = 0;
             g_rt.drive_log_ticks = 0;
+            set_vehicle_camera(true, inst->sim.yaw);
             if (cfg_testing()) log("vehicles: driving inst=%u def=%s", inst->handle.id, inst->def_id);
         }
     } else if (g_rt.phase == RidePhase::Exiting) {
@@ -3925,18 +3998,31 @@ bool handle_lara_tick(uint8_t* lara) {
     global<int16_t>(tr1::RVA_MOVE_ANGLE) = ang_units(inst->sim.yaw);
     update_lara_room(lara);
 
-    // Camera distance scaling + Modern Controls chase-camera gentle recentering (wait until seated/climbing in)
-    const float vfrac = clampf(std::fabs(inst->sim.speed) / (std::max)(40.0f, def->handling.top_speed), 0.0f, 1.0f);
-    const float cdist = def->body.camera_dist + (!is_hd_graphics() ? vfrac * 420.0f : vfrac * 180.0f);
-    global<int32_t>(RVA_CAMERA_DISTANCE) = whole(cdist);
-    if (is_modern_controls()) {
-        int16_t* yaw = &global<int16_t>(tr1::RVA_MOVE_REF_YAW);
-        g_rt.mouse_still = (yaw[0] != g_rt.mouse_yaw) ? 0 : (g_rt.mouse_still + 1);
-        const bool recenter_enter = (g_rt.phase == RidePhase::Entering && g_rt.phase_ticks >= (enter_total - 8));
-        if (recenter_enter || (g_rt.phase == RidePhase::Driving && g_rt.mouse_still > 38 && std::fabs(inst->sim.speed) > 16.0f)) {
-            yaw[0] = yaw[1] = static_cast<int16_t>(static_cast<float>(yaw[0]) * 0.91f);
+    // Chase camera distance & gentle recentering: active ONLY once seated (Driving) and blends back on Exiting.
+    if (g_rt.chase_cam_on) {
+        const float vfrac = clampf(std::fabs(inst->sim.speed) / (std::max)(40.0f, def->handling.top_speed), 0.0f, 1.0f);
+        const float drive_dist = def->body.camera_dist + (!is_hd_graphics() ? vfrac * 420.0f : vfrac * 180.0f);
+        const float target_dist = (g_rt.phase == RidePhase::Exiting) ? 1536.0f : drive_dist;
+        g_rt.cam_dist_cur += (target_dist - g_rt.cam_dist_cur) * 0.16f;
+        global<int32_t>(RVA_CAMERA_DISTANCE) = whole(g_rt.cam_dist_cur);
+        if (is_modern_controls()) {
+            int16_t* yaw = &global<int16_t>(tr1::RVA_MOVE_REF_YAW);
+            const bool moved = (yaw[0] != g_rt.mouse_yaw);
+            g_rt.mouse_still = moved ? 0 : (g_rt.mouse_still + 1);
+            if (moved) g_rt.cam_recenter_blend = false;
+            if (g_rt.phase == RidePhase::Driving) {
+                if (g_rt.cam_recenter_blend) {
+                    yaw[0] = yaw[1] = static_cast<int16_t>(static_cast<float>(yaw[0]) * 0.86f);
+                    if (std::abs(static_cast<int>(yaw[0])) < 180) {
+                        yaw[0] = yaw[1] = 0;
+                        g_rt.cam_recenter_blend = false;
+                    }
+                } else if (g_rt.mouse_still > 38 && std::fabs(inst->sim.speed) > 16.0f) {
+                    yaw[0] = yaw[1] = static_cast<int16_t>(static_cast<float>(yaw[0]) * 0.91f);
+                }
+            }
+            g_rt.mouse_yaw = yaw[0];
         }
-        g_rt.mouse_yaw = yaw[0];
     }
     return true;
 }
@@ -4142,13 +4228,15 @@ bool act(uint8_t* lara) {
                            g_rt.enter_start_x, cand->sim.y, g_rt.enter_start_z,
                            start_lx, start_ly, start_lz);
 
+        // Keep normal Lara camera throughout Approaching & Entering; switch to chase camera only once seated.
+        g_rt.chase_cam_on = false;
+        g_rt.cam_recenter_blend = false;
+        set_vehicle_flag(false);
         if (door_dist > 95.0f || std::fabs(dyaw) > 0.40f) {
-            set_vehicle_flag(true);
             g_rt.phase = RidePhase::Approaching;
         } else {
             g_rt.enter_blend_x = start_lx - lat;
             g_rt.enter_blend_z = start_lz - rig.entry_z;
-            set_vehicle_camera(true, cand->sim.yaw);
             if (cand->locked) {
                 bool glass_broken = false;
                 for (int d = 0; d < def->door_count; ++d) {
@@ -4464,6 +4552,33 @@ bool testctl_command(const char* args) {
             return true;
         }
         return false;
+    }
+    case VehCmdKind::Exit: {
+        if (g_rt.phase == RidePhase::Exiting) return true;
+        VehicleInstance* inst = g_rt.reg.find(g_rt.player_veh);
+        const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id) : nullptr;
+        if (g_rt.phase != RidePhase::Driving || !inst || !def) {
+            log("veh: exit refused (phase=%s)", ride_phase_name(g_rt.phase));
+            return false;
+        }
+        if (std::fabs(inst->sim.speed) >= 22.0f) {
+            g_rt.want_stop_exit = true;
+            log("veh: exit inst=%u (braking to stop)", inst->handle.id);
+            return true;
+        }
+        inst->sim.speed = 0.0f;
+        inst->sim.vx = 0.0f;
+        inst->sim.vz = 0.0f;
+        int exit_side = 1;
+        if (!car_door_side_clear(*inst, *def, 1) && car_door_side_clear(*inst, *def, -1)) {
+            exit_side = -1;
+        }
+        g_rt.enter_side = exit_side;
+        g_rt.phase = RidePhase::Exiting;
+        g_rt.phase_ticks = 0;
+        g_rt.want_stop_exit = false;
+        log("veh: exit inst=%u side=%d", inst->handle.id, exit_side);
+        return true;
     }
     case VehCmdKind::State: {
         VehicleInstance* inst = find_by_id(cmd.inst_id);

@@ -49,6 +49,69 @@ int main() {
     check(memcmp(&png[idat + 4], "IDAT", 4) == 0 && be32(png, idat) == 2 + raw + blocks * 5 + 4,
           "IDAT: zlib header, the rows in stored blocks, adler32");
     check(png.size() == idat + 12 + be32(png, idat) + 12 && memcmp(&png[png.size() - 8], "IEND", 4) == 0, "IEND last");
+
+    // Round 6: test-only `cam orbit` / `cam off` parser & orbit eye math
+    {
+        testctl::CamCmd cc{};
+        check(testctl::parse_cam_command("off", cc) && cc.kind == testctl::CamCmdKind::Off, "cam off parses");
+        check(testctl::parse_cam_command("orbit 90 15 1600", cc) && cc.kind == testctl::CamCmdKind::Orbit &&
+                  cc.target == testctl::CamTargetKind::Lara && std::fabs(cc.yaw_deg - 90.0f) < 0.01f &&
+                  std::fabs(cc.pitch_deg - 15.0f) < 0.01f && std::fabs(cc.dist - 1600.0f) < 0.01f,
+              "cam orbit defaults to target lara");
+        check(testctl::parse_cam_command("orbit 180 12 1450 target veh 50", cc) &&
+                  cc.kind == testctl::CamCmdKind::Orbit && cc.target == testctl::CamTargetKind::Vehicle &&
+                  cc.veh_inst_id == 50,
+              "cam orbit target veh <inst> parses");
+        check(testctl::parse_cam_command("orbit -90 20 1500 target lara", cc) &&
+                  cc.target == testctl::CamTargetKind::Lara,
+              "cam orbit target lara parses");
+        check(!testctl::parse_cam_command("orbit 90 15 50", cc) &&
+                  !testctl::parse_cam_command("orbit 90 15 1500 target veh -1", cc) &&
+                  !testctl::parse_cam_command("orbit 90 15 1500 target bogus", cc) &&
+                  !testctl::parse_cam_command("off extra", cc),
+              "cam invalid commands refused");
+
+        float ex = 0, ey = 0, ez = 0;
+        // Target facing +Z (yaw 0): 0=behind (-Z), +90=right (+X), 180=front (+Z), pitch>0 above (-Y)
+        testctl::compute_orbit_eye(1000.0f, 2500.0f, 5000.0f, 0.0f, 0.0f, 0.0f, 1000.0f, ex, ey, ez);
+        check(std::fabs(ex - 1000.0f) < 1.0f && std::fabs(ey - 2500.0f) < 1.0f && std::fabs(ez - 4000.0f) < 1.0f,
+              "cam orbit yaw=0 sits behind target (-Z)");
+        testctl::compute_orbit_eye(1000.0f, 2500.0f, 5000.0f, 0.0f, 90.0f, 30.0f, 1000.0f, ex, ey, ez);
+        check(std::fabs(ex - 1866.0f) < 2.0f && std::fabs(ey - 2000.0f) < 2.0f && std::fabs(ez - 5000.0f) < 1.0f,
+              "cam orbit yaw=+90 pitch=+30 sits elevated on right/driver side (+X, -Y)");
+        testctl::compute_orbit_eye(1000.0f, 2500.0f, 5000.0f, 0.0f, 180.0f, 0.0f, 1000.0f, ex, ey, ez);
+        check(std::fabs(ex - 1000.0f) < 1.0f && std::fabs(ey - 2500.0f) < 1.0f && std::fabs(ez - 6000.0f) < 1.0f,
+              "cam orbit yaw=180 sits in front of target (+Z)");
+        // Target facing +X (yaw +pi/2): right is -Z, behind is -X
+        const float kHalfPi = 1.57079632679f;
+        testctl::compute_orbit_eye(1000.0f, 2500.0f, 5000.0f, kHalfPi, 90.0f, 0.0f, 1000.0f, ex, ey, ez);
+        check(std::fabs(ex - 1000.0f) < 1.0f && std::fabs(ez - 4000.0f) < 1.0f,
+              "cam orbit rotates cleanly with target yaw (+90 deg target => right side is -Z)");
+    }
+
+    // Round 6: animtool `playclip` parser
+    {
+        testctl::PlayclipCmd pc{};
+        check(testctl::parse_playclip_command("stop", pc) && pc.kind == testctl::PlayclipKind::Stop,
+              "playclip stop parses");
+        check(testctl::parse_playclip_command("mot aldwych.enter.right", pc) &&
+                  pc.kind == testctl::PlayclipKind::Mot && std::strcmp(pc.clip_name, "aldwych.enter.right") == 0 &&
+                  pc.start_frame == 0,
+              "playclip mot <name> defaults start_frame=0");
+        check(testctl::parse_playclip_command("mot aldwych.enter.right 12", pc) &&
+                  pc.kind == testctl::PlayclipKind::Mot && pc.start_frame == 12,
+              "playclip mot <name> <start_frame> parses");
+        check(testctl::parse_playclip_command("pdp 1225 4", pc) &&
+                  pc.kind == testctl::PlayclipKind::Pdp && pc.anim_id == 1225 && pc.start_frame == 4,
+              "playclip pdp <anim_id> <start_frame> parses");
+        check(!testctl::parse_playclip_command("mot", pc) &&
+                  !testctl::parse_playclip_command("mot clip -1", pc) &&
+                  !testctl::parse_playclip_command("pdp -5", pc) &&
+                  !testctl::parse_playclip_command("stop extra", pc) &&
+                  !testctl::parse_playclip_command("bogus 1", pc),
+              "playclip invalid syntax refused");
+    }
+
     FILE* f = nullptr;
     if (fopen_s(&f, "build\\testctl_test.png", "wb") == 0 && f) {
         fwrite(png.data(), 1, png.size(), f);

@@ -11125,7 +11125,7 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
             return;
         }
     }
-    if (g_cur && veh_gl::draw_qualified_vehicle(g_cur->m.veh, mode, count, type, idx, st().blend)) {
+    if (g_cur && veh_gl::draw_qualified_vehicle(g_cur->m.veh, mode, count, type, idx, st().blend, static_cast<GLint>(st().src) == GL_ONE_)) {
         gp_done();
         return;
     }

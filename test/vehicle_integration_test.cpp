@@ -25,6 +25,7 @@
 #include "../src/vehicle_garage.h"
 #include "../src/vehicle_pool.h"
 #include "../src/vehicle_render.h"
+#include "../src/testctl.h"
 #include "../src/vehicle_sim.h"
 #include "../src/vehicle_sound_bridge.h"
 
@@ -1878,6 +1879,43 @@ void test_round5_fixes(const DefBank& bank) {
     check(xform_ok, "Round 5: car<->world transform & compute_lara_seat_offset exact across all yaws/pitch/roll");
 }
 
+void test_round6_fixes() {
+    std::printf("\n[Round 6] Test orbit cam, veh exit, animtool playclip, and lighter saloon glass\n");
+
+    // 1. veh exit command grammar
+    VehCmd cmd{};
+    check(parse_veh_command("exit", cmd) && cmd.kind == VehCmdKind::Exit,
+          "Round 6: parse_veh_command parses `veh exit`");
+
+    // 2. TestOrbitChannel lifecycle & clear_all_channels cleanup
+    clear_test_orbit();
+    check(!test_orbit_active(), "Round 6: test orbit camera starts inactive");
+    set_test_orbit_config(true, 50, 90.0f, 15.0f, 1600.0f);
+    update_test_orbit_targets(true, 23756.8f, 2560.0f, 94720.0f, 0.0f, 120,
+                              true, 23912.8f, 2398.0f, 94772.0f, 0.0f, 120);
+    const auto ost = snapshot_test_orbit();
+    check(test_orbit_active() && ost.active && ost.target_veh && ost.veh_inst_id == 50 &&
+              ost.have_veh && std::fabs(ost.veh_x - 23756.8f) < 0.1f && ost.have_lara,
+          "Round 6: TestOrbitChannel stores config and live vehicle/Lara targets cleanly");
+    clear_all_channels();
+    check(!test_orbit_active(), "Round 6: clear_all_channels resets test orbit camera cleanly on level exit");
+
+    // 3. Lighter factory saloon glass alpha scale
+    check(vehicle_glass_alpha_scale(139, false) > 0.35f && vehicle_glass_alpha_scale(139, false) < 0.50f &&
+              vehicle_glass_alpha_scale(137, false) < 0.50f && vehicle_glass_alpha_scale(119, false) < 0.50f &&
+              vehicle_glass_alpha_scale(140, false) < 0.50f && vehicle_glass_alpha_scale(139, true) == 0.0f,
+          "Round 6: lighter saloon glass alpha scale active for intact vehicles and 0 for wrecks");
+
+    // 4. cam orbit + playclip parsers accessible through shared testctl.h
+    testctl::CamCmd cc{};
+    testctl::PlayclipCmd pc{};
+    check(testctl::parse_cam_command("orbit 180 12 1500 target veh 50", cc) &&
+              cc.kind == testctl::CamCmdKind::Orbit && cc.veh_inst_id == 50 &&
+              testctl::parse_playclip_command("mot aldwych.enter.right 5", pc) &&
+              pc.kind == testctl::PlayclipKind::Mot && pc.start_frame == 5,
+          "Round 6: cam orbit and playclip parsers integrate cleanly");
+}
+
 } // namespace
 
 int main() {
@@ -1897,6 +1935,7 @@ int main() {
     test_round3_fixes(bank);
     test_round4_fixes(bank);
     test_round5_fixes(bank);
+    test_round6_fixes();
 
     std::printf("\nSummary: %d passed, %d failed\n", g_pass, g_fail);
     if (g_fail == 0) {

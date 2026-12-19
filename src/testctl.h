@@ -23,6 +23,14 @@
 //   town later/day/week   advance only the isolated borough clock by three hours, a day or a week
 //   town checkpoint       write, validate and remove a temporary test memory file
 //   gesture <name>        play a [lara] gesture from the level's quest while standing
+//   playclip mot <name> [start_frame]   play a GYM.MOT clip on Lara (via home_draw slot 1409)
+//   playclip pdp <anim_id> [start_frame] play a 15-mesh PDP animation on Lara
+//   playclip stop                       stop test clip playback and return Lara to idle (103)
+//   cam orbit <yaw_deg> <pitch_deg> <dist> [target lara|veh <inst>]
+//                                       fixed test orbit camera around target until `cam off`
+//                                       (yaw 0=behind, +90=right/driver, -90=left, 180=front; pitch>0 above)
+//   cam off                             disable the test orbit camera and restore normal camera
+//   veh <subcommand>      vehicle runtime test commands (spawn, cash, damage, burn, aim_shot, drive, bail, exit, state)
 //   shotmap <n> <file.png> map from its live state, 0 Lara, 1..n objective, -1 minimap
 //   shotui <file.png>     the game frame plus the current quest overlay rendered from its state
 //   shot <file.png>        the next frame as the game shows it (after Rough Rock's finish), read back from GL
@@ -32,7 +40,11 @@
 // <dir>\trr_focus.txt (optional, read at start): the window handle (decimal) that was in front when the test started
 // the game; the game takes the front when it starts and gives it back there during its first 30 seconds.
 #pragma once
+#include <cmath>
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -131,6 +143,154 @@ inline void png_encode(int w, int h, const uint8_t* rgba, std::vector<uint8_t>& 
     for (int i = 3; i >= 0; --i) z.push_back(static_cast<uint8_t>(adler >> (i * 8)));
     chunk("IDAT", z);
     chunk("IEND", {});
+}
+
+// ---------------------------------------------------------------------------
+// Test-only orbit camera (`cam orbit` / `cam off`) & `playclip` parsers
+// ---------------------------------------------------------------------------
+enum class CamCmdKind : uint8_t { Invalid = 0, Orbit, Off };
+enum class CamTargetKind : uint8_t { Lara = 0, Vehicle = 1 };
+
+struct CamCmd {
+    CamCmdKind    kind        = CamCmdKind::Invalid;
+    CamTargetKind target      = CamTargetKind::Lara;
+    int           veh_inst_id = -1;
+    float         yaw_deg     = 0.0f;
+    float         pitch_deg   = 15.0f;
+    float         dist        = 1600.0f;
+};
+
+// Parse remainder after `cam`:
+//   off
+//   orbit <yaw_deg> <pitch_deg> <dist> [target lara | target veh <inst> | lara | veh <inst>]
+inline bool parse_cam_command(const char* args, CamCmd& out) {
+    out = CamCmd{};
+    if (!args) return false;
+    std::istringstream in(args);
+    std::string sub;
+    if (!(in >> sub)) return false;
+    if (sub == "off") {
+        std::string extra;
+        if (in >> extra) return false;
+        out.kind = CamCmdKind::Off;
+        return true;
+    }
+    if (sub != "orbit") return false;
+    double yaw = 0.0, pitch = 0.0, dist = 0.0;
+    if (!(in >> yaw >> pitch >> dist)) return false;
+    if (!std::isfinite(yaw) || !std::isfinite(pitch) || !std::isfinite(dist) || dist < 120.0 || dist > 32768.0) {
+        return false;
+    }
+    if (pitch < -85.0) pitch = -85.0;
+    if (pitch >  85.0) pitch =  85.0;
+
+    out.kind = CamCmdKind::Orbit;
+    out.yaw_deg = static_cast<float>(yaw);
+    out.pitch_deg = static_cast<float>(pitch);
+    out.dist = static_cast<float>(dist);
+    out.target = CamTargetKind::Lara;
+
+    std::string tok;
+    if (in >> tok) {
+        if (tok == "target") {
+            if (!(in >> tok)) return false;
+        }
+        if (tok == "lara") {
+            out.target = CamTargetKind::Lara;
+        } else if (tok == "veh") {
+            int inst = -1;
+            if (!(in >> inst) || inst < 0) return false;
+            out.target = CamTargetKind::Vehicle;
+            out.veh_inst_id = inst;
+        } else {
+            return false;
+        }
+        std::string extra;
+        if (in >> extra) return false;
+    }
+    return true;
+}
+
+// Orbit camera eye in TR1 world space (Y down; yaw_deg 0=behind target, +90=right/driver side,
+// -90=left side, 180=front looking back at target; pitch_deg>0 elevates camera above target).
+inline void compute_orbit_eye(float tx, float ty, float tz, float target_yaw_rad,
+                              float yaw_deg, float pitch_deg, float dist,
+                              float& out_ex, float& out_ey, float& out_ez) {
+    constexpr float kPiC = 3.14159265358979323846f;
+    const float a = yaw_deg * (kPiC / 180.0f);
+    float p = pitch_deg;
+    if (p < -85.0f) p = -85.0f;
+    if (p >  85.0f) p =  85.0f;
+    const float pr = p * (kPiC / 180.0f);
+    const float horiz = dist * std::cos(pr);
+    const float lx = horiz * std::sin(a);
+    const float ly = -dist * std::sin(pr);
+    const float lz = -horiz * std::cos(a);
+    const float cs = std::cos(target_yaw_rad);
+    const float sn = std::sin(target_yaw_rad);
+    out_ex = tx + cs * lx + sn * lz;
+    out_ey = ty + ly;
+    out_ez = tz - sn * lx + cs * lz;
+}
+
+enum class PlayclipKind : uint8_t { Invalid = 0, Mot, Pdp, Stop };
+
+struct PlayclipCmd {
+    PlayclipKind kind        = PlayclipKind::Invalid;
+    char         clip_name[64] = {};
+    int          anim_id     = -1;
+    int          start_frame = 0;
+};
+
+// Parse remainder after `playclip`:
+//   mot <clip_name> [start_frame]
+//   pdp <anim_id> [start_frame]
+//   stop
+inline bool parse_playclip_command(const char* args, PlayclipCmd& out) {
+    out = PlayclipCmd{};
+    if (!args) return false;
+    std::istringstream in(args);
+    std::string sub;
+    if (!(in >> sub)) return false;
+    if (sub == "stop") {
+        std::string extra;
+        if (in >> extra) return false;
+        out.kind = PlayclipKind::Stop;
+        return true;
+    }
+    if (sub == "mot") {
+        std::string name;
+        if (!(in >> name) || name.empty() || name.size() >= sizeof(out.clip_name)) return false;
+        int sf = 0;
+        if (in >> sf) {
+            if (sf < 0) return false;
+        } else if (!in.eof()) {
+            return false;
+        }
+        std::string extra;
+        if (in >> extra) return false;
+        out.kind = PlayclipKind::Mot;
+        std::memcpy(out.clip_name, name.c_str(), name.size() + 1);
+        out.start_frame = sf;
+        return true;
+    }
+    if (sub == "pdp") {
+        int aid = -1;
+        if (!(in >> aid) || aid < 0 || aid > 4096) return false;
+        int sf = 0;
+        if (in >> sf) {
+            if (sf < 0) return false;
+        } else if (!in.eof()) {
+            return false;
+        }
+        std::string extra;
+        if (in >> extra) return false;
+        out.kind = PlayclipKind::Pdp;
+        out.anim_id = aid;
+        out.start_frame = sf;
+        return true;
+    }
+    return false;
 }
 
 }  // namespace testctl

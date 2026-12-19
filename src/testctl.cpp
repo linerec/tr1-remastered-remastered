@@ -5,6 +5,7 @@
 #include "street_traffic.h"
 #include "quest.h"
 #include "weather.h"
+#include "vehicle_render.h"
 
 #include <cmath>
 #include <cstdio>
@@ -289,6 +290,40 @@ bool run_queue() {
             std::string name;
             if (!(in >> name) || !quest_test_gesture(name.c_str()))
                 log("testctl: gesture refused: %s", name.c_str());
+        } else if (op == "playclip") {
+            std::string rest;
+            std::getline(in >> std::ws, rest);
+            PlayclipCmd pc{};
+            if (!parse_playclip_command(rest.c_str(), pc)) {
+                log("testctl: playclip bad syntax: %s", rest.c_str());
+            } else if (pc.kind == PlayclipKind::Stop) {
+                quest_test_playclip("stop", "", 0);
+            } else if (pc.kind == PlayclipKind::Mot) {
+                if (!quest_test_playclip("mot", pc.clip_name, pc.start_frame))
+                    log("testctl: playclip mot refused: %s", pc.clip_name);
+            } else if (pc.kind == PlayclipKind::Pdp) {
+                char idbuf[16];
+                std::snprintf(idbuf, sizeof(idbuf), "%d", pc.anim_id);
+                if (!quest_test_playclip("pdp", idbuf, pc.start_frame))
+                    log("testctl: playclip pdp refused: %d", pc.anim_id);
+            }
+        } else if (op == "cam") {
+            std::string rest;
+            std::getline(in >> std::ws, rest);
+            CamCmd cc{};
+            if (!parse_cam_command(rest.c_str(), cc)) {
+                log("testctl: cam refused: %s", rest.c_str());
+            } else if (cc.kind == CamCmdKind::Off) {
+                veh_rt::clear_test_orbit();
+                log("testctl: cam off");
+            } else if (cc.kind == CamCmdKind::Orbit) {
+                veh_rt::set_test_orbit_config(cc.target == CamTargetKind::Vehicle, cc.veh_inst_id,
+                                              cc.yaw_deg, cc.pitch_deg, cc.dist);
+                log("testctl: cam orbit yaw=%.1f pitch=%.1f dist=%.0f target=%s%s",
+                    cc.yaw_deg, cc.pitch_deg, cc.dist,
+                    cc.target == CamTargetKind::Vehicle ? "veh " : "lara",
+                    cc.target == CamTargetKind::Vehicle ? std::to_string(cc.veh_inst_id).c_str() : "");
+            }
         } else if (op == "sky") {   // sky <hour 0..24> | clock: the light's hour, over a scene's and the player's
             std::string h;
             in >> h;
