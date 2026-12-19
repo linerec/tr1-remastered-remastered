@@ -200,6 +200,7 @@ public:
     IItemReservationBackend* backend() const { return backend_; }
     bool has_external_backend() const { return injected_backend_ != nullptr; }
     bool has_live_reservations() const;
+    bool has_recovery_needed() const;
     TransferError last_transfer_error() const { return last_transfer_error_; }
 
     // Register fixed residents (83, 239, 240) and ambient traffic pool (84..129).
@@ -307,6 +308,16 @@ private:
 struct GunHitResult;
 
 // Single lifetime owner for the runtime VehicleRegistry.
+// Optional population-side transaction hook (borrowed, never owned or dereferenced in ~VehicleRegistryOwner)
+// so a future population coordinator can snapshot & restore actor membership and publications inside the
+// exact same VehicleRegistryOwner::execute_garage_transaction() as GarageData and VehicleRegistry (REVIEW8 1.5).
+struct IPopulationTransactionHook {
+    virtual ~IPopulationTransactionHook() = default;
+    virtual bool begin_transaction(uint64_t& out_token) = 0;
+    virtual void commit_transaction(uint64_t token) = 0;
+    virtual bool rollback_transaction(uint64_t token) = 0;
+};
+
 // All runtime mutations, garage transactions, reload resets, and final-exit backend unbinds
 // route through this owner so no caller bypasses backend lifetime discipline.
 class VehicleRegistryOwner {
@@ -322,6 +333,8 @@ public:
     // - shutdown_final() explicitly unbinds any external backend on final runtime exit and restores default.
     void bind_external_backend(IItemReservationBackend* external_backend);
     bool unbind_external_backend(IItemReservationBackend* expected = nullptr, bool force_clear = true);
+    void set_population_transaction_hook(IPopulationTransactionHook* hook) { tx_hook_ = hook; }
+    IPopulationTransactionHook* population_transaction_hook() const { return tx_hook_; }
     void reset_for_reload();
     void shutdown_final();
 
@@ -330,6 +343,7 @@ public:
     IItemReservationBackend* reservation_backend() const { return reg_.reservation_backend(); }
     bool has_external_backend() const { return reg_.has_external_backend(); }
     bool has_live_reservations() const { return reg_.has_live_reservations(); }
+    bool has_recovery_needed() const { return reg_.has_recovery_needed(); }
     TransferError last_transfer_error() const { return reg_.last_transfer_error(); }
 
     // Coordinated mutations
@@ -350,22 +364,39 @@ public:
     bool apply_direct_part_damage(VehicleHandle h, const veh::VehicleDef& def,
                                   const char* part_id, float amount, veh::DamageEvents& out_ev);
 
-    // Transactional GarageData + VehicleRegistry execution: rolls back BOTH atomically on commit failure.
+    // Transactional GarageData + VehicleRegistry (+ optional population actor/publication) execution:
+    // rolls back all participating states atomically on commit failure (both despawn modes).
     template <class ActionFn, class CommitFn>
     bool execute_garage_transaction(veh::GarageData& garage, ActionFn&& action, CommitFn&& commit,
                                     bool* out_changed = nullptr, TransferError* out_rollback_err = nullptr) {
         if (out_changed) *out_changed = false;
         if (out_rollback_err) *out_rollback_err = TransferError::None;
+        uint64_t pop_token = 0u;
+        const bool have_pop = (tx_hook_ != nullptr);
+        if (have_pop && !tx_hook_->begin_transaction(pop_token)) {
+            if (out_rollback_err) *out_rollback_err = TransferError::RollbackFailed;
+            return false;
+        }
         const veh::GarageData prior = garage;
         RegistrySnapshot reg_prior{};
         reg_.take_snapshot(reg_prior);
         const bool changed = action();
         if (out_changed) *out_changed = changed;
-        if (!changed) return true;
-        if (commit(garage, prior)) return true;
+        if (!changed) {
+            if (have_pop) tx_hook_->commit_transaction(pop_token);
+            return true;
+        }
+        if (commit(garage, prior)) {
+            if (have_pop) tx_hook_->commit_transaction(pop_token);
+            return true;
+        }
         garage = prior;
-        if (!reg_.restore_snapshot(reg_prior)) {
-            if (out_rollback_err) *out_rollback_err = reg_.last_transfer_error();
+        const bool reg_ok = reg_.restore_snapshot(reg_prior);
+        const bool pop_ok = have_pop ? tx_hook_->rollback_transaction(pop_token) : true;
+        if (!reg_ok || !pop_ok) {
+            if (out_rollback_err) {
+                *out_rollback_err = !reg_ok ? reg_.last_transfer_error() : TransferError::RollbackFailed;
+            }
         }
         return false;
     }
@@ -397,8 +428,26 @@ public:
     }
 
 private:
-    VehicleRegistry          reg_{};
-    IItemReservationBackend* bound_external_ = nullptr;
+    VehicleRegistry             reg_{};
+    IItemReservationBackend*    bound_external_ = nullptr;
+    IPopulationTransactionHook* tx_hook_        = nullptr;
+};
+
+// Per-site rare/one-off natural spawn cooldown tracker (zero startup penalty on first visit;
+// enforces exact kSpawnCooldownMin per (def_id, spawn_id) without cross-site lockouts).
+struct RareSpawnCooldownTable {
+    static constexpr int kMaxEntries = 32;
+    struct Entry {
+        char     def_id[32]   = {};
+        char     spawn_id[24] = {};
+        uint32_t last_tick    = 0u;
+        bool     used         = false;
+    };
+    Entry entries[kMaxEntries]{};
+
+    void  clear();
+    float minutes_since(const char* def_id, const char* spawn_id, uint32_t cur_tick) const;
+    void  record_spawn(const char* def_id, const char* spawn_id, uint32_t cur_tick);
 };
 
 // ---------------------------------------------------------------------------

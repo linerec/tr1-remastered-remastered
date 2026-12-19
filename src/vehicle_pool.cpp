@@ -133,6 +133,13 @@ bool VehicleRegistry::has_live_reservations() const {
     return false;
 }
 
+bool VehicleRegistry::has_recovery_needed() const {
+    for (int i = 0; i < kTrafficPoolCount; ++i) {
+        if (backups_[i].recovery_needed) return true;
+    }
+    return false;
+}
+
 void VehicleRegistry::release_owned_slots_on_backend() {
     if (backend_) {
         for (int i = 0; i < kMaxInstances; ++i) {
@@ -350,17 +357,21 @@ int VehicleRegistry::pick_farthest_carrier(float lara_x, float lara_z, float cam
     const float fx = (flen > 1e-4f) ? (cam_fx / flen) : 0.0f;
     const float fz = (flen > 1e-4f) ? (cam_fz / flen) : 1.0f;
 
-    // Require tier >= 1 (either behind camera OR >= 90 blocks away): never evict an in-view nearby car!
-    int best_tier = 0; // tier 3: >=90 blk & behind cam; tier 2: >=90 blk; tier 1: behind cam
+    // Require tier >= 1 (outside camera frustum OR >= 90 blocks away): never evict an in-view nearby car!
+    // Tier 3 (strictly eligible per VEHICLES.md 101-102: >= 90 blocks AND outside camera frustum) ranks
+    // purely by live distance d2 so a farther off-frustum carrier beats a nearer directly-behind one.
+    int best_tier = 0; // tier 3: >=90 blk & outside frustum; tier 2: >=90 blk; tier 1: behind cam
     float best_d2 = -1.0f;
     int best_idx = -1;
 
     constexpr float kFarThreshSq = (90.0f * 1024.0f) * (90.0f * 1024.0f);
+    // cos(55 deg)^2 ~= 0.329: outside a generous 110-deg horizontal camera frustum
+    constexpr float kCosHalfFovSq = 0.329f;
 
     for (int i = 0; i < kTrafficPoolCount; ++i) {
         const CarrierBackup& bk = backups_[i];
         if (bk.item_idx < kFirstTrafficItem || bk.item_idx > kLastTrafficItem) continue;
-        if (bk.leased || !bk.patrol_handle.valid()) continue;
+        if (bk.leased || bk.recovery_needed || !bk.patrol_handle.valid()) continue;
         if (occupied_fn && occupied_fn(bk.item_idx, occupied_ctx)) continue;
         const VehicleInstance* patrol = find(bk.patrol_handle);
         if (!patrol || !patrol->active || patrol->suspended) continue;
@@ -375,9 +386,10 @@ int VehicleRegistry::pick_farthest_carrier(float lara_x, float lara_z, float cam
         const bool far_enough = d2 >= kFarThreshSq;
         const float dot = dx * fx + dz * fz;
         const bool behind_cam = (dot <= 0.0f);
+        const bool outside_frustum = behind_cam || (d2 > 1.0f && (dot * dot) < (kCosHalfFovSq * d2));
 
         int tier = 0;
-        if (far_enough && behind_cam) tier = 3;
+        if (far_enough && outside_frustum) tier = 3;
         else if (far_enough) tier = 2;
         else if (behind_cam) tier = 1;
         if (tier < 1) continue;
@@ -397,6 +409,10 @@ VehicleHandle VehicleRegistry::acquire_carrier(const char* def_id, CarrierRole r
                                                veh::GarageData* garage,
                                                CarrierOccupiedFn occupied_fn, void* occupied_ctx) {
     if (!backend_ || !def_id || !def_id[0]) return VehicleHandle{};
+    if (has_recovery_needed()) {
+        last_transfer_error_ = TransferError::RollbackFailed;
+        return VehicleHandle{};
+    }
     const veh::VehicleDef* def = bank_ ? bank_->find(def_id) : nullptr;
     if (!def || def->object_id < 0 || def->object_id > veh::kMaxObjectId) return VehicleHandle{};
 
@@ -1220,12 +1236,56 @@ void VehicleRegistryOwner::reset_for_reload() {
 
 void VehicleRegistryOwner::shutdown_final() {
     // Final runtime exit / DLL unload explicitly unbinds any borrowed external backend first
-    // (releasing vehicle-owned slots and preserving foreign claims), then resets to the default backend.
+    // (releasing vehicle-owned slots and preserving foreign claims), clears any population tx hook,
+    // and resets to the default backend.
+    tx_hook_ = nullptr;
     if (bound_external_ || reg_.has_external_backend()) {
         (void)reg_.unbind_reservation_backend(bound_external_, true);
         bound_external_ = nullptr;
     }
     reg_.reset(nullptr);
+}
+
+void RareSpawnCooldownTable::clear() {
+    for (int i = 0; i < kMaxEntries; ++i) entries[i] = Entry{};
+}
+
+float RareSpawnCooldownTable::minutes_since(const char* def_id, const char* spawn_id, uint32_t cur_tick) const {
+    if (!def_id || !def_id[0]) return 60.0f;
+    const char* sid = spawn_id ? spawn_id : "";
+    for (int i = 0; i < kMaxEntries; ++i) {
+        if (!entries[i].used) continue;
+        if (ieq(entries[i].def_id, def_id) && ieq(entries[i].spawn_id, sid)) {
+            if (cur_tick < entries[i].last_tick) return 0.0f;
+            return static_cast<float>(cur_tick - entries[i].last_tick) / (30.0f * 60.0f);
+        }
+    }
+    // Never spawned at this site in the current session -> immediately eligible (zero startup lockout).
+    return 60.0f;
+}
+
+void RareSpawnCooldownTable::record_spawn(const char* def_id, const char* spawn_id, uint32_t cur_tick) {
+    if (!def_id || !def_id[0]) return;
+    const char* sid = spawn_id ? spawn_id : "";
+    int free_idx = -1;
+    int oldest_idx = 0;
+    for (int i = 0; i < kMaxEntries; ++i) {
+        if (entries[i].used) {
+            if (ieq(entries[i].def_id, def_id) && ieq(entries[i].spawn_id, sid)) {
+                entries[i].last_tick = cur_tick;
+                return;
+            }
+            if (entries[i].last_tick < entries[oldest_idx].last_tick) oldest_idx = i;
+        } else if (free_idx < 0) {
+            free_idx = i;
+        }
+    }
+    const int dst = (free_idx >= 0) ? free_idx : oldest_idx;
+    entries[dst] = Entry{};
+    copy_str(entries[dst].def_id, def_id);
+    copy_str(entries[dst].spawn_id, sid);
+    entries[dst].last_tick = cur_tick;
+    entries[dst].used = true;
 }
 
 VehicleHandle VehicleRegistryOwner::register_fixed(int native_item, const char* def_id, int object_id,

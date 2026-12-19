@@ -329,7 +329,7 @@ struct RuntimeState {
     int                skid_head = 0;
     int                skid_count = 0;
     int                rare_spawn_cd = 180;
-    int                last_spawn_tick = -9999;
+    RareSpawnCooldownTable rare_cd{};
 
     // Garage UI & Activity HUD
     GarageUiState      ui{};
@@ -2803,7 +2803,6 @@ void tick_rare_spawns(uint8_t* lara) {
     const auto wf = weather::effective(wticks);
     const bool raining = wf.rate > 0.15f;
     const bool clear_sky = wf.rate <= 0.05f && wf.wet <= 0.15f;
-    const float mins_since = static_cast<float>(static_cast<int>(g_rt.tick) - g_rt.last_spawn_tick) / (30.0f * 60.0f);
 
     for (const auto& def : g_rt.defs.defs) {
         if (def.rarity != veh::Rarity::Rare && def.rarity != veh::Rarity::OneOff) continue;
@@ -2821,7 +2820,17 @@ void tick_rare_spawns(uint8_t* lara) {
                 if (!inst || !inst->active || inst->suspended) continue;
                 if (std::hypot(inst->sim.x - sx, inst->sim.z - sz) < 1536.0f) { occupied = true; break; }
             }
-            if (!veh::spawn_eligible(def, sp, g_rt.garage, dl.hour, raining, clear_sky, mins_since, occupied)) continue;
+            const float mins_since = g_rt.rare_cd.minutes_since(def.id, sp.id, g_rt.tick);
+            if (!veh::spawn_eligible(def, sp, g_rt.garage, dl.hour, raining, clear_sky, mins_since, occupied)) {
+                if (cfg_testing()) {
+                    log("vehicles: rare_skip %s (%s) d=%.1f hr=%.2f rain=%d clr=%d mins=%.1f occ=%d oo=%u live=%d",
+                        def.id, sp.id, d_blk, dl.hour, raining ? 1 : 0, clear_sky ? 1 : 0,
+                        mins_since, occupied ? 1 : 0,
+                        static_cast<unsigned>(veh::one_off_state(g_rt.garage, def.id)),
+                        veh::one_off_is_world_live(g_rt.garage, def.id) ? 1 : 0);
+                }
+                continue;
+            }
 
             VehicleHandle h = g_rt.reg_owner.acquire_carrier(def.id, CarrierRole::RareSpawn, -1, sp.id,
                                                        lx, lz, cfx, cfz,
@@ -2830,10 +2839,15 @@ void tick_rare_spawns(uint8_t* lara) {
             if (VehicleInstance* inst = g_rt.reg_owner.find(h)) {
                 if (sp.owner_npc) inst->owner_npc = find_nearest_owner_npc(sx, sp.y_u, sz);
                 sync_carrier_to_native(*inst);
-                g_rt.last_spawn_tick = static_cast<int>(g_rt.tick);
+                g_rt.rare_cd.record_spawn(def.id, sp.id, g_rt.tick);
                 log("vehicles: spawned %s (%s) inst=%u at %.1f %.1f on carrier item %d (owner=%d)",
                     def.id, sp.id, inst->handle.id, sp.x_blk, sp.z_blk, inst->native_item, inst->owner_npc);
                 return;
+            }
+            if (cfg_testing()) {
+                log("vehicles: rare_carrier_failed %s (%s) leased=%d err=%u",
+                    def.id, sp.id, g_rt.reg_owner.leased_count(),
+                    static_cast<unsigned>(g_rt.reg_owner.last_transfer_error()));
             }
         }
     }
@@ -3286,6 +3300,8 @@ void on_level_exit(bool touch_native_items) {
     g_rt.particle_count = 0;
     g_rt.skid_count = 0;
     g_rt.skid_head = 0;
+    g_rt.rare_spawn_cd = 150;
+    g_rt.rare_cd.clear();
     for (auto& d : g_rt.debris) d = DebrisItem{};
     g_rt.reg_owner.reset_for_reload();
     g_rt.reload_det.reset();
@@ -3308,6 +3324,7 @@ void shutdown(bool process_terminating) {
     g_rt.activity_veh = VehicleHandle{};
     g_rt.reload_det.reset();
     g_rt.car_clips.clear();
+    g_rt.rare_cd.clear();
     g_rt.has_last_drive_frame = false;
     g_rt.last_pose_from_clip = false;
     g_rt.reg_owner.shutdown_final();

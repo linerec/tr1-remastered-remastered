@@ -2072,25 +2072,25 @@ void test_round7_fixes(const DefBank& bank) {
                     out_y = 2560.0f;
                     return true;
                 }
-                // Gateway climb ramp (room 199): x in [88..91], z in [75..79], linear 2560 -> 1792
-                if (xb >= 88.0f && xb <= 91.0f && zb >= 75.0f && zb <= 79.0f) {
-                    const float t = (79.0f - zb) / 4.0f;
+                // Gateway climb ramp (room 199, route_manor.py:81): x in [88..91], z in [76..79], linear 2560 -> 1792
+                if (xb >= 88.0f && xb <= 91.0f && zb >= 76.0f && zb <= 79.0f) {
+                    const float t = (79.0f - zb) / 3.0f;
                     out_y = 2560.0f - t * 768.0f;
                     return true;
                 }
-                // Ridge plateau (room 82): x in [88..92], z in [58..75]
-                if (xb >= 88.0f && xb <= 92.0f && zb >= 58.0f && zb <= 75.0f) {
+                // Ridge plateau (room 82, route_manor.py:80): x in [88..92], z in [59..76]
+                if (xb >= 88.0f && xb <= 92.0f && zb >= 59.0f && zb <= 76.0f) {
                     out_y = 1792.0f;
                     return true;
                 }
-                // Ridge descent (room 82): x in [88..92], z in [55..58], linear 1792 -> 2560
-                if (xb >= 88.0f && xb <= 92.0f && zb >= 55.0f && zb <= 58.0f) {
-                    const float t = (58.0f - zb) / 3.0f;
+                // Ridge descent (room 82, route_manor.py:79): x in [88..92], z in [56..59], linear 1792 -> 2560
+                if (xb >= 88.0f && xb <= 92.0f && zb >= 56.0f && zb <= 59.0f) {
+                    const float t = (59.0f - zb) / 3.0f;
                     out_y = 1792.0f + t * 768.0f;
                     return true;
                 }
-                // Manor Drive (room 81): x in [86..92], z in [38..55]
-                if (xb >= 86.0f && xb <= 92.0f && zb >= 38.0f && zb <= 55.0f) {
+                // Manor Drive (room 81, route_manor.py:78): x in [86..92], z in [38..56]
+                if (xb >= 86.0f && xb <= 92.0f && zb >= 38.0f && zb <= 56.0f) {
                     out_y = 2560.0f;
                     return true;
                 }
@@ -2467,6 +2467,192 @@ void test_round8_fixes(const DefBank& bank) {
     }
 }
 
+void test_round9_fixes(const DefBank& bank) {
+    std::printf("\n[Round 9] Natural rare-spawn cooldowns, REVIEW8 1.5 tx hook, recovery lockout & off-frustum distance rank\n");
+
+    // 1. RareSpawnCooldownTable: immediate first natural spawn on fresh session + per-site 10-min cooldown
+    {
+        const VehicleDef* spec = bank.find("aldwych_special");
+        const VehicleDef* gt   = bank.find("aldwych_gt");
+        check(spec && spec->spawn_count >= 1 && gt && gt->spawn_count >= 1,
+              "Round 9.3: aldwych_special and aldwych_gt spawn tables loaded");
+        if (spec && spec->spawn_count >= 1 && gt && gt->spawn_count >= 1) {
+            RareSpawnCooldownTable cd{};
+            GarageData g{};
+            garage_init_default(g);
+            // Fresh session tick=180: aldwych_special night_meet at 22:30 clear MUST be eligible immediately!
+            const float m0 = cd.minutes_since(spec->id, spec->spawns[0].id, 180u);
+            check(m0 >= 10.0f && spawn_eligible(*spec, spec->spawns[0], g, 22.5f, false, true, m0, false),
+                  "Round 9.3: aldwych_special eligible immediately on fresh session at 22:30 clear (no 4.5-min startup lockout)");
+
+            // Spawning aldwych_gt at inn_evening must NOT lock out aldwych_special at night_meet
+            cd.record_spawn(gt->id, "inn_evening", 180u);
+            const float m_gt   = cd.minutes_since(gt->id, "inn_evening", 360u);
+            const float m_spec = cd.minutes_since(spec->id, spec->spawns[0].id, 360u);
+            check(m_gt < 1.0f && m_spec >= 10.0f &&
+                      spawn_eligible(*spec, spec->spawns[0], g, 22.5f, false, true, m_spec, false),
+                  "Round 9.3: per-site cooldown does not let town rare spawn block A37 aldwych_special");
+
+            // Same site IS blocked for 10 full minutes (18,000 ticks), then eligible again at >= 18,000 ticks
+            cd.record_spawn(spec->id, spec->spawns[0].id, 500u);
+            check(!spawn_eligible(*spec, spec->spawns[0], g, 22.5f, false, true,
+                                  cd.minutes_since(spec->id, spec->spawns[0].id, 500u + 17000u), false) &&
+                      spawn_eligible(*spec, spec->spawns[0], g, 22.5f, false, true,
+                                     cd.minutes_since(spec->id, spec->spawns[0].id, 500u + 18000u), false),
+                  "Round 9.3: same spawn site respects exact 10-minute respawn cooldown");
+
+            cd.clear();
+            check(cd.minutes_since(spec->id, spec->spawns[0].id, 10u) >= 10.0f,
+                  "Round 9.3: RareSpawnCooldownTable::clear resets all cooldowns on reload");
+        }
+    }
+
+    // 2. REVIEW8 1.5: VehicleRegistryOwner::execute_garage_transaction coordinates IPopulationTransactionHook
+    //    for both despawn_if_leased=true and despawn_if_leased=false on commit failure, and clears on shutdown_final.
+    {
+        struct MockPopTxHook final : IPopulationTransactionHook {
+            bool actor_attached = true;
+            int  published_count = 1;
+            bool saved_actor = false;
+            int  saved_pub = 0;
+            uint64_t next_tok = 1u;
+            int  begins = 0, commits = 0, rollbacks = 0;
+
+            bool begin_transaction(uint64_t& out_token) override {
+                ++begins;
+                saved_actor = actor_attached;
+                saved_pub = published_count;
+                out_token = next_tok++;
+                return true;
+            }
+            void commit_transaction(uint64_t) override { ++commits; }
+            bool rollback_transaction(uint64_t) override {
+                ++rollbacks;
+                actor_attached = saved_actor;
+                published_count = saved_pub;
+                return true;
+            }
+        };
+
+        MockPopulationBackend pop;
+        MockPopTxHook hook;
+        VehicleRegistryOwner owner;
+        owner.set_def_bank(&bank);
+        owner.bind_external_backend(&pop);
+        owner.set_population_transaction_hook(&hook);
+
+        GarageData g{};
+        garage_init_default(g);
+        g.pence = 90000;
+        VehicleHandle p84 = owner.register_traffic(84, "wendover", 139, 84, -100000.0f, 2560.0f, -100000.0f, 0.0f, 120);
+        VehicleHandle sp  = owner.acquire_carrier("aldwych_special", CarrierRole::RareSpawn, -1, "night_meet",
+                                                  0.0f, 0.0f, 0.0f, 1.0f, 46080.0f, 2560.0f, 457932.0f, 1.97f, 197, &g);
+        check(p84.valid() && sp.valid() && owner.bind_to_bay(sp, 0, g),
+              "Round 9.4: setup leased bay-0 one-off for population transaction test");
+
+        // Test BOTH despawn modes with failed commit: actor membership & publication MUST restore with garage+registry!
+        for (bool despawn : {true, false}) {
+            hook.actor_attached = true;
+            hook.published_count = 1;
+            bool changed = false;
+            TransferError rb_err = TransferError::None;
+            const bool ok = owner.execute_garage_transaction(
+                g,
+                [&]() -> bool {
+                    if (!owner.release_bay_binding(0, g, despawn)) return false;
+                    if (despawn) {
+                        hook.actor_attached = false;
+                        hook.published_count = 0;
+                    }
+                    return true;
+                },
+                [](GarageData&, const GarageData&) -> bool { return false; },
+                &changed, &rb_err);
+            std::string err;
+            check(!ok && changed && rb_err == TransferError::None &&
+                      g.bays[0].occupied && owner.find_by_bay(0) != nullptr &&
+                      pop.owner_of(84) == sp && hook.actor_attached && hook.published_count == 1 &&
+                      owner.verify_invariants(&g, &err),
+                  despawn ? "Round 9.4 (REVIEW8 1.5): failed garage tx (despawn=true) atomically restores actor, publication, bay & registry"
+                          : "Round 9.4 (REVIEW8 1.5): failed garage tx (despawn=false) atomically restores actor, publication, bay & registry");
+        }
+
+        owner.shutdown_final();
+        check(owner.population_transaction_hook() == nullptr && !owner.has_external_backend() && !pop.owner_of(84).valid(),
+              "Round 9.4 (REVIEW8 1.5): shutdown_final clears tx hook and unbinds external backend cleanly");
+    }
+
+    // 3. REVIEW8 1.1: unrepaired recovery_needed carrier blocks further acquire_carrier loans until reset/repaired
+    {
+        struct FaultBackend2 final : IItemReservationBackend {
+            VehicleHandle owners[kItemBudgetLimit]{};
+            int fail_reserve_count = 0;
+            bool reserve(VehicleHandle owner, int item) override {
+                if (fail_reserve_count > 0) { --fail_reserve_count; return false; }
+                if (item < 0 || item >= kItemBudgetLimit || !owner.valid() || owners[item].valid()) return false;
+                owners[item] = owner;
+                return true;
+            }
+            bool release(VehicleHandle owner, int item) override {
+                if (item < 0 || item >= kItemBudgetLimit || owners[item] != owner) return false;
+                owners[item] = VehicleHandle{};
+                return true;
+            }
+            bool transfer(VehicleHandle from_owner, VehicleHandle to_owner, int item) override {
+                if (!release(from_owner, item)) return false;
+                if (reserve(to_owner, item)) return true;
+                (void)reserve(from_owner, item);
+                return false;
+            }
+            VehicleHandle owner_of(int item) const override {
+                return (item >= 0 && item < kItemBudgetLimit) ? owners[item] : VehicleHandle{};
+            }
+            bool is_protected(int item) const override {
+                return (item >= kFirstDriverItem && item <= kLastDriverItem) ||
+                       item == kFirstCinemaItem || item == kLastCinemaItem;
+            }
+            void reset() override {
+                for (int i = 0; i < kItemBudgetLimit; ++i) owners[i] = VehicleHandle{};
+                fail_reserve_count = 0;
+            }
+        };
+
+        FaultBackend2 fb;
+        VehicleRegistry reg;
+        reg.set_def_bank(&bank);
+        reg.set_reservation_backend(&fb);
+        reg.register_traffic(84, "wendover", 139, 84, 0.0f, 2560.0f, -150000.0f, 0.0f, 120);
+        reg.register_traffic(85, "wendover", 139, 85, 0.0f, 2560.0f, -100000.0f, 0.0f, 120);
+        GarageData g{};
+        garage_init_default(g);
+        VehicleHandle loan = reg.acquire_carrier("aldwych_special", CarrierRole::RareSpawn, -1, "night_meet",
+                                                 0.0f, 0.0f, 0.0f, 1.0f, 46080.0f, 2560.0f, 457932.0f, 1.97f, 197, &g);
+        fb.fail_reserve_count = 2; // double-fault during return of 84
+        const bool rel_ok = reg.release_carrier(loan, &g);
+        check(!rel_ok && reg.has_recovery_needed() && reg.last_transfer_error() == TransferError::RollbackFailed,
+              "Round 9.4 (REVIEW8 1.1): double-fault sets has_recovery_needed()");
+        // Even after reserves recover and spare carrier 85 is free, new acquire_carrier MUST be refused during recovery!
+        VehicleHandle blocked = reg.acquire_carrier("aldwych_special", CarrierRole::RareSpawn, -1, "night_meet",
+                                                    0.0f, 0.0f, 0.0f, 1.0f, 46080.0f, 2560.0f, 457932.0f, 1.97f, 197, &g);
+        check(!blocked.valid() && reg.last_transfer_error() == TransferError::RollbackFailed && reg.has_recovery_needed(),
+              "Round 9.4 (REVIEW8 1.1): acquire_carrier refuses premature reissue while recovery_needed is active");
+    }
+
+    // 4. REVIEW8 3.1 (G): strictly eligible off-frustum >=90-block carriers rank purely by live distance
+    {
+        VehicleRegistry reg;
+        reg.set_def_bank(&bank);
+        reg.register_traffic(84, "wendover", 139, 84,      0.0f, 2560.0f, -94000.0f, 0.0f, 120); // 91.8 blk behind cam
+        reg.register_traffic(85, "wendover", 139, 85, 160000.0f, 2560.0f,  10000.0f, 0.0f, 120); // 160.3 blk off-frustum
+        reg.register_traffic(86, "wendover", 139, 86,      0.0f, 2560.0f, 200000.0f, 0.0f, 120); // 195.3 blk IN frustum ahead
+        VehicleHandle chosen = reg.acquire_carrier("aldwych_gt", CarrierRole::RareSpawn, -1, "",
+                                                   0.0f, 0.0f, 0.0f, 1.0f, 50000.0f, 2560.0f, 50000.0f, 0.0f, 120);
+        const VehicleInstance* ci = reg.find(chosen);
+        check(ci != nullptr && ci->native_item == 85,
+              "Round 9.4 (REVIEW8 3.1 G): off-frustum 160.3-blk carrier 85 beats nearer 91.8-blk behind-cam 84 (and avoids in-frustum 86)");
+    }
+}
+
 } // namespace
 
 int main() {
@@ -2489,6 +2675,7 @@ int main() {
     test_round6_fixes();
     test_round7_fixes(bank);
     test_round8_fixes(bank);
+    test_round9_fixes(bank);
 
     std::printf("\nSummary: %d passed, %d failed\n", g_pass, g_fail);
     if (g_fail == 0) {
