@@ -2673,13 +2673,14 @@ void street_contact(int item,int model,street::Pose before,street::Pose after,bo
     contact_people(item,model,before,after,player);
 }
 
-bool quest_npc_push(double x, double y, double z, double radius, double* dx, double* dz, int ignoreItem, bool moving, int* car) {
+bool quest_npc_push(double x, double y, double z, double radius, double* dx, double* dz, int ignoreItem, bool moving, int* car, bool ignoreFleet) {
     for (size_t k = 0; k < g_npc.size() && k < g_script.npcs.size(); ++k) {
         if (g_npc[k].item < 0 || g_script.npcs[k].solid <= 0) continue;
         const int item=g_npc[k].item;
         if(item==ignoreItem||grounded_npc(item)||(moving&&street::person(item)))continue;
         uint8_t* it = item_at(item);
         if(street::state().ready&&street::fleet(item)){
+            if(ignoreFleet)continue;
             const auto pos=street_pose(it);
             if(std::fabs(x-pos.x)>1750||std::fabs(z-pos.z)>1750||std::fabs(y-pos.y)>900)continue;
             auto p=street::relative(pos,float(x),float(z));

@@ -61,7 +61,7 @@ public:
     }
 
     int vehicleItem=-1, contactedCar=0;
-    bool motion=false;
+    bool motion=false, ignoreFleet=false;
     bool solid(float x, float y, float z, float* dx, float* dz) override {
         constexpr float kGap = 45;
         for (const Box& b : boxes_) {
@@ -74,7 +74,7 @@ public:
             return true;
         }
         double px = 0, pz = 0;
-        if (!quest_npc_push(x, y, z, street::probeRadius, &px, &pz, vehicleItem, motion, &contactedCar)) return false;
+        if (!quest_npc_push(x, y, z, street::probeRadius, &px, &pz, vehicleItem, motion, &contactedCar, ignoreFleet)) return false;
         *dx = static_cast<float>(px);
         *dz = static_cast<float>(pz);
         return true;

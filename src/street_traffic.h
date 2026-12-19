@@ -14,6 +14,7 @@ struct Spec {
 inline Spec spec(int model){
     // Half-width, bumper offsets, half wheelbase and driver position in level units.
     switch(model){
+    case 119:return {428,895,895,530,355,148,285,6.8f,805,30,680,2720};
     case 137:return {385,932,932,586,337,136,199,3.5f,798,108,825,2860};
     case 138:return {484,1378,1378,870,430,156,144,2.3f,890,945,1710,4420};
     case 139:return {376,881,881,555,324,136,226,4.2f,788,102,703,2790};

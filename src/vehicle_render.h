@@ -96,7 +96,9 @@ inline LodCounts select_vehicle_lods(LodCandidate* list, int count, const LodCon
 }
 
 // Per-frame atomic LOD counters read by [rock] profile=1 in src/rock.cpp.
-// Supports both direct per-draw counting (record_draw + on_render_frame) and batch recording (record).
+// Counts each unique vehicle (by TR1 item index 0..255) at most once per render frame so
+// multi-pass draws (e.g. reflection/portal/main passes) never inflate hd/classic/culled counts,
+// and enforces the hard per-frame max_hd_cars cap via try_claim_hd_slot().
 struct VehicleLodStats {
     std::atomic<uint32_t> frame_hd{0};
     std::atomic<uint32_t> frame_classic{0};
@@ -107,6 +109,89 @@ struct VehicleLodStats {
     std::atomic<uint32_t> sum_culled{0};
     std::atomic<uint32_t> sum_wrecks{0};
     std::atomic<uint32_t> frames{0};
+
+    std::atomic<uint64_t> seen_hd[4]      = {{0}, {0}, {0}, {0}};
+    std::atomic<uint64_t> seen_classic[4] = {{0}, {0}, {0}, {0}};
+    std::atomic<uint64_t> seen_culled[4]  = {{0}, {0}, {0}, {0}};
+    std::atomic<uint64_t> seen_wreck[4]   = {{0}, {0}, {0}, {0}};
+
+    void clear_frame_masks() {
+        for (int i = 0; i < 4; ++i) {
+            seen_hd[i].store(0ull, std::memory_order_relaxed);
+            seen_classic[i].store(0ull, std::memory_order_relaxed);
+            seen_culled[i].store(0ull, std::memory_order_relaxed);
+            seen_wreck[i].store(0ull, std::memory_order_relaxed);
+        }
+        frame_hd.store(0u, std::memory_order_relaxed);
+        frame_classic.store(0u, std::memory_order_relaxed);
+        frame_culled.store(0u, std::memory_order_relaxed);
+        frame_wrecks.store(0u, std::memory_order_relaxed);
+    }
+
+    // Hard per-frame HD cap guard: allows repeated passes of the same <= max_hd_cars items
+    // in a render frame while downgrading any (max_hd_cars + 1)th distinct item to Classic.
+    bool try_claim_hd_slot(int item_idx, int max_hd_cars) {
+        if (max_hd_cars <= 0 || item_idx < 0 || item_idx >= 256) return false;
+        const int w = item_idx >> 6;
+        const uint64_t bit = 1ull << (item_idx & 63);
+        if ((seen_hd[w].load(std::memory_order_relaxed) & bit) != 0ull) {
+            return true; // already claimed in an earlier pass this frame
+        }
+        uint32_t cur = frame_hd.load(std::memory_order_relaxed);
+        while (cur < static_cast<uint32_t>(max_hd_cars)) {
+            if (frame_hd.compare_exchange_weak(cur, cur + 1u, std::memory_order_relaxed)) {
+                const uint64_t prev = seen_hd[w].fetch_or(bit, std::memory_order_relaxed);
+                if ((prev & bit) == 0ull) {
+                    sum_hd.fetch_add(1u, std::memory_order_relaxed);
+                } else {
+                    frame_hd.fetch_sub(1u, std::memory_order_relaxed);
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Deduplicated per-car draw accounting (counts each unique item_idx at most once per frame).
+    void record_draw(int item_idx, VehicleLod lod, bool is_wreck) {
+        if (item_idx < 0 || item_idx >= 256) {
+            record_draw(lod, is_wreck);
+            return;
+        }
+        const int w = item_idx >> 6;
+        const uint64_t bit = 1ull << (item_idx & 63);
+        if (lod == VehicleLod::Hd) {
+            const uint64_t prev = seen_hd[w].fetch_or(bit, std::memory_order_relaxed);
+            if ((prev & bit) == 0ull) {
+                frame_hd.fetch_add(1u, std::memory_order_relaxed);
+                sum_hd.fetch_add(1u, std::memory_order_relaxed);
+            }
+        } else if (lod == VehicleLod::Classic) {
+            if ((seen_hd[w].load(std::memory_order_relaxed) & bit) == 0ull) {
+                const uint64_t prev = seen_classic[w].fetch_or(bit, std::memory_order_relaxed);
+                if ((prev & bit) == 0ull) {
+                    frame_classic.fetch_add(1u, std::memory_order_relaxed);
+                    sum_classic.fetch_add(1u, std::memory_order_relaxed);
+                }
+            }
+        } else {
+            if ((seen_hd[w].load(std::memory_order_relaxed) & bit) == 0ull &&
+                (seen_classic[w].load(std::memory_order_relaxed) & bit) == 0ull) {
+                const uint64_t prev = seen_culled[w].fetch_or(bit, std::memory_order_relaxed);
+                if ((prev & bit) == 0ull) {
+                    frame_culled.fetch_add(1u, std::memory_order_relaxed);
+                    sum_culled.fetch_add(1u, std::memory_order_relaxed);
+                }
+            }
+        }
+        if (is_wreck && lod != VehicleLod::Culled) {
+            const uint64_t prev = seen_wreck[w].fetch_or(bit, std::memory_order_relaxed);
+            if ((prev & bit) == 0ull) {
+                frame_wrecks.fetch_add(1u, std::memory_order_relaxed);
+                sum_wrecks.fetch_add(1u, std::memory_order_relaxed);
+            }
+        }
+    }
 
     void record_draw(VehicleLod lod, bool is_wreck) {
         if (lod == VehicleLod::Hd) {
@@ -126,10 +211,7 @@ struct VehicleLodStats {
     }
 
     void on_render_frame() {
-        frame_hd.store(0u, std::memory_order_relaxed);
-        frame_classic.store(0u, std::memory_order_relaxed);
-        frame_culled.store(0u, std::memory_order_relaxed);
-        frame_wrecks.store(0u, std::memory_order_relaxed);
+        clear_frame_masks();
         frames.fetch_add(1u, std::memory_order_relaxed);
     }
 
@@ -251,6 +333,9 @@ struct VehicleRenderItem {
     uint8_t    lamp_mask       = 0x0Fu;
     uint8_t    fire_stage      = 0;
     float      fire_intensity  = 0.0f;
+    // Open-door underbody floor-slab & top-rail sawtooth trim (removes floor-pan tris leaked onto HD door bones)
+    uint32_t   open_door_mask  = 0u;
+    float      door_trim[4]    = {}; // [0]=bot_abs_x, [1]=bot_y, [2]=top_abs_x, [3]=top_y (0 = disabled)
     // Shader index ranges (from OBJECT_HD_MATERIALS) so uVehTint only touches solid Shader 14 paint
     // and uVehRimTint only touches solid Shader 3 metal/rims (never glass, seats, interior, or spare wheels).
     bool       has_shader_ranges = false;
@@ -260,6 +345,35 @@ struct VehicleRenderItem {
     uint32_t   rim_idx_start     = 0;
     uint32_t   rim_idx_count     = 0;
 };
+
+// Per-object open-door bind-space trim bounds stripping accidental underbody floor-pan / roof-seam triangles
+// assigned to hinged side door bones in WBSALOON/WBCAB (bones 10,12,14,16) and WB90 (bones 10,12).
+inline bool vehicle_door_trim_params(int object_id, float out_trim[4]) {
+    if (!out_trim) return false;
+    out_trim[0] = out_trim[1] = out_trim[2] = out_trim[3] = 0.0f;
+    if (object_id == 139 || object_id == 137) {
+        // Wendover 2000 & Hackney Cab: floor-pan leak at y > -94 & |x| < 302; roof-seam fringe at y < -530 & |x| < 226
+        out_trim[0] = 302.0f;
+        out_trim[1] = -94.0f;
+        out_trim[2] = 226.0f;
+        out_trim[3] = -530.0f;
+        return true;
+    }
+    if (object_id == 140) {
+        // Moorland 90: underbody sill floor leak on bones 10/12 at y > -186 & |x| < 355
+        out_trim[0] = 355.0f;
+        out_trim[1] = -186.0f;
+        return true;
+    }
+    return false;
+}
+
+inline bool vehicle_door_vertex_trimmed(const float trim[4], float abs_x, float y) {
+    if (!trim || trim[0] <= 0.5f) return false;
+    if (y > trim[1] && abs_x < trim[0]) return true;
+    if (trim[2] > 0.5f && y < trim[3] && abs_x < trim[2]) return true;
+    return false;
+}
 
 struct VehicleRenderFrame {
     uint64_t          seq   = 0;
@@ -444,6 +558,7 @@ inline VehicleCameraFx snapshot_camera_fx() {
 
 inline void clear_all_channels() {
     set_active_in_level(false);
+    lod_stats().clear_frame_masks();
     publish_render_frame(VehicleRenderFrame{});
     publish_fx_packet(VehicleFxPacket{});
     publish_map_pins(VehicleMapPins{});

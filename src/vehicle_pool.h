@@ -47,6 +47,19 @@ struct IItemReservationBackend {
     virtual bool release(VehicleHandle owner, int native_item) = 0;
     virtual VehicleHandle owner_of(int native_item) const = 0;
     virtual void reset() = 0;
+
+    // Optional atomic ownership swap. Default implementation checks owner_of, release, and reserve,
+    // attempting checked rollback to from_owner if reserve(to_owner) is refused.
+    virtual bool transfer(VehicleHandle from_owner, VehicleHandle to_owner, int native_item) {
+        if (!from_owner.valid() || !to_owner.valid() || is_protected(native_item)) return false;
+        if (owner_of(native_item) != from_owner) return false;
+        if (!release(from_owner, native_item)) return false;
+        if (!reserve(to_owner, native_item)) {
+            (void)reserve(from_owner, native_item);
+            return false;
+        }
+        return owner_of(native_item) == to_owner;
+    }
 };
 
 class DefaultItemReservationBackend : public IItemReservationBackend {
@@ -56,8 +69,18 @@ public:
     bool release(VehicleHandle owner, int native_item) override;
     VehicleHandle owner_of(int native_item) const override;
     void reset() override;
+    bool transfer(VehicleHandle from_owner, VehicleHandle to_owner, int native_item) override;
 private:
     VehicleHandle owners_[kItemBudgetLimit]{};
+};
+
+enum class TransferError : uint8_t {
+    None = 0,
+    InvalidArgs,
+    OwnerMismatch,
+    ReleaseRefused,
+    ReserveRefused,
+    RollbackFailed
 };
 
 enum class CarrierRole : uint8_t {
@@ -69,10 +92,11 @@ enum class CarrierRole : uint8_t {
 };
 
 struct CarrierBackup {
-    bool        leased         = false;
-    int         item_idx       = -1;
-    int         orig_object_id = -1;
-    int         orig_quest_npc = -1;
+    bool        leased          = false;
+    bool        recovery_needed = false; // set on double-fault rollback failure (explicit recovery state)
+    int         item_idx        = -1;
+    int         orig_object_id  = -1;
+    int         orig_quest_npc  = -1;
     char        orig_def_id[32] = {};
     VehicleHandle patrol_handle{};
     VehicleHandle lease_handle{};
@@ -145,14 +169,25 @@ struct RegistrySnapshot {
 };
 
 // Runtime registry: SOLE owner of native item reservations for vehicles.
+// Lifetime contract: an injected IItemReservationBackend* is borrowed and MUST outlive every
+// VehicleRegistry operation until explicitly unbound via unbind_reservation_backend() or
+// set_reservation_backend(nullptr) while both registry and backend are alive.
+// ~VehicleRegistry() never dereferences a borrowed external backend pointer.
 class VehicleRegistry {
 public:
     VehicleRegistry();
+    ~VehicleRegistry() = default;
 
+    void set_reservation_backend(IItemReservationBackend* external_backend);
+    bool unbind_reservation_backend(IItemReservationBackend* expected = nullptr, bool force_clear = false);
     void reset(IItemReservationBackend* external_backend = nullptr);
     void set_def_bank(const veh::DefBank* bank) { bank_ = bank; }
     const veh::DefBank* def_bank() const { return bank_; }
+    IItemReservationBackend* reservation_backend() const { return backend_; }
     IItemReservationBackend* backend() const { return backend_; }
+    bool has_external_backend() const { return injected_backend_ != nullptr; }
+    bool has_live_reservations() const;
+    TransferError last_transfer_error() const { return last_transfer_error_; }
 
     // Register fixed residents (83, 239, 240) and ambient traffic pool (84..129).
     VehicleHandle register_fixed(int native_item, const char* def_id, int object_id,
@@ -167,9 +202,10 @@ public:
                                   veh::GarageData* garage = nullptr,
                                   CarrierOccupiedFn occupied_fn = nullptr, void* occupied_ctx = nullptr);
 
-    // Transactional snapshot / restore for atomic Garage.bin rollback
+    // Transactional snapshot / restore for atomic Garage.bin rollback (preserves unchanged backend bindings
+    // and keeps handle issuance strictly monotonic across rollback; returns false with prior state intact on refusal).
     void take_snapshot(RegistrySnapshot& out) const;
-    void restore_snapshot(const RegistrySnapshot& snap);
+    bool restore_snapshot(const RegistrySnapshot& snap);
 
     // Direct deterministic part damage helper for testctl `veh damage`
     static bool apply_direct_part_damage(VehicleInstance& inst, const veh::VehicleDef& def,
@@ -213,18 +249,46 @@ public:
 
 private:
     VehicleInstance* alloc_slot(VehicleHandle& out_h);
+    int find_free_slot_index() const;
+    VehicleHandle issue_handle();
     bool has_free_slot() const;
+    void release_owned_slots_on_backend();
     int pick_farthest_carrier(float lara_x, float lara_z, float cam_fx, float cam_fz,
                               CarrierOccupiedFn occupied_fn, void* occupied_ctx) const;
     void apply_livery_defaults(VehicleInstance& inst, const veh::VehicleDef& def, const char* livery_pref);
 
     DefaultItemReservationBackend default_backend_;
-    IItemReservationBackend*      backend_ = nullptr;
-    const veh::DefBank*           bank_    = nullptr;
+    IItemReservationBackend*      injected_backend_    = nullptr;
+    IItemReservationBackend*      backend_             = nullptr;
+    const veh::DefBank*           bank_                = nullptr;
     VehicleInstance               slots_[kMaxInstances]{};
     CarrierBackup                 backups_[kTrafficPoolCount]{};
-    uint32_t                      next_id_  = 1u;
-    uint32_t                      next_gen_ = 1u;
+    uint32_t                      next_id_             = 1u;
+    uint32_t                      next_gen_            = 1u;
+    TransferError                 last_transfer_error_ = TransferError::None;
+};
+
+// RAII lifetime guard enforcing single-owner bind and explicit unbind while both registry & backend live.
+class ScopedBackendBinding {
+public:
+    ScopedBackendBinding(VehicleRegistry& reg, IItemReservationBackend& backend)
+        : reg_(&reg), backend_(&backend) {
+        reg_->set_reservation_backend(backend_);
+    }
+    ~ScopedBackendBinding() { unbind(); }
+    ScopedBackendBinding(const ScopedBackendBinding&) = delete;
+    ScopedBackendBinding& operator=(const ScopedBackendBinding&) = delete;
+
+    bool unbind() {
+        if (!reg_ || !backend_) return false;
+        const bool ok = reg_->unbind_reservation_backend(backend_, true);
+        reg_ = nullptr;
+        backend_ = nullptr;
+        return ok;
+    }
+private:
+    VehicleRegistry*         reg_     = nullptr;
+    IItemReservationBackend* backend_ = nullptr;
 };
 
 // ---------------------------------------------------------------------------
@@ -387,5 +451,89 @@ struct VehCmd {
 };
 
 bool parse_veh_command(const char* args, VehCmd& out);
+
+// ---------------------------------------------------------------------------
+// Car boarding/driving/exit 15-joint rider solver, 32-bone HD meshtree FK, and activity HUD/beacon helpers
+// ---------------------------------------------------------------------------
+enum class CarRiderPhase : uint8_t { Enter = 0, Drive = 1, Exit = 2 };
+
+struct CarRiderPlan {
+    bool    use_mot_clip = false;
+    char    clip_name[48] = {};
+    int     pdp_anim     = -1;
+    int     enter_total  = 28;
+    int16_t root_dx      = 0;
+    int16_t root_dy      = 0;
+    int16_t root_dz      = 0;
+};
+
+// Exact 80-byte 15-joint TR1 frame (byte-identical to first 80 bytes of street::Frame / anim 1408).
+struct LaraRiderFrame {
+    int16_t  bounds[6] = {};
+    int16_t  root[3]   = {};
+    int16_t  n         = 15;
+    uint32_t rot[15]   = {};
+};
+static_assert(sizeof(LaraRiderFrame) == 80, "TR1 15-joint rider frame must be 80 bytes");
+
+// Exact interior seat, steering wheel, pedal, doorway, and HD roofline geometry per vehicle model.
+struct CarSeatRig {
+    float seat_x             = 156.0f;
+    float seat_y             = -162.0f;
+    float seat_z             = 52.0f;
+    float wheel_x            = 160.0f;
+    float wheel_y            = -355.0f;
+    float wheel_z            = 195.0f;
+    float wheel_ax           = 0.0f;
+    float wheel_ay           = -0.45f;
+    float wheel_az           = 0.89f;
+    float wheel_radius       = 64.0f;
+    float pedal_y            = -118.0f;
+    float pedal_z            = 320.0f;
+    float entry_x            = 525.0f;
+    float entry_z            = 45.0f;
+    float sill_y             = -85.0f;
+    float roof_outer_y       = -548.4f;
+    float roof_inner_y       = -529.0f;
+    float seat_cushion_y     = -165.0f;
+    float pelvis_recline_deg = 8.0f;
+    float torso_recline_deg  = 12.0f;
+    float head_pitch_deg     = -14.0f;
+    float half_width         = 358.0f;
+    int   enter_ticks        = 28;
+};
+
+// Forward-kinematics evaluation of a packed 15-joint Lara frame (using exact GYM.PHD rig-0 offsets).
+struct LaraPoseEval {
+    float joint[15][3]    = {}; // world/car-local XYZ of all 15 joints (0=pelvis, 3=Lfoot, 6=Rfoot, 7=torso, 10=Rhand, 13=Lhand, 14=head)
+    float head_crown_cl_y = 0.0f; // Classic head top (-89 u along head up-axis)
+    float head_crown_hd_y = 0.0f; // HD hair/crown top (-118 u along head up-axis)
+};
+
+CarSeatRig car_seat_rig(int object_id, const veh::VehicleDef* def = nullptr);
+float door_open_curve(float frame_f, int enter_total);
+void  shift_packed_frame_root(int16_t bounds[6], int16_t root[3], int16_t dx, int16_t dy, int16_t dz);
+CarRiderPlan select_car_rider_plan(int object_id, const veh::SeatDef* seat, int enter_side,
+                                   CarRiderPhase phase, int frame_idx, bool has_mot_clips);
+bool  solve_car_rider_frame(const CarSeatRig& rig, int enter_side, CarRiderPhase phase,
+                            float frame_f, float steer, LaraRiderFrame& out);
+bool  solve_car_walk_frame(float walk_phase_rad, LaraRiderFrame& out);
+bool  eval_lara_frame_pose(const LaraRiderFrame& frame, LaraPoseEval& out);
+
+// Replay TR1 linear meshtree onto float[n][12] skinning matrices (preserving out[0..11] bone-0 transform).
+// Bind-pose TRM vertices are transformed by R_skin[k] = R_0 * R_k, t_skin[k] = t_0 + R_0 * (pos_k - R_k * piv_k).
+bool compute_vehicle_skin_matrices(float* out_matrices, int nmeshes, const int32_t* tree_words,
+                                   uint32_t mesh_bits,
+                                   const float local_rot[][3], const float local_trans[][3]);
+
+// Post-step runtime stabilization: caps anomalous velocity, suppresses flat-road pitch/lift
+// wheelie feedback without altering airborne jumps/slopes, and guards against NO_HEIGHT walls/voids.
+void stabilize_vehicle_step(veh::SimState& s, const veh::VehicleDef& def, veh::WorldQuery& world,
+                            float prev_x, float prev_y, float prev_z);
+
+// Format live activity HUD banner text and emit 3D checkpoint beacon billboards.
+bool format_activity_hud(const veh::ActivityState& st, char* out, size_t out_cap);
+int  emit_checkpoint_beacon_billboards(const veh::ActivityState& st, uint32_t tick,
+                                       FxBillboard* out, int max_out, float ground_y = 2560.0f);
 
 }} // namespace trmod::veh_rt

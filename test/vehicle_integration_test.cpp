@@ -1028,6 +1028,757 @@ void test_round2_blocker_invariants() {
           "Finding 15: veh_audio::push_cue_3d preserves 3D world position for spatial attenuation & pan");
 }
 
+struct Round3PopBackend final : public IItemReservationBackend {
+    VehicleHandle owners[kItemBudgetLimit]{};
+    int reserve_calls = 0;
+    int release_calls = 0;
+    int reset_calls   = 0;
+
+    bool is_protected(int native_item) const override {
+        if (native_item < 0 || native_item >= kItemBudgetLimit) return true;
+        if (native_item == 0) return true;
+        if (native_item >= kFirstDriverItem && native_item <= kLastDriverItem) return true;
+        if (native_item >= kFirstCinemaItem && native_item <= kLastCinemaItem) return true;
+        return false;
+    }
+    bool reserve(VehicleHandle owner, int native_item) override {
+        ++reserve_calls;
+        if (!owner.valid() || is_protected(native_item)) return false;
+        if (owners[native_item].valid() && owners[native_item] != owner) return false;
+        owners[native_item] = owner;
+        return true;
+    }
+    bool release(VehicleHandle owner, int native_item) override {
+        ++release_calls;
+        if (native_item < 0 || native_item >= kItemBudgetLimit) return false;
+        if (!owners[native_item].valid() || owners[native_item] != owner) return false;
+        owners[native_item] = VehicleHandle{};
+        return true;
+    }
+    VehicleHandle owner_of(int native_item) const override {
+        if (native_item < 0 || native_item >= kItemBudgetLimit) return VehicleHandle{};
+        return owners[native_item];
+    }
+    void reset() override {
+        ++reset_calls;
+        for (int i = 0; i < kItemBudgetLimit; ++i) owners[i] = VehicleHandle{};
+    }
+};
+
+struct WalledCorridorWorld final : public veh::WorldQuery {
+    float floor_y = 2560.0f;
+    float min_x   = 19.0f * 1024.0f; // TR1 1024-u sector boundaries (matching Westborough high street)
+    float max_x   = 25.0f * 1024.0f;
+
+    GroundSample at(float x, float y, float /*z*/) override {
+        GroundSample g{};
+        if (x < min_x || x > max_x) {
+            g.wall = true;
+            g.floor = y;
+            return g;
+        }
+        g.floor = floor_y;
+        g.ceiling = -32000.0f;
+        g.surface = Surface::Asphalt;
+        return g;
+    }
+    bool solid(float /*x*/, float /*y*/, float /*z*/, float* dx, float* dz,
+               int* hit_instance, Vec3* normal, float* other_mass) override {
+        if (dx) *dx = 0.0f;
+        if (dz) *dz = 0.0f;
+        if (hit_instance) *hit_instance = -1;
+        if (normal) *normal = {0.0f, 0.0f, 0.0f};
+        if (other_mass) *other_mass = 0.0f;
+        return false;
+    }
+};
+
+void test_round3_fixes(const DefBank& bank) {
+    // Round 3 Fix 1a: Boarding / seated / exit pose planner for all 3 cars on BOTH sides
+    const VehicleDef* wd = bank.find("wendover");
+    const VehicleDef* tx = bank.find("wendover_taxi");
+    const VehicleDef* gt = bank.find("aldwych_gt");
+    const VehicleDef* m9 = bank.find("moorland90");
+    check(wd && tx && gt && m9, "Round 3.1: all 3 car definitions loaded");
+    if (wd && tx && gt && m9) {
+        const SeatDef* sw = &wd->seats[0];
+        const SeatDef* st = &tx->seats[0];
+        const SeatDef* sg = &gt->seats[0];
+        const SeatDef* sm = &m9->seats[0];
+
+        // Wendover & Taxi use low-roof aldwych GYM.MOT clips with cabin shift so head clears -548.4 roof
+        const CarRiderPlan w_er = select_car_rider_plan(139, sw,  1, CarRiderPhase::Enter, 0, true);
+        const CarRiderPlan w_el = select_car_rider_plan(139, sw, -1, CarRiderPhase::Enter, 0, true);
+        const CarRiderPlan w_dr = select_car_rider_plan(139, sw,  1, CarRiderPhase::Drive, 0, true);
+        const CarRiderPlan t_dr = select_car_rider_plan(137, st,  1, CarRiderPhase::Drive, 0, true);
+        check(w_er.use_mot_clip && std::strcmp(w_er.clip_name, "aldwych.enter.right") == 0 && w_er.enter_total == 28,
+              "Round 3.1: Wendover right enter uses aldwych.enter.right (28f)");
+        check(w_el.use_mot_clip && std::strcmp(w_el.clip_name, "aldwych.enter.left") == 0 && w_el.enter_total == 28,
+              "Round 3.1: Wendover left enter uses aldwych.enter.left (28f)");
+        check(w_dr.use_mot_clip && std::strcmp(w_dr.clip_name, "aldwych.steer") == 0 &&
+                  w_dr.root_dx == -19 && w_dr.root_dy == 108 && w_dr.root_dz == 67,
+              "Round 3.1: Wendover seated drive shifts into -548.4 cabin & steering wheel [160,-355,195]");
+        check(t_dr.use_mot_clip && std::strcmp(t_dr.clip_name, "aldwych.steer") == 0 && t_dr.root_dy == 108,
+              "Round 3.1: Hackney Cab seated drive clears -548.4 HD roof");
+
+        // Aldwych GT uses unshifted aldwych clips on both sides
+        const CarRiderPlan g_er = select_car_rider_plan(119, sg,  1, CarRiderPhase::Enter, 12, true);
+        const CarRiderPlan g_el = select_car_rider_plan(119, sg, -1, CarRiderPhase::Exit,  12, true);
+        const CarRiderPlan g_dr = select_car_rider_plan(119, sg,  1, CarRiderPhase::Drive,  0, true);
+        check(g_er.use_mot_clip && std::strcmp(g_er.clip_name, "aldwych.enter.right") == 0 && g_er.root_dy == 0,
+              "Round 3.1: Aldwych GT right enter uses aldwych.enter.right");
+        check(g_el.use_mot_clip && std::strcmp(g_el.clip_name, "aldwych.enter.left") == 0,
+              "Round 3.1: Aldwych GT left exit reverses aldwych.enter.left");
+        check(g_dr.use_mot_clip && std::strcmp(g_dr.clip_name, "aldwych.steer") == 0,
+              "Round 3.1: Aldwych GT driving uses aldwych.steer");
+
+        // Moorland 90: right uses PDP 1214, left uses GYM.MOT moorland.enter.left, drive uses PDP 1215
+        const CarRiderPlan m_er = select_car_rider_plan(140, sm,  1, CarRiderPhase::Enter, 10, true);
+        const CarRiderPlan m_el = select_car_rider_plan(140, sm, -1, CarRiderPhase::Enter, 10, true);
+        const CarRiderPlan m_dr = select_car_rider_plan(140, sm,  1, CarRiderPhase::Drive,  0, true);
+        check(!m_er.use_mot_clip && m_er.pdp_anim == 1214,
+              "Round 3.1: Moorland 90 right enter uses PDP 1214");
+        check(m_el.use_mot_clip && std::strcmp(m_el.clip_name, "moorland.enter.left") == 0,
+              "Round 3.1: Moorland 90 left enter uses GYM.MOT moorland.enter.left");
+        check(!m_dr.use_mot_clip && m_dr.pdp_anim == 1215,
+              "Round 3.1: Moorland 90 drive uses PDP 1215");
+
+        // Door open curve opens completely before step-in (frame 5) and shuts cleanly at enter_total
+        check(door_open_curve(0.0f, 34) < 0.01f &&
+                  door_open_curve(5.0f, 34) > 0.99f &&
+                  door_open_curve(18.0f, 34) > 0.99f &&
+                  door_open_curve(34.0f, 34) < 0.01f,
+              "Round 3.1: door_open_curve opens by frame 5, stays 1.0 during step-in, shuts at end");
+
+        int16_t bnd[6] = {-200, 200, -520, 0, -100, 100};
+        int16_t rt[3]  = {175, -270, -15};
+        shift_packed_frame_root(bnd, rt, -15, 10, 20);
+        check(rt[0] == 160 && rt[1] == -260 && rt[2] == 5 && bnd[2] == -510 && bnd[3] == 10,
+              "Round 3.1: shift_packed_frame_root updates bounds and root cleanly");
+    }
+
+    // Round 3 Fix 1b: 32-bone HD hierarchical meshtree FK (doors + child glass + pivoted wheel spin + collapse)
+    {
+        // Minimal 7-bone tree matching Wendover topology:
+        // 0: chassis (0,0,0)
+        // 1: rim_fr (298,-134,560), parent 0, push (2)
+        // 2: tyre_fr (0,0,0 from rim_fr), parent 1, continue (0)
+        // 3: door_fr (326,-280,345), parent 0, pop+push (3)
+        // 4: glass_door_fr (-30,-175,-255 from door_fr -> bind 296,-455,90), parent 3, continue (0)
+        // 5: door_fl (-326,-280,345), parent 0, pop (1)
+        // 6: glass_door_fl (30,-175,-255 from door_fl -> bind -296,-455,90), parent 5, continue (0)
+        const int32_t tree[6 * 4] = {
+            2,  298, -134,  560,
+            0,    0,    0,    0,
+            3,  326, -280,  345,
+            0,  -30, -175, -255,
+            1, -326, -280,  345,
+            0,   30, -175, -255
+        };
+        float mats[7 * 12]{};
+        // Identity bone 0 at world offset (1000, 2560, 5000)
+        mats[0] = 1.0f; mats[3] = 1000.0f;
+        mats[5] = 1.0f; mats[7] = 2560.0f;
+        mats[10] = 1.0f; mats[11] = 5000.0f;
+
+        float rot[32][3]{};
+        float trn[32][3]{};
+
+        // Bind pose: every bone skin matrix must equal bone 0!
+        check(compute_vehicle_skin_matrices(mats, 7, tree, 0x7Fu, rot, trn),
+              "Round 3.1: compute_vehicle_skin_matrices succeeds on bind pose");
+        bool bind_ok = true;
+        for (int k = 1; k < 7; ++k) {
+            for (int j = 0; j < 12; ++j) {
+                if (std::fabs(mats[k * 12 + j] - mats[j]) > 1e-3f) bind_ok = false;
+            }
+        }
+        check(bind_ok, "Round 3.1: bind-pose HD skinning matrices match bone-0 identity");
+
+        // Pose: open door_fr -65 deg, spin rim_fr +90 deg with -30 u suspension compression, detach door_fl (bit 5 = 0)
+        constexpr float kPiLocal = 3.14159265358979323846f;
+        rot[1][0] = 0.5f * kPiLocal;  // rim_fr 90 deg spin
+        trn[1][1] = -30.0f;           // suspension compression
+        rot[3][1] = -65.0f * kPiLocal / 180.0f; // door_fr open outward (+X)
+        const uint32_t bits = 0x7Fu & ~(1u << 5);
+        check(compute_vehicle_skin_matrices(mats, 7, tree, bits, rot, trn),
+              "Round 3.1: posed HD skinning matrices succeed");
+
+        auto xform = [&](int bone, float vx, float vy, float vz, float out[3]) {
+            const float* m = mats + bone * 12;
+            out[0] = m[0] * vx + m[1] * vy + m[2] * vz + m[3];
+            out[1] = m[4] * vx + m[5] * vy + m[6] * vz + m[7];
+            out[2] = m[8] * vx + m[9] * vy + m[10] * vz + m[11];
+        };
+
+        // Hinge vertex (326,-280,345) stays anchored at (1326, 2280, 5345)
+        float p_hinge[3]{}, p_tip[3]{}, p_glass[3]{}, p_hub[3]{}, p_tyre[3]{};
+        xform(3, 326.0f, -280.0f, 345.0f, p_hinge);
+        xform(3, 326.0f, -280.0f, -90.0f, p_tip);
+        xform(4, 296.0f, -455.0f,  90.0f, p_glass);
+        xform(1, 298.0f, -134.0f, 560.0f, p_hub);
+        xform(2, 298.0f, -134.0f, 560.0f, p_tyre);
+
+        check(std::fabs(p_hinge[0] - 1326.0f) < 0.5f && std::fabs(p_hinge[2] - 5345.0f) < 0.5f,
+              "Round 3.1: open door_fr stays locked on its A-pillar hinge");
+        check(p_tip[0] > 1700.0f,
+              "Round 3.1: open door_fr trailing edge swings outward > 370 u into +X");
+        check(p_glass[0] > 1500.0f,
+              "Round 3.1: child glass_door_fr swings rigidly outward with door_fr");
+        check(std::fabs(p_hub[0] - 1298.0f) < 0.5f && std::fabs(p_hub[1] - (2560.0f - 164.0f)) < 0.5f &&
+                  std::fabs(p_hub[2] - 5560.0f) < 0.5f && std::fabs(p_tyre[1] - p_hub[1]) < 0.5f,
+              "Round 3.1: spinning rim_fr & child tyre_fr stay centered on hub pivot + suspension travel");
+        check(mats[5 * 12 + 0] == 0.0f && mats[5 * 12 + 5] == 0.0f && mats[5 * 12 + 10] == 0.0f,
+              "Round 3.1: detached door_fl collapses cleanly to zero rotation");
+    }
+
+    // Round 3 Fix 2: Hard per-frame HD cap (max_hd_cars=6) + multi-pass deduplication (3 passes/frame -> 6, NOT 18!)
+    {
+        lod_stats().clear_frame_masks();
+        lod_stats().reset_window(nullptr, nullptr, nullptr, nullptr, nullptr);
+        constexpr int kCap = 6;
+        // Simulate 3 render passes in a single frame across 32 distinct cars:
+        // 8 candidates request HD (only first 6 may claim HD; items 6 & 7 must downgrade to Classic!),
+        // 15 request Classic, 9 are Culled.
+        int downgraded_passes = 0;
+        for (int pass = 0; pass < 3; ++pass) {
+            for (int i = 0; i < 8; ++i) {
+                const int item_idx = 84 + i;
+                VehicleLod lod = VehicleLod::Hd;
+                if (!lod_stats().try_claim_hd_slot(item_idx, kCap)) {
+                    lod = VehicleLod::Classic;
+                    ++downgraded_passes;
+                }
+                lod_stats().record_draw(item_idx, lod, i == 0);
+            }
+            for (int i = 8; i < 23; ++i) {
+                lod_stats().record_draw(84 + i, VehicleLod::Classic, false);
+            }
+            for (int i = 23; i < 32; ++i) {
+                lod_stats().record_draw(84 + i, VehicleLod::Culled, false);
+            }
+        }
+        lod_stats().on_render_frame();
+        uint32_t shd = 0, scls = 0, scul = 0, swrk = 0, sfrm = 0;
+        lod_stats().reset_window(&shd, &scls, &scul, &swrk, &sfrm);
+        check(sfrm == 1u && shd == 6u && scls == 17u && scul == 9u && swrk == 1u && downgraded_passes == 6,
+              "Round 3.2: 3-pass render frame deduplicates to exact unique cars (hd=6 classic=17 culled=9) and caps HD at 6");
+    }
+
+    // Round 3 Fix 3: Scripted drive aldwych_gt ("g90 r15 g40 b30") stays on floor, collides with walls, believable 3s distance
+    if (gt) {
+        WalledCorridorWorld corridor;
+        // Also verify VehicleRegistry::acquire_carrier initializes equilibrium suspension (no tick-0 bounce!)
+        VehicleRegistry reg_eq;
+        reg_eq.set_def_bank(&bank);
+        reg_eq.register_traffic(119, "wendover", 139, 119, 20000.0f, 2560.0f, 90000.0f, 0.0f, 120);
+        VehicleHandle ah = reg_eq.acquire_carrier("aldwych_gt", CarrierRole::DataOnlyTest, -1, "",
+                                                  0.0f, 0.0f, 0.0f, 1.0f,
+                                                  21.8f * 1024.0f, 2560.0f, 93.5f * 1024.0f, 0.0f, 120);
+        VehicleInstance* ainst = reg_eq.find(ah);
+        check(ainst != nullptr && ainst->sim.wheel_ground[0] && ainst->sim.wheel_comp[0] > 5.0f,
+              "Round 3.3: acquired carrier initializes equilibrium suspension (no tick-0 launch)");
+        SimState s = ainst ? ainst->sim : SimState{};
+        if (!ainst) veh::place(s, corridor, *gt, 21.8f * 1024.0f, 2560.0f, 93.5f * 1024.0f, 0.0f);
+        UpgradeLevels upg{};
+        DriveEffects fx{};
+
+        const float z0 = s.z;
+        float max_spd = 0.0f;
+        float max_y_dev = 0.0f;
+        // Phase 1: g90 (3.0 s full throttle straight) with runtime post-step stabilization
+        for (int t = 0; t < 90; ++t) {
+            const float px = s.x, py = s.y, pz = s.z;
+            Input in{};
+            in.gas = 1.0f;
+            veh::step(s, in, corridor, *gt, upg, fx, 0.0f, 1.0f);
+            stabilize_vehicle_step(s, *gt, corridor, px, py, pz);
+            const float sp = std::hypot(s.vx, s.vz);
+            if (sp > max_spd) max_spd = sp;
+            const float yd = std::fabs(s.y - 2560.0f);
+            if (yd > max_y_dev) max_y_dev = yd;
+        }
+        const float dist_3s_blk = (s.z - z0) / 1024.0f;
+        check(dist_3s_blk >= 10.0f && dist_3s_blk <= 22.0f,
+              "Round 3.3: Aldwych GT 3s top-speed sprint covers believable distance (10..22 blk)");
+        check(max_spd <= gt->handling.top_speed * 1.15f,
+              "Round 3.3: Aldwych GT never exceeds physical top speed (no 747 u/t catapult)");
+        check(max_y_dev < 40.0f,
+              "Round 3.3: Aldwych GT stays planted on road floor y=2560 during 3s sprint");
+
+        // Phase 2: r15, g40, b30 turning right into street wall (must collide, never tunnel or fall!)
+        bool wall_hit = false;
+        for (int t = 0; t < 85; ++t) {
+            const float px = s.x, py = s.y, pz = s.z;
+            Input in{};
+            if (t < 15) in.steer = 1.0f;
+            else if (t < 55) in.gas = 1.0f;
+            else in.brake = 1.0f;
+            veh::step(s, in, corridor, *gt, upg, fx, 0.0f, 1.0f);
+            stabilize_vehicle_step(s, *gt, corridor, px, py, pz);
+            if (s.crash_dv > 5.0f) wall_hit = true;
+            const float yd = std::fabs(s.y - 2560.0f);
+            if (yd > max_y_dev) max_y_dev = yd;
+        }
+        check(wall_hit && s.x <= corridor.max_x + 4.0f && s.x >= corridor.min_x - 4.0f,
+              "Round 3.3: Aldwych GT collides cleanly with corridor wall without tunneling");
+        check(max_y_dev < 50.0f,
+              "Round 3.3: Aldwych GT never falls through floor during scripted drive + wall impact");
+    }
+
+    // Round 3 Fix 4: Injected Population Core IItemReservationBackend preserved across reset() / reload
+    {
+        Round3PopBackend pop_backend;
+        VehicleRegistry reg;
+        reg.set_def_bank(&bank);
+        reg.set_reservation_backend(&pop_backend);
+        check(reg.reservation_backend() == &pop_backend,
+              "Round 3.4: set_reservation_backend binds external Population Core backend");
+
+        VehicleHandle t1 = reg.register_traffic(84, "wendover", 139, 84, 20000.0f, 2560.0f, 90000.0f, 0.0f, 120);
+        VehicleHandle c1 = reg.acquire_carrier("aldwych_gt", CarrierRole::RareSpawn, -1, "esplanade_evening",
+                                               0.0f, 0.0f, 0.0f, 1.0f, 50000.0f, 2560.0f, 100000.0f, 0.0f, 153);
+        const int calls_before = pop_backend.reserve_calls;
+        check(t1.valid() && c1.valid() && calls_before >= 2 && pop_backend.owner_of(84) == c1,
+              "Round 3.4: external backend owns traffic & leased vehicle items before reload");
+
+        // Simulate level exit / reload via no-arg reset()
+        const int resets_before = pop_backend.reset_calls;
+        reg.reset();
+        check(reg.reservation_backend() == &pop_backend && pop_backend.reset_calls == resets_before + 1 &&
+                  !pop_backend.owner_of(84).valid(),
+              "Round 3.4: VehicleRegistry::reset() preserves injected backend and clears reservations");
+
+        // Re-populate after reload and confirm Population Core still owns all vehicle items
+        VehicleHandle t2 = reg.register_traffic(84, "wendover", 139, 84, 20000.0f, 2560.0f, 90000.0f, 0.0f, 120);
+        VehicleHandle c2 = reg.acquire_carrier("moorland90", CarrierRole::OwnedBay, 0, "",
+                                               0.0f, 0.0f, 0.0f, 1.0f, 74000.0f, 2560.0f, 47000.0f, 0.0f, 77);
+        check(t2.valid() && c2.valid() && pop_backend.reserve_calls > calls_before &&
+                  pop_backend.owner_of(84) == c2,
+              "Round 3.4: Population Core backend continues owning vehicle items after reload");
+
+        // Explicit detach returns to default internal backend
+        reg.set_reservation_backend(nullptr);
+        check(reg.reservation_backend() != &pop_backend && reg.reservation_backend() != nullptr,
+              "Round 3.4: set_reservation_backend(nullptr) explicitly detaches to default backend");
+    }
+
+    // Round 3 Fix 5: Roadside 3D checkpoint beacons & Activity HUD timer formatting
+    {
+        const ActivityDef* acts = nullptr;
+        const int nacts = built_in_activities(&acts);
+        check(nacts > 0 && acts != nullptr, "Round 3.5: built-in activities available");
+        if (nacts > 0 && acts) {
+            ActivityState ast{};
+            activity_start(ast, acts[0], 0.0f);
+            ast.elapsed_ticks = 430; // 14.3 s
+            char hud[160] = {};
+            const bool ok_hud = format_activity_hud(ast, hud, sizeof(hud));
+            check(ok_hud && std::strstr(hud, "CP 1/") != nullptr && std::strstr(hud, "0:14.3") != nullptr,
+                  "Round 3.5: format_activity_hud renders activity name, checkpoint progress, and timer");
+
+            FxBillboard bbs[16]{};
+            const int nb = emit_checkpoint_beacon_billboards(ast, 120u, bbs, 16);
+            const float exp_x = ast.bound_def.points[0].x_blk * 1024.0f;
+            const float exp_z = ast.bound_def.points[0].z_blk * 1024.0f;
+            check(nb == 10 && std::fabs(bbs[0].x - exp_x) < 1.0f && std::fabs(bbs[0].z - exp_z) < 1.0f &&
+                      bbs[5].y < bbs[0].y - 500.0f,
+                  "Round 3.5: emit_checkpoint_beacon_billboards emits tall glowing 3D beacon at next checkpoint");
+        }
+    }
+}
+
+struct FaultInjectPopBackend final : public IItemReservationBackend {
+    VehicleHandle owners[kItemBudgetLimit]{};
+    bool fail_next_release = false;
+    bool fail_next_reserve = false;
+    int  fail_reserve_count = 0;
+    int  reserve_calls = 0;
+    int  release_calls = 0;
+    int  reset_calls   = 0;
+
+    bool is_protected(int native_item) const override {
+        if (native_item <= 0 || native_item >= kItemBudgetLimit) return true;
+        if (native_item >= kFirstDriverItem && native_item <= kLastDriverItem) return true;
+        if (native_item >= kFirstCinemaItem && native_item <= kLastCinemaItem) return true;
+        return false;
+    }
+    bool reserve(VehicleHandle owner, int native_item) override {
+        ++reserve_calls;
+        if (fail_next_reserve) { fail_next_reserve = false; return false; }
+        if (fail_reserve_count > 0) { --fail_reserve_count; return false; }
+        if (!owner.valid() || is_protected(native_item)) return false;
+        if (owners[native_item].valid() && owners[native_item] != owner) return false;
+        owners[native_item] = owner;
+        return true;
+    }
+    bool release(VehicleHandle owner, int native_item) override {
+        ++release_calls;
+        if (fail_next_release) { fail_next_release = false; return false; }
+        if (native_item < 0 || native_item >= kItemBudgetLimit) return false;
+        if (!owners[native_item].valid() || owners[native_item] != owner) return false;
+        owners[native_item] = VehicleHandle{};
+        return true;
+    }
+    VehicleHandle owner_of(int native_item) const override {
+        if (native_item < 0 || native_item >= kItemBudgetLimit) return VehicleHandle{};
+        return owners[native_item];
+    }
+    void reset() override {
+        ++reset_calls;
+        for (int i = 0; i < kItemBudgetLimit; ++i) owners[i] = VehicleHandle{};
+    }
+    void set_foreign_claim(int native_item, VehicleHandle h) {
+        if (native_item >= 0 && native_item < kItemBudgetLimit) owners[native_item] = h;
+    }
+};
+
+// Parse an optional HD TRM file (if available in ..\jobs\vmodels\bundle\ITEM\) to measure actual
+// outer roof height directly above a seat (x_s, z_s) and inspect door-bone floor-pan leakage.
+bool inspect_trm_roof_and_door(const char* rel_path, float seat_x, float seat_z,
+                               float& out_roof_min_y, int& out_door_floor_tris, int& out_door_trimmed_floor,
+                               int& out_door_flank_kept, const float trim[4]) {
+    std::ifstream in(rel_path, std::ios::binary);
+    if (!in) return false;
+    const std::vector<uint8_t> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (raw.size() < 24 || raw[0] != 'T' || raw[1] != 'R' || raw[2] != 'M' || raw[3] != 2) return false;
+    auto u32 = [&](size_t o) -> uint32_t { uint32_t v = 0; std::memcpy(&v, raw.data() + o, 4); return v; };
+    auto f32 = [&](size_t o) -> float { float v = 0; std::memcpy(&v, raw.data() + o, 4); return v; };
+    size_t pos = 4;
+    const uint32_t nsh = u32(pos); pos += 4 + static_cast<size_t>(nsh) * 44u;
+    if (pos + 4 > raw.size()) return false;
+    const uint32_t ntex = u32(pos); pos += 4 + static_cast<size_t>(ntex) * 2u;
+    pos = (pos + 3u) & ~size_t(3u);
+    if (pos + 12 > raw.size()) return false;
+    const uint32_t nidx = u32(pos + 4);
+    const uint32_t nv   = u32(pos + 8);
+    pos += 12;
+    pos += static_cast<size_t>(nidx) * 2u;
+    pos = (pos + 3u) & ~size_t(3u);
+    if (pos + static_cast<size_t>(nv) * 24u > raw.size()) return false;
+
+    out_roof_min_y = 0.0f;
+    out_door_floor_tris = 0;
+    out_door_trimmed_floor = 0;
+    out_door_flank_kept = 0;
+    for (uint32_t i = 0; i < nv; ++i) {
+        const size_t vo = pos + static_cast<size_t>(i) * 24u;
+        const float vx = f32(vo);
+        const float vy = f32(vo + 4);
+        const float vz = f32(vo + 8);
+        const uint8_t b = raw[vo + 16];
+        if (b == 0 && std::fabs(vx - seat_x) < 75.0f && std::fabs(vz - seat_z) < 95.0f && vy < -450.0f) {
+            if (out_roof_min_y == 0.0f || vy < out_roof_min_y) out_roof_min_y = vy;
+        }
+        if (b == 12) {
+            if (vy > -84.0f && std::fabs(vx) < 290.0f) {
+                ++out_door_floor_tris;
+                if (vehicle_door_vertex_trimmed(trim, std::fabs(vx), vy)) ++out_door_trimmed_floor;
+            }
+            if (std::fabs(vx) > 308.0f && vy < -120.0f && vy > -360.0f) {
+                if (!vehicle_door_vertex_trimmed(trim, std::fabs(vx), vy)) ++out_door_flank_kept;
+            }
+        }
+    }
+    return out_roof_min_y < -450.0f;
+}
+
+void test_round4_fixes(const DefBank& bank) {
+    // -----------------------------------------------------------------------
+    // Round 4 Fix 1: Rider boarding, seated driving under HD roof, door close before move, reverse exit
+    // -----------------------------------------------------------------------
+    struct CarModelCheck {
+        int         oid;
+        const char* def_id;
+        const char* trm_rel;
+        float       expected_roof_y;
+    };
+    const CarModelCheck models[4] = {
+        {139, "wendover",      "..\\jobs\\vmodels\\bundle\\ITEM\\WBSALOON.TRM",  -548.4f},
+        {137, "wendover_taxi", "..\\jobs\\vmodels\\bundle\\ITEM\\WBCAB.TRM",     -548.4f},
+        {119, "aldwych_gt",    "..\\jobs\\vmodels\\bundle\\ITEM\\ALDWYCHGT.TRM", -555.0f},
+        {140, "moorland90",    "..\\jobs\\vmodels\\bundle\\ITEM\\WB90.TRM",      -894.8f},
+    };
+
+    for (const auto& mc : models) {
+        const VehicleDef* def = bank.find(mc.def_id);
+        check(def != nullptr, (std::string("Round 4.1: loaded def ") + mc.def_id).c_str());
+        const CarSeatRig rig = car_seat_rig(mc.oid, def);
+
+        // If the real HD TRM bundle is present alongside the worktree, verify roof directly from the TRM!
+        float trm_roof_y = mc.expected_roof_y;
+        float trim_tmp[4]{};
+        vehicle_door_trim_params(mc.oid, trim_tmp);
+        int df_n = 0, df_trim = 0, df_kept = 0;
+        const bool have_trm = inspect_trm_roof_and_door(mc.trm_rel, rig.seat_x, rig.seat_z - 55.0f,
+                                                        trm_roof_y, df_n, df_trim, df_kept, trim_tmp);
+        const float roof_outer = have_trm ? trm_roof_y : rig.roof_outer_y;
+
+        // Seated driving pose across full steering range (-1, 0, +1)
+        bool seat_ok = true;
+        bool head_under_roof = true;
+        bool hands_on_wheel = true;
+        bool feet_in_cabin = true;
+        for (float st : {-1.0f, 0.0f, 1.0f}) {
+            LaraRiderFrame rf{};
+            LaraPoseEval ev{};
+            solve_car_rider_frame(rig, 1, CarRiderPhase::Drive, static_cast<float>(rig.enter_ticks), st, rf);
+            eval_lara_frame_pose(rf, ev);
+            // Pelvis seated inside cabin at seat cushion height
+            if (std::fabs(ev.joint[0][0] - rig.seat_x) > 10.0f ||
+                std::fabs(ev.joint[0][1] - rig.seat_cushion_y) > 36.0f ||
+                std::fabs(ev.joint[0][0]) >= rig.half_width - 80.0f) {
+                seat_ok = false;
+            }
+            // BOTH Classic & HD head crown strictly below outer roof AND inner headliner!
+            if (ev.head_crown_cl_y <= roof_outer + 45.0f ||
+                ev.head_crown_hd_y <= roof_outer + 22.0f ||
+                ev.head_crown_hd_y <= rig.roof_inner_y + 8.0f) {
+                head_under_roof = false;
+            }
+            // Hands reach steering wheel rim (within 38 u of wheel center +/- wheel_radius)
+            for (int hj : {10, 13}) {
+                const float d_wc = std::sqrt((ev.joint[hj][0] - rig.wheel_x) * (ev.joint[hj][0] - rig.wheel_x) +
+                                             (ev.joint[hj][1] - rig.wheel_y) * (ev.joint[hj][1] - rig.wheel_y) +
+                                             (ev.joint[hj][2] - rig.wheel_z) * (ev.joint[hj][2] - rig.wheel_z));
+                if (std::fabs(d_wc - rig.wheel_radius) > 40.0f) hands_on_wheel = false;
+            }
+            // Feet inside cabin width and footwell
+            for (int fj : {3, 6}) {
+                if (std::fabs(ev.joint[fj][0]) >= rig.half_width - 40.0f || ev.joint[fj][1] > -50.0f) {
+                    feet_in_cabin = false;
+                }
+            }
+        }
+        check(seat_ok, (std::string("Round 4.1: ") + mc.def_id + " seated pelvis aligns with HD seat cushion inside cabin").c_str());
+        check(head_under_roof, (std::string("Round 4.1: ") + mc.def_id + " Classic & HD head crown clear HD roof line").c_str());
+        check(hands_on_wheel && feet_in_cabin, (std::string("Round 4.1: ") + mc.def_id + " hands grip steering wheel & feet in footwell").c_str());
+
+        // Enter & Exit choreography on BOTH right (+1) and left (-1) sides
+        for (int side : {1, -1}) {
+            const int tot = rig.enter_ticks;
+            bool door_seq_ok = (door_open_curve(0.0f, tot) < 0.01f) &&
+                               (door_open_curve(5.0f, tot) > 0.99f) &&
+                               (door_open_curve(20.0f, tot) > 0.99f) &&
+                               (door_open_curve(static_cast<float>(tot), tot) < 0.01f);
+            bool no_split_ok = true;
+            bool climb_roof_ok = true;
+            bool seated_before_close = false;
+            bool start_outside_ok = false;
+
+            for (int t = 0; t <= tot; ++t) {
+                LaraRiderFrame rf{};
+                LaraPoseEval ev{};
+                solve_car_rider_frame(rig, side, CarRiderPhase::Enter, static_cast<float>(t), 0.0f, rf);
+                eval_lara_frame_pose(rf, ev);
+                if (t == 0) {
+                    start_outside_ok = (std::fabs(ev.joint[0][0] - static_cast<float>(side) * rig.entry_x) < 12.0f) &&
+                                       (std::fabs(ev.joint[0][1] - (-439.0f)) < 12.0f);
+                }
+                const float foot_sep = std::sqrt((ev.joint[3][0] - ev.joint[6][0]) * (ev.joint[3][0] - ev.joint[6][0]) +
+                                                 (ev.joint[3][1] - ev.joint[6][1]) * (ev.joint[3][1] - ev.joint[6][1]) +
+                                                 (ev.joint[3][2] - ev.joint[6][2]) * (ev.joint[3][2] - ev.joint[6][2]));
+                if (foot_sep > 420.0f) no_split_ok = false;
+                // Once pelvis is inside cabin width, head crown must stay under the outer roof!
+                if (std::fabs(ev.joint[0][0]) < rig.half_width - 25.0f && ev.head_crown_hd_y <= roof_outer + 5.0f) {
+                    climb_roof_ok = false;
+                }
+                if (t == tot - 7) {
+                    // Already seated inside driver seat before door begins closing!
+                    seated_before_close = (std::fabs(ev.joint[0][0] - rig.seat_x) < 18.0f) &&
+                                          (std::fabs(ev.joint[0][1] - rig.seat_y) < 18.0f);
+                }
+            }
+            // Exit reverses seamlessly back to standing outside on the chosen side
+            LaraRiderFrame xf_start{}, xf_end{};
+            LaraPoseEval xev_start{}, xev_end{};
+            solve_car_rider_frame(rig, side, CarRiderPhase::Exit, static_cast<float>(tot), 0.0f, xf_start);
+            solve_car_rider_frame(rig, side, CarRiderPhase::Exit, 0.0f, 0.0f, xf_end);
+            eval_lara_frame_pose(xf_start, xev_start);
+            eval_lara_frame_pose(xf_end, xev_end);
+            const bool exit_rev_ok = (std::fabs(xev_start.joint[0][0] - rig.seat_x) < 12.0f) &&
+                                     (std::fabs(xev_end.joint[0][0] - static_cast<float>(side) * rig.entry_x) < 12.0f);
+
+            const std::string tag = std::string("Round 4.1: ") + mc.def_id + (side > 0 ? " right" : " left");
+            check(door_seq_ok && start_outside_ok && seated_before_close && exit_rev_ok,
+                  (tag + " enter/exit sequence opens door, seats inside before close, reverses on exit").c_str());
+            check(no_split_ok && climb_roof_ok,
+                  (tag + " climb-in avoids wide leg split and clears HD roofline inside cabin").c_str());
+        }
+    }
+
+    // Approach walk cycle evaluates cleanly with feet near road
+    {
+        LaraRiderFrame wf{};
+        LaraPoseEval wev{};
+        solve_car_walk_frame(1.2f, wf);
+        eval_lara_frame_pose(wf, wev);
+        check(wev.joint[0][1] < -400.0f && wev.joint[3][1] > -110.0f && wev.joint[6][1] > -110.0f,
+              "Round 4.1: walk-to-door pose keeps feet grounded near road level");
+    }
+
+    // -----------------------------------------------------------------------
+    // Round 4 Fix 2: Population-core VehicleRegistry guarantees (REVIEW5/6 Section A)
+    // -----------------------------------------------------------------------
+    {
+        FaultInjectPopBackend fb;
+        VehicleRegistry reg;
+        reg.set_def_bank(&bank);
+        reg.set_reservation_backend(&fb);
+
+        // 2a. Bare reset() keeps the injected backend
+        VehicleHandle p0 = reg.register_traffic(129, "wendover", 139, 129, 20000.0f, 2560.0f, 90000.0f, 0.0f, 120);
+        const int resets0 = fb.reset_calls;
+        reg.reset();
+        VehicleHandle p1 = reg.register_traffic(129, "wendover", 139, 129, 20000.0f, 2560.0f, 90000.0f, 0.0f, 120);
+        check(p0.valid() && p1.valid() && reg.reservation_backend() == &fb &&
+                  fb.reset_calls == resets0 + 1 && fb.owner_of(129) == p1,
+              "Round 4.2a: ordinary reset() retains injected backend and re-backs new reservations");
+
+        // 2b. Checked atomic transfers on acquire_carrier & release_carrier (release refused, reserve refused, double-fault)
+        reg.reset();
+        GarageData g{};
+        VehicleHandle pat84 = reg.register_traffic(84, "wendover", 139, 84, -100000.0f, 2560.0f, -100000.0f, 0.0f, 120);
+        VehicleHandle pat85 = reg.register_traffic(85, "wendover", 139, 85, -110000.0f, 2560.0f, -110000.0f, 0.0f, 120);
+        check(pat84.valid() && pat85.valid(), "Round 4.2b: traffic patrols 84 & 85 registered");
+
+        // Acquire refusal 1: release refused -> patrol untouched, one_off_world_live still false
+        fb.fail_next_release = true;
+        VehicleHandle bad_acq1 = reg.acquire_carrier("aldwych_special", CarrierRole::RareSpawn, -1, "a37_north_bend",
+                                                     0.0f, 0.0f, 0.0f, 1.0f, 50000.0f, 2560.0f, 100000.0f, 0.0f, 153, &g);
+        std::string err;
+        check(!bad_acq1.valid() && fb.owner_of(85) == pat85 && !one_off_is_world_live(g, "aldwych_special") &&
+                  reg.verify_invariants(&g, &err),
+              "Round 4.2b: acquire_carrier leaves patrol & garage intact when release() is refused");
+
+        // Acquire refusal 2: reserve refused (rollback reserve succeeds) -> patrol untouched
+        fb.fail_next_reserve = true;
+        VehicleHandle bad_acq2 = reg.acquire_carrier("aldwych_special", CarrierRole::RareSpawn, -1, "a37_north_bend",
+                                                     0.0f, 0.0f, 0.0f, 1.0f, 50000.0f, 2560.0f, 100000.0f, 0.0f, 153, &g);
+        check(!bad_acq2.valid() && fb.owner_of(85) == pat85 && !one_off_is_world_live(g, "aldwych_special") &&
+                  reg.verify_invariants(&g, &err),
+              "Round 4.2b: acquire_carrier rolls back cleanly when reserve() is refused");
+
+        // Successful acquire of one-off -> world_live == true
+        VehicleHandle loan = reg.acquire_carrier("aldwych_special", CarrierRole::RareSpawn, -1, "a37_north_bend",
+                                                 0.0f, 0.0f, 0.0f, 1.0f, 50000.0f, 2560.0f, 100000.0f, 0.0f, 153, &g);
+        const int loan_item = reg.find(loan) ? reg.find(loan)->native_item : -1;
+        check(loan.valid() && loan_item == 85 && one_off_is_world_live(g, "aldwych_special") &&
+                  fb.owner_of(85) == loan,
+              "Round 4.2b: one-off acquire commits ownership and world_live together");
+
+        // Return refusal 1: release refused -> lessee, backup, patrol, and one_off_world_live all stay 100% intact!
+        fb.fail_next_release = true;
+        const bool rel_fail1 = reg.release_carrier(loan, &g);
+        check(!rel_fail1 && reg.find(loan) != nullptr && fb.owner_of(85) == loan &&
+                  one_off_is_world_live(g, "aldwych_special") && reg.verify_invariants(&g, &err),
+              "Round 4.2b: release_carrier keeps lessee & world_live intact when release() is refused");
+
+        // Return refusal 2: patrol reserve refused (rollback reserve to lessee succeeds) -> lessee & world_live stay intact!
+        fb.fail_next_reserve = true;
+        const bool rel_fail2 = reg.release_carrier(loan, &g);
+        check(!rel_fail2 && reg.find(loan) != nullptr && fb.owner_of(85) == loan &&
+                  one_off_is_world_live(g, "aldwych_special") && reg.verify_invariants(&g, &err),
+              "Round 4.2b: release_carrier rolls back cleanly & preserves world_live when patrol reserve() is refused");
+
+        // Return double-fault: patrol reserve AND rollback reserve both fail -> explicit recovery state, invariants hold!
+        fb.fail_reserve_count = 2;
+        const bool rel_df = reg.release_carrier(loan, &g);
+        const CarrierBackup* bk85 = reg.backup_for_item(85);
+        check(!rel_df && reg.last_transfer_error() == TransferError::RollbackFailed &&
+                  bk85 && bk85->recovery_needed && !fb.owner_of(85).valid() &&
+                  reg.verify_invariants(&g, &err),
+              "Round 4.2b: release_carrier enters explicit recovery state on double-fault rollback failure");
+
+        // 2c. Transactional snapshot restore (unchanged bindings untouched; changed refusal rolls back cleanly!)
+        reg.reset();
+        VehicleHandle r84 = reg.register_traffic(84, "wendover", 139, 84, -100000.0f, 2560.0f, -100000.0f, 0.0f, 120);
+        VehicleHandle r239 = reg.register_fixed(239, "moorland90", 140, 22000.0f, 2560.0f, 86000.0f, 0.0f, 120);
+        RegistrySnapshot snap0{};
+        reg.take_snapshot(snap0);
+
+        const int res_b = fb.reserve_calls, rel_b = fb.release_calls, rst_b = fb.reset_calls;
+        const bool noop_ok = reg.restore_snapshot(snap0);
+        check(noop_ok && fb.reserve_calls == res_b && fb.release_calls == rel_b && fb.reset_calls == rst_b &&
+                  fb.owner_of(84) == r84 && fb.owner_of(239) == r239,
+              "Round 4.2c: unchanged restore_snapshot makes ZERO backend calls (preserves attached population actors)");
+
+        // Mutate 84 (borrow carrier), keep 239 unchanged; refuse restore -> stays on borrowed handle!
+        VehicleHandle b1 = reg.acquire_carrier("aldwych_gt", CarrierRole::RareSpawn, -1, "",
+                                               0.0f, 0.0f, 0.0f, 1.0f, 50000.0f, 2560.0f, 100000.0f, 0.0f, 153);
+        check(b1.valid() && fb.owner_of(84) == b1, "Round 4.2c: borrowed 84 before transactional restore test");
+        fb.fail_next_reserve = true;
+        const bool bad_rest = reg.restore_snapshot(snap0);
+        check(!bad_rest && fb.owner_of(84) == b1 && reg.find(b1) != nullptr &&
+                  fb.owner_of(239) == r239 && reg.verify_invariants(nullptr, &err),
+              "Round 4.2c: failed restore_snapshot rolls back cleanly without corrupting current state");
+
+        // Now allow restore -> only 84 is touched (239 untouched, zero backend reset()!)
+        const int rst_before2 = fb.reset_calls;
+        const bool good_rest = reg.restore_snapshot(snap0);
+        check(good_rest && fb.reset_calls == rst_before2 && fb.owner_of(84) == r84 &&
+                  fb.owner_of(239) == r239 && reg.verify_invariants(nullptr, &err),
+              "Round 4.2c: restore_snapshot transfers only changed items without backend reset()");
+
+        // 2d. Handle issuance stays strictly monotonic across rollback (stale handle cannot delete new loan!)
+        VehicleHandle b2 = reg.acquire_carrier("aldwych_gt", CarrierRole::RareSpawn, -1, "",
+                                               0.0f, 0.0f, 0.0f, 1.0f, 50000.0f, 2560.0f, 100000.0f, 0.0f, 153);
+        check(b2.valid() && b2 != b1 && b2.id > b1.id && b2.gen > b1.gen,
+              "Round 4.2d: post-rollback borrow issues strictly newer handle (never reissues rolled-back identity)");
+        const bool stale_rel = reg.release_carrier(b1);
+        check(!stale_rel && reg.find(b2) != nullptr && fb.owner_of(84) == b2 && reg.verify_invariants(nullptr, &err),
+              "Round 4.2d: releasing stale pre-rollback handle fails safely and never deletes new loan");
+
+        // 2e. Explicit unbind & external backend lifetime contract + ScopedBackendBinding
+        FaultInjectPopBackend other_fb;
+        const VehicleHandle foreign_h{999u, 999u};
+        fb.set_foreign_claim(150, foreign_h); // unrelated external population entity
+        check(!reg.unbind_reservation_backend(&fb, false),
+              "Round 4.2e: unbind_reservation_backend refuses when live reservations exist without force_clear");
+        check(!reg.unbind_reservation_backend(&other_fb, true),
+              "Round 4.2e: unbind_reservation_backend refuses mismatched backend pointer");
+        check(reg.unbind_reservation_backend(&fb, true) && !reg.has_external_backend() &&
+                  reg.reservation_backend() != &fb && !fb.owner_of(84).valid() && !fb.owner_of(239).valid() &&
+                  fb.owner_of(150) == foreign_h,
+              "Round 4.2e: explicit unbind releases only registry items, preserves foreign claims, restores default backend");
+
+        {
+            ScopedBackendBinding guard(reg, fb);
+            VehicleHandle s1 = reg.register_fixed(239, "moorland90", 140, 22000.0f, 2560.0f, 86000.0f, 0.0f, 120);
+            check(s1.valid() && reg.has_external_backend() && fb.owner_of(239) == s1,
+                  "Round 4.2e: ScopedBackendBinding binds backend and registers cleanly");
+        }
+        check(!reg.has_external_backend() && !fb.owner_of(239).valid() && fb.owner_of(150) == foreign_h,
+              "Round 4.2e: ScopedBackendBinding automatically releases and unbinds cleanly on scope exit");
+    }
+
+    // -----------------------------------------------------------------------
+    // Round 4 Fix 3: Open-door underbody floor-slab trim eliminates spiky object under car
+    // -----------------------------------------------------------------------
+    {
+        float wt[4]{}, mt[4]{}, gt[4]{};
+        check(vehicle_door_trim_params(139, wt) && vehicle_door_trim_params(137, wt) &&
+                  vehicle_door_trim_params(140, mt) && !vehicle_door_trim_params(119, gt),
+              "Round 4.3: door trim bounds configured for Wendover, Cab, and Moorland 90 (clean Aldwych GT untouched)");
+        check(vehicle_door_vertex_trimmed(wt, 220.0f, -74.4f) &&
+                  vehicle_door_vertex_trimmed(wt, 210.0f, -540.0f) &&
+                  !vehicle_door_vertex_trimmed(wt, 315.0f, -260.0f) &&
+                  !vehicle_door_vertex_trimmed(wt, 316.0f, -120.0f),
+              "Round 4.3: Wendover door trim strips floor-pan leak & top sawtooth fringe while preserving outer door skin");
+        check(vehicle_door_vertex_trimmed(mt, 310.0f, -176.0f) &&
+                  !vehicle_door_vertex_trimmed(mt, 372.0f, -300.0f),
+              "Round 4.3: Moorland 90 door trim strips underbody sill leak while preserving outer door skin");
+
+        float roof_y = 0.0f;
+        int floor_v = 0, trimmed_v = 0, flank_kept = 0;
+        if (inspect_trm_roof_and_door("..\\jobs\\vmodels\\bundle\\ITEM\\WBSALOON.TRM", 156.0f, 0.0f,
+                                      roof_y, floor_v, trimmed_v, flank_kept, wt)) {
+            check(floor_v > 50 && trimmed_v == floor_v && flank_kept > 100,
+                  "Round 4.3: WBSALOON.TRM bone 12 floor-pan slab 100% trimmed while outer door flank 100% preserved");
+        }
+    }
+}
+
 } // namespace
 
 int main() {
@@ -1044,6 +1795,8 @@ int main() {
     test_burnt_shell_swap_isolation();
     test_pose_cache_lod_weather_and_testctl();
     test_round2_blocker_invariants();
+    test_round3_fixes(bank);
+    test_round4_fixes(bank);
 
     std::printf("\nSummary: %d passed, %d failed\n", g_pass, g_fail);
     if (g_fail == 0) {

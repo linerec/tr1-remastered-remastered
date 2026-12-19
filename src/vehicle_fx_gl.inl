@@ -12,22 +12,26 @@
 namespace veh_gl {
 
 struct Uniforms {
-    GLint tint   = -1; // uVehTint (rgb, active)
-    GLint roof   = -1; // uVehRoofTint (rgb, active)
-    GLint rim    = -1; // uVehRimTint (rgb, active)
-    GLint scorch = -1; // uVehScorch (scorch, fire_intensity, 0, 0)
-    GLint mask   = -1; // uVehMask (lo16, hi16, dent_count, active)
-    GLint anchor = -1; // uVehAnchor (x, y, z, max_err)
-    GLint dent   = -1; // uVehDent[0] (6 vec4s)
+    GLint tint      = -1; // uVehTint (rgb, active)
+    GLint roof      = -1; // uVehRoofTint (rgb, active)
+    GLint rim       = -1; // uVehRimTint (rgb, active)
+    GLint scorch    = -1; // uVehScorch (scorch, fire_intensity, 0, 0)
+    GLint mask      = -1; // uVehMask (lo16, hi16, dent_count, active)
+    GLint anchor    = -1; // uVehAnchor (x, y, z, max_err)
+    GLint dent      = -1; // uVehDent[0] (6 vec4s)
+    GLint door_mask = -1; // uVehDoorMask (bitmask of currently open side doors)
+    GLint trim      = -1; // uVehTrim (bot_abs_x, bot_y, top_abs_x, top_y)
 
     void locate(GLuint q) {
-        tint   = g.GetUniformLocation(q, "uVehTint");
-        roof   = g.GetUniformLocation(q, "uVehRoofTint");
-        rim    = g.GetUniformLocation(q, "uVehRimTint");
-        scorch = g.GetUniformLocation(q, "uVehScorch");
-        mask   = g.GetUniformLocation(q, "uVehMask");
-        anchor = g.GetUniformLocation(q, "uVehAnchor");
-        dent   = g.GetUniformLocation(q, "uVehDent[0]");
+        tint      = g.GetUniformLocation(q, "uVehTint");
+        roof      = g.GetUniformLocation(q, "uVehRoofTint");
+        rim       = g.GetUniformLocation(q, "uVehRimTint");
+        scorch    = g.GetUniformLocation(q, "uVehScorch");
+        mask      = g.GetUniformLocation(q, "uVehMask");
+        anchor    = g.GetUniformLocation(q, "uVehAnchor");
+        dent      = g.GetUniformLocation(q, "uVehDent[0]");
+        door_mask = g.GetUniformLocation(q, "uVehDoorMask");
+        trim      = g.GetUniformLocation(q, "uVehTrim");
     }
 };
 
@@ -46,6 +50,7 @@ inline void inject_vehicle_shader(std::string& vs, std::string& fs) {
 
     vs.insert(p + std::strlen(decl), R"GLSL(
     rkVeh = vec4(0.0);
+    rkVehTrim = vec3(0.0);
     if (uVehMask.w > 0.5) {
         vec3 vanc = vec3(uJoints[0].w, uJoints[1].w, uJoints[2].w) +
                     vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
@@ -56,6 +61,9 @@ inline void inject_vehicle_shader(std::string& vs, std::string& fs) {
             uint vhi = uint(uVehMask.y + 0.5);
             uint vbit = (vb >= 0 && vb < 16) ? ((vlo >> uint(vb)) & 1u)
                       : (vb >= 16 && vb < 32) ? ((vhi >> uint(vb - 16)) & 1u) : 0u;
+            uint vdm = uint(uVehDoorMask.x + 0.5);
+            float vtrim = (vb >= 0 && vb < 20 && ((vdm >> uint(vb)) & 1u) != 0u) ? 1.0 : 0.0;
+            rkVehTrim = vec3(abs(aCoord.x), aCoord.y, vtrim);
             rkVeh.x = 1.0;
             rkVeh.y = float(vbit);
             rkVeh.z = (vb >= 2 && vb <= 9 && vbit == 0u) ? 1.0 : 0.0;
@@ -84,16 +92,24 @@ inline void inject_vehicle_shader(std::string& vs, std::string& fs) {
               "uniform vec4 uVehMask;\n"
               "uniform vec4 uVehAnchor;\n"
               "uniform vec4 uVehDent[6];\n"
-              "out vec4 rkVeh;\n");
+              "uniform vec4 uVehDoorMask;\n"
+              "out vec4 rkVeh;\n"
+              "out vec3 rkVehTrim;\n");
 
     const char* helper = R"GLSL(
 uniform vec4 uVehTint;
 uniform vec4 uVehRoofTint;
 uniform vec4 uVehRimTint;
 uniform vec4 uVehScorch;
+uniform vec4 uVehTrim;
 in vec4 rkVeh;
+in vec3 rkVehTrim;
 vec3 rk_veh_tint(vec3 col) {
     if (rkVeh.x <= 0.5) return col;
+    if (rkVehTrim.z > 0.5 && uVehTrim.x > 0.5) {
+        if ((rkVehTrim.y > uVehTrim.y && rkVehTrim.x < uVehTrim.x) ||
+            (uVehTrim.z > 0.5 && rkVehTrim.y < uVehTrim.w && rkVehTrim.x < uVehTrim.z)) discard;
+    }
     vec2 q = fract(vTexCoord.xy);
     float lum = dot(col, vec3(0.299, 0.587, 0.114));
     if (rkVeh.y > 0.5) {
@@ -173,24 +189,29 @@ inline bool draw_qualified_vehicle(const Uniforms& u, GLenum mode, GLsizei count
     const float rim_v[4]  = {item.rim_paint[0], item.rim_paint[1], item.rim_paint[2],
                              (is_rim_pass && item.has_rim_tint) ? 1.0f : 0.0f};
     const float sch_v[4]  = {blended ? 0.0f : item.scorch, item.fire_intensity, 0.0f, 0.0f};
+    const float dmsk_v[4] = {static_cast<float>(item.open_door_mask & 0xFFFFFu), 0.0f, 0.0f, 0.0f};
     const float zero4[4]  = {0.0f, 0.0f, 0.0f, 0.0f};
 
     g.Uniform4fv(u.mask, 1, mask_v);
-    if (u.anchor >= 0) g.Uniform4fv(u.anchor, 1, anc_v);
-    if (u.tint >= 0)   g.Uniform4fv(u.tint, 1, tint_v);
-    if (u.roof >= 0)   g.Uniform4fv(u.roof, 1, roof_v);
-    if (u.rim >= 0)    g.Uniform4fv(u.rim, 1, rim_v);
-    if (u.scorch >= 0) g.Uniform4fv(u.scorch, 1, sch_v);
+    if (u.anchor >= 0)    g.Uniform4fv(u.anchor, 1, anc_v);
+    if (u.tint >= 0)      g.Uniform4fv(u.tint, 1, tint_v);
+    if (u.roof >= 0)      g.Uniform4fv(u.roof, 1, roof_v);
+    if (u.rim >= 0)       g.Uniform4fv(u.rim, 1, rim_v);
+    if (u.scorch >= 0)    g.Uniform4fv(u.scorch, 1, sch_v);
+    if (u.door_mask >= 0) g.Uniform4fv(u.door_mask, 1, dmsk_v);
+    if (u.trim >= 0)      g.Uniform4fv(u.trim, 1, (item.open_door_mask != 0u) ? item.door_trim : zero4);
     if (u.dent >= 0 && item.dent_count > 0) g.Uniform4fv(u.dent, 6, &item.dents[0][0]);
 
     g.DrawElements(mode, count, type, idx);
 
     // Mandatory immediate neutral reset after EVERY draw
     g.Uniform4fv(u.mask, 1, zero4);
-    if (u.tint >= 0)   g.Uniform4fv(u.tint, 1, zero4);
-    if (u.roof >= 0)   g.Uniform4fv(u.roof, 1, zero4);
-    if (u.rim >= 0)    g.Uniform4fv(u.rim, 1, zero4);
-    if (u.scorch >= 0) g.Uniform4fv(u.scorch, 1, zero4);
+    if (u.tint >= 0)      g.Uniform4fv(u.tint, 1, zero4);
+    if (u.roof >= 0)      g.Uniform4fv(u.roof, 1, zero4);
+    if (u.rim >= 0)       g.Uniform4fv(u.rim, 1, zero4);
+    if (u.scorch >= 0)    g.Uniform4fv(u.scorch, 1, zero4);
+    if (u.door_mask >= 0) g.Uniform4fv(u.door_mask, 1, zero4);
+    if (u.trim >= 0)      g.Uniform4fv(u.trim, 1, zero4);
     return true;
 }
 

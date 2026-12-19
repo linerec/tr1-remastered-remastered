@@ -99,7 +99,7 @@ void quest_set_flag(const char* name, bool on);
 // quest.cpp: item `item` is an NPC of the quests (the map must not mark it, whatever object slot it uses). Game thread.
 bool quest_npc_item(int item);
 // quest.cpp: (x, y, z) is within `radius` of a person one cannot walk through; the way out of there. Game thread.
-bool quest_npc_push(double x, double y, double z, double radius, double* dx, double* dz, int ignoreItem=-1, bool moving=false, int* car=nullptr);
+bool quest_npc_push(double x, double y, double z, double radius, double* dx, double* dz, int ignoreItem=-1, bool moving=false, int* car=nullptr, bool ignoreFleet=false);
 // camera.cpp: puts the LookAt hook in place once (the Modern Camera and the dialogue camera share it). True when it is.
 bool camera_hook_install();
 // A quest look turns only the view; Lara's movement input stays live. Game thread.

@@ -114,37 +114,103 @@ void DefaultItemReservationBackend::reset() {
     for (int i = 0; i < kItemBudgetLimit; ++i) owners_[i] = VehicleHandle{};
 }
 
+bool DefaultItemReservationBackend::transfer(VehicleHandle from_owner, VehicleHandle to_owner, int native_item) {
+    if (!from_owner.valid() || !to_owner.valid() || is_protected(native_item)) return false;
+    if (owners_[native_item] != from_owner) return false;
+    owners_[native_item] = to_owner;
+    return true;
+}
+
 // ---------------------------------------------------------------------------
 // VehicleRegistry
 // ---------------------------------------------------------------------------
-VehicleRegistry::VehicleRegistry() : backend_(&default_backend_) {}
+VehicleRegistry::VehicleRegistry() : injected_backend_(nullptr), backend_(&default_backend_) {}
+
+bool VehicleRegistry::has_live_reservations() const {
+    for (int i = 0; i < kMaxInstances; ++i) {
+        if (slots_[i].active && !slots_[i].suspended && slots_[i].native_item >= 0) return true;
+    }
+    return false;
+}
+
+void VehicleRegistry::release_owned_slots_on_backend() {
+    if (backend_) {
+        for (int i = 0; i < kMaxInstances; ++i) {
+            const auto& inst = slots_[i];
+            if (inst.active && !inst.suspended && inst.native_item >= 0 && inst.native_item < kItemBudgetLimit) {
+                if (backend_->owner_of(inst.native_item) == inst.handle) {
+                    (void)backend_->release(inst.handle, inst.native_item);
+                }
+            }
+        }
+    }
+    for (int i = 0; i < kMaxInstances; ++i) slots_[i] = VehicleInstance{};
+    for (int i = 0; i < kTrafficPoolCount; ++i) backups_[i] = CarrierBackup{};
+    last_transfer_error_ = TransferError::None;
+}
+
+void VehicleRegistry::set_reservation_backend(IItemReservationBackend* external_backend) {
+    IItemReservationBackend* next = external_backend ? external_backend : &default_backend_;
+    if (backend_ == next && injected_backend_ == external_backend) return;
+    // Release any reservations owned by this registry on the departing backend before switching.
+    release_owned_slots_on_backend();
+    injected_backend_ = external_backend;
+    backend_ = next;
+    sync_item_mask();
+}
+
+bool VehicleRegistry::unbind_reservation_backend(IItemReservationBackend* expected, bool force_clear) {
+    if (expected != nullptr && injected_backend_ != expected) return false;
+    if (!force_clear && has_live_reservations()) return false;
+    release_owned_slots_on_backend();
+    injected_backend_ = nullptr;
+    backend_ = &default_backend_;
+    sync_item_mask();
+    return true;
+}
 
 void VehicleRegistry::reset(IItemReservationBackend* external_backend) {
-    if (backend_) backend_->reset();
-    backend_ = external_backend ? external_backend : &default_backend_;
+    if (external_backend) {
+        if (backend_ && backend_ != external_backend) {
+            release_owned_slots_on_backend();
+        }
+        injected_backend_ = external_backend;
+    }
+    backend_ = injected_backend_ ? injected_backend_ : &default_backend_;
     backend_->reset();
     for (int i = 0; i < kMaxInstances; ++i) slots_[i] = VehicleInstance{};
     for (int i = 0; i < kTrafficPoolCount; ++i) backups_[i] = CarrierBackup{};
+    last_transfer_error_ = TransferError::None;
     next_id_ = 1u;
     next_gen_ += 1u;
     if (next_gen_ == 0u) next_gen_ = 1u;
     sync_item_mask();
 }
 
-VehicleInstance* VehicleRegistry::alloc_slot(VehicleHandle& out_h) {
+int VehicleRegistry::find_free_slot_index() const {
     for (int i = 0; i < kMaxInstances; ++i) {
-        if (!slots_[i].active) {
-            slots_[i] = VehicleInstance{};
-            out_h.id = next_id_++;
-            out_h.gen = next_gen_++;
-            if (next_id_ == 0u) next_id_ = 1u;
-            if (next_gen_ == 0u) next_gen_ = 1u;
-            slots_[i].handle = out_h;
-            slots_[i].active = true;
-            return &slots_[i];
-        }
+        if (!slots_[i].active) return i;
     }
-    return nullptr;
+    return -1;
+}
+
+VehicleHandle VehicleRegistry::issue_handle() {
+    VehicleHandle h{};
+    h.id = next_id_++;
+    h.gen = next_gen_++;
+    if (next_id_ == 0u) next_id_ = 1u;
+    if (next_gen_ == 0u) next_gen_ = 1u;
+    return h;
+}
+
+VehicleInstance* VehicleRegistry::alloc_slot(VehicleHandle& out_h) {
+    const int idx = find_free_slot_index();
+    if (idx < 0) return nullptr;
+    slots_[idx] = VehicleInstance{};
+    out_h = issue_handle();
+    slots_[idx].handle = out_h;
+    slots_[idx].active = true;
+    return &slots_[idx];
 }
 
 void VehicleRegistry::apply_livery_defaults(VehicleInstance& inst, const veh::VehicleDef& def, const char* livery_pref) {
@@ -175,6 +241,26 @@ void VehicleRegistry::apply_livery_defaults(VehicleInstance& inst, const veh::Ve
     }
 }
 
+namespace {
+
+void init_sim_equilibrium(veh::SimState& s, const veh::VehicleDef* def) {
+    float comp_eq = 24.0f;
+    if (def) {
+        const float travel = (std::max)(12.0f, (std::min)(1000.0f, def->handling.susp_travel));
+        const float stiff  = (std::max)(0.05f, (std::min)(5.0f, def->handling.susp_stiff));
+        comp_eq = (std::min)(6.0f / stiff, travel * 0.45f);
+        s.rpm = (std::max)(50.0f, (std::min)(5000.0f, def->engine.idle_rpm));
+    }
+    s.gear = 1;
+    s.nitrous_charge = 100.0f;
+    for (int w = 0; w < 4; ++w) {
+        s.wheel_comp[w] = comp_eq;
+        s.wheel_ground[w] = true;
+    }
+}
+
+} // namespace
+
 VehicleHandle VehicleRegistry::register_fixed(int native_item, const char* def_id, int object_id,
                                               float x, float y, float z, float yaw, int room) {
     if (!backend_ || backend_->is_protected(native_item)) return VehicleHandle{};
@@ -197,12 +283,12 @@ VehicleHandle VehicleRegistry::register_fixed(int native_item, const char* def_i
     inst->sim.y = inst->prev_y = y;
     inst->sim.z = inst->prev_z = z;
     inst->sim.yaw = inst->prev_yaw = yaw;
-    if (bank_) {
-        if (const auto* def = bank_->find(def_id)) {
-            inst->wreck_object_id = def->wreck_object_id;
-            veh::init_health(inst->health, *def, inst->upgrades);
-            apply_livery_defaults(*inst, *def, nullptr);
-        }
+    const veh::VehicleDef* def = bank_ ? bank_->find(def_id) : nullptr;
+    init_sim_equilibrium(inst->sim, def);
+    if (def) {
+        inst->wreck_object_id = def->wreck_object_id;
+        veh::init_health(inst->health, *def, inst->upgrades);
+        apply_livery_defaults(*inst, *def, nullptr);
     }
     sync_item_mask();
     return h;
@@ -230,12 +316,12 @@ VehicleHandle VehicleRegistry::register_traffic(int native_item, const char* def
     inst->sim.y = inst->prev_y = y;
     inst->sim.z = inst->prev_z = z;
     inst->sim.yaw = inst->prev_yaw = yaw;
-    if (bank_) {
-        if (const auto* def = bank_->find(def_id)) {
-            inst->wreck_object_id = def->wreck_object_id;
-            veh::init_health(inst->health, *def, inst->upgrades);
-            apply_livery_defaults(*inst, *def, nullptr);
-        }
+    const veh::VehicleDef* def = bank_ ? bank_->find(def_id) : nullptr;
+    init_sim_equilibrium(inst->sim, def);
+    if (def) {
+        inst->wreck_object_id = def->wreck_object_id;
+        veh::init_health(inst->health, *def, inst->upgrades);
+        apply_livery_defaults(*inst, *def, nullptr);
     }
 
     CarrierBackup& bk = backups_[native_item - kFirstTrafficItem];
@@ -339,31 +425,55 @@ VehicleHandle VehicleRegistry::acquire_carrier(const char* def_id, CarrierRole r
 
     if (leased_count() >= kMaxLeasedCarriers) return VehicleHandle{};
 
+    last_transfer_error_ = TransferError::None;
     const int bk_idx = pick_farthest_carrier(lara_x, lara_z, cam_fx, cam_fz, occupied_fn, occupied_ctx);
     if (bk_idx < 0) return VehicleHandle{};
 
     CarrierBackup& bk = backups_[bk_idx];
     VehicleInstance* patrol = find(bk.patrol_handle);
-    if (!patrol) return VehicleHandle{};
-
-    VehicleHandle new_h{};
-    VehicleInstance* inst = alloc_slot(new_h);
-    if (!inst) return VehicleHandle{};
-
-    // Atomically transfer native item reservation from suspended patrol to new leased instance
-    if (!backend_->release(bk.patrol_handle, bk.item_idx)) {
-        inst->active = false;
+    if (!patrol || patrol->suspended || patrol->native_item != bk.item_idx) {
+        last_transfer_error_ = TransferError::OwnerMismatch;
         return VehicleHandle{};
     }
-    if (!backend_->reserve(new_h, bk.item_idx)) {
-        backend_->reserve(bk.patrol_handle, bk.item_idx);
-        inst->active = false;
+    if (backend_->owner_of(bk.item_idx) != bk.patrol_handle) {
+        last_transfer_error_ = TransferError::OwnerMismatch;
         return VehicleHandle{};
     }
+
+    const int slot_idx = find_free_slot_index();
+    if (slot_idx < 0) return VehicleHandle{};
+
+    const VehicleHandle new_h = issue_handle();
+
+    // Commit both halves of ownership transfer together BEFORE mutating patrol, backup, slot, or garage!
+    const bool xfer_ok = backend_->transfer(bk.patrol_handle, new_h, bk.item_idx) &&
+                         (backend_->owner_of(bk.item_idx) == new_h);
+    if (!xfer_ok) {
+        if (backend_->owner_of(bk.item_idx) == bk.patrol_handle) {
+            // Clean refusal or successful rollback: patrol, backup, and garage remain 100% intact.
+            last_transfer_error_ = TransferError::ReserveRefused;
+        } else {
+            // Double-fault: patrol lost ownership and rollback reserve also failed -> explicit recovery state.
+            patrol->suspended = true;
+            patrol->native_item = -1;
+            bk.leased = false;
+            bk.lease_handle = VehicleHandle{};
+            bk.recovery_needed = true;
+            last_transfer_error_ = TransferError::RollbackFailed;
+            sync_item_mask();
+        }
+        return VehicleHandle{};
+    }
+
+    VehicleInstance* inst = &slots_[slot_idx];
+    *inst = VehicleInstance{};
+    inst->handle = new_h;
+    inst->active = true;
 
     patrol->suspended = true;
     patrol->native_item = -1;
     bk.leased = true;
+    bk.recovery_needed = false;
     bk.lease_handle = new_h;
 
     inst->native_item = bk.item_idx;
@@ -380,6 +490,7 @@ VehicleHandle VehicleRegistry::acquire_carrier(const char* def_id, CarrierRole r
     inst->sim.y = inst->prev_y = spawn_y;
     inst->sim.z = inst->prev_z = spawn_z;
     inst->sim.yaw = inst->prev_yaw = spawn_yaw;
+    init_sim_equilibrium(inst->sim, def);
 
     veh::init_health(inst->health, *def, inst->upgrades);
     if (role == CarrierRole::OwnedBay && garage && garage->bays[bay_index].occupied) {
@@ -421,13 +532,61 @@ VehicleHandle VehicleRegistry::acquire_carrier(const char* def_id, CarrierRole r
 }
 
 bool VehicleRegistry::release_carrier(VehicleHandle h, veh::GarageData* garage) {
+    last_transfer_error_ = TransferError::None;
+    if (!backend_) { last_transfer_error_ = TransferError::InvalidArgs; return false; }
     VehicleInstance* inst = find(h);
-    if (!inst || !inst->leased_carrier) return false;
+    if (!inst || !inst->leased_carrier) {
+        last_transfer_error_ = TransferError::InvalidArgs;
+        return false;
+    }
 
     const int item = inst->native_item;
-    if (item < kFirstTrafficItem || item > kLastTrafficItem) return false;
+    if (item < kFirstTrafficItem || item > kLastTrafficItem) {
+        last_transfer_error_ = TransferError::InvalidArgs;
+        return false;
+    }
     CarrierBackup& bk = backups_[item - kFirstTrafficItem];
-    if (!bk.leased || bk.lease_handle != h) return false;
+    if (!bk.leased || bk.lease_handle != h) {
+        last_transfer_error_ = TransferError::OwnerMismatch;
+        return false;
+    }
+    VehicleInstance* patrol = find(bk.patrol_handle);
+    if (!patrol || !patrol->active || !patrol->suspended || patrol->native_item != -1) {
+        last_transfer_error_ = TransferError::OwnerMismatch;
+        return false;
+    }
+    if (backend_->owner_of(item) != h) {
+        last_transfer_error_ = TransferError::OwnerMismatch;
+        return false;
+    }
+
+    // Commit both halves of ownership transfer together BEFORE touching garage world-live, instance, backup, or patrol!
+    const bool xfer_ok = backend_->transfer(h, bk.patrol_handle, item) &&
+                         (backend_->owner_of(item) == bk.patrol_handle);
+    if (!xfer_ok) {
+        if (backend_->owner_of(item) == h) {
+            // Clean refusal or rolled-back transfer: instance, backup, patrol, and garage remain 100% intact.
+            last_transfer_error_ = TransferError::ReserveRefused;
+            return false;
+        }
+        // Catastrophic double-fault (lessee lost ownership and rollback also failed) -> explicit recovery state.
+        if (bank_ && garage) {
+            if (const auto* def = bank_->find(inst->def_id)) {
+                if (def->rarity == veh::Rarity::OneOff && inst->bay_index < 0) {
+                    veh::set_one_off_world_live(*garage, def->id, false);
+                }
+            }
+        }
+        inst->active = false;
+        inst->native_item = -1;
+        inst->leased_carrier = false;
+        bk.leased = false;
+        bk.lease_handle = VehicleHandle{};
+        bk.recovery_needed = true;
+        last_transfer_error_ = TransferError::RollbackFailed;
+        sync_item_mask();
+        return false;
+    }
 
     if (bank_ && garage) {
         if (const auto* def = bank_->find(inst->def_id)) {
@@ -437,21 +596,18 @@ bool VehicleRegistry::release_carrier(VehicleHandle h, veh::GarageData* garage) 
         }
     }
 
-    backend_->release(h, item);
     inst->active = false;
     inst->native_item = -1;
     inst->leased_carrier = false;
 
     // Restore original patrol binding cleanly
     bk.leased = false;
+    bk.recovery_needed = false;
     bk.lease_handle = VehicleHandle{};
-    if (VehicleInstance* patrol = find(bk.patrol_handle)) {
-        patrol->suspended = false;
-        patrol->native_item = item;
-        patrol->object_id = bk.orig_object_id;
-        copy_str(patrol->def_id, bk.orig_def_id);
-        backend_->reserve(bk.patrol_handle, item);
-    }
+    patrol->suspended = false;
+    patrol->native_item = item;
+    patrol->object_id = bk.orig_object_id;
+    copy_str(patrol->def_id, bk.orig_def_id);
 
     sync_item_mask();
     return true;
@@ -544,9 +700,16 @@ bool VehicleRegistry::release_bay_binding(int bay, veh::GarageData& g, bool desp
     inst->bay_index = -1;
     inst->bay_gen = 0u;
     if (inst->leased_carrier && despawn_if_leased) {
-        release_carrier(inst->handle, &g);
-        if (def && def->rarity == veh::Rarity::OneOff) {
-            veh::set_one_off_world_live(g, def->id, false);
+        if (release_carrier(inst->handle, &g)) {
+            if (def && def->rarity == veh::Rarity::OneOff) {
+                veh::set_one_off_world_live(g, def->id, false);
+            }
+        } else {
+            // Backend refused carrier return: keep live instance consistent as RareSpawn (never orphaned OwnedBay).
+            inst->role = CarrierRole::RareSpawn;
+            if (def && def->rarity == veh::Rarity::OneOff) {
+                veh::set_one_off_world_live(g, def->id, true);
+            }
         }
     } else if (inst->leased_carrier) {
         // Still live in world (e.g. parked outside): convert to RareSpawn so distance sweep reclaims carrier!
@@ -573,20 +736,97 @@ void VehicleRegistry::take_snapshot(RegistrySnapshot& out) const {
     out.next_gen = next_gen_;
 }
 
-void VehicleRegistry::restore_snapshot(const RegistrySnapshot& snap) {
-    if (backend_) {
-        backend_->reset();
-        for (int i = 0; i < kItemBudgetLimit; ++i) {
-            if (snap.backend_owners[i].valid()) {
-                backend_->reserve(snap.backend_owners[i], i);
-            }
+bool VehicleRegistry::restore_snapshot(const RegistrySnapshot& snap) {
+    last_transfer_error_ = TransferError::None;
+    if (!backend_) {
+        last_transfer_error_ = TransferError::InvalidArgs;
+        return false;
+    }
+
+    // 1. Pre-validate every changed item BEFORE touching backend or registry state!
+    //    Unchanged bindings (cur == want) are NEVER touched (preserving attached population actors!).
+    VehicleHandle cur_owners[kItemBudgetLimit]{};
+    for (int i = 0; i < kItemBudgetLimit; ++i) {
+        cur_owners[i] = backend_->owner_of(i);
+        const VehicleHandle want = snap.backend_owners[i];
+        if (cur_owners[i] == want) continue;
+        if (want.valid() && backend_->is_protected(i)) {
+            last_transfer_error_ = TransferError::InvalidArgs;
+            return false;
+        }
+        if (cur_owners[i].valid() && !find(cur_owners[i])) {
+            // Item currently belongs to an external non-registry actor; never steal it.
+            last_transfer_error_ = TransferError::OwnerMismatch;
+            return false;
         }
     }
+
+    // 2. Apply ONLY changed items with an undo journal; roll back all prior changes if any call is refused.
+    struct AppliedDiff {
+        int           item;
+        VehicleHandle old_owner;
+        VehicleHandle new_owner;
+    };
+    AppliedDiff applied[kItemBudgetLimit]{};
+    int napplied = 0;
+
+    for (int i = 0; i < kItemBudgetLimit; ++i) {
+        const VehicleHandle cur  = cur_owners[i];
+        const VehicleHandle want = snap.backend_owners[i];
+        if (cur == want) continue;
+
+        bool ok = false;
+        if (cur.valid() && want.valid()) {
+            ok = backend_->transfer(cur, want, i) && (backend_->owner_of(i) == want);
+        } else if (cur.valid() && !want.valid()) {
+            ok = backend_->release(cur, i) && !backend_->owner_of(i).valid();
+        } else if (!cur.valid() && want.valid()) {
+            ok = backend_->reserve(want, i) && (backend_->owner_of(i) == want);
+        }
+
+        if (!ok) {
+            // Roll back all previously applied diffs in reverse order; keep registry state untouched!
+            bool rb_ok = true;
+            for (int j = napplied - 1; j >= 0; --j) {
+                const auto& d = applied[j];
+                bool uok = false;
+                if (d.new_owner.valid() && d.old_owner.valid()) {
+                    uok = backend_->transfer(d.new_owner, d.old_owner, d.item) &&
+                          (backend_->owner_of(d.item) == d.old_owner);
+                } else if (d.new_owner.valid() && !d.old_owner.valid()) {
+                    uok = backend_->release(d.new_owner, d.item) && !backend_->owner_of(d.item).valid();
+                } else if (!d.new_owner.valid() && d.old_owner.valid()) {
+                    uok = backend_->reserve(d.old_owner, d.item) &&
+                          (backend_->owner_of(d.item) == d.old_owner);
+                }
+                if (!uok) rb_ok = false;
+            }
+            last_transfer_error_ = rb_ok ? TransferError::ReserveRefused : TransferError::RollbackFailed;
+            return false;
+        }
+
+        applied[napplied++] = {i, cur, want};
+    }
+
+    // 3. Commit registry slots & backups while keeping handle issuance STRICTLY MONOTONIC
+    //    (restored live instances retain their exact handles; newly issued handles never reuse rolled-back IDs!).
     for (int i = 0; i < kMaxInstances; ++i) slots_[i] = snap.slots[i];
     for (int i = 0; i < kTrafficPoolCount; ++i) backups_[i] = snap.backups[i];
-    next_id_ = snap.next_id;
-    next_gen_ = snap.next_gen;
+
+    uint32_t max_id  = (next_id_  > snap.next_id)  ? next_id_  : snap.next_id;
+    uint32_t max_gen = (next_gen_ > snap.next_gen) ? next_gen_ : snap.next_gen;
+    for (int i = 0; i < kMaxInstances; ++i) {
+        if (!slots_[i].active) continue;
+        if (slots_[i].handle.id  >= max_id)  max_id  = slots_[i].handle.id  + 1u;
+        if (slots_[i].handle.gen >= max_gen) max_gen = slots_[i].handle.gen + 1u;
+    }
+    if (max_id  == 0u) max_id  = 1u;
+    if (max_gen == 0u) max_gen = 1u;
+    next_id_  = max_id;
+    next_gen_ = max_gen;
+
     sync_item_mask();
+    return true;
 }
 
 bool VehicleRegistry::apply_direct_part_damage(VehicleInstance& inst, const veh::VehicleDef& def,
@@ -896,7 +1136,11 @@ bool VehicleRegistry::verify_invariants(const veh::GarageData* g, std::string* o
                 return fail("leased carrier missing active lessee");
             }
         } else if (bk.patrol_handle.valid()) {
-            if (!patrol || patrol->suspended || patrol->native_item != bk.item_idx) {
+            if (bk.recovery_needed) {
+                if (!patrol || !patrol->suspended || patrol->native_item != -1 || backend_->owner_of(bk.item_idx).valid()) {
+                    return fail("recovery_needed patrol inconsistent");
+                }
+            } else if (!patrol || patrol->suspended || patrol->native_item != bk.item_idx) {
                 return fail("unleased carrier patrol not bound");
             }
         }
@@ -1508,6 +1752,937 @@ bool parse_veh_command(const char* args, VehCmd& out) {
         return true;
     }
     return false;
+}
+
+// ---------------------------------------------------------------------------
+// Car boarding/driving/exit pose planner, 32-bone HD meshtree FK, and activity HUD/beacon helpers
+// ---------------------------------------------------------------------------
+namespace {
+
+float smoothstep01(float v, float a, float b) {
+    const float span = (b - a > 1e-4f) ? (b - a) : 1.0f;
+    float u = (v - a) / span;
+    if (u < 0.0f) u = 0.0f;
+    if (u > 1.0f) u = 1.0f;
+    return u * u * (3.0f - 2.0f * u);
+}
+
+int16_t clamp_i16(int v) {
+    if (v < -32767) return -32767;
+    if (v > 32767) return 32767;
+    return static_cast<int16_t>(v);
+}
+
+void rot_yxz_matrix(float rx, float ry, float rz, float m[9]) {
+    // TR1 rotation matrix R = Ry(ry) * Rx(rx) * Rz(rz), matching rig_manifest.py & street_ragdoll.h.
+    const float cx = std::cos(rx), sx = std::sin(rx);
+    const float cy = std::cos(ry), sy = std::sin(ry);
+    const float cz = std::cos(rz), sz = std::sin(rz);
+    m[0] = cy * cz + sy * sx * sz;
+    m[1] = -cy * sz + sy * sx * cz;
+    m[2] = sy * cx;
+    m[3] = cx * sz;
+    m[4] = cx * cz;
+    m[5] = -sx;
+    m[6] = -sy * cz + cy * sx * sz;
+    m[7] = sy * sz + cy * sx * cz;
+    m[8] = cy * cx;
+}
+
+void mul3x3(const float a[9], const float b[9], float out[9]) {
+    float r[9];
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            r[i * 3 + j] = a[i * 3 + 0] * b[0 * 3 + j] +
+                           a[i * 3 + 1] * b[1 * 3 + j] +
+                           a[i * 3 + 2] * b[2 * 3 + j];
+        }
+    }
+    std::memcpy(out, r, sizeof(r));
+}
+
+void mul3x3_vec(const float m[9], const float v[3], float out[3]) {
+    const float x = m[0] * v[0] + m[1] * v[1] + m[2] * v[2];
+    const float y = m[3] * v[0] + m[4] * v[1] + m[5] * v[2];
+    const float z = m[6] * v[0] + m[7] * v[1] + m[8] * v[2];
+    out[0] = x; out[1] = y; out[2] = z;
+}
+
+void mul3x3_transpose_a(const float a[9], const float b[9], float out[9]) {
+    float r[9];
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            r[i * 3 + j] = a[0 * 3 + i] * b[0 * 3 + j] +
+                           a[1 * 3 + i] * b[1 * 3 + j] +
+                           a[2 * 3 + i] * b[2 * 3 + j];
+        }
+    }
+    std::memcpy(out, r, sizeof(r));
+}
+
+struct V3f {
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    V3f operator+(const V3f& b) const { return {x + b.x, y + b.y, z + b.z}; }
+    V3f operator-(const V3f& b) const { return {x - b.x, y - b.y, z - b.z}; }
+    V3f operator*(float s) const { return {x * s, y * s, z * s}; }
+};
+
+float v3_dot(const V3f& a, const V3f& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+V3f   v3_cross(const V3f& a, const V3f& b) {
+    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
+float v3_len(const V3f& a) { return std::sqrt(v3_dot(a, a)); }
+V3f   v3_unit(const V3f& a, const V3f& fallback = {0.0f, 1.0f, 0.0f}) {
+    const float d = v3_len(a);
+    return (d > 1e-5f) ? (a * (1.0f / d)) : fallback;
+}
+V3f   v3_lerp(const V3f& a, const V3f& b, float t) { return a * (1.0f - t) + b * t; }
+V3f   m3_mul_v(const float m[9], const V3f& v) {
+    return {m[0] * v.x + m[1] * v.y + m[2] * v.z,
+            m[3] * v.x + m[4] * v.y + m[5] * v.z,
+            m[6] * v.x + m[7] * v.y + m[8] * v.z};
+}
+
+uint32_t encode_tr1_mat(const float m[9]) {
+    constexpr float kPiLocal = 3.14159265358979323846f;
+    auto pack10 = [&](float a) -> uint32_t {
+        return static_cast<uint32_t>(std::lround(a * (512.0f / kPiLocal))) & 1023u;
+    };
+    const float neg_sx = (m[5] < -1.0f) ? -1.0f : ((m[5] > 1.0f) ? 1.0f : m[5]);
+    const float rx = std::asin(-neg_sx);
+    float ry = 0.0f, rz = 0.0f;
+    if (std::fabs(m[5]) > 0.999995f) {
+        ry = std::atan2(-m[6], m[0]);
+        rz = 0.0f;
+    } else {
+        ry = std::atan2(m[2], m[8]);
+        rz = std::atan2(m[3], m[4]);
+    }
+    return (pack10(rx) << 20) | (pack10(ry) << 10) | pack10(rz);
+}
+
+void decode_tr1_mat(uint32_t w, float m[9]) {
+    constexpr float kStep = 3.14159265358979323846f / 512.0f;
+    const float rx = static_cast<float>((w >> 20) & 1023u) * kStep;
+    const float ry = static_cast<float>((w >> 10) & 1023u) * kStep;
+    const float rz = static_cast<float>(w & 1023u) * kStep;
+    rot_yxz_matrix(rx, ry, rz, m);
+}
+
+// Build proper right-handed basis matrix with local +Y = y_dir and local +Z aligned to z_hint.
+void limb_basis_from_yz(const V3f& y_dir, const V3f& z_hint, float out[9]) {
+    const V3f y = v3_unit(y_dir, {0.0f, 1.0f, 0.0f});
+    V3f z_proj = z_hint - y * v3_dot(z_hint, y);
+    if (v3_len(z_proj) < 1e-4f) {
+        const V3f alt = (std::fabs(y.z) < 0.8f) ? V3f{0.0f, 0.0f, 1.0f} : V3f{1.0f, 0.0f, 0.0f};
+        z_proj = alt - y * v3_dot(alt, y);
+    }
+    const V3f z = v3_unit(z_proj, {0.0f, 0.0f, 1.0f});
+    const V3f x = v3_unit(v3_cross(y, z), {1.0f, 0.0f, 0.0f});
+    // Columns are x, y, z -> row-major m[row*3 + col]
+    out[0] = x.x; out[1] = y.x; out[2] = z.x;
+    out[3] = x.y; out[4] = y.y; out[5] = z.y;
+    out[6] = x.z; out[7] = y.z; out[8] = z.z;
+}
+
+// Exact GYM.PHD Lara 15-joint skeleton (rig 0) parent indices and bone offsets.
+constexpr int kLaraParents[15] = {-1, 0, 1, 2, 0, 4, 5, 0, 7, 8, 9, 7, 11, 12, 7};
+constexpr float kLaraBoneOff[15][3] = {
+    {  0.0f,    0.0f,   0.0f}, //  0: pelvis
+    {-42.0f,   20.0f,   2.0f}, //  1: L hip
+    {  9.0f,  185.0f,   3.0f}, //  2: L knee
+    {  1.0f,  192.0f,  -8.0f}, //  3: L foot
+    { 43.0f,   20.0f,   2.0f}, //  4: R hip
+    {-10.0f,  185.0f,   2.0f}, //  5: R knee
+    {  0.0f,  193.0f,  -2.0f}, //  6: R foot
+    { -1.0f,  -49.0f,  11.0f}, //  7: torso
+    { 59.0f, -142.0f, -12.0f}, //  8: R shoulder
+    { 10.0f,   95.0f,  -2.0f}, //  9: R elbow
+    {  1.0f,  101.0f,  -1.0f}, // 10: R hand
+    {-57.0f, -143.0f, -12.0f}, // 11: L shoulder
+    { -9.0f,   98.0f,  -2.0f}, // 12: L elbow
+    { -1.0f,   99.0f,  -1.0f}, // 13: L hand
+    {  2.0f, -198.0f, -23.0f}, // 14: head
+};
+
+// Analytic 2-bone limb IK solving world rotations for (j_upper, j_lower, j_end).
+// z_sign = +1.0f for legs (knee bends toward +Z) and -1.0f for arms (elbow bends toward -Z).
+void solve_limb_ik(const V3f& root_p, const V3f& target_p, const V3f& pole_hint,
+                   int j_upper, int j_lower, int j_end, float z_sign,
+                   const float end_rot_override[9],
+                   float world_rot[15][9], V3f world_pos[15]) {
+    const V3f b1{kLaraBoneOff[j_lower][0], kLaraBoneOff[j_lower][1], kLaraBoneOff[j_lower][2]};
+    const V3f b2{kLaraBoneOff[j_end][0],   kLaraBoneOff[j_end][1],   kLaraBoneOff[j_end][2]};
+    const float L1 = v3_len(b1);
+    const float L2 = v3_len(b2);
+
+    V3f d = target_p - root_p;
+    float dist = v3_len(d);
+    const float min_d = std::fabs(L1 - L2) + 8.0f;
+    const float max_d = L1 + L2 - 4.0f;
+    if (dist < 1e-4f) {
+        d = {0.0f, min_d, 0.0f};
+        dist = min_d;
+    } else if (dist < min_d) {
+        d = d * (min_d / dist);
+        dist = min_d;
+    } else if (dist > max_d) {
+        d = d * (max_d / dist);
+        dist = max_d;
+    }
+
+    const V3f dir = d * (1.0f / dist);
+    V3f bend = pole_hint - dir * v3_dot(pole_hint, dir);
+    if (v3_len(bend) < 1e-4f) {
+        const V3f alt = (std::fabs(dir.z) < 0.8f) ? V3f{0.0f, 0.0f, z_sign} : V3f{0.0f, -z_sign, 0.0f};
+        bend = alt - dir * v3_dot(alt, dir);
+    }
+    bend = v3_unit(bend, {0.0f, 0.0f, z_sign});
+
+    float cos_a = (L1 * L1 + dist * dist - L2 * L2) / (2.0f * L1 * dist);
+    if (cos_a < -1.0f) cos_a = -1.0f;
+    if (cos_a >  1.0f) cos_a =  1.0f;
+    const float sin_a = std::sqrt((std::max)(0.0f, 1.0f - cos_a * cos_a));
+
+    const V3f mid_p = root_p + dir * (L1 * cos_a) + bend * (L1 * sin_a);
+    const V3f end_p = root_p + d;
+    const V3f z_hint = bend * z_sign;
+
+    limb_basis_from_yz(mid_p - root_p, z_hint, world_rot[j_upper]);
+    limb_basis_from_yz(end_p - mid_p,  z_hint, world_rot[j_lower]);
+    if (end_rot_override) {
+        std::memcpy(world_rot[j_end], end_rot_override, sizeof(float) * 9);
+    } else {
+        std::memcpy(world_rot[j_end], world_rot[j_lower], sizeof(float) * 9);
+    }
+    world_pos[j_upper] = root_p;
+    world_pos[j_lower] = mid_p;
+    world_pos[j_end]   = end_p;
+}
+
+V3f wheel_grip_point(const CarSeatRig& rig, int hand_side, float steer_rad) {
+    const V3f ax = v3_unit({rig.wheel_ax, rig.wheel_ay, rig.wheel_az}, {0.0f, -0.45f, 0.89f});
+    const V3f right = v3_unit(v3_cross({0.0f, -1.0f, 0.0f}, ax), {1.0f, 0.0f, 0.0f});
+    const V3f up = v3_unit(v3_cross(ax, right), {0.0f, -1.0f, 0.0f});
+    constexpr float kPiLocal = 3.14159265358979323846f;
+    const float base = (hand_side < 0 ? kPiLocal : 0.0f) - steer_rad;
+    const V3f center{rig.wheel_x, rig.wheel_y, rig.wheel_z};
+    return center + (right * std::cos(base) + up * std::sin(base)) * rig.wheel_radius;
+}
+
+void pack_lara_world_to_frame(const V3f& pelvis_pos, const float world_rot[15][9], LaraRiderFrame& out) {
+    out = LaraRiderFrame{};
+    out.n = 15;
+    out.root[0] = clamp_i16(static_cast<int>(std::lround(pelvis_pos.x)));
+    out.root[1] = clamp_i16(static_cast<int>(std::lround(pelvis_pos.y)));
+    out.root[2] = clamp_i16(static_cast<int>(std::lround(pelvis_pos.z)));
+    out.rot[0] = encode_tr1_mat(world_rot[0]);
+    for (int k = 1; k < 15; ++k) {
+        float rel[9];
+        mul3x3_transpose_a(world_rot[kLaraParents[k]], world_rot[k], rel);
+        out.rot[k] = encode_tr1_mat(rel);
+    }
+    // Compute exact tight bounds from the encoded frame so TR1 culling never clips Lara
+    LaraPoseEval ev{};
+    eval_lara_frame_pose(out, ev);
+    float lo[3] = {ev.joint[0][0], ev.joint[0][1], ev.joint[0][2]};
+    float hi[3] = {ev.joint[0][0], ev.joint[0][1], ev.joint[0][2]};
+    for (int k = 1; k < 15; ++k) {
+        for (int a = 0; a < 3; ++a) {
+            if (ev.joint[k][a] < lo[a]) lo[a] = ev.joint[k][a];
+            if (ev.joint[k][a] > hi[a]) hi[a] = ev.joint[k][a];
+        }
+    }
+    if (ev.head_crown_hd_y < lo[1]) lo[1] = ev.head_crown_hd_y;
+    out.bounds[0] = clamp_i16(static_cast<int>(std::floor(lo[0])) - 110);
+    out.bounds[1] = clamp_i16(static_cast<int>(std::ceil(hi[0]))  + 110);
+    out.bounds[2] = clamp_i16(static_cast<int>(std::floor(lo[1])) - 40);
+    out.bounds[3] = clamp_i16(static_cast<int>(std::ceil(hi[1]))  + 80);
+    out.bounds[4] = clamp_i16(static_cast<int>(std::floor(lo[2])) - 110);
+    out.bounds[5] = clamp_i16(static_cast<int>(std::ceil(hi[2]))  + 110);
+}
+
+} // namespace
+
+CarSeatRig car_seat_rig(int object_id, const veh::VehicleDef* def) {
+    CarSeatRig r{};
+    if (object_id == 139 || object_id == 137) {
+        // Wendover 2000 & Westborough Hackney Cab (HD TRM roof_outer=-548.4, headliner=-529, seat cushion=-165)
+        r.seat_x = 156.0f; r.seat_y = -162.0f; r.seat_z = 52.0f;
+        r.wheel_x = 160.0f; r.wheel_y = -355.0f; r.wheel_z = 195.0f;
+        r.wheel_ax = 0.0f; r.wheel_ay = -0.45f; r.wheel_az = 0.89f; r.wheel_radius = 64.0f;
+        r.pedal_y = -118.0f; r.pedal_z = 320.0f;
+        r.entry_x = 525.0f; r.entry_z = 45.0f; r.sill_y = -85.0f;
+        r.roof_outer_y = -548.4f; r.roof_inner_y = -529.0f; r.seat_cushion_y = -165.0f;
+        r.pelvis_recline_deg = 8.0f; r.torso_recline_deg = 12.0f; r.head_pitch_deg = -14.0f;
+        r.half_width = 358.0f; r.enter_ticks = 28;
+        return r;
+    }
+    if (object_id == 119) {
+        // Aldwych GT / Special (HD TRM roof_outer=-555.0, inner=-526.3, low sports bucket seat=-150)
+        r.seat_x = 172.0f; r.seat_y = -152.0f; r.seat_z = -32.0f;
+        r.wheel_x = 172.0f; r.wheel_y = -335.0f; r.wheel_z = 110.0f;
+        r.wheel_ax = 0.0f; r.wheel_ay = -0.34f; r.wheel_az = 0.94f; r.wheel_radius = 70.0f;
+        r.pedal_y = -125.0f; r.pedal_z = 248.0f;
+        r.entry_x = 590.0f; r.entry_z = -35.0f; r.sill_y = -70.0f;
+        r.roof_outer_y = -555.0f; r.roof_inner_y = -526.3f; r.seat_cushion_y = -150.0f;
+        r.pelvis_recline_deg = 10.0f; r.torso_recline_deg = 14.0f; r.head_pitch_deg = -18.0f;
+        r.half_width = 428.0f; r.enter_ticks = 28;
+        return r;
+    }
+    if (object_id == 140) {
+        // Moorland 90 (HD TRM roof_outer=-894.8, inner=-865.0, upright 4x4 seat cushion=-315)
+        r.seat_x = 180.0f; r.seat_y = -345.0f; r.seat_z = 12.0f;
+        r.wheel_x = 180.0f; r.wheel_y = -565.0f; r.wheel_z = 165.0f;
+        r.wheel_ax = 0.0f; r.wheel_ay = -0.58f; r.wheel_az = 0.81f; r.wheel_radius = 72.0f;
+        r.pedal_y = -235.0f; r.pedal_z = 245.0f;
+        r.entry_x = 595.0f; r.entry_z = 30.0f; r.sill_y = -185.0f;
+        r.roof_outer_y = -894.8f; r.roof_inner_y = -865.0f; r.seat_cushion_y = -315.0f;
+        r.pelvis_recline_deg = 5.0f; r.torso_recline_deg = 7.0f; r.head_pitch_deg = -8.0f;
+        r.half_width = 432.0f; r.enter_ticks = 28;
+        return r;
+    }
+    if (def) {
+        const float hw = (def->body.half_width > 120.0f) ? def->body.half_width : 380.0f;
+        const float rh = (def->body.height > 400.0f) ? def->body.height : 560.0f;
+        r.half_width = hw;
+        r.roof_outer_y = -rh;
+        r.roof_inner_y = -(rh - 24.0f);
+        r.seat_x = (def->seat_count > 0 && std::fabs(def->seats[0].pos.x) > 10.0f) ? def->seats[0].pos.x : (hw * 0.44f);
+        r.seat_y = (std::max)(-(rh - 385.0f), -350.0f);
+        r.seat_z = (def->seat_count > 0) ? def->seats[0].pos.z : 20.0f;
+        r.seat_cushion_y = r.seat_y;
+        r.wheel_x = r.seat_x;
+        r.wheel_y = r.seat_y - 195.0f;
+        r.wheel_z = r.seat_z + 150.0f;
+        r.pedal_y = r.seat_y + 45.0f;
+        r.pedal_z = r.seat_z + 255.0f;
+        r.entry_x = hw + 165.0f;
+        r.entry_z = r.seat_z;
+        r.enter_ticks = 28;
+    }
+    return r;
+}
+
+float door_open_curve(float frame_f, int enter_total) {
+    const int tot = (enter_total > 12) ? enter_total : 28;
+    // Open completely before Lara enters (frames 0..5), hold 1.0 throughout climb-in,
+    // then close cleanly over the final 7 frames while she is already seated inside.
+    const float open_up = smoothstep01(frame_f, 0.0f, 5.0f);
+    const float close_dn = 1.0f - smoothstep01(frame_f, static_cast<float>(tot - 7), static_cast<float>(tot));
+    return open_up * close_dn;
+}
+
+void shift_packed_frame_root(int16_t bounds[6], int16_t root[3], int16_t dx, int16_t dy, int16_t dz) {
+    if (!bounds || !root) return;
+    bounds[0] = clamp_i16(static_cast<int>(bounds[0]) + dx);
+    bounds[1] = clamp_i16(static_cast<int>(bounds[1]) + dx);
+    bounds[2] = clamp_i16(static_cast<int>(bounds[2]) + dy);
+    bounds[3] = clamp_i16(static_cast<int>(bounds[3]) + dy);
+    bounds[4] = clamp_i16(static_cast<int>(bounds[4]) + dz);
+    bounds[5] = clamp_i16(static_cast<int>(bounds[5]) + dz);
+    root[0]   = clamp_i16(static_cast<int>(root[0]) + dx);
+    root[1]   = clamp_i16(static_cast<int>(root[1]) + dy);
+    root[2]   = clamp_i16(static_cast<int>(root[2]) + dz);
+}
+
+bool eval_lara_frame_pose(const LaraRiderFrame& frame, LaraPoseEval& out) {
+    out = LaraPoseEval{};
+    if (frame.n != 15) return false;
+    float wrot[15][9]{};
+    V3f   wpos[15]{};
+    wpos[0] = {static_cast<float>(frame.root[0]),
+               static_cast<float>(frame.root[1]),
+               static_cast<float>(frame.root[2])};
+    decode_tr1_mat(frame.rot[0], wrot[0]);
+    for (int k = 1; k < 15; ++k) {
+        const int p = kLaraParents[k];
+        float loc[9];
+        decode_tr1_mat(frame.rot[k], loc);
+        const V3f off{kLaraBoneOff[k][0], kLaraBoneOff[k][1], kLaraBoneOff[k][2]};
+        wpos[k] = wpos[p] + m3_mul_v(wrot[p], off);
+        mul3x3(wrot[p], loc, wrot[k]);
+    }
+    for (int k = 0; k < 15; ++k) {
+        out.joint[k][0] = wpos[k].x;
+        out.joint[k][1] = wpos[k].y;
+        out.joint[k][2] = wpos[k].z;
+    }
+    const V3f crown_cl = wpos[14] + m3_mul_v(wrot[14], {0.0f, -89.0f, 0.0f});
+    const V3f crown_hd = wpos[14] + m3_mul_v(wrot[14], {0.0f, -118.0f, 0.0f});
+    out.head_crown_cl_y = crown_cl.y;
+    out.head_crown_hd_y = crown_hd.y;
+    return true;
+}
+
+bool solve_car_walk_frame(float walk_phase_rad, LaraRiderFrame& out) {
+    constexpr float kDeg = 3.14159265358979323846f / 180.0f;
+    const float s = std::sin(walk_phase_rad);
+    const float bob = std::fabs(std::cos(walk_phase_rad)) * 12.0f;
+    const V3f pelvis{0.0f, -434.0f - bob, 0.0f};
+
+    float wrot[15][9]{};
+    V3f   wpos[15]{};
+    wpos[0] = pelvis;
+    rot_yxz_matrix(-4.0f * kDeg, s * 6.0f * kDeg, -s * 3.0f * kDeg, wrot[0]);
+    float r_loc[9];
+    rot_yxz_matrix(-3.0f * kDeg, -s * 8.0f * kDeg, s * 2.0f * kDeg, r_loc);
+    mul3x3(wrot[0], r_loc, wrot[7]);
+    rot_yxz_matrix(4.0f * kDeg, s * 2.0f * kDeg, 0.0f, r_loc);
+    mul3x3(wrot[7], r_loc, wrot[14]);
+    wpos[7]  = wpos[0] + m3_mul_v(wrot[0], {kLaraBoneOff[7][0], kLaraBoneOff[7][1], kLaraBoneOff[7][2]});
+    wpos[14] = wpos[7] + m3_mul_v(wrot[7], {kLaraBoneOff[14][0], kLaraBoneOff[14][1], kLaraBoneOff[14][2]});
+
+    // Legs swinging smoothly in opposite phase
+    const V3f l_hip = wpos[0] + m3_mul_v(wrot[0], {kLaraBoneOff[1][0], kLaraBoneOff[1][1], kLaraBoneOff[1][2]});
+    const V3f r_hip = wpos[0] + m3_mul_v(wrot[0], {kLaraBoneOff[4][0], kLaraBoneOff[4][1], kLaraBoneOff[4][2]});
+    const float l_lift = (std::max)(0.0f, s) * 42.0f;
+    const float r_lift = (std::max)(0.0f, -s) * 42.0f;
+    const V3f l_foot{-44.0f, -42.0f - l_lift, s * 135.0f};
+    const V3f r_foot{ 44.0f, -42.0f - r_lift, -s * 135.0f};
+    float foot_id[9];
+    rot_yxz_matrix(0.0f, 0.0f, 0.0f, foot_id);
+    solve_limb_ik(l_hip, l_foot, {-0.1f, -0.25f, 1.0f}, 1, 2, 3, 1.0f, foot_id, wrot, wpos);
+    solve_limb_ik(r_hip, r_foot, { 0.1f, -0.25f, 1.0f}, 4, 5, 6, 1.0f, foot_id, wrot, wpos);
+
+    // Arms counter-swinging naturally
+    const V3f r_sh = wpos[7] + m3_mul_v(wrot[7], {kLaraBoneOff[8][0],  kLaraBoneOff[8][1],  kLaraBoneOff[8][2]});
+    const V3f l_sh = wpos[7] + m3_mul_v(wrot[7], {kLaraBoneOff[11][0], kLaraBoneOff[11][1], kLaraBoneOff[11][2]});
+    const V3f r_hand{r_sh.x + 18.0f, r_sh.y + 180.0f, r_sh.z + s * 65.0f};
+    const V3f l_hand{l_sh.x - 18.0f, l_sh.y + 180.0f, l_sh.z - s * 65.0f};
+    solve_limb_ik(r_sh, r_hand, { 0.35f, 0.35f, -0.85f}, 8,  9, 10, -1.0f, nullptr, wrot, wpos);
+    solve_limb_ik(l_sh, l_hand, {-0.35f, 0.35f, -0.85f}, 11, 12, 13, -1.0f, nullptr, wrot, wpos);
+
+    pack_lara_world_to_frame(pelvis, wrot, out);
+    return true;
+}
+
+bool solve_car_rider_frame(const CarSeatRig& rig, int enter_side, CarRiderPhase phase,
+                           float frame_f, float steer, LaraRiderFrame& out) {
+    constexpr float kDeg = 3.14159265358979323846f / 180.0f;
+    const float s = (enter_side < 0) ? -1.0f : 1.0f;
+    const float tot = static_cast<float>((rig.enter_ticks > 12) ? rig.enter_ticks : 28);
+    const float f_clamped = (frame_f < 0.0f) ? 0.0f : ((frame_f > tot) ? tot : frame_f);
+    const float st = (steer < -1.0f) ? -1.0f : ((steer > 1.0f) ? 1.0f : steer);
+
+    const V3f seat_pelvis{rig.seat_x + ((phase == CarRiderPhase::Drive) ? st * 4.0f : 0.0f),
+                          rig.seat_y, rig.seat_z};
+    const V3f stand_pelvis{s * rig.entry_x, -439.0f, rig.entry_z};
+    const V3f pedal_l{rig.seat_x - 46.0f, rig.pedal_y, rig.pedal_z};
+    const V3f pedal_r{rig.seat_x + 46.0f, rig.pedal_y, rig.pedal_z};
+    const float steer_rad = (phase == CarRiderPhase::Drive) ? (st * 48.0f * kDeg) : 0.0f;
+    const V3f grip_l = wheel_grip_point(rig, -1, steer_rad);
+    const V3f grip_r = wheel_grip_point(rig,  1, steer_rad);
+
+    // Standing feet facing inward toward the car side (yaw = -s * 90 deg):
+    // When facing -X (s=+1): left foot is at z - 44, right foot is at z + 44.
+    // When facing +X (s=-1): left foot is at z + 44, right foot is at z - 44.
+    const V3f stand_foot_l{s * rig.entry_x, -42.0f, rig.entry_z - s * 44.0f};
+    const V3f stand_foot_r{s * rig.entry_x, -42.0f, rig.entry_z + s * 44.0f};
+
+    V3f pelvis = seat_pelvis;
+    float pel_pitch = rig.pelvis_recline_deg;
+    float pel_yaw   = 0.0f;
+    float pel_roll  = 0.0f;
+    float tor_pitch = rig.torso_recline_deg;
+    float tor_yaw   = 0.0f;
+    float tor_roll  = (phase == CarRiderPhase::Drive) ? (st * 4.0f) : 0.0f;
+    float hd_pitch  = rig.head_pitch_deg;
+    float hd_yaw    = (phase == CarRiderPhase::Drive) ? (st * 10.0f) : 0.0f;
+
+    V3f foot_l = pedal_l;
+    V3f foot_r = pedal_r;
+    V3f hand_l = grip_l;
+    V3f hand_r = grip_r;
+    float foot_in_l = 1.0f, foot_in_r = 1.0f;
+    float hand_w_l  = 1.0f, hand_w_r  = 1.0f;
+
+    if (phase != CarRiderPhase::Drive) {
+        // Phase timeline over [0..tot] (28 ticks default):
+        //   [0 .. 5.5]   : Stand beside door, reach handle while door swings 0 -> 1.
+        //   [5.5 .. 20.5]: Climb cleanly inside under roof rail & sit on seat (door held 1.0).
+        //   [20.5 .. tot]: Seated inside cabin on driver seat while door closes 1 -> 0.
+        const float door_end = 5.5f;
+        const float seat_end = tot - 7.5f;
+        const float c = smoothstep01(f_clamped, door_end, seat_end); // 0 outside -> 1 seated inside
+
+        // Crouch EARLY (before crossing doorway x=half_width) so head ALWAYS clears roof rail!
+        const float crouch = smoothstep01(c, 0.0f, 0.35f);
+        const float duck = std::sin(3.14159265f * smoothstep01(c, 0.02f, 0.86f));
+        const float turn = smoothstep01(c, 0.14f, 0.78f);
+
+        if (enter_side > 0) {
+            // Right (driver) door entry: smooth direct glide into driver seat
+            const float x_move = smoothstep01(c, 0.08f, 0.84f);
+            pelvis.x = stand_pelvis.x * (1.0f - x_move) + seat_pelvis.x * x_move;
+            pelvis.y = stand_pelvis.y * (1.0f - crouch) + (seat_pelvis.y + 18.0f * duck) * crouch;
+            pelvis.z = stand_pelvis.z * (1.0f - x_move) + seat_pelvis.z * x_move - 18.0f * duck;
+
+            pel_yaw   = -90.0f * (1.0f - turn);
+            pel_pitch = rig.pelvis_recline_deg * smoothstep01(c, 0.55f, 1.0f) - 10.0f * duck;
+            tor_pitch = rig.torso_recline_deg  * smoothstep01(c, 0.60f, 1.0f) - 24.0f * duck;
+            tor_roll  = -10.0f * duck;
+            hd_pitch  = rig.head_pitch_deg     * smoothstep01(c, 0.60f, 1.0f) - 10.0f * duck;
+            hd_yaw    = -12.0f * duck;
+
+            // Near/leading leg (left leg from right door) steps into footwell first;
+            // trailing (right) leg tracks tightly right behind it so there is ZERO wide split!
+            foot_in_l = smoothstep01(c, 0.04f, 0.56f);
+            foot_in_r = smoothstep01(c, 0.24f, 0.84f);
+            const float arc_l = std::sin(3.14159265f * foot_in_l);
+            const float arc_r = std::sin(3.14159265f * foot_in_r);
+            foot_l = v3_lerp(stand_foot_l, pedal_l, foot_in_l) + V3f{0.0f, -65.0f * arc_l, 0.0f};
+            // Pull trailing foot smoothly inward toward sill before lifting it in
+            const V3f step_r{rig.half_width + 95.0f, -42.0f, rig.entry_z + 10.0f};
+            const float pre_r = smoothstep01(c, 0.06f, 0.30f);
+            const V3f r_base = v3_lerp(stand_foot_r, step_r, pre_r);
+            foot_r = v3_lerp(r_base, pedal_r, foot_in_r) + V3f{0.0f, -65.0f * arc_r, 0.0f};
+        } else {
+            // Left (passenger) door entry: climb into passenger seat (-seat_x), then slide across to RHD (+seat_x)
+            const float in_cab = smoothstep01(c, 0.06f, 0.58f);
+            const float slide  = smoothstep01(c, 0.52f, 0.96f);
+            const V3f pass_seat{-rig.seat_x, rig.seat_y, rig.seat_z};
+            const V3f mid_p = v3_lerp(stand_pelvis, pass_seat, in_cab);
+            pelvis.x = mid_p.x * (1.0f - slide) + seat_pelvis.x * slide;
+            pelvis.y = stand_pelvis.y * (1.0f - crouch) + (seat_pelvis.y + 18.0f * duck) * crouch;
+            pelvis.z = mid_p.z * (1.0f - slide) + seat_pelvis.z * slide - 16.0f * duck;
+
+            pel_yaw   = 90.0f * (1.0f - smoothstep01(c, 0.12f, 0.58f));
+            pel_pitch = rig.pelvis_recline_deg * smoothstep01(c, 0.65f, 1.0f) - 10.0f * duck;
+            tor_pitch = rig.torso_recline_deg  * smoothstep01(c, 0.70f, 1.0f) - 24.0f * duck;
+            tor_roll  = 10.0f * duck;
+            hd_pitch  = rig.head_pitch_deg     * smoothstep01(c, 0.70f, 1.0f) - 10.0f * duck;
+            hd_yaw    = 12.0f * duck;
+
+            // Right leg leads into passenger footwell, left leg follows tightly, then both slide to driver pedals
+            const V3f pass_fl{-rig.seat_x - 40.0f, rig.pedal_y, rig.pedal_z - 15.0f};
+            const V3f pass_fr{-rig.seat_x + 40.0f, rig.pedal_y, rig.pedal_z - 15.0f};
+            foot_in_r = smoothstep01(c, 0.04f, 0.48f);
+            foot_in_l = smoothstep01(c, 0.20f, 0.66f);
+            const V3f step_l{-(rig.half_width + 95.0f), -42.0f, rig.entry_z + 10.0f};
+            const V3f l_base = v3_lerp(stand_foot_l, step_l, smoothstep01(c, 0.06f, 0.28f));
+            const V3f fr_in = v3_lerp(stand_foot_r, pass_fr, foot_in_r) + V3f{0.0f, -65.0f * std::sin(3.14159265f * foot_in_r), 0.0f};
+            const V3f fl_in = v3_lerp(l_base,       pass_fl, foot_in_l) + V3f{0.0f, -65.0f * std::sin(3.14159265f * foot_in_l), 0.0f};
+            foot_r = v3_lerp(fr_in, pedal_r, slide);
+            foot_l = v3_lerp(fl_in, pedal_l, slide);
+        }
+
+        // Clamp pelvis strictly below roofline once torso is inside cabin footprint
+        const float max_pelvis_y = rig.seat_y;
+        if (std::fabs(pelvis.x) < rig.half_width + 40.0f && pelvis.y < max_pelvis_y - 25.0f) {
+            pelvis.y = max_pelvis_y - 25.0f;
+        }
+
+        hand_w_l = smoothstep01(c, 0.58f, 0.96f);
+        hand_w_r = smoothstep01(c, 0.58f, 0.96f);
+        // Handle-reach pulse during door opening (frames 0..5.5)
+        const float reach_door = std::sin(3.14159265f * smoothstep01(f_clamped, 0.0f, door_end));
+        const V3f handle_pos{s * (rig.half_width + 15.0f), rig.sill_y - 215.0f, rig.entry_z - 35.0f};
+        if (enter_side > 0) {
+            hand_l = v3_lerp(handle_pos, grip_l, hand_w_l);
+            if (reach_door < 0.01f && hand_w_l < 0.01f) hand_w_l = -1.0f; // relaxed at side
+        } else {
+            hand_r = v3_lerp(handle_pos, grip_r, hand_w_r);
+            if (reach_door < 0.01f && hand_w_r < 0.01f) hand_w_r = -1.0f;
+        }
+        if (reach_door > 0.01f) {
+            // Near hand pulls door handle open while far hand hangs naturally
+            if (enter_side > 0) {
+                hand_l = v3_lerp({pelvis.x - 35.0f, pelvis.y + 40.0f, pelvis.z - 55.0f}, handle_pos, reach_door);
+                hand_w_l = 1.0f;
+            } else {
+                hand_r = v3_lerp({pelvis.x + 35.0f, pelvis.y + 40.0f, pelvis.z - 55.0f}, handle_pos, reach_door);
+                hand_w_r = 1.0f;
+            }
+        }
+    }
+
+    float wrot[15][9]{};
+    V3f   wpos[15]{};
+    wpos[0] = pelvis;
+    rot_yxz_matrix(pel_pitch * kDeg, pel_yaw * kDeg, pel_roll * kDeg, wrot[0]);
+
+    float r_loc[9];
+    rot_yxz_matrix(tor_pitch * kDeg, tor_yaw * kDeg, tor_roll * kDeg, r_loc);
+    mul3x3(wrot[0], r_loc, wrot[7]);
+
+    rot_yxz_matrix(hd_pitch * kDeg, hd_yaw * kDeg, 0.0f, r_loc);
+    mul3x3(wrot[7], r_loc, wrot[14]);
+
+    wpos[7]  = wpos[0] + m3_mul_v(wrot[0], {kLaraBoneOff[7][0],  kLaraBoneOff[7][1],  kLaraBoneOff[7][2]});
+    wpos[14] = wpos[7] + m3_mul_v(wrot[7], {kLaraBoneOff[14][0], kLaraBoneOff[14][1], kLaraBoneOff[14][2]});
+
+    // Solve both legs with forward-facing knee poles rotated by pelvis yaw
+    const V3f fwd_p = m3_mul_v(wrot[0], {0.0f, 0.0f, 1.0f});
+    const V3f rgt_p = m3_mul_v(wrot[0], {1.0f, 0.0f, 0.0f});
+    const V3f l_hip = wpos[0] + m3_mul_v(wrot[0], {kLaraBoneOff[1][0], kLaraBoneOff[1][1], kLaraBoneOff[1][2]});
+    const V3f r_hip = wpos[0] + m3_mul_v(wrot[0], {kLaraBoneOff[4][0], kLaraBoneOff[4][1], kLaraBoneOff[4][2]});
+    const V3f knee_pole_l = fwd_p * 0.72f + V3f{0.0f, -0.68f, 0.0f} - rgt_p * 0.14f;
+    const V3f knee_pole_r = fwd_p * 0.72f + V3f{0.0f, -0.68f, 0.0f} + rgt_p * 0.14f;
+    float foot_rot_l[9], foot_rot_r[9];
+    rot_yxz_matrix(-14.0f * foot_in_l * kDeg, pel_yaw * (1.0f - foot_in_l) * kDeg, 0.0f, foot_rot_l);
+    rot_yxz_matrix(-14.0f * foot_in_r * kDeg, pel_yaw * (1.0f - foot_in_r) * kDeg, 0.0f, foot_rot_r);
+    solve_limb_ik(l_hip, foot_l, knee_pole_l, 1, 2, 3, 1.0f, foot_rot_l, wrot, wpos);
+    solve_limb_ik(r_hip, foot_r, knee_pole_r, 4, 5, 6, 1.0f, foot_rot_r, wrot, wpos);
+
+    // Solve both arms: blend between relaxed standing hang and steering wheel / door handle targets
+    const V3f r_sh = wpos[7] + m3_mul_v(wrot[7], {kLaraBoneOff[8][0],  kLaraBoneOff[8][1],  kLaraBoneOff[8][2]});
+    const V3f l_sh = wpos[7] + m3_mul_v(wrot[7], {kLaraBoneOff[11][0], kLaraBoneOff[11][1], kLaraBoneOff[11][2]});
+    const V3f r_hang = r_sh + m3_mul_v(wrot[7], {20.0f, 182.0f, 12.0f});
+    const V3f l_hang = l_sh + m3_mul_v(wrot[7], {-20.0f, 182.0f, 12.0f});
+    const V3f r_tgt = (hand_w_r >= 0.0f) ? v3_lerp(r_hang, hand_r, hand_w_r) : r_hang;
+    const V3f l_tgt = (hand_w_l >= 0.0f) ? v3_lerp(l_hang, hand_l, hand_w_l) : l_hang;
+    const V3f elbow_pole_r = m3_mul_v(wrot[7], { 0.55f, 0.65f, -0.52f});
+    const V3f elbow_pole_l = m3_mul_v(wrot[7], {-0.55f, 0.65f, -0.52f});
+    solve_limb_ik(r_sh, r_tgt, elbow_pole_r, 8,  9, 10, -1.0f, nullptr, wrot, wpos);
+    solve_limb_ik(l_sh, l_tgt, elbow_pole_l, 11, 12, 13, -1.0f, nullptr, wrot, wpos);
+
+    pack_lara_world_to_frame(pelvis, wrot, out);
+    return true;
+}
+
+CarRiderPlan select_car_rider_plan(int object_id, const veh::SeatDef* seat, int enter_side,
+                                   CarRiderPhase phase, int frame_idx, bool has_mot_clips) {
+    CarRiderPlan plan{};
+    const int side = (enter_side < 0) ? -1 : 1;
+    const bool is_wendover_or_cab = (object_id == 139 || object_id == 137);
+    const bool is_aldwych         = (object_id == 119);
+    const bool is_moorland        = (object_id == 140);
+
+    if ((is_aldwych || is_wendover_or_cab) && has_mot_clips) {
+        plan.use_mot_clip = true;
+        plan.enter_total  = 28;
+        plan.pdp_anim     = (seat && seat->anim_drive >= 0) ? seat->anim_drive : 1225;
+        if (phase == CarRiderPhase::Drive) {
+            copy_str(plan.clip_name, "aldwych.steer");
+        } else {
+            copy_str(plan.clip_name, (side < 0) ? "aldwych.enter.left" : "aldwych.enter.right");
+        }
+        if (is_wendover_or_cab) {
+            const CarSeatRig rig = car_seat_rig(object_id);
+            float sit = 1.0f;
+            if (phase != CarRiderPhase::Drive) {
+                const float t = static_cast<float>((std::max)(0, (std::min)(27, frame_idx))) / 27.0f;
+                sit = smoothstep01(t, 0.15f, 0.80f);
+            }
+            const float dx1 = rig.seat_x - 175.0f;
+            const float dy1 = rig.seat_y - (-270.0f);
+            const float dz1 = rig.seat_z - (-15.0f);
+            plan.root_dx = clamp_i16(static_cast<int>(std::lround(dx1 * sit)));
+            plan.root_dy = clamp_i16(static_cast<int>(std::lround(dy1 * sit)));
+            plan.root_dz = clamp_i16(static_cast<int>(std::lround(dz1 * sit)));
+        }
+        return plan;
+    }
+
+    if (is_moorland) {
+        plan.enter_total = 28;
+        if (phase == CarRiderPhase::Drive) {
+            plan.use_mot_clip = false;
+            plan.pdp_anim = (seat && seat->anim_drive >= 0) ? seat->anim_drive : 1215;
+        } else if (side < 0 && has_mot_clips) {
+            plan.use_mot_clip = true;
+            copy_str(plan.clip_name, (seat && seat->clip_enter_l[0]) ? seat->clip_enter_l : "moorland.enter.left");
+            plan.pdp_anim = 1215;
+        } else {
+            plan.use_mot_clip = false;
+            plan.pdp_anim = (seat && seat->anim_enter_r >= 0) ? seat->anim_enter_r : 1214;
+        }
+        return plan;
+    }
+
+    // Generic fallback from VehicleDef::SeatDef (bus, custom data-only vehicles, or missing GYM.MOT)
+    plan.enter_total = 28;
+    if (phase == CarRiderPhase::Drive) {
+        if (has_mot_clips && seat && seat->clip_drive[0]) {
+            plan.use_mot_clip = true;
+            copy_str(plan.clip_name, seat->clip_drive);
+        }
+        plan.pdp_anim = (seat && seat->anim_drive >= 0) ? seat->anim_drive : 1215;
+    } else {
+        const char* clip = seat ? ((side < 0) ? seat->clip_enter_l : seat->clip_enter_r) : "";
+        const int   anim = seat ? ((side < 0) ? seat->anim_enter_l : seat->anim_enter_r) : -1;
+        if (has_mot_clips && clip[0]) {
+            plan.use_mot_clip = true;
+            copy_str(plan.clip_name, clip);
+        }
+        plan.pdp_anim = (anim >= 0) ? anim : ((seat && seat->anim_drive >= 0) ? seat->anim_drive : 1215);
+    }
+    return plan;
+}
+
+bool compute_vehicle_skin_matrices(float* out_matrices, int nmeshes, const int32_t* tree_words,
+                                   uint32_t mesh_bits,
+                                   const float local_rot[][3], const float local_trans[][3]) {
+    if (!out_matrices || !tree_words || nmeshes < 2 || nmeshes > veh::kMaxBones) return false;
+
+    // Extract bone 0 world-minus-camera transform M_0 = [R_0 | t_0]
+    const float R0[9] = {
+        out_matrices[0], out_matrices[1], out_matrices[2],
+        out_matrices[4], out_matrices[5], out_matrices[6],
+        out_matrices[8], out_matrices[9], out_matrices[10]
+    };
+    const float t0[3] = {out_matrices[3], out_matrices[7], out_matrices[11]};
+
+    // Pass 1: derive exact bind-pose pivots piv[0..n-1] from TR1 meshtree stack traversal
+    float piv[veh::kMaxBones][3]{};
+    float piv_stack[veh::kMaxBones][3]{};
+    int sp = 0;
+    float cur_p[3] = {0.0f, 0.0f, 0.0f};
+    for (int k = 1; k < nmeshes; ++k) {
+        const int32_t fl = tree_words[(k - 1) * 4 + 0];
+        const float dx = static_cast<float>(tree_words[(k - 1) * 4 + 1]);
+        const float dy = static_cast<float>(tree_words[(k - 1) * 4 + 2]);
+        const float dz = static_cast<float>(tree_words[(k - 1) * 4 + 3]);
+        if ((fl & 1) && sp > 0) {
+            --sp;
+            cur_p[0] = piv_stack[sp][0];
+            cur_p[1] = piv_stack[sp][1];
+            cur_p[2] = piv_stack[sp][2];
+        }
+        if ((fl & 2) && sp < veh::kMaxBones) {
+            piv_stack[sp][0] = cur_p[0];
+            piv_stack[sp][1] = cur_p[1];
+            piv_stack[sp][2] = cur_p[2];
+            ++sp;
+        }
+        cur_p[0] += dx;
+        cur_p[1] += dy;
+        cur_p[2] += dz;
+        piv[k][0] = cur_p[0];
+        piv[k][1] = cur_p[1];
+        piv[k][2] = cur_p[2];
+    }
+
+    // Pass 2: replay meshtree with posed rotations/translations in chassis space, then compose with M_0
+    struct NodeState {
+        float pos[3];
+        float rot[9];
+    };
+    NodeState stack[veh::kMaxBones]{};
+    sp = 0;
+    NodeState cur{};
+    cur.pos[0] = cur.pos[1] = cur.pos[2] = 0.0f;
+    cur.rot[0] = cur.rot[4] = cur.rot[8] = 1.0f;
+
+    for (int k = 1; k < nmeshes; ++k) {
+        const int32_t fl = tree_words[(k - 1) * 4 + 0];
+        const float off[3] = {
+            static_cast<float>(tree_words[(k - 1) * 4 + 1]) + (local_trans ? local_trans[k][0] : 0.0f),
+            static_cast<float>(tree_words[(k - 1) * 4 + 2]) + (local_trans ? local_trans[k][1] : 0.0f),
+            static_cast<float>(tree_words[(k - 1) * 4 + 3]) + (local_trans ? local_trans[k][2] : 0.0f)
+        };
+        if ((fl & 1) && sp > 0) {
+            cur = stack[--sp];
+        }
+        if ((fl & 2) && sp < veh::kMaxBones) {
+            stack[sp++] = cur;
+        }
+
+        float delta[3];
+        mul3x3_vec(cur.rot, off, delta);
+        cur.pos[0] += delta[0];
+        cur.pos[1] += delta[1];
+        cur.pos[2] += delta[2];
+
+        const float rx = local_rot ? local_rot[k][0] : 0.0f;
+        const float ry = local_rot ? local_rot[k][1] : 0.0f;
+        const float rz = local_rot ? local_rot[k][2] : 0.0f;
+        if (std::fabs(rx) > 1e-6f || std::fabs(ry) > 1e-6f || std::fabs(rz) > 1e-6f) {
+            float rloc[9];
+            rot_yxz_matrix(rx, ry, rz, rloc);
+            mul3x3(cur.rot, rloc, cur.rot);
+        }
+
+        float* dst = out_matrices + k * 12;
+        if (((mesh_bits >> k) & 1u) == 0u) {
+            // Detached / shattered bone: collapse cleanly onto its posed joint origin
+            float wpos[3];
+            mul3x3_vec(R0, cur.pos, wpos);
+            dst[0] = dst[1] = dst[2]  = 0.0f; dst[3]  = t0[0] + wpos[0];
+            dst[4] = dst[5] = dst[6]  = 0.0f; dst[7]  = t0[1] + wpos[1];
+            dst[8] = dst[9] = dst[10] = 0.0f; dst[11] = t0[2] + wpos[2];
+        } else {
+            // Bind-pose TRM skin matrix: S_k = M_0 * [cur.rot | cur.pos - cur.rot * piv[k]]
+            float rskin[9];
+            mul3x3(R0, cur.rot, rskin);
+            float rpiv[3];
+            mul3x3_vec(cur.rot, piv[k], rpiv);
+            const float cshift[3] = {
+                cur.pos[0] - rpiv[0],
+                cur.pos[1] - rpiv[1],
+                cur.pos[2] - rpiv[2]
+            };
+            float wshift[3];
+            mul3x3_vec(R0, cshift, wshift);
+            dst[0] = rskin[0]; dst[1] = rskin[1]; dst[2]  = rskin[2]; dst[3]  = t0[0] + wshift[0];
+            dst[4] = rskin[3]; dst[5] = rskin[4]; dst[6]  = rskin[5]; dst[7]  = t0[1] + wshift[1];
+            dst[8] = rskin[6]; dst[9] = rskin[7]; dst[10] = rskin[8]; dst[11] = t0[2] + wshift[2];
+        }
+    }
+    return true;
+}
+
+void stabilize_vehicle_step(veh::SimState& s, const veh::VehicleDef& def, veh::WorldQuery& world,
+                            float prev_x, float prev_y, float prev_z) {
+    constexpr float kPiLocal = 3.14159265358979323846f;
+    // 1. Cap horizontal velocity to a physically believable envelope (prevents catapult / wall tunneling)
+    const float max_v = (std::max)(60.0f, def.handling.top_speed * 1.35f);
+    const float hspd = std::hypot(s.vx, s.vz);
+    if (hspd > max_v) {
+        const float sc = max_v / hspd;
+        s.vx *= sc;
+        s.vz *= sc;
+        const float max_rev = (std::max)(20.0f, def.handling.reverse_speed * 1.35f);
+        if (s.speed > max_v) s.speed = max_v;
+        if (s.speed < -max_rev) s.speed = -max_rev;
+    }
+
+    // 2. Floor/wall containment guard: never leave vehicle center inside NO_HEIGHT wall/void
+    //    or plunge > 1200 u in a single tick (impossible at max vy = 160 u/t).
+    const veh::GroundSample cg = world.at(s.x, s.y, s.z);
+    if (cg.wall || (s.y > prev_y + 1200.0f)) {
+        s.x = prev_x;
+        s.y = prev_y;
+        s.z = prev_z;
+        s.vx *= -0.15f;
+        s.vz *= -0.15f;
+        s.vy = 0.0f;
+        s.speed = s.vx * std::sin(s.yaw) + s.vz * std::cos(s.yaw);
+        return;
+    }
+
+    // 3. Grounded attitude & ride-height stabilization: prevents positive-feedback pitch/roll
+    //    lift when wheels unload under hard acceleration or sharp cornering, while preserving
+    //    real jumps, hops, blast impulses (vy < -22 or floor drop), and road hills/slopes.
+    int grounded_cnt = 0;
+    for (int w = 0; w < 4; ++w) if (s.wheel_ground[w]) ++grounded_cnt;
+    const bool overturned = (std::fabs(s.roll) > 1.2f || std::fabs(s.pitch) > 1.2f);
+    if (!overturned && !s.submerged && s.vy >= -22.0f && s.vy <= 45.0f) {
+        const float sn = std::sin(s.yaw), cs = std::cos(s.yaw);
+        const float fz = (def.wheel_count >= 2) ? def.wheels[0].pos.z : (def.body.front * 0.63f);
+        const float rz = (def.wheel_count >= 4) ? def.wheels[2].pos.z : -(def.body.rear * 0.63f);
+        const float wb = (std::max)(260.0f, fz - rz);
+        const float hw = (def.wheel_count >= 2) ? (std::max)(180.0f, std::fabs(def.wheels[0].pos.x))
+                                                : (std::max)(180.0f, def.body.half_width * 0.80f);
+        const veh::GroundSample gf = world.at(s.x + sn * fz, s.y, s.z + cs * fz);
+        const veh::GroundSample gr = world.at(s.x + sn * rz, s.y, s.z + cs * rz);
+        const veh::GroundSample gl = world.at(s.x - cs * hw, s.y, s.z + sn * hw);
+        const veh::GroundSample gx = world.at(s.x + cs * hw, s.y, s.z - sn * hw);
+        const float yf = gf.wall ? cg.floor : gf.floor;
+        const float yr = gr.wall ? cg.floor : gr.floor;
+        const float yl = gl.wall ? cg.floor : gl.floor;
+        const float yx = gx.wall ? cg.floor : gx.floor;
+        const float mid_floor = 0.5f * (yf + yr);
+        const float max_lift = (std::max)(18.0f, def.handling.susp_travel * 0.35f);
+        const bool was_on_floor = (std::fabs(prev_y - mid_floor) <= max_lift + 16.0f);
+        const bool near_floor   = (std::fabs(s.y - mid_floor) <= 180.0f);
+
+        if (grounded_cnt >= 1 || (def.wheel_count > 2 && was_on_floor && near_floor)) {
+            const float true_terr_pitch = std::atan2(yr - yf, wb);
+            const float max_dyn_pitch = ((def.handling.pitch_deg > 1.0f ? def.handling.pitch_deg : 4.0f) * kPiLocal / 180.0f) * 1.15f;
+            const float lo_p = true_terr_pitch - max_dyn_pitch;
+            const float hi_p = true_terr_pitch + max_dyn_pitch;
+            if (s.pitch < lo_p) s.pitch = lo_p;
+            if (s.pitch > hi_p) s.pitch = hi_p;
+
+            if (def.wheel_count > 2) {
+                const float true_terr_roll = std::atan2(yx - yl, 2.0f * hw);
+                const float max_dyn_roll = ((def.handling.roll_deg > 1.0f ? def.handling.roll_deg : 4.0f) * kPiLocal / 180.0f) * 1.15f;
+                const float lo_r = true_terr_roll - max_dyn_roll;
+                const float hi_r = true_terr_roll + max_dyn_roll;
+                if (s.roll < lo_r) s.roll = lo_r;
+                if (s.roll > hi_r) s.roll = hi_r;
+            }
+
+            if (s.y < mid_floor - max_lift || s.y > mid_floor + max_lift) {
+                s.y = mid_floor;
+                s.vy = 0.0f;
+                const float travel = (std::max)(12.0f, (std::min)(1000.0f, def.handling.susp_travel));
+                const float stiff  = (std::max)(0.05f, (std::min)(5.0f, def.handling.susp_stiff));
+                const float comp_eq = (std::min)(6.0f / stiff, travel * 0.45f);
+                const int nw = (def.wheel_count > 0 && def.wheel_count <= 4) ? def.wheel_count : 4;
+                for (int w = 0; w < nw; ++w) {
+                    s.wheel_ground[w] = true;
+                    s.wheel_comp[w] = comp_eq;
+                }
+            }
+        }
+    }
+}
+
+bool format_activity_hud(const veh::ActivityState& st, char* out, size_t out_cap) {
+    if (!out || out_cap == 0) return false;
+    out[0] = '\0';
+    if (!st.active) return false;
+
+    const int tenths = static_cast<int>((st.elapsed_ticks * 10) / 30);
+    const int mins   = tenths / 600;
+    const int secs   = (tenths / 10) % 60;
+    const int frac   = tenths % 10;
+
+    const int cp_cur = (st.next_cp < st.bound_def.checkpoint_count) ? (st.next_cp + 1) : st.bound_def.checkpoint_count;
+    const int cp_tot = st.bound_def.checkpoint_count;
+    const int gold_s = (st.bound_def.gold_ticks > 0) ? ((st.bound_def.gold_ticks + 15) / 30) : 0;
+
+    if (gold_s > 0) {
+        std::snprintf(out, out_cap, "%s   CP %d/%d   %d:%02d.%d   Gold %d:%02d",
+                      st.bound_def.name[0] ? st.bound_def.name : "Activity",
+                      cp_cur, cp_tot, mins, secs, frac, gold_s / 60, gold_s % 60);
+    } else {
+        std::snprintf(out, out_cap, "%s   CP %d/%d   %d:%02d.%d",
+                      st.bound_def.name[0] ? st.bound_def.name : "Activity",
+                      cp_cur, cp_tot, mins, secs, frac);
+    }
+    return true;
+}
+
+int emit_checkpoint_beacon_billboards(const veh::ActivityState& st, uint32_t tick,
+                                      FxBillboard* out, int max_out, float ground_y) {
+    if (!st.active || !out || max_out <= 0) return 0;
+    if (st.next_cp < 0 || st.next_cp >= st.bound_def.checkpoint_count) return 0;
+
+    const auto& cp = st.bound_def.points[st.next_cp];
+    const float cx = cp.x_blk * 1024.0f;
+    const float cy = ground_y;
+    const float cz = cp.z_blk * 1024.0f;
+    const float pulse = 0.85f + 0.15f * std::sin(static_cast<float>(tick) * 0.22f);
+    const float phase = static_cast<float>(tick) * 0.08f;
+
+    int n = 0;
+    // Tall glowing amber-gold vertical beacon column visible from down the street (6 stacked orbs)
+    for (int k = 0; k < 6 && n < max_out; ++k) {
+        FxBillboard& b = out[n++];
+        b.x = cx;
+        b.y = cy - 190.0f - static_cast<float>(k) * 195.0f;
+        b.z = cz;
+        b.size = (185.0f - static_cast<float>(k) * 14.0f) * pulse;
+        b.r = 1.0f;
+        b.g = 0.78f - static_cast<float>(k) * 0.05f;
+        b.b = 0.18f;
+        b.a = 0.86f - static_cast<float>(k) * 0.08f;
+        b.rot = phase + static_cast<float>(k) * 0.5f;
+        b.kind = FxSpriteKind::Flame;
+    }
+
+    // 4 rotating perimeter flare markers defining the checkpoint gate width
+    const float rad_u = cp.radius_blk * 1024.0f;
+    const float ring_r = (rad_u > 160.0f && rad_u < 460.0f) ? rad_u : 360.0f;
+    for (int j = 0; j < 4 && n < max_out; ++j) {
+        const float ang = phase + static_cast<float>(j) * 1.5707963f;
+        FxBillboard& b = out[n++];
+        b.x = cx + std::cos(ang) * ring_r;
+        b.y = cy - 120.0f;
+        b.z = cz + std::sin(ang) * ring_r;
+        b.size = 110.0f * pulse;
+        b.r = 1.0f;
+        b.g = 0.88f;
+        b.b = 0.32f;
+        b.a = 0.82f;
+        b.rot = -ang;
+        b.kind = FxSpriteKind::Spark;
+    }
+    return n;
 }
 
 }} // namespace trmod::veh_rt
