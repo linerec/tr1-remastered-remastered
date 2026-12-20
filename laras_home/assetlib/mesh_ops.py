@@ -615,6 +615,7 @@ def extract_static_hd(
                     if 1 <= lay_p <= len(trg_ids):
                         param_dds[pk - 1] = int(trg_ids[lay_p - 1])
                 parts_out.append({
+                    'origin': (Path(L.path).stem.upper(), ps + np.flatnonzero(coarse)[keep] * 3, (ox, oy, oz, ca, sa)),
                     'rtype': rtype,
                     'pass': pass_idx,
                     'params': params,

@@ -847,12 +847,18 @@ class GYMTarget:
                 if pass_idx not in (0, 1, 2):
                     pass_idx = 0
 
-            def _emit_part(v_cur: np.ndarray, idx_cur: np.ndarray, rt_cur: int, ps_cur: int, pr_cur: tuple[float, ...]) -> int:
+            def _emit_part(v_cur: np.ndarray, idx_cur: np.ndarray, rt_cur: int, ps_cur: int, pr_cur: tuple[float, ...], subset=None) -> int:
                 nonlocal bucket
+                trace = None
+                if getattr(self, 'record_sources', False):
+                    lighting = (bool(rm.flags & 0x100) and rm.ambient < 6000) if relight == 'auto' else bool(relight)
+                    trace = (game, part['origin'], part.get('shift', (0, 0, 0)),
+                             (ox, y, oz, ca, sa, scale, brightness), lighting, v_cur is not v, subset)
                 bucket.append({
                     'rtype': rt_cur,
                     'pass': ps_cur,
                     'params': pr_cur,
+                    'trace': trace,
                     'verts': v_cur,
                     'indices': idx_cur,
                 })
@@ -865,6 +871,7 @@ class GYMTarget:
                         'rtype': rt_cur,
                         'pass': ps_cur,
                         'params': pr_cur,
+                        'trace': trace, 'reverse': True,
                         'verts': v_back,
                         'indices': t_back,
                     })
@@ -900,11 +907,11 @@ class GYMTarget:
                     op_tris = tris[~is_cut_tri]
                     cu_tris = tris[is_cut_tri]
                     if len(op_tris):
-                        added_tris += _emit_part(v, op_tris.ravel().astype(np.uint32), 0, 0, (0.0, 0.0, 0.0, 0.0))
+                        added_tris += _emit_part(v, op_tris.ravel().astype(np.uint32), 0, 0, (0.0, 0.0, 0.0, 0.0), ~is_cut_tri)
                     if len(cu_tris):
                         v_cut = v.copy()
                         v_cut['p'][:, 3] = 0
-                        added_tris += _emit_part(v_cut, cu_tris.ravel().astype(np.uint32), 7, 0, (0.5, 0.0, 0.0, 0.0))
+                        added_tris += _emit_part(v_cut, cu_tris.ravel().astype(np.uint32), 7, 0, (0.5, 0.0, 0.0, 0.0), is_cut_tri)
                     continue
 
             added_tris += _emit_part(v, idx_arr, rtype, pass_idx, tuple(params))
@@ -927,7 +934,7 @@ class GYMTarget:
             v['p'][:, 0] = np.clip(v['p'][:, 0].astype(np.int32) + shift_x, -32767, 32767).astype(np.int16)
             v['p'][:, 1] = np.clip(v['p'][:, 1].astype(np.int32) + shift_y, -32767, 32767).astype(np.int16)
             v['p'][:, 2] = np.clip(v['p'][:, 2].astype(np.int32) + shift_z, -32767, 32767).astype(np.int16)
-            shifted.append(dict(p, verts=v))
+            shifted.append(dict(p, verts=v, shift=(shift_x, shift_y, shift_z)))
         return shifted
 
     @staticmethod

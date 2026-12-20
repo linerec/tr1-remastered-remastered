@@ -1,0 +1,4387 @@
+{
+ "authoredParts": [
+  "247e75b0a77095feb56a4d925140662cec13700bcdde9085b13b3984adf3caf4",
+  "2a53809e3b03641559ee21cabb98c7cc820670c50ac72c0e02ed6d484ae50619",
+  "3f5a5b8b3b57bbdc5f5bb747c6ba5288fd592af55d53190cb4d222a23446f156",
+  "3f8a5bfb0a89cd69a885b0b40c0237cf8ceb9a889f6bf792835dfc3967f7bf0b",
+  "464b04614657008a2d632d7093e7ed238ce31c0db7d3eaf9b2fddb86bacfa60e",
+  "4ab47d341b24aab237a9099cd86222e4787286a83a5041eb6f3b90c2244625cd",
+  "64e323e51666f341e6df009dd6b2e8ed1bb63a9c66698ffabd38462d2b276a5c",
+  "7008584590568d15dd06f0f99afcd73745733e5122899a8bc7ed918fef530134",
+  "82f9bdd9603c76121cf18d88c4bdcda3267cf7034e44da08a660da85782750b6",
+  "8ed0ba94850428ee687eef39dbfa208b3692068a506eb7e505e10f9bdbd1f94c",
+  "9c03b254a8d17e797a9a5974b66f33bc63fc7be5af40b7e4dce4c38c81381c17",
+  "9e39262014ce6c541402e5d57852a4a552bc6c30b5d0222e1e405149a9fa937b",
+  "a20bc989506cf4970319bf5e9462d68f22d97c5865c2874891014937b909af9e",
+  "b278a0d2d92733b523029003bb4b9292d121e3fe5caf6d759e7ff62ba2e4033a",
+  "b45be507d90669d5a37b0a458af0136267ebf768fb50f5b13c5eab719e16b627",
+  "ba4bce1be65d12ea731b988a6eeaa1ac8676a16a8bb7e22f7dce81a813cc1c7f",
+  "c9f46e95e0911d102b20c3aca704179385485e7119e876563a50936ff5a1f63c",
+  "dedf0754f33e9dd30282a7cdf2efe9cec8cb5899846f8bad7384237a1924507f",
+  "ed54bf5baeddad563b7172b5dcb9c4704496d9dd29783ff7788f64c3e4ea97c2",
+  "eef9551a51e84778b89a90cf6700ff717e21c916299bba341faceb26794a1a6e",
+  "fc97513aa405b4d4db0188a69d19ef9cb457ce33bab37a54c6bb0a7cdc7dea5e"
+ ],
+ "dependencies": {
+  "DATA/GYM.GRP": [
+   "1/ITEM/HAND_BARE_REST.TRM",
+   "1/ITEM/HAND_BARE_RUN.TRM"
+  ],
+  "TEX/1188.DDS": [
+   "3/TEX/232.DDS"
+  ],
+  "TEX/1204.DDS": [
+   "3/TEX/3363.DDS",
+   "3/TEX/3362.DDS",
+   "3/TEX/521.DDS",
+   "3/TEX/3366.DDS"
+  ],
+  "TEX/1205.DDS": [
+   "3/TEX/449.DDS",
+   "3/TEX/525.DDS",
+   "3/TEX/3360.DDS",
+   "3/TEX/3365.DDS"
+  ],
+  "TEX/1206.DDS": [
+   "3/TEX/3358.DDS",
+   "3/TEX/3367.DDS",
+   "3/TEX/3361.DDS",
+   "2/TEX/235.DDS",
+   "2/TEX/236.DDS",
+   "2/TEX/233.DDS",
+   "2/TEX/234.DDS"
+  ]
+ },
+ "files": {
+  "DATA/GYM.BIK": [
+   "sidecar",
+   "",
+   "5c10cb8b42c68388f10da0893fe511c04da3c712b6c423a099c32dbd02d87e8f"
+  ],
+  "DATA/GYM.CLB": [
+   "sidecar",
+   "",
+   "aa6a48d1aba3c944e5fa39e82d5743182c3c06a55e941f2b229cbf9b59336fe4"
+  ],
+  "DATA/GYM.DRV": [
+   "derived",
+   "",
+   "73aa017ed7b76a60f53a09219025a0439d0541af7b137b082337446671068b50"
+  ],
+  "DATA/GYM.GRP": [
+   "derived",
+   "",
+   "214b88b6e16b853c504c6abdbb677df7f9763102859a12fbbbc6ec37feba3fc7"
+  ],
+  "DATA/GYM.MAP": [
+   "mix",
+   "1/DATA/GYM.MAP",
+   "b5ee6150526bff293ddff64eb162ebc79f4e77bde7a8806bf3e984689460f566"
+  ],
+  "DATA/GYM.MOT": [
+   "sidecar",
+   "",
+   "058e812bfc98e3b6b82c6f19eaf69fc674c084a6508b7837e21b7637c4ef2164"
+  ],
+  "DATA/GYM.PDP": [
+   "mix",
+   "1/DATA/GYM.PDP",
+   "1b114f555c06a6fe48e52695b93361febe329c0fd49700a34c7878dc637df094"
+  ],
+  "DATA/GYM.PHD": [
+   "mix",
+   "1/DATA/GYM.PHD",
+   "5f3fa2cf7111932c72a24771a642cb0e10577e735c8b379fe0da25cde44655a2"
+  ],
+  "DATA/GYM.SET": [
+   "sidecar",
+   "",
+   "c1aaa7730a9181fd1811dccee9e213611abc92f9c466507390d99619c43d7671"
+  ],
+  "DATA/GYM.SRF": [
+   "sidecar",
+   "",
+   "7a8b069e5eb0440f5d03bdfb1006243f450e9faecc88c5b9983409464fe33636"
+  ],
+  "DATA/GYM.TEX": [
+   "mix",
+   "1/DATA/GYM.TEX",
+   "010d8dd1509086e5095616e5f0e95ab559c2f376a792d5f7ce55f51a3d264c00"
+  ],
+  "DATA/GYM.TRG": [
+   "mix",
+   "1/DATA/GYM.TRG",
+   "6c1cb3d5fa0fd39c0d287b073b7bba357f59ae7a4a7c49bdb5b418ded93a12ea"
+  ],
+  "DATA/GYM.motions.json": [
+   "sidecar",
+   "",
+   "535803cd435541cdc02139815d94a7a94301e9bcdf5fe456ef1cd334a739a2a8"
+  ],
+  "ITEM/ACAT_TR2_CULT3_OPERA.TRM": [
+   "model",
+   "2/ITEM/CULT3_OPERA.TRM",
+   "cb2afe4d2271ba6e9c79a926fb7ff4df9d0fab8f25399e223b08587202e067cd"
+  ],
+  "ITEM/ACAT_TR2_WORKER3_BOAT.TRM": [
+   "model",
+   "2/ITEM/WORKER3_BOAT.TRM",
+   "90830d20ce48708765af36dfb48fbe66d3024805abfadd6f59180636bf76ca4e"
+  ],
+  "ITEM/ACAT_TR3_TRIBEAXE.TRM": [
+   "model",
+   "3/ITEM/TRIBEAXE.TRM",
+   "110253be4505c0532dc5062c41b7af87209ae49c35dd4093ea78b134fe0a35c6"
+  ],
+  "ITEM/ALDWYCHGT.TRM": [
+   "vehicle",
+   "",
+   "76613fe9f0ebca053c2d50d3563ec85b5cef170c4dc0f88781a6321fb210fe37"
+  ],
+  "ITEM/ALDWYCHGT_WRECK.TRM": [
+   "vehicle",
+   "",
+   "27508d7c73a69b8d153562069f093eb2f1575bef9fb9dd44b26b1485d532afbc"
+  ],
+  "ITEM/ARMY_WINSTON.TRM": [
+   "model",
+   "3/ITEM/ARMY_WINSTON.TRM",
+   "ab3d2e93773b8ff91fb760f77543a7418c0acba39de088199d324088ee03638f"
+  ],
+  "ITEM/BANDIT1.TRM": [
+   "model",
+   "2/ITEM/BANDIT1.TRM",
+   "39e86a75b3c413252c4c9dc4f8e62e9c735cf8cad271663ad967276a0f97dce5"
+  ],
+  "ITEM/BANDIT2.TRM": [
+   "model",
+   "2/ITEM/BANDIT2.TRM",
+   "0698ad21b755218d02a1161796de4fcfff72a045b96a4e3a625605bc6b2de9e0"
+  ],
+  "ITEM/BANDIT2B.TRM": [
+   "model",
+   "2/ITEM/BANDIT2B.TRM",
+   "12b99cab4e69e1d88d3f0c3093355430a3ef79c1f7e8234c317e0594fa8716aa"
+  ],
+  "ITEM/BLOWPIPE.TRM": [
+   "model",
+   "3/ITEM/BLOWPIPE.TRM",
+   "4eb1a0fe4a308e54a2a0b23027ce6ac0ab4e907c8ce6052d4b42a06a029d2b80"
+  ],
+  "ITEM/BOB.TRM": [
+   "model",
+   "3/ITEM/BOB.TRM",
+   "bb15f8b55b3cbf2f4c4a72b717a5f555fb95d0985a7c5745028ffa6c30d3846e"
+  ],
+  "ITEM/CHINESE1.TRM": [
+   "model",
+   "2/ITEM/CHINESE1.TRM",
+   "17566046aa6de612e6d76a4d09c15a0d99711e1034e97ee3e1e38c4e5c3b505f"
+  ],
+  "ITEM/CHINESE3.TRM": [
+   "model",
+   "2/ITEM/CHINESE3.TRM",
+   "e0ed4ee5c2c93700c38d363b8a8474a3fbe442d983bafd3e4af3e712c07ec236"
+  ],
+  "ITEM/CIVVIE.TRM": [
+   "model",
+   "3/ITEM/CIVVIE.TRM",
+   "fcb40d4681aee67a551db70f5b82bf857547b8fb80c7e627be60200e4b2701c6"
+  ],
+  "ITEM/CULT1.TRM": [
+   "model",
+   "2/ITEM/CULT1.TRM",
+   "599f3ce1d8c9b8b9ebc98d14ceb2d38f4488226fb9ee1e6924df088fc3261126"
+  ],
+  "ITEM/CULT1B.TRM": [
+   "model",
+   "2/ITEM/CULT1B.TRM",
+   "e14a41f4b4fa5ffdc3ae3f92e28215312acf27ba71b0f262874f0f0466b42470"
+  ],
+  "ITEM/CULT1C.TRM": [
+   "model",
+   "2/ITEM/CULT1C.TRM",
+   "6c6f1f2a2f791f83d83684908854f47e6a0b75c0d4c5060fae884967c68b3362"
+  ],
+  "ITEM/CULT2.TRM": [
+   "model",
+   "2/ITEM/CULT2.TRM",
+   "a5c4b497e02f377be55d501725b78805871a5585dae2a5f80aca5a044e6de435"
+  ],
+  "ITEM/CULT3_HOUSE.TRM": [
+   "model",
+   "2/ITEM/CULT3_HOUSE.TRM",
+   "b559438dbbb7c7807dfd308ec299a4874b5624ea014a92011681d2b950720a8a"
+  ],
+  "ITEM/DYING_MONK.TRM": [
+   "model",
+   "2/ITEM/DYING_MONK.TRM",
+   "22b290c88951ed91b6fc2b60ca26cec6e4c6bf1b904ef49362c386dc43822f39"
+  ],
+  "ITEM/FLAMETHROWER_BLOKE.TRM": [
+   "model",
+   "3/ITEM/FLAMETHROWER_BLOKE.TRM",
+   "859b3369e64bf6aeb63cdd36b2556971f4be7d06c52c51379768ba9a7849da49"
+  ],
+  "ITEM/LON_BOSS.TRM": [
+   "model",
+   "3/ITEM/LON_BOSS.TRM",
+   "604be0c7c6b33bd2a03d63a216e5efe0ce32352ba07f5ce50b836a942bcef367"
+  ],
+  "ITEM/LON_MERCENARY1.TRM": [
+   "model",
+   "3/ITEM/LON_MERCENARY1.TRM",
+   "7bcdd128dba2ea0b44ce7a77c7c486111df0c0ccf7125eaa11e5f47cbb2c7147"
+  ],
+  "ITEM/MONK1.TRM": [
+   "model",
+   "2/ITEM/MONK1.TRM",
+   "7ad4e9806c25d9855748d4442c43a521358d6f1b37161fa4b1923807f6fe370d"
+  ],
+  "ITEM/MONK2.TRM": [
+   "model",
+   "2/ITEM/MONK2.TRM",
+   "5d895d0dceb8891351b12971452535de56e8d04cbf4762b4775dca21423ab940"
+  ],
+  "ITEM/MOTORBIKE.TRM": [
+   "vehicle",
+   "",
+   "f6d746f32cc5d335c726c5684808cc8ed5556256b6e60b508fa5cf92d265a3ab"
+  ],
+  "ITEM/MP1.TRM": [
+   "model",
+   "3/ITEM/MP1.TRM",
+   "9e1b1ff119e7a4fef68b7c6a85ee6c1f3515ed76e760219e95d164a071f91589"
+  ],
+  "ITEM/MP2.TRM": [
+   "model",
+   "3/ITEM/MP2.TRM",
+   "2efaed197c873128d1e0ea90c8d588b8fd896d957fbbcd085a1904d6af8ec5cd"
+  ],
+  "ITEM/PUNK1.TRM": [
+   "model",
+   "3/ITEM/PUNK1.TRM",
+   "5e21173e35c7763fa2210a7599684d31aef3b47ed01751d6392b85fd7afd6db0"
+  ],
+  "ITEM/SECURITY_GUARD.TRM": [
+   "model",
+   "3/ITEM/SECURITY_GUARD.TRM",
+   "3f63dae4be9a04161b6b395a7217700443a9a2d878a7cb3405707ded9395260d"
+  ],
+  "ITEM/STHPAC_MERCENARY.TRM": [
+   "model",
+   "3/ITEM/STHPAC_MERCENARY.TRM",
+   "7f48e7febd43b95b62a1c8721dc20a1fa1edd7aadf5516f80b5b88e6752f56d7"
+  ],
+  "ITEM/SWAT_GUN.TRM": [
+   "model",
+   "3/ITEM/SWAT_GUN.TRM",
+   "8c6cae4c9d2c3b69380d388eba51df42c09fa775758797e7c9f96680f0ef8d76"
+  ],
+  "ITEM/TONY.TRM": [
+   "model",
+   "3/ITEM/TONY.TRM",
+   "b685dfb67c6f6fa7d2cec9aa6a287c233d3b1477079dafc9f0ff8f061f8ea92c"
+  ],
+  "ITEM/TRIBEAXE.TRM": [
+   "model",
+   "3/ITEM/TRIBEAXE.TRM",
+   "e0a6cc9bc2ef72751dcb962f3bcfe9a825f795f2b69e757e26d26b700f95da5f"
+  ],
+  "ITEM/WB90.TRM": [
+   "vehicle",
+   "",
+   "f9afe6f2f3baaedf0e7e69315bf4dc0df556df30fac49f77a30ddac660942d34"
+  ],
+  "ITEM/WB90_WRECK.TRM": [
+   "vehicle",
+   "",
+   "823a32a94303f64e19c0abf6569d0c0bb45589b589790083aa2e97162e1c46f7"
+  ],
+  "ITEM/WBBUS.TRM": [
+   "vehicle",
+   "",
+   "2901329a8b7c51fbc25e5c928a2559b9836c883bedaf2d3dbacfd862076cc942"
+  ],
+  "ITEM/WBCAB.TRM": [
+   "vehicle",
+   "",
+   "712817e93b39efb030d4b7d4c07a350e6fa8c205e0f81b1df1066f220bae386c"
+  ],
+  "ITEM/WBCYCLE.TRM": [
+   "vehicle",
+   "",
+   "a5296c964b4c47e225921fb45e51095afd921ad34bc62797e4b245ba17355acc"
+  ],
+  "ITEM/WBSALOON.TRM": [
+   "vehicle",
+   "",
+   "ec44f359b7413ffc90d53d0ecf7bcbf1b87aa67877be83780af8f0a4da19def7"
+  ],
+  "ITEM/WBSALOON_WRECK.TRM": [
+   "vehicle",
+   "",
+   "91b341e67ba5c069cc109b4b3b8edc7eb2e23fc07a75ebef27c9608420af58d9"
+  ],
+  "ITEM/WHITE_SOLDIER.TRM": [
+   "model",
+   "3/ITEM/WHITE_SOLDIER.TRM",
+   "fcbea192253ce3907d587b92a7a6272f73258b06623ecddfd457967348c126ff"
+  ],
+  "ITEM/WINSTON.TRM": [
+   "model",
+   "2/ITEM/WINSTON.TRM",
+   "1698ead237cfa592050cca0a2f3c9f7d1c33cc1a83441ec57de1e115c9c98893"
+  ],
+  "ITEM/WINSTON_TR3.TRM": [
+   "model",
+   "3/ITEM/WINSTON.TRM",
+   "666da3f00d563a93f6720beb9a46f7a08d5dbd12b2aba8f1603f5679f80fe699"
+  ],
+  "ITEM/WORKER1.TRM": [
+   "model",
+   "2/ITEM/WORKER1.TRM",
+   "35eee30ce635c41773a2825127e2ac1ea1fcfba174754a9d8cfdc17e50cd80ed"
+  ],
+  "ITEM/WORKER2.TRM": [
+   "model",
+   "2/ITEM/WORKER2.TRM",
+   "03d344279911ad8fe72f4dbb5ad76e91fc379c6a851ab2b7f4a560ce0690c4ca"
+  ],
+  "ITEM/WORKER3B.TRM": [
+   "model",
+   "2/ITEM/WORKER3B.TRM",
+   "9495ad7bcd3e729f757480ee8f1aae8614e72f08f50d38453f8e1749c8121ca7"
+  ],
+  "ITEM/WORKER3_PLATFORM_RIG.TRM": [
+   "model",
+   "2/ITEM/WORKER3_PLATFORM_RIG.TRM",
+   "647741080202e5a1bd8c94016a0faf1e8c17e17c10b1ded7eecf13a1aff70124"
+  ],
+  "ITEM/WORKER4.TRM": [
+   "model",
+   "2/ITEM/WORKER4.TRM",
+   "6e079d3b7b25552940bdd4d0a522b9863e643c26e741d9a40bbc46d929f8c170"
+  ],
+  "SFX/MAIN.SFX": [
+   "mix",
+   "1/SFX/MAIN.SFX",
+   "a4ed710369b5495cdfbcf3d75f44a0415bc59ca6f5e18147455052ea54e83fb8"
+  ],
+  "TEX/1100.DDS": [
+   "copy",
+   "2/TEX/0.DDS",
+   "affc497ac19b3c91ef2eee8966ce0309514e663af6fc57e45b4371ec340b5733"
+  ],
+  "TEX/1101.DDS": [
+   "copy",
+   "2/TEX/3.DDS",
+   "15071b914adc8c8b2b00263a999839c2346e39e6cf5cebe174686b2ef9b880d7"
+  ],
+  "TEX/1102.DDS": [
+   "copy",
+   "2/TEX/5.DDS",
+   "8933e27c1682aa8015d19d797ebddc8c3a2ab00d68f6990ec21ce659e4374221"
+  ],
+  "TEX/1103.DDS": [
+   "copy",
+   "2/TEX/6.DDS",
+   "22a6d0b6e8547ee46d8ef9a5de9f0177f63b91e2ab3d659bd31eae88f03ba2cb"
+  ],
+  "TEX/1104.DDS": [
+   "copy",
+   "2/TEX/8.DDS",
+   "8b84223c6178428d24049584cd3d32c02c7d7b0e0a427660b8134607f7c3ee0c"
+  ],
+  "TEX/1105.DDS": [
+   "copy",
+   "2/TEX/9.DDS",
+   "fd5c9c1dac8c5347a6a37fcacc5e187cc3d6eb56ac67389a9888cb790a7253e1"
+  ],
+  "TEX/1106.DDS": [
+   "copy",
+   "2/TEX/14.DDS",
+   "d3346c8d3f7703c7ca73d773ab3239acb66156cc9299e8aea1724979c8cc9d7d"
+  ],
+  "TEX/1107.DDS": [
+   "copy",
+   "2/TEX/15.DDS",
+   "452d19a43fa97c62b04ea0532c559b98895278533ed2fd45589e934558b18919"
+  ],
+  "TEX/1108.DDS": [
+   "copy",
+   "2/TEX/16.DDS",
+   "34ddadc0e12112bd5ac66aedc85bb2ddeeaf33abe66e14a2cc843f961fc32c10"
+  ],
+  "TEX/1109.DDS": [
+   "copy",
+   "2/TEX/17.DDS",
+   "b6fb9f64cc47f96a5e4de9566fd059551efcc0acf52a580400eccbc4ad81bdaa"
+  ],
+  "TEX/1110.DDS": [
+   "copy",
+   "2/TEX/18.DDS",
+   "95fcade26f8b5cb570792463193bd99f02b3da47ba5009abe77361aaa4175401"
+  ],
+  "TEX/1111.DDS": [
+   "copy",
+   "2/TEX/20.DDS",
+   "55d3a7385931dfcaa998dddfece9ac7912a95e3a5d9cd5c5ff8ba8f9c1f64770"
+  ],
+  "TEX/1112.DDS": [
+   "copy",
+   "2/TEX/22.DDS",
+   "5bd089410b3d09400bcf037aafdccb94bf5211a40b0a09bdc02383e35770411b"
+  ],
+  "TEX/1113.DDS": [
+   "copy",
+   "2/TEX/23.DDS",
+   "f9678b61d0f48b00e3ddd442455dd450902f8c72dcacecfc4962e53d70a77393"
+  ],
+  "TEX/1114.DDS": [
+   "copy",
+   "2/TEX/24.DDS",
+   "6d9ae51795614ad93d5d900c2af429845696518469e14e68fac4a5d13b3faa1f"
+  ],
+  "TEX/1115.DDS": [
+   "copy",
+   "2/TEX/25.DDS",
+   "1cc0dd4511f3cd6ecc2714f20724da183bbdf88701890299fa0a9ee15cc04724"
+  ],
+  "TEX/1116.DDS": [
+   "copy",
+   "2/TEX/26.DDS",
+   "ac61bdd41a7497291d9fa91812b88ce452aab41af07f52bfa807886c09e98827"
+  ],
+  "TEX/1117.DDS": [
+   "copy",
+   "2/TEX/27.DDS",
+   "9781663a66564baea70871d135dbaad94aa0ced084264429e6992a270cf4f702"
+  ],
+  "TEX/1118.DDS": [
+   "copy",
+   "2/TEX/28.DDS",
+   "69387f6416bc697efd926ca0848384fe0e50d82266551ead70790e31dd2159a5"
+  ],
+  "TEX/1119.DDS": [
+   "copy",
+   "2/TEX/29.DDS",
+   "f18f28ff5ebd8f5e45eafcc23bf24298e1497391d7b900f2cd4e11fa687d037a"
+  ],
+  "TEX/1120.DDS": [
+   "copy",
+   "2/TEX/30.DDS",
+   "4ddfb8e65601cf594e2de1d5cca092631112cfa60e1ec4f68adffac711a0a889"
+  ],
+  "TEX/1121.DDS": [
+   "copy",
+   "2/TEX/34.DDS",
+   "bc367c77fa3f207ba3afcfb006dc232110a2cd5df2f9b2950ccc9f374fef9f0e"
+  ],
+  "TEX/1122.DDS": [
+   "copy",
+   "2/TEX/35.DDS",
+   "32d45a9b9d77e510fe0cc0a37eb4d95c38eb2eeebef887864f30c5bbbbb20f43"
+  ],
+  "TEX/1123.DDS": [
+   "copy",
+   "2/TEX/1393.DDS",
+   "9510144bff9d7de5724fa753352e702cb49be5844203c938bc67b4f4de8d21d2"
+  ],
+  "TEX/1124.DDS": [
+   "copy",
+   "2/TEX/37.DDS",
+   "825ade61ba6bd2e40a54d16c2268d978c34811fea9d5a359845ffa2d53aff23a"
+  ],
+  "TEX/1125.DDS": [
+   "copy",
+   "2/TEX/1409.DDS",
+   "caaed9ba7c593042ab794604af3b362160e225f8d93f95e0163e31cef4505394"
+  ],
+  "TEX/1126.DDS": [
+   "copy",
+   "2/TEX/50.DDS",
+   "4bf370ff7ddf009fe6658f47941b7ed0050c265f23fbe567a910722c17ffee69"
+  ],
+  "TEX/1127.DDS": [
+   "copy",
+   "2/TEX/51.DDS",
+   "b9762072603e214ffdd7b8df97a12d5b8273be13b7403e645a8c297da9199775"
+  ],
+  "TEX/1128.DDS": [
+   "copy",
+   "2/TEX/59.DDS",
+   "19745ea47cf9034d1813059c0e451c8d792648c75984421e59b90fdf454acc37"
+  ],
+  "TEX/1129.DDS": [
+   "copy",
+   "2/TEX/66.DDS",
+   "d6b696d0f70367c62e454f07b8de137cd7eb03e5a06fcf279b52043019750d9e"
+  ],
+  "TEX/1130.DDS": [
+   "copy",
+   "2/TEX/67.DDS",
+   "75369b9877d91c0e409844a3c71bb0c2b9b66ef25fbbeb9fc3bfab3dde75d2b2"
+  ],
+  "TEX/1131.DDS": [
+   "copy",
+   "2/TEX/78.DDS",
+   "5fd031571c98b5aa06efe629b546e17f5ebded61660f0e91bc770e1812cbeb40"
+  ],
+  "TEX/1132.DDS": [
+   "copy",
+   "2/TEX/80.DDS",
+   "788b28c2200d8b3b30172b1a875269e607ca140108273b49bdd09fa69904bc10"
+  ],
+  "TEX/1133.DDS": [
+   "copy",
+   "2/TEX/81.DDS",
+   "1eef3a95b08dd390e04cec392c88ec6a6cc3480005d406a593e3557c7f215da0"
+  ],
+  "TEX/1134.DDS": [
+   "copy",
+   "2/TEX/82.DDS",
+   "a96cec6ea0e39f935d9ef07c7253ab4eef45dc6adb503e68a4d6be850e51852a"
+  ],
+  "TEX/1135.DDS": [
+   "copy",
+   "2/TEX/83.DDS",
+   "19bb67012a4da304c42dce105215f9fa84990665feaa33b65249d208e8edad85"
+  ],
+  "TEX/1136.DDS": [
+   "copy",
+   "2/TEX/84.DDS",
+   "5bfdb6ed76005a3f221e79562fe7701e1d4115aa46cf3e7ef2f301a4d13ec182"
+  ],
+  "TEX/1137.DDS": [
+   "copy",
+   "2/TEX/85.DDS",
+   "b4916a51dddeaa964a3414d1d333a970d6886323aba7d6bbefc49641a99162cf"
+  ],
+  "TEX/1138.DDS": [
+   "copy",
+   "2/TEX/2025.DDS",
+   "b6cacf67b284d6828783747fa5dbc40f036bdc4478f28afc62c4fd0a3fdd3a9a"
+  ],
+  "TEX/1139.DDS": [
+   "copy",
+   "2/TEX/4040.DDS",
+   "b6bc5011178deca7b953772d47ec35437ea29a05c70a25de8a540fe9fcf6d136"
+  ],
+  "TEX/1140.DDS": [
+   "copy",
+   "2/TEX/1550.DDS",
+   "286d509a489f77c3e26db9e608d4b20feff53e9385072995e8ad8f8168b26758"
+  ],
+  "TEX/1141.DDS": [
+   "copy",
+   "2/TEX/1552.DDS",
+   "7d1702f6b16de6a765cc61da21b20ba11adf9cfb402a52365d1349b3deafd006"
+  ],
+  "TEX/1142.DDS": [
+   "copy",
+   "2/TEX/1565.DDS",
+   "693ad923a571436d75883c6549a0b678dcf05519d7ca879130e08b659d7eda04"
+  ],
+  "TEX/1143.DDS": [
+   "copy",
+   "2/TEX/3600.DDS",
+   "113bf3cb1e75b2db0558b312169132d0f34bc5f01ab9d2ecd282b5d1850c615d"
+  ],
+  "TEX/1144.DDS": [
+   "copy",
+   "2/TEX/3601.DDS",
+   "a57575910bcb2648278138ec344d8e33de332d1e2edb03327af36cbe4859a24d"
+  ],
+  "TEX/1145.DDS": [
+   "copy",
+   "2/TEX/106.DDS",
+   "720ff43d82afd8af3dc7adcb22dc4a55ab3a4edecc40e8945bfd02f3daec9514"
+  ],
+  "TEX/1146.DDS": [
+   "copy",
+   "2/TEX/1547.DDS",
+   "702e7176afaaa9f92eb19a953afa3fc3402603baac0c62f45ee460105ac5e05d"
+  ],
+  "TEX/1147.DDS": [
+   "copy",
+   "2/TEX/101.DDS",
+   "6c873883940c5c2005b29fe88447b45ef5126df2af6f0c30405cca9e2c568440"
+  ],
+  "TEX/1148.DDS": [
+   "copy",
+   "2/TEX/1573.DDS",
+   "d05d8916a96f23d0b2743a8b01b6b8df05af47fedf7edab769414822efc26231"
+  ],
+  "TEX/1149.DDS": [
+   "copy",
+   "2/TEX/65.DDS",
+   "a140cb730be780cb536edb2ed5c85dc604d8f9886c45f8d93f75f5537da6b630"
+  ],
+  "TEX/1150.DDS": [
+   "copy",
+   "2/TEX/2067.DDS",
+   "45e77c786bce445bdb3018e66a0dc937da9237397b0d98dcbb923a3e4677b43b"
+  ],
+  "TEX/1151.DDS": [
+   "copy",
+   "2/TEX/1523.DDS",
+   "549f7a4c51c943d0056b606b933438291d12cc8f1bed4a31d68231895ee5eeb1"
+  ],
+  "TEX/1152.DDS": [
+   "copy",
+   "2/TEX/1476.DDS",
+   "11ee6a5a77f89f6eea911299753c3b8dd65d6d5ca1cc55015b593746407fb1bc"
+  ],
+  "TEX/1153.DDS": [
+   "copy",
+   "2/TEX/1553.DDS",
+   "fe3dd12e10fd0185cd7888b4343c107456e71b18be14633e5a91d14f8a9a5359"
+  ],
+  "TEX/1154.DDS": [
+   "copy",
+   "2/TEX/1548.DDS",
+   "81f12adf5a7da6c15f571b33eef25a9991605c28982783de8ac58fc2a40a6b25"
+  ],
+  "TEX/1155.DDS": [
+   "copy",
+   "2/TEX/4036.DDS",
+   "2d08b99bc8b2287fdfec99ec92aba7eb058e97134610f8a3c363ec5c9257912b"
+  ],
+  "TEX/1156.DDS": [
+   "copy",
+   "2/TEX/4030.DDS",
+   "40d58bcbc5bd0f87ce2de1d42793fe3cac7f882f600788f1971a2dae28f9b1cb"
+  ],
+  "TEX/1157.DDS": [
+   "copy",
+   "2/TEX/1556.DDS",
+   "d59b0cbad0ab8e9c0b610a23e1459e57e688650976d5026244c0cfab9b0a6f69"
+  ],
+  "TEX/1158.DDS": [
+   "copy",
+   "2/TEX/1558.DDS",
+   "1f5d926f485ea304c84e9163a67b27e1f62a017ca6b09a51a5710ec156d71703"
+  ],
+  "TEX/1159.DDS": [
+   "art",
+   "",
+   "d2f4a014a4e6b3ed95e493f8c28d18b2968bc3a5a4d4a82635fc801d76c6e7c1"
+  ],
+  "TEX/1160.DDS": [
+   "art",
+   "",
+   "f39e5cb0dc20975b2f43f702703357849e7acd92943c0ed6806699f04bd4cfcd"
+  ],
+  "TEX/1161.DDS": [
+   "art",
+   "",
+   "b25c883a96367b5e8de967ed8bfd20139195278a56f59a466f3d5e2e058df1b9"
+  ],
+  "TEX/1162.DDS": [
+   "art",
+   "",
+   "f8a48ec71830868bf335cb0140ce1e7fb73fe0af9d163ab949d866a684169bc3"
+  ],
+  "TEX/1163.DDS": [
+   "art",
+   "",
+   "b93a34decd0424ca85a0a5cf722721b0c50927c8b5786cf67ca82b57e6cb54ba"
+  ],
+  "TEX/1164.DDS": [
+   "art",
+   "",
+   "f8eaed27ce5e6d24190bddabecc0a7c6f51c87996762ed9562cb3a82242cab80"
+  ],
+  "TEX/1165.DDS": [
+   "art",
+   "",
+   "c31324eb4e471b0222824bbd81f0896aa12f474ffc463333988931a18b082dcb"
+  ],
+  "TEX/1166.DDS": [
+   "art",
+   "",
+   "04a35105de5da64716a64ca8c9a07b08dfe6a9af30a0de932024c686bf31556b"
+  ],
+  "TEX/1167.DDS": [
+   "art",
+   "",
+   "781cf26c931dbec7fd8da6344b99ed3b11f36e121bcaf59b1fefe8f6fde3973e"
+  ],
+  "TEX/1168.DDS": [
+   "art",
+   "",
+   "85a979123d190faf1a07a70b033dba1b35c30f4c61d24881fa0c259f04943a59"
+  ],
+  "TEX/1169.DDS": [
+   "art",
+   "",
+   "bd5ec6de16a6b018f416250f64ead07506021cd4f725cb2429240df8a0e1d31b"
+  ],
+  "TEX/1170.DDS": [
+   "art",
+   "",
+   "5341027ae8e1f06b95d3df3a0fcb01faaee32cb74e6c4e1f6bbe2b0a118afe10"
+  ],
+  "TEX/1171.DDS": [
+   "art",
+   "",
+   "b85fd7e0f3f38a7e344aae1a8e524a4b690caae87e2f191efc192c02ec09672d"
+  ],
+  "TEX/1172.DDS": [
+   "art",
+   "",
+   "9400b5cf72f498028e9354005b1c2102418cfd98cf1ff62a6969f9ee05f2e43c"
+  ],
+  "TEX/1173.DDS": [
+   "art",
+   "",
+   "a6e4140346f01d347928e31a54ea224353d2b02c979500a2ee398c47f9695030"
+  ],
+  "TEX/1174.DDS": [
+   "art",
+   "",
+   "027718de18160295a66ffb4616c2e0c01bb9e0fb0374e3d147372cef9f9771f1"
+  ],
+  "TEX/1175.DDS": [
+   "art",
+   "",
+   "ea73c1f049ff7b555efc4963e471f02fc069cf3f6e8dbbddb5c79f1e83d7ce07"
+  ],
+  "TEX/1176.DDS": [
+   "art",
+   "",
+   "7bbd10e3e708a9a5dd8697b733fe73b855b8a9a31bd8abdfcf927e1dec087151"
+  ],
+  "TEX/1177.DDS": [
+   "art",
+   "",
+   "cd9654e57a594865b39c9f3b663541511fca1bacfe47fe13defdfc5402841985"
+  ],
+  "TEX/1178.DDS": [
+   "art",
+   "",
+   "bf0028d6cf9d7f69ded019e0a07740f4e45ffba4d266f50cc0f746127e958589"
+  ],
+  "TEX/1179.DDS": [
+   "art",
+   "",
+   "0b17eb8e8e758d2c5a2e3f64294a595152ef6f1688deab20fd8c4186a86142b5"
+  ],
+  "TEX/1180.DDS": [
+   "art",
+   "",
+   "fb520d878404650f333668ee4b7db3ccf999e877246cd682d52088563063d449"
+  ],
+  "TEX/1181.DDS": [
+   "art",
+   "",
+   "2b158f792de218cb4a0c12c658d1db3aed8498d964c477a6e3918495c3e102b5"
+  ],
+  "TEX/1182.DDS": [
+   "art",
+   "",
+   "6d0ae998b01ffb9ed0036b11d11f6a4a4dddd9fc2cccea622cb293a612093e31"
+  ],
+  "TEX/1183.DDS": [
+   "copy",
+   "3/TEX/226.DDS",
+   "1a240301649d1a88abccc0bb689faca21cb1a95287a084b9a300f145b0856560"
+  ],
+  "TEX/1184.DDS": [
+   "copy",
+   "3/TEX/227.DDS",
+   "a3c017d19ea3897d9d80d228a40e2a37dd7be4fe283b7d04d53e5611bd33ce96"
+  ],
+  "TEX/1185.DDS": [
+   "copy",
+   "3/TEX/1218.DDS",
+   "aacd1bef0b896b1b7f4c7066e9b96dca8b77b1990b428766833c287b5c8ace06"
+  ],
+  "TEX/1186.DDS": [
+   "copy",
+   "3/TEX/3104.DDS",
+   "4c949079fe65c08c2eb12d7b495da21dbe21969563bc719fb3199ccad09b2411"
+  ],
+  "TEX/1187.DDS": [
+   "copy",
+   "3/TEX/3106.DDS",
+   "4ec6707d367acf7d5b27f3c0310205073c22f818b724ee4bd3978ccf5d8b0d3f"
+  ],
+  "TEX/1188.DDS": [
+   "derived",
+   "",
+   "3e9f3ce7e83c6044e4ac77a628c085adbdc27909d956ea8ca69cae948bb25fce"
+  ],
+  "TEX/1189.DDS": [
+   "copy",
+   "3/TEX/267.DDS",
+   "535727df2c282339e311fc72132739ac83d2160304f6cb61b7958d5bfe513504"
+  ],
+  "TEX/1190.DDS": [
+   "copy",
+   "3/TEX/268.DDS",
+   "73d01a404cb528989eaa179a54fe3e4bad9fd63bc8d815c4875e3b8d0fb03592"
+  ],
+  "TEX/1191.DDS": [
+   "art",
+   "",
+   "ffdebf117f7524aeffcb96f48c2d1a695f0512cbf4827c87231e4bd7c20197d2"
+  ],
+  "TEX/1192.DDS": [
+   "art",
+   "",
+   "a2d499a9e955b055cdf4f964376edc18d569363523f51f14abe2ad99307fe399"
+  ],
+  "TEX/1193.DDS": [
+   "art",
+   "",
+   "2307c8ec9fc0e97dd7920288f2c225a3c52e8e62abeeee4f08098228ffecabfd"
+  ],
+  "TEX/1194.DDS": [
+   "art",
+   "",
+   "b3a08dfa68c75335c5b4395ed5a1a62a4f50fd72e8c4e3cce47fed8d360ed1ab"
+  ],
+  "TEX/1195.DDS": [
+   "copy",
+   "2/TEX/117.DDS",
+   "1e7090895c0bd0dcf38acf8c1ec55a241b1d462edd099195c0c4d9672b3980e5"
+  ],
+  "TEX/1196.DDS": [
+   "copy",
+   "2/TEX/113.DDS",
+   "df3df67e38212747d75227f2e7effcd6593daa35d1b07b92a70654bab1fbcfb2"
+  ],
+  "TEX/1197.DDS": [
+   "copy",
+   "2/TEX/130.DDS",
+   "34f04d74841069d71ddcbdd40539079cfaa42024dd60ac77ba3de5ca9df93028"
+  ],
+  "TEX/1198.DDS": [
+   "copy",
+   "2/TEX/132.DDS",
+   "c218f6a6a924fd2483fdfca0370c1883ecd33dbdd681dce77c45d870e472aadb"
+  ],
+  "TEX/1199.DDS": [
+   "copy",
+   "1/TEX/3045.DDS",
+   "f7ef5f2e94590ec1f83655b1b46f5cc19756514fc8215b66014861e3f33d265d"
+  ],
+  "TEX/1200.DDS": [
+   "copy",
+   "3/TEX/642.DDS",
+   "12aca04f8c22d93b8a78f50d68a76006552696764706561c994a1071763c1470"
+  ],
+  "TEX/1201.DDS": [
+   "copy",
+   "3/TEX/1293.DDS",
+   "b47a15e0912c02d59dd8f341a7d60094c3b1f57e66ebb21b819c550c67f9d2a0"
+  ],
+  "TEX/1202.DDS": [
+   "copy",
+   "3/TEX/650.DDS",
+   "3580d0ecb0c17d8af4e34aa894b692d757a0ca5ad49a0dbb3144e7268c77dfc6"
+  ],
+  "TEX/1203.DDS": [
+   "copy",
+   "3/TEX/476.DDS",
+   "9b829c1e2b2dab964566a98539f669019c12c3e97c998f03ba3f85a7286aadc4"
+  ],
+  "TEX/1204.DDS": [
+   "derived",
+   "",
+   "56a8b5df463b1030fa22066fc308d6aded604863e52733985a4235fc7e375833"
+  ],
+  "TEX/1205.DDS": [
+   "derived",
+   "",
+   "b540327e469a50369c26bd05bc2ead92c06c14f69458e345e05bcc0a8dbe1373"
+  ],
+  "TEX/1206.DDS": [
+   "derived",
+   "",
+   "352e15994c7841251737846fe363d51cd119aa4ec299c9334c5abc13cfe2c92a"
+  ],
+  "TEX/1207.DDS": [
+   "copy",
+   "2/TEX/114.DDS",
+   "97d00a0eb9d75c7397a43cc2a27119018788029003eaa40d093bf61875752947"
+  ],
+  "TEX/1208.DDS": [
+   "copy",
+   "2/TEX/109.DDS",
+   "52570b2d44b6c101286f431f5f8d26efe1b25c365561f78a144b0a201fe0cfdb"
+  ],
+  "TEX/1209.DDS": [
+   "copy",
+   "2/TEX/110.DDS",
+   "d03774f0be706c8b79415e7ecd3203dda3b4ee8eb683a6e67d3ee849faf9dbdd"
+  ],
+  "TEX/1210.DDS": [
+   "copy",
+   "2/TEX/112.DDS",
+   "259dd4e0ad1ceb73e1cbe998fac7f238a8b02ac298c5304e30e2833d481ac17f"
+  ],
+  "TEX/1211.DDS": [
+   "copy",
+   "2/TEX/122.DDS",
+   "3ec0ee6f0ab7ecb0c8f4d44da5e376f97a8e0950abb562256823bac81113dce3"
+  ],
+  "TEX/1212.DDS": [
+   "copy",
+   "2/TEX/129.DDS",
+   "e81cad2061fd7c1115fc69966342b4256ce9894f0f1c821a84d7acbb517cad2b"
+  ],
+  "TEX/1213.DDS": [
+   "copy",
+   "2/TEX/131.DDS",
+   "3cc81cbbec9cd3592a2f4b74db8db360791d846a53c3523596bbf3082f0f79ac"
+  ],
+  "TEX/1214.DDS": [
+   "copy",
+   "2/TEX/1471.DDS",
+   "6b27e2ad2d1d91ab10700f390f1f00ae3f0467f539a24f5c4c43ca60706e0c56"
+  ],
+  "TEX/1215.DDS": [
+   "copy",
+   "2/TEX/1567.DDS",
+   "032749a40b58127afcbfb1cee9e2bf84489206fc421fcda96e0c9100c304f394"
+  ],
+  "TEX/1216.DDS": [
+   "art",
+   "",
+   "52ef38fc4b6e411a5c0ce0b7bc720aec460bdf3468d59e6142197d23bbe92968"
+  ],
+  "TEX/1217.DDS": [
+   "copy",
+   "2/TEX/9099.DDS",
+   "78b86cc24e9cf7843411065cba9a26d14e9f64ff54846619818fd3ce5e2b3cf6"
+  ],
+  "TEX/1218.DDS": [
+   "copy",
+   "3/TEX/9024.DDS",
+   "d37735e532102688ab1eb67365eb454abf78578a3ed71dcffc07e83542c53e74"
+  ],
+  "TEX/1219.DDS": [
+   "copy",
+   "3/TEX/9027.DDS",
+   "9d9c84480ac71659af86feddaeb10027e1fec939d7b3067165f62fad6edd0c2f"
+  ],
+  "TEX/1220.DDS": [
+   "copy",
+   "3/TEX/9030.DDS",
+   "294b05ca62c1aa99970c9cea83f18ce530cdde5122509439c99e712d5bac77e8"
+  ],
+  "TEX/1221.DDS": [
+   "copy",
+   "3/TEX/9031.DDS",
+   "521ac4efbff4c6b30e1737f945e73e9e7515bcf0e41bb6c1374a6a73f40a0dee"
+  ],
+  "TEX/1222.DDS": [
+   "copy",
+   "3/TEX/9026.DDS",
+   "8b3c38c9c9f9689847145efc517b20a6c9a2d33f1f1add77ba855de4a382e4a8"
+  ],
+  "TEX/1223.DDS": [
+   "copy",
+   "3/TEX/9032.DDS",
+   "20c981870fa07551a8c72af1b3c6d4d648842653f6e5d716c700c5970260e6ec"
+  ],
+  "TEX/1224.DDS": [
+   "copy",
+   "3/TEX/9044.DDS",
+   "b35db88688d8d7872e818580eec5a672340791f295eb4ba75c50a411e153274c"
+  ],
+  "TEX/1225.DDS": [
+   "copy",
+   "3/TEX/9048.DDS",
+   "97d5188e42931e23f43e4c12c0a5594ab80f93d614ccbf0d22ba3b9f1107ce30"
+  ],
+  "TEX/1226.DDS": [
+   "copy",
+   "3/TEX/5999.DDS",
+   "b0c15d5b13b892e3dcbdac142bb8e51e4c840e460a151b5e27e2e4900ec6150e"
+  ],
+  "TEX/1227.DDS": [
+   "copy",
+   "3/TEX/9045.DDS",
+   "9521920956521c422f16984e5b4754c0acd13caa9fdd7c6822e30bb2b4dad954"
+  ],
+  "TEX/1228.DDS": [
+   "copy",
+   "3/TEX/9046.DDS",
+   "8c721819901ec1f8414ce4fe33e571f1cbfcd7f3703358df2dcb074c607d79db"
+  ],
+  "TEX/1229.DDS": [
+   "copy",
+   "3/TEX/9047.DDS",
+   "f52149e35e48d52c5e5374b0205c4db32f9a9ce2e3eacdc0962166c25a9d4ff3"
+  ],
+  "TEX/1230.DDS": [
+   "copy",
+   "3/TEX/9100.DDS",
+   "fa9ecb2debca3f7f4013d0111e90456c2a105e30223cc5cccf6a41f8597f0641"
+  ],
+  "TEX/1231.DDS": [
+   "copy",
+   "3/TEX/9037.DDS",
+   "445e3d4b714bc519973c3bdf984c6bf7b9029dbbad3ea23873356f47250beee2"
+  ],
+  "TEX/1232.DDS": [
+   "copy",
+   "3/TEX/9033.DDS",
+   "402931b6a1b501c62f3d58ed89dbbe5175e40bb0118f811646576e746e0fac3a"
+  ],
+  "TEX/1233.DDS": [
+   "copy",
+   "3/TEX/9034.DDS",
+   "697336aaa04c7788015005d24cfa16fd0f26a7e94320463d657140a7e2db82ee"
+  ],
+  "TEX/1234.DDS": [
+   "copy",
+   "3/TEX/9060.DDS",
+   "cc9d59b30149259cc1a6d6168a8bea7a716b7b42c0fe4e2e983d3df02fa30438"
+  ],
+  "TEX/1235.DDS": [
+   "copy",
+   "3/TEX/9061.DDS",
+   "c4f34507cff933cb45d53c9fb2ff9c52f49558d2c97d02ed3244663f24d1a49f"
+  ],
+  "TEX/1236.DDS": [
+   "copy",
+   "3/TEX/9063.DDS",
+   "1934a44ddf895dc0395fa79fe0ba4904db4cbf815d4a53b72aea17d67aa86a7c"
+  ],
+  "TEX/1237.DDS": [
+   "copy",
+   "3/TEX/9058.DDS",
+   "08f3e0251819c123e2f9637de4e2a6bebda82831427398fb5c26c1342de8b6d4"
+  ],
+  "TEX/1238.DDS": [
+   "copy",
+   "3/TEX/9059.DDS",
+   "f9f96a49725fb62f513ecc3e98d63510f4997a7933fbd6aa937d64c04243c77d"
+  ],
+  "TEX/1239.DDS": [
+   "copy",
+   "3/TEX/9098.DDS",
+   "89f142852361dd449784919499b3446d5959af9f0ec553a5a3d6520ce8b8b943"
+  ],
+  "TEX/1240.DDS": [
+   "copy",
+   "3/TEX/9038.DDS",
+   "e4f99333e8945268b607cd8c2769a3a924be004bf4a50745276c32bb449ec364"
+  ],
+  "TEX/1241.DDS": [
+   "copy",
+   "2/TEX/9000.DDS",
+   "d16893388e17ff1d44ee1a5c783e81865e3e256932d82761138937d06aa3421e"
+  ],
+  "TEX/1242.DDS": [
+   "copy",
+   "2/TEX/9030.DDS",
+   "2d14ca0e9ac7a31adc725a2355ab100955ec1cd1ae3e3a0aa38240ac82f7836e"
+  ],
+  "TEX/1243.DDS": [
+   "copy",
+   "2/TEX/9029.DDS",
+   "a3f1e86c34279ed3dd8bfc1f49a9e7c286a314373783395d94dfbfd566f16122"
+  ],
+  "TEX/1244.DDS": [
+   "copy",
+   "2/TEX/9006.DDS",
+   "9e2d464b221fd77ebdebaf4be46075250e18c164e01ffd58458f9b14d2daacfd"
+  ],
+  "TEX/1245.DDS": [
+   "copy",
+   "2/TEX/9005.DDS",
+   "dd6a46adc60abcaf0ae696e98467b81863624c35f3e19dcca0297ce45eb1e88e"
+  ],
+  "TEX/1246.DDS": [
+   "copy",
+   "2/TEX/9050.DDS",
+   "3c9b11d7911daf2ed7a61d4487f7890dd8608a1c713c76580474619fdd9ca516"
+  ],
+  "TEX/1247.DDS": [
+   "copy",
+   "2/TEX/9051.DDS",
+   "bdc99dddc9f00b9540dcbe361550984a6f7fd9e630221747418e1236042f35ff"
+  ],
+  "TEX/1248.DDS": [
+   "copy",
+   "2/TEX/9025.DDS",
+   "5fb60676ae5c93006d21ec57b9f628a6296a65abeed0f313028f1818ceeea31f"
+  ],
+  "TEX/1249.DDS": [
+   "copy",
+   "2/TEX/9024.DDS",
+   "7b85002250c78b4438c9e7974eb5ae9064f4b582d7bff8383fa87ace7fb9dd4d"
+  ],
+  "TEX/1250.DDS": [
+   "copy",
+   "2/TEX/9057.DDS",
+   "edbc5426ca6c2649a60882d62568e013743e44dceea9db0417af3e66e89f0f89"
+  ],
+  "TEX/1251.DDS": [
+   "copy",
+   "2/TEX/9058.DDS",
+   "8acbc540fa30e57de81fd145d2b245ed1115ed765e911d12b6c947ff5f4e5e2b"
+  ],
+  "TEX/1252.DDS": [
+   "copy",
+   "2/TEX/9010.DDS",
+   "65389c190a0f75a7ceac4c58c0ccc1a015c847506a6d13b8ff73e33eebb7aab6"
+  ],
+  "TEX/1253.DDS": [
+   "copy",
+   "2/TEX/9009.DDS",
+   "0be36cb6b423727e70f42999d852b424fe1ae04ffdd4fcd12436bd6095e4eee7"
+  ],
+  "TEX/1254.DDS": [
+   "copy",
+   "2/TEX/9011.DDS",
+   "19c36e4ef00a75e95988a2c326c3f2c955c9d013b96bde3c2d3c4a838886ca99"
+  ],
+  "TEX/1255.DDS": [
+   "copy",
+   "2/TEX/9012.DDS",
+   "82b5c1531352dcc510be0ac6e7402e4d1207138525bf47bea76a0f3ea6975b71"
+  ],
+  "TEX/1256.DDS": [
+   "copy",
+   "2/TEX/9027.DDS",
+   "05f2dca3e705e9eb013bf4e89b11071001dcdfa64f9b3c2d98d6a65dcf8423e2"
+  ],
+  "TEX/1257.DDS": [
+   "copy",
+   "2/TEX/9026.DDS",
+   "3f8c736a62843218b952c554cc95b64e8c36df6ae348c1cf87d5dd4d5476aca2"
+  ],
+  "TEX/1258.DDS": [
+   "copy",
+   "2/TEX/9015.DDS",
+   "88901736b1e6a5459e297763133ca440792eeee214c093e7d03c864b22593369"
+  ],
+  "TEX/1259.DDS": [
+   "copy",
+   "2/TEX/9014.DDS",
+   "93a800c2d74a908dda403b00646dbc1f778738824b81d812a7e3621b6289d98b"
+  ],
+  "TEX/1260.DDS": [
+   "copy",
+   "2/TEX/9018.DDS",
+   "b6275f455705a85eeb52b82a4b5f2d79fe72adee0ba21069a1661bd541a8a2bd"
+  ],
+  "TEX/1261.DDS": [
+   "copy",
+   "2/TEX/9017.DDS",
+   "5681826e816eeb036e5fc1d31cd9643907cbe893d563d3100288d876ccf5ef84"
+  ],
+  "TEX/1262.DDS": [
+   "copy",
+   "2/TEX/9023.DDS",
+   "56b3c22f127487337ba7c3894daf865d08ce5f6ee4f6b1cbbfd5c45ce20a7823"
+  ],
+  "TEX/1263.DDS": [
+   "copy",
+   "2/TEX/9022.DDS",
+   "98624a19e487a704391ded4dd069017cc348336d4a18b7585f5be24f926d7e80"
+  ],
+  "TEX/1264.DDS": [
+   "copy",
+   "2/TEX/9032.DDS",
+   "3e25994d3657f7ff9c547977b575d0e4708051fc1299ba259d031ab947bc45d5"
+  ],
+  "TEX/1265.DDS": [
+   "copy",
+   "2/TEX/9031.DDS",
+   "505786ededf45f6a7ebf0aecf63da150cb2dce289d68cc640916e6272ec0b560"
+  ],
+  "TEX/1266.DDS": [
+   "copy",
+   "2/TEX/9047.DDS",
+   "f94501b4c63de79d95f680ac84bca44c2e71c58536c6b98080f814e1420990cb"
+  ],
+  "TEX/1267.DDS": [
+   "copy",
+   "2/TEX/9056.DDS",
+   "27eabb8751355cd28a89989d156fa2b9802395863a9d96dd070b4110bff82a65"
+  ],
+  "TEX/1268.DDS": [
+   "copy",
+   "3/TEX/9028.DDS",
+   "bc6a89e018b2a4c4d726ece1db8039e40810348816b7d5df88470591b86d7c1d"
+  ],
+  "TEX/1269.DDS": [
+   "copy",
+   "3/TEX/9022.DDS",
+   "2ad6f27d5f198164ad7a9dc07363bc2d74719b530ed05025166e6c9b6bd43df4"
+  ],
+  "TEX/1270.DDS": [
+   "copy",
+   "3/TEX/9039.DDS",
+   "ea2e98e361ea829e0e35c2d30d1c327f8a9064cef84f9c41a4ebb99805921aee"
+  ],
+  "TEX/1271.DDS": [
+   "copy",
+   "3/TEX/9040.DDS",
+   "c8e2ec6a2a765858865bdff9676ab56db764831df1e7ad36436724ceda7b1df4"
+  ],
+  "TEX/1272.DDS": [
+   "copy",
+   "3/TEX/9035.DDS",
+   "84e675f02b3a2bf7a2fd587bfd424d8fad1aa6f2e3f772f91d48093c0cd468c5"
+  ],
+  "TEX/1273.DDS": [
+   "copy",
+   "3/TEX/9036.DDS",
+   "c4f075724f81c3d0ea8bf4f02f6594a32a3dda774d2843e7cdcc0961d2a2eb80"
+  ],
+  "TEX/1274.DDS": [
+   "copy",
+   "3/TEX/9023.DDS",
+   "bbf29410926d91c7d0bb24d1afbc549d824658be6c71657f1ca71a2b2b017cd2"
+  ],
+  "TEX/1275.DDS": [
+   "copy",
+   "2/TEX/9099.DDS",
+   "78b86cc24e9cf7843411065cba9a26d14e9f64ff54846619818fd3ce5e2b3cf6"
+  ],
+  "TEX/1276.DDS": [
+   "art",
+   "",
+   "f0736542ad66f6d7261ba8a5149f756d2117405b905a005f94d551c2256bfa68"
+  ],
+  "TEX/1277.DDS": [
+   "art",
+   "",
+   "213e6f1190d58ae1e1a4b1b5d837748cdc2505651366145576224dbda1fa606a"
+  ],
+  "TEX/1278.DDS": [
+   "copy",
+   "3/TEX/9023.DDS",
+   "bbf29410926d91c7d0bb24d1afbc549d824658be6c71657f1ca71a2b2b017cd2"
+  ],
+  "TEX/1279.DDS": [
+   "copy",
+   "2/TEX/9099.DDS",
+   "78b86cc24e9cf7843411065cba9a26d14e9f64ff54846619818fd3ce5e2b3cf6"
+  ],
+  "TEX/1280.DDS": [
+   "copy",
+   "3/TEX/9039.DDS",
+   "ea2e98e361ea829e0e35c2d30d1c327f8a9064cef84f9c41a4ebb99805921aee"
+  ],
+  "TEX/1281.DDS": [
+   "copy",
+   "3/TEX/9040.DDS",
+   "c8e2ec6a2a765858865bdff9676ab56db764831df1e7ad36436724ceda7b1df4"
+  ],
+  "TEX/1282.DDS": [
+   "copy",
+   "3/TEX/9035.DDS",
+   "84e675f02b3a2bf7a2fd587bfd424d8fad1aa6f2e3f772f91d48093c0cd468c5"
+  ],
+  "TEX/1283.DDS": [
+   "copy",
+   "3/TEX/9036.DDS",
+   "c4f075724f81c3d0ea8bf4f02f6594a32a3dda774d2843e7cdcc0961d2a2eb80"
+  ],
+  "TEX/1284.DDS": [
+   "copy",
+   "3/TEX/9023.DDS",
+   "bbf29410926d91c7d0bb24d1afbc549d824658be6c71657f1ca71a2b2b017cd2"
+  ],
+  "TEX/1285.DDS": [
+   "copy",
+   "2/TEX/9099.DDS",
+   "78b86cc24e9cf7843411065cba9a26d14e9f64ff54846619818fd3ce5e2b3cf6"
+  ],
+  "TEX/1490.DDS": [
+   "art",
+   "",
+   "f41e1e858658c64291008176ee0b69baf0d7cb547cd0870c4a503565e318ac16"
+  ],
+  "TEX/1491.DDS": [
+   "art",
+   "",
+   "dac669a9988d00a4879bb5404b00f9f10df41fa68d27196b58a2b5d13bb10da2"
+  ],
+  "TEX/1600.DDS": [
+   "art",
+   "",
+   "c50b299b54f78ea5e29d7cf4f204ccda2a39d40b203392499d5d4e8b5425a9e0"
+  ],
+  "TEX/1601.DDS": [
+   "art",
+   "",
+   "fea908084baa8b4f9232fcdc5dc96beba6693b64915a3ec7730890cba96b1abe"
+  ],
+  "TEX/1602.DDS": [
+   "art",
+   "",
+   "4e4cdc88eb3fdc3ed82abf851d8d679376ea38b5cab37ab94537ad30c7e5db99"
+  ],
+  "TEX/1603.DDS": [
+   "art",
+   "",
+   "8f7ee1d754437eb5f7baf31af2bfbdacbe2d39adf7ef6516455ecd70256a7b43"
+  ],
+  "TEX/1604.DDS": [
+   "art",
+   "",
+   "e905c494546a845c86ff6dfb3f3d873547e514442fccc8b5cb7d35abb70c9d18"
+  ],
+  "TEX/1605.DDS": [
+   "art",
+   "",
+   "21a64e560ec7f01669501d95ee417199b88083dc96dc7ac07be7cfa1edcd36f6"
+  ],
+  "TEX/1606.DDS": [
+   "art",
+   "",
+   "7941f21e7c273470d778f9b1a0fd356882816cd9be31175e5b2670c841f04a30"
+  ],
+  "TEX/1607.DDS": [
+   "art",
+   "",
+   "9cb260c1dbc907f22d3ccd9601eb778a95befbee19311813e41c63c03fde086c"
+  ],
+  "TEX/1608.DDS": [
+   "art",
+   "",
+   "ac3439f36a8ae67d28ded38b3d1f710fa1741acef8eaf2a0d611d09151158de5"
+  ],
+  "TEX/1609.DDS": [
+   "art",
+   "",
+   "1b3d0869275fc1668faf66237f7fe3c1c070dc45f9209eca31f594ef86ceef3c"
+  ],
+  "TEX/1610.DDS": [
+   "art",
+   "",
+   "1b90ab7f88424eb7fce628251bc65afdfd199c1edd310be861b01ef79899e971"
+  ],
+  "TEX/1611.DDS": [
+   "art",
+   "",
+   "b208e28cd4b0126e67faa368900d17d3828b9e531c705ed6fa32b3309a83fd5e"
+  ],
+  "TEX/1612.DDS": [
+   "art",
+   "",
+   "b01c9b2a5e7eee2fc61009f7a16d13bd6dec7cc7f0470e09bc4b60735d65a58b"
+  ],
+  "TEX/1613.DDS": [
+   "art",
+   "",
+   "735640fe10a2568b6cc621d085387d7ce5388b212440f54a0ca91c2c1f5ae260"
+  ],
+  "TEX/1614.DDS": [
+   "art",
+   "",
+   "e18d0ec1de60f7b32fd47f518deb3ce66a746e4fc41625ce046bad51d7488efd"
+  ],
+  "TEX/1615.DDS": [
+   "art",
+   "",
+   "35e3ca54d743445e26a4107057779e1b595bbb74b13c3c0611a1269296dfcf58"
+  ],
+  "TEX/6100.DDS": [
+   "art",
+   "",
+   "b05284b6cff13e2703e15da64afea45af6ee7daa276989d0be83ba6f011bacb5"
+  ],
+  "TEX/6101.DDS": [
+   "art",
+   "",
+   "f72a3671a0de3475d49bad2ca580f2439aa5b4670f875d979cf1f115829d4195"
+  ],
+  "TEX/6102.DDS": [
+   "art",
+   "",
+   "3ac415259293e429528dcdacfcc20e8d434ea61c905bbba82c0a1ff016351d1a"
+  ],
+  "TEX/6103.DDS": [
+   "art",
+   "",
+   "79e3ed7bf1689097335c09c3e2968e0047708ccd4849930fba93c9c67acfd20b"
+  ],
+  "TEX/6104.DDS": [
+   "art",
+   "",
+   "4cbf0031e68dca6edc0039083db3d1b1edc971c2e2cf9638f20e2766b190a546"
+  ],
+  "TEX/6105.DDS": [
+   "art",
+   "",
+   "a396710f3c5045966d3f5c2a8f46f3c42bb396239df93e1ac4ac1d6a9045dfd3"
+  ],
+  "TEX/6106.DDS": [
+   "art",
+   "",
+   "be9e326b1b84365fbf23ca676a4cf03cb2ca8f55e0c8286b4860396e060225a8"
+  ],
+  "TEX/6107.DDS": [
+   "art",
+   "",
+   "3ac435899168292a763ea2fea802c68c6618dfbdb91115e796217dde443b767c"
+  ],
+  "TEX/6108.DDS": [
+   "art",
+   "",
+   "aec9530f4ebbff9f865ccfc6e5fdf5959d5eb91e04aebd01b0212f65a16ea519"
+  ],
+  "TEX/6109.DDS": [
+   "art",
+   "",
+   "1dc5187d8bb8e874ddea84e1a342e5b7b47c9bd35ff540d386311746cf236d68"
+  ],
+  "TEX/6110.DDS": [
+   "art",
+   "",
+   "b1fe52a55e16cd490533de3d21c365ab0cd8e195aba44a13fa41511d30658250"
+  ],
+  "TEX/6111.DDS": [
+   "art",
+   "",
+   "43ce32cde6f00c8eba8e123fad404b302de8fee900006f1206f93814598808a4"
+  ],
+  "TEX/6313.DDS": [
+   "art",
+   "",
+   "c8af4a8e403441f0a1e183593df1073cc0e874967720352c4fb51dc1701cb421"
+  ],
+  "TEX/6314.DDS": [
+   "art",
+   "",
+   "1d078377412a2e90747ef8bc8fabc9fd1e17aabdac89ed97b0bdcfabc60d0bc8"
+  ],
+  "TEX/6315.DDS": [
+   "art",
+   "",
+   "02b8b7bd30737685101dcf325f8e40114c51a7f570f11031442d1a0d5bfbb921"
+  ],
+  "TEX/6316.DDS": [
+   "art",
+   "",
+   "423f84fd95c3d0110c0aece2cfb9593a037d0ff6f92cb0ee2d57270d4c10e09f"
+  ],
+  "TEX/6317.DDS": [
+   "art",
+   "",
+   "3ddedb462aaf4964e03d07b69ad9fdcde6321c965e21a58b99adc80bb2df5ecd"
+  ],
+  "TEX/6319.DDS": [
+   "art",
+   "",
+   "02ba6fce1e2f8cd75c029670503a239b5e9d87d292af58d64ab6176e02d260de"
+  ],
+  "TEX/6320.DDS": [
+   "art",
+   "",
+   "eda6d9b76622d8e088c6d9769bef285058a820b5fcff2a89d0fb1c6c9515e17a"
+  ],
+  "TEX/6321.DDS": [
+   "art",
+   "",
+   "621298411df00c662d6ce0189a18b6f74eb5b5745c1c67df968deb245991b075"
+  ],
+  "TEX/6322.DDS": [
+   "art",
+   "",
+   "ec69141fa3840ebb9babe3f76664e85703c11a8ed0df5ebe8ccbd26391f93718"
+  ],
+  "TEX/6400.DDS": [
+   "copy",
+   "3/TEX/3109.DDS",
+   "f3993c006a689d5864ce243aad99a224340cead9abbcb41e427cd16df2c413c8"
+  ],
+  "TEX/6401.DDS": [
+   "copy",
+   "3/TEX/251.DDS",
+   "a355800712b47a59a7be6790e48f8a83f3b9203f38983321d5b38dc85fafd5c5"
+  ],
+  "TEX/6402.DDS": [
+   "copy",
+   "3/TEX/4056.DDS",
+   "3352043d48c99b38ead3044d83020ca34edcaabb1c64beb8403de8b108589732"
+  ],
+  "TEX/6403.DDS": [
+   "copy",
+   "3/TEX/4061.DDS",
+   "57c4ef744355c39232ce9bbde1ec80784f89ef6d3a9271e21079e4dd473ce7b0"
+  ],
+  "TEX/6404.DDS": [
+   "copy",
+   "3/TEX/139.DDS",
+   "b7178fdf1a150acf4e9d4c4b161faf68d730aab199b7a3e8654e066138453090"
+  ],
+  "TEX/6405.DDS": [
+   "copy",
+   "3/TEX/185.DDS",
+   "e7e4a5551509915b51bfd8a44b9c2d61a34810fd8b10fbea7e55465be7c5f7cb"
+  ],
+  "TEX/6406.DDS": [
+   "copy",
+   "3/TEX/4070.DDS",
+   "68ceb1b4d05f07a114bc38dd297447a157436abda0a044991cb3d64ca6ea042c"
+  ],
+  "TEX/6407.DDS": [
+   "copy",
+   "3/TEX/4071.DDS",
+   "afd17fa3b4637884b3bb6e17a76bacf8e80a6df43ca1fdd6de86427e7d1951fc"
+  ],
+  "TEX/6408.DDS": [
+   "copy",
+   "3/TEX/4063.DDS",
+   "7f8977441c7111dcb41f88d7f6fffc2282d0240aaae7a91120d9aff16e4b85ed"
+  ],
+  "TEX/6409.DDS": [
+   "copy",
+   "2/TEX/4001.DDS",
+   "611c64e376f1a09cc4b5dfdbe5569c0f6cdf6286dae898aa2d9e6e6a31e06767"
+  ],
+  "TEX/6410.DDS": [
+   "copy",
+   "2/TEX/4188.DDS",
+   "15464638bd9c940855aacbd1b711ee2e7090ed2c7b6c565b672b874b3efb8bb0"
+  ],
+  "TEX/6411.DDS": [
+   "copy",
+   "3/TEX/89.DDS",
+   "1e81024bc1b1b3124dba1c9b4981fef7a0afad9f7605505c50d284b470236e69"
+  ],
+  "TEX/6412.DDS": [
+   "copy",
+   "3/TEX/228.DDS",
+   "98852730339f61f3af759fd444339317baa775117a7a675927b6eaaa03b261d2"
+  ],
+  "TEX/6413.DDS": [
+   "copy",
+   "3/TEX/233.DDS",
+   "a41d119164b36aabadbcf36897ec47b2dd3ea2f23cc12e8c9deeb0ed033c252a"
+  ],
+  "TEX/6414.DDS": [
+   "copy",
+   "2/TEX/174.DDS",
+   "f3acf65a87669bf1e9185d880bc7bd917b0ab639fe5f8e73b860c5d7398c62f3"
+  ],
+  "TEX/6415.DDS": [
+   "copy",
+   "2/TEX/223.DDS",
+   "80a9c83590f64b7c592ef835a2cf13bc22b26f9f914c6a1366db861e9255e900"
+  ],
+  "TEX/6416.DDS": [
+   "copy",
+   "2/TEX/184.DDS",
+   "b64e050dc521ecc03b9f11e719b4f7387f53f6d155a3b723137ea833f2cfb77b"
+  ],
+  "TEX/6417.DDS": [
+   "copy",
+   "2/TEX/169.DDS",
+   "3035304e7e040888d7fda6c6fbf5b6a6a602ee36cae8aeb98e6d1958b06f4791"
+  ],
+  "TEX/6418.DDS": [
+   "copy",
+   "2/TEX/170.DDS",
+   "83ac125e985b51d8cd87373fb0805c19436a7ee302584714b2e5305eb2d52986"
+  ],
+  "TEX/6419.DDS": [
+   "copy",
+   "2/TEX/1508.DDS",
+   "34b08d3252905d742b9c2841fbe234f66036cee231b836def9140dafb18cc8e3"
+  ],
+  "TEX/6420.DDS": [
+   "copy",
+   "2/TEX/1478.DDS",
+   "463e4fe5c32c15e73127e64619b9a56c58eb2c0952375a2c8cde3f8142ac40bf"
+  ],
+  "TEX/6421.DDS": [
+   "copy",
+   "2/TEX/1512.DDS",
+   "7c280f89c94b7c6cc0c92df35090c85a9846a75afe8861786e89cc967f67039b"
+  ],
+  "TEX/6422.DDS": [
+   "copy",
+   "2/TEX/219.DDS",
+   "7fa4e2863a507d03825b044eb63a688e38b6e27e716bd86e7aaf051ab647cbe0"
+  ],
+  "TEX/6423.DDS": [
+   "copy",
+   "2/TEX/265.DDS",
+   "2b8987e534c8339c5882703fa1cb96f78701cc126501c6c82596505a66741950"
+  ],
+  "TEX/6424.DDS": [
+   "copy",
+   "2/TEX/212.DDS",
+   "458bc64fbd4712496945b4dc34854a5150dac5f109ba79f53cf2eeebc8be3c5b"
+  ],
+  "TEX/6425.DDS": [
+   "copy",
+   "2/TEX/1517.DDS",
+   "91bd85f0dc23d1885e5b8b985b0d3c3b1b36b904cf644762d72abbe0eef367a5"
+  ],
+  "TEX/6426.DDS": [
+   "copy",
+   "2/TEX/213.DDS",
+   "781a13cbdd44bedcd28979efd1f8828cb30651c68b1f4a192a502310447e52ea"
+  ],
+  "TEX/6427.DDS": [
+   "copy",
+   "2/TEX/214.DDS",
+   "a6826d24aee13041fc6d4faf6bb72ef9caaf223f8011905911cd3f3c64021596"
+  ],
+  "TEX/6428.DDS": [
+   "copy",
+   "2/TEX/250.DDS",
+   "2fc1e13ece19f1b9a332713ae648f4dcb3672bea345e197b08224d6b73e8fdb5"
+  ],
+  "TEX/6429.DDS": [
+   "copy",
+   "2/TEX/733.DDS",
+   "dcfcf0d80a27d211109a375970fb1fcbb100fa7e6ffb25913df9565c7f14b302"
+  ],
+  "TEX/6430.DDS": [
+   "copy",
+   "2/TEX/4017.DDS",
+   "8cc27cf67a004a5413296f61dabf2c86ccbc1f96ef2ab9942a733d9343d3be6f"
+  ],
+  "TEX/6431.DDS": [
+   "copy",
+   "2/TEX/4000.DDS",
+   "00d9e7b4c7db355969707915409d28bed065fefc60653b602fd83540b0080ea6"
+  ],
+  "TEX/6432.DDS": [
+   "copy",
+   "2/TEX/4038.DDS",
+   "19c3f8bf25a7b626a92d0edca4a8abb72255e711540c30e28a925a6b57c96a7a"
+  ],
+  "TEX/6433.DDS": [
+   "copy",
+   "3/TEX/4257.DDS",
+   "bba2e82ce8992feea24dfdb6ad514b50205086270aa1fc561a65f09e6a2eb546"
+  ],
+  "TEX/6434.DDS": [
+   "copy",
+   "3/TEX/3185.DDS",
+   "0723a2208a7e2fcd93cd582b827c912724bdab7f55e7f395f1616ed2ee3feef9"
+  ],
+  "TEX/6435.DDS": [
+   "copy",
+   "3/TEX/4187.DDS",
+   "991aa0ad48ba11db300e0d2fa307cfd936788cc75ddf0ba7c0e84126a54df628"
+  ],
+  "TEX/6436.DDS": [
+   "copy",
+   "2/TEX/4010.DDS",
+   "d5c347312cfe99c24e75e9b9c1251af389956ed54a798828e4e86a0e26a14dbe"
+  ],
+  "TEX/6437.DDS": [
+   "copy",
+   "3/TEX/5905.DDS",
+   "d96b3c71dab69a8d0abe9fe9d96e35668b7dac05da44c6b2b6e5b8dbf5928753"
+  ],
+  "TEX/6438.DDS": [
+   "copy",
+   "3/TEX/660.DDS",
+   "cc6f0de7f20ae493b4627a31e6886efa8270e7a0ac82acc038a5b0a5465d4bf6"
+  ],
+  "TEX/6439.DDS": [
+   "copy",
+   "3/TEX/661.DDS",
+   "e755bfd17e667da4784f8af031322b46df216aff98beecb6d3815c28f1c9bc00"
+  ],
+  "TEX/6440.DDS": [
+   "copy",
+   "3/TEX/663.DDS",
+   "bb21228b3f3e18a7863d38c155e628e1300688f9d56cd424b4ffab30f52abbcf"
+  ],
+  "TEX/6441.DDS": [
+   "copy",
+   "3/TEX/664.DDS",
+   "fd5d75590320c201f980cbe9c9f581c444d6ba6addf0c5dfa3a233d5fc52e3d7"
+  ],
+  "TEX/6442.DDS": [
+   "copy",
+   "3/TEX/665.DDS",
+   "34fdef2a855c7a49214a44d7c0f8bbdf24a8396d0ae7cc8bc79a471d7b37689c"
+  ],
+  "TEX/6443.DDS": [
+   "copy",
+   "3/TEX/666.DDS",
+   "a53ddc78ed97f0ba26915d6ae5e2a9239e1c052da69de5fdd6bbbc7e88edb7bc"
+  ],
+  "TEX/6444.DDS": [
+   "copy",
+   "3/TEX/670.DDS",
+   "ae322f5bc333684ce8f25b82c4668b12fd5e6e0bdc094dec9f9b290ab2728488"
+  ],
+  "TEX/6445.DDS": [
+   "copy",
+   "2/TEX/4165.DDS",
+   "f2ba65e47819d800d012c64ebd074a994ed04103e5779519c052ef6e9a354c75"
+  ],
+  "TEX/6446.DDS": [
+   "copy",
+   "2/TEX/191.DDS",
+   "8d2d8b286e8ec3480f04943f05e888fb5299da394c96610765080797b092bb60"
+  ],
+  "TEX/6447.DDS": [
+   "copy",
+   "2/TEX/4016.DDS",
+   "df6d946607cbd91c118c1d8ae8e9cb899e161f56f55414c6d7528c71c903026c"
+  ],
+  "TEX/6448.DDS": [
+   "copy",
+   "2/TEX/4114.DDS",
+   "5f1a3e0686c97d039e09652539b33ee7c2603e6350504177ab52e2ebaa906e91"
+  ],
+  "TEX/6449.DDS": [
+   "copy",
+   "2/TEX/1477.DDS",
+   "d39b8e665082edad40ae311d4870a44a2a8f1bad08fe72ac91d9cb23ba64b586"
+  ],
+  "TEX/6450.DDS": [
+   "copy",
+   "3/TEX/3105.DDS",
+   "ddd2ca6841556a195627b23f61b12da0c73faa87aacfed4465e92b8e01f57fb0"
+  ],
+  "TEX/6451.DDS": [
+   "copy",
+   "3/TEX/145.DDS",
+   "ab499c49dd5974041d96206b4d7e05fdc44244bb98b9cb650beef79e0de67c85"
+  ],
+  "TEX/6452.DDS": [
+   "copy",
+   "3/TEX/2035.DDS",
+   "bdbae448bcc04671c9d479f6ceed61e894a6989273db2de6d57d691f929d75ab"
+  ],
+  "TEX/6453.DDS": [
+   "copy",
+   "2/TEX/4015.DDS",
+   "550a9512d9347866ddae91ba3a52e418806dc3306ad1188e8513a8fa69ec4625"
+  ],
+  "TEX/6454.DDS": [
+   "copy",
+   "3/TEX/94.DDS",
+   "b122fa1a9e4863b2965fa75faf3e7cc78d94a4d319db6076e23b105da5755081"
+  ],
+  "TEX/6455.DDS": [
+   "copy",
+   "3/TEX/187.DDS",
+   "3fc979f13b093951228f3ee5ef593a618e816d8656b63d45da45c501fcd62905"
+  ],
+  "TEX/6456.DDS": [
+   "copy",
+   "3/TEX/117.DDS",
+   "49d2299d546eef8fa0598fbb6d26b504e3c9d6e839f5a13c9ba4a2671af48ff4"
+  ],
+  "TEX/6457.DDS": [
+   "copy",
+   "2/TEX/639.DDS",
+   "82a9ac99f1f85e0282e3575cca82d182955dd6f41531214f668e2b6b4fd86816"
+  ],
+  "TEX/6458.DDS": [
+   "copy",
+   "2/TEX/640.DDS",
+   "19cc367cd8c7cd33035d504ab60cd1688a1bd1c5ad3edbd49ddaa6d4c4dce2af"
+  ],
+  "TEX/6459.DDS": [
+   "copy",
+   "2/TEX/642.DDS",
+   "45d3580fc3388011c4e6794c58c2d8d5838b6843085c813aadf87f247372d5e0"
+  ],
+  "TEX/6460.DDS": [
+   "copy",
+   "2/TEX/643.DDS",
+   "88e4b6bc712bd3a00506bcb0823ac2f629b96d6ab49eb2d9a3828a03017d37f3"
+  ],
+  "TEX/6461.DDS": [
+   "copy",
+   "2/TEX/644.DDS",
+   "1de402242dd9fbb19314cb5c45c891864cd40fe56d5213bada5ade7138dabb37"
+  ],
+  "TEX/6462.DDS": [
+   "copy",
+   "2/TEX/645.DDS",
+   "ec84c96fe5d9b4deebb6e803eae3da7af5c6d392aea35fc2e505bca94465bc6d"
+  ],
+  "TEX/6463.DDS": [
+   "copy",
+   "2/TEX/647.DDS",
+   "06660569b4ab083442085c90ca092abe8b811aada68b6c2534d62787a8083718"
+  ],
+  "TEX/6464.DDS": [
+   "copy",
+   "2/TEX/648.DDS",
+   "fe8729edc9ea73cbe93177b55c7fcdf292ed53bef8510af6bdc2c93dd72cb774"
+  ],
+  "TEX/6465.DDS": [
+   "copy",
+   "2/TEX/649.DDS",
+   "da945ee031b6d528e5c209933b3607c6510077887ef7583ccf5d8f0d71234af8"
+  ],
+  "TEX/6466.DDS": [
+   "copy",
+   "2/TEX/646.DDS",
+   "810c65c4eaab623df672036525d5fa33e03644be125dc9c83606dab48c4dc3bb"
+  ],
+  "TEX/6467.DDS": [
+   "copy",
+   "2/TEX/641.DDS",
+   "86dfbdc9e6c1bd3d18435d50fe1c184d73f583e53d20914eb715a9b7f0bd12ee"
+  ],
+  "TEX/6468.DDS": [
+   "copy",
+   "2/TEX/665.DDS",
+   "9cb9719351e440ca45c7c2ef04933b7d4de6017b6f06c4e34b90fe7d29aa6a5c"
+  ],
+  "TEX/6469.DDS": [
+   "copy",
+   "2/TEX/673.DDS",
+   "684065f0ab17fb6378dbc4fe047392c58d3dc276cf384ea9bc0a9eec0db0fe77"
+  ],
+  "TEX/6470.DDS": [
+   "copy",
+   "2/TEX/674.DDS",
+   "c0a2c613152c3d27634f65e3217aa57903f3e2481bac1e2acea4d4e754ee46a4"
+  ],
+  "TEX/6471.DDS": [
+   "copy",
+   "2/TEX/680.DDS",
+   "4669c5f48677a6385cd7e756b34f40b07d7ada377e09863796a038568b37302d"
+  ],
+  "TEX/6472.DDS": [
+   "copy",
+   "2/TEX/681.DDS",
+   "2cd2b556a1086e0ef5129d5f9dd778f6f066833b457c481fdc61718c52129b52"
+  ],
+  "TEX/6473.DDS": [
+   "copy",
+   "2/TEX/709.DDS",
+   "f0308907e5ffa83090b6515b7edaaa85736d03c68ee53a5472129d424d944eee"
+  ],
+  "TEX/6474.DDS": [
+   "copy",
+   "2/TEX/661.DDS",
+   "7cac8bb95118264be482b371dbc8681b44a2d130fd58dfe1470590077eb88a12"
+  ],
+  "TEX/6475.DDS": [
+   "copy",
+   "2/TEX/670.DDS",
+   "1ea2053fe8e113a00ec4ad91490c50ac9d3ce33dbd033a38013fe281b4f69980"
+  ],
+  "TEX/6476.DDS": [
+   "copy",
+   "2/TEX/676.DDS",
+   "9b5c654c9056f48495f13396e86e3fa38ec367934462547ff819f4edf9147c27"
+  ],
+  "TEX/6477.DDS": [
+   "copy",
+   "2/TEX/695.DDS",
+   "76ca2711580eb0497ed91d501b9687819ae23af49482213d8e189981fa6dc71d"
+  ],
+  "TEX/6478.DDS": [
+   "copy",
+   "2/TEX/714.DDS",
+   "5b76f39cf93e688bf9de69667d28faeea6765ecf5af5abcc91b7990854e2eb06"
+  ],
+  "TEX/6479.DDS": [
+   "copy",
+   "2/TEX/4116.DDS",
+   "9536de19ef8b92fa61ab1184994b3400f37a6a24645999747d793b4bd0c188e5"
+  ],
+  "TEX/6480.DDS": [
+   "copy",
+   "2/TEX/4109.DDS",
+   "b4e03aad6ae9d4cd490654ccc30fd6f93f4946160e3403c6ae4327d611954be7"
+  ],
+  "TEX/6481.DDS": [
+   "copy",
+   "2/TEX/694.DDS",
+   "af3dc846a7bbcfcb5e903465434d47529036eced755a7a03e89363719aa8c7dc"
+  ],
+  "TEX/6482.DDS": [
+   "copy",
+   "2/TEX/4110.DDS",
+   "c53bcd871d37732ca407ab9586c3341d9daab8d31c8fd8f2bed0ed2820824cd3"
+  ],
+  "TEX/6483.DDS": [
+   "copy",
+   "3/TEX/141.DDS",
+   "e6ba3e2e779d5d385afa8bc7d107834ef931d5641b01506849932b0770eaa300"
+  ],
+  "TEX/6484.DDS": [
+   "copy",
+   "3/TEX/4072.DDS",
+   "ba38183f8d8c03591b93b935fb208d8d1655a908eead01d6a222bb45d5401c58"
+  ],
+  "TEX/6485.DDS": [
+   "copy",
+   "2/TEX/4102.DDS",
+   "35cabef81c5bb7e4d2cb644ca978bc0f30a948fbc9fedfaf75bd08a81c67c9f6"
+  ],
+  "TEX/6486.DDS": [
+   "copy",
+   "2/TEX/699.DDS",
+   "c38da099e0b38ee7cb21417908e402927000ee0925119a73efbdc7c9b47c8d7d"
+  ],
+  "TEX/6487.DDS": [
+   "copy",
+   "2/TEX/107.DDS",
+   "b2c548f65bd450699f6d960c875e4fe5775af126bf99b60b9afb5c1a93983b03"
+  ],
+  "TEX/6488.DDS": [
+   "copy",
+   "2/TEX/108.DDS",
+   "5e9dbfcbfb776d3c76911bb4f363d313926b59cbadd23424424a632a7154f2ce"
+  ],
+  "TEX/6489.DDS": [
+   "copy",
+   "2/TEX/115.DDS",
+   "80168d240752ac9bb3d6f9162d05af1548866aba9469694295a1b35e27f51029"
+  ],
+  "TEX/6490.DDS": [
+   "copy",
+   "2/TEX/220.DDS",
+   "9811407e706d07ef9c59f37dd45f92a319527b79a733f8a88debc94c4d6853ec"
+  ],
+  "TEX/6491.DDS": [
+   "copy",
+   "2/TEX/1472.DDS",
+   "929fe8884297ef54b838f8d2272342d2411f4373c12faf3e0a0f029134fbb8c9"
+  ],
+  "TEX/6492.DDS": [
+   "copy",
+   "2/TEX/1474.DDS",
+   "854bbe5ebd629ea4ad5154dc7dcc9e8b819a6b1b3609a3b5550e3d246b084029"
+  ],
+  "TEX/6493.DDS": [
+   "copy",
+   "2/TEX/121.DDS",
+   "6de8818910c9d4a6db5dd3fb59c5c46d479d0078ce66fff990d2b9574e0543b7"
+  ],
+  "TEX/6494.DDS": [
+   "copy",
+   "2/TEX/123.DDS",
+   "f7261d1d275d44625699047a0fee9deba8757472dbe0e4e5574b40cff25f1ad0"
+  ],
+  "TEX/6495.DDS": [
+   "copy",
+   "2/TEX/124.DDS",
+   "891114ca406a745cac9809e04f8e935175c795783793eafbcfc03e1f855437f6"
+  ],
+  "TEX/6496.DDS": [
+   "copy",
+   "2/TEX/125.DDS",
+   "463f1a072208d3074f7901b7243e7a747236904cfd4d4af9bba36e11147e870e"
+  ],
+  "TEX/6497.DDS": [
+   "copy",
+   "2/TEX/126.DDS",
+   "2d4799ca96f545f84f7ac79063b08a92d9d0e0b6c3060a44ff9703af07007424"
+  ],
+  "TEX/6498.DDS": [
+   "copy",
+   "2/TEX/135.DDS",
+   "38b2aa9e471a35ba9f5ba12a17b4817d5cc1a04ba3581a10c5c7554ba48163ac"
+  ],
+  "TEX/6499.DDS": [
+   "copy",
+   "3/TEX/81.DDS",
+   "9d7289e8cb0b939290f717ded1adc6c5432569b530cd50c9b93307f8ce9a1768"
+  ],
+  "TEX/6500.DDS": [
+   "copy",
+   "3/TEX/1272.DDS",
+   "f51e597ff9ddb0bdb008bfa336aea70068c04a332f0129d495c9b13759199079"
+  ],
+  "TEX/6501.DDS": [
+   "copy",
+   "3/TEX/156.DDS",
+   "30c66a4de87177143994bf416f1f80d3ea2f2587f13a39860a85b7f139076c04"
+  ],
+  "TEX/6502.DDS": [
+   "copy",
+   "3/TEX/1266.DDS",
+   "1871e536618b01662eb48c60205a7bca3b94bd489956cacb420a8d000dba061a"
+  ],
+  "TEX/6503.DDS": [
+   "copy",
+   "3/TEX/1267.DDS",
+   "7d822003c917b121925efed5e2c55fde51951de9271cb7f2a4a6eaa6b4055939"
+  ],
+  "TEX/6504.DDS": [
+   "copy",
+   "3/TEX/1269.DDS",
+   "0b740ad6b8d6ada7e4b2e7d68fffde447aab61eaf25b517516c94a256de94555"
+  ],
+  "TEX/6505.DDS": [
+   "copy",
+   "3/TEX/1273.DDS",
+   "e42e77034f84d03d9a417fcc380bb1b748dbfccdd0f54a54d1d2a35c65a7f599"
+  ],
+  "TEX/6506.DDS": [
+   "copy",
+   "3/TEX/551.DDS",
+   "467f38878f05d9240c119b46eec47e041060bad985be9989698ff0506259e40a"
+  ],
+  "TEX/6507.DDS": [
+   "copy",
+   "3/TEX/1274.DDS",
+   "9a049ffd145fd1541cf0bdac56b7481e98dc5f76918a6cf23eb9e0fc0f2e3a9f"
+  ],
+  "TEX/6508.DDS": [
+   "copy",
+   "3/TEX/1275.DDS",
+   "57a05b304098987b1f034f47681b76117a1613ecf2d862d7f8cb9dd337a1245a"
+  ],
+  "TEX/6509.DDS": [
+   "copy",
+   "3/TEX/1294.DDS",
+   "2ee570b335d9e272c7239f38ff9c0ffa187610f9b6d40de8f88eb67835f05f05"
+  ],
+  "TEX/6510.DDS": [
+   "copy",
+   "3/TEX/4191.DDS",
+   "ce5e48fb2e423175ec47f19d548d86b58884072e448278edc4a05de7dd8104c3"
+  ],
+  "TEX/6511.DDS": [
+   "copy",
+   "3/TEX/1301.DDS",
+   "a13cf9dbcd6c3d7f9ef7d2eb7dbce6db732802f06008319fdf89a6be42e46a48"
+  ],
+  "TEX/6512.DDS": [
+   "copy",
+   "3/TEX/600.DDS",
+   "2f8a9249dd1f702d1768b8456ce7fcfccaecbbbb6742899b468cb74e8c5a2d46"
+  ],
+  "TEX/6513.DDS": [
+   "copy",
+   "3/TEX/2069.DDS",
+   "8b79aeb7ee00278d925a80c060ea406478b291286629e9f7b0fd31326d1a5b61"
+  ],
+  "TEX/6514.DDS": [
+   "copy",
+   "3/TEX/1283.DDS",
+   "bbaec8e7e8ac31e57809543cb2ecf07d937d1dbcc21911f2808ea1d22f639a25"
+  ],
+  "TEX/6515.DDS": [
+   "copy",
+   "3/TEX/1302.DDS",
+   "9a6ac38895ee59cf56e1b9abc4e583e97b9215b52aa1b052d1289ba5d3c3cbbd"
+  ],
+  "TEX/6516.DDS": [
+   "copy",
+   "3/TEX/1303.DDS",
+   "f0f017e238ea787cb2e7c99a6eb333eb6bc04914d9fc53da60d5dc2210680034"
+  ],
+  "TEX/6517.DDS": [
+   "copy",
+   "2/TEX/9019.DDS",
+   "f1ef768ea858f5dc9711a3ed53f4adbbac3c74e28b2f28ae16dc2ef6494a5b54"
+  ],
+  "TEX/6518.DDS": [
+   "copy",
+   "2/TEX/9028.DDS",
+   "a12a75070a4c3004e783c9c2a9f7e20decf0aa3f184b38262cd2b44bc736ce35"
+  ],
+  "TEX/6519.DDS": [
+   "copy",
+   "2/TEX/9026.DDS",
+   "3f8c736a62843218b952c554cc95b64e8c36df6ae348c1cf87d5dd4d5476aca2"
+  ],
+  "TEX/6520.DDS": [
+   "copy",
+   "3/TEX/9028.DDS",
+   "bc6a89e018b2a4c4d726ece1db8039e40810348816b7d5df88470591b86d7c1d"
+  ],
+  "TEX/6521.DDS": [
+   "copy",
+   "3/TEX/9028.DDS",
+   "bc6a89e018b2a4c4d726ece1db8039e40810348816b7d5df88470591b86d7c1d"
+  ],
+  "TEX/6522.DDS": [
+   "copy",
+   "3/TEX/1266.DDS",
+   "1871e536618b01662eb48c60205a7bca3b94bd489956cacb420a8d000dba061a"
+  ],
+  "TEX/6523.DDS": [
+   "copy",
+   "3/TEX/1267.DDS",
+   "7d822003c917b121925efed5e2c55fde51951de9271cb7f2a4a6eaa6b4055939"
+  ],
+  "TEX/6524.DDS": [
+   "copy",
+   "3/TEX/1269.DDS",
+   "0b740ad6b8d6ada7e4b2e7d68fffde447aab61eaf25b517516c94a256de94555"
+  ],
+  "TEX/6525.DDS": [
+   "copy",
+   "3/TEX/1273.DDS",
+   "e42e77034f84d03d9a417fcc380bb1b748dbfccdd0f54a54d1d2a35c65a7f599"
+  ],
+  "TEX/6526.DDS": [
+   "copy",
+   "3/TEX/551.DDS",
+   "467f38878f05d9240c119b46eec47e041060bad985be9989698ff0506259e40a"
+  ],
+  "TEX/6527.DDS": [
+   "copy",
+   "3/TEX/1274.DDS",
+   "9a049ffd145fd1541cf0bdac56b7481e98dc5f76918a6cf23eb9e0fc0f2e3a9f"
+  ],
+  "TEX/6528.DDS": [
+   "copy",
+   "3/TEX/1275.DDS",
+   "57a05b304098987b1f034f47681b76117a1613ecf2d862d7f8cb9dd337a1245a"
+  ],
+  "TEX/6529.DDS": [
+   "copy",
+   "3/TEX/1294.DDS",
+   "2ee570b335d9e272c7239f38ff9c0ffa187610f9b6d40de8f88eb67835f05f05"
+  ],
+  "TEX/6530.DDS": [
+   "copy",
+   "3/TEX/4191.DDS",
+   "ce5e48fb2e423175ec47f19d548d86b58884072e448278edc4a05de7dd8104c3"
+  ],
+  "TEX/6531.DDS": [
+   "copy",
+   "2/TEX/2200.DDS",
+   "cf55dcf81f2a204cd84a00a4acb34579e4343f7dd5a65d4510a30a51870f7ddd"
+  ],
+  "TEX/6532.DDS": [
+   "copy",
+   "3/TEX/1301.DDS",
+   "a13cf9dbcd6c3d7f9ef7d2eb7dbce6db732802f06008319fdf89a6be42e46a48"
+  ],
+  "TEX/6533.DDS": [
+   "copy",
+   "3/TEX/600.DDS",
+   "2f8a9249dd1f702d1768b8456ce7fcfccaecbbbb6742899b468cb74e8c5a2d46"
+  ],
+  "TEX/6534.DDS": [
+   "copy",
+   "3/TEX/2069.DDS",
+   "8b79aeb7ee00278d925a80c060ea406478b291286629e9f7b0fd31326d1a5b61"
+  ],
+  "TEX/6535.DDS": [
+   "copy",
+   "3/TEX/1283.DDS",
+   "bbaec8e7e8ac31e57809543cb2ecf07d937d1dbcc21911f2808ea1d22f639a25"
+  ],
+  "TEX/6536.DDS": [
+   "copy",
+   "3/TEX/1302.DDS",
+   "9a6ac38895ee59cf56e1b9abc4e583e97b9215b52aa1b052d1289ba5d3c3cbbd"
+  ],
+  "TEX/6537.DDS": [
+   "copy",
+   "3/TEX/1303.DDS",
+   "f0f017e238ea787cb2e7c99a6eb333eb6bc04914d9fc53da60d5dc2210680034"
+  ],
+  "TEX/6538.DDS": [
+   "copy",
+   "2/TEX/9019.DDS",
+   "f1ef768ea858f5dc9711a3ed53f4adbbac3c74e28b2f28ae16dc2ef6494a5b54"
+  ],
+  "TEX/6539.DDS": [
+   "copy",
+   "2/TEX/9028.DDS",
+   "a12a75070a4c3004e783c9c2a9f7e20decf0aa3f184b38262cd2b44bc736ce35"
+  ],
+  "TEX/6540.DDS": [
+   "copy",
+   "2/TEX/9026.DDS",
+   "3f8c736a62843218b952c554cc95b64e8c36df6ae348c1cf87d5dd4d5476aca2"
+  ],
+  "TEX/6541.DDS": [
+   "copy",
+   "3/TEX/9028.DDS",
+   "bc6a89e018b2a4c4d726ece1db8039e40810348816b7d5df88470591b86d7c1d"
+  ],
+  "TEX/6542.DDS": [
+   "copy",
+   "2/TEX/9019.DDS",
+   "f1ef768ea858f5dc9711a3ed53f4adbbac3c74e28b2f28ae16dc2ef6494a5b54"
+  ],
+  "TEX/6543.DDS": [
+   "copy",
+   "2/TEX/9028.DDS",
+   "a12a75070a4c3004e783c9c2a9f7e20decf0aa3f184b38262cd2b44bc736ce35"
+  ],
+  "TEX/6544.DDS": [
+   "copy",
+   "2/TEX/9026.DDS",
+   "3f8c736a62843218b952c554cc95b64e8c36df6ae348c1cf87d5dd4d5476aca2"
+  ],
+  "TEX/6545.DDS": [
+   "copy",
+   "3/TEX/9028.DDS",
+   "bc6a89e018b2a4c4d726ece1db8039e40810348816b7d5df88470591b86d7c1d"
+  ],
+  "TEX/6546.DDS": [
+   "copy",
+   "2/TEX/9026.DDS",
+   "3f8c736a62843218b952c554cc95b64e8c36df6ae348c1cf87d5dd4d5476aca2"
+  ],
+  "TEX/6547.DDS": [
+   "copy",
+   "3/TEX/9028.DDS",
+   "bc6a89e018b2a4c4d726ece1db8039e40810348816b7d5df88470591b86d7c1d"
+  ],
+  "TEX/6548.DDS": [
+   "copy",
+   "2/TEX/9026.DDS",
+   "3f8c736a62843218b952c554cc95b64e8c36df6ae348c1cf87d5dd4d5476aca2"
+  ],
+  "TEX/6549.DDS": [
+   "copy",
+   "3/TEX/9028.DDS",
+   "bc6a89e018b2a4c4d726ece1db8039e40810348816b7d5df88470591b86d7c1d"
+  ],
+  "TEX/6550.DDS": [
+   "copy",
+   "2/TEX/124.DDS",
+   "891114ca406a745cac9809e04f8e935175c795783793eafbcfc03e1f855437f6"
+  ],
+  "TEX/6551.DDS": [
+   "copy",
+   "2/TEX/125.DDS",
+   "463f1a072208d3074f7901b7243e7a747236904cfd4d4af9bba36e11147e870e"
+  ],
+  "TEX/6552.DDS": [
+   "copy",
+   "2/TEX/126.DDS",
+   "2d4799ca96f545f84f7ac79063b08a92d9d0e0b6c3060a44ff9703af07007424"
+  ],
+  "TEX/6553.DDS": [
+   "copy",
+   "2/TEX/135.DDS",
+   "38b2aa9e471a35ba9f5ba12a17b4817d5cc1a04ba3581a10c5c7554ba48163ac"
+  ],
+  "TEX/6554.DDS": [
+   "copy",
+   "3/TEX/4245.DDS",
+   "138b141ab6a967dcdb7ba731933f18279d7d786b8ce9915c2a832d80eb3eaeb1"
+  ],
+  "TEX/6555.DDS": [
+   "copy",
+   "2/TEX/4218.DDS",
+   "1a775d1b86a726a352d64819cba0456465e9aa391e24cff9bafc25c1712ec877"
+  ],
+  "TEX/6556.DDS": [
+   "copy",
+   "3/TEX/4243.DDS",
+   "fc1eba573da07251d9755ecb8171bec482fbc4aa1cebc146506da172da20e37e"
+  ],
+  "TEX/6557.DDS": [
+   "copy",
+   "3/TEX/225.DDS",
+   "253794e12eda0a6d786e2038603dd0300c8ef13adfd5face39949a4344309303"
+  ],
+  "TEX/6558.DDS": [
+   "copy",
+   "3/TEX/66.DDS",
+   "1f368e4d039424e63579c99aaa323cafcacc0822ffecaf2bb1051f2784b50d26"
+  ],
+  "TEX/6559.DDS": [
+   "copy",
+   "3/TEX/572.DDS",
+   "f7687faa05fe04def619303f37123b4cd251e095e32af97b6d2115a102ac6cea"
+  ],
+  "TEX/6560.DDS": [
+   "copy",
+   "3/TEX/583.DDS",
+   "eb59ab084a143db406ae1a14c6920088c9885f52350ec333f22df9ff557a33e6"
+  ],
+  "TEX/6561.DDS": [
+   "copy",
+   "3/TEX/614.DDS",
+   "dd5cec6cc4f77cf34a8948f8b120696b04461012b3241943b8e71d0233305e08"
+  ],
+  "TEX/6562.DDS": [
+   "copy",
+   "3/TEX/3980.DDS",
+   "27f04a6d1f495917d65d33ec2213031109ee338f5ba0e6b54a48d1fe3a12afb8"
+  ],
+  "TEX/6563.DDS": [
+   "copy",
+   "3/TEX/3526.DDS",
+   "fd96c0dd6ca1eaadfadff0bb07ff522ff8a7841e8744ce837e29570d7df18406"
+  ],
+  "TEX/6564.DDS": [
+   "copy",
+   "3/TEX/3527.DDS",
+   "1a8b4066de83b87b6e833df705b61072db3da0aa5096f476f6cb78d9a83fd54c"
+  ],
+  "TEX/6565.DDS": [
+   "copy",
+   "3/TEX/828.DDS",
+   "d2f8b93ce9e0cf11ab8234849d7908a5092060ca7b10faba4087d59795604d06"
+  ],
+  "TEX/6566.DDS": [
+   "copy",
+   "3/TEX/4150.DDS",
+   "2af37fc1739373e26f6250fe5c705afeac915a0dfd79e8fd46097cb9185ad9f8"
+  ],
+  "TEX/6567.DDS": [
+   "copy",
+   "2/TEX/4111.DDS",
+   "4cbbcc36b9e5f9531d6d2c4ae8f4fe800f1250d57d00d946645c50abf498071b"
+  ],
+  "TEX/6568.DDS": [
+   "copy",
+   "3/TEX/1090.DDS",
+   "47feba74cc648f29e1f3e7d89b886a56b020e7fc653a134168b8b9355e2f7e9c"
+  ],
+  "TEX/6569.DDS": [
+   "copy",
+   "3/TEX/4160.DDS",
+   "3f8dd5335e0dc71c913c8de85564efe6aedc65bb52f0bdbaa9e2e7c5f15eb69b"
+  ],
+  "TEX/6570.DDS": [
+   "copy",
+   "3/TEX/4162.DDS",
+   "70869719f6f3aa770a547719ed4501154002bfaa9df0f1b31c27b60e13951859"
+  ],
+  "TEX/6571.DDS": [
+   "copy",
+   "3/TEX/4161.DDS",
+   "6305e13c196393b3cfd59f28611172a1438b330261b68b4a2d5e16d2646a8401"
+  ],
+  "TEX/6572.DDS": [
+   "copy",
+   "3/TEX/1.DDS",
+   "a46034fff1fe21597425f841276b8382c43dad5c3d8104b89927bb9fa86a831b"
+  ],
+  "TEX/6573.DDS": [
+   "copy",
+   "3/TEX/3146.DDS",
+   "db8f02cd99a7002a4afc08a976b6080707777194879e2fc4efeb92fd37d47c99"
+  ],
+  "VFX/fx_flame.DDS": [
+   "authored",
+   "",
+   "e7e9fb9da13366b699916a924a1c7805e47ad0dbb4fa1ecbfb3ca855f0f039a7"
+  ],
+  "VFX/fx_scorch.DDS": [
+   "authored",
+   "",
+   "78a393f3f3edfa346eee5bfc8122bbf2f13e43a130d5079e17e9fa98b4ef0c20"
+  ],
+  "VFX/fx_smoke.DDS": [
+   "authored",
+   "",
+   "34a466eab638ccf8b9665505c5764ade03f61ee4907530c92b119983db438bba"
+  ],
+  "trr_materials/17.DDS": [
+   "authored",
+   "",
+   "7a7abdfc158e96760480118421fca33202dd6591a2116ee832caa4552107f6c2"
+  ],
+  "trr_materials/23.DDS": [
+   "authored",
+   "",
+   "5d847c64b6174af1d57980484d7d3d6493da00ef24892ce2b8811b8fa8920a41"
+  ],
+  "trr_materials/25.DDS": [
+   "authored",
+   "",
+   "2f1658f13197a6769025543875a1e687e72dd699a75873bc6a80e092f5628c09"
+  ],
+  "trr_materials/34.DDS": [
+   "authored",
+   "",
+   "ffb65eccd9ffa48281e2c7d8c515a403212b2e2c471e6f2692cad4f7e3e47642"
+  ],
+  "trr_materials/6100.DDS": [
+   "authored",
+   "",
+   "3f9a3731248f86698781eee6bc48762dfd5e1b68766b673e463b5a7fe588b1e9"
+  ],
+  "trr_materials/6101.DDS": [
+   "authored",
+   "",
+   "df1942e5b52655d9a71f7ff5a1146c8c5d847cfb82a92eeba896f58c316f6ab5"
+  ],
+  "trr_materials/6102.DDS": [
+   "authored",
+   "",
+   "d789684bd8da38126843c064228baf42e483f16865f92e91c06926eeff27399f"
+  ],
+  "trr_materials/6103.DDS": [
+   "authored",
+   "",
+   "593e8bf79c13103d8c44e85d88f2e667b90342a3d2ff35784f5d1bd0477772d4"
+  ],
+  "trr_materials/6104.DDS": [
+   "authored",
+   "",
+   "92eee96637e2c4ba19c61325488c430acea7ce637626cb3ce9a3f4fbc52e4174"
+  ],
+  "trr_materials/6105.DDS": [
+   "authored",
+   "",
+   "d2460133dd0b546a29e8eff5c2bc9a12c0a393306e421135980a2b57b371aadb"
+  ],
+  "trr_materials/6106.DDS": [
+   "authored",
+   "",
+   "704fd2b513c5fda53875f42d8d19a7014fdfd5b3fb7c5bf55d8c65013e1bc819"
+  ],
+  "trr_materials/6107.DDS": [
+   "authored",
+   "",
+   "1e73e098ee51ed67b2b57ad7acfed4f5a04d47d667df6f799cab4e8202097dad"
+  ],
+  "trr_materials/6108.DDS": [
+   "authored",
+   "",
+   "05f85bcb5fdfabb7d361f713da741139b4387ebb9e53d94010ff7d254657f157"
+  ],
+  "trr_materials/6109.DDS": [
+   "authored",
+   "",
+   "88e1f440f86ba6e95bf54ceb61dc3ec2f4f9efe1dc22522db1250c65dfce2961"
+  ],
+  "trr_materials/6110.DDS": [
+   "authored",
+   "",
+   "42665d70933d4e334e1dd9c67f4a7f7ab7c816a1a72d5d65b26852435d41dbb1"
+  ],
+  "trr_materials/6111.DDS": [
+   "authored",
+   "",
+   "219f41c65e76d87a6ce47cbfe7f9da60ee5fcd52ac9b632da60fb59c48c2f862"
+  ],
+  "trr_quests/home.ko.quest": [
+   "authored",
+   "",
+   "d23cb69ceff9d2b30d6c5ed469b130187f65f3bb5be89e1c3914cdcf0b31bc2d"
+  ],
+  "trr_quests/home.quest": [
+   "authored",
+   "",
+   "7d16e189b6d7aa57fb3c3c6ad6caa22e8c95bd1d728b6d6aa1324a9a243b0fdd"
+  ],
+  "trr_quests/scenery_npcs.quest": [
+   "authored",
+   "",
+   "3fcecbd60723a81eeb40ba8c6e3f605ba32e4ef1294b67ecb95ade847183a85d"
+  ],
+  "trr_quests/westborough.quest": [
+   "authored",
+   "",
+   "be47cff0591a73e23df249242fe88842074c495db1746ccc3b5de1c9442c48ae"
+  ],
+  "trr_sounds/babble_a.wav": [
+   "audio",
+   "",
+   "77f6f7fd18e91aa6d5a45bdb7e58e09228ee0f838c1355da69451dae17d34367"
+  ],
+  "trr_sounds/babble_b.wav": [
+   "audio",
+   "",
+   "d5458045ebb3e4597ffdd8757d5718e5c9c7cfa68ee46af018a3ab2aba90b60c"
+  ],
+  "trr_sounds/babble_c.wav": [
+   "audio",
+   "",
+   "81859c7a994dfe1b8bf220205d3d7e1212caece8705d01e3c806edebab051d6d"
+  ],
+  "trr_sounds/babble_d.wav": [
+   "audio",
+   "",
+   "9837a80c4c9baceb9ea3fcb99fd43835961201216741aef18260f575eabf2066"
+  ],
+  "trr_sounds/bell.wav": [
+   "audio",
+   "",
+   "2576200acc21007668b029066b1ed24f300e9f5c21465b947a93e0b6e4498496"
+  ],
+  "trr_sounds/cave.wav": [
+   "audio",
+   "",
+   "638ae45f9a29e71282e2164c233a5bceb39d980ae963deb3b09db5a32deb6d5f"
+  ],
+  "trr_sounds/cinema.sound": [
+   "authored",
+   "",
+   "79340cbb2b070748013650d41cd966bed87f908f76eab2711ff3abbd409efd7c"
+  ],
+  "trr_sounds/cycle.sound": [
+   "authored",
+   "",
+   "8bf16e8b3e54b849da701281bf5e628b93188853258d4aae38d776a1bb67d089"
+  ],
+  "trr_sounds/cycle_again.wav": [
+   "audio",
+   "",
+   "4441d4000b3ac86a8811fb738b85b49289bc8005471bd1362e5270251cba5fa7"
+  ],
+  "trr_sounds/cycle_bell.wav": [
+   "audio",
+   "",
+   "f969b23af2202e55ec52c3d26a6ec3d38beb19565e9e33d38229b8fd429c4eef"
+  ],
+  "trr_sounds/cycle_land.wav": [
+   "audio",
+   "",
+   "0310fb3e55d928418bbd39c65e103db40f9f67bef8cf2470ce588b5491f153a3"
+  ],
+  "trr_sounds/cycle_lift.wav": [
+   "audio",
+   "",
+   "b66b50009c27a50dff37046b7a24722d992da87338f385e5452511e1a8f5b715"
+  ],
+  "trr_sounds/errand_bite.wav": [
+   "audio",
+   "",
+   "ac7e84e5f3b7ec5854dcc409cd0dd87586d1bd4f5e607b9e19a7018bbc30d2e7"
+  ],
+  "trr_sounds/errand_change.wav": [
+   "audio",
+   "",
+   "63955519ad01f2f1974e5211ab567e441f406e35c432cf800ee7fd12e1af4b5c"
+  ],
+  "trr_sounds/errand_hook.wav": [
+   "audio",
+   "",
+   "b14adfadc02222a8485cb70dab8ceef0a565845613060acf8a654e7d8ffdabad"
+  ],
+  "trr_sounds/errand_key0.wav": [
+   "audio",
+   "",
+   "d40c44c4baa807794facc36af29b2267411602dd7221c4bb36db07844878afc8"
+  ],
+  "trr_sounds/errand_key1.wav": [
+   "audio",
+   "",
+   "be002983d2a15c1c67be92b47151d31c0e9a5b110c853ffb82e399e6578e49b5"
+  ],
+  "trr_sounds/errand_key2.wav": [
+   "audio",
+   "",
+   "6f1a4f5149294b72a40898e5931a50cba33b2659da480547870bdab71a119163"
+  ],
+  "trr_sounds/errand_key3.wav": [
+   "audio",
+   "",
+   "0e532006c8ec61fceeb955b69364473027399b5b004553c9f8ed723d32cc091c"
+  ],
+  "trr_sounds/errand_key4.wav": [
+   "audio",
+   "",
+   "0019d909e28f9e02454c403bbb4113d308011ff7f8e77cc7b79c8f0b64f0379a"
+  ],
+  "trr_sounds/errand_key5.wav": [
+   "audio",
+   "",
+   "8c529ba24baad1c575455809707939e67ab544edf557e6d2e6d41f1a5a3b9eba"
+  ],
+  "trr_sounds/errand_key6.wav": [
+   "audio",
+   "",
+   "0ead425d8c8417b33b8fd183c68378b325c745d61a04b9da5f9b1f3106d02e00"
+  ],
+  "trr_sounds/errand_lift.wav": [
+   "audio",
+   "",
+   "1d7cfc0ff84456f6ad12ea549753e5384bac83e8430220581abf83a9dc4a5d01"
+  ],
+  "trr_sounds/errands.sound": [
+   "authored",
+   "",
+   "946ceab0d6b0e24792bda4f2bc01884dca4abd30d5d34e94f43ddbbeb96aba65"
+  ],
+  "trr_sounds/film_00ca9b0d0e318aed.wav": [
+   "audio",
+   "",
+   "49c62792b455c300f1c8961248fdfe826bb26d59ebbccf8119e75f9342432903"
+  ],
+  "trr_sounds/film_03c658e657aa4ab1.wav": [
+   "audio",
+   "",
+   "12f0fac2866729e033761d823d9a4afffeed859a590fdb9bae4b7a4b1d8d0f88"
+  ],
+  "trr_sounds/film_07088d0c6b70e2b7.wav": [
+   "audio",
+   "",
+   "f0563c730e861577ac46be991a99481531bc39b55b6b7f0790e980d9c708cd97"
+  ],
+  "trr_sounds/film_07088d0c6b70e2b7.wav.lip": [
+   "audio",
+   "",
+   "fb3a5abc5ad5cf4c94aba581b14c3171b3c3801f8a06e536f517eaf9f10674c4"
+  ],
+  "trr_sounds/film_0979c871487350eb.wav": [
+   "audio",
+   "",
+   "bfe4e023318891caf45c4f171dbeac9b7b6aa48a7825cbbb78ce4b8c81ff9f5a"
+  ],
+  "trr_sounds/film_09a775bb171d5499.wav": [
+   "audio",
+   "",
+   "9c6f581b78a762e4947b1e4071b736594aba0abce01a1ed759ff6518cd675c3f"
+  ],
+  "trr_sounds/film_09a775bb171d5499.wav.lip": [
+   "audio",
+   "",
+   "ed6a3877d00dd67a250847b99b8ed68ae63beb007310c48a07ac282b838d80b7"
+  ],
+  "trr_sounds/film_0a4c4f554bafba65.wav": [
+   "audio",
+   "",
+   "1eb8c9da37c7ccfbbf573daca6156c0aeff31ad0e6c8c7dae16106129af11cad"
+  ],
+  "trr_sounds/film_0a6b10411408c30a.wav": [
+   "audio",
+   "",
+   "b70e9e72b20f0826ce78411d7085dabaded0c91cad7080ea3fc89d4e4bea4d97"
+  ],
+  "trr_sounds/film_0a6b10411408c30a.wav.lip": [
+   "audio",
+   "",
+   "1647c08bbf9e091e3603933d21eead37279237ee9a112128ae22bf40e7549a6e"
+  ],
+  "trr_sounds/film_112a011b679134ca.wav": [
+   "audio",
+   "",
+   "d5adbe4fd8c0f37f69e66c3f3b2e2e7af690f9372a3e9466bec8b08217907df5"
+  ],
+  "trr_sounds/film_112a011b679134ca.wav.lip": [
+   "audio",
+   "",
+   "7bfd67aac1d0e3fefc8c4a54d3bba814e6ae220347ec09dc27784622c8fbf311"
+  ],
+  "trr_sounds/film_11d78505252fbdb7.wav": [
+   "audio",
+   "",
+   "a5946823f57301fb715cbce56774ecee0144b91c6b4290edb14fb45d9f3f9b3e"
+  ],
+  "trr_sounds/film_11d78505252fbdb7.wav.lip": [
+   "audio",
+   "",
+   "f996a17a47fd116e3d634287e5c0ac41acbfc6a16c3bc1813e12bfb6a6ceb0b5"
+  ],
+  "trr_sounds/film_13f64fccf4ab7c2b.wav": [
+   "audio",
+   "",
+   "7f218df6ecbff01b31872f7d5332d6013fd7d174bbc281f84f7930a4f4be9eef"
+  ],
+  "trr_sounds/film_1665241d5520e16a.wav": [
+   "audio",
+   "",
+   "dea4a27b219c0b368dd66c566663ee2798361bd261886819249ef304219672e8"
+  ],
+  "trr_sounds/film_185d75249ee053b5.wav": [
+   "audio",
+   "",
+   "11dd4956b021f45ad7546c638283d7182a8edcb8c831fa221576a6be6a6aeacf"
+  ],
+  "trr_sounds/film_185d75249ee053b5.wav.lip": [
+   "audio",
+   "",
+   "a1eedf086e6c402164eca59941fbde0ca1f5d84896ebe4a204e4b19a0d0bda6c"
+  ],
+  "trr_sounds/film_1b14b889a864980a.wav": [
+   "audio",
+   "",
+   "7a1c58c146dd56a7ccbd66b584e9e91a1807818b54a5c904f1da0e3de94ff24f"
+  ],
+  "trr_sounds/film_1b14b889a864980a.wav.lip": [
+   "audio",
+   "",
+   "66e069e41829a51b73633e07c33b69b9500381f40970090730d13d71ca12f09b"
+  ],
+  "trr_sounds/film_1efe50ec50711f02.wav": [
+   "audio",
+   "",
+   "077bb7a5a0eddaf13d4c0a8cb3f453a2705f1bf979f762ae4cce75237a290091"
+  ],
+  "trr_sounds/film_1efe50ec50711f02.wav.lip": [
+   "audio",
+   "",
+   "521cc46d4db948d0e6cfde4e968493666d5d201e218db5c639de2f95c9d98d5e"
+  ],
+  "trr_sounds/film_2427fa52402393fe.wav": [
+   "audio",
+   "",
+   "9e34b1d60d6371f26a0ef8be7e9b281ee71255afb5d051357a9d5d95b4013537"
+  ],
+  "trr_sounds/film_245171120c7c9e32.wav": [
+   "audio",
+   "",
+   "3124ac06d2ac38c8a70954e0a0c15b543eedffe7361a6be81355b848eb8715d2"
+  ],
+  "trr_sounds/film_29e413f85115d88c.wav": [
+   "audio",
+   "",
+   "664a4314c37d4485888aab1572ba3848075100191bc83cee42fe2853cd15e63d"
+  ],
+  "trr_sounds/film_2d504a55dbebf7d1.wav": [
+   "audio",
+   "",
+   "6d25938c688181af97416687cf3464ce2f86c8cd1ecc76074987625b5747fc1b"
+  ],
+  "trr_sounds/film_2da1c0fa951ae04c.wav": [
+   "audio",
+   "",
+   "51786e4dd1db8a7227f04d968f790db6c415a61fd0f61eef62360a324f9bed6f"
+  ],
+  "trr_sounds/film_2ea6cf5991d1da8f.wav": [
+   "audio",
+   "",
+   "e125f0d95cc02c57cab13fe957b3c32d558822784a6398b30d9c3e308a86caae"
+  ],
+  "trr_sounds/film_2ea6cf5991d1da8f.wav.lip": [
+   "audio",
+   "",
+   "fdbaf0c650c7f0643f5ebebac482fef1dbfd7aade78153c4eb3db30d40ed374c"
+  ],
+  "trr_sounds/film_30b2c2eada2d61bb.wav": [
+   "audio",
+   "",
+   "d815033e7032e15843c52dc76c2e012d83c5f9c50f25abc734e64a2e23cfbe92"
+  ],
+  "trr_sounds/film_30b2c2eada2d61bb.wav.lip": [
+   "audio",
+   "",
+   "8c9c6ba1be046ae12a16f15cfd2a212f31e50db32b66317f8abf31d04c816f3d"
+  ],
+  "trr_sounds/film_31351a071a874867.wav": [
+   "audio",
+   "",
+   "8a8bbd5f503752d0060a3cb02374f11375dbbb00c8613d88d58763ad4374cea7"
+  ],
+  "trr_sounds/film_32dba945a7d6d3f3.wav": [
+   "audio",
+   "",
+   "045b05e534d138f6cbf145429d0a44408a0a4028205bf6ff8004c5b0b398844e"
+  ],
+  "trr_sounds/film_32dba945a7d6d3f3.wav.lip": [
+   "audio",
+   "",
+   "97af213bc1f16d2eb796488f29d54a13f2ce134689ed26b4794d103d06215017"
+  ],
+  "trr_sounds/film_37bfe39486877c5b.wav": [
+   "audio",
+   "",
+   "6c8e2dc3dd789c4000f1060b1e85285fdaaf4113ed389267c7279d1e439a86b1"
+  ],
+  "trr_sounds/film_3a00084ed8e52a7a.wav": [
+   "audio",
+   "",
+   "4b0ca8b8196f91c6d5366854007e653f02b3d3b2928aac58f66717a290e3b95b"
+  ],
+  "trr_sounds/film_3a00084ed8e52a7a.wav.lip": [
+   "audio",
+   "",
+   "0b9826246ebb8a7f8782a297d4a1a7c1099ea2b9019931f8533fbb0920afe4bd"
+  ],
+  "trr_sounds/film_41277f94e3d9e960.wav": [
+   "audio",
+   "",
+   "8bf1016f4fd8a0bc673d7afca68e0ef938c9cb588fe64b4ae98a673745301777"
+  ],
+  "trr_sounds/film_41c027c0f42bb997.wav": [
+   "audio",
+   "",
+   "6941c397bfdc5279d1b98ffc2a4e37b22ba18ef4817ca0d753a6590c35816309"
+  ],
+  "trr_sounds/film_41c027c0f42bb997.wav.lip": [
+   "audio",
+   "",
+   "63ec1156eee9e23afa25c3314e20bc235f0dc74b728b35870bfb5de634fecaf0"
+  ],
+  "trr_sounds/film_4484abd3220da131.wav": [
+   "audio",
+   "",
+   "96208b6cf98df59e7aff7fb3fe61fcc2031ac4ee430fe59485d80c0fdfc66e3d"
+  ],
+  "trr_sounds/film_4484abd3220da131.wav.lip": [
+   "audio",
+   "",
+   "a6e2e1566177abcf07946fa439ea5a07b22cce9b1001a8a935b1fa8aa601648e"
+  ],
+  "trr_sounds/film_49f118d5c469207f.wav": [
+   "audio",
+   "",
+   "e6a550ffcf7cccf9d044e6cde216c6efe95b19e6ff7e7a2c34ebb5af3656d48d"
+  ],
+  "trr_sounds/film_49f118d5c469207f.wav.lip": [
+   "audio",
+   "",
+   "17f9a8d7fe47d8b71ac00c6ad0dddfe076aadf1f99df48c62e41d4ad966ca805"
+  ],
+  "trr_sounds/film_4bc1e701017648d7.wav": [
+   "audio",
+   "",
+   "fb792dcf07a6f79d21cc3baaf72911eb54b3a50bcc5fff7ffd7e84bdef14087d"
+  ],
+  "trr_sounds/film_4bc1e701017648d7.wav.lip": [
+   "audio",
+   "",
+   "5aa09320a0daeef23c4b7d3ba65a216139857620f346d7bcd3490f7f6a36e06a"
+  ],
+  "trr_sounds/film_4c31d3b8b6c39f6c.wav": [
+   "audio",
+   "",
+   "e6661719b44106651d1aa3ef72a262881b46573f28bcf738af422414fd9ff5df"
+  ],
+  "trr_sounds/film_4c31d3b8b6c39f6c.wav.lip": [
+   "audio",
+   "",
+   "bf0a316930c4b532d2956ed9e7ed1b3209255cd0e6b68e1f343b99ce4fb19b83"
+  ],
+  "trr_sounds/film_5338a44cb7f067f7.wav": [
+   "audio",
+   "",
+   "69d9deaa9144d86f0dab8cae2381568f964edb6a18937b3d01d9f37fedf7b3b6"
+  ],
+  "trr_sounds/film_5338a44cb7f067f7.wav.lip": [
+   "audio",
+   "",
+   "3e30557e548c14b1ef92e26c1cf3f53cb987f1c4e52de58d14a5f030e27607e1"
+  ],
+  "trr_sounds/film_544e6f95ca9e60a4.wav": [
+   "audio",
+   "",
+   "5bdfe4726499fdfc9f30df65bdc04bc0196ac4c1657205f15b7fa38f2c124112"
+  ],
+  "trr_sounds/film_5720f58061572858.wav": [
+   "audio",
+   "",
+   "d9bd4f1777baf1581a72bd07329f1c284d305e6381b56ea430d04bb49055aea3"
+  ],
+  "trr_sounds/film_5720f58061572858.wav.lip": [
+   "audio",
+   "",
+   "3f2a4ae2e9688dc322a38ddc189460e6847746018b91c89ee6afd77c585b9754"
+  ],
+  "trr_sounds/film_59ebceb77c1acf06.wav": [
+   "audio",
+   "",
+   "a1bfa6f8adee832e077f8fa6fddcecf579b4518f0ca8d51ba0833766eb1cd8e1"
+  ],
+  "trr_sounds/film_59ebceb77c1acf06.wav.lip": [
+   "audio",
+   "",
+   "966ba7e3e25c8bc9f4f05154db4fff8d72598fc7c56c8e43b3594ba946f7ebea"
+  ],
+  "trr_sounds/film_5ae924b3a3f16320.wav": [
+   "audio",
+   "",
+   "b44c0707ec665c6214a976a8757e23bf5fb69059d9d78800bd9de715cfa81bbc"
+  ],
+  "trr_sounds/film_5ae924b3a3f16320.wav.lip": [
+   "audio",
+   "",
+   "f0f77c7c67f9fbc2def6a6bdd22f28983675f00397e1cc2dbfac39c033b8b0fc"
+  ],
+  "trr_sounds/film_5b72633491ed0e4a.wav": [
+   "audio",
+   "",
+   "a4f083ef3c8a533469f1aa6313e5e2f25733cf033b92d2eb7decfb85b0d52ef9"
+  ],
+  "trr_sounds/film_5b72633491ed0e4a.wav.lip": [
+   "audio",
+   "",
+   "26c99898add67f123b5c663e6e0ad3a85e534d95b5eb34c42abc82cdc9a1e9f3"
+  ],
+  "trr_sounds/film_5c30b28735f1cf53.wav": [
+   "audio",
+   "",
+   "ec9ec90910a48e43aa562f1c4e8532ea187cf565b2cd048d31549ac7cb50181c"
+  ],
+  "trr_sounds/film_5d2459b203ff3163_6300.wav": [
+   "audio",
+   "",
+   "9b36ae29c3feb7a1858c30b5fa5d1b220cde8a7b03020b93811387d3741b3ec8"
+  ],
+  "trr_sounds/film_5d2459b203ff3163_6300.wav.lip": [
+   "audio",
+   "",
+   "d2f4b537d41ef953be4c3ff8eaf5bb4efe2ab0e7e07a52a68431f09aa42711f5"
+  ],
+  "trr_sounds/film_5da20a39974f7993.wav": [
+   "audio",
+   "",
+   "af1ee09ba8fdcf3eb73fcdaa97c055da01e70e5f04a516099b026074d43e2a53"
+  ],
+  "trr_sounds/film_5da20a39974f7993.wav.lip": [
+   "audio",
+   "",
+   "f1cc62688430bc062c548ff36632731c729c1edbf7546b091c35423b3b5c6dfa"
+  ],
+  "trr_sounds/film_5e9f0c89dd572bdc.wav": [
+   "audio",
+   "",
+   "400c7196d01510d78f0b2aeee875fbe869cecd194cfce35863fe6d9abca391a4"
+  ],
+  "trr_sounds/film_5e9f0c89dd572bdc.wav.lip": [
+   "audio",
+   "",
+   "7fd9ba1c2fa49037a001685e50c552eb3e29dfc744cec3c00f1706fef1066b0c"
+  ],
+  "trr_sounds/film_5eb4895ac2306cb1.wav": [
+   "audio",
+   "",
+   "fcff0f270c24ce9d59080f6504ffdc07abf9b2a3c02b70b36d085a075d817008"
+  ],
+  "trr_sounds/film_5eb4895ac2306cb1.wav.lip": [
+   "audio",
+   "",
+   "cb5893738a9d0b8c94457d7f6f96a9907113834f875cd6e48223fc9b8db08dd2"
+  ],
+  "trr_sounds/film_602f212913d80673.wav": [
+   "audio",
+   "",
+   "f1e1e5cb7af5bf753fcdc6c8ea70e054f72c6533a8782a0f0b16bc10ea8d749a"
+  ],
+  "trr_sounds/film_602f212913d80673.wav.lip": [
+   "audio",
+   "",
+   "76eb58b05aaf42d868d77f253fde4f1724f046d6592837401f2bea1daf943e8d"
+  ],
+  "trr_sounds/film_6105bcbaa7411ced.wav": [
+   "audio",
+   "",
+   "5a81fe68a11fb5d59e624da42da579153d9cf1a7ad0dadb57f0cfd51934c4bbd"
+  ],
+  "trr_sounds/film_6205de99993d90e4.wav": [
+   "audio",
+   "",
+   "769959920c16a28eeb887074b3832f5677714767a2c6b0cdfeba693be1301e71"
+  ],
+  "trr_sounds/film_6205de99993d90e4.wav.lip": [
+   "audio",
+   "",
+   "8786be4889654109f1af9fb98b6c9384309808eb8f4041c40b1b901ec92ad66c"
+  ],
+  "trr_sounds/film_686d1d29df92b62d_9550.wav": [
+   "audio",
+   "",
+   "a9a942d285888f37f412b8710d03394525272fec37b8dfdc879382c630484830"
+  ],
+  "trr_sounds/film_686d1d29df92b62d_9550.wav.lip": [
+   "audio",
+   "",
+   "fe1d4f03f378a0d14ba119df1446f74354f97dcc7497e19660892d3fa8017c44"
+  ],
+  "trr_sounds/film_6b245e19be5c4f37.wav": [
+   "audio",
+   "",
+   "43359eca278b60b768bce0c885dfcfcb9fdb8a587e69d79bf95d95e187b83496"
+  ],
+  "trr_sounds/film_6bb857f9eaa2877d.wav": [
+   "audio",
+   "",
+   "7a7d7865c76380dfba58d4fb1ee73f2d01c8ec35cd770bb06670233afc016806"
+  ],
+  "trr_sounds/film_6bb857f9eaa2877d.wav.lip": [
+   "audio",
+   "",
+   "2271df99789ec8dbfd427c2169ea180a1685259189eeb1997b552cd18e9306d6"
+  ],
+  "trr_sounds/film_6f3284e68b07908c.wav": [
+   "audio",
+   "",
+   "0597fbe55ba4b621128591d10742fe47b0c7cc4b0b2f2818a4acd457f88ca452"
+  ],
+  "trr_sounds/film_6f42bfdc92cd277c.wav": [
+   "audio",
+   "",
+   "97b8bb3b3eefef79975b1cc06b5e7f8cb73c2198364cbb73be5d34ba19415925"
+  ],
+  "trr_sounds/film_6f42bfdc92cd277c.wav.lip": [
+   "audio",
+   "",
+   "aff7946db5f2789e28da621babfb1cac91a1e054e203df55a9ba1770fdb6e639"
+  ],
+  "trr_sounds/film_6fe03822f9b8f6df.wav": [
+   "audio",
+   "",
+   "c85078ca4c2d681fd8f1ffd66978b0e0df3a3b511bcfc53a0cd14b86aa6ab720"
+  ],
+  "trr_sounds/film_720cf371e73d3356.wav": [
+   "audio",
+   "",
+   "d0079838dc82b47e178106ad204ca1564c98f5535e9d932b939081025721e165"
+  ],
+  "trr_sounds/film_761e22dc3004654b.wav": [
+   "audio",
+   "",
+   "bfc987ccb23366cc2e7ceffad7658b0d38cebd08ad3dec72621bcebc29136a5d"
+  ],
+  "trr_sounds/film_7676a4529c12eccc.wav": [
+   "audio",
+   "",
+   "4cbe631c1d1b684ffaadb915b5b83547ce581925a87f604bc4cc90e24004f93f"
+  ],
+  "trr_sounds/film_7676a4529c12eccc.wav.lip": [
+   "audio",
+   "",
+   "6f56d50e8100b4a067ff0832cbcfb420b89d7ba7e276d2474f2c0a989b277ceb"
+  ],
+  "trr_sounds/film_76a7f752f5a687b4.wav": [
+   "audio",
+   "",
+   "2d13ae6dd927c65bf1b748a9af3d3905f22f8f1fb6590340da43dd870228260a"
+  ],
+  "trr_sounds/film_78d809176d4b9030.wav": [
+   "audio",
+   "",
+   "8696677ee865cd98c52e9b3a72af5f37cf445e95490e609f0d06e280203a3578"
+  ],
+  "trr_sounds/film_7a3148b47f56511b.wav": [
+   "audio",
+   "",
+   "a72b3ca614ef74d6dc8b5f18cd43cf44ea6db123df3f8ed121e5b693d525261d"
+  ],
+  "trr_sounds/film_7a3148b47f56511b.wav.lip": [
+   "audio",
+   "",
+   "2edd91760ed9dd93eaf4d2e20ece1564f3d7c2f6ca25449b2a02c1370d3d4b93"
+  ],
+  "trr_sounds/film_7b3d3639f493e641.wav": [
+   "audio",
+   "",
+   "9f8d4486759f3870fe403a55905ad25f0f8b044a6fa58f5b99f4a15bcda9f292"
+  ],
+  "trr_sounds/film_7ef6dc300087d9da.wav": [
+   "audio",
+   "",
+   "8a8adda59e1b59a4a7a5b5e5ee9bd21feea92288c3fc0ddb4a56d2efd0605189"
+  ],
+  "trr_sounds/film_8078d5fd070a7d09.wav": [
+   "audio",
+   "",
+   "acff61700a6657c7fbcf4da48b3d321a57573741c89ba1be3ed659a8cce792fa"
+  ],
+  "trr_sounds/film_8af31f784df9b9de.wav": [
+   "audio",
+   "",
+   "3244c50cc182201955119fd207a503261c5fe55614d7f241e953b96f4b0e21cc"
+  ],
+  "trr_sounds/film_8b04c5015a4212ce.wav": [
+   "audio",
+   "",
+   "91b48d091d6186cdf100c3550a73c91457de15c664650258af51353297c604cb"
+  ],
+  "trr_sounds/film_8b04c5015a4212ce.wav.lip": [
+   "audio",
+   "",
+   "0aacdf2efebb530a4c239bafa528eb6ee15416e9b1ceb39c3db797791e7b1952"
+  ],
+  "trr_sounds/film_93d674d79b6f39be.wav": [
+   "audio",
+   "",
+   "3d9c4191fde7fa47c70a35006a7aee35e7efdd100d4287aad5324968546825c9"
+  ],
+  "trr_sounds/film_97dfd5099968bf53.wav": [
+   "audio",
+   "",
+   "92ceca78bb2a662bddabdb93a18e6a5187db4956f45c605d3fcac4c71457dc9f"
+  ],
+  "trr_sounds/film_97dfd5099968bf53.wav.lip": [
+   "audio",
+   "",
+   "165c2ac40fc1cec8afcbff3f7de52625d5a1f9c04a99d31bd178d1522fa5f011"
+  ],
+  "trr_sounds/film_9eeb596e033895e7.wav": [
+   "audio",
+   "",
+   "7bc8ad5713b11e64fbfc30cfec16f9e6ba97626b834e1c5e7116188418c49627"
+  ],
+  "trr_sounds/film_9eeb596e033895e7.wav.lip": [
+   "audio",
+   "",
+   "3a5cbd41edf9300e76e4dcf195a4cafdb7d02124597f733b267f7894c34c1e4a"
+  ],
+  "trr_sounds/film_9fb853cf45ae7953.wav": [
+   "audio",
+   "",
+   "39b5769a092f5f0fb8f61568246db168b078ad6677316a65a82665abc0248f0f"
+  ],
+  "trr_sounds/film_9fb853cf45ae7953.wav.lip": [
+   "audio",
+   "",
+   "706c926e01e9d4eaf0fe37801593da678627c32efd69b28e176fc0d4eaa860fe"
+  ],
+  "trr_sounds/film_a1dfff9538312346.wav": [
+   "audio",
+   "",
+   "33d4a1ace387c6f5d3d8ef1da09cb06b78f9cdf12e366ec86605bcd69c48bb5d"
+  ],
+  "trr_sounds/film_a39ec293042880ea.wav": [
+   "audio",
+   "",
+   "812e248d3e42577af632a08aa0bc67f5a4de5b8c191be86f9c0fd9dbbc11deba"
+  ],
+  "trr_sounds/film_a73567c79b351817.wav": [
+   "audio",
+   "",
+   "bc8d840f9ff29c51d506da0adf22f269d3400cd5650deffa78da8b18e3431b5c"
+  ],
+  "trr_sounds/film_a73567c79b351817.wav.lip": [
+   "audio",
+   "",
+   "f2bec97f5d01ce0eaed277dfc30a6a62e8247cb87a2e875c8b268f0bd07f97dc"
+  ],
+  "trr_sounds/film_a88d42e09e5df12c.wav": [
+   "audio",
+   "",
+   "3b608a9a500d047cb0ac27c4077315540d7a4b45d7263b34125455a9f4dfc82a"
+  ],
+  "trr_sounds/film_a88d42e09e5df12c.wav.lip": [
+   "audio",
+   "",
+   "c0be2fb013f1b9353511feee4cda966abeda1f6d16f582eadbae0d67c05d8653"
+  ],
+  "trr_sounds/film_aceaa35d15f16ac4.wav": [
+   "audio",
+   "",
+   "6707e0524e537ecceb5c64168e6c4b6c92b1633d3a2abdbed2e1d450972915b4"
+  ],
+  "trr_sounds/film_b1b5dcefd9b802bd.wav": [
+   "audio",
+   "",
+   "2ae6e2adf5aabf04097298a0ef163150dd62c3d670683f54606e681037c516e3"
+  ],
+  "trr_sounds/film_b1b5dcefd9b802bd.wav.lip": [
+   "audio",
+   "",
+   "0c73e80f259fd4c77b76f0573cb81d375e83b2cb35d785ce28c0e8bf20b93367"
+  ],
+  "trr_sounds/film_b32c6a4f6db41a5a.wav": [
+   "audio",
+   "",
+   "932f7b2e588f6cb9727061690a7fe16ccc04642e8a577a69e63da4dcc64033f4"
+  ],
+  "trr_sounds/film_b32c6a4f6db41a5a.wav.lip": [
+   "audio",
+   "",
+   "359cae4a09c354c4e31271d3084fe1db0c28568b2393c86d90dbe9f7f17cb805"
+  ],
+  "trr_sounds/film_b643f5fcfa84c4d3.wav": [
+   "audio",
+   "",
+   "b78dfeb4294c66344cc950bbe1318d08524eea1ab3428472cc52217340824342"
+  ],
+  "trr_sounds/film_b643f5fcfa84c4d3.wav.lip": [
+   "audio",
+   "",
+   "67d6d0e88d0f033dcedaa67b45e645d6979c00d0efc231c1fa7ad50167cd64bf"
+  ],
+  "trr_sounds/film_b8d50f2c63e540df.wav": [
+   "audio",
+   "",
+   "903f3713ff9ec18673feaee0cc7521e803a7b392ced9b57e8f79d1b25d6d5526"
+  ],
+  "trr_sounds/film_b8d50f2c63e540df.wav.lip": [
+   "audio",
+   "",
+   "4411b5c6d725668a81b98d39c49f85a628daa5c5bb62a3a4763cb90f06004fc6"
+  ],
+  "trr_sounds/film_b9003206ff106d28.wav": [
+   "audio",
+   "",
+   "0fe543dcde9439804138ebae2b0e12acd1943fe51389f6ef9cce0610af684e9a"
+  ],
+  "trr_sounds/film_b92ec569a066f2bb.wav": [
+   "audio",
+   "",
+   "2953b86f397f3ce1dff359c5ed6af92bfcae31b7efd986a72ed0dabb7a050742"
+  ],
+  "trr_sounds/film_b92ec569a066f2bb.wav.lip": [
+   "audio",
+   "",
+   "dcff6785d15fba4adbfcb9ebf3ac72be4c49de558f2c037378476a0af7b91742"
+  ],
+  "trr_sounds/film_b9696cfd303f07a6.wav": [
+   "audio",
+   "",
+   "4ba763a0d31f3c5d9cb0a3dd7ed96d65be03101dd27c8c238b77b1bd0862a838"
+  ],
+  "trr_sounds/film_b97dec0ae02eb01c.wav": [
+   "audio",
+   "",
+   "a91f99d3f47bc335d8b8de3414f27a69fbee7bf6fe6068b277cb0c7693e9a395"
+  ],
+  "trr_sounds/film_b97dec0ae02eb01c.wav.lip": [
+   "audio",
+   "",
+   "e13226c4ca68d406cadb95cd6beb50c9fb38873db1b4ed237acfddbaa4043175"
+  ],
+  "trr_sounds/film_ba50ad7ab7437d6c.wav": [
+   "audio",
+   "",
+   "4b5f747b599f4db63cf35d9730e98a5fa122933086aa57d19d683ccc03934e0e"
+  ],
+  "trr_sounds/film_ba50ad7ab7437d6c.wav.lip": [
+   "audio",
+   "",
+   "8d7d42d5fb7a80b19b9d162c104ed577492afa8986a3e747daea7fd872ca6f6e"
+  ],
+  "trr_sounds/film_bb917596b072efbe.wav": [
+   "audio",
+   "",
+   "53b419c7482b477196f428e2779f6e8185854493a55e1a4554048e1b46fddd49"
+  ],
+  "trr_sounds/film_bcb3e52dbae7521c.wav": [
+   "audio",
+   "",
+   "86632bb881a73ce21033303b154db4354db5061941a7e2a85bff4faebe3a3093"
+  ],
+  "trr_sounds/film_bea8abed4251e805.wav": [
+   "audio",
+   "",
+   "27e3161d7de032fbc833605fdebbbab6baf4f3862ae952b616919f6048399819"
+  ],
+  "trr_sounds/film_bea8abed4251e805.wav.lip": [
+   "audio",
+   "",
+   "8e71416ee7556810cf7712247ac0636e497515e4b04ca0cb4f01f262614ee2af"
+  ],
+  "trr_sounds/film_c12287e30eea56e7.wav": [
+   "audio",
+   "",
+   "c26089f42ac21f00d0c766beb24e3f285c5f3a3181bc91ce8a81502a32543cf4"
+  ],
+  "trr_sounds/film_c12287e30eea56e7.wav.lip": [
+   "audio",
+   "",
+   "e2cec5657a50073e42c35d240aa205663d98832160cdf6bde148c927413a2268"
+  ],
+  "trr_sounds/film_c23e58436ceeea60.wav": [
+   "audio",
+   "",
+   "73e4245bcdac498bbd94055e6693dbf225b95f36c340f1bc9ad7e283b29db3ec"
+  ],
+  "trr_sounds/film_c5fd45b8a2e58daa.wav": [
+   "audio",
+   "",
+   "e3a00dd101e2d8d7f7965c63d196bce009074bf38f3ef2a031afce44cdec7029"
+  ],
+  "trr_sounds/film_c5fd45b8a2e58daa.wav.lip": [
+   "audio",
+   "",
+   "15ac3defcd4aa7f067ca36c38b4f6b62618bb27f7a71af6e2a37400c9a34e7bf"
+  ],
+  "trr_sounds/film_c7200a739859b6b5.wav": [
+   "audio",
+   "",
+   "85e286350ecbfce94cbe42d5a0e6d31b9085fa4aa04493fde92dea9c8623ab2a"
+  ],
+  "trr_sounds/film_c7200a739859b6b5.wav.lip": [
+   "audio",
+   "",
+   "11eb634ece546ebaf87939b8a86fc3a947cd699272f9112f9bdfbbb49b2d7bd2"
+  ],
+  "trr_sounds/film_ce07617908d64c99.wav": [
+   "audio",
+   "",
+   "d70a3205b443b3a7c47a69c4bcb3e4fcd5e36148f22bb8c31c136351d3f99701"
+  ],
+  "trr_sounds/film_cf5ae968aed46052.wav": [
+   "audio",
+   "",
+   "665c2574b9924d9ef1a6e8bcb917ebf85c447346044fb11374fd569ab7ef593a"
+  ],
+  "trr_sounds/film_cf5ae968aed46052.wav.lip": [
+   "audio",
+   "",
+   "be3878785ebda71539728b802c3dd44ccfbedf0690e3614b25c38cc433e471ea"
+  ],
+  "trr_sounds/film_cffde2f1e2fc95b8.wav": [
+   "audio",
+   "",
+   "b24d88b30501cfe3a10bde37e0ffea9b3736c95b39d04baab9d670f76cc196cf"
+  ],
+  "trr_sounds/film_cffde2f1e2fc95b8.wav.lip": [
+   "audio",
+   "",
+   "b79e8c8f0115178ddc0e8c446ce8a20fc024c4a2da0226cea287f0290dd27627"
+  ],
+  "trr_sounds/film_d064fe81e0277ac1.wav": [
+   "audio",
+   "",
+   "5fc0a2ec38a45e3356cba63d3a75ceaec69445b597d6d50bc82c49311288601d"
+  ],
+  "trr_sounds/film_d064fe81e0277ac1.wav.lip": [
+   "audio",
+   "",
+   "118acf8eaedec6567c74982f1ab5f139534105791765dd910658f38de1cf3e89"
+  ],
+  "trr_sounds/film_d1cdfb4ef981eae5.wav": [
+   "audio",
+   "",
+   "2e26d6d1513a28f226a7a835a4a2d25379538cfcbf553fe4180f8e8fc2157ee5"
+  ],
+  "trr_sounds/film_d1cdfb4ef981eae5.wav.lip": [
+   "audio",
+   "",
+   "3f5a09e56457e5d6f994b3de502ae2e8bf53aef186169c7f84047decbfe3e8c2"
+  ],
+  "trr_sounds/film_d2f5c6a1ccb04a5c_900.wav": [
+   "audio",
+   "",
+   "dc4153e59ecf822e0bef0c4f72d6b90d37ab406623fc98928111394a671bda2b"
+  ],
+  "trr_sounds/film_d2f5c6a1ccb04a5c_900.wav.lip": [
+   "audio",
+   "",
+   "4951ba37c28b14dfe2bf7281b85252c8905719dc9dc0ca7fad9120e7bbfa01d0"
+  ],
+  "trr_sounds/film_d47c10c554e4e571.wav": [
+   "audio",
+   "",
+   "c119c5951894745243e19c2fdc60a6e80636d43a4919a3e1e83baf3cc3227a17"
+  ],
+  "trr_sounds/film_d47c10c554e4e571.wav.lip": [
+   "audio",
+   "",
+   "5318b4b0cd26ee2c51e9c6bbde68660895e834b9edeba2b9c8eb75e183c8c27a"
+  ],
+  "trr_sounds/film_d55e0a1d753a4a36.wav": [
+   "audio",
+   "",
+   "cb5e2b9a6009cec7a324eb689f55c4dcafad4dc61d31da542d996677a66f04d4"
+  ],
+  "trr_sounds/film_d55e0a1d753a4a36.wav.lip": [
+   "audio",
+   "",
+   "e21dcc4e77c4585435d2f1b067d1d075e7378e7dfe77adf1a64ae4fc10f8cbc7"
+  ],
+  "trr_sounds/film_d65fb9bed57c88a0.wav": [
+   "audio",
+   "",
+   "52cd043677b721c69319d2fafb16df1f67b6b07c24e00637bde943f80150b693"
+  ],
+  "trr_sounds/film_d65fb9bed57c88a0.wav.lip": [
+   "audio",
+   "",
+   "c51b0daa0e697770ba2abd170365eac819d796f28986c4350ee6c601237b963a"
+  ],
+  "trr_sounds/film_d9a9a822392d8030.wav": [
+   "audio",
+   "",
+   "1b2f1fb2d019a0ef94cf70071e56d30dad53d98d08889ff017d33627d6741328"
+  ],
+  "trr_sounds/film_d9e936bdbc8f3e38.wav": [
+   "audio",
+   "",
+   "e0c469b2171247472d4d8d0c3231841342d3787abbaa35532c8f01aac5829d72"
+  ],
+  "trr_sounds/film_d9e936bdbc8f3e38.wav.lip": [
+   "audio",
+   "",
+   "1c225b91f89368028630e483ddb5eecb25969d629200f03ca42de67a49182e6b"
+  ],
+  "trr_sounds/film_daf08815c2c2537a.wav": [
+   "audio",
+   "",
+   "03cff6e6eee5f8b1bd0cb0aaa601ff28b0a1c1e2c2b8b56da15f26bb65e51751"
+  ],
+  "trr_sounds/film_daf08815c2c2537a.wav.lip": [
+   "audio",
+   "",
+   "1652731eba6fdd6641ae3cb986c7ed42d73b08e51c459b8101df77f7dc585d90"
+  ],
+  "trr_sounds/film_dd4485a0a7a7a2c7.wav": [
+   "audio",
+   "",
+   "bf5c70d318e77f35f5d95b3fc97e559c2e06765b92dd30f4c345f758790f5437"
+  ],
+  "trr_sounds/film_ddeb58397d0f7f16.wav": [
+   "audio",
+   "",
+   "58f1655e089fdc28e1f1b7af43a3b2881bd670f46d44be717cb5f3ff836a8363"
+  ],
+  "trr_sounds/film_ddeb58397d0f7f16.wav.lip": [
+   "audio",
+   "",
+   "b582e6509c465e91b7d30a5fe84e4908811c15f4f73790421e926646b4eca214"
+  ],
+  "trr_sounds/film_e2d73b858b129cbc.wav": [
+   "audio",
+   "",
+   "a6122fe1aaa1b8253d693279220a6833a2666e932e6f970182b19560fca41665"
+  ],
+  "trr_sounds/film_e2d73b858b129cbc.wav.lip": [
+   "audio",
+   "",
+   "0d913b94ef2f7c9751db2a79ccac384acd6c4b2f33146c5105c6ce6410ee3426"
+  ],
+  "trr_sounds/film_e606c7f3678b2e91.wav": [
+   "audio",
+   "",
+   "a2c49d58fd81b41cdf95d4df8820063c06e2346fe4ba2ef7f2deec29b8f44fb1"
+  ],
+  "trr_sounds/film_ec19e2816febb0b3.wav": [
+   "audio",
+   "",
+   "31d92edca0a318759c49ac423636b75a318024e41d506442c1e27caefe752f1d"
+  ],
+  "trr_sounds/film_ed7bbfbcb31c5778.wav": [
+   "audio",
+   "",
+   "1e4cd61cd06a2c6d29f98bd648e74790d72d1cfaa61009a34e90b7ae9d5a37fa"
+  ],
+  "trr_sounds/film_f0694c784214584e.wav": [
+   "audio",
+   "",
+   "254c27288d406654c1217d18a8d333ede612263985fb97565f6007e4babb5bf2"
+  ],
+  "trr_sounds/film_f0694c784214584e.wav.lip": [
+   "audio",
+   "",
+   "edaff8d501995745fe60572f3e9c9011fa1d72c2f8be3d14822ca82b5180e191"
+  ],
+  "trr_sounds/film_fa6601ead03d9d7e.wav": [
+   "audio",
+   "",
+   "87245639383c1660896d9655de86317147590a9a04545e9733396d2ad44bb112"
+  ],
+  "trr_sounds/film_fa6601ead03d9d7e.wav.lip": [
+   "audio",
+   "",
+   "c6126e2480208323d07b35c30e9177875cf809b7160101694d6bccd0dfd1a4f5"
+  ],
+  "trr_sounds/film_fd73c12782951dd8.wav": [
+   "audio",
+   "",
+   "337978409bcb05df6889d7ed6e17774d92cc9281d08a2701660a5e06b6193887"
+  ],
+  "trr_sounds/film_fd73c12782951dd8.wav.lip": [
+   "audio",
+   "",
+   "f04c3188db28d3fd48e1089bcf12019707de3a16008ca88bab8d981de870a4ca"
+  ],
+  "trr_sounds/film_fe588a9da97dfe15.wav": [
+   "audio",
+   "",
+   "3487e8987d96693a35fc608b64d16a331ddce33bb00eeec9b0443eabd5fb35fd"
+  ],
+  "trr_sounds/film_fe588a9da97dfe15.wav.lip": [
+   "audio",
+   "",
+   "370a239e1011adc114c27aee15cf27da4f680f86d7443c88506864ec62a76490"
+  ],
+  "trr_sounds/hill.sound": [
+   "authored",
+   "",
+   "b5100ca5bff4017725e5e96473fcc52904a5effc2763fcfc845945c7e2bee807"
+  ],
+  "trr_sounds/hill00.wav": [
+   "audio",
+   "",
+   "292e89cfdb31234d90cae8167aa3d5268fb931f340dd396f858b7d75f0a54aae"
+  ],
+  "trr_sounds/hill01.wav": [
+   "audio",
+   "",
+   "3e573e741787271fe8733071f068e03e9715e8238b9af13e9eb40abcbc72a5f6"
+  ],
+  "trr_sounds/hill02.wav": [
+   "audio",
+   "",
+   "3f2818d958586a3e915f80a02bd1b28653a14fbe64002ec2c2708ef3508b58fc"
+  ],
+  "trr_sounds/hill02_music.wav": [
+   "audio",
+   "",
+   "8c1a19c92eb92e4041ddd37435d1d17d82306e0367663351b1cb22a417d8b2ef"
+  ],
+  "trr_sounds/hill03.wav": [
+   "audio",
+   "",
+   "4804b163e32343b01c8f3d6e680595a783c1a0db32c9142e5a8acc69b28b6f61"
+  ],
+  "trr_sounds/hill03_music.wav": [
+   "audio",
+   "",
+   "eb91af83446c5aa2393334731889fd2ab76ec975f87dc63b1146e552f237b32e"
+  ],
+  "trr_sounds/hill04.wav": [
+   "audio",
+   "",
+   "ffdfd14db2eb47e63afdb099379fb0517013bb1f890deb693c13f35827911d21"
+  ],
+  "trr_sounds/hill04.wav.lip": [
+   "audio",
+   "",
+   "51f297b4a65d9b8b1bfc3b7808cb72505df5a921465bc3e7047ee0a8786fe73b"
+  ],
+  "trr_sounds/hill04_music.wav": [
+   "audio",
+   "",
+   "3a48122952144dc2fd0318238c81b96475df043e3e9e56e24df1218a1e21fe83"
+  ],
+  "trr_sounds/hill05.wav": [
+   "audio",
+   "",
+   "8c8e1d0c89e3519c366c4accb8914c6d2d5e94586a1d5d51a204861bc16a94c0"
+  ],
+  "trr_sounds/hill06.wav": [
+   "audio",
+   "",
+   "c9a810db08ab086e899db07af935c98f9185684755cb60fde90b2adc3337af32"
+  ],
+  "trr_sounds/hill06.wav.lip": [
+   "audio",
+   "",
+   "d7a22e9002f5aa703e9a7b85000230eed339259eab56138e550653cedbb9474e"
+  ],
+  "trr_sounds/hill_aside.wav": [
+   "audio",
+   "",
+   "b0967bb18782757587a8c99b99dc41cad07ca749184d2c388d57a676a72b681a"
+  ],
+  "trr_sounds/hill_aside.wav.lip": [
+   "audio",
+   "",
+   "b630955e6d4154c63b0322b2b24aa54645d49a48c4b5fa9e72d46c826d2aed1b"
+  ],
+  "trr_sounds/hill_bill.wav": [
+   "audio",
+   "",
+   "668158b38cea543f8724960011c54f7c08d29654b72b6ae937841ce467c711af"
+  ],
+  "trr_sounds/hill_bill.wav.lip": [
+   "audio",
+   "",
+   "9bd3c3b312481e9c689314b3efb51b8416826a10f12806b495690c7a83b932c5"
+  ],
+  "trr_sounds/hill_contact.wav": [
+   "audio",
+   "",
+   "f256a9089264b5578f1c5437503f855cd189c22a0ee8179da414227eed125b8d"
+  ],
+  "trr_sounds/hill_contact.wav.lip": [
+   "audio",
+   "",
+   "0e8362f6952b0ca0e3efb873b89fdeac0d1c7744b4dea2fe091c9261c6930e1a"
+  ],
+  "trr_sounds/hill_help.wav": [
+   "audio",
+   "",
+   "90bf5d7d5ab3bd96eb437869e6e4b31350472a3bdc9782c7f94690378598186a"
+  ],
+  "trr_sounds/hill_help.wav.lip": [
+   "audio",
+   "",
+   "1c3f3b8a9c6544759af68944edfa308740e83e2c5e427433fdf33c5813cad414"
+  ],
+  "trr_sounds/hill_pub.wav": [
+   "audio",
+   "",
+   "c5d2a42cdf309a47b3bfca5c019bc133ee3638680cfdf47a35519a263f9c85c8"
+  ],
+  "trr_sounds/hill_question.wav": [
+   "audio",
+   "",
+   "1bacf5ca8bca2c535a02cf6245848026f43001cbaab8cc0e534e3d32f3068ae7"
+  ],
+  "trr_sounds/hill_question.wav.lip": [
+   "audio",
+   "",
+   "30025cab12c159f807be1b2d8cce13c216c972d719b187849de9ce4c62b6f535"
+  ],
+  "trr_sounds/hill_shelf.wav": [
+   "audio",
+   "",
+   "09cf45010126ab7afb50ee8003d12438aeac628ac27ebf7ae48c4fc26b0c4bdf"
+  ],
+  "trr_sounds/hill_shelf.wav.lip": [
+   "audio",
+   "",
+   "af0564e232d101703b4b4a10be3edcf4e8fe80013321e1318c126d578da58bfc"
+  ],
+  "trr_sounds/hire_c1.wav": [
+   "audio",
+   "",
+   "b904889183c52cab0b7a30b780bac441b80092f7abf93d69ea3edbcbb7ad489a"
+  ],
+  "trr_sounds/hire_c1.wav.lip": [
+   "audio",
+   "",
+   "8bc0cf20f61ab124f174db562fcbf6a017e1c1d390d52b9113a57842085b125b"
+  ],
+  "trr_sounds/hire_c2.wav": [
+   "audio",
+   "",
+   "f0fe5dbd1b7d9a6507355ae273e61ed153109634dae320926fb6631e44429c7f"
+  ],
+  "trr_sounds/hire_c2.wav.lip": [
+   "audio",
+   "",
+   "a2f6718690ee14b0397eb24114b9a10feda4666f9a70cb7b482b7b0f636a05df"
+  ],
+  "trr_sounds/hire_c2_music.wav": [
+   "audio",
+   "",
+   "9539076db1e5c104626d1a4ce0455992d291e64cbf97717d0fbcd4b1bad7bcc1"
+  ],
+  "trr_sounds/hire_c3.wav": [
+   "audio",
+   "",
+   "14877d56341ec2686fca0e5333c031c115f3a86e425ce0dc87f0c397224f788e"
+  ],
+  "trr_sounds/hire_c3.wav.lip": [
+   "audio",
+   "",
+   "5fd506ee875892b9bf9c1aaaeb30a73bacdbe0ec367f78e2ed0ce1c4aa7e0e2e"
+  ],
+  "trr_sounds/hire_c4.wav": [
+   "audio",
+   "",
+   "24bf168eb3e3c27c35d9e2f0fd5d5cf02f873dddaeeb33c9136c2e3c3505bc6f"
+  ],
+  "trr_sounds/hire_c4.wav.lip": [
+   "audio",
+   "",
+   "cf1a9bc25d85c222810423bd3c7a8ef97c240c42356a0f36cff9f65fa088eed8"
+  ],
+  "trr_sounds/hire_c4_music.wav": [
+   "audio",
+   "",
+   "8f18720e196a3b77eba67137f38facdab457828db9577a933f8b7718bdd87509"
+  ],
+  "trr_sounds/hire_g1.wav": [
+   "audio",
+   "",
+   "6661b9d54c139eb3e00533d47e3306bf1b504df7e76515a13069d957ea7a983a"
+  ],
+  "trr_sounds/hire_g1.wav.lip": [
+   "audio",
+   "",
+   "3f44815251a896fd579ab4befcfe1ee015b1995898313b372f33241db322e47a"
+  ],
+  "trr_sounds/hire_g2.wav": [
+   "audio",
+   "",
+   "134953336f706b82d95e1f71665b767f984a0952ffb4e6890b22c6f6f2323c9a"
+  ],
+  "trr_sounds/hire_g2.wav.lip": [
+   "audio",
+   "",
+   "740cd99ad51320d4e381030efac584bce3716d227505cbc6d8aa5a0c9d96c566"
+  ],
+  "trr_sounds/hire_g2_music.wav": [
+   "audio",
+   "",
+   "5845f877f5f4c60992a81cc9cbb3e2a9b101b89efa9cd440cd001f2b9143db41"
+  ],
+  "trr_sounds/hire_g3.wav": [
+   "audio",
+   "",
+   "14541f8b8e5bd7321d5eb817d694b18e34932a158f051fc738ada24484396f4c"
+  ],
+  "trr_sounds/hire_g3.wav.lip": [
+   "audio",
+   "",
+   "6ebdb4d3d9d0da7d5da5b5063dfb56d26925d1059a52f505ac7f276662eb11fc"
+  ],
+  "trr_sounds/hire_g4.wav": [
+   "audio",
+   "",
+   "223bce90a81dd04481b9cfec3608b01bebf358fdc9b60b17cb58d3e3da363089"
+  ],
+  "trr_sounds/hire_g4.wav.lip": [
+   "audio",
+   "",
+   "b25a2ae756d497d0f9f54941ef7b5da8d9ca2ceb6c47d6f6cf9e610a9b52b11e"
+  ],
+  "trr_sounds/hire_g4_music.wav": [
+   "audio",
+   "",
+   "e02a778a07ab69ec6d628c39fe580d0306f5077fe7fe9d8a127a64d2d6938503"
+  ],
+  "trr_sounds/home.sound": [
+   "authored",
+   "",
+   "934fba533af4e857f7629484eaa17170215844edbaaa778520309846dd7f6220"
+  ],
+  "trr_sounds/manor_ring.wav": [
+   "audio",
+   "",
+   "45a938c4d846adee8a478154a4acaea6f1dd317185cf08c3dca7e5cdd591962d"
+  ],
+  "trr_sounds/organ.wav": [
+   "audio",
+   "",
+   "501e136692017ddd1ff0dd3ea96132de36830f1f3cb4cdda095d9452567dd4bb"
+  ],
+  "trr_sounds/reel04_sfx.wav": [
+   "audio",
+   "",
+   "21953a4d2c7e389972fa66592a73cb2646efb6052e8c4bf289ccb1eccbd9c41a"
+  ],
+  "trr_sounds/reel08_music.wav": [
+   "audio",
+   "",
+   "4837215756d0497e41e8ecf251bf058265fe9a1ead2bfa3d1e144e8100d5dc8b"
+  ],
+  "trr_sounds/reel10_sfx.wav": [
+   "audio",
+   "",
+   "45c9fbfb472aebacde93fbb8e16cce2ab40ccb962896d4d428f5d570c7c907ae"
+  ],
+  "trr_sounds/reel12_music.wav": [
+   "audio",
+   "",
+   "bced6be0b3f9bf14fb36d2c7f00043c558b5ead38ca61bc55bf558253baffaa8"
+  ],
+  "trr_sounds/reel13_music.wav": [
+   "audio",
+   "",
+   "2a58ea93ef8b8003e34c7bf3c44e826c9bc7b236a8c1f7d39aad11d7d3e1c0bf"
+  ],
+  "trr_sounds/reel14_sfx.wav": [
+   "audio",
+   "",
+   "f3af7805facf841cb59f501bccdae655c6c50f623c441e16f295975952ba624f"
+  ],
+  "trr_sounds/reel15_sfx.wav": [
+   "audio",
+   "",
+   "38666561137f74d2910b874f769395e0c32ab1d64457586d1e5423676426e4ca"
+  ],
+  "trr_sounds/reel16_sfx.wav": [
+   "audio",
+   "",
+   "3bbdd0dc24b53c1c4188e4ddcaa0e0475ff625046e5e9fc9ae003a0dda532021"
+  ],
+  "trr_sounds/reel18_sfx.wav": [
+   "audio",
+   "",
+   "c7728306d6b140127b0af2672eb08ab3ab56a7fa43c2a0ce23588ab9b2a04d48"
+  ],
+  "trr_sounds/reel19_sfx.wav": [
+   "audio",
+   "",
+   "9f36cfd69198fa7a04a2078fde9e8407b74164ff6420cfce6d03958893ce5213"
+  ],
+  "trr_sounds/reel21_music.wav": [
+   "audio",
+   "",
+   "6bd888ff09ff89258321a28dfa64e734596ecaca5095475ac026944bf90b3720"
+  ],
+  "trr_sounds/reel23_sfx.wav": [
+   "audio",
+   "",
+   "2aef6b4fccce47b386c17c15fe31db4a2e8d4cdd5a148f624ceda3b04fbe1611"
+  ],
+  "trr_sounds/reel26_music.wav": [
+   "audio",
+   "",
+   "3e1bbaa6da93767e74c040deef5fb436bad348e99a22742f18ea9d0e80b6788b"
+  ],
+  "trr_sounds/reel27_music.wav": [
+   "audio",
+   "",
+   "da68dcfc1296fdd7274076950b49f1274b1b05f25b97051918a5081fd3775255"
+  ],
+  "trr_sounds/reel28_music.wav": [
+   "audio",
+   "",
+   "db16af55573aded10c9b0c67b3b71718abbc018fe124bab9bc9167512e965e4c"
+  ],
+  "trr_sounds/reel29_music.wav": [
+   "audio",
+   "",
+   "cd721b1dfdc254a63f12dce3072ad935ffad03287e5554cf17bcb9c17491dd81"
+  ],
+  "trr_sounds/reel30_music.wav": [
+   "audio",
+   "",
+   "96ced13ec36ea24e2861f763c128fa5aeaf9d1190cbd3e14dd604c63e1437300"
+  ],
+  "trr_sounds/reel32_sfx.wav": [
+   "audio",
+   "",
+   "cf0295f5bac55c66e2ef4724185346bd21300f305b3198ee9d0f836432e8f736"
+  ],
+  "trr_sounds/reel33_sfx.wav": [
+   "audio",
+   "",
+   "33d9248d2544591005cd07d2d886f4023a978fad326b85aff39478ac26fa3c6f"
+  ],
+  "trr_sounds/reel36_sfx.wav": [
+   "audio",
+   "",
+   "1839b1f0f8bd8f889c4fcb84bd6674f20a9fa75e57a4114cc18af7d9d67d4ce5"
+  ],
+  "trr_sounds/reel37_music.wav": [
+   "audio",
+   "",
+   "baffdcfd5287fe3b78ff66604b2d0084d24247d069127c54dbe33087014cfdf0"
+  ],
+  "trr_sounds/reel37_sfx.wav": [
+   "audio",
+   "",
+   "785ddb72daa14f40dab5e8045f248c1292061e5e135863c64c728a1a61f002b8"
+  ],
+  "trr_sounds/sea.wav": [
+   "audio",
+   "",
+   "6a1da67eaffd48e7f12421c0738ebf04981f9ad4650facfa79e1ee1760da731c"
+  ],
+  "trr_sounds/spar.sound": [
+   "authored",
+   "",
+   "e70a749b73a15b197df41cb9f93aa0740ddc30715f6401830cd89884eb85bf60"
+  ],
+  "trr_sounds/spar_body_0.wav": [
+   "audio",
+   "",
+   "967c6c4efda436453787f94ae68af634f77c09a4eb5b5374d0b53121a99ff8d5"
+  ],
+  "trr_sounds/spar_body_1.wav": [
+   "audio",
+   "",
+   "64dc28eb8c99e8ebcb81f4a67b81a170e488443865623374c1b32f1a0b7f09f3"
+  ],
+  "trr_sounds/spar_jab_0.wav": [
+   "audio",
+   "",
+   "c55a53485aa07ec56c8c222840eb755f4c6ec6db24525a5767df5df408fc648b"
+  ],
+  "trr_sounds/spar_jab_1.wav": [
+   "audio",
+   "",
+   "8d3ee14ffaf2764b7142157d8aaed7e8de0094cbd2ba92a1f61e96be1e692131"
+  ],
+  "trr_sounds/spar_kick_0.wav": [
+   "audio",
+   "",
+   "fda4c7fe921d0fa553c33cc7c45fc0c67a434c0538b935d009a52bc5e30a5232"
+  ],
+  "trr_sounds/spar_kick_1.wav": [
+   "audio",
+   "",
+   "08d0f8d3e3749bce39d5c856e2182b4d969b831200471e6f99d22d78328491ce"
+  ],
+  "trr_sounds/spar_slap_0.wav": [
+   "audio",
+   "",
+   "a3811eca2dc976ed8de73b6a79c4a5ddd96ffd9045d072943e478824a5da2cf5"
+  ],
+  "trr_sounds/spar_slap_1.wav": [
+   "audio",
+   "",
+   "31f034622721adc10f01007580089c999e01ff89f3b351bee8a02441c60f8c3f"
+  ],
+  "trr_sounds/spar_step_0.wav": [
+   "audio",
+   "",
+   "4fb252b08ae34cb5eca4a444b5e84eae4de7cdc6a4c92129c91ec6761ad60b42"
+  ],
+  "trr_sounds/spar_step_1.wav": [
+   "audio",
+   "",
+   "3383e14218f109dc2f4015cfd22f1d74ded599800ab3b3e29a2c2dc2c6e74a3c"
+  ],
+  "trr_sounds/spar_swish_0.wav": [
+   "audio",
+   "",
+   "3f4af66f9fc1ffee0a1739487468884c077f1fa0f625fdd1fe1f7d63bf9988c2"
+  ],
+  "trr_sounds/spar_swish_1.wav": [
+   "audio",
+   "",
+   "15da32271928d2ddb14e266fa9c877a6ac2dbe01c408e6461f2949ee3e3b8435"
+  ],
+  "trr_sounds/wind.wav": [
+   "audio",
+   "",
+   "a1ce1f6dbc51b037298a7fd8e97db27592a501185a91a5d28b4001088456ee2d"
+  ],
+  "trr_vehicles/aldwych_gt.vehicle": [
+   "authored",
+   "",
+   "f673a61b57ef6eb127c005d78d29b737fa7cd67cbfd34f0273547e35d7f3d5ab"
+  ],
+  "trr_vehicles/car_clips.mot": [
+   "motion",
+   "",
+   "38bb3c4a65868470656784d941fcf41d3d97580a304e85cbb8c245bfba38871c"
+  ],
+  "trr_vehicles/car_clips.motions.json": [
+   "motion",
+   "",
+   "972ab6e4ab3eb424d456e52933ce2790bf672bbe8ee600c13720ac35a43c4075"
+  ],
+  "trr_vehicles/legacy.vehicle": [
+   "authored",
+   "",
+   "7afbc8459e87ca4d25d68418477037caa619684a3f2808194cb528ff5a4c341f"
+  ],
+  "trr_vehicles/moorland90.vehicle": [
+   "authored",
+   "",
+   "1c7c5c0da9a0f8518ea6403d5b18bf913ab4bf9dc1726ca978cd94b40449a856"
+  ],
+  "trr_vehicles/westborough.vehicle": [
+   "authored",
+   "",
+   "cc265e7f687ce8872643bbaf817af7fb2e13afe37f8defcba1c4572553232417"
+  ]
+ },
+ "native": {
+  "TEX/1188.DDS": "fa8e843032d41f9ac8b874699f366ea8097409f36402458a47cbb282657f1bbd",
+  "TEX/1204.DDS": "6c36a733366287631a923374c6b8e4f74878ac7baa8d6bb5a5cc5e258e28407a",
+  "TEX/1205.DDS": "5e8739bd95a6697a0e4d938beb9be5daa26b17ed1c27e35d298fb3f8c19a03ed",
+  "TEX/1206.DDS": "e2e48621f8f1d444825965db8a19b8d850adc62500c906b1d57643bc3d14edd1"
+ },
+ "reviewedRecipe": "591f3b663956d73a6f8d2b3924c890e53c9612d10dcfe45cddfe5b4d29392768",
+ "sources": {
+  "1/DATA/GYM.MAP": "07c0dc28d20d94af60b954bebc910c86d1436d15a627ba00d7873888190c99c1",
+  "1/DATA/GYM.PDP": "a58cf987854af10b26fee53c2da0ea80aa9e12d66decd8c3169338896e947557",
+  "1/DATA/GYM.PHD": "f5219fb498a01efde3d598d50c07dfa5454c60960758264e50b96c634781e270",
+  "1/DATA/GYM.TEX": "4c8ff639cdcc17fb8a50d74598c90d0f572ec2844d0c00b7b11328b7cb52f388",
+  "1/DATA/GYM.TRG": "0842803a330d088e16a1adcc4aeb4dbd2900b9ced9184ad3923877b326fea24f",
+  "1/DATA/LEVEL10A.PDP": "858b32fd402c7e4f0daead48f1d4378ec211ffc281fa7561b921716cad08a87b",
+  "1/DATA/LEVEL10A.PHD": "e8aa26fdce74c0e9af4714f0afc5711f0b5f478def1f82fb1dbf0b55615c99d2",
+  "1/DATA/LEVEL10A.TRG": "609ff5fd5f35ebf203003b76d1f39f4b135c3aeae314bf047c0639bbc4b8b23a",
+  "1/DATA/LEVEL10C.PDP": "6f4ea72f7013d63b784b73d2d3a986517051776c3f6ac8ecabb336d094d0408d",
+  "1/DATA/LEVEL10C.PHD": "f989e960ed4e866100ee2a74b4d9bb3bd1df298f39abae48766a4843a2fb50e7",
+  "1/DATA/LEVEL2.PDP": "b7f2d6ce79fd162007af3a361ed342e94c6edc7bc9153de9843525cd7f9d43e6",
+  "1/DATA/LEVEL2.PHD": "f483c21e75c02e8caa814d1a880312879d6a5597714b993d010d7b008598899e",
+  "1/DATA/LEVEL3A.TRG": "9b402ee74d6785755834a4265655fdfe964d10850b4580f773474057ecc31551",
+  "1/DATA/LEVEL3B.PDP": "5e334381d91e66c2cff6fc9dbabe5608c32a86f450e25959285ffe3e0b26f6a4",
+  "1/DATA/LEVEL3B.PHD": "0dedd0c5c2e57cbf56933b15adf98a19a7d7c6ae85de45f0a704f0034265466f",
+  "1/DATA/LEVEL4.PDP": "b1c157d8a4fa85749fbb8d35c58343fce43804411918b0b8dc222588da61f000",
+  "1/DATA/LEVEL4.PHD": "a4269f6354e7af201b38f7411e174b7972060262bf0ffe2d404494ee87b79f2d",
+  "1/DATA/LEVEL4.TRG": "a491468d15a4885cae1e30c442e4680e464f47c8d5053d2a3ae9899e2aa5ccd1",
+  "1/DATA/LEVEL5.TRG": "f161e876188981ac75f176be4ae44256dfb62de4fc883a6f1ffb4673fb864a2a",
+  "1/DATA/LEVEL6.PDP": "36c5d856f36dde2cffddb2e229f59a434065d8a234c623454961b0c92685011e",
+  "1/DATA/LEVEL6.PHD": "e85ac5f52f7107e2ffc10c7a454f8deebb2c9fa820d0e4e97532c9be83dcc1cc",
+  "1/DATA/LEVEL6.TRG": "8384576b7759bdc47a5567bc8696a1eaee546383dd45ca04868935fedd9d729b",
+  "1/DATA/LEVEL7A.TRG": "d876b3b8b5b45a2af8659acc3a20d2a16a5e1353d5b1dafa47bd425752df7dee",
+  "1/DATA/LEVEL7B.TRG": "91bd6b1561f805db6394bcd9efa1a3092a90bfa2edde5c8893c3b403bb3369db",
+  "1/DATA/LEVEL8A.TRG": "75a92c6ed4280c683c0da9cbac3f51a51e9f9ea6e7b6b716ecfbfc5a0b315e7d",
+  "1/DATA/LEVEL8B.PDP": "fc45e8d4481caa999be8420975b41bc3cc9d171f3d9eb89474be769975887c5d",
+  "1/DATA/LEVEL8B.PHD": "676ce080c64dc291ff17b0b1a49ad86cba08f7ee7bf269548396e4bce34667e3",
+  "1/ITEM/HAND_BARE_REST.TRM": "e40a4444c538a0076fc38af7902982b838d7553c0300e7378dd52ce064cc3542",
+  "1/ITEM/HAND_BARE_RUN.TRM": "24e71b9484423f7391abf8720e80eebc1033f0d3c47da81b12663d3410f983e2",
+  "1/SFX/MAIN.SFX": "039685608911cb63cdde291d296403db3cf13df915dfc8afec51ee5891b5e75f",
+  "1/TEX/3045.DDS": "f7ef5f2e94590ec1f83655b1b46f5cc19756514fc8215b66014861e3f33d265d",
+  "2/DATA/ASSAULT.PDP": "9a566fd0e1c1e5dd848ad8ef19e89d79010e9cb2add74ba6c86a21e22dd752dd",
+  "2/DATA/ASSAULT.TEX": "c7f0033242958921aaf5f3bc40b881553c3ddff23b543c37fc13a855fe0c8aff",
+  "2/DATA/ASSAULT.TR2": "395e33f995fb1a5e56bc016c3cd7de781c1078fb0801ccc53a6893a0a2303a92",
+  "2/DATA/ASSAULT.TRG": "7a35b0cc0dd2ed7b21eaeddc661d618bf32ef24d60c60b01ab4acc1b078d491f",
+  "2/DATA/BOAT.PDP": "9922fb25f2900c07b31674002d636c90c32f86a786389a9e0a56d96961f7a98e",
+  "2/DATA/BOAT.TR2": "38dbe6fa4448ba4fd573db2dd0022c62231ee6f48eefb4e24839d43a6540d88a",
+  "2/DATA/BOAT.TRG": "927a55a61b6d822189f9d46681f3e8dd43a71e4f4d1fa1bd9fa4b5ef0a3c5129",
+  "2/DATA/CATACOMB.PDP": "ab9ef51d1b1a1c0b4e89b05a163ec2c4971fdbdc693b641e79872d4c433d3693",
+  "2/DATA/CATACOMB.TR2": "bbfdda4fe8b0539d50bde0633b89f14bf2bfc20a56c110d52559d8df3e7a317c",
+  "2/DATA/DECK.PDP": "f516685c17bde41f259c98949b3f4720ea3413ad689ebf61aaffeb9863309937",
+  "2/DATA/DECK.TR2": "db4b434ebb34149c237ad9a86366bf5e267d36aee2b4e886d7d23a4480c55e56",
+  "2/DATA/DECK.TRG": "696881ed78dcc5a6116415477dc76400ab5acc973767c36f50d61046c02b7aa0",
+  "2/DATA/FLOATING.PDP": "1653ab1d89704aa733077b8c22b014a9476885c883e2b71bd7f7230b2f1f0543",
+  "2/DATA/FLOATING.TR2": "c4ed7fbf0800c38e64d438eb41944a9c34765224c0759d876601aaa51549044d",
+  "2/DATA/HOUSE.PDP": "4bbf8a18b5f9a0d7c245fd76adb93a644eb676205c74e8f010bb6e8c29d13527",
+  "2/DATA/HOUSE.TR2": "9a38f5105fcfde5ecf35837c118c223176dbff469bb720bf9cf82ee34ebc7e9c",
+  "2/DATA/HOUSE.TRG": "c0c6f2f0245f497c4799c5abb532a04b4c20d3e828ba2359e22ab9e2035e92c4",
+  "2/DATA/LIVING.PDP": "9e84be4e1bc37d293be969a76892990cbf0bae02fc5c3a667727ad53e05f2bb4",
+  "2/DATA/LIVING.TR2": "06395cfc27194846f3d4e49f8c8fa7c1abddb7038d1878d8b618b0eb2056a65f",
+  "2/DATA/LIVING.TRG": "c63d97076c47c34cedf70dff90e1b517b654c09baebe9eb0d3bf64c02916ac14",
+  "2/DATA/MONASTRY.PDP": "339bbc24365e7971d9f7a072ee635eba71f48c10e00f9694eb85836b415bc167",
+  "2/DATA/MONASTRY.TR2": "191c63de15968ee5392b0f24cc6e3d0b99d982d9b65ba010ba628b32df35124e",
+  "2/DATA/MONASTRY.TRG": "d59a3d610cbbf38a86656e4379e331cf28ececc12934baf93786bbdc5e6d3094",
+  "2/DATA/OPERA.PDP": "eb706e8a00f7aa44dac898f635a4305bc5e30fb01c9c96632b1528ddfd726c9b",
+  "2/DATA/OPERA.TR2": "7f8106b63e4164c0a51ff8a2bfba58564036548bca72208d1e66b16126791a71",
+  "2/DATA/OPERA.TRG": "a0d11b3c9a580963986e09c95bdace2178c5bccdebbd49e1775f161d1f06df6e",
+  "2/DATA/PLATFORM.PDP": "e9f1b5bf00eff1d437e5e91d75964b75470820e8396f0f2ff9412fbf03d11eb4",
+  "2/DATA/PLATFORM.TR2": "0356ee2d3425a3c257d8fe0d04fa2f9fb069ebee408734181bc546fdf06a5002",
+  "2/DATA/RIG.PDP": "e6e62f911a9e499aaa4d811d0172ec28c9f9d4e3adcd84cc8c5f5d6cf50d9e87",
+  "2/DATA/RIG.TR2": "78c025a586a7c7e3e05999e10e0f89421b778ad84bf6e077b242964c57925c70",
+  "2/DATA/RIG.TRG": "3f8ec3582a7aeb62ae15b86d35f0594c2b688ae7830a03a90a8a1a146fb0b65e",
+  "2/DATA/SKIDOO.PDP": "695ab5c8037017551e328058b1e700a4febf4223c19b13caa2b1a2b983b73e63",
+  "2/DATA/SKIDOO.TR2": "1bb427fb675c7560fb76947166a3dd1ed2064c0fcdd7f7e62a4c7adf6ab03ebe",
+  "2/DATA/SKIDOO.TRG": "ed04439106cc25f82e7ee51e4ee38f7b3041a79d41963a6ae8b03d579fd87332",
+  "2/DATA/VENICE.PDP": "21e3fe18e53d529d73be15dcbb711ca83e1322d9e24eed79b23c101244afbc8d",
+  "2/DATA/VENICE.TR2": "89e0d1dde363ee68fc94c996817db91306af50647a5b3a20624027961dcd8654",
+  "2/DATA/VENICE.TRG": "49dd8ed8edd5c784df5be84147ee950cd785b5dc23b90e2ab74a453d69cb17d7",
+  "2/DATA/WALL.TEX": "83c209686979dd9bbca552bc619f1c16e12710ac675bd751a75f445271bf15aa",
+  "2/DATA/WALL.TR2": "9349fcb96030d5d3e410f0f1e450dfd4ecff250c81dcc62871cc5723d3d562fc",
+  "2/DATA/WALL.TRG": "712071129e2106413bd358e636d637d30542f7bb38273e226459ff5fc7fc94b6",
+  "2/ITEM/BANDIT1.TRM": "62b9103a15652586c50aee028675160423001342a54cb3e695509a4fd8fcc9d8",
+  "2/ITEM/BANDIT2.TRM": "c5299c1663d8606a3dd5a897edab6404f1ef4176d968434d029a3a2d2823e69c",
+  "2/ITEM/BANDIT2B.TRM": "92ea1b599fa8682afe53c66afe39efe1b8a75c44f88533365edba6f79fdd954e",
+  "2/ITEM/CHINESE1.TRM": "aedd77b33610cfad4936b609332086fd7c92c48c90d74202529e89609da81e61",
+  "2/ITEM/CHINESE3.TRM": "91a0bef2ccdf162ee748ca592bd3e549c88cf23008854bfb38ac62d635b21759",
+  "2/ITEM/CULT1.TRM": "3992e854110f22f8402924fb80cbbba09937dd27d2ec2c2ec5cdea0a0697ea7f",
+  "2/ITEM/CULT1B.TRM": "07342a1f8fc393f3bac4f7c06aa1b169dbdc5d1ee46c5ceccd230406a5df60f3",
+  "2/ITEM/CULT1C.TRM": "2b30bb8deafbfc6b4a2d75867ad482ce686635b5d3d4d7f2fd7aafbf1804497f",
+  "2/ITEM/CULT2.TRM": "fe1a5752293656a35ac9228ee3abc35c063652d6a44a97fa7f13bca28d0866f4",
+  "2/ITEM/CULT3_HOUSE.TRM": "de3a0d90778dc0373b3b7173d680d97b0c8007c192f518dcefdb42c4ee6da2ca",
+  "2/ITEM/CULT3_OPERA.TRM": "296dc397665396be04e526c201e91f9cf6b7e78141efd48ecba07821ca842dd2",
+  "2/ITEM/DYING_MONK.TRM": "080dd889e777c9e1643abfd9670f84af9c90e146fe9e7766ec2d7215a4928daa",
+  "2/ITEM/MONK1.TRM": "25cf6198b16cfd614a968cf0a852ecd030798e491f6915ac038b5f51d0b8ebd7",
+  "2/ITEM/MONK2.TRM": "2600f67ef7dcb748dd84190806e25f5a6a7437136da291c3dbb90831674ba9f5",
+  "2/ITEM/WINSTON.TRM": "fcb108c38e0964247fc5532d0040a62cf906ca40a2b9069e12f94bbe2a4c1f49",
+  "2/ITEM/WORKER1.TRM": "25072511591e94c04306813eb96424a32207e6bdd70bcd9381a458f8e393f01b",
+  "2/ITEM/WORKER2.TRM": "a6ed6f0c83210c3b33c6df9e4c7ee12e77172cc60a92576d2521281c53845afb",
+  "2/ITEM/WORKER3B.TRM": "879435e807748cbb416eccef010c246373a40512fdeb2ad0018c8f46b953fa40",
+  "2/ITEM/WORKER3_BOAT.TRM": "7bf1329b17649cc91ae91e4b5715e2f4624f2911b1863c00b9fe1aaca3cf1b99",
+  "2/ITEM/WORKER3_PLATFORM_RIG.TRM": "386f3c2fa3655061684611a8d5f819d50bdb12bbc0aca909e29b8e5697d08dde",
+  "2/ITEM/WORKER4.TRM": "89ba24e2ea32579f14e6d9b258e17a837effb3d9a5a878ef29055bacc8adaf20",
+  "2/TEX/0.DDS": "affc497ac19b3c91ef2eee8966ce0309514e663af6fc57e45b4371ec340b5733",
+  "2/TEX/101.DDS": "6c873883940c5c2005b29fe88447b45ef5126df2af6f0c30405cca9e2c568440",
+  "2/TEX/106.DDS": "720ff43d82afd8af3dc7adcb22dc4a55ab3a4edecc40e8945bfd02f3daec9514",
+  "2/TEX/107.DDS": "b2c548f65bd450699f6d960c875e4fe5775af126bf99b60b9afb5c1a93983b03",
+  "2/TEX/108.DDS": "5e9dbfcbfb776d3c76911bb4f363d313926b59cbadd23424424a632a7154f2ce",
+  "2/TEX/109.DDS": "52570b2d44b6c101286f431f5f8d26efe1b25c365561f78a144b0a201fe0cfdb",
+  "2/TEX/110.DDS": "d03774f0be706c8b79415e7ecd3203dda3b4ee8eb683a6e67d3ee849faf9dbdd",
+  "2/TEX/112.DDS": "259dd4e0ad1ceb73e1cbe998fac7f238a8b02ac298c5304e30e2833d481ac17f",
+  "2/TEX/113.DDS": "df3df67e38212747d75227f2e7effcd6593daa35d1b07b92a70654bab1fbcfb2",
+  "2/TEX/114.DDS": "97d00a0eb9d75c7397a43cc2a27119018788029003eaa40d093bf61875752947",
+  "2/TEX/115.DDS": "80168d240752ac9bb3d6f9162d05af1548866aba9469694295a1b35e27f51029",
+  "2/TEX/117.DDS": "1e7090895c0bd0dcf38acf8c1ec55a241b1d462edd099195c0c4d9672b3980e5",
+  "2/TEX/121.DDS": "6de8818910c9d4a6db5dd3fb59c5c46d479d0078ce66fff990d2b9574e0543b7",
+  "2/TEX/122.DDS": "3ec0ee6f0ab7ecb0c8f4d44da5e376f97a8e0950abb562256823bac81113dce3",
+  "2/TEX/123.DDS": "f7261d1d275d44625699047a0fee9deba8757472dbe0e4e5574b40cff25f1ad0",
+  "2/TEX/124.DDS": "891114ca406a745cac9809e04f8e935175c795783793eafbcfc03e1f855437f6",
+  "2/TEX/125.DDS": "463f1a072208d3074f7901b7243e7a747236904cfd4d4af9bba36e11147e870e",
+  "2/TEX/126.DDS": "2d4799ca96f545f84f7ac79063b08a92d9d0e0b6c3060a44ff9703af07007424",
+  "2/TEX/129.DDS": "e81cad2061fd7c1115fc69966342b4256ce9894f0f1c821a84d7acbb517cad2b",
+  "2/TEX/130.DDS": "34f04d74841069d71ddcbdd40539079cfaa42024dd60ac77ba3de5ca9df93028",
+  "2/TEX/131.DDS": "3cc81cbbec9cd3592a2f4b74db8db360791d846a53c3523596bbf3082f0f79ac",
+  "2/TEX/132.DDS": "c218f6a6a924fd2483fdfca0370c1883ecd33dbdd681dce77c45d870e472aadb",
+  "2/TEX/135.DDS": "38b2aa9e471a35ba9f5ba12a17b4817d5cc1a04ba3581a10c5c7554ba48163ac",
+  "2/TEX/1393.DDS": "9510144bff9d7de5724fa753352e702cb49be5844203c938bc67b4f4de8d21d2",
+  "2/TEX/14.DDS": "d3346c8d3f7703c7ca73d773ab3239acb66156cc9299e8aea1724979c8cc9d7d",
+  "2/TEX/1409.DDS": "caaed9ba7c593042ab794604af3b362160e225f8d93f95e0163e31cef4505394",
+  "2/TEX/1471.DDS": "6b27e2ad2d1d91ab10700f390f1f00ae3f0467f539a24f5c4c43ca60706e0c56",
+  "2/TEX/1472.DDS": "929fe8884297ef54b838f8d2272342d2411f4373c12faf3e0a0f029134fbb8c9",
+  "2/TEX/1474.DDS": "854bbe5ebd629ea4ad5154dc7dcc9e8b819a6b1b3609a3b5550e3d246b084029",
+  "2/TEX/1476.DDS": "11ee6a5a77f89f6eea911299753c3b8dd65d6d5ca1cc55015b593746407fb1bc",
+  "2/TEX/1477.DDS": "d39b8e665082edad40ae311d4870a44a2a8f1bad08fe72ac91d9cb23ba64b586",
+  "2/TEX/1478.DDS": "463e4fe5c32c15e73127e64619b9a56c58eb2c0952375a2c8cde3f8142ac40bf",
+  "2/TEX/15.DDS": "452d19a43fa97c62b04ea0532c559b98895278533ed2fd45589e934558b18919",
+  "2/TEX/1508.DDS": "34b08d3252905d742b9c2841fbe234f66036cee231b836def9140dafb18cc8e3",
+  "2/TEX/1512.DDS": "7c280f89c94b7c6cc0c92df35090c85a9846a75afe8861786e89cc967f67039b",
+  "2/TEX/1517.DDS": "91bd85f0dc23d1885e5b8b985b0d3c3b1b36b904cf644762d72abbe0eef367a5",
+  "2/TEX/1523.DDS": "549f7a4c51c943d0056b606b933438291d12cc8f1bed4a31d68231895ee5eeb1",
+  "2/TEX/1535.DDS": "f7ef5f2e94590ec1f83655b1b46f5cc19756514fc8215b66014861e3f33d265d",
+  "2/TEX/1547.DDS": "702e7176afaaa9f92eb19a953afa3fc3402603baac0c62f45ee460105ac5e05d",
+  "2/TEX/1548.DDS": "81f12adf5a7da6c15f571b33eef25a9991605c28982783de8ac58fc2a40a6b25",
+  "2/TEX/1550.DDS": "286d509a489f77c3e26db9e608d4b20feff53e9385072995e8ad8f8168b26758",
+  "2/TEX/1552.DDS": "7d1702f6b16de6a765cc61da21b20ba11adf9cfb402a52365d1349b3deafd006",
+  "2/TEX/1553.DDS": "fe3dd12e10fd0185cd7888b4343c107456e71b18be14633e5a91d14f8a9a5359",
+  "2/TEX/1556.DDS": "d59b0cbad0ab8e9c0b610a23e1459e57e688650976d5026244c0cfab9b0a6f69",
+  "2/TEX/1558.DDS": "1f5d926f485ea304c84e9163a67b27e1f62a017ca6b09a51a5710ec156d71703",
+  "2/TEX/1565.DDS": "693ad923a571436d75883c6549a0b678dcf05519d7ca879130e08b659d7eda04",
+  "2/TEX/1567.DDS": "032749a40b58127afcbfb1cee9e2bf84489206fc421fcda96e0c9100c304f394",
+  "2/TEX/1573.DDS": "d05d8916a96f23d0b2743a8b01b6b8df05af47fedf7edab769414822efc26231",
+  "2/TEX/16.DDS": "34ddadc0e12112bd5ac66aedc85bb2ddeeaf33abe66e14a2cc843f961fc32c10",
+  "2/TEX/169.DDS": "3035304e7e040888d7fda6c6fbf5b6a6a602ee36cae8aeb98e6d1958b06f4791",
+  "2/TEX/17.DDS": "b6fb9f64cc47f96a5e4de9566fd059551efcc0acf52a580400eccbc4ad81bdaa",
+  "2/TEX/170.DDS": "83ac125e985b51d8cd87373fb0805c19436a7ee302584714b2e5305eb2d52986",
+  "2/TEX/174.DDS": "f3acf65a87669bf1e9185d880bc7bd917b0ab639fe5f8e73b860c5d7398c62f3",
+  "2/TEX/18.DDS": "95fcade26f8b5cb570792463193bd99f02b3da47ba5009abe77361aaa4175401",
+  "2/TEX/184.DDS": "b64e050dc521ecc03b9f11e719b4f7387f53f6d155a3b723137ea833f2cfb77b",
+  "2/TEX/191.DDS": "8d2d8b286e8ec3480f04943f05e888fb5299da394c96610765080797b092bb60",
+  "2/TEX/20.DDS": "55d3a7385931dfcaa998dddfece9ac7912a95e3a5d9cd5c5ff8ba8f9c1f64770",
+  "2/TEX/2025.DDS": "b6cacf67b284d6828783747fa5dbc40f036bdc4478f28afc62c4fd0a3fdd3a9a",
+  "2/TEX/2067.DDS": "45e77c786bce445bdb3018e66a0dc937da9237397b0d98dcbb923a3e4677b43b",
+  "2/TEX/2077.DDS": "1a240301649d1a88abccc0bb689faca21cb1a95287a084b9a300f145b0856560",
+  "2/TEX/2078.DDS": "a3c017d19ea3897d9d80d228a40e2a37dd7be4fe283b7d04d53e5611bd33ce96",
+  "2/TEX/212.DDS": "458bc64fbd4712496945b4dc34854a5150dac5f109ba79f53cf2eeebc8be3c5b",
+  "2/TEX/213.DDS": "781a13cbdd44bedcd28979efd1f8828cb30651c68b1f4a192a502310447e52ea",
+  "2/TEX/214.DDS": "a6826d24aee13041fc6d4faf6bb72ef9caaf223f8011905911cd3f3c64021596",
+  "2/TEX/219.DDS": "7fa4e2863a507d03825b044eb63a688e38b6e27e716bd86e7aaf051ab647cbe0",
+  "2/TEX/22.DDS": "5bd089410b3d09400bcf037aafdccb94bf5211a40b0a09bdc02383e35770411b",
+  "2/TEX/220.DDS": "9811407e706d07ef9c59f37dd45f92a319527b79a733f8a88debc94c4d6853ec",
+  "2/TEX/2200.DDS": "cf55dcf81f2a204cd84a00a4acb34579e4343f7dd5a65d4510a30a51870f7ddd",
+  "2/TEX/223.DDS": "80a9c83590f64b7c592ef835a2cf13bc22b26f9f914c6a1366db861e9255e900",
+  "2/TEX/23.DDS": "f9678b61d0f48b00e3ddd442455dd450902f8c72dcacecfc4962e53d70a77393",
+  "2/TEX/233.DDS": "75be85e5381e6b72361434007efc3fe5cb553d262b00ee5d2da02b065610a5bf",
+  "2/TEX/234.DDS": "89e3d11140ee702bd40544e4f14b36ef5edd1f79b667351331a99d8da75a6ab4",
+  "2/TEX/235.DDS": "baf72ebb0e39db7b0b7a7d6ff778eff5cce23334d73c1da21f1b8ab022c1d5a5",
+  "2/TEX/236.DDS": "eaed7def31f1dce0a67860f8b111744fef2c32b112300fbd28076150a30d040b",
+  "2/TEX/24.DDS": "6d9ae51795614ad93d5d900c2af429845696518469e14e68fac4a5d13b3faa1f",
+  "2/TEX/25.DDS": "1cc0dd4511f3cd6ecc2714f20724da183bbdf88701890299fa0a9ee15cc04724",
+  "2/TEX/250.DDS": "2fc1e13ece19f1b9a332713ae648f4dcb3672bea345e197b08224d6b73e8fdb5",
+  "2/TEX/26.DDS": "ac61bdd41a7497291d9fa91812b88ce452aab41af07f52bfa807886c09e98827",
+  "2/TEX/265.DDS": "2b8987e534c8339c5882703fa1cb96f78701cc126501c6c82596505a66741950",
+  "2/TEX/27.DDS": "9781663a66564baea70871d135dbaad94aa0ced084264429e6992a270cf4f702",
+  "2/TEX/28.DDS": "69387f6416bc697efd926ca0848384fe0e50d82266551ead70790e31dd2159a5",
+  "2/TEX/29.DDS": "f18f28ff5ebd8f5e45eafcc23bf24298e1497391d7b900f2cd4e11fa687d037a",
+  "2/TEX/3.DDS": "15071b914adc8c8b2b00263a999839c2346e39e6cf5cebe174686b2ef9b880d7",
+  "2/TEX/30.DDS": "4ddfb8e65601cf594e2de1d5cca092631112cfa60e1ec4f68adffac711a0a889",
+  "2/TEX/34.DDS": "bc367c77fa3f207ba3afcfb006dc232110a2cd5df2f9b2950ccc9f374fef9f0e",
+  "2/TEX/35.DDS": "32d45a9b9d77e510fe0cc0a37eb4d95c38eb2eeebef887864f30c5bbbbb20f43",
+  "2/TEX/3600.DDS": "113bf3cb1e75b2db0558b312169132d0f34bc5f01ab9d2ecd282b5d1850c615d",
+  "2/TEX/3601.DDS": "a57575910bcb2648278138ec344d8e33de332d1e2edb03327af36cbe4859a24d",
+  "2/TEX/37.DDS": "825ade61ba6bd2e40a54d16c2268d978c34811fea9d5a359845ffa2d53aff23a",
+  "2/TEX/4000.DDS": "00d9e7b4c7db355969707915409d28bed065fefc60653b602fd83540b0080ea6",
+  "2/TEX/4001.DDS": "611c64e376f1a09cc4b5dfdbe5569c0f6cdf6286dae898aa2d9e6e6a31e06767",
+  "2/TEX/4010.DDS": "d5c347312cfe99c24e75e9b9c1251af389956ed54a798828e4e86a0e26a14dbe",
+  "2/TEX/4015.DDS": "550a9512d9347866ddae91ba3a52e418806dc3306ad1188e8513a8fa69ec4625",
+  "2/TEX/4016.DDS": "df6d946607cbd91c118c1d8ae8e9cb899e161f56f55414c6d7528c71c903026c",
+  "2/TEX/4017.DDS": "8cc27cf67a004a5413296f61dabf2c86ccbc1f96ef2ab9942a733d9343d3be6f",
+  "2/TEX/4030.DDS": "40d58bcbc5bd0f87ce2de1d42793fe3cac7f882f600788f1971a2dae28f9b1cb",
+  "2/TEX/4036.DDS": "2d08b99bc8b2287fdfec99ec92aba7eb058e97134610f8a3c363ec5c9257912b",
+  "2/TEX/4038.DDS": "19c3f8bf25a7b626a92d0edca4a8abb72255e711540c30e28a925a6b57c96a7a",
+  "2/TEX/4040.DDS": "b6bc5011178deca7b953772d47ec35437ea29a05c70a25de8a540fe9fcf6d136",
+  "2/TEX/4102.DDS": "35cabef81c5bb7e4d2cb644ca978bc0f30a948fbc9fedfaf75bd08a81c67c9f6",
+  "2/TEX/4109.DDS": "b4e03aad6ae9d4cd490654ccc30fd6f93f4946160e3403c6ae4327d611954be7",
+  "2/TEX/4110.DDS": "c53bcd871d37732ca407ab9586c3341d9daab8d31c8fd8f2bed0ed2820824cd3",
+  "2/TEX/4111.DDS": "4cbbcc36b9e5f9531d6d2c4ae8f4fe800f1250d57d00d946645c50abf498071b",
+  "2/TEX/4114.DDS": "5f1a3e0686c97d039e09652539b33ee7c2603e6350504177ab52e2ebaa906e91",
+  "2/TEX/4116.DDS": "9536de19ef8b92fa61ab1184994b3400f37a6a24645999747d793b4bd0c188e5",
+  "2/TEX/4165.DDS": "f2ba65e47819d800d012c64ebd074a994ed04103e5779519c052ef6e9a354c75",
+  "2/TEX/4188.DDS": "15464638bd9c940855aacbd1b711ee2e7090ed2c7b6c565b672b874b3efb8bb0",
+  "2/TEX/4218.DDS": "1a775d1b86a726a352d64819cba0456465e9aa391e24cff9bafc25c1712ec877",
+  "2/TEX/5.DDS": "8933e27c1682aa8015d19d797ebddc8c3a2ab00d68f6990ec21ce659e4374221",
+  "2/TEX/50.DDS": "4bf370ff7ddf009fe6658f47941b7ed0050c265f23fbe567a910722c17ffee69",
+  "2/TEX/51.DDS": "b9762072603e214ffdd7b8df97a12d5b8273be13b7403e645a8c297da9199775",
+  "2/TEX/59.DDS": "19745ea47cf9034d1813059c0e451c8d792648c75984421e59b90fdf454acc37",
+  "2/TEX/6.DDS": "22a6d0b6e8547ee46d8ef9a5de9f0177f63b91e2ab3d659bd31eae88f03ba2cb",
+  "2/TEX/639.DDS": "82a9ac99f1f85e0282e3575cca82d182955dd6f41531214f668e2b6b4fd86816",
+  "2/TEX/640.DDS": "19cc367cd8c7cd33035d504ab60cd1688a1bd1c5ad3edbd49ddaa6d4c4dce2af",
+  "2/TEX/641.DDS": "86dfbdc9e6c1bd3d18435d50fe1c184d73f583e53d20914eb715a9b7f0bd12ee",
+  "2/TEX/642.DDS": "45d3580fc3388011c4e6794c58c2d8d5838b6843085c813aadf87f247372d5e0",
+  "2/TEX/643.DDS": "88e4b6bc712bd3a00506bcb0823ac2f629b96d6ab49eb2d9a3828a03017d37f3",
+  "2/TEX/644.DDS": "1de402242dd9fbb19314cb5c45c891864cd40fe56d5213bada5ade7138dabb37",
+  "2/TEX/645.DDS": "ec84c96fe5d9b4deebb6e803eae3da7af5c6d392aea35fc2e505bca94465bc6d",
+  "2/TEX/646.DDS": "810c65c4eaab623df672036525d5fa33e03644be125dc9c83606dab48c4dc3bb",
+  "2/TEX/647.DDS": "06660569b4ab083442085c90ca092abe8b811aada68b6c2534d62787a8083718",
+  "2/TEX/648.DDS": "fe8729edc9ea73cbe93177b55c7fcdf292ed53bef8510af6bdc2c93dd72cb774",
+  "2/TEX/649.DDS": "da945ee031b6d528e5c209933b3607c6510077887ef7583ccf5d8f0d71234af8",
+  "2/TEX/65.DDS": "a140cb730be780cb536edb2ed5c85dc604d8f9886c45f8d93f75f5537da6b630",
+  "2/TEX/66.DDS": "d6b696d0f70367c62e454f07b8de137cd7eb03e5a06fcf279b52043019750d9e",
+  "2/TEX/661.DDS": "7cac8bb95118264be482b371dbc8681b44a2d130fd58dfe1470590077eb88a12",
+  "2/TEX/665.DDS": "9cb9719351e440ca45c7c2ef04933b7d4de6017b6f06c4e34b90fe7d29aa6a5c",
+  "2/TEX/67.DDS": "75369b9877d91c0e409844a3c71bb0c2b9b66ef25fbbeb9fc3bfab3dde75d2b2",
+  "2/TEX/670.DDS": "1ea2053fe8e113a00ec4ad91490c50ac9d3ce33dbd033a38013fe281b4f69980",
+  "2/TEX/673.DDS": "684065f0ab17fb6378dbc4fe047392c58d3dc276cf384ea9bc0a9eec0db0fe77",
+  "2/TEX/674.DDS": "c0a2c613152c3d27634f65e3217aa57903f3e2481bac1e2acea4d4e754ee46a4",
+  "2/TEX/676.DDS": "9b5c654c9056f48495f13396e86e3fa38ec367934462547ff819f4edf9147c27",
+  "2/TEX/680.DDS": "4669c5f48677a6385cd7e756b34f40b07d7ada377e09863796a038568b37302d",
+  "2/TEX/681.DDS": "2cd2b556a1086e0ef5129d5f9dd778f6f066833b457c481fdc61718c52129b52",
+  "2/TEX/694.DDS": "af3dc846a7bbcfcb5e903465434d47529036eced755a7a03e89363719aa8c7dc",
+  "2/TEX/695.DDS": "76ca2711580eb0497ed91d501b9687819ae23af49482213d8e189981fa6dc71d",
+  "2/TEX/699.DDS": "c38da099e0b38ee7cb21417908e402927000ee0925119a73efbdc7c9b47c8d7d",
+  "2/TEX/709.DDS": "f0308907e5ffa83090b6515b7edaaa85736d03c68ee53a5472129d424d944eee",
+  "2/TEX/714.DDS": "5b76f39cf93e688bf9de69667d28faeea6765ecf5af5abcc91b7990854e2eb06",
+  "2/TEX/733.DDS": "dcfcf0d80a27d211109a375970fb1fcbb100fa7e6ffb25913df9565c7f14b302",
+  "2/TEX/78.DDS": "5fd031571c98b5aa06efe629b546e17f5ebded61660f0e91bc770e1812cbeb40",
+  "2/TEX/8.DDS": "8b84223c6178428d24049584cd3d32c02c7d7b0e0a427660b8134607f7c3ee0c",
+  "2/TEX/80.DDS": "788b28c2200d8b3b30172b1a875269e607ca140108273b49bdd09fa69904bc10",
+  "2/TEX/81.DDS": "1eef3a95b08dd390e04cec392c88ec6a6cc3480005d406a593e3557c7f215da0",
+  "2/TEX/82.DDS": "a96cec6ea0e39f935d9ef07c7253ab4eef45dc6adb503e68a4d6be850e51852a",
+  "2/TEX/83.DDS": "19bb67012a4da304c42dce105215f9fa84990665feaa33b65249d208e8edad85",
+  "2/TEX/84.DDS": "5bfdb6ed76005a3f221e79562fe7701e1d4115aa46cf3e7ef2f301a4d13ec182",
+  "2/TEX/85.DDS": "b4916a51dddeaa964a3414d1d333a970d6886323aba7d6bbefc49641a99162cf",
+  "2/TEX/9.DDS": "fd5c9c1dac8c5347a6a37fcacc5e187cc3d6eb56ac67389a9888cb790a7253e1",
+  "2/TEX/9000.DDS": "d16893388e17ff1d44ee1a5c783e81865e3e256932d82761138937d06aa3421e",
+  "2/TEX/9005.DDS": "dd6a46adc60abcaf0ae696e98467b81863624c35f3e19dcca0297ce45eb1e88e",
+  "2/TEX/9006.DDS": "9e2d464b221fd77ebdebaf4be46075250e18c164e01ffd58458f9b14d2daacfd",
+  "2/TEX/9009.DDS": "0be36cb6b423727e70f42999d852b424fe1ae04ffdd4fcd12436bd6095e4eee7",
+  "2/TEX/9010.DDS": "65389c190a0f75a7ceac4c58c0ccc1a015c847506a6d13b8ff73e33eebb7aab6",
+  "2/TEX/9011.DDS": "19c36e4ef00a75e95988a2c326c3f2c955c9d013b96bde3c2d3c4a838886ca99",
+  "2/TEX/9012.DDS": "82b5c1531352dcc510be0ac6e7402e4d1207138525bf47bea76a0f3ea6975b71",
+  "2/TEX/9014.DDS": "93a800c2d74a908dda403b00646dbc1f778738824b81d812a7e3621b6289d98b",
+  "2/TEX/9015.DDS": "88901736b1e6a5459e297763133ca440792eeee214c093e7d03c864b22593369",
+  "2/TEX/9017.DDS": "5681826e816eeb036e5fc1d31cd9643907cbe893d563d3100288d876ccf5ef84",
+  "2/TEX/9018.DDS": "b6275f455705a85eeb52b82a4b5f2d79fe72adee0ba21069a1661bd541a8a2bd",
+  "2/TEX/9019.DDS": "f1ef768ea858f5dc9711a3ed53f4adbbac3c74e28b2f28ae16dc2ef6494a5b54",
+  "2/TEX/9022.DDS": "98624a19e487a704391ded4dd069017cc348336d4a18b7585f5be24f926d7e80",
+  "2/TEX/9023.DDS": "56b3c22f127487337ba7c3894daf865d08ce5f6ee4f6b1cbbfd5c45ce20a7823",
+  "2/TEX/9024.DDS": "7b85002250c78b4438c9e7974eb5ae9064f4b582d7bff8383fa87ace7fb9dd4d",
+  "2/TEX/9025.DDS": "5fb60676ae5c93006d21ec57b9f628a6296a65abeed0f313028f1818ceeea31f",
+  "2/TEX/9026.DDS": "3f8c736a62843218b952c554cc95b64e8c36df6ae348c1cf87d5dd4d5476aca2",
+  "2/TEX/9027.DDS": "05f2dca3e705e9eb013bf4e89b11071001dcdfa64f9b3c2d98d6a65dcf8423e2",
+  "2/TEX/9028.DDS": "a12a75070a4c3004e783c9c2a9f7e20decf0aa3f184b38262cd2b44bc736ce35",
+  "2/TEX/9029.DDS": "a3f1e86c34279ed3dd8bfc1f49a9e7c286a314373783395d94dfbfd566f16122",
+  "2/TEX/9030.DDS": "2d14ca0e9ac7a31adc725a2355ab100955ec1cd1ae3e3a0aa38240ac82f7836e",
+  "2/TEX/9031.DDS": "505786ededf45f6a7ebf0aecf63da150cb2dce289d68cc640916e6272ec0b560",
+  "2/TEX/9032.DDS": "3e25994d3657f7ff9c547977b575d0e4708051fc1299ba259d031ab947bc45d5",
+  "2/TEX/9047.DDS": "f94501b4c63de79d95f680ac84bca44c2e71c58536c6b98080f814e1420990cb",
+  "2/TEX/9050.DDS": "3c9b11d7911daf2ed7a61d4487f7890dd8608a1c713c76580474619fdd9ca516",
+  "2/TEX/9051.DDS": "bdc99dddc9f00b9540dcbe361550984a6f7fd9e630221747418e1236042f35ff",
+  "2/TEX/9056.DDS": "27eabb8751355cd28a89989d156fa2b9802395863a9d96dd070b4110bff82a65",
+  "2/TEX/9057.DDS": "edbc5426ca6c2649a60882d62568e013743e44dceea9db0417af3e66e89f0f89",
+  "2/TEX/9058.DDS": "8acbc540fa30e57de81fd145d2b245ed1115ed765e911d12b6c947ff5f4e5e2b",
+  "2/TEX/9099.DDS": "78b86cc24e9cf7843411065cba9a26d14e9f64ff54846619818fd3ce5e2b3cf6",
+  "3/DATA/ANTARC.TRG": "81506f781d26b7322517fe57e6946a1a652b28e2c3fa9e73369f5a260033d2a0",
+  "3/DATA/AREA51.PDP": "7be3b03998255cedbba8b070db5239d71a8541fe14840f9f00c071f13dbc374e",
+  "3/DATA/AREA51.TR2": "9c4ff235a8bd3aa54bab109e20172384b66cefbbba18185e3af1373fd40d588e",
+  "3/DATA/CHAMBER.PDP": "09b2ab6c7a716f918c9d0527ab598205ba6a164ddb51d0a77c59c03b982067ed",
+  "3/DATA/CHAMBER.TR2": "60bd26799aa1377094d9c5b293a53bb4465495294c757bd5fccc1380cea93775",
+  "3/DATA/COMPOUND.PDP": "0d6153b3d701b4294e9f91d243b6c2bbd2763cbdf1db25748da54fe04dd655d0",
+  "3/DATA/COMPOUND.TR2": "a0076051f3b242f2e6788314220bcebc1b06606788bbc8430176cffe9279795a",
+  "3/DATA/COMPOUND.TRG": "fe750d0771374d21fbe12d1ccde791c826930888580a627dba96e88821b023f4",
+  "3/DATA/CRASH.PDP": "694ab3df8ea55190dddc1dac51af44e757f1e4c908e3dba515c2d57f9dd247a5",
+  "3/DATA/CRASH.TR2": "a8e16b0467510f9057aeca1acc8ddaff97afd4b30e6e223fa8b755eeb9f8cb6f",
+  "3/DATA/CRASH.TRG": "31c83f8225198e4dd47c6ef78a87855f0816da78a58292e3d687cc480faf6016",
+  "3/DATA/HOUSE.PDP": "de5a1648312adeaf6152edbf1c28f9a278f0a1a9aa77c1c2cad96166ed1bd54d",
+  "3/DATA/HOUSE.TR2": "9454ec419e4fb0f753cff3f7f61a5470047cb0c43744ec8c568cf85e999b07af",
+  "3/DATA/HOUSE.TRG": "a3317825666f86887a8828434f26601c6382271cb9ce522276f6d85259e164a8",
+  "3/DATA/JUNGLE.TRG": "6d149054a40e8a366e62501b85751574675de0bcc776a0ddfeb2a26f396c62da",
+  "3/DATA/NEVADA.PDP": "045619c52301986fb4344f026aaa3b23d3091c2d8be573c5dd95e53c1ff7cf61",
+  "3/DATA/NEVADA.TR2": "f8014d646d41e87b7182b02905da9e005f29e45ffd3d890e72076df868617551",
+  "3/DATA/OFFICE.PDP": "9d9b2d6fc1da1d42e3a558bb25ebd630b4fd83092ffc7e7bf0d423344403a64a",
+  "3/DATA/OFFICE.TR2": "c2c9de7a90d0d20ae74cb973a8e255f6410ecd16d224ff22bc5c109d99365ea2",
+  "3/DATA/QUADCHAS.TRG": "b5ff5330a5f20b46bc44b54a1392715a68ea1ff96bc219e7aa67500c1ef1b13f",
+  "3/DATA/ROOFS.PDP": "b46a176e8bfab363aad34fad000605325acd7699e58055ad344814d83317136e",
+  "3/DATA/ROOFS.TR2": "4ab6b0195fbf94bda8c81f31ed2bb4392acb1aa2a21ce11da71e3f58ec8a347f",
+  "3/DATA/SEWER.PDP": "ffda518964f46b6dc553e515694d046dc64f4fda817365d4e7d890b96059ac54",
+  "3/DATA/SEWER.TR2": "a4b796b10c4e52ac17d2f4549a54905e07cafac01f78a8f99d727b9dacd9db1c",
+  "3/DATA/SEWER.TRG": "eb1fed093974241c8429799311c6798de069276689a4bb5f6d177437946d28a5",
+  "3/DATA/SHORE.PDP": "97f080df30d0d08349aa9394a6e763177ccdfc52d663a913ef3052ebb607b769",
+  "3/DATA/SHORE.TR2": "6a9122d95f7753ed9e12e5d00046335162cda376fb8f61e5626282a328ef3f32",
+  "3/DATA/SHORE.TRG": "c8aba5e71e76ca83e3f341d8e36edb2b49da2a5b0cafd4b66b0971003259e168",
+  "3/DATA/STPAUL.TRG": "e7f30e65f78ecafac312fac7458cac0f06a710ee30b590dd3ba4133c62672d57",
+  "3/DATA/TEMPLE.TRG": "bd1d27a4eb8cdbfeb7a99a17998b113107849c90cd437b1f7d62dcaa578850ba",
+  "3/DATA/TONYBOSS.PDP": "8312b501a1a68743f2cc485bd96e8dd335b0d6023d1de1327b9053fd74da6c36",
+  "3/DATA/TONYBOSS.TR2": "91d535da9807662803e3869f63bbd7c96d88f53361fa821c331f14357e9f241d",
+  "3/ITEM/ARMY_WINSTON.TRM": "481340cff885ff85a243ffece54c947c8bae6da030cd617a3f7ca643b93b675e",
+  "3/ITEM/BLOWPIPE.TRM": "6ddacdd7b81cf179721a4bbc3ea78e71443fa7cc0b3f73898a7dc45d80809e5e",
+  "3/ITEM/BOB.TRM": "c3a0d191628875c30d840e907b83009ab5afd24b38f8b1ea674cd4da085a3d82",
+  "3/ITEM/CIVVIE.TRM": "f6233befaf711b5f490290497b3dbf38460eba7c70fb0ec9ad8c37adf6e6fa77",
+  "3/ITEM/FLAMETHROWER_BLOKE.TRM": "dd730a69b5a203885352605b0d8d5a506705ad43fd3bd9a55b2d45263e703b34",
+  "3/ITEM/LON_BOSS.TRM": "6b2bbede7e55167e6d1c7aa22053349d81b5a729be82df8e86e4216295f3b4be",
+  "3/ITEM/LON_MERCENARY1.TRM": "90d1a8f91ec6645c65f8960c28bf123364acdc79ba1cc48594c1e11411e85926",
+  "3/ITEM/MP1.TRM": "ed16051a953a62b818e42637799a9eb5d5d8d674e0a81f18e3f053101c84d4d2",
+  "3/ITEM/MP2.TRM": "78217d049f77b875e4a05f77d3afa9eb9033b0a19f6b99546847fb1183a2a1e2",
+  "3/ITEM/PUNK1.TRM": "a6bb37a780a2689c1e1da448e2f1682506eade51d278860d972da08becafea51",
+  "3/ITEM/SECURITY_GUARD.TRM": "674119e6a9f63b83811d29e8e18e1c5fb5c1e2f390fb496b6310deb1d452666d",
+  "3/ITEM/STHPAC_MERCENARY.TRM": "58111953c78268a79f88fba5baf5b78f8bc3109367632e1ea5e41d14704e0f40",
+  "3/ITEM/SWAT_GUN.TRM": "46f28fe93589c7e3ddb016a6d6bd4a6e9fbc29e275f81582085175204d2b0cc7",
+  "3/ITEM/TONY.TRM": "c6b7a9db2ef6297a8037f68cb93e4964ea21b3f90b4fd1dd05ea9e8b2f051fe6",
+  "3/ITEM/TRIBEAXE.TRM": "f0ba9b9b113158f2bfeaa2c21991c488dcabb2ed63cbb0a6a927bf39575ad833",
+  "3/ITEM/WHITE_SOLDIER.TRM": "8f2ffb6733c0a2b0c8cdb7b0ff3b5a34abaf3b2c2e94e731e05db71d608bbf5b",
+  "3/ITEM/WINSTON.TRM": "f830973c1697773ff19ba3876d1cafe0560b17465adc321b7a9f6606a3c721ae",
+  "3/TEX/1.DDS": "a46034fff1fe21597425f841276b8382c43dad5c3d8104b89927bb9fa86a831b",
+  "3/TEX/1090.DDS": "47feba74cc648f29e1f3e7d89b886a56b020e7fc653a134168b8b9355e2f7e9c",
+  "3/TEX/117.DDS": "49d2299d546eef8fa0598fbb6d26b504e3c9d6e839f5a13c9ba4a2671af48ff4",
+  "3/TEX/1218.DDS": "aacd1bef0b896b1b7f4c7066e9b96dca8b77b1990b428766833c287b5c8ace06",
+  "3/TEX/1266.DDS": "1871e536618b01662eb48c60205a7bca3b94bd489956cacb420a8d000dba061a",
+  "3/TEX/1267.DDS": "7d822003c917b121925efed5e2c55fde51951de9271cb7f2a4a6eaa6b4055939",
+  "3/TEX/1269.DDS": "0b740ad6b8d6ada7e4b2e7d68fffde447aab61eaf25b517516c94a256de94555",
+  "3/TEX/1272.DDS": "f51e597ff9ddb0bdb008bfa336aea70068c04a332f0129d495c9b13759199079",
+  "3/TEX/1273.DDS": "e42e77034f84d03d9a417fcc380bb1b748dbfccdd0f54a54d1d2a35c65a7f599",
+  "3/TEX/1274.DDS": "9a049ffd145fd1541cf0bdac56b7481e98dc5f76918a6cf23eb9e0fc0f2e3a9f",
+  "3/TEX/1275.DDS": "57a05b304098987b1f034f47681b76117a1613ecf2d862d7f8cb9dd337a1245a",
+  "3/TEX/1283.DDS": "bbaec8e7e8ac31e57809543cb2ecf07d937d1dbcc21911f2808ea1d22f639a25",
+  "3/TEX/1293.DDS": "b47a15e0912c02d59dd8f341a7d60094c3b1f57e66ebb21b819c550c67f9d2a0",
+  "3/TEX/1294.DDS": "2ee570b335d9e272c7239f38ff9c0ffa187610f9b6d40de8f88eb67835f05f05",
+  "3/TEX/1301.DDS": "a13cf9dbcd6c3d7f9ef7d2eb7dbce6db732802f06008319fdf89a6be42e46a48",
+  "3/TEX/1302.DDS": "9a6ac38895ee59cf56e1b9abc4e583e97b9215b52aa1b052d1289ba5d3c3cbbd",
+  "3/TEX/1303.DDS": "f0f017e238ea787cb2e7c99a6eb333eb6bc04914d9fc53da60d5dc2210680034",
+  "3/TEX/139.DDS": "b7178fdf1a150acf4e9d4c4b161faf68d730aab199b7a3e8654e066138453090",
+  "3/TEX/141.DDS": "e6ba3e2e779d5d385afa8bc7d107834ef931d5641b01506849932b0770eaa300",
+  "3/TEX/145.DDS": "ab499c49dd5974041d96206b4d7e05fdc44244bb98b9cb650beef79e0de67c85",
+  "3/TEX/156.DDS": "30c66a4de87177143994bf416f1f80d3ea2f2587f13a39860a85b7f139076c04",
+  "3/TEX/185.DDS": "e7e4a5551509915b51bfd8a44b9c2d61a34810fd8b10fbea7e55465be7c5f7cb",
+  "3/TEX/187.DDS": "3fc979f13b093951228f3ee5ef593a618e816d8656b63d45da45c501fcd62905",
+  "3/TEX/2035.DDS": "bdbae448bcc04671c9d479f6ceed61e894a6989273db2de6d57d691f929d75ab",
+  "3/TEX/2069.DDS": "8b79aeb7ee00278d925a80c060ea406478b291286629e9f7b0fd31326d1a5b61",
+  "3/TEX/225.DDS": "253794e12eda0a6d786e2038603dd0300c8ef13adfd5face39949a4344309303",
+  "3/TEX/226.DDS": "1a240301649d1a88abccc0bb689faca21cb1a95287a084b9a300f145b0856560",
+  "3/TEX/227.DDS": "a3c017d19ea3897d9d80d228a40e2a37dd7be4fe283b7d04d53e5611bd33ce96",
+  "3/TEX/228.DDS": "98852730339f61f3af759fd444339317baa775117a7a675927b6eaaa03b261d2",
+  "3/TEX/232.DDS": "ea4cbef1f594ba4310d6bb019ef775efed26fede2d292895528f593bce89b5cf",
+  "3/TEX/233.DDS": "a41d119164b36aabadbcf36897ec47b2dd3ea2f23cc12e8c9deeb0ed033c252a",
+  "3/TEX/251.DDS": "a355800712b47a59a7be6790e48f8a83f3b9203f38983321d5b38dc85fafd5c5",
+  "3/TEX/267.DDS": "535727df2c282339e311fc72132739ac83d2160304f6cb61b7958d5bfe513504",
+  "3/TEX/268.DDS": "73d01a404cb528989eaa179a54fe3e4bad9fd63bc8d815c4875e3b8d0fb03592",
+  "3/TEX/3104.DDS": "4c949079fe65c08c2eb12d7b495da21dbe21969563bc719fb3199ccad09b2411",
+  "3/TEX/3105.DDS": "ddd2ca6841556a195627b23f61b12da0c73faa87aacfed4465e92b8e01f57fb0",
+  "3/TEX/3106.DDS": "4ec6707d367acf7d5b27f3c0310205073c22f818b724ee4bd3978ccf5d8b0d3f",
+  "3/TEX/3109.DDS": "f3993c006a689d5864ce243aad99a224340cead9abbcb41e427cd16df2c413c8",
+  "3/TEX/3146.DDS": "db8f02cd99a7002a4afc08a976b6080707777194879e2fc4efeb92fd37d47c99",
+  "3/TEX/3185.DDS": "0723a2208a7e2fcd93cd582b827c912724bdab7f55e7f395f1616ed2ee3feef9",
+  "3/TEX/3358.DDS": "29eccb56a278df35d1d5fae439d94c5a465d07b04431fd6ced974a5c9dda2feb",
+  "3/TEX/3360.DDS": "daa4f238306df1a3769aae06af77744a729dfb9578633696664bbece0828ed2e",
+  "3/TEX/3361.DDS": "b5970bea5e31b54c56d57122869fc0b9ac5a0bafe1005e3e648f1f205713d802",
+  "3/TEX/3362.DDS": "9985e366624e8ebf51e190c50f5c6081f163a4ee7020aa561cdccc60b48cd501",
+  "3/TEX/3363.DDS": "a5fcc4d12ea3e3d0bf9c4c95e27f1c9d7e148d78562cd65f95ba531536be4888",
+  "3/TEX/3365.DDS": "740c094a3ebe6cadb403a610551936b5caffddf6210511867558bcba8ff5c4c8",
+  "3/TEX/3366.DDS": "4e169f99ce2b8821dd6bc36ff1c34a086477df7d7e92251c447d1fe74a35fd66",
+  "3/TEX/3367.DDS": "2763e112670f2df434c5e0cd78d7e84e53d6f84cd3de80b7d43027fa63f27870",
+  "3/TEX/3526.DDS": "fd96c0dd6ca1eaadfadff0bb07ff522ff8a7841e8744ce837e29570d7df18406",
+  "3/TEX/3527.DDS": "1a8b4066de83b87b6e833df705b61072db3da0aa5096f476f6cb78d9a83fd54c",
+  "3/TEX/3980.DDS": "27f04a6d1f495917d65d33ec2213031109ee338f5ba0e6b54a48d1fe3a12afb8",
+  "3/TEX/4056.DDS": "3352043d48c99b38ead3044d83020ca34edcaabb1c64beb8403de8b108589732",
+  "3/TEX/4061.DDS": "57c4ef744355c39232ce9bbde1ec80784f89ef6d3a9271e21079e4dd473ce7b0",
+  "3/TEX/4063.DDS": "7f8977441c7111dcb41f88d7f6fffc2282d0240aaae7a91120d9aff16e4b85ed",
+  "3/TEX/4070.DDS": "68ceb1b4d05f07a114bc38dd297447a157436abda0a044991cb3d64ca6ea042c",
+  "3/TEX/4071.DDS": "afd17fa3b4637884b3bb6e17a76bacf8e80a6df43ca1fdd6de86427e7d1951fc",
+  "3/TEX/4072.DDS": "ba38183f8d8c03591b93b935fb208d8d1655a908eead01d6a222bb45d5401c58",
+  "3/TEX/4150.DDS": "2af37fc1739373e26f6250fe5c705afeac915a0dfd79e8fd46097cb9185ad9f8",
+  "3/TEX/4160.DDS": "3f8dd5335e0dc71c913c8de85564efe6aedc65bb52f0bdbaa9e2e7c5f15eb69b",
+  "3/TEX/4161.DDS": "6305e13c196393b3cfd59f28611172a1438b330261b68b4a2d5e16d2646a8401",
+  "3/TEX/4162.DDS": "70869719f6f3aa770a547719ed4501154002bfaa9df0f1b31c27b60e13951859",
+  "3/TEX/4187.DDS": "991aa0ad48ba11db300e0d2fa307cfd936788cc75ddf0ba7c0e84126a54df628",
+  "3/TEX/4191.DDS": "ce5e48fb2e423175ec47f19d548d86b58884072e448278edc4a05de7dd8104c3",
+  "3/TEX/4243.DDS": "fc1eba573da07251d9755ecb8171bec482fbc4aa1cebc146506da172da20e37e",
+  "3/TEX/4245.DDS": "138b141ab6a967dcdb7ba731933f18279d7d786b8ce9915c2a832d80eb3eaeb1",
+  "3/TEX/4257.DDS": "bba2e82ce8992feea24dfdb6ad514b50205086270aa1fc561a65f09e6a2eb546",
+  "3/TEX/449.DDS": "f0aa67bcfc581318b2e3ae4cd4cb5abbf870be4b5dca90f6da5def48e44477c9",
+  "3/TEX/476.DDS": "9b829c1e2b2dab964566a98539f669019c12c3e97c998f03ba3f85a7286aadc4",
+  "3/TEX/521.DDS": "dc3d0ee69de6ca386ebbc0efc78e5f6d0a8f588183059fb84641e939375e15fb",
+  "3/TEX/525.DDS": "9bb70482d202e94e9a1013a6152fdd209d374cf8d79c7778bc466f166f7dddbc",
+  "3/TEX/551.DDS": "467f38878f05d9240c119b46eec47e041060bad985be9989698ff0506259e40a",
+  "3/TEX/572.DDS": "f7687faa05fe04def619303f37123b4cd251e095e32af97b6d2115a102ac6cea",
+  "3/TEX/583.DDS": "eb59ab084a143db406ae1a14c6920088c9885f52350ec333f22df9ff557a33e6",
+  "3/TEX/5905.DDS": "d96b3c71dab69a8d0abe9fe9d96e35668b7dac05da44c6b2b6e5b8dbf5928753",
+  "3/TEX/5999.DDS": "b0c15d5b13b892e3dcbdac142bb8e51e4c840e460a151b5e27e2e4900ec6150e",
+  "3/TEX/600.DDS": "2f8a9249dd1f702d1768b8456ce7fcfccaecbbbb6742899b468cb74e8c5a2d46",
+  "3/TEX/614.DDS": "dd5cec6cc4f77cf34a8948f8b120696b04461012b3241943b8e71d0233305e08",
+  "3/TEX/642.DDS": "12aca04f8c22d93b8a78f50d68a76006552696764706561c994a1071763c1470",
+  "3/TEX/650.DDS": "3580d0ecb0c17d8af4e34aa894b692d757a0ca5ad49a0dbb3144e7268c77dfc6",
+  "3/TEX/66.DDS": "1f368e4d039424e63579c99aaa323cafcacc0822ffecaf2bb1051f2784b50d26",
+  "3/TEX/660.DDS": "cc6f0de7f20ae493b4627a31e6886efa8270e7a0ac82acc038a5b0a5465d4bf6",
+  "3/TEX/661.DDS": "e755bfd17e667da4784f8af031322b46df216aff98beecb6d3815c28f1c9bc00",
+  "3/TEX/663.DDS": "bb21228b3f3e18a7863d38c155e628e1300688f9d56cd424b4ffab30f52abbcf",
+  "3/TEX/664.DDS": "fd5d75590320c201f980cbe9c9f581c444d6ba6addf0c5dfa3a233d5fc52e3d7",
+  "3/TEX/665.DDS": "34fdef2a855c7a49214a44d7c0f8bbdf24a8396d0ae7cc8bc79a471d7b37689c",
+  "3/TEX/666.DDS": "a53ddc78ed97f0ba26915d6ae5e2a9239e1c052da69de5fdd6bbbc7e88edb7bc",
+  "3/TEX/670.DDS": "ae322f5bc333684ce8f25b82c4668b12fd5e6e0bdc094dec9f9b290ab2728488",
+  "3/TEX/81.DDS": "9d7289e8cb0b939290f717ded1adc6c5432569b530cd50c9b93307f8ce9a1768",
+  "3/TEX/828.DDS": "d2f8b93ce9e0cf11ab8234849d7908a5092060ca7b10faba4087d59795604d06",
+  "3/TEX/89.DDS": "1e81024bc1b1b3124dba1c9b4981fef7a0afad9f7605505c50d284b470236e69",
+  "3/TEX/9022.DDS": "2ad6f27d5f198164ad7a9dc07363bc2d74719b530ed05025166e6c9b6bd43df4",
+  "3/TEX/9023.DDS": "bbf29410926d91c7d0bb24d1afbc549d824658be6c71657f1ca71a2b2b017cd2",
+  "3/TEX/9024.DDS": "d37735e532102688ab1eb67365eb454abf78578a3ed71dcffc07e83542c53e74",
+  "3/TEX/9026.DDS": "8b3c38c9c9f9689847145efc517b20a6c9a2d33f1f1add77ba855de4a382e4a8",
+  "3/TEX/9027.DDS": "9d9c84480ac71659af86feddaeb10027e1fec939d7b3067165f62fad6edd0c2f",
+  "3/TEX/9028.DDS": "bc6a89e018b2a4c4d726ece1db8039e40810348816b7d5df88470591b86d7c1d",
+  "3/TEX/9030.DDS": "294b05ca62c1aa99970c9cea83f18ce530cdde5122509439c99e712d5bac77e8",
+  "3/TEX/9031.DDS": "521ac4efbff4c6b30e1737f945e73e9e7515bcf0e41bb6c1374a6a73f40a0dee",
+  "3/TEX/9032.DDS": "20c981870fa07551a8c72af1b3c6d4d648842653f6e5d716c700c5970260e6ec",
+  "3/TEX/9033.DDS": "402931b6a1b501c62f3d58ed89dbbe5175e40bb0118f811646576e746e0fac3a",
+  "3/TEX/9034.DDS": "697336aaa04c7788015005d24cfa16fd0f26a7e94320463d657140a7e2db82ee",
+  "3/TEX/9035.DDS": "84e675f02b3a2bf7a2fd587bfd424d8fad1aa6f2e3f772f91d48093c0cd468c5",
+  "3/TEX/9036.DDS": "c4f075724f81c3d0ea8bf4f02f6594a32a3dda774d2843e7cdcc0961d2a2eb80",
+  "3/TEX/9037.DDS": "445e3d4b714bc519973c3bdf984c6bf7b9029dbbad3ea23873356f47250beee2",
+  "3/TEX/9038.DDS": "e4f99333e8945268b607cd8c2769a3a924be004bf4a50745276c32bb449ec364",
+  "3/TEX/9039.DDS": "ea2e98e361ea829e0e35c2d30d1c327f8a9064cef84f9c41a4ebb99805921aee",
+  "3/TEX/9040.DDS": "c8e2ec6a2a765858865bdff9676ab56db764831df1e7ad36436724ceda7b1df4",
+  "3/TEX/9044.DDS": "b35db88688d8d7872e818580eec5a672340791f295eb4ba75c50a411e153274c",
+  "3/TEX/9045.DDS": "9521920956521c422f16984e5b4754c0acd13caa9fdd7c6822e30bb2b4dad954",
+  "3/TEX/9046.DDS": "8c721819901ec1f8414ce4fe33e571f1cbfcd7f3703358df2dcb074c607d79db",
+  "3/TEX/9047.DDS": "f52149e35e48d52c5e5374b0205c4db32f9a9ce2e3eacdc0962166c25a9d4ff3",
+  "3/TEX/9048.DDS": "97d5188e42931e23f43e4c12c0a5594ab80f93d614ccbf0d22ba3b9f1107ce30",
+  "3/TEX/9058.DDS": "08f3e0251819c123e2f9637de4e2a6bebda82831427398fb5c26c1342de8b6d4",
+  "3/TEX/9059.DDS": "f9f96a49725fb62f513ecc3e98d63510f4997a7933fbd6aa937d64c04243c77d",
+  "3/TEX/9060.DDS": "cc9d59b30149259cc1a6d6168a8bea7a716b7b42c0fe4e2e983d3df02fa30438",
+  "3/TEX/9061.DDS": "c4f34507cff933cb45d53c9fb2ff9c52f49558d2c97d02ed3244663f24d1a49f",
+  "3/TEX/9063.DDS": "1934a44ddf895dc0395fa79fe0ba4904db4cbf815d4a53b72aea17d67aa86a7c",
+  "3/TEX/9098.DDS": "89f142852361dd449784919499b3446d5959af9f0ec553a5a3d6520ce8b8b943",
+  "3/TEX/9100.DDS": "fa9ecb2debca3f7f4013d0111e90456c2a105e30223cc5cccf6a41f8597f0641",
+  "3/TEX/94.DDS": "b122fa1a9e4863b2965fa75faf3e7cc78d94a4d319db6076e23b105da5755081"
+ }
+}

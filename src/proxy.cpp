@@ -419,6 +419,9 @@ void trg_size_patch() {
     log("trg: a level's .TRG may be up to 2 GiB - 1 (was 64 MiB); one over 64 MiB gets a buffer of its own");
 }
 
+static bool start_mods();
+static bool pending_home = false;
+
 bool init(HINSTANCE self) {
     wchar_t path[MAX_PATH];
     GetModuleFileNameW(self, path, MAX_PATH);
@@ -478,6 +481,25 @@ bool init(HINSTANCE self) {
         log("tomb1_orig.dll matches the supported build (Steam build 25209630)");
     }
     g_base = reinterpret_cast<uint8_t*>(orig);
+    // Read new quest and vehicle definitions only after a successful first
+    // install or recovery. Keep the normal path for the standalone DLL.
+    wchar_t recipe[MAX_PATH], journal[MAX_PATH];
+    swprintf_s(recipe, L"%ls\\trr_home\\home.recipe", g_dir);
+    swprintf_s(journal, L"%ls\\trr_home_cache\\pending", g_dir);
+    pending_home = GetFileAttributesW(recipe) != INVALID_FILE_ATTRIBUTES ||
+                   GetFileAttributesW(journal) != INVALID_FILE_ATTRIBUTES;
+    return pending_home || start_mods();
+}
+
+extern "C" void trr_build_home();
+extern "C" void trr_prepare_home() {
+    if (!pending_home) return;
+    pending_home = false;
+    trr_build_home();
+    start_mods();
+}
+
+static bool start_mods() {
     if (home_exit_patch()) campaign::install();
     if (!story::state().installed &&
         patch_call(g_base + 0x43c56, g_base + 0x17180, reinterpret_cast<void*>(&editor_level_runner)))

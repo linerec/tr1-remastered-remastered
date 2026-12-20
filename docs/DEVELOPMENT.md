@@ -259,17 +259,54 @@ snow, and the snow's light leaves out the material tint and the warm sun the bui
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1 -Test    # DLL + offline tests + harness (needs the game)
 powershell -ExecutionPolicy Bypass -File package.ps1        # dist\TRR-<ver>.zip, dist\SHA256SUMS.txt
-powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome laras_home   # with the extended Lara's Home (to 2.8)
-python -B -I laras_home\westborough_build.py <new folder>                   # 2.9 on: the town on top of laras_home\build
-powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome <that folder>
-# 2.10 Home preview, with the complete CAB2 town build and its matching reviewed cinema output
-powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome <town> -Cinema <reel>
+python -B -I laras_home\home_compile.py GAME STOCK TARGET NEW_DIRECTORY --stage STAGE --layout LAYOUT
 ```
 
-- For the complete Home ZIP, use the town's `build`, `quests` and `sounds` trees. Put optional DDS material maps
-  in `build/trr_materials` and the local Theorafile DLL and all four notices in `build/trr_video`. Supply the
-  reviewed `cinema.py` directory via `-Cinema`. This replaces the PHD, PDP, MOT, DRV and both dialogue files
-  together and adds the SET, GRP and sound manifest. Only referenced WAVs and matching lip tracks are packed.
+### Native Home build
+
+- GAME contains folders 1, 2 and 3. STOCK holds the six original files GYM.PHD, TRG, PDP, TEX,
+  MAP and MAIN.SFX. TARGET is the tested 1 tree. Use a new, private output directory.
+  The developer compiler uses the level readers, NumPy and Pillow. Players only need the DLL
+  and reviewed data. The compiler never modifies a game installation.
+- STAGE is the matching pre-scenery tree with DATA, TEX and ITEM subdirectories.
+  LAYOUT is the portable scenery JSON used by the editor to build TARGET. Both belong
+  to the developer. Players need only their original game files and the mod.
+  The compiler records triangle selections, placements, lighting changes and render
+  pass order. It refuses gaps, overlaps, unknown originals and changes to the
+  reference build. Use --local-test to mark a directory as ineligible for release.
+- The reference hashes and sources are pinned in laras_home/home_assets.json.
+  Four DDS pictures use CPU BC7 encoding at six mip levels. Native hashes are
+  separate from reference texconv hashes. Compare the decompressed pictures with
+  python -B -I laras_home/test_home_dds.py REFERENCE_TEX BUILT_TEX.
+- The planting table stores coordinates, room origins, scales, angles and hedge
+  colours. Selectors in home_estate and home_scene are specific to this map.
+  Review every new payload against its producer before changing the catalog. Rebuild
+  using only the listed originals and the candidate recipe in an isolated tree,
+  compare output hashes and run in-game checks before approving a new release.
+- To test an isolated installation, back up all target paths first with the game closed. Start with
+  the original six files, the matching proxy and a copy of the compiler output at `1/trr_home`.
+  The run stub preserves the x64 argument registers, calls the builder outside the loader lock, then
+  starts the mods before forwarding to the original run function. This lets quest and vehicle startup
+  read the new files. An unsupported original DLL never starts the builder.
+- `home.recipe` uses TRRH1 followed by source records (relative path, size, SHA-256), file records
+  (target under 1, size, SHA-256), operations, end per file and done at EOF. Input 0 names content by
+  hash under trr_home. Inputs 1..3 are game paths. Operations reference zero-based source numbers
+  and byte offsets. copy takes a byte count, frames takes count, stride and bones, vertices takes count
+  and layer, tile takes 65536, palette source and palette offset, layer takes old layer plus one and
+  new layer. word writes an unsigned 16-bit ID. repeat references earlier bytes of the same output.
+  rooms, pages, objects, meshes and nav handle classic levels. rider and grips adapt poses.
+  lighting, estate and scene assemble HD geometry in drawing order. dds composites game
+  pictures on the CPU. The corresponding Python programs and C++ readers share the
+  same record layout. See src/selfbuild.cpp and test/selfbuild_test.cpp.
+- All inputs and target identities are checked before staging. Backups are named by SHA-256 in
+  `1/trr_home_cache`. After verifying staged outputs, the DLL writes a pending journal, replaces files
+  and finally renames pending to installed. A restart rolls back an interrupted transaction before
+  trying again. An unknown modified destination stops the build. Keep the cache when updating.
+- Only a reviewed production recipe may enter `package.ps1 -LarasHome DIRECTORY -Game GAME`
+  (optionally `-Video DECODER_DIRECTORY`). release/home_check.ps1 validates the exact recipe hash,
+  permitted payload hashes, output names, reference hashes and stock-file collisions. Never use the
+  local fixture as a release input. The old town and cinema staging folders are developer inputs only.
+
 - Needs Visual Studio 2022 or its Build Tools (C++ workload). `build.ps1` finds MSVC and the game (Steam registry,
   or the `TR123_GAME` variable). The game is only read; a scratch copy is used.
 - Offline tests (`test/*_test.cpp`) link the mod source against a fake game image in memory. `test/harness.cpp`
