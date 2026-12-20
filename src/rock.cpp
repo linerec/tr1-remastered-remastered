@@ -26,6 +26,7 @@
 // sample; presets: custom (trr.ini), default, rough cliffs, subtle, near original.
 #include "common.h"
 #include "game_tr1.h"
+#include "testctl.h"
 #include "model.h"
 #include "relief.h"
 #include "rock_tex.h"
@@ -33,6 +34,7 @@
 #include "swap_pick.h"
 #include "wide_tex.h"
 #include "home_props.h"
+#include "grip.h"
 #include "home_daylight.h"
 #include "home_weather.h"
 #include "sky_atmo.h"
@@ -44,6 +46,7 @@
 #include "home_objectives.h"
 #include "dialogue_pose.h"
 #include "vehicle_render.h"
+#include "editor.h"
 
 #include <algorithm>
 #include <atomic>
@@ -211,6 +214,7 @@ struct Gl {
     void(RK_API* BlitFramebuffer)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLuint, GLenum) = nullptr;
     GLenum(RK_API* CheckFramebufferStatus)(GLenum) = nullptr;
     void(RK_API* GenerateMipmap)(GLenum) = nullptr;                          // (optional: the sky haze)
+    void(RK_API* ClearBufferData)(GLenum, GLenum, GLenum, GLenum, const void*) = nullptr;
     void(RK_API* ClearBufferfv)(GLenum, GLint, const float*) = nullptr;      // (optional: the sky haze)
     void(RK_API* GetFramebufferAttachmentParameteriv)(GLenum, GLenum, GLenum, GLint*) = nullptr;
     void(RK_API* ReadBuffer)(GLenum) = nullptr;
@@ -257,6 +261,7 @@ struct Gl {
     BOOL(WINAPI* SwapBuffers)(HDC) = nullptr;
     void(RK_API* Finish)() = nullptr;
 } g;
+int g_sight_fade = 90;  // percent at the centre of the view corridor
 int g_swap_mode = 2, g_swap_full = 1;   // [rock] swap_mode, swap_full: see swap_before
 bool g_swap_pick = true;               // [rock] swap_pick: the game's own way instead where that is faster (swap_pick.h)
 bool g_ssr_ok = false;
@@ -744,6 +749,10 @@ uniform vec4 uSnow;    // x snow depth (game units), y prints (0..1), z pushed-u
 uniform vec4 uSnow2;   // x ragged, y tread, z sand depth, w the level's snow texture layer (-1: none)
 uniform vec4 uSnow3;   // x light and shade, y low light, z hollows, w packed snow
 uniform vec4 uSnow4;   // x sparkle, y glints, z the level's sand texture layer (-1: none), w on
+uniform vec4 uSnowPlants; // Home hedge, ivy cards and lawn tufts, by actual HD layer
+bool rk_planted(float layer) {
+    return uSnowPlants.w > .5 && any(lessThan(abs(uSnowPlants.xyz - vec3(layer)),vec3(.45)));
+}
 uniform vec4 uSnowO;   // the map: xy world x / z of its corner, z units per texel, w texels across
 uniform vec4 uSnowCol; // rgb the layer's colour on snow (its texture's average), w that texture's layer (-1 none, -2 snow
                        // that fell with the weather: it covers white paint as well)
@@ -2149,7 +2158,9 @@ const char* const kTesMain = R"GLSL(
     float fp = rk_flesh_pulse(wp);
     vec3 P = wp + dn * (h * A + fp);
     vec4 sw = vec4(0.0, 0.0, -1000.0, 0.0);
-    if (uRock.w > 0.5) {   // the snow layer (y grows downward): a floor or a wall by the triangle itself
+    // Leaves are thin, overlapping cards. Raising each triangle as a
+    // separate snow floor tears their edges away from the hedge beneath.
+    if (uRock.w > 0.5 && !rk_planted(rk_room_layer)) {
         vec3 tn = cross(w1 - w0, w2 - w0);
         float tl = length(tn);
         tn = tl > 1e-3 ? tn / tl : n;
@@ -3048,7 +3059,7 @@ struct Prog {
     std::vector<int> map;      // game program location -> q location (-1: none)
     std::vector<Uni> unis;
     // uRock, uRock2, uRock3, uShape, uLayerTab, uCls, uLatO, uRockLat, uGrass, uGrassCls, uSnow, uSnowO, uSnowLat,
-    // uSnowDef, uSnow2, uSnow3, uSnow4, uRock4, (18 unused), uSnowCol, uSandCol, uRelief, (22 unused), sRelief, uGrassOwn,
+    // uSnowDef, uSnow2, uSnow3, uSnow4, uRock4, uSnowPlants, uSnowCol, uSandCol, uRelief, (22 unused), sRelief, uGrassOwn,
     // uSkyTop, uSkyO
     GLint rock[27] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
                       -1, -1};
@@ -3066,6 +3077,8 @@ struct Prog {
     GLint ice = -1;            // uIce
     GLint water_ip = -1, scene3 = -1;
     GLint grass_slot = -1;     // uGrassSlot (zero-GS grass ring slot)
+    GLint sight = -1;
+    bool sight_ready = false;
     GLint flash_p = -1, flash_d = -1;   // uFlashP, uFlashD (chest flashlight)
     unsigned long long ip_frame = kNever;
     float fog_blend = -1.0f;   // what uFogN.w has: 0 the line's own way, 2 added light, 3 multiplied, 4 added light the game's fog fades too (-1 unknown)
@@ -3114,6 +3127,10 @@ bool post_build();
 bool g_parallel = false;
 bool g_bin_cache_ok = false;
 bool g_grass_nogs_ok = false;
+bool g_sight_storage = false;
+GLuint g_sight_buffer = 0;
+int g_sight_pixels = 0;
+unsigned long long g_sight_frame = kNever;
 bool g_bg_ok = false;
 unsigned g_bg_gen = 1;
 GLint g_gl_major = 3, g_gl_minor = 2, g_gl_profile = 1;
@@ -3278,6 +3295,7 @@ bool gl_ready() {
         opt(g.SamplerParameterf, "glSamplerParameterf");
         opt(g.GenQueries, "glGenQueries");
         opt(g.GenerateMipmap, "glGenerateMipmap");
+        opt(g.ClearBufferData, "glClearBufferData");
         opt(g.ClearBufferfv, "glClearBufferfv");
         opt(g.QueryCounter, "glQueryCounter");
         opt(g.GetQueryObjectiv, "glGetQueryObjectiv");
@@ -3322,6 +3340,24 @@ bool gl_ready() {
         g.GetIntegerv(0x90DB /*GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS*/, &cs_ssbo);
         while (g.GetError && g.GetError()) {}
         g_grass_nogs_ok = vs_ssbo >= 2 && tes_ssbo >= 2 && cs_ssbo >= 2;
+    }
+    // Remastered can expose a 3.2 context with newer extensions.
+    if (g_grass_nogs_ok && g.ClearBufferData && g.BindBuffer) {
+        const auto get_proc = reinterpret_cast<PROC(WINAPI*)(LPCSTR)>(
+            GetProcAddress(GetModuleHandleW(L"opengl32.dll"), "wglGetProcAddress"));
+        auto indexed = reinterpret_cast<const unsigned char*(RK_API*)(GLenum, GLuint)>(
+            get_proc ? get_proc("glGetStringi") : nullptr);
+        GLint count = 0, blocks = 0;
+        g.GetIntegerv(0x821D /*GL_NUM_EXTENSIONS*/, &count);
+        g.GetIntegerv(0x90DA /*GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS*/, &blocks);
+        bool storage = false, pack = false;
+        for (GLint i = 0; indexed && i < count; ++i) {
+            const char* name = reinterpret_cast<const char*>(indexed(0x1F03, GLuint(i)));
+            if (!name) continue;
+            storage |= strcmp(name, "GL_ARB_shader_storage_buffer_object") == 0;
+            pack |= strcmp(name, "GL_ARB_shading_language_420pack") == 0;
+        }
+        g_sight_storage = storage && pack && blocks > 0;
     }
     pick_auto_tier(ren ? ren : "");
     {
@@ -3951,6 +3987,74 @@ GLuint compile(GLenum type, const std::string& src0, const char* what, GLuint ga
     return s;
 }
 
+// Capture only the nearest obstructing surface, then composite it once over
+// the finished scene. This avoids sorting a vehicle's windows, cabin and shell.
+void sight_shader(std::string& fs) {
+    if (!g_sight_storage) return;
+    const size_t version = fs.find("#version");
+    const size_t end = version == std::string::npos ? 0 : fs.find('\n', version) + 1;
+    fs.insert(end, "#extension GL_ARB_shader_storage_buffer_object : require\n"
+                   "#extension GL_ARB_shading_language_420pack : require\n"
+                   "#define RK_SIGHT_LAYER 1\n");
+}
+
+constexpr const char* kSightCover = R"GLSL(
+uniform vec4 uSightTarget;  // feet relative to the camera, maximum coverage removed
+float rk_cover(vec3 rel) {
+    if (uSightTarget.w <= 0.0) return 0.0;
+    vec3 toFeet = uSightTarget.xyz;
+    vec3 delta = toFeet - rel;
+    float d2 = dot(toFeet.xz, toFeet.xz);
+    if (d2 < 490000.0 || d2 > 67108864.0) return 0.0;
+    float t = dot(rel.xz, toFeet.xz) / d2;
+    if (t <= 0.0 || t >= 1.0) return 0.0;
+    float dist = sqrt(d2);
+    float gap = (1.0 - t) * dist;
+    // Leave the player, her backpack, feet and the ground intact.
+    if (gap <= 245.0 || delta.y < 105.0) return 0.0;
+    vec3 off = rel - t * toFeet;
+    off.y += clamp(-off.y, 125.0*t, 680.0*t);
+    float r = max(t, 0.095);
+    float reach = clamp(0.47*dist, 800.0, 1780.0);
+    float edge = 1.0 - smoothstep(190.0*r, reach*r, length(off));
+    if (edge <= 0.0) return 0.0;
+    float fade = edge * smoothstep(245.0, 460.0, gap)
+                      * smoothstep(105.0, 205.0, delta.y)
+                      * smoothstep(700.0, 1060.0, dist) * uSightTarget.w;
+    return fade;
+}
+)GLSL";
+
+constexpr const char* kSightFade = R"GLSL(
+#ifdef RK_SIGHT_LAYER
+layout(std430, binding=5) buffer SightLayer { uint rk_layer[]; };
+#endif
+bool rk_obstructs(vec3 rel, vec3 colour) {
+    float fade = rk_cover(rel);
+    if (fade < 0.008) return false;
+#ifdef RK_SIGHT_LAYER
+    // 14 bits distance (half a unit) separate glass and bodywork. Rebuild
+    // coverage in the final pass so the rest can hold 6 bits per channel.
+    // Atomic min is independent of primitive order and has no readback.
+    ivec2 p = ivec2(gl_FragCoord.xy - uFroxO.xy);
+    ivec2 size = ivec2(uFroxO.zw);
+    if (any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, size))) return false;
+    int at = p.y * size.x + p.x;
+    if (at >= rk_layer.length()) return false;
+    // Encode dark colours with extra precision before quantisation.
+    uvec3 c = uvec3(sqrt(clamp(colour, 0., 1.)) * 63. + 0.5);
+    uint code = (uint(min(16382., length(rel) * 2.)) << 18u) |
+                (c.r << 12u) | (c.g << 6u) | c.b;
+    atomicMin(rk_layer[at], code);
+    return true;
+#else
+    // Stationary screen-door fallback on older hardware.
+    float threshold = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+    return threshold < fade;
+#endif
+}
+)GLSL";
+
 // Puts the cold fog into a pixel shader: its functions before `out vec4 fragColor;`, and after each of the game's fog
 // lines (d.xyz = mix(<fog colour>, d.xyz, vFog);) the cold fog over that, by `rel` (the pixel from the eye, world axes).
 // The game's fog colour says how the pixel is blended: premultiplied, opaque, added (black) or multiplied (white).
@@ -3961,6 +4065,8 @@ bool inject_fog(std::string& f, const char* rel, bool room = false) {
     static const char* const kTail = ", d.xyz, vFog);";
     size_t ao = f.find("out vec4 fragColor;");
     if (ao == std::string::npos || f.find(kHead) == std::string::npos) return false;
+    // Keep shadow maps, sky, HUD, and water out.
+    bool sight = false;
     int lines = 0;
     for (size_t a = f.find(kHead); a != std::string::npos; a = f.find(kHead, a + 1)) {
         const size_t b = f.find(kTail, a);
@@ -3992,6 +4098,7 @@ bool inject_fog(std::string& f, const char* rel, bool room = false) {
                                        ? " if (uFogN.w < 1.5) { vec3 rk_fl = rk_flash_obj(rk_fwp); d.xyz = d.xyz * (1.0 + rk_fl * 1.55) + rk_fl * (0.045 * d.w); }"
                                        : "";
         // (uFogN.w 4: added light the game's line fades to nothing instead of toward its fog colour, fog_blend)
+        if (!room && (mode == 0 || mode == 1)) sight = true;
         const std::string put = "{ " + home + "if (uFogN.w > 3.5) d.xyz *= vFog; else { " + line + " }" + fl_hit +
                                 " d = rk_fog_apply(d, " + f_of + ", " + std::to_string(mode) + "); }";
         f.replace(a, e - a, put);
@@ -3999,9 +4106,21 @@ bool inject_fog(std::string& f, const char* rel, bool room = false) {
         ++lines;
     }
     if (!lines) return false;
-    f.insert(ao, std::string(kFroxUse) + kFogApply + home_night::common + home_night::surface +
+    f.insert(ao, std::string(kFroxUse) + kFogApply + (sight ? std::string(kSightCover) + kSightFade : "") + home_night::common + home_night::surface +
                  (room ? home_night::windows : ""));   // (the air from the froxel volume, per pixel)
+    if (sight) sight_shader(f);
     return true;
+}
+
+// Run after the game's alpha test and all tinting. A transparent leaf texel
+// must not reserve a depth in the foreground buffer.
+void wrap_sight(std::string& f, const char* position) {
+    if (f.find("bool rk_obstructs(") == std::string::npos) return;
+    const size_t main_at = f.rfind("void main(");
+    if (main_at == std::string::npos) return;
+    f.replace(main_at, strlen("void main("), "void rk_surface_base(");
+    f += std::string("\nvoid main() { rk_surface_base(); if (uFogN.w < 1.5 && rk_obstructs(") +
+        position + ", fragColor.rgb)) discard; }\n";
 }
 
 // Under water: the game's shadeUW multiplies by a slow noise (d.xyz *= 0.25 + k * 2.0;); that becomes rk_uw_light (the
@@ -4253,6 +4372,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
             if (integer) te += "    " + o.name + " = tc_" + o.name + "[0];\n";
             else te += "    " + o.name + " = b.x * tc_" + o.name + "[0] + b.y * tc_" + o.name + "[1] + b.z * tc_" + o.name + "[2];\n";
         }
+        te += layer ? "    float rk_room_layer = tc_vLayer[0];\n" : "    float rk_room_layer = -2.0;\n";
         te += kTesMain;
         return te;
     };
@@ -4271,7 +4391,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
         }
         fg.insert(fg.find("out vec4 fragColor;"), "in float vBladeV;\nuniform vec4 uRock3;\n");
         if (inject_uw(fg)) fg.insert(fg.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
-        inject_fog(fg, nullptr);
+        if (inject_fog(fg, nullptr)) wrap_sight(fg, "vPos");
     }
     if (use_nogs) {
         const int n_vec4 = (blade_floats + 3) / 4;
@@ -4750,6 +4870,8 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
     }
     // under water: caustics (the water's functions come with the rock's, or on their own)
     if (inject_uw(f2) && !fs_rock) f2.insert(f2.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
+    // Room geometry owns the depth of walls and door frames. Keep sight
+    // fading on the separate object, vehicle and grass programs only.
     inject_fog(f2, nullptr, fs_rock);
 
     const std::string te_room = make_te(false);
@@ -4975,6 +5097,7 @@ bool build_fog_copy(GLuint p, Swap& s, bool cache_only = false) {
         return false;   // neither the world nor the water's surface (the HUD, shadow maps, the sky...)
     }
     const int tier = tier_now();
+    wrap_sight(f2, "rk_fp");
     f2 = with_tier(f2, tier);
     const std::vector<AttribSlot> att = prog_attribs(p);
     uint8_t key_q[32] = {};
@@ -5060,6 +5183,7 @@ void fog_locations(GLuint q, Prog& r) {
     const GLint gripUnit=7, grip=g.GetUniformLocation(q,"uGrip");
     if(grip>=0)g.ProgramUniform1iv(q,grip,1,&gripUnit);
     r.grass_slot = g.GetUniformLocation(q, "uGrassSlot");
+    r.sight = g.GetUniformLocation(q, "uSightTarget");
     r.flash_p = g.GetUniformLocation(q, "uFlashP");
     r.flash_d = g.GetUniformLocation(q, "uFlashD");
     r.q = q;
@@ -5090,7 +5214,7 @@ int map_uniforms(GLuint p, GLuint q, Prog& r) {
     }
     static const char* const kRockUni[27] = {"uRock", "uRock2", "uRock3", "uShape", "uLayerTab", "uCls", "uLatO",
                                              "uRockLat", "uGrass", "uGrassCls", "uSnow", "uSnowO", "uSnowLat",
-                                             "uSnowDef", "uSnow2", "uSnow3", "uSnow4", "uRock4", "uLayerGrass",
+                                             "uSnowDef", "uSnow2", "uSnow3", "uSnow4", "uRock4", "uSnowPlants",
                                              "uSnowCol", "uSandCol", "uRelief", "uLayerRelief", "sRelief",
                                              "uGrassOwn", "uSkyTop", "uSkyO"};
     for (int i = 0; i < 27; ++i) r.rock[i] = g.GetUniformLocation(q, kRockUni[i]);
@@ -5268,6 +5392,7 @@ struct Level {
     home_night::Map home;
     int number = -1000;
     bool ok = false;
+    float snow_plants[3] = {-1.f,-1.f,-1.f};
     uint8_t layer_cls[kLayers];                      // texture class per layer
     std::vector<uint16_t> tex_ids;                   // the HD texture (1\TEX\<id>.DDS) of each layer
     int x0 = 0, y0 = 0, z0 = 0, nx = 0, ny = 0, nz = 0;
@@ -5281,6 +5406,7 @@ struct Level {
     int sky_nx = 0, sky_nz = 0;
     std::vector<uint16_t> sky_top;
     std::vector<uint32_t> decal_cells;
+    std::vector<uint32_t> exposed_snow;   // floor cells open to the sky; independent of weather
     // per cell, RGBA: the averaged inward normal of the faces meeting there (0.5 + 0.5 n) and the shape weight (255 =
     // the full shape). Displacing along this shared normal keeps the room closed and never slides points sideways.
     std::vector<uint8_t> weight;
@@ -5769,6 +5895,7 @@ bool load_level(int number, Level& L) {
     L.ok = false;
     L.number = number;
     L.corners.clear();
+    L.exposed_snow.clear();
     L.weight.clear();
     L.fog.clear();
     L.fog_rooms.clear();
@@ -5831,6 +5958,13 @@ bool load_level(int number, Level& L) {
     } else {
         L.tex_ids.assign(ids, ids + (nids < 256 ? nids : 256));
         log("rock: level %d: the layers of the .TEX stand in for the .TRG's", number);
+    }
+    constexpr int plant_ids[] = {kTexHedge,1140,kTexTufts};
+    for (int j=0; j<3; ++j) {
+        L.snow_plants[j] = -1.f;
+        if (number != 0 || !own_list) continue;
+        const auto it=std::find(L.tex_ids.begin(), L.tex_ids.end(), plant_ids[j]);
+        if (it != L.tex_ids.end()) L.snow_plants[j]=static_cast<float>(it-L.tex_ids.begin());
     }
     int green = 0;
     for (size_t i = own_list ? 1 : 0; i < L.tex_ids.size(); ++i) {
@@ -6205,32 +6339,15 @@ void weigh_corners(Level& L) {
         if (i < cells) L.snow[static_cast<size_t>(i) * 4 + 2] = 255;
     L.has_snow = L.has_sand = false;
     std::vector<uint16_t> fn(cells, 0), an(cells, 0);
-    // weather snow: every floor corner with open sky's air just above it (the fog volume's air, two texels a cell in y)
-    const bool wsnow = g_wsnow_marks.load() && L.air.size() == static_cast<size_t>(L.nx) * L.fny * L.nz;
-    const bool home = level_number_now() == 0;   // (its few floors on a snow texture are not snow: only the weather's)
-    auto open_above = [&](uint32_t cell) {
-        const int cx = static_cast<int>(cell % L.nx), cy = static_cast<int>((cell / L.nx) % L.ny), cz = static_cast<int>(cell / (static_cast<uint32_t>(L.nx) * L.ny));
-        bool out = false;
-        for (int k = 0; k < 4; ++k) {
-            const int x = cx - (k & 1), z = cz - (k >> 1);
-            if (x < 0 || z < 0) continue;
-            for (int j = 2 * cy - 1; j >= 2 * cy - 3 && j >= 0; --j) {
-                if (j >= L.fny) continue;
-                const uint8_t a = L.air[static_cast<size_t>(x) + L.nx * (static_cast<size_t>(j) + static_cast<size_t>(L.fny) * z)];
-                if (a == kAirIn) return false;   // a roof over part of it: none (doorsteps, arcades)
-                out = out || a == kAirOut;
-            }
-        }
-        return out;
-    };
+    const bool home = L.number == 0;
+    if (home && g_wsnow_marks.load()) {
+        for (uint32_t i : L.exposed_snow) L.snow[size_t(i) * 4] = 255;
+        L.has_snow = !L.exposed_snow.empty();
+    }
     for (const auto& c : L.corners) {
         if (shape[c.cls] < wmin[c.cell]) wmin[c.cell] = shape[c.cls];
         for (int k = 0; k < 3; ++k) sum[c.cell * 3 + k] += c.n[k] / 127.0f;
         uint8_t* s = &L.snow[c.cell * 4];
-        if (wsnow && c.n[1] < -88 && !s[0] && open_above(c.cell)) {
-            s[0] = 255;
-            L.has_snow = true;
-        }
         if (c.kind && c.n[1] < -88 && !(home && c.kind == 1)) {   // a snow / sand floor (facing up) has a corner here
             s[c.kind - 1] = 255;
             if (c.kind == 1) L.has_snow = true;
@@ -6263,6 +6380,34 @@ void weigh_corners(Level& L) {
     }
 }
 
+// The floor-to-sky test depends on level geometry only. Do it once after
+// building the air volume, not each time snow appears or melts.
+void cache_snow_cells(Level& L) {
+    if (!L.ok || L.number != 0 || L.air.empty() ||
+        L.air.size() != static_cast<size_t>(L.nx) * L.fny * L.nz) return;
+    auto open_above = [&](uint32_t cell) {
+        const int cx = static_cast<int>(cell % L.nx), cy = static_cast<int>((cell / L.nx) % L.ny), cz = static_cast<int>(cell / (static_cast<uint32_t>(L.nx) * L.ny));
+        bool out = false;
+        for (int k = 0; k < 4; ++k) {
+            const int x = cx - (k & 1), z = cz - (k >> 1);
+            if (x < 0 || z < 0) continue;
+            for (int j = 2 * cy - 1; j >= 2 * cy - 3 && j >= 0; --j) {
+                if (j >= L.fny) continue;
+                const uint8_t a = L.air[static_cast<size_t>(x) + L.nx * (static_cast<size_t>(j) + static_cast<size_t>(L.fny) * z)];
+                if (a == kAirIn) return false;   // a roof over part of it: none (doorsteps, arcades)
+                out = out || a == kAirOut;
+            }
+        }
+        return out;
+    };
+    std::vector<bool> seen(L.snow.size() / 4);
+    for (const auto& c : L.corners) {
+        if (c.n[1] >= -88 || seen[c.cell]) continue;
+        seen[c.cell] = true;
+        if (open_above(c.cell)) L.exposed_snow.push_back(c.cell);
+    }
+}
+
 // Runs `put` with texture unit `unit` active and `tex` (made if 0) bound to `target`, unpacking from client memory
 // byte by byte, then leaves the game's texture state as it was.
 template <typename F>
@@ -6291,6 +6436,12 @@ void with_texture(int unit, GLenum target, GLuint& tex, F put) {
 }
 
 GLuint g_snow_lat_tex = 0;
+void upload_snow_lattice(const Level& L) {
+    with_texture(kSnowLatUnit, GL_TEXTURE_3D, g_snow_lat_tex, [&] {
+        g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_RGBA8), L.nx, L.ny, L.nz, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     L.snow.data());
+    });
+}
 
 // The corner normals / weights (unit kLatUnit) and the snow corners (kSnowLatUnit) as 3D textures.
 void upload_lattice(const Level& L) {
@@ -6299,10 +6450,7 @@ void upload_lattice(const Level& L) {
         g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_RGBA8), L.nx, L.ny, L.nz, 0, GL_RGBA, GL_UNSIGNED_BYTE,
                      L.weight.data());
     });
-    with_texture(kSnowLatUnit, GL_TEXTURE_3D, g_snow_lat_tex, [&] {
-        g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_RGBA8), L.nx, L.ny, L.nz, 0, GL_RGBA, GL_UNSIGNED_BYTE,
-                     L.snow.data());
-    });
+    upload_snow_lattice(L);
     static GLuint sky_tex = 0;
     with_texture(kSkyTopUnit, GL_TEXTURE_2D, sky_tex, [&] {   // (a texel of nothing elsewhere: uSkyO.w says)
         static const uint16_t none = 65535;
@@ -7293,6 +7441,7 @@ void level_tick() {
         weigh_corners(g_level);
         upload_lattice(g_level);
         build_fog_volume(g_level);
+        cache_snow_cells(g_level);
         upload_fog(g_level);
         samplers_tune();
         g_weights_dirty = false;
@@ -7391,6 +7540,11 @@ void set_params(Prog& s) {
     }
     if (s.rock[24] >= 0) g.ProgramUniform4fv(s.q, s.rock[24], 16, g_level.own_grass[0]);
     const bool wsn = g_wsnow_marks.load();
+    if (s.rock[18] >= 0) {
+        const auto* a = g_level.snow_plants;
+        const float plants[4] = {a[0],a[1],a[2],wsn && g_level.number == 0 ? 1.f : 0.f};
+        g.ProgramUniform4fv(s.q, s.rock[18], 1, plants);
+    }
     const float sc[4] = {wsn ? 0.80f : g_level.snow_rgb[0], wsn ? 0.82f : g_level.snow_rgb[1], wsn ? 0.86f : g_level.snow_rgb[2],
                          wsn ? -2.0f : static_cast<float>(g_level.snow_layer)};
     const float sa[4] = {g_level.sand_rgb[0], g_level.sand_rgb[1], g_level.sand_rgb[2], static_cast<float>(g_level.sand_layer)};
@@ -8196,6 +8350,7 @@ float g_flash_d[4] = {0.0f, 0.0f, 1.0f, 4600.0f};
 bool far_eye(float* eye);
 #include "home_sky.inl"
 
+float g_sight_target[4] = {};
 void fog_tick() {
     const bool ring = game_polling(400) && game_poll_caller() == tr1::RVA_RING_POLL_RET;
     const Atmos* at = g_level.ok ? atmos_of(g_level.number) : nullptr;
@@ -8204,6 +8359,17 @@ void fog_tick() {
     const auto iface=on && g_level.number==0 && g_base ?
         *reinterpret_cast<uint8_t* const*>(g_base+tr1::RVA_IFACE_PTR) : nullptr;
     const bool home=iface && (iface[0x854]&1);
+    g_sight_target[3] = 0.f;
+    if (home && g_sight_fade > 0 && !editor_active() && !capture_mode() &&
+        !quest_scene_on() && !acting::channel().on.load() && !bike_riding() && game_in_level()) {
+        const LaraNow player = lara_now();
+        if (player.ok) {
+            g_sight_target[0] = float(player.x);
+            g_sight_target[1] = float(player.y);
+            g_sight_target[2] = float(player.z);
+            g_sight_target[3] = float((std::min)(100, g_sight_fade)) * .01f;
+        }
+    }
     const int ticks=daylight::clock_ticks().load(std::memory_order_relaxed);
     const int hour=weather::exposure().load();
     (void)hour;
@@ -8227,7 +8393,19 @@ void fog_tick() {
         const float cv = home && g_level.ok ? weather::snow_cover() : 0.0f;
         const bool want = cv > 0.004f;
         g_wsnow_depth = want ? g_wsnow_full * cv : -1.0f;
-        if (want != g_wsnow_marks.exchange(want)) g_weights_dirty = true;
+        if (want != g_wsnow_marks.exchange(want) && g_level.ok && g_level.number == 0) {
+            // Only the snow channel changes. Re-uploading the entire normal,
+            // flesh and sky textures here used to cost a full frame or more.
+            Level& L = g_level;
+            L.has_snow = want && !L.exposed_snow.empty();
+            for (uint32_t i : L.exposed_snow) L.snow[size_t(i) * 4] = want ? 255 : 0;
+            if (!L.exposed_snow.empty()) upload_snow_lattice(L);
+            ++g_params_gen;
+            std::lock_guard<std::mutex> lock(g_def_mx);
+            g_ground.has_snow = L.has_snow;
+            if (L.has_snow || L.has_sand) g_ground.m = L.snow;
+            else g_ground.m.clear();
+        }
     }
     streetLight.lie[1]=home ? weather::snow() : 0.f;
     home_sky::tick(home, sun.hour, streetLight.rain.rate, streetLight.snowfall, sun.lamps, streetLight.seconds);
@@ -8433,7 +8611,11 @@ void far_engine() {
 
 void set_fog(Prog& s) {
     const unsigned long long frame = frame_id();
-    if (s.fog_frame == frame) return;   // (once a frame: the values are the frame's)
+    // Programs bound before the first world draw need a second upload
+    // when the viewport and camera have become available.
+    const bool ready = s.sight >= 0 && g_sight_frame == frame;
+    if (s.fog_frame == frame && s.sight_ready == ready) return;
+    s.sight_ready = ready;
     s.fog_frame = frame;
     home_night::frame.apply(s.q, s.home, g_level.home, g_far_in);
     const FogAir& w = g_air;
@@ -8464,6 +8646,10 @@ void set_fog(Prog& s) {
     unit(27, kFroxUnit); put(28, g_frox_o); put(29, g_frox_d);
     put(31, far_uniform());
     unit(30, g_fog_air ? kFogAirUnit : kFogUnit);
+    if (s.sight >= 0) {
+        const float off[4] = {};
+        g.ProgramUniform4fv(s.q, s.sight, 1, g_sight_frame == frame ? g_sight_target : off);
+    }
     if (s.flash_p >= 0) g.ProgramUniform4fv(s.q, s.flash_p, 1, g_flash_p);
     if (s.flash_d >= 0) g.ProgramUniform4fv(s.q, s.flash_d, 1, g_flash_d);
     if (s.fog[14] >= 0) {
@@ -9813,16 +9999,52 @@ bool frox_build() {
     return true;
 }
 
+// Binding 5 is private, next to the two grass blocks. Clear on the GPU only
+// when needed. On resize, never let a failed allocation address an old buffer.
+void sight_begin(Prog& cur, const GLint* vp, unsigned long long frame) {
+    if (g_sight_target[3] <= 0.f || (g_cut & (1024 | 32768))) return;
+    // rk_cover rejects every fragment outside this distance range.
+    // Avoid clearing and reading a full-size buffer (32 MiB at UHD) there.
+    const float dx = g_sight_target[0] - g_fx.view[3], dz = g_sight_target[2] - g_fx.view[11];
+    const float d2 = dx*dx + dz*dz;
+    if (d2 <= 700.f*700.f || d2 > 8192.f*8192.f) return;
+    if (g_sight_storage) {
+        if (vp[2] <= 0 || vp[3] <= 0 || vp[2] > 16384 || vp[3] > 16384 ||
+            int64_t(vp[2]) * vp[3] > 33554432) return;
+        const int count = vp[2] * vp[3];
+        if (!g_sight_buffer) g.GenBuffers(1, &g_sight_buffer);
+        if (!g_sight_buffer) return;
+        g.MemoryBarrier(0x200u /*GL_BUFFER_UPDATE_BARRIER_BIT*/);
+        g.BindBuffer(GL_SHADER_STORAGE_BUFFER_, g_sight_buffer);
+        if (count != g_sight_pixels) {
+            g.BufferData(GL_SHADER_STORAGE_BUFFER_, ptrdiff_t(count) * 4, nullptr, GL_DYNAMIC_DRAW_);
+            if (g.GetError && g.GetError()) { g.BindBuffer(GL_SHADER_STORAGE_BUFFER_, 0); g_sight_pixels = 0; return; }
+            g_sight_pixels = count;
+            log("rock: sight layer %dx%d", vp[2], vp[3]);
+        }
+        const GLuint empty = 0xffffffffu;
+        g.ClearBufferData(GL_SHADER_STORAGE_BUFFER_, 0x8236 /*R32UI*/, 0x8D94 /*RED_INTEGER*/, GL_UNSIGNED_INT, &empty);
+        g.BindBufferBase(GL_SHADER_STORAGE_BUFFER_, 5, g_sight_buffer);
+        g.BindBuffer(GL_SHADER_STORAGE_BUFFER_, 0);
+    }
+    for (int i = 0; i < 3; ++i) g_sight_target[i] -= g_fx.view[4*i + 3];
+    g_sight_frame = frame;
+    if (cur.sight >= 0) g.ProgramUniform4fv(cur.q, cur.sight, 1, g_sight_target);
+}
+
 // Once a frame, before the first draw of `cur` (a program of ours that takes the air).
 void froxel_pass(Prog& cur) {
     Frox& f = g_fx;
     const unsigned long long frame = frame_id();
     if (f.frame == frame) return;
-    f.frame = frame;
-    if ((g_cut & 16) || !frox_build() || cur.cam[0] < 0 || cur.cam[4] < 0) {
+    if ((g_cut & 16) || !frox_build()) {
+        f.frame = frame;
         g_frox_d[3] = 0.0f;
         return;
     }
+    // A pass without camera uniforms can come first when the visible rooms
+    // change. Let the next world draw supply this frame's camera in that case.
+    if (cur.cam[0] < 0 || cur.cam[4] < 0) { g_frox_d[3] = 0.0f; return; }
     // Read camera & light uniforms from Prog's CPU cache (zero glGetUniform* synchronization calls in steady state).
     float view[16], proj[16], ip[16];
     if ((cur.c_mask & 0x0Fu) == 0x0Fu) memcpy(view, cur.c_view, sizeof view);
@@ -9830,10 +10052,18 @@ void froxel_pass(Prog& cur) {
     if (cur.c_mask & (1u << 4)) memcpy(proj, cur.c_proj, sizeof proj);
     else g.GetUniformfv(cur.q, cur.cam[4], proj);
     if (!invert4(proj, ip)) { g_frox_d[3] = 0.0f; return; }
+    f.frame = frame;
     memcpy(f.view, view, sizeof view);
     memcpy(g_cam_proj, proj, sizeof proj);
     memcpy(g_cam_ip, ip, sizeof ip);
     g_cam_frame = frame;
+    if (testctl::camera_samples().load(std::memory_order_relaxed) > 0) {
+        LARGE_INTEGER q;
+        QueryPerformanceCounter(&q);
+        log("viewtrace %lld %d %.3f %.3f %.3f %.5f %.5f %.5f", q.QuadPart,
+            *reinterpret_cast<int32_t*>(g_base + tr1::RVA_FRAME_FRAC),
+            view[3], view[7], view[11], view[2], view[6], view[10]);
+    }
     {   // (once a level: where the game's projection clips, near and far; column-major, [10] -(f+n)/(f-n), [14] -2fn/(f-n))
         static int proj_level = -1000;
         if (g_level.ok && g_level.number != proj_level) {
@@ -9947,6 +10177,7 @@ void froxel_pass(Prog& cur) {
     gp_done();
     for (int i = 0; i < 4; ++i) g_frox_o[i] = static_cast<float>(vp[i]);
     memcpy(g_frox_d, D, sizeof D);
+    sight_begin(cur, vp, frame);
     if (cur.fog[28] >= 0) g.ProgramUniform4fv(cur.q, cur.fog[28], 1, g_frox_o);
     if (cur.fog[29] >= 0) g.ProgramUniform4fv(cur.q, cur.fog[29], 1, g_frox_d);
 }
@@ -10022,9 +10253,9 @@ bool speck_build() {
 void specks_pass() {
     SpeckPass& s = g_sp;
     const unsigned long long frame = frame_id();
-    if (s.done == frame) return;
+    if (s.done == frame || g_cam_frame != frame) return;
     s.done = frame;
-    if (!g_fog_on || (g_cut & 32) || !kTier[tier_now()].extras || g_cam_frame != frame || !g_speck_floor_tex) return;
+    if (!g_fog_on || (g_cut & 32) || !kTier[tier_now()].extras || !g_speck_floor_tex) return;
     float amount = 0.0f, bright = 1.0f;
     speck_amounts(atmos_of(g_level.number), &amount, &bright);
     bool breath = false;
@@ -10360,13 +10591,14 @@ bool eye_build() {
 }
 
 #include "home_props_gl.inl"
+void editor_world_pass();   // (editor_gl.inl)
 void eyes_pass() {
     g_props.draw();
+    editor_world_pass();
     EyePass& e = g_ep;
     const unsigned long long frame = frame_id();
-    if (e.done == frame) return;
+    if (e.done == frame || g_cam_frame != frame) return;
     e.done = frame;
-    if (g_cam_frame != frame) return;
     EyeSample local[kMaxEyes];
     int count = 0;
     {
@@ -10438,6 +10670,7 @@ struct Post {
     GLint bu_ao = -1, bu_dep = -1, bu_ip = -1, bu_res = -1;
     GLint br_col = -1, br_bloom = -1, dn_src = -1, dn_res = -1, up_src = -1, up_res = -1;
     home_night::Uniforms home;
+    GLint fx_sight = -1, fx_target = -1;
     GLint fx_col = -1, fx_dep = -1, fx_ip = -1, fx_res = -1, fx_sky = -1, fx_haze = -1, fx_hazec = -1, fx_hazev = -1,
           fx_hazee = -1, fx_hazei = -1, fx_air = -1, fx_airo = -1, fx_airn = -1, fx_atm = -1, fx_atm_lut = -1, fx_atm_photo = -1,
           fx_ocean = -1;
@@ -10463,6 +10696,12 @@ SkyHaze g_sky;
 #undef VEH_GL_PART2
 
 void post_reset() {
+    if (g_sight_buffer) {
+        g.DeleteBuffers(1, &g_sight_buffer);
+        g_sight_buffer = 0;
+        g_sight_pixels = 0;
+        g_sight_frame = kNever;
+    }
     Post& p = g_pp;
     for (GLuint* q : {&p.p_ao, &p.p_blur, &p.p_bright, &p.p_down, &p.p_up, &p.p_fix, &p.p_aa, &p.p_final, &p.p_hud, &p.p_ui})
         if (*q) { g.DeleteProgram(*q); *q = 0; }
@@ -10521,6 +10760,37 @@ bool post_build() {
     std::string fix = kPostFix;
     fix.insert(fix.find("void main()"), std::string(home_night::common) + home_night::sky + sky_glsl::kGlsl + ocean_glsl::kFix +
                                             storm + snowfall);
+    if (g_sight_storage) {
+        sight_shader(fix);
+        const size_t main_at = fix.rfind("void main()");
+        fix.replace(main_at, strlen("void main()"), "void rk_background()");
+        fix += kSightCover;
+        fix += R"GLSL(
+layout(std430, binding=5) readonly buffer SightLayer { uint rk_layer[]; };
+uniform int uSight;
+void main() {
+    rk_background();
+    if (uSight == 0) return;
+    ivec2 size = textureSize(uCol, 0);
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    uint code = rk_layer[p.y * size.x + p.x];
+    if (code == 0xffffffffu) return;
+    float d = texelFetch(uDep, p, 0).r;
+    float range = float(code >> 18u) * 0.5;
+    if (d < 1.0 && rk_vd_d(vUV, d) < range) return;
+    vec3 front = vec3((code >> 12u) & 63u, (code >> 6u) & 63u, code & 63u) / 63.;
+    vec3 ray = normalize((uIP * vec4(vUV * 2. - 1., 0., 1.)).xyz);
+    vec3 rel = range * (ray.x * uHazeV[0].xyz + ray.y * uHazeV[1].xyz + ray.z * uHazeV[2].xyz);
+    float fade = rk_cover(rel);
+    // The scene copy holds the framebuffer's stored values. Match the
+    // original hardware sRGB conversion before blending into that copy.
+    front *= front;
+    if (uSight == 2) front = rk_enc(front);
+    fragColor.rgb = mix(front, fragColor.rgb, fade);
+    fragColor.a = rk_l(fragColor.rgb);
+}
+)GLSL";
+    }
     p.p_fix = program(fix.c_str(), "the pinholes' filling");
     p.p_aa = program(kPostAa, "the anti-aliasing");
     p.p_final = program(kPostFinal, "the finish");
@@ -10536,6 +10806,8 @@ bool post_build() {
     p.br_col = loc(p.p_bright, "uCol"); p.br_bloom = loc(p.p_bright, "uBloom");
     p.dn_src = loc(p.p_down, "uSrc"); p.dn_res = loc(p.p_down, "uRes");
     p.up_src = loc(p.p_up, "uSrc"); p.up_res = loc(p.p_up, "uRes");
+    p.fx_sight = loc(p.p_fix, "uSight");
+    p.fx_target = loc(p.p_fix, "uSightTarget");
     p.fx_col = loc(p.p_fix, "uCol"); p.fx_dep = loc(p.p_fix, "uDep"); p.fx_ip = loc(p.p_fix, "uIP");
     p.home.locate(p.p_fix);
     p.fx_res = loc(p.p_fix, "uRes"); p.fx_sky = loc(p.p_fix, "uSky"); p.fx_haze = loc(p.p_fix, "uHaze");
@@ -10709,8 +10981,7 @@ void post_pass() {
     Post& p = g_pp;
     const unsigned long long frame = frame_id();
     if (p.done == frame) return;
-    p.done = frame;
-    if (!post_build() || g_cam_frame != frame) return;
+    if (g_cam_frame != frame || !post_build()) return;
     gp_mark(GP_POST);
     const GLint drawfb_was = [] { GLint f = 0; g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &f); return f; }();
     if (!copy_frame(p.frame)) { gp_done(); return; }
@@ -10803,6 +11074,13 @@ void post_pass() {
         g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.fix_fb);
         g.Viewport(0, 0, W, H);
         g.UseProgram(p.p_fix);
+        if (p.fx_sight >= 0) {
+            const GLint use = g_sight_frame == frame && int64_t(W) * H == g_sight_pixels
+                ? (g.IsEnabled(GL_FRAMEBUFFER_SRGB_) ? 2 : 1) : 0;
+            if (use) g.MemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT_);
+            g.ProgramUniform1iv(p.p_fix, p.fx_sight, 1, &use);
+            if (use && p.fx_target >= 0) g.ProgramUniform4fv(p.p_fix, p.fx_target, 1, g_sight_target);
+        }
         g.ProgramUniform1iv(p.p_fix, p.fx_col, 1, &uc);
         g.ProgramUniform1iv(p.p_fix, p.fx_dep, 1, &ud);
         g.ProgramUniformMatrix4fv(p.p_fix, p.fx_ip, 1, 0, g_cam_ip);
@@ -10897,6 +11175,8 @@ void post_pass() {
     g.ProgramUniform4fv(p.p_final, p.fi_th, 1, th);
     g.ProgramUniform4fv(p.p_final, p.fi_res, 1, px);
     draw();
+    // A failed early scene copy must still be retried at SwapBuffers.
+    p.done = frame;
     // the game's state back
     if (srgb) g.Enable(GL_FRAMEBUFFER_SRGB_);
     g.ActiveTexture(static_cast<GLenum>(active));
@@ -10969,6 +11249,30 @@ bool partial_scissor() {
     return b[0] > v[0] || b[1] > v[1] || b[0] + b[2] < v[0] + v[2] || b[1] + b[3] < v[1] + v[3];
 }
 
+struct HomeDraws {
+    unsigned rooms = 0, late = 0, clipped = 0;
+} g_home_draws;
+
+// The first water portal can have a small scissor or a stencil mask.
+// World effects include real opaque geometry (e.g. locked doors) and run
+// once for the entire view. Restore both tests before drawing the water.
+void world_extras(unsigned long long frame) {
+    static unsigned long long finished = kNever;
+    if (g_cam_frame != frame || finished == frame) return;
+    finished = frame;
+    const bool home = g_level.ok && g_level.number == 0;
+    const bool clip = home && g.IsEnabled(GL_SCISSOR_TEST_);
+    const bool mask = home && g.IsEnabled(GL_STENCIL_TEST_);
+    if (cfg_testing() && (mask || (clip && partial_scissor()))) ++g_home_draws.clipped;
+    if (clip) g.Disable(GL_SCISSOR_TEST_);
+    if (mask) g.Disable(GL_STENCIL_TEST_);
+    specks_pass();
+    eyes_pass();
+    veh_gl::fx_pass().draw(frame);
+    if (mask) g.Enable(GL_STENCIL_TEST_);
+    if (clip) g.Enable(GL_SCISSOR_TEST_);
+}
+
 void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx) {
     CpuSpan span(CP_HOOKS);
     trace_draw(mode, count);
@@ -10982,14 +11286,13 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
         if (g_cur) {
             g_pp.world = frame;
             sky_fog_note();
-        } else if (g_pp.world == frame && st().blend && (g_pp.done == frame || !partial_scissor())) {
+        } else if (g_pp.world == frame && g_cam_frame == frame && g_pp.done != frame &&
+                   st().blend && !partial_scissor()) {
             // Do not trigger post-processing mid-frame while a blended world program is still compiling
             auto it = g_swaps.find(g_game_prog);
             const bool world_pending = it != g_swaps.end() && (it->second.bg_wait || it->second.pending != 0);
             if (!world_pending) {
-                specks_pass();
-                eyes_pass();
-                veh_gl::fx_pass().draw(frame);
+                world_extras(frame);
                 if (!(g_cut & 1024) && g_pp.done != frame) post_pass();
             }
         }
@@ -11004,9 +11307,7 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
     }
     if (g_cur) fog_blend(g_cur->m);
     if (g_cur && g_cur->surface && g_fog_on && mode == GL_TRIANGLES) {
-        specks_pass();
-        eyes_pass();
-        veh_gl::fx_pass().draw(frame);
+        world_extras(frame);
         gp_mark(GP_WATER);
         surface_draw(g_cur->m, count, type, idx);
         gp_done();
@@ -11021,6 +11322,8 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
             g.DrawElements(GL_PATCHES, count, type, idx);
             gp_done();
             ++g_stat_patches;
+            ++g_home_draws.rooms;
+            if (g_pp.done == frame) ++g_home_draws.late;
             if (!(g_cut & 32)) extras_pass(*g_cur, count, type, idx);
             return;
         }
@@ -11048,7 +11351,27 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
         return;
     }
     const bool homeActor=g_level.number==0 && mode==GL_TRIANGLES && acting::channel().on.load();
-    if(homeActor && g_props.grips && (count==8436 || count==11016)){
+    // Use the skinned hand draw only. Never leave the pose on the next actor.
+    if(grip::handMesh(count) && g_level.number==0 && mode==GL_TRIANGLES && !homeActor){
+        const float weight=grip::read();
+        if(weight>0 && g_cur && g_cur->m.speech>=0){
+            const auto curl=grip::curl(weight);
+            const float hands[]={curl.index,curl.little,curl.thumb,-2.f}, clear[4]{};
+            g.Uniform4fv(g_cur->m.speech,1,hands);
+            g.DrawElements(mode,count,type,idx);
+            g.Uniform4fv(g_cur->m.speech,1,clear);
+            if(cfg_testing()){
+                static unsigned long long last=kNever;
+                if(last!=frame){
+                    log("pair: finger %d weight %.2f",count,weight);
+                    last=frame;
+                }
+            }
+            gp_done();
+            return;
+        }
+    }
+    if(homeActor && g_props.grips && grip::handMesh(count)){
         const auto pose=props::channel().read();
         if(pose.penGrip>0 || pose.phoneGrip>0){
             if(cfg_testing()){
@@ -11185,6 +11508,11 @@ void frame_timer_start() {
 }
 void auto_quality(double frame_ms, double gpu_ms) {
     Timer& t = g_tm;
+    if (g_quality != 0) {
+        t.win_ms = t.win_gpu = 0;
+        t.win_frames = t.win_gpu_n = t.slow_wins = 0;
+        return;
+    }
     const bool in_level = game_in_level() && g_fog_on;   // (in a level, not in the inventory ring)
     bool pending = false;
     for (const auto& kv : g_swaps) pending = pending || kv.second.pending || kv.second.bg_wait;
@@ -11208,7 +11536,6 @@ void auto_quality(double frame_ms, double gpu_ms) {
     const int tier = tier_now();
     const bool slow = gpu >= 0 ? gpu > 20.5 : fps < 42.0;
     const bool fast = gpu >= 0 ? gpu < 13.5 : fps > 56.0;
-    if (g_quality != 0) return;
     if (!g_parallel) {
         // On sync-compile drivers (e.g. Intel Arc), scale tessellation dynamically via uniforms instead of rebuilding
         // shaders mid-game (avoids first-draw ISA compile stalls and visual pop, and recovers detail when load drops).
@@ -12022,7 +12349,30 @@ struct SwapWait {
     double period = 1000 / 60.0;   // the screen's time per picture, ms
     LARGE_INTEGER last = {};
     SwapPick pick;
+    DriverWait driver;
+    float last_view[6] = {};
+    bool measure = false;
+    int interval = 0;
+    double deadline = 0;
+    LARGE_INTEGER present = {};
 } g_sw;
+
+// Keep one picture per refresh while the driver's blocking wait is
+// unreliable. Carry fractional milliseconds forward. Never catch up a
+// missed refresh by sending a burst of short frames.
+void pace_home(SwapWait& s, LARGE_INTEGER fq) {
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    const double now = 1000.0 * t.QuadPart / fq.QuadPart;
+    const double step = s.period * (std::max)(1, s.interval);
+    if (s.deadline <= now || s.deadline > now + step + 1.0) {
+        s.deadline = now + step;
+        return;
+    }
+    Sleep(static_cast<DWORD>(s.deadline - now + 0.5));
+    s.deadline += step;
+}
+
 
 void swap_before(HDC dc) {
     SwapWait& s = g_sw;
@@ -12053,16 +12403,22 @@ void swap_before(HDC dc) {
             const bool hz = EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm) && dm.dmDisplayFrequency > 1;
             s.period = 1000.0 / (hz ? dm.dmDisplayFrequency : 60);
             s.pick.reset();
+            s.driver = {};
         }
         if (cfg_testing()) {
+            g_sight_fade = cfg_int(L"rock", L"sight_fade", 90);
             g_swap_mode = cfg_int(L"rock", L"swap_mode", 2);
             g_swap_full = cfg_int(L"rock", L"swap_full", 1);
             g_swap_pick = cfg_int(L"rock", L"swap_pick", 1) != 0;
         }
     }
     const int game = *reinterpret_cast<const int*>(reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr)) + EXE_SWAP_INTERVAL);
-    const int wanted = game > 0 && s.set && s.flush ? (s.window ? g_swap_mode : g_swap_full) : 0;
-    if (wanted != s.wanted) {
+    const int request = s.window ? g_swap_mode : g_swap_full;
+    const int wanted = game > 0 && s.set && s.flush && request >= 1 && request <= 5 ? request : 0;
+    if (wanted != s.wanted || s.interval != game) {
+        s.driver = {};
+        s.interval = game;
+        s.mode = -1;
         s.wanted = wanted;
         s.pick.reset();
     }
@@ -12071,23 +12427,112 @@ void swap_before(HDC dc) {
     QueryPerformanceFrequency(&fq);
     const double ms = s.last.QuadPart ? 1000.0 * (t.QuadPart - s.last.QuadPart) / fq.QuadPart : 0.0;
     s.last = t;
-    if (wanted && g_swap_pick && s.pick.frame(ms, s.period))
+    // At Home, keep the completion fence even when the compositor is slow.
+    // Never switch full screen to an unfinished back buffer during a heavy scene.
+    const bool home = g_level.ok && g_level.number == 0;
+    const bool adaptive = wanted && g_swap_pick && !(home && wanted == 1);
+    if (!home || !g_swap_pick || !wanted) s.driver = {};
+    if (s.driver.timed()) {
+        // Use the interpolated view, including scripted cameras and vehicles.
+        bool moving = false;
+        if (g_cam_frame == frame_id()) {
+            for (int i = 0; i < 3; ++i) {
+                const float pos = g_fx.view[4*i + 3], dir = g_fx.view[4*i + 2];
+                if (std::abs(pos - s.last_view[i]) >= 1.f || std::abs(dir - s.last_view[i+3]) > 0.0005f)
+                    moving = true;
+                s.last_view[i] = pos;
+                s.last_view[i+3] = dir;
+            }
+        }
+        s.driver.elapsed(ms, moving);
+    }
+    if (!s.driver.timed() && adaptive && s.pick.frame(ms, s.period))
         log("rock: frames to the screen: %.1f ms a frame the even way, %.1f the game's own, %.1f the screen: %s", s.pick.even_ms,
             s.pick.own_ms, s.period, s.pick.state == SwapPick::TRY_OWN ? "trying the game's own" : s.pick.state == SwapPick::TRY_EVEN
             ? "trying the even one again" : s.pick.state == SwapPick::OWN ? "the game's own stays" : "the even one stays");
-    const int mode = wanted && g_swap_pick && !s.pick.even() ? 0 : wanted;
+    // Mode 6 is internal. Keep the GPU completion fence in all Home fallback modes.
+    const int mode = s.driver.timed() ? 6 : adaptive && !s.pick.even() ? (home ? 1 : 0) : wanted;
     if (mode != s.mode) {
         log("rock: frames to the screen: mode %d (%s, the game's swap interval %d, the driver's %d)", mode,
             s.window ? "a window" : "full screen", game, s.get ? s.get() : -9);
         if (s.set && game >= 0) s.set(mode >= 2 ? 0 : game);
         s.mode = mode;
+        s.deadline = 0;
     }
-    if ((mode == 1 || mode == 2 || mode == 5) && g.Finish) g.Finish();
+    if ((mode == 1 || mode == 2 || mode == 5 || mode == 6) && g.Finish) g.Finish();
     if (mode == 4 || mode == 5) s.flush();
+    if (mode == 6) pace_home(s, fq);
+    s.measure = home && mode == 1 && g_swap_pick && g.Finish && s.set;
+    if (s.measure) QueryPerformanceCounter(&s.present);
 }
 void swap_after() {
-    if (g_sw.mode == 2 || g_sw.mode == 3) g_sw.flush();
+    if (g_sw.measure) {
+        LARGE_INTEGER t, fq;
+        QueryPerformanceCounter(&t);
+        QueryPerformanceFrequency(&fq);
+        const double ms = 1000.0 * (t.QuadPart - g_sw.present.QuadPart) / fq.QuadPart;
+        if (g_sw.driver.sample(ms, g_sw.period))
+            log("rock: repeated blocked Home presents (%.1f ms); pacing by refresh clock", ms);
+    }
+    if (g_sw.mode != 2 && g_sw.mode != 3) return;
+    const ULONGLONG start = GetTickCount64();
+    g_sw.flush();
+    const double elapsed = double(GetTickCount64() - start);
+    if (g_swap_pick && g_sw.pick.composition(elapsed, g_sw.period))
+        log("rock: frames to the screen: compositor stalled (%.0f ms); using driver pacing", elapsed);
 }
+
+// Run independently of post and world: a missing world must be visible to
+// the diagnostics too. No pixels, driver queries or history texture.
+bool home_present_hold(unsigned long long frame) {
+    static HomePresent history;
+    static float previous[16] = {};
+    const auto draws = g_home_draws;
+    g_home_draws = {};
+    const auto iface = rock_mod.on && g_level.ok && g_level.number == 0 && g_base
+        ? *reinterpret_cast<uint8_t* const*>(g_base + tr1::RVA_IFACE_PTR) : nullptr;
+    const bool active = iface && (iface[0x854] & 1) && !(g_cut & (16 | 1024)) &&
+        (editor_active() || game_in_level()) && !map_is_open() && !menu_is_open() && !wheel_is_open() &&
+        !(game_polling(400) && game_poll_caller() == tr1::RVA_RING_POLL_RET);
+    if (!active) {
+        history = {};
+        return false;
+    }
+    const bool world = g_fog_on && g_pp.world == frame;
+    const bool camera = g_cam_frame == frame;
+    const bool complete = world && camera && g_pp.done == frame;
+    const bool same = camera && !memcmp(previous, g_fx.view, sizeof previous);
+    const bool keep = history.hold(true, complete, draws.rooms, same);
+    if (camera) memcpy(previous, g_fx.view, sizeof previous);
+    if (keep || ((!complete || draws.late) && !cfg_testing())) {
+        static ULONGLONG next = 0;
+        const ULONGLONG now = GetTickCount64();
+        if (now >= next) {
+            next = now + 5000;
+            log("rock: Home frame %llu, world %d camera %d finish %d rooms %u late %u held %d",
+                frame, int(world), int(camera), int(g_pp.done == frame), draws.rooms, draws.late, int(keep));
+        }
+    }
+    if (cfg_testing()) {
+        static unsigned frames = 0, absent = 0, no_cam = 0, no_post = 0, sky = 0, late = 0, clips = 0, held = 0;
+        ++frames;
+        absent += !world;
+        no_cam += !camera;
+        no_post += g_pp.done != frame;
+        sky += g_sky.frame == frame;
+        late += draws.late != 0;
+        clips += draws.clipped;
+        held += keep;
+        if (frames >= 120) {
+            log("rock: Home frames %u, no camera %u, no finish %u, sky %u, no world %u, late rooms %u, unclipped %u, held %u",
+                frames, no_cam, no_post, sky, absent, late, clips, held);
+            frames = absent = no_cam = no_post = sky = late = clips = held = 0;
+        }
+    }
+    return keep;
+}
+
+#include "editor_gl.inl"
 
 BOOL WINAPI hk_swap_buffers(HDC dc) {
     g_fr.hooked = true;
@@ -12120,23 +12565,23 @@ BOOL WINAPI hk_swap_buffers(HDC dc) {
     }
     if (gl && g_fog_on && g_pp.world == frame_id()) {
         if (g_level.number == 0 && !g_level.sea_draws.empty()) ocean::draw(frame_id());   // (no blended draw this frame)
-        specks_pass();
-        eyes_pass();
-        veh_gl::fx_pass().draw(frame_id());
+        world_extras(frame_id());
         if (!(g_cut & 1024) && g_pp.done != frame_id()) post_pass();   // (no HUD this frame)
     }
+    const bool hold = gl && home_present_hold(frame_id());
     if (gl && ::trmod::veh_rt::active_in_level()) ::trmod::veh_rt::lod_stats().on_render_frame();
     if (gl) ocean::frame_end(frame_id());
     if (gl) hud_draw(dc);
     if (gl) precompile_draw(dc);
+    if (gl) editor_hud_draw(dc);
     if (gl && g_shot_want != g_shot_done) {
         g_shot_done = g_shot_want;
         debug_shot(dc);
     }
     if (gl) frame_timer_end();
-    if (gl) swap_before(dc);
-    const BOOL r = g.SwapBuffers(dc);
-    if (gl) swap_after();
+    if (gl && !hold) swap_before(dc);
+    const BOOL r = hold ? TRUE : g.SwapBuffers(dc);
+    if (gl && !hold) swap_after();
     ++g_fr.n;
     ++g_fr.stat_frames;
     LARGE_INTEGER now, fq;
@@ -12256,6 +12701,7 @@ bool init() {
     g_per_texture = cfg_int(L"rock", L"per_texture", 1) != 0;
     g_quality = cfg_int(L"rock", L"quality", 0);
     g_hud_on = cfg_int(L"rock", L"fps", 0) != 0;
+    g_sight_fade = cfg_int(L"rock", L"sight_fade", 90);
     g_swap_mode = cfg_int(L"rock", L"swap_mode", 2);
     g_swap_full = cfg_int(L"rock", L"swap_full", 1);
     g_swap_pick = cfg_int(L"rock", L"swap_pick", 1) != 0;

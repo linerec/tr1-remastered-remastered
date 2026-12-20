@@ -66,7 +66,8 @@ int main() {
     add<uint32_t>(trm, 0);         // no bones
     add<uint32_t>(trm, 6);         // indices
     add<uint32_t>(trm, 4);         // vertices
-    for (uint16_t i : {0, 1, 2, 0, 2, 3}) add<uint16_t>(trm, i);
+    const uint16_t indices[] = {0, 1, 2, 0, 2, 3};
+    for (uint16_t i : indices) add<uint16_t>(trm, i);
     const float quad[4][3] = {{-10, -10, 0}, {10, -10, 0}, {10, 10, 0}, {-10, 10, 0}};
     for (int i = 0; i < 4; ++i) {
         for (int k = 0; k < 3; ++k) add<float>(trm, quad[i][k]);

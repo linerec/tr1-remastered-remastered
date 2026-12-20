@@ -33,6 +33,7 @@
 #include "quest_logic.h"
 #include "testctl.h"
 #include "vehicle_render.h"
+#include "editor.h"
 
 namespace trmod {
 namespace {
@@ -640,7 +641,41 @@ bool apply_test_orbit_camera(int* x, int* y, int* z, int* tx, int* ty, int* tz) 
     }
 }
 
+// A view is produced once per control tick, sometimes several ticks before a
+// single swap. Keep the filter on that clock. Do not delay steering, shorten
+// a collision correction or feed the smoothed position back to the engine.
+struct ChaseHeight {
+    bool valid = false, riding = false;
+    int last_y = 0, last_ty = 0, last_x = 0, last_z = 0, last_ground = 0;
+    double eye = 0, target = 0;
+
+    void update(int x, int& y, int z, int& ty, int ground, bool ride) {
+        const bool follow = valid && ride == riding && std::abs(x - last_x) < 600 &&
+            std::abs(z - last_z) < 600 && std::abs(ground - last_ground) < 80 &&
+            std::abs(y - last_y) < 80 && std::abs(ty - last_ty) < 80;
+        last_x = x; last_z = z; last_y = y; last_ty = ty; last_ground = ground;
+        valid = true;
+        riding = ride;
+        if (!follow) { eye = y; target = ty; return; }
+        // Limit lag on slopes and while adjusting the pitch. Discontinuous
+        // changes (teleport, landing, entering a vehicle) snap above.
+        const double limit = ride ? 32.0 : 18.0;
+        const double keep = ride ? 0.78 : 0.70;
+        eye = y + clampd((eye - y) * keep, -limit, limit);
+        target = ty + clampd((target - ty) * keep, -limit, limit);
+        const int next_y = int(std::lround(eye));
+        if (next_y != y && !open_space(x, next_y, z, 32)) {
+            eye = y;
+            target = ty;
+            return;
+        }
+        y = next_y;
+        ty = int(std::lround(target));
+    }
+} g_chase;
+
 void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int roll) {
+    const int engine_eye[] = {x, y, z};
     const double pivot[3] = {double(tx), double(ty), double(tz)}; // before the shoulder transform shifts the target
     // A reset may come from a reload, outside LookAt. Resolve the next ordinary view's room afresh instead of
     // leaving the last orbit's room attached to the engine's chase position.
@@ -671,13 +706,27 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
     bool looking = false;
     __try { looking = look_view(x, y, z, tx, ty, tz, pivot); }
     __except (EXCEPTION_EXECUTE_HANDLER) { camera_look_reset(); }
-    const bool quest_cam = quest_camera(&x, &y, &z, &tx, &ty, &tz);
-    const bool test_cam  = apply_test_orbit_camera(&x, &y, &z, &tx, &ty, &tz);
+    const bool editor_cam = editor_camera(&x, &y, &z, &tx, &ty, &tz);   // (the editor's free camera over all)
+    const bool quest_cam = editor_cam || quest_camera(&x, &y, &z, &tx, &ty, &tz);
+    const bool test_cam  = !editor_cam && apply_test_orbit_camera(&x, &y, &z, &tx, &ty, &tz);
     if (quest_cam || looking || test_cam) {   // a talk's or test orbit camera over the free look
         g_view_off = 0;
         g_cross_want = false;
         g_ray_valid = false;
     }
+    __try {
+        if (camera_mod.on && !quest_cam && !looking && !test_cam && g_blend == 0 && g_arm == 0 &&
+            *reinterpret_cast<int32_t*>(g_base + tr1::RVA_LEVEL_NUMBER) == 0 &&
+            *reinterpret_cast<int32_t*>(g_base + tr1::RVA_CAMERA_TYPE) == 0 &&
+            !(g_kick_amp > 0 && g_cross_ms - g_kick_ms < kKickMs) && gate(tx, tz)) {
+            const uint8_t* item = tr1::lara_item();
+            const bool ride = bike_riding();
+            if (!ride && (*reinterpret_cast<const uint16_t*>(item + tr1::ITEM_FLAGS) & tr1::ITEM_AIRBORNE))
+                g_chase.valid = false;
+            else
+                g_chase.update(x, y, z, ty, *reinterpret_cast<const int32_t*>(item + tr1::ITEM_POS_Y), ride);
+        } else g_chase.valid = false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { g_chase.valid = false; }
     // Dynamic vehicle FOV widening (HD only, clean baseline save/restore) and speed/flat/fire camera shake.
     // Fast-path skip when vehicles are inactive on stock levels or disabled (zero mutex lock).
     {
@@ -714,15 +763,31 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
             }
             if (cfx.active && cfx.shake_enabled && !quest_cam && !looking && !test_cam &&
                 (cfx.shake_amp > 0.005f || cfx.shudder_amp > 0.005f)) {
-                const double t = static_cast<double>(GetTickCount64()) * 0.025;
-                const double s = static_cast<double>(cfx.shake_amp) * 18.0;
-                const double sh = static_cast<double>(cfx.shudder_amp) * 26.0;
-                const int jx = static_cast<int>(std::sin(t * 2.7) * s + std::sin(t * 9.1) * sh);
-                const int jy = static_cast<int>(std::cos(t * 3.3) * s + std::cos(t * 11.3) * sh);
+                // Keep tyre/fire feedback below the 30 Hz simulation's Nyquist
+                // limit. A stalled present must not change the shake phase.
+                const double t = *reinterpret_cast<const int32_t*>(g_base + tr1::RVA_LEVEL_TIMER) * (2.0 * kPi / 30.0);
+                const double s = static_cast<double>(cfx.shake_amp) * 6.0;
+                const double sh = static_cast<double>(cfx.shudder_amp) * 8.0;
+                const int jx = static_cast<int>(std::sin(t * 3.1) * s + std::sin(t * 5.3) * sh);
+                const int jy = static_cast<int>(std::cos(t * 3.7) * s + std::cos(t * 6.7) * sh);
                 const int jz = static_cast<int>(std::sin(t * 2.1 + 1.0) * s);
                 x += jx; y += jy; z += jz;
                 tx += jx / 2; ty += jy / 2; tz += jz / 2;
             }
+        }
+    }
+    if (testctl::camera_samples().load(std::memory_order_relaxed) > 0) {
+        --testctl::camera_samples();
+        const uint8_t* item = tr1::lara_item();
+        if (item) {
+            const auto* pos = reinterpret_cast<const int32_t*>(item + tr1::ITEM_POS_X);
+            LARGE_INTEGER t;
+            QueryPerformanceCounter(&t);
+            log("camtrace %lld %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",
+                t.QuadPart, pos[0], pos[1], pos[2], engine_eye[0], engine_eye[1], engine_eye[2],
+                int(pivot[0]), int(pivot[1]), int(pivot[2]), x, y, z, tx, ty, tz, int(int16_t(roll)),
+                *reinterpret_cast<int32_t*>(g_base + tr1::RVA_CAMERA_TYPE), int(bike_riding()),
+                int(quest_cam || looking || test_cam));
         }
     }
     g_render_eye[0]=x;
@@ -768,6 +833,7 @@ bool camera_init() {
     g_max_turn = clampd(cfg_double(L"max_turn", L"15", L"aimmode"), 0.0, 45.0) * kPi / 180.0;
     g_blend_ms = clampd(cfg_double(L"blend_ms", L"250", L"aimmode"), 0.0, 2000.0);
     g_center_unarmed = cfg_int(L"camera", L"center_unarmed", 1) != 0;
+    g_chase.valid = false;
     g_arm_init = false;
     g_blend = 0.0;
     g_last_ms = 0;

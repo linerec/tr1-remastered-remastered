@@ -17,7 +17,9 @@
 #include "vehicle_render.h"
 #include "vehicle_sim.h"
 
+namespace trmod { namespace street { struct Rig; } }
 namespace trmod { namespace veh_rt {
+const street::Rig& rider_contact_rig();
 
 constexpr int kItemBudgetLimit   = 255; // len(items) == 255 preserved (253..254 cinema)
 constexpr int kFirstTrafficItem  = 84;

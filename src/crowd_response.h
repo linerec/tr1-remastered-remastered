@@ -11,6 +11,10 @@ enum Response { Ignore, Glance, Startle, Scatter, Object, CheckOn };
 
 struct Profile { int courage, aggression, warmth; };
 
+inline bool driverFlees(Profile p) {
+    return p.courage<25 || (p.courage<48 && p.aggression<60);
+}
+
 namespace detail {
 
 inline std::uint32_t mix(std::uint32_t v) {
@@ -48,7 +52,7 @@ inline int rank(Response r) {
 
 inline Response classify(Incident kind, Profile who, float distance, bool driver) {
     if (driver) {
-        if (kind == Takeover) return (who.courage >= 25 || who.aggression >= 40) ? Object : Startle;
+        if (kind == Takeover) return driverFlees(who) ? Scatter : Object;
         if (kind == Collision || kind == NearMiss) return who.courage >= 45 ? Object : Startle;
         if (kind == Scuffle) return who.courage >= 55 ? Object : Scatter;
         return Glance;

@@ -21,9 +21,13 @@
 #include "get_up.h"
 #include "home_daylight.h"
 #include "home_draw.h"
+#include "motion_match.h"
 #include "pose_bank.h"
 #include "street_ragdoll.h"
 #include "street_traffic.h"
+#include "vehicle_exchange.h"
+#include "grip.h"
+#include "driver_response.h"
 #include "vehicle_audio.h"
 #include "vehicle_damage.h"
 #include "vehicle_def.h"
@@ -355,9 +359,15 @@ struct RuntimeState {
     VehicleHandle      player_veh{};
     int                phase_ticks = 0;
     int                theft_enter_ticks = 0;
+    int                exchange_side = 0;
+    motionkit::RoadGrade road{};
+    int displaced = -1;
+    bool forced_exit = false;
+    float pull_progress = 0;
     int                enter_side = 1;
     float              enter_start_x = 0.0f, enter_start_z = 0.0f, enter_start_yaw = 0.0f;
     float              enter_blend_x = 0.0f, enter_blend_z = 0.0f;
+    motionkit::MotionMatch<LaraRiderFrame> entry_match{};
     float              approach_x = 0.0f, approach_z = 0.0f, approach_yaw = 0.0f, walk_phase = 0.0f;
     int                drive_log_ticks = 0;
     int                ride_seq_ticks = 0;
@@ -2814,7 +2824,7 @@ bool car_door_side_clear(const VehicleInstance& inst, const veh::VehicleDef& def
 
     GameWorld gw(static_cast<int16_t>(inst.room), inst.sim.x, inst.sim.y, inst.sim.z, 760);
     gw.vehicleItem = inst.native_item;
-    gw.ignoreFleet = true;
+    gw.ignoreFleet = false;
     float pdx = 0.0f, pdz = 0.0f;
     if (gw.solid(dx, inst.sim.y, dz, &pdx, &pdz)) return false;
 
@@ -2822,6 +2832,62 @@ bool car_door_side_clear(const VehicleInstance& inst, const veh::VehicleDef& def
     if (g.wall || std::fabs(g.floor - inst.sim.y) > 240.0f) return false;
     if (out_floor_y) *out_floor_y = g.floor;
     return true;
+}
+
+// Only the seated passenger is reserved until the approach commits.
+// A cancelled approach must leave the same driver in the same car.
+void cancel_exchange() {
+    grip::set(0);
+    auto& s=street::state();
+    g_rt.exchange_side=0;
+    if(!s.modernTransfer)return;
+    if(street::fleet(s.active))s.parked[s.active]=false;
+    s.active=-1;
+    street::doorsShut();
+}
+
+// Sample once at commitment. Both actors share this plane while the car is stopped.
+motionkit::RoadGrade doorway_road(const VehicleInstance& car,const veh::VehicleDef& def) {
+    if(!valid_room_index(car.room))return {};
+    const auto& p=car.sim;
+    Tr1VehicleWorld world(int16_t(car.room),p.x,p.y,p.z,car.handle,car.native_item,
+                          def.body.half_width,def.body.front);
+    veh::SimState placed{};
+    veh::place(placed,world,def,p.x,p.y,p.z,p.yaw);
+    const float c=std::cos(p.yaw),s=std::sin(p.yaw);
+    return motionkit::roadGrade(placed.pitch,placed.roll,[&](float u,float v){
+        const auto g=world.at(p.x+c*u+s*v,p.y,p.z-s*u+c*v);
+        return g.wall?9999.f:g.floor-p.y;
+    });
+}
+
+bool driver_path_clear(const VehicleInstance& car,bool paired,const motionkit::RoadGrade& road) {
+    if(!valid_room_index(car.room))return false;
+    const auto& p=car.sim;
+    GameWorld w(int16_t(car.room),p.x,p.y,p.z,800);
+    w.vehicleItem=car.native_item;
+    const float cs=std::cos(p.yaw),sn=std::sin(p.yaw);
+    const auto b=street::spec(car.object_id);
+    for(int k=0;k<=(paired?motionkit::exchangeEnd:8);++k){
+        const auto a=motionkit::sampleExchange(float(k),car.object_id).driver.origin;
+        if(paired && a.x<436)continue;
+        const float u=paired?a.x:520+(b.door+300-520)*k/8;
+        const float v=paired?a.z:52+(b.seat+311-52)*street::ramp(float(k),4,8);
+        const float x=p.x+cs*u+sn*v, z=p.z-sn*u+cs*v;
+        const auto g=w.at(x,p.y,z);
+        float dx=0,dz=0;
+        const float expected=road.valid?road.height({u,0,v}):0;
+        if(g.wall || std::fabs(g.floor-p.y)>400 || std::fabs(g.floor-p.y-expected)>120 ||
+           w.solid(x,g.floor,z,&dx,&dz))return false;
+    }
+    return true;
+}
+
+int clear_exit(const VehicleInstance& car,const veh::VehicleDef& def) {
+    if(car_door_side_clear(car,def,1))return 1;
+    if(car_door_side_clear(car,def,-1))return -1;
+    street::state().blocked=1;
+    return 0;
 }
 
 void update_lara_room(uint8_t* lara) {
@@ -4457,6 +4523,7 @@ bool init() {
 }
 
 void on_level_exit(bool touch_native_items) {
+    grip::set(0);
     const int prev_level = g_rt.level;
     set_active_in_level(false);
     g_rt.ready = false;
@@ -4491,6 +4558,7 @@ void on_level_exit(bool touch_native_items) {
     g_rt.theft_enter_ticks = 0;
     g_rt.enter_blend_x = 0.0f;
     g_rt.enter_blend_z = 0.0f;
+    g_rt.entry_match = {};
     g_rt.drive_log_ticks = 0;
     g_rt.ride_seq_ticks = 0;
     g_rt.log_exit_done = false;
@@ -4504,6 +4572,9 @@ void on_level_exit(bool touch_native_items) {
     g_rt.car_clips.clear();
     g_rt.bail = BailState{};
     g_rt.theft = veh::TheftState{};
+    g_rt.exchange_side = 0;
+    g_rt.forced_exit=false;
+    g_rt.displaced=-1;
     g_rt.activity = veh::ActivityState{};
     g_rt.events.clear();
     g_rt.particle_count = 0;
@@ -5237,11 +5308,29 @@ float active_door_angle_deg(const VehicleInstance& inst, const veh::VehicleDef& 
     return best;
 }
 
+// The recorded clips include a long walk to the handle. The live approach
+// already covers it. Join at the last few steps instead of walking twice.
+int handle_lead(const CarMotClip* clip) {
+    if(!clip || !clip->door.has_events || clip->door.open_start<8 ||
+       clip->door.open_full<=clip->door.open_start || clip->door.open_full>=clip->size()-2)return 0;
+    return int(clip->door.open_start)-7;
+}
+bool entry_landmarks(const LaraRiderFrame& pose, motionkit::MotionSample& out) {
+    LaraPoseEval fk{};
+    if (!eval_lara_frame_pose(pose, fk)) return false;
+    auto point = [&](int j) { return street::V{fk.joint[j][0], fk.joint[j][1], fk.joint[j][2]}; };
+    out.root = point(0);
+    out.forward = street::decode(pose.rot[0]).z;
+    out.foot[0] = point(3); out.foot[1] = point(6);
+    out.hand[0] = point(13); out.hand[1] = point(10);
+    return true;
+}
 void car_entry_target_local(const VehicleInstance& inst, const CarSeatRig& rig, int side,
                             float& out_lx, float& out_lz) {
     if (const CarMotClip* ec = g_rt.car_clips.find_clip(inst.def_id, CarRiderPhase::Enter, side)) {
-        out_lx = static_cast<float>(ec->frames.front().root[0]);
-        out_lz = static_cast<float>(ec->frames.front().root[2]);
+        const auto& start=ec->at(handle_lead(ec));
+        out_lx = static_cast<float>(start.root[0]);
+        out_lz = static_cast<float>(start.root[2]);
         return;
     }
     out_lx = static_cast<float>(side < 0 ? -1 : 1) * rig.entry_x;
@@ -5458,6 +5547,7 @@ void post_tick(uint8_t* lara) {
 }
 
 bool handle_lara_tick(uint8_t* lara) {
+    grip::set(0);
     if (!g_rt.ready || !lara || g_rt.pop_disabled_for_level || pop_recovery_pending()) return false;
     if (g_rt.loaded_items_ptr != 0u &&
         reinterpret_cast<uintptr_t>(items_base()) != g_rt.loaded_items_ptr) {
@@ -5471,6 +5561,7 @@ bool handle_lara_tick(uint8_t* lara) {
     VehicleInstance* inst = g_rt.reg_owner.find(g_rt.player_veh);
     const veh::VehicleDef* def = inst ? g_rt.defs.find(inst->def_id) : nullptr;
     if (!inst || !def) {
+        cancel_exchange();
         g_rt.phase = RidePhase::Idle;
         g_rt.player_veh = VehicleHandle{};
         if (street::state().ready) street::state().rider = {};
@@ -5479,6 +5570,7 @@ bool handle_lara_tick(uint8_t* lara) {
     }
 
     if (at<int16_t>(lara, tr1::ITEM_HITPOINTS) <= 0) {
+        cancel_exchange();
         inst->occupied_by_player = false;
         sync_instance_role_to_pop(*inst, false, true);
         g_rt.player_veh = VehicleHandle{};
@@ -5539,11 +5631,18 @@ bool handle_lara_tick(uint8_t* lara) {
         for (int d = 0; d < def->door_count; ++d) inst->door_open[d] = 0.0f;
         if (!g_rt.ui.open && ((raw & kInBack) != 0 || (raw & tr1::IN_JUMP) != 0)) {
             at<int32_t>(lara, tr1::ITEM_POS_X) = whole(g_rt.approach_x);
-            at<int32_t>(lara, tr1::ITEM_POS_Y) = whole(inst->sim.y);
+            float floor=inst->sim.y;
+            if(valid_room_index(inst->room)){
+                GameWorld gw(int16_t(inst->room),inst->sim.x,floor,inst->sim.z);
+                const auto g=gw.at(g_rt.approach_x,floor,g_rt.approach_z);
+                if(!g.wall && std::fabs(g.floor-floor)<320)floor=g.floor;
+            }
+            at<int32_t>(lara, tr1::ITEM_POS_Y) = whole(floor);
             at<int32_t>(lara, tr1::ITEM_POS_Z) = whole(g_rt.approach_z);
             at<int16_t>(lara, tr1::ITEM_ROT_Y) = ang_units(g_rt.approach_yaw);
+            cancel_exchange();
             inst->occupied_by_player = false;
-            sync_instance_role_to_pop(*inst, false, true);
+            sync_instance_role_to_pop(*inst, false, street::owned(inst->native_item));
             g_rt.player_veh = VehicleHandle{};
             g_rt.phase = RidePhase::Idle;
             set_vehicle_flag(false);
@@ -5566,7 +5665,7 @@ bool handle_lara_tick(uint8_t* lara) {
         const float dist = std::hypot(dx, dz);
         const bool walking = (dist > 14.0f);
         if (walking) {
-            const float step = (std::min)(dist, 55.0f);
+            const float step = (std::min)(dist, g_rt.exchange_side && dist>400 ? 66.f : 55.f);
             g_rt.approach_x += (dx / dist) * step;
             g_rt.approach_z += (dz / dist) * step;
             g_rt.walk_phase += 0.54f;
@@ -5604,6 +5703,8 @@ bool handle_lara_tick(uint8_t* lara) {
 
         LaraRiderFrame wf{};
         solve_car_walk_frame_local(walking ? g_rt.walk_phase : 0.0f, cur_lx, cur_lz, rel_yaw, wf);
+        motionkit::MotionSample sample{};
+        if (entry_landmarks(wf, sample)) g_rt.entry_match.observe(wf, sample);
         g_rt.last_pose_from_clip = false;
         apply_rider_frame(wf, fallback_drive_anim, 0);
         sync_lara_item_room(lara, inst->room);
@@ -5612,13 +5713,23 @@ bool handle_lara_tick(uint8_t* lara) {
         float final_dy = door_yaw - g_rt.approach_yaw;
         while (final_dy >  kPi) final_dy -= 2.0f * kPi;
         while (final_dy < -kPi) final_dy += 2.0f * kPi;
-        if ((rem_dist <= 18.0f && std::fabs(final_dy) <= 0.18f) || g_rt.phase_ticks >= 16) {
+        if ((rem_dist <= 18.0f && std::fabs(final_dy) <= 0.18f) || g_rt.phase_ticks >= (g_rt.exchange_side ? 26 : 16)) {
             g_rt.phase_ticks = 0;
             g_rt.theft_enter_ticks = 0;
             g_rt.enter_blend_x = cur_lx - entry_lx;
             g_rt.enter_blend_z = cur_lz - entry_lz;
+            const int nominal = handle_lead(enter_clip);
+            if (nominal > 0 && (!inst->locked || g_rt.exchange_side) &&
+                g_rt.entry_match.choose(nominal, int(enter_clip->door.open_start), enter_clip->size(),
+                    [&](int j, motionkit::MotionSample& out) { return entry_landmarks(enter_clip->at(j), out); })) {
+                const auto& chosen = enter_clip->at(g_rt.entry_match.selected);
+                g_rt.enter_blend_x = cur_lx - chosen.root[0];
+                g_rt.enter_blend_z = cur_lz - chosen.root[2];
+                if (cfg_testing()) log("vehicles: matched %s frame %d (nominal %d, contact %.1f)",
+                    enter_clip->name, g_rt.entry_match.selected, nominal, enter_clip->door.open_start);
+            }
             // Keep normal Lara camera throughout Entering; switch to chase camera only once seated.
-            if (inst->locked) {
+            if (inst->locked && !g_rt.exchange_side) {
                 bool glass_broken = false;
                 for (int d = 0; d < def->door_count; ++d) {
                     if (def->doors[d].board_side == g_rt.enter_side) {
@@ -5636,6 +5747,21 @@ bool handle_lara_tick(uint8_t* lara) {
         return true;
     }
 
+    // An occupied car has a synchronized prelude to the normal entry clip.
+    // Keep both actors rooted to the stopped car until the driver is clear.
+    auto& exchange=street::state();
+    const bool yielding=g_rt.phase==RidePhase::Entering && g_rt.exchange_side && exchange.modernTransfer;
+    if(yielding){
+        const int end=exchange.paired?motionkit::exchangeEnd:street::handoverTicks;
+        if(exchange.transfer<end)++exchange.transfer;
+        const int t=exchange.transfer;
+        if(t==5 || t==27)veh_audio::push_cue_3d(t==5?veh::SoundCue::PanelRattle:veh::SoundCue::SuspThud,
+            t==5?.53f:.31f,inst->sim.x/1024,inst->sim.y/1024,inst->sim.z/1024);
+        if(t==end){
+            inst->locked=false;
+            if(cfg_testing())log("vehicles: passenger %d cleared door of %d",exchange.passenger,inst->native_item);
+        }
+    }
     // Entering / TheftWait / Exiting / Driving state transitions
     if (g_rt.phase == RidePhase::TheftWait) {
         inst->sim.speed = 0.0f;
@@ -5658,8 +5784,15 @@ bool handle_lara_tick(uint8_t* lara) {
         inst->sim.speed = 0.0f;
         inst->sim.vx = 0.0f;
         inst->sim.vz = 0.0f;
-        ++g_rt.phase_ticks;
-        if (g_rt.phase_ticks >= enter_total) {
+        const int lead=g_rt.entry_match.lead(handle_lead(enter_clip));
+        if(yielding){
+            const int t=exchange.transfer;
+            const int full=lead?int(enter_clip->door.open_full):6;
+            const int phase=exchange.paired?(t*street::handoverTicks)/motionkit::exchangeEnd:t;
+            g_rt.phase_ticks=street::exchange_frame(phase,lead,full)+1;
+        }else if(!g_rt.phase_ticks)g_rt.phase_ticks=lead+1;
+        else g_rt.phase_ticks+=enter_total>90 && g_rt.phase_ticks<enter_total-7 && (g_rt.ride_seq_ticks&1)?2:1;
+        if (!yielding && g_rt.phase_ticks >= enter_total) {
             for (int d = 0; d < def->door_count; ++d) inst->door_open[d] = 0.0f;
             g_rt.phase = RidePhase::Driving;
             g_rt.phase_ticks = 0;
@@ -5671,7 +5804,8 @@ bool handle_lara_tick(uint8_t* lara) {
         inst->sim.speed = 0.0f;
         inst->sim.vx = 0.0f;
         inst->sim.vz = 0.0f;
-        ++g_rt.phase_ticks;
+        if(g_rt.forced_exit)g_rt.phase_ticks+=g_rt.phase_ticks<76?3:2;
+        else g_rt.phase_ticks+=exit_total>90 && g_rt.phase_ticks>6 && (g_rt.ride_seq_ticks&1)?2:1;
         if (g_rt.phase_ticks >= exit_total) {
             for (int d = 0; d < def->door_count; ++d) inst->door_open[d] = 0.0f;
             const float cs = std::cos(inst->sim.yaw), sn = std::sin(inst->sim.yaw);
@@ -5679,6 +5813,11 @@ bool handle_lara_tick(uint8_t* lara) {
             car_exit_target_local(*inst, rig, g_rt.enter_side, exit_lx, exit_lz);
             float exit_y = inst->sim.y;
             car_door_side_clear(*inst, *def, g_rt.enter_side, &exit_y);
+            if(valid_room_index(inst->room)){
+                GameWorld gw(int16_t(inst->room),inst->sim.x,inst->sim.y,inst->sim.z);
+                const auto g=gw.at(inst->sim.x+cs*exit_lx+sn*exit_lz,inst->sim.y,inst->sim.z-sn*exit_lx+cs*exit_lz);
+                if(!g.wall && std::fabs(g.floor-inst->sim.y)<320)exit_y=g.floor;
+            }
             at<int32_t>(lara, tr1::ITEM_POS_X) = whole(inst->sim.x + cs * exit_lx + sn * exit_lz);
             at<int32_t>(lara, tr1::ITEM_POS_Y) = whole(exit_y);
             at<int32_t>(lara, tr1::ITEM_POS_Z) = whole(inst->sim.z - sn * exit_lx + cs * exit_lz);
@@ -5737,9 +5876,14 @@ bool handle_lara_tick(uint8_t* lara) {
         apply_post_step_safety(*inst, *def, world);
 
         if (street::state().ready) {
+            street::state().drag=0;
             const street::Pose after_pose{inst->sim.x, inst->sim.y, inst->sim.z, inst->sim.yaw};
             street::state().rider = {after_pose, inst->sim.speed, inst->object_id};
             street_contact(inst->native_item, inst->object_id, before_pose, after_pose, true);
+            const float keep=1.f-street::state().drag;
+            inst->sim.speed*=keep;
+            inst->sim.vx*=keep;
+            inst->sim.vz*=keep;
         }
 
         inst->braking = (in.brake > 0.1f && inst->sim.speed >= -2.0f) || in.handbrake;
@@ -5752,6 +5896,7 @@ bool handle_lara_tick(uint8_t* lara) {
 
         // Crash damage & audio/camera feedback (momentum transfer already handled by apply_post_step_safety)
         if (inst->sim.crash_dv > 14.0f) {
+            street_crash(lara,inst->sim.crash_dv,true,inst->object_id);
             const auto cev = veh::apply_impact(inst->health, *def, inst->upgrades,
                                                inst->sim.crash_local, inst->sim.crash_dv, inst->sim.crash_mass_ratio);
             handle_damage_events(*inst, *def, cev);
@@ -5785,10 +5930,11 @@ bool handle_lara_tick(uint8_t* lara) {
         }
 
         if (g_rt.want_stop_exit && std::fabs(inst->sim.speed) < 3.0f) {
-            int exit_side = 1;
-            if (!car_door_side_clear(*inst, *def, 1) && car_door_side_clear(*inst, *def, -1)) exit_side = -1;
-            g_rt.enter_side = exit_side;
-            g_rt.phase = RidePhase::Exiting;
+            const int exit_side=clear_exit(*inst,*def);
+            if(exit_side) {
+                g_rt.enter_side = exit_side;
+                g_rt.phase = RidePhase::Exiting;
+            }
             g_rt.phase_ticks = 0;
             g_rt.want_stop_exit = false;
         }
@@ -5839,19 +5985,55 @@ bool handle_lara_tick(uint8_t* lara) {
     g_rt.last_pose_from_clip = used_clip;
 
     if (rphase == CarRiderPhase::Enter || rphase == CarRiderPhase::Exit) {
+        if(rphase==CarRiderPhase::Exit && g_rt.forced_exit){
+            g_rt.pull_progress=float(clip_tick)/float(exit_total-1);
+            const auto pull=owner::sample(g_rt.pull_progress);
+            door_a=std::fmax(door_a,pull.open);
+            street::Frame f{};
+            std::memcpy(&f,&rf,sizeof(rf));
+            const float gap=owner::rider(f,rider_contact_rig(),pull);
+            if(gap>=0)std::memcpy(&rf,&f,sizeof(rf));
+            if(cfg_testing() && pull.hold==1)log("reclaim: rider %.2f gap %.1f",g_rt.pull_progress,gap);
+        }else if(yielding){
+            if(exchange.paired)door_a=motionkit::sampleExchange(float(exchange.transfer),inst->object_id).door;
+            else {
+                const auto pose=street::exchange(exchange.transfer,g_rt.enter_side);
+                shift_packed_frame_root(rf.bounds,rf.root,int16_t(whole(pose.riderOut)),0,int16_t(whole(-pose.riderBack)));
+                if(g_rt.enter_side<0)apply_clip_door_angle(*inst,*def,1,rphase,pose.driverDoor);
+                else door_a=pose.driverDoor;
+            }
+        }else if(g_rt.exchange_side>0 && rphase==CarRiderPhase::Enter && !handle_lead(enter_clip)){
+            door_a=std::fmax(door_a,1-street::ramp(float(clip_tick),6,12));
+        }
         apply_clip_door_angle(*inst, *def, g_rt.enter_side, rphase, door_a);
     } else if (rphase == CarRiderPhase::Drive) {
         for (int d = 0; d < def->door_count; ++d) inst->door_open[d] = 0.0f;
         g_rt.last_drive_frame = rf;
         g_rt.has_last_drive_frame = true;
     }
-    if (rphase == CarRiderPhase::Enter && clip_tick < 8 &&
+    const int approachTick = g_rt.entry_match.selected >= 0 ? g_rt.entry_match.elapsed :
+        clip_tick - (g_rt.phase==RidePhase::Entering ? handle_lead(enter_clip) : 0);
+    if (rphase == CarRiderPhase::Enter && approachTick>=0 && approachTick < 8 &&
         (std::fabs(g_rt.enter_blend_x) > 0.5f || std::fabs(g_rt.enter_blend_z) > 0.5f)) {
-        const float fade = 1.0f - clampf(static_cast<float>(clip_tick) / 8.0f, 0.0f, 1.0f);
+        const float fade = 1.0f - clampf(static_cast<float>(approachTick) / 8.0f, 0.0f, 1.0f);
         shift_packed_frame_root(rf.bounds, rf.root,
                                 static_cast<int16_t>(std::lround(g_rt.enter_blend_x * fade)),
                                 0,
                                 static_cast<int16_t>(std::lround(g_rt.enter_blend_z * fade)));
+    }
+    if (g_rt.phase == RidePhase::Entering && used_clip) g_rt.entry_match.transition(rf);
+    if(yielding && exchange.paired){
+        const auto k=motionkit::sampleExchange(float(exchange.transfer),inst->object_id);
+        const auto offset=motionkit::supportOffset(k);
+        shift_packed_frame_root(rf.bounds,rf.root,int16_t(whole(offset.x)),
+            int16_t(whole(offset.y)),int16_t(whole(offset.z)));
+        street::Frame f{};
+        std::memcpy(&f,&rf,sizeof(rf));
+        const float gap=motionkit::reachDriver(f,rider_contact_rig(),k,g_rt.road);
+        if(gap>=0)grip::set(k.hold);
+        if(gap>=0)std::memcpy(&rf,&f,sizeof(rf));
+        if(cfg_testing())log("pair: rider %d weight %.2f gap %.1f root %d %d %d",exchange.transfer,
+            k.hold,gap,int(rf.root[0]),int(rf.root[1]),int(rf.root[2]));
     }
     apply_rider_frame(rf, fallback_drive_anim, 8);
 
@@ -5903,6 +6085,51 @@ int active_item() {
     return inst ? inst->native_item : -1;
 }
 
+motionkit::RoadGrade exchange_road(int car) {
+    return g_rt.exchange_side && active_item()==car ? g_rt.road : motionkit::RoadGrade{};
+}
+
+owner::Window owner_window(int car,int driver,bool latch,float& progress){
+    using owner::Window;
+    progress=0;
+    if(!g_rt.ready || !street::driver(driver) || g_rt.displaced!=driver || g_rt.ui.open ||
+       pop_recovery_pending() || g_rt.want_stop_exit)return Window::Gone;
+    auto* inst=g_rt.reg_owner.find(g_rt.player_veh);
+    if(!inst || inst->native_item!=car || !inst->occupied_by_player || inst->wrecked_shell ||
+       !motionkit::pairedModel(inst->object_id) || inst->health.fire_stage>=veh::FireStage::EngineFire)
+        return Window::Gone;
+    if(g_rt.phase==RidePhase::Exiting && g_rt.forced_exit){
+        progress=g_rt.pull_progress;
+        return Window::Pulling;
+    }
+    const auto window=owner::opportunity(g_rt.phase==RidePhase::Entering,g_rt.phase==RidePhase::Driving,
+        g_rt.phase_ticks,inst->sim.speed,inst->sim.vx,inst->sim.vz);
+    if(!latch || window!=Window::Open)return window;
+    const auto* def=g_rt.defs.find(inst->def_id);
+    const auto* clip=g_rt.car_clips.find_clip(inst->def_id,CarRiderPhase::Exit,1);
+    if(!def || !clip || clip->size()<60 || !valid_room_index(inst->room) ||
+       !car_door_side_clear(*inst,*def,1))return Window::Gone;
+    // Also test the actual clip endpoint. It can sit closer to the rear wheel
+    // than the usual approach marker, especially on a banked road.
+    const auto& end=clip->frames.back();
+    const auto& p=inst->sim;
+    const float cs=std::cos(p.yaw),sn=std::sin(p.yaw);
+    const float x=p.x+cs*end.root[0]+sn*end.root[2],z=p.z-sn*end.root[0]+cs*end.root[2];
+    GameWorld world(int16_t(inst->room),p.x,p.y,p.z);
+    world.vehicleItem=car;
+    const auto floor=world.at(x,p.y,z);
+    float dx=0,dz=0;
+    if(floor.wall || std::fabs(floor.floor-p.y)>240 || world.solid(x,floor.floor,z,&dx,&dz))return Window::Gone;
+    g_rt.phase=RidePhase::Exiting;
+    g_rt.enter_side=1;
+    g_rt.phase_ticks=0;
+    g_rt.forced_exit=true;
+    g_rt.pull_progress=0;
+    veh_audio::push_cue_3d(veh::SoundCue::PanelRattle,.56f,inst->sim.x/1024,inst->sim.y/1024,inst->sim.z/1024);
+    if(cfg_testing())log("reclaim: driver %d opened %d",driver,car);
+    return Window::Pulling;
+}
+
 int active_model() {
     const VehicleInstance* inst = g_rt.reg_owner.find(g_rt.player_veh);
     return inst ? inst->object_id : -1;
@@ -5937,8 +6164,13 @@ VehicleInstance* find_nearest_boardable(uint8_t* lara, int* out_side) {
         const float rx = lx - inst->sim.x, rz = lz - inst->sim.z;
         const float u = rx * cs - rz * sn;
         const float v = rx * sn + rz * cs;
-        if (std::fabs(u) > def->body.half_width + 540.0f || std::fabs(v) > def->body.front + 260.0f) continue;
-        const float d = std::hypot(rx, rz);
+        const bool occupied = street::occupant(inst->native_item)>=0 && !inst->leased_carrier;
+        const float seat = car_seat_rig(inst->object_id,def).entry_z;
+        if (!street::approachDoor(u, v, def->body.half_width, seat, inst->sim.speed, occupied)) continue;
+        if (inst->role==CarrierRole::TrafficPatrol && !inst->leased_carrier &&
+            street::state().ready && street::state().cabinBytes && street::fleet(inst->native_item) &&
+            !street::owned(inst->native_item) && street::occupant(inst->native_item)<0) continue;
+        const float d = std::hypot(std::fabs(u)-def->body.half_width, v-seat);
         if (d < best_d) {
             best_d = d;
             best = inst;
@@ -5953,6 +6185,10 @@ VehicleInstance* find_nearest_boardable(uint8_t* lara, int* out_side) {
 int offer(uint8_t* lara, std::wstring* out_prompt, bool ko) {
     if (!g_rt.ready || !lara || g_rt.ui.open) return 0;
 
+    if (street::state().modernTransfer) {
+        if(out_prompt)*out_prompt=ko?L"\uc6b4\uc804\uc790 \ud558\ucc28 \uc911":L"Driver getting out";
+        return 3;
+    }
     if (g_rt.phase == RidePhase::TheftWait) {
         if (out_prompt) *out_prompt = ko ? L"\uc9c1\uacb0 \uc2dc\ub3d9 \uc911..." : L"Hot-wiring...";
         return 3;
@@ -5979,7 +6215,8 @@ int offer(uint8_t* lara, std::wstring* out_prompt, bool ko) {
         return 3;
     }
 
-    if (g_rt.phase != RidePhase::Idle) return 0;
+    if (g_rt.phase != RidePhase::Idle || g_rt.legacy.bike_riding || g_rt.legacy.cycle_riding) return 0;
+    if (at<uint16_t>(lara,tr1::ITEM_FLAGS)&tr1::ITEM_AIRBORNE)return 0;
     if (at<int16_t>(tr1::lara_info(), tr1::INFO_GUN_STATUS) != 0) return 0;
     if (at<int16_t>(tr1::lara_info(), tr1::INFO_WATER_STATUS) != 0) return 0;
 
@@ -5989,7 +6226,9 @@ int offer(uint8_t* lara, std::wstring* out_prompt, bool ko) {
     if (!def) return 0;
     if (out_prompt) {
         wchar_t buf[96];
-        if (cand->locked) swprintf_s(buf, ko ? L"%hs \uce68\uc785" : L"Break into %hs", def->name);
+        if (street::occupant(cand->native_item)>=0)
+            swprintf_s(buf, ko ? L"%hs \ud0c8\ucde8" : L"Take %hs from driver", def->name);
+        else if (cand->locked) swprintf_s(buf, ko ? L"%hs \uce68\uc785" : L"Break into %hs", def->name);
         else swprintf_s(buf, ko ? L"%hs \uc6b4\uc804" : L"Drive %hs", def->name);
         *out_prompt = buf;
     }
@@ -6015,10 +6254,8 @@ bool act(uint8_t* lara) {
             return true;
         }
         const veh::VehicleDef* def = g_rt.defs.find(inst->def_id);
-        int exit_side = 1;
-        if (def && !car_door_side_clear(*inst, *def, 1) && car_door_side_clear(*inst, *def, -1)) {
-            exit_side = -1;
-        }
+        const int exit_side=def?clear_exit(*inst,*def):0;
+        if(!exit_side)return true;
         g_rt.phase = RidePhase::Exiting;
         g_rt.phase_ticks = 0;
         g_rt.enter_side = exit_side;
@@ -6026,21 +6263,44 @@ bool act(uint8_t* lara) {
     }
 
     if (g_rt.phase == RidePhase::Idle) {
+        if (g_rt.legacy.bike_riding || g_rt.legacy.cycle_riding || bike_riding() ||
+            (at<uint16_t>(lara,tr1::ITEM_FLAGS)&tr1::ITEM_AIRBORNE))return false;
         int side = 1;
         VehicleInstance* cand = find_nearest_boardable(lara, &side);
         if (!cand) return false;
         const veh::VehicleDef* def = g_rt.defs.find(cand->def_id);
         if (!def) return false;
 
-        // Detach any seated Westborough traffic driver and take clean ownership of the fleet item
-        if (street::state().ready && street::fleet(cand->native_item)) {
-            for (int k = 0; k < street::driverCount; ++k) {
-                if (street::state().drivers[k].car == cand->native_item) {
-                    street::state().drivers[k].car = 0;
-                    street::state().drivers[k].outside = true;
-                }
+        auto& streetState=street::state();
+        const int driver=streetState.ready ? street::occupant(cand->native_item) : -1;
+        const bool paired=motionkit::pairedEntry(cand->object_id,side,driver,
+            handle_lead(g_rt.car_clips.find_clip(cand->def_id,CarRiderPhase::Enter,side))>0);
+        const auto road=paired?doorway_road(*cand,*def):motionkit::RoadGrade{};
+        if(!car_door_side_clear(*cand,*def,side) || (driver>=0 && !driver_path_clear(*cand,paired,road))){
+            streetState.blocked=1;
+            if(cfg_testing())log("vehicles: no safe door path for %d",cand->native_item);
+            return true;
+        }
+        g_rt.exchange_side=0;
+        g_rt.forced_exit=false;
+        g_rt.displaced=paired?driver:-1;
+        if(driver>=0){
+            g_rt.road=road;
+            if(road.valid){
+                cand->sim.pitch=std::asin(-road.car.z.y);
+                cand->sim.roll=std::atan2(road.car.x.y,road.car.y.y);
+                cand->sim.lean=0;
+                if(cfg_testing())log("pair: slope %.3f %.3f chassis %.3f %.3f",road.dx,road.dz,cand->sim.pitch,cand->sim.roll);
             }
-            street::state().parked[cand->native_item] = true;
+            streetState.paired=paired;
+            streetState.modernTransfer=streetState.occupied=true;
+            streetState.passenger=driver;
+            streetState.active=cand->native_item;
+            streetState.transfer=0;
+            g_rt.exchange_side=side;
+            if(cfg_testing())log("vehicles: reserving driver %d in car %d",driver,cand->native_item);
+        }else if(streetState.ready && street::fleet(cand->native_item)){
+            streetState.parked[cand->native_item]=true;
         }
 
         cand->occupied_by_player = true;
@@ -6058,6 +6318,7 @@ bool act(uint8_t* lara) {
         g_rt.approach_z = g_rt.enter_start_z;
         g_rt.approach_yaw = g_rt.enter_start_yaw;
         g_rt.walk_phase = 0.0f;
+        g_rt.entry_match = {};
         g_rt.phase_ticks = 0;
         g_rt.theft_enter_ticks = 0;
         g_rt.drive_log_ticks = 0;
@@ -6095,12 +6356,12 @@ bool act(uint8_t* lara) {
         g_rt.cam_recenter_blend = false;
         g_rt.has_last_drive_frame = false;
         set_vehicle_flag(false);
-        if (door_dist > 95.0f || std::fabs(dyaw) > 0.40f) {
+        if (driver>=0 || door_dist > 95.0f || std::fabs(dyaw) > 0.40f) {
             g_rt.phase = RidePhase::Approaching;
         } else {
             g_rt.enter_blend_x = start_lx - entry_lx;
             g_rt.enter_blend_z = start_lz - entry_lz;
-            if (cand->locked) {
+            if (cand->locked && driver<0) {
                 bool glass_broken = false;
                 for (int d = 0; d < def->door_count; ++d) {
                     if (def->doors[d].board_side == side) {
@@ -6263,9 +6524,15 @@ void notify_traffic_pose(int item, int object_id, float x, float y, float z, flo
     const float dx = x - inst->sim.x;
     const float dy = y - inst->sim.y;
     const float dz = z - inst->sim.z;
-    const float moved = std::hypot(dx, dz);
+    // A rebind or a change of circuit is a discontinuity, never a
+    // high-speed drive across the borough. Reset the interpolation origin.
+    const bool reset = std::fabs(dx)>420 || std::fabs(dz)>420;
+    if(reset) {
+        inst->prev_x=x; inst->prev_y=y; inst->prev_z=z; inst->prev_yaw=yaw;
+    }
+    const float moved = reset ? 0.f : std::hypot(dx, dz);
     inst->sim.x = x; inst->sim.y = y; inst->sim.z = z; inst->sim.yaw = yaw;
-    inst->sim.vx = dx; inst->sim.vy = dy; inst->sim.vz = dz;
+    inst->sim.vx = reset?0:dx; inst->sim.vy = reset?0:dy; inst->sim.vz = reset?0:dz;
     inst->sim.speed = moved;
     inst->room = room;
     if (const veh::VehicleDef* def = g_rt.defs.find(inst->def_id)) {
@@ -6645,6 +6912,7 @@ bool testctl_command(const char* args) {
         if (g_rt.phase == RidePhase::Approaching || g_rt.phase == RidePhase::TheftWait ||
             g_rt.phase == RidePhase::Entering) {
             const char* from_name = ride_phase_name(g_rt.phase);
+            cancel_exchange();
             if (g_rt.phase == RidePhase::TheftWait) veh::theft_abort(g_rt.theft);
             for (int d = 0; d < def->door_count; ++d) inst->door_open[d] = 0.0f;
             if (uint8_t* lara = tr1::lara_item()) {

@@ -15,6 +15,7 @@
 
 #include "common.h"
 #include "game_tr1.h"
+#include "room_visibility.h"
 #include "sha256.h"
 #include "trg_size.h"
 #include "testctl.h"
@@ -22,6 +23,7 @@
 #include "vehicle_rt.h"
 #include <string>
 #include "wide_tex.h"
+#include "editor.h"
 
 // Targets of the exported stubs in stubs.asm (jmp [g_fwd_*]). Until the original DLL is found they point
 // at missing_original(), so a broken install shows a message instead of jumping to address 0.
@@ -198,10 +200,13 @@ int set_room_bounds_hook(void* portal, int16_t room, void* parent) {
     const uintptr_t mx = *reinterpret_cast<const uintptr_t*>(g_base + tr1::RVA_PHD_MXPTR);
     const uintptr_t cap = reinterpret_cast<uintptr_t>(g_base + tr1::RVA_MATRIX_STACK) +
                           (tr1::MATRIX_STACK_SLOTS - 4) * tr1::MATRIX_STRIDE;
-    if (mx >= cap) return 0;
-    if (!was_active) return 1;
-    return at(tr1::ROOM_BOUND_LEFT) < l || at(tr1::ROOM_BOUND_RIGHT) > rt || at(tr1::ROOM_BOUND_TOP) < t ||
-           at(tr1::ROOM_BOUND_BOTTOM) > b;
+    const bool grew = at(tr1::ROOM_BOUND_LEFT) < l || at(tr1::ROOM_BOUND_RIGHT) > rt ||
+                      at(tr1::ROOM_BOUND_TOP) < t || at(tr1::ROOM_BOUND_BOTTOM) > b;
+    if (room >= tr1::MAX_ROOMS_SANITY) return mx < cap && (!was_active || grew);
+    // The first activation overwrites any deferred visit from a previous
+    // frame. Never push past the matrix stack, even on a retry.
+    static PortalExpansion expansion[tr1::MAX_ROOMS_SANITY];
+    return expansion[room].visit(was_active, grew, mx >= cap);
 }
 
 void room_bounds_guard() {
@@ -334,6 +339,24 @@ void* trg_buffer(int32_t size, void* file) {
 
 #include "home_flow.inl"
 
+// Without the campaign's hook (home_flow.inl level()) the map editor's reload in place still needs the runner wrapped.
+int __fastcall editor_level_runner(int number) {
+    for (;;) {
+        editor_level_starting(number);
+        const int r = reinterpret_cast<int(__fastcall*)(int)>(g_base + 0x17180)(number);
+        if (!editor_reload_take(number)) return r;
+    }
+}
+
+// The level runner's opening film (0x171BE: MANSION.FMV for Lara's Home...), not shown for the editor's reload.
+int __fastcall editor_level_film(const char* name) {
+    if (editor_skip_film()) {
+        log("editor: %s skipped (reload in place)", name);
+        return 0;
+    }
+    return reinterpret_cast<int(__fastcall*)(const char*)>(g_base + 0x73a60)(name);
+}
+
 // LoadTRG, then the big buffer goes: everything it keeps is copied out (the geometry to the GPU, the records into
 // the level memory pool) by the time it returns.
 uint64_t load_trg_hook(const char* level) {
@@ -456,6 +479,11 @@ bool init(HINSTANCE self) {
     }
     g_base = reinterpret_cast<uint8_t*>(orig);
     if (home_exit_patch()) campaign::install();
+    if (!story::state().installed &&
+        patch_call(g_base + 0x43c56, g_base + 0x17180, reinterpret_cast<void*>(&editor_level_runner)))
+        log("editor: the level runner wrapped (reload in place)");
+    if (!patch_call(g_base + 0x171be, g_base + 0x73a60, reinterpret_cast<void*>(&editor_level_film)))
+        log("editor: the level's film stays on a reload in place");
     room_bounds_guard();
     hair_range_patch();
     trg_size_patch();
@@ -466,6 +494,7 @@ bool init(HINSTANCE self) {
         k_mods[i]->available = k_mods[i]->init ? k_mods[i]->init() : true;
         log("mod '%s': %s", k_mods[i]->name, k_mods[i]->available ? "available" : "not listed (disabled, or applied at start-up)");
     }
+    editor_init();
     wide::hook_shaders();   // after rock's hooks: the room shaders are linked again before it copies them
 
     g_orig_lara_control = reinterpret_cast<LaraControlFn>(g_base + tr1::RVA_LARA_CONTROL);
@@ -631,7 +660,7 @@ UINT cfg_vk(const wchar_t* section, const wchar_t* key, const wchar_t* def_name)
 
 bool game_focused() {
     HWND fg = GetForegroundWindow();
-    if (!fg) return false;
+    if (!fg || editor_owns_window(fg)) return false;   // (typing into the editor's prompt is not playing)
     DWORD pid = 0;
     GetWindowThreadProcessId(fg, &pid);
     return pid == GetCurrentProcessId();

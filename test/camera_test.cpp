@@ -39,7 +39,9 @@ void cfg_str(const wchar_t* sec, const wchar_t* key, const wchar_t* def, wchar_t
 static bool g_aiming = true;
 bool aim_mode_now() { return g_aiming; }
 bool quest_camera(int*, int*, int*, int*, int*, int*) { return false; }
-bool bike_riding() { return false; }
+bool editor_camera(int*, int*, int*, int*, int*, int*) { return false; }
+static bool g_riding = false;
+bool bike_riding() { return g_riding; }
 static bool g_camera_held = false, g_mouse_held = false;
 void input_camera_hold(bool on) { g_camera_held = on; }
 void wheel_camera_mouse(bool on) { g_mouse_held = on; }
@@ -469,6 +471,41 @@ int main() {
     printf("    weapons out: her upper body at %.3f of the width\n", na.screen_x);
     check(na.screen_x < 0.45 && na.back > 900.0, "weapons out without the aim mode: the shoulder shift is back");
     put<int16_t>(tr1::lara_info(), tr1::INFO_GUN_STATUS, 0);
+    g_aiming = true;
+
+    // Check both bands of the Home height filter using the actual hook.
+    g_aiming = false;
+    auto chase = [](int dz, int dy) {
+        reinterpret_cast<void(__fastcall*)(int, int, int, int, int, int, int)>(g_hook)
+            (0, -900 + dy, -1600 + dz, 0, -600 + dy, dz, 0);
+    };
+    for (bool ride : {false, true}) {
+        g_riding = ride;
+        chase(0, 0);
+        const int start_y = g_out[1];
+        bool smooth = true;
+        for (int i = 1; i <= 12; ++i) {
+            chase(i * 40, i % 2 ? 12 : -12);
+            smooth = smooth && std::abs(g_out[1] - start_y) <= 4 &&
+                     std::abs(g_out[4] + 600) <= 4 && g_out[5] == i * 40;
+        }
+        check(smooth, ride ? "suspension damped without delaying steering" : "stride damped without delaying running");
+        chase(500, 160);
+        check(g_out[4] == -440, "large vertical changes are immediate");
+        chase(-500, 176);
+        check(g_out[4] == -424, "position cut resets history");
+    }
+    g_riding = false;
+    chase(0, 0);
+    put<uint16_t>(lara, tr1::ITEM_FLAGS, tr1::ITEM_AIRBORNE);
+    chase(0, 16);
+    check(g_out[4] == -584, "jumps bypass damping");
+    put<uint16_t>(lara, tr1::ITEM_FLAGS, 0);
+    chase(0, 0);
+    put<int32_t>(g_base, tr1::RVA_LEVEL_NUMBER, 1);
+    chase(0, 16);
+    check(g_out[4] == -584, "stock levels bypass damping");
+    put<int32_t>(g_base, tr1::RVA_LEVEL_NUMBER, 0);
     g_aiming = true;
 
     printf("7. Probing cost\n");

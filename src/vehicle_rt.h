@@ -9,6 +9,8 @@
 #include "vehicle_pool.h"
 #include "home_weather.h"
 
+namespace trmod { namespace owner { enum class Window; } }
+namespace trmod { namespace motionkit { struct RoadGrade; } }
 namespace trmod { namespace veh_rt {
 
 // Startup / lifecycle
@@ -33,6 +35,8 @@ bool is_leased_or_owned(int native_item);
 bool is_runtime_controlled(int native_item);
 int  active_item();
 int  active_model();
+motionkit::RoadGrade exchange_road(int car);
+owner::Window owner_window(int car,int driver,bool latch,float& progress);
 
 // Boarding / exit / bail / garage prompts and Action key handler
 int  offer(uint8_t* lara, std::wstring* out_prompt, bool ko);

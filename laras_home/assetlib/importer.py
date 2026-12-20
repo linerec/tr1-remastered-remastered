@@ -477,6 +477,13 @@ class GYMTarget:
             self._game_dds_map[key] = nid
             return nid
         while self._next_hd_id in self._taken_tex:
+            # Rebuilding over an installed scenery pack should not shift every layer ID.
+            # Still stage the picture: the output must work on a clean installation.
+            existing = self.tex_dir_1 / f'{self._next_hd_id}.DDS'
+            if (existing.is_file() and self._next_hd_id not in self._staged_dds
+                    and not (self.stage_src and (self.stage_src / 'TEX' / existing.name).exists())
+                    and existing.read_bytes() == src_path.read_bytes()):
+                break
             self._next_hd_id += 1
         nid = self._next_hd_id
         self._taken_tex.add(nid)
@@ -1336,6 +1343,7 @@ class GYMTarget:
         brightness: float = 1.0,
         relight: bool | str = 'auto',
         from_recipe_only: bool = False,
+        center_hd: bool = False,
         align_hd_bottom: bool = True,
         snap_to_ground: bool = False,
         double_sided: bool = False,
@@ -1380,8 +1388,16 @@ class GYMTarget:
 
         hd_parts = geom['hd_parts']
         y_shift_local = -self._parts_hd_bottom_y(hd_parts) if (align_hd_bottom and hd_parts) else 0
-        if y_shift_local:
-            hd_parts = self._shift_parts_local(hd_parts, 0, y_shift_local, 0)
+        # Existing recipes keep their authored origin. Library kits rotate
+        # around the preview centre (a cropped room may start many blocks away).
+        dx = dz = 0
+        if center_hd and hd_parts:
+            if classic_mesh:
+                raise ValueError('A centred HD kit cannot have an unshifted classic mesh')
+            points = np.concatenate([p['verts']['p'][:, :3][p['indices']] for p in hd_parts]).astype(np.int32)
+            dx, dz = (int(v) for v in -((points.min(axis=0) + points.max(axis=0)) // 2)[[0, 2]])
+        if dx or dz or y_shift_local:
+            hd_parts = self._shift_parts_local(hd_parts, dx, y_shift_local, dz)
 
         if snap_to_ground and hd_parts:
             wpts_tmp = self._preview_world_pts(hd_parts, x, 0.0, z, yaw, scale)

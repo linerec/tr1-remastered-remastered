@@ -340,7 +340,7 @@ inline TestctlVehFn& testctl_veh_handler() { static TestctlVehFn fn = nullptr; r
 
 // --- input gate (gate.cpp): while a TRR screen that takes the keyboard is open the game reads no input; afterwards
 // what is still held is ignored until let go. Any thread. ---
-enum { GATE_MENU = 1, GATE_MAP = 2, GATE_DIALOGUE = 4, GATE_TOWN = 8 };
+enum { GATE_MENU = 1, GATE_MAP = 2, GATE_DIALOGUE = 4, GATE_TOWN = 8, GATE_EDITOR = 16 };
 inline volatile LONG& town_editor(){static volatile LONG mode=0;return mode;}
 inline bool town_editing(){return town_editor()!=0;}
 void input_gate_set(int source, bool on);

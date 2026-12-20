@@ -157,6 +157,27 @@ The even way is not for every computer: the day after, with a virtual display be
 frames a second in a window and the game's own way 60 (`DwmFlush` alone came back 52 times a second there, every eighth time after two pictures).
 So `swap_pick.h` times the frames, tries the game's own way for a second when they come late, keeps the faster one and looks again after 2, 4, 8 ...
 minutes (trr.log: "frames to the screen"). `[rock] swap_pick=0` in a `trr_test.ini` switches that off, for comparing the modes.
+At Home with V-sync, the automatic fallback keeps the GPU completion wait (mode 1). Mode 1 skips the A/B speed comparison.
+In a window, three consecutive long waits inside DwmFlush (at least 80 ms and at least four display periods) also trigger
+the fallback, even if the frames exceed the 250 ms loading filter. A retry ends on its first such wait.
+At Home, if three out of sixteen driver swaps themselves block that long after the GPU fence, the same automatic
+setting temporarily paces finished frames by the refresh clock instead (internal mode 6). Driver sync is tried again
+after 30 s, backing off to 4 minutes on repeated stalls. Probes wait for half a second of stillness and abort
+on the first blocked swap in the first 16 frames. V-sync off, explicit mode 0 and swap_pick=0 bypass this.
+The unarmed Home chase camera damps small vertical oscillations on foot and in vehicles at control tick rate.
+Large height changes, cuts, airborne jumps, aiming, look, editor, fixed and scripted views bypass the filter.
+In the test channel, `camtrace N` (0..1200, 0 stops) logs the next N LookAt calls plus matching world frames.
+Each camtrace row gives QPC ticks, player xyz, original eye and target, rendered eye and target, roll, camera type,
+riding and override flags. Each viewtrace gives QPC ticks, blend fraction (0..256), eye and view axis at draw time.
+For a flash, check trr.log for `incomplete Home frame` (a missing camera or unfinished post-processing in play, rate-limited)
+and `frames to the screen` (presentation changes). The test channel also counts these misses over 120 world frames.
+Neither the counters nor the game's internal shots can verify what the display actually showed.
+At Home, [rock] sight_fade controls the maximum foreground fade in percent (90 by default, 0 disables it).
+The world shader projects a soft corridor from the camera to the player and leaves the floor and the player's
+end of the ray intact. On supported hardware, a 32-bit storage buffer at binding 5 records the nearest
+obstructing surface per pixel. The post pass checks the scene depth and composites it once, even across
+multiple cabin walls. Older drivers use a stationary screen-door pattern. Editor, photo, dialogue and
+riding views skip the effect. The test channel can vary the setting in trr_test.ini while the game is running.
 (10) **Beyond 128 blocks.** `HairControl` (0x568D0) takes the braid's joints out of a matrix in world units << 14, which wraps at 131072 units:
 east of the beach her braid stood on end. `hair_range_patch` (proxy.cpp) puts each joint back next to the one before. Whatever else keeps
 whole-world positions in a matrix has the same limit; everything else seen so far works relative to the item or the view.
@@ -265,6 +286,9 @@ powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome <town> -Cinema <
   window can stay small behind other windows while the owner works: `hold <keys> <polls>` (`fwd back left right jump
   draw action walk look stepl stepr roll inv enter esc`, joined by `+`, or a hex mask), `release`, `wait <polls>`,
   `tp x y z room yaw` (ItemNewRoom, the camera with her), `gesture <name>` (Home standing gesture),
+  `town inspect <item>` (Home traffic, rider and pedestrian state), `town stage <item> <x> <z> <yaw>`
+  (Home collision test, temporarily hold an existing pedestrian 78/79 or traffic car 85/88 on a nearby
+  floor within eight sectors for up to 600 ticks, coordinates in world units and yaw in degrees),
   `alarm` (Home crowd alarm with the optional `--spar` build), `shot <png>` (the frame read back from GL after Rough Rock's
   finish), `shotui <png>` (with the dialogue overlay) and `shotmap <n> <png>` (with the map drawn offscreen
   without taking input). For `shotmap`, use 0 to centre on Lara, 1 and up to centre on a quest destination in
@@ -314,6 +338,9 @@ powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome <town> -Cinema <
   (`stb_vorbis.c`, public domain, compiled once in `vorbis.c`), the mixer; no game access, `test/sound_test.cpp`) and
   `sound.cpp` (the hooks, which room is what space, the host's volumes; `test/sound_runtime.cpp`). The format is
   `docs/SOUNDS.md`, also in the zip. Settings `[sound]` in trr.ini.
+- Home interactions use `motion_match.h` for short searches inside authored clips, `contact_ik.h` for
+  gaze, chest and four limb goals, and `balance_response.h` for recovery after an impulse. The first use
+  is a [two-actor vehicle entry](ACTOR_CONTACTS.md).
 - Settings: `trr.ini` (documented inline, one section per mod). A 1.x `trmod.ini` is read when there is no `trr.ini`.
 - Engine limits: `trg_size.h` (a `.TRG` up to 2 GiB - 1), `wide_tex.cpp` (up to 2047 HD pictures a level; section 1,
   "After 2.9.0-beta"). Test channel: `testctl.cpp` (section 3).

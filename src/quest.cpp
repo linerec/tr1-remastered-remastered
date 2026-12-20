@@ -41,11 +41,14 @@
 #include "spar.h"
 #include "fight_style.h"
 #include "driver_pose.h"
+#include "vehicle_exchange.h"
+#include "driver_response.h"
 #include "bystander_pose.h"
 #include "crowd_response.h"
 #include "encounter.h"
 #include "town_places.h"
 #include "errands.h"
+#include "market_props.h"
 #include "residents.h"
 #include "town_day.h"
 #include "home_daylight.h"
@@ -118,9 +121,11 @@ struct NpcRun {
     bool turning = false;         // a `turn` action
     int16_t turn_yaw = 0;
     RouteRun route;
+    int lane=-1;                 // script row of the current Home circuit
+    street::RoadMotion motor;
     int route_anim = 0;           // 0 idle, 1 start, 2 loop, 3 stop
     bool route_moving = false;
-    int route_held = 0;           // ticks another NPC has stood in the way
+    int route_held = 0;           // ticks blocked on foot, or stopped in a traffic queue
     int gesture = -1;             // the animation of the gesture it makes now (counted from base)
     bool greeted = false;         // Lara has had its `greet` since she came
 };
@@ -593,7 +598,9 @@ bool npc_move(uint8_t* it, int idx, int x, int z) {
 
 namespace life { void event(int item, residents::Event cause); }
 void street_event(crowd::Incident event,int source,int victim=-1,int driver=-1);
+namespace dressing {void vehicle(int model,street::Pose a,street::Pose b);}
 #include "street_npc.inl"
+#include "prop_runtime.inl"
 bool lara_free(uint8_t* lara);
 bool traffic_stop(int car,int model,street::Pose from,street::Pose to,uint8_t* lara);
 bool spar_clear(uint8_t* from, uint8_t* to, bool dialogue=false);
@@ -644,6 +651,11 @@ int patrol_occupied(size_t k, uint8_t* lara, int x, int z) {
     for (size_t j = 0; j < g_npc.size(); ++j)
         if (j != k && g_npc[j].item >= 0 && !grounded_npc(g_npc[j].item)) {
             const int other=g_npc[j].item;
+            // The occupied car already passed the oriented footprint test above.
+            // A full turning circle would prevent its owner reaching the latch.
+            const int walker=g_npc[k].item;
+            if(street::driver(walker) && bodies[walker].reclaim.car==other &&
+               street::fleet(other) && veh_rt::active_item()==other)continue;
             // People yield to traffic. A moving vehicle still has a physical front bumper.
             if ((traffic && street::person(other)) || (driver && other == streetState.active)) continue;
             if (close(item_at(other),radius+std::fmax(160.0,g_script.npcs[j].solid*kBlock))) return 2;
@@ -674,6 +686,8 @@ void patrol_animation(NpcRun& r, const Npc& d, uint8_t* it, bool moving) {
         ++at<int16_t>(it, tr1::ITEM_FRAME);
     }
 }
+
+#include "road_traffic.inl"
 
 void patrol_tick(size_t k, uint8_t* lara, bool in_scene) {
     NpcRun& r = g_npc[k];
@@ -784,6 +798,9 @@ void patrol_tick(size_t k, uint8_t* lara, bool in_scene) {
     }
 }
 
+// Test channel only: hold staged walkers just long enough for a repeatable
+// approach. An impact always takes control immediately.
+int stageWait[street::capacity]{};
 void npcs_tick(uint8_t* lara) {
     const int lx = at<int32_t>(lara, tr1::ITEM_POS_X), lz = at<int32_t>(lara, tr1::ITEM_POS_Z);
     for (size_t k = 0; k < g_npc.size(); ++k) {
@@ -836,9 +853,17 @@ void npcs_tick(uint8_t* lara) {
             c.phase=4;
             if(cfg_testing())log("town: %s left building",d.id.c_str());
         }
+        if(street::state().ready && street::fleet(r.item) && road::loop(d)){
+            road::drive(k,lara);
+            continue;
+        }
         if(street::state().ready&&street::fleet(r.item)&&street::state().wait[r.item]>0){
             --street::state().wait[r.item];
             continue;
+        }
+        if(street::person(r.item) && stageWait[r.item]>0){
+            if(bodies[r.item].down)stageWait[r.item]=0;
+            else { --stageWait[r.item]; continue; }
         }
         if(street::person(r.item))bodies[r.item].personal.tick();
         if (body_tick(r, d, it) || spar_reaction(k, it, lara) || witness_tick(k,it,lara) ||
@@ -2280,9 +2305,13 @@ void session_reset(int level, const char* why) {
     barriers_release(why);
     g_flags.clear();
     g_seen.clear();
+    std::memset(stageWait,0,sizeof stageWait);
     auto& chapter=story::state();
+    // The riverside ramp adds a room without changing the scripted manor.
+    const int roomCount = *reinterpret_cast<int16_t*>(g_base+tr1::RVA_ROOM_COUNT);
     chapter.reset(level==0 && chapter.installed && g_script.talk_index("natla_call")>=0 &&
-                  *reinterpret_cast<int16_t*>(g_base+tr1::RVA_ROOM_COUNT)==199);
+                  (roomCount==199 || roomCount==200));
+    if(level==0 && cfg_testing())log("story: Home rooms %d prologue %d",roomCount,int(chapter.inHome));
     if (chapter.inHome && cfg_int(L"quests", L"original_briefing", 0)) g_flags.insert("original_briefing");
     if(chapter.inHome && cfg_testing())chapter.cheat=cfg_int(L"test",L"tr1_complete",0)!=0;
     for (const wchar_t* p = g_start_flags; *p;) {   // "dressed, gate_open"
@@ -2360,6 +2389,7 @@ void tick() {
     social::begin(lara);
     habits::jobs::begin();
     npcs_tick(lara);
+    if(timer%15==0)road::populate(lara);
     drivers_tick(lara);
     borough::vehicle_lamps();
     {
@@ -2830,6 +2860,7 @@ void quest_test_follow(int item,int ticks,int dx,int dy,int dz) {
 
 void quest_test_town(const char* cmd){
     if(g_dead || !cmd || !cfg_testing())return;
+    if(g_sess.level==0 && !std::strcmp(cmd,"props")){dressing::inspect();return;}
     int shot=0,ms=0;
     if(cinema_cue() && sscanf_s(cmd,"frame %d %d",&shot,&ms)==2 && ms>=0){
         const auto& t=g_script.talks[g_scene.talk];
@@ -2856,6 +2887,51 @@ void quest_test_town(const char* cmd){
     }
     if(cinema_cue() && !std::strcmp(cmd,"resume")){show_line();return;}
     if(cinema_cue() && !std::strcmp(cmd,"wrap")){end_talk(true);return;}
+    if(g_sess.level==0 && street::state().ready && !g_scene.on && !g_run.on && tr1::lara_item()){
+        int i=-1,x=0,z=0,deg=0;
+        auto& st=street::state();
+        if(!std::strcmp(cmd,"traffic")){
+            for(const auto& r:g_npc)if(street::fleet(r.item) && r.lane>=0){
+                const auto p=street_pose(item_at(r.item));
+                log("traffic: %d lane %d at %.0f %.0f yaw %.1f speed %d courtesy %d side %d driver %d",
+                    r.item,r.lane,p.x,p.z,p.yaw*180/street::pi,r.motor.speed,r.motor.courtesy,
+                    st.yield[r.item],street::occupant(r.item));
+            }
+            return;
+        }
+        const bool stage=sscanf_s(cmd,"stage %d %d %d %d",&i,&x,&z,&deg)==4;
+        if((stage || sscanf_s(cmd,"inspect %d",&i)==1) &&
+           (street::fleet(i) || street::person(i) || i==83 || i==240 || i==239)){
+            auto it=item_at(i);
+            const int id=at<int16_t>(it,tr1::ITEM_OBJECT);
+            auto lara=tr1::lara_item();
+            const auto here=street_pose(lara);
+            if(stage){
+                if((i!=78 && i!=79 && i!=85 && i!=88 && i!=91) || veh_rt::is_runtime_controlled(i) ||
+                   street::owned(i) || std::hypot(x-here.x,z-here.z)>8192 || deg<0 || deg>=360)return;
+                int16_t room=at<int16_t>(lara,tr1::ITEM_ROOM);
+                int ceiling=0;
+                const int y=floor_at(x,int(here.y)-256,z,&room,&ceiling);
+                if(y==tr1::NO_HEIGHT || ceiling==tr1::NO_HEIGHT || y-ceiling<900 || std::fabs(y-here.y)>300)return;
+                if(room!=at<int16_t>(it,tr1::ITEM_ROOM))
+                    reinterpret_cast<NewRoomFn>(g_base+tr1::RVA_ITEM_NEW_ROOM)(i,room);
+                at<int32_t>(it,tr1::ITEM_POS_X)=x;
+                at<int32_t>(it,tr1::ITEM_POS_Y)=y;
+                at<int32_t>(it,tr1::ITEM_POS_Z)=z;
+                at<int16_t>(it,tr1::ITEM_ROT_Y)=yaw_of(deg);
+                if(street::fleet(i)){
+                    st.wait[i]=600;
+                    for(int j=0;j<2;++j)veh_rt::notify_traffic_pose(i,id,float(x),float(y),float(z),street_pose(it).yaw,room,false);
+                }else stageWait[i]=600;
+            }
+            auto a=street_pose(it);
+            log("roadtest: %d model %d at %.0f %.0f %.0f room %d yaw %.1f driver %d hp %d down %d height %.0f ride %d speed %.1f Lara HP %d",
+                i,id,a.x,a.y,a.z,int(at<int16_t>(it,tr1::ITEM_ROOM)),a.yaw*180/street::pi,street::occupant(i),
+                int(at<int16_t>(it,tr1::ITEM_HITPOINTS)),int(bodies[i].down),-bodies[i].body.p[0].y,
+                st.rider.model,st.rider.speed,int(at<int16_t>(lara,tr1::ITEM_HITPOINTS)));
+            return;
+        }
+    }
     townEdit::test(cmd);
 }
 
@@ -3014,6 +3090,13 @@ void street_contact(int item,int model,street::Pose before,street::Pose after,bo
 }
 
 bool quest_npc_push(double x, double y, double z, double radius, double* dx, double* dz, int ignoreItem, bool moving, int* car, bool ignoreFleet) {
+    if(story::state().inHome && rock_mod.on && g_sess.level==0 && x>=9600 && x<=19000 && z>=49000 && z<=53800){
+        street::V shift{};
+        if(market::push({float(x),float(y),float(z)},float(radius),shift)){
+            *dx=shift.x;*dz=shift.z;
+            return true;
+        }
+    }
     for (size_t k = 0; k < g_npc.size() && k < g_script.npcs.size(); ++k) {
         if (g_npc[k].item < 0 || g_script.npcs[k].solid <= 0) continue;
         const int item=g_npc[k].item;
@@ -3059,5 +3142,18 @@ int ai_indicator() {
     return s < 0 ? cfg_int(L"residents", L"ai_indicator", 2) : s;
 }
 void ai_indicator_set(int show) { life::g_ai_show = show < 0 || show > 2 ? 2 : show; }
+
+// The editor (editor.cpp): the sectors the closed barriers hold as walls now, each with its barrier's id. Game thread.
+void quest_barrier_cells(std::vector<const uint8_t*>* cells, std::vector<std::string>* ids) {
+    cells->clear();
+    ids->clear();
+    for (size_t i = 0; i < g_bar.size() && i < g_script.barriers.size(); ++i) {
+        if (!g_bar[i].closed) continue;
+        for (const SavedCell& c : g_bar[i].cells) {
+            cells->push_back(c.p);
+            ids->push_back(g_script.barriers[i].id);
+        }
+    }
+}
 
 }  // namespace trmod

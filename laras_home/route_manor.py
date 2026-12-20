@@ -1375,9 +1375,12 @@ def patch_manor_approach(L, tm: TrgEditor) -> None:
         set_sector_floor(L, r82, ix, iz_gap, c_gap, c_gap, c_gap, c_gap)
         r82.sectors[ix * r82.nz + iz_gap][5] = r82.sectors[ix * r82.nz + (iz_gap - 1)][5]
 
-    # Only clip Classic & TRG hedge/grass across [87..92] at z=75..76 and strictly inside [x_w0..x_e1] at z=76..82.
-    _clip_or_filter_ew_wall_quads(cr82, {country.OT['hedge'], country.OT['hedge_top'], country.OT['grass']},
-                                  87 * S, 92 * S, 75 * S + 16, 76 * S - 16)
+    # Both clippers use strict overlap. Include the hedge panels exactly on z=75
+    # and 76, but keep the grass cut inset to preserve adjoining terrain.
+    gate_band = (87 * S, 92 * S, 75 * S - 1, 76 * S + 1)
+    grass_band = (87 * S, 92 * S, 75 * S + 16, 76 * S - 16)
+    _clip_or_filter_ew_wall_quads(cr82, {country.OT['hedge'], country.OT['hedge_top']}, *gate_band)
+    _clip_or_filter_ew_wall_quads(cr82, {country.OT['grass']}, *grass_band)
     _clip_or_filter_ew_wall_quads(cr82, {country.OT['hedge'], country.OT['hedge_top'], country.OT['grass']},
                                   x_w0, x_e1, 76 * S + 16, 83 * S)
 
@@ -1387,7 +1390,8 @@ def patch_manor_approach(L, tm: TrgEditor) -> None:
         if rc[0] != 0 or rc[6] == 0:
             continue
         tris = tm.get_submesh_tris(82, ri)
-        tris2 = _clip_tris_x_band(tm, tris, r82, 87 * S, 92 * S, 75 * S + 16, 76 * S - 16, {hedge_l, grass_l})
+        tris2 = _clip_tris_x_band(tm, tris, r82, *gate_band, {hedge_l})
+        tris2 = _clip_tris_x_band(tm, tris2, r82, *grass_band, {grass_l})
         tris3 = _clip_tris_x_band(tm, tris2, r82, x_w0, x_e1, 76 * S + 16, 82 * S + 200, {hedge_l, grass_l})
         if len(tris3) != len(tris) or not np.array_equal(tris3, tris):
             tm.set_submesh_tris(82, ri, tris3)

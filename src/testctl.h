@@ -13,10 +13,12 @@
 //                                    -1 selects the player, 0 polls stops the camera.
 //   beside <item> <side>   position beside a Home road vehicle (84..129, right 1 or left -1)
 //   alarm                 nearby disturbance for the Home crowd (no inventory or quest changes)
+//   town props              log loose props, ground probes and cable samples (Home only)
 //   town frame <shot> <ms>  hold a shot inside an active timed talk (town resume restarts the line, town wrap ends it)
 //   town chat <text>      open the nearby resident editor with a UTF-8 question (wait a tick before send)
 //   town menu             open the resident memory settings
 //   town up/down/left/right/send/close   one editor action without touching the keyboard
+//   town traffic           log the active Home circuits, position, yaw, speed, wait and driver per car
 //   town weather auto|clear|rain|wet   Home weather for this test session
 //   town weather snow | choose clear|rain|snow|auto | hour auto|morning|noon|evening|night   the player's choices (weather.h)
 //   town time HH:MM       advance to that borough time (00:00 through 23:59, next day if earlier)
@@ -40,6 +42,7 @@
 // <dir>\trr_focus.txt (optional, read at start): the window handle (decimal) that was in front when the test started
 // the game; the game takes the front when it starts and gives it back there during its first 30 seconds.
 #pragma once
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -50,6 +53,9 @@
 
 namespace trmod {
 namespace testctl {
+
+// camtrace N: record the next N rendered views in the test log, up to 1200.
+inline std::atomic<int>& camera_samples() { static std::atomic<int> count{0}; return count; }
 
 void install();   // proxy init, before the mods: the SwapBuffers hook (rock's then goes around it)
 // The game's input poll returned `flags` (gate.cpp, block: its axes block): the commands run, the keys held are added.

@@ -42,14 +42,92 @@ void street_event(crowd::Incident event,int source,int victim,int driver) {
     if(event==crowd::Noise)log("spar: nearby alarm, %d witnesses",count);
 }
 
-bool witness_tick(size_t k,uint8_t* it,uint8_t*) {
+// Walk back around the open door. Never warp to it or pursue a departing car.
+bool reclaim_tick(size_t k,uint8_t* it,uint8_t* lara) {
+    const int i=g_npc[k].item;
+    auto& s=bodies[i];
+    auto& r=s.reclaim;
+    auto& seen=s.attention;
+    const auto& d=street::state().drivers[i-street::firstDriver];
+    auto stop=[&](){
+        if(cfg_testing())log("reclaim: end %d age %d walk %.0f blocked %d",i,r.age,r.travel,r.blocked);
+        r={};
+        s.pace={};
+        npc_set_anim(it,d.idle);
+        return false;
+    };
+    if(!d.outside || d.car!=r.car || !spar_person(i) || seen.response==crowd::Scatter ||
+       g_scene.on || g_run.on || g_npc[k].walking || g_npc[k].turning)return stop();
+    float progress=0;
+    auto w=veh_rt::owner_window(r.car,i,false,progress);
+    if(w==owner::Window::Gone)return stop();
+    const auto car=street_pose(item_at(r.car));
+    const auto pos=street_pose(it);
+    const auto pt=street::relative(car,pos.x,pos.z);
+    const float u=owner::standX-pt.u,v=owner::standZ-pt.v;
+    const float dist=std::hypot(u,v);
+    if(dist>1700 || std::fabs(pos.y-car.y)>400)return stop();
+    const float cs=std::cos(car.yaw),sn=std::sin(car.yaw);
+    const float dx=cs*u+sn*v,dz=cs*v-sn*u;
+    auto& yaw=at<int16_t>(it,tr1::ITEM_ROT_Y);
+    const bool pulling=w==owner::Window::Pulling;
+    const bool atDoor=dist<5;
+    const int16_t face=(atDoor || pulling)?yaw_to(-325*cs+218*sn,325*sn+218*cs):yaw_to(dx,dz);
+    yaw=turn_toward(yaw,face,0xac0);
+    const bool facing=std::abs(int(int16_t(face-yaw)))<0x900;
+    bool walking=false;
+    // Keep facing the seat and step back as the rider comes over the sill.
+    // Use the normal collision checks even if a witness has moved up behind us.
+    const bool retreat=pulling && progress>.65f;
+    const bool move=!pulling && !atDoor && facing;
+    if(move){
+        const float step=std::fmin(dist,12+std::fmin(25.f,r.travel*.11f));
+        walking=social::step(k,it,lara,dx*step/dist,dz*step/dist);
+        if(walking)r.travel+=step;
+    }
+    if(retreat){
+        const float back=street::ramp(progress,.65f,.91f);
+        const float out=std::fmin(28.f,owner::standX+235*back-pt.u);
+        if(out>1){
+            walking=social::step(k,it,lara,out*cs-5*sn,-out*sn-5*cs);
+            if(walking)r.travel-=out;
+        }
+    }
+    if(!r.advance(w,atDoor && facing,move && !walking))return stop();
+    if(!pulling && r.latch()){
+        w=veh_rt::owner_window(r.car,i,true,progress);
+        if(w!=owner::Window::Pulling)return stop();
+    }
+    const auto& rig=street::state().rigs[street::state().slots[i].oid];
+    auto& f=s.body.out;
+    if(!read_pose(d.idle,-1,rig.n,f))return stop();
+    spar::Mind pose{};
+    pose.mood=spar::Rush; pose.travel=r.travel;
+    spar_pose(rig,f,pose,walking);
+    if(atDoor && !retreat){
+        const auto road=veh_rt::exchange_road(r.car);
+        const motionkit::ActorSpace a{{pt.u,pos.y-car.y,pt.v},yaw*street::pi/32768-car.yaw};
+        const auto action=owner::sample(progress);
+        const float reach=street::ramp(float(r.ready),0,12)*(1-street::ramp(progress,.46f,.63f));
+        const float gap=owner::driver(f,rig,a,road,action,reach);
+        if(cfg_testing() && action.hold==1)log("reclaim: owner %.2f gap %.1f",progress,gap);
+    }
+    update_body(it,i,s);
+    return true;
+}
+
+bool witness_tick(size_t k,uint8_t* it,uint8_t* lara) {
     auto& r=g_npc[k];
     int i=r.item;
     if(!street::person(i))return false;
     auto& s=bodies[i];
     auto& seen=s.attention;
+    if(street::driver(i) && s.reclaim.car && (!seen.remaining || seen.response==crowd::Scatter)){
+        if(reclaim_tick(k,it,lara))return true;
+    }
     if(!seen.remaining){seen.tick();return false;}
     if(g_scene.on || g_run.on || r.walking || r.turning){
+        s.reclaim={};
         seen={};
         npc_set_anim(it,r.base+(std::max)(0,g_script.npcs[k].anim_idle));
         return false;
@@ -82,7 +160,8 @@ bool witness_tick(size_t k,uint8_t* it,uint8_t*) {
     std::memcpy(s.body.out.bounds,stand.bounds,sizeof(stand.bounds));
     update_body(it,i,s);
     seen.tick();
-    if(flee && age>=12 && spar_ready()){
+    if(flee && age>=12 && (spar_ready() || street::driver(i))){
+        if(cfg_testing() && street::driver(i))log("reclaim: driver %d running away",i);
         auto& m=s.mind;
         m.mood=spar::Flee;m.life=seen.remaining;m.wind=m.blocked=0;
         m.fromIncident=true;m.dangerX=seen.x;m.dangerZ=seen.z;
@@ -168,30 +247,52 @@ void drivers_tick(uint8_t* lara) {
         const int id=at<int16_t>(car,tr1::ITEM_OBJECT);
         const auto b=street::spec(id);
         const int time=s.passenger==i && d.car==s.active?s.transfer:0;
-        const float t=spar::ease((time-6.f)/25.f);
+        const bool paired=time>0 && s.paired;
+        const auto key=paired?motionkit::sampleExchange(float(time),id):motionkit::ExchangeKey{};
+        const float t=paired?.3f*street::ramp(float(time),4,16)+.38f*key.rise+
+            .32f*street::ramp(float(time),31,46):spar::ease((time-6.f)/25.f);
         const float aside=spar::ease((time-23.f)/15.f);
-        const float u=174+(b.door+105-174)*spar::ease((time-9.f)/21.f)+195*aside;
-        const float v=b.seat-24+24*t+311*aside;
+        const float seatU=id==138?174.f:156.f, seatV=id==138?b.seat-24:52.f;
+        const float u=paired?key.driver.origin.x:seatU+(b.door+105-seatU)*spar::ease((time-9.f)/21.f)+195*aside;
+        const float v=paired?key.driver.origin.z:seatV+(b.seat-seatV)*t+311*aside;
         const float x=q.x+std::cos(q.yaw)*u+std::sin(q.yaw)*v;
         const float z=q.z-std::sin(q.yaw)*u+std::cos(q.yaw)*v;
         int16_t room=at<int16_t>(car,tr1::ITEM_ROOM);
         int h=floor_at(int(x),int(q.y)-256,int(z),&room);
-        if(h==tr1::NO_HEIGHT || std::fabs(h-q.y)>120)h=int(q.y);
+        const auto road=s.paired && s.passenger==i?veh_rt::exchange_road(d.car):motionkit::RoadGrade{};
+        if(h==tr1::NO_HEIGHT || std::fabs(h-q.y)>(road.valid?400:120)){
+            h=int(q.y);
+            room=at<int16_t>(car,tr1::ITEM_ROOM);
+        }
         if(room!=at<int16_t>(it,tr1::ITEM_ROOM))
             reinterpret_cast<NewRoomFn>(g_base+tr1::RVA_ITEM_NEW_ROOM)(i,room);
         at<int32_t>(it,tr1::ITEM_POS_X)=int(std::lround(x));
         at<int32_t>(it,tr1::ITEM_POS_Y)=h;
         at<int32_t>(it,tr1::ITEM_POS_Z)=int(std::lround(z));
         auto& yaw=at<int16_t>(it,tr1::ITEM_ROT_Y);
-        yaw=int16_t(at<int16_t>(car,tr1::ITEM_ROT_Y)+int(5300*std::sin(t*street::pi)));
+        yaw=int16_t(at<int16_t>(car,tr1::ITEM_ROT_Y)+int(paired?key.driver.yaw*32768/street::pi:5300*std::sin(t*street::pi)));
         flags&=uint16_t(~tr1::ITEM_STATUS_MASK);
-        if(time>=street::handoverTicks){
+        if(time>=(paired?motionkit::exchangeEnd:street::handoverTicks)){
             s.passenger=s.transfer=0;
             s.occupied=false;
+            if(s.modernTransfer){
+                s.parked[d.car]=true;
+                s.active=-1;
+                s.modernTransfer=s.paired=false;
+            }
             d.outside=true;
             run.item=i;run.base=d.idle;run.home_yaw=yaw;
             npc_set_anim(it,d.idle);
             street_event(crowd::Takeover,d.car,-1,i);
+            auto& npc=bodies[i];
+            const auto traits=social::traits(i,g_script.npcs[first+k]);
+            const auto intent=owner::decide(traits);
+            if(paired && intent==owner::Intent::Return && npc.attention.response==crowd::Object){
+                npc.reclaim={d.car};
+                npc.attention.remaining=npc.attention.span=18+(100-traits.aggression)/4;
+            }
+            if(cfg_testing())log("reclaim: driver %d courage %d aggression %d intent %d attempt %d",
+                i,traits.courage,traits.aggression,int(intent),npc.reclaim.car);
             log("street: driver %d out of %d at %.2f %.2f",i,d.car,x/1024,z/1024);
             continue;
         }
@@ -199,8 +300,17 @@ void drivers_tick(uint8_t* lara) {
         if(!read_pose(d.idle,-1,15,idle))continue;
         auto& f=bodies[i].body.out;
         street::driverPose(f,idle,s.rigs[slot.oid],t,1);
-        const float seat=id==138?406.f:id==137?316.f:254.f;
-        f.root[1]=int16_t(std::lround(idle.root[1]*t-seat*(1-t)));
+        const bool seatedIK=time==0 && motionkit::pairedModel(id);
+        const float seat=id==138?406.f:(paired || seatedIK?151.f:162.f);
+        const float lift=paired?key.rise:t;
+        f.root[1]=int16_t(std::lround(idle.root[1]*lift-seat*(1-lift)+key.balance.drop));
+        if(paired || seatedIK){
+            auto local=paired?key:motionkit::sampleExchange(0,id);
+            local.driver.origin.y=float(h)-q.y;
+            const float gap=motionkit::leaveSeat(f,s.rigs[slot.oid],local,road);
+            if(paired && cfg_testing())log("pair: driver %d weight %.2f gap %.1f root %.0f %d %.0f",time,
+                key.hold,gap,u,int(f.root[1]),v);
+        }
         update_body(it,i,bodies[i]);
     }
 }

@@ -21,7 +21,7 @@ bool traffic_stop(int car,int model,street::Pose from,street::Pose to,uint8_t* l
             const float dx=to.x-from.x,dz=to.z-from.z;
             float speed=std::hypot(dx,dz);
             if (speed>0) speed-=rider.speed*(dx*std::sin(rider.pose.yaw)+dz*std::cos(rider.pose.yaw))/speed;
-            street_crash(lara,speed,rider.model!=182,model);
+            street_crash(lara,speed,rider.model!=182 && rider.model!=118,model);
             s.wait[car]=23;
         }
         s.touching[car]=true;

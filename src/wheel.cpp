@@ -41,6 +41,7 @@
 #include "common.h"
 #include "game_tr1.h"
 #include "model.h"
+#include "editor.h"
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 #pragma comment(lib, "gdi32.lib")
@@ -228,7 +229,7 @@ int64_t __fastcall control_hook(int ticks, int demo) {
         if (demo == 0 && ticks > 0 && tr1::lara_item()) {
             g_level_ms = GetTickCount64();
             hold = g_open && wheel_mod.on;
-            map_hold = map_holds_game() || menu_holds_game();   // the map, or a TRR menu (menu.cpp)
+            map_hold = map_holds_game() || menu_holds_game() || editor_holds_game();   // the map, a TRR menu, the editor
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         hold = map_hold = false;
@@ -250,6 +251,7 @@ int64_t __fastcall control_hook(int ticks, int demo) {
 // The draw phase: after it the exe writes how far the next picture is between the last two ticks; while ticks are
 // held back that is the latest tick, as it is (otherwise everything that moved in the last tick slides back and forth).
 int __fastcall draw_hook() {
+    editor_frame_tick();   // (the map editor: its keys and view, also while the game is held)
     const int ticks = g_orig_draw();
     if (g_held) {
         __try {

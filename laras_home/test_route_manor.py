@@ -547,6 +547,9 @@ def verify_route_visual_integrity(L: Level, T: dict) -> None:
     seams = [(k[0] / S, k[1] / S, sorted(v)) for k, v in vert_ys.items() if len(v) > 1]
     assert not seams, f'non-watertight vertex step on graded bank: {seams[:10]}'
 
+    # The two hedge walls are zero-thickness panels exactly on z=75 and 76.
+    # A continuous driving surface by itself cannot detect these visual blockers.
+    check_manor_opening(L.rooms[82], tm)
     # Check r82 z=75..76 boundary hedges + solid E/W end caps rest cleanly on ground
     rm82 = L.rooms[82]
     a82 = tm.get_submesh_tris(82, 0)
@@ -967,8 +970,9 @@ def build_synthetic_fixture(build_dir: str) -> None:
                 for wx in range(82, 96):
                     hy = country.H(wx, 75) * 256
                     hy1 = country.H(wx + 1, 75) * 256
-                    push_tri(rm, [(wx * S, hy - 1536, 75 * S), ((wx + 1) * S, hy1 - 1536, 75 * S), ((wx + 1) * S, hy1, 75 * S)], DDS_HEDGE)
-                    push_tri(rm, [(wx * S, hy - 1536, 75 * S), ((wx + 1) * S, hy1, 75 * S), (wx * S, hy, 75 * S)], DDS_HEDGE)
+                    for z in (75 * S, 76 * S):
+                        push_tri(rm, [(wx * S, hy - 1536, z), ((wx + 1) * S, hy1 - 1536, z), ((wx + 1) * S, hy1, z)], DDS_HEDGE)
+                        push_tri(rm, [(wx * S, hy - 1536, z), ((wx + 1) * S, hy1, z), (wx * S, hy, z)], DDS_HEDGE)
                     for wz_out in (75, 76, 77, 78, 79):
                         push_tri(rm, [(wx * S, hy, wz_out * S), ((wx + 1) * S, hy1, (wz_out + 1) * S), ((wx + 1) * S, hy1, wz_out * S)], DDS_GRASS)
                         push_tri(rm, [(wx * S, hy, wz_out * S), (wx * S, hy, (wz_out + 1) * S), ((wx + 1) * S, hy1, (wz_out + 1) * S)], DDS_GRASS)
@@ -1033,6 +1037,28 @@ def build_synthetic_fixture(build_dir: str) -> None:
 # ---------------------------------------------------------------------------
 # Gate Verification Suites
 # ---------------------------------------------------------------------------
+
+def check_manor_opening(rm, tm: TrgEditor) -> None:
+    """Both renderers must leave the full width clear between the hedge end caps."""
+    west, east = 87 * S + 460, 91 * S + 564
+
+    def blocked(x, z):
+        return ((np.min(x, axis=1) < east) & (np.max(x, axis=1) > west)
+                & (np.min(z, axis=1) <= 76 * S) & (np.max(z, axis=1) >= 75 * S))
+
+    cr = ClassicRoomHelper(rm)
+    for faces, world in ((rm.quads, cr.quad_world), (rm.tris, cr.tri_world)):
+        points = np.asarray([world(q) for q in faces if q[-1] in (country.OT['hedge'], country.OT['hedge_top'])])
+        if len(points):
+            assert not blocked(points[:, :, 0], points[:, :, 2]).any(), 'classic hedge crosses the r82 gateway'
+    hedge = tm.T['ids'].index(DDS_HEDGE) + 1
+    for ri, rec in enumerate(tm.unpack_r44(82)):
+        if rec[0] != 0:
+            continue
+        tris = tm.get_submesh_tris(82, ri)
+        p = tris[tris['n'][:, 0, 3] == hedge]['p'].astype(np.int32)
+        assert not blocked(p[:, :, 0] + rm.x, p[:, :, 2] + rm.z).any(), 'HD hedge crosses the r82 gateway'
+
 
 def verify_level_gates(data_dir: str, *, before_phd_bytes: bytes | None = None,
                        before_drv_bytes: bytes | None = None) -> None:

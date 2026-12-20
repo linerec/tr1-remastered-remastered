@@ -56,6 +56,8 @@ bool map_is_open() { return false; }
 static bool g_map_holds = false;   // the map (map.cpp) wants the game held (section 13)
 bool map_holds_game() { return g_map_holds; }
 bool menu_holds_game() { return false; }
+bool editor_holds_game() { return false; }
+void editor_frame_tick() {}
 
 using ControlFn = int64_t(__fastcall*)(int, int);
 using HotkeysFn = void(__fastcall*)();

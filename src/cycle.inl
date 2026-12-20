@@ -196,6 +196,8 @@ bool tick(uint8_t* lara){
     int16_t room=at<int16_t>(item_at(item),tr1::ITEM_ROOM);
     GameWorld w(room,s.x,s.y(),s.z,890);
     w.vehicleItem=item;
+    w.motion=true;
+    const street::Pose before{s.x,s.y(),s.z,s.yaw};
     bool takeoff=r.hop.update(s,down,enabled);
     if (takeoff) {
         log("cycle: jump %.1f at y %.1f",-s.vf,s.y());
@@ -203,7 +205,11 @@ bool tick(uint8_t* lara){
     }
     float roll=s.spin_f;
     bike::step(s,in,w,cycle::tuning(),0);
-    street::state().rider={{s.x,s.y(),s.z,s.yaw},s.speed,182};
+    auto& traffic=street::state();
+    traffic.drag=0;
+    street_contact(item,object,before,{s.x,s.y(),s.z,s.yaw},true);
+    s.speed*=1-traffic.drag;
+    traffic.rider={{s.x,s.y(),s.z,s.yaw},s.speed,object};
     if (s.crash>0 && w.contactedCar) street_crash(lara,s.crash,false,w.contactedCar);
     if (!s.ground()) {
         int16_t ceilingRoom=room;

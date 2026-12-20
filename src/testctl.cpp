@@ -6,6 +6,7 @@
 #include "quest.h"
 #include "weather.h"
 #include "vehicle_render.h"
+#include "editor.h"
 
 #include <cmath>
 #include <cstdio>
@@ -305,6 +306,9 @@ bool run_queue() {
                 if (!quest_test_playclip("pdp", idbuf, pc.start_frame))
                     log("testctl: playclip pdp refused: %d", pc.anim_id);
             }
+        } else if (op == "camtrace") {
+            int n = 0;
+            if (in >> n && n >= 0 && n <= 1200) camera_samples().store(n);
         } else if (op == "cam") {
             std::string rest;
             std::getline(in >> std::ws, rest);
@@ -344,6 +348,10 @@ bool run_queue() {
             std::getline(in >> std::ws, cmd);
             auto fn = testctl_veh_handler();
             if (!fn || !fn(cmd.c_str())) log("testctl: veh refused: %s", cmd.c_str());
+        } else if (op == "editor") {   // editor on | off | cam .. | ptr .. | click .. | ask .. (editor.h)
+            std::string rest;
+            std::getline(in >> std::ws, rest);
+            if (!editor_test(rest.c_str())) log("testctl: editor refused: %s", rest.c_str());
         } else if (op == "tp") {
             int x = 0, y = 0, z = 0, room = -1;
             double yaw = 0;

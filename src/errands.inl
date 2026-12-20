@@ -28,6 +28,7 @@ struct District {
 
 void reset(){
     district={};
+    dressing::reset();
     props::channel().publish({});
     props::channel().available=false;
 }
@@ -351,6 +352,8 @@ void finishTick(){
     if(story::state().inHome && rock_mod.on){
         const GameWorld w;
         const auto here=street_pose(tr1::lara_item());
+        // Both doorways can be seen independently of the desk and Lara.
+        scene.doorsLocked=!w.flag("door_open");
         if(std::fabs(here.y+1280)<750 && std::hypot(here.x-38912,here.z-48720)<8600){
             const auto stage=cinema_cue();
             const int ms=stage?line_clock(GetTickCount64()):0;
@@ -365,10 +368,10 @@ void finishTick(){
             const float rad=at<int16_t>(actor,tr1::ITEM_ROT_Y)*3.14159265f/32768.f;
             street::V feet{float(at<int32_t>(actor,tr1::ITEM_POS_X)),float(at<int32_t>(actor,tr1::ITEM_POS_Y)),
                            float(at<int32_t>(actor,tr1::ITEM_POS_Z))};
-            scene.writingDesk(hold,feet,rad,ink,shot_clock(ms));
-            if(!w.flag("door_open"))scene.closedDoor(46107,-1024,51712,512,1792);
+            street::V offset{};
+            const bool fitted=hold>0 && dressing::wristOffset(actor,rad,offset);
+            scene.writingDesk(dressing::phone,hold,feet,rad,ink,shot_clock(ms),fitted?&offset:nullptr);
         }
-        if(!w.flag("door_open") && inRange(58000,40960,7200))scene.closedDoor(58395,2560,40960,958,1725);
         if(std::hypot(here.x+2560,here.z-174*1024)<12900){
             int video=-1;
             const auto c=cinema_cue();
@@ -398,6 +401,7 @@ void finishTick(){
         }
         if(!w.flag("tr1_complete") && std::hypot(here.x-153600,here.z-36864)<12500)scene.works(153600,36864);
     }
+    dressing::update(scene);
     props::channel().publish(scene);
     if(d.market.active)advance(d.market,true);
     if(d.phone.active)advance(d.phone,false);

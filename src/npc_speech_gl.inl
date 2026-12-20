@@ -7,10 +7,26 @@ void add_speech(std::string& vs,std::string& fs){
        fs.find("out vec4 fragColor;")==std::string::npos)return;
     vs.insert(p+std::strlen(decl),R"GLSL(
     rkLip=vec4(0.);
-    if(uSpeech[0].w<0. && gl_VertexID>=0 && gl_VertexID<1874){
-        int side=gl_VertexID<937?0:1;
-        if((side==0 && abs(aLight.x-13.)<1.1) || (side==1 && abs(aLight.x-10.)<1.1))
-            coord.xyz+=texelFetch(uGrip,ivec2(gl_VertexID,side),0).xyz*uSpeech[0][side];
+    if(uSpeech[0].w<0.){
+        if(uSpeech[0].w==-2.){
+            // Positive X is the right bare or gloved hand. Bind space keeps
+            // duplicate seam points together and leaves the cuff untouched.
+            if(abs(aLight.x-10.)<1.1 && coord.x>0. && coord.y>22.){
+                vec3 p=coord.xyz;
+                float thumb=smoothstep(6.,14.,p.z)*smoothstep(22.,40.,p.y)*
+                            (1.-smoothstep(48.,59.,p.y))*(1.-smoothstep(53.,62.,p.x));
+                p.xz-=vec2(1.,.5)*uSpeech[0].z*thumb;
+                vec2 d=p.xy-vec2(59.,44.);
+                float bend=mix(uSpeech[0].y,uSpeech[0].x,smoothstep(-14.,9.,p.z));
+                bend*=smoothstep(35.,49.,p.y)*(.55+.45*smoothstep(5.,26.,length(d)));
+                float c=cos(bend),s=sin(bend);
+                coord.xyz=vec3(vec2(59.,44.)+mat2(c,s,-s,c)*d,p.z);
+            }
+        }else if(gl_VertexID>=0 && gl_VertexID<1874){
+            int side=gl_VertexID<937?0:1;
+            if((side==0 && abs(aLight.x-13.)<1.1) || (side==1 && abs(aLight.x-10.)<1.1))
+                coord.xyz+=texelFetch(uGrip,ivec2(gl_VertexID,side),0).xyz*uSpeech[0][side];
+        }
     }
     if(uSpeech[0].w>0.){
         vec3 anchor=vec3(uJoints[0].w,uJoints[1].w,uJoints[2].w)+

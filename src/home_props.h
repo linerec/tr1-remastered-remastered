@@ -1,7 +1,7 @@
 // Small, depth-tested Home objects. Publish a complete pose from the
 // simulation thread. The renderer never reads items or advances the action.
 #pragma once
-#include "street_ragdoll.h"
+#include "prop_physics.h"
 #include <mutex>
 #include <atomic>
 
@@ -20,14 +20,27 @@ struct Scene {
     struct Instance { Model id; Part transform; };
     Instance mesh[12]{};
     int meshes=0;
+    bool doorsLocked=false;
     float penGrip=0, phoneGrip=0;
     void place(Model id,V p,V x={-1,0,0},V y={0,0,-1},V z={0,-1,0},float bend=0){
         if(meshes<12)mesh[meshes++]={id,{p,bend,x,0,y,0,z,0}};
+    }
+    // Separate six-vertex contact patches, drawn together without depth writes.
+    struct Shade { V centre; float radius; V axis; float opacity; };
+    Shade shadows[32]{};
+    int shadowCount=0;
+    void shadow(V p,float radius,V axis,float opacity){
+        if(shadowCount<32)shadows[shadowCount++]={p,radius,axis,opacity};
     }
     int count=0;
     Part parts[capacity]{};
     void shape(V p,V x,V y,V z,V rgb,bool round=false){
         if(count<capacity)parts[count++]={p,round?1.f:0.f,x,rgb.x,y,rgb.y,z,rgb.z};
+    }
+    void solid(V p,street::Mat m,V scale,V rgb,float shapeId){
+        if(count>=capacity)return;
+        shape(p,m.x*scale.x,m.y*scale.y,m.z*scale.z,rgb);
+        parts[count-1].round=shapeId;
     }
     void block(V p,V half,V rgb,bool round=false){
         shape(p,{half.x,0,0},{0,half.y,0},{0,0,half.z},rgb,round);
@@ -47,7 +60,10 @@ struct Scene {
         block(p,{18,4,18},{.82f,.8f,.72f},true);
         block(p+V{7,-5,3},{14,3,14},{.95f,.93f,.86f},true);
     }
-    void writingDesk(float hold=0,V feet={},float yaw=0,bool ink=false,int time=0){
+    // Reuse the mesh uniform buffer for each point and its transported normal.
+    struct Knot {V point;float pad;V normal;float reserved;};
+    Knot cord[propfx::Cable::links+1]{};
+    void writingDesk(propfx::Cable& flex,float hold,V feet,float yaw,bool ink,int time,const V* handOffset){
         const V p{38912,-1683,48720};
         if(!modelsReady())return;
         place(Desk,p+V{0,-22,0});
@@ -63,10 +79,42 @@ struct Scene {
         V y=street::unit(street::cross(axis,z),front);
         z=street::unit(street::cross(y,axis),up);
         V grip=(t+V{0,-78,-31})*(1-hold)+(ear-axis*43)*hold+up*(49*hold*(1-hold));
+        if(handOffset){
+            // The arched handle is 14 units above the handset origin.
+            // Keep that point in the palm as the handset turns.
+            V held=street::unit(up*.63f-front*.78f+right*.14f);
+            V top=street::unit(right-held*street::dot(held,right));
+            V fitted=ear-held*43+*handOffset+(top-z)*14;
+            float weight=phoneGrip*phoneGrip*(3-2*phoneGrip);
+            grip=grip+(fitted-grip)*weight;
+        }
         place(Bakelite,grip,axis,y,z);
         V cable=t+V{48,-10,15}, span=grip-axis*46-cable;
-        V across=street::unit(street::cross(up,span)),along=street::unit(street::cross(span,across));
-        place(Braid,cable,across,along,span*(1.f/115.2f),34+hold*85);
+        const int n=propfx::Cable::links;
+        flex.tick(cable,cable+span,418,{1,0,0},[&](V& q){
+            // The lower lead can swing in front of the chest and waist.
+            // A rounded torso proxy keeps it on the visible side of the body.
+            V d=propfx::horizontal(q-feet);
+            if(hold>0 && q.y>feet.y-675 && propfx::squared(d)<130*130){
+                float radius=106.f*propfx::limit((q.y-feet.y+675)/85,0,1);
+                float depth=street::dot(front,d);
+                float side=street::dot(right,d);
+                if(std::fabs(side)<radius){
+                    float contact=std::sqrt(radius*radius-side*side);
+                    if(depth<contact)q=q+front*(contact-depth);
+                }
+            }
+            if(std::fabs(q.x-p.x)<354 && std::fabs(q.z-p.z)<188)q.y=std::fmin(q.y,p.y-26);
+            if(q.y>t.y-75 && std::fabs(q.z-t.z)<58 && std::fabs(q.x-t.x)<52)
+                q.x=t.x+(q.x<t.x?-52:52);
+        });
+        V side{0,0,1};
+        for(int i=0;i<=n;++i){
+            V dir=street::unit(flex.x[i<n?i+1:n]-flex.x[i?i-1:0]);
+            side=street::unit(side-dir*street::dot(side,dir),street::unit(street::cross(up,dir)));
+            cord[i]={flex.x[i],0,side,0};
+        }
+        place(Braid,cable);
         const V paper=p+V{114,-32,113};
         place(Pad,p+V{108,-24,76});
         place(Envelope,paper);

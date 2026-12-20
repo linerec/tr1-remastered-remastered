@@ -42,10 +42,10 @@ int main() {
         Pose car{0.f, 0.f, 0.f, 0.f}, ped{600.f, 0.f, 138.f, 0.f};
         int timer = 0;
         bool held = true;
-        for (int i = 0; i < 96; ++i)
+        for (int i = 0; i < 135; ++i)
             if (yieldSpeed(car, 137, ped, 80, timer, true) != 0) held = false;
         int expired = yieldSpeed(car, 137, ped, 80, timer, true);
-        check(3, held && expired == 80 && timer == -48, "yieldSpeed timeout at 97th tick");
+        check(3, held && expired == 80 && timer == -48, "yieldSpeed timeout at 136th tick");
         bool cooled = true;
         for (int i = 0; i < 48; ++i)
             if (yieldSpeed(car, 137, ped, 80, timer, true) != 80) cooled = false;
@@ -122,8 +122,8 @@ int main() {
         check(13, !r.see(NearMiss, p, 1, -1.f, 0.f, 0.f, false) &&
                   !r.see(NearMiss, p, 1, 23.f, 0.f, 0.f, false), "crowd_response distance bounds");
         Reaction drv;
-        check(14, drv.see(Takeover, p, 1, 5.f, 1.f, 2.f, true) && drv.response == Object,
-              "crowd_response driver Takeover");
+        check(14, drv.see(Takeover, p, 1, 5.f, 1.f, 2.f, true) && drv.response == Scatter,
+              "crowd_response cautious driver escapes after Takeover");
         check(15, r.see(NearMiss, p, 2, 10.f, 0.f, 0.f, false) && r.response == Glance,
               "crowd_response ped NearMiss Glance");
         check(16, !r.see(NearMiss, p, 2, 10.f, 0.f, 0.f, false), "crowd_response same-rank blocked");

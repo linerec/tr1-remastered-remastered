@@ -571,7 +571,8 @@ bool spar_reaction(size_t k, uint8_t* it, uint8_t* lara) {
     auto& reaction = s.reaction;
     if (mind.mood == Calm && reaction.move == Rest) return false;
     // Returning from a civilian sidestep or a conversation also works with sparring off.
-    if ((!spar_ready() && mind.mood!=Return) || !spar_person(i)) return false;
+    const bool escaping=street::driver(i) && mind.mood==Flee && mind.fromIncident;
+    if ((!spar_ready() && mind.mood!=Return && !escaping) || !spar_person(i)) return false;
     auto slot = street::state().slots[i];
     const auto& rig = street::state().rigs[slot.oid];
     const auto& def = g_script.npcs[k];
@@ -628,6 +629,14 @@ bool spar_reaction(size_t k, uint8_t* it, uint8_t* lara) {
         mind.wind = 0;
     }
     if (--mind.life <= 0 || (mind.hostile() && (hp <= 0 || (!theft_here && bike_riding()) || std::fabs(a.y-b.y) > 650))) {
+        // A displaced driver has no patrol post to return to. Stay clear of
+        // the carriageway after fleeing instead of walking back into traffic.
+        if (escaping) {
+            // Let the ordinary look controller turn back gradually.
+            npc.home_yaw=yaw_to(mind.dangerX-b.x,mind.dangerZ-b.z);
+            s.pace={};
+            return stop();
+        }
         if (mind.mood == Return) return stop();
         mind.mood = Return;
         mind.life = 220;

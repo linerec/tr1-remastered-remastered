@@ -593,8 +593,8 @@ int main() {
           "the arms keep pointing where the engine aimed them (0x200 right of the crosshair, not 45 degrees off)");
     check(info16(tr1::INFO_TORSO_Y_ROT) == 0x0100, "the torso is half the arm angle again");
     {
-        const int off = draw();
-        check(off != 0, "the hips are drawn turned toward the run");
+        const int hipTurn = draw();
+        check(hipTurn != 0, "the hips are drawn turned toward the run");
         check(wrap(g_seen_yaw + g_seen_rarm) == wrap(kRef + 0x0200), "drawn: the guns point at the aim point in the world");
         check(wrap(g_seen_yaw + g_seen_torso) == wrap(kRef + 0x0100), "drawn: the upper body faces the crosshair (plus half)");
     }

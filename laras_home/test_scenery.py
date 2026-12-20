@@ -108,6 +108,48 @@ class TestSceneryHygiene(unittest.TestCase):
             raw = fp.read_bytes()
             self.assertNotIn(b'\r\n', raw, f'CRLF line ending found in {fp.name}; files must stay LF')
 
+    def test_street_shade_preserves_wide_material_and_footprint(self) -> None:
+        from assetlib.readers import TRG_VDT
+        from street_dressing import _shade_faces
+        import numpy as np
+
+        tri = np.zeros((1, 3), dtype=TRG_VDT)
+        tri['p'][0] = [(0, 2560, 0, 8), (1024, 2560, 0, 8), (1024, 2560, 1024, 8)]
+        tri['n'][:, :, 3] = 600
+        tri['c'][:] = 114
+        tri['l'][:] = 94
+        shaded = _shade_faces(tri, np.array([1024, 2048]), [(1024, 2048, 450, 450, .5)])
+        self.assertEqual(shaded.size, 48)
+        self.assertTrue(np.all(shaded['n'][:, 3] == 600))
+        self.assertTrue(np.all(shaded['p'][:, 1] == 2560))
+        self.assertTrue(np.all(shaded['p'][:, 3] == 8))
+        self.assertTrue(np.all(shaded['c'][:, 3] == 114))
+        self.assertEqual(shaded['c'][:, 0].min(), 57)
+        self.assertEqual(shaded['c'][:, 0].max(), 114)
+
+    def test_shop_details_follow_their_parent(self) -> None:
+        from types import SimpleNamespace
+        from street_dressing import StreetDressing
+        import numpy as np
+
+        room = SimpleNamespace(x=10240, z=81920)
+        def place(x, angle):
+            target = SimpleNamespace(L=SimpleNamespace(rooms=[room]), trg_ids=[1200], _trg_room_additions={0: []})
+            rec = dict(room=0, pos=[x, 2560, 82944], scale=1., yaw_deg=angle,
+                       asset_id='tr3:static:ANTARC:0', hd_tris=0,
+                       world_bbox=[x-340, x+406, 2225, 2560, 82606, 83281])
+            StreetDressing().attach(target, {'dressing': 'tea'}, rec)
+            part, = target._trg_room_additions[0]
+            self.assertEqual(len(part['indices']), rec['hd_tris']*3)
+            vertices = part['verts']['p'][:, :3].astype(int)
+            self.assertEqual(vertices[:, 1].max(), 2225)
+            self.assertEqual(vertices[:, 1].min(), rec['world_bbox'][2])
+            return vertices - [x-room.x, 0, 1024]
+
+        before, after = place(11264, 0), place(14848, 90)
+        np.testing.assert_array_equal(before[:, 2], after[:, 0])
+        np.testing.assert_array_equal(-before[:, 0], after[:, 2])
+
     def test_recipe_per_area_style_rules(self) -> None:
         """Enforce Round 3 style rules: braziers only in ruins/monastery, no indoor furniture outdoors, modern English town."""
         if not scenery.DEFAULT_RECIPE.is_file():
@@ -188,6 +230,16 @@ class TestSceneryToolAndValidator(unittest.TestCase):
             l_mean = float(part['verts']['l'][:, :3].mean())
             self.assertGreaterEqual(c_mean, 55.0, f'Relit c_rgb too dark: {c_mean}')
             self.assertGreaterEqual(l_mean, 50.0, f'Relit l_rgb too dark: {l_mean}')
+
+    def test_lorry_excludes_the_donor_wall(self) -> None:
+        assert GAMEDATA is not None
+        level = read_level(_src_level_path(GAMEDATA, 3, 'COMPOUND', '.TR2'))
+        trg = read_trg(_src_level_path(GAMEDATA, 3, 'COMPOUND', '.TRG'))
+        mesh = extract_static_hd(level, trg, 20)
+        self.assertIsNotNone(mesh)
+        self.assertNotIn(859, mesh['dds_ids'])
+        for layer in (4160, 4161, 4162):
+            self.assertIn(layer, mesh['dds_ids'])
 
     def test_hd_only_consumes_zero_classic_slots(self) -> None:
         """hd_only=True statics must add HD TRG geometry while consuming 0 classic static slots/objtex."""

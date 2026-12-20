@@ -82,9 +82,14 @@ bool prepareWall(){
 }
 int __fastcall level(int number){
     auto& s=story::state();
-    if(number==0){loadCompletion();s.reset(false);}
-    if(number!=1)s.suppress=false;
-    int result=reinterpret_cast<Run>(g_base+0x17180)(number);
+    int result=0;
+    for(;;){   // (again while the map editor reloads the level in place, editor.h)
+        if(number==0){loadCompletion();s.reset(false);}
+        if(number!=1)s.suppress=false;
+        editor_level_starting(number);
+        result=reinterpret_cast<Run>(g_base+0x17180)(number);
+        if(!editor_reload_take(number))break;
+    }
     if(number==0 && s.returned(result)==story::Exit::wall){
         auto ifc=*reinterpret_cast<uint8_t**>(g_base+tr1::RVA_IFACE_PTR);
         if(ifc && second){

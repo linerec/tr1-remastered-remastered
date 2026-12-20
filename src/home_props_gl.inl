@@ -127,17 +127,39 @@ out vec3 panel;
 out vec3 normal,albedo,eye,wood;
 void main(){
     wood=vec3(0.);
+    if(uMesh<0){
+        vec4 centre=uParts[2*gl_InstanceID],shape=uParts[2*gl_InstanceID+1];
+        int i=int[6](0,1,2,2,1,3)[gl_VertexID];
+        vec2 uv=vec2(i&1,i>>1)*2.-1.;
+        vec2 dir=normalize(shape.xz+vec2(.001,0.));
+        vec3 p=centre.xyz-vec3(uViewMatrix[0].w,uViewMatrix[1].w,uViewMatrix[2].w);
+        p.xz+=dir*(centre.w+length(shape.xz))*uv.x+vec2(dir.y,-dir.x)*centre.w*uv.y;
+        panel=vec3(uv,-2.);albedo=vec3(shape.w);eye=normal=vec3(0.);
+        gl_Position=uProjMatrix*vec4(dot(uViewMatrix[0].xyz,p),dot(uViewMatrix[1].xyz,p),dot(uViewMatrix[2].xyz,p),1.);
+        return;
+    }
     int id=4*gl_InstanceID;
     vec4 a=uParts[id], b=uParts[id+1], c=uParts[id+2], d=uParts[id+3];
     if(uMesh>0){
         vec3 p=a.xyz+b.xyz*vertex.x+c.xyz*vertex.y+d.xyz*vertex.z;
-        if(uMesh==3 || uMesh==13) {
+        vec3 nx=b.xyz,ny=c.xyz,nz=d.xyz;
+        if(uMesh==13) {
+            float u=clamp(vertex.z/115.2,0.,1.)*18.;
+            int k=min(17,int(u));
+            float t=u-float(k);
+            vec3 s=uParts[4+2*k].xyz,e=uParts[6+2*k].xyz;
+            nz=normalize(e-s+vec3(.00001,0.,0.));
+            nx=mix(uParts[5+2*k].xyz,uParts[7+2*k].xyz,t);
+            ny=normalize(cross(nz,nx)+vec3(0.,.00001,0.));
+            nx=cross(ny,nz);
+            p=mix(s,e,t)+nx*vertex.x+ny*vertex.y;
+        } else if(uMesh==3) {
             float t=clamp(vertex.z/115.2,0.,1.);
             p.y+=a.w*4.*t*(1.-t);
-            p.x-=(uMesh==13?180.:42.)*t*(1.-t);
+            p.x-=42.*t*(1.-t);
         }
         p-=vec3(uViewMatrix[0].w,uViewMatrix[1].w,uViewMatrix[2].w);
-        normal=normalize(b.xyz*faceNormal.x+c.xyz*faceNormal.y+d.xyz*faceNormal.z);
+        normal=normalize(nx*faceNormal.x+ny*faceNormal.y+nz*faceNormal.z);
         eye=-p;
         albedo=finish.rgb;
         wood=vertex/1024.;
@@ -165,7 +187,19 @@ void main(){
     vec3 n=vec3(0.); n[axis]=((face&1)==0)?-1.:1.;
     vec3 q=n; q[(axis+1)%3]=uv.x; q[(axis+2)%3]=uv.y;
     panel=vec3(q.xy*.5+.5,a.w>1.5 && face==4?a.w-1.:0.);
-    if(a.w>.5 && a.w<1.5){q=normalize(q); n=q;}
+    if(a.w<-.5){
+        if(a.w< -1.5){
+            q=normalize(q); n=q;
+            q.y*=1.-.13*pow(abs(q.y),8.);
+        }else{
+            // Map all six faces onto a shared 16-sided drum.
+            vec2 v=q.xz;
+            q.xz=v*sqrt(1.-.5*v.yx*v.yx);
+            if(axis!=1)n=normalize(vec3(q.x,0.,q.z));
+        }
+        wood=q;
+        panel.z=0.;
+    }else if(a.w>.5 && a.w<1.5){q=normalize(q); n=q;}
     else if(a.w<.5){
         // Reuse the existing grid. Shared edge vertices round by the same
         // world distance on every face, even on a thin asymmetric part.
@@ -183,6 +217,7 @@ void main(){
                      c.xyz*(n.y/max(dot(c.xyz,c.xyz),.01))+
                      d.xyz*(n.z/max(dot(d.xyz,d.xyz),.01)));
     albedo=vec3(b.w,c.w,d.w);
+    if(a.w<-.5)panel.x=a.w;
     eye=-p;
     gl_Position=uProjMatrix*vec4(dot(uViewMatrix[0].xyz,p),dot(uViewMatrix[1].xyz,p),dot(uViewMatrix[2].xyz,p),1.);
 }
@@ -305,6 +340,10 @@ vec3 cheque(vec2 uv){
     return stock;
 }
 void main(){
+    if(panel.z< -1.5){
+        frag=vec4(0.,0.,0.,albedo.r*(1.-smoothstep(.18,1.,dot(panel.xy,panel.xy))));
+        return;
+    }
     if(panel.z>3.5){
         vec2 p=abs(panel.xy);
         float d=max(p.x+p.y,max(p.x,p.y)*1.16);
@@ -362,6 +401,13 @@ void main(){
     }
     float shine=pow(max(0.,dot(n,normalize(sun+normalize(eye)))),25.);
     vec3 lit=albedo*(.47+.48*max(0.,dot(n,sun))-.14*n.y)+.21*shine;
+    if(panel.x< -1.5){
+        lit*=.86+.22*mottling(wood.xy*16.+wood.z);
+        if(wood.y<-.85 && dot(wood.xz,wood.xz)<.035)lit*=.2;
+    }else if(panel.x<-.5){
+        float ridge=cos(24.*atan(wood.z,wood.x+.000001));
+        lit*=.81+.16*mottling(wood.xy*30.)+.12*ridge*smoothstep(.7,.99,length(wood.xz));
+    }
     frag=vec4(lit,1.);
 }
 )GLSL";
@@ -409,7 +455,7 @@ void main(){
                 b.x.x=(side?.82f:1.f)*std::fmax(.040f,23.f/std::fmax(320.f,float(g_vp_h)));
             }
         }
-        if((!scene.count && !scene.meshes && !n) || !init())return;
+        if((!scene.count && !scene.meshes && !scene.doorsLocked && !n) || !init())return;
         props::channel().available=true;
         GLint lastVao=0,lastProgram=0;
         g.GetIntegerv(GL_VERTEX_ARRAY_BINDING_,&lastVao);
@@ -424,7 +470,6 @@ void main(){
         g.BindVertexArray(vao);g.UseProgram(program);
         g.ProgramUniform4fv(program,view,4,g_fx.view);
         g.ProgramUniformMatrix4fv(program,proj,1,0,g_cam_proj);
-        g.ProgramUniform4fv(program,parts,4*scene.count,reinterpret_cast<const float*>(scene.parts));
         const GLint unit=7;
         const GLint show=scene.broadcast>=0 && scene.broadcast<inn_link::frames &&
                          inn_link::ready.load(std::memory_order_acquire);
@@ -448,7 +493,37 @@ void main(){
         }
         g.ProgramUniform1iv(program,feed,1,&unit);
         g.ProgramUniform1iv(program,signal,1,&show);
-        if(scene.count)g.DrawArraysInstanced(GL_TRIANGLES,0,6*16*6,scene.count);
+        auto drawParts=[&](const props::Scene& batch){
+            if(!batch.count)return;
+            g.ProgramUniform4fv(program,parts,4*batch.count,reinterpret_cast<const float*>(batch.parts));
+            g.DrawArraysInstanced(GL_TRIANGLES,0,6*16*6,batch.count);
+        };
+        // Static doors have their own batch. Never take slots from the
+        // 60 dynamic parts used by the market, the desk and loose objects.
+        if(scene.doorsLocked){
+            static const props::Scene doors=[](){
+                props::Scene d;
+                d.closedDoor(46107,-1024,51712,512,1792);
+                d.closedDoor(58395,2560,40960,958,1725);
+                return d;
+            }();
+            drawParts(doors);
+        }
+        drawParts(scene);
+        if(scene.shadowCount && drawMesh>=0){
+            static_assert(sizeof(props::Scene::Shade)==8*sizeof(float),"contact shadow layout");
+            const GLenum src=state.src,dst=state.dst;
+            const GLint shadow=-1,off=0;
+            st_depth_mask(false);
+            st_enable(GL_BLEND,true);
+            st_blend_func(1,0x0303); // premultiplied alpha
+            g.ProgramUniform1iv(program,drawMesh,1,&shadow);
+            g.ProgramUniform4fv(program,parts,scene.shadowCount*2,reinterpret_cast<const float*>(scene.shadows));
+            g.DrawArraysInstanced(GL_TRIANGLES,0,6,scene.shadowCount);
+            g.ProgramUniform1iv(program,drawMesh,1,&off);
+            st_blend_func(src,dst);
+            st_enable(GL_BLEND,false);
+        }
         if(n){
             st_depth_mask(false);
             g.ProgramUniform4fv(program,parts,4*n,reinterpret_cast<const float*>(badges));
@@ -464,6 +539,10 @@ void main(){
                 const auto& range=models[instance.id];
                 g.ProgramUniform1iv(program,drawMesh,1,&index);
                 g.ProgramUniform4fv(program,parts,4,reinterpret_cast<const float*>(&instance.transform));
+                if(instance.id==props::Braid){
+                    static_assert(propfx::Cable::links==18 && sizeof(props::Scene::Knot)==8*sizeof(float),"braid layout");
+                    g.ProgramUniform4fv(program,parts+4,38,reinterpret_cast<const float*>(scene.cord));
+                }
                 g.DrawArraysInstanced(GL_TRIANGLES,range.first,range.count,1);
             }
             const GLint off=0;

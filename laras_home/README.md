@@ -345,6 +345,79 @@ surrounding surfaces with up to twelve nearby lamps. The building refit,
 manor furniture and planting are built by `architecture.py`, `manor_joinery.py`
 and `hedgerows.py` during the A37 pass.
 
+## Street details in the scenery recipe
+
+Areas 06 through 11 cover the two banks, the inn, outer terraces and the
+country circuit. They use HD scenery and leave the classic floors, vehicle
+routes, quests and gameplay slots alone. Keep the centre of each junction,
+the carriageway, doors and bus stops open when editing.
+
+The optional placement field `dressing` selects extra detail during the bake.
+`shade` and `tree` soften contact with the pavement or grass. The baker uses
+the final positions, so removing an object also removes its shade. `tea`
+fits the round ANTARC table, and `apples`, `pears` and `oranges` fit the
+open ANTARC crate. `lorry` closes the COMPOUND cargo bed and enables the
+paved service yard in room 186. To retain these additions, copy the decorated
+placement in the editor. Its small parts travel with the parent.
+
+## Editing Home scenery in the game
+
+Run these commands in this directory. Use an existing vehicle stage as BASE, a
+fresh directory for each output, and the installed trilogy directory for GAME.
+
+~~~text
+python -I scenery.py BASE PREVIEW --game GAME --editor
+python -I scenery.py BASE EDITED --game GAME --edits DRAFT
+~~~
+
+With the game closed, back up the files being replaced. Use the stage's matching
+level files and copy its local `trr_editor/scenery.tsv` and `trr_editor/scenery.mesh`
+into the game's `1/trr_editor/` folder together. The mesh cache contains geometry
+from the installed games. Keep it local and out of release archives.
+
+Press F8 in Lara's Home. Point at an HD scenery object and use M to move it,
+C to place a copy or B to detach the whole placement into the recipe's
+detached list. V starts a fresh placement from the local palette. Comma and
+period cycle through it. Turn the wheel to rotate 15 degrees per step, or
+hold Ctrl for one degree. N toggles a 128-unit grid. Click to save or press
+Esc to cancel the preview. Ctrl+Z undoes the last edit and Ctrl+Y redoes it.
+The editor protects gameplay items, collision meshes and supports.
+
+The transparent mesh shows the proposed placement. After the click, outlines
+mark the source in orange and the destination in green. The installed level
+stays intact. DRAFT is the file named `edits-<recipe digest>.json` under `1/trr_editor`.
+Keep the matching source recipe. To edit a previously rebuilt level, supply
+its `trr_editor/recipe.json` with `--recipe` on the next build. Always start
+the build from BASE to avoid doubling the existing scenery. A draft for a
+different recipe is rejected. The builder rechecks placement heights and
+engine limits before the new stage is ready. Only install a validated stage.
+
+### Optional local trilogy palette
+
+To browse HD scenery beyond the placements on the current map, use a private
+asset catalog for the same installed trilogy. LIBRARY is a separate output folder.
+
+~~~text
+python -I editor_library.py GAME CATALOG.json LIBRARY
+python -I scenery.py BASE EDITED --game GAME --recipe RECIPE --edits DRAFT --catalog CATALOG.json
+~~~
+
+With the game closed, put the matching pair of library.tsv and library.mesh
+in 1/trr_editor alongside the current map's scenery files. Keep the catalog,
+thumbnails and both mesh caches on the local machine. Only the selected preview
+mesh is loaded. V opens the palette, starting with variants on this map.
+Page Up and Page Down jump between groups by game, asset type and category.
+Comma and period step through entries. Hold Shift to move by ten.
+
+A catalog entry is copy-only and identified by its source ID and content hash.
+An unavailable catalog entry leaves an existing draft read-only. A successful
+build retains the portable source metadata, including the crop for centred HD
+kits. Use the updated recipe and matching scenery cache for subsequent edits.
+The palette includes static HD scenery and room cuts. It does not allocate
+gameplay slots or create collisions, NPCs, driveable vehicles, working doors,
+sprite effects or quest items. The ground, per-room triangle and texture limits
+still apply. Review the build report before installing any new level.
+
 ## Files
 
 - `build_home.py` builds the level from the modules: `country.py` (fields, roads), `town.py`, `church.py`,

@@ -9,6 +9,7 @@ struct PhysicalNpc {
     spar::Reaction reaction;
     spar::Mind mind;
     crowd::Reaction attention;
+    owner::Attempt reclaim;
     encounter::Memory personal;
     daily::Routine routine;
     float shiftX=0,shiftZ=0;
@@ -45,6 +46,7 @@ void update_body(uint8_t* it,int item,PhysicalNpc& s){
 void contact_people(int vehicle,int model,street::Pose from,street::Pose to,bool player){
     if(!street::state().ready||g_sess.level!=0||g_scene.on||g_run.on)return;
     if(std::fabs(to.x-from.x)+std::fabs(to.z-from.z)<1)return;
+    dressing::vehicle(model,from,to);
     const bool alert=std::hypot(to.x-from.x,to.z-from.z)>38 &&
         (player || std::hypot(to.x-street_pose(tr1::lara_item()).x,to.z-street_pose(tr1::lara_item()).z)<5400);
     for(size_t k=0;k<g_npc.size();k++){
@@ -58,7 +60,7 @@ void contact_people(int vehicle,int model,street::Pose from,street::Pose to,bool
         if(at<int16_t>(it,tr1::ITEM_OBJECT)!=slot.oid)continue;
         const auto pos=street_pose(it);
         street::Contact h;
-        if(!street::swept(from,to,model,pos.x,pos.y,pos.z,h)){
+        if(!street::bumper(from,to,model,pos,h,12.f)){
             if(alert && !s.down && !s.attention.cooldown && std::fabs(pos.y-to.y)<310 &&
                 std::fabs(pos.x-to.x)<2200 && std::fabs(pos.z-to.z)<2200){
                 const auto box=street::spec(model);
@@ -69,7 +71,11 @@ void contact_people(int vehicle,int model,street::Pose from,street::Pose to,bool
             }
             continue;
         }
-        if(s.down&&s.source==vehicle)continue;
+        // Creeping past a mirror must not launch someone already alongside.
+        if((s.down && s.source==vehicle) || borough::inside(item))continue;
+        const int loss=street::damage(h.speed,model);
+        if(model==118)h.speed*=.67f;
+        else if(model==182)h.speed*=.86f;
         const auto& rig=street::state().rigs[slot.oid];
         const int n=rig.n;
         auto output=at<uint8_t*>(anim_at(slot.anim),0);
@@ -82,7 +88,7 @@ void contact_people(int vehicle,int model,street::Pose from,street::Pose to,bool
             read_pose(at<int16_t>(it,tr1::ITEM_ANIM),at<int16_t>(it,tr1::ITEM_FRAME),n,start);
             s.body.startPose(rig,start,h,pos.yaw);
         }else s.body.impulse(h,pos.yaw);
-        s.hp-=street::damage(h.speed,model);
+        s.hp-=loss;
         if(s.hp<0)s.hp=0;
         s.reaction = {};
         s.mind = {};
@@ -97,7 +103,7 @@ void contact_people(int vehicle,int model,street::Pose from,street::Pose to,bool
         if(player){
             ui_note(L"NPC  HP  "+std::to_wstring(s.hp)+L" / 100");
             camera_kick(std::fmin(1.65,double(h.speed)/92));
-            const float drag=model==138?.04f:model==182?.17f:.085f;
+            const float drag=model==118?.24f:model==138?.04f:model==182?.17f:.085f;
             street::state().drag=std::fmin(.25f,street::state().drag+drag);
         }
         log("Westborough: contact item %d -> NPC %d speed %.1f HP %d",vehicle,item,h.speed,s.hp);
@@ -110,6 +116,7 @@ bool body_tick(NpcRun& npc,const Npc& d,uint8_t* it){
     at<int16_t>(it,tr1::ITEM_HITPOINTS)=int16_t(s.hp);
     if(s.guard>0)--s.guard;
     if(!s.down)return false;
+    s.reclaim={};
     s.pace={};
     const auto slot=street::state().slots[i];
     if(at<int16_t>(it,tr1::ITEM_OBJECT)!=slot.oid)return false;

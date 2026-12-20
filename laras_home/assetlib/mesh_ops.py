@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+from pathlib import Path
 import struct
 from typing import Any
 
@@ -565,6 +566,11 @@ def extract_static_hd(
                     )
                     big_slab = ((wx_span > 640.0) & (wy_span < 12.0)) | ((wz_span > 640.0) & (wy_span < 12.0))
                     keep = in_cen & in_v & (~on_sec_y) & (~on_grid_wall) & (~big_slab)
+                    # COMPOUND backs its lorry against a tiled wall. Its 48 small
+                    # faces evade the large-slab filter and extend past both sides.
+                    if static_id == 20 and L.ver == 3 and Path(L.path).stem.upper() == 'COMPOUND':
+                        wall = (np.abs(lz + 1536) < .6).all(axis=1)
+                        keep &= ~(wall & (np.abs(np.ptp(ly, axis=1)-512) < .6) & (np.ptp(lx, axis=1) > 330))
                 if not np.any(keep):
                     continue
 

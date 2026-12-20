@@ -42,6 +42,74 @@ int main() {
     check(!impact.begin(0) && impact.begin(30) && !impact.begin(40),"one injury per impact");
     impact.impulse(h);
     check(impact.dz<0 && impact.shift==13,"momentum direction");
+    check(approachDoor(800,120,358,45,0) && approachDoor(-800,120,358,45,12) &&
+          !approachDoor(50,1020,358,45,0) && !approachDoor(550,0,358,45,54) &&
+          !approachDoor(550,0,358,45,-36),"takeover needs a door and a near stop");
+    check(approachDoor(1170,760,358,45,26,true) && !approachDoor(1170,760,358,45,26) &&
+          !approachDoor(670,280,358,45,45,true) && !approachDoor(20,740,358,45,0,true),
+          "occupied door gets wider reach at crawling speed only");
+    {
+        bool stops=true,waits=true,rolls=true;
+        for(int model:{137,138,139}){
+            RoadMotion m;
+            m.speed=124;
+            int timer=0;
+            Pose car{},ped{0,0,4300,0};
+            const auto b1=spec(model);
+            for(int i=0;i<180;++i) {
+                const int prev=m.speed;
+                car.z+=m.advance(car,model,ped,124,-1,timer,true,true);
+                stops &= prev-m.speed<=9 && ped.z-car.z>b1.front+240;
+            }
+            stops &= m.speed==0 && ped.z-car.z<=b1.front+360;
+            ped.x=b1.door;
+            for(int i=0;i<75;++i)waits &= m.advance(car,model,ped,124,-1,timer,true,true)==0;
+            ped.z=car.z+b1.seat;
+            for(int i=0;i<90;++i)waits &= m.advance(car,model,ped,124,-1,timer,true,true)==0;
+            ped.x=4200;
+            for(int i=1;i<=15;++i)rolls &= m.advance(car,model,ped,124,-1,timer,true,true)==4*i;
+        }
+        check(stops && waits && rolls,"brake for a pedestrian, wait through the walk to the door, roll away");
+        RoadMotion rush;
+        rush.speed=100;
+        int timer=0;
+        check(rush.advance({},137,{0,0,1130,0},100,-1,timer,true,true)>=90,
+              "stepping into fast traffic cannot stop its momentum instantly");
+        check(rollingYaw(1200,-21000,0)==1200 && rollingYaw(0,16000,20)==150 &&
+              int16_t(rollingYaw(32760,-32760,100)-32760)==16,"steering requires rolling, including angle wrap");
+        check(leadDistance({},137,{0,0,2900,0},138)==590 &&
+              leadDistance({},137,{2140,0,2900,0},138)<0 &&
+              leadDistance({},137,{0,0,2900,pi},138)<0,"queue only behind traffic in the same lane");
+        RoadMotion queue;
+        bool still=true;
+        for(int i=0;i<240;++i)still &= queue.advance({},137,{},113,220,timer,false,false)==0;
+        check(still,"a blocked queue stays put beyond the pedestrian turnaround timeout");
+        RoadView view{0,0,0,1};
+        check(!view.hidden(0,120000) && !view.hidden(8000,-500) && view.hidden(0,-18000) &&
+              !RoadView{}.hidden(0,-18000) && roadDemand(5000)==4 && roadDemand(21000)==3 &&
+              roadDemand(51000)==1,"reduce distant traffic only behind the eye, keep local circuits busy");
+    }
+    bool sequence=true;
+    for(int tick=0;tick<=handoverTicks;++tick){
+        const auto a1=exchange(tick,1),b1=exchange(tick,-1);
+        const int f=exchange_frame(tick,36,56);
+        sequence &= f>=36 && f<=56 && (tick==0 || f>=exchange_frame(tick-1,36,56)) &&
+                    a1.driverDoor>=0 && a1.driverDoor<=1 && b1.riderBack==0;
+        if(tick>=15 && tick<=25)sequence &= a1.riderBack>=330 && a1.driverDoor==1;
+    }
+    check(sequence && exchange(38,1).driverDoor==1 && exchange(38,-1).driverDoor==0 &&
+          exchange(38,1).riderBack==0 && exchange_frame(38,36,56)==56,
+          "driver crosses while the door is open and the player stands clear");
+    check(damage(80,118)<damage(80,182) && damage(80,182)<damage(80,139) &&
+          damage(80,139)<damage(80,138),"mass orders bicycle, motorcycle, saloon and bus");
+    check(!swept(a,b,118,310,0,410,h) && swept(a,b,182,310,0,410,h) &&
+          swept(a,b,118,0,0,590,h) && !swept(a,b,118,0,600,590,h),
+          "cycle sweep is narrower than motorcycle, with vertical separation");
+    check(!bumper(a,b,118,{210,0,220,0},h,12) &&
+          !bumper(a,{0,0,10,0},118,{0,0,520,0},h,12) &&
+          bumper(a,{0,0,20,0},118,{0,0,530,0},h,12) &&
+          !bumper(a,{0,0,20,0},118,{0,0,530,0},h),
+          "pedestrians ignore parallel and creeping bikes but take light closing hits");
     if (!fails) std::puts("ALL PASS");
     return fails;
 }

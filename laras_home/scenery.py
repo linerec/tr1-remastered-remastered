@@ -36,6 +36,8 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 from assetlib.importer import GYMTarget
+from street_dressing import StreetDressing
+from editor_scenery import Preview, apply_edits
 from assetlib.limits import TR1_SLOT_NAMES, LimitReport
 from assetlib.readers import (
     read_level,
@@ -221,6 +223,8 @@ def build(
     *,
     catalog_path: Path | None = None,
     westborough_quest: Path | None = None,
+    edits: Path | None = None,
+    editor: bool = False,
     strict_256_items: bool = True,
     max_ground_clearance: float = SCENERY_MAX_GROUND_CLEARANCE,
     max_added_tris_per_room: int = SCENERY_MAX_ADDED_TRIS_PER_ROOM,
@@ -229,6 +233,10 @@ def build(
 ) -> dict[str, Any]:
     """Apply `recipe_path` to built Lara's Home stage `src_stage`, writing validated result to `out_dir`."""
     recipe = json.loads(recipe_path.read_text(encoding='utf-8'))
+    if edits is not None:
+        catalog = json.loads(catalog_path.read_text(encoding='utf-8')) if catalog_path else None
+        recipe = apply_edits(recipe, json.loads(edits.read_text(encoding='utf-8')), catalog)
+    preview = Preview(recipe) if editor or edits is not None else None
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # Baseline validation & metrics before patching
@@ -244,6 +252,10 @@ def build(
 
     synth_cat: Path | None = None
     use_cat = catalog_path if (catalog_path and catalog_path.is_file()) else None
+    # A local library can omit custom kit cuts already in the current map.
+    # Resolve new keys above, then use the combined portable recipe for both.
+    if edits is not None and all(p.get('source') for _, p in _iter_recipe_placements(recipe)):
+        use_cat = None
     if use_cat is None:
         synth_cat = _synthesize_catalog_from_recipe(recipe, out_dir / '_recipe_catalog.json')
         use_cat = synth_cat
@@ -254,7 +266,8 @@ def build(
         target._quest_title = recipe.get('quest_title', "Lara's Home Scenery NPCs")
 
         area_stats: dict[str, dict[str, int]] = {}
-        for area_id, p in _iter_recipe_placements(recipe):
+        dressing = StreetDressing()
+        for source, (area_id, p) in enumerate(_iter_recipe_placements(recipe)):
             st = area_stats.setdefault(area_id, {'kits': 0, 'statics_solid': 0, 'statics_hd_only': 0, 'moveables': 0, 'hd_tris': 0})
             k = p['kind']
             x = float(p['x'])
@@ -278,7 +291,7 @@ def build(
                     p['asset_id'], x, y, z, yaw=yaw, room=room,
                     scale=scale, classic_mesh=(not hd_only),
                     brightness=brightness, relight=relight,
-                    from_recipe_only=(synth_cat is not None),
+                    from_recipe_only=(synth_cat is not None), center_hd=bool(p.get("center_hd", False)),
                     align_hd_bottom=align_hd_bottom,
                     snap_to_ground=snap_to_ground,
                     double_sided=double_sided,
@@ -322,6 +335,11 @@ def build(
                 st['moveables'] += 1
             else:
                 raise ValueError(f'Unknown placement kind: {k}')
+            dressing.attach(target, p, rec)
+            if preview is not None:
+                preview.add(target, source, p, rec)
+
+        dressing.finish(target)
 
         # Diversify existing Westborough pedestrians (items 130..238) across TR1/TR2/TR3 PHY2 rigs
         ped_reassignments = recipe.get('pedestrian_reassignments', [])
@@ -354,6 +372,8 @@ def build(
             max_trg_bytes=max_trg_bytes,
             max_hd_layers=max_hd_layers,
         )
+        if preview is not None:
+            preview.save(out_dir / 'trr_editor', recipe)
     finally:
         if synth_cat is not None and synth_cat.exists():
             synth_cat.unlink()
@@ -575,6 +595,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument('out', type=Path, help='Separate output stage dir (never src, repo, or live game)')
     ap.add_argument('--game', type=Path, default=None, help='TR I-III Remastered root containing 1/, 2/, 3/')
     ap.add_argument('--recipe', type=Path, default=DEFAULT_RECIPE, help='Declarative scenery recipe JSON')
+    ap.add_argument('--editor', action='store_true', help='Write a private trr_editor preview cache for this build')
+    ap.add_argument('--edits', type=Path, help='Apply a matching editor JSON draft and generate a new preview cache')
     ap.add_argument('--catalog', type=Path, default=None, help='Optional private catalog.json (unused on player PC)')
     ap.add_argument('--westborough-quest', type=Path, default=None, help='Optional westborough.quest to patch')
     ap.add_argument('--previews', type=Path, default=None, help='Optional directory to write offline area preview PNGs')
@@ -605,6 +627,7 @@ def main(argv: list[str] | None = None) -> int:
         args.recipe,
         catalog_path=args.catalog,
         westborough_quest=args.westborough_quest,
+        editor=args.editor, edits=args.edits,
         strict_256_items=True,
     )
     print_limits_comparison(res['before'], res['after'])
@@ -621,7 +644,8 @@ def main(argv: list[str] | None = None) -> int:
     print('Area summary:', json.dumps(res['area_stats'], indent=2))
     print(f"Pedestrians diversified: {res['pedestrians_reassigned']}")
     if args.previews:
-        imgs = render_area_previews(args.out, game_root, args.recipe, args.previews)
+        used = args.out / 'trr_editor' / 'recipe.json' if args.edits else args.recipe
+        imgs = render_area_previews(args.out, game_root, used, args.previews)
         print('Offline previews written:', [str(p) for p in imgs])
     print('SCENERY BUILD & VALIDATION PASSED')
     return 0

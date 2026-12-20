@@ -1,6 +1,7 @@
 // Implementation of pure C++ VehicleRegistry, carrier leasing, reload detector, dismount guard,
 // dual-profile CAB2/VEH2 validation, SRF1 reader, pre-impact gunfire ray-test, and testctl veh parser.
 #include "vehicle_pool.h"
+#include "street_traffic.h"
 
 #include <algorithm>
 #include <cctype>
@@ -2456,6 +2457,18 @@ void pack_lara_world_to_frame(const V3f& pelvis_pos, const float world_rot[15][9
 }
 
 } // namespace
+
+const street::Rig& rider_contact_rig() {
+    static const street::Rig rig=[] {
+        street::Rig r{};
+        r.n=15;
+        for(int i=0;i<14;++i)r.joint[i]=uint8_t(i+(i>=7));
+        for(int i=1;i<15;++i)r.bones[i]={int16_t(kLaraParents[i]),
+            int16_t(kLaraBoneOff[i][0]),int16_t(kLaraBoneOff[i][1]),int16_t(kLaraBoneOff[i][2])};
+        return r;
+    }();
+    return rig;
+}
 
 CarSeatRig car_seat_rig(int object_id, const veh::VehicleDef* def) {
     CarSeatRig r{};
