@@ -866,6 +866,29 @@ optional exe-level render hook, signed installer or FOMOD (code signing is on ho
   through `trr_test.ini` (`[weather] kind=0`, `wet=0`), because the saved setting was snow, and the menu picture
   was redrawn by `menu_test` (`TRR_MENU_PNG`) so that it shows the new version. Every Save went through first time;
   the mod page's "Virus scan" line reads "Safe to use".
+- 2026-12-20: `TRR-3.0.0.zip` (from 2f41042 on `trr-dev` and `main`, CI green on both; tomb1.dll SHA-256 37CCAE55...0391B, zip
+  EEF48713...BCB8, 139,435,165 bytes, shown as 133.0 MB). `LarasHome\1\trr_home` now holds the 421 mod `.bin` files
+  and `home.recipe` (591F3B66...2768) instead of built game files, next to `trr_video`; the DLL builds Lara's Home
+  from the player's own folders 1, 2 and 3 at the first start. Uploaded the same way (15 parts of 9 MB, joined and
+  checked in the page): "Update existing file" on the 2.11.0-beta main file, which moved to "Old files", "Update mod
+  version" ticked, six changelog lines, the file description with commit and DLL hash. The first `Update` click went
+  to the "Update" category chip above the list, which has the same text: click the button inside the file's row.
+  Before the upload: `build.ps1 -Test` passed (53 of 53 tests, the harness ALL PASS); the 421 `.bin` files share no run
+  of 512 bytes or more with any of the 441 game inputs (stock TR1 GYM and MAIN.SFX, TR2, TR3); in the Steam depot
+  manifests only the six stock GYM files and MAIN.SFX are among the 776 output paths. Claude did not run this DLL in
+  the game (the game was in use); Codex's real-game run of the same recipe took 9.6 s at the first start and 2.5 s at
+  the next. Short description 332 of 350 (the GraphQL API returns only its first 240 or so characters). The
+  description was rewritten for 3.0.0 with no preview or beta wording (nine `[img]` pictures, a "New in 3.0.0" list,
+  install step 4 with `trr_home` and `trr_video`, updating from 3.0+ and from 2.x). The 16 gallery captions with
+  preview or beta wording were renamed through the page's own `POST /api/flamework/mods/media/images`
+  (`{"action":"edit-title","gameId":6144,"imageId":...,"title":...}`, the id is in the card's React props) followed
+  by `POST /api/flamework/mods/media/save`. After a reload the General page asks "Leave site?" because SCEditor
+  re-normalises the saved text; leaving loses nothing.
+- Updating from 2.x: the 2.x Lara's Home was copied into the game, and the builder refuses to overwrite files it does
+  not know. After Steam's Verify a 2.x player still has `1\trr_quests` and nine leftovers (`DATA\GYM.DRV`,
+  `DATA\GYM.MOT`, `ITEM\WB90.TRM`, `ITEM\WBCAB.TRM`, `ITEM\WBSALOON.TRM`, `TEX\1188.DDS`, `1204`, `1205`, `1206`);
+  README.txt (UPDATING) lists them. Otherwise only `trr.log` says "selfbuild: failed: preserving unknown file" and the
+  game's own Lara's Home loads.
 - Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
   (owenkdev, 03 Dec 10:46PM) asks for the exact ledge-grab moves (open item 10).
 - What was learned about the quarantine: Nexus publishes no list of blocked file types. Its help page names
