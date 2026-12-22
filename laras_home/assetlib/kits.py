@@ -325,6 +325,7 @@ def extract_kit_from_room(
                 if 1 <= lay_p <= len(trg_ids):
                     param_dds[pk - 1] = int(trg_ids[lay_p - 1])
             hd_parts.append({
+                'origin': (Path(L.path).stem.upper(), ps + np.flatnonzero(keep) * 3, (int(x_lo), base_y, int(z_lo), 1, 0)),
                 'rtype': rtype,
                 'pass': pass_idx,
                 'params': params,

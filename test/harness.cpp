@@ -26,16 +26,23 @@ int wmain(int argc, wchar_t** argv) {
     check(orig != nullptr, "proxy loaded tomb1_orig.dll");
     if (!orig) return 1;
 
-    // Each export is a stub `jmp qword ptr [rip+disp32]` (FF 25) through a pointer that
+    // Each export ends in a stub `jmp qword ptr [rip+disp32]` (FF 25) through a pointer that
     // DllMain filled with the original function's address.
-    auto stub_target = [](FARPROC f) -> void* {
+    auto stub_target = [](FARPROC f, bool prepares_home = false) -> void* {
         uint8_t* b = (uint8_t*)f;
         if (b[0] == 0xE9) { int32_t r; memcpy(&r, b + 1, 4); b = b + 5 + r; }  // skip incremental-link thunk
+        if (prepares_home) {
+            // The call is outside DllMain. Require the paired 0x88 byte
+            // stack adjustment before following the original tail jump.
+            if (memcmp(b, "\x48\x81\xec\x88\0\0\0", 7) || b[0x2f] != 0xe8 ||
+                memcmp(b+0x5c, "\x48\x81\xc4\x88\0\0\0", 7)) return nullptr;
+            b += 0x63;
+        }
         if (b[0] != 0xFF || b[1] != 0x25) return nullptr;
         int32_t d; memcpy(&d, b + 2, 4);
         return *(void**)(b + 6 + d);
     };
-    check(stub_target(GetProcAddress(proxy, "run")) == (void*)GetProcAddress(orig, "run"),
+    check(stub_target(GetProcAddress(proxy, "run"), true) == (void*)GetProcAddress(orig, "run"),
           "export 'run' jumps to the original's run");
     check(stub_target(GetProcAddress(proxy, "patchSaveIfNeeded")) == (void*)GetProcAddress(orig, "patchSaveIfNeeded"),
           "export 'patchSaveIfNeeded' jumps to the original's");

@@ -1,6 +1,6 @@
 # laras_home: the extended Lara's Home
 
-The builder of the extended Lara's Home that the TRR release zip carries as the optional `LarasHome` folder. It
+The developer builder for the extended Lara's Home. See [Native Home build](../docs/DEVELOPMENT.md#native-home-build) for the player-side compiler and release checks. It
 reads the player's own game files (TR1's GYM, TR2's ASSAULT and WALL, TR3's climb animations and more) and writes a
 new TR1 Lara's Home: the grounds, the countryside, a church with the museum lever, the coast, the mountain with
 Winston's gate, the passage to TR2's Great Wall and the way down to Caves. No game files are in this repository.
@@ -21,7 +21,6 @@ python -I install_home.py install    # game closed: backs up the originals once 
 python -I install_home.py status     # which version is in the game
 python -I install_home.py restore    # puts the game's own Lara's Home back
 python -B -I westborough_build.py OUT  # Westborough (2.9.0-beta) on top of build\: OUT\build, quests, sounds
-.\package.ps1 -LarasHome laras_home  # in the repository root: the release zip with the LarasHome folder
 ```
 
 - Python 3 with numpy and Pillow. texconv (DirectXTex) from `%TEXCONV%` or `~\tools\texconv\texconv.exe`.

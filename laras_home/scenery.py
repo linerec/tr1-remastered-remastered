@@ -221,6 +221,7 @@ def build(
     game_root: Path,
     recipe_path: Path = DEFAULT_RECIPE,
     *,
+    collector=None,
     catalog_path: Path | None = None,
     westborough_quest: Path | None = None,
     edits: Path | None = None,
@@ -262,6 +263,7 @@ def build(
 
     try:
         target = GYMTarget(src_stage, game_root, catalog_path=use_cat)
+        target.record_sources = collector is not None
         target._quest_filename = recipe.get('quest_filename', 'scenery_npcs.quest')
         target._quest_title = recipe.get('quest_title', "Lara's Home Scenery NPCs")
 
@@ -364,6 +366,9 @@ def build(
                 )
                 target.add_quest_file('westborough.quest', wq_patched)
 
+        if collector is not None:
+            target.street_shadows = dressing.shade
+            return collector(target)
         after_report = target.save(
             out_dir,
             strict_256_items=strict_256_items,

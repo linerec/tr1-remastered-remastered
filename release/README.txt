@@ -7,23 +7,31 @@ keyholes, levers and locked doors Lara has found, modern over-the-shoulder aimin
 strafing, auto ledge grab and climb, dash, a chest flashlight, headshots, hit feedback, modern graphics, NPCs and
 dialogue, and cheats such as God Mode and Fly Mode. And an extended Lara's Home (optional, folder LarasHome): the
 grounds, a town, a church, the coast and the mountains around the house, with people to talk to.
-TRR itself overwrites no game file: you rename the game's own tomb1.dll so it can be put back at any time. The
-extended Lara's Home replaces Lara's Home's level files and the sound file of Tomb Raider I; Steam's "Verify
-integrity of game files" puts the originals back.
+The extended Lara's Home is built on your PC from your own copy of the three games the first time the game
+starts: the download carries none of their levels, models, pictures or sounds. It backs up the files it replaces
+in folder 1 first, and folders 2 and 3 are only read.
 
 
 REQUIREMENTS
 - Tomb Raider I-III Remastered, Steam version, build 25209630.
 - Windows 10 or 11, 64-bit.
-- For the optional Home preview, use the matching DLL, Remastered graphics, NPCs and modern graphics.
+- For the optional Home, use the matching DLL, Remastered graphics, NPCs and modern graphics.
 - For aim mode and Face Forward: "Modern" controls in the game's options.
 TRR checks the game's own file (a SHA-256 fingerprint) every time the game starts. On any other version it
-switches itself off, the game runs normally, and trr.log says why. Nothing is ever patched on disk.
+switches itself off, the game runs normally, and trr.log says why.
 
 
 UPDATING TRR
 Already using TRR? Close the game and replace only TRR's tomb1.dll. Keep tomb1_orig.dll and trr.ini.
-If you use the extended Lara's Home, repeat step 4 as well. Start a fresh visit from the title screen.
+If you use the extended Lara's Home of 3.0 or later, also copy the new trr_home folder over the old one (step 4).
+Coming from TRR 2.x with its extended Lara's Home (copied in as files)? Clean up once, with the game closed:
+  a. In Steam: right-click the game > Properties > Installed Files > Verify integrity of game files. This puts
+     back the game's own Lara's Home and sound file, and also the game's own tomb1.dll.
+  b. In folder 1 delete the folder trr_quests and these files that 2.x added:
+     DATA\GYM.DRV, DATA\GYM.MOT, ITEM\WB90.TRM, ITEM\WBCAB.TRM, ITEM\WBSALOON.TRM,
+     TEX\1188.DDS, TEX\1204.DDS, TEX\1205.DDS, TEX\1206.DDS
+  c. Copy TRR's tomb1.dll from this archive into folder 1 again, replacing the one the check put back (keep
+     your tomb1_orig.dll), then do step 4.
 
 FIRST INSTALL
 1. Close the game. In Steam: right-click Tomb Raider I-III Remastered > Manage > Browse local files, then open
@@ -32,13 +40,16 @@ FIRST INSTALL
    the game from tomb1_orig.dll.
 3. Copy tomb1.dll and trr.ini from this archive into that same folder 1. Start Tomb Raider I and choose
    Classic or TRR on the title screen.
-4. (Optional) The extended Lara's Home: open this archive's folder LarasHome, copy the folder 1 in it onto the
-   game folder (the one that holds the folder 1, tomb123.exe and the folders 2 and 3), and let Windows replace
-   the files. It puts the level into 1\DATA (GYM.*), the sounds into 1\SFX (MAIN.SFX), pictures into 1\TEX,
-   models into 1\ITEM, the dialogue into 1\trr_quests and its sounds into 1\trr_sounds. There are also
-   materials in 1\trr_materials and an optional video decoder with its license notices in 1\trr_video.
-   Back up the files you are replacing first. Choose TRR and start Lara's Home from the title screen.
-   Updating the extended Home requires repeating step 4 and installing the matching DLL together.
+4. (Optional) The extended Lara's Home: copy the folders trr_home and trr_video from this archive's
+   LarasHome\1 into the game's folder 1 (trr_video is the video player of the opening, with its license
+   notices). Start Tomb Raider I: the first time, a small card shows TRR building Lara's Home from your own
+   copy of the three games (about ten seconds on a fast disk). Later starts only check the result. Choose TRR
+   on the title screen, then Lara's Home. The files it replaces are backed up in 1\trr_home_cache: keep that
+   folder. If the game closes during the build, start it again: TRR puts the files right first.
+   If Lara's Home still looks like the game's own, the build was refused and 1\trr.log says why, in a line
+   starting "selfbuild: failed". "need original Steam 25209630" names a game file another mod has changed:
+   Steam's Verify integrity puts it back. "preserving unknown file" names a file TRR does not know (for
+   example one left over from 2.x, see UPDATING): delete it. Then start again.
 
 If you copied TRR's tomb1.dll over the game's before renaming, the game's own file is gone: in Steam,
 right-click the game > Properties > Installed Files > Verify integrity, then start again from step 2.
@@ -51,9 +62,10 @@ UNINSTALL
 Delete 1\tomb1.dll (TRR's) and rename 1\tomb1_orig.dll back to tomb1.dll. Steam's "Verify integrity of game
 files" does the same. Delete trr.ini and trr.log if you like.
 Saves stay compatible: TRR does not change the save format.
-The extended Lara's Home: Steam's "Verify integrity of game files" (right-click the game > Properties >
-Installed Files) brings back the game's own Lara's Home and sounds. The pictures, models and dialogue it added
-can be removed by matching the optional files in this archive. Keep any unrelated files and settings.
+The extended Lara's Home: with the game closed, delete the folder 1\trr_home first (so it is not built
+again), then use Steam's "Verify integrity of game files" to put back the game's own Lara's Home and sound
+file. The files TRR added are listed in the "file" lines of home.recipe (paths inside folder 1); delete
+those you want gone and keep unrelated files. After that, 1\trr_home_cache can be deleted too.
 
 
 AFTER A GAME UPDATE
@@ -99,7 +111,7 @@ Tomb Raider II and III, some of whom walk about. Winston has things to say about
 has a few new doors. A soft wind blows outdoors and the sea joins in near the coast; the church has its bell, its
 organ and its people in the pews.
 
-THE OPENING (unfinished preview)
+THE OPENING
 Leave Lara's bedroom to start the call. Change into town clothes, then follow the map to the Rust & Rain.
 Cross Avenue Bridge on the A37 and take the first left. Meet Larson at the inn. Choose Callum or Geoffrey,
 then prepare for the expedition and speak to Winston. M opens the map. Tab cycles objectives and Space
@@ -271,14 +283,13 @@ KNOWN ISSUES
 - The first start after installing a new version takes longer (up to a few minutes on some graphics cards):
   the card compiles the Graphics shaders once, with a progress overlay at the start. Later starts are quick.
 - In aim mode, changing direction still plays the game's own stop animations (up to about half a second).
-- The extended Lara's Home is a work in progress: a few places may not look right yet, and the Classic graphics
-  (the game's graphics switch) have not been tested with it. From the Great Wall's ravine there is no way back up to
-  the tunnel yet: choose Lara's Home on the title screen again.
-- This Home preview is unfinished. Most shops are facades. Traffic follows fixed routes. People and
-  vehicles can clip scenery. Some poses, hand contact and close-ups still need work. Some background
+- Use Remastered graphics in the extended Home. To return from the Great Wall ravine,
+  choose Lara's Home on the title screen again.
+- Most shops are facades. Traffic follows fixed routes. People and vehicles can clip scenery.
+  Hand contact and close-ups may vary with the camera angle. Some background
   actions repeat. Start a fresh Home visit if an older level or interrupted event leaves a quest stuck.
 - The opening and weather were tested with Remastered graphics. The wet-road effect depends on the
-  camera angle and the visible scene. Use the new level files and DLL together.
+  camera angle and the visible scene. Use the matching Home recipe and DLL together.
 
 
 SOURCE CODE

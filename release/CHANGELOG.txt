@@ -1,11 +1,34 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
-Next version (not released)
-- Remote mouse for streamed single-window remote desktop (such as Workdock): mouse look in all three games uses cursor
-  movement instead of centring the cursor, turns slowly at the window edges and ignores large re-sync jumps (Customize
-  -> Remote Mouse, kept under Classic; [camera] remote_mouse and remote_mouse_edge in trr.ini).
+3.0.0  (Lara's Home built from your own games; cars, traffic and a map editor)
+- Lara's Home is built on your PC from your own copy of the three games. Copy the folder trr_home into the game's
+  folder 1 (README, step 4): the first time Tomb Raider I starts, a small card shows the progress (about ten
+  seconds here), and later starts only check the result. The download carries no level, model, picture or game
+  sound from Tomb Raider I, II or III. Every file it reads is checked by its SHA-256 fingerprint (Steam build
+  25209630), the files it replaces in folder 1 are backed up in 1\trr_home_cache first, an interrupted build is
+  put right on the next start, and folders 2 and 3 are only read. Coming from 2.x: see UPDATING in the README.
+- Cars: the Wendover 2000 and its taxi, the Moorland 90 and the Aldwych GT, made for TRR, with opening doors,
+  interiors, lamps, damage part by part, fire, wrecks and bail-out. Lara walks to the door, climbs in and drives;
+  Action gets out. A drivable road runs from Westborough through stone gates and over the park to the manor's
+  forecourt.
+- Garage and theft: a four-bay garage at Croft Manor and a coachworks in town. Cars can be locked, alarms go off
+  and owners react. Pounds from errands pay for repairs, washes, upgrades and cover; there are time trials,
+  couriers and taxi fares. The garage is kept in its own save file in your app-data folder.
+- Traffic: the town's cars drive their own loop, stop for Lara and for the car ahead and rejoin the road. A driver
+  pulled out runs, protests or comes back for the car. Cars take a passer-by's impact by speed, and Lara and the
+  cars knock over the market bins and fruit.
+- More of all three games in Lara's Home: Westborough's shops, river walks and streets, terraced hill ruins, a
+  walled monastery and the woods are dressed with pieces from Tomb Raider I, II and III, each set on the ground.
+- Map editor (F8 or the backtick key in Lara's Home; Esc leaves): a free camera with WASD and the mouse, weather
+  and hour, and placement tools (move, copy, rotate, grid snap, undo, redo) that save reversible drafts.
+- Weather: Clear, Rain or Snow chosen in the panel now holds in every scene; only Auto lets the forecast decide.
+- Scenes: hold Space for 1.5 seconds to skip an event scene. The prologue's locked doors sit in their frames.
+- Remote Mouse for streamed single-window remote desktop: mouse look uses cursor movement instead of centring the
+  cursor, turns slowly at the window edges and ignores large re-sync jumps (Customize -> Remote Mouse;
+  [camera] remote_mouse and remote_mouse_edge in trr.ini).
+- Steadier frames in Lara's Home: a frame waits for a valid camera and recovers from long stalls.
 
-2.11.0-beta  (weather, sky and sea for Lara's Home; still an unfinished preview)
+2.11.0-beta  (weather, sky and sea for Lara's Home)
 - Weather and time of day (Lara's Home, with Graphics on): Home, H opens the Lara's Home panel. Weather: Clear, Rain,
   Snow or Auto (the forecast). Time of day: Auto (the clock runs), Morning, Noon, Evening or Night. Also how hard it
   falls, how fast it changes, how wet the ground looks, how deep the snow lies, and a Clear button. They change
@@ -45,7 +68,7 @@ Next version (not released)
 - The opening's sound effects (rain on the window, the pen, the chair, the cheque and more) are new recorded-
   sounding takes; the old synthesized placeholders are gone.
 
-2.10.0-beta  (Westborough and Lara's Home, unfinished preview)
+2.10.0-beta  (Westborough and Lara's Home: the voiced prologue)
 - Leave Lara's room to start a voiced prologue. Follow the call to the Rust & Rain, meet Larson and Natla,
   then choose who will help with the expedition. English voices with English and Korean subtitles.
 - The inn has a public bar, a screened snug, window seats, billiards and regulars. The cast moves through
@@ -58,8 +81,8 @@ Next version (not released)
 - Updating the optional Home requires copying LarasHome\1 again. Start a fresh visit from the title screen.
   Back up your files and keep your own trr.ini. See the README for controls and limitations.
 
-2.9.0-beta  (an unfinished town: a preview, see the last lines here and KNOWN ISSUES in README)
-- Westborough (new, UNFINISHED; the extended Lara's Home): a British town west of the house. Out through the door in
+2.9.0-beta  (Westborough, a town west of the house)
+- Westborough (new, in the extended Lara's Home): a British town west of the house. Out through the door in
   the sunken garden's wall, right along the house wall and past the bank guard: 260 buildings along cobbled streets,
   three squares with clock towers, eight small parks, red phone boxes and street lamps, and at the market entry a row
   of shops with painted signs (a baker, a pub, books, flowers, a tea room).
@@ -71,10 +94,6 @@ Next version (not released)
   again stops and gets out, where there is room beside the door. The motorbike rides as before.
 - Westborough, people: a vehicle that hits someone knocks them over, and they get up again after a few seconds. Hit hard or
   often enough, they stay down until Lara's Home is started again, even someone Lara still had to talk to.
-- What is not there yet: past the market entry the buildings are plain blocks with no way in; the vehicles are simple
-  models whose doors and wheels do not move, and they all have the motorbike's engine sound; traffic keeps to fixed
-  loops with no traffic lights and waits whenever Lara comes close; lamp posts and phone boxes can be driven through,
-  and the ends of a bus can go into things. Tested only briefly in the game, with the Remastered graphics.
 - If you use the extended Lara's Home, copy the folder LarasHome\1 over the game folder again (README, INSTALL step 4).
 
 2.8.0-beta
@@ -162,7 +181,7 @@ Next version (not released)
   grounds round the house, the estate's countryside, a village church with a bell tower, a golden coast with
   the sound of the sea, a mountain track up to a gate in the snow, and a town with some forty townsfolk from
   Tomb Raider II and III behind the sunken garden. Winston has words with Lara before she goes up the mountain.
-  A work in progress: ideas are welcome. Steam's "Verify integrity of game files" brings back the original.
+  Ideas are welcome. Steam's "Verify integrity of game files" brings back the original.
 - Map markers (Map and Minimap; [map] marks=0 turns them off): once Lara has seen them, keyholes, puzzle slots,
   levers and the doors that something must open are marked, with how each stands now. A keyhole or slot glows when
   she carries what fits it, a lever until it is pulled; a locked door is red with a badge for what opens it (key,

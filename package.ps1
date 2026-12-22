@@ -1,18 +1,16 @@
 # Makes the TRR release zip in dist\ from build\tomb1.dll and release\. Run build.ps1 -Test first, or pass -Build.
-# Nothing in the game folder is touched. The zip holds no scripts or installers: the DLL, the settings file, a
-# README with the (three) manual install steps, the changelog and the quest authoring guide.
-# -LarasHome <folder>: also the extended Lara's Home, from its builder's build\ and quests\ (laras_home\ in this
-# repository: run its build_home.py first, then westborough_build.py for the town, and give that one's folder),
-# under LarasHome\1\ in the game folder's own layout: DATA\GYM.* (.CLB = the climbable walls, .DRV = the town's vehicles), SFX\MAIN.SFX,
-# TEX\<id>.DDS, ITEM\<name>.TRM, trr_quests\*.quest, trr_sounds\*.sound and *.wav.
-# -Cinema <folder>: apply the reviewed cinema.py output over the matching town build.
+# -LarasHome accepts only the reviewed home_compile.py output, never an installed level.
 param([switch]$Build,
       [string]$LarasHome = '',
-      [string]$Cinema = '')
+      [string]$Game = $env:TR123_GAME,
+      [string]$Video = '')
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $zipBase = 'TRR'
-if ($Cinema -and !$LarasHome) { throw '-Cinema needs -LarasHome' }
+. "$root\release\home_check.ps1"
+$catalog = "$root\laras_home\home_assets.json"
+if ($Video -and !$LarasHome) { throw '-Video needs -LarasHome' }
+if ($LarasHome) { Assert-HomeRecipe $LarasHome $catalog }
 if ($Build) { & "$root\build.ps1" -Test }
 
 $ver = [regex]::Match((Get-Content "$root\src\common.h" -Raw), '#define TRMOD_VERSION "([^"]+)"').Groups[1].Value
@@ -67,72 +65,26 @@ foreach ($f in 'README.txt', 'CHANGELOG.txt') {
 Write-Text "$top\QUESTS.md" (Get-Content "$root\docs\QUESTS.md" -Raw -Encoding UTF8)
 Write-Text "$top\SOUNDS.md" (Get-Content "$root\docs\SOUNDS.md" -Raw -Encoding UTF8)
 if ($LarasHome) {
-    $hb = Join-Path $LarasHome 'build'
-    $dst = "$top\LarasHome\1"
-    foreach ($d in 'DATA', 'SFX', 'TEX', 'ITEM', 'trr_quests', 'trr_sounds', 'trr_vehicles') { New-Item -ItemType Directory -Force "$dst\$d" | Out-Null }
-    foreach ($f in 'GYM.PHD', 'GYM.TRG', 'GYM.TEX', 'GYM.PDP', 'GYM.MAP', 'GYM.CLB', 'GYM.BIK') {
-        if (-not (Test-Path "$hb\$f")) { throw "Lara's Home: $hb\$f is missing" }
-        Copy-Item "$hb\$f" "$dst\DATA\$f"
-    }
-    # The town's vehicles (laras_home\westborough_build.py): which models can be driven, and how.
-    if (Test-Path "$hb\GYM.DRV") { Copy-Item "$hb\GYM.DRV" "$dst\DATA\GYM.DRV" }
-    if (Test-Path "$hb\GYM.SRF") { Copy-Item "$hb\GYM.SRF" "$dst\DATA\GYM.SRF" }
-    # trg_size.h allocates a separate buffer above 64 MiB. LoadTRG uses signed lengths.
-    $size = (Get-Item "$dst\DATA\GYM.TRG").Length
-    if (!$size -or $size -gt [int]::MaxValue) { throw "Lara's Home: unsupported GYM.TRG size $size" }
-    if (Test-Path "$hb\GYM.MOT") { Copy-Item "$hb\GYM.MOT" "$dst\DATA" }
-    if (Test-Path "$hb\trr_materials") {
-        New-Item -ItemType Directory "$dst\trr_materials" | Out-Null
-        Copy-Item "$hb\trr_materials\*.DDS" "$dst\trr_materials"
-    }
-    if (Test-Path "$hb\VFX") {
-        New-Item -ItemType Directory -Force "$dst\VFX" | Out-Null
-        Copy-Item "$hb\VFX\*.dds" "$dst\VFX"
-    }
-    if (Test-Path "$hb\trr_video") {
-        New-Item -ItemType Directory "$dst\trr_video" | Out-Null
-        foreach ($file in 'libtheorafile.dll','LICENSE','libogg.LICENSE','libtheora.LICENSE','libvorbis.LICENSE') {
-            Copy-Item -LiteralPath "$hb\trr_video\$file" -Destination "$dst\trr_video"
+    $dst = "$top\LarasHome\1\trr_home"
+    New-Item -ItemType Directory -Force $dst | Out-Null
+    Get-ChildItem -LiteralPath $LarasHome -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dst }
+    Assert-HomeRecipe $dst $catalog
+    if ($Video) {
+        $notices = @{
+            'libogg.LICENSE' = '89CE280BCFCEC3F2FC97993DD78C7EE4B274784E630E561C9DDC88DDC1CA75B3'
+            'libtheora.LICENSE' = 'DD80D2D8E7A8DC71385912556135DE6FF9C6F0988B939AA0D31BAE1E6F975765'
+            'libtheorafile.dll' = 'B4B84AF8479263AFBDAC3DCFBA4D380463A9ECD1686E8C08D9F6108A48541249'
+            'libvorbis.LICENSE' = '6011A60D81D2C185281C82B88AF140C6FFFED1DCF2250980500DCEA953EA4442'
+            'LICENSE' = 'E44EAAE01F38C2FBCD8195EB58A6A4B98ED3E6516BCC7F5D70477643F3CECEB9'
+        }
+        $videoDir = "$top\LarasHome\1\trr_video"
+        New-Item -ItemType Directory $videoDir | Out-Null
+        foreach ($name in $notices.Keys) {
+            Copy-Item -LiteralPath "$Video\$name" -Destination $videoDir
+            if ((Get-FileHash -LiteralPath "$videoDir\$name").Hash -ne $notices[$name]) { throw "Unreviewed $name" }
         }
     }
-    Copy-Item "$hb\MAIN.SFX" "$dst\SFX\MAIN.SFX"
-    Copy-Item "$hb\TEX\*.DDS" "$dst\TEX\"
-    Copy-Item "$hb\ITEM\*.TRM" "$dst\ITEM\"
-    Copy-Item (Join-Path $LarasHome 'quests\*.quest') "$dst\trr_quests\"
-    Copy-Item (Join-Path $LarasHome 'sounds\*.sound') "$dst\trr_sounds\"
-    $vehDefs = Join-Path $LarasHome 'vehicles_def\*.vehicle'
-    if (Test-Path $vehDefs) { Copy-Item $vehDefs "$dst\trr_vehicles\" }
-    $audio = @("$hb\SOUND")
-    if ($Cinema) {
-        foreach ($ext in 'PHD','PDP','MOT','DRV','SET','GRP') {
-            Copy-Item -LiteralPath "$Cinema\DATA\GYM.$ext" -Destination "$dst\DATA" -Force
-        }
-        if (Test-Path -LiteralPath "$Cinema\DATA\GYM.SRF") {
-            Copy-Item -LiteralPath "$Cinema\DATA\GYM.SRF" -Destination "$dst\DATA" -Force
-        }
-        foreach ($file in 'home.quest','home.ko.quest') {
-            Copy-Item -LiteralPath "$Cinema\trr_quests\$file" -Destination "$dst\trr_quests" -Force
-        }
-        Copy-Item -LiteralPath "$Cinema\trr_sounds\cinema.sound" -Destination "$dst\trr_sounds" -Force
-        $audio = @("$Cinema\trr_sounds") + $audio
-    }
-    # Only active takes travel. Keep audition recordings and obsolete lip tracks local.
-    $waves = Get-ChildItem "$dst\trr_sounds\*.sound" | ForEach-Object {
-        foreach ($line in (Get-Content $_.FullName -Encoding UTF8)) {
-            if ($line -match '^\s*file\s*=\s*([^;]+)') { $Matches[1].Trim() }
-        }
-    }
-    foreach ($wave in ($waves | Sort-Object -Unique)) {
-        if ($wave -notmatch '^[a-z0-9_-]+\.wav$') { throw "Invalid sound file: $wave" }
-        $bank = $audio | Where-Object { Test-Path -LiteralPath "$_\$wave" } | Select-Object -First 1
-        if (!$bank) { throw "Missing sound: $wave" }
-        Copy-Item -LiteralPath "$bank\$wave" -Destination "$dst\trr_sounds"
-        if (Test-Path -LiteralPath "$bank\$wave.lip") {
-            Copy-Item -LiteralPath "$bank\$wave.lip" -Destination "$dst\trr_sounds"
-        }
-    }
-    $n = (Get-ChildItem $dst -Recurse -File).Count
-    Write-Host "Lara's Home: $n files from $LarasHome"
+    Assert-NoGameFiles $top $Game $catalog
 }
 # Text files stay ASCII: nothing in the package depends on a code page.
 Get-ChildItem $top -Recurse -File -Include *.txt, *.ini | ForEach-Object {
@@ -148,7 +100,7 @@ Remove-Item $zip -ErrorAction SilentlyContinue
 if ($LASTEXITCODE -ne 0) { throw "tar failed ($LASTEXITCODE)" }
 
 $hashed = @($zip, "$top\tomb1.dll")
-if ($LarasHome) { $hashed += Get-ChildItem "$top\LarasHome\1\DATA", "$top\LarasHome\1\SFX" -File | ForEach-Object { $_.FullName } }
+if ($LarasHome) { $hashed += "$dst\home.recipe" }
 $sums = foreach ($p in $hashed) { '{0}  {1}' -f (Get-FileHash $p -Algorithm SHA256).Hash, (Split-Path $p -Leaf) }
 Set-Content "$root\dist\SHA256SUMS.txt" $sums -Encoding ascii
 Write-Host "zip: $zip ($([math]::Round((Get-Item $zip).Length / 1KB)) KB)"
