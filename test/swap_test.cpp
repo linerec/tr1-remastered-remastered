@@ -30,6 +30,26 @@ struct Run {
 
 int main() {
     {
+        rooms::Eye e;   // at block 10,10, looking along +z, 90 degrees across
+        e.at[0] = e.at[2] = 10240;
+        for (int i = 0; i < 3; ++i) e.row[i][i] = 1;
+        e.cx = 640; e.cy = 360; e.lens = 640; e.w = 1280; e.h = 720;
+        check(rooms::in_view({9, 11, 20, 22}, e) && !rooms::in_view({9, 11, 0, 8}, e), "a stretch ahead, one behind");
+        check(!rooms::in_view({40, 45, 12, 20}, e) && !rooms::in_view({-25, -20, 12, 20}, e), "one off to either side");
+        check(rooms::in_view({0, 30, 0, 30}, e) && rooms::in_view({-90, 90, 30, 34}, e), "around the eye, across the picture");
+        check(rooms::in_view({18, 40, 5, 20}, e), "reaching in from the side and from behind");
+        rooms::Extents x;
+        rooms::Box b{};
+        const int16_t near_[] = {-1024, -2048, 0}, far_[] = {2048, 512, 30000};
+        x.begin(); x.add(1, near_); x.add(1, far_); x.add(300, far_);
+        check(!x.box(1, 0, 0, b), "extents say nothing while they are being read");
+        x.done(3);
+        check(x.box(1, 10240, 20480, b) && b.x0 == 9 && b.x1 == 12 && b.z0 == 20 && b.z1 > 49 && b.y0 == -2 && b.y1 == .5f,
+              "a room reaches as far as its trees do");
+        check(!x.box(2, 0, 0, b) && !x.box(3, 0, 0, b) && !x.box(-1, 0, 0, b), "no box for an empty room, or for none");
+        check(rooms::away({0, 30, 0, 30}, e) == 0 && rooms::away({20, 30, 14, 15}, e) == 10, "how far on the ground plan");
+    }
+    {
         PortalExpansion portal;
         check(!portal.visit(false,false,true) && portal.visit(true,false,false) &&
               !portal.visit(true,false,false), "shorter route expands a capped room exactly once");

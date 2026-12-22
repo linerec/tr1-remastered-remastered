@@ -2127,9 +2127,14 @@ def route_manor(build_dir: str, out_dir: str | None = None, dry_run: bool = Fals
         import estate_links
         import riverside
         import downland
+        import one_ground
+        import soft_light
         tree = riverside.Tree(tree_path)
         estate_links.bake(L, out_T, tree)
         downland.bake(L, out_T, tree)
+        one_ground.bake(L, out_T)
+        one_ground.classic(L)
+        soft_light.bake(L, out_T)
     phd_bytes = write_tr1(L)
     trg_bytes = write_trg(out_T)
     new_drv = update_drv_cab2(drv_bytes, len(phd_bytes))

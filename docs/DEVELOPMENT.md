@@ -262,6 +262,22 @@ powershell -ExecutionPolicy Bypass -File package.ps1        # dist\TRR-<ver>.zip
 python -B -I laras_home\home_compile.py GAME STOCK TARGET NEW_DIRECTORY --stage STAGE --layout LAYOUT
 ```
 
+### Ground and rooms in Lara's Home
+
+What the picture shows depends on the rooms the portals let through that frame. Two mistakes made it flash while Lara
+ran or drove, and both are easy to make again when the map grows:
+
+- **A copy of the neighbour's ground.** Two rooms with the same stretch, lit and textured a little differently, take
+  turns. `one_ground.py` names one owner for each stretch and takes the copies out (last step of `route_manor.py`).
+  `kHomeLinks` in `src/room_links.inl` draws the owner with the rooms that look onto it.
+- **A room the portals lose.** On open ground the way to a field that fills half the picture may lead through a gate
+  behind the camera. `open_ground` in `src/room_links.inl` lists the rooms drawn whenever they are near and in view.
+  New outdoor rooms belong there.
+
+`soft_light.py` then lights natural ground as one surface. Checks: `test_one_ground.py DATA`, `test_soft_light.py`, and
+in the game the test channel's `rooms near 24` against `rooms normal` from standing places all over the map: the two
+pictures must be the same but for the waves.
+
 ### Native Home build
 
 - GAME contains folders 1, 2 and 3. STOCK holds the six original files GYM.PHD, TRG, PDP, TEX,
@@ -419,6 +435,7 @@ marked inferred. Item array stride `0xE50` at RVA `0x420D78`.
 | EnableBaddieAI | 0x304D0 | 20 creature AI slots, the farthest enemy loses its slot when full. |
 | Camera | 0x420C40 / 0x420C50 / 0x420C60 | position, target (int32 xyz), camera type (4 = cinematic). Move reference yaw 0x420CC4. |
 | Far z (draw distance) | 0x2CB8DC | int32 view z <<14; InitWindow (0x75980) writes 0x40000000 (64 blocks) at 0x759BA (`C7 05 .. 00 00 00 40`). Read by the portal test 0x0E0A0 (clamped to 0x14000000 for the classic look), S_GetObjectBounds 0x64840, 0x758D0 and the sprite projection 0x736F0. 0x7FFFFFFF = 128 blocks, the 32-bit limit. |
+| Draw list | 0xE030 / 0xDED0 / 0xE0A0 | `void(camera room)` starts the frame's room list and walks the portals. List int16[200] at 0x420AA0, length 0x420C34, the level's room count right behind it at 0x420C30: over 200 rooms would overwrite it (`DRAW_LIST_MAX`). View position 0x2CB92C / 93C / 94C, lens 0x2CB950, picture centre 0x2CB904 / 908, size 0x2CB8E4 / 8E0. |
 | Reverb call | 0x2A15A | the call in TR1's level start that sets the host's reverb to type 3 for every level; hooked by `sound.cpp` (bytes checked). |
 | Level loop | 0x174C0 | runs one level from start to end; its return is where the sounds stop and reverb 3 comes back. |
 

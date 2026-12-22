@@ -103,6 +103,12 @@ inline std::atomic<bool>& offscreen() { static std::atomic<bool> on{false}; retu
 // The real flag, room submissions and graphics mode remain untouched.
 inline std::atomic<int>& weather_gap() { static std::atomic<int> n{0}; return n; }
 
+// rooms near N | normal | off: draw every outdoor room within N blocks of the camera that is in view, over what the
+// portals show (N 1..64); the usual list; the portals alone. A picture that changes with "near" shows a room missing
+// from the list, or two rooms with their own idea of the same ground. "rooms list" logs the next frame's rooms.
+inline std::atomic<int>& room_mode() { static std::atomic<int> n{0}; return n; }
+inline std::atomic<bool>& room_list() { static std::atomic<bool> on{false}; return on; }
+
 // camtrace N: record the next N rendered views in the test log, up to 1200.
 inline std::atomic<int>& camera_samples() { static std::atomic<int> count{0}; return count; }
 

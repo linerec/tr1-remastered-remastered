@@ -28,6 +28,7 @@
 #include "game_tr1.h"
 #include "junctions.h"
 #include "testctl.h"
+#include "room_visibility.h"
 #include "model.h"
 #include "relief.h"
 #include "rock_tex.h"
@@ -5756,7 +5757,7 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
                   SeaFound* sea = nullptr, std::vector<int>* flats = nullptr, DistantScene* distant = nullptr) {
     ids.clear();
     own.clear();
-    struct Part { int room; int32_t first, count, kind; };
+    struct Part { int room; int32_t first, count, kind, family; };   // kind: of the first run only; family: of the record
     std::vector<Part> parts;
     struct Layer { int room; int32_t run[6]; };
     std::vector<Layer> added;   // (the additive layers: kind 1)
@@ -5786,7 +5787,7 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
             int32_t m[11] = {};
             get(m, sizeof m);
             for (int j = 5; j < 11; j += 2)
-                if (m[j + 1] > 0) parts.push_back({i, m[j], m[j + 1], j==5 ? m[0] : -1});
+                if (m[j + 1] > 0) parts.push_back({i, m[j], m[j + 1], j==5 ? m[0] : -1, m[0]});
             if (sea && m[0] == 1) added.push_back({i, {m[5], m[6], m[7], m[8], m[9], m[10]}});
         }
         skip(4);   // the room's flags
@@ -5835,13 +5836,17 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
         }
         more = more && fread(idx.data(), 4, idx.size(), f) == idx.size() &&
                fread(vtx.data(), sizeof(V), vtx.size(), f) == vtx.size();
+        if (home) rooms::extents().begin();
         for (const Part& a : parts) {
             if (!more || a.first < 0 || static_cast<size_t>(a.first) + a.count > idx.size()) continue;
+            // solid, reflecting, gates and leaves; not the additive layers, which run out to sea
+            const bool body = home && (a.family == 0 || a.family == 3 || (a.family >= 6 && a.family <= 8));
             for (int32_t k = 0; k < a.count; ++k) {
                 const uint32_t v = idx[static_cast<size_t>(a.first) + k];
                 if (v >= vtx.size()) continue;
                 const int layer = wide::decode(vtx[v].layer, vtx[v].p[3], nullptr);
                 const int16_t* q = vtx[v].p;
+                if (body) rooms::extents().add(a.room, q);
                 if (home && layer && layer == home->bulbs) home->add(a.room, q);
                 if (!tufts || layer != tufts) continue;
                 if (own.empty() || own.back().room != a.room) own.push_back({a.room, {q[0], q[1], q[2]}, {q[0], q[1], q[2]}});
@@ -5851,6 +5856,7 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
                 }
             }
         }
+        if (home && more) rooms::extents().done(rooms);
         if (more && distant && rooms==254) {
             // Index the large surfaces once while the original mesh is in
             // memory. Omit tiny fittings, decals and grass. The game still

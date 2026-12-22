@@ -676,7 +676,11 @@ int find_room(int x, int y, int z, int from) {
 // visited (which can be hundreds of blocks away). Do not turn void into
 // a pickable sector or move the camera itself.
 int aerial_room(int x,int y,int z,int previous) {
-    if (g_level!=0 || g_L.rooms.size()!=253 || y>=-12000) return previous;
+    if (g_level!=0 || g_L.rooms.size()!=253) return previous;
+    if (y>=-12000) {   // inside a house or a hedge: the room it was entered from, until that is well behind
+        const trmap::Room* r=room_at(previous);
+        if (r && x>r->x-2048 && x<r->x+(r->nx+2)*1024 && z>r->z-2048 && z<r->z+(r->nz+2)*1024) return previous;
+    }
     double best=1.e30;
     int result=previous;
     for (int i=0;i<int(g_L.rooms.size());++i) {

@@ -274,6 +274,10 @@ earlier room numbers stable for traffic, story triggers and checkpoints.
 Run it once on the 199-room input, then build the fleet. Ship the PHD, TRG,
 DRV and SRF together with the matching DLL.
 
+`one_ground.py` and `soft_light.py` finish the ground: one owner for every
+stretch, and light that runs across the squares it is made of. Check them with
+`python -B -I test_one_ground.py DATA` and `python -B -I test_soft_light.py`.
+
 Check the completed 253-room level with `python -B -I test_downland.py DATA`.
 The test follows the floor portals through the west pasture, the river
 path behind the inn, the A37 and the coast. It checks both sides of all

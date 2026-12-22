@@ -280,6 +280,14 @@ bool run_queue() {
             log("testctl: offscreen %d",int(offscreen().load()));
         } else if (op == "sweep" && background_window()) {
             if (!g_sweep.read(in)) log("testctl: invalid sweep");
+        } else if (op == "rooms") {
+            std::string what;
+            int n = 0;
+            in >> what;
+            if (what == "list") room_list() = true;
+            else if (what == "near" && in >> n && n >= 1 && n <= 64) room_mode() = n;
+            else if (what == "normal" || what == "off") room_mode() = what == "off" ? -1 : 0;
+            else log("testctl: rooms near <1..64> | normal | off | list");
         } else if (op == "mouseinfo") {
             remote_mouse_test_status();
         } else if (op == "hold") {

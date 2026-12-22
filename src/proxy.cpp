@@ -194,6 +194,8 @@ int set_room_bounds_hook(void* portal, int16_t room, void* parent) {
     uint8_t* const r = rooms + static_cast<ptrdiff_t>(room) * tr1::ROOM_STRIDE;
     auto at = [r](uint32_t off) { return *reinterpret_cast<const int16_t*>(r + off); };
     const bool was_active = r[tr1::ROOM_BOUND_ACTIVE] != 0;
+    // The draw list holds 200 rooms and a larger level has more: a full list ends the walk here.
+    if (!was_active && *reinterpret_cast<const int32_t*>(g_base + 0x420C34) >= DRAW_LIST_MAX) return 0;
     const int16_t l = at(tr1::ROOM_BOUND_LEFT), rt = at(tr1::ROOM_BOUND_RIGHT), t = at(tr1::ROOM_BOUND_TOP),
                   b = at(tr1::ROOM_BOUND_BOTTOM);
     if (!g_orig_set_room_bounds(portal, room, parent)) return 0;
@@ -218,6 +220,8 @@ void room_bounds_guard() {
         log("room bounds: SetRoomBounds +0x%X guarded (portal cycles end, matrix stack capped)", tr1::RVA_SET_ROOM_BOUNDS);
     }
 }
+
+#include "room_links.inl"
 
 // Lara's braid beyond 128 blocks (see game_tr1.h RVA_HAIR_STORE_X): no original level is that large, Lara's Home with
 // its coast is. The low 18 bits of a wrapped coordinate are right, and a segment is never far from the one before it,
@@ -508,6 +512,7 @@ static bool start_mods() {
     if (!patch_call(g_base + 0x171be, g_base + 0x73a60, reinterpret_cast<void*>(&editor_level_film)))
         log("editor: the level's film stays on a reload in place");
     room_bounds_guard();
+    room_links();
     hair_range_patch();
     trg_size_patch();
     wide::setup();
