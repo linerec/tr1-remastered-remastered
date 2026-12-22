@@ -5,6 +5,7 @@
 
 namespace trmod {
 uint8_t* g_base = nullptr;
+score::Context score::world() { return {}; }
 Mod rock_mod{};  // Home rain follows the HD weather setting.
 void log(const char*, ...) {}
 int cfg_int(const wchar_t*, const wchar_t*, int value) { return value; }

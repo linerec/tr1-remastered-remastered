@@ -100,6 +100,13 @@ int main() {
               s.find("coord.w = (wl_q - wl_hi * 4096.0) * 8.0;") < s.find("float weight = coord.w / 32767.0;"),
           "the sway shader: decoded before its weight is read, the layer gets the high bits");
     check(!wide::patch_vs(s), "a patched shader is not patched again");
+    s = k_sway;
+    s.insert(s.find("    vLayer"), "    normal.xyz = normalize(normal.xyz - 127.0);\n");
+    s.insert(s.find("    float weight"), "    float t = uModelMatrix[3].x * uParams.y;\n");
+    check(wide::patch_vs(s) && s.find("coord.yz = centre + spin") < s.find("vLayer = normal.w") &&
+          s.find("normal.xz = spin") != std::string::npos &&
+          s.find("vLayer = normal.w + 256.0 * wl_hi;") != std::string::npos && !wide::patch_vs(s),
+          "rigid wheel and dish rotate before projection and preserve wide layers");
     s = k_anim;
     check(wide::patch_vs(s) && s.find("vLayer = normal.w + 256.0 * wl_hi + frame;") != std::string::npos,
           "the animated shader keeps its frame");

@@ -63,6 +63,7 @@ bool install_entry_hook(uint8_t* fn, const uint8_t*, size_t, size_t stolen, void
 }
 }  // namespace trmod
 
+#include "../src/home_stability.h"
 using namespace trmod;
 
 static int g_fail = 0;
@@ -373,6 +374,34 @@ static void test_orbit(uint8_t* lara) {
 }
 
 int main() {
+    {
+        stable::Lens lens;
+        bool smooth = true;
+        float prev = 1.f;
+        for (int i=0;i<150;i++) {
+            const float value = lens.sample(i, i==110 ? 0.f : 10.f, true);
+            smooth &= std::fabs(prev-value)<.003f && value>.94f &&
+                lens.sample(i,0.f,true)==value && lens.sample(i,10.f,true)==value;
+            prev=value;
+        }
+        check(smooth && prev<.96f, "one bounded lens change per tick across boost and a missing sample");
+        const float held = lens.sample(150,0.f,true);
+        check(held == prev && lens.sample(151,0.f,true) > held,
+              "one missing speed sample holds the lens, sustained slow-down eases back");
+        check(lens.sample(152,10.f,false)==1.f, "fixed cameras get the original lens");
+        stable::Arm arm;
+        bool steady = true;
+        for (int i=0; i<100; ++i) {
+            const double d = i%2 ? 3400 : 2200;
+            steady &= std::fabs(arm.sample(0,0,i*90,0,0,-d)*d-2200)<.01;
+        }
+        check(steady,"alternating chase clearance cannot pump a moving car's camera");
+        check(arm.sample(0,0,9000,0,0,-1300)==1 && arm.length==1300,
+              "obstruction immediately shortens chase distance");
+        for (int i=1;i<=3;i++) arm.sample(0,0,9000+i*90,0,0,-3400);
+        check(arm.length>1300 && arm.length<=1318.21,"only ease back after sustained clearance");
+        check(arm.sample(0,0,30000,0,0,-3400)==1, "teleport discards old camera clearance");
+    }
     g_base = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x430000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
     stub(tr1::RVA_GET_FLOOR, reinterpret_cast<void*>(&fake_get_floor));
     stub(tr1::RVA_GET_HEIGHT, reinterpret_cast<void*>(&fake_height));
@@ -479,6 +508,33 @@ int main() {
         reinterpret_cast<void(__fastcall*)(int, int, int, int, int, int, int)>(g_hook)
             (0, -900 + dy, -1600 + dz, 0, -600 + dy, dz, 0);
     };
+    // Drive the actual hook without a data-driven car FX packet. A close
+    // bike camera should not pump even when the long clearance alternates.
+    g_riding = true;
+    {
+        const bool was_on = camera_mod.on;
+        camera_mod.on = false; // isolate clearance from the timed shoulder-to-ride blend
+        bool steady = true;
+        auto look = reinterpret_cast<void(__fastcall*)(int,int,int,int,int,int,int)>(g_hook);
+        for (int i=0;i<18;++i) {
+            const int z = i*60;
+            look(0,-600-(i%2 ? 500 : 300),z-(i%2 ? 2250 : 1350),0,-600,z,0);
+            steady &= std::abs(g_out[2]-z+1350)<3 && g_out[5]==z;
+        }
+        check(steady && stable::drive_scale().load()==1.f,"two-wheel chase follows motion without car zoom or clearance bounce");
+        look(0,-342,-2700,0,-300,0,0);
+        check(g_out[1]<=-880 && g_out[4]==-300, "low chase clears a bench back without changing its target");
+        look(0,-270,-2700,0,-300,0,0);
+        check(g_out[1]<=-880, "low moving orbit clears the planter leaves");
+        g_ceiling=-760;
+        look(0,-270,-2700,0,-300,0,0);
+        check(g_out[1]>=-664 && g_out[1]<=-270, "do not lift through a low ceiling");
+        g_ceiling=-2048;
+        g_riding = false;
+        look(0,-900,-2000,0,-600,0,0);
+        check(g_out[2] < -1700,"dismount clears the two-wheel distance filter");
+        camera_mod.on = was_on;
+    }
     for (bool ride : {false, true}) {
         g_riding = ride;
         chase(0, 0);

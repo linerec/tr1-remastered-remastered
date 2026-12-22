@@ -6,6 +6,9 @@
 // <dir>\trr_cmd.txt (written whole, e.g. as a .tmp and renamed): one command a line, run in order from the next poll.
 //   hold <keys> <polls>    keys held for that many polls, from now on: names joined by '+' (fwd back left right jump
 //                          draw action walk look stepl stepr roll inv enter esc) or a hex mask
+//                          optional trailing axis pair X Y (-256..256), defaults to 0 0
+//   sweep <polls> <period> <yaw> <low> <high>   Home: pan +/- yaw degrees about the current heading,
+//                          pitch low..high degrees (positive up). Runs alongside hold. sweep 0 cancels.
 //   release                no keys held
 //   wait <polls>           the next command waits that long
 //   tp <x> <y> <z> <room> <yaw degrees>     Lara there (ItemNewRoom), the camera just above her
@@ -32,13 +35,17 @@
 //                                       fixed test orbit camera around target until `cam off`
 //                                       (yaw 0=behind, +90=right/driver, -90=left, 180=front; pitch>0 above)
 //   cam off                             disable the test orbit camera and restore normal camera
+//   veh road <1..5>       queue the same Home trip as Cheats > Driving checkpoints
 //   veh <subcommand>      vehicle runtime test commands (spawn, cash, damage, burn, aim_shot, drive, bail, exit, state)
+//   mapclick <x> <y>  click at client pixels on the next big shotmap (-1 -1 clears)
 //   shotmap <n> <file.png> map from its live state, 0 Lara, 1..n objective, -1 minimap
 //   shotui <file.png>     the game frame plus the current quest overlay rendered from its state
 //   shot <file.png>        the next frame as the game shows it (after Rough Rock's finish), read back from GL
 // The file is taken (deleted) when read; when every command has run, <dir>\trr_cmd.done holds
 // "done <n> level <level> lara <x> <y> <z> <room> <yaw degrees>" (lara 0 0 0 -1 0 without her).
-// trr_test.ini [test] window=x,y,w,h (optional): the game window is kept there, never activated.
+// trr_test.ini [test] window=x,y,w,h (optional): keep the window there without activating it.
+// This also isolates mouse look from the desktop and disables the interactive overlay input hooks.
+//   mouseinfo              log counts of virtual reads and suppressed cursor operations (no positions)
 // <dir>\trr_focus.txt (optional, read at start): the window handle (decimal) that was in front when the test started
 // the game; the game takes the front when it starts and gives it back there during its first 30 seconds.
 #pragma once
@@ -53,6 +60,48 @@
 
 namespace trmod {
 namespace testctl {
+
+// Drive the same camera inputs as a mouse turn, before movement and camera
+// collision. No desktop events. One period is a complete left/right cycle.
+struct ViewSweep {
+    int left=0, period=0, span=0, low=0, high=0;
+    int age=0, centre=0;
+    bool read(std::istream& in) {
+        *this={};
+        int n=0;
+        if (!(in >> n)) return false;
+        if (n==0) return true;
+        if (!(in >> period >> span >> low >> high) || n<0 || n>3600 ||
+            period<8 || period>3600 || span<0 || span>180 || low < -75 || high>75 || high<low)
+            return false;
+        left=n;
+        return true;
+    }
+    void step(int16_t& yaw, int16_t& pitch) {
+        if (!left) return;
+        if (!age) centre=yaw;
+        const double angle=6.283185307179586*(age%period)/period;
+        const double units=65536.0/360.0;
+        yaw=static_cast<int16_t>(centre+int(std::lround(units*span*std::sin(angle))));
+        pitch=static_cast<int16_t>(std::lround(units*(low+(high-low)*0.5*(1-std::cos(angle)))));
+        ++age;
+        --left;
+    }
+};
+
+// burst N PATH: next N presented frames in one file. Each record is
+// uint32 width, height, uint64 uptime_ms, then bottom-up RGBA8 pixels.
+// Use with a small test window. Recording does not block the input queue.
+inline std::atomic<int>& burst_left() { static std::atomic<int> n{0}; return n; }
+
+// Background testing at native resolution: the driver can block an
+// occluded window for 250 ms per swap. "offscreen 1" renders and captures
+// without presenting to the desktop. "offscreen 0" resumes normal swaps.
+inline std::atomic<bool>& offscreen() { static std::atomic<bool> on{false}; return on; }
+
+// weather gap N: drop the reported HD flag for N weather observations.
+// The real flag, room submissions and graphics mode remain untouched.
+inline std::atomic<int>& weather_gap() { static std::atomic<int> n{0}; return n; }
 
 // camtrace N: record the next N rendered views in the test log, up to 1200.
 inline std::atomic<int>& camera_samples() { static std::atomic<int> count{0}; return count; }

@@ -105,6 +105,8 @@ bool walking_free(uint8_t* lara) {
         performance::moving_clip(lara);
 }
 bool attack_button(uint32_t raw) {
+    if(!fight.busy && !fight.swing.active() && !(raw&0x20) && g_ui.prompt[0] &&
+        rounds::focused(life::live.focus))return false;
     if((game_focused() && (GetAsyncKeyState('E') & 0x8000)) || cycle_prompt() || estate_car_prompt())return false;
     auto iface=at<uint8_t*>(g_base,tr1::RVA_IFACE_PTR);
     const bool modern=iface && (iface[tr1::IFACE_FLAGS]&2) && at<int32_t>(iface,tr1::IFACE_SCHEME)!=3;

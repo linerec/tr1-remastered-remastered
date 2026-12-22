@@ -89,6 +89,8 @@ $tests = @(
     @('scene_skip_test', 'src\quest_script.cpp src\quest_ui.cpp src\gate.cpp'),
     @('sound_test', 'src\sound_mix.cpp src\vorbis.c src\engine_voice.cpp src\vehicle_audio.cpp test\sound_runtime.cpp'),
     @('bike_test', 'src\bike_sim.cpp src\engine_voice.cpp'),
+    @('home_archive_test', ''),
+    @('storyboard_test', ''),
     @('swap_test', ''),
     @('trg_size_test', ''),
     @('snow_tracks_test', ''),

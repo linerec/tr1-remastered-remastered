@@ -19,6 +19,13 @@
 #include "../src/common.h"
 #include "../src/game_tr1.h"
 #include "../src/map_core.h"
+#include "../src/vehicle_pool.h"
+
+// The fake game has no DATA directory. Supply the lane mask in memory.
+namespace trmod { namespace veh_rt {
+bool SrfMap::load_file(const wchar_t*) { return false; }
+veh::Surface SrfMap::sample(int,float,float,veh::Surface fallback) const { return fallback; }
+}}
 
 namespace trmod {
 uint8_t* g_base = nullptr;
@@ -131,6 +138,113 @@ int main() {
     check(L.rooms[1].water && !L.rooms[0].water, "room 1 is water");
     check(L.rooms[1].pit[3 + 2 * 7] == 2 && L.rooms[2].sky[3 + 2 * 7] == 1, "the hole and the ceiling opening");
     check(trmap::count_seen(L) == 0, "nothing explored yet");
+    {
+        trmap::Level home;
+        home.number = 0;
+        check(trmap::read_rooms(g_rooms, 4, g_fd, &home), "Home plan loaded");
+        const auto saved = trmap::save_seen(home);
+        auto v = trmap::overview(home.plan, 300, 420, 20);
+        std::vector<uint32_t> img(v.w*v.h);
+        const auto sample = [&](int x,int z) {
+            const int u = int(v.w*.5 + (x-v.cx)*v.ppu);
+            const int j = int(v.h*.5 + (v.cz-z)*v.ppu);
+            return u>=0 && u<v.w && j>=0 && j<v.h ? img[j*v.w+u] : 0u;
+        };
+        trmap::paint(home,v,img.data());
+        check(sample(wx(0,1),wz(1)) != img[0] && sample(wx(1,1),wz(1)) != img[0] &&
+              sample(wx(0,1),wz(1)) != sample(wx(1,1),wz(1)), "Home overview includes unseen land and water");
+        v.overview = false;
+        v.marker = false;
+        trmap::paint(home,v,img.data());
+        check(sample(wx(1,1),wz(1)) != img[0], "an unvisited room appears in Home detail and minimap");
+        check(trmap::count_seen(home)==0 && trmap::save_seen(home)==saved, "the plan never writes discoveries");
+        trmap::paint(L,v,img.data());
+        check(L.plan.rows.empty() && sample(wx(1,1),wz(1))==img[0], "adventure levels keep unexplored floors hidden");
+        put<int32_t>(g_rooms,tr1::ROOM_X,-48*1024);
+        check(trmap::read_rooms(g_rooms,4,g_fd,&home) && home.plan.west<0, "plan bounds follow moved rooms");
+        v=trmap::overview(home.plan,300,420,20);
+        check(v.w*.5+(home.plan.west*1024-v.cx)*v.ppu>=19.99 &&
+              v.w*.5+(home.plan.east*1024-v.cx)*v.ppu<=280.01, "fit includes both edges at negative coordinates");
+        build_level();
+    }
+    {
+        // A river between two continuous banks with only one usable bridge.
+        trmap::Level home;
+        home.number=0;
+        auto& plan=home.plan;
+        plan.town=true;
+        plan.west=12; plan.east=34; plan.south=128; plan.north=152;
+        trmap::Room r;
+        r.x=12*1024; r.z=128*1024; r.nx=22; r.nz=24;
+        const int count=r.sectors();
+        r.floor.assign(count,10);
+        r.ceil.assign(count,-8);
+        r.sky.assign(count,255);
+        r.pit.assign(count,255);
+        r.door.assign(count,-1);
+        r.tilt_x.assign(count,0);
+        r.tilt_z.assign(count,0);
+        for (int i=0;i<22;++i) for (int j=2;j<22;++j)
+            if (i!=11) r.floor[i*24+j]=trmap::kWall;
+        home.rooms.push_back(r);
+        trmap::Navigation route;
+        route.build(home);
+        trmap::View v=trmap::overview(plan,240,260,10);
+        trmap::Destination dest;
+        check(!trmap::destination_at(v,-1,130,dest) &&
+              trmap::destination_at(v,195,25,dest) && dest.x==305*1024/10 && dest.z==1505*1024/10,
+              "screen click to world coordinates, with margin and north up");
+        check(route.set(dest,2560), "destination bound to the far bank");
+        route.track(155*1024/10,2560,1295*1024/10);
+        bool valid=route.routed();
+        for (int i=1;i<route.steps();++i) {
+            const auto b=route.point(i),a=route.point(i-1);
+            if (std::abs(a.x-b.x)+std::abs(a.z-b.z)!=1024 ||
+                (b.z>=130*1024 && b.z<150*1024 && b.x/1024!=23)) valid=false;
+        }
+        check(valid, "route follows connected floor and crosses only on the bridge");
+        std::vector<uint32_t> routePixels(240*260);
+        route.draw(v,routePixels.data(),2.);
+        check(routePixels[130*240+125] && !routePixels[130*240+165], "guidance stays on the deck");
+        route.track(26*1024+512,2560,129*1024+512);
+        check(route.routed() && route.point(0).x==26*1024+512 && route.point(1).x<route.point(0).x,
+              "wrong turn automatically leads back to the bridge");
+        route.track(dest.x,2560,dest.z);
+        check(!route.active() && !route.routed(),"arrival clears guidance");
+        home.rooms[0].floor[11*24+9]=trmap::kWall;
+        route.build(home);
+        route.set(dest,2560);
+        route.track(15*1024,2560,129*1024);
+        check(route.active() && !route.routed(),"a blocked bridge never produces a straight line across water");
+        route.clear();
+        check(!route.active() && !route.set({-80000,10000},0),"clear route and refuse distant void");
+        home.number=1;
+        route.build(home);
+        check(!route.set(dest,2560),"campaign exploration has no Home route");
+    }
+    {
+        // A sloped approach off the A37. The longer gravel path is cheaper
+        // than cutting directly up the pasture to the lighthouse.
+        trmap::Level home;
+        home.number=0;
+        trmap::Room r;
+        r.x=132*1024; r.z=309*1024; r.nx=24; r.nz=26;
+        const int n=r.sectors();
+        r.floor.assign(n,8); r.ceil.assign(n,-96); r.tilt_x.assign(n,0); r.tilt_z.assign(n,0);
+        r.door.assign(n,-1); r.pit.assign(n,255); r.sky.assign(n,255); r.lanes.assign(n,0);
+        for (int x=1;x<=15;++x) r.lanes[x*r.nz+15]=1;
+        r.floor[18*r.nz+13]=-23;
+        home.rooms.push_back(r);
+        trmap::refresh_plan(home);
+        check(home.plan.sites,"tower identifies the four country landmarks");
+        trmap::Navigation nav;
+        nav.build(home);
+        nav.set({147*1024+512,322*1024+512},2048);
+        nav.track(133*1024+512,2048,322*1024+512);
+        bool lane=false;
+        for (int i=0;i<nav.steps();++i) lane |= nav.point(i).z/1024==324;
+        check(nav.routed() && lane,"surface map favours gravel above street level");
+    }
     trmap::Level bad = L;
     put<int16_t>(g_rooms, tr1::ROOM_NX, 0);
     check(!trmap::read_rooms(g_rooms, 4, g_fd, &bad) && bad.rooms.size() == 4, "a room of no size: refused, the old data kept");

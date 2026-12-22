@@ -350,6 +350,7 @@ int __fastcall editor_level_runner(int number) {
 
 // The level runner's opening film (0x171BE: MANSION.FMV for Lara's Home...), not shown for the editor's reload.
 int __fastcall editor_level_film(const char* name) {
+    if (story::state().resuming && !_stricmp(name,"MANSION.FMV")) return 0;
     if (editor_skip_film()) {
         log("editor: %s skipped (reload in place)", name);
         return 0;
@@ -659,6 +660,7 @@ UINT cfg_vk(const wchar_t* section, const wchar_t* key, const wchar_t* def_name)
 }
 
 bool game_focused() {
+    if (testctl::background_window()) return false;   // test commands own input even during a window transition
     HWND fg = GetForegroundWindow();
     if (!fg || editor_owns_window(fg)) return false;   // (typing into the editor's prompt is not playing)
     DWORD pid = 0;

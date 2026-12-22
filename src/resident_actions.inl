@@ -386,7 +386,10 @@ bool tick(size_t k,uint8_t* it,uint8_t* lara) {
                 }
             }else if(env.partner>=0 && (r.turn==0 || (i+int(r.turn))%2==0)
                      && r.choose(mask,Pair,who,i))preferred=Pair;
-            chosen=r.choose(mask,preferred,who,i);
+            if(preferred==Solo && npc.site>=0 && npc.route.waiting && npc.route.advance &&
+               npc.route.wait_ticks>0 && !borough::shaken(i) && mask)
+                chosen=rounds::task(npc.site,npc.route.target,mask&~bit(r.last));
+            if(!chosen)chosen=r.choose(mask,preferred,who,i);
         }
         if(!chosen)return false;
         const auto& script=library[chosen-1];

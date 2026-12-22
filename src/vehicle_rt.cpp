@@ -36,6 +36,7 @@
 #include "vehicle_sim.h"
 #include "vehicle_sound_bridge.h"
 #include "weather.h"
+#include "home_stability.h"
 
 #ifndef TRMOD_ENABLE_POPULATION_BRIDGE
 #if defined(__has_include)
@@ -150,7 +151,8 @@ bool valid_room_index(int room) {
 
 bool is_hd_graphics() {
     uint8_t* iface = global<uint8_t*>(tr1::RVA_IFACE_PTR);
-    return iface && ((iface[tr1::IFACE_FLAGS] & tr1::IFACE_NEW_GFX) != 0);
+    const bool raw=iface && (iface[tr1::IFACE_FLAGS]&tr1::IFACE_NEW_GFX);
+    return stable::home_hd().resolve(global<int32_t>(tr1::RVA_LEVEL_NUMBER)==0,raw);
 }
 
 bool is_modern_controls() {
@@ -292,6 +294,7 @@ struct LegacyNativePoseSnap {
     int32_t y       = 0;
     int32_t z       = 0;
     int16_t yaw_raw = 0;
+    int16_t room = -1;
 };
 
 struct RuntimeState {
@@ -1013,7 +1016,40 @@ private:
     float         self_len_ = 900.0f;
 };
 
-void apply_post_step_safety(VehicleInstance& inst, const veh::VehicleDef& def, Tr1VehicleWorld& world) {
+void handle_damage_events(VehicleInstance& inst, const veh::VehicleDef& def, const veh::DamageEvents& ev);
+
+void collision_audio(const VehicleInstance& inst, const veh::VehicleDef& def, float dv, float slide) {
+    const auto& s = inst.sim;
+    const auto& hit = s.crash_local;
+    const float sn = std::sin(s.yaw), cs = std::cos(s.yaw);
+    const float x = (s.x + cs*hit.x + sn*hit.z) / 1024.f;
+    const float z = (s.z - sn*hit.x + cs*hit.z) / 1024.f;
+    if (slide > 22.f && dv < slide)
+        veh_audio::push_cue_3d(veh::SoundCue::MetalScrape, clampf(slide / 195.f, .19f, .68f), x, s.y/1024.f, z);
+    if (dv <= 14.f) return;
+    const bool light = def.archetype == veh::Archetype::TwoWheel || def.archetype == veh::Archetype::Pedal;
+    const auto cue = veh::impact_sound(dv, light);
+    veh_audio::push_cue_3d(cue, clampf(.19f + dv / 144.f, .27f, 1.f), x, s.y/1024.f, z);
+    if (cfg_testing()) log("veh: impact audio inst=%u dv=%.1f slide=%.1f cue=%d",inst.handle.id,dv,slide,int(cue));
+}
+
+void apply_collision_hit(uint8_t* lara, VehicleInstance& inst, const veh::VehicleDef& def, float dv,
+                         bool other_side = false) {
+    if (!other_side && inst.sim.crash_other_instance < 0 && (dv > 14.f || inst.sim.scrape_speed > 22.f))
+        collision_audio(inst, def, dv, inst.sim.scrape_speed);
+    if (dv <= 14.f) return;
+    const bool player = g_rt.player_veh.valid() && inst.handle == g_rt.player_veh;
+    if (player) street_crash(lara, dv, true, inst.object_id);
+    const auto ev = veh::apply_impact(inst.health, def, inst.upgrades, inst.sim.crash_local,
+                                      dv, inst.sim.crash_mass_ratio);
+    handle_damage_events(inst, def, ev);
+    if (!player) return;
+    camera_kick(clampf(dv / 120.f, 0.2f, 1.3f));
+    g_rt.events.push({veh::VehEventKind::CrashImpact, inst.native_item, -1,
+                      inst.sim.x, inst.sim.y, inst.sim.z, dv});
+}
+
+void apply_post_step_safety(uint8_t* lara, VehicleInstance& inst, const veh::VehicleDef& def, Tr1VehicleWorld& world) {
     // 1. Resolve dynamic momentum exchange with any struck vehicle (for both player and scripted/coasting cars)
     if (inst.sim.crash_other_instance > 0) {
         for (int i = 0; i < g_rt.reg_owner.slot_count(); ++i) {
@@ -1021,11 +1057,31 @@ void apply_post_step_safety(VehicleInstance& inst, const veh::VehicleDef& def, T
             if (!other || !other->active || other->suspended) continue;
             if (static_cast<int>(other->handle.id) != inst.sim.crash_other_instance) continue;
             if (const veh::VehicleDef* odef = g_rt.defs.find(other->def_id)) {
-                const float dx = other->sim.x - inst.sim.x;
-                const float dz = other->sim.z - inst.sim.z;
-                const float dl = (std::max)(1.0f, std::hypot(dx, dz));
-                veh::resolve_vehicle_crash(inst.sim, def.body.mass_kg, other->sim, odef->body.mass_kg,
-                                           {dx / dl, 0.0f, dz / dl});
+                const float va = inst.sim.speed, vb = other->sim.speed;
+                const float dv = veh::resolve_vehicle_crash(inst.sim, def.body.mass_kg, other->sim,
+                                                             odef->body.mass_kg, inst.sim.crash_normal);
+                // The other car may have stepped already, or be about to clear
+                // its previous contact. Consume this impulse exactly once here.
+                if (dv > 0.f) {
+                    // One impact for the pair. Both bodies can still lose parts independently.
+                    const auto& a = inst.sim;
+                    const auto& b = other->sim;
+                    const float slide = std::fabs((a.vx-b.vx)*a.crash_normal.z - (a.vz-b.vz)*a.crash_normal.x);
+                    collision_audio(inst, def, (std::max)(a.crash_dv, dv), dv > .8f ? slide : 0.f);
+                    if (cfg_testing() && dv > 1.f)
+                        log("veh: contact %u %u speed %.1f %.1f normal %.2f %.2f dv %.1f %.1f",
+                            inst.handle.id, other->handle.id, va, vb, inst.sim.crash_normal.x,
+                            inst.sim.crash_normal.z, inst.sim.crash_dv, dv);
+                    // A parked proxy has no drive tick to consume velocity.
+                    // Keep a bump from leaving a stationary obstacle with a
+                    // fictitious closing speed on the next encounter.
+                    if (!other->occupied_by_player && !other->script_active && !other->route_active &&
+                        !other->sim.coasting_empty && std::fabs(vb) < 0.01f) {
+                        other->sim.vx = other->sim.vz = other->sim.speed = 0.f;
+                    }
+                    if (other->native_item != kResidentBikeItem && other->native_item != kResidentCycleItem)
+                        apply_collision_hit(lara, *other, *odef, dv, true);
+                }
                 sync_instance_pose_to_pop(*other);
             }
             break;
@@ -1889,6 +1945,7 @@ void snapshot_legacy_native_pose_seh(int item, LegacyNativePoseSnap& snap) {
         snap.y       = at<int32_t>(it, tr1::ITEM_POS_Y);
         snap.z       = at<int32_t>(it, tr1::ITEM_POS_Z);
         snap.yaw_raw = at<int16_t>(it, tr1::ITEM_ROT_Y);
+        snap.room    = at<int16_t>(it, tr1::ITEM_ROOM);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         snap = LegacyNativePoseSnap{};
     }
@@ -2515,14 +2572,29 @@ float wall_los_dist(const LosVec& start, float dx, float dy, float dz, float max
     return clampf(along, 0.0f, max_d);
 }
 
+void break_audio(const VehicleInstance& inst, const veh::VehicleDef& def, const veh::DamageEvents& ev) {
+    if (!ev.shattered_glass && !ev.detached_bones && !ev.tyre_burst && !ev.glass_cracked) return;
+    const auto parts = veh::break_sounds(def, ev);
+    auto play = [&](veh::SoundCue cue, float gain) {
+        veh_audio::push_cue_3d(cue, gain, inst.sim.x/1024.f, inst.sim.y/1024.f, inst.sim.z/1024.f);
+    };
+    if (parts.window) play(veh::SoundCue::GlassShatter, ev.exploded ? .31f : .64f);
+    else if (ev.glass_cracked) play(veh::SoundCue::GlassCrack, .52f);
+    if (parts.lamp && !ev.exploded) play(veh::SoundCue::LampBreak, .38f);
+    if (parts.panel) play(veh::SoundCue::PanelTear, ev.exploded ? .33f : .66f);
+    if (ev.tyre_burst && !ev.exploded) play(veh::SoundCue::TyreBurst, .75f);
+    if (cfg_testing()) log("veh: break audio inst=%u window=%d crack=%d lamp=%d panel=%d tyre=%d",
+        inst.handle.id, parts.window, ev.glass_cracked, parts.lamp, parts.panel, ev.tyre_burst);
+}
+
 void handle_damage_events(VehicleInstance& inst, const veh::VehicleDef& def, const veh::DamageEvents& ev) {
+    break_audio(inst, def, ev);
     const float bx = inst.sim.x / 1024.0f, by = inst.sim.y / 1024.0f, bz = inst.sim.z / 1024.0f;
     if (ev.detached_bones) {
         spawn_detached_debris(inst, ev.detached_bones, ev.exploded ? 1.6f : 1.0f);
     }
     if (ev.shattered_glass) {
         inst.health.mesh_bits &= ~ev.shattered_glass;
-        veh_audio::push_cue_3d(veh::SoundCue::GlassShatter, 0.9f, bx, by, bz);
         for (int k = 0; k < 10; ++k) {
             emit_particle(FxSpriteKind::Spark,
                           inst.sim.x + (frand01() - 0.5f) * 350.0f,
@@ -2534,7 +2606,6 @@ void handle_damage_events(VehicleInstance& inst, const veh::VehicleDef& def, con
     }
     sync_native_item_mesh_bits_seh(inst);
     if (ev.sparks) {
-        veh_audio::push_cue_3d(veh::SoundCue::MetalScrape, 0.7f, bx, by, bz);
         for (int k = 0; k < 6; ++k) {
             emit_particle(FxSpriteKind::Spark,
                           inst.sim.x + (frand01() - 0.5f) * 240.0f,
@@ -2601,6 +2672,7 @@ void handle_damage_events(VehicleInstance& inst, const veh::VehicleDef& def, con
             if (d_blk <= ev.blast_radius) {
                 const auto cev = veh::apply_blast_source(other->health, *odef, other->upgrades,
                                                          d_blk, ev.blast_radius, ev.blast_damage);
+                break_audio(*other, *odef, cev);
                 if (cev.detached_bones) spawn_detached_debris(*other, cev.detached_bones, 1.0f);
                 if (cev.shattered_glass) {
                     other->health.mesh_bits &= ~cev.shattered_glass;
@@ -2791,7 +2863,8 @@ void set_vehicle_camera(bool on, float car_yaw) {
     }
     if (on) {
         const float cur_d = static_cast<float>(global<int32_t>(RVA_CAMERA_DISTANCE));
-        g_rt.cam_dist_cur = (cur_d >= 900.0f && cur_d <= 3600.0f) ? cur_d : 1536.0f;
+        if (g_rt.cam_dist_cur<=1536.f)
+            g_rt.cam_dist_cur = (cur_d >= 900.0f && cur_d <= 3600.0f) ? cur_d : 1536.0f;
     }
 }
 
@@ -4158,9 +4231,16 @@ void publish_snapshots(uint8_t* lara) {
     if (const VehicleInstance* pv = g_rt.reg_owner.find(g_rt.player_veh)) {
         if (const veh::VehicleDef* def = g_rt.defs.find(pv->def_id)) {
             cam.active = (g_rt.phase == RidePhase::Driving);
-            const float vnorm = clampf(std::fabs(pv->sim.speed) / (std::max)(40.0f, def->handling.top_speed), 0.0f, 1.25f);
+            // Use ground speed through a slide. Projected wheel speed can
+            // change sharply while the car is still moving just as fast.
+            const float ground = std::hypot(pv->sim.vx, pv->sim.vz);
+            const float top = (std::max)(40.f, def->handling.top_speed);
+            const float vnorm = clampf(ground / top, 0.f, 1.25f);
             cam.speed_norm = vnorm;
-            cam.fov_delta_deg = cam.hd_fov_enabled ? clampf(vnorm * 8.5f + (pv->sim.nitrous_on ? 2.0f : 0.0f), 0.0f, 10.0f) : 0.0f;
+            const float rush = clampf((ground - 16.f) / (.87f*top), 0.f, 1.f);
+            const float widen = rush * rush * (3.f - 2.f * rush);
+            cam.fov_delta_deg = cam.hd_fov_enabled ?
+                9.2f * widen + (pv->sim.nitrous_on ? .8f : 0.f) : 0.f;
             float flat_shake = 0.0f;
             for (int w = 0; w < 4; ++w) if (pv->fx.tyre_flat[w]) flat_shake += 0.28f;
             cam.shake_amp = cam.shake_enabled ? clampf((flat_shake + pv->fx.wobble_amp * 0.4f) * vnorm, 0.0f, 1.0f) : 0.0f;
@@ -4314,12 +4394,14 @@ void publish_vehicle_audio(const VehicleInstance* pv, const veh::VehicleDef* def
 
     veh::AudioParams ap{};
     ap.on = (g_rt.phase == RidePhase::Driving) && !pv->fx.stalled && !pv->wrecked_shell;
+    ap.model = veh::drive_model(def->object_id, def->id);
+    ap.gear = pv->sim.gear;
     ap.timbre = def->engine.timbre;
     ap.horn = def->engine.horn;
     ap.rpm = pv->sim.rpm;
     ap.redline = def->engine.redline_rpm;
     ap.load = clampf(in.gas, 0.0f, 1.0f);
-    ap.speed = std::fabs(pv->sim.speed);
+    ap.speed = std::hypot(pv->sim.vx, pv->sim.vz);
     ap.top_speed = def->handling.top_speed;
     ap.turbo = pv->sim.turbo_boost * def->engine.turbo;
     float max_slip = 0.0f;
@@ -4522,7 +4604,10 @@ bool init() {
     return true;
 }
 
+static VehicleHandle loaner{};
 void on_level_exit(bool touch_native_items) {
+    roads::reset();
+    loaner={};
     grip::set(0);
     const int prev_level = g_rt.level;
     set_active_in_level(false);
@@ -5170,12 +5255,8 @@ void pre_tick(uint8_t* lara) {
                                   inst->handle, inst->native_item, def->body.half_width, def->body.front);
             const veh::Input in = is_script ? read_vehicle_input(*inst) : veh::Input{};
             veh::step(inst->sim, in, world, *def, inst->upgrades, inst->fx, 0.0f, 1.0f);
-            apply_post_step_safety(*inst, *def, world);
-            if (inst->sim.crash_dv > 14.0f) {
-                const auto cev = veh::apply_impact(inst->health, *def, inst->upgrades,
-                                                   inst->sim.crash_local, inst->sim.crash_dv, inst->sim.crash_mass_ratio);
-                handle_damage_events(*inst, *def, cev);
-            }
+            apply_post_step_safety(lara, *inst, *def, world);
+            apply_collision_hit(lara, *inst, *def, inst->sim.crash_dv);
             if (inst->sim.submerged) {
                 const auto wev = veh::apply_water(inst->health, *def, true);
                 handle_damage_events(*inst, *def, wev);
@@ -5755,7 +5836,7 @@ bool handle_lara_tick(uint8_t* lara) {
         const int end=exchange.paired?motionkit::exchangeEnd:street::handoverTicks;
         if(exchange.transfer<end)++exchange.transfer;
         const int t=exchange.transfer;
-        if(t==5 || t==27)veh_audio::push_cue_3d(t==5?veh::SoundCue::PanelRattle:veh::SoundCue::SuspThud,
+        if(t==5 || t==27)veh_audio::push_cue_3d(t==5?veh::SoundCue::DoorClunk:veh::SoundCue::SuspThud,
             t==5?.53f:.31f,inst->sim.x/1024,inst->sim.y/1024,inst->sim.z/1024);
         if(t==end){
             inst->locked=false;
@@ -5873,7 +5954,7 @@ bool handle_lara_tick(uint8_t* lara) {
         Tr1VehicleWorld world(static_cast<int16_t>(inst->room), inst->sim.x, inst->sim.y, inst->sim.z,
                               inst->handle, inst->native_item, def->body.half_width, def->body.front);
         veh::step(inst->sim, in, world, *def, inst->upgrades, inst->fx, 0.0f, 1.0f);
-        apply_post_step_safety(*inst, *def, world);
+        apply_post_step_safety(lara, *inst, *def, world);
 
         if (street::state().ready) {
             street::state().drag=0;
@@ -5894,18 +5975,7 @@ bool handle_lara_tick(uint8_t* lara) {
             g_rt.events.push({veh::VehEventKind::HornHonk, inst->native_item, -1, inst->sim.x, inst->sim.y, inst->sim.z, 1.0f});
         }
 
-        // Crash damage & audio/camera feedback (momentum transfer already handled by apply_post_step_safety)
-        if (inst->sim.crash_dv > 14.0f) {
-            street_crash(lara,inst->sim.crash_dv,true,inst->object_id);
-            const auto cev = veh::apply_impact(inst->health, *def, inst->upgrades,
-                                               inst->sim.crash_local, inst->sim.crash_dv, inst->sim.crash_mass_ratio);
-            handle_damage_events(*inst, *def, cev);
-            veh_audio::push_cue_3d(veh::SoundCue::CrashThud, clampf(inst->sim.crash_dv / 140.0f, 0.25f, 1.0f),
-                                   inst->sim.x / 1024.0f, inst->sim.y / 1024.0f, inst->sim.z / 1024.0f);
-            camera_kick(clampf(inst->sim.crash_dv / 120.0f, 0.2f, 1.3f));
-            g_rt.events.push({veh::VehEventKind::CrashImpact, inst->native_item, -1,
-                              inst->sim.x, inst->sim.y, inst->sim.z, inst->sim.crash_dv});
-        }
+        apply_collision_hit(lara, *inst, *def, inst->sim.crash_dv);
 
         if (inst->sim.landed_vy > 75.0f) {
             const auto fev = veh::apply_fall(inst->health, *def, inst->upgrades, inst->sim.landed_vy);
@@ -6041,9 +6111,20 @@ bool handle_lara_tick(uint8_t* lara) {
     sync_lara_item_room(lara, inst->room);
 
     // Chase camera distance & gentle recentering: active ONLY once seated (Driving) and blends back on Exiting.
+    // Start the pullback as the driver settles into the seat. Starting
+    // from the foot camera at the first throttle tick caused a second zoom.
+    if (g_rt.phase==RidePhase::Entering && !yielding && enter_total>0) {
+        const float t=clampf(1.f-float(enter_total-g_rt.phase_ticks)/32.f,0.f,1.f);
+        if (t>0) {
+            g_rt.cam_dist_cur=1536.f+(def->body.camera_dist-1536.f)*t*t*(3.f-2.f*t);
+            global<int32_t>(RVA_CAMERA_DISTANCE)=whole(g_rt.cam_dist_cur);
+        }
+    }
     if (g_rt.chase_cam_on) {
         const float vfrac = clampf(std::fabs(inst->sim.speed) / (std::max)(40.0f, def->handling.top_speed), 0.0f, 1.0f);
-        const float drive_dist = def->body.camera_dist + (!is_hd_graphics() ? vfrac * 420.0f : vfrac * 180.0f);
+        // Use a single speed cue. In HD the projection already conveys
+        // speed, so changes in engine speed must not also pump the boom.
+        const float drive_dist = def->body.camera_dist + (is_hd_graphics() ? 0.f : vfrac * 420.f);
         const float target_dist = (g_rt.phase == RidePhase::Exiting) ? 1536.0f : drive_dist;
         g_rt.cam_dist_cur += (target_dist - g_rt.cam_dist_cur) * 0.16f;
         global<int32_t>(RVA_CAMERA_DISTANCE) = whole(g_rt.cam_dist_cur);
@@ -6125,7 +6206,7 @@ owner::Window owner_window(int car,int driver,bool latch,float& progress){
     g_rt.phase_ticks=0;
     g_rt.forced_exit=true;
     g_rt.pull_progress=0;
-    veh_audio::push_cue_3d(veh::SoundCue::PanelRattle,.56f,inst->sim.x/1024,inst->sim.y/1024,inst->sim.z/1024);
+    veh_audio::push_cue_3d(veh::SoundCue::DoorClunk,.56f,inst->sim.x/1024,inst->sim.y/1024,inst->sim.z/1024);
     if(cfg_testing())log("reclaim: driver %d opened %d",driver,car);
     return Window::Pulling;
 }
@@ -6353,6 +6434,7 @@ bool act(uint8_t* lara) {
 
         // Keep normal Lara camera throughout Approaching & Entering; switch to chase camera only once seated.
         g_rt.chase_cam_on = false;
+        g_rt.cam_dist_cur=1536.f;
         g_rt.cam_recenter_blend = false;
         g_rt.has_last_drive_frame = false;
         set_vehicle_flag(false);
@@ -6467,6 +6549,7 @@ bool publish_weather_fleet(weather::Fleet& out_fleet) {
                           ? std::fabs(def->wheels[0].pos.x)
                           : (def->body.half_width * 0.72f);
         c.length = def->body.front;
+        c.rear = def->body.rear;
         c.lamp_mask = (g_rt.light_mode == HeadlightMode::Off && inst->handle == g_rt.player_veh)
                           ? static_cast<uint8_t>(inst->fx.lamp_mask & 0x0Cu) // headlights off, tails intact
                           : inst->fx.lamp_mask;
@@ -6526,7 +6609,7 @@ void notify_traffic_pose(int item, int object_id, float x, float y, float z, flo
     const float dz = z - inst->sim.z;
     // A rebind or a change of circuit is a discontinuity, never a
     // high-speed drive across the borough. Reset the interpolation origin.
-    const bool reset = std::fabs(dx)>420 || std::fabs(dz)>420;
+    const bool reset = parked || std::fabs(dx)>420 || std::fabs(dz)>420;
     if(reset) {
         inst->prev_x=x; inst->prev_y=y; inst->prev_z=z; inst->prev_yaw=yaw;
     }
@@ -6589,6 +6672,7 @@ static void sync_legacy_vehicle_state(bool riding, int item, float x, float y, f
     inst->occupied_by_player = riding;
     if (riding) {
         snapshot_legacy_native_pose_seh(item, native_snap);
+        if (native_snap.valid && valid_room_index(native_snap.room)) inst->room = native_snap.room;
     } else {
         native_snap = LegacyNativePoseSnap{};
     }
@@ -6617,10 +6701,112 @@ void set_legacy_cycle_state(bool riding, int item, float x, float y, float z, fl
 }
 
 // ---------------------------------------------------------------------------
-// Exact Section 3 `testctl` `veh` Command Handler (active only when cfg_testing())
+// Temporary carriers are separate from the player's garage and never
+// replace its ownership records. Both the test channel and the road menu
+// go through the same population coordinator.
+static VehicleHandle temporary_car(const char* id,float x,float y,float z,int room,float yaw) {
+    uint8_t* lara = tr1::lara_item();
+    float lx = 0.0f, ly = 0.0f, lz = 0.0f;
+    float ex = 0.0f, ey = 0.0f, ez = 0.0f;
+    float cfx = 0.0f, cfz = 1.0f;
+    read_camera_eye_and_forward(lara, lx, ly, lz, ex, ey, ez, cfx, cfz);
+    VehicleHandle h{};
+#if TRMOD_ENABLE_POPULATION_BRIDGE
+    if (g_rt.pop_active && g_rt.pop_coord) {
+        h = g_rt.pop_coord->acquire_carrier_coordinated(
+            build_pop_camera_view(lara), id, CarrierRole::DataOnlyTest, -1, "",
+            scale::world_pos_from_float(x, y, z),
+            yaw, room,
+            scale::VehicleRoleKind::OwnedOrOneOff, &g_rt.garage,
+            &street_carrier_occupied, nullptr);
+    } else
+#endif
+    {
+        h = g_rt.reg_owner.acquire_carrier(id, CarrierRole::DataOnlyTest, -1, "",
+                                           lx, lz, cfx, cfz,
+                                           x, y, z,
+                                           yaw, room, &g_rt.garage,
+                                           &street_carrier_occupied);
+    }
+    return h;
+}
+
+bool drive_checkpoint(uint8_t* lara,const roads::Point& p,bool two_wheels) {
+    if (!lara || !g_rt.ready || g_rt.level!=0 || !is_active_tr1_gameplay() ||
+        g_rt.ui.open || g_rt.pop_disabled_for_level || pop_recovery_pending() ||
+        !valid_room_index(p.room) || g_rt.want_stop_exit || street::state().modernTransfer)
+        return false;
+    const bool idle=g_rt.phase==RidePhase::Idle;
+    if (!idle && (two_wheels || g_rt.phase!=RidePhase::Driving)) return false;
+    VehicleInstance* car=two_wheels ? nullptr : g_rt.reg_owner.find(idle ? loaner : g_rt.player_veh);
+    if (!idle && !car) return false;
+    if (idle && car && (!car->leased_carrier || car->bay_index>=0 || car->occupied_by_player ||
+                        car->wrecked_shell || car->health.fire_stage!=veh::FireStage::Clean)) car=nullptr;
+    const auto* def=g_rt.defs.find(car ? car->def_id : "wendover");
+    if (!def) return false;
+    const float x=float(p.x),y=float(p.y),z=float(p.z),yaw=p.yaw*kPi/180.f;
+    // A moving vehicle may occupy the destination between menu and resume.
+    for (int i=0;i<g_rt.reg_owner.slot_count();++i) {
+        const auto* other=g_rt.reg_owner.slot(i);
+        if (!other || other==car || !other->active || other->suspended || std::fabs(y-other->sim.y)>700) continue;
+        if (two_wheels && ((g_rt.legacy.bike_riding && other->native_item == g_rt.legacy.bike_item) ||
+                           (g_rt.legacy.cycle_riding && other->native_item == g_rt.legacy.cycle_item))) continue;
+        if (std::hypot(x-other->sim.x,z-other->sim.z)<2400.f) return false;
+    }
+    if (two_wheels) return true;
+    Tr1VehicleWorld world(int16_t(p.room),x,y,z,car ? car->handle : VehicleHandle{},
+                          car ? car->native_item : -1,def->body.half_width,def->body.front);
+    veh::SimState placed{};
+    veh::place(placed,world,*def,x,y,z,yaw);
+    if (std::fabs(placed.y-y)>300) return false;
+    if (!car) {
+        loaner=temporary_car("wendover",x,y,z,p.room,yaw);
+        car=g_rt.reg_owner.find(loaner);
+        if (!car) return false;
+    }
+    if (!idle) placed.nitrous_charge=car->sim.nitrous_charge;
+    car->sim=placed;
+    car->room=int16_t(p.room);
+    car->prev_x=x; car->prev_y=placed.y; car->prev_z=z; car->prev_yaw=placed.yaw;
+    std::memset(car->prev_wheel_spin,0,sizeof car->prev_wheel_spin);
+    car->route_active=car->script_active=false;
+    car->last_surface=g_rt.srf.sample(p.room,x,z,veh::Surface::Asphalt);
+    if (idle) {
+        car->occupied_by_player=true;
+        car->locked=false;
+        g_rt.player_veh=car->handle;
+        g_rt.enter_side=1;
+        g_rt.exchange_side=0;
+        g_rt.displaced=-1;
+        g_rt.forced_exit=false;
+        g_rt.phase=RidePhase::Driving;
+        g_rt.log_exit_done=false;
+        g_rt.prev_lara_draw_calls=home_draw::cache().playerCalls.load(std::memory_order_acquire);
+        auto* info=tr1::lara_info();
+        at<int16_t>(info,tr1::INFO_GUN_STATUS)=1;
+        std::memset(info+INFO_HEAD_Y,0,12);
+    }
+    g_rt.phase_ticks=g_rt.drive_log_ticks=g_rt.ride_seq_ticks=0;
+    g_rt.has_last_drive_frame=false;
+    sync_carrier_to_native(*car);
+    sync_instance_role_to_pop(*car,true,false);
+    sync_instance_pose_to_pop(*car);
+    set_active_in_level(true);
+    set_vehicle_camera(true,yaw);
+    g_rt.cam_dist_cur=def->body.camera_dist;
+    g_rt.cam_recenter_blend=false;
+    g_rt.mouse_yaw=0;
+    g_rt.mouse_still=0;
+    log("road: inst=%u def=%s",car->handle.id,car->def_id);
+    return true;
+}
+
+// Vehicle test channel (only when cfg_testing()).
 // ---------------------------------------------------------------------------
 bool testctl_command(const char* args) {
     if (!cfg_testing()) return false;
+    int stop=0;
+    if (args && sscanf_s(args,"road %d",&stop)==1 && stop>0) return roads::request(stop-1);
     VehCmd cmd{};
     if (!parse_veh_command(args, cmd)) {
         log("veh: invalid command '%s'", args ? args : "");
@@ -6646,29 +6832,8 @@ bool testctl_command(const char* args) {
             log("veh: spawn refused (invalid room=%d)", cmd.room);
             return false;
         }
-        uint8_t* lara = tr1::lara_item();
-        float lx = 0.0f, ly = 0.0f, lz = 0.0f;
-        float ex = 0.0f, ey = 0.0f, ez = 0.0f;
-        float cfx = 0.0f, cfz = 1.0f;
-        read_camera_eye_and_forward(lara, lx, ly, lz, ex, ey, ez, cfx, cfz);
-        VehicleHandle h{};
-#if TRMOD_ENABLE_POPULATION_BRIDGE
-        if (g_rt.pop_active && g_rt.pop_coord) {
-            h = g_rt.pop_coord->acquire_carrier_coordinated(
-                build_pop_camera_view(lara), cmd.def_id, CarrierRole::DataOnlyTest, -1, "",
-                scale::world_pos_from_float(cmd.x_blk * 1024.0f, cmd.y_u, cmd.z_blk * 1024.0f),
-                cmd.yaw_deg * kPi / 180.0f, cmd.room,
-                scale::VehicleRoleKind::OwnedOrOneOff, &g_rt.garage,
-                &street_carrier_occupied, nullptr);
-        } else
-#endif
-        {
-            h = g_rt.reg_owner.acquire_carrier(cmd.def_id, CarrierRole::DataOnlyTest, -1, "",
-                                               lx, lz, cfx, cfz,
-                                               cmd.x_blk * 1024.0f, cmd.y_u, cmd.z_blk * 1024.0f,
-                                               cmd.yaw_deg * kPi / 180.0f, cmd.room, &g_rt.garage,
-                                               &street_carrier_occupied);
-        }
+        const VehicleHandle h=temporary_car(cmd.def_id,cmd.x_blk*1024.f,cmd.y_u,cmd.z_blk*1024.f,
+                                            cmd.room,cmd.yaw_deg*kPi/180.f);
         if (VehicleInstance* inst = g_rt.reg_owner.find(h)) {
             if (inst->locked && inst->owner_npc < 0) {
                 inst->owner_npc = find_nearest_owner_npc(inst->sim.x, inst->sim.y, inst->sim.z);

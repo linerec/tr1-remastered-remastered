@@ -251,6 +251,78 @@ int main() {
         rain.level=1; rain.beds=1;
         check(!peak(render(mixer,rain,44100)),"no rain in the campaign");
     }
+    {
+        Bank quiet;
+        State car = state(quiet);
+        car.engine.on = true;
+        car.engine.load = 1;
+        car.engine.rpm = 3100;
+        car.engine.speed = 130;
+        Mixer taxi, bus;
+        car.engine.car_model = 137;
+        const auto taxiSound = render(taxi,car,11025);
+        car.engine.car_model = 138;
+        const auto busSound = render(bus,car,11025);
+        check(peak(taxiSound)>100 && peak(busSound)>100 && taxiSound!=busSound, "legacy street taxi and bus have distinct engines");
+        car.engine = {};
+        render(bus,car,44100);
+        check(!peak(render(bus,car,1024)), "street engine and tyres sleep after exiting");
+    }
+    {
+        namespace sc = trmod::score;
+        sc::Director director;
+        sc::Context w;
+        w.room=7; w.x=36; w.z=51;
+        constexpr unsigned all = (1u<<sc::Count)-2;
+        check(director.update(w,1,all)==sc::Manor,"music starts in the study");
+        w.cinematic=true;
+        check(director.update(w,2,all)==sc::Quiet,"ring has space");
+        w.scene=sc::Phone;
+        check(director.update(w,3,all)==sc::Phone,"phone starts immediately");
+        w.scene=sc::Cheque;
+        check(director.update(w,4,all)==sc::Cheque,"inn score follows the scene");
+        check(director.update(w,5,1u<<sc::City)==sc::Quiet,"absent story recording leaves original cue alone");
+        w={}; w.room=120; w.x=24; w.z=92;
+        check(director.update(w,6,all)==sc::Market,"walking through Westborough");
+        w.driving=true; w.speed=82;
+        check(director.update(w,7,all)==sc::Market && director.update(w,67,all)==sc::City,"stable driving switches music");
+        w.nightRain=true;
+        check(director.update(w,68,all)==sc::City && director.update(w,128,all)==sc::Rain,"wet night streets");
+        w.threatened=true;
+        check(director.update(w,129,all)==sc::Escape,"danger interrupts travel");
+        w.threatened=false; w.speed=155;
+        check(director.update(w,130,all)==sc::Escape && director.update(w,155,all)==sc::Chase,"sustained fast getaway");
+        w.room=188; w.z=311;
+        check(director.update(w,563,all)==sc::Chase && director.update(w,625,all)==sc::A37,"return to road after danger");
+        w.nightRain=false; w.room=123; w.x=89; w.z=85;
+        check(director.choose(w,626)==sc::Fields,"rural acceleration");
+        w.room=89;
+        check(director.choose(w,627)==sc::Coast,"cove");
+        w.room=105;
+        check(director.choose(w,628)==sc::Pass,"mountain entrance");
+        Bank music;
+        parse("[bed day]\nscore = manor\nfile = one.ogg\nfade = 500\n[bed drive]\nscore = city\nfile = two.ogg\nfade = 500\n","score.sound",music);
+        check(music.problems.empty() && music.entries.size()==2 && music.entries[0].music,"score entries select music bus");
+        if(music.entries.size()==2) {
+            music.entries[0].clips.push_back(constant(8000));
+            music.entries[1].clips.push_back(constant(-8000));
+            State s1=state(music);
+            s1.cue=sc::Manor; s1.beds=0; s1.sfx=0;
+            Mixer mx;
+            check(render(mx,s1,44100).back()>7900 && mx.take_music_starts()==2,"music independent of wind volume");
+            s1.cue=sc::City;
+            auto cross=render(mx,s1,44100);
+            check(cross.front()>7900 && cross.back()<-7900 && jump(cross)<10,"crossfade without clicks");
+            s1.dialogue=true;
+            const int duck=render(mx,s1,44100).back();
+            check(duck<-4000 && duck>-4250,"conversation lowers the music");
+            s1.music=0;
+            check(peak(render(mx,s1,44100))>0 && peak(render(mx,s1,4096))==0,"music slider mutes the score");
+        }
+        Bank invalid;
+        parse("[bed wrong]\nscore=bad\nfile=a.ogg\n[level]\nlevel=1\n[bed other]\nscore=city\nfile=a.ogg\n","bad.sound",invalid);
+        check(invalid.entries.empty() && invalid.problems.size()==2,"Home-only score names");
+    }
     failures += sound_runtime_tests();
     printf(failures ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", failures);
     return failures ? 1 : 0;

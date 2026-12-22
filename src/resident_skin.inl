@@ -42,11 +42,24 @@ void __fastcall draw(uint8_t* item) {
         render(item);
         return;
     }
-    if (!fixUniform || id!=11) {
+    // The Northwatch technician wears the short-sleeved work shirt.
+    // The two rigs share all 15 joint indices. Only borrow the HD draw
+    // buffers for this call, never the donor's animation or item slot.
+    bool technician=false;
+    if(id==7 && at<int16_t>(item,tr1::ITEM_ROOM)==247 && original[20]){
+        const auto& rigs=street::state().rigs;
+        auto source=object(20);
+        technician=rigs[7].n==15 && rigs[20].n==15 &&
+            !std::memcmp(rigs[7].joint,rigs[20].joint,sizeof(rigs[7].joint)) &&
+            indices(object(7))==10620 && indices(source)==36798 &&
+            !at<int>(source,tr1::OBJECT_SKIN_BONES) && !at<int>(object(7),tr1::OBJECT_SKIN_BONES) &&
+            at<void*>(source,mesh)!=nullptr;
+    }
+    if (!technician && (!fixUniform || id!=11)) {
         home_draw::render(int(n),item,render);
         return;
     }
-    auto a=object(11), b=object(10);
+    auto a=object(id), b=object(technician?20:10);
     auto& data=at<void*>(a,mesh);
     auto& group=at<void*>(a,materials);
     auto old=data, previous=group;

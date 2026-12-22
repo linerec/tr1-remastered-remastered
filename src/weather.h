@@ -13,6 +13,9 @@ constexpr float kHours[5] = {-1.f, 7.f, 12.5f, 18.6f, 23.f};   // Auto, Morning,
 
 struct State {
     std::atomic<int> mode{kAuto};
+    // The panel displays the requested mode. The mixer, tyres and renderer
+    // follow the mode that actually produced the latest precipitation.
+    std::atomic<int> applied{kAuto};
     std::atomic<int> time{0};                  // index into kHours
     std::atomic<float> rain{0}, snow{0}, wet{0}, cover{0};
     std::atomic<float> shown{-1.f};            // the hour on show while the player's choice is in force (-1: the clock)
@@ -76,14 +79,13 @@ inline float toward(float x, float goal, float step) {
 
 // Rain starts in a few seconds; the ground takes longer to soak and much longer to dry. Snow settles slowly, melts
 // slowly in the dry and quickly in the rain. dt in seconds.
-inline void tick(float dt) {
+inline void tick(float dt, int m = mode()) {
     if (!(dt > 0)) return;
     if (dt > 0.25f) dt = 0.25f;
     static const float kPace[kSpeeds] = {.35f, 1.f, 4.f, 1e4f};   // (at once: every goal reached in this tick)
     dt *= kPace[speed()];
     State& s = state();
     const float str = strength();
-    const int m = mode();
     float r = s.rain.load(std::memory_order_relaxed), n = s.snow.load(std::memory_order_relaxed);
     float w = s.wet.load(std::memory_order_relaxed), c = s.cover.load(std::memory_order_relaxed);
     if (m == kAuto) {
@@ -117,12 +119,13 @@ inline void tick(float dt) {
         if (h >= 24.f) h -= 24.f;
     }
     s.shown.store(h, std::memory_order_relaxed);
+    s.applied.store(m, std::memory_order_release);
 }
 
 // What the renderer and the mixer use: the player's explicit choice (Clear, Rain, Snow) wins everywhere and in every
 // scene; only Auto lets a scene's scripted shower, a test override, or the forecast decide.
 inline Fall effective(int ticks) {
-    if (mode() != kAuto) return Fall{rain(), wet()};
+    if (state().applied.load(std::memory_order_acquire) != kAuto) return Fall{rain(), wet()};
     const Mode test = override_mode().load();
     const float scene = shower().load();
     if (scene >= 0 || test != Mode::Auto) return current(ticks, test);

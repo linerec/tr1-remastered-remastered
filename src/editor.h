@@ -5,6 +5,7 @@
 #pragma once
 #include <windows.h>
 
+#include <atomic>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -41,6 +42,8 @@ void editor_shot_done(bool ok);
 // drag x0 y0 x1 y1 | overlay 0/1 | xray 0/1 | help 0/1 | weather 0..3 | hour h (-1 the clock) | lara | ask <text> |
 // reload | pop [all]
 bool editor_test(const char* line);
+// F7, or "editor record" in the test channel. Consumed at present.
+inline std::atomic<bool>& editor_record_requested() { static std::atomic<bool> request{false}; return request; }
 // Every drawn frame, before the draw phase (wheel.cpp): the keys, the camera, the view (game thread).
 void editor_frame_tick();
 // The level runner (home_flow.inl level(), or proxy.cpp's own wrapper; game thread): a level starts, and once it has

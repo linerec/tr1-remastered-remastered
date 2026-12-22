@@ -61,6 +61,7 @@ struct Car {
     uint8_t hazard = 0;            // 1 daytime/night flashing hazard or alarm
     uint8_t wheel_count = 4;       // 2 (bike/cycle) or 4 (car/bus)
     uint8_t grounded_mask = 0x0Fu; // bits 0..3: grounded wheels for snow tracks
+    float rear = 0.f; // rear extent of the body in world units
     int16_t item_idx = -1;         // TR1 item index for boarded-car deduplication
 };
 inline void pack_car_lamp_ext(const Car& c, float out[4]) {
@@ -74,6 +75,37 @@ struct Fleet {
     int count = 0;
     int boarded_item = -1;
 };
+// How far to move the end of the view corridor toward the camera.
+// Keep the driven chassis opaque. Do not allocate a sight layer for
+// empty roads or cars in the next lane.
+inline float driving_cover(const Fleet& fleet, float eyeX, float eyeZ) {
+    if (fleet.boarded_item < 0) return 0.f;
+    const Car* rider = nullptr;
+    for (int i=0; i<fleet.count; ++i)
+        if (fleet.car[i].item_idx == fleet.boarded_item) { rider=&fleet.car[i]; break; }
+    if (!rider) return 0.f;
+    const float dx=eyeX-rider->x, dz=eyeZ-rider->z;
+    const float dist=std::hypot(dx,dz);
+    if (!(dist>850.f && dist<8192.f)) return 0.f;
+    const float x=dx/dist, z=dz/dist;
+    const auto extent = [](const Car& car, float ax, float az) {
+        const float along = car.dx*ax + car.dz*az;
+        const float across = car.dz*ax - car.dx*az;
+        return std::fabs(along)*(along<0 && car.rear>0 ? car.rear : car.length)
+             + std::fabs(across)*(car.halfTrack+165.f);
+    };
+    const float own=extent(*rider,x,z);
+    if (dist-own<700.f) return 0.f;
+    for (int i=0; i<fleet.count; ++i) {
+        const Car& c=fleet.car[i];
+        if (c.item_idx==fleet.boarded_item || std::fabs(c.y-rider->y)>900.f) continue;
+        const float rx=c.x-rider->x, rz=c.z-rider->z;
+        const float t=rx*x + rz*z;
+        if (t<=own || t>dist+extent(c,-x,-z)+150.f) continue;
+        if (std::fabs(rx*z-rz*x)<extent(c,z,-x)+330.f) return own;
+    }
+    return 0.f;
+}
 struct Track {
     float x=0, z=0, speed=0, stop=0;
     bool seen=false;

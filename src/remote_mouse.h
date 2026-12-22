@@ -35,6 +35,7 @@ constexpr uint32_t RVA_CALL_GET_WINDOW_RECT = 0x5434;     // FF 15 -> IAT 0x665A
 constexpr uint32_t RVA_RET_GET_WINDOW_RECT = 0x543A;
 constexpr uint32_t RVA_CALL_SET_CURSOR_WARP = 0x545D;     // FF 15 -> IAT 0x66570
 constexpr uint32_t RVA_RET_SET_CURSOR_WARP = 0x5463;
+constexpr uint32_t RVA_RET_HIDE_CURSOR = 0x546B;  // SetCursor(NULL), covered by k_expect_warp
 constexpr uint32_t RVA_CALL_SET_CURSOR_RESTORE = 0x54DF;  // FF 15 -> IAT 0x66570
 constexpr uint32_t RVA_RET_SET_CURSOR_RESTORE = 0x54E5;
 
@@ -116,6 +117,7 @@ enum class CallSite {
     GetWindowRect,
     SetCursorPosWarp,
     SetCursorPosRestore,
+    HideCursor,
 };
 
 inline CallSite classify_return(const void* ret_addr, const uint8_t* exe) {
@@ -125,8 +127,22 @@ inline CallSite classify_return(const void* ret_addr, const uint8_t* exe) {
     if (p == exe + RVA_RET_GET_WINDOW_RECT) return CallSite::GetWindowRect;
     if (p == exe + RVA_RET_SET_CURSOR_WARP) return CallSite::SetCursorPosWarp;
     if (p == exe + RVA_RET_SET_CURSOR_RESTORE) return CallSite::SetCursorPosRestore;
+    if (p == exe + RVA_RET_HIDE_CURSOR) return CallSite::HideCursor;
     return CallSite::Other;
 }
+
+// Fixed test coordinates for the two paired mouse-look reads. Never
+// sample the physical pointer, even on first look or while the OS resizes
+// the window. No real cursor position is saved or restored in this mode.
+struct TestPointer {
+    Rect window{};
+    bool active() const { return window.right > 0 && window.bottom > 0; }
+    Point position() const { return window_centre(window); }
+    bool suppress(CallSite site) const {
+        return active() && (site == CallSite::SetCursorPosWarp ||
+                            site == CallSite::SetCursorPosRestore || site == CallSite::HideCursor);
+    }
+};
 
 struct FrameOut {
     Point reported;       // point handed back from GetCursorPos at 0x5422

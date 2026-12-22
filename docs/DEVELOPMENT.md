@@ -296,7 +296,10 @@ powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome <town> -Cinema <
   `done <n> level <l> lara <x> <y> <z> <room> <yaw>`. `[test] window=x,y,w,h` keeps the window there (on a level load
   the game grew it to 512 x 32768); a window handle in `1\trr_focus.txt` gets the front back from the game during its
   first 30 seconds (the game takes it at start, even when started with SW_SHOWNOACTIVATE). The game goes on at 30
-  ticks a second behind other windows. Lara's Home takes 40..60 s to load: send `wait 60` until the line says level 0.
+  ticks a second behind other windows. With a valid test window, mouse look sees a fixed virtual pointer.
+  It cannot centre, hide or restore the desktop pointer. The in-game overlays leave physical input alone.
+  Send `mouseinfo` to log the counts of virtual reads and blocked cursor operations. If isolation cannot
+  start, background commands remain disabled. Omit `window` for interactive mouse testing. Lara's Home takes 40..60 s to load: send `wait 60` until the line says level 0.
   Start a test: write `trr_test.ini` and `trr_focus.txt`, start `tomb123.exe` without activating it, send
   `hold enter 1` + `wait 90` until level 0. End: close the game, delete `trr_test.ini` and the channel's files.
 - Local install (game closed): a helper that does what is needed is simple to recreate: build with tests, check the
@@ -338,6 +341,15 @@ powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome <town> -Cinema <
   (`stb_vorbis.c`, public domain, compiled once in `vorbis.c`), the mixer; no game access, `test/sound_test.cpp`) and
   `sound.cpp` (the hooks, which room is what space, the host's volumes; `test/sound_runtime.cpp`). The format is
   `docs/SOUNDS.md`, also in the zip. Settings `[sound]` in trr.ini.
+- The HD countryside around Westborough uses `land::sample(x, z)` in `src/home_land.h`. Inputs are in
+  sectors, output Y in game units (down is positive). `home_land.inl` fits a continuous grid under existing
+  floors once per level load, then draws it before the water. `surfaced` marks streets and the inn for extra
+  depth separation. Update those footprints when expanding the town. The relief is scenery. Walkable ground
+  still requires level sectors, portals and collision in the builder. Check the bridge, west bank and the
+  northern road from high oblique views and from street level after changing the grid.
+- On the GPU grass path in `rock.cpp`, the blade budget is shared across all batches of 128 indirect commands
+  in the frame. Reset the peak only at the frame boundary. Test snowy lawns with a stationary camera and
+  compare several frames with the same patch in clear weather.
 - Home interactions use `motion_match.h` for short searches inside authored clips, `contact_ik.h` for
   gaze, chest and four limb goals, and `balance_response.h` for recovery after an impulse. The first use
   is a [two-actor vehicle entry](ACTOR_CONTACTS.md).

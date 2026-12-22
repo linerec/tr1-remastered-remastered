@@ -14,6 +14,7 @@
 #include "common.h"
 #include "game_tr1.h"
 #include "testctl.h"
+#include "home_stability.h"
 
 namespace trmod {
 
@@ -43,7 +44,19 @@ uint32_t __fastcall poll_hook(void* block, int demo) {
     uint8_t* b = static_cast<uint8_t*>(block);
     uint8_t cam[kCamTo - kCamFrom];
     if ((shut || camera) && b) memcpy(cam, b + kCamFrom, sizeof cam);
+    // Observe only the game's graphics bit, on both sides of its input
+    // callback. The test channel runs afterwards; no desktop key sampling.
+    const bool home=g_base && *reinterpret_cast<const int32_t*>(g_base+tr1::RVA_LEVEL_NUMBER)==0;
+    auto hd=[]() {
+        const auto* p=*reinterpret_cast<const uint8_t* const*>(g_base+tr1::RVA_IFACE_PTR);
+        return p ? int(p[tr1::IFACE_FLAGS] & tr1::IFACE_NEW_GFX) : -1;
+    };
+    const int before=home ? hd() : -1;
     uint32_t f = orig ? orig(block, demo) : 0;
+    if (home) {
+        stable::home_hd().before.store(before,std::memory_order_relaxed);
+        stable::home_hd().after.store(hd(),std::memory_order_relaxed);
+    }
     if (camera && b) {
         memcpy(b + kCamFrom, cam, sizeof cam);
         *reinterpret_cast<int32_t*>(b + kMouseX) = 0;

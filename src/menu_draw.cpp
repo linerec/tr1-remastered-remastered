@@ -633,13 +633,13 @@ void cheats_bg(const Ctx& c, const View& v) {
     Font h1(g_disp, c.L(42), FontStyleRegular, UnitPixel);
     Font sub(g_body, c.L(18), FontStyleRegular, UnitPixel);
     spaced(c, L"SECRETS", eyebrow, kCrimson, c.X(136), c.Y(132), c.L(21 * 0.42f));
-    text(c, L"Cheats", h1, kInk, c.X(136), c.Y(162));
-    text(c, L"Not saved  \u00B7  everything here is off whenever the game starts", sub, C(168, 143, 138), c.X(136), c.Y(226));
+    text(c, v.roads ? L"Driving checkpoints" : L"Cheats", h1, kInk, c.X(136), c.Y(162));
+    text(c, v.roads ? L"Keep your ride. On foot, start in a Wendover." : L"Not saved  \u00B7  everything here is off whenever the game starts", sub, C(168, 143, 138), c.X(136), c.Y(226));
     hrule(c, c.X(136), c.Y(266), c.L(540), kCrimson, kCrimsonDim);
     if (l.actions && l.switches)
         fill(c, RectF(c.X(136), c.Y(l.rows_y + l.switches * 42 + 10), c.L(540), c.L(1)), C(192, 80, 74, 64));
     add_hit(panel.X, panel.Y, panel.X + panel.Width, panel.Y + panel.Height, HIT_PANEL);
-    const wchar_t* left[] = {L"\u2191\u2193", L"  Select     ", L"Enter", L"  Switch"};
+    const wchar_t* left[] = {L"\u2191\u2193", L"  Select     ", L"Enter", v.roads ? L"  Drive" : L"  Use"};
     keyline(c, left, 4, c.X(136), c.Y(l.foot_y), 0, kCrimson, C(156, 135, 131), 17);
     const wchar_t* right[] = {L"Esc", L"  Back     ", v.cheat_key, L"  Close"};   // (back to the TRR menu)
     static const int ids_close[] = {KEY_ESC, KEY_CHEATS};
@@ -668,11 +668,12 @@ void cheats_fg(const Ctx& c, const View& v) {
         }
         text(c, ch.name, row, sel ? C(255, 236, 232) : C(230, 214, 210), c.X(152), c.Y(y + 7));
         if (ch.action) {
-            const float gw = spaced_w(c, L"GIVE", give, c.L(16 * 0.24f));
+            const wchar_t* button = ch.button ? ch.button : L"GIVE";
+            const float gw = spaced_w(c, button, give, c.L(16 * 0.24f));
             const RectF b(c.X(136 + 540 - 16) - gw - c.L(28), c.Y(y + 8), gw + c.L(28), c.L(26));
             if (sel) fill(c, b, C(192, 80, 74, 60));
             frame(c, b, C(192, 80, 74, sel ? 230 : 180), c.L(1));
-            spaced(c, L"GIVE", give, C(240, 179, 172), b.X + c.L(14), b.Y + c.L(4), c.L(16 * 0.24f));
+            spaced(c, button, give, C(240, 179, 172), b.X + c.L(14), b.Y + c.L(4), c.L(16 * 0.24f));
         } else {
             switch_(c, c.X(136 + 540 - 16 - 54), c.Y(y + 8), ch.on, true, false);
         }
@@ -997,7 +998,7 @@ Ctx make_ctx(Graphics* g, int w, int h) {
 
 int layer_key(const View& v) {
     if (v.screen == S_CUSTOMIZE) return 100 + (v.in_level ? 1 : 0) + v.n * 2;
-    if (v.screen == S_CHEATS) return 300 + v.cheat_n;
+    if (v.screen == S_CHEATS) return 300 + v.cheat_n + (v.roads ? 32 : 0);
     if (v.screen == S_ROCK)   // (headings scroll with the selection; each panel its own title)
         return 500 + v.rock_n + (v.rock_back ? 100 : 0) + 1000 * v.rock_anchor + 1000000 * v.rock_panel;
     if (v.screen == S_HUB) return 900000000 + (v.in_level ? 1 : 0) + v.hub_n * 2;

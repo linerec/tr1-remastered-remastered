@@ -1,6 +1,7 @@
 // Map ([map]): press a key (M) for a map of the places Lara has seen.
 //
-// Terrain is hidden until she has seen it: as she goes, the floor a few blocks around her ([map] reveal) is marked as
+// Home has a complete street plan and a linked detail view. In adventure levels
+// terrain is hidden until she has seen it: as she goes, the floor a few blocks around her ([map] reveal) is marked as
 // explored, along 36 rays that stop at walls, at floors above her eyes and at ceilings below them (map_core.cpp). The
 // map shows those floors from above (north up), walls as bright lines, drops as dark ones, water rooms blue, holes in
 // the floor dark, other heights faded, and where she stands and faces. Once seen, keyholes, puzzle slots, levers and
@@ -35,8 +36,11 @@
 #include "common.h"
 #include "game_tr1.h"
 #include "map_core.h"
+#include <mutex>
+#include "storyboard.h"
 #include "home_objectives.h"
-#include "vehicle_render.h"
+#include "home_archive.h"
+#include "vehicle_pool.h"
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 #pragma comment(lib, "gdi32.lib")
@@ -70,6 +74,8 @@ struct Pose {
 Pose g_pose = {};
 volatile LONG g_seen_ver = 0;     // bumps when sectors were newly marked
 volatile LONG g_have_level = 0;
+volatile LONG g_session=0, g_geometry=0;
+volatile LONG g_pointer_dx=0, g_pointer_dy=0, g_pin_request=0, g_route_input=0;
 
 // Game thread.
 uint8_t* g_rooms_ptr = nullptr;
@@ -247,6 +253,33 @@ bool update_marks(trmap::Level& L, bool* keep) {
     return changed;
 }
 
+// Read the same material cells as the vehicles once at level entry.
+// Keep the street grid in town, where courtyards also have asphalt.
+void country_roads(trmap::Level& level) {
+    if (!level.plan.town || level.plan.north<488) return;
+    wchar_t file[MAX_PATH];
+    swprintf_s(file,L"%ls\\DATA\\GYM.SRF",module_dir());
+    veh_rt::SrfMap ground;
+    if (!ground.load_file(file) || ground.room_count()!=level.rooms.size()) return;
+    for (int i=175;i<int(level.rooms.size());++i) {
+        auto& room=level.rooms[i];
+        if (i>177 && i<200 && i!=198 && i!=196 && i!=188 && i!=189 && i!=192 &&
+            i!=193 && i!=194 && i!=195) continue;
+        room.lanes.resize(room.sectors());
+        for (int k=0;k<room.sectors();++k) {
+            const int x=room.x/1024+k/room.nz, z=room.z/1024+k%room.nz;
+            if (i==198 && !(x<-15 && z>=159 && z<164)) continue;
+            if (i==196 && !(x>=36 && x<42 && z>=449)) continue;
+            if (i>=188 && i<=195 && !((x<19 || x>=57) &&
+                (std::abs(z-325)<=4 || std::abs(z-385)<=4 || std::abs(z-420)<=4))) continue;
+            const auto mat=ground.sample(i,x*1024.f+512,z*1024.f+512,veh::Surface::Grass);
+            room.lanes[k]=mat==veh::Surface::Gravel ||
+                          (mat==veh::Surface::Asphalt && (z>=458 || i==196));
+        }
+    }
+    trmap::refresh_plan(level);
+}
+
 void tick_level() {
     const uint8_t* lara = tr1::lara_item();
     if (!lara || demo_running()) return;
@@ -273,6 +306,7 @@ void tick_level() {
             g_have_level = 0;
             return;
         }
+        if (number==0) country_roads(L);
         L.hash = trmap::level_hash(L);
         if (g_marks_on) {
             trmap::read_marks(rooms, count, fd, items_base(), &L);
@@ -299,6 +333,7 @@ void tick_level() {
             trmap::count_seen(L), static_cast<int>(L.marks.size()), locked, found);
         AcquireSRWLockExclusive(&g_lock);
         g_level = std::move(L);
+        InterlockedIncrement(&g_session);
         ReleaseSRWLockExclusive(&g_lock);
         g_have_level = 1;
         g_last_timer = timer;
@@ -310,6 +345,7 @@ void tick_level() {
     } else if (timer < g_last_timer && timer < kFreshTicks) {
         AcquireSRWLockExclusive(&g_lock);
         trmap::clear_seen(g_level);
+        InterlockedIncrement(&g_session);
         ReleaseSRWLockExclusive(&g_lock);
         log("map: level %d started again from its beginning: empty map", number);
         g_look = true;
@@ -317,6 +353,7 @@ void tick_level() {
         save_now();
     } else if (flip != g_flip) {
         g_flip = flip;
+        InterlockedIncrement(&g_geometry);
         AcquireSRWLockExclusive(&g_lock);
         const bool ok = trmap::read_rooms(rooms, count, fd, &g_level);
         ReleaseSRWLockExclusive(&g_lock);
@@ -334,6 +371,7 @@ void tick_level() {
         const uint32_t after = trmap::geometry_sig(g_level);
         ReleaseSRWLockExclusive(&g_lock);
         if (ok && before != after) {
+            InterlockedIncrement(&g_geometry);
             if (g_debug) log("map: debug: the rooms changed (a door, a block...); read again");
             g_look = true;
             InterlockedIncrement(&g_seen_ver);
@@ -423,6 +461,7 @@ Layer g_big, g_mini;
 HWND g_game = nullptr;
 ULONGLONG g_game_ms = 0;            // when g_game was last looked up
 double g_cx = 0.0, g_cz = 0.0;      // big map: view centre (world)
+double g_adventure_ppu = 0.0;
 double g_ppu = 0.0;                 // big map: pixels per world unit, 0 = not chosen yet
 uint64_t g_sig = 0;
 ULONGLONG g_open_ms = 0, g_last_ms = 0;
@@ -651,11 +690,234 @@ void paint_key(Layer& L, const std::vector<trmap::Mark>& marks, int m, int botto
     }
 }
 
+bool boardAvailable=false;
 #include "map_quests.inl"
+#include "map_board.inl"
+#include "map_notebook.inl"
+
+// A permanent north-up overview keeps Lara in sight while inspecting a
+// distant objective. Both panes use the very same level and world units.
+namespace atlas {
+// Aim for an entrance, rather than the top of the building under the icon.
+struct Site { int x,z; const wchar_t *ko,*en; };
+constexpr Site sites[]={
+    {-24,158,L"\uc6ec\ub4dc \ubc29\uc557\uac04",L"Wend Mill"},
+    {-6,321,L"\ud53c\ud540 \uacfc\uc218\uc6d0",L"Pippin Fold"},
+    {147,324,L"\ubca8\uc6e8\ub354 \ub4f1\ub300",L"Bellweather Point"},
+    {104,478,L"\ub178\uc2a4\uc6cc\uce58 \uae30\uc9c0",L"Northwatch"}
+};
+int spot(int sector) { return sector*1024+512; }
+int radius(int h) { return std::max(4,h/118); }
+
+void player(Layer& l, double x, double y, double yaw, double size) {
+    const int r=int(size*.75);
+    for (int j=-r-1;j<=r+1;++j) {
+        const int py=int(y)+j;
+        if (py<0 || py>=l.h) continue;
+        for (int i=-r-1;i<=r+1;++i) {
+            const int px=int(x)+i;
+            if (px<0 || px>=l.w) continue;
+            if (i*i+j*j<=(r+1)*(r+1))
+                l.pix[py*l.w+px]=i*i+j*j<(r-1)*(r-1)?0xff082434:0xff62dcff;
+        }
+    }
+    trmap::arrow(l.pix,l.w,l.h,x,y,yaw,size,1.f,1.f,1.f);
+}
+
+void overview(Layer& l,int panel,const trmap::View& map,const std::vector<uint32_t>& pixels,
+              int left,const trmap::View& detail,const objectives::Page& page,int focus,bool town,bool show_sites) {
+    using namespace guide;
+    const int w=map.w, h=l.h, m=std::max(13,h/30), mid=panel+w/2;
+    for (int y=0;y<h;++y)
+        std::copy_n(pixels.data()+y*w,w,l.pix+y*l.w+panel);
+    const auto X=[&](double x){return mid+int(std::round((x-map.cx)*map.ppu));};
+    const auto Y=[&](double z){return h/2+int(std::round((map.cz-z)*map.ppu));};
+    const double k=map.ppu/detail.ppu;
+    const int cx=X(detail.cx+left*.5/detail.ppu), cy=Y(detail.cz);
+    const int dx=std::max(3,int((l.w-left)*.5*k)), dy=std::max(3,int(h*.44*k));
+    const int a=std::max(panel,cx-dx), b=std::min(left-1,cx+dx);
+    const int c=std::max(m*2,cy-dy), d=std::min(h-m*2,cy+dy);
+    const int t=std::max(1,h/900);
+    if (b>a && d>c) {
+        rect(l,a,c,b-a,t,0xffabe8fa);
+        rect(l,a,d,b-a,t,0xffabe8fa);
+        rect(l,a,c,t,d-c,0xffabe8fa);
+        rect(l,b,c,t,d-c+t,0xffabe8fa);
+    }
+    const int lx=X(detail.lara_x), ly=Y(detail.lara_z);
+    if (show_sites) for (const auto& site:sites) {
+        const int x=X(spot(site.x)), y=Y(spot(site.z)), n=radius(h);
+        if (std::hypot(x-lx,y-ly)<n*2 || x<panel+n || x>=left-n) continue;
+        for (int j=-n;j<=n;++j) {
+            int span=n-std::abs(j);
+            rect(l,x-span-1,y+j,span*2+3,1,0xff192631);
+            rect(l,x-span,y+j,span*2+1,1,0xffffcc6d);
+        }
+        if (h>=480 && w>=h*.5) {
+            const auto* name=page.ko?site.ko:site.en;
+            SelectObject(l.tdc,l.f_small);
+            SIZE sz{};
+            GetTextExtentPoint32W(l.tdc,name,int(wcslen(name)),&sz);
+            // Stagger the two places on the same parallel.
+            const int u=x+(site.x<0 ? n+4 : -sz.cx-n-4);
+            const int v=y+(site.z==324 ? -sz.cy : site.z==321 ? sz.cy : 0);
+            if (u>panel && u+sz.cx<left && (lx<u-n*2 || lx>u+sz.cx+n*2 || std::abs(v-ly)>sz.cy))
+                text(l,name,l.f_small,u,v,0,RGB(255,218,149));
+        }
+    }
+    const int r=std::max(4,h/112);
+    for (int i=page.count-1;i>=0;--i) {
+        const auto& pin=page.pins[i];
+        const int x=X(pin.x), y=Y(pin.z);
+        if (std::hypot(x-lx,y-ly)<r*3 || x<panel+r || x>left-r || y<r || y>h-r) continue;
+        badge(l,x,y,r,side(pin.goal),focus==i);
+    }
+    if (detail.lara && lx>=panel && lx<left && ly>=0 && ly<h)
+        player(l,lx,ly,detail.lara_yaw*(6.283185307179586/65536.),std::max(12.,h*.021));
+    rect(l,left-1,0,1,h,0xff4c6370);
+    if (town && w>=h*.45 && h>=400) {
+        const int roadX=X(23.5*1024), roadY=Y(362*1024);
+        if (std::abs(roadY-cy)>dy+m && std::abs(roadY-ly)>m) {
+            rect(l,roadX-m,roadY-m/2,2*m,m,0xff224b6b);
+            text(l,L"A37",l.f_small,roadX,roadY,1,paper);
+        }
+    }
+    text(l,page.ko?L"\uc804\uccb4 \uc9c0\ub3c4":L"AREA MAP",l.f_small,mid,m,1,paper);
+    text(l,town ? (page.ko?L"\uc6e8\uc2a4\ud2b8\ubc84\ub7ec":L"WESTBOROUGH") :
+                  (page.ko?L"\ud06c\ub85c\ud504\ud2b8 \uc800\ud0dd":L"CROFT MANOR"),
+         l.f_small,mid,h-m,1,muted);
+}
+
+void labels(Layer& l,const trmap::View& v,int left,const objectives::Page& page,
+            const trmap::Navigation& nav,bool show_sites) {
+    const int pad=std::max(11,l.h/51), line=std::max(16,l.h/33);
+    const double s=v.ppu*trmap::kSector;
+    const int lx=int((v.lara_x-v.cx)*v.ppu+l.w*.5), ly=int((v.cz-v.lara_z)*v.ppu+l.h*.5);
+    auto label=[&](int x,int z,const wchar_t* ko,const wchar_t* en) {
+        const int u=int(l.w*.5+x*s-v.cx*v.ppu), j=int(l.h*.5+v.cz*v.ppu-z*s);
+        if (j<line*4 || j>l.h-line*4 || u<left || u>=l.w) return;
+        const auto* name=page.ko?ko:en;
+        SelectObject(l.tdc,l.f_small);
+        SIZE size{};
+        GetTextExtentPoint32W(l.tdc,name,int(wcslen(name)),&size);
+        const int half=size.cx/2+pad/2;
+        if (u-half<left+pad || u+half>l.w-pad || (std::abs(u-lx)<half+line && std::abs(j-ly)<line*2)) return;
+        if (nav.active() && std::abs((nav.point().x-x*1024)*v.ppu)<half+line &&
+            std::abs((nav.point().z-z*1024)*v.ppu)<line*2) return;
+        for (int i=0;i<page.count;++i)
+            if (std::abs((page.pins[i].x-x*1024)*v.ppu)<half+line &&
+                std::abs((page.pins[i].z-z*1024)*v.ppu)<line*2) return;
+        guide::rect(l,u-half,j-line/2,half*2,line,0xff192c39);
+        text(l,name,l.f_small,u,j,1,guide::paper);
+    };
+    if (show_sites) for (const auto& site:sites) label(site.x,site.z,site.ko,site.en);
+    label(48,36,L"\ud06c\ub85c\ud504\ud2b8 \uc800\ud0dd",L"Croft Manor");
+    label(-3,175,L"\ub7ec\uc2a4\ud2b8 \uc564 \ub808\uc778",L"Rust & Rain");
+    label(45,116,L"\uc2dc\uacc4\ud0d1 \uad11\uc7a5",L"Clock Square");
+    label(23,140,L"\uc560\ube44\ub274 \uad50",L"Avenue Bridge");
+    label(133,164,L"\uc2dc\uacc4\ud0d1 \uad11\uc7a5",L"Clock Square");
+    label(155,212,L"\ud574\uc548 \uad11\uc7a5",L"Seafront Square");
+    label(23,281,L"A37",L"A37");
+    label(23,413,L"A37",L"A37");
+    label(154,59,L"\uc0b0\uae38",L"Mountain track");
+}
+
+double initial_zoom(int h,bool quests,bool home) {
+    return h/((home?60.:quests?18.:32.)*trmap::kSector);
+}
+} // namespace atlas
+
+namespace guidance {
+// Overlay and offscreen tests own separate caches. No routing work runs in
+// the input hook, or under the game lock apart from copying the floor data.
+struct State {
+    trmap::Navigation nav;
+    LONG session=-1, geometry=-1;
+    int x=-1,y=-1,request=0;
+    bool invalid=false, cursor=false;
+
+    void update(const Pose& p,const trmap::View* detail=nullptr,const trmap::View* area=nullptr,
+                int panel=0,int left=0,bool show_sites=false) {
+        if (session!=g_session) {
+            session=g_session;
+            geometry=-1;
+            nav={};
+            invalid=false;
+        }
+        const int action=request;
+        request=0;
+        if (action==3) { nav.clear(); invalid=false; return; }
+        trmap::Destination dest{};
+        bool set=false;
+        if (action && detail && area) {
+            if (action==2) {
+                set=trmap::destination_at(*detail,(detail->w+left)/2,detail->h/2,dest);
+            } else if (y>=std::max(24,detail->h/16) && y<detail->h-std::max(24,detail->h/16)) {
+                set=x<left ? trmap::destination_at(*area,x-panel,y,dest) :
+                             trmap::destination_at(*detail,x,y,dest);
+                if (show_sites && set && x<left) for (const auto& site:atlas::sites) {
+                    const int u=atlas::spot(site.x),v=atlas::spot(site.z);
+                    if (std::hypot(dest.x-u,dest.z-v)*area->ppu<=atlas::radius(area->h)+2) {
+                        dest={u,v};
+                        break;
+                    }
+                }
+            }
+        }
+        if (!set && !nav.active()) return;
+        if (geometry!=g_geometry) {
+            if (!set) { dest=nav.point(); set=true; }
+            trmap::Level snapshot;
+            AcquireSRWLockShared(&g_lock);
+            geometry=g_geometry;
+            snapshot.number=g_level.number;
+            snapshot.rooms=g_level.rooms;
+            snapshot.plan=g_level.plan;
+            ReleaseSRWLockShared(&g_lock);
+            nav.build(snapshot);
+        }
+        if (set) invalid=!nav.set(dest,p.y);
+        if (p.ok) nav.track(p.x,p.y,p.z);
+    }
+
+    void hud(Layer& l,int left,int panel,bool ko) const {
+        const int bar=std::max(24,l.h/16);
+        const bool small=l.w-left<std::max(290,l.h*63/100);
+        const wchar_t* status=invalid ? (ko?L"\uae38 \uc5c6\uc74c":L"No path") :
+            !nav.active() ? (ko?L"\ud074\ub9ad  \ubaa9\uc801\uc9c0":L"Click  Set waypoint") :
+            !nav.routed() ? (ko?L"\uc5f0\uacb0\ub41c \uae38 \uc5c6\uc74c":L"No route") :
+            (ko?L"\uacbd\ub85c \uc548\ub0b4":L"Route active");
+        if (nav.routed() && !small) {
+            const int mid=(left+l.w)/2, t=std::max(2,bar/13);
+            guide::rect(l,mid-bar*3/2,bar/2-t/2,bar/2,t,0xffa966ff);
+            text(l,ko?L"\ucc28\ub3c4":L"Road",l.f_small,mid-bar*7/8,bar/2,0,guide::paper);
+            for (int i=0;i<3;++i)
+                guide::rect(l,mid+bar/5+i*bar/6,bar/2-t/2,t,t,0xffd4afff);
+            text(l,ko?L"\ub3c4\ubcf4":L"Walk",l.f_small,mid+bar*4/5,bar/2,0,guide::paper);
+        } else text(l,status,l.f_small,small?left+bar/3:(l.w+left)/2,bar/2,small?0:1,RGB(218,176,255));
+        if (cursor && x>=panel && y>=bar && y<l.h-bar) {
+            const int r=std::max(6,l.h/70),gap=std::max(2,r/3),t=std::max(1,r/9);
+            for (int s:{-1,1}) for (int j=1;j>=0;--j) {
+                const auto colour=j?0xff170f2cu:0xffffffffu;
+                int a=s>0?gap:-r;
+                guide::rect(l,x+a-j,y-t-j,r-gap+2*j,2*t+2*j,colour);
+                guide::rect(l,x-t-j,y+a-j,2*t+2*j,r-gap+2*j,colour);
+            }
+        }
+    }
+};
+State live, test;
+} // namespace guidance
 
 void paint_big(Layer& L, const Pose& pose, double cx, double cz, double ppu,
-               const objectives::Page& page, int focus) {
-    const int left = page.count ? guide::width(L.w,L.h) : 0;
+               const objectives::Page& page, int focus,guidance::State& gps) {
+    AcquireSRWLockShared(&g_lock);
+    const bool home=g_level.number==0;
+    const bool town=home && g_level.plan.town;
+    const bool show_sites=town && g_level.plan.sites;
+    const int panel = page.count ? guide::width(L.w,L.h) : 0;
+    const int area=home ? std::min(L.h*55/100,(L.w-panel)*42/100) : 0;
+    const int left=panel+area;
     trmap::View v;
     v.cx = cx - left*.5/ppu;
     v.cz = cz;
@@ -671,24 +933,58 @@ void paint_big(Layer& L, const Pose& pose, double cx, double cz, double ppu,
     v.now_ms = static_cast<uint32_t>(GetTickCount64());
     int number = -1;
     std::vector<trmap::Mark> marks;
-    AcquireSRWLockShared(&g_lock);
+    trmap::View map;
+    std::vector<uint32_t> pixels;
+    if (area) {
+        map=trmap::overview(g_level.plan,area,L.h,L.h/12);
+        pixels.resize(size_t(area)*L.h);
+        trmap::paint(g_level,map,pixels.data());
+    }
+    v.marker=!home;
     trmap::paint(g_level, v, L.pix);
     number = g_level.number;
     if (g_marks_on) marks = g_level.marks;
     ReleaseSRWLockShared(&g_lock);
     const int m = std::max(18, L.h * 30 / 1000);
     if (left) {
-        guide::pins(L,page,focus,v,left);
-        if (number == 0 && veh_rt::active_in_level()) guide::vehicle_pins(L,v,left);
-        guide::panel(L,page,focus,left);
-        paint_key(L,marks,std::max(3,L.h/72),L.h-std::max(14,L.h*49/1000)*5);
+        if (town) {
+            gps.update(pose,&v,&map,panel,left,show_sites);
+            gps.nav.draw(map,pixels.data(),std::max(1.1,L.h*.0028));
+            gps.nav.draw(v,L.pix,std::max(2.,L.h*.006));
+            atlas::labels(L,v,left,page,gps.nav,show_sites);
+        }
+        if (home && veh_rt::active_in_level()) guide::vehicle_pins(L,v,left);
+        if (page.count) guide::pins(L,page,focus,v,left);
+        if (home) {
+            const int bar=std::max(24,L.h/16);
+            guide::rect(L,left,0,L.w-left,bar,guide::ink);
+            guide::rect(L,left,L.h-bar,L.w-left,bar,guide::ink);
+            const double x=(pose.x-v.cx)*ppu+L.w*.5, y=(v.cz-pose.z)*ppu+L.h*.5;
+            if (pose.ok && x>=left && x<L.w && y>=bar && y<L.h-bar)
+                atlas::player(L,x,y,pose.yaw*(6.283185307179586/65536.),std::max(15.,L.h*.027));
+            atlas::overview(L,panel,map,pixels,left,v,page,focus,town,show_sites);
+            const bool centred=std::abs(cx-pose.x)<1 && std::abs(cz-pose.z)<1;
+            const auto* title=centred ? (page.ko?L"\ub0b4 \uc704\uce58":L"YOUR LOCATION") :
+                                        (page.ko?L"\uc0c1\uc138 \uc9c0\ub3c4":L"DETAIL");
+            if (!town || L.w-left>=std::max(290,L.h*63/100))
+                text(L,title,L.f_small,left+bar/2,bar/2,0,RGB(125,222,255));
+            if (town) gps.hud(L,left,panel,page.ko);
+            text(L,L"N",L.f_small,L.w-bar,bar/2,1,guide::paper);
+            trmap::arrow(L.pix,L.w,L.h,L.w-bar*.45,bar*.5,0.,bar*.4,.93f,.88f,.76f);
+        }
+        if (panel) {
+            guide::panel(L,page,focus,panel);
+            paint_key(L,marks,std::max(3,L.h/72),L.h-std::max(14,L.h*49/1000)*5);
+        }
         wchar_t keys[120];
-        swprintf_s(keys,page.ko ? L"WASD  \uc774\ub3d9    + / \u2212  \ud655\ub300\u00b7\ucd95\uc18c    %ls  \ub2eb\uae30" :
-                                  L"WASD  Pan    + / \u2212  Zoom    %ls  Close",g_key_name);
-        text(L,keys,L.f_small,(L.w+left)/2,L.h-m,1,guide::muted);
-        const int northX=L.w-m-8;
-        text(L,L"N",L.f_small,northX,m,1,guide::paper);
-        trmap::arrow(L.pix,L.w,L.h,northX,m+std::max(14,L.h/40),0.,std::max(9.,L.h*.014),.93f,.88f,.76f);
+        const bool small=L.w-left<std::max(260,L.h/2);
+        swprintf_s(keys,small ? L"WASD   + / \u2212   %ls" :
+                     page.ko ? L"WASD  \uc774\ub3d9    + / \u2212  \ud655\ub300\u00b7\ucd95\uc18c    %ls  \ub2eb\uae30" :
+                               L"WASD  Pan    + / \u2212  Zoom    %ls  Close",g_key_name);
+        if (town) swprintf_s(keys,small ? L"Enter   Del   + / \u2212   %ls" :
+            page.ko ? L"\ud074\ub9ad \u00b7 Enter  \ubaa9\uc801\uc9c0    Del  \ud574\uc81c    + / \u2212  \ud655\ub300    %ls  \ub2eb\uae30" :
+                      L"Click / Enter  Set    Del  Clear    + / \u2212  Zoom    %ls  Close",g_key_name);
+        text(L,keys,L.f_small,(L.w+left)/2,L.h-std::max(12,L.h/32),1,guide::muted);
         return;
     }
     const wchar_t* name = level_name(number);
@@ -710,6 +1006,9 @@ void paint_big(Layer& L, const Pose& pose, double cx, double cz, double ppu,
 }
 
 void open_map() {
+    shelf::livePanel.visible=false;
+    InterlockedExchange(&shelf::showing,0);
+    InterlockedExchange(&shelf::pending,0);
     const Pose p = read_pose();
     g_cx = p.x;
     g_cz = p.z;
@@ -728,6 +1027,14 @@ void open_map() {
     AcquireSRWLockShared(&g_lock);
     seen = trmap::count_seen(g_level);
     number = g_level.number;
+    g_ppu=number==0 ? 0. : g_adventure_ppu;
+    boardAvailable=number==0 && g_level.plan.town && review::exists();
+    InterlockedExchange(&g_route_input,number==0 && g_level.plan.town);
+    InterlockedExchange(&g_pin_request,0);
+    InterlockedExchange(&g_pointer_dx,0);
+    InterlockedExchange(&g_pointer_dy,0);
+    guidance::live.cursor=false;
+    guidance::live.x=-1;
     // [map] debug=1: the room she is in, to trr.log: # wall, digits/letters = an opening into that room (mod 36),
     // . floor, * explored, @ her, rows north (top) to south, then the floor heights in clicks.
     if (g_debug && p.room >= 0 && p.room < static_cast<int>(g_level.rooms.size())) {
@@ -762,7 +1069,12 @@ void open_map() {
 }
 
 void close_map(const char* why) {
+    if(review::showing)review::close();
+    AcquireSRWLockShared(&g_lock);
+    if (g_level.number!=0) g_adventure_ppu=g_ppu;
+    ReleaseSRWLockShared(&g_lock);
     g_open = false;
+    g_mm_sig=0;
     InterlockedExchange(&g_save_req, 1);
     log("map: closed (%s)", why);
 }
@@ -779,7 +1091,21 @@ void tick_big(ULONGLONG now) {
         hide(g_big);
         return;
     }
-    if (g_ppu <= 0.0) g_ppu = h / ((page.count ? 18. : 32.) * trmap::kSector);
+    if(review::showing){
+        auto v=boards::audio().view();
+        if(review::drawn/3!=v.frame/3 || (review::drawn>=0 && review::data.index(review::drawn)!=review::data.index(v.frame)) || review::drawn<0 || v.paused!=review::wasPaused ||
+           g_big.alpha_shown!=255 || o.x!=g_big.pos_shown.x || o.y!=g_big.pos_shown.y){
+            review::paint(g_big,page.ko,v);
+            review::drawn=v.frame;review::wasPaused=v.paused;
+            present(g_big,o,255);
+        }
+        return;
+    }
+    if (g_ppu <= 0.0) {
+        AcquireSRWLockShared(&g_lock);
+        g_ppu=atlas::initial_zoom(h,page.count!=0,g_level.number==0);
+        ReleaseSRWLockShared(&g_lock);
+    }
     g_ppu = std::min(max_ppu(), std::max(min_ppu(), g_ppu));
     const Pose pose = read_pose();
     // Input from the hooks: drag, held pan keys, zoom steps, centre on her.
@@ -814,6 +1140,19 @@ void tick_big(ULONGLONG now) {
     auto mix = [&](uint64_t x) { sig = (sig ^ x) * 1099511628211ull; };
     mix(static_cast<uint64_t>(w) << 32 | static_cast<uint32_t>(h));
     mix(page.revision);
+    auto& gps=guidance::live;
+    if (g_route_input) {
+        const int panel=page.count ? guide::width(w,h) : 0;
+        const int left=panel+std::min(h*55/100,(w-panel)*42/100);
+        if (gps.x<0) { gps.x=(w+left)/2; gps.y=h/2; }
+        const int mx=InterlockedExchange(&g_pointer_dx,0),my=InterlockedExchange(&g_pointer_dy,0);
+        if (mx || my) gps.cursor=true;
+        gps.x=std::max(panel,std::min(w-1,gps.x+mx));
+        gps.y=std::max(0,std::min(h-1,gps.y+my));
+        gps.request=InterlockedExchange(&g_pin_request,0);
+        if (gps.request==2) gps.cursor=false;
+        mix(gps.x); mix(gps.y); mix(gps.cursor); mix(g_geometry);
+    }
     mix(guide::focus+1);
     mix(static_cast<uint64_t>(std::llround(g_cx * 4.0)));
     mix(static_cast<uint64_t>(std::llround(g_cz * 4.0)));
@@ -822,9 +1161,10 @@ void tick_big(ULONGLONG now) {
     if (veh_rt::active_in_level()) mix(veh_rt::map_pins_rev());
     mix(static_cast<uint64_t>(pose.x) * 31 + static_cast<uint64_t>(pose.z) * 131 + static_cast<uint64_t>(pose.yaw) * 7 +
         static_cast<uint64_t>(pose.y));
-    const bool repaint = sig != g_sig;
+    const bool repaint = sig != g_sig || gps.request!=0;
     if (repaint) {
-        paint_big(g_big,pose,g_cx,g_cz,g_ppu,page,guide::focus);
+        paint_big(g_big,pose,g_cx,g_cz,g_ppu,page,guide::focus,gps);
+        shelf::livePanel.paint(g_big,page.ko);
         g_sig = sig;
     }
     const ULONGLONG age = now - g_open_ms;
@@ -836,7 +1176,7 @@ void tick_big(ULONGLONG now) {
 int mini_size(int h) { return std::max(96, std::min(600, static_cast<int>(h * g_mm_size))) & ~1; }
 
 void paint_mini(Layer& L, const Pose& pose, const objectives::Page& page, double rot, ULONGLONG now,
-                std::vector<uint32_t>& scratch) {
+                std::vector<uint32_t>& scratch,guidance::State& gps) {
     const int size = L.w;
     const int d = size + 4;
     scratch.resize(static_cast<size_t>(d) * d);
@@ -852,9 +1192,14 @@ void paint_mini(Layer& L, const Pose& pose, const objectives::Page& page, double
     v.lara_y = pose.y;
     v.lara_z = pose.z;
     AcquireSRWLockShared(&g_lock);
+    const bool home=g_level.number==0;
     trmap::paint(g_level, v, scratch.data());
     ReleaseSRWLockShared(&g_lock);
     const double yaw = pose.yaw * (2.0 * 3.14159265358979323846 / 65536.0);
+    if (home) {
+        gps.update(pose);
+        gps.nav.draw(v,scratch.data(),std::max(2.,size*.014));
+    }
     trmap::minimap(scratch.data(), d, rot, yaw, size, L.pix);
     if (g_marks_on) {
         trmap::MarkView mv;
@@ -872,8 +1217,10 @@ void paint_mini(Layer& L, const Pose& pose, const objectives::Page& page, double
         ReleaseSRWLockShared(&g_lock);
     }
     if (page.count) guide::mini(L,page,pose,rot,v.ppu);
-    if (g_level.number == 0 && veh_rt::active_in_level()) guide::vehicle_mini(L,pose,rot,v.ppu);
-    if (g_marks_on || page.count) {
+    if (home && veh_rt::active_in_level()) guide::vehicle_mini(L,pose,rot,v.ppu);
+    if (home) {
+        atlas::player(L,size*.5,size*.5,yaw-rot,std::max(12.,size*.066));
+    } else if (g_marks_on || page.count) {
         // Her arrow stays on top of a marker she stands on.
         const double a = std::min(20.0, std::max(9.0, size * 0.075));
         trmap::arrow(L.pix, size, size, size * 0.5, size * 0.5, yaw - rot, a, 1.f, 0.66f, 0.20f);
@@ -909,6 +1256,7 @@ void tick_mini(ULONGLONG now) {
     auto mix = [&](uint64_t x) { sig = (sig ^ x) * 1099511628211ull; };
     const auto page = objectives::channel().read();
     mix(static_cast<uint64_t>(size));
+    mix(g_geometry);
     // Ordinary movement outside the minimap must not cost a redraw.
     mix(page.count);
     for (int i=0; i<page.count; ++i) {
@@ -932,7 +1280,7 @@ void tick_mini(ULONGLONG now) {
     const int alpha = now - g_mm_shown_ms >= 200 ? 255 : static_cast<int>((now - g_mm_shown_ms) * 255 / 200);
     const bool repaint = sig != g_mm_sig && now - g_mm_drawn >= 30;   // at most about 30 pictures a second
     if (repaint) {
-        paint_mini(L,pose,page,rot,now,g_mm_src);
+        paint_mini(L,pose,page,rot,now,g_mm_src,guidance::live);
         g_mm_sig = sig;
         g_mm_drawn = now;
     }
@@ -962,11 +1310,23 @@ void tick() {
         close_map("key");
         by_key = true;
     }
+    if(g_open && g_route_input){
+        const LONG k=InterlockedExchange(&shelf::pending,0);
+        if(k){
+            if(review::showing)review::key(UINT(k));
+            else if(!shelf::livePanel.visible && k=='V' && boardAvailable)review::open(false);
+            else if(shelf::livePanel.key(UINT(k)))close_map("Home journal");
+            InterlockedExchange(&shelf::showing,shelf::livePanel.visible);
+            InterlockedExchange(&g_pin_request,0);
+            g_sig=0;
+        }
+    }
     // Closed by a press the hook kept from Windows: the key must be seen up before it opens the map again (its
     // auto-repeat reaches Windows once the hook is out).
     g_key_prev = by_key ? true : down;
     if (g_open != was && g_input_evt) SetEvent(g_input_evt);
     input_gate_set(GATE_MAP, g_open);   // the game reads no input while the map is open (gate.cpp)
+    if(!g_open && review::showing)review::close();
     if (g_open) tick_big(now);
     else hide(g_big);
     tick_mini(now);
@@ -1015,6 +1375,8 @@ DWORD WINAPI map_thread(LPVOID) {
 // ---- input while the map is open (a thread that only runs the low-level hooks, see wheel.cpp's mouse_thread) ----
 
 HHOOK g_mouse_hook = nullptr, g_kb_hook = nullptr;   // input thread only
+int g_held_dx=0,g_held_dy=0;
+bool g_dragging=false;
 bool g_lbutton = false;                              // input thread only
 bool g_kdown[256];                                   // input thread only: keys down as the hook saw them
 
@@ -1047,20 +1409,45 @@ LRESULT CALLBACK mouse_hook(int code, WPARAM w, LPARAM l) {
             return 1;
         }
     }
-    if (code == HC_ACTION && live()) {
+    if (code == HC_ACTION && live() && game_focused()) {
+        if(review::showing)return 1;
         const auto* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(l);
         switch (w) {
-            case WM_MOUSEMOVE:
-                if (g_lbutton) {
-                    POINT cur;
-                    if (GetCursorPos(&cur)) {
-                        InterlockedAdd(&g_drag_x, m->pt.x - cur.x);
-                        InterlockedAdd(&g_drag_y, m->pt.y - cur.y);
+            case WM_MOUSEMOVE: {
+                POINT cur;
+                if (GetCursorPos(&cur)) {
+                    int dx=m->pt.x-cur.x,dy=m->pt.y-cur.y;
+                    if (!g_lbutton) {
+                        if (g_route_input) {
+                            InterlockedAdd(&g_pointer_dx,dx);
+                            InterlockedAdd(&g_pointer_dy,dy);
+                        }
+                    } else {
+                        if (!g_dragging && g_route_input) {
+                            g_held_dx+=dx;
+                            g_held_dy+=dy;
+                            dx=g_held_dx;
+                            dy=g_held_dy;
+                            if (std::abs(dx)+std::abs(dy)<6) return 1;
+                            g_dragging=true;
+                        }
+                        InterlockedAdd(&g_drag_x,dx);
+                        InterlockedAdd(&g_drag_y,dy);
                     }
                 }
                 return 1;
-            case WM_LBUTTONDOWN: g_lbutton = true; button(VK_LBUTTON); return 1;
-            case WM_LBUTTONUP: g_lbutton = false; return 1;
+            }
+            case WM_LBUTTONDOWN:
+                g_held_dx=g_held_dy=0;
+                g_dragging=false;
+                g_lbutton=true;
+                button(VK_LBUTTON);
+                return 1;
+            case WM_LBUTTONUP:
+                if (g_lbutton && !g_dragging && g_route_input && g_vk!=VK_LBUTTON)
+                    InterlockedExchange(&g_pin_request,1);
+                g_lbutton=false;
+                return 1;
             case WM_RBUTTONDOWN:
                 if (g_vk == VK_RBUTTON) button(VK_RBUTTON);
                 else InterlockedExchange(&g_centre_req, 1);
@@ -1104,9 +1491,16 @@ LRESULT CALLBACK kb_hook(int code, WPARAM w, LPARAM l) {
         const bool was = g_kdown[vk];
         g_kdown[vk] = down;
         if (down && !was) {   // a new press, not a key's auto-repeat
+            if(g_route_input && vk!=g_vk && (vk=='R' || vk=='V' || shelf::showing || review::showing)){
+                InterlockedCompareExchange(&shelf::pending,LONG(vk),0);
+                InterlockedExchange(&g_pan,0);
+                return 1;
+            }
             if (vk == g_vk || vk == VK_ESCAPE) closing_press(vk);
             else if (vk == VK_ADD || vk == VK_OEM_PLUS || vk == VK_PRIOR || vk == 'E') InterlockedIncrement(&g_notches);
             else if (vk == VK_SUBTRACT || vk == VK_OEM_MINUS || vk == VK_NEXT || vk == 'Q') InterlockedDecrement(&g_notches);
+            else if (g_route_input && vk==VK_RETURN) InterlockedExchange(&g_pin_request,2);
+            else if (g_route_input && vk==VK_DELETE) InterlockedExchange(&g_pin_request,3);
             else if (vk == VK_TAB) InterlockedIncrement(&guide::next);
             else if (vk == VK_SPACE || vk == 'C') InterlockedExchange(&g_centre_req, 1);
         }
@@ -1117,6 +1511,7 @@ LRESULT CALLBACK kb_hook(int code, WPARAM w, LPARAM l) {
 }
 
 void sync_hooks() {
+    if (testctl::background_window()) return;
     if (g_hold_vk && GetTickCount64() - g_hold_ms >= kHoldMs) g_hold_vk = 0;
     const bool want = live() || g_hold_vk != 0;
     HINSTANCE hi = reinterpret_cast<HINSTANCE>(&__ImageBase);
@@ -1124,6 +1519,7 @@ void sync_hooks() {
         // What is held right now (the map key that opened it is still down: its auto-repeat must not close it).
         for (int vk = 1; vk < 256; ++vk) g_kdown[vk] = (GetAsyncKeyState(vk) & 0x8000) != 0;
         g_lbutton = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+        g_dragging=g_lbutton;
         g_mouse_hook = SetWindowsHookExW(WH_MOUSE_LL, mouse_hook, hi, 0);
         g_kb_hook = SetWindowsHookExW(WH_KEYBOARD_LL, kb_hook, hi, 0);
         if (!g_mouse_hook || !g_kb_hook) log("map: input hooks failed (%lu): the map may not answer", GetLastError());
@@ -1224,6 +1620,25 @@ bool map_holds_game() {
     return hold;
 }
 
+void map_journal_test(UINT key) {
+    auto& p=shelf::testPanel;
+    const bool queued=p.key(key);
+    log("home journal: panel %d saves %zu index %d confirm %d queued %d",int(p.visible),p.files.size(),
+        p.index,int(p.confirm),int(queued));
+}
+void map_board_test(const char* cmd) {
+    AcquireSRWLockShared(&g_lock);
+    const bool ok=g_have_level && g_level.number==0 && g_level.plan.town;
+    ReleaseSRWLockShared(&g_lock);
+    if(ok || !strcmp(cmd,"close"))review::command(cmd);
+}
+void map_click_test(int x,int y) {
+    auto& gps=guidance::test;
+    gps.x=x;
+    gps.y=y;
+    gps.request=x<0 ? 3 : 1;
+}
+
 // Test channel: run the same painting code without opening overlay windows,
 // pausing the simulation or installing the map's input hooks.
 bool map_render_test(uint32_t* pixels, int w, int h, int target) {
@@ -1235,7 +1650,7 @@ bool map_render_test(uint32_t* pixels, int w, int h, int target) {
         const int size = mini_size(h);
         if (!ensure_layer(l,size,size,std::max(11,size*9/100),std::max(10,size*8/100))) return false;
         std::vector<uint32_t> scratch;
-        paint_mini(l,pose,page,g_mm_rotate?pose.cam:0.,GetTickCount64(),scratch);
+        paint_mini(l,pose,page,g_mm_rotate?pose.cam:0.,GetTickCount64(),scratch,guidance::test);
         const int m = std::max(12,h*25/1000);
         const int x=(g_mm_corner&1)?w-size-m:m, y=(g_mm_corner&2)?h-size-m:m;
         if (x>=0 && x+size<=w && y>=0 && y+size<=h)
@@ -1243,8 +1658,19 @@ bool map_render_test(uint32_t* pixels, int w, int h, int target) {
     } else {
         if (!ensure_layer(l,w,h,std::max(16,h*34/1000),std::max(11,h*19/1000),page.ko)) return false;
         const int i = target>0 && target<=page.count ? target-1 : -1;
+        AcquireSRWLockShared(&g_lock);
+        const bool home=g_level.number==0;
+        ReleaseSRWLockShared(&g_lock);
         paint_big(l,pose,i<0?pose.x:page.pins[i].x,i<0?pose.z:page.pins[i].z,
-                  h/((page.count?18.:32.)*trmap::kSector),page,i);
+                  atlas::initial_zoom(h,page.count!=0,home),page,i,guidance::test);
+        if(home){
+            shelf::testPanel.paint(l,page.ko);
+            std::lock_guard<std::mutex> lock(review::testLock);
+            if(review::testing)review::paint(l,page.ko,boards::audio().view());
+        }
+        const auto& n=guidance::test.nav;
+        log("map: test waypoint %d, path %d, goal %d %d",int(n.active()),n.steps(),
+            n.active()?n.point().x:0,n.active()?n.point().z:0);
         memcpy(pixels,l.pix,w*h*sizeof(*pixels));
     }
     free_layer(l);

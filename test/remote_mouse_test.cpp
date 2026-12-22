@@ -433,6 +433,27 @@ int main() {
         check(!verify_bytes(fake_exe.data()), "verify_bytes rejects a changed SetCursorPos restore byte");
     }
 
+    {
+        TestPointer local;
+        check(!local.active() && !local.suppress(CallSite::SetCursorPosWarp) &&
+              !local.suppress(CallSite::SetCursorPosRestore) && !local.suppress(CallSite::HideCursor),
+              "ordinary launches keep the real mouse and remote-mouse behaviour");
+        for (const Rect& r : {Rect{0,0,512,320}, Rect{0,0,513,321}}) {
+            TestPointer background{r};
+            Point saved = background.position();
+            const auto testCentre = window_centre(background.window);
+            check(background.active() && saved.x == testCentre.x && saved.y == testCentre.y &&
+                  saved.x == 256 && saved.y == 160, "test pointer has zero mouse-look delta on even and odd windows");
+            check(background.suppress(CallSite::SetCursorPosWarp) && background.suppress(CallSite::SetCursorPosRestore) &&
+                  background.suppress(CallSite::HideCursor), "test look cannot warp, restore or hide the pointer");
+            check(!background.suppress(CallSite::Other), "unrelated calls are unchanged");
+        }
+        std::vector<uint8_t> image(0x6000);
+        check(classify_return(image.data()+RVA_RET_HIDE_CURSOR, image.data()) == CallSite::HideCursor &&
+              classify_return(image.data()+RVA_RET_HIDE_CURSOR+1, image.data()) == CallSite::Other,
+              "only the verified mouse-look hide call matches");
+    }
+
     printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);
     return g_fail ? 1 : 0;
 }

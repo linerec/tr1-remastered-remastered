@@ -2096,7 +2096,8 @@ def verify_invariants(L, T, drv_bytes: bytes, phd_bytes: bytes, srf_bytes: bytes
     }
 
 
-def route_manor(build_dir: str, out_dir: str | None = None, dry_run: bool = False) -> dict:
+def route_manor(build_dir: str, out_dir: str | None = None, dry_run: bool = False,
+                tree_path: str | None = None) -> dict:
     """Apply all Manor Approach, Forecourt Carriage House, Church Green, DRV & SRF1 updates."""
     phd_path = os.path.join(build_dir, 'GYM.PHD')
     trg_path = os.path.join(build_dir, 'GYM.TRG')
@@ -2120,12 +2121,21 @@ def route_manor(build_dir: str, out_dir: str | None = None, dry_run: bool = Fals
     patch_church_green(L, tm)
 
     out_T = tm.build_trg()
+    if tree_path is not None:
+        # The new paths meet the final Church Green grade. Finish them
+        # before measuring the PHD and classifying the vehicle surfaces.
+        import estate_links
+        import riverside
+        import downland
+        tree = riverside.Tree(tree_path)
+        estate_links.bake(L, out_T, tree)
+        downland.bake(L, out_T, tree)
     phd_bytes = write_tr1(L)
     trg_bytes = write_trg(out_T)
     new_drv = update_drv_cab2(drv_bytes, len(phd_bytes))
 
     # Build SRF1 blob from modified L & out_T.
-    records = classify_level(L, out_T)
+    records = classify_level(L, out_T, override_fn=downland.apron_surface if tree_path is not None else None)
     srf_bytes = pack_srf(records)
 
     stats = verify_invariants(L, out_T, new_drv, phd_bytes, srf_bytes, orig_items, orig_protected)
@@ -2152,9 +2162,11 @@ def main(argv=None) -> int:
     ap.add_argument('build_dir', help='Input directory containing built GYM.PHD, GYM.TRG, GYM.DRV')
     ap.add_argument('--dry-run', action='store_true', help='Verify modifications without writing files')
     ap.add_argument('--out', help='Output directory (defaults to modifying build_dir in place)')
+    ap.add_argument('--tree', default=os.path.join(_HERE, 'build', 'tree_proto.npz'),
+                    help='TR2 tree prototype saved by build_home.py')
     args = ap.parse_args(argv)
 
-    stats = route_manor(args.build_dir, out_dir=args.out, dry_run=args.dry_run)
+    stats = route_manor(args.build_dir, out_dir=args.out, dry_run=args.dry_run, tree_path=args.tree)
     print(f'route_manor ok: {stats}')
     return 0
 

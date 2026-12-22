@@ -22,6 +22,8 @@ struct Room {
     std::vector<uint8_t> pit, sky;        // room below / above through the sector, kNoRoom = none
     std::vector<int16_t> door;            // room seen through a wall sector (an opening in the wall), -1 = none
     std::vector<uint8_t> seen;            // 1 = explored
+    std::vector<uint8_t> lanes; // optional country road mask from GYM.SRF
+    bool lane(int k) const { return !lanes.empty() && lanes[k]!=0; }
     int sectors() const { return nx * nz; }
 };
 
@@ -61,11 +63,53 @@ bool mark_urgent(const Mark& m);
 // A door or hatch she cannot just walk through: shut, and a key, a puzzle piece, a lever or something else opens it.
 bool mark_locked(const Mark& m);
 
+// Static geography is separate from discoveries and never serialized.
+struct HomePlan {
+    struct Run { int x, end, z, floor; uint32_t colour; };
+    std::vector<Run> rows;
+    int west = 0, east = 0, south = 0, north = 0;
+    bool town = false, sites = false;
+};
+
 struct Level {
+    HomePlan plan;
     int number = -1;
     uint32_t hash = 0;
     std::vector<Room> rooms;
     std::vector<Mark> marks;
+};
+
+void refresh_plan(Level& level);
+struct View;
+// A click on the overview or detail map, in world coordinates.
+struct Destination { int x=0, z=0; };
+bool destination_at(const View& view, int u,int v,Destination& point);
+
+// One reverse shortest-path search per destination. As Lara moves we only
+// trace the remaining links from her current sector, even after a wrong turn.
+class Navigation {
+    struct Cell {
+        int x,z,y,room,below;
+        bool road;
+        int edge[4]={-1,-1,-1,-1};
+        int cost=0, next=-1, distance=0;
+    };
+    std::vector<Cell> nodes;
+    std::vector<int> heads, path;
+    int west=0,south=0,width=0,height=0;
+    int target=-1, origin=-1;
+    int bucket(int x,int z) const;
+    int nearest(int x,int z,int y,int radius,bool start) const;
+public:
+    void build(const Level& level);
+    bool set(Destination point,int y);
+    void clear() { target=origin=-1; path.clear(); }
+    void track(int x,int y,int z);
+    bool active() const { return target>=0; }
+    bool routed() const { return !path.empty(); }
+    int steps() const { return int(path.size()); }
+    Destination point(int index=-1) const;
+    void draw(const View& view,uint32_t* pix,double thickness) const;
 };
 
 // Reads the game's rooms (`count` ROOM structs at `rooms`, floor data `fd`; layout in game_tr1.h) into `out`. The seen
@@ -115,9 +159,12 @@ struct View {
     float bg_alpha = 0.90f;      // the background's opacity
     int lara_x = 0, lara_y = 0, lara_z = 0;
     int lara_yaw = 0;            // 65536 = 360 degrees; 0 = +z (up on the map), 0x4000 = +x (right)
+    bool overview = false;
     bool marks = false;          // draw the markers (under her marker)
     uint32_t now_ms = 0;         // the clock, for the ping of a marker just found
 };
+// Fit the complete local level to a north-up viewport with a caller-supplied margin.
+View overview(const HomePlan& plan, int w, int h, int margin);
 // Draws the map into pix (w x h premultiplied BGRA, top-down), background included: north (+z) up, east (+x) right.
 void paint(const Level& L, const View& v, uint32_t* pix);
 

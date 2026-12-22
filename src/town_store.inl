@@ -6,7 +6,7 @@ File disk;
 neighbours::World& world=disk.world;
 Policy& options=world.settings;
 std::wstring path;
-bool loaded=false,readOnly=false,dirty=false;
+bool loaded=false,readOnly=false,dirty=false,replay=false;
 struct Biography {
     int age;
     Interests interests;
@@ -64,7 +64,7 @@ void load(){
     else log("town: memory file unreadable or incompatible, leaving it alone");
 }
 void save(){
-    if(!loaded || readOnly || !dirty || path.empty())return;
+    if(replay || !loaded || readOnly || !dirty || path.empty())return;
     const auto temp=path+L".tmp";
     disk.seal();
     HANDLE f=CreateFileW(temp.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);

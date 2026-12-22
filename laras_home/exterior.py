@@ -12,6 +12,7 @@ import numpy as np
 import riverside as rv
 import trg
 import trlev
+import town_edges
 from country import Country
 from street_finish import Streets
 from westborough import Borough, S, Y, layout
@@ -255,10 +256,11 @@ def finish(level, hd, tree_path):
             for left,right,_ in rv.BRIDGES:
                 if max(left,x)<min(right,u):
                     bridge(surface(i),max(left,x),min(right,u))
-    return append(hd, scene, grid)
+    town_edges.join(level, hd, surface, grid)
+    return append(hd, scene, grid, replace_hill=True)
 
 
-def append(hd, scene, grid):
+def append(hd, scene, grid, *, replace_hill=False):
     blob=hd['blob']
     ni,nv=struct.unpack_from('<II',blob)
     index=np.frombuffer(blob,'<u4',ni,8)
@@ -287,7 +289,7 @@ def append(hd, scene, grid):
             if rec[8] or rec[10]:
                 raise ValueError('cannot extend a blended record')
             old=index[rec[5]:rec[5]+rec[6]]
-            if i==120 and key[0]==0:
+            if replace_hill and i==120 and key[0]==0:
                 # Replace the steep first two rows of the western field.
                 q=old.reshape(-1,3)
                 p=original['p'][q,:3].astype(int)+[b.r.x,0,b.r.z]

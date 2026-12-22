@@ -44,6 +44,7 @@ struct DamageEvents {
     bool extinguished = false, flooded = false, sparks = false, fuel_ignited = false;
     float blast_lift = 0, blast_radius = 0, blast_damage = 0;
     Vec3 blast_local{};
+    bool tyre_burst = false, glass_cracked = false;
 };
 
 struct HealthState {

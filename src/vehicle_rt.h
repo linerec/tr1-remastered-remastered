@@ -7,6 +7,7 @@
 
 #include "vehicle_events.h"
 #include "vehicle_pool.h"
+#include "road_checks.h"
 #include "home_weather.h"
 
 namespace trmod { namespace owner { enum class Window; } }
@@ -28,6 +29,7 @@ bool handle_lara_tick(uint8_t* lara);
 // Unified state queries
 bool is_enabled();
 bool is_ready();
+bool drive_checkpoint(uint8_t* lara, const roads::Point& p, bool two_wheels);
 bool is_riding();
 bool is_bailing();
 bool is_garage_ui_open();

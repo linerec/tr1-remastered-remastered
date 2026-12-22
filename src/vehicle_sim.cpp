@@ -364,7 +364,6 @@ void update_transmission(SimState& s, const Input& in, const VehicleDef& def,
     float want_rpm = idle + span * clampf(v_norm / gear_top_frac(s.gear), 0.f, 1.06f);
     if (s.gear == 1) want_rpm = std::max(want_rpm, idle + span * 0.35f * in.gas);
     if (!any_ground && in.gas > 0.1f) want_rpm += span * 0.28f * in.gas;
-    if (s.shift_ticks > 2) want_rpm *= 0.86f;
 
     if (want_rpm >= red * 0.985f && in.gas > 0.25f) {
         s.rev_cut = true;
@@ -494,6 +493,38 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
         for (int i = 0; i < wg.count; ++i) {
             if (s.wheel_ground[i]) { was_airborne = false; break; }
         }
+        // Separate the rise of the road from spring compression. Otherwise
+        // the front bump stops launch the body and unload the driven axle
+        // before the pitch spring can follow even a continuous ramp.
+        GroundSample tyres[4]{};
+        const bool car = def.archetype == Archetype::Car;
+        bool support = car && !overturned && wg.count == 4 && !s.submerged;
+        const float road_step = support ? std::hypot(s.x - s.road_x, s.z - s.road_z) : 0.f;
+        bool follow = support && s.road_valid && road_step > .01f && road_step <= 40.f;
+        float rise[4]{};
+        if (!overturned) {
+            for (int i = 0; i < wg.count; ++i) {
+                const float lx = wg.pos[i].x, lz = wg.pos[i].z;
+                const float py = s.y - lz * std::sin(s.pitch) + lx * std::sin(s.roll);
+                const auto& g = tyres[i] = w.at(s.x + lx*cs + lz*sn, py, s.z - lx*sn + lz*cs);
+                support &= !g.wall && !g.steep && !g.barrier_water && !g.swimmable_water &&
+                           std::fabs(py - g.floor) <= sp.travel;
+                rise[i] = s.road_y[i] - g.floor;
+                follow &= s.wheel_ground[i] && rise[i] >= -1.f && rise[i] <= .55f*road_step + 1.f;
+                s.road_y[i] = g.floor;
+            }
+        }
+        s.road_valid = support;
+        s.road_x = s.x;
+        s.road_z = s.z;
+        if (follow && support) {
+            const float front = .5f*(rise[0]+rise[1]), rear = .5f*(rise[2]+rise[3]);
+            const float delta = (front-rear) / wg.wheelbase;
+            if (front+rear > 0.f && std::fabs(rise[0]-rise[1]) <= 3.f && std::fabs(rise[2]-rise[3]) <= 3.f) {
+                s.y -= front - wg.pos[0].z*delta;
+                s.pitch = std::asin(clampf(std::sin(s.pitch)+delta, -.9f, .9f));
+            }
+        }
         const float prev_y = s.y;
         const float prev_vy = s.vy;
 
@@ -515,10 +546,8 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
             for (int i = 0; i < wg.count; ++i) {
                 const float lx = wg.pos[i].x;
                 const float lz = wg.pos[i].z;
-                const float wx = s.x + lx * cs + lz * sn;
-                const float wz = s.z - lx * sn + lz * cs;
                 const float plane_y = prev_y - lz * std::sin(s.pitch) + lx * std::sin(s.roll);
-                const GroundSample g = w.at(wx, plane_y, wz);
+                const GroundSample& g = tyres[i];
                 if (g.swimmable_water) any_swim_water = true;
                 if (!g.wall && std::isfinite(g.ceiling)) {
                     min_ceiling = has_ceiling ? std::max(min_ceiling, g.ceiling) : g.ceiling;
@@ -554,7 +583,12 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
                 }
                 s.wheel_comp[i] = new_comp;
 
-                const float track_y = s.wheel_ground[i] ? eff_floor : plane_y;
+                // A lightly unloaded tyre still has a road underneath it.
+                // Feeding its body height back as ground height turns
+                // acceleration squat into a steeper hill every substep.
+                const bool nearby = def.archetype != Archetype::Pedal && !g.wall &&
+                                    eff_floor - plane_y <= sp.travel;
+                const float track_y = (s.wheel_ground[i] || nearby) ? eff_floor : plane_y;
                 if (lz >= 0.f) { yf += track_y; ++nf; } else { yr += track_y; ++nr; }
                 if (lx < 0.f)  { yl += track_y; ++nl; } else if (lx > 0.f) { yright += track_y; ++nright; }
             }
@@ -649,6 +683,11 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
             if (s.vy < 0.f) s.vy = 0.f;
         }
 
+        const float grade = (nf && nr) ? std::atan2(yr/nr - yf/nf, wg.wheelbase) : 0.f;
+        const float bank = (nl && nright) ? std::atan2(yright/nright - yl/nl, wg.track) : 0.f;
+        // Wheel probes use horizontal offsets, but the plane uses sin(pitch).
+        const float road_pitch = car && nf && nr
+            ? std::asin(clampf((yr/nr - yf/nf) / wg.wheelbase, -.8f, .8f)) : grade;
         // Stationary parked fast path: settled on flat ground with zero input -> skip hull sweeps
         const bool stationary_idle =
             any_ground && !was_airborne && !overturned && !s.submerged &&
@@ -658,11 +697,9 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
         if (stationary_idle) {
             s.vx = s.vz = s.speed = s.yaw_rate = 0.f;
             for (int i = 0; i < 4; ++i) s.wheel_slip[i] = 0.f;
-            const float terr_pitch = (nf > 0 && nr > 0) ? std::atan2((yr / nr) - (yf / nf), wg.wheelbase) : 0.f;
-            const float terr_roll = (nl > 0 && nright > 0) ? std::atan2((yright / nright) - (yl / nl), wg.track) : 0.f;
             const float att_blend = 1.0f - std::pow(0.74f, dt_sub);
-            s.pitch += (terr_pitch - s.pitch) * att_blend;
-            if (!two_wheel) s.roll += (terr_roll - s.roll) * att_blend;
+            s.pitch += (road_pitch - s.pitch) * att_blend;
+            if (!two_wheel) s.roll += (bank - s.roll) * att_blend;
             break;
         }
 
@@ -710,6 +747,7 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
         int driven_total_cnt = 0;
         float avg_mu = 0.f, avg_drag = 0.f, avg_bog = 0.f;
         float left_mu_sum = 0.f, right_mu_sum = 0.f;
+        float left_load = 0.f, right_load = 0.f;
 
         for (int i = 0; i < wg.count; ++i) {
             if (wg.driven[i]) ++driven_total_cnt;
@@ -720,8 +758,13 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
             avg_drag += drag_w[i] * load_w[i];
             avg_bog += bog_w[i] * load_w[i];
             if (wg.driven[i]) driven_load_mu += load_w[i] * mu_w[i];
-            if (wg.pos[i].x < 0.f) left_mu_sum += load_w[i] * mu_w[i];
-            else if (wg.pos[i].x > 0.f) right_mu_sum += load_w[i] * mu_w[i];
+            if (wg.pos[i].x < 0.f) {
+                left_mu_sum += load_w[i] * mu_w[i];
+                left_load += load_w[i];
+            } else if (wg.pos[i].x > 0.f) {
+                right_mu_sum += load_w[i] * mu_w[i];
+                right_load += load_w[i];
+            }
         }
         if (total_load > 1e-4f) {
             avg_mu /= total_load;
@@ -824,17 +867,30 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
 
                 // Drive force strictly gated by grounded driven-wheel load & grip
                 if (in.gas > 0.02f && !braking && engine_alive && driven_share > 0.01f) {
+                    float drive_dt = dt_sub;
                     if (v_fwd < -0.5f) {
-                        v_fwd = std::min(0.f, v_fwd + safe_brake * load_share * in.gas * dt_sub);
-                    } else {
+                        const float braking_rate = safe_brake * load_share * in.gas;
+                        // If a rollback was arrested early, use the remainder
+                        // of this step to pull away. Otherwise gravity undoes
+                        // the stop every tick and gas never engages first gear.
+                        drive_dt = car && grade > 0.f && braking_rate > 0.f
+                            ? std::max(0.f,dt_sub + v_fwd/braking_rate) : 0.f;
+                        v_fwd = std::min(0.f, v_fwd + braking_rate * dt_sub);
+                    }
+                    if (drive_dt > 0.f) {
                         const float t_u = clampf(v_fwd / v_eff, 0.f, 1.0f);
-                        const float a_launch = safe_accel * upg_power * nitrous_accel;
+                        // A shorter first ratio and fuller midrange. Fade out
+                        // smoothly before top gear. Traction and damage still
+                        // cap the force at the driven wheels.
+                        const float low = clampf(1.f - t_u / .85f, 0.f, 1.f);
+                        const float torque = car ? 1.f + .31f * low * low * (3.f - 2.f*low) : 1.f;
+                        const float a_launch = safe_accel * upg_power * nitrous_accel * torque;
                         float base_thrust = a_launch * (1.0f - t_u * t_u) + drag_at_top * (t_u * t_u);
                         if (v_fwd > v_eff * 1.08f) {
                             const float over = (v_fwd - v_eff * 1.08f) / v_eff;
                             base_thrust = drag_at_top * std::max(0.f, 1.0f - 2.5f * over);
                         }
-                        if (s.shift_ticks > 2) base_thrust *= 0.25f;
+                        if (s.shift_ticks > 2) base_thrust *= car ? .62f : .25f;
                         if (s.rev_cut) base_thrust *= 0.15f;
 
                         float a_drive = base_thrust * dmg.power_mul * in.gas;
@@ -852,7 +908,7 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
                             }
                             a_drive = traction_cap + (a_drive - traction_cap) * 0.20f;
                         }
-                        v_fwd += a_drive * dt_sub;
+                        v_fwd += a_drive * drive_dt;
                     }
                 }
             }
@@ -860,7 +916,7 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
             if (std::fabs(v_fwd) > 0.01f) {
                 v_fwd = approach(v_fwd, 0.f, a_long_drag * dt_sub);
             }
-            const float hill = kGravity * 0.65f * std::sin(s.pitch);
+            const float hill = kGravity * 0.65f * std::sin(def.archetype == Archetype::Pedal ? s.pitch : grade);
             if (std::fabs(v_fwd) > 1.5f || in.gas > 0.02f || std::fabs(hill) > 1.8f) {
                 v_fwd -= hill * dt_sub;
             }
@@ -883,14 +939,26 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
             // Split-mu yaw nudge when left/right tyres have unequal grip under drive or braking
             float split_yaw = 0.f;
             if (wg.count >= 4 && (in.gas > 0.2f || in.brake > 0.2f)) {
-                const float asym = (left_mu_sum - right_mu_sum) / std::max(0.5f, total_load);
+                // Compare surface grip, not body roll. Equal surfaces must
+                // never feed a turn back into yaw after releasing the wheel.
+                const float asym = left_load > 0 && right_load > 0 ?
+                    .5f * (left_mu_sum / left_load - right_mu_sum / right_load) : 0.f;
                 split_yaw = asym * (in.brake > 0.2f ? -0.012f : 0.008f) * clampf(abs_v / 60.f, 0.f, 1.f);
             }
 
             float yaw_kin = (v_fwd / wg.wheelbase) * std::tan(steer_rad) + split_yaw;
-            const float lat_grip_max = 9.5f * eff_grip * (drifting ? 0.72f : 1.0f);
+            const bool powered = def.archetype != Archetype::Pedal;
+            const bool cornering = powered && !drifting && !s.locked_brakes && !s.coasting_empty;
+            const float lateral = def.archetype == Archetype::Heavy ? 10.5f : 12.4f;
+            const float lat_grip_max = (cornering ? lateral : 9.5f) * eff_grip * (drifting ? 0.72f : 1.0f);
             if (abs_v > 12.f) {
-                const float max_yaw = lat_grip_max / abs_v;
+                // Keep a little grip in reserve for catching an existing slide.
+                // Leave steering proportional even at maximum road speed.
+                const float max_yaw = lat_grip_max / abs_v * (cornering ? 0.88f : 1.f);
+                if (cornering) {
+                    const float response = 0.28f + 0.72f * std::fabs(steer_eff);
+                    yaw_kin = clampf(yaw_kin,-max_yaw*response,max_yaw*response);
+                }
                 if (std::fabs(yaw_kin) > max_yaw) {
                     const float over = clampf((std::fabs(yaw_kin) - max_yaw) / std::max(0.01f, max_yaw), 0.f, 1.f);
                     for (int i = 0; i < wg.count; ++i) {
@@ -928,23 +996,42 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
             v_fwd = vf_rot;
             v_lat = vl_rot;
 
-            const float slip_angle = std::atan2(v_lat, std::max(12.f, abs_v));
+            const float slip_angle = std::atan2(v_lat, std::max(12.f, cornering ? std::fabs(v_fwd) : abs_v));
             const float assist_rec = opposite_lock ? (1.0f + 0.65f * assist) : 1.0f;
             const float corner_stiff = 3.2f * (0.45f + 0.55f * rear_grip_mul) * assist_rec;
             const float fy_max = lat_grip_max * (0.35f + 0.65f * rear_grip_mul) * assist_rec;
-            const float fy = -fy_max * std::tanh(slip_angle * corner_stiff);
-            const float prev_vlat = v_lat;
-            v_lat += fy * dt_sub;
-            if (prev_vlat * v_lat < 0.f && !drifting) v_lat = 0.f;
-            if (abs_v < 2.5f && std::fabs(v_lat) < 2.f) v_lat = 0.f;
-
+            if (cornering && v_fwd>12.f && std::fabs(slip_angle)<0.78f) {
+                // Cornering force acts across the velocity vector. Rotate the
+                // momentum into the turn, spending only tyre scrub as heat.
+                // Previously cancelling the lateral component each substep
+                // also removed much of the car's forward energy in a bend.
+                const float speed = std::hypot(v_fwd,v_lat);
+                const float lock = clampf(std::fabs(s.yaw_rate)*speed / std::max(1.f,lat_grip_max),0.f,1.f);
+                const float rate = (0.24f + 0.12f*clampf(avg_mu,0.f,1.f))*assist_rec;
+                const float limit = fy_max*dt_sub/speed;
+                const float correction = clampf(slip_angle*(1.f-std::exp(-rate*dt_sub)),-limit,limit);
+                const float angle = slip_angle-correction;
+                const float scrub = lock*lock*(0.0065f+0.0025f*spd_norm) +
+                                    0.035f*std::max(0.f,std::fabs(slip_angle)-0.16f);
+                const float retained = speed*std::max(0.f,1.f-scrub*dt_sub);
+                v_fwd = retained*std::cos(angle);
+                v_lat = retained*std::sin(angle);
+            } else {
+                // Lock-up, reverse, pedal cycles, broadside slides and the
+                // handbrake retain dissipative friction and a loose rear axle.
+                const float fy = -fy_max * std::tanh(slip_angle * corner_stiff);
+                const float prev_vlat = v_lat;
+                v_lat += fy * dt_sub;
+                if (prev_vlat * v_lat < 0.f && !drifting) v_lat = 0.f;
+                if (abs_v < 2.5f && std::fabs(v_lat) < 2.f) v_lat = 0.f;
+                v_fwd *= (1.0f - 0.025f * std::fabs(std::sin(slip_angle)) * dt_sub);
+            }
             const float lat_slip_mag = clampf(std::fabs(slip_angle) * 1.4f, 0.f, 1.f);
             if (lat_slip_mag > 0.12f) {
                 for (int i = 0; i < wg.count; ++i) {
                     if (s.wheel_ground[i]) wheel_slip_sub[i] = std::max(wheel_slip_sub[i], lat_slip_mag);
                 }
             }
-            v_fwd *= (1.0f - 0.025f * std::fabs(std::sin(slip_angle)) * dt_sub);
 
             const float sn2 = std::sin(s.yaw), cs2 = std::cos(s.yaw);
             s.vx = v_fwd * sn2 + v_lat * cs2;
@@ -972,7 +1059,7 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
         int stat_hits = 0;
 
         float dyn_mx = 0.f, dyn_mz = 0.f;
-        Vec3 dyn_local_sum{};
+        Vec3 dyn_local_sum{}, dyn_normal_sum{};
         int dyn_hits = 0;
         int dyn_inst = -1;
         float dyn_mass = safe_mass;
@@ -1038,6 +1125,13 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
                     dyn_local_sum.x += solid_probes[i].lx;
                     dyn_local_sum.y += -220.f;
                     dyn_local_sum.z += solid_probes[i].lz;
+                    // The query reports the outward face of B. Average the
+                    // sampled normals so a rear corner cannot turn an entire
+                    // passing car's forward speed into a sideways impact.
+                    if (std::isfinite(nrm.x) && std::isfinite(nrm.z)) {
+                        dyn_normal_sum.x -= nrm.x;
+                        dyn_normal_sum.z -= nrm.z;
+                    }
                     ++dyn_hits;
                 }
             } else {
@@ -1057,6 +1151,8 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
         if (dyn_hits > 0) {
             const float inv = 1.0f / static_cast<float>(dyn_hits);
             s.crash_other_instance = dyn_inst;
+            const float len = std::hypot(dyn_normal_sum.x, dyn_normal_sum.z);
+            if (len > 1e-4f) s.crash_normal = {dyn_normal_sum.x / len, 0.f, dyn_normal_sum.z / len};
             s.crash_mass_ratio = dyn_mass / safe_mass;
             s.crash_local = {dyn_local_sum.x * inv, dyn_local_sum.y * inv, dyn_local_sum.z * inv};
         }
@@ -1079,6 +1175,7 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
                     s.vz = -s.vz * 0.16f + tz * 0.35f;
                     s.yaw_rate *= 0.25f;
                 } else {
+                    if (into > 1.f) s.scrape_speed = std::max(s.scrape_speed, std::hypot(tx, tz));
                     const float slide_keep = 1.0f - 0.20f * square;
                     s.vx = tx * slide_keep;
                     s.vz = tz * slide_keep;
@@ -1103,15 +1200,27 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
         if (dyn_hits > 0) break;
 
         // 4. Pitch, roll, two-wheel lean, wheel spin (respecting lock-up & spin-up) & crank
-        const float terr_pitch = (nf > 0 && nr > 0) ? std::atan2((yr / nr) - (yf / nf), wg.wheelbase) : 0.f;
-        const float terr_roll = (nl > 0 && nright > 0) ? std::atan2((yright / nright) - (yl / nl), wg.track) : 0.f;
         const float pitch_lim = clampf(def.handling.pitch_deg, 0.f, 45.f) * kDegToRad;
         const float roll_lim = clampf(def.handling.roll_deg, 0.f, 45.f) * kDegToRad;
-        const float dyn_pitch = clampf((s.speed - v_fwd_0) / dt_sub * 0.014f, -pitch_lim, pitch_lim);
-        const float dyn_roll = clampf(-(s.speed * s.yaw_rate) * 0.015f, -roll_lim, roll_lim);
-
+        const float accel = (s.speed - v_fwd_0) / dt_sub;
+        float dyn_pitch = clampf(accel * 0.014f, -pitch_lim, pitch_lim);
+        float dyn_roll = clampf(-(s.speed * s.yaw_rate) * 0.015f, -roll_lim, roll_lim);
+        if (def.archetype != Archetype::Pedal) {
+            // Reserve some suspension extension for bumps. Braking and
+            // cornering share the travel at the unloaded inside wheel.
+            const float squat = clampf(accel / std::max(1.f, safe_accel), -1.f, 1.f);
+            dyn_pitch = squat * std::min(pitch_lim, 1.60f * sp.comp_eq / wg.wheelbase);
+            if (!two_wheel) {
+                const float lateral_g = clampf(-s.speed * s.yaw_rate / 11.f, -1.f, 1.f);
+                dyn_roll = lateral_g * std::min(roll_lim, 1.65f * sp.comp_eq / wg.track);
+                const float travel = std::fabs(dyn_pitch)*wg.wheelbase + std::fabs(dyn_roll)*wg.track;
+                const float scale = std::min(1.f, 1.78f * sp.comp_eq / std::max(1.f, travel));
+                dyn_pitch *= scale;
+                dyn_roll *= scale;
+            }
+        }
         const float att_blend = 1.0f - std::pow(0.74f, dt_sub);
-        s.pitch += ((terr_pitch + dyn_pitch) - s.pitch) * att_blend;
+        s.pitch += ((road_pitch + dyn_pitch) - s.pitch) * att_blend;
 
         if (two_wheel) {
             const float lean_max = std::max(0.10f, clampf(def.handling.lean_max_deg, 0.f, 70.f) * kDegToRad);
@@ -1120,7 +1229,7 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
             s.roll = s.lean;
         } else {
             s.lean = 0.f;
-            s.roll += ((terr_roll + dyn_roll) - s.roll) * att_blend;
+            s.roll += ((bank + dyn_roll) - s.roll) * att_blend;
         }
 
         for (int i = 0; i < wg.count; ++i) {
@@ -1191,7 +1300,15 @@ void place(SimState& s, WorldQuery& w, const VehicleDef& def, float x, float y, 
     }
 
     s.y = (y_cnt > 0) ? (y_sum / static_cast<float>(y_cnt)) : y;
-    if (nf > 0 && nr > 0) s.pitch = std::atan2((yr / nr) - (yf / nf), wg.wheelbase);
+    if (nf > 0 && nr > 0) {
+        const float dy = yr/nr - yf/nf;
+        s.pitch = std::atan2(dy, wg.wheelbase);
+        if (def.archetype == Archetype::Car && std::fabs(dy) <= .8f*wg.wheelbase) {
+            const float slope = dy / wg.wheelbase;
+            s.pitch = std::asin(slope);
+            s.y = yf/nf + slope * wg.pos[0].z;
+        }
+    }
     if (nl > 0 && nright > 0) s.roll = std::atan2((yright / nright) - (yl / nl), wg.track);
 }
 
@@ -1217,8 +1334,8 @@ void apply_blast_impulse(SimState& s, float lift_vy, float push_vx, float push_v
     s.speed = s.vx * std::sin(s.yaw) + s.vz * std::cos(s.yaw);
 }
 
-void resolve_vehicle_crash(SimState& a, float mass_a, SimState& b, float mass_b, Vec3 normal_ab) {
-    if (!state_finite(a) || !state_finite(b)) return;
+float resolve_vehicle_crash(SimState& a, float mass_a, SimState& b, float mass_b, Vec3 normal_ab) {
+    if (!state_finite(a) || !state_finite(b)) return 0.f;
     double nx = std::isfinite(normal_ab.x) ? static_cast<double>(normal_ab.x) : 0.0;
     double nz = std::isfinite(normal_ab.z) ? static_cast<double>(normal_ab.z) : 0.0;
     double len = std::sqrt(nx * nx + nz * nz);
@@ -1232,7 +1349,7 @@ void resolve_vehicle_crash(SimState& a, float mass_a, SimState& b, float mass_b,
 
     const double v_rel = (static_cast<double>(a.vx) - static_cast<double>(b.vx)) * nx +
                          (static_cast<double>(a.vz) - static_cast<double>(b.vz)) * nz;
-    if (v_rel <= 0.0) return;
+    if (v_rel <= 0.0) return 0.f;
 
     // Bounded mass ratios in double prevent overflow/underflow even for extreme masses (e.g., 1e38)
     const double ma = std::isfinite(mass_a) ? std::max(1.0, std::min(1e9, static_cast<double>(mass_a))) : 1400.0;
@@ -1261,11 +1378,20 @@ void resolve_vehicle_crash(SimState& a, float mass_a, SimState& b, float mass_b,
         a.crash_local = {static_cast<float>(nx * ca - nz * sa) * 500.f, -220.f,
                          static_cast<float>(nx * sa + nz * ca) * 900.f};
     }
-    if (b.crash_local.x == 0.f && b.crash_local.y == 0.f && b.crash_local.z == 0.f) {
+    // B may still have the previous tick's contact. Transform the actual
+    // hit point into B's frame instead of damaging that old panel again.
+    if (a.crash_other_instance >= 0) {
+        const float sa = std::sin(a.yaw), ca = std::cos(a.yaw);
+        const float sb = std::sin(b.yaw), cb = std::cos(b.yaw);
+        const float dx = (a.x-b.x) + ca*a.crash_local.x + sa*a.crash_local.z;
+        const float dz = (a.z-b.z) - sa*a.crash_local.x + ca*a.crash_local.z;
+        b.crash_local = {cb*dx - sb*dz, -220.f, sb*dx + cb*dz};
+    } else {
         const float sb = std::sin(b.yaw), cb = std::cos(b.yaw);
         b.crash_local = {static_cast<float>(-nx * cb + nz * sb) * 500.f, -220.f,
                          static_cast<float>(-nx * sb - nz * cb) * 900.f};
     }
+    return static_cast<float>(dv_b);
 }
 
 void step(SimState& s, const Input& raw_in, WorldQuery& w, const VehicleDef& def,
@@ -1288,10 +1414,11 @@ void step(SimState& s, const Input& raw_in, WorldQuery& w, const VehicleDef& def
         in.steer = std::isfinite(in.steer) ? clampf(in.steer, -1.f, 1.f) : 0.f;
     }
 
-    s.crash_dv = 0.f;
+    s.crash_dv = s.scrape_speed = 0.f;
     s.crash_mass_ratio = 1.f;
     s.crash_other_instance = -1;
     s.crash_local = {};
+    s.crash_normal = {};
     s.landed_vy = 0.f;
     s.abs_active = false;
     s.locked_brakes = false;

@@ -5,6 +5,8 @@ reads the player's own game files (TR1's GYM, TR2's ASSAULT and WALL, TR3's clim
 new TR1 Lara's Home: the grounds, the countryside, a church with the museum lever, the coast, the mountain with
 Winston's gate, the passage to TR2's Great Wall and the way down to Caves. No game files are in this repository.
 
+See [Westborough districts](DISTRICTS.md) for the countryside plan, site entrances and traversal tests.
+
 See [Home cinematics](../docs/CINEMA.md) for the study call and Rust & Rain sequence,
 the editable shooting script, voice continuity, Blender fittings and isolated test shots.
 
@@ -258,6 +260,30 @@ six takes, the selected JSON and copies of the level animation and traffic files
 `--test SCRIPT.ps1` runs a local launcher with the output folder as its argument. It should back up and install
 both files while closed, start the game in the background, send `gesture wave` in the test channel and restore
 the files after capture. Without a launcher the command only writes preview files.
+
+### Church Green and the cove
+
+The `route_manor.py` command builds the western fields, bandstand, Church Green
+entrance, cove shortcut and lookout after setting the manor grades. Use the
+199-room input to this stage, before adding the vehicle fleet. The command
+reads `build/tree_proto.npz` from the Home build. Pass `--tree PATH` if the
+TR2 tree prototype is in a different directory.
+
+The same command runs `downland.py` after the estate paths. It reuses the
+three fields north of town (175 to 177) and appends 53 rooms. Keep the
+earlier room numbers stable for traffic, story triggers and checkpoints.
+Run it once on the 199-room input, then build the fleet. Ship the PHD, TRG,
+DRV and SRF together with the matching DLL.
+
+Check the completed 253-room level with `python -B -I test_downland.py DATA`.
+The test follows the floor portals through the west pasture, the river
+path behind the inn, the A37 and the coast. It checks both sides of all
+14 approaches. The hills beyond the playable boundary are scenery.
+
+Check the older town paths with
+`python -B -I test_estate_links.py DATA`. The check reads the PHD, TRG and
+SRF files and verifies the walkable connections in both directions, the
+west hillside and the clearance at the quay.
 
 ### Optional Westborough finishes
 

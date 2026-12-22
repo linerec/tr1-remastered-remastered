@@ -139,6 +139,13 @@ The handling model (`src/vehicle_sim.h/.cpp`) aims for **arcade-sim weight and r
 | **Garage / Coachworks Menu** | `G` (or `Walk + E` stopped in bay) | `D-Pad Up` (or `LB + X`) | Only when stationary inside a Manor Garage bay or Westborough Coachworks bay; never clashes with plain `E` exit! |
 | **Free Camera Look** | Mouse | Right Stick | Auto-recenters cleanly behind vehicle after ~35 idle ticks while moving. |
 
+### Driving checkpoints in Lara's Home
+
+Open **F11 → Cheats → Driving checkpoints**, choose a road, and press **Enter** or click **GO**. **Esc** returns to Cheats. Start on the A37 straight or near the underpass, in Westborough High Street, or on either side of the hill on Manor Road.
+
+On foot, you start in a temporary Wendover. While driving or riding, you keep your vehicle and start at rest. The trip does not grant ownership or mark a level complete. Wait until boarding or a cutscene finishes. If the road is occupied, try another checkpoint or wait for traffic to pass.
+
+
 ### 3.2 Core Physics Equations & Sub-Stepping (30 Hz)
 Each 1/30 s tick splits into `substeps = clamp(ceil(|v| / 50.0), 1, 8)` (`dt_sub = dt_ticks / substeps`, keeping travel `<= 55 u` per substep even on a `310 × 1.24 × 1.14 = 438 u/t` upgraded Nitrous Aldwych Special!), with **swept hull-segment probes** between previous and candidate positions so fast cars never tunnel lampposts.
 
@@ -1353,3 +1360,13 @@ Full reproducible release build order (orchestrator-run with staged game inputs)
 6. `python -B -I laras_home/vehicles/patch_level.py <target_build> --bundle <vmodels_bundle>` *(replaces slots `137, 139, 140`, adds `119` and padded burnt shells `58..60`, bakes `bail.*` / `moorland.enter.left` / `aldwych.*` clips into `GYM.MOT`, refreshes static A37 Classic proxies, updates `GYM.MAP`, regenerates `PHY2`/`MOT1`/`CAB2` sizes + `VEH2` trailer in `GYM.DRV`)*
 7. `powershell -ExecutionPolicy Bypass -File build.ps1 -Test`
 8. `powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome <town_out> [-Cinema <cinema_out>]` *(stages `laras_home/vehicles_def/*.vehicle` into `LarasHome\1\trr_vehicles\`)*
+
+## Optional vehicle recordings
+
+In Lara's Home the sound worker reads `1/trr_sounds/drive.trva` on bank load. Removing the file restores synthesized vehicles. A missing or invalid file never disables the normal sound bank. The recording layers follow actual RPM, throttle and gear changes. Rolling noise, weather, skid, misfire, turbo and bare rims still follow the simulation. The bicycle has no motor layer.
+
+TRV1 is little endian. The four bytes `TRV1` and a 32-bit count of 52 precede the clips. Each clip is a 32-bit frame count and signed 16-bit mono PCM at 44100 Hz. The bank limit is 16 MiB. Each clip holds 256 to 264600 frames. Bake seams into the three loops and taper both ends of one-shots.
+
+- Model order is Wendover, taxi, Moorland 90, Aldwych GT, Aldwych Special, bus and motorbike. Each has five consecutive clips in the order engine bay, exhaust, mechanical texture, upshift and downshift.
+- The final 17 clips are two bumps, two dents, two heavy impacts, scrape, window shatter, lamp break, panel separation, tyre burst, suspension, ignition of a fire, explosion, bike slide, door and cracked glass.
+- In test mode `sound: drive clips` logs a hexadecimal mask of sample starts at the mixer. Bit zero is the first clip. Check this alongside `veh: impact audio` and `veh: break audio` to distinguish physics events from playback. The mixer applies the effects volume, distance and stereo pan independently of impact selection.

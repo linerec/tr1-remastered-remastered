@@ -33,6 +33,7 @@
 #include "quest_logic.h"
 #include "testctl.h"
 #include "vehicle_render.h"
+#include "home_stability.h"
 #include "editor.h"
 
 namespace trmod {
@@ -146,7 +147,7 @@ bool gate(int tx, int tz) {
 
 // Is (x, y, z) open space, at least `margin` from floor and ceiling? Searched from the engine camera's room
 // (GetFloor follows doors and the rooms above/below). height_type / trigger_index are put back afterwards.
-bool open_space_room(double x, double y, double z, int margin, int16_t& room) {
+bool open_space_room(double x, double y, double z, int margin, int16_t& room, int* bottom=nullptr, int* top=nullptr) {
     auto get_floor = reinterpret_cast<GetFloorFn>(g_base + tr1::RVA_GET_FLOOR);
     auto get_height = reinterpret_cast<GetHeightFn>(g_base + tr1::RVA_GET_HEIGHT);
     auto get_ceiling = reinterpret_cast<GetHeightFn>(g_base + tr1::RVA_GET_CEILING);
@@ -161,6 +162,8 @@ bool open_space_room(double x, double y, double z, int margin, int16_t& room) {
     if (floor) {
         const int h = get_height(floor, ix, iy, iz);
         const int c = get_ceiling(floor, ix, iy, iz);
+        if (bottom) *bottom=h;
+        if (top) *top=c;
         ok = h != tr1::NO_HEIGHT && c != tr1::NO_HEIGHT && iy < h - margin && iy > c + margin;
     }
     *height_type = saved_type;
@@ -674,6 +677,27 @@ struct ChaseHeight {
     }
 } g_chase;
 
+// The driving orbit may sink to 256 units above a road. The sector floor
+// does not include the HD bench backs, planters and railings on its verge.
+// Keep the eye clear without rotating the steering view or moving the car.
+// Round off the bottom of the orbit instead of snapping on a speed threshold.
+void road_eye(int x, int& y, int z, int ground) {
+    if (ground-y>=1088) return;
+    int16_t origin=*reinterpret_cast<int16_t*>(g_base+tr1::RVA_CAMERA_ROOM);
+    int16_t room=origin;
+    int floor_y=0, ceiling_y=0;
+    if (!open_space_room(x,y,z,0,room,&floor_y,&ceiling_y) || room!=origin) return;
+    // Follow the chassis over slopes. Don't pick a new height from each
+    // stair tread, roof or the other side of a drop behind the vehicle.
+    const int base=ground+int(clampd(double(floor_y)-ground,-64,64));
+    const double h=double(base)-y;
+    if (h>=1024.) return;
+    const double t=clampd((h-768.)/256.,0.,1.);
+    const int lifted=base-int(std::lround(896.+128.*t*t));
+    const int safe=lifted>ceiling_y+96 ? lifted : ceiling_y+96;
+    if (safe<y && open_space_room(x,safe,z,48,room) && room==origin) y=safe;
+}
+
 void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int roll) {
     const int engine_eye[] = {x, y, z};
     const double pivot[3] = {double(tx), double(ty), double(tz)}; // before the shoulder transform shifts the target
@@ -727,41 +751,48 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
                 g_chase.update(x, y, z, ty, *reinterpret_cast<const int32_t*>(item + tr1::ITEM_POS_Y), ride);
         } else g_chase.valid = false;
     } __except (EXCEPTION_EXECUTE_HANDLER) { g_chase.valid = false; }
-    // Dynamic vehicle FOV widening (HD only, clean baseline save/restore) and speed/flat/fire camera shake.
-    // Fast-path skip when vehicles are inactive on stock levels or disabled (zero mutex lock).
+    // Vehicle motion belongs to the chase view only. Keep AlterFOV and
+    // its interpolated game matrices untouched, including during handovers.
     {
-        static float g_veh_fov_base = 0.0f;
-        static float g_veh_fov_cur  = 0.0f;
-        static bool  g_veh_fov_on   = false;
+        static stable::Lens lens;
+        static stable::Arm arm;
         const bool veh_active = veh_rt::active_in_level();
-        if (veh_active || g_veh_fov_on) {
-            const auto cfx = veh_active ? veh_rt::snapshot_camera_fx() : veh_rt::VehicleCameraFx{};
-            const bool want_fov = cfx.active && cfx.hd_fov_enabled && cfx.fov_delta_deg > 0.05f && !quest_cam && !looking && !test_cam;
-            __try {
-                float& fov_tan = *reinterpret_cast<float*>(g_base + tr1::RVA_FOV_TAN);
-                if (want_fov) {
-                    if (!g_veh_fov_on) {
-                        if (fov_tan > 0.3f && fov_tan < 1.5f) {
-                            g_veh_fov_base = fov_tan;
-                            g_veh_fov_on = true;
-                            g_veh_fov_cur = 0.0f;
-                        }
-                    }
-                    if (g_veh_fov_on) {
-                        g_veh_fov_cur += (cfx.fov_delta_deg - g_veh_fov_cur) * 0.14f;
-                        const double base_half = std::atan(static_cast<double>(g_veh_fov_base));
-                        const double next_half = base_half + static_cast<double>(g_veh_fov_cur) * kPi / 360.0;
-                        fov_tan = static_cast<float>(std::tan(next_half));
-                    }
-                } else if (g_veh_fov_on) {
-                    fov_tan = g_veh_fov_base;
-                    g_veh_fov_cur = 0.0f;
-                    g_veh_fov_on = false;
+        const auto cfx = veh_active ? veh_rt::snapshot_camera_fx() : veh_rt::VehicleCameraFx{};
+        bool chase = false;
+        __try {
+            // The original roadster, motorbike and older traffic carriers
+            // have no car FX packet. They still need the clearance filter.
+            const bool driving = (cfx.active || bike_riding()) && !quest_cam && !looking && !test_cam &&
+                *reinterpret_cast<int32_t*>(g_base + tr1::RVA_LEVEL_NUMBER) == 0 &&
+                *reinterpret_cast<int32_t*>(g_base + tr1::RVA_CAMERA_TYPE) == 0;
+            chase = driving && gate(tx,tz);
+            if (chase) {
+                const auto* pos = reinterpret_cast<const int32_t*>(tr1::lara_item() + tr1::ITEM_POS_X);
+                const double dx = double(x)-tx, dy = double(y)-ty, dz = double(z)-tz;
+                const double k = arm.sample(pos[0],pos[1],pos[2],dx,dy,dz);
+                if (k < 1.) {
+                    const int ax = int(std::lround(tx+dx*k)), ay = int(std::lround(ty+dy*k));
+                    const int az = int(std::lround(tz+dz*k));
+                    int16_t room = *reinterpret_cast<int16_t*>(g_base + tr1::RVA_CAMERA_ROOM);
+                    if (open_space_room(ax,ay,az,32,room) &&
+                        room == *reinterpret_cast<int16_t*>(g_base + tr1::RVA_CAMERA_ROOM)) {
+                        x=ax; y=ay; z=az;
+                    } else arm.valid=false;
                 }
-            } __except (EXCEPTION_EXECUTE_HANDLER) {
-                g_veh_fov_on = false;
-            }
-            if (cfx.active && cfx.shake_enabled && !quest_cam && !looking && !test_cam &&
+                road_eye(x,y,z,pos[1]);
+            } else arm.valid=false;
+            const bool car_lens = driving && veh_active && (cfx.active || lens.degrees > 0.f);
+            const int now = car_lens ? *reinterpret_cast<const int32_t*>(g_base + tr1::RVA_LEVEL_TIMER) : 0;
+            stable::drive_scale().store(lens.sample(now,
+                chase && cfx.active && cfx.hd_fov_enabled ? cfx.fov_delta_deg : 0.f, car_lens),
+                                        std::memory_order_relaxed);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            arm.valid=false;
+            lens = {};
+            stable::drive_scale()=1.f;
+        }
+        if (veh_active) {
+            if (chase && cfx.active && cfx.shake_enabled &&
                 (cfx.shake_amp > 0.005f || cfx.shudder_amp > 0.005f)) {
                 // Keep tyre/fire feedback below the 30 Hz simulation's Nyquist
                 // limit. A stalled present must not change the shake phase.
@@ -783,6 +814,10 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
             const auto* pos = reinterpret_cast<const int32_t*>(item + tr1::ITEM_POS_X);
             LARGE_INTEGER t;
             QueryPerformanceCounter(&t);
+            if (bike_riding()) {
+                log("driveview %d %.7f", *reinterpret_cast<const int32_t*>(g_base + tr1::RVA_LEVEL_TIMER),
+                    stable::drive_scale().load(std::memory_order_relaxed));
+            }
             log("camtrace %lld %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",
                 t.QuadPart, pos[0], pos[1], pos[2], engine_eye[0], engine_eye[1], engine_eye[2],
                 int(pivot[0]), int(pivot[1]), int(pivot[2]), x, y, z, tx, ty, tz, int(int16_t(roll)),

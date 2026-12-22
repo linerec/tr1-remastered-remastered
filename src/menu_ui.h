@@ -51,6 +51,7 @@ struct Cheat {
     const wchar_t* name;
     bool on;
     bool action;              // a one-press row (GIVE), not a switch
+    const wchar_t* button = nullptr;
 };
 
 struct View {
@@ -66,6 +67,7 @@ struct View {
     Feature f[kMaxFeatures] = {};
     // cheats
     int cheat_sel = 0, cheat_n = 0;
+    bool roads = false;
     Cheat c[kMaxCheats] = {};
     const wchar_t* cheat_key = L"F11";
     // the TRR menu (F11)

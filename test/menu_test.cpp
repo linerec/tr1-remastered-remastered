@@ -19,6 +19,7 @@
 #include "../src/common.h"
 #include "../src/game_tr1.h"
 #include "../src/menu_ui.h"
+#include "../src/road_checks.h"
 #include "../src/home_story.h"
 
 namespace trmod {
@@ -907,6 +908,24 @@ int main() {
             given = true;
         }
     check(given && g_give_i == gi + 1, "Cheats: a click gives");
+    {
+        const bool prior=g_in_level;
+        g_in_level=true;
+        const int oldRows=view().cheat_n;
+        roads::available()=true;
+        check(view().cheat_n==oldRows+1,"Home adds one driving submenu");
+        for(int i=0; i<ui::kMaxCheats && view().cheat_sel!=oldRows; ++i) key(K_DOWN);
+        key(K_ENTER);
+        check(view().roads && view().cheat_n==roads::count,"driving submenu lists all checkpoints");
+        key(K_ESC);
+        check(!view().roads && roads::pending()==-1,"back cancels the trip");
+        key(K_ENTER); key(K_DOWN); key(K_ENTER);
+        check(roads::pending()==1 && !roads::request(3),"one request per trip");
+        roads::reset();
+        check(!roads::request(0) && roads::pending()==-1,"level exit clears trips");
+        g_in_level=prior;
+        key(K_CHEATS);
+    }
     key(K_CHEATS);
     menu_test_start();
     ui::render(view(), px.data(), W, H);

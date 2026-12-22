@@ -39,6 +39,7 @@
 #include "game_tr1.h"
 #include "sound.h"
 #include "vehicle_rt.h"
+#include "vehicle_sound_bridge.h"
 
 namespace trmod {
 namespace {
@@ -244,6 +245,8 @@ float past(float v, float zone) { return std::fabs(v) < zone ? 0 : (v - (v < 0 ?
 // Each step is what is held (g gas, b brake, l left, r right, h rear brake, - nothing; L, R: half a turn of the bars)
 // and for how many ticks; "on" waits until she stands by the bike and gets on, "off" gets off, "warp:x:z:deg" moves the
 // bike (blocks), "to:x:z" rides there (no faster than the bend ahead allows).
+// "parkped" / "parkmot" move the parked roadster / motorbike to Lara's
+// floor and heading, including across unconnected rooms, for chase tests.
 struct Step {
     char held[8] = "";
     int ticks = 0;
@@ -450,7 +453,7 @@ void new_room(int number, int16_t room) {
     if (room != at<int16_t>(item_at(number), tr1::ITEM_ROOM))
         reinterpret_cast<void(__fastcall*)(int16_t, int16_t)>(g_base + tr1::RVA_ITEM_NEW_ROOM)(static_cast<int16_t>(number), room);
 }
-void put_bike() {
+void put_bike(int16_t seed = -1) {
     const bike::State& s = g_ride.s;
     uint8_t* b = bike_item();
     at<int32_t>(b, tr1::ITEM_POS_X) = whole(s.x);
@@ -459,7 +462,7 @@ void put_bike() {
     at<int16_t>(b, tr1::ITEM_ROT_X) = units(s.pitch());
     at<int16_t>(b, tr1::ITEM_ROT_Y) = units(s.yaw);
     at<int16_t>(b, ITEM_ROT_Z) = units(s.lean);
-    int16_t room = at<int16_t>(b, tr1::ITEM_ROOM);
+    int16_t room = seed >= 0 ? seed : at<int16_t>(b, tr1::ITEM_ROOM);
     GameWorld::sector(whole(s.x), whole(s.y()) - 300, whole(s.z), &room);
     new_room(g_data.item, room);
 }
@@ -584,6 +587,11 @@ void sound_tick() {
     e.rpm = r.phase == RIDING ? r.s.rpm : 1050 + 1100 * ease(f, 44, 47) * (1 - ease(f, 48, 58));   // it catches
     e.load = r.phase == RIDING ? r.s.load : 0.3f;
     e.gain = g_engine_volume;
+    e.car_model = 182;
+    e.redline = 6600.f;
+    e.speed = r.s.speed;
+    e.gear = r.s.gear + 1;
+    e.shifting = r.s.shift > 0;
     sound::engine(e, r.s.x / 1024, r.s.y() / 1024, r.s.z / 1024);
 }
 
@@ -600,12 +608,17 @@ void riding(uint8_t* lara) {
         in.steer = steer;
     }
     {
-        GameWorld w(at<int16_t>(bike_item(), tr1::ITEM_ROOM), r.s.x, r.s.y(), r.s.z);
+        // A carrier can still be linked to a distant room after a long trip.
+        // Probe from the rider, whose room is resolved by the game each tick.
+        GameWorld w(at<int16_t>(lara, tr1::ITEM_ROOM), r.s.x, r.s.y(), r.s.z);
         const street::Pose before{r.s.x,r.s.y(),r.s.z,r.s.yaw};
         w.vehicleItem=g_data.item;
         w.motion=true;
         bike::step(r.s, in, w, g_tuning, FOOT_LEAN);
         street::state().rider={{r.s.x,r.s.y(),r.s.z,r.s.yaw},r.s.speed,182};
+        if (r.s.crash > 14.f)
+            veh_audio::push_cue_3d(veh::impact_sound(r.s.crash, true), std::fmin(1.f, .25f + r.s.crash/125.f),
+                                   r.s.x/1024, r.s.y()/1024, r.s.z/1024);
         if (r.s.crash>0 && w.contactedCar) street_crash(lara,r.s.crash,false,w.contactedCar);
         if(street::state().ready){
             street::state().drag=0;
@@ -618,7 +631,7 @@ void riding(uint8_t* lara) {
     animate_rider(in);
     r.stand = STAND_FOLDED;
     r.fork += clampf(fork_for(r.anim, r.frame) - r.fork, -0.12f, 0.12f);
-    put_bike();
+    put_bike(at<int16_t>(lara, tr1::ITEM_ROOM));
     put_lara(lara, 0, 0, 0, r.s.lean);
     put_anim(lara);
     int16_t& head = at<int16_t>(tr1::lara_info(), INFO_HEAD_Y);       // she looks into the bend
@@ -818,7 +831,37 @@ void test_tick() {
     const Step& s = g_test[g_test_at];
     const bike::State& b = g_ride.s;
     bool done;
-    if (s.warp) {
+    if (!strcmp(s.held,"parkped") || !strcmp(s.held,"parkmot")) {
+        const bool pedal = !strcmp(s.held,"parkped");
+        auto* lara = tr1::lara_item();
+        if (lara && !bike_riding() && (!pedal || road::ride.ready)) {
+            const int16_t room = at<int16_t>(lara,tr1::ITEM_ROOM);
+            const float x = float(at<int32_t>(lara,tr1::ITEM_POS_X));
+            const float y = float(at<int32_t>(lara,tr1::ITEM_POS_Y));
+            const float z = float(at<int32_t>(lara,tr1::ITEM_POS_Z));
+            const float yaw = radians(at<int16_t>(lara,tr1::ITEM_ROT_Y));
+            GameWorld w(room,x,y,z,pedal ? 875 : 760);
+            const auto ground = w.at(x,y,z);
+            if (!ground.wall && std::fabs(ground.floor-y)<220.f) {
+                if (pedal) {
+                    bike::place(road::ride.s,w,x,y,z,yaw,cycle::axle);
+                    road::put(room);
+                } else {
+                    bike::place(g_ride.s,w,x,y,z,yaw);
+                    g_ride.s.lean=PARKED_LEAN;
+                    put_bike(room);
+                }
+                // An unmounted relocation bypasses the rider's normal dismount
+                // sync. Move its collision proxy and interpolation origin too.
+                const int item = pedal ? road::item : g_data.item;
+                const auto& parked = pedal ? road::ride.s : g_ride.s;
+                veh_rt::notify_traffic_pose(item, at<int16_t>(item_at(item),tr1::ITEM_OBJECT),
+                    parked.x, parked.y(), parked.z, parked.yaw, at<int16_t>(item_at(item),tr1::ITEM_ROOM), true);
+                log("bike: parked %s in room %d",pedal ? "bicycle" : "motorbike",room);
+            }
+        }
+        done=true;
+    } else if (s.warp) {
         GameWorld w(at<int16_t>(bike_item(), tr1::ITEM_ROOM), b.x, b.y(), b.z);
         bike::place(g_ride.s, w, s.x * 1024, b.y(), s.z * 1024, s.deg * kPi / 180);
         g_ride.s.lean = g_ride.phase == PARKED ? PARKED_LEAN : 0;
@@ -846,6 +889,54 @@ void test_tick() {
     if (++g_test_at == g_test.size()) log("bike: test drive over");
 }
 
+// Runs only on the game thread. Do not carry the old room, motion or
+// camera interpolation across a checkpoint boundary.
+bool road_trip(uint8_t* lara,const roads::Point& p) {
+    if (!lara || quest_scene_on() || drive.active() || p.room<0 || p.room>=global<int16_t>(tr1::RVA_ROOM_COUNT) ||
+        at<int16_t>(lara,tr1::ITEM_HITPOINTS)<=0 ||
+        at<int16_t>(tr1::lara_info(),tr1::INFO_WATER_STATUS)!=0) return false;
+    const bool pedal=road::ride.active();
+    const bool motor=g_data.ready && g_ride.phase!=PARKED;
+    if ((pedal && road::ride.phase!=RIDING) || (motor && g_ride.phase!=RIDING) ||
+        (!bike_riding() && (at<int16_t>(lara,tr1::ITEM_FLAGS)&tr1::ITEM_AIRBORNE))) return false;
+    const int16_t room=int16_t(p.room);
+    const float x=float(p.x), y=float(p.y), z=float(p.z), yaw=p.yaw*kPi/180.f;
+    GameWorld w(room,x,y,z,pedal || motor ? 875 : 1200);
+    const auto floor=w.at(x,y,z);
+    if (floor.wall || std::fabs(floor.floor-y)>128.f || !veh_rt::drive_checkpoint(lara,p,pedal || motor)) return false;
+    if (pedal) {
+        bike::place(road::ride.s,w,x,y,z,yaw,cycle::axle);
+        road::ride.hop={};
+        road::ride.stop=false;
+        road::ride.mouse=0;
+        road::put(room);
+    } else if (motor) {
+        bike::place(g_ride.s,w,x,y,z,yaw);
+        g_ride.want_off=false;
+        g_ride.mouse=0;
+        put_bike(room);
+    }
+    const int index=int((lara-global<uint8_t*>(tr1::RVA_ITEMS_PTR))/tr1::ITEM_STRIDE);
+    new_room(index,room);
+    at<int32_t>(lara,tr1::ITEM_POS_X)=p.x;
+    at<int32_t>(lara,tr1::ITEM_POS_Y)=p.y;
+    at<int32_t>(lara,tr1::ITEM_POS_Z)=p.z;
+    at<int16_t>(lara,tr1::ITEM_ROT_Y)=units(yaw);
+    at<int16_t>(lara,tr1::ITEM_SPEED)=at<int16_t>(lara,tr1::ITEM_FALL_SPEED)=0;
+    auto* ref=&global<int16_t>(tr1::RVA_MOVE_REF_YAW);
+    ref[0]=ref[1]=0;
+    global<int16_t>(tr1::RVA_MOVE_ANGLE)=units(yaw);
+    const float back=pedal || motor ? 1450.f : 2780.f;
+    const int32_t eye[]={p.x-whole(back*std::sin(yaw)),p.y-980,p.z-whole(back*std::cos(yaw))};
+    const int32_t target[]={p.x,p.y-520,p.z};
+    auto* cam=g_base+tr1::RVA_CAMERA_POS_X;
+    auto* tgt=g_base+tr1::RVA_CAMERA_TARGET_X;
+    std::memcpy(cam,eye,sizeof eye);
+    std::memcpy(tgt,target,sizeof target);
+    at<int16_t>(cam,12)=at<int16_t>(tgt,12)=room;
+    return true;
+}
+
 void level_tick() {
     uint8_t* lara = tr1::lara_item();
     uint8_t* items = g_base ? global<uint8_t*>(tr1::RVA_ITEMS_PTR) : nullptr;
@@ -870,6 +961,15 @@ void level_tick() {
         }
     }
     veh_rt::pre_tick(lara);
+    const bool home=ptrs_coherent && level==0 && veh_rt::is_ready();
+    roads::available().store(home);
+    if (!menu_is_open()) {
+        const int stop=roads::pending().exchange(-1);
+        if (stop>=0 && stop<roads::count) {
+            const bool moved=home && road_trip(lara,roads::points[stop]);
+            log("road: checkpoint %d %s",stop+1,moved ? "ready" : "unavailable");
+        }
+    }
     if (!g_data.ready && !drive.ready && !road::ride.ready && !veh_rt::is_ready()) return;
     veh_rt::set_legacy_bike_state(g_data.ready && g_ride.phase != PARKED, g_data.item,
                                   g_ride.s.x, g_ride.s.y(), g_ride.s.z, g_ride.s.yaw, g_ride.s.speed, g_ride.s.ground());

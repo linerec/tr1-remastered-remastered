@@ -9,6 +9,7 @@
 
 #include "engine_voice.h"
 #include "lip_sync.h"
+#include "home_score.h"
 #include "vehicle_sound_bridge.h"
 
 namespace trmod { namespace sound {
@@ -44,8 +45,11 @@ struct Entry {
     std::vector<std::string> where, files;
     std::vector<int> file_lines;
     std::vector<Clip> clips;
+    score::Cue cue = score::Quiet;
 };
 struct Bank {
+    veh::DriveBank drive;
+    unsigned scoreMask = 0;
     std::vector<Space> spaces;
     std::vector<Entry> entries;
     std::vector<std::string> problems;
@@ -81,6 +85,8 @@ struct State {
     Point engine_at;
     float rain = 0;
     bool underCover = false;
+    score::Cue cue = score::Quiet;
+    bool dialogue = false;
 };
 struct Stream;   // an Ogg decoder of one voice (sound_mix.cpp); it reads its clip's bytes in the Bank
 struct StreamFree { void operator()(Stream* s) const; };
@@ -97,7 +103,14 @@ public:
     // Only the audio thread calls render. bank() acknowledges ownership to the producer. Voices (and their Ogg
     // decoders, which read the bank's bytes) are reset before a new bank is acknowledged.
     void render(int16_t* stereo, size_t frames, const State& state, uint64_t now);
-    void silence(const Bank* bank) { bank_ = bank; master_ = 0; voices_ = {}; }
+    void silence(const Bank* bank) {
+        bank_ = bank; master_ = 0; voices_ = {};
+        veh_audio_.bind(bank ? &bank->drive : nullptr);
+        street_audio_.bind(bank ? &bank->drive : nullptr);
+        veh_tail_ = street_tail_ = 0;
+    }
+    unsigned take_music_starts() { return music_starts_.exchange(0, std::memory_order_relaxed); }
+    uint64_t take_drive_starts() { return drive_starts_.exchange(0, std::memory_order_relaxed); }
     const Bank* bank() const { return bank_; }
     // Game thread. Milliseconds mixed for this particular play, 0 pending, -1 finished.
     int cursor(size_t index, uint32_t serial) const;
@@ -116,6 +129,10 @@ private:
     uint32_t noise_=0xeb76c201u;
     float waterGain_=0, waterCut_=1;
     EngineVoice engine_;
+    std::atomic<unsigned> music_starts_{0};
+    std::atomic<uint64_t> drive_starts_{0};
+    veh::VehicleAudio street_audio_;
+    int street_tail_ = 0;
     float engine_low_[2] = {}, engine_cut_ = 1;
     veh::VehicleAudio veh_audio_;
     float veh_low_[2] = {}, veh_cut_ = 1;

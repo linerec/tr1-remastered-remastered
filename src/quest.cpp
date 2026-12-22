@@ -35,9 +35,11 @@
 #include <imm.h>
 #pragma comment(lib,"imm32.lib")
 #include "game_tr1.h"
+#include "junctions.h"
 #include "quest.h"
 #include "quest_logic.h"
 #include "home_objectives.h"
+#include "country_quests.h"
 #include "spar.h"
 #include "fight_style.h"
 #include "driver_pose.h"
@@ -60,11 +62,14 @@
 #include "get_up.h"
 #include "home_draw.h"
 #include "home_story.h"
+#include "home_archive.h"
 #include "sound.h"
+#include "home_score.h"
 #include "vehicle_rt.h"
 
 namespace trmod {
 
+void map_journal_test(UINT key);
 void lara_hd_session();
 bool lara_hd_outfit(int outfit);
 void lara_hd_tick(int level, int (*carried)(int object));
@@ -110,6 +115,7 @@ wchar_t g_start_flags[256] = L"";   // [quests] flags: set at every level start 
 std::set<std::string> g_flags, g_seen;
 
 struct NpcRun {
+    int site=-1;                 // local round in the populated downs
     int item = -1;                // item index, -1 not found
     int base = -1;                // the object's first animation (absolute)
     int16_t home_yaw = 0;
@@ -687,6 +693,7 @@ void patrol_animation(NpcRun& r, const Npc& d, uint8_t* it, bool moving) {
     }
 }
 
+#include "country_runtime.inl"
 #include "road_traffic.inl"
 
 void patrol_tick(size_t k, uint8_t* lara, bool in_scene) {
@@ -791,6 +798,7 @@ void patrol_tick(size_t k, uint8_t* lara, bool in_scene) {
     patrol_animation(r, d, it, !arrived && step);
     if (arrived){
         route_arrive(r.route,d);
+        rounds::arrive(r);
         if(card){
             card->phase=2;
             r.route.wait_ticks=(std::min)(330,r.route.wait_ticks+card->today.stay);
@@ -2099,6 +2107,8 @@ void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
             const double dx = at<int32_t>(it, tr1::ITEM_POS_X) - lx, dz = at<int32_t>(it, tr1::ITEM_POS_Z) - lz;
             const double d = std::hypot(dx, dz);
             const int16_t off = static_cast<int16_t>(yaw_to(dx, dz) - lyaw);
+            if(g_npc[k].site>=0 && (std::abs(at<int32_t>(it,tr1::ITEM_POS_Y)-at<int32_t>(lara,tr1::ITEM_POS_Y))>470 ||
+                (d<1800 && !spar_clear(lara,it,true))))continue;
             if (d > g_script.npcs[k].reach * kBlock || std::abs(static_cast<int>(off)) > 0x3000 || d >= best_d) continue;
             best = static_cast<int>(k);
             best_d = d;
@@ -2149,6 +2159,7 @@ void load_script(const char* why) {
     }
     barriers_release("the quests were reloaded");
     camera_look_reset();
+    rounds::reset();
     // Keep identity across edits even if a walker is now far from its original `near`.
     std::map<std::string, NpcRun> bound;
     for (size_t i = 0; i < g_npc.size(); ++i) {
@@ -2222,19 +2233,25 @@ void publish_objectives(uint8_t* lara, const GameWorld& w) {
             mark.z = at<int32_t>(it,tr1::ITEM_POS_Z);
             return true;
         };
+        // The cinematic prologue starts when she walks out of the study.
+        // Older packs still require her to pick up the handset at the desk.
+        if (goal==Goal::Phone && g_script.talk_index("pickup_phone")<0) {
+            if (g_script.talk_index("natla_call")<0) return;
+            goal=mark.goal=Goal::StudyExit;
+            id="study_exit";
+        }
         switch (goal) {
         case Goal::Phone:
-            if(g_script.talk_index("pickup_phone")<0)return;
             // Handset, not the middle of the much wider use zone.
             mark.x = 38822; mark.y = -2100; mark.z = 48720;
             break;
-        case Goal::Town: case Goal::Outfit: case Goal::Inn: case Goal::Cave: case Goal::Wall: {
+        case Goal::StudyExit: case Goal::Town: case Goal::Outfit: case Goal::Inn: case Goal::Cave: case Goal::Wall: {
             const int k = g_script.zone_index(id);
             if (k < 0) return;
             const auto& zone = g_script.zones[k];
             mark.x = int((zone.x0+zone.x1)*kBlock*.5);
             mark.z = int((zone.z0+zone.z1)*kBlock*.5);
-            mark.y = (goal == Goal::Inn ? 2560 : goal == Goal::Town || goal == Goal::Outfit ? -1280 : -19200) - 770;
+            mark.y = (goal == Goal::Inn ? 2560 : goal == Goal::StudyExit || goal == Goal::Town || goal == Goal::Outfit ? -1280 : -19200) - 770;
             break;
         }
         case Goal::Key:
@@ -2264,10 +2281,14 @@ void publish_objectives(uint8_t* lara, const GameWorld& w) {
         page.pins[page.count++] = mark;
     };
     collect(page, w, w.has(item_object("key1")), w.has(item_object("pistols")), place);
+    rounds::publish(page,lara,show,w);
     channel().publish(page);
 }
 
+#include "home_resume.inl"
+
 void session_reset(int level, const char* why) {
+    rounds::reset();
     g_beach_guns = -1;
     objectives::channel().publish({});
     townEdit::reset();
@@ -2307,10 +2328,11 @@ void session_reset(int level, const char* why) {
     g_seen.clear();
     std::memset(stageWait,0,sizeof stageWait);
     auto& chapter=story::state();
-    // The riverside ramp adds a room without changing the scripted manor.
+    // The riverside ramp and the downland grid preserve the scripted rooms.
     const int roomCount = *reinterpret_cast<int16_t*>(g_base+tr1::RVA_ROOM_COUNT);
     chapter.reset(level==0 && chapter.installed && g_script.talk_index("natla_call")>=0 &&
-                  (roomCount==199 || roomCount==200));
+                  (roomCount==199 || roomCount==200 || roomCount==253));
+    notebook::begin(chapter.inHome);
     if(level==0 && cfg_testing())log("story: Home rooms %d prologue %d",roomCount,int(chapter.inHome));
     if (chapter.inHome && cfg_int(L"quests", L"original_briefing", 0)) g_flags.insert("original_briefing");
     if(chapter.inHome && cfg_testing())chapter.cheat=cfg_int(L"test",L"tr1_complete",0)!=0;
@@ -2347,8 +2369,12 @@ void tick() {
     g_sess.lara = lara;
     g_sess.rooms = rooms;
     g_sess.timer = timer;
-    if (why) session_reset(level, why);
+    const bool replay=level==0 && story::state().resuming;
+    if(replay)g_bar.assign(g_script.barriers.size(),BarrierRun());
+    if (why || replay) session_reset(level, replay ? "Home journal" : why);
     language_tick();
+    if(replay)notebook::restore(lara);
+    if(level==0 && notebook::tick(lara))return;
     if (g_place_ticks <= 15) ++g_place_ticks;
     camera_look_tick(g_scene.on || g_run.on || g_go.walking || g_go.turning);
     // Leaving a place during another talk still rearms it; no event is consumed while busy.
@@ -2379,6 +2405,7 @@ void tick() {
     if(g_script.talk_index("pickup_phone")>=0 && w.flag("prologue") && !w.flag("called") && !g_scene.on && !g_run.on &&
        (timer%120==10 || timer==2) && at<int16_t>(lara,tr1::ITEM_ROOM)==7)sound::play("manor_ring");
     npcs_bind(level);
+    rounds::start();
     barriers_tick(lara, level, w);
     borough::begin(lara);
     townEdit::tick(lara);
@@ -2389,6 +2416,7 @@ void tick() {
     social::begin(lara);
     habits::jobs::begin();
     npcs_tick(lara);
+    rounds::nearby();
     if(timer%15==0)road::populate(lara);
     drivers_tick(lara);
     borough::vehicle_lamps();
@@ -2639,25 +2667,40 @@ bool road_view(int* x,int* y,int* z,int* tx,int* ty,int* tz) {
     auto lara = tr1::lara_item();
     if (!lara) return false;
     double t = std::fmin(1., (speed-18.)/52.);
+    t = std::fmin(t, (c.x-14.*1024)/3072.);
+    t = std::fmin(t, (70.*1024-c.x)/3072.);
     t = std::fmin(t, (c.z-244.*1024)/4096.);
     t = std::fmin(t, (458.*1024-c.z)/4096.);
     t = t*t*(3.-2.*t);
     const double sx = std::sin(c.yaw), sz = std::cos(c.yaw);
     const bool bus = ride.model == 138;
-    const double length = (bus ? 5050. : 3700.) + 2.2*speed;
-    const double lift = (bus ? 2450. : 1680.) + speed*1.1;
+    const double length = bus ? 5250. : 3900.;
+    const double lift = bus ? 2550. : 1780.;
     int16_t room = at<int16_t>(lara, tr1::ITEM_ROOM);
     double reach = 0.;
-    for (int i=1;i<=12;++i) {
-        const double next = length*i/12.;
+    auto clear = [&](double next) {
         int16_t candidate = room;
         int ceiling = 0;
         const int h = floor_at(int(c.x-sx*next), int(c.y-580), int(c.z-sz*next), &candidate, &ceiling);
-        if (h==tr1::NO_HEIGHT || h < c.y-380 || ceiling > c.y-lift-140) break;
+        if (h==tr1::NO_HEIGHT || h < c.y-380 || ceiling > c.y-lift-140) return false;
         room = candidate;
         reach = next;
+        return true;
+    };
+    for (int i=1;i<=12;++i) {
+        double stop = length*i/12.;
+        if (clear(stop)) continue;
+        // Resolve the last interval to about 14 units at bridge edges.
+        for (int j=0;j<5;++j) {
+            const double mid = (reach+stop)*.5;
+            if (!clear(mid)) stop=mid;
+        }
+        break;
     }
-    if (reach < (bus ? 1700. : 1060.)) return false;
+    const double spare = reach - (bus ? 1700. : 1060.);
+    if (spare <= 0.) return false;
+    const double blend = std::fmin(1.,spare/1200.);
+    t *= blend*blend*(3.-2.*blend);
     auto mix = [t](int& value, double target) { value = int(std::lround(value*(1-t)+target*t)); };
     mix(*x,c.x-sx*reach); mix(*y,c.y-lift); mix(*z,c.z-sz*reach);
     mix(*tx,c.x+sx*1640); mix(*ty,c.y-(bus ? 940 : 535)); mix(*tz,c.z+sz*1640);
@@ -2860,6 +2903,23 @@ void quest_test_follow(int item,int ticks,int dx,int dy,int dz) {
 
 void quest_test_town(const char* cmd){
     if(g_dead || !cmd || !cfg_testing())return;
+    if(g_sess.level==0 && !std::strncmp(cmd,"journal ",8)){
+        const char* action=cmd+8;
+        if(!strcmp(action,"state"))notebook::inspect();
+        else if(!strcmp(action,"sample") && !g_scene.on && !g_run.on && tr1::lara_item()){
+            notebook::inventory(tr1::O_KEY1,1);
+            notebook::inventory(tr1::O_PISTOLS,1);
+            at<int16_t>(tr1::lara_item(),tr1::ITEM_HITPOINTS)=740;
+            g_flags.insert("called");g_flags.insert("town_clothes");
+            lara_hd_outfit(9);
+        }
+        else if(!strcmp(action,"open"))map_journal_test('R');
+        else if(!strcmp(action,"enter"))map_journal_test(VK_RETURN);
+        else if(!strcmp(action,"down"))map_journal_test(VK_DOWN);
+        else if(!strcmp(action,"up"))map_journal_test(VK_UP);
+        else if(!strcmp(action,"esc"))map_journal_test(VK_ESCAPE);
+        return;
+    }
     if(g_sess.level==0 && !std::strcmp(cmd,"props")){dressing::inspect();return;}
     int shot=0,ms=0;
     if(cinema_cue() && sscanf_s(cmd,"frame %d %d",&shot,&ms)==2 && ms>=0){
@@ -2886,7 +2946,14 @@ void quest_test_town(const char* cmd){
         return;
     }
     if(cinema_cue() && !std::strcmp(cmd,"resume")){show_line();return;}
-    if(cinema_cue() && !std::strcmp(cmd,"wrap")){end_talk(true);return;}
+    if(g_sess.level==0 && !std::strcmp(cmd,"rounds")){rounds::inspect();return;}
+    if((cinema_cue() || (g_scene.on && g_script.talks[g_scene.talk].file=="downs")) &&
+       !std::strcmp(cmd,"wrap")){end_talk(true);return;}
+    if(g_sess.level==0 && !std::strcmp(cmd,"ask") && !g_scene.on && !g_run.on && !fight.busy &&
+       tr1::lara_item() && at<int16_t>(tr1::lara_item(),tr1::ITEM_ROOM)>=200){
+        triggers_tick(tr1::lara_item(),0,GameWorld{},true);
+        return;
+    }
     if(g_sess.level==0 && street::state().ready && !g_scene.on && !g_run.on && tr1::lara_item()){
         int i=-1,x=0,z=0,deg=0;
         auto& st=street::state();
@@ -3057,6 +3124,27 @@ bool quest_test_playclip(const char* kind, const char* id, int start_frame) {
 
 bool quest_scene_on() { return g_scene.on || g_run.on || g_cam_t > 0; }
 
+score::Context score::world() {
+    Context w{};
+    const auto& rider = street::state().rider;
+    w.driving = bike_riding() && rider.model != 0 && rider.model != 118;
+    w.speed = std::fabs(rider.speed);
+    w.dialogue = g_scene.on || social::scene.line != 0;
+    if (const auto* stage = cinema_cue()) {
+        w.cinematic = true;
+        const auto& id = g_script.talks[g_scene.talk].id;
+        if (id == "natla_call" && stage->slate >= 4) w.scene = Phone;
+        if (id == "hill_call") w.scene = Cheque;
+    }
+    w.threatened = fight.alarm > 0 || fight.swing.active() || fight.seq.hits > 0 ||
+                   veh_rt::theft_owner_hostile(nullptr, nullptr);
+    if (street::state().ready) {
+        for (int i=street::firstDriver; i<street::capacity; ++i)
+            if (bodies[i].reclaim.car > 0) w.threatened = true;
+    }
+    return w;
+}
+
 bool quest_flag(const char* name) { return g_flags.count(name) != 0; }
 void quest_set_flag(const char* name, bool on) {
     if (on) g_flags.insert(name);
@@ -3077,7 +3165,7 @@ void street_crash(uint8_t* lara,float speed,bool cabin,int model) {
     const int taken=(std::min)(int(hp),loss);
     hp=int16_t(hp-taken);
     camera_kick(std::fmin(1.85,.4+speed/110.));
-    sound::play(speed>103 ? "spar_kick" : "spar_body");
+    if (!cabin) sound::play(speed>103 ? "spar_kick" : "spar_body");
     g_ui.impact_ms=GetTickCount64();
     g_ui.injury=taken;
     g_ui.health=hp;

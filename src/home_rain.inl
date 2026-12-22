@@ -20,14 +20,21 @@ float rk_paving(vec2 p){
     return mix(mix(rk_random(i),rk_random(i+vec2(1,0)),f.x),
                mix(rk_random(i+vec2(0,1)),rk_random(i+1.),f.x),f.y);
 }
-bool rk_shelter(vec3 p) {
+// Signed distance to the closest roof edge, in blocks. Keep the exact
+// mask for individual drops, but feather the full-screen veil at the edge.
+float rk_roof_box(vec2 p, vec4 bounds) {
+    vec2 d=max(bounds.xy-p,p-bounds.zw);
+    return max(d.x,d.y);
+}
+float rk_roof_edge(vec3 p) {
     vec2 b=p.xz/1024.;
-    if (p.y > -1120. && p.y < 2850.) {
-        if(b.x>-10.95 && b.x<5.95 && b.y>166.95 && b.y<180.94) return true;
-        if(b.x>-7.7 && b.x<-1.3 && b.y>165.65 && b.y<167. && p.y>40.) return true;
-        if(b.x>=18. && b.x<29. && b.y>=352. && b.y<357.) return true;
-    }
-    return false;
+    float inn=rk_roof_box(b,vec4(-10.95,166.95,5.95,180.94));
+    float porch=max(rk_roof_box(b,vec4(-7.7,165.65,-1.3,167.)),(40.-p.y)/1024.);
+    float bridge=rk_roof_box(b,vec4(18.,352.,29.,357.));
+    return max(min(min(inn,porch),bridge),max(-1120.-p.y,p.y-2850.)/1024.);
+}
+bool rk_shelter(vec3 p) {
+    return rk_roof_edge(p)<0.;
 }
 bool rk_open(vec3 p) {
     if(rk_shelter(p))return false;
@@ -280,20 +287,24 @@ vec3 rk_weather(vec3 c,float depth) {
     if(uShowers.y>0. && dist<22200.) c=rk_wet_road(c,world,ray,dist);
     if(uShowers.w>0.) c+=rk_traffic_halo(eye,ray,dist);
     if(uShowers.x<=0. && uSnowAir.x<=0.)return c;
-    bool outside=rk_open(eye);
-    if(!outside && dist<1300.)return c;
+    // Use the same continuous shelter factor as the world fog. A binary
+    // test at the camera made the entire veil switch on a single air cell.
+    // Keep individual particles and pools masked by their own world cells.
+    float exposure=smoothstep(-.45,.55,rk_roof_edge(eye))*(1.-smoothstep(0.,1.,uHazeI.x));
+    float visible=mix(smoothstep(950.,1650.,dist),1.,exposure);
+    if(visible<=0.)return c;
     if(uShowers.x>0.) {
         vec3 veil=uAtm[0].x>.5 ? rk_enc(uAtm[10].rgb*.5) : mix(vec3(.42,.487,.56),vec3(.081,.138,.216),uHomeTime.x);
         float amount=smoothstep(1800.,32000.,dist)*uShowers.x;
-        if(!outside)amount=0.;
+        amount*=exposure;
         c=mix(c,veil,amount*(depth>=.9999999?.78:.57));
-        float streak=rk_drops(eye,ray,dist);
+        float streak=rk_drops(eye,ray,dist)*visible;
         c+=streak*vec3(.288,.34,.42)*(.64+.4*uHomeTime.x);
     }
     if(uSnowAir.x>0.) {
         vec3 pale=uAtm[0].x>.5 ? rk_enc(uAtm[10].rgb*.62) : mix(vec3(.74,.78,.83),vec3(.115,.16,.235),uHomeTime.x);
-        if(outside)c=mix(c,pale,smoothstep(1500.,26000.,dist)*uSnowAir.x*(depth>=.9999999?.62:.46));
-        c+=rk_flakes(eye,ray,dist)*mix(vec3(.6,.63,.68),vec3(.2,.23,.3),uHomeTime.x);
+        c=mix(c,pale,exposure*smoothstep(1500.,26000.,dist)*uSnowAir.x*(depth>=.9999999?.62:.46));
+        c+=visible*rk_flakes(eye,ray,dist)*mix(vec3(.6,.63,.68),vec3(.2,.23,.3),uHomeTime.x);
     }
     return c;
 }

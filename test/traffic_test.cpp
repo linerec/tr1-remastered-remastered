@@ -1,4 +1,5 @@
 #include "../src/street_traffic.h"
+#include "../src/junctions.h"
 using namespace trmod::street;
 int main() {
     int fails=0;
@@ -6,6 +7,30 @@ int main() {
         if (!ok) ++fails;
         std::printf("%s %s\n",ok?"PASS":"FAIL",name);
     };
+    {
+        namespace j=trmod::junctions;
+        bool safe=true;
+        for (int tick=0;tick<780;++tick) {
+            int lamps=j::mask(tick);
+            if ((lamps&7)==j::green && (lamps>>3)!=j::red) safe=false;
+            if ((lamps>>3)==j::green && (lamps&7)!=j::red) safe=false;
+        }
+        check(safe && j::aspect(239)==4 && j::aspect(240)==2 && j::aspect(330)==1 &&
+              j::aspect(735)==3 && j::aspect(780)==4,"no conflicting greens, amber and red-amber");
+        for (int model:{137,138,139}) {
+            Pose p{33*1024,2560,96*1024,0};
+            RoadMotion motor;
+            motor.speed=124;
+            int timer=0;
+            for(int t=0;t<85;++t){
+                int distance=j::gap(p.x,p.z,p.yaw,spec(model).front,motor.speed,1250-j::offset(34,104)+t);
+                p.z+=motor.advance(p,model,{},124,distance,timer,false,false);
+            }
+            check(!motor.speed && std::abs(p.z+spec(model).front-(104*1024-3480))<35 &&
+                  j::gap(p.x,p.z,0,spec(model).front,0,1560-j::offset(34,104))<0,
+                  "queue behind the stop bar, release on green");
+        }
+    }
     Pose a{}, b{0,0,110,0};
     Contact h{};
     check(bumper(a,b,137,{0,0,1140,0},h) && h.speed==110,"moving bumper contact");

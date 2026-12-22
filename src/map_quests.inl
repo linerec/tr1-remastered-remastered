@@ -40,6 +40,7 @@ void badge(Layer& l, int x, int y, int r, bool secondary, bool selected = false)
 
 const wchar_t* title(Goal goal, bool ko) {
     switch(goal) {
+    case Goal::StudyExit: return ko ? L"\uc11c\uc7ac\uc5d0\uc11c \ub098\uac00\uae30" : L"Leave the study";
     case Goal::Phone: return ko ? L"\uc804\ud654 \ubc1b\uae30" : L"Answer the phone";
     case Goal::Town: return ko ? L"\uc678\ucd9c\ubcf5\uc73c\ub85c \uac08\uc544\uc785\uae30" : L"Change for town";
     case Goal::Inn: return ko ? L"\uc5ec\uad00\uc5d0\uc11c \uc5f0\ub77d\ucc45 \ub9cc\ub098\uae30" : L"Meet the contact";
@@ -53,6 +54,7 @@ const wchar_t* title(Goal goal, bool ko) {
     case Goal::Neighbour: return ko ? L"\uc2f1\uae00\ubc99\uae00 \uc8fc\ubbfc\uacfc \ub300\ud654" : L"Chat with the villager";
     case Goal::Auditions: return ko ? L"\ub9c8\uc744 \uc624\ub514\uc158" : L"Village auditions";
     case Goal::Report: return ko ? L"\uc708\uc2a4\ud134\uc758 \uc624\ub514\uc158 \uc18c\uc2dd" : L"Winston\u2019s casting news";
+    case Goal::Errand: return ko ? L"\uc9c0\uc5ed \uc758\ub8b0" : L"Local errand";
     case Goal::Site: return ko ? L"\uacf5\uc0ac \ud604\uc7a5 \ubc18\uc7a5 \ub9cc\ub098\uae30" : L"Meet the foreman";
     }
     return L"";
@@ -60,6 +62,7 @@ const wchar_t* title(Goal goal, bool ko) {
 
 const wchar_t* where(const Pin& pin, bool ko) {
     switch(pin.goal) {
+    case Goal::StudyExit: return ko ? L"2\uce35 \uc11c\uc7ac \ucd9c\uad6c" : L"Upstairs study door";
     case Goal::Phone: return ko ? L"\uce68\uc2e4 \ucc45\uc0c1 \uc704" : L"Bedroom desk";
     case Goal::Town: case Goal::Outfit: return ko ? L"\uc11c\uc7ac \ub3d9\ucabd \uc637\uc7a5" : L"East wardrobe";
     case Goal::Inn: return ko ? L"A37 \ub2e4\ub9ac \uac74\ub108 \uccab \uc88c\ud68c\uc804" : L"A37 \u00b7 Left after bridge";
@@ -84,6 +87,11 @@ void panel(Layer& l, const Page& page, int sel, int w) {
         badge(l,m+row/3,y+row/5,row*2/5,small);
         text(l,small ? (ko?L"\uc11c\ube0c \ud018\uc2a4\ud2b8":L"SIDE QUESTS") : (ko?L"\uba54\uc778 \ud018\uc2a4\ud2b8":L"MAIN QUEST"),
              f,m+row,y+row/5,0,small?mint:gold);
+        if(small && page.errands && w>=h*42/100) {
+            wchar_t tally[32];
+            swprintf_s(tally,ko?L"\uc9c0\uc5ed %d/4":L"Local %d/4",page.errands);
+            text(l,tally,f,w-m,y+row/5,2,mint);
+        }
         y += row*3/2;
     };
     auto entry = [&](const wchar_t* s, bool selected, COLORREF colour) {
@@ -123,15 +131,17 @@ void panel(Layer& l, const Page& page, int sel, int w) {
     for (;i<page.count;) {
         const Goal g = page.pins[i].goal;
         int begin = i++;
-        while (i<page.count && page.pins[i].goal==g) ++i;
+        if (g!=Goal::Errand) while (i<page.count && page.pins[i].goal==g) ++i;
         wchar_t s[96];
         if (g==Goal::Auditions || g==Goal::Neighbour) {
             const bool cast = g==Goal::Auditions;
             swprintf_s(s,L"%ls   %d/%d",title(g,ko),cast?page.interviews:page.visits,cast?objectives::castCount:4);
-        } else wcscpy_s(s,title(g,ko));
+        } else wcscpy_s(s,g==Goal::Errand ? page.pins[begin].name : title(g,ko));
         entry(s,sel>=begin && sel<i,mint);
     }
-    rect(l,m,h-row*3-m,w-2*m,1,0xff344550);
+    if(boardAvailable)text(l,ko?L"V   \ucf58\ud2f0 \ubcf4\uae30":L"V   Storyboard",f,w-m,h-row*3-m+row/3,2,mint);
+    rect(l,m,h-row*3-m-row/3,w-2*m,1,0xff344550);
+    text(l,ko?L"R   \uc800\uc7a5 / \ubd88\ub7ec\uc624\uae30":L"R   Save / Load",f,m,h-row*3-m+row/3,0,gold);
     text(l,ko?L"Tab   \ub2e4\uc74c \ubaa9\ud45c":L"Tab   Next objective",f,m,h-row*2-m,0,muted);
     text(l,ko?L"Space   \ub0b4 \uc704\uce58":L"Space   Centre on Lara",f,m,h-row-m,0,muted);
 }
@@ -141,7 +151,7 @@ void panel(Layer& l, const Page& page, int sel, int w) {
 void pins(Layer& l, const Page& page, int sel, const trmap::View& v, int left) {
     const int r=std::max(9,l.h/68), margin=r*2;
     const double mid=(l.w+left)*.5;
-    const int maxX=(l.w-left)/2-margin, maxY=l.h/2-6*r;
+    const int maxX=(l.w-left)/2-margin, maxY=l.h/2-std::max(24,l.h/16)-3*r;
     if (maxX<1 || maxY<1) return;
     const double lx=mid+(v.lara_x-v.cx)*v.ppu-left*.5, ly=l.h*.5+(v.cz-v.lara_z)*v.ppu;
     const bool pair=page.count>1 && !side(page.pins[1].goal);
@@ -158,7 +168,7 @@ void pins(Layer& l, const Page& page, int sel, const trmap::View& v, int left) {
         if (edge) { dx/=scale; dy/=scale; }
         int x=int(std::round(mid+dx)), y=int(std::round(l.h*.5+dy));
         const int size=minor && i!=sel ? r*3/4 : r;
-        if (!edge && std::hypot(x-lx,y-ly)<r+std::max(12.,std::min(26.,v.ppu*640))) {
+        if (!edge && std::hypot(x-lx,y-ly)<r+std::max(13.,l.h*.023)) {
             const int lift = y>4*r ? -r*3 : r*3;
             rect(l,x,y+std::min(0,lift),1,std::abs(lift),minor?0xff61e9cd:0xffffc64c);
             y+=lift;

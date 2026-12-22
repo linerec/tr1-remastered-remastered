@@ -11,7 +11,7 @@ from west90 import Shapes
 def body(oid):
     bus, cab = oid==138, oid==137
     w,l = (477,1360) if bus else (373,916) if cab else (360,867)
-    paint,trim = (1,12) if bus else (0,14) if cab else (2,13)
+    paint,trim = (3,14) if bus else (0,14) if cab else (2,13)
     roof = 872 if bus else 778 if cab else 696
     seat = 945 if bus else 108 if cab else 102
     front, rear = seat+265, seat-227
@@ -49,11 +49,11 @@ def body(oid):
     shell(paint,(191,w,front,l,26),(351,w,front,l,35),(409,w-15,front,l-11,40),
           (436,w-38,front,l-64,52))
     if bus:
-        shell(1,(420,w-8,-l,rear,49),(862,w-8,-l,rear,49))
-        shell(1,(851,w,-l,l,46),(1534,w,-l,l,49),(1615,w-16,-l+13,l-13,63),
+        shell(5,(420,w-8,-l,rear,49),(862,w-8,-l,rear,49))
+        shell(5,(851,w,-l,l,46),(1534,w,-l,l,49),(1615,w-16,-l+13,l-13,63),
               (1652,w-53,-l+39,l-39,84),(1667,w-122,-l+86,l-86,100))
         for h in (907,1582):
-            shell(5,(h-22,w+2,-l-2,l+2,57),(h+22,w+2,-l-2,l+2,57))
+            shell(3,(h-22,w+2,-l-2,l+2,57),(h+22,w+2,-l-2,l+2,57))
         for h in (666,1334):
             for d in (-1,1):
                 for k in range(5 if h==666 else 6):
@@ -63,16 +63,48 @@ def body(oid):
                     box(4,x+6*d,h,z,6,300,358,2)
                     box(11,x+11*d,h+69,z,5,9,372)
                     box(6,x+11*d,h-153,z,6,6,376)
+                    # Split opening lights with black rubber seals and a fine
+                    # bright lower rail. Leave the front cabin clear.
+                    if h==1334:
+                        box(0,d*(w+12),h-40,z,4,215,363)
+                        box(3,d*(w+15),h-40,z,4,204,350)
+                        box(11,d*(w+18),h+12,z,3,92,350)
+                    else:
+                        box(3,d*(w+12),h-45,z,4,187,353)
                 for sign in (-1,1):
                     if sign==1 and h==666:
                         continue
                     box(3,d*213,h,sign*(l+2),403,332,10)
                     box(4,d*213,h,sign*(l+9),379,302,7)
                     box(11,d*213,h+76,sign*(l+14),385,10,5)
-                box(12,d*(w+4),1021,0,12,119,1270)
-        box(0,0,1018,l+7,630,142,22,7)
-        for z in range(-1050,1150,305):
-            box(14,0,1118,z,638,27,30)
+        # Cream and navy municipal livery. Destination blinds on each end,
+        # framed operator boards, wheel arch trim and an offside grille.
+        for side in (-1,1):
+            box(0,0,1018,side*(l+7),630,142,22,7)
+            box(3,side*(w+3),1021,0,12,160,1290)
+            for h in (956,1086):
+                box(15,side*(w+8),h,0,5,7,1262)
+            for z in (-1160,91,597,1160):
+                box(7,side*(w+6),216,z,12,26,46,4)
+            for z in (-l*.64,l*.64):
+                for j in range(8):
+                    def arch(i):
+                        a=pi*i/8
+                        return side*(w+5),156+177*sin(a),z+177*cos(a)
+                    bar(0,arch(j),arch(j+1),10,6)
+            for h in (953,1540):
+                box(1,side*(w-74),h,-l-4,75,20,11,3)
+            box(6,side*(w-70),1538,l+3,66,20,11,3)
+            bar(0,(side*9,438,l-25),(side*9,858,l-25),7)
+            bar(11,(side*425,434,l-30),(side*425,848,l-30),14)
+        for z in (-690,0,690):
+            box(11,0,1661,z,430,10,260,20)
+            box(5,0,1666,z,406,2,227,20)
+        for h in (211,241,271,301,331,361,391):
+            box(0,0,h,-l-2,492,19,14,3)
+            box(11,0,h+7,-l-9,480,5,5)
+        for j in range(7):
+            box(0,w+1,230+j*24,-405,8,15,342)
     else:
         tail=-688 if cab else -553
         rake=60 if cab else 117
@@ -123,7 +155,11 @@ def body(oid):
             g.cyl(0,9 if d==1 else 8,(x,308,d*(l+18)),(0,0,d),42,12,14,34)
             box(7,x,382,d*(l+4),66,20,15,6)
         box(6,0,178,d*(l+6),w*2-16,46,60,26)
-        box(15 if d<0 else 5,0,133,d*(l+15),184,39,15,6)
+        if bus:
+            box(0,0,135,d*(l+20),210,46,20,6)
+            box(15 if d<0 else 6,0,135,d*(l+31),200,40,6,3)
+        else:
+            box(15 if d<0 else 5,0,133,d*(l+15),184,39,15,6)
         for z in (-l*.64,l*.64):
             r=156 if bus else 136
             for off,size,t,depth,m in ((0,r-8,r,64,10),(37,r,r-21,14,10),

@@ -16,6 +16,11 @@ float clampf(float v, float lo, float hi) {
     return std::max(lo, std::min(hi, v));
 }
 
+void wear_tyre(float& hp, float amount, DamageEvents& ev) {
+    if (hp > 0.f && amount >= hp) ev.tyre_burst = true;
+    hp = std::max(0.f, hp - amount);
+}
+
 float dist3(const Vec3& a, const Vec3& b) {
     const float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
     return std::sqrt(dx * dx + dy * dy + dz * dz);
@@ -250,7 +255,7 @@ void sync_parts_and_fire(HealthState& h, const VehicleDef& def, const UpgradeLev
                 safe_clear_bone(h, p.bone, &ev.shattered_glass);
                 safe_clear_bone(h, p.alt_bone, &ev.shattered_glass);
             } else if (frac < 0.60f && p.alt_bone > 0) {
-                safe_clear_bone(h, p.bone, nullptr);
+                if (safe_clear_bone(h, p.bone, nullptr)) ev.glass_cracked = true;
                 safe_set_bone(h, p.alt_bone);
             }
         } else if (h.part_hp[i] <= 0.f) {
@@ -565,7 +570,7 @@ DamageEvents apply_blast_impl(HealthState& h, const VehicleDef& def, const Upgra
     h.steering_hp = std::max(0.f, h.steering_hp - dmg * 0.45f);
     const int nwheels = wheel_count_effective(def);
     for (int i = 0; i < nwheels; ++i) {
-        h.tyre_hp[i] = std::max(0.f, h.tyre_hp[i] - dmg * 0.45f);
+        wear_tyre(h.tyre_hp[i], dmg * 0.45f, ev);
         h.susp_hp[i] = std::max(0.f, h.susp_hp[i] - dmg * 0.45f);
     }
     for (int i = 0; i < def.door_count && i < 8; ++i) {
@@ -693,7 +698,7 @@ DamageEvents apply_impact(HealthState& h, const VehicleDef& def, const UpgradeLe
         const int idx = wheel_idx_for_slot(def, slot, true);
         if (idx < 0 || idx >= 4) return;
         if (susp_dmg > 0.f) h.susp_hp[idx] = std::max(0.f, h.susp_hp[idx] - susp_dmg);
-        if (tyre_dmg > 0.f) h.tyre_hp[idx] = std::max(0.f, h.tyre_hp[idx] - tyre_dmg);
+        if (tyre_dmg > 0.f) wear_tyre(h.tyre_hp[idx], tyre_dmg, ev);
     };
 
     if (is_front) {
@@ -795,7 +800,7 @@ DamageEvents apply_gunshot(HealthState& h, const VehicleDef& def, const UpgradeL
         const WheelDef& w = def.wheels[i];
         if (dist3(local_hit, w.pos) <= w.radius * 1.45f) {
             const float mul = (upg.armour >= 2) ? 0.12f : 3.5f;
-            h.tyre_hp[i] = std::max(0.f, h.tyre_hp[i] - calibre_dmg * mul);
+            wear_tyre(h.tyre_hp[i], calibre_dmg * mul, ev);
             ev.sparks = (h.tyre_hp[i] <= 0.f);
             sync_parts_and_fire(h, def, upg, ev, true);
             return ev;
@@ -909,7 +914,7 @@ DamageEvents apply_fall(HealthState& h, const VehicleDef& def, const UpgradeLeve
     for (int i = 0; i < n; ++i) {
         h.susp_hp[i] = std::max(0.f, h.susp_hp[i] - dmg);
         if (land_vy > 105.f) {
-            h.tyre_hp[i] = std::max(0.f, h.tyre_hp[i] - (land_vy - 105.f) * 0.9f);
+            wear_tyre(h.tyre_hp[i], (land_vy - 105.f) * 0.9f, ev);
         }
     }
     if (land_vy > 110.f && def.caps.has_engine) {
@@ -1005,7 +1010,7 @@ DamageEvents step_damage(HealthState& h, const VehicleDef& def, const UpgradeLev
             if (h.wheel_burnout_ticks[i] < 1000000) h.wheel_burnout_ticks[i] += std::max(1, flat_inc);
             const float max_tyre = std::max(1.f, def.damage.tyre_hp * scale);
             const float wear = (slip - 0.45f) * (max_tyre / 2.5f) * dt;
-            h.tyre_hp[i] = std::max(0.f, h.tyre_hp[i] - wear);
+            wear_tyre(h.tyre_hp[i], wear, ev);
         }
 
         if (h.tyre_hp[i] <= 0.f) {

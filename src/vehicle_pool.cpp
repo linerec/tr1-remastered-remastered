@@ -888,7 +888,8 @@ bool VehicleRegistry::apply_direct_part_damage(VehicleInstance& inst, const veh:
         if (ieq(part_id, tbuf) || ieq(part_id, def.wheels[w].id)) {
             const bool was = h.tyre_hp[w] > 0.0f;
             h.tyre_hp[w] = (std::max)(0.0f, h.tyre_hp[w] - amount);
-            if (was && h.tyre_hp[w] <= 0.0f && def.wheels[w].tyre_bone >= 0 && def.caps.has_tyre_bones) {
+            out_ev.tyre_burst = was && h.tyre_hp[w] <= 0.0f;
+            if (out_ev.tyre_burst && def.wheels[w].tyre_bone >= 0 && def.caps.has_tyre_bones) {
                 out_ev.detached_bones |= (1u << def.wheels[w].tyre_bone);
             }
             return true;
@@ -3106,9 +3107,16 @@ void stabilize_vehicle_step(veh::SimState& s, const veh::VehicleDef& def, veh::W
         const float yr = gr.wall ? cg.floor : gr.floor;
         const float yl = gl.wall ? cg.floor : gl.floor;
         const float yx = gx.wall ? cg.floor : gx.floor;
-        const float mid_floor = 0.5f * (yf + yr);
-        const float true_terr_pitch = std::atan2(yr - yf, wb);
-        const float expected_slope_vy = -s.speed * std::sin(true_terr_pitch);
+        // The solver samples horizontal axle offsets and projects their
+        // heights with sin(pitch). Using atan here flattens a 1:2 ramp
+        // enough to lift the driven axle every tick.
+        const float grade = (yr - yf) / wb;
+        const bool road = def.archetype == veh::Archetype::Car && !gf.wall && !gr.wall &&
+                          std::fabs(grade) <= .8f;
+        const float mid_floor = road ? yf + fz*grade : 0.5f * (yf + yr);
+        const float slope = std::atan2(yr - yf, wb);
+        const float true_terr_pitch = road ? std::asin(grade) : slope;
+        const float expected_slope_vy = -s.speed * std::sin(slope);
         const bool jump_launch = (s.vy < expected_slope_vy - 24.0f);
         const float max_lift = (std::max)(18.0f, def.handling.susp_travel * 0.35f);
         const bool was_on_floor = (std::fabs(prev_y - mid_floor) <= max_lift + 64.0f);
@@ -3140,7 +3148,9 @@ void stabilize_vehicle_step(veh::SimState& s, const veh::VehicleDef& def, veh::W
 
             if (s.y < mid_floor - max_lift || s.y > mid_floor + max_lift) {
                 s.y = mid_floor;
-                s.vy = expected_slope_vy;
+                // Uphill travel is already applied by the tyre samples.
+                // Do not add it a second time as a vertical impulse.
+                s.vy = road && s.road_valid && expected_slope_vy < 0.f ? 0.f : expected_slope_vy;
                 const float travel = (std::max)(12.0f, (std::min)(1000.0f, def.handling.susp_travel));
                 const float stiff  = (std::max)(0.05f, (std::min)(5.0f, def.handling.susp_stiff));
                 const float comp_eq = (std::min)(6.0f / stiff, travel * 0.45f);

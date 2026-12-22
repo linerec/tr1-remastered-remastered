@@ -330,6 +330,9 @@ bool estate_tick(uint8_t* lara){
         const float incoming=std::fabs(c.speed);
         estate::tick(c,w,input,r.stop);
         street::state().rider={estate::pose(c),c.speed,c.model};
+        if (c.blocked && incoming>14.f)
+            veh_audio::push_cue_3d(veh::impact_sound(incoming,false),std::fmin(1.f,.25f+incoming/125.f),
+                                   c.x/1024,c.y/1024,c.z/1024);
         if (c.blocked && w.contactedCar) street_crash(lara,incoming,true,w.contactedCar);
         w.motion=false;
         if(street::state().ready){
@@ -406,6 +409,9 @@ bool estate_tick(uint8_t* lara){
     }
     EngineSound e;
     e.on=r.phase==RIDING;e.load=r.stop?0:input.gas;e.rpm=c.rpm;e.gain=g_engine_volume*.82f;
+    e.car_model=c.model;e.speed=c.speed;e.top_speed=street::spec(c.model).top;
+    e.gear=c.gear+1;e.redline=c.redline();e.shifting=c.shiftTicks>0;
+    e.slip=input.hand?estate::clip(std::fabs(c.speed)/120.f,0,1):0.f;
     sound::engine(e,c.x/1024,c.y/1024,c.z/1024);
     if(r.phase==GETTING_ON && r.transfer) {
         if(r.frame<8)++r.frame;

@@ -72,7 +72,8 @@ def write(path, D, ao, ids=IDS):
     b = b'TRM\x02' + struct.pack('<I', len(groups)) + head + struct.pack('<I', len(ids)) + struct.pack('<%dH' % len(ids), *ids)
     b += b'\0' * (-len(b) % 4) + struct.pack('<III', 0, n, len(u)) + np.concatenate(idx).astype('<u2').tobytes()
     b += b'\0' * (-len(b) % 4) + u.tobytes()
-    open(path, 'wb').write(b)
+    with open(path, 'wb') as output:
+        output.write(b)
     return len(u), n // 3
 
 

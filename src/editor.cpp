@@ -498,7 +498,7 @@ DWORD WINAPI ui_thread(LPVOID) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
-        const bool want = g_on.load() && fresh();
+        const bool want = !testctl::background_window() && g_on.load() && fresh();
         if (want && !g_hook) {
             g_hook = SetWindowsHookExW(WH_MOUSE_LL, ui_mouse, reinterpret_cast<HINSTANCE>(&__ImageBase), 0);
             if (!g_hook) log("editor: mouse hook failed (%lu)", GetLastError());
@@ -518,7 +518,7 @@ DWORD WINAPI ui_thread(LPVOID) {
                 summary = g_prompt_summary;
             }
         }
-        if (open && !g_prompt_wnd.load()) prompt_open(summary);
+        if (open && !testctl::background_window() && !g_prompt_wnd.load()) prompt_open(summary);
         HWND pw = g_prompt_wnd.load();
         if (pw && !g_on.load()) DestroyWindow(pw);
     }
@@ -537,6 +537,7 @@ float g_saved_hour = -1.f;
 bool g_hour_touched = false, g_mode_touched = false;
 bool g_lara_moved = false;
 bool g_overlay = true, g_xray = false, g_help = true;
+std::atomic<bool> g_clean_view{false}; // test channel: inspect a saved viewpoint without editing its basket
 
 trmap::Level g_L;
 int g_level = -1000;
@@ -668,6 +669,27 @@ int find_room(int x, int y, int z, int from) {
     for (int i = 0; i < static_cast<int>(g_L.rooms.size()); ++i)
         if (inside(i, x, y, z)) return i;
     return -1;
+}
+
+// Above an outdoor ceiling there is no gameplay sector. Seed the portal
+// walk at the ground under the free camera, rather than the last street
+// visited (which can be hundreds of blocks away). Do not turn void into
+// a pickable sector or move the camera itself.
+int aerial_room(int x,int y,int z,int previous) {
+    if (g_level!=0 || g_L.rooms.size()!=253 || y>=-12000) return previous;
+    double best=1.e30;
+    int result=previous;
+    for (int i=0;i<int(g_L.rooms.size());++i) {
+        const auto& r=g_L.rooms[i];
+        if (r.twin || r.water || r.nx<3 || r.nz<3) continue;
+        const int u=(std::max)(r.x+1024,(std::min)(x,r.x+(r.nx-1)*1024-1));
+        const int v=(std::max)(r.z+1024,(std::min)(z,r.z+(r.nz-1)*1024-1));
+        const int k=sector_of(r,u,v);
+        if (k<0 || r.floor[k]==trmap::kWall || r.ceil[k]>-40) continue;
+        const double dx=double(x)-u, dz=double(z)-v, distance=dx*dx+dz*dz;
+        if (distance<best) { best=distance; result=i; }
+    }
+    return result;
 }
 
 // ---- the ray from the pointer
@@ -1554,6 +1576,7 @@ void enter(int x, int y, int z, int tx, int ty, int tz) {
 
 
 void leave(const char* why) {
+    g_clean_view = false;
     placement::cancel();
     g_on = false;
     g_switch_ms = GetTickCount64();
@@ -1764,6 +1787,10 @@ bool tick(int* x, int* y, int* z, int* tx, int* ty, int* tz) {
     // On and off: F8 ([editor] key) or ` switch, Esc switches off. A press is the key going down while the game itself
     // is in front (keys typed in other windows are theirs); a press that does nothing is logged with why it did not,
     // and makes a low beep.
+    static bool recording_key=false;
+    const bool f7=focus && !g_prompt_open.load() && (GetAsyncKeyState(VK_F7)&0x8000)!=0;
+    if (in_level && f7 && !recording_key && g_cfg.key!=VK_F7) editor_record_requested()=true;
+    recording_key=f7;
     const int fake = g_fake_press.exchange(0);
     const bool f8 = fake == 1 || (GetAsyncKeyState(static_cast<int>(g_cfg.key)) & 0x8000) != 0;
     const bool bq = fake == 2 || (g_cfg.backquote && (GetAsyncKeyState(VK_OEM_3) & 0x8000) != 0);
@@ -1908,7 +1935,7 @@ bool tick(int* x, int* y, int* z, int* tx, int* ty, int* tz) {
     const int ex = iround(g_cam.x), ey = iround(g_cam.y), ez = iround(g_cam.z);
     const int room = find_room(ex, ey, ez, g_cam.room);
     g_cam.inside = room >= 0;
-    if (room >= 0) g_cam.room = room;
+    g_cam.room = room >= 0 ? room : aerial_room(ex,ey,ez,g_cam.room);
     if (g_cam.room >= 0) *reinterpret_cast<int16_t*>(g_base + tr1::RVA_CAMERA_ROOM) = static_cast<int16_t>(g_cam.room);
 
     // clicks: a pick, or an area when dragged
@@ -2039,6 +2066,7 @@ bool editor_test(const char* line) {
     while (*rest == ' ') ++rest;
     double a[6] = {};
     const int k = sscanf_s(rest, "%lf %lf %lf %lf %lf %lf", &a[0], &a[1], &a[2], &a[3], &a[4], &a[5]);
+    if (!strcmp(op, "record")) { editor_record_requested()=true; return true; }
     if (!strcmp(op, "on")) {
         if (g_on.load() || !tr1::lara_item()) return g_on.load();
         const int32_t* p = reinterpret_cast<const int32_t*>(g_base + tr1::RVA_CAMERA_POS_X);
@@ -2092,6 +2120,7 @@ bool editor_test(const char* line) {
         clamp_ptr(iround(a[2]), iround(a[3]));
         return true;
     }
+    if (!strcmp(op, "clean") && k >= 1) { g_clean_view = a[0] != 0; return true; }
     if (!strcmp(op, "overlay") && k >= 1) { g_overlay = a[0] != 0; g_geo_dirty = true; return true; }
     if (!strcmp(op, "xray") && k >= 1) { g_xray = a[0] != 0; return true; }
     if (!strcmp(op, "help") && k >= 1) { g_help = a[0] != 0; return true; }
@@ -2137,7 +2166,7 @@ bool editor_camera(int* x, int* y, int* z, int* tx, int* ty, int* tz) {
 }
 
 bool editor_frame(EdFrame* out, unsigned have_version) {
-    if (!g_on.load()) return false;
+    if (!g_on.load() || g_clean_view.load()) return false;
     std::lock_guard<std::mutex> lk(g_frame_mx);
     if (have_version != g_frame.version) {
         out->tris = g_frame.tris;
@@ -2157,6 +2186,7 @@ void editor_set_proj(float sx, float sy) {
 }
 
 bool editor_hud(std::wstring* text, unsigned* version, int* px, int* py, int* dx, int* dy) {
+    if (g_clean_view.load()) return false;
     if (!g_on.load()) {   // just switched off: a line that says so, for 2 s
         if (!g_left_note.load() || GetTickCount64() - g_switch_ms.load() > 2000) return false;
         constexpr unsigned kNoteVer = 0xFFFFFF01u;

@@ -18,6 +18,7 @@
 #include <vector>
 
 namespace trmod {
+void map_board_test(const char* cmd);
 namespace testctl {
 namespace {
 
@@ -28,13 +29,14 @@ HWND g_give_back = nullptr;
 ULONGLONG g_give_until = 0;
 constexpr ULONGLONG kGiveBackMs = 30000;
 // trr_test.ini [test] window=x,y,w,h: the game window is kept there (it grows itself when a level loads otherwise)
-bool g_win_on = false;
 int g_win[4] = {};
 std::wstring g_cmd, g_done;
 std::deque<std::string> g_queue;
 int g_ran = 0;
 bool g_busy = false;       // a file's commands are running (or the last picture is not taken yet)
 int g_wait = 0;            // ticks the queue still waits
+ViewSweep g_sweep;
+int16_t g_test_axes[2] = {};
 uint32_t g_keys = 0;       // keys held
 int g_keys_left = 0;       // for so many more ticks
 
@@ -43,6 +45,7 @@ std::mutex g_shot_mx;
 std::string g_shot_path;   // empty: none asked
 bool g_shot_done = false, g_shot_ui = false;
 int g_shot_map = -2;
+std::string g_burst_path;
 
 using SwapFn = BOOL(WINAPI*)(HDC);
 SwapFn g_swap = nullptr;
@@ -81,7 +84,7 @@ bool gl_load() {
     return gl.ok;
 }
 
-void take_shot(HDC dc, const std::string& path, bool with_ui, int map) {
+void take_shot(HDC dc, const std::string& path, bool with_ui, int map, FILE* stream = nullptr) {
     HWND w = WindowFromDC(dc);
     RECT rc{};
     if (!w || !GetClientRect(w, &rc) || rc.right <= 0 || rc.bottom <= 0 || !gl_load()) {
@@ -100,12 +103,22 @@ void take_shot(HDC dc, const std::string& path, bool with_ui, int map) {
     gl.ReadBuffer(BACK);
     gl.PixelStorei(PACK_ALIGN, 1);
     gl.BindBuffer(PACK_BUF, 0);
-    std::vector<uint8_t> px(static_cast<size_t>(width) * height * 4), flip(px.size());
+    std::vector<uint8_t> px(static_cast<size_t>(width) * height * 4);
     gl.ReadPixels(0, 0, width, height, RGBA, UBYTE, px.data());
     gl.BindBuffer(PACK_BUF, static_cast<GLuint>(pbo));
     gl.PixelStorei(PACK_ALIGN, align);
     gl.BindFramebuffer(READ_FB, static_cast<GLuint>(fb));
     gl.ReadBuffer(static_cast<GLenum>(rb));
+    if (stream) {
+        const ULONGLONG ms = GetTickCount64();
+        if (fwrite(&width,4,1,stream)!=1 || fwrite(&height,4,1,stream)!=1 ||
+            fwrite(&ms,8,1,stream)!=1 || fwrite(px.data(),1,px.size(),stream)!=px.size()) {
+            log("testctl: burst write failed");
+            burst_left().store(1);
+        }
+        return;
+    }
+    std::vector<uint8_t> flip(px.size());
     for (int y = 0; y < height; ++y) {   // GL's rows go up; opaque
         const uint8_t* s = px.data() + static_cast<size_t>(height - 1 - y) * width * 4;
         uint8_t* d = flip.data() + static_cast<size_t>(y) * width * 4;
@@ -140,7 +153,7 @@ void take_shot(HDC dc, const std::string& path, bool with_ui, int map) {
 }
 
 BOOL WINAPI swap_hook(HDC dc) {
-    if (g_win_on) {
+    if (background_window()) {
         HWND w = WindowFromDC(dc);
         RECT r{};
         if (w && GetWindowRect(w, &r) && (r.left != g_win[0] || r.top != g_win[1] || r.right - r.left != g_win[2] ||
@@ -172,6 +185,26 @@ BOOL WINAPI swap_hook(HDC dc) {
         std::lock_guard<std::mutex> lk(g_shot_mx);
         g_shot_done = true;
     }
+    if (burst_left().load() > 0) {
+        static FILE* output = nullptr;
+        if (!output && fopen_s(&output, g_burst_path.c_str(), "wb") != 0) {
+            log("testctl: cannot start burst");
+            burst_left().store(0);
+        } else if (output) {
+            RECT client{};
+            if (!GetClientRect(WindowFromDC(dc), &client) || client.right > 1024 || client.bottom > 720)
+                burst_left().store(1);
+            else take_shot(dc, g_burst_path, false, -2, output);
+            if (burst_left().load() == 1) {
+                fclose(output);
+                output = nullptr;
+                log("testctl: burst closed");
+            }
+            --burst_left();
+        }
+    }
+    if (offscreen().load() && background_window() && GetForegroundWindow()!=WindowFromDC(dc))
+        return TRUE;
     return g_swap(dc);
 }
 
@@ -240,11 +273,28 @@ bool run_queue() {
         ++g_ran;
         std::string op;
         in >> op;
-        if (op == "hold") {
+        if (op == "offscreen" && background_window()) {
+            int on=0;
+            in >> on;
+            offscreen().store(on==1);
+            log("testctl: offscreen %d",int(offscreen().load()));
+        } else if (op == "sweep" && background_window()) {
+            if (!g_sweep.read(in)) log("testctl: invalid sweep");
+        } else if (op == "mouseinfo") {
+            remote_mouse_test_status();
+        } else if (op == "hold") {
             std::string keys;
             int ticks = 0;
             in >> keys >> ticks;
-            if (parse_keys(keys, g_keys)) g_keys_left = ticks;
+            int x=0,y=0;
+            if (!(in >> x >> y)) x=y=0;
+            if (x < -256 || x > 256 || y < -256 || y > 256) {
+                log("testctl: hold: axes out of range");
+            } else if (parse_keys(keys, g_keys)) {
+                g_test_axes[0]=static_cast<int16_t>(x);
+                g_test_axes[1]=static_cast<int16_t>(y);
+                g_keys_left=ticks;
+            }
             else log("testctl: hold: no key '%s'", keys.c_str());
         } else if (op == "release") {
             g_keys = 0;
@@ -336,6 +386,10 @@ bool run_queue() {
             std::string k;
             int speed = -1;
             in >> k >> speed;
+            if (k == "gap" && background_window()) {
+                if (speed >= 0 && speed <= 120) weather_gap().store(speed);
+                continue;
+            }
             if (k == "clear") weather::set(weather::Clear);
             else if (k == "rain") weather::set(weather::Rain);
             else if (k == "snow") weather::set(weather::Snow);
@@ -353,11 +407,26 @@ bool run_queue() {
             std::getline(in >> std::ws, rest);
             if (!editor_test(rest.c_str())) log("testctl: editor refused: %s", rest.c_str());
         } else if (op == "tp") {
+            g_sweep.left=0;
             int x = 0, y = 0, z = 0, room = -1;
             double yaw = 0;
             in >> x >> y >> z >> room >> yaw;
             if (in) teleport(x, y, z, room, yaw);
             else log("testctl: tp needs x y z room yaw");
+        } else if (op == "burst") {
+            int count = 0;
+            std::string path;
+            if (in >> count && std::getline(in >> std::ws, path) && !path.empty() &&
+                count > 0 && count <= 1200 && !burst_left().load()) {
+                g_burst_path = path;
+                burst_left().store(count);
+            } else log("testctl: invalid or overlapping burst");
+        } else if (op=="board") {
+            std::string args;
+            if(std::getline(in >> std::ws,args))map_board_test(args.c_str());
+        } else if (op=="mapclick") {
+            int x=0,y=0;
+            if (in>>x>>y) map_click_test(x,y);
         } else if (op == "shot" || op == "shotui" || op == "shotmap") {
             int target = -2;
             if (op == "shotmap" && (!(in>>target) || target < -1)) continue;
@@ -387,8 +456,14 @@ void install() {
     wchar_t win[64] = L"";
     const std::wstring ini = std::wstring(module_dir()) + L"\\trr_test.ini";
     if (GetPrivateProfileStringW(L"test", L"window", L"", win, 64, ini.c_str()) > 0 &&
-        swscanf_s(win, L"%d,%d,%d,%d", &g_win[0], &g_win[1], &g_win[2], &g_win[3]) == 4 && g_win[2] >= 160 && g_win[3] >= 120)
-        g_win_on = true;
+        swscanf_s(win, L"%d,%d,%d,%d", &g_win[0], &g_win[1], &g_win[2], &g_win[3]) == 4 && g_win[2] >= 160 && g_win[3] >= 120) {
+        background_window() = true;
+        if (!remote_mouse_isolate(g_win[2], g_win[3])) {
+            // Do not let an unattended launcher send Enter into an unprotected game.
+            log("testctl: mouse isolation unavailable, background commands disabled");
+            return;
+        }
+    }
     const std::wstring focus = std::wstring(module_dir()) + L"\\trr_focus.txt";
     FILE* ff = nullptr;
     if (_wfopen_s(&ff, focus.c_str(), L"r") == 0 && ff) {
@@ -411,7 +486,7 @@ void install() {
     }
     g_on = true;
     log("testctl: on (trr_test.ini): commands from %ls; the window %s", g_cmd.c_str(),
-        g_win_on ? "kept where [test] window= says" : "where the game puts it");
+        background_window() ? "kept where [test] window= says" : "where the game puts it");
 }
 
 uint32_t poll(uint32_t flags, void* block) {
@@ -441,12 +516,23 @@ uint32_t poll(uint32_t flags, void* block) {
         g_busy = false;
         write_done();
     }
+    if (g_sweep.left) {
+        if (!block || !game_in_level() || *reinterpret_cast<int32_t*>(g_base+tr1::RVA_LEVEL_NUMBER)!=0) {
+            g_sweep.left=0;
+        } else {
+            auto* view=reinterpret_cast<int16_t*>(static_cast<uint8_t*>(block)+4);
+            g_sweep.step(view[0],view[tr1::CAMERA_INPUT_PITCH/2]);
+            view[1]=view[0];
+            view[6]=view[tr1::CAMERA_INPUT_PITCH/2];
+        }
+    }
     if (g_keys_left > 0) {
         --g_keys_left;
         flags |= g_keys;
-        if (block) {   // the keys, not the stick
+        if (block) {
             int16_t* axes = static_cast<int16_t*>(block);
-            axes[0] = axes[1] = 0;
+            axes[0] = g_test_axes[0];
+            axes[1] = g_test_axes[1];
         }
     }
     return flags;

@@ -30,6 +30,9 @@ struct Input {
 struct SimState {
     float x = 0, y = 0, z = 0, yaw = 0, pitch = 0, roll = 0;
     float vx = 0, vy = 0, vz = 0, speed = 0, yaw_rate = 0, steer = 0, lean = 0;
+    // Consecutive tyre samples for following a continuous uphill surface.
+    float road_y[4] = {}, road_x = 0, road_z = 0;
+    bool road_valid = false;
     float wheel_spin[4] = {}, wheel_comp[4] = {}, wheel_slip[4] = {};
     bool wheel_ground[4] = {true, true, true, true};
     int gear = 1, shift_ticks = 0, back_wait = 0;
@@ -40,7 +43,9 @@ struct SimState {
     int hop_charge = 0, hop_land_ticks = 0;
     float crank_angle = 0;
     float crash_dv = 0, crash_mass_ratio = 1.f, landed_vy = 0;
+    float scrape_speed = 0; // sliding along a static obstacle, units/tick
     Vec3 crash_local{};
+    Vec3 crash_normal{}; // toward the contacted face, in world axes
     int crash_other_instance = -1;
     bool submerged = false;
 };
@@ -54,7 +59,8 @@ void apply_blast_impulse(SimState& s, float lift_vy, float push_vx, float push_v
 void step_traffic_ai(SimState& s, WorldQuery& w, const VehicleDef& def,
                      const UpgradeLevels& upg, const DriveEffects& dmg,
                      float target_x, float target_z, float target_speed, bool yield_stop);
-void resolve_vehicle_crash(SimState& a, float mass_a, SimState& b, float mass_b, Vec3 normal_ab);
+// Returns the other vehicle's speed change for this contact only.
+float resolve_vehicle_crash(SimState& a, float mass_a, SimState& b, float mass_b, Vec3 normal_ab);
 float wrap_angle(float rad);
 
 }} // namespace trmod::veh

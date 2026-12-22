@@ -56,6 +56,11 @@ void drive(size_t k,uint8_t* lara) {
             const int gap=street::leadDistance(car,d.object,street_pose(other),model);
             if(gap>=0 && (lead<0 || gap<lead))lead=gap;
         }
+        if (g_sess.rooms && junctions::installed().load(std::memory_order_relaxed)==g_sess.rooms) {
+            const auto spec=street::spec(d.object);
+            const int gap=junctions::gap(car.x,car.z,car.yaw,spec.front,r.motor.speed,g_sess.timer%780);
+            if (gap>=0 && (lead<0 || gap<lead)) lead=gap;
+        }
         const bool foot=!bike_riding();
         const int speed=r.motor.advance(car,d.object,street_pose(lara),lane.walk_speed,lead,
                                         state.yield[r.item],foot,foot && lara_free(lara));

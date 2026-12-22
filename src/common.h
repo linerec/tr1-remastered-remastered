@@ -18,6 +18,10 @@ void log(const char* fmt, ...);
 
 // --- configuration (trr.ini next to the proxy DLL, read once at startup; a 1.x trmod.ini is read if there is no trr.ini) ---
 bool cfg_testing();   // a trr_test.ini is there
+namespace testctl {
+// Set once during proxy startup, before the input/UI threads start.
+inline bool& background_window() { static bool on = false; return on; }
+}
 int  cfg_int(const wchar_t* section, const wchar_t* key, int def);
 UINT cfg_vk(const wchar_t* section, const wchar_t* key, const wchar_t* def_name);
 void cfg_str(const wchar_t* section, const wchar_t* key, const wchar_t* def, wchar_t* out, int out_len);
@@ -193,6 +197,7 @@ extern Mod map_mod;         // map.cpp: press a key for a map of where she has b
 extern Mod minimap_mod;     // map.cpp: the same map, small and round, in a corner while playing ([minimap])
 // map.cpp: the map is on screen (any thread); the control phase should hold the game for it (game thread).
 bool map_is_open();
+void map_click_test(int x,int y);
 bool map_render_test(uint32_t* pixels, int w, int h, int target);
 bool map_holds_game();
 // giveall.cpp: give every gun with ammo (weapons) and / or medipacks plus every item lying in the level (items) on the
@@ -366,7 +371,9 @@ bool crosshair_on();                           // the aim mode crosshair is want
 void crosshair_set(bool on);                   // switch it (the weapon wheel's Crosshair button). Any thread.
 
 // --- remote-desktop mouse look (remote_mouse.cpp) ---
-void remote_mouse_init();                      // reads [camera] remote_mouse / remote_mouse_edge; hooks only when on
+bool remote_mouse_isolate(int width, int height);  // background test window only
+void remote_mouse_test_status();
+void remote_mouse_init();                      // reads [camera] remote_mouse / remote_mouse_edge
 bool remote_mouse_on();                        // [camera] remote_mouse is active. Any thread.
 void remote_mouse_set(bool on);                // switch at runtime (Customize). Any thread.
 void remote_mouse_tick();                      // overlay thread: logs once if look runs without reaching pinned sites

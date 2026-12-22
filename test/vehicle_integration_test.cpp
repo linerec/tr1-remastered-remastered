@@ -1068,10 +1068,11 @@ struct Round3PopBackend final : public IItemReservationBackend {
 
 struct WalledCorridorWorld final : public veh::WorldQuery {
     float floor_y = 2560.0f;
+    bool church_drive = false;
     float min_x   = 19.0f * 1024.0f; // TR1 1024-u sector boundaries (matching Westborough high street)
     float max_x   = 25.0f * 1024.0f;
 
-    GroundSample at(float x, float y, float /*z*/) override {
+    GroundSample at(float x, float y, float z) override {
         GroundSample g{};
         if (x < min_x || x > max_x) {
             g.wall = true;
@@ -1081,6 +1082,11 @@ struct WalledCorridorWorld final : public veh::WorldQuery {
         g.floor = floor_y;
         g.ceiling = -32000.0f;
         g.surface = Surface::Asphalt;
+        if (church_drive && z >= 0) {
+            g.surface = Surface::Gravel;
+            g.floor -= std::floor((std::min)(2560.f,z*.5f)
+                     + (std::max)(0.f,(std::min)(256.f,(z-5120.f)*.25f)));
+        }
         return g;
     }
     bool solid(float /*x*/, float /*y*/, float /*z*/, float* dx, float* dz,
@@ -1264,6 +1270,30 @@ void test_round3_fixes(const DefBank& bank) {
         lod_stats().reset_window(&shd, &scls, &scul, &swrk, &sfrm);
         check(sfrm == 1u && shd == 6u && scls == 17u && scul == 9u && swrk == 1u && downgraded_passes == 6,
               "Round 3.2: 3-pass render frame deduplicates to exact unique cars (hd=6 classic=17 culled=9) and caps HD at 6");
+    }
+
+    // Include the runtime attitude guard. Testing the solver alone misses
+    // a rear axle unloaded by a second pitch correction after each tick.
+    if (wd) {
+        WalledCorridorWorld ramp;
+        ramp.church_drive = true;
+        Input gas{};
+        gas.gas = 1;
+        for (float start : {-2560.f, 325.f, 1700.f}) {
+            SimState s;
+            veh::place(s,ramp,*wd,22528,2560,start,0);
+            // Start with a small rollback at the seam between street and hill.
+            if (start == 325.f) s.speed = s.vz = -1.4f;
+            float slowest = 0;
+            for (int i=0; i<180 && s.z<7200; ++i) {
+                const float x=s.x, y=s.y, z=s.z;
+                veh::step(s,gas,ramp,*wd,{},{},0,1);
+                stabilize_vehicle_step(s,*wd,ramp,x,y,z);
+                slowest = (std::min)(slowest,s.speed);
+            }
+            check(s.z >= 7200 && slowest > -3 && s.speed > 30 && std::fabs(s.y+256)<90,
+                  "Wendover clears the gravel church ramp with runtime stabilization");
+        }
     }
 
     // Round 3 Fix 3: Scripted drive aldwych_gt ("g90 r15 g40 b30") stays on floor, collides with walls, believable 3s distance

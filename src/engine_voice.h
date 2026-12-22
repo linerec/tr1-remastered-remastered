@@ -11,6 +11,10 @@ struct EngineSound {
     bool on = false;
     float rpm = 1000, load = 0;    // crankshaft turns a minute; the throttle 0..1
     float gain = 1, pan = 0;       // how loud where the listener is; -1 left .. 1 right
+    // Legacy street cars send their own engine and road parameters.
+    int car_model = 0, gear = 0;
+    float speed = 0, top_speed = 220, redline = 6500, slip = 0;
+    bool shifting = false;
 };
 
 class EngineVoice {

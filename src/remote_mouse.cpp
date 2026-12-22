@@ -1,5 +1,5 @@
 // Mouse look over a streamed single window: hooks tomb123.exe's GetCursorPos, GetWindowRect and
-// SetCursorPos IAT slots (only when enabled) and filters strictly by return address into the
+// SetCursorPos slots (also SetCursor for background tests), filtered by return address into the
 // mouse-look function 0x53D0..0x553A (see remote_mouse.h).
 #include <intrin.h>
 
@@ -15,6 +15,7 @@ namespace {
 
 using GetCursorPosFn = BOOL(WINAPI*)(LPPOINT);
 using SetCursorPosFn = BOOL(WINAPI*)(int, int);
+using SetCursorFn = HCURSOR(WINAPI*)(HCURSOR);
 using GetWindowRectFn = BOOL(WINAPI*)(HWND, LPRECT);
 
 uint8_t* g_exe = nullptr;
@@ -35,6 +36,9 @@ std::atomic<uint32_t> g_reset_gen{0};
 
 // Game-thread state (only touched from tomb123.exe 0x53D0..0x553A).
 rmouse::HookLogic g_logic;
+rmouse::TestPointer g_test_pointer;   // immutable once the callbacks are installed
+SetCursorFn g_orig_set_cursor = nullptr;
+std::atomic<unsigned> g_reads{0}, g_warps{0}, g_restores{0}, g_hides{0};
 LARGE_INTEGER g_qpc_freq{};
 LARGE_INTEGER g_qpc_prev{};
 bool g_qpc_have = false;
@@ -70,6 +74,12 @@ BOOL WINAPI hook_get_cursor_pos(LPPOINT pt) {
         return g_orig_get_cursor_pos(pt);
 
     g_matched_call.store(true, std::memory_order_relaxed);
+    if (g_test_pointer.active()) {
+        const auto centre = g_test_pointer.position();
+        *pt = {centre.x, centre.y};
+        g_reads.fetch_add(1, std::memory_order_relaxed);
+        return TRUE;
+    }
     const bool enabled = g_enabled.load(std::memory_order_acquire);
     const uint32_t gen = g_reset_gen.load(std::memory_order_acquire);
     bool gen_changed = false;
@@ -123,6 +133,11 @@ BOOL WINAPI hook_get_cursor_pos(LPPOINT pt) {
 BOOL WINAPI hook_get_window_rect(HWND hwnd, LPRECT r) {
     if (r && rmouse::classify_return(_ReturnAddress(), g_exe) == rmouse::CallSite::GetWindowRect) {
         g_matched_call.store(true, std::memory_order_relaxed);
+        if (g_test_pointer.active()) {
+            const auto& win = g_test_pointer.window;
+            *r = {win.left, win.top, win.right, win.bottom};
+            return TRUE;
+        }
         rmouse::Rect cached{};
         if (g_logic.on_get_window_rect(&cached)) {
             r->left = cached.left;
@@ -135,8 +150,21 @@ BOOL WINAPI hook_get_window_rect(HWND hwnd, LPRECT r) {
     return g_orig_get_window_rect(hwnd, r);
 }
 
+HCURSOR WINAPI test_set_cursor(HCURSOR cursor) {
+    if (!cursor && g_test_pointer.suppress(rmouse::classify_return(_ReturnAddress(), g_exe))) {
+        g_hides.fetch_add(1, std::memory_order_relaxed);
+        return GetCursor();
+    }
+    return g_orig_set_cursor(cursor);
+}
+
 BOOL WINAPI hook_set_cursor_pos(int x, int y) {
     const rmouse::CallSite site = rmouse::classify_return(_ReturnAddress(), g_exe);
+    if (g_test_pointer.suppress(site)) {
+        auto& count = site == rmouse::CallSite::SetCursorPosWarp ? g_warps : g_restores;
+        count.fetch_add(1, std::memory_order_relaxed);
+        return TRUE;
+    }
     if (site == rmouse::CallSite::SetCursorPosWarp) {
         g_matched_call.store(true, std::memory_order_relaxed);
         if (g_logic.on_set_cursor_warp()) return TRUE;
@@ -219,6 +247,17 @@ bool ensure_hooked() {
         log("remote mouse: IAT slot SetCursorPos not writable (%lu); left alone", GetLastError());
         return false;
     }
+    if (g_test_pointer.active()) {
+        auto** s_cursor = reinterpret_cast<void**>(g_exe + rmouse::RVA_IAT_SET_CURSOR);
+        g_orig_set_cursor = reinterpret_cast<SetCursorFn>(*s_cursor);
+        if (!g_orig_set_cursor || !write_iat(s_cursor, reinterpret_cast<void*>(&test_set_cursor))) {
+            write_iat(s_set, reinterpret_cast<void*>(g_orig_set_cursor_pos));
+            write_iat(s_rect, reinterpret_cast<void*>(g_orig_get_window_rect));
+            write_iat(s_get, reinterpret_cast<void*>(g_orig_get_cursor_pos));
+            log("testctl: could not isolate the mouse-look hide call");
+            return false;
+        }
+    }
     g_hooked = true;
     g_hooked_atomic.store(true, std::memory_order_release);
     log("remote mouse: hooked tomb123.exe IAT (GetCursorPos +0x%X, GetWindowRect +0x%X, SetCursorPos +0x%X) "
@@ -230,7 +269,22 @@ bool ensure_hooked() {
 
 }  // namespace
 
+bool remote_mouse_isolate(int width, int height) {
+    // proxy startup, before the normal camera configuration or any menu thread
+    g_test_pointer.window = {0, 0, width, height};
+    if (!ensure_hooked()) return false;
+    log("testctl: desktop mouse isolated for the test window");
+    return true;
+}
+
+void remote_mouse_test_status() {
+    log("testctl: mouse isolated=%d reads=%u blocked: warp=%u restore=%u hide=%u",
+        int(g_test_pointer.active() && g_hooked_atomic.load()), g_reads.load(), g_warps.load(),
+        g_restores.load(), g_hides.load());
+}
+
 void remote_mouse_init() {
+    if (testctl::background_window()) return;
     int edge = cfg_int(L"camera", L"remote_mouse_edge", 50);
     if (edge < 0) edge = 0;
     if (edge > 100) edge = 100;
@@ -247,6 +301,7 @@ void remote_mouse_init() {
 bool remote_mouse_on() { return g_enabled.load(std::memory_order_acquire); }
 
 void remote_mouse_set(bool on) {
+    if (testctl::background_window()) return;
     if (on) {
         if (!ensure_hooked()) {
             g_enabled.store(false, std::memory_order_release);

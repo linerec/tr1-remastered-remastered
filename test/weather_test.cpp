@@ -3,7 +3,9 @@
 #include <cmath>
 
 #include "../src/weather.h"
+#include "../src/home_land.h"
 
+#include "../src/home_stability.h"
 using namespace trmod;
 
 static int g_fail = 0;
@@ -14,6 +16,125 @@ static void check(bool ok, const char* what) {
 static void run(float seconds) { for (float t = 0; t < seconds; t += 0.05f) weather::tick(0.05f); }
 
 int main() {
+    {
+        const auto xs = land::axis(-32,192), zs = land::axis(-24,464);
+        bool grid = true, valid = true;
+        for (const auto* a : {&xs,&zs})
+            for (size_t i=1; i<a->size(); ++i) grid = grid && (*a)[i] > (*a)[i-1];
+        for (int z=-10; z<=458; ++z)
+            for (int x=-19; x<=216; ++x) {
+                auto s=land::sample(float(x),float(z));
+                valid = valid && s.y > -65000.f && s.y < 8000.f && s.water>=0.f && s.water<=1.f;
+            }
+        check(grid && xs.front() < -4000 && zs.back() > 4000, "continuous country grid through distant hills");
+        check(valid, "height defined throughout the estate, city, coast and northern road");
+        check(land::surfaced(51,196) && land::surfaced(42,450) && land::surfaced(-1,160) &&
+              !land::surfaced(72,278) && !land::surfaced(-19,151) && !land::surfaced(30,458),
+              "keep the background behind the streets, inn and A-road");
+        check(land::sample(51,196).y>2560 && land::sample(42,450).y>2560 &&
+              land::sample(-16,172).y>2560, "terrain stays beneath town, A-road and inn");
+        check(land::sample(72,140).y>5120 && land::sample(194,210).y>5120 &&
+              land::sample(-32,140).water>.9f, "river meets valley and sea remains open");
+        check(land::sample(-44,196).y<0 && land::sample(106,380).y<0,
+              "hills on the exposed west side and beyond the road");
+    }
+    {
+        weather::Fleet f{};
+        f.count=1;
+        f.boarded_item=f.car[0].item_idx=12;
+        f.car[0].rear=1020.f;
+        check(weather::driving_cover(f,0,-3000)==0, "no fade on an empty road");
+        f.count=2;
+        auto& other=f.car[1];
+        other.item_idx=13;
+        other.z=-2100;
+        check(weather::driving_cover(f,0,-3000)==1020, "rear car fades behind the bumper");
+        other.x=1300;
+        check(weather::driving_cover(f,0,-3000)==0, "passing car stays visible in adjacent lane");
+        other.x=0; other.z=2100;
+        check(weather::driving_cover(f,0,-3000)==0, "front car is not in the chase view corridor");
+        other.z=-2100; other.y=-1400;
+        check(weather::driving_cover(f,0,-3000)==0, "traffic on another level stays opaque");
+    }
+    {
+        float view[12]{}, previous[12]{};
+        view[11]=360.f;
+        check(stable::recent_sky(1,view,previous) && stable::recent_sky(2,view,previous) &&
+              !stable::recent_sky(3,view,previous),"sky survives a missed draw but expires");
+        view[2]=.25f;
+        check(!stable::recent_sky(1,view,previous),"a fast turn cannot reuse the old sky");
+        view[2]=0.f; view[3]=4000.f;
+        check(!stable::recent_sky(1,view,previous),"a teleport cannot reuse the old sky");
+        {
+            stable::HomeHD evidence;
+            stable::World w;
+            bool ok=!evidence.resolve(true,false) && evidence.resolve(true,true);
+            for (int i=0;i<180;++i) {
+                ok &= w.sample(true,evidence.resolve(true,i==0),i/60.);
+                evidence.finish(true,true);
+            }
+            check(ok && !evidence.resolve(false,false),"actual room draws outlast a stale flag, only at Home");
+            evidence.finish(true,false);
+            check(!evidence.resolve(true,false) && w.sample(true,false,3.) &&
+                  !w.sample(true,false,3.26),"missing rooms cannot sustain their own evidence");
+            evidence.finish(true,true);
+            evidence.finish(false,true);
+            check(!evidence.resolve(true,false),"no stale submission on re-entry");
+        }
+        for (int fps : {30, 40, 60, 120, 144}) {
+            stable::World world;
+            bool steady = !world.sample(true,false,0.) && world.sample(true,true,.1);
+            // Long enough to defeat the previous two-frame grace even at 30 Hz.
+            for (int i=0; i*5<fps; ++i) steady &= world.sample(true,false,1.+double(i)/fps);
+            steady &= world.sample(true,true,1.21) && world.sample(true,false,2.)
+                   && world.sample(true,false,2.24) && !world.sample(true,false,2.26);
+            check(steady,"short HD dropout survives, continuous classic mode turns weather off");
+            check(world.sample(true,true,3.) && !world.sample(false,true,3.01)
+                  && !world.sample(true,false,3.02),"level exit resets weather readiness immediately");
+
+            stable::WeatherChoice choice;
+            const int snow=weather::Snow, clear=weather::Clear;
+            steady=choice.sample(snow,true,0.)==snow;
+            for (int i=0;i<fps;++i) {
+                const double t=double(i)/fps;
+                const int mode=(t>=.1 && t<.21) || (t>=.5 && t<.62) ? clear : snow;
+                steady &= choice.sample(mode,true,t)==snow;
+            }
+            check(steady,"recurring brief clear requests cannot erase snow");
+            check(choice.sample(clear,true,1.)==snow && choice.sample(clear,true,1.17)==clear
+                  && choice.sample(snow,false,1.18)==snow,"a sustained choice commits; normal fades start immediately");
+        }
+        {
+            stable::WeatherChoice choice;
+            weather::set_speed(3);
+            weather::set_strength(.3f);
+            weather::set(weather::Snow);
+            weather::tick(.025f,choice.sample(weather::mode(),true,0.));
+            weather::shower()=1.f;
+            bool steady=true;
+            for (int f=1;f<=30;++f) {
+                weather::set_mode(f<5?weather::Clear:(f>=10 && f<14?weather::kAuto:weather::Snow));
+                weather::tick(.025f,choice.sample(weather::mode(),true,f*.025));
+                steady &= weather::snow()==.3f && weather::snow_cover()==.3f && weather::effective(0).rate==0.f;
+            }
+            check(steady,"transient clear and scripted auto cannot change ground or sky during snow");
+            weather::shower()=-1.f;
+            weather::clear_ground();
+            weather::set_speed(1);
+            weather::set_strength(1.f);
+        }
+        stable::Shelter s;
+        bool steady = s.sample(0,0,true)==0;
+        for (int i=0;i<180;i++) steady &= s.sample(i%3-1,.033,false)==0;
+        check(steady,"air seams and unknown cells keep the exterior veil");
+        s.sample(1,.04,false);
+        const float f = s.sample(1,.04,false);
+        check(f>0 && f<.11f, "persistent doorway fades rather than cutting");
+        for (int i=0;i<30;i++) s.sample(1,.02,false);
+        check(s.amount==1 && s.sample(-1,.05,false)==1 && s.sample(0,.05,false)==1,
+              "indoors stays sheltered through one bad frame");
+        check(s.sample(0,.02,true)==0,"a real camera cut resets shelter");
+    }
     printf("weather_test\n");
     weather::feed(0, 0);
     weather::set_mode(weather::kAuto);

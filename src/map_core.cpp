@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 #include <initializer_list>
+#include <queue>
 
 #include "game_tr1.h"
 
@@ -46,6 +47,9 @@ int plain_index(const Room& R, int x, int z) {
 }
 
 }  // namespace
+
+#include "map_home.inl"
+#include "map_route.inl"
 
 bool read_rooms(const uint8_t* rooms, int count, const uint16_t* fd, Level* out) {
     if (!rooms || !fd || count <= 0 || count > tr1::MAX_ROOMS_SANITY) return false;
@@ -104,9 +108,20 @@ bool read_rooms(const uint8_t* rooms, int count, const uint16_t* fd, Level* out)
         }
         const bool keep = static_cast<size_t>(i) < out->rooms.size() && out->rooms[i].nx == R.nx &&
                           out->rooms[i].nz == R.nz && out->rooms[i].seen.size() == static_cast<size_t>(n);
+        if (keep && out->rooms[i].x==R.x && out->rooms[i].z==R.z)
+            R.lanes=out->rooms[i].lanes;
         if (keep) R.seen = out->rooms[i].seen;
         else R.seen.assign(n, 0);
     }
+    // Door checks regularly re-read every room. Reuse the street plan if
+    // only discovery, lights or other non-geographic data have changed.
+    if (out->number == 0) {
+        if (out->plan.rows.empty() || next.size()!=out->rooms.size() ||
+            !std::equal(next.begin(),next.end(),out->rooms.begin(),[](const Room& a,const Room& b) {
+                return a.x==b.x && a.z==b.z && a.nx==b.nx && a.nz==b.nz && a.twin==b.twin &&
+                       a.water==b.water && a.floor==b.floor && a.pit==b.pit && a.door==b.door;
+            })) out->plan=make_plan(next);
+    } else out->plan={};
     out->rooms.swap(next);
     return true;
 }
@@ -877,7 +892,12 @@ void paint(const Level& L, const View& v, uint32_t* pix) {
     const int w = v.w, h = v.h;
     if (w <= 0 || h <= 0) return;
     const uint32_t bg = premul(0.030f, 0.035f, 0.050f, v.bg_alpha);
-    for (size_t i = 0, n = static_cast<size_t>(w) * h; i < n; ++i) pix[i] = bg;
+    const bool home = L.number == 0;
+    std::fill_n(pix,size_t(w)*h,home ? 0xff101b25u : bg);
+    if (home) {
+        draw_plan(L.plan, v, pix);
+        if (v.overview) return;
+    }
 
     // Every explored floor, the farthest from her height first, so her own level ends up on top.
     struct Cell { int dist; int room; int idx; int fy; };
@@ -886,8 +906,13 @@ void paint(const Level& L, const View& v, uint32_t* pix) {
     for (int r = 0; r < static_cast<int>(L.rooms.size()); ++r) {
         const Room& R = L.rooms[r];
         if (R.twin) continue;
+        // Only the manor needs the height-sorted floor plan over the street map.
+        // Reject whole off-screen rooms before touching their sectors.
+        if (home && L.plan.town && !manor_room(R)) continue;
+        if ((R.x-v.cx)*v.ppu > w*.5 || (R.x-v.cx+R.nx*kSector)*v.ppu < -w*.5 ||
+            (R.z-v.cz)*v.ppu > h*.5 || (R.z-v.cz+R.nz*kSector)*v.ppu < -h*.5) continue;
         for (int k = 0; k < R.sectors(); ++k) {
-            if (!R.seen[k] || R.floor[k] == kWall || R.door[k] >= 0) continue;
+            if ((!home && !R.seen[k]) || R.floor[k] == kWall || R.door[k] >= 0) continue;
             const int fy = floor_y(R, k, 512, 512);
             cells.push_back({std::abs(fy - ref), r, k, fy});
         }
@@ -900,7 +925,7 @@ void paint(const Level& L, const View& v, uint32_t* pix) {
     const double S = kSector * v.ppu;   // pixels a sector
     const int tw = std::max(2, static_cast<int>(std::lround(S * 0.10)));   // wall line
     const int tl = std::max(1, static_cast<int>(std::lround(S * 0.05)));   // ledge line
-    const bool grid = S >= 12.0;
+    const bool grid = !home && S >= 12.0;
     for (const Cell& c : cells) {
         const Room& R = L.rooms[c.room];
         const int xi = c.idx / R.nz, zi = c.idx % R.nz;
@@ -911,7 +936,7 @@ void paint(const Level& L, const View& v, uint32_t* pix) {
         if (X1 <= 0 || X0 >= w || Y1 <= 0 || Y0 >= h || X1 <= X0 || Y1 <= Y0) continue;
         const float la = layer_alpha(c.dist);
         const bool hole = R.pit[c.idx] != kNoRoom;
-        const Rgb base = hole ? kHole : (R.water ? kWater : kSand);
+        const Rgb base = hole ? kHole : (R.water ? kWater : home ? Rgb{.35f,.45f,.50f} : kSand);
         const float fa = la * (hole ? 0.55f : 0.96f);
         const bool sloped = (R.tilt_x[c.idx] || R.tilt_z[c.idx]) && S >= 6.0 && !hole;
         const int ys = std::max(0, Y0), ye = std::min(h, Y1), xs = std::max(0, X0), xe = std::min(w, X1);

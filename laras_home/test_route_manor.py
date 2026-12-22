@@ -1213,13 +1213,21 @@ def verify_level_gates(data_dir: str, *, before_phd_bytes: bytes | None = None,
     if before_phd_bytes is not None:
         L_orig = read_level(os.path.join(os.path.dirname(data_dir), '__bad__')) if False else None
         # Compare via raw read of pre-patch bytes skipped unless provided
+    # Fleet builds append VEH2 immediately after the 72-byte CAB2.
     cab_idx = len(drv_bytes) - 72
-    assert drv_bytes[cab_idx:cab_idx + 4] == b'CAB2'
+    if drv_bytes[cab_idx:cab_idx + 4] != b'CAB2':
+        veh = drv_bytes.rindex(b'VEH2')
+        assert struct.unpack_from('<I', drv_bytes, veh + 8)[0] == len(phd_bytes)
+        cab_idx = veh - 72
+    assert cab_idx >= 0 and drv_bytes[cab_idx:cab_idx + 4] == b'CAB2'
     cab_phd_len = struct.unpack_from('<I', drv_bytes, cab_idx + 4)[0]
     assert cab_phd_len == len(phd_bytes), f'CAB2 {cab_phd_len} != {len(phd_bytes)}'
     if before_drv_bytes is not None:
-        assert drv_bytes[:cab_idx + 4] == before_drv_bytes[:len(before_drv_bytes) - 72 + 4], 'DRV pre-CAB2 bytes modified'
-        assert drv_bytes[cab_idx + 8:] == before_drv_bytes[len(before_drv_bytes) - 72 + 8:], 'DRV driver rows modified'
+        expected = bytearray(before_drv_bytes)
+        struct.pack_into('<I', expected, cab_idx + 4, len(phd_bytes))
+        if cab_idx + 72 < len(drv_bytes):
+            struct.pack_into('<I', expected, cab_idx + 72 + 8, len(phd_bytes))
+        assert drv_bytes == expected, 'DRV changed outside PHD size fields'
 
     srf_ver, srf_rooms = read_srf(srf_path)
     assert srf_ver == 1

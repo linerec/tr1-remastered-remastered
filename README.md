@@ -4,9 +4,16 @@ An unofficial fan-made gameplay mod for **Tomb Raider I** in *Tomb Raider I-III 
 game's own start: on the title screen, under the game's logo, you choose **Classic** (the original game) or **TRR**,
 and **Customize** (Home, at any time) switches each feature on its own, saved for the next start. **F11** opens the
 TRR menu, one press from each panel: Features, Graphics, World, Weather, AI Companion and **Cheats** (off at every
-start). A weapon wheel (hold the middle mouse button, point, let go), a
-map and minimap of the places Lara has already seen (M; it
-fills in as she explores and marks the keyholes, puzzle slots, levers and locked doors she has found), modern over-the-shoulder aiming with a crosshair, face-forward strafing, auto ledge grab and climb, dash,
+start). Hold the middle mouse button, point and release to use the weapon wheel. The
+map (M) and minimap fill in as Lara explores each adventure and mark the keyholes,
+puzzle slots, levers and locked doors she has found. At Lara's Home the entire map is visible from the start.
+A north-up overview tracks her position and heading alongside a zoomable local map. Press Space to centre
+on Lara or Tab to inspect the next objective. In Westborough, click either map to set a waypoint or
+press Enter for the centre of the detail view. Drag to pan and press Delete to clear the waypoint.
+The purple line follows roads and the dots show walking sections. The minimap updates the route as
+you move. Guidance ends on arrival or when you leave Home.
+
+Other features include modern over-the-shoulder aiming with a crosshair, face-forward strafing, auto ledge grab and climb, dash,
 double / infinite jump, headshots, hit feedback, fair enemy behaviour for free aim (Fair Combat), a chest
 flashlight (off until F), modern graphics, NPCs and dialogue from `.quest` files, God Mode, Fly Mode and more.
 Tomb Raider II and III are not touched. The release zip also carries an optional **extended Lara's Home** (folder
@@ -26,6 +33,27 @@ covers local conversations and the optional companion. The companion is separate
 - Requires the Steam version, build 25209630, on Windows 10/11 64-bit.
 - Unofficial: not affiliated with or endorsed by Crystal Dynamics, Aspyr or Embracer. This repository holds no game
   files; the optional extended Lara's Home in the release zip is rebuilt from the game's own data and needs the game.
+
+## Saving at Lara's Home
+
+In the extended Home campaign, open the map (**M**) and press **R**.
+Choose **Create a new save** and press **Enter** while on foot, outside a
+conversation or fight. To resume after restarting the game, enter Lara's Home
+first. Open the same list and choose a dated entry with **Up** or **Down**.
+Press **Enter** to review the warning and **Enter** again to load. **Esc** cancels.
+
+Each save is a separate file under `%LOCALAPPDATA%\TRR\Home`. Keep the files
+you want to revisit. Home never writes to the original game's save slots.
+A record keeps position, health, outfit, dressing-room key, pistols, medipacks,
+quest progress, dialogue history, the town clock and residents' memory books.
+Restoring an entry starts a new visit with those facts. Save again to keep
+changes to a resumed visit. Street traffic and temporary physics restart.
+The garage and campaign completion stay separate. A different Home layout
+may make an old position unavailable.
+
+English and Korean share the same records. Quest text follows the game's
+language by default. The optional `[quests]` setting `language=en` or
+`language=ko` selects a language for the journal and dialogue.
 
 ## Install
 

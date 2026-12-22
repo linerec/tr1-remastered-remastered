@@ -201,3 +201,34 @@ the camera through a doorway, play a bell while turning and moving away, change 
 enter water, pause/open inventory, return to the title and switch to TR2/TR3. Confirm dry outdoor game
 effects, distinct church/cave acoustics, wind under the sea, muffling indoors, smooth transitions and no
 custom sounds outside active TR1 play. Try editing a WAV and a space while playing and check the reload log.
+
+## Adaptive music in Lara's Home
+
+An optional music bed can use one `score` value instead of `where` or `near`. The mixer follows the in-game music slider and lowers these tracks under dialogue. Original cinematic music stays available when the replacement is absent. Keep ambient wind and rain as ordinary beds.
+
+```ini
+[level]
+level = 0
+[bed westborough_drive]
+file = drive.ogg
+score = city
+volume = 32
+fade = 2500
+start = resume
+```
+
+Install the definition and the referenced Ogg Vorbis recordings side by side in `1/trr_sounds`. Each cue may appear once. Use `begin` for a scene or escape and `resume` to continue a travel track after an interruption.
+
+| Cue | Trigger |
+| --- | --- |
+| manor | House and estate |
+| phone | Study call from shot 4 |
+| market, city | Walking or driving in Westborough |
+| a37, fields | A37 corridor or fast country driving |
+| coast | Cove and waterfront |
+| cheque | Video call at the inn |
+| rain | Wet night in town |
+| escape, chase | Recent combat, gunshot or contested theft, escalating with driving speed |
+| pass | Mountain and cave approach |
+
+Ordinary changes settle for two seconds. Scenes take priority immediately. Test logs list selected cues and mixer start masks in cue order from bit 1 through bit 12.

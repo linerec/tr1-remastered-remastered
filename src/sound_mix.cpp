@@ -134,7 +134,7 @@ bool track_file(const std::string& value, std::string& path) {
 
 void parse(const std::string& text, const std::string& file, Bank& bank) {
     int level = 0, line = 0, start = 0;
-    std::string kind; Space space; Entry entry; bool bad = false;
+    std::string kind; Space space; Entry entry; bool bad = false, placed = false;
     auto problem = [&](const char* message) {
         bank.problems.push_back(file + ":" + std::to_string(line) + ": " + message); bad = true;
     };
@@ -146,6 +146,12 @@ void parse(const std::string& text, const std::string& file, Bank& bank) {
         }
         if ((kind == "bed" || kind == "sound") && !bad) {
             if (entry.files.empty()) problem("sound needs a file");
+            if (entry.cue != score::Quiet) {
+                entry.where.clear();
+                if (level != 0 || placed || entry.positioned) problem("score needs an unpositioned Home bed");
+                entry.music = true;
+                for (const Entry& e : bank.entries) if (e.cue == entry.cue) problem("duplicate score cue");
+            }
             if (!entry.follow.empty() && (entry.files.size() != 1 || entry.follow == entry.id))
                 problem("follow needs one file and a different sound id");
             for (const Entry& e : bank.entries) if (e.level == level && e.id == entry.id) problem("duplicate sound id");
@@ -161,7 +167,7 @@ void parse(const std::string& text, const std::string& file, Bank& bank) {
         if (s.empty()) continue;
         if (s[0] == '[') {
             const int next = line; line = start; flush(); line = next; start = line;
-            kind.clear(); bad = false;
+            kind.clear(); bad = false; placed = false;
             if (s.back() != ']') { problem("unfinished section"); continue; }
             auto w = words(s.substr(1, s.size() - 2));
             if (w.empty()) { problem("empty section"); continue; }
@@ -215,7 +221,11 @@ void parse(const std::string& text, const std::string& file, Bank& bank) {
             else if (key == "range" && count(2) && f[0] >= 0 && f[1] > f[0]) { entry.inner = f[0]; entry.outer = f[1]; }
             else if (key == "bus" && (value == "sfx" || value == "music")) entry.music = value == "music";
             else if (key == "start" && entry.bed && (value == "resume" || value == "begin")) entry.begin = value == "begin";
-            else if (key == "where" && entry.bed && !value.empty()) entry.where = words(value);
+            else if (key == "score" && entry.bed && entry.cue == score::Quiet) {
+                entry.cue = score::parse(value.c_str());
+                if (entry.cue == score::Quiet) problem("invalid score cue");
+            }
+            else if (key == "where" && entry.bed && !value.empty()) { entry.where = words(value); placed = true; }
             else if (key == "near" && entry.bed && count(2)) { entry.positioned = true; entry.at.x = f[0]; entry.at.z = f[1]; }
             else if (key == "at" && !entry.bed && count(3)) {
                 entry.positioned = true; entry.at.x = f[0]; entry.at.z = f[1]; entry.at.y = f[2] / 1024;
@@ -397,7 +407,7 @@ float Mixer::RainChannel::sample(unsigned bits, float cutoff) {
 
 void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t now) {
     const bool changing = bank_ != state.bank;
-    if (changing && master_ == 0) { bank_ = state.bank; voices_ = {}; }
+    if (changing && master_ == 0) silence(state.bank);
     const bool running = state.active && state.tick && now >= state.tick && now - state.tick <= 250;
     const bool audible = running && bank_ == state.bank;
     // The state of the old bank is not interpreted with new indices while it fades out.
@@ -411,7 +421,9 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
         float muffled = 1;
         bool fresh = false;   // a one-shot starting from silence: its place is right from the first sample
         if (e.bed) {
-            bool match = false, outdoor_bed = false;
+            bool match = e.cue != score::Quiet && e.cue == state.cue, outdoor_bed = false;
+            if (match && audible && v.envelope == 0 && state.music > 0)
+                music_starts_.fetch_or(1u << e.cue, std::memory_order_relaxed);
             const bool region = state.region >= 0 && static_cast<size_t>(state.region) < bank_->spaces.size();
             for (const std::string& w : e.where) {
                 // Indoors, the beds of outdoors and of the outdoor place the camera came in from stay, muffled.
@@ -429,6 +441,10 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
                 fresh = true;
             }
             wanted = wanted && v.playing && control.playing && v.serial == control.serial;
+            // Exclude only the original musical stems when their replacement is present.
+            // Dialogue, foley and the stems' subtitle clocks continue to run.
+            if (score::story(state.cue) && e.music && e.id.compare(0,4,"reel")==0)
+                muffled = 0.f;
             // Positioned one-shots are treated as exterior sources when the listener is inside.
             if (e.positioned && !state.outside) muffled = 0.35f;
         }
@@ -441,7 +457,8 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
             if (!e.bed) p = pan(state.eye, e.at, state.forward_x, state.forward_z);
         }
         targets[i] = wanted ? 1.0f : 0.0f;
-        gains[i] = e.volume * (e.music ? state.music : state.sfx) * (e.bed ? state.beds : 1) * dist * muffled * (state.water ? 0.45f : 1);
+        const float bedGain = e.cue != score::Quiet ? (state.dialogue ? .52f : 1.f) : e.bed ? state.beds : 1.f;
+        gains[i] = e.volume * (e.music ? state.music : state.sfx) * bedGain * dist * muffled * (state.water ? 0.45f : 1);
         filters[i] = state.water ? 0.045f : muffled < 1 ? 0.08f : 1 - far * 0.88f;
         left[i] = e.positioned && !e.bed ? std::sqrt((1 - p) * 0.5f) : 1;
         right[i] = e.positioned && !e.bed ? std::sqrt((1 + p) * 0.5f) : 1;
@@ -453,6 +470,35 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
     engine.gain *= state.sfx * distance_gain(std::sqrt(ex * ex + ey * ey + ez * ez), 4, 60) * (state.water ? 0.45f : 1);
     engine.pan = pan(state.eye, state.engine_at, state.forward_x, state.forward_z) * 0.6f;
     engine.on = engine.on && running;
+    // CAB2-only traffic also passes through sound::engine. Render the car
+    // separately so nearby alarms keep their own gain and position.
+    if (engine.car_model == 182 && (!bank_ || !bank_->drive.ready())) engine.car_model = 0;
+    if (engine.car_model || street_tail_) {
+        veh::AudioParams car{};
+        car.on = engine.on && engine.car_model != 0;
+        if (engine.car_model) {
+            engine.on = false;
+            car.model = veh::drive_model(engine.car_model);
+            car.gear = engine.gear;
+            car.open_air = engine.car_model == 182;
+            car.timbre = car.open_air ? veh::Timbre::TwinBike :
+                         engine.car_model == 138 ? veh::Timbre::BusDiesel :
+                         engine.car_model == 140 ? veh::Timbre::Diesel4x4 :
+                         engine.car_model == 119 ? veh::Timbre::Turbo6 : veh::Timbre::Inline4;
+            car.gain = engine.gain;
+            car.pan = engine.pan;
+            car.rpm = engine.rpm;
+            car.redline = engine.redline;
+            car.load = engine.load;
+            car.speed = car.on ? engine.speed : 0.f;
+            car.top_speed = engine.top_speed;
+            car.skid_slip = car.on ? engine.slip : 0.f;
+            car.wet = state.rain;
+            car.shift_dip = engine.shifting;
+        }
+        street_audio_.set(car);
+        if (car.on) street_tail_ = 44100;
+    }
 
     // Unified multi-timbre vehicle audio bridge (src/vehicle_sound_bridge.h, leaves src/sound.h untouched).
     veh_audio::Snapshot vsnap{};
@@ -489,7 +535,7 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
     if (!running) vpar.fire_intensity = 0.0f;
     veh_audio_.set(vpar);
     const bool veh_mix_on = (vsnap.active && running) || veh_tail_ > 0;
-    if (vsnap.active && running) veh_tail_ = 44100;
+    if (vsnap.active && running) veh_tail_ = (std::max)(veh_tail_, 44100);
 
     const bool roof=!state.outside || state.underCover;
     const float rainGain=state.level==0 && !state.water && running ?
@@ -501,6 +547,15 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
         if (frame % kPiece == 0) {
             const size_t chunk = (std::min)(kPiece, frames - frame);
             memset(piece, 0, sizeof(piece));
+            if (street_tail_ > 0) {
+                street_audio_.render(piece[0], piece[1], static_cast<int>(chunk));
+                for (size_t j = 0; j < chunk; ++j) {
+                    piece[0][j] *= 14000.f;
+                    piece[1][j] *= 14000.f;
+                }
+                street_tail_ = (std::max)(0, street_tail_ - static_cast<int>(chunk));
+                if (!street_tail_) street_audio_.reset();
+            }
             engine_.render(piece[0], piece[1], chunk, engine);
             memset(vpiece, 0, sizeof(vpiece));
             if (veh_mix_on) veh_audio_.render(vpiece[0], vpiece[1], static_cast<int>(chunk), 44100.0f);
@@ -525,7 +580,11 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
             if (!n) continue;
             const float ms = e.bed ? (std::max)(10.0f, e.fade) : targets[i] ? 10.0f : 100.0f;
             v.envelope = approach(v.envelope, targets[i], 1000.0f / (44100 * ms));
-            v.gain = approach(v.gain, gains[i], 1.0f / 2205);
+            if (e.cue != score::Quiet) {
+                const float speed = v.gain > gains[i] ? .00048f : .00012f;
+                v.gain += (gains[i]-v.gain) * speed;
+                if (std::fabs(gains[i]-v.gain)<.0001f) v.gain = gains[i];
+            } else v.gain = approach(v.gain, gains[i], 1.0f / 2205);
             v.left = approach(v.left, left[i], 1.0f / 2205); v.right = approach(v.right, right[i], 1.0f / 2205);
             v.filter = approach(v.filter, filters[i], 1.0f / 2205);
             if (v.envelope == 0) { if (e.bed && e.begin) v.pos = 0; continue; }
@@ -566,6 +625,8 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
         }
         for (int ch = 0; ch < 2; ++ch) stereo[frame * 2 + ch] = static_cast<int16_t>(clamp(static_cast<float>(stereo[frame * 2 + ch]) + sum[ch], -32768.0f, 32767.0f));
     }
+    const uint64_t starts = street_audio_.take_starts() | veh_audio_.take_starts();
+    if (starts) drive_starts_.fetch_or(starts, std::memory_order_relaxed);
     // Publish progress once per output buffer. No pointers cross back to the game.
     for (size_t i = 0; i < count; ++i) {
         const auto& v = voices_[i];

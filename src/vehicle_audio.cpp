@@ -64,6 +64,45 @@ TimbreProfile profile_for(Timbre t) {
     }
 }
 
+struct Motor {
+    float idle, base, sweep, engine, exhaust, shift, cutoff, uneven;
+};
+constexpr Motor motors[] = {
+    {820, .64f, 1.23f, .108f,.079f,.092f,385,.035f},
+    {820, .70f, 1.23f, .106f,.085f,.103f,340,.14f},
+    {720, .71f, 1.01f, .125f,.094f,.141f,280,.09f},
+    {950, .74f, 1.53f, .116f,.086f,.114f,610,.02f},
+    {950, .80f, 1.64f, .119f,.123f,.121f,760,.06f},
+    {620, .67f, 1.12f, .121f,.108f,.162f,250,.10f},
+    {1050,.64f, 1.27f, .103f,.112f,.112f,590,.27f}
+};
+
+float sample_at(const DriveBank::PCM& x, double pos) {
+    const size_t a = static_cast<size_t>(pos);
+    const size_t b = a + 1 == x.size() ? 0 : a + 1;
+    return (x[a] + (x[b] - x[a]) * static_cast<float>(pos - a)) / 32768.f;
+}
+
+int effect(SoundCue cue, int variant) {
+    switch (cue) {
+    case SoundCue::CrashThud: return variant;
+    case SoundCue::Dent: return 2 + variant;
+    case SoundCue::Crush: return 4 + variant;
+    case SoundCue::MetalScrape: return 6;
+    case SoundCue::GlassShatter: return 7;
+    case SoundCue::LampBreak: return 8;
+    case SoundCue::PanelTear: return 9;
+    case SoundCue::TyreBurst: return 10;
+    case SoundCue::SuspThud: return 11;
+    case SoundCue::FireRoar: return 12;
+    case SoundCue::ExplosionBoom: return 13;
+    case SoundCue::BikeSlide: return 14;
+    case SoundCue::DoorClunk: return 15;
+    case SoundCue::GlassCrack: return 16;
+    default: return -1;
+    }
+}
+
 float cue_duration(SoundCue c) {
     switch (c) {
     case SoundCue::CrashThud:     return 0.35f;
@@ -83,10 +122,76 @@ float cue_duration(SoundCue c) {
 
 } // namespace
 
+bool DriveBank::decode(const std::vector<uint8_t>& bytes) {
+    // TRV1: little-endian clip count, then (frame count, mono PCM16 at 44100 Hz).
+    if (bytes.size() < 8 || bytes.size() > 16 * 1024 * 1024 || std::memcmp(bytes.data(), "TRV1", 4)) return false;
+    size_t at = 4;
+    auto word = [&]() {
+        uint32_t n;
+        std::memcpy(&n, bytes.data() + at, 4);
+        at += 4;
+        return n;
+    };
+    static_assert(models * layers + effects <= 64, "clip start mask capacity");
+    if (word() != clips_.size()) return false;
+    DriveBank staged;
+    for (auto& x : staged.clips_) {
+        if (bytes.size() - at < 4) return false;
+        const uint32_t n = word();
+        if (n < 256 || n > 44100 * 6 || n > (bytes.size() - at) / 2) return false;
+        x.resize(n);
+        std::memcpy(x.data(), bytes.data() + at, n * 2);
+        at += n * 2;
+    }
+    if (at != bytes.size()) return false;
+    clips_.swap(staged.clips_);
+    return true;
+}
+
+int drive_model(int object, const char* id) {
+    if (id && !std::strcmp(id, "aldwych_special")) return 4;
+    switch (object) {
+    case 139: return 0;
+    case 137: return 1;
+    case 140: return 2;
+    case 119: return 3;
+    case 138: return 5;
+    case 182: return 6;
+    default: return -1;
+    }
+}
+
+SoundCue impact_sound(float loss, bool two_wheels) {
+    if (loss < 32.f) return SoundCue::CrashThud;
+    if (two_wheels) return SoundCue::BikeSlide;
+    return loss < 85.f ? SoundCue::Dent : SoundCue::Crush;
+}
+
+BreakSounds break_sounds(const VehicleDef& def, const DamageEvents& ev) {
+    auto bit = [](int i) { return i > 0 && i < 32 ? 1u << i : 0u; };
+    uint32_t lamps = 0, tyres = 0;
+    for (int i = 0; i < def.light_count; ++i) lamps |= bit(def.lights[i].bone);
+    for (int i = 0; i < def.wheel_count; ++i) tyres |= bit(def.wheels[i].tyre_bone);
+    return {(ev.shattered_glass & lamps) != 0, (ev.shattered_glass & ~lamps) != 0,
+            (ev.detached_bones & ~tyres) != 0};
+}
+
+void VehicleAudio::bind(const DriveBank* bank) {
+    if (bank && !bank->ready()) bank = nullptr;
+    if (bank_ == bank) return;
+    bank_ = bank;
+    reset();
+}
+
 void VehicleAudio::reset() {
+    drive_ = Drive{};
+    variation_ = 17;
+    starts_ = 0;
     cur_ = AudioParams{};
     target_ = AudioParams{};
     for (int i = 0; i < kCueVoices; ++i) cues_[i] = CueVoice{};
+    intake_ = road_ = tread_ = scrub_ = wobble_ = 0.f;
+    crosswind_ = gust_ = shift_env_ = 0.f;
     phase_ = turbo_phase_ = horn_phase_ = horn_phase2_ = 0.f;
     alarm_clock_ = skid_phase_ = freewheel_phase_ = wind_lp_ = out_lp_ = 0.f;
     std::memset(pipe_, 0, sizeof(pipe_));
@@ -136,6 +241,21 @@ void VehicleAudio::set(const AudioParams& p) {
     }
     prev_turbo_ = powered_on ? clean.turbo : 0.f;
 
+    // Short driveline take-up when torque returns after a loaded shift.
+    if (powered_on && target_.on && target_.shift_dip && !clean.shift_dip)
+        shift_env_ = clean.load;
+    if (bank_ && powered_on && clean.model >= 0 && clean.model < DriveBank::models) {
+        if (drive_.model != clean.model) {
+            drive_ = Drive{};
+            drive_.model = clean.model;
+        } else if (target_.on && clean.shift_dip && clean.gear > 0 && clean.gear != target_.gear) {
+            const bool up = clean.gear > target_.gear;
+            drive_.shift = clean.model * DriveBank::layers + (up ? 3 : 4);
+            drive_.shift_pos = 0;
+            drive_.shift_gain = (up ? 1.14f : .34f) + .035f * next_noise(variation_);
+        }
+    } else if (powered_on) drive_.model = -1;
+    if (!powered_on) drive_.shift = -1;
     target_ = clean;
 }
 
@@ -145,6 +265,20 @@ void VehicleAudio::trigger(SoundCue cue, float intensity, float pan) {
     const float amp = clampf(intensity, 0.f, 1.5f);
     const float pn = clampf(san(pan, 0.f), -1.f, 1.f);
 
+    // A parked car can absorb a single hit over several physics ticks.
+    // Keep its dominant impact and each distinct material, even if the
+    // following ticks fall into a lighter damage band.
+    auto impact = [](SoundCue c) {
+        return c == SoundCue::CrashThud || c == SoundCue::Dent ||
+               c == SoundCue::Crush || c == SoundCue::BikeSlide;
+    };
+    const bool material = cue == SoundCue::LampBreak || cue == SoundCue::PanelTear ||
+        cue == SoundCue::GlassShatter || cue == SoundCue::GlassCrack || cue == SoundCue::TyreBurst;
+    const float hold = cue == SoundCue::MetalScrape ? .46f : impact(cue) ? .135f : material ? .085f : 0.f;
+    for (const auto& v : cues_) {
+        if (!v.active || v.t >= hold || std::fabs(v.pan - pn) >= .28f) continue;
+        if ((v.cue == cue || (impact(cue) && impact(v.cue))) && amp <= 1.25f * v.amp) return;
+    }
     int slot = -1;
     float best_age = -1.f;
     for (int i = 0; i < kCueVoices; ++i) {
@@ -153,7 +287,19 @@ void VehicleAudio::trigger(SoundCue cue, float intensity, float pan) {
         if (prog > best_age) { best_age = prog; slot = i; }
     }
     if (slot < 0) slot = 0;
-    cues_[slot] = {cue, 0.f, cue_duration(cue), amp, pn, 0.f, true};
+    auto& v = cues_[slot];
+    v = {cue, 0.f, cue_duration(cue), amp, pn, 0.f, true};
+    const int fx = bank_ ? effect(cue, next_noise(variation_) > 0 ? 1 : 0) : -1;
+    if (fx >= 0) {
+        v.sample = DriveBank::models * DriveBank::layers + fx;
+        v.rate = 1.f + .056f * next_noise(variation_);
+        v.dur = static_cast<float>(bank_->clip(v.sample).size()) / (44100.f * v.rate);
+    } else {
+        if (cue == SoundCue::LampBreak || cue == SoundCue::GlassCrack) { v.cue = SoundCue::GlassShatter; v.amp *= .55f; }
+        if (cue == SoundCue::Dent || cue == SoundCue::Crush) v.cue = SoundCue::CrashThud;
+        if (cue == SoundCue::PanelTear || cue == SoundCue::DoorClunk) v.cue = SoundCue::PanelRattle;
+        if (cue == SoundCue::BikeSlide) v.cue = SoundCue::MetalScrape;
+    }
 }
 
 void VehicleAudio::render(float* left, float* right, int frames, float sample_rate) {
@@ -186,6 +332,8 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
     if (!any_cue && !any_cont) {
         // Clear dormant continuous envelopes cleanly before sleeping so waking on a cue cannot replay stale state
         on_env_ = pop_ = flutter_env_ = skid_lp_ = wind_lp_ = fire_lp_ = rim_lp_ = out_lp_ = 0.f;
+        intake_ = road_ = tread_ = scrub_ = wobble_ = 0.f;
+        crosswind_ = gust_ = shift_env_ = 0.f;
         cur_.skid_slip = cur_.rim_spark = cur_.fire_intensity = cur_.speed = cur_.turbo = 0.f;
         return;
     }
@@ -211,9 +359,19 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
         return y;
     };
 
+    const Motor* motor = bank_ && drive_.model >= 0 ? &motors[drive_.model] : nullptr;
+    if (motor && engine_want && drive_.pos[0] == 0)
+        starts_ |= uint64_t{7} << (drive_.model * DriveBank::layers);
+    const float pipe_cut = motor ? 1.f - std::exp(-kTwoPi * motor->cutoff * dt) : 0.f;
+    const float low_cut = 1.f - std::exp(-kTwoPi * 37.f * dt);
     const float e_on_up = ease_coeff(sr, 40.f);
     const float e_on_dn = ease_coeff(sr, 80.f);
     const float e_param = ease_coeff(sr, 35.f);
+    // The transmission already moves the crank into the new ratio.
+    // Unload the exhaust briefly, then bring torque back under tension.
+    const float load = target_.load * (target_.shift_dip ? 0.12f : 1.f);
+    const float e_load = ease_coeff(sr, target_.shift_dip ? 15.f : 48.f);
+    const float d_shift = decay_coeff(sr, 54.f);
     const float d_bang = decay_coeff(sr, 5.2f);
     const float d_puff = decay_coeff(sr, 8.5f);
     const float d_pop = decay_coeff(sr, 16.f);
@@ -226,7 +384,7 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
         if (on_env_ < 1e-4f && want_on == 0.f) on_env_ = 0.f;
 
         cur_.rpm += (target_.rpm - cur_.rpm) * e_param;
-        cur_.load += (target_.load - cur_.load) * e_param;
+        cur_.load += (load - cur_.load) * e_load;
         cur_.speed += (target_.speed - cur_.speed) * e_param;
         if (std::fabs(target_.speed) <= 2.f && std::fabs(cur_.speed) < 0.25f) cur_.speed = 0.f;
 
@@ -250,13 +408,14 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
         if (flutter_env_ > 0.f) { flutter_env_ *= d_flut; if (flutter_env_ < 1e-4f) flutter_env_ = 0.f; }
 
         const float n = next_noise(rng_);
-        float mono = 0.f;
+        float mono = 0.f, side = 0.f;
+        if (shift_env_ > .0001f) shift_env_ *= d_shift;
+        else shift_env_ = 0.f;
 
         // 1. Engine synthesis (5 powered timbres)
         if (on_env_ > 1e-4f && prof.firings_per_2rev > 0) {
-            float eff_rpm = std::max(250.f, cur_.rpm);
-            float eff_load = cur_.load;
-            if (target_.shift_dip) { eff_rpm *= 0.88f; eff_load *= 0.20f; }
+            const float eff_rpm = std::max(250.f, cur_.rpm);
+            const float eff_load = cur_.load;
 
             rev_clock_ += dt;
             if (rev_clock_ > 100.f) rev_clock_ -= 100.f;
@@ -292,7 +451,7 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
 
             const int ret_idx = (pipe_idx_ - prof.pipe_len) & 511;
             back_ += (pipe_[ret_idx] - back_) * 0.42f;
-            const float in_pipe = blow - 0.50f * back_;
+            const float in_pipe = blow - 0.34f * back_;
             pipe_[pipe_idx_ & 511] = in_pipe;
             pipe_idx_ = (pipe_idx_ + 1) & 511;
             dc_ += (in_pipe - dc_) * 0.0018f;
@@ -307,20 +466,79 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
             if (target_.nitrous) eng += hiss_ * 0.38f + std::sin(turbo_phase_ * 2.f) * 0.08f;
 
             if (cur_.turbo > 0.02f || flutter_env_ > 1e-4f) {
-                const float t_hz = 2100.f + 3800.f * clampf(cur_.turbo, 0.f, 1.2f);
+                const float t_hz = 1100.f + 1720.f * clampf(cur_.turbo, 0.f, 1.2f);
                 turbo_phase_ += kTwoPi * t_hz * dt;
                 if (turbo_phase_ > kTwoPi) turbo_phase_ -= kTwoPi;
-                eng += std::sin(turbo_phase_) * cur_.turbo * 0.14f;
+                eng += (std::sin(turbo_phase_) * 0.027f + hiss_ * 0.10f) * cur_.turbo;
                 if (flutter_env_ > 1e-4f) {
                     const float flut_mod = 0.5f + 0.5f * std::sin(rev_clock_ * kTwoPi * 18.0f);
                     eng += hiss_ * flutter_env_ * flut_mod * 0.45f;
                 }
             }
 
-            eng = std::tanh(eng * (prof.drive + 0.65f * eff_load));
-            const float lp_cut = clampf(0.16f + 0.32f * eff_load + 0.12f * high, 0.05f, 0.90f);
+            // Crank and firing orders share the two-revolution phase with
+            // the exhaust. Keep the intake pulse through overrun, with a
+            // deeper induction growl as the throttle opens under load.
+            const float crank = kTwoPi * phase_;
+            const float firing = crank * (0.5f * prof.firings_per_2rev);
+            const float pulse = std::sin(firing);
+            intake_ += (n - intake_) * (0.022f + 0.036f*high);
+            const float induction = std::sin(crank - 0.6f) * (0.17f + prof.uneven)
+                                  + pulse * 0.23f + intake_ * (1.35f + pulse);
+            eng = eng * (0.48f + 0.20f*eff_load) + induction *
+                  (0.26f + 0.74f*eff_load) * (spark_cut ? 0.22f : 1.f);
+            eng += shift_env_ * (1.f - shift_env_) * (0.68f * std::sin(crank) + intake_);
+            eng = std::tanh(eng * prof.drive);
+            const float lp_cut = 0.085f + 0.14f * eff_load + 0.085f * high;
             out_lp_ += (eng - out_lp_) * lp_cut;
-            mono += out_lp_ * 0.46f * (0.76f + 0.14f * eff_load + 0.10f * high) * on_env_;
+            if (!motor) {
+                mono += out_lp_ * (0.30f + 0.18f * eff_load + 0.05f * high) * on_env_;
+            } else {
+                // Continuous fractional cursors. Only the crank and firing orders are
+                // phase locked. The three microphone layers drift independently.
+                auto& d = drive_;
+                const int index = d.model * DriveBank::layers;
+                const float h = clampf((eff_rpm - motor->idle) / std::max(1000.f, target_.redline - motor->idle), 0.f, 1.f);
+                auto loop = [&](int layer, float ratio) {
+                    const auto& pcm = bank_->clip(index + layer);
+                    double& cursor = d.pos[layer];
+                    const float out = sample_at(pcm, cursor);
+                    cursor += ratio * 44100.0 / sr;
+                    if (cursor >= pcm.size()) cursor -= static_cast<double>(pcm.size());
+                    return out / .35f;
+                };
+                const float bay = loop(0, motor->base + motor->sweep * h);
+                const float tail = loop(1, .61f + 1.18f * h);
+                const float bed = loop(2, .77f + .83f * h);
+                const float half = .5f * crank;
+                const float z = firing + motor->uneven * std::sin(half) + .036f * std::sin(half * 3 + .45f);
+                float wave_out = std::sin(z) + (.25f + .22f*eff_load) * std::sin(2*z - .69f)
+                    + (.1f + .14f*eff_load) * std::sin(3*z + .5f) + .23f * std::sin(crank + .81f);
+                if (d.model == 6) wave_out += .68f*std::sin(half-.41f) + .48f*std::sin(3*half-.55f)
+                    + .37f*std::sin(5*half+.2f) + .26f*std::sin(7*half)*eff_load;
+                d.pipe += (wave_out - d.pipe) * pipe_cut;
+                d.low += (d.pipe - d.low) * low_cut;
+                const float pipe = 1.45f * std::tanh((d.pipe - d.low) * (1.1f + .95f*eff_load));
+                const float exhaust = d.model == 6 ? .93f*pipe + .29f*tail + .49f*bed :
+                    d.model == 3 ? .92f*pipe + .32f*tail + .32f*bed : .65f*pipe + .63f*tail + .39f*bed;
+                const float cam = std::sin(crank + .5f) + .32f*std::sin(2*crank) + .24f*std::sin(half);
+                const bool diesel = d.model == 2 || d.model == 5;
+                const float engine = .94f*bay + (diesel ? .16f : .32f)*cam + (diesel ? .55f : .29f)*out_lp_;
+                float body = engine * motor->engine * (.39f + .23f*h + .46f*eff_load)
+                           + exhaust * motor->exhaust * (.31f + .15f*h + .66f*eff_load);
+                if (spark_cut) body *= .28f;
+                if (d.shift >= 0) {
+                    if (d.shift_pos == 0) starts_ |= uint64_t{1} << d.shift;
+                    const auto& x = bank_->clip(d.shift);
+                    body += sample_at(x, d.shift_pos) * motor->shift * d.shift_gain;
+                    d.shift_pos += 44100.0 / sr;
+                    if (d.shift_pos >= x.size()) d.shift = -1;
+                }
+                mono += body * on_env_ * 1.33f;
+                side += d.width[d.head] * on_env_ * .13f;
+                d.width[d.head] = body;
+                if (++d.head == 395) d.head = 0;
+            }
         }
 
         // 2. Bicycle freewheel ratchet clicks & soft tyre hum (PedalSilent)
@@ -349,22 +567,26 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
         }
 
         // 3. Tyre screech, loose surface crunch, wet spray & bare-rim grind
-        if (cur_.skid_slip > 0.12f) {
-            const float slip_amt = clampf((cur_.skid_slip - 0.12f) / 0.88f, 0.f, 1.f);
+        const float road_speed = clampf(abs_spd / target_.top_speed, 0.f, 1.35f);
+        if (cur_.skid_slip > 0.20f) {
+            const float slip_amt = clampf((cur_.skid_slip - 0.20f) / 0.80f, 0.f, 1.f);
+            scrub_ += (n - scrub_) * 0.23f;
             if (target_.surface == Surface::Asphalt || target_.surface == Surface::Cobbles) {
-                const float screech_hz = 890.f + 220.f * slip_amt;
-                skid_phase_ += kTwoPi * screech_hz * dt;
+                // The tyre chatters in and out of grip. No fixed whistle
+                // and no discontinuous fractional harmonic on phase wrap.
+                wobble_ += (n - wobble_) * 0.006f;
+                const float hz = 520.f + 185.f*road_speed + 145.f*slip_amt + 900.f*wobble_;
+                skid_phase_ += kTwoPi * hz * dt;
                 if (skid_phase_ > kTwoPi) skid_phase_ -= kTwoPi;
-                const float sc = 0.55f * std::sin(skid_phase_) + 0.35f * std::sin(skid_phase_ * 1.31f + 0.4f * n) + 0.20f * n;
-                mono += sc * slip_amt * (1.f - 0.45f * target_.wet) * 0.24f;
+                const float sc = std::sin(skid_phase_) * (0.30f + 2.f*wobble_) + 1.55f*scrub_;
+                mono += sc * slip_amt * (1.f - 0.50f*target_.wet) * 0.19f;
             } else {
-                skid_lp_ += (n - skid_lp_) * 0.22f;
-                mono += (n - skid_lp_) * slip_amt * 0.28f;
+                mono += (scrub_ + n*0.18f) * slip_amt * 0.30f;
             }
         }
         if (target_.wet > 0.10f && abs_spd > 15.f) {
             const float sp = clampf(abs_spd / target_.top_speed, 0.f, 1.f) * target_.wet;
-            mono += (n - hiss_) * sp * 0.10f;
+            mono += (n - hiss_) * sp * 0.052f;
         }
         if (cur_.rim_spark > 0.02f) {
             rim_lp_ += (n - rim_lp_) * 0.35f;
@@ -377,7 +599,25 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
             const float v_n = clampf(abs_spd / target_.top_speed, 0.f, 1.5f);
             wind_lp_ += (n - wind_lp_) * 0.045f;
             const float open_mul = target_.open_air ? 1.35f : 1.0f;
-            mono += wind_lp_ * (v_n * v_n) * 0.14f * open_mul;
+            // A centred motor with a wider air stream around it. Share
+            // the wind between ears at low speed and open it up at pace.
+            if (target_.timbre != Timbre::PedalSilent) {
+                const float air = clampf((abs_spd - 20.f) / 195.f, 0.f, 1.24f);
+                crosswind_ += (next_noise(rng_) - crosswind_) * .075f;
+                gust_ += (crosswind_ - gust_) * .008f;
+                const float rush = air * air * open_mul;
+                side += (crosswind_ - gust_) * .21f * rush;
+                mono += wind_lp_ * (.14f*v_n*v_n + .30f*rush);
+            } else {
+                mono += wind_lp_ * (v_n * v_n) * 0.24f * open_mul;
+            }
+            if (target_.timbre != Timbre::PedalSilent) {
+                const float noise = next_noise(rng_);
+                road_ += (noise - road_) * 0.025f;
+                tread_ += (noise - tread_) * 0.115f;
+                const float rough = target_.surface == Surface::Asphalt ? 0.09f : 0.22f;
+                mono += (road_ * 0.48f + (tread_ - road_) * rough) * road_speed;
+            }
         }
 
         // 5. Continuous fire roar
@@ -417,12 +657,12 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
         }
 
         float out_l = 0.f, out_r = 0.f;
-        if (mono != 0.f && cur_.gain > 1e-4f) {
+        if ((mono != 0.f || side != 0.f) && cur_.gain > 1e-4f) {
             const float p = clampf(cur_.pan, -1.f, 1.f);
             const float gl = std::sqrt((1.f - p) * 0.5f) * kSqrt2;
             const float gr = std::sqrt((1.f + p) * 0.5f) * kSqrt2;
-            out_l = mono * cur_.gain * gl;
-            out_r = mono * cur_.gain * gr;
+            out_l = (mono + side) * cur_.gain * gl;
+            out_r = (mono - side) * cur_.gain * gr;
         }
 
         // 7. Bounded discrete SoundCue voices (precomputed constant-power pan gains)
@@ -433,9 +673,21 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
                 const float u = v.t / std::max(0.01f, v.dur);
                 if (u >= 1.0f) { v.active = false; continue; }
 
+                if (v.sample >= 0) {
+                    if (v.t == 0) starts_ |= uint64_t{1} << v.sample;
+                    const auto& x = bank_->clip(v.sample);
+                    const double pos = v.t * 44100.0 * v.rate;
+                    if (pos >= x.size()) { v.active = false; continue; }
+                    const float y = sample_at(x, pos) * v.amp;
+                    out_l += y * cue_gl[c];
+                    out_r += y * cue_gr[c];
+                    v.t += dt;
+                    continue;
+                }
                 float s_cue = 0.f;
                 const float env = std::exp(-u * 4.2f);
                 switch (v.cue) {
+                default: break;
                 case SoundCue::CrashThud: {
                     const float hz = 115.f * (1.f - 0.65f * u);
                     v.phase += kTwoPi * hz * dt;

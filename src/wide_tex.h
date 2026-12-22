@@ -104,7 +104,38 @@ inline bool patch_vs(std::string& s) {
     if (at == std::string::npos) return false;
     const size_t l = s.find(k_layer, at);
     if (l == std::string::npos || s.find(k_layer, l + 1) != std::string::npos) return false;
-    s.replace(l, sizeof k_layer - 1, "vLayer = normal.w + 256.0 * wl_hi");
+    // headlands.py uses the room sway pass as a clock for rigid machinery.
+    // The two reserved speed tags are uniform per draw. Rotate in room units
+    // before projection so fog, tessellation and the visible surface agree.
+    // Keep the original sway expression (its vertex weights are all zero).
+    static const char normal[] = "normal.xyz = normalize(normal.xyz - 127.0);";
+    const size_t pivot = s.find(normal, at);
+    if (pivot != std::string::npos && pivot < l &&
+        s.find("float t = uModelMatrix[3].x * uParams.y;", l) != std::string::npos) {
+        s.insert(pivot + sizeof normal - 1, R"GLSL(
+    if (uParams.y == -723.0 && uParams.w == 965.0) {
+        // Lens channels are stored in the red byte of the diffuse light.
+        int channel = int(light.r * 255.0 + .5);
+        bool lit = (int(uParams.z) & channel) != 0;
+        light.rgb = vec3(0.0);
+        color.rgb = lit ? color.rgb * 1.28 : vec3(.175, .180, .178);
+    }
+    if (uParams.y == -721.0 || uParams.y == -722.0) {
+        bool wheel = uParams.y == -721.0;
+        float phase = uModelMatrix[3].x * (6.28318530718 / (wheel ? 16.0 : 24.0));
+        float co = cos(phase), si = sin(phase);
+        mat2 spin = mat2(co, si, -si, co);
+        vec2 centre = uParams.zw;
+        if (wheel) {
+            coord.yz = centre + spin * (coord.yz - centre);
+            normal.yz = spin * normal.yz;
+        } else {
+            coord.xz = centre + spin * (coord.xz - centre);
+            normal.xz = spin * normal.xz;
+        }
+    })GLSL");
+    }
+    s.replace(s.find(k_layer, at), sizeof k_layer - 1, "vLayer = normal.w + 256.0 * wl_hi");
     s.insert(at + sizeof k_coord - 1,
              "\n    float wl_hi = 0.0;   // TRR: a layer over 255 (wide_tex.h)\n"
              "    if (coord.w < 0.0) { float wl_q = -coord.w - 1.0; wl_hi = floor(wl_q / 4096.0);"

@@ -13,6 +13,8 @@ struct Car {
     int model=140,side=1;
     int brakeTicks=0;
     bool blocked=false;
+    int gear=0, shiftTicks=0;
+    float redline() const {return model==138?3500.f:model==140?4750.f:model==119?7600.f:6400.f;}
 };
 struct Point {float x,z;};
 inline float clip(float x,float a,float b){return std::fmin(b,std::fmax(a,x));}
@@ -119,6 +121,16 @@ inline void tick(Car& c,bike::World& w,bike::Input in,bool stopping){
         c=t;
     }
     c.speed=v;
-    c.rpm=approach(c.rpm,850+std::fabs(v)*11+throttle*890,125);
+    // Audio ratios only. Hysteresis avoids hunting at a gear boundary.
+    constexpr float top[]={.245f,.41f,.62f,.845f,1.09f};
+    const float speed=std::fabs(v)/body.top;
+    if(c.shiftTicks>0)--c.shiftTicks;
+    if(v<=0){c.gear=0;c.shiftTicks=0;}
+    else if(!c.shiftTicks){
+        if(c.gear<4 && speed>.93f*top[c.gear]){++c.gear;c.shiftTicks=4;}
+        else if(c.gear>0 && speed<.72f*top[c.gear-1]){--c.gear;c.shiftTicks=3;}
+    }
+    const float revs=v<0?.56f*std::fabs(v)/47.f:std::fmax(.30f*throttle,speed/top[c.gear]);
+    c.rpm=approach(c.rpm,850+(c.redline()-850)*clip(revs,0,1),530);
 }
 } }

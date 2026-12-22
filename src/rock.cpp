@@ -26,6 +26,7 @@
 // sample; presets: custom (trr.ini), default, rough cliffs, subtle, near original.
 #include "common.h"
 #include "game_tr1.h"
+#include "junctions.h"
 #include "testctl.h"
 #include "model.h"
 #include "relief.h"
@@ -36,6 +37,7 @@
 #include "home_props.h"
 #include "grip.h"
 #include "home_daylight.h"
+#include "home_land.h"
 #include "home_weather.h"
 #include "sky_atmo.h"
 #include "home_sky_glsl.h"
@@ -46,6 +48,7 @@
 #include "home_objectives.h"
 #include "dialogue_pose.h"
 #include "vehicle_render.h"
+#include "home_stability.h"
 #include "editor.h"
 
 #include <algorithm>
@@ -2785,7 +2788,7 @@ const float RK_GRASS_FULL = 1500.0, RK_GRASS_FAR = 7000.0;
 const float RK_GRASS_FULL = 900.0, RK_GRASS_FAR = 3800.0;
 #endif
 float rk_blade_thin(float d, float thin) {
-    return min(thin * RK_GRASS_FULL * RK_GRASS_FULL / max(d * d, 1.0), 1.0) * (1.0 - smoothstep(0.6 * RK_GRASS_FAR, RK_GRASS_FAR, d));
+    return thin * min(RK_GRASS_FULL * RK_GRASS_FULL / max(d * d, 1.0), 1.0) * (1.0 - smoothstep(0.6 * RK_GRASS_FAR, RK_GRASS_FAR, d));
 }
 )GLSL";
 // Is the triangle on a lawn that has tufts of its own?
@@ -2979,8 +2982,8 @@ void rk_blade(vec3 b, vec3 base, vec3 fn, vec3 h, vec3 cam, float ws) {
     vec3 droop = vec3(0.0, 1.0, 0.0) * ((1.0 - flr) * 0.6 * height);
     float t = uGrass.w;
     float gust = 0.55 + 0.45 * rk_noise(vec3(base.xz * 0.0012, t * 0.2));
-    float sway = sin(t * 1.9 + dot(base.xz, vec2(0.011, 0.007)) + r1 * 6.0) * gust * uGrass.z;
-    vec3 wind = vec3(0.93, 0.0, 0.37) * (sway * height * 0.07);
+    float sway = sin(t * 1.65 + dot(base.xz, vec2(0.004, 0.003)) + r1 * 0.65) * gust * uGrass.z;
+    vec3 wind = vec3(0.93, 0.0, 0.37) * (sway * height * 0.042);
     vec3 tip = base + grow * height + lean * (bend * height) + droop + wind;
     vec3 mid = base + grow * (height * 0.55) + lean * (bend * height * 0.22) + droop * 0.3 + wind * 0.3;
     vec3 tocam = cam - base;
@@ -3339,7 +3342,7 @@ bool gl_ready() {
         g.GetIntegerv(0x90D9 /*GL_MAX_TESS_EVALUATION_SHADER_STORAGE_BLOCKS*/, &tes_ssbo);
         g.GetIntegerv(0x90DB /*GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS*/, &cs_ssbo);
         while (g.GetError && g.GetError()) {}
-        g_grass_nogs_ok = vs_ssbo >= 2 && tes_ssbo >= 2 && cs_ssbo >= 2;
+        g_grass_nogs_ok = g.ClearBufferData && g.BindBuffer && vs_ssbo >= 2 && tes_ssbo >= 2 && cs_ssbo >= 2;
     }
     // Remastered can expose a 3.2 context with newer extensions.
     if (g_grass_nogs_ok && g.ClearBufferData && g.BindBuffer) {
@@ -4001,7 +4004,9 @@ void sight_shader(std::string& fs) {
 constexpr const char* kSightCover = R"GLSL(
 uniform vec4 uSightTarget;  // feet relative to the camera, maximum coverage removed
 float rk_cover(vec3 rel) {
-    if (uSightTarget.w <= 0.0) return 0.0;
+    // A negative weight marks the shortened driving corridor.
+    bool driving = uSightTarget.w < 0.0;
+    if (uSightTarget.w == 0.0) return 0.0;
     vec3 toFeet = uSightTarget.xyz;
     vec3 delta = toFeet - rel;
     float d2 = dot(toFeet.xz, toFeet.xz);
@@ -4016,11 +4021,12 @@ float rk_cover(vec3 rel) {
     off.y += clamp(-off.y, 125.0*t, 680.0*t);
     float r = max(t, 0.095);
     float reach = clamp(0.47*dist, 800.0, 1780.0);
-    float edge = 1.0 - smoothstep(190.0*r, reach*r, length(off));
+    float edge = driving ? 1.0 - smoothstep(410.0*r+145.0, 1250.0*r+345.0, length(off))
+                         : 1.0 - smoothstep(190.0*r, reach*r, length(off));
     if (edge <= 0.0) return 0.0;
     float fade = edge * smoothstep(245.0, 460.0, gap)
                       * smoothstep(105.0, 205.0, delta.y)
-                      * smoothstep(700.0, 1060.0, dist) * uSightTarget.w;
+                      * smoothstep(700.0, 1060.0, dist) * abs(uSightTarget.w);
     return fade;
 }
 )GLSL";
@@ -4522,7 +4528,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
                    "layout(std430, binding = 6) coherent buffer RkGrassCtrl {\n"
                    "    RkIndirectCmd rk_cmd[512];\n"
                    "    uint rk_head[2];\n"
-                   "    float rk_thin, rk_spare;\n"
+                   "    float rk_thin; uint rk_peak;\n"
                    "    uint rk_idx[];\n"
                    "};\n"
                    "layout(std430, binding = 7) writeonly buffer RkBladeBuf { vec4 rk_b4[]; };\n"
@@ -4564,6 +4570,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
             "        float grown = min((thr - keep) / (0.3 * thr), 1.0);\n"
             "        uint gidx = atomicAdd(rk_head[fs], 1u);\n"   // (counted past the limits: the reset sees how many too many)
             "        uint lidx = atomicAdd(rk_cmd[slot].instanceCount, 1u);\n"
+            "        if ((lidx & 127u) == 0u) atomicMax(rk_peak, lidx + 1u);\n"
             "        if (lidx >= RK_BLADES_DRAW) continue;\n"
             "        uint dst = gidx < RK_BLADES_FRAME ? fs * RK_BLADES_FRAME + gidx : 0xFFFFFFFFu;\n"
             "        rk_idx[uint(slot) * RK_BLADES_DRAW + lidx] = dst;\n"
@@ -4587,7 +4594,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
                    "layout(std430, binding = 6) readonly buffer RkGrassCtrl {\n"
                    "    RkIndirectCmd rk_cmd[512];\n"
                    "    uint rk_head[2];\n"
-                   "    float rk_thin, rk_spare;\n"
+                   "    float rk_thin; uint rk_peak;\n"
                    "    uint rk_idx[];\n"
                    "};\n"
                    "layout(std430, binding = 7) readonly buffer RkBladeBuf { vec4 rk_b4[]; };\n"
@@ -4639,12 +4646,19 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
             "    float fp = rk_flesh_pulse(wp);\n"
             "    vec3 base = wp + dn * (rh * A + fp);\n"
             "    vec4 sw;\n"
-            "    if (uRock.w > 0.5) base.y -= rk_snow_field(wp, snow_tn, sw);\n"
+            // Roots stay anchored to the soil. Deep snow bends grass under the surface.
+            "    float cover = 0.0;\n"
+            "    if (uRock.w > 0.5) {\n"
+            "        float lift = rk_snow_field(wp, snow_tn, sw);\n"
+            "        cover = smoothstep(0.6, 0.95, -fn.y) * (1.0 - clamp(sw.y, 0.0, 1.0));\n"
+            "        base.y -= lift * (1.0 - cover);\n"
+            "        cover *= smoothstep(4.0, 68.0, lift);\n"
+            "    }\n"
             "    float flr = clamp(-fn.y, 0.0, 1.0);\n"
             "    vec3 grow = normalize(mix(fn, vec3(0.0, -1.0, 0.0), 0.6 * flr));\n"
             "    base -= grow * 2.5;\n"
             "    float r1 = h.x * 0.5 + 0.5, r2 = h.y * 0.5 + 0.5, r3 = fract(h.z * 7.13 + 0.37);\n"
-            "    float height = uGrass.y * mix(45.0, 115.0, r1 * r1) * mix(0.55, 1.0, flr) * grown;\n"
+            "    float height = uGrass.y * mix(45.0, 115.0, r1 * r1) * mix(0.55, 1.0, flr) * grown * (1.0 - 0.78 * cover);\n"
             "    float width = mix(4.5, 8.0, r2) * mix(2.2, 1.0, flr) * clamp(dist / RK_GRASS_FULL, 1.0, 2.2);\n"
             "    vec3 t0 = normalize(cross(grow, abs(grow.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));\n"
             "    float ang = r3 * 6.2831853;\n"
@@ -4654,8 +4668,8 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
             "    vec3 droop = vec3(0.0, 1.0, 0.0) * ((1.0 - flr) * 0.6 * height);\n"
             "    float t = uGrass.w;\n"
             "    float gust = 0.55 + 0.45 * rk_noise(vec3(base.xz * 0.0012, t * 0.2));\n"
-            "    float sway = sin(t * 1.9 + dot(base.xz, vec2(0.011, 0.007)) + r1 * 6.0) * gust * uGrass.z;\n"
-            "    vec3 wind = vec3(0.93, 0.0, 0.37) * (sway * height * 0.07);\n"
+            "    float sway = sin(t * 1.65 + dot(base.xz, vec2(0.004, 0.003)) + r1 * 0.65) * gust * uGrass.z;\n"
+            "    vec3 wind = vec3(0.93, 0.0, 0.37) * (sway * height * 0.042);\n"
             "    vec3 tip = base + grow * height + lean * (bend * height) + droop + wind;\n"
             "    vec3 mid = base + grow * (height * 0.55) + lean * (bend * height * 0.22) + droop * 0.3 + wind * 0.3;\n"
             "    vec3 tocam = cam - base;\n"
@@ -5388,7 +5402,17 @@ struct FogRoom {
 // what a texel of Level::air holds: the air of a room under a roof, the air outdoors (0: the rock)
 constexpr uint8_t kAirIn = 160, kAirOut = 255;
 
+// A camera independent exterior mesh. Only TRG static outdoor surfaces
+// are retained, never items, animated doors, water or resident positions.
+struct DistantScene {
+    struct Vertex { float x,y,z,layer; uint8_t light[4], tint[4]; };
+    std::vector<Vertex> vertices;
+    std::vector<uint32_t> indices;
+    struct Tile { int room; size_t first, last; float center[3], radius; };
+    std::vector<Tile> tiles;
+};
 struct Level {
+    DistantScene distant;
     home_night::Map home;
     int number = -1000;
     bool ok = false;
@@ -5729,10 +5753,10 @@ struct OwnGrass { int room, lo[3], hi[3]; };
 // x0, z0, x1, z1, y from the room's corner; the road markings drawn there only are among them)
 struct SeaFound { int sea_y = 5120; std::vector<uint64_t> draws; std::vector<int> cells; };
 bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vector<OwnGrass>& own, home_night::Map* home,
-                  SeaFound* sea = nullptr, std::vector<int>* flats = nullptr) {
+                  SeaFound* sea = nullptr, std::vector<int>* flats = nullptr, DistantScene* distant = nullptr) {
     ids.clear();
     own.clear();
-    struct Part { int room; int32_t first, count; };
+    struct Part { int room; int32_t first, count, kind; };
     std::vector<Part> parts;
     struct Layer { int room; int32_t run[6]; };
     std::vector<Layer> added;   // (the additive layers: kind 1)
@@ -5762,7 +5786,7 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
             int32_t m[11] = {};
             get(m, sizeof m);
             for (int j = 5; j < 11; j += 2)
-                if (m[j + 1] > 0) parts.push_back({i, m[j], m[j + 1]});
+                if (m[j + 1] > 0) parts.push_back({i, m[j], m[j + 1], j==5 ? m[0] : -1});
             if (sea && m[0] == 1) added.push_back({i, {m[5], m[6], m[7], m[8], m[9], m[10]}});
         }
         skip(4);   // the room's flags
@@ -5825,6 +5849,77 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
                     own.back().lo[c] = min(own.back().lo[c], static_cast<int>(q[c]));
                     own.back().hi[c] = max(own.back().hi[c], static_cast<int>(q[c]));
                 }
+            }
+        }
+        if (more && distant && rooms==254) {
+            // Index the large surfaces once while the original mesh is in
+            // memory. Omit tiny fittings, decals and grass. The game still
+            // provides the high detail layers through its room portals.
+            DistantScene& dst=*distant;
+            try {
+                std::vector<uint32_t> used(vtx.size(),UINT32_MAX);
+                for (const Part& a : parts) {
+                    // The churchyard in the original countryside has the
+                    // spire and the ridge visible above the east high street.
+                    const bool skyline=a.room==86 && a.kind==0;
+                    // The manor, fields and coastal path precede the town in the
+                    // level. Keep their opaque shell when a native portal closes.
+                    // Indoor rooms are rejected by the room flags at draw time.
+                    const bool old_exterior = a.room < 62 || (a.room >= 76 && a.room <= 96);
+                    if ((a.room<100 && (!old_exterior || a.kind!=0)) ||
+                        a.room>=253 || (a.kind!=0 && a.kind!=7) ||
+                        a.first<0 || size_t(a.first)+a.count>idx.size()) continue;
+                    const size_t first=dst.indices.size();
+                    for (int k=0; k+2<a.count; k+=3) {
+                        const uint32_t* corner=idx.data()+a.first+k;
+                        if (corner[0]>=vtx.size() || corner[1]>=vtx.size() || corner[2]>=vtx.size()) continue;
+                        const V& v0=vtx[corner[0]];
+                        const int layer=wide::decode(v0.layer,v0.p[3],nullptr);
+                        if (layer<=0 || size_t(layer)>ids.size() || (a.kind==7 && ids[layer-1]!=867)) continue;
+                        const int16_t *p0=v0.p, *p1=vtx[corner[1]].p, *p2=vtx[corner[2]].p;
+                        const float ax=float(p1[0]-p0[0]), ay=float(p1[1]-p0[1]), az=float(p1[2]-p0[2]);
+                        const float bx=float(p2[0]-p0[0]), by=float(p2[1]-p0[1]), bz=float(p2[2]-p0[2]);
+                        const float x=ay*bz-az*by, y=az*bx-ax*bz, z=ax*by-ay*bx;
+                        const float min_area=skyline ? 1800.f : a.kind==7 ? 90000.f : 28000.f;
+                        if (x*x+y*y+z*z < min_area*min_area) continue;
+                        for (int j=0;j<3;++j) {
+                            auto& ref=used[corner[j]];
+                            if (ref==UINT32_MAX) {
+                                if (dst.vertices.size()>=2750000 || dst.indices.size()>=9000000) throw std::bad_alloc();
+                                const V& v=vtx[corner[j]];
+                                ref=uint32_t(dst.vertices.size());
+                                DistantScene::Vertex entry{float(v.p[0]),float(v.p[1]),float(v.p[2]),float(layer),{},{}};
+                                memcpy(entry.light,v.rest,4);
+                                memcpy(entry.tint,v.rest+4,4);
+                                dst.vertices.push_back(entry);
+                            }
+                            dst.indices.push_back(ref);
+                        }
+                    }
+                    if (first==dst.indices.size()) continue;
+                    DistantScene::Tile tile{a.room,first,dst.indices.size(),{},0};
+                    int lo[3]={32767,32767,32767}, hi[3]={-32768,-32768,-32768};
+                    for (size_t n=first;n<tile.last;++n) {
+                        const auto& v=dst.vertices[dst.indices[n]];
+                        const int pos[]={int(v.x),int(v.y),int(v.z)};
+                        for (int j=0;j<3;++j) {
+                            if (pos[j]<lo[j]) lo[j]=pos[j];
+                            if (pos[j]>hi[j]) hi[j]=pos[j];
+                        }
+                    }
+                    for (int j=0;j<3;++j) {
+                        tile.center[j]=(lo[j]+hi[j])*.5f;
+                        const float half=(hi[j]-lo[j])*.5f;
+                        tile.radius+=half*half;
+                    }
+                    tile.radius=sqrtf(tile.radius)+16.f;
+                    dst.tiles.push_back(tile);
+                }
+                log("rock: Home exterior %zu sections, %zu vertices, %zu triangles",dst.tiles.size(),
+                    dst.vertices.size(),dst.indices.size()/3);
+            } catch (const std::bad_alloc&) {
+                dst={};
+                log("rock: no room for Home exterior");
             }
         }
         for (const Part& a : parts) {   // (lists of triangles)
@@ -5910,6 +6005,7 @@ bool load_level(int number, Level& L) {
     L.snow_layer = L.sand_layer = -1;
     L.tex_ids.clear();
     L.home = {};
+    L.distant = {};
     L.sea_draws.clear();
     L.sea_cells.clear();
     if (number < 0 || number >= static_cast<int>(sizeof kLevelFile / sizeof kLevelFile[0])) return false;
@@ -5948,7 +6044,7 @@ bool load_level(int number, Level& L) {
     if (const Atmos* at = atmos_of(number)) sea.sea_y = at->sea_y != 0.0f ? static_cast<int>(at->sea_y) : 5120;
     const bool own_list = cfg_int(L"rock", L"debug_layers", 0) == 0 &&
                           trg_textures(base + L".TRG", hd, own, number == 0 ? &L.home : nullptr, number == 0 ? &sea : nullptr,
-                                       number == 0 ? &tflat : nullptr);
+                                       number == 0 ? &tflat : nullptr, number == 0 ? &L.distant : nullptr);
     if (own_list) L.sea_draws = sea.draws;
     if (!own_list) L.home = {};
     if (own_list) {
@@ -7432,10 +7528,13 @@ struct CpuSpan {
 };
 
 // Render thread, when a room program is about to be swapped in: a new level loads its data; changed weights upload.
+unsigned g_land_level = 0;
 void level_tick() {
     const int n = g_base ? level_number_now() : -1;
     if (n != g_level.number) {
+        stable::home_hd().finish(false,false);
         load_level(n, g_level);
+        ++g_land_level;
         relief_start(g_level);
         g_wsnow_marks = false;
         weigh_corners(g_level);
@@ -8351,17 +8450,42 @@ bool far_eye(float* eye);
 #include "home_sky.inl"
 
 float g_sight_target[4] = {};
+// Render-thread diagnostics for Home F7 captures.
+bool g_weather_ready = false, g_weather_home = false;
+struct HDTrace {
+    int render=-1, swap=-1;
+    bool injected=false, terrain=false, submitted=false;
+    unsigned late=0;
+} g_hd_trace;
 void fog_tick() {
     const bool ring = game_polling(400) && game_poll_caller() == tr1::RVA_RING_POLL_RET;
     const Atmos* at = g_level.ok ? atmos_of(g_level.number) : nullptr;
     const bool on = rock_mod.on && at && !g_level.fog.empty() && !ring;
     auto& sun = home_night::light;
-    const auto iface=on && g_level.number==0 && g_base ?
-        *reinterpret_cast<uint8_t* const*>(g_base+tr1::RVA_IFACE_PTR) : nullptr;
-    const bool home=iface && (iface[0x854]&1);
+    static stable::World world;
+    static stable::WeatherChoice choice;
+    const double now = fog_seconds();
+    // Loss of the fog inputs is not a level exit. Keep the last weather
+    // through a brief gap, but never carry it into another level.
+    const bool town = rock_mod.on && g_level.number == 0 && g_base;
+    const auto iface = town ? *reinterpret_cast<uint8_t* const*>(g_base+tr1::RVA_IFACE_PTR) : nullptr;
+    g_hd_trace.render = iface ? int(iface[tr1::IFACE_FLAGS] & tr1::IFACE_NEW_GFX) : -1;
+    g_hd_trace.terrain = at && !g_level.fog.empty();
+    g_hd_trace.injected = false;
+    if (town && cfg_testing()) {
+        auto& gap = testctl::weather_gap();
+        int left = gap.load();
+        if (left > 0 && gap.compare_exchange_strong(left, left-1)) g_hd_trace.injected = true;
+    }
+    const bool reported = g_hd_trace.render==1 && !g_hd_trace.injected;
+    const bool ready = g_hd_trace.terrain && stable::home_hd().resolve(town,reported);
+    const bool home = world.sample(town, ready, now);
+    g_weather_ready = ready;
+    g_weather_home = home;
+    if (!home) choice = {};
     g_sight_target[3] = 0.f;
-    if (home && g_sight_fade > 0 && !editor_active() && !capture_mode() &&
-        !quest_scene_on() && !acting::channel().on.load() && !bike_riding() && game_in_level()) {
+    if (home && on && g_sight_fade > 0 && !editor_active() && !capture_mode() &&
+        !quest_scene_on() && !acting::channel().on.load() && game_in_level()) {
         const LaraNow player = lara_now();
         if (player.ok) {
             g_sight_target[0] = float(player.x);
@@ -8371,15 +8495,15 @@ void fog_tick() {
         }
     }
     const int ticks=daylight::clock_ticks().load(std::memory_order_relaxed);
-    const int hour=weather::exposure().load();
-    (void)hour;
     {   // the player's weather and hour (weather.h) over the town's forecast and clock
         static double last = 0;
-        const double t = fog_seconds();
         const auto fc = weather::sample(ticks);
         weather::feed(fc.rate, fc.wet);
-        if (home) weather::tick(last > 0 ? static_cast<float>(t - last) : 0.f);
-        last = t;
+        if (home && on) {
+            const int selected = choice.sample(weather::mode(), weather::speed()==3, now);
+            weather::tick(last > 0 ? static_cast<float>(now - last) : 0.f, selected);
+        }
+        last = now;
     }
     sun=home ? daylight::sample(weather::light_ticks(ticks)) : daylight::Light{};
     auto& streetLight=home_night::frame;
@@ -8387,10 +8511,10 @@ void fog_tick() {
     streetLight.rain.wet*=weather::wet_scale();   // (as drawn: the panel's Wet ground and pools)
     streetLight.snowfall=home ? weather::snow() : 0.f;
     streetLight.cover=home ? weather::snow_cover() : 0.f;
-    streetLight.seconds=float(fmod(fog_seconds(),4096.0));
+    streetLight.seconds=float(fmod(now,4096.0));
     streetLight.lie[0]=0.f;   // (the flat cover of the post pass: off, the snow lies as a layer now)
     {
-        const float cv = home && g_level.ok ? weather::snow_cover() : 0.0f;
+        const float cv = streetLight.cover;
         const bool want = cv > 0.004f;
         g_wsnow_depth = want ? g_wsnow_full * cv : -1.0f;
         if (want != g_wsnow_marks.exchange(want) && g_level.ok && g_level.number == 0) {
@@ -8407,7 +8531,7 @@ void fog_tick() {
             else g_ground.m.clear();
         }
     }
-    streetLight.lie[1]=home ? weather::snow() : 0.f;
+    streetLight.lie[1]=streetLight.snowfall;
     home_sky::tick(home, sun.hour, streetLight.rain.rate, streetLight.snowfall, sun.lamps, streetLight.seconds);
     memcpy(streetLight.atm, home_sky::st.haze, sizeof streetLight.atm);
     float eye[3];
@@ -8476,6 +8600,11 @@ FarVals far_vals(int level) {
     v.shape = air ? 1.0f : 2.0f;
     const float hidden = v.fog * powf(logf(500.0f), 1.0f / v.shape);
     float view = g_far.view < kFarMinBlocks ? kFarMinBlocks : (g_far.view > kFarMaxBlocks ? kFarMaxBlocks : g_far.view);
+    // Beyond the native signed 14-bit fixed-point range the outdoor
+    // mesh stays in floating point. Honor shorter explicit settings.
+    // A view from the high road can cross the full 260 by 500 block
+    // estate. Keep the far plane stable across outdoor room transitions.
+    if (level==0 && view==kFarMaxBlocks && !g_level.distant.tiles.empty()) view=576.f;
     const float asked = view * 1024.0f;
     v.reach = hidden > 65536.0f ? hidden : 65536.0f;
     if (v.reach > asked) v.reach = asked;
@@ -8493,23 +8622,32 @@ float g_far_real[4] = {15000.0f, 0.0f, 0.0f, 2.0f};   // uRkFar as it is outdoor
 unsigned long long g_haze_frame = ~0ull;             // the last frame the finish could do this
 void far_indoors(unsigned long long frame) {
     static float was[3] = {}, want = 0.0f;
+    static stable::Shelter shelter;
     static double at_t = 0.0;
     static bool fresh = true;
     const Atmos* at = atmos_of(g_level.ok ? g_level.number : -1);
     const Level& L = g_level;
     float eye[3];
-    if (!at || at->fog_far <= 0.0f || !g_fog_air || g_haze_frame == ~0ull || frame - g_haze_frame > 3 || !far_eye(eye) ||
+    const bool town = L.ok && L.number==0;
+    // Sky captures may be skipped indoors. The air grid is still valid for
+    // weather and an absent capture is not evidence of an outdoor camera.
+    if (!at || at->fog_far <= 0.0f || !g_fog_air ||
+        (!town && (g_haze_frame == ~0ull || frame - g_haze_frame > 3)) || !far_eye(eye) ||
         L.air.size() != static_cast<size_t>(L.nx) * L.fny * L.nz) {
+        if (town && shelter.valid && g_fog_air) { shelter.pending=0; return; }
         g_far_in = 0.0f;
+        shelter = {};
         fresh = true;
         return;
     }
+    if (!town) shelter = {};
+    int observed = -1;
     const int x = static_cast<int>(floorf((eye[0] - L.x0) / 1024.0f));
     const int y = static_cast<int>(floorf((eye[1] - L.y0) / 128.0f + 0.5f));
     const int z = static_cast<int>(floorf((eye[2] - L.z0) / 1024.0f));
     if (x >= 0 && y >= 0 && z >= 0 && x < L.nx && y < L.fny && z < L.nz) {
         const uint8_t a = L.air[static_cast<size_t>(x) + L.nx * (static_cast<size_t>(y) + static_cast<size_t>(L.fny) * z)];
-        if (a) want = a == kAirIn ? 1.0f : 0.0f;   // (in the rock, up against a ceiling: as it was)
+        if (a) { observed = a == kAirIn ? 1 : 0; want = float(observed); }   // (in the rock, up against a ceiling: as it was)
     }
     const float dx = eye[0] - was[0], dy = eye[1] - was[1], dz = eye[2] - was[2];
     const bool cut = dx * dx + dy * dy + dz * dz > 1200.0f * 1200.0f;
@@ -8517,7 +8655,9 @@ void far_indoors(unsigned long long frame) {
     const double now = fog_seconds();
     const float step = static_cast<float>((now - at_t) * 2.0);
     at_t = now;
-    if (fresh || cut) g_far_in = want;
+    if (town) g_far_in = shelter.sample(observed, .5*step,
+        fresh || dx*dx + dy*dy + dz*dz > 6144.f*6144.f);
+    else if (fresh || cut) g_far_in = want;
     else if (g_far_in < want) g_far_in = min(want, g_far_in + step);
     else g_far_in = max(want, g_far_in - step);
     fresh = false;
@@ -8558,8 +8698,19 @@ const GLfloat* far_proj(const GLfloat* v, GLboolean tr, GLfloat* out) {
     if (a >= -1.0f || b >= 0.0f) return v;
     const float zn = b / (a - 1.0f), zf = b / (a + 1.0f);
     if (zf < 65000.0f || zf > 66100.0f || zn <= 0.0f) return v;
-    // Narrow only the world camera. Leave the HUD, shadow maps and clip distances alone.
-    const float zoom=acting::lens().load();
+    // Scale only the world camera. Leave the HUD and shadow maps alone.
+    // Sample exactly once per present. Every world shader, including
+    // transparent passes, must use the same projection as the depth buffer.
+    static unsigned long long lens_frame = ~0ull;
+    static float drive = 1.f;
+    const auto frame = frame_id();
+    if (frame != lens_frame) {
+        lens_frame = frame;
+        drive = g_level.ok && g_level.number==0 && veh_rt::active_in_level()
+            ? stable::drive_scale().load(std::memory_order_relaxed) : 1.f;
+    }
+    const float scripted = acting::lens().load();
+    const float zoom = scripted != 1.f ? scripted : drive;
     if (rock_mod.on) far_uniform();
     float f = rock_mod.on && g_far_reach * 1.02f > 65536.0f ? g_far_reach * 1.02f : 65536.0f;
     if (rock_mod.on && g_ocean_far > f && g_level.number == 0) f = g_ocean_far;
@@ -8588,8 +8739,11 @@ void far_engine() {
     }
     if (checked < 0) return;
     int32_t want = 0x40000000;
-    const uint8_t* iface = *reinterpret_cast<uint8_t* const*>(g_base + 0x420D70);
-    const bool classic = iface && !(iface[0x854] & 1);   // (the classic look keeps its own short view)
+    const auto* iface = *reinterpret_cast<uint8_t* const*>(g_base + tr1::RVA_IFACE_PTR);
+    const int raw = iface ? int(iface[tr1::IFACE_FLAGS] & tr1::IFACE_NEW_GFX) : -1;
+    const bool town = g_level.ok && g_level.number==0;
+    if (town) stable::home_hd().simulation.store(raw,std::memory_order_relaxed);
+    const bool classic = iface && !stable::home_hd().resolve(town,raw==1);
     if (rock_mod.on && !classic) {
         const double z = static_cast<double>(far_vals(g_level.ok ? g_level.number : -1).reach) * 16384.0;
         want = z >= 2147483647.0 ? 0x7FFFFFFF : static_cast<int32_t>(z);
@@ -9327,6 +9481,17 @@ struct FacePalette {
 static FacePalette facePalette;
 
 void RK_API hk_uniform4fv(GLint loc, GLsizei n, const GLfloat* v) {
+    // One marked sway batch per corner. Update both copies through the
+    // usual uniform path, even when the player changes graphics presets.
+    float signal[4];
+    if (n==1 && v && v[1]==-723.f && v[3]==965.f && v[2]>=0 && v[2]<780 &&
+        g_level.number==0 && g_base) {
+        const auto timer=*reinterpret_cast<const uint32_t*>(g_base+tr1::RVA_LEVEL_TIMER);
+        junctions::installed().store(tr1::rooms(),std::memory_order_relaxed);
+        signal[0]=v[0]; signal[1]=v[1]; signal[2]=float(junctions::mask(int(timer%780)+int(v[2])));
+        signal[3]=v[3];
+        v=signal;
+    }
     if (n==96 && v && acting::channel().on.load(std::memory_order_acquire)) {
         facePalette.program=g_game_prog;
         facePalette.location=loc;
@@ -9448,7 +9613,7 @@ struct RkIndirectCmd { uint count, instanceCount, first, baseInstance; };
 layout(std430, binding = 6) buffer RkGrassCtrl {
     RkIndirectCmd rk_cmd[512];
     uint rk_head[2];
-    float rk_thin, rk_spare;
+    float rk_thin; uint rk_peak;
     uint rk_idx[];
 };
 uniform vec4 uGrassSlot;
@@ -9457,12 +9622,13 @@ void main() {
     if (tid >= 128u) return;
     uint fs = uint(int(uGrassSlot.z + 0.5)) & 1u;
     if (tid == 0u && uGrassSlot.w > 0.5) {   // how many the last frame had, and what that says about this one's density
-        uint most = 0u;
-        for (uint i = 0u; i < 128u; ++i) most = max(most, rk_cmd[(1u - fs) * 128u + i].instanceCount);
+        // Retain peak demand across every batch, even after the 128 command slots wrap.
+        uint most = rk_peak;
+        rk_peak = 0u;
         float load = max(float(rk_head[1u - fs]) / (0.85 * float(RK_BLADES_FRAME)), float(most) / (0.85 * float(RK_BLADES_DRAW)));
         float thin = rk_thin > 0.01 && rk_thin <= 1.0 ? rk_thin : 1.0;
-        if (load > 1.0) thin /= min(load, 2.0);
-        else if (load < 0.75) thin *= 1.01;
+        if (load > 1.0) thin *= 0.93 / load;
+        else if (load < 0.72) thin *= 1.005;
         rk_thin = clamp(thin, 0.02, 1.0);
     }
     uint s = fs * 128u + tid;
@@ -9478,7 +9644,7 @@ bool grass_gpu_build() {
     GrassGpu& gg = g_grass_gpu;
     if (gg.tried) return gg.ok;
     gg.tried = true;
-    if (!g_grass_nogs_ok) return false;
+    if (!g_grass_nogs_ok || !g.ClearBufferData) return false;
     std::string cs_src = kGrassResetCs;
     cs_src.insert(cs_src.find("layout(std430"), kBladeLimits);
     uint8_t key[32];
@@ -9506,6 +9672,8 @@ bool grass_gpu_build() {
         g.BindBuffer(GL_SHADER_STORAGE_BUFFER_, gg.ctrl_buf);
         const ptrdiff_t sz = static_cast<ptrdiff_t>(512 * 4 + 4 + 2 * 128 * kBladesDraw) * static_cast<ptrdiff_t>(sizeof(uint32_t));
         g.BufferData(GL_SHADER_STORAGE_BUFFER_, sz, nullptr, GL_DYNAMIC_DRAW_);
+        const GLuint empty = 0;
+        g.ClearBufferData(GL_SHADER_STORAGE_BUFFER_, 0x8236, 0x8D94, 0x1405, &empty);
     }
     if (!gg.blade_buf) {
         g.GenBuffers(1, &gg.blade_buf);
@@ -9606,6 +9774,7 @@ struct SceneCopy {
     GLint last_fb = -1;
     GLenum fmt = 0;
     double t = -1;
+    unsigned long long copied = kNever;
     bool ok = false, broken = false;
     GLint vp[4] = {};
 };
@@ -9614,9 +9783,17 @@ void specks_pass();
 bool copy_frame(SceneCopy& c);
 bool scene_copy() {
     SceneCopy& c = g_sc;
-    const double now = fog_seconds();
-    if (now - c.t < 0.003 && now >= c.t) return c.ok;   // (this frame's)
-    c.t = now;
+    if (g_level.number!=0) {
+        const double now=fog_seconds();
+        if (now-c.t<0.003 && now>=c.t) return c.ok;
+        c.t=now;
+        return copy_frame(c);
+    }
+    // Depth, the ocean and water reflections must agree on which
+    // opaque pass they sample even if one of the draws stalls the GPU.
+    const auto frame = frame_id();
+    if (c.copied == frame) return c.ok;
+    c.copied = frame;
     return copy_frame(c);
 }
 // The game's framebuffer as drawn so far (colour and depth, the viewport's rectangle) into c's textures (made or
@@ -10008,6 +10185,15 @@ void sight_begin(Prog& cur, const GLint* vp, unsigned long long frame) {
     const float dx = g_sight_target[0] - g_fx.view[3], dz = g_sight_target[2] - g_fx.view[11];
     const float d2 = dx*dx + dz*dz;
     if (d2 <= 700.f*700.f || d2 > 8192.f*8192.f) return;
+    if (bike_riding()) {
+        const float own = weather::driving_cover(weather::channel().read(), g_fx.view[3], g_fx.view[11]);
+        if (own <= 0.f) return;
+        // rk_cover adds another 245 units of clearance at this endpoint.
+        const float shift = own / std::sqrt(d2);
+        g_sight_target[0] -= dx * shift;
+        g_sight_target[2] -= dz * shift;
+        g_sight_target[3] = -g_sight_target[3];
+    }
     if (g_sight_storage) {
         if (vp[2] <= 0 || vp[3] <= 0 || vp[2] > 16384 || vp[3] > 16384 ||
             int64_t(vp[2]) * vp[3] > 33554432) return;
@@ -10060,9 +10246,10 @@ void froxel_pass(Prog& cur) {
     if (testctl::camera_samples().load(std::memory_order_relaxed) > 0) {
         LARGE_INTEGER q;
         QueryPerformanceCounter(&q);
-        log("viewtrace %lld %d %.3f %.3f %.3f %.5f %.5f %.5f", q.QuadPart,
+        log("viewtrace %lld %d %.3f %.3f %.3f %.5f %.5f %.5f %.7f %.7f %.4f %.4f %.4f %.4f", q.QuadPart,
             *reinterpret_cast<int32_t*>(g_base + tr1::RVA_FRAME_FRAC),
-            view[3], view[7], view[11], view[2], view[6], view[10]);
+            view[3], view[7], view[11], view[2], view[6], view[10], proj[0],proj[5],
+            home_night::frame.rain.rate,home_night::frame.snowfall,g_far_in,home_night::frame.cover);
     }
     {   // (once a level: where the game's projection clips, near and far; column-major, [10] -(f+n)/(f-n), [14] -2fn/(f-n))
         static int proj_level = -1000;
@@ -10670,7 +10857,7 @@ struct Post {
     GLint bu_ao = -1, bu_dep = -1, bu_ip = -1, bu_res = -1;
     GLint br_col = -1, br_bloom = -1, dn_src = -1, dn_res = -1, up_src = -1, up_res = -1;
     home_night::Uniforms home;
-    GLint fx_sight = -1, fx_target = -1;
+    GLint fx_sight = -1, fx_target = -1, fx_sun = -1;
     GLint fx_col = -1, fx_dep = -1, fx_ip = -1, fx_res = -1, fx_sky = -1, fx_haze = -1, fx_hazec = -1, fx_hazev = -1,
           fx_hazee = -1, fx_hazei = -1, fx_air = -1, fx_airo = -1, fx_airn = -1, fx_atm = -1, fx_atm_lut = -1, fx_atm_photo = -1,
           fx_ocean = -1;
@@ -10688,9 +10875,13 @@ struct SkyHaze {
     GLuint prog = 0;                    // the game's program that draws the sky
     float fog[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     bool fog_ok = false, broken = false;
+    float view[12] = {};
+    unsigned long long view_frame = ~0ull;
 };
 SkyHaze g_sky;
 #include "home_ocean.inl"
+#include "home_distance.inl"
+#include "home_land.inl"
 #define VEH_GL_PART2
 #include "vehicle_fx_gl.inl"
 #undef VEH_GL_PART2
@@ -10814,6 +11005,7 @@ void main() {
     p.fx_hazee = loc(p.p_fix, "uHazeE"); p.fx_hazei = loc(p.p_fix, "uHazeI"); p.fx_ocean = loc(p.p_fix, "uOcean");
     p.fx_air = loc(p.p_fix, "uAir"); p.fx_airo = loc(p.p_fix, "uAirO"); p.fx_airn = loc(p.p_fix, "uAirN");
     p.fx_hazec = loc(p.p_fix, "uHazeC"); p.fx_hazev = loc(p.p_fix, "uHazeV");
+    p.fx_sun = loc(p.p_fix, "uAtm[1]");
     p.fx_atm = loc(p.p_fix, "uAtm[0]"); p.fx_atm_lut = loc(p.p_fix, "uAtmLut"); p.fx_atm_photo = loc(p.p_fix, "uAtmPhoto");
     p.aa_col = loc(p.p_aa, "uCol"); p.aa_res = loc(p.p_aa, "uRes"); p.aa_aa = loc(p.p_aa, "uAa");
     p.fi_glass = loc(p.p_final,"uGlass");
@@ -11098,7 +11290,13 @@ void post_pass() {
         }
         home_night::frame.apply(p.p_fix, p.home, g_level.home, g_far_in);
         if (p.home.project>=0) g.ProgramUniformMatrix4fv(p.p_fix, p.home.project, 1, 0, g_cam_proj);
-        const bool haze = g_sky.frame == frame && g_sky.w == W && g_sky.h == H && !(g_cut & 65536);
+        if (g_sky.frame == frame) {
+            memcpy(g_sky.view, g_fx.view, sizeof g_sky.view);
+            g_sky.view_frame = frame;
+        }
+        const bool haze = g_level.number==0 && g_sky.tex && !g_sky.broken && g_sky.level==0 &&
+            g_sky.w==W && g_sky.h==H && !(g_cut & 65536) && g_sky.view_frame==g_sky.frame &&
+            g_sky.frame<=frame && stable::recent_sky(frame-g_sky.frame,g_fx.view,g_sky.view);
         const GLint us = kSkyUnit;
         if (haze) bind(kSkyUnit, g_sky.tex);
         const Atmos* at = atmos_of(g_level.number);
@@ -11279,7 +11477,7 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
     if (blob_under_layer()) return;
     const unsigned long long frame = frame_id();
     if (g_level.number == 0 && !g_level.sea_draws.empty() && st().blend) {   // the sea (home_ocean.inl)
-        if (g_pp.world == frame) ocean::draw(frame);
+        if (g_pp.world == frame) { countryside::draw(frame); ocean::draw(frame); }
         if (ocean::hides(frame, count, idx)) return;
     }
     if (g_fog_on) {
@@ -11322,6 +11520,7 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
             g.DrawElements(GL_PATCHES, count, type, idx);
             gp_done();
             ++g_stat_patches;
+            if (!g_level.distant.tiles.empty()) distance_view::note(frame);
             ++g_home_draws.rooms;
             if (g_pp.done == frame) ++g_home_draws.late;
             if (!(g_cut & 32)) extras_pass(*g_cur, count, type, idx);
@@ -11338,12 +11537,15 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
     }
     if (!g_cur) sky_capture(mode, count, type, idx);
     gp_mark(g_cur ? GP_AIR : GP_GAME);
-    // The seated regular uses LON_BOSS. The two contiguous staff materials
+    // The seated regular and the tide surveyor use LON_BOSS.
+    // The two contiguous staff materials
     // (1226, 1227) occupy [4608,9486) in its opaque range. Keep both hands
     // and the separate transparent face draw. The town rig stays intact.
     if(count==72033 && g_level.number==0 && mode==GL_TRIANGLES &&
-       (type==0x1403 || type==GL_UNSIGNED_INT) && props::saloonReady() &&
-       std::abs(g_fx.view[11]-174.f*1024)<12288.f && std::abs(g_fx.view[3]+2560.f)<13312.f){
+       (type==0x1403 || type==GL_UNSIGNED_INT) &&
+       ((props::saloonReady() && std::abs(g_fx.view[11]-174.f*1024)<12288.f &&
+         std::abs(g_fx.view[3]+2560.f)<13312.f) ||
+        (std::abs(g_fx.view[11]-325.f*1024)<16384.f && std::abs(g_fx.view[3]-151.f*1024)<16384.f))){
         const uintptr_t offset=9486u*(type==GL_UNSIGNED_INT?4u:2u);
         g.DrawElements(mode,4608,type,idx);
         g.DrawElements(mode,count-9486,type,reinterpret_cast<const void*>(uintptr_t(idx)+offset));
@@ -11726,7 +11928,10 @@ struct Hud {
 Hud g_hud;
 volatile bool g_hud_on = false;
 
+#include "home_record.inl"
+
 void hud_count(double ms, double gpu) {
+    if (home_record::message) return;
     Hud& h = g_hud;
     if (!g_hud_on) {
         h.n = h.gn = 0;
@@ -11801,7 +12006,7 @@ void hud_paint(int px) {
 // over the finished frame, at the top left of the window, the GL state left as it was
 void hud_draw(HDC dc) {
     Hud& h = g_hud;
-    if (!g_hud_on || !h.text[0] || !post_build()) return;
+    if ((!g_hud_on && !home_record::message) || !h.text[0] || !post_build()) return;
     RECT rc = {};
     const HWND wnd = WindowFromDC(dc);
     if (!wnd || !GetClientRect(wnd, &rc) || rc.right <= 0 || rc.bottom <= 0) return;
@@ -12482,6 +12687,28 @@ void swap_after() {
         log("rock: frames to the screen: compositor stalled (%.0f ms); using driver pacing", elapsed);
 }
 
+// Rate-limited diagnostics also work when the recorder is not armed.
+// A missing interface (-1), a classic flag (0), a missing level volume
+// and a late room draw are different events. Only count moving gameplay.
+void hd_report(unsigned long long frame, unsigned rooms, bool complete) {
+    if (editor_active() || map_is_open() || menu_is_open() || wheel_is_open() ||
+        !(raw_input_flags()&15u)) return;
+    const auto& h=stable::home_hd();
+    const int before=h.before.load(std::memory_order_relaxed);
+    const int after=h.after.load(std::memory_order_relaxed);
+    const int sim=h.simulation.load(std::memory_order_relaxed);
+    const auto& t=g_hd_trace;
+    const bool mismatch=t.submitted && (before!=1 || after!=1 || sim!=1 || t.render!=1 || t.swap!=1);
+    const bool missing=g_weather_home && (!t.terrain || !complete || !rooms || t.late);
+    if (!mismatch && !t.injected && !missing) return;
+    static ULONGLONG next=0;
+    const auto now=GetTickCount64();
+    if (now<next) return;
+    next=now+2000;
+    log("Home HD frame %llu: poll %d/%d simulation %d render %d present %d test %d terrain %d rooms %u late %u finish %d weather %d",
+        frame,before,after,sim,t.render,t.swap,int(t.injected),int(t.terrain),rooms,t.late,int(complete),int(g_weather_home));
+}
+
 // Run independently of post and world: a missing world must be visible to
 // the diagnostics too. No pixels, driver queries or history texture.
 bool home_present_hold(unsigned long long frame) {
@@ -12491,19 +12718,31 @@ bool home_present_hold(unsigned long long frame) {
     g_home_draws = {};
     const auto iface = rock_mod.on && g_level.ok && g_level.number == 0 && g_base
         ? *reinterpret_cast<uint8_t* const*>(g_base + tr1::RVA_IFACE_PTR) : nullptr;
-    const bool active = iface && (iface[0x854] & 1) && !(g_cut & (16 | 1024)) &&
+    const bool world = g_fog_on && g_pp.world == frame;
+    const bool camera = g_cam_frame == frame;
+    const bool complete = world && camera && g_pp.done == frame;
+    const bool town = rock_mod.on && g_level.ok && g_level.number==0;
+    g_hd_trace.swap = iface ? int(iface[tr1::IFACE_FLAGS] & tr1::IFACE_NEW_GFX) : -1;
+    g_hd_trace.submitted = town && complete && draws.rooms!=0;
+    g_hd_trace.late = draws.late;
+    stable::home_hd().finish(town,g_hd_trace.submitted);
+    if (town && game_in_level()) hd_report(frame,draws.rooms,complete);
+    const bool active = town && stable::home_hd().resolve(true,g_hd_trace.swap==1) && !(g_cut & (16 | 1024)) &&
         (editor_active() || game_in_level()) && !map_is_open() && !menu_is_open() && !wheel_is_open() &&
         !(game_polling(400) && game_poll_caller() == tr1::RVA_RING_POLL_RET);
     if (!active) {
         history = {};
         return false;
     }
-    const bool world = g_fog_on && g_pp.world == frame;
-    const bool camera = g_cam_frame == frame;
-    const bool complete = world && camera && g_pp.done == frame;
     const bool same = camera && !memcmp(previous, g_fx.view, sizeof previous);
     const bool keep = history.hold(true, complete, draws.rooms, same);
     if (camera) memcpy(previous, g_fx.view, sizeof previous);
+    if (!keep && testctl::burst_left().load() > 0)
+        log("burst: %llu %d %u %u %u %d %d %d %d %.2f %.2f %.2f %.5f %.5f %.5f %.3f %.1f",
+            frame, testctl::burst_left().load(), draws.rooms, draws.late, draws.clipped, int(world),
+            int(camera), int(g_pp.done==frame), int(g_sky.frame==frame),
+            g_fx.view[3], g_fx.view[7], g_fx.view[11], g_fx.view[2], g_fx.view[6], g_fx.view[10],
+            g_far_in, g_far_reach);
     if (keep || ((!complete || draws.late) && !cfg_testing())) {
         static ULONGLONG next = 0;
         const ULONGLONG now = GetTickCount64();
@@ -12564,11 +12803,16 @@ BOOL WINAPI hk_swap_buffers(HDC dc) {
         log("rock: trace: the next frame");
     }
     if (gl && g_fog_on && g_pp.world == frame_id()) {
-        if (g_level.number == 0 && !g_level.sea_draws.empty()) ocean::draw(frame_id());   // (no blended draw this frame)
+        if (g_level.number == 0 && !g_level.sea_draws.empty()) {   // no blended draw this frame
+            countryside::draw(frame_id());
+            ocean::draw(frame_id());
+        }
         world_extras(frame_id());
         if (!(g_cut & 1024) && g_pp.done != frame_id()) post_pass();   // (no HUD this frame)
     }
+    const unsigned room_draws=g_home_draws.rooms;
     const bool hold = gl && home_present_hold(frame_id());
+    if (gl) home_record::tick(dc,room_draws,hold);
     if (gl && ::trmod::veh_rt::active_in_level()) ::trmod::veh_rt::lod_stats().on_render_frame();
     if (gl) ocean::frame_end(frame_id());
     if (gl) hud_draw(dc);
@@ -12579,9 +12823,19 @@ BOOL WINAPI hk_swap_buffers(HDC dc) {
         debug_shot(dc);
     }
     if (gl) frame_timer_end();
-    if (gl && !hold) swap_before(dc);
+    const bool hidden=gl && testctl::offscreen().load() && testctl::background_window()
+        && GetForegroundWindow()!=WindowFromDC(dc);
+    if (hidden && !hold) {
+        if (g.Finish) g.Finish();
+        static SwapWait off;
+        off.period=1000./60.;
+        off.interval=1;
+        LARGE_INTEGER freq;
+        QueryPerformanceFrequency(&freq);
+        pace_home(off,freq);
+    } else if (gl && !hold) swap_before(dc);
     const BOOL r = hold ? TRUE : g.SwapBuffers(dc);
-    if (gl && !hold) swap_after();
+    if (gl && !hold && !hidden) swap_after();
     ++g_fr.n;
     ++g_fr.stat_frames;
     LARGE_INTEGER now, fq;

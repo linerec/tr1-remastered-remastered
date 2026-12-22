@@ -968,6 +968,7 @@ LRESULT CALLBACK mouse_hook(int code, WPARAM w, LPARAM l) {
 }
 
 void sync_mouse_hook() {
+    if (testctl::background_window()) return;
     const bool want = (g_open && GetTickCount64() - g_tick_ms < kStaleMs) || GetTickCount64() < g_camera_mouse_until;
     if (want && !g_mouse_hook) {
         g_mouse_hook = SetWindowsHookExW(WH_MOUSE_LL, mouse_hook, reinterpret_cast<HINSTANCE>(&__ImageBase), 0);

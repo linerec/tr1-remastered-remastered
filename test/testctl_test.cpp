@@ -22,6 +22,17 @@ static uint32_t be32(const std::vector<uint8_t>& b, size_t at) {
 }
 
 int main() {
+    testctl::ViewSweep sweep;
+    std::istringstream spec("9 8 90 0 45"), invalid("40 0 10 0 30"), stop("0");
+    int16_t yaw=24576, pitch=0;
+    check(sweep.read(spec), "sweep parsed");
+    for (int i=0;i<9;++i) {
+        sweep.step(yaw,pitch);
+        if (i==2) check(yaw==-24576 && pitch==4096,"yaw wraps past 180");
+        if (i==4) check(yaw==24576 && pitch==8192,"high pitch");
+    }
+    check(!sweep.left && yaw==24576 && !pitch,"one full cycle");
+    check(!sweep.read(invalid) && !sweep.left && sweep.read(stop),"invalid period and cancel");
     uint32_t k = 0;
     check(testctl::parse_keys("fwd", k) && k == 1, "fwd = 1");
     check(testctl::parse_keys("fwd+jump", k) && k == 0x11, "fwd+jump = 0x11");

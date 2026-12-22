@@ -19,6 +19,7 @@
 #include "../src/quest_logic.h"
 #include "../src/home_story.h"
 #include "../src/home_objectives.h"
+#include "../src/country_quests.h"
 
 #pragma comment(lib, "gdiplus.lib")
 
@@ -117,6 +118,41 @@ static const char* kScript =
     "when = has pistols, not seen pass\n"
     "camera = none\n"
     "say = lara: There they are.\n";
+
+static void test_country(){
+    CHECK(country::shift(359)==2 && country::shift(360)==0 && country::shift(2160)==1);
+    for(bool ko:{false,true}){
+        Script script;
+        FakeWorld world;
+        for(const auto& round:country::rounds) country::append(script,round,ko);
+        CHECK(script.zones.size()==8 && script.topics.size()==4);
+        for(int n=0;n<country::count;++n){
+            const auto& a=country::rounds[n];
+            for(int j=0;j<=4;++j){
+                const bool inspect=j==1 || j==2;
+                CHECK(country::progress(a,world)==j);
+                CHECK(current_phase(script.topics[n],0,world)==j);
+                CHECK(current_phase(script.topics[n],1,world)==-1);
+                int ask=pick(script,0,Trigger::kTalk,a.resident,world);
+                CHECK(ask>=0);
+                if(ask<0)return;
+                if(inspect)CHECK(script.talks[ask].actions.empty());
+                for(int q=1;q<=2;++q){
+                    int u=pick(script,0,Trigger::kUse,country::key(a,q),world);
+                    CHECK((u>=0)==(q==j));
+                    if(u>=0)ask=u;
+                }
+                const auto& t=script.talks[ask];
+                CHECK(t.id==country::key(a,j));
+                CHECK(!t.lines.empty() && !t.lines[0].text.empty());
+                if(j<4)CHECK(t.actions.size()==1 && t.actions[0].kind==Action::kNote);
+                world.seen_.insert(t.id);
+            }
+            CHECK(country::progress(a,world)==4);
+        }
+        CHECK(world.flags.empty() && world.items.empty());
+    }
+}
 
 static void test_quest_memory(){
     Script s;
@@ -903,6 +939,7 @@ int main(int argc, char** argv) {
     Gdiplus::GdiplusStartup(&token, &in, nullptr);
     test_home_campaign();
     test_home_objectives();
+    test_country();
     test_quest_memory();
     test_parse();
     test_pick();

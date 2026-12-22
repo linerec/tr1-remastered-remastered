@@ -21,7 +21,7 @@ void reset(){
 void __fastcall parked(int16_t number,uint8_t* lara,uint8_t* coll) {
     if (ride.ready && number==item && !ride.active() && !drive.active()) collision(number,lara,coll);
 }
-void put(){
+void put(int16_t seed=-1){
     auto it=item_at(item);
     auto& s=ride.s;
     at<int32_t>(it,tr1::ITEM_POS_X)=whole(s.x);
@@ -30,7 +30,7 @@ void put(){
     at<int16_t>(it,tr1::ITEM_ROT_Y)=units(s.yaw);
     at<int16_t>(it,tr1::ITEM_ROT_X)=units(s.pitch());
     at<int16_t>(it,ITEM_ROT_Z)=units(s.lean);
-    int16_t room=at<int16_t>(it,tr1::ITEM_ROOM);
+    int16_t room=seed>=0 ? seed : at<int16_t>(it,tr1::ITEM_ROOM);
     GameWorld::sector(whole(s.x),whole(s.y())-280,whole(s.z),&room);
     new_room(item,room);
     uint8_t* data=at<uint8_t*>(anim_rec(chassis),0);
@@ -193,7 +193,7 @@ bool tick(uint8_t* lara){
     auto in=enabled?read_controls():bike::halt(s);
     bool down=in.hand || (game_focused() && (GetAsyncKeyState(VK_SPACE)&0x8000));
     in.hand=false;
-    int16_t room=at<int16_t>(item_at(item),tr1::ITEM_ROOM);
+    int16_t room=at<int16_t>(lara,tr1::ITEM_ROOM);
     GameWorld w(room,s.x,s.y(),s.z,890);
     w.vehicleItem=item;
     w.motion=true;
@@ -248,7 +248,7 @@ bool tick(uint8_t* lara){
         auto b=poses::bank().find(0,s.ground()?"cycle.compress":"cycle.air")->sample(phase);
         street::blend(f,f,b,s.ground()?tuck:1.f);
     }
-    put();
+    put(room);
     pose(lara,f,0,0,0);
     if (cfg_testing() && (r.hop.charge==cycle::compress || !s.ground()) && (++r.frame%4==0))
         log("cycle: y %.0f charge %d v %.0f crank %.2f",s.y(),r.hop.charge,s.speed,r.crank);

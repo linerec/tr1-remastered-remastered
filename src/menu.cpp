@@ -49,6 +49,7 @@
 #include "home_story.h"
 #include "game_tr1.h"
 #include "menu_ui.h"
+#include "road_checks.h"
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 #pragma comment(lib, "gdi32.lib")
@@ -160,7 +161,10 @@ Mod* g_cheat[8];
 const wchar_t* g_cheat_name[8];
 int g_nc = 0;
 bool g_give = false;   // Give rows (giveall.cpp is there)
-int cheat_rows() { return g_nc + (story::state().installed ? 1 : 0) + (g_give ? 2 : 0); }
+bool g_roads = false;
+bool show_roads() { return roads::available().load(); }
+int road_row() { return g_nc + int(story::state().installed) + (g_give ? 2 : 0); }
+int cheat_rows() { return g_roads ? roads::count : road_row() + int(show_roads()); }
 
 // The TRR menu (F11): its rows, in this order. key: the key that opens it from there (null: the Customize key).
 enum HubEntry { HUB_FEATURES, HUB_GRAPHICS, HUB_WORLD, HUB_WEATHER, HUB_AI, HUB_CHEATS, HUB_N };
@@ -634,6 +638,7 @@ void open_screen(ui::Screen s, const char* why) {
 }
 
 void close_menu(const char* why) {
+    g_roads=false;
     edit_end(false);
     const int s = g_screen;
     g_screen = ui::S_NONE;
@@ -662,6 +667,7 @@ void open_customize(int from, const char* why) {
 }
 
 void open_cheats(const char* why) {
+    g_roads = false;
     g_cheat_sel = 0;
     open_screen(ui::S_CHEATS, why);
 }
@@ -874,7 +880,14 @@ void start_choose(bool trr) {
 }
 
 void cheat_activate(bool sideways) {
-    if (g_cheat_sel < g_nc) {
+    if (g_roads) {
+        if (!sideways && show_roads() && roads::request(g_cheat_sel)) {
+            g_roads = false;
+            close_menu("driving checkpoint");
+        }
+    } else if (g_cheat_sel >= road_row()) {
+        if (show_roads() && !sideways) { g_roads = true; g_cheat_sel = 0; }
+    } else if (g_cheat_sel < g_nc) {
         Mod* m = g_cheat[g_cheat_sel];
         m->on = !m->on;
         if (m->on_toggle) m->on_toggle(m->on);
@@ -981,9 +994,10 @@ void handle(Key k) {
             else if (k == K_DOWN) g_cheat_sel = (g_cheat_sel + 1) % n;
             else if (k == K_ENTER) cheat_activate(false);
             else if (k == K_LEFT || k == K_RIGHT) cheat_activate(true);
+            else if (k == K_ESC && g_roads) { g_roads = false; g_cheat_sel = show_roads() ? road_row() : 0; }
             else if (k == K_ESC) open_hub("back from Cheats");
-            else if (k == K_CHEATS) close_menu("closed");
-            else if (k == K_OPTIONS && g_nf > 0) hub_open(HUB_FEATURES, "key in Cheats");
+            else if (k == K_CHEATS) { g_roads=false; close_menu("closed"); }
+            else if (k == K_OPTIONS && g_nf > 0) { g_roads=false; hub_open(HUB_FEATURES, "key in Cheats"); }
             break;
         }
     }
@@ -1021,6 +1035,14 @@ void build_view(ui::View& v) {
     if (g_give) {
         v.c[v.cheat_n++] = ui::Cheat{L"All weapons and ammo", false, true};
         v.c[v.cheat_n++] = ui::Cheat{L"All items in this level", false, true};
+    }
+    v.roads = g_roads && g_screen == ui::S_CHEATS;
+    if (v.roads) {
+        v.cheat_n = 0;
+        for (const auto& p : roads::points)
+            v.c[v.cheat_n++] = ui::Cheat{p.label,false,true,L"GO"};
+    } else if (show_roads() && v.cheat_n < ui::kMaxCheats) {
+        v.c[v.cheat_n++] = ui::Cheat{L"Driving checkpoints",false,true,L"OPEN"};
     }
     v.cheat_sel = g_cheat_sel;
     v.cheat_key = g_key_cheats;
@@ -1297,7 +1319,7 @@ DWORD WINAPI menu_mouse_thread(LPVOID) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
-        const bool want = mouse_live();
+        const bool want = !testctl::background_window() && mouse_live();
         if (want && !g_m_hook) {
             g_m_hook = SetWindowsHookExW(WH_MOUSE_LL, menu_mouse_hook, reinterpret_cast<HINSTANCE>(&__ImageBase), 0);
             if (!g_m_hook) log("menu: mouse hook failed (%lu): the menus answer the keys only", GetLastError());

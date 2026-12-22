@@ -8,6 +8,7 @@ enum class Exit { none, caves, wall };
 struct State {
     std::atomic<bool> cheat{false}, earned{false};
     bool installed=false;
+    bool reloading=false, resuming=false;  // same-level Home journal replay
     bool inHome=false, watched=false, suppress=false;
     Exit destination=Exit::none;
     bool (*wallReady)()=nullptr;

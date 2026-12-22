@@ -6,14 +6,14 @@
 
 namespace trmod { namespace objectives {
 enum class Goal {
-    Phone, Town, Inn, Callum, Geoffrey, Key, Outfit, Guns, Gate, Cave, Wall,
-    Neighbour, Auditions, Report, Site
+    Phone, StudyExit, Town, Inn, Callum, Geoffrey, Key, Outfit, Guns, Gate, Cave, Wall,
+    Neighbour, Auditions, Report, Site, Errand
 };
 inline bool side(Goal g) { return g >= Goal::Neighbour; }
 constexpr const char* cast[] = {"businesswoman", "monk", "mayor", "loafer", "exterminator",
                                "butler", "hunter", "masked", "pilgrim"};
 constexpr int castCount = int(sizeof(cast)/sizeof(*cast));
-constexpr int capacity = 2 + castCount + 3;
+constexpr int capacity = 2 + castCount + 3 + 4;
 
 // Each entry represents one destination. The journal groups the interviews
 // into a single row, but each of the remaining actors can be located.
@@ -25,7 +25,7 @@ struct Pin {
 };
 struct Page {
     Pin pins[capacity] = {};
-    int count = 0, interviews = 0, visits = 0;
+    int count = 0, interviews = 0, visits = 0, errands = 0;
     bool ko = false, needsGuns = false;
     uint32_t revision = 0;
 };

@@ -1595,6 +1595,135 @@ void suite_sim(const DefBank& bank) {
     }
     check(all_tops_ok, "all 8 vehicles settle to steady-state top_speed within +/-5% on flat asphalt");
 
+    // Full lock must actually change heading, without braking a powered
+    // vehicle to a crawl. Wet roads still need a wider turning circle.
+    bool carries_speed = true, wet_arc = true, lift_off = true;
+    for (const VehicleDef* d : all) {
+        if (d->archetype == Archetype::Pedal) continue;
+        for (float side : {-1.f, 1.f}) {
+            float dry_angle = 0;
+            for (int mode = 0; mode < 3; ++mode) {
+                TestWorld w;
+                if (mode == 1) w.wet = 1;
+                SimState s;
+                DriveEffects fx;
+                Input in{};
+                in.gas = 1;
+                place(s,w,*d,0,2560,0,0);
+                for (int t=0; t<165; ++t) step(s,in,w,*d,{},fx,0,1);
+                const float entry = s.speed;
+                in.steer = side;
+                if (mode == 2) in.gas = 0;
+                float turn = 0;
+                for (int t=0; t<60; ++t) {
+                    const float yaw = s.yaw;
+                    step(s,in,w,*d,{},fx,0,1);
+                    turn += side * wrap_angle(s.yaw-yaw);
+                    if (mode == 0) carries_speed &= s.speed > .78f*entry && s.speed < 1.04f*entry;
+                }
+                if (mode == 0) {
+                    dry_angle = turn;
+                    carries_speed &= turn >= 1.57f;
+                } else if (mode == 1) wet_arc &= turn > 1.f && turn < dry_angle * .96f;
+                else lift_off &= s.speed < .88f*entry;
+            }
+        }
+    }
+    check(carries_speed, "all powered vehicles carry speed through left and right bends");
+    check(wet_arc, "wet roads widen the full-lock turn for each powered vehicle");
+    check(lift_off, "lifting in a bend still sheds speed");
+
+
+    {
+        // The church drive rises two clicks per cell, then one at the crest.
+        struct Driveway : TestWorld {
+            GroundSample at(float x, float y, float z) override {
+                auto g = TestWorld::at(x,y,z);
+                g.floor -= std::max(0.f,std::min(2560.f,z*.5f))
+                         + std::max(0.f,std::min(256.f,(z-5120.f)*.25f));
+                return g;
+            }
+        } w;
+        Input gas{};
+        gas.gas = 1;
+        for (float start : {-2560.f, 325.f, 1700.f}) {
+            SimState s;
+            place(s,w,wend,0,2560,start,0);
+            float slowest = 0.f;
+            for (int t=0; t<150 && s.z<7200; ++t) {
+                step(s,gas,w,wend,{},{},0,1);
+                slowest = std::min(slowest,s.speed);
+            }
+            check(s.z >= 7200 && slowest > -3 && s.speed > 35 && std::fabs(s.y+256)<90,
+                  "church driveway: climb from street or restart on ramp without rolling back");
+        }
+    }
+    // Shoulder the load under power without interpreting squat as a hill.
+    {
+        bool planted = true, punch = true;
+        int lost_contacts = 0;
+        for (const VehicleDef* d : all) {
+            if (d->archetype != Archetype::Car) continue;
+            TestWorld w;
+            SimState s;
+            DriveEffects fx;
+            Input in{};
+            in.gas = 1;
+            place(s,w,*d,0,2560,0,0);
+            float nose = 0;
+            for (int t=1; t<=90; ++t) {
+                step(s,in,w,*d,{},fx,0,1);
+                nose = std::max(nose, s.pitch);
+                if (t==30) punch &= s.speed > d->handling.top_speed * .48f;
+                for (int k=0; k<4; ++k) {
+                    if (!s.wheel_ground[k]) ++lost_contacts;
+                }
+            }
+            planted &= nose > .008f && nose < .06f;
+        }
+        check(punch, "stock cars pass 48 percent of top speed in the first second");
+        check(planted && lost_contacts == 0, "full-throttle pitch settles without unloading a wheel on level asphalt");
+    }
+    {
+        struct Grade : TestWorld {
+            float slope = 0;
+            GroundSample at(float x, float y, float z) override {
+                auto g = TestWorld::at(x,y,z);
+                g.floor -= slope*z;
+                return g;
+            }
+        } w;
+        auto coast = [&](float slope) {
+            w.slope = slope;
+            SimState s;
+            place(s,w,wend,0,2560,0,0);
+            s.vz = s.speed = 115.f;
+            step(s,{},w,wend,{},{},0,1);
+            return s.speed;
+        };
+        const float flat = coast(0);
+        check(coast(.08f) < flat-.20f && coast(-.08f) > flat+.20f,
+              "gravity still follows the road on climbs and descents");
+    }
+    {
+        TestWorld w;
+        SimState s;
+        place(s,w,wend,0,2560,0,0);
+        s.vz = s.speed = 180.f;
+        Input in{};
+        in.gas = 1;
+        float slide = 0, exit_yaw = 0;
+        for (int t=0; t<48; ++t) {
+            in.handbrake = t < 8;
+            in.steer = t < 14 ? 1.f : 0.f;
+            step(s,in,w,wend,{},{},0,1);
+            if (t==7) slide = std::fabs(s.vx*std::cos(s.yaw) - s.vz*std::sin(s.yaw));
+            if (t==27) exit_yaw = s.yaw;
+        }
+        check(slide > 20.f && s.speed > 170.f && std::fabs(wrap_angle(s.yaw-exit_yaw)) < .018f,
+              "handbrake starts a slide and neutral steering recovers without residual yaw");
+    }
+
     // F18: Coast-down matches docs/VEHICLES.md:153 (0.55 + 4.4 * 0.85 * 0.25 = 1.485 u/t)
     {
         TestWorld w; SimState s; DriveEffects fx;
@@ -1666,12 +1795,44 @@ void suite_sim(const DefBank& bank) {
         const float p_before = wend.body.mass_kg * sa.vz + wend.body.mass_kg * sb.vz;
         // Pass A-to-B normal (negated averaged push-out normal from B's near face)
         const Vec3 avg_n = w.avg_solid_normal();
-        const Vec3 normal_ab = {-avg_n.x, 0.f, -avg_n.z};
+        const Vec3 normal_ab = sa.crash_normal;
+        check(std::fabs(normal_ab.x + avg_n.x) < 0.001f && std::fabs(normal_ab.z + avg_n.z) < 0.001f,
+              "F4: production solver uses the sampled face normal");
         resolve_vehicle_crash(sa, wend.body.mass_kg, sb, wend.body.mass_kg, normal_ab);
         const float p_after = wend.body.mass_kg * sa.vz + wend.body.mass_kg * sb.vz;
         check(std::fabs(p_before - p_after) < 1.f && sb.vz > 50.f && sa.vz < 50.f &&
               sa.crash_dv > 50.f && sb.crash_dv > 50.f,
               "F4: step() + callback + resolve_vehicle_crash transfers equal-mass momentum cleanly");
+    }
+
+    // Closing speed along the contact normal, independent of chassis
+    // separation, step order, and the last impact on the other vehicle.
+    {
+        SimState a{}, b{};
+        a.vz = 120.f; b.vz = 80.f;
+        b.crash_dv = 90.f;
+        const float rear = resolve_vehicle_crash(a, 1400.f, b, 1400.f, {0,0,1});
+        check(std::fabs(rear - 24.f) < 0.001f && std::fabs(b.vz - 104.f) < 0.001f,
+              "moving target: new rear-end impulse excludes the previous hit");
+        check(resolve_vehicle_crash(a, 1400.f, b, 1400.f, {0,0,1}) == 0.f,
+              "moving target: separating pair cannot repeat damage");
+        a = {}; b = {};
+        a.vz = 60.f; b.vz = -60.f;
+        const float head = resolve_vehicle_crash(a, 1200.f, b, 2400.f, {0,0,1});
+        check(std::fabs(head - 48.f) < 0.001f && std::fabs(a.crash_dv - 96.f) < 0.001f,
+              "head on: heavier vehicle has the smaller speed change");
+        a = {}; b = {};
+        b.x = 800.f; b.z = 600.f;
+        a.vz = 115.f; b.vz = 60.f;
+        check(resolve_vehicle_crash(a, 1200.f, b, 1200.f, {1,0,0}) == 0.f,
+              "offset sideswipe: parallel motion does not cause a frontal impact");
+        a.vx = 50.f; a.crash_other_instance = 7;
+        a.crash_local = {385.f,-220.f,650.f};
+        b.crash_local = {0.f,-220.f,900.f};
+        const float side = resolve_vehicle_crash(a, 1200.f, b, 1200.f, {1,0,0});
+        check(std::fabs(side - 30.f) < 0.001f && b.vz == 60.f && a.vz == 115.f &&
+              b.crash_local.x == -415.f && b.crash_local.z == 50.f,
+              "side: preserve tangential motion and locate the struck panel");
     }
 
     // Paired single-variable ABS vs non-ABS test (F31: identical stock brakes, only def.handling.abs flipped)
@@ -2071,6 +2232,22 @@ void suite_damage(const DefBank& bank) {
     std::printf("Suite 3: 8-Stage GTA V Fire, Damage & Capabilities\n");
 
     const VehicleDef& wend = *bank.find("wendover");
+    {
+        HealthState h; init_health(h, wend);
+        const auto hit = wend.wheels[0].pos;
+        const auto first = apply_gunshot(h, wend, {}, hit, 100.f);
+        const auto again = apply_gunshot(h, wend, {}, hit, 100.f);
+        check(first.tyre_burst && !again.tyre_burst, "puncture sounds once per intact tyre");
+        DamageEvents ev{};
+        ev.shattered_glass = 1u << wend.lights[0].bone;
+        ev.detached_bones = 1u << wend.wheels[0].tyre_bone;
+        const auto lamps = break_sounds(wend, ev);
+        ev.shattered_glass |= 1u << wend.doors[0].glass_bone;
+        ev.detached_bones |= 1u << wend.doors[0].bone;
+        const auto parts = break_sounds(wend, ev);
+        check(lamps.lamp && !lamps.window && !lamps.panel && parts.window && parts.panel,
+              "lamp and shredded tyre distinct from glass and falling bodywork");
+    }
     const VehicleDef& taxi = *bank.find("wendover_taxi");
     const VehicleDef& gt   = *bank.find("aldwych_gt");
     const VehicleDef& bus  = *bank.find("bus");
@@ -2396,6 +2573,27 @@ void suite_audio() {
         if (!fin || pk > 1.0f || rms < 0.015f) all_timbres_ok = false;
         captures[t] = std::move(L);
     }
+    {
+        auto width = [](float speed) {
+            VehicleAudio a;
+            a.reset();
+            AudioParams p{};
+            p.speed = speed;
+            p.on = true;
+            a.set(p);
+            std::vector<float> left(16000), right(16000);
+            a.render(left.data(),right.data(),16000);
+            double side = 0;
+            for (int i=8000; i<16000; ++i) {
+                float diff = left[i]-right[i];
+                side += diff*diff;
+            }
+            return std::sqrt(side/8000.);
+        };
+        const double fast = width(220.f);
+        check(width(0.f)==0 && fast > .01 && fast > 4*width(80.f),
+              "wind opens up in stereo at road speed and stays silent at rest");
+    }
     check(all_timbres_ok, "all 5 engine timbres produce bounded (|s|<=1), finite, non-silent audio");
 
     bool distinct = true;
@@ -2479,7 +2677,60 @@ void suite_audio() {
               "F30/F31: PedalSilent is silent stopped and coasting freewheel clicks stand clearly above pedalling hum");
     }
 
-    // All 11 discrete SoundCue triggers + tyre screech + full stress mix
+    {
+        std::vector<uint8_t> data{'T','R','V','1',52,0,0,0};
+        for (int i = 0; i < 52; ++i) {
+            data.insert(data.end(), {0,1,0,0});
+            for (int j = 0; j < 256; ++j) data.insert(data.end(), {0, uint8_t(8+i)});
+        }
+        DriveBank bank;
+        check(bank.decode(data) && bank.ready(), "complete drive bank accepted");
+        data.pop_back();
+        check(!bank.decode(data) && bank.clip(51).size() == 256, "partial bank cannot replace a good one");
+        data[8] = 0xff; data[11] = 0xff;
+        check(!bank.decode(data), "reject invalid drive layer length");
+        const int ids[] = {139,137,140,119,119,138,182};
+        bool mapped = drive_model(118) == -1;
+        for (int i = 0; i < 7; ++i) {
+            VehicleAudio a;
+            a.bind(&bank);
+            AudioParams p{};
+            p.on = true; p.gear = 1; p.model = drive_model(ids[i], i == 4 ? "aldwych_special" : nullptr);
+            float l[1024]{}, r[1024]{};
+            a.set(p); a.render(l,r,1024,8000);
+            mapped &= p.model == i && a.take_starts() == (uint64_t{7} << (i*5));
+            p.gear = 2; p.shift_dip = true; a.set(p); a.render(l,r,1024);
+            mapped &= a.take_starts() == (uint64_t{8} << (i*5));
+            a.set(p); a.render(l,r,1024);
+            mapped &= !a.take_starts();
+            p.gear = 1; a.set(p); a.render(l,r,1024);
+            mapped &= a.take_starts() == (uint64_t{16} << (i*5));
+            a.bind(nullptr); a.set(p); a.render(l,r,1024);
+            mapped &= !a.take_starts();
+        }
+        check(mapped, "seven motors, single up/down shift edges, fallback after bank retirement");
+        VehicleAudio a;
+        a.bind(&bank);
+        a.trigger(SoundCue::MetalScrape,.6f,1);
+        float l[40]{}, r[40]{};
+        a.render(l,r,40);
+        bool once = a.take_starts() && r[2] > .1f && l[2] == 0;
+        a.trigger(SoundCue::MetalScrape,.6f,1);
+        a.render(l,r,40);
+        check(once && !a.take_starts(), "sliding contact is panned and not retriggered each tick");
+        a.trigger(SoundCue::Crush, 1.f);
+        a.trigger(SoundCue::Dent, .6f);
+        a.trigger(SoundCue::CrashThud, .3f);
+        a.trigger(SoundCue::GlassCrack, .52f);
+        a.render(l,r,40);
+        const auto starts = a.take_starts() >> 35;
+        check((starts == 0x10010 || starts == 0x10020), "one crash across damage bands with separate glass");
+        check(impact_sound(21,false)==SoundCue::CrashThud && impact_sound(55,false)==SoundCue::Dent &&
+              impact_sound(100,false)==SoundCue::Crush && impact_sound(55,true)==SoundCue::BikeSlide,
+              "impact selection uses speed lost and vehicle type");
+    }
+
+    // Procedural fallback plus tyre screech and full stress mix
     {
         const SoundCue all_cues[] = {
             SoundCue::CrashThud, SoundCue::MetalScrape, SoundCue::GlassShatter, SoundCue::StarterCrank,
@@ -2504,6 +2755,13 @@ void suite_audio() {
         a.render(L.data(), R.data(), 8820);
         float pk = 0, rms = 0; bool fin = true; stats(L, R, pk, rms, fin);
         check(fin && pk <= 1.0f && rms > 0.03f, "tyre screech on asphalt slip produces clear bounded output");
+        a.reset();
+        p.skid_slip = 0.19f;
+        a.set(p);
+        std::fill(L.begin(), L.end(), 0.f); std::fill(R.begin(), R.end(), 0.f);
+        a.render(L.data(), R.data(), 8820);
+        stats(L, R, pk, rms, fin);
+        check(fin && pk == 0.f, "light cornering slip alone does not trigger a squeal");
 
         p.on = true; p.timbre = Timbre::Turbo6; p.rpm = 7500.f; p.load = 1.f; p.turbo = 1.f;
         p.backfire = true; p.rim_spark = 1.f; p.fire_intensity = 1.f; p.horn_on = true; p.alarm_on = true;

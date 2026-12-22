@@ -4,8 +4,10 @@
 #include "game_tr1.h"
 #include "sound.h"
 #include "sound_mix.h"
+#include "storyboard.h"
 #include "home_weather.h"
 #include "weather.h"
+#include "home_stability.h"
 #include "dialogue_pose.h"
 #include <mmsystem.h>
 #include <algorithm>
@@ -32,6 +34,7 @@ std::vector<uint8_t> g_indoors;
 Hold g_place_hold, g_out_hold;
 uint64_t g_generation = 0, g_bank_generation = 0, g_check = 0, g_stamp = 0;
 float g_beds = 1;
+score::Director g_score;
 State g_state;
 std::unique_ptr<Bank> g_bank, g_retiring;
 std::array<int, kMaxSounds> g_last_variant{};
@@ -109,6 +112,9 @@ MMRESULT WINAPI write_hook(HWAVEOUT device, LPWAVEHDR header, UINT size) {
         state.active = state.active && g_enabled.load(std::memory_order_relaxed) && g_in_level.load(std::memory_order_relaxed);
         if (format == 1 && device == g_device.load(std::memory_order_acquire)) {
             g_mixer.render(reinterpret_cast<int16_t*>(header->lpData), header->dwBufferLength / 4, state, GetTickCount64());
+            if(boards::audio().active.load())
+                boards::audio().render(reinterpret_cast<int16_t*>(header->lpData),int(header->dwBufferLength/4),
+                    g_enabled.load()?g_beds:0.f);
         } else g_mixer.silence(state.bank); // still acknowledge banks so acoustics can reload without supported audio
         g_audio_bank.store(g_mixer.bank(), std::memory_order_release);
         g_rendering.clear(std::memory_order_release);
@@ -271,7 +277,7 @@ DWORD WINAPI load_worker(void* arg) {
             do {
                 if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
                 const wchar_t* ext = wcsrchr(data.cFileName, L'.');
-                if (!ext || (_wcsicmp(ext, L".sound") && _wcsicmp(ext, L".wav") && _wcsicmp(ext,L".lip"))) continue;
+                if (!ext || (_wcsicmp(ext, L".sound") && _wcsicmp(ext, L".wav") && _wcsicmp(ext,L".lip") && _wcsicmp(ext,L".ogg") && _wcsicmp(data.cFileName, L"drive.trva"))) continue;
                 const uint64_t time = (uint64_t(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
                 files.push_back({data.cFileName, time ^ (uint64_t(data.nFileSizeHigh) << 32) ^ data.nFileSizeLow});
             } while (FindNextFileW(find, &data));
@@ -296,6 +302,14 @@ DWORD WINAPI load_worker(void* arg) {
             entries.erase(std::remove_if(entries.begin(), entries.end(), [&](const Entry& e) { return e.level != job.level; }), entries.end());
             spaces.erase(std::remove_if(spaces.begin(), spaces.end(), [&](const Space& s) { return s.level != job.level; }), spaces.end());
             size_t memory = 0;
+            if (job.level == 0 && std::any_of(files.begin(), files.end(), [](const File& f) {
+                    return !_wcsicmp(f.name.c_str(), L"drive.trva");
+                })) {
+                std::vector<uint8_t> bytes;
+                if (read_file(job.dir + L"\\drive.trva", bytes, 16 * 1024 * 1024) && job.bank->drive.decode(bytes))
+                    memory = bytes.size();
+                else job.bank->problems.push_back("drive.trva invalid, using procedural vehicles");
+            }
             for (Entry& e : entries) {
                 if (!e.follow.empty() && std::none_of(entries.begin(), entries.end(), [&](const Entry& other) {
                     return !other.bed && other.follow.empty() && other.id == e.follow;
@@ -327,6 +341,7 @@ DWORD WINAPI load_worker(void* arg) {
                             if (e.bed && i > 0) job.bank->problems.push_back(e.source + ":" + std::to_string(e.file_lines[i]) + ": bed " + e.id + " plays its fallback " + e.files[i]);
                         }
                     }
+                    if (e.cue != score::Quiet && !e.clips.empty()) job.bank->scoreMask |= 1u << e.cue;
                     if (!error.empty()) job.bank->problems.push_back(e.source + ":" + std::to_string(e.file_lines[i]) + ": " + e.files[i] + ": " + error);
                 }
             }
@@ -349,6 +364,8 @@ void service_files(uint64_t now) {
             g_retiring = std::move(g_bank); g_bank = std::move(job->bank);
             g_bank_generation = g_generation;
             g_state.controls = {}; g_last_variant.fill(-1); g_place_hold = Hold(); g_region = -1;
+            if (g_bank->scoreMask) log("sound: Home score mask %X", g_bank->scoreMask);
+            if (g_bank->drive.ready()) log("sound: drive.trva loaded (7 vehicles, 17 effects)");
             log("sound: level %d loaded: %zu spaces, %zu sounds", g_level, g_bank->spaces.size(), g_bank->entries.size());
         }
     }
@@ -392,6 +409,7 @@ void tick() {
     const int level = at<int>(g_base, tr1::RVA_LEVEL_NUMBER), timer = at<int>(g_base, tr1::RVA_LEVEL_TIMER);
     if (level != g_level || tr1::rooms() != g_rooms || tr1::lara_item() != g_lara || timer < g_timer) {
         restore_reverb(); g_level = level; g_rooms = tr1::rooms(); g_lara = tr1::lara_item();
+        g_score = {}; g_state.cue = score::Quiet;
         ++g_generation; g_stamp = 0; g_check = 0; g_place_hold = Hold(); g_out_hold = Hold(); g_region = -1;
         for (Control& c : g_state.controls) { c.serial = ++g_serial; c.playing = false; }
         classify_rooms();
@@ -401,11 +419,35 @@ void tick() {
     g_lara_outside = outside_room(at<int16_t>(g_lara, tr1::ITEM_ROOM));
     g_state.bank = g_bank.get(); g_state.tick = now; g_state.level = level;
     g_state.active = sound_mod.on; g_state.beds = g_beds;
-    g_state.rain=level==0 && rock_mod.on && (host[0x854]&1) ?
+    const bool hd=stable::home_hd().resolve(level==0,(host[tr1::IFACE_FLAGS]&tr1::IFACE_NEW_GFX)!=0);
+    g_state.rain=level==0 && rock_mod.on && hd ?
         weather::effective(daylight::clock_ticks().load()).rate : 0.f;
     g_state.sfx = limit(at<int16_t>(host, 0x85C), int16_t(0), int16_t(10)) / 10.0f;
     g_state.music = limit(at<int16_t>(host, 0x85E), int16_t(0), int16_t(10)) / 10.0f;
+    if (level == 0 && g_bank && g_bank_generation == g_generation && g_bank->scoreMask) {
+        auto w = score::world();
+        w.room = at<int16_t>(g_lara, tr1::ITEM_ROOM);
+        w.x = at<int32_t>(g_lara, tr1::ITEM_POS_X) / 1024.f;
+        w.z = at<int32_t>(g_lara, tr1::ITEM_POS_Z) / 1024.f;
+        const int ticks = daylight::clock_ticks().load();
+        w.nightRain = daylight::sample(weather::light_ticks(ticks)).night > .5f &&
+                      weather::effective(ticks).rate > .15f;
+        const auto next = g_score.update(w, timer, g_bank->scoreMask);
+        if (cfg_testing() && next != g_state.cue)
+            log("sound: score %s room=%d speed=%.1f", score::name(next), w.room, w.speed);
+        g_state.cue = next;
+        g_state.dialogue = w.dialogue;
+    } else {
+        g_state.cue = score::Quiet;
+        g_state.dialogue = false;
+    }
     listener(); publish();
+    if (cfg_testing()) {
+        const unsigned music = g_mixer.take_music_starts();
+        if (music) log("sound: score playing %X", music);
+        const auto clips = g_mixer.take_drive_starts();
+        if (clips) log("sound: drive clips %llX", static_cast<unsigned long long>(clips));
+    }
     const int report = g_audio_report.exchange(0);
     if (report) log("sound: waveOut format %s", report == 1 ? "verified: PCM16 stereo 44100 Hz" : report == 2 ? "inferred: two alternating 11760-byte buffers (PCM16 stereo 44100 Hz)" : "unsupported; custom mixer disabled");
 }

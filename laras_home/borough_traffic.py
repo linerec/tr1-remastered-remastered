@@ -15,7 +15,7 @@ GLYPHS={'A':'0e11111f111111','B':'1e11111e11111e','C':'0f10101010100f',
         'K':'11121418141211','M':'111b1515111111','O':'0e11111111110e','R':'1e11111e141211',
         'S':'0f10100e01011e','T':'1f040404040404','U':'1111111111110e','W':'11111115151b11',
         'X':'11110a040a1111','1':'040c040404040e',' ':'00000000000000'}
-SIGNS=[(0,245,5,12,'WESTBOROUGH'),(250,429,0,5,'11 MARKET'),(434,511,7,0,'TAXI')]
+SIGNS=[(0,245,3,5,'WESTBOROUGH'),(250,429,0,5,'11 MARKET'),(434,511,7,0,'TAXI')]
 COLORS=[(22,25,31),(194,24,32),(25,77,64),(37,59,76),(106,145,162),(237,219,170),
         (209,216,214),(247,162,21),(243,48,39),(255,241,198),(39,38,36),(82,96,104),
         (94,19,29),(12,34,29),(47,52,61),(229,183,90)]
@@ -157,14 +157,19 @@ def meshes(oid,path,pal,sign,cabin=None):
         tris.append(q[order])
         tt.append(uv[order])
     if oid==138:
-        for side in (-1,1):plate((side*489,-1021,0),(0,0,side),620,54,0)
-        plate((0,-1018,1381),(-1,0,0),294,62,1)
+        for side in (-1,1):
+            plate((side*489,-1021,0),(0,0,side),620,54,0)
+            plate((0,-1018,side*1381),(-side,0,0),294,62,1)
     if oid==137:
         plate((0,-792,266),(-1,0,0),100,28,2)
     bones=[np.zeros(sum(map(len,tris)),dtype=np.uint8)]
     if cabin is not None:
         for joint,panel in enumerate(cabin.panels,1):
             for points,faces,c in panel:
+                # The cream and navy remastered bus keeps the original
+                # cabin pivots, Classic door geometry and animation indices.
+                if oid==138 and c==1:
+                    c=3
                 tris.append(points[faces])
                 tt.append(np.tile([[(c%4+.5)/4,(c//4+.5)/4]],(len(faces),3,1)))
                 bones.append(np.full(len(faces),joint,dtype=np.uint8))
