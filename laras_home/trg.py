@@ -154,7 +154,15 @@ def append_pictures(T, pictures, models=()):
 
 
 def read_trg(path, verbose=True):
-    b = open(path, 'rb').read()
+    with open(path, 'rb') as f:
+        T = parse_trg(f.read())
+    if verbose:
+        print(os.path.basename(path), 'sectors', T['nsec'], 'cnt1c', T['cnt1c'], 'c1', T['c1'], 'c2', T['c2'],
+              'rooms', len(T['rooms']), 'ids', len(T['ids']), 'blob', len(T['blob']))
+    return T
+
+
+def parse_trg(b):
     assert b[:4] == b'TRG\x03'
     o = 4
     nsec = struct.unpack_from('<I', b, o)[0]; o += 4
@@ -183,9 +191,6 @@ def read_trg(path, verbose=True):
     T['ids_at'] = o
     T['blob_at'] = o2
     T['blob'] = b[o2:]
-    if verbose:
-        print(os.path.basename(path), 'sectors', nsec, 'cnt1c', cnt, 'c1', c1, 'c2', c2, 'rooms', nrooms,
-              'ids', nids, 'blob', len(b) - o2)
     return T
 
 

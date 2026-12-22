@@ -2,6 +2,7 @@
 #include "../src/selfbuild.h"
 #include "home_import_test.h"
 #include "home_anim_test.h"
+#include "home_town_test.h"
 #include "../src/sha256.h"
 #include <cassert>
 #include <filesystem>
@@ -31,6 +32,7 @@ static string hash(const string& s) {
 int main() {
     homeImportTests();
     homeAnimTests();
+    homeTownTests();
     auto dir=fs::temp_directory_path()/("trr-test-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(GetTickCount64()));
     assert(fs::create_directory(dir));
     auto one=dir/"1", source=dir/"2/DATA/A.TR2", plan=one/"trr_home/home.recipe";
@@ -77,6 +79,38 @@ int main() {
     put(level,"mod");
     runTest(Result::failed);
     assert(get(level)=="mod" && get(source)==raw);
+    // A file an older version copied in is replaced, and kept in the cache.
+    put(level,"old");
+    put(anim,"2.x");
+    runTest(Result::failed);
+    assert(get(anim)=="2.x");
+    auto known=recipe;
+    known.insert(known.find("file "),"prior DATA/GYM.PDP "+hash("2.x")+"\n");
+    put(plan,known);
+    runTest(Result::installed);
+    assert(get(anim)==expanded && get(cache/hash("2.x"))=="2.x");
+    // A later map as changes to the first build.
+    auto dword=[](string& s,unsigned v) { s.append(reinterpret_cast<const char*>(&v),4); };
+    string change;
+    for (unsigned v:{0x314e5755u,5u,7u,3u,2u,0u,3u,~0u,2u,3u}) dword(change,v);
+    change+="new";
+    const string later="olnewAB";
+    auto patch="0/"+hash(change)+".bin";
+    auto next=recipe;
+    next.replace(next.find("file DATA/GYM.PHD"),string("file DATA/GYM.PHD 5 ").size()+64,
+        "source "+patch+" "+std::to_string(change.size())+" "+hash(change)+"\nfile DATA/GYM.PHD 7 "+hash(later));
+    next.insert(next.find("word 16961\n")+11,"delta 2\n");
+    put(one/"trr_home"/patch.substr(2),change);
+    put(plan,next);
+    runTest(Result::installed);
+    assert(get(level)==later);
+    change[8]=9;   // a damaged download
+    put(one/"trr_home"/patch.substr(2),change);
+    put(level,"oldAB");
+    runTest(Result::failed);
+    assert(get(level)=="oldAB");
+    fs::remove(level);
+    put(level,"mod");
     // A Korean quest and a point on layer 300 with weight zero.
     const string v(20,'\0');
     string wide=v;

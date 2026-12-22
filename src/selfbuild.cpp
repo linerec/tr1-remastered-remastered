@@ -24,6 +24,7 @@
 #include "home_lighting.h"
 #include "home_mesh.h"
 #include "home_tail.h"
+#include "home_town.h"
 #pragma comment(lib, "bcrypt.lib")
 
 namespace trmod {
@@ -129,6 +130,7 @@ struct Output {
 struct Plan {
     std::vector<File> inputs;
     std::vector<Output> outputs;
+    std::set<string> prior;   // "name sha" of files older TRR versions copied in: replaced like our own
     string hash;
 };
 Plan parse(const Bytes& raw) {
@@ -161,6 +163,11 @@ Plan parse(const Bytes& raw) {
                 p.outputs.push_back({f,{}});
                 inside=true;
             }
+        } else if (cmd=="prior") {
+            string name, sha;
+            check(!inside && (in >> name >> sha) && isHash(sha) && p.prior.size()<4096,"bad prior record");
+            validate(name,true);
+            p.prior.insert(lower(name)+" "+sha);
         } else if (cmd=="end") {
             check(inside && !p.outputs.back().ops.empty(), "missing operations");
             inside=false;
@@ -188,6 +195,11 @@ Plan parse(const Bytes& raw) {
                     check((in>>source) && source<p.inputs.size(),"bad DDS input");
                     op.ids.push_back(source);
                 }
+            } else if (cmd=="town") {
+                check(op.id<p.inputs.size() && (in>>op.off>>op.count) && op.off<p.inputs.size() &&
+                      op.count<p.inputs.size(),"bad town input");
+            } else if (cmd=="delta") {
+                check(op.id<p.inputs.size(),"bad delta input");
             } else if (cmd=="grips" || cmd=="rider" || (cmd=="rooms" || cmd=="lighting") || cmd=="nav" || cmd=="scene" ||
                        cmd=="pages" || cmd=="objects" || cmd=="meshes") {
                 check(op.id<p.inputs.size(),"invalid Home input");
@@ -278,6 +290,15 @@ Bytes compose(const Output& o, const std::vector<Bytes>& sources) {
         }
         if (op.kind=="dds") {append(dds::build(op.id,sources,op.ids)); continue;}
         const Bytes& s=sources[op.id];
+        // Both replace what the operations before them made: the level of version 3.0.
+        if (op.kind=="town") {
+            b=town::build(s,sources[op.off],sources[op.count],b,o.file.size);
+            continue;
+        }
+        if (op.kind=="delta") {
+            b=town::delta({s.data(),s.size()},{b.data(),b.size()},o.file.size);
+            continue;
+        }
         if (op.kind=="scene") {
             check(op.count<=remain,"scene overrun");
             if (op.off==0) {
@@ -469,7 +490,8 @@ struct Store {
             string current=fingerprint(asset(one,f.name));
             if (current!=f.sha) {
                 same=false;
-                check(current=="-" || current==last[name] || current==originals[name],
+                check(current=="-" || current==last[name] || current==originals[name] ||
+                      p.prior.count(name+" "+current),
                       "preserving unknown file: "+f.name);
             }
             list.push_back({f.name,current,f.sha});

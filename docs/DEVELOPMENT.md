@@ -314,6 +314,15 @@ pictures must be the same but for the waves.
   lighting, estate and scene assemble HD geometry in drawing order. dds composites game
   pictures on the CPU. The corresponding Python programs and C++ readers share the
   same record layout. See src/selfbuild.cpp and test/selfbuild_test.cpp.
+- The map after version 3.0 is stored on top of that first build, not compiled again. `home_update.py` compares the
+  tested folder 1 with the reviewed first build and writes the next recipe: GYM.TRG gets a `town` operation
+  (home_town.py, twin src/home_town.h: corrections as differences, kept triangles as positions, trees as poses, TRR's
+  own geometry), GYM.PHD and GYM.DRV a `delta`, TRR's own files are replaced whole. It refuses a payload that holds
+  bytes of a game file. Install its `built/` files before the last check in the game, then use `--pin`.
+  FIRST and BASE are always the 3.0 output (firstRecipe and firstFiles in home_assets.json), whatever came between.
+- `prior NAME SHA-256` lines name files of earlier TRR versions, from the 2.x zips on. They are replaced like our own
+  and kept in the cache. The six originals 2.x copied over still have to come back from Steam first.
+- A refused build shows a notice for half a minute with the file and what to do (home_card.cpp).
 - All inputs and target identities are checked before staging. Backups are named by SHA-256 in
   `1/trr_home_cache`. After verifying staged outputs, the DLL writes a pending journal, replaces files
   and finally renames pending to installed. A restart rolls back an interrupted transaction before

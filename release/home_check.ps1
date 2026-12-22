@@ -28,7 +28,9 @@ function Assert-HomeRecipe([string]$Folder, [string]$Catalog) {
                 throw "Unexpected target $name"
             }
             $outputs[$name] = $true
-        } elseif ($line -cnotmatch '^(TRRH1|done|end|(word|copy|vertices|frames|tile|layer|repeat|rider|grips|pages|objects|rooms|meshes|scene|dds|nav|lighting|estate)( [0-9]+){1,10})$') {
+        } elseif ($line -cmatch '^prior (\S+) ([a-f0-9]{64})$') {
+            if ($info.prior.($Matches[1]) -cnotcontains $Matches[2]) { throw "Unknown prior file $line" }
+        } elseif ($line -cnotmatch '^(TRRH1|done|end|(word|copy|vertices|frames|tile|layer|repeat|rider|grips|pages|objects|rooms|meshes|scene|dds|nav|lighting|estate|town|delta)( [0-9]+){1,10})$') {
             throw 'Malformed Home recipe'
         }
     }

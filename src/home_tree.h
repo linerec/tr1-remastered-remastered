@@ -13,8 +13,15 @@
 
 namespace trmod::homebuild::trees {
 using Bytes = std::vector<unsigned char>;
-constexpr unsigned trunk=705, vertexCount=3405, indexCount=13050;
+constexpr unsigned trunk=705, vertexCount=3405, trunkTriangles=894, indexCount=13050;
 struct Grove { Bytes vertices,indices; };
+// The tree at its place in ASSAULT room 98, trunk first, on Home's layers. next is where the poses start.
+struct Prototype {
+    Bytes vertices;
+    std::array<unsigned,indexCount> indices{};
+    size_t next=0;
+    unsigned count=0;
+};
 
 inline void check(bool ok) {
     if (!ok) throw std::runtime_error("invalid Home tree geometry");
@@ -41,8 +48,9 @@ inline unsigned char normal(double n) {
     return static_cast<unsigned char>(std::clamp(rounded(n+127),0,254));
 }
 
-inline Grove build(const Bytes& meta,const Bytes& assault) {
-    size_t cursor=0;
+inline Prototype prototype(const Bytes& meta,const Bytes& assault) {
+    Prototype tree;
+    size_t& cursor=tree.next;
     auto next=[&] {
         auto n=get<uint32_t>(meta,cursor);
         cursor+=4;
@@ -54,12 +62,13 @@ inline Grove build(const Bytes& meta,const Bytes& assault) {
     check(get<uint32_t>(assault,blob)==ni && get<uint32_t>(assault,blob+4)==nv);
     const size_t indices=blob+8,vertices=indices+size_t(ni)*4;
     check(vertices+size_t(nv)*20<=assault.size() && count<=2048);
-    Bytes base(vertexCount*20);
-    std::array<unsigned,indexCount> pattern{};
+    Bytes& base=tree.vertices;
+    base.resize(vertexCount*20);
+    auto& pattern=tree.indices;
     unsigned v=0,i=0;
     for (unsigned part=0;part<2;++part) {
         const unsigned n=part ? vertexCount-trunk : trunk;
-        const unsigned triangles=part ? 3456 : 894;
+        const unsigned triangles=part ? indexCount/3-trunkTriangles : trunkTriangles;
         std::unordered_map<unsigned,unsigned> local;
         for (unsigned j=0;j<n;++j,++v) {
             unsigned id=next();
@@ -80,6 +89,16 @@ inline Grove build(const Bytes& meta,const Bytes& assault) {
         }
     }
     check(i==indexCount && v==vertexCount && cursor+96*count==meta.size());
+    tree.count=count;
+    return tree;
+}
+
+inline Grove build(const Bytes& meta,const Bytes& assault) {
+    const Prototype tree=prototype(meta,assault);
+    const Bytes& base=tree.vertices;
+    const auto& pattern=tree.indices;
+    const unsigned count=tree.count;
+    size_t cursor=tree.next;
     Grove result{Bytes(count*vertexCount*20),Bytes(count*indexCount*4)};
     for (unsigned t=0;t<count;++t) {
         std::array<double,12> pose;
