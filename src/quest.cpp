@@ -3002,6 +3002,7 @@ void quest_test_town(const char* cmd){
     townEdit::test(cmd);
 }
 
+bool quest_in_korean() { return !_wcsicmp(g_lang, L"ko"); }
 void quest_test_alarm() {
     if (!g_dead && !g_scene.on && !g_run.on && spar_ready() && tr1::lara_item()) spar_alert(tr1::lara_item(),-1,true);
 }

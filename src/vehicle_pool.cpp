@@ -3190,6 +3190,61 @@ bool format_activity_hud(const veh::ActivityState& st, char* out, size_t out_cap
     return true;
 }
 
+namespace {
+// The built-in runs by id (vehicle_garage.cpp kBuiltInActivities).
+const wchar_t* activity_name(const veh::ActivityDef& def, bool korean, wchar_t (&buf)[96]) {
+    static const wchar_t* const ko[] = {
+        L"A37 \uc2dc\uace8\uae38 \uc77c\uc8fc", L"\ud574\uc548\uacfc \uc2dc\uc7a5 \uc9c8\uc8fc",
+        L"\uc800\ud0dd, \ud574\uc548, \uc0b0\uae38 \ub300\uc9c8\uc8fc", L"\ud56d\uad6c\uc758 \uae68\uc9c0\uae30 \uc26c\uc6b4 \uc18c\ud3ec",
+        L"A37 \uc5ec\uad00 \uc9c0\ud558\uc2e4 \ubc30\ub2ec", L"\uc5ed\uc5d0\uc11c \ud574\uc548 \uc0b0\ucc45\ub85c\uae4c\uc9c0", L"\uc5ec\uad00\uc5d0\uc11c \uc800\ud0dd \uc815\ubb38\uae4c\uc9c0"};
+    if (korean && def.id >= 0 && def.id < int(sizeof(ko) / sizeof(ko[0]))) return ko[def.id];
+    swprintf_s(buf, L"%hs", def.name[0] ? def.name : "Activity");
+    return buf;
+}
+void clock_text(int ticks, wchar_t (&buf)[24]) {
+    const int tenths = ticks > 0 ? ticks / 3 : 0;
+    swprintf_s(buf, L"%d:%02d.%d", tenths / 600, tenths / 10 % 60, tenths % 10);
+}
+}  // namespace
+
+bool activity_line(const veh::ActivityState& st, bool korean, wchar_t* out, size_t out_cap) {
+    if (!out || out_cap == 0) return false;
+    out[0] = 0;
+    if (!st.active) return false;
+    const auto& def = st.bound_def;
+    wchar_t name[96], now[24], gold[24];
+    clock_text(st.elapsed_ticks, now);
+    clock_text(def.gold_ticks, gold);
+    const int cp = st.next_cp < def.checkpoint_count ? st.next_cp + 1 : def.checkpoint_count;
+    if (def.gold_ticks > 0)
+        _snwprintf_s(out, out_cap, _TRUNCATE, korean ? L"%s   \uc9c0\uc810 %d/%d   %s   \uae08\uba54\ub2ec %s" : L"%s   CP %d/%d   %s   Gold %s",
+                     activity_name(def, korean, name), cp, def.checkpoint_count, now, gold);
+    else
+        _snwprintf_s(out, out_cap, _TRUNCATE, korean ? L"%s   \uc9c0\uc810 %d/%d   %s" : L"%s   CP %d/%d   %s",
+                     activity_name(def, korean, name), cp, def.checkpoint_count, now);
+    return true;
+}
+
+bool activity_result_line(const veh::ActivityDef& def, int medal, int ticks, int best_ticks, int pence, bool korean,
+                          wchar_t* out, size_t out_cap) {
+    if (!out || out_cap == 0) return false;
+    wchar_t name[96], time[24];
+    clock_text(ticks, time);
+    const wchar_t* const title = activity_name(def, korean, name);
+    if (medal <= 0) {
+        _snwprintf_s(out, out_cap, _TRUNCATE, korean ? L"%s   \uc2dc\uac04 \ucd08\uacfc" : L"%s   Out of time", title);
+        return true;
+    }
+    static const wchar_t* const en_medal[] = {L"Bronze", L"Silver", L"Gold"};
+    static const wchar_t* const ko_medal[] = {L"\ub3d9\uba54\ub2ec", L"\uc740\uba54\ub2ec", L"\uae08\uba54\ub2ec"};
+    const bool trial = def.kind == veh::ActivityKind::TimeTrial;
+    const wchar_t* const done = !trial ? (korean ? L"\uc644\ub8cc" : L"Delivered")
+                                       : (korean ? ko_medal : en_medal)[(medal > 3 ? 3 : medal) - 1];
+    const wchar_t* const record = trial && best_ticks > 0 && ticks < best_ticks ? (korean ? L"   \uc2e0\uae30\ub85d!" : L"   Best yet!") : L"";
+    _snwprintf_s(out, out_cap, _TRUNCATE, L"%s   %s   %s   +\u00a3%d%s", title, done, time, pence / 100, record);
+    return true;
+}
+
 int emit_checkpoint_beacon_billboards(const veh::ActivityState& st, uint32_t tick,
                                       FxBillboard* out, int max_out, float ground_y) {
     if (!st.active || !out || max_out <= 0) return 0;

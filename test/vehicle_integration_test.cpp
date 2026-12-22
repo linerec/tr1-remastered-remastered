@@ -1408,6 +1408,22 @@ void test_round3_fixes(const DefBank& bank) {
             check(ok_hud && std::strstr(hud, "CP 1/") != nullptr && std::strstr(hud, "0:14.3") != nullptr,
                   "Round 3.5: format_activity_hud renders activity name, checkpoint progress, and timer");
 
+            wchar_t line[160] = {};
+            check(activity_line(ast, false, line, 160) && std::wcscmp(line, L"A37 Country Loop   CP 1/6   0:14.3   Gold 0:55.0") == 0,
+                  "the run's line: name, checkpoint, clock, the gold time");
+            check(activity_line(ast, true, line, 160) && std::wcsstr(line, L"\uc9c0\uc810 1/6   0:14.3"), "the same in Korean");
+            check(activity_result_line(acts[0], 2, 1860, 2400, 30000, false, line, 160) &&
+                  std::wcscmp(line, L"A37 Country Loop   Silver   1:02.0   +\u00a3300   Best yet!") == 0, "a medal, its time, the purse, a record");
+            check(activity_result_line(acts[0], 1, 2500, 2400, 6000, false, line, 160) && !std::wcsstr(line, L"Best"), "no record, no word of one");
+            check(activity_result_line(acts[0], 0, 2701, 0, 0, false, line, 160) && std::wcsstr(line, L"Out of time"), "out of time says so");
+            check(activity_result_line(acts[3], 3, 1200, 0, 22000, false, line, 160) && std::wcsstr(line, L"Delivered"), "a parcel is delivered");
+            bool named = true;
+            for (int i = 0; i < nacts; ++i)
+                named = named && activity_result_line(acts[i], 1, 900, 0, 5000, true, line, 160) && !std::wcsstr(line, L"%hs") && line[0];
+            check(named, "every run has its Korean name");
+            wchar_t tiny[8];
+            check(activity_result_line(acts[0], 3, 900, 0, 5000, false, tiny, 8) && std::wcslen(tiny) == 7, "a short buffer is cut, not overrun");
+
             FxBillboard bbs[16]{};
             const int nb = emit_checkpoint_beacon_billboards(ast, 120u, bbs, 16);
             const float exp_x = ast.bound_def.points[0].x_blk * 1024.0f;

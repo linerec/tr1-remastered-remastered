@@ -95,6 +95,7 @@ bool quest_camera(int* x, int* y, int* z, int* tx, int* ty, int* tz);
 bool quest_scene_on();
 void quest_test_follow(int item, int ticks, int dx=-530, int dy=-485, int dz=-1480);
 void quest_test_town(const char* cmd);
+bool quest_in_korean();   // quest.cpp: the talks' language now, for the vehicles' own lines
 void quest_test_alarm(); // trr_test.ini only, exercise the crowd reaction without changing equipment
 bool quest_test_gesture(const char* name);   // trr_test.ini only, a named gesture of the current level
 bool quest_test_playclip(const char* kind, const char* id, int start_frame); // trr_test.ini only: mot/pdp/stop

@@ -276,6 +276,9 @@ struct ActivityHudState {
     uint64_t  dirty_sig = 0;
     int       shown_x = INT_MIN, shown_y = INT_MIN;
     bool      visible = false;
+    // What came of the last run, for a few seconds: its line and its medal (0: out of time).
+    wchar_t   result[160] = {};
+    int       result_medal = 0, result_ticks = 0;
 };
 
 struct NativeRepairEntry {
@@ -3374,7 +3377,10 @@ void destroy_activity_hud() {
 
 void render_activity_hud() {
     auto& h = g_rt.act_hud;
-    if (!g_rt.activity.active || !game_focused() || g_rt.ui.open) {
+    const bool over = !g_rt.activity.active && h.result_ticks > 0;
+    if (g_rt.activity.active) h.result_ticks = 0;
+    else if (over) --h.result_ticks;
+    if ((!g_rt.activity.active && !over) || !game_focused() || g_rt.ui.open) {
         if (h.hwnd && h.visible) {
             ShowWindow(h.hwnd, SW_HIDE);
             h.visible = false;
@@ -3389,18 +3395,19 @@ void render_activity_hud() {
     POINT pt{0, 0};
     ClientToScreen(gw, &pt);
 
-    char text_utf8[160] = {};
-    if (!format_activity_hud(g_rt.activity, text_utf8, sizeof(text_utf8))) return;
+    wchar_t text[160] = {};
+    if (over) wcscpy_s(text, h.result);
+    else if (!activity_line(g_rt.activity, quest_in_korean(), text, 160)) return;
 
-    const int pw = 460;
-    const int ph = 38;
+    // The size it has on a 1080 picture, and in proportion on a larger one.
+    const int size = (std::max)(100, (std::min)(300, static_cast<int>(rc.bottom) * 100 / 1080));
+    const int pw = (std::min)(static_cast<int>(rc.right) - 16, (over ? 620 : 540) * size / 100);
+    const int ph = (over ? 48 : 38) * size / 100;
     const int dx = pt.x + (rc.right - pw) / 2;
-    const int dy = pt.y + 18;
+    const int dy = pt.y + 18 * size / 100;
 
     uint64_t sig = 1469598103934665603ull;
-    for (const char* p = text_utf8; *p; ++p) {
-        sig = (sig ^ static_cast<uint8_t>(*p)) * 1099511628211ull;
-    }
+    for (const wchar_t* p = text; *p; ++p) sig = (sig ^ static_cast<uint64_t>(*p)) * 1099511628211ull;
     if (h.hwnd && h.dib && h.w == pw && h.h == ph && h.visible &&
         sig == h.dirty_sig && dx == h.shown_x && dy == h.shown_y) {
         return;
@@ -3435,14 +3442,18 @@ void render_activity_hud() {
         if (h.dib) SelectObject(h.mem_dc, h.dib);
         h.w = pw;
         h.h = ph;
+        if (h.font) { DeleteObject(h.font); h.font = nullptr; }
     }
     if (!h.pixels) return;
-    if (!h.font) h.font = CreateFontW(18, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    if (!h.font) h.font = CreateFontW((over ? 23 : 18) * size / 100, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
 
+    static const uint32_t metal[] = {0xE6A65A4Eu, 0xE6B87A46u, 0xE6C3CAD2u, 0xE6F0C24Au};   // out of time, bronze, silver, gold
+    const uint32_t trim = over ? metal[(std::max)(0, (std::min)(3, h.result_medal))] : 0xE6D4A84Au;
+    const int edge = 2 * size / 100;
     for (int y = 0; y < ph; ++y) {
         for (int x = 0; x < pw; ++x) {
-            const bool border = (x < 2 || y < 2 || x >= pw - 2 || y >= ph - 2);
-            h.pixels[y * pw + x] = border ? 0xE6D4A84Au : 0xD80D151Eu;
+            const bool border = (x < edge || y < edge || x >= pw - edge || y >= ph - edge);
+            h.pixels[y * pw + x] = border ? trim : 0xD80D151Eu;
         }
     }
 
@@ -3450,10 +3461,8 @@ void render_activity_hud() {
     SetBkMode(dc, TRANSPARENT);
     HGDIOBJ old_f = SelectObject(dc, h.font);
     SetTextColor(dc, RGB(255, 224, 124));
-    wchar_t wtext[160] = {};
-    swprintf_s(wtext, L"%hs", text_utf8);
     RECT r{8, 2, pw - 8, ph - 2};
-    DrawTextW(dc, wtext, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    DrawTextW(dc, text, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     SelectObject(dc, old_f);
 
     for (int i = 0; i < pw * ph; ++i) {
@@ -5300,6 +5309,17 @@ void pre_tick(uint8_t* lara) {
             const float dmg = veh::overall_damage_ratio(pv->health, *def, pv->upgrades);
             int32_t payout = 0;
             uint8_t medal = 0;
+            const int trial = g_rt.activity.bound_def.id;
+            const int best = g_rt.activity.kind == veh::ActivityKind::TimeTrial && trial >= 0 && trial < veh::kMaxTrials
+                           ? g_rt.garage.best_trial_ticks[trial] : 0;
+            auto show = [&](int won, int pence) {   // the line stays 8 seconds, or until the next run
+                auto& h = g_rt.act_hud;
+                if (activity_result_line(g_rt.activity.bound_def, won, g_rt.activity.elapsed_ticks, best, pence,
+                                         quest_in_korean(), h.result, 160)) {
+                    h.result_medal = won;
+                    h.result_ticks = 240;
+                }
+            };
             if (veh::activity_tick(g_rt.activity, g_rt.activity.bound_def,
                                    pv->sim.x, pv->sim.y, pv->sim.z,
                                    pv->native_item, dmg, g_rt.garage,
@@ -5307,6 +5327,11 @@ void pre_tick(uint8_t* lara) {
                 g_rt.activity_veh = VehicleHandle{};
                 if (!save_garage()) log("vehicles: save_garage failed after activity payout");
                 log("vehicles: activity complete! medal=%u payout=%d pence", medal, payout);
+                show(medal, payout);
+            } else if (!g_rt.activity.active) {
+                g_rt.activity_veh = VehicleHandle{};
+                log("vehicles: activity over, out of time after %d ticks", g_rt.activity.elapsed_ticks);
+                show(0, 0);
             }
         }
     }

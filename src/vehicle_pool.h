@@ -905,6 +905,11 @@ void stabilize_vehicle_step(veh::SimState& s, const veh::VehicleDef& def, veh::W
 
 // Format live activity HUD banner text and emit 3D checkpoint beacon billboards.
 bool format_activity_hud(const veh::ActivityState& st, char* out, size_t out_cap);
+// The same line in the player's language, and what came of the run: medal 1..3 with its time and purse, or 0 when the
+// time ran out. best_ticks is the record before this run (0: none).
+bool activity_line(const veh::ActivityState& st, bool korean, wchar_t* out, size_t out_cap);
+bool activity_result_line(const veh::ActivityDef& def, int medal, int ticks, int best_ticks, int pence, bool korean,
+                          wchar_t* out, size_t out_cap);
 int  emit_checkpoint_beacon_billboards(const veh::ActivityState& st, uint32_t tick,
                                        FxBillboard* out, int max_out, float ground_y = 2560.0f);
 
