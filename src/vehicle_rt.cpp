@@ -382,6 +382,7 @@ struct RuntimeState {
     unsigned           prev_lara_draw_calls = 0;
     bool               want_stop_exit = false;
     int                action_tap_timer = 0;
+    int                reboard_wait = 0;     // after getting out: E does not put her straight back in
     bool               prev_action_key = false;
     bool               prev_roll_key = false;
     bool               prev_light_key = false;
@@ -5344,6 +5345,7 @@ void pre_tick(uint8_t* lara) {
     }
     step_particles();
     if (g_rt.action_tap_timer > 0) --g_rt.action_tap_timer;
+    if (g_rt.reboard_wait > 0) --g_rt.reboard_wait;
     publish_snapshots(lara);
     render_activity_hud();
     if (g_rt.phase != RidePhase::Driving) publish_vehicle_audio(nullptr, nullptr, veh::Input{});
@@ -5947,6 +5949,7 @@ bool handle_lara_tick(uint8_t* lara) {
                 log("vehicles: exited inst=%u side=%d src=%s",
                     inst->handle.id, g_rt.enter_side, g_rt.last_pose_from_clip ? "kimodo" : "fallback");
             }
+            g_rt.reboard_wait = 24;                 // 0.8 s
             g_rt.last_exited_veh = inst->handle;
             g_rt.log_exit_done = true;
             g_rt.player_veh = VehicleHandle{};
@@ -6371,6 +6374,7 @@ bool act(uint8_t* lara) {
     if (g_rt.phase == RidePhase::Idle) {
         if (g_rt.legacy.bike_riding || g_rt.legacy.cycle_riding || bike_riding() ||
             (at<uint16_t>(lara,tr1::ITEM_FLAGS)&tr1::ITEM_AIRBORNE))return false;
+        if (g_rt.reboard_wait > 0) return true;     // the press that got her out, or one more in haste
         int side = 1;
         VehicleInstance* cand = find_nearest_boardable(lara, &side);
         if (!cand) return false;

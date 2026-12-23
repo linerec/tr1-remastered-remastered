@@ -12779,6 +12779,34 @@ bool home_present_hold(unsigned long long frame) {
 
 #include "editor_gl.inl"
 
+// The screens change their shape under the game when somebody takes the PC over from afar, or one is switched off. For a
+// moment the driver has nothing to present to, and a picture handed over just then ended the game inside the driver
+// (nvoglv64 into d3d11, 3840x2160 to 1680x1050). So nothing is handed over until they have kept their shape for a
+// second; if they never do, it goes on after five.
+bool screens_settle(HDC dc) {
+    static int was[8] = {};
+    static ULONGLONG until = 0, since = 0;
+    RECT c = {};
+    GetClientRect(WindowFromDC(dc), &c);
+    const int now[8] = {GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
+                        GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN), static_cast<int>(c.right), static_cast<int>(c.bottom)};
+    const ULONGLONG t = GetTickCount64();
+    if (memcmp(now, was, sizeof now)) {
+        const bool first = !was[0], screens = memcmp(now, was, 6 * sizeof(int)) != 0;
+        if (!first) {
+            log("rock: the screens change: %dx%d of %dx%d, the game's window %dx%d", now[0], now[1], now[4], now[5], now[6], now[7]);
+            if (t >= until) since = t;
+            until = (std::max)(until, t + (screens ? 1000 : 250));
+            g_sw.screen = nullptr;      // its rhythm is asked for again
+        }
+        memcpy(was, now, sizeof was);
+    }
+    if (t >= until || t - since > 5000) return false;
+    if (g.Finish) g.Finish();
+    Sleep(15);
+    return true;
+}
+
 BOOL WINAPI hk_swap_buffers(HDC dc) {
     g_fr.hooked = true;
     const bool gl = g_gl_ready;
@@ -12817,7 +12845,7 @@ BOOL WINAPI hk_swap_buffers(HDC dc) {
         if (!(g_cut & 1024) && g_pp.done != frame_id()) post_pass();   // (no HUD this frame)
     }
     const unsigned room_draws=g_home_draws.rooms;
-    const bool hold = gl && home_present_hold(frame_id());
+    const bool hold = gl && (screens_settle(dc) || home_present_hold(frame_id()));
     if (gl) home_record::tick(dc,room_draws,hold);
     if (gl && ::trmod::veh_rt::active_in_level()) ::trmod::veh_rt::lod_stats().on_render_frame();
     if (gl) ocean::frame_end(frame_id());
