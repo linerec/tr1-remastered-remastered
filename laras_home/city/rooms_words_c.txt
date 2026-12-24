@@ -1,0 +1,59 @@
+# The Lucky Tide
+lucky_tide|Lucky Tide|럭키 타이드
+do_lt_patrol|Play HARBOUR PATROL, 20p|항만 순찰대 한 판, 20펜스
+do_lt_kelp|Play KELP MAZE, 20p|켈프 미로 한 판, 20펜스
+do_lt_road|Drive COAST ROAD, 30p|해안 도로 달리기, 30펜스
+do_lt_penny|Twenty-five coppers for the penny falls|2펜스 동전 스물다섯 개로 동전 밀기
+do_lt_change|Ask for change|잔돈 바꾸기
+lt_patrol_1|Arrows to steer, action to fire. Look or Escape walks away.|방향키로 몰고 액션 키로 쏜다. 보기 키나 Esc로 자리를 뜬다.
+lt_kelp_1|Arrows to swim. The big pearls frighten them. The tide pulls.|방향키로 헤엄친다. 큰 진주를 먹으면 다들 겁을 낸다. 물살을 조심할 것.
+lt_road_1|Left and right to steer, up or action to go, down to brake.|좌우로 몰고, 위나 액션 키로 밟고, 아래로 멈춘다.
+lt_over|{t} points. The machine asks for another coin.|{t}점. 기계가 동전을 하나 더 달란다.
+lt_left|She leaves it blinking.|깜빡이는 화면을 두고 돌아선다.
+lt_penny_1|{t} coppers in a tub. Left and right for the slot, action to let go, down to leave.|통 하나에 동전 {t}개. 좌우로 구멍을 고르고 액션 키로 넣는다. 아래로 자리를 뜬다.
+lt_penny_run|{t} at once. The whole shelf sighs.|한꺼번에 {t}개. 선반이 통째로 한숨을 쉰다.
+lt_penny_token|A brass whelk on a ring. Nobody needs one. She keeps it.|고리에 달린 놋쇠 고둥. 아무 쓸모 없지만 챙긴다.
+lt_penny_out|She gives the {t} left to a boy who has been watching.|남은 {t}개는 구경하던 꼬마에게 준다.
+lt_penny_end|All of it is on the shelf now, where it always was.|동전은 모두 선반 위에 있다. 원래 그랬듯이.
+lt_change_1|Fifty pence of twos? Mind the tub, love, it has a hole in it.|2펜스짜리로 오십 펜스어치요? 통 조심해요, 바닥에 구멍이 났거든.
+lt_change_2|The crane? It closes one time in nine. I did not tell you that.|인형 뽑기요? 아홉 번에 한 번 꽉 잡아요. 나한테 들었다고 하지 말고.
+lt_change_3|He has been at the Cove since the Easter before last. We dust him.|저분은 재작년 부활절부터 저 기계 앞에 있어요. 먼지는 우리가 털어 주죠.
+lt_change_4|Highest score of the summer gets a goldfish. The goldfish is called Kevin.|이번 여름 최고 점수에는 금붕어를 줘요. 금붕어 이름은 케빈이고요.
+# The launderette
+amber|Amber Launderette|앰버 빨래방
+do_wash_put|Put a wash on, one pound forty|빨래 돌리기, 1파운드 40
+do_wash_feel|Feel round in the drum|빈 세탁통 더듬어 보기
+do_wash_talk|Ask about a service wash|맡기는 빨래 묻기
+wash_1|Everything white. Forty minutes, says the dial. It lies.|전부 흰 빨래. 다이얼은 사십 분이라는데, 거짓말이다.
+wash_2|There was something in there already.|통 안에 뭔가 먼저 들어 있었다.
+wash_3|A sock. A red one. It is not hers.|양말이다. 빨간색. 라라 것이 아니다.
+wash_4|It is getting pinker.|점점 분홍색이 된다.
+wash_5|Pink. All of it. It rather suits the shirts.|분홍색. 전부 다. 셔츠에는 꽤 어울린다.
+wash_busy|It is still at it. One does not argue with a drum.|아직 도는 중이다. 세탁기와 말다툼할 수는 없다.
+feel_1|A button, a bus ticket boiled to felt, and 20p.|단추 하나, 푹 삶아져 솜이 된 버스표, 그리고 20펜스.
+feel_2|A tooth of a comb. She puts it back.|빗살 하나. 도로 넣어 둔다.
+feel_3|A stub from the Sovereign: row F, seat 11. Clean, now.|소버린 극장표 반쪽. F열 11번. 이제는 깨끗하다.
+feel_4|The other red sock.|나머지 빨간 양말 한 짝.
+feel_5|Nothing. Somebody has been here before her.|아무것도 없다. 누가 먼저 다녀갔다.
+washtalk_1|Bring it by nine, have it by four, folded. We do not ask about the stains.|아홉 시까지 맡기면 네 시에 개어 드려요. 얼룩은 안 물어보고요.
+washtalk_2|Number six eats buttons. We let it. It is the oldest.|육 번 기계는 단추를 먹어요. 그냥 둬요. 제일 오래됐으니까.
+washtalk_3|That bag has been here since March. We think he moved. Or worse.|저 자루는 삼월부터 있어요. 이사를 갔거나, 더 안 좋은 일이거나.
+# The barber's
+ballantyne|Ballantyne|밸런타인 이발소
+do_barber_chair|Sit in the chair|의자에 앉기
+do_barber_card|Look at the card of styles|머리 모양 안내판 보기
+do_barber_talk|Ask the barber|이발사에게 말 걸기
+barber_1|Hot towel first. It stops people telling me what they want.|뜨거운 수건 먼저요. 그래야 손님이 주문을 못 하거든.
+barber_2|Just the ends? They all say just the ends.|끝만요? 다들 끝만이라고 하지.
+barber_3|I cut your sort of plait once. Nineteen sixty-eight. We were both sorry.|이렇게 땋은 머리는 한 번 잘라 봤어요. 육십팔년에. 둘 다 후회했지.
+barber_4|Going anywhere nice? No, do not tell me. Somewhere with snakes.|어디 좋은 데 가요? 아니, 말 안 해도 돼요. 뱀 나오는 데겠지.
+barber_5|Rovers. Do not talk to me about Rovers.|로버스요? 내 앞에서 로버스 얘기는 하지 마요.
+barber_6|My father cut hair in this chair. The hair is still behind the skirting.|아버지도 이 의자에서 머리를 잘랐어요. 그 머리카락이 아직 걸레받이 뒤에 있고.
+barber_7|There. Nobody will notice. That is the art of it.|자. 아무도 모를 거예요. 그게 기술이지.
+barber_8|Three pounds fifty. For you, three pounds fifty.|삼 파운드 오십. 손님한테는 특별히, 삼 파운드 오십.
+card_1|Twelve styles, all from 1974. Number nine has been crossed out, twice.|열두 가지, 전부 1974년 것이다. 구 번에는 줄이 그어져 있다. 두 번이나.
+card_2|Number four is called The Executive. It has a fringe.|사 번 이름은 '중역'이다. 앞머리가 있다.
+card_3|Somebody has pencilled in a thirteenth: As You Were.|누가 연필로 열세 번째를 적어 놓았다. '그냥 그대로'.
+talk_1|No appointments. You sit, you wait, you learn something about football.|예약은 안 받아요. 앉아서 기다리다 보면 축구를 좀 배우게 되죠.
+talk_2|The left chair is for talkers. The right one is for people I like.|왼쪽 의자는 말 많은 손님 자리. 오른쪽은 내가 좋아하는 손님 자리.
+talk_3|That pole has turned since 1931. We oil it at Whitsun.|저 간판은 1931년부터 돌아요. 기름은 오순절에 치고.

@@ -1,0 +1,153 @@
+# Victory Video
+victory_video|Victory Video|빅토리 비디오
+do_vv_shelf|Read the backs of the boxes|비디오 뒷면 읽기
+do_vv_shelf2|Read the backs of the boxes|비디오 뒷면 읽기
+do_vv_red|Look at the one there are thirty of|서른 개나 있는 그 비디오 보기
+do_vv_watch|Sit in the front row|맨 앞줄에 앉기
+do_vv_talk|Ask about films|영화 이야기 묻기
+do_h_vv_lend|Take a film home, £2.50|비디오 빌리기, 2파운드 50
+do_h_vv_back|Give a film back|비디오 반납하기
+vv_take|{t}. She takes it along: to the counter, or straight to the front row.|{t}. 들고 간다. 계산대로 가도 되고, 곧장 맨 앞줄로 가도 된다.
+vv_take_two|{t}. But there is one at home already. The front row will do.|{t}. 그런데 이미 빌려 간 게 있다. 여기 맨 앞줄에서 보면 된다.
+vv_put|Back on the shelf, face outwards. He would have done it himself.|제자리에, 앞면이 보이게. 안 그러면 주인이 와서 돌려놓을 것이다.
+vv_open|{t}. Right. Let's see where the last person left it.|{t}. 좋아요. 앞사람이 어디까지 봤는지 볼까요.
+vv_wound|They stopped at the kiss. They always stop at the kiss.|키스 장면에서 멈췄네요. 다들 거기서 멈춰요.
+vv_lend_1|Two pounds fifty. Three nights, so that's {t}.|2파운드 50입니다. 사흘이니까 {t}까지예요.
+vv_lend_2|Good choice. I say that to everybody. Back by {t}.|잘 고르셨어요. 다들 그렇게 말씀드리긴 해요. {t}까지요.
+vv_lend_3|Don't tell me how it ends. I know. Don't tell anybody. {t}.|결말은 말하지 마세요. 저야 알지만, 아무한테도요. {t}까지입니다.
+vv_lend_c|Two pounds fifty, please. Three nights. That's {t}.|2파운드 50입니다. 사흘 뒤, {t}까지예요.
+vv_pick_rain|It's raining, so it's 'The Tide Table'. Take a handkerchief.|비가 오니까 ‘조석표’로 하죠. 손수건 챙기세요.
+vv_pick_late|At this hour, the limpets. You'll be asleep before they get anywhere.|이 시간엔 삿갓조개죠. 걔들이 도착하기 전에 잠드실 거예요.
+vv_pick_noon|In broad daylight? 'Beryl the Barge'. Trust me.|이런 대낮엔 ‘바지선 베릴’입니다. 믿어 보세요.
+vv_pick_day|You look like somebody who counts things. The nuns, then.|뭐든 세어 보시는 분 같네요. 그럼 수녀들로 하죠.
+vv_have|There's one of ours at yours already. One at a time. We've only four hundred.|하나 빌려 가신 게 있잖아요. 한 번에 하나씩이에요. 사백 개밖에 없어서요.
+vv_none|She has nothing of theirs at home just now.|지금은 빌려 간 비디오가 없다.
+vv_back_unseen|You've not watched it. The tape's still tight. No, no. I'm not hurt.|안 보셨네요. 테이프가 그대로 팽팽한데요. 아뇨, 서운한 거 아니에요.
+vv_back_early|A day early? Nobody has ever… I don't know which button that is.|기한 전에요? 그런 분은 처음이라… 무슨 단추를 눌러야 할지 모르겠네요.
+vv_back_good|On the day, and wound back. I could frame you.|날짜 맞춰서, 되감기까지. 액자에 넣어 걸고 싶네요.
+vv_back_late|{t}, by rights. Keep it. Sit down and tell me what you thought. Not the end.|연체료가 {t}인데, 됐어요. 앉아서 어땠는지나 얘기해 주세요. 결말은 빼고요.
+vv_talk_1|Kelvin. It's on the mug. Don't tell me what you want. Tell me what sort of day it's been.|켈빈입니다. 머그잔에도 적혀 있죠. 뭘 찾는지 말고, 오늘 하루가 어땠는지 말해 보세요.
+vv_talk_2|Those two seats are row C, from Dundee. My mum tore the tickets. I learned to read off the adverts.|저 두 자리는 던디 극장 C열이에요. 어머니가 거기서 표를 받으셨죠. 저는 광고 보면서 글을 뗐고요.
+vv_talk_3|There's a wee film of mine at the front of every tape. Nobody's ever complained. Nobody's ever mentioned it.|비디오마다 맨 앞에 제가 만든 짧은 영화가 있어요. 뭐라는 사람은 없었어요. 봤다는 사람도 없었고요.
+vv_talk_4|Mr Dobbs has had 'Clouds over Kingsmere' since 1994. I look up sometimes, and I hope he's happy.|도브스 씨가 ‘킹스미어의 구름’을 1994년에 빌려 가셨어요. 가끔 하늘을 보면서, 잘 지내시길 빌죠.
+vv_talk_5|The end? I never tell. You can see it hurting, can't you.|결말요? 절대 말 안 해요. 참느라 힘든 거, 보이시죠.
+vv_sit|Row C, seat four. It squeaks where it squeaked in Dundee.|C열 4번. 던디에서 삐걱거리던 데가 여기서도 삐걱거린다.
+vv_watch_how|One can wind it on. Kelvin would rather one didn't.|빨리 감을 수도 있다. 켈빈은 안 그랬으면 하지만.
+vv_chip_1|'The Last Chip', a film by K. Orr. It is at the front of every tape he lends.|‘마지막 감자튀김’, 감독 K. 오어. 빌려주는 비디오마다 맨 앞에 들어 있다.
+vv_chip_2|No fish were harmed. One was fed.|다친 물고기는 없습니다. 한 마리는 배불리 먹었습니다.
+vv_verdict|{t}|{t}
+vv_minute|The first minute is free. For the rest one needs a box from the shelf.|처음 일 분은 공짜다. 나머지를 보려면 선반에서 비디오를 골라 와야 한다.
+# what the keys do, for the strip
+vv_key_next|Another box|다른 영화
+vv_key_take|Take it along|들고 가기
+vv_key_wind|Wind on|빨리 감기
+vv_key_play|Let it play|그냥 보기
+# Pennington & Son
+penningtons|Pennington & Son|페닝턴 빵집
+do_h_pn_roll|Buy a roll, 22p|롤빵 하나 사기, 22펜스
+do_h_pn_ask|Ask what is left|뭐가 남았는지 묻기
+do_pn_talk|Ask about the bread|빵 이야기 묻기
+do_pn_ledge|Eat it at the window|창가에서 먹기
+do_pn_oven|Watch the oven|화덕 구경하기
+do_pn_photo|Look at the photograph|사진 들여다보기
+pn_early|He holds up six fingers through the flour. Six o'clock.|밀가루 너머로 손가락 여섯 개를 펴 보인다. 여섯 시에 연다는 뜻이다.
+pn_have|You've one there already. Eat that. Bread hates being counted.|하나 갖고 계시잖아요. 그것부터 드세요. 빵은 쌓아 두는 걸 싫어해요.
+pn_gone|That was the last of it. Six o'clock tomorrow, same oven.|그게 마지막이었어요. 내일 여섯 시, 같은 화덕에서 굽습니다.
+pn_roll_warm|Mind, it's hot. Give it a minute. Nobody ever does.|뜨거워요, 조심하세요. 조금만 식혔다가요. 그 말 듣는 분은 아직 못 봤지만.
+pn_roll_1|Twenty-two pence. The bag's free. The crumbs are the sparrow's.|22펜스입니다. 봉지는 그냥 드리고, 부스러기는 참새 거예요.
+pn_roll_2|That one. It's been looking at the door all morning.|이걸로 드릴게요. 아침 내내 문만 쳐다보던 녀석이에요.
+pn_roll_3|Butter? In there? You'd only be telling it it wasn't enough.|버터요? 거기다가요? 모자라다고 하면 빵이 서운해하죠.
+pn_roll_o|Twenty-two pence, my love. He bakes them, I count them.|22펜스예요. 빵은 사장님이 굽고, 돈은 제가 세죠.
+pn_ask_all|All of it. {t} loaves, and they've not started. Come back at three and ask me.|다 있죠. {t}덩이요. 아직 손님들이 안 왔거든요. 세 시에 다시 물어보세요.
+pn_ask_1|{t}. I count them. It's that or the football.|{t}덩이요. 세고 있어요. 안 그러면 축구 얘기를 해야 하거든요.
+pn_ask_2|{t} on the shelf, and half of those are spoken for by people who've not said so.|선반에 {t}덩이요. 절반은 임자가 있어요. 말을 안 했을 뿐이지.
+pn_ask_3|{t}. The large tins go first. The plaits wait for somebody with company coming.|{t}덩이요. 큰 식빵이 제일 먼저 나가요. 꽈배기 빵은 손님 오는 집에서 사 가고요.
+pn_ask_none|Sold out. There's one in paper, but that's kept. We keep one back.|다 팔렸어요. 종이에 싼 게 하나 있는데, 그건 남겨 둔 거예요. 하나는 늘 남겨 두죠.
+pn_kept_1|In the bread strike a woman came last and there was none. We've kept one back every day since.|1974년 빵 파업 때, 맨 끝에 온 아주머니한테 드릴 빵이 없었어요. 그날부터 매일 하나씩 남겨 둡니다.
+pn_kept_2|It goes to whoever comes last. Today that's you. No, put your money away.|제일 늦게 오는 분께 드리는 빵이에요. 오늘은 손님이네요. 아뇨, 돈은 넣어 두세요.
+pn_talk_1|I'm the son on the board. The Pennington was my dad. We never had it repainted.|간판에 있는 ‘아들’이 저예요. 페닝턴은 아버지고요. 간판은 그대로 뒀어요.
+pn_talk_2|The superstore bakes on the premises. It comes in frozen, and they blow the smell out of the door.|대형 마트에서도 직접 굽는대요. 냉동으로 받아서, 냄새만 문밖으로 내보내죠.
+pn_talk_3|Olive's hands won't knead now. She sits upstairs and knocks on the floor when it's done. She goes by the smell. She's never been wrong.|올리브는 이제 손이 아파서 반죽을 못 해요. 위층에 앉아 있다가, 다 구워지면 냄새를 맡고 바닥을 두드려 주죠. 틀린 적이 없어요.
+pn_talk_4|Four in the morning there's two lights on in this town. Me and the milk. We've never discussed it.|새벽 네 시에 불 켜진 데는 이 도시에 둘이에요. 저랑 우유 배달. 그 얘긴 서로 한 적 없어요.
+pn_talk_5|There's a girl at the college wants to learn it. She wants wages as well. I'm thinking.|전문학교 아가씨가 배우고 싶대요. 월급도 달라고 하고요. 생각 중입니다.
+pn_talk_6|The girl from the college has started. Four in the morning, and she sings to it. It rises. I don't say anything.|전문학교 아가씨가 나오기 시작했어요. 새벽 네 시에 반죽한테 노래를 불러 주죠. 잘 부풀어요. 전 아무 말 안 합니다.
+pn_olive_1|He was up at three. If he's short with you, that's all it is.|사장님은 세 시에 일어나셨어요. 말이 짧아도 그래서 그러시는 거예요.
+pn_olive_2|Second prize, 1936, and no first. His father never got over it.|1936년 품평회에서 2등을 했대요. 1등은 없었고요. 사장님 아버님이 두고두고 억울해하셨다죠.
+pn_olive_3|Thirty for the Infirmary, soft. They've enough to chew on in there.|병원에는 부드러운 걸로 서른 개 보내요. 거기 계신 분들은 안 그래도 힘드니까요.
+pn_ledge_none|A ledge, a stool, a window. All it wants is a roll.|선반에 의자에 창문. 롤빵만 있으면 되겠다.
+pn_ledge_1|A white bag for a plate. It does not need a better one.|하얀 봉지가 접시다. 더 좋은 접시는 필요 없다.
+pn_ledge_warm|Still too hot. It has been bread for four minutes.|아직 뜨겁다. 빵이 된 지 사 분밖에 안 됐다.
+pn_ledge_loaf|She does not undo the string. She only breaks off the end.|끈은 풀지 않는다. 끄트머리만 조금 뜯는다.
+pn_bite_1|The crust says something short. The rest is steam.|껍질이 짧게 바삭한다. 나머지는 김이다.
+pn_bite_2|Salt, and a little smoke. Four hotels in Cairo have tried.|짭짤하고, 살짝 탄내가 난다. 카이로의 호텔 네 곳도 이 맛은 못 냈다.
+pn_crumbs|The last of it stays on the bag. There is an account to be settled.|마지막 부스러기는 봉지에 남겨 둔다. 갚을 외상이 있다.
+pn_fed|Paid in full. It does not say thank you. It never says thank you.|외상 끝. 고맙다는 말은 없다. 원래 안 한다.
+pn_bird_look|A sparrow looks at the ledge, then at her, then at the ledge.|참새가 선반을 보고, 라라를 보고, 다시 선반을 본다.
+pn_street_1|Everybody who walks past looks in, and walks a little slower.|지나가던 사람들이 다들 안을 들여다보고, 걸음이 조금 느려진다.
+pn_street_2|A man buys a loaf for his wife and eats the corner before the crossing.|한 남자가 아내 줄 식빵을 사더니, 횡단보도도 못 가서 귀퉁이를 뜯어 먹는다.
+pn_street_3|It is a good window. One sees who is up.|좋은 창가다. 누가 일어났는지 다 보인다.
+pn_street_4|The bus stops. Half of it gets off for no reason but the smell.|버스가 선다. 절반은 빵 냄새 때문에 내린 것 같다.
+pn_oven_1|Two decks, 1911. It has been hot since before the first war.|이단 화덕, 1911년산. 1차 대전 전부터 식은 적이 없다.
+pn_oven_2|Out they come, and all of them talking at once. That is the crust.|빵이 나오면서 한꺼번에 타닥타닥 떠든다. 껍질이 갈라지는 소리다.
+pn_oven_cold|Banked down until four. One could still toast a hand on the door.|네 시까지는 불씨만 덮어 둔다. 그래도 문에 손을 대면 델 것 같다.
+pn_photo_1|The bread strike, 1974. The queue goes as far as the bridge.|1974년 빵 파업. 줄이 다리까지 이어진다.
+pn_photo_2|There was a policeman on the door. By eleven he was in the queue.|문 앞에 경찰을 세워 뒀다. 열한 시쯤에는 그 경찰도 줄을 섰다.
+pn_key_bite|Take a bite|한 입 먹기
+pn_key_watch|Watch the street|거리 구경하기
+# Tolliver's Toys
+tollivers|Tolliver's Toys|톨리버 장난감
+do_tt_train|Drive the train on the ceiling|천장 기차 몰기
+do_tt_horse|Give the horse a push|목마 밀어 주기
+do_tt_talk|Ask about the toys|장난감 이야기 묻기
+do_tt_hospital|Visit the patients|환자들 문병하기
+do_h_tt_game|A game of Last Boat Home|‘마지막 배’ 한 판 두기
+tt_drive_1|Harold's line. From up here the shop goes on for miles.|해럴드 노선. 여기서 보면 가게가 끝도 없다.
+tt_drive_2|Harold drove it with two fingers: one for the speed, one for the whistle.|해럴드는 손가락 두 개로 몰았다. 하나는 속도, 하나는 기적.
+tt_drive_end|Back on the floor. Everything is the wrong size for a moment.|다시 바닥이다. 잠깐 동안 모든 게 엉뚱한 크기로 보인다.
+tt_halt_1|On the mark. Nobody gets on. Nobody ever has, but they do like to be asked.|정확히 섰다. 타는 사람은 없다. 탄 적도 없지만, 서 주면 좋아한다.
+tt_halt_2|Harold's Halt, on time. The one in red has waited since 1971. She is not in a hurry.|해럴드 정거장, 정시 도착. 빨간 옷 승객은 1971년부터 기다렸다. 급할 건 없다.
+tt_halt_3|On the mark again. Somebody will offer her a cap.|또 정확히 섰다. 이러다 기관사 모자를 받겠다.
+tt_halt_miss|Not quite. The two on the platform look the other way, to be kind.|조금 빗나갔다. 승강장의 두 사람은 못 본 척해 준다.
+tt_fast|"Harold took that corner at a walk, dear. With his breath held."|"해럴드는 그 모퉁이를 걷는 속도로 돌았어요. 숨까지 참고요."
+tt_horse_1|He goes a long way without leaving.|제자리에서도 멀리까지 간다.
+tt_horse_2|Not for sale. Forty children have asked. He has been told each time.|파는 게 아니다. 사겠다는 아이가 마흔 명이었다. 그때마다 말에게도 알려 줬단다.
+tt_horse_3|Dapple grey, real tail. The eyes were put in last, so that he should not see it happen.|얼룩무늬 회색 말, 진짜 말총 꼬리. 눈은 맨 나중에 달았다. 만들어지는 걸 보면 안 되니까.
+tt_horse_4|She had one like him. Hers bit.|라라도 이런 말이 있었다. 그건 물었다.
+tt_talk_1|Noelle. Born on Christmas Eve. One present for two reasons, all my life. So I bought a toyshop.|노엘이에요. 크리스마스이브에 태어나서, 평생 선물 하나로 두 번을 때웠죠. 그래서 장난감 가게를 샀어요.
+tt_talk_2|My husband built the line. He said it would be round by Easter. He didn't say which.|기찻길은 남편이 놨어요. 부활절까지는 다 놓겠다고 했죠. 어느 해 부활절인지는 말 안 했고요.
+tt_talk_3|You wind things up and you let them go. That's most of what I know.|태엽을 감고, 놓아준다. 제가 아는 건 거의 그게 다예요.
+tt_talk_4|A tug, sixty-one parts and glue. They come back with sixty, and ask me which one it was.|예인선, 부품 예순한 개에 접착제. 다들 예순 개를 들고 와서 뭐가 없어졌냐고 물어요.
+tt_talk_5|They all want a pet in an egg. It dies if you have double maths.|다들 달걀 속 애완동물을 찾아요. 수학이 두 시간 연속이면 죽는대요.
+tt_talk_6|I've a table now of things that don't need you. The tops went by Tuesday.|돌봐 주지 않아도 되는 것만 모아 놨어요. 팽이는 화요일에 다 나갔고요.
+tt_help_1|Mrs Finnis knows where everything is. I know where Mrs Finnis is.|뭐가 어디 있는지는 피니스 부인이 아세요. 저는 피니스 부인이 어디 계신지를 알고요.
+tt_help_2|You can touch it. It says so on the door.|만져 보셔도 돼요. 문에도 그렇게 써 놨잖아요.
+tt_ward_1|A head, waiting for its hair to dry. It is being very brave.|머리카락이 마르기를 기다리는 머리 하나. 아주 씩씩하다.
+tt_ward_2|Three left arms. Somebody is going to be clever.|왼팔만 셋. 누군가는 재주가 늘겠다.
+tt_ward_3|A clock that wanted to be a boat. It is under observation.|배가 되고 싶었던 시계. 경과를 지켜보는 중이다.
+tt_rules_1|"Three quays. Take what you like from one of them, or let the tide have one from each. Whoever takes the last boat is home."|"부두가 셋이에요. 한 부두에서 몇 척이든 가져가거나, 썰물에 맡겨서 부두마다 한 척씩 내보내요. 마지막 배를 띄우는 사람이 집에 가는 거예요."
+tt_rules_2|Harold thought of the tide first. The boats came later.|해럴드가 먼저 생각해 낸 건 썰물이었다. 배는 나중이었다.
+tt_first|"I'll begin. Shop's rules."|"제가 먼저 할게요. 이 가게 규칙이에요."
+tt_yours|"You begin, dear."|"먼저 두세요."
+tt_again_1|"Again? Good. This time you start, and I shall watch your face."|"한 판 더요? 좋아요. 이번엔 먼저 두세요. 표정을 잘 보고 있을게요."
+tt_again_2|"Sit down. The harbour's full again."|"앉으세요. 항구가 다시 꽉 찼어요."
+tt_again_w|"You again. I've oiled the top."|"또 오셨네. 팽이에 기름 쳐 놨어요."
+tt_h_1|"Take your time. The tide does."|"천천히 하세요. 물때도 천천히 오니까요."
+tt_h_2|"Hm. Harold used to do that."|"흠. 해럴드도 그렇게 두곤 했죠."
+tt_h_3|"Are you sure? No, no. I'm only asking."|"정말요? 아뇨, 그냥 물어본 거예요."
+tt_h_4|She winds something under the counter while she thinks.|생각하는 동안 계산대 밑에서 뭔가 태엽을 감는다.
+tt_why_1|"I'm home. Shall I say why? There are harbours nobody gets home from. One boat and two is the smallest. I kept leaving you those."|"전 집에 왔네요. 왜 졌는지 알려 드릴까요? 받으면 집에 못 가는 항구가 있어요. 제일 작은 게 한 척하고 두 척이죠. 계속 그런 것만 남겨 드렸어요."
+tt_why_1b|"So leave me one and two, dear, and see what I do."|"그러니까 저한테 한 척하고 두 척을 남겨 보세요. 제가 어쩌나 보게요."
+tt_why_2|"Let the tide go first: one from each. Harold could never keep it to himself either."|"맨 처음에 썰물을 부르세요. 부두마다 한 척씩요. 해럴드도 이걸 끝까지 숨기질 못했어요."
+tt_why_3|"It's only boats, dear. But it isn't, is it?"|"배일 뿐인데요. 그런데 또 그게 아니죠?"
+tt_win_1|"Well. It took Harold eleven years to see that." She winds up a top. It is Lara's for as long as it stands.|"세상에. 해럴드는 그걸 아는 데 십일 년 걸렸어요." 팽이를 돌려 준다. 서 있는 동안은 라라 것이다.
+tt_win_2|"Home again. I'm starting to think you've somewhere to be."|"또 집에 가셨네. 어디 갈 데가 있는 분 같아요."
+tt_leave|"I'll keep your place."|"자리 맡아 둘게요."
+tt_idle|"I'll leave it out. It'll be here."|"그냥 펴 둘게요. 어디 안 가요."
+tt_key_speed|Faster, slower|빠르게, 느리게
+tt_key_whistle|Whistle|기적 울리기
+tt_key_down|Climb down|내리기
+tt_key_quay|A quay, or the tide|부두나 썰물 고르기
+tt_key_many|How many|몇 척
+tt_key_sail|Cast off|출항
+tt_key_begin|Begin|시작하기
+tt_key_up|Leave the game|그만두기

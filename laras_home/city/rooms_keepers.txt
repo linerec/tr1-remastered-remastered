@@ -1,0 +1,20 @@
+# Who stands behind which counter of the houses one can go into (rooms.py), for whoever writes the lives of the town.
+# room | the board over it, or what it is | where the pavement leads in, blocks u v | given name, family name, Korean | sex | born about | job | what is known
+# The number of the place in WPLC is ROOM.place of the city file rooms.py has written (the arcade and the arch get new rows there,
+# so the lives come after rooms.py). At work nobody of these wears hat, coat or bag: tidy() in rooms.py says which looks do.
+old_dock      | The Old Dock              | 193.5 327.2 | Dorothy, Kimber, 도러시 킴버      | f | 1951 | licensee    | the landlady; her clock over the fire is eleven minutes fast
+crossed_keys  | The Crossed Keys          | 322.2 174.2 | Walter, Sadler, 월터 새들러       | m | 1933 | licensee    | the pool table leans; Kevin blames it; nineteen weeks in 1989
+nells         | Nell's Cafe               | 198.5 85.2  | Nell, Garside, 넬 가사이드        | f | 1936 | cafe owner  | tea from an urn of 1962
+golden_fry    | Golden Fry                | 112.8 352.5 | Andreas, Hume, 안드레아스 흄      | m | 1948 | fish frier  | wraps in yesterday's Courier
+mere_records  | Mere Records              | 194.6 429.1 | Kev, Drake, 케브 드레이크         | m | 1966 | shopkeeper  | puts number one where it is
+marlowe       | Marlowe Books             | 194.9 423.2 | Miss Ellery, 엘러리               | f | 1929 | bookseller  | Marlowe is the cat
+oxley         | Oxley Tobacconist         | 193.1 324.9 | Maureen, Pinnock, 모린 피넉       | f | 1938 | newsagent   | sells humbugs by the quarter
+lucky_tide    | the arcade, Lucky Tide    | 331.5 93.4  | Sheila, Trott, 실라 트롯          | f | 1949 | change booth| the tub has a hole in it
+ballantyne    | Ballantyne                | 96.6 376.8  | Alec, Ballantyne, 앨릭 밸런타인   | m | 1932 | barber      | his father cut hair in the same chair; Rovers
+amber         | Amber Dry Cleaners        | 204.7 440.3 | Pat, Lidgett, 팻 리짓             | f | 1940 | launderette | number six eats buttons
+library       | Kingsmere Public Library  | 276.6 311.9 | Miss Winslade, 윈슬레이드         | f | 1944 | librarian   | the catalogue has cards and is kept so
+sjomannskirke | the Nordic seamen's church| 336.9 181.6 | Ingrid, Solberg, 잉그리드 솔베르그 | f | 1955 | warden      | coffee first, questions after
+kitchen       | a house                   | 131.8 438.3 | Hilda, Pellow, 힐다 펠로          | f | 1921 | -           | lives there; the Admiral is a budgerigar; H. comes home on the nineteenth
+slab_flat     | 83 Kestrel House          | 32.9 19.8   | Stan, Ollerton, 스탠 올러턴       | m | 1927 | crane driver, retired | writes down every ship since 1 April 1983; his sister Doreen
+arch_pianos   | Eastwick, Pianos (arch 14)| 315.9 273.4 | Irene, Eastwick, 아이린 이스트윅  | f | 1934 | piano maker | the trains go over; E. & Daughter since 1938
+toll_house    | the Toll House Museum     | 195.6 262.6 | Verity, Lamb, 베리티 램           | f | 1958 | curator     | Thursday to Sunday, ten till four

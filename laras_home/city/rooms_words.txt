@@ -1,0 +1,25 @@
+# What the rooms say to Lara. key | English | Korean. {t} is a time or a sum.
+old_dock|The Old Dock|디 올드 독
+shut|Shut. Opens at {t}.|닫혀 있다. {t}에 연다.
+shut_day|Shut today.|오늘은 쉬는 날이다.
+last|Last orders at the bar, please!|마지막 주문 받습니다!
+time|Time, ladies and gentlemen, please.|문 닫을 시간입니다, 여러분.
+leave|Move to get up|움직이면 일어선다
+key|E|E
+do_fruit|Play for 20p|20펜스 넣고 돌리기
+fruit_spin|The reels are away.|릴이 돈다.
+fruit_none|Nothing. The machine looks pleased.|꽝. 기계가 흐뭇해 보인다.
+fruit_win|It coughs up {t}.|{t}가 쏟아진다.
+fruit_jack|Ten pounds! The whole bar turns round.|10파운드! 술집 전체가 돌아본다.
+do_window|Sit in the window|창가에 앉기
+do_fire|Warm your hands|불 쬐기
+fire_1|The clock over it is eleven minutes fast, so that people leave.|그 위 시계는 십일 분 빠르다. 손님들이 일어나게 하려고.
+do_darts|Throw three darts|다트 세 개 던지기
+darts_aim|{use} to let go. Dart {t} of 3.|{use} 던진다. 세 개 중 {t}번째.
+darts_end|{t}. The chalk goes up without a word.|{t}점. 말없이 분필로 적어 준다.
+darts_180|One hundred and eighty! Somebody buys the board a drink.|백팔십! 누가 과녁한테 한 잔 산단다.
+do_bar|Ask what is good|뭐가 맛있는지 묻기
+bar_1|Low Tide. It leaves you standing. The Stoker does not.|로 타이드요. 마셔도 서 있을 수 있죠. 스토커는 아니고요.
+bar_2|A pint of the ordinary is one pound sixty-four. The advice is free and worth it.|보통 맥주 한 잔이 일 파운드 육십사예요. 충고는 공짜고, 딱 그만한 값이죠.
+bar_3|We had a man in for a quick half in 1961. That is him by the fire.|1961년에 반 잔만 한다며 온 분이 있어요. 저기 난롯가에 계시죠.
+do_paper|Read the paper|신문 읽기

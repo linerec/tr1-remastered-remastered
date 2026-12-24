@@ -1,0 +1,46 @@
+# Words that stand in other files. key | English | Korean. English and Korean are each written for themselves; the misprints are other ones.
+
+# ---- the six records (press::choose 0..5 = tunes 0..5)
+record.0 | Last Bus to Marine Street | 머린 스트리트행 막차
+record.1 | Pump Street Hop | 펌프 스트리트 홉
+record.2 | Quick Tea, Ferry Road | 페리 로드에서 차 한 잔
+record.3 | The Depot Road Waltz | 디포 로드 왈츠
+record.4 | Weir Lane by Lamplight | 등불 켜진 위어 레인
+record.5 | Goodnight, Old Dock | 안녕히, 올드 독
+by.0 | The Ring Road Four | 링 로드 포
+by.1 | Vic Pargeter & the Longboats | 빅 파제터와 롱보츠
+by.2 | Pearl Popple | 펄 포플
+by.3 | The Merebus Works Band | 미어버스 직원 악단
+by.4 | Edie Quibell, piano | 이디 퀴벨, 피아노
+by.5 | The Night Star Quintet | 나이트스타 오중주단
+
+# ---- the host before her record (any of them), and after it
+choose.a | There is somebody at the second microphone. She won't say who she is. She has pointed at a record. | 지금 제 앞 두 번째 마이크에 손님이 계십니다. 성함은 안 밝히시고요. 음반을 한 장 가리키셨습니다.
+choose.b | This one was chosen by a visitor. She went through all eleven. It didn't take long. | 다음 곡은 손님이 고르셨습니다. 열한 장을 다 보셨어요. 금방 보시더군요.
+choose.c | I've been asked to play this and not to talk over the end. She is looking at me. I won't. | 이 곡을 틀고, 끝에 말을 얹지 말아 달라는 부탁을 받았습니다. 지금 저를 보고 계세요. 안 얹겠습니다.
+chosen.a | That was her choice. She's still here. She has found the biscuits. | 손님이 고르신 곡이었습니다. 아직 계세요. 과자를 찾으셨네요.
+chosen.b | Nobody spoke over that. I want it written down. | 아무도 말을 얹지 않았습니다. 이건 적어 두고 싶네요.
+chosen.c | If you liked that, it was her. If you didn't, it was still her. | 좋으셨다면 손님 덕분입니다. 아니었다면, 그것도 손님입니다.
+
+# ---- her six sentences for the editor: as she says it | as it is printed | the correction a day later
+say.0 | I hear the town missed me. It has been very brave about it. | 다들 제 보고를 기다렸다고 들었습니다. 여기 왔습니다.
+print.0 | I hear the town kissed me. It has been very brave about it. | 다들 제 부고를 기다렸다고 들었습니다. 여기 왔습니다.
+mend.0 | Yesterday, for "kissed" read "missed". The town regrets it either way. | 어제 기사의 ‘부고’는 ‘보고’의 잘못입니다. 크로프트 양은 건강하십니다.
+say.1 | The roof of the Minster is in good order. I was only passing. | 대성당 지붕은 멀쩡합니다. 지나가다 봤습니다.
+print.1 | The roof of the Minister is in good order. I was only passing. | 대성당 지분은 멀쩡합니다. 지나가다 봤습니다.
+mend.1 | Yesterday, for "Minister" read "Minster". The Minister wishes it known that he has hair. | 어제 기사의 ‘지분’은 ‘지붕’의 잘못입니다. 대성당은 상장된 적이 없습니다.
+say.2 | I keep books, boots and a butler. Only the butler talks. | 집에는 책과 장화와 집사가 있습니다. 집사는 말이 없습니다.
+print.2 | I keep books, boots and a butter. Only the butter talks. | 집에는 책과 장화와 집사가 있습니다. 집사는 발이 없습니다.
+mend.2 | Yesterday, for "butter" read "butler", twice. He has been very good about it. | 어제 기사의 ‘발’은 ‘말’의 잘못입니다. 집사님이 두 발로 직접 정정하러 오셨습니다.
+say.3 | Mind the tide. It doesn't read the paper. | 물때를 조심하세요. 바다는 신문을 안 봅니다.
+print.3 | Mind the bride. It doesn't read the paper. | 물개를 조심하세요. 바다는 신문을 안 봅니다.
+mend.3 | Yesterday, for "bride" read "tide". The wedding went ahead. | 어제 기사의 ‘물개’는 ‘물때’의 잘못입니다. 항구의 물개는 순합니다.
+say.4 | Old things should be looked at, dusted, and put back. | 오래된 물건은 먼지 털고, 보고, 제자리에 두는 겁니다.
+print.4 | Old things should be looked at, busted, and put back. | 오래된 물건은 먼저 털고, 보고, 제자리에 두는 겁니다.
+mend.4 | Yesterday, for "busted" read "dusted". The Museum has taken its notice down again. | 어제 기사의 ‘먼저’는 ‘먼지’의 잘못입니다. 박물관은 경보기를 도로 껐습니다.
+say.5 | I've nothing to say, and I've come a long way to say it. | 할 말은 없습니다. 그 말을 하러 멀리서 왔습니다.
+print.5 | I've nothing to pay, and I've come a long way to say it. | 탈 말은 없습니다. 그 말을 하러 멀리서 왔습니다.
+mend.5 | Yesterday, for "pay" read "say". The car park has been in touch. | 어제 기사의 ‘탈 말’은 ‘할 말’의 잘못입니다. 말을 빌려주시겠다는 전화가 여덟 통 왔습니다.
+# the little headings on the page
+box.words | IN HER OWN WORDS | 본인의 말
+box.mend | A CORRECTION | 바로잡습니다

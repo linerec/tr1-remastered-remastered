@@ -1,0 +1,51 @@
+# The Grand Hotel. key | English | Korean. {t} is filled in.
+grand_hotel|The Grand Hotel|그랜드 호텔
+do_gr_bell|Ring the bell|벨 누르기
+do_gr_book|Look at the register|숙박부 보기
+do_gr_founder|Look at the portrait|초상화 보기
+do_gr_events|Read the board|오늘의 행사 보기
+do_gr_lift|Call the lift|승강기 부르기
+do_gr_rope|Look up the stairs|계단 위쪽 살펴보기
+do_gr_clock|Look at the clock|시계 보기
+do_gr_papers|Take a newspaper|신문 집어 들기
+do_gr_sit|Sit down to tea|찻자리에 앉기
+do_h_gr_tea|Order afternoon tea, £6.50|애프터눈 티 주문하기, 6파운드 50
+do_h_gr_room|Ask for a room|빈방 있는지 묻기
+gr_bell_1|One clear note. Somebody looks up who had been looking up already.|맑은 소리가 한 번 울린다. 이미 이쪽을 보던 사람이 다시 이쪽을 본다.
+gr_bell_2|"Once is enough, madam. We hear it at home."|“한 번이면 됩니다, 손님. 집에 가서도 들리거든요.”
+gr_bell_3|"That was three. Three is the fire brigade."|“세 번 누르셨네요. 세 번은 소방서입니다.”
+gr_book_1|Room 14: "Comfortable. The sea was where it should be."|14호실: “편안했음. 바다도 제자리에 있었음.”
+gr_book_2|Room 30: "The ghost was civil." Below, in another hand: "That is Mr Dunn, from 31."|30호실: “유령이 예의 바름.” 그 밑에 다른 글씨로: “31호 던 씨입니다.”
+gr_book_3|Room 7: "Slept well. Went home in somebody else's slippers."|7호실: “푹 잤음. 남의 슬리퍼를 신고 돌아감.”
+gr_book_4|1911, in violet ink: "The teapot was like that when I came."|1911년, 보라색 잉크로: “찻주전자는 처음부터 찌그러져 있었음.”
+gr_founder_1|Josiah Pell, 1819 to 1891. He asked the painter for less nose. The painter asked for his money.|조사이어 펠, 1819~1891. 그는 코를 줄여 달라고 했고, 화가는 돈부터 달라고 했다.
+gr_founder_2|The eyes follow you round the room. It is the bill they are following.|눈길이 어디까지나 따라온다. 정확히는 계산서를 따라온다.
+gr_events_1|Two model railway societies, two rooms, one wall between them. It has never once been a mistake.|철도 모형 동호회가 둘, 방도 둘, 사이에 벽 하나. 실수로 이렇게 잡힌 적은 한 번도 없다.
+gr_events_2|Tango for beginners in the ballroom. Tango for people who regret it in the library.|무도회장은 탱고 입문반, 도서실은 탱고를 후회하는 사람들 모임이다.
+gr_lift_1|Somewhere above, a motor thinks about it. The arrow goes to three, and comes back to two and a half.|위쪽 어딘가에서 모터가 고민한다. 바늘이 3까지 갔다가 다시 2와 3 사이로 돌아온다.
+gr_lift_2|It has been between two floors since Easter. On Fridays there is a card game in it.|부활절부터 두 층 사이에 서 있다. 금요일마다 그 안에서 카드판이 벌어진다.
+gr_rope_1|A velvet rope. It would not stop anybody. It has never had to.|벨벳 줄 하나다. 누구든 넘을 수 있다. 넘은 사람은 없다.
+gr_rope_2|Residents only, and Mrs Loveday. She came for a weekend in 1974.|투숙객 전용, 그리고 러브데이 부인. 1974년에 주말을 보내러 왔다고 한다.
+gr_clock_1|Two minutes slow. The whole hotel has agreed to be two minutes late.|이 분 느리다. 호텔 전체가 이 분 늦기로 합의했다.
+gr_clock_2|Now and then it strikes thirteen. Nobody complains of being given too much.|가끔 열세 번을 친다. 더 줬다고 따지는 손님은 없다.
+gr_paper_1|On a stick, so that nobody walks off with it. Somebody has walked off with the crossword.|못 가져가게 막대에 끼워 두었다. 십자말풀이만 누가 가져갔다.
+gr_paper_2|Yesterday's. The hotel likes its news to have settled.|어제 신문이다. 이 호텔은 소식도 하룻밤 재워서 낸다.
+gr_room_1|"There is a single with a view of the sea, or a double with a view of the single."|“바다가 보이는 싱글이 하나, 그 싱글이 보이는 더블이 하나 있습니다.”
+gr_room_2|"Full until Thursday, madam. On Thursday we are full until Monday."|“목요일까지 만실입니다, 손님. 목요일부터는 월요일까지 만실이고요.”
+gr_room_3|"No luggage? Then it was only the question. People do like to ask."|“짐이 없으시네요. 그냥 물어보신 거군요. 다들 한 번쯤 물어보십니다.”
+gr_tea|"Afternoon tea. Do sit, by the ferns; it comes to you. Everything here does, in time."|“애프터눈 티요. 고사리 옆자리에 앉아 계시면 갖다 드립니다. 여기서는 뭐든 결국 옵니다.”
+gr_tea_again|"The small cakes first, madam. Nobody has ever finished them."|“작은 케이크부터 드시지요, 손님. 다 드신 분은 아직 없습니다만.”
+gr_tea_there|It is there. Silver, linen and three storeys of things to eat, on the table by the ferns.|어느새 와 있다. 고사리 옆자리에 은식기와 흰 천, 삼층짜리 간식이 놓였다.
+gr_sit|{use} to drink or to eat. Here everybody sees you, and nobody would dream of looking.|{use} 마시거나 먹는다. 모두에게 보이는 자리지만, 대놓고 보는 사람은 없다.
+gr_sit_none|A tablecloth, and you. One of you ought to order something.|식탁보와 나, 둘뿐이다. 누구라도 뭔가 시켜야 할 것 같다.
+gr_sip_1|It tastes of a time when people answered letters.|편지에 꼬박꼬박 답장하던 시절의 맛이 난다.
+gr_sip_2|The cup is so thin that you hold your breath a little.|잔이 얇아서 숨까지 조심하게 된다.
+gr_sip_3|The two ladies at the next table have stopped talking, to hear better.|옆자리 부인 둘이 더 잘 들으려고 말을 멈췄다.
+gr_sip_4|The last of the pot. Strong enough now to sign things.|주전자 바닥이다. 이쯤 되면 서명도 할 수 있을 만큼 진하다.
+gr_bite_1|A sandwich without its crusts. One does not ask where they go.|빵 껍질을 떼어 낸 샌드위치다. 껍질이 어디로 가는지는 묻지 않는 법이다.
+gr_bite_2|The scone comes apart exactly as arranged.|스콘이 정해진 대로 정확히 갈라진다.
+gr_bite_3|The first of the four small cakes. It is pink, and gives nothing away.|작은 케이크 네 개 중 첫 번째. 분홍색이고, 속을 알 수 없다.
+gr_bite_4|The second. Behind the ferns a waiter has stopped polishing.|두 번째. 고사리 뒤에서 종업원이 잔 닦던 손을 멈췄다.
+gr_bite_5|The third. The whole room is not counting.|세 번째. 온 방이 안 세는 척하고 있다.
+gr_bite_6|The fourth. A short silence; then a little applause, with gloves on.|네 번째. 잠깐 조용하더니, 장갑 낀 박수 소리가 조그맣게 난다.
+gr_done|"Madam." The waiter lifts the empty stand with both hands. "The kitchen has been told."|“손님.” 종업원이 빈 접시를 두 손으로 받쳐 든다. “주방에도 알렸습니다.”

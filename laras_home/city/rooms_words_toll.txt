@@ -1,0 +1,8 @@
+# The Toll House Museum. key | English | Korean. What is said in there is the year's: src/year_words.txt.
+toll_house|Toll House Museum|톨하우스 박물관
+do_toll_talk|Talk to Verity Lamb|베리티 램에게 말 걸기
+do_toll_gift|Give her the Tuesday|화요일을 건네기
+do_toll_case|Look into the glass case|유리 진열장 들여다보기
+do_toll_mugs|Ask about the mugs|머그잔 얘기 묻기
+do_toll_lady|Look Lady Constance in the face|레이디 콘스턴스와 마주 보기
+do_toll_book|Read the day-book|일지 읽기

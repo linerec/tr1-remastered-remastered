@@ -1,0 +1,132 @@
+# The post office, the booking hall and the Refreshment Room. key | English | Korean. {t} is filled in.
+post_office|Kingsmere Post Office|킹스미어 우체국
+do_pr_clerk|Ask about the post office|우체국 얘기 묻기
+pr_clerk_1|"First class gets there tomorrow. Second class also gets there. We never understood it either."|“일등 우편은 내일 도착합니다. 이등 우편도 내일 도착하고요. 차이는 저희도 모릅니다.”
+pr_clerk_2|"Dog licences went in 1988. The sign is screwed on, and the man with that sort of screwdriver went in 1987."|“개 등록증은 1988년에 없어졌습니다. 간판은 못 떼요. 맞는 드라이버를 가진 직원이 1987년에 그만뒀거든요.”
+pr_clerk_3|"Somebody in this town posts himself a letter every Friday. We put it on top. It seems only polite."|“금요일마다 자기 앞으로 편지를 부치는 분이 있어요. 저희는 그 편지를 맨 위에 올려 드립니다. 그게 예의 같아서요.”
+pr_clerk_4|"The pens? They wrote once. There was a complaint."|“펜이요? 한때는 나왔어요. 그랬더니 민원이 들어왔죠.”
+pr_clerk_5|"That's the Postmaster's gull on the stamps. He says it's the only thing in this town that has never been redirected."|“우표에 있는 갈매기는 국장님 작품입니다. 이 도시에서 한 번도 주소가 바뀌지 않은 건 갈매기뿐이라나요.”
+do_pr_card|Write a card to Winston|윈스턴에게 엽서 쓰기
+pr_card_pick|Three views of Kingsmere. The rack squeaks at every one of them.|킹스미어 풍경 엽서가 세 종류다. 엽서꽂이는 돌릴 때마다 삐걱거린다.
+pr_card_line|The pen on the chain does not write, so she uses her own.|사슬에 묶인 펜은 나오지 않아 자기 펜을 꺼낸다.
+pr_card_done|Stamped. The slot is in the wall by the door.|우표도 붙였다. 투입구는 문 옆 벽에 있다.
+pr_card_have|There is a card in her pocket already, and it wants posting.|주머니에 이미 부칠 엽서가 한 장 있다.
+pr_card_full|Winston has enough to read for this week.|이번 주에 윈스턴이 읽을 거리는 이만하면 충분하다.
+pr_key_turn|Turn the rack|엽서꽂이 돌리기
+pr_key_take|Take this one|이걸로 고르기
+pr_key_words|Other words|다른 문구
+pr_key_sign|Sign it|서명하기
+do_pr_slot|Post the card|엽서 넣기
+pr_slot_none|Three slots: Kingsmere, Anywhere Else, Not Sure. Nothing to post, though.|투입구가 셋이다. 시내, 시외, 잘 모르겠음. 정작 부칠 게 없다.
+pr_gone_0|Gone. It will be on the hall table at Home on Monday morning.|들어갔다. 월요일 아침이면 집 현관 탁자에 놓여 있을 것이다.
+pr_gone_1|Gone. It will be on the hall table at Home on Tuesday morning.|들어갔다. 화요일 아침이면 집 현관 탁자에 놓여 있을 것이다.
+pr_gone_2|Gone. It will be on the hall table at Home on Wednesday morning.|들어갔다. 수요일 아침이면 집 현관 탁자에 놓여 있을 것이다.
+pr_gone_3|Gone. It will be on the hall table at Home on Thursday morning.|들어갔다. 목요일 아침이면 집 현관 탁자에 놓여 있을 것이다.
+pr_gone_4|Gone. It will be on the hall table at Home on Friday morning.|들어갔다. 금요일 아침이면 집 현관 탁자에 놓여 있을 것이다.
+pr_gone_5|Gone. It will be on the hall table at Home on Saturday morning.|들어갔다. 토요일 아침이면 집 현관 탁자에 놓여 있을 것이다.
+do_pr_draw|Design a stamp|우표 도안 그리기
+pr_draw_how|Twenty dots by twenty-eight. The gull took the Postmaster a year.|가로 스무 칸, 세로 스물여덟 칸이다. 국장은 갈매기 하나에 일 년이 걸렸다.
+pr_draw_none|An empty stamp. The Postmaster has seen worse.|빈 우표다. 국장은 더한 것도 봤다.
+pr_draw_done|It goes on her next card. The Postmaster looks at it for a long time and says "Hm", which is high.|다음 엽서에 붙이면 된다. 국장이 한참 들여다보더니 “흠” 한다. 극찬이다.
+pr_key_pencil|Move the pencil|연필 옮기기
+pr_key_ink|Draw, or rub out|그리기, 지우기
+pr_key_hand|Hand it in|제출하기
+do_h_pr_weigh|Have a parcel weighed|소포 무게 달기
+pr_weigh_1|"{t}, one stone idol, wrapped. Contents: 'ornament'. Of course it is."|“{t}. 포장된 석상 하나. 내용물은 ‘장식품’. 그러시겠죠.”
+pr_weigh_2|"{t} for a left boot. We had the right one in on Tuesday."|“장화 왼쪽 한 짝에 {t}입니다. 오른쪽은 화요일에 다녀갔어요.”
+pr_weigh_3|"{t}. It's moved. Is it meant to move? Then it's not going second class."|“{t}. 방금 움직였는데요. 원래 움직이는 건가요? 그럼 이등 우편으로는 안 됩니다.”
+pr_weigh_4|"{t}, and it says 'This way up' on four sides. They can't all be right."|“{t}. 네 면에 다 ‘이쪽이 위’라고 적혀 있네요. 넷 다 맞을 수는 없죠.”
+# ---- the booking hall
+booking_hall|Kingsmere Central|킹스미어 중앙역
+do_bh_clerk|Ask about the railway|철도 얘기 묻기
+bh_clerk_1|"It's been South Mere again since April. Same trains, same seats. They've painted one of the doors."|“사월부터 다시 사우스 미어 철도예요. 기차도 그대로, 좌석도 그대로. 문짝 하나는 새로 칠했더군요.”
+bh_clerk_2|"The board's from 1971. It does the M's twice when it's damp. We've stopped apologising to Marsh End."|“안내판은 1971년산이에요. 날이 궂으면 M을 두 번 돌죠. 마시엔드 손님들께는 이제 사과도 안 합니다.”
+bh_clerk_3|"Seasons? Window three. He's been shut since the summer. We're waiting to see which one he sells."|“3번 창구요? 정기권 파는 데예요. 간판에 ‘계절’이라고 적혀 있죠. 여름부터 닫혀 있는 걸 보면 여름은 다 팔렸나 봅니다.”
+bh_clerk_4|"First class is the same train with a cloth on the chair. You can bring your own cloth."|“일등석은 같은 기차에 의자 덮개만 씌운 겁니다. 덮개는 직접 가져오셔도 돼요.”
+bh_clerk_5|"The sheep at Shipley Halt has a season ticket. It was cheaper than the fence."|“시플리 홀트의 양은 정기권이 있어요. 울타리 치는 것보다 쌌거든요.”
+do_h_bh_ticket|Buy a ticket|기차표 사기
+bh_ticket_pick|The first ticket goes with the next train.|처음 나온 표가 다음 기차다.
+bh_ticket_have|She has a ticket already: {t}. The platforms are next door, up the great stair.|표는 이미 있다. 행선지는 {t}. 승강장은 옆 대합실의 큰 계단 위다.
+bh_key_town|Another town|다른 행선지
+bh_key_buy|Buy this one|이 표 사기
+bh_ticket_shut|"We've got the trains, and we've got the tickets. What we haven't got is leave to put the two together."|“기차도 있고 표도 있어요. 둘을 합쳐도 된다는 허락만 없습니다.”
+bh_sold_1|"Single? It's only ever the going people think of. Platform's next door, up the stair."|“편도요? 다들 가는 것만 생각하시죠. 승강장은 옆 건물 큰 계단 위입니다.”
+bh_sold_2|"There you are. If the inspector asks, that's the ticket. If he doesn't, it's a bookmark."|“여기 있습니다. 검표원이 보자고 하면 표고요, 안 보자고 하면 책갈피예요.”
+bh_sold_3|"Mind the gap, the step and Mr Pugh. He sleeps by the third door."|“승강장 틈과 계단, 그리고 퓨 씨를 조심하세요. 세 번째 문 옆에서 주무십니다.”
+bh_sold_london|"London." The clerk looks at the ticket for a moment. "Somebody has to, I suppose."|“런던이요.” 직원이 표를 잠시 들여다본다. “누군가는 가야겠죠.”
+do_bh_ride|Try the doors to the trains|승강장 문 밀어 보기
+bh_ride_none|Locked. Ticket first, it says on the enamel.|잠겼다. 표가 먼저라고 간판에 적혀 있다.
+bh_ride_shut|Bolted. A card regrets this, and does not say why.|빗장이 걸려 있다. 유감이라는 쪽지는 있는데 이유는 없다.
+bh_ride_on1|Luggage only, says the lock. Platform 1 at {t}: in by the great doors, up the stair.|짐만 드나드는 문이다. 1번 승강장, {t} 출발. 옆 큰 문으로 들어가 계단을 오르면 된다.
+bh_ride_on2|Luggage only, says the lock. Platform 2 at {t}: in by the great doors, up the stair.|짐만 드나드는 문이다. 2번 승강장, {t} 출발. 옆 큰 문으로 들어가 계단을 오르면 된다.
+bh_ride_off|She gets off again. The ticket is good for the rest of the day.|도로 내렸다. 표는 오늘 안에만 쓰면 된다.
+bh_ride_back|Back on the platform. The seat was still warm from the last time.|다시 승강장이다. 돌아오는 자리는 아직 따뜻했다.
+bh_ride_cord|She pulls the cord. Fifty pounds, and a long look from the guard.|비상 줄을 당겼다. 벌금 50파운드, 그리고 차장의 긴 눈길.
+do_bh_booth|Sit for four photographs, £2.50|사진 네 장 찍기, 2파운드 50
+bh_booth_go|She sits. The glass says: look at the light. There are three lights.|앉았다. 유리에 ‘불빛을 보세요’라고 적혀 있다. 불빛은 세 개다.
+bh_booth_wait|Something behind the panel is thinking about it.|판 뒤에서 뭔가가 고민하고 있다.
+bh_booth_done|Four of her. One is good, one is looking for the light, and two are for nobody's passport.|네 장이 나왔다. 하나는 잘 나왔고, 하나는 불빛을 찾는 중이고, 둘은 누구 여권에도 못 쓴다.
+bh_booth_quit|She is out again before it has made up its mind. It keeps the money.|기계가 마음을 정하기 전에 나와 버렸다. 돈은 기계가 가졌다.
+bh_booth_out|It takes the coins, hums for a while and gives nothing. An honest portrait, in its way.|동전을 삼키고 한참 웅웅거리더니 아무것도 내놓지 않는다. 나름대로 솔직한 초상이다.
+do_bh_weigh|Weigh yourself, 20p|체중 재기, 20펜스
+bh_weigh_1|"{t}. YOU WILL GO ON A JOURNEY." It says that to everybody here, and it is usually right.|“{t}. 곧 여행을 떠납니다.” 여기서는 누구에게나 그렇게 나오고, 대개 맞는다.
+bh_weigh_2|"{t}. SOMETHING YOU CARRY IS OLDER THAN YOU THINK."|“{t}. 가지고 있는 물건 중 하나는 생각보다 오래됐습니다.”
+bh_weigh_3|"{t}. SOMEBODY AT HOME HAS KEPT YOUR SUPPER."|“{t}. 집에서 누군가 저녁을 남겨 두었습니다.”
+bh_weigh_4|"{t}. PLEASE PUT DOWN THE PISTOLS AND TRY AGAIN."|“{t}. 권총을 내려놓고 다시 올라오십시오.”
+bh_weigh_5|"{t}. BEWARE OF HOTELS WITH PYRAMIDS."|“{t}. 피라미드가 있는 호텔을 조심하십시오.”
+do_bh_locker|Try the lockers|보관함 열어 보기
+bh_locker_1|Locker 6: one trombone, one half of a sandwich, no explanation.|6번 보관함. 트롬본 하나, 샌드위치 반쪽, 설명은 없음.
+bh_locker_2|Locker 8 is empty, but somebody has been very tidy about it.|8번 보관함은 비어 있다. 다만 아주 깔끔하게 비어 있다.
+bh_locker_3|Locker 5: a hat, and a note. "Back in five minutes. 1983."|5번 보관함. 모자 하나와 쪽지. “오 분 뒤에 옴. 1983년.”
+bh_locker_4|Locker 9 is locked, and somebody inside has turned the key. No. It is only stiff.|9번 보관함은 잠겼다. 안에서 누가 열쇠를 돌린 것 같다. 아니다. 그냥 뻑뻑한 거다.
+bh_ann_in1|"The train now arriving at platform 1 is from {t}. It is as surprised as you are."|“1번 승강장에 {t}에서 온 열차가 들어오고 있습니다. 저희도 놀랐습니다.”
+bh_ann_in2|"The train now arriving at platform 2 is from {t}. Please let it get its breath."|“2번 승강장에 {t}에서 온 열차가 들어오고 있습니다. 숨 돌릴 시간을 주시기 바랍니다.”
+bh_ann_go1|"Platform 1 for {t}. This is the last call but one."|“1번 승강장, {t}행입니다. 끝에서 두 번째 안내 말씀입니다.”
+bh_ann_go2|"Platform 2 for {t}. Would the gentleman in the buffet please leave the sandwich."|“2번 승강장, {t}행입니다. 역 식당에 계신 신사분은 샌드위치를 두고 나오시기 바랍니다.”
+# ---- the Refreshment Room
+buffet|Refreshment Room|역 식당
+do_rf_her|Ask about the Refreshment Room|역 식당 얘기 묻기
+rf_her_1|"Since 1961. I came in out of the rain, and there was an apron on the hook."|“1961년부터예요. 비 피하러 들어왔는데 앞치마가 걸려 있더라고요.”
+rf_her_2|"That clock's right. It's the trains want adjusting."|“시계는 맞아요. 고쳐야 할 건 기차죠.”
+rf_her_3|"A gentleman left a fur coat here in '74. I said I'd keep it till he came back. It's very warm."|“74년에 어떤 신사분이 모피 코트를 두고 가셨어요. 찾으러 오실 때까지 맡아 두겠다고 했죠. 아주 따뜻해요.”
+rf_her_4|"People cry in here, my duck. I put a cup down and I look at the urn. It's all anybody wants."|“여기서 우는 분들 많아요. 그럼 전 차 한 잔 놓고 온수통만 봐요. 다들 그거면 돼요.”
+rf_her_5|"Nobody's ever died of my sandwiches. They've missed trains. It's not the same."|“제 샌드위치 먹고 죽은 사람은 없어요. 기차 놓친 사람은 있죠. 그건 다른 얘기고요.”
+do_h_rf_tea|Order a cup of tea, 45p|차 한 잔 주문하기, 45펜스
+do_h_rf_sand|Order the cheese sandwich, £1.10|치즈 샌드위치 주문하기, 1파운드 10
+do_rf_sit|Sit beside the door|문 옆 자리에 앉기
+rf_have|"You've one there, my duck. It's not a race. Well, it is."|“거기 한 잔 있잖아요. 급할 거 없어요. 하긴, 여긴 급한 데지.”
+rf_have_sand|"One at a time. It's in the rules, and it's in the sandwich."|“하나씩만요. 규칙이기도 하고, 샌드위치를 위해서이기도 해요.”
+rf_tea|"Tea." It is not a question. She turns to the urn.|“차.” 묻는 말이 아니다. 벌써 온수통 쪽으로 돌아섰다.
+rf_tea_1|"Your train's at {t}. It'll be ready to drink at one minute past."|“기차는 {t}이죠. 차는 그 일 분 뒤면 딱 마시기 좋을 거예요.”
+rf_tea_2|"Careful, it's hot. It'll be hot till the {t} has gone. It always is."|“뜨거워요. {t} 기차가 떠날 때까지는 계속 뜨거울 거예요. 늘 그래요.”
+rf_tea_3|"Forty-five. The {t} won't wait, and that won't cool. I only work here."|“사십오 펜스요. {t} 기차는 안 기다려 주고, 차는 안 식어 줘요. 저야 시키는 대로 하는 사람이고요.”
+rf_o_tea|"Tea, there. Mind, she makes it hot. We're not told why."|“차 나왔습니다. 저분은 꼭 뜨겁게 내세요. 이유는 저희도 못 들었어요.”
+rf_sand|"The cheese?" The glass goes up. The corners have been trying to leave for some time.|“치즈요?” 유리 덮개가 올라간다. 빵 귀퉁이는 진작부터 달아나려던 참이다.
+rf_sand_1|"It's not stale. It's experienced."|“굳은 게 아니에요. 연륜이 있는 거죠.”
+rf_sand_2|"I'll be honest, my duck, I'll miss it."|“솔직히, 저거 없으면 허전할 것 같아요.”
+rf_sand_3|"There's a fresh one goes under Mondays. I couldn't tell you which Monday."|“월요일마다 새걸로 바꿔요. 어느 월요일인지는 저도 몰라요.”
+rf_o_sand|"You want that one? I'll just get it before she sees."|“그걸 드시려고요? 저분 보시기 전에 얼른 꺼낼게요.”
+rf_sit|The chair has been sat on by people in a hurry.|늘 급한 사람들이 앉던 의자다.
+rf_sit_hot|A cup of tea, and the {t} outside.|차 한 잔, 그리고 밖에는 {t} 기차.
+rf_sit_sand|A plate, and what is on it.|접시 하나, 그리고 그 위의 것.
+rf_key_sip|A sip|한 모금 마시기
+rf_key_bite|A bite|한 입 먹기
+rf_key_look|Look out of the window|창밖 보기
+rf_none|Nothing before her but the sugar. The tea is at the counter.|앞에는 설탕뿐이다. 차는 카운터에 있다.
+rf_hot_1|Much too hot. The {t} has not gone yet.|너무 뜨겁다. {t} 기차가 아직 안 떠났다.
+rf_hot_2|Still too hot. At the next table a man blows on his and looks at the clock.|아직도 뜨겁다. 옆 자리 남자도 찻잔을 불며 시계를 본다.
+rf_hot_3|It could solder a pipe. She puts it down.|납땜도 하겠다. 도로 내려놓는다.
+rf_cool|The {t} pulls out. The tea is perfect.|{t} 기차가 떠났다. 차가 딱 알맞게 식었다.
+rf_cool_late|The train is late. The tea has given up waiting and is ready to drink.|기차가 늦는다. 기다리다 지친 차가 먼저 식었다.
+rf_bit_1|It resists. So did Peru.|저항이 있다. 페루도 그랬다.
+rf_bit_2|The cheese turns out to be real. She had not expected that.|치즈는 진짜였다. 예상 밖이다.
+rf_bit_3|The last corner goes. Behind the counter somebody nods, once.|마지막 귀퉁이까지 먹었다. 카운터 뒤에서 누군가 고개를 한 번 끄덕인다.
+rf_done|All gone. The cup says SOUTH MERE underneath, and PUT IT BACK.|다 비웠다. 잔 밑에 ‘사우스 미어’, 그 아래 ‘제자리에 둘 것’이라고 찍혀 있다.
+rf_rain_1|Rain on the canopy. Everybody who comes in looks at the clock first and at the floor second.|차양에 비가 떨어진다. 들어오는 사람마다 시계를 먼저 보고, 그다음에 바닥을 본다.
+rf_rain_2|Umbrellas go by at the height of the window. One of them turns round and goes back.|창 높이로 우산들이 지나간다. 하나가 돌아서서 되돌아간다.
+rf_day_1|A woman outside kisses a man, looks at her watch and kisses him again, faster.|밖에서 한 여자가 남자에게 입을 맞추고, 시계를 보더니, 한 번 더 맞춘다. 이번에는 급하게.
+rf_day_2|The clock over the counter is loud when nobody is talking. Nobody ever stops talking for long.|아무도 말이 없으면 카운터 위 시계 소리가 크다. 말이 오래 끊기는 법은 없지만.
+rf_day_3|Two suitcases stand beside the next table. Nobody at it looks like leaving.|옆 자리에 여행 가방이 두 개 있다. 정작 떠날 사람은 없어 보인다.
+rf_day_4|Somebody has scratched WAITING into the Formica. Underneath, in another hand: STILL.|누가 탁자에 ‘기다리는 중’이라고 새겨 놓았다. 그 밑에 다른 글씨로 ‘아직도’.
+rf_day_5|She behind the counter wipes a cup that is already dry, and listens to everybody.|카운터 뒤에서는 이미 마른 잔을 또 닦으며 모두의 얘기를 듣고 있다.
+rf_day_6|A boy counts taxis aloud and loses his place at nineteen, on purpose.|한 아이가 소리 내어 택시를 세다가 열아홉에서 일부러 까먹는다.

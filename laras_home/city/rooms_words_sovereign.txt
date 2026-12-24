@@ -1,0 +1,33 @@
+# The Sovereign cinema. key | English | Korean. {t} is filled in.
+sovereign|The Sovereign|소버린 극장
+do_h_sv_ticket|Buy a ticket for the stalls, £2.80|1층석 표 사기, 2파운드 80
+do_h_sv_pop|Buy popcorn, £1.20|팝콘 사기, 1파운드 20
+do_sv_sit|Sit down in the middle|한가운데 앉기
+do_sv_poster|Look at the poster|포스터 보기
+do_sv_times|Read the times|상영 시간 보기
+do_sv_circle|Look up the stairs|계단 위쪽 살펴보기
+do_sv_organ|Lift the cloth a little|덮개 살짝 들춰 보기
+sv_ticket|"One for the stalls. It starts when it starts. It always has."|“1층석 한 장이요. 시작할 때 시작합니다. 늘 그랬어요.”
+sv_ticket_late|"It has begun, but so has everybody. Go in quietly."|“벌써 시작했어요. 다들 그렇게 들어가십니다. 조용히만 가세요.”
+sv_ticket_again|"You have one. It is good until you leave, or until we do."|“표 있으시잖아요. 나가실 때까지, 아니면 저희가 나갈 때까지 유효합니다.”
+sv_corn_1|"Sweet or regretted?" She has already filled the bag.|“단맛이요, 후회하는 맛이요?” 묻기도 전에 봉지가 가득 찼다.
+sv_corn_2|"Chew in the loud scenes, dear. There are two."|“시끄러운 장면에서 씹으세요. 두 번 나와요.”
+sv_corn_again|"Finish that first. The mice have had their share."|“그것부터 드세요. 쥐들 몫은 벌써 나갔어요.”
+sv_poster_1|Last Tram to Marsh End, 1936. Nobody who was in it ever said how it was done.|〈마시엔드행 마지막 전차〉, 1936년. 어떻게 찍었는지 말해 준 배우는 아무도 없다.
+sv_times_1|Three times a day since 1936. The film has worn a groove in the town.|1936년부터 하루 세 번. 이 도시에는 이 영화가 지나간 홈이 패어 있다.
+sv_circle_1|From above, a soft sound of agreement. The pigeons have better seats.|위에서 동의하는 듯한 소리가 난다. 비둘기들이 더 좋은 자리에 앉아 있다.
+sv_circle_2|The circle has been closed since 1981. The pigeons have never missed a show.|2층석은 1981년에 닫았다. 비둘기들은 한 회도 거른 적이 없다.
+sv_organ_1|Three rows of keys and a stop marked "Horse, distant".|건반이 세 단, 음전 하나에는 “말, 멀리서”라고 적혀 있다.
+sv_organ_2|It used to rise through the floor, playing. Once it did not stop at the floor.|예전에는 연주하면서 바닥 위로 솟아올랐다. 한번은 바닥에서 멈추지 않았다.
+sv_sit|The seventh row, the middle. {use} for popcorn, if you have any.|일곱째 줄 한가운데다. 팝콘이 있으면 {use} 먹는다.
+sv_wait|The lights are up. Somebody behind you is explaining the film to somebody who has seen it.|불이 켜져 있다. 뒷줄에서 누가 영화를 설명한다. 듣는 쪽은 이미 본 사람이다.
+sv_noticket|A small torch finds you, then your empty hands, and goes out again. "This once, miss."|작은 손전등이 얼굴을 비추고, 빈손을 비추고, 꺼진다. “이번만이에요.”
+sv_crunch|It is louder than the tram.|전차보다 시끄럽다.
+sv_corn_end|The bag is empty. The row in front breathes out.|봉지가 비었다. 앞줄이 숨을 내쉰다.
+sv_row_1|Somebody laughs a moment before the joke. He comes on Tuesdays.|누가 농담보다 반 박자 먼저 웃는다. 화요일마다 오는 사람이다.
+sv_row_2|An usherette goes by backwards, with ices.|안내원이 아이스크림을 들고 뒷걸음으로 지나간다.
+sv_row_3|The seat is warm. You did not see anybody leave it.|자리가 따뜻하다. 일어나는 사람은 못 봤는데.
+sv_card_1|"It leaves at eight minutes to twelve. Nobody has ever asked where it sleeps."|“열한 시 오십이 분에 떠난다. 어디서 자는지 물어본 사람은 없다.”
+sv_card_2|"Where to, miss?" "As far as it goes."|“어디까지 가십니까, 아가씨?” “갈 수 있는 데까지요.”
+sv_card_3|"That will be fourpence."|“4펜스 되겠습니다.”
+sv_card_4|The end. Nobody gets up at once.|끝. 바로 일어나는 사람은 없다.

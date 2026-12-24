@@ -1,0 +1,42 @@
+# Mere Records, Marlowe Books, Oxley the tobacconist (city_rooms_b.cpp). key | English | Korean
+mere_records|Mere Records|미어 레코드
+marlowe|Marlowe Books|말로 서점
+oxley|Oxley, Tobacconist|옥슬리 담배 가게
+do_mere_listen|Put the headphones on|헤드폰 쓰기
+listen_how|Left and right for another record. {use} puts them back.|왼쪽, 오른쪽으로 다른 음반. {use} 내려놓는다.
+listen_0|Sluice, "Undertow", 1997. The man at the counter nods before the bass does.|슬루스 "언더토", 1997년. 베이스가 들어오기도 전에 계산대 사람이 고개를 끄덕인다.
+listen_1|The Halyards, "Sunday League", 1996. Four boys from Kiln Road and one good idea.|더 핼리어즈 "선데이 리그", 1996년. 킬른 로드 출신 네 명, 그리고 좋은 생각 하나.
+listen_2|Straker's Yard Silver Band, "Launch Day", 1971. Recorded on the slip. That is a gull.|스트레이커 조선소 은관악대 "진수식 날", 1971년. 선대에서 녹음했다. 저건 갈매기 소리다.
+listen_3|Ronnie Vale, "Moon over the Mere", 1958. He forgot the words and kept the take.|로니 베일 "호수 위의 달", 1958년. 가사를 잊었는데, 그 녹음을 그대로 썼다.
+listen_4|Selector Barnaby, "Estate Dub", 1976. Flat 14 complained. Flat 14 is on the sleeve.|셀렉터 바너비 "단지 더브", 1976년. 14호에서 항의했다. 그 14호가 음반 표지에 나온다.
+listen_end|The shop comes back, a little louder than before.|가게 소리가 돌아온다. 아까보다 조금 크게 들린다.
+do_mere_till|Ask what is good|요즘 뭐가 좋은지 묻기
+till_1|"Number one is number one because I put it there."|"1위가 1위인 건, 내가 거기 적어서예요."
+till_2|"We had a horse in once. Asked for the Horse record. No, I am serious."|"말이 들어온 적이 있어요. '호스' 음반을 찾더군요. 아니, 진짜로요."
+till_3|"The compact disc will not last. The box says for ever, but look at the box."|"시디는 오래 못 가요. 상자에는 영원하다고 써 있지만, 그 상자 꼴을 좀 보세요."
+do_marlowe_tide|Look up the tides|조석표 찾아보기
+do_marlowe_guide|Leaf through the guide of 1911|1911년 안내서 넘겨 보기
+do_marlowe_knots|Leaf through the book of knots|매듭 책 넘겨 보기
+do_marlowe_novel|Sit down and read|앉아서 읽기
+do_marlowe_cat|Stroke the owner|주인장 쓰다듬기
+cat_1|Marlowe allows it.|말로가 허락한다.
+cat_2|One eye opens, counts you, and shuts.|한쪽 눈을 뜨고, 사람 수를 세고, 도로 감는다.
+cat_3|He has been on this radiator since October. It is on because of him.|시월부터 이 난방기 위에 있다. 난방기는 이 고양이 때문에 켜 둔다.
+do_marlowe_talk|Ask for a book|책 물어보기
+marlowe_1|"If you know what you want, try a proper shop."|"뭘 찾는지 아신다면 제대로 된 서점에 가 보세요."
+marlowe_2|"Poetry is upstairs. It is kept from the ground floor by the insurance."|"시집은 위층이에요. 보험 회사가 일층엔 못 두게 해서요."
+marlowe_3|"I sold one on Thursday. I have been trying to buy it back."|"목요일에 한 권 팔렸어요. 도로 사 오려고 애쓰는 중이죠."
+do_oxley_talk|Buy something|뭔가 사기
+oxley_1|"Twenty Regatta, a quarter of humbugs, and a card for your mother. No? They all say no, and then they come back."|"담배 한 갑, 박하사탕 조금, 어머니 드릴 카드 한 장. 아니에요? 다들 아니라고 하고는 도로 오더라고요."
+oxley_2|"The top shelf is for reaching, not for reading."|"맨 위 칸은 손을 뻗는 데지, 읽는 데가 아니에요."
+oxley_3|"Oxley's shut in eighty-three. The factory, love, not me. I only kept the name on the door."|"옥슬리는 팔십삼 년에 문 닫았어요. 공장 말이에요, 저 말고. 저는 간판에 이름만 남겨 둔 거죠."
+oxley_4|"Somebody has been folding the Courier back wrong. I name nobody."|"누가 자꾸 쿠리어를 엉뚱하게 접어 놔요. 누구라고는 안 할게요."
+do_oxley_flutter|A pound on the draw|복권에 일 파운드 걸기
+flutter_line|Your numbers: {t}|고른 번호: {t}
+flutter_1|You check it on Saturday. One number. It was everybody's number.|토요일에 맞춰 본다. 한 개 맞았다. 다들 맞힌 번호였다.
+flutter_2|The pen is on a chain. The hope is not.|펜은 사슬에 묶여 있다. 희망은 안 묶여 있다.
+do_oxley_board|Read the cards|알림판 읽기
+board_1|"LOST: cat, grey, answers to nothing." Beside it, in another hand: "FOUND: cat, grey, eats well."|"고양이 찾습니다. 회색. 불러도 대답 안 함." 그 옆에 다른 글씨로 "고양이 데리고 있음. 회색. 잘 먹음."
+board_2|"PRAM, as new. One owner, now walking."|"유모차, 거의 새것. 주인 한 명, 이제 걸어 다님."
+board_3|"BED, double. Reason for sale: single."|"2인용 침대. 파는 이유: 혼자가 됨."
+board_4|"MAN WITH VAN. Van with man. Same price."|"차 있는 남자. 남자 딸린 차. 값은 같음."

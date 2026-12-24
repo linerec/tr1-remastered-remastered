@@ -1,0 +1,119 @@
+# The Kingsmere Courier (np_) and Radio Kingsmere 97.1 (ra_). key | English | Korean. {t} is filled in.
+courier_news|The Kingsmere Courier|킹스미어 쿠리어 신문사
+radio_971|Radio Kingsmere 97.1|라디오 킹스미어 97.1
+do_h_np_hours|Ask about a small advertisement|작은 광고 내는 법 묻기
+do_np_pages|Read tomorrow's pages|내일 신문 읽기
+do_np_board|Look at the board|칠판 보기
+do_np_ticker|Read the wire|통신 기사 보기
+do_np_phone0|Pick up the telephone|전화 받기
+do_np_phone1|Pick up the telephone|전화 받기
+do_np_old|Try the old typewriter|낡은 타자기 쳐 보기
+do_np_morgue|Open the file: CROFT, Miss L.|‘크로프트, L.’ 서류철 펼치기
+do_np_editor|Give the editor a line for tomorrow|편집장에게 내일 자 한마디 주기
+do_np_bath|See what comes up in the bath|현상 접시 들여다보기
+do_np_proofs|Read the proofs on the rail|널어 둔 교정쇄 읽기
+np_ads_1|"Forty pence a line. Hilary upstairs will take out the commas, they're the same price."|“한 줄에 40펜스예요. 쉼표는 위층의 힐러리가 빼 줄 거예요. 쉼표도 값은 똑같거든요.”
+np_ads_2|"Lost is forty pence, found is free. We'd sooner people found things."|“‘찾습니다’는 40펜스, ‘주웠습니다’는 공짜예요. 줍는 분이 늘면 좋잖아요.”
+np_ads_3|"No, you can't have the front page. Nobody's died, and you're not a clock."|“아뇨, 일면은 안 돼요. 돌아가신 것도 아니고, 항구 시계도 아니시잖아요.”
+np_ads_4|"Lonely hearts are fifty-five. The extra is for the envelope we keep your letters in."|“‘애인 구함’은 55펜스예요. 편지 모아 두는 봉투값이 붙거든요.”
+np_ads_5|"If you're here to complain, it's up the stairs. By the top most of them have forgotten."|“항의하러 오셨으면 위층이에요. 올라가다 보면 대개 잊어버리시더라고요.”
+np_pages_early|Tomorrow, with a hole in it. The hole is where something has still to happen.|내일 신문이다. 가운데가 비었다. 아직 안 일어난 일의 자리다.
+np_pages|Tomorrow, all of it, before anybody has slept.|내일이 통째로 걸려 있다. 아직 아무도 자지 않았는데.
+np_pages_hold|Three empty sheets. They will know in the morning what goes on them.|빈 종이 석 장. 무엇이 실릴지는 아침이 되어야 안다.
+np_board|The numbers are for the order. The gaps are for hope.|번호는 순서고, 빈칸은 희망이다.
+np_wire|{t}|{t}
+np_wire_none|The machine hums, prints a full stop, and thinks again.|기계가 웅웅거리더니 마침표 하나를 찍고 생각에 잠긴다.
+np_dial_1|Only the dialling tone. It sounds hopeful.|발신음뿐이다. 어쩐지 기대에 찬 소리다.
+np_dial_2|Nobody. In here that is news.|아무도 없다. 이 방에서는 그게 뉴스다.
+np_call_1|"Is that the Courier? The bin men have been. I thought somebody should know."|“쿠리어죠? 청소차가 다녀갔어요. 누군가는 알아야 할 것 같아서요.”
+np_call_2|"You've printed my husband upside down again. No, leave it. It suits him."|“제 사진을 또 거꾸로 실었던데요. 아니, 그냥 두세요. 그게 나아요.”
+np_call_3|"I shan't give my name. It's Mrs Horrocks, at number nine."|“이름은 안 밝히겠어요. 9번지 호록스 부인이에요.”
+np_call_4|"Seven across. Is it 'marmalade'? It's got to be 'marmalade'."|“가로 7번요. ‘마멀레이드’ 맞죠? ‘마멀레이드’여야만 해요.”
+np_call_5|"That duck in your paper. It's mine. I'd like it back before it does any more for the police."|“신문에 난 그 오리, 제 오리예요. 경찰을 더 돕기 전에 돌려받고 싶은데요.”
+np_call_6|"I'm ringing about the clock." "Which side?" "Both."|“시계 때문에 전화했는데요.” “어느 쪽이요?” “양쪽 다요.”
+np_call_7|"Hello, love, wrong number. While I've got you: is it raining in town?"|“아, 잘못 걸었네요. 이왕 받으셨으니까, 시내에 비 와요?”
+np_call_8|A long breath. Then, very politely: "I only wanted to know if you were open."|긴 숨소리. 그러더니 아주 공손하게, “문 여셨나 해서 걸어 봤어요.”
+np_call_9|"Des? Your tea's on the table. Tell him it's on the table. It's looking at me."|“데스? 저녁 차려 놨어. 저녁 차려 놨다고 전해 주세요. 음식이 절 쳐다보고 있어요.”
+np_old_1|The bell still rings at the end of a line. Half the room looks up, the older half.|줄 끝에서 아직도 종이 울린다. 방 안의 절반이 고개를 든다. 나이 든 쪽 절반이다.
+np_old_2|The e jumps. It has jumped in every leader since 1944.|e 자가 튀어 오른다. 1944년부터 모든 사설에서 튀어 올랐다.
+np_old_3|Somebody will find that, and file it under C.|누가 보고는 C 항목에 철해 둘 것이다.
+np_old_4|Two terminals went off this week. This one has never been switched on.|이번 주에 단말기 두 대가 꺼졌다. 이건 켠 적이 없으니 꺼질 일도 없다.
+np_morgue|The fat one. Somebody has written "careful" on it, and somebody else "with what?"|제일 두꺼운 서류철이다. 누가 ‘조심’이라고 써 놓았고, 그 밑에 다른 글씨로 ‘무엇을?’이라고 적혀 있다.
+np_morgue_thin|A thin file, with room in it.|얇은 서류철이다. 자리는 넉넉하다.
+np_ed_ask|"Miss Croft. One line for tomorrow. Short. Our readers like you short."|“크로프트 양, 내일 자에 한마디만 주시죠. 짧게요. 독자들은 짧은 걸 좋아합니다.”
+np_ed_early|"You're early. So's the news. Go on, one line, while it's quiet."|“일찍 오셨군요. 뉴스는 아직 안 일어났습니다. 조용할 때 한마디 주시죠.”
+np_ed_late|"I've eleven minutes and a hole two inches deep. What have you got?"|“십일 분 남았고 구멍이 손가락 두 마디만큼 비었습니다. 뭐 주실 것 있습니까?”
+np_ed_no|"No? Then I'll put the duck back in."|“없습니까? 그럼 오리를 도로 넣죠.”
+np_ed_have|"I've one of yours for tomorrow already. Two would look like an interview."|“내일 자엔 이미 한마디 받아 뒀습니다. 두 마디면 인터뷰가 되거든요.”
+np_ed_yes_1|"That'll do nicely. I'll have it in before you're down the stairs."|“딱 좋습니다. 계단 다 내려가시기 전에 넣어 두죠.”
+np_ed_yes_2|He counts the words with his pencil, and leaves them alone. From him that is applause.|연필로 낱말을 세어 보더니 손대지 않는다. 이 사람에게는 그게 박수다.
+np_ed_yes_3|"Good. No adjectives. I could kiss you, but it'd be in the paper."|“좋습니다. 형용사가 없군요. 절이라도 하고 싶은데, 그러면 신문에 나서요.”
+np_ed_gone|The tin goes up the pipe. Far off, somebody says a word one cannot print.|깡통이 관을 타고 올라간다. 저 멀리서 누군가 신문에 못 실을 말을 한다.
+np_dark|"That's your last bit of business, that is. Forty feet up a tree I was, for that."|“이게 크로프트 양이 제일 최근에 벌인 일이죠. 이거 찍느라 저는 십이 미터 나무 위에 있었습니다.”
+np_dark_old|"Old negative, this. I've always meant to do it properly."|“오래된 원판이에요. 언젠가 제대로 뽑아 보려고 했죠.”
+np_dark_wait|White paper. Then grey, where nothing was.|흰 종이다. 아무것도 없던 자리에 회색이 번진다.
+np_dark_early|"Leave it. It isn't a toaster."|“그냥 두세요. 토스터가 아닙니다.”
+np_dark_up|There. {use} to lift it out.|나왔다. {use} 건져 올린다.
+np_dark_done|It hangs with the others, between a marrow and the mayor.|다른 사진들과 나란히 널렸다. 왼쪽은 호박, 오른쪽은 시장이다.
+np_proof_1|"The Mayor said he would lay the stone himself." Somebody has crossed out "stone" and then put it back.|‘시장은 초석을 직접 놓겠다고 밝혔다.’ 누가 ‘초석’을 지웠다가 도로 써 놓았다.
+np_proof_2|Four hundred words about a drain. The last three are "to be continued".|하수구 이야기가 원고지 열두 장이다. 마지막 말은 ‘다음 호에 계속’.
+np_proof_3|In the margin: "Is this a joke?" Under it, in green: "It is the weather."|여백에 ‘이거 농담입니까?’ 그 밑에 초록 글씨로 ‘날씨 기사입니다.’
+np_proof_4|The crossword. The setter has left himself a note: "too easy, add a Greek".|십자말풀이다. 출제자가 자기한테 쪽지를 남겼다. ‘너무 쉬움. 그리스 사람 하나 추가.’
+# what the keys do (Play::hints)
+np_key_other|Another line|다른 말
+np_key_give|Give him this one|이걸로 주기
+np_key_none|Nothing today|오늘은 그만두기
+np_key_lift|Lift it out|건져 올리기
+np_key_peg|Peg it on the line|줄에 널기
+np_key_leave|Step back|물러서기
+ra_key_next|Go through them|넘겨 보기
+ra_key_take|Take it out|뽑기
+ra_key_again|Back to the records|다시 고르기
+ra_key_up|Get up|일어서기
+do_h_ra_ask|Ask who is on the air|누가 방송 중인지 묻기
+do_ra_mike|Sit down at the second microphone|두 번째 마이크 앞에 앉기
+do_ra_sheet|Read the running order|진행표 보기
+do_ra_kettle|Put the kettle on|주전자에 물 올리기
+do_ra_names|Read the notice|안내문 읽기
+do_ra_shelf|Look along the shelves|음반 선반 살펴보기
+ra_ask_1|"Marjorie till ten, then Toby. They've neither of them ever been here. It's whoever came in."|“열 시까지 마저리, 그다음은 토비예요. 둘 다 여기 와 본 적은 없어요. 그날 나온 사람이 하는 거죠.”
+ra_ask_2|"Six thousand records, we had. A lorry came from Swindon. It left us eleven and a leaflet."|“음반이 육천 장 있었어요. 스윈던에서 트럭이 오더니, 열한 장이랑 안내문 한 장을 두고 갔죠.”
+ra_ask_3|"You can go in. If the lamp's red, breathe through your nose."|“들어가셔도 돼요. 빨간 불이 켜져 있으면 숨은 코로 쉬세요.”
+ra_ask_4|"We came second in 1979. There were two of us. I say second."|“1979년에 이 등 했어요. 두 군데가 나갔는데, 그냥 이 등이라고만 해요.”
+ra_ask_5|"It used to be Weights and Measures. People still come in with a pound of something."|“예전엔 도량형 검정소였어요. 아직도 뭘 한 근씩 들고 오는 분들이 계세요.”
+ra_names|The names came with the jingles, and the jingles were paid for in 1976. Whoever has the shift is one of them.|이름은 로고송에 딸려 왔고, 로고송 값은 1976년에 치렀다. 누가 방송을 맡든 그 이름으로 한다.
+ra_shelf_1|A clean stripe in the dust, eleven inches wide: BRASS BANDS, A to M.|먼지 속에 한 뼘 반짜리 깨끗한 자국이 있다. ‘브라스 밴드, A부터 M까지’.
+ra_shelf_2|"Gone to Swindon." "Gone to Swindon." "Gone to Swindon." And one: "Never came back from Neil's."|‘스윈던으로 감.’ ‘스윈던으로 감.’ ‘스윈던으로 감.’ 그리고 하나는 ‘닐네 집에서 안 돌아옴.’
+ra_shelf_3|A few came back. WEATHER, SONGS ABOUT: they had no use for it.|몇 장은 돌아왔다. ‘날씨에 관한 노래들’. 저쪽에선 쓸 데가 없었던 모양이다.
+ra_shelf_4|The ladder still runs along its rail as if somebody had asked for something.|사다리는 아직도 레일을 따라 미끄러진다. 누가 신청곡이라도 보낸 것처럼.
+ra_sit|Eleven records in a toast rack. {use} to take one out.|토스트 꽂이에 음반이 열한 장 꽂혀 있다. {use} 한 장 뽑는다.
+ra_sit_on|Yours is still on. Listen.|고른 곡이 아직 나가는 중이다. 듣고 있자.
+ra_rec_0|Last Bus to Marine Street. The Ring Road Four. The last bus left in 1981, and they still wave.|〈머린 스트리트행 막차〉, 링 로드 포. 막차는 1981년에 끊겼는데 아직도 손을 흔든다.
+ra_rec_1|Pump Street Hop. Vic Pargeter & the Longboats. Danced by people who now need the lift.|〈펌프 스트리트 홉〉, 빅 파제터와 롱보츠. 그때 춤추던 사람들이 이제는 승강기를 탄다.
+ra_rec_2|Quick Tea, Ferry Road. Pearl Popple. For anybody who has just watched it leave.|〈페리 로드에서 차 한 잔〉, 펄 포플. 방금 배를 놓친 모든 이에게.
+ra_rec_3|The Depot Road Waltz. The Merebus Works Band. Eleven conductors and a mechanic, in three-four.|〈디포 로드 왈츠〉, 미어버스 직원 악단. 차장 열한 명과 정비공 한 명이 연주한다.
+ra_rec_4|Weir Lane by Lamplight. Edie Quibell, piano. She made the engineers put out the lights.|〈등불 켜진 위어 레인〉, 이디 퀴벨의 피아노. 녹음할 때 기사들한테 불을 끄게 했다고 한다.
+ra_rec_5|Goodnight, Old Dock. The Night Star Quintet. It has sent more skippers to sleep than the sea has.|〈안녕히, 올드 독〉, 나이트스타 오중주단. 바다보다 많은 선장을 재웠다.
+ra_rec_6|Waders of the Mere, side one: distant.|《미어강의 물새들》, 1면은 ‘멀리서’.
+ra_rec_7|Test Record. NOT MUSIC, it says. It has been played twice, by request.|시험용 음반. ‘음악 아님’이라고 적혀 있다. 신청이 들어와서 두 번 틀었다.
+ra_rec_8|The 5.14 to Kingsmere. Recorded on platform two by a man who was very happy.|《킹스미어행 5시 14분 열차》. 2번 승강장에서 몹시 행복한 남자가 녹음했다.
+ra_rec_9|Rain on Allotment Road. Forty minutes, no talking. "Roz's. Hands off."|《얼롯먼트 로드의 비》. 사십 분, 말소리 없음. ‘로즈 거. 손대지 말 것.’
+ra_rec_10|Sing Along with the Mayor. Withdrawn. Somebody has kept one, in case he stands again.|《시장님과 함께 노래를》. 전량 회수된 음반이다. 또 출마할까 봐 누가 한 장 남겨 두었다.
+ra_no_6|A shake of the head. "Last time, every cat in Oystergate came."|고개를 젓는다. “지난번에 틀었더니 오이스터게이트 고양이가 다 모였어요.”
+ra_no_7|"That's for engineers. We've an engineer. He's in Majorca."|“그건 기사들 거예요. 우리도 기사가 한 명 있죠. 지금 마요르카에 있어요.”
+ra_no_8|"The nine-fifteen left without its driver, last time. He was listening."|“저번엔 아홉 시 십오 분 차가 기관사 없이 떠날 뻔했어요. 듣고 계셨거든요.”
+ra_no_9|"Not that one. She'd know."|“그건 안 돼요. 로즈는 알아채요.”
+ra_no_10|"No." Then, off the air: "No."|“안 됩니다.” 그러더니 마이크를 끄고, “안 됩니다.”
+ra_yes_1|A thumb goes up. The record goes on the other deck.|엄지가 올라간다. 음반이 옆 턴테이블에 놓인다.
+ra_yes_2|"After this one," say the lips behind the microphone.|마이크 뒤의 입술이 말한다. ‘이 곡 다음에요.’
+ra_yes_3|A finger on the lips, then on the lamp. Hers is next.|손가락이 입술로, 그다음 빨간 불로 간다. 다음이 라라의 차례다.
+ra_wait|One of yours is on its way already. Even here one waits for the bus.|고른 곡이 이미 하나 기다리고 있다. 여기서도 차례는 지킨다.
+ra_listen|Every shop with a wireless, every car: they have all got it now.|라디오를 켠 가게마다, 지나는 차마다, 지금 전부 이 곡이다.
+ra_over|That was it. In four kitchens somebody turns it down again. {use} to go back to the records.|끝났다. 어느 부엌에선가 라디오 소리를 도로 줄인다. {use} 다시 고른다.
+ra_line|"{t}"|“{t}”
+ra_other|From the loudspeaker: "{t}"|스피커에서: “{t}”
+ra_order|Three minutes, down to the second. Somebody has allowed four for laughing.|삼 분이 초 단위로 적혀 있다. 웃을 시간으로 사 초를 잡아 놓았다.
+ra_kettle_no|The lamp is red. A kettle at this moment would be heard by nine thousand people.|빨간 불이다. 지금 주전자를 올리면 구천 명이 듣는다.
+ra_kettle_on|It begins to mutter. There is one record to do it in.|주전자가 중얼대기 시작한다. 한 곡이 끝나기 전에 끓어야 한다.
+ra_kettle_1|Click. Between two records, as it should be.|딸깍. 곡과 곡 사이, 딱 맞췄다.
+ra_kettle_air|Click. Through the glass a face goes up: "...and that was the kettle."|딸깍. 유리 너머에서 얼굴이 하나 올라온다. “…방금 그건 주전자였습니다.”

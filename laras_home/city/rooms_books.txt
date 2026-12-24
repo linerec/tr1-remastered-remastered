@@ -1,0 +1,80 @@
+# The books one can leaf through at Marlowe's (src/city_rooms_b_books.inl). words_b.py turns this into src/book_words.inl.
+# key | English | Korean        \n: a new line
+foot|LEFT and RIGHT turn the leaf.   E puts it back.|왼쪽, 오른쪽으로 넘긴다.   E를 누르면 덮는다.
+
+# ------------------------------------------------------------------------------------------------ the tide tables
+tide.title|TIDE TABLES|조석표
+tide.for|for the Port of Kingsmere\n1997|킹스미어항\n1997년
+tide.by|Published by the Harbour Commissioners, as in every year since 1868. Price 85p.|항만위원회 발행. 1868년부터 한 해도 거르지 않았음. 값 85펜스.
+tide.1|Heights are given in metres above Chart Datum, which is a brass bolt in the harbour wall. Please do not unscrew it.|높이는 해도 기준면에서 잰 미터 값이다. 기준면이란 항구 벽에 박힌 놋쇠 나사다. 풀지 말 것.
+tide.2|Times are Greenwich. From 30 March to 26 October add one hour. After that take it off again, and feel no wiser.|시각은 그리니치 표준시다. 3월 30일부터 10월 26일까지는 한 시간을 더한다. 그 뒤에는 도로 뺀다. 그런다고 똑똑해지지는 않는다.
+tide.3|A strong south-wester may bring the water early, and a high glass may keep it waiting. The tide has not read this book.|센 남서풍이 불면 물이 일찍 들고, 기압이 높으면 늦게 든다. 바다는 이 책을 읽지 않았다.
+tide.4|Bathers are reminded that low water is not a promise.|물놀이하는 분들께: 썰물은 약속이 아닙니다.
+tide.week|THE SEVEN DAYS FROM|이날부터 이레
+tide.high|High water|만조
+tide.low|Low water|간조
+tide.note|Old steps dry below 0.9. Bring the lamp.  M.|0.9 아래면 옛 계단이 드러난다. 등불 가져올 것.  M.
+tide.note2|Who has my good umbrella?|내 좋은 우산 누가 가져갔소?
+
+# ------------------------------------------------------------------------------------------------ the guide of 1911
+guide.title|AN ILLUSTRATED\nGUIDE TO KINGSMERE\nand its Environs|그림으로 보는\n킹스미어와\n그 근교 안내
+guide.for|for the use of Visitors, Invalids,\nand Gentlemen with Bicycles|관광객과 환자, 그리고\n자전거를 가진 신사용
+guide.by|MARLOWE & DAUGHTER, BUTTER WALK\n1911. Price Sixpence|버터 워크, 말로 부녀 서점\n1911년. 값 6펜스
+guide.2h|THE TOWN AT A GLANCE|한눈에 보는 도시
+guide.2a|Kingsmere lies where the river has given up. It has a Minster, which is old, a Harbour, which is busy, and a Climate, which the Corporation calls bracing and the visitor something else.|킹스미어는 강이 갈 길을 포기한 곳에 있다. 오래된 대성당이 있고, 분주한 항구가 있으며, 시 당국은 상쾌하다 하고 관광객은 달리 부르는 날씨가 있다.
+guide.2b|The inhabitants are courteous. They will direct the stranger to any part of the town, including those he did not ask for.|주민들은 친절하다. 길을 물으면 도시 어디든 알려 준다. 묻지 않은 곳까지.
+guide.2c|There are four hundred and eleven public houses. The Temperance Hall is open on Tuesdays.|술집이 사백열한 곳 있다. 금주회관은 화요일에 문을 연다.
+guide.3h|PLAN OF THE TOWN|시내 지도
+guide.3k|1  The Minster. Hat in hand.\n2  The Old Dock.\n3  Straker's Yard, by letter.\n4  The Pier. 2d. to enter; to leave, free.\n5  The Station.\n6  Here the Author lost a glove.|1  대성당. 모자를 벗을 것.\n2  옛 선창.\n3  스트레이커 조선소. 서면 신청.\n4  잔교. 입장 2펜스, 퇴장 무료.\n5  기차역.\n6  저자가 장갑을 잃어버린 곳.
+guide.4h|A MORNING'S WALK|아침 산책
+guide.4a|Leave the Station by the front, and set your watch by the clock over it, which is fast. This gives the walk its spirit.|역 정문으로 나와 그 위의 시계에 손목시계를 맞춘다. 역 시계는 빠르다. 덕분에 산책에 활기가 붙는다.
+guide.4b|Proceed by Oystergate to the Minster, and admire the west front for as long as is usual. Thence through Butter Walk, where there is no butter, to the Quay. Observe the cranes. One of them is generally asleep.|오이스터게이트를 지나 대성당에 가서, 남들 하는 만큼 서쪽 정면에 감탄한다. 이어 버터가 없는 버터 워크를 지나 부두로 간다. 기중기를 구경할 것. 한 대는 대개 자고 있다.
+guide.4c|Time: ninety minutes. In a narrow skirt: one day. Should it rain, the walk may be performed in the Museum, upstairs, where there is a model.|걸리는 시간: 구십 분. 폭 좁은 치마 차림으로는 하루. 비가 오면 박물관 위층에서 해도 된다. 거기 모형이 있다.
+guide.5h|HOTELS, TRADES, AND BISCUITS|호텔과 상점, 그리고 비스킷
+guide.5a|THE GRAND HOTEL\nElectric light in the principal rooms.\nA bath on every floor\nand, by arrangement, water.|그랜드 호텔\n주요 객실 전등 완비.\n층마다 욕조,\n예약하시면 물도.
+guide.5b|MRS PELL\nPrivate boarding house. Sea view,\nby leaning.|펠 부인 하숙\n바다 전망. 창밖으로\n몸을 내밀면.
+guide.5c|TOLLIVER'S BISCUITS\nThey keep.\nThey have been known to keep going.|톨리버 비스킷\n오래갑니다.\n사람보다 오래간 적도 있습니다.
+guide.5d|STRAKER & CO.\nShips of every description. Also one\nsmall boat, hardly used.|스트레이커 조선소\n각종 선박. 작은 배도 한 척,\n거의 새것.
+guide.6h|THINGS TO BE AVOIDED|피해야 할 것들
+guide.6a|1.  The 4.15 train.\n2.  Conversation with pilots before breakfast.\n3.  The oyster, when the barrow-man says "Go on".\n4.  Any mention of the bridge. The first one.\n5.  A seat in the front row of the Winter Garden, when there are seals.\n6.  Sundays.|1.  네 시 십오 분 기차.\n2.  아침 먹기 전의 도선사와 나누는 대화.\n3.  손수레 장수가 "에이, 드셔 봐" 하며 권하는 굴.\n4.  다리 이야기. 첫 번째 다리 말이다.\n5.  물개 공연을 할 때 윈터 가든 맨 앞줄.\n6.  일요일.
+guide.6n|All still true. 1958|아직도 다 맞음. 1958
+guide.6m|and 1997|1997년에도
+
+# ------------------------------------------------------------------------------------------------ the knots
+knots.title|KNOTS\nFOR\nGENTLEMEN|신사를\n위한\n매듭
+knots.by|by Commander A. R. HASTE, R.N. (Retd.)|퇴역 해군 중령 A. R. 헤이스트 지음
+knots.ed|Third edition, with the errors tightened. 1927|제3판. 오류를 단단히 조였음. 1927
+knots.1a|A knot is a promise made to a rope.|매듭은 밧줄에게 하는 약속이다.
+knots.1b|The Author has tied every knot in this book with his own hands, and was released from all but one of them by kind friends.|이 책의 매듭은 모두 저자가 제 손으로 묶었으며, 하나만 빼고는 친절한 벗들이 풀어 주었다.
+knots.2h|THE ROUND TURN AND TWO HALF HITCHES|두 번 감아 두 번 매기
+knots.2a|For making fast a boat to a ring, a post, or a brother-in-law. Take two turns about the post, so. Pass the end round the standing part and through, and then again.|배를 고리나 말뚝이나 처남에게 묶을 때 쓴다. 그림처럼 말뚝에 두 번 감는다. 끝을 원줄에 돌려 빼고, 한 번 더 그렇게 한다.
+knots.2b|It may be let go with the strain still on it, which is more than can be said of the brother-in-law.|힘을 받는 채로도 풀 수 있다. 처남은 그렇지 못하다.
+knots.3h|THE REEF KNOT|옭매듭
+knots.3a|Right over left, then left over right. It lies flat and looks honest. Right over left twice gives the Granny, which looks much the same until it matters.|오른쪽을 왼쪽 위로, 다음엔 왼쪽을 오른쪽 위로. 납작하고 정직해 보인다. 둘 다 오른쪽을 위로 하면 '할머니 매듭'이 되는데, 일이 터지기 전까지는 똑같아 보인다.
+knots.3b|Never join two ropes with it. The Reef Knot has drowned more sailors than rum, though rum was generally present.|밧줄 두 개를 이 매듭으로 잇지 말 것. 이 매듭이 럼주보다 많은 선원을 빠뜨렸다. 하기야 그 자리에 럼주도 대개 있었다.
+knots.4h|THE HASTE HITCH|헤이스트 매듭
+knots.4s|(the Author's own)|(저자 고안)
+knots.4a|A goes round B. B thinks better of it. C is a mistake, but a handsome one.|A가 B를 돈다. B가 생각을 고쳐먹는다. C는 실수지만, 보기 좋은 실수다.
+knots.4b|It has never held anything. It has also never, in forty years, come undone.|이 매듭은 무엇 하나 붙들어 둔 적이 없다. 그리고 사십 년 동안 한 번도 풀리지 않았다.
+
+# ------------------------------------------------------------------------------------------------ the novel
+novel.title|THE FERRYMAN'S\nOTHER WIFE|뱃사공의\n또 다른 아내
+novel.by|Evelyn Quill|에벌린 퀼
+novel.press|THE HARBOUR PRESS\n1934|하버 출판사\n1934
+novel.pen|For D., who will see the point.\nChristmas 1935|D에게. 무슨 뜻인지 알겠지.\n1935년 성탄절
+novel.pen2|She did.  D.|알았고말고.  D.
+novel.2h|CHAPTER ONE|제1장
+novel.2a|On the night the second Mrs Cotter came to Kingsmere, the first was drying plates.|두 번째 코터 부인이 킹스미어에 오던 밤, 첫 번째 코터 부인은 접시를 닦고 있었다.
+novel.2b|She heard the boat before she saw it. Eleven years had taught her that engine as other women learn a cough: the catch in it off the mole, the pause where he looked for his tobacco, the long, low, sorry note as he came about. Tonight there was no pause. He had not looked for his tobacco. Somebody, then, had handed it to him.|배는 보이기 전에 소리로 먼저 왔다. 다른 여자들이 남편의 기침 소리를 익히듯, 그녀는 십일 년 동안 그 엔진 소리를 익혔다. 방파제를 지날 때 한 번 걸리고, 그가 담배를 찾느라 한 번 쉬고, 뱃머리를 돌릴 때 길고 낮고 미안한 소리를 냈다. 오늘 밤에는 쉬는 데가 없었다. 담배를 찾지 않은 것이다. 그렇다면 누군가 건네준 것이다.
+novel.2c|She put down the plate. It was the good one, with the blue bridge on it, and afterwards, when people asked her how she had known, she always said it was the plate.|그녀는 접시를 내려놓았다. 파란 다리가 그려진 좋은 접시였다. 훗날 어떻게 알았느냐고 사람들이 물으면, 그녀는 늘 그 접시 때문이라고 했다.
+novel.3a|The door opened with the wind behind it.|바람을 등에 업고 문이 열렸다.
+novel.3b|"This is Miss Vane," said Cotter. He had taken off his cap, which he did for coffins. "She missed the last boat."|"이쪽은 베인 양이오." 코터가 말했다. 관 앞에서나 벗는 모자를 벗고 있었다. "막배를 놓쳤소."
+novel.3c|"You are the last boat," said his wife.|"막배는 당신이잖아요." 아내가 말했다.
+novel.3d|Miss Vane stood on the mat and dripped. She was small, and younger than her hat, and she carried a birdcage with a cloth over it. Nothing moved under the cloth. She looked at the two chairs, and at the two cups on the dresser, and then, for rather a long time, at the third hook behind the door.|베인 양은 현관 깔개 위에서 물을 뚝뚝 흘렸다. 몸집이 작았고, 쓰고 있는 모자보다 젊었으며, 천을 씌운 새장을 들고 있었다. 천 밑에서는 아무것도 움직이지 않았다. 그녀는 의자 두 개를 보고, 찬장의 찻잔 두 개를 보고, 그러고는 꽤 오래, 문 뒤의 세 번째 옷걸이를 보았다.
+novel.3e|"There used to be a coat on that," she said.|"저기 외투가 걸려 있었는데요." 그녀가 말했다.
+novel.4a|Nobody in that house had ever spoken of the coat.|그 집에서 외투 이야기를 꺼낸 사람은 지금까지 아무도 없었다.
+novel.4b|Mrs Cotter hung the cloth on the rail and squared its corners. She could hear the rain, and the clock, and under them another sound, which she knew as other women know a cough. Outside, the ferry, which he had tied up himself, as he had tied it up every night for eleven years, was quietly going out again.|코터 부인은 행주를 걸고 귀를 맞추어 폈다. 빗소리가 들리고, 시계 소리가 들리고, 그 밑으로 또 하나, 남편의 기침처럼 잘 아는 소리가 들렸다. 십일 년 동안 밤마다 그랬듯 그가 제 손으로 묶어 둔 배가, 조용히 다시 떠나고 있었다.
+novel.4c|"Cotter," she said, without turning round, "who is steering?"|"코터." 그녀가 돌아보지 않고 말했다. "키는 누가 잡고 있죠?"
+novel.4n|The bird did it.|범인은 새다.
+novel.4m|IT DID NOT. Read on.|아니거든요. 끝까지 읽으시오.
+novel.4o|Pages 5 to 212 are missing. Sorry. 20p.  M.|5쪽부터 212쪽까지 없음. 미안합니다. 20펜스.  M.

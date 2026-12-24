@@ -1,0 +1,171 @@
+# What lies on the hall table of the manor: run.py post post.txt ../../src/post_words.inl (in laras_home/city)
+#
+# == KEY | KIND | WHEN | from whom || in Korean
+#    KIND  letter (by hand), typed (with a letterhead), card (a picture postcard), bill, invitation, child, parcel (a note with a parcel)
+#    WHEN  nothing: some day; MM-DD..MM-DD; the name of a chapter (exploits.txt), some days after she has finished it; step N of her fame
+# the lines of it, a paragraph each, English || Korean: the Korean is the same letter written by a Korean
+# - what Winston has pencilled under it, if anything
+# At most 64 letters. No parents, no curses, no spoilers: a letter about a chapter comes only after it, and speaks of that one alone.
+
+== roof | bill | | J. Stubbins, Roofer || 지붕 수리 J. 스터빈스
+To looking at your roof: £20. || 지붕을 살펴봄: 20파운드.
+To looking at it again, as I did not believe it the first time: £20. || 처음에 본 걸 못 믿어서 다시 살펴봄: 20파운드.
+To a cup of tea, which I had not asked for and which was very good: nothing. || 부탁하지도 않은 차 한 잔, 아주 맛있었음: 0파운드.
+The roof itself will be another letter. I should sit down for it. || 지붕 수리비는 따로 보내겠습니다. 앉아서 읽으십시오.
+- I sat down for it, Madam. || 앉아서 읽었습니다, 아가씨.
+== talk | invitation | | The Oddfellows, at the Arms || 오드펠로스 회관
+The Oddfellows would be honoured if you would give us a talk, on any Thursday, on any subject you like. || 목요일 아무 때나, 어떤 주제로든 강연을 해 주시면 영광이겠습니다.
+Only not snakes. Mr Dobbs had a turn last time, and that was only slides. || 다만 뱀은 빼고요. 지난번에 도브스 씨가 쓰러지셨는데, 그땐 슬라이드 사진뿐이었습니다.
+== light | bill | | Mere Valley Electricity || 미어밸리 전기
+Your bill for the quarter is £611.40. || 이번 분기 요금은 611파운드 40펜스입니다.
+We have sent a man to see whether that can be right. He has not come back. || 이게 맞는 숫자인지 확인하러 직원을 보냈습니다. 아직 안 돌아왔습니다.
+- He was in the east wing, Madam. He has been fed and shown the door. The right one. || 동쪽 별채에 있더군요, 아가씨. 식사를 대접하고 나가는 문을 알려 드렸습니다. 맞는 문으로요.
+== hamster | child | | Kieran Boyle, aged eight || 키어런 보일, 여덟 살
+Dear Miss Croft, do you get homesick in tombs? I got homesick at my nan's and she has a telly. || 크로프트 누나께. 무덤 속에 있으면 집에 가고 싶어요? 저는 할머니 집에서도 집에 가고 싶었어요. 거긴 텔레비전도 있는데요.
+My hamster is called Lara but he is a boy. || 제 햄스터 이름은 라라예요. 근데 수컷이에요.
+You don't have to write back if you are in one. || 지금 무덤 속이면 답장 안 하셔도 돼요.
+- I took the liberty of enclosing a stamp in your reply, Madam, for the hamster. || 답장에 햄스터 몫의 우표도 한 장 넣었습니다, 아가씨.
+== door | letter | | E. Tansley (Mrs), Lavender Street || 라벤더 스트리트, E. 탠즐리
+You held the door for me at the Savings Bank, on a Friday, in the rain. You won't remember. || 비 오던 금요일에 저축은행에서 문을 잡아 주셨지요. 기억 못 하실 거예요.
+I have told everybody, and now they all hold it. It has got so that nobody can get in. || 제가 동네방네 얘기했더니 이제 다들 문을 잡아 줍니다. 덕분에 아무도 못 들어가고 있어요.
+== stone | typed | | The Keeper of Stone, the University Museum || 대학 박물관 석조 담당
+Thank you for your photograph of the unlikely door. We have one very like it in the basement. || 그 수상한 문 사진 잘 받았습니다. 저희 지하에도 아주 비슷한 것이 있더군요.
+We have now pushed it. Would you come, please? Soon would be best. || 그래서 밀어 봤습니다. 와 주시겠습니까? 빠를수록 좋겠습니다.
+== jacket | typed | | Trimble & Co., Tailors || 트림블 양복점
+Your jacket is ready. We have let out one seam and closed four holes. || 맡기신 재킷이 다 됐습니다. 솔기 하나를 늘리고 구멍 네 개를 메웠습니다.
+We did not ask what had made the holes. The small one was a moth. || 무엇에 뚫린 구멍인지는 여쭙지 않겠습니다. 작은 건 좀이었습니다.
+== knots | typed | | Kingsmere Library || 킹스미어 도서관
+The following is overdue: "Knots, Volume II". Fine to date: 35 pence. || 연체 도서 안내: 『매듭 2권』. 현재까지 연체료 35펜스.
+It has been put to us that you may be using it. || 혹시 지금 쓰고 계신 건 아닌지 하는 의견이 있었습니다.
+- It was under the wardrobe, Madam, holding it up. The wardrobe has been spoken to. || 옷장 밑에 괴어 있었습니다, 아가씨. 옷장에게는 잘 일러두었습니다.
+== chess | letter | | A. Geddes, Aberdeen || 애버딘에서, A. 게디스
+Knight to queen's bishop three. || 나이트, 퀸 비숍 3으로.
+I have been waiting since March for yours. I don't mind. It's a very good position to look at. || 3월부터 답을 기다렸습니다. 괜찮습니다. 보고만 있어도 좋은 판이라서요.
+- I took the liberty of moving a rook, Madam. We may be about to win. || 외람되지만 제가 룩을 하나 옮겼습니다, 아가씨. 이기게 생겼습니다.
+== map | typed | | Mapstone Maps || 맵스톤 지도
+We have corrected the sheet as you asked. Where it said "nothing", it now says "steps". || 말씀하신 대로 지도를 고쳤습니다. ‘아무것도 없음’이라고 된 자리에 ‘계단’이라고 넣었습니다.
+A customer has asked where they go. What shall we tell him? || 어떤 손님이 그 계단이 어디로 가느냐고 묻습니다. 뭐라고 할까요?
+== watch | bill | | Swift Repairs || 스위프트 수선
+Your watch is not broken. It is full of sand. || 시계는 고장 난 게 아닙니다. 모래가 가득 찼을 뿐입니다.
+We have put the sand in an envelope, as it seemed to be good sand. No charge for the sand. || 좋은 모래 같아서 봉투에 담아 뒀습니다. 모래값은 안 받습니다.
+== ferry | typed | | Night Star Ferries || 나이트스타 페리
+As one of our regular passengers you have earned a free crossing. || 단골 승객이신 고객님께 무료 승선권을 드립니다.
+It must be taken on a Tuesday, in fog, and is not valid if you can see the other side. || 화요일에, 안개가 낀 날에만 쓰실 수 있으며, 건너편이 보이면 무효입니다.
+== book | typed | | The Aldhelm Press || 올드헬름 출판사
+Half-yearly statement. "Eleven Days to Read a Bell": 214 copies. "The Slow Post": 97 copies, one of them twice. || 반기 판매 내역입니다. 『종 하나 읽으러 열하루』 214부. 『느린 우편』 97부. 그중 한 부는 두 번 팔렸습니다.
+Your cheque for £38.12 is enclosed. We are all very proud. || 38파운드 12펜스 수표를 동봉합니다. 저희 모두 자랑스럽게 생각합니다.
+== job | letter | | Priya S., fifteen || 프리야 S., 열다섯 살
+My careers teacher says there's no such job. || 진로 선생님이 그런 직업은 없대요.
+Could you write to her and say that there is? You don't have to say anything about me. || 있다고 선생님께 편지 한 통만 써 주실 수 있어요? 제 얘기는 안 하셔도 돼요.
+- Your answer went the same day, Madam. By recorded delivery. || 답장은 그날로 부쳤습니다, 아가씨. 등기로요.
+== racket | typed | | Alder Green Tennis Club || 올더 그린 테니스 클럽
+We have found your racket. It was in the roof of the pavilion. || 라켓을 찾았습니다. 클럽 건물 지붕에 박혀 있었습니다.
+The committee remembers the shot. || 위원회는 그 공을 기억하고 있습니다.
+== sister | card | 06-20..08-31 | Bournemouth. To W. || 본머스에서. W에게
+The room's still yours, and the kettle's new. Bring the good coat. Your loving sister, Edith. || 네 방은 그대로고 주전자는 새 거야. 좋은 외투 가져와. 누나 이디스가.
+- This one was for me, Madam. It seems to have got among yours. || 이건 제 것입니다, 아가씨. 아가씨 우편물에 섞였더군요.
+
+# ---- by the calendar
+== sales | bill | 01-02..01-20 | Fenwicke's, Accounts || 펜위크 백화점 경리부
+December. One pair of boots. One pair of boots. One pair of boots. || 12월분. 장화 한 켤레. 장화 한 켤레. 장화 한 켤레.
+We should like to wish our best customer a dry new year. || 최고의 고객님께 물기 없는 새해가 되기를 바랍니다.
+== valentine | card | 02-13..02-20 | No name || 이름 없음
+Roses are red, violets are blue, I was behind you in the Co-op queue. || 장미는 빨갛고 제비꽃은 파래요. 생협에서 당신 뒤에 줄 선 게 저예요.
+- There are eleven of these, Madam. I have put them in order of spelling. || 이런 카드가 열한 장 왔습니다, 아가씨. 맞춤법이 좋은 순서로 정리해 두었습니다.
+== bells | letter | 03-20..04-10 | The Minster, the Ringing Chamber || 대성당 종탑
+We are one short for Easter. It is the third bell. || 부활절에 종 칠 사람이 한 명 모자랍니다. 세 번째 종입니다.
+We are told that you are good with ropes, and that you don't mind heights, and that you can count. || 밧줄을 잘 다루시고, 높은 데를 안 무서워하시고, 숫자를 셀 줄 아신다고 들었습니다.
+== parties | typed | 04-07..05-01 | Harbour First. And the Ratepayers' League || ‘항구 먼저’. 그리고 납세자 연맹
+Miss Croft! Can we count on you? D. Ellery, Harbour First. || 크로프트 양! 믿어도 되겠습니까? ‘항구 먼저’ 후보 D. 엘러리.
+Miss Croft! Can we count on you? G. Thripp, Ratepayers' League. || 크로프트 양! 믿어도 되겠습니까? 납세자 연맹 후보 G. 스립.
+- They came by the same post, Madam. I have laid them face to face, so that they can talk. || 같은 날 왔습니다, 아가씨. 서로 얘기 좀 하라고 마주 보게 놓아두었습니다.
+== start | invitation | 07-05..07-20 | The Harbour Master || 항만장
+Would you start the regatta? One stands on the mole and fires a small gun. || 요트 대회 출발 신호를 맡아 주시겠습니까? 방파제에 서서 작은 총을 한 발 쏘시면 됩니다.
+We have a gun. We understand that you have your own. || 총은 저희에게 있습니다. 하지만 갖고 계신 걸로 압니다.
+== class | child | 09-08..09-26 | Class Four, Provost Street School || 프로보스트 스트리트 초등학교 4반
+Dear Miss Croft, please will you come and show us something old. Not a wolf. || 크로프트 선생님께. 저희 반에 오셔서 오래된 걸 보여 주세요. 늑대는 말고요.
+Miss Adeyemi says you can be the something old if you are busy. We told her that was rude. || 담임 선생님이 바쁘시면 그냥 선생님이 오셔도 된대요. 저희가 그건 실례라고 했어요.
+== leeks | invitation | 09-15..10-10 | Kingsmere Allotments Association || 킹스미어 주말농장 협회
+Will you judge the leeks? || 대파 품평회 심사를 맡아 주시겠습니까?
+It has to be somebody nobody dares to argue with. We thought of the Bishop, but he grows leeks. || 아무도 감히 못 따질 분이어야 합니다. 주교님을 생각했는데, 주교님도 대파를 기르십니다.
+== fire | letter | 11-03..11-15 | The Bonfire Committee || 모닥불 위원회
+Thank you for the old wardrobe. It had no back. It had a passage. || 낡은 옷장 감사합니다. 뒤판은 없더군요. 통로가 있었습니다.
+We have nailed it up again and are returning it. Mr Hallam says that there were steps. || 다시 못질해서 돌려보냅니다. 핼럼 씨 말로는 계단도 있었답니다.
+== carols | letter | 12-08..12-23 | The Minster Lane Singers || 민스터 레인 합창단
+We shall come on the twenty-third at six. There are nine of us, and one is tone deaf. She knows. || 23일 여섯 시에 노래하러 가겠습니다. 저희는 아홉 명이고 한 명은 음치입니다. 본인도 압니다.
+Please don't throw coins. The last ones hurt. || 동전은 던지지 말아 주세요. 지난번엔 아팠습니다.
+== socks | parcel | 12-25..12-31 | Not before the 25th || 25일 전에는 열지 마십시오
+For cold floors, Madam. One of them is a little longer. I was called to the door. || 차가운 바닥에서 신으십시오, 아가씨. 한 짝이 조금 깁니다. 뜨다가 손님이 오셔서요.
+W. || W.
+== year | card | 12-27..12-31 | The Courier, everybody || 쿠리어 신문사 일동
+A happy new year from all of us. Please do something in the second week of January. There's never anything in the second week of January. || 새해 복 많이 받으세요. 1월 둘째 주에 뭔가 해 주시면 좋겠습니다. 1월 둘째 주엔 늘 쓸 게 없거든요.
+
+# ---- after what she has done
+== guide | parcel | peru | Tomas, guide, in the mountains || 산속 안내인 토마스
+I have shown eleven visitors the wall that is a door. They pay to push it. None of them can. || 문이었던 그 벽을 손님 열한 분께 보여 드렸습니다. 다들 돈을 내고 밀어 봅니다. 아무도 못 엽니다.
+I send you the half. || 절반 보내 드립니다.
+- Forty-one soles, Madam, and a button. || 41솔과 단추 하나입니다, 아가씨.
+== echo | letter | greece | The brothers, under the washing || 빨래 밑 수도원에서
+Thank you for the rope. We have found where the echo lives and have asked it to keep the hours. || 밧줄 감사합니다. 메아리가 사는 곳을 찾아서, 기도 시간을 지켜 달라고 부탁했습니다.
+Brother Anselm went through the third door. He is back. He won't speak of it, but he sings much louder. || 안셀름 수사가 세 번째 문으로 들어갔습니다. 돌아왔고요. 아무 말도 안 하는데, 성가를 훨씬 크게 부릅니다.
+== form | typed | egypt | The Desert Office || 사막 관리소
+Your form, "Intention to be Under Sand", has been received and approved. || 제출하신 ‘모래 밑 체류 신고서’가 접수되어 승인되었습니다.
+We regret that it was approved after you had come out. || 이미 나오신 뒤에 승인된 점 유감으로 생각합니다.
+== chart | typed | atlantis | The Chart Office || 해도 제작국
+Would you kindly confirm that the island is not there? We are about to print. || 그 섬이 없다는 사실을 확인해 주시겠습니까? 곧 인쇄에 들어갑니다.
+If it should come back, please ring before four. || 혹시 다시 나타나면 네 시 전에 전화 주십시오.
+== shelter | letter | cat | The Cats' Shelter, Weir Lane || 위어 레인 고양이 보호소
+We read in the Courier that you get on with large ones. We have a small one. || 큰 고양이와 잘 지내신다고 신문에서 읽었습니다. 저희한테는 작은 게 있습니다.
+She has been looking at your picture. She may only want to sit on it. || 그 애가 요즘 선생님 사진을 쳐다봅니다. 깔고 앉으려는 것일 수도 있고요.
+== flash | card | hive | The pilot || 조종사가
+Engine still warm. You said ten minutes. It was a very big bang for ten minutes. Bill to follow. || 엔진 아직 따뜻합니다. 십 분이라면서요. 십 분치고는 아주 큰 폭발이더군요. 청구서는 따로 보냅니다.
+== knock | typed | wall | The Office of the Wall, Northern Section || 장성 관리국 북부 구간
+You left the door as you had found it. Thank you. Not many do. || 문을 원래대로 두고 가셨더군요. 감사합니다. 그러는 분이 드뭅니다.
+Several persons have knocked since. Nobody has answered. We think that this is best. || 그 뒤로 몇 사람이 두드려 봤습니다. 대답은 없었습니다. 그편이 낫다고 봅니다.
+== glass | card | venice | The glazier, Venice || 베네치아 유리 가게에서
+The window is in. My wife says thank you, it is bigger. If you should pass again, the door is on the left. || 유리창 새로 끼웠습니다. 아내가 고맙답니다. 더 커졌다고요. 또 지나가실 일 있으면, 문은 왼쪽입니다.
+== sorry | typed | venice | Kingsmere Savings Bank || 킹스미어 저축은행
+We note a payment to a boatyard in Venice, marked "sorry". || 베네치아의 보트 가게로 나간 송금 건에 ‘미안합니다’라고 적혀 있습니다.
+Could you confirm the amount, and the word? || 금액과 문구를 확인해 주시겠습니까?
+== whistle | letter | rig | Mrs Joan Pascoe, Hull || 헐에서, 조앤 패스코
+You sent me my father's whistle. I didn't know what one does with it, so I blew it. || 아버지 호루라기를 보내 주셨지요. 어째야 할지 몰라서 한번 불어 봤어요.
+A dog came. We have never had a dog. He is still here. || 개가 한 마리 왔어요. 저희는 개를 키운 적이 없거든요. 아직 여기 있어요.
+- I have read this one twice, Madam. || 이 편지는 두 번 읽었습니다, 아가씨.
+== tea | parcel | tibet | From the monastery || 사원에서
+Tea. The customs opened it. They sent it on quickly. || 차를 보냅니다. 세관에서 열어 봤는데, 서둘러 다시 닫아 보냈다고 합니다.
+Boil with butter and salt. Think of us, and then of something else. || 버터와 소금을 넣고 끓이세요. 저희를 생각하시고, 그다음엔 딴생각을 하세요.
+- I made it as it says, Madam. I shall not be doing so again. || 적힌 대로 끓였습니다, 아가씨. 다시는 안 끓이겠습니다.
+== lamps | typed | xian | The University, Department of Drawings || 대학 도면실
+We have hung your drawing by the window. At about four in the afternoon the lamps in it seem to be lit. || 보내 주신 그림을 창가에 걸었습니다. 오후 네 시쯤이면 그림 속 등에 불이 들어온 것처럼 보입니다.
+We have checked the window. We have not checked the drawing. || 창문은 확인했습니다. 그림은 아직 확인하지 못했습니다.
+== rota | letter | home | Somebody in the lane || 골목에서, 아무개
+There isn't a rota, so don't thank anybody. || 순찰 같은 건 안 합니다. 그러니 고마워하지 마세요.
+But if you see a man with a torch behind the yew on a Thursday, it's only Mr Hallam, and he'd like a cushion. || 그래도 목요일 밤에 주목나무 뒤에서 손전등 든 사람을 보시면, 핼럼 씨예요. 방석이 하나 있었으면 한대요.
+- I have put out two cushions, Madam, and a flask. || 방석 두 개와 보온병을 내다 놓았습니다, 아가씨.
+== policy | typed | home | Hartwell Insurance || 하트웰 보험
+We regret that we can no longer cover "door, front". || ‘현관문’ 보험은 더 이상 갱신해 드릴 수 없습니다.
+We can offer "door, front, if left alone", or, for a little more, "butler". || ‘아무도 안 건드리는 현관문’ 상품은 가능합니다. 조금 더 내시면 ‘집사’ 상품도 있습니다.
+== collector | letter | mask | A collector, Geneva || 제네바의 수집가
+I will pay any sum for the mask. Name it. || 그 가면을 얼마에든 사겠습니다. 부르십시오.
+- I have answered, Madam, that we have no masks here, and that the one from the school play was returned. || 여기 가면은 없으며, 학예회에서 빌린 것도 돌려줬다고 답장했습니다, 아가씨.
+== comb | parcel | india | The station master, up the line || 산간 철도 역장
+One comb. Found on a monkey. The monkey says that it is yours. || 빗 한 개. 원숭이가 갖고 있었습니다. 원숭이 말로는 선생님 것이랍니다.
+== colin | letter | pacific | Mick, Dean and the other one || 믹, 딘, 그리고 나머지 한 명
+We're all right. Dean won't sleep upstairs. Could you write and tell him it's allowed? || 저희는 잘 지냅니다. 딘이 이층에서 안 자려고 해요. 이제 자도 된다고 편지 한 줄만 써 주실래요?
+The other one says you never asked his name. It's Colin. || 나머지 한 명이 이름을 안 물어보셨다고 서운해합니다. 콜린이래요.
+== glove | typed | london | Underground Railways, Lost Property || 지하철 유실물 센터
+One glove, found on the roof of a train. || 장갑 한 짝, 열차 지붕에서 발견.
+The roof is not part of the train for the purposes of a ticket. £10, please. || 지붕은 승차권이 적용되는 구역이 아닙니다. 10파운드 부탁드립니다.
+== brush | card | nevada | No sender. No stamp. || 보낸 사람 없음. 우표 없음.
+We have no toothbrush of yours. We have never had it. It is blue. || 우리에겐 귀하의 칫솔이 없다. 있었던 적도 없다. 파란색이다.
+- It came by hand, Madam, at four in the morning. He wiped his feet. || 새벽 네 시에 사람이 직접 가져왔습니다, 아가씨. 발은 닦고 들어왔습니다.
+== scarf | letter | antarctica | The cook, at the bottom of the world || 세상 맨 아래에서, 주방장
+You left your scarf. We drew lots for it and I won. May I keep it? || 목도리를 두고 가셨어요. 제비뽑기를 했는데 제가 뽑았습니다. 제가 가져도 될까요?
+I enclose the recipe for the thing with the tins. || 그 통조림 요리법을 넣어 보냅니다.
+- I have read the recipe, Madam. The scarf is a fair price for our not making it. || 요리법을 읽어 봤습니다, 아가씨. 안 만드는 조건이라면 목도리가 아깝지 않습니다.
+== names | letter | step 3 | Eleven readers of the Courier || 쿠리어 독자 열한 명
+There are now nine babies called Lara on this side of the river, and a boat. || 강 이쪽에 라라라는 아기가 이제 아홉 명입니다. 배도 한 척 있고요.
+We thought that you should know before the school does. || 학교보다 먼저 아셔야 할 것 같아서요.
+== wax | typed | step 4 | The Waxworks, on the Front || 해안 거리 밀랍 인형관
+We should be grateful for the loan of a pair of boots. The hands have come out very well. || 장화 한 켤레만 빌려주시면 감사하겠습니다. 손은 아주 잘 나왔습니다.
+The face looked cross, so we have turned her towards the wall. She looks as if she had found something. || 얼굴이 화난 것처럼 나와서 벽을 보게 돌려놨습니다. 뭘 찾아낸 사람 같아서 더 낫습니다.

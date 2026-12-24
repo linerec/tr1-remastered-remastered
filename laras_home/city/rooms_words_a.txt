@@ -1,0 +1,59 @@
+# The Crossed Keys, Nell's Cafe, the Golden Fry. key | English | Korean. {t} is filled in.
+crossed_keys|The Crossed Keys|더 크로스드 키스
+nells|Nell's Cafe|넬스 카페
+golden_fry|Golden Fry|골든 프라이
+do_pool|Play pool for 50p|50펜스 넣고 포켓볼 치기
+pool_aim|Three reds, then the black, in nine shots. {use} holds the line.|빨간 공 셋, 그다음 검은 공. 아홉 번 안에 끝내야 한다. {use} 방향을 정한다.
+pool_force|The further back the cue, the harder. {use} lets it go.|큐를 뒤로 뺄수록 세게 나간다. {use} 친다.
+pool_in|In. {t} shots left.|들어갔다. {t}번 남았다.
+pool_miss|Not that one. {t} shots left.|안 들어갔다. {t}번 남았다.
+pool_black|Now the black. The bar goes a little quieter.|이제 검은 공이다. 술집이 조금 조용해진다.
+pool_white|The white went down after it. It comes back, looking hurt.|흰 공이 따라 들어갔다. 토라진 얼굴로 돌아온다.
+pool_early|The black, much too early. Somebody coughs politely.|검은 공이 너무 일찍 들어갔다. 누가 점잖게 헛기침을 한다.
+pool_both|Black and white together. In here they still talk about a man who did that.|검은 공과 흰 공이 같이 들어갔다. 여기선 그랬던 사람 얘기를 아직도 한다.
+pool_won|Cleared the table in {t}. A 50p appears on the cushion: next.|{t}번 만에 다 넣었다. 쿠션 위에 50펜스가 놓인다. 다음 도전자다.
+pool_end|Nine shots gone. Kevin says it is the table.|아홉 번을 다 썼다. 케빈 말로는 당구대 탓이다.
+do_jukebox|Put a record on, 20p|20펜스 넣고 노래 틀기
+juke_play|{t}|{t}
+do_keysbar|Ask the landlord|술집 주인에게 말 걸기
+keys_1|The pool table leans to the left. So did everybody in here, once.|당구대가 왼쪽으로 기울었어요. 여기 손님들도 한땐 다 그랬고요.
+keys_2|Nineteen weeks in 1989. That pie on the shelf is from week four.|1989년에 열아홉 주였죠. 저 선반 위 파이는 넷째 주 거예요.
+keys_3|Ronnie sings on Fridays. The brewery sends earplugs with the bitter.|금요일엔 로니가 노래해요. 양조장에서 맥주랑 귀마개를 같이 보내 주죠.
+keys_4|One hook is missing from that rack. Nobody asks whose.|저 걸이에 갈고리가 하나 비죠. 누구 건지는 아무도 안 물어봐요.
+keys_5|Port Athletic drew. In this house we call that a result.|포트 애슬레틱이 비겼어요. 우리 집에선 그걸 성과라고 하죠.
+do_tea|Ask for a mug of tea, 35p|차 한 머그 주문하기, 35펜스
+do_nellseat|Sit in the window|창가에 앉기
+tea_order|"Mug or MUG?" She has already decided.|“작은 머그, 큰 머그?” 이미 마음은 정하신 모양이다.
+tea_ready|"There you are, love. Window's free." The spoon could stand in it.|“여기 있어요. 창가 자리 비었네.” 숟가락이 설 만큼 진하다.
+tea_have|"You've got one, love. Drink that first."|“하나 들고 있잖아요. 그것부터 마셔요.”
+tea_none|A seat by the window, and nothing to drink. Nell clears her throat.|창가 자리다. 마실 것은 없다. 넬이 헛기침을 한다.
+tea_sit|{use} to drink. The mug is too hot to hold and too good to put down.|{use} 마신다. 들고 있기엔 뜨겁고 내려놓기엔 아깝다.
+tea_empty|The mug is empty. Nell has more.|머그가 비었다. 넬에게 더 있다.
+tea_day1|A man goes by with a ladder. A minute later he goes by the other way, without it.|사다리를 멘 남자가 지나간다. 일 분 뒤 빈손으로 돌아온다.
+tea_day2|It tastes of the urn. The urn tastes of 1962.|주전자 맛이 난다. 주전자에서는 1962년 맛이 난다.
+tea_day3|Somebody outside reads the stars in the window, counts his change and comes in.|밖에서 누가 창문의 별 모양 메뉴를 읽더니 잔돈을 세어 보고 들어온다.
+tea_day4|Behind you, eleven people agree that it was never a penalty.|뒤에서 열한 사람이 그건 절대 페널티가 아니었다고 입을 모은다.
+tea_rain1|The rain runs down one side of the glass and the steam down the other.|유리 바깥으로는 빗물이, 안쪽으로는 김이 흘러내린다.
+tea_rain2|Three people under one newspaper run past.|신문 한 장을 같이 쓴 세 사람이 뛰어간다.
+tea_early1|The early shift goes in as the late shift comes out. They nod like lodgers.|아침 조가 나가고 밤 조가 들어온다. 같은 하숙집 사람들처럼 고개만 끄덕인다.
+tea_early2|The milk float has got away from its milkman again.|우유 배달차가 또 배달원을 두고 혼자 굴러간다.
+tea_leaves|Only the leaves are left. {use} to read them.|찻잎만 남았다. {use} 잎점을 본다.
+leaf1|The leaves show a tall ship, a bridge, and a man who owes Nell four pounds.|큰 배 한 척과 다리 하나, 그리고 넬에게 사 파운드 빚진 남자가 보인다.
+leaf2|The leaves are quite clear: more tea.|찻잎의 뜻은 분명하다. 한 잔 더.
+leaf3|A key, and next to it a door. Or a sausage.|열쇠가 있고 그 옆에 문이 있다. 아니면 소시지다.
+leaf4|You will travel far and miss the last bus back.|멀리 떠났다가 돌아오는 막차를 놓칠 운세란다.
+leaf5|Something heavy will roll after you. The leaves think you are used to it.|무거운 것이 뒤에서 굴러올 운세다. 찻잎 생각엔 이미 익숙할 것 같다.
+leaf6|A bird. In this town that means a gull, and it has seen your sandwich.|새가 보인다. 이 도시에서 새란 갈매기다. 벌써 샌드위치를 봤다.
+do_chips|A small bag of chips, 85p|감자튀김 작은 봉지, 85펜스
+chips_order|"Small chips." He has the shovel in his hand before you finish.|“감자튀김 작은 거요.” 말이 끝나기도 전에 삽을 들었다.
+chips_salt|"Salt and vinegar?" {use} for yes. Wait for no.|“소금이랑 식초 쳐요?” {use} 친다. 싫으면 그냥 기다린다.
+chips_yes|"Good." He does it as if he were putting out a fire.|“그래야죠.” 불이라도 끄듯이 뿌린다.
+chips_no|"No?" The queue looks at its shoes.|“안 쳐요?” 줄 선 사람들이 자기 신발만 내려다본다.
+chips_yours|Wrapped, and hot as a brick. {use} tears a hole in the corner.|다 쌌다. 갓 구운 벽돌처럼 뜨겁다. {use} 귀퉁이를 뜯는다.
+chips_open|Steam. {use} for one more chip.|김이 오른다. {use} 하나씩 먹는다.
+chips_5|The first one burns, as it must.|첫 개는 입천장을 덴다. 원래 그렇다.
+chips_5_dry|The first one burns. It wanted vinegar.|첫 개는 입천장을 덴다. 역시 식초가 아쉽다.
+chips_4|From across the street a gull has done the sums.|길 건너 갈매기가 벌써 계산을 끝냈다.
+chips_2|The soft ones at the bottom are the best. Nobody admits it.|바닥에 깔린 눅눅한 게 제일 맛있다. 아무도 인정하지는 않는다.
+chips_gone|All gone. Your fingers will smell of vinegar until Thursday.|다 먹었다. 손가락에서 목요일까지 식초 냄새가 나겠다.
+chips_gone_dry|All gone. He forgives you, but he will remember.|다 먹었다. 용서는 받았지만, 저 사람은 기억할 것이다.

@@ -1,0 +1,495 @@
+# The people who answer the telephone (src/exchange_words.txt has what they say on it), and those who come with them.
+firm purbright | Purbright Radio & Television | 퍼브라이트 라디오 텔레비전 | Cheap Street 14 | electrical
+firm cormorants | the Three Cormorants | 세 가마우지 술집 | Dock Road 6 | pub
+firm wash | the launderette | 빨래방 | Abbey Road 40 | cleaner
+firm lostprop | the Lost Property Office | 분실물 보관소 | Station Parade 2 | second_hand
+firm toll | the Toll House Museum | 톨하우스 박물관 | Embankment 1 | gallery
+firm neptune | the Neptune Fish Bar | 넵튠 피시 바 | Wharf Road 52 | chippy
+
+@ pell f 1926-11-02 | Dorothy Pell | 도러시 펠
+is st=retired status=2.2 since=1957 tags=tea,crossword voice=2,2
+home Bankside 31
+was biscuits:packer 1941-1957
+kin late_husband | Arthur Pell | 아서 펠 | 1921-1988 heart m1948
+kin daughter | Joan Pell | 조앤 펠 | 1949 @Cardiff
+kin son | Keith Pell | 키스 펠 | 1951 @Toronto
+kin daughter | Sheila Pell | 실라 펠 | 1955 @Leeds
+tie lamb friend 1991
+tie weller next 1970
+up Born in Cinder Row, that isn't there. Father unloaded bananas and brought home the spiders. || 지금은 없는 신더 로에서 태어났어요. 아버지는 부두에서 바나나를 내리셨는데, 가끔 거미도 같이 데려오셨죠.
+ev 1941 The shelter at Tolliver's was under the flour store. When the bomb fell we came out white as brides. || 톨리버 공장 방공호는 밀가루 창고 밑이었어요. 폭탄이 떨어졌는데, 다들 신부처럼 하얘져서 나왔죠.
+ev 1948 Arthur rang me every night for a month and never spoke. I married him to find out what it was. || 아서가 한 달 동안 매일 밤 전화를 걸고는 말을 안 했어요. 무슨 말인지 알아내려고 결혼했죠.
+ev 1974 Keith went to Canada with my good suitcase. He was right to. I've never said so in a letter. || 키스가 제 좋은 가방을 들고 캐나다로 갔어요. 잘한 일이죠. 편지에 그렇게 쓴 적은 없지만.
+ev 1988 Arthur went in the chair with the recorder on. There's eleven minutes of him not saying anything. I've never taped over it. || 아서는 녹음기를 켜 둔 채 의자에서 갔어요. 아무 말도 안 하는 소리가 십일 분 담겨 있죠. 그 위에 다른 걸 녹음한 적은 없어요.
+manner Short, dry, and calls everybody dear, including bailiffs. || 짧고 건조하다. 집행관한테도 ‘젊은이’라고 부른다.
+habit I pencil everything on the calendar, and then I don't look at it. || 달력에 뭐든 연필로 적어 두는데, 적고 나면 안 봐요.
+habit I put change in a dish for whoever's short. I count it. I don't say. || 모자란 사람 쓰라고 접시에 잔돈을 둬요. 세어는 보는데, 말은 안 해요.
+fear The stairs, and being grateful. || 계단, 그리고 남한테 신세 지는 거요.
+regret I told Keith he'd be back in a year. I said it nastily. || 키스한테 일 년이면 돌아올 거라고 했어요. 못되게 말했죠.
+proud Nobody ever left this house owing and ashamed. Owing, yes. || 빚지고 나간 사람은 있어도, 창피해하며 나간 사람은 없어요.
+issue
+o 03-01 wary | A Mr Harcourt wants to buy Bankside, thirty-one to thirty-seven. He says 'the terrace', as if we weren't in it. || 하코트라는 사람이 뱅크사이드 31번지부터 37번지까지를 사겠대요. 우리가 안에 사는데 ‘그 연립’이라고 부르더군요.
+s 03-01 | It's thirty-nine thousand. The roof wants nine, and I've got the pension and a dish of tens. || 삼만 구천 파운드래요. 지붕 고치는 데만 구천이 드는데, 저한테는 연금이랑 잔돈 접시뿐이죠.
+d 03-01 | He's to have his answer by the ninth of May. Weller next door has already said yes, in a whisper. || 오월 구 일까지 답을 달래요. 옆집 웰러는 벌써 그러겠다고 했어요, 아주 작은 소리로.
+c 03-01 | Keith wrote. 'Sell it, Mum, come here.' It's a kind letter. I've put it where I can't see it. || 키스가 편지를 했어요. ‘엄마, 팔고 여기로 와요.’ 다정한 편지죠. 안 보이는 데 치워 놨어요.
+t 03-01 tired | I went up to do your room and I couldn't get down again, not for an hour. I sat on your bed and listened to the river. || 그 방을 치우러 올라갔다가 한 시간을 못 내려왔어요. 침대에 앉아 강물 소리를 들었죠.
+o 05-10! calm | I said no to Mr Harcourt. He asked was I sure, and I said I'd been sure since 1957. || 하코트 씨한테 싫다고 했어요. 확실하냐길래, 1957년부터 확실했다고 했죠.
+d 05-10! | He's bought either side of me. Now I've to decide if I mind. || 그 사람이 양쪽 집을 다 샀어요. 이제 신경을 쓸지 말지 정해야죠.
+o 09-02 calm | They've started on Weller's. There's a hole where his kettle was. I bang back. || 웰러네 공사를 시작했어요. 주전자 있던 자리에 구멍이 났죠. 전 맞받아 벽을 두드려요.
+btw lamb | She's the only one who wants to know what I had for dinner on a Tuesday in 1951. || 1951년 어느 화요일에 저녁으로 뭘 먹었는지 궁금해하는 사람은 그 애뿐이에요.
+btw weller | He's lived the other side of my wall since 1970 and I've heard him cry twice. I sent a pie, both times, and said I'd made too much. || 1970년부터 벽 하나 사이에 살았어요. 우는 소리를 두 번 들었죠. 두 번 다 파이를 보내고, 너무 많이 구웠다고 했어요.
+know weller yes | He's signed. He came round to borrow sugar and went home without it. || 웰러는 서명했어요. 설탕을 빌리러 와서는 그냥 갔죠.
+hello Push as if you mean it. There. Tea's made, and it's been made a while. || 문은 진심으로 미세요. 됐네. 차는 끓여 놨어요, 좀 됐지만.
+
+@ weller m 1931-04-19 | Stanley Weller | 스탠리 웰러
+is st=retired status=1.9 since=1970 voice=2,0
+home Bankside 33
+was port:tally 1953-1984
+kin late_wife | Eileen Weller | 아일린 웰러 | 1933-1992 cancer m1956
+tie primmer work 1960
+up Eldest of five in Star Court. I was the one with the boots. || 스타 코트에서 다섯 남매 맏이로 컸어요. 장화는 제 차지였죠.
+ev 1953 I counted sacks on the port. You called the number and the other fellow called it back, and if you agreed you were both wrong. || 항만에서 자루를 셌어요. 이쪽이 숫자를 부르면 저쪽이 되받는데, 둘이 맞으면 둘 다 틀린 거였죠.
+ev 1984 Boxes. You don't tally a box. You tally the paper, and the paper doesn't answer back. || 컨테이너가 왔어요. 상자는 셀 게 없어요. 서류를 세는데, 서류는 되받아 부르질 않죠.
+ev 1992 Eileen went in the November. She'd labelled everything in the freezer up to March. || 아일린은 십일월에 갔어요. 냉동실엔 삼월 것까지 이름표를 붙여 놨더군요.
+manner Low voice, eyes on the wall, numbers for everything. || 낮은 목소리로 벽을 보며 말하고, 뭐든 숫자로 말한다.
+habit I still say the number out loud when I shut a door. || 문을 닫을 때마다 아직도 소리 내어 번호를 불러요.
+fear Mrs Pell finding out from somebody else. || 펠 부인이 딴 사람한테서 듣는 거요.
+issue
+o 03-01 tired | I'm selling. There. Bankside thirty-three, to a Mr Harcourt. || 집을 팔아요. 뱅크사이드 33번지요, 하코트 씨한테.
+s 03-01 | Forty-one thousand, and I've signed, and Dorothy next door thinks I'm still deciding. If I go she's got a building site for a neighbour. || 사만 천 파운드에 벌써 서명했는데, 옆집 도러시는 제가 고민 중인 줄 알아요. 제가 가면 그 집 옆은 공사장이 되죠.
+d 03-01 | I move on the thirtieth of June, to a flat with a cord you pull. I've to tell her before a van does. || 유월 삼십 일에 비상 줄 달린 아파트로 옮겨요. 이삿짐 차보다 제가 먼저 말해야 하는데.
+t 03-01 | I've gone round four times. I come back with sugar. I've got eleven bags of sugar. || 네 번이나 찾아갔어요. 매번 설탕만 얻어 와요. 설탕이 열한 봉지나 됐죠.
+o 05-02 tired | I told her. She said 'I know, Stan, I heard you practising'. Through the wall. || 말했어요. ‘알아요, 스탠, 연습하는 소리 들었어요’ 하더군요. 벽 너머로요.
+o 12-20! calm | I go after Christmas now, there was a delay with the cord. She's knitting me something with no sleeves. || 비상 줄 때문에 늦어져서 크리스마스 지나고 가요. 도러시가 소매 없는 걸 떠 주고 있어요.
+btw pell | She's been the other side of the wall longer than I was married. I know when she's boiled an egg. || 결혼 생활보다 더 오래 벽 하나를 같이 썼어요. 달걀 삶는 소리도 알죠.
+
+@ purbright m 1938-09-14 | Leonard Purbright | 레너드 퍼브라이트
+is status=2.8 since=1966 voice=1,3 tags=records
+home over Cheap Street 14
+work purbright:shopkeeper 1966
+tie finch friend 1979
+up Over a wireless shop in Mill Lane. I could tell the valves by the smell. || 밀 레인의 라디오 가게 위층에서 컸습니다. 진공관은 냄새로 구별했지요.
+ev 1953 Eleven families came to watch the Coronation on our nine inches. My father stood by the set in a suit, as if he'd made her. || 대관식 날 열한 집이 우리 구 인치 화면 앞에 모였습니다. 아버지는 양복을 입고 옆에 서 계셨죠. 여왕을 직접 만든 사람처럼요.
+ev 1966 I opened on the day of the Final. I sold one set, and he brought it back at full time. || 월드컵 결승 날에 가게를 열었습니다. 한 대 팔렸는데, 경기가 끝나자 반품하더군요.
+ev 1979 There was a Miss Avery, and a stereogram. She said choose. I've thought since that she was joking. || 에이버리 양과 전축이 있었습니다. 고르라더군요. 지금 생각하면 농담이었던 것 같습니다.
+manner Speaks like a leaflet that has been hurt. || 상처받은 사용 설명서처럼 말한다.
+habit I leave the window on all night. Somebody's always stood there, about three. || 진열창을 밤새 켜 둡니다. 새벽 세 시쯤이면 꼭 누가 서 있거든요.
+want To sell one thing to somebody who'll never need me again, and mind. || 다시는 저를 찾을 일 없는 물건을 하나 팔고, 서운해해 보고 싶습니다.
+regret The stereogram. It hums on the left. || 전축이요. 왼쪽에서 잡음이 납니다.
+issue
+o 03-01 wary | The warehouse out by the Ringway sells a television for less than I pay for one. || 순환 도로 옆 대형 매장에서는 텔레비전을 제가 들여오는 값보다 싸게 팝니다.
+s 03-01 | I took four hundred and six pounds in the last week of March, and two hundred of that was a mistake I shall have to give back. || 삼월 마지막 주 매상이 사백육 파운드인데, 그중 이백은 잘못 받은 돈이라 돌려줘야 합니다.
+d 03-01 | Kemp's would have the shop off me by midsummer. Or I stop selling them and only mend them, which I'm good at, and nobody pays for. || 켐프 부동산이 한여름까지 가게를 넘기라더군요. 아니면 팔기를 관두고 고치기만 하든지요. 잘하는 일인데 돈을 내는 사람이 없지요.
+t 03-01 | It's a boy called Leon who stands at the window. I leave it on for him. I've never told him the shop has a door. || 진열창 앞에 서 있는 건 리언이라는 아이입니다. 그 애 때문에 켜 두지요. 가게에 문도 있다고는 아직 말 못 했습니다.
+o 06-25 calm | I've taken the prices down and put a sign up: 'Mended'. Only that. There was a queue. It was two people, but they'd formed one. || 가격표를 떼고 ‘고칩니다’라고만 써 붙였습니다. 줄이 생기더군요. 두 명이었지만 줄은 줄이지요.
+o 11-07! calm | Tonight they close the television down for the last time. I'm leaving one set on in the window for it. || 오늘 밤 텔레비전이 마지막으로 방송 종료를 합니다. 진열창에 한 대 켜 둘 겁니다.
+btw finch | He rang me in 1979 by mistake and we've had supper on Wednesdays since. Neither of us has ever used the word. || 1979년에 전화를 잘못 거신 뒤로 수요일마다 저녁을 먹습니다. 친구라는 말은 둘 다 써 본 적 없지요.
+know tolley no | He bought the best answering machine I had, and has been in twice to ask if it's working. || 데릭 톨리는 제일 좋은 응답기를 사 갔는데, 고장 난 게 아니냐고 두 번이나 왔습니다.
+
+@ gant m 1946-01-30 | Ronald Gant | 로널드 갠트
+is status=2.7 since=1979 tags=pub,rovers voice=0,1
+home over Dock Road 6
+work cormorants:landlord 1979
+was port:docker 1962-1979
+kin wife | Maureen Gant | 모린 갠트 | 1948 here barmaid@cormorants m1970
+kin daughter | Kerry Gant | 케리 갠트 | 1974 here
+tie tolley friend 1981
+tie primmer work 1962
+tie tarn_h foe 1996
+up Lobster Alley, then the estate when they pulled it down. My mother swept the balcony as if it was the alley. || 로브스터 앨리에서 살다가, 철거되고 단지로 갔어요. 어머니는 발코니를 골목처럼 쓰셨죠.
+ev 1962 I went on the docks behind my father, and then in front of him, and then he wasn't there. || 아버지 뒤를 따라 부두에 나갔다가, 앞서 걷게 됐다가, 어느 날 돌아보니 안 계셨어요.
+ev 1979 Took the severance and bought the lease. It says The Anchor over the door still. Three brothers called Cormorant had it before the first war and nobody's ever said the other name. || 퇴직금으로 이 술집을 샀어요. 간판엔 아직 ‘디 앵커’라고 돼 있죠. 일차 대전 전에 성이 가마우지인 삼 형제가 했던 집이라, 아무도 간판대로 안 불러요.
+ev 1989 We came second in the quiz to a team of nuns. || 퀴즈 대회에서 수녀님 팀한테 져서 이 등을 했어요.
+manner Loud, quick, answers before you've asked. || 크고 빠르게, 묻기도 전에 대답한다.
+habit I do the crossword on a beer mat and let the regulars finish it wrong. || 받침 종이에 십자말풀이를 적어 두고, 단골들이 틀리게 채우도록 놔둬요.
+proud I've never had a glass thrown. I've had one put down very hard. || 우리 집에서 잔을 던진 사람은 없어요. 아주 세게 내려놓은 사람은 있었죠.
+issue
+o 03-01 wary | Tarn's might be sold, and Tarn's is my landlord. || 탄 양조장이 팔릴지도 모르는데, 거기가 우리 건물주예요.
+s 03-01 | A big brewery'd put four hundred a week on the rent and a machine in the corner that sings. Maureen says she's not pouring beer next to a machine that sings. || 큰 회사가 들어오면 세가 주에 사백 파운드 오르고 구석에 노래하는 기계가 들어와요. 모린은 그런 기계 옆에선 맥주 못 따르겠대요.
+d 03-01 | Harry Tarn's asked the tenants to put in twenty thousand each and buy it with him. By the sixteenth of May. I've got eleven. || 해리 탄이 임차인들더러 이만 파운드씩 내고 같이 사자네요. 오월 십육 일까지요. 전 만 천밖에 없어요.
+t 03-01 | I'd have it if I asked Derek. He's got money he can't explain. That's why I haven't asked. || 데릭한테 말하면 돈이 나와요. 설명 못 할 돈이 있거든요. 그래서 말 못 하는 거죠.
+o 05-17! cheerful | We've bought a brewery. Eleven publicans. We had the meeting here and I still had to tell them to go home. || 우리가 양조장을 샀어요. 술집 주인 열한 명이서요. 여기서 회의를 했는데, 문 닫을 땐 역시 제가 내쫓아야 했죠.
+btw tolley | He's drunk in my bar sixteen years and I couldn't tell you what he does. I've asked. He said 'this and that', and then he bought a round so I'd stop. || 십육 년을 우리 집에서 마셨는데 뭐 하는 사람인지 몰라요. 물었더니 ‘이것저것’ 하고는, 그만 물으라고 다들 한 잔씩 돌리더군요.
+know tolley yes | He left half a pint. He's never left half a pint. || 데릭이 술을 반이나 남기고 갔어요. 그런 적이 없는 사람이.
+
+@ tolley m 1957-07-08 | Derek Tolley | 데릭 톨리
+is status=2.6 since=1983 tags=pub,records,smoker,car voice=0,9
+home Alma Street 22
+work own:decorator 1986 | paints houses, and one or two other things | 집 칠하는 일, 그리고 이것저것
+was sea:seaman 1974-1984
+kin mother | Rita Tolley | 리타 톨리 | 1933 @Marsh_End
+kin cousin | Alan Tolley | 앨런 톨리 | 1955 @Hong_Kong
+tie undertow friend 1994
+tie gant friend 1981
+up Dad was away and then he was away. Mum did the football pools and the shouting. || 아빠는 바다에 있었고, 그다음엔 그냥 없었어요. 엄마는 축구 복권이랑 고함을 맡았죠.
+ev 1974 Went to sea at sixteen. I was sick to Lisbon and homesick to Lagos. || 열여섯에 배를 탔어요. 리스본까진 뱃멀미, 라고스까진 향수병이었죠.
+ev 1984 Came off a ship at Hong Kong and stopped with Alan a year. He taught me to solder. || 홍콩에서 배를 내려 사촌 앨런네서 일 년 있었어요. 거기서 납땜을 배웠죠.
+ev 1994 Somebody asked me if I could carry a thing up a tower block and not ask what it was. It was an aerial. || 누가 고층 아파트에 물건 하나만 올려 달라더군요. 뭔지는 묻지 말고요. 안테나였어요.
+manner Denies it first and then finds out what it was. || 일단 아니라고 하고, 그다음에 뭔지 물어본다.
+habit I'm up till four. It's when the telephone's quiet. || 새벽 네 시까지 안 자요. 그때가 전화가 조용하거든요.
+fear A knock with a clipboard in it. || 서류판 든 사람이 문 두드리는 거요.
+regret I've got a daughter in Lisbon who's twelve and can swim. I've got that from a postcard. || 리스본에 열두 살 딸이 있는데 수영을 할 줄 안대요. 엽서로 알았죠.
+issue
+o 03-01 wary | I've mislaid a cassette. It's nothing. If anybody asks, it's nothing. || 카세트테이프를 하나 잃어버렸어요. 별거 아니에요. 누가 물으면 별거 아니라고 해 줘요.
+s 03-01 | Side one's music. Side two's got the street the aerial's on, and four voices, and one of them's mine being clever. || 앞면은 음악인데, 뒷면에 안테나 있는 거리 이름이랑 네 사람 목소리가 들어 있어요. 하나는 잘난 척하는 제 목소리고요.
+d 03-01 | Either I tell the others tonight and they move the mast, or I find it first. I've been in every phone box between here and the mole. || 오늘 밤에라도 애들한테 말하고 안테나를 옮기든지, 제가 먼저 찾든지예요. 방파제까지 공중전화는 다 뒤졌어요.
+t 03-01 scared | At the very end there's the tones, the ones that open the exchange. I sang them. I was showing off to a girl in a telephone survey. || 맨 끝에 전화국을 여는 신호음이 있어요. 제가 입으로 냈죠. 전화 설문 하는 아가씨한테 자랑하느라고요.
+o 04-20 tired | I told them. They laughed. That's worse. They moved the mast in a pram. || 다 털어놨어요. 웃더군요. 그게 더 나빠요. 안테나는 유모차에 실어 옮겼죠.
+o 07-04! calm | Alan's home from Hong Kong, with eleven suitcases. He's in my front room looking for the harbour. || 앨런이 홍콩에서 가방 열한 개를 들고 돌아왔어요. 우리 집 거실에서 항구를 찾고 있죠.
+btw gant | Ron never asks. He asked once. I'd tell him, if he'd ask twice. || 론은 안 물어봐요. 딱 한 번 물었죠. 두 번만 물으면 말할 텐데.
+know undertow yes | It's not on the tower any more. That's all I'm saying, and I've said it. || 안테나는 이제 그 건물에 없어요. 여기까지만 말할게요. 벌써 말했지만.
+
+@ undertow f 1971-02-11 | Bronwen Achebe-Hill | 브론웬 아체베힐
+is org=british status=2.3 since=1994 tags=records,worker voice=0,9 edu=2
+home tower Lapwing House 93
+work library:librarian 1994 | assistant at the City Library, days | 시립 도서관 보조 사서, 낮에는
+kin mother | Ngozi Achebe | 응고지 아체베 | 1944 @Cardiff
+kin father | Gwyn Hill | 그윈 힐 | 1940-1993 heart
+tie thring work 1994
+tie tolley friend 1994
+up Bute Street. Two grandmothers, two languages, one record player, and I had charge of the arm. || 카디프 뷰트 스트리트에서 컸어요. 할머니 둘, 언어 둘, 전축 하나. 바늘은 제 담당이었죠.
+ev 1983 My dad let me stay up for the shipping forecast. I thought it was a poem about somebody called Dogger. || 아빠가 해상 예보까지 듣고 자게 해 줬어요. 도거라는 사람 얘기를 쓴 시인 줄 알았죠.
+ev 1993 He died in the February. I'd a tape of him saying 'is it on?' I played it to nobody for a year. || 아빠는 이월에 돌아가셨어요. ‘이거 켜졌니?’ 하는 목소리가 테이프에 있죠. 일 년 동안 혼자만 들었어요.
+ev 1995 First night on the air we'd three listeners and one of them was the caretaker, coming up the stairs. || 첫 방송 날 청취자가 셋이었는데, 하나는 계단을 올라오던 관리인이었어요.
+manner Quiet and exact by day; asks the question under the question. || 낮에는 조용하고 정확하며, 질문 밑에 있는 질문을 한다.
+habit I put a hand over the microphone when I laugh. There isn't one, days. || 웃을 때 마이크를 가려요. 낮엔 마이크도 없는데.
+want A licence. I'd frame it, and then I'd miss the stairs. || 정식 허가증이요. 액자에 걸어 놓고, 계단이 그립겠죠.
+issue
+o 03-01 wary | I'm not sleeping much. I've got something I do, evenings. || 요즘 잠을 별로 못 자요. 저녁마다 하는 일이 좀 있어서.
+s 03-01 | If it came out the library'd have to let me go. It's City Hall that pays us both, me and the man who's looking. || 알려지면 도서관에서 잘려요. 저도, 저를 찾는 사람도 다 시청에서 월급을 받거든요.
+d 03-01 | There's a proper licence going, for a town this size, once. The form's due on the thirtieth of May and it wants a name and an address. || 이만한 도시에 정식 허가가 딱 하나 나와요. 오월 삼십 일까지 신청인데, 이름이랑 주소를 적어야 하죠.
+c 03-01 | It's Undertow. The station. That's me, the one who says 'you've reached nobody'. || 언더토요. 그 방송. ‘아무 데도 아닌 곳에 거셨습니다’ 하는 게 저예요.
+t 03-01 scared | A man from the Ministry comes into the library to do his reports. Geoffrey. He asked me which book I'd recommend on aerials. I recommended one. || 전파 단속하는 사람이 도서관에 와서 보고서를 써요. 제프리요. 안테나 책을 추천해 달라길래, 추천해 줬죠.
+o 05-31! wary | I sent the form. I put my name on it. It looked like somebody else's. || 신청서를 보냈어요. 제 이름을 적었는데, 남의 이름 같더군요.
+o 09-18 cheerful | We've got it, the licence. From January. Geoffrey sent a card. It said 'I did wonder'. || 허가가 나왔어요, 일월부터요. 제프리가 카드를 보냈어요. ‘그럴 것 같더라니’라고요.
+btw tolley | Derek's never once been on time and never once let us down, and I don't know how he does both. || 데릭은 한 번도 제시간에 온 적이 없고, 우리를 실망시킨 적도 한 번 없어요. 어떻게 둘 다 되는지 모르겠어요.
+know thring yes | She knows. She stamped my hand once, by accident, and it was the return date of a book about pirates. || 관장님은 알아요. 한번은 실수로 제 손에 도장을 찍었는데, 해적에 관한 책 반납일이었거든요.
+
+@ thring f 1941-06-23 | Marian Thring | 매리언 스링
+is status=3 since=1972 edu=2 voice=1,0
+home Library Road 31
+work library:librarian 1964 | librarian of the City Library | 시립 도서관 사서
+kin sister | Enid Thring | 이니드 스링 | 1938 @Aberdeen
+tie undertow work 1994
+tie verger friend 1980
+up The manse at Netherfold. We weren't allowed to run, so we read. || 네더폴드 목사관에서 자랐습니다. 뛰면 안 되니까 읽었지요.
+ev 1964 On my first day a man fell asleep under Astronomy. I put a cushion there the next morning. It's still there. || 출근 첫날 천문학 서가 밑에서 어떤 분이 잠드셨습니다. 이튿날 방석을 갖다 놨는데, 아직 있습니다.
+ev 1986 They took the cards out and put in a screen. I kept the drawer for F. || 목록 카드를 빼고 화면을 들여놨습니다. F 서랍은 제가 간직했지요.
+manner Whispers, even in the street, and people lean in. || 길에서도 속삭이는데, 그래서 다들 귀를 기울인다.
+habit I correct the graffiti. Only the spelling. || 낙서를 고칩니다. 철자만요.
+belief Everybody who comes in out of the rain picks something up in the end. || 비 피하러 들어온 사람도 결국 뭔가를 집어 듭니다.
+issue
+o 03-01 angry | City Hall want to shut the reading room on Library Road and put the books where people shop. || 시청에서 라이브러리 로드 열람실을 닫고 책을 쇼핑하는 데로 옮기겠답니다.
+s 03-01 | There's a man who comes every day to the second table. He is reading everything, in order. He's at H. If we shut in September he'll never know how it ends. || 두 번째 책상에 매일 오는 분이 있습니다. 모든 책을 순서대로 읽는데 이제 H입니다. 구월에 닫으면 끝을 못 보시지요.
+d 03-01 | The committee's on the twenty-second of May. I may speak for three minutes. I've not spoken above a whisper since 1964. || 오월 이십이 일 위원회에서 삼 분 동안 말할 수 있답니다. 1964년 이후로 큰 소리를 내 본 적이 없는데요.
+t 03-01 | I could retire, and be gone before they carry out a shelf. I've written the letter. It's in the F drawer. || 책장 하나 나가기 전에 은퇴할 수도 있습니다. 편지는 써 놨습니다. F 서랍에 있지요.
+o 05-23! cheerful | I whispered. All three minutes. The whole chamber stopped rustling to hear. They've put it off till next year. || 삼 분 내내 속삭였습니다. 다들 숨을 죽이고 듣더군요. 내년으로 미뤄졌습니다.
+btw undertow | She's the best assistant I've had, and she yawns until eleven. I set my watch by when it stops. || 제가 데리고 있던 사람 중 제일 낫습니다. 열한 시까지 하품을 하지만요. 하품이 멎는 걸로 시계를 맞추지요.
+know reader no | They say he used to be a judge. He asked me once what a comma was for, so I don't think so. || 판사였다는 소문이 있습니다. 쉼표가 뭐 하는 거냐고 물으신 적이 있으니 아니겠지요.
+
+@ reader m 1939-10-01 | Cyril Oakes | 시릴 오크스
+is st=idle status=1.2 since=1995 tags=books,poor voice=0,0
+home mission 11
+was fish:deckhand 1955-1978
+tie thring friend 1995
+tie captain_m next 1995
+up A home at Coldharbour. There were ninety of us and one book, and it had been left out in the rain. || 콜드하버 고아원에서 컸소. 아흔 명에 책이 한 권이었는데, 비를 맞은 책이었지.
+ev 1955 I went on the trawlers. I couldn't read the articles. I made my cross very neat. || 트롤선을 탔소. 계약서를 못 읽어서, 십자표를 아주 반듯하게 그렸지.
+ev 1978 I should have sailed on the Good Intent. I'd a tooth. She went down with nine and I had my face in a towel. || 굿 인텐트호를 탈 차례였는데 이가 아팠소. 배는 아홉을 데리고 가라앉고, 난 수건에 얼굴을 묻고 있었지.
+ev 1994 A girl at the Seamen's Rest taught me to read. I was fifty-five. First thing I read was 'pull'. I'd been pushing that door a year. || 선원 쉼터 아가씨가 글을 가르쳐 줬소. 쉰다섯에. 처음 읽은 말이 ‘당기시오’였는데, 그 문을 일 년이나 밀고 다녔더군.
+manner Slow. Sounds a word out if it's new to him, and isn't ashamed. || 천천히 말한다. 새 낱말은 소리 내어 짚어 보고, 부끄러워하지 않는다.
+habit I start at the top left. I'll not be hurried. || 맨 왼쪽 위부터 읽소. 재촉은 안 받아.
+want To get to Z. I want to see what they've put there. || Z까지 가는 거요. 거기 뭘 놔뒀는지 보고 싶소.
+issue
+o 03-01 calm | I'm reading the library. I'm at H. || 도서관을 읽는 중이오. 이제 H.
+s 03-01 | They say it'll shut in September. I read forty pages a day. I've done the sum. It comes out at L. || 구월에 닫는다더군. 하루에 마흔 쪽 읽는데, 계산해 보니 L까지요.
+d 03-01 | Mrs Oram wants the nine names read out on the pier next January, twenty years on. She's asked me. I can read now. I've no excuse. || 내년 일월이면 이십 년인데, 오럼 부인이 아홉 사람 이름을 읽어 달라더군. 이젠 읽을 줄 아니 핑계도 없소.
+t 03-01 tired | It wasn't a tooth. I'd had a dream. You can't tell a widow it was a dream. || 이가 아팠던 게 아니오. 꿈을 꿨지. 과부한테 꿈 때문이었다고는 말 못 하잖소.
+o 05-24! cheerful | They're not shutting. I've gone back and read the bit of G I skipped. || 안 닫는다더군. G에서 건너뛴 데로 돌아가 읽고 있소.
+o 10-20 wary | I told Mrs Oram I'd do it. I practise the names on the mole. It's only nine. It takes me all afternoon. || 오럼 부인한테 하겠다고 했소. 방파제에서 이름을 연습하지. 아홉뿐인데 오후가 다 가.
+btw thring | She's never once asked me why H. || 왜 H냐고 한 번도 안 묻더군.
+know undertow yes | That girl's voice. I hear it at night, on the wireless, saying she's nobody. I haven't told her I know. || 그 아가씨 목소리 말이오. 밤에 라디오에서 자기는 아무도 아니라고 하더군. 안다고는 말 안 했소.
+
+@ verger m 1929-03-07 | Hubert Askew | 휴버트 애스큐
+is faith=church status=2.3 since=1960 tags=deaf,churchgoer voice=1,0
+home Paternoster Lane 1
+work minster:verger 1960
+kin wife | Freda Askew | 프리다 애스큐 | 1931 here m1955
+tie organist work 1974
+tie thring friend 1980
+up Bell Yard. I was asleep under eight bells before I could walk. || 벨 야드에서 자랐습니다. 걷기도 전에 종 여덟 개 밑에서 잤지요.
+ev 1960 I rang the great bell for the first time with my hands and the last time with my hearing. || 1960년에 큰 종을 처음 쳤습니다. 손으로는 처음, 귀로는 마지막이었지요.
+ev 1977 A bride went up the tower instead of the aisle. Two hundred and eleven steps in satin. I brought her a chair. || 신부가 통로 대신 탑으로 올라간 적이 있습니다. 공단 드레스로 211계단을요. 의자를 갖다드렸지요.
+ev 1987 The storm took the pinnacle. It came through the vestry roof and stopped one yard from the wine. || 폭풍에 작은 첨탑이 떨어졌습니다. 성구실 지붕을 뚫고 포도주에서 한 걸음 앞에 멈췄지요.
+manner Courteous, and answers the question he thinks you asked. || 정중하게, 자기가 들었다고 생각하는 질문에 대답한다.
+habit I count everybody up the tower and I count them down. || 탑에 올라간 사람을 세고, 내려온 사람을 또 셉니다.
+proud I have never yet been one short. || 아직 한 명도 모자란 적이 없습니다.
+issue
+o 03-01 tired | We are four thousand pounds short of a roof. The comet has brought in three hundred and twelve. || 지붕 값이 사천 파운드 모자랍니다. 혜성 덕에 삼백십이 파운드가 들어왔지요.
+s 03-01 | If it isn't on by the winter the Dean will have to close the north side, and that is where the names are, from both wars. || 겨울 전에 못 고치면 북쪽을 닫아야 하는데, 거기에 두 번의 전쟁에서 못 돌아온 이름들이 있습니다.
+d 03-01 | They've offered me a device for my ears. It is this week or never, at my age. Then I should hear the bell. I've been deaf to it so kindly. || 보청기를 맞추라는데, 이 나이엔 지금 아니면 못 한답니다. 그러면 종소리가 들리겠지요. 여태 고맙게도 안 들렸는데.
+t 03-01 | In March I counted eleven down out of twelve. I went up in the dark. It was a coat. || 삼월에 열두 명이 올라가 열한 명이 내려왔습니다. 캄캄한 데를 다시 올라갔더니, 외투더군요.
+o 07-01 wary | I have the device. My wife says 'Hubert, you needn't shout'. Forty-two years. || 보청기를 꼈습니다. 아내가 ‘여보, 소리 안 질러도 돼요’ 하더군요. 사십이 년 만에요.
+o 10-05 cheerful | The roof is on. The last four hundred came in a sock. It had 'for the draught' pinned to it. || 지붕을 올렸습니다. 마지막 사백 파운드는 양말에 담겨 왔지요. ‘외풍에’라고 적혀 있더군요.
+btw organist | We've worked thirty yards apart since 1974. She plays, and I nod, and I have never told her I can't hear a note. || 1974년부터 서른 걸음 거리에서 일했습니다. 그분이 치면 저는 고개를 끄덕이지요. 한 음도 안 들린다고는 말 못 했습니다.
+
+@ quill f 1935-12-21 | Imogen Quill | 이머전 퀼
+is edu=3 status=3.4 since=1969 st=retired voice=0,5
+home Observatory Road 3
+was college:lecturer 1961-1995
+tie blake_b friend 1996
+tie lusk_p next 1978
+job astronomer, retired, or so they think || 천문학자. 은퇴했다고들 하는데 본인은 아니라고 한다
+up A vicarage with a flat roof. I was sent up there for asking things. || 지붕이 평평한 목사관에서 자랐어요. 질문이 많다고 지붕으로 쫓겨났죠.
+ev 1953 Cambridge had a telescope and a rule about ladies and ladders. I wore trousers and a cap for a term. || 케임브리지엔 망원경이 있었고, 여학생은 사다리에 못 올라간다는 규칙도 있었어요. 한 학기 동안 바지에 모자를 쓰고 다녔죠.
+ev 1961 I came to a town with one street lamp on the hill. I've written to the council about every one since. || 언덕에 가로등이 하나뿐인 도시로 왔어요. 그 뒤로 새로 생길 때마다 시청에 편지를 썼죠.
+ev 1986 Halley's. I waited thirty years for it, and it rained. || 핼리 혜성이요. 삼십 년을 기다렸는데 비가 왔어요.
+manner Brisk, wide awake at the wrong end of the day. Forgets to say goodbye. || 밤낮이 바뀐 채로 또랑또랑하고, 인사도 없이 끊는다.
+habit I walk about with one eye shut. It's saving itself. || 한쪽 눈을 감고 걸어요. 밤에 쓰려고 아끼는 거죠.
+belief It's perfectly good light. It's just been a long time on the way. || 아주 멀쩡한 빛이에요. 오는 데 오래 걸렸을 뿐이죠.
+issue
+o 03-01 cheerful | There's a comet. Go and look at it, and don't look at it. Look beside it. || 혜성이 왔어요. 가서 봐요. 똑바로 보지 말고, 옆을 봐요.
+s 03-01 | It's my left eye. I've got the right one and perhaps two winters. I have kept a drawing of every clear night since 1961, and I'd like somebody to have them. || 왼쪽 눈이 안 보여요. 오른쪽으로 볼 수 있는 겨울도 아마 두 번. 1961년부터 맑은 밤마다 그린 그림이 있는데, 누가 가져가면 좋겠어요.
+d 03-01 | There's an eclipse on the sixteenth of September, and a man called Blake who's never seen one and never will, and I've said I'd describe it. How do you describe that? || 구월 십육 일에 월식이 있는데, 블레이크라는 분은 한 번도 못 봤고 앞으로도 못 봐요. 말로 들려주기로 했죠. 그걸 어떻게 설명하죠?
+t 03-01 tired | I've been practising. I go up with my eyes shut. I'd thought it was for him. || 연습을 하고 있어요. 눈을 감고 올라가 보죠. 그분 때문에 하는 줄 알았는데 말이에요.
+o 09-17! calm | I did it. Seven sixteen, out of the sea. I said 'it's like the last of a fire', and he said 'I know what that is', and then we didn't talk. || 했어요. 일곱 시 십육 분, 바다에서요. ‘꺼져 가는 불 같아요’ 했더니 ‘그건 압니다’ 하더군요. 그러고는 둘 다 말이 없었죠.
+btw blake_b | He listens better than most people look. || 그분은 남들이 보는 것보다 더 잘 들어요.
+btw lusk_p | He once handed me back a glove I hadn't lost yet. || 한번은 잃어버리지도 않은 장갑을 돌려주더군요.
+
+@ blake_b m 1933-05-16 | Barnaby Blake | 바너비 블레이크
+is st=retired status=2 since=1964 voice=0,2 tags=blind,records
+home Almoner's Road 12
+was direct:caller 1990-1993
+was telephones:operator 1955-1990
+kin wife | Connie Blake | 코니 블레이크 | 1938 here m1961
+tie quill friend 1996
+up Born blind, in Tallow Yard. I knew the whole street by its coughs. || 태어날 때부터 앞을 못 봤어요. 탤로 야드에서요. 온 골목을 기침 소리로 알았죠.
+ev 1955 The exchange took me on because I could hear a wrong number before they'd finished it. || 전화국에서 절 뽑은 건, 번호를 다 부르기도 전에 틀린 걸 알아듣기 때문이었어요.
+ev 1961 Connie rang to complain. She was on for forty minutes. I put her through to nobody. || 코니가 항의 전화를 했어요. 사십 분을 통화했죠. 아무 데도 연결 안 해 줬어요.
+ev 1990 They went digital. It's like a house with the clock stopped. || 디지털로 바뀌었어요. 시계가 멈춘 집 같더군요.
+manner Turns his ear, not his face. Quick and funny. || 얼굴 대신 귀를 돌린다. 재치 있고 빠르다.
+habit I tap once at the Exchange Square corner. It's got the best echo in town. || 거래소 광장 모퉁이에선 지팡이를 한 번 두드려요. 도시에서 울림이 제일 좋거든요.
+proud I can tell you what anybody had for dinner. I don't. || 누가 저녁에 뭘 먹었는지 다 알아요. 말은 안 하죠.
+issue
+o 03-01 cheerful | I'm to see an eclipse. September. A lady's going to do it for me, out loud. || 구월에 월식을 볼 거예요. 어떤 분이 말로 보여 주신대요.
+s 03-01 | They can do my eyes now, the hospital says. One of them. A light and a dark, maybe a door. Sixty-three years I've managed. || 이젠 수술이 된대요. 한쪽만요. 밝고 어두운 것, 어쩌면 문짝까지. 육십삼 년을 잘 지내 왔는데.
+d 03-01 | They'll want me in October. Connie says it's up to me. She said it from the other side of the room, and she never does that. || 시월에 하자는데, 코니는 저더러 정하래요. 방 저쪽 끝에서 말하더군요. 원래 안 그러는 사람인데.
+t 03-01 scared | I've a Connie, in my head. I've had her thirty-six years. I'd have to meet the other one. || 제 머릿속에 코니가 있어요. 삼십육 년이나 됐죠. 그 수술을 하면 다른 코니를 만나야 해요.
+o 09-17! calm | I've seen it. It smelt of seaweed, and Dr Quill forgot to breathe. || 봤어요. 해초 냄새가 났고, 퀼 박사는 숨 쉬는 걸 잊더군요.
+o 10-25 calm | I didn't have it done. I told Connie on the stairs. She sat down on me. || 수술은 안 했어요. 계단에서 코니한테 말했더니, 제 위에 주저앉더군요.
+btw quill | She talks to me as if I'd simply been out of the room. || 그분은 제가 잠깐 방을 비웠던 사람인 것처럼 말해요.
+
+@ finch m 1919-02-05 | Albert Finch | 앨버트 핀치
+is st=retired status=2 since=1951 voice=2,2 tags=tea
+home Prospect Road 8
+was tarn:cooper 1934-1983
+kin late_wife | Sandra Finch | 샌드라 핀치 | 1924-1978 heart m1946
+tie purbright friend 1979
+tie primmer next 1980
+up Vinegar Yard. We'd a barrel for a bath and it leaked at the one knot. || 비니거 야드에서 컸어요. 욕조가 맥주 통이었는데 옹이 하나에서 꼭 샜죠.
+ev 1934 I was put to the coopering. You raise a cask, you don't make it. It's more like a child. || 통 만드는 일을 배웠어요. 통은 만드는 게 아니라 세운다고 해요. 아이 키우는 거랑 비슷하죠.
+ev 1943 I mended water tanks in the desert. Everybody was very pleased to see me. || 사막에서 물통을 고쳤어요. 다들 절 어찌나 반기던지.
+ev 1978 Sandra went on a Thursday. Next day a man rang for a Sandra. A wrong number. I kept him on for ten minutes. || 샌드라는 목요일에 갔어요. 다음 날 누가 샌드라를 찾더군요. 잘못 건 전화였는데, 십 분을 붙잡고 있었죠.
+manner Delighted. Whoever it is. || 누구든 반가워한다.
+habit I write down the wrong numbers, with what they wanted. I've filled six books. || 잘못 걸려 온 전화를 다 적어 둬요. 뭘 찾았는지도요. 공책이 여섯 권이에요.
+want For one of them to ring back. || 그중에 한 명이라도 다시 전화해 주는 거요.
+issue
+o 03-01 cheerful | It's my number, they want to change it. There's been three this week, and I was a chemist's for one of them. || 제 번호를 바꾸라고 해요. 이번 주에만 세 통이 왔는데, 한 번은 약국 노릇을 했죠.
+s 03-01 | Telephones say it's one digit off the hospital. A lady rang about her husband at two in the morning. I'd nothing to tell her. I sat with her. || 전화국 말로는 병원이랑 한 자리만 다르대요. 새벽 두 시에 어떤 부인이 남편 일로 전화했더군요. 해 줄 말이 없어서, 그냥 같이 있어 줬어요.
+d 03-01 | They'll do it for nothing, if I sign by the second of June. It'd be right to. It'd be very quiet. || 유월 이 일까지 서명하면 공짜로 바꿔 준대요. 그러는 게 옳죠. 아주 조용하겠지만.
+t 03-01 | I ring it sometimes, from the box on the corner. It's engaged. That's me, you see, I've left it off. It sounds as if I'm in. || 가끔 길모퉁이 공중전화에서 우리 집에 걸어 봐요. 통화 중이죠. 수화기를 내려놓고 나왔으니까. 꼭 제가 집에 있는 것 같아요.
+o 06-03! calm | I signed. But the hospital's asked me to do two nights, on the real line. They said I'd a manner. || 서명했어요. 그런데 병원에서 진짜 전화를 이틀 밤 맡아 달라네요. 말하는 게 좋다면서.
+btw purbright | He comes on Wednesdays to mend a wireless that isn't broken. I loosen something first. || 수요일마다 멀쩡한 라디오를 고치러 와요. 미리 나사를 하나 풀어 두죠.
+
+@ jean f 1965-08-17 | Jenny Marsh | 제니 마시
+is status=1.9 since=1989 tags=worker voice=0,0
+home Primrose Road 17
+work brightside:charwoman 1992
+kin husband | Trevor Marsh | 트레버 마시 | 1962 here lorry@chandler m1987
+kin daughter | billie
+kin mother | nan
+tie wash_i friend 1993
+up Top flat in Redshank House with a view of the bin lorry. || 레드섕크 하우스 꼭대기 층이요. 쓰레기차가 잘 보이는 집이었죠.
+ev 1984 I had a place at the college for catering. Then I had measles, at nineteen, and the place didn't wait. || 전문학교 조리과에 붙었는데, 열아홉에 홍역을 앓았어요. 자리는 안 기다려 주더군요.
+ev 1989 Billie. Fourteen hours, and then she looked at me as if I'd kept her. || 빌리를 낳았어요. 열네 시간 만에 나와서는, 왜 이제야 꺼내 주느냐는 얼굴로 쳐다보더군요.
+manner Talks over her shoulder, to three people at once. || 어깨 너머로 세 사람한테 한꺼번에 말한다.
+habit I hide in the bath. They post things under the door. || 욕조에 숨어요. 그럼 문 밑으로 뭘 자꾸 밀어 넣죠.
+fear The telephone, after ten. || 밤 열 시 넘어서 오는 전화요.
+issue
+o 03-01 tired | There's four people in our house and one plug, and Mum in the front room since Christmas. || 우리 집은 네 식구에 콘센트가 하나예요. 크리스마스 때부터는 엄마가 거실에 계시고요.
+s 03-01 | I clean the Infirmary from four till eight, and Brightside want us to do it in three hours for the same floor. If I say no there's a girl who'll say yes. || 새벽 네 시부터 여덟 시까지 병원을 청소하는데, 회사가 같은 층을 세 시간에 하래요. 싫다고 하면, 하겠다는 애가 또 있고요.
+d 03-01 | The union woman wants six names on a paper by the twenty-third. She's got four. I'd be five. || 노조 사람이 이십삼 일까지 여섯 명 이름이 필요하대요. 지금 네 명이니, 제가 다섯째예요.
+t 03-01 | I don't want Mum to go, and I want one evening. I said that out loud in the linen cupboard. || 엄마가 가시는 건 싫은데, 저녁 하루만 혼자 있고 싶어요. 병원 이불장에 대고 그렇게 말했죠.
+o 04-24! wary | I signed it. I was six in the end. Somebody'd got in before me. || 서명했어요. 제가 여섯째더군요. 그새 누가 먼저 했더라고요.
+o 07-10 cheerful | They've put it back to four hours. We had chips in the car park, in our tabards. || 도로 네 시간으로 돌려놨어요. 작업복 바람으로 주차장에서 감자튀김을 먹었죠.
+btw billie | She answers the phone like a hotel and I don't know who taught her. || 전화를 호텔처럼 받는데, 누가 가르쳤는지 모르겠어요.
+btw nan | She irons Trevor's vests. I've never ironed a vest. We don't discuss it. || 엄마가 트레버 속옷을 다려요. 전 평생 속옷을 다린 적이 없는데. 그 얘긴 안 해요.
+
+@ nan f 1934-01-12 | Elsie Bream | 엘시 브림
+is st=retired status=1.8 since=1996 voice=0,2 tags=bets
+home with jean
+was fish:filleter 1949-1990
+kin late_husband | George Bream | 조지 브림 | 1930-1978 sea m1955
+tie oram friend 1978
+up Slip Street, and we smelt of it. Nobody minded, we all did. || 슬립 스트리트에서 컸는데, 몸에서 그 골목 냄새가 났어요. 다들 그랬으니 아무도 뭐라 안 했죠.
+ev 1949 Filleting at fifteen. Forty years, and I've all my fingers, and I can count the ones who haven't. || 열다섯부터 생선을 손질했어요. 사십 년을 했는데 손가락은 다 있죠. 없는 사람은 몇인지 셀 수 있고요.
+ev 1978 George was mate on the Good Intent. I'd ironed his shirt for the Saturday. || 조지는 굿 인텐트호 일등 항해사였어요. 토요일에 입으라고 셔츠를 다려 놨었는데.
+manner Says the hard thing while doing something else with her hands. || 손으로 딴 일을 하면서 힘든 얘기를 한다.
+habit I iron. It's not for the vests. || 다림질을 해요. 속옷 때문이 아니에요.
+issue
+o 03-01 calm | I'm at our Jenny's. For now. I've got the settee and a very good view of the television. || 제니네 집에 있어요. 당분간. 소파에서 자는데, 텔레비전은 잘 보여요.
+s 03-01 | I gave up my flat for the damp, and there isn't another. Jenny's never said a word. She runs the bath. || 습기 때문에 제 아파트를 내놨는데, 다른 데가 안 나와요. 제니는 아무 말도 안 하죠. 욕조에 물만 받아요.
+d 03-01 | The Oram woman's asked if I want to go halves on a place, two old widows. I've till May to say. || 오럼 부인이 과부 둘이 같이 살자네요. 오월까지 답해야 해요.
+t 03-01 | I've got George's shirt. It's under the settee cushion. It's never been worn, that shirt. || 조지 셔츠가 있어요. 소파 방석 밑에요. 한 번도 못 입은 셔츠죠.
+o 05-20 cheerful | I've said yes to Winnie Oram. After Christmas, when they've done the roof. Billie's drawn us a plan with a slide. || 위니 오럼한테 그러자고 했어요. 지붕 고치고 크리스마스 지나서요. 빌리가 미끄럼틀 달린 설계도를 그려 줬죠.
+btw jean | She thinks I don't know about the linen cupboard. I had a coal shed. || 이불장 얘기를 제가 모르는 줄 알아요. 저한텐 석탄 창고가 있었거든요.
+
+@ billie f 1989-01-26 | Billie Marsh | 빌리 마시
+is voice=0,7
+home with jean
+tie sam_o school 1994
+tie leon school 1995
+up In our house. I had Mum's room and then I had the little one. || 우리 집에서 컸어요. 처음엔 엄마 방에서 자다가, 작은 방으로 갔어요.
+ev 1995 I was a sheep, and I was the only one who stayed on all fours. || 연극에서 양을 했는데, 끝까지 네발로 있던 건 저밖에 없었어요.
+manner Answers like a receptionist, then forgets and tells you everything. || 접수원처럼 대답하다가 깜빡하고 다 말해 버린다.
+habit I count the stairs in French. There's thirteen, so I go wrong at the end. || 계단을 프랑스어로 세요. 열세 개라 끝에서 꼭 틀려요.
+issue
+o 03-01 cheerful | I'm getting an egg. A Japanese one, that beeps. They come in May. || 알을 살 거예요. 삐삐 소리 나는 일본 거요. 오월에 나와요.
+s 03-01 | It's nine ninety-nine and I've got four pounds twenty, and Nan says I can have the rest if I read to her. || 구 파운드 구십구인데 지금 사 파운드 이십 있어요. 나머지는 할머니한테 책 읽어 주면 주신대요.
+d 03-01 | Leon says he can get two for fifteen. But Leon always says that. || 리언이 두 개에 십오 파운드로 구해 준대요. 근데 리언은 맨날 그래요.
+t 03-01 | I know Nan's sad about the shirt. I found it. I put it back exactly the same. || 할머니가 셔츠 때문에 슬픈 거 알아요. 찾았거든요. 똑같이 도로 넣어 놨어요.
+o 05-10! cheerful | I've got it! It's an egg! It's hungry! || 샀어요! 알이에요! 배고프대요!
+o 05-20 tired | School banned it. Nan minds it in the day. She says it's no worse than Grandad. || 학교에서 못 가져오게 해요. 낮엔 할머니가 봐 줘요. 할아버지보다는 손이 덜 간대요.
+o 07-01 calm | It died, and Nan pressed the button, and it came back. She didn't say anything for ages. || 죽었는데 할머니가 단추를 눌렀더니 다시 살아났어요. 할머니가 한참 아무 말도 안 하셨어요.
+btw nan | She sleeps on the settee and I come down and get in. She says I kick. I don't. || 할머니는 소파에서 자는데 제가 내려가서 같이 자요. 제가 발로 찬대요. 안 차는데.
+btw jean | She thinks I say 'she's in the bath' because she told me to. I like saying it. || 엄마가 시켜서 ‘목욕 중이세요’ 하는 줄 아는데, 전 그 말 하는 게 좋아요.
+
+@ lusk_p m 1936-08-08 | Percival Lusk | 퍼시벌 러스크
+is status=2.2 since=1978 voice=1,0
+home Observatory Road 9
+work lostprop:council_clerk 1967 | in charge of Lost Property, Station Parade | 스테이션 퍼레이드 분실물 보관소 책임자
+was rail:porter 1952-1967
+kin brother | Edgar Lusk | 에드거 러스크 | 1930-1991 heart
+tie quill next 1978
+tie sandhu_g work 1984
+up The other Lusks had the engineering works. We had the name. || 같은 러스크라도 저쪽 집은 공장이 있었고, 우리 집은 성만 있었지요.
+ev 1952 A porter. My first tip was a banana. I gave it a receipt. || 역 짐꾼으로 시작했습니다. 첫 팁이 바나나였는데, 영수증을 써 드렸지요.
+ev 1967 They found I had eleven umbrellas in my locker, labelled. So they gave me an office. || 제 사물함에서 이름표 붙은 우산 열한 개가 나오자, 사무실을 하나 주더군요.
+ev 1981 A lady came for a violin twenty-six years after. I had it. It was in tune. || 이십육 년 만에 바이올린을 찾으러 온 부인이 계셨습니다. 있었지요. 음도 맞더군요.
+manner Grave and official. The jokes come in triplicate. || 엄숙하고 사무적이다. 농담도 세 부씩 작성한다.
+habit I wind the clocks nobody's claimed. || 주인 없는 시계들의 태엽을 감아 줍니다.
+proud Nothing has been lost here. It has only been left. || 여기서 잃어버린 물건은 없습니다. 두고 간 것뿐이지요.
+issue
+o 03-01 wary | It's the glass eye. It came in off the ten-forty in February, and no one has been for it. || 유리 눈 말입니다. 이월에 열 시 사십 분 기차에서 나왔는데, 찾으러 오는 사람이 없습니다.
+s 03-01 | The railway's new people want anything over three months sold by weight. There are four thousand objects. They have offered me a retirement clock. I have ninety. || 철도 새 주인이 석 달 넘은 물건은 무게로 팔아 치우랍니다. 사천 점이지요. 저한텐 퇴직 기념 시계를 준다는데, 시계는 아흔 개나 있습니다.
+d 03-01 | The lorry is ordered for the thirtieth of May. Miss Lamb at the Toll House would take the Tuesdays. I must choose which things were ordinary. || 트럭이 오월 삼십 일에 옵니다. 톨하우스 램 양이 평범한 물건은 받아 주겠다는데, 뭐가 평범했는지 제가 골라야 하지요.
+t 03-01 tired | I know whose eye it is. He comes past every morning and looks in, with the other one. He's waiting for me to notice. || 누구 눈인지 압니다. 매일 아침 지나가며 다른 쪽 눈으로 들여다보지요. 제가 알아봐 주기를 기다리는 겁니다.
+o 05-31! calm | The lorry went away with umbrellas. Everything else is at the Toll House. We carried it down in a hearse. Mr Cope lent it. || 트럭은 우산만 싣고 갔습니다. 나머지는 톨하우스에 있습니다. 영구차로 날랐지요. 코프 씨가 빌려줬습니다.
+o 08-12 cheerful | He came in. He said 'I believe I left something'. I said 'it's been looking for you'. || 그분이 왔습니다. ‘뭘 두고 간 것 같은데요’ 하길래, ‘그쪽을 찾고 있었습니다’ 했지요.
+btw quill | Dr Quill loses one glove a winter. I keep them. I have never told her I have the pairs. || 퀼 박사는 해마다 장갑을 한 짝씩 잃습니다. 다 보관하고 있지요. 짝이 맞는다는 얘기는 안 했습니다.
+
+@ lamb f 1968-10-08 | Verity Lamb | 베리티 램
+is edu=3 status=2.1 since=1993 voice=0,5
+home over Embankment 1
+work toll:curator 1993 | curator of the Toll House Museum, all of it | 톨하우스 박물관 학예사, 직원은 혼자
+kin father | Desmond Lamb | 데즈먼드 램 | 1937 @Leeds
+tie pell friend 1991
+tie lusk_p work 1994
+tie curator_m work 1993
+up Leeds, with a father who threw things away. I went through the bin after. || 리즈에서 뭐든 버리는 아버지 밑에서 컸어요. 제가 쓰레기통을 뒤져 도로 꺼냈죠.
+ev 1989 I wrote my dissertation on bus tickets. My tutor cried, not in the good way. || 졸업 논문을 버스표로 썼어요. 지도 교수님이 우시더군요, 좋은 뜻은 아니고요.
+ev 1993 They advertised for somebody to run a toll house with nothing in it. I said nothing was my period. || 텅 빈 톨하우스를 맡을 사람을 뽑더군요. ‘아무것도 없음’이 제 전공이라고 했죠.
+ev 1996 Mrs Pell gave me a shopping list from 1951. I had to go and stand by the river. || 펠 부인이 1951년 장보기 목록을 주셨어요. 강가에 나가 한참 서 있어야 했죠.
+manner Starts in the middle, usually from under something. || 늘 중간부터 말하고, 대개 어딘가의 밑에서 말한다.
+habit I say 'mind the wire' to people who are nowhere near it. || 전선 근처에도 안 간 사람한테 ‘전선 조심하세요’ 해요.
+belief Everybody kept the crown. Nobody kept the bag it came in. || 왕관은 다들 간직하는데, 왕관이 담겨 온 봉투는 아무도 안 남겨요.
+issue
+o 03-01 cheerful | I'm collecting Tuesdays. Ordinary ones. Have you got one? || 화요일을 모으고 있어요. 평범한 화요일이요. 혹시 하나 있어요?
+s 03-01 | Eleven visitors in February, and four were the same man. City Hall give me nine thousand a year and they'd like to give me none. || 이월 관람객이 열한 명인데 넷은 같은 사람이에요. 시청에서 일 년에 구천 파운드를 주는데, 안 주고 싶어 하죠.
+d 03-01 | Leeds have offered me a proper job, with a lift. I've to say by the ninth of June. I'd have to leave everybody's Tuesdays with somebody. || 리즈의 제대로 된 박물관에서 오래요. 승강기도 있대요. 유월 구 일까지 답해야 하는데, 다들 맡긴 화요일을 누구한테 두고 가죠?
+c 03-01 | The Museum of Kingsmere would take the good things. They've sent a list of the good things. It was one thing. || 시립 박물관에서 좋은 것만 받아 준대요. 좋은 것 목록을 보냈는데, 하나였어요.
+t 03-01 scared | I say there are two of us in, me and the figurehead. In January I bought her a scarf. || 직원이 둘이라고 농담하잖아요, 저랑 뱃머리 조각상이요. 일월엔 걔한테 목도리를 사 줬어요.
+o 05-31! cheerful | Four thousand umbrellas' worth of lost property has come, in a hearse. I've nowhere to stand. It's wonderful. || 유실물 수천 점이 영구차에 실려 왔어요. 서 있을 데도 없어요. 정말 좋아요.
+o 06-10! calm | I rang Leeds. I said no from under the desk, so I couldn't see my own face. || 리즈에 전화했어요. 제 얼굴이 안 보이게 책상 밑에서 거절했죠.
+btw pell | She gives me something every week and says it's rubbish, and stands there while I look at it. || 매주 뭘 주시면서 쓰레기라고 해요. 그러고는 제가 볼 때까지 서 계시죠.
+btw lusk_p | He labels things the way other people hold hands. || 그분은 남들이 손을 잡듯이 이름표를 붙여요.
+
+@ prescott m 1952-03-30 | Neil Garland | 닐 갈런드
+is status=3 since=1988 voice=0,1 tags=records
+home Almoner's Road 22
+work radio:presenter 1985 | does the requests on Radio Kingsmere | 라디오 킹스미어 신청곡 진행자
+kin ex_wife | Sue Garland | 수 갈런드 | 1955 @Bristol m1980
+kin son | Jamie Garland | 제이미 갈런드 | 1984 @Bristol
+tie undertow foe 1995
+up My dad ran the ghost train. I did the voice, from when I was nine. || 아버지가 유령 열차를 하셨어요. 아홉 살 때부터 유령 목소리는 제가 맡았죠.
+ev 1985 I read the weather with a mouthful of sandwich and they gave me the afternoon show. || 샌드위치를 문 채 날씨를 읽었더니 오후 방송을 주더군요.
+ev 1991 Sue asked for a record, on the air, under another name. It was 'our song'. I didn't have it. || 그때 아내가 가명으로 신청곡을 보냈어요. ‘우리 노래’였죠. 음반이 없었어요.
+manner Warm as toast, and turns it down when the light goes off. || 토스트처럼 따뜻한데, 방송 불이 꺼지면 온도를 낮춘다.
+fear Silence. I once left four seconds and a woman rang to ask who'd died. || 침묵이요. 사 초를 비웠더니 누가 죽었느냐고 전화가 왔어요.
+issue
+o 03-01 wary | We've eleven records. The rest went to a computer in Swindon, which will pick them for us from June. || 방송국에 음반이 열한 장 남았어요. 나머지는 스윈던의 컴퓨터로 갔죠. 유월부터는 그게 골라 준대요.
+s 03-01 | That's me, picked by a computer. They'll keep the voice and post the rest home. || 저도 컴퓨터가 고르는 거죠. 목소리만 남기고 나머지는 집으로 부쳐 줄걸요.
+d 03-01 | They want me to sign for two years of reading what's on the screen, by the twenty-ninth of May. Or there's a chair at Undertow, if I can find Undertow. || 오월 이십구 일까지, 화면에 나오는 대로만 읽는 이 년 계약을 하재요. 아니면 언더토에 자리가 있겠죠. 거기가 어딘지만 알면.
+t 03-01 | I listen to them, Undertow. In the bath, with the light off. She leaves gaps. I'd give my teeth to leave a gap. || 언더토를 들어요. 욕조에서 불 끄고요. 그 사람은 말을 비워 둬요. 그럴 수만 있다면 뭐든 주겠어요.
+o 05-30! tired | I signed. It's a very nice screen. || 서명했어요. 화면은 참 좋더군요.
+o 09-19 wary | They've got a licence. They've put an advert in the Courier for somebody 'who can shut up'. I've cut it out. || 거기 정식 허가가 났대요. 신문에 ‘입 다물 줄 아는 사람’을 구한다고 냈더군요. 오려 놨어요.
+btw undertow | I don't know who she is. She once played eight minutes of rain, and I drove round till it finished. || 누군지는 몰라요. 한번은 빗소리를 팔 분이나 틀던데, 끝날 때까지 차를 몰고 돌아다녔죠.
+
+@ pike_g m 1949-12-04 | Gordon Pike | 고든 파이크
+is status=2.4 since=1981 voice=0,1
+home over Wharf Road 52
+work neptune:shopkeeper 1981
+kin wife | Dawn Pike | 돈 파이크 | 1953 here assistant@neptune m1974
+kin son | Craig Pike | 크레이그 파이크 | 1977 @Swindon
+tie oram friend 1978
+up The fish quay. I was gutting before I was shaving. || 어항에서 컸어요. 면도보다 생선 손질을 먼저 배웠죠.
+ev 1978 I was cook on the Good Intent till the Christmas. My mate Terry took my berth. I'd married a girl who wanted me home. || 1977년 크리스마스까지 굿 인텐트호 조리사였어요. 친구 테리가 제 자리를 이어받았죠. 전 집에 있길 바라는 여자랑 결혼했거든요.
+ev 1981 Opened the bar. I put a pie on because Terry liked a pie. || 가게를 열었어요. 파이를 메뉴에 넣은 건 테리가 파이를 좋아해서죠.
+manner Shouts, because of the fryer. Whispers when it's off, and that's worse. || 튀김기 때문에 소리를 지른다. 기계를 끄면 속삭이는데, 그게 더 무섭다.
+habit I make one pie too many every night, and I eat it stood up. || 매일 밤 파이를 하나 더 만들어서 서서 먹어요.
+issue
+o 03-01 calm | Don't have the pie. I shouldn't say that, I make it. || 파이는 드시지 마세요. 제가 만들면서 할 말은 아니지만.
+s 03-01 | Dawn wants it off the board. It loses eleven pounds a week. She said 'who's it for?' in front of customers. || 아내는 파이를 빼재요. 일주일에 십일 파운드씩 손해거든요. 손님들 앞에서 ‘대체 누구 먹으라고 만들어?’ 하더군요.
+d 03-01 | There's to be a do in January, twenty years. They want a pie made for sixty. I've to say who it's for, or I've to say no. || 내년 일월이면 이십 년이라 모임을 하는데, 육십 명분 파이를 해 달래요. 누구 먹으라는 파이인지 말하든지, 못 한다고 하든지예요.
+t 03-01 tired | I told Terry it was an easy berth. || 테리한테 편한 자리라고 했어요.
+o 08-15 calm | I told Dawn about the pie. She went out the back for a bit. It's still on the board. She's put the price up. || 아내한테 파이 얘기를 했어요. 뒤에 잠깐 나갔다 오더군요. 메뉴엔 그대로 있어요. 값만 올렸죠.
+btw oram | She buys a pie on the first Friday of the month. She's never said and I've never said. || 매달 첫 금요일에 파이를 사 가세요. 그분도 말 안 하고, 저도 말 안 하죠.
+
+@ wash_i f 1955-05-05 | Iris Kettle | 아이리스 케틀
+is status=1.8 since=1990 voice=0,2 tags=idle
+home Abbey Road 47
+was mill:knitter 1971-1991
+kin son | colin_k
+tie jean friend 1993
+job doesn't work at the launderette, whatever people think || 빨래방 직원이 아닌데 다들 직원인 줄 안다
+up Behind the mill. The windows hummed. When it stopped, in '91, nobody in the street could sleep. || 공장 뒤에서 컸어요. 창문이 늘 웅웅거렸죠. 구십일 년에 멈추니까 온 동네가 잠을 못 잤어요.
+ev 1971 Nightingale's, on the hose. I could do forty dozen and a conversation. || 나이팅게일 공장에서 스타킹을 짰어요. 사백팔십 켤레를 짜면서 수다도 떨었죠.
+ev 1991 They shut it on a Friday, and on the Monday I got on the bus. I'd got to the stop before I remembered. || 금요일에 공장이 닫혔는데, 월요일에 버스를 타러 나갔어요. 정류장까지 가서야 생각나더군요.
+manner Tells you what's wrong with your machine before you've put the money in. || 동전을 넣기도 전에 그 기계가 뭐가 문제인지 알려 준다.
+habit I fold other people's. I can't see it lying there. || 남의 빨래를 개켜요. 그냥 놓인 걸 못 보겠거든요.
+issue
+o 03-01 calm | I don't work here. I only do my washing. || 저 여기 직원 아니에요. 그냥 제 빨래하러 온 거예요.
+s 03-01 | Mrs Demir who owns it is going home to Izmir. She thinks I do work here. She's offered me the lease, for seven thousand, and she's crying. || 주인 데미르 부인이 이즈미르로 돌아간대요. 제가 진짜 직원인 줄 알아요. 칠천 파운드에 가게를 넘기겠다며 울더군요.
+d 03-01 | I've till the last day of May. Colin's got a savings book. He says it's for a shirt that fits. || 오월 말까지예요. 콜린한테 통장이 있는데, 몸에 맞는 셔츠 사려고 모은 거래요.
+t 03-01 scared | I've been answering the telephone here for two years. I've never told anyone I like it. I say the name and everything. || 이 년째 여기 전화를 받고 있어요. 좋아서 하는 거라곤 아무한테도 말 안 했죠. 가게 이름까지 대면서 받아요.
+o 06-01! cheerful | I work here. || 저 여기서 일해요.
+btw colin_k | He hasn't got a clean shirt and he's going for interviews, and he thinks I don't know which chair he sits in after. || 면접 보러 다니면서 깨끗한 셔츠도 없는 애예요. 면접 끝나고 어느 의자에 앉아 있는지 제가 모르는 줄 알죠.
+
+@ colin_k m 1976-09-29 | Colin Kettle | 콜린 케틀
+is st=idle status=1.6 since=1990 voice=0,9
+home with wash_i
+was marshend:assembler 1994-1996
+tie leon next 1990
+tie zed friend 1992
+up Over the wash, more or less. I learned to read off the programme dial. || 거의 빨래방에서 컸어요. 세탁기 다이얼로 글자를 배웠죠.
+ev 1996 Marsh End finished sixty of us by letter. Mine went to the wrong Kettle. I did two days for nothing. || 마시엔드에서 예순 명을 편지로 잘랐어요. 제 편지는 딴 케틀네로 갔고요. 전 이틀을 공짜로 일했죠.
+manner Mumbles the good bits. || 좋은 얘기일수록 웅얼거린다.
+habit I iron one shirt. It's the same shirt. || 셔츠를 한 벌 다려요. 늘 같은 셔츠예요.
+issue
+o 03-01 tired | I've got an interview, and it's the shirt. || 면접이 있는데, 셔츠가 문제예요.
+s 03-01 | It's thirty-one interviews since October. At the last one the man said 'and what would you say is your weakness', and I said 'interviews'. || 시월부터 면접을 서른한 번 봤어요. 지난번엔 단점이 뭐냐길래 ‘면접이요’ 했죠.
+d 03-01 | There's the Navy, on the fourteenth of April. They take you as you are and then they change it. Mum doesn't know. || 사월 십사 일에 해군 시험이 있어요. 있는 그대로 뽑아서 싹 바꿔 준대요. 엄마는 몰라요.
+t 03-01 | I like mending machines. I did number six, at the launderette, at night. She thinks Mrs Demir had a man in. || 기계 고치는 게 좋아요. 빨래방 육 번 기계도 밤에 제가 고쳤는데, 엄마는 기사가 다녀간 줄 알아요.
+o 04-15! wary | I passed. They want me in September. I've got to tell Mum before they write. || 붙었어요. 구월에 오래요. 편지가 오기 전에 엄마한테 말해야 하는데.
+o 06-03! cheerful | I'm not going. We've got eleven washing machines and I've had the back off every one. || 안 가요. 세탁기가 열한 대 생겼는데, 벌써 뒤판을 다 뜯어 봤어요.
+btw wash_i | She folds my shirt with a note in the pocket. It says 'stand up straight'. I've got thirty-one of them. || 엄마가 셔츠 주머니에 쪽지를 넣어 둬요. ‘허리 펴고’라고요. 서른한 장이나 모였죠.

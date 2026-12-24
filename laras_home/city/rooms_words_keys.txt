@@ -1,0 +1,5 @@
+# What the keys do while she is at something (Play::hints): the strip draws the key itself. key | English | Korean
+turn_page|Turn the page|넘기기
+paper_fold|Fold it|접기
+book_shut|Put it back|제자리에 두기
+put_down|Put it down|내려놓기

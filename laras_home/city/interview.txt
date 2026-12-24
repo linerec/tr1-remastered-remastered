@@ -1,0 +1,127 @@
+# What the Courier asks Lara Croft, and what it makes of it: run.py press press.txt interview.txt ../../src/press_words.inl (in laras_home/city)
+#
+# q KEY | TAGS | what he asks || in Korean            TAGS: nothing, a chapter she must have finished (exploits.txt), MM-DD..MM-DD, step N or step ..N of her fame
+# a | what she says || in Korean | what stands in the paper next day || in Korean          three to a question
+# He is Toby Ferris, twenty-five: he moved school nine times and has asked questions ever since. He writes them on his hand and forgets which hand. He gets the
+# names right now; once he did not. He is not a fool, he is polite. Nothing in here may name what lies ahead of her; a question about a chapter asks about that one only.
+
+hello | Miss Croft? Toby Ferris, the Courier. I've two questions. They're on my hand. One moment. It's the other hand. || 크로프트 씨? 쿠리어 신문의 토비 페리스입니다. 질문이 두 개 있는데, 손바닥에 적어 뒀거든요. 잠깐만요. 이 손이 아니네요.
+hello | Miss Croft, hello. It's me again. I've bought a notebook. I've left it in the office. || 크로프트 씨, 안녕하세요. 또 접니다. 수첩을 샀어요. 회사에 두고 왔고요.
+hello | Oh, good. I mean, good morning. I mean, have you a minute? The Courier has a space on page one, and it's this big. || 아, 다행이다. 아니, 안녕하세요. 아니, 잠깐 시간 되세요? 1면에 빈칸이 있는데, 딱 요만해요.
+gate | Miss Croft! I didn't ring. I wasn't sure which bell was for questions. Have you a minute? The nine goes back at some point. || 크로프트 씨! 초인종은 안 눌렀어요. 질문용 초인종이 어느 건지 몰라서요. 잠깐 시간 되세요? 9번 버스는 언젠가 또 오니까요.
+gate | Miss Croft, hello. I was admiring your gate. I've been admiring it since the last bus. || 크로프트 씨, 안녕하세요. 대문 구경하고 있었어요. 지난번 버스 때부터요.
+gate | Oh, you do come out this way. Good. The editor said try the chimney. Have you a minute? || 아, 이쪽으로도 나오시네요. 다행이다. 편집장님은 굴뚝을 보라고 하셨거든요. 잠깐 시간 되세요?
+bye | Thank you. That's all I had room for. I mean on the hand. || 감사합니다. 자리가 여기까지예요. 손바닥에요.
+bye | That'll be in tomorrow. If I've got it wrong, please ring before nine. Everybody does. || 내일 자에 실립니다. 틀린 데가 있으면 아홉 시 전에 전화 주세요. 다들 그러세요.
+bye | Thank you. You're much easier than the council. || 고맙습니다. 시의회보다 훨씬 편하세요.
+later | I've got everything I need, thank you. I'm just standing here looking as if I hadn't been waiting. || 다 여쭤봤어요, 감사합니다. 지금은 안 기다렸던 척하고 서 있는 거예요.
+
+# ---- any day
+q breakfast | | Readers always ask this. I'm sorry. What do you have for breakfast? || 독자분들이 늘 물어보세요. 죄송합니다. 아침은 뭘 드세요?
+a | Toast. Whatever country it is. || 토스트요. 어느 나라에서든. | "Toast, whatever country it is," says Miss Croft, who was in this one. || 크로프트 양은 ‘어느 나라에서든 토스트’라고 말했다. 이 나라에서 한 말이다.
+a | Winston decides. I'm told afterwards. || 윈스턴이 정해요. 전 나중에 알고요. | Breakfast at Croft Manor is decided by the butler. The butler would not be drawn on eggs. || 크로프트 저택의 아침은 집사가 정한다. 집사는 달걀에 관해 답변을 거부했다.
+a | Yesterday I had it at ten at night. || 어제는 밤 열 시에 먹었어요. | Miss Croft breakfasts at ten in the evening. Our cookery page asks readers not to try this. || 크로프트 양은 밤 열 시에 아침을 먹는다. 본지 요리란은 따라 하지 말 것을 당부한다.
+q frightened | | Is there anything you're frightened of? You needn't say. It's just that it's on my hand. || 무서운 게 있으세요? 말씀 안 하셔도 돼요. 손바닥에 적혀 있어서요.
+a | Being asked to give a speech. || 연설해 달라는 부탁이요. | She is afraid only of speeches. The Oddfellows have taken back their invitation. || 무서운 건 연설뿐이란다. 오드펠로스는 초청장을 도로 가져갔다.
+a | Of course. That's how one knows where the edge is. || 있죠. 그래야 낭떠러지가 어딘지 알잖아요. | "That is how one knows where the edge is." The Courier is still thinking about it. || ‘그래야 낭떠러지가 어딘지 안다.’ 본지는 아직 이 말을 생각하고 있다.
+a | Swans. || 백조요. | Swans. We have put this to the swans. || 백조라고 했다. 백조 쪽 입장도 들어 봤다.
+q house | | What's it like up there, the house? I've only ever seen the gate. || 위에는 어때요, 그 집이요? 저는 대문밖에 못 봤거든요.
+a | Large. It's a long walk to put the light out. || 커요. 불 끄러 한참 걸어야 해요. | At Croft Manor putting the lights out counts as exercise. || 크로프트 저택에서는 불 끄는 게 운동이 된다고 한다.
+a | There's a draught in the library. We think it's a door. || 서재에 외풍이 들어요. 아무래도 문이 있는 것 같아요. | There is a draught in the library. Nobody knows where it comes from, and that includes the architect. || 서재에 외풍이 든다. 어디서 들어오는지는 건축가도 모른다.
+a | You could ring the bell. People do. || 초인종을 누르시면 되잖아요. 다들 그러는데. | "You could ring the bell," she said. This reporter had not thought of that. || ‘초인종을 누르면 된다’고 한다. 본 기자는 그 생각을 못 했다.
+q why | | Why do you do it? The editor says I must ask, and that I'm not to look at my shoes. || 왜 하시는 거예요? 편집장님이 꼭 물어보래요. 신발은 쳐다보지 말고요.
+a | Because it's there, and it's usually locked. || 거기 있으니까요. 대개는 잠겨 있고요. | "It is there, and it is usually locked." A locksmith writes, page two. || ‘거기 있고, 대개는 잠겨 있으니까.’ 어느 열쇠공의 편지는 2면에.
+a | Somebody ought to look at it before it falls down. || 무너지기 전에 누군가는 봐 둬야죠. | Old things ought to be looked at before they fall down, she says. The council has asked if she means the pier. || 무너지기 전에 누군가는 봐 둬야 한단다. 시의회가 부두 얘기냐고 문의해 왔다.
+a | I wasn't very good at tennis. || 테니스를 잘 못 쳤어요. | She was not very good at tennis. The club remembers it differently, and has kept the net. || 테니스를 잘 못 쳤다고 한다. 클럽의 기억은 다르다. 그때 그 네트를 보관 중이다.
+q town | | What do you like best in Kingsmere? || 킹스미어에서 뭐가 제일 좋으세요?
+a | The harbour at six in the morning, before it remembers itself. || 아침 여섯 시 항구요. 잠에서 덜 깼을 때. | The harbour at six in the morning. The harbour has been told, and has combed its hair. || 아침 여섯 시 항구란다. 소식을 들은 항구는 머리를 빗었다.
+a | The number 9. It goes a long way and always comes back. || 9번 버스요. 멀리 갔다가도 꼭 돌아오잖아요. | She admires the number 9 because it comes back. The driver has cut this out and put it up in the cab. || 꼭 돌아오니까 9번 버스를 존경한다고 한다. 기사님이 이 기사를 오려 운전석에 붙였다.
+a | That nobody asks. Until now. || 아무도 안 물어보는 거요. 방금까지는요. | That nobody asks. The Courier is sorry. || 아무도 안 물어보는 것이란다. 본지가 사과드린다.
+q money | step ..2 | People say you don't need to work. || 일 안 하셔도 되지 않느냐고들 하던데요.
+a | They've not seen the roof. || 지붕을 못 봐서 그래요. | "They have not seen the roof." Two builders have been up to look since. || ‘지붕을 못 봐서 그렇다.’ 그 뒤로 지붕 수리공 둘이 보고 갔다.
+a | It isn't work. I'd do it for nothing. I generally do. || 일이 아니에요. 공짜로도 해요. 대개는 공짜고요. | She does it for nothing. So, to judge by Friday's envelope, does this reporter. || 공짜로 한단다. 월급봉투로 보아 본 기자도 그렇다.
+a | People are quite right. || 맞는 말이네요. | She agreed. The question had not been expecting that. || 그렇다고 했다. 질문 쪽이 당황했다.
+q book | | Is there going to be another book? || 책 또 쓰실 건가요?
+a | When my hand has stopped aching. || 손이 좀 나으면요. | When her hand has stopped aching. Marlowe's has put out a cushion. || 손이 나으면 쓴단다. 말로 서점이 방석을 내놨다.
+a | It's called "Do Not Touch That". It's one page. || 제목은 ‘만지지 마시오’예요. 한 장짜리고요. | Her next book is called "Do Not Touch That" and is one page long. || 다음 책의 제목은 ‘만지지 마시오’. 한 장이다.
+a | I've lost the middle. If anybody finds a chapter, it's mine. || 가운데를 잃어버렸어요. 누가 한 장 주우시면 제 거예요. | The middle of her next book is missing. Finders are asked to read it quietly and hand it in. || 다음 책의 가운데가 없어졌다. 주우신 분은 조용히 읽고 돌려주시기 바란다.
+q asking | | Could I ask... is it always this hard? Asking people things? || 저기… 원래 이렇게 어려운가요? 사람한테 뭘 물어보는 거요.
+a | Ask the one you're afraid of first. || 제일 겁나는 것부터 물어보세요. | (This was not for the paper. It is on the other hand. T.F.) || (이건 신문에 낼 게 아니다. 다른 손에 적어 뒀다. T.F.)
+a | You're doing it now. || 지금 하고 계시잖아요. | She was kind to our reporter. That is not news, but it ought to be. || 본지 기자에게 친절했다. 소식은 아니지만, 소식이어야 한다.
+a | Write it on paper. || 종이에 적으세요. | She advises this reporter to write things on paper. This is the paper. || 본 기자에게 종이에 적으라고 조언했다. 그래서 종이에 적는다.
+q famous | step 3 | Do you mind it? Everybody knowing? || 괜찮으세요? 다들 알아보는 거요.
+a | They're very nice about it. They look at my shoes. || 다들 점잖으세요. 신발만 보시더라고요. | "They look at my shoes." The shoes are brown, size withheld. || ‘신발만 보더라’고 한다. 신발은 갈색, 치수는 비공개.
+a | I hold doors. It gives everybody something to do. || 문을 잡아 드려요. 그럼 서로 할 일이 생기거든요. | She holds doors. Eleven readers write to say they went back and through again. || 문을 잡아 준다고 한다. 다시 돌아가서 한 번 더 지나갔다는 독자가 열한 명이다.
+a | Who's everybody? || 다들이 누군데요? | "Who's everybody?" said the best-known face in Kingsmere, and bought a stamp. || ‘다들이 누구냐’고, 킹스미어에서 제일 유명한 얼굴이 물었다. 그리고 우표를 한 장 샀다.
+
+# ---- when there is something to ask about
+q peru | peru | They say everybody walked past a wall and you saw a door. How did you know? || 다들 벽인 줄 알고 지나간 걸 문인 줄 아셨다면서요. 어떻게 아셨어요?
+a | It was the only clean one. || 거기만 깨끗하더라고요. | It was the only clean wall on the mountain. Four expeditions have written to say that it was not. || 그 산에서 유일하게 깨끗한 벽이었다고 한다. 탐험대 네 팀이 아니라는 편지를 보내왔다.
+a | I leaned on it. || 기댔어요. | She leaned on it. The University has asked us not to print this. || 기댔더니 열렸단다. 대학 측이 이 내용은 싣지 말아 달라고 했다.
+a | Nobody builds a wall that good for nothing. || 그렇게 잘 만든 벽은 괜히 안 세우거든요. | "Nobody builds a wall that good for nothing." The Savings Bank has moved its safe. || ‘그렇게 잘 만든 벽은 괜히 안 세운다.’ 저축은행이 금고를 옮겼다.
+q greece | greece | What did the monks say, about the palace under their washing? || 빨래 밑에 궁전이 있다니까 수도사님들이 뭐라시던가요?
+a | They asked if it was dry down there. || 거기는 건조하냐고 물으셨어요. | They asked if it was dry down there. It is now where they hang the sheets. || 거기는 건조하냐고 물었다고 한다. 이제 이불은 거기에 넌다.
+a | They said it explained the echo. || 어쩐지 메아리가 심했다고요. | It explained the echo. They have been singing a little louder since. || 메아리가 왜 심했는지 알았단다. 그 뒤로 성가가 조금 커졌다.
+a | Nothing. They gave me a peg. || 아무 말씀 없이 빨래집게를 하나 주셨어요. | They gave her a clothes peg. She carries it. || 말없이 빨래집게를 하나 줬다고 한다. 지금도 갖고 다닌다.
+q egypt | egypt | Is it true you sent the sand back? || 모래를 돌려보내셨다는 게 정말이에요?
+a | It was in my boots. It wasn't mine. || 장화에 들어 있었어요. 제 것도 아닌데요. | She posted four ounces of sand back to Egypt, as it was not hers. The Post Office weighed it twice. || 모래 백 그램을 이집트로 부쳤다. 자기 것이 아니라서다. 우체국은 두 번 달아 봤다.
+a | They wrote to thank me. They have enough, they said. || 고맙다고 답장이 왔어요. 모래는 충분하대요. | Egypt has thanked her, and says that it has enough sand. || 이집트는 감사를 전하면서, 모래는 충분하다고 했다.
+a | Winston did. He found it in the hall. || 윈스턴이요. 현관에 떨어져 있었대요. | It was the butler. There is nothing on the floor of that hall now, and there never will be. || 집사가 한 일이었다. 그 집 현관에는 이제 모래 한 톨 없다. 앞으로도 없을 것이다.
+q atlantis | atlantis | The island that... isn't there. Was it you? || 없어진 그 섬이요. 혹시… 크로프트 씨가?
+a | It was there when I left. || 제가 나올 땐 있었어요. | "It was there when I left." The chart office has thanked her for being exact. || ‘내가 나올 땐 있었다.’ 해도 만드는 곳에서 정확한 답변에 감사를 표했다.
+a | I'm a very strong swimmer. || 제가 수영을 아주 잘해요. | Asked about the island, she said that she was a strong swimmer. The Baths Committee has written to her. || 섬에 관해 묻자 수영을 아주 잘한다고 답했다. 시립 수영장에서 편지를 보냈다.
+a | Next question. || 다음 질문이요. | "Next question." There was no next question. It had been that one. || ‘다음 질문.’ 다음 질문은 없었다. 그게 마지막이었다.
+q venice | venice | The window in Venice. Was that... on purpose? || 베네치아의 그 유리창이요. 일부러… 그러신 건가요?
+a | The window was. The boat was hired. || 유리창은요. 보트는 빌린 거고요. | The window was on purpose, the boat was hired. The boat wishes it known that it had no say. || 유리창은 일부러 그랬고, 보트는 빌린 것이었다. 보트는 자기 뜻이 아니었다고 한다.
+a | I paid for it. || 물어 줬어요. | She paid. The glazier has named his dog after her. || 물어 줬다. 유리 가게 주인은 개 이름을 라라로 바꿨다.
+a | It was shut, and I was late. || 닫혀 있었고, 전 늦었거든요. | It was shut and she was late. We have all been there, though not in a boat. || 닫혀 있었고, 늦었다고 한다. 누구나 겪는 일이다. 보트만 빼면.
+q rig | rig | You wrote to every family. From the ship. By hand. || 그 배 유족분들께 전부 편지를 쓰셨다면서요. 손으로요.
+a | It would be odd to type it. || 타자로 치면 이상하잖아요. | It would have been odd to type it. There is nothing to add. || 타자로 치면 이상할 것 같았다고 한다. 덧붙일 말이 없다.
+a | Please don't put that in. || 그건 쓰지 말아 주세요. | There was a question she asked us not to print. We have not printed it. || 싣지 말아 달라는 답이 하나 있었다. 그래서 싣지 않는다.
+a | They wrote back. All of them. || 답장이 왔어요. 전부 다요. | They all wrote back. She is answering those, too. || 모두 답장을 보내왔다. 그 답장에도 답장을 쓰는 중이란다.
+q tibet | tibet | What do monks do all day? || 스님들은 하루 종일 뭘 하세요?
+a | They sweep. It's very restful to watch. || 비질을 하세요. 보고 있으면 마음이 편해져요. | They sweep, and it is restful. Our office has been swept. Nobody is rested yet. || 비질을 하는데, 보고 있으면 편해진단다. 본사도 비질을 했다. 아직 아무도 편하지 않다.
+a | They asked me the same about you. || 스님들도 기자님들은 하루 종일 뭘 하느냐고 물으시던데요. | The monks have asked the same about newspapers. We are preparing an answer. || 승려들도 신문사에 관해 같은 걸 물었다고 한다. 답변을 준비 중이다.
+a | They let me carry the water. Twice. || 물 긷는 걸 시켜 주셨어요. 두 번이나. | She was allowed to carry the water. She seemed prouder of that than of anything else we asked about. || 물을 길어도 좋다는 허락을 받았단다. 물어본 어떤 일보다 자랑스러워하는 눈치였다.
+q xian | xian | A thousand tons of temple, and you were the last one out. What did you take with you? || 사원이 무너질 때 마지막으로 나오셨잖아요. 뭘 갖고 나오셨어요?
+a | My hat. || 모자요. | Her hat. It is on the hook at Croft Manor, and may not be tried on. || 모자란다. 저택 옷걸이에 걸려 있다. 써 볼 수는 없다.
+a | A drawing. I can still see it with my eyes shut. || 그림 한 장이요. 눈 감으면 아직도 보여요. | A drawing. The lamps in it are lit. She did not say by whom. || 그림 한 장이란다. 그림 속 등에는 불이 켜져 있다. 누가 켰는지는 말하지 않았다.
+a | Everything I'd come in with. That's rarer than you'd think. || 들고 들어간 거 전부요. 그게 생각보다 어려워요. | Everything she had gone in with. Umbrella owners will understand. || 들고 들어간 걸 전부 갖고 나왔단다. 우산 주인들은 이 말뜻을 알 것이다.
+q home | home | I'm sorry. About the other night. Are you all right? || 저기, 그날 밤 일은… 괜찮으세요?
+a | The door's oak. || 문이 참나무라서요. | The door is oak. So, we think, is she. || 문은 참나무다. 본인도 그런 듯하다.
+a | Winston had the kettle on before it was over. || 끝나기도 전에 윈스턴이 물을 올려놨더라고요. | The kettle was on before it was over. Kingsmere asks to be rung sooner next time. || 끝나기도 전에 찻물이 끓고 있었단다. 킹스미어 시민들은 다음엔 바로 부르라고 한다.
+a | Thank you. You're the first to ask that before the other things. || 고마워요. 그것부터 물어봐 주신 분은 처음이에요. | She is all right. We asked that first. || 괜찮다고 한다. 본지는 그것부터 물었다.
+q india | india | My nan was in India. She says never look a monkey in the eye. || 저희 할머니가 인도에 사셨는데요, 원숭이랑은 눈 마주치지 말래요.
+a | Your nan's right. Look at its hands. || 할머님 말씀이 맞아요. 손을 보셔야 해요. | Look at its hands. Our reporter's grandmother would like it noted that she was right. || 손을 봐야 한단다. 본 기자의 할머니가 자기 말이 맞았다고 꼭 적어 달라신다.
+a | It had my key. I looked it in the eye. || 제 열쇠를 갖고 있었어요. 마주쳤죠. | She looked it in the eye. It gave back the key, and also a comb. || 눈을 마주쳤단다. 원숭이는 열쇠를 돌려줬다. 빗도 하나 내놨다.
+a | Ask your nan about the bananas. || 할머님께 바나나 얘기도 여쭤보세요. | We have asked our reporter's grandmother about the bananas. She has gone very quiet. || 할머니께 바나나 얘기를 여쭤봤다. 갑자기 말씀이 없으시다.
+q pacific | pacific | Those three lads. Six weeks up a tree. What do you say to somebody who's been up a tree for six weeks? || 그 청년들 셋이요, 나무 위에 여섯 주 있었잖아요. 그런 사람한테는 뭐라고 해요?
+a | Nothing. You put the kettle on where they can hear it. || 아무 말도요. 들리는 데서 물을 끓이면 돼요. | One says nothing, and puts the kettle on where they can hear it. || 아무 말 않고, 들리는 데서 물을 끓이면 된다고 한다.
+a | "It's Thursday." They'd been arguing about it. || ‘오늘 목요일이에요.’ 그걸로 다투고들 있었거든요. | "It's Thursday." One of the three had been saying so all along. || ‘오늘 목요일’이라고 했단다. 셋 중 한 명은 줄곧 그렇게 주장해 왔다.
+a | That you'll go down first. || 제가 먼저 내려가겠다고요. | That she would go down first. Then she did. || 먼저 내려가겠다고 말했다. 그리고 먼저 내려갔다.
+q london | london | Eleven roofs in one night. Do you not like the bus? || 하룻밤에 지붕 열한 개라니요. 버스는 별로세요?
+a | It stops everywhere. || 정거장마다 서잖아요. | It stops everywhere. London's buses have asked for a right of reply. || 정거장마다 선다는 게 이유다. 런던 버스 측이 반론을 요청했다.
+a | You see who's left a light on. || 누가 불을 켜 놨는지 다 보이거든요. | From the roofs one can see who has left a light on. London has been going to bed earlier. || 지붕에서는 누가 불을 켜 놨는지 다 보인다고 한다. 요즘 런던 사람들이 일찍 잔다.
+a | Twelve. || 열두 개예요. | Twelve. We regret the error. || 열두 개였다. 잘못을 바로잡는다.
+q nevada | nevada | They say there's nothing in that desert. || 그 사막엔 아무것도 없다면서요.
+a | There's a very long fence round it. || 아주 긴 철조망은 있어요. | There is nothing there, and a very long fence round it. || 아무것도 없고, 그 둘레에 아주 긴 철조망이 있단다.
+a | I left my toothbrush. || 칫솔을 두고 왔어요. | She left her toothbrush there. She is not expecting it by post. || 칫솔을 두고 왔다고 한다. 우편으로 올 것 같지는 않단다.
+a | Do they? Who? || 그래요? 누가요? | "Who says so?" We asked who. They asked who was asking. || ‘누가 그러더냐’고 되물었다. 누군지 물어봤더니, 누가 묻느냐고 되물어 왔다.
+q antarctica | antarctica | Is it... quiet? Down there? || 거기는… 조용한가요?
+a | You can hear your own scarf. || 자기 목도리 소리가 들려요. | One can hear one's own scarf. || 자기 목도리 소리가 들린다고 한다.
+a | It was. || 조용했었죠. | It was quiet. She did not enlarge on "was". || 조용했었단다. ‘했었다’에 관한 추가 설명은 없었다.
+a | Not next to a dynamo. || 발전기 옆은 안 그래요. | Not next to a dynamo. Winston has ordered a second hot-water bottle. || 발전기 옆은 시끄럽단다. 집사는 물주머니를 하나 더 주문했다.
+
+# ---- by the calendar
+q vote | 04-07..05-01 | Who are you voting for? You can say "no comment". I've got it on a rubber stamp. || 누구 찍으세요? ‘답변 거부’라고 하셔도 돼요. 도장이 있거든요.
+a | Whoever mends the road past my gate. || 저희 집 앞길 고쳐 주는 쪽이요. | Whoever mends the road past her gate. Three candidates have been seen with a shovel. || 집 앞길을 고쳐 주는 쪽이란다. 후보 셋이 삽을 든 모습이 목격됐다.
+a | It's a secret. That's the nice part. || 비밀이에요. 그게 좋은 거죠. | It is a secret, and that is the nice part. Vote. || 비밀이고, 그래서 좋은 거란다. 투표하시기 바란다.
+a | Captain Pym. He's for the swan. || 핌 선장이요. 백조 편이잖아요. | Captain Pym, who is for the ferry and for the swan. The swan would not be drawn. || 핌 선장이라고 한다. 여객선과 백조 편에 선 후보다. 백조는 답변을 사양했다.
+q summer | 07-01..08-31 | Are you going away this summer? || 올여름엔 어디 가세요?
+a | I'm on my holiday now. This is it. || 지금이 휴가예요. 이게 휴가예요. | She is on holiday now, in Kingsmere. She looked as if she meant it. || 지금 킹스미어에서 휴가 중이란다. 진심으로 보였다.
+a | Somewhere with a wall round it, I expect. || 담으로 둘러싸인 데겠죠, 뭐. | Somewhere with a wall round it. Fairweather Travel has sent her a brochure of car parks. || 담으로 둘러싸인 곳이란다. 페어웨더 여행사가 주차장 안내서를 보냈다.
+a | Winston would like to see Bournemouth. || 윈스턴이 본머스에 가 보고 싶대요. | Her butler would like to see Bournemouth. We hope that he does. || 집사님이 본머스에 가 보고 싶어 한단다. 꼭 가시길 바란다.
+q christmas | 12-01..12-24 | What would you like for Christmas? || 크리스마스 선물로 뭘 받고 싶으세요?
+a | A dry pair of boots. || 마른 장화요. | A dry pair of boots. Regal Shoes has sent up four. || 마른 장화란다. 리걸 구두점에서 네 켤레를 보냈다.
+a | Nothing with a curse on it. || 저주 안 걸린 거면 다 좋아요. | Anything without a curse on it. Fenwicke's says that its goods are not covered for that. || 저주만 안 걸렸으면 된단다. 펜위크 백화점은 그 부분은 보증하지 않는다고 밝혔다.
+a | For Winston to sit down for an hour. || 윈스턴이 한 시간만 앉아 있는 거요. | That her butler should sit down for an hour. Will readers please not ring between three and four on the twenty-fifth. || 집사가 한 시간만 앉아 있었으면 좋겠단다. 독자 여러분은 25일 세 시에서 네 시 사이에는 전화를 삼가 주시기 바란다.

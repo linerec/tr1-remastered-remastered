@@ -1,0 +1,256 @@
+# What a talk with Lara, or her help, does in the lives written by hand. The end of each story stands in its own file; this is how much
+# of it they have to do alone. As levers.txt, without an ending:  SLUG verb trust | what she does | what follows | what they feel
+pell listen 30 | asks {a} what the house was like in 1957 || 1957년에 그 집이 어땠는지 묻는다 | {a} minds, and says so out loud || 싫다는 걸 소리 내어 말하게 된다 | pride+20 fear-15 trust+8
+weller word 45 | says Dorothy would sooner hear it from him || 도러시는 본인한테 직접 듣고 싶을 거라고 말해 준다 | {a} knocks next door, with his hat on || 모자를 쓰고 옆집 문을 두드린다 | shame-20 fear+10 trust+8
+purbright work 35 | carries a dead set out, and a live one in || 고장 난 텔레비전을 내가고 고친 걸 들여온다 | two people in the street stop to look || 길 가던 두 사람이 멈춰서 구경한다 | joy+15 pride+15 trust+8
+gant money 65 | puts in the price of a round, and signs for it || 한 잔씩 돌릴 값을 보태고 서명한다 | there's a brass plate with her name, behind the crisps || 과자 뒤에 라라 이름이 적힌 놋쇠판이 붙는다 | joy+25 surprise+15 trust+12
+tolley find 50 | tries the boxes on the far side of the river || 강 건너 공중전화를 뒤져 준다 | {a} finds that somebody has rung it back, and only breathed || 누군가 다시 전화해서 숨만 쉬었다는 걸 알게 된다 | fear-15 surprise+20 trust+15
+undertow keep 45 | knows whose voice it is || 누구 목소리인지 알고도 말하지 않는다 | {a} says her own name on the air, once, very fast || 방송에서 자기 이름을 한 번, 아주 빨리 말한다 | fear-20 pride+20 trust+12
+thring listen 35 | sits at the back and can't hear a word, and nods || 맨 뒤에 앉아 한마디도 안 들리는데 고개를 끄덕여 준다 | {a} whispers it again, to the front row || 맨 앞줄까지 들리게 다시 속삭인다 | fear-15 pride+15 trust+8
+reader listen 25 | asks what G was like || G는 어땠느냐고 묻는다 | {a} tells her about giraffes for a quarter of an hour || 기린 얘기를 십오 분이나 해 준다 | joy+20 pride+20 trust+8
+verger go 40 | climbs up to the roof with {a} || 지붕까지 같이 올라가 준다 | {a} hears the quarter strike with his hand on the bell || 종에 손을 얹고 시각이 울리는 걸 듣는다 | joy+25 fondness+10 trust+12
+quill find 45 | goes up to the shutter and sees that the drawings are dry || 덧문을 살펴 그림이 젖지 않았는지 봐 준다 | {a} lends her the night of the ninth of August, 1961 || 1961년 팔월 구 일 밤을 그린 그림을 빌려준다 | fear-15 fondness+15 trust+12
+blake_b listen 40 | shuts her eyes, and asks what time it is || 눈을 감고 지금 몇 시냐고 묻는다 | {a} says what he'd like to see first, and it isn't the sea || 제일 먼저 보고 싶은 걸 말하는데, 바다가 아니다 | fear-20 fondness+15 trust+12
+finch listen 30 | rings the wrong number, on purpose || 일부러 잘못된 번호로 전화한다 | {a} keeps her on for twenty minutes || 이십 분 동안 전화를 안 끊는다 | joy+20 sorrow-15 trust+8
+jean vouch 45 | says she'd sign it, if she cleaned here || 여기 직원이면 자기도 서명했을 거라고 말한다 | {a} asks for the pen || 펜을 달라고 한다 | fear-15 pride+20 trust+10
+nan word 40 | says 'halves is still a whole one' || ‘반씩 내도 집은 하나잖아요’ 한다 | {a} goes to look at the back bedroom || 뒷방을 보러 간다 | shame-15 joy+15 trust+6
+billie work 15 | listens to her read, for the rest of the money || 책 읽는 걸 들어 주고 나머지 돈을 준다 | the egg hatches || 달걀이 부화한다 | joy+45 pride+15 trust+15
+lusk_p work 35 | labels umbrellas for an hour || 한 시간 동안 우산에 이름표를 달아 준다 | {a} finds one that's hers || 그중에서 라라 것을 하나 찾아낸다 | fondness+20 joy+15 trust+12
+lamb work 35 | gives her a Tuesday, an ordinary one || 평범한 화요일을 하나 들려준다 | it goes in a drawer, with a card || 카드를 붙여 서랍에 넣는다 | joy+25 fondness+10 trust+10
+prescott word 40 | says she can tell the voice from the screen || 화면 글과 진짜 목소리는 구분이 된다고 말해 준다 | {a} puts the paper down in the middle of a sentence, on the air || 방송 중에 문장 한가운데서 원고를 내려놓는다 | pride+20 fear+10 trust+8
+pike_g keep 60 | eats the pie, and doesn't ask || 파이를 먹고 아무것도 묻지 않는다 | {a} says the name to the oven || 화덕에 대고 그 이름을 말한다 | sorrow-20 shame-10 trust+15
+wash_i money 65 | puts a week's washing in || 일주일 치 빨래를 맡긴다 | {a} writes out a ticket, with her own name printed on it || 자기 이름을 찍은 표를 써 준다 | pride+25 joy+15 trust+12
+colin_k word 40 | says 'tell your mother before the Navy does' || ‘해군보다 먼저 어머니께 말씀드려요’ 한다 | {a} tells her, over the ironing || 다림질하는 어머니한테 말한다 | fear+10 shame-15 trust+8
+oram carry 55 | takes the letter down Coastguard Road || 편지를 코스트가드 로드까지 가져다준다 | the gate's open, for once || 그 집 대문이 웬일로 열려 있다 | sorrow-20 fear-15 trust+20
+sam_f listen 30 | asks about the lad with the baby || 아기 있는 후배 얘기를 묻는다 | {a} says how he'll vote, and it surprises him || 어디에 투표할지 말하고는 자기도 놀란다 | shame-15 pride+15 trust+8
+sam_o go 25 | walks as far as the gate with {a} || 그 집 대문까지 같이 가 준다 | there's a boat in a bottle in the window, with both sides || 창가에 양쪽이 다 보이는 병 속의 배가 있다 | joy+25 surprise+20 trust+15
+cox_h listen 58 | reads the inquiry, all of it || 조사 보고서를 끝까지 읽는다 | {a} says he was wrong to be right || 옳았던 게 잘못이었다고 말한다 | shame-20 sorrow-15 trust+20
+cdr listen 35 | rings at six and stays on || 여섯 시에 전화해서 끊지 않는다 | {a} gives her the forecast himself || 녹음 대신 직접 예보를 말해 준다 | joy+20 pride+10 trust+8
+radio_o word 45 | says 'what would you want to hear, last?' || ‘마지막으로 뭘 듣고 싶으세요?’ 하고 묻는다 | {a} writes four words down, on his cuff || 소매에 네 단어를 적는다 | sorrow-15 fondness+10 trust+10
+captain_m work 35 | brings a second kettle || 주전자를 하나 더 갖다준다 | sixteen men stand up || 열여섯 명이 일어선다 | joy+30 surprise+20 trust+15
+ines carry 50 | brings a letter on from Leeds || 리즈에서 온 편지를 전해 준다 | it says 'come if you like', and that's different || ‘오고 싶으면 와’라고 적혀 있다. 전과는 다른 말이다 | sorrow-20 joy+15 trust+12
+damir vouch 45 | writes that she knows him || 이 사람을 안다고 편지를 써 준다 | {a} looks at the map for the first time in the light || 처음으로 밝은 데서 지도를 펴 본다 | fear-20 joy+15 trust+20
+maddox listen 45 | stands in the ferry with him, and says nothing || 배 안에 같이 서서 아무 말도 하지 않는다 | {a} names a dozen of the hundred and forty-eight, by their hands || 백사십팔 명 중 열둘을 손 모양으로 하나하나 말한다 | sorrow-15 fondness+15 trust+12
+straker_e word 45 | asks what she'd draw, if somebody asked her for a ship || 누가 배를 주문하면 뭘 그리겠느냐고 묻는다 | the light's on in the drawing office all night || 제도실에 밤새 불이 켜져 있다 | joy+25 fear-10 trust+10
+tarn_h speak 60 | tells Pru what it looks like from the gate || 프루한테 정문에서 본 모습을 말해 준다 | an envelope comes, with a cheque and no letter || 편지 없이 수표만 든 봉투가 온다 | surprise+25 joy+20 trust+12
+primmer go 50 | sits next to him at the hearing || 심리 때 옆자리에 앉아 준다 | {a} coughs, and nobody hurries him || 기침을 해도 아무도 재촉하지 않는다 | anger-15 fear-15 trust+20
+pilot_n listen 45 | asks what the wall looks like, coming up || 다가오는 안벽이 어떻게 보이는지 묻는다 | {a} goes through it aloud, twice || 소리 내어 두 번을 되짚는다 | fear-20 pride+15 trust+10
+launch_b word 40 | says it'd be easier if Naomi knew || 나오미도 알면 편할 거라고 말해 준다 | {a} tells her, by way of the weather || 날씨 얘기에 섞어서 말한다 | fear-15 fondness+20 trust+10
+organist keep 50 | has heard it as well, at ten at night || 밤 열 시에 자기도 들었지만 말하지 않는다 | {a} leaves the coal door on the latch || 석탄 문의 빗장을 안 걸어 둔다 | fear-15 fondness+20 trust+15
+leon keep 20 | knows about the coal door || 석탄 문을 알고도 말하지 않는다 | {a} sings her four bars, behind the bins || 쓰레기통 뒤에서 네 마디를 불러 준다 | fear-20 joy+20 trust+20
+dolly_c listen 40 | walks her home at seven in the morning || 아침 일곱 시에 집까지 같이 걸어가 준다 | {a} takes the form out of her bag, and looks at it, and puts it back || 가방에서 서류를 꺼내 보고 도로 넣는다 | sorrow-15 fondness+10 trust+10
+ji_ho work 20 | is drawn into it, as a statue || 만화 속 조각상으로 그려 넣게 해 준다 | there are eight pages left || 이제 여덟 장 남았다 | joy+30 pride+15 trust+12
+choi_m listen 40 | asks how you say 'good evening' || ‘안녕하세요’를 가르쳐 달라고 한다 | {a} corrects her, and that evening she asks him || 발음을 고쳐 주고, 그날 저녁 남편한테 말을 꺼낸다 | pride+20 fear-10 trust+10
+lam_a carry 50 | posts the letter to San Tin || 산틴으로 가는 편지를 부쳐 준다 | {a} has written her own name in it, in both alphabets || 두 가지 글자로 자기 이름을 써 넣었다 | pride+20 sorrow-10 trust+12
+lam_g word 45 | says 'whichever isn't an answer' || ‘아무거나는 대답이 아니에요’ 한다 | {a} says it in the shop, in front of the queue || 가게에서 줄 선 손님들 앞에서 말한다 | fear+10 pride+25 trust+8
+zed go 45 | goes to the pier, to look at the poster || 포스터를 보러 부두까지 같이 가 준다 | {a} buys the tickets there and then || 그 자리에서 표를 산다 | fear-15 joy+25 trust+12
+head_a go 35 | counts lorries with him, for ten minutes || 십 분 동안 같이 화물차를 세어 준다 | the figure goes in the Courier, with her name to it || 그 숫자가 라라 이름과 함께 신문에 실린다 | pride+15 joy+15 trust+10
+mercer_h listen 45 | hears the letter read out || 편지를 소리 내어 읽는 걸 들어 준다 | {a} takes out one 'however' || ‘그러나’를 하나 지운다 | fear-20 pride+15 trust+10
+councillor go 40 | goes to the baths with her, in the lunch hour || 점심시간에 수영장에 같이 가 준다 | {a} puts her hand in the water || 물에 손을 담가 본다 | sorrow-10 joy+15 trust+8
+cope_u work 40 | holds the door for one || 장례식 하나에 문을 잡아 준다 | the daughter starts on the hair || 딸이 머리를 빗기기 시작한다 | fondness+20 pride+10 trust+12
+planner_f word 58 | says 'that's a nasty cold coming' || ‘감기 기운이 있으시네요’ 한다 | {a} sneezes in the corridor, to begin with || 우선 복도에서 재채기부터 한다 | fear-15 joy+20 trust+12
+bream_e go 25 | brings a second flask, at six || 여섯 시에 보온병을 하나 더 들고 온다 | she's told four of the names || 이름을 네 개 알려 준다 | joy+30 fondness+20 trust+15
+swan_b work 20 | spells 'incubation' for him || ‘포란’의 철자를 알려 준다 | {a} writes a whole page, about feet || 발에 대해 한 장을 꽉 채워 쓴다 | pride+30 fear-15 trust+15
+sandhu_g listen 60 | hears about the lane || 그 골목 얘기를 들어 준다 | {a} tells her the name of the tree's owner, for the first time || 나무 주인의 이름을 처음으로 말한다 | sorrow-20 trust+20
+sandhu_k word 25 | says 'ask him what they ate' || ‘뭘 드셨는지부터 물어봐’ 한다 | he talks for two hours, and it starts with bread || 두 시간을 얘기하시는데, 빵에서 시작한다 | pride+25 surprise+15 trust+12
+curator_m vouch 60 | writes 'on loan from the Hall' three times || ‘저택에서 대여’라고 세 번 써 준다 | there are six left, and one of them's a sock || 여섯 개가 남는데, 하나는 양말이다 | fear-25 surprise+20 trust+15
+control_w listen 35 | listens to the town with him, on the line || 전선으로 도시 소리를 같이 들어 준다 | {a} tells her which kettle's hers || 어느 게 라라네 주전자인지 알려 준다 | joy+20 fear-10 trust+10
+sentry_t work 35 | shows him where the mouse goes || 마우스를 어떻게 움직이는지 보여 준다 | {a} gets nine right, and salutes it || 아홉 개를 맞히고 화면에 경례한다 | fear-25 pride+20 trust+12
+safe_b carry 62 | carries the key as far as the door || 열쇠를 들고 문 앞까지 같이 가 준다 | {a} knocks, himself || 문은 직접 두드린다 | fear-20 shame-20 trust+25
+sergeant_d go 58 | walks to the house with the porch light || 현관 불이 켜진 집까지 같이 걸어가 준다 | {a} has it in his hand, and not in his pocket || 편지를 주머니가 아니라 손에 들고 간다 | shame-25 fear-10 trust+25
+baker_p work 35 | gets up at four, and kneads || 새벽 네 시에 와서 반죽을 해 준다 | {a} tells the college girl her loaf's better than Miss Croft's || 전문학교 아가씨한테 크로프트 양보다 낫다고 말해 준다 | joy+20 sorrow-10 trust+12
+milk_r go 35 | does the last eleven doors with him || 마지막 열한 집을 같이 돈다 | one of them's opened before he knocks || 한 집은 두드리기도 전에 문이 열린다 | sorrow-15 fondness+15 trust+12
+cafe_n listen 30 | sits at the table laid for two || 두 사람 상이 차려진 자리에 앉는다 | {a} pours, and sits down as well || 차를 따르고 자기도 앉는다 | sorrow-20 fondness+20 trust+10
+busker_j money 25 | puts a pound in the hat, and asks for the slow one || 모자에 일 파운드를 넣고 느린 곡을 청한다 | {a} writes to Hull that night, and doesn't use a wage packet || 그날 밤 헐에 편지를 쓰는데, 월급봉투는 쓰지 않는다 | shame-20 joy+15 trust+10
+boat_w work 50 | holds the lamp while she unpicks it || 실밥을 뜯는 동안 등을 들어 준다 | it says more than she thought || 생각보다 더 많은 말이 적혀 있다 | sorrow-15 surprise+25 trust+20
+lock_t work 35 | winds the gate, forty turns || 갑문을 마흔 번 돌려 연다 | {a} says 'you've the back for it', and shows her the garden || ‘허리 힘이 좋네요’ 하고는 정원을 보여 준다 | joy+15 pride+15 trust+10
+stall_v keep 55 | reads him the plan, and tells nobody || 계획서를 읽어 주고 아무한테도 말하지 않는다 | {a} asks what the long word is || 그 긴 낱말이 뭐냐고 묻는다 | shame-30 anger-10 trust+20
+taxman word 45 | says 'things do get lost' || ‘원래 잘 없어지잖아요’ 한다 | {a} moves the list to the edge of the desk || 명단을 책상 가장자리로 옮겨 놓는다 | fear-10 joy+15 trust+8
+fortune listen 35 | puts her hand out, palm down || 손바닥을 아래로 해서 손을 내민다 | {a} laughs, and doesn't charge || 웃으면서 돈을 안 받는다 | joy+20 surprise+15 trust+10
+ride_c go 45 | climbs down to look at the leg || 내려가서 그 다리를 같이 본다 | {a} says the number of it out loud || 그 다리 번호를 소리 내어 말한다 | fear-20 pride+15 trust+15
+widow_g listen 45 | asks what he took to read || 남편이 뭘 읽으러 나갔느냐고 묻는다 | {a} lays one, on the Sunday, and then the other || 일요일에 한 사람 상을 차렸다가, 결국 하나 더 놓는다 | sorrow-15 trust+12
+porter_g keep 55 | sees the key that isn't on the board || 열쇠판에 없는 열쇠를 보고도 말하지 않는다 | {a} shows her the room, for a minute || 그 방을 일 분만 보여 준다 | fondness+20 sorrow-10 trust+15
+dean_r listen 60 | hears about the son || 아들 얘기를 들어 준다 | {a} says the boy's name in the north aisle, aloud || 북쪽 통로에서 아들 이름을 소리 내어 부른다 | sorrow-25 trust+20
+imam_y go 35 | comes to tea with the rhubarb || 대황 키우는 이웃네에 차 마시러 같이 간다 | there's crumble, and nobody says 'dome' for an hour || 파이가 나오고, 한 시간 동안 아무도 ‘돔’이란 말을 안 꺼낸다 | joy+25 fear-10 trust+10
+chap_e go 30 | stands up in the third row, and sings || 셋째 줄에서 일어나 노래한다 | that's one more than thirty-nine || 서른아홉 명에서 한 명이 늘었다 | joy+30 pride+15 trust+12
+food_b work 25 | dishes up a hundred and forty || 백사십 그릇을 퍼 준다 | the last one in gets the thick end, and says 'ta' || 맨 끝에 온 사람한테 건더기를 주자 ‘고마워요’ 한다 | fondness+20 sorrow-15 trust+15
+ward_s vouch 45 | says what she saw on the ward, in the Courier || 병동에서 본 걸 신문에 말해 준다 | {a} gets nine letters, and a cake || 편지 아홉 통이랑 케이크를 받는다 | pride+20 anger-15 trust+12
+porter_n word 40 | says 'put your name on it' || ‘이름을 쓰세요’ 한다 | {a} borrows her pen, and keeps it || 펜을 빌려 가서 안 돌려준다 | fear-15 pride+20 trust+8
+keeper_f listen 50 | asks about the knee, and tells nobody || 무릎 얘기를 듣고 아무한테도 말하지 않는다 | {a} reads her the letter from the school || 학교에서 온 편지를 읽어 준다 | fear-20 sorrow-10 trust+15
+groundsman_h listen 50 | asks who's under the penalty spot || 페널티 지점에 누가 있느냐고 묻는다 | {a} introduces her || 한 분 한 분 소개해 준다 | pride+20 fondness+20 trust+15
+baths_m go 25 | swims two lengths, badly, on purpose || 일부러 서툴게 왕복을 헤엄친다 | {a} gets to say 'the water'll hold you' || ‘물이 받쳐 줄 거예요’라고 말할 기회가 생긴다 | joy+20 pride+10 trust+8
+lengths_r go 30 | swims the other half beside her || 나머지 절반을 옆에서 같이 헤엄쳐 준다 | {a} stops counting, and she's there || 세는 걸 잊었는데, 어느새 끝에 닿아 있다 | fear-30 joy+35 trust+20
+survey_v listen 45 | answers a box on Embankment || 강변 공중전화가 울리자 받아 준다 | {a} says 'is the light working?' and they talk for ten minutes || ‘불은 들어오나요?’ 하고는 십 분을 얘기한다 | joy+20 surprise+20 trust+10
+gp_s word 45 | says 'nobody's ill in six minutes' to the Courier || 신문에 ‘육 분 만에 아픈 사람은 없다’고 말해 준다 | {a} pins it up, behind the door || 문 뒤에 그 기사를 붙여 놓는다 | pride+15 anger-10 trust+8
+hair_t keep 50 | has her plait done, and hears nothing || 머리를 땋으러 와서, 아무것도 못 들은 걸로 한다 | {a} says it to the mirror, without a name || 이름은 빼고 거울한테 말한다 | fear-15 shame-10 trust+12
+ella_m work 25 | paints the bottom two feet || 벽화 아래쪽 육십 센티를 칠해 준다 | {a} puts her in it, swimming || 수영하는 라라를 그려 넣는다 | joy+30 pride+20 trust+12
+stage_d carry 35 | hands him an address he didn't have || 없던 주소를 하나 알려 준다 | that one comes, and brings a coat || 그 사람이 외투를 들고 온다 | joy+20 surprise+15 trust+10
+ghostlight go 35 | comes on the walk, and asks which || 산책에 와서 어느 게 진짜냐고 묻는다 | {a} takes her up to the flies, and it's ten past four || 새벽 네 시 십 분에 무대 천장으로 데려간다 | fear+10 joy+20 trust+12
+nora_w work 40 | threads eleven black needles || 검은 실을 바늘 열한 개에 꿰어 준다 | {a} rings the hospital, and keeps the date || 병원에 전화해서 날짜를 그대로 둔다 | fear-20 fondness+10 trust+12
+hanna_p listen 60 | sits, and doesn't fill the gap || 곁에 앉아, 침묵을 채우지 않는다 | {a} says her brother's name || 동생의 이름을 말한다 | sorrow-15 trust+20
+sweep_a word 35 | says 'she means you, not the brush' || ‘솔 말고 본인을 부른 거예요’ 한다 | {a} goes round by the ferry, and gets past the weather || 여객선 터미널에 가서, 이번엔 날씨 얘기를 넘긴다 | fear-15 joy+35 trust+10
+undertaker_m listen 45 | asks how one lays out a hand || 손을 어떻게 모시는지 묻는다 | {a} shows Marcus, that evening, and he stays upright || 그날 저녁 마커스한테 보여 주는데, 안 쓰러진다 | pride+20 sorrow-10 trust+10
+night_dj work 35 | rings at three, and asks for something || 새벽 세 시에 전화해서 신청곡을 말한다 | that's four hundred and one || 청취자가 사백한 명이 된다 | joy+20 trust+8
+taxi_h listen 40 | sits in the front || 앞자리에 앉는다 | {a} says the word 'Lahore', and looks at the road || ‘라호르’라는 말을 하고 길을 본다 | sorrow-15 pride+15 trust+10
+sergeant_n word 58 | says 'put what's true on it' || ‘사실대로 쓰세요’ 한다 | {a} writes one word, and blots it || 한 단어를 쓰고 압지로 누른다 | fear-25 pride+20 trust+15
+social_o go 35 | sits in the sandpit || 모래밭에 같이 앉는다 | a boy tells her something, and {a} hears it || 한 아이가 라라한테 뭔가 말하는데, 그걸 듣는다 | fondness+15 fear-10 trust+10
+tug_w speak 45 | tells Dale to say what he's seen || 데일한테 본 걸 말하라고 한다 | {a} hands him the wheel, off the mole || 방파제 앞에서 키를 넘겨준다 | shame-20 pride+20 trust+10
+coast_k listen 50 | hears about the first of April || 사월 일 일 얘기를 들어 준다 | {a} puts it in the report, with the time || 시각까지 적어 보고서에 넣는다 | shame-25 sorrow-10 trust+15
+skipper_a go 45 | goes out with them, and is sick || 같이 바다에 나갔다가 뱃멀미를 한다 | {a} thinks, there's money in that || 저걸로 돈이 되겠다 싶어진다 | joy+25 sorrow-10 trust+12
+fish_q work 30 | bids on a box she doesn't want || 필요도 없는 생선 상자에 값을 부른다 | the boat it's off had a bad week || 그 배는 한 주 내내 공친 배였다 | joy+20 trust+8
+vet_s listen 45 | asks what his was called || 선생님 개 이름이 뭐였느냐고 묻는다 | {a} says it, in the car park || 주차장에서 그 이름을 말한다 | sorrow-20 trust+12
+post_w word 40 | says 'give it him and stand there' || ‘갖다주고, 옆에 서 있어 주세요’ 한다 | it's only the water || 그냥 수도 요금이었다 | fear-15 trust+8
+care_v work 35 | sets a line of type, upside down || 활자 한 줄을 거꾸로 짜 준다 | it has a mistake in it, and {a} keeps it || 틀린 데가 있는데, 고치지 않고 둔다 | joy+25 fondness+15 trust+10
+carer_j vouch 45 | rings both bells, and shows how far it is || 벨을 두 개 다 울려 보고, 얼마나 먼지 보여 준다 | {a} has it written down by somebody who isn't her || 남의 손으로 그걸 기록으로 남기게 된다 | fear-20 shame-15 trust+15
+lift_b go 30 | goes up the fourteen flights with the list || 명단을 들고 십사 층까지 올라간다 | that's ninety-two || 서명이 아흔두 명이 된다 | joy+20 pride+15 trust+12
+kim_h listen 45 | walks the line with him, at six || 새벽 여섯 시에 생산 라인을 같이 걷는다 | {a} finishes a sentence || 이번엔 말을 끝까지 맺는다 | fear-15 trust+10
+interp_j listen 40 | asks what she'd have said || 본인이라면 뭐라고 했겠느냐고 묻는다 | {a} says it in Korean, and then doesn't translate it || 한국말로 말하고는, 번역하지 않는다 | sorrow-15 fondness+10 trust+12
+priest_c go 30 | takes up a seat, on deck || 갑판에 서듯 한자리를 채워 준다 | eleven hundred and one || 천백한 명이 된다 | joy+20 trust+8
+allot_e go 40 | stands in the beans with him || 콩밭에 같이 서 있어 준다 | the man with the tripod moves it || 삼각대 든 사람이 결국 자리를 옮긴다 | anger-20 sorrow-10 trust+12
+shed_p listen 30 | listens to the kettle right through || 주전자 소리를 끝까지 들어 준다 | {a} takes the bus shelter out of it || 버스 정류장 소리를 뺀다 | joy+20 pride+10 trust+10
+teacher_m word 50 | says 'go to the doctor first' || ‘병원부터 가 보세요’ 한다 | {a} goes on the Thursday || 목요일에 병원에 간다 | fear-20 trust+10
+dinner_v work 25 | stands in the queue, and takes a minute || 줄에 서서 일 분을 꽉 채운다 | {a} writes 'one minute' at the top of the bid || 입찰서 맨 위에 ‘일 분’이라고 쓴다 | pride+20 trust+8
+bookie_l keep 55 | sees the envelope || 봉투를 보고도 말하지 않는다 | {a} adds up what's in it, and whistles || 안에 든 걸 세어 보고 휘파람을 분다 | shame-10 fondness+15 trust+12
+paper_k work 20 | takes the round, on the day || 그날 신문 배달을 대신 해 준다 | forty-four papers, and two are in the wrong door || 마흔네 부 중 두 부가 엉뚱한 집에 꽂힌다 | joy+30 fear-15 trust+15
+conker_a word 15 | tells him how to begin, 'Dear Sir' || ‘담당자님께’로 시작하면 된다고 알려 준다 | he does four paragraphs || 네 문단을 쓴다 | pride+25 trust+10
+marble_t go 20 | puts her ear on North Road || 노스 로드 바닥에 귀를 대 본다 | she hears it as well || 라라한테도 물소리가 들린다 | joy+35 surprise+15 trust+15
+chess_o work 20 | plays her, and loses in eleven moves || 체스를 두다가 열한 수 만에 진다 | {a} says which was the bad one || 어느 수가 나빴는지 알려 준다 | pride+20 fear-10 trust+10
+drum_p speak 30 | goes and asks Mrs Amberley what she'd like to hear || 앰벌리 할머니한테 무슨 곡이 듣고 싶은지 물어본다 | it's a waltz. They learn it || 왈츠라고 해서, 배운다 | surprise+25 joy+20 trust+12
+swim_n word 25 | says 'three words will do' || ‘세 마디면 돼’ 한다 | {a} manages two || 두 마디를 해낸다 | fear-20 pride+20 trust+10
+pigeon_l keep 20 | sees them, and only looks || 매를 보고도, 그냥 바라보기만 한다 | {a} shows her the good place || 잘 보이는 자리를 알려 준다 | joy+25 trust+20
+kestrel_b go 25 | goes out on the tug with her, and is no better || 예인선에 같이 타는데, 라라도 멀미를 한다 | {a} draws that, as well || 그것도 그려 놓는다 | joy+25 fear-10 trust+12
+apprentice_d word 40 | says 'finish it, then go' || ‘끝내고 가요’ 한다 | {a} writes to Norway, and says when || 노르웨이에 언제 가겠다고 편지한다 | fear-10 pride+20 trust+8
+marcus_d listen 30 | runs two hundred metres, and loses || 이백 미터를 같이 뛰고 진다 | nothing makes a noise || 이번엔 아무 소리도 안 난다 | joy+25 fear-20 trust+12
+clocks_w speak 30 | asks it for her, in front of people || 사람들 앞에서 대신 말을 꺼내 준다 | {a} finishes the sentence || 나머지 말은 자기가 끝맺는다 | fear-20 surprise+15 trust+15
+skate_j vouch 35 | says she's done worse things to stairs || 자기는 계단에 더한 짓도 했다고 말해 준다 | the committee laughs, and reads the letter again || 위원회가 웃고, 편지를 다시 읽는다 | anger-20 pride+20 trust+12
+bench_c speak 40 | tells the boy who the bench is || 그 애한테 벤치에 적힌 이름이 누군지 말해 준다 | somebody's oiled the hinge, and nobody'll say who || 누가 경첩에 기름을 쳐 놨는데, 아무도 말을 안 한다 | anger-20 fondness+15 trust+10
+park_w work 30 | sits by the swan while he has his dinner || 점심 먹는 동안 백조를 지켜 준다 | {a} shows her the cowslips || 앵초 있는 데를 보여 준다 | joy+15 fondness+10 trust+10
+twins_a listen 15 | asks her what Ruby thinks || 루비 생각은 어떤지 물어본다 | she doesn't know, and goes to find out || 모르겠다면서 물어보러 간다 | surprise+20 trust+8
+twins_b keep 15 | hears who said it first || 누가 먼저 말했는지 듣고 비밀로 한다 | {a} tells her in the dark || 깜깜할 때 언니한테 말한다 | shame-20 fear-10 trust+15
+teacher_t keep 50 | hears it rattle in the guitar || 기타 안에서 달그락거리는 소리를 듣고도 말하지 않는다 | {a} says 'you heard that' || ‘들으셨군요’ 한다 | shame-15 trust+12
+guide_m listen 30 | hears both, and doesn't choose || 두 곡을 다 듣고, 골라 주지는 않는다 | {a} chooses while she's telling her why she can't || 못 고르는 이유를 말하다가 고르게 된다 | fear-20 pride+15 trust+10
+goal_k go 20 | takes a penalty, and it's saved || 페널티킥을 차는데, 막힌다 | {a} tells Jamie, and Jamie says 'you do it, then' || 제이미한테 말했더니 ‘그럼 네가 해’ 한다 | pride+35 joy+25 trust+15
+stamp_h word 15 | says the envelope's part of it || 봉투까지 다 우표라고 말해 준다 | {a} gets the corners out || 앨범 모서리를 꺼낸다 | joy+15 trust+10
+butch_r go 35 | asks for beef, loudly, on a Saturday || 토요일에 큰 소리로 쇠고기를 달라고 한다 | there's a queue behind her || 뒤에 줄이 선다 | joy+25 pride+15 trust+10
+book_m go 30 | sits in the chair || 그 의자에 앉는다 | nothing happens, and {a} puts the kettle on || 아무 일도 안 일어나고, 주전자를 올린다 | sorrow-20 fondness+15 trust+12
+chem_p word 45 | says 'ask her how she's sleeping' || ‘요즘 잠은 주무시냐고 물어보세요’ 한다 | it's what he had written down || 적어 둔 말과 똑같다 | fear-15 trust+8
+curry_h work 30 | orders what they eat at home || 집에서 먹는 음식을 주문한다 | Shafiq brings it out himself || 샤피크가 직접 내온다 | joy+30 pride+20 trust+12
+record_s listen 35 | hears one with a scratch, to the end || 흠집 난 음반을 끝까지 들어 준다 | {a} doesn't put it in the box || 그 음반은 상자에 안 넣는다 | sorrow-15 fondness+10 trust+10
+jewel_v keep 55 | sees the ring in the drawer || 서랍 속 반지를 보고도 말하지 않는다 | {a} puts the clock back ten minutes, in case || 혹시 몰라 시계를 십 분 늦춰 놓는다 | fear-10 fondness+10 trust+10
+hard_w money 20 | buys one nail || 못을 하나 산다 | {a} wraps it || 포장까지 해 준다 | joy+20 pride+20 trust+10
+flor_g work 35 | takes one tulip to the Grand, and says who it's from || 튤립 한 송이를 그랜드 호텔에 가져가 누가 보냈는지 말한다 | it's on the desk all day || 하루 종일 접수대에 놓여 있다 | joy+20 trust+8
+orr_k listen 25 | asks him, and takes what he says || 추천을 부탁하고, 권하는 대로 빌려 간다 | it's got a bit of everything || 정말 골고루 다 들어 있다 | joy+15 pride+15 trust+8
+chippy_d word 40 | says 'shut. They'll queue in July' || ‘닫으세요. 칠월에 줄 설 거예요’ 한다 | {a} prints a notice, and rings his mother || 안내문을 쓰고, 어머니한테 전화한다 | fear-10 joy+20 trust+8
+tailor_h keep 50 | sees who does the buttonholes || 단춧구멍을 누가 다시 하는지 보고도 말하지 않는다 | {a} leaves the next one crooked || 다음 하나는 비뚤어진 채로 둔다 | fondness+25 shame-10 trust+12
+toy_n money 25 | buys a top, and spins it on the counter || 팽이를 사서 계산대에서 돌린다 | three children stop to look, and one of them puts his egg down || 아이 셋이 멈춰 보고, 하나는 달걀을 내려놓는다 | joy+25 trust+8
+optic_b word 45 | says 'he'll hate it for a week' || ‘일주일만 원망할 거예요’ 한다 | {a} writes the letter, and doesn't post it till the Friday || 편지를 써 두고 금요일까지는 부치지 않는다 | fear-10 trust+8
+antiq_c go 50 | goes into the museum with him || 박물관에 같이 들어가 준다 | they stand in front of it, and Victor says 'nice, isn't it' || 의자 앞에 서 있는데 빅터가 ‘괜찮죠?’ 한다 | shame-30 surprise+25 trust+12
+pub_l go 25 | sits under the beam, and orders || 들보 밑에 앉아서 주문한다 | the man with the bicycles counts her as a regular || 자전거 업자가 라라를 단골로 친다 | anger-15 joy+20 trust+8
+cobble_a find 40 | asks in Tern Street || 턴 스트리트에서 수소문해 준다 | somebody knows the name || 그 이름을 아는 사람이 나온다 | joy+25 surprise+20 trust+15
+travel_a word 45 | says 'it says staff; it doesn't say whose' || ‘어디 직원인지는 안 적혀 있잖아요’ 한다 | {a} writes a name, in pencil || 연필로 이름을 적는다 | fondness+20 joy+15 trust+8
+video_g work 25 | writes to somebody in Japan || 일본에 편지를 보내 본다 | there's an answer before the tea's cold || 차가 식기 전에 답장이 온다 | joy+25 surprise+15 trust+10
+museum_w carry 25 | puts a card in the box, in crayon || 크레용으로 쓴 카드를 상자에 넣는다 | that's three, and by Friday it's ninety || 석 장이 되고, 금요일엔 아흔 장이 된다 | joy+25 trust+10
+fire_k listen 58 | asks about the door || 그 문 얘기를 묻는다 | {a} gets as far as the handle || 손잡이까지는 얘기한다 | sorrow-15 fear-20 trust+20
+water_e work 35 | carries the other bucket || 양동이 하나를 들어 준다 | it goes through the table || 탁자까지 흠뻑 젖는다 | joy+20 pride+20 trust+10
+ferry_p speak 35 | tells Orville it isn't about the brush || 오빌한테 솔 얘기가 아니라고 말해 준다 | he comes in, with the parrot, and forgets the weather || 앵무새를 데리고 와서, 날씨 얘기를 잊어버린다 | joy+35 trust+10
+rail_s work 30 | pulls number seventeen || 십칠 번 레버를 당긴다 | nothing happens, and {a} is satisfied || 아무 일도 안 일어나고, 흡족해한다 | joy+20 fondness+10 trust+10
+bus_k keep 40 | sees what she does with her shoe || 신발 끈을 왜 묶는지 보고도 말하지 않는다 | a girl gets on, out of breath || 숨이 찬 아가씨가 탄다 | fondness+15 trust+10
+court_c vouch 45 | says what a bus from here costs || 여기서 버스비가 얼마인지 증언해 준다 | {a} says 'no further questions' || ‘이상입니다’ 한다 | joy+20 pride+15 trust+8
+laundr_e work 30 | folds the other end || 시트 반대쪽을 잡고 개어 준다 | {a} says yes to Mrs Beamish || 비미시 부인 말에 그러마고 한다 | shame-15 fear-15 trust+12
+tar_w work 30 | walks backwards, thirty feet || 뒤로 구 미터를 걸어 준다 | his hands remember || 손이 기억해 낸다 | joy+35 pride+25 trust+15
+kimber_d find 45 | finds the floorboard || 그 마룻널을 찾아 준다 | there's four hundred more than she thought, and a note from Ray || 생각보다 사백 파운드가 더 있고, 레이의 쪽지도 있다 | surprise+30 sorrow-10 trust+15
+sadler_w word 50 | says 'hang it up and see' || ‘걸어 보고 나서 생각하세요’ 한다 | {a} hangs it at the end, by the door || 문 옆 맨 끝에 걸어 놓는다 | fear+10 shame-15 trust+10
+kevin_p word 20 | says 'wash the curtains' || ‘커튼을 빨아 보세요’ 한다 | {a} says 'whose?' || ‘누구 걸요?’ 한다 | fear-15 joy+25 trust+10
+hobday_l word 35 | tells the man with the ladder it's a lovely ceiling || 사다리 든 사람에게 천장이 참 멋지다고 말해 준다 | {a} polishes a second kettle that night, which isn't allowed || 그날 밤 규칙을 어기고 주전자를 두 개나 닦는다 | joy+20 surprise+10 trust+12
+ormerod_j listen 25 | has the chocolate, and says what it's worth || 초콜릿 케이크를 먹고 값어치를 말해 준다 | {a} writes the figure down and puts it in the tin with the recipes || 그 말을 적어 조리법 상자에 넣어 둔다 | pride+20 fear-10 trust+10
+noakes_c work 30 | sits down and does the whole thing, in ink || 옆에 앉아 볼펜으로 끝까지 풀어 준다 | {a} watches nineteen across, and says nothing until it's filled in || 가로 열아홉 번을 채울 때까지 말없이 지켜본다 | joy+25 sorrow-15 trust+15
+garside_n carry 30 | brings a sprocket || 자전거 톱니를 하나 갖다준다 | it's the wrong one, and it's nearly right || 안 맞는데, 거의 맞는다 | joy+15 trust+8
+hume_a word 30 | asks for greaseproof, and yesterday's paper || 기름종이에, 어제 신문으로 싸 달라고 한다 | {a} sees that it's both || 둘 다 되겠다는 걸 깨닫는다 | anger-20 surprise+15 trust+8
+drake_k listen 25 | hears number one, right through || 일 위 곡을 끝까지 듣는다 | that's forty-one sold || 마흔한 장째 팔린다 | joy+20 pride+15 trust+10
+ellery_m find 45 | finds where the young man lodges || 그 청년이 어디 하숙하는지 알아봐 준다 | {a} says she'd rather wait || 그래도 기다려 보겠다고 한다 | fear-15 fondness+10 trust+12
+pinnock_m word 40 | says 'finish the sentence' || ‘그다음 말을 하세요’ 한다 | {a} gets out a tin || 깡통을 하나 꺼낸다 | fear-10 fondness+15 trust+8
+trott_s speak 40 | talks to the lad at the penny falls || 동전 기계 옆의 그 애랑 얘기해 준다 | he says which lesson it is || 무슨 수업이 문제인지 말한다 | fear-15 fondness+15 trust+10
+ballant_a go 30 | sits down, and lets him || 의자에 앉아서 맡긴다 | he does the plait again, properly this time || 이번엔 땋은 머리를 제대로 해 준다 | joy+25 sorrow-10 trust+10
+lidgett_p find 40 | shows the darn round || 기운 자국을 보여 주며 수소문한다 | a nurse knows it || 어느 간호사가 알아본다 | fear-15 joy+20 trust+12
+winslade_g find 30 | looks in the wrong drawer, and finds something better || 엉뚱한 서랍에서 더 좋은 걸 찾는다 | {a} says 'precisely' || ‘바로 그겁니다’ 한다 | joy+20 pride+20 trust+10
+solberg_i carry 25 | signs the book || 방명록에 이름을 쓴다 | that's ten || 이제 열 명이다 | joy+15 trust+8
+pellow_h go 30 | stops for the four o'clock cake || 네 시 케이크를 같이 먹는다 | {a} says it isn't so bad, a knock || 누가 문 두드리는 것도 나쁘지 않다고 한다 | anger-15 fondness+25 trust+15
+ollerton_s carry 45 | takes the first ledger to the coastguard || 첫 번째 공책을 해안 경비대에 갖다준다 | Miss Bolitho reads till it's dark || 볼라이소 씨가 어두워질 때까지 읽는다 | pride+30 surprise+15 trust+15
+eastwick_i listen 35 | stops talking when the train goes over || 기차가 지나가면 말을 멈춰 준다 | {a} says 'you'll do' || ‘그 정도면 됐어요’ 한다 | fondness+20 joy+15 trust+12
+const_b listen 45 | asks who the wave's for || 누구한테 손을 흔드느냐고 묻는다 | {a} says it for the first time || 처음으로 그 얘기를 한다 | shame-20 fondness+15 trust+12
+banker_c vouch 45 | says she'd lend to any of the forty-one || 마흔한 명 누구한테든 자기라면 빌려주겠다고 말한다 | {a} asks to borrow a red pen || 빨간 펜을 빌려 달라고 한다 | pride+20 fear-10 trust+10
+customs_o listen 45 | asks about the orange || 오렌지 얘기를 묻는다 | {a} writes it on the back of the form || 서류 뒷면에 그걸 적는다 | sorrow-15 trust+12
+crane_v keep 35 | sees the nest, and says 'waiting on a part?' || 둥지를 보고 ‘부품 기다리세요?’ 한다 | {a} says 'about six weeks' || ‘육 주쯤 걸린대요’ 한다 | joy+20 fear-15 trust+10
+oven_b go 40 | goes to the studio with her || 방송국에 같이 가 준다 | {a} says it, and looks at Lara, and says it again || 라라를 보고 한 번 더 말한다 | fear-20 pride+25 trust+12
+prog_n listen 25 | asks about the fridges || 냉장고 얘기를 묻는다 | {a} explains, and forgets to be tired || 설명하다가 피곤한 걸 잊는다 | joy+20 trust+10
+lead_t word 45 | says 'read the managers' as well' || ‘관리자들 것도 읽으세요’ 한다 | {a} finds the other page || 그 장을 찾아낸다 | joy+20 fear+10 trust+8
+brew_o listen 25 | taps one, and says it's wrong, and it is || 통을 두드려 보고 이상하다고 하는데, 정말 이상하다 | {a} gives her the hammer || 망치를 건네준다 | joy+20 pride+20 trust+12
+haul_j go 35 | rides to the Ringway and back || 순환 도로까지 조수석에 타 준다 | {a} turns left || 왼쪽으로 꺾는다 | joy+25 trust+10
+estate_h go 40 | goes to see the house, and admires the damp || 그 집을 보러 가서 습기를 칭찬한다 | there are scones || 스콘이 나온다 | joy+15 shame-10 trust+8
+cold_p vouch 45 | reads what's on the red seal || 붉은 도장에 적힌 글을 읽어 준다 | {a} fills in the form in her best hand || 제일 좋은 글씨로 서류를 쓴다 | pride+35 joy+15 trust+15
+gasman_r go 40 | comes along on the Thursday || 목요일에 같이 가 준다 | the old man thinks she's from the gas || 할아버지는 라라가 가스 회사 사람인 줄 안다 | joy+15 fondness+10 trust+10
+chef_g listen 30 | has the soup || 수프를 먹는다 | {a} watches her put the spoon down || 숟가락을 내려놓을 때까지 지켜본다 | joy+20 pride+20 trust+10
+choir_t word 20 | says hers did something once, as well || 자기도 목소리가 이상했던 적이 있다고 말해 준다 | {a} tries it lower || 더 낮게 불러 본다 | fear-20 surprise+15 trust+10
+lect_h go 30 | pulls a chair up to the radiator || 난로 옆에 의자를 당겨 앉는다 | {a} counts, and that's a class || 세어 보니, 그것도 한 반이다 | joy+20 fear-10 trust+10
+grave_m work 40 | holds the lantern || 등불을 들어 준다 | it's set before the dew || 이슬 내리기 전에 굳는다 | fondness+20 fear-10 trust+15
+sparks_l keep 40 | sees the wire, and only says 'the N's flickering' || 전선을 보고도 ‘엔 자가 깜빡이네요’라고만 한다 | {a} is up there that night with a new one || 그날 밤 새 걸 들고 올라간다 | fear-20 joy+20 trust+15
+barmaid_s word 30 | says 'same again?' back to her || ‘같은 걸로 드려요?’를 그대로 돌려준다 | {a} does two steps behind the bar || 바 안에서 두 스텝을 밟는다 | fear-15 joy+25 trust+10
+quick_p listen 30 | asks what the tune was || 무슨 곡이었느냐고 묻는다 | {a} hums it, and his feet know || 흥얼거리는데 발이 먼저 안다 | joy+25 sorrow-10 trust+10
+surveyor_q go 40 | goes up on the ballroom roof with him || 무도장 지붕에 같이 올라간다 | {a} looks up the third word || 세 번째 말의 뜻을 다시 찾아본다 | fear-15 pride+15 trust+10
+stop_t go 25 | sits at the stop, and asks when it's due || 정류장에 앉아 버스가 언제 오느냐고 묻는다 | {a} brings out a third cup || 찻잔을 하나 더 내온다 | joy+20 fondness+15 trust+12
+joiner_a work 35 | holds the other end of a rail || 손잡이 나무의 반대쪽을 잡아 준다 | {a} measures the hall || 복도 치수를 잰다 | sorrow-15 trust+12
+letters_h go 45 | walks through the park on a Tuesday, and doesn't look || 화요일에 공원을 지나가되 쳐다보지 않는다 | {a} asks only if it was raining there || 거기 비가 왔는지만 묻는다 | sorrow-10 surprise+15 trust+12
+reporter_b vouch 50 | says he may print her name with it || 자기 이름을 같이 실어도 된다고 한다 | {a} writes it on the right hand || 이번엔 어느 손인지 잊지 않는다 | fear-20 pride+25 trust+15
+nurse_w listen 30 | asks about the first one || 첫 번째 아기 얘기를 묻는다 | {a} knows the time, to the minute || 태어난 시각을 분까지 말한다 | joy+20 trust+8
+infant_b go 35 | sits on the carpet, and builds || 카펫에 앉아 블록을 쌓는다 | he hands her a brick || 아이가 블록을 하나 건넨다 | joy+35 fear-15 trust+15
+kiln_c go 50 | stands by the small kiln with her || 작은 가마 앞에 같이 서 있어 준다 | {a} finds the key, and leaves it in the door || 열쇠를 찾아서 문에 꽂아 둔다 | sorrow-15 fear-10 trust+15
+window_r find 30 | reads the bells on Larch Street || 라치 스트리트 벨 이름을 하나씩 읽어 준다 | there's one with nothing on it || 이름 없는 벨이 하나 있다 | joy+25 trust+12
+tann_o word 35 | says 'before the gravy, not after' || ‘그레이비 붓기 전에 말하세요’ 한다 | {a} practises on the dog || 개한테 먼저 연습한다 | shame-15 trust+8
+pudding_v carry 35 | carries the end with the lamps || 가로등 있는 쪽 끝을 들어 준다 | one lamp comes off, and Amber eats it || 가로등 하나가 떨어지고, 앰버가 먹는다 | fear-15 joy+20 trust+12
+lab_s vouch 40 | drinks a glass, and says 'a coin' || 한 잔 마시고 ‘동전 맛이요’ 한다 | {a} writes 'second opinion' on the sheet || 서류에 ‘다른 의견 있음’이라고 쓴다 | fear-20 pride+20 trust+15
+stall_pp work 25 | catches one || 날아온 접시를 하나 받아 낸다 | Rita says 'hm' || 리타가 ‘흠’ 한다 | joy+25 trust+10
+sea_n work 30 | reads the tide table into the machine || 녹음기에 물때표를 읽어 준다 | {a} says 'now she will think you are a cassette' || ‘이제 딸이 그쪽도 카세트인 줄 알겠네요’ 한다 | joy+20 sorrow-15 trust+12
+steward_k word 40 | says 'he'd want the drawing' || ‘그림은 찾고 싶을 거예요’ 한다 | {a} looks at it again, in the light || 밝은 데서 그림을 다시 본다 | sorrow-10 fondness+15 trust+10
+mill_p speak 40 | asks Hamid which way he goes on Sundays || 하미드한테 일요일에 어느 길로 가느냐고 묻는다 | he says 'any way you like' || ‘원하시는 데로요’ 한다 | shame-15 joy+15 trust+10
+clerk_f keep 65 | sees the drawer's open, and shuts her eyes || 서랍이 열린 걸 보고 눈을 감는다 | {a} says it's going to rain || 비가 오겠다고 말한다 | fear-20 shame-10 trust+20
+pim_o go 25 | climbs up, and gets on || 계단을 올라와 전차에 타듯 앉는다 | {a} rings twice || 입으로 종을 두 번 친다 | joy+40 fondness+15 trust+15
+net_m work 35 | learns the one knot || 매듭 하나를 배운다 | it holds, and {a} cuts it || 단단히 묶였다. 그러자 잘라 버린다 | pride+20 sorrow-10 trust+10
+caller_j word 30 | says no to the boiler, and stays on || 보일러는 됐다고 하고 전화를 안 끊는다 | {a} does her the traffic, in his own voice || 자기 목소리로 교통 방송을 해 준다 | joy+25 shame-15 trust+10
+penny_p work 45 | adds February up with her, aloud || 이월 장부를 소리 내어 같이 더한다 | still a penny; it isn't her, then || 역시 일 페니가 빈다. 그럼 본인 탓은 아니다 | fear-20 trust+12
+learner_g work 35 | sits in the back with a clipboard || 서류판을 들고 뒷자리에 앉는다 | she stalls at once, and now they know || 바로 시동이 꺼진다. 이제 이유를 안다 | surprise+20 joy+15 trust+10
+snaps_f work 25 | hands him pegs for an hour || 한 시간 동안 빨래집게를 건네준다 | she finds one of somebody with a plait || 땋은 머리를 한 사람 사진이 하나 나온다 | joy+25 surprise+15 trust+12
+roof_g go 45 | climbs up behind him || 뒤에서 사다리를 같이 올라가 준다 | {a} sings the second verse || 이 절까지 부른다 | fear-30 pride+20 trust+20
+arch_l listen 25 | tells her about the worst one she's been in || 가 본 중에 제일 끔찍했던 화장실 얘기를 해 준다 | {a} draws a hook on the door || 문에 고리를 하나 그려 넣는다 | joy+20 trust+8
+pub_pn listen 35 | asks which key's dead || 어느 건반이 죽었느냐고 묻는다 | {a} plays her the gap || 그 빈자리를 쳐서 들려준다 | fear-15 pride+20 trust+12
+amb_c work 40 | holds the stopwatch, from the bell to the door || 초시계를 들고 신고에서 현관까지 재 준다 | eleven minutes and four seconds || 십일 분 사 초다 | anger-10 pride+15 trust+12
+scaff_k keep 30 | sees the pencil on his eye, and says 'nice hook' || 눈가의 연필 자국을 보고 ‘주먹 좋네요’ 한다 | {a} makes her a hat || 모자를 하나 떠 준다 | shame-20 joy+25 trust+15
+straddle_b speak 40 | asks Petra to open the box || 페트라한테 상자를 열어 보자고 한다 | somebody breathes in, and it sounds || 누가 숨을 들이쉬는데, 상자가 소리를 낸다 | surprise+25 joy+20 trust+12
+scrap_o carry 62 | takes one side of the barrow || 손수레 한쪽을 잡아 준다 | {a} keeps his hand on the clapper all the way || 가는 내내 종추를 손으로 쥐고 간다 | shame-25 sorrow-15 trust+25
+dent_y go 30 | stands in the queue with a flask || 보온병을 들고 줄에 선다 | {a} sees who's behind her || 그 뒤에 선 사람을 본다 | sorrow-10 pride+15 trust+10
+train_p vouch 40 | signs the letter about the window || 창을 내 달라는 편지에 같이 서명한다 | the railway writes back to her || 철도에서 라라한테 답장이 온다 | joy+20 fear-15 trust+15
+bridge_j work 10 | lifts him up, at ten past four || 네 시 십 분에 번쩍 들어 올려 준다 | two toots || 경적이 두 번 울린다 | joy+50 surprise+20 trust+25
+tooth_l listen 10 | buys one, and laughs || 농담을 하나 사고 웃는다 | {a} says that one's fifteen pence now || 이제 그건 십오 펜스라고 한다 | joy+35 pride+20 trust+15
+tort_n go 20 | knocks on the first three doors with him || 처음 세 집은 같이 두드려 준다 | {a} does the fourth || 네 번째 집은 혼자 두드린다 | fear-25 pride+25 trust+15
+tort_w listen 25 | asks who the lettuce is for || 상추는 누구 주는 거냐고 묻는다 | {a} says the name, and looks at the hedge || 이름을 말하고 산울타리를 본다 | sorrow-15 fondness+15 trust+12
+dipti_r speak 35 | tells Mr Rana how far it is to the ground, and how slowly one comes down || 라나 씨한테 땅까지 얼마나 천천히 내려오는지 말해 준다 | he asks to see the form || 서류 좀 보자고 한다 | fear-20 joy+25 trust+15
+ringer_c word 25 | says 'tell her it's a rope' || ‘밧줄이라고 말해’ 한다 | {a} says it, and it comes out as 'hope' || 말하긴 하는데 ‘밧… 밥 먹었어?’가 나온다 | fear-10 joy+20 trust+8
+doc_m listen 55 | hears about the nought, and stays sitting || 그 ‘영’ 얘기를 듣고 그대로 앉아 있어 준다 | {a} writes it down with the date || 날짜와 함께 적는다 | shame-25 trust+20
+desk_g word 30 | says 'it isn't urgent' || ‘급하진 않아요’ 한다 | {a} gives her a chair, for that || 그 말에 의자를 내준다 | joy+20 trust+8
+boss_t work 40 | eats a broken one, in front of head office || 본사 사람 앞에서 부서진 비스킷을 먹는다 | he takes one too || 그 사람도 하나 집는다 | fear-15 joy+15 trust+8
+crumb_m keep 45 | sees what goes in after the ginger || 생강 다음에 뭘 넣는지 보고도 말하지 않는다 | {a} hits her on the wrist, and gives her two || 손목을 톡 때리고, 두 개를 준다 | joy+20 fondness+20 trust+15
+bottle_j work 40 | answers ten of the letters || 편지 열 통에 대신 답장을 써 준다 | she copies his hand, to be on the safe side || 혹시 몰라 필체도 흉내 낸다 | fear-20 joy+20 trust+15
+store_r speak 40 | tells the boy that he can say it || 청년한테 말해도 된다고 해 준다 | he says it, and {a} makes the tea || 청년이 말하고, 차는 본인이 끓인다 | sorrow-10 fondness+20 trust+12
+lips_m word 45 | says it without a sound: 'ask him' || 소리 없이 입 모양으로만 ‘물어보세요’ 한다 | {a} laughs out loud || 소리 내어 웃는다 | fear-15 joy+20 trust+15
+claim_d listen 25 | asks for clause forty, aloud || 사십 조를 소리 내어 읽어 달라고 한다 | halfway down there's the word 'notwithstanding' || 중간쯤에 ‘그럼에도 불구하고’가 나온다 | joy+25 pride+15 trust+10
+waiter_b go 45 | takes the other chair till he's shown out the soup || 수프가 나올 때까지 맞은편 의자에 앉아 준다 | {a} brings the third menu, for himself || 세 번째 메뉴를 가져온다. 자기 것이다 | sorrow-15 fondness+20 trust+12
+lines_n go 20 | signs the petition, and spells it their way || 서명을 하면서 애들처럼 틀리게 쓴다 | {a} does the full stop, very carefully || 마침표를 아주 정성껏 찍는다 | shame-20 joy+30 trust+10
+bears_s carry 25 | takes the elephant to the ward || 코끼리를 병동에 데려다준다 | they want to know what the others are called || 다른 애들 이름은 뭐냐고 묻는다 | joy+30 trust+12
+sorter_v keep 45 | sees the name on it || 봉투의 이름을 보고도 말하지 않는다 | {a} puts it in her coat, and not in the bag || 우편 자루가 아니라 자기 외투에 넣는다 | fear-15 trust+12
+boxes_n speak 50 | tells Fallow that somebody rings from Lisbon || 팰로한테 리스본에서 전화가 온다고 말해 준다 | he asks what time || 몇 시냐고 묻는다 | sorrow-15 trust+15
+detect_h word 45 | says her gate squeaks || 자기 집 대문도 삐걱거린다고 말한다 | {a} looks at her for eleven seconds || 십일 초 동안 라라를 쳐다본다 | joy+15 surprise+15 trust+10
+view_a listen 30 | looks at a hundred, in order || 백 장을 순서대로 본다 | she sees the crane arrive || 크레인이 들어서는 게 보인다 | joy+25 pride+15 trust+12
+cello_n go 40 | sits on the crypt steps, and is quiet || 지하실 계단에 앉아 조용히 있는다 | {a} plays it to the end, for once || 처음으로 끝까지 켠다 | fear-25 pride+25 trust+15
+hems_r carry 45 | asks Samina what colour she remembers || 사미나한테 기억나는 색이 뭐냐고 묻는다 | she says it, and it's the silk || 대답이 바로 그 비단 색이다 | joy+30 fear-15 trust+15
+reels_m find 30 | asks what's in the tins || 깡통 안에 뭐가 있느냐고 묻는다 | {a} holds one up to the window || 하나를 꺼내 창에 비춰 본다 | joy+25 sorrow-10 trust+12
+counter_s go 25 | pays in one pound, at five to four || 네 시 오 분 전에 일 파운드를 저금한다 | there are two of them now, and they nod || 이제 둘이다. 서로 고개를 끄덕인다 | joy+25 trust+10
+temp_l word 55 | says 'write the third one' || ‘세 번째 편지를 쓰세요’ 한다 | {a} says nothing, and turns the ribbon || 아무 말 없이 타자기 리본을 돌린다 | fear-15 pride+20 trust+15

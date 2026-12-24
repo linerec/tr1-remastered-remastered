@@ -1,0 +1,62 @@
+# The Copper Kettle, corner of Kingsway and Ringway. key | English | Korean. {t} is filled in.
+copper_kettle|The Copper Kettle|코퍼 케틀
+do_ck_len|Ask about the place|가게 얘기 묻기
+do_ck_tea|Order a pot of tea, 80p|차 한 주전자 주문하기, 80펜스
+do_ck_coffee|Order a coffee from Gina, 95p|지나에게 커피 주문하기, 95펜스
+do_ck_cake|Order a slice of Victoria sponge, £1.20|빅토리아 스펀지 한 조각 주문하기, 1파운드 20
+do_ck_window|Sit in the window|창가에 앉기
+do_ck_letter|Read the letter from the council|시청에서 온 편지 읽기
+do_ck_papers|Look at the papers|신문 훑어보기
+ck_have|"You've one on the go. She's not a tap."|“하나 드시는 중이잖아요. 지나는 수도꼭지가 아닙니다.”
+ck_have_cake|"Finish that one. It has feelings."|“그것부터 다 드세요. 케이크도 상처받습니다.”
+ck_tea|"Pot of tea." Len says it the way other people say good morning.|“차 한 주전자.” 렌은 남들이 좋은 아침이라고 할 때처럼 말한다.
+ck_tea_1|"Let it stand. So should you, by the look of it."|“좀 우러나게 두세요. 손님도 좀 쉬셔야겠고요.”
+ck_tea_2|"There's a second cup in there, if you're civil to it."|“잘 달래면 한 잔 더 나옵니다.”
+ck_tea_3|"Milk's in the jug. Opinions are extra."|“우유는 단지에 있고, 잔소리는 따로 받습니다.”
+ck_coffee|"Coffee." He turns to the machine. "Gina. Company."|“커피요.” 렌이 기계 쪽으로 돌아선다. “지나, 손님이야.”
+ck_late_1|"After eleven she only does it black. I said black. That's milk, Gina."|“열한 시가 넘으면 블랙만 됩니다. 블랙이라니까. 그건 우유잖아, 지나.”
+ck_late_2|"No cappuccino after eleven." He looks at your face. "Go on, then."|“열한 시 넘으면 카푸치노는 안 됩니다.” 렌이 얼굴을 한 번 본다. “…알겠습니다.”
+ck_coffee_1|"Nineteen sixty-one. Officers' mess. She's never got used to civilians."|“1961년산, 장교 식당 출신이에요. 아직도 민간인한테 적응을 못 했죠.”
+ck_coffee_2|"Drink it while she's looking."|“지나가 볼 때 드세요.”
+ck_coffee_3|"If it's too strong, that's not a fault. That's her."|“너무 진하면 고장이 아닙니다. 성격이에요.”
+ck_cake|"Victoria sponge." The glass goes up without a sound. He has oiled it for this.|“빅토리아 스펀지.” 유리문이 소리 없이 올라간다. 이 순간을 위해 기름을 쳐 두었다.
+ck_cake_1|"June bakes it. My sister. I just stand near it."|“누이가 구웠습니다. 준이라고, 저는 옆에 서 있었고요.”
+ck_cake_2|"That's a small slice. The big ones are for people I'm worried about."|“작은 조각입니다. 큰 건 걱정되는 분들 몫이라서요.”
+ck_cake_3|"Fork's for show. Nobody's looking."|“포크는 장식입니다. 아무도 안 봐요.”
+ck_j_tea|"Pot of tea, love? Sit down, you look as if you walked."|“차요? 우선 앉으세요. 걸어오신 얼굴이네.”
+ck_j_tea_1|"I've put the second cup in already."|“두 번째 잔까지 벌써 넣어 놨어요.”
+ck_j_tea_2|"There. And don't let Len tell you it wants another minute."|“자요. 렌이 일 분 더 두라고 해도 듣지 마세요.”
+ck_j_coffee|"Gina's Len's, by rights. She lets me."|“지나는 원래 렌 담당인데, 저는 봐줘요.”
+ck_j_coffee_1|"There you are. If he asks, he made it."|“여기 있어요. 렌이 물으면 자기가 뽑은 거예요.”
+ck_j_coffee_2|"She spat at me once, in 1983. We've moved on."|“1983년에 한 번 저한테 김을 뿜었죠. 다 지난 일이에요.”
+ck_j_cake|She has cut it before you have finished pointing.|손가락으로 다 가리키기도 전에 벌써 잘라 놓았다.
+ck_j_cake_1|"I weighed it. Then I put in a bit more."|“저울에 달았어요. 그러고 조금 더 얹었죠.”
+ck_j_cake_2|"That's my mother's. The cake, not the plate."|“어머니 거예요. 접시 말고 케이크요.”
+ck_sit|{use} to drink. Through the glass the whole crossing goes by, and gives way to itself.|{use} 마신다. 유리 너머로 교차로가 서로 양보하며 흘러간다.
+ck_sit_cake|{use} for a forkful. The window has had this seat ready since 1926.|{use} 한 입 먹는다. 1926년부터 비워 둔 듯한 창가 자리다.
+ck_none|The best view on Kingsway, and nothing to go with it. Len looks at the till, kindly.|킹스웨이에서 전망이 제일 좋은 자리다. 곁들일 것이 없다. 렌이 상냥하게 금전 등록기를 본다.
+ck_empty|Only crumbs and a ring in the cup.|부스러기와 잔 바닥의 갈색 테만 남았다.
+ck_done|That was the last of it. Len has already seen.|그게 마지막이었다. 렌은 벌써 알고 있다.
+ck_rain_1|The rain runs down the gilt letters and leaves them exactly as they were.|빗물이 금박 글자를 타고 흐른다. 글자는 꿈쩍도 하지 않는다.
+ck_rain_2|Outside, a man puts up an umbrella. The umbrella has other plans.|밖에서 한 남자가 우산을 편다. 우산은 생각이 다르다.
+ck_rain_3|Somewhere behind you: plink. Nobody looks up.|뒤쪽 어딘가에서, 똑. 아무도 고개를 들지 않는다.
+ck_early_1|The first buses come round with all their lights on and nobody in them.|첫 버스들이 불을 다 켠 채 텅 비어서 돌아 나온다.
+ck_early_2|Two porters read one paper from both sides.|짐꾼 둘이 신문 한 장을 앞뒤로 나눠 읽는다.
+ck_dusk_1|The copper picks up the street lamps one by one.|구리 주전자들이 가로등을 하나씩 받아 든다.
+ck_dusk_2|People slow down at the window, look at the lamps, and go home happier.|사람들이 창 앞에서 걸음을 늦추고, 불빛을 보고, 조금 나은 기분으로 집에 간다.
+ck_day_1|A driver with a map goes round the crossing twice. The second time he waves.|지도를 든 운전자가 교차로를 두 바퀴 돈다. 두 번째엔 손을 흔든다.
+ck_day_2|A small dog waits outside for somebody. It turns out to be the cake.|작은 개가 밖에서 누군가를 기다린다. 알고 보니 케이크였다.
+ck_day_3|The hills are at the end of the road. From here they look like somebody else's business.|길 끝에 언덕이 있다. 여기서 보면 남의 일 같다.
+ck_day_4|Someone reads the board on the pavement, laughs, and walks straight into it.|누가 길가 입간판을 읽고 웃다가 그대로 부딪힌다.
+ck_day_5|Two women discuss a third. She comes in, and it was all praise.|두 사람이 다른 한 사람 얘기를 한다. 그 사람이 들어오자 모두 칭찬이었던 걸로 된다.
+ck_day_6|The big kettle over the door turns a little in the wind, and all the pigeons with it.|문 위의 큰 주전자가 바람에 조금 돈다. 비둘기들도 같이 돈다.
+ck_letter_1|14 March 1983. "The matter of your ceiling will be attended to in due course." Underneath, in biro: "still due. L.H."|1983년 3월 14일. “귀하의 천장 건은 조만간 처리될 예정입니다.” 그 밑에 볼펜으로: “아직도 조만간. L.H.”
+ck_paper_1|The Courier. HARBOUR CLOCK RIGHT AGAIN, and underneath: "for the time being".|쿠리어 신문. ‘항구 시계 다시 맞다’, 그 아래 작게 ‘당분간은’.
+ck_paper_2|Somebody has done the crossword in ink, and then apologised in the margin.|누가 십자말풀이를 볼펜으로 다 풀고, 여백에 사과까지 적어 놓았다.
+ck_paper_3|Page five: a turnip that looks like the mayor. The mayor was not available. The turnip was.|5면에 시장을 닮은 순무가 실렸다. 시장은 연락이 닿지 않았고, 순무는 닿았다.
+ck_paper_4|Yesterday's, on a stick. In here nobody hurries the news.|막대에 걸린 어제 신문이다. 여기서는 뉴스를 재촉하지 않는다.
+ck_len_1|"It doesn't leak. It's been reported, so it doesn't."|“안 샙니다. 신고했으니까 안 새는 거죠.”
+ck_len_2|"My grandad opened with one kettle. The other forty were to make the first one feel at home."|“할아버지가 주전자 하나로 열었어요. 나머지 마흔 개는 첫 번째가 외롭지 말라고 들인 거고요.”
+ck_len_3|"She's called Gina. No, I don't know who the first one was. I've asked. She hisses."|“이름은 지나예요. 원래 지나가 누구였는지는 모릅니다. 물어보면 김만 뿜어요.”
+ck_len_4|"You came in off the hill road. They all sit down the same way, off that road."|“언덕길로 오셨군요. 그 길로 온 분들은 앉는 모양이 다 똑같거든요.”
+ck_len_5|"Turn the sign round when you go? Then I can say it wasn't me."|“나가실 때 팻말 좀 돌려 주시겠어요? 그럼 제가 안 그랬다고 할 수 있거든요.”

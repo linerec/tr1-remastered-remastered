@@ -1,0 +1,29 @@
+slab_lobby|Kestrel House|케스트럴 하우스
+slab_flat|83 Kestrel House|케스트럴 하우스 83호
+do_lift|Press the only button that is not burnt|타지 않은 버튼 하나 누르기
+lift_1|It goes up the way old men do: with a noise, and stopping to think.|노인처럼 올라간다. 소리를 내고, 중간중간 생각에 잠기면서.
+lift_2|Somebody has had chips in here. Not lately. Not once.|누가 여기서 감자튀김을 먹었다. 최근은 아니고, 한 번도 아니다.
+lift_3|The light goes. The lift does not mind.|불이 나간다. 승강기는 신경 쓰지 않는다.
+lift_4|Eight persons, says the plate. It does not say how well they should know each other.|정원 여덟 명이라고 적혀 있다. 얼마나 친해야 하는지는 적혀 있지 않다.
+do_scope|Look through the telescope|망원경 들여다보기
+scope_how|Walk keys turn it. {use} to stand back.|이동 키로 돌린다. {use} 물러선다.
+scope_1|"Left a bit and you have the cranes. Mine is the one that is not moving."|"조금 왼쪽이 크레인이야. 안 움직이는 놈이 내 거였지."
+scope_2|"Do not look in at windows. Number forty waves."|"남의 창문은 보지 마. 40번지 여자가 손을 흔들거든."
+scope_3|"On a clear day you can see that it is about to rain."|"맑은 날엔 곧 비가 올 거라는 게 보이지."
+do_stan|Talk to Stan|스탠과 이야기하기
+stan_1|"The door was open because the lift told me. You get to know its cough."|"승강기가 알려 줘서 문을 열어 뒀지. 기침 소리만 들어도 알거든."
+stan_2|"Thirty-one years in a cabin forty metres up. Then they give you a flat, and it is higher."|"사십 미터 위 조종실에서 삼십일 년을 보냈는데, 아파트를 받고 보니 더 높더라고."
+stan_3|"It is all in the book. Every ship since the first of April 1983. Somebody ought to."|"전부 장부에 있어. 1983년 4월 1일부터 들어온 배는 하나도 안 빠졌지. 누군가는 적어야 하니까."
+stan_4|"Doreen says come down and live near the shops. I say the shops are down there, I can see them."|"도린은 가게 가까운 데로 내려오라는데, 가게야 저기 있잖아. 다 보이는데 뭘."
+arch_pianos|Eastwick, Pianos|이스트윅 피아노
+do_piano|Try the one with its front off|앞판 뗀 피아노 쳐 보기
+piano_how|Every {use} is the next note. Take your time.|{use} 누를 때마다 다음 음이 난다. 서두를 것 없다.
+piano_end|"That is the ferry tune," says Irene Eastwick. "Everybody here gets that far. Nobody knows the rest."|"뱃고동 노래네요." 아이린 이스트윅이 말한다. "여기 사람은 다들 거기까지는 쳐요. 뒤는 아무도 모르고."
+do_eastwick|Ask about the pianos|피아노 이야기 묻기
+eastwick_1|"This one came out of a chapel, that one out of a pub. You can hear which has been forgiven more."|"이건 예배당에서 왔고 저건 술집에서 왔어요. 어느 쪽이 더 용서를 받았는지 들으면 알죠."
+eastwick_2|"Rent under a railway is cheap. The trains are flat, but regular."|"철길 아래는 세가 싸요. 기차 음정은 낮지만, 시간은 정확하고."
+eastwick_3|"Eighty-eight keys, two hundred and thirty strings, twenty tons of pull. It wants to be a bow. I talk it out of it."|"건반 여든여덟, 현 이백서른, 당기는 힘 이십 톤. 활이 되고 싶어 하는 물건이죠. 제가 말리는 거고."
+eastwick_4|"Wait for the next train. Do not say anything. Just wait."|"다음 기차를 기다려 보세요. 아무 말 말고. 그냥 기다려요."
+do_strings|Put a hand on the frame|피아노 틀에 손 얹기
+strings_ask|Cold iron. Very faintly, it is already humming.|차가운 쇠다. 아주 희미하게, 벌써 울고 있다.
+strings_1|A train goes over, and every piano in the arch answers it.|기차가 지나가자 아치 안의 피아노가 모두 대답한다.

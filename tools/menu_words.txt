@@ -1,0 +1,1156 @@
+# The words of the TRR menus: "=" what the source has, "e" a shorter English in its place (none: as it is), "k" Korean.
+# "#" stands for a number, kept in its order ("#2": the second of them). tools/menu_words.py makes src/menu_words.inl of it and says what is missing.
+
+# ---- the pages
+= Features
+k 기능
+= TRR on or off, and each feature: map, weapon wheel, camera, aiming
+k TRR 전체 켜고 끄기, 지도와 무기 휠, 카메라, 조준
+= No TRR features available
+k 쓸 수 있는 기능이 없습니다
+= Graphics
+k 그래픽
+= Quality, frame rate, anti-aliasing and the look of the picture
+k 품질, 프레임, 계단 현상 제거와 화면 느낌
+= World
+k 지형과 자연
+= Rough rock, grass, deep snow, the air of each level and the water
+k 거친 바위, 풀, 깊은 눈, 스테이지마다 다른 공기와 물
+= Weather and time
+k 날씨와 시간
+= Weather
+k 날씨
+= The weather, the hour and the day of the year
+k 비와 눈, 시각, 그리고 1997년의 하루하루
+= Kingsmere
+k 킹스미어
+= AI companion
+k 주민 AI
+= Who gives the townsfolk their words: an AI you choose, or lines written in advance
+k 주민들의 말을 누가 짓는지: 직접 고른 AI, 아니면 미리 써 둔 대사
+= The city and its people, the journey between the games, the map
+k 도시와 사람들, 이야기의 순서, 지도
+= Only at Home and in Kingsmere: Tomb Raider II has none of it
+k 라라의 집과 킹스미어에서만 쓰입니다. 툼 레이더 II에는 없습니다
+= In Tomb Raider II only the Great Wall has these looks: here you see the game's own
+k 툼 레이더 II에서는 만리장성에만 적용됩니다. 이 스테이지는 게임 본래의 모습입니다
+= Cheats
+k 치트
+= God Mode, Fly Mode, all weapons and items  ·  never saved
+k 무적, 비행, 모든 무기와 아이템. 저장되지 않습니다
+= No cheats available
+k 쓸 수 있는 치트가 없습니다
+= Not available: Graphics is off in trr.ini ([rock] enabled=0) or the game build differs
+e Not available: Graphics is off in trr.ini ([rock] enabled=0), or this is another build of the game
+k 쓸 수 없습니다. trr.ini에서 그래픽이 꺼져 있거나([rock] enabled=0) 게임 버전이 다릅니다
+= # of # on
+k #2개 중 #1개 켜짐
+= Classic
+k 클래식
+= On
+k 켜짐
+= Off
+k 꺼짐
+= AI
+k AI
+= Built-in lines
+k 준비된 대사
+= Not running
+k 꺼져 있음
+= # on
+k #개 켜짐
+= All off
+k 모두 꺼짐
+
+# ---- keys and headings
+= Choose
+k 고르기
+= Change
+k 바꾸기
+= Switch
+k 켜고 끄기
+= Open
+k 열기
+= Do it
+k 하기
+= Back
+k 뒤로
+= Close
+k 닫기
+= Done
+k 완료
+= Recommended
+k 권장값으로
+= Drive
+k 출발
+= saved when you close
+e Saved when you close
+k 닫으면 저장됩니다
+= never saved
+e Never saved
+k 저장되지 않습니다
+= Keep your ride. On foot, start in a Wendover.
+k 타던 차로 갑니다. 걸어왔다면 웬도버를 내줍니다.
+= Shaders ready
+k 셰이더 준비 끝
+= Warming up shaders
+k 셰이더 예열 중
+= Loading shaders
+k 셰이더 불러오는 중
+= Compiling shaders
+k 셰이더 만드는 중
+= Preparing Kingsmere
+k 킹스미어 준비 중
+
+# ---- the title
+= CHOOSE HOW TO PLAY
+k 어떻게 시작할까요
+= THE ORIGINAL
+k 원작 그대로
+= REMASTERED REMASTERED
+k 리마스터를 다시 리마스터
+= Tomb Raider as it was in 1996, with the Remastered graphics. Nothing added, nothing changed.
+k 1996년의 툼 레이더에 리마스터 그래픽만 입혔습니다. 더한 것도 바꾼 것도 없습니다.
+= A map that fills in as you explore, a weapon wheel, modern over-the-shoulder aiming and fairer fights.
+k 걸을수록 채워지는 지도, 무기 휠, 어깨 너머 조준, 조금 더 공평한 싸움.
+= No TRR features
+k TRR 기능 없음
+= # of # features on
+k 기능 #2개 중 #1개 켜짐
+= Customize TRR features
+k TRR 기능 고르기
+=  - Customize
+k  - 고르기
+=  - Back
+k  - 뒤로
+=  - Start
+k  - 시작
+=  - Choose
+k  - 고르기
+= TRR is on: the features switched on below are used. Switch it off to play Classic, the original game with nothing added; your choices below are kept for when you switch it on again.
+e On: the features below are used. Off: Classic, the original game with nothing added. Your choices are kept either way.
+k 켜면 아래에서 고른 기능을 씁니다. 끄면 아무것도 더하지 않은 원작입니다. 고른 것은 그대로 남습니다.
+= Classic: the original game, with nothing added. Switch TRR on to use the features switched on below.
+e Off: Classic, the original game with nothing added. On: the features below are used.
+k 지금은 아무것도 더하지 않은 원작입니다. 켜면 아래에서 고른 기능을 씁니다.
+
+# ---- features
+= EXPLORATION
+e Exploring
+k 탐험
+= COMBAT
+e Combat
+k 전투
+= CAMERA & CONTROLS
+e Camera and controls
+k 카메라와 조작
+= LOOK
+e Look
+k 화면
+= Map
+k 지도
+= A map of the places Lara has seen. It fills in as she explores, as far as she can see, and marks the keyholes, puzzle slots, levers and locked doors she has found, bright when ready to use. No items, enemies, secrets or exits. The game waits while it is open.
+e What Lara has seen, drawn as she goes, with the locks, levers and slots she has found. No items, enemies, secrets or exits. The game waits while it is open.
+k 라라가 본 곳을 걸은 만큼 그려 줍니다. 찾아낸 자물쇠와 레버, 퍼즐 자리도 표시합니다. 아이템, 적, 비밀, 출구는 나오지 않습니다. 보는 동안 게임은 멈춥니다.
+= Key
+k 키
+= Kept
+k 보관
+= #  (drag to move, wheel to zoom)
+k #  (끌어서 이동, 휠로 확대)
+= %s  (drag to move, wheel to zoom)
+k %s  (끌어서 이동, 휠로 확대)
+= per level, in the trr_map folder
+k 스테이지마다, trr_map 폴더에
+= Minimap
+k 미니맵
+= The same map, small and round, in a corner while playing. Up is where the camera looks; the N on its rim points north.
+k 같은 지도를 작고 둥글게 화면 구석에 띄웁니다. 위쪽이 카메라가 보는 쪽이고 테두리의 N이 북쪽입니다.
+= Hidden
+k 숨김
+= Corner
+k 위치
+= in the inventory, the wheel and menus
+k 인벤토리, 휠, 메뉴가 열렸을 때
+= [minimap] in trr.ini
+k trr.ini의 [minimap]
+= Auto Grab
+k 자동으로 매달리기
+= With empty hands she reaches for a ledge by herself when there is one ahead in a jump, climbs up after the grab and climbs walls of two or three blocks she runs into.
+k 빈손으로 뛰면 앞의 턱을 알아서 잡고 올라섭니다. 두세 칸 높이 벽은 달려가다 그대로 오릅니다.
+= Hanging
+k 매달려 있기
+= hold back to stay on the ledge
+k 뒤쪽 키를 누르고 있으면 계속 매달립니다
+= Dash
+k 질주
+= Hold the dash key while running to sprint.
+k 달리면서 질주 키를 누르고 있으면 더 빨리 달립니다.
+= %s (hold while running)
+k %s (달리면서 누르고 있기)
+= Flashlight
+k 손전등
+= A tactical flashlight mounted on Lara's chest. It is off when the game starts: press the key to switch it on or off while exploring dark caves; the beam cuts through mist and reflects off animal eyes in the dark.
+e A torch on Lara's chest, off when the game starts. The beam shows in the mist, and in the eyes of whatever is looking back.
+k 라라의 가슴에 다는 손전등입니다. 시작할 때는 꺼져 있습니다. 안개 속에서는 빛줄기가 보이고, 어둠 속에서는 마주 보는 짐승의 눈이 빛납니다.
+= %s (toggle on / off)
+k %s (누를 때마다 켜고 끄기)
+= Weapon Wheel
+k 무기 휠
+= Hold the wheel key, point at a slot and let go: she takes that gun or uses that medipack, without the ring inventory. The game waits while it is open.
+k 휠 키를 누른 채 칸을 가리키고 놓으면 그 총을 들거나 약을 씁니다. 여는 동안 게임은 멈춥니다.
+= Buttons
+k 단추
+= Fast Swap, Crosshair
+k 빠른 교체, 조준점
+= Fast Weapon Swap
+k 빠른 무기 교체
+= Draws and holsters her guns three times as fast.
+k 총을 세 배 빨리 뽑고 넣습니다.
+= Also
+k 다른 방법
+= the weapon wheel's Fast Swap button
+k 무기 휠의 빠른 교체 단추
+= Aim Assist
+k 조준 보조
+= The game's own lock-on gets a wider cone, a longer range, faster arms and a tighter spread.
+k 원래 있던 자동 조준이 더 넓고 멀리 잡히고, 팔이 빨라지고, 탄이 덜 퍼집니다.
+= Fair Combat
+k 공평한 싸움
+= With free aim, what happens out of view is eased: enemies behind her notice her later, shots from off screen hit less, animals cannot circle to her back. What she looks at stays exactly as the game has it.
+e With free aim, what she cannot see goes easier on her: enemies behind notice her later, and shots from off the screen hit less. What she looks at is as the game has it.
+k 자유 조준 중에는 보이지 않는 적이 조금 봐줍니다. 뒤에 있는 적은 늦게 알아채고 화면 밖의 총알은 덜 맞습니다. 눈앞의 적은 원래대로입니다.
+= Presets
+k 강도
+= gentle, standard, strict (trr.ini)
+k gentle, standard, strict (trr.ini)
+= Hit Feedback
+k 명중 표시
+= A small marker flashes around the crosshair when a shot hits: grey for a hit, white for a kill, amber for the head. A shotgun kill or headshot also jolts the view a little.
+e A small mark round the crosshair when a shot hits: grey a hit, white a kill, amber the head.
+k 맞으면 조준점 둘레에 작은 표시가 뜹니다. 회색은 명중, 흰색은 처치, 호박색은 머리입니다.
+= Needs
+k 필요한 것
+= Aim Crosshair
+k 조준점
+= Headshots
+k 헤드샷
+= A shot on an enemy's head does three times the damage (one and a half for the big ones), with an extra burst of blood. Not for Natla or Lara's double.
+e Three times the damage on the head, half as much again on the big ones. Not on Natla or Lara's double.
+k 머리를 맞히면 피해가 세 배, 덩치 큰 적은 한 배 반입니다. 나틀라와 라라의 분신에게는 통하지 않습니다.
+= Modern Camera
+k 가까운 카메라
+= A closer camera. Lara stays in the middle while her guns are away and moves over the shoulder when she draws them: then the crosshair decides where she aims.
+k 카메라가 가까워집니다. 평소에는 라라가 가운데 있고, 총을 뽑으면 어깨 너머로 옮겨 조준점이 겨눌 곳을 정합니다.
+= Modern controls, Face Forward
+k 현대식 조작, 앞을 보고 달리기
+= A crosshair in the middle of the screen in aim mode (the Modern Camera with her guns drawn). She aims where it points.
+k 가까운 카메라에서 총을 뽑으면 화면 가운데에 조준점이 뜹니다. 라라는 그곳을 겨눕니다.
+= the weapon wheel's Crosshair button
+k 무기 휠의 조준점 단추
+= Face Forward
+k 앞을 보고 달리기
+= With Modern controls, W+A and W+D run diagonally while her body, aim and camera keep facing forward; her legs turn toward where she runs. With her guns out, S walks backwards.
+e With Modern controls she runs diagonally while body, aim and camera face forward. With her guns out she walks backwards.
+k 현대식 조작에서 대각선으로 달려도 몸과 조준, 카메라는 앞을 봅니다. 총을 들고 있으면 뒤로는 걸어서 물러납니다.
+= Modern controls
+k 현대식 조작
+= Remote Mouse
+k 원격 마우스
+= Mouse look for a streamed single window (such as Workdock): turns by cursor movement instead of centring the cursor, and turns slowly when the cursor reaches the window edges. Applies in TRR and Classic (all three games).
+e For playing in a streamed window: looks round by the cursor's movement and turns slowly at the window's edges. In all three games, Classic too.
+k 원격 창으로 할 때 씁니다. 커서가 움직인 만큼 둘러보고, 창 가장자리에서는 천천히 돕니다. 세 게임 모두, 클래식에서도 적용됩니다.
+= For
+k 쓰는 곳
+= Edge turn
+k 가장자리 회전
+= streamed window remote desktop
+k 창 하나만 보내는 원격 데스크톱
+= [camera] remote_mouse_edge in trr.ini
+k trr.ini의 [camera] remote_mouse_edge
+= A modern picture: quality for this computer, anti-aliasing and a film-like finish. And the places themselves: rough, cracked rock instead of flat block faces, grass, deep snow, the air of each level and moving water.
+e Rough rock instead of flat blocks, grass, deep snow, air and moving water, and a cleaner picture.
+k 평평한 블록 대신 거친 바위, 풀, 깊은 눈, 공기, 움직이는 물. 화면도 더 깔끔해집니다.
+= Settings
+k 설정
+= Enter, or G from any row (the game shows every change at once)
+e Enter
+k Enter
+
+# ---- cheats
+= God Mode
+k 무적
+= Fly Mode
+k 비행
+= Infinite Oxygen
+k 무한 산소
+= Fireproof
+k 불에 타지 않기
+= Feather Fall
+k 사뿐한 착지
+= Sure Footing
+k 미끄러지지 않기
+= Double Jump
+k 이단 점프
+= Infinite Jump
+k 무한 점프
+= TR1 complete (earned)
+k TR1 완료 (직접 해냄)
+= TR1 complete / unlock Great Wall
+e Count TR1 as finished
+k TR1을 끝낸 것으로 치기
+= All weapons and ammo
+k 모든 무기와 탄약
+= All items in this level
+k 이 스테이지의 모든 아이템
+= GO
+e Go
+k 가기
+= Driving checkpoints
+k 운전 출발점
+= OPEN
+e Open
+k 열기
+= GIVE
+e Take
+k 받기
+= A37  /  Manor gate
+k A37, 저택 정문
+= A37  /  Beech Hollow
+k A37, 비치 할로
+= A37  /  Lighthouse bend
+k A37, 등대 굽이
+= A37  /  Down to Kingsmere
+k A37, 킹스미어 내리막
+= Coast lane  /  To the sands
+k 해안길, 모래톱 쪽
+
+# ---- values
+= Auto
+k 자동
+= Lowest
+k 최저
+= Low
+k 낮음
+= Medium
+k 중간
+= High
+k 높음
+= Ultra
+k 최고
+= Clear
+k 맑음
+= Clear it
+k 말리기
+= Rain
+k 비
+= Snow
+k 눈
+= Morning
+k 아침
+= Noon
+k 정오
+= Evening
+k 저녁
+= Night
+k 밤
+= # minutes
+k #분
+= # hours
+k #시간
+= A real day
+k 진짜 하루
+= By my progress
+k 진행한 만큼
+= Unknown
+k 무명
+= World famous
+k 세계적 유명인
+= Slow
+k 천천히
+= Natural
+k 자연스럽게
+= Fast
+k 빠르게
+= At once
+k 바로
+= A word
+k 한마디로
+= Gauges
+k 눈금으로
+= My look
+k 내 설정
+= Default
+k 기본
+= Rough cliffs
+k 거친 절벽
+= Subtle
+k 은은하게
+= Near original
+k 원작에 가깝게
+= Normal
+k 보통
+= Shapes only
+k 형태만
+= Texture classes
+k 재질 구분
+= By day and night
+k 낮밤 따라
+= Always light
+k 늘 밝게
+= Always dark
+k 늘 어둡게
+
+# ---- graphics
+= Everything TRR adds to the picture and the places. Switch it off and on to compare: the game waits behind this panel and shows every change at once.
+e Everything TRR adds to the picture. Switch it off and on to compare.
+k TRR이 화면에 더한 모든 것입니다. 껐다 켜며 비교해 보세요.
+= Quality
+k 품질
+= PERFORMANCE
+e Performance
+k 성능
+= How much the graphics card does. Auto picks by the card and steps down while a level runs slow. Lowest and Low are for built-in graphics; Ultra adds finer shapes.
+e How much the graphics card does. Auto chooses by the card and steps down when it gets slow.
+k 그래픽 카드가 할 일의 양입니다. 자동은 카드에 맞춰 고르고, 느려지면 한 단계씩 낮춥니다.
+= Keep it smooth
+k 끊김 없이 유지
+= When the graphics card cannot keep up with the monitor, the finest details give way one step at a time, and come back as soon as there is room.
+k 그래픽 카드가 모니터를 따라가지 못하면 가장 섬세한 부분부터 한 단계씩 줄이고, 여유가 생기면 바로 되돌립니다.
+= Frame rate
+k 프레임 표시
+= Top left on the screen: the frames a second, the time of a frame (and the slowest of the last half second), the graphics card's time of it and the quality in use. To see how a computer keeps up.
+e Frames a second at the top left, with the time of a frame and the quality in use.
+k 왼쪽 위에 초당 프레임 수와 한 장 그리는 시간, 지금 품질을 띄웁니다.
+= Anti-aliasing
+k 계단 현상 제거
+= PICTURE
+e Picture
+k 화면
+= The stairs along the edges of things smoothed into clean lines. 1 = as modern games do it; 2 also softens the smallest specks a little more. 0 = none.
+k 가장자리의 톱니를 매끈하게 폅니다. 1이면 요즘 게임만큼, 2면 작은 점까지 부드럽게. 0 = 끔.
+= Ambient occlusion
+k 구석 그늘
+= Medium and up: the light kept out of creases, corners, under ledges and around Lara's feet, from the depth of the picture, as modern games do it. 0 = none.
+k 품질 중간부터. 틈과 구석, 턱 밑, 라라의 발밑에 옅은 그늘이 집니다. 0 = 끔.
+= Bloom
+k 빛 번짐
+= Low and up: bright light (openings, the snow in the sun, fire, flares) glows softly past its edges. 0 = none.
+k 품질 낮음부터. 창밖, 햇빛 받은 눈, 불빛처럼 밝은 것이 가장자리 너머로 번집니다. 0 = 끔.
+= Colour grading
+k 색 보정
+= The shadows take the colour of each level's air and the highlights its light's (cold in Caves, warm in Egypt), with a little more colour and contrast, like a film. 0 = the game's own colours.
+e Shadows take the colour of each level's air, bright places that of its light, as in a film. 0 = the game's own colours.
+k 그늘은 그 스테이지의 공기 색을, 밝은 곳은 빛의 색을 띱니다. 영화처럼요. 0 = 원래 색.
+= Vignette
+k 가장자리 어둡게
+= The corners of the picture a little darker. 0 = none.
+k 화면 네 귀퉁이를 조금 어둡게 합니다. 0 = 끔.
+= Sharpen picture
+k 화면 선명하게
+= The whole picture sharpened where it is soft and left alone where it is sharp already (AMD's CAS). 0 = none.
+k 흐린 곳만 골라 또렷하게 합니다. 이미 또렷한 곳은 건드리지 않습니다. 0 = 끔.
+= Film grain
+k 필름 입자
+= A fine, moving grain over the picture. 0 = none.
+k 화면 위에 자잘한 입자가 움직입니다. 0 = 끔.
+= Sharpen
+k 무늬 선명하게
+= TEXTURES
+e Textures
+k 표면 무늬
+= Up close the game's textures show each texel over several pixels, softly: this brings their small detail up a little, as the sharpening of modern games does. 0 = as the game draws them.
+e Brings the small detail of the textures up a little when you stand close. 0 = as the game draws them.
+k 가까이서 볼 때 표면의 잔무늬를 조금 살립니다. 0 = 원래대로.
+= Fine detail
+k 잔결
+= High and Ultra: rock and ground get a fine grain of their own texture where you see them up close. 0 = none.
+k 품질 높음부터. 가까이 다가가면 바위와 땅에 고운 결이 드러납니다. 0 = 끔.
+= Relief
+k 돋을새김
+= Medium and up: the joints between stones and bricks, the gaps between planks and carved lines sink in and the stones stand out, with their shadows, as the view moves (parallax, from the textures themselves). 0 = flat.
+e Medium and up: joints and carved lines sink in, stones stand out, and both cast shadows. 0 = flat.
+k 품질 중간부터. 돌 틈과 새긴 선은 들어가고 돌은 튀어나오며 그림자도 집니다. 0 = 평평하게.
+= Render distance (blocks)
+k 보이는 거리 (블록)
+= DISTANCE
+e Distance
+k 거리
+= How far the world is drawn (a block is 1024 units; Lara is about 760 tall). Far hills, the country and the coast stay in view instead of fading out; what lies at the very end fades into the sky, never cut off. Indoors the walls end the view anyway. 128 is as far as the game's engine can reach. Lower it if the frames drop outdoors.
+e How far the world is drawn. 128 is as far as the game can reach. Lower it if the frames drop outdoors.
+k 어디까지 그릴지 정합니다. 128이 게임이 닿을 수 있는 끝입니다. 바깥에서 느려지면 낮추세요.
+= Fog distance (blocks)
+k 안개 거리 (블록)
+= How far the air lets you see: at this distance things are about two thirds faded. Far things go pale toward the sky's colour, as through real air, but stay solid. 0 = Auto: as made for each level (the game's own fog; a light haze over the country in Lara's Home).
+e How far the air lets you see. Far things go pale but stay solid. 0 = Auto: as made for each level.
+k 공기가 얼마나 멀리까지 보여 주는지입니다. 먼 것은 옅어지되 사라지지 않습니다. 0 = 자동, 스테이지에 맞게.
+
+# ---- world
+= Look
+k 모양
+= ROUGH ROCK
+e Rough rock
+k 거친 바위
+= My look is the rock values below. The others are ready-made; changing a rock value starts My look from the one shown.
+e My look is the values below; the others are ready-made. Change a value and it becomes My look.
+k 내 설정은 아래 값들이고 나머지는 미리 만들어 둔 것입니다. 값을 하나라도 바꾸면 내 설정이 됩니다.
+= Per texture
+k 재질별로
+= Each texture its own way: rock and ground rough, snow and sand soft, buildings and carvings keep their edges, water and lava untouched. Off: everything as rock.
+k 바위와 땅은 거칠게, 눈과 모래는 부드럽게, 건물과 조각은 각을 살립니다. 끄면 전부 바위처럼 됩니다.
+= View
+k 보기
+= Shapes only: no textures, to see the shapes. Texture classes: rock grey, ground brown, snow and sand white, masonry orange, carvings and wood purple, plants green, flesh pink, none blue.
+e For checking: the shapes without textures, or each kind of texture in a colour of its own.
+k 확인용입니다. 무늬 없이 형태만 보거나, 재질마다 다른 색으로 봅니다.
+= Walls
+k 벽
+= ROCK SHAPE
+e Rock, its shape
+k 바위의 형태
+= How far walls go in and out, in game units (a block is 1024, Lara is about 760 tall).
+k 벽이 들고 나는 정도입니다. 게임 단위로, 한 블록이 1024이고 라라의 키가 760쯤입니다.
+= Floors and ceilings
+k 바닥과 천장
+= Rise and fall in the middle of floors and ceilings (none at their edges). Lara walks on the flat floor, so a lot of it can hide her feet or lift them.
+e Rise and fall in the middle of floors and ceilings. Too much of it hides Lara's feet.
+k 바닥과 천장 가운데의 높낮이입니다. 너무 키우면 라라의 발이 묻힙니다.
+= Up and down
+k 잔굴곡
+= A small rise and fall everywhere.
+k 어디에나 조금씩 있는 높낮이입니다.
+= Ledges
+k 층
+= Broken horizontal steps, like rock layers.
+k 지층처럼 끊긴 가로 층입니다.
+= Folds
+k 주름
+= Sharp creases instead of round bulges.
+k 둥근 굴곡 대신 날 선 주름이 집니다.
+= Twist
+k 뒤틀림
+= How much the shapes are bent so they never line up with the blocks.
+k 블록 줄과 맞지 않게 비트는 정도입니다.
+= Bumps
+k 요철
+= ROCK SURFACE
+e Rock, its surface
+k 바위의 표면
+= Small bumps that show in the light.
+k 빛을 받으면 드러나는 작은 요철입니다.
+= Cracks
+k 금
+= How deep and dark the cracks are.
+k 금이 얼마나 깊고 어두운지입니다.
+= Light and shade
+k 빛과 그늘
+= How strongly the bumps catch the light and shade the hollows.
+k 튀어나온 곳이 빛을 받고 들어간 곳이 그늘지는 세기입니다.
+= Colour and moss
+k 색과 이끼
+= Patches of colour and moss, different at every spot.
+k 자리마다 다른 얼룩과 이끼입니다.
+= Grass and leaves
+k 풀과 잎
+= PLANTS
+e Plants
+k 식물
+= Real blades where plant, grass and mossy textures are green: grass standing on floors, leaves hanging from walls, coloured like the texture under them. 0 = none.
+e Real blades where the textures are green: grass on floors, leaves on walls. 0 = none.
+k 초록 무늬 자리에 진짜 풀이 섭니다. 바닥에는 풀, 벽에는 늘어진 잎. 0 = 없음.
+= Blade length
+k 풀 길이
+= How long the grass and leaves grow.
+k 풀과 잎이 자라는 길이입니다.
+= Wind
+k 바람
+= How much they sway.
+k 흔들리는 정도입니다.
+= Snow depth
+k 눈 깊이
+= SNOW
+e Snow
+k 눈
+= Deep snow on snow floors, in game units (180 is about shin-deep on Lara). She wades through it. 0 = none.
+k 눈밭에 쌓이는 깊이입니다. 180이면 라라의 정강이까지 옵니다. 헤치며 걷습니다. 0 = 없음.
+= Wading
+k 헤친 자국
+= How deep she digs a trench through the snow, pushing it up ahead and to the sides (wolves too). 0 = off: footprints only.
+k 눈을 밀어내며 파는 길의 깊이입니다. 늑대도 남깁니다. 0 = 발자국만.
+= Refill (seconds)
+k 다시 덮이는 시간 (초)
+= The trench and the prints fill in again over this many seconds. 0 = they stay while you are in the level.
+k 이만큼 지나면 자국이 다시 메워집니다. 0 = 그 스테이지에 있는 동안 남습니다.
+= Drifts
+k 눈 언덕
+= Soft rises and dips, as if the wind had piled the snow. On sand: the ripples.
+k 바람이 쌓아 놓은 듯한 완만한 굴곡입니다. 모래에서는 물결무늬가 됩니다.
+= Footprints
+k 발자국
+= How deep a print presses: to the floor at 1.
+k 발자국이 눌리는 깊이입니다. 1이면 바닥까지 닿습니다.
+= Pushed-up snow
+k 밀려난 눈
+= How high the snow piles up around the prints and the trench.
+k 자국 둘레에 눈이 쌓이는 높이입니다.
+= Ragged edges
+k 울퉁불퉁한 가장자리
+= Broken, lumpy edges and every print a little different, instead of smooth ovals.
+k 매끈한 타원 대신, 하나하나 조금씩 다르게 부서진 자국이 남습니다.
+= Boot tread
+k 밑창 무늬
+= The sole's pattern at the bottom of a print (seen up close).
+k 가까이서 보면 발자국 바닥에 밑창 무늬가 있습니다.
+= Dragged feet
+k 끌린 자국
+= A furrow from one print to the next, as when the feet drag through deep snow.
+k 깊은 눈에서 발을 끌듯, 발자국 사이가 골로 이어집니다.
+= Print size
+k 발자국 크기
+= The size of the boot prints (1 is about 26 cm).
+k 1이 26센티미터쯤입니다.
+= Sand depth
+k 모래 깊이
+= A thin layer on sand floors that takes prints (no trench), in game units. 0 = none.
+k 모래 바닥에 발자국이 남는 얇은 층입니다. 0 = 없음.
+= SNOW LIGHT
+e Light on the snow
+k 눈에 비친 빛
+= How much the trench, the prints and the piles shade in the light. Low keeps the snow soft and bright.
+k 자국과 더미에 지는 그늘의 세기입니다. 낮추면 눈이 환하고 부드럽습니다.
+= Low light
+k 낮은 빛
+= The light comes more from the side, so the prints and piles cast small shadows.
+k 빛이 옆에서 비스듬히 들어 자국마다 작은 그림자가 집니다.
+= Hollows
+k 움푹한 곳
+= How much the bottom of the trench and the prints darken.
+k 자국 바닥이 어두워지는 정도입니다.
+= Packed snow
+k 다져진 눈
+= Pressed snow a little bluish with a soft sheen; pressed sand darker.
+k 밟힌 눈은 푸르스름하게 윤이 나고, 밟힌 모래는 짙어집니다.
+= Sparkle
+k 반짝임
+= How bright the few glinting snow crystals are.
+k 드문드문 빛나는 눈 결정의 밝기입니다.
+= Glints
+k 반짝이는 수
+= How many of the crystals can glint.
+k 반짝일 수 있는 결정의 수입니다.
+= Haze
+k 옅은 안개
+= AIR
+e Air
+k 공기
+= Every level has its own air (cold blue in Caves, warm dust in Egypt, damp in the Cistern, red heat in Atlantis), in the level itself: Lara, creatures and effects sit in it too. Haze: things fade into it with distance. 1 = as made for each level, 0 = none.
+e Every level has its own air: cold blue in Caves, warm dust in Egypt, red heat in Atlantis. Far things fade into it. 1 = as made for each level, 0 = none.
+k 스테이지마다 공기가 다릅니다. 동굴은 차고 푸르고, 이집트는 더운 먼지, 아틀란티스는 붉은 열기. 먼 것은 그 속으로 옅어집니다. 1 = 만든 그대로, 0 = 끔.
+= Ground mist
+k 깔린 안개
+= Mist (or dust) lying low over the floors, thick at the floor and thinning out upward, drifting.
+k 바닥에 깔려 흐르는 안개나 먼지입니다. 위로 갈수록 옅어집니다.
+= Drifting wisps
+k 떠도는 안개
+= Clumps of mist or dust drifting through the air on a slow draught.
+k 느린 바람을 타고 떠다니는 안개 덩어리입니다.
+= Light in the air
+k 공기에 밴 빛
+= How much the rooms' light shows in the air: low keeps it dark, high lets lit places glow.
+k 방의 빛이 공기에 얼마나 배는지입니다. 높이면 불 켜진 곳이 은은히 빛납니다.
+= Light shafts
+k 빛줄기
+= The main light falling through the dusty air in beams, cut by everything that casts a shadow (walls, pillars, Lara). It comes into a room only through its openings, never through the rock. 0 = none.
+e Light falling through the dust in beams, cut by walls, pillars and Lara. It only comes in where there is an opening. 0 = none.
+k 먼지 낀 공기로 빛이 줄기져 내립니다. 벽과 기둥, 라라가 빛을 가립니다. 뚫린 곳으로만 들어옵니다. 0 = 끔.
+= Specks in the air
+k 떠다니는 티끌
+= What floats in the air near you: ice crystals in Caves, dust shining where the light falls, pollen in the Lost Valley, spores in Atlantis, embers by the lava. Up to 1: how many; above: brighter. 0 = none.
+e What floats near you: ice in Caves, dust in the light, pollen in the Lost Valley, spores in Atlantis, embers by the lava. 0 = none.
+k 곁을 떠다니는 것들입니다. 동굴의 얼음, 빛 속의 먼지, 잃어버린 계곡의 꽃가루, 아틀란티스의 포자, 용암의 불티. 0 = 없음.
+= Breath
+k 입김
+= Lara's breath shows in the cold (Caves). 0 = none.
+k 추운 동굴에서는 라라의 입김이 보입니다. 0 = 끔.
+= Breathing walls
+k 숨 쉬는 벽
+= Atlantis: the flesh walls slowly swell and sink back. 0 = still.
+k 아틀란티스의 살점 벽이 천천히 부풀었다 가라앉습니다. 0 = 멈춤.
+= Gunfire in the air
+k 총을 쏜 뒤의 공기
+= What Lara's shots do to the air, worked out from real cartridges: each muzzle's hot gas blows a puff of powder smoke forward that rises as it warms and spreads into the mist within a second or two, its heat drying the mist it takes in, and each bullet drags the air and the smoke along its path. 1 = a real cartridge (as in life it hardly shows), 10 = as if ten times the powder. 0 = none.
+e What a shot does to the air: powder smoke that rises and thins, mist torn along the bullet's path. 1 = a real cartridge (it hardly shows), 10 = ten times the powder. 0 = none.
+k 총을 쏘면 화약 연기가 피어 흩어지고 총알이 안개를 가릅니다. 1 = 진짜 탄약만큼(거의 안 보입니다), 10 = 화약 열 배. 0 = 끔.
+= Caustics
+k 물빛 그물
+= WATER
+e Water
+k 물
+= Under water the light the waves focus dances on the floor and the walls in a moving net, bright near the surface, fading with depth. 0 = the game's own.
+k 물속 바닥과 벽에 빛의 그물이 일렁입니다. 깊어질수록 옅어집니다. 0 = 원래대로.
+= Reflections
+k 물에 비친 모습
+= The surface mirrors what stands around it (walls, pillars, Lara) and shows what lies below, bent by the waves and fading into the water's colour with depth. 0 = the game's own.
+e The surface mirrors what stands round it and shows what lies below, bent by the waves. 0 = the game's own.
+k 수면에 둘레의 모습이 비치고, 아래에 있는 것은 물결에 휘어 보입니다. 0 = 원래대로.
+= Waves
+k 물결
+= The water moves: waves stirred by Lara's hands, feet and body as she swims, wades, climbs in or out or falls in, bouncing off the walls; the light glinting off them; foam along the edges. 0 = the game's own.
+e The water moves with Lara: waves from her hands and feet, back off the walls, foam along the edges. 0 = the game's own.
+k 라라가 헤엄치고 들고 나는 대로 물결이 일고, 벽에 부딪혀 돌아옵니다. 가장자리에는 거품이 입니다. 0 = 원래대로.
+= Wet stone
+k 젖은 돌
+= The stone along the water is wet, darker and shiny up to a ragged line, and the light thrown off the water plays on the walls just above it. 0 = none.
+k 물가의 돌은 들쭉날쭉한 선까지 젖어 짙고 번들거립니다. 그 위로 물에 튄 빛이 어룽거립니다. 0 = 끔.
+
+# ---- weather and time
+= WEATHER AND TIME
+e Weather and time
+k 날씨와 시각
+= Rain wets the ground and fills pools that mirror the lamps and the sky; they dry again slowly. Snow falls and settles. Auto has the weather that day of 1997 had. It changes while you watch.
+e Auto has the weather of that day in 1997. Rain fills pools that dry slowly; snow settles.
+k 자동이면 1997년 그날의 날씨입니다. 비가 오면 웅덩이가 고였다 천천히 마르고, 눈은 쌓입니다.
+= Time of day
+k 시각
+= Auto lets the town's clock run (a day and a night of its own). The others hold the light at that hour: the sun, the dusk, the street lamps, the lit windows and the coast's sky follow.
+e Auto lets the town's clock run. The others hold the light at that hour.
+k 자동이면 도시의 시계대로 흘러갑니다. 나머지는 그 시각의 빛에 멈춰 둡니다.
+= Date in 1997
+k 1997년의 날짜
+= The day it is, in the home and in the city beyond the ridge: the sky, the weather, the trees, the streets and what people are doing in them. The year begins again when it ends.
+e The day it is, at Home and in the city: sky, weather, trees, streets and what people are up to. Left goes nearly once round the year.
+k 집과 도시의 오늘입니다. 하늘과 날씨, 나무, 거리, 사람들이 하는 일까지 달라집니다. 왼쪽으로 하루 가면 한 해를 거의 다 돌아서 갑니다.
+= A marked day
+k 표시된 날
+= To the next day somebody has ringed on the calendar, or the one before. There is a calendar to tear and a bed to sleep in at Bankside 31 as well.
+e On to the next day somebody has ringed on the calendar. Bankside 31 has a calendar to tear, and a bed, too.
+k 누군가 달력에 동그라미를 친 다음 날로 건너뜁니다. 뱅크사이드 31번지의 달력과 침대로도 됩니다.
+= A day lasts
+k 하루의 길이
+= How long a day and its night take. 72 minutes is the town's own pace; at a machine the clock goes as a clock does.
+k 낮과 밤이 한 번 도는 데 걸리는 시간입니다. 도시의 원래 걸음은 72분입니다.
+= How hard it falls
+k 내리는 세기
+= The rain or the snow you chose: a drizzle and a few flakes at 10%, a downpour and a blizzard at 100%. Light snow also lies thinner.
+k 10%면 부슬비와 눈송이 몇 개, 100%면 폭우와 눈보라입니다.
+= Changes
+k 바뀌는 속도
+= How fast the weather and the hour move to what you chose: the rain setting in, the ground soaking and drying, the snow settling and melting. At once: straight there.
+e How fast the weather and the hour move to what you chose.
+k 고른 날씨와 시각으로 옮겨 가는 빠르기입니다.
+= Wet ground and pools
+k 젖은 땅과 웅덩이
+= RAIN
+e Rain
+k 비
+= How much the rain shows on the ground: the dark wet film, the shine, and the pools that mirror the lamps and the sky. 0: the ground stays dry to look at.
+k 비가 땅에 남기는 흔적입니다. 젖은 빛깔, 윤기, 등불이 비치는 웅덩이. 0 = 마른 땅.
+= How deep the snow lies once it has settled, in game units (Lara is about 760 tall; the deep snow of the caves is 180). It builds up as it falls, Lara wades through it and leaves a trench.
+k 다 쌓였을 때의 깊이입니다. 동굴의 깊은 눈이 180입니다. 내리는 동안 차츰 쌓입니다.
+= Tracks of cars and people
+k 차와 사람의 자국
+= The town’s cars cut four tyre lanes into the snow and the walkers leave their footprints. Off: only Lara marks it.
+k 차는 바퀴 자국을, 사람은 발자국을 남깁니다. 끄면 라라만 남깁니다.
+= Clear the ground now
+k 지금 땅 말리기
+= Enter: the snow lying and the wet ground gone at once (whatever is falling goes on falling).
+k 쌓인 눈과 젖은 땅을 바로 없앱니다. 내리던 것은 계속 내립니다.
+
+# ---- Kingsmere
+= THE JOURNEY
+e The journey
+k 여정
+= Walk on into the next level
+k 다음 스테이지로 이어 걷기
+= Where one level ends in the hall the next one begins in, Lara simply walks on, and can walk back. Taken up when the game is started again.
+k 다음 스테이지가 바로 그 자리에서 시작하면 그대로 걸어 들어가고, 걸어서 돌아올 수도 있습니다. 게임을 다시 켜면 적용됩니다.
+= Home between the games
+k 스테이지 사이에 집에 들르기
+= After the Tomb of Qualopec and the Tomb of Tihocan she comes home to Kingsmere first, and sails on from its quays. Off: straight on, as in the game.
+k 콸로펙의 무덤과 티호칸의 무덤을 끝내면 킹스미어의 집에 먼저 들렀다가 부두에서 다음 길을 떠납니다. 끄면 원작처럼 바로 이어집니다.
+= The gate to the Great Wall
+k 만리장성으로 난 문
+= Once TR1 is finished, the door in the wall behind the house leads into Tomb Raider II's Great Wall, and back; TRR's camera, map and weapon wheel go along. Off: the game changes over to Tomb Raider II.
+k TR1을 끝내면 집 뒤 담장의 문이 툼 레이더 II의 만리장성으로 이어지고, 돌아올 수도 있습니다. TRR의 카메라, 지도, 무기 휠도 함께 갑니다. 끄면 게임이 아예 II로 넘어갑니다.
+= THE MAP
+e The map
+k 지도
+= The town plan
+k 도시 지도의 색
+= Light like paper by day, dark by night; or always the one or the other.
+k 낮에는 종이처럼 밝고 밤에는 어둡습니다. 늘 한쪽으로 둘 수도 있습니다.
+= The way on the ground
+k 가는 길 그리기
+= The way to the mark, on the map and the minimap, along the streets.
+k 표시한 곳까지 길을 따라 선을 긋습니다. 지도와 미니맵 모두에요.
+= THE PEOPLE
+e The people
+k 사람들
+= Her fame in Kingsmere
+k 라라의 유명세
+= Who knows Lara there, and for what. By my progress: what you have finished in the three games has been in the papers; nothing you have not finished is ever mentioned.
+e Who knows Lara, and for what. By my progress: what you have finished has been in the papers. What you have not is never mentioned.
+k 라라를 누가 무엇으로 아는지입니다. 진행한 만큼이면 끝낸 모험만 신문에 났습니다. 끝내지 않은 일은 아무도 말하지 않습니다.
+= Show minds
+k 속마음 보기
+= Kingsmere: how the people round you are, over their heads. A word: how they feel, and why for the one you look at. Gauges: what that one needs, feels and thinks of you. Off: it shows in how they walk.
+e How people feel, over their heads. A word: with the reason, for the one you look at. Gauges: what that one needs, feels and thinks of you. Off: watch how they walk.
+k 사람들 머리 위에 기분이 뜹니다. 한마디로는 바라보는 사람의 까닭까지, 눈금으로는 바라는 것과 느낌, 라라를 보는 눈까지. 끄면 걸음걸이로 짐작하세요.
+= Citizens can be killed
+k 주민이 죽을 수 있음
+= Kingsmere: on, a shot or a fast car can kill a grown man or woman, for good, and the town does not forget it. Never a child. Off: they duck, run, or get up again.
+e On: a shot or a fast car can kill a grown man or woman, for good, and the town does not forget. Never a child. Off: they duck, run, or get up again.
+k 켜면 총이나 과속 차량에 어른이 정말 죽고, 도시는 잊지 않습니다. 아이는 절대 다치지 않습니다. 끄면 몸을 숙이거나 달아나거나 다시 일어납니다.
+
+# ---- the AI panel
+= The game’s
+k 게임과 같게
+= English
+k 영어
+= Korean
+k 한국어
+= A dot
+k 점만
+= A dot and the name
+k 점과 이름
+= Python not found (python.org; or set its path below)
+k Python을 찾지 못했습니다 (python.org, 또는 아래에 경로 입력)
+= world.py not found: set the companion’s folder below
+k world.py를 찾지 못했습니다. 아래에 폴더를 정해 주세요
+= Its output file could not be made beside trr.log
+k trr.log 옆에 기록 파일을 만들지 못했습니다
+= Python could not be started
+k Python을 실행하지 못했습니다
+= answering
+k 답하는 중
+= connected
+k 연결됨
+= Starting…
+k 시작하는 중…
+= Running (it answers in Lara’s Home)
+k 실행 중 (라라의 집에서 답합니다)
+= Stopped from the panel
+k 여기서 껐습니다
+= no message
+k 남긴 말 없음
+= Companion
+k 동반 프로그램
+= COMPANION
+e Companion
+k 동반 프로그램
+= The program that gives the townsfolk their words: an AI you choose below, or lines written in advance. It runs beside the game; the game itself never goes online. Its messages: trr_companion.log beside trr.log.
+e The program that gives the townsfolk their words. It runs beside the game; the game itself never goes online. Its messages: trr_companion.log.
+k 주민들의 말을 짓는 프로그램입니다. 게임 옆에서 따로 돌고, 게임 자체는 인터넷에 접속하지 않습니다. 기록은 trr_companion.log에 남습니다.
+= Stop the companion
+k 끄기
+= Start the companion
+k 켜기
+= Start: what Lara asks, the residents’ notes and the recent talk go to the service chosen below, up to the requests set; with a key, each answer may cost money. Stop ends it; so does closing the game.
+e What Lara asks, the residents' notes and recent talk go to the service below. With a key, each answer may cost money. Closing the game ends it.
+k 라라의 질문과 주민들의 메모, 최근 대화가 아래에서 고른 서비스로 갑니다. 키를 쓰면 답마다 돈이 들 수 있습니다. 게임을 닫으면 같이 꺼집니다.
+= Start: the townsfolk speak their built-in lines (nothing is sent anywhere). Stop ends it; so does closing the game.
+e The townsfolk speak their built-in lines. Nothing is sent anywhere. Closing the game ends it.
+k 주민들이 준비된 대사로 말합니다. 어디로도 보내지 않습니다. 게임을 닫으면 같이 꺼집니다.
+= Restart
+k 다시 켜기
+= Stop
+k 끄기
+= Start
+k 켜기
+= Start with the game
+k 게임과 함께 켜기
+= Starts the companion as set here whenever the game starts (it stops when the game closes).
+k 게임을 켤 때마다 여기 정한 대로 함께 켭니다.
+= Service
+k 서비스
+= SERVICE
+e Service
+k 서비스
+= Model
+k 모델
+= The model’s name as the server knows it (llama3.2, qwen3:8b ...). Click or Enter to type; Ctrl+V pastes.
+k 서버가 아는 모델 이름입니다. (llama3.2, qwen3:8b ...) Enter로 입력, Ctrl+V로 붙여넣기.
+= Blank: the companion’s own choice, a small quick model. Or type the model’s name (Ctrl+V pastes).
+k 비워 두면 작고 빠른 모델을 알아서 고릅니다. 직접 적어도 됩니다. (Ctrl+V로 붙여넣기)
+= Required
+k 꼭 필요함
+= Server address
+k 서버 주소
+= Blank: Ollama on this PC (127.0.0.1:11434). LM Studio is usually http://127.0.0.1:1234/v1/chat/completions.
+k 비워 두면 이 PC의 Ollama(127.0.0.1:11434)입니다. LM Studio는 보통 http://127.0.0.1:1234/v1/chat/completions 입니다.
+= The full Chat Completions address, https://.../v1/chat/completions.
+k Chat Completions 전체 주소입니다. https://.../v1/chat/completions
+= Ollama on this PC
+k 이 PC의 Ollama
+= API key
+k API 키
+= Click and paste the key (Ctrl+V), then Enter. Kept for this Windows user only (%LOCALAPPDATA%\TRR\ai_keys.ini), shown as its last four characters, and given to the companion alone.
+e Paste the key (Ctrl+V), then Enter. Kept for this Windows user only, shown as its last four characters, and given to the companion alone.
+k 키를 붙여넣고(Ctrl+V) Enter를 누르세요. 이 Windows 사용자에게만 보관하고, 끝 네 글자만 보여 주며, 동반 프로그램에만 건넵니다.
+= Not set
+k 없음
+= Forget the saved key
+k 저장된 키 지우기
+= Removes the key kept for this service from this PC.
+k 이 서비스용으로 보관한 키를 이 PC에서 지웁니다.
+= Forget
+k 지우기
+= What is ready
+k 쓸 수 있는 서비스
+= Asks the companion which services it could use now: the keys there are, a local server that answers, Claude Code or Codex installed. Nothing is sent to any AI.
+e Asks the companion which services it could use now. Nothing is sent to any AI.
+k 지금 쓸 수 있는 서비스가 무엇인지 알아봅니다. AI에는 아무것도 보내지 않습니다.
+= Checking…
+k 확인 중…
+= Check
+k 확인
+= Auto would use
+k 자동이 고를 것
+= The first ready one, in the order above.
+k 위 순서에서 먼저 준비된 것입니다.
+= What the companion found for this one.
+k 이 서비스에 대해 알아낸 것입니다.
+= Townsfolk talk on their own
+k 주민끼리도 이야기
+= HOW MUCH
+e How much
+k 얼마나
+= Off: the AI answers only when Lara asks. On: it also writes the residents’ day plans and what they say to each other in the street (many more requests).
+k 끄면 라라가 물을 때만 AI가 답합니다. 켜면 주민의 하루 계획과 길거리 대화까지 씁니다. 요청이 훨씬 많아집니다.
+= Requests a run, at most
+k 한 번에 보낼 요청 수
+= The companion stops asking the AI after this many in one run and goes on with the built-in lines. 0: no limit.
+k 이만큼 묻고 나면 준비된 대사로 돌아갑니다. 0 = 제한 없음.
+= No limit
+k 제한 없음
+= Seconds between requests
+k 요청 사이 간격
+= The least time between two requests.
+k 다음 요청까지 최소한 기다리는 시간입니다.
+= # s
+k #초
+= Language
+k 언어
+= What the townsfolk speak. The game’s: as the game is set, else English.
+k 주민들이 쓰는 말입니다. 게임과 같게 두면 게임 언어를 따릅니다.
+= Mark on the screen
+k 화면의 표시
+= SCREEN
+e Screen
+k 화면
+= Bottom right while the companion runs: a dim ring for built-in lines, a green dot while an AI is connected (its name for a few seconds), a ring round it while it answers, gold while a line it wrote is up.
+e Bottom right while it runs: a dim ring for built-in lines, a green dot for an AI, a ring round it while it answers.
+k 켜져 있는 동안 오른쪽 아래에 뜹니다. 흐린 고리는 준비된 대사, 초록 점은 AI, 점을 두른 고리는 답하는 중입니다.
+= Companion folder
+k 프로그램 폴더
+= FILES
+e Files
+k 파일
+= The folder with world.py (laras_home\world in the TRR source). Blank: looked for beside the game’s TRR files.
+k world.py가 있는 폴더입니다. 비워 두면 게임의 TRR 파일 옆에서 찾습니다.
+= Not found
+k 찾지 못함
+= Python
+k Python
+= python.exe (3.10 or newer). Blank: the one Windows finds.
+k python.exe(3.10 이상)입니다. 비워 두면 Windows가 찾는 것을 씁니다.
+= Built-in lines (no AI)
+k 준비된 대사 (AI 없음)
+= The townsfolk speak lines written in advance. Nothing is sent anywhere and nothing costs anything.
+k 주민들이 미리 써 둔 대사로 말합니다. 아무것도 보내지 않고, 돈도 들지 않습니다.
+= Auto: the first one ready
+k 자동: 먼저 준비된 것
+= Tries, in order: a Claude API key, your own server, a Gemini key, a local model, Claude Code, Codex. Check what is ready below shows which it would take.
+e Tries, in order: a Claude API key, your own server, a Gemini key, a local model, Claude Code, Codex.
+k Claude API 키, 직접 정한 서버, Gemini 키, 이 PC의 모델, Claude Code, Codex 순서로 찾아봅니다.
+= Claude (Claude Code login)
+k Claude (Claude Code 로그인)
+= Uses your Claude subscription through Claude Code (installed and logged in). Counts against its limits; extra usage, if you turned it on, may cost money.
+k 설치해 로그인한 Claude Code로 구독을 씁니다. 구독 한도에서 빠지고, 추가 사용을 켜 두었다면 돈이 들 수 있습니다.
+= Claude API (key)
+k Claude API (키)
+= An Anthropic Console API key: each answer is billed to that account.
+k Anthropic Console의 API 키입니다. 답마다 그 계정에 청구됩니다.
+= Gemini (key)
+k Gemini (키)
+= A Google AI Studio key (aistudio.google.com/apikey). On the free tier what you send may be used to improve Google's products; a paid project is billed.
+k Google AI Studio 키입니다(aistudio.google.com/apikey). 무료 등급에서는 보낸 내용이 제품 개선에 쓰일 수 있고, 유료 프로젝트는 청구됩니다.
+= Codex (ChatGPT login)
+k Codex (ChatGPT 로그인)
+= Uses your ChatGPT plan through the Codex CLI (installed and logged in).
+k 설치해 로그인한 Codex CLI로 ChatGPT 요금제를 씁니다.
+= Local model (Ollama, LM Studio)
+k 이 PC의 모델 (Ollama, LM Studio)
+= A model running on this PC: nothing leaves it. Type the model's name as the server knows it.
+k 이 PC에서 도는 모델이라 밖으로 나가는 것이 없습니다. 서버가 아는 모델 이름을 적으세요.
+= Other server (Chat Completions)
+k 다른 서버 (Chat Completions)
+= Any server that speaks the OpenAI Chat Completions format: its address, the model, and a key if it asks for one.
+k OpenAI Chat Completions 형식을 쓰는 서버입니다. 주소와 모델, 필요하면 키를 적습니다.
+= Type the model's name first
+k 모델 이름을 먼저 적어 주세요
+= Type the server's address first
+k 서버 주소를 먼저 적어 주세요
+= ready
+k 준비됨
+
+# ---- with something in the middle that stays as it is
+= *, connected
+k *, 연결됨
+= Saved *
+k 저장됨 *
+= From Windows (*)
+k Windows에서 (*)
+= Ready · *
+k 준비됨 · *
+= Not found: *
+k 찾지 못함: *
+= auto would use: *
+k 자동이 고를 것: *
+= Auto (*)
+k 자동 (*)
+= Stopped: *
+k 꺼짐: *
+= #%  ·  almost done
+k #%  ·  거의 다 됐습니다
+= #%  ·  about # min # s left
+k #%  ·  #분 #초쯤 남음
+= #%  ·  about # s left
+k #%  ·  #초쯤 남음
+
+# ---- the weapon wheel
+= Pistols
+k 권총
+= Shotgun
+k 산탄총
+= Magnums
+k 매그넘
+= Uzis
+k 우지
+= Harpoon Gun
+k 작살총
+= Harpoon
+k 작살총
+= M16
+k M16
+= Grenade Launcher
+k 유탄 발사기
+= Grenades
+k 유탄 발사기
+= Flares
+k 조명탄
+= Automatic Pistols
+k 자동 권총
+= Automatics
+k 자동 권총
+= # left
+k #개 남음
+= Small Medipack
+k 작은 구급상자
+= Large Medipack
+k 큰 구급상자
+= Small Medi
+k 작은 약
+= Large Medi
+k 큰 약
+= Fast Swap
+k 빠른 교체
+= Crosshair
+k 조준점
+= Three times as fast
+k 세 배 빠르게
+= Shown while she aims
+k 겨눌 때 뜨는 점
+= off
+k 꺼짐
+= ON
+e On
+k 켜짐
+= OFF
+e Off
+k 꺼짐
+= one press
+k 한 번에
+= Off in trr.ini
+k trr.ini에서 꺼짐
+= Let go to take it
+k 놓으면 듭니다
+= Let go to close
+k 놓으면 닫힙니다
+= On. Let go: off
+k 켜짐. 놓으면 끔
+= Off. Let go: on
+k 꺼짐. 놓으면 켬
+= Nothing yet
+k 아직 없음
+= Neither guns nor medipacks
+k 총도 약도 없습니다
+= Nothing
+k 고르지 않음
+= Point at a slot
+k 칸을 가리키세요
+= Not found yet
+k 아직 못 찾음
+= On her chest
+k 가슴에 답니다
+= Off in Features
+k 기능에서 꺼져 있음
+= Turn the wheel: #%
+k 휠로 밝기 조절: #%
+= No end of rounds, in use
+k 탄약 무한, 사용 중
+= No end of rounds
+k 탄약 무한
+= # rounds, in use
+k #발, 사용 중
+= # rounds
+k #발
+= # left, health #%
+k #개 남음, 체력 #%
+= None left, health #%
+k 없음, 체력 #%
+
+= Films
+k 영화
+= Watch them again, choose a version, or put the game's own back
+k 다시 보거나, 다른 판본을 고르거나, 원작으로 되돌립니다
+= Showing
+k 상영
+= The new film
+k 새 영화
+= The game's own
+k 원작 영화
+= Straight on
+k 영화 없이
+= The new film follows your game: what Lara wears, the season, who came along.
+k 새 영화는 하던 게임을 따라갑니다. 라라의 옷도, 계절도, 같이 온 사람도 그대로입니다.
+= Version
+k 판본
+= As it comes
+k 그때그때
+= As it comes: what has happened in your game decides. A version chosen here is shown every time.
+k 그때그때로 두면 게임에서 있었던 일이 정합니다. 하나를 고르면 늘 그 판본이 나옵니다.
+= Watch it again
+k 다시 보기
+= Watch
+k 보기
+= Not now
+k 지금은 안 됨
+= Not seen yet
+k 아직 안 봄
+= Now, as it is set above. Afterwards you are back where you were.
+k 위에서 고른 대로 지금 봅니다. 끝나면 있던 자리로 돌아옵니다.
+= Once you have seen it in the game, you can watch it here as often as you like.
+k 게임에서 한 번 보고 나면 여기서 몇 번이든 볼 수 있습니다.
+= Start or load a game first.
+k 게임을 시작하거나 불러온 뒤에 볼 수 있습니다.
+= Not in the middle of a scene.
+k 지금 나오는 장면이 끝난 뒤에 볼 수 있습니다.
+= Its set is not here: copy the folder trr_films into the game's folder 1 as well.
+k 영화 세트가 없습니다. trr_films 폴더를 게임의 1 폴더에 함께 복사하세요.
+= It plays at Lara's Home. Stand there on your own two feet and choose it again.
+k 라라의 집에서만 볼 수 있습니다. 집에서 두 발로 선 다음 다시 고르세요.
+= Not here
+k 여기서는 안 됨
+= This graphics card cannot draw its set.
+k 이 그래픽 카드로는 영화 세트를 그릴 수 없습니다.

@@ -1,0 +1,58 @@
+# The public library, the Nordic seamen's church, Mrs Pellow's kitchen. key | English | Korean. {t} is filled in.
+library|Kingsmere Public Library|킹스미어 공공 도서관
+sjomannskirke|Nordic Seamen's Church|북유럽 선원 교회
+kitchen|Number 27|27번지
+do_lookup_a|Look something up, A to G|목록 찾아보기 (A~G)
+do_lookup_h|Look something up, H to O|목록 찾아보기 (H~O)
+do_lookup_p|Look something up, P to Z|목록 찾아보기 (P~Z)
+lookup_keys|Left and right turn the cards, {use} the next. Step back to shut the drawer.|왼쪽 오른쪽으로 카드를 넘긴다. {use} 다음 장. 뒤로 물러서면 서랍을 닫는다.
+lookup_end|That was the last card. The drawer goes home with a sigh.|마지막 카드였다. 서랍이 한숨을 쉬며 들어간다.
+lookup_shut|The terminals beside you have found nothing in the meantime.|그사이 옆의 단말기는 아무것도 찾지 못했다.
+do_candle_d|Light a candle for those at sea|바다에 있는 이들을 위해 촛불 켜기
+candle_1|One more for those at sea. {t} are burning.|바다에 있는 이들을 위해 하나 더. 이제 {t}개가 타고 있다.
+candle_2|The flame leans over, then stands up straight. {t} now.|불꽃이 기울었다가 똑바로 선다. 이제 {t}개다.
+candle_3|Nobody asks who it is for. {t} lights.|누구 몫인지 아무도 묻지 않는다. 불빛 {t}개.
+candle_full|Every cup is taken. The big one burns for whoever comes too late.|빈자리가 없다. 가운데 큰 초는 늦게 온 사람들 몫이다.
+do_harmonium|Sit down at the harmonium|풍금 앞에 앉기
+harmonium_1|Somebody has left number 417 on the stand. Your feet find the pedals.|누가 417번을 펴 두었다. 발이 저절로 페달을 찾는다.
+harmonium_2|The last chord takes its time to leave the boards.|마지막 화음이 나무 벽을 떠나기까지 한참 걸린다.
+do_coffee_d|Take a cup of coffee|커피 한 잔 받기
+coffee_1|"Coffee first. Questions, if you have any, after."|"커피부터 드세요. 물어볼 게 있으면 그다음에요."
+coffee_2|"The hearts come in fives. Nobody has ever stopped at four."|"하트는 다섯 개씩 붙어 나와요. 네 개에서 멈춘 사람은 없었죠."
+coffee_3|"Take a cap. They are knitted for people who say they are not cold."|"바구니에서 모자 하나 가져가세요. 안 춥다는 사람들 쓰라고 뜬 거예요."
+coffee_4|"The clock on the right is home. It is always a little later there."|"오른쪽 시계가 고향 시간이에요. 거긴 늘 조금 더 늦죠."
+do_guestbook|Read the guest book|방명록 읽기
+guest_1|Ships, homes, a remark. The last line reads: I lit one for him.|배 이름, 고향, 한마디씩. 마지막 줄에는 "그 사람 몫으로 하나 켰다"고 적혀 있다.
+do_kettle_d|Put the kettle on|주전자 올리기
+kettle_on|"There's a good girl. Matches are where they always were."|"아이고 착하기도 하지. 성냥은 늘 있던 데 있어."
+kettle_pour|"Pot, then milk. We're not animals."|"차 먼저, 우유는 나중에. 짐승도 아니고 말이야."
+kettle_cup|She pushes the good cup across to you, the one with the gold line.|아끼는 잔, 금테 두른 쪽을 이쪽으로 밀어 준다.
+do_pellow|Talk to Mrs Pellow|펠로 부인과 이야기하기
+pellow_1|"Sit where you like, love. Not the one with the arms."|"아무 데나 앉아요. 팔걸이 있는 의자만 빼고."
+pellow_1b|"That's Harold's. He wouldn't mind. I would."|"그건 해럴드 거야. 그이야 괜찮다 하겠지. 내가 안 괜찮아서 그래."
+pellow_2|"Thirty-one years I packed biscuits. You'll never see me eat one."|"비스킷을 삼십일 년 포장했어. 내가 먹는 꼴은 못 볼 거다."
+pellow_2b|"The tin's for visitors. It's lasted very well."|"저 깡통은 손님용이야. 아주 오래가더라고."
+pellow_3|"In the war I counted ships in. We weren't to say how many had gone out."|"전쟁 때 들어오는 배를 셌지. 몇 척이 나갔는지는 말하면 안 됐어."
+pellow_3b|"You did the sum in your head, and then you made the tea."|"속으로 빼기를 하고, 그러고 나서 차를 끓였지."
+pellow_4|"Michael rings of a Sunday. It's gone midnight where he is."|"마이클은 일요일마다 전화해. 거긴 자정이 넘은 시간인데도."
+pellow_4b|"I say, what's Monday like, then? He says, dark, Mum."|"그래, 월요일은 어떠냐 물으면, 깜깜해요 엄마, 그러지."
+pellow_5|"Same eight numbers since 1949. Harold picked them."|"1949년부터 똑같은 숫자 여덟 개야. 해럴드가 골랐지."
+pellow_5b|"The week I change them is the week they come up. So."|"내가 바꾸는 그 주에 꼭 나올 거란 말이지. 그러니까 뭐."
+pellow_6|"That cap's not in your way, is it? No. It's not in mine either."|"저 모자, 걸리적거려? 아니지. 나도 그래."
+pellow_7|"You're the girl from up the hill. In the paper. You want to eat more."|"언덕 위 저택 아가씨지? 신문에서 봤어. 더 먹어야겠더라."
+pellow_8|"I do the step on Fridays. Nobody looks at it. I'd know, though."|"금요일마다 현관 계단을 닦아. 보는 사람은 없지. 그래도 내가 아니까."
+pellow_9|"They want me in a flat with a cord to pull if I fall over."|"넘어지면 줄 당기는 아파트로 들어가라는 거야."
+pellow_9b|"I said, and who comes? They said, somebody. I said, I'll stay where I am."|"누가 오는데요, 했더니 누군가요, 하대. 그럼 그냥 여기 있겠다고 했지."
+pellow_10|"There's a television in the front room with a cloth on it. It's had its turn."|"앞방에 천 씌워 둔 텔레비전 있어. 걔는 할 만큼 했어."
+pellow_11|"One chop, he'll sell you, the butcher. He just looks at you while he does it."|"정육점에서 한 토막도 팔긴 팔아. 자르는 내내 쳐다봐서 그렇지."
+pellow_12|"I've got every tide table since the year we married. You can look one up."|"결혼한 해부터 물때표를 다 갖고 있어. 궁금하면 찾아봐."
+pellow_12b|"High water was ten to three. It rained. It was lovely."|"그날 만조는 세 시 십 분 전. 비가 왔지. 참 좋았어."
+pellow_four|"Four o'clock. You'll have smelt the cake from the street, I expect."|"네 시네. 길에서부터 케이크 냄새 맡고 온 거지?"
+do_admiral|Say hello to the Admiral|제독에게 인사하기
+admiral_1|"Wipe your feet," says the Admiral. He says it to everybody.|"발 닦아." 제독이 말한다. 누구한테나 하는 말이다.
+admiral_2|"Eight draws! Eight draws!" The Admiral has followed the pools for years.|"무승부 여덟! 무승부 여덟!" 제독은 몇 년째 축구 복권을 챙겨 듣는다.
+admiral_3|"Kettle," the Admiral remarks. He is usually right.|"주전자." 제독이 한마디 한다. 대체로 맞는 말이다.
+admiral_4|The Admiral looks at you, then at the mirror. He prefers the mirror.|제독이 이쪽을 보고, 거울을 본다. 거울이 더 마음에 드는 모양이다.
+admiral_5|"That you, Harold?" says the Admiral, in her voice.|"해럴드, 당신이야?" 제독이 부인의 목소리로 말한다.
+do_calendar_d|Look at the calendar|달력 보기
+calendar_1|An M beside every Sunday. The nineteenth has a ring round it, and an H.|일요일마다 M이 적혀 있다. 19일에는 동그라미와 H.

@@ -1,0 +1,10 @@
+; Kingsmere, north of the A37 (x -180..332, z 488..1000 blocks). The city makes its own sound and its own echoes
+; (src/city_sound.h, trr_city\city.snd), so the countryside's wind stops at its edge and the engine's sounds stay dry.
+; Goes to trr_sounds beside home.sound.
+
+[level]
+level = 0
+
+[space kingsmere]
+area = -180 488 332 1000
+reverb = off

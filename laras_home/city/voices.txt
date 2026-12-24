@@ -1,0 +1,162 @@
+# Who speaks out of Kingsmere's telephones, radios, televisions and loudspeakers, and how: for voices.py, which has them recorded.
+#
+# == KEY | hertz size, hertz size ... | where | who it is, how old, from where, how he sits at the telephone
+#    hertz size: the voice the game gives the line (exchange.h Voice, size in hundredths); several if it is the same person elsewhere
+#    where: only lines from there (the start of voice_lines.cpp's fourth column); empty: every line with that voice
+#    > what he says first, before anything else: every line is recorded as if he went on from there, so he stays the same person. A = in front: that recording is the person's voice.
+#    A person without a > is somebody else each time (callers, advertisers).
+# An accent is proved, not only written down: every first take and every line is measured (r after a vowel, the a of 'ask', the o of 'lot', the t of 'water'),
+# and what sounds American is made again. That is why nobody here has one of the few English accents that do sound the r.
+# (The word for the other accent must not stand in a description: the model hears the word, not the not.)
+# Designed voices only: nobody is like a real person, nobody imitates an actor. How each line is said stands beside the line
+# in exchange_words.txt, radio.txt and year_words.txt; what has none is said in the person's own manner.
+
+all | English accent as heard in England. Non-rhotic: no r is heard in 'car' or 'dark'; a crisp t. Natural, spontaneous, close.
+south | The long 'a' in 'can't', 'laugh' and 'half'.
+
+# ------------------------------------------------------------------------------------------------ telephones
+== pell | 208 96 | | An Englishwoman of sixty-six, a widowed landlady in an old harbour town on the south coast of England. Warm, slightly husky alto, soft southern English accent. She stands in her hall with the receiver close, unhurried, dry, kind without fuss.
+> Well, the stairs are steep, and the kettle's older than you are. But it's a clean house, dear, and it's quiet. You can hear the river if you leave the window open, and I'd leave it open.
+== purbright | 118 108 | | An Englishman of sixty, owner of a small television repair shop. Slow, melancholy light baritone with a soft Kentish accent, polite, a man who has explained the same thing for thirty years.
+> The set isn't broken, madam. It's sulking. They do that when they've been moved. Put it back where it was, leave it an hour, and don't stare at it.
+== cormorants | 104 112 | | An Englishman of fifty-five, landlord of a dockside pub. Deep, gravelly voice, broad south coast working accent, loud from years of speaking over a bar, short sentences, deadpan.
+> No, he's not here. If he was here, I'd know, because he'd owe me for a glass. Who wants him? No, don't tell me. I'll only have to remember it.
+== verger | 96 110 | | An Englishman of seventy-four, verger of a cathedral. Thin, soft, old bass voice, careful educated southern English, slow, courteous, slightly deaf and therefore a little too clear.
+> We lock the west door at six, and the north door when I remember. If you should be shut in, there is a bell, and there are some very good hassocks.
+== librarian | 236 94 | | An English librarian, a woman of forty-five. She whispers into the telephone all the time: a breathy, precise, educated whisper, close to the mouthpiece, with a very dry sense of humour.
+> We close at seven, and I put the lights out at five to. It isn't a threat. It's just that some of them would never notice.
+== derek | 132 102 | | An Englishman of thirty-two from the Essex coast, light quick tenor, working-class Estuary accent. Jumpy, talks a bit too fast, tries to sound casual and fails.
+> Right, listen, it's nothing. It's honestly nothing. It's only a tape. I mean, everybody's got tapes. I just need to know who's got mine, that's all, and whether they've listened to it.
+== regal | 172 98 | | An Englishwoman of thirty-nine, night despatcher of a minicab office. Low, bored, slightly nasal voice, south London accent, chewing gum, friendly underneath, never surprised.
+> He's outside now, love. Well, he's outside somewhere. Red car, one door a bit redder than the others. He'll sound his horn, and then he'll say it wasn't him.
+== wash_a | 184 97 | 960163/35 | An Englishwoman of about fifty, a customer in a launderette, cheerful, homely, northern English accent, raising her voice over the machines.
+> I only come in on a Monday, me. I bring a book, and I never get past the first page, because there's always somebody's socks to look at.
+== wash_b | 184 97 | 960163/36 | An Englishwoman of about sixty in a launderette, tired, suspicious, flat London accent, a smoker's voice.
+> I'm not blaming anybody. I'm just saying they went in white. I've had them eleven years, and they went in white.
+== wash_c | 184 97 | 960163/37 | A young Englishwoman of twenty-four in a launderette, giggly, light quick voice, south coast working accent.
+> No, I said I'd ring him, and then I thought, no, let him ring me. And he hasn't. So I've got his shirt on.
+== lusk | 90 114 | | An Englishman of sixty-three, clerk of a lost property office. Very slow, heavy, low voice, London suburban accent, official, immovable, with a faint sadness.
+> We keep a thing for three months. After three months it is ours, and then we try to lose it ourselves. It is harder than you would think.
+== quill | 196 95 | 960175 | An Englishwoman of fifty-two, an astronomer who lives by night. Clear, cultivated Received Pronunciation, exact, absent-minded, intimate in the way of people who are always awake alone.
+> It has gone behind the chimney. Never mind. It does come back, that is the nice thing about them. I shall make some toast and wait.
+== marsh_girl | 188 96 | 960181/46 | An English girl of eight, high clear small voice, south coast accent, eager, a little breathless.
+> I've fed it, and I've cleaned it out, and it still won't stop. I think it wants its mum. I'm going to call it Kevin.
+== marsh_boy | 188 96 | 960181/47 | An English boy of ten, clear unbroken voice, south coast accent, serious, talks as if every word were true.
+> Mum's upstairs, and Billie's in the garden, and I'm not supposed to answer it, but I'm allowed if it rings nine times.
+== jean | 188 96 | 960181/48 | An Englishwoman of thirty-eight, mother of three, south coast accent, warm mezzo, harassed, quick, laughing at it all a little.
+> I'll have to be quick, there's something on the stove, and there's something on the stairs, and I think it's the same thing.
+== marsh_teen | 188 96 | 960181/49 | An English boy of sixteen with a newly broken, flat, mumbling voice, south coast accent, for whom every question is too long.
+> Dunno. She's out. They're all out. I'm not in either, really.
+== finch | 112 104 | | An Englishman of seventy-one, retired, living alone. Light, sprightly, slightly cracked tenor, educated Midlands accent, overjoyed when the telephone rings, gentle mischief.
+> I used to have a parrot, but he only ever said goodbye. In the end I took him at his word. Now tell me, what's the weather doing at your end?
+== power | 100 110 | | An Englishman of fifty-eight, engineer in the control room of a small power station at night. Low, calm, warm voice, Yorkshire accent, long pauses, eyes on his dials.
+> There's a needle here that's not moved since tea. I like a needle like that. When it moves, that's when I put my sandwich down.
+== lamb | 214 95, 206 95 | 960199, back, ring, year | An Englishwoman of fifty-eight, curator of a tiny museum of ordinary things. Light, bright, educated voice, slightly breathless, precise, tender about small objects, quietly funny.
+> That one's a button. I know it's only a button. But somebody sewed it on again, in the wrong colour, and I think about her quite often.
+== requests | 150 100 | | A young Englishwoman of twenty-six, the studio secretary of a local radio station. Quick, bright, friendly, light south coast accent, smiling, half her mind on the next line.
+> Hold on, there's a light on that shouldn't be. No, it's fine, it's the kettle. Right. What would you like, and who's it for?
+== undertow | 124 100 | | A person of about thirty disguising the voice on a pirate radio's answering machine: a low, soft, husky man's voice, very close to the microphone, unhurried, playful, neutral southern English accent, like somebody sharing a secret.
+> We're not on the roof you're thinking of. We were never on that roof. That was a pigeon with a coat hanger.
+== neptune | 126 106 | | An Englishman of forty-six, owner of a fish and chip shop, shouting cheerfully over a fryer. Strong, bright baritone, London accent, always serving someone else at the same time.
+> Two large, one small, scraps on the side. No, love, that's not yours, that's the gentleman's. Yours is still swimming.
+== baths | 160 100 | | An Englishwoman of thirty-four, attendant at a public swimming bath, speaking from an echoing tiled hall. Flat, tired, Midlands accent, deadpan, has been asked everything before.
+> No running, no bombing, no petting. I didn't write the notice. I only point at it.
+== coast | 108 106 | 960456 | An Englishman of sixty-one, radio officer of a coast station. Steady, low, clear voice, slight Norfolk accent, formal and brief by habit, with a great deal of feeling kept behind it.
+> I've sat at this key since I was nineteen. You get to know a man by his hand. There's one in the North Sea who always sounds as if he's got a cold.
+== ringer | 128 104 | | An Englishman of fifty-five from London, low rough voice. He is telephoning at night and must not be overheard: hushed, breathy, close to the mouthpiece, wary, uneasy pauses. Not theatrical.
+> No, I can't talk. I'm only ringing to say I can't talk. There's a bloke across the road pretending to read a map, and it's dark.
+== bus_boy | 255 84 | | An English boy of seven in a telephone box, small high clear voice, south coast accent, polite, trying to be brave.
+> I've got two pence, and I've got a stamp. The lady said I could stand in here if it rained. It isn't raining, but it might.
+== clock | 168 100 | | The recorded voice of the British telephone speaking clock: a man of about fifty, formal old-fashioned Received Pronunciation, clear light baritone, perfectly even pace, precise consonants, courteous, no emotion at all.
+> By the Minster, at the third drop, it will be four thirty-five, precisely. By the Minster, at the third drop, it will be four thirty-five, and ten seconds.
+== network | 190 97 | | The recorded announcer of a small British telephone company, a woman of about forty. Clear, neutral Received Pronunciation, measured and level, polite, impersonal, each phrase set a little apart.
+> The number you require has been changed. Please replace the handset, and consult your directory. Calls are charged at the standard rate. Thank you for calling.
+== moira | 204 96 | | An Englishwoman of fifty-six, a telephone operator of the old school. Musical, crisp, warm mezzo, refined with a trace of Manchester underneath, brisk, all-knowing, amused.
+> I've had him on the line since four, and he's told me about his knees, and he still hasn't told me the number. One moment, caller. It's ringing for you.
+== hallett | 98 112 | | An Englishman of seventy-two, a retired naval commander who records the weather by telephone. Deep, clipped, weathered bass, upper-class naval accent, brief, dry, certain.
+> Glass is falling. So is the shed. I have moved the flag to the other side of the house, where it can't see what is coming.
+== harbour | 110 108 | | An Englishman of about fifty, recorded announcement of a harbour office. Sturdy baritone, soft Suffolk accent, reads carefully, patient, a seaman reading aloud from a card.
+> Passengers are asked to stand behind the yellow line, and dogs are asked to stand behind the passengers. Please have the right money. The boat has not.
+== faults | 116 105 | | An Englishman of about forty-eight, clerk in the faults department of a telephone company. Mild, nasal, level voice, Birmingham accent, unhurried, writes everything down.
+> I'll put it in the book. It's quite a full book, this one. We finished the last one in March, and somebody's gone and lost it, so I've put that down as well.
+== passer | 140 102 | | An Englishwoman of about sixty who has answered a ringing public telephone in the street. Homely, chatty, slightly nervous voice, south coast accent, traffic in her ear.
+> I don't usually pick up other people's telephones. My sister does. She's met some lovely people that way, and one or two she wishes she hadn't.
+== bureau | 198 97 | | An Englishwoman of thirty, operator of a paging bureau, reads other people's messages aloud all day. Neat, quick, light voice, Essex accent softened for work, unshockable, kind.
+> I read them out just as they come, I don't judge. I had one this morning that only said potatoes. I read it twice, to be on the safe side.
+== lara | 212 95, 188 94 | | A British woman of about thirty, an English aristocrat. Low, poised, smooth mezzo, refined southern English Received Pronunciation, quiet, dry, wryly amused, unhurried.
+= film
+
+# ------------------------------------------------------------------------------------------------ the radio
+== marjorie | 206 95 | | An Englishwoman of sixty, presenter of a small local radio station's breakfast and evening programmes. Warm, round, motherly mezzo, gentle south coast accent, talks to one listener across a kitchen table, comfortable, twinkling.
+> There's a robin on the aerial, and I'm told that's lucky. I've got a cup of tea, I've got the paper, and I've got you. I don't know what more anybody wants before eight.
+== lark | 128 103 | radio, street, jam, wish, choose, event, fame, ships | An Englishman of forty-one, daytime presenter of a small local radio station. Quick, light, cheeky baritone, Estuary English, self-mocking, a grin in the voice, close to the microphone.
+> That's the news, and it's still the same news. Now, I've lost a glove, a pen and my thread. If you find any of them, ring in. If you find the pen, write in.
+== ines | 188 97 | | An Englishwoman of forty-four, newsreader of a small local radio station. Cool, clear alto, precise educated English, level, every joke delivered as if it were a fact.
+> The clock on the town hall has been repaired. It is now wrong in the other direction. The council says this is progress, and has asked for the bill to be explained.
+== gordon | 106 108 | | An Englishman of sixty-six, sports and gardening presenter of a small local radio station. Gruff, slow, warm bass, country accent of the Hampshire downs, talks as if leaning on a gate.
+> You can't hurry a leek. I've stood over one and tried. It knows you're there, and it takes no notice, and by and by you feel a bit of a fool.
+== prudence | 174 100 | | An Englishwoman of fifty-nine who presents the late programme of a small local radio station. Low velvety contralto, refined Received Pronunciation, very close to the microphone, quiet, unhurried, long calm pauses, a smile that can only just be heard.
+> If you have the curtains open, there is a light on the water, and it isn't doing anything in particular. Neither are we. That is what this hour is for.
+== caller_man | 118 105 | radio | An ordinary Englishman of about forty-five telephoning a local radio station, slightly nervous, plain spoken.
+== caller_woman | 210 96 | radio | An ordinary Englishwoman of about forty telephoning a local radio station, natural, direct.
+== caller_oldman | 98 110 | radio | An ordinary Englishman of about seventy-five on local radio, old, weathered voice, plain and warm.
+== caller_oldwoman | 196 98 | radio | An ordinary Englishwoman of about seventy-five on local radio, old, light, dry voice.
+== caller_lad | 152 100 | radio | An English boy of about thirteen telephoning a local radio station, shy and proud.
+== fruity | 112 109 | radio | The voice of a cheap local radio advertisement of 1997: a plummy, theatrical Englishman of sixty, rolling his words with enjoyment.
+== bright | 224 94 | radio | The voice of a cheap local radio advertisement of 1997: a relentlessly cheerful young Englishwoman, very fast, every sentence an exclamation.
+== sober | 134 104 | radio | The voice of a cheap local radio advertisement of 1997: a discreet, reassuring Englishman of fifty, smooth, low, serious.
+== skipper | 102 110 | undertow | An Englishman of about thirty-five who runs a pirate radio station at night from a roof. Soft, deep, amused voice, slightly rough, London accent, speaks half under his breath into a bad microphone.
+> Stay where you are. Turn the lamp off, if you've got one. We've got four hours of battery and one good record, and it's a long way till morning.
+== harold | 104 109 | tape | An Englishman of sixty-eight on an old home recording of the nineteen eighties. Gentle, proud, careful voice, southern English accent, speaking too loudly and clearly because he is testing a new tape recorder in the kitchen.
+> There's a red light, and that means it's listening. I'll put it down here, by the bread.
+== dorothy | 214 96 | tape | An Englishwoman of fifty in a kitchen on an old home recording, standing some way from the microphone, warm husky alto, soft southern English accent, busy, fond.
+= pell
+
+# ------------------------------------------------------------------------------------------------ television
+== tv1 | 112 106 | | An Englishman of fifty, regional television newsreader of 1997. Smooth, authoritative baritone, Received Pronunciation, measured, slight warmth, perfectly serious about small things.
+> Good evening. The headlines tonight. The bridge is up, the council is sitting down, and a man in Provost Street has finally returned a library book.
+== tv2 | 138 102 | | An Englishman of forty-seven, television football commentator. Hoarse, excited tenor, Manchester accent, rising with the play and falling with disappointment, a crowd behind him.
+> And he's gone round one, he's gone round two, he's gone round again! He's run it out of play. Oh dear. Oh dear, oh dear.
+== tv3 | 198 96 | | An Englishwoman of thirty-nine, regional television newsreader of 1997. Clear, composed mezzo, Received Pronunciation, brisk, courteous, a hint of irony at the end of a sentence.
+> Good evening. A sheep has been removed from the car park of the town hall. It had a ticket. Our reporter spoke to the sheep, and then to the town hall.
+== tv5 | 152 100 | tv | An Englishman of fifty-two, host of a television game show. Loud, oily, delighted tenor, showbusiness London accent, laughs at his own lines, whips up the audience.
+> Lovely people! Lovely, lovely people! Come on down, mind the wire, what's your name, and don't tell me your real one!
+== tvclose | 118 105 | year | An Englishman of sixty, continuity announcer of a television channel. Soft, grave, beautiful old baritone, Received Pronunciation, saying good night for the last time.
+> And so we come to the end of our programmes for this evening. The clock behind me says ten to one.
+
+# ------------------------------------------------------------------------------------------------ the museum, the quay, the street
+== ada | 196 95 | year | An Englishwoman of seventy, light dry voice, south coast accent, a small smile.
+== farida | 176 98 | year | An Englishwoman of fifty, shopkeeper, born in Lahore and brought up in England, warm low quick voice, light South Asian English accent, right again and enjoying it.
+== rodel | 128 100 | year | A Filipino seaman of forty, gentle soft voice, careful English with a light Filipino accent, thinking of home.
+== len | 104 107 | year | An Englishman of sixty-six, retired railwayman, solid low voice, south London accent, proud and stubborn.
+== josie | 282 80 | year | An English girl of six, tiny clear voice, very exact, keeping a secret badly.
+== lau | 184 97 | year | A British Chinese woman of forty-four, restaurant owner, quick level voice, London accent with a trace of Cantonese, matter of fact.
+== reg | 112 105 | year | An Englishman of sixty-nine, milkman's son, slow, soft, south coast accent, missing his dog.
+== joan | 202 94 | year | An Englishwoman of sixty-four, brisk, merry, slightly husky, south coast accent.
+== okoro | 188 96 | year | A British Nigerian woman of fifty-five, a schoolteacher, rich calm alto, precise English with a light Nigerian accent, amused authority.
+== arthur | 108 106 | year | An Englishman of seventy-one, retired fisherman, rough, quiet, Suffolk accent, not over it.
+== vane | 190 96 | year | An Englishwoman of seventy-eight, frail, cultured, patient voice, a twinkle.
+== no14 | 136 100 | year | An Englishman of sixty behind his front door, irritable at first, London accent.
+== pike | 116 104 | year | An Englishman of fifty, once a footballer, cheerful, thick south coast accent, self-mocking.
+== no27 | 198 95 | year | An Englishwoman of twenty-nine, soft tired voice of a young mother, south coast accent.
+== society | 148 100 | year | A young Englishman of twenty-five, shy amateur astronomer, whispering beside a telescope.
+== quay | 104 108 | year | An Englishman of seventy, blind for many years, standing on a quay at night. Quiet, deep, attentive voice, soft Hampshire accent, courteous, much moved and not hiding it.
+> They tell me it's a clear night. I can hear that it's a clear night. Everything's got an edge to it.
+== upstairs | 190 95 | year | An Englishwoman of sixty-five upstairs at an open window at night, switching off the television, sleepy, tender.
+
+# ------------------------------------------------------------------------------------------------ how the lines of year_words.txt are said (~ its key)
+~ video | plain statement | video2 | the patience of a clock's friend
+~ coin | told you so, not unkind | coin2 | triumphant, laughing | card | quietly, a small smile over a small sorrow | card2 | tender, thinking of her
+~ sign | pride and a grudge | sign2 | satisfaction | sea | exact report of a count | sea2 | bursting with a secret
+~ spike | proud, showing the height with a hand | spike2 | quiet, a fact that says everything | lead | remembering, stops after the name | lead2 | barely said
+~ deckchair | laughing at the memory | deckchair2 | mischief | bell | amused power | boat | bitter, the name of the boat hurts | boat2 | stubborn
+~ wireless | patient, a joke about old age | pot | shouting through a door | pot2 | won over, gruff | boots | proud | boots2 | confessing, laughs
+~ milk | reading out her own note, tired | milk2 | reading out her own note, happy | scope | whispering, wonder
+~ shut | through a closed door, polite | lamb1 | welcoming | lamb2 | wry | lamb3 | with real curiosity | lara3 | remembering, warm under the dryness | lamb4 | asking a favour, light but meant | lamb5 | mock strict
+~ give | offhand, hiding that she took trouble | gave0 | reading a ticket like a letter | gave1 | piecing a life together, moved | gave2 | delighted | gave3 | delighted, a childhood memory | gave4 | hushed at the thought | gave5 | laughing, then serious | gave6 | respect for a careful person | gave7 | awarding a title
+~ lamb6 | quiet, certain | lamb7 | pleased for her | lamb8 | giving away a trick | lamb9 | gently slowing her down | lamb10 | slowly, a gift | lara10 | after a moment, soft
+~ case_ | tender and matter of fact | case2 | admiring a stranger | mugs | dry | lady | respect, then a drop
+~ book_rain | writing in the day book, satisfied | book_fog | writing in the day book, doubtful | book_snow | writing in the day book, one eye on the floor | book_hot | writing in the day book, warm | book_dry | writing in the day book, content
+~ moon1 | asking a stranger in the dark, courteous | moon1a | after thinking, soft | moon1b | after thinking, soft | moon1c | after thinking, a small smile | moon2a | seeing it, delighted | moon2b | lifting his face to it, delighted | moon2c | laughs quietly | moon3a | simple | moon3b | quiet wonder | moon3c | dry, warm
+~ moon4 | eager | moon5a | touched | moon5b | quiet happiness | moon5c | gently | moon6 | full of feeling, steady | told1a | passing it on, proud | told1b | passing it on, proud | told1c | passing it on, proud | told2a | explaining to somebody beside him | told2b | explaining to somebody beside him | told2c | explaining to somebody beside him
+~ close1 | the last evening of its kind | close2 | courteous, a little sad | close3 | simple, final | close4 | sleepy, to the television
