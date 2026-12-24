@@ -1,0 +1,81 @@
+# Small talk Lara can begin: one of the three rows, now and then. topic conditions | English || Korean. A child she does not speak to as to a grown man (a<16).
+# Every one of these must lead to its own topic by its words (small.matched), for she may type it, too.
+today_did h>11 | How's your day been? || 오늘 하루 어떠셨어요?
+today_did a<16 h>9 | What did you do today? || 오늘 뭐 했어?
+yesterday | What did you do yesterday? || 어제는 뭐 하셨어요?
+yesterday a<16 | What did you do yesterday? || 어제는 뭐 했어?
+tomorrow | What are you doing tomorrow? || 내일은 뭐 하세요?
+tomorrow a<16 | What are you doing tomorrow? || 내일은 뭐 해?
+tonight h>15 h<21 | What are you doing this evening? || 오늘 저녁엔 뭐 하세요?
+tonight a<16 h>15 h<20 | What are you doing this evening? || 오늘 저녁엔 뭐 해?
+weekend | What do you do at weekends? || 주말엔 보통 뭐 하세요?
+weekend a<16 | What do you do at weekends? || 주말엔 뭐 해?
+eaten h>11 | Have you had your dinner? || 식사는 하셨어요?
+eaten a<16 h>11 | Have you had your dinner? || 밥은 먹었어?
+music | Do you like music? || 음악 좋아하세요?
+music a<16 | What music do you like? || 무슨 노래 좋아해?
+telly | What do you watch on television? || 텔레비전은 뭐 보세요?
+telly a<16 | What do you watch on television? || 텔레비전 뭐 봐?
+film | Do you go to the pictures? || 영화 보러 가세요?
+book | Do you read much? || 책 많이 읽으세요?
+score won/lost | How did the match go? || 경기는 어떻게 됐어요?
+rovers matchday/tom_match h_rovers | Will they win? || 이번 경기, 이길까요?
+rovers !visitor | Do you follow the football? || 축구 보세요?
+rovers a<16 !visitor | Do you like football? || 축구 좋아해?
+food | What's your favourite food? || 어떤 음식 좋아하세요?
+food a<16 | What's your favourite food? || 무슨 음식 제일 좋아해?
+sweets a<14 | Do you like sweets? || 과자 좋아해?
+tea a>17 | Do you drink a lot of tea? || 홍차 자주 드세요?
+pets | Have you any pets? || 동물 키우세요?
+pets a<16 | Do you like dogs? || 강아지 좋아해?
+garden h_gardening | How's the garden? || 정원은 잘돼 가요?
+sea !visitor | Do you ever swim in the sea? || 바다에서 수영도 하세요?
+sea a<16 | Do you like the sea? || 바다 좋아해?
+travel | Do you go away much? || 여행은 자주 가세요?
+bus at_stop | When's the bus? || 버스는 언제 와요?
+train at_station | Is the train late? || 기차가 늦나 봐요?
+fine_day dry !night !cold | Lovely day. || 날씨 좋네요.
+rainy rain | It's really raining. || 비가 많이 오네요.
+sky_why fog/snow | What weather. || 날씨가 왜 이래요?
+hot hot | Isn't it hot. || 오늘 덥네요.
+seasons a>17 | Which season do you like best? || 어느 계절이 제일 좋으세요?
+seasons d>330 | Are you ready for Christmas? || 크리스마스 준비는 다 하셨어요?
+work_how worker | How's work? || 일은 어때요?
+work_how now_work | Is it hard work? || 일 힘드시죠?
+boss worker | What are they like, the people you work with? || 같이 일하는 분들은 어때요?
+other_job worker | Would you rather do another job? || 다른 일 하고 싶으세요?
+town_like !visitor | What's it like here? || 여기 살기 어때요?
+town_like visitor | What do you make of this town? || 이 도시 어때요?
+famous_for | What is there to see here? || 여기는 뭐가 볼만해요?
+where_go | Where should I go? || 어디 가면 재밌어요?
+where_eat | Where can I eat? || 이 근처에 맛있는 데 있어요?
+neighbours !visitor | What are the neighbours like? || 이웃들은 어때요?
+council !visitor a>25 | What do you think of the council? || 시청은 일 잘해요?
+election a>17 d>80 d<135 | What do you make of the election? || 선거는 어떻게 될까요?
+yard_shut !visitor a>17 d>87 d<155 | What's going to happen to the yard? || 조선소는 어떻게 된대요?
+superstore !visitor a>17 d>160 d<205 | What about this superstore? || 대형 마트 들어온다면서요?
+old_town a>55 !visitor | What was it like here in the old days? || 옛날엔 여기가 어땠어요?
+war a>65 | Were you here in the war? || 전쟁 때도 여기 계셨어요?
+how_met hasmate friend | How did you meet? || 두 분은 어떻게 만나셨어요?
+friends_have a<16 | Have you got a best friend? || 제일 친한 친구가 누구야?
+children_like a>17 | What do you think of young people today? || 요즘 애들은 어때요?
+happy friend | Are you happy? || 요즘 행복하세요?
+ghost !visitor | Is this place haunted? || 여기 유령 나온다면서요?
+treasure !visitor | Is there any buried treasure here? || 이 동네엔 숨겨진 보물 없어요?
+museum !visitor | Do you ever go to the museum? || 박물관엔 가 보셨어요?
+comet d>86 d<113 | Have you seen the comet? || 혜성 보셨어요?
+comet d>184 d<200 | Did you see the picture from Mars? || 화성 사진 보셨어요?
+school school a<18 | How's school? || 학교는 어때?
+grow_up a<16 | What do you want to be when you grow up? || 커서 뭐 되고 싶어?
+play a<13 | What are you playing? || 뭐 하고 놀아?
+birthday a<13 | When's your birthday? || 생일이 언제야?
+joke a<16 | Do you know a joke? || 농담 하나 해 줘.
+advice a>60 | Any advice for me? || 저한테 해 주실 조언 있으세요?
+deed_seen saw_good/saw_bad | Did you see me? || 저 보셨죠?
+what_say knowsher/told_of | What do people say about me? || 사람들이 저를 뭐라고들 해요?
+my_book hername/knowsher h_books | Have you read my book? || 제 책 읽어 보셨어요?
+advice friend | What would you do, in my place? || 조언 하나만 해 주세요.
+her_car car_here/car_saw a>15 | What do you make of my car? || 제 차 어떠세요?
+her_car car_here/car_saw a<16 | Do you like my car? || 내 차 어때?
+her_car car_told a>15 | Have you seen my car? || 제 차 보셨어요?
+whose_car car_here/car_saw a>49 local | Do you know whose car that was? || 저 차, 원래 주인 아세요?

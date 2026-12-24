@@ -1,0 +1,3310 @@
+# What people do in the street of their own accord: one small scene a block. laras_home/city/minds.py words makes
+# src/minds_cards.inl of it, sorted by where it can happen, so that choosing one is a look into a short list.
+#
+# == NAME | WHERE | w WEIGHT rest SECONDS apart METRES again SECONDS
+#      WHERE: walk kerb stop sit lean stall monument phone talk (already standing with somebody), in a house: table shelf line counter floor, or an answer to a deed:
+#             to:GROUP saw:GROUP heard:GROUP (minds_deeds.txt), meet:KIND (city_fame.h, Meeting). Several with commas.
+#      rest: before the same one does anything else of the kind (40); apart, again: not twice so near within so long (30, 90)
+# with ..    a second one, and third .. a third: company (they go together), tie=mate|friend|.. near M [close>N], foe near M,
+#            stranger near M, child near M, lara near M
+#            rel=NAME|NAME near M   what 1 is to 2, by the names of relations.txt: rel=owes, 1 owes 2 money; also=NAME|..: and this besides;
+#            third .. 2.rel=NAME: what 2 is to 3. warmth<N, fear>N, back.trust<N ..: what 1 feels for 2, back: what 2 feels for 1
+#            (warmth admiration envy trust fear wariness respect debt; friend_of: his own warmth 60 and more)
+# if ..      all of it must be true; "2." before a word asks it of the second, "3." of the third
+#      food rest toilet company fun comfort money safety stress energy; joy anger fear sorrow shame pride fondness surprise: what of it
+#      SHOWS (8 a sign, 20 plain to see, 50 loud; nearly everybody nearly always is below 8): what the body does goes by that.
+#      in_joy in_anger ..: what he feels and keeps to himself, for a small sign and for where he goes. courtesy; sign: how much shows at all;
+#      step: in an answer, how far it has come with him (0 1 a polite word, 2 a firm one, 3 he goes, 4 his voice, 5 worse); seen: how often lately
+#      agg cou war tal hum neat pat tru pri wor age hour warm rain snow fog wind dark crowd lara wait: with > or < (0 to 100;
+#      lara: metres to her; wait: seconds he has stood; armed: 1 she has a gun in her hand; wanted: how much the police want
+#      her; known: how far her name has got, 0 to 5; admires envies fears_her: what he thinks of her); mood=a|b why=need|matter|deed by=baker|toys|.. to=work|shop|see|..
+#      day=mon..sun; and the words man woman child teen adult old alone company umbrella bag dog smoker drinker rovers kids
+#      small late stranger foreign knows (Lara, to speak to) heardof (what she did) likes fears (her) riding (she) sunny
+#      fan envious wary (of her) police
+# LO-HI | 1 VERB [ACT] [MANNER] [at WHAT] | 2 ..      a beat: so many seconds, and what each of them does in it
+#      VERB: on goes on with his way (an ACT after on or back is how he walks: on leads), stop stands, go PLACE makes a detour (awning bench shop cafe pub loo phone stall quay over: a door across the road),
+#            in PLACE the same and goes inside for that long, to N walks up to the other (to it: to where it happened; to lara), back turns and goes the way he came, run
+#      ACT: Act of city_people.h without "Act"; MANNER: + and a Manner, else as he feels; at: 1 2 3 lara it up down back away round
+#
+# Children: kind, ordinary, never frightened badly. Nobody is the butt of it. No words here; what they say is elsewhere.
+
+# ================================================================================ alone, going somewhere: the body
+== yawn_walking | walk | w 3
+if rest>66
+2-3 | 1 stop yawn +tired
+4-6 | 1 on +tired
+
+== yawn_morning | walk | w 5
+if hour<9 rest>30 to=work
+2-3 | 1 stop yawn +tired
+3-5 | 1 on +brisk
+
+== rub_face | walk | w 3
+if rest>72
+2-3 | 1 stop touchface +tired at down
+3-6 | 1 on +tired
+
+== stretch_back | walk | w 3
+if comfort>46 adult
+2-4 | 1 stop stretch +tired
+3-6 | 1 on
+
+== sit_for_a_minute | walk | w 9 rest 150 apart 20
+if rest>70 age>30 nolate
+4-60 | 1 go bench +tired
+14-40 | 1 stop sit +tired at down
+4-8 | 1 on
+
+== old_knees | walk | w 9 rest 120
+if old comfort>32 nolate
+5-60 | 1 go bench +old
+20-60 | 1 stop sit +old at round
+4-8 | 1 on +old
+
+== old_catches_breath | walk | w 2.5 rest 70
+if old
+3-7 | 1 stop stand +old at round
+4-8 | 1 on +old
+
+== hand_on_the_back | walk | w 4 rest 60
+if age>45 comfort>40
+2-4 | 1 stop stretch +old at down
+4-8 | 1 on
+
+== hungry_sniffs | walk | w 9 rest 80 apart 14
+if food>56 by=baker|cakes|chippy|deli|curry|chinese
+2-3 | 1 on +strolling at it
+3-6 | 1 stop browse +strolling at it
+4-7 | 1 on
+
+== sandwich | walk | w 12 rest 400 apart 12
+if food>66 hour>10 hour<21 money<74 age>13 nolate
+4-90 | 1 go bakery +brisk
+12-30 | 1 in bakery
+16-40 | 1 stop eat at round
+4-8 | 1 on +merry
+
+== eats_on_the_go | walk | w 8 rest 300
+if food>72 to=work|school|home age>11
+4-60 | 1 go bakery +brisk
+8-16 | 1 in bakery
+4-8 | 1 on +brisk
+
+== chips_from_the_paper | walk | w 9 rest 400 apart 16
+if food>58 hour>17 money<80 by=chippy age>11
+10-24 | 1 in shop
+18-40 | 1 stop eat at round
+4-8 | 1 on
+
+== counts_coins | walk | w 6 rest 200 apart 16
+if money>58 food>52 by=baker|cakes|chippy|cafe
+3-5 | 1 stop browse at it
+3-5 | 1 stop note +low at down
+4-8 | 1 on +low
+
+== lavatory_walk | walk | w 5 rest 60 apart 6
+if toilet>76
+5-10 | 1 on +brisk
+
+== lavatory | walk | w 11 rest 300 apart 6
+if toilet>80
+4-90 | 1 go loo +brisk
+14-34 | 1 in loo
+4-8 | 1 on +merry
+
+== child_hops | walk | w 14 rest 90 apart 6
+if child toilet>70
+5-8 | 1 on +brisk
+
+== tea | walk | w 5 rest 500 apart 20
+if rest>52 comfort>18 hour>9 hour<17 money<60 nolate to=shop|see|rest|market age>24
+4-90 | 1 go cafe
+40-90 | 1 in cafe
+4-8 | 1 on +merry
+
+== blister | walk | w 4 rest 120
+if woman comfort>38 age>17 age<60
+3-5 | 1 stop stoop at down
+2-3 | 1 stop shrug +tired
+4-8 | 1 on +limping
+
+== shoelace | walk | w 0.4 rest 160
+if age<50
+4-6 | 1 stop stoop at down
+4-8 | 1 on +brisk
+
+== heavy_bags | walk | w 9 rest 45
+if bag comfort>24
+3-6 | 1 stop stand +tired at down
+2-3 | 1 stop stretch +tired
+4-9 | 1 on +tired
+
+== cough | walk,stop,sit | w 3 rest 60
+if smoker age>38
+2-3 | 1 stop cough at down
+3-6 | 1 on
+
+== cough_cold | walk | w 4 rest 70
+if warm<7 age>50
+2-3 | 1 stop cough at down
+3-6 | 1 on
+
+== light_up | walk | w 3.5 rest 240 apart 10
+if smoker age>17 rain<20
+2-3 | 1 stop lookround at down
+14-34 | 1 stop smoke at round
+4-8 | 1 on +strolling
+
+== smoke_under_it_all | walk | w 12 rest 240
+if smoker stress>46 age>17
+20-45 | 1 stop smoke +nervous at down
+3-5 | 1 on
+
+# ================================================================================ alone: what is on his mind
+== stops_dead | walk | w 7 rest 120
+if stress>40 why=matter
+3-6 | 1 stop think +low at down
+2-3 | 1 stop shrug
+4-8 | 1 on
+
+== talks_to_himself | walk | w 5 rest 90
+if stress>46 age>30 alone
+3-5 | 1 stop talknervous +nervous at down
+2-3 | 1 stop no
+4-8 | 1 on +brisk
+
+== reads_the_letter_again | walk | w 9 rest 260 apart 20
+if why=matter stress>34 age>20
+5-10 | 1 stop note +nervous at down
+3-5 | 1 stop think at away
+4-8 | 1 on +low
+
+== turns_back | walk | w 0.5 rest 300
+if stress>44 nolate age>12 age<80
+2-3 | 1 stop scratch at back
+3-6 | 1 back +brisk
+2-3 | 1 stop shrug at round
+4-8 | 1 on +brisk
+
+== pats_pockets | walk | w 0.6 rest 200
+if age>16
+2-3 | 1 stop lookround at down
+2-3 | 1 stop scratch at back
+4-8 | 1 on +brisk
+
+== rehearses | walk | w 6 rest 140
+if in_fear>12 to=work age>17
+3-6 | 1 stop talksure at away
+2-3 | 1 stop no +nervous
+4-8 | 1 on +brisk
+
+== looks_at_the_water | walk | w 9 rest 300 apart 14
+if in_sorrow>34 nolate age>15
+5-90 | 1 go quay +low
+16-40 | 1 stop rail +low at away
+4-8 | 1 on +low
+
+== low_walk | walk | w 9 rest 20 apart 0
+if mood=low
+8-16 | 1 on +low at down
+
+== wipes_eyes | walk | w 7 rest 90
+if sorrow>13 age>9
+2-4 | 1 stop touchface +low at away
+4-8 | 1 on +low at down
+
+== cries | walk | w 8 rest 260 apart 60 again 300
+if sorrow>39 age>14
+5-60 | 1 go bench +low
+10-20 | 1 stop grief +low at down
+6-14 | 1 stop sit +low at away
+4-8 | 1 on +low
+
+== kicks_a_can | walk | w 5 rest 120
+if anger>13 age>9 age<30
+2-3 | 1 stop stoop +cross at down
+4-8 | 1 on +cross
+
+== mutters | walk | w 8 rest 70
+if mood=cross
+4-9 | 1 on +cross at down
+
+== cross_gesture | walk | w 6 rest 120
+if anger>13 age>16 alone
+2-3 | 1 stop breath +cross at away
+1-2 | 1 stop no at down
+4-8 | 1 on +cross
+
+== smiles_to_himself | walk | w 7 rest 60
+if joy>10
+2-3 | 1 stop laughlow at down
+4-9 | 1 on +merry
+
+== spring_in_the_step | walk | w 2.4 rest 40 apart 9
+if mood=cheerful
+8-16 | 1 on +merry
+
+== dances_a_step | walk | w 3 rest 400 apart 90 again 400
+if joy>24 hum>52 age>5 age<70 alone
+3-5 | 1 stop dance +merry
+4-8 | 1 on +merry
+
+== proud_walk | walk | w 8 rest 40
+if in_pride>27
+2-3 | 1 stop dustoff
+8-14 | 1 on +merry
+
+== ashamed | walk | w 8 rest 50
+if shame>6
+8-14 | 1 on +nervous at down
+
+== nervous_glance | walk | w 7 rest 40
+if stress>66
+2-3 | 1 stop lookround +nervous at back
+5-9 | 1 on +nervous
+
+== whistles_past | walk | w 3 rest 80
+if in_joy>50 man age>24
+6-12 | 1 on +strolling at up
+
+# ================================================================================ alone: the weather
+== rain_awning | walk | w 24 rest 90 apart 3 again 20
+if rain>34 noumbrella nolate
+3-50 | 1 go awning +brisk
+18-50 | 1 stop stand at up
+2-3 | 1 stop shrug at up
+4-8 | 1 on +brisk
+
+== rain_collar | walk | w 12 rest 40 apart 6 again 30
+if rain>14 noumbrella
+6-12 | 1 on +brisk at down
+
+== rain_begins | walk | w 14 rest 120 apart 8 again 40
+if rain>4 rain<30
+2-3 | 1 stop lookup at up
+4-8 | 1 on +brisk
+
+== puddle | walk | w 6 rest 90
+if rain>10 child
+3-5 | 1 stop dance +merry at down
+4-8 | 1 on +merry
+
+== umbrella_fight | walk | w 7 rest 140
+if wind>52 umbrella
+2-4 | 1 stop high +cross at up
+4-8 | 1 on +cross
+
+== hat_in_the_wind | walk | w 6 rest 140
+if wind>54 age>40
+2-3 | 1 stop scratch at up
+5-9 | 1 on at down
+
+== leans_into_it | walk | w 12 rest 30 apart 0
+if wind>58
+8-16 | 1 on +brisk at down
+
+== sun_on_the_face | walk | w 7 rest 120
+if sunny warm>13 nolate
+3-6 | 1 stop stand +strolling at up
+5-10 | 1 on +strolling
+
+== too_hot | walk | w 12 rest 90
+if warm>26
+2-4 | 1 stop touchface +tired
+6-12 | 1 on +strolling
+
+== shade | walk | w 9 rest 200 apart 10
+if warm>27 age>40 nolate
+4-60 | 1 go bench +tired
+20-50 | 1 stop sit +tired
+4-8 | 1 on +strolling
+
+== ice_cream | walk | w 12 rest 500 apart 8
+if warm>20 money<74 nolate by=ices
+8-20 | 1 stop wait at it
+18-34 | 1 stop eat +merry at round
+4-8 | 1 on +merry
+
+== frozen_hands | walk,stop | w 9 rest 60 apart 8
+if warm<4
+2-4 | 1 stop handson at down
+4-8 | 1 on +brisk
+
+== snow_in_the_face | walk | w 9 rest 80
+if snow>10
+3-5 | 1 stop lookup +merry at up
+4-8 | 1 on
+
+== fog_feels_the_way | walk | w 10 rest 50
+if fog>55
+2-3 | 1 stop lookround +nervous at round
+5-9 | 1 on +nervous
+
+== looks_for_the_comet | walk | w 8 rest 300 apart 40 again 200
+if dark>60 rain<4 hour>19 hour<23 nolate
+4-9 | 1 stop lookup at up
+2-3 | 1 stop scratch
+4-8 | 1 on +strolling
+
+# ================================================================================ alone: shops, clocks, dogs, maps
+== window_shopping | walk | w 7 rest 60 apart 10
+if nolate food<70 toilet<70 by=toys|records|shoes|jeweller|books|outfitter|antiques|second_hand|video|electrical|florist|travel|wool
+2-3 | 1 on +strolling at it
+4-12 | 1 stop browse +strolling at it
+4-8 | 1 on
+
+== price_too_high | walk | w 6 rest 160 apart 16
+if money>48 by=jeweller|shoes|outfitter|electrical|toys|travel
+4-7 | 1 stop browse at it
+2-3 | 1 stop no
+4-8 | 1 on +low
+
+== travel_agent_dream | walk | w 9 rest 200 apart 20
+if rain>6 by=travel age>18
+6-12 | 1 stop think at it
+4-8 | 1 on
+
+== toyshop | walk | w 16 rest 120 apart 6
+if child by=toys
+6-14 | 1 stop point +merry at it
+4-8 | 1 on
+
+== video_shop_choice | walk | w 9 rest 200
+if hour>16 day=fri|sat by=video
+6-12 | 1 stop browse at it
+12-30 | 1 in shop
+4-8 | 1 on
+
+== flowers_for_somebody | walk | w 9 rest 500 apart 20
+if man in_fondness>40 money<66 by=florist nolate
+4-7 | 1 stop browse at it
+10-22 | 1 in shop
+4-8 | 1 on +merry
+
+== flowers_for_a_grave | walk | w 7 rest 500 apart 20
+if old in_sorrow>22 by=florist nolate
+5-8 | 1 stop browse +old at it
+10-22 | 1 in shop
+4-8 | 1 on +old
+
+== paper | walk | w 8 rest 500 apart 6
+if hour<11 age>28 by=newsagent
+8-16 | 1 in shop
+6-14 | 1 stop read at down
+4-8 | 1 on
+
+== bets_shop_window | walk | w 7 rest 300
+if age>17 money>40 by=newsagent
+4-7 | 1 stop note at down
+2-3 | 1 stop shrug
+4-8 | 1 on
+
+== butcher_nod | walk | w 5 rest 200
+if age>50 by=butcher
+3-5 | 1 stop wave at it
+4-8 | 1 on
+
+== wool | walk | w 8 rest 200
+if woman age>50 by=wool nolate
+5-10 | 1 stop browse +strolling at it
+4-8 | 1 on
+
+== late | walk | w 16 rest 20 apart 0
+if late
+2-2 | 1 on at up
+8-14 | 1 on +brisk
+
+== checks_the_time | walk | w 2.5 rest 120
+if to=work|school age>9
+2-3 | 1 stop lookup at up
+4-8 | 1 on +brisk
+
+== missed_bus | stop | w 14 rest 120 apart 12
+if wait>50 stress>30 age>14
+3-5 | 1 stop pace +cross at away
+2-3 | 1 stop no +cross at up
+3-6 | 1 stop stand +cross at away
+
+== map_reading | walk | w 12 rest 90 apart 8
+if stranger to=see|shop|rest|market
+5-9 | 1 stop papers at down
+2-3 | 1 stop lookround at round
+2-4 | 1 stop point at away
+4-8 | 1 on +strolling
+
+== map_wrong_way_up | walk | w 5 rest 300 apart 40
+if stranger to=see hum>40
+5-8 | 1 stop papers at down
+2-3 | 1 stop scratch at round
+3-6 | 1 back +strolling
+4-7 | 1 stop papers at down
+4-8 | 1 on
+
+== photograph_the_minster | walk,monument | w 9 rest 120 apart 14
+if stranger to=see dark<30 rain<20
+3-5 | 1 stop photo at up
+2-3 | 1 stop lookround
+4-8 | 1 on +strolling
+
+== gull | walk | w 3 rest 300 apart 40 again 200
+if by=chippy
+2-3 | 1 stop cower at up
+2-3 | 1 stop laughlow at up
+4-8 | 1 on
+
+== balances_on_the_kerb | walk | w 5 rest 60
+if child nolate
+6-12 | 1 on +strolling at down
+
+== skips | walk | w 5 rest 40
+if child in_joy>30
+6-14 | 1 on +merry
+
+== homework | walk | w 6 rest 300
+if age>9 age<18 hour<9 to=school
+5-9 | 1 stop papers +nervous at down
+4-8 | 1 on +brisk
+
+== shares_a_secret_with_a_wall | walk | w 4 rest 300
+if teen alone
+6-14 | 1 stop lean at round
+4-8 | 1 on +strolling
+
+== comb | walk | w 5 rest 200
+if teen
+2-4 | 1 stop scratch at it
+2-3 | 1 stop dustoff
+4-8 | 1 on +strolling
+
+== walkman | walk | w 3 rest 60
+if age>13 age<26 alone
+8-16 | 1 on +merry at down
+
+== phone_box | walk | w 6 rest 500 apart 20
+if why=matter age>17 stress>30 nolate
+4-70 | 1 go phone +brisk
+14-40 | 1 stop phone +nervous at away
+4-8 | 1 on
+
+== posts_a_letter | walk | w 4 rest 500
+if age>30 hour<18 by=newsagent
+3-5 | 1 stop note at down
+2-3 | 1 stop handover at it
+4-8 | 1 on
+
+== wave_at_a_window | walk | w 0.4 rest 200
+if in_joy>34 age>4
+2-3 | 1 stop wave +merry at up
+4-8 | 1 on
+
+== up_at_the_scaffold | walk | w 0.5 rest 200
+if man age>40 nolate
+4-8 | 1 stop lookup at up
+2-3 | 1 stop no at up
+4-8 | 1 on +strolling
+
+# ================================================================================ nothing in particular: of these there cannot be enough
+== shopping_list | walk | w 3 rest 200 apart 14
+if to=shop|market age>17
+3-6 | 1 stop note at down
+2-3 | 1 stop lookround at round
+4-8 | 1 on
+
+== forgot_something | walk | w 0.6 rest 400 apart 30
+if to=shop|market|home age>24
+2-3 | 1 stop scratch at down
+3-5 | 1 stop think at away
+2-3 | 1 stop shrug
+4-8 | 1 on +brisk
+
+== buttons_up | walk | w 0.8 rest 300 apart 8
+if warm<10 age>5
+3-5 | 1 stop handson at down
+4-8 | 1 on +brisk
+
+== crumbs | walk | w 4 rest 300
+if food<14 hour>11 hour<15 age>11
+2-3 | 1 stop dustoff at down
+4-8 | 1 on
+
+== changes_hands | walk | w 2.6 rest 80
+if bag
+2-4 | 1 stop stoop at down
+4-9 | 1 on
+
+== nods_into_a_shop | walk | w 2.5 rest 160 apart 12
+if age>30 tal>44 by=baker|butcher|newsagent|florist|wool|cafe|deli
+2-3 | 1 stop yes at it
+4-8 | 1 on at it
+
+== small_ads_window | walk | w 6 rest 260 apart 12
+if age>16 nolate by=newsagent
+6-14 | 1 stop browse +strolling at it
+4-8 | 1 on
+
+== second_look | walk | w 3 rest 160 apart 12
+if nolate by=antiques|jeweller|shoes|outfitter|books|records|second_hand
+2-3 | 1 on at it
+2-3 | 1 stop lookround at it
+4-9 | 1 stop think at it
+4-8 | 1 on
+
+== smells_the_flowers | walk | w 7 rest 260 apart 14
+if nolate by=florist
+3-6 | 1 stop stoop +merry at it
+4-8 | 1 on +merry
+
+== waits_outside_the_shop | walk | w 16 rest 200 apart 16
+with company
+if man adult nolate by=shoes|outfitter|wool|jeweller|florist 2.woman 2.adult
+4-9 | 1 stop stand at away | 2 stop browse at it
+5-12 | 1 stop pace at down | 2 stop point at it
+2-3 | 1 stop yes at 2 | 2 stop laughlow at 1
+6-12 | 1 on | 2 on
+
+== sneeze | walk | w 0.3 rest 300
+2-3 | 1 stop cough at down
+2-3 | 1 stop touchface
+4-8 | 1 on
+
+== cleans_his_glasses | walk | w 1.6 rest 300
+if books age>40 rain<4
+3-6 | 1 stop handson at down
+2-3 | 1 stop lookround at up
+4-8 | 1 on
+
+== hums | walk | w 3 rest 90
+if music in_joy>34 alone
+8-16 | 1 on +merry at up
+
+== looks_at_the_minster | walk | w 2 rest 260 apart 20
+if nolate age>9 rain<10 dark<60 to=see|rest|market
+4-8 | 1 stop lookup +strolling at up
+4-8 | 1 on +strolling
+
+== pigeons | walk | w 7 rest 160 apart 20
+if age>2 age<9 to=see|rest|market|shop|home
+3-6 | 1 stop dance +merry at down
+2-3 | 1 stop laughloud at down
+4-8 | 1 on +merry
+
+== talks_to_the_pigeons | walk | w 5 rest 260 apart 30
+if old company>18 to=see|rest|market|shop
+5-10 | 1 stop talkrelaxed +old at down
+4-8 | 1 on +old
+
+== lost_in_thought | walk | w 0.8 rest 120
+if stress<40 age>14 alone
+8-14 | 1 on +strolling at down
+
+== decides_against_it | walk | w 1.6 rest 200 apart 20
+if money>34 by=cafe|cakes|pub|curry|chippy
+2-4 | 1 stop browse at it
+2-3 | 1 stop no at down
+4-8 | 1 on
+
+== talks_with_his_hands | walk | w 5 rest 90 apart 16
+with company
+if tal>54 adult 2.adult foreign
+4-9 | 1 stop talkexcited +merry at 2 | 2 stop hearrelaxed at 1
+2-4 | 1 stop shrug at 2 | 2 stop laughlow at 1
+6-12 | 1 on | 2 on
+
+== links_arms | walk | w 9 rest 60 apart 8
+with tie=mate|love|friend near 3
+if in_fondness>26 2.nochild
+8-18 | 1 on at 2 | 2 on
+
+== young_love | walk | w 12 rest 160 apart 26
+with tie=love|mate near 3
+if age>14 age<30 in_fondness>20
+4-8 | 1 stop stand +merry at 2 | 2 stop laughlow at 1
+3-6 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+6-12 | 1 on +merry | 2 on +merry
+
+== coos_over_a_little_one | walk | w 9 rest 240 apart 24
+with stranger near 4
+if war>48 age>40 nolate 2.age<4
+2-4 | 1 stop stoop +merry at 2 | 2 stop stand at 1
+2-4 | 1 stop talkrelaxed +merry at 2 | 2 stop laughlow at 1
+2-3 | 1 stop wave at 2 | 2 stop wave at 1
+
+== tips_his_hat | walk | w 5 rest 160 apart 16
+with stranger near 4
+if old man 2.woman 2.adult
+2-2 | 1 stop yes +old at 2 | 2 on at 1
+4-8 | 1 on | 2 on
+
+== lets_her_pass | walk | w 4 rest 120 apart 14
+with stranger near 3
+if war>50 age>30 2.old
+2-3 | 1 stop invite at 2 | 2 on at 1
+4-8 | 1 on | 2 on
+
+== wrong_person | walk | w 1.2 rest 500 apart 60 again 300
+with stranger near 8
+if tal>40 age>20 2.adult
+2-3 | 1 stop wave +merry at 2 | 2 stop lookround at 1
+2-3 | 1 stop touchface at 2 | 2 stop shrug at 1
+4-8 | 1 on +brisk at down | 2 on
+
+== schoolbag_swap | walk | w 9 rest 120 apart 16
+with tie=school|friend near 5
+if age>5 age<17 2.age>5 2.age<17
+2-4 | 1 stop handover at 2 | 2 stop reach at 1
+3-6 | 1 stop laughlow at 2 | 2 stop talkexcited at 1
+6-12 | 1 on +merry | 2 on +merry
+
+== tells_him_the_way_home | walk | w 5 rest 200 apart 20
+with company
+if old 2.adult 2.noold
+3-6 | 1 stop talksure +old at 2 | 2 stop yes at 1
+2-4 | 1 stop point at away | 2 stop hearrelaxed at 1
+6-12 | 1 on +old | 2 on
+
+== straightens_his_collar | walk | w 6 rest 260 apart 20
+with tie=mate|parent|child near 3
+if woman adult neat>50 2.man
+2-4 | 1 stop handson at 2 | 2 stop stand at up
+2-3 | 1 stop yes at 2 | 2 stop shrug at 1
+6-12 | 1 on | 2 on
+
+== three_generations | walk | w 14 rest 200 apart 30
+with company
+third near 3
+if adult 2.child 3.old
+3-6 | 1 stop talkrelaxed at 3 | 2 stop pace at round | 3 stop hearrelaxed +old at 1
+3-6 | 1 stop calm at 2 | 2 stop talkexcited at 3 | 3 stop laughlow at 2
+6-12 | 1 on | 2 on | 3 on
+
+== kerb_hums | kerb | w 3 rest 60
+if in_joy>46
+3-6 | 1 stop stand +merry at up
+
+== kerb_nudges_friend | kerb | w 10 rest 60
+with company
+if adult 2.adult
+2-5 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+
+== kerb_worries | kerb | w 6 rest 60
+if stress>44
+3-6 | 1 stop think at down
+
+== kerb_shifts_bags | kerb | w 7 rest 60
+if bag
+2-4 | 1 stop stoop at down
+
+== kerb_cold | kerb | w 6 rest 60
+if warm<8
+2-5 | 1 stop handson at down
+
+== stop_bag_down | stop | w 6 rest 120
+if bag
+2-4 | 1 stop stoop at down
+
+== rail_tells_a_tale | lean | w 7 rest 120 apart 16
+with stranger near 4
+if old tal>50 2.age>8
+5-10 | 1 stop talkrelaxed +old at 2 | 2 stop hearrelaxed at 1
+2-4 | 1 stop point at away | 2 stop stand at away
+2-3 | 1 stop laughlow at 2 | 2 stop yes at 1
+
+== bench_lunch | sit | w 12 rest 400 apart 4
+if food>44 hour>11 hour<15 age>14
+12-26 | 1 stop chairhear at down
+2-3 | 1 stop chairyawn
+
+# ================================================================================ late, and what goes with it
+== drunk_wanders | walk | w 24 rest 20 apart 0
+if mood=tipsy
+8-16 | 1 on +drunk
+
+== drunk_wall | walk | w 14 rest 60 apart 12
+if mood=tipsy hour>21
+4-10 | 1 stop lean +drunk at down
+6-12 | 1 on +drunk
+
+== drunk_sings | walk | w 10 rest 90 apart 50 again 120
+if mood=tipsy hum>46 hour>20
+5-10 | 1 stop talkexcited +drunk at up
+6-12 | 1 on +drunk
+
+== drunk_to_a_lamp_post | walk | w 5 rest 300 apart 80 again 400
+if mood=tipsy hour>21 age>30
+4-7 | 1 stop talkrelaxed +drunk at up
+2-3 | 1 stop yes +drunk at up
+6-12 | 1 on +drunk
+
+== drunk_finds_his_keys | walk | w 8 rest 200
+if mood=tipsy hour>21 to=home
+4-8 | 1 stop note +drunk at down
+2-3 | 1 stop scratch +drunk
+6-12 | 1 on +drunk
+
+== dark_and_alone | walk | w 14 rest 40 apart 0
+if dark>70 hour>20 safety>34 alone adult
+2-3 | 1 on +brisk at back
+8-14 | 1 on +brisk
+
+== crosses_from_footsteps | walk | w 8 rest 120
+with stranger near 6
+if dark>70 hour>21 woman alone safety>38 2.man 2.alone
+2-3 | 1 on +nervous at back
+8-14 | 1 on +brisk
+
+== under_the_lamp | walk | w 4 rest 160
+if dark>70 hour>19 nolate
+3-6 | 1 stop note at down
+4-8 | 1 on
+
+== last_look_at_the_sky | walk | w 5 rest 200
+if hour>21 to=home rain<4
+3-5 | 1 stop lookup +tired at up
+4-8 | 1 on +tired
+
+# ================================================================================ at the kerb
+== kerb_impatient | kerb | w 9 rest 20 apart 5
+if wait>9 pat<58
+3-6 | 1 stop pace +cross at round
+
+== kerb_looks_both_ways | kerb | w 3 rest 26 apart 0
+2-3 | 1 stop lookround at round
+
+== kerb_yawn | kerb | w 6 rest 60
+if rest>58
+2-3 | 1 stop yawn +tired
+
+== kerb_watch | kerb | w 8 rest 40
+if late
+2-3 | 1 stop lookup +nervous at up
+
+== kerb_child_waits | kerb | w 9 rest 40
+if child
+2-4 | 1 stop point +merry at round
+
+== kerb_gives_up | kerb | w 2 rest 90
+if wait>20 agg>50
+2-3 | 1 stop breath +cross at away
+2-3 | 1 stop shrug +cross
+
+== kerb_holds_hand | kerb | w 16 rest 30
+with company
+if adult 2.child
+2-4 | 1 stop calm at 2 | 2 stop stand at 1
+
+# ================================================================================ at the bus stop, in a queue
+== stop_looks_down_the_road | stop | w 9 rest 24 apart 3
+2-4 | 1 stop lookround at away
+
+== stop_paces | stop | w 7 rest 40 apart 8
+if wait>30 pat<56
+5-10 | 1 stop pace at round
+
+== stop_reads | stop | w 7 rest 90 apart 5
+if books age>12
+14-34 | 1 stop read at down
+
+== stop_paper | stop | w 7 rest 90 apart 6
+if hour<10 age>25
+14-34 | 1 stop read at down
+
+== stop_yawns | stop | w 8 rest 60
+if rest>54
+2-3 | 1 stop yawn +tired
+
+== stop_timetable | stop | w 5 rest 120 apart 12
+if stranger
+5-9 | 1 stop browse at it
+2-3 | 1 stop scratch
+
+== stop_counts_fare | stop | w 6 rest 120
+if age>9
+3-6 | 1 stop note at down
+
+== stop_stamps_feet | stop | w 9 rest 40
+if warm<6
+4-8 | 1 stop pace at down
+
+== stop_chat | stop | w 12 rest 60 apart 10
+with stranger near 3
+if tal>46 2.tal>34 adult 2.adult
+2-3 | 1 stop talkrelaxed at 2 | 2 stop stand at 1
+4-9 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+4-8 | 1 stop hearrelaxed at 2 | 2 stop talkrelaxed at 1
+
+== stop_weather | stop | w 12 rest 90 apart 12
+with stranger near 3
+if rain>8 adult 2.adult age>30
+2-3 | 1 stop lookup at up | 2 stop stand at 1
+3-6 | 1 stop talkrelaxed at 2 | 2 stop yes at 1
+2-3 | 1 stop shrug at up | 2 stop laughlow at 1
+
+== stop_old_and_young | stop | w 9 rest 120 apart 14
+with stranger near 3
+if old war>40 2.age>5 2.age<20
+3-6 | 1 stop talkrelaxed +merry at 2 | 2 stop hearnervous at 1
+3-5 | 1 stop laughlow at 2 | 2 stop yes at 1
+
+== stop_teens_shove | stop | w 12 rest 60 apart 10
+with tie=friend|school near 4
+if teen 2.teen
+2-3 | 1 stop laughloud at 2 | 2 stop shrug at 1
+4-8 | 1 stop talkexcited at 2 | 2 stop laughlow at 1
+
+# ================================================================================ sitting down
+== bench_watches | sit | w 8 rest 30 apart 3
+6-16 | 1 stop sit at round
+
+== bench_reads | sit | w 8 rest 120 apart 4
+if books age>9 dark<50
+30-90 | 1 stop sitread at down
+
+== bench_paper | sit | w 6 rest 120 apart 5
+if age>40 dark<50 rain<5
+30-80 | 1 stop sitread at down
+
+== bench_nods_off | sit | w 9 rest 200 apart 8
+if rest>66 age>40
+10-20 | 1 stop chairyawn +tired
+30-70 | 1 stop chairstill +tired at down
+
+== bench_old_soldier | sit | w 4 rest 400 apart 40
+if old man
+12-24 | 1 stop chairthink +old at away
+2-3 | 1 stop chairyawn +old
+12-20 | 1 stop chairstill +old at away
+
+== bench_worry | sit | w 9 rest 60
+if stress>44
+12-26 | 1 stop chairnervous +nervous at down
+6-12 | 1 stop chairthink at away
+
+== bench_smoker | sit | w 6 rest 200
+if smoker
+16-30 | 1 stop chairthink at away
+
+== bench_low | sit | w 10 rest 40
+if in_sorrow>36
+14-30 | 1 stop chairstill +low at down
+
+== bench_sun | sit | w 8 rest 90
+if sunny warm>14
+14-34 | 1 stop chairstill +strolling at up
+
+== bench_shares | sit | w 9 rest 90 apart 10
+with company
+4-9 | 1 stop chairtalk at 2 | 2 stop chairhear at 1
+4-9 | 1 stop chairhear at 2 | 2 stop chairtalk at 1
+3-5 | 1 stop chairlaugh at 2 | 2 stop chairlaugh at 1
+
+== bench_stranger_talks | sit | w 7 rest 160 apart 20
+with stranger near 3
+if tal>56 company>24 2.adult
+5-11 | 1 stop chairtalk at 2 | 2 stop chairhear at 1
+4-8 | 1 stop chairtalk at 2 | 2 stop chairthink at away
+
+== bench_moves_up | sit | w 5 rest 90
+with stranger near 3
+2-3 | 1 stop chairhear at 2 | 2 stop stand at 1
+
+== bench_grandchild | sit | w 14 rest 60
+with company
+if old 2.child
+5-9 | 1 stop chairtalk +merry at 2 | 2 stop hearexcited at 1
+3-6 | 1 stop chairlaugh at 2 | 2 stop point +merry at away
+
+# ================================================================================ at the water
+== rail_watches | lean | w 8 rest 30 apart 3
+8-20 | 1 stop rail at away
+
+== rail_points | lean | w 7 rest 60 apart 10
+with company
+3-6 | 1 stop point at away | 2 stop stand at away
+4-9 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+
+== rail_low | lean | w 12 rest 60
+if in_sorrow>34
+14-34 | 1 stop rail +low at down
+
+== rail_smokes | lean | w 8 rest 200
+if smoker
+20-44 | 1 stop smoke at away
+
+== rail_photograph | lean | w 9 rest 120 apart 6
+if stranger dark<40
+4-7 | 1 stop photo at away
+3-6 | 1 stop rail at away
+
+== rail_angler_asks | lean | w 5 rest 200 apart 20
+with stranger near 5
+if man age>40 2.man 2.adult
+2-4 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop stand at 2 | 2 stop no at 1
+3-5 | 1 stop laughlow at 2 | 2 stop shrug at 1
+
+== rail_throws_a_crust | lean | w 7 rest 160
+if age<9
+3-6 | 1 stop reach +merry at away
+2-4 | 1 stop laughloud at away
+
+== rail_waves_at_a_boat | lean | w 7 rest 100
+if in_joy>30
+3-5 | 1 stop wave +merry at away
+
+== rail_couple | lean | w 10 rest 80
+with tie=mate|love near 3
+8-18 | 1 stop rail at away | 2 stop rail at away
+4-8 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+
+# ================================================================================ at a stall
+== stall_turns_it_over | stall | w 3 rest 40 apart 0
+5-12 | 1 stop browse at it
+
+== stall_haggles | stall | w 9 rest 90 apart 14
+if tal>46 adult
+4-8 | 1 stop talksure at it
+2-3 | 1 stop no at it
+3-6 | 1 stop talkrelaxed at it
+2-3 | 1 stop handover at it
+
+== stall_feels_a_peach | stall | w 6 rest 60
+if woman age>30
+3-5 | 1 stop reach at down
+2-3 | 1 stop no
+5-10 | 1 stop browse at it
+
+== stall_too_dear | stall | w 7 rest 90
+if money>44
+4-7 | 1 stop browse at it
+2-3 | 1 stop shrug at it
+
+== stall_child_asks | stall | w 12 rest 60
+with company
+if adult 2.child
+3-5 | 1 stop browse at it | 2 stop point +merry at it
+2-3 | 1 stop no at 2 | 2 stop hearsad at 1
+
+== stall_child_gets_it | stall | w 7 rest 200
+with company
+if adult money<44 2.child
+3-5 | 1 stop handover at it | 2 stop point +merry at it
+3-5 | 1 stop laughlow at 2 | 2 stop dance +merry
+
+== stall_two_friends | stall | w 8 rest 60
+with tie=friend|next|kin|work near 5
+4-8 | 1 stop talkexcited at 2 | 2 stop hearexcited at 1
+3-6 | 1 stop browse at it | 2 stop browse at it
+
+# ================================================================================ under the monument
+== monument_reads_the_names | monument | w 8 rest 60
+8-16 | 1 stop browse at up
+3-6 | 1 stop think at up
+
+== monument_old_man | monument | w 12 rest 200
+if old
+10-20 | 1 stop stand +old at up
+2-3 | 1 stop yes +old at down
+
+== monument_meets | monument | w 8 rest 80
+if wait>20 age>12
+2-4 | 1 stop lookround at round
+4-9 | 1 stop pace at down
+
+# ================================================================================ on the telephone
+== phone_nods | phone | w 7 rest 14
+3-5 | 1 stop phone at down
+
+== phone_good_news | phone | w 5 rest 90
+if in_joy>38
+3-5 | 1 stop phone +merry at up
+
+== phone_bad_news | phone | w 6 rest 90
+if stress>32
+5-9 | 1 stop phone +nervous at down
+
+# ================================================================================ two who walk together
+== walk_and_talk | walk | w 9 rest 40 apart 4
+with company
+if adult
+2-3 | 1 on at 2 | 2 on at 1
+8-16 | 1 on | 2 on
+
+== stops_to_make_the_point | walk | w 6 rest 90 apart 16
+with company
+if tal>48 adult 2.adult
+4-8 | 1 stop talksure at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop stand at 2 | 2 stop yes at 1
+6-12 | 1 on | 2 on
+
+== shares_a_joke | walk | w 8 rest 90 apart 16
+with company
+if in_joy>30 hum>44
+3-5 | 1 stop talkexcited +merry at 2 | 2 stop hearexcited at 1
+3-5 | 1 stop laughlow at 2 | 2 stop laughloud at 1
+6-12 | 1 on +merry | 2 on +merry
+
+== shares_an_umbrella | walk | w 24 rest 60 apart 0
+with company
+if rain>12 umbrella
+10-20 | 1 on +brisk | 2 on +brisk
+
+== look_at_that | walk | w 8 rest 80 apart 14
+with company
+if nolate dark<60
+2-4 | 1 stop point at it | 2 stop lookround at it
+2-4 | 1 stop talkexcited at 2 | 2 stop yes at it
+6-12 | 1 on | 2 on
+
+== mother_and_child | walk | w 14 rest 50 apart 8
+with company
+if woman adult 2.child
+2-4 | 1 stop stoop at 2 | 2 stop stand at 1
+2-3 | 1 stop dustoff at 2 | 2 stop shrug at 1
+6-12 | 1 on | 2 on
+
+== child_drags | walk | w 10 rest 70 apart 10
+with company
+if adult nolate 2.child 2.rest>40
+3-5 | 1 stop talkrelaxed at 2 | 2 stop no at 1
+2-3 | 1 stop calm at 2 | 2 stop stand +low at down
+6-12 | 1 on | 2 on +tired
+
+== child_wants_a_carry | walk | w 6 rest 120
+with company
+if adult 2.age<6
+2-4 | 1 stop stoop at 2 | 2 stop high at 1
+6-12 | 1 on | 2 on
+
+== child_tells_it_all | walk | w 12 rest 60 apart 10
+with company
+if adult hour>14 hour<18 2.child
+4-9 | 1 stop hearrelaxed at 2 | 2 stop talkexcited +merry at 1
+2-3 | 1 stop laughlow at 2 | 2 stop yes at 1
+6-12 | 1 on +merry | 2 on +merry
+
+== late_with_a_child | walk | w 18 rest 40 apart 6
+with company
+if adult late 2.child
+2-3 | 1 stop invite +brisk at 2 | 2 stop stand at 1
+8-14 | 1 on +brisk | 2 on +brisk
+
+== old_couple | walk | w 12 rest 60 apart 10
+with company
+if old 2.old
+3-6 | 1 stop stand +old at 2 | 2 stop stand +old at 1
+2-4 | 1 stop invite +old at 2 | 2 stop yes +old at 1
+8-14 | 1 on +old | 2 on +old
+
+== couple_window | walk | w 14 rest 120 apart 12
+with tie=mate|love near 3
+if nolate by=jeweller|furnisher|travel|outfitter|shoes|toys
+4-9 | 1 stop point at it | 2 stop browse at it
+3-6 | 1 stop talkrelaxed at 2 | 2 stop laughlow at 1
+6-12 | 1 on | 2 on
+
+== couple_not_speaking | walk | w 20 rest 60 apart 14
+with tie=mate near 3
+if in_anger>17
+8-16 | 1 on +cross at away | 2 on +low at down
+
+== couple_row | walk | w 18 rest 260 apart 80 again 300
+with tie=mate near 3
+if anger>43 adult
+3-6 | 1 stop talkangry at 2 | 2 stop hearsad at 1
+2-3 | 1 stop breath +cross at away | 2 stop talksad at 1
+2-3 | 1 stop no at down | 2 stop shrug at away
+8-14 | 1 on +cross | 2 on +low
+
+== couple_makes_up | walk | w 12 rest 260 apart 60
+with tie=mate|love near 3
+if in_fondness>30
+3-6 | 1 stop talksad at 2 | 2 stop hearsad at 1
+2-4 | 1 stop calm at 2 | 2 stop yes at 1
+8-14 | 1 on +merry | 2 on +merry
+
+== teens_mess_about | walk | w 12 rest 50 apart 12
+with company
+if teen 2.teen
+2-3 | 1 stop laughloud at 2 | 2 stop shrug at 1
+3-5 | 1 stop talkexcited at 2 | 2 stop laughlow at 1
+6-12 | 1 on +merry | 2 on +merry
+
+== teens_record_shop | walk | w 12 rest 120
+with company
+if teen 2.teen by=records|video
+4-8 | 1 stop point at it | 2 stop browse at it
+3-6 | 1 stop talkexcited at 2 | 2 stop no at 1
+6-12 | 1 on | 2 on
+
+== comforts_company | walk | w 26 rest 160 apart 20
+with company
+if war>36 2.sorrow>9
+4-8 | 1 stop calm at 2 | 2 stop breath +low at down
+5-10 | 1 stop talkrelaxed at 2 | 2 stop hearsad at 1
+8-14 | 1 on | 2 on +low
+
+== asks_whats_wrong | walk | w 11 rest 160 apart 20
+with company
+if 2.stress>40 adult 2.adult
+3-5 | 1 stop talkrelaxed at 2 | 2 stop shrug at 1
+4-8 | 1 stop hearsad at 2 | 2 stop talknervous at 1
+8-14 | 1 on | 2 on
+
+== argues_about_the_map | walk | w 11 rest 160 apart 20
+with company
+if stranger adult 2.adult to=see
+4-7 | 1 stop papers at down | 2 stop point at away
+3-5 | 1 stop no at 2 | 2 stop talksure at 1
+2-3 | 1 stop shrug | 2 stop laughlow at 1
+6-12 | 1 on | 2 on
+
+== takes_a_picture_of_her | walk,monument,lean | w 10 rest 160 apart 12
+with company
+if stranger dark<40 rain<10
+3-5 | 1 stop photo at 2 | 2 stop stand +merry at 1
+2-3 | 1 stop yes at 2 | 2 stop laughlow at 1
+6-12 | 1 on | 2 on
+
+# ================================================================================ two who meet
+== friends_meet | walk | w 22 rest 200 apart 14
+with tie=friend|sibling|kin|love|parent|child near 9 close>34
+if nolate 2.nolate
+2-3 | 1 stop wave +merry at 2 | 2 stop wave +merry at 1
+2-8 | 1 to 2 +merry | 2 stop stand at 1
+8-16 | 1 stop talkexcited at 2 | 2 stop hearexcited at 1
+6-14 | 1 stop hearrelaxed at 2 | 2 stop talkrelaxed at 1
+2-3 | 1 stop laughlow at 2 | 2 stop laughlow at 1
+2-3 | 1 stop wave at 2 | 2 stop wave at 1
+
+== neighbours_meet | walk | w 16 rest 180 apart 16
+with tie=next near 7 close>14
+if nolate 2.nolate adult 2.adult
+2-3 | 1 stop yes at 2 | 2 stop yes at 1
+6-14 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+5-12 | 1 stop hearrelaxed at 2 | 2 stop talkrelaxed at 1
+2-3 | 1 on at 2 | 2 on at 1
+
+== workmates_nod | walk | w 14 rest 60 apart 8
+with tie=work near 8
+2-3 | 1 on at 2 | 2 on at 1
+
+== workmates_stop | walk | w 8 rest 160 apart 18
+with tie=work near 7 close>30
+if nolate 2.nolate
+2-4 | 1 stop talkrelaxed at 2 | 2 stop yes at 1
+5-11 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop shrug at 2 | 2 stop laughlow at 1
+
+== the_boss | walk | w 5 rest 160
+with tie=work near 9 close<26
+if stress>28
+4-8 | 1 on +brisk at down | 2 on
+
+== shopkeeper_hails | walk | w 9 rest 140 apart 14
+with tie=keeper|custom near 7
+if nolate
+2-3 | 1 stop wave at 2 | 2 stop wave at 1
+4-8 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+
+== pub_mates | walk | w 14 rest 160 apart 16
+with tie=pub near 8
+if hour>16
+2-3 | 1 stop wave +merry at 2 | 2 stop wave +merry at 1
+4-9 | 1 stop talkexcited at 2 | 2 stop laughloud at 1
+2-3 | 1 stop yes at 2 | 2 stop yes at 1
+
+== school_friends_grown | walk | w 7 rest 300 apart 30
+with tie=school near 7 close>24
+if age>30 2.adult nolate
+2-3 | 1 stop scratch at 2 | 2 stop lookround at 1
+2-3 | 1 stop point at 2 | 2 stop laughloud at 1
+8-16 | 1 stop talkexcited at 2 | 2 stop hearexcited at 1
+6-12 | 1 stop hearexcited at 2 | 2 stop talkexcited at 1
+2-3 | 1 stop wave at 2 | 2 stop wave at 1
+
+== children_meet | walk | w 18 rest 90 apart 12
+with tie=school|friend near 8
+if child 2.child
+2-4 | 1 stop wave +merry at 2 | 2 stop dance +merry at 1
+5-10 | 1 stop talkexcited at 2 | 2 stop hearexcited at 1
+
+== parents_stop_children_wait | walk | w 9 rest 200 apart 20
+with tie=friend|next|kin near 6
+third company
+if adult 2.adult 3.child nolate
+6-12 | 1 stop talkexcited at 2 | 2 stop hearexcited at 1 | 3 stop stand at round
+5-10 | 1 stop hearexcited at 2 | 2 stop talkexcited at 1 | 3 stop pace at down
+2-3 | 1 stop calm at 3 | 2 stop laughlow at 3 | 3 stop no at 1
+
+== crosses_over_from_him | walk | w 26 rest 60 apart 10
+with foe near 14
+2-3 | 1 on +cross at 2 | 2 on
+6-12 | 1 on +brisk at away | 2 on +cross at 1
+
+== foes_at_close_quarters | walk | w 12 rest 160 apart 60 again 240
+with foe near 4
+if in_anger>10 adult 2.adult
+2-3 | 1 stop hearsure at 2 | 2 stop stand +cross at away
+1-2 | 1 stop nod +cross at 2 | 2 stop nod +cross at 1
+6-12 | 1 on +brisk at away | 2 on +brisk at away
+
+== pretends_not_to_see | walk | w 14 rest 60
+with foe near 9
+if agg<54
+5-9 | 1 on +nervous at away | 2 on
+
+== comforts_a_friend | walk | w 24 rest 200 apart 20
+with tie=friend|kin|sibling|next|work near 9 close>24
+if war>40 2.sorrow>9
+2-8 | 1 to 2 | 2 stop touchface +low at down
+4-8 | 1 stop calm at 2 | 2 stop breath +low at down
+8-16 | 1 stop talkrelaxed at 2 | 2 stop hearsad at 1
+2-3 | 1 stop yes at 2 | 2 stop yes at 1
+
+== good_news_shared | walk | w 14 rest 200 apart 20
+with tie=friend|kin|sibling|work|next near 8 close>20
+if in_pride>18 in_joy>40
+2-4 | 1 stop talkexcited +merry at 2 | 2 stop hearexcited at 1
+2-4 | 1 stop cheer +merry | 2 stop clap at 1
+5-10 | 1 stop talkexcited at 2 | 2 stop laughlow at 1
+
+== gossip | walk,talk,stall | w 16 rest 160 apart 20
+with tie=friend|next|kin|work near 5 close>18
+if tal>54 adult 2.adult nolate
+3-6 | 1 stop lookround at 2 | 2 stop hearrelaxed at 1
+6-12 | 1 stop talknervous at 2 | 2 stop hearexcited at 1
+2-4 | 1 stop yes at 2 | 2 stop touchface at 1
+2-3 | 1 stop shrug at 2 | 2 stop no at 1
+
+== asks_the_way | walk | w 12 rest 300 apart 24
+with stranger near 6
+if stranger 2.adult 2.nolate to=see|shop|rest
+2-3 | 1 stop talknervous at 2 | 2 stop hearrelaxed at 1
+3-5 | 1 stop hearrelaxed at 2 | 2 stop point at away
+2-4 | 1 stop yes at 2 | 2 stop talkrelaxed at 1
+6-12 | 1 on +brisk | 2 on
+
+== asks_the_time | walk,stop | w 0.8 rest 300 apart 30
+with stranger near 4
+if adult 2.age>25
+2-3 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop stand at 2 | 2 stop lookup at down
+2-3 | 1 stop yes at 2 | 2 stop shrug at 1
+
+== asks_for_a_light | walk,stop | w 6 rest 300 apart 30
+with stranger near 4
+if smoker adult 2.smoker 2.adult
+2-3 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop reach at 2 | 2 stop handover at 1
+12-24 | 1 stop smoke at round | 2 stop smoke at round
+
+== both_step_aside | walk | w 1.6 rest 60 apart 10
+with stranger near 2
+2-2 | 1 stop invite at 2 | 2 stop stand at 1
+2-3 | 1 stop laughlow at 2 | 2 stop laughlow at 1
+
+== bumps_into | walk | w 4 rest 160 apart 40
+with stranger near 1
+if stress>34
+2-3 | 1 stop sorry at 2 | 2 stop sorry at 1
+2-3 | 1 stop shrug at 2 | 2 stop no at 1
+
+== helps_with_bags | walk | w 10 rest 260 apart 24
+with stranger near 4
+if war>56 adult nolate 2.old 2.bag
+2-3 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+3-5 | 1 stop stoop at 2 | 2 stop yes at 1
+2-3 | 1 stop yes at 2 | 2 stop calm +old at 1
+
+== coins_dropped | walk | w 5 rest 260 apart 40
+with stranger near 4
+if war>44 2.bag
+2-3 | 1 stop point at down | 2 stop lookround at down
+2-4 | 1 stop stoop at down | 2 stop stoop at down
+2-3 | 1 stop handover at 2 | 2 stop yes at 1
+
+== busker_of_a_sort | walk | w 3 rest 500 apart 100 again 600
+if music in_joy>38 age>16 age<60 nolate dark<60
+14-30 | 1 stop dance +merry
+2-3 | 1 stop yes +merry
+
+== pretty_dog | walk | w 9 rest 200 apart 20
+with stranger near 5
+if war>44 2.dog nolate
+3-6 | 1 stop stoop +merry at 2 | 2 stop stand at 1
+3-6 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+
+== dog_pulls | walk | w 1.5 rest 120
+if dog
+3-6 | 1 stop stand at down
+3-6 | 1 on +brisk
+
+== child_and_dog | walk | w 14 rest 160 apart 20
+with stranger near 5
+if child 2.dog 2.adult
+3-6 | 1 stop stoop +merry at 2 | 2 stop yes at 1
+2-3 | 1 stop laughloud at 2 | 2 stop laughlow at 1
+
+# ================================================================================ three
+== three_and_a_look | walk,talk | w 20 rest 200 apart 40 again 200
+with tie=friend|school|work|next near 6
+third near 6
+if 2.age>9 3.age>9
+4-8 | 1 stop talknervous at 2 | 2 stop hearexcited at 1 | 3 stop hearrelaxed at 1
+2-4 | 1 stop lookround at away | 2 stop lookround at away | 3 stop touchface at 1
+3-6 | 1 stop talkexcited at 2 | 2 stop laughlow at 3 | 3 stop laughlow at 1
+
+== three_whisper_about_her | walk,talk | w 26 rest 260 apart 60 again 300
+with tie=friend|school|work|next|kin near 7
+third near 7
+if heardof lara<22
+3-5 | 1 stop talknervous at 2 | 2 stop hearexcited at 1 | 3 stop hearrelaxed at 1
+2-3 | 1 stop stand at lara | 2 stop stand at lara | 3 stop lookround at lara
+3-6 | 1 stop talkexcited at 3 | 2 stop laughlow at 1 | 3 stop touchface at 1
+
+== three_lads | walk | w 12 rest 90 apart 20
+with company
+third near 5
+if teen 2.teen 3.teen
+2-4 | 1 stop laughloud at 3 | 2 stop laughlow at 3 | 3 stop shrug at 1
+3-6 | 1 stop talkexcited at 2 | 2 stop yes at 1 | 3 stop laughloud at 1
+6-12 | 1 on +merry | 2 on +merry | 3 on +merry
+
+== introduces | walk | w 8 rest 300 apart 30
+with tie=friend|work|kin near 6 close>24
+third company
+if adult 2.adult 3.adult nolate
+2-4 | 1 stop invite at 3 | 2 stop yes at 3 | 3 stop yes at 2
+4-9 | 1 stop hearrelaxed at 2 | 2 stop talkrelaxed at 3 | 3 stop hearrelaxed at 2
+2-4 | 1 stop laughlow at 2 | 2 stop laughlow at 1 | 3 stop laughlow at 1
+
+== rovers_three | walk,stop | w 14 rest 200 apart 40
+with tie=pub|friend|work near 6
+third near 6
+if rovers 2.rovers 3.adult
+4-8 | 1 stop talkexcited at 2 | 2 stop yes at 1 | 3 stop hearrelaxed at 1
+3-6 | 1 stop cheer at 2 | 2 stop talkexcited at 1 | 3 stop shrug at 2
+2-4 | 1 stop laughlow at 3 | 2 stop laughlow at 3 | 3 stop no at 1
+
+== children_circle | walk | w 12 rest 120 apart 20
+with tie=school|friend|sibling near 6
+third near 6
+if child 2.child 3.child
+4-8 | 1 stop dance +merry at 2 | 2 stop clap at 1 | 3 stop laughloud at 1
+3-6 | 1 stop talkexcited at 3 | 2 stop hearexcited at 1 | 3 stop dance +merry
+
+== two_calm_a_third | walk | w 18 rest 260 apart 40
+with tie=friend|kin|next|work near 8 close>20
+third near 6
+if war>40 2.anger>24 3.adult
+3-6 | 1 stop calm at 2 | 2 stop talkangry at away | 3 stop hearnervous at 2
+4-8 | 1 stop talkrelaxed at 2 | 2 stop hearsure at 1 | 3 stop calm at 2
+2-4 | 1 stop yes at 2 | 2 stop shrug at 1 | 3 stop yes at 1
+
+# ================================================================================ Lara goes by
+== glances_at_her | walk,kerb,stop,lean,stall | w 3 rest 90 apart 8
+if lara<9
+2-3 | 1 on at lara
+
+== knows_her | walk,kerb,stop,stall | w 26 rest 160 apart 10
+if knows likes lara<11
+2-3 | 1 stop wave +merry at lara
+3-5 | 1 on +merry at lara
+
+== owes_her | walk | w 30 rest 260
+if likes knows lara<8
+2-3 | 1 stop yes at lara
+4-7 | 1 stop talkrelaxed at lara
+4-8 | 1 on
+
+== afraid_of_her | walk,stop,kerb,stall | w 40 rest 60 apart 4
+if fears lara<16
+1-2 | 1 stop stepback at lara
+6-12 | 1 on +brisk at away
+
+== has_heard_of_her | walk,stop,lean | w 14 rest 200 apart 16
+if heardof lara<12
+3-5 | 1 stop scratch at lara
+4-8 | 1 on at lara
+
+== points_her_out | walk | w 16 rest 260 apart 40
+with company
+if heardof lara<16
+1-2 | 1 stop nudge at 2 | 2 stop stand at lara
+3-6 | 1 stop talknervous at 2 | 2 stop hearexcited at 1
+6-12 | 1 on | 2 on at lara
+
+== child_stares | walk,stop | w 20 rest 90 apart 8
+if child lara<9
+4-8 | 1 stop stand at lara
+2-3 | 1 stop wave +merry at lara
+
+== dislikes_her | walk,stop | w 22 rest 160
+if dislikes lara<10
+1-2 | 1 on at lara
+6-12 | 1 on +brisk at away
+
+== gives_her_the_road | walk,kerb | w 16 rest 40 apart 0
+if riding lara<14
+3-6 | 1 stop stand at lara
+
+# ================================================================================ answers to what has just happened
+# One step at a time, and most of them leave before they shout. step: 0 1 a sign or a polite word, 2 a firm one, 3 he goes, 4 he raises
+# his voice, 5 worse. seen: how often lately somebody was hard on somebody before his eyes. joy anger fear .. are what shows (8 a sign,
+# 20 plain to see, 50 loud); in_joy in_anger .. what he feels and keeps to himself.
+== says_sorry_himself | to:push | w 34
+if step<2 nochild
+1-2 | 1 stop sorry at it
+6-12 | 1 on
+
+== half_a_step_back | to:push | w 20
+if step<2 nochild
+1-2 | 1 stop stepback at it
+1-2 | 1 stop nod at it
+6-12 | 1 on
+
+== dusts_it_off | to:push | w 12
+if step<2 nochild
+1-2 | 1 stop stand at it
+1-2 | 1 stop dustoff at down
+6-12 | 1 on at away
+
+== shoved_and_old | to:push | w 30
+if step<2 old
+2-3 | 1 stop breath +old at down
+1-2 | 1 stop nod +old at it
+8-14 | 1 on +old
+
+== shoved_child | to:push | w 60
+if child
+1-3 | 1 stop stand at it
+8-14 | 1 on +brisk at back
+
+== do_you_mind | to:push | w 20
+if step>1 step<3
+1-2 | 1 stop hearsure at it
+2-4 | 1 stop talksure at it
+8-14 | 1 on +brisk at away
+
+== a_breath_and_a_word | to:push | w 16
+if step>1 step<3 cou<60
+2-3 | 1 stop breath at away
+1-3 | 1 stop talksure at it
+8-14 | 1 on +brisk
+
+== has_had_enough | to:push | w 30
+if step>2 step<4
+1-2 | 1 stop stepback at it
+8-16 | 1 back +brisk at away
+6-12 | 1 on +brisk
+
+== goes_in_somewhere | to:push | w 24
+if step>2 step<4
+1-2 | 1 stop breath +cross at down
+4-40 | 1 go shop +brisk
+14-40 | 1 in shop
+
+== over_the_road_with_him | to:push | w 16
+if step>2 step<4
+1-2 | 1 stop no at it
+4-60 | 1 go over +brisk
+
+== raises_his_voice | to:push | w 30
+if step>3 adult
+1-2 | 1 stop stepback at it
+3-6 | 1 stop talkangry at it
+2-3 | 1 stop breath +cross at away
+8-16 | 1 on +brisk
+
+== fetches_a_constable | to:push | w 30
+if step>3 adult
+1-3 | 1 stop talkangry at it
+4-60 | 1 go phone +brisk
+10-18 | 1 stop phone +cross at it
+
+== beside_himself | to:push | w 60
+if step>4 adult
+3-6 | 1 stop talkangry at it
+2-3 | 1 stop point at it
+3-6 | 1 stop talkangry at it
+8-16 | 1 back +cross
+
+== glances_and_looks_away | saw:push | w 44 apart 0
+1-2 | 1 on at it
+4-8 | 1 on at away
+
+== looks_round_once | saw:push,heard:push | w 16 apart 0
+1-2 | 1 on at it
+4-8 | 1 on
+
+== says_it_quietly_to_her | saw:push | w 9 apart 16
+with company
+if adult 2.adult
+2-3 | 1 stop talknervous at 2 | 2 stop stand at down
+6-12 | 1 on at away | 2 on at away
+
+== shakes_her_head_at_that | saw:push | w 14 apart 14
+if adult seen>.5
+1-2 | 1 stop no at down
+4-8 | 1 on at away
+
+== gives_them_room | saw:push | w 40 apart 6
+if adult seen>1
+1-2 | 1 stop stepback at it
+6-12 | 1 back +brisk
+
+== that_will_do | saw:push | w 24 apart 40
+if adult cou>60 seen>1
+2-4 | 1 stop talksure at it
+2-3 | 1 stop hearsure at it
+4-8 | 1 on at back
+
+# ---- a shot, a car that only just missed: most of them stand first and do not believe it
+== cannot_believe_it | to:scare | w 40
+2-4 | 1 stop frozen at it
+2-3 | 1 stop breath at down
+8-14 | 1 on +brisk at back
+
+== out_of_the_way | to:scare | w 24
+if step<3
+1-2 | 1 stop stepback at it
+2-3 | 1 stop breath at it
+8-14 | 1 on
+
+== mind_where_youre_going | to:scare | w 24
+if step>1 adult
+1-2 | 1 stop stepback at it
+2-4 | 1 stop talksure at it
+6-12 | 1 on +brisk
+
+== ducks | to:scare | w 60
+if fear>24 nochild
+2-4 | 1 stop cower
+2-3 | 1 stop frozen at it
+8-14 | 1 back +brisk
+
+== child_stands_there | to:scare,saw:scare,heard:scare | w 60
+if child
+2-4 | 1 stop stand at it
+8-14 | 1 on +brisk at back
+
+== stands_and_does_not_believe_it | saw:scare,heard:scare | w 40 apart 0
+if nochild
+2-5 | 1 stop frozen at it
+6-14 | 1 on +brisk at back
+
+== walks_away_fast | saw:scare,heard:scare | w 26 apart 0
+if fear>10 nochild
+1-3 | 1 stop frozen at it
+10-18 | 1 back +brisk
+6-12 | 1 on +brisk at back
+
+== runs_for_it | saw:scare,to:scare | w 200 apart 0
+if fear>49 nochild
+6-12 | 1 run
+
+== away_with_the_child | saw:scare,heard:scare | w 200 apart 0
+with company
+if adult 2.child
+1-2 | 1 stop handson at 2 | 2 stop stand at 1
+10-20 | 1 back withchild | 2 on childalong
+
+== was_that_a_shot | heard:scare | w 16 apart 16
+with company
+if adult 2.adult
+2-3 | 1 stop talknervous at 2 | 2 stop frozen at it
+2-3 | 1 stop stand at it | 2 stop shrug at 1
+6-12 | 1 on +brisk | 2 on +brisk
+
+== goes_to_see_if_anybody_is_hurt | saw:scare,heard:scare | w 20 apart 60
+if adult cou>68 war>50
+3-6 | 1 stop stand at it
+4-12 | 1 to it
+4-8 | 1 stop lookround at round
+
+# ---- bent metal
+== stops_for_a_moment | saw:crash,heard:crash | w 24 apart 0
+if nolate
+4-10 | 1 stop stand at it
+4-8 | 1 on at back
+
+== looks_and_goes_on | saw:crash,heard:crash | w 20 apart 0
+2-3 | 1 on at it
+4-8 | 1 on
+
+== crash_owner | to:crash | w 10
+if adult
+2-4 | 1 stop frozen at it
+2-4 | 1 stop breath at down
+3-6 | 1 stop talksure at it
+4-9 | 1 stop papers at it
+
+== crash_expert | saw:crash | w 8 apart 30
+if man age>40 tal>46
+5-10 | 1 stop hearsure at it
+2-4 | 1 stop no at down
+4-8 | 1 on
+
+== crash_child_delighted | saw:crash | w 14 apart 0
+if age>5 age<13
+3-6 | 1 stop stand +merry at it
+2-4 | 1 stop point +merry at it
+
+# ---- somebody is hurt
+== quite_all_right_thank_you | to:hurt | w 30
+if nochild
+2-4 | 1 stop breath at down
+1-3 | 1 stop dustoff at down
+2-3 | 1 stop sorry at it
+8-16 | 1 on +limping
+
+== a_minute_to_himself | to:hurt | w 16
+3-6 | 1 stop stoop at down
+4-60 | 1 go bench +limping
+14-30 | 1 stop sit +tired at down
+
+== wet_through | to:hurt | w 10
+2-4 | 1 stop dustoff +tired at down
+2-3 | 1 stop laughlow +nervous at it
+10-20 | 1 on +brisk at down
+
+== goes_to_help | saw:hurt | w 16 apart 14
+if war>52 cou>42 adult
+2-10 | 1 to it +brisk
+6-12 | 1 stop stoop at it
+4-8 | 1 stop talkrelaxed at it
+4-8 | 1 on at back
+
+== rings_for_somebody | saw:hurt | w 8 apart 30
+if adult
+4-60 | 1 go phone +brisk
+10-16 | 1 stop phone at it
+
+== hand_to_the_mouth | saw:hurt,heard:hurt | w 14 apart 0
+2-5 | 1 stop aghast at it
+4-8 | 1 on at back
+
+== waits_to_see_him_up | saw:hurt | w 26 apart 0
+4-9 | 1 stop stand at it
+1-2 | 1 stop nod at it
+4-8 | 1 on
+
+== turns_the_child_away | saw:hurt | w 60 apart 0
+with company
+if adult 2.child
+2-3 | 1 stop turnschild at 2 | 2 stop turned
+8-16 | 1 back withchild | 2 on childalong
+
+# ---- something to smile at
+== smiles_in_passing | saw:fun | w 44 apart 0
+3-6 | 1 on +merry at it
+4-8 | 1 on
+
+== stops_to_look | saw:fun | w 20 apart 0
+if nolate
+4-9 | 1 stop stand at it
+4-8 | 1 on at back
+
+== laughs_a_little | saw:fun | w 14 apart 6
+if hum>46
+2-3 | 1 stop laughlow at it
+4-8 | 1 on +merry
+
+== claps_along | saw:fun | w 6 apart 16
+if hum>54 nolate
+4-9 | 1 stop clap at it
+4-8 | 1 on +merry at back
+
+== has_seen_nothing | saw:fun | w 10 apart 0
+if hum<48 age>16
+4-9 | 1 on at away
+
+== child_copies | saw:fun | w 24 apart 0
+if child
+5-12 | 1 stop dance +merry at it
+2-4 | 1 stop laughlow at it
+
+== joins_in_for_a_step | saw:fun | w 3 apart 40
+if hum>66 cou>60 nolate age<60
+3-7 | 1 stop dance +merry at it
+2-3 | 1 stop shywave at it
+4-8 | 1 on +merry
+
+== a_shy_wave_back | to:fun | w 30
+1-3 | 1 stop shywave at it
+4-8 | 1 on +merry at back
+
+== laughs_and_shakes_his_head | to:fun | w 24
+2-3 | 1 stop laughlow at it
+1-2 | 1 stop no at down
+4-8 | 1 on +merry
+
+== dances_back | to:fun | w 10
+if hum>60 cou>50
+4-9 | 1 stop dance +merry at it
+2-3 | 1 stop laughlow at it
+
+# ---- a kindness
+== thanks | to:kind | w 10
+2-4 | 1 stop talkrelaxed at it
+1-3 | 1 stop yes at it
+6-12 | 1 on
+
+== thanks_moved | to:kind | w 10
+if in_fondness>34
+2-4 | 1 stop touchface at it
+3-6 | 1 stop talkrelaxed at it
+6-12 | 1 on +merry at back
+
+== thanks_gruff | to:kind | w 9
+if war<44 adult
+1-3 | 1 stop nod at it
+8-14 | 1 on
+
+== saw_kindness | saw:kind | w 12 apart 0
+2-4 | 1 on +merry at it
+4-8 | 1 on
+
+== saw_kindness_nods | saw:kind | w 6 apart 8
+if age>30
+1-3 | 1 stop nod at it
+4-8 | 1 on
+
+== saw_rescue_claps | saw:kind | w 8 apart 0
+if surprise>8
+3-8 | 1 stop clap at it
+4-8 | 1 on at back
+
+# ---- raised voices: the others look elsewhere, politely
+== looks_elsewhere | saw:row,heard:row | w 40 apart 0
+1-2 | 1 on at it
+6-12 | 1 on at away
+
+== finds_something_in_the_window | saw:row | w 20 apart 8
+if by=shoes|books|outfitter|toys|records|furnisher|jeweller|antiques|wool|electrical
+4-9 | 1 stop pretend at it
+4-8 | 1 on at away
+
+== did_you_hear_that | saw:row,heard:row | w 6 apart 24
+with company
+if adult 2.adult tal>54
+1-2 | 1 stop nudge at 2 | 2 stop stand at it
+2-3 | 1 stop talknervous at 2 | 2 stop shrug at 1
+6-12 | 1 on at away | 2 on at away
+
+== now_now | saw:row | w 5 apart 60
+if adult cou>62 war>54
+2-8 | 1 to it
+3-6 | 1 stop calm at it
+2-4 | 1 stop talkrelaxed at it
+4-8 | 1 on
+
+== lets_it_pass | to:row | w 24
+if step<3
+2-4 | 1 stop hearsad at it
+1-2 | 1 stop breath at down
+8-14 | 1 on
+
+== answers_quietly | to:row | w 16
+if step<4 adult
+2-4 | 1 stop hearsure at it
+2-4 | 1 stop talksure at it
+8-14 | 1 on +brisk at away
+
+== leaves_it_at_that | to:row | w 26
+if step>1
+1-2 | 1 stop no at down
+8-16 | 1 back +brisk
+
+== answers_back | to:row | w 40
+if step>3 adult
+3-6 | 1 stop talkangry at it
+2-3 | 1 stop breath +cross at away
+8-14 | 1 on +brisk
+
+# ---- tears
+== passes_a_hankie | saw:sad | w 12 apart 14
+if war>54 adult
+2-8 | 1 to it
+2-4 | 1 stop handover at it
+2-4 | 1 stop talkrelaxed at it
+4-8 | 1 on at back
+
+== looks_away_from_tears | saw:sad | w 20 apart 0
+1-2 | 1 on at it
+6-12 | 1 on at away
+
+== cries_it_out | to:sad | w 10
+6-12 | 1 stop grief +low at down
+4-8 | 1 stop touchface +low at away
+8-14 | 1 on +low
+
+== stands_about_after | to:sad | w 9
+4-8 | 1 stop breath +low at down
+3-6 | 1 stop stand +low at away
+8-14 | 1 on +low
+
+# ---- odd goings-on
+== whats_she_doing | saw:odd,heard:odd | w 20 apart 0
+2-3 | 1 on at it
+4-8 | 1 on
+
+== none_of_his_business | saw:odd | w 14 apart 0
+1-2 | 1 stop stand at it
+4-8 | 1 on at away
+
+== a_word_from_an_old_man | saw:odd | w 6 apart 40
+if old agg>46
+2-4 | 1 stop talksure +old at it
+4-8 | 1 on +old
+
+== excuse_me_miss | to:odd | w 20
+if step<3
+1-2 | 1 stop stand at it
+2-4 | 1 stop talksure at it
+2-3 | 1 stop hearsure at it
+
+== mind_what_you_touch | to:odd | w 20
+if step>2
+2-4 | 1 stop talksure +cross at it
+2-3 | 1 stop no at it
+
+# ---- a puddle
+== well_it_is_only_water | to:splash | w 24
+if step<3
+1-2 | 1 stop stepback at it
+2-3 | 1 stop dustoff at down
+1-2 | 1 stop breath at away
+8-14 | 1 on +brisk
+
+== soaked_laughs | to:splash | w 9
+if hum>60
+2-3 | 1 stop dustoff at down
+2-4 | 1 stop laughlow
+8-14 | 1 on +brisk
+
+== soaked_again | to:splash | w 40
+if step>2 adult
+2-3 | 1 stop dustoff +cross at down
+2-5 | 1 stop talksure +cross at it
+8-14 | 1 on +cross
+
+== saw_soaking | saw:splash | w 14 apart 0
+2-3 | 1 on at it
+4-8 | 1 on
+
+# ---- something is taken
+== his_own_car | to:steal | w 10
+2-3 | 1 stop frozen at it
+2-4 | 1 stop talkexcited at it
+4-60 | 1 go phone +brisk
+10-16 | 1 stop phone +cross at away
+
+== saw_theft | saw:steal | w 14 apart 0
+2-4 | 1 stop stand at it
+2-4 | 1 stop lookround at round
+6-12 | 1 on at back
+
+== saw_theft_rings | saw:steal | w 5 apart 60
+if adult cou>50
+4-60 | 1 go phone +brisk
+10-16 | 1 stop phone at it
+
+== bag_a_little_closer | saw:steal,heard:steal | w 10 apart 0
+if bag
+2-3 | 1 on at it
+8-14 | 1 on +brisk
+
+# ---- smoke
+== fire_gapes | saw:fire,heard:fire | w 10 apart 0
+8-20 | 1 stop lookup at it
+4-8 | 1 on at back
+
+== fire_calls | saw:fire | w 12 apart 30
+if adult cou>40
+4-60 | 1 go phone +brisk
+10-16 | 1 stop phone +nervous at it
+
+== turns_her_head | heard:kind,heard:fun,heard:sad,heard:splash | w 8 apart 0
+2-3 | 1 on at it
+
+== asks_what_it_was | heard:crash,heard:fire | w 12 apart 20
+with stranger near 4
+if adult 2.adult tal>40
+2-3 | 1 stop talknervous at 2 | 2 stop shrug at 1
+3-6 | 1 stop lookround at it | 2 stop talkrelaxed at 1
+4-8 | 1 on at it | 2 on
+
+# ================================================================================ two who are something to each other: money
+== owes_turns_round | walk | w 26 rest 200 apart 20
+with rel=owes near 13
+if adult noold
+1-2 | 1 stop stand +nervous at 2
+6-12 | 1 back +brisk at away
+4-8 | 1 on +nervous at back
+
+== owes_into_a_shop | walk | w 24 rest 300 apart 24
+with rel=owes near 13
+if adult
+1-2 | 1 stop hearnervous at 2
+4-40 | 1 go shop +brisk
+10-24 | 1 in shop
+2-4 | 1 stop lookround +nervous at round
+4-8 | 1 on
+
+== owes_over_the_road | walk | w 26 rest 260 apart 24
+with rel=owes near 14
+if adult
+1-2 | 1 stop stand +nervous at 2
+4-60 | 1 go over +brisk
+4-8 | 1 on at away
+
+== owes_behind_the_paper | stop,sit,lean | w 26 rest 160 apart 12
+with rel=owes near 9
+if adult
+6-14 | 1 stop read +nervous at down
+2-3 | 1 stop lookround +nervous at 2
+
+== owes_talks_his_way_out | walk,stop | w 18 rest 300 apart 24
+with rel=owes near 5 back.warmth<45
+if adult 2.adult
+2-4 | 1 stop talknervous at 2 | 2 stop hearsure at 1
+2-3 | 1 stop shrug at 2 | 2 stop talksure at 1
+3-5 | 1 stop calm +nervous at 2 | 2 stop hearsure at 1
+2-3 | 1 stop yes at 2 | 2 stop no +cross at away
+6-12 | 1 on +brisk at away | 2 on +cross
+
+== owes_pays_some_back | walk,stop | w 14 rest 400 apart 30
+with rel=owes near 5
+if adult money<46 tru>50
+2-3 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop handover at 2 | 2 stop reach at 1
+2-4 | 1 stop stand at 2 | 2 stop note at down
+2-3 | 1 stop yes at 2 | 2 stop yes at 1
+6-12 | 1 on +merry | 2 on
+
+== owes_a_friend | walk,stop | w 14 rest 300 apart 24
+with rel=owes near 5 warmth>30 back.warmth>30
+if adult
+3-6 | 1 stop talkrelaxed +nervous at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop laughlow +nervous at 2 | 2 stop stand at 1
+2-4 | 1 stop touchface at down | 2 stop think at 1
+6-12 | 1 on +nervous | 2 on
+
+== owed_says_nothing | walk,stop | w 14 rest 260 apart 20
+with rel=is_owed_by near 8 warmth>20
+if adult agg<56
+2-3 | 1 stop talkrelaxed at 2
+2-4 | 1 stop think at 2
+2-3 | 1 stop no at down
+6-12 | 1 on
+
+== owed_reminds_him | walk,stop | w 16 rest 300 apart 24
+with rel=is_owed_by near 5 warmth<30
+if adult agg>46 2.adult
+2-4 | 1 stop talksure at 2 | 2 stop hearnervous at 1
+2-3 | 1 stop breath at 2 | 2 stop shrug at 1
+2-4 | 1 stop hearsure at 2 | 2 stop talknervous at 1
+6-12 | 1 on +cross | 2 on +low at down
+
+== landlord_wants_a_word | walk,stop | w 18 rest 300 apart 24
+with rel=landlord_of near 6
+if adult 2.adult
+2-4 | 1 stop talksure at 2 | 2 stop hearnervous at 1
+2-3 | 1 stop note at down | 2 stop talknervous at 1
+2-3 | 1 stop yes at 2 | 2 stop yes at 1
+6-12 | 1 on +strolling | 2 on
+
+== lodger_slips_by | walk | w 18 rest 200 apart 20
+with rel=lodges_with near 12
+if adult money>54
+1-2 | 1 stop stand +nervous at 2
+6-12 | 1 back +brisk at away
+
+# ================================================================================ two who do not speak
+== backs_turned | stop,kerb,sit | w 40 rest 20 apart 6
+with rel=fell_out_with near 6
+if age>12 2.age>12
+6-14 | 1 stop stand +cross at away | 2 stop stand +cross at away
+
+== friend_between_them | stop,kerb,walk | w 60 rest 120 apart 12
+with rel=friend_of|best_friend_of near 6
+third rel=friend_of|best_friend_of|has_for_best_friend|stands_between 2.rel=fell_out_with near 8
+if age>14
+2-4 | 1 stop talknervous at 2 | 2 stop stand +cross at away | 3 stop stand +cross at away
+2-3 | 1 stop calm at 2 | 2 stop shrug at 1 | 3 stop hearsure at away
+2-4 | 1 stop talknervous at 3 | 2 stop hearsure at away | 3 stop no at 1
+3-6 | 1 stop pace +nervous at down | 2 stop stand +cross at away | 3 stop stand +cross at away
+
+== friend_brings_a_message | walk,stop | w 34 rest 260 apart 24
+with rel=friend_of|best_friend_of near 5
+third rel=friend_of|best_friend_of|has_for_best_friend|stands_between 2.rel=fell_out_with near 14
+if age>14 tal>44
+2-4 | 1 stop talkrelaxed at 2 | 2 stop hearsure at 1 | 3 stop stand at away
+2-3 | 1 stop point at 3 | 2 stop no +cross at down | 3 stop stand at 1
+2-3 | 1 stop shrug at 3 | 2 stop stand +cross at away | 3 stop shrug at 1
+6-12 | 1 on +low | 2 on +brisk | 3 on +low
+
+== passes_without_a_word | walk | w 34 rest 60 apart 6
+with rel=fell_out_with near 5
+if age>12
+4-7 | 1 on +brisk at away | 2 on +brisk at away
+
+== nearly_speaks | walk,stop | w 18 rest 300 apart 24
+with rel=fell_out_with near 6 warmth>-30
+if age>14
+2-3 | 1 stop hearnervous at 2 | 2 on at away
+2-3 | 1 stop touchface at down | 2 on +brisk
+2-4 | 1 stop stand +low at 2
+6-12 | 1 on +low at down
+
+== tries_to_make_it_up | walk,stop | w 12 rest 500 apart 40
+with rel=fell_out_with near 5 warmth>-40
+if war>54 adult 2.adult
+2-4 | 1 stop talknervous at 2 | 2 stop hearsure at 1
+2-3 | 1 stop calm at 2 | 2 stop shrug at away
+2-4 | 1 stop talksad at 2 | 2 stop think at down
+2-3 | 1 stop stand +low at 2 | 2 stop no at 1
+6-12 | 1 on +low at down | 2 on +brisk
+
+== words_in_the_street | walk,stop | w 14 rest 500 apart 60 again 300
+with rel=fell_out_with near 5 warmth<-30
+if anger>19 adult 2.adult nocompany
+2-4 | 1 stop talksure +cross at 2 | 2 stop hearsure at 1
+2-4 | 1 stop hearsure at 2 | 2 stop talksure +cross at 1
+2-3 | 1 stop breath +cross at away | 2 stop no at 1
+6-12 | 1 on +brisk at away | 2 on +brisk at away
+
+== goes_over_the_road_from_him | walk | w 26 rest 260 apart 24
+with rel=fell_out_with|cannot_stand near 14 warmth<-25
+if age>15
+1-2 | 1 stop stand +cross at 2
+4-60 | 1 go over +brisk
+4-8 | 1 on +cross at away
+
+== tells_her_all_about_him | walk,talk | w 26 rest 260 apart 24
+with company
+third rel=fell_out_with|cannot_stand near 14
+if tal>44 adult 2.adult
+2-3 | 1 stop talknervous at 2 | 2 stop hearnervous at 3 | 3 on
+3-6 | 1 stop talksure +cross at 2 | 2 stop hearexcited at 1 | 3 on
+2-3 | 1 stop no at down | 2 stop no at 1 | 3 on
+6-12 | 1 on +cross | 2 on
+
+== brothers_and_not_a_word | walk,stop,kerb | w 34 rest 200 apart 20
+with rel=sibling_of|parent_of|child_of also=fell_out_with near 9
+if adult 2.adult
+2-4 | 1 stop stand +low at 2 | 2 on at away
+3-6 | 1 stop think at down | 2 on +brisk
+6-12 | 1 on +low
+
+== blames_him_to_his_face | walk,stop | w 12 rest 400 apart 40
+with rel=blames near 5
+if anger>13 adult 2.adult
+2-3 | 1 stop hearsure at 2 | 2 stop stand at 1
+2-4 | 1 stop talksure +cross at 2 | 2 stop shrug at 1
+2-4 | 1 stop no at 2 | 2 stop talksure at 1
+6-12 | 1 on +cross | 2 on +low
+
+== blames_him_and_looks | walk,stop,lean | w 18 rest 160 apart 12
+with rel=blames near 10
+if agg<56 age>14
+3-5 | 1 stop stand +cross at 2
+2-3 | 1 stop no +low at down
+6-12 | 1 on +cross
+
+# ================================================================================ rivals, and people one cannot stand
+== eyes_to_heaven | walk,stop,stall | w 22 rest 120 apart 10
+with rel=cannot_stand near 8
+if age>14
+1-3 | 1 stop stand +cross at 2
+2-3 | 1 stop lookup +tired at up
+6-12 | 1 on +brisk at away
+
+== caught_by_the_bore | walk,stop | w 20 rest 300 apart 24
+with rel=cannot_stand near 5 back.warmth>20
+if age>16 2.tal>46
+3-6 | 1 stop hearnervous at 2 | 2 stop talkexcited at 1
+2-3 | 1 stop yes +tired at away | 2 stop talkrelaxed at 1
+2-3 | 1 stop note at down | 2 stop talkexcited at 1
+6-12 | 1 on +brisk | 2 stop wave at 1
+
+== rivals_nod | walk,stop | w 18 rest 160 apart 12
+with rel=rival_of|competitor_of near 6
+if adult 2.adult
+1-3 | 1 stop yes +cross at 2 | 2 stop yes +cross at 1
+4-8 | 1 on +brisk at back | 2 on +brisk
+
+== rivals_race | walk | w 18 rest 200 apart 20
+with rel=rival_of near 5
+if age>8 noold 2.noold
+3-5 | 1 on +brisk at 2 | 2 on +brisk
+3-5 | 1 on +brisk | 2 on +brisk at 1
+2-3 | 1 stop laughlow at 2
+
+== rivals_at_one_stall | stall | w 26 rest 200 apart 16
+with rel=rival_of|competitor_of|cannot_stand near 5
+if adult 2.adult
+2-4 | 1 stop browse at it | 2 stop browse
+1-3 | 1 stop reach +brisk at it | 2 stop stand +cross at 1
+2-3 | 1 stop laughlow at 2 | 2 stop no +cross at down
+
+== competitors_good_morning | walk | w 18 rest 260 apart 24
+with rel=competitor_of near 7
+if adult 2.adult
+1-3 | 1 stop wave at 2 | 2 stop wave at 1
+2-3 | 1 on +strolling | 2 on +strolling
+2-3 | 1 stop no at 2
+6-12 | 1 on
+
+== measures_himself | walk,stop,lean | w 16 rest 200 apart 14
+with envy>18 near 7
+if age>13
+2-4 | 1 stop stand at 2
+2-3 | 1 stop dustoff +low at down
+2-3 | 1 stop stand +low at 2
+6-12 | 1 on +low
+
+== praises_through_the_teeth | walk,stop | w 14 rest 300 apart 24
+with envy>16 warmth>0 near 5
+if adult 2.adult
+2-4 | 1 stop talkexcited at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop yes at 2 | 2 stop laughlow at 1
+2-3 | 1 stop stand +cross at 2 | 2 on +merry
+6-12 | 1 on +low
+
+# ================================================================================ who is above whom
+== straightens_up | walk,stop,lean | w 26 rest 120 apart 8
+with rel=works_under|apprentice_of near 9
+if age>15
+1-2 | 1 stop dustoff at 2
+2-3 | 1 stop stand at 2
+4-8 | 1 on +brisk
+
+== out_goes_the_cigarette | walk,stop,lean | w 26 rest 260 apart 16
+with rel=works_under|apprentice_of near 10
+if smoker
+2-3 | 1 stop smoke at 2
+1-2 | 1 stop stoop at down
+6-12 | 1 on +brisk
+
+== good_morning_boss | walk,kerb,stop | w 20 rest 200 apart 10
+with rel=works_under near 6
+if hour<11 to=work
+1-3 | 1 stop yes +nervous at 2 | 2 on
+6-12 | 1 on +brisk
+
+== late_and_there_he_stands | walk | w 34 rest 260 apart 20
+with rel=works_under near 14
+if late to=work
+1-2 | 1 stop stand +nervous at 2
+2-3 | 1 on +brisk at down
+6-12 | 1 on +brisk
+
+== boss_has_one_more_thing | walk,stop | w 18 rest 260 apart 24
+with rel=boss_of near 6
+if adult
+2-4 | 1 stop talksure at 2 | 2 stop hearnervous at 1
+2-3 | 1 stop papers at down | 2 stop yes at 1
+2-3 | 1 stop nod at 2 | 2 stop yes at 1
+6-12 | 1 on +brisk | 2 on +brisk
+
+== boss_on_his_day_off | walk,stop,stall | w 24 rest 260 apart 24
+with rel=works_under near 7
+if day=sat|sun age>15
+1-2 | 1 stop hearnervous at 2 | 2 stop wave at 1
+1-2 | 1 stop wave at 2 | 2 on +strolling
+2-3 | 1 stop laughlow at away
+6-12 | 1 on
+
+== they_have_the_boss_on_toast | walk,talk,lean | w 28 rest 260 apart 24
+with rel=colleague_of near 5
+third rel=works_under near 14
+if adult 2.adult
+2-4 | 1 stop talkexcited at 2 | 2 stop laughlow at 1 | 3 on
+1-2 | 1 stop talkexcited at 2 | 2 stop calm at 1 | 3 on
+2-4 | 1 stop stand at away | 2 stop stand at up | 3 on
+2-3 | 1 stop laughlow at 2 | 2 stop laughlow at 1
+6-12 | 1 on | 2 on
+
+== shift_mates_yawn | walk,stop | w 14 rest 200 apart 20
+with rel=colleague_of near 5
+if to=work|home rest>40
+2-3 | 1 stop yawn at 2 | 2 stop laughlow at 1
+2-3 | 1 stop shrug at 2 | 2 stop yawn at 1
+6-12 | 1 on +tired | 2 on +tired
+
+== shows_the_old_hand | walk,stop | w 22 rest 300 apart 24
+with rel=apprentice_of near 5
+if age>14
+2-4 | 1 stop papers at 2 | 2 stop think at 1
+2-3 | 1 stop hearnervous at 2 | 2 stop point at down
+2-3 | 1 stop yes at 2 | 2 stop yes at 1
+6-12 | 1 on +merry | 2 on
+
+== makes_himself_small | walk,stop | w 26 rest 160 apart 12
+with fear>24 near 9
+if age>13
+1-2 | 1 stop hearnervous at 2
+3-6 | 1 on +nervous at down
+4-8 | 1 on +brisk at back
+
+== nods_with_respect | walk,stop,lean | w 12 rest 200 apart 14
+with respect>55 near 5
+if age>10
+1-3 | 1 stop yes at 2 | 2 stop yes at 1
+6-12 | 1 on | 2 on
+
+== former_teacher | walk,stop | w 22 rest 400 apart 30
+with rel=taught_by near 7
+if age>16 2.adult
+1-2 | 1 stop wave at 2 | 2 stop stand at 1
+2-3 | 1 stop talkexcited at 2 | 2 stop think at 1
+2-3 | 1 stop laughlow at 2 | 2 stop yes at 1
+3-6 | 1 stop talkrelaxed at 2 | 2 stop hearexcited at 1
+6-12 | 1 on +merry | 2 on +merry
+
+== teacher_out_of_school | walk,stop | w 26 rest 200 apart 14
+with rel=pupil_of|taught_by near 8
+if child
+1-3 | 1 stop stand at 2 | 2 on
+1-2 | 1 stop wave +merry at 2 | 2 stop wave at 1
+6-12 | 1 on +brisk | 2 on +merry
+
+# ================================================================================ love, and what is left of it
+== ex_and_the_pram | walk,stop | w 34 rest 300 apart 24
+with rel=ex_of|once_loved near 11
+if adult 2.small
+2-4 | 1 stop stand +low at 2
+3-6 | 1 stop browse +low at it
+2-3 | 1 stop touchface at down
+6-12 | 1 on +low
+
+== ex_straight_ahead | walk | w 26 rest 90 apart 8
+with rel=ex_of near 7 warmth<5
+4-8 | 1 on +brisk at away | 2 on at away
+4-8 | 1 on
+
+== ex_civil | walk,stop | w 20 rest 400 apart 30
+with rel=ex_of near 5 warmth>-15
+if adult 2.adult
+2-4 | 1 stop talknervous at 2 | 2 stop hearnervous at 1
+2-3 | 1 stop shrug at 2 | 2 stop talknervous at 1
+1-3 | 1 stop yes at 2 | 2 stop yes at 1
+6-12 | 1 on +low | 2 on +brisk
+
+== his_ex_and_the_new_one | walk,stop | w 30 rest 300 apart 24
+with rel=new_partner_of_ex_of near 9
+if adult 2.adult
+2-3 | 1 stop stand +cross at 2 | 2 on
+1-3 | 1 stop dustoff at down | 2 on
+2-3 | 1 on +brisk at 2 | 2 on
+6-12 | 1 on +cross at away
+
+== old_flame | walk,stop,lean,sit | w 22 rest 400 apart 30
+with rel=once_loved near 9
+if age>28
+3-5 | 1 stop stand +low at 2 | 2 on
+2-4 | 1 stop think at down | 2 on
+2-3 | 1 stop laughlow at down
+6-12 | 1 on +strolling
+
+== admires_from_here | walk,stop,lean,stall | w 24 rest 200 apart 16
+with rel=admires|in_love_with near 12
+if age>13 2.age>13 nocompany
+3-5 | 1 stop stand at 2 | 2 on
+1-3 | 1 stop touchface at down | 2 on
+6-12 | 1 on +merry at 2
+
+== admires_and_stumbles | walk | w 14 rest 400 apart 30
+with rel=admires|in_love_with near 8
+if age>13 2.age>13
+2-3 | 1 on +strolling at 2 | 2 on
+1-2 | 1 stop dustoff +nervous at down | 2 stop stand at 1
+2-3 | 1 stop laughlow +nervous at 2 | 2 stop laughlow at 1
+6-12 | 1 on +brisk at away | 2 on +merry
+
+== says_hello_at_last | walk,stop | w 14 rest 500 apart 40
+with rel=admires|in_love_with near 5
+if age>15 2.age>15 cou>48
+2-3 | 1 stop talknervous at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop touchface at down | 2 stop talkrelaxed at 1
+2-4 | 1 stop talkexcited at 2 | 2 stop laughlow at 1
+6-12 | 1 on +merry at back | 2 on +merry
+
+== long_goodbye | walk,stop | w 18 rest 300 apart 24
+with rel=courting|engaged_to near 4
+if age>15 2.age>15
+2-3 | 1 stop handson at 2 | 2 stop hearrelaxed at 1
+1-2 | 1 stop wave at 2 | 2 stop wave at 1
+2-4 | 1 on +strolling at back | 2 stop stand +merry at 1
+1-2 | 1 stop wave at 2 | 2 stop wave at 1
+6-12 | 1 on +merry | 2 on +merry
+
+== her_shoulder_under_his_arm | walk | w 120 rest 14 apart 0
+with rel=courting|engaged_to near 2
+if man age>17 2.woman 2.age>17
+20-60 | 1 on leads +strolling | 2 on led +strolling
+4-9 | 1 on at 2 | 2 on at 1
+
+== walk_and_talk_and_no_hurry | walk | w 60 rest 20 apart 0
+with rel=courting|engaged_to near 2
+if age>17 2.age>17
+8-20 | 1 on +strolling at 2 | 2 on +merry at 1
+1-3 | 1 stop laughlow at 2 | 2 stop laughlow at 1
+8-20 | 1 on +merry | 2 on +strolling at 1
+
+== small_hand_in_a_big_one | walk | w 60 rest 14 apart 0
+with company
+if adult 2.child 2.age<8
+20-60 | 1 on withchild | 2 on childalong
+3-8 | 1 on at 2 | 2 on at round
+
+== rings_in_the_window | walk,stop | w 40 rest 500 apart 40
+with rel=courting|engaged_to near 5
+if by=jeweller age>17 2.age>17
+3-5 | 1 stop browse at it | 2 stop hearnervous at 1
+2-3 | 1 stop point at it | 2 stop laughlow +nervous at 1
+2-3 | 1 stop laughlow at 2 | 2 stop shrug at 1
+6-12 | 1 on +merry | 2 on +merry
+
+== married_and_out_of_step | walk | w 26 rest 60 apart 6
+with rel=married_to|partner_of near 5 warmth<50
+6-12 | 1 on +brisk | 2 on +low at down
+2-3 | 1 stop stand +cross at 2 | 2 on
+6-12 | 1 on +cross | 2 on
+
+== married_and_low_voices | walk,stop | w 18 rest 300 apart 24
+with rel=married_to|partner_of near 5 warmth<48
+if adult
+2-4 | 1 stop talksure +cross at 2 | 2 stop hearsad at 1
+2-3 | 1 stop lookround at round | 2 stop no at down
+2-3 | 1 stop breath +cross at away | 2 stop talksad at 1
+6-12 | 1 on +cross at away | 2 on +low
+
+# ================================================================================ what one knows and the other does not
+== puts_the_letter_away | walk,stop | w 34 rest 300 apart 24
+with rel=hides_from near 6
+if adult
+2-4 | 1 stop papers at down | 2 on
+1-2 | 1 stop dustoff +nervous at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop laughlow +nervous at 2 | 2 stop stand at 1
+6-12 | 1 on +nervous | 2 on
+
+== what_is_the_matter | walk,stop | w 26 rest 300 apart 24
+with rel=is_kept_in_the_dark_by near 5
+if adult 2.adult war>44
+2-4 | 1 stop talksad at 2 | 2 stop hearnervous at 1
+2-3 | 1 stop handson at 2 | 2 stop shrug at away
+2-3 | 1 stop think at 2 | 2 stop no at down
+6-12 | 1 on +low | 2 on +nervous
+
+== nearly_tells_her | walk,stop | w 34 rest 400 apart 30
+with rel=knows_trouble_of|knows_what_is_kept_from near 6
+if adult 2.adult
+2-3 | 1 stop talknervous at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop touchface at away | 2 stop stand at 1
+1-3 | 1 stop no at down | 2 stop shrug at 1
+6-12 | 1 on +nervous | 2 on
+
+== they_stop_talking | walk,talk,lean | w 40 rest 300 apart 24
+with company
+third rel=knows_trouble_of|knows_what_is_kept_from near 9
+if adult 2.adult
+2-4 | 1 stop talknervous at 2 | 2 stop hearnervous at 1 | 3 on
+1-2 | 1 stop calm at 2 | 2 stop stand at 3 | 3 on
+2-4 | 1 stop stand at up | 2 stop wave at 3 | 3 on
+2-3 | 1 stop no at 2 | 2 stop shrug at 1
+6-12 | 1 on | 2 on
+
+== pours_it_out | walk,stop,sit | w 20 rest 400 apart 24
+with rel=confides_in near 5
+if adult
+4-8 | 1 stop talksad at 2 | 2 stop hearsad at 1
+2-3 | 1 stop shrug at down | 2 stop calm at 1
+2-4 | 1 stop yes at 2 | 2 stop handson at 1
+6-12 | 1 on | 2 on
+
+== keeps_a_lookout | walk,stop,lean | w 22 rest 300 apart 24
+with rel=covers_for near 9
+if adult
+1-3 | 1 stop lookround at round
+1-3 | 1 stop yes at 2 | 2 stop yes at 1
+6-12 | 1 on at away | 2 on +brisk
+
+# ================================================================================ what one has done for the other
+== takes_her_arm | walk | w 24 rest 200 apart 14
+with rel=looks_after near 5
+if age>14 2.old
+2-3 | 1 stop handson at 2 | 2 stop yes +old at 1
+10-20 | 1 on +old | 2 on +old
+
+== has_he_eaten | walk,stop | w 18 rest 400 apart 24
+with rel=looks_after near 5
+if adult 2.adult
+2-4 | 1 stop talksure at 2 | 2 stop shrug at 1
+2-3 | 1 stop handover at 2 | 2 stop reach at 1
+1-3 | 1 stop yes at 2 | 2 stop laughlow at 1
+6-12 | 1 on | 2 on
+
+== never_forgets_it | walk,stop | w 26 rest 500 apart 40
+with rel=saved_by near 8
+if age>10
+1-2 | 1 stop wave at 2 | 2 stop stand at 1
+2-3 | 1 stop handson at 2 | 2 stop shrug at 1
+2-3 | 1 stop talkrelaxed at 2 | 2 stop laughlow at down
+6-12 | 1 on +merry | 2 on
+
+== served_together | walk,stop,sit,lean | w 24 rest 400 apart 30
+with rel=served_with near 6
+if age>30
+1-2 | 1 stop stand at 2 | 2 stop stand at 1
+2-3 | 1 stop laughloud at 2 | 2 stop laughlow at 1
+4-8 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop yes at down | 2 stop yes at down
+6-12 | 1 on | 2 on
+
+== best_friends_across_the_square | walk,stop | w 30 rest 300 apart 30
+with rel=best_friend_of near 13
+if age>8 2.age>8
+1-2 | 1 stop wave at 2 | 2 stop wave at 1
+2-10 | 1 to 2 +merry | 2 stop cheer at 1
+3-6 | 1 stop talkexcited at 2 | 2 stop laughloud at 1
+3-6 | 1 stop laughlow at 2 | 2 stop talkexcited at 1
+6-12 | 1 on +merry | 2 on +merry
+
+== thinks_they_are_friends | walk,stop | w 26 rest 300 apart 24
+with warmth>38 back.warmth<14 near 6
+if tal>40 age>14 2.age>14
+3-6 | 1 stop talkexcited at 2 | 2 stop hearrelaxed at away
+1-3 | 1 stop laughlow at 2 | 2 stop note at down
+1-3 | 1 stop talkrelaxed at 2 | 2 stop yes at away
+2-3 | 1 stop wave at 2 | 2 on +brisk
+6-12 | 1 on +merry | 2 on +brisk
+
+== mother_in_law | walk,stop,stall | w 20 rest 300 apart 24
+with rel=child_in_law_of|sibling_in_law_of near 6 warmth<26
+if adult 2.age>45
+3-5 | 1 stop hearnervous at 2 | 2 stop talksure at 1
+2-3 | 1 stop yes +tired at 2 | 2 stop point at down
+2-3 | 1 stop lookup +tired at up | 2 on
+6-12 | 1 on +brisk
+
+== runs_to_gran | walk | w 30 rest 400 apart 20
+with rel=grandchild_of|nephew_of near 10
+if child
+2-10 | 1 to 2 +merry | 2 stop stoop at 1
+2-3 | 1 stop talkexcited at 2 | 2 stop laughlow at 1
+6-12 | 1 on +merry | 2 on +merry
+
+== neighbours_and_the_hedge | walk,stop | w 12 rest 300 apart 24
+with rel=next_door_to near 5 warmth<12
+if adult 2.adult
+2-3 | 1 stop yes +cross at 2 | 2 stop yes +cross at 1
+2-3 | 1 stop talksure +cross at 2 | 2 stop shrug at 1
+6-12 | 1 on +cross | 2 on +brisk
+
+== neighbours_keys | walk,stop | w 12 rest 400 apart 30
+with rel=next_door_to near 5 trust>50
+if adult 2.adult
+2-3 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+1-3 | 1 stop handover at 2 | 2 stop reach at 1
+1-3 | 1 stop yes at 2 | 2 stop yes at 1
+6-12 | 1 on | 2 on
+
+# ================================================================================ worry, pride, and what one would rather not say
+== asks_after_her | walk,stop | w 20 rest 300 apart 24
+with rel=worries_about near 6
+if age>14
+2-4 | 1 stop talksad at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop handson at 2 | 2 stop yes at 1
+2-3 | 1 stop think at 2 | 2 stop laughlow at 1
+6-12 | 1 on at back | 2 on
+
+== shows_off_her_own | walk,stop | w 18 rest 400 apart 30
+with rel=proud_of near 6
+third stranger near 6
+if adult 3.adult
+2-4 | 1 stop talkexcited at 3 | 2 stop hearnervous at down | 3 stop hearrelaxed at 1
+1-3 | 1 stop point at 2 | 2 stop touchface at down | 3 stop yes at 2
+2-3 | 1 stop laughlow at 2 | 2 stop lookup at up | 3 stop laughlow at 1
+6-12 | 1 on +merry | 2 on | 3 on
+
+== knows_whats_best | walk,stop | w 18 rest 300 apart 24
+with rel=presses near 6
+if adult 2.age>15
+2-5 | 1 stop talksure at 2 | 2 stop hearnervous at away
+1-3 | 1 stop hearsure at 2 | 2 stop lookup at up
+2-3 | 1 stop talksure at 2 | 2 stop shrug at 1
+6-12 | 1 on | 2 on +cross
+
+== loses_his_words | walk,stop | w 22 rest 260 apart 20
+with rel=nervous_of near 7
+if age>14
+1-3 | 1 stop hearnervous at 2 | 2 stop stand at 1
+2-3 | 1 stop talknervous at down | 2 stop hearrelaxed at 1
+1-2 | 1 stop scratch at down | 2 stop yes at 1
+6-12 | 1 on +brisk at down | 2 on
+
+== not_who_he_would_have_picked | walk,stop,lean | w 20 rest 260 apart 20
+with rel=disapproves_of near 8
+if adult
+2-3 | 1 stop hearsure at 2
+2-3 | 1 stop no at down
+6-12 | 1 on at away
+
+== sorry_about_that | walk,stop | w 22 rest 400 apart 30
+with rel=let_down near 6
+if age>14
+1-2 | 1 stop touchface at 2 | 2 stop stand at 1
+2-4 | 1 stop talksad at 2 | 2 stop hearsad at 1
+1-3 | 1 stop shrug at down | 2 stop shrug at 1
+6-12 | 1 on +low at down | 2 on
+
+== he_knows_something | walk,stop,lean | w 24 rest 300 apart 24
+with rel=has_something_on near 9
+if adult 2.adult
+2-4 | 1 stop laughlow at 2 | 2 on
+1-2 | 1 stop yes at 2 | 2 stop hearnervous at 1
+2-3 | 1 stop stand at 2 | 2 on +brisk at away
+6-12 | 1 on +strolling
+
+== does_what_he_is_told | walk | w 24 rest 260 apart 20
+with rel=is_in_the_hands_of near 9
+if adult
+1-2 | 1 stop hearnervous at 2
+1-2 | 1 stop yes +nervous at 2
+6-12 | 1 back +brisk at down
+
+== would_go_if_he_could | walk,stop | w 22 rest 300 apart 20
+with rel=would_leave near 6
+if adult
+3-5 | 1 stop think at away | 2 stop stand at 1
+1-2 | 1 stop shrug at 2 | 2 stop think at 1
+6-12 | 1 on +low at away | 2 on +low
+
+== at_last_there_you_are | walk,stop | w 26 rest 400 apart 30
+with rel=misses near 10
+if age>12
+1-2 | 1 stop wave at 2 | 2 stop stand at 1
+2-10 | 1 to 2 +brisk | 2 stop wave at 1
+3-6 | 1 stop talkexcited at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop handson at 2 | 2 stop yes at 1
+6-12 | 1 on at back | 2 on
+
+== looks_in_on_him | walk,stop,sit | w 18 rest 300 apart 24
+with rel=keeps_company near 6
+if age>14
+2-4 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed +old at 1
+3-6 | 1 stop hearrelaxed at 2 | 2 stop talkrelaxed +old at 1
+1-3 | 1 stop laughlow at 2 | 2 stop laughlow at 1
+6-12 | 1 on | 2 on
+
+== on_the_same_side | walk,stop | w 14 rest 260 apart 20
+with rel=stands_with|in_the_same_boat_as near 6
+if adult 2.adult
+2-4 | 1 stop talksure at 2 | 2 stop yes at 1
+2-4 | 1 stop hearsure at 2 | 2 stop talksure at 1
+1-3 | 1 stop yes at 2 | 2 stop yes at 1
+6-12 | 1 on | 2 on
+
+== no_time_for_that_family | walk,stop | w 22 rest 260 apart 20
+with rel=sides_against near 9
+if age>15
+1-3 | 1 stop stand +cross at 2
+4-8 | 1 on +brisk at away
+
+== thanks_again | walk,stop | w 18 rest 400 apart 30
+with rel=grateful_to near 6
+if age>12
+1-2 | 1 stop wave at 2 | 2 stop stand at 1
+2-4 | 1 stop talkrelaxed at 2 | 2 stop shrug at 1
+1-3 | 1 stop yes at 2 | 2 stop laughlow at down
+6-12 | 1 on | 2 on
+
+== half_the_street_by_dinner | walk,stop,talk | w 24 rest 300 apart 30
+with rel=has_the_gossip_of|would_talk_about near 12
+third rel=friend_of|best_friend_of|next_door_to near 5
+if tal>50 adult 3.adult
+2-3 | 1 stop nudge at 3 | 2 on | 3 stop stand at 2
+2-5 | 1 stop talkexcited at 3 | 2 on | 3 stop hearexcited at 1
+1-3 | 1 stop calm at 3 | 2 on | 3 stop aghast at 1
+6-12 | 1 on at 2 | 2 on | 3 on at 2
+
+== shares_the_secret | walk,stop | w 18 rest 300 apart 24
+with rel=shares_a_secret_with|keeps_the_secret_of near 6
+if adult 2.adult
+1-3 | 1 stop yes at 2 | 2 stop yes at 1
+2-3 | 1 stop lookround at round | 2 stop stand at 1
+2-4 | 1 stop talknervous at 2 | 2 stop hearnervous at 1
+6-12 | 1 on | 2 on
+
+# ================================================================================ somebody people know from the paper
+# meet:KIND: when, and how often, is not decided here but by what she has really done (city_fame.h): once in a quarter of an hour when
+# the county knows her, four times when everybody does. Most of them glance once more and say nothing.
+== was_that_her | meet:glance | w 20
+1-2 | 1 on at lara
+2-3 | 1 stop doubletake at lara
+4-8 | 1 on at away
+
+== once_more_over_the_shoulder | meet:glance | w 24
+2-3 | 1 on at lara
+2-4 | 1 on
+1-2 | 1 on at lara
+4-8 | 1 on
+
+== has_not_noticed_at_all | meet:glance | w 16
+if by=shoes|books|outfitter|toys|records|video|furnisher|jeweller|antiques
+4-9 | 1 stop pretend at it
+4-8 | 1 on at away
+
+== a_civil_nod | meet:glance | w 12
+if age>40
+1-2 | 1 stop nod at lara
+4-8 | 1 on
+
+== nudges_him_look | meet:nudge | w 30
+with company
+if 2.age>13
+2-3 | 1 stop nudge at 2 | 2 stop stand at 1
+2-3 | 1 stop talknervous at 2 | 2 stop doubletake at lara
+1-3 | 1 stop laughlow at 2 | 2 stop yes at 1
+4-8 | 1 on at away | 2 on at away
+
+== it_never_is | meet:nudge | w 20
+with rel=friend_of|colleague_of|next_door_to|school_with|sibling_of|cousin_of near 6
+if adult
+1-2 | 1 stop nudge at 2 | 2 stop stand at 1
+2-3 | 1 stop talkexcited at 2 | 2 stop doubletake at lara
+2-3 | 1 stop yes at 2 | 2 stop no at 1
+4-8 | 1 on | 2 on at lara
+
+== says_nothing_after_all | meet:name | w 8
+1-3 | 1 stop shywave at lara
+1-2 | 1 stop touchface at down
+6-12 | 1 on +brisk at away
+
+== would_she_mind | meet:name | w 30
+if nochild
+2-10 | 1 to lara
+2-3 | 1 stop talknervous at lara
+5-8 | 1 stop askname at lara
+2-3 | 1 stop shywave at lara
+6-12 | 1 on at back
+
+== her_name_on_a_bus_ticket | meet:name | w 40
+if age<18 age>6
+2-8 | 1 to lara
+4-8 | 1 stop askname at lara
+2-3 | 1 stop shywave at lara
+6-12 | 1 on +merry at back
+
+== one_photograph | meet:photo | w 20 apart 8
+2-8 | 1 to lara
+2-3 | 1 stop talkrelaxed at lara
+2-4 | 1 stop photo at lara
+1-2 | 1 stop nod at lara
+6-12 | 1 on
+
+== one_of_the_two_of_them | meet:photo | w 10
+with company
+2-4 | 1 stop talkrelaxed at lara | 2 stop stand at 1
+2-4 | 1 stop photo at lara | 2 stop stand at down
+6-12 | 1 on | 2 on
+
+== child_stands_and_looks | meet:child | w 20 apart 8
+2-5 | 1 stop stand at lara
+1-3 | 1 stop shywave at lara
+4-8 | 1 on at lara
+
+== the_plait | meet:child | w 14
+if woman
+2-4 | 1 stop stand at lara
+2-3 | 1 stop handson at down
+6-12 | 1 on at lara
+
+== walks_as_she_does | meet:child | w 14
+2-3 | 1 stop stand at lara
+5-10 | 1 on +brisk
+
+== he_has_read_about_that | meet:knowall | w 20
+if nochild
+2-10 | 1 to lara
+4-8 | 1 stop talksure at lara
+2-3 | 1 stop hearrelaxed at lara
+2-4 | 1 stop talkrelaxed at lara
+6-12 | 1 on
+
+== no_better_than_she_should_be | meet:disapproves | w 20
+1-2 | 1 on at lara
+2-3 | 1 stop breath at away
+4-8 | 1 on +brisk at away
+
+== particularly_polite | meet:disapproves | w 20
+1-2 | 1 stop nod at lara
+1-3 | 1 stop invite at lara
+4-8 | 1 on at away
+
+== a_word_for_the_courier | meet:reporter | w 20
+2-14 | 1 to lara +brisk
+3-6 | 1 stop talkrelaxed at lara
+4-8 | 1 stop note at lara
+2-4 | 1 stop talkrelaxed at lara
+2-3 | 1 stop nod at lara
+6-12 | 1 on +brisk
+
+== nothing_special | walk,stop,talk,stall | w 34 rest 300 apart 24
+with company
+if envious lara<16 lara>7 noknows age>15 2.age>15
+1-3 | 1 stop stand at down | 2 stop stand at lara
+2-4 | 1 stop talksure at 2 | 2 stop hearrelaxed at 1
+1-3 | 1 stop laughlow at 2 | 2 stop shrug at 1
+4-8 | 1 on at away | 2 on at lara
+
+== please_go_first | walk,stop,kerb,stall | w 60 rest 200 apart 6
+if fears_her>12 lara<8 adult armed<1
+1-2 | 1 stop stepback at lara
+1-3 | 1 stop invite at lara
+3-6 | 1 stop stand at down
+4-8 | 1 on +brisk at back
+
+== a_nod_and_no_more | walk,kerb | w 8 rest 200 apart 10
+if knows nofears lara<8
+1-2 | 1 stop nod at lara
+4-8 | 1 on
+
+== turns_the_page | sit | w 26 rest 260 apart 8
+if envious lara<12
+2-3 | 1 stop chairstill at lara
+6-14 | 1 stop sitread at down
+
+== in_the_flesh | walk,stop | w 18 rest 400 apart 20
+if admires>50 lara<7 noknows armed<1 age>12
+2-4 | 1 stop stand at lara
+1-3 | 1 stop yes at lara
+6-12 | 1 on at back
+
+# ================================================================================ people who are afraid of her
+== keeps_to_the_other_side | walk | w 60 rest 120 apart 3
+if fears_her>18 lara<22 lara>7
+1-2 | 1 stop hearnervous at lara
+4-60 | 1 go over +brisk
+4-8 | 1 on +nervous at lara
+
+== goes_back_the_way_he_came | walk | w 60 rest 90 apart 3
+if fears_her>18 lara<14
+1-2 | 1 stop stepback at lara
+6-14 | 1 back +brisk
+6-12 | 1 on +nervous at back
+
+== they_fall_silent | walk,stop,talk,stall | w 70 rest 120 apart 6
+with company
+if fears_her>14 lara<13
+2-4 | 1 stop hearnervous at lara | 2 stop stand at 1
+2-5 | 1 stop stand at down | 2 stop stand at down
+4-8 | 1 on +brisk at away | 2 on +brisk at away
+
+== leaves_by_the_back | stall,stop,sit,lean,monument | w 60 rest 160 apart 3
+if fears_her>18 lara<15
+1-2 | 1 stop hearnervous at lara
+4-60 | 1 go shop +brisk
+14-40 | 1 in shop
+2-4 | 1 stop lookround +nervous at round
+
+== takes_the_child_and_goes | walk,stop,stall | w 90 rest 200 apart 6
+with company
+if fears_her>10 lara<22 adult 2.child
+1-2 | 1 stop turnschild at 2 | 2 stop turned
+8-16 | 1 back withchild | 2 on childalong
+
+== wary_and_watching | walk,stop,kerb,lean,stall | w 24 rest 160 apart 8
+if wary lara<12 fears_her<23
+2-4 | 1 stop hearsure at lara
+4-8 | 1 on at lara
+
+== hand_on_the_bag | walk,kerb | w 24 rest 200 apart 10
+if wary bag lara<8
+2-3 | 1 on at lara
+4-8 | 1 on +brisk
+
+== looks_up_to_her_and_shakes | walk,stop,kerb | w 60 rest 200 apart 10
+if fears_her>20 admires>34 lara<12
+2-4 | 1 stop frozen at lara
+1-2 | 1 stop nod at lara
+4-8 | 1 on +nervous at lara
+
+== he_was_my_brother | walk,stop | w 60 rest 200 apart 20
+if dislikes lara<14 lara>3 in_anger>48 adult
+3-6 | 1 stop hearsure at lara
+2-3 | 1 stop breath +cross at down
+8-16 | 1 back +low at away
+
+== the_gun_in_her_hand | walk,stop,stall,kerb | w 40 rest 60 apart 4
+if armed>0 lara<16 lara>2
+2-4 | 1 stop frozen at lara
+1-2 | 1 stop stepback at lara
+8-16 | 1 back +brisk at back
+
+== constable_has_an_eye_on_her | walk,stop,kerb,lean | w 60 rest 90 apart 6
+if police wanted>12 lara<24
+3-6 | 1 stop hearsure at lara
+2-4 | 1 stop phone at lara
+4-8 | 1 on at lara
+
+== constable_wants_a_word | walk,stop | w 60 rest 300 apart 20
+if police wanted>26 lara<20
+2-12 | 1 to lara +brisk
+3-6 | 1 stop talksure at lara
+2-4 | 1 stop hearsure at lara
+3-6 | 1 stop talksure at lara
+6-12 | 1 on at back
+
+# ================================================================================ somebody lies there and does not get up
+== cannot_take_it_in | saw:death | w 50 apart 0
+if nochild
+4-9 | 1 stop frozen at it
+1-2 | 1 stop stepback at it
+3-6 | 1 stop stand at it
+8-16 | 1 back +low
+
+== hand_before_the_mouth | saw:death | w 20 apart 0
+if nochild
+4-9 | 1 stop aghast at it
+2-4 | 1 stop stand at down
+8-16 | 1 back +low
+
+== holds_him_who_cannot_stand | saw:death | w 24 apart 10
+with near 5
+if adult war>46 2.nochild
+2-3 | 1 stop handson at 2 | 2 stop grief at down
+8-16 | 1 back leads | 2 on led
+
+== points_at_her | saw:death | w 16 apart 20
+if adult cou>66 lara<30
+3-6 | 1 stop frozen at it
+1-3 | 1 stop point at lara
+8-16 | 1 back +brisk at back
+
+== old_man_takes_his_hat_off | saw:death | w 20 apart 10
+if old
+4-10 | 1 stop stand +old at it
+2-4 | 1 stop no +old at down
+8-14 | 1 on +old
+
+# ---- she has pushed in. It is worse than it sounds, and nobody says so
+== coughs_behind_her | to:queue,saw:queue | w 30 apart 0
+if nochild
+1-2 | 1 stop cough at lara
+3-6 | 1 stop stand at away
+
+== breathes_out | to:queue,saw:queue | w 26 apart 0
+if nochild
+1-2 | 1 stop breath at up
+2-4 | 1 stop stand at lara
+3-5 | 1 stop watch at down
+
+== looks_at_the_one_behind | saw:queue | w 34 apart 3
+with near 4
+if adult 2.adult
+2-3 | 1 stop shrug at 2 | 2 stop no at 1
+3-6 | 1 stop stand at lara | 2 stop stand at lara
+
+== there_is_a_queue | to:queue | w 24
+if adult step>1
+1-2 | 1 stop cough at lara
+2-4 | 1 stop talksure at lara
+3-6 | 1 stop stand at lara
+
+== child_says_what_they_think | saw:queue | w 22 apart 20
+with company
+if child 2.adult
+1-3 | 1 stop point at lara | 2 stop stand at lara
+2-3 | 1 stop stand at 2 | 2 stop calm at 1
+
+== moves_up_all_the_same | saw:queue | w 16 apart 0
+2-5 | 1 stop stand at ahead
+
+# ---- on somebody's car
+== that_is_my_car | to:car | w 40
+if adult
+2-3 | 1 stop frozen at lara
+2-9 | 1 to lara +brisk
+3-5 | 1 stop talksure at lara
+4-9 | 1 stop pace at it
+
+== my_no_claims_bonus | to:car | w 24
+if adult step<3
+2-3 | 1 stop aghast at lara
+2-4 | 1 stop no at down
+3-6 | 1 stop stand at lara
+
+== looks_up_at_her | saw:car | w 30 apart 0
+2-5 | 1 stop stand at lara
+6-12 | 1 on at back
+
+== nudge_look_at_that | saw:car | w 24 apart 5
+with company
+if adult 2.adult
+1-2 | 1 stop nudge at 2 | 2 stop stand at 1
+2-4 | 1 stop laughlow at lara | 2 stop stand at lara
+6-12 | 1 on | 2 on
+
+== get_down_from_there | saw:car | w 14 apart 30
+if old
+2-3 | 1 stop no +old at lara
+2-4 | 1 stop talksure +old at lara
+8-14 | 1 on +old
+
+== asks_whose_it_is | saw:car | w 10 apart 40
+with near 6
+if adult 2.adult
+2-4 | 1 stop talkrelaxed at 2 | 2 stop shrug at 1
+8-14 | 1 on | 2 on
+
+# ---- the police have her
+== watches_them_take_her | saw:law | w 40 apart 0
+4-9 | 1 stop stand at lara
+6-12 | 1 on at back
+
+== i_knew_it | saw:law | w 16 apart 14
+with company
+if adult 2.adult
+2-3 | 1 stop yes at 2 | 2 stop stand at lara
+3-5 | 1 stop talksure at 2 | 2 stop hearrelaxed at 1
+6-12 | 1 on | 2 on
+
+== she_never_looked_the_type | saw:law | w 14 apart 14
+with near 5
+if old 2.adult
+2-3 | 1 stop no +old at lara | 2 stop stand at lara
+3-6 | 1 stop talksad +old at 2 | 2 stop hearsad at 1
+
+== turns_the_other_way | saw:law | w 14 apart 0
+2-3 | 1 stop stand at lara
+6-12 | 1 on at away
+
+# ================================================================================ in the houses: whoever sits, looks along a shelf, queues or serves
+# where: table (sits, also at the bar) shelf (looks for something) line (waits his turn) counter (works there) floor (stands about). There back
+# means: he goes, out of the door. go, in and run are for the street. What the others do in the street two who know each other do in here as well.
+== table_cup | table | w 5 rest 30 apart 3
+if alone
+5-12 | 1 stop chairthink at down
+3-6 | 1 on at round
+
+== table_who_comes | table | w 4 rest 50 apart 4
+if alone tal>46
+3-6 | 1 stop chair at round
+
+== table_drinks | table | w 9 rest 20 apart 0
+2-4 | 1 stop tabledrink
+
+== table_eats | table | w 16 rest 60 apart 0
+if food>44
+12-30 | 1 stop tableeat at down
+
+== table_reads | table | w 7 rest 120 apart 3
+if alone age>15 books
+30-70 | 1 stop sitread at down
+
+== table_paper | table | w 4 rest 120 apart 3
+if alone age>40
+24-60 | 1 stop sitread at down
+
+== table_talk | table | w 26 rest 4 apart 0
+with company
+5-10 | 1 stop chairtalk at 2 | 2 stop chairhear at 1
+4-9 | 1 stop chairhear at 2 | 2 stop chairtalk at 1
+
+== table_talk_of_that | table | w 12 rest 14 apart 0
+with company
+if adult 2.adult
+4-8 | 1 stop chairtalk at 2 | 2 stop chairhear at 1
+2-4 | 1 stop chairthink at down | 2 stop chairthink at 1
+4-8 | 1 stop chairhear at 2 | 2 stop chairtalk at 1
+
+== table_laugh | table | w 9 rest 40 apart 4
+with company
+if in_joy>12 hum>40
+3-6 | 1 stop chairtalk at 2 | 2 stop chairhear at 1
+2-4 | 1 stop chairlaugh at 2 | 2 stop chairlaugh at 1
+2-4 | 1 stop chairhear at 2 | 2 stop chairtalk at 1
+
+== table_nothing_left_to_say | table | w 40 rest 20 apart 2
+with rel=would_leave|would_be_left_by|at_odds_with|hides_from near 2
+if adult 2.adult
+6-14 | 1 stop chairstill at down | 2 stop chairthink at away
+2-4 | 1 stop chairtalk at 2 | 2 stop chairhear at down
+5-10 | 1 stop chairthink at away | 2 stop chairstill at down
+
+== table_two_and_nobody_else | table | w 22 rest 20 apart 4
+with rel=courting|in_love_with|engaged_to near 2
+if age>17 2.age>17
+5-10 | 1 stop chairtalk at 2 | 2 stop chairhear at 1
+1-3 | 1 stop chairlaugh at 2 | 2 stop chairlaugh at down
+4-8 | 1 stop chairhear at 2 | 2 stop chairtalk at 1
+
+== table_worry | table | w 16 rest 40 apart 3
+if stress>52
+5-10 | 1 stop chairnervous at down
+3-6 | 1 stop chairthink at away
+
+== table_low | table | w 18 rest 30 apart 3
+if in_sorrow>34
+10-24 | 1 stop chairstill at down
+
+== table_swallows_it | table | w 14 rest 40 apart 3
+if in_anger>38
+4-8 | 1 stop chairnervous at away
+4-9 | 1 stop chairstill at down
+
+== table_yawn | table | w 11 rest 60 apart 3
+if rest>62
+2-4 | 1 stop chairyawn
+5-10 | 1 stop chairthink at down
+
+== table_child | table | w 14 rest 12 apart 0
+if child
+2-5 | 1 stop chair at round
+2-4 | 1 stop chairnervous at down
+
+== table_child_is_told_something | table | w 22 rest 16 apart 0
+with company
+if adult 2.child
+3-6 | 1 stop chairtalk at 2 | 2 stop chairhear at 1
+2-4 | 1 stop chairhear at 2 | 2 stop chairtalk at 1
+1-3 | 1 stop chairlaugh at 2 | 2 stop chairlaugh at 1
+
+== shelf_reads_the_back | shelf | w 8 rest 20 apart 1
+if age>7
+5-14 | 1 stop papers at down
+
+== shelf_two | shelf | w 20 rest 14 apart 0
+with company
+2-4 | 1 stop reach | 2 stop stand at 1
+3-6 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop shrug at 2 | 2 stop laughlow at 1
+
+== shelf_what_have_i_got_on_me | shelf | w 14 rest 70 apart 3
+if money>52 age>11
+3-6 | 1 stop note at down
+2-3 | 1 stop touchface at down
+
+== shelf_somebody_else_wants_it_too | shelf | w 5 rest 120 apart 6
+with stranger near 1
+if adult 2.adult courtesy>40
+1-2 | 1 stop stepback at 2 | 2 stop stand at 1
+1-3 | 1 stop invite at 2 | 2 stop nod at 1
+
+== shelf_back | shelf | w 9 rest 60 apart 3
+if comfort>44 age>40
+2-4 | 1 stop stretch at down
+
+== line_watch | line | w 10 rest 30 apart 1
+if wait>14 age>15
+1-3 | 1 stop watch
+
+== line_breath | line | w 9 rest 40 apart 1
+if wait>25 stress>34
+1-3 | 1 stop breath at round
+3-6 | 1 stop pace
+
+== line_coins | line | w 8 rest 60 apart 1
+if age>9
+3-7 | 1 stop note at down
+
+== line_after_you | line | w 9 rest 200 apart 8
+with stranger near 2
+if adult noold 2.old courtesy>48
+1-3 | 1 stop invite at 2 | 2 stop nod at 1
+
+== line_weather | line | w 9 rest 90 apart 5
+with stranger near 2
+if adult 2.adult tal>56
+2-5 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop shrug at 2 | 2 stop laughlow at 1
+
+== line_two | line | w 18 rest 10 apart 0
+with company
+3-6 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+3-6 | 1 stop hearrelaxed at 2 | 2 stop talkrelaxed at 1
+
+== line_child | line | w 12 rest 14 apart 0
+if child
+2-4 | 1 stop lookround at round
+1-3 | 1 stop scratch at up
+
+== counter_a_regular | counter | w 20 rest 24 apart 0
+with tie=custom near 5
+2-4 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+2-3 | 1 stop laughlow at 2 | 2 stop nod at 1
+
+== counter_the_usual | counter | w 16 rest 20 apart 0
+with tie=custom near 3
+1-2 | 1 stop nod at 2 | 2 stop nod at 1
+4-8 | 1 stop serve at 2
+
+== counter_wipes | counter | w 7 rest 40 apart 1
+6-14 | 1 stop wipe at down
+
+== counter_the_two_of_them | counter | w 12 rest 40 apart 2
+with rel=colleague_of|boss_of|works_under|married_to|parent_of|child_of|sibling_of near 4
+if age>15
+3-6 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+2-5 | 1 stop hearrelaxed at 2 | 2 stop talkrelaxed at 1
+
+== counter_not_while_there_are_people | counter | w 20 rest 60 apart 3
+with rel=at_odds_with|blames|cannot_stand near 4
+2-5 | 1 stop counter at down
+1-3 | 1 stop hearsure at 2 | 2 stop counter at down
+
+== counter_yawns | counter | w 10 rest 70 apart 2
+if rest>60
+2-3 | 1 stop yawn at away
+3-6 | 1 stop stand at down
+
+== counter_what_time_is_it | counter | w 8 rest 90 apart 2
+if hour>15 rest>46
+1-3 | 1 stop watch
+2-4 | 1 stop breath at down
+
+== counter_thinks_of_it | counter | w 12 rest 50 apart 2
+if stress>50
+4-9 | 1 stop think at away
+4-8 | 1 stop counter at down
+
+== counter_low | counter | w 14 rest 40 apart 2
+if in_sorrow>34
+6-14 | 1 stop stand +low at down
+4-8 | 1 stop wipe at down
+
+== counter_good_day | counter | w 8 rest 60 apart 2
+if in_joy>26
+4-8 | 1 stop counter +merry at round
+
+== counter_the_books | counter | w 6 rest 90 apart 2
+if hour>14
+8-18 | 1 stop papers at down
+
+== floor_two | floor | w 24 rest 6 apart 0
+with company
+4-8 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+4-8 | 1 stop hearrelaxed at 2 | 2 stop talkrelaxed at 1
+1-3 | 1 stop laughlow at 2 | 2 stop laughlow at 1
+
+== floor_looks_who_is_in | floor | w 6 rest 40 apart 2
+if alone
+2-4 | 1 stop lookround at round
+
+# ---- somebody comes in
+== comes_in_a_friend | table,floor,line,shelf,counter | w 30 rest 60 apart 2
+with rel=friend_of|best_friend_of|clubmate_of|school_with|next_door_to near 12 warmth>30
+1-3 | 1 stop wave at 2 | 2 stop nod at 1
+2-4 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+
+== comes_in_and_sits_with_him | table | w 26 rest 90 apart 2
+with rel=friend_of|best_friend_of|sibling_of near 3
+3-7 | 1 stop chairtalk at 2 | 2 stop chairhear at 1
+2-3 | 1 stop chairlaugh at 2 | 2 stop chairlaugh at 1
+3-7 | 1 stop chairhear at 2 | 2 stop chairtalk at 1
+
+== comes_in_one_of_the_family | table,floor,line,shelf,counter | w 26 rest 60 apart 2
+with tie=mate|child|parent|sibling|kin near 12
+1-3 | 1 stop nod at 2 | 2 stop nod at 1
+2-5 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+
+== comes_in_whom_i_owe | table,floor,line | w 34 rest 200 apart 3
+with rel=owes near 12
+if adult
+8-20 | 1 stop read at down
+2-3 | 1 stop chair at 2
+8-16 | 1 stop read at down
+
+== comes_in_whom_i_owe_and_i_was_just_going | table,floor,line,shelf | w 16 rest 300 apart 6
+with rel=owes near 12
+if adult tru<52
+2-3 | 1 stop chairnervous at 2
+10-20 | 1 back +brisk at down
+
+== comes_in_who_owes_me | table,floor,counter | w 30 rest 200 apart 3
+with rel=is_owed_by near 12
+if adult
+3-6 | 1 stop hearsure at 2
+2-4 | 1 stop think at 2
+
+== comes_in_and_i_have_not_seen_him | table,floor,line,shelf | w 34 rest 120 apart 3
+with rel=cannot_stand|fell_out_with|at_odds_with|wronged|was_wronged_by near 12
+6-14 | 1 stop chairstill at away
+
+== comes_in_and_one_of_us_goes | table,floor,shelf | w 10 rest 400 apart 6
+with rel=cannot_stand|fell_out_with near 12
+if adult courtesy>50
+3-5 | 1 stop chairstill at down
+10-20 | 1 back at away
+
+== comes_in_my_ex | table,floor,line,shelf,counter | w 34 rest 300 apart 3
+with rel=ex_of|awkward_with|new_partner_of_ex_of near 12
+2-4 | 1 stop hearnervous at 2 | 2 stop hearnervous at 1
+4-9 | 1 stop chairthink at down | 2 on at away
+
+== comes_in_the_boss | table,floor,line | w 22 rest 200 apart 3
+with rel=works_under|apprentice_of near 12
+1-3 | 1 stop nod at 2 | 2 stop nod at 1
+6-14 | 1 stop read at down
+
+== comes_in_miss | table,shelf,line | w 26 rest 200 apart 3
+with rel=pupil_of|taught_by near 12
+2-4 | 1 stop chairstill at 2 | 2 stop nod at 1
+2-4 | 1 stop chair at away
+
+== comes_in_he_whom_i_admire | table,floor,shelf,counter | w 24 rest 200 apart 3
+with rel=admires|in_love_with near 12
+if age>13 2.age>13
+2-5 | 1 stop chair at 2
+2-3 | 1 stop touchface at down
+
+== comes_in_to_take_over | counter | w 60 rest 60 apart 0
+with rel=colleague_of|boss_of|works_under|clubmate_of|friend_of|married_to|parent_of|child_of|sibling_of near 12
+if age>15
+1-2 | 1 stop nod at 2 | 2 stop nod at 1
+3-6 | 1 stop talkrelaxed at 2 | 2 stop hearrelaxed at 1
+2-4 | 1 stop yes at 2 | 2 stop talkrelaxed at 1
+
+# ---- she comes in
+== in_here_too | table,floor | w 30 rest 90 apart 3
+if fan lara<8
+2-4 | 1 stop chairhear at lara
+3-6 | 1 stop chairthink at down
+2-4 | 1 stop chair at lara
+
+== do_not_look_now | table,floor | w 34 rest 120 apart 4
+with company
+if heardof lara<9 2.age>9
+2-4 | 1 stop chairtalk at 2 | 2 stop chairhear at 1
+2-3 | 1 stop chairhear at 2 | 2 stop chair at lara
+2-4 | 1 stop chairlaugh at 2 | 2 stop chairlaugh at 1
+
+== her_again_and_welcome | counter,floor | w 34 rest 60 apart 2
+if likes knows lara<7
+1-3 | 1 stop nod at lara
+3-6 | 1 stop hearrelaxed at lara
+
+== i_know_that_plait | counter | w 26 rest 120 apart 3
+if fan lara<6
+2-3 | 1 stop doubletake at lara
+4-8 | 1 stop counter at down
+2-4 | 1 stop hearrelaxed at lara
+
+== keeps_an_eye_on_her | counter,floor | w 30 rest 60 apart 3
+if wary lara<8
+4-8 | 1 stop hearsure at lara
+3-6 | 1 stop counter at lara
+
+== not_in_the_same_room | table,floor,shelf | w 30 rest 300 apart 4
+if fears lara<7 adult
+3-5 | 1 stop chairnervous at lara
+10-20 | 1 back +brisk at away
+
+== her_guns_on_the_counter | table,floor,shelf,line,counter | w 60 rest 40 apart 0
+if armed>0 lara<12
+4-9 | 1 stop chairnervous at lara
+2-4 | 1 stop chairstill at down

@@ -7,13 +7,32 @@ independent of game saves and the game's INI files.
 
 ## In the game
 
-In Westborough press **F6** near someone. Face them to favour that person over
-a slightly closer neighbour. Check the name, type up to 240 characters, then
+The action key (**E**, or Action on a pad) speaks to whoever Lara faces. To say
+something in your own words to a neighbour in Westborough, open the typing box
+(F6 is the short cut to it), check the name, type up to 240 characters, then
 press Enter to ask or Esc to cancel. Losing focus discards the draft. English
 and Korean are supported. Without the companion, try “Who told you?”, “Did
 you see it?”, “Are you meeting anyone?” or “이웃이랑 친해요?”. Try “나 기억해요?” after returning to someone you spoke to.
 Questions about
 a report and a personal observation can produce different answers.
+
+In Kingsmere the prompt "E  Speak" comes up for somebody she faces within two
+metres who stands, sits or serves, and for one who walks by when she has kept
+him in view for a moment. There is one prompt at a time: a person, a car, a
+telephone or a thing in a room, whichever she faces most squarely. He stops,
+turns to her and greets her, and under his words stand three questions, "Say it
+yourself" for the typing box, and goodbye; up, down and E choose, on a pad too.
+Hold a walking key and she takes her leave. Somebody behind a counter has what
+he sells first, then "Have a word". No name is shown before she has heard it. All
+nine thousand have a name, a family, a week, something at stake this year, and
+a view of their neighbours; so do some three thousand who only come for the
+day. Without the companion the answers come from `trr_city/citizens.dat`. With
+it, start `world.py` with `--folk kingsmere.folk` (or put that file in
+`trr_city`, or name it in `TRR_CITY_FOLK`): the same person, played by the model
+of your choice from his sheet, or by the built-in words if there is none.
+What a citizen keeps of a talk is how often, when, about what, and how far he
+trusts Lara, never her words. `run.py citizens` in `laras_home/city` makes both
+files; `talk` and `prompt` there show what one says and what a model is sent.
 
 **F7** opens memory options. Up and down select a row, left and right change it.
 R restores defaults in the editor. Enter applies the values and Esc discards
@@ -101,7 +120,7 @@ personal history and trade expertise, in that order. Each must stand on its
 own. Keep each line within 92 characters and 150 UTF-8 bytes. Rebuild the DLL
 and restart the companion after editing shared character data.
 
-F6 examples include “직업이 뭐예요?”, “어떤 성격이세요?”, “옛날 얘기 해 주세요.”,
+Things to type in the box include “직업이 뭐예요?”, “어떤 성격이세요?”, “옛날 얘기 해 주세요.”,
 “연세가 어떻게 되세요?” and “일의 요령을 알려 주세요.” The [topics](topics.json) work offline. Job, age, temperament and past
 have fixed answers. With a model connected, trade questions draw on the
 speaker's field and years in [careers.json](careers.json). The authored
@@ -113,7 +132,7 @@ The model can decline, ask for clarification or pick an eligible acquaintance.
 
 ## Quest conversations
 
-Press F6 near Winston at the mountain track. Try “산길은 왜 막고 계세요?”,
+Open the typing box near Winston at the mountain track. Try “산길은 왜 막고 계세요?”,
 “옷방 열쇠는 어디 있죠?” or “May I go up the mountain now?” in the matching
 game language. The dressing-room key, preparations for departure and Winston's concern
 have separate topics. The appointment is at the counter of the Rust & Rain Inn
@@ -186,7 +205,7 @@ a connected model.
 
 AI is off until you choose it. In `Home.cmd` choose a provider, accept or
 change the model, set a request cap and confirm. The prompt hides the API key.
-Never paste it into F6 or the conversation window.
+Never paste it into the typing box or the conversation window.
 
 | Menu | Connection | Authentication |
 |---|---|---|
@@ -250,6 +269,53 @@ a change in evidence, character or level session. Private answers are checked
 against the current question and the resident's record. Only new schedule
 requests can replace a timetable. `--verbose` prints request counts and
 resident IDs, never keys or provider responses.
+
+## Kingsmere: what needs a model and what does not
+
+Stop before somebody and he says something first; under it stand three questions. Press **1**, **2** or **3**, or
+type your own. The three are always about him as he is that day: what is on his mind, his life, the town. Their
+answers are ready, as are the common typed questions (the way, the time, his work, his family, "are you all
+right?"), and so are the first and the last words. Advice counts: whoever trusts Lara enough may take it, and his
+matter then goes that way, in what he says, in what others say of him, and in the weeks that follow. Promise to come
+back tomorrow and he waits; do not come and he has not forgotten.
+
+A model is asked only when what is typed goes beyond that. One request carries a front that stays letter for letter
+the same while the talk lasts (the rules and his sheet, about 1,150 tokens, so a provider can keep it) and a new part
+of at most 195 tokens (this minute, how he is, what he remembers of Lara, the last words, the question). The answer
+is a line with its tone, gesture and feeling, held against his record before anybody hears it: a name, year or sum
+that is nowhere in his life is not said. If nothing comes, or it does not hold, he answers out of his record.
+
+- Limits by the price of the provider: 90,000 tokens an hour and 400,000 a day for a small model behind a key, 30,000
+  and 120,000 for a large one, 40,000 and 160,000 for a signed-in program, none for a model on this computer. Change
+  them with `--tokens-hour` and `--tokens-day` (0 for none). Past the limit people go on talking without a model.
+- `--large NAME`: a larger model of the same provider for the few turns that may change a life, at most once for each
+  stage of a matter. Without it the one model does everything.
+- Once a night one request covers up to eight people Lara has spoken with: what the day left them with. Two who are
+  listened to for five seconds go on talking by one request, kept and told on as hearsay.
+- `--prefetch` lets a model write first words before Lara has spoken. It is off, and costs about 1,300 tokens for each
+  person she stops at, spoken to or not. Without it nothing is sent until a question is asked.
+- In the window: `/budget` counts (`/사용량`), `/night` (`/밤`) goes through the day now, `/mind @k04217` (`/마음`) shows what
+  one of them remembers, and `1` `2` `3` pick a question.
+
+What is kept of a talk is what he would keep: a few words in English on what it was about, how it felt, promises and
+their days, at most 300 KB for everybody. Lara's typed words are never written to disk.
+
+Who is what to whom comes from `townsfolk/relations.txt`. "Do you know Karen Pugh?", "what is she to you?", "what do you
+think of him?" and "tell her I'm sorry" are answered without a model, over at most two people in between; a message
+arrives when the two next meet. A request holds at most eight such facts, 150 tokens, each with what he does with it: say,
+hint, hide. A line of a model that claims a wife, a brother or a friend who is none loses that sentence. Tell somebody
+what another keeps from him, and it comes back to you.
+
+People have manners. What somebody feels and what he lets a stranger see are two things (`mind.py`: courtesy, shown): an
+angry one answers more shortly and looks at the clock, one who is afraid lets Lara go first, one who envies her is more
+polite than he need be. Anger goes one step at a time, and nearly everybody leaves before he shouts. What was swallowed
+in the street is told at home in the evening, to whoever is near enough to hear it.
+
+Korean lines are not made from the English ones. `townsfolk/spoken.txt` and `spoken_on.txt` hold what is said in Korean,
+`townsfolk/korean.py` puts it together and keeps one level of politeness between a person and Lara.
+
+`test_thought.py` checks all of it against a mock server; `play_week.py kingsmere.folk` plays a week with an invented
+player and counts what it would cost.
 
 ## Ways to connect, at a glance
 

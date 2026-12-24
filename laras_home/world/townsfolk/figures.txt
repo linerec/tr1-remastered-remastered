@@ -1,0 +1,183 @@
+# The famous, as Kingsmere knows them in 1997. All of them but Lara are of the city's own invention: nobody real, nobody to be recognised.
+#
+# == key | name || Korean | what one says of them || Korean, after "X is" and before "이에요"
+# seen   how much of them there is by each road, 0..1: set paper wireless cinema books talk
+# feel   how much there is to admire, to envy, to be fond of, to be wary of, 0..2, 1 as usual
+# for    whose they are above all: hobbies of a sheet, and young old (under 20, over 60), man woman; none: anybody's
+# says   what somebody who likes them says || Korean ; and one who does not
+# on     month-day | road, how much more from then on | what it was || Korean
+
+# How much of her there is follows what the player has really done: src/city_fame.h says it (and names her adventures; nothing here may), by the
+# roads and the interest of [reach]. The numbers here are for a town that knows her well, where nobody says otherwise.
+== lara | Lara Croft || 라라 크로프트 | the one from the big house up the valley || 골짜기 위 큰 저택에 사는 사람
+seen set .62 paper .62 wireless .22 cinema .10 books .50 talk .46
+feel 1.15 1 .95 1
+for young television games
+says She looks at a thing properly before she touches it. There's not many do. || 뭐든 만지기 전에 제대로 봐요. 그런 사람 드물죠.
+says Some of us have to be home for the gas man. || 누군 가스 검침 때문에 집에 있어야 하거든요.
+
+== quiz | Dickie Thrale || 디키 스레일 | the quizmaster on 'The Last Word But One' || 퀴즈 프로 ‘끝에서 두 번째 말’ 진행자
+seen set .78 paper .22 wireless .08 cinema 0 books .02 talk .30
+feel .7 .8 1.3 .8
+for television crossword old
+says He's got a kind word for the ones who lose. That's most of us. || 진 사람한테 꼭 좋은 말을 해 줘요. 우리 대부분이 진 사람이잖아요.
+says He's read the answers. Anybody's clever who's read the answers. || 답을 미리 보잖아요. 답을 보면 누군들 못 똑똑해요.
+
+== forward | Duane Kettlewell || 드웨인 케틀웰 | Rovers' centre forward || 로버스의 중앙 공격수
+seen set .30 paper .58 wireless .40 cinema 0 books 0 talk .48
+feel 1.3 1.1 1 .6
+for rovers football man young
+says He hit the bar twice on Saturday, and I felt it in my teeth. || 토요일에 골대를 두 번 맞혔는데, 제 이가 다 울리더라고요.
+says Eleven weeks without a goal. I could do that, for half. || 십일 주째 골이 없어요. 반값이면 저도 그 정도는 해요.
+on 05-11 | paper .16 | two goals on the last day of the season || 시즌 마지막 날의 두 골
+
+== singer | Tamsin Orde || 탬신 오드 | the one who sings 'Paper Boats' || ‘종이배’를 부른 가수
+seen set .44 paper .30 wireless .70 cinema 0 books 0 talk .34
+feel 1.1 1.2 1.1 .6
+for records young guitar woman
+says I had it on till the tape went. || 테이프가 늘어질 때까지 들었어요.
+says It's one song. She's been singing it since Christmas. || 한 곡이잖아요. 크리스마스 때부터 그것만 부르고 있어요.
+
+== mayor | Edna Thwaite || 에드나 스웨이트 | the Mayor || 시장님
+seen set .10 paper .60 wireless .30 cinema 0 books 0 talk .44
+feel .6 .5 .9 1.1
+for churchgoer old
+says She opened our hall and stopped to wash up. || 우리 회관 문 여는 날 오셔서 설거지까지 하고 가셨어요.
+says It's a good chain. I've not seen what else she's got. || 목걸이는 좋더군요. 그것 말고 뭐가 있는지는 모르겠고.
+
+== news | Rosalind Keogh || 로절린드 키오 | the one who reads the six o'clock news || 여섯 시 뉴스 아나운서
+seen set .82 paper .16 wireless .06 cinema 0 books 0 talk .16
+feel 1 .7 .8 .4
+for television old
+says If she says it's all right, I go to bed. || 그분이 괜찮다고 하면 자러 가요.
+says You can't tell a thing by her face, and it's all bad. || 얼굴만 봐선 하나도 모르겠는데, 들어 보면 다 나쁜 소식이에요.
+
+== author | P. J. Hallowfield || P. J. 핼로필드 | the one who writes the murders || 추리 소설 쓰는 사람
+seen set .12 paper .20 wireless .10 cinema .04 books .92 talk .20
+feel 1.1 .8 1 .5
+for books crossword
+says I had the vicar down for it till page two hundred. || 이백 쪽까지는 목사님이 범인인 줄 알았어요.
+says It's always the one with the good shoes. || 범인은 늘 좋은 구두 신은 사람이죠.
+on 10-04 | books .06 | the new one's out: 'A Cold Supper' || 새 책 ‘식은 저녁’이 나옴
+
+== gardener | Sorrel Binney || 소럴 비니 | the gardener on the television || 텔레비전 정원사
+seen set .52 paper .24 wireless .20 cinema 0 books .30 talk .24
+feel 1 .9 1.3 .2
+for gardening old
+says She talks to a slug as if it had a point. || 민달팽이한테도 할 말이 있을 거라는 듯이 얘기해요.
+says Give me four men and a lorry and I'd have roses. || 장정 넷에 트럭 한 대면 저도 장미를 피우죠.
+
+== boxer | Clarence Abara || 클래런스 아바라 | the boxer, from Gasworks Road || 개스웍스 로드 출신 권투 선수
+seen set .32 paper .44 wireless .22 cinema 0 books 0 talk .46
+feel 1.3 .9 1.1 1.3
+for man young bets pub
+says He used to run past here with a brick in each hand. He'd say good morning. || 양손에 벽돌을 들고 이 앞을 뛰어다녔어요. 인사는 꼭 했죠.
+says There's cleverer ways to get a nose like that. || 코가 그렇게 될 방법이야 더 쉬운 것도 많죠.
+on 10-18 | set .20 | eleven rounds, and he won on points || 십일 회까지 가서 판정승
+
+== weather | Fergus Mackendrick || 퍼거스 매켄드릭 | the weatherman || 날씨 아저씨
+seen set .76 paper .06 wireless .14 cinema 0 books 0 talk .28
+feel .5 .5 1.2 1
+for television gardening walker
+says He says sorry for the rain, as if he'd brought it. || 비가 온다고 사과를 해요. 자기가 가져온 것처럼.
+says He said 'bright'. Look at it. || ‘맑음’이랬는데, 보세요, 지금.
+
+== landlady | Dinah Prowle || 다이나 프라울 | the landlady in 'Harbour Row', on the television || 연속극 ‘항구 골목’의 술집 여주인
+seen set .80 paper .38 wireless .04 cinema 0 books 0 talk .44
+feel .9 .9 1.2 .6
+for television woman old
+says I know it's not a real pub. I'd still not cross her. || 진짜 술집이 아닌 건 아는데, 그래도 그 사람한텐 못 대들겠어요.
+says Four weddings in that street since August. Who does the washing? || 팔월부터 그 골목에서 결혼식이 네 번이에요. 빨래는 누가 하고요?
+on 12-25 | set .10 | she threw him out on Christmas Day || 크리스마스에 남자를 내쫓음
+
+== inspector | Rupert Stanier || 루퍼트 스태니어 | the one who plays the Inspector with the bad knee || 무릎 아픈 형사로 나오는 배우
+seen set .66 paper .26 wireless .02 cinema .20 books .02 talk .28
+feel .9 .7 1.1 .3
+for television books woman
+says He never runs. I like that in a man. || 절대 뛰질 않아요. 전 그런 사람이 좋더라고요.
+says My husband had a bad knee. Nobody made eight series of it. || 저도 무릎이 아픈데, 아무도 드라마 여덟 편을 안 찍어 주던데요.
+
+== cook | Bettina Lumley-Shaw || 베티나 럼리쇼 | the cook with the enormous pans || 엄청 큰 냄비로 요리하는 방송인
+seen set .56 paper .24 wireless .10 cinema 0 books .28 talk .24
+feel .9 1.1 .9 .5
+for baking television woman
+says 'If it's burnt, call it French.' I've lived by that. || ‘타면 프랑스식이라고 하세요.’ 저도 그렇게 살아요.
+says Eleven eggs. Where does she shop? || 달걀 열한 개라니, 장을 어디서 본대요?
+
+== comic | Arthur Squibb || 아서 스큅 | the comic, with the hat || 모자 쓴 희극 배우
+seen set .58 paper .20 wireless .30 cinema .06 books 0 talk .34
+feel .9 .6 1.4 .4
+for old pub television
+says He only has to look at a chair. || 의자를 쳐다보기만 해도 웃겨요.
+says I laughed in 1971. || 1971년에 한 번 웃었네요.
+
+== snooker | Dougie Sparrowhawk || 두기 스패로호크 | the snooker player || 당구 선수
+seen set .46 paper .28 wireless .06 cinema 0 books 0 talk .28
+feel 1.2 .9 1 .5
+for snooker pub man bets
+says He looks at it so long you think he's died, and then it goes in. || 하도 오래 봐서 죽은 줄 알았는데, 그러고는 넣어요.
+says That's an afternoon, that is, watching a man bend over. || 남자 허리 굽히는 거 보느라 오후가 다 가죠.
+on 05-05 | set .16 | he won it, at one in the morning || 새벽 한 시에 우승
+
+== morning | Gus Tennant || 거스 테넌트 | mornings on Radio Kingsmere || 라디오 킹스미어 아침 방송 진행자
+seen set 0 paper .16 wireless .88 cinema 0 books 0 talk .28
+feel .6 .5 1.4 .3
+for car baking home
+says He's been in my kitchen every morning since 1983. || 1983년부터 매일 아침 우리 부엌에 와 있는 사람이에요.
+says Nobody's that pleased about a Tuesday. || 화요일에 그렇게 기쁜 사람이 어딨어요.
+
+== professor | Ottoline Speke || 오털라인 스피크 | the professor with the comet || 혜성 얘기하는 교수
+seen set .34 paper .30 wireless .28 cinema 0 books .36 talk .14
+feel 1.2 .5 .9 .4
+for books birds photography_h computers_h
+says She said 'we don't know' and she was so happy about it. || ‘저희도 모릅니다’ 하는데, 그렇게 행복해 보일 수가 없었어요.
+says It's a light. We had it out, we looked, it went in. || 그냥 불빛이잖아요. 나가서 보고, 들어왔죠.
+
+== jockey | Shay Costigan || 셰이 코스티건 | the jockey || 경마 기수
+seen set .26 paper .40 wireless .24 cinema 0 books 0 talk .28
+feel 1.1 .9 .9 .9
+for bets pub man
+says I've had a pound on him since he was a boy. || 꼬마 때부터 저 친구한테 일 파운드씩 걸었어요.
+says He's cost me a bicycle. || 저 사람 때문에 자전거 한 대가 날아갔어요.
+
+== member | Harriet Coyne || 해리엇 코인 | the one who's standing for Parliament || 국회의원 선거에 나온 사람
+seen set .16 paper .54 wireless .30 cinema 0 books 0 talk .36
+feel .8 .5 .7 1.5
+for churchgoer crossword
+says She knocked on every door in Tern Street, and sat down in ours. || 턴 스트리트 집집마다 문을 두드리더니, 우리 집에선 앉았다 갔어요.
+says They're all for the library till the second of May. || 다들 오월 이 일까지만 도서관 편이죠.
+on 05-01 | paper .20 | she got in, by four hundred || 사백 표 차로 당선
+
+== star | Anton Delacourt || 앤턴 델라코트 | the film star || 영화배우
+seen set .34 paper .42 wireless .10 cinema .90 books .04 talk .34
+feel 1.1 1.4 1 .8
+for cinema_goer young woman
+says He looked straight at row F. || F열을 똑바로 쳐다봤다니까요.
+says He's five foot four. It's all boxes. || 키가 백육십이래요. 다 상자 밟고 선 거예요.
+
+== children | Tilly Hargreave || 틸리 하그리브 | the one on children's television, with the goose || 거위랑 나오는 어린이 방송 진행자
+seen set .62 paper .08 wireless 0 cinema 0 books .10 talk .20
+feel .9 .4 1.6 .1
+for young drawing
+says The goose bit the Prime Minister. I've got it on tape. || 거위가 총리를 물었어요. 테이프에 녹화해 놨어요.
+says It's the goose I watch it for. || 전 거위 보려고 봐요.
+
+== evie | Evie Larkspur || 이비 라크스퍼 | the one who sang in the war || 전쟁 때 노래하던 가수
+seen set .20 paper .16 wireless .46 cinema 0 books .10 talk .24
+feel 1.3 .4 1.6 .1
+for old records churchgoer
+says She sang on the quay in 1943, in the rain. My mother held her music. || 1943년에 비 맞으면서 부두에서 노래했어요. 악보는 우리 어머니가 들고 계셨고.
+says My gran cries at her. I go out in the yard. || 할머니가 그 노래만 들으면 우세요. 전 마당에 나가죠.
+
+# ================================================================ [reach]
+# How far each road goes with somebody: to begin with, and what adds to it. hobbies and states of a sheet (work home retired idle school), young old,
+# tal the talkative. 0..1. What there is of somebody by a road, times how far that road goes, and all six together: that is how much he knows of them.
+[reach]
+set      | .42 | television .46 ; home .12 ; retired .12 ; idle .14 ; young .10 ; books -.08 ; walker -.05 ; pub -.04
+paper    | .46 | old .14 ; crossword .16 ; bets .12 ; churchgoer .05 ; young -.26 ; school -.06
+wireless | .36 | old .14 ; car .14 ; home .16 ; baking .10 ; records .12 ; young -.04
+cinema   | .10 | cinema_goer .60 ; young .12 ; old -.05
+books    | .14 | books .56 ; crossword .10 ; school .14 ; photography_h .06
+talk     | .40 | tal .30 ; pub .16 ; tea .05 ; churchgoer .08
+# not a road, but what he cares for: old stones, foreign parts, danger
+interest | .22 | books .16 ; photography_h .10 ; models .08 ; drawing .06 ; walker .08 ; games .16 ; cycling .05 ; young .16 ; old .04 ; school .10 ; brave .26 ; cinema_goer .06

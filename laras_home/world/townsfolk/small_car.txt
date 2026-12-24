@@ -1,0 +1,258 @@
+# Lara's open car, the Eldermere Six of 1935, and what the town has to say about it. Syntax as in small.txt.
+# Its first owner was Harriet Croft, her great-aunt: bought new, driven by herself until 1961, on market days, in the middle of the road, hood
+# down in any weather. Nobody has seen it for the thirty-six years since. More than that nobody here knows, and nobody says what it is worth.
+# What one sees: wire wheels, the spare at the back, running boards, a long bonnet with a strap, two big lamps on a bar, a horn under each and a
+# bulb horn, two seats, two doors hung the wrong way round, a hood that lies folded and never goes up, no indicators. Its colour can be changed.
+# What one hears: idling, one of the six misses now and then, always the same; when she puts her foot down all six are there.
+#
+# car_here: it stands or runs near by   car_saw: he has seen it on another day   car_said: and said something to her about it
+# car_told: he has not, but {carsrc}, who is close to him, has   car_stop car_market: it stands by a bus stop, in the market
+# heard_ear heard_law heard_rival: what the mechanic, the constable, the man with the coupe said to her has gone round
+# ears: he mends engines   constable   rich: he has a new car of his own and the money for it   by61: old enough, and here before it was put away
+#
+# The first eight are said in the street, to her or after her (city::life_her_car): one breath, and nothing that wants an answer at once.
+
+== car_pass | merry
+ | Well, look at that. || 이야, 저것 좀 봐요.
+ | They don't make them like that. || 요즘엔 저런 차 안 나오죠.
+ | It's never still going! || 저게 아직도 굴러가네!
+ | Make way for her ladyship. || 어디 귀한 분이 지나가시나 했네요.
+a>17 a<45 | I've only seen those in films. || 저런 차는 영화에서만 봤는데.
+a>45 | That takes me back. || 저거 보니까 옛날 생각 나네요.
+hum+ | Does it take coal? || 석탄 넣고 가는 거예요?
+hum+ | You want a scarf for that. A long one. || 목도리라도 휘날리셔야죠.
+war+ | That's cheered me up, that has. || 덕분에 기분 좋아졌어요.
+tal- | Nice. || 좋네요.
+tal+ | Slow down! I want a proper look! || 천천히 가세요! 구경 좀 하게요!
+wor+ | There's no belts in it! Go steady! || 안전벨트도 없잖아요! 살살 가세요!
+blunt | Some of us are trying to cross. || 저 좀 건넙시다.
+pri+ | Now that is a motor car. || 차라면 저래야죠.
+rain | You're getting wet! || 비 다 맞으시네요!
+rain hum+ | You've left the lid off! || 뚜껑은 집에 두고 오셨어요?
+snow | In this? You want your head looking at. || 눈 오는데 그걸 타고 나오셨어요?
+fog | I heard it before I saw it. || 안개 속에서 뭐가 오나 했어요.
+hot !rain | That's the way to do it, today. || 오늘 같은 날엔 그게 최고죠.
+morning weekend | Who's getting married? || 오늘 누구 결혼해요?
+night | I thought it was a ghost. With headlamps. || 유령인 줄 알았어요. 앞등 달린 유령이요.
+h_car | Wire wheels! Look at those! || 와이어 휠이네! 세상에!
+h_photography_h | Go round again! I'd no film in! || 한 바퀴만 더 돌아 주세요! 필름이 없었어요!
+h_cycling | Mind my elbow with that running board! || 발판에 제 팔꿈치 걸리겠어요!
+visitor | Is this in the leaflet? || 이거 안내 책자에 있던가요?
+car_saw | There it goes again. || 또 지나가시네요.
+car_saw | Still going, then! || 아직 잘 굴러가네요!
+car_saw war+ | I knew it was you. I heard it from the corner. || 모퉁이에서 소리 듣고 바로 알았어요.
+car_saw tal+ | I've told everybody about you! || 제가 여기저기 다 얘기했어요!
+car_saw hum+ | Late for nineteen thirty-six? || 1936년에 늦으셨어요?
+car_saw blunt | Oh, it's that again. || 또 그 차네.
+
+== car_boys | merry
+a<14 | How fast does it go? || 그거 얼마나 빨라요?
+a<14 | Do the horn! Go on! || 빵빵 해 주세요! 한 번만요!
+a<14 | Where's the roof? || 지붕은 어디 갔어요?
+a<14 | It's got a wheel on its back! || 등에 바퀴를 메고 있어!
+a<14 | Is it out of the museum? || 박물관에서 나왔어요?
+a<14 | Look at its eyes! || 눈 되게 크다!
+a<14 | It's got a belt on! || 허리띠도 찼어!
+a<14 tal- | Wow. || 우와.
+a<14 rain | You'll have to bail it out! || 물 퍼내야겠다!
+a<14 snow | It's snowing in your car! || 차 안에 눈 와요!
+a<14 car_saw | It's the old car! It's her! || 그 차다! 또 왔다!
+a<14 car_saw | Do the horn again! || 빵빵 또 해 주세요!
+a<14 car_saw | I drew it! I drew all the wheels! || 저 그 차 그렸어요! 바퀴도 다 그렸어요!
+a>13 a<18 | What'll it do? || 그거 얼마나 나가요?
+a>13 a<18 | My dad would cry. || 우리 아빠가 보면 울걸요.
+a>13 a<18 | That's actually all right, that is. || 어, 좀 멋있는데요.
+a>13 a<18 tal- | Cool. || 멋있다.
+a>13 a<18 hum+ | Has it got a tape player? || 카세트는 돼요?
+a>13 a<18 car_saw | It's you again. Give it some! || 또 오셨다. 한번 밟아 주세요!
+
+== car_year | warm look_round
+ | That's an Eldermere Six. Nineteen thirty-five. || 엘더미어 식스네요. 1935년형.
+ | Thirty-five. I'd know that bonnet anywhere. || 1935년형이에요. 보닛만 봐도 알죠.
+local | They built those here, you know. In Kingsmere. || 저거 여기서 만든 차예요. 킹스미어에서요.
+by61 | That's never old Miss Croft's? || 설마 크로프트 댁 할머님 차예요?
+by61 | It came by every Thursday, that car. I used to wait for it. || 목요일마다 저 차가 왔어요. 기다렸다가 봤죠.
+by61 | It overtook me once. I was on a bicycle, going downhill. || 저 차한테 추월당한 적이 있어요. 자전거로 내리막 달리다가요.
+by61 | We used to stop the football to let that by. || 어릴 때 공 차다가도 저 차가 오면 다들 비켰어요.
+by61 | Nineteen sixty-one, I last saw that. I had hair. || 저 차 마지막으로 본 게 1961년이에요. 그땐 저도 머리숱이 많았는데.
+visitor | My father wanted one of those. He got a bicycle. || 저희 아버지가 저 차를 갖고 싶어 하셨어요. 자전거를 사셨고요.
+tal- | Thirty-five, that. || 35년형이네.
+hum+ a>61 a<64 | Nineteen thirty-five! So am I. It's had fewer bits done. || 1935년형이면 저랑 동갑이네요. 고친 데는 제가 더 많아요.
+hum+ by61 | Tell it I said hello. It won't remember me. || 저 차한테 안부 좀 전해 주세요. 저는 기억 못 하겠지만.
+car_saw | Here she comes. I listen out for her now. || 또 왔네요. 요즘은 소리가 나나 귀 기울이게 돼요.
+car_saw by61 | You take that corner better than old Miss Croft did. || 모퉁이는 크로프트 댁 할머님보다 잘 도시네요.
+car_said | Thirty-five. I told you that, didn't I? || 1935년형이에요. 아, 이 얘기 했죠?
+
+== car_kerb | plain
+ | Is that yours? || 저 차, 본인 거예요?
+ | You can't lock that, can you? || 저건 문 잠가도 소용없겠네요.
+ | The doors are on backwards. || 문이 거꾸로 달렸네요.
+ | Leave it there. It's the best thing in the street. || 거기 세워 두세요. 거리가 다 훤하네요.
+ | I'd never get that in there. || 저라면 거기 못 대요.
+ | It's as long as a bus. || 버스만큼 기네요.
+hum+ | You'll have a crowd when you come back. Leave a hat out. || 이따 오시면 구경꾼이 모여 있을걸요. 모자라도 놔두세요.
+hum+ | Two seats. That settles who's not coming. || 자리가 둘뿐이네요. 누굴 떼 놓고 올지 고민은 없겠어요.
+war+ | Somebody's looked after that. || 누가 참 아껴서 탔나 봐요.
+wor+ | You're never leaving it with no roof on? || 지붕도 없는데 그냥 두고 가시게요?
+tal- | Nice motor. || 차 좋네요.
+tal+ | I've got to ring somebody about this. || 이건 어디 전화해서 얘기해야겠어요.
+blunt | It's in the way, that. || 길 막고 있네요, 저 차.
+pri+ | One wants to walk round that slowly. || 저런 차는 한 바퀴 천천히 돌면서 봐야죠.
+rain | It'll be a bath, when you get back. || 이따 오시면 욕조가 돼 있겠는데요.
+snow | You'll come back to a snowman in the driving seat. || 이따 오시면 운전석에 눈사람이 앉아 있겠어요.
+night | They'll have heard you in the next street. || 옆 동네에서도 다 들었겠어요.
+h_car | May I look? I won't touch. || 좀 봐도 돼요? 안 만질게요.
+h_dog | He'll want to jump in. He thinks it's his. || 우리 개가 보면 바로 뛰어올라 앉을 거예요.
+visitor | We've taken more pictures of that than of the Minster. || 대성당보다 이 차를 더 많이 찍었어요.
+car_told | So that's the one. {carsrc} said. || 아, 이 차구나. {carsrc}[이] 얘기하더라고요.
+car_saw | It's back. Everybody'll be out in a minute. || 또 왔네요. 금방 다들 나와서 구경할 거예요.
+car_saw | I've told everybody about that car. || 저 차 얘기, 제가 여기저기 다 했어요.
+car_said | I still think the doors are on backwards. || 다시 봐도 문은 거꾸로 달렸어요.
+
+== car_law | plain
+ | You can't leave that there. …How long will you be? || 거기 대시면 안 되는데. …얼마나 계실 거예요?
+ | Two minutes. I walk slowly. || 2분 드릴게요. 제가 걸음이 좀 느려요.
+ | Is that parked, or did you just stop? || 주차하신 거예요, 그냥 멈추신 거예요?
+ | I ought to say something. Give me a minute, I'm looking at it. || 뭐라고 말씀을 드려야 되는데, 잠깐만요. 구경 좀 하고요.
+ | No indicators, I notice. || 방향 지시등이 없네요.
+ | There's nothing about those in the book. I've looked. || 이런 차는 규정집에도 안 나와요. 찾아봤어요.
+hum+ | I started writing you a ticket. It turned into a letter to my mother. || 딱지를 쓰다 보니까 저희 어머니한테 쓰는 편지가 됐네요.
+hum+ | That's one vehicle, is it? It's in two streets. || 저게 차 한 대 맞죠? 길 두 개에 걸쳐 있는데.
+blunt | Not there. || 거기 말고요.
+tal- | Ten minutes. || 10분이요.
+pri+ | I shall be coming back this way. || 이따 이 길로 다시 옵니다.
+war+ | I'll not say anything. But it's got a lot of nose, so mind the corner. || 뭐라고는 안 할게요. 근데 코가 기니까 모퉁이는 피해 주세요.
+car_stop | That's a bus stop. The bus is bigger than you. || 거긴 버스 정류장이에요. 버스가 더 커요.
+car_stop | The nine wants to stop there, and he's been driving longer. || 거긴 9번 버스 자리예요. 기사님이 기다려 주실 분도 아니고요.
+car_market marketday | It's market day. You'll come back to a cabbage on the seat. || 오늘 장날이에요. 이따 오시면 의자에 배추가 앉아 있을 거예요.
+night | You'll want your lamps on, going home. || 가실 때 앞등 꼭 켜세요.
+rain | You'd better not be long. It's filling up. || 빨리 다녀오세요. 차에 물 차요.
+car_saw | You again. It's not got any shorter. || 또 오셨네요. 차는 여전히 기네요.
+car_said | We've had this conversation. || 이 얘기, 저번에도 했죠.
+car_said hum+ | I've told them at the station about you. They want a photograph. || 서에 가서 얘기했더니 사진 한 장 찍어 오래요.
+
+== car_rival | curt
+ | Very pretty. Mine's got a heater. || 예쁘네요. 제 차엔 히터가 있어요.
+ | I've just bought a coupé. New. It came with a roof. || 저 얼마 전에 쿠페 뽑았어요. 새 차요. 지붕도 달려 있고요.
+ | Six cylinders? Mine's got sixteen valves. || 6기통이에요? 제 건 밸브가 열여섯 개예요.
+ | They're all looking at yours. Mine's the silver one. Over there. No, there. || 다들 그 차만 보네요. 제 건 저기 은색이요. 아니, 그 옆에요.
+ | It goes, I suppose. || 뭐, 가긴 가나 봐요.
+hum+ | I can lock mine from across the road. Nobody's ever waved at it. || 제 차는 길 건너에서도 잠겨요. 손 흔들어 주는 사람은 없지만요.
+blunt | Isn't there a museum short of one of those? || 어디 박물관에서 찾고 있지 않아요?
+tal- | Mine's faster. || 제 게 더 빨라요.
+pri+ | Mine is this year's. || 제 차는 올해 나온 거예요.
+war+ | All right. I'd swap. For an afternoon. || 그래요, 바꾸고 싶어요. 딱 반나절만요.
+rain | I'm quite dry, in mine. || 제 차는 비가 안 들어와요.
+hot !rain | Mine's got air conditioning. I had to shut the windows to feel it. || 제 차엔 에어컨도 있어요. 창문을 닫아야 티가 나지만.
+night | Mine's got a little light for the ashtray. || 제 차는 재떨이에도 불이 들어와요.
+car_saw | Still on the road, is it? || 아직 굴러다니네요.
+car_saw | I've had mine washed. In case you came by. || 저 세차했어요. 혹시 지나가실까 봐요.
+car_said | I counted. Eleven people looked at yours. One looked at mine, and he was looking for his bus. || 제가 세어 봤어요. 그 차는 열한 명이 봤고, 제 차는 한 명이요. 그 사람도 버스 찾던 거였어요.
+
+== car_ear | plain listen
+ | You're on five. One of them's having a rest. || 다섯 기통으로 도네요. 하나가 쉬고 있어요.
+ | Hear that? Every few seconds. Always the same one. || 들리세요? 몇 초에 한 번씩이요. 늘 같은 놈이에요.
+ | It'll be all six when you put your foot down. || 밟으면 여섯 다 돌 거예요.
+ | One of your six comes and goes. I'd leave it. I like it. || 여섯 중에 하나가 왔다 갔다 하네요. 그냥 두세요. 전 듣기 좋아요.
+hum+ | Five working and one watching. It's just like our place. || 다섯은 일하고 하나는 구경하네요. 저희 정비소랑 똑같아요.
+tal- | Five and a half. || 다섯 개 반.
+tal+ | Don't tell me! Don't tell me. …It's the plug. || 잠깐만요, 말하지 마세요. …플러그예요.
+wor+ | I shan't sleep now. Which one is it? || 오늘 잠은 다 잤네. 몇 번이 저러는 거지?
+pri+ | That's not a fault. That's a voice. || 저건 고장이 아니에요. 목소리죠.
+war+ | You can hear she's pleased to be out. || 오랜만에 나와서 신난 소리네요.
+blunt | That wants seeing to. || 손 좀 봐야겠는데요.
+car_saw | Still on five, then. || 여전히 다섯 기통이네요.
+car_said | I've been thinking about that sixth one. || 그 여섯 번째 놈, 계속 생각나더라고요.
+
+# She has sounded the bulb horn: whoever is near, the children first.
+== car_horn | merry
+a<14 | Again! Again! || 또요! 또요!
+a<14 | She did it! She did it! || 해 줬다! 진짜 해 줬다!
+a<14 | It sounds like a goose! || 거위 소리 난다!
+a<14 | Honk! || 빵!
+a<14 tal- | …Again? || …한 번 더요?
+a>13 a<18 | Ha! That's brilliant. || 하하, 최고다.
+ | I nearly dropped my shopping. || 장바구니 떨어뜨릴 뻔했네요.
+ | Good heavens. || 아이고, 깜짝이야.
+hum+ | And good morning to you. || 네, 저도 반가워요.
+hum+ | There's a goose in it. || 저 안에 거위 있죠?
+war+ | Oh, do it again! || 한 번만 더 해 주세요!
+wor+ | My heart! || 아이고, 심장이야!
+tal- | Heard you. || 들었어요.
+blunt | All right, all right. || 알았어요, 알았어.
+by61 a>49 | That's the one. I'd know it in my sleep. || 저 소리예요. 자다가도 알아듣죠.
+constable | That's for emergencies. …Go on, once more. || 그건 위급할 때 쓰는 거예요. …한 번만 더 해 보세요.
+rich | Mine's louder. || 제 차 경적이 더 커요.
+h_dog | Now you've set him off. || 우리 개가 대답하겠네요.
+visitor | Was that a ship? || 방금 배예요?
+
+# ---- the first thing he says when she speaks to him
+== car_hello | warm
+car_here !car_said | Hello. Is that yours, over there? || 안녕하세요. 저기 저 차, 본인 거예요?
+car_here !car_said | Hello. I was just looking at your car. || 안녕하세요. 안 그래도 저 차 구경하고 있었어요.
+car_here !car_said war+ | Hello! You've made my day, you and that car. || 안녕하세요! 저 차 덕분에 오늘 하루가 즐겁네요.
+car_here !car_said a>60 by61 | Hello. I've not seen that car since nineteen sixty-one. || 안녕하세요. 저 차, 1961년 이후로 처음 보네요.
+car_here a<14 | Hello! Is that your car? Really yours? || 안녕하세요! 저 차 {sis} 거예요? 진짜로요?
+car_here car_said | Hello again. You've brought it, then. || 또 뵙네요. 오늘도 타고 오셨네요.
+car_here ears | Hello. I could hear you'd come. || 안녕하세요. 소리 듣고 오신 줄 알았어요.
+car_here constable | Hello. It's about your car. No, it isn't. I only like saying it. || 안녕하세요. 저 차 때문에 그러는데요. 아니, 별건 아니고, 그냥 말해 보고 싶었어요.
+!car_here car_saw !car_said | You're the one with the old car. || 그 옛날 차 타시는 분이죠?
+!car_here car_saw | Hello. No car today? || 안녕하세요. 오늘은 차 안 가져오셨어요?
+!car_here car_saw hum+ | You're on foot. Has it been called up? || 오늘은 걸어오셨네요. 차는 쉬는 날이에요?
+!car_here car_saw rain | No car today? Very wise. || 오늘은 차 두고 오셨네요. 잘하셨어요.
+!car_here car_saw a<14 | Where's the car? || 차는요? 그 엄청 긴 차!
+!car_here car_said | On foot? I'd got used to hearing you come. || 오늘은 걸어오셨네요. 소리로 알아채는 게 버릇이 됐는데.
+!car_here car_said constable | Where have you left it this time? || 이번엔 어디다 세우셨어요?
+!car_here car_said ears | How's the sixth one? || 그 여섯 번째 놈은 좀 어때요?
+!car_here car_said rich | Did you see mine, outside? The silver one? || 밖에 제 차 보셨어요? 은색이요.
+!car_here car_told | {carsrc} says you've got old Miss Croft's car going. || {carsrc}[이] 그러던데, 크로프트 댁 할머님 차를 타고 다니신다면서요?
+!car_here car_told | Are you the one with the car? {carsrc} hasn't stopped about it. || 그 차 타시는 분이에요? {carsrc}[이] 만날 때마다 그 얘기만 해요.
+!car_here car_told a<14 | {carsrc} saw your car and I didn't! || {carsrc}[은] 그 차 봤다는데 저만 못 봤어요!
+
+# ---- what she can ask
+== her_car | warm
+en my car, about my car, my old car, that car, the old car, old motor, eldermere, my motor, seen the car, like the car, like my car, think of the car, think of my car
+ko 제차, 내차, 저차, 그차, 우리차, 엘더미어, 오래된차, 옛날차, 오픈카, 타고온차, 이차어때
+car_here/car_saw | It's the sort of car you wave at before you know you've done it. || 보고 있으면 저도 모르게 손을 흔들게 되는 차예요.
+car_here/car_saw | It's longer than our kitchen. || 저희 집 부엌보다 길어요.
+car_here/car_saw | I like its face. It looks surprised to be here. || 얼굴이 좋아요. 여기 왜 왔나 싶은 표정이잖아요.
+car_here/car_saw !h_car | I don't know about cars. I know what I like looking at, though. || 차는 잘 몰라요. 근데 보기 좋은 건 알죠.
+car_here/car_saw h_car | Wire wheels, spare on the back, louvres down the side. I could look at it all day. || 와이어 휠에, 뒤에 예비 바퀴에, 옆구리 환기창까지. 하루 종일 봐도 안 질려요.
+car_here/car_saw hum+ | Lovely. Where does the shopping go? || 멋있죠. 근데 장 본 건 어디다 실어요?
+car_here/car_saw wor+ | I'd be thinking about the rain the whole time. || 저라면 타는 내내 비 올까 봐 걱정했을 거예요.
+car_here/car_saw pri+ | It's not for the likes of me. But there ought to be one. || 제가 탈 차는 아니지만, 세상에 한 대쯤은 있어야죠.
+car_here/car_saw tal- | It's all right, that. || 괜찮던데요.
+car_here/car_saw blunt | It takes up two spaces. || 자리를 두 칸이나 차지하던데요.
+car_here/car_saw a<14 | It's the best car in the world! || 세상에서 제일 좋은 차예요!
+car_here/car_saw a<14 | It's got a face! || 그 차는 얼굴이 있어요!
+car_here/car_saw a>13 a<18 | It's better than my dad's. Don't tell him. || 우리 아빠 차보다 나아요. 아빠한텐 말하지 마세요.
+car_here/car_saw ears | Five of them get on with it, and one sulks. Don't let anybody cure it. || 다섯은 잘 도는데 하나가 삐쳐 있어요. 고치지 마세요, 그거.
+car_here/car_saw constable | It's a fine car. It's where it stands that I lie awake over. || 차야 훌륭하죠. 세우는 데가 문제지.
+car_here/car_saw rich h_car | Charming. I'd want a roof, myself. || 매력은 있죠. 저라면 지붕은 있어야겠지만요.
+car_here/car_saw a>60 by61 | It was the smartest thing in the town, once. I don't know that it isn't still. || 옛날엔 이 동네에서 제일 근사한 물건이었어요. 지금도 그럴지 몰라요.
+car_saw heard_ear | It only runs on five of its six, they say. Same as me. || 여섯 기통 중에 다섯만 돈다면서요. 저도 그래요.
+car_saw heard_law | They say the constable stood looking at it for ten minutes. On duty. || 순경이 근무 시간에 그 앞에 10분은 서 있었다던데요.
+car_told | I've only heard. {carsrc} did the noise for me. || 저는 얘기만 들었어요. {carsrc}[이] 소리까지 흉내 내더라고요.
+car_told a<14 | {carsrc} says it's got a face. Has it? || {carsrc}[이] 그 차에 얼굴이 있대요. 진짜예요?
+car_told a<14 | I've not seen it! Everybody's seen it but me! || 저는 못 봤어요! 저만 빼고 다 봤대요!
+!car_here !car_saw !car_told | What car's that? || 무슨 차요?
+!car_here !car_saw !car_told | I've not seen it. Is it a good one? || 못 봤는데요. 좋은 차예요?
+!car_here !car_saw !car_told a<14 | Have you got a car? || 차 있어요?
+
+== whose_car | plain think
+en whose car, whose was it, who had it before, who drove it, whose car was, great aunt, great-aunt, my aunt, harriet, old miss croft, know that car, know this car, remember the car, remember that car, remember my aunt
+ko 누구차, 누구거였, 누가타던, 차주인, 원래주인, 고모할머니, 해리엇, 차기억, 차아세요, 차아시, 차본적
+a>49 by61 | The old Miss Croft's. You heard it, and then you saw it, and then you got out of the way. || 크로프트 댁 할머님 차잖아요. 소리가 먼저 들리고, 그다음에 차가 보이고, 그다음엔 다들 비켰죠.
+a>49 by61 | She came in to market in it, Thursdays. Down the middle of the road. || 목요일 장날마다 그 차로 오셨어요. 길 한가운데로요.
+a>49 by61 | Old Miss Croft had the hood down whatever it was doing. I've seen her go by with snow on her hat. || 크로프트 댁 할머님은 비가 오나 눈이 오나 지붕을 안 씌우셨어요. 모자에 눈을 얹고 지나가시는 것도 봤어요.
+a>49 by61 | One Thursday it didn't come. Sixty-one, that was. It was very quiet. || 어느 목요일에 안 오더라고요. 1961년이요. 동네가 어찌나 조용하던지.
+a>49 by61 tal- | Old Miss Croft's. || 크로프트 댁 할머님 거요.
+a>55 by61 hum+ | The old Miss Croft's. She gave way once. It was a funeral. || 크로프트 댁 할머님 차죠. 딱 한 번 길을 비켜 주셨어요. 장례 행렬한테요.
+a>17 a<50 local | The old Miss Croft's, they say. I'm too young, for once. || 크로프트 댁 할머님 차였다면서요. 저는 어려서 못 봤어요. 어려서 못 한 게 오랜만이네요.
+a>17 a<50 local | Your great-aunt's, wasn't it? The older ones talk of nothing else. || 고모할머니 되시는 분 차였다면서요? 어르신들이 요즘 그 얘기만 해요.
+a>49 local !by61 | The old Miss Croft's, they say. I came here too late for it. || 크로프트 댁 할머님 차였다던데요. 저는 그 뒤에 이사 와서 못 봤어요.
+a>17 a<50 local tal- | Some Miss Croft or other. || 크로프트 댁 어느 분 거라던데요.
+a>17 visitor | I've no idea. I'd like it to be a long story, though. || 모르겠는데요. 긴 사연이 있으면 좋겠네요.
+a>17 visitor | Somebody with a good coat, I should think. || 글쎄요, 외투가 근사한 분이었을 것 같아요.
+a<18 | Somebody old's? || 어떤 할머니 거요?
+a<14 | A pirate's? || 해적이요?

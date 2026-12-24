@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 
 from trg import read_trg
 
-G = r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered\1'
+G = r'C:\Program Files (x86)\Steam\steamapps\common\Tomb Raider I-III Remastered\1'
 HERE = os.path.dirname(os.path.abspath(__file__))
 lv = sys.argv[1]
 p = os.path.join(HERE, 'build', 'GYM.TRG') if lv == 'build' else os.path.join(G, 'DATA', lv + '.TRG')

@@ -145,6 +145,16 @@ def hull_spec() -> dict:
         dict(pt=(-318, 708, -745), no=(1, 0, 0), box=(-345, -292, 595, 825, -780, -710)),
     ]
 
+    # The doors' own outline above and below those two shut lines: under the gutter, down the windscreen pillar at the slope of the glass,
+    # along the belt to the hinge post, and over the sill. Without a cut whole triangles go to one side or the other, and the edge has teeth.
+    door = [(-125.0, 196.0), (295.0, 196.0), (295.0, 576.0), (246.0, 576.0), (246.0-236.0*0.5056, 812.0), (-125.0, 812.0)]
+    bisect_planes += [
+        dict(pt=(0, 812, 0), no=(0, 1, 0), box=(-400, 400, 740, 885, -230, 235)),
+        dict(pt=(0, 576, 246), no=(0, -0.451, -0.892), box=(-400, 400, 540, 880, 70, 345)),
+        dict(pt=(0, 576, 270), no=(0, 1, 0), box=(-400, 400, 540, 615, 200, 345)),
+        dict(pt=(0, 196, 85), no=(0, 1, 0), box=(-400, 400, 168, 300, -230, 400)),
+    ]
+
     window_rules = [
         # Upright raked flat-ish windscreen (bone 22 -> cloned to bone 23 cracked!)
         dict(bone=22, seal_bone=0, map_mode='xh', ax=(0, 312), h=(582, 804), z=(165, 312), nz_min=0.45),
@@ -170,8 +180,8 @@ def hull_spec() -> dict:
         dict(bone=20, x=(-400, -225), z=(295, 805), h=(170, 580), uv_key='paint', ao=True, backface_dark=False),
         dict(bone=21, x=(225, 400), z=(295, 805), h=(170, 580), uv_key='paint', ao=True, backface_dark=False),
         # ONLY two front side doors (bones 10 left, 12 right; z = -125..+295)
-        dict(bone=10, x=(-400, -295), z=(-125, 295), h=(174, 842), uv_key='paint', ao=True, backface_dark=False),
-        dict(bone=12, x=(295, 400), z=(-125, 295), h=(174, 842), uv_key='paint', ao=True, backface_dark=False),
+        dict(bone=10, x=(-400, -295), outline=door, h=(174, 842), uv_key='paint', ao=True, backface_dark=True, back_offset=14.0, fold=14.0, sill=(205.0, 110.0)),
+        dict(bone=12, x=(295, 400), outline=door, h=(174, 842), uv_key='paint', ao=True, backface_dark=True, back_offset=14.0, fold=14.0, sill=(205.0, 110.0)),
         # Roof canopy (Q1 roof_paint so Coastguard Navy livery tints contrasting pale roof while Estate Green stays green!)
         dict(bone=0, h=(828, 910), z=(-750, 200), nh_min=0.35, uv_key='roof_paint', ao=True, backface_dark=False),
         # Underbody floor pan matte black

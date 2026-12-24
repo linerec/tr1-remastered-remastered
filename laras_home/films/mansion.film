@@ -1,0 +1,238 @@
+# Home begins: a flight over HER house as it stands in the game, in the game's own hour, weather and season. No set, nobody in it, no words.
+# 0 0 0 is her front doorstep, x east (down the avenue), y up, z north (the A37, Kingsmere). The gate tower stands at x 28 to 36, its arch is
+# 5 m wide and 6 m high; the avenue is free from z -2 to 2; the coach house lies north of it, x 32 to 60, z 10 to 22; roofs up to 23 m.
+# The first shot that fits is played: what is outside first, then the turn: drive, clock, court, and round again. All of them stay under 6 m.
+# The two great chimney stacks stand on the west gables: x -38.6 z -15 and x -41 z 26, 24 m up. Their smoke has been rising long before the lens is there.
+film mansion
+title Home | 집
+shown Whenever Home begins. | 집에 들어설 때마다 나옵니다.
+plays stage home
+instead MANSION
+skip once
+version auto | A different way each time | 매번 다른 길로 | !flag mansion_gate
+version gate | Always the same one | 언제나 같은 길로 | flag mansion_gate
+
+cast glass own hall_glass                # leaded panes in the tall window over the porch, where the first way ends; by day they mirror the sky
+cast lit own hall_light                  # the same when the lamps are on
+cast rooks own rooks                     # they go up from the ridge
+
+set home
+air game
+grade saturation .62 contrast .95 shadows b8c4dc lights fff4e2
+
+# 1. Down the drive as one comes home: the gate, the house in its arch, her car, the coach house in one picture; in through the arch, to the door.
+# By night the lens rises to the one lit window. The first the player ever sees, and the one he may keep.
+shot 1 8900
+  when flag mansion_gate
+  fade in 500
+  if hour 17..7
+    path lit 0 0 0 0 0
+  else
+    path glass 0 0 0 0 0
+  end
+  if hour 6..20
+    path rooks 0 42 -5 180
+    act rooks up at 600
+    sound rooks_up 700
+  end
+  if hour 17..7
+    fly 0 1 64.5 1.9 1.6 44 2.4 4.5 > .19 1 56 2.0 .4 37 2.6 7 > .36 1 46 2.1 0 26 2.8 1.5 > .55 1 32 2.1 0 6 2.6 0 > .74 1 17 2.4 0 0 5.0 0 > .945 1 11 3.6 0 0 6.3 0 > 1 1 10.95 3.62 0 0 6.3 0
+  else
+    fly 0 1 64.5 1.9 1.6 44 2.4 4.5 > .19 1 56 2.0 .4 37 2.6 7 > .36 1 46 2.1 0 26 2.8 1.5 > .55 1 32 2.1 0 6 2.6 0 > .74 1 17 2.0 0 0 2.4 0 > .945 1 8.6 1.9 0 -3 2.3 0 > 1 1 8.55 1.9 0 -3 2.3 0
+  end
+  ease no
+  if hour 17..7
+    music home_arrives_night 0
+  else
+    music home_arrives 0
+  end
+  fade out 420
+
+# She wakes in Kingsmere: over the last hill, and there it lies.
+shot 1 8900
+  when place town & turn 1 of 2
+  fade in 500
+  fly 0 1 -52 34 905 30 14 1160 > .22 1 -34 40 1010 60 14 1260 > .48 1 24 66 1150 150 8 1420 > .75 1 132 66 1290 330 4 1500 > 1 1 262 44 1412 430 6 1560
+  ease no
+  music home_arrives 0
+  fade out 500
+
+# And the other time in from the sea, past the big ship, into the harbour.
+shot 1 8900
+  when place town
+  fade in 500
+  fly 0 1 706 40 1250 470 8 1470 > .28 1 584 40 1316 380 8 1500 > .55 1 452 36 1392 210 10 1560 > .80 1 352 40 1426 90 14 1640 > 1 1 292 46 1430 20 18 1700
+  ease no
+  music home_arrives 0
+  fade out 500
+
+# Rain: under the porch, where it is dry, and one look back at the weather.
+shot 1 8900
+  when rain & turn 1 of 2
+  fade in 500
+  if hour 17..7
+    path lit 0 0 0 0 0
+  else
+    path glass 0 0 0 0 0
+  end
+  fx smoke -9000 20000 at -38.6 24 -15 size 2.4 strength .45 colour 9aa2ac
+  fx smoke -9000 20000 at -41 24.6 26 size 2.0 strength .40 colour 9aa2ac
+  fly 0 1.05 66 2.0 .4 30 2.6 0 > .22 1.05 46 1.9 .3 10 2.6 0 > .42 1 28.5 1.9 0 0 2.4 0 > .60 1 12 1.9 0 -4 2.0 0 > .70 1 6.2 1.85 .5 -1 1.9 3.4 > .775 1 3.6 1.8 .7 3.4 1.9 6.4 > .85 1 2.2 1.8 .3 9 2.1 3.0 > 1 1.05 1.9 1.8 .1 24 2.7 .4
+  ease out
+  music home_arrives_wet 0
+  fade out 500
+
+shot 1 8900
+  when snow & turn 2 of 3
+  fade in 500
+  if hour 17..7
+    path lit 0 0 0 0 0
+  else
+    path glass 0 0 0 0 0
+  end
+  fx smoke -9000 20000 at -38.6 24 -15 size 2.4 strength .45 colour 9aa2ac
+  fx smoke -9000 20000 at -41 24.6 26 size 2.0 strength .40 colour 9aa2ac
+  fly 0 1.05 66 2.0 .4 30 2.6 0 > .22 1.05 46 1.9 .3 10 2.6 0 > .42 1 28.5 1.9 0 0 2.4 0 > .60 1 12 1.9 0 -4 2.0 0 > .70 1 6.2 1.85 .5 -1 1.9 3.4 > .775 1 3.6 1.8 .7 3.4 1.9 6.4 > .85 1 2.2 1.8 .3 9 2.1 3.0 > 1 1.05 1.9 1.8 .1 24 2.7 .4
+  ease out
+  music home_arrives_wet 0
+  fade out 500
+
+# The ways from above wait behind a flag: over 9 m one looks into the open roof of the hall, the hill builds itself up in pieces and the haze over the bay has an
+# edge (looked at). When those are mended: take `flag mansion_high` away and count to 7.
+shot 1 8900
+  when flag mansion_high & turn 1 of 4
+  fade in 500
+  path lit 0 0 0 0 0
+  if hour 7..17
+    path glass 0 0 0 0 0
+    hide lit
+    show lit at 7450
+    hide glass at 7450
+  end
+  fx smoke -9000 20000 at -38.6 24 -15 size 2.4 strength .45 colour 9aa2ac
+  fx smoke -9000 20000 at -41 24.6 26 size 2.0 strength .40 colour 9aa2ac
+  if hour 6..20
+    path rooks 0 -15 22.8 2 25
+    act rooks up at 700
+    sound rooks_up 800
+  end
+  fly 0 1 33 12.5 15 0 7.5 2.5 > .10 1 34 13.3 14.1 0 7.4 2.5 > .20 1 40.4 16.9 8 0 5.8 1.4 > .275 1 47.4 11.4 1.4 12 4.4 0 > .34 1 49.6 4.4 0 22 2.9 0 > .42 1 42.0 2.5 0 12 2.6 .2 > .51 1 30.0 2.3 0 0 2.9 .4 > .61 1 18.0 2.3 .5 0 3.4 .5 > .72 1.02 12.6 3.4 .4 0 4.6 .2 > .84 1 9.6 5.6 .2 0 6.2 0 > .94 1 8.8 6.3 .1 0 6.6 0 > 1 1 8.75 6.33 .1 0 6.6 0
+  ease no
+  music home_arrives 0
+  fade out 420
+
+shot 1 8900
+  when flag mansion_high & turn 2 of 4
+  fade in 500
+  if hour 17..7
+    path lit 0 0 0 0 0
+  else
+    path glass 0 0 0 0 0
+  end
+  fx smoke -9000 20000 at -38.6 24 -15 size 2.4 strength .45 colour 9aa2ac
+  fx smoke -9000 20000 at -41 24.6 26 size 2.0 strength .40 colour 9aa2ac
+  fly 0 1 236 26 176 140 30 100 > .20 1 186 40 146 118 34 92 > .38 1 142 46 122 70 18 52 > .56 1 96 40 86 14 9 18 > .74 1 54 27 50 -2 7 6 > .90 1 24 15.5 19 -2 5 1.5 > 1 1.05 14.5 10.5 8 -1 3.6 .4
+  ease out
+  music home_arrives 0
+  fade out 500
+
+shot 1 8900
+  when flag mansion_high & turn 3 of 4
+  fade in 500
+  if hour 17..7
+    path lit 0 0 0 0 0
+  else
+    path glass 0 0 0 0 0
+  end
+  fx smoke -9000 20000 at -38.6 24 -15 size 2.4 strength .45 colour 9aa2ac
+  fx smoke -9000 20000 at -41 24.6 26 size 2.0 strength .40 colour 9aa2ac
+  fly 0 1 -74 27 58 -40 24 24 > .22 1 -52 31 42 -20 23 14 > .44 1 -28 30 20 14 20 0 > .60 1 -8 27.5 6 40 14 -2 > .74 1 6 23 .8 60 8 -2 > .88 1 14.5 13.5 0 80 7 -1 > 1 1.05 17.5 6.4 0 90 6.5 -.5
+  ease out
+  music home_arrives 0
+  fade out 500
+
+shot 1 8900
+  when flag mansion_high
+  fade in 500
+  if hour 17..7
+    path lit 0 0 0 0 0
+  else
+    path glass 0 0 0 0 0
+  end
+  fx smoke -9000 20000 at -38.6 24 -15 size 2.4 strength .45 colour 9aa2ac
+  fx smoke -9000 20000 at -41 24.6 26 size 2.0 strength .40 colour 9aa2ac
+  fly 0 1.15 -26 66 -62 20 22 300 > .20 1.1 -20 67 -58 18 20 260 > .40 1 -10 64 -50 8 16 90 > .60 1 8 50 -36 -6 9 14 > .80 1 26 27 -17 -4 6 4 > 1 1.05 21 12.5 -4 -2 4.6 .5
+  ease both
+  music home_arrives 0
+  fade out 500
+
+shot 1 8900
+  when turn 1 of 3
+  fade in 500
+  if hour 17..7
+    path lit 0 0 0 0 0
+  else
+    path glass 0 0 0 0 0
+  end
+  if hour 6..20
+    path rooks 0 42 -5 180
+    act rooks up at 600
+    sound rooks_up 700
+  end
+  if hour 17..7
+    fly 0 1 64.5 1.9 1.6 44 2.4 4.5 > .19 1 56 2.0 .4 37 2.6 7 > .36 1 46 2.1 0 26 2.8 1.5 > .55 1 32 2.1 0 6 2.6 0 > .74 1 17 2.4 0 0 5.0 0 > .945 1 11 3.6 0 0 6.3 0 > 1 1 10.95 3.62 0 0 6.3 0
+  else
+    fly 0 1 64.5 1.9 1.6 44 2.4 4.5 > .19 1 56 2.0 .4 37 2.6 7 > .36 1 46 2.1 0 26 2.8 1.5 > .55 1 32 2.1 0 6 2.6 0 > .74 1 17 2.0 0 0 2.4 0 > .945 1 8.6 1.9 0 -3 2.3 0 > 1 1 8.55 1.9 0 -3 2.3 0
+  end
+  ease no
+  if hour 17..7
+    music home_arrives_night 0
+  else
+    music home_arrives 0
+  end
+  fade out 420
+
+# 2. The clock of the coach house, which has never been right; then the sign, the open doors, and round the corner of the gate.
+shot 1 8900
+  when turn 2 of 3
+  fade in 500
+  path lit 0 0 0 0 0
+  if hour 7..17
+    path glass 0 0 0 0 0
+    hide lit
+    show lit at 7450
+    hide glass at 7450
+  end
+  if hour 6..20
+    path rooks 0 34 27 34 0
+    act rooks wheel loop from 2
+  end
+  fly 0 1.6 47 5.0 4.5 43.9 9.2 16 > .10 1.55 47.4 4.95 4.4 43.7 8.9 15.6 > .30 1.15 49.6 3.9 3.4 39.5 5.4 11.5 > .47 1 47.6 2.8 1.0 29 3.2 2.0 > .65 1 31.5 2.2 0 5 3.1 0 > .81 1 18 2.7 0 0 4.7 0 > .945 1 11 3.6 0 0 6.3 0 > 1 1 10.95 3.62 0 0 6.3 0
+  ease no
+  if hour 17..7
+    music home_arrives_night 0
+  else
+    music home_arrives 0
+  end
+  fade out 420
+
+# 3. The court: the dolphin near, the whole front of the house behind it; over the hedges, slowly, to the door and the window over it.
+shot 1 8900
+  fade in 500
+  path lit 0 0 0 0 0
+  if hour 7..17
+    path glass 0 0 0 0 0
+    hide lit
+    show lit at 7450
+    hide glass at 7450
+  end
+  fx smoke -9000 20000 at -38.6 24 -15 size 2.4 strength .45 colour 9aa2ac
+  fx smoke -9000 20000 at -41 24.6 26 size 2.0 strength .40 colour 9aa2ac
+  fly 0 1 26 1.5 20.5 6.4 3.1 16.3 > .20 1 23.6 1.6 17.4 4 3.5 10 > .42 1 19 1.9 11 0 4.0 3.5 > .64 1 15 2.2 5.5 0 4.8 1 > .82 1 12.6 2.9 1.6 0 5.8 .2 > .945 1 11.2 3.55 .2 0 6.3 0 > 1 1 11.15 3.57 .18 0 6.3 0
+  ease no
+  if hour 17..7
+    music home_arrives_night 0
+  else
+    music home_arrives 0
+  end
+  fade out 420

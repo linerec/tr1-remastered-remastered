@@ -1,0 +1,5 @@
+"""What one sees of the town's pictures from a distance: one colour each (linear), for models that carry no pictures."""
+TONE = dict(brick_red=(.30, .12, .08), brick_dark=(.16, .09, .07), brick_stock=(.36, .29, .18), brick_blue=(.10, .10, .13), limestone=(.52, .48, .38), rustic=(.45, .42, .35), sandstone=(.42, .32, .20), stucco=(.66, .63, .56),
+            concrete=(.34, .34, .33), panel=(.36, .36, .35), granite=(.30, .30, .30), alu=(.45, .47, .49), slate=(.10, .11, .13), tiles=(.36, .15, .08), felt=(.09, .09, .09), copper=(.16, .32, .27), asphalt=(.07, .07, .075),
+            paving=(.36, .35, .33), grass=(.08, .14, .04), carpet=(.05, .07, .16), oak=(.42, .27, .15), metal=(.6, .6, .6), rust=(.24, .10, .05), beam=(.30, .19, .10), planks=(.34, .24, .14), fabric=(.75, .75, .72),
+            leaves=(.06, .11, .03), hedge=(.05, .09, .03), soil=(.10, .07, .04), gravel=(.32, .30, .26), setts=(.2, .2, .2), plating=(.62, .62, .60), strakes=(.6, .6, .58), teak=(.40, .26, .14), boards=(.62, .60, .56), net=(.10, .22, .18))

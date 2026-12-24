@@ -30,6 +30,14 @@
         "bea": "give directions in the same intimate voice, then hesitate"
       }
     ],
+    "leave_house": [
+      {
+        "from": 40,
+        "to": 44,
+        "scene": "on her way out",
+        "lara": "To herself, on the move, not to anybody. She has decided to go and finds that she is looking forward to it; the wind is an old acquaintance whom she has outwitted this time."
+      }
+    ],
     "appointment": [
       {
         "from": 12,

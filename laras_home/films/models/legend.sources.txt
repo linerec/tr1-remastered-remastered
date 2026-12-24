@@ -1,0 +1,8 @@
+general, elder, archer, monk1, monk2, monk3 (elders.py): heads, hands and feet are avatars of Microsoft Rocketbox (MIT licence); clothes, armour and helmets are ours, cut round the body by program
+    lamellar (warhorse too): art/lamellar.jpg, cloth: art/robe_cloth.jpg (Nano Banana, our sentences in art/README.txt); leather by program
+elder: the same head, made old by program (models/withered.py)
+banner: cloth worked out by weight and wind (models/banner.py); notice: our own sign, set in the system's Arial, a picture only
+dragon: shape by program (models/dragon.py); skin: art/dragon_skin.jpg (Nano Banana)
+heli, rope, crane, dagger, torch, rounddoor, towerdoor, warhorse, rooks: shape and pictures by program (rounddoor: art/lacquer_door.jpg, Nano Banana). No real aircraft, no maker, no registration of a real one
+signs on the round door and the tower's door: drawn from the letter shapes of the system's own Korean font (Batang) and worn by program
+moves: people, Lara and the dragon (moved by a person as a puppet) from Kimodo, our own sentences; heli, rope, crane hook, the dragon's tail and whiskers: weight, wind and springs by program; rooks: a flock steered by its neighbours, by program. Nothing out of a game's animations

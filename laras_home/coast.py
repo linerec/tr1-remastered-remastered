@@ -1,6 +1,6 @@
 """The coast: a footpath from the churchyard over the downs to the cliffs, the cove and the sea at golden hour.
 
-Work in progress. This first part is the test bed: water layers (record type 1) laid in the east field so that
+This first part is the test bed: water layers (record type 1) laid in the east field so that
 their parameters can be read off in game, and the sky calibration.
 """
 import json
@@ -13,7 +13,7 @@ import country
 from country import S, VDT, Y
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GAME = os.environ.get('TR123_GAME') or r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered'   # the game folder (build.ps1 reads TR123_GAME too)
+GAME = os.environ.get('TR123_GAME') or r'C:\Program Files (x86)\Steam\steamapps\common\Tomb Raider I-III Remastered'   # the game folder (build.ps1 reads TR123_GAME too)
 
 # textures the coast needs that GYM lacks: key -> source file (DDS copied as is, PNG converted)
 TEXSRC = {
@@ -110,7 +110,7 @@ SUN_AZ = 70.0                       # the sun: azimuth from +z toward +x (degree
 SUN_EL = json.load(open(_meta))['sun_el'] if os.path.exists(_meta) else 9.0
 _a, _e = math.radians(SUN_AZ), math.radians(SUN_EL)
 SUN_DIR = (math.cos(_e) * math.sin(_a), -math.sin(_e), math.cos(_e) * math.cos(_a))     # toward the sun, y down
-SUN_RGB = (0.42, 0.29, 0.16)
+SUN_RGB = (0.320, 0.308, 0.286)     # white: the gold goes by the hour (src/home_tone.h, which knows a level by exactly these)
 FOG_RGB = (0.40, 0.33, 0.25)        # linear; a warm golden haze
 SKY_AZ0, SKY_TOP, SKY_BOT = SUN_AZ, 90.0, -90.0   # the panorama's centre azimuth (the sun) and elevation range
 

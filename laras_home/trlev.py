@@ -287,7 +287,7 @@ def write_tex(ids, layers):
         struct.pack('<%dH' % len(layers), *layers)
 
 
-GAME = os.environ.get('TR123_GAME') or r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered'   # the game folder (build.ps1 reads TR123_GAME too)
+GAME = os.environ.get('TR123_GAME') or r'C:\Program Files (x86)\Steam\steamapps\common\Tomb Raider I-III Remastered'   # the game folder (build.ps1 reads TR123_GAME too)
 
 
 def selftest():

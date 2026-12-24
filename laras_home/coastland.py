@@ -358,7 +358,7 @@ import greatwall  # noqa: E402
 SUN_TRUE = np.array(coast.SUN_DIR, float)
 _az = math.radians(coast.SUN_AZ); _el = math.radians(30.0)
 SUN_KEY = np.array([math.cos(_el) * math.sin(_az), -math.sin(_el), math.cos(_el) * math.cos(_az)])
-SUN_C = np.array([255, 196, 128], float)
+SUN_C = np.array([214, 206, 193], float)       # white: the gold goes by the hour (src/home_tone.h); it was 255 196 128, whitelight.pale
 AMB_C = np.array([92, 98, 112], float)
 
 

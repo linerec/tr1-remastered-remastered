@@ -1,0 +1,665 @@
+# Who is what to whom in Kingsmere: the only place where a relation is named. relations.py reads it, src/city_relations.inl is made from it.
+#
+# == NAME / INVERSE | family | from to | who knows of it | how long          (one name alone: it is its own inverse)
+#    'a NAME b' is read as a sentence: a parent_of b, a owes b, a hides_from b.
+#    family   kin house work affection matters past follows (what a rule finds)
+#    from to  Person Resident Adult Child Dead Figure
+#    knows    all: everybody.  circle: the two, their houses and their friends.  two: only they.  one: only the one it is said of first.
+#    long     life, since (a year), while (it can end; for a matter: when the matter ends the way [until] says)
+# never NAME ...         cannot be true of the same two at once (relations.py checks it, both ways)
+# feel  eight numbers, what a feels for b / what b feels for a: warmth -100..100, admiration, envy 0..100, trust -100..100, fear, wariness, respect, debt 0..100
+#       of kin, house, work, affection, past: what it is to begin with (the strongest of the two's relations counts, the first in this file).
+#       of matters and follows: what it adds, with a sign.
+# is    what b is to a / what a is to b, to be said after 'X is' / 'X[은]' and before '이에요'; the woman's word ~ the man's word, || Korean.
+#       Of the family the Korean depends on both and on the way between them: 형 or 오빠, 이모 or 고모. kin_ko.py finds it for every pair,
+#       and these are only for where there is no pair.
+# call  how a calls b / how b calls a: kin, first, mister, title; low (반말), high (존댓말), ages (the elder low, strangers high)
+#
+# Nobody goes about at the end of a scale. What a relation is to begin with stays between -40 and 70; beyond that somebody is only for a reason, a
+# matter or something that happened, and relations.py counts those who are there without one (check: strong without a cause).
+#
+# The order is the order of weight: of the relations of two people the first here is the one they would name.
+
+== married_to | kin | Adult Adult | all | since
+never parent_of child_of sibling_of partner_of ex_of courting grandparent_of grandchild_of uncle_of nephew_of
+feel 60 38 2 62 2 6 48 16
+is my wife~my husband || 제 아내~제 남편
+call first low
+
+== partner_of | kin | Adult Adult | all | since
+never parent_of child_of sibling_of married_to ex_of grandparent_of grandchild_of
+feel 57 36 3 62 2 8 42 14
+is the woman I live with~the man I live with || 같이 사는 여자~같이 사는 남자
+call first low
+
+== parent_of / child_of | kin | Person Person | all | life
+never married_to partner_of sibling_of courting ex_of grandparent_of grandchild_of best_friend_of
+feel 62 30 2 62 2 12 24 6 / 54 36 2 62 8 6 52 34
+is my daughter~my son || 우리 딸~우리 아들 / my mother~my father || 우리 어머니~우리 아버지
+call first low / kin low
+
+== step_parent_of / step_child_of | kin | Person Person | all | since
+never married_to partner_of parent_of child_of courting
+feel 40 20 2 48 2 16 22 4 / 30 18 2 38 8 24 34 14
+is my stepdaughter~my stepson || 우리 식구 / my stepmother~my stepfather || 우리 새어머니~우리 새아버지
+call first low / first high
+
+== grandparent_of / grandchild_of | kin | Person Person | all | life
+never married_to partner_of courting parent_of child_of sibling_of
+feel 60 26 1 58 1 8 18 4 / 52 32 1 62 4 3 50 18
+is my granddaughter~my grandson || 우리 손녀~우리 손자 / my grandmother~my grandfather || 우리 할머니~우리 할아버지
+call first low / kin low
+
+== sibling_of | kin | Person Person | all | life
+never married_to partner_of parent_of child_of courting ex_of grandparent_of grandchild_of
+feel 48 24 14 60 3 8 28 12
+is my sister~my brother || 우리 형제
+call first low
+
+== half_sibling_of | kin | Person Person | all | life
+never married_to partner_of parent_of child_of courting sibling_of
+feel 34 20 14 44 3 14 22 8
+is my half-sister~my half-brother || 우리 형제
+call first low
+
+== uncle_of / nephew_of | kin | Person Person | all | life
+never married_to partner_of parent_of child_of sibling_of courting
+feel 38 18 1 46 1 8 16 2 / 36 24 1 48 3 5 38 10
+is my niece~my nephew || 우리 조카 / my aunt~my uncle || 친척 어른
+call first low / kin high
+
+== cousin_of | kin | Person Person | all | life
+never sibling_of parent_of child_of
+feel 30 16 8 40 2 8 18 4
+is my cousin || 우리 사촌
+call first low
+
+== parent_in_law_of / child_in_law_of | kin | Person Adult | all | since
+never married_to partner_of
+feel 32 18 2 42 2 18 24 4 / 28 18 2 40 10 18 44 16
+is my daughter-in-law~my son-in-law || 우리 며느리~우리 사위 / my mother-in-law~my father-in-law || 제 짝의 어머니~제 짝의 아버지
+call first low / kin high
+
+== sibling_in_law_of | kin | Person Person | all | since
+never sibling_of
+feel 26 14 9 34 2 12 20 4
+is my sister-in-law~my brother-in-law || 결혼으로 한집안이 된 사람
+call first ages
+
+== ex_of | kin | Adult Adult | all | since
+never married_to partner_of courting sibling_of parent_of child_of
+feel -14 10 14 4 4 34 14 8
+is my ex-wife~my ex-husband || 헤어진 사람
+call first low
+
+== widow_of / widowed | kin | Adult Dead | all | since
+feel 62 40 0 62 0 0 56 20 / 0 0 0 0 0 0 0 0
+is my late wife~my late husband || 먼저 간 아내~먼저 간 남편 / the one who has to manage without me || 남겨 두고 온 사람
+call first low
+
+== engaged_to | affection | Adult Adult | all | while
+never married_to sibling_of parent_of child_of ex_of
+feel 62 44 2 62 3 5 42 12
+is the girl I'm going to marry~the man I'm going to marry || 저랑 결혼할 여자~저랑 결혼할 남자
+call first low
+
+== courting | affection | Person Person | circle | since
+never married_to sibling_of parent_of child_of ex_of
+feel 56 46 5 60 5 8 36 6
+is my girlfriend~my boyfriend || 제 여자 친구~제 남자 친구
+call first low
+
+== in_love_with / is_loved_by | affection | Adult Adult | one | while
+never sibling_of parent_of child_of married_to
+feel 60 62 6 52 14 8 44 4 / 0 0 0 0 0 0 0 0
+is somebody I think about more than I should || 자꾸 생각나는 사람 / somebody who looks at me a second too long || 저를 조금 오래 쳐다보는 사람
+call first high / first high
+
+== once_loved / was_loved_by | affection | Adult Adult | one | since
+never sibling_of parent_of child_of
+feel 34 30 6 30 4 12 28 8 / 16 10 2 22 2 8 18 4
+is somebody I was fond of, once || 예전에 좋아했던 사람 / somebody who was fond of me, once || 예전에 저를 좋아했던 사람
+call first ages / first ages
+
+== best_friend_of / has_for_best_friend | affection | Person Person | circle | since
+never cannot_stand
+feel 46 26 6 60 2 6 32 10 / 60 38 7 62 2 4 40 16
+is somebody who'd tell you I'm the best friend they've got || 저를 제일 친한 친구라고 하는 사람 / my best friend || 제일 친한 친구
+call first low / first low
+
+# Friend is what the one says who has the fact: he may think so and she not. relations.py finds it by the warmth of a tie, 45 and more.
+== friend_of | affection | Person Person | circle | since
+never cannot_stand
+feel 48 26 7 56 2 7 32 9
+is a friend of mine || 제 친구
+call first ages
+
+== admires / is_admired_by | affection | Person Person | one | while
+never cannot_stand
+feel 32 68 12 44 6 4 58 6 / 12 0 0 10 0 0 6 0
+is somebody I look up to || 제가 우러러보는 사람 / somebody who thinks better of me than I deserve || 저를 과분하게 봐 주는 사람
+call mister high / first ages
+
+== cannot_stand / is_disliked_by | affection | Person Person | one | while
+never friend_of best_friend_of has_for_best_friend admires engaged_to
+feel -28 0 6 -34 6 44 2 0 / -8 0 0 -10 2 16 8 0
+is somebody I can't be doing with || 딱 질색인 사람 / somebody who can't be doing with me || 저를 질색하는 사람
+call mister high / mister high
+
+== knows_of / is_known_to | affection | Person Figure | one | while
+feel 0 0 0 0 0 0 0 0 / 0 0 0 0 0 0 0 0
+is somebody everybody's heard of || 다들 이름은 아는 사람 / one of those who've seen the picture || 사진으로만 저를 아는 사람
+call first high / mister high
+
+== boss_of / works_under | work | Adult Person | all | since
+feel 26 12 1 38 0 14 26 2 / 20 20 12 30 20 18 50 8
+is one of mine at work || 제 밑에서 일하는 사람 / my boss || 제 윗사람
+call first ages / mister high
+
+== master_of / apprentice_of | work | Adult Person | all | while
+feel 32 14 2 40 0 12 18 0 / 32 42 6 50 16 8 62 26
+is the one I'm teaching the trade || 제가 일을 가르치는 사람 / the one who's teaching me || 저한테 일을 가르쳐 주시는 분
+call first low / mister high
+
+== teacher_of / pupil_of | work | Adult Person | all | while
+feel 38 10 0 34 0 8 14 0 / 30 30 0 44 14 6 56 12
+is one of my pupils || 제 학생 / my teacher || 제 선생님
+call first low / title high
+
+== colleague_of | work | Person Person | all | since
+feel 32 14 8 36 2 10 24 4
+is somebody I work with || 직장 동료
+call first ages
+
+== knows_through_work | work | Person Person | all | since
+feel 34 16 5 38 2 9 26 5
+is somebody I know through work || 일로 아는 사람
+call first ages
+
+== serves / customer_of | work | Person Person | all | while
+feel 20 6 2 24 0 10 14 0 / 18 8 1 30 0 4 18 2
+is one of my regulars || 제 단골손님 / the one behind the counter || 단골 가게 사람
+call mister high / mister high
+
+== competitor_of | work | Adult Adult | all | while
+feel 2 16 22 10 5 32 24 0
+is in the same trade as me, worse luck || 저랑 같은 장사를 하는 사람
+call mister high
+
+== landlord_of / lodges_with | house | Adult Adult | all | since
+feel 26 8 2 28 1 18 16 0 / 26 10 6 32 8 12 28 16
+is my lodger || 제 집 하숙인 / the one I lodge with || 제 하숙집 주인
+call mister high / mister high
+
+== lives_with | house | Person Person | all | since
+feel 36 14 5 46 2 10 22 8
+is somebody I share the place with || 같이 사는 사람
+call first ages
+
+== next_door_to | house | Person Person | all | since
+feel 28 8 6 32 2 12 20 5
+is next door || 옆집 사람
+call mister ages
+
+== clubmate_of | past | Person Person | all | since
+feel 38 18 6 38 1 6 24 3
+is from the club || 모임에서 만난 사람
+call first ages
+
+== countryman_of | past | Person Person | all | since
+feel 46 16 6 48 1 7 28 8
+is from back home || 고향 사람
+call first ages
+
+== school_with | past | Person Person | all | since
+feel 34 14 9 34 2 8 20 3
+is somebody I was at school with || 학교 동창
+call first low
+
+== shared_rooms_with | past | Adult Adult | circle | since
+feel 42 14 5 44 2 10 20 6
+is somebody I once shared a place with || 예전에 같이 살던 사람
+call first ages
+
+== served_with | past | Adult Adult | circle | since
+feel 46 38 3 62 2 3 58 18
+is somebody I was in the service with || 군대에서 같이 고생한 사람
+call first low
+
+== taught / taught_by | past | Adult Person | all | since
+feel 32 12 0 30 0 6 14 0 / 34 34 0 44 5 4 58 16
+is somebody I taught || 제가 가르쳤던 학생 / my old teacher || 제 옛날 선생님
+call first low / title high
+
+== spoke_for / got_the_job_through | past | Adult Adult | two | since
+feel 38 14 0 40 0 6 16 0 / 48 28 1 52 2 3 44 44
+is somebody I put a word in for || 제가 일자리를 알선해 준 사람 / the one who got me my job || 저한테 일자리를 구해 주신 분
+call first ages / mister high
+
+== handed_on_to / took_over_from | past | Adult Adult | all | since
+feel 44 16 2 46 0 12 26 0 / 44 34 2 46 4 5 52 34
+is the one I left the business to || 제 가게를 물려받은 사람 / the one I had the business from || 저한테 가게를 물려주신 분
+call first ages / mister high
+
+== saved / saved_by | past | Person Person | circle | since
+feel 40 14 0 40 0 4 20 0 / 52 68 2 62 1 1 68 68
+is somebody I pulled out, once || 제가 한 번 구해 준 사람 / the one I owe my life || 제 목숨을 구해 준 분
+call first ages / mister high
+
+== took_in / was_taken_in_by | past | Adult Person | circle | since
+feel 46 16 0 48 0 8 18 0 / 46 40 1 62 3 3 54 58
+is somebody we took in || 저희가 거둔 사람 / the one who took me in || 저를 거둬 준 분
+call first low / first high
+
+# ---- what this year has put between two people. Every one of them comes out of a matter and says which.
+
+== owes / is_owed_by | matters | Person Person | two | while
+feel -4 0 2 -6 12 10 4 52 / -10 -4 2 -22 0 20 -6 0
+is somebody I owe money || 제가 돈을 빌린 사람 / somebody who owes me money || 저한테 돈을 빌려 간 사람
+call first ages / first ages
+
+== fell_out_with | matters | Person Person | circle | while
+never best_friend_of has_for_best_friend engaged_to
+feel -58 -10 4 -44 5 34 -8 0
+is somebody I don't speak to || 말도 안 하고 지내는 사람
+call mister high
+
+== at_odds_with | matters | Person Person | circle | while
+feel -20 -4 5 -18 3 20 -4 0
+is somebody I don't see eye to eye with, just now || 요즘 저랑 생각이 안 맞는 사람
+call first ages
+
+== rival_of | matters | Person Person | circle | while
+feel -14 6 26 -16 8 24 4 0
+is after the same thing as me || 저랑 같은 자리를 노리는 사람
+call first ages
+
+== blames / is_blamed_by | matters | Person Person | circle | while
+feel -40 -8 0 -48 6 34 -14 0 / -12 0 0 -10 8 22 0 14
+is the one who put it on me || 저한테 덮어씌운 사람 / somebody who blames me || 저를 원망하는 사람
+call mister high / mister high
+
+== covers_for / is_covered_by | matters | Person Person | two | while
+feel 14 0 0 -8 0 12 -6 0 / 24 22 0 34 16 8 20 60
+is somebody I'm keeping quiet for || 제가 감싸 주고 있는 사람 / the one who's kept quiet for me || 저를 감싸 주고 있는 사람
+call first ages / first ages
+
+== hides_from / is_kept_in_the_dark_by | matters | Person Person | one | while
+feel -4 0 0 -6 14 18 0 12 / 0 0 0 0 0 0 0 0
+is somebody I've not told || 제가 아직 말 못 한 사람 / somebody who tells me everything, as far as I know || 저한테는 숨기는 게 없는 사람
+call first ages / first ages
+
+== confides_in / keeps_the_secret_of | matters | Person Person | two | while
+feel 14 6 0 26 2 -4 8 14 / 12 0 0 12 0 4 4 0
+is the one I've told || 제가 털어놓은 사람 / somebody who's told me something || 저한테 털어놓은 사람
+call first ages / first ages
+
+== shares_a_secret_with | matters | Person Person | two | while
+feel 10 0 0 10 8 14 0 4
+is the only other one who knows || 저 말고 유일하게 아는 사람
+call first ages
+
+== has_something_on / is_in_the_hands_of | matters | Person Person | two | while
+feel -4 -6 0 -12 0 10 -14 0 / -10 0 2 -14 26 30 4 6
+is somebody I know something about || 제가 약점을 아는 사람 / somebody who knows what I did || 제가 한 일을 아는 사람
+call first ages / first ages
+
+== let_down / was_let_down_by | matters | Person Person | circle | while
+feel 0 0 0 0 2 8 0 22 / -22 -10 0 -28 0 14 -12 0
+is somebody I've let down || 제가 실망시킨 사람 / somebody who might have told me || 저한테 미리 말해 줬어야 할 사람
+call first ages / first ages
+
+== wronged / was_wronged_by | matters | Person Person | one | while
+feel 0 0 0 0 20 18 0 46 / 0 0 0 0 0 0 0 0
+is somebody I owe an apology || 제가 사과해야 할 사람 / somebody I've nothing against, so far || 아직까진 별 유감 없는 사람
+call mister high / first low
+
+== looks_after / is_looked_after_by | matters | Person Person | circle | while
+feel 12 4 0 0 0 10 2 0 / 16 14 0 26 2 2 16 34
+is the one I look after || 제가 돌보는 사람 / the one who looks after me || 저를 돌봐 주는 사람
+call kin ages / first ages
+
+== leaves_it_to / is_left_with_it_by | matters | Person Person | circle | while
+feel 0 6 0 8 4 6 6 30 / -26 -8 12 -18 0 14 -14 0
+is the one who does it all, I'll say that || 혼자 다 떠맡고 있는 사람 / the one who sends a card || 카드만 보내는 사람
+call first low / first low
+
+== keeps / is_kept_by | matters | Person Person | circle | while
+feel 4 -2 0 2 0 8 -4 0 / 8 8 4 12 6 4 12 44
+is somebody living on my money, just now || 지금 제가 먹여 살리는 사람 / the one who's keeping me, just now || 지금 저를 먹여 살리는 사람
+call first low / first low
+
+== helps / is_helped_by | matters | Person Person | circle | while
+feel 12 0 0 6 0 2 4 0 / 18 12 0 22 0 4 14 34
+is somebody I'm giving a hand || 제가 도와드리는 분 / the one who's helping me with it || 저를 도와주는 사람
+call mister high / mister high
+
+== keeps_company / has_company_of | matters | Person Person | circle | while
+feel 18 6 0 12 0 0 6 0 / 24 8 0 16 0 0 8 16
+is somebody I look in on || 제가 가끔 들여다보는 분 / the one who comes and sits with me || 저한테 놀러 와 주는 사람
+call first ages / first ages
+
+== worries_about / is_worried_about_by | matters | Person Person | circle | while
+feel 8 0 0 0 0 4 0 0 / 2 0 0 0 0 4 0 6
+is somebody I'm worried about || 제가 걱정하는 사람 / somebody who worries about me || 제 걱정을 하는 사람
+call first ages / first ages
+
+== proud_of / is_pride_of | matters | Person Person | circle | while
+feel 10 34 4 8 0 0 16 0 / 6 0 0 4 6 2 4 14
+is the one I tell people about on buses || 버스에서도 자랑하고 다니는 사람 / somebody who's told the whole street about me || 온 동네에 제 자랑을 하는 사람
+call first low / kin low
+
+== presses / is_pressed_by | matters | Person Person | circle | while
+feel 0 -2 0 -4 0 10 -4 0 / -10 0 0 -10 8 22 0 0
+is somebody who ought to see sense || 고집을 좀 꺾었으면 하는 사람 / somebody who knows what's best for me || 저한테 이래라저래라 하는 사람
+call first ages / first ages
+
+== holds_the_fate_of / is_at_the_mercy_of | matters | Person Person | two | while
+feel -2 0 0 -4 6 12 0 14 / -12 0 4 -14 34 28 10 4
+is somebody I've got to decide about || 제가 결정을 내려야 할 사람 / the one it depends on || 제 앞날이 달려 있는 사람
+call first ages / mister high
+
+== would_leave / would_be_left_by | matters | Person Person | two | while
+feel 6 0 0 0 6 6 0 26 / 8 0 0 -6 12 14 0 0
+is the one I'd be leaving || 제가 두고 가야 할 사람 / somebody who may be going away || 떠날지도 모르는 사람
+call first ages / first ages
+
+== misses / is_missed_by | matters | Person Person | circle | while
+feel 12 0 0 -4 0 0 0 0 / 8 0 0 0 4 0 0 24
+is somebody I don't see enough of || 자주 못 봐서 아쉬운 사람 / somebody I don't see enough of || 자주 못 봐서 미안한 사람
+call kin low / first low
+
+== disapproves_of / is_disapproved_of_by | matters | Person Person | one | while
+feel -24 -12 0 -18 2 24 -16 0 / -6 0 0 -6 16 16 4 0
+is not who I'd have picked || 저라면 안 골랐을 사람 / somebody I've to win round || 제가 마음을 얻어야 할 사람
+call mister high / mister high
+
+== nervous_of / makes_nervous | matters | Person Person | one | while
+feel 0 0 0 0 22 12 8 0 / 0 0 0 0 0 0 0 0
+is somebody I can't find the right words for || 앞에 서면 말이 안 나오는 사람 / somebody who goes quiet when I come in || 제가 가면 조용해지는 사람
+call mister high / mister high
+
+== envies / is_envied_by | matters | Person Person | one | while
+feel -4 14 40 -4 0 6 2 0 / 2 0 0 0 0 4 0 0
+is somebody who's got what I want || 제가 갖고 싶은 걸 가진 사람 / somebody who looks at what I've got || 제 걸 부러워하는 사람
+call first low / first low
+
+== hopes_to_hand_on_to / is_to_have_it_from | matters | Person Person | circle | while
+feel 6 6 0 10 6 4 6 0 / 0 0 0 0 12 10 6 16
+is the one I'd like to have it after me || 제 뒤를 이었으면 하는 사람 / the one who wants me to have it || 저한테 물려주고 싶어 하는 사람
+call first low / kin low
+
+== stands_with | matters | Person Person | all | while
+feel 16 8 0 20 0 0 12 2
+is on my side in this || 이번 일에 저랑 한편인 사람
+call first ages
+
+== in_the_same_boat_as | matters | Person Person | circle | while
+feel 12 2 2 14 0 0 6 0
+is in the same boat as me || 저랑 같은 처지인 사람
+call first ages
+
+== expecting_with | matters | Adult Adult | circle | while
+feel 8 4 0 4 6 0 4 4
+is having this baby with me || 저랑 같이 아기를 기다리는 사람
+call first low
+
+== promised / was_promised_by | matters | Person Dead | one | since
+feel 10 0 0 0 4 0 6 50 / 0 0 0 0 0 0 0 0
+is somebody I made a promise to || 제가 약속을 했던 사람 / somebody who promised me something || 저한테 약속을 한 사람
+call first ages / first ages
+
+# ---- what follows, by the rules below. A rule says the words of its own; these are for a talk that must say it in one breath.
+
+== new_partner_of_ex_of / has_been_replaced_by | follows | Adult Adult | circle | while
+feel -8 0 4 -6 4 22 0 0 / -16 4 26 -12 2 24 -4 0
+is the one who was there before me || 그 사람의 전 짝 / the one my ex went to || 제 전 짝이 만나는 사람
+call mister high / mister high
+
+== awkward_with | follows | Person Person | circle | while
+feel -8 0 2 -8 5 18 0 0
+is somebody I never know what to say to || 마주치면 어색한 사람
+call mister high
+
+== stands_between / has_between | follows | Person Person | circle | while
+feel 0 0 0 -4 8 12 0 6 / 0 0 0 -6 0 10 0 0
+is one of the two I'm stuck between || 둘 사이에 저를 끼워 놓은 사람 / somebody who's still friends with both of us || 저희 둘 모두와 아직 친한 사람
+call first ages / first ages
+
+== must_work_beside | follows | Person Person | circle | while
+feel -6 0 0 -4 4 14 0 0
+is somebody I've to see every day, like it or not || 싫어도 매일 봐야 하는 사람
+call mister high
+
+== knows_trouble_of / has_trouble_known_by | follows | Person Person | one | while
+feel 0 0 0 0 0 0 0 0 / 0 0 0 0 0 0 0 0
+is somebody I've heard something about || 제가 사정을 들어서 아는 사람 / somebody who's been very kind lately || 요즘 유난히 친절한 사람
+call mister high / mister high
+
+== knows_what_is_kept_from / is_the_last_to_hear_from | follows | Person Person | one | while
+feel 6 0 0 -4 8 16 0 14 / 0 0 0 0 0 0 0 0
+is somebody who hasn't been told, and I have || 저는 아는데 정작 모르고 있는 사람 / somebody who changes the subject || 자꾸 말을 돌리는 사람
+call first ages / first ages
+
+== sides_against / is_sided_against_by | follows | Person Person | circle | while
+feel -20 -4 0 -16 2 18 -6 0 / -8 0 0 -10 4 16 0 0
+is the one who hurt somebody of mine || 제 사람을 힘들게 한 사람 / somebody whose family won't have me || 그 집 식구들이 저를 싫어하는 사람
+call mister high / mister high
+
+== grateful_to / has_the_thanks_of | follows | Person Person | circle | while
+feel 14 12 0 16 0 0 14 26 / 6 0 0 6 0 0 2 0
+is somebody who's been good to one of mine || 제 식구한테 잘해 준 사람 / somebody who always thanks me || 볼 때마다 고맙다고 하는 사람
+call mister high / first ages
+
+== has_the_gossip_of / would_talk_about | follows | Person Person | one | while
+feel 0 0 0 0 0 6 0 0 / 0 0 0 -6 4 14 0 0
+is somebody I've only heard about || 얘기로만 들은 사람 / somebody who'd have it round the street by dinner || 반나절이면 온 동네에 퍼뜨릴 사람
+call mister high / mister high
+
+# ================================================================ [matters]
+# Every kind of matters.txt: what its people are to one another, read out of its lines. a b c e f g ... are its roles; k a child of the house.
+# [until ENDING ...]: over on the day the matter ends that way. [from ENDING ...]: only from then on. [knows WHO]: other than the relation says.
+[matters]
+cut         | b worries_about a [until kept] ; c let_down a
+rival       | a rival_of b [until won lost] ; a has_something_on b
+blame       | a blames b [until said] ; a covers_for c [until said] ; c hides_from b [until said]
+claim       | b worries_about a ; a hides_from b ; a in_the_same_boat_as c
+last_day    | b worries_about a ; b hides_from a
+lease       | a hopes_to_hand_on_to b [until child sold] ; b hides_from a [until child sold]
+takings     | a holds_the_fate_of b [until let house]
+seek        | b worries_about a [until took held] ; b keeps a [until took held] ; a confides_in c
+nights      | a hides_from b [until days] ; c misses a [until days] ; b misses a [until days]
+parent_care | a looks_after b ; c leaves_it_to a ; a hides_from b [knows circle]
+rift        | a fell_out_with b [until met]
+estate      | a at_odds_with b [until sell buy] ; a hides_from b
+wedding2    | b engaged_to c ; a disapproves_of c ; b hides_from a [knows two] ; c nervous_of a
+due         | a expecting_with b ; c presses a ; b at_odds_with c ; c looks_after a
+custody     | a at_odds_with b [until court train] ; c confides_in a ; c hides_from b
+arrears     | b worries_about a [until stay] ; a hides_from b
+offer       | a worries_about b [until go] ; a would_leave c [until wait]
+wall2       | a fell_out_with b [until tea] ; a has_something_on b [knows one]
+loan        | b owes a [until paid] ; b nervous_of a [until paid gone] ; a hides_from c [until paid]
+tick        | a hides_from b [until told]
+operation   | b worries_about a [until done] ; a looks_after e
+big_house   | b presses a [until go stay] ; b hides_from a [until go stay] ; c keeps_company a
+visa        | c helps a
+back_home   |
+strain      | a would_leave b [until talk] [knows one] ; a confides_in c ; c worries_about a
+match2      | b courting c ; a disapproves_of c ; c nervous_of a
+going       | a proud_of b ; a hides_from b ; a keeps b [from yes]
+school      | a worries_about b [until ok] ; c teacher_of b ; b hides_from a [until ok]
+back_again  | a keeps b [until go] ; a hides_from b ; b hides_from a
+leaving     | a would_leave c [until stay] ; b hides_from a [until stay]
+shares2     | a at_odds_with b [until split]
+street      | a stands_with b ; a confides_in b
+pension     | b helps a ; a hides_from b
+fees        | b looks_after a ; a hides_from b ; c keeps_company a
+start_up    | b worries_about a ; c at_odds_with a [from go]
+first_job   | b master_of a [until kept out] ; a hides_from b ; a friend_of f
+exams       | b presses a [until pass fail] ; a hides_from b [until pass fail] ; c teacher_of a ; b proud_of a [from pass]
+move_up     | a would_leave b ; c teacher_of a
+own_room    | a would_leave b ; a hides_from b ; b hides_from a
+saving      | a envies b [until got] ; b owes a
+broke_it    | a wronged b [until told] ; a hides_from b [until told note] ; a shares_a_secret_with c ; a wronged wrong [until told]
+nan         | a keeps_company b ; c worries_about a
+team        | a rival_of b [until in out] ; a keeps_the_secret_of b [knows one] ; c holds_the_fate_of a [until in out] ; c holds_the_fate_of b [until in out]
+adopted     | a confides_in b
+lost_toy    | a hides_from c
+witness     | b nervous_of a [until said dark] ; b presses a [until said dark] [knows one] ; a shares_a_secret_with c
+old_flame   | a confides_in b
+club_room   | a at_odds_with b [until stay join] ; a hides_from b
+lodger      | b worries_about a [until stay gone]
+grandkids   | a hides_from b ; b hides_from a [knows one]
+promise     | a hides_from b [until did]
+licence     | b presses a [until lost kept] ; a hides_from b
+night_class | a confides_in b ; c teacher_of a
+wish        | b helps a ; a confides_in b
+
+# ================================================================ [named]
+# Two feelings side by side and the name of the two. A feeling counts from 30 on, or from what is written behind it (warmth below nought: from -30
+# down; trust below nought: from -25).
+# the first that fits; 'warmth-' is warmth below nought, 'trust-' distrust. | the name, English || Korean | how he would put it, English || Korean
+[named]
+warmth- fear        | dread || 증오와 두려움 | I'd cross the road, and I'd look back. || 길을 건너 피하고도 뒤를 돌아볼 사람이에요.
+warmth- admiration  | betrayed || 배신감 | I thought the world of {b}. That's what I can't forgive. || {b}[을] 정말 대단하게 봤는데. 그래서 더 용서가 안 돼요.
+warmth- debt        | hating to owe || 빚진 게 더 미운 마음 | I'd sooner owe anybody else. || 차라리 딴 사람한테 빚지고 싶어요.
+warmth- envy        | spite || 시샘 | What's {b.he} got that I haven't? Don't tell me. || {b}[이] 저보다 나은 게 뭔데요? 아니, 말하지 마세요.
+warmth- respect     | an honest enemy || 미워도 인정하는 사이 | I can't abide {b}, and {b.he}'s never told a lie. || {b}[은] 질색인데, 거짓말은 안 하는 사람이에요.
+admiration fear     | awe || 경외 | You don't take your eyes off {b}. You don't go near, either. || {b}한테선 눈을 못 떼요. 가까이 가지도 못하고요.
+warmth trust-       | love with the eyes open || 알면서도 좋은 마음 | I know what {b.he} is. {b.He}'s mine, that's all. || 어떤 사람인지 알아요. 그래도 제 사람인걸요.
+warmth fear         | walking on eggshells || 좋은데 조심스러운 마음 | I'm fond of {b}, and I listen for the door. || {b}[을] 좋아하지만, 문소리부터 살피게 돼요.
+warmth envy         | glad for you, nearly || 축하하는데 배 아픈 마음 | I'm pleased for {b}. I am. Give me a minute. || {b} 일은 기뻐요. 정말요. 잠깐만요.
+admiration envy:35  | eaten up || 선망과 질투 | I've got {b.his} picture up, and I've thought of taking it down. || {b} 사진을 붙여 놨는데, 떼 버릴까 한 적도 있어요.
+warmth debt:50      | never able to repay || 갚을 길 없는 고마움 | I'll never get straight with {b}, and {b.he}'s never mentioned it. || {b}한테 진 신세는 평생 못 갚아요. 내색도 안 하고요.
+warmth:40 admiration:50 | hero-worship || 동경 | I'd be {b} if I could have my own feet. || 될 수만 있다면 {b}[이] 되고 싶어요.
+warmth wariness:36  | once bitten || 정은 가는데 조심스러운 마음 | I like {b}. I count the spoons, and I like {b}. || {b}[이] 좋긴 해요. 숟가락은 세어 보지만요.
+admiration trust-   | wouldn't buy a car off {b.him} || 대단한데 믿을 순 없는 마음 | Clever? Oh yes. I'd want it in writing. || 똑똑하죠. 근데 서류로 받아 둬야 해요.
+fear respect        | minding your manners || 어려워하는 마음 | You stand up straight for {b}. || {b} 앞에선 허리가 펴져요.
+fear trust-         | keeping out of the way || 피하고 싶은 마음 | I'd as soon {b} didn't know my name. || {b}[이] 제 이름을 몰랐으면 좋겠어요.
+wariness respect:36 | at arm's length || 거리를 두는 마음 | We say good morning. It's enough. || 인사만 해요. 그거면 됐죠.
+respect debt        | beholden || 신세 진 마음 | I owe {b}, and I don't mind owing {b}. || {b}한테 신세를 졌는데, 싫지가 않아요.
+warmth:52 trust:44  | as close as that || 믿고 좋아하는 사이 | I'd leave {b} the key. || {b}한테는 열쇠도 맡겨요.
+warmth-             | no love lost || 싫은 마음 | Don't get me started on {b}. || {b} 얘기는 꺼내지도 마세요.
+fear                | afraid || 두려움 | I go quiet when {b} comes in. || {b}[이] 들어오면 입이 다물어져요.
+trust-              | not trusted || 못 믿는 마음 | I'd want a second opinion. || 딴 사람 말도 들어 봐야죠.
+admiration          | looking up || 선망 | {b.He}'s the real thing, {b}. || {b}[은] 진짜예요.
+envy                | envy || 부러움 | Some people have all the luck. || 복도 많은 사람이죠.
+debt                | beholden || 신세 진 마음 | I owe {b} one. || {b}한테 신세 진 게 있어요.
+warmth              | fond || 정 | {b.He}'s all right, {b}. || {b}, 좋은 사람이에요.
+wariness            | wary || 경계 | I'd wait and see, with {b}. || {b}[은] 좀 더 두고 봐야죠.
+respect             | respect || 존중 | {b} knows what {b.he}'s doing. || {b}[은] 자기 일은 확실한 사람이에요.
+
+# ================================================================ [rules]
+# What follows from what there is. name | conditions => relation(a,b) | how a would say why, English || Korean
+#   conditions  relation(a,x)  relation(x,b)  not relation(a,b)  relation:kind(a,x) only out of that kind of matter, and four things that are looked up:
+#               same_firm(a,b)  grown(a)  child(a)  near(a,b): there is something between them already
+#   Everything between a and b goes over one x at the most. A fact so found is said of a and of b (the inverse), and keeps the rule as its cause.
+[rules]
+# --- marriages that are over
+ex_remarried        | ex_of(b,x) & married_to(x,a) => new_partner_of_ex_of(a,b) | {x} was married to {b}, before me. || {x}[은] 저랑 만나기 전에 {b}[이랑] 부부였어요.
+ex_moved_in         | ex_of(b,x) & partner_of(x,a) => new_partner_of_ex_of(a,b) | {x} was with {b}, before me. || {x}[은] 저 만나기 전에 {b}[이랑] 살았어요.
+ex_courting         | ex_of(b,x) & courting(x,a) & grown(a) => new_partner_of_ex_of(a,b) | {x} and I are going out. {x} was with {b}, before. || 저 {x}[이랑] 만나요. {x}[은] 전에 {b}[이랑] 살았고요.
+ex_at_work          | ex_of(a,b) & same_firm(a,b) => must_work_beside(a,b) | We were together once, and we still clock on together. || 헤어졌는데 출근은 아직 같이 해요.
+ex_next_door        | ex_of(a,b) & next_door_to(a,b) => awkward_with(a,b) | We split up. Neither of us could afford to go far. || 헤어졌는데, 둘 다 멀리 갈 돈이 없었어요.
+ex_children         | ex_of(a,b) & parent_of(a,x) & parent_of(b,x) & child(x) => awkward_with(a,b) | We meet at the gate, for {x}. || {x} 때문에 대문 앞에서 봐요.
+ex_of_sibling       | sibling_of(a,x) & ex_of(x,b) => awkward_with(a,b) | {b} used to be family. || {b}[은] 한때 식구였어요.
+ex_of_child         | parent_of(a,x) & ex_of(x,b) => awkward_with(a,b) | {b} was married to our {x}. I'd got fond of {b.him}. || {b}[은] 우리 {x}[이랑] 살던 사람이에요. 정들었었는데.
+ex_of_friend        | has_for_best_friend(a,x) & ex_of(x,b) => awkward_with(a,b) | {b} is {x}'s ex, and I've heard all of it. || {b}[은] {x}[이랑] 헤어진 사람이에요. 얘기를 다 들었죠.
+friend_of_ex        | ex_of(a,x) & has_for_best_friend(x,b) => awkward_with(a,b) | {b} is {x}'s friend. I expect {b.he}'s heard about me. || {b}[은] {x} 친구예요. 제 얘기를 다 들었겠죠.
+parents_apart       | child_of(a,b) & ex_of(b,x) & child_of(a,x) => stands_between(a,b) | Mum and Dad aren't together. I carry the messages. || 엄마 아빠가 따로 사세요. 말은 제가 전하고요.
+# --- quarrels, and who else is in them
+foe_at_work         | fell_out_with(a,b) & same_firm(a,b) => must_work_beside(a,b) | We don't speak, and we share a kettle. || 말은 안 하는데 주전자는 같이 써요.
+blamed_at_work      | blames(a,b) & same_firm(a,b) => must_work_beside(a,b) | {b.He} put my name on that sheet, and I still pass {b.him} the stapler. || 저한테 덮어씌운 사람한테 매일 스테이플러를 건네요.
+rival_at_work       | rival_of(a,b) & same_firm(a,b) & grown(a) => must_work_beside(a,b) | There's one job and two of us, and one coffee machine. || 자리는 하난데 사람은 둘이고, 커피 기계도 하나예요.
+pest_at_work        | cannot_stand(a,b) & same_firm(a,b) => must_work_beside(a,b) | {b.He} hums. All day. || 하루 종일 콧노래를 불러요.
+pest_at_home        | cannot_stand(a,b) & lives_with(a,b) => awkward_with(a,b) | We've divided the fridge. || 냉장고도 반으로 나눠 써요.
+foe_next_door       | fell_out_with(a,b) & next_door_to(a,b) => awkward_with(a,b) | It's the same wall. That's the trouble. || 벽이 하나라서 문제죠.
+friends_apart       | friend_of(a,b) & fell_out_with(b,x) & friend_of(a,x) => stands_between(a,b) | {b} and {x} don't speak, and they both ring me. || {b}[이랑] {x}[이] 말을 안 하는데, 둘 다 저한테 전화해요.
+siblings_apart      | sibling_of(a,b) & fell_out_with(b,x) & sibling_of(a,x) => stands_between(a,b) | {b} and {x} haven't spoken in years. I do two Christmases. || {b}[이랑] {x}[이] 몇 년째 말을 안 해요. 전 크리스마스를 두 번 쇠고요.
+children_apart      | parent_of(a,b) & fell_out_with(b,x) & parent_of(a,x) => stands_between(a,b) | They're both mine, and I can't have them in one room. || 둘 다 제 자식인데, 한자리에 앉힐 수가 없어요.
+children_at_odds    | parent_of(a,b) & at_odds_with(b,x) & parent_of(a,x) => stands_between(a,b) | {b} and {x} are counting something between them, and I'm keeping out of it. || {b}[이랑] {x}[이] 돈 계산을 하고 있어요. 저는 빠져 있고요.
+married_between     | married_to(a,x) & fell_out_with(x,b) & friend_of(a,b) => stands_between(a,b) | {x} won't have {b}'s name in the house, and I like {b}. || {x}[은] {b} 이름도 못 꺼내게 하는데, 전 {b}[이] 좋거든요.
+married_foe         | married_to(a,x) & fell_out_with(x,b) & not friend_of(a,b) => sides_against(a,b) | It's {x}'s quarrel, so it's mine. || {x}[이랑] 틀어졌으면 저랑도 틀어진 거죠.
+married_blamer      | married_to(a,x) & blames(x,b) => sides_against(a,b) | {b} put it on {x}, and {x} hasn't slept. || {b}[이] 덮어씌우는 바람에 {x}[이] 잠을 못 자요.
+married_rival       | married_to(a,x) & rival_of(x,b) => sides_against(a,b) | It's between {x} and {b}. I know who I'd pick. || {x} 아니면 {b}[인데], 저라면 누굴 뽑을지 뻔하죠.
+married_let_down    | married_to(a,x) & let_down(b,x) => sides_against(a,b) | {b} might have told {x}. All those years, side by side. || {b}[이] {x}한테 말은 해 줬어야죠. 그렇게 오래 같이 일했는데.
+married_left_to     | married_to(a,x) & leaves_it_to(b,x) => sides_against(a,b) | {b} sends a card. {x} does the sheets. || {b}[은] 카드나 보내고, 시트는 {x}[이] 빨아요.
+married_pressed     | married_to(a,x) & presses(b,x) & not child_of(b,a) => sides_against(a,b) | {b} won't leave {x} alone about it. || {b}[이] 그 일로 {x}[을] 가만두질 않아요.
+friend_let_down     | has_for_best_friend(a,x) & let_down(b,x) & not friend_of(a,b) & not near(a,b) => sides_against(a,b) | {b} let {x} down, and I've had {x} at my table over it. || {b}[이] {x}[을] 실망시켰어요. {x}[이] 우리 집에 와서 한참 있다 갔죠.
+child_let_down      | parent_of(a,x) & let_down(b,x) & not parent_of(a,b) => sides_against(a,b) | {b} let our {x} down. I shall be civil. || {b}[이] 우리 {x}[을] 실망시켰어요. 예의는 지키겠지만요.
+friend_foe          | has_for_best_friend(a,x) & fell_out_with(x,b) & not friend_of(a,b) => sides_against(a,b) | Anybody who's crossed {x} has crossed me. || {x}[이랑] 틀어진 사람은 저랑도 틀어진 거예요.
+child_rival         | parent_of(a,x) & rival_of(x,b) & child(x) => awkward_with(a,b) | There's one place, and it's {b} or our {x}. I still give {b.him} a biscuit. || 자리가 하난데 {b} 아니면 우리 {x}[이에요]. 그래도 과자는 주죠.
+friends_rival       | rival_of(a,b) & friend_of(a,b) => awkward_with(a,b) | We're friends, and we want the same thing. || 친구인데 같은 걸 원해요.
+helped_then_foe     | got_the_job_through(a,b) & fell_out_with(a,b) => awkward_with(a,b) | {b} got me the job, and now we don't speak. || 일자리를 구해 준 사람인데, 이젠 말도 안 해요.
+# --- money and masters
+owes_friend         | owes(a,b) & friend_of(a,b) => awkward_with(a,b) | It was easier, before the money. || 돈 얘기가 끼기 전엔 편했는데.
+owes_boss           | owes(a,b) & works_under(a,b) => awkward_with(a,b) | I owe my own boss money. I'm never late now. || 사장님한테 빚이 있어요. 그 뒤론 지각을 못 하죠.
+owes_neighbour      | owes(a,b) & next_door_to(a,b) => awkward_with(a,b) | I owe next door. I put the bins out after dark. || 옆집에 빚이 있어서, 쓰레기도 밤에 내놔요.
+boss_and_friend     | boss_of(a,b) & friend_of(a,b) => awkward_with(a,b) | I'm over {b} till five, and then I'm not. || 다섯 시까진 제가 윗사람이고, 그 뒤엔 친구예요.
+boss_of_married     | married_to(a,x) & boss_of(b,x) & not near(a,b) => awkward_with(a,b) | {b} is {x}'s boss. I say 'lovely' a lot. || {b}[은] {x} 직장 윗사람이에요. 전 좋다는 말만 하죠.
+fate_of_married     | married_to(a,x) & holds_the_fate_of(b,x) => sides_against(a,b) | It's {b} who says whether {x} stays on. || {x}[이] 계속 다닐지는 {b} 손에 달렸어요.
+family_firm         | works_under(a,b) & child_of(a,b) => must_work_beside(a,b) | I work for {b}. We don't talk shop at Sunday dinner. We try. || 부모님 밑에서 일해요. 일요일 저녁엔 일 얘기를 안 하려고 하죠.
+# --- what is known, and by whom not
+flame_unsaid        | confides_in:old_flame(a,x) & married_to(a,b) => hides_from(a,b) | There's a letter I've not mentioned at home. || 집에 얘기 안 한 편지가 하나 있어요.
+flame_unsaid_too    | confides_in:old_flame(a,x) & partner_of(a,b) => hides_from(a,b) | There's a letter I've not mentioned at home. || 집에 얘기 안 한 편지가 하나 있어요.
+class_unsaid        | confides_in:night_class(a,x) & works_under(a,b) => hides_from(a,b) | I haven't told them at work where I go. || 어디 다니는지 직장엔 아직 말 안 했어요.
+covering_unsaid     | covers_for(a,x) & works_under(a,b) => hides_from(a,b) | I know who it was, and {b} hasn't asked me the right question. || 누군지 아는데, {b}[이] 제대로 안 물어봐서요.
+told_not_the_other  | keeps_the_secret_of(a,x) & hides_from(x,b) & near(a,b) => knows_what_is_kept_from(a,b) | {x} told me, and {x} hasn't told {b}. || {x}[이] 저한테는 말하고 {b}한테는 안 했어요.
+heard_not_the_other | knows_trouble_of(a,x) & hides_from(x,b) & married_to(x,b) & near(a,b) => knows_what_is_kept_from(a,b) | I've heard about {x}, and I don't think {b} has. || {x} 얘기를 들었는데, {b}[은] 모르는 것 같아요.
+# --- families by marriage, and thanks
+in_law              | married_to(a,x) & sibling_of(x,b) => sibling_in_law_of(a,b) | {b} is {x}'s own. || {b}[은] {x}네 식구예요.
+in_law_unmarried    | partner_of(a,x) & sibling_of(x,b) => sibling_in_law_of(a,b) | {b} is {x}'s own, so {b.he}'s mine as well, near enough. || {b}[은] {x}네 식구니까, 저한테도 식구나 다름없죠.
+married_child       | parent_of(a,x) & married_to(x,b) => parent_in_law_of(a,b) | {b} married our {x}. || {b}[은] 우리 {x}[이랑] 결혼했어요.
+teaches_mine        | parent_of(a,x) & teacher_of(b,x) & not near(a,b) => grateful_to(a,b) | {b} has our {x} at school. || {b}[이] 우리 {x} 담임이에요.
+trouble_at_school   | worries_about:school(a,x) & teacher_of:school(b,x) => awkward_with(a,b) | I've to see {b} about our {x}. || 우리 {x} 일로 {b}[을] 만나야 해요.
+sits_with_mine      | child_of(a,x) & keeps_company(b,x) => grateful_to(a,b) | {b} goes in to see {x}, when I can't. || 제가 못 갈 때 {b}[이] {x}[을] 들여다봐 줘요.
+helps_mine          | child_of(a,x) & helps(b,x) & not near(a,b) => grateful_to(a,b) | {b}'s been filling in a form for {x}. I ought to have. || {b}[이] {x} 서류를 써 주고 있어요. 제가 했어야 하는데.
+friend_of_my_child  | parent_of(a,x) & has_for_best_friend(x,b) & child(x) & child(b) & not near(a,b) => grateful_to(a,b) | {b}'s always round ours for tea. || {b}[은] 늘 우리 집에서 저녁을 먹어요.
+
+# ================================================================ [told]
+# What is between them once it is out: somebody (Lara) has told the one it was kept from. kind of matter | what is true from then on, in the roles of
+# [matters]; hid: whoever kept it, from: whom he kept it from. '*' any other kind, or one that a rule found. That it is hidden no longer, and that
+# he knows of it now, needs no writing.
+[told]
+*           | from worries_about hid
+tick        | hid let_down from
+promise     | hid let_down from
+club_room   | hid let_down from
+licence     | hid let_down from
+estate      | hid let_down from
+grandkids   | hid let_down from
+big_house   | hid let_down from
+wedding2    | hid let_down from
+first_job   | hid let_down from
+lease       | hid let_down from
+broke_it    | hid let_down from
+strain      | hid let_down from
+blame       | hid let_down from ; from grateful_to a
+loan        | from sides_against b
+arrears     | from helps hid
+pension     | from helps hid
+claim       | from helps hid
+going       | from grateful_to hid
+back_again  | from grateful_to hid
+own_room    | from proud_of hid
+custody     | from worries_about hid
+
+# ================================================================ [checks]
+# What stops the build. name | conditions | what is wrong. 'never' above is checked by itself, both ways, and that every fact has its inverse.
+#   younger(a,b,N): a is not at least N years older than b.  many(relation,a,N): a has more than N of them.
+[checks]
+parent_too_young    | parent_of(a,b) & younger(a,b,14) | a parent less than fourteen years older
+grandparent_young   | grandparent_of(a,b) & younger(a,b,29) | a grandparent less than twenty-nine years older
+married_child       | married_to(a,b) & child(a) | married, and a child
+courting_child      | courting(a,b) & child(a) & grown(b) | a child and a grown person
+loved_child         | in_love_with(a,b) & child(a) | a child in love
+two_marriages       | many(married_to,a,1) | two husbands or wives at once
+married_and_living  | married_to(a,b) & partner_of(a,x) | married, and living with another
+three_parents       | many(child_of,a,2) | more than two parents
+boss_elsewhere      | boss_of(a,b) & not same_firm(a,b) | the boss of somebody in another firm
+two_bosses          | many(works_under,a,1) | two bosses
+master_elsewhere    | master_of(a,b) & not same_firm(a,b) | teaches a trade in another firm
+colleague_elsewhere | colleague_of(a,b) & not worked_together(a,b) | a colleague who never was one
+secret_told         | hides_from(a,b) & confides_in(a,b) & same_matter(a,b) | hides from somebody what he has told him
+everybodys_friend   | many(best_friend_of,a,12) | the best friend of more than twelve
+own_boss            | works_under(a,b) & works_under(b,a) | each the boss of the other

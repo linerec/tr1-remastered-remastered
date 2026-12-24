@@ -1,0 +1,10 @@
+plain: by program (sets/court.py); its rock: the picture of sets/island.sources.txt
+bronze (square, hall, posts, judges): Nano Banana 3: "seamless texture of dark ancient bronze plate cast in one piece, almost black, fine wrinkled cast surface, worn to warm metal on the high places, traces of green, even light, no ornament"
+columns: by program over the same bronze
+signs of the roof: Nano Banana 3: "greyscale height map, white high, black low, no lighting: a round disc divided by three straight ridges into three equal fields, in each field one large simple sign made of parallel stepped lines: a mountain, a wave, a wing; a plain broad rim round the disc; an invented culture, very strict, black outside the disc"
+ice: Nano Banana 3: "seamless texture of thick white-blue ice grown in long upright needles and feathers of frost, translucent, tiny air bubbles, even light"
+mantles, cloak (models/rulers.py, wings.py, keeper.py): Nano Banana 3: "seamless texture of a heavy ceremonial cloth, almost black dark red, woven with single dull gold threads in thin upright lines, slightly worn, even light, no pattern but the lines"
+collars: Nano Banana 3: "seamless greyscale height map, white high, black low, no lighting: small overlapping narrow metal plates like scales, each with one raised rib and two holes for the lacing, rows running straight across"
+face plates: Nano Banana 3: "greyscale height map, white high, black low, no lighting: a stern ancient ceremonial mask seen exactly from the front, very narrow and long, no mouth, one single round hole in the middle of the brow, two thin closed eye slits, strictly symmetrical, stepped lines on the cheeks, an invented culture, plain black background"; "... a broad ancient ceremonial mask seen exactly from the front, one narrow horizontal slit from temple to temple instead of eyes, a short nose guard, wave lines on the cheeks, strictly symmetrical, no horns, an invented culture, plain black background"
+hands and the bodies' joints: Microsoft Rocketbox (MIT), as laras_home/city/ROCKETBOX-LICENSE.txt
+the case (models/bud_closing.py): FILMS' models/bud.py, by program

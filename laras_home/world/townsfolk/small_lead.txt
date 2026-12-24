@@ -1,0 +1,54 @@
+# A worry that has gone on for a while, told to somebody who has not heard the beginning: one sentence first of what it is about. prepared.py step().
+# kind of matters.txt | English || Korean        in the mouth of the one it belongs to; {names} as in matters.txt
+cut | They've been letting people go at work. || 회사에서 사람을 내보낸다고 해서 걱정했거든요.
+rival | There was a better job going at work, {b} or me. || 승진 자리가 하나 있었는데, {b}[이랑] 저랑 둘이 남았었어요.
+blame | I was blamed for something at work. || 회사에서 제가 안 한 일로 이름이 올라갔었어요.
+claim | It was my health, I got it at work, and I wanted something for it. || 일하다 몸이 상해서, 회사랑 보상 얘기를 하고 있었어요.
+last_day | I was coming up to retiring. || 정년이 다 돼 갔거든요.
+lease | They wanted a lot more rent for the shop. || 가게 세를 많이 올려 달라고 했었거든요.
+takings | The shop's not been doing well. || 한동안 장사가 안 됐거든요.
+seek | I've been out of work. || 한동안 일자리를 찾고 있었어요.
+nights | I was thinking of coming off shifts. || 근무 시간을 바꿀까 고민했었거든요.
+parent_care | It's {b}. Living alone got to be too much. || {b}[이] 혼자 지내시기 힘들어져서 고민했었어요.
+rift | {b} and I hadn't spoken for years. || {b}[이랑] 오래 말을 안 하고 지냈거든요.
+estate | There was a house to see to, after the funeral. || 장례 치르고 나서 집을 정리해야 했어요.
+wedding2 | It's {b}'s wedding. || {b} 결혼 때문에 정신이 없었어요.
+due | There's a baby on the way. || 저희 집에 아기가 생겼거든요.
+custody | It's about who {c} is to live with. || {c}[을] 누가 데리고 사느냐 하는 문제가 있었어요.
+arrears | We'd got behind with the money. || 집에 돈이 좀 밀려 있었어요.
+offer | The house was falling to bits, and the council wouldn't mend it. || 집이 엉망인데 시청에서 안 고쳐 줬거든요.
+wall2 | {b} and I have been at it over a garden wall. || 담 하나 때문에 {b}[이랑] 다퉜어요.
+loan | I'd lent {b} some money. || {b}한테 돈을 빌려줬었거든요.
+tick | I was losing too much on the horses. || 제가 경마를 좀 심하게 했었어요.
+operation | I was waiting on an operation. || 수술 날짜를 기다리고 있었어요.
+big_house | They say the house is too big for me. || 혼자 살기엔 집이 너무 커서 고민했었어요.
+visa | I've been trying to bring {b} over here. || {b}[을] 여기로 데려오려고 하고 있었어요.
+back_home | {b}'d been poorly, back home. || 고향에 계신 {b}[이] 많이 편찮으셨거든요.
+strain | It's not been easy at home. || 집에 일이 좀 있었어요.
+match2 | {b}'s been seeing somebody. || {b}[이] 만나는 사람이 생겼거든요.
+going | {b} wanted to go to university. || {b}[이] 대학에 가고 싶어 했어요.
+school | {b}'s been having a time of it at school. || {b}[이] 학교에서 좀 힘들어했어요.
+back_again | {b}'d come back home to live. || {b}[이] 집에 다시 들어와 있었거든요.
+leaving | I'd been offered a job a long way off. || 먼 데서 일자리를 준다고 해서 고민했어요.
+shares2 | There were some shares left to {b} and me. || 물려받은 주식 때문에 {b}[이랑] 얘기가 많았어요.
+street | The council had plans for our road. || 시청에서 우리 집 앞에 공사를 한다고 했거든요.
+pension | I couldn't run to the heating, on the pension. || 연금으로는 난방비 내기도 빠듯했어요.
+fees | I live in a home, now. || 저 요양원에서 지내거든요.
+start_up | I'd been thinking of starting something of my own. || 제 가게를 해 볼까 하고 있었거든요.
+first_job | I'd only just started my first job. || 얼마 전에 첫 직장에 들어갔거든요.
+exams | It's the exams. || 시험 때문에요.
+move_up | I'm changing schools. || 저 학교 바뀌거든요.
+own_room | I was thinking of a place of my own. || 방을 얻어서 나가 살까 했었어요.
+saving | I've been saving up for something. || 뭐 사려고 돈 모으고 있었어요.
+broke_it | Something got broken, and I hadn't said. || 뭘 깼는데 말을 못 하고 있었거든요.
+nan | It's {b}. {b} gets muddled. || {b}[이] 자꾸 잊어버리세요.
+adopted | I've been looking for the family I was born into. || 저를 낳아 준 가족을 찾고 있었어요.
+lost_toy | {name} was lost. || {name}[을] 잃어버렸었어요.
+witness | I'd seen something, and I had to say so in court. || 제가 뭘 본 게 있어서 법원에 나가야 했어요.
+old_flame | Somebody I was fond of once wrote to me. || 옛날에 좋아했던 사람한테서 편지가 왔었거든요.
+club_room | We nearly lost the room our club meets in. || 모임 방이 없어질 뻔했거든요.
+lodger | I've a lodger who'd stopped paying. || 하숙하는 사람이 방세를 못 내고 있었어요.
+grandkids | I'd not been let see {c}. || 한동안 {c}[을] 못 봤거든요.
+promise | I'd a promise to keep, to somebody who's gone. || 돌아가신 분이랑 한 약속이 있었어요.
+licence | They said I'm not to drive with these eyes. || 눈이 나빠져서 운전을 그만하라고 했어요.
+night_class | I've been going to a class after work. || 일 끝나고 뭘 좀 배우러 다니거든요.

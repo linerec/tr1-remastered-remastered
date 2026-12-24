@@ -1,0 +1,68 @@
+{
+"streets": {
+"High Street": "하이 스트리트", "Castle Mound": "성터", "Alder Green": "올더 그린", "the Pleasure Beach": "부두 놀이터", "Northfield Green": "노스필드 그린", "St Agnes Green": "세인트애그니스 그린", "Abbey Meadows": "애비 메도스", "Cheap Street": "칩 스트리트", "North Road": "노스 로드", "Alder Road": "올더 로드", "Abbey Road": "애비 로드", "Dock Road": "독 로드", "Mercer Road": "머서 로드", "Kingsway": "킹스웨이",
+"St Agnes Road": "세인트애그니스 로드", "Wharf Road": "워프 로드", "Embankment": "강둑길", "Bankside": "뱅크사이드", "Old Bridge": "옛 다리", "Victoria Bridge": "빅토리아 다리", "Mill Bridge": "물방아 다리", "Victoria Street": "빅토리아 스트리트",
+"Station Parade": "스테이션 퍼레이드", "Mill Lane": "밀 레인", "Tanners Hill": "태너스 힐", "The Walls": "더 월스", "Ringway": "순환 도로", "Tallow Lane": "탤로 레인", "Pudding Lane": "푸딩 레인", "Needle Alley": "니들 앨리",
+"Oystergate": "오이스터게이트", "Bell Yard": "벨 야드", "Candlewick Lane": "캔들윅 레인", "Paternoster Lane": "패터노스터 레인", "Saddler's Row": "새들러스 로", "Butter Walk": "버터 워크", "Friar's Entry": "프라이어스 엔트리", "Cutler's Lane": "커틀러스 레인",
+"Mint Yard": "민트 야드", "Sexton's Lane": "섹스턴스 레인", "Lamb Court": "램 코트", "Weir Lane": "위어 레인", "Clerk Street": "클러크 스트리트", "Provost Street": "프로보스트 스트리트", "Almoner's Road": "앨머너스 로드", "Tithe Street": "타이드 스트리트",
+"Abbot's Close": "애버츠 클로스", "Cellarer Street": "셀러러 스트리트", "Infirmary Road": "인퍼머리 로드", "Vesper Street": "베스퍼 스트리트", "Lychgate Road": "리치게이트 로드", "Sundial Street": "선다이얼 스트리트", "Cloister Road": "클로이스터 로드", "Orchard Street": "오처드 스트리트", "Eel Street": "일 스트리트",
+"Ropewalk": "로프워크", "Anchor Street": "앵커 스트리트", "Chandler Street": "챈들러 스트리트", "Bonded Way": "본디드 웨이", "Cable Street": "케이블 스트리트", "Capstan Road": "캡스턴 로드", "Tidewaiter's Lane": "타이드웨이터스 레인", "Lighterman Street": "라이터먼 스트리트",
+"Customs Road": "커스텀스 로드", "Halyard Road": "핼야드 로드", "Ballast Road": "밸러스트 로드", "Gantry Road": "갠트리 로드", "Mole End": "몰 엔드", "Cooper's Quay Road": "쿠퍼스 키 로드", "Signal Street": "시그널 스트리트", "Pilot Street": "파일럿 스트리트",
+"Bollard Street": "볼러드 스트리트", "Hawser Street": "호저 스트리트", "Winch Road": "윈치 로드", "Keel Street": "킬 스트리트", "Pontoon Road": "폰툰 로드", "Quarantine Road": "쿼런틴 로드", "Dredger Street": "드레저 스트리트", "Spar Street": "스파 스트리트",
+"Jubilee Road": "주빌리 로드", "Larch Street": "라치 스트리트", "Coronation Road": "코로네이션 로드", "Mafeking Street": "마페킹 스트리트", "Allotment Road": "얼롯먼트 로드", "Quarry Road": "쿼리 로드", "Brickfield Road": "브릭필드 로드", "Laundry Street": "론드리 스트리트",
+"Tramway Road": "트램웨이 로드", "Depot Road": "디포 로드", "Rowan Street": "로언 스트리트", "Hazel Street": "헤이즐 스트리트", "Plane Street": "플레인 스트리트", "Hornbeam Road": "혼빔 로드", "Reservoir Road": "레저버 로드", "Beacon Road": "비컨 로드", "Beech Street": "비치 스트리트",
+"Sycamore Street": "시커모어 스트리트", "Kitchener Street": "키치너 스트리트", "Observatory Road": "옵저버토리 로드", "Poplar Street": "포플러 스트리트", "Willow Road": "윌로 로드", "Elder Street": "엘더 스트리트", "Thornfield Road": "손필드 로드", "Copse Road": "콥스 로드",
+"Seaview Road": "시뷰 로드", "Primrose Road": "프림로즈 로드", "Ferry Road": "페리 로드", "Marine Street": "머린 스트리트", "Beacon Street": "비컨 스트리트", "Lavender Street": "라벤더 스트리트", "Gasworks Road": "개스웍스 로드", "Pump Street": "펌프 스트리트",
+"Albert Street": "앨버트 스트리트", "Balaclava Street": "밸러클라바 스트리트", "Paragon Street": "패러곤 스트리트", "Tannery Road": "태너리 로드", "Mill Race Road": "밀 레이스 로드", "Osier Road": "오지어 로드", "Withy Lane": "위디 레인", "Kiln Road": "킬른 로드", "Inkerman Street": "잉커먼 스트리트",
+"Garibaldi Street": "가리발디 스트리트", "Temperance Street": "템퍼런스 스트리트", "Alma Street": "앨마 스트리트", "Hope Street": "호프 스트리트", "Prospect Road": "프로스펙트 로드", "Library Road": "라이브러리 로드", "Bathhouse Road": "배스하우스 로드", "Nelson Street": "넬슨 스트리트",
+"Chapel Road": "채플 로드", "Gladstone Road": "글래드스턴 로드", "Palmerston Road": "파머스턴 로드", "Fever Hospital Road": "피버 호스피털 로드", "Racecourse Road": "레이스코스 로드", "Belvedere Road": "벨비디어 로드", "Windmill Road": "윈드밀 로드",
+"Coastguard Road": "코스트가드 로드", "Tern Street": "턴 스트리트", "Curlew Street": "컬루 스트리트", "Whimbrel Road": "휨브럴 로드", "Heron Road": "헤론 로드", "Plover Road": "플로버 로드", "Sandpiper Road": "샌드파이퍼 로드", "Avocet Road": "애버셋 로드",
+"Herring Court": "헤링 코트", "Tallow Yard": "탤로 야드", "Fuller's Rents": "풀러스 렌츠", "Cinder Row": "신더 로", "Lobster Alley": "로브스터 앨리", "Paradise Place": "파라다이스 플레이스", "Vinegar Yard": "비니거 야드", "Star Court": "스타 코트",
+"Widow's Row": "위도스 로", "Gibraltar Buildings": "지브롤터 빌딩", "Slip Street": "슬립 스트리트", "Lime Kiln Court": "라임킬른 코트", "Market Place": "장터", "Minster Close": "대성당 마당", "Exchange Square": "거래소 광장"
+},
+"blocks": {
+"Lapwing House": "랩윙 하우스", "Dunlin House": "던린 하우스", "Redshank House": "레드섕크 하우스", "Godwit House": "고드윗 하우스", "Turnstone House": "턴스톤 하우스", "Avocet House": "애버셋 하우스", "Larch House": "라치 하우스", "Alder House": "올더 하우스",
+"Jubilee House": "주빌리 하우스", "Festival House": "페스티벌 하우스", "Coronation House": "코로네이션 하우스", "Hope House": "호프 하우스", "Prudence House": "프루던스 하우스", "Temperance House": "템퍼런스 하우스", "Fairway House": "페어웨이 하우스", "Beacon House": "비컨 하우스",
+"the Wedge, Dock Road": "독 로드 웨지", "Old Dock Wharf": "올드 독 워프", "Eastern Granary": "이스턴 그래너리", "Custom Point": "커스텀 포인트", "Belvedere House": "벨비디어 요양원", "Larchmount": "라치마운트 요양원", "the Seamen's Rest": "선원 쉼터"
+},
+"signs": {
+"Harcourt & Sons": "하코트 앤드 선스", "The Copper Kettle": "코퍼 케틀", "Pennington Bakers": "페닝턴 빵집", "A. Whitlock Butcher": "휘틀록 정육점", "Mere Records": "미어 레코드", "Kingsmere Savings Bank": "킹스미어 저축은행", "Star of Bengal": "스타 오브 벵골", "Fairweather Travel": "페어웨더 여행사",
+"The Three Herons": "세 마리 왜가리", "Oddfellows Arms": "오드펠로스 암스", "Trimble & Co. Tailors": "트림블 양복점", "Marlowe Books": "말로 서점", "Lantern Chinese Kitchen": "랜턴 중국 음식점", "Saddler's Yard": "새들러스 야드", "Quayside Chandlery": "키사이드 선구점", "Nell's Cafe": "넬스 카페",
+"Bright's Pharmacy": "브라이트 약국", "Dunmore Jewellers": "던모어 보석상", "The Crossed Keys": "크로스드 키스", "Hobb's Hardware": "홉스 철물점", "Regal Shoes": "리걸 구두점", "Amber Dry Cleaners": "앰버 세탁소", "Fenwicke's": "펜위크 백화점", "The Anchor": "앵커",
+"Papworth Pianos": "팹워스 피아노", "Corner Greengrocer": "코너 채소 가게", "Golden Fry": "골든 프라이", "Swift Repairs": "스위프트 수선", "Bellamy Antiques": "벨러미 골동품", "Wren Florist": "렌 꽃집", "Tolliver's Toys": "톨리버 장난감", "Minster Tea Rooms": "민스터 찻집",
+"Kowalski & Daughter": "코발스키 앤드 도터", "Le Petit Four": "르 프티 푸르", "Haddon Opticians": "해든 안경점", "The Mitre": "마이터", "Victory Video": "빅토리 비디오", "Bakhshi Textiles": "박시 옷감", "Rosetti Ices": "로세티 아이스크림", "Mapstone Maps": "맵스톤 지도",
+"The Old Dock": "올드 독", "Fernley Dairy": "펀리 우유", "Cutler & Webb": "커틀러 앤드 웹 법률 사무소", "Moon & Sixpence": "문 앤드 식스펜스", "Portside Radio": "포트사이드 전파사", "Seven Stars": "세븐 스타스", "Linden Studio": "린든 사진관", "Gallery on the Walls": "월스 화랑",
+"Hartwell Insurance": "하트웰 보험", "Kemp Estate Agents": "켐프 부동산", "The Weaver": "위버", "Nightingale Knits": "나이팅게일 털실", "Tandem Cycles": "탠덤 자전거", "Oxley Tobacconist": "옥슬리 담배 가게", "Blue Door Bistro": "블루 도어 비스트로", "Northfield Co-op": "노스필드 생협",
+"Sovereign Cinema": "소버린 영화 포스터 가게", "Aldhelm Press": "올드헬름 출판사", "Pike & Perch": "파이크 앤드 퍼치", "Cobbler's Last": "코블러스 라스트", "Tide Tables": "타이드 테이블스", "The Ferryman": "페리맨", "Ballantyne": "밸런타인 이발소", "Lost Property": "로스트 프로퍼티"
+},
+"places": {
+"Marsh End": "마시엔드", "Westborough": "웨스트버러", "Shipley Halt": "시플리 홀트", "St Orrin": "세인트오린", "Upper Barrow": "어퍼 배로", "Netherfold": "네더폴드", "Coldharbour": "콜드하버", "London": "런던", "Portsmouth": "포츠머스", "Southampton": "사우샘프턴", "Hull": "헐", "Grimsby": "그림즈비",
+"Lowestoft": "로스토프트", "Birmingham": "버밍엄", "Newcastle": "뉴캐슬", "Plymouth": "플리머스", "Swindon": "스윈던", "Norwich": "노리치", "Glasgow": "글래스고", "Dundee": "던디", "Aberdeen": "애버딘", "Leith": "리스", "Swansea": "스완지", "Cardiff": "카디프", "the Rhondda": "론다 탄광촌", "Newport": "뉴포트",
+"Bristol": "브리스틀", "Leeds": "리즈", "Liverpool": "리버풀", "Manchester": "맨체스터", "Leicester": "레스터", "Exeter": "엑서터", "Sheffield": "셰필드", "Reading": "레딩", "Crawley": "크롤리", "Croydon": "크로이던", "Australia": "호주", "Canada": "캐나다", "New Zealand": "뉴질랜드", "South Africa": "남아프리카",
+"the Somme": "솜", "Ypres": "이프르", "Gallipoli": "갈리폴리", "Salonika": "살로니카", "Mesopotamia": "메소포타미아", "the North Sea": "북해", "Arras": "아라스", "North Africa": "북아프리카", "Italy": "이탈리아", "Normandy": "노르망디", "Burma": "버마", "the Atlantic convoys": "대서양 수송선단", "the Arctic convoys": "북극해 수송선단",
+"Greece": "그리스", "Malta": "몰타", "Singapore": "싱가포르", "a bomber station in Lincolnshire": "링컨셔 폭격기 기지", "the Orkneys": "오크니 제도", "Land Army": "농촌 여성대", "ATS": "육군 여성대", "WRNS": "해군 여성대", "WAAF": "공군 여성대", "munitions": "군수 공장", "the buses": "버스", "the yard": "조선소",
+"a farm in Dorset": "도싯의 농장", "a vicarage in Devon": "데번의 사제관", "a miner's house in Wales": "웨일스 광부네 집", "Catterick": "캐터릭", "Germany": "독일", "Cyprus": "키프로스", "Malaya": "말라야", "Suez": "수에즈", "Kenya": "케냐", "Aldershot": "올더숏", "Korea": "한국", "Hong Kong": "홍콩", "Aden": "아덴",
+"Christmas Island": "크리스마스섬", "Trieste": "트리에스테", "elsewhere": "다른 곳"
+},
+"war_f": {"Land Army": "the Land Army", "ATS": "the ATS", "WRNS": "the Wrens", "WAAF": "the WAAF", "munitions": "munitions", "the buses": "on the buses", "the yard": "welding at the yard"},
+"origins": {
+"british": ["", "영국"], "scottish": ["Scotland", "스코틀랜드"], "welsh": ["Wales", "웨일스"], "irish": ["Ireland", "아일랜드"], "chinese_sea": ["Canton", "광둥"], "yemeni": ["Aden", "아덴"], "nordic": ["Norway", "노르웨이"], "maltese": ["Malta", "몰타"], "italian": ["Bardi, in Italy", "이탈리아 바르디"],
+"jewish": ["Vienna", "빈"], "polish": ["Poland", "폴란드"], "ukrainian": ["the Ukraine", "우크라이나"], "baltic": ["Latvia", "라트비아"], "german": ["Hamburg", "함부르크"], "hungarian": ["Budapest", "부다페스트"], "jamaican": ["Jamaica", "자메이카"], "islands": ["Barbados", "바베이도스"], "punjabi": ["the Punjab", "펀자브"],
+"mirpuri": ["Mirpur", "미르푸르"], "gujarati": ["Gujarat", "구자라트"], "sylheti": ["Sylhet", "실레트"], "cypriot": ["Cyprus", "키프로스"], "turkish": ["Cyprus", "키프로스"], "hongkong": ["Hong Kong", "홍콩"], "portuguese": ["Madeira", "마데이라"], "spanish": ["Galicia", "갈리시아"], "chilean": ["Chile", "칠레"],
+"vietnamese": ["Vietnam", "베트남"], "iranian": ["Tehran", "테헤란"], "ghanaian": ["Ghana", "가나"], "nigerian": ["Nigeria", "나이지리아"], "tamil": ["Jaffna", "자프나"], "kurdish": ["eastern Turkey", "터키 동부"], "somali": ["Hargeisa", "하르게이사"], "bosnian": ["Bosnia", "보스니아"], "korean": ["Seoul", "서울"],
+"filipino": ["the Philippines", "필리핀"], "french": ["France", "프랑스"], "antipodean": ["Queensland", "퀸즐랜드"]
+},
+"why": {
+"infant": ["He never got strong", "끝내 기운을 못 차렸어요"], "diphtheria": ["Diphtheria", "디프테리아였어요"], "scarlet_fever": ["Scarlet fever", "성홍열이었어요"], "measles": ["Measles, in those days", "그 시절엔 홍역이 무서웠죠"], "tb": ["It was the chest, TB", "폐결핵이었어요"], "leukaemia": ["Leukaemia", "백혈병이었어요"],
+"road": ["A road accident", "교통사고였어요"], "meningitis": ["Meningitis", "뇌수막염이었어요"], "flu18": ["The influenza, in 1918", "1918년 독감이었어요"], "accident": ["An accident at work", "일터에서 난 사고였어요"], "pneumonia": ["Pneumonia", "폐렴이었어요"], "heart": ["It was the heart", "심장이었어요"], "cancer": ["Cancer", "암이었어요"],
+"asbestos": ["It was the dust, from work", "일터에서 마신 석면 때문이었어요"], "old_age": ["Old age, in bed, in clean sheets", "깨끗한 이불에서 편히 가셨어요"], "stroke": ["A stroke", "뇌졸중이었어요"], "chest": ["The chest", "폐가 안 좋았어요"], "war1": ["He was killed in the first war", "첫 전쟁에서 전사했어요"], "war2": ["Killed in the war", "전쟁에서 전사했어요"],
+"raid": ["It was the March raids", "3월 공습 때였어요"], "good_intent": ["He was on the Good Intent", "굿 인텐트호에 타고 있었어요"]
+},
+"how": {
+"work": ["at work", "직장에서 만났죠"], "school": ["at school, and took no notice", "학교 때부터 알았는데 서로 관심도 없었죠"], "street": ["over the back wall", "뒷담 너머로 만났죠"], "church": ["in the pew behind", "바로 뒷자리에 앉던 사람이었죠"], "pavilion": ["at a dance at the Pavilion", "파빌리온 무도회에서 만났죠"], "sovereign": ["in the queue for the Sovereign", "소버린 극장 줄에서 만났죠"],
+"tram": ["on a tram", "전차에서 만났죠"], "pier": ["on the pier", "부두 놀이터에서 만났죠"], "raid": ["in a shelter", "방공호에서 만났죠"], "coffee_bar": ["in the coffee bar on High Street", "하이 스트리트 커피 바에서 만났죠"], "palais": ["at the roller rink", "롤러스케이트장에서 만났죠"], "pub": ["in a pub", "술집에서 만났죠"], "bus": ["at a bus stop", "버스 정류장에서 만났죠"],
+"friends": ["through friends", "친구 소개로 만났죠"], "warehouse9": ["at Warehouse 9", "웨어하우스 나인에서 만났죠"], "football": ["on the terraces at Weir Park", "위어 파크 응원석에서 만났죠"], "library": ["over a library book we both wanted", "도서관에서 같은 책을 집었죠"], "rain": ["under somebody else's umbrella", "남의 우산 밑에서 만났죠"],
+"advert": ["through a small ad", "신문 광고로 만났죠"], "hospital": ["in casualty", "응급실에서 만났죠"], "evening_class": ["at an evening class", "야간 수업에서 만났죠"], "wedding": ["at a wedding", "남의 결혼식에서 만났죠"], "marriage": ["through our families", "집안 소개로 만났죠"], "before": ["before I came here", "여기 오기 전에 만났죠"], "": ["here in the town", "이 도시에서 만났죠"]
+},
+"faiths": {"church": ["Church of England", "성공회"], "chapel": ["chapel", "감리교"], "catholic": ["Catholic", "가톨릭"], "muslim": ["Muslim", "이슬람교"], "sikh": ["Sikh", "시크교"], "hindu": ["Hindu", "힌두교"], "jewish": ["Jewish", "유대교"], "orthodox": ["Orthodox", "정교회"], "pentecostal": ["Pentecostal", "오순절 교회"], "": ["no religion to speak of", "종교는 딱히 없음"]}
+}

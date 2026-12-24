@@ -1,0 +1,247 @@
+# People who are in Kingsmere for the day and go home again. Each has a name, a place he comes from, a reason and one thing on his mind.
+# [kind.who]  what he does     [kind.why]  why he is here today     [kind.mind]  what he says of his own accord, and after > what he says if she asks on
+# {town} where he comes from  {mate} the one he is with (rows without {mate} are for anybody)  {back} when he goes home  {n} a number  conditions as in stuff.txt
+
+[trip.who]
+a>64 | retired, from {town} || {town}에서 온 은퇴한 사람
+a>64 | retired from the railway, {town} || {town}에서 철도 일을 하다 은퇴한 사람
+a<65 a>19 | on a day off from an office in {town} || {town}의 사무실에서 하루 휴가를 낸 사람
+a<65 a>19 | a shop manager from {town} || {town}의 가게 매니저
+a<65 a>19 | an electrician, from {town} || {town}에서 온 전기공
+a<65 a>19 | a school secretary in {town} || {town} 어느 학교의 행정 직원
+a<65 a>19 | a driving examiner from {town}, off duty || 쉬는 날인 {town}의 운전면허 시험관
+f a<65 a>19 | a nurse on her week of nights, from {town} || 야간 근무 주간을 막 끝낸 {town}의 간호사
+a<65 a>19 | something in insurance, in {town} || {town}의 보험 회사 직원
+a<65 a>19 | a gardener at a big house near {town} || {town} 근처 저택의 정원사
+a<20 a>12 | at school in {town} || {town}에서 학교에 다니는 학생
+a<13 | in the juniors, in {town} || {town}에서 초등학교에 다니는 아이
+
+[trip.why]
+a>19 | I came for the Minster, and I've spent an hour in a shop full of string. || 대성당을 보러 왔는데, 끈 파는 가게에서 한 시간을 보냈어요.
+a>19 | We come every year on about this day. It started as a wrong train. || 해마다 이맘때 와요. 처음엔 기차를 잘못 탄 거였죠.
+a>19 | There was a cheap day return, and I thought, why not, and here's why not: it's blowing. || 당일 왕복표가 싸길래 안 올 이유가 없다 했는데, 이유가 있었네요. 바람이 이렇게 부니.
+a>19 | I wanted to see the sea. You go months thinking it's there. || 바다가 보고 싶었어요. 몇 달씩 그냥 있겠거니 하고 살잖아요.
+a>19 | My sister said the market. She didn't say wear shoes. || 여동생이 시장에 가 보래요. 편한 신발 신으란 말은 안 하고요.
+a>19 | I was here as a child, once, and I'm looking for a wall I fell off. || 어릴 때 한 번 왔었어요. 그때 떨어졌던 담을 찾고 있죠.
+a>19 | I've done all the cathedrals but four. This is one of the four. || 대성당을 다 돌고 네 군데 남았는데, 여기가 그중 하나예요.
+a>54 | I was stationed here for a fortnight in 1944. I've come to see if it's got any bigger. || 1944년에 여기 두 주 있었어요. 얼마나 커졌나 보러 왔죠.
+a>19 | It's my birthday. I haven't told anybody. I've told you. || 오늘 제 생일이에요. 아무한테도 말 안 했는데, 방금 했네요.
+a>19 | I read about the exchange in the Sunday paper. It was only a small picture. || 일요일 신문에서 전화국 기사를 봤어요. 사진은 조그맣더군요.
+a>19 | We're looking at houses. We're not buying. We're looking. || 집을 보러 다녀요. 살 건 아니고, 보기만요.
+a<20 | I didn't want to come and now I don't want to go. || 오기 싫었는데 이젠 가기 싫어요.
+a<20 | Dad says there's a crocodile in the museum. || 아빠가 박물관에 악어가 있대요.
+a<20 | We're here for the pier. The rest is just on the way. || 부두 놀이터 때문에 왔어요. 나머지는 그냥 가는 길이고요.
+a<20 | We come for the chips. We walk about first so it's a day out. || 감자튀김 먹으러 와요. 그 전에 좀 돌아다녀야 나들이가 된대요.
+
+[trip.mind]
+a>19 | My train's at {back}, and I can't find the ticket. It's in one of eleven pockets. || {back} 기차인데 표가 안 보여요. 주머니 열한 개 중 하나에 있을 텐데.
+> If it isn't in the coat I'll have to tell the man, and I always sound as if I'm lying. || 외투에도 없으면 역무원한테 말해야 하는데, 전 늘 거짓말하는 것처럼 들려요.
+a>19 | I've parked somewhere. There was a church, and a man asleep. || 차를 어딘가 세웠어요. 교회가 있었고, 자는 남자가 있었어요.
+> There are eight churches. I'm going to look for the man. || 교회가 여덟 군데래요. 그 남자를 찾아보려고요.
+a>19 | {mate} wants the castle and I want to sit down. We've agreed to be cross at three. || {mate}[은] 성을 보고 싶어 하고 저는 앉고 싶어요. 세 시에 화내기로 합의했죠.
+> I'll go up. I'll say I'm glad I did, and I will be, on the train. || 결국 올라갈 거예요. 잘 왔다고 하겠죠. 기차에 타면 진심이 될 테고요.
+a>19 | I've bought a clock. It's {n} pounds and it's a yard high, and I came by rail. || 시계를 샀어요. {n}파운드인데 키가 일 미터쯤 돼요. 전 기차를 타고 왔고요.
+> Either it has a seat or I stand. || 시계를 앉히든지 제가 서서 가든지예요.
+a>19 | I left the back door open in {town}. I can see it. || {town} 집 뒷문을 열어 두고 왔어요. 눈에 선해요.
+> I could ring next door, and then they'd know I'm the sort who leaves doors. || 옆집에 전화하면 되는데, 그럼 제가 문도 안 잠그는 사람이란 걸 알게 되죠.
+a<65 a>19 | I'm to bring something back for them at work, and it's got to be a joke, and I can't think of one. || 직장 사람들한테 웃긴 선물을 사 가야 하는데, 생각이 안 나요.
+> There's a gull that's an ashtray. I've been back to look at it twice. || 갈매기 모양 재떨이가 있더군요. 두 번이나 다시 가서 봤어요.
+a>19 | I'm not speaking to {mate}, till the cafe. || 카페에 갈 때까지는 {mate}[이랑] 말 안 해요.
+> It was about the map. It's always about the map. || 지도 때문이에요. 늘 지도 때문이죠.
+a>19 | I've been told by the doctor to walk. {n} minutes. I've done them, and I'm only at the corner. || 의사가 {n}분 걸으래요. 다 걸었는데 아직 길모퉁이네요.
+> I'll do tomorrow's as well, now I'm out. || 나온 김에 내일 것까지 걸으려고요.
+a>19 a<63 | They're deciding about my job today, in {town}, and I thought I'd be somewhere else. || 오늘 {town}에서 제 일자리를 어떻게 할지 정한대요. 다른 데 있고 싶어서 왔어요.
+> I said I'd ring at four. There's a box by the station. I might miss it. I might walk past it. || 네 시에 전화하기로 했어요. 역 옆에 공중전화가 있던데, 그냥 지나칠지도 몰라요.
+a>54 | I came with a photograph. It's a girl on a step, and it says 'Kingsmere' on the back, and it isn't my mother's writing. || 사진을 한 장 들고 왔어요. 계단에 앉은 아가씨인데 뒤에 ‘킹스미어’라고 적혀 있어요. 우리 어머니 글씨가 아니에요.
+> I've looked at a lot of steps. I'd like it to be one that's still there. || 계단을 많이 봤어요. 아직 남아 있는 계단이면 좋겠네요.
+m alone a>54 | My wife used to do the talking on days like this. I've said more to you than I have since the station. || 이런 날엔 집사람이 말을 다 했는데. 역에서 내린 뒤로 제일 많이 말한 거예요.
+> I bought two teas, out of habit. I drank one and sat with the other. || 버릇처럼 차를 두 잔 샀어요. 한 잔은 마시고, 한 잔은 앞에 놓고 앉아 있었죠.
+a>54 | I've brought sandwiches from home, and I've been walking past cafes for an hour feeling clever. || 집에서 샌드위치를 싸 왔어요. 한 시간째 카페 앞을 지나며 으쓱하고 있죠.
+> It's started to rub, being clever. I might have the soup. || 으쓱한 것도 슬슬 지겹네요. 수프나 먹을까 봐요.
+kid a>19 | The child was sick on the train, and I've his trousers in this bag. || 애가 기차에서 토했어요. 이 봉지에 바지가 들었죠.
+> I need a shop with trousers for a six-year-old, and a bin, and a bench, in that order. || 여섯 살짜리 바지 파는 가게, 쓰레기통, 벤치가 필요해요. 이 순서로요.
+a>19 | I've counted {n} ice-cream vans and it's not even warm. || 아이스크림 차를 {n}대나 봤는데 날도 안 더워요.
+> I'll have one. It'd be rude not to, by now. || 하나 먹어야죠. 이쯤 되면 안 먹는 게 실례예요.
+pair a>19 | We said we'd meet at the cross if we got lost, and there's two crosses. || 길을 잃으면 십자가 앞에서 만나기로 했는데, 십자가가 두 개예요.
+> I'll wait at the one with the pigeons. {mate} feels sorry for pigeons. || 비둘기 있는 쪽에서 기다리려고요. {mate}[은] 비둘기를 딱하게 여기거든요.
+a>19 | My feet are a size bigger than when I got off the train. || 기차에서 내릴 때보다 발이 한 치수는 커졌어요.
+> There's a shop selling slippers. I'm thinking about what people would say, and I'm thinking less of it by the minute. || 실내화 파는 가게가 있던데. 남들이 뭐라 할까 싶다가도, 점점 상관없어지네요.
+a>19 | I've asked four people the way and had five answers. || 네 사람한테 길을 물었더니 대답이 다섯 개예요.
+> I'm going to follow somebody who looks as if they live here. It might be you. || 여기 사는 것처럼 보이는 사람을 따라가 볼까 해요. 그쪽일 수도 있고요.
+courting a>19 | {mate}'s going to ask me something today. I can tell by the shirt. || 오늘 {mate}[이] 저한테 뭔가 물어볼 거예요. 옷차림을 보면 알아요.
+> I've an answer. I'd like it to be somewhere with a view, and not outside the bank. || 대답은 정해 놨어요. 은행 앞 말고 경치 좋은 데서 물어봐 주면 좋겠는데.
+a>19 a<56 | I've come to tell my mother something, she's on holiday here, and I've now told a gull and you. || 여기서 휴가 중인 어머니한테 할 말이 있어서 왔어요. 지금까진 갈매기랑 그쪽한테만 말했네요.
+> I'm changing trades. She's told everybody I've settled. She's told people in shops. || 하던 일을 바꾸려고요. 어머니는 가게마다 다니면서 자식이 이제 자리 잡았다고 하셨는데.
+a>19 | The guidebook's from 1961. Half of it's a roundabout. || 안내서가 1961년 판이에요. 절반이 로터리로 바뀌었더군요.
+> I'm enjoying it more this way. I'm the only one looking for the tannery. || 이게 더 재미있어요. 무두질 공장을 찾는 사람은 저뿐이거든요.
+a>19 | There's three hundred and eleven steps up that tower, and I said I'd do it, in front of people. || 저 탑 계단이 삼백열한 개래요. 사람들 앞에서 올라가겠다고 해 버렸어요.
+> I'll go up a bit, and count, and come down with an opinion. || 조금만 올라가서 세어 보고, 소감이나 말하면서 내려오려고요.
+a<20 | I've got {n}p left and there's three things. || {n}펜스 남았는데 사고 싶은 게 세 개예요.
+> If I get the big one I can't get Mum's. She says she doesn't want anything. She does. || 큰 걸 사면 엄마 걸 못 사요. 엄마는 필요 없대요. 거짓말이에요.
+a<20 | I've lost a glove. It was on that hand. || 장갑 한 짝을 잃어버렸어요. 이쪽 손에 있던 거요.
+> I'm keeping my hand in my pocket till we're home. || 집에 갈 때까지 주머니에 손 넣고 있으려고요.
+a<20 | A gull took my sausage roll. It looked right at me. || 갈매기가 제 소시지빵을 가져갔어요. 저를 똑바로 쳐다보면서요.
+> I'm not cross. I'd have done it. || 화 안 났어요. 저라도 그랬을 거예요.
+a<20 | I'm not allowed on the wheel, I'm two inches too small. || 대관람차를 못 타요. 키가 오 센티 모자라대요.
+> I've put paper in my shoes. I'm going back when it's a different man. || 신발에 종이를 넣었어요. 아저씨가 바뀌면 다시 가 볼 거예요.
+a<20 a>12 | They think I'm looking at the church. There was somebody on the train. || 다들 제가 교회를 보는 줄 알아요. 기차에 어떤 애가 있었거든요.
+> They got off here as well. I'm not looking for them. I'm just looking. || 걔도 여기서 내렸어요. 찾는 거 아니에요. 그냥 보는 거예요.
+a<20 | I've got a stone with a hole in it. You're meant to look through. || 구멍 뚫린 돌을 주웠어요. 이걸로 들여다보는 거래요.
+> I looked at you. You look the same, only rounder. || 여기로 봐도 똑같아요. 좀 동그랗기만 해요.
+a<20 | I had to choose between the crocodile and the boats, and I chose the boats. || 악어랑 배 중에 골라야 해서 배를 골랐어요.
+> I'm starting to think about the crocodile. || 자꾸 악어 생각이 나요.
+a<20 | It's my turn to carry the bag. It's been my turn since the station. || 제가 가방 들 차례예요. 역에서부터 계속 제 차례예요.
+> There's a flask in it, and nobody even likes the soup. || 보온병이 들었는데, 아무도 그 수프 안 좋아해요.
+
+[coach.who]
+| a pensioner on a coach trip, from {town} || {town}에서 관광버스로 온 어르신
+| treasurer of a pensioners' club in {town}, on its outing || {town} 노인회 총무, 오늘은 단체 나들이
+[coach.why]
+| It's the club outing. There's forty-four of us, and one of us is always in the lavatory. || 노인회 나들이예요. 마흔네 명인데, 꼭 한 명은 화장실에 있죠.
+| It was here or a pottery. || 여기 아니면 도자기 공장이었어요.
+[coach.mind]
+| We've to be back at the coach by {back}. They left Reg behind at Wells, and he's never let it go. || {back}까지 버스로 돌아가야 해요. 웰스에서 레그를 두고 간 적이 있는데, 아직도 그 얘기를 하거든요.
+> I've got my eye on Reg. || 그래서 제가 레그를 지켜보고 있죠.
+| The driver said 'two hours' and then he said 'ish'. || 기사 양반이 두 시간이라더니 ‘쯤’이라고 하더군요.
+> I've known an ish be forty minutes. I'm not going past that corner. || ‘쯤’이 사십 분이 되는 걸 봤어요. 저 모퉁이 너머론 안 갈 거예요.
+| I sat next to somebody new. We talked from the ring road on. I don't know the name. || 처음 보는 사람 옆에 앉았는데, 순환 도로부터 내내 얘기했어요. 이름은 몰라요.
+> I've to ask before we're back at {town}. It's got awkward, it's been three hours. || {town}에 도착하기 전에 물어봐야 하는데. 세 시간이나 지나서 이젠 쑥스럽네요.
+| I've had my tea, my scone and my argument, and it's only noon. || 차도 마시고 스콘도 먹고 말다툼도 했는데 이제 열두 시네요.
+> It was about the window. I'd have shut it if I'd been asked nicely. || 창문 때문이었어요. 좋게 말했으면 닫았을 텐데.
+| I'm meant to be resting this hip. The hip's not enjoying it as much as I am. || 이 고관절은 쉬어야 한다는데. 저만 신나고 고관절은 별로인가 봐요.
+> I'll pay for it Thursday. Thursday's a dull day anyway. || 목요일에 앓아눕겠죠. 어차피 목요일은 심심해요.
+| I won the raffle on the coach. It's a ham. I've been carrying a ham round a cathedral. || 버스에서 추첨에 당첨됐어요. 햄이에요. 햄을 들고 대성당을 돌았죠.
+> I might give it to the first person who's nice. You're in the running. || 제일 먼저 친절하게 대해 준 사람한테 줄까 해요. 아가씨도 후보예요.
+
+[ferry.who]
+a>19 | on holiday, over from {town} on the ferry || {town}에서 여객선을 타고 온 휴가객
+a>19 | a teacher from {town}, on holiday || {town}에서 온 교사, 휴가 중
+a<20 | a pupil from {town}, here with a school party || {town}에서 학교 단체로 온 학생
+[ferry.why]
+| We take the morning boat and go back tonight. My English is from songs. || 아침 배로 와서 밤에 돌아가요. 제 영어는 노래로 배운 거예요.
+| It was on the timetable, Kingsmere, and nobody I know has been. So I came. || 시간표에 킹스미어가 있는데, 제 주위엔 가 본 사람이 없었어요. 그래서 왔죠.
+[ferry.mind]
+a>19 | I have eaten a pie. I wish to speak to somebody about it. || 파이를 하나 먹었어요. 누군가와 그 얘기를 하고 싶네요.
+> It was hot and grey, and I finished it, and I want another, and I am ashamed. || 뜨겁고 잿빛이었는데, 다 먹었고, 또 먹고 싶어요. 부끄럽네요.
+a>19 | The cars come from the wrong side. I have looked left {n} times, and I am still alive. || 차가 반대쪽에서 와요. 왼쪽을 {n}번이나 봤는데 아직 살아 있네요.
+> I cross behind old ladies. They know. || 할머니들 뒤에서 건너요. 그분들은 아시거든요.
+a>19 | A man called me 'love', and then another. It is a friendly place, or there is something I haven't understood. || 어떤 아저씨가 저를 ‘러브’라고 불렀어요. 또 다른 아저씨도요. 다정한 도시인지, 제가 뭘 못 알아들은 건지.
+> I said it back. He gave me a second bag of plums. || 저도 똑같이 불러 줬더니 자두를 한 봉지 더 주더군요.
+| The sea was very big this morning. I'm on the land now, and it is still moving. || 오늘 아침 바다가 아주 거칠었어요. 이제 땅인데 아직도 흔들려요.
+> The boat is at {back}. I'm not eating before then. || 배가 {back}에 떠나요. 그때까진 아무것도 안 먹을 거예요.
+a>19 | My father was in this town, in the war, on the other side of it. He said the people were correct. || 전쟁 때 아버지가 이 도시에 계셨어요. 반대편으로요. 사람들이 예의 발랐다고 하셨죠.
+> I have his camp number. There's a supermarket there. I bought some bread in it. || 수용소 번호를 갖고 있어요. 지금은 대형 마트더군요. 거기서 빵을 샀어요.
+a<20 | We must ask three English people a question and write it down. You're number two. || 영국 사람 세 명한테 질문하고 적어 가야 해요. 두 번째세요.
+> The question is, what do you like about your town. The first one said the exit. || 질문은 ‘이 도시의 어디가 좋으세요?’예요. 첫 번째 분은 나가는 길이래요.
+a<20 | I've written nine postcards and they all say the same. || 엽서를 아홉 장 썼는데 다 똑같은 말이에요.
+> There's one I'd like to write differently. I have the stamp, and I haven't the words. || 한 장은 다르게 쓰고 싶은데. 우표는 있는데 할 말이 생각 안 나요.
+
+[sailor.who]
+| a seaman off a ship in the port, from {town} || 항구에 들어온 배의 선원, {town} 사람
+| second cook on a ship in the port, from {town} || 항구에 들어온 배의 이등 조리사, {town} 사람
+| an oiler on a container ship, from {town} || 컨테이너선 기관부 선원, {town} 사람
+[sailor.why]
+| The ship is in for {n} hours. I came to put my feet on something. || 배가 {n}시간 동안 서 있어요. 발 디딜 땅이 그리워서 내렸죠.
+| I have walked from the gate. They say there's a bus. There's always a bus. || 정문에서 걸어왔어요. 버스가 있다는데. 어디든 버스는 있대요.
+[sailor.mind]
+| I've ten pounds in coins, and nine minutes home costs all of it. || 동전으로 십 파운드 있는데, 집에 구 분 통화하면 다 없어져요.
+> My daughter's in bed at eight, there. That's noon, here. I practise what to say in the queue. || 거기 딸애는 여덟 시에 자요. 여기론 낮이죠. 줄 서서 할 말을 연습해요.
+| They told us Rotterdam and it was Kingsmere. I've the wrong coat. || 로테르담이라더니 킹스미어였어요. 외투를 잘못 챙겼죠.
+> There's a shop with old coats for four pounds. I'll be somebody else's shape. || 헌 외투를 사 파운드에 파는 가게가 있어요. 남의 몸에 맞는 옷이겠지만.
+| Eleven months. In {n} days I fly. I don't say the number out loud. || 열한 달째예요. {n}일 뒤에 비행기를 타요. 숫자는 소리 내서 말 안 해요.
+> I've bought a football shirt for my boy. I've bought it big. I don't know how big he is. || 아들 주려고 축구복을 샀어요. 큰 걸로요. 얼마나 컸는지 모르거든요.
+| Nobody's paid us since the last port but one. The captain is very polite about it. || 지지난 항구부터 월급이 안 나와요. 선장은 아주 공손하게 말하죠.
+> There's a man at the Mission who writes letters to owners. I've to decide if I sign it with my name. || 선원 쉼터에 선주한테 편지를 써 주는 분이 있어요. 제 이름으로 서명할지 정해야 해요.
+| I like a town with a hill. You see your ship from it, small. || 언덕 있는 도시가 좋아요. 올라가면 제 배가 조그맣게 보이거든요.
+> From up there I could put her in my pocket. Then I go back and she puts me in hers. || 위에서 보면 주머니에 넣을 수 있을 것 같아요. 돌아가면 배가 저를 주머니에 넣죠.
+| I cook for twenty-two, and today I'm going to sit down and somebody will bring me an egg. || 스물두 명 밥을 하는 사람인데, 오늘은 제가 앉아서 달걀 요리를 받아먹을 거예요.
+> If it's bad I'll say nothing. I know what it is, to stand behind a door. || 맛없어도 아무 말 안 하려고요. 주방 문 뒤에 서 있는 기분을 아니까요.
+| The sea has one smell and this street's got nine. || 바다는 냄새가 하나인데, 이 길은 아홉 가지예요.
+> I'm going to stand by the bread. || 빵집 옆에 좀 서 있으려고요.
+
+[student.who]
+| a student at the Technical College, in on the train from {town} || {town}에서 기차로 통학하는 기술 전문학교 학생
+| doing catering at the Technical College, home in {town} || {town}에 사는 기술 전문학교 조리과 학생
+| doing motor vehicle at the college, home in {town} || {town}에 사는 전문학교 자동차과 학생
+[student.why]
+| I'm here every day. I know the platform better than the town. || 매일 와요. 이 도시보다 승강장을 더 잘 알죠.
+| There's no college at {town}. There's a pond. || {town}엔 전문학교가 없어요. 연못은 있고요.
+[student.mind]
+| I've an essay in for {back}, and I've written my name. || {back}까지 과제를 내야 하는데, 이름만 썼어요.
+> It's on food hygiene. I've been thinking about it over a pasty. || 식품 위생에 대한 거예요. 고기파이를 먹으면서 구상 중이죠.
+| My grant cheque's in the wrong name. It's nearly my name. || 장학금 수표에 이름이 틀렸어요. 거의 맞긴 한데.
+> The bank won't, and the college says see the bank. I've {n} pence, and a guitar I could sell. || 은행은 안 된다 하고 학교는 은행에 가래요. 지금 {n}펜스랑, 팔 수 있는 기타가 한 대 있어요.
+f | I'm the only girl in motor vehicle. They've stopped asking if I'm lost. || 자동차과에 여학생은 저뿐이에요. 이젠 길 잃었느냐고 안 물어봐요.
+> I had an engine in bits by ten. I'd one bolt left over. I haven't told them about the bolt. || 열 시 전에 엔진을 다 뜯었어요. 조립했더니 나사가 하나 남았는데, 아직 말 안 했죠.
+| I missed the ten past eight, and I said there was a cow. There was a cow, once. || 여덟 시 십 분 차를 놓치고 소 때문이라고 했어요. 정말 소 때문인 적도 한 번은 있었거든요.
+> They've put it on my report. 'Cattle.' || 생활 기록부에 적혔어요. ‘소’라고.
+| I'm supposed to say if I'm stopping on another year. || 일 년 더 다닐지 말해야 해요.
+> There's a job at a garage in {town}. It's money. It's also {town}. || {town} 정비소에 일자리가 있어요. 돈은 벌죠. 대신 {town}[이에요].
+| I made a soufflé this morning and it went up. Nobody was looking. || 오늘 아침에 수플레가 부풀었어요. 아무도 안 봤지만요.
+> I've to do it again on Friday, with a man watching. || 금요일에 심사하는 분 앞에서 또 해야 해요.
+
+[commuter.who]
+| in an office here, and home in {town} by train || {town}에 살면서 이곳 사무실로 출근하는 사람
+| with the council here, and home in {town} || {town}에 살면서 이곳 시청에 다니는 사람
+| a legal secretary here, in from {town} || {town}에서 출근하는 법률 사무원
+| in shipping, here, and home in {town} || {town}에 사는 해운사 직원
+| an accounts clerk here, from {town} || {town}에서 다니는 경리 직원
+| in carpets, on Cheap Street, and home in {town} || {town}에 살면서 칩 스트리트에서 양탄자를 파는 사람
+[commuter.why]
+| I'm here for the work, and gone by {back}. I've never seen it with the lights on. || 일하러 왔다가 {back}[이면] 가요. 불 켜진 이 도시는 본 적이 없죠.
+| Eleven years on that train. I've had whole friendships on it. || 그 기차를 십일 년 탔어요. 기차에서만 이어진 우정도 있죠.
+[commuter.mind]
+| There's a man on my train I've nodded to for six years, and he wasn't on it, Monday or since. || 육 년째 기차에서 눈인사만 하던 분이 있는데, 월요일부터 안 보여요.
+> I don't know his name. I know what he has on his sandwiches. I don't know who you'd ring. || 이름도 몰라요. 샌드위치에 뭘 넣는지는 알죠. 어디 전화해야 할지도 모르겠고요.
+| They're moving us to an office with no windows, and calling it an atrium. || 창문 없는 사무실로 옮긴다면서 그걸 ‘아트리움’이라고 불러요.
+> I've my plant to think of. || 제 화분이 걱정이에요.
+| I get forty minutes for lunch and it takes me thirty-five to decide. || 점심시간이 사십 분인데 뭘 먹을지 정하는 데 삼십오 분이 걸려요.
+> It'll be cheese. It's always been cheese. I like to give the others a chance. || 결국 치즈예요. 늘 치즈였죠. 다른 것들한테도 기회를 주는 거예요.
+a<65 | I've told them at work it's the dentist. It's an interview. || 직장엔 치과 간다고 했어요. 사실 면접이에요.
+> It's in {town}, five minutes from my own door. I'd never have to run for a train again. I might miss it. || 새 직장은 {town}인데, 집에서 오 분 거리예요. 이제 기차 타려고 안 뛰어도 되는데, 그게 그리울지도 몰라요.
+| Season tickets have gone up {n} pounds. For the same seat, and I don't get the seat. || 정기권이 {n}파운드 올랐어요. 같은 자리인데. 그 자리에 앉지도 못하는데.
+> I've worked out it's cheaper to live in the luggage rack. || 계산해 보니 짐칸에서 사는 게 더 싸더군요.
+| My little one's got a concert at four, and there's a man wants his figures at half past three. || 네 시에 우리 애 발표회인데, 세 시 반까지 자료를 달라는 사람이 있어요.
+> She's a tree. You can't miss a tree. I'm going to leave him the figures with a sum wrong, and run. || 나무 역할이래요. 나무를 놓칠 순 없죠. 숫자 하나 틀린 채로 자료를 던져 주고 뛰려고요.
+| I've walked past that door for nine years, and today it was open, and I looked in. || 구 년째 지나다닌 문인데, 오늘은 열려 있길래 들여다봤어요.
+> It was only a yard, with a chair in it. I've thought about that chair all morning. || 그냥 의자 하나 있는 마당이었어요. 오전 내내 그 의자 생각만 했죠.
+| I'm {n} pounds short in the petty cash, and it wasn't me, and I've gone red as if it was. || 잔돈 금고에서 {n}파운드가 비어요. 제가 안 그랬는데, 그런 것처럼 얼굴이 빨개졌죠.
+> I could put it in myself and never say. Then it would have been me. || 제 돈으로 채우고 말 안 할 수도 있어요. 그럼 정말 제가 한 게 되겠죠.
+| It's my last week. They've had a whip-round, and I've seen the envelope, and I've to act surprised. || 이번 주가 마지막이에요. 다들 돈을 걷었는데 봉투를 봐 버렸어요. 놀란 척해야 해요.
+> It's a clock, I think. It ticks. || 시계 같아요. 째깍거리거든요.
+
+[driver.who]
+| a lorry driver, from {town}, waiting for a load || 짐을 기다리는 {town}의 화물차 기사
+| a coach driver from {town}, with two hours to fill || 두 시간이 비는 {town}의 관광버스 기사
+| a van driver from {town}, waiting on a signature || 인수 서명을 기다리는 {town}의 승합차 기사
+[driver.why]
+| I'm waiting on a load. It's 'on its way'. So's Christmas. || 짐을 기다려요. ‘오는 중’이래요. 크리스마스도 오는 중이죠.
+| I've dropped {n} people off and I've to be nice to them again at {back}. || {n}명을 내려줬고, {back}에 다시 상냥해져야 해요.
+[driver.mind]
+| I've driven through this town for nine years and never got out before. It's got a river. || 구 년을 지나다녔는데 내려 본 건 처음이에요. 강이 있네요.
+> I'll tell them at home. I'll say 'there's a river'. They'll say 'where've you been'. || 집에 가서 ‘강이 있더라’ 하면, ‘여태 어디 다녔어?’ 하겠죠.
+| My hours run out at {back}. If they've not loaded me by then I'm sleeping in a lay-by. || {back}[이면] 운전 시간이 끝나요. 그때까지 짐을 안 실어 주면 갓길에서 자야죠.
+> It's the wife's birthday. I've a card in the cab, and it's nice, and it's in the cab. || 집에 생일인 사람이 있거든요. 카드는 운전석에 있어요. 예쁜 카드인데, 운전석에 있죠.
+| There's one of my passengers I don't like the look of, and she's telling everyone I'm lost. || 승객 중에 마음에 안 드는 분이 있어요. 제가 길을 잃었다고 소문을 내요.
+> I was. For about a mile. I'd got it back by the roundabout. || 잃긴 했죠, 일 마일쯤. 로터리에서 도로 찾았어요.
+| I've eleven pallets of tinned peaches and nobody will sign for them. || 복숭아 통조림이 열한 짐인데 아무도 서명을 안 해 줘요.
+> I've started to feel responsible for them. || 이젠 제가 책임져야 할 것 같은 기분이에요.
+| I've a radio, a flask and half a crossword. What's a port in six letters, ends in E? || 라디오, 보온병, 반쯤 푼 십자말풀이가 있어요. 여섯 글자 항구 이름인데 끝이 E예요.
+> I've put 'Mersea'. It's wrong, and I've used a pen. || 일단 아무거나 적었어요. 틀렸는데 볼펜으로 썼네요.
+
+[rep.who]
+| a rep for a paper firm in {town} || {town}의 종이 회사 영업 사원
+| a lift salesman, for a firm in {town} || {town}의 승강기 회사 영업 사원
+| an auditor from {town}, here till Friday || {town}에서 온 회계 감사, 금요일까지 체류
+[rep.why]
+| I've three calls to make and a sample case, and the case is heavier than the prospects. || 세 군데 돌아야 하는데, 견본 가방이 전망보다 무거워요.
+| I'm at a guest house with a rule about baths. || 목욕 규칙이 있는 민박에 묵고 있어요.
+[rep.mind]
+| They've all said 'leave it with me'. I've left it with nine people. || 다들 ‘두고 가세요’래요. 아홉 명한테 두고 왔죠.
+> If one rings back I keep the car. That's what it's come down to: one. || 한 명만 전화해 주면 회사 차를 안 뺏겨요. 이제 딱 한 명에 달렸죠.
+| I found four pounds too much in their books. It's always the too much that keeps you up. || 장부에 사 파운드가 남아요. 모자란 것보다 남는 게 잠을 설치게 하죠.
+> There's an old boy in the office who's gone very quiet. I might not have found it. || 사무실 노인분이 부쩍 말이 없어지셨어요. 못 찾은 걸로 할까 싶어요.
+| I ring home from the box at six, and I say it's going well. || 저녁 여섯 시에 공중전화로 집에 전화해서, 잘되고 있다고 해요.
+> She says 'good', in a voice. I think she knows the box. || ‘다행이네’ 하는데, 목소리를 들으면 다 아는 것 같아요.
+| I sell lifts, and I'm afraid of them. I take the stairs, and say it's to see the building. || 승강기를 파는데 승강기가 무서워요. 건물을 본다면서 계단으로 다니죠.
+> There's a man on the eleventh floor who wants to buy four. || 십일 층에 네 대를 사겠다는 분이 있는데.

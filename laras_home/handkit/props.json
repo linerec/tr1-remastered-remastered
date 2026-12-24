@@ -1,0 +1,170 @@
+{
+  "version": 1,
+  "rigs": [
+    "bare",
+    "gloves"
+  ],
+  "profiles": [
+    {
+      "name": "shaft",
+      "centre": [
+        48,
+        47,
+        0
+      ],
+      "shape": "bar",
+      "half": [
+        8.35,
+        8.35,
+        36
+      ],
+      "opposition": 0.94
+    },
+    {
+      "name": "strap",
+      "centre": [
+        50,
+        47,
+        0
+      ],
+      "shape": "bar",
+      "half": [
+        6,
+        6,
+        32
+      ],
+      "opposition": 0.84,
+      "thumb_cross": 5.2,
+      "left": {
+        "axes": [
+          [
+            -1,
+            0,
+            0
+          ],
+          [
+            0,
+            -1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "name": "timber",
+      "centre": [
+        44,
+        50,
+        0
+      ],
+      "shape": "box",
+      "half": [
+        8.5,
+        14,
+        35
+      ],
+      "round": 1.2,
+      "opposition": 0.8,
+      "thumb_cross": 3
+    },
+    {
+      "name": "masonry",
+      "centre": [
+        36,
+        46,
+        -21
+      ],
+      "shape": "box",
+      "half": [
+        13.6,
+        20.3,
+        43
+      ],
+      "offset": [
+        0,
+        6,
+        18
+      ],
+      "round": 1.9,
+      "opposition": 0.9,
+      "thumb_cross": 1.7
+    }
+  ],
+  "clips": [
+    {
+      "name": "lid",
+      "profile": "strap",
+      "tool": 1,
+      "hands": [
+        "right",
+        "left"
+      ],
+      "gameplay": true
+    },
+    {
+      "name": "plank",
+      "profile": "timber",
+      "tool": 2,
+      "hands": [
+        "right",
+        "left"
+      ],
+      "gameplay": true
+    },
+    {
+      "name": "brick",
+      "profile": "masonry",
+      "tool": 3,
+      "hands": [
+        "right",
+        "left"
+      ],
+      "gameplay": true
+    },
+    {
+      "name": "bat",
+      "profile": "shaft",
+      "tool": 4,
+      "hands": [
+        "right",
+        "left"
+      ],
+      "gameplay": true
+    },
+    {
+      "name": "bell",
+      "profile": "shaft",
+      "tool": 5,
+      "hands": [
+        "right",
+        "left"
+      ],
+      "gameplay": true
+    },
+    {
+      "name": "maul",
+      "profile": "shaft",
+      "tool": 6,
+      "hands": [
+        "right",
+        "left"
+      ],
+      "gameplay": true
+    },
+    {
+      "name": "shield",
+      "profile": "strap",
+      "tool": 7,
+      "hands": [
+        "right",
+        "left"
+      ],
+      "gameplay": true
+    }
+  ]
+}

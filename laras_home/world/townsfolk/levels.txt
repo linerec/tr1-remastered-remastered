@@ -1,0 +1,59 @@
+# A few lines in the Courier for every level she has finished, the morning after: GAME LEVEL | HEADLINE || headline | the lines || the lines
+# laras_home/city/exploits.py puts them into src/fame_words.inl and checks them. The level's number is its place in the game's own table.
+#
+# The last level of a chapter is not here: that is front-page news and stands in exploits.txt. What stands here is all anybody at home can know
+# in the middle of a journey: a postcard, a man who waited, something seen from a boat. Nothing of any later level, no name that is not on a map,
+# and nothing that tells how the level was done. English and Korean are each composed for their own readers.
+
+# ---- the first game
+1 1 | MISS CROFT IS IN PERU, AND COLD || 크로프트 양, 페루에서 떨고 있다 | A guide in the mountains says she went in by a door he had always taken for a wall. He waited two days and finished her coffee. || 산속 안내인 말로는, 여태 벽인 줄 알았던 문으로 들어갔다고 한다. 안내인은 이틀을 기다리며 남은 커피를 다 마셨다.
+1 2 | NICE HOUSES, NOBODY IN || 집은 좋은데 아무도 없음 | She has sent one postcard. "Nice houses. Nobody about. Wolves." It was posted in Lima by a man with a bandage. || 엽서가 한 장 왔다. ‘집들 좋음. 사람 없음. 늑대 있음.’ 붕대 감은 남자가 리마에서 부쳐 줬다.
+1 3 | VALLEY NOT ON MAP || 지도에 없는 골짜기 | She was last seen walking into a valley that is not on the map. The map people have asked us to send them the valley. || 지도에 없는 골짜기로 걸어 들어가는 모습이 마지막으로 목격됐다. 지도 만드는 곳에서 그 골짜기를 보내 달란다.
+1 5 | A ROPE, A TORCH, A VOICE || 밧줄 하나, 손전등 하나, 목소리 하나 | Monks in Greece saw a rope go down a shaft, then a torch, and heard a voice say it was quite all right. That was four days ago. || 그리스 수도사들에 따르면 수직굴로 밧줄이 내려가고, 손전등이 내려가고, 괜찮다는 목소리가 들렸다. 나흘 전 일이다.
+1 6 | GOOD SEATS, NO SHOW || 자리는 좋은데 공연은 없음 | She has found a place with rows of stone seats all round it. She had the best view, she writes. She was in the middle. || 돌로 된 객석이 빙 둘러 있는 곳을 찾았다고 한다. 제일 잘 보이는 자리에 있었단다. 한가운데였다.
+1 7 | LARGE HAND FOUND || 큰 손 발견 | A very large stone hand is reported from Greece. Miss Croft advises visitors not to stand on it. || 그리스에서 아주 큰 돌손이 하나 나왔다. 크로프트 양은 손바닥에 올라서지 말라고 당부했다.
+1 8 | WATER UNDER GREECE || 그리스 밑에 물이 있었다 | There is a great deal of water under the monastery, and for some hours there was also Miss Croft. || 수도원 밑에는 물이 아주 많다. 몇 시간 동안은 크로프트 양도 있었다.
+1 10 | IN EGYPT, BY THE BACK DOOR || 이집트, 뒷문으로 | She is under the sand somewhere with a lamp. The desert office has a form for that, and she had already filled it in. || 등불을 들고 모래 밑 어딘가에 있다. 사막 관리소에 그럴 때 쓰는 서식이 있는데, 벌써 내고 갔다고 한다.
+1 11 | OBELISK COMPLETE AGAIN || 오벨리스크, 빠진 조각을 찾다 | A stone needle in Egypt has all its pieces for the first time in three thousand years. She is sorry about the delay. || 이집트의 돌기둥 하나가 삼천 년 만에 빠진 조각을 다 찾았다. 늦어서 미안하다는 말을 전해 왔다.
+1 13 | ONE PASSENGER SHORT || 손님 한 명이 모자란다 | A boat has come home without somebody who had not been on the list either. Asked where they put in, the crew looked at their shoes. || 배 한 척이 돌아왔는데, 명단에도 없던 손님이 내릴 때는 없었다. 어디에 들렀느냐고 묻자 선원들이 신발 끝만 봤다.
+1 14 | RED LIGHT WHERE THERE IS NOTHING || 아무것도 없는 데서 붉은 빛 | Fishermen saw a glow far out, where the chart has only a number. It is the last place anybody heard of her. || 어부들이 먼바다에서 붉은 빛을 봤다. 해도에는 숫자만 적힌 자리다. 크로프트 양 소식이 끊긴 곳도 그 근처다.
+1 16 | SAUCER ORDERED, LARGE || 접시 하나, 제일 큰 걸로 | Miss Croft is in Egypt with a very small hammer. She has written to Fenwicke's for a saucer, the largest they have. || 크로프트 양이 작은 망치를 들고 이집트에 가 있다. 펜위크 백화점에 접시를 하나 주문했다. 있는 것 중 제일 큰 걸로.
+1 18 | PILOT TOLD TO KEEP ENGINE WARM || 엔진은 끄지 말라고 했다 | The man who flew her out says she had no luggage and no return ticket. He is still there. So is his engine. || 태워다 준 조종사 말로는 짐도 없고 돌아올 표도 없었단다. 조종사는 아직 거기 있다. 엔진도 켜져 있다.
+
+# ---- the second game
+2 2 | WHAT IS A DEPOSIT FOR? || 보증금은 어디에 쓰는 돈인가 | She has hired a motorboat in Venice. The man who owns it has written to ask us what a deposit is usually for. || 베네치아에서 모터보트를 빌렸다. 빌려준 사람이 보증금이라는 게 보통 어디에 쓰는 돈이냐고 물어 왔다.
+2 3 | CAME IN BY THE CHANDELIER || 샹들리에로 들어온 손님 | A great house on a canal has had a visitor who did not use the stairs. The owner was out. He is still out. || 운하가 저택에 계단을 쓰지 않는 손님이 들었다. 주인은 집에 없었고, 아직도 없다.
+2 5 | NOT ON THE LIST || 명단에 없던 사람 | Men on a platform in the Adriatic say there was a woman aboard whom nobody had invited. She asked for her things back, and got them. || 아드리아해 해상 기지에 아무도 부르지 않은 여성이 하나 있었다. 자기 물건을 돌려 달라더니, 돌려받았다.
+2 6 | GONE DOWN WITHOUT A TICKET || 표도 없이 내려갔다 | She was last seen under water, holding on to the back of a small submarine. It is not known if the submarine has noticed. || 물속에서 작은 잠수정 뒤를 붙잡고 가는 모습이 마지막이었다. 잠수정이 눈치챘는지는 알려지지 않았다.
+2 7 | NO POST AT FORTY FATHOMS || 수심 칠십 미터, 우편 배달 불가 | There is no address where she is. The Post Office is holding two letters and a bill. || 지금 있는 곳에는 주소가 없다. 우체국이 편지 두 통과 청구서 한 장을 맡아 두고 있다.
+2 8 | A LIGHT GOES FROM CABIN TO CABIN || 선실에서 선실로 옮겨 다니는 불빛 | A diver saw a lamp moving through a ship that has lain upside down for years. It stopped at every door, as if to knock. || 오래전에 뒤집혀 가라앉은 배 안에서 등불이 움직이는 걸 잠수부가 봤다. 문마다 멈췄다고 한다. 노크하듯이.
+2 9 | TABLE LAID FOR TWO || 두 사람 몫의 식탁 | In a cabin under the sea she found a table still laid. She put the chair back under it and went on. || 바다 밑 선실에 식탁이 차려진 채로 있었단다. 의자를 도로 밀어 넣고 지나갔다고 한다.
+2 11 | GOATS WOULD LIKE ANOTHER GO || 염소들은 한 번 더 타고 싶단다 | Herdsmen in Tibet have complained of a red sledge with an engine. The goats have made no complaint. || 티베트의 목동들이 엔진 달린 빨간 썰매가 시끄럽다고 항의했다. 염소들은 항의하지 않았다.
+2 12 | MONKS HAVE A GUEST || 사원에 손님이 들었다 | She was given soup, a bed and a very old key. Nobody there asked her what she was for. || 수프와 잠자리와 아주 오래된 열쇠를 내주었다고 한다. 뭐 하러 왔느냐고 묻는 사람은 없었다.
+2 13 | LAMP GOES INTO THE ICE || 얼음 속으로 들어간 등불 | The monks watched her lamp go down into the ice until it was as small as a star. They have left the door on the latch. || 승려들은 등불이 얼음 속에서 별만 해질 때까지 지켜봤다. 문은 잠그지 않았다.
+2 15 | DOOR OPEN, MIND THE FLOOR || 문은 열렸다, 바닥 조심 | Word from China: the door has opened, and every step behind it has an opinion of whoever treads on it. || 중국 소식이다. 문이 열렸고, 그 안의 계단은 하나하나 밟는 사람을 가린단다.
+2 16 | A GREAT DEAL OF NOTHING || 아무것도 없는 데가 아주 많다 | Her last note says that there is a great deal of nothing where she is, and that one has to jump over it. || 마지막 쪽지에는, 여기는 아무것도 없는 데가 아주 많고 그걸 건너뛰어야 한다고 적혀 있었다.
+2 19 | REPORTED TO BOTH SIDES || 양쪽에 다 보고됨 | A base in the far north that two countries say they never had has reported a visitor. It reported her to both. || 두 나라가 서로 없었다고 하는 북쪽 기지에서 손님이 왔다는 보고가 들어왔다. 양쪽 모두에게.
+2 20 | IT GLITTERS || 반짝이긴 한다 | She has found a cave full of something yellow. She writes that most things glitter if one holds a torch to them. || 노란 것으로 가득한 굴을 찾았다고 한다. 손전등을 비추면 웬만한 건 다 반짝인다는 말을 덧붙였다.
+2 21 | WARM AT LAST || 드디어 따뜻한 데 | After a fortnight of ice she has found the one hot place on the island. She is not sure it is an improvement. || 이 주 동안 얼음만 보다가 섬에서 하나뿐인 뜨거운 데를 찾았다. 나아진 건지는 잘 모르겠단다.
+
+# ---- the third game
+3 1 | ALL THE WAY DOWN || 맨 위에서 맨 아래까지 | She entered the forest in India at the top, and was at the bottom rather sooner than she had planned. The monkeys followed on foot. || 인도 밀림의 맨 위로 들어갔는데, 계획보다 훨씬 빨리 맨 아래에 도착했다. 원숭이들은 걸어서 따라왔다.
+3 2 | SIX ARMS, ONE KEY || 팔은 여섯, 열쇠는 하나 | A statue in the forest was asked for its key. It took some persuading, having a sword in most of its hands. || 숲속 석상에게 열쇠를 달라고 했단다. 손마다 칼을 들고 있어서 설득이 좀 필요했다.
+3 3 | SOMETHING WENT OVER THE GANGES || 갠지스강 위로 뭔가 지나갔다 | Fishermen looked up and saw four wheels. They have taken in their nets, and one of them has taken up prayer. || 어부들이 고개를 들어 보니 바퀴가 네 개 지나갔다. 다들 그물을 걷었고, 한 명은 기도를 시작했다.
+3 5 | DARTS, THEN LUNCH || 처음엔 독침, 나중엔 점심 | On an island in the South Pacific she was met with darts and seen off with lunch. She does not say what happened in between. || 남태평양의 섬에서 독침으로 맞더니 점심을 먹여 보냈다고 한다. 그사이 무슨 일이 있었는지는 말이 없다.
+3 6 | AEROPLANE FOUND WHERE IT STOPPED || 비행기, 멈춘 자리에서 발견 | An aeroplane that had been overdue for some time has been found. It had not gone far. It had gone into a tree. || 한참 늦어지던 비행기가 발견됐다. 멀리 간 건 아니었다. 나무 위로 갔을 뿐이다.
+3 7 | KAYAK, SLIGHTLY USED || 카약, 약간의 사용감 | She went down a gorge in the South Pacific by kayak. A fisherman has found the kayak. It folds now. || 남태평양의 협곡을 카약으로 내려갔다. 카약은 어부가 찾았다. 이제 접을 수 있다고 한다.
+3 9 | HIS ROOF WAS THE QUICK WAY || 지붕이 지름길이었다 | A night watchman on the Thames saw somebody go along his roof. He had never thought of it as the quick way to anywhere. || 템스강 창고 야경꾼이 자기 지붕 위로 누가 지나가는 걸 봤다. 거기가 지름길인 줄은 처음 알았단다.
+3 10 | CLOSED STATION SELLS ONE TICKET || 문 닫은 역에서 표 한 장 팔려 | A station of the Underground that has been shut for three years sold a ticket last night. The machine gave the right change. || 삼 년 전에 문 닫은 지하철역에서 어젯밤 표가 한 장 팔렸다. 기계는 거스름돈도 맞게 내줬다.
+3 11 | THREE LONDONS DOWN || 런던 세 겹 아래 | London is built on London, which is built on London. She is thought to be about three Londons down. || 런던은 런던 위에 지었고, 그 런던도 런던 위에 지었다. 크로프트 양은 지금 런던 세 겹쯤 아래에 있는 것으로 보인다.
+3 13 | WARM, DRY, FENCED OFF || 덥고, 건조하고, 철조망 | She was seen in a desert in America on a motorcycle with four wheels, looking at a fence the way other people look at a stile. || 미국 사막에서 네바퀴 오토바이를 탄 채 철조망을 보고 있었다. 남들이 징검다리를 보는 눈빛이었다고 한다.
+3 14 | ONE NIGHT, NO BREAKFAST || 일박, 조식 없음 | The American government gave her a room for the night. It had no handle on the inside. She has left. || 미국 정부가 하룻밤 방을 내줬다. 안쪽에 손잡이가 없는 방이었다. 이미 나갔다.
+3 16 | RUN OUT OF SOUTH || 남쪽이 바닥났다 | She rang from a hut in Antarctica. It was forty below. She said it was a nice hut. || 남극의 오두막에서 전화가 왔다. 영하 사십 도란다. 오두막은 아늑하다고 했다.
+3 17 | RAILWAY UNDER ICE || 얼음 밑의 철도 | There is a mine under the ice with a railway of its own. Nobody will say what they bring out of it. She went in. || 얼음 밑에 광산이 있고 전용 철도까지 있다. 뭘 캐는지는 다들 말이 없다. 크로프트 양은 들어갔다.
+3 18 | WELL KEPT, NOBODY IN || 관리는 잘돼 있는데 사람이 없다 | Under the ice there is a town with streets and no people. It is very well kept, she writes, and she would like to know by whom. || 얼음 밑에 길은 있고 사람은 없는 도시가 있다고 한다. 관리가 아주 잘돼 있는데, 누가 하는지 궁금하단다.
+3 21 | GOOD MORNING, ON A LEDGE || 바위 턱에서 아침 인사 | A postman in the Highlands met her on a ledge. She was going up and he was going down. They both said good morning. || 하일랜드의 집배원이 바위 턱에서 크로프트 양과 마주쳤다. 한쪽은 올라가고 한쪽은 내려가는 길이었다. 서로 아침 인사를 했단다.
+3 22 | OWNER AWAY, DOGS AT HOME || 주인은 부재중, 개들은 재택 | There is a castle on a loch. The owner was away. The dogs were not. She recommends the view from the top of the wardrobe. || 호숫가에 성이 하나 있다. 주인은 집에 없었고, 개들은 있었다. 옷장 위에서 보는 경치를 추천한단다.
+3 23 | ON FOOT TO FRANCE || 걸어서 프랑스로 | Men who are digging a tunnel were passed in it by a woman with a torch. They have asked for the wages of whoever let her in. || 해저 굴을 파던 인부들 옆으로 손전등을 든 여성이 지나갔다. 들여보낸 사람 월급은 자기들 달란다.
+3 24 | WET SHOES AT THE CUSTOMS || 세관에 젖은 신발 자국 | She has arrived in France without a ticket, a stamp in her passport or a dry sock. || 표도, 입국 도장도, 마른 양말도 없이 프랑스에 도착했다.
+3 25 | ANIMALS COUNTED TWICE || 동물을 두 번 셌다 | A small zoo in Paris counted its animals this morning. They are all there. Three of them are indoors with a cup of tea. || 파리의 작은 동물원이 아침에 동물을 세어 봤다. 다 있다. 세 마리는 실내에서 담요를 덮고 있었다.

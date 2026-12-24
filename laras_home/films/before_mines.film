@@ -1,0 +1,766 @@
+# The film before Natla's Mines, shot for shot after the one of 1996 (its seconds stand behind "was"). FILM3.
+# Caught at the canyon's mouth, the pieces gone; the river, the motorbike, the headland; a hatch, a long sleep, the island.
+# By ship (she comes from Kingsmere's quay) she goes as what the board there asks for: freight. Then 50 to 53 stand for 1 to 36.
+# Sets: redcanyon (shelf with the car: middle 400 20 0, the door in the rock at @way_out; river 42 m below its east edge; the track north; the bay from z 640),
+# deck (0 0 0 the middle of the hatch on the ship's foredeck, z to the bow at 8.2, the house behind z -10.2, the stern at -25.8, sea at y -2.6), kingsmere (Ocean Quay).
+
+film before_mines
+title One Item of Freight | 화물 한 점
+shown On the way to Natla's Mines. | 나틀라의 광산으로 가는 길에 나옵니다.
+plays stage mines
+instead CANYON
+version whole | Caught in the canyon | 협곡에서 | first & !by ship
+version freight | From the quay | 부두에서 | first & by ship
+version near | As it was | 옛 영화처럼 | first & !by ship & version original
+version short | On later voyages | 두 번째부터 | again
+version brother | With Geoffrey hired | 제프리를 고용했다면 | first & !by ship & companion geoffrey
+then stage mines
+sets flag bike_fished
+
+cast lara person youngwoman 11 when stand_in
+cast lara lara outfit expedition                        # what she wears in the stage it leads to
+cast cowboy game 1 MERCENARY2 scale .88                 # 2.17 m in the game, his hat with him; beside her he is 1.91. His own two pistols
+cast cowboy_b game 1 MERCENARY2 scale .88 bare 5 8      # the same man with his hands free
+cast kold game 1 MERCENARY3 scale .80 without 9 bare 5 8                   # 2.55 m in the game: 2.04, and still the tallest
+cast natla game 1 PLAYER_2_CUT3 from CUT3 78 scale .84 # 1.81 on her heels; the lady in jacket and skirt
+cast pilot person man 5
+cast docker person man 9
+cast docker2 person oldman 6
+cast car city executive_white
+cast jeep city company_van
+cast bike own motorbike
+cast ship own second_wind                               # 34 m; 0 the middle of her waterline, z to the bow; parts hatch, screw
+cast foam own white_water                               # lace round the boulders and along the banks of the river; clip run
+cast hatch own ship_hatch                               # the same lid for the set `deck`: clips lift, shut, 0 its hinge
+cast island own far_island                              # FILM4's island as the ship sees it
+cast crate own crate                                    # clips shut, peep (a slat goes aside), open
+cast pieces game 1 SCION_OPTION
+cast pieces_b game 1 SCION_OPTION roll 120
+cast pieces_c game 1 SCION_OPTION                       # the same two while the cowboy has them
+cast pieces_d game 1 SCION_OPTION roll 120
+cast glasses own binoculars
+cast mug city mug
+
+# ------------------------------------------------------------------------------------------- later voyages: twelve seconds
+shot 90 5200
+  when again & !version original
+  set deck
+  air hour 18.9 cloud .35 wind .1 from 90 sun 200 5 bright 1 skylight 1 sea -2.6 waves .10 deep 1a2c3c murky 9          # the evening of 39 (DIRECTOR)
+  fade in 500
+  cam 0 world 1.8 1.3 1.0 -4.2 -.4 .5 -2.0 > .5 .86 -3.55 -.42 .665 -2.1 lens 2.6
+  path crate 0 -.5 0 -2.0 170
+  act crate peep at 1200
+  path hatch 0 -.95 .42 0 0
+  path lara 0 -.452 -.10 -2.276 170                           # she sits in it; what one sees through the slit is her
+  act lara c_crate at 0 loop
+  look lara lens at 1500
+  face lara 0 attend > .60 attend > .63 eyes_shut > .66 attend
+  light face on lara.head 0 .02 .30 reach .7 colour ffe0b0 power .6
+  path pilot 0 2.75 0 .8 80
+  path island 0 -118 -2.6 560 12
+  act pilot rail at 0 loop
+  sound sea_slow 0 .8
+  sound crate_creak 1200 .7
+  lead 2300
+  say lara|from inside a crate, very civil|One careful owner.|곱게 쓴 물건이에요.
+shot 91 6200
+  when again & !version original
+  set deck
+  cam 0 world 1.3 .5 1.6 -4.9 -6.6 1.9 60 > .3 1.7 -4.7 -6.8 2.4 60
+  path crate 0 -.5 0 -2.0 170
+  act crate open at 0 from 1
+  path hatch 0 -.95 .42 0 0
+  path island 0 -118 -2.6 560 12
+  path pilot 0 2.75 0 .8 80                                  # his back to us, at the rail: behind him she goes over the other side
+  act pilot rail at 0 loop
+  path lara 0 -.9 0 -.9 0 > .24 -1.66 0 3.99 330 > .28 -1.66 0 3.99 300 > 1 -1.66 0 3.99 300
+  act lara c_run at 0 loop speed .8
+  act lara c_overboard at 1650 blend 200 speed 1.25
+  hide lara 4450
+  fx splash 4400 1500 at -5.1 -2.6 6.0 size 1.6 strength .6
+  sound splash_far 4400 .6
+  sound sea_slow 0 .8
+  if !version original
+    lead 4900
+    say pilot|does not turn round|Fish.|물고기.
+  end
+  fade out 500
+
+# =========================================================================================== from the quay (by ship): 50 - 53
+shot 50 6200
+  when !again & by ship
+  set kingsmere
+  origin 512 0 -134 90
+  air hour 21.2 cloud .4 fog .15 wind .2 from 240
+  fade in 700
+  cam 0 world 1.25 -5.5 1.9 -9.5 .5 5.2 6 > -4.6 1.8 -8.6 .4 3.4 4
+  path ship 0 5 -5.9 24.6 270
+  path crate 0 0 9.5 1 150 > .55 .2 3.4 1.2 195 > 1 .2 .1 1.2 212
+  rope 0 15 1 > crate.ring
+  path docker 0 -1.9 -.4 40
+  act docker wait at 0 loop
+  path docker2 0 1.8 -.8 330
+  act docker2 write_down at 0 loop
+  caption 700 3200 Ocean Quay, Kingsmere. Freight only. | 킹스미어, 오션 부두. 화물 전용.
+  sound crane 0 .8
+  sound quay_night 0 .6
+  sound crate_down 5600 .9
+shot 51 6600
+  when !again & by ship
+  cam 0 world 1.9 -1.2 1.30 -3.4 .15 .95 1.1 > -1.05 1.25 -3.0 .15 .92 1.1
+  path ship 0 5 -5.9 24.6 270
+  path crate 0 .2 .1 1.2 212
+  path docker 0 -1.25 .55 80
+  act docker c_knock at 700
+  path docker2 0 1.75 .3 285
+  act docker2 write_down at 0 loop
+  sound knock_wood 2300 .9
+  lead 300
+  say docker|bored, reading the stencil|What's in this one?|이건 뭐야?
+  say docker2|from his list|Fish.|물고기래.
+  say docker|after a look at the arrow|...This way up.|…이쪽이 위라는데.
+shot 52 3600
+  when !again & by ship
+  sound crane 0 0
+  sound quay_night 0 .15
+  set deck
+  origin 0 40 0 0
+  air hour 22 cloud .3 bright .5 skylight .5 sea none                # the same night as on the quay: a blue noon stood in the gaps of the boards
+  cam 0 world 3.2 .16 .74 .62 .02 .74 0 > .12 .74 .60 .02 .74 0
+  path lara 0 0 0 0 10
+  act lara c_crate at 0 loop
+  face lara 0 distant > .30 distant > .55 irked
+  look lara -.45 .62 1.6 at 350                              # up to where the voices are; higher than this her neck shows its seam (the clip bows her head)
+  light slit at .5 .95 .5 reach 1.4 colour ffd9a0 power 1.4
+  sound inside_wood 0 .8
+  lead 1000
+  say lara|to herself|Charming.|물고기라니.
+shot 53 5200
+  when !again & by ship
+  sound inside_wood 0 0
+  sound quay_night 0 0
+  set kingsmere
+  origin 0 0 0 0
+  air hour 22 cloud .3 fog .1 wind .3 from 240 bright 1 skylight 1
+  cam 0 world 1.35 452 3.5 -318 392 9 -190 > 450 3.7 -316 388 9 -190
+  path ship 0 478 -5.9 -232 225 > 1 452 -5.9 -258 225
+  spin ship.screw 180
+  fx spray 0 5200 on ship.bow size 2 strength .4
+  sound ship_engine 0 .8
+  sound ship_horn 1400 .6
+
+# =========================================================================================== out of the rock: 1 - 33
+# ------------------------------------------------------------------------------------------- 1  into the sun (was 0.0 - 3.0)
+shot 1 3000
+  when !again & !by ship
+  set redcanyon
+  air hour 9.4 cloud .1 wind .2 from 120 day 205 bright 1 skylight 1 sea -22 waves .16 deep 14302c murky 3
+  fade in 700
+  cam 0 world 1.6 385.6 21.4 21.0 385 21.0 28 > 385.4 21.4 21.6 385 21.05 28
+  path lara 0 385.3 30.3 180
+  act lara c_blind at 0
+  sound steps_stone 0 .7
+  sound day_canyon 0 .6
+# ------------------------------------------------------------------------------------------- 2  (was 3.0 - 6.9)
+shot 2 3900
+  when !again & !by ship
+  cam 0 lara 3.2 .30 1.55 1.05 .02 1.60 0 > .26 1.56 1.0 .02 1.60 0
+  path lara 0 385 26.2 180
+  act lara c_blind_look at 0
+  face lara 0 wince > .45 doubt > .8 intent
+  look lara lens at 3000
+  sound hammer 2700 .9
+# ------------------------------------------------------------------------------------------- 3  two men and the sun (was 6.9 - 12.2)
+shot 3 5300
+  when !again & !by ship
+  air hour 9.4 cloud .1 sun 175 24 bright 1.35
+  cam 0 world 1.7 385 21.55 25.6 384.2 21.75 18
+  hand .3
+  focus 1.2 > 6.4 .9
+  path cowboy 0 386.6 19.4 5
+  path kold 0 382.8 20.2 8
+  act cowboy c_aim at 0 loop
+  act kold c_stand at 0 loop
+  lead 900
+  say cowboy|friendly, a gun in his hands|Morning, ma'am. Hands where the sun can see 'em.|안녕하쇼, 아가씨. 손은 해님 보시게 위로.
+# ------------------------------------------------------------------------------------------- 4  from behind (was 12.2 - 16.2)
+shot 4 4200
+  when !again & !by ship
+  air hour 9.4 cloud .1 bright 1.15
+  cam 0 world 1.9 381.9 21.35 24.9 385.1 21.08 26.4 > 382.1 21.35 24.8 385.1 21.08 26.4
+  path lara 0 385 26.0 180
+  path kold 0 385.5 28.4 186 > .27 385.2 26.45 184 > 1 385.2 26.45 184
+  act lara c_held at 1250 blend 250
+  act kold c_step at 0
+  act kold c_grab at 1080 blend 220 loop
+  face lara 0 intent > .27 intent > .34 wince > .48 engage
+  lead 1300
+  say lara|politely|I was just about to say good morning.|막 인사하려던 참인데요.
+  sound scuffle 1080 .7
+  sound pistols_thrown 2700 .8
+# ------------------------------------------------------------------------------------------- 5  what is in the rucksack (was 16.2 - 20.3)
+shot 5 2500
+  when !again & !by ship & !companion geoffrey
+  cam 0 world 1.9 387.2 21.55 24.3 384.8 21.12 25.9 > 387.05 21.55 24.2 384.8 21.12 25.9
+  path lara 0 385 26.0 180
+  path kold 0 385.2 26.45 184
+  path cowboy_b 0 384.0 25.2 50
+  act lara c_held at 0 from 3 loop
+  act kold c_grab at 0 loop
+  act cowboy_b c_search at 0 from .35 speed 1.1
+  path pieces_c in cowboy_b.j8 0 0 -.13 .03 0
+  path pieces_d in cowboy_b.j8 0 0 -.13 .03 0
+  show pieces_c 820
+  show pieces_d 820
+  sound rucksack 500 .7
+shot 502 5550                                             # the same picture, longer: Geoffrey, whom she may have hired for the hill, has a brother (DIRECTOR and lead, 23 December)
+  when !again & !by ship & companion geoffrey
+  cam 0 world 1.9 387.2 21.55 24.3 384.8 21.12 25.9 > 387.05 21.55 24.2 384.8 21.12 25.9
+  path lara 0 385 26.0 180
+  path kold 0 385.2 26.45 184
+  path cowboy_b 0 384.0 25.2 50
+  act lara c_held at 0 from 3 loop
+  face lara 0 intent > .08 inquiry > .45 inquiry > .62 doubt
+  act kold c_grab at 0 loop
+  act cowboy_b c_edge at 0
+  act cowboy_b c_search at 700 from .35 speed .8 blend 300
+  path pieces_c in cowboy_b.j8 0 0 -.13 .03 0
+  path pieces_d in cowboy_b.j8 0 0 -.13 .03 0
+  show pieces_c 1700
+  show pieces_d 1700
+  sound rucksack 1200 .7
+  look lara kold at 350                                     # her head goes round to him; he does not look at her
+  lead 400
+  say lara|over her shoulder, a real question, half recognising him|Geoffrey?|제프리?
+  rest 240
+  say kold|not letting go, flat|That's my brother. He does the books.|우리 형이오. 장부 보는.
+# ------------------------------------------------------------------------------------------- 6  in person (was 20.3 - 28.9)
+shot 6 6500
+  when !again & !by ship
+  cam 0 world 1.55 390.4 21.0 17.4 399.5 20.9 9.4 > 391.3 21.35 16.9 395.2 21.2 13.0
+  path car 0 401 7.6 300
+  path natla 0 396.48 12.61 305 > .062 396.10 12.89 305 > .123 395.62 13.19 305 > .185 395.27 13.49 305 > .246 394.90 13.80 305 > .308 394.49 14.09 305 > .369 394.20 14.34 305 > .431 393.92 14.60 305 > .492 393.77 14.63 305 > .554 393.70 14.60 305 > 1 393.70 14.60 305
+  act natla c_boss_walk at 0 from 4
+  act natla c_boss_talk at 3400 blend 400 loop
+  face natla 0 rest > .5 smirk > .8 consider
+  focus 11 > 3.0 .5
+  lead 700
+  say natla|warm, unhurried, so much nearer than a telephone|Miss Croft. In person, at last.|크로프트 양. 드디어 직접 뵙네요.
+  say lara|held by both arms, conversational|You came out. Was the telephone engaged?|나오셨네요. 전화가 통화 중이던가요?
+  sound heels 0 .8
+# ------------------------------------------------------------------------------------------- 7  for the challenge (was 28.9 - 35.0)
+shot 7 7400
+  when !again & !by ship & version original
+  cam 0 world 1.75 387.6 21.55 22.6 385 21.2 26 > 387.4 21.55 22.8 385 21.2 26
+  path lara 0 385 26.0 170
+  path kold 0 385.2 26.45 176
+  path cowboy 0 387.05 24.57 305
+  act lara c_held at 0 from 1 loop
+  act lara c_free at 5900 blend 200
+  act kold c_grab at 0 loop
+  act cowboy c_aim at 0 loop
+  face lara 0 rest > .55 intent > .85 inquiry
+  lead 200
+  say natla|not seen, mild|You did say you do this for the challenge. I shouldn't dream of spoiling it with money.|어려운 맛에 하신다면서요. 돈으로 그 맛을 버려 드릴 수야 없죠.
+  say lara|a real question|And what do you do it for?|회장님은 무슨 맛에 하시는데요?
+# ------------------------------------------------------------------------------------------- 8  (was 35.0 - 37.2)
+shot 8 5500                                               # the heart of the scene: she listens, then she asks, in one picture
+  when !again & !by ship
+  if version original
+    cam 0 lara 3.4 .10 1.50 1.10 0 1.60 0
+    path lara 0 385.24 24.65 165
+    act lara c_rub at 0
+  else
+    cam 0 lara 3.0 .42 1.54 1.28 .10 1.585 0 > .34 1.55 1.12 .06 1.59 0
+    path lara 0 385 26.0 170
+    path kold 0 385.2 26.45 176
+    act lara c_held at 0 from 3 loop
+    act kold c_grab at 0 loop
+  end
+  light fill on lara.head -.3 .1 .9 reach 1.5 colour ffd2a6 power .14
+  face lara 0 rest > .66 rest > .73 attend > .79 inquiry                       # nearly nothing while she listens, a breath of a brow at `money`, then a real question (DIRECTOR)
+  look lara natla
+  if !version original
+    lead 150
+    say natla|not seen, mild|You did say you do this for the challenge. I shouldn't dream of spoiling it with money.|어려운 맛에 하신다면서요. 돈으로 그 맛을 버려 드릴 수야 없죠.
+    say lara|a real question|And what do you do it for?|회장님은 무슨 맛에 하시는데요?
+  end
+# ------------------------------------------------------------------------------------------- 9  handed over (was 37.2 - 40.5)
+shot 9 3300
+  when !again & !by ship
+  cam 0 world 2.0 392.0 21.45 13.0 393.3 21.15 15.2                 # the two in profile: the thing goes from hand to hand
+  path cowboy_b 0 391.61 16.74 140
+  path natla 0 393.7 14.6 318
+  path car 0 401 7.6 300
+  act cowboy_b c_give at 0
+  act natla c_boss_talk at 0 from 6.6
+  act natla c_boss_take at 1450 blend 250
+  path pieces_c in cowboy_b.j8 0 0 -.13 .03 0
+  path pieces_d in cowboy_b.j8 0 0 -.13 .03 0
+  hide pieces_c 2400
+  hide pieces_d 2400
+  show pieces 2400
+  show pieces_b 2400
+  path pieces in natla.j7 0 0 -.08 .02 0
+  path pieces_b in natla.j7 0 0 -.08 .02 0
+# ------------------------------------------------------------------------------------------- 10  a new edition (was 40.5 - 43.8)
+shot 10 6600
+  when !again & !by ship
+  cam 0 world 3.9 391.95 21.38 16.45 393.62 21.50 14.62 > 392.1 21.4 16.2 393.7 21.42 14.6 lens 2.3
+  ease in
+  path natla 0 393.7 14.6 318 > .80 393.7 14.6 318 > .92 393.8 14.5 485 > 1 394.45 14.05 485          # only at `See her off`
+  path car 0 401 7.6 300
+  act natla c_boss_take at 0 from 1.35 speed .55
+  act natla c_boss_wave at 5500 blend 300
+  path pieces in natla.j7 0 0 -.08 .02 0
+  path pieces_b in natla.j7 0 0 -.08 .02 0
+  light fill at 392.7 21.75 16.1 reach 2.6 colour ffd2a6 power .5
+  face natla 0 read > .4 beam > .72 dismiss
+  lead 400
+  say natla|to the thing in her hands, tender|A new edition of the world. This one is so full of mistakes.|세상의 개정판이요. 이번 판은 오자가 너무 많아서.
+  say natla|already turning away|Miss Croft isn't in it. See her off.|크로프트 양은 거기 안 실려요. 배웅해 드려요.
+# ------------------------------------------------------------------------------------------- 11  off (was 43.8 - 48.5)
+shot 11 2700
+  when !again & !by ship
+  cam 0 world 1.45 388.6 21.3 21.4 384 21.0 25.2 > 388.3 21.3 21.7 385 21.0 24.4
+  path lara 0 385.24 24.65 308
+  path kold 0 386.4 26.9 215
+  path cowboy 0 383.40 26.20 133
+  act lara c_kick at 0
+  act kold c_stand at 0 loop
+  act cowboy c_aim at 0 loop
+  act cowboy c_struck at 780 from 1.05 blend 120
+  sound kick 850 1
+  sound run_gravel 1300 .7
+  music chase 500                                           # it stops in the last dark of the arch
+shot 112 2000                                               # off, up the only thing that is high
+  when !again & !by ship
+  cam 0 world 1.8 402 21.5 9.5 413 22.0 -1 > 402.3 21.8 9.0 425 27.5 -13
+  ease out
+  path lara 0 411.4 .6 134 > 1 421.4 -9.1 134
+  act lara c_run at 0 loop speed 1.5
+  fx dust 0 2000 on lara size .6 strength .3
+  sound run_gravel 0 .9
+# ------------------------------------------------------------------------------------------- 12  wings (was 48.5 - 50.8)
+shot 12 2350
+  when !again & !by ship
+  cam 0 world 2.9 429.4 24.0 -24.5 427.6 30.5 -15 > 429.6 24.0 -24.4 433.9 30.3 -15          # from below: nothing behind her but the sky
+  path lara 0 425.90 28.80 -15 90 > .085 426.43 28.99 -15 90 > .170 426.97 29.09 -15 90 > .255 427.50 29.15 -15 90 > .340 428.03 29.19 -15 90 > .426 428.72 29.34 -15 90 > .511 429.64 29.75 -15 90 > .596 430.56 30.03 -15 90 > .681 431.48 30.18 -15 90 > .766 432.40 30.19 -15 90 > .851 433.32 30.06 -15 90 > 1 434.90 29.48 -15 90
+  act lara c_dive at 0
+  sound wind_height 0 .7
+# ------------------------------------------------------------------------------------------- 13  from above (was 50.8 - 54.5)
+shot 13 3700
+  when !again & !by ship
+  sound day_canyon 0 .4
+  cam 0 world 2.6 434 41 -13.2 435.5 16 -13.4 > 434.8 41 -11.6 436.0 19 -11.8
+  path lara 0 439 8 -15 90 > .5 443 -21 -15 90
+  act lara c_dive at 0 from 2.35
+  path foam 0 0 0 0 0
+  act foam run at 0
+  hide lara 1900
+  path cowboy 0 420 -8 110 > .5 435.0 -11.5 90 > 1 435.0 -11.5 90
+  act cowboy c_hurry at 0
+  act cowboy c_fire at 1850 blend 200
+  fx muzzle 2700 120 on cowboy.hand_r size 1
+  sound shotgun 2700 1
+  sound shotgun 3300 .9
+# ------------------------------------------------------------------------------------------- 14  (was 54.5 - 56.5)
+shot 14 2000
+  when !again & !by ship
+  sound day_canyon 0 0
+  sound wind_height 0 0
+  cam 0 world 1.35 447 -21.4 6 446 -19.6 -15 > 447 -21.6 6 446 -20.4 -15
+  grade exposure .78
+  path lara 0 445 4 -15 90 > .16 446 -22 -15 90
+  act lara c_dive at 0 from 4.25
+  path foam 0 0 0 0 0
+  act foam run at 0 from 3
+  hide lara 330
+  fx splash 320 1680 at 446 -22 -15 size 4.4 strength 1
+  fx ripples 420 1580 at 446 -22 -15 size 5 strength 1
+  sound splash_big 320 1
+# ------------------------------------------------------------------------------------------- 15  a lot of water (was 56.5 - 63.9)
+shot 15 8400
+  when !again & !by ship
+  cam 0 world 2.7 430.9 30.2 -5.9 435.9 18.3 -11.5 > 431.4 29.1 -6.5 435.8 18.6 -11.3          # over the two of them down to the water
+  path cowboy 0 435.2 -11.6 90
+  path foam 0 0 0 0 0
+  act foam run at 0 from 2
+  act cowboy c_edge at 0 loop
+  path natla 0 431.00 -7.91 115 > .048 431.33 -8.10 115 > .095 431.76 -8.29 115 > .143 432.18 -8.55 115 > .190 432.57 -8.78 115 > .238 433.01 -8.98 115 > .286 433.38 -9.24 115 > .333 433.65 -9.41 115 > .381 433.88 -9.47 115 > .429 434.02 -9.56 115 > 1 434.02 -9.60 115
+  act natla c_boss_edge at 0
+  sound river 0 .7
+  lead 3400
+  say natla|looking down, hands behind her back|Did she drown?|빠져 죽었나요?
+  say cowboy|he has looked for a long time|I saw a whole lot of water, ma'am.|물은 실컷 봤습니다, 회장님.
+  say natla|gently|That isn't what I asked.|그걸 물은 게 아닌데요.
+# ------------------------------------------------------------------------------------------- 16  (was 63.9 - 71.7)
+shot 16 6500
+  when !again & !by ship
+  air hour 9.4 cloud .1 bright 1.15 sea -22 waves .032 deep 14302c murky 45 mirror near          # still: with more, the surf would lie white on her arms; it mirrors her
+  cam 0 world 2.2 445.2 -21.62 36.6 446.4 -21.74 38.4 > 445.2 -21.66 36.7 446.4 -21.76 38.4
+  grade exposure .78
+  path lara 0 446.4 -24.6 38.4 230 > .06 446.4 -23.30 38.4 225 > .10 446.4 -23.42 38.4 225 > .24 446.4 -23.36 38.4 224 > .38 446.4 -23.43 38.4 222 > .52 446.4 -23.37 38.4 220 > .66 446.4 -23.43 38.4 218 > .80 446.3 -23.37 38.4 216 > 1 446.3 -23.43 38.3 215
+  path foam 0 0 0 0 0
+  act foam run at 0 from 4
+  act lara c_tread at 0
+  path natla 0 434.2 19 -8.7 45
+  look lara natla at 2900                                   # she hears them drive off up there
+  face lara 0 wince > .2 attend > .7 intent
+  fx splash 0 900 at 446.4 -22 38.4 size .7 strength .7
+  sound out_of_water 200 .9
+  sound river 0 .9
+  sound car_leaves 3200 .5
+# ------------------------------------------------------------------------------------------- 17  her own motorbike (was 71.7 - 74.5)
+shot 17 2800
+  when !again & !by ship
+  sound river 0 0
+  cam 0 world 2.3 390.9 20.50 69.4 392 20.52 70.3
+  path bike 0 392 70 340
+  path lara in bike.seat 0 0 0 0
+  act lara b_kick at 0
+  sound kickstart 600 .9
+  sound kickstart 1500 1
+  sound bike_wakes 1700 1
+# ------------------------------------------------------------------------------------------- 18  (was 74.5 - 78.4)
+shot 18 3900
+  when !again & !by ship
+  air hour 9.4 cloud .1 bright 1.15 sea -22 waves .16 deep 14302c murky 3
+  cam 0 world 1.45 384.6 21.4 90 391.5 20.9 75 > 383.2 21.9 100 381 22.6 118
+  ease no
+  path bike 0 392 70 345 > .25 391 80 343 > .5 387.6 95 340 > 1 380 130 348
+  path lara in bike.seat 0 0 0 0
+  act lara b_ride at 0 loop
+  act bike wheelie at 1300
+  fx dust 0 3900 on bike.rear size 1.1 strength .45
+  sound bike_full 0 1
+# ------------------------------------------------------------------------------------------- 19  the arch (was 78.4 - 81.0)
+shot 19 2600
+  when !again & !by ship
+  cam 0 world 1.3 385.4 24.6 134 373.6 25 172
+  path bike 0 380 130 348 > .72 372.6 166 350 > 1 372 184 0
+  path lara in bike.seat 0 0 0 0
+  act lara b_ride at 0 loop
+  fx dust 0 2600 on bike.rear size 1.3 strength .55
+  sound bike_full 0 .8
+# ------------------------------------------------------------------------------------------- 20  into the lens (was 81.0 - 84.4)
+shot 20 3400
+  when !again & !by ship
+  cam 0 world 1.4 372 25.2 196 372.4 25.0 180
+  cam .30 bike 1.7 0 1.50 1.9 0 1.28 .3 > 0 1.42 1.35 0 1.36 .3 lens 2.4
+  path bike 0 372.6 166 352 > .30 372 191 0 > 1 368 226 345
+  path lara in bike.seat 0 0 0 0
+  act lara b_ride at 0 loop
+  face lara 0 intent > .6 irked
+  light fill on lara.head .25 .10 .85 reach 1.5 colour ffd2a6 power .22          # the red ground throws the sun back into her face
+  look lara ahead
+  sound bike_tunnel 0 1
+# ------------------------------------------------------------------------------------------- 21  down the gorge, up the wall (was 84.4 - 88.6)
+shot 21 4200
+  when !again & !by ship
+  cam 0 world 1.25 369 25.0 222 356 19 300
+  path bike 0 368 226 345 > .5 354 287 352 > .72 348.6 21.5 304 0 > .88 349 25 320 12 > 1 353 22 334 30
+  path lara in bike.seat 0 0 0 0
+  act lara b_ride at 0 loop
+  fx dust 0 4200 on bike.rear size 1.3 strength .55
+  sound bike_far 0 .9
+# ------------------------------------------------------------------------------------------- 22  the ledge (was 88.6 - 92.9)
+shot 22 4000
+  when !again & !by ship
+  cam 0 world 1.7 405 21 358 360 17 344 > 405 21 358 378 15.5 384
+  ease no
+  path bike 0 353 334 35 > .3 362 346 45 > .7 373 366 35 > 1 379 386 30
+  path lara in bike.seat 0 0 0 0
+  act lara b_ride at 0 loop
+  fx dust 0 4000 on bike.rear size 1.3 strength .55
+  sound bike_full 0 .8
+# ------------------------------------------------------------------------------------------- 23  the gap (was 92.9 - 95.6)
+shot 23 2700
+  when !again & !by ship
+  cam 0 world 2.2 407 13.2 405 384 15.8 402 > 407 13.2 405 391 13.6 420
+  path bike 0 379 386 30 > .30 385 400 24 > .5 387.4 16.2 409 22 > .68 390 12.4 418 20 > 1 394 434 20
+  path lara in bike.seat 0 0 0 0
+  act lara b_ride at 0 loop
+  shake 1850 .5 500
+  fx crumble 800 900 at 386 14 403 size 2 strength .7
+  sound bike_air 700 1
+  sound bike_lands 1840 1
+# ------------------------------------------------------------------------------------------- 24  the hump (was 95.6 - 100.2)
+shot 24 4400
+  when !again & !by ship
+  cam 0 world 1.7 423 13.5 456 396 13.5 440 > 427 13 474 408 10.5 496
+  ease no
+  path bike 0 394 434 18 > .28 398 455 20 > .42 401.5 17.6 465 22 > .52 404 474 20 > 1 412 512 14
+  path lara in bike.seat 0 0 0 0
+  act lara b_ride at 0 loop
+  fx dust 0 4400 on bike.rear size 1.2 strength .45
+  sound bike_full 0 .9
+# ------------------------------------------------------------------------------------------- 25  the bay (was 100.2 - 109.0)
+shot 25 6800
+  when !again & !by ship
+  cam 0 world 1.2 413 10.6 514 418 11 545 > 417.5 13.4 536 436 -14 640
+  cam 0.44 world 1.2 417.5 13.4 536 436 -14 640 > 417.57 13.53 536.66 438.62 -14.66 646.56
+  path bike 0 412 512 14 > 0.181 416 530 12 > 0.285 418 541 12 > 0.544 420 566 16 > 1 427.38 623.42 12.72
+  path lara in bike.seat 0 0 0 0
+  act lara b_ride at 0 loop
+  path car 0 424 646 70
+  path jeep 0 418 648 100
+  path ship 0 470 -22 690 60 > 0.647 482 -22 698 58 > 1 496.18 -22 706.73 58
+  spin ship.screw 200
+  fx dust 0 6800 on bike.rear size 1.6 strength .7
+  sound bike_far 1500 .8
+  sound ship_horn 2600 .7
+  music chase_bay 0
+# ------------------------------------------------------------------------------------------- 26  too late (was 109.0 - 112.8)
+shot 26 3800
+  when !again & !by ship
+  cam 0 world 1.7 428.7 -17.35 643.6 470 -16 700
+  focus 40 > 1.0 .5
+  path car 0 434.4 646.2 250
+  path bike 0 420 634 60 > .22 429.6 644.0 48 > .30 429.9 644.3 48 > 1 429.9 644.3 48
+  path lara in bike.seat 0 0 0 0
+  act lara b_ride at 0 loop
+  act lara b_stop at 1000 blend 300
+  path ship 0 512 -22 716 58 > 1 524 -22 723 58
+  sound bike_brakes 500 1
+  sound bike_idle 1200 .7
+# ------------------------------------------------------------------------------------------- 27  (was 112.8 - 115.2)
+shot 27 2400
+  when !again & !by ship
+  cam 0 world 2.9 431.9 -16.2 646.6 429.9 -16.42 644.2
+  path bike 0 429.9 644.3 48
+  path lara in bike.seat 0 0 0 0
+  act lara b_stop at 0 from 2.4
+  face lara 0 attend > .5 intent
+  light fill on lara.head .25 .10 .85 reach 1.5 colour ffd2a6 power .26          # the red ground throws the sun back into her face
+  look lara ship
+  sound bike_idle 0 .7
+# ------------------------------------------------------------------------------------------- 28  the headland (was 115.2 - 118.8)
+shot 28 4600
+  when !again & !by ship
+  if version original
+    cam 0 world 1.45 429.4 -16.0 643.6 526 -16 724 > 429.4 -16.0 643.6 492 -14 728
+  else
+    cam 0 world 1.5 428.05 -15.95 642.35 470 -17.5 681 > 428.0 -15.9 642.3 474 -17.0 685          # over her shoulder: the bay, the ship, too far
+    path bike 0 429.9 644.3 48 > .74 429.9 644.3 48 > .84 429.6 645.0 20 > 1 426.4 650.5 325
+    path lara in bike.seat 0 0 0 0
+    act lara b_stop at 0 from 2.4
+    act lara b_ride at 3350 blend 250 loop
+    sound bike_idle 0 .7
+    sound bike_full 3350 1
+  end
+  path ship 0 524 -22 723 58 > 1 536 -22 731 58
+  sound ship_engine_far 0 .5
+  if !version original
+    lead 1300
+    say lara|a sigh, to the motorbike|Oh, all right.|할 수 없지.
+  end
+# ------------------------------------------------------------------------------------------- 29  (was 118.8 - 121.3)
+shot 29 2500
+  when !again & !by ship & version original
+  cam 0 world 2.6 431.3 -16.45 645.6 429.9 -16.72 644.3
+  path bike 0 429.9 644.3 48 > .55 429.9 644.3 48 > 1 426 645 330
+  path lara in bike.seat 0 0 0 0
+  act lara b_stop at 0 from 3
+  act lara b_ride at 1200 blend 250 loop
+  face lara 0 register > .4 intent
+  light fill on lara.head .25 .10 .85 reach 1.5 colour ffd2a6 power .26          # the red ground throws the sun back into her face
+  sound bike_full 1200 1
+# ------------------------------------------------------------------------------------------- 30  along the coast (was 121.3 - 124.6)
+shot 30 3300
+  when !again & !by ship
+  cam 0 bike 1.2 0 1.55 .9 0 1.2 20
+  hand .8
+  path bike 0 437 686.2 53 > .5 450 696.3 52 > 1 463.5 707 54
+  path ship 0 540 -22 734 58 > 1 550 -22 740 58
+  sound bike_full 0 1
+  sound wind_rush 0 .6
+# ------------------------------------------------------------------------------------------- 31  on the pegs (was 124.6 - 127.9)
+shot 31 3300
+  when !again & !by ship
+  cam 0 bike 1.7 2.3 1.2 1.1 0 1.05 .1 > 2.2 1.25 1.0 0 1.35 .1
+  hand .5
+  path bike 0 446 693 55 > 1 478 716.5 53
+  path lara in bike.seat 0 0 0 0
+  act lara b_ride at 0 loop
+  act lara c_up at 1100 blend 300
+  face lara 0 intent
+  fx dust 0 3300 on bike.rear size 1.2 strength .5
+  sound bike_full 0 1
+# ------------------------------------------------------------------------------------------- 32  the ramp (was 127.9 - 129.4)
+shot 32 1500
+  when !again & !by ship
+  cam 0 bike 1.2 0 1.7 .8 0 1.6 20
+  hand .9
+  path bike 0 478 716.5 53 > .72 496 -8.6 730 53 > 1 503 -5.0 735.3 53
+  path ship 0 541 -22 757 58 > 1 544 -22 759 58
+  sound bike_full 0 1
+# ------------------------------------------------------------------------------------------- 33  in the air (was 129.4 - 133.3)
+shot 33 3900
+  when !again & !by ship
+  cam 0 lara 1.5 3.6 -.9 1.6 .1 .5 .1 > 3.0 -2.2 1.4 .1 .8 .2
+  cam .56 world 1.5 526.5 -21.2 748 524 -4.5 751 > 526.5 -21.3 748 530.5 -20.9 756
+  path bike 0 503 -5.0 735.3 53 > .30 511 -3.6 741.3 53 > .62 521 -13 749 53 > .75 524 -23 751 53
+  path lara 0 503 -5.0 735.3 53 > .09 505.4 -4.55 737.1 53 > .18 507.8 -4.0 738.9 53 > .30 511.6 -2.9 741.7 53 > .45 517 -3.3 745.9 53 > .62 523 -7.0 750.3 53 > .78 527.5 -13.8 753.8 53 > .92 531 -22.4 756.4 53
+  act lara c_up at 0 from 2 speed .5
+  act lara c_leap at 700 blend 250
+  hide lara 3560
+  hide bike 2950
+  fx splash 2900 1000 at 524 -22 751 size 4 strength 1
+  fx splash 3540 700 at 531 -22 756.4 size 3.2 strength 1
+  fx ripples 3580 700 at 531 -22 756.4 size 3 strength 1
+  sound bike_air 0 1
+  sound splash_big 2900 .8
+  sound splash_near 3540 1
+
+# =========================================================================================== on board: 34 - 41
+# 0 0 0: the middle of the hatch on the foredeck, z to the bow (8.2); the house behind (z -10.2), the stern at z -25.8; sea at y -2.6
+# ------------------------------------------------------------------------------------------- 34  two men look astern (was 133.3 - 139.7)
+shot 34 8600
+  when !again & !by ship
+  sound wind_rush 0 0
+  set deck
+  air hour 11.5 cloud .45 wind .35 from 90 day 205 sun 165 46 bright 1.1 skylight 1 sea -2.6 waves .14 deep 0d3346 murky 9
+  cam 0 world 1.35 -6.4 2.4 -20.5 1.6 .6 -30 > -6.8 2.0 -18.0 .2 .7 -24
+  cam .52 world 1.35 -6.8 2.0 -18.0 .2 .7 -24 > -7.6 .3 -5.2 -3.9 -1.6 -4.8
+  path cowboy 0 -1.4 0 -23.4 170
+  path kold 0 .3 0 -22.2 185
+  act cowboy c_look_round at 0
+  act kold c_stand at 0 loop
+  fx splash 0 1500 at 4 -2.6 -42 size 2.6 strength .8
+  rope -4.05 1.02 -4.8 > -4.05 -3.2 -4.8
+  path lara 0 -4.35 -4.8 -4.8 90 > .64 -4.35 -4.8 -4.8 90 > 1 -4.35 -1.9 -4.8 90
+  act lara c_rope at 5400
+  sound ship_engine 0 .9
+  sound wake 0 .6
+  if !version original
+    lead 900
+    say cowboy|looking the other way|What was that?|방금 뭐였어?
+    say kold|does not look at all|Fish.|물고기.
+    say cowboy|now he looks|...Big fish.|…크네.
+  end
+# ------------------------------------------------------------------------------------------- 35  over the rail (was 139.7 - 143.9)
+shot 35 3000
+  when !again & !by ship
+  cam 0 world 1.6 1.0 1.25 -1.4 -3.4 .85 -.6
+  path lara 0 -3.31 0 -.6 90
+  act lara c_rail at 0 from .9 speed 1.15
+  face lara 0 attend > .5 intent
+  sound wet_steps 1700 .7
+# ------------------------------------------------------------------------------------------- 36  the hatch (was 143.9 - 151.8)
+shot 36 5500
+  when !again & !by ship
+  cam 0 world 1.5 .2 1.45 -3.4 .30 .80 .3
+  path hatch 0 -.95 .42 0 0
+  act hatch lift at 240 speed 1.25
+  act hatch shut at 4400 speed 1.25
+  path lara 0 1.40 0 .20 270
+  act lara c_lid at 0 from .8 speed 1.25
+  sound lid 240 .8
+  sound lid_shut 5440 .9
+# ------------------------------------------------------------------------------------------- 37  the hold (was 151.8 - 155.4)
+# 0 0 0: the floor of sacks under the hatch
+shot 37 3600
+  when !again
+  sound wake 0 0
+  set deck
+  origin 0 -40 0 0
+  air hour 11.5 cloud .45 bright .35 skylight .22 sea none
+  if !by ship
+    cam 0 world 1.6 -1.25 1.0 -1.55 .95 .55 -.2 > -1.15 .95 -1.5 .80 .34 0
+    path lara 0 1.26 .25 -.74 270
+    act lara c_lie at 0 from .4
+  else
+    cam 0 world 1.6 -1.25 1.0 -1.55 .95 .55 -.2 > -1.15 .95 -1.5 .80 .34 0
+    path crate 0 -1.5 .05 .5 120
+    act crate open at 0 from .4
+    path lara 0 1.26 .25 -.74 270
+    act lara c_lie at 0 from .4
+  end
+  light port at .32 1.12 1.9 reach 4.5 colour bfe6ff power .5
+  sound hold_day 0 .8
+  sound ship_engine_far 0 .7                                 # through steel now (SOUND)
+# ------------------------------------------------------------------------------------------- 38  asleep (was 155.4 - 164.9)
+shot 38 5500
+  when !again
+  dissolve 1500
+  air hour 18.9 cloud .4 bright .35 skylight .2 sea none
+  cam 0 world 2.75 -.12 .82 -.46 .02 .285 .11 > -.12 .84 -.42 .00 .375 .14          # from above, near: her face on the sack and the braid (DIRECTOR)
+  hide lara.pack                                              # who sleeps takes it off; its strap lay at her mouth
+  if by ship
+    path crate 0 -1.5 .05 .5 120
+    act crate open at 0 from .9
+  end
+  path lara 0 1.26 .25 -.74 270
+  act lara c_sleep at 0 loop
+  act lara c_wake at 3700 blend 400
+  face lara 0 eyes_shut > .68 eyes_shut > .74 attend > .92 intent               # said twice: a face goes over into the next one all the way from mark to mark
+  light port at .32 1.12 1.9 reach 4.5 colour bfe6ff power .5 for 1500
+  light port at .32 1.12 1.9 reach 4.5 colour ff7a30 power .55 from 1500
+  sound hold_evening 0 .8
+  sound anchor 3300 .7
+  music asleep 0
+  sound ship_engine_far 3300 0
+# ------------------------------------------------------------------------------------------- 39  the island (was 164.9 - 176.0)
+shot 39 4900
+  when !again
+  set deck
+  origin 0 0 0 0
+  air hour 18.9 cloud .35 wind .1 from 90 sun 200 5 bright 1 skylight 1 sea -2.6 waves .10 deep 1a2c3c murky 9
+  cam 0 world 1.35 .25 1.35 -4.4 0 1.7 6 > .25 1.40 -4.0 .1 1.65 6
+  path island 0 -118 -2.6 560 12
+  path hatch 0 -.95 .42 0 0
+  act hatch lift at 60 speed 1.6
+  act hatch shut at 3310 speed 1.6
+  path lara 0 1.40 0 .20 270
+  act lara c_out at 0 speed 1.6
+  face lara 0 attend
+  sound lid 60 .7
+  sound lid_shut 4200 .35
+  sound sea_evening 0 .8
+  music island 0
+  sound hold_evening 0 0
+shot 392 3400                                             # from the deck, low: she against the evening, the island beside her
+  when !again
+  cam 0 world 1.9 .15 1.15 1.25 1.75 1.95 4.6 > .20 1.15 1.35 2.1 1.75 4.9
+  path island 0 -118 -2.6 560 12
+  path hatch 0 -.95 .42 0 0
+  path lara 0 1.66 0 3.99 60
+  act lara c_overboard at 0 from .95
+  face lara 0 intent > .25 amused                                     # her only smile in this film
+  hide lara 2520
+  fx splash 2480 900 at 5.1 -2.6 6.0 size 1.5 strength .7
+  sound splash_near 2480 .8
+# ------------------------------------------------------------------------------------------- 40  the guard (was 176.0 - 180.7)
+shot 40 4500
+  when !again
+  cam 0 world 1.35 .1 1.6 -3.0 -.8 .9 5 > .9 1.9 -4.6 -1.0 1.1 3
+  path island 0 -118 -2.6 560 12
+  path hatch 0 -.95 .42 0 0
+  path pilot 0 -2.1 0 -.6 5 > .40 -1.7 0 2.6 350 > 1 -1.7 0 2.6 350
+  act pilot walk at 0 loop
+  act pilot c_scratch at 1750 blend 300
+  hold pilot right mug
+  sound steps_deck 0 .7
+  sound sea_evening 0 .8
+  if !version original
+    lead 2700
+    say pilot|to his mug|Fish.|물고기.
+  end
+# ------------------------------------------------------------------------------------------- 41  the way in (ours)
+# 0 0 0: under water before the shaft in the island's foot
+shot 41 4200
+  when !again & !version original
+  sound sea_evening 0 0
+  dissolve 500
+  origin 0 -120 0 0
+  air hour 18.9 fog 1 haze 0b3440 sees 40 bright .3 sea none
+  cam 0 world 1.35 -1.2 1.2 -5.2 .2 1.4 3 > -.8 1.4 -4.0 .2 1.5 4
+  path lara 0 -.25 1.15 -3.1 8 > .30 -.05 1.10 -1.0 3 > .78 -.05 1.10 3.4 0 > 1 -.05 1.10 5.4 0
+  act lara c_under at 0 loop
+  fx bubbles 0 4200 on lara.mouth size .3 strength .6
+  light lamp at 0 2 8 reach 9 colour ffc878 power 1.6 flicker .2
+  light ray at -.3 3.4 -2.6 reach 4.4 colour a6e2ea power 2.6
+  light ray2 at -.1 3.2 .2 reach 3.6 colour a6e2ea power 1.6
+  sound under 0 .9
+  fade out 1100

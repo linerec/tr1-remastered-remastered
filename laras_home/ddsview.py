@@ -1,6 +1,6 @@
 import sys, os
 from PIL import Image
-tex = r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered\1\TEX'
+tex = r'C:\Program Files (x86)\Steam\steamapps\common\Tomb Raider I-III Remastered\1\TEX'
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
 ims = []
 for i in sys.argv[1:]:

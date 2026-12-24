@@ -1,0 +1,381 @@
+# The second game's ANCIENT, anew: the old man's story.
+# plain: PINE x 0, RANKS 120, AFTER 240, GUN 360, WATCH 480, the sun behind everything (+z). wall_room: door z 0, passage, drum at 0 11.6.
+# The light tells it: gold (1 to 6), the fire's orange (7 to 12), the colour runs out (13, 14), grey rain (15), then the blue night on the Wall.
+film ancient
+title The Old Man's Story | 노인의 옛이야기
+shown At the door of the Great Wall, once; or whenever somebody tells it. | 만리장성 문 앞에서 한 번 나옵니다. 누가 그 이야기를 들려줄 때도 나옵니다.
+plays stage wall
+instead ANCIENT
+set plain
+grade exposure 1.35 contrast 1.15 saturation .36 lights ff8c30 shadows a8582c
+air hour 18.2 sun 4 5 cloud .50 fog .10 wind .35 from 300 snow 0 rain 0 day 285 haze d89a60
+cast emperor own general
+cast elder own elder
+cast archer own archer
+cast novice own monk1
+cast abbot own monk2
+cast monk own monk3
+cast n4 own monk1
+cast n5 own monk3
+cast dragon own dragon
+cast dagger own dagger
+cast torch own torch
+cast torch2 own torch
+cast torch3 own torch
+cast door own rounddoor
+cast rooks own rooks
+cast banner own banner
+then film modern
+
+# ---- gold: the sun is still up
+shot 1 3900
+  grade exposure .85 contrast 1.02 saturation .66 lights ffd09a shadows f4c89a
+  cam 0 world 1.25 4 1.5 -4 -2 4.2 40 > 4.6 1.6 -4 -1.4 4.2 40
+  ease no
+  fade in 2000
+  sound air_plain 0
+  music ancient_plain 0
+  say old||This is an old story. So old that the names have worn off.|옛날이야기요. 하도 오래돼 이름은 다 닳았소.
+
+# the banner hangs before the lens; the wind takes it, and there he stands
+shot 2 7200
+  grade exposure .85 contrast 1.02 saturation .66 lights ffd09a shadows f4c89a
+  cam 0 world 1.35 116.5 .55 -3.0 120.4 2.6 20 > 116.2 .60 -2.6 120.7 2.7 20
+  ease no
+  path emperor 0 118 1.0 6
+  act emperor a_stand loop
+  path banner 0 116.45 -1.05 14
+  act banner lift at 300
+  path rooks 0 121.5 13 0
+  act rooks up at 3300
+  sound rooks_up 3300
+  say old||There was a man who had an army, and wanted more. So he called himself Emperor. Nobody standing near him laughed.|군대를 가진 사내가 있었소. 그걸로 모자라 스스로 황제라 했지. 곁에서는 아무도 웃지 않았소.
+
+shot 3 2000
+  grade exposure .85 contrast 1.02 saturation .66 lights ffd09a shadows f4c89a
+  cam 0 world 3.2 118.06 1.66 -.35 118 1.63 1 > 118.03 1.66 -.15 118 1.63 1
+  focus 1.2 .7
+  path emperor 0 118 1.0 176
+  act emperor a_stand at 0 from 2 loop
+  key ffc890 .35
+  light evening at 116.7 1.9 .1 reach 4 colour a8c0e8 power .5
+
+shot 4 3800
+  grade exposure .85 contrast 1.02 saturation .66 lights ffd09a shadows f4c89a
+  cam 0 world 1.45 113.6 .70 -1.7 118.2 2.1 6 > 114.0 .70 -1.4 118.6 2.2 6
+  path emperor 0 118 1.0 64
+  act emperor a_draw at 0
+  sound sword_out 900
+
+shot 5 5000
+  grade exposure .85 contrast 1.02 saturation .66 lights ffd09a shadows f4c89a
+  cam 0 world 1.7 124.6 1.0 -1.7 126.2 1.9 1.8 > 124.75 1.0 -1.6 126.2 2.0 1.8
+  cam .42 world 1.1 124 1.6 0 126 12 24 > 124 1.6 0 126 10 26
+  path archer 0 126.4 1.6 -70
+  act archer a_bow at 0
+  hide archer 2100
+  fx arrows 2100 2600 at 112 4 6 to 150 30 60 count 220 spread 9
+  sound bows_volley 1900
+  say old||He won the plain in a morning. By evening it was nobody's.|아침에 벌판을 차지했는데, 저녁에는 누구 것도 아니었소.
+
+shot 6 4200
+  grade exposure .85 contrast 1.02 saturation .66 lights ffd09a shadows f4c89a
+  air hour 18.6 sun 4 3.2 cloud .50 fog .10 wind .35 from 300 snow 0 rain 0 day 285 haze d89a60
+  cam 0 world 1.35 240.4 .95 -3.8 243.4 2.2 14 > 240.75 .90 -3.5 243.6 2.1 14
+  ease no
+  path emperor 0 244.2 4.8 212
+  act emperor a_weary at 0
+  fx smoke 0 7000 at 262 0 58 to 268 26 62 size 7 strength .8
+  fx smoke 0 7000 at 222 0 74 to 227 20 78 size 5 strength .6
+  fx fire 0 7000 at 262 .3 58 size 1.6
+  path rooks 0 256 22 46 0
+  act rooks wheel loop
+  sound air_field 0
+  music ancient_plain 0 0
+
+# ---- fire: smoke eats the sun
+# two metres before him, low: hands and blade; he sinks out of the picture, the sky stays
+shot 7 10500
+  air hour 19 sun 4 1.8 cloud .68 fog .16 wind .35 from 300 snow 0 rain 0 day 285 haze f06418
+  cam 0 world 1.75 243.75 .92 3.2 243.6 1.96 5.4 > 243.75 .92 3.2 243.6 2.06 5.4
+  cam .53 world 1.05 240.9 1.1 -3.5 243.2 2.4 16 > 241.2 1.2 -4.5 243.5 5.0 16
+  path emperor 0 243.6 5.4 178
+  act emperor a_oath at 0
+  act emperor a_change at 3000 blend 500
+  hold emperor right dagger
+  hide emperor 5560
+  light glint on dagger reach 1.6 colour ff9040 power .35 flicker .3
+  path dragon 0 243 22 90
+  hide dragon
+  show dragon 5560
+  act dragon rise at 5560
+  fx haze 3600 6000 at 243.6 1 6 size 5 strength .6 colour 5a1e08
+  sound beast_low 5000
+  say old||One thing was left to him. A dagger, no longer than your hand. It gives a man the heart of a dragon, they said. What becomes of the rest of him, they did not say.|남은 건 단검 하나. 한 뼘이나 될까. 사람에게 용의 심장을 준다고들 했지. 나머지 몸은 어찌 되는지, 그건 아무도 말해 주지 않았고.
+
+shot 8 6800
+  cam 0 dragon.head 2.5 -1.6 .50 2.2 -.27 .27 .86 > -1.5 .50 2.15 -.28 .28 .87
+  cam .19 world 1.2 358.9 1.75 -2.3 361.4 1.9 9 > 359.0 1.75 -2.2 361.4 2.0 9
+  cam .60 world 2.0 248.6 8.9 17.0 239.0 1.9 .3 > 248.3 8.75 16.5 239.0 1.8 .3
+  fx fire 4080 9000 at 241.3 .05 -.6 size .55 count 70
+  fx smoke 4080 9000 at 241.3 .8 -.6 to 246 5 -6 size .8 strength .4
+  light pyre at 240.8 1.5 .2 reach 12 colour ff8a38 power 2.8 flicker .5 from 4080 for 9000
+  light dusk at 246 12 10 reach 45 colour ffa860 power 1.1 from 4080 for 9000
+  light pyre2 at 262 1.2 -23.7 reach 12 colour ff8a38 power 2.4 flicker .5 from 4080 for 9000
+  light pyre4 at 246 1.3 -33.7 reach 13 colour ff8a38 power 2.4 flicker .5 from 4080 for 9000
+  light pyre5 at 223 1.2 -29.7 reach 12 colour ff8a38 power 2.4 flicker .5 from 4080 for 9000
+  light pyre3 at 229.6 1.2 -13 reach 12 colour ff8a38 power 2.4 flicker .5 from 4080 for 9000
+  fx fire 4080 9000 at 229.5 .05 -13 size 0.8 count 50
+  fx fire 4080 9000 at 262 .05 -24 size 0.9 count 50
+  fx fire 4080 9000 at 246 .05 -34 size 1.0 count 50
+  fx fire 4080 9000 at 223 .05 -30 size 0.8 count 40
+  path dragon 0 364 34 190 > .599 364 34 190 > .6 250.15 22.05 220 > 1 250.75 21.7 220
+  path monk 0 239.5 .1 160
+  act monk a_hide at 0
+  act dragon look at 0
+  act dragon look at 4080 speed .16
+  light eye on dragon.eye_l reach 6 colour ffb878 power 1.1 from 0 for 1290
+  fx fire 2890 240 at 360 1.38 3.3 to 360.2 1.5 6.4 size .8 count 90
+  fx smoke 2950 1500 at 360 1.4 4 to 363.5 2.6 9 size 1.1 strength .55
+  light muzzle at 360 1.7 4.4 reach 16 colour ffb060 power 6 from 2890 for 240
+  shake 2900 .9 700
+  sound beast_breath 0
+  sound gun_bronze 2900
+  say old||Dragons bring rain, where I come from. This one had been a man. It brought fire.|우리네 용은 비를 몰고 온다오. 이놈은 본디 사람이었소. 불을 몰고 왔지.
+
+shot 9 7600
+  cam 0 world 2.0 239.9 .95 -2.6 238.9 1.0 .4 > 240.08 .975 -2.47 238.95 1.09 .4
+  focus 3.0 .7
+  ease no
+  cam .52 world 2.0 240.08 .975 -2.47 238.95 1.09 .4 > 240.11 .98 -2.45 238.96 1.11 .4
+  focus 3.0 > 30 .7
+  ease no
+  cam .60 world 2.0 240.11 .98 -2.45 238.96 1.11 .4 > 240.25 1.0 -2.35 239.0 1.18 .4
+  focus 30 .7
+  ease no
+  path monk 0 239.0 .3 160
+  act monk a_hide at 0
+  path dragon 0 234 34 95
+  act dragon prowl loop
+  key ffb070 .7
+  say old||The army ran, and one can't blame them. The monks were too few for anyone to notice them running. So they stayed.|군사들은 달아났소. 그럴 만했지. 중들은 몇 안 되니, 달아난들 누가 알아봤겠소. 그래서 남았지.
+
+shot 10 2300
+  cam 0 world 1.05 512.6 10.5 35.6 507.6 6.6 28.6 > 512.2 10.5 35.5 506.2 7.1 28.8
+  path dragon 0 522 27 -74
+  act dragon strike at 0 from 1.1
+  fx jet 170 1330 on dragon.mouth to 499 8.6 31 size 14 count 700 colour ff8a2c
+  fx fire 170 1330 on dragon.mouth to 499 8.6 31 size 1.0 spread .5 count 160
+  light flare at 494 10 32 reach 30 colour ff7a20 power 4 flicker .6 from 220 for 1500
+  shake 170 .4 1330
+  sound beast_fire 170
+
+# he goes in under it; the arm up to the dagger
+shot 11 8100
+  cam 0 world 1.15 236.5 .9 2 241 1.6 12 > 236.95 .9 2.35 241.7 1.8 12
+  cam .45 world 2.0 244.7 1.70 16.9 242.5 2.0 15.35 > 244.5 1.72 16.75 242.45 1.92 15.45
+  path monk 0 236 4 38 > .449 240.6 12.8 38 > .45 242.23 15.86 180 > 1 242.23 15.86 180
+  path dagger in dragon.breast 0 0 .34 .80 0
+  hold monk right dagger at 4900
+  light ember on dagger reach 3 colour ff7a30 power .55 from 3600 for 5000 flicker .3
+  act monk a_creep at 0
+  act monk a_pull at 3400
+  path dragon 0 243.5 11.8 0
+  act dragon stand loop
+  key ffb070 .5
+  sound beast_breath 600
+  say old||One of them saw that it held a foreleg before its breast. There it was, still. He asked nobody. He took it back.|그중 하나가 보았소. 앞발로 자꾸 가슴을 가리거든. 거기 그대로 있더라고. 묻지도 않고, 도로 뽑아 왔지.
+
+# it burns in his hand; then from behind him, the beast against us: its fire will not come any more
+shot 12 6400
+  cam 0 world 2.2 241.05 1.36 3.35 242.75 1.62 5.2 > 241.15 1.38 3.45 242.75 1.60 5.2
+  cam .56 world 1.2 243.6 1.85 2.4 242.0 5.0 14 > 243.5 1.85 2.55 242.0 4.8 14
+  path monk 0 242.6 5 215 > .559 242.6 5 215 > .56 242.6 5 4 > 1 242.6 5 4
+  act monk a_hold at 0
+  hold monk right dagger
+  fx fire 200 3300 on monk.hand_r size .05 count 30
+  fx smoke 200 6000 on monk.hand_r to 243.6 5 6 size .5 strength .5
+  path dragon 0 243 26 180 > .559 243 26 180 > .56 241.2 19 176 > 1 241.2 19 176
+  act dragon choke at 3000
+  fx fire 4100 700 on dragon.mouth to 241.4 6.6 5 size .8 spread .6 count 120
+  fx embers 4500 1900 on dragon.mouth to 242 4 8 size 2.5
+  light throat on dragon.mouth reach 9 colour ff8030 power 1.6 flicker .8 from 4050 for 900
+  light ember on monk.hand_r reach 3 colour ff7a30 power .5 flicker .5
+  sound beast_choke 4100
+
+# ---- the colour runs out: it comes down into the lens; quiet
+shot 13 2700
+  cam 0 world 1.1 242.7 .42 8.6 242.1 4.2 13.5 > 242.7 .42 8.6 242.0 1.5 12.5
+  path dragon 0 243 24 180
+  act dragon fall at 0 from .4
+  fx haze 1750 9000 at 242.4 .5 11.5 size 4 strength .7 colour 3a2416
+  fx crumble 1700 900 at 242.4 .3 11.5 size 1 spread 2 count 160
+  shake 1720 1.1 800
+  sound beast_fall 900
+
+shot 14 2300
+  grade exposure .74 contrast 1.38 saturation .50 lights f2f4f6 shadows 8894a0
+  air hour 15 sun 300 40 cloud 1 fog .08 wind .25 from 300 snow 0 rain 1 day 285 haze 8c969c
+  dissolve 1900
+  cam 0 world 1.1 242.7 .42 8.6 242.0 1.5 12.5 > 242.7 .42 8.6 242.0 1.45 12.5
+  path dragon 0 243 24 180
+  act dragon fall at 0 from 3.1 speed .01
+  fx raindrops 700 90000 at 242 1 9 size 1 strength 1.8 count 8000 spread 9 colour a8b4bc
+  sound rain_first 900
+
+# ---- grey: the hand in the wet grass, up the arm, an old and ordinary face; somebody's feet behind it
+shot 15 6000
+  grade exposure 1.25 contrast 1.30 saturation .50 lights f2f4f6 shadows b4c0cc
+  air hour 15 sun 300 40 cloud 1 fog .08 wind .25 from 300 snow 0 rain 1 day 285 haze 8c969c
+  lead 900
+  fly 0 2.4 244.05 0.40 6.79 244.20 0.15 6.19 > 0.28 2.5 244.06 0.46 6.75 244.20 0.17 6.05 > 0.56 3.0 244.18 0.59 6.41 244.28 0.19 5.79 > 0.8 3.5 244.19 0.61 6.38 244.28 0.20 5.78 > 1 3.7 244.20 0.61 6.37 244.28 0.20 5.78
+  focus .8 .75
+  path elder 0 243.6 .075 5.6 250
+  act elder a_lies loop
+  path archer 0 244.98 3.5 345
+  act archer a_helmet at 2600
+  fx raindrops 0 90000 at 244 1 6 size 1 strength 2.4 count 9000 spread 7 colour b8c4cc
+  fx raindrops 0 90000 at 244 1 6 size 1 strength 2.0 count 1600 spread 2.2 colour ccd6dc
+  fx splash 260 90000 at 243.70 .30 5.60 size .15 spread .6 count 220 strength .8 colour c8d2d8
+  fx splash 260 90000 at 244.2 .05 6.25 size .18 spread 1.2 count 180 strength .6 colour b8c4cc
+  say old||And then there was only an old man lying in the grass. And it rained.|그러고는 풀밭에 늙은이 하나가 누워 있었소. 그제야 비가 왔지.
+
+# ---- the blue night on the Wall
+shot 16 4600
+  set wall_hills
+  grade exposure 1 contrast 1.05 saturation 1
+  air hour 20.6 cloud .4 fog .12 wind .25 from 250 snow 0 rain 0 day 285 haze 182440 sun 285 -14
+  cam 0 world 1.5 20 26.5 60 60 22 72 > 22 26.6 60.5 60 22 72
+  ease no
+  path abbot 0 56.0 18.95 69.0 88 > 1 60.0 18.8 69.1 90
+  act abbot a_torch loop
+  path monk 0 53.4 19.0 69.0 88 > 1 57.4 18.9 69.1 90
+  act monk a_torch at 0 from .7 loop
+  path novice 0 50.8 19.1 68.8 88 > 1 54.8 18.95 69.0 90
+  act novice a_torch at 0 from 1.3 loop
+  path n4 0 48.2 19.3 68.8 88 > 1 52.2 19.0 69.0 90
+  act n4 a_torch at 0 from 2.1 loop
+  path n5 0 45.6 19.5 68.8 88 > 1 49.6 19.1 68.9 90
+  act n5 a_torch at 0 from .2 loop
+  hold abbot left torch
+  hold novice left torch2
+  hold n5 left torch3
+  fx torch 0 7000 on torch.flame size .35
+  light t1 on torch.flame reach 9 colour ff9a40 power .9 flicker .35
+  fx torch 0 7000 on torch2.flame size .35
+  light t2 on torch2.flame reach 9 colour ff9a40 power .9 flicker .35
+  fx torch 0 7000 on torch3.flame size .35
+  light t3 on torch3.flame reach 9 colour ff9a40 power .9 flicker .35
+  sound air_wall 0
+  music ancient_wall 0
+  say old||They couldn't burn it. They threw it in the river, and the river brought it back.|태워도 타지 않고, 강에 버렸더니 강이 도로 가져왔소.
+
+# they walk past the lens, one after the other
+shot 17 7400
+  set wall_hills
+  grade exposure 1 contrast 1.05 saturation 1
+  air hour 20.6 cloud .4 fog .12 wind .25 from 250 snow 0 rain 0 day 285 haze 182440 sun 285 -14 skylight .5
+  cam 0 world 2.3 61.6 20.45 66.5 59.0 20.30 69.0 > 61.8 20.45 66.5 59.4 20.30 69.0
+  ease no
+  path abbot 0 56.2 18.92 69.0 88 > 1 62.4 18.72 69.1 90
+  act abbot a_torch loop
+  path monk 0 54.2 18.98 69.1 88 > 1 60.4 18.78 69.1 90
+  act monk a_torch at 0 from .7 loop
+  path novice 0 52.2 19.03 68.9 88 > 1 58.4 18.84 69.0 90
+  act novice a_torch at 0 from 1.3 loop
+  hold abbot left torch
+  hold monk left torch2
+  hold novice left torch3
+  fx torch 0 9000 on torch.flame size .35
+  light t1 on torch.flame reach 2.6 colour ff9a40 power 1.15 flicker .35
+  fx torch 0 9000 on torch2.flame size .35
+  light t2 on torch2.flame reach 2.6 colour ff9a40 power 1.15 flicker .35
+  fx torch 0 9000 on torch3.flame size .35
+  light t3 on torch3.flame reach 2.6 colour ff9a40 power 1.15 flicker .35
+  say old||So they took it to the Wall, to a room without a window, and gave the room a door that doesn't care for visitors.|그래서 장성으로 가져갔지. 창 하나 없는 방을 골라, 손님을 반기지 않는 문을 달았소.
+
+shot 18 5200
+  set wall_room
+  grade exposure .55 contrast 1.15 saturation 1
+  air hour 1 cloud 1 fog 0 wind 0 from 0 snow 0 rain 0 day 285 skylight 1
+  cam 0 world 1.25 .3 1.25 -4.6 0 1.75 0 > .2 1.3 -4.1 0 1.75 0
+  path door 0 0 1.42 .25 0
+  act door unlock at 0 from 3.7
+  path monk 0 .55 -.75 -8
+  act monk a_wheel at 0
+  path abbot 0 -1.6 -2.0 30
+  act abbot a_torch_stand at 0
+  hold abbot left torch
+  fx torch 0 9000 on torch.flame size .35
+  light t1 on torch.flame reach 8 colour ff9a40 power .9 flicker .35
+  sound air_room 0
+  sound rope_load 0
+  sound wheel_wood 200
+
+shot 19 5400
+  set wall_room
+  grade exposure .55 contrast 1.15 saturation 1
+  cam 0 world 1.25 -.5 1.35 -3.4 .1 1.5 2 > -.4 1.35 -2.8 .1 1.5 2
+  cam .50 world 1.5 .9 1.45 1.1 -.9 1.55 3.6 > .9 1.45 1.4 -.8 1.55 4.0
+  path door 0 0 1.42 .25 0
+  act door open at 0
+  path monk 0 -.6 -1.2 0 > .4 -.3 .9 0 > 1 -.6 3.6 0
+  act monk a_torch loop
+  hold monk left torch
+  fx torch 0 6000 on torch.flame size .35
+  light t1 on torch.flame reach 8 colour ff9a40 power .9 flicker .35
+  sound door_rolls 300
+
+shot 20 7100
+  set wall_room
+  grade exposure .55 contrast 1.15 saturation 1
+  cam 0 world 1.05 1.2 1.7 7.4 -.3 1.35 11.6 > 1.6 1.8 7.6 -.3 1.3 11.6
+  path monk 0 -.2 6.2 0 > 1 -.25 9.9 0
+  act monk a_torch at 0 loop
+  hold monk left torch
+  fx torch 0 7000 on torch.flame size .35
+  light t1 on torch.flame reach 9 colour ff9a40 power .9 flicker .35
+  say old||They laid it in a drum that nobody beats. Then they went home, and nobody asked, and nobody told.|아무도 치지 않는 북 속에 뉘어 두고, 다들 돌아갔소. 묻는 사람도, 말하는 사람도 없었지.
+
+shot 21 6600
+  set wall_room
+  grade exposure .55 contrast 1.15 saturation 1
+  cam 0 world 1.9 1.3 1.95 12.9 -.1 1.35 11.3 > 1.2 1.9 12.8 -.1 1.35 11.3
+  cam .42 world 3.2 .55 1.62 12.6 0 1.38 11.6 > .50 1.60 12.45 0 1.38 11.6
+  path monk 0 0 10.35 0
+  act monk a_lay at 0
+  hold monk left torch
+  hold monk right dagger
+  fx torch 0 7000 on torch.flame size .35
+  light t1 on torch.flame reach 7 colour ff9a40 power .9 flicker .35
+  light yard at -.9 2.1 -2.2 reach 7 colour ff9a40 power .5 flicker .2
+  light way at .9 2.3 3.4 reach 5 colour ff9a40 power .22 flicker .2
+
+shot 22 5000
+  set wall_room
+  grade exposure .55 contrast 1.15 saturation 1
+  cam 0 world 2.2 .25 1.55 12.5 0 1.62 10.2 > .25 1.55 12.4 0 1.62 10.2
+  cam .45 world 1.0 0 1.4 2.0 0 1.5 11.6 > 0 1.4 -3.8 0 1.5 11.6
+  path monk 0 0 10.2 0
+  act monk a_dazzled at 300
+  fx magic 0 5000 at 0 1.32 11.6 to 0 4.2 11.6 size .45 spread .5 strength 1 colour 7a30ff count 140 stretch .07
+  light violet at 0 2.3 11.6 reach 14 colour 8a40ff power 1.8 flicker .2
+  light yard at -.9 2.1 -2.2 reach 7 colour ff9a40 power .5 flicker .2
+  light way at .9 2.3 3.4 reach 5 colour ff9a40 power .22 flicker .2
+  sound drum_alone 0
+  music ancient_wall 0 0
+  fade out 700
+
+# one lamp in the middle; at the last words nothing but the board
+shot 23 7000
+  set wall_room
+  grade exposure .55 contrast 1.15 saturation 1
+  fly 0 1.35 0 1.55 -4.4 0 1.95 0 > .45 1.35 0 1.62 -4.1 0 2.05 0 > .72 1.6 0 2.15 -3.2 0 2.75 0 > 1 1.9 0 2.55 -2.75 0 3.12 0
+  path door 0 0 1.42 .25 0
+  act door sealed at 0
+  light last at 0 2.5 -2.3 reach 8 colour ff9a40 power 1.5 flicker .25 from 0 for 4700
+  light dying at 0 2.6 -2.2 reach 6 colour ff8a34 power .7 flicker .6 from 4700 for 3000
+  sound air_room 0 0
+  fade in 600
+  fade out 1300
+  say old||Over the door they wrote: Do not open. People have been very good about it. ... So far.|문 위에 적어 두었소. 열지 말 것. 다들 말을 참 잘 들었지. …지금까지는.

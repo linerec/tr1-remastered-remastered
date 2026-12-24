@@ -2,7 +2,7 @@
   "winston": [
     {
       "en": "Morning, Madam. I took the liberty of putting the good china out of range.",
-      "ko": "좋은 아침입니다, 아가씨. 귀한 찻잔은 미리 사정거리 밖으로 옮겨 뒀습니다."
+      "ko": "편히 주무셨습니까, 아가씨. 귀한 찻잔은 미리 사정거리 밖으로 옮겨 뒀습니다."
     },
     {
       "en": "Tea, Madam? I took the precaution of setting a place for your boots.",
@@ -10,11 +10,11 @@
     },
     {
       "en": "I have laid for two, Madam. The insurance assessor prefers the door in view.",
-      "ko": "두 분 자리로 차렸습니다, 아가씨. 보험 조사관께선 출입문이 보여야 안심하신답니다."
+      "ko": "두 분 자리로 차렸습니다, 아가씨. 보험 조사관께서는 문이 보이는 자리를 좋아하시더군요."
     },
     {
       "en": "I heard the front door, Madam. For one comforting moment I thought it was a burglar.",
-      "ko": "현관문 소리를 듣고 도둑인 줄 알았습니다, 아가씨. 잠깐이나마 안심했지요."
+      "ko": "현관문 소리가 나길래 도둑인 줄 알고 잠깐 안심했습니다, 아가씨."
     }
   ],
   "porter": [
@@ -132,7 +132,7 @@
     },
     {
       "en": "Dorothy's hedge is four inches high, and those hill lorries ruin the lane.",
-      "ko": "도로시네 울타리가 너무 높습니다. 언덕 트럭들은 길까지 망쳐 놓고요."
+      "ko": "도러시네 울타리가 너무 높습니다. 언덕 트럭들은 길까지 망쳐 놓고요."
     },
     {
       "en": "Hmph. Dusk already and the fete bunting's sagging. Standards slip by the hour.",
@@ -740,11 +740,11 @@
   "foreman": [
     {
       "en": "The ride passed inspection. We've put in for the money to build it.",
-      "ko": "놀이기구는 검사에 통과했어요. 이제 지을 예산을 신청했습니다."
+      "ko": "놀이기구는 안전 검사에 통과했습니다. 이제 지을 돈을 신청해 놨고요."
     },
     {
       "en": "Afternoon, Lady Croft. Wind on the hilltop site rattles every plank on the rides.",
-      "ko": "안녕하십니까, 크로프트 아가씨. 언덕 위 현장 바람이 거세서 놀이기구 발판이 덜컹거립니다."
+      "ko": "안녕하십니까, 크로프트 아가씨. 언덕 위에 바람이 거세서 놀이기구 발판이 죄다 덜컹거립니다."
     },
     {
       "en": "Rain in the footings and mud on the rota, Lady Croft, long day up the hill.",
@@ -752,13 +752,13 @@
     },
     {
       "en": "Late walk, Lady Croft. Hilltop floodlights stay off after dark, council rules.",
-      "ko": "밤늦게 걸으시네요, 크로프트 아가씨. 의회 규정 때문에 어두워지면 언덕 투광등은 끕니다."
+      "ko": "밤늦게 걸으시네요, 크로프트 아가씨. 어두워지면 언덕 조명은 끕니다. 시청 규정이라서요."
     }
   ],
   "parish_couple_a": [
     {
       "en": "Bernard packs a heavy fruit basket, and Beatrice will weigh every plum.",
-      "ko": "버나드 과일 바구니가 묵직하군요, 베아트리스가 자두마다 무게를 잴 테죠."
+      "ko": "버나드 과일 바구니가 묵직하군요, 비어트리스가 자두마다 무게를 잴 테죠."
     },
     {
       "en": "Bank's shut again, so Bernard took my last coins and threw in extra pears.",
@@ -770,7 +770,7 @@
     },
     {
       "en": "Beatrice sent me out for the milk bottles, though the lane's peaceful late.",
-      "ko": "베아트리스가 우유병을 내놓으래서 나왔는데 밤 골목이 참 호젓하네요."
+      "ko": "비어트리스가 우유병을 내놓으래서 나왔는데 밤 골목이 참 호젓하네요."
     }
   ],
   "parish_couple_b": [
@@ -888,7 +888,7 @@
     },
     {
       "en": "Beatrice has the peonies behaving, and Philip's perked up after a proper brew.",
-      "ko": "베아트리스가 작약을 예쁘게 꽂았고, 필립도 차 한 잔에 기운을 차렸어요."
+      "ko": "비어트리스가 작약을 예쁘게 꽂았고, 필립도 차 한 잔에 기운을 차렸어요."
     },
     {
       "en": "Odd how a quiet lane turns friendly the moment someone drops a biscuit tin.",

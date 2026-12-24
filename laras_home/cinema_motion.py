@@ -1,7 +1,14 @@
 """Small reusable performances for timed dialogue, solved on the installed skeletons."""
+import json
 import math
+from pathlib import Path
+import struct
+
 import numpy as np
 import posebank as pb
+
+WALK = Path(__file__).resolve().parent/'motions/lara_walk.json'      # taken from Kimodo; src/lara_walk.h moves her by it
+CROWD = WALK.with_name('crowd.json')                                # her hands among people, too; src/crowd_clips.h
 
 def bake(bank, data):
     guest = pb.Skeleton(data, 0, 103)
@@ -36,30 +43,17 @@ def bake(bank, data):
         pace = motion=='stride'
         step = math.sin(2*math.pi*t) if pace else 0.
         bow = (12*reach*(1-pickup) + 11*write + 3*acknowledge - 4*decline) if owner else 5*offer-3*laugh
-        # Lara walks like a model. The pelvis carries over the standing foot
-        # and its free side drops; the hip of the leg going forward leads.
-        # Each foot lands close to the line of travel, the shoulders answer
-        # the hips, the chest is lifted and the arms hang close.
-        catwalk = pace and owner
-        sway = math.cos(2*math.pi*t) if catwalk else 0.
-        # She rises over a nearly straight standing leg and settles into the
-        # double support, where the trailing heel is already up.
-        height = -445+26*step*step if catwalk else (-434 if owner else -463)+6*abs(step)
-        sk.begin([(-6 if owner else 15)+6*shift-12*sway,height+3*breath,-10+1.7*bow])
-        hips = (0,4+3*shift-9*step,2+5*sway) if catwalk else (0,4+3*shift+6*step,2)
-        sk.set(0,pb.rotation(hips) @ sk.r[0])
+        # This step is the host's. Lara's walk is not computed: see WALK.
+        height = (-434 if owner else -463)+6*abs(step)
+        sk.begin([(-6 if owner else 15)+6*shift,height+3*breath,-10+1.7*bow])
+        sk.set(0,pb.rotation((0,4+3*shift+6*step,2)) @ sk.r[0])
         for a,side in [(1,-1),(4,1)]:
             toe = 35 if side<0 else -36
             up = max(0,math.cos(2*math.pi*t)*side) if pace else 0
-            lateral = side*(6+36*up) if catwalk else side*(76 if owner else 106)
-            back = max(0.,-side*step) if catwalk else 0.
-            ahead = max(0.,side*step) if catwalk else 0.
-            foot = [lateral, -54-(38 if catwalk else 47)*up-20*back*back-16*ahead*ahead, side*165*step if pace else toe]
+            foot = [side*(76 if owner else 106), -54-47*up, side*165*step if pace else toe]
             sk.solve((a,a+1,a+2),foot,np.array([.09*side,-.4,1.]))
-            sk.set(a+2, pb.rotation((8*up-14*back*back+10*ahead*ahead,-side*5,0)) @ (sk.r[a+2] if owner else np.eye(3)))
+            sk.set(a+2, pb.rotation((8*up,-side*5,0)) @ (sk.r[a+2] if owner else np.eye(3)))
         spine = (1.4*breath-bow, -6-4*shift-9*step-15*guide+7*decline+9*offer, -2-2*shift+4*decline-4*arms)
-        if catwalk:
-            spine = (3+1.4*breath, -6-4*shift+7*step, -2-2*shift-2*sway)
         # The host lets his vest lead. The half-beat after a refused hand
         # belongs to the audience, before he laughs the refusal off.
         if not owner:
@@ -69,7 +63,7 @@ def bake(bank, data):
                 spine = (spine[0]+3,spine[1]-3*step,spine[2]+2.5*step)
         sk.set(7,pb.rotation(spine) @ (sk.r[7] if owner else np.eye(3)))
         neck = 14 if owner else 8
-        pitch=-17*write+1.8*nod+(-9 if not owner else 0)+(3 if catwalk else 0)
+        pitch=-17*write+1.8*nod+(-9 if not owner else 0)
         pitch+=-8*acknowledge-17*inspect-17*falter+3*decline+6*laugh
         glance=-5*shift-28*guide+10*inspect+12*falter-9*offer
         cant = -6*pickup if talk else -2*shift+5*decline+5*laugh
@@ -80,8 +74,7 @@ def bake(bank, data):
         sk.set(neck,pb.rotation((pitch,glance,cant))
                @ (sk.r[neck] if owner else np.eye(3)))
         for a,side in ([(8,1),(11,-1)] if owner else [(12,1),(9,-1)]):
-            wrist = ([side*104.,-438.+5*breath,20.-side*60.*step] if catwalk else
-                     [side*113.,-434.+5*breath,31.-side*95.*step])
+            wrist = [side*113.,-434.+5*breath,31.-side*95.*step]
             roll = 7
             if not owner and not pace:
                 # Thumb at the waistcoat while the other hand makes the pitch.
@@ -116,14 +109,24 @@ def bake(bank, data):
                         ('ink',930,False),('poise',158,True),('greet',336,False),
                         ('stride',30,True),('welcome',300,False),('guide',390,False)]:
         for rig,sk in [(0,guest),(27,host)]:
-            if (rig and name not in ('welcome','guide','stride','greet')) or (not rig and name in ('guide','welcome')):
+            if (rig and name not in ('welcome','guide','stride','greet')) or (not rig and name in ('guide','welcome','stride')):
                 continue
             frames=[play(sk,name,i/30.) for i in range(n)]
             if loop and name!='stride':
                 # Smoothly reverse before the seam instead of snapping to a different key.
                 frames += frames[-2:0:-1]
             bank.add(rig,'stage.'+name,frames,loop=loop)
+    for file,kind in ((WALK,'stage.'),(CROWD,'crowd.')):
+        for name,clip in json.loads(file.read_text('utf8'))['clips'].items():
+            bank.add(0,kind+name,[walking(k) for k in clip['keys']],loop=clip['loop'])
     native_cast(bank,data)
+
+
+def walking(key, bounds=(-400,400,-1150,90,-480,510)):
+    """One frame of her walk as the bank keeps it: it was rounded where it was made, by where her feet come to lie."""
+    angles = np.array(key[3:]).reshape(15,3)
+    x, y, z = angles.T
+    return struct.pack('<10h',*bounds,*key[:3],15)+((x<<20)|(y<<10)|z).astype('<u4').tobytes()
 
 
 def native_cast(bank,data):

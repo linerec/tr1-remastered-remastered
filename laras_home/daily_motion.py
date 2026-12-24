@@ -187,6 +187,7 @@ def add(bank, data, joint_map):
     source = json.loads(SOURCE.read_text('utf8'))
     import errand_motion
     errand_motion.add(bank,data,joint_map)
+    import stance
     idle = posebank.idle_map()
     for rig, joint in sorted(joint_map.items()):
         sk = posebank.Skeleton(data, rig, idle[rig])
@@ -200,7 +201,11 @@ def add(bank, data, joint_map):
             if name == 'door' and rig != 148:
                 continue
             keys = seated_track(source) if name == 'bench' else np.asarray(clip['keys'])
-            bank.add(rig,'daily.'+name,retarget(sk,joint,rig,name,keys),loop=name == 'stroll')
+            frames = list(retarget(sk,joint,rig,name,keys))
+            if rig in stance.FIGURES:                       # these stand in a pose of our own
+                which,far = stance.FIGURES[rig]
+                frames = stance.restand(sk,joint,frames,stance.STANCES[which],far,name == 'stroll')
+            bank.add(rig,'daily.'+name,frames,loop=name == 'stroll')
 
 
 def bake(src, out):

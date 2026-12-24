@@ -1,0 +1,605 @@
+# What somebody says he does, as one says it (and not as it stands on a form), and what he says of a day at it. small.py.
+#
+# == title title ...            keys of trades.txt; one block may serve several
+# say | English || Korean       the answer to "what do you do?"; {firm} is where, and the words round it go when he works for himself
+#  | English || Korean          of the work, today or in general; conditions as in small.txt
+# Nothing here says what the town's news contradicts (yard, power station, bridge), and nothing dangerous happens to anybody.
+
+== stevedore rigger docker
+say | I load and unload ships, down at the port. || 항구에서 배에 짐 싣고 내려요.
+ | Two hundred boxes since six. You never see what's in them. || 여섯 시부터 컨테이너 이백 개요. 안에 뭐가 들었는지는 아무도 몰라요.
+ | It's the wind. Over so much and we stop, and then we stand and look at it. || 바람이 세면 작업을 멈춰요. 그럼 다 같이 서서 바람만 쳐다보죠.
+rain | You can't get wetter than wet. That's about ten in the morning. || 열 시쯤 되면 더 젖을 데도 없어요.
+
+== crane
+say | I drive a crane at the port. || 항구에서 크레인 몰아요.
+ | Forty metres up, and I've a flask and a view. || 사십 미터 위에 혼자 앉아 있어요. 보온병 하나 들고요.
+ | You don't look down. You look at the hook. || 아래를 보면 안 돼요. 고리만 봐야 돼요.
+
+== straddle
+say | I drive a straddle carrier. It's a pair of stilts with an engine. || 항구에서 컨테이너 옮기는 차 몰아요. 다리 길고 바퀴 달린 거요.
+ | It walks over a lorry. You never get tired of that. || 트럭을 타고 넘어가요. 그건 해도 해도 재밌어요.
+
+== tally shipping_clerk port_office
+say | I do the ships' papers, at {firm}. || {firm}에서 배에 싣는 짐 서류 봐요.
+ | There's a ship that's been arriving since Tuesday. || 화요일에 온다던 배가 아직도 오는 중이에요.
+ | One wrong number and forty tons of bananas are in Hull. || 숫자 하나 틀리면 바나나 사십 톤이 딴 데로 가요.
+ | It's seven copies of everything. I've never met whoever reads the seventh. || 뭐든 일곱 장씩 써요. 일곱 번째 걸 읽는 사람은 본 적이 없고요.
+
+== lockkeeper
+say | I work the lock gates. || 갑문 열고 닫는 일 해요.
+ | The tide doesn't do weekends off. || 물때가 주말을 안 가려서, 저도 그래요.
+
+== pilot launch
+say | I bring the ships in. The captain drives, I tell him where. || 들어오는 배에 올라타서 길 안내해요.
+ | You climb a rope ladder up the side of a ship, in the dark, for a cup of coffee. || 밤에 줄사다리 타고 배에 올라가요. 올라가면 커피는 줘요.
+ | They trust you till you cough. || 제가 기침만 해도 선장이 쳐다봐요.
+
+== customs
+say | I'm in customs. || 세관에서 일해요.
+ | Anything to declare? No? They always say that so quickly. || 신고할 거 없다는 말을 빨리 하는 사람이 있어요. 그럼 열어 보죠.
+ | Yesterday it was eleven clocks and a ham. || 어제는 시계 열한 개랑 햄이 나왔어요.
+
+== fitter plater foreman_yard
+say | I'm a fitter at {firm}. || {firm}에서 조립 일 해요.
+ | It has to fit to the width of a hair, and then somebody paints it. || 머리카락 하나만큼도 어긋나면 안 돼요. 그래 놓으면 누가 칠로 덮고요.
+ | My ears ring till teatime. || 저녁까지 귀가 울려요.
+
+== welder
+say | I weld, at {firm}. || {firm}에서 용접해요.
+ | You see one bright spot all day, and then you see it all evening. || 하루 종일 불꽃을 봐서, 눈 감아도 보여요.
+ | A good weld, nobody ever looks at. || 잘된 용접은 아무도 안 쳐다봐요. 그게 잘된 거예요.
+
+== shipwright boatbuilder
+say | I build and mend boats. || 나무로 배 만들고 고쳐요.
+ | You bend a plank with steam and patience. We're short of patience. || 널빤지를 김으로 쪄서 휘어요. 성질 급하면 못 해요.
+ | She floated. That's a good day. || 물에 띄워서 안 가라앉으면 잘한 거예요.
+
+== marine_elec electrician
+say | I'm an electrician. || 전기 일 해요.
+ | It's always the last switch you try. || 고장 난 건 꼭 마지막에 열어 본 데 있어요.
+ | Somebody had wired the bell to the oven. || 오늘 간 집은 초인종을 누르면 오븐이 켜지더라고요.
+
+== painter_yard decorator
+say | I'm a painter and decorator. || 칠하고 도배해요.
+ | Everybody wants white, and there are forty whites. || 다들 하얀색이면 된다는데, 하얀색이 마흔 가지예요.
+rain | You can't paint outside in this. I'm counting it as a holiday. || 비 오면 바깥 칠은 못 해요. 쉬는 날인 셈 치는 거죠.
+
+== yard_labour labourer
+say | I carry things, on the building side. || 현장에서 짐 나르고 그래요.
+ | Up the ladder full, down the ladder empty. That's it. || 들고 올라갔다가 빈손으로 내려와요. 그걸 백 번 하는 거죠.
+ | Somebody's always moved the barrow. || 손수레는 꼭 누가 딴 데 갖다 놔요.
+
+== draughtsman
+say | I draw plans, at {firm}. || {firm}에서 도면 그려요.
+ | A line this thick is a mile of pipe. || 여기 선 하나 잘못 그으면 저쪽에서 배관이 벽을 뚫어요.
+
+== yard_office bookkeeper
+say | I do the books, at {firm}. || {firm}에서 경리 봐요.
+ | I'm fourpence out. I shall find it if it kills me. || 4펜스가 안 맞아요. 찾을 때까지 집에 못 가요.
+ | Everybody's nice to me on a Friday. || 월급날만 되면 다들 저한테 친절해요.
+d>89 d<100 | It's the end of the tax year. Don't sit down, there's paper on it. || 회계 연도 끝이라 앉을 데가 없어요. 의자마다 서류예요.
+
+== accountant
+say | I'm an accountant. || 회계사예요.
+ | People tell me things they don't tell the doctor. || 의사한테 안 하는 얘기를 저한테는 해요. 돈 얘기니까요.
+ | A man brought me his year in a carrier bag. || 일 년치 영수증을 비닐봉지에 담아 온 사람이 있어요.
+
+== skipper
+say | I've got a trawler. || 트롤선 몰아요.
+ | You go to where the fish were. || 고기 있던 데로 가요. 가 보면 없고요.
+ | I've been up since two. The sea's been up longer. || 새벽 두 시에 나가요. 바다는 더 일찍 일어나 있고요.
+
+== deckhand
+say | I'm on a trawler. || 고깃배 타요.
+ | I can sleep standing up. I may be doing it now. || 서서도 잘 수 있어요. 지금 자는 건지도 몰라요.
+ | My mother says she can smell me from the bus stop. || 엄마가 버스 정류장에서부터 제 냄새가 난대요.
+
+== netmaker
+say | I mend nets. || 그물 꿰매요.
+ | A net's mostly holes. It's which ones. || 그물은 원래 다 구멍이잖아요. 큰 구멍만 막는 거예요.
+
+== filleter lumper auctioneer merchant_fish
+say | I'm in fish. || 생선 일 해요.
+ | Forty seconds a cod. It's the cold that gets you, not the knife. || 대구 한 마리에 사십 초요. 칼보다 손 시린 게 무서워요.
+ | Cats follow me home. || 퇴근할 때 고양이가 따라와요.
+
+== packer
+say | I'm on the packing line, at {firm}. || {firm}에서 포장해요.
+ | It comes, you put it in, it goes. Then it comes. || 오면 넣고, 가면 또 와요. 그게 여덟 시간이에요.
+ | I shut the boxes in my sleep. || 자면서도 상자를 닫는대요. 옆에서 봤다는 사람이 있어요.
+
+== brewer cellarman
+say | I'm at the brewery. || 양조장에서 일해요.
+ | You taste it at eight in the morning. It's not what you'd think. || 아침 여덟 시에 맥주 맛을 봐요. 듣기보다 안 좋아요.
+ | The yeast does the work. I keep it company. || 일은 효모가 하고, 저는 옆에 있어 주는 거예요.
+
+== cooper
+say | I make barrels, at the brewery. || 양조장에서 술통 만들어요.
+ | There aren't many of us. We could all go home in one car. || 이 일 하는 사람이 몇 안 남았어요. 다 모여도 차 한 대에 타요.
+
+== drayman
+say | I deliver the beer. || 술집에 맥주 배달해요.
+ | Every pub in town's down a flight of steps. || 이 동네 술집은 지하실이 전부 계단이에요.
+ | They're never sorry to see me. || 저를 싫어하는 데가 없어요. 맥주가 오니까요.
+
+== bottling
+say | I'm on the bottling line, at {firm}. || {firm}에서 병에 담는 일 해요.
+ | Nine thousand an hour. You start to see them on the ceiling. || 한 시간에 구천 병이요. 집에 가서 천장 보면 병이 지나가요.
+
+== coal
+say | I shovel coal, at {firm}. || {firm}에서 석탄 다뤄요.
+ | It gets in your ears. I found some at Easter. || 귀에서도 석탄이 나와요. 씻어도 나와요.
+ | It's warm. You'll not hear me complain in January. || 안은 따뜻해요. 겨울엔 불평 안 해요.
+
+== power_op power_fitter
+say | I'm at the power station, up Weir Lane. || 위어 레인 발전소에서 일해요.
+ | When there's a match on, everybody puts the kettle on at half time. We see it. || 축구 중계 중간에 다들 주전자를 올리거든요. 바늘이 확 올라가요.
+ | It's warm. You'll not hear me complain in January. || 안은 따뜻해요. 겨울엔 불평 안 해요.
+
+== gas_fitter
+say | I'm a gas fitter. || 가스 설비 해요.
+ | They always say they can smell it, and it's the drains. || 가스 냄새 난다고 해서 가 보면 하수구예요.
+
+== driver_train
+say | I drive trains. || 기차 몰아요.
+ | It's leaves, or snow, or sun. The wrong sort. || 낙엽 때문에 늦고, 눈 때문에 늦고, 해가 나도 늦어요.
+ | Children wave. I always hoot. || 애들이 손 흔들면 꼭 경적 울려 줘요. 그 재미로 해요.
+
+== guard_train
+say | I'm a guard, on the trains. || 열차 차장이에요.
+ | There's a man who's lost the same ticket since March. || 삼월부터 똑같은 표를 잃어버렸다는 손님이 있어요.
+ | They ask me why it's stopped. I look out of the window, same as them. || 왜 섰냐고 저한테 물어보는데, 저도 창밖을 봐요.
+
+== signalman platelayer
+say | I'm on the railway. || 철도에서 일해요.
+ | You hear one coming through your boots. || 기차 오는 건 발바닥으로 먼저 알아요.
+ | Nights, mostly. It's you and the foxes. || 주로 밤에 일해요. 저랑 여우뿐이에요.
+
+== porter ticket_rail
+say | I'm at the station. || 역에서 일해요.
+ | "When's the next one?" Three hundred times since breakfast. || "다음 기차 언제예요?"를 아침부터 삼백 번 들었어요.
+ | A man asked me for a return to Tuesday. || 화요일로 가는 왕복표 달라는 분이 있었어요.
+
+== buffet
+say | I'm in the buffet at the station. || 역 식당에서 일해요.
+ | They've four minutes, and they want it hot. || 손님마다 사 분 남았대요. 근데 뜨거운 걸 시켜요.
+
+== bus_driver
+say | I drive a bus. || 버스 몰아요.
+ | I'm on time. It's the town that's early. || 저는 제시간에 와요. 다들 일찍 나와 있는 거죠.
+ | You run for one, and it waits. That's me. Nobody ever writes in about that. || 뛰어오면 기다려 줘요. 근데 그건 아무도 칭찬 안 하더라고요.
+ | Somebody left a cello. || 오늘은 누가 첼로를 두고 내렸어요.
+
+== bus_mechanic mechanic lifeboat
+say | I mend engines, at {firm}. || {firm}에서 차 고쳐요.
+ | It never makes the noise when I'm there. || 이상한 소리 난다고 해서 타 보면 꼭 조용해요.
+ | "It just needs a tweak." It needed an engine. || 조금만 손보면 된다더니, 엔진을 갈아야겠더라고요.
+ | I can't get my hands clean. I've stopped trying. || 손은 씻어도 안 지워져요. 포기했어요.
+
+== bus_office
+say | I do the rosters, at {firm}. || {firm}에서 배차 짜요.
+ | There's one lorry too few every morning, and one too many every night. || 아침엔 차가 모자라고, 저녁엔 남아요.
+
+== council_clerk rent
+say | I'm at the council. Don't hold it against me. || 시청 다녀요. 미워하지 마세요.
+ | It's form nine. They've always filled in form eight. || 9번 서류를 내야 되는데, 다들 8번을 써 와요.
+ | People bring me things. I've got a drain cover on my desk. || 민원인이 하수구 뚜껑을 들고 왔어요. 아직 제 책상에 있어요.
+
+== planner
+say | I'm in planning, at the council. || 시청에서 도시 계획 일 해요.
+ | I draw a tree on a plan, and somebody writes to me about the leaves. || 도면에 나무 하나 그리면, 낙엽은 누가 치우냐고 편지가 와요.
+
+== councillor
+say | I'm on the council. || 시의원이에요.
+ | I can't buy a loaf without somebody showing me a pothole. || 빵 하나 사러 가도 다들 길에 난 구멍을 보여 줘요.
+
+== dustman
+say | I'm on the bins. || 쓰레기차 타요.
+ | You know a street by its bins. I say nothing. || 쓰레기만 봐도 그 집을 알아요. 인사만 하고 지나가죠.
+ | Six o'clock start. By nine I've walked ten miles. || 여섯 시에 시작해요. 아홉 시면 벌써 십 킬로미터 넘게 걸었고요.
+
+== roadman
+say | I mend the roads. || 도로 고쳐요.
+ | We fill it on Monday and the gas board digs it up on Thursday. || 월요일에 메우면 목요일에 가스 회사가 다시 파요.
+
+== park_keeper gardener
+say | I look after the parks. || 공원 가꿔요.
+ | They feed the ducks white bread and then ask me why the ducks are fat. || 오리한테 빵을 그렇게 주면서, 오리가 왜 뚱뚱하냐고 물어봐요.
+ | It's the roses that need me. Nobody else does. || 하루 종일 장미랑 얘기해요. 대답은 안 해요.
+
+== warden
+say | I give out parking tickets. Somebody has to. || 주차 단속해요. 누군가는 해야 되잖아요.
+ | "I was only two minutes." I've never met anybody who was three. || 다들 이 분만 세웠대요. 삼 분이라는 사람은 못 봤어요.
+
+== baths
+say | I'm at the baths. I watch people not drown. || 수영장에서 안전 요원 해요.
+ | "Walk!" That's most of what I say. || "뛰지 마세요!" 하루 종일 그 말만 해요.
+
+== librarian
+say | I'm at the library. || 도서관에서 일해요.
+ | "It's blue, and it's about a man." I found it. || "파란 책인데 어떤 남자가 나와요." 그것만 듣고 찾아 줬어요.
+ | We had one back this week from 1961. || 이번 주에 육십일 년에 빌려 간 책이 돌아왔어요.
+
+== social
+say | I'm a social worker. || 사회복지사예요.
+ | I drink a lot of tea in a lot of kitchens. || 남의 집 부엌에서 차를 많이 마셔요. 듣는 게 일이거든요.
+ | Some days the kettle's all you can put right. || 어떤 날은 주전자 고쳐 주는 게 다예요. 그것도 일이죠.
+
+== nurse sister
+say | I'm a nurse, at {firm}. || {firm}에서 간호사로 있어요.
+ | I've sat down once. It was on the bus. || 오늘 한 번 앉았어요. 버스에서요.
+ | He asked me to marry him, and then he came round. || 마취 덜 깬 분이 청혼을 하셨어요. 깨고는 기억 못 하시고요.
+ | You learn to eat standing up. || 서서 먹는 게 버릇이 돼서, 집에서도 서서 먹어요.
+
+== midwife
+say | I'm a midwife. || 조산사예요.
+ | They come when they like. It's the last time they get to. || 아기는 자기가 나오고 싶을 때 나와요. 시간표가 없어요.
+ | I've met half this town with no clothes on. || 이 동네 애들 반은 제가 제일 먼저 봤어요.
+
+== doctor gp
+say | I'm a doctor. || 의사예요.
+ | They tell you it's the knee, and then with one hand on the door they tell you. || 무릎 때문에 왔다고 하고, 나가면서 문고리 잡고 진짜 얘기를 해요.
+ | I tell everybody to rest. Nobody's ever told me. || 다들 쉬라고 하는데, 저한테 쉬라는 사람은 없네요.
+
+== hosp_porter
+say | I push the trolleys, at the hospital. || 병원에서 환자분들 옮겨 드려요.
+ | I know a joke for every lift. || 승강기 탈 때마다 하는 농담이 있어요. 층마다 달라요.
+
+== hosp_domestic charwoman chambermaid laundress
+say | I clean, at {firm}. || {firm}에서 청소해요.
+ | I do it at six, and by ten you'd not know. || 새벽 여섯 시에 싹 닦아 놓으면, 열 시엔 표도 안 나요.
+ | You find things. Teeth, once. || 별게 다 나와요. 틀니도 나왔어요.
+ | They don't see you. I hear all sorts. || 청소하는 사람은 없는 사람이라서, 별 얘기를 다 들어요.
+
+== hosp_office recep_dr
+say | I'm on the desk, at {firm}. || {firm}에서 접수 봐요.
+ | "It's urgent." It's been urgent since Easter. || 급하다고 하셔서 여쭤보면, 부활절부터 급하셨대요.
+ | I can't read his writing, either. || 의사 선생님 글씨는 저도 못 읽어요.
+
+== lab water_eng
+say | I test samples, at {firm}. || {firm}에서 검사하는 일 해요.
+ | I look at a drop all morning. It looks back. || 물 한 방울을 오전 내내 들여다봐요.
+
+== ambulance
+say | I'm on the ambulances. || 구급차 타요.
+ | You talk about the football all the way there. It works. || 가는 내내 축구 얘기를 해요. 그럼 덜 무서워하시거든요.
+ | Mostly it's stairs. || 일의 반은 계단이에요.
+
+== postman sorter post_clerk
+say | I'm on the post. || 우체국 다녀요.
+ | It's the dogs, and it's the letterboxes at ankle height. || 개도 무섭지만, 발목 높이에 달린 우편함이 더 무서워요.
+ | "To Grandad, Seaside." It got there. || "바닷가 사는 할아버지께." 그것만 써 있었는데, 갔어요.
+d>340 | It's cards. I've not seen my kitchen since the first. || 요즘은 카드 때문에 집에 못 가요.
+
+== operator phone_eng
+say | I'm on the telephones, at the exchange. || 전화국에서 일해요.
+ | There's a lady who rings the speaking clock to argue. || 시각 안내에 전화해서 따지는 할머니가 계세요.
+ | It's a squirrel, nine times out of ten. || 전화 고장은 열에 아홉이 다람쥐예요.
+
+== constable sergeant
+say | I'm in the police. || 경찰이에요.
+ | It's mostly lost dogs, and writing about lost dogs. || 거의 잃어버린 개 찾는 일이에요. 그거 보고서 쓰는 일이고요.
+ | They confess to parking. It's never the thing you came about. || 뭐 하나 물어보면 주차 위반부터 자백해요.
+
+== detective
+say | I'm a detective. It's less running than you'd think. || 형사예요. 생각보다 안 뛰어요.
+ | Everybody's been watching television, all evening, alone. || 물어보면 다들 혼자 텔레비전 보고 있었대요.
+
+== fireman
+say | I'm a fireman. || 소방관이에요.
+ | Chip pans and cats. || 튀김 냄비랑 고양이요. 거의 그 두 가지예요.
+ | We polish the engine. Then we wait. Then we polish it. || 차를 닦아요. 기다리다가 또 닦고요. 안 나가는 게 좋은 날이죠.
+
+== bank_clerk bank_manager
+say | I'm at the bank. || 은행 다녀요.
+ | It's other people's. You stop noticing. || 남의 돈이라, 하루 종일 세도 아무 느낌이 없어요.
+ | A boy brought in eleven pounds in coppers. I counted it twice. || 꼬마가 동전으로 11파운드를 가져왔어요. 두 번 셌어요.
+
+== insurance_clerk insurance_agent
+say | I'm in insurance. Where are you going? || 보험 일 해요. 어디 가세요, 아직 말도 안 꺼냈는데.
+ | "The tree came out of nowhere." It was ninety years old. || 나무가 갑자기 튀어나왔대요. 구십 살 먹은 나무가요.
+
+== solicitor legal_sec
+say | I'm with a firm of solicitors. || 법률 사무소에서 일해요.
+ | They fall out over the clock. It's never the house, it's the clock. || 유산 싸움은 집이 아니라 꼭 벽시계 때문에 나요.
+ | "Without prejudice." It means with. || 점잖은 편지일수록 화가 많이 난 거예요.
+
+== secretary
+say | I'm a secretary, at {firm}. || {firm}에서 비서로 일해요.
+ | He dictates, I put the sense in. || 불러 주는 대로 쓰면 말이 안 돼서, 말이 되게 고쳐 쓰는 게 제 일이에요.
+ | He's in a meeting. He's asleep, but he's in a meeting. || 전화 오면 회의 중이라고 해요. 주무시고 계셔도요.
+
+== architect
+say | I'm an architect. || 건축가예요.
+ | They want it like the old one, only new, and by March. || 옛날 집 같은 새 집을 지어 달래요. 삼월까지요.
+
+== surveyor
+say | I'm a surveyor. || 측량사예요.
+ | Nothing in this town's level. I've checked. || 이 동네엔 평평한 데가 없어요. 제가 다 재 봤어요.
+
+== estate_neg
+say | I sell houses. || 부동산에서 일해요.
+ | "Compact." You can cook from the bed. || "아담한 집"은 침대에서 요리할 수 있다는 뜻이에요.
+ | "Sea glimpses." Bring a chair to stand on. || "바다 살짝 보임"은 의자에 올라가면 보인다는 뜻이고요.
+
+== reporter
+say | I'm on the Courier. || 쿠리어 기자예요.
+ | I had a whole page, and then a gull did something. || 한 면을 다 썼는데, 갈매기 사건이 터져서 빠졌어요.
+ | Nobody reads it, and they all ring up when I spell them wrong. || 아무도 안 본다면서, 이름 한 자 틀리면 다 전화해요.
+
+== printer
+say | I'm a printer. || 인쇄소에서 일해요.
+ | You find the mistake when there are four thousand of it. || 틀린 글자는 꼭 사천 장 찍고 나면 보여요.
+
+== presenter producer_r
+say | I'm on the radio. No, on this side of it. || 라디오 킹스미어에서 일해요.
+ | A man rings every morning to ask for the same song. We've stopped answering. We play it. || 아침마다 같은 노래 신청하는 분이 있어요. 이젠 전화 안 와도 틀어요.
+
+== caller team_lead
+say | I ring people up at teatime. Yes, that was me. || 전화 상담 해요. 저녁 드실 때 전화하는 사람, 그게 저예요.
+ | I've a script. It doesn't say what to do when they cry. || 대본이 있는데, 상대가 울면 어쩌라는 말은 없어요.
+ | Two minutes for the toilet, and they time it. || 화장실 다녀올 시간이 딱 이 분이에요. 시간을 재요, 진짜로.
+
+== programmer engineer_e
+say | I work with computers, at {firm}. || {firm}에서 컴퓨터 일 해요.
+ | It worked yesterday. Nobody's touched it. They always say that. || 어제까지 됐대요. 아무도 안 만졌대요. 늘 그래요.
+ | It's the year 2000 they're worried about. Two noughts. || 이천 년이 되면 다 멈출까 봐 난리예요. 숫자 두 자리 때문에요.
+
+== manager_shop
+say | I run a shop: {firm}. || {firm} 지점장이에요.
+ | They ask for the manager, and then they're sorry it's me. || 책임자 나오라고 해서 나가면, 다들 실망해요.
+ | I had three off sick and a delivery. || 오늘 셋이 아프다고 안 나왔는데, 물건은 들어왔어요.
+ | It's the till. It's always the till. || 계산대가 또 말썽이에요. 월요일마다 그래요.
+
+== manager exec_kr
+say | I manage a department at {firm}. || {firm}에서 관리 쪽 일 해요.
+ | I had four meetings about having fewer meetings. || 회의를 줄이자는 회의를 네 번 했어요.
+ | Everybody's problem gets as far as my door and stops. || 다들 문제를 제 방 문 앞에 두고 가요.
+
+== teacher head lecturer
+say | I teach, at {firm}. || {firm}에서 가르쳐요.
+ | "The dog ate it." I've met the dog. He's very well read. || 개가 숙제를 먹었대요. 그 개를 제가 알아요. 아주 똑똑할 거예요.
+ | It's not the thirty, it's the one. || 서른 명은 괜찮아요. 꼭 한 명이 있어서 그렇죠.
+d>150 d<175 | They're in the exams. I'm more nervous than they are. || 애들 시험 기간이에요. 제가 더 떨려요.
+holiday | People say, all those holidays. I'm asleep for the first two weeks. || 방학 길어서 좋겠다고들 하는데, 처음 두 주는 잠만 자요.
+
+== infant childminder
+say | I look after the little ones, at {firm}. || {firm}에서 꼬마들 돌봐요.
+ | I've eleven coats to do up, and by the last one the first wants the toilet. || 외투 단추를 열한 명 채워 주고 나면, 첫 번째 애가 화장실 간대요.
+ | I said "hands on heads" to my husband. || 어른한테도 "손 머리!"라고 할 뻔했어요.
+
+== caretaker_s
+say | I'm the caretaker, at {firm}. || {firm}에서 건물 관리해요.
+ | I've sixty keys, and it's always the sixty-first. || 열쇠가 예순 개인데, 필요한 건 꼭 예순한 번째예요.
+
+== dinner
+say | I'm in the kitchen, at {firm}. || {firm} 급식실에서 일해요.
+ | Three hundred dinners, and three hundred of them don't like peas. || 삼백 명 밥을 하는데, 삼백 명 다 완두콩을 안 먹어요.
+ | They'd eat custard off a brick. || 커스터드만 부어 주면 벽돌도 먹을 애들이에요.
+
+== assembler
+say | I'm on the line, at {firm}. || {firm}에서 조립해요.
+ | I put the left one on. Somebody else has the right. || 저는 왼쪽 것만 끼워요. 오른쪽은 딴 사람이 하고요.
+ | I've made nine thousand of them and I don't know what it is. || 구천 개쯤 만들었는데, 그게 뭔지는 아직도 몰라요.
+
+== machinist sailmaker wardrobe
+say | I sew, at {firm}. || {firm}에서 재봉 일 해요.
+ | I look at people and see the hems. || 사람을 보면 바짓단부터 보여요.
+ | Four hundred left sleeves today. || 오늘은 왼쪽 소매만 사백 개 달았어요.
+
+== biscuit oven
+say | I'm at Tolliver's, on the biscuits. || 톨리버에서 과자 만들어요.
+ | You can eat what you like. By the second week you don't. || 마음껏 먹어도 돼요. 이 주쯤 지나면 아무도 안 먹어요.
+ | My cat won't leave my shoes alone. || 온몸에서 과자 냄새가 나서, 애들이 따라와요.
+ | The broken ones come home. I've never bought a whole one. || 깨진 과자는 가져가도 돼요. 멀쩡한 건 사 본 적이 없네요.
+
+== machinist_e toolmaker
+say | I work a lathe, at {firm}. || {firm}에서 기계 깎는 일 해요.
+ | You're making a thing that makes a thing. || 물건 만드는 물건을 만들어요.
+ | Two thousandths out, and it's a paperweight. || 조금만 어긋나면 문진으로밖에 못 써요.
+
+== storekeeper
+say | I'm in the stores, at {firm}. || {firm} 창고에서 일해요.
+ | They want it, they want it now, and they don't know what it's called. || 당장 달라는데, 이름은 모른대요.
+
+== lorry
+say | I drive a lorry, for {firm}. || {firm} 트럭 몰아요.
+ | I've seen the whole country from the slow lane. || 전국을 다 다녔는데, 본 건 휴게소뿐이에요.
+ | Five hours to get there and two to find the gate. || 가는 데 다섯 시간, 입구 찾는 데 두 시간 걸렸어요.
+ | It's you and the wireless. || 하루 종일 라디오랑 둘이 있어요.
+
+== bricklayer scaffolder
+say | I'm on the buildings. || 건설 현장에서 일해요.
+ | You can see what you've done. Not everybody can say that. || 하루 일한 게 눈에 보이잖아요. 그건 좋아요.
+rain | Rained off. We played cards in the hut. || 비 와서 쉬었어요. 컨테이너에서 카드 쳤죠.
+
+== carpenter
+say | I'm a carpenter. || 목수 일 해요.
+ | Measure twice, cut once, and then go and buy another plank. || 두 번 재고 한 번 자르라는데, 그래도 틀려요.
+ | There isn't a square corner in this town. || 이 동네 집은 네모반듯한 데가 하나도 없어요.
+
+== plumber
+say | I'm a plumber. || 배관 일 해요.
+ | They've always "had a go" first. || 꼭 한번 직접 고쳐 보시고 저를 불러요. 그럼 일이 두 배죠.
+ | A ring, a spoon and a small sailor, today. || 오늘은 하수구에서 반지랑 숟가락이랑 장난감 병정이 나왔어요.
+
+== roofer sweep window
+say | I do roofs. || 지붕 일 해요.
+ | You see everybody's washing, and who's got a hammock. || 위에서 보면 다 보여요. 누가 낮잠 자는지도요.
+ | It's not the going up. || 올라가는 건 괜찮아요. 내려올 때가 문제죠.
+rain | Not in this. It's like a slide. || 비 오면 안 올라가요. 미끄럼틀이거든요.
+
+== taxi controller driving_i
+say | I drive for a living. || 운전으로 먹고살아요.
+ | They tell the back of my head everything. || 손님들이 제 뒤통수에 대고 별 얘기를 다 해요.
+ | "Follow that car." Once. It was his wife's, she'd got the sandwiches. || 앞차 따라가 달라는 손님이 있었어요. 도시락을 두고 갔대요.
+
+== home_help care warden_h
+say | I look after old people, at {firm}. || {firm}에서 어르신들 돌봐요.
+ | One of them teaches me the tango, sitting down. || 앉아서 탱고 가르쳐 주는 할머니가 계세요.
+ | She calls me by her sister's name. I answer to it. || 저를 자기 동생 이름으로 부르시는 분이 있어요. 그냥 대답해 드려요.
+
+== hotel_recep hotel_porter
+say | I'm at the hotel, {firm}. || {firm}에서 일해요.
+ | "A room with a sea view." There's sea, if you lean. || 바다 보이는 방이라고 했잖냐고 하시는데, 몸을 좀 내밀면 보여요.
+ | They take the towels and leave the Bible. || 수건은 가져가고 성경책은 두고 가요.
+
+== waiter
+say | I wait at tables, at {firm}. || {firm}에서 서빙해요.
+ | Table four's been deciding since noon. || 사 번 손님은 열두 시부터 고르고 계세요.
+ | They click their fingers. It goes cold, that soup. || 손가락으로 딱딱 부르는 손님 수프는 좀 식어서 나가요.
+
+== chef cook_house
+say | I cook, at {firm}. || {firm}에서 요리해요.
+ | I go home and have toast. || 집에 가면 식빵만 먹어요.
+ | "Could I have it without?" Without what I'd made. || 이거 빼고 저거 빼 달래서, 접시만 나갈 뻔했어요.
+
+== kitchen
+say | I'm in the kitchen, at {firm}. || {firm} 주방에서 일해요.
+ | It's plates. You get to the end, and there's another end. || 설거지요. 끝났다 싶으면 또 와요.
+ | I came out in the steam. Is it still Tuesday? || 김 속에 있다 나오면 무슨 요일인지도 모르겠어요.
+
+== barmaid barman landlord
+say | I'm behind the bar, at {firm}. || {firm}에서 일해요. 술집이요.
+ | They tell you their life, and then they tell you it again. || 손님들이 인생 얘기를 해 줘요. 두 잔 더 마시면 처음부터 또 하고요.
+ | It's the last ten minutes that take an hour. || 문 닫기 전 십 분이 제일 길어요.
+ | I can carry five and open a door. || 잔 다섯 개 들고 문도 열어요.
+now_work | It's quiet. They'll all come at once, when the yard hooter goes. || 지금은 조용한데, 좀 있으면 한꺼번에 와요.
+
+== shopkeeper
+say | I've got a shop: {firm}. || {firm}, 제 가게예요.
+ | "I'm just looking." So am I, dear. || "그냥 구경만 할게요." 네, 저도 구경만 하고 있어요.
+ | Eleven people in, and nine wanted change for the bus. || 오늘 열한 명 왔는데, 아홉 명은 버스비 바꾸러 왔어요.
+ | I put the new things in the window. They buy the window. || 진열장에 있는 게 제일 잘 나가요. 그래서 진열장이 자꾸 비어요.
+rain | Rain brings them in. They drip and they don't buy. || 비 오면 손님이 많아요. 다들 비 피하러 오는 거지만.
+
+== assistant stall_help saturday
+say | I work in a shop: {firm}. || {firm}에서 일해요.
+ | They try it on, and then they tell you what it cost in 1970. || 입어 보고, 칠십 년엔 얼마였는지 얘기하고, 그냥 가요.
+ | I've folded that jumper eleven times. || 저 스웨터만 오늘 열한 번 갰어요.
+ | "Have you got it in the back?" There's a mop in the back. || 창고에 더 있냐고들 물어보시는데, 창고엔 대걸레밖에 없어요.
+now_work | It's quiet. I've dusted what I dusted. || 한가해요. 아까 닦은 데 또 닦고 있어요.
+
+== stall
+say | I've a stall on the market. || 시장에서 장사해요.
+ | You're up at four, and they squeeze the pears. || 새벽 네 시에 나왔는데, 다들 배를 꾹꾹 눌러 보고만 가요.
+ | It's all in the voice. I haven't one by Saturday. || 장사는 목소리로 하는 거예요. 토요일쯤 되면 목소리가 안 나와요.
+rain | Rain, and they all go to the shops. || 비 오는 날은 공치는 날이죠.
+
+== usher projection box_office
+say | I'm at the pictures, {firm}. || {firm}에서 일해요.
+ | I've seen the end of everything and the beginning of nothing. || 저는 영화 끝부분만 다 봤어요. 앞부분은 몰라요.
+ | They always sit behind the hat. || 자리가 텅 비었는데 꼭 키 큰 사람 뒤에 앉아요.
+
+== stagehand
+say | I shift scenery, at the Halcyon. || 핼시언 극장에서 무대 옮겨요.
+ | If you notice me, I've done it wrong. || 제가 보이면 사고 난 거예요.
+
+== pier_hand ride arcade
+say | I'm on the pier. || 잔교 놀이터에서 일해요.
+ | Round, and round, and somebody's sick, and round. || 돌고, 돌고, 누가 토하고, 또 돌고요.
+ | They never win the big bear. I've dusted him six years. || 제일 큰 곰 인형은 아무도 못 따요. 육 년째 제가 먼지 털어 주고 있어요.
+
+== groundsman
+say | I look after the pitch, at Rovers. || 로버스 구장 잔디 관리해요.
+ | Eleven men run on it, and then I cry. || 구십 분 만에 엉망이 돼요. 그럼 처음부터 다시 하죠.
+
+== footballer
+say | I play for Rovers. Don't say anything. || 로버스에서 뛰어요. 아무 말도 하지 마세요.
+ | Everybody at the bus stop could do it better. || 버스 정류장에만 가면 다들 감독이에요.
+won | Did you see it? I was the one lying down at the end. || 보셨어요? 끝에 누워 있던 사람이 저예요.
+
+== curator museum_att
+say | I'm at the museum. || 박물관에서 일해요.
+ | "Is it real?" "No, madam, that's the radiator." || 난방기 앞에서 이건 어느 시대 거냐고 물어보시는 분이 있었어요.
+ | They all want the dinosaur. We haven't got a dinosaur. || 다들 공룡을 찾는데, 저희는 공룡이 없어요.
+knowsher | I should so like to ask you about labels. || 언제 한번 유물 설명 좀 봐 주시면 좋겠는데요.
+
+== clergy verger imam granthi
+say | I look after a congregation, at {firm}. || {firm}에서 신자들 돌봐요.
+ | They come for the wedding, and then for the roof. || 다들 결혼식 때 오고, 그다음엔 장례식 때 와요.
+ | I was asked about heaven and the heating, in that order. || 오늘 받은 질문은 천국 하나, 난방 셋이었어요.
+
+== organist musician
+say | I'm a musician. || 음악 해요.
+ | "And what's your real job?" || 다들 그건 알겠고, 직업은 뭐냐고 물어봐요.
+ | They cough in the quiet bits. || 꼭 조용한 데서 기침을 해요.
+
+== radio_op
+say | I listen for ships, at the coast station. || 해안 무선국에서 배 신호 들어요.
+ | You know a man by his hand. I've never seen one of them. || 치는 버릇만 들어도 누군지 알아요. 얼굴은 한 번도 못 봤지만.
+
+== coastguard
+say | I'm a coastguard. || 해안 경비대에 있어요.
+ | "I only went out on the airbed." || 튜브 타고 잠깐 나갔다는데, 프랑스 쪽이더라고요.
+
+== seaman
+say | I'm a seaman. I'm home on leave. || 배 타요. 지금은 휴가고요.
+ | The floor's too still. I can't sleep. || 땅이 안 흔들려서 잠이 안 와요.
+ | I know what every harbour smells like. This one's biscuits. || 항구마다 냄새가 있어요. 여긴 과자 냄새예요.
+
+== stewardess ferry_hand ferry_office
+say | I'm on the ferry. || 여객선에서 일해요.
+ | They wave to people they don't know. Every time. || 배 떠날 때 다들 모르는 사람한테 손을 흔들어요. 매번 그래요.
+ | It was a bit up and down. I sold no sandwiches. || 오늘은 배가 좀 흔들렸어요. 샌드위치가 하나도 안 팔렸죠.
+
+== security
+say | I'm a security guard. || 경비 서요.
+ | I check the doors at two, at three and at four. The doors are fine. || 두 시, 세 시, 네 시에 문을 확인해요. 문은 늘 잘 있어요.
+ | There's a fox. We've come to an arrangement. || 밤마다 여우가 한 마리 와요. 서로 모른 척해요.
+
+== scrap
+say | I'm in scrap. || 고물상 해요.
+ | One man's rubbish. No, it's rubbish, but it's heavy. || 남들한텐 쓰레기인데, 저한테도 쓰레기예요. 무거운 쓰레기요.
+
+== dentist dental_n
+say | I'm at the dentist's. || 치과에서 일해요.
+ | They lie. About flossing. All of them. || 양치 잘한다는 말은 다 거짓말이에요. 보면 알거든요.
+ | People cross the road. || 길에서 만나면 다들 입을 다물어요.
+
+== vet
+say | I'm a vet. || 수의사예요.
+ | The dog's no trouble. It's the owner that faints. || 개는 얌전한데, 주인이 쓰러져요.
+
+== photographer
+say | I'm a photographer. || 사진 찍어요.
+ | "Say cheese," and there goes the only good face they had. || 웃으라고 하면 다들 이상해져요. 그 직전이 제일 좋은데.
+
+== hairdresser
+say | I'm a hairdresser. || 미용사예요.
+ | "Just a trim." And then they cry. || 살짝만 다듬어 달래 놓고, 다듬으면 울어요.
+ | I know it all, and I say nothing. || 저는 이 동네 얘기를 다 알아요. 물어보지는 마세요.
+knowsher | I'd give a week's money to do that plait. || 그 머리 한번 땋아 보고 싶네요.
+
+== butcher_a
+say | I'm a butcher. || 정육점에서 일해요.
+ | "Something for two." And they mean the cat. || 이 인분 달라는데, 알고 보면 한 명은 고양이예요.
+
+== baker_b
+say | I'm a baker. || 빵 구워요.
+ | I start at three. You've had your best sleep, and I've had four hundred rolls. || 새벽 세 시에 시작해요. 다들 주무실 때 롤빵 사백 개 구웠고요.
+ | It smells lovely. I can't smell it. || 냄새 좋다고들 하시는데, 저는 이제 못 맡아요.
+
+== artist potter
+say | I'm an artist. || 그림 그려요.
+ | "My little girl could do that." She could. She won't, though. || 우리 애도 그리겠다는 분이 꼭 있어요. 그럼 그려 보라고 하죠.
+ | I sold one. To my aunt. || 이번 달에 한 점 팔았어요. 이모한테요.
+
+== undertaker
+say | I'm an undertaker. Somebody's got to be last. || 장의사예요.
+ | You'd be surprised how much we laugh. Not outside. || 사무실에선 많이 웃어요. 밖에서는 안 그러고요.
+ | Nobody ever asks how business is. || 저한테는 아무도 장사 잘되냐고 안 물어봐요.
+
+== bookmaker
+say | I'm in the betting shop. || 마권 파는 데서 일해요.
+ | They've all got a system. I've got the money. || 손님마다 비법이 있대요. 돈은 저희가 갖고 있고요.
+
+== milkman
+say | I'm a milkman. || 우유 배달해요.
+ | I know who's on holiday and who only says so. || 누가 휴가 갔는지, 누가 갔다고 하고 집에 있는지 다 알아요.
+ | It's me and the birds till seven. || 일곱 시까지는 새들이랑 저밖에 없어요.
+
+== interpreter
+say | I'm an interpreter. || 통역해요.
+ | They talk for a minute, and I say "No". || 상대가 일 분 동안 얘기하면, 저는 "안 된답니다" 한마디 해요.

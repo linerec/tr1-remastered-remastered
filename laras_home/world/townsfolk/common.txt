@@ -1,0 +1,581 @@
+# What is ready before anybody has asked: first words, a breath while somebody thinks, a way of going, the questions Lara
+# is offered that are not about a matter (those are in asked.txt), and what is said when a talk has moved something.
+# [section], then conditions | English || Korean; the most fitting line wins, and not one the street has just heard.
+# Conditions are those of talk.txt and: how he stands to Lara (friend fond sour wary owes owed), what is between them
+# (due late_her broken kept moved news news_matter), when they last spoke (now today days faded never), how he is
+# (hungry tired cross low merry afraid tense tender wet hurry bored lonely broke), where (indoors shop pubs street).
+# {call} what he calls her, {topic} what they spoke of, {word} her day, {src} who told him, {ago}, {matter} what is on his mind.
+
+[open]
+away | Hello. {by} and I have had a talk. No, no, it's quite all right. || 안녕하세요. {by}한테 얘기하셨다면서요. …아니에요, 괜찮아요.
+away tal- | {by} knows, then. It's all right. || {by}[도] 알더라고요. 괜찮아요.
+away war+ | {by} knows now. It had to come out, I suppose. Don't give it a thought. || {by}[도] 이제 다 알아요. 괜찮아요, 언젠간 알 일이었죠.
+away hum+ | I must tell you another secret some time. It saves on stamps. No, I'm joking. || 입이 무거우신 줄 알았는데. 농담이에요, 괜찮아요.
+away blunt | I told you that. You, and nobody else. || {by}한테 말했죠? 어떻게 그럴 수 있어요?
+away a<16 | You said you wouldn't tell! || 비밀이라고 했잖아요!
+broken | You'll have been busy, {word}. It's quite all right. || {word} 바쁘셨나 봐요. 괜찮아요.
+broken tal- | You didn't come, {word}. Never mind. || {word} 못 오셨더라고요. 괜찮아요.
+broken war+ | I waited a bit, {word}. I expect something came up. It does. || {word} 조금 기다렸어요. 무슨 일 있으셨나 했죠. 괜찮아요.
+broken hum+ | You said {word}. I kept you a bit of it. || {word} 안 오시길래 길을 잃으셨나 했어요.
+broken blunt | I stood about {word}, waiting for you. || {word} 한참 기다렸는데요.
+broken a<14 | You said {word}. I looked out of the window and everything. || {word} 온다고 했잖아요.
+sour_held | Oh. Hello. Was there something? || 아, 네. 안녕하세요.
+sour_held | Hello. I've only got a minute. || 네, 안녕하세요. 제가 좀 바빠서요.
+hate_held | Yes? I'm afraid I'm rather pressed. || 네, 무슨 일이세요? 제가 지금 좀 바빠서요.
+hate_held | ... Good day. || …네, 안녕하세요.
+fear_held | After you. No, please. || 아, 먼저 지나가세요.
+fear_held | Oh, yes. Hello. Did you want to get by? || 아, 네. 안녕하세요. 지나가시려고요?
+never envy_held | Hello! Is there anything I can do for you? || 안녕하세요! 뭐 도와드릴 거 있으세요?
+never envy_held | Hello. You do look well. || 안녕하세요. 어쩜 그렇게 멋지세요.
+never fan_held | Hello. ... No, it's nothing. || 안녕하세요. …아, 아니에요.
+never fan_held | Hello. Sorry, I was miles away. || 네? 아, 안녕하세요. 죄송해요, 제가 딴 데를 보느라.
+msg_hello | {src} said you were asking after me. That was nice of you. || {src}한테 들었어요. 안부 전해 주셨다면서요. 고마워요.
+msg_sorry | {src} told me you were sorry. All right, then. || {src}한테 들었어요. 미안하다고 하셨다면서요. 괜찮아요.
+msg_thanks | {src} passed it on. There was no need. || {src}한테 전해 들었어요. 고맙긴요, 뭘.
+msg_come | {src} said you wanted to see me. || {src}[이] 그러던데, 저 찾으셨다면서요?
+msg_other | {src} said you'd something to tell me. || {src}[이] 그러던데, 저한테 하실 말씀 있으시다면서요?
+never fan | It's you, isn't it. Off the television. || 혹시… 라라 크로프트 씨 맞죠? 텔레비전에서 봤어요.
+never fan a<14 | Are you Lara Croft? Are you really? || 라라 크로프트다! 진짜 맞아요?
+never fan a>65 | I've seen you on the set. You're smaller. || 텔레비전에 나오는 그 아가씨네. 실물이 더 낫네요.
+never fan tal- | I know who you are. || …누구신지 알아요.
+never fan tal+ | It is you! I said to myself, it's her. I've seen every programme you've done. || 와, 맞죠? 나오는 방송은 다 봤어요!
+never fan cou- | I know you from television. I'm sorry. I don't know what to do with my hands. || 저, 텔레비전에서 봤어요. 아, 떨려서 말이 안 나오네요.
+never fan pri+ | I know who you are. I shan't make a fuss. || 누구신지는 알아요. 호들갑 떨진 않을게요.
+never fan a<20 a>13 | You're Lara Croft. Would you sign something? I've only got my hand. || 진짜 라라 크로프트예요? 사인 하나만 해 주시면 안 돼요?
+never tv tal+ | I know your face from somewhere. || 어디서 많이 뵌 분인데… 혹시 텔레비전에 나오셨어요?
+never tv hum+ | You look just like that woman on the television. You must get that all day. || 텔레비전에 나오는 누구 닮았다는 소리 많이 들으시죠?
+never envious | You're the one on the television. It must be nice. || 아, 텔레비전에 나오는 분이네요. 좋으시겠어요.
+never envious tal+ | What did those boots cost, if it's not a rude question? || 그 부츠는 얼마나 해요? 실례되는 질문이면 죄송하고요.
+never envious pri+ | Oh, it's you. I'd heard you were taller. || 아, 그분이시구나. 생각보다 평범하시네요.
+never envious hum+ worker | Off somewhere hot again? I'm off to work. || 또 어디 먼 데 가세요? 저는 출근하는 길인데.
+afraid | I don't want any trouble. || 왜, 왜 그러세요? 저 아무 말도 안 할게요.
+afraid tal- | ... What? || …네?
+afraid a>65 | What is it you want? I'm too old to run. || 무슨 일로 그래요? 난 뛰지도 못해요.
+awe | I've followed everything you've done. Would you mind standing just there? || 하신 일은 다 봤어요. 대단하신데… 조금만 떨어져서 얘기해도 될까요?
+awe a<20 | You're amazing. Don't come any closer. || 진짜 멋있어요. 근데 좀 무서워요.
+awe tal- | It's you. It really is you. || …진짜 그분이네요.
+betrayed | I had your picture on the wall. || 제 방에 사진까지 붙여 놨었어요.
+betrayed pri+ | I used to tell people about you. I've stopped. || 예전엔 사람들한테 자랑도 했는데, 이젠 안 해요.
+betrayed tal- | I took you for somebody else. || 그런 분인 줄 몰랐어요.
+betrayed a<20 | I took the poster down. || 붙여 놨던 사진 다 뗐어요.
+hates | I've nothing to say to you. || 당신이랑 할 얘기 없어요.
+hates agg+ | You've a nerve, stopping me. || 무슨 낯으로 저한테 말을 걸어요?
+hates tal- | No. || 가세요.
+hates war+ | I never could hate anybody. I've had to learn. || 원래 사람 미워할 줄 모르는데, 당신은 안 되겠어요.
+due | There you are. You said {word}, and here it is, {word}. || 왔네요. {word}[이라고] 하더니, 진짜 왔어요.
+due war+ | You came! I'd told myself not to look out for you, and then I looked. || 왔네요! 안 기다리려고 했는데, 결국 기다렸어요.
+due tru- | Well. {word}. I'll own I didn't think you would. || 정말 왔네요. 솔직히 안 올 줄 알았어요.
+due a<14 | You came back! I said you would. || 진짜 왔다! 제가 올 거라고 했거든요.
+owes friend | It's you. I've not forgotten what I owe you. || 왔어요? 신세 진 거, 안 잊었어요.
+friend a>17 | Look what the tide's brought in. || 어, 왔네요. 오늘은 무슨 바람이 불었어요?
+friend a>17 | There you are. I'd just thought of you. || 왔어요? 방금 그쪽 생각 하고 있었는데.
+friend a>17 | Hello, you. || 왔어요?
+friend a>17 | Hello, {call}. I was hoping it'd be you and not the gas. || 어서 와요. 가스 검침원이 아니라 다행이네요.
+friend tal- | {call}. Good. || 왔네요. 잘됐네.
+friend hum+ | Here's trouble. Sit down, trouble. || 골칫거리가 오셨네. 이리 와요.
+friend low | I'm glad it's you. I'd not have stopped for anybody else today. || 마침 잘 만났어요. 딴 사람이었으면 오늘은 그냥 지나갔을 거예요.
+friend a<14 | It's you! I've got something to tell you. No, two things. || 왔다! 할 말 있어요. 아니, 두 개요.
+sour | I'd sooner not talk today, if you don't mind. || 죄송한데, 오늘은 얘기하고 싶지 않네요.
+sour blunt | What is it now? || 이번엔 또 뭐예요?
+sour blunt tal- | You again. || 또 당신이군요.
+sour blunt pri+ | I've nothing to add to last time. || 지난번에 한 말에 보탤 건 없는데요.
+wary !a<14 | Keep your hands where they are, would you? I don't like surprises. || 손은 그대로 좀 두실래요? 놀라는 거 안 좋아해서요.
+wary cou- | You won't do anything sudden, will you? || 갑자기 뭐 하고 그러진 않을 거죠?
+moved | I've been thinking about what you said, about {matter}. || {matter} 얘기해 준 거, 계속 생각했어요.
+moved pri+ | You were right about {matter}. I'll say it once. || {matter}, 그때 그 말이 맞았어요. 한 번만 말할게요.
+moved hum+ | I took your advice. If it goes wrong I've still got your description. || 시킨 대로 했어요. 잘못되면 인상착의는 기억하고 있으니까요.
+moved a<14 | I did it! What you said! || 했어요! 말한 대로요!
+news_matter | {topic}'s settled, since you asked. || 물어보셨던 {topic}, 결판이 났어요.
+news_matter tal+ | You'll want to know how it came out, {topic}. || 그 일 어떻게 됐는지 궁금하죠? {topic}[이요].
+days tal+ | I know you! {ago}, wasn't it? You asked about {topic} and I went on. || 알죠, 알죠! {ago}[이었나]? {topic} 물어보셔서 제가 한참 떠들었잖아요.
+days tal- | {ago}. {topic}. I remember. || {ago} {topic}. 기억해요.
+news never | You'll be the one {src} was talking about. || {src}[이] 얘기하던 분이군요.
+news never tru- | {src} says you ask questions. || 뭘 자꾸 묻고 다닌다면서요. {src}한테 들었어요.
+news never tal+ | I've heard about you! From {src}. All good. Mostly good. || 얘기 들었어요! {src}한테요. 다 좋은 얘기예요. 거의 다요.
+never hungry | Hello. If I'm short with you it's my stomach talking. || 안녕하세요. 제가 퉁명스러우면 배가 고파서 그런 거예요.
+never hungry hum+ | You haven't a sandwich about you? No. Go on, then. || 혹시 샌드위치 가진 거 없죠? 그럼 말씀하세요.
+never tired | Hello. I'm awake. I'm nearly awake. || 안녕하세요. 깨어 있어요. 거의요.
+never tired tal- | Yes? Sorry. Long day. || 네? 미안해요. 오늘 좀 힘들었거든요.
+never hurry | Hello. I can walk and talk, if you can. || 안녕하세요. 걸으면서 얘기해도 괜찮죠?
+never hurry pat- | Quickly, then. || 빨리 말씀하세요.
+never cross | What? No. Sorry. It isn't you. || 뭐예요? 아, 미안해요. 그쪽한테 그런 거 아니에요.
+never cross agg+ | If it's a survey, no. || 설문 조사면 안 해요.
+never low | Oh. Hello. I was miles away. || 아. 안녕하세요. 딴생각을 했네요.
+never merry | Hello! You've caught me on a good day. || 안녕하세요! 기분 좋은 날에 잘 만났네요.
+never tense | Yes? What's happened? || 네? 무슨 일이죠?
+never tender | Hello, {call}. Isn't it a soft sort of day? || 안녕하세요. 오늘은 좀 포근한 날이죠?
+never afraid | Oh! Don't do that. || 아! 놀랐잖아요.
+never wet | Stand in here, you'll get soaked. || 이쪽으로 와요, 다 젖겠네.
+never wet hum+ | Lovely day for it. || 돌아다니기 참 좋은 날씨네요.
+never lonely | You're the first I've spoken to today. It still works, then. || 오늘 처음 말해 보는 사람이에요. 목소리가 나오긴 하네요.
+never bored | Say something interesting. I've been looking at the same wall since dinner. || 재미있는 얘기 좀 해 줘요. 점심때부터 같은 벽만 봤거든요.
+never shop | Can I help you, or are you only looking? || 뭐 찾으세요, 아니면 구경만 하세요?
+never pubs | Is anybody sitting there? No. Nobody sits there. || 거기 자리 있어요? 아뇨, 거긴 아무도 안 앉아요.
+seek | I've been looking out for you. || 찾고 있었어요.
+seek tal+ | There you are! I've been up and down looking for that plait. || 여기 있었네! 땋은 머리만 찾아서 온 거리를 다녔어요.
+seek tal- | I hoped I'd see you. || 만났으면 했어요.
+seek a<14 | I was looking for you! || 찾았다! 계속 찾았어요!
+bring | I've something for you. It isn't much. || 드릴 게 있어요. 별건 아니에요.
+bring war+ | Here. I made too many. || 이거 받아요. 너무 많이 만들었거든요.
+bring a>65 | Put that in your pocket and don't argue. || 이거 주머니에 넣어요. 사양하지 말고.
+avoid | Oh. I was just going. || 아. 막 가려던 참이에요.
+avoid tal- | Not today. || 오늘은 좀.
+
+[beat]
+ | … || …
+ | Hm. || 음.
+tal+ | Well, now. || 글쎄, 그게요.
+tal- | … || …
+a>65 | Let me see. || 어디 보자.
+a<14 | Um. || 음…
+pri+ | That's a question. || 그건 좀.
+wor+ | Oh. || 아.
+
+[leave]
+ | I must get on. || 이제 가 봐야겠어요.
+ | I'll have to leave you to it. || 아쉽지만 가야겠어요.
+tal- | Well. I'm off. || 그럼, 갈게요.
+hurry | That's my time gone. Come and find me again. || 시간이 다 됐네요. 또 찾아와요.
+hungry | I'm going to have to eat something. Sorry. || 뭐라도 먹어야겠어요. 미안해요.
+tired | I'll fall down if I stand here any longer. || 더 서 있다간 쓰러지겠어요.
+wet | I'm wet through. Another day. || 다 젖었어요. 다음에 해요.
+friend | Come round again. I mean it, I'm not being polite. || 또 와요. 빈말 아니에요.
+a<14 | I've got to go in now. Bye! || 이제 들어가야 돼요. 안녕히 가세요!
+
+[again]
+ | I've told you that. {short} || 그건 말했잖아요. {short}
+ | Same as when you last asked. {short} || 아까랑 똑같아요. {short}
+hum+ | It hasn't changed in the last minute. {short} || 일 분 사이에 바뀌진 않았어요. {short}
+pat- | I said. {short} || 말했는데요. {short}
+war+ | Did I mumble? {short} || 제가 웅얼거렸나요? {short}
+a<14 | I said that already! {short} || 아까 말했는데! {short}
+wor+ | Did I say it wrong? {short} || 제가 잘못 말했나요? {short}
+
+[again_long]
+ | We've been round that once. || 그 얘긴 한 번 했잖아요.
+ | You've had all I've got on that. || 그건 아는 대로 다 말했어요.
+hum+ | I could tell it again, but it doesn't get better. || 또 할 순 있는데, 더 좋아지진 않아요.
+a<14 | I told you that bit. || 그건 아까 얘기했는데.
+
+[not_here]
+ | I go home tonight. || 저 오늘 집에 가는데요.
+war+ | That's a pity. We go home tonight. || 아쉽네요, 오늘 집에 가거든요.
+a<14 | We're going home today. || 내일은 저 없어요. 집에 가요.
+
+[not_known]
+ | I couldn't tell you. What I can tell you is this. {fact} || 그건 모르겠어요. 대신 이건 말해 줄 수 있죠. {fact}
+tal+ | Now, that I don't know. But I'll tell you something. {fact} || 그건 모르겠네요. 근데 딴 얘기 하나 할게요. {fact}
+tal- | Don't know. {fact} || 몰라요. {fact}
+hum+ | You want the library for that. You've got me. {fact} || 그런 건 도서관에 가야죠. 전 이런 것밖에 몰라요. {fact}
+
+[ask]
+# The questions she is offered besides the matter: a word for the answer, conditions, the question.
+hello never | Excuse me. Have you got a minute? || 저기요, 잠깐 시간 있으세요?
+issue tired | You look worn out. || 많이 피곤해 보여요.
+issue low | You look as if you'd had bad news. || 안 좋은 소식이라도 들으셨어요?
+issue cross | Who's upset you? || 누가 화나게 했어요?
+issue merry | You look pleased with yourself. || 좋은 일 있나 봐요.
+issue tense | Is something the matter? || 무슨 일 있어요?
+issue afraid | Are you all right? || 괜찮으세요?
+issue | What's on your mind? || 요즘 무슨 생각 하세요?
+issue friend | How are things, really? || 솔직히, 요즘 어때요?
+issue a<14 | What are you up to? || 요즘 뭐 하고 지내요?
+work worker | What do you do? || 무슨 일 하세요?
+work retired | What did you do, before you retired? || 은퇴 전엔 무슨 일 하셨어요?
+work school | Where do you go to school? || 학교는 어디 다녀요?
+work idle/home | What do you do with your days? || 요즘 뭐 하며 지내세요?
+tip worker/retired | Is there a trick to your trade? || 하시는 일에 요령 같은 게 있어요?
+past !visitor | Did you grow up here? || 여기서 자라셨어요?
+past a>55 | What was it like here, when you were young? || 젊으셨을 땐 여기가 어땠어요?
+past visitor | What brings you to Kingsmere? || 킹스미어엔 어떻게 오셨어요?
+family | Have you family here? || 가족도 여기 계세요?
+family a<14 | Have you got brothers and sisters? || 형제 있어요?
+bye | I'll let you get on. || 이제 보내 드릴게요.
+name | What's your name? || 성함이 어떻게 되세요?
+name a<14 | What's your name? || 이름이 뭐예요?
+home !visitor | Do you live round here? || 이 근처에 사세요?
+home visitor | Where have you come from? || 어디서 오셨어요?
+like | What do you like doing, when nobody wants anything? || 아무도 안 찾을 땐 뭐 하는 거 좋아하세요?
+like a<14 | What's your favourite thing? || 제일 좋아하는 게 뭐예요?
+heard !visitor | What are people talking about? || 요즘 사람들이 무슨 얘기 해요?
+heard friend | Anything I ought to know? || 제가 알아 둬야 할 얘기 있어요?
+today | Is anything going on in town? || 오늘 시내에 무슨 일 있어요?
+doing | Where are you off to? || 어디 가시는 길이에요?
+doing indoors | Is this your usual place? || 여기 자주 오세요?
+lara days/faded/today | Do you remember me? || 저 기억하세요?
+promise never/today/days !a<14 | Shall I come back tomorrow, and see how you are? || 내일 다시 와 볼까요?
+promise a<14 | Shall I come and say hello tomorrow? || 내일 또 인사하러 올까요?
+told heardnow | Who told you that? || 누구한테 들었어요?
+sorry broken | I'm sorry I didn't come. || 못 와서 미안해요.
+sorry sour | I'm sorry about last time. || 지난번엔 미안했어요.
+
+[ask_b]
+# About a matter that is somebody else's: {a} it belongs to; for the partner, the child, the other side.
+s | What does it mean for you? || 본인한텐 어떤 일인데요?
+d | What will you do? || 어떻게 하실 거예요?
+c | Can you tell {a} that? || {a}한테 그 말 할 수 있어요?
+t | Is there something you haven't said to {a}? || {a}한테 말 안 한 게 있죠?
+n | How did it turn out, with {a}? || {a} 일은 어떻게 됐어요?
+
+[ask_i]
+# For the small ones of issues.txt and the people written by hand.
+s | What would you lose by it? || 그걸로 뭘 잃게 되는데요?
+d | What are you going to do? || 어떻게 할 거예요?
+c | Is that all of it? || 그게 다예요?
+t | What is it you don't tell people? || 남들한텐 말 안 하는 게 있죠?
+n | How is that going now? || 그 일은 이제 어때요?
+
+[promise_yes]
+ | Would you? || 정말요?
+ | {word}, then. I'm generally about. || 그럼 {word} 봐요. 대개 이 근처에 있어요.
+tal- | {word}. All right. || {word}. 좋아요.
+tru- | People say that. {word}, then. We'll see. || 다들 그렇게 말하죠. 그럼 {word}. 두고 볼게요.
+war+ | That'd be lovely. {word}. I'll look out for you. || 그럼 정말 좋죠. {word} 기다릴게요.
+hum+ | {word}. I'll cancel the Palace. || {word}[이요]. 궁전 약속은 취소할게요.
+pri+ | There's no need. {word}, if you're passing. || 그럴 것까진 없는데. 지나는 길이면 {word} 봐요.
+a<14 | Promise? {word}. That's tomorrow, isn't it. || 약속이에요? {word}[이요]!
+lonely | {word}? I'll put my good cardigan on. || {word}[이요]? 좋은 카디건 꺼내 입어야겠네.
+
+[sway_no]
+# Advice that has not carried yet.
+ | I'll think about it. That's not a no. || 생각해 볼게요. 싫다는 건 아니에요.
+ | It's easy said, standing there. || 거기 서서 말하긴 쉽죠.
+tru- | And what's it to you? || 그게 그쪽이랑 무슨 상관인데요?
+pri+ | I don't take advice in the street. I take it home and look at it. || 길에서 들은 충고를 바로 따르진 않아요. 집에 가져가서 보죠.
+wor+ | What if it's the wrong thing? || 잘못된 선택이면 어쩌죠?
+tal- | Maybe. || 글쎄요.
+war+ | You mean it kindly, I can hear that. || 좋은 뜻인 건 알아요.
+hum+ | You're not the one who'll have to live with me afterwards. || 그 뒤에 저랑 계속 살아야 하는 건 저잖아요.
+friend | From you I'll listen to it. Give me a day. || 딴 사람도 아니고, 그 말은 들을게요. 하루만 줘요.
+a<14 | Mm. I don't know. || 음. 모르겠어요.
+
+[sway_same]
+# He was going to do just that.
+ | That's what I'd thought. It's good to hear it from outside my own head. || 저도 그 생각이었어요. 남의 입으로 들으니 더 좋네요.
+pri+ | I'd got there by myself, but I'll take the company. || 혼자서도 그렇게 정했지만, 같은 편이 있으면 좋죠.
+tal- | I was going to. || 그럴 참이었어요.
+a<14 | I was going to! || 그러려고 했어요!
+
+[sway_done]
+ | I've settled that. Don't unsettle me. || 그건 이미 정했어요. 흔들지 마세요.
+tal- | That's decided. || 그건 정했어요.
+wor+ | Don't. I've only just stopped going round and round. || 그러지 마세요. 이제 겨우 고민이 끝났단 말이에요.
+a<14 | I've decided already! || 이미 정했어요!
+
+[sway_late]
+ | It's done now, whichever it was. || 이제 다 끝난 일이에요.
+
+[mood]
+# At the end of a prepared answer, once in a talk, when it shows.
+hungry | Sorry, I can smell those chips from here. || 미안해요, 저기 감자튀김 냄새가 나서요.
+hungry tal- | I could eat. || 배고프네요.
+tired | I've been up since {wake}. || {wake}부터 깨어 있었어요.
+tired hum+ | If my eyes shut, keep talking. || 눈 감겨도 계속 말해요.
+hurry | I've got to be somewhere at {next}. || {next}까지 갈 데가 있어요.
+wet | It's got down my neck. || 빗물이 목으로 들어왔어요.
+broke | It's a long way to pay day. || 월급날이 아직 멀었어요.
+lonely | It's nice to be asked. || 누가 물어봐 주니까 좋네요.
+low | I'm not much company today. || 오늘은 제가 별로 재미가 없죠.
+merry | Listen to me go on. || 저 말 많은 것 좀 봐요.
+friend | I don't tell that to everybody. || 아무한테나 하는 얘기는 아니에요.
+
+[rude]
+s1 | ... Pardon? || …네?
+s1 | Well. If you say so. || 네, 뭐… 그러시군요.
+s1 war+ | Have I done something? I'm sorry if I have. || 제가 뭐 실수했나요? 죄송해요.
+s1 pri+ | There's no call for that. || 말씀이 좀 심하시네요.
+s1 blunt | What did you say? || 지금 뭐라고 하셨어요?
+s1 a<14 | Why are you being horrid? || …왜 그래요?
+s2 | I must be getting on. || 죄송한데, 저는 이만 가 볼게요.
+s2 | Excuse me. I'm wanted. || 네, 그럼 저는 바빠서요.
+s2 pri+ | I don't think I need stand here for that. Good day. || 그런 말씀 들을 이유는 없는 것 같은데요. 가 볼게요.
+s2 blunt | You mind your mouth! || 말 좀 가려서 하세요!
+s2 a<14 | I'm going. || 저 갈래요.
+s3 | Excuse me. || 실례할게요.
+s3 blunt | That's enough! Leave me alone! || 그만하세요! 진짜 왜 이러세요!
+threat | All right. All right. I'm going. || …네, 알겠어요. 저 갈게요.
+threat pri+ | I shall call somebody. || 이러시면 사람 부를 거예요.
+threat blunt | Go on, then. Try it. || 해 보세요, 어디.
+threat a<14 | Mum! Mum! || 엄마! 엄마!
+
+[kind]
+ | That's good of you. || 고마워요.
+ | It helps, being told that. || 그런 말 들으니까 좀 낫네요.
+tal- | Thanks. || 고마워요.
+war+ | Bless you for that. || 그렇게 말해 주니 고마워요.
+pri+ | You needn't. But thank you. || 그럴 것까진 없는데. 그래도 고마워요.
+hum+ | Careful, I'll get used to it. || 조심해요, 버릇 들겠어요.
+tru- | Is that so. || 그래요?
+wor+ | Do you think so? || 그럴까요?
+friend | You always say it as if you'd thought about it. || 그냥 하는 말 같지가 않아서 좋아요.
+a<14 | Thank you! || 고맙습니다!
+
+[job_like]
+# Does he like his work; {n} years of it, {tip} what he knows from it.
+worker | Some days. {tip} || 어떤 날은요. {tip}
+worker | {n} years. You stop asking. || {n}년이에요. 이젠 그런 건 안 물어보죠.
+worker hum+ | It's better than looking for another. || 딴 데 알아보는 것보다는 나아요.
+worker tal- | It's work. || 일이죠, 뭐.
+worker pri+ | I'm good at it. It comes to the same. || 잘해요. 그럼 됐죠.
+worker wor+ | While I've got it. || 붙어 있는 동안은요.
+worker war+ | It's the people. {tip} || 사람들 보는 맛이죠. {tip}
+worker tired | Ask me tomorrow. || 내일 다시 물어봐요.
+retired | I did. I didn't know it till I stopped. || 좋아했죠. 그만두고 나서야 알았지만요.
+school | It's all right. Lunch is good. || 괜찮아요. 점심이 좋아요.
+school hum+ | I like the bell. The last one. || 종소리가 좋아요. 마지막 거요.
+
+[job_long]
+worker | Since {since}. That's {n} years. || {since}년부터요. {n}년 됐네요.
+worker hum+ | {n} years. They've moved the kettle twice. || {n}년이요. 그동안 주전자를 두 번 옮겼어요.
+worker tal- | {n} years. || {n}년이요.
+worker wor+ | {n} years, if nobody's counting. || {n}년이요. 아무도 안 세고 있다면요.
+
+[home_long]
+ | Since {hsince}. || {hsince}년부터요.
+a>50 | Since {hsince}. The curtains are older. || {hsince}년부터요. 커튼은 더 오래됐고요.
+tal- | {hsince}. || {hsince}년이요.
+hum+ | Since {hsince}. We still say we've only just moved in. || {hsince}년부터요. 아직도 막 이사 온 것 같다고들 하죠.
+
+[pocket]
+ | In my pocket? {pocket}. || 주머니에요? {pocket}[이요].
+hum+ | {pocket}. Don't ask me why. || {pocket}[이요]. 왜냐고는 묻지 마요.
+tal- | {pocket}. || {pocket}[이요].
+tru- | What do you want with my pockets? || 제 주머니는 왜요?
+a<14 | {pocket}. You can hold it if you're careful. || {pocket}[이요]. 조심하면 만져 봐도 돼요.
+
+[fear]
+ | {fear} || {fear}
+pri+ | Nothing. Well. {fear} || 없어요. 음, 하나 있네요. {fear}
+tru- | Why, what are you planning? || 왜요, 뭐 하시려고요?
+
+[want]
+ | {want} || {want}
+hum+ | Apart from a new pair of knees? {want} || 새 무릎 말고요? {want}
+
+[regret]
+ | {regret} || {regret}
+tal- | {regret} || {regret}
+pri+ | I don't go in for it. One thing, maybe. {regret} || 후회는 잘 안 해요. 하나 있다면, {regret}
+
+[proud]
+ | {proud} || {proud}
+pri- | Oh, nothing. {proud} || 뭐, 별거 아닌데요. {proud}
+
+[of_lara]
+# What he thinks of her, afraid or not.
+never | I've known you a minute. You ask a lot. || 만난 지 일 분 됐는데요. 질문이 많으시네요.
+never a<14 | Your plait's really long. || 머리가 진짜 길어요.
+wary | A bit. You move very fast. || 조금요. 움직임이 너무 빨라요.
+friend | You? You're the only one who listens to the end. || 그쪽이요? 제 말 끝까지 들어 주는 사람은 그쪽뿐이에요.
+sour | I'd sooner not say. || 말 안 하는 게 낫겠네요.
+now/today/days | You ask, and then you wait. Not many do the second bit. || 묻고 나서 기다려 주잖아요. 그러는 사람이 별로 없어요.
+now/today/days hum+ | You look like somebody who climbs things that aren't stairs. || 계단 아닌 데를 올라 다니는 사람 같아요.
+now/today/days tru- | I haven't made up my mind. || 아직 못 정했어요.
+
+[praise]
+ | This? I've had it years. || 이거요? 오래된 거예요.
+ | Get away. || 에이, 무슨요.
+pri+ | It is rather good, isn't it. || 꽤 괜찮죠?
+tal- | Ta. || 고마워요.
+war+ | Oh, you've made my day. || 어머, 덕분에 오늘 기분 좋겠네요.
+hum+ | You should see it when it's clean. || 빨면 더 좋아요.
+a<14 | My mum got it. || 엄마가 사 줬어요.
+tru- | What are you after? || 뭐 부탁할 거 있어요?
+
+[likes]
+# What he likes doing: {hobby} a pastime, {taste} a sentence of his own.
+ | {hobby}, when I get the chance. || 시간 나면 {hobby}[이요].
+ | {hobby}. {taste} || {hobby}[이요]. {taste}
+ | {taste} || {taste}
+tal- | {hobby}. || {hobby}[이요].
+hum+ | {hobby}. I'm no good at it. That's half the point. || {hobby}[이요]. 잘은 못해요. 그게 재미죠.
+tal+ | {hobby}! Don't start me off. {taste} || {hobby}[이요]! 시작하면 끝이 없는데. {taste}
+pri+ | {hobby}. I'm rather good, as it happens. || {hobby}[이요]. 제법 잘하거든요.
+wor+ | {hobby}. It stops me thinking. || {hobby}[이요]. 그럴 땐 딴생각이 안 나거든요.
+a<14 | {hobby}! And {more}. || {hobby}[이요]! {more}도요.
+a<14 | {taste} || {taste}
+
+# ---- about other people: relate.py
+[about_hush]
+ | Why, has something happened? || 그분은 왜요? 무슨 일 있어요?
+ | I don't know that I can help you there. || 글쎄요, 그건 제가 말씀드리기가 좀….
+tal- | I couldn't say. || 글쎄요.
+a<14 | I'm not to say. || 말하지 말랬어요.
+
+[about_hint]
+ | We don't see so much of each other, just now. || 요즘은 서로 좀 바빠서요.
+ | It's been a bit awkward lately. || 뭐, 이런저런 일이 좀 있었어요.
+tal+ | It's a long story. || 얘기하자면 좀 길어요.
+
+[about_far]
+ | We nod. || 마주치면 인사는 해요.
+ | I know the face. || 얼굴은 알아요.
+ | Not to talk to. || 얘기해 본 적은 별로 없어요.
+a<14 | I've seen them. || 본 적 있어요.
+
+[about_ask]
+ | Not myself. {x} would know. || 저는 잘 몰라요. {x}한테 물어보세요.
+ | You'd want to ask {x}. || {x}[이] 알 거예요.
+tal- | No. Ask {x}. || 몰라요. {x}한테 물어보세요.
+
+[opinion_shy]
+ | {b}? Perfectly nice. || {b}[이요]? 좋은 분이에요.
+ | I couldn't really say. || 글쎄요, 제가 뭐라고 말하기는 좀 그러네요.
+tal- | We get along. || 그냥 잘 지내요.
+a<14 | I don't know. || 몰라요.
+
+[opinion_even]
+ | {b}'s all right. || {b}[이요]? 괜찮은 사람이에요.
+ | I've never given it a thought. || 별생각 안 해 봤어요.
+
+[tell_yes]
+to_home | I'll tell {b} at tea-time. || 네, 이따 집에서 {b}한테 말할게요.
+to_home tal- | I'll say. || 네, 말할게요.
+to_work | I'll see {b} at work. I'll say. || 네, 일하면서 {b} 보니까 그때 전할게요.
+to_next | It's only next door. I'll knock. || 바로 옆집이라 금방 전할 수 있어요.
+to_school | I'll say at school. || 학교에서 말할게요.
+to_seen | When I next see {b}, I will. || {b} 만나면 전할게요.
+to_seen hum+ | I'll pass it on. I ought to charge. || 네, 전할게요. 심부름값은 다음에 받고요.
+a<14 | I'll tell {b}! || {b}한테 말할게요!
+
+[tell_no]
+ | I don't know that I'll see {b}. You might do better to go yourself. || 글쎄요, 제가 {b} 볼 일이 별로 없어서요. 직접 말씀하시는 게 나을 것 같아요.
+tal- | Better you do that. || 그건 직접 하시는 게 좋겠어요.
+blunt | {b} and I don't speak. || 저 {b}[이랑] 말 안 해요. 직접 하세요.
+
+[her_face]
+ | I do, as it happens. You're Lara Croft. || 그럼요. 라라 크로프트 씨잖아요.
+ | I thought it was you. I wasn't going to say. || 맞는 것 같았는데, 말씀은 안 드리려고 했어요.
+tal- | Yes. || 네, 알아요.
+pri+ | I know who you are, yes. || 네, 누구신지는 알아요.
+tal+ | Of course I do. I told myself not to say anything, and look at me. || 당연히 알죠. 아는 척 안 하려고 했는데 결국 하네요.
+cou- | Yes. I didn't like to say. || 네… 먼저 말 걸기가 좀 그래서요.
+a<14 | You're Lara Croft! || 라라 크로프트잖아요!
+a>65 | I do, dear. You're the Croft girl. || 알죠. 크로프트네 아가씨잖아요.
+
+[her_none]
+ | I don't think so. Should I? || 글쎄요, 처음 뵙는 것 같은데요.
+ | No, sorry. Have we met? || 죄송해요, 잘 모르겠어요. 우리 만난 적 있나요?
+tal- | No. || 아뇨.
+hum+ | No. Do I owe you money? || 아뇨. 혹시 제가 돈 빌렸어요?
+a<14 | No. Who are you? || 아뇨. 누구세요?
+a>65 | You'll have to help me, dear. I'm no good with faces. || 미안해요, 얼굴을 잘 못 외워서요. 누구시더라?
+
+[her_name]
+ | I've heard the name. Doesn't she live up on the hill? || 이름은 들어 봤어요. 언덕 위에 사는 분 아니에요?
+ | I know the name. I couldn't tell you more than that. || 이름만 알아요. 그 이상은 잘 몰라요.
+tal- | By name. || 이름만요.
+a<14 | I know that name! What does she do? || 이름은 알아요! 뭐 하는 사람이에요?
+
+[her_unheard]
+ | Croft? No, can't say I have. || 크로프트요? 처음 듣는 이름인데요.
+ | No. Is she from round here? || 모르겠는데요. 이 동네 분이에요?
+tal- | No. || 아뇨, 몰라요.
+a<14 | No. Who's that? || 몰라요. 누구예요?
+
+[gave_away]
+ | Oh. Is that so. || …아, 그래요? 몰랐어요.
+ | I see. Well, thank you for telling me. || 그랬군요. 말해 줘서 고마워요.
+tal- | ... I see. || …그랬군요.
+wor+ | Oh. No, I didn't know that. || …아. 저는 몰랐는데요.
+hum+ | Well. That explains a good deal. || 아, 그래서 그랬구나.
+blunt | What? Say that again. || 뭐라고요? 다시 말해 봐요.
+a<14 | Really? Nobody told me. || 진짜요? 아무도 말 안 해 줬는데.
+
+[now_knows]
+ | {a} was keeping something from me. I know what it is now, and I've not said so yet. || {a}[이] 저한테 숨긴 게 있더라고요. 이제 아는데, 아직 말을 못 꺼냈어요.
+
+[hates_shut]
+ | I'm sorry, I can't stop. || 죄송해요, 제가 지금 좀 바빠서요.
+ | I'd rather not, if you don't mind. || 죄송한데, 드릴 말씀이 없네요.
+tal- | Excuse me. || 실례할게요.
+blunt | I've nothing to say to you. || 할 얘기 없다니까요.
+
+# One thing more about somebody, after what he is: the condition is a relation of relations.txt.
+[is_too]
+owes | I owe {b.him} money. || 제가 돈을 좀 빌렸어요.
+is_owed_by | {b.He} owes me money. || 저한테 돈을 빌려 갔는데 아직 안 갚았어요.
+fell_out_with | We don't speak. || 요즘은 말도 안 하고 지내요.
+at_odds_with | We don't see eye to eye just now. || 요즘은 생각이 좀 안 맞아요.
+rival_of | We're after the same thing, just now. || 지금은 같은 자리를 놓고 다투고 있고요.
+blames | {b.He} put it on me. || 저한테 잘못을 덮어씌웠어요.
+is_blamed_by | {b.He} blames me. || 저를 원망하고 있어요.
+covers_for | I'm keeping quiet for {b.him}. || 제가 좀 감싸 주고 있어요.
+confides_in | {b.He} knows more of me than most. || 속 얘기는 다 하는 사이예요.
+keeps_the_secret_of | {b.He} tells me things. || 저한테 속 얘기를 해요.
+looks_after | I look after {b.him}. || 제가 돌보고 있어요.
+is_looked_after_by | {b.He} looks after me. || 저를 많이 챙겨 줘요.
+worries_about | I worry about {b.him}. || 요즘 좀 걱정이 돼요.
+is_worried_about_by | {b.He} worries about me. || 제 걱정을 많이 해요.
+proud_of | I'm proud of {b.him}. || 제 자랑이에요.
+is_pressed_by | {b.He} knows what's best for me. || 잔소리가 좀 많아요.
+keeps | I'm keeping {b.him}, just now. || 지금은 제가 먹여 살리고 있고요.
+is_kept_by | {b.He}'s keeping me, just now. || 요즘은 제가 신세를 지고 있어요.
+helps | I give {b.him} a hand. || 제가 좀 도와주고 있어요.
+is_helped_by | {b.He}'s giving me a hand with something. || 요즘 저를 많이 도와줘요.
+keeps_company | I look in on {b.him}. || 제가 가끔 들여다봐요.
+has_company_of | {b.He} comes and sits with me. || 가끔 놀러 와 줘요.
+misses | I don't see enough of {b.him}. || 자주 못 봐서 아쉬워요.
+would_leave | I may have to leave {b.him} behind. || 두고 떠나야 할지도 몰라요.
+hides_from | There's something I've not told {b.him}. || 아직 말 못 한 게 하나 있어요.
+disapproves_of | Not who I'd have picked. || 솔직히 마음에 들진 않아요.
+envies | {b.He}'s got what I want. || 솔직히 좀 부러워요.
+cannot_stand | I can't be doing with {b.him}. || 솔직히 별로 안 좋아해요.
+stands_with | We're on the same side in this. || 이번 일엔 저랑 한편이고요.
+in_the_same_boat_as | We're in the same boat. || 저랑 같은 처지예요.
+nervous_of | I never know what to say to {b.him}. || 앞에 서면 말이 잘 안 나와요.
+wronged | I owe {b.him} an apology. || 제가 미안한 일이 있어요.
+must_work_beside | I've to see {b.him} every day, like it or not. || 싫어도 매일 봐야 돼요.
+awkward_with | It's awkward. || 마주치면 좀 어색해요.
+sides_against | {b.He} hurt somebody of mine. || 제 식구를 힘들게 한 사람이에요.
+grateful_to | {b.He}'s been good to one of mine. || 저희 식구한테 잘해 줬어요.
+
+[gone]
+ | I'm sorry, I really must go. || 죄송해요, 정말 가 봐야 해서요.
+ | I'm wanted at home. || 네, 그럼 안녕히 가세요.
+tal- | Excuse me. || 실례할게요.
+a<14 | I've got to go. || 저 가야 돼요.
+
+[sw_rude]
+ | There was a woman today, with a plait. The things she said to me. I smiled. I've been angry since about four o'clock. || 오늘 머리 땋은 아가씨가 저한테 말을 너무 심하게 하더라고요. 그냥 웃고 말았는데, 생각할수록 화나요.
+ | That Lara Croft was rude to me in the street, and I said 'pardon'. Pardon! || 라라 크로프트라는 사람 있잖아요. 저한테 막말을 하더라고요. 그 자리에선 아무 말도 못 했어요.
+tal- | I was spoken to today. I didn't say anything. I should have. || 오늘 기분 나쁜 일이 있었는데, 아무 말도 못 했어요.
+
+[sw_gave_away]
+ | I told that Croft woman something, and she told {by}. I said it was all right. It isn't. || 그 라라라는 사람한테 믿고 한 얘기였는데, {by}한테 다 말했더라고요. 괜찮다고는 했는데, 안 괜찮아요.
+tal- | She told {by}. I'd only told her. || 그 사람한테만 한 얘기였는데. {by}[도] 다 알아요.
+
+[sw_broken]
+ | She said she'd come, and I stood there. I told her it was quite all right. || 온다고 해 놓고 안 왔어요. 괜찮다고는 했는데, 사실 좀 서운했어요.
+hum+ | I waited for that Croft woman till my tea was cold, and then I told her not to mention it. || 라라라는 사람 기다리다가 저녁도 놓쳤어요. 그래 놓고 괜찮다고 했다니까요, 제가.
+
+[sw_fear]
+ | I saw that woman again. I let her go first and I said good morning. My hands were shaking. || 그 사람 또 마주쳤어요. 아무렇지 않은 척 먼저 지나가시라고 했는데, 손이 떨리더라고요.
+
+[sw_envy]
+ | I met that Lara Croft. Lovely manners. Boots like that, and I'm still paying for the cooker. || 라라 크로프트 봤어요. 친절하게 대해 주긴 했는데, 솔직히 배 아프더라고요.
+ | She's nothing much, close to. I told her she looked well. || 텔레비전에 나오는 그 사람 있잖아요. 멋지다고 말해 주긴 했는데, 실물은 별거 없었어요.
+
+[sw_reply]
+k_rude/k_gave_away | You should have said something. || 그 자리에서 뭐라고 하지 그랬어요.
+k_rude | You did right, not to answer. || 잘 참았어요.
+k_rude agg+ | Who? What did she look like? || 누군데요? 어떻게 생겼어요?
+k_rude hum+ | Next time I'll come with you and stand behind you. || 다음엔 저랑 같이 가요. 제가 뒤에 숨어 있을게요.
+k_gave_away | That's what comes of it. || 그래서 아무한테나 말하면 안 돼요.
+k_broken | Something will have come up. || 무슨 일이 있었겠죠.
+k_broken | Then tell her so, next time. || 그럴 땐 서운하다고 말해요.
+k_fear | You keep out of her way. || 혹시 또 보면 그냥 피해요.
+k_fear war+ | Come here. You're cold. || 많이 놀랐겠다. 여기 앉아요.
+k_envy | What do you want with boots like that? || 부러울 것도 많네요.
+k_envy together | I like you better. || 저는 당신이 더 좋은데요.
+war+ !k_envy | Oh, dear. Sit down. || 속상했겠다. 여기 앉아요.
+tal- | Hm. || 그랬구나.
+
+[sw_more]
+k_rude/k_gave_away/k_broken | Well. It's done now. || 뭐, 이미 지난 일이죠.
+k_rude/k_gave_away | I'll say it next time. || 다음에 보면 꼭 말할 거예요.
+k_rude/k_gave_away/k_fear | I feel better for saying it. || 말하고 나니까 좀 낫네요.
+k_rude wor+ | You don't think I was wrong, do you? || 제가 잘못한 건 아니죠?
+k_fear | It'll be nothing. Won't it? || 별일 없겠죠?
+k_envy | I'd like to go somewhere, that's all. Anywhere with a palm tree. || 저도 어디 놀러나 갔으면 좋겠어요.
+k_envy | I know. I know. || 알아요. 그냥 해 본 말이에요.

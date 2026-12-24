@@ -17,6 +17,9 @@ from residents import CAST, Resident, check_cast, grounded, render, profile_topi
 from providers import Chat, LOCAL, MODELS, ProviderError, endpoint_url, provider_for
 import providers
 import bridge
+import citizens
+import thoughtdesk
+import thoughtwire
 import speech
 import knowledge
 import quest_memory
@@ -39,6 +42,7 @@ class Director:
         self.last_ingame = None
         self.request_id = 0
         self.interactive = False
+        self.desk = None                                    # citizens.Desk, where there is a city
         self.responses = deque(maxlen=12)
         self.executor = ThreadPoolExecutor(1) if provider else None
 
@@ -233,10 +237,19 @@ class Conversation:
         elif text == '/near':
             eligible = [f'@{p.item} {speech.display_name(p.id, director.lang)}' for p in director.near.values() if p.audible]
             print('    '.join(eligible) or '근처에 대화할 사람이 없습니다.', flush=True)
+        elif director.desk and (said := director.desk.command(text, director.lang or director.language or 'ko')) is not None:
+            if said.startswith('@k'):                       # one of the three questions, by its number
+                self.citizen(director, said[2:7], said[8:])
+            else:
+                print(said, flush=True)
         elif text.startswith('/'):
-            print('/near   /log   /말투 @35   /reload   /quit   @번호 질문', flush=True)
+            print('/near   /log   /말투 @35   /사용량   /밤   /마음 @k04217   /reload   /quit   @번호 질문', flush=True)
         else:
             item = None
+            if text.startswith('@k') and director.desk:
+                target, _, text = text.partition(' ')
+                self.citizen(director, target[2:], text)
+                return True
             if text.startswith('@'):
                 target, _, text = text.partition(' ')
                 if not re.fullmatch(r'@[0-9]{1,3}', target):
@@ -248,6 +261,25 @@ class Conversation:
             else:
                 print('…', flush=True)
         return True
+
+    def citizen(self, director, number, text):
+        """@k04217 question: anybody of Kingsmere, wherever he is."""
+        desk = director.desk
+        if not number.isdigit() or int(number) >= len(desk) or not text.strip():
+            print(f'예시  @k04217 무슨 일 하세요?   (0-{len(desk)-1})', flush=True)
+            return
+        minute = 480+(director.tick or 0)//90
+        r = citizens.Request(1 << 30 | (desk.done+1) & 0xfffffff, int(number), minute, text=text)
+        lang = director.lang or director.language or 'ko'
+        end = time.monotonic()+60
+        answer = desk.step(r, lang, time.monotonic())
+        while answer is None and time.monotonic() < end:
+            time.sleep(.05)
+            answer = desk.step(r, lang, time.monotonic())
+        if answer:
+            print(f'@k{answer.citizen:05d} {answer.name}  {answer.lines[0][1]}', flush=True)
+            print('    '+desk.cards(answer.citizen), flush=True)
+
 
 def setup(opts):
     print("Westborough   /   Lara's Home   /   1997")
@@ -308,16 +340,23 @@ def main(args=None):
     parser.add_argument('--endpoint', help='Custom Chat Completions URL (or TRR_WORLD_ENDPOINT)')
     parser.add_argument('--model', help='Override the preset model ID')
     parser.add_argument('--language', choices=['en', 'ko'], help='Default follows the game, falling back to English')
-    parser.add_argument('--requests', type=int, default=24, help='Maximum requests per run')
+    parser.add_argument('--requests', type=int, help='Maximum requests per run (default 24; 400 with the city, where tokens are counted)')
+    parser.add_argument('--large', help='A larger model of the same provider, for the few turns that may change a life in the city')
+    parser.add_argument('--tokens-hour', type=int, help='Most tokens an hour in the city (0: no limit; default by the price of the provider)')
+    parser.add_argument('--tokens-day', type=int, help='Most tokens a day in the city (0: no limit)')
+    parser.add_argument('--prefetch', action='store_true', help='Let a model write first words before Lara speaks: about 1,300 tokens for each person she stops at')
     parser.add_argument('--interval', type=float, default=4, help='Minimum seconds between requests')
     parser.add_argument('--timeout', type=float, default=14, help='Request timeout in seconds')
     parser.add_argument('--duration', type=float, default=0, help='Optional duration in seconds')
     parser.add_argument('--chat', action='store_true', help='Allow chat in this terminal')
+    parser.add_argument('--folk', help='kingsmere.folk, the people of the city (or TRR_CITY_FOLK)')
     parser.add_argument('--verbose', action='store_true', help='Print request count and resident IDs')
     opts = parser.parse_args(args)
     if opts.check:
         providers.check()
         return 0
+    if opts.requests is None:
+        opts.requests = 400 if citizens.folk_file(opts.folk) else 24
     if opts.setup and not setup(opts):
         return 0
     if not (opts.demo or opts.connect):
@@ -354,6 +393,15 @@ def main(args=None):
     status = bridge.Status(providers.LABELS.get(opts.provider if provider else 'offline', 'AI'))
     seen = 0
     director = Director(provider, opts.requests, opts.interval, opts.language, opts.verbose, opts.background)
+    folk = citizens.folk_file(opts.folk)
+    if folk:
+        try:
+            large = providers.Resilient(provider_for(opts.provider, opts.endpoint, opts.large, opts.timeout)) if provider and opts.large else None
+            director.desk = thoughtdesk.Desk(folk, director, thoughtdesk.memory_file(), opts.provider if provider else 'offline', large, opts.tokens_hour, opts.tokens_day, opts.prefetch,
+                                             thoughtwire.Wire(channel, channel.owner))
+            print(f'Kingsmere: {len(director.desk)} citizens.', director.desk.gov.line(opts.language or 'ko'), flush=True)
+        except (OSError, ValueError, KeyError) as exc:
+            print(f'Kingsmere is not at home: {exc}', flush=True)
     terminal = Conversation() if opts.setup or opts.chat else None
     director.interactive = bool(terminal)
     if terminal:
@@ -371,8 +419,12 @@ def main(args=None):
                 records = director.frame(*frame, time.monotonic(), channel.question)
                 if records is not None:
                     channel.publish(frame[0], records)
+                if director.desk:
+                    said = director.desk.step(channel.citizen, director.language or frame[2], time.monotonic())
+                    if said:
+                        channel.tell(said)
             ai = getattr(director, 'ai_lines', 0)
-            status.set(bridge.THINKING if provider and director.pending else bridge.IDLE if provider else bridge.OFFLINE, ai > seen)
+            status.set(bridge.THINKING if provider and (director.pending or director.desk and director.desk.pending) else bridge.IDLE if provider else bridge.OFFLINE, ai > seen)
             seen = ai
             if terminal and not terminal.tick(director, channel):
                 break
@@ -381,6 +433,8 @@ def main(args=None):
         pass
     finally:
         status.close()
+        if director.desk:
+            director.desk.close()
         channel.close()
         director.close()
     return 0

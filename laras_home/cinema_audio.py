@@ -7,7 +7,7 @@ import numpy as np
 
 RATE=44100
 LEX={'natla':'N AE T L AH','qualopec':'K W AA L OW P EH K',"pleasure's":'P L EH ZH ER Z',
-     'artefact':'AA R T AH F AE K T'}
+     'artefact':'AA R T AH F AE K T','kingsmere':'K IH NG Z M IH R'}
 
 def save(path,signal):
     if not np.isfinite(signal).all():

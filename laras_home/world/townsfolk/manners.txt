@@ -1,0 +1,12 @@
+# Why somebody has fewer manners than the town: the reason, as folk/needs.py courtesy() finds it in his life, for those under 45.
+# key | how the street puts it || Korean     {o} is the one it is about, {o.he} and so on
+temper  | {o}'s got a short fuse, and always had. {o.His} dad was the same. || {o}[은] 원래 욱하는 성격이에요. 아버지도 그랬고요.
+hard    | {o}'s all right till {o.he} has to queue. || {o}[은] 줄 설 일만 없으면 괜찮아요.
+care    | Nobody ever said please to {o.him}, where {o.he} grew up. || {o}[이] 자란 데선 아무도 그 애한테 ‘부탁해’라는 말을 안 했어요.
+parted  | They used {o.him} to shout at each other, {o.his} mum and dad. || {o} 부모님은 애를 사이에 두고 서로 소리를 질렀거든요.
+drink   | It's the drink talking. It's been talking for years. || 술이 하는 말이에요. 몇 년째 술이 말하고 있죠.
+idle    | {o}'s been told no by forty offices, all of them very polite. || {o}[은] 마흔 군데서 거절당했어요. 다들 아주 정중하게요.
+grief   | {o}'s not been {o.himself} since the funeral. || {o}[은] 장례식 뒤로 딴사람이 됐어요.
+noise   | You shout for thirty years over that noise, and you forget to stop. || 그 소음 속에서 삼십 년을 소리쳤으니, 멈추는 걸 잊은 거죠.
+court   | {o}'s had a day in court, and {o.he}'s still having it. || {o}[은] 법정에 한 번 섰는데, 아직도 거기 서 있어요.
+young   | {o}'s {o.age}. It passes. || {o}[은] {o.age}살이잖아요. 다 지나가요.

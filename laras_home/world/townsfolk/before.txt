@@ -1,0 +1,489 @@
+# The years before they came: one track for a family that came together.
+# = origin key | born from-to | came from-to | where they were born: English~Korean, ...
+# YEAR (or +AGE) ages from-to | English || Korean        told by whoever was that old then
+# stay | who or what was left behind
+# {place} the birthplace, {age} the age then, {f1} {f2} {m1} {m2} names from home
+
+= polish siberia | 1900-1938 | 1942-1962 | a village near Lwow~르부프 근처 마을,a farm in Volhynia~볼히니아의 농장,a railway town east of Bialystok~비아위스토크 동쪽 철도 마을
+1939 4-60 | On 17 September 1939 the Russians came from the side we weren't looking. || 1939년 9월 17일, 아무도 안 보던 동쪽에서 소련군이 들어왔어요.
+1940 3-60 | In February 1940 they gave us half an hour to pack. Three weeks in a goods wagon, to a timber camp past Archangel. || 1940년 2월, 삼십 분 안에 짐을 싸라더라고요. 화물칸으로 삼 주를 가서 아르한겔스크 너머 벌목장에 내렸어요.
+1942 5-60 | In 1942 we got out through Pahlavi, in Persia. I ate an egg. I remember the egg. || 1942년에 페르시아 팔라비로 빠져나왔어요. 달걀을 하나 먹었는데, 그 달걀이 아직도 기억나요.
+1944 18-45m | I was at Monte Cassino in May 1944. We took the hill and lost the country at the same table. || 1944년 5월에 몬테카시노에 있었어요. 언덕은 빼앗았는데, 나라는 회담장에서 잃었죠.
+stay | {m1}, my brother, is buried by a railway line in Kazakhstan. Nobody could tell me which kilometre. || 남동생 {m1}[은] 카자흐스탄 철길 옆에 묻혔어요. 몇 킬로미터 지점인지는 아무도 모르더라고요.
+
+= polish warsaw | 1905-1938 | 1945-1980 | the Wola district of Warsaw~바르샤바 볼라 구역,Praga, across the river from Warsaw~바르샤바 강 건너 프라가
+1939 4-60 | We were in the cellar in Warsaw in September 1939. My mother counted the horses going by, and then there weren't any. || 1939년 9월에 바르샤바 지하실에 있었어요. 어머니는 지나가는 말을 세셨는데, 나중엔 한 마리도 없더라고요.
+1944 10-50 | In August 1944 I carried messages in the Rising. I was {age}, and I knew which drains went where. || 1944년 8월 봉기 때 쪽지를 날랐어요. {age}살이었고, 하수구가 어디로 통하는지 다 알았죠.
+1945 6-50 | I came back in January 1945. Our street was a colour, not a street. || 1945년 1월에 돌아갔더니 거리는 없고 벽돌색만 남았더라고요.
+stay | My sister {f1} stayed. She sends dried mushrooms, and a list of who has died. || 여동생 {f1}[은] 남았어요. 말린 버섯이랑, 누가 죽었는지 적은 명단을 보내 줘요.
+
+= polish poznan | 1912-1932 | 1945-1980 | a farm near Poznan~포즈난 근처 농장,Lodz~우치
+1939 6-30 | They put us out of the farm in December 1939. A family from the Baltic was eating at our table before we'd reached the gate. || 1939년 12월에 농장에서 쫓겨났어요. 대문을 나서기도 전에 딴 집 식구가 우리 식탁에서 밥을 먹고 있었죠.
+1941 14-30 | I was sent to Germany to work in 1941, in an engine factory, with a P sewn on my coat. || 1941년에 독일 엔진 공장으로 끌려갔어요. 외투에 P 자를 달고요.
+1945 14-40 | The Americans opened the gate in April 1945. We didn't go through it straight away. || 1945년 4월에 미군이 문을 열어 줬는데, 바로 나가지지 않더라고요.
+stay | {f1} stayed behind to look for our father. She wrote in 1956, when you could write. || {f1}[은] 아버지를 찾겠다고 남았어요. 편지를 쓸 수 있게 된 1956년에야 소식이 왔죠.
+
+= polish later | 1928-1975 | 1957-1997 | Gdynia~그디니아,Krakow~크라쿠프,Szczecin~슈체친
++7 | I grew up in {place}, in a flat with two other families and one tap. || {place}에서 자랐어요. 세 집이 수도꼭지 하나를 같이 썼죠.
+1956 12-45 | In October 1956 there was a crowd in every square, and for about a month you could say things. || 1956년 10월엔 광장마다 사람들이 모였고, 한 달쯤은 하고 싶은 말을 할 수 있었어요.
+1970 10-45 | They shot at the shipyard men in December 1970. I was across the road with a loaf. || 1970년 12월에 조선소 노동자들에게 총을 쐈어요. 전 빵을 들고 길 건너에 있었죠.
+1981 8-50 | I woke up on 13 December 1981 and there was a general on the television and no telephone. || 1981년 12월 13일에 깨어 보니 텔레비전엔 장군이 나오고 전화는 끊겼더라고요.
+stay | My mother is in {place}. She believes I live on fog. || 어머니는 {place}에 계세요. 제가 안개만 먹고 사는 줄 아시죠.
+
+= ukrainian farm | 1908-1935 | 1945-1997 | a village on the Dniester~드네스트르강 가의 마을,a farm near Ternopil~테르노필 근처 농장
+1933 5-25 | In 1933 people came over the river from the other side, to eat grass on ours. || 1933년엔 강 건너에서 사람들이 넘어와 풀을 뜯어 먹었어요.
+1942 14-32 | They came to the church door in 1942 and counted off the young ones. I spent three years digging beet near Hanover. || 1942년에 성당 문 앞에서 젊은 사람들을 세어 데려갔어요. 하노버 근처에서 삼 년 동안 사탕무를 캤죠.
+1945 6-37 | After the war it was a displaced persons' camp. We had a choir, a school and nowhere to go. || 전쟁이 끝나고는 난민 수용소에 있었어요. 합창단도 학교도 있었는데, 갈 데만 없었죠.
+stay | My mother sent one letter, in 1957. It had been opened so often the words had gone soft. || 어머니 편지는 1957년에 딱 한 통 왔어요. 남들이 하도 뜯어봐서 글씨가 흐물흐물했죠.
+
+= ukrainian later | 1936-1980 | 1960-1997 | Lviv~리비우,Kharkiv~하르키우
++8 | I grew up in {place}. At home we had one language and at school the other. || {place}에서 자랐어요. 집에서 쓰는 말과 학교에서 쓰는 말이 달랐죠.
+1986 8-50 | In May 1986 they told us to wash the pavements and shut the windows, and not why. || 1986년 5월에 길을 물로 씻고 창문을 닫으라더라고요. 이유는 말 안 해 주고요.
+1991 11-55 | We voted for a country in December 1991. By spring my wages were paid in saucepans. || 1991년 12월에 투표로 나라가 생겼어요. 봄이 되니 월급을 냄비로 주더라고요.
+stay | My brother {m1} kept the flat, and my books, and he's reading them in order. || 남동생 {m1}[이] 집이랑 제 책을 맡았어요. 순서대로 읽고 있대요.
+
+= baltic boats | 1900-1938 | 1945-1960 | Liepaja, on the Latvian coast~라트비아 바닷가 리에파야,a farm near Jelgava~옐가바 근처 농장
+1941 5-40 | On the night of 14 June 1941 they took the schoolteacher and the postman, and by morning the trains had gone. || 1941년 6월 14일 밤에 교장 선생님과 우체부를 데려갔고, 아침엔 기차가 이미 떠났더라고요.
+1944 6-44 | We left in October 1944 in a fishing boat, with the front on one side and the mines on the other. || 1944년 10월에 고깃배로 떠났어요. 한쪽은 전선, 한쪽은 기뢰였죠.
+1946 8-46 | Two winters in a camp at Lubeck. I learned English from a sergeant who only knew orders. || 뤼베크 수용소에서 두 겨울을 났어요. 명령밖에 모르는 병장한테 영어를 배웠죠.
+stay | My father stayed to milk the cows. We said Sunday, and meant it. || 아버지는 소젖을 짜야 한다고 남으셨어요. 일요일에 보자고 했는데, 진심이었거든요.
+
+= german hamburg | 1912-1936 | 1945-1960 | Hamburg~함부르크,Bremerhaven~브레머하펜
+1943 7-30 | I was in Hamburg in July 1943. The canals were warm. I don't tell it further than that. || 1943년 7월에 함부르크에 있었어요. 운하 물이 따뜻했죠. 얘기는 거기까지만 해요.
+1946 10-34 | In the winter of 1946 I swapped my mother's ring for coal. She swapped the coal for butter. || 1946년 겨울에 어머니 반지를 석탄과 바꿨어요. 어머니는 그 석탄을 버터와 바꾸셨고요.
+stay | {m1}, my brother, came home from Russia in 1955. He'd learned to sit with his back to the wall. || 남동생 {m1}[은] 1955년에야 러시아에서 돌아왔어요. 늘 벽을 등지고 앉더라고요.
+
+= german silesia | 1908-1940 | 1945-1960 | Breslau~브레슬라우,a village in East Prussia~동프로이센의 마을
+1945 5-37 | In January 1945 we walked out of {place} with a handcart. It was twenty below, and we had left the lamp on. || 1945년 1월에 손수레를 끌고 {place}[을] 떠났어요. 영하 이십 도였는데, 불을 켜 놓고 나왔죠.
+1947 7-39 | We were four to a room with a farmer who had not asked for us. || 농가 방 하나에 넷이 살았어요. 주인이 우릴 원한 건 아니었죠.
+stay | The house is still there. A Polish family has it. They were put out of theirs as well. || 집은 아직 있어요. 폴란드 식구가 산대요. 그 사람들도 쫓겨온 거였고요.
+
+= german later | 1937-1975 | 1961-1997 | Hamburg~함부르크,Kiel~킬,Leipzig~라이프치히
++9 | I grew up in {place}, in a new street with old furniture. || {place}에서 자랐어요. 거리는 새것인데 가구는 다 헌것이었죠.
+1961 6-30 | In August 1961 my aunt was visiting us for the weekend. She stayed for good. || 1961년 8월에 이모가 주말을 지내러 왔다가, 장벽이 생겨 영영 눌러앉으셨어요.
+1968 14-30 | I asked my father what he had done, in 1968, at supper. We finished the meal. || 1968년 저녁 식탁에서 아버지께 그때 뭘 하셨느냐고 물었어요. 밥은 마저 먹었죠.
+1989 12-60 | I drove to Berlin in November 1989 and hit a wall with a borrowed hammer. || 1989년 11월에 베를린으로 차를 몰고 가서 빌린 망치로 장벽을 쳤어요.
+stay | My parents still set the table for four on Sundays. || 부모님은 일요일마다 아직 네 사람 상을 차리세요.
+
+= hungarian rising | 1908-1948 | 1956-1960 | the Eighth District of Budapest~부다페스트 8구역,Gyor~죄르
+1944 5-36 | We were in a cellar in Pest for the winter of 1944. Two armies upstairs, and one bucket. || 1944년 겨울을 페스트의 지하실에서 났어요. 위에는 군대가 둘, 아래엔 양동이 하나였죠.
+1951 8-40 | In 1951 they came for the man downstairs, for owning a second typewriter. || 1951년에 아래층 남자를 잡아갔어요. 타자기가 두 대라는 이유로요.
+1956 9-45 | On 23 October 1956 I went out to buy bread and there was a march, so I marched. || 1956년 10월 23일에 빵을 사러 나갔다가 행진이 있길래 같이 걸었어요.
+stay | My mother didn't come. She said somebody has to water things. || 어머니는 안 오셨어요. 화분에 물 줄 사람은 있어야 한다면서요.
+
+= hungarian later | 1940-1978 | 1961-1997 | Szeged~세게드,Budapest~부다페스트
++10 | I grew up in {place}, two rooms and a grandmother. || {place}에서 자랐어요. 방 두 칸에 할머니까지요.
+1973 14-34 | You could travel every third year, in the seventies. I spent the two between with an atlas. || 칠십년대엔 삼 년에 한 번 여행이 됐어요. 나머지 두 해는 지도책을 보며 지냈죠.
+1989 11-50 | In August 1989 there was a picnic on the border and people simply walked through it. || 1989년 8월에 국경에서 소풍이 열렸는데, 사람들이 그냥 걸어서 넘어갔어요.
+stay | My father writes to ask if the money is real yet. || 아버지는 이제 돈벌이가 되느냐고 편지로 물으세요.
+
+= jewish vienna | 1890-1935 | 1933-1950 | the Leopoldstadt in Vienna~빈의 레오폴트슈타트,Berlin~베를린,Prague~프라하
+1938 4-45 | In March 1938 the neighbours put out flags. I hadn't known they had any. || 1938년 3월에 이웃들이 깃발을 내걸었어요. 그런 게 있는 줄도 몰랐죠.
+1938 6-45 | They smashed the shop on the ninth of November. My father swept the glass, because it was his pavement. || 11월 9일에 가게가 부서졌어요. 아버지는 유리를 쓸어 담으셨죠. 우리 집 앞이라고요.
+stay | My parents' last letter is from 1942. Twenty-five words, through the Red Cross. I know them all. || 부모님의 마지막 편지는 1942년 거예요. 적십자를 통해 온 스물다섯 단어인데, 다 외워요.
+
+= jewish later | 1936-1980 | 1951-1997 | Stamford Hill~런던 스탬퍼드 힐,Leeds~리즈
++8 | I grew up in {place}, over a tailor's, with a sewing machine for a lullaby. || {place} 양복점 위층에서 자랐어요. 재봉틀 소리가 자장가였죠.
++13 | I did my portion at thirteen, with a sore throat. My grandfather wept, and he never said which bit. || 열세 살 성인식 때 목이 쉰 채 낭독했어요. 할아버지가 우셨는데, 어느 대목 때문인지는 말씀 안 하셨죠.
+stay | My sister {f1} still lives round the corner from where we were born, and thinks this is the seaside. || 여동생 {f1}[은] 아직 태어난 동네에 살아요. 여기는 놀러 오는 바닷가인 줄 알고요.
+
+= jamaican portland | 1905-1950 | 1950-1973 | Portland, on the wet side of the island~섬에서 비 많은 쪽 포틀랜드,St Elizabeth~세인트엘리자베스,a yard off Spanish Town Road in Kingston~킹스턴 스패니시타운 로드 옆 골목
++9 | I grew up in {place}. I went to school with my shoes in my hand, to save them. || {place}에서 자랐어요. 신발 닳을까 봐 손에 들고 학교에 갔죠.
+1944 7-40 | The hurricane of 1944 took every banana tree my father had. He sat on the step and laughed. || 1944년 허리케인에 아버지 바나나 나무가 다 쓰러졌어요. 아버지는 문간에 앉아 웃으셨죠.
+1951 6-46 | Hurricane Charlie took the roof in August 1951, and we could see the stars it had been hiding. || 1951년 8월 허리케인 찰리에 지붕이 날아갔어요. 그 덕에 별이 보이더라고요.
+1954 18-45 | They were selling passages to England in 1954 for seventy-five pounds. My grandmother sold a cow. || 1954년에 영국 가는 뱃삯이 칠십오 파운드였어요. 할머니가 소를 파셨죠.
+stay | I left {f1} with my mother, for two years, I said. It was six. || {f1}[을] 어머니께 맡기고 이 년만이라고 했는데, 육 년이 됐어요.
+
+= jamaican later | 1944-1980 | 1974-1997 | Montego Bay~몬테고베이,Kingston~킹스턴
++8 | I grew up in {place}. My aunt in England was a parcel at Christmas. || {place}에서 자랐어요. 영국 사는 고모는 크리스마스마다 오는 소포였죠.
+1962 6-20 | I waved a new flag in August 1962 till the stick broke. || 1962년 8월에 새 국기를 막대가 부러질 때까지 흔들었어요.
+1980 10-40 | The election of 1980 had shooting in it. We slept on the floor, under the window. || 1980년 선거 땐 총소리가 났어요. 창문 아래 바닥에서 잤죠.
+stay | My mother has the house, and a light on the porch she says is for me. || 어머니는 그 집에 계세요. 현관 불은 저 오라고 켜 두신대요.
+
+= islands bridgetown | 1905-1955 | 1950-1973 | St Philip, in Barbados~바베이도스 세인트필립,Bridgetown~브리지타운,Castries, in St Lucia~세인트루시아 캐스트리스
++10 | I cut cane in the holidays from ten years old, behind my uncle, to stay out of the swing. || 열 살 때부터 방학이면 사탕수수를 벴어요. 칼에 안 맞게 삼촌 뒤에 서서요.
+1937 8-40 | In July 1937 there were riots in Bridgetown over bread. My father came home without his cart. || 1937년 7월에 빵 때문에 브리지타운에서 폭동이 났어요. 아버지는 수레를 잃고 돌아오셨죠.
+1955 17-45 | A man from London Transport came to the island in 1955 and measured us against a door. || 1955년에 런던 교통국 사람이 와서 문틀에 대고 우리 키를 쟀어요.
+stay | My father had my photograph in his Bible. He'd marked the page I was on. || 아버지는 제 사진을 성경에 끼워 두셨대요. 제가 꽂힌 쪽에 표시까지 하고요.
+
+= islands later | 1945-1980 | 1974-1997 | Port of Spain~포트오브스페인,Roseau, in Dominica~도미니카 로조
++8 | I grew up in {place}, in a house on legs. || {place}[의] 기둥 위에 지은 집에서 자랐어요.
+1979 6-40 | Hurricane David went over Dominica in August 1979. Afterwards every tree looked like a finger. || 1979년 8월 허리케인 데이비드가 지나가고 나니 나무가 다 손가락처럼 섰더라고요.
+stay | My grandmother still has my school hat, on a nail. || 할머니는 제 학교 모자를 못에 걸어 두셨어요.
+
+= punjabi partition | 1905-1946 | 1950-1980 | a canal village near Lyallpur~라이얄푸르 근처 운하 마을,Sialkot~시알코트,Sheikhupura~셰이쿠푸라
+1947 3-42 | In August 1947 we left {place} in a line of bullock carts forty miles long. My grandmother locked the door and brought the key. || 1947년 8월에 소달구지 행렬에 섞여 {place}[을] 떠났어요. 행렬이 육십 킬로미터였죠. 할머니는 문을 잠그고 열쇠를 챙기셨어요.
+1948 4-43 | They gave us a field near Jullundur that had been somebody else's. His plough was still in it. || 줄룬두르 근처에 밭을 받았어요. 남의 밭이었죠. 그 사람 쟁기가 아직 꽂혀 있더라고요.
+1953 17-45 | Five of us and six acres. You do the sum, and one of you buys a ticket. || 땅은 여섯 에이커, 형제는 다섯이었어요. 계산해 보면 한 명은 표를 사야 했죠.
+stay | {m1}, my brother, farms it still. I paid for the tubewell, and he named a buffalo after me. || 남동생 {m1}[이] 아직 농사를 지어요. 우물 값은 제가 냈고, 물소한테 제 이름을 붙였대요.
+
+= punjabi later | 1938-1980 | 1960-1997 | a village outside Jullundur~줄룬두르 변두리 마을,Ludhiana~루디아나,Phagwara~파그와라
++8 | I grew up in {place}. The wheat came up to my chin. || {place}에서 자랐어요. 밀이 턱까지 올라왔죠.
+1965 7-40 | In September 1965 the planes came over so low the goats lay down. || 1965년 9월 전쟁 때 비행기가 어찌나 낮게 나는지 염소들이 엎드렸어요.
+1984 6-45 | After June 1984 my grandfather stopped reading the newspaper and only turned the pages. || 1984년 6월 뒤로 할아버지는 신문을 읽지 않고 넘기기만 하셨어요.
+stay | My mother puts the telephone on the roof, for a better line. || 어머니는 잘 들리라고 전화기를 옥상에 올려놓으세요.
+
+= mirpuri dam | 1912-1955 | 1958-1975 | old Mirpur, that's under the lake now~이제 호수에 잠긴 옛 미르푸르,Dadyal~다디알,a village above the Jhelum~젤룸강 위쪽 마을
+1947 5-35 | In the autumn of 1947 the men went up the hill with shotguns, and I minded the animals. || 1947년 가을에 어른들은 엽총을 들고 산으로 가고, 저는 가축을 봤어요.
+1960 8-48 | They came with poles in 1960 to show where the water would be. One was in our kitchen. || 1960년에 물이 어디까지 찰지 말뚝을 박으러 왔어요. 하나는 우리 부엌에 박혔죠.
+1967 10-55 | The lake filled in 1967. In a dry year you can see the top of the shrine. || 1967년에 호수가 찼어요. 가물면 사당 꼭대기가 보인대요.
+stay | My father wouldn't take the new plot. He said he'd wait for the old one to dry. || 아버지는 새 땅을 안 받으셨어요. 옛 땅이 마를 때까지 기다리겠다고요.
+
+= mirpuri later | 1940-1980 | 1969-1997 | New Mirpur~뉴미르푸르,Kotli~코틀리
++8 | I grew up in {place}. Every third house had somebody in England and a painted gate. || {place}에서 자랐어요. 세 집에 한 집은 영국에 간 식구가 있어서 대문에 칠을 했죠.
+1971 8-45 | In December 1971 we painted the headlamps blue and listened to the wireless under a quilt. || 1971년 12월 전쟁 때 전조등을 파랗게 칠하고 이불 밑에서 라디오를 들었어요.
+stay | I was married by telephone, and met the face at the airport. || 전화로 혼례를 올리고, 얼굴은 공항에서 처음 봤어요.
+
+= gujarati uganda | 1905-1968 | 1971-1976 | Kampala~캄팔라,Jinja, on the lake~호숫가 진자,Mbale~음발레
++9 | I grew up in {place}, behind my father's counter, on a sack of sugar. || {place}에서 자랐어요. 아버지 가게 계산대 뒤 설탕 자루 위에서요.
+1962 6-55 | We stayed up for midnight on 9 October 1962, to see the new flag. We thought it was ours as well. || 1962년 10월 9일 자정에 새 국기를 보려고 안 자고 기다렸어요. 우리 깃발이기도 한 줄 알았죠.
+1972 5-65 | On 4 August 1972 the General said he'd had a dream about us. Ninety days. || 1972년 8월 4일에 장군이 우리 꿈을 꿨대요. 구십 일 안에 나가라더라고요.
+1972 6-65 | At the last roadblock a soldier took my mother's bangles. He helped her with the clasp. || 마지막 검문소에서 군인이 어머니 팔찌를 가져갔어요. 고리는 친절하게 풀어 주더라고요.
+stay | The shop's still there, I'm told, with our name painted out, and it comes through when it rains. || 가게는 아직 있대요. 이름은 페인트로 지웠는데 비가 오면 비쳐 보인다더라고요.
+
+= gujarati kenya | 1905-1962 | 1963-1971 | Nairobi~나이로비,Mombasa~몸바사
++8 | I grew up in {place}. My father kept the railway's accounts and could smell a wrong figure. || {place}에서 자랐어요. 아버지는 철도 회계를 보셨는데, 틀린 숫자는 냄새로 아셨죠.
+1963 6-55 | In December 1963 they asked us which passport. We had two years to think, and we thought for all of it. || 1963년 12월에 어느 여권을 갖겠느냐고 묻더라고요. 이 년 안에 정하랬는데, 이 년을 꽉 채워 고민했어요.
+stay | {m1} took the Kenyan one. He's got a hardware shop and a garden, and he's never once said so. || {m1}[은] 케냐 여권을 골랐어요. 철물점도 있고 정원도 있는데, 한 번도 자랑을 안 하더라고요.
+
+= gujarati village | 1935-1980 | 1973-1997 | Navsari~나브사리,a village near Bardoli~바르돌리 근처 마을,Rajkot~라지코트
++8 | I grew up in {place}, in a house with a swing in the front room. || {place}에서 자랐어요. 거실에 그네가 있는 집이었죠.
+1968 7-35 | The Tapi came over its banks in 1968 and left a fish in the post office. || 1968년에 타피강이 넘쳐서 우체국에 물고기가 남았어요.
+stay | My mother rings on Sundays, before the rates go up, and says it all in one breath. || 어머니는 일요일마다 요금 오르기 전에 전화해서 한숨에 다 말씀하세요.
+
+= sylheti seaman | 1905-1948 | 1948-1975 | a village on the Surma~수르마강 가의 마을,Beanibazar~베아니바자르,Moulvibazar~물비바자르
+1943 6-38 | In 1943 there was no rice at any price, and people walked to Calcutta and sat down. || 1943년엔 돈을 줘도 쌀이 없었어요. 사람들이 캘커타까지 걸어가 주저앉았죠.
+1955 17-45m | I signed on at Calcutta in 1955, below decks. A hundred and thirty in the shade, and no shade. || 1955년에 캘커타에서 배를 탔어요. 기관실이요. 그늘도 없는데 오십사 도였죠.
+stay | My brother {m1} has the paddy. Half the roof is my wages and half is his opinion. || 논은 남동생 {m1}[이] 지어요. 지붕 절반은 제 월급이고, 절반은 동생 고집이죠.
+
+= sylheti liberation | 1930-1980 | 1970-1997 | Jagannathpur~자간나트푸르,Bishwanath~비슈와나트,Sylhet town~실레트 시내
++8 | I grew up in {place}. In the rains we went to school by boat, and tied it to the desk leg, nearly. || {place}에서 자랐어요. 우기엔 배를 타고 학교에 갔죠.
+1971 5-41 | In 1971 we walked to India with a cooking pot, and walked back to a country with a new name. || 1971년에 솥 하나 들고 인도까지 걸어갔다가, 이름이 새로 생긴 나라로 걸어서 돌아왔어요.
+1974 5-44 | In the hungry autumn of 1974 my mother gave the good rice to a stranger with twins. || 1974년 배고프던 가을에 어머니는 좋은 쌀을 쌍둥이 안은 낯선 사람한테 주셨어요.
+stay | My father's grave has a wall round it now. I paid for the wall, from photographs. || 아버지 무덤에 이제 담이 있어요. 사진만 보고 제가 돈을 냈죠.
+
+= cypriot fifties | 1905-1955 | 1950-1973 | Kakopetria, up in the mountains~산골 카코페트리아,Larnaca~라르나카,a village in the Karpas~카르파스반도의 마을
++9 | I grew up in {place}. I had a donkey called Churchill, who didn't move for anybody. || {place}에서 자랐어요. 당나귀 이름이 처칠이었는데, 누가 와도 꿈쩍을 안 했죠.
+1956 9-50 | In 1956 English boys with rifles searched our olive jars. One of them burst out laughing, and then he looked frightened. || 1956년에 총을 든 영국 청년들이 올리브 단지를 뒤졌어요. 하나가 웃음을 터뜨리더니 곧 겁먹은 얼굴이 되더라고요.
+stay | {f1} married in the village and never forgave me for the weather I live in. || {f1}[은] 마을에서 결혼했어요. 이런 날씨에 사는 저를 아직도 용서 안 하죠.
+
+= cypriot famagusta | 1920-1972 | 1974-1990 | Famagusta~파마구스타,Kyrenia~키레니아,Morphou~모르푸
++8 | I grew up in {place}, near enough to the sea to know the time by it. || {place}에서 자랐어요. 바다만 봐도 몇 시인지 알 만큼 가까웠죠.
+1974 5-55 | On 14 August 1974 the planes came at breakfast. We took the baby's bag and the keys, for a few days. || 1974년 8월 14일 아침 먹을 때 비행기가 왔어요. 며칠이면 될 줄 알고 아기 가방과 열쇠만 챙겼죠.
+1974 6-55 | We were in a tent at Dherynia that winter. You could see our street from it. || 그해 겨울은 데리니아 천막에서 났어요. 거기서 우리 동네가 보였죠.
+stay | {m1}, my cousin, is one of the missing. His mother still irons for him. || 사촌 {m1}[은] 실종자예요. 이모는 아직도 그 애 옷을 다리세요.
+
+= turkish cyprus | 1910-1965 | 1953-1980 | the Turkish quarter of Nicosia~니코시아 튀르크인 구역,a mixed village near Paphos~파포스 근처 두 민족이 섞여 살던 마을,Limassol~리마솔
++9 | I grew up in {place}. We borrowed each other's pans for weddings, theirs and ours. || {place}에서 자랐어요. 서로 잔치 때 냄비를 빌려 쓰던 사이였죠.
+1963 5-50 | At Christmas 1963 the shooting began, and by the new year we were in a school with four hundred others. || 1963년 크리스마스에 총소리가 나기 시작했고, 새해엔 사백 명과 함께 학교 건물에 있었어요.
+1974 8-60 | In 1974 we went north under blankets in a lorry. They gave us a house with somebody's soup in it. || 1974년에 트럭에서 담요를 뒤집어쓰고 북쪽으로 갔어요. 배정받은 집엔 누가 먹던 수프가 남아 있었죠.
+stay | {m1} lives in a Greek man's house in the north. He's kept the man's photographs in a drawer, in case. || {m1}[은] 북쪽에서 그리스 사람 집에 살아요. 혹시 몰라 그 사람 사진을 서랍에 간수해 뒀대요.
+
+= turkish mainland | 1940-1980 | 1969-1997 | Kayseri~카이세리,Trabzon~트라브존,Istanbul~이스탄불
++9 | I grew up in {place}, over a tailor who paid us in buttons. || {place}에서 자랐어요. 아래층 재단사가 심부름값을 단추로 줬죠.
+1980 8-45 | On 12 September 1980 there was marching music on the radio and nobody at the bus stop. || 1980년 9월 12일에 라디오에선 군가가 나오고 정류장엔 아무도 없었어요.
+stay | My father says he'll visit when they build a bridge. || 아버지는 다리가 놓이면 오시겠대요.
+
+= hongkong territories | 1905-1965 | 1955-1985 | San Tin, in the New Territories~홍콩 신계의 산틴,a duck farm near Yuen Long~위안룽 근처 오리 농장,Sha Tau Kok~사타우콕
++8 | I grew up in {place}. The village had one surname and two opinions. || {place}에서 자랐어요. 온 마을이 한 성씨인데 의견은 늘 둘이었죠.
+1941 5-36 | They came over the border in December 1941. My grandmother put soot on the girls' faces. || 1941년 12월에 일본군이 넘어왔어요. 할머니는 여자애들 얼굴에 검댕을 칠하셨죠.
+1962 6-55 | In May 1962 the hills were full of people from the other side, and we cooked rice in the bath. || 1962년 5월에 국경 산마다 넘어온 사람들이 가득했어요. 우린 목욕통에다 밥을 지었죠.
+stay | The land's still ours. {m1} grows containers on it. || 땅은 아직 우리 거예요. {m1}[이] 거기에 컨테이너를 쌓아 두고 세를 받죠.
+
+= hongkong city | 1928-1978 | 1970-1997 | Shek Kip Mei~섹킵메이,Kwun Tong~쿤통,Wan Chai~완차이
+1953 4-25 | The huts at Shek Kip Mei burned on Christmas night 1953. I was found holding a chicken. || 1953년 크리스마스 밤에 섹킵메이 판자촌이 불탔어요. 전 닭 한 마리를 안고 있었대요.
+1967 6-39 | In 1967 there were bombs in the street marked 'compatriots keep away'. You read them quickly. || 1967년엔 ‘동포는 비키시오’라고 적힌 폭탄이 길에 있었어요. 얼른 읽어야 했죠.
+1984 8-55 | In 1984 they signed a paper about us, and my father got out the suitcases and dusted them. || 1984년에 우리 앞날을 정한 서류에 서명하자, 아버지는 여행 가방을 꺼내 먼지를 터셨어요.
+stay | My mother won't leave. She's got mah-jong on Tuesdays, whatever flag it is. || 어머니는 안 떠나신대요. 깃발이 뭐든 화요일엔 마작을 해야 하니까요.
+
+= chinese_sea canton | 1880-1935 | 1900-1997 | a village near Toishan~타이산 근처 마을,Canton~광둥
++12 | I went to sea from {place} at twelve, to peel things. || 열두 살에 {place}에서 배를 탔어요. 껍질 벗기는 일부터 했죠.
+1942 16-60m | I was in the Atlantic in 1942. We were paid less than the others, and sank at the same speed. || 1942년에 대서양에 있었어요. 품삯은 남들보다 적었는데, 가라앉는 속도는 같더라고요.
+1946 14-65 | In 1946 they sent the Chinese seamen away from Liverpool in one night, and didn't tell the wives. || 1946년에 리버풀의 중국 선원들을 하룻밤에 내보냈어요. 아내들한테는 알리지도 않고요.
+stay | There was a brother. The letters stopped in 1966. || 형제가 하나 있었어요. 편지는 1966년에 끊겼죠.
+
+= yemeni stokers | 1880-1945 | 1905-1997 | a terrace village in the hills above Taiz~타이즈 위쪽 계단밭 마을,Aden~아덴
++13 | I walked down to Aden from {place}, six days, behind a camel that knew the way. || {place}에서 아덴까지 엿새를 걸어 내려갔어요. 길 아는 낙타 뒤를 따라서요.
+1943 17-60m | I was torpedoed in 1943, off Freetown. I still can't sit with my back to water. || 1943년 프리타운 앞바다에서 어뢰를 맞았어요. 아직도 물을 등지고는 못 앉아요.
+stay | My brother keeps my terrace dug, and sends me a bag of the coffee with a stone in it, to tease me. || 형제가 제 밭을 일궈 주고, 커피에 돌멩이 하나를 섞어 보내요. 놀리느라고요.
+
+= portuguese madeira | 1920-1978 | 1950-1997 | Camara de Lobos, in Madeira~마데이라 카마라 데 로부스,Funchal~푼샬
++9 | I grew up in {place}. We carried earth up the hill in baskets, and the rain brought it down again. || {place}에서 자랐어요. 바구니로 흙을 져 올리면 비가 도로 쓸어 내렸죠.
+1965 17-30m | They wanted me for Angola in 1965. I'd nothing against Angola. || 1965년에 앙골라 전쟁에 나가라더라고요. 전 앙골라에 유감이 없었는데요.
+1974 8-55 | On 25 April 1974 there were flowers in the rifles, on television. My mother thought it was a wedding. || 1974년 4월 25일 텔레비전에 꽃 꽂은 총이 나왔어요. 어머니는 결혼식인 줄 아셨죠.
+stay | My mother has kept my bed made since I left. || 어머니는 제가 떠난 뒤로 제 침대를 매일 정리하세요.
+
+= spanish galicia | 1918-1975 | 1950-1997 | a village near Lugo, in Galicia~갈리시아 루고 근처 마을,Vigo~비고
+1937 6-20 | The schoolmaster was taken out of class in 1937. He'd put the chalk down very neatly. || 1937년에 수업 중이던 선생님이 끌려가셨어요. 분필을 아주 반듯이 내려놓으시더라고요.
++10 | I grew up in {place}. It rained so much we had a word for each sort. || {place}에서 자랐어요. 비가 하도 와서 비마다 이름이 따로 있었죠.
+1975 9-55 | In November 1975 they said on the wireless that he was dead, and nobody in the bar would be the first to order. || 1975년 11월에 라디오에서 총통이 죽었다는데, 술집에서 아무도 먼저 술을 못 시키더라고요.
+stay | {f1} keeps the cow, and the house, and count. || {f1}[이] 소도 집도 지켜요. 제가 안 온 햇수도 세고 있고요.
+
+= chilean coup | 1925-1970 | 1973-1985 | Valparaiso~발파라이소,Concepcion~콘셉시온
++9 | I grew up in {place}, on a hill you went up by lift. || {place}에서 자랐어요. 승강기를 타고 올라가는 언덕이었죠.
+1970 9-45 | In September 1970 we danced in the street till the milk came. || 1970년 9월에 우유 배달이 올 때까지 거리에서 춤을 췄어요.
+1973 6-48 | On 11 September 1973 I burned my books in the bath. It takes longer than you'd think. || 1973년 9월 11일에 욕조에서 책을 태웠어요. 생각보다 오래 걸리더라고요.
+1974 18-49 | I was held for five months in 1974. I can tell you the ceiling. || 1974년에 다섯 달 갇혀 있었어요. 천장이라면 다 설명할 수 있죠.
+stay | {m1} was a student. He has a street named after him now, a small one. || {m1}[은] 학생이었어요. 이젠 그 이름을 딴 거리가 있어요. 작은 거리죠.
+
+= vietnamese boat | 1920-1978 | 1977-1990 | Haiphong~하이퐁,Cholon, in Saigon~사이공 쩌런,Nam Dinh~남딘
++8 | I grew up in {place}. I could tell the planes apart by my teeth. || {place}에서 자랐어요. 이가 떨리는 걸로 비행기를 구별했죠.
+1972 5-50 | At Christmas 1972 we slept in a hole in the pavement with a lid. || 1972년 크리스마스엔 뚜껑 달린 길바닥 구덩이에서 잤어요.
+1975 6-55 | In April 1975 the street changed its flags twice in a morning. || 1975년 4월엔 아침나절에 깃발이 두 번이나 바뀌었어요.
+1979 5-58 | In 1979 we paid in gold for a place on a boat, and the engine stopped on the second day. || 1979년에 금을 주고 배를 탔는데, 이틀째에 엔진이 멈췄어요.
+stay | {f1} was on the other boat. We've put a chair for her every new year. || {f1}[은] 다른 배에 탔어요. 설날마다 의자를 하나 놓아 두죠.
+
+= iranian tehran | 1920-1978 | 1978-1997 | Tehran~테헤란,Shiraz~시라즈,Abadan~아바단
++8 | I grew up in {place}, in a house with a pool and eleven cousins in it. || {place}에서 자랐어요. 연못이 있고 사촌 열하나가 들어 있는 집이었죠.
+1978 9-55 | At Abadan the cinema burned with the people inside, in August 1978. After that nobody was neutral. || 1978년 8월 아바단에서 극장이 사람들과 함께 불탔어요. 그 뒤로 중립은 없었죠.
+1980 6-60 | In September 1980 the war came while I was putting covers on school books. || 1980년 9월, 교과서에 겉장을 싸고 있는데 전쟁이 났어요.
+stay | My father looks after the pool. There are goldfish in it now, and one cousin. || 아버지가 연못을 돌보세요. 이젠 금붕어랑 사촌 하나만 남았죠.
+
+= ghanaian accra | 1925-1978 | 1955-1997 | Cape Coast~케이프코스트,Kumasi~쿠마시,Tema~테마
++9 | I grew up in {place}. My mother traded cloth, and measured everybody with her eyes. || {place}에서 자랐어요. 어머니는 옷감 장사를 하셨는데, 눈으로 사람 치수를 다 재셨죠.
+1957 6-32 | At midnight on 6 March 1957 I was on my father's shoulders, or he was on mine, it was that sort of night. || 1957년 3월 6일 자정, 새 나라가 생기던 밤에 온 가족이 거리로 나갔어요.
+1966 8-41 | In February 1966 the President flew out, and the radio played one record all day. || 1966년 2월에 대통령이 외국에 간 사이 라디오에서 온종일 같은 음반만 틀더라고요.
+1983 9-55 | In 1983 there was no rain and a million people came home at once. We called the hollow in our necks the Rawlings chain. || 1983년엔 비도 없는데 백만 명이 한꺼번에 돌아왔어요. 앙상한 목뼈를 대통령 목걸이라고 불렀죠.
+stay | {f1} is raising my sister's three and my one. I send shoes, and guess the sizes. || {f1}[이] 조카 셋과 제 아이 하나를 키워요. 신발을 보내는데, 치수는 짐작이죠.
+
+= nigerian biafra | 1920-1966 | 1960-1997 | Enugu~에누구,Aba~아바,Port Harcourt~포트하커트
+1960 6-40 | On 1 October 1960 every child in {place} was given a cup with a flag on it. I had mine till the war. || 1960년 10월 1일에 {place} 아이들은 국기 그려진 컵을 하나씩 받았어요. 전쟁 전까지 갖고 있었죠.
+1967 4-45 | We came back from the north in 1966 on a train that didn't stop for anyone. Then in 1967 it was war. || 1966년에 아무 데서도 안 서는 기차로 북쪽에서 돌아왔는데, 1967년에 전쟁이 났어요.
+1970 7-50 | When it ended, in January 1970, they gave everyone twenty pounds, whatever you'd had. || 1970년 1월에 전쟁이 끝나자, 얼마를 가졌든 모두에게 이십 파운드씩 주더라고요.
+stay | My brother {m1} was nine. We don't say of what. || 남동생 {m1}[은] 아홉 살이었어요. 무엇 때문인지는 말 안 해요.
+
+= nigerian lagos | 1930-1978 | 1960-1997 | Lagos~라고스,Ibadan~이바단,Abeokuta~아베오쿠타
++9 | I grew up in {place}. My father was a headmaster, at home as well. || {place}에서 자랐어요. 아버지는 교장이셨는데, 집에서도 교장이셨죠.
+1973 7-45 | We changed to driving on the right in 1972. It took my uncle till 1974. || 1972년에 우측통행으로 바뀌었는데, 삼촌은 1974년에야 익숙해지셨어요.
+1993 15-60 | They held an election in June 1993 and then decided they hadn't. || 1993년 6월에 선거를 하더니, 안 한 걸로 하자더라고요.
+stay | My mother has a cupboard of things I've to take back when I come. || 어머니 찬장엔 제가 오면 가져가야 할 것들이 가득해요.
+
+= tamil jaffna | 1925-1978 | 1983-1997 | Jaffna~자프나,Point Pedro~포인트페드로,Vavuniya~바부니야
++8 | I grew up in {place}. My grandfather cycled to school every day until he was the inspector of it. || {place}에서 자랐어요. 할아버지는 자전거로 학교에 다니다가 장학사가 되셨죠.
+1981 6-50 | The library burned in June 1981, ninety-seven thousand books. There was ash on the washing for a week. || 1981년 6월에 도서관이 불탔어요. 책이 구만 칠천 권이었죠. 일주일 내내 빨래에 재가 앉았어요.
+1983 6-55 | In July 1983 a neighbour in Colombo, a Sinhalese lady, hid us in her bathroom for three days, and burned her toast to hide the smell of our cooking. || 1983년 7월에 콜롬보의 싱할라 이웃 아주머니가 사흘을 욕실에 숨겨 줬어요. 우리 밥 냄새를 감추려고 토스트를 태우면서요.
+stay | My mother stayed with the well. She says it's never been dry and she won't be the one to leave it. || 어머니는 우물 곁에 남으셨어요. 한 번도 마른 적 없는 우물을 버릴 순 없다고요.
+
+= kurdish village | 1925-1980 | 1978-1997 | a village above Lice~리제 위쪽 마을,a village near Pazarcik~파자르즉 근처 마을,Diyarbakir~디야르바크르
++7 | I learned Turkish at school, in {place}, with a ruler. || {place} 학교에서 자로 맞으며 터키 말을 배웠어요.
+1980 7-50 | After September 1980 they came at night for my uncle and brought him back in the spring, very polite. || 1980년 9월 뒤로 밤에 삼촌을 데려가더니 봄에 돌려보냈어요. 아주 공손한 사람이 돼서요.
+1988 8-60 | In 1988 people came over the mountain from Iraq, and couldn't stop washing their eyes. || 1988년에 이라크에서 산을 넘어온 사람들이 계속 눈을 씻었어요.
+stay | My mother is in a flat in Izmir with a goat on the balcony. || 어머니는 이즈미르 아파트에서 발코니에 염소를 키우며 사세요.
+
+= somali hargeisa | 1915-1984 | 1986-1997 | Hargeisa~하르게이사,Burao~부라오,Berbera~베르베라
++8 | I grew up in {place}. My grandmother owned forty camels and would tell you about each. || {place}에서 자랐어요. 할머니는 낙타가 마흔 마리였는데, 한 마리씩 다 얘기해 주셨죠.
+1977 6-50 | In 1977 the lorries went to the Ogaden with my cousins singing on them. || 1977년에 사촌들이 노래를 부르며 트럭을 타고 오가덴으로 갔어요.
+1988 4-70 | In May 1988 the planes took off from our own airport and bombed our own town. || 1988년 5월에 우리 도시 공항에서 뜬 비행기가 우리 도시를 폭격했어요.
+1989 5-70 | We were a year in the camp at Hartisheikh. There were four hundred thousand of us and one tree, and it had a doctor under it. || 하르티셰이크 난민촌에서 일 년을 지냈어요. 사십만 명에 나무 한 그루였는데, 그 밑에 의사가 있었죠.
+stay | {m1} went back in 1991 and is making bricks. He says there's a great call for them. || {m1}[은] 1991년에 돌아가서 벽돌을 만들어요. 주문이 많대요.
+
+= bosnian prijedor | 1915-1988 | 1992-1997 | Prijedor~프리예도르,Banja Luka~바냐루카,Foca~포차
++9 | I grew up in {place}. We had three sorts of holiday and went to all the dinners. || {place}에서 자랐어요. 명절이 세 종류였는데, 잔칫상엔 다 갔죠.
+1984 6-60 | I sold tickets, or tried to get one, for the Olympics in Sarajevo in 1984. I forget which. We were all so pleased. || 1984년 사라예보 올림픽 때 온 나라가 들떴어요. 표를 사려고 밤새 줄을 섰죠.
+1992 4-75 | In May 1992 they told us on the radio to hang a white sheet from the window. It was my mother's good one. || 1992년 5월에 라디오에서 창문에 흰 천을 걸라더라고요. 어머니가 아끼던 홑이불이었어요.
+stay | My neighbour {m1} of thirty years has my television. He waved from the window with it on behind him. || 삼십 년 이웃 {m1}[이] 우리 텔레비전을 갖고 있어요. 켜 놓은 채 창가에서 손을 흔들더라고요.
+
+= korean elder | 1925-1950 | 1988-1997 | Pyongyang~평양,Kaesong~개성,Busan~부산
+1950 3-25 | In the winter of 1950 I came south on the roof of a train, tied to my mother with a scarf. || 1950년 겨울에 기차 지붕에 올라 남쪽으로 왔어요. 목도리로 어머니한테 묶인 채로요.
+1960 10-35 | I was a student in April 1960. We walked arm in arm, and the one on the outside didn't come home. || 1960년 4월에 학생이었어요. 팔짱을 끼고 걸었는데, 맨 바깥쪽 친구는 집에 못 돌아왔죠.
+1983 33-58 | In the summer of 1983 we watched the television for four months, for my sister's face. || 1983년 여름, 이산가족 방송을 넉 달이나 봤어요. 동생 얼굴을 찾으면서요.
+stay | I have a sister in the north. She'd be {sis}. || 북에 여동생이 하나 있어요. 살아 있으면 {sis}살이죠.
+
+= korean younger | 1951-1996 | 1988-1997 | Daegu~대구,Seoul~서울,Changwon~창원,Gwangju~광주
++8 | I grew up in {place}. The house was cold and the floor was warm, and I've been looking for a floor like it here. || {place}에서 자랐어요. 집은 추운데 방바닥은 따뜻했죠. 여기선 그런 바닥을 못 찾았어요.
+1987 14-36 | In June 1987 I was in the street with everyone, in office shoes, with toothpaste under my eyes for the gas. || 1987년 6월에 다들 거리로 나갔어요. 구두 신고, 최루탄 때문에 눈 밑에 치약을 바르고요.
+1988 6-37 | In September 1988 the whole world came to our town for a fortnight, and my mother swept the alley twice a day. || 1988년 9월엔 온 세상이 두 주 동안 우리나라에 왔죠. 어머니는 골목을 하루 두 번씩 쓰셨어요.
+stay | My parents send laver and red pepper by air. The parcel costs more than the dinner. || 부모님이 김이랑 고춧가루를 항공편으로 보내 주세요. 배송비가 밥값보다 더 들죠.
+
+= filipino iloilo | 1925-1978 | 1970-1997 | Iloilo~일로일로,Cebu~세부,a rice town in Pangasinan~판가시난의 논마을
++9 | I grew up in {place}. There were nine of us and one good dress, and we all had a turn at it. || {place}에서 자랐어요. 아홉 남매에 고운 옷 한 벌, 다 돌려 입었죠.
+1972 7-45 | In September 1972 the television went blank. My father said good, eat your dinner. || 1972년 9월에 텔레비전 화면이 꺼졌어요. 아버지는 잘됐다, 밥이나 먹어라 하셨죠.
+1986 10-55 | In February 1986 the nuns sat down in front of the tanks, and one of them was my aunt. || 1986년 2월에 수녀님들이 탱크 앞에 앉았는데, 그중 한 분이 우리 이모였어요.
+stay | My son {m1} is with my mother. I know his shoe size by post. || 아들 {m1}[은] 어머니가 키우세요. 발 치수는 편지로 알죠.
+
+= french coast | 1935-1980 | 1960-1997 | Le Havre~르아브르,Brest~브레스트,Rouen~루앙
++8 | I grew up in {place}. The town was younger than I was. They'd just built it again. || {place}에서 자랐어요. 전쟁 뒤에 다시 지은 도시라 저보다 어렸죠.
+1968 12-33 | In May 1968 there was no school, no post and no petrol, and it was the best month of my life. || 1968년 5월엔 학교도 우편도 기름도 없었는데, 제 인생에서 제일 좋은 달이었어요.
+stay | My mother inspects my kitchen by telephone. || 어머니는 전화로 제 부엌을 검사하세요.
+
+= antipodean bush | 1930-1980 | 1960-1997 | Rockhampton~록햄프턴,Dubbo~더보,Dunedin~더니든
++8 | I grew up in {place}. The school bus was an hour and a half each way, and I drove it at thirteen. || {place}에서 자랐어요. 학교까지 버스로 한 시간 반이었는데, 열세 살 땐 제가 몰았죠.
+1974 6-40 | On Christmas Day 1974 a cyclone took Darwin away, and my uncle's boat was found in a school. || 1974년 크리스마스에 태풍이 다윈시를 쓸어 갔어요. 삼촌 배가 학교에서 나왔죠.
+stay | Mum rings at what she thinks is teatime. It's three in the morning. || 엄마는 저녁때인 줄 알고 전화하세요. 여긴 새벽 세 시죠.
+
+= maltese siege | 1900-1939 | 1910-1975 | Senglea, by the dockyard~조선소 옆 셍글레아,Valletta~발레타,Gozo~고조섬
+1942 4-42 | In 1942 we lived in a tunnel in the rock and ate from the Victory Kitchen. I still can't look at a goat. || 1942년엔 바위굴에서 살며 배급소 밥을 먹었어요. 아직도 염소는 못 쳐다봐요.
+1942 6-42 | On 15 August 1942 I saw the tanker come in with a destroyer lashed to each side. The whole island was on the walls. || 1942년 8월 15일에 유조선이 구축함 두 척에 묶여 들어오는 걸 봤어요. 온 섬 사람이 성벽에 올라가 있었죠.
+1959 12-59 | They ran down the dockyard in 1959, and you could hear the hammers thinning out. || 1959년에 조선소를 줄이자 망치 소리가 하루하루 성글어졌어요.
+stay | {f1} lights a candle for me at Santa Marija, and sends the bill. || {f1}[이] 성모 축일마다 저 대신 초를 켜고 청구서를 보내요.
+
+= maltese later | 1940-1980 | 1960-1997 | Sliema~슬리에마,Zejtun~제이툰
++8 | I grew up in {place}, on a roof, with a kite and somebody else's washing. || {place}[의] 옥상에서 자랐어요. 연이랑 남의 빨래 사이에서요.
+1979 8-39 | On 31 March 1979 the last sailors left, and my father's bar was very quiet and very clean. || 1979년 3월 31일에 마지막 수병들이 떠나고, 아버지 술집은 아주 조용하고 깨끗해졌어요.
+stay | My brother has the bar. It's a mobile phone shop. || 형제가 그 술집을 물려받았는데, 이제는 전화기 가게예요.
+
+= italian bardi | 1890-1938 | 1905-1939 | a hill village near Bardi~바르디 근처 산골
++7 | I grew up in {place}. In winter there were only women and priests, because everybody else was selling ices in Wales. || {place}에서 자랐어요. 겨울엔 여자들이랑 신부님만 남았죠. 다들 웨일스로 아이스크림을 팔러 갔거든요.
+1940 10-50 | On 10 June 1940 the policeman who bought his cornet from us every day came to take my father away. He took his helmet off to do it. || 1940년 6월 10일, 매일 우리 아이스크림을 사 먹던 순경이 아버지를 데리러 왔어요. 모자를 벗고 들어오더라고요.
+stay | There's a chapel up there with the names of the men on the Arandora Star. I look for the one I know, and then I read the others. || 고향 성당에 아란도라 스타호에서 죽은 사람들 이름이 있어요. 아는 이름을 찾고 나서, 나머지도 다 읽죠.
+
+= italian south | 1912-1975 | 1946-1997 | Montefalcione, near Avellino~아벨리노 근처 몬테팔치오네,Busso, in Molise~몰리세 부소,Agrigento~아그리젠토
+1943 5-31 | The Allies came through in September 1943. I got chewing gum and lost a door. || 1943년 9월에 연합군이 지나갔어요. 껌을 얻고 대문을 잃었죠.
+1951 15-39 | In 1951 a man set up a table in Naples and felt our arms. That was the brickworks. || 1951년에 나폴리에 웬 남자가 책상을 놓고 우리 팔뚝을 만져 봤어요. 그게 벽돌 공장이었죠.
+1980 6-60 | In November 1980 the earth shook for ninety seconds, and my school is a car park. || 1980년 11월에 땅이 구십 초 동안 흔들렸어요. 다니던 학교는 이제 주차장이죠.
++9 | I grew up in {place}. We had one pair of boots for Mass. || {place}에서 자랐어요. 미사 갈 때 신는 장화가 한 켤레뿐이었죠.
+stay | My mother salts the anchovies for me every year and nobody's allowed to touch the jar. || 어머니는 해마다 제 몫으로 멸치를 절이세요. 아무도 그 단지엔 손 못 대죠.
+
+= irish west | 1900-1955 | 1905-1972 | a farm in Mayo~메이요의 농가,Belmullet~벨멀릿,west Clare~클레어 서쪽
++7 | I grew up in {place}. Eleven at the table, and you learned to be quick or be thin. || {place}에서 자랐어요. 식탁에 열한 명이라 빠르지 않으면 말랐죠.
+1947 6-45 | The snow of 1947 was over the half-door. We dug a tunnel to the cow. || 1947년엔 눈이 문 절반까지 쌓였어요. 소한테 가려고 굴을 팠죠.
++15 | At fifteen I was footing turf for a man who paid in eggs. || 열다섯 살엔 달걀로 품삯 주는 사람 밑에서 토탄을 캤어요.
+stay | {m1} has the farm. He never said thank you for the money, and I never said it was a loan. || 농장은 {m1}[이] 물려받았어요. 돈을 보내도 고맙단 말은 없고, 저도 꿔 준 거라고 한 적은 없죠.
+
+= irish dublin | 1920-1978 | 1945-1997 | the North Strand in Dublin~더블린 노스 스트랜드,Cork city~코크 시내,Limerick~리머릭
+1941 4-20 | On the last night of May 1941 a German bomb fell on the North Strand, on a neutral country, in its nightshirt. || 1941년 5월 마지막 밤에 중립국인 우리 동네에 독일 폭탄이 떨어졌어요. 다들 잠옷 바람이었죠.
++13 | The Brothers taught me Latin and ducking. || 수사 선생님들한테 라틴어와 피하는 법을 배웠어요.
+1979 6-55 | I was one of the million in the Phoenix Park in September 1979. I saw a hat. || 1979년 9월에 교황님을 보러 피닉스 공원에 모인 백만 명 중 하나였어요. 모자만 봤죠.
+1986 17-40 | Our whole class went in 1986. We took the photograph at the airport, because everyone was there anyway. || 1986년엔 우리 반이 통째로 떠났어요. 어차피 다 모였으니 사진은 공항에서 찍었죠.
+stay | My mother keeps the Christmas flight times on the fridge from August. || 어머니는 팔월부터 크리스마스 비행기 시간을 냉장고에 붙여 두세요.
+
+= nordic coast | 1895-1978 | 1905-1997 | Haugesund~헤우게순,Esbjerg~에스비에르~덴마크,Goteborg~예테보리
++14 | I went to sea from {place} at fourteen. My mother knitted the date into the jersey. || 열네 살에 {place}에서 배를 탔어요. 어머니가 스웨터에 날짜를 짜 넣어 주셨죠.
+1940 5-45 | On 9 April 1940 I went out for milk and there were soldiers in the square asking for directions. || 1940년 4월 9일에 우유를 사러 나갔더니 광장에서 군인들이 길을 묻고 있었어요.
+stay | {f1} sends a goat cheese at Christmas. The postman holds it well away. || {f1}[이] 크리스마스마다 염소 치즈를 보내요. 우체부가 멀찍이 들고 오죠.
+
+# ---- from elsewhere in Britain, by the town
+= town Glasgow | 1900-1975 | 1905-1997 | Govan~고반,Clydebank~클라이드뱅크,Partick~파틱
+1941 4-40 | We were in Clydebank on 13 March 1941. In the morning there were seven houses in the town without a mark on them, and none was ours. || 1941년 3월 13일에 클라이드뱅크에 있었어요. 아침에 보니 성한 집이 일곱 채였는데, 우리 집은 아니었죠.
+1971 15-50 | I was at the UCS work-in in 1971. We were told no hooliganism, no vandalism and no bevvying, and we did as we were told. || 1971년 조선소 점거 때 있었어요. 난동도 파손도 술도 금지라기에, 정말 그렇게 했죠.
++9 | I grew up in {place}, four floors up, and we shouted for our pieces and they came down in a bag. || {place} 사 층에서 자랐어요. 소리치면 빵이 봉지에 담겨 내려왔죠.
+stay | My brother {m1} is still in the same close. He's got the key to every door on the stair. || 형제 중에 {m1}[은] 아직 그 공동 주택에 살아요. 온 계단 열쇠를 다 갖고 있죠.
+
+= town Dundee | 1895-1975 | 1905-1997 | the Hilltown in Dundee~던디 힐타운,Lochee~로키
++9 | I grew up in {place}. The mothers worked in the jute and the fathers boiled the kettle. || {place}에서 자랐어요. 엄마들은 황마 공장에 다니고 아빠들은 주전자를 끓였죠.
+1969 14-55 | The mill went in 1969. My mother talked with her hands for the rest of her life, from the noise. || 1969년에 공장이 문을 닫았어요. 소음 때문에 어머니는 평생 손짓으로 말씀하셨죠.
+stay | {f1} stayed for the bridge. She says you'd have to be daft to leave a river like that. || {f1}[은] 그 강을 두고 떠나면 바보라면서 남았어요.
+
+= town Aberdeen | 1895-1978 | 1905-1997 | Torry~토리,Footdee~푸티
++9 | I grew up in {place}. You could tell the wind by who was gutting. || {place}에서 자랐어요. 누가 생선을 다듬는지로 바람을 알았죠.
+1974 10-50 | Then the oil came, in the seventies, and a room cost what a boat used to. || 칠십년대에 석유가 나오자 방값이 뱃값만 해졌어요.
+1988 12-60 | On 6 July 1988 the Piper Alpha burned. I knew two on the list, and I'd gone to school with a third. || 1988년 7월 6일에 해상 유전이 불탔어요. 명단에 아는 이름이 둘, 동창이 하나 있었죠.
+stay | My father won't come. He says he's seen the sea. || 아버지는 안 오세요. 바다는 다 봤다면서요.
+
+= town Leith | 1895-1975 | 1905-1997 | Leith Walk~리스 워크,Newhaven~뉴헤이븐
++9 | I grew up on {place}. We were Leith, and Edinburgh was a bus ride and a tone of voice. || {place}에서 자랐어요. 에든버러는 버스 타고 가는, 말투가 다른 동네였죠.
+1984 16-60 | The yard at Leith shut in 1984. They'd just painted the gate. || 1984년에 리스 조선소가 문을 닫았어요. 막 대문을 칠한 참이었는데요.
+stay | {m1} is still there, in a flat with a view of where he used to work. It's an aerobics now. || {m1}[은] 아직 거기 살아요. 창밖으로 옛 일터가 보이는데, 이젠 체조 교실이래요.
+
+= town Swansea | 1900-1975 | 1905-1997 | St Thomas, in Swansea~스완지 세인트토머스,Landore~랜도어
+1941 4-40 | They bombed Swansea three nights running in February 1941. The market burned, and you could smell toffee. || 1941년 2월에 스완지가 사흘 밤을 내리 폭격당했어요. 시장이 타는데 사탕 냄새가 나더라고요.
++9 | I grew up in {place}, with the copper works on one side and chapel on three. || {place}에서 자랐어요. 한쪽은 구리 공장, 세 쪽은 교회였죠.
+stay | My sister {f1} has my mother's house and my mother's tone. || 여동생 {f1}[이] 어머니 집이랑 어머니 말투를 물려받았어요.
+
+= town Cardiff | 1900-1978 | 1905-1997 | Splott~스플롯,Bute Street~뷰트 스트리트
++9 | I grew up in {place}. The steelworks lit the bedroom, so you could read, if you had a book. || {place}에서 자랐어요. 제철소 불빛에 방이 환해서, 책만 있으면 읽을 수 있었죠.
+1978 14-60 | East Moors shut in April 1978. The sky went dark, and everyone said how clean the washing was. || 1978년 4월에 제철소가 문을 닫았어요. 밤하늘이 캄캄해졌고, 다들 빨래가 깨끗하다고 했죠.
+stay | Dad's still there, and he's got his piece of the last ingot on the mantelpiece. || 아버지는 거기 계세요. 벽난로 위에 마지막 쇳덩이 한 조각을 올려놓고요.
+
+= town the Rhondda | 1890-1975 | 1905-1997 | Treorchy~트레오키,Tonypandy~토니팬디,Maerdy~마르디
++8 | I grew up in {place}. The river ran black, and we thought that was the colour of rivers. || {place}에서 자랐어요. 강물이 새까매서 강은 원래 그런 줄 알았죠.
+1966 6-60 | On 21 October 1966 my father went with his shovel to Aberfan, and came back on the Sunday, and never spoke of it. || 1966년 10월 21일에 아버지는 삽을 들고 애버밴으로 가셨어요. 일요일에 돌아와선 평생 그 얘기를 안 하셨죠.
+1985 15-60 | We walked back behind the band in March 1985. A year out, and the pit had five left in it. || 1985년 3월에 악단을 앞세우고 일터로 돌아갔어요. 일 년을 버텼는데, 탄광은 오 년도 못 갔죠.
+stay | {m1} keeps the choir going. They're short of tenors, he says, and looks at me. || {m1}[이] 합창단을 꾸려 가요. 테너가 모자란다며 저를 쳐다보죠.
+
+= town Newport | 1900-1978 | 1905-1997 | Pill, in Newport~뉴포트 필,Maindee~메인디
++9 | I grew up in {place}, by the transporter bridge. We rode it for the going across, not the getting there. || {place}[의] 운반교 옆에서 자랐어요. 어디 가려고가 아니라 건너는 재미로 탔죠.
+1980 16-60 | In 1980 they took three jobs in every ten out of Llanwern, and all three were on our street. || 1980년에 제철소 일자리 열에 셋이 없어졌어요. 그 셋이 다 우리 동네였죠.
+stay | My mother's in the same house. The street's got shorter. || 어머니는 같은 집에 사세요. 거리만 짧아졌고요.
+
+= town London | 1890-1980 | 1905-1997 | Poplar~포플러,Bermondsey~버몬지,Walthamstow~월섬스토,Deptford~데트퍼드
+1940 4-50 | It was fifty-seven nights, from 7 September 1940. We had our own pitch on the platform at Bethnal Green, by the chocolate machine. || 1940년 9월 7일부터 쉰일곱 밤이었어요. 지하철 승강장 초콜릿 기계 옆이 우리 자리였죠.
+1952 6-60 | In the smog of December 1952 I walked home with one hand on the wall, and it was the wrong wall. || 1952년 12월 스모그 때 담을 짚고 집에 걸어갔는데, 남의 집 담이었어요.
+1967 15-60 | When the docks went, from 1967, you could hear the river. Nobody'd wanted to. || 1967년부터 부두가 하나씩 닫히자 강물 소리가 들렸어요. 듣고 싶던 사람은 없었지만요.
+1981 8-60 | In April 1981 I watched Brixton burn from the top of a bus that had stopped for it. || 1981년 4월에 멈춰 선 이층 버스 위에서 브릭스턴이 불타는 걸 봤어요.
++9 | I grew up in {place}, and I thought grass was something you kept off. || {place}에서 자랐어요. 잔디는 들어가면 안 되는 건 줄만 알았죠.
+stay | {f1} wouldn't leave. She comes for a fortnight and says it's lovely and could she have the window shut. || {f1}[은] 안 떠나겠대요. 두 주씩 놀러 와서는 참 좋다면서, 창문 좀 닫아 달라죠.
+
+= town Portsmouth | 1895-1980 | 1905-1997 | Portsea~포트시,Fratton~프래턴,Gosport~고스포트
+1941 4-45 | They burned the Guildhall in January 1941, and I had school the next day, and I went. || 1941년 1월에 시청이 불탔는데, 다음 날이 학교 가는 날이라 갔어요.
+1982 10-60 | I saw them go in April 1982, with the bands playing, and I saw them come back, and counted. || 1982년 4월에 악단 연주 속에 함대가 떠나는 걸 봤어요. 돌아오는 것도 봤고, 세어 봤죠.
++9 | I grew up in {place}. Everybody's father was away, and everybody's father was coming home on Thursday. || {place}에서 자랐어요. 다들 아버지가 바다에 나가 계셨고, 다들 목요일에 오신댔죠.
+stay | My mother's still in Portsmouth, and knows the draught of every ship in it. || 어머니는 아직 포츠머스에 계세요. 배마다 흘수까지 다 아시죠.
+
+= town Southampton | 1895-1980 | 1905-1997 | Northam~노섬,Woolston~울스턴,Shirley~셜리
+1940 4-45 | They bombed the Spitfire works at Woolston in September 1940. My aunt was on her dinner, on a different street, over a boy. || 1940년 9월에 울스턴 비행기 공장이 폭격당했어요. 이모는 남자애 만나느라 딴 동네에서 점심을 먹고 있었죠.
+1967 12-60 | I waved the last of the old Queens off in October 1967. They played every tune twice. || 1967년 10월에 마지막 대형 여객선을 배웅했어요. 악단이 곡마다 두 번씩 연주했죠.
++9 | I grew up in {place}. We had a deckchair with a ship's name on it, and no questions. || {place}에서 자랐어요. 우리 집엔 배 이름 적힌 접이의자가 있었는데, 어디서 났는지는 안 물었죠.
+stay | My brother {m1} stayed for the Saints. Somebody has to. || 형제 중에 {m1}[은] 축구팀 때문에 남았어요. 누군가는 응원해야 한다면서요.
+
+= town Hull | 1895-1978 | 1905-1997 | Hessle Road~헤슬 로드,Holderness Road~홀더니스 로드
+1941 4-45 | On the wireless they only ever said 'a north-east coast town'. That was us. Two nights in May 1941. || 라디오에선 늘 ‘북동부 해안 도시’라고만 했어요. 그게 우리였죠. 1941년 5월 이틀 밤이요.
+1968 6-60 | Three trawlers in three weeks, in January and February 1968. Fifty-eight men. The women went to London and got it changed. || 1968년 일월과 이월, 삼 주 사이에 트롤선 세 척이 가라앉았어요. 쉰여덟 명이요. 여자들이 런던까지 가서 법을 바꿨죠.
+1976 14-60 | After the Cod War, in 1976, you could walk across St Andrew's Dock without getting your feet wet or meeting anybody. || 1976년 대구 전쟁이 끝난 뒤로는 부두를 가로질러 걸어도 만나는 사람이 없었어요.
++9 | I grew up on {place}. We never washed clothes on the day he sailed. You'd wash him away. || {place}에서 자랐어요. 아버지 배 나가는 날엔 빨래를 안 했죠. 쓸려 가신다고요.
+stay | {f1} married a deckhand and buried him, and won't hear a word against the sea. || {f1}[은] 선원과 결혼해 그 사람을 묻었는데, 바다 흉은 절대 못 보게 해요.
+
+= town Grimsby | 1895-1978 | 1905-1997 | Grimsby docks~그림즈비 부두,Cleethorpes~클리소프스
++8 | I grew up by {place}. You got used to the smell, and then you went away, and missed it. || {place} 옆에서 자랐어요. 냄새에 익숙해졌는데, 떠나고 나니 그립더라고요.
+1976 14-60 | They laid the boats up in '76, side by side, and the ice factory went quiet. || 1976년에 배들을 나란히 묶어 놨고, 얼음 공장도 조용해졌죠.
+stay | My dad's got a decorated anchor in the front garden and a grievance. || 아버지는 앞뜰에 닻을 세워 두고 아직도 억울해하세요.
+
+= town Lowestoft | 1895-1978 | 1905-1997 | the Beach Village~해변 마을,Kirkley~커클리
++9 | I grew up in {place}. The herring came past every October, like relations. || {place}에서 자랐어요. 시월이면 청어가 친척처럼 찾아왔죠.
+1953 4-50 | The sea came into {place} on the night of 31 January 1953. My mother put the baby in a drawer and the drawer on the wardrobe. || 1953년 1월 31일 밤에 {place}까지 바닷물이 들어왔어요. 어머니는 아기를 서랍에 넣고 서랍을 옷장 위에 올리셨죠.
+stay | My uncle {m1} has the last smokehouse, and you can tell his letters in the dark. || 삼촌 {m1}[이] 마지막 훈제장을 해요. 편지 냄새만 맡아도 알죠.
+
+= town Birmingham | 1895-1980 | 1905-1997 | Small Heath~스몰 히스,Longbridge~롱브리지,Handsworth~핸즈워스
+1940 4-45 | We lost the back of the house in November 1940. We went on using the front. || 1940년 11월에 집 뒤쪽 절반이 날아갔어요. 앞쪽에서 그냥 계속 살았죠.
+1975 15-55 | I worked on the track at Longbridge in 1975. A car a minute, when we weren't out. || 1975년에 자동차 공장 라인에서 일했어요. 파업 안 할 땐 일 분에 한 대씩 나왔죠.
++9 | I grew up in {place}. The canal was our seaside. || {place}에서 자랐어요. 운하가 우리 바닷가였죠.
+stay | {m1} says he'll come when they run out of curry. || {m1}[은] 거기 카레가 떨어지면 오겠대요.
+
+= town Newcastle | 1895-1978 | 1905-1997 | Byker~바이커,Wallsend~월젠드,South Shields~사우스실즈
+1936 6-45 | The men walked to London from Jarrow in October 1936. My father lent one of them his boots, and got them back. || 1936년 10월에 재로에서 런던까지 실업자들이 행진했어요. 아버지가 한 사람한테 장화를 빌려줬는데, 돌아왔더라고요.
+1968 8-60 | They pulled Byker down in slices from 1968, and asked us first, and wrote down what we said. || 1968년부터 바이커를 조금씩 헐었는데, 먼저 의견을 묻고 받아 적어 가더라고요.
++9 | I grew up in {place}. When they launched a ship it went past the end of the street and the street got its light back. || {place}에서 자랐어요. 배를 진수하면 거리 끝을 지나갔고, 그제야 골목에 햇빛이 들었죠.
+stay | My mam's in {place}. She thinks I've gone abroad. || 엄마는 {place}에 계세요. 제가 외국에 간 줄 아시죠.
+
+= town Plymouth | 1895-1978 | 1905-1997 | Stonehouse~스톤하우스,Devonport~데번포트
+1941 4-45 | In March 1941 the middle of Plymouth went in two nights. They danced on the Hoe that summer, in the open, on purpose. || 1941년 3월 이틀 밤에 플리머스 한복판이 사라졌어요. 그해 여름 사람들은 일부러 밖에서 춤을 췄죠.
++9 | I grew up in {place}. My father was a stoker, and washed at the pump so as not to frighten us. || {place}에서 자랐어요. 아버지는 화부였는데, 우리가 놀랄까 봐 마당 펌프에서 씻고 들어오셨죠.
+stay | {f1} has the pasty shop. She posts me one, and it arrives as a sort of news. || {f1}[이] 고기 파이 가게를 해요. 우편으로 보내 주는데, 도착하면 소식 같죠.
+
+= town Swindon | 1895-1978 | 1905-1997 | the Railway Village~철도 마을,Rodbourne~로드본
++9 | I grew up in {place}. The hooter went at twenty to seven and the whole town put its boots on. || {place}에서 자랐어요. 여섯 시 사십 분에 고동이 울리면 온 도시가 장화를 신었죠.
+1986 16-60 | The Works shut on 27 March 1986. They blew the hooter, and people stood in their gardens. || 1986년 3월 27일에 철도 공장이 문을 닫았어요. 고동을 울리는데 다들 정원에 나와 서 있었죠.
+stay | My dad's a guide at it now. He shows people where he stood. || 아버지는 이제 거기 안내원이세요. 예전에 서서 일하시던 자리를 보여 주시죠.
+
+= town Norwich | 1895-1978 | 1905-1997 | Heigham~하이엄,Mile Cross~마일 크로스
+1942 4-45 | They bombed Norwich in April 1942 because it was in a guide book. || 1942년 4월에 노리치가 폭격당했어요. 관광 안내서에 나온다는 이유로요.
++15 | I started in the shoe factory at fifteen, on the left feet. || 열다섯 살에 구두 공장에 들어갔어요. 왼짝만 만들었죠.
+stay | {f1} is still there. She walks past the factory. It sells carpets. || {f1}[은] 아직 거기 살아요. 그 공장은 이제 양탄자를 판대요.
+
+= town Bristol | 1895-1980 | 1905-1997 | Bedminster~베드민스터,St Pauls~세인트폴스
+1940 4-45 | Castle Street went on 24 November 1940. We'd been to look at the toys that afternoon. || 1940년 11월 24일에 캐슬 스트리트가 불탔어요. 그날 오후에 장난감을 구경하고 왔었는데요.
++9 | I grew up in {place}, in the smell of cigars and other people's Saturdays. || {place}에서 자랐어요. 담배 공장 냄새가 온 동네에 뱄죠.
+stay | My brother {m1} rings when they're losing. He never rings when they win. || 형제 중에 {m1}[은] 축구팀이 질 때만 전화해요. 이기면 안 하고요.
+
+= town Leeds | 1895-1980 | 1905-1997 | Holbeck~홀벡,Harehills~헤어힐스
++15 | I was at Burton's at fifteen. Ten thousand of us, making the same suit for everybody's father. || 열다섯 살에 큰 양복 공장에 들어갔어요. 만 명이 모여 온 나라 아버지들의 양복을 만들었죠.
+1964 10-50 | We lived in a back-to-back till 1964. You could hear three weddings and a funeral through the wall. || 1964년까지 등을 맞댄 집에서 살았어요. 벽 너머로 결혼식 셋에 장례식 하나를 다 들었죠.
+stay | {f1} has never seen the point of the sea. She says it doesn't go anywhere. || {f1}[은] 바다가 뭐가 좋은지 모르겠대요. 어디 가지도 않는다면서요.
+
+= town Liverpool | 1890-1980 | 1905-1997 | Scotland Road~스코틀랜드 로드,Bootle~부틀,Dingle~딩글
+1941 4-45 | It was seven nights in May 1941. My mother said the rosary, and my father corrected her counting. || 1941년 5월 일곱 밤이었어요. 어머니는 묵주 기도를 하시고, 아버지는 숫자가 틀렸다고 하셨죠.
+1981 10-60 | In 1981 there were five of us with the exams and one vacancy, and it was for a dog handler. || 1981년에 졸업장 가진 애가 다섯인데 빈자리는 하나였어요. 경비견 조련사요.
++9 | I grew up on {place}. Everyone's uncle was at sea and everyone's parrot swore. || {place}에서 자랐어요. 집집마다 삼촌은 바다에 나갔고 앵무새는 욕을 했죠.
+stay | My sister {f1} says the town's coming back. She's said it every year since 1984. || 여동생 {f1}[은] 도시가 살아나고 있대요. 1984년부터 해마다 그 소리죠.
+
+= town village | 1890-1990 | 1905-1997 | the village~그 마을
++8 | I grew up in {frm}. There were nineteen of us in the school, and one of those was the dog. || {frm_ko}에서 자랐어요. 전교생이 열아홉인데, 하나는 개였죠.
++15 | At fifteen I could milk, drive a tractor and lie to the bus inspector. || 열다섯 살엔 소젖도 짜고 트랙터도 몰고 버스 검표원도 속일 줄 알았어요.
+1963 5-50 | In the winter of 1963 {frm} was cut off for nineteen days, and by the end we knew everything about each other. || 1963년 겨울에 {frm_ko}[은] 열아흐레 동안 고립됐어요. 풀릴 때쯤엔 서로 모르는 게 없었죠.
+1976 6-55 | In the summer of 1976 the pond at {frm} dried up, and we found three bicycles and a font. || 1976년 여름에 {frm_ko} 연못이 말랐는데, 자전거 세 대랑 세례반이 나왔어요.
+stay | My people are still in {frm}. It's twenty minutes on the bus, and they've never been here on one. || 식구들은 아직 {frm_ko}에 살아요. 버스로 이십 분인데, 한 번도 안 와 봤죠.
+
+= town other | 1890-1990 | 1905-1997 | a town a long way inland~바다에서 먼 도시
++9 | I grew up in {frm}, in the third house from a railway bridge. I still wake when it's too quiet. || {frm_ko}에서 자랐어요. 철교에서 셋째 집이었죠. 너무 조용하면 아직도 잠이 깨요.
++16 | My first wages were in {frm}, in an office with a stove. I burned the wrong file. || 첫 월급은 {frm_ko}에서 받았어요. 난로 있는 사무실이었는데, 엉뚱한 서류를 태웠죠.
+stay | {f1} is still in {frm}, and says I'd have come to nothing if I'd stayed, and I'm not sure how she means it. || {f1}[은] 아직 {frm_ko}에 살아요. 제가 남았으면 아무것도 못 됐을 거라는데, 무슨 뜻인지 모르겠어요.

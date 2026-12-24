@@ -1,0 +1,7 @@
+snow_wind | Nano Banana | seamless top-down texture of hard wind-packed mountain snow, fine sastrugi ripples running diagonally, tiny ice crystals, soft blue-white, even light
+cliff | Nano Banana | seamless texture of a dark grey-brown weathered mountain cliff, layered horizontal strata, cracks, thin ice in the cracks, traces of rust and lichen, seen straight on, even light
+dressed | Nano Banana | seamless texture of one huge ancient hewn stone surface, chisel marks worn by weather, hairline cracks, frost in the hollows, grey with warm brown stains, straight on, no joints, even light
+relief_lintel | Nano Banana | greyscale height map of a long carved stone lintel in very shallow relief: a wolf's head, a running hare, an owl, a running hare, a wolf's head, stepped borders (heights of the mesh, no picture of it is shipped)
+relief_leaf | Nano Banana | greyscale height map of a tall stone door leaf in shallow relief: a crescent moon in a disc, a hare, a wolf's head, a stepped border (heights of the mesh, no picture of it is shipped)
+cape_cloth, cape_border | Nano Banana | heavy olive-brown woollen cape cloth, felted; the same with a woven border of small running hares and steps in ochre and dark brown
+everything else | by program | laras_home/films/sets/peak.py, laras_home/films/models/cape.py, gear.py

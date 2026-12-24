@@ -1,33 +1,55 @@
 ; Acoustic spaces, ambient beds and sound effects for Lara's Home (TR1 level 0).
 ; Place next to the WAV files in trr_sounds\ beside tomb1.dll.
 ;
-; The outdoor beds are the games' own ambience loops, read at run time from the player's install
-; (track = 3:73 is ..\..\3\TRACKS\73.OGG); none of them ships with the mod. A bed plays the first of its
-; files that loads, so each keeps a fallback, and a missing track is named in trr.log. They are on the
-; music bus, as the games play these tracks themselves (the in-game music slider sets their level).
+; What the country and Kingsmere sound like is computed while one walks (trr_city\city.snd, src\city_sound*.*). The beds
+; marked stand_in are for a level or an install without it: the games' own ambience loops, read at run time from the
+; player's install (track = 3:120 is ..\..\3\TRACKS\120.OGG); none of them ships with the mod. A bed plays the first of its
+; files that loads, so each keeps a fallback, and a missing track is named in trr.log. They are on the music bus, as the
+; games play these tracks themselves (the in-game music slider sets their level).
 
 [level]
 level = 0
 
 ; --- Acoustic spaces -------------------------------------------------------
+; The engine's reverb answers its own sounds only: her voice, her guns, doors, water. Its amount runs from 0 to 4.
+; Volumes and surfaces were measured on the level (rooms 7..14, 97..110), hard floors count for more than soft ones.
 
+; Nave and tower: 3500 cubic metres of stone.
 [space church]
 rooms = 98 99
 reverb = hall 3
 
+; The brick tunnel, the shaft behind it and the caves under the Great Wall.
 [space cave]
-rooms = 105
+rooms = 105 106 108-110
 reverb = large 4
 
-; Westborough: the old town (102-104) and the town (119-172). Its north fields (173-179) are countryside.
-[space town]
-rooms = 102-104 119-172
+; The snowy mountain and the Great Wall building site.
+[space heights]
+rooms = 90 91 107 111-118
 reverb = off
 
-; The snowy mountain (90, 91) and the Great Wall building site (107-118).
-[space heights]
-rooms = 90 91 107-118
-reverb = off
+; The manor. Carpets and curtains first, then boards, then the tall rooms with stone floors, then the swimming bath.
+[space parlours]
+rooms = 7 10 100
+reverb = room 1
+
+[space library]
+rooms = 8 9
+reverb = small 2
+
+[space marble]
+rooms = 11 12 97
+reverb = large 2
+
+[space bath]
+rooms = 13 14
+reverb = hall 2
+
+; Stone steps, a flooded passage, a gap in a wall.
+[space passages]
+rooms = 19 56 62
+reverb = small 3
 
 ; Every other outdoor room: the estate grounds, the countryside, the churchyard and the coast.
 [space outside]
@@ -37,9 +59,8 @@ reverb = off
 ; --- Looping beds ----------------------------------------------------------
 ; Indoors, the bed of the outdoor place Lara came in from keeps playing, quietly and muffled.
 
-; The countryside and the grounds: TR3's soft Antarctic wind (the quiet second wind of Antarctica),
-; the calmest of the games' outdoor loops. Also worth a listen here: 3:33 (Nevada evening insects,
-; very quiet) or 2:29 (the Great Wall wind).
+; The countryside and the grounds, where they cannot speak for themselves: TR3's soft Antarctic wind (the quiet second
+; wind of Antarctica), the calmest of the games' outdoor loops.
 [bed country]
 track = 3:120
 file = wind.wav
@@ -48,16 +69,7 @@ volume = 100
 fade = 3000
 bus = music
 start = resume
-
-; Westborough: TR3's Thames Wharf, the London rooftops (wind over a distant city).
-[bed town]
-track = 3:73
-file = wind.wav
-where = town
-volume = 60
-fade = 3000
-bus = music
-start = resume
+stand_in = yes
 
 ; The mountain and the Great Wall: TR2's Great Wall and Tibetan Foothills wind (the same file as
 ; TR1's 58, its fallback).
@@ -71,30 +83,30 @@ fade = 3000
 bus = music
 start = resume
 
-; The coast, heard near the shore over the outdoor beds: TR3's Coastal Village, waves on a beach.
+; The old cove, heard near the shore over the outdoor beds: TR3's Coastal Village, waves on a beach.
 [bed sea]
 track = 3:32
 file = sea.wav
 where = outdoors
 near = 167 84
 range = 12 45
-volume = 100
+volume = 70
 fade = 2000
 bus = music
 start = resume
 
-; Westborough's seafront: the same waves along the beach east of the town (x 171-181, z 128-248), fading
-; out a street or two inland.
-[bed seafront]
+; The sands and the cliffs north of them, where the coast cannot speak for itself.
+[bed sands]
 track = 3:32
 file = sea.wav
 where = outdoors
-near = 183 188
-range = 10 70
-volume = 100
+near = 176 190
+range = 14 60
+volume = 80
 fade = 2000
 bus = music
 start = resume
+stand_in = yes
 
 ; The tunnel: TR1's own cave ambience (Peru, the Caves), dripping water.
 [bed cave]
@@ -129,4 +141,10 @@ file = babble_b.wav
 file = babble_c.wav
 file = babble_d.wav
 volume = 55
+bus = sfx
+
+; She changes her clothes on the run, in the quarter of a second in which the picture is black (clothes_sound.py).
+[sound change_clothes]
+file = change_clothes.wav
+volume = 48
 bus = sfx

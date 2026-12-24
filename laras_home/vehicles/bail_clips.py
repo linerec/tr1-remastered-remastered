@@ -1,10 +1,10 @@
 """Procedural rig-0 (Lara, 15-joint) MOT1 animation clips for vehicle bail-out, boarding and driving.
 
 Bakes the 8 required MOT1 clips from the target level's own Lara skeleton (rig 0, idle 103):
-  - bail.car.right      (10 frames, non-looping): quick seated dive-out right (+X)
-  - bail.car.left       (10 frames, non-looping): quick seated dive-out left (-X)
+  - bail.car.right      (62 frames, non-looping): out of the seat, over the shoulder and up on her feet; a take (motions/bail.json)
+  - bail.car.left       (62 frames, non-looping): the same to the other side
   - bail.cycle          ( 8 frames, non-looping): quick lateral vault off bicycle
-  - bail.roll           (20 frames, non-looping): athletic forward shoulder tuck-and-roll on pavement
+  - bail.roll           (69 frames, non-looping): knocked down by a car, over the shoulder and up again; a take as well
   - moorland.enter.left (36 frames, non-looping): left-door high-sill entry into Moorland 90 RHD cab
   - aldwych.enter.right (34 frames, non-looping): right-door low-roof entry into Aldwych GT bucket seat
   - aldwych.enter.left  (34 frames, non-looping): left-door low-roof entry into Aldwych GT bucket seat
@@ -28,16 +28,19 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import motion
+from cinema_motion import walking
 from npcanim import rotation
 from posebank import Bank, Skeleton, smooth
 
 
+LEAPS = HERE.parent/'motions/bail.json'
+
 # Exact required clip table: (name, ticks, loop)
 CLIP_SPECS: Tuple[Tuple[str, int, bool], ...] = (
-    ('bail.car.right', 10, False),
-    ('bail.car.left', 10, False),
+    ('bail.car.right', 62, False),
+    ('bail.car.left', 62, False),
     ('bail.cycle', 8, False),
-    ('bail.roll', 20, False),
+    ('bail.roll', 69, False),
     ('moorland.enter.left', 36, False),
     ('aldwych.enter.right', 34, False),
     ('aldwych.enter.left', 34, False),
@@ -53,14 +56,6 @@ LEFT_ARM = (11, 12, 13)
 
 def _ease(t: float, a: float, b: float) -> float:
     return smooth((t - a) / max(1e-6, b - a))
-
-
-def _about(axis: Sequence[float], deg: float) -> np.ndarray:
-    k = np.asarray(axis, dtype=np.float64)
-    k = k / max(1e-9, float(np.linalg.norm(k)))
-    a = math.radians(deg)
-    K = np.array([[0.0, -k[2], k[1]], [k[2], 0.0, -k[0]], [-k[1], k[0], 0.0]], dtype=np.float64)
-    return np.eye(3) + math.sin(a) * K + (1.0 - math.cos(a)) * (K @ K)
 
 
 def _wheel_grip_target(
@@ -217,50 +212,6 @@ def _build_moorland_enter_left(sk: Skeleton) -> List[bytes]:
     return frames
 
 
-def _build_bail_car(sk: Skeleton, side: int) -> List[bytes]:
-    """10-frame high-speed dive-out from a moving car (+1 right door, -1 left door)."""
-    s = float(side)
-    start_pelvis = np.array([175.0, -345.0, 15.0], dtype=np.float64)
-    end_pelvis = np.array([s * 760.0, -240.0, 145.0], dtype=np.float64)
-    frames: List[bytes] = []
-    for k in range(10):
-        t = k / 9.0
-        u = _ease(t, 0.0, 1.0)
-        arc = math.sin(math.pi * u)
-        pelvis = start_pelvis * (1.0 - u) + end_pelvis * u
-        pelvis[1] -= arc * 95.0  # clear sill & drop into dive
-
-        # Launch sideways and forward into athletic shoulder-first dive
-        pitch = -8.0 * (1.0 - u) - 62.0 * u
-        yaw = s * (75.0 * u)
-        roll = -s * (58.0 * u)
-        sk.begin(pelvis)
-        sk.set(0, rotation((pitch, yaw, roll)) @ sk.r[0])
-        sk.set(7, rotation((pitch - 24.0 * u, yaw * 1.15, roll * 1.10)) @ sk.r[7])
-        sk.set(14, rotation((-18.0 * u, yaw * 0.65, -s * 24.0 * u)) @ sk.r[14])
-
-        # Legs pull out of footwell and tuck tight for impact
-        for ls, chain in ((-1, LEFT_LEG), (1, RIGHT_LEG)):
-            hip = sk.pos(chain[0])
-            foot_seat = np.array([175.0 + ls * 54.0, -210.0, 215.0], dtype=np.float64)
-            foot_tuck = hip + np.array([-s * 165.0 + ls * 35.0, 135.0, -145.0], dtype=np.float64)
-            target = foot_seat * (1.0 - u) + foot_tuck * u
-            sk.solve(chain, target, np.array([s * 0.25 + ls * 0.20, -0.45, 0.85]))
-            sk.set(chain[2], rotation((-28.0 * u, yaw, 0.0)) @ sk.r[chain[2]])
-
-        # Arms lead out toward ground then brace over head/shoulder
-        for a_s, chain in ((-1, LEFT_ARM), (1, RIGHT_ARM)):
-            sh = sk.pos(chain[0])
-            hand_wheel = np.array([175.0 + a_s * 78.0, -455.0, 145.0], dtype=np.float64)
-            hand_brace = sh + np.array([s * 115.0 + a_s * 42.0, 115.0, 155.0], dtype=np.float64)
-            target = hand_wheel * (1.0 - u) + hand_brace * u
-            sk.solve(chain, target, np.array([a_s * 0.70, 0.45, -0.55]))
-            sk.set(chain[2], rotation((35.0 * u, yaw, 0.0)) @ sk.r[chain[2]])
-
-        frames.append(sk.pack(_pack_bounds(sk)))
-    return frames
-
-
 def _build_bail_cycle(sk: Skeleton) -> List[bytes]:
     """8-frame quick lateral vault off a moving bicycle."""
     start_pelvis = np.array([-3.0, -444.0, -81.0], dtype=np.float64)
@@ -304,57 +255,10 @@ def _build_bail_cycle(sk: Skeleton) -> List[bytes]:
     return frames
 
 
-def _build_bail_roll(sk: Skeleton) -> List[bytes]:
-    """20-frame athletic forward shoulder tuck-and-roll on pavement ending low for street::get_up()."""
-    frames: List[bytes] = []
-    for k in range(20):
-        t = k / 19.0
-        # Full 360-degree forward somersault over the first 82% of clip, then uncurl into low crouch
-        roll_u = _ease(t, 0.0, 0.84)
-        uncurl = _ease(t, 0.76, 1.0)
-        tuck = math.sin(math.pi * min(1.0, t / 0.88))
-
-        # Pelvis sweeps down to ground roll height (-175) then lifts cleanly to low crouch (-265)
-        y_pelvis = -215.0 + 55.0 * tuck - 55.0 * uncurl
-        z_pelvis = -35.0 + 95.0 * t
-        x_pelvis = 18.0 * math.sin(math.tau * roll_u)
-        pelvis = np.array([x_pelvis, y_pelvis, z_pelvis], dtype=np.float64)
-
-        # Forward pitch through -360 deg (negative X rotation pitches forward-down into +Z)
-        # Keep angles safely away from gimbal singularity by adding slight diagonal shoulder roll
-        pitch_rad = -math.tau * roll_u
-        diag_roll = -18.0 * tuck
-        diag_yaw = 14.0 * tuck
-        R_spin = _about((1.0, 0.0, 0.0), math.degrees(pitch_rad)) @ rotation((0.0, diag_yaw, diag_roll))
-
-        sk.begin(pelvis)
-        sk.set(0, R_spin @ sk.r[0])
-        sk.set(7, R_spin @ rotation((-38.0 * tuck - 24.0 * uncurl, 8.0 * tuck, -8.0 * tuck)) @ sk.r[7])
-        sk.set(14, R_spin @ rotation((-32.0 * tuck - 10.0 * uncurl, 0.0, 0.0)) @ sk.r[14])
-
-        # Legs tightly tucked against chest during roll, then planting low on pavement at clip end
-        for ls, chain in ((-1, LEFT_LEG), (1, RIGHT_LEG)):
-            hip = sk.pos(chain[0])
-            tuck_local = np.array([ls * 52.0, 125.0, 155.0], dtype=np.float64)
-            tuck_world = hip + R_spin @ tuck_local
-            crouch_foot = np.array([ls * 105.0, -56.0, 15.0 + (75.0 if ls > 0 else -55.0)], dtype=np.float64)
-            target = tuck_world * (1.0 - uncurl) + crouch_foot * uncurl
-            pole = (R_spin @ np.array([ls * 0.25, -0.45, 0.88])) * (1.0 - uncurl) + np.array([ls * 0.25, -0.25, 0.94]) * uncurl
-            sk.solve(chain, target, pole)
-            sk.set(chain[2], (R_spin @ rotation((-30.0 * tuck, 0.0, 0.0))) if uncurl < 0.5 else sk.r[chain[2]])
-
-        # Arms tucked defensively over shins/knees during roll, then bracing near ground in crouch
-        for a_s, chain in ((-1, LEFT_ARM), (1, RIGHT_ARM)):
-            sh = sk.pos(chain[0])
-            tuck_arm = sh + R_spin @ np.array([-a_s * 35.0, 110.0, 140.0], dtype=np.float64)
-            crouch_arm = np.array([a_s * 135.0, -140.0, 145.0], dtype=np.float64)
-            target = tuck_arm * (1.0 - uncurl) + crouch_arm * uncurl
-            pole = (R_spin @ np.array([a_s * 0.80, 0.45, -0.40])) * (1.0 - uncurl) + np.array([a_s * 0.75, 0.45, -0.50]) * uncurl
-            sk.solve(chain, target, pole)
-            sk.set(chain[2], R_spin @ sk.r[chain[2]] if uncurl < 0.5 else sk.r[chain[2]])
-
-        frames.append(sk.pack(_pack_bounds(sk)))
-    return frames
+def leaps() -> Dict[str, List[bytes]]:
+    """Out of a moving car to either side, and knocked down by one: whole takes, solved where they were made."""
+    keys = json.loads(LEAPS.read_text('utf8'))['keys']
+    return {name: [walking(k, (-520, 520, -1150, 90, -560, 560)) for k in rows] for name, rows in keys.items()}
 
 
 def build_clips(anim_set, idle_anim: int = 103) -> List[Tuple[str, List[bytes], bool, int]]:
@@ -365,11 +269,12 @@ def build_clips(anim_set, idle_anim: int = 103) -> List[Tuple[str, List[bytes], 
     use_idle = idle_anim if (m0[5] + idle_anim) < len(anim_set.anims) else 0
     sk = Skeleton(anim_set, 0, use_idle)
 
+    takes = leaps()
     clips: List[Tuple[str, List[bytes], bool, int]] = [
-        ('bail.car.right', _build_bail_car(sk, +1), False, -1),
-        ('bail.car.left', _build_bail_car(sk, -1), False, -1),
+        ('bail.car.right', takes['bail.car.right'], False, -1),
+        ('bail.car.left', takes['bail.car.left'], False, -1),
         ('bail.cycle', _build_bail_cycle(sk), False, -1),
-        ('bail.roll', _build_bail_roll(sk), False, -1),
+        ('bail.roll', takes['bail.roll'], False, -1),
         ('moorland.enter.left', _build_moorland_enter_left(sk), False, -1),
         ('aldwych.enter.right', [_frame_aldwych_pose(sk, k / 33.0, 0.0, +1) for k in range(34)], False, -1),
         ('aldwych.enter.left', [_frame_aldwych_pose(sk, k / 33.0, 0.0, -1) for k in range(34)], False, -1),

@@ -1,0 +1,260 @@
+# What every name in the films' scripts sounds like (foley.py makes it, src/film_sound.h plays it).
+#
+# NAME | kind | seconds | loudness | takes | how it is described to the worker
+# kind: hit (one event, cut out), long (as it comes), bed (goes round, and goes on over the cuts), shot (goes round, but ends with its shot),
+#       laid (footsteps.py), music (a score of music/film_score*.py: only its loudness stands here),
+#       sfx (the player's own samples: their numbers stand in the last column), part (material for others)
+# takes: how many of it the player may choose from; behind = the numbers of the ones wanted, where the measure would take another
+# loudness: dB against somebody who talks, when the script says 1
+
+
+# ---- before Caves
+wind_high | bed | 24 | -9 | 1 | Strong cold wind on an exposed snowy mountain ridge, long gusts, a thin whistling over sharp rock edges, fine snow hissing over the ground, wide stereo field recording
+wind_wall | bed | 24 | -14 | 1 | Wind under a high cliff in winter, hollow and low, breathing in slow gusts, a faint moan in a rock recess, wide stereo field recording
+wind_far | bed | 24 | -19 | 1 | Wind outside heard from deep inside a stone passage, muffled, low and hollow, a soft slow breathing of air, wide stereo field recording
+steps_snow | long | 6 | -11 | 1 | A person walks calmly through deep snow, eight regular footsteps, boots crunching and squeaking, close, dry
+steps_snow_heavy | long | 7 | -9 | 1 | A tired heavy man with a rucksack trudges through deep snow and stops, slow heavy footsteps, crunching snow, a walking stick, close
+step_snow | hit | 1.6 | -12 | 5 | A single footstep in deep snow, one boot crunches in and squeaks, close, dry, outdoors
+breath_cold | long | 4 | -18 | 1 | A person out of breath in cold air, two slow deep breaths through the open mouth, close, quiet, no words
+rope_whirr | long | 2.4 | -10 | 1 | A rope with a heavy iron hook is swung round fast and thrown, whirring through the air three times and flying away, whoosh
+hook_bite | hit | 1.8 | -3 | 1 | An iron grappling hook strikes a stone ledge, a hard clank, scrapes and bites into the stone, tiny stones fall, outdoors, close
+rope_tight | hit | 2.2 | -9 | 1 | A thick climbing rope is suddenly pulled tight, a deep snap and creak of fibres under load, close
+rope_creak | long | 8 | -14 | 1 | A thick hemp rope under a heavy load creaks slowly and irregularly as somebody climbs on it, close, outdoors
+gust_high | long | 4.5 | -8 | 1 | One strong gust of cold wind comes over an open snow slope, swells for two seconds, passes and dies away, fine snow hissing over the ground
+push_stone | long | 1.8 | -12 | 2 | A heavy man leans with all his weight against a huge stone door that does not move, thick coat rubbing over rough stone, a leather boot slipping in snow, close, no voice
+boots_scrape | hit | 2 | -6 | 1 | Boots slip off a rock wall, two hard scrapes of leather soles on stone, grit falls, close
+stone_slide | long | 2.4 | -7 | 1 | A small heavy stone disc is pushed into a stone wall, short grinding slide of stone on stone, ends with a dull click, close
+stone_fall_deep | hit | 5 | -4 | 1 | Deep inside a mountain a huge stone counterweight falls and lands far below, a low rumble and a heavy boom with a long hollow echo
+doors_shut | hit | 7 | 1 | 1 | A gigantic stone door slams shut, heard from inside a huge stone hall, one enormous deep boom, a very long dark reverberation, dust trickles down
+cave_breath | long | 6 | -14 | 1 | A long slow breath of warm air streams out of a deep cave, soft, low and hollow, like a sigh
+crumble | long | 3.5 | -11 | 1 | Small stones and grit crumble from a rock wall and patter down on snow and stone, close
+wolf_low | long | 5 | -9 | 1 | A large wolf growls very low and quietly in the dark, close, threatening, in a stone passage
+wolf_pant | long | 5 | -11 | 1 | A large wolf pants close to the microphone, fast rough breaths through the open mouth, quiet
+wolf_whine | hit | 2 | -12 | 1 | A tame wolf whines softly once, high and friendly, close, in a stone hall
+wolf_snarl | sfx | 0 | 1.2 | 1 | 19
+wolf_yelp | sfx | 0 | 1.1 | 1 | 20 22
+pistols | sfx | 0 | 1.2 | 1 | 8
+wolves_run | long | 5 | -5 | 1 | A pack of four wolves gallops out of a stone passage into deep snow, fast claws on stone and heavy paws, rushing past the microphone
+fall_snow | hit | 1.8 | -5 | 2 | A heavy animal body falls into deep snow at full speed, a soft deep thump and a spray of snow, slides a little, close
+slide_snow | long | 3.2 | -6 | 1 | Somebody slides fast down a steep slope of hard snow and rock, hissing and scraping, a spray of snow, close
+land_snow | hit | 1.6 | -4 | 1 | Somebody jumps from high up and lands in a crouch on packed snow, one deep dull thump, snow flies, close
+knife_out | hit | 1.2 | -11 | 1 | A knife is drawn from a leather sheath, short soft slide of leather and a thin ring of steel, close, quiet
+rope_cut | hit | 1.4 | -4 | 1 | A thick tight rope is cut through with a knife, the fibres rip and it snaps away like a whip, close
+cape_flap | long | 2.2 | -7 | 1 | A large heavy woollen cloak opens in the wind and is thrown away, two deep flaps of cloth like a sail, close
+
+# ---- the prologue
+desert_dawn | bed | 24 | -21 | 1 | Desert before dawn, almost silent, a very light dry wind close to the sand, one single insect ticking now and then, wide stereo field recording
+snake_slide | shot | 14 | -17 | 1 | A snake glides slowly over dry clay and sand, soft dry rustle of scales, very close, quiet
+snake_tongue | hit | 1.2 | -17 | 2 | A snake flicks its tongue once, a tiny soft flutter and a short hiss, extremely close, quiet
+siren_far | long | 9 | -17 | 1 | One old hand cranked siren far away in the desert, rises slowly, holds and falls, distant, thin, with a faint echo
+blast_ground | hit | 4 | -1 | 1 | The shock of a gigantic distant explosion comes through the ground first, one very deep dull thump and a trembling of the earth, stones rattle
+blast_wave | long | 9 | 2 | 1 | The shock wave of an atomic bomb rolls over the microphone, a wall of roaring air, dust and sand rushes from the front, passes over with enormous force and goes away behind
+blast_after | shot | 24 | -7 | 1 | After a gigantic explosion, endless deep rolling thunder far away, sand and grit raining down on the ground, wide stereo
+crater_bed | bed | 24 | -17 | 1 | Hot fused ground cooling down in a crater, fine ticking and cracking of glass, small slides of sand, a low quiet wind over the rim, wide stereo field recording
+glass_step | hit | .42 | -11 | 3 | A bare foot steps carefully on a thin sheet of glassy crust on sand, a light brittle crackle, close
+capsule_hum | long | 10 | -10 | 1 | An ancient machine of stone and metal wakes after a very long sleep, a deep electric hum rises slowly from almost nothing to a steady powerful drone
+hoop_slip | hit | 1.5 | -4 | 1 | A heavy bronze hoop as thick as an arm slips a hand's breadth on old stone and rocks to rest, one dull clank and two or three quick smaller ones, dry, very close
+capsule_seal | hit | 4 | -5 | 1 | An ancient airtight seal of stone and metal breaks, a deep clank, then air rushes in with a long hiss
+steam_long | long | 8 | -12 | 1 | A long release of steam under pressure, strong hiss that slowly gets weaker and dies away, close
+capsule_lid | long | 5 | -5 | 1 | A stone lid of a ton is pushed aside from within, heavy stone grinds slowly on stone, tilts and falls into sand with a dull thud
+breath_first | long | 1.3 | -13 | 1=2 | A woman takes one long deep first breath after a very long sleep, close, in a small stone chamber, calm, no words
+
+# ---- the back way in, and the legend (before the Great Wall)
+rotor_pass | long | 9 | -4 | 1 | A small old helicopter comes from behind, passes very low overhead, and goes away over a hill, rotor blades beating, turbine whine, outdoors, stereo
+
+# ---- what doors_stone and doors_closing are put together from; no script calls these
+stone_grind | part | 20 | 0 | 1 | A gigantic slab of stone is dragged steadily and slowly over stone without stopping, a continuous very deep rumbling grinding scrape, close
+stone_stop | part | 4 | 0 | 1 | A stone slab of twenty tons comes to rest against a rock wall, one very deep heavy thud, the ground shakes, grit falls
+rotor_hover | bed | 18 | -4 | 1 | Inside a small old helicopter hovering with the side door open, steady loud rotor beat, turbine whine, wind buffeting, stereo
+rotor_above | bed | 18 | -8 | 1 | A small helicopter hovers steadily twenty five metres above the listener, rotor blades beating, downwash of air in grass, outdoors, stereo
+rotor_away | long | 9 | -8 | 1 | A small helicopter hovering above turns and flies away into the distance until it is hardly heard, outdoors, stereo
+rope_run | long | 3 | -7 | 1 | Forty metres of thick hemp rope run out fast over a metal door sill and fall, whirring and slapping, the end snaps tight, close
+slide_rope | long | 8 | -9 | 1 | Leather gloves slide down a thick hemp rope, fast hissing friction that gets faster and is then braked hard to a stop, close
+land_grass | hit | 2 | -7 | 1 | Somebody lands in a crouch in high dry grass, boots thump on soft earth, a hand on the ground, grass stalks swish, close
+wind_hill_summer | bed | 24 | -17 | 1 | A light summer wind over a grassy hill, one skylark singing high up far away, quiet, wide stereo field recording
+wind_hill_winter | bed | 24 | -16 | 1 | A cold winter wind over a bare grassy hill, one crow calling twice far away, quiet, wide stereo field recording
+crane_lift | bed | 16 | -12 | 1 | The electric hoist of a building crane lifts a load slowly at night, steady motor hum, cable creaking on the drum, outdoors, stereo
+air_plain | bed | 24 | -16 | 1 | Evening wind in high dry grass on a wide plain, far away the murmur of a large army, harness jingling, horses snorting, no words, wide stereo
+air_field | bed | 24 | -17 | 1 | An empty field at dusk, a light wind in dry grass, a small fire crackling nearby, quiet, wide stereo field recording
+air_wall | bed | 24 | -17 | 1 | Night on a high stone wall, several torches fluttering in the wind, quiet sandals of a few people walking slowly on stone, wide stereo
+air_room | bed | 24 | -20 | 1 | Inside a closed stone chamber, water drops falling slowly with a long echo, one torch burning quietly, wide stereo
+rooks_up | long | 5 | -9 | 1 | Thirty rooks fly up all at once from the ground, wings beating, cawing, going away overhead, outdoors, stereo
+sword_out | hit | 2 | -8 | 1 | A long bronze and steel sword is drawn slowly from its wooden sheath, a soft long metal ring, close
+bows_volley | long | 4 | -5 | 1 | Forty war bows are shot at the same moment, strings snap together, then a long hiss of many arrows flying away through the air
+gun_bronze | hit | 4 | 0 | 1 | One old bronze cannon is fired at close range on an open plain, a hard dry boom and a rolling echo from far hills
+beast_breath | long | 5 | -8 | 1 | An enormous animal breathes out slowly through its nostrils, very deep, hot and wet, close
+beast_low | long | 7 | -4 | 1 | An enormous unknown animal gives one very long low call, deeper than a whale, sad and threatening, over a wide plain
+beast_fire | long | 4 | -2 | 1 | A mighty jet of fire like from a giant flamethrower, roaring and tearing, starts suddenly and stops, outdoors
+beast_choke | long | 4 | -5 | 1 | A roaring jet of fire sputters, breaks off and dies, an enormous animal gasps deep in its throat, embers crackle
+beast_fall | hit | 5 | -1 | 1 | An enormous heavy animal collapses into high grass, one very deep long thud, the ground trembles, grass rustles, then quiet
+rain_first | long | 15 | -13 | 1 | Rain begins on a grassy plain, first single heavy drops on grass, then slowly more and more until it rains quietly, stereo field recording
+wheel_wood | long | 5 | -9 | 1 | A heavy old wooden wheel lock is turned slowly by hand, wood creaks on wood, ratchets of wood knock softly, in a stone passage
+rope_load | long | 4 | -11 | 1 | A thick old rope creaks and tightens slowly under a heavy load, close, in a stone passage
+bar_lift | hit | 3 | -6 | 1 | A thick wooden bar is lifted out of iron brackets and set down on a stone floor, heavy wood on iron, in a stone passage
+door_rolls | long | 7 | -4 | 1 | A round stone door of two tons rolls slowly aside in a stone groove, deep rumbling, then stops with a dull knock, in a stone passage
+
+# ---- the lift, and the rock (before St Francis' Folly)
+match | long | 1.6 | -10 | 1=2 | A match is struck on a thumbnail, a sharp scratch and the small flare of the flame, very close
+torch_pop | hit | 1.4 | -7 | 1 | A blowtorch is lit, a soft pop and at once a steady blue hiss, close
+torch_steady | shot | 12 | -10 | 1 | The steady hard hiss of a blowtorch flame, close, unchanging
+hall_hum | bed | 20 | -19 | 1 | A big empty machine hall at night, very quiet, a transformer humming far off, wide stereo
+strand | hit | 1.6 | -5 | 2 | One strand of a thick steel cable parts under load, a hard metallic ping, then a short buzzing vibration, close
+chime | hit | 3 | -10 | 1 | An old lift chime from 1970, two soft electric notes one after the other, in a lift hall
+cable_groan | long | 3 | -6 | 1 | A forty metre steel cable groans under too much load, a low metallic moan that rises, in a lift shaft
+cable_snap | hit | 2.5 | 0 | 1 | A thick steel cable under load snaps, an enormous crack like a whip and a long metallic whirring echo in a shaft
+weight_falls | long | 2.5 | -1 | 1 | A ton of iron counterweight falls past close to the ear down a lift shaft, steel rails singing, huge rush of air
+whoosh_up | long | 2.5 | -4 | 1=2 | Somebody is torn upwards very fast on a cable in a lift shaft, a rising rush of air, whoosh, close
+wind_rush | bed | 16 | -5 | 1 | Very strong wind rushing past the ears while moving upwards fast in the open air, roaring, buffeting, stereo
+town_far | bed | 24 | -18 | 1 | A harbour town at dusk heard from high above, faint traffic, far away church bells, one ship horn very far, wide stereo field recording
+glove | long | 1.2 | -13 | 1 | A leather glove lets go of a steel wire, a short soft creak of leather, close
+boots_roof | hit | 1.6 | -5 | 1 | Boots land on a steel grating on a roof, one hard ringing clang, outdoors, close
+neon_hum | shot | 12 | -15 | 1 | A large neon sign hums, electric buzzing in b flat, one tube flickers and crackles now and then, close
+crash_far | hit | 4 | -4 | 1 | A lift car crashes at the bottom of a very deep shaft, heard from the top, a dull distant boom with a long hollow echo
+office_night | bed | 24 | -22 | 1 | A large empty office high in a tower at night, almost silent, a soft ventilation hum, wide stereo
+window_wind | bed | 20 | -15 | 1 | Wind at a broken window high up in a tower at night, a low whistle, paper stirring, wide stereo
+phone_ring_red | long | 4 | -4 | 1 | A modern office telephone rings with a short electronic ring, much too loud for a quiet room, twice
+phone_down | hit | 1.2 | -11 | 1 | A telephone receiver is put down on its cradle, a plastic click, close, quiet office
+sea_slow | bed | 24 | -15 | 1 | Slow small sea swell against rocks in early morning, calm, no gulls, wide stereo field recording
+ferry_horn | long | 6 | -7 | 1 | The horn of a large ferry sounds once, long and deep, over a harbour, with an echo from the shore
+wind_dry | bed | 24 | -18 | 1 | Dry light wind in thyme and dry grass on a Greek hillside, a single cicada far off, wide stereo field recording
+steps_gravel | long | 6 | -12 | 1 | A woman in boots walks on dry gravel, calm regular footsteps, close, outdoors
+steps_stone | long | 5 | -12 | 1 | A woman in boots walks on old stone slabs, calm regular footsteps, close, outdoors, dry
+bell_far | long | 1.5 | -18 | 1=1 | One goat bell far away on a hillside, two small tinny strokes
+climb | long | 9 | -14 | 1 | Somebody climbs a rock face, cloth brushing on rock, quiet effort breath, a small stone breaks off and falls for a long time, close, outdoors
+
+# ---- what the pieces remember (before the City of Khamoon)
+pieces_click | hit | 1.5 | -6 | 1 | Two very old heavy pieces of metal find each other and lock, one precise deep click with a short bronze ring, close
+pieces_hum | shot | 14 | -12 | 1 | Old metal hums by itself with a deep vibrating tone, slightly pulsing, close
+rings | long | 5 | -8 | 1 | Great rings of water turn slowly round a city, a deep smooth rushing of canals, from above
+lion_far | hit | 3 | -13 | 1 | A male lion roars once far away at dusk, a very deep hoarse low roar, distant, with a faint echo over a plain
+old_city | bed | 20 | -15 | 1 | A great ancient city in the evening from far above, a faint murmur, bronze gongs very far, water, no words, wide stereo
+pieces_join | hit | 3 | -3 | 1 | Three heavy pieces of ancient metal join, a deep resonant bronze clang that swells and stays in the air
+light_up | long | 3 | -5 | 1 | A great light wakes, a rising deep hum that opens into a shimmering bright tone, no melody
+heart | long | 3 | -7 | 1 | A slow heavy heartbeat from inside the body, two beats, very deep and close
+ice | long | 4 | -7 | 1 | Ice grows very fast over stone, crackling and creaking, a glassy cold shimmer, close
+skin | long | 2.5 | -12 | 1 | Something under wet leathery skin turns over slowly, a soft wet stretching sound, close
+wings | long | 3 | -6 | 1 | Huge leathery wings open and beat twice, deep heavy gusts of air, close
+staffs | long | 3 | -6 | 1 | Three heavy bronze staffs knock on a stone floor one after the other, three slow blows in a high hall, long echo
+chain | hit | 2 | -7 | 1 | A heavy bronze chain is pulled tight with one jerk, a stone hall
+throw | long | 2 | -8 | 1 | Something heavy of bronze is thrown with great force into the open air, one deep whoosh that goes away
+spin | shot | 8 | -10 | 1 | A heavy bronze disc spins through the air, a regular low whirring that beats, close
+fire_sky | long | 4 | -1 | 1 | A fireball falls burning out of the sky, a tearing roar that comes nearer and nearer
+impact | hit | 5 | 2 | 1 | A meteorite hits the earth, one gigantic deep blow, a shock wave and falling debris
+great_wave | long | 5 | -1 | 1 | A wave a hundred metres high breaks over a city, an enormous deep roar of water and breaking stone
+clatter_far | hit | 2 | -14 | 1 | A piece of metal lands far away among rocks and clatters down, small, with an echo in a canyon
+under | shot | 10 | -9 | 1 | Deep under water, muffled low rumbling, slow bubbles, dull and dark
+rush | long | 7 | -3 | 1 | Everything is pulled backwards faster and faster, a reversed rush of air and voices without words that swells and stops
+breath_in | hit | 1.6 | -12 | 1 | A woman takes one sharp breath in through the mouth, waking up, close, no words
+silence_wind | bed | 24 | -21 | 1 | A desert canyon at noon, almost no sound, a very light hot wind, wide stereo field recording
+peel | long | 3 | -17 | 1 | An orange is peeled slowly by hand, soft tearing of the peel, very close, quiet
+
+# ---- one item of cargo (before Natla's Mines); the motorbike is reckoned, see bike.cpp in tools
+day_canyon | bed | 24 | -17 | 1 | Light dry wind moves slowly between bare rock walls in a hot canyon, quiet, a little sand rustling over stone, wide stereo field recording
+hammer | long | 1.2 | -6 | 1 | A pump action shotgun is cocked, two hard metallic strokes, close, outdoors
+scuffle | long | 3 | -10 | 1 | A short scuffle on gravel, cloth, boots sliding, one grunt, close, outdoors
+pistols_thrown | hit | 2 | -9 | 1 | Two heavy pistols are thrown on dry gravel one after the other, metal on stones, close
+rucksack | hit | 1.8 | -12 | 1 | A leather rucksack is opened, buckles, and things are turned over inside, close
+heels | long | 7 | -11 | 1 | A woman in high heels walks slowly over gravel and rock, precise unhurried steps, outdoors
+kick | hit | 1 | -4 | 1 | One hard kick of a boot against a body, a dull thump and cloth, close, dry
+run_gravel | long | 4 | -8 | 1 | Somebody sprints away over gravel, fast boots, close, outdoors
+wind_height | bed | 18 | -10 | 1 | Strong wind while falling from a high cliff, rushing air, wide stereo
+shotgun | hit | 3.5 | 1 | 2 | One shot of a shotgun in a rocky canyon, hard and close, with a long rolling echo
+splash_big | hit | 4 | -2 | 1 | Somebody falls from a great height into deep water, one enormous splash, water falls back
+river | bed | 20 | -10 | 1 | A wide fast river in a canyon, close, steady rushing water, wide stereo field recording
+out_of_water | long | 3.5 | -9 | 1 | Somebody pulls himself out of a river on to stones, water streams off clothes, heavy breath, close
+car_leaves | long | 6 | -11 | 1 | An off-road car starts and drives away over gravel in a canyon, gets quieter and is gone
+kickstart | hit | 1.2 | -7 | 2 | The kick starter of an old motorcycle is stepped on, the engine turns over once and does not start, close
+ship_engine | bed | 18 | -9 | 1 | On the deck of an old cargo ship, slow heavy diesel engine throbbing, sea, wide stereo
+ship_engine_far | bed | 18 | -17 | 1 | Deep in the hold of an old cargo ship, the slow engine throbs far away through steel walls, creaking
+ship_horn | long | 5 | -5 | 1 | The deep horn of an old cargo ship sounds once, long, over open water
+wake | shot | 12 | -10 | 1 | The foaming wake behind a ship, close to the water, steady rushing foam
+wet_steps | long | 4 | -13 | 1 | Wet boots walk quietly over a steel deck, water dripping, close
+lid | long | 2 | -8 | 1 | A heavy wooden lid of a crate is lifted open, creaking wood, in the hold of a ship
+lid_shut | hit | 1.5 | -7 | 1 | A heavy wooden lid falls shut on a crate, one dull knock, in the hold of a ship
+hold_day | bed | 20 | -16 | 1 | Inside the steel hold of a cargo ship, water against the hull, steel creaking slowly, wide stereo
+hold_evening | bed | 20 | -19 | 1 | Inside the steel hold of a ship at anchor in the evening, very quiet, small waves against the hull, one creak, wide stereo
+anchor | long | 6 | -4 | 1 | A heavy anchor chain runs out through a steel pipe, loud clanking, and stops, heard on deck
+sea_evening | bed | 24 | -16 | 1 | A calm warm sea in the evening against a wooden landing stage, small waves, wide stereo field recording
+splash_near | hit | 3 | -7 | 1 | Somebody slips from a ship into calm water, one splash close by, quiet evening
+splash_far | hit | 2.5 | -15 | 1 | One small splash far away in calm water, evening
+steps_deck | long | 5 | -12 | 1 | One man walks slowly over a steel deck in heavy shoes and stops, evening, outdoors
+crane | bed | 16 | -11 | 1 | An old harbour crane turns and lowers a load at night, electric motor, cable, wide stereo
+quay_night | bed | 24 | -18 | 1 | A harbour quay at night, water at stone steps, a halyard tapping now and then, a faint hum of lamps, wide stereo field recording
+crate_down | hit | 2.5 | -5 | 1 | A large wooden crate is set down hard on a steel deck, a deep knock and creaking boards
+crate_creak | hit | 2 | -11 | 1 | A large wooden crate creaks, boards under strain, close
+knock_wood | long | .47 | -8 | 1=0 | A fist knocks three times on a wooden crate, close
+inside_wood | bed | 16 | -13 | 1 | Inside a closed wooden crate, muffled harbour noises outside, boards creaking, close breath of a small space
+
+# ---- the hill breathes (before Atlantis), and the end
+hill_inhale | long | 4 | -5 | 1 | A breath in as large as a hill, very deep rushing air drawn inwards, with sand running uphill in it, swelling
+hill_crackle | part | 3 | -1 | 1 | The rock skin of a hill tears open, cracking stone, very deep and sudden, close
+rock_past | long | 3 | -4 | 1=0 | Something very heavy flies past very close, a deep fast whoosh, three times one after another, small stones patter
+hill_exhale | long | 7 | -4 | 1 | A breath out as large as a hill, a long deep hot stream of air with a low groan in it, slowly fading
+column | shot | 16 | -7 | 1 | A column of light hums, a steady deep electric tone with a bright shimmer over it, powerful, stereo
+island_wind | bed | 20 | -14 | 1 | Evening wind on a tropical island with palm leaves rattling, a tarpaulin flapping now and then, wide stereo
+column_dies | long | 4 | -3 | 1 | A deep powerful electric hum is sucked inwards and stops, falling in pitch, then sudden emptiness
+blow_far | hit | 6 | -6 | 2 | A big explosion far away on an island over the sea, a deep boom, long rolling echo
+blow_near | hit | 5 | 0 | 2 | A big explosion quite near, a hard deep blow, debris and sand rain down
+blow_last | hit | 9 | 3 | 1 | A whole island explodes, one gigantic deep blow, then the sea answers with an endless roar that rolls away
+gold_groans | long | 5 | -5 | 1 | An enormous structure of gold bends and groans from within, deep resonant metal moaning
+gold_rain | long | 5 | -9 | 1 | Hundreds of small pieces of metal rain down on sand and leaves, bright soft clinking
+steps_sand_run | long | 9 | -9 | 1 | Somebody runs fast over a beach in boots, sand flying, regular fast steps, close
+breath_run | long | 9 | -13 | 1 | A woman runs hard, fast regular breathing through the mouth, close, no words
+waves | bed | 24 | -13 | 1 | Surf on a tropical beach, regular breaking waves, wide stereo field recording
+rumble_far | bed | 20 | -11 | 1 | A volcano rumbles steadily behind an island, very deep, uneasy, wide stereo
+swim_crawl | shot | 12 | -8 | 1 | Somebody swims crawl fast in the sea, arms and legs splashing regularly, close to the water
+water_off | long | 3 | -10 | 1 | Somebody climbs out of the sea over a rail, water pours off the body on to a wooden deck, close
+hull_knock | hit | 1.5 | -9 | 1 | A knee knocks against the plastic hull of a yacht, one hollow knock, close
+engine_start | long | 5 | -4 | 1 | Two strong diesel engines of a motor yacht start and are pushed to full power at once, close
+yacht_pass | long | 6 | -1 | 1 | A fast motor yacht at full speed tears past close from right to left, roaring engines, a bow wave hisses, and it is gone, stereo
+calm_after | bed | 20 | -18 | 1 | After a great noise only a calm open sea, small waves, a faint rumble far away, wide stereo
+ash_on_water | long | 5 | -16 | 1 | Ash and small burning pieces fall on calm water, many tiny hisses, close, quiet
+engine_far | shot | 14 | -13 | 1 | A motor yacht goes away steadily over open water, heard from high above, diminishing engine drone, stereo
+engine_tired | shot | 14 | -11 | 1 | A damaged motor yacht comes into harbour very slowly, one engine stuttering and coughing, close to the water
+radio_open | hit | 1 | -12 | 1 | A marine radio opens, one click and a short burst of static, close
+harbour_dawn | bed | 40 | -17 | 1 | A small English harbour before sunrise, water at stone steps, one halyard tapping on a mast, a railway shunter very far away, no gulls, wide stereo field recording
+gulls_first | long | 5 | -14 | 1 | The first two seagulls of the morning call over a quiet harbour, far, with an echo from houses
+watch_lid | hit | 1 | -14 | 1 | The lid of a pocket watch springs open and is shut again, two tiny clicks, very close
+tea_pour | long | 5 | -13 | 1 | Hot tea is poured from a flask into a china cup, close, quiet, outdoors
+hull_drips | shot | 12 | -16 | 1 | Water trickles out of a holed boat hull into a quiet harbour, dripping, close
+yacht_sinks | long | 9 | -9 | 1 | A small yacht sinks slowly and politely at its mooring, a long sigh of air, many bubbles, and one last plop
+
+# ---- the vote (after Atlantis)
+plain_wind | bed | 24 | -14 | 1 | Wind over a wide high bare plain at sunset, low and steady, a little hollow between stone columns, wide stereo
+bronze_hum | shot | 14 | -16 | 1 | A large block of bronze hums by itself, a deep quiet steady tone, close
+step_bronze | hit | 1.6 | -7 | 3 | One slow heavy footstep in a metal boot on a floor of bronze plates, a deep ringing knock, in an open stone hall
+cords | long | 2 | -17 | 1 | Many knotted cords with small beads swing and knock softly against each other, close, quiet
+step_claw | hit | 1.8 | -7 | 2 | One slow step of a heavy creature with stone claws on a floor of bronze, a scrape and a dull knock, close
+keeper_breath | long | 4 | -11 | 1 | A large strange creature breathes slowly under a hood, deep, rough, sad, close, no voice
+cloth_heavy | long | 2.5 | -14 | 1 | A long heavy mantle with small metal plates moves as somebody turns, soft swish and faint clinking, close
+third_clicks | hit | 2 | -8 | 1 | A piece of ancient metal is taken out of its setting, one precise deep click and a short ring, close
+sign | hit | 2.5 | -9 | 1 | An ancient crystal eye lights up, one short deep tone with a glassy edge, close
+lever | hit | 2 | -4 | 1 | A heavy bronze lever is pulled down, metal on metal, and locks with a deep clack, in a stone hall
+floor_opens | long | 3 | -4 | 1 | A floor of six-sided bronze plates opens like an iris, sliding metal, fast, deep, in a stone hall
+ring_down | long | 4 | -3 | 1 | A great bronze ring rises out of the floor, bronze sliding on bronze, deep resonant, and locks
+cold_rises | long | 5 | -8 | 1 | Freezing vapour streams up from below, a long cold hiss with a glassy shimmer
+ice_takes | long | 4 | -4 | 1 | Ice closes very fast round somebody, loud crackling and cracking, and suddenly it is quiet
+shell_shuts | long | 5 | -2 | 1=1 | Five heavy leaves of black stone close one after another round something, deep stone knocks, then two bronze hoops snap shut
+shell_turns | long | 3 | -5 | 1 | A heavy cylinder of black stone turns slowly and sinks, deep grinding of stone
+temple_sinks | long | 8 | 0 | 1 | A whole stone temple sinks into the ground, very deep continuous grinding, and fits so exactly at the end that air is pressed out with a long sigh
+
+# ---- scores that lie under people talking and are even from end to end: a little lower than the others
+still | music | 0 | -4 | 1 |
+folly_dawn | music | 0 | -3 | 1 |
+island | music | 0 | -3 | 1 |
+asleep | music | 0 | -2 | 1 |
+
+# ---- the telephone in the study (phone.py has the bell, the hook, the line and the clock)
+rain_glass | bed | 24 | -21 | 1 | Steady English rain on old leaded window panes heard from inside a quiet room, soft patter and trickling, now and then a heavier drop on the sill, no thunder, close stereo recording
+cloth_soft | long | 1.4 | -20 | 1=2 | A hand slides slowly under a heavy linen cushion, soft rustle of cloth, very close, quiet room
+steps_carpet | long | 2.2 | -19 | 1=1 | Three soft slow steps of bare feet on an old thick carpet over floorboards, a faint creak of wood, close, quiet room
+finger_leather | long | 1.2 | -22 | 1 | A fingertip is drawn slowly in one straight line over a leather desk blotter and stops, a dry quiet sliding sound, extremely close
+pen_paper | long | 3 | -19 | 1 | Somebody writes a few words with a fountain pen on thick paper, small quick scratches of the nib, extremely close, quiet room
+flask_tap | hit | 1.2 | -14 | 1 | A small dented empty tin flask is put down on a wooden desk, one light hollow tap, close, quiet room
+
+# ---- laid by footsteps.py, where the feet of the shot come down
+steps_climb | laid | 14 | -9 | 1 |
+steps_wall | laid | 18 | -10 | 1 |
+steps_open | laid | 6 | -10 | 1 |
+steps_to_him | laid | 11 | -10 | 1 |
+steps_doors | laid | 5 | -9 | 1 |

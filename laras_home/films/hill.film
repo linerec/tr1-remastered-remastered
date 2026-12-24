@@ -1,0 +1,55 @@
+# A trial, not for the player: the live level as the set. The forecourt before the mountain's gate; 0 0 0 is the middle of its threshold.
+film hill
+title The Hill, a trial | 언덕 (시험용)
+shown A trial. | 시험용입니다.
+plays menu
+
+cast lara lara
+cast snake own snake
+cast her person youngwoman 11
+cast bud own bud
+
+set home
+origin 237.124 50.728 -14.157 0
+air game
+grade exposure 1.04 contrast 1.08 saturation 1.04 vignette .35 lights fff2e0
+
+# She comes up the track with her own walk; the lens waits at its head, over the edge, between the columns, and draws back before her.
+shot 1 8000
+fade in 700
+path lara 0 15.3 21.5 180 > 1 15.0 10.9 184
+cam 0 world 1.6 15.5 2.1 6.4 15.3 -2.4 20.5 > 15.1 1.5 3.4 15.0 1.05 11
+hand .12
+caption 1200 5200 The hill behind the house. | 저택 뒷산
+path her 0 10.6 7.6 60
+fx smoke 0 8000 at 13.2 -.6 12 size .5 spread .3
+
+# She stands and looks at what she has come for.
+shot 2 7000
+path lara 0 12.6 5.6 250 > 1 12.6 5.6 262
+act lara hire_geoffrey.2 at 2400
+face lara 0 distant > .30 doubt > .62 consider > .85 amused
+look lara 0 3.4 0 at 700
+look lara lens at 5200
+cam 0 lara 1.9 1.05 1.62 1.35 0 1.52 0 > .82 1.60 1.22 0 1.53 0
+hand .1
+say lara|dry, half to herself|It does look bigger from down there.|밑에서 볼 땐 더 커 보였는데.
+
+# Over her shoulder to the doors.
+shot 3 6000
+path lara 0 11.4 4.6 262 > 1 3.4 3.4 262
+cam 0 lara 1.2 -.55 1.78 -1.75 .3 1.5 4 > -.75 2.3 -2.5 .1 1.5 5
+hand .15
+path bud 0 5.2 7.4 200
+act bud wake
+shine bud 0 > 3
+path snake 0 7.4 1.6 250 > 1 5.2 1.0 250
+act snake slide loop
+fx dust 500 5000 at 5.2 .1 7.4 size .8 spread 1
+
+# And away over the valley: house, sea, town.
+shot 4 9000
+path lara 0 1.6 3.0 180
+fly 0 1.15 2.6 1.9 7.5 1.4 1.4 1 > .35 1.05 6 6 16 1.5 0 3 > 1 1 22 34 52 -60 -20 40
+fade out 900
+coda 600 3200 That was the trial. | 시험은 여기까지입니다.

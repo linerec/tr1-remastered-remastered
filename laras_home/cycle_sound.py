@@ -38,7 +38,7 @@ def build(folder, voice=None):
         with wave.open(str(voice),'rb') as f:
             assert f.getsampwidth()==2 and f.getframerate()==rate
             y=np.frombuffer(f.readframes(f.getnframes()),'<i2').reshape(-1,f.getnchannels()).mean(axis=1)
-        add('again',y,94)
+        add('again',y,60)
     (folder/'cycle.sound').write_text('\n'.join(defs)+'\n',encoding='utf8',newline='')
 
 

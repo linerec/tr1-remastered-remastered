@@ -1,0 +1,2 @@
+snake (skin, head, eye, tongue): by program, models/snake.py; its shape and moves are reckoned in the same file, no measured animal
+bud (stone, lines, bronze): by program, models/bud.py; our own drawing

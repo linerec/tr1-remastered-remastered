@@ -1,0 +1,420 @@
+# Two of the town talking to each other, overheard: small.py pair(), src/city_small.cpp pair().
+#   == key | conditions       of A and of the two of them: spouse parent (A is B's) sibling kin sweet friend work next (door) cool known; the
+#                             weather, the hour, the match, the date as in small.txt. Two who are cool to each other have only what says cool.
+#   A | English || Korean     who speaks, one line each; the Korean stands in the -yo form and is said plainly by those who speak plainly.
+# {news} the town's news  {hint} who is in town today  {did} what she did, as a sentence  {did_} the same, to be followed by -daeyo
+# {issue} what is on A's mind  {decide} what he will do about it. An exchange with a slot nobody can fill is not said.
+
+# ---- man and wife
+== door | spouse
+A | Did you lock the back door? || 뒷문 잠갔어요?
+B | You asked me that at the bus stop. || 아까 정류장에서도 물어봤잖아요.
+A | And did you? || 그래서, 잠갔어요?
+B | …I'll go back. || …다시 갔다 올게요.
+== for_tea | spouse h>10
+A | What do you want for tea? || 저녁에 뭐 먹을래요?
+B | Anything. || 아무거나요.
+A | We had anything yesterday. || 아무거나는 어제 먹었잖아요.
+== pictures | spouse h>12
+A | We could go to the pictures. || 영화나 보러 갈까요?
+B | We said that last week. || 지난주에도 그 말 했잖아요.
+A | And we had a nice time saying it. || 말만 해도 재밌었잖아요.
+== coat | spouse
+A | How much was that coat? || 그 외투 얼마 주고 샀어요?
+B | It was reduced. || 세일이었어요.
+A | From what to what? || 얼마에서 얼마로요?
+B | From the window to me. || 진열장에서 저한테로요.
+== too_fast | spouse a>40
+A | You're walking too fast. || 좀 천천히 가요.
+B | You said that at the wedding. || 결혼식 날도 그 말 했어요.
+A | You were too fast at the wedding. || 결혼식 날도 빨랐어요.
+== the_list | spouse
+A | I've lost the list. || 장 볼 거 적은 종이를 잃어버렸어요.
+B | What was on it? || 뭐 적었는데요?
+A | If I knew that I shouldn't need a list. || 그걸 알면 왜 적었겠어요.
+== listening | spouse
+A | You're not listening. || 제 말 안 듣고 있죠.
+B | I am. || 듣고 있어요.
+A | What did I say? || 뭐라고 했는데요?
+B | That I'm not listening. || 안 듣고 있다고요.
+== married_life | spouse a>50
+A | Do you know what day it is? || 오늘 무슨 날인지 알아요?
+B | …Bins? || …쓰레기 버리는 날[이요]?
+A | Never mind. || 됐어요.
+
+# ---- the family
+== eating | parent
+A | Are you eating properly? || 밥은 잘 챙겨 먹어요?
+B | Of course. || 그럼요.
+A | What did you have last night? || 어제 저녁은 뭐 먹었는데요?
+B | …Toast. || …토스트요.
+== ring_me | parent
+A | You could ring now and then. || 가끔 전화 좀 해요.
+B | I rang on Sunday. || 일요일에 했잖아요.
+A | I was out on Sunday. || 일요일엔 집에 없었어요.
+== wearing | parent
+A | Is that what you're wearing? || 그러고 나온 거예요?
+B | I'm already wearing it. || 이미 나왔잖아요.
+A | So I see. || 그러게요. 보이네요.
+== fiver | sibling
+A | You still owe me a fiver. || 저한테 5파운드 빌려 간 거 있잖아요.
+B | Since when? || 언제요?
+A | Since school. || 학교 다닐 때요.
+B | You remember that? || 그걸 아직도 기억해요?
+A | It was a fiver. || 5파운드니까요.
+== favourite | sibling
+A | It was always me who got told off. || 집에선 맨날 저만 혼났어요.
+B | Was it? Who got the bicycle? || 무슨 소리예요. 자전거는 누가 받았는데요?
+A | We shared the bicycle. || 자전거는 같이 탔잖아요.
+B | You had the saddle. || 저는 뒷자리였어요.
+== family_do | kin
+A | Are you coming on Sunday? || 일요일에 올 거죠?
+B | Who's cooking? || 요리는 누가 하는데요?
+A | I am. || 제가요.
+B | …What time does it finish? || …몇 시에 끝나요?
+
+# ---- those who are walking out
+== cold_hands | sweet !hot
+A | Are you cold? || 추워요?
+B | No. ...Yes. || 아뇨. ...네.
+A | Have this. || 이거 입어요.
+B | Won't you be cold now? || 그럼 안 추워요?
+A | Yes. I hadn't thought that far. || 추워요. 거기까진 생각 못 했어요.
+== thinking_of | sweet
+A | What are you thinking about? || 무슨 생각 해요?
+B | Chips. || 감자튀김[이요].
+A | I thought you were looking at the sea. || 바다 보는 줄 알았는데요.
+B | I was. And thinking about chips. || 보고 있었어요. 감자튀김 생각하면서요.
+== first_met | sweet
+A | Do you remember what you said to me first? || 저한테 제일 먼저 한 말 기억나요?
+B | Something clever, I expect. || 멋있는 말이었겠죠.
+A | "Is anybody sitting there?" || "여기 자리 있어요?"였어요.
+B | Well, it worked. || 그래도 통했잖아요.
+
+# ---- friends
+== haircut | friend
+A | You look well. || 얼굴 좋아 보이네요.
+B | I've had my hair cut. || 머리 잘랐어요.
+A | That'll be it. || 아, 그래서 그렇구나.
+B | Last week. You've seen it twice. || 지난주에요. 그 뒤로 두 번 봤잖아요.
+== dinner | friend
+A | We must have that dinner. || 우리 언제 밥 한번 먹어야죠.
+B | We must. || 먹어야죠.
+A | When? || 언제요?
+B | Let's not spoil it. || 정하면 부담스럽잖아요.
+== given_up | friend h_smoker
+A | I'm giving up smoking. || 저 담배 끊을 거예요.
+B | When? || 언제요?
+A | After this one. || 이것만 피우고요.
+== lent_book | friend
+A | Did you ever read that book I lent you? || 제가 빌려준 책 읽었어요?
+B | Which book? || 무슨 책[이요]?
+A | The one you've had two years. || 이 년 전에 빌려 간 책[이요].
+B | That one? I lent it to somebody. || 아, 그거요? 딴 사람 빌려줬는데요.
+== bad_back | friend a>40
+A | My back's gone again. || 허리가 또 나갔어요.
+B | Where does it go? || 어디로 갔는데요?
+A | If I knew, I'd go as well. || 알면 저도 따라갔죠.
+== not_told | friend
+A | Can you keep a secret? || 비밀 지킬 수 있어요?
+B | Yes. || 그럼요.
+A | So can I. || 저도요.
+== coffee | friend
+A | I'm only having the one coffee now. || 저 요즘 커피 한 잔만 마셔요.
+B | That's your third. || 그거 세 잔째잖아요.
+A | One at a time. || 한 번에 한 잔[이요].
+== new_shoes | friend
+A | Are those new shoes? || 신발 새로 샀어요?
+B | Do you like them? || 어때요?
+A | Do they hurt? || 안 아파요?
+B | Terribly. || 엄청 아파요.
+
+# ---- next door
+== hammering | next
+A | Was that you hammering on Sunday? || 일요일에 망치질한 거, 그 집이에요?
+B | That was the other side. || 저희 말고 그 옆집[이요].
+A | They said it was you. || 그 집에선 반대로 말하던데요.
+B | They would. They've got my hammer. || 그럼 제 망치는 왜 안 돌려준대요.
+== whose_cat | next
+A | Your cat's been in our kitchen again. || 그 집 고양이가 또 우리 부엌에 왔어요.
+B | We haven't got a cat. || 저희 고양이 안 키우는데요.
+A | Then who have I been feeding? || 그럼 제가 누구 밥을 준 거죠?
+== the_bins | next
+A | The bins are Thursday this week. || 이번 주엔 쓰레기차가 목요일에 온대요.
+B | They were Wednesday last week. || 지난주엔 수요일이었잖아요.
+A | It's to keep us on our toes. || 방심할까 봐 그러나 봐요.
+== light_on | next
+A | I saw your light on at two in the morning. || 새벽 두 시에 불이 켜져 있던데요.
+B | I was thinking. || 생각 좀 하느라고요.
+A | What about? || 무슨 생각[이요]?
+B | Why I couldn't sleep. || 왜 잠이 안 오나 하고요.
+== took_parcel | next
+A | I've a parcel of yours. || 그 집 소포 제가 받아 놨어요.
+B | Oh, good. When did it come? || 고마워요. 언제 왔는데요?
+A | I've been meaning to say. || 진작 말하려고 했는데요.
+
+# ---- at work
+== rota | work worker
+A | What did they say about the rota? || 근무표 얘기는 뭐래요?
+B | They'll look at it. || 한번 보겠대요.
+A | They looked at it last month. || 지난달에도 봤잖아요.
+B | They're slow readers. || 읽는 게 좀 느린가 봐요.
+== meetings | work worker
+A | There's a meeting about there being too many meetings. || 회의가 너무 많다고 회의를 한대요.
+B | Who's going? || 누가 들어가는데요?
+A | Everybody. || 전부 다요.
+== sandwich | work worker
+A | Somebody's had my sandwich. || 누가 제 샌드위치 먹었어요.
+B | What was in it? || 뭐 들었는데요?
+A | Egg. || 달걀[이요].
+B | …It was very nice. || …맛있던데요.
+== clock | work worker !weekend h>9 h<17
+A | How long till we knock off? || 퇴근까지 얼마나 남았어요?
+B | Don't look at the clock. It slows down. || 시계 보지 마세요. 볼수록 느려져요.
+== holiday_plans | work worker
+A | Have you put in for your holiday? || 휴가 신청했어요?
+B | I have. I got the week I didn't ask for. || 했죠. 신청 안 한 주로 나왔어요.
+A | That's the good week. Nobody asks for it. || 그 주가 좋아요. 아무도 신청 안 하거든요.
+
+# ---- those who are not on good terms
+== morning_is_it | cool morning
+A | Good morning. || 좋은 아침이네요.
+B | Is it? || 그런가요?
+A | It was. || 방금까진요.
+== no_more | cool
+A | I'll say no more about it. || 그 얘긴 더 안 할게요.
+B | You said that on Monday. || 월요일에도 그 말 했어요.
+A | And I've said no more till now. || 그래서 지금까지 안 했잖아요.
+== not_talking | cool
+A | We needn't talk. || 우리 말 안 해도 돼요.
+B | We aren't. || 안 하고 있는데요.
+A | Good. || 그럼 됐어요.
+== in_the_way | cool
+A | After you. || 먼저 가세요.
+B | No, after you. || 아뇨, 먼저 가세요.
+A | I was here first. || 제가 먼저 왔거든요.
+B | Then go first. || 그럼 먼저 가요.
+
+# ---- the weather
+== easing | rain
+A | It's easing off. || 좀 그치는 것 같네요.
+B | You said that an hour ago. || 한 시간 전에도 그랬어요.
+A | It was easing off then as well. || 그때도 그치는 중이었어요.
+== umbrella | rain
+A | Where's your umbrella? || 우산은요?
+B | At home. It's quite dry. || 집에 있어요. 하나도 안 젖었어요.
+A | That's something. || 다행이네요.
+== too_hot | hot
+A | It's too hot. || 너무 덥네요.
+B | You said it was too cold last week. || 지난주엔 춥다면서요.
+A | It was. || 지난주엔 추웠죠.
+B | When is it right? || 그럼 언제가 딱 좋은데요?
+A | There was one day. I was at work. || 하루 있었어요. 그날 저 일했어요.
+== bollard | fog
+A | I said good morning to a man just now, and it was a bollard. || 방금 인사했는데, 보니까 사람이 아니라 기둥이었어요.
+B | What did it say? || 뭐래요?
+A | More than he does. || 웬만한 사람보다는 친절했어요.
+== settle | snow
+A | It won't settle. || 이거 안 쌓여요.
+B | It's over your shoes. || 신발 위까지 왔는데요.
+A | It's only passing through. || 지나가는 눈이에요.
+== knee | dry a>55
+A | How's your knee? || 무릎은 좀 어때요?
+B | It said it would rain. || 비 온다고 했어요.
+A | It hasn't. || 안 왔잖아요.
+B | It's not a very good knee. || 좋은 무릎은 아니에요.
+
+# ---- the football
+== heard_it | won
+A | Did you see the match? || 경기 봤어요?
+B | I heard it. The whole town heard it. || 못 봤는데 들었어요. 온 동네가 다 들었죠.
+A | We won! || 이겼어요!
+B | Yes, I heard that too. || 네, 그것도 들었어요.
+== say_nothing | lost h_rovers
+A | Don't say anything. || 아무 말도 하지 마세요.
+B | I wasn't going to. || 안 했는데요.
+A | Your face is. || 얼굴이 하고 있잖아요.
+== never_again | matchday weekend h_rovers h<13
+A | Are you going? || 오늘 갈 거죠?
+B | I said never again. || 다신 안 간다고 했잖아요.
+A | Half past two, then? || 그럼 두 시 반에 봐요.
+B | Half past two. || 네, 두 시 반[이요].
+== till_august | offseason h_rovers
+A | What do you do with your Saturdays now? || 시즌 끝나니까 토요일에 뭐 해요?
+B | I stay at home. || 집에 있어요.
+A | What do they say to that? || 집에선 뭐래요?
+B | That it's only till August. || 8월까지만 참겠대요.
+
+# ---- the hour and the day
+== not_been_to_bed | h<9 a>20 friend/work/next
+A | You're up early. || 일찍 나왔네요.
+B | I haven't been to bed. || 아직 안 들어간 거예요.
+== one_more | h>18 a>20 did_pub/now_pub/to_pub
+A | One more? || 한 잔만 더 할까요?
+B | We said that two ago. || 두 잔 전에도 그랬어요.
+A | And we were right. || 그때도 맞는 말이었어요.
+== paid | payday worker
+A | You're smiling. || 기분 좋아 보이네요.
+B | They've paid us. || 월급 들어왔어요.
+A | Nice, isn't it? || 좋겠네요.
+B | It was. About ten minutes. || 좋았죠. 십 분쯤.
+== dont_ask | marketday did_market/now_market
+A | What did you pay for those? || 그거 얼마 줬어요?
+B | Don't ask. || 묻지 마세요.
+A | They're half that at the near end. || 입구 쪽은 반값이던데요.
+B | I said don't ask. || 묻지 말라니까요.
+== essay | a<19 school
+A | Have you done it? || 그거 했어요?
+B | Done what? || 뭐요?
+A | The homework. || 숙제요.
+B | There's homework? || 숙제가 있었어요?
+
+# ---- anybody
+== gone_again | friend/work/next/known/kin
+A | I meant to ask you something. || 뭐 물어보려고 했는데.
+B | What? || 뭔데요?
+A | It's gone. || 잊어버렸어요.
+== cant_stop | friend/next/known/work
+A | I can't stop. || 저 빨리 가 봐야 돼요.
+B | You've been here twenty minutes. || 이십 분째 그 말 하고 있어요.
+A | And I couldn't stop then, either. || 이십 분 전에도 급했거든요.
+== road_up | grown
+A | They're digging up the road again. || 길을 또 파던데요.
+B | What are they looking for? || 뭘 찾는데요?
+A | Whatever they left there last time. || 지난번에 두고 간 거겠죠.
+== two_buses | grown
+A | Is there a bus? || 버스 있어요?
+B | There are two. || 두 대 있어요.
+A | When? || 언제요?
+B | At the same time. || 동시에요.
+== for_later | grown
+A | I'm eating less these days. || 저 요즘 덜 먹어요.
+B | What's in the bag? || 그 봉투는 뭐예요?
+A | That's for later. || 이따 먹을 거요.
+== are_you_sure | a>45 friend/next/known/kin
+A | I've bought a computer. || 저 컴퓨터 샀어요.
+B | What does it do? || 그걸로 뭐 해요?
+A | It asks me if I'm sure. || 자꾸 저한테 정말이냐고 물어봐요.
+== ten_pounds | grown friend/next/work/known
+A | I've won ten pounds on the lottery. || 복권 10파운드 됐어요.
+B | How much have you spent on it? || 여태 산 게 얼만데요?
+A | Let's not spoil it. || 그 얘긴 넘어가요.
+== better_before | a>60
+A | It was better before. || 옛날이 나았어요.
+B | Before what? || 언제요?
+A | Before you asked. || 물어보기 전에요.
+
+# ---- the town's news
+== whats_new | grown {news}
+B | Anything new? || 뭐 새로운 얘기 없어요?
+A | {news} || {news}
+B | Well, I never. || 세상에.
+== whats_new2 | grown {news}
+B | What are they talking about in town? || 요즘 다들 무슨 얘기 해요?
+A | {news} || {news}
+B | You said that yesterday. || 그 얘기 어제도 했어요.
+A | It was newer yesterday. || 어제는 더 새로웠죠.
+== whats_new3 | grown {news}
+B | What have I missed? || 저 없는 동안 뭐 있었어요?
+A | {news} || {news}
+B | I turn my back for five minutes. || 잠깐만 안 나와도 이렇다니까요.
+== whats_new4 | grown {news}
+B | Go on, tell me. || 뭔데요, 얘기해 봐요.
+A | {news} || {news}
+B | I'd heard. || 저도 들었어요.
+A | You might have said. || 들었으면 말을 하지 그랬어요.
+== whats_on | grown {hint}
+B | Is anything going on today? || 오늘 뭐 볼 거 없어요?
+A | {hint} || {hint}
+B | I'll go round that way. || 이따 그쪽으로 가 봐야겠네요.
+== whats_on2 | grown {hint}
+B | You look as if you'd seen something. || 뭐 재밌는 거 봤어요?
+A | {hint} || {hint}
+B | And I've been indoors all day. || 저는 하루 종일 집에만 있었는데.
+
+# ---- what she did
+== did_moved | grown {did}
+A | {did}. I was standing right there. || {did}. 제가 바로 앞에 있었어요.
+B | What did you do? || 그래서 어떻게 했어요?
+A | I moved. || 비켰죠.
+== did_everybody | grown {did}
+A | {did}. || {did}.
+B | In front of everybody? || 사람들 다 있는 데서요?
+A | Somebody clapped. || 누가 박수도 쳤어요.
+== did_then | grown {did}
+A | {did}. || {did}.
+B | And then? || 그러고요?
+A | And then she went on her way, as if she'd posted a letter. || 그러고 그냥 갔어요. 편지 부치고 가는 사람처럼요.
+== told_who | grown {did_}
+A | {did}, they say. || {did_}대요.
+B | Who says? || 누가 그래요?
+A | Everybody who wasn't there. || 거기 없었던 사람들이 다 그래요.
+== told_half | grown {did_}
+A | {did}, they say. || {did_}대요.
+B | I only believe the half of it. || 저는 반만 믿을래요.
+A | Which half? || 어느 쪽 반[이요]?
+== is_that_her | grown knowsher !cool
+A | Isn't that her? || 저 사람 아니에요?
+B | Who? || 누구요?
+A | With the plait. || 머리 땋은 사람[이요].
+B | Don't stare. || 쳐다보지 마세요.
+A | You're staring. || 그러면서 같이 보고 있잖아요.
+== shes_looking | grown knowsher !cool
+A | She's looking at us. || 우리 쳐다보는데요.
+B | Go on talking. || 그냥 얘기 계속해요.
+A | What about? || 무슨 얘기요?
+B | Anything. Turnips. || 아무거나요. 순무 얘기요.
+
+# ---- what is on his mind
+== on_his_mind | grown {issue} {decide}
+B | You're quiet. || 오늘 말이 없네요.
+A | {issue} || {issue}
+B | What will you do? || 그래서 어쩌려고요?
+A | {decide} || {decide}
+== on_his_mind2 | grown {issue}
+B | How are things with you? || 요즘 좀 어때요?
+A | {issue} || {issue}
+B | You should have said. || 진작 말하지 그랬어요.
+
+# ---- Lara's open car, when one of them has seen it (small_car.txt)
+== car_out | car_saw by61 a>49
+A | Old Miss Croft's car's about again. || 크로프트 댁 할머님 차가 다시 다니더라고요.
+B | It's not been out for thirty-six years. || 36년 동안 안 나오던 차잖아요.
+A | It's making up for it. || 그동안 못 다닌 거 다 다닐 건가 봐요.
+== car_what | car_saw
+A | That car went by again. || 그 차 또 지나갔어요.
+B | What car? || 무슨 차요?
+A | If you'd seen it, you'd not ask. || 봤으면 그렇게 안 물어보죠.
+== car_do_up | spouse car_saw h_car
+A | I could do up an old car. || 나도 옛날 차 한 대 고쳐 볼까 봐요.
+B | You could do up the bathroom. || 욕실부터 고쳐요.
+== car_roof | car_saw
+A | She's got a car with no roof. || 그 차, 지붕이 없던데요.
+B | In this country? || 이 날씨에요?
+A | She looked happier than anybody who's got one. || 지붕 있는 사람들보다 행복해 보였어요.
+== car_ran | car_saw by61 a>55
+A | I used to run behind that car. || 어릴 때 그 차 뒤를 따라 뛰어다녔어요.
+B | Did you ever catch it? || 따라잡은 적 있어요?
+A | Once. It was parked. || 한 번이요. 서 있었거든요.
+== car_older | {carsrc} a<60
+A | {carsrc} says there's a car about that's older than I am. || {carsrc}[이] 그러는데, 저보다 나이 많은 차가 돌아다닌대요.
+B | Which of you starts better in the morning? || 아침에 누가 더 잘 일어나요?
+== car_carsrc | {carsrc}
+A | {carsrc} won't stop about that old car. || {carsrc}[이] 만나기만 하면 그 옛날 차 얘기예요.
+B | Have you seen it? || 봤어요?
+A | I've heard it. {carsrc} does the noise. || 소리는 들었죠. {carsrc}[이] 흉내를 내서요.
+== car_five | car_saw heard_ear
+A | It only runs on five, that car. It's meant to be six. || 그 차, 원래 여섯 기통인데 다섯만 돈대요.
+B | How do you know? || 어떻게 알아요?
+A | A mechanic told her. In the street. I was behind him. || 정비사가 길에서 그러던데요. 제가 바로 뒤에 있었거든요.
+== car_ticket | car_saw heard_law
+A | The constable had a word with her about that car. || 순경이 그 차 때문에 한마디 하더래요.
+B | Did he write anything down? || 딱지 뗐대요?
+A | He was too busy looking at it. || 차 구경하느라 바빴대요.
+== car_heater | car_saw heard_rival
+A | Somebody told her his coupé's got a heater. || 누가 그 차 옆에서 자기 쿠페엔 히터가 있다고 자랑했대요.
+B | And? || 그래서요?
+A | Nobody asked to see the heater. || 히터 보여 달라는 사람은 없었대요.
+== car_mind | spouse car_saw a>30
+A | You looked at that car longer than you've looked at me all week. || 이번 주에 나 본 시간보다 그 차 본 시간이 더 길겠어요.
+B | You don't come past at ten miles an hour. || 당신은 그렇게 천천히 안 지나가잖아요.

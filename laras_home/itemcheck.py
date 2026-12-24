@@ -2,6 +2,7 @@
 import math
 import os
 from pathlib import Path
+import re
 import struct
 import sys
 
@@ -51,13 +52,24 @@ def tables(L, S, label):
           'dispatches',len(S.disp),'command words',len(S.cmds),'mesh tree words',len(S.trees))
 
 
-# These additional roles are placed by layby and cinema after the base
-# town has been built. Several reuse a town rig with a private PDP idle.
-INN_CAST = frozenset(('landlord', 'larson', 'regular', 'biker', 'inn_pat', 'inn_alf'))
+# He has a private idle and gestures of his own, made with the scenes (cinema.py).
+HOST = frozenset(('larson',))
+
+
+def quests():
+    """The text of every quest file, the translations aside."""
+    return [p for p in sorted((HERE/'quests').glob('*.quest')) if p.name.count('.')==1]
 
 
 def town_npcs():
-    return {k:v for k,v in sections(HERE/'quests'/'home.quest','npc').items() if k not in INN_CAST}
+    """Everybody who plays an item of the level; the people of Kingsmere itself need none."""
+    out={}
+    for path in quests():
+        for k,v in sections(path,'npc').items():
+            assert k not in out, ('one npc in two files', k)
+            if v.get('citizen')!=['yes'] and k not in HOST:
+                out[k]=v
+    return out
 
 
 def binding(L, npc):
@@ -68,17 +80,16 @@ def binding(L, npc):
             if ('near' in n) != nearby:
                 continue
             oid=int(n['object'][0])
-            choices=[i for i in order if L.items[i][0]==oid and i not in used]
+            # Who has no place of his own comes on special occasions and borrows any item of his object (occasions.inl).
+            choices=[i for i in order if L.items[i][0]==oid and (not nearby or i not in used)]
             assert choices, ('unbound NPC',name,oid)
             if nearby:
                 x,z=map(float,n['near'][0].split())
                 metric=lambda i:math.hypot(L.items[i][2]/1024-x,L.items[i][4]/1024-z)
                 i=min(choices,key=metric)
                 assert metric(i)<3, ('NPC too far from near',name,metric(i))
-            else:
-                i=choices[0]
-            used.add(i)
-    print('quest: all',len(npc),'NPCs bind to distinct level items')
+                used.add(i)
+    print('quest: all',len(npc),'NPCs have an item to play;',len(used),'a place of their own')
 
 
 def gestures(L, sets, text):
@@ -93,7 +104,7 @@ def gestures(L, sets, text):
             named.setdefault(who, {})[w[2]] = int(w[3])
     lara = {n: motion.LARA_NATIVE + k for k, n in enumerate(motion.LARA[1])}
     assert named.pop('lara') == lara, ('[lara] gestures', lara)
-    named = {who: clips for who, clips in named.items() if who not in INN_CAST}
+    named = {who: clips for who, clips in named.items() if who not in HOST}
     objects = {who: int(text.split(f'[npc {who}]')[1].split('object =')[1].split()[0]) for who in named}
     checked = 0
     for label, S in sets:
@@ -223,11 +234,14 @@ def main():
     sprites={struct.unpack_from('<i',L.spriteseq[1],i*8)[0] for i in range(L.spriteseq[0])}
     # Stay below even the original TR1's conservative 256 placed-item budget.
     assert len(L.items)<256 and len(L.rooms)<255
+    # The game takes Home for ours by this number; with any other there is no country, no city and no word about it.
+    want=int(re.search(r'HOME_ROOMS\s*=\s*(\d+)',(HERE.parent/'src'/'game_tr1.h').read_text(encoding='utf-8')).group(1))
+    assert len(L.rooms)==want, f'{len(L.rooms)} rooms, the DLL wants {want}: HOME_ROOMS in src/game_tr1.h'
     for i,it in enumerate(L.items):
         assert it[0] in objects|sprites and 0<=it[1]<len(L.rooms), ('item',i,it)
     tables(L,classic,'PHD'); tables(L,hd,'PDP')
     npc=town_npcs()
-    translations=sections(HERE/'quests'/'home.ko.quest','npc')
+    translations={k:v for p in sorted((HERE/'quests').glob('*.ko.quest')) for k,v in sections(p,'npc').items()}
     binding(L,npc)
     for name,oid,x,z,idle in SEATED+[VICAR]:
         n=npc[name]
@@ -235,15 +249,17 @@ def main():
         assert n['near']==[f'{x:g} {z:g}'] and int(n['object'][0])==oid
         assert translations[name]['name'][0]
     for name,oid,y,route in WALKERS:
-        n=npc[name]
+        n=npc.get(name)
+        if not n or 'route' not in n:       # his round went with the first town
+            continue
         assert n['route_mode']==['back'] and n['walk']==[str(WALK_ANIMS[oid][1])]
         assert [list(map(float,v.split())) for v in n['route']]==[list(p) for p in route]
         assert int(n['walk_speed'][0])==WALK_ANIMS[oid][4]
         assert translations[name]['name'][0]
-    assert npc['villager']['look']==['4'] and npc['villager']['voice']==['babble']
+    assert npc['villager']['voice']==['babble']
     sitting(L,[('PHD',classic),('PDP',hd)])
     standing(L,[('PHD',classic),('PDP',hd)])
-    gestures(L,[('PHD',classic),('PDP',hd)],(HERE/'quests'/'home.quest').read_text(encoding='utf-8-sig'))
+    gestures(L,[('PHD',classic),('PDP',hd)],'\n'.join(p.read_text(encoding='utf-8-sig') for p in quests()))
     walking(classic); walking(hd)
     check_routes(L)
     ids,layers=read_tex(str(HERE/'build'/'GYM.TEX'))

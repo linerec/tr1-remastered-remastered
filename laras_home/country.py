@@ -46,8 +46,8 @@ OT = dict(grass=1008, gravel=1004, hedge=1065, hedge_top=1049, stone=1011, stone
 TREE_STATIC = 9                                 # TR1 id of TR2's tree static (trunk collision box +-64)
 
 SUN = np.array([0.533, -0.71, -0.466]); SUN /= np.linalg.norm(SUN)      # toward the sun, y down (TR2's bake)
-SUN_RGB = np.array([177, 164, 136], float)
-AMB_RGB = np.array([110, 108, 95], float)
+SUN_RGB = np.array([168, 165, 160], float)      # white: the gold goes by the hour (src/home_tone.h); it was 177 164 136
+AMB_RGB = np.array([104, 107, 109], float)      # it was 110 108 95
 HEDGE_H = 1536
 HEDGE_CH = 224                                  # the rounded-off top edge of a hedge
 CWALL_H = 1024                                  # the churchyard wall

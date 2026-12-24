@@ -235,25 +235,25 @@ detachable = no
 
 [light fl]
 bone = 27
-pos = -255 -282 875
+pos = -218 -254 888
 kind = headlight
 hp = 40
 
 [light fr]
 bone = 28
-pos = 255 -282 875
+pos = 218 -254 888
 kind = headlight
 hp = 40
 
 [light rl]
 bone = 29
-pos = -262 -312 -895
+pos = -217 -301 -901
 kind = taillight
 hp = 40
 
 [light rr]
 bone = 30
-pos = 262 -312 -895
+pos = 217 -301 -901
 kind = taillight
 hp = 40
 

@@ -91,6 +91,8 @@ when calm. Avoid repeating the last reply. No slang. Return only {"line":"..."}.
 
 
 def prompt(scene):
+    if 'citizen' in scene:                                  # Kingsmere: citizens.py has written both
+        return scene['system']
     if 'quest' in scene:
         return QUEST
     if 'advice' in scene:
@@ -101,6 +103,8 @@ def prompt(scene):
 
 
 def payload(scene):
+    if 'citizen' in scene:
+        return scene['user']
     if 'quest' in scene:
         fields = ('language','time','person','background','knows','quest','player_question',
                   'speech','event','state','trust','recent_events','private_exchanges',
@@ -117,6 +121,13 @@ def decode(content, scene):
     content = content.strip()
     if content.startswith(('\x60\x60\x60json', '\x60\x60\x60\n')) and content.endswith('\x60\x60\x60'):
         content = content.split('\n', 1)[-1][:-3].strip()
+    if scene.get('thought'):                                # townsfolk/thought.py reads and mends it itself
+        return [{'raw': content}]
+    if 'citizen' in scene:                                  # townsfolk/city.py holds the line against the sheet
+        obj = json.loads(content)
+        if not isinstance(obj, dict) or not isinstance(obj.get('line'), str) or not 0 < len(obj['line'].strip()) <= 383:
+            raise ProviderError('대화 형식 불일치')
+        return [{'line': ' '.join(obj['line'].split())}]
     if 'player_question' in scene:
         obj = json.loads(content)
         if 'quest' in scene:
@@ -167,6 +178,13 @@ class Chat:
         if self.kind == 'anthropic':
             headers.update({'x-api-key': self.key, 'anthropic-version': '2023-06-01'})
             body['system'] = system
+            if scene.get('thought'):                        # two marks: the rules for everybody, the sheet for this one
+                cut = scene['rules']
+                body['system'] = [{'type': 'text', 'text': s, 'cache_control': {'type': 'ephemeral'}} for s in (system[:cut], system[cut:]) if s]
+                if self.model.endswith('-5-5'):             # a line in the street wants no long thinking
+                    body['output_config'] = {'effort': 'low'}
+                    if 'haiku' in self.model:
+                        body['thinking'] = {'type': 'disabled'}
         else:
             if self.key:
                 headers['Authorization'] = 'Bearer ' + self.key
@@ -189,6 +207,8 @@ class Chat:
             if len(raw) > 65536:
                 raise ProviderError('응답 용량 초과')
             result = json.loads(raw)
+            if scene.get('thought'):
+                scene['used'] = result.get('usage')         # for the governor
             if self.kind == 'anthropic':
                 content = ''.join(b['text'] for b in result['content'] if b['type']=='text')
             else:
@@ -240,6 +260,8 @@ class ClaudePlan:
                          '--no-session-persistence','--restricted','--strict-mcp-config','--no-chrome',
                          '--disable-slash-commands','--tools','','--system-prompt',prompt(scene)], payload(scene))
         self.actual_model = next(iter(msg.get('modelUsage') or {}), self.model)
+        if scene.get('thought'):
+            scene['used'] = msg.get('usage')
         return decode(msg.get('result'), scene)
 
 

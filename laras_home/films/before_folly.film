@@ -1,0 +1,564 @@
+# The film before St Francis' Folly, shot for shot after the one of 1996 (its seconds stand behind "was"). FILM3.
+# Natla's company has the top of Tern Tower, the highest house of Kingsmere. Lara goes up by the lift, though not in it.
+# Sets: lifthall (the ground floor and the shaft), kingsmere (the town itself; `origin` puts 0 0 0 on the tower's low prow, z over its deck to the sign),
+# office (her room up there), folly (Greece).
+
+film before_folly
+title Going Up | 올라갑니다
+shown On the way to St Francis' Folly. | 세인트 프랜시스 폴리로 가는 길에 나옵니다.
+plays stage folly
+instead LIFT
+version whole | The whole film | 전체 | first
+version near | As it was | 옛 영화처럼 | first & version original
+version short | On later voyages | 두 번째부터 | again
+version ship | When she goes by ship | 배를 타고 간다면 | first & by ship
+then stage folly
+sets flag pierre_left
+
+cast lara person youngwoman 11 when stand_in
+cast lara lara outfit expedition                        # what she wears in the stage it leads to
+cast torch own blowtorch
+cast torch_h own blowtorch_held                         # the same in her left hand
+cast flame own blue_flame
+cast flame_h own blue_flame_held
+cast strand own strand                                  # the cable where the flame is: it glows, its strands part, clip `burn`
+cast weight city weight
+cast wire own lift_cable                                # outside: what she holds, it rides with her
+cast wire_h own lift_cable_hand                          # the same where her weight bends it, before her chest
+cast wire_s own lift_cable_still                        # the same from far away: 126 m, it stands
+cast cable_m city cable_mid
+cast cable_h city cable_high
+cast mast own tern_mast                                 # the open lift on the prow of the tower, 120 m of it
+cast sign own natla_sign                                # neon; the last A by itself: `hide` puts it out
+cast sign_a own natla_sign_a
+cast sign_dead own natla_sign_dead                      # the same letter, gone out
+cast book own cellarer_book                             # clips open, page, shut
+cast handset own receiver
+cast book_h own book_held                               # the book in her left hand
+cast seat city chair
+cast hook city receiver                                 # the same while it lies on the telephone
+cast view own office_view                               # the town before the office's windows
+cast piece game 1 SCION_OPTION                          # the third she took from Qualopec
+cast tin own tin_can
+cast ferry city ferry
+
+# ------------------------------------------------------------------------------------------- later voyages: seven seconds
+shot 90 3400
+  when again & !version original
+  set folly
+  air hour 6.9 cloud .5 wind .2 from 200 sun 24 6
+  grade exposure .85
+  fade in 500
+  path lara 0 -1.05 6.0 8 > 1 -.95 6.6 8
+  act lara f_river at 0 from 2.2
+  cam 0 world 1.35 -.15 1.75 3.4 6 40 170 > -.15 1.72 3.5 7 46 170
+  sound wind_dry 0 .7
+  lead 500
+  say megaphone|a man on the water, far off, through a megaphone, utterly bored|Passengers for the stairs, please.|계단 가실 분, 내리실 준비 하세요.
+shot 91 3400
+  when again & !version original
+  origin 22 118 152 0
+  air hour 7.1 cloud .4 wind .2 from 200 sun 118 20
+  grade exposure 1.2
+  cam 0 world 1.5 .5 1.05 -3.6 0 1.7 0 > .3 1.6 -6.4 0 2.4 0
+  path lara 0 0 0 -1.9 0 > 1 0 0 -1.4 0
+  act lara f_rise at 0 from 1
+  lead 400
+  say lara|to herself, resigned|That will be me.|나네.
+  fade out 700
+
+# ------------------------------------------------------------------------------------------- 1  the match (was 0.0 - 2.7)
+shot 1 2700
+  when !again
+  set lifthall
+  air hour 22 cloud 1
+  fade in 250
+  cam 0 world 3.3 0 1.32 12.55 0 1.30 14.9 > 0 1.32 12.60 0 1.30 14.9
+  path lara 0 .42 13.45 -78
+  act lara f_match at 0
+  path torch 0 -1.4 1.10 13.6 90 > .40 -1.4 1.10 13.6 90 > .56 -.42 1.12 13.6 90
+  fx candle 1150 900 on lara.hand_r -.005 -.075 .030
+  fx fire 1880 820 on torch.nozzle size .05 strength .7
+  light match on lara.hand_r reach 1.6 colour ffc48a power 1.0 flicker .5 from 1150
+  sound match 1100 .9
+  sound torch_pop 1880 1
+  if by ship
+    caption 300 2300 Kingsmere. The night before. | 킹스미어. 전날 밤.
+  else
+    caption 300 2300 Tern Tower, Kingsmere. After closing time. | 킹스미어, 턴 타워. 모두 퇴근한 뒤.
+  end
+
+# ------------------------------------------------------------------------------------------- 2  blue (was 2.7 - 4.1)
+shot 2 1450
+  when !again
+  cam 0 world 3.0 -.07 1.32 13.02 -.07 1.32 14.9
+  path torch 0 -.44 1.12 13.6 90
+  path flame in torch.nozzle 0 0 0 0 -14
+  act flame burn at 0 loop
+  light flame on torch.nozzle reach 2.4 colour b4d0ff power .8 flicker .15
+  sound torch_steady 0 .9
+
+# ------------------------------------------------------------------------------------------- 3  on the roof of the car (was 4.1 - 10.8)
+shot 3 6700
+  when !again
+  path cable_m 0 0 0 0 180
+  path cable_h 0 0 0 0 180
+  cam 0 world 2.7 -.10 2.42 -.34 .00 2.40 -1.7 > -.18 2.50 .02 -.12 2.44 -1.7
+  cam .30 world 2.6 -.18 2.50 .02 -.12 2.44 -1.7 > 0 1.95 10.6 0 1.72 -1.7 lens 1.45
+  path lara 0 -.30 .9 -1.90 0
+  act lara f_stand at 0 loop
+  hold lara left torch_h
+  light key on lara.head .45 .25 1.0 reach 2.2 colour ffc890 power .35
+  face lara 0 attend > .3 consider
+  look lara lens at 1500
+  path flame_h in torch_h.nozzle 0 0 0 0 0
+  act flame_h burn at 0 loop
+  light flame on torch_h.nozzle reach 1.9 colour c4d8ff power .26 flicker .15
+  sound torch_steady 0 .6
+  sound hall_hum 0 .5
+
+# ------------------------------------------------------------------------------------------- 4  the cable (was 10.8 - 17.4)
+shot 4 5500
+  when !again
+  path cable_h 0 0 0 0 180
+  cam 0 world 3.0 -.32 2.03 -.80 .02 1.97 -1.5 > -.30 2.03 -.82 .02 1.97 -1.5
+  path lara 0 -.30 .9 -1.90 0
+  act lara f_stand at 0 from 3 loop
+  hold lara left torch_h
+  path strand 0 0 1.72 -1.5 0
+  act strand burn at 0
+  path flame_h in torch_h.nozzle 0 0 0 0 0
+  act flame_h burn at 0 loop
+  fx sparks 600 5900 at 0 1.97 -1.5 size .25 strength .5
+  light flame at -.06 2.00 -1.50 reach 1.6 colour c8dcff power .16 flicker .2
+  sound torch_steady 0 1
+  sound strand 3300 .7
+  sound strand 4900 .9
+  if !version original
+    sound chime 5000 .6
+  end
+
+# ------------------------------------------------------------------------------------------- 5  what holds the other end (was 17.4 - 18.7)
+shot 5 1330
+  when !again
+  path cable_m 0 0 0 0 180
+  path cable_h 0 0 0 0 180
+  cam 0 world 1.5 .42 2.5 -1.05 -.10 14 -2.35 > .42 2.5 -1.05 -.10 14 -2.4
+  path weight 0 0 13 -2.55 0
+  shake 700 .25 500
+  sound cable_groan 0 .9
+
+# ------------------------------------------------------------------------------------------- 6  the last strand (was 18.7 - 19.7)
+shot 6 1000
+  when !again
+  path cable_h 0 0 0 0 180
+  cam 0 world 3.0 -.30 2.03 -.82 .02 1.97 -1.5
+  path lara 0 -.30 .9 -1.90 0
+  act lara f_stand at 0 from 5 loop
+  hold lara left torch_h
+  path strand 0 0 1.72 -1.5 0
+  act strand burn at 0 from 7
+  path flame_h in torch_h.nozzle 0 0 0 0 0
+  act flame_h burn at 0 loop
+  fx sparks 500 500 at 0 1.97 -1.5 size .5 strength 1
+  light flame at -.06 2.00 -1.50 reach 1.6 colour c8dcff power .16 flicker .2
+  sound cable_snap 620 1
+  if !version original
+    lead 700
+    say lift|a recorded lady, perfect manners, slightly tinny, exactly on the snap of the last strand|Going up.|올라갑니다.
+  end
+
+# ------------------------------------------------------------------------------------------- 7  it comes (was 19.7 - 20.6)
+shot 7 930
+  when !again
+  music going_up 350
+  cam 0 world 1.5 .42 2.5 -1.05 -.10 14 -2.4
+  path weight 0 0 13 -2.55 0 > .15 0 12.7 -2.55 0 > .45 0 9.5 -2.55 0 > .78 0 2.6 -2.55 0 > 1 0 -8 -2.55 0
+  shake 500 .8 430
+  sound weight_falls 0 1
+
+# ------------------------------------------------------------------------------------------- 8  gone (was 20.6 - 21.7)
+shot 8 1080
+  when !again
+  path cable_h 0 0 0 0 180 > .34 0 0 0 180 > .55 0 1.3 0 180 > 1 0 7.1 0 180
+  path strand 0 0 1.72 -1.5 0
+  act strand burn at 0 from 7.9
+  cam 0 world 2.5 -.35 2.75 -.55 .05 2.45 -1.5
+  path lara 0 -.30 .9 -1.90 0 > .34 -.30 .9 -1.90 0 > .55 -.28 1.9 -1.46 0 > 1 -.28 8 -1.42 0
+  light key on lara.head .45 .25 1.0 reach 2.2 colour ffc890 power .3
+  act lara f_stand at 0 from 6
+  act lara f_hang at 300 from 1 blend 180
+  sound whoosh_up 300 1
+
+# ------------------------------------------------------------------------------------------- 9  up the outside of the tower (was 21.7 - 26.2)
+# 0 0 0: the end of a platform on the tower's crown; ahead (z) it runs to the sign, below 118 m of open mast, then Meridian Quay.
+shot 9 4470
+  when !again
+  sound hall_hum 0 0
+  set kingsmere
+  origin 303.9 118.3 286.7 58
+  air hour 19.35 cloud .55 wind .5 from 230 sun 150 -.4
+  path mast 0 0 0 0 0
+  path wire_s 0 -.02 0 -1.48 0
+  path sign 0 0 0 9.3 0
+  path sign_a 0 0 0 9.3 0
+  cam 0 world 1.25 -.62 -40 -1.95 -.15 -118 -1.4 > -.62 -40 -1.95 -.25 -80 -1.4
+  ease in
+  cam .50 world 1.25 -.62 -40 -1.95 -.25 -80 -1.4 > -.62 -40 -1.95 -.27 -30.5 -1.42
+  path lara 0 -.30 -78 -1.4 0 > .50 -.30 -42.5 -1.4 0 > .56 -.30 -38 -1.4 0 > .78 -.30 -35.8 -1.4 0 > 1 -.30 -31 -1.4 0
+  act lara f_hang at 0 loop
+  sound wind_rush 0 1
+  sound town_far 0 .4
+# ------------------------------------------------------------------------------------------- 10  her face (was 26.2 - 28.2)
+shot 10 2030
+  when !again
+  light key on lara.head .7 .5 1.1 reach 3 colour ffc69a power .55
+  cam 0 lara 2.6 .46 1.15 .95 .17 1.71 -.12 > .36 1.12 .92 .16 1.73 -.12
+  path mast 0 0 0 0 0
+  path wire_h 0 -.02 -96 -1.455 0 > 1 -.02 -76 -1.455 0
+  path lara 0 -.30 -96 -1.4 0 > 1 -.30 -76 -1.4 0
+  act lara f_hang at 0 from 2 loop
+  face lara 0 attend > .6 consider
+  look lara ahead
+  sound wind_rush 0 1
+# ------------------------------------------------------------------------------------------- 11  her back (was 28.2 - 31.9)
+shot 11 3740
+  when !again
+  light key on lara.head .9 .9 -1.4 reach 3.4 colour ff9a70 power .5
+  cam 0 lara 1.55 -.25 2.05 -2.1 .10 1.55 .4 > .35 1.75 -2.3 .05 1.45 .4
+  path mast 0 0 0 0 0
+  path wire_s 0 -.02 0 -1.48 0
+  path lara 0 -.30 -80 -1.4 0 > 1 -.30 -44 -1.4 0
+  act lara f_hang_free at 0
+  sound wind_rush 0 .9
+# ------------------------------------------------------------------------------------------- 12  the town sinks into the picture (was 31.9 - 35.9)
+shot 12 4000
+  when !again
+  light key on lara.head .7 .5 1.1 reach 3 colour ffc69a power .5
+  cam 0 lara 2.5 .46 1.05 .98 .16 1.74 -.1 > .34 1.74 1.0 .03 1.68 -.1
+  path mast 0 0 0 0 0
+  path wire_h 0 -.02 -46 -1.455 0 > .7 -.02 -17 -1.455 0 > 1 -.02 -7 -1.455 0
+  path lara 0 -.30 -46 -1.4 0 > .7 -.30 -17 -1.4 0 > 1 -.30 -7 -1.4 0
+  act lara f_hang_free at 0 from 4
+  face lara 0 attend > .35 consider > .62 grin
+  look lara lens at 2300
+  sound wind_rush 0 .7
+# ------------------------------------------------------------------------------------------- 13  the hand (was 35.9 - 38.0)
+shot 13 2140
+  when !again
+  light key on lara.head .7 .6 1.1 reach 3 colour ffc69a power .5
+  cam 0 lara 3.0 .80 2.02 .85 .27 1.97 -.08
+  path mast 0 0 0 0 0
+  path wire 0 -.02 -8 -1.455 0 > .48 -.02 -2.6 -1.455 0 > 1 -.02 2.6 -1.455 0
+  path lara 0 -.30 -8 -1.4 0 > .48 -.30 -2.6 -1.4 0 > 1 -.30 -.6 -1.4 0
+  act lara f_letgo at 0
+  sound glove 1000 .5
+# ------------------------------------------------------------------------------------------- 14  the sign (was 38.0 - 46.9)
+shot 14 9400
+  when !again
+  sound wind_rush 0 .35
+  path mast 0 0 0 0 0
+  path sign 0 0 0 9.3 0
+  path sign_a 0 0 0 9.3 0
+  light neon at 0 3.9 8.6 reach 17 colour 8474ff power 1.5
+  light key at -1.9 2.0 2.3 reach 3.2 colour ffb48a power .45 from 4400
+  cam 0 world 1.15 .5 .8 -7.0 0 2.7 6 > .02 1.8 -2.25 .02 2.7 6          # the name stands whole between the legs for a second; then its last letter goes out
+  cam .492 world 1.15 .02 1.8 -2.25 .02 2.7 6 > -1.75 1.66 3.15 .6 1.60 3.0 lens 1.9
+  cam .800 world 1.9 -1.75 1.66 3.15 .6 1.60 3.0 > -1.05 1.64 3.10 .6 1.62 3.0 lens 2.3
+  path lara 0 -.30 -1.60 -1.40 0 > 0.0319 -0.26 0.39 -0.87 0 > 0.0638 -0.22 1.87 -0.35 0 > 0.0957 -0.18 2.86 0.18 0 > 0.1277 -0.14 3.34 0.71 0 > 0.1426 -0.12 3.40 0.95 0 > 0.1596 -0.10 3.33 1.23 0 > 0.1915 -0.05 2.82 1.76 0 > 0.2234 -0.01 1.80 2.29 0 > 0.2447 0.00 0.85 2.64 0 > 0.2606 0.00 0.00 2.90 0 > 1 0 0 2.90 0
+  act lara f_salto at 0
+  act lara f_roof at 3250 blend 550 speed .42
+  face lara 0 attend > .5 consider > .86 grin
+  look lara sign at 5400
+  look lara lens at 7700
+  path sign_dead 0 0 0 9.3 0
+  hide sign_a 4700
+  show sign_dead 4700
+  fx sparks 4650 500 on sign_a.middle size .6 strength .6
+  sound boots_roof 2450 .9
+  sound neon_hum 0 .5
+  sound crash_far 4400 .8
+  if !version original
+    sound chime 5000 .25
+    lead 5400
+    say lift|the same lady, from a hundred metres down a shaft, hardly to be heard|Ground floor.|1층입니다.
+  end
+
+# ------------------------------------------------------------------------------------------- 15  what became of the office (was 46.9 - 63.8; cut anew by the DIRECTOR)
+# Rule for the room: she on the left, the telephone on the right; the window is the light, warm from behind; the paper throws some of it into her face.
+shot 15 9000
+  when !again
+  sound town_far 0 0
+  sound wind_rush 0 0
+  set office
+  air hour 19.35 cloud .55 sun 150 -.4
+  cam 0 world 1.6 2.0 .50 -.55 2.3 .36 2.4 > .55 .62 -.60 -.10 .56 2.2
+  ease in
+  cam .30 world 1.6 .55 .62 -.60 -.10 .56 2.2 > -.55 .92 -.55 -1.47 .84 .30
+  ease no
+  cam .47 world 1.6 -.55 .92 -.55 -1.47 .84 .30 > -1.02 .98 -.42 -1.85 .90 .62
+  ease no
+  cam .74 world 1.6 -1.02 .98 -.42 -1.85 .90 .62 > -1.25 1.04 -.30 -2.50 1.04 .66 lens 2.1
+  ease out
+  path hook 0 -1.461 .866 .361 188
+  path view 0 0 0 0 0
+  path seat 0 -2.70 0 .66 270
+  path lara 0 -2.62 0 .66 90
+  act lara f_read at 0 loop
+  hold lara left book_h
+  act book_h open at 0
+  face lara 0 read
+  light edge at -3.70 1.75 1.75 reach 2.3 colour ff7a30 power .55
+  light paper on lara.head .10 -.28 .34 reach 1.1 colour ffe2b8 power .14
+  sound office_night 0 .6
+  music still 0
+
+# ------------------------------------------------------------------------------------------- 16  she reads: past her soles, the book, above it her eyes (was 63.8 - 70.5)
+shot 16 4500
+  when !again
+  cam 0 world 2.7 -.92 1.04 .24 -2.72 1.15 .66 > -1.00 1.04 .26 -2.72 1.15 .66
+  focus 1.85
+  path hook 0 -1.461 .866 .361 188
+  path view 0 0 0 0 0
+  path seat 0 -2.70 0 .66 270
+  path lara 0 -2.62 0 .66 90
+  act lara f_read at 0 from 4 loop
+  act lara f_page at 2700 blend 300
+  hold lara left book_h
+  act book_h open at 0
+  act book_h page at 3400
+  face lara 0 read > .5 attend > .8 intent
+  light edge at -3.70 1.75 1.75 reach 2.3 colour ff7a30 power .55
+  light paper on lara.head .10 -.28 .34 reach 1.1 colour ffe2b8 power .14
+  lead 400
+  say lara|reading half aloud to herself, amused by the handwriting|"Candles, eleven. Fish, as yesterday."|"양초 열한 자루. 생선, 어제와 같음."
+
+# ------------------------------------------------------------------------------------------- 17  the page, her finger under the line; then her face (was 70.5 - 76.9)
+shot 17 4500
+  when !again
+  cam 0 world 1.75 -2.740 1.134 .66 -2.330 0.958 .66 > -2.726 1.130 .656 -2.330 0.958 .650 lens 1.82
+  roll 6 > 5
+  focus .42
+  path hook 0 -1.461 .866 .361 188
+  path view 0 0 0 0 0
+  path seat 0 -2.70 0 .66 270
+  path lara 0 -2.62 0 .66 90
+  act lara f_point at 0 speed .35
+  act lara f_point at 6800 from 2 blend 400
+  hold lara left book_h
+  act book_h open at 0 from 9
+  light paper at -2.70 1.42 .42 reach 1.2 colour ffd2a0 power .55
+  lead 100
+  say lara|reading, slower|"A mason went down to see what this house stands on. He has not sent his bill."|"이 집이 무엇 위에 서 있는지 보라고 석공을 내려보냄. 품삯 청구는 아직 없음."
+  say lara|reading, the amusement gone out of it, the sentence stays open|"It stands on another house. At the bottom lies one Tihocan, who had a country once..."|"또 다른 집 위에 서 있음. 맨 밑에 티호칸이라는 이가 누워 있는데, 한때 나라가 있었고…"
+shot 172 4500
+  when !again
+  cam 0 world 2.6 -2.24 1.15 .06 -2.89 1.18 .66 > -2.28 1.15 .10 -2.89 1.18 .66
+  focus .85
+  path hook 0 -1.461 .866 .361 188
+  path view 0 0 0 0 0
+  path seat 0 -2.70 0 .66 270
+  path lara 0 -2.62 0 .66 90
+  act lara f_hold at 0 from 2 loop
+  act lara f_shut at 4300 blend 350
+  hold lara left book_h
+  act book_h open at 0 from 9
+  act book_h shut at 4600
+  face lara 0 intent > .5 rest > .75 attend
+  light dusk power .7
+  light edge at -3.70 1.75 1.75 reach 2.3 colour ff7a30 power .55
+  light paper on lara.head .10 -.28 .34 reach 1.1 colour ffe2b8 power .07
+  lead 250
+  say lara|slower, the last five words almost to herself|"...and a third part of a thing that is better left in thirds."|"…셋으로 나뉜 물건 가운데 하나를 지녔다 함. 나뉜 채로 두는 편이 나음."
+  say lara|shutting the book, dry|"We have moved the wine."|"포도주는 옮겼음."
+
+# ------------------------------------------------------------------------------------------- 18-20  the red telephone (ours)
+shot 18 1600
+  when !again & !version original
+  music still 100 0
+  cam 0 world 2.6 -.72 .99 -.22 -1.46 .87 .32 > -.78 .98 -.20 -1.47 .87 .32
+  path hook 0 -1.461 .866 .361 188
+  path view 0 0 0 0 0
+  path seat 0 -2.70 0 .66 270
+  path lara 0 -2.62 0 .66 90
+  act lara f_rest at 0 loop
+  path book 0 -2.21 .80 .66 90
+  act book shut at 0 from 9
+  look lara telephone at 500
+  light ring at -1.55 .86 .23 reach .8 colour ff3018 power .9 flicker .8
+  sound phone_ring_red 0 1
+shot 19 3900                                                # across the desk, the telephone at the lower edge
+  when !again & !version original
+  cam 0 world 1.5 -.55 1.05 -.35 -2.40 1.02 .62 > -.62 1.05 -.33 -2.40 1.02 .62
+  path view 0 0 0 0 0
+  path seat 0 -2.70 0 .66 270
+  path lara 0 -2.62 0 .66 90
+  act lara f_phone at 0
+  path book 0 -2.21 .80 .66 90
+  act book shut at 0 from 9
+  hold lara right handset
+  light edge at -3.70 1.75 1.75 reach 2.3 colour ff7a30 power .55
+  face lara 0 rest > .5 consider
+  lead 900
+  say lara|a receptionist's voice, perfect|Natla Technologies.|나틀라 테크놀로지입니다.
+  say natla|on the telephone, warm as ever, one beat too late|Miss Croft. That's my chair.|크로프트 양. 거긴 제 자리예요.
+shot 192 4600                                               # close; she leans further back
+  when !again & !version original
+  cam 0 world 1.95 -2.00 1.18 .04 -2.86 1.13 .66 > -2.03 1.18 .06 -2.87 1.13 .66
+  focus 1.08
+  path view 0 0 0 0 0
+  path seat 0 -2.70 0 .66 270
+  path lara 0 -2.62 0 .66 90
+  act lara f_phone_talk at 0 loop
+  path book 0 -2.21 .80 .66 90
+  act book shut at 0 from 9
+  hold lara right handset
+  face lara 0 consider > .35 smirk > .8 rest
+  light edge at -3.70 1.75 1.75 reach 2.3 colour ff7a30 power .55
+  lead 250
+  say lara|leaning further back|It's a very good chair. I see now why you never go out.|의자 좋네요. 왜 통 안 나오시나 했더니.
+shot 193 4600                                               # over her shoulder: the chair has turned to the evening town
+  when !again & !version original
+  cam 0 world 1.7 -1.78 1.74 -1.05 -2.92 1.12 2.0 > -1.86 1.72 -.92 -2.95 1.12 2.0
+  path view 0 0 0 0 0
+  path seat 0 -2.70 0 .66 160
+  path lara 0 -2.727 0 .735 -20
+  act lara f_phone_rest at 0 from 3 loop
+  hold lara right handset
+  light off desk
+  lead 300
+  say natla|on the telephone, lightly, a needle in it|Pierre left yesterday. He has a day's start.|피에르는 어제 떠났어요. 하루 앞섰죠.
+  if met pierre
+    say lara|she has met him|He will call it a coincidence.|또 우연이라고 하겠네요.
+  else
+    say lara|kindly|He'll need it.|모자랄 텐데요.
+  end
+shot 194 2950                                               # nearer; she looks at the ceiling; nothing for a second
+  when !again & !version original
+  cam 0 world 2.6 -2.12 1.20 .21 -2.89 1.215 .66 > -2.13 1.20 .22 -2.89 1.215 .66
+  focus .88
+  path view 0 0 0 0 0
+  path seat 0 -2.70 0 .66 270
+  path lara 0 -2.62 0 .66 90
+  act lara f_phone_rest at 0 from 1 loop
+  path book 0 -2.21 .80 .66 90
+  act book shut at 0 from 9
+  hold lara right handset
+  face lara 0 rest > .5 consider > .8 verify
+  light edge at -3.70 1.75 1.75 reach 2.3 colour ff7a30 power .55
+  lead 100
+  say natla|on the telephone, the warmth gone for a moment|...What have you done with my lift?|…승강기는 어떻게 한 거예요?
+shot 195 1700
+  when !again & !version original
+  cam 0 world 4.0 -2.13 1.195 .22 -2.86 1.160 .645                              # much nearer: the answer has its own size
+  focus .88
+  path view 0 0 0 0 0
+  path seat 0 -2.70 0 .66 270
+  path lara 0 -2.62 0 .66 90
+  act lara f_phone_rest at 0 from 4.7 loop
+  path book 0 -2.21 .80 .66 90
+  act book shut at 0 from 9
+  hold lara right handset
+  face lara 0 verify > .4 rest > .8 grin
+  light edge at -3.70 1.75 1.75 reach 2.3 colour ff7a30 power .55
+  lead 100
+  say lara|after a long pause, truthfully|It went down.|내려갔어요.
+shot 20 2400                                                # the receiver leaves her ear; the lamp goes out; only the sign is left
+  when !again & !version original
+  cam 0 world 1.25 1.9 1.45 -2.6 -.9 .95 1.2 > 2.15 1.48 -2.78 -.85 .98 1.2
+  path view 0 0 0 0 0
+  path seat 0 -2.70 0 .66 270
+  path lara 0 -2.62 0 .66 90
+  act lara f_phone_down at 0 from .5
+  path book 0 -2.21 .80 .66 90
+  act book shut at 0 from 9
+  hold lara right handset
+  light off desk at 1000
+  light violet at -2.6 1.7 2.5 reach 6 colour 8474ff power .35
+  sound phone_down 700 .8
+  sound window_wind 0 .6
+
+# ------------------------------------------------------------------------------------------- 21  the night boat (ours, by ship only)
+shot 21 4800
+  when !again & by ship & !version original
+  sound office_night 0 0
+  sound window_wind 0 0
+  set kingsmere
+  air hour 21.3 cloud .3 wind .3 from 240
+  cam 0 world 1.45 366 6.5 -205 398 24 -40 > 367 7.0 -203 398 25 -40
+  path ferry 0 412 -5.9 -48 270 > 1 414 -5.9 -92 270
+  fx smoke 0 4800 on ferry 18 17 0 size 4 strength .3
+  light deck1 on ferry -16 10 -15 reach 30 colour ffd6a0 power 1
+  light deck2 on ferry 6 10 -15 reach 30 colour ffd6a0 power 1
+  light deck3 on ferry 28 10 -15 reach 30 colour ffd6a0 power 1
+  light deck4 on ferry -16 10 15 reach 30 colour ffd6a0 power 1
+  light deck5 on ferry 6 10 15 reach 30 colour ffd6a0 power 1
+  light deck6 on ferry 28 10 15 reach 30 colour ffd6a0 power 1
+  sound ferry_horn 500 .7
+  sound sea_slow 0 .7
+
+# ------------------------------------------------------------------------------------------- 22  Greece (was 76.9 - 82.7)
+shot 22 5800
+  when !again
+  sound office_night 0 0
+  sound window_wind 0 0
+  sound sea_slow 0 0
+  set folly
+  air hour 6.9 cloud .5 wind .2 from 200 sun 24 6
+  grade exposure .85
+  cam 0 world 1.35 .10 1.62 2.4 -.75 .55 6 > -.05 1.60 3.2 -.55 1.2 6.4
+  cam .28 world 1.35 -.05 1.60 3.2 -.55 1.2 6.4 > -.10 1.35 4.30 5.0 25 60
+  path lara 0 -1.5 3.65 6
+  act lara f_river at 0
+  caption 2500 3000 St Francis' Folly, Greece. | 그리스, 세인트 프랜시스 폴리
+  sound wind_dry 0 .8
+  sound steps_gravel 0 .8
+  sound bell_far 3600 .4
+  music folly_dawn 0
+
+# ------------------------------------------------------------------------------------------- 23  the edge (was 82.7 - 91.0)
+# 0 0 0: the threshold of the doors; the edge of the terrace lies 8 m before it (-z), the valley behind that.
+shot 23 5000
+  when !again
+  origin 22 118 152 0
+  air hour 7.1 cloud .4 wind .2 from 200 sun 118 20                # it has come over the hills and rakes along the wall
+  cam 0 world 1.75 -4.6 1.35 -12.3 .75 1.25 -4.5 > -4.5 1.38 -12.1 .75 1.30 -4.5
+  grade exposure 1.2
+  path lara 0 .85 0 -8.02 0
+  act lara f_ledge at 0
+  sound wind_dry 0 .6
+  sound climb 300 .8
+
+# ------------------------------------------------------------------------------------------- 24  somebody's fire (was 91.0 - 93.5)
+shot 24 1950
+  when !again
+  cam 0 world 1.45 -.25 .28 -.75 .05 .95 -6 > -.25 .28 -.75 .05 .85 -5
+  grade exposure 1.2
+  path lara 0 .05 -4.55 0
+  act lara f_comes at 0
+  path tin 0 .20 0 -2.42 200
+  fx smoke 0 2540 at -.75 .12 -2.3 size .25 strength .25
+  sound steps_stone 0 .8
+
+# ------------------------------------------------------------------------------------------- 25  still warm (was 93.5 - 97.0)
+shot 25 3400
+  when !again
+  cam 0 world 2.6 .72 .42 -3.02 .20 .10 -2.42 > .69 .41 -2.98 .19 .12 -2.42
+  focus .80
+  grade exposure 1.2
+  path lara 0 .05 -2.95 0
+  act lara f_tin at 0 from .3
+  path tin 0 .20 0 -2.42 200
+  fx steam 0 3400 on tin.top 0 .01 0 size .045 spread .02 count 46 strength .14 rise .16
+  lead 1100
+  say lara|under her breath|Still warm. ...No salt.|아직 따뜻하네. …싱겁고.
+
+# ------------------------------------------------------------------------------------------- 26  the doors (was 97.0 - 102.3)
+shot 26 5500
+  when !again
+  cam 0 world 1.35 .55 .80 -4.4 .05 1.0 0 > .30 1.75 -7.4 0 2.3 0
+  grade exposure 1.2
+  path lara 0 .05 -3.15 0
+  act lara f_rise at 0
+  sound wind_dry 0 .7
+  fade out 1300

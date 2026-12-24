@@ -1,0 +1,415 @@
+# Small talk, the part everybody does: first words, last words, thanks, what he does with his free time. Rules in small.txt.
+# firsttalk: they have never spoken before today's talk; today days faded: when it was.
+
+== greet | warm
+firsttalk | Hello. || 안녕하세요.
+firsttalk | Hello there. || 네, 안녕하세요.
+firsttalk | Hello. Can I help? || 안녕하세요. 뭐 도와드릴까요?
+firsttalk | Hello. Are you lost? || 안녕하세요. 길 찾으세요?
+firsttalk | Yes? Oh. Hello. || 네? 아, 안녕하세요.
+firsttalk | Me? Hello. || 네? 저요?
+firsttalk | Sorry, I was miles away. Hello. || 아, 네. 딴생각하고 있었어요.
+firsttalk morning | Morning. || 안녕하세요. 일찍 나오셨네요.
+firsttalk h>17 h<22 | Evening. || 안녕하세요. 저녁은 드셨어요?
+firsttalk night | Hello. It's late to be about. || 안녕하세요. 이 시간에 웬일이세요?
+firsttalk rain | Hello. You've picked a day for it. || 안녕하세요. 하필 이런 날 나오셨네요.
+firsttalk rain | Hello. Have you no umbrella? || 안녕하세요. 우산 없으세요?
+firsttalk fog | Hello. I didn't see you till you were here. || 아, 깜짝이야. 안개 때문에 안 보였어요.
+firsttalk snow | Hello. Mind, it's slippery. || 안녕하세요. 미끄러우니까 조심하세요.
+firsttalk hot !rain | Hello. Come in the shade. || 안녕하세요. 더우시죠? 그늘로 오세요.
+firsttalk now_work | Hello. Won't be a minute. Yes? || 네, 안녕하세요. 잠깐만요. 네, 말씀하세요.
+firsttalk now_work | Hello. What can I do for you? || 안녕하세요. 뭐 필요하세요?
+firsttalk at_stop | Hello. Are you after the nine as well? || 안녕하세요. 버스 기다리세요?
+firsttalk tal+ | Hello! You're a new face, and I know them all. || 안녕하세요! 못 보던 분이네요.
+firsttalk tal+ | Hello! Are you here for the day? || 어, 안녕하세요! 놀러 오셨어요?
+firsttalk tal- | Hello. || 네.
+firsttalk tal- | Yes? || 네, 안녕하세요.
+firsttalk hum+ | Hello. If it's money, I was just leaving. || 안녕하세요. 돈 얘기면 저 지금 막 가려던 참이에요.
+firsttalk hum+ | Whatever it was, I wasn't there. Hello. || 안녕하세요. 저 아무 잘못 안 했어요.
+firsttalk war+ | Hello, love. All right? || 안녕하세요. 편하게 말씀하세요.
+firsttalk war+ !hot d<120 | Hello. You look perished. || 안녕하세요. 안 추우세요?
+firsttalk wor+ | Hello. Is something the matter? || 네? 무슨 일 있어요?
+firsttalk wor+ | Oh! Have I dropped something? || 네? 저 뭐 떨어뜨렸어요?
+firsttalk tru- | Hello. What's it about? || 네, 무슨 일이신데요?
+firsttalk pat- | Hello. I'm in a bit of a hurry. || 네, 말씀하세요. 좀 바빠서요.
+firsttalk pri+ | Good day to you. || 안녕하세요. 저한테 볼일 있으세요?
+firsttalk blunt | What? Oh. Hello. || 뭐예요? 아, 네. 안녕하세요.
+firsttalk a>65 !lv1 | Hello, dear. Come round this side, I hear better. || 어서 와요. 이쪽으로 서요. 이쪽 귀가 잘 들려요.
+firsttalk a>65 !lv1 | Hello. You're a tall one. || 어서 와요. 아이고, 키도 크네.
+firsttalk a<20 a>13 | All right? || 네, 안녕하세요.
+firsttalk a<20 a>13 | Hi. || 아, 안녕하세요.
+firsttalk a<14 | Hello! || 안녕하세요!
+firsttalk a<14 | Hiya. Who are you? || 안녕하세요! 누구세요?
+firsttalk a<14 tal- | …Hello. || …안녕하세요.
+firsttalk a<14 | Hello. Why've you got a plait? || 안녕하세요! 머리 진짜 길다!
+firsttalk a<14 rain | Hello! I've got my wellies on! || 안녕하세요! 저 장화 신었어요!
+firsttalk visitor | Hello. Do you live here? || 안녕하세요. 여기 사세요?
+firsttalk visitor | Hello. Are we in your way? || 안녕하세요. 저희가 길 막고 있었나요?
+today | You again. || 또 뵙네요.
+today | It's a small town. || 오늘 자주 뵙네요.
+today war+ | Twice in a day. I am lucky. || 하루에 두 번이나 보네요. 반가워요.
+today hum+ | Are you following me, or am I following you? || 저 따라다니시는 거 아니죠?
+today hum+ a>17 | Back again? I've not had time to do anything new. || 또 오셨어요? 그사이 새로 한 일도 없는데.
+today war+ a>25 | Twice in one day. I'll start laying a place for you. || 하루에 두 번이나 보네요. 숟가락 하나 더 놔야겠어요.
+today tal- | Hello again. || 네, 또 뵙네요.
+today a<14 | It's you again! || 또 만났다!
+today !third later | Still about, then? || 아직 여기 계셨네요.
+today !third rain | You've still no umbrella. || 우산 아직도 안 사셨어요?
+today !third hot !rain | Still out in this? Have you had a drink of water? || 이 더위에 아직도 다니세요? 물은 드셨어요?
+today !third fog | Is that you again? I can only see the boots. || 또 그쪽이죠? 부츠만 보여요.
+today night | You're keeping late hours. || 늦게까지 다니시네요.
+today !third now_work | Back again? Was it something I said? || 또 오셨네요. 아까 제가 뭐 잘못 말했어요?
+today !third wor+ | Oh! Is it something you forgot? || 어, 뭐 두고 가셨어요?
+today !third tru- | You again. What is it this time? || 또 오셨네요. 이번엔 무슨 일이신데요?
+today !third pri+ | Good day again. || 네, 또 뵙습니다.
+today !third a>65 !lv1 | Back already? I've not even sat down. || 벌써 또 왔어요? 나 아직 앉지도 못했는데.
+today !third a<20 a>13 | Oh, hi. Again. || 어, 또 뵙네요.
+today friend a>17 | There you are again. Good. || 또 왔네요. 잘됐다.
+third | We'll have to start charging each other. || 이쯤 되면 서로 입장료라도 받아야겠어요.
+third | I've stopped being surprised. || 이젠 놀랍지도 않아요.
+third | Third time. Is it a game? || 오늘 몇 번째죠? 이거 무슨 놀이예요?
+third later | It's been a small town all day. || 오늘따라 동네가 더 좁네요.
+third rain | You must be wet through by now. || 지금쯤 속까지 다 젖으셨겠어요.
+third hum+ | If I owe you something, say so now. || 제가 빌린 거 있으면 지금 말씀하세요.
+third war+ | I'd miss you if you stopped. || 이제 안 오시면 서운하겠어요.
+third tal- | Mm. || 음, 네.
+third tal+ | Good, I'd thought of something else! || 마침 잘 오셨어요! 할 얘기가 또 생각났거든요!
+third wor+ | Are you sure you're not lost? || 혹시 길 잃으신 거 아니에요?
+third blunt | What now? || 이번엔 또 뭔데요?
+today !third a<14 | I saw you before! Did you see me? || 아까도 봤어요! 저 봤어요?
+today !third a<14 tal- | …Hello again. || …또 안녕하세요.
+third a<14 | You're everywhere! || 어디에나 있네요!
+third a<14 | Are you playing as well? || 지금 저랑 숨바꼭질하는 거예요?
+third a<14 | Hello, hello, hello! || 안녕하세요! 안녕하세요! 안녕하세요!
+third a<14 tal- | …It's you. || …또 왔다.
+third a>65 !lv1 | Sit down a minute, you're making me dizzy. || 좀 앉아요. 보는 내가 다 어지럽네.
+days | Hello again. || 안녕하세요. 또 뵙네요.
+days morning | Morning. You're up and about early. || 안녕하세요. 일찍부터 나오셨네요.
+days h>17 h<22 | Evening. Good day, was it? || 안녕하세요. 오늘 하루는 어떠셨어요?
+days night | Hello. You're a night bird as well, then. || 안녕하세요. 그쪽도 밤에 다니는 편이시네요.
+days fog | I thought that was you. It's the walk. || 그쪽인 줄 알았어요. 걸음걸이 보고요.
+days snow | Hello! You've got snow in your plait. || 안녕하세요! 머리에 눈 쌓였어요.
+days hot !rain | Hello. Shall we stand in the shade for this? || 안녕하세요. 우리 그늘에서 얘기할까요?
+days weekend | Hello. Doing anything nice with the weekend? || 안녕하세요. 주말인데 좋은 데 가세요?
+days now_work | Hello. You find me at it again. || 안녕하세요. 저는 오늘도 일하고 있네요.
+days now_pub | Hello! Pull up a stool. || 어, 오셨네요! 여기 앉으세요.
+days now_market | Hello! Mind the crates. || 안녕하세요! 거기 상자 조심하세요.
+days wor+ | Oh, it's you. I'd wondered if you were all right. || 아, 오셨네요. 무슨 일 있으신가 했어요.
+days neat+ | Hello. I said to myself, she'll come by about now. || 안녕하세요. 이맘때쯤 오실 것 같았어요.
+days pri+ | Good day. We meet again. || 안녕하세요. 또 뵙게 됐네요.
+days blunt | Oh, you. Go on, then. || 아, 그쪽이네. 네, 말씀하세요.
+days friend a>17 | There's a face I like to see. || 이 얼굴 보니까 반갑네요.
+days a<20 a>13 | Oh, hi. You all right? || 어, 안녕하세요. 잘 지내셨어요?
+days | Hello. Still here, then? || 안녕하세요. 아직 여기 계셨네요.
+days war+ | It's you! Are you keeping well? || 또 오셨네요! 잘 지내셨어요?
+days tal+ | It's you! Now, where had we got to? || 어, 오셨네요! 우리 어디까지 얘기했죠?
+days hum+ | You came back. They don't always. || 또 오셨네요. 한 번 보고 안 오는 분들도 많은데.
+days tal- | Hello. || 네, 안녕하세요.
+days rain | Hello again. In this! || 이 비에 또 나오셨어요?
+days a<14 | It's you! || 또 왔다! 안녕하세요!
+days a<14 | I remember you! || 저 기억나요! 머리 긴 사람!
+days a>65 !lv1 | There you are. I was hoping. || 어서 와요. 안 그래도 안 오나 했네.
+faded | I know you. Don't tell me. || 어디서 뵌 분 같은데.
+faded a>17 | We've met, haven't we? It'll come back to me at three in the morning. || 분명히 뵌 적이 있는데. 새벽 세 시쯤 생각날 거예요.
+faded a>17 | It's you. It's been a while. || 어, 오랜만이네요. 한참 안 보이시던데.
+faded | Now, where was it? By the bus stop? || 어디서 뵀더라. 버스 정류장이었나?
+faded neat- | I know the plait. I've lost the name. || 머리는 기억나는데 이름이 안 떠오르네요.
+faded war+ | There you are again! I'd wondered what became of you. || 다시 오셨네요! 그 뒤로 어떻게 지내시나 했어요.
+faded tal- | …Hello. Again. || …안녕하세요. 또 뵙네요.
+faded friend a>17 | Look who it is. You've been away. || 이게 누구세요? 한동안 안 보이시더니.
+faded hum+ | I know the face. Don't tell me. No, tell me. || 아, 잠깐만요. 말하지 마세요. …아니, 그냥 말해 주세요.
+faded !friend | We've met, haven't we? || 우리 본 적 있죠?
+faded a<14 | I think I know you. || 어디서 본 것 같은데!
+
+# What he is at, every other time, instead of the bare word of his timetable. going_home: he is on his way there.
+== doing | plain
+now_work | I'm at work. You'd not think it, to look at me. || 일하는 중이에요. 그렇게 안 보이겠지만요.
+now_work {off} | Working. Till {off}. || 일해요. {off}까지요.
+now_work | What they pay me for. More or less. || 월급 받는 만큼만 일하고 있어요. 대충요.
+now_work tal- | Working. || 일해요.
+now_work hum+ | I'm paid to look busy. How am I doing? || 바쁜 척하는 게 제 일이에요. 어때요, 그럴듯해요?
+now_work tired | Counting the minutes. || 끝날 때까지 몇 분 남았나 세고 있어요.
+now_work neat+ | Doing it properly. It takes longer. || 제대로 하는 중이에요. 그래서 오래 걸려요.
+now_work pri+ | My job. Somebody has to. || 제 할 일 하고 있어요. 누군가는 해야죠.
+now_work wor+ | Working. I am allowed to talk, aren't I? || 일하는 중인데, 저 얘기해도 되는 거 맞죠?
+now_work tal+ | I'm meant to be working. This is much better. || 원래는 일해야 되는데, 이게 훨씬 재밌네요.
+to_work | Going to work. They ring if I don't. || 일하러 가요. 안 가면 전화가 와서요.
+to_work morning | Work. My feet know the way, I'm still asleep. || 출근이요. 저는 아직 자고 있는데 발이 알아서 가네요.
+to_work pat- | Going to work, and late. || 출근이요. 늦었어요.
+to_work night | Work. When you're all in bed. || 일하러 가요. 남들 잘 때요.
+going_home | Home. My feet have gone on ahead. || 집에 가요. 발은 벌써 도착한 것 같아요.
+going_home h>15 | On my way home. I can smell the tea from here. || 집에 가는 길이에요. 벌써 밥 냄새가 나는 것 같네요.
+going_home rain | Home, before I dissolve. || 집에요. 더 젖기 전에요.
+going_home tal- | Home. || 집에 가요.
+going_home tired | Home. And nobody's to talk to me for an hour. || 집에 가요. 가면 한 시간은 아무 말도 안 할 거예요.
+going_home hasmate hum+ | Home. I was told seven. I won't say when. || 집에 가요. 일곱 시까지 오랬는데, 어느 일곱 시인지는 안 물어봤어요.
+going_home haskids a>20 | Home. It's too quiet out here. || 집에 가요. 밖은 너무 조용해서요.
+going_home a<14 | Home. It's fish fingers! || 집에 가요. 오늘 저녁 생선튀김이래요!
+going_home a<14 | I've got to be in before it's dark. || 어두워지기 전에 들어가야 돼요.
+now_shop | Only looking. That's how it starts. || 구경만 하는 거예요. 늘 이렇게 시작하죠.
+now_shop h>11 | Getting something in for tea. || 저녁거리 사러 왔어요.
+now_shop a<14 | I'm allowed one thing. I'm choosing. || 하나만 고르랬어요. 고르는 중이에요.
+to_shop | The shops. We're out of everything but mustard. || 장 보러 가요. 집에 겨자밖에 안 남았어요.
+to_shop neat+ | The shops. I've a list. || 장 보러 가요. 목록도 써 왔어요.
+to_shop neat- | The shops. I had a list. || 장 보러 가요. 목록을 썼는데, 집에 있네요.
+now_pub | As you see. It's going down nicely. || 보시다시피 한잔하고 있어요. 술술 넘어가네요.
+to_pub | Just the one. || 딱 한 잔만 하러 가요.
+to_pub hum+ | Out for one. I didn't say one what. || 하나만 하러 가요. 잔인지 병인지는 말 안 했고요.
+now_see | Having a look. Looking's free. || 구경 중이에요. 보는 건 공짜니까요.
+now_see a<14 | Playing! || 놀아요!
+to_see | I've somebody to see, and I'm early for once. || 누구 좀 만나러 가요. 오늘은 웬일로 안 늦었어요.
+now_market | Comparing cabbages. They all look honest. || 배추 고르는 중이에요. 다 착해 보여서 못 고르겠네요.
+to_market | The market, before the good ones go. || 장에 가요. 좋은 건 금방 나가거든요.
+now_rest | Sitting down. I've been looking forward to it. || 앉아 있어요. 하루 종일 기다린 일이에요.
+now_rest | Nothing. I'm quite good at it. || 아무것도 안 해요. 제가 이건 좀 잘하거든요.
+now_rest a>65 | Watching it all go past. It goes faster than it did. || 사람 구경해요. 다들 예전보다 빨리 걷네요.
+at_stop | Waiting for the bus. We all are, in the end. || 버스 기다려요. 결국 다들 버스를 기다리죠.
+to_station | There's a train. I'd better walk faster than this. || 기차 타러 가요. 이것보단 빨리 걸어야 되는데.
+to_school a<18 | School. Don't say anything. || 학교요. 아무 말도 하지 마세요.
+now_school a<18 | School. It's break. || 학교요. 쉬는 시간이에요.
+
+# The fifth time in one day: what one sees of him, for he says nothing.
+== greet_nod | warm
+ | (A nod.) || (고개를 끄덕인다.)
+ | (A nod, and half a smile.) || (살짝 웃으며 고개를 끄덕인다.)
+war+ | (A smile, all of it.) || (활짝 웃는다.)
+hum+ | (Lifts a hat that isn't there.) || (쓰지도 않은 모자를 들어 보인다.)
+tal+ | (Opens the mouth, thinks better of it, and nods.) || (입을 열다가 그냥 고개를 끄덕인다.)
+tal- | (An eyebrow.) || (눈썹만 까딱한다.)
+blunt | (A sigh.) || (한숨을 쉰다.)
+wor+ | (Looks behind you, and then nods.) || (뒤에 누가 있나 보고는 고개를 끄덕인다.)
+a<14 | (Waves with the whole arm.) || (팔을 크게 흔든다.)
+
+== greet_again | warm
+ | Hello. Still me. || 네, 안녕하세요. 아직 저예요.
+ | We've done that part. || 인사는 아까 했잖아요.
+ | Hello again. || 네, 또 안녕하세요.
+tal- | Yes? || 네?
+hum+ | Hello, hello. We're getting good at it. || 안녕하세요. 우리 인사 하나는 잘하네요.
+war+ | Hello, love. || 네, 안녕하세요.
+a<14 | Hello! Again! || 안녕하세요! 또 안녕하세요!
+
+== what_now | plain
+ | What did? || 뭐가요?
+ | Who told me what? || 네? 뭐가요?
+ | I'm not with you. || 무슨 말씀이세요?
+ | Sorry, what was that about? || 죄송해요, 무슨 얘기였죠?
+ | Have I missed a bit? || 제가 앞부분을 놓쳤나요?
+talking | Which bit? || 어느 부분이요?
+pri+ | I beg your pardon? || 네, 뭐라고 하셨죠?
+tal+ | Go back a bit. I've lost the thread. || 잠깐만요, 처음부터 다시요. 제가 딴 데로 샜네요.
+war+ | Say that again? My mind was elsewhere. || 다시 한번만요. 제가 딴생각을 했나 봐요.
+a>65 | You'll have to say that again. || 다시 말해 줘요. 못 들었어요.
+a>13 a<20 | You what? || 네? 뭐라고요?
+a<14 | I don't know what that means. || 무슨 말인지 모르겠어요.
+tal- | What? || 네?
+hum+ | You've started in the middle. || 중간부터 물어보시니까 모르겠는데요.
+wor+ | Why, what have I said? || 네? 제가 뭐라고 했나요?
+a<14 | What? || 뭐가요?
+
+== from_them | plain
+ | I had it from the one it's about. || 본인한테 직접 들었어요.
+ | Nobody told me. I was there. || 누가 말해 준 게 아니라 제가 봤어요.
+hum+ | It came with the tea. || 차 마시다가 본인이 다 얘기하던데요.
+pri+ | I'd rather not say who. They know. || 그건 말 안 할래요. 본인이 알면 곤란해해서요.
+a<14 | They told me! || 직접 말해 줬어요!
+
+== that_is_all | plain
+ | Only that. The rest's all right. || 그거 말고는 잘 지내요.
+ | That's the lot. || 아까 그 얘기 말고는 별일 없어요.
+ | You've had it all. || 그게 다예요.
+hum+ | One's plenty to be going on with. || 걱정은 하나면 충분하죠.
+tal- | That's all. || 그게 다예요.
+tal+ | There's more, but it's the same thing again. || 더 있긴 한데, 다 같은 얘기예요.
+wor+ | There's more, but not for the street. || 더 있긴 한데, 길에서 할 얘기는 아니고요.
+war+ | That's all. Thank you for asking. || 그게 다예요. 물어봐 줘서 고마워요.
+a<14 | That's all! || 그게 다예요!
+
+== offer_help | warm
+en can i help, can i do anything, anything i can do, let me help, do you need help, do you need anything, shall i help
+ko 도와드릴, 도와줄까, 제가도울, 도울일, 도움필요, 필요한거있
+ | That's kind. No, it's mine to do. || 말씀만으로도 고마워요. 이건 제가 해야죠.
+ | You've helped. You've listened. || 들어 주신 걸로 충분해요.
+ | I'll ask, if it comes to that. || 정 안 되면 그때 부탁드릴게요.
+hum+ | Can you iron? || 다림질 잘하세요?
+tal- | No. Thank you. || 괜찮아요. 고마워요.
+pri+ | I'll manage. || 제가 알아서 할게요. 고맙습니다.
+tru- | What would it cost me? || 공짜는 아니겠죠?
+war+ | Bless you. I'm all right. || 고마워요. 저는 괜찮아요.
+now_work | You could stand there and look like a customer. || 거기 서서 손님인 척이나 해 주세요.
+a<14 | Can you reach that? || 저거 꺼내 줄 수 있어요?
+a>65 | You could walk me to the corner. || 그럼 저기 모퉁이까지만 같이 걸어요.
+
+== came_here | plain
+trip | On the train, for the day. || 기차 타고 왔어요. 하루 놀다 가려고요.
+trip | I wanted the sea air. || 그냥 바람 쐬러 왔어요.
+trip | It was a cheap day return. I didn't ask myself why. || 왕복표가 싸길래 왔어요.
+trip a<14 | On the train! I had the window! || 기차 타고 왔어요! 창가에 앉았어요!
+commuter | I work here. In on the train, home on the train. || 직장이 여기예요. 기차로 다녀요.
+commuter hum+ | The eight-oh-two. We've an understanding. || 여덟 시 이 분 기차요. 매일 봐서 정들었어요.
+student | I'm at the college. I come in every day. || 학교가 여기예요. 매일 기차 타고 와요.
+sailor | On the ship. She's in, so I'm out. || 배가 들어와서요. 떠날 때까지 구경 좀 하려고요.
+ferry | Off the ferry. We've a few days. || 여객선 타고 왔어요. 며칠 있다 가려고요.
+coach | On the coach, with the rest of them. We go back tonight. || 관광버스 타고 왔어요. 저녁에 돌아가요.
+coach hum+ | They counted us on, so somebody'll miss me. || 관광버스로요. 인원수를 세니까 두고 가진 않을 거예요.
+driver | I've brought a load in. I'm waiting to be empty. || 화물차 몰고 왔어요. 짐만 내리고 가야 돼요.
+rep | For work. I've somebody to see. || 일 때문에요. 만날 사람이 있어서요.
+
+== farewell | warm
+ | Mind how you go. || 네, 조심히 가세요.
+ | Bye, then. || 네, 들어가세요.
+ | Right you are. || 네, 그럼 가 보세요.
+ | Cheerio. || 네, 안녕히 가세요.
+ | See you about. || 네, 또 봬요.
+ | Have a good day. || 좋은 하루 보내세요.
+h>16 | Have a good evening. || 저녁 잘 보내세요.
+night | Get home safe. || 밤길 조심하세요.
+night | Good night. || 네, 안녕히 주무세요.
+morning | Have a good one. It's early yet. || 네, 오늘 하루 잘 보내세요.
+rain | Keep dry. || 비 조심하세요.
+rain | Mind the puddles. || 길 미끄러우니까 조심하세요.
+fog | Mind the kerb. You'll find it with your foot. || 앞이 안 보이니까 천천히 가세요.
+snow | Go carefully. It's like glass. || 미끄러우니까 천천히 걸으세요.
+hot !rain | Keep to the shade. || 그늘로 다니세요.
+weekend | Enjoy the rest of the weekend. || 주말 잘 보내세요.
+d>352 d<359 | Happy Christmas. || 메리 크리스마스.
+d>358 | Happy New Year, when it comes. || 새해 복 많이 받으세요.
+now_work | Right. Back to it. || 네, 그럼. 저도 다시 일해야죠.
+tired | Bye. I'm off to sit down. || 네, 가세요. 저도 좀 앉아야겠어요.
+hurry | Bye! Oh, look at the time. || 네, 저도 늦었네요. 가 볼게요!
+visitor !commuter !student !rep !now_work | Bye. Enjoy your town. || 네, 좋은 하루 되세요. 저도 구경 마저 해야죠.
+visitor | Bye. We'll not meet again, I don't suppose. || 네, 안녕히 가세요. 또 뵐 일이 있으려나요.
+tal- | Bye. || 네.
+tal- | Right. || 네, 가세요.
+tal- | Yes. Bye. || 네, 그럼.
+tal+ | Bye! And I'd not even got to the best bit. || 벌써 가세요? 재밌는 얘기는 시작도 안 했는데.
+tal+ !visitor !sour !sour_held !wary | Bye! You know where to find me. || 네, 또 오세요! 저 맨날 여기 있어요.
+war+ !visitor !sour !sour_held !wary | Bye, love. Come again. || 네, 살펴 가세요. 또 봬요.
+war+ | Look after yourself. || 네, 건강하세요.
+hum+ | Bye. Don't jump off anything. || 네, 들어가세요. 어디 올라가지 마시고요.
+hum+ !visitor | Bye. I'll send you the bill. || 네, 가세요. 상담료는 다음에 받을게요.
+wor+ | Bye. Have you got everything? || 네, 조심히 가세요. 두고 가시는 거 없죠?
+pri+ | Good day to you. || 네, 살펴 가십시오.
+tru- | Right. || 네, 그러세요.
+lonely | Going already? Well. Thank you for stopping. || 벌써 가세요? 말 걸어 줘서 고마웠어요.
+friend !visitor | Don't leave it so long next time. || 네, 다음엔 더 일찍 와요.
+friend !visitor | You know where I am. || 네, 무슨 일 있으면 또 와요.
+talking low | Thanks for asking. || 물어봐 줘서 고마워요. 가 보세요.
+a<14 | Bye! || 안녕히 가세요!
+a<14 | Bye bye! || 안녕!
+a<14 | Bye! Come back! || 안녕히 가세요! 또 오세요!
+a<14 tal- | …Bye. || …안녕히 가세요.
+a<14 | Bye! I've got to go in now. || 안녕히 가세요! 저도 들어가야 돼요.
+a<20 a>13 | See you. || 네, 안녕히 가세요.
+a<20 a>13 | Bye. || 네, 가세요.
+a>65 !lv1 | Off you go, then. It was nice to be asked. || 그래요, 가 봐요. 말동무 해 줘서 고마워요.
+a>65 !lv1 | Bye, dear. Mind the step. || 조심히 가요. 거기 턱 있어요.
+a<14 | See you! Mind the gulls! || 안녕히 가세요! 갈매기 조심하세요!
+a<14 | Bye! You can come back if you like. || 안녕히 가세요! 또 와도 돼요!
+a<14 tal+ | Bye! I'll tell everybody I talked to you! || 안녕히 가세요! 애들한테 자랑할 거예요!
+blunt | Off you go, then. || 네, 그럼 가 보시든가요.
+now_market | Bye. Mind the cabbages. || 네, 가세요. 배추 밟지 마시고요.
+now_shop | Bye. Now, what did I come in for? || 네, 가세요. 근데 저 뭐 사러 왔더라.
+at_stop | Bye. If you see a nine, tell him we're here. || 네, 가세요. 9번 버스 보시면 여기 사람 있다고 전해 주세요.
+now_pub | Bye. I'll look after your half of the table. || 네, 가세요. 이 자리는 제가 지키고 있을게요.
+
+== think | plain
+ | Let me think. || 잠깐만요, 생각 좀 해 보고요.
+ | Now you're asking. || 그걸 어떻게 말해야 하나….
+ | Well, now. || 그게 말이죠….
+ | I'd not thought of that. || 그렇게는 생각 안 해 봤는데….
+tal- | Hm. || 음….
+tal- | Well. || 글쎄요….
+hum+ | Give me a minute. || 잠깐만요, 머릿속이 좀 어질러져 있어서요.
+wor+ | I want to say it right. || 말을 잘해야 할 텐데….
+pat- | Wait. || 잠깐만요.
+pri+ | That wants a proper answer. || 대충 대답할 얘기는 아니네요.
+a<14 | Um. || 음….
+a<14 | Wait, I know this! || 잠깐만요, 저 이거 알아요!
+a>65 !lv1 | Let me see. || 어디 보자….
+
+== think_on | plain
+ | Where do I start. || 어디서부터 얘기해야 하나….
+ | It's not easy to put. || 말로 하려니까 어렵네요….
+ | I had it a moment ago. || 방금까지 생각났는데….
+tal- | … || …
+hum+ | It's coming. Like the nine. || 나와요, 나와요. 9번 버스처럼요.
+wor+ | No, not like that. Wait. || 아니, 그렇게 말하면 안 되고….
+tal+ | There's so much of it. || 할 말이 너무 많아서 그래요, 잠깐만요….
+a<14 | I'm thinking! || 생각하는 중이에요!
+a>65 !lv1 | It was here yesterday. || 그 말이 뭐더라. 어제까진 있었는데….
+
+== you_thank | warm
+ | You're welcome. || 아니에요, 별말씀을요.
+ | No bother. || 뭘요.
+ | Don't mention it. || 별거 아닌데요, 뭐.
+ | That's all right. || 도움이 됐으면 다행이고요.
+hum+ | Buy me a tea next time. || 고마우면 다음에 차 한잔 사세요.
+hum+ | That'll be fourpence. || 공짜예요, 오늘은.
+tal- | It's fine. || 네.
+tal- | That's all right. || 아니에요.
+war+ | Any time. || 언제든지요.
+war+ | It's a pleasure. || 고맙긴요. 또 물어보세요.
+pri+ | One does what one can. || 당연한 걸 가지고요.
+tru- | What for? || 뭐가요? 저 아무것도 안 했는데.
+wor+ | Did I get it right? || 제가 제대로 말한 거 맞죠?
+a<14 | You're welcome! || 네!
+a<14 | That's all right! || 괜찮아요!
+a>65 | It's nice to be some use. || 쓸모가 있었다니 좋네요.
+
+== free_time | merry
+{do} | {do} || {do}
+{do} | Mostly? {do} || 주로 {do}
+{do} hum+ | {do} It doesn't pay, but it doesn't ask. || {do} 돈은 안 되는데 재밌어요.
+{do} tal+ | {do} Once I've started you'd have to send somebody in. || {do} 한번 시작하면 시간 가는 줄 몰라요.
+{do} pri+ | {do} I'm not bad at it, either. || {do} 꽤 잘하는 편이고요.
+{do} tal- | {do} || {do}
+{do} wor+ | {do} It stops me thinking. || {do} 그러고 있으면 걱정을 잊어요.
+{do} war+ | {do} You should try it. || {do} 한번 해 보세요, 재밌어요.
+{do2} | {do} And when it rains, the other thing. {do2} || {do} 비 오는 날엔 {do2}
+{do} now_work | {do} When they let me out. || {do} 일 끝나고요.
+{do} retired | {do} I've the time for it, now. || {do} 이젠 시간이 많으니까요.
+{do} a<14 | {do} || {do}
+h_crossword | Crosswords. I'm stuck on six across, so I'm out here. || 십자말풀이요. 가로 6번이 안 풀려서 바람 쐬러 나왔어요.
+h_cinema_goer | The pictures. I'll watch anything, in the dark, with a choc ice. || 영화 보러 가요. 뭐든 봐요. 깜깜한 데 앉아 있는 게 좋아서요.
+h_walker | I walk. I've no idea where till I'm there. || 그냥 걸어요. 어디 가는지는 가 봐야 알고요.
+h_books | I read. I've a chair for it. || 책 읽어요. 책 읽는 의자가 따로 있어요.
+h_records | I play records. In order, and then in the other order. || 음반 들어요. 차례대로 듣고, 거꾸로도 듣고.
+h_gardening | The garden. It's never finished, that's what I like. || 정원 가꿔요. 끝이 없는데, 그게 좋아요.
+h_baking | I bake. It's the only thing that does as it's told. || 빵 구워요. 시키는 대로 부풀어 주는 건 빵밖에 없어요.
+h_computers_h | I take computers to bits. Some of them go again. || 컴퓨터 뜯어 봐요. 다시 켜지는 것도 있어요.
+h_photography_h | I take photographs. Doors, mostly. They don't blink. || 사진 찍으러 다녀요. 주로 대문이요. 눈을 안 감거든요.
+h_birds | Birds. You sit still and they come. It works with people, too. || 새 보러 다녀요. 가만히 앉아 있으면 와요.
+h_models | I make models. I've got the whole harbour on a table. || 모형 만들어요. 식탁 위에 항구를 다 만들어 놨어요.
+h_cycling | I go out on the bike. Up's slow and down's a mistake. || 자전거 타요. 오르막은 힘들고 내리막은 무서워요.
+h_sewing | I sew. Mostly other people's buttons. || 바느질해요. 거의 남의 단추 달아 주는 거지만.
+h_guitar | I play the guitar. I've four chords and a cold neighbour. || 기타 쳐요. 옆집에서 벽을 두드리면 그만하고요.
+h_television | I put my feet up and watch the television. || 다리 올리고 텔레비전 봐요.
+h_skateboard | Skateboarding. The steps by the library. || 스케이트보드 타요. 도서관 앞 계단에서요.
+h_games | Computer games. I've been meaning to go to bed since Tuesday. || 게임 해요. 화요일부터 일찍 자려고 하는데 안 되네요.
+h_football | I play football, Sundays. I'm the one who's puffed. || 일요일마다 축구 해요. 제일 먼저 지치는 사람이 저예요.
+h_swimming_h | I swim. Nobody can ring you. || 수영해요. 물속에선 전화가 안 오잖아요.
+h_drawing a>14 | I draw a bit. Boats. They keep still. || 그림 그려요. 주로 배[이요]. 가만있어 주니까요.
+h_drawing a<15 | I draw. I did a horse, but it came out a dog. || 그림 그려요. 말 그렸는데 개가 됐어요.
+h_snooker | Snooker. You can think of nothing for hours. || 당구 쳐요. 두 시간은 아무 생각도 안 할 수 있어요.
+h_cards | Cards, Thursdays, for matches. I'm up a whole box. || 목요일마다 카드 쳐요. 성냥개비 내기로요.
+h_rovers | I follow Rovers. It's not a hobby, it's a condition. || 로버스 응원해요. 취미라기보다는 병이죠.
+h_dog | I take the dog out. Or he takes me. || 개 데리고 나가요. 누가 데리고 나가는 건지는 모르겠지만.
+h_bets | I like a flutter on the horses. They like it, too. || 경마 좀 해요. 말들이 저를 별로 안 좋아해서 그렇지.
+!{do} | Nothing with a name. I sit. || 취미라고 할 만한 건 없어요. 그냥 앉아 있어요.
+!{do} worker | I sleep. I'm told I'm good at it. || 자요. 쉬는 날엔 그게 최고예요.
+!{do} worker | I get the shopping in, and then it's Monday. || 장 보고 빨래하면 하루 다 가요.
+!{do} hum+ | I collect dust. || 먼지 모아요. 많이 모았어요.
+!{do} tal- | Not much. || 별거 안 해요.
+!{do} retired | I look out of the window. There's more goes on than you'd think. || 창밖을 봐요. 생각보다 볼 게 많아요.
+!{do} a<14 | I play out. || 밖에서 놀아요!
+!{do} visitor !commuter !student !rep | Days out, like this. || 이렇게 놀러 다니는 게 취미예요.
+
+== like_work | plain
+retired | I didn't think so till I'd stopped. || 할 땐 몰랐는데, 그만두니까 생각나네요.
+retired | The work I don't miss. The walk there, I do. || 일은 안 그리운데, 출근길은 가끔 생각나요.
+retired | It was work. We had a laugh. || 힘들었죠. 그래도 많이 웃었어요.
+retired hum+ | It's a lot better now I don't go. || 안 가니까 훨씬 좋네요.
+retired pri+ | I was good at it. You miss being good at something. || 잘했어요. 잘하는 게 있다는 게 좋은 거더라고요.
+retired tal- | It was all right. || 괜찮았어요.
+retired a>74 | I've forgotten the bad days. That's how I know I'm old. || 힘들었던 건 다 잊어버렸어요. 좋은 것만 남았네.

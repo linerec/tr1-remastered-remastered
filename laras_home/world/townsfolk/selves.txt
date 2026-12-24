@@ -1,0 +1,838 @@
+# What a person is made of besides dates. [section], then: condition | English || Korean. Lines are only ever added at a section's end.
+# Conditions: a>40 a<16 m f, words joined by /, ! for not. Words are the tags folk/persons.py gives: job fields, home, health, hobbies, events (ev:ns).
+
+[habit]
+a<13 | I say goodnight to my shoes. || 신발한테 잘 자라고 해요.
+a<13 | I eat the middle first. || 가운데부터 먹어요.
+a<13 | I press the button at the crossing even if I'm not crossing. || 안 건널 때도 건널목 단추를 눌러요.
+a<13 | I keep my best stones in a sock. || 제일 좋은 돌은 양말에 넣어 둬요.
+a<13 | I read the cereal packet again, in case it's changed. || 과자 상자 글씨를 또 읽어요. 바뀌었을까 봐요.
+a<13 | I jump the last three stairs. || 마지막 계단 세 개는 뛰어내려요.
+a<13 | I wave at trains. Drivers wave back, passengers don't. || 기차에 손을 흔들어요. 기관사는 흔들어 주는데 손님들은 안 흔들어요.
+a<13 | I put my hood up and nobody can see me. || 모자를 쓰면 아무도 저를 못 봐요.
+a<13 | I give the pigeons names. That's Kevin. || 비둘기한테 이름을 지어 줘요. 쟤는 케빈이에요.
+a<13 | I count lamp posts home. If it's even it's lucky. || 집까지 가로등을 세요. 짝수면 운이 좋아요.
+a<18 a>12 | I write on my hand and then wash it. || 손에 적어 놓고 씻어 버려요.
+a<18 a>12 | I tape songs off the radio and get the man talking on the end. || 라디오 노래를 녹음하는데, 꼭 끝에 진행자 목소리가 들어가요.
+a<18 a>12 | I walk past the chip shop to see who's in it. || 튀김집 앞을 지나가며 누가 있나 봐요.
+a<18 a>12 | I do my homework on the bus. You can tell by the corners. || 숙제는 버스에서 해요. 글씨가 휘어서 다 티 나요.
+a<18 a>12 | I ring my friend the minute I've left her. || 헤어지자마자 친구한테 전화해요.
+| I count the stairs, every time. || 계단은 꼭 세면서 올라가요.
+| I check the gas twice before I go out. || 나가기 전에 가스를 두 번 확인해요.
+a>30 | I read the paper from the back. || 신문은 뒤쪽부터 읽어요.
+| I hum when I'm thinking, and I'm told it's always the same tune. || 생각할 때 콧노래를 흥얼거려요. 늘 같은 곡이래요.
+a>45 | I save string, and paper bags. || 끈이랑 종이봉투는 모아 둬요.
+| I talk to dogs before I talk to their owners. || 개한테 먼저 인사하고 주인한테 해요.
+a>16 | I always sit where I can see the door. || 늘 문이 보이는 자리에 앉아요.
+tea | I can't start a day without tea you could stand a spoon in. || 숟가락이 설 만큼 진한 차를 마셔야 하루가 시작돼요.
+| I touch wood, and if there isn't any I touch my head. || 불길한 말을 하면 나무를 만져요. 나무가 없으면 제 머리라도요.
+a>25 | I look in skips. || 버려진 물건 더미를 못 지나쳐요.
+a>50 | I keep every receipt since decimal money came in. || 화폐가 바뀐 해부터 영수증을 다 모아 뒀어요.
+| I bite the inside of my cheek when somebody lies to me. || 누가 거짓말을 하면 볼 안쪽을 깨물어요.
+a>12 | I take the long way if the sun's out. || 해가 나면 먼 길로 돌아가요.
+| I straighten pictures in other people's houses. || 남의 집 액자도 비뚤면 바로 세워요.
+a>18 car | I listen to the engine with the radio off. || 라디오를 끄고 엔진 소리를 들어요.
+a>40 | I write everything on the back of my hand. || 뭐든 손등에 적어 둬요.
+smoker | I roll my own, and I only ever light it on the second match. || 담배는 말아 피워요. 불은 꼭 두 번째 성냥으로 붙이고요.
+smoker | I say I'm giving up, usually on a Sunday. || 일요일마다 담배를 끊겠다고 해요.
+| I walk on the inside of the pavement. || 길 안쪽으로만 걸어요.
+| I can't pass a baby without pulling a face. || 아기를 보면 꼭 웃긴 표정을 지어요.
+a>30 worker | I'm always ten minutes early, and I stand outside until it's time. || 늘 십 분 일찍 가서 시간 될 때까지 밖에 서 있어요.
+a>14 | I'm late for everything but the bus. || 버스 빼고는 다 늦어요.
+pub | I have the same stool, and I'd rather stand than take another. || 늘 앉는 자리가 있어요. 거기 아니면 차라리 서 있죠.
+a>55 | I put my teeth in last, so people have to wait. || 틀니는 맨 나중에 껴요. 다들 기다려야 하죠.
+| I fold things. Napkins, tickets, anything. || 뭐든 접어요. 냅킨이든 표든요.
+| I feed the gulls, and I know I shouldn't. || 안 되는 줄 알면서 갈매기한테 먹이를 줘요.
+docks/the_sea/fishing/ferries | I look at the flag on City Hall before I look at the clock. || 시계보다 시청 깃발부터 봐요. 바람을 보는 거죠.
+docks/shipbuilding/engineering/welding | I shout. Thirty years of rivets and you forget people can hear. || 목소리가 커요. 기계 옆에서 살다 보면 남들 귀가 멀쩡하다는 걸 잊거든요.
+the_sea/ev:war2/ev:ns | I make a bed you could bounce a coin on. || 동전이 튀어 오를 만큼 침대를 반듯하게 정리해요.
+nursing/care/medicine | I look at people's ankles. You can tell a lot. || 사람들 발목을 봐요. 많은 걸 알 수 있거든요.
+teaching | I wait for silence, even in shops. || 가게에서도 조용해질 때까지 기다려요. 직업병이죠.
+buses/taxis/haulage | I say the street names under my breath when I walk. || 걸을 때 거리 이름을 중얼거려요.
+shop | I straighten shelves in other people's shops. || 남의 가게 선반도 정리해요.
+post/milk | I know every gate in my streets by its squeak. || 우리 구역 대문은 삐걱 소리로 다 알아요.
+policing/security/customs | I remember shoes. Faces change. || 전 신발을 기억해요. 얼굴은 바뀌거든요.
+building/joinery/roofing/decorating | I knock on walls. Can't help it. || 벽만 보면 두드려 봐요. 버릇이에요.
+sewing/knitting | I turn cuffs inside out to see how they're finished. || 소매만 보면 뒤집어서 바느질을 봐요.
+computers | I check the backup twice, and then the kettle. || 백업을 두 번 확인하고 나서 주전자를 봐요.
+night | I sleep in the daytime with tin foil on the window. || 낮에 창문에 은박지를 붙이고 자요.
+dog | I walk the dog the same way every day, or he complains. || 개 산책길은 매일 같아요. 바꾸면 개가 항의해요.
+a<13 | I hop over the cracks. || 보도 금은 안 밟고 뛰어넘어요.
+a<13 | I collect bus tickets off the floor. || 바닥에 떨어진 버스표를 모아요.
+a<16 a>9 | I draw on my pencil case till there's no room. || 필통에 빈자리가 없을 때까지 그림을 그려요.
+a<20 a>11 | I wear one earphone out so I can hear people. || 이어폰은 한쪽만 껴요. 남들 말도 들어야 하니까요.
+a<20 a>11 | I tape songs off the radio and miss the start every time. || 라디오에서 노래를 녹음하는데 맨날 앞부분을 놓쳐요.
+a<30 a>15 | I get the bus one stop further, to walk back past the shops. || 한 정거장 더 가서 상점가로 걸어 돌아와요.
+widow | I still say good night to the photograph. || 사진에다 아직도 잘 자라고 말해요.
+a>60 | I keep the wireless on for the voices. || 사람 목소리가 듣고 싶어서 라디오를 켜 둬요.
+a>60 | I go to the shops twice so as to have been out twice. || 두 번 외출하려고 장도 두 번에 나눠 봐요.
+wor+ | I go back to see if I locked it. I did. || 문을 잠갔나 돌아가 봐요. 늘 잠겨 있죠.
+neat+ | I line the tins up with the labels to the front. || 통조림은 상표가 앞으로 오게 줄을 맞춰요.
+neat- | I know where everything is. It's on the floor. || 물건이 어디 있는지는 다 알아요. 바닥에 있죠.
+hum+ | I make up lives for people in queues. || 줄 선 사람들의 인생을 지어내 봐요.
+tal- | I let the phone ring five times first. || 전화는 다섯 번 울리게 둬요.
+tal+ | I can't sit next to somebody and not talk. || 옆에 사람이 앉으면 말을 안 걸 수가 없어요.
+cou+ | I go and look, when there's a bang. || 쾅 소리가 나면 가서 봐요.
+pri+ | I clean my shoes the night before. || 구두는 전날 밤에 닦아 둬요.
+allotment | I carry seeds about and forget which. || 씨앗을 넣고 다니는데 뭔지 자꾸 잊어요.
+allotment | I pick up a handful of soil and smell it. || 흙을 한 줌 쥐고 냄새를 맡아 봐요.
+fishing_rod | I look over every bridge for fish. || 다리만 건너면 물고기가 있나 내려다봐요.
+choir/chapel_goer | I sing harmony to the hoover. || 청소기 소리에 화음을 넣어요.
+muslim | I listen for the time of the prayer, wherever I am. || 어디에 있든 기도 시간에는 귀를 기울여요.
+catholic | I cross myself when an ambulance goes by. || 구급차가 지나가면 성호를 그어요.
+sikh/hindu | I leave my shoes at the door, and look twice at people who don't. || 신발은 문 앞에 벗어요. 안 벗는 사람은 두 번 보게 되죠.
+esl | I still count in the old language. || 숫자는 아직 고향 말로 세요.
+smallkid | I cut other people's toast into fingers without thinking. || 저도 모르게 남의 토스트까지 길쭉하게 잘라 줘요.
+tower | I say hello in the lift, on principle. || 승강기에서는 꼭 인사해요. 제 원칙이에요.
+bets | I never bet on a grey. || 회색 말에는 절대 안 걸어요.
+crossword | I do the crossword in pen, and lie about how long it took. || 십자말풀이는 볼펜으로 해요. 걸린 시간은 속이고요.
+running | I run before anyone's up, so nobody sees the first mile. || 아무도 안 볼 때 새벽에 달려요. 처음 일 마일은 꼴불견이거든요.
+ev:laid_off/ev:shut/ev:long_idle | I still set the alarm on days I needn't. || 일이 없는 날에도 알람은 맞춰 둬요.
+ev:evac/ev:war2/ev:bombed | I can't leave food on a plate. || 접시에 음식을 못 남겨요.
+ev:burgled | I leave a light on upstairs, and a cap in the window. || 위층에 불을 켜 두고 창가에 모자를 놓고 나가요.
+poor | I add it up in my head before I get to the till. || 계산대에 가기 전에 머릿속으로 다 더해 봐요.
+| I read shop signs out loud. || 가게 간판을 소리 내어 읽어요.
+| I tap a barometer that hasn't worked for years. || 고장 난 지 오래된 기압계를 두드려 봐요.
+| I can't leave a crossing without thanking the driver. || 횡단보도를 건너면 꼭 운전자한테 손을 들어요.
+a>20 | I eat standing up, at the sink. || 개수대 앞에 서서 먹어요.
+a>30 | I put my change in a jar and never count it. || 잔돈은 병에 넣고 세어 보지 않아요.
+| I name the seagulls. Most of them are Gary. || 갈매기한테 이름을 지어 줘요. 대부분 게리예요.
+a>16 | I look up at chimneys. Nobody does. || 굴뚝을 올려다봐요. 아무도 안 보거든요.
+| I check a shop window for my hair, not for the shop. || 가게 유리는 물건 말고 제 머리 보려고 들여다봐요.
+a>40 | I say 'right, then' and don't get up for ten minutes. || ‘자, 그럼’ 하고 십 분은 더 앉아 있어요.
+| I peel the label off bottles. || 병에 붙은 상표를 꼭 뜯어요.
+a>12 | I keep a list of words I like. || 마음에 드는 낱말을 적어 둬요.
+a>25 | I park facing home. || 차는 늘 집 쪽을 보고 세워요.
+a>35 | I turn the calendar over on the last day, before anyone else can. || 달력은 말일에 아무도 손대기 전에 제가 넘겨요.
+| I walk round a puddle and then regret it. || 물웅덩이를 돌아가고 나서 아쉬워해요.
+hasmate | I put the kettle on when we row. It gives us something to wait for. || 다툴 땐 주전자를 올려요. 기다릴 게 생기니까요.
+kids | I count heads. Even when I'm on my own. || 머릿수를 세요. 혼자 있을 때도요.
+retired | I dress for work, and then I sit down. || 출근할 것처럼 차려입고 앉아 있어요.
+worker | I leave my coat on for the first ten minutes. || 출근하면 십 분은 외투를 안 벗어요.
+worker | I take a different way home on Fridays. || 금요일엔 다른 길로 집에 가요.
+catering/cooking/pubs | I wipe tables that aren't mine. || 남의 가게 탁자도 닦아요.
+a<16 a>5 | I walk along walls. || 담 위로 걸어 다녀요.
+a<16 a>7 | I time how long I can hold my breath. || 숨을 얼마나 참나 재 봐요.
+a<20 a>13 | I practise my signature. || 서명 연습을 해요.
+
+[taste]
+a<13 | Chips with too much vinegar. || 식초를 너무 많이 뿌린 감자튀김[이요].
+a<13 | Cartoons, on Saturday, before anybody's up. || 토요일 아침, 다들 자고 있을 때 보는 만화[이요].
+a<13 | Sherbet, off the finger. || 손가락으로 찍어 먹는 셔벗 가루[이요].
+a<13 | Jigsaws with an animal in. || 동물 나오는 퍼즐[이요].
+a<13 | The front seat, upstairs, on the bus. || 이층 버스 맨 앞자리[이요].
+a<13 | Custard, if there's no skin on it. || 막 안 생긴 커스터드[이요].
+a<13 | Ghost stories, till bedtime. || 귀신 얘기[이요]. 자기 전까지만요.
+a<13 | Football stickers. I need two. || 축구 스티커[이요]. 두 장만 더 있으면 돼요.
+a<13 | Puddles you can't see the bottom of. || 바닥이 안 보이는 웅덩이요.
+a<18 a>12 | Toast, at any time, in any amount. || 토스트[이요]. 언제든, 얼마든지요.
+a<18 a>12 | Loud music, small headphones. || 작은 이어폰으로 크게 듣는 음악[이요].
+a<18 a>12 | The pier when it's shut. || 문 닫은 뒤의 부두 놀이터[이요].
+a<18 a>12 | Films with subtitles, for showing off. || 자막 나오는 영화[이요]. 잘난 척하기 좋거든요.
+a<18 a>12 | Trainers I haven't got. || 아직 없는 운동화[이요].
+| Vinegar first, then salt. || 감자튀김엔 식초 먼저, 소금은 나중이에요.
+| Rhubarb. Anything with rhubarb. || 대황[이요]. 대황 들어간 건 다 좋아요.
+a>16 | A film with a train in it. || 기차 나오는 영화가 좋아요.
+| Rain on a tin roof. || 양철 지붕에 떨어지는 빗소리[이요].
+a>40 | Brass bands, out of doors. || 야외에서 듣는 금관 악단[이요].
+| Toast, a bit burnt. || 살짝 탄 토스트[이요].
+a>35 | A proper railway timetable. || 제대로 만든 기차 시간표[이요].
+| The smell of a stationer's. || 문구점 냄새[이요].
+a>18 pub | A pint of Tarn's, kept right. || 관리 잘된 탄 양조장 맥주 한 잔[이요].
+a>50 | A dance band, and somebody to lead. || 무도곡 악단, 그리고 이끌어 줄 사람[이요].
+| The first cold morning of the year. || 그해 첫 추운 아침[이요].
+a>25 | Old maps. You see who has moved the road. || 옛 지도요. 누가 길을 옮겼는지 보이거든요.
+| Ginger biscuits, dunked. || 차에 적신 생강 과자[이요].
+a>14 | Country music, and I'll not apologise. || 컨트리 음악[이요]. 부끄럽지 않아요.
+a>14 a<40 | Loud guitars and quiet Sundays. || 시끄러운 기타랑 조용한 일요일[이요].
+a>14 a<35 | Dance music, the sort with no words. || 가사 없는 댄스 음악[이요].
+a>14 a<30 | Films with subtitles, but I say it's for the acting. || 자막 있는 영화[이요]. 연기 때문이라고 해 두죠.
+| Pears, when they're nearly too late. || 물러지기 직전의 배[이요].
+a>20 | A shop where they know what you'll have. || 말 안 해도 알아서 내주는 가게요.
+a>30 | Murder stories, with a vicar. || 시골 목사님 나오는 추리 소설[이요].
+| Swimming in the sea in September, not June. || 유월 말고 구월 바다 수영[이요].
+a>30 | The shipping forecast. I don't own a boat. || 해상 일기예보[이요]. 배는 없지만요.
+| Custard, cold, from the jug. || 식은 커스터드를 주전자째로요.
+a>45 | Comedians who don't swear. || 욕 안 하는 희극 배우[이요].
+| Sitting on the top deck, at the front. || 이층 버스 위층 맨 앞자리[이요].
+a>16 | Strong coffee, and nobody asking how I am. || 진한 커피, 그리고 아무도 안부 안 묻는 아침[이요].
+a>60 | A coal fire. Gas isn't company. || 석탄불[이요]. 가스 난로는 말동무가 안 돼요.
+a>18 | Curry on a Friday. || 금요일 카레[이요].
+italian/cypriot/spanish/portuguese/maltese | Tomatoes that have seen the sun. || 햇볕을 본 토마토[이요].
+punjabi/gujarati/mirpuri/sylheti/tamil | My mother's dal, which I make wrong. || 어머니가 끓이던 렌틸콩 카레[이요]. 제가 하면 늘 틀리지만요.
+jamaican/islands | A mango that's come by post. || 우편으로 온 망고요.
+polish/ukrainian/baltic | Rye bread. I've been looking since I came. || 호밀빵[이요]. 온 뒤로 계속 찾고 있어요.
+hongkong/vietnamese/chinese_sea | Soup that's been on since the morning. || 아침부터 끓인 국물[이요].
+korean | A bowl of kimchi stew, on a wet day. || 비 오는 날 김치찌개 한 그릇[이요].
+irish | A song with too many verses. || 절이 너무 많은 노래요.
+turkish/kurdish/bosnian/iranian/somali | Tea in a glass, not a mug. || 머그잔 말고 유리잔에 마시는 차[이요].
+a<13 | Dinosaurs, the ones with plates. || 등에 판 달린 공룡[이요].
+a<13 | Fish fingers, in a row. || 줄 맞춘 생선 튀김[이요].
+a<13 | Blue ice lollies. They make your tongue go. || 파란 얼음과자[이요]. 혀가 파래져요.
+a<13 | Rock pools. || 바위 웅덩이요.
+a<20 a>9 | Pizza with nothing on it. || 아무것도 안 올린 피자[이요].
+a<20 a>11 | Horror films, through my fingers. || 손가락 사이로 보는 공포 영화[이요].
+a<20 a>11 m | Football, any football. || 축구[이요]. 아무 축구나요.
+a<20 a>11 | Songs my mum can't stand. || 엄마가 질색하는 노래요.
+a>65 | My own chair. || 제 의자[이요].
+a>65 | A letter, with a stamp on it. || 우표 붙은 편지요.
+the_sea/fishing/ferries/docks | A flat calm and nowhere to be. || 잔잔한 바다랑, 아무 데도 안 가도 되는 날[이요].
+gardening/allotment | New potatoes, out of the ground ten minutes. || 캔 지 십 분 된 햇감자[이요].
+engines/engineering | An engine that starts on the first turn. || 한 번에 걸리는 엔진[이요].
+books/teaching | A book somebody has written in. || 누가 낙서해 둔 책[이요].
+rovers | A nil-nil in the rain. You feel you've earned it. || 비 맞고 보는 영 대 영 경기[이요]. 뭔가 해낸 기분이거든요.
+bingo | A full house with one number to go. || 번호 하나 남은 빙고판[이요].
+cinema_goer | The bit where the lights go down. || 극장 불이 꺼지는 순간[이요].
+walker | The Ringway on a Sunday morning, with nothing on it. || 차 한 대 없는 일요일 아침 순환 도로요.
+baker/baking | Bread that knocks back at you. || 두드리면 대답하는 빵[이요].
+night | Going home when everybody's coming out. || 다들 나올 때 집에 들어가는 거요.
+single a>25 | The whole bed. || 침대 전체를 혼자 쓰는 거요.
+grand | Being beaten at draughts by somebody of six. || 여섯 살짜리한테 체커를 지는 거요.
+| A window seat, anywhere. || 어디든 창가 자리[이요].
+| Hot chips on a cold wall. || 찬 담에 앉아 먹는 뜨거운 감자튀김[이요].
+| Marmalade, thick cut. || 껍질 굵은 마멀레이드[이요].
+a>30 | A pub with no music. || 음악 없는 술집[이요].
+| Fog, from indoors. || 집 안에서 보는 안개[이요].
+a>20 | A well-made drawer. || 잘 만든 서랍[이요].
+| The sound of a crowd two streets off. || 두 거리 너머에서 들리는 함성[이요].
+a>16 | Old soul records. || 옛날 솔 음반[이요].
+| Peas, straight from the pod. || 콩깍지에서 바로 꺼낸 완두콩[이요].
+a>25 | A bath with the door locked. || 문 잠그고 하는 목욕[이요].
+| The last page first. || 책은 마지막 쪽부터요.
+a>18 | Bacon. I can't discuss it. || 베이컨[이요]. 말로는 설명 못 해요.
+| Lighthouses. || 등대요.
+a>40 | Sunday papers, on a Monday. || 월요일에 읽는 일요 신문[이요].
+| A good long queue. You hear things. || 길게 늘어선 줄[이요]. 별 얘기를 다 듣거든요.
+a>50 | Boiled sweets in a tin. || 깡통에 든 눈깔사탕[이요].
+| Odd socks. || 짝짝이 양말[이요].
+| Trains going over the viaduct at night, lit up. || 밤에 불 켜고 고가교를 지나가는 기차[이요].
+a<16 a>4 | Wagon wheels, and the way the bus tips on the bend. || 커다란 초콜릿 과자랑, 버스가 모퉁이에서 기울 때[이요].
+a<20 a>11 | Being up when nobody else is. || 다들 잘 때 혼자 깨어 있는 거요.
+
+[pocket]
+a<13 a>4 | seven elastic bands || 고무줄 일곱 개
+a<13 a>4 | half a rubber shaped like a strawberry || 딸기 모양 지우개 반쪽
+a<13 a>4 | a conker from last autumn || 작년 가을에 주운 마로니에 열매
+a<13 a>4 | a whistle that isn't allowed || 불면 안 되는 호루라기
+a<13 a>4 | a key that doesn't open anything || 아무것도 못 여는 열쇠
+a<13 a>4 | three swaps and a jammy tissue || 바꿀 스티커 세 장이랑 잼 묻은 휴지
+a<13 a>4 | a snail shell, empty, I checked || 달팽이 껍데기. 빈 거예요, 확인했어요
+a<13 a>4 | a note from Mum in case I get lost || 길 잃을까 봐 엄마가 써 준 쪽지
+a<13 a>4 | a badge that says I am 6 || ‘나는 여섯 살’이라고 적힌 배지
+a<13 a>4 | a pencil with teeth marks || 이빨 자국 난 연필
+a<13 a>4 | two pence for the phone || 전화 걸 이 펜스
+a<5 | a biscuit, for later || 나중에 먹을 과자
+a<5 | a leaf || 나뭇잎
+a<5 | somebody else's mitten || 남의 벙어리장갑
+a<5 | a bit of blanket || 이불 조각
+a<18 a>12 | a bus pass with a terrible photograph || 사진이 끔찍하게 나온 버스 카드
+a<18 a>12 | a cassette, side two rewound || 뒷면을 되감아 둔 카세트테이프
+a<18 a>12 | lip balm and a front-door key || 입술 연고와 현관 열쇠
+a<18 a>12 | a maths test, folded very small || 아주 작게 접은 수학 시험지
+a<18 a>12 | bus fare, and I've counted it twice || 버스비요. 두 번 셌어요
+a<18 a>12 | a telephone number with no name on it || 이름 없는 전화번호
+a<18 a>12 | chewing gum, one left, not offering || 껌 하나요. 나눠 줄 순 없어요
+| a bus ticket with a phone number on it || 전화번호가 적힌 버스표
+| a conker from last autumn || 지난가을에 주운 마로니에 열매
+| two sorts of string || 끈 두 가지
+a>16 | a door key that doesn't fit anything now || 이제 맞는 문이 없는 열쇠
+a>15 | a lottery ticket, unchecked || 아직 안 맞춰 본 복권
+| half a packet of mints || 먹다 남은 박하사탕
+a>12 | a biro from the Savings Bank || 저축은행 볼펜
+a>16 | a shopping list in somebody else's writing || 남의 글씨로 적힌 장보기 목록
+a>14 | a phonecard with four units left || 네 통화 남은 전화 카드
+a>18 | a penknife with a broken scissor || 가위가 부러진 주머니칼
+a>60 | a bus pass, in a plastic wallet with a photograph I hate || 마음에 안 드는 사진이 붙은 경로 버스 카드
+a>60 | a clean handkerchief and a dirty one || 깨끗한 손수건과 더러운 손수건
+a>60 | a tin with three pills and a button in it || 알약 세 개와 단추 하나가 든 깡통
+smoker | tobacco, papers, and matches from the Grand || 담뱃잎과 종이, 그랜드 호텔 성냥
+smoker | a lighter that needs shaking || 흔들어야 켜지는 라이터
+bets | a betting slip folded very small || 아주 작게 접은 마권
+dog | a dog lead, and something for the dog || 개 줄과 개 간식
+smallkid | one small mitten || 조그만 벙어리장갑 한 짝
+smallkid | a wax crayon, blunt || 뭉툭한 크레용
+kids | a note from the school I haven't answered || 답장 못 한 학교 가정 통신문
+car | the front of a car radio || 떼어 온 자동차 라디오 앞판
+car | a tax disc holder and a parking ticket || 자동차 세금 딱지 꽂이와 주차 위반 딱지
+building/joinery | a flat pencil and a tape || 납작한 목수 연필과 줄자
+electrics | a tester screwdriver and a dead fuse || 검전 드라이버와 끊어진 퓨즈
+engineering/engines/shipbuilding/welding | a rag, and a nut that must belong to something || 걸레, 그리고 어디 건지 모를 너트
+docks/shipping | a tally book and gloves with the fingers gone || 검수 수첩과 손가락 끝이 닳은 장갑
+fishing/nets/the_sea/boats | a shackle and a bit of twine || 쇠고리와 노끈
+nursing/care/medicine | a watch on a pin, and a tongue depressor || 핀 달린 시계와 혀 누르는 막대
+teaching | chalk || 분필
+teaching | a confiscated yo-yo || 압수한 요요
+shop | a bag of coppers for the till || 계산대용 동전 주머니
+post | elastic bands, always red || 고무줄이요. 늘 빨간색이죠
+policing | a notebook, and an elastic band round it || 고무줄로 묶은 수첩
+buses/taxis/haulage | a roll of change and an A to Z || 동전 꾸러미와 지도책
+catering/cooking/hotels | a corkscrew || 코르크 따개
+gardening/allotment | a seed packet, open || 뜯어진 씨앗 봉지
+hair | kirby grips || 실핀
+sewing/knitting/wool | a thimble || 골무
+music/band | a mouthpiece in a sock || 양말에 싼 악기 마우스피스
+computers/electronics | a floppy disk with PLEASE written on it || ‘제발’이라고 적힌 플로피 디스크
+telephone_sales | a headset sponge || 헤드셋 스펀지
+banking/insurance/law | a business card with the old address || 옛 주소가 적힌 명함
+newspapers/radio | a small recorder and flat batteries || 소형 녹음기와 다 닳은 건전지
+church/chapel_goer | a hymn number on a scrap of paper || 찬송가 번호가 적힌 쪽지
+catholic | a St Christopher || 성 크리스토퍼 목걸이
+muslim a>17 | a tasbih, thirty-three beads, worn smooth || 닳아서 반들반들한 서른세 알 기도 구슬
+rovers | a season ticket in a freezer bag || 비닐봉지에 넣은 시즌권
+fishing_rod | a tin I'd not open here || 여기서는 못 열 깡통
+crossword | a folded crossword with three to go || 세 칸 남은 십자말풀이
+a<13 | a marble and a dead ladybird || 구슬 하나와 죽은 무당벌레
+a<13 | a football sticker, doubled || 두 장 겹치는 축구 스티커
+a<13 | a plastic dinosaur || 플라스틱 공룡
+a<13 | a stone that looks like a potato || 감자처럼 생긴 돌
+a<20 a>9 | a lunch ticket and a chewed pen || 급식표와 씹은 볼펜
+a<20 a>11 | a cassette with the wrong label || 이름표가 틀린 카세트
+a<20 a>11 f | a hair tie and somebody's friendship bracelet || 머리끈과 우정 팔찌
+a<25 a>15 | a passport photograph, one of four || 넉 장 중 하나 남은 증명사진
+widow m | her library ticket || 아내의 도서관 카드
+widow f | his lighter, though I don't smoke || 남편의 라이터요. 전 담배도 안 피우는데
+ev:cleared | the key to a house they pulled down || 헐린 집의 열쇠
+ev:war2/ev:ns | a clasp knife, army issue || 군대에서 받은 접이칼
+ev:laid_off/ev:shut | a clocking-in card || 출근 기록 카드
+ev:trial | the letter from the Rovers, in its envelope || 시티 로버스에서 온 편지, 봉투째
+gen1 | a coin from home || 고향 동전
+gen1 | an airmail letter, read soft || 너무 읽어 부들부들해진 항공 편지
+grand | a drawing of me with no neck || 목을 빼먹은 제 초상화. 손주가 그린 거죠
+rich | a mobile telephone, switched off || 꺼 둔 휴대 전화
+poor | a card for the gas meter || 가스 계량기 카드
+idle | a folded form, half filled in || 반쯤 채운 서류
+| a button I keep meaning to sew on || 달아야지 하면서 못 단 단추
+| a shell || 조개껍데기
+| a pencil the length of a thumb || 엄지만 한 몽당연필
+a>18 | a receipt for something I took back || 물건은 무르고 남은 영수증
+a>18 | a spare fuse, wrapped in tissue || 휴지에 싼 여분 퓨즈
+a>25 | a cloakroom ticket, never handed in || 찾아가지 않은 외투 보관표
+| a feather, gull || 갈매기 깃털
+a>18 | a card for a taxi firm || 택시 회사 명함
+a>30 | reading glasses with one arm || 다리 하나뿐인 돋보기
+a>16 | a photo-booth strip with somebody cut off || 한 사람이 잘려 나간 즉석 사진
+| half a biscuit, in a napkin || 냅킨에 싼 과자 반쪽
+a>40 | a tape measure from the wool shop || 털실 가게에서 받은 줄자
+a>14 | a folded map of somewhere else || 엉뚱한 도시의 접힌 지도
+worker | a pass with an old photograph on it || 옛날 사진이 붙은 출입증
+worker | a rota, folded into eight || 여덟 번 접은 근무표
+hasmate | a note that says 'milk' and under it 'x' || ‘우유’라고 쓰고 밑에 뽀뽀 표시를 한 쪽지
+tower | a key for the bin store || 쓰레기장 열쇠
+a>65 | a pension book || 연금 수첩
+a>65 | a humbug, unwrapped || 껍질 깐 박하사탕
+a<16 a>5 | a magnet || 자석
+a<16 a>5 | a bus ticket folded into a frog || 개구리로 접은 버스표
+a<20 a>12 | a bent paper clip that opens lockers || 사물함을 여는 구부린 클립
+
+[belief]
+a<13 | If you swallow a pip it knows. || 씨를 삼키면 씨가 알아요.
+a<13 | The moon follows our car. || 달이 우리 차를 따라와요.
+a<13 | Dogs understand everything and are being polite. || 개들은 다 알아들으면서 예의상 모른 척하는 거예요.
+a<13 | My grandad was born old. || 할아버지는 처음부터 할아버지로 태어났어요.
+a<13 | Seagulls used to be sailors. || 갈매기는 옛날에 선원이었대요.
+a<13 | If you're nice to a bus it comes. || 버스한테 잘해 주면 빨리 와요.
+a<13 | You can't be told off for something true. || 사실을 말하면 혼나면 안 돼요.
+a<13 | Everybody's nan makes the best gravy. It can't be right. || 다들 자기 할머니 고기 소스가 제일 맛있대요. 그럴 리가 없는데.
+a<18 a>12 | Nobody knows what they're doing. They've just got coats. || 어른들도 뭘 하는지 몰라요. 외투만 입었을 뿐이죠.
+a<18 a>12 | There's going to be something better than this. || 이것보다 나은 게 분명 있을 거예요.
+a<18 a>12 | Teachers have favourites, and they're wrong. || 선생님들은 편애를 해요. 그것도 엉뚱하게.
+a<18 a>12 | You can tell everything about a house from its fridge. || 냉장고만 보면 그 집을 다 알 수 있어요.
+a<18 a>12 | It isn't lying if you'd have told them if they'd asked. || 물었으면 말했을 거니까, 거짓말한 건 아니에요.
+| Nothing good comes in a brown envelope. || 갈색 봉투에 좋은 소식 든 적 없어요.
+| You can tell a person by how they shut a door. || 문 닫는 걸 보면 사람을 알아요.
+| Swans know. || 백조는 다 알아요.
+a>30 | Never trust a pub with a clean carpet. || 양탄자 깨끗한 술집은 믿으면 안 돼요.
+| If you see one magpie, look for the other. || 까치 한 마리를 보면 짝을 찾아야 해요.
+a>40 | The weather went funny when they built the Ringway. || 순환 도로 생긴 뒤로 날씨가 이상해졌어요.
+a>18 | They're all the same once they're in, whoever I vote for. || 누굴 뽑아도 들어가면 다 똑같아요.
+a>18 | My lot might get in this time, and then we'll see. || 이번엔 우리 쪽이 될지도 몰라요. 두고 봐야죠.
+a>18 | I vote as my father did, and I've stopped asking why. || 아버지가 찍던 데를 찍어요. 이유는 이제 안 물어요.
+| You should never go back for a hat. || 모자 가지러 되돌아가면 안 돼요.
+| Fish know what day it is. || 물고기도 요일을 알아요.
+a>25 | There's enough for everybody, it's just badly folded. || 세상은 모두한테 넉넉해요. 잘못 접혀 있어서 그렇죠.
+| Everybody gets one good secret. || 누구나 좋은 비밀 하나는 있어요.
+a>50 | People were no kinder then. They were nearer. || 옛날 사람이 더 친절했던 건 아니에요. 더 가까웠던 거죠.
+| A cat won't sit in an unhappy house. || 불행한 집엔 고양이가 안 앉아요.
+a>16 | Luck is mostly turning up. || 운이란 건 대개 나가 보는 거예요.
+| The comet's a good sign. Or it's a comet. || 혜성은 좋은 징조예요. 아니면 그냥 혜성이고요.
+a>30 | You can't owe a man money and look him in the eye. || 돈을 빌리고 나면 그 사람 눈을 똑바로 못 봐요.
+a>30 | Whatever it is, sleep on it. Then don't send it. || 뭐든 하룻밤 자고 생각해요. 그리고 보내지 말고요.
+the_sea/fishing/ferries/boats | You don't whistle on a boat. || 배에서는 휘파람 부는 거 아니에요.
+docks/shipbuilding/railways/buses | A union's only as good as the dullest meeting. || 노조는 제일 지루한 회의만큼만 튼튼해요.
+nursing/medicine/care/hospital | More goes on at a full moon, whatever the doctors say. || 의사들이 뭐라든 보름달 뜨면 바빠져요.
+teaching | There's no such thing as a stupid child before lunch. || 점심 전엔 멍청한 아이가 없어요.
+church/chapel_goer/catholic | I think somebody's listening. I don't think he interrupts. || 누군가 듣고 계신 것 같아요. 끼어들진 않으시지만요.
+muslim | What's written for you will find you. || 내 몫으로 적힌 건 나를 찾아와요.
+hindu/sikh | You do the work, and you leave the rest on the step. || 할 일은 하고, 나머지는 문간에 내려놓는 거죠.
+nofaith a>16 | I don't believe in anything, but I wouldn't say so in the Minster. || 믿는 건 없지만 대성당 안에선 그런 말 안 해요.
+gen1 | Home is where they get your name right. || 이름을 제대로 불러 주는 데가 고향이에요.
+gen1 | People here are kind if you talk about the weather first. || 여기 사람들은 날씨 얘기부터 하면 친절해요.
+poor | It's dear, being poor. || 가난하면 돈이 더 들어요.
+rich | Money's quiet. If you can hear it, somebody's losing it. || 돈은 조용해요. 소리가 나면 누가 잃고 있는 거죠.
+a<13 | If you hold your breath on Old Bridge you get a wish. || 옛 다리에서 숨을 참고 건너면 소원이 이루어져요.
+a<13 | There's a tunnel from the castle to the sea. Everyone knows. || 성에서 바다까지 굴이 있어요. 다들 알아요.
+a<13 | Teachers live at school. || 선생님들은 학교에서 살아요.
+a<20 a>12 | Nobody over thirty listens to the words. || 서른 넘으면 가사를 안 들어요.
+a<20 a>12 | It'll all be computers in ten years. || 십 년 뒤엔 다 컴퓨터로 할 거예요.
+ev:laid_off/ev:shut | A job's a thing they lend you. || 일자리는 빌려주는 거예요.
+ev:war2/ev:bombed/ev:evac | If you've been bombed once you never mind a queue. || 폭격 한 번 겪어 보면 줄 서는 건 일도 아니에요.
+bets | A horse can be unlucky. || 재수 없는 경주마라는 게 있어요.
+tru- | Lock it, and then try the handle. || 잠그고 나서 손잡이를 또 돌려 봐야 해요.
+tru+ | Most people would give it back. || 지갑을 주우면 대부분은 돌려줘요.
+| A house remembers how you shut the door on it. || 집은 문을 어떻게 닫고 나갔는지 기억해요.
+| It never rains on a Thursday. Not properly. || 목요일엔 비가 안 와요. 제대로는요.
+a>18 | If they say 'with respect', count your fingers. || ‘외람되지만’이라고 하면 손가락이 다 있나 세어 봐야 해요.
+| You should wave at trains. || 기차를 보면 손을 흔들어야 해요.
+| Left is luckier. || 왼쪽이 운이 좋아요.
+a>25 | The best chair in any house is the one with the coats on. || 어느 집이든 외투 걸쳐 둔 의자가 제일 좋은 의자예요.
+a>30 | Everybody's about nineteen, inside. || 속은 누구나 열아홉 살쯤이에요.
+| Dogs can tell a liar. Cats can, but they don't mind. || 개는 거짓말쟁이를 알아봐요. 고양이도 알지만 상관 안 하고요.
+a>20 | If you can fix one thing you can fix most things. || 하나 고칠 줄 알면 웬만한 건 다 고쳐요.
+| Second helpings don't count. || 두 그릇째는 먹은 걸로 안 쳐요.
+a>40 | Doctors are only guessing, but they've had more practice. || 의사도 짐작하는 거예요. 연습을 더 했을 뿐이죠.
+a>18 | A quiet man's either wise or not listening. || 조용한 사람은 현명하거나 안 듣고 있거나예요.
+| If you find a glove you should hang it up. || 장갑을 주우면 걸어 줘야 해요.
+a>30 | The council moves the benches at night. || 시청이 밤마다 벤치를 옮겨요.
+a>45 | Bread was better, and so were the knees. || 빵도 예전이 나았고, 무릎도 그랬죠.
+a>16 | It's bad luck to read other people's postcards, and I do. || 남의 엽서를 읽으면 재수가 없는데, 전 읽어요.
+| The tide knows when you're watching. || 밀물은 누가 보고 있으면 알아요.
+a>25 | You can't be angry with somebody while you're eating with them. || 같이 밥 먹으면서 화낼 수는 없어요.
+a>20 | A town needs one clock that's wrong. || 도시엔 틀린 시계가 하나쯤 있어야 해요.
+nofaith a>16 | When you're dead you're dead. I'd still like a nice day for it. || 죽으면 끝이죠. 그래도 날씨는 좋았으면 해요.
+nofaith a>16 | I don't pray. I've been known to ask. || 기도는 안 해요. 부탁은 해 봤지만요.
+nofaith a>16 | I believe in the lifeboat. || 전 구명정을 믿어요.
+nofaith a>16 | Sundays are for lying in. That's religion enough. || 일요일은 늦잠 자는 날이에요. 종교는 그걸로 됐어요.
+church/chapel_goer/catholic | I like a church best when it's empty. || 예배당은 비어 있을 때가 제일 좋아요.
+church/chapel_goer/catholic | God's all right. It's the committee. || 하느님은 괜찮아요. 위원회가 문제죠.
+church/chapel_goer/catholic | I say it all, and I mean about half, and I think that's allowed. || 기도문을 다 외우고 절반쯤 진심이에요. 그 정도면 봐주시겠죠.
+worker | Nobody ever got thanked for being early. || 일찍 왔다고 고맙단 말 들은 사람은 없어요.
+retired | You spend forty years wanting the time, and then somebody gives it to you all at once. || 사십 년을 시간 없다고 살다가, 어느 날 한꺼번에 받아요.
+hasmate | You marry the family, and the family's hobbies. || 결혼은 그 집 식구랑, 그 집 취미랑 하는 거예요.
+single a>25 | A table for one gets the best soup. || 혼자 앉은 손님한테 제일 좋은 수프가 나와요.
+shop/market/pubs | The customer's always right there. || 손님은 왕이죠. 왕이 하루에 백 명쯤 와요.
+building/joinery/plumbing | They don't build them like that, and it's a good thing too. || 요샌 집을 그렇게 안 지어요. 다행이죠.
+a<16 a>6 | Grown-ups don't really look both ways. || 어른들은 사실 양쪽을 다 안 봐요.
+a<16 a>6 | You can hear the sea in a mug. || 머그잔에서도 바다 소리가 나요.
+a<16 a>6 | If you lose a tooth abroad it doesn't count. || 외국에서 이가 빠지면 안 쳐줘요.
+a<20 a>12 | The best seat on the bus is at the back, and I'll die for it. || 버스는 맨 뒷자리예요. 그건 양보 못 해요.
+
+[want]
+a<13 | a drum || 북[이요]
+a<13 | to find a bone, a really old one || 아주 오래된 뼈를 찾는 것
+a<13 | to go on the ferry and not get off || 여객선을 타고 안 내리는 것
+a<13 | my own room, with a lock that I can reach || 손 닿는 데 자물쇠 달린 제 방[이요]
+a<13 | for it to be my birthday, but not yet, soon || 생일[이요]. 지금 말고, 곧
+a<13 | to be a lifeboat man or a vet, or a lifeboat vet || 구명정 대원이나 수의사, 아니면 구명정 수의사[이요]
+a<13 | to see inside the clock on the Exchange || 거래소 시계 안을 들여다보는 것
+a<13 | a brother who's bigger, only sometimes || 가끔만 있는 힘센 형제[이요]
+a<18 a>12 | to be asked, just once, what I think || 제 생각이 어떠냐고 한 번만 물어봐 주는 것
+a<18 a>12 | to live somewhere with a night bus || 밤 버스 다니는 데서 사는 것
+a<18 a>12 | for my hair to do one thing for a whole day || 머리 모양이 하루만 그대로 있는 것
+a<18 a>12 | to be good at something before I'm twenty || 스무 살 전에 뭐 하나라도 잘하게 되는 것
+a<18 a>12 | a telephone with a longer wire || 선이 더 긴 전화기[이요]
+a>35 | a week where the phone doesn't ring || 전화 안 오는 일주일[이요]
+a>25 worker | a job where I can sit down || 앉아서 하는 일[이요]
+| to see the comet properly, from the ridge, with nobody talking || 아무도 말 안 시키는 산등성이에서 혜성을 제대로 보는 것
+a>40 | to have the kitchen finished before Christmas || 크리스마스 전에 부엌 공사를 끝내는 것
+a>30 | to go back, once, and see the house || 살던 집을 한 번만 다시 보는 것
+a>18 flat/tower | a front door on the ground || 땅에 붙은 현관문[이요]
+a>18 poor | to be two weeks ahead, just the once || 딱 한 번이라도 두 주치 돈이 남는 것
+a>50 worker | to get to my pension with both knees || 두 무릎 멀쩡히 연금까지 가는 것
+a>60 | to be useful to somebody on a Tuesday || 화요일에 누군가에게 쓸모 있는 것
+a>60 | to go first. I'd be no good at being left || 먼저 가는 거요. 남겨지는 건 못 할 것 같아요
+kids | for them to ring when they get there || 애들이 도착하면 전화하는 것
+teen | for one of them to pass maths || 하나라도 수학에 붙는 것
+grown | for the two of them to be in one room without me between || 애들 둘이 저 없이도 한방에 있는 것
+single a>22 a<60 | somebody to complain to about the day || 하루 일을 투덜댈 사람[이요]
+single a>30 | nobody. I've got it how I like it || 지금 이대로 사는 거요. 마음에 들거든요
+worker a<45 | to run the place, for one week, to show them || 딱 일주일만 제가 운영해서 보여 주는 것
+shop | a Saturday like the ones we used to have || 예전 같은 토요일 매상[이요]
+fishing/docks/shipbuilding | for one of the young ones to want to learn it || 젊은 애 하나라도 이 일을 배우겠다고 하는 것
+nursing/care/teaching | to sit down with one of them for as long as it takes || 한 사람 곁에 필요한 만큼 앉아 있어 주는 것
+music/band/theatre | to be asked back || 한 번 더 불려 가는 것
+gen1 kids | to take the children, and have them understand the jokes || 애들을 고향에 데려가 농담까지 알아듣게 하는 것
+gen1 a<56 | my mother to see where I live || 어머니께 제가 사는 곳을 보여 드리는 것
+idle a>16 | an interview where they've read the letter || 지원서를 읽어 본 사람이랑 하는 면접[이요]
+a<13 | a dog || 개 한 마리[이요]
+a<13 | to be allowed on the big wheel by myself || 대관람차를 혼자 타는 것
+a<13 | to be picked before Kevin || 케빈보다 먼저 뽑히는 것
+a<20 a>12 | my own room || 제 방[이요]
+a<20 a>12 | to get out of here, and then to miss it || 여길 떠나는 거요. 그리고 그리워하는 것
+a<20 a>12 | for people to stop asking what I want to do || 뭐 하고 싶으냐고 그만 물어보는 것
+a<30 a>17 | a place that isn't my mum's || 엄마 집 말고 제 집[이요]
+a>30 car | to drive to Scotland and not ring anyone || 아무한테도 말 안 하고 스코틀랜드까지 차를 모는 것
+allotment | to beat a certain person's leeks || 어떤 사람네 대파보다 크게 키우는 것
+rovers | promotion. Before I die, if it's all the same || 승격[이요]. 가능하면 제가 죽기 전에요
+ev:parted | to be asked how I am and say fine, and have it be true || 잘 지내냐는 말에 잘 지낸다고 했을 때, 그게 진짜인 것
+widow | one more ordinary evening || 평범한 저녁 한 번만 더요
+rich a>40 | to know who'd come to the funeral || 제 장례식에 누가 올지 아는 것
+a>16 | to be able to play one thing on the piano, all the way through || 피아노 한 곡을 끝까지 칠 줄 아는 것
+walker/a>25 | to walk the coast from the mole to Netherfold || 방파제에서 네더폴드까지 해안을 걷는 것
+| to find out how the serial ends || 연속극이 어떻게 끝나는지 아는 것
+a>18 | a whole day with nothing written on it || 아무것도 안 적힌 하루[이요]
+a>25 | to pay something off, and be sent a letter saying so || 뭐든 다 갚고, 다 갚았다는 편지를 받는 것
+a>20 | a garden with a wall round it || 담으로 둘러싸인 정원[이요]
+a>30 | to hear somebody say 'you were right', just the once || ‘네 말이 맞았어’라는 말을 한 번만 듣는 것
+a>40 | to sleep through || 한 번도 안 깨고 자는 것
+a>16 | to learn to say no before the second sentence || 두 번째 문장 전에 거절하는 법을 배우는 것
+| snow, properly, once || 제대로 쌓인 눈을 한 번 보는 것
+a>25 | to go up in the lighthouse || 등대에 올라가 보는 것
+a>18 | to know what the neighbours do all day || 이웃들이 하루 종일 뭘 하는지 아는 것
+a>30 | to get the boxes out of the hall || 현관에 쌓인 상자를 치우는 것
+hasmate | a weekend away, and to be missed by nobody || 아무도 우릴 안 찾는 주말여행[이요]
+hasmate a>40 | for him, or her, to go to the doctor || 같이 사는 사람이 제발 병원에 가 보는 것
+worker | to leave at five and have it be five || 다섯 시에 퇴근했는데 정말 다섯 시인 것
+worker a>25 | to be asked before, instead of told after || 나중에 통보받지 않고, 먼저 질문받는 것
+worker a>30 | a chair by the window || 창가 자리[이요]
+retired | to finish the thing in the shed || 창고에서 만들던 걸 끝내는 것
+retired a<76 | to see the Northern Lights || 오로라를 보는 것
+grand | for them to come without being asked || 손주들이 부르지 않아도 오는 것
+a>70 | a letter from somebody I've outlived || 먼저 간 친구한테서 편지 한 통 받는 것
+a<16 a>5 | to stay up till it's tomorrow || 내일이 될 때까지 안 자는 것
+a<16 a>5 | trainers with lights in || 불 들어오는 운동화[이요]
+a<16 a>6 | a tree house, or a tree || 나무 위의 집, 아니면 나무라도요
+a<20 a>12 | for something to happen on a Wednesday || 수요일에 무슨 일이라도 생기는 것
+a<20 a>13 | to be taken seriously for about an hour || 한 시간만이라도 진지하게 대해 주는 것
+home | an afternoon nobody knows about || 아무도 모르는 오후 한나절[이요]
+
+[fear]
+a<13 | the noise the toilet makes at school || 학교 화장실 물 내려가는 소리[이요]
+a<13 | being picked up late || 데리러 늦게 오는 거요
+a<13 | dogs with small eyes || 눈이 작은 개[이요]
+a<13 | the bit of the film with the shark, even if it's off || 상어 나오는 영화 장면[이요]. 안 틀어도 무서워요
+a<13 | the top of the climbing frame, on the way down || 정글짐 꼭대기에서 내려올 때[이요]
+a<13 | when Mum's quiet || 엄마가 조용할 때[이요]
+a<13 | the coat on the back of the door || 문 뒤에 걸린 외투[이요]
+a<13 | reading out loud || 소리 내어 읽기[이요]
+a<18 a>12 | walking into the wrong classroom and having to stay || 딴 반에 잘못 들어가서 그냥 앉아 있게 되는 거요
+a<18 a>12 | my dad's dancing || 아빠 춤추는 거요
+a<18 a>12 | that this is it || 이게 전부일까 봐요
+a<18 a>12 | being the last to hear || 저만 늦게 아는 거요
+a<18 a>12 | August, when everybody's away and I'm not || 다들 떠나고 저만 남는 팔월[이요]
+| moths || 나방[이요]
+| the hospital, for the smell || 병원[이요]. 냄새 때문에
+a>16 | that they'll find out I'm making it up as I go || 대충 지어내며 산다는 걸 들키는 거요
+a>16 | the letter with the window in it || 창 달린 고지서 봉투[이요]
+a>50 | going like my mother went, a word at a time || 어머니처럼 말을 하나씩 잃어 가는 거요
+a>60 | the stairs, though I don't say || 계단[이요]. 말은 안 하지만요
+a>60 | being a nuisance || 짐이 되는 거요
+kids | the phone, after eleven at night || 밤 열한 시 넘어 울리는 전화[이요]
+smallkid | the road || 찻길[이요]
+teen | what they aren't telling me || 애들이 저한테 말 안 하는 것들[이요]
+worker a>45 | being too old to be taken on again || 다시 써 주기엔 나이가 너무 많은 거요
+worker | the word 'review' || ‘검토’라는 말[이요]
+poor car | the car. If the car goes, it all goes || 차[이요]. 차가 멈추면 다 멈추거든요
+fishing/the_sea/ferries/docks | fog. You can hear them and not see them || 안개[이요]. 소리는 들리는데 안 보이거든요
+building/roofing | ladders, these last few years || 몇 년 전부터는 사다리[이요]
+shop | a new supermarket with a car park || 주차장 있는 새 대형 마트[이요]
+gen1 | a call from home at the wrong time of day || 엉뚱한 시간에 고향에서 오는 전화[이요]
+single a>30 | choking on something with nobody in || 집에 아무도 없는데 뭐가 목에 걸리는 거요
+a<13 | the Baths when it goes deep || 수영장에서 갑자기 깊어지는 데요
+a<13 | the man on the helter skelter poster || 미끄럼틀 포스터에 있는 아저씨[이요]
+a<20 a>12 | reading out loud in class || 수업 시간에 소리 내어 읽는 거요
+a<20 a>12 | that this is it || 이게 다일까 봐요
+| deep water, and I live in a port || 깊은 물[이요]. 항구에 살면서 말이죠
+| dogs that don't bark || 안 짖는 개[이요]
+| being looked at while I eat || 먹을 때 누가 쳐다보는 거요
+wor+ | everything, on a Sunday night || 일요일 밤엔 전부 다[이요]
+ev:laid_off/ev:shut/ev:long_idle | a meeting with sandwiches || 샌드위치가 나오는 회의[이요]
+ev:bombed/ev:war2 | a siren test, still || 아직도 사이렌 시험 소리[이요]
+ev:storm/ev:flood | the wind getting up at night || 밤에 바람이 거세지는 거요
+heart | my own left arm || 제 왼팔[이요]
+widow | the evenings, between six and the news || 여섯 시부터 뉴스 할 때까지의 저녁[이요]
+| wasps, and I don't care who knows || 말벌[이요]. 누가 알아도 상관없어요
+| lifts || 승강기[이요]
+| the cellar || 지하실[이요]
+| thunder, but I like it as well || 천둥[이요]. 좋기도 하지만요
+a>16 | the phone ringing twice and stopping || 전화가 두 번 울리다 끊기는 거요
+a>20 | being asked to say a few words || 한 말씀 하시라는 말[이요]
+a>25 | that I left it on || 불을 안 끄고 나온 거요
+a>30 | a quiet child || 애들이 조용한 거요
+| heights, from about a chair upwards || 높은 데요. 의자 높이부터요
+| crows, when they walk || 걸어 다니는 까마귀[이요]
+a>18 | the dentist's radio || 치과에서 틀어 놓은 라디오[이요]
+a>35 | the scales || 체중계[이요]
+a>45 | the young doctor's face when he turns round || 젊은 의사가 돌아볼 때의 그 표정[이요]
+a>25 car | that noise, when I've got people in the car || 사람 태웠을 때 나는 그 엔진 소리[이요]
+hasmate | a Sunday with no noise from the next room || 옆방에서 아무 소리도 안 나는 일요일[이요]
+worker | the lights already being on when I get in || 출근했는데 벌써 불이 켜져 있는 거요
+retired | February || 이월[이요]
+retired | the day I don't need to know what day it is || 무슨 요일인지 몰라도 되는 날이 오는 거요
+grown | being told news last || 소식을 맨 나중에 듣는 거요
+single a>60 | the bath, getting out of it || 욕조에서 나오는 일[이요]
+tower | the stairs at night with the bulb gone || 전구 나간 밤 계단[이요]
+a<16 a>4 | the wardrobe, when it's a bit open || 조금 열린 옷장[이요]
+a<16 a>5 | geese || 거위[이요]
+a<16 a>5 | getting lost in Fenwicke's || 펜위크 백화점에서 길 잃는 거요
+a<20 a>12 | a quiet bus, with people I know on it || 아는 애들이 탄 조용한 버스[이요]
+
+[regret]
+a<13 a>7 | swapping my good marble || 좋은 구슬을 바꾼 거요
+a<13 a>7 | what I said about the jumper, when somebody'd knitted it || 직접 떠 준 스웨터를 두고 그렇게 말한 거요
+a<13 a>7 | not going on the big slide when there was no queue || 줄 없을 때 큰 미끄럼틀 안 탄 거요
+a<13 a>7 | telling Daniel's secret, but only to one person || 대니얼 비밀을 말한 거요. 한 명한테만 했지만요
+a<13 a>7 | eating it before I'd looked at it || 구경도 안 하고 먹어 버린 거요
+a<13 a>7 | letting go of the balloon || 풍선을 놓친 거요
+a<18 a>12 | laughing when everybody else did || 다들 웃을 때 따라 웃은 거요
+a<18 a>12 | giving up the piano. Mum was right, and I'm not telling her || 피아노 그만둔 거요. 엄마 말이 맞았어요. 엄마한텐 비밀이고요
+a<18 a>12 | the haircut || 그 머리 모양[이요]
+a<18 a>12 | saying I was busy || 바쁘다고 한 거요
+a>30 | that I never learned to swim || 수영을 못 배운 거요
+a>30 | a letter I didn't answer || 답장 안 한 편지 한 통[이요]
+a>35 | selling the piano || 피아노를 판 거요
+a>25 | what I said at a wedding || 어떤 결혼식에서 한 말[이요]
+a>40 left15 | leaving school when I did || 학교를 너무 일찍 그만둔 거요
+a>40 | not going to Australia when we had the forms || 신청서까지 받아 놓고 호주에 안 간 거요
+a>40 ev:father/ev:mother | not asking my mother more while I could || 어머니께 더 여쭤보지 않은 거요
+a>45 m | working Saturdays when they were small || 애들 어릴 때 토요일마다 일한 거요
+a>25 ev:parted | staying two years after I knew || 끝난 걸 알고도 이 년을 더 산 거요
+a>25 ev:parted | that I didn't try harder, or stop sooner || 더 애쓰지도, 일찍 그만두지도 않은 거요
+sibs a>30 | falling out with my brother's wife || 형제네 식구와 틀어진 거요
+a>30 | hitting a boy once. I know his name || 옛날에 어떤 애를 때린 거요. 이름도 기억해요
+a>18 a<40 | not doing the third year || 마지막 학년을 안 다닌 거요
+a>50 | saving the good glasses || 좋은 잔을 아껴 둔 거요
+a>40 | that I was never on the stage but the once || 무대에 한 번밖에 못 선 거요
+ev:strike_scab | going in. And I'd do it again || 파업 때 일하러 들어간 거요. 그래도 또 그럴 거예요
+ev:boat_own | the boat. Buying it, and selling it || 그 배[이요]. 산 것도, 판 것도요
+ev:lost_child | that we never talk about it || 그 얘기를 서로 안 하는 거요
+gen1 a>30 | not being there when my father went || 아버지 임종을 못 지킨 거요
+esl kids/grown | that my children answer me in English || 애들이 영어로만 대답하게 둔 거요
+the_sea | the birthdays || 놓친 생일들[이요]
+nursing/policing/first_aid | one night in particular || 어느 하룻밤[이요]
+grown | not saying well done || 잘했다고 말 안 해 준 거요
+a<20 a>9 | telling on somebody || 고자질한 거요
+a<13 | losing my nan's umbrella || 할머니 우산을 잃어버린 거요
+a<20 a>13 | the haircut || 그 머리 모양[이요]
+| nothing I'd tell you in the street || 길에서 말할 건 없어요
+| not much. Is that bad? || 별로 없어요. 그게 나쁜 건가요?
+a>16 | the green coat. I should have bought the green coat || 초록 외투[이요]. 그걸 샀어야 했어요
+a>20 | a joke I made to the wrong person || 엉뚱한 사람한테 한 농담[이요]
+a>25 | not going back in to say goodbye || 다시 들어가서 인사하지 않은 거요
+a>25 | how I left my last place || 지난번 직장을 그만둔 방식[이요]
+a>30 | learning the piano for one year instead of two || 피아노를 이 년이 아니라 일 년만 배운 거요
+a>30 | lending my good ladder || 좋은 사다리를 빌려준 거요
+a>35 | that we never had the photograph taken with everybody in it || 다 같이 찍은 사진이 없는 거요
+a>40 | being so careful || 너무 조심하며 산 거요
+a>40 | not being careful || 조심하지 않은 거요
+a>45 | the years I was too tired to talk at supper || 저녁 먹으며 말 한마디 못 하게 지쳐 있던 시절[이요]
+a>50 | not keeping my father's tools || 아버지 연장을 안 챙겨 둔 거요
+a>18 | laughing, at the time || 그때 웃어 버린 거요
+hasmate | the first flat. It was awful, and we were so happy || 첫 셋방[이요]. 형편없었는데, 그렇게 행복했거든요
+worker | saying yes to Christmas Eve || 크리스마스이브 근무를 하겠다고 한 거요
+car | the brown car || 그 갈색 차[이요]
+retired | stopping all at once || 일을 한꺼번에 그만둔 거요
+a<20 a>8 | swapping my good one for his || 제 좋은 걸 걔 거랑 바꾼 거요
+a<20 a>10 | not saying it was me || 제가 그랬다고 말 안 한 거요
+| the piece I left on the plate, in 1981 || 1981년에 남긴 그 한 조각[이요]
+
+[proud]
+a<13 a>5 | I can whistle with two fingers. || 손가락 두 개로 휘파람 불 수 있어요.
+a<13 a>6 | I can swim a whole width, and I don't hold on. || 수영장 폭 끝까지 헤엄칠 수 있어요. 안 잡고요.
+a<6 | I've been on the big slide. || 큰 미끄럼틀 타 봤어요.
+a<6 | I can count to twenty, nearly. || 스물까지 거의 셀 수 있어요.
+a<6 | I slept in a tent. It was in the kitchen. || 텐트에서 잤어요. 부엌에 친 거요.
+a<13 a>5 | I found a purse and handed it in. || 지갑을 주워서 갖다줬어요.
+a<13 a>5 | I've never missed a day, not even with spots. || 하루도 안 빠졌어요. 뭐가 났을 때도요.
+a<13 | I can do up my own coat, and the top one. || 외투 단추를 혼자 채워요. 맨 위 것까지요.
+a<13 a>6 | I beat a grown-up at draughts, and he wasn't letting me. || 체커에서 어른을 이겼어요. 봐준 거 아니에요.
+a<13 | I was sick on the coach and I didn't tell. I mean I told after. || 버스에서 토할 뻔했는데 참았어요. 거의요.
+a<13 | I know the way home from everywhere. || 어디서든 집에 가는 길을 알아요.
+a<18 a>12 | I made a shelf and it's still up. || 선반을 만들었는데 아직 안 떨어졌어요.
+a<18 a>12 | I stood up for somebody, once. I didn't sit down again for ages. || 한번은 누구 편을 들어 줬어요. 한참 동안 가슴이 뛰었죠.
+a<18 a>12 | I can cook a whole dinner, if it's that dinner. || 저녁을 다 차릴 줄 알아요. 그 메뉴 하나만요.
+a<18 a>12 | My picture was up in the hall till the paint came off. || 제 그림이 강당에 걸려 있었어요. 물감이 떨어질 때까지요.
+a>40 | I've never been in debt to a shop. || 가게에 외상 진 적이 없어요.
+kids/grown | They say thank you without being told. || 애들이 시키지 않아도 고맙다고 해요.
+grown | One of mine is a better person than me, and I made her tea for eighteen years. || 자식 하나가 저보다 나은 사람이에요. 열여덟 해를 먹여 키웠죠.
+worker a>30 | I've had three days off sick in ten years. || 십 년 동안 아파서 쉰 게 사흘뿐이에요.
+shipbuilding/welding/engineering | There's a ship in Valparaiso with my weld in her, and it hasn't moved. || 발파라이소에 제가 손본 배가 있어요. 이음매가 아직 멀쩡해요.
+docks | I once put a lifeboat down on a pencil mark. || 구명정을 연필 자국 위에 정확히 내려놓은 적이 있어요.
+fishing | I've never lost a man. || 사람을 잃은 적이 없어요.
+nursing/first_aid/care | There are people walking about this town who I sat up with. || 제가 밤새 지킨 사람들이 이 도시를 걸어 다녀요.
+teaching | A man stopped me on Dock Road and said a whole poem. || 독 로드에서 어떤 남자가 절 세우더니 시 한 편을 다 외웠어요.
+building/joinery | I can show you a staircase. Go on, jump on it. || 제가 만든 계단 보여 드릴까요. 한번 뛰어 보세요.
+shop | I can still tell you what your mother bought. || 어머님이 뭘 사 가셨는지 아직도 말할 수 있어요.
+buses/taxis/railways/haulage | Thirty years, and not a scratch that was my fault. || 제 잘못으로 긁은 적은 한 번도 없어요.
+sewing/knitting | Half the brides at St Agnes went down the aisle in my stitches. || 세인트애그니스 신부 절반이 제 바느질을 입고 입장했죠.
+cooking/catering | They come back for the gravy. || 다들 소스 때문에 다시 와요.
+gardening/allotment | My sweet peas. Ask anybody. || 제 스위트피[이요]. 아무나 붙잡고 물어보세요.
+post | I found the right Mrs Webb with no address but a drawing. || 주소 없이 그림만 보고 웹 부인을 찾아 준 적이 있어요.
+policing/firefighting | I talked a lad down off the viaduct. We talked about pies. || 고가교에 올라간 청년을 말로 달래 내려오게 했어요. 파이 얘기를 했죠.
+gen1 | I arrived with one suitcase and I've lent it to four people since. || 가방 하나 들고 왔어요. 그 가방을 네 사람한테 빌려줬죠.
+esl kids | My children correct my English, and I pay for the school shoes. || 애들이 제 영어를 고쳐 줘요. 신발값은 제가 내고요.
+widow | I learned to do the bills. || 고지서 처리하는 걸 배웠어요.
+ev:parted | I put up my own shelves. || 선반을 제 손으로 달았어요.
+ev:open_uni/ev:night_school | I've a certificate in the hall, where the postman can see it. || 우체부도 볼 수 있게 현관에 졸업장을 걸어 뒀어요.
+ev:stopped_drinking | I know the date I stopped. || 술 끊은 날짜를 알아요.
+ev:band/choir | We went to the regional finals in a coach with no heating. || 난방 안 되는 버스를 타고 지역 결선에 나갔어요.
+a>60 | I've still got my own teeth, all but four. || 이가 네 개 빼곤 다 제 거예요.
+a>60 | I walked out with nobody I'd be ashamed to meet. || 다시 마주쳐서 부끄러울 사람은 안 사귀었어요.
+a>75 | I can still do the crossword and the stairs. || 아직 십자말풀이도, 계단도 할 만해요.
+a<13 | I can do nine lengths. || 수영장을 아홉 번 왕복할 수 있어요.
+a<13 | I found a fossil and it's in the school cabinet. || 제가 찾은 화석이 학교 진열장에 있어요.
+a<13 | I can burp the alphabet to K. || 트림으로 알파벳을 케이까지 할 수 있어요.
+a<20 a>12 | I got the highest mark for a drawing, and I didn't tell anybody. || 그림으로 최고점을 받았는데 아무한테도 말 안 했어요.
+a<20 a>12 | I've never let anyone copy my homework for free. || 숙제를 공짜로 보여 준 적은 없어요.
+a>18 | I can park anything. || 뭐든 주차할 수 있어요.
+a>18 | I said no once, when it cost me. || 손해를 보면서도 아니라고 말한 적이 있어요.
+a>30 | I've kept the same three friends. || 친구 셋을 여태 지켰어요.
+idle | I've not let the boots go. || 놀아도 구두는 꼭 닦아요.
+running | I've got a medal with a safety pin through it. || 옷핀 달린 완주 메달이 있어요.
+| I can whistle with two fingers. || 두 손가락으로 휘파람을 불 수 있어요.
+| I never forget a tune. || 한번 들은 곡은 안 잊어요.
+a>16 | I taught somebody to swim who said they couldn't. || 못 한다던 사람한테 수영을 가르쳤어요.
+a>20 | I make the best gravy on our street, and I've got witnesses. || 우리 거리에서 소스는 제가 제일 잘 만들어요. 증인도 있어요.
+a>20 | I gave up my seat once, and she still sends a card. || 자리를 한 번 양보했는데, 그분이 아직도 카드를 보내요.
+a>25 | I put a shelf up in 1989 and it's level. || 1989년에 선반을 달았는데 아직도 수평이에요.
+a>25 | I've never read anyone's diary, and I've had chances. || 남의 일기를 읽은 적이 없어요. 기회는 있었지만요.
+a>30 | I can make a week's dinners out of one chicken. || 닭 한 마리로 일주일 저녁을 차릴 수 있어요.
+a>30 | I said sorry first. || 제가 먼저 사과했어요.
+a>35 | I still fit the jacket. || 그 재킷이 아직 맞아요.
+a>18 | I know the names of everyone on our stairs. || 우리 계단 사람들 이름을 다 알아요.
+hasmate | We've never gone to bed on a row. We've sat up on a few. || 싸운 채로 잠든 적은 없어요. 밤새운 적은 있지만요.
+worker | They ask me, when it won't start. || 기계가 안 돌아가면 다들 저한테 물어봐요.
+worker | My name's on the board, and it's spelled right. || 게시판에 제 이름이 있어요. 철자도 맞고요.
+retired | They rang me up, after I'd left, to ask how it was done. || 그만둔 뒤에도 어떻게 하는 거냐고 전화가 왔어요.
+grand | I'm the one they ring when it's a secret. || 손주들이 비밀이 생기면 저한테 전화해요.
+home | Nobody in this family has ever looked for a clean shirt. || 우리 식구는 깨끗한 셔츠를 찾아 헤맨 적이 없어요.
+driving/car | I reversed a caravan into a barn once, in front of people. || 사람들 앞에서 캠핑카를 후진으로 헛간에 넣은 적이 있어요.
+a<16 a>5 | I know all the capitals. Ask me one. Not that one. || 나라 수도를 다 알아요. 하나 물어보세요. 그거 말고요.
+a<16 a>5 | I ate a snail. || 달팽이를 먹은 적 있어요.
+a<16 a>7 | I can do the times tables backwards. || 구구단을 거꾸로 외울 수 있어요.
+a<20 a>12 | I got to the end of the game. || 그 게임 끝판을 깼어요.
+
+[manner]
+a<13 | Tells it all in one breath and then breathes. || 한숨에 다 말하고 나서 숨을 쉰다.
+a<13 | Answers with a number whenever a number will do. || 숫자로 대답할 수 있으면 꼭 숫자로 답한다.
+a<13 | Begins with 'Did you know'. || ‘그거 알아요?’로 시작한다.
+a<13 | Says a long word and looks to see if it worked. || 어려운 말을 쓰고는 통했는지 살핀다.
+a<13 | Talks to your shoes. || 상대 신발을 보고 말한다.
+a<13 | Acts out every part, with voices. || 등장인물마다 목소리를 바꿔 가며 흉내 낸다.
+a<13 | Asks 'why' twice, never three times. || ‘왜요’를 두 번 묻고, 세 번은 안 묻는다.
+a<13 | Shows, rather than says. Usually a knee. || 말 대신 보여 준다. 주로 무릎을.
+a<13 | Corrects itself half-way: 'No. Yes. No.' || 말하다 고친다. ‘아니. 맞아. 아니.’
+a<13 | Speaks for the toy as well. || 인형 몫까지 대신 말한다.
+a<18 a>12 | Shrugs first and answers second. || 어깨부터 으쓱하고 나중에 대답한다.
+a<18 a>12 | Says 'like' and 'whatever', and means neither. || ‘뭐랄까’와 ‘됐어요’를 달고 산다.
+a<18 a>12 | Mutters the honest part. || 솔직한 부분만 웅얼거린다.
+a<18 a>12 | Talks fast about music and slowly about home. || 음악 얘기는 빠르게, 집 얘기는 느리게 한다.
+a<18 a>12 | Polite to strangers in a way that surprises them. || 모르는 사람한테 뜻밖에 예의 바르다.
+a<18 a>12 | Puts a question mark on everything? || 뭐든 묻는 것처럼 끝을 올린다.
+tal+ | Talks in long looping sentences and comes back to where he or she began. || 이야기가 길게 돌다가 처음으로 돌아온다.
+tal- | Uses as few words as will do, and leaves the silence alone. || 말을 아끼고 침묵을 그냥 둔다.
+| Answers first, explains afterwards, then regrets explaining. || 먼저 답하고 나서 설명하고, 설명한 걸 후회한다.
+hum+ | Says funny things with a perfectly straight face. || 정색하고 웃긴 말을 한다.
+hum+ war+ | Teases, gently, and mostly at his or her own expense. || 주로 자기를 낮춰 가며 가볍게 놀린다.
+a>55 | Tells a thing by who was there and what they had on. || 누가 있었고 뭘 입었는지부터 이야기한다.
+docks/shipbuilding/engineering | Loud, plain, no ornaments; swallows the ends of words. || 크고 꾸밈없는 말씨. 말끝을 삼킨다.
+the_sea/fishing/ferries | Weather first, business second. Sea words slip in. || 날씨부터 말하고 용건은 다음이다. 뱃사람 말이 섞인다.
+law/banking/insurance/council | Careful clauses, as if someone were writing it down. || 누가 받아 적기라도 하듯 조심스럽게 말한다.
+teaching | Clear and patient; asks a question back to see if you were listening. || 또박또박 참을성 있게 말하고, 듣고 있었는지 되묻는다.
+nursing/care/medicine | Brisk and kind, practical words, never shocked. || 시원시원하고 다정하다. 무슨 말에도 놀라지 않는다.
+shop/market/pubs/hair | Easy chat, quick with names, always half an eye on the door. || 붙임성 있게 말하고 이름을 금방 외운다. 눈은 늘 문 쪽에 있다.
+policing/security/customs | Even, exact, gives times. || 고르고 정확한 말씨. 시각을 꼭 밝힌다.
+building/plumbing/electrics/joinery | Draws breath through the teeth before giving an opinion. || 의견을 말하기 전에 이 사이로 숨을 들이쉰다.
+telephone_sales | A bright telephone voice that drops when the talk gets real. || 밝은 상담 말투를 쓰다가 진짜 얘기가 나오면 목소리가 낮아진다.
+newspapers/radio | Asks as much as he or she tells. || 대답만큼 되묻는 게 많다.
+computers/electronics | Precise about small things, vague about large ones. || 작은 일엔 정확하고 큰일엔 두루뭉술하다.
+esl | Careful second-language English with a word dropped here and there; exact and sometimes more vivid for it. || 조심스러운 외국인 영어. 가끔 단어가 빠지지만 그래서 더 생생하다.
+gen2 | Town accent, home words for food and family. || 이 도시 억양에, 음식과 가족 이야기엔 집안 말이 섞인다.
+scottish_born | A Scots voice that thirty years here have only sanded. || 여기 살아도 남아 있는 스코틀랜드 말씨.
+irish_born | An Irish voice; a story where others give a fact. || 아일랜드 말씨. 남들이 사실을 말할 때 이야기를 한다.
+welsh_born | A Welsh lilt, stronger when tired. || 웨일스 가락이 있고, 피곤하면 더 짙어진다.
+a<13 | Everything joined up with 'and then'. || 모든 말을 ‘그래서요’로 잇는다.
+a<13 | Whispers the interesting part. || 재미있는 대목은 속삭인다.
+a<20 a>12 | Short, sideways, says 'whatever' and means please ask. || 짧고 삐딱하다. ‘됐어요’는 더 물어봐 달라는 뜻이다.
+a<20 a>12 | Fast, mostly quotations, checks if anyone's looking. || 빠르고 온통 유행어다. 누가 보나 살핀다.
+a<35 a>18 | Relaxed, a bit ironic, finishes with 'you know'. || 느긋하고 살짝 비꼰다. ‘뭐 그렇죠’로 끝낸다.
+pri+ | Formal until certain of you. || 상대를 알기 전까지는 격식을 차린다.
+war+ | Leans in; uses your name once he or she has it. || 몸을 기울여 듣고, 이름을 알면 불러 준다.
+war- | Polite and closed. A fact is given like change. || 공손하지만 닫혀 있다. 거스름돈 주듯 사실만 내준다.
+wor+ | Starts sentences with 'I don't know, but'. || ‘잘은 모르지만’으로 말을 시작한다.
+agg+ | Argues to find out what he or she thinks. || 말싸움을 하면서 자기 생각을 정한다.
+pat+ | Unhurried. Waits for the end of your sentence, and a little longer. || 서두르지 않는다. 남의 말이 끝나고도 잠시 기다린다.
+pat- | Finishes other people's sentences, often wrongly. || 남의 말을 대신 끝맺는데 자주 틀린다.
+edu3 | Reads a lot and tries not to sound it. || 많이 읽은 티를 안 내려고 한다.
+neat+ | Numbers the points. Usually gets to two. || ‘첫째’로 시작한다. 보통 둘째에서 끝난다.
+cou- | Speaks low and looks round first. || 주위를 둘러보고 나직이 말한다.
+deaf | Talks a little too loudly, watches your mouth. || 조금 크게 말하고 상대 입을 본다.
+| Repeats your last word back before answering. || 상대의 마지막 말을 되뇌고 나서 답한다.
+| Fond of 'as it happens' and 'to be fair'. || ‘어쩌다 보니’와 ‘솔직히 말하면’을 즐겨 쓴다.
+| Understates everything; a disaster is 'a bit of a do'. || 뭐든 줄여 말한다. 큰일도 ‘좀 그랬죠’다.
+| Says 'no, yes' and means yes. || ‘아뇨, 네’라고 하면 네라는 뜻이다.
+| Swears mildly by things that are not swear words. || 욕 아닌 말로 욕을 한다.
+| Compares everything to food. || 뭐든 음식에 빗댄다.
+| Laughs before the end of the joke. || 농담이 끝나기 전에 먼저 웃는다.
+| Will not say a thing is good; says it's 'not bad'. || 좋다는 말 대신 ‘나쁘지 않다’고 한다.
+| Stops in the middle to find the exact word, and finds it. || 말하다 멈춰서 꼭 맞는 낱말을 찾아낸다.
+| Agrees first and then disagrees. || 일단 맞장구치고 나서 반대한다.
+| Gives directions with the whole arm. || 길을 알려 줄 때 팔을 통째로 쓴다.
+| Ends with a question that isn't one. || 물음 아닌 물음으로 말을 맺는다.
+| Drops the voice for prices, illnesses and names. || 값과 병과 이름을 말할 때 목소리를 낮춘다.
+| Tells you the time it happened to the minute, and the year vaguely. || 몇 시 몇 분인지는 정확하고 몇 년도인지는 흐릿하다.
+a>40 | Starts in the middle, as if you'd been there. || 상대도 거기 있었던 것처럼 중간부터 이야기한다.
+a>25 | Says 'I'm not being funny' before being funny. || ‘웃기려는 건 아닌데’ 하고 웃긴다.
+
+[temper]
+a<13 | brave till it's dark || 어두워지기 전까지는 용감한 아이
+a<13 | a counter of things: stairs, buses, freckles || 계단, 버스, 주근깨까지 뭐든 세는 아이
+a<13 | kind to insects, less so to furniture || 벌레한테는 다정하고 가구한테는 덜 다정한 아이
+a<13 | shy for one minute exactly || 딱 일 분만 수줍어하는 아이
+a<13 | careful with other people's things and hopeless with his or her own || 남의 물건은 아끼고 제 물건은 다 잃어버리는 아이
+a<13 | the one who tells the teacher, and regrets it || 선생님께 이르고 나서 후회하는 아이
+a<13 | noisy in company, quiet as a cat alone || 여럿이면 시끄럽고 혼자면 고양이처럼 조용한 아이
+a<13 | believes everything once || 뭐든 한 번은 믿는 아이
+a<13 | fair to the last crumb || 부스러기 하나까지 똑같이 나누는 아이
+a<13 | a planner of expeditions || 늘 탐험 계획을 세우는 아이
+a<13 | stubborn about vegetables and easy about the rest || 채소만 빼면 순한 아이
+a<13 | always about to run || 언제라도 뛰쳐나갈 것 같은 아이
+a<18 a>12 | cool till somebody mentions the dog || 개 얘기만 나오면 무너지는 척 도도한 아이
+a<18 a>12 | cleverer than the school report || 성적표보다 똑똑한 아이
+a<18 a>12 | embarrassed by nearly everything, and brave about the rest || 거의 모든 게 창피하지만 나머지엔 용감한 아이
+a<18 a>12 | loyal to four people || 딱 네 사람한테 의리 있는 아이
+a<18 a>12 | funny when not trying || 웃기려 하지 않을 때 웃긴 아이
+a<18 a>12 | older than the others, by a bereavement or a book || 또래보다 조금 어른스러운 아이
+a<18 a>12 | asleep on the feet before ten || 아침 열 시까지는 서서 자는 아이
+a<18 a>12 | a drawer full of unfinished things || 시작만 하고 서랍에 넣어 둔 게 많은 아이
+war+ tal+ | friendly to anything on two legs || 두 발 달린 건 다 반기는 편
+war+ tal- | kind, and shy about it || 다정한데 쑥스러워하는 편
+war- tal- | keeps people at arm's length, and then a bit further || 남들과 거리를 두는 편
+war- tal+ | says what others only think || 남들이 속으로만 하는 말을 하는 편
+agg+ cou+ | quick to flare, quick to be sorry || 불같이 화내고 금방 미안해하는 편
+agg+ cou- | snaps when frightened || 겁나면 쏘아붙이는 편
+agg- cou+ | hard to frighten and hard to rush || 겁도 없고 서두르지도 않는 편
+agg- cou- | would cross the road to avoid a row || 싸움이라면 길을 건너서라도 피하는 편
+hum+ wor+ | jokes so as not to worry aloud || 걱정을 농담으로 감추는 편
+hum- pri+ | serious, and stands on small points || 진지하고 작은 원칙도 지키는 편
+neat+ pat- | likes a thing done properly, and now || 제대로, 그것도 당장 해야 하는 편
+pat+ war+ | patient as a mooring post || 말뚝처럼 참을성 있는 편
+wor+ | expects the worst and packs for it || 최악을 예상하고 짐을 싸 두는 편
+tru+ | takes people at their word || 남의 말을 그대로 믿는 편
+tru- | counts the change || 거스름돈을 꼭 세어 보는 편
+pri+ | would sooner go without than ask || 부탁하느니 없이 지내는 편
+hum+ | finds most things funny, sooner or later || 웬만한 일은 언젠가 우습다고 여기는 편
+neat- | always looking for the other glove || 늘 장갑 한 짝을 찾는 편
+| steady, on the whole || 대체로 한결같은 편
+war+ | warm, once the kettle's on || 차 한잔 나누면 금방 다정해지는 편
+war- | civil, and leaves it at that || 예의는 지키되 거기까지인 편
+tal+ | a talker, to anyone, about anything || 누구하고든 무슨 얘기든 하는 편
+tal- | says little and notices a lot || 말은 적고 눈은 밝은 편
+cou+ | goes first through a door || 문이 있으면 먼저 들어가는 편
+cou- | careful of the edges of things || 매사에 조심스러운 편
+agg+ | has a short fuse and knows it || 욱하는 줄 스스로 아는 편
+agg- | peaceable, and hard to provoke || 순하고 좀처럼 화를 안 내는 편
+pat+ | waits for things, and mostly gets them || 기다릴 줄 알고 대개 얻어 내는 편
+pat- | wants it yesterday || 뭐든 당장 돼야 하는 편
+wor- | sleeps well whatever happens || 무슨 일이 있어도 잘 자는 편
+pri- | doesn't mind being laughed at || 놀림받아도 개의치 않는 편
+hum- | takes a joke home to think about it || 농담을 집에 가져가 곱씹는 편
+neat+ | puts things back || 쓴 물건은 제자리에 두는 편
+| says yes and then finds out what to || 일단 좋다고 하고 뭔지는 나중에 알아보는 편
+| stubborn about small things, easy about large ones || 작은 일엔 고집스럽고 큰일엔 너그러운 편
+| curious about other people's shopping || 남의 장바구니가 궁금한 편
+| loyal, and expects it back || 의리를 지키고 그만큼 바라는 편
+| changes his or her mind out loud || 말하면서 마음이 바뀌는 편
+| a bit of a dreamer, with a list || 할 일 목록을 든 몽상가 같은 편
+| practical, and suspicious of the word 'journey' || 현실적이고 거창한 말은 안 믿는 편
+| better in the morning || 아침에 더 사람 같은 편
+| better after ten at night || 밤 열 시가 지나야 살아나는 편

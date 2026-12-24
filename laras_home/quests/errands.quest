@@ -1,0 +1,2047 @@
+; Stories of Kingsmere: thirteen errands with a beginning, a turn and an end. The people are the town's own (citizens.dat) or strangers
+; of its crowd; docs/QUESTS.md, "Stories", has the words of this language. Every story stands by itself.
+
+[quest]
+level = 0
+
+; =============================================================================================== 1. The ninth name
+; The pier after dark, and the Nordic Seamen's Church by day.
+
+[npc oram]
+citizen = Winifred Oram
+name = Winifred Oram
+bears = old
+look = 3
+
+[npc ingrid]
+citizen = Ingrid Solberg
+name = Ingrid Solberg
+
+[npc solveig]
+citizen = yes
+name = A voice from Vardø
+
+[npc hallett]
+citizen = Edward Hallett
+name = Ted Hallett
+bears = old
+look = 3
+
+[occasion pier_names]
+title = Nine names at the rail
+cast = oram 199.61 574.64 -4 rail 2083
+hours = 16..25
+also = ninth_on
+
+[occasion pier_two]
+title = Company at the rail
+cast = hallett 200.98 574.55 -4 rail 2083
+hours = 18..24
+when = seen ninth_3
+
+[errand ninth]
+npc = oram
+title = The ninth name
+steps = ninth_0 ninth_1 ninth_2 ninth_3
+
+[chat oram]
+hello = seen ninth_3 | Nine, every night, and I don't count on my fingers any more.
+hello = seen ninth_2 | You've found something. You've got the face for it.
+hello = seen ninth_0 | Any luck with my Frenchy?
+hello = Mind the rail, dear. It's wet, and so's everything under it.
+scene = ninth_0 | What are you saying to the water?
+scene = ninth_3 | His name was Aslak.
+ask = seen ninth_0, !seen ninth_2 | Where would he have gone ashore? | They all went to the same two places. One was the Old Dock and the other's got waffles.
+ask = Do you come every evening? | Since 1978. They shut the pier at eleven, and they've never once shut me in. They look.
+ask = What was the Good Intent? | A trawler. Forty-eight foot. She was painted by the men, so it was thick.
+bye = seen ninth_3 | Good night, dear. Say it as you go, if you like. Aslak.
+bye = Go in the middle, where it's dry.
+
+[talk ninth_0]
+on = talk oram
+once = yes
+prompt = Accept · The ninth name
+say = oram (calm): Names. There were nine aboard the Good Intent. I say them at the rail, last thing, so that somebody has.
+say = oram (sad): Terry Oram, he's mine. Jack Hallam. The two Dunnes. Bert Lowe, Colin Sayle, Skipper Voss, Eddie Marr.
+say = lara: That's eight.
+say = oram (tired): And Frenchy. He signed on at the quay that same morning, for the one trip. He'd come off a foreign boat, so the skipper wrote 'Frenchy' in the book, and that was the whole of the paperwork.
+say = oram (sorry): Eight of them have a stone and a mother. He's got a nickname. I say it, and I'm ashamed every time.
+say = lara: What do you know about him?
+say = oram (think): He was fair, and he was civil, and he'd a postcard he couldn't get a stamp for. Terry said he spent his last evening ashore in the warm, with his own people. I never knew who they were.
+say = lara: Give me a day or two. I'm rather good at people who've been dead for some time.
+do = set ninth_on
+do = note Who was Frenchy? He spent his last evening somewhere warm, among his own people
+
+[talk ninth_1]
+on = talk ingrid
+when = seen ninth_0
+once = yes
+prompt = Ask about the thirteenth of January 1978
+say = lara: I'm looking for a man who spent the thirteenth of January 1978 somewhere warm. He was called Frenchy.
+say = ingrid (laugh): Nobody from France has ever come here twice. It is the brown cheese.
+say = ingrid (think): Nineteen seventy-eight, that was before me. But we keep the books. A church that throws away names is only a room.
+say = ingrid (note): The thirteenth. It was a bad night, so there are only four. Three are from the Hanne Marie. And this one has written very small.
+say = ingrid (sad): 'The coffee tastes of home. Tomorrow I fish with the English. They cannot say my name, so they have given me another one. Aslak Brein, Vardø.'
+say = lara: Vardø. That's about as far from France as one can get.
+say = ingrid (sure): It is the last town. After us there is only weather. But the English had been to Calais, so that is what a foreigner was.
+say = ingrid (nervous): He has put an address. His sister. Twelve years I have stood next to this book, and I have never looked.
+say = lara: Is there a telephone?
+do = play ninth_2
+
+[talk ninth_2]
+on = talk ingrid
+when = seen ninth_1
+once = yes
+prompt = Ring Vardø
+rings = solveig
+say = ingrid (phone): Solveig Brein? ...Ja. Ja. She speaks English, she says. She says everybody does, it is the television.
+say = solveig: Who is this, please?
+say = lara: My name's Lara Croft. I'm ringing from Kingsmere, in England. It's about Aslak.
+say = solveig: ...Nineteen years, and it is only ever the electricity who ring.
+say = solveig: He sent a postcard. It had no stamp, so I paid. 'I have a berth. They are kind. They call me something funny.' It has your pier on it.
+say = lara: There's a woman who says nine names on that pier every evening. She'd like to say his properly.
+say = solveig: It is not difficult. Ass-lack. He used to say that the English would laugh, and then he would have friends.
+say = solveig: Tell her he was twenty-three, and he sang, very badly. And tell her thank you. I had thought it was only me.
+do = set ninth_name
+do = note Take the name to the pier, in the evening
+
+[talk ninth_3]
+on = talk oram
+when = seen ninth_2
+once = yes
+prompt = Tell her his name
+say = lara: Aslak Brein. He was twenty-three, he came from the last town in Norway, and he sang very badly.
+say = oram (awe): Aslak.
+say = lara: His sister says thank you. She thought it was only her.
+say = oram (tears): There's a sister. Nineteen years I've been calling Frenchy at the water, like you'd call a cat.
+say = oram (sure): Stand there, dear. No, on this side. That's where he'd have been, if he was tall.
+say = -: The tide turns under the boards.
+say = oram (calm): Terry Oram. Jack Hallam. Michael Dunne. Peter Dunne. Bert Lowe. Colin Sayle. Arthur Voss. Eddie Marr.
+say = oram (warm): And Aslak Brein.
+say = lara: Nine.
+say = oram (warm): Nine. It doesn't take long, does it? ...I'd counted nineteen chairs for January. I'll want twenty. She'll come, you know. I would.
+do = clear ninth_on
+do = befriend oram
+do = befriend ingrid
+do = note Done · The ninth name
+
+[chat hallett]
+hello = I'm only here for the air.
+ask = Do you know the names? | I've had them by heart since ten past seven that night. She says them better.
+ask = Has she spoken to you? | She nodded. On Thursday. I've had medals that were worth less.
+bye = Mind how you go. It's an ebb.
+
+; ================================================================================= 2. Something with a clarinet
+; Nothing marks its beginning: two nurses talk about it on their break, late, before the Infirmary.
+
+[npc nurse_a]
+looks = nurse 3
+name = A night nurse
+
+[npc nurse_b]
+looks = nurse 12
+name = The other nurse
+
+[npc silent]
+looks = oldman 41
+name = The man at the telephone
+bears = old
+
+[npc roz]
+citizen = Roz Quarrie
+name = Roz Quarrie, Radio Kingsmere
+
+[occasion night_break]
+title = A break, about midnight
+cast = nurse_a 96.74 817.30 35 smoke
+cast = nurse_b 97.18 817.92 -145 listen
+hours = 21.5..28
+when = !seen clarinet_0
+
+[occasion tune_plays]
+title = Something with a clarinet
+cast = silent 102.91 853.69 125 dance
+hours = 0..24
+when = clarinet_plays, !seen clarinet_3
+
+[occasion silent_box]
+title = The box on Coronation Road
+cast = silent 102.91 853.69 125 wait
+hours = 22.5..29
+when = heard_clarinet, !seen clarinet_3
+also = clarinet_over
+
+[errand clarinet]
+npc = silent
+title = Something with a clarinet
+steps = clarinet_0 clarinet_1 clarinet_2 clarinet_3
+secret = yes
+
+[talk clarinet_0]
+on = hear nurse_a
+once = yes
+say = nurse_a: He's in the box again. Coronation Road, by the park. I came past on my break.
+say = nurse_b: Does he ring anybody?
+say = nurse_a (shrug): The night programme. He holds it to his ear till the pips go, and he never says a word. Then he walks home.
+say = nurse_b (sad): Every night?
+say = nurse_a: Three years, the porter says. After half past ten. He takes his hat off to do it.
+say = nurse_b: What do you think he wants?
+say = nurse_a (think): Somebody to ask him.
+do = set heard_clarinet
+do = note A man in a telephone box on Coronation Road, late, who never says a word
+
+[talk clarinet_1]
+on = talk silent
+when = seen clarinet_0
+once = yes
+prompt = Say good evening
+say = -: He takes off his hat. He does not say good evening.
+say = lara: You ring the night programme and say nothing. That's a lot of tenpences.
+say = -: He holds up a notebook. The page is worn soft.
+say = silent (note): I HAD AN OPERATION. THERE IS NO VOICE. GOOD EVENING.
+say = lara: Good evening. What would you say to her, if you could?
+say = -: He finds an older page.
+say = silent (note): SOMETHING WITH A CLARINET.
+say = lara: Is that all?
+say = silent (sad): MY WIFE ASKED FOR IT EVERY THURSDAY. THEY THOUGHT SHE WAS A NUISANCE. IT WAS HER PLAYING.
+say = lara: Give me the receiver.
+do = play clarinet_2
+
+[talk clarinet_2]
+on = talk silent
+when = seen clarinet_1
+once = yes
+prompt = Ring the night programme
+rings = roz
+say = roz: Radio Kingsmere, it's Roz, and you're my gentleman with the quiet kitchen. Evening, love.
+say = lara: Good evening. I'm speaking for him.
+say = roz: ...He's got a voice.
+say = lara: He's borrowed one. He'd like something with a clarinet.
+say = roz: Three years I've said goodnight to that man by the sound of his breathing. Is he all right? Is he warm enough?
+say = lara: He's taken his hat off.
+say = roz: Oh, don't. I've to read the shipping in four minutes. ...There's a record. It's not on the list they gave me. There were two copies in this town, and I've got one of them. Has he a wireless?
+say = -: He is holding up a very small transistor radio. It is already on.
+say = roz: Tell him to turn it up.
+do = set clarinet_plays
+do = sound story_clarinet
+do = note Let him have his dance
+
+[watch clarinet_tune]
+when = clarinet_plays, !seen clarinet_3
+seconds = 45
+over = clarinet_over
+
+[talk clarinet_3]
+on = talk silent
+when = clarinet_over
+once = yes
+prompt = When the music is over
+say = -: He is a little out of breath. He has to look for the pencil.
+say = silent (warm): SHE ALWAYS LED.
+say = lara: I noticed. You waited for her at the corners.
+say = silent (hand): THIS IS THE OTHER COPY. I HAVE NOTHING TO PLAY IT ON. SHE WOULD LIKE TO BE DANCED TO.
+say = lara: I know a machine that takes ten-pence pieces.
+say = silent (nod): GOOD NIGHT. SAY IT TO HER AS WELL.
+do = clear clarinet_plays
+do = set juke_clarinet
+do = befriend roz
+do = note Done · Something with a clarinet. There is a fifth record in the jukebox at the Crossed Keys
+
+; ====================================================================================================== 3. Four tiers
+; From the baker's in North Road to the harbour, gently. Five hard knocks and it is a pudding.
+
+[npc pennington]
+citizen = Eustace Pennington
+name = Eustace Pennington
+bears = tired
+
+[npc bride]
+looks = youngwoman 23
+name = Moira
+follows = with_bride 1.4
+
+[npc groom]
+looks = officeman 9
+name = Fergus
+bears = nervous
+
+[car cake_van]
+kind = van_small
+at = 17.70 924.36 -3
+tint = d8c8a0
+when = !own_van
+name = The baker's van
+
+[car pennington_van]
+kind = van_small
+at = 5.98 720.17 78
+tint = d8c8a0
+when = own_van
+name = Your van
+
+[occasion bakery_front]
+title = A great deal of cake
+cast = pennington 14.52 923.91 88 wait
+hours = 6..21
+when = !seen cake_4
+also = has_cake
+
+[occasion wrong_boat]
+title = By the boat
+cast = bride 217.04 790.60 178 wait
+hours = 5..23
+when = has_cake, !seen cake_1
+
+[occasion right_boat]
+title = By the other boat
+cast = groom 159.37 751.19 -7 pace
+hours = 5..23
+when = has_cake, !seen cake_4
+also = with_bride
+
+[errand cake]
+npc = pennington
+title = Four tiers
+steps = cake_0 cake_1 cake_3 cake_4
+
+[watch cake_knocks]
+when = has_cake, is driving cake_van
+knocks = 5
+over = cake_ruined
+title = The cake
+
+[chat pennington]
+hello = seen cake_4 | How's she running? She likes a hill first thing.
+hello = seen cake_3 | Well? Is it eaten?
+hello = has_cake | You're still here. It isn't getting any younger, buttercream.
+hello = Don't lean on that. It's all out but the wedding.
+scene = cake_0 | That's a great deal of cake for one van.
+scene = cake_4 | It got there.
+ask = has_cake, !seen cake_3 | Any advice? | Go as if there's a baby asleep in the back, and the baby weighs six stone.
+ask = What's the superstore like? | It's bread the way a photograph's a holiday.
+bye = Mind the step. Olive's done it with egg white.
+
+[talk cake_0]
+on = talk pennington
+once = yes
+prompt = Accept · Four tiers
+say = pennington (tired): Four tiers. Olive did the roses, with her hands the way they are. And my lad's rung in, he's got a head on him like a bucket.
+say = lara: Where's it going?
+say = pennington: The ferry terminal. There's a couple getting wed on the night boat before she sails. It isn't legal, the captain's from Bremen, but they've paid.
+say = pennington (nervous): It's royal icing. It'll stand a draught. It won't stand a kerb.
+say = lara: I've carried older things than that out of worse places.
+say = pennington (sure): Did any of them have marzipan?
+say = lara: One of them might have.
+say = pennington (hand): Keys. She pulls to the left and she doesn't care for second.
+do = set has_cake
+do = note Take the baker's van to the ferry terminal. Gently
+
+[talk cake_1]
+on = talk bride
+when = has_cake
+once = yes
+prompt = Ask about a wedding
+say = bride (tears): If it's about the wedding, there isn't one. There's me.
+say = lara: It's about the cake.
+say = bride (laugh): Of course it is. I said, eleven o'clock, by the boat. I've been here since nine. The boat's gone, and the captain waved.
+say = lara: Did you say which boat?
+say = bride (frozen): ...There's another boat?
+say = lara: There's the Mere Belle, up the river. She hasn't gone anywhere since the war. They sell beer in her.
+say = bride (aghast): He said, 'I can't miss it.' And I said, 'You can't miss it.' He'll be stood there. He'll be stood there in that tie till Thursday.
+say = lara: Get in. You can hold the third tier.
+do = set with_bride
+do = note The Mere Belle, on the river by the bridges. The bride and the cake
+
+[talk cake_groom]
+on = talk groom
+when = has_cake, !with_bride, !cake_told
+prompt = Ask about a wedding
+say = groom (nervous): You've not passed a bride? She said, by the boat. I'm by the boat.
+say = lara: You are certainly by a boat. Stay exactly where you are.
+say = groom (sure): I'm good at that.
+
+[talk cake_ride]
+on = auto
+captions = yes
+when = with_bride, is driving cake_van, is with bride
+once = yes
+say = bride: He's very reliable. That's what worried me.
+say = bride: I've sat there all morning thinking he'd changed his mind. He's never changed a shirt without asking.
+say = bride: Is it meant to lean?
+say = lara: It's thinking.
+
+[talk cake_2_good]
+on = talk groom
+when = with_bride, !cake_ruined, !seen cake_3, is near bride 14
+prompt = Deliver a bride
+say = groom (frozen): Moira. You're late.
+say = bride (angry): I was at the other one!
+say = groom (sorry): There's another one?
+say = lara: Four tiers. Every rose where it was put.
+do = set cake_told
+do = play cake_3
+
+[talk cake_2_poor]
+on = talk groom
+when = with_bride, cake_ruined, !seen cake_3, is near bride 14
+prompt = Deliver a bride
+say = groom (frozen): Moira. You're late.
+say = bride (angry): I was at the other one!
+say = groom (sorry): There's another one?
+say = lara: It was four tiers. It's one now, but there's more of it.
+say = groom (think): I like it. You can see everything that's in it.
+do = set cake_told
+do = play cake_3
+
+[talk cake_3]
+on = talk groom
+when = cake_told
+once = yes
+prompt = Deliver a bride
+say = groom (nervous): I've been thinking, stood here. I thought, she's changed her mind, and I'll stay till they shut, and then I'll come back tomorrow, in case.
+say = bride (warm): And the day after?
+say = groom (shrug): Well. It's a nice tie.
+say = bride (laugh): This boat doesn't go anywhere, Fergus.
+say = groom (warm): No. I thought that'd suit us.
+say = bride (hand): Have a slice. Have the rose. Tell him it's the best cake that was ever at the wrong boat.
+do = clear with_bride
+do = clear has_cake
+do = set cake_eaten
+do = note Tell Mr Pennington
+
+[talk cake_4]
+on = talk pennington
+when = cake_eaten
+once = yes
+prompt = Report to Mr Pennington
+say = pennington (nervous): Did it get there?
+say = lara: It got there twice.
+say = pennington (think): Were they pleased?
+say = lara: They've started on the second tier. He's got icing on a tie that can't have been cheap in 1974.
+say = pennington (warm): Then I'll tell Olive to sit down. She's been stood at that window since four, holding a spatula.
+say = pennington (hand): Keep the van. No, keep it. There's nobody to drive it, and the superstore's got eleven. Bring me a sack of flour on a Friday, if you're passing.
+say = lara: I'm not sure I pass on Fridays.
+say = pennington (laugh): You will now.
+do = set own_van
+do = pay 20
+do = befriend pennington
+do = note Done · Four tiers. The van stands on Bankside, by number 31
+
+; =================================================================================================== 4. Eleven ghosts
+; He walks, she follows: from the Old Bridge to the Halcyon. Somebody else follows too, after Tallow Lane.
+
+[npc emmett]
+citizen = Emmett Vale
+name = Emmett Vale
+look = 3
+
+[npc lady]
+looks = oldwoman 77
+name = A lady
+follows = ghost_walks 5.5
+vanishes = yes
+bears = strolling
+reach = 0
+look = 0
+
+[occasion ghost_walk]
+title = The ghosts of Kingsmere
+cast = emmett 24.95 756.18 79 read
+hours = 19..24
+when = !seen ghosts_4
+also = ghosts_on
+
+[occasion ghost_after]
+title = One more on the walk
+cast = emmett 24.95 756.18 79 read
+hours = 19..24
+days = tue fri sat
+when = seen ghosts_4
+
+[occasion ghost_lady]
+title = A gap in the line
+cast = lady 24.66 757.93 170 stand
+hours = 19.5..24
+days = fri
+when = seen ghosts_4, !is near emmett 16
+
+[errand ghosts]
+npc = emmett
+title = Eleven ghosts
+steps = ghosts_0 ghosts_1 ghosts_2 ghosts_3 ghosts_4
+
+[walk ghosts_w1]
+npc = emmett
+when = ghosts_go1
+way = 25.75 756.12 24.50 763.00 20.50 770.00 19.50 774.38 15.62 773.38 11.00 774.12 10.00 777.00 11.25 783.62
+way = 8.50 784.50 10.25 787.00 11.12 786.62
+over = ghosts_at1
+waits = 8
+
+[walk ghosts_w2]
+npc = emmett
+when = ghosts_go2
+way = 17.38 784.75 18.38 784.75 22.75 785.75 26.75 784.12 28.12 783.88 30.12 785.25 33.62 786.88 36.50 786.75
+way = 37.88 787.00 38.88 789.62 39.50 793.00 43.38 792.25 44.00 797.12 44.62 799.50
+over = ghosts_at2
+waits = 8
+
+[walk ghosts_w3]
+npc = emmett
+when = ghosts_go3
+way = 45.12 800.38 46.62 801.50 46.50 803.88 46.88 805.38 49.00 810.88 50.00 812.50 51.00 813.25 50.50 815.12
+way = 51.50 815.25 54.50 821.75 55.38 822.25 56.75 820.25 59.50 819.50 63.00 817.00 65.00 816.50 66.38 818.12
+way = 66.88 820.00 67.50 824.88 67.75 831.88
+over = ghosts_at3
+waits = 8
+
+[chat emmett]
+hello = seen ghosts_4 | Evening. Leave a bit of room on your left, would you?
+hello = Two pounds. If you're frightened, it's still two pounds.
+scene = ghosts_0 | Is this where one queues for the dead?
+ask = seen ghosts_4 | Has she been back? | Fridays. She likes the Tanner. I've stopped doing him with the voice, she prefers it plain.
+ask = How long have you done this? | Nine years. Before that I only talked to myself, and nobody paid.
+bye = Mind the third step. That's not a ghost, that's the council.
+
+[talk ghosts_0]
+on = talk emmett
+once = yes
+prompt = Accept · Eleven ghosts
+say = emmett (sure): Good evening, and welcome to the Ghosts of Kingsmere. Two pounds. ...Is it just you?
+say = lara: I can stand further apart, if that helps.
+say = emmett (laugh): House rules. Keep up, don't lick the walls, and if anybody joins us, let them.
+say = lara: Does that happen?
+say = emmett (shrug): It's a public footpath.
+say = emmett: Number one. You're stood on him. The Old Bridge, 1714. Amos Bright, toll-keeper. If you hadn't paid he'd shout 'penny!' after you. He still does. Nobody's ever paid him, so he's never stopped.
+say = lara: I haven't any pennies.
+say = emmett (nod): Then walk quickly.
+do = set ghosts_on
+do = set ghosts_go1
+do = note Keep up with Mr Vale
+
+[talk ghosts_1]
+on = auto
+npc = emmett
+where = emmett
+when = ghosts_at1
+say = emmett (sure): Tallow Lane. Number four. I've left out two and three. Two's a cat, and three was insurance.
+say = emmett (calm): The Tanner. He comes up out of that cellar with a hide over his arm, and he looks at your shoes, and he says, 'I knew her.'
+say = lara: Who?
+say = emmett (shrug): The cow.
+say = emmett (laugh): People like that one. I live over number nine. I made him up myself, and some nights I still come in quietly, so as not to put him out.
+say = lara: So they're all lies.
+say = emmett (think): Ten of them. One's true. I don't say which. There's a firm with a van and a recording wants to buy the walk, and it's the only thing I've got that they haven't.
+do = set ghosts_go2
+do = set ghost_walks
+
+[talk ghosts_way2]
+on = auto
+captions = yes
+once = yes
+when = ghosts_go2, !ghosts_at2, is near emmett 9, is near lady 9
+say = emmett: Don't look round. ...No, it's nothing. It's a thing I say. It works every time.
+say = lara: There was a step.
+say = emmett: That's the echo. It's got a limp.
+
+[talk ghosts_2]
+on = auto
+npc = emmett
+where = emmett
+when = ghosts_at2
+say = emmett (calm): Number seven. There's a table in that window that's laid for two, every night, and the man who lays it couldn't tell you why. His father did it. The first one forgot to stop.
+say = lara: That's not frightening.
+say = emmett (nervous): No. It's got colder, hasn't it?
+say = lara: You keep looking behind me.
+say = emmett (sorry): Habit. One counts heads.
+do = set ghosts_go3
+
+[talk ghosts_3]
+on = auto
+npc = emmett
+where = emmett
+when = ghosts_at3
+say = emmett (tired): And that's the Halcyon, where I work. Number eleven. I don't do eleven. I stand here, I say 'and that's the lot', and people clap.
+say = lara: That's the true one.
+say = emmett (frozen): ...Ten past four in the morning, up in the flies. You're on your own, you've struck the set, and somebody says 'thank you, dear', very nicely, and there's a smell of violets. That's all she does. Thirteen years.
+say = lara: Why don't you tell it?
+say = emmett (sad): They'd want her to scream.
+say = lara: Then don't.
+say = emmett (warm): You're the first who's ever said that. Right. That's the lot. Two pounds for you, and two for the lady.
+say = lara: What lady?
+do = play ghosts_4
+
+[talk ghosts_4]
+on = talk emmett
+npc = emmett
+when = seen ghosts_3
+once = yes
+say = emmett (frozen): The one behind you. In the grey coat. She's been with us since Tallow Lane. She laughed at the Tanner.
+do = clear ghost_walks
+do = wait 900
+do = play ghosts_5
+
+[talk ghosts_5]
+on = talk emmett
+npc = emmett
+when = seen ghosts_4, ghosts_on
+once = yes
+say = -: There is nobody there. There is a faint smell of violets.
+say = lara: She didn't pay, then.
+say = emmett (awe): She came out. She's never come out. She did the whole walk.
+say = emmett (laugh): Twelve. That's twelve, then. Eleven, and somebody who came to hear about them.
+say = lara: What will you say about her?
+say = emmett (warm): Nothing. I'll leave a gap in the line on Fridays, and keep an eye on it. ...Put your two pounds away.
+do = clear ghosts_on
+do = befriend emmett
+do = note Done · Eleven ghosts
+
+; ======================================================================================================= 5. Beans
+; Two plots behind the public house on Northfield Green, an echo of a fence, and a night watch nobody asked for.
+
+[npc stock]
+citizen = Ebenezer Stock
+name = Ebenezer Stock
+bears = old
+
+[npc vine]
+citizen = Perry Vine
+name = Perry Vine
+
+[npc fallow]
+citizen = Dennis Fallow
+name = Dennis Fallow
+bears = old
+
+; The plots themselves are the city's (laras_home/city/allotment.py, which also prints these places): Mr Stock's lies nearer the green.
+[prop your_plot]
+model = plot_seedlings
+at = 31.37 902.37 -12
+when = own_plot
+
+[prop night_lamp]
+model = plot_lamp
+at = 31.76 902.24 -12
+light = 5 .55
+when = beans_on, seen beans_1, !seen beans_4, is hour 22.7..26
+
+[prop night_can]
+model = plot_can
+at = 32.61 902.17 30
+when = beans_on, seen beans_1, !seen beans_4, is hour 22.7..26
+
+[prop day_can]
+model = plot_can
+at = 33.16 904.49 70
+when = seen beans_4
+
+[prop chair_stock]
+model = plot_chair
+at = 34.87 901.67 40
+when = seen beans_4
+
+[prop chair_fallow]
+model = plot_chair
+at = 34.04 901.14 -60
+when = seen beans_4
+
+[occasion plots]
+title = Two plots on Northfield Green
+cast = stock 34.45 901.65 168 work
+hours = 7..20
+also = beans_on
+
+[occasion plots_vine]
+title = A man with a microphone
+cast = vine 36.27 902.06 168 listen
+hours = 8..21
+
+[occasion waterer]
+title = A can, after eleven
+cast = fallow 32.25 902.04 348 kneel
+hours = 22.7..26
+when = seen beans_1, !seen beans_4
+
+[occasion three_chairs]
+title = Tea on the plots
+cast = fallow 33.71 901.38 78 glass
+hours = 16..19.5
+when = seen beans_4
+
+[errand beans]
+npc = stock
+title = Beans
+steps = beans_0 beans_1 beans_2/beans_caught beans_3 beans_4
+
+[watch beans_watch]
+when = beans_on, seen beans_1, !beans_known, is near fallow 30
+seen_by = fallow 11
+over = beans_seen
+
+[chat stock]
+hello = seen beans_4 | Mind the string. That's Mavis, and that's runner beans, and never the twain.
+hello = beans_known | You've been up all night. You've got dew on you.
+hello = beans_on | Well? Have you had it out with him?
+hello = Don't stand on the edge. That's my edge.
+scene = beans_0 | Has somebody been in your beans?
+scene = beans_4 | I know who it is.
+ask = beans_on, !seen beans_1 | Where do I find Mr Vine? | There. Listening to a cabbage.
+ask = What do you grow? | Beans. Leeks for show. Sweet peas for Mavis. She's in there, you see. That's not for repeating.
+bye = Shut the gate. There isn't one, but shut it.
+
+[chat vine]
+hello = seen beans_4 | He came over. Through the fence. He brought his own chair.
+hello = Shh. ...Sorry. That was a worm.
+scene = beans_1 | Mr Stock thinks you're at his beans.
+ask = seen beans_4 | What are you recording now? | Two old men not talking. It's an hour and ten. I don't want to cut any of it.
+ask = Is that a microphone? | Two. One for the left ear. People forget how much goes on in the left ear.
+bye = Walk on the grass, would you? The gravel's very loud.
+
+[talk beans_0]
+on = talk stock
+once = yes
+prompt = Accept · Beans
+say = stock (angry): Every night. I come up at six and the ground's wet, and there's a boot in it. I've not watered.
+say = lara: Somebody breaks in and waters your beans?
+say = stock (angry): It's how it starts. It's him next door. He's got a machine. He records my vegetables.
+say = lara: He records them.
+say = stock: He played me a marrow.
+say = lara: And what does he say about the boots?
+say = stock (sure): I've not asked. I've not spoken to him since 1991. He put that fence six inches on my side.
+say = stock (tired): I'd sit up myself, only there's my back. Somebody's got to look, and not be seen looking.
+do = set beans_on
+do = note Have a word with Perry Vine, on the next plot
+
+[talk beans_1]
+on = talk vine
+when = beans_on
+once = yes
+prompt = Ask about the boots
+say = vine (excited): Shh. That's the lock gate, it's half a mile off, it sings about now. ...Sorry. Is it the council?
+say = lara: It's about the beans. He thinks it's you.
+say = vine (nervous): I thought it was him. I thought he walked in his sleep.
+say = vine (note): I've got it on tape. Every night, ten past eleven. Listen.
+say = -: Boots, one heavier than the other. Water out of a can, for a long time. Then a man's voice, quite low: 'There you are, my girl.'
+say = lara: That isn't Mr Stock.
+say = vine (shrug): No. It's the best thing I've ever recorded, and I daren't ask who it is.
+do = note Watch the plots after eleven at night. He should not see you
+
+[talk beans_2]
+on = hear fallow
+ear = 9.5
+when = seen beans_1, !beans_known
+once = yes
+where = sweet_plot
+prompt = Watch the plots, after eleven
+say = fallow: There you are, my girl. You've come on.
+say = fallow: Forty minutes I walk of a night, Mavis, and it's the only stop on the beat where anybody's pleased to see me.
+say = fallow: He'd say, 'Sergeant, that's trespass.' It is, too. I looked it up.
+do = set beans_known
+do = note Speak to the sergeant
+
+[talk beans_caught]
+on = auto
+npc = fallow
+when = beans_seen, !beans_known, is near fallow 14
+say = fallow (sure): You can come out. I did this for a living. I'd have heard you in slippers.
+do = set beans_known
+do = set beans_blown
+
+[zone sweet_plot]
+area = 31.0 901.2 33.4 903.6
+
+[talk beans_3]
+on = talk fallow
+when = beans_known
+once = yes
+prompt = Good evening, Sergeant
+say = lara: Good evening, Sergeant.
+say = fallow (frozen): ...Retired.
+say = lara: You're watering his beans.
+say = fallow (sorry): I'm watering Mavis. The beans get the drips. He can't lift the can, not with that back, and he'll not say so. He does the beans with a teacup. He doesn't get as far as her, and then he stands and looks at it.
+say = lara: Why at night?
+say = fallow (nod): Because he'd thank me. You don't know what that'd do to a man like Ebenezer.
+say = lara: He thinks it's Mr Vine.
+say = fallow (laugh): He would. That fence is six inches out, and it was me put it up. I've a bad eye for a line. I never found the right moment to mention it.
+say = lara: Six years.
+say = fallow (shrug): It's a quiet beat.
+do = note Tell Mr Stock. Or find a way not to
+
+[talk beans_4]
+on = talk stock
+when = seen beans_3
+once = yes
+prompt = Tell Mr Stock
+say = stock (sure): Well? Did you see him?
+say = lara: I saw who does it. He asked me not to say. He thinks you'd be ill.
+say = stock (think): ...What size of boot?
+say = lara: Regulation.
+say = -: He looks at the sweet peas for some time.
+say = stock (sad): The daft old beggar. He was stood next to me when I put her in. He held the trowel. He never said a word, and I never said thank you, and that's nine years.
+say = lara: Mr Vine has it on tape, if you'd like to hear her being watered.
+say = stock (breath): ...Is it any good?
+say = lara: It's quite moving.
+say = stock (warm): Tell the lad he can bring it over. He needn't go round. He can come through the fence.
+say = stock (hand): And that end strip's yours. It's been nobody's since Harold died. I'll not have it said I gave you nothing. I'll water it. ...No. He will.
+do = clear beans_on
+do = set own_plot
+do = befriend stock
+do = befriend vine
+do = befriend fallow
+do = note Done · Beans. The end strip on Northfield Green is yours
+
+[chat fallow]
+hello = seen beans_4 | He said thank you. I'd to go and stand behind the water butt.
+hello = Evening. Nothing to see. It's my professional opinion.
+scene = beans_3 | Good evening, Sergeant.
+ask = seen beans_4 | And the fence? | We've agreed to leave it. It's the only thing we've got to talk about.
+bye = Go home by the lit side.
+
+; ================================================================================================ 6. Wrong number
+; It begins at Croft Manor, with the telephone in the study.
+
+[npc finch]
+citizen = Albert Finch
+name = Albert Finch
+bears = old
+
+[npc porter_night]
+looks = docker 21
+name = The porter
+bears = tired
+
+[npc keane]
+looks = oldwoman 12
+name = Ada Keane
+bears = nervous
+
+; He said he would only sit down halfway. He does; but this time he gets up again.
+[occasion finch_sets_out]
+title = Halfway, and a little further
+cast = finch 132.73 770.04 -90 stand
+hours = 7..23
+when = seen wrong_2, !seen wrong_4
+
+[occasion finch_street]
+title = Number eight, Prospect Road
+cast = finch 81.05 679.31 78 wait
+hours = 9..20
+when = wrong_on
+
+[occasion porter_smokes]
+title = A cigarette outside the Infirmary
+cast = porter_night 96.47 813.29 70 smoke
+hours = 8..29
+when = wrong_on, !seen wrong_3
+
+[occasion keane_step]
+title = A doorstep by the arches
+cast = keane 131.44 764.10 90 stand
+hours = 7..22
+when = seen wrong_2, !seen wrong_3
+
+[occasion visiting]
+title = Visiting, two till four
+cast = finch 97.46 814.02 -110 stand
+cast = keane 97.10 813.30 -20 stand
+hours = 13.5..16
+when = seen wrong_4
+
+[errand wrong]
+npc = finch
+title = Wrong number
+steps = wrong_0 wrong_1 wrong_2 wrong_3 wrong_4
+secret = yes
+
+; (Not on the heels of Beatrice's call, nor while she dresses: she has been to town and back before he rings.)
+[talk wrong_0]
+on = call home
+when = contract
+once = yes
+camera = portrait
+say = finch: Is that the Infirmary?
+say = lara: I'm afraid not. This is Croft Manor.
+say = finch: No. No, it wouldn't be. I was a chemist's on Tuesday, you see, and a cinema. You get into the way of asking.
+say = lara: Whom did you want?
+say = finch: Well, you, now. Albert Finch, eight Prospect Road. I'm one digit off the hospital. People ring me up about their husbands.
+say = finch: There was a lady last night, ten past two. 'Ward Six,' she said. 'Is he comfortable?' And I said yes. I don't know why. I wanted him to be.
+say = lara: And then?
+say = finch: 'Thank you, doctor,' and she rang off. I've not slept. I've told a woman he's comfortable, and I don't know who he is.
+say = finch: I found you in the book. I thought, a house that size will have a car.
+do = set wrong_on
+do = note Albert Finch, 8 Prospect Road, Kingsmere
+
+[chat finch]
+hello = seen wrong_4 | Is it you? I knew it was you. I was going to say, 'wrong number'.
+hello = seen wrong_2, !seen wrong_4 | I know. I said I'd sit down. I did, twice.
+hello = wrong_on | You came. People say 'of course', and one doesn't expect shoes.
+hello = Is it for me? It's never for me.
+scene = wrong_1 | Mr Finch? You rang me.
+scene = wrong_4 | He's mending.
+ask = seen wrong_4 | How was visiting? | He beat me at dominoes from a lying position. She brought a flask. I had a collar on.
+ask = Do they really ring for a chemist? | And a cinema, and a man called Brian. I write them all down, with what they wanted. Six books.
+bye = Ring me by mistake, some time.
+
+[talk wrong_1]
+on = talk finch
+when = seen wrong_0
+once = yes
+prompt = Speak to Albert Finch
+say = lara: What else did she say? Anything at all.
+say = finch (think): She'd a clock behind her. It struck the quarters, only it struck them late. And a train went over, and she waited for it, the way you'd wait for somebody to finish speaking.
+say = lara: A train went over. So she lives by the arches.
+say = finch (awe): I've had that number nineteen years, and I never thought to listen to the back.
+say = lara: And Ward Six will know who isn't getting any calls.
+say = finch (sorry): I'd go myself. I'd only sit down halfway, and some kind person would bring me home.
+do = note Ask at the Infirmary who is on Ward Six
+
+[talk wrong_2]
+on = talk porter_night
+when = seen wrong_1
+once = yes
+prompt = Ask about Ward Six
+say = porter_night (smoke): I can't tell you about patients.
+say = lara: Can you tell me about their telephones?
+say = porter_night (think): ...There's a Mr Keane. Nobody rings for him. He asks every morning. 'She'll have rung,' he says, and Sister says 'I expect she did, lovey,' and she didn't.
+say = lara: She did. She got an old man in Prospect Road.
+say = porter_night (laugh): Is it that? It's one digit, that is. ...He's mending. It's his hip. He wants his other slippers, and he wants her told that the boiler needs a thump, on the left.
+say = lara: And where's the boiler?
+say = porter_night (nod): I never told you. He mends clocks. He's got one in the window, by the arches, and he's never got round to it.
+do = note Mrs Keane, by the arches. Listen for a late clock
+
+[talk wrong_3]
+on = talk keane
+when = seen wrong_2
+once = yes
+prompt = Speak to Mrs Keane
+say = keane (nervous): If it's the boiler, I've rung them.
+say = lara: It wants a thump. On the left.
+say = keane (frozen): ...Who told you that?
+say = lara: He did. He's mending. It's his hip, and he'd like his other slippers.
+say = keane (tears): I ring every night. The doctor's so kind. He always says he's comfortable. He's got a lovely voice.
+say = lara: That's Mr Finch. He's not a doctor. He's a wrong number.
+say = keane (aghast): And I kept thanking him!
+say = lara: He's been awake ever since.
+say = keane (sure): Is he on his own? ...Then he'll want feeding. Visiting's at two, and I'm not walking in there by myself holding slippers. You tell him to put a collar on.
+do = note Albert Finch has got as far as the arches. Tell him he is wanted. In a collar
+
+[talk wrong_4]
+on = talk finch
+when = seen wrong_3
+once = yes
+prompt = Tell Albert Finch
+say = finch (nervous): I sat down halfway. And a kind person asked where I was going. They always ask where I live. ...Was he? Was he comfortable?
+say = lara: He is now. His name's Keane, it's his hip, and that's his wife's door. She would like you to walk her to visiting. At two. In a collar.
+say = finch (aghast): Me? What would I say to them?
+say = lara: You've been saying it for nineteen years.
+say = finch (warm): ...I'll want to write that down.
+say = finch (sad): They're changing my number in June. I thought, that'll be that. It'd be very quiet. ...What was yours again?
+say = lara: Any time, Mr Finch. Ask for the chemist.
+do = clear wrong_on
+do = set wrong_done
+do = befriend finch
+do = note Done · Wrong number
+
+[talk wrong_again_1]
+on = call home
+once = yes
+camera = portrait
+when = wrong_done
+say = finch: Is that the chemist's?
+say = lara: Speaking.
+say = finch: Oh, good. I don't need anything. I only wanted to see if it still worked.
+say = lara: How's the hip?
+say = finch: He's walking. He came round and mended my clock. I'd not told him it was broken. I'd got used to it being ten to four.
+do = set wrong_rang
+
+[talk wrong_again_2]
+on = call home
+once = yes
+camera = portrait
+when = wrong_rang, is hour 18..24
+say = finch: It's Albert. It isn't about anything.
+say = lara: That's all right. Nor am I, just now.
+say = finch: There's a lad rang tonight, wanted the speaking clock. I hadn't the heart. I said, 'at the third stroke', and then I looked at the wall.
+say = lara: Were you right?
+say = finch: To the minute. He'd mended it, you see.
+do = set phone_wrong
+
+; ================================================================================================== 7. The milk race
+; Station Parade to the Fish Market in five minutes, in a milk float. Then somebody waves.
+
+[npc hamid]
+citizen = Hamid Farooqi
+name = Hamid Farooqi
+bears = merry
+
+[npc damir]
+citizen = Damir Begic
+name = Damir Begic
+
+[npc asante]
+citizen = Comfort Asante
+name = Comfort Asante
+bears = brisk
+follows = with_asante 1.4
+
+[npc father]
+looks = youngman 18
+name = A young man with a kettle
+bears = nervous
+
+[car milk_float]
+kind = milk_float
+at = 77.40 884.14 71
+when = !own_float
+name = The milk float
+
+[car your_float]
+kind = milk_float
+at = 77.40 884.14 71
+when = own_float
+name = Daisy
+
+[occasion rank]
+title = The rank at the station
+cast = hamid 73.35 885.40 -93 lean
+cast = damir 71.88 885.32 87 stand
+hours = 6..24
+also = float_race
+
+[occasion midwife]
+title = Somebody waves
+cast = asante 144.63 656.01 57 wave
+hours = 0..24
+when = float_race, !with_asante, !float_born
+
+[occasion kettle_man]
+title = A kettle on Hope Street
+cast = father 85.05 589.34 76 pace
+hours = 0..24
+when = float_race, seen float_1, !seen float_4
+
+[errand float]
+npc = hamid
+title = The milk race
+steps = float_0 float_1 float_2 float_3 float_news float_4
+
+[watch float_clock]
+when = float_race, !float_turned
+seconds = 300
+over = float_lost
+title = The Fish Market
+
+[watch float_birth]
+when = with_asante, !float_born
+seconds = 200
+over = born_early
+title = Hope Street
+
+[zone hail]
+area = 134 648 156 667
+
+[zone hope_street]
+area = 79.5 581 89 593
+
+[zone fish_market]
+area = 148 636 160 647.5
+
+[chat hamid]
+hello = seen float_4 | Here she is, the milk lady!
+hello = float_race | You've still got the clock running, you know.
+hello = Taxi? No? Good, I'm on my break till Friday.
+scene = float_0 | Are you two arguing about a map?
+scene = float_4 | I'm late.
+ask = seen float_4 | How's Daisy? | Three kilos and a voice. Her father rings the rank every day to tell us. He's got the number by heart.
+ask = Do you like nights? | You see the town with its shoes off.
+bye = Mind the bollard. It isn't new, it's only never been there before.
+
+[chat damir]
+hello = seen float_4 | I have drawn your second journey. It is shorter than the first. This is not possible, but I like it.
+hello = Good day. He is about to tell you it takes four minutes.
+ask = Were you a teacher? | Of geography. Then my country changed its shape, and I had to buy new maps.
+bye = Turn left where he says right.
+
+[talk float_0]
+on = talk hamid
+once = yes
+prompt = Accept · The milk race
+say = hamid (laugh): Four minutes. Station to the Fish Market. I've done it in four minutes with a man being sick.
+say = damir (calm): It is not possible, with the lights on the Ringway. I have drawn it.
+say = hamid (laughs): He's drawn it! Any fool could do it in a taxi.
+say = lara: And in something else?
+say = damir (point): There is a milk float. It has been there since six. The milkman is having his eyes tested.
+say = hamid (excited): Twenty pounds says nobody gets that to the Fish Market in five minutes!
+say = lara: Is the key in it?
+say = damir (sorry): It is a milk float. I do not think it has ever been stolen. I do not think that anybody has thought of it.
+do = set float_race
+do = note Station to the Fish Market, in the milk float. Five minutes
+
+[talk float_1]
+on = enter hail
+captions = yes
+when = float_race
+once = yes
+where = hail
+prompt = To the Fish Market!
+say = asante: Stop! Please, stop! Is that thing going anywhere?
+say = asante: I am a midwife. I have a puncture, and Mrs Osei has not.
+
+[talk float_2]
+on = auto
+captions = yes
+when = seen float_1, float_race, is near asante 9, is still
+once = yes
+where = asante
+prompt = Stop for the midwife
+say = lara: Get in. Mind the gold tops.
+say = asante: Hope Street! It is four minutes, or it is a story she will tell him all his life.
+say = asante: Where were you going?
+say = lara: Nowhere that won't keep.
+do = set with_asante
+do = set float_turned
+do = note Hope Street. Now
+
+[talk float_3]
+on = enter hope_street
+captions = yes
+when = with_asante, is still
+once = yes
+where = hope_street
+prompt = Hope Street
+say = asante: Here! Here, it is this one! Keep the engine running!
+say = lara: It hasn't got one.
+do = clear with_asante
+do = set float_born
+do = note Wait for news. There is a young man with a kettle
+
+[talk float_news]
+on = talk father
+when = seen float_3
+once = yes
+prompt = Ask the young man
+say = father (nervous): She said hot water. I've got hot water. Nobody's taken it off me.
+say = lara: I think it's to keep you busy.
+say = -: Upstairs, somebody very new expresses an opinion.
+say = father (frozen): That's... is that ours?
+say = lara: I should go up. Leave the kettle.
+say = father (cheer): What's it say on your... Daisy! It says Daisy, on the front! We couldn't think of one! We've been sat here nine months!
+do = note Go back to the rank. You have lost twenty pounds
+
+[talk float_4]
+on = talk hamid
+when = seen float_news
+once = yes
+prompt = Admit defeat
+say = hamid (laughs): Where have you been? Where's my fish?
+say = lara: Hope Street.
+say = damir (think): That is not on the way.
+say = lara: Comfort Asante had a puncture. It's a girl. She's called Daisy.
+say = hamid (frozen): ...On the milk?
+say = damir (sure): Then it was two journeys, and I had drawn only one. The bet is void.
+say = hamid (warm): It isn't void, she lost it. She lost it beautiful. I was born in the back of a lorry, outside Mirpur. My father never got the driver's name. Every fare I've had, I've looked at them and thought, is it you?
+say = hamid (hand): Twenty pounds. And the float's yours. The milkman can't see the end of it, they've told him. He says it's to go to somebody who'll open her up.
+do = clear float_race
+do = set own_float
+do = pay 20
+do = befriend hamid
+do = befriend damir
+do = befriend asante
+do = note Done · The milk race. Daisy stands by the station
+
+; ========================================================================================= 8. As long as she floats
+; The houseboats above the Old Bridge. A boat that must not sink, and has a secret about that.
+
+[npc hask]
+citizen = Wilhelmina Hask
+name = Wilhelmina Hask
+bears = cross
+
+[npc sprake]
+citizen = Walter Sprake
+name = Walter Sprake
+
+[zone hull]
+area = -38 731.8 -27 736.1
+height = 4900 8200
+
+[occasion mooring]
+title = The end boat
+cast = hask -32.67 736.28 157 stand
+hours = 7..22
+also = floats_on
+
+[occasion tug_berth]
+title = The Dorothy Mae
+cast = sprake 173.04 728.46 -36 smoke
+hours = 6..22
+also = floats_on
+
+[errand floats]
+npc = hask
+title = As long as she floats
+steps = floats_0 floats_1 floats_2 floats_3 floats_4
+
+[prop your_skiff]
+model = boat_row
+at = -21.5 735.60 66 5120
+when = own_berth
+
+[watch floats_clock]
+when = floats_on, !floats_found
+seconds = 240
+over = floats_late
+title = The Nordlys
+
+[chat hask]
+hello = seen floats_4 | She moves! All night she moves. I have to hold on to my soup.
+hello = floats_on | You are dripping. Good. That means you've been looking.
+hello = If you're from the marina, you can swim home.
+scene = floats_0 | Your boat's a little low at the back.
+scene = floats_2 | I found the hole.
+scene = floats_4 | Mr Sprake says to hold on to something.
+ask = floats_on, !floats_found | Where do I look? | At the stern, under the water. If you find a teaspoon, it's mine.
+ask = Who's Oscar? | My husband. He drowned in 1973, in the bath at his sister's. He'd never have done it here.
+bye = Don't wave from the bridge. I'll only wave back, and I've things in my hands.
+
+[chat sprake]
+hello = seen floats_4 | Nine knots! I've had a letter. I've had it framed.
+hello = If you want a tow, you want the other tug, and they've sold it.
+scene = floats_3 | I need a pump.
+ask = Is she yours? | The Dorothy Mae? I'm hers. She's older, and she's got the papers.
+bye = Mind that rope. It's got plans.
+
+[talk floats_0]
+on = talk hask
+once = yes
+prompt = Accept · As long as she floats
+say = hask (angry): Come here, and keep your voice down. She's taking water.
+say = lara: How fast?
+say = hask (nervous): It was over the second step at breakfast. Now I sit with my feet on the table, like an American.
+say = lara: You could come ashore.
+say = hask (sure): There's nine boats here, and one paper. It says we may lie here 'for as long as she floats'. She. Mine. If the Nordlys goes down, we all go. And there's a man coming at noon, with a camera.
+say = hask (sorry): It'll be at the stern, under the line. I'd go down myself. I'm sixty-seven, and I've only just got warm.
+do = set floats_on
+do = note Dive by the stern of the Nordlys and find the leak
+
+[talk floats_1]
+on = enter hull
+captions = yes
+when = floats_on, is swimming
+once = yes
+where = hull
+prompt = Look under the stern
+say = lara: A hole as wide as a thumb, and a brass stake in it, with a number. Somebody has surveyed her.
+say = lara: And mud. ...She isn't floating on anything. She's sitting on the river.
+do = set floats_found
+do = note Tell Mrs Hask. Perhaps she should sit down first
+
+[talk floats_2]
+on = talk hask
+when = floats_found
+once = yes
+prompt = Tell Mrs Hask
+say = lara: There's a survey stake through the hull, with the marina's number on it.
+say = hask (angry): I heard them! Tapping! I thought it was the pipes.
+say = lara: There's something else. How long is it since she moved?
+say = hask (proud): She doesn't move. That's what's so good about her. Oscar put her here in 1971, and she's been as steady as a church.
+say = lara: She would be. She's standing on the bottom.
+say = hask (frozen): ...Say that again.
+say = lara: She isn't sinking, Mrs Hask. She sank. About twenty-six years ago. Four feet, in the dark, and nobody noticed.
+say = hask (laugh): Oscar did. He went very quiet that winter. He said, 'Mina, I think she's settled.'
+say = hask (aghast): 'For as long as she floats.' And a man with a camera!
+say = lara: Then she'd better float. Who has a pump?
+say = hask (sure): Walter Sprake, on the Dorothy Mae, by the lower quay. Don't tell him what it's for. ...Tell him what it's for.
+do = note Walter Sprake, on the tug Dorothy Mae
+
+[talk floats_3]
+on = talk sprake
+when = seen floats_2
+once = yes
+prompt = Ask for a pump
+say = lara: Wilhelmina Hask's boat has been on the bottom since 1971.
+say = sprake (laughs): Oh, aye. We know that. The whole river knows that.
+say = lara: She didn't.
+say = sprake (warm): Nobody had the heart. She'd come up after a gale and pat the old boat for behaving. ...Is it the marina?
+say = lara: Noon. With a camera.
+say = sprake (think): A pump won't lift her. Mud's got hold of her like a mother-in-law. You want the top of the tide, and a pump, and something big going past far too fast.
+say = lara: And where would one find something big?
+say = sprake (proud): You're stood next to her. It's four knots past the moorings. I'll be doing nine. Get on. You can tell Mina to hold on to something.
+do = fade out 600
+do = put lara -30.36 737.22 2560 -112
+do = wait 1100
+do = fade in 700
+do = note Mr Sprake is turning round. Tell Mrs Hask to hold on
+
+[talk floats_4]
+on = talk hask
+when = seen floats_3
+once = yes
+prompt = Tell her to hold on
+say = hask (sure): I've plugged the hole. With a Christmas pudding. It's from 1984, nothing will get through that.
+say = -: Something goes by on the river, a good deal faster than anything ought to. The water gets up and has a look at the bank.
+say = hask (frozen): Oh. Oh! The kettle's moved!
+say = lara: She's off.
+say = hask (tears): I'm seasick. In my own kitchen. After twenty-six years!
+say = hask (proud): He can bring his camera. He can bring two. She floats!
+say = hask (hand): You'll have the end berth. Nobody's had it since the Perrys. There's only a skiff on it, but she's dry. ...Mostly dry.
+do = clear floats_on
+do = set own_berth
+do = befriend hask
+do = befriend sprake
+do = note Done · As long as she floats. The end berth is yours
+
+; ================================================================================================== 9. Mr Soot
+; A parrot with a very good ear, on top of things. A van to climb on, a lift to ride in, and a ferry terminal.
+
+[npc tuck]
+citizen = Orville Tuck
+name = Orville Tuck
+bears = nervous
+
+[npc mills]
+citizen = Loretta Mills
+name = Loretta Mills
+
+[npc parrot]
+citizen = yes
+name = Mr Soot
+
+[car parrot_van]
+kind = van_large
+at = -133.60 820.81 80
+tint = e8e8e0
+when = !parrot_away
+
+[prop bird_van]
+model = nod_crow
+at = -133.60 820.81 200 860
+scale = 1.5
+tint = a8a8ac
+when = parrot_on, !parrot_up
+
+[prop bird_kestrel]
+model = nod_crow
+at = -148.65 509.28 200 -18862
+scale = 1.5
+tint = a8a8ac
+when = parrot_up, !parrot_away
+
+[prop bird_ferry]
+model = nod_crow
+at = 218.70 790.60 160 1880
+scale = 1.5
+tint = a8a8ac
+when = parrot_away, !seen parrot_4
+
+[prop bird_after]
+model = nod_crow
+at = 218.05 790.75 200 1872
+scale = 1.5
+tint = a8a8ac
+when = seen parrot_4, is hour 18..21
+
+[zone van_roof]
+area = -136.6 819.0 -130.6 822.6
+height = 500 1120
+pin = 860
+
+[zone kestrel_balcony]
+area = -150.2 507.8 -147.3 510.6
+height = -18750 -18050
+pin = -18400
+
+[occasion called_out]
+title = Called to the barrier
+cast = tuck 217.75 790.71 90 stand
+hours = 0..24
+when = seen parrot_3, !seen parrot_4
+
+[occasion sweep]
+title = A sweep without a parrot
+cast = tuck -134.57 817.51 166 lookup
+hours = 7..20
+when = !parrot_away
+also = parrot_on
+
+[occasion tannoy]
+title = The voice of the ferry
+cast = mills 218.44 790.71 178 papers
+hours = 6..22
+when = parrot_away, !seen parrot_4
+
+[occasion six_o_clock]
+title = Six o'clock, at the barrier
+cast = mills 218.44 790.71 -90 stand
+cast = tuck 217.75 790.71 90 stand
+hours = 18..21
+when = seen parrot_4
+
+[errand parrot]
+npc = tuck
+title = Mr Soot
+steps = parrot_0 parrot_1 parrot_2 parrot_3 parrot_4
+
+[chat tuck]
+hello = seen parrot_3, !seen parrot_4 | That was my name. Over the whole harbour. Did you hear it?
+hello = parrot_on | Is he up there? I can't look. Is he up there?
+hello = Have you ever lost something that can answer back?
+scene = parrot_0 | What are you looking for on the roofs?
+scene = parrot_4 | You were quick.
+ask = parrot_on, !parrot_up | Where would he go first? | The nearest high thing. He starts with vans. There's usually one parked in the Close.
+ask = seen parrot_4 | Did you say it? | I said it. It rained, so I mentioned that as well.
+ask = Are you really a sweep? | Chimneys and weddings. It's nine weddings to one chimney now. They like the brush.
+bye = If he asks for a biscuit, it's a trick. He's had one.
+
+[chat mills]
+hello = seen parrot_4 | He was early. He's never been early for the weather.
+hello = Good afternoon, Night Star Ferries. Sorry. I can't turn it off.
+scene = parrot_3 | Is that parrot bothering you?
+ask = Is that your voice on the tannoy? | Twelve years. They want a tape. A tape's never had to say sorry and mean it.
+bye = Mind the gap. There isn't one, but it's nice to be asked.
+
+[talk parrot_0]
+on = talk tuck
+once = yes
+prompt = Accept · Mr Soot
+say = tuck (nervous): You've not seen a parrot.
+say = lara: Not lately.
+say = tuck: Grey. About so big. Answers to Mr Soot, when it suits him. He's been up every chimney in this town, and he's never once gone without me.
+say = lara: What frightened him?
+say = tuck (sorry): I did. I was practising something. Out loud.
+say = lara: Practising what?
+say = tuck (no): It's private. The trouble is, he's got a very good ear.
+say = tuck (point): He likes to be the highest thing there is. I'd go up, only I've not been right with heights since the gasworks. A sweep! Don't tell anybody.
+do = set parrot_on
+do = note Look for Mr Soot on top of things. He begins with vans
+
+[talk parrot_1]
+on = enter van_roof
+captions = yes
+when = parrot_on
+once = yes
+where = van_roof
+prompt = On the roof of the van
+say = parrot: Loretta!
+say = lara: I'm afraid not.
+say = parrot: Loretta. It's about the weather. ...No. No. Start again, Orville.
+say = -: He looks at you with one eye, thinks better of it, and goes up.
+do = set parrot_up
+do = note He has gone for something higher. Kestrel House has a lift, and Mr Ollerton has a balcony
+
+[talk parrot_2]
+on = enter kestrel_balcony
+captions = yes
+when = parrot_up
+once = yes
+where = kestrel_balcony
+prompt = The balcony at Kestrel House
+say = parrot: Loretta, I've been meaning to say. Have a biscuit. Loretta, I've been meaning to say.
+say = lara: Go on.
+say = parrot: What if she laughs, Mr Soot? What if she laughs?
+say = lara: Then you've made her laugh.
+say = parrot: ...Bing, bong. Night Star Ferries regrets.
+say = -: He goes off across the town towards the harbour, like somebody with an appointment.
+do = set parrot_away
+do = note Night Star Ferries. The ferry terminal
+
+[talk parrot_3]
+on = talk mills
+when = parrot_away
+once = yes
+prompt = Ask about the parrot
+say = mills (frozen): Is this yours? It's been sat there since dinner, proposing.
+say = lara: To you?
+say = mills (laugh): Four times. It's very well put. It stops for biscuits.
+say = parrot: Loretta, I've been meaning to say.
+say = mills (warm): I know that voice. That voice has been coming here about the weather since Christmas. He's got as far as hail.
+say = lara: He's at home, not looking up.
+say = mills (sure): Well, I'll not be proposed to by a bird. He's to say it himself. ...One moment.
+say = mills: Bing, bong. Would Mr Orville Tuck come to the barrier, please. Mr Tuck, to the barrier. He can bring the biscuits.
+say = lara: Will he hear that?
+say = mills (proud): They hear it in Denmark.
+do = fade out 600
+do = put lara 216.69 790.59 2516 84
+do = wait 1300
+do = fade in 700
+do = note Orville Tuck has come to the barrier. Out of breath
+
+[talk parrot_4]
+on = talk tuck
+when = seen parrot_3
+once = yes
+prompt = Speak to Orville Tuck
+say = tuck (breath): They said my name. She said my name. What's he told her?
+say = lara: All of it. With the pauses.
+say = tuck (aghast): No.
+say = lara: Four times.
+say = tuck (sad): Then that's that. ...Did she laugh?
+say = lara: Yes.
+say = tuck (breath): Ah.
+say = lara: And then she called you.
+say = tuck (frozen): ...She laughed, and then she called me?
+say = lara: In that order.
+say = tuck (cheer): What do I say? No. I know what I say. Everybody knows what I say! ...You'll never pay for a chimney again. How many have you got?
+say = lara: Thirty-one.
+say = tuck (think): ...Ah.
+do = clear parrot_on
+do = befriend tuck
+do = befriend mills
+do = note Done · Mr Soot. He is there every day now, at six
+
+; ================================================================================================= 10. Not Mondays
+; A bus stop no bus comes to. Then one does.
+
+[npc tibbs]
+citizen = Marjorie Tibbs
+name = Marjorie Tibbs
+
+[npc pottinger]
+looks = oldwoman 5
+name = Mrs Pottinger
+bears = old
+follows = bus_on 1.8
+
+[npc dodd]
+looks = oldman 8
+name = Mr Dodd
+bears = old
+follows = bus_on 2.9
+
+[car town_bus]
+kind = bus_single
+at = 77.13 549.26 -84
+name = The bus
+
+[prop stop_bench]
+model = bench
+at = 82.62 547.55 -120
+
+[prop stop_sign]
+model = signpost
+at = 81.70 549.10 0
+scale = .8
+
+[zone bus_stop]
+area = 72 540 86.5 554
+
+[zone pier_front]
+area = 133 573 160 594
+
+[occasion stop]
+title = A bus stop on Garibaldi Street
+cast = tibbs 82.16 546.22 15 stand
+hours = 9..19
+also = bus_go
+
+[occasion waiting]
+title = Running late
+cast = pottinger 82.45 547.10 -120 sit
+cast = dodd 82.85 547.95 -120 sit
+hours = 9..18.5
+when = !seen bus_3
+also = bus_go
+
+[occasion again]
+title = Not Mondays
+cast = pottinger 82.45 547.10 -120 sit
+cast = dodd 82.85 547.95 -120 sit
+days = tue wed thu fri sat sun
+hours = 10..17
+when = seen bus_4
+
+[errand bus]
+npc = tibbs
+title = Not Mondays
+steps = bus_0 bus_1 bus_2 bus_3 bus_4
+
+[watch bus_knocks]
+when = bus_on, is driving town_bus
+knocks = 7
+over = bus_rough
+title = Two passengers
+
+[chat tibbs]
+hello = seen bus_4 | He's put it in the timetable. In biro. 'Not Mondays.'
+hello = bus_go | It's stood round the corner, love. I'm not suggesting anything.
+hello = You can sit down, love, but there's no bus.
+scene = bus_0 | There's a sign.
+scene = bus_4 | They seem quieter.
+ask = seen bus_4 | Do they remember? | She asks him every morning what he said. He tells her. It's new every time.
+ask = Who put the stop here? | Alf and my Ken. It's a real sign. We found it. It was attached to a post, but we found it.
+bye = Mind how you go. The next one's in nineteen eighty-three.
+
+[talk bus_0]
+on = talk tibbs
+once = yes
+prompt = Accept · Not Mondays
+say = tibbs (warm): It's for them from Larchmount, the home. They want to go back where they lived, and where they lived's a car park, mostly. So they come and wait here.
+say = tibbs: I come out and I say it's running late, and would they like a cup of tea. By the time it's poured, they're not going anywhere.
+say = lara: That's kind.
+say = tibbs (sad): It's Mrs Pottinger. She's cottoned on. She said to me this morning, 'Marjorie, I don't believe there is a bus.' And I hadn't an answer. I've never told one of them they're mistaken, and she wasn't.
+say = lara: Where does she want to go?
+say = tibbs: Once round. That's all she ever says. 'I only want to go once round.'
+say = tibbs (point): There's a driver leaves his on the corner while he has his dinner. I'm not suggesting anything.
+say = lara: Is it the right number?
+say = tibbs (shrug): Love, it's a bus.
+do = set bus_go
+do = note Bring the bus to the stop
+
+[talk bus_1]
+on = enter bus_stop
+captions = yes
+when = bus_go, is driving town_bus, is still, is near pottinger 16
+once = yes
+where = town_bus
+prompt = Bring the bus to the stop
+say = pottinger: It's here! Marjorie, it's here! I told you it was only late.
+say = tibbs: So it is. Mind the step.
+say = dodd: Does this go round?
+say = lara: Once.
+do = set bus_on
+do = note Once round. The pier, and home. Gently
+
+[talk bus_2]
+on = enter pier_front
+captions = yes
+when = bus_on, is driving town_bus
+once = yes
+where = pier_front
+prompt = The pier
+say = pottinger: Slow down, driver. That's the pier. That's where I told him yes.
+say = dodd: You never told me yes.
+say = pottinger: I did so, Walter Dodd. Nineteen fifty-one. And you said, 'What did you say?', because of the band, and then you went to Canada.
+say = dodd: ...What did you say?
+say = pottinger: I said yes, you great lump.
+say = -: Nobody says anything as far as the Grand Hotel.
+do = note And home, to the stop
+
+[talk bus_3]
+on = enter bus_stop
+captions = yes
+when = seen bus_2, bus_on, is driving town_bus, is still
+once = yes
+where = bus_stop
+prompt = Home, to the stop
+say = dodd: Is this us?
+say = pottinger: This is us. Thank you, driver. It was a lovely bus.
+say = pottinger: You want to go again, tomorrow. In case you forget what I said.
+do = clear bus_on
+do = clear bus_go
+do = note A word with Marjorie Tibbs
+
+[talk bus_4]
+on = talk tibbs
+when = seen bus_3
+once = yes
+prompt = A word with Marjorie Tibbs
+say = tibbs (tears): They're holding hands. What did you do?
+say = lara: I drove slowly past a pier.
+say = tibbs (sad): She'll have forgotten by teatime, you know. They both will.
+say = lara: Then they'll have to go again.
+say = tibbs (laugh): Not Mondays. He's got the chiropodist.
+say = tibbs (hand): Here's the spare key. The driver says he can't have left it in, he'd get the sack. So it must be yours.
+do = set own_bus
+do = befriend tibbs
+do = note Done · Not Mondays. The bus is on the corner of Garibaldi Street
+
+; ============================================================================================== 11. The key he made
+; A bench before a bank, a night watchman, and thirty years of chewing gum.
+
+[npc marks]
+citizen = Leopold Marks
+name = Leopold Marks
+bears = old
+
+[npc tapp]
+citizen = Wilfred Tapp
+name = Wilfred Tapp
+route = 82.30 777.30 14 169
+route = 80.25 777.30 0
+route = 78.12 777.60 6 200
+route = 76.88 777.50 8 45
+route = 78.12 777.60 0
+route = 80.25 777.30 0
+
+[prop bank_bench]
+model = bench
+at = 76.73 772.90 40
+
+[zone bench_seat]
+area = 75.6 771.8 77.9 774.0
+
+[occasion safe]
+title = An old man who looks at hands
+cast = marks 33.08 799.62 -6 sit
+hours = 10..21
+also = key_on
+
+[occasion round]
+title = Every door on The Walls
+cast = tapp 82.30 777.30 169 wait
+hours = 21..29
+when = key_on, !key_known
+
+[occasion waltz]
+title = A very good floor
+cast = tapp 82.30 777.30 169 dance
+hours = 21..29
+when = key_known
+chance = 60
+
+[errand key]
+npc = marks
+title = The key he made
+steps = key_0 key_1 key_2 key_3
+
+[prop marks_bench]
+model = bench
+at = 33.08 799.62 -6
+
+[watch key_watch]
+when = key_on, !key_have, is hour 21..29, is near tapp 26
+seen_by = tapp 12
+over = key_seen
+title = Mr Tapp
+
+[chat marks]
+hello = seen key_3 | What have you put back today?
+hello = key_on | He goes round and round. There is a moment when he looks at the post office.
+hello = Good day. You have your gloves on. That is either cold or professional.
+scene = key_0 | Were you looking at my hands?
+scene = key_3 | I sat on your bench.
+ask = Were you ever caught? | Never. So I can't tell anybody I was good. It's a lonely sort of success.
+bye = Shake my hand. ...There. That's your watch, you had better take it.
+
+[talk key_0]
+on = talk marks
+once = yes
+prompt = Accept · The key he made
+say = marks (calm): You have good hands. Forgive me, it was my trade. I opened things.
+say = lara: Things that were yours?
+say = marks (laugh): In 1969 I opened the Savings Bank, on The Walls. I took nothing. One wants to know whether one can.
+say = marks (sorry): I made a key for it. I couldn't take it home, my wife turned out pockets. So I put it under the seat of the bench outside, with chewing gum. American. The best.
+say = lara: And it's still there.
+say = marks (sad): In June they drill the vault, and then there's nothing left for it to open. I'd like to hold it once more. I'm seventy-five. My knees are ninety.
+say = lara: You could simply sit down on it.
+say = marks (nervous): There is Mr Tapp. He tries every door on that street, all night. He's my friend. He'd ask what I was feeling for, and I have never lied to him.
+do = set key_on
+do = note The bench before the Savings Bank on The Walls, after nine at night. Mr Tapp must not see
+
+[talk key_1]
+on = use bench_seat
+captions = yes
+when = key_on, !key_seen, is hour 21..29
+once = yes
+prompt = Feel under the seat
+say = lara: Gum. Gum. More gum. This is practically geology.
+say = lara: ...Ah. 1969.
+do = set key_have
+do = note Take the key to Mr Marks. Go quietly
+
+[talk key_caught]
+on = auto
+npc = tapp
+when = key_seen, !key_have
+say = tapp (sure): Evening, miss. Bank's shut. It's been shut since half past three.
+say = lara: I was admiring the bench.
+say = tapp (nod): It's a good bench. You carry on admiring it. I'll be by the post office a while. I generally am, about now.
+do = clear key_seen
+do = set key_have_leave
+
+[talk key_leave]
+on = use bench_seat
+captions = yes
+when = key_have_leave, !key_have
+prompt = Feel under the seat
+say = lara: He's looking at the post office. He's looking at it very hard.
+do = play key_1
+
+[talk key_2]
+on = hear tapp
+when = key_have
+once = yes
+where = tapp
+prompt = Walk past Mr Tapp
+say = tapp: One, two, three. One, two, three. Mind the cash desk. ...It's a very good floor, in there.
+say = tapp: It's all right, miss. I know what you've got. He'd had a sherry, in 1983, and he told me. He doesn't remember telling me.
+say = tapp: Fourteen years I've been sitting on that bench, so nobody else would find it. Give him my best.
+do = set key_known
+do = note Leopold Marks, Candlewick Lane
+
+[talk key_3]
+on = talk marks
+when = seen key_2
+once = yes
+prompt = Give him the key
+say = lara: Your key.
+say = marks (frozen): ...She's so small. I remembered her bigger.
+say = lara: Mr Tapp sends his best. He's known since 1983.
+say = marks (laugh): He... fourteen years? And I've crossed the road with my hat down!
+say = marks (sad): You think you're carrying a thing by yourself.
+say = marks (hand): Take it. The bank changed its lock in 1974. I read it in the paper, I was hurt. But it's a good pattern, and I've filed it a little, just now, while we talked. There isn't a shop door in this town it wouldn't persuade.
+say = lara: I'm not sure you ought to give me that.
+say = marks (sure): You'll put things back. I told you. I looked at your hands.
+do = clear key_on
+do = set key_all
+do = befriend marks
+do = befriend tapp
+do = note Done · The key he made. It opens any shop in Kingsmere, at any hour
+
+; ====================================================================================================== 12. Lamps
+; A wet or foggy night by the harbour. The only telephone on the quay rings.
+
+[npc dray]
+citizen = Malcolm Dray
+name = Malcolm Dray, Coast Radio
+
+[npc skipper]
+looks = docker 14
+name = The skipper
+bears = tired
+
+[npc lad]
+looks = youngman 9
+name = The lad
+bears = nervous
+
+[car quay_car]
+kind = estate
+at = 159.90 659.95 125
+tint = 5a6a78
+when = lamps_on, !seen lamps_2
+name = A car with lamps
+
+[prop crabber]
+model = fish_crabber
+at = 229.5 664.0 60 5120
+when = lamps_ashore
+
+[prop porch_lamp]
+model = nod_lantern
+at = 8.30 718.90 0 1990
+when = own_lamp
+
+[zone harbour_box]
+area = 152 652 184 686
+
+[zone mole_end]
+area = 219 663 232 674
+
+[occasion two_men]
+title = Two men and forty pounds of whiting
+cast = skipper 226.40 669.70 -135 stand 2560
+cast = lad 226.95 669.10 -120 sorry 2560
+hours = 0..24
+when = lamps_ashore, !seen lamps_2
+
+[errand lamps]
+npc = dray
+title = Lamps
+steps = lamps_0 lamps_1 lamps_2
+secret = yes
+
+[talk lamps_ring_rain]
+on = enter harbour_box
+captions = yes
+when = is hour 19..30, is rain, !seen lamps_0, !phone_lamps, !phone_lamps_told
+do = set phone_lamps
+
+[talk lamps_ring_fog]
+on = enter harbour_box
+captions = yes
+when = is hour 17..32, is fog, !seen lamps_0, !phone_lamps, !phone_lamps_told
+do = set phone_lamps
+
+[talk lamps_0]
+on = auto
+captions = yes
+when = phone_lamps_told
+do = set lamps_on
+do = note A car, to the end of the mole, lamps to the sea. Two men in a boat are looking for a light
+
+[watch lamps_clock]
+when = lamps_on, !lamps_lit
+seconds = 270
+over = lamps_late
+title = The light on the mole
+
+[talk lamps_1]
+on = enter mole_end
+captions = yes
+when = lamps_on, is driving, is still
+once = yes
+where = mole_end
+prompt = The end of the mole, lamps to the sea
+say = lara: There's a torch. Too far left. They're coming in on the wrong side of it.
+do = set lamps_lit
+do = note Stay as you are. Let them find you
+
+[watch lamps_hold]
+when = lamps_lit, !lamps_seen, is driving, is still
+seconds = 24
+over = lamps_seen
+title = Stay as you are
+
+[talk lamps_seen_talk]
+on = auto
+captions = yes
+when = lamps_seen, !lamps_ashore
+say = lara: They've turned. Come on. A bit more. ...That's it.
+do = fade out 700
+do = set lamps_ashore
+do = wait 900
+do = fade in 700
+do = note Two men have come ashore
+
+[talk lamps_2]
+on = talk skipper
+when = lamps_ashore
+once = yes
+prompt = Good evening
+say = skipper (tired): Who's that? Is it the council?
+say = lara: It's a car.
+say = skipper (laughs): It's a beauty. We'd the lighthouse on the wrong side, and then we'd no lighthouse, and then there's two of them, side by side, low down. I said to the lad, that's either a car or the end of the world.
+say = lad (nervous): I said it was a car.
+say = skipper: He said it was a car. He's not stopped saying it.
+say = lara: What happened to your radio?
+say = lad (sorry): I was showing him the stars. I was pointing with it.
+say = skipper (shrug): It's in the Plough now. ...We've no money. We've forty pounds of whiting and we've this.
+say = skipper (hand): My father's lamp. It's been wet, and it's been dropped, and it's never gone out. Hang it by your door, so there's one that doesn't.
+do = clear lamps_on
+do = set own_lamp
+do = set lamps_done
+do = note Done · Lamps. The skipper's lamp hangs by your door on Bankside
+
+[talk lamps_after]
+on = call home
+once = yes
+camera = portrait
+when = lamps_done
+say = dray: This is the coast station. Dray speaking. You're the lady with the lamps.
+say = lara: Are they all right?
+say = dray: Dry. The lad's been in to apologise to the radio.
+say = dray: I only rang to say 'message received'. One's supposed to, and I don't believe I did. I'd eleven other boxes ringing.
+say = lara: Message received, Mr Dray.
+say = dray: Thank you. ...Nobody's ever said it back.
+do = befriend dray
+
+; ============================================================================================ 13. A perfectly good G
+; The first drive to Kingsmere: a hatchback on the verge of the A37. It asks for the three things a stranger to all this needs, a word with
+; somebody, a thing looked into, another opened, and holds nobody up: once Lara has sat in the Copper Kettle, somebody else has stopped.
+
+[npc olive]
+looks = woman 14
+name = Olive Tranter
+look = 4
+
+[car tuner_car]
+kind = hatch80
+at = 84.30 302.00 58          ; (the lane beside it gives the pose: its middle stands at 83.23 302.75)
+tint = 7f9a86
+stalled = yes
+when = prologue, door_open, !briefed, !seen olive_4
+
+[occasion olive_a37]
+title = A car on the verge
+cast = olive 83.67 303.80 149 think 1165
+when = prologue, door_open, !briefed, car_tuner_car, !seen olive_4
+
+[occasion olive_town]
+title = The piano tuner
+cast = olive 18.61 574.12 91 stand
+days = tue fri
+hours = 10..17
+when = seen olive_4, hired
+
+[zone olive_bonnet]
+area = 83.34 302.49 85.04 304.19
+height = 200 1800
+
+[zone olive_boot]
+area = 81.43 301.32 83.13 303.02
+height = 200 1800
+
+[errand olive]
+npc = olive
+title = A perfectly good G
+steps = olive_0 olive_1/olive_gone olive_2/olive_gone olive_3/olive_gone
+
+[chat olive]
+hello = seen olive_4 | Still a G. I check at every junction.
+hello = seen olive_2 | Well? Is it going to live?
+hello = seen olive_0 | It's only ticking now. In no particular key.
+hello = Oh, good. A person.
+scene = olive_0 | Has it broken down?
+scene = olive_3 | Try it now.
+ask = What's in all those cases? | Forks. You strike one, it tells you the truth, and then you tell the owner something kinder.
+ask = seen olive_4 | How is the vicar? | Playing softly. The parish is delighted.
+bye = Mind the road. It hums, but it doesn't look.
+
+[talk olive_0]
+on = talk olive
+when = !seen olive_4
+once = yes
+prompt = Ask what has happened
+say = olive: It was a perfectly good G all the way up the hill. Then it went flat, and then it went to steam.
+say = lara: You've an ear for it.
+say = olive: I tune pianos. I can hear what's wrong with anything. I just can't do anything about it.
+say = olive: I gave it my tea. It seemed to help one of us.
+do = note Look under the bonnet
+
+[talk olive_1]
+on = use olive_bonnet
+npc = olive
+when = seen olive_0, car_tuner_car
+once = yes
+prompt = Look under the bonnet
+say = lara: There. The top hose has split. And it smells of bergamot.
+say = olive: What does one do for a hose?
+say = lara: Bandage it. What have you got in the boot?
+say = olive: Felt. And about a mile of piano wire.
+do = note Fetch the felt and the wire from the boot
+
+[talk olive_2]
+on = use olive_boot
+npc = olive
+when = seen olive_1, car_tuner_car
+once = yes
+prompt = Open the boot
+say = lara: Felt round the hose, wire round the felt.
+say = olive: That's best hammer felt. It was for a vicar.
+say = lara: He'll have to play softly.
+say = -: It takes four minutes, eleven turns of wire and most of the vicar's felt.
+do = note Tell Olive Tranter to try the engine
+
+[talk olive_3]
+on = talk olive
+when = seen olive_2, car_tuner_car
+once = yes
+prompt = Tell her to try it
+say = olive: I shan't look. Tell me if it's awful.
+do = car tuner_car tries
+do = wait 1800
+do = car tuner_car starts
+do = wait 1300
+do = play olive_4
+
+[talk olive_4]
+on = talk olive
+when = seen olive_3
+once = yes
+say = olive: Listen to that. That's a G.
+say = lara: A little sharp.
+say = olive: So would you be, with a vicar's felt round your neck. Here, for the wire. No, do.
+say = olive: If you're for the Copper Kettle, sit away from the counter. Their fridge hums in F sharp, and nobody will admit it.
+do = pay 5
+do = fade out 320
+do = wait 800
+do = car tuner_car goes
+do = fade in 500 on
+do = note Done · A perfectly good G. The Copper Kettle is straight on
+
+[talk olive_gone]
+on = auto
+when = seen olive_0, briefed, !seen olive_3
+once = yes
+camera = none
+do = note Somebody else has stopped for the piano tuner

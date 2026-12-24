@@ -1,0 +1,54 @@
+# What is on in Kingsmere, 1997. The same days as src/year_days.txt. from-to | on the day || Korean ; before: said up to a week ahead. {weekday} the day's name.
+01-01 | It's New Year's Day. Half the town's asleep and the other half's hoarse. || 새해 첫날이에요. 절반은 자고 있고, 절반은 목이 쉬었죠.
+01-02 01-04 | There's snow, and they're skating on the boating lake. || 눈이 왔고, 보트장 호수에서 얼음을 지치고 있어요.
+01-06 | The trees go out today. It's bad luck after. || 오늘 성탄 나무를 내놓는 날이에요. 넘기면 재수가 없대요.
+02-07 02-09 | It's the Chinese new year. The Ox. They're dancing down Dock Road. || 음력설이에요, 소의 해. 독 로드에서 사자춤을 춰요.
+02-11 | It's the pancake race. Somebody always breaks an ankle, and wins. || 팬케이크 달리기 날이에요. 꼭 누군가 발목을 삐는데, 그 사람이 이기죠.
+02-14 | St Valentine's. The florist's shut by noon, sold out. || 밸런타인데이예요. 꽃집은 정오면 다 팔고 문을 닫아요.
+03-09 | It's Mothering Sunday. You can't get a table or a daffodil. || 어머니 주일이에요. 식당 자리도 없고 수선화도 없어요.
+03-10 | It's the fog. The buses have got a man walking in front. || 안개가 껴서, 버스 앞에 사람이 걸어가며 길을 봐 줘요.
+03-17 | They've called the election. First of May. || 선거 날짜가 나왔어요. 오월 일 일이래요.
+03-28 | It's Good Friday. Fish, and a queue for it. || 성금요일이에요. 다들 생선 먹느라 줄을 섰죠.
+03-29 04-22 | The comet's out, after tea, over towards the north-west. Two tails. || 저녁 먹고 북서쪽 하늘을 보면 혜성이 있어요. 꼬리가 둘이에요.
+03-29 | It's Easter Saturday, and the market's on. The clocks go forward tonight. || 부활절 전날이라 장이 섰어요. 오늘 밤엔 시계를 한 시간 앞당기고요.
+03-30 | It's Easter Sunday. The clocks went on, and there's a new channel on the television at six. || 부활절이에요. 시계를 앞당겼고, 여섯 시엔 새 방송이 나와요.
+03-31 | It's the bank holiday, and the old railway's last night. After tonight it's another company's trains. || 공휴일이에요. 옛 철도 회사의 마지막 밤이기도 하고요. 내일부터는 딴 회사 기차예요.
+04-01 | It's the first of April. Believe nobody till noon. || 만우절이에요. 정오까지는 아무도 믿지 마요.
+04-14 | There's a ship putting her lights out tonight, for the ones on the Titanic. || 오늘 밤엔 배 한 척이 불을 꺼요. 옛날에 바다에서 죽은 사람들을 기리는 거죠.
+04-17 | The yard votes today. You can hear them not talking about it. || 오늘 조선소에서 투표해요. 다들 그 얘기 안 하는 소리가 들릴 정도죠.
+05-01 | It's polling day. Seven till ten, the school hall, and there's a dog in the queue. || 투표일이에요. 일곱 시부터 열 시까지, 학교 강당에서요. 개도 줄을 섰더군요.
+05-02 | Eighteen years, and they went in a night. Nobody's slept. || 십팔 년 만에 하룻밤 사이 정권이 바뀌었어요. 다들 한숨도 못 잤죠.
+05-05 | It's the maypole, and it's raining on it. || 오월 기둥 춤을 추는 날인데, 비가 와요.
+05-06 | It's snowing. In May. I've put my hat back on. || 오월에 눈이 와요. 모자를 도로 꺼냈어요.
+05-09 05-12 | It's those eggs. The ones that beep. There's a queue round the toyshop. || 삐삐 소리 나는 그 알 때문에 장난감 가게에 줄이 섰어요.
+05-11 | It's the last match of the season. Three o'clock. || 시즌 마지막 경기예요. 세 시요.
+05-17 | It's the Cup Final. There won't be a soul on the street from three. || 축구 결승이에요. 세 시부터는 거리에 아무도 없을걸요.
+05-26 | It's the duck race. A thousand of them, off the bridge at two. || 오리 경주 날이에요. 두 시에 다리에서 장난감 오리 천 마리를 띄워요.
+06-02 | The Savings Bank turned into a company this morning, and everybody's got shares and a funny look. || 오늘 아침 저축은행이 주식회사가 돼서, 다들 주식이 생기고 표정이 묘해졌어요.
+06-09 06-20 | It's exams. You're to walk past the school on tiptoe. || 시험 기간이에요. 학교 앞은 까치발로 지나가야 해요.
+06-26 06-29 | The fair's on, and it's a bog. Wellingtons. || 장터 놀이가 열렸는데 진흙탕이에요. 장화가 필요하죠.
+06-30 | It's Hong Kong tonight. Five o'clock our time. Mrs Lau's shut the shop for it. || 오늘 홍콩이 넘어가요. 여기 시간으로 다섯 시요. 라우 부인이 그것 때문에 가게를 닫았어요.
+07-04 | There's a picture from Mars on the television. It looks like Coldharbour. || 텔레비전에 화성 사진이 나와요. 콜드하버랑 똑같던데요.
+07-20 | It's the regatta. Every ship in the river has its flags up. || 요트 대회 날이에요. 강에 있는 배가 다 깃발을 달았어요.
+07-23 | School's broken up. Hold on to your hat. || 방학했어요. 이제 정신 단단히 차려야죠.
+08-10 | It's the hottest day they've written down. The tar's coming up. || 기록된 것 중에 제일 더운 날이래요. 아스팔트가 녹아요.
+08-25 | It's the sandcastles, on the beach. It'll rain. || 바닷가에서 모래성 대회를 해요. 비 올 거예요.
+08-31 09-05 | It's the Princess. People are leaving flowers at City Hall, and nobody's sounding their horn. || 왕세자빈 소식 때문이에요. 다들 시청 앞에 꽃을 놓고, 경적 울리는 사람도 없어요.
+09-06 | It's the funeral. Everything's shut till two. || 장례식 날이에요. 두 시까지는 다 문을 닫아요.
+09-16 | There's an eclipse. The moon comes up dark, about a quarter past seven, off the quay. || 월식이 있어요. 일곱 시 십오 분쯤 부두에서 보면 캄캄한 달이 떠요.
+09-21 | The big yachts go today, right round the world. Two o'clock, off the mole. || 큰 요트들이 세계 일주를 떠나요. 두 시에 방파제에서요.
+10-05 | It's harvest festival. The Minster's full of tins. || 추수 감사 주일이에요. 대성당에 통조림이 가득해요.
+10-26 | The clocks went back. There's an hour nobody knows what to do with. || 시계를 되돌렸어요. 생긴 한 시간을 다들 어쩔 줄 몰라 하죠.
+10-30 | It's Diwali. There's lamps on the steps all down Inkerman Street. || 디왈리예요. 잉커먼 스트리트 문간마다 등불을 켜 놨어요.
+10-31 | It's Hallowe'en. If it's small and it's got a sheet on, give it a toffee. || 핼러윈이에요. 작은 게 이불을 뒤집어쓰고 있으면 사탕을 줘야 해요.
+11-05 | It's bonfire night. Keep the cat in. || 모닥불의 밤이에요. 고양이는 집에 들여요.
+11-08 | The television shuts down for the last time tonight. After that it never goes off. || 오늘 밤 텔레비전이 마지막으로 방송 종료를 해요. 그 뒤로는 영영 안 끈대요.
+11-09 | It's Remembrance Sunday. Eleven o'clock, at the monument. || 현충 주일이에요. 열한 시에 기념비 앞에서 모여요.
+11-11 | Two minutes, at eleven. Even the buses. || 열한 시에 이 분 동안 묵념해요. 버스까지 멈추죠.
+11-22 | They're switching the Christmas lights on at five, by the bank. || 다섯 시에 은행 앞에서 크리스마스 전구를 켜요.
+12-15 | It's the last day you can buy beef on the bone. There's a queue at the butcher's like the war. || 뼈 붙은 소고기를 살 수 있는 마지막 날이래요. 정육점에 전쟁 때처럼 줄이 섰어요.
+12-21 | It's the lantern walk, half past four. || 네 시 반에 등불 행렬이 있어요.
+12-24 | It's blowing a gale, and it's Christmas Eve. There's a trampoline gone past. || 크리스마스 전날인데 강풍이 불어요. 뭐가 날아가던데, 트램펄린 같았어요.
+12-25 | It's Christmas Day. What are you doing out? || 크리스마스예요. 왜 밖에 나와 계세요?
+12-26 | It's the Boxing Day dip. They go in off the slipway, in hats. || 바다 입수 행사 날이에요. 다들 모자만 쓰고 뛰어들죠.
+12-31 | The coast station sends its last Morse at midnight. People are going down to the quay to hear it. || 자정에 해안 무선국이 마지막 모스를 쳐요. 그걸 들으러 다들 부두로 가요.

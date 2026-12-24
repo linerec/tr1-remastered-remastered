@@ -207,25 +207,25 @@ detachable = no
 
 [light fl]
 bone = 23
-pos = -300 -280 760
+pos = -285 -294 765
 kind = headlight
 hp = 35
 
 [light fr]
 bone = 24
-pos = 300 -280 760
+pos = 285 -294 765
 kind = headlight
 hp = 35
 
 [light rl]
 bone = 25
-pos = -280 -320 -878
+pos = -262 -322 -898
 kind = taillight
 hp = 35
 
 [light rr]
 bone = 26
-pos = 280 -320 -878
+pos = 262 -322 -898
 kind = taillight
 hp = 35
 
@@ -256,23 +256,23 @@ roof_paint = 192 186 172
 show_extra = no
 weight = 25
 
-[spawn esplanade_evening]
-at = 167.00 188.50 2560 180
-room = 153
+[spawn sands_evening]
+at = 164.60 169.60 2558 90
+room = 135
 hours = 18 2
 weather = any
 owner_npc = yes
 
-[spawn clock_square_evening]
-at = 133.00 156.75 2560 90
-room = 142
+[spawn church_evening]
+at = 95.20 104.00 1764 8
+room = 123
 hours = 18 2
 weather = any
 owner_npc = yes
 
-[spawn inn_evening]
-at = 4.50 162.60 2560 90
-room = 198
+[spawn lighthouse_evening]
+at = 142.60 327.40 79 60
+room = 230
 hours = 19 1
 weather = dry
 owner_npc = yes
@@ -308,8 +308,8 @@ show_extra = yes
 weight = 100
 
 [spawn night_meet]
-at = 45.00 447.20 2560 113
-room = 197
+at = 43.90 419.50 -1289 319
+room = 195
 hours = 22 2
 weather = clear
 livery = night_meet_gold

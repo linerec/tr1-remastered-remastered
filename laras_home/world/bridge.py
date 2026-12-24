@@ -5,8 +5,10 @@ import secrets
 import struct
 from typing import NamedTuple
 
-TAG = r"Local\TRR.Home.World.v7"
-MAGIC = 0x37575254
+import citizens
+
+TAG = r"Local\TRR.Home.World.v8"
+MAGIC = 0x38575254
 HEADER = struct.Struct("<6I8s")
 SAMPLE = struct.Struct("<48s10IQ4I" + "II48s"*4)
 PLAN = struct.Struct("<48s16I64s384s")
@@ -20,8 +22,13 @@ BOOKS = LOG + 48 * LINE.size
 CHAT = BOOKS + CAPACITY * SOCIAL.size
 QUEST = struct.Struct('<I40s12s24s272s192s192s192s')
 QUESTS = CHAT + QUESTION.size
-SIZE = QUESTS + CAPACITY * 3 * QUEST.size
-assert QUEST.size == 928 and SIZE == 56400
+CITY = QUESTS + CAPACITY * 3 * QUEST.size
+CITIZEN = struct.Struct('<6I484s')         # what Lara asks of a citizen: serial, who, minute, place, partner, flags, words
+ANSWER = struct.Struct('<4I96s')           # serial, who, source, trust, name; then four lines of who and words
+SAID = struct.Struct('<I384s')
+REPLY = CITY + CITIZEN.size
+SIZE = REPLY + ANSWER.size + 4 * SAID.size + 4         # the game's structure ends on eight bytes
+assert QUEST.size == 928 and CITY == 56400 and SIZE == 58576
 
 
 class Social(NamedTuple):
@@ -50,6 +57,28 @@ def read_question(data):
         text = raw.decode('utf-16-le', 'replace').partition('\0')[0].strip()
         if text.isprintable() and 0 < len(text) <= 240:
             return serial, item, revision, text
+
+
+def read_citizen(data):
+    """The question to somebody of Kingsmere, or None."""
+    serial, who, minute, place, partner, flags, raw = CITIZEN.unpack_from(data, CITY)
+    if serial and who < 0x10000 and minute < 1 << 24 and flags & 3:
+        text = raw.decode('utf-16-le', 'replace').partition('\0')[0].strip()
+        if text.isprintable() and len(text) <= 240:
+            return citizens.Request(serial, who, minute, place, partner, flags, text)
+    return None
+
+
+def pack_answer(a):
+    wide = lambda text, n: text.encode('utf-16-le')[:n-2]
+    lines = []
+    for who, text in a.lines:                               # a long answer goes over several lines of the same person
+        while text and len(lines) < 4:
+            cut = len(text) if len(text) <= 191 else max(text.rfind('. ', 0, 190)+1, text.rfind('? ', 0, 190)+1) or text.rfind(' ', 0, 190) or 190
+            lines.append((who, text[:cut].strip()))
+            text = text[cut:].strip()
+    lines += [(0xffffffff, '')]*(4-len(lines))
+    return ANSWER.pack(a.serial, a.citizen, a.source, max(0, a.trust), wide(a.name, 96))+b''.join(SAID.pack(w, wide(t, 384)) for w, t in lines)
 
 
 class Memory(NamedTuple):
@@ -183,6 +212,7 @@ class Channel:
             struct.pack_into('<3I', self.buf, 0, MAGIC, self.owner, self.k.GetTickCount())
             data = self.buf[:]
             self.question = read_question(data)
+            self.citizen = read_citizen(data)
         finally:
             self.k.ReleaseMutex(self.lock)
         return decode(data)
@@ -213,6 +243,17 @@ class Channel:
                 self.buf[OFFSET:LOG] = payload
         finally:
             self.k.ReleaseMutex(self.lock)
+
+    def tell(self, answer):
+        """What a citizen says, to the game that asked."""
+        raw = pack_answer(answer)
+        if not self.acquire():
+            return False
+        try:
+            self.buf[REPLY:REPLY+len(raw)] = raw
+        finally:
+            self.k.ReleaseMutex(self.lock)
+        return True
 
     def close(self):
         if self.acquire():

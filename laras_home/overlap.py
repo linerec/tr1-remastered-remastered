@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from trlev import read_level
 
 args = sys.argv[1:]
-path = r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered\1\DATA\GYM.PHD'
+path = r'C:\Program Files (x86)\Steam\steamapps\common\Tomb Raider I-III Remastered\1\DATA\GYM.PHD'
 if '--phd' in args:
     k = args.index('--phd'); path = args[k + 1]; del args[k:k + 2]
 L = read_level(path)

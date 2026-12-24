@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from trlev import read_level
 from build_home import fd_parse
 
-path = sys.argv[1] if len(sys.argv) > 1 else r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered\1\DATA\GYM.PHD'
+path = sys.argv[1] if len(sys.argv) > 1 else r'C:\Program Files (x86)\Steam\steamapps\common\Tomb Raider I-III Remastered\1\DATA\GYM.PHD'
 L = read_level(path)
 n = 0
 for ri, r in enumerate(L.rooms):

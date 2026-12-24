@@ -9,6 +9,7 @@ toys and were removed.
 Takes are mono or stereo PCM at 44100 Hz. Each is normalized to its peak and
 placed at a level in dBFS of that peak.
 """
+import json
 import wave
 from pathlib import Path
 
@@ -50,13 +51,13 @@ SOUNDS = {
 EVENTS = {
     4: [('glass_rain', 1.0, -19., 6.5, 1.4, None)],
     10: [('pen', 0.6, -22., .3, .6, .5)],          # a length below 1 is a fraction of the shot
-    19: [('creak', 8.35, -16., 0, .08, None), ('drip', 9.15, -14., 0, .05, None)],
+    19: [('creak', 4.85, -16., 0, .08, None)],      # the drop at 5.65 s is the cafe's own (cinema.inl, house_tick)
     23: [('paper_lift', 1.08, -22., 0, .05, None), ('paper_flick', 5.6, -15., 0, .05, None),
-         ('paper_land', 6.84, -16., 0, .05, None)],
+         ('paper_land', 6.06, -16., 0, .05, None)],
     32: [('lid', 'close', -13., 0, .05, None)],
     37: [('thunder', 0., -11., .9, 1.2, None)],
 }
-WALKS = {14: 'wet', 15: 'rug', 16: 'wood', 18: 'wood', 19: 'rug', 33: 'rug', 36: 'wood', 37: 'wet'}
+WALKS = {14: 'wet', 16: 'wood', 18: 'wood', 19: 'wood', 36: 'wood', 40: 'wood', 41: 'rug', 43: 'wet', 44: 'wet', 45: 'wet', 46: 'wet', 47: 'wet', 48: 'wet'}   # the cafe has tiles, no rug
 
 
 def load(name, rate):
@@ -101,8 +102,54 @@ def place(out, start, take, rate, db, fade_in=0., fade_out=0., length=None):
     out[i:i + n] += take
 
 
+def her_steps(path, seconds, push=False):
+    """When Lara's heels come down (stroll in quest.h, lara_walk.h): the right one 260, the left one 565 units into her loop
+    of 610.4; out of a stand first the right one after 158, coming to rest the left one beside the other after 440."""
+    clips = json.loads((Path(__file__).resolve().parent / 'motions/lara_walk.json').read_text('utf8'))['clips']
+    entry = clips['push' if push else 'walk_in']                        # with both hands through a door: four heels on the way
+    loop, start, stop, into = 610.4, entry['way'], clips['walk_out']['way'], entry['into']
+    heels = (103., 330., 585., 866.) if push else (158.,)
+    k = 1
+    while k < len(path):
+        a, e, units = path[k - 1], k, 0.
+        while e < len(path):
+            span = seconds * (path[e][0] - path[e - 1][0])
+            length = 1024. * np.hypot(path[e][1] - path[e - 1][1], path[e][2] - path[e - 1][2])
+            if span <= 0 or length <= 180. * span:
+                break
+            units, e = units + length, e + 1
+        if e == k:
+            k += 1
+            continue
+        t0, t1 = seconds * a[0], seconds * path[e - 1][0]
+        rise, rest = a[0] > 0, path[e - 1][0] < 1
+        begin, end = start[-1] if rise else 0., stop[-1] if rest else 0.
+        turns, first = max(units - begin - end, 0.) / loop, into / 432 if rise else 0.
+        if rise and rest:
+            part = ((36 - into + 432) % 432) / 432
+            turns = max(0., np.floor(turns - part + .5)) + part
+        elif rest:
+            first = 36 / 432 - turns
+        t_in, t_loop, t_out = (len(start) - 1) / 120 * rise, turns * 1.2, (len(stop) - 1) / 120 * rest
+        pace = (t1 - t0) / (t_in + t_loop + t_out)
+        if pace < .5:
+            k = e
+            continue
+        if rise:
+            for heel in heels:
+                yield t0 + pace * np.searchsorted(start, heel) / 120
+        for n in range(int(np.floor(first)) - 1, int(np.ceil(first + turns)) + 1):
+            for heel in (260. / loop, 565. / loop):
+                if first <= n + heel < first + turns:
+                    yield t0 + pace * (t_in + (n + heel - first) * 1.2)
+        if rest:
+            for heel in (212., 440.):
+                yield t0 + pace * (t_in + t_loop + np.searchsorted(stop, heel) / 120)
+        k = e
+
+
 def heel_strikes(path, seconds):
-    """Match stride_frame and the two foot plants in the 30-frame stride."""
+    """Match stride_frame and the two foot plants in the host's 30-frame stride."""
     distance = 0.
     next_heel = 165.
     for a, b in zip(path, path[1:]):
@@ -129,7 +176,7 @@ def inn_steps(signal, shot, seconds, rate):
         rng = np.random.default_rng(100 * shot.slate + host)
         level = {'wood': -15., 'rug': -21., 'wet': -16.}[floor] + (2. if host else 0.)
         last = -1
-        for step, when in enumerate(heel_strikes(path, seconds)):
+        for step, when in enumerate(heel_strikes(path, seconds) if host else her_steps(path, seconds, bool(shot.push))):
             k = int(rng.integers(len(takes)))
             if k == last and len(takes) > 1:
                 k = (k + 1) % len(takes)

@@ -1,6 +1,6 @@
 import os
 from PIL import Image
-G = r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered'
+G = r'C:\Program Files (x86)\Steam\steamapps\common\Tomb Raider I-III Remastered'
 here = os.path.dirname(os.path.abspath(__file__))
 rows = [('1', [2019, 2020, 2023, 2021, 2022, 2024]), ('2', [2258, 2259, 2262, 2260, 2261, 2263])]
 o = Image.new('RGB', (6 * 200, 2 * 200))

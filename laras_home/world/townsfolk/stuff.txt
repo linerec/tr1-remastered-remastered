@@ -1,0 +1,989 @@
+# Things, reasons and small sentences that folk/matters.py puts into matters.txt. condition | English || Korean
+# The form each list is wanted in stands in brackets above it.
+
+# (a whole sentence: what is going on at the works) one list for each firm; {firm} is its name
+[what.port]
+ | The new berth works three men where the old one worked nine. || 새 부두는 아홉이 하던 일을 셋이 해요.
+ | They've a crane on trial that drives itself, near enough. || 사람 없이 거의 저절로 움직이는 크레인을 시험하고 있어요.
+[what.straker]
+ | The order book at the yard runs out with the ferry on the slip. || 조선소 일감은 선대에 있는 여객선이 마지막이에요.
+ | There's a ballot at the yard, a short week or a short list. || 조선소에서 투표를 해요, 근무일을 줄일지 사람을 줄일지.
+ | Hull 214 is the last keel with our name on it, unless the bank says otherwise. || 은행이 마음을 안 바꾸면 214호선이 우리 이름으로 놓는 마지막 용골이에요.
+[what.fish]
+ | It's the quota again, two boats tied up and paid not to go. || 또 어획 할당량 때문이에요. 배 두 척이 나가지 말라고 돈을 받고 묶여 있죠.
+[what.polar]
+ | They can fillet it in Poland, freeze it, and send it back cheaper than we can cross the road with it. || 폴란드에 보내 손질하고 얼려서 다시 가져오는 게 여기서 하는 것보다 싸대요.
+[what.tarn]
+ | There's a big brewery sniffing round Tarn's, and it only wants the pubs. || 큰 맥주 회사가 탄 양조장을 노리는데, 술집만 갖고 싶어 해요.
+[what.electric]
+ | They're closing two of the four boilers at Weir Lane, and gas doesn't need shovelling. || 발전소 보일러 넷 중 둘을 끈대요. 가스는 삽질이 필요 없으니까요.
+[what.rail]
+ | The railway's been sold in slices, and our slice has a new name and a new list. || 철도를 조각조각 팔았는데, 우리 조각은 이름도 새로 짓고 명단도 새로 짰어요.
+[what.buses]
+ | The new buses have one door and no use for half the depot. || 새 버스는 문이 하나라 차고 사람 절반은 필요가 없대요.
+[what.council]
+ | City Hall's four million short, and they've started with the people who answer the phones. || 시청 예산이 사백만 파운드 모자라는데, 전화받는 사람들부터 줄이려 해요.
+ | They're putting our section out to tender, and we're allowed to bid for our own jobs. || 우리 부서 일을 외주로 돌린대요. 우리도 우리 일에 입찰할 수 있다더라고요.
+ | It's the grant. London cut it in March and City Hall passed it down the stairs. || 보조금 때문이에요. 삼월에 런던에서 깎았고, 시청은 아래로 떠넘겼죠.
+[what.infirmary]
+ | They're shutting Ward 6 and calling it a review. || 육 병동을 닫으면서 ‘검토’라고 불러요.
+ | The Infirmary's to be a Trust that breaks even, and we're the bit that doesn't. || 병원은 손해를 보면 안 된다는데, 우리가 바로 그 손해래요.
+[what.post]
+ | There's a machine coming to the sorting office that reads handwriting better than I do. || 우체국 분류실에 저보다 글씨를 잘 읽는 기계가 들어와요.
+[what.telephones]
+ | Everything the exchange used to do with a room it does now with a cupboard. || 전화국에서 방 하나로 하던 일을 이제 캐비닛 하나로 해요.
+[what.bank]
+ | The Savings Bank turns into a company in June, and companies count heads. || 저축은행이 유월에 주식회사가 되는데, 회사는 사람 수부터 세더라고요.
+[what.hartwell]
+ | Hartwell's lot in London want the claims done by telephone, from Leeds. || 하트웰 본사에서 보상 업무를 리즈 전화 센터로 옮기겠대요.
+[what.courier]
+ | The Courier's to be made up on a screen, start to finish. || 쿠리어 신문을 이제 처음부터 끝까지 화면으로 짠대요.
+[what.direct]
+ | There's a building with nobody in it yet, in India, with our name on the door. || 인도에 우리 회사 이름이 붙은 빈 건물이 벌써 있대요.
+ | They count us in calls, and the calls are down since Christmas. || 여긴 사람을 통화 수로 세는데, 크리스마스 뒤로 통화가 줄었어요.
+[what.meridian]
+ | The Meridian Line's putting its ships under a flag with palm trees on it, and the office with them. || 메리디언 해운이 배를 야자수 그려진 국기 밑으로 옮기면서 사무실도 옮긴대요.
+[what.halcyon]
+ | People have started booking their holidays by telephone. || 사람들이 휴가를 전화로 예약하기 시작했어요.
+[what.nightstar]
+ | It's the tunnel, and in two years it's the duty-free. || 해저 터널 때문이고, 이 년 뒤엔 면세점까지 없어져요.
+[what.quayside]
+ | They lost the port contract to a firm that hasn't written the program yet. || 프로그램을 짜지도 않은 회사한테 항만 계약을 뺏겼어요.
+[what.college]
+ | The Technical College is merging the welding with the plumbing, and both with a computer. || 기술 전문학교가 용접과와 배관과를 합치고, 둘 다 컴퓨터로 가르친대요.
+[what.biscuits]
+ | Head office have found out Tolliver's makes a biscuit nobody under fifty eats. || 본사에서 알아냈대요, 톨리버 과자는 쉰 살 밑으론 아무도 안 먹는다는 걸.
+ | They want Tolliver's down to two shifts from three. || 톨리버 공장을 삼교대에서 이교대로 줄이겠대요.
+[what.orbit]
+ | The bottling line's going plastic, and plastic fills itself. || 병입 라인을 플라스틱으로 바꾸는데, 그건 저절로 채워진대요.
+[what.lusk]
+ | Half of Lusk & Barr's order book is the yard, so when the yard coughs we go to bed. || 러스크 앤드 바 일감 절반이 조선소 거라, 거기가 기침하면 우린 몸져누워요.
+[what.marshend]
+ | The board we solder at Marsh End is being made on the head of a pin in Singapore. || 우리가 납땜하는 기판을 싱가포르에선 손톱만 하게 만든대요.
+[what.chandler]
+ | Chandler's have lost the fish run and the yard run in one winter. || 챈들러 운송이 올겨울에 생선 운송이랑 조선소 운송을 다 잃었어요.
+[what.garrod]
+ | Garrod's have two sites finished and none started. || 개러드 건설은 끝난 현장만 둘이고 시작한 현장은 없어요.
+[what.bakhshi]
+ | Bakhshi's biggest shop has moved its skirts to Morocco. || 박시 공장의 제일 큰 거래처가 치마 주문을 모로코로 옮겼어요.
+[what.grand]
+ | The Grand's been bought by people who've never slept in it. || 그랜드 호텔을 거기서 자 본 적도 없는 사람들이 샀어요.
+[what.pier]
+ | The pier needs a million pounds of iron, and it earns in candyfloss. || 부두는 철골에 백만 파운드가 들어가야 하는데, 버는 건 솜사탕값이에요.
+[what.brightside]
+ | Brightside's bid for the Infirmary again, and bid with our hours. || 브라이트사이드가 병원 청소에 또 입찰했는데, 우리 시간을 깎아서 써냈어요.
+[what.dairy]
+ | Half the rounds buy their milk with their petrol now. || 배달받던 집 절반이 이젠 주유소에서 우유를 사요.
+[what.sovereign]
+ | They're building ten screens by the bypass, and we've got one. || 우회 도로 옆에 상영관 열 개짜리가 생기는데, 우린 하나예요.
+[what.portcullis]
+ | Portcullis has found out a camera doesn't take a tea break. || 경비 회사가 감시 카메라는 차 마시는 시간이 필요 없다는 걸 알아냈어요.
+[what.water]
+ | The waterworks can be run from a room in another county, it turns out. || 정수장은 알고 보니 다른 주에 있는 방 하나에서도 돌릴 수 있대요.
+
+# (a post: 'somebody {post}', 'a {post}'s job')
+[post]
+nursing/care | ward manager || 병동 책임자
+teaching | head of year || 학년 부장
+policing | sergeant || 경사
+banking/insurance | section head || 과장
+telephone_sales | team leader || 팀장
+buses/railways/haulage | shift inspector || 교대 감독
+shop/market/hair | deputy manager || 부점장
+catering/cooking/hotels | shift manager || 근무 조장
+docks/shipping | shift supervisor || 교대 반장
+engineering/shipbuilding/welding/electronics | charge hand || 반장
+packing/biscuits/sewing/stores | line supervisor || 라인 반장
+building/joinery/plumbing/electrics/decorating | site foreman || 현장 반장
+council/planning/typing/records | senior officer || 선임 담당
+ | deputy || 부책임자
+ | supervisor || 주임
+
+# (a sentence that begins a sentence, 'A pallet went over' at Firm on the 3rd; Korean before '일이 있었는데')
+[blunder]
+nursing/care/hospital/cleaning | A trolley of notes was left in the lift || 진료 기록 수레를 승강기에 두고 내린
+nursing/care/medicine | The wrong tablets went up to the wrong floor || 엉뚱한 층에 약이 올라간
+docks/shipping/stores/haulage | A pallet of whisky went over || 위스키 화물이 엎어진
+docks/haulage | A box went out on the wrong ship || 컨테이너가 엉뚱한 배에 실려 나간
+engineering/shipbuilding/welding | A plate was cut forty millimetres short || 철판을 사십 밀리미터 짧게 자른
+engineering/electronics | A whole tray was tested with the tester switched off || 검사기를 끈 채로 한 판을 다 검사한
+packing/biscuits | Four hundred boxes went out with the wrong label || 상표가 잘못 붙은 상자 사백 개가 나간
+packing/brewing/biscuits | Somebody left the line running through dinner || 점심시간 내내 라인을 돌려 놓은
+banking/insurance/bookkeeping | Two noughts got into a payment || 송금액에 영이 두 개 더 붙은
+banking/shop/hotels/pubs | The safe was found open in the morning || 아침에 금고가 열려 있던
+telephone_sales/typing/council | A letter went to the whole mailing list instead of one man || 한 사람한테 갈 편지가 전체 명단에 다 나간
+council/planning/records | A file went missing the day before it was wanted || 필요한 날 하루 전에 서류철이 사라진
+teaching/catering | The kitchen was left on over a weekend || 주말 내내 조리실 불을 켜 둔
+buses/railways | A coach went out with a brake light and came back without a bumper || 버스가 범퍼를 잃고 돌아온
+building/joinery/plumbing/electrics | Somebody went through a water main || 누가 수도 본관을 뚫은
+catering/cooking | A wedding was served somebody else's dinner || 결혼식 손님상에 남의 요리가 나간
+shop/hair/market | The takings were short on a Saturday || 토요일 매상이 비는
+post/telephones | A sack turned up behind a radiator, three weeks late || 우편 자루가 삼 주 만에 난방기 뒤에서 나온
+security/cleaning | The side door was left on the latch all night || 밤새 옆문이 열려 있던
+ | A delivery was signed for that never came || 오지도 않은 물건에 수령 서명이 된
+ | The alarm was off on the one night it mattered || 하필 그날 밤 경보기가 꺼져 있던
+
+# (work wore it out: 'It's my {part}')
+[part]
+health:chest/coal | lungs || 폐
+was:shipbuilding/was:power/was:railways | lungs || 폐
+was:sewing/was:packing/was:typing/was:biscuits/was:knitting | wrists || 손목
+health:back/was:docks/was:building/was:nursing/was:haulage | back || 허리
+health:deaf/was:engineering/was:knitting/was:shipbuilding | hearing || 귀
+was:building/was:roofing/was:decorating/was:cleaning | knees || 무릎
+was:fishing/was:nets/was:fish | hands || 손
+ | back || 허리
+
+# ('I got as far as a greenhouse'; Korean before '좀 해 보려다가')
+[pastime]
+ | a greenhouse || 온실 농사
+ | watercolours || 수채화
+ | the mouth organ || 하모니카
+ | evening-class Spanish || 야간 스페인어
+ | a birdwatching book || 새 관찰
+m | half a model of the Cutty Sark || 범선 모형 만들기
+f | one sleeve || 뜨개질
+ | page nine of the family history || 족보 정리
+ | bowls, once || 잔디 볼링
+ | making wine || 과일주 담그기
+
+# (what a shop becomes: 'turn it into {into}')
+[into]
+ | a mobile phone shop || 휴대 전화 가게
+ | a tanning place || 선탠 가게
+ | a sandwich bar || 샌드위치 가게
+ | a charity shop || 자선 가게
+ | a theme pub || 테마 술집
+ | a place that does nails || 손톱 손질 가게
+ | an amusement arcade || 오락실
+ | flats, with a bin store || 원룸
+
+# ('I'll have to sell the {thing}')
+[treasure]
+car | car || 차
+m | fishing rods || 낚싯대
+guitar/band | guitar || 기타
+records | record player || 전축
+photography_h | camera || 카메라
+cycling | bicycle || 자전거
+f | sewing machine || 재봉틀
+sewing | overlocker || 오버로크 기계
+a>45 | clock || 벽시계
+a>45 | piano || 피아노
+computers_h | computer || 컴퓨터
+ | video || 비디오
+ | wedding china || 혼수 그릇
+ | gold chain || 금목걸이
+a>30 | carriage clock || 탁상시계
+ | bracelet || 팔찌
+
+# (a bill)
+[bill]
+ | gas || 가스비
+ | electric || 전기세
+ | telephone || 전화비
+ | water || 수도세
+
+# ('I missed {ev1}, and {ev2}'; '{x}에 왔어요')
+[school_day]
+ | sports day || 운동회
+ | the school concert || 학교 연주회
+ | the swimming gala || 수영 대회
+ | the nativity || 크리스마스 연극
+ | the open evening || 학부모 모임
+ | the leaving do || 졸업 잔치
+ | the birthday tea || 생일잔치
+ | the harvest supper || 추수 감사 저녁
+ | the prize-giving || 시상식
+
+# (what an old person did: English 'she {..} on the 3rd', the same after 'I'; Korean a whole ending ~ and before '건 딱 한 번')
+[slip]
+ | fell on the stairs~fell on the stairs || 계단에서 넘어지셨어요~계단에서 넘어진
+ | left the gas on~left the gas on || 가스 불을 켜 두셨어요~가스 불을 켜 둔
+ | got off the bus in Marsh End and couldn't say why~got off at the wrong stop || 버스를 타고 엉뚱한 마을에 내리셨어요~엉뚱한 데서 내린
+ | put the kettle on with nothing in it~boiled a dry kettle || 빈 주전자를 불에 올려 두셨어요~빈 주전자를 태운
+ | went out for bread in a nightdress~went out without a coat || 잠옷 바람으로 빵을 사러 나가셨어요~외투 없이 나간
+ | was found on the kitchen floor by the milkman~sat down on the kitchen floor || 부엌 바닥에 쓰러져 계신 걸 우유 배달원이 발견했어요~부엌 바닥에 주저앉은
+ | locked the door and lost the key inside it~locked myself out || 문을 잠그고 열쇠를 잃어버리셨어요~문밖에 갇힌
+ | rang the police about a man in the mirror~got a fright in the hall || 거울 속에 웬 남자가 있다고 경찰을 부르셨어요~현관에서 깜짝 놀란
+
+# ('I give up {give}')
+[give_up]
+worker | the late shift, and that's the one that pays || 돈이 되는 저녁 근무
+worker | half my hours || 근무 시간 절반
+ | my Thursdays || 목요일 모임
+ | the lodger, and the lodger's forty pounds || 하숙생이랑 하숙비 사십 파운드
+sewing | my sewing room || 재봉방
+teen/kids | the children's room || 아이들 방
+ | every Sunday I've got || 일요일 전부
+choir/band | choir practice || 합창 연습
+
+# (what they fell out over, small enough for a cupboard: 'It was {over}')
+[over]
+ | a clock || 시계
+ | our mother's ring || 어머니 반지
+ | a teapot || 찻주전자
+ | a set of medals || 훈장
+ | a christening robe || 세례복
+ | a recipe book || 요리 공책
+ | one photograph || 사진 한 장
+ | a pocket watch || 회중시계
+ | a fiddle nobody could play || 아무도 못 켜는 바이올린
+ | a box of spoons || 은수저 한 상자
+ | a family Bible || 집안 성경
+ | a ship in a bottle || 병 속의 배
+ | a savings book with eleven pounds in it || 십일 파운드 든 통장
+ | a fur collar || 모피 목도리
+ | a barometer || 기압계
+ | a wedding cake knife || 결혼 케이크 칼
+ | a tin of buttons || 단추 한 통
+ | a letter that got opened || 뜯어본 편지
+ | a cigarette case || 담뱃갑
+ | a Coronation mug || 대관식 기념 컵
+ | a set of dominoes || 도미노
+ | a pair of opera glasses || 오페라글라스
+ | a sideboard key || 찬장 열쇠
+ | a glass fish || 유리 물고기
+[over.muslim]
+ | a gold bangle || 금팔찌
+ | a prayer mat from home || 고향에서 가져온 기도 깔개
+ | a photograph of the old house || 옛집 사진
+ | a watch || 손목시계
+[over.hindu]
+ | a wedding necklace || 결혼 목걸이
+ | a silver lamp || 은등잔
+ | a photograph of the shop in Kampala || 옛 가게 사진
+[over.sikh]
+ | a gold bangle || 금팔찌
+ | our father's army medal || 아버지 군대 훈장
+ | the papers for four acres || 땅문서
+# ('in front of everybody at {place}'; Korean before '에서')
+[scene]
+ | the funeral tea || 장례식 뒤 식사 자리
+ | a christening || 세례식 잔치
+ | our Christmas dinner || 크리스마스 식탁
+ | a silver wedding || 은혼식 잔치
+ | a wedding || 결혼식 잔치
+[scene.other]
+ | a wedding || 결혼식 잔치
+ | a funeral || 장례식 자리
+ | an engagement party || 약혼 잔치
+ | a new-year dinner || 새해 식사 자리
+# (to take along: 'if I take {over2}')
+[peace]
+ | a cake || 케이크
+ | the photograph albums || 사진첩
+ | a plant || 화분
+ | a bag of plums || 자두 한 봉지
+ | the thing itself || 문제의 그 물건
+ | a jar of pickle || 피클 한 병
+
+# (rooms a young pair lives in)
+[rooms]
+ | two rooms || 방 두 칸
+ | two rooms and a shelf || 선반 하나 딸린 방 두 칸
+ | one bedroom and a landing || 층계참 딸린 방 하나
+ | three rooms, if you count the bath || 욕실까지 쳐서 방 세 칸
+
+# (towns: name || Korean || miles)
+[town]
+ | Leeds || 리즈 || 250
+ | Swindon || 스윈던 || 90
+ | Nottingham || 노팅엄 || 190
+ | Aberdeen || 애버딘 || 540
+ | Norwich || 노리치 || 200
+ | Cardiff || 카디프 || 150
+ | Coventry || 코번트리 || 140
+ | Bristol || 브리스틀 || 110
+ | Newcastle || 뉴캐슬 || 330
+ | Milton Keynes || 밀턴킨스 || 120
+[far_place]
+ | Perth, in Australia || 호주 퍼스 || 9000
+ | Toronto || 토론토 || 3500
+ | Rotterdam || 로테르담 || 230
+ | Aberdeen || 애버딘 || 540
+ | Leeds || 리즈 || 250
+ | Hamburg || 함부르크 || 480
+ | Bristol || 브리스틀 || 110
+ | Dubai || 두바이 || 3400
+
+# ('It began when {why}'; Korean before '부터예요')
+[behind]
+!idle | they cut my hours || 근무 시간이 줄었을 때
+idle | the wages stopped || 월급이 끊겼을 때
+kids | the washing machine went, and the shoes went, in one week || 세탁기랑 아이 신발이 한 주에 다 망가졌을 때
+ | I signed for a sofa || 할부로 소파를 샀을 때
+single | the other half of the rent moved out || 집세를 반씩 내던 사람이 나갔을 때
+hasmate | we had to bury a parent || 부모님 장례를 치렀을 때
+ | the cooker blew up || 레인지가 터졌을 때
+ | I lent somebody a month's money || 한 달 치 돈을 남한테 빌려줬을 때
+ | I was off sick six weeks || 육 주를 앓아누웠을 때
+car | the car failed || 차가 검사에서 떨어졌을 때
+gen1 | I sent money home twice || 고향에 돈을 두 번 부쳤을 때
+ | Christmas happened || 크리스마스를 치렀을 때
+
+# (wrong with a house: 'It's the {fault}'; 'did the {fault}')
+[fault]
+ | damp || 습기
+ | roof || 지붕
+ | black mould || 검은 곰팡이
+ | drains || 하수구
+ | boiler || 보일러
+ | window frames || 창틀
+tower | lift || 승강기
+tower | walls that let the rain in || 비 새는 벽
+
+# (what a wall falls on: 'across my {plants}')
+[plants]
+ | sweet peas || 스위트피
+ | runner beans || 강낭콩
+ | roses || 장미
+ | cold frame || 모종 상자
+ | rhubarb || 대황
+ | hydrangea || 수국
+ | leeks || 대파
+ | fuchsias || 후크시아
+
+# (a loan: 'It was {for}'; Korean before '때문')
+[loan_for]
+ | a deposit on a van || 승합차 계약금
+ | a car that had to pass || 자동차 검사 비용
+ | a fine || 벌금
+ | a funeral || 장례비
+ | the first month on a flat || 방 보증금
+ | a flight home || 고향 가는 비행깃값
+ | tools || 공구 값
+ | a school trip || 아이 수학여행비
+ | a cooker || 레인지 값
+ | a tooth || 치과 치료비
+ | a birthday || 생일 선물
+[loan_need]
+ | the boiler || 보일러 수리
+ | my own rent || 우리 집 집세
+ | the car || 자동차 수리
+ | the glasses I'm not wearing || 새 안경
+ | a pram || 유모차
+ | the dentist || 치과
+ | a week off || 일주일 휴가
+ | the roof || 지붕 수리
+ | the course || 강습비
+ | the phone, before they cut it off || 끊기기 전에 낼 전화비
+
+# (an operation ~ what can't be done without ~ what was done again)
+[op]
+a>58 | a hip~get up the stairs~the stairs || 고관절~계단 오르기~계단 오르기
+a>58 | a cataract operation~read the bus numbers~the small print || 백내장~버스 번호 읽기~잔글씨 읽기
+a>40 | a knee~kneel, or get up again~the Castle steps || 무릎~무릎 꿇기~성터 계단 오르기
+m a>35 | a hernia~lift a bag of coal~the shopping || 탈장~짐 들기~장바구니 들기
+ | the gall bladder~eat what I like~a fried breakfast || 쓸개~먹고 싶은 거 먹기~기름진 아침 먹기
+a>30 | the back~sit through a film~a whole double bill || 허리~영화 한 편 앉아서 보기~영화 두 편 내리 보기
+ | the ear~hear a word on the bus~the telephone || 귀~버스에서 말 알아듣기~전화 받기
+f a>38 | varicose veins~stand a shift~a whole shift || 하지 정맥류~서서 일하기~종일 서서 일하기
+ | the wrist~hold a pen~a page of writing || 손목~펜 쥐기~글씨 쓰기
+[fund]
+ | a new roof || 새 지붕
+hasmate | our silver wedding || 은혼식
+ | a cruise || 유람선 여행
+ | my funeral, if you must know || 제 장례
+kids | the children || 아이들 뒷바라지
+ | a car that starts || 시동 걸리는 차 장만
+
+# (a big thing in an old house)
+[heirloom]
+ | the wardrobe || 옷장
+ | the piano || 피아노
+ | the sideboard || 찬장
+ | the big clock || 괘종시계
+ | the dining table || 식탁
+ | my father's desk || 아버지 책상
+ | the sewing machine || 재봉틀
+ | the bookcase || 책장
+ | the brass bed || 놋쇠 침대
+ | the dresser || 그릇장
+# (something small and dear that gets sold: '{thing} went')
+[dear]
+ | my mother's clock || 어머니 시계
+ | my medals || 훈장
+ | the good china || 아끼던 그릇
+ | my wedding canteen || 혼수 은수저
+ | the accordion || 아코디언
+ | the silver frame || 은 액자
+ | the fur || 모피 외투
+ | my father's watch || 아버지 시계
+ | the barometer || 기압계
+ | the little desk || 작은 책상
+
+# (what lies between a couple: 'It's {root}'; Korean before '때문이에요')
+[root]
+ | a job I turned down for us || 우리 때문에 포기한 직장
+ | something said on a ferry in 1991 || 1991년에 배에서 한 말
+ | that I wanted to go, and we stayed || 떠나고 싶었는데 못 떠난 것
+ | money, and who mentions it || 돈, 그리고 누가 그 얘길 꺼내느냐 하는 문제
+nokids | the children we didn't have || 갖지 못한 아이
+grown | the house being so quiet || 너무 조용해진 집
+night | me sleeping when everyone's up || 남들 깨어 있을 때 자는 제 생활
+idle | me being home || 제가 집에만 있는 것
+ | a letter I wasn't meant to find || 보면 안 될 편지를 본 것
+ | that neither of us apologised about Weymouth || 웨이머스 여행 때 둘 다 사과 안 한 것
+[holds]
+kids | the kids || 아이들
+dog | the dog || 개
+ | the house || 집
+car | the car, that's both our names || 둘 이름으로 산 차
+ | the garden we've just got right || 이제 겨우 제대로 가꾼 정원
+ | everybody we know, and we know them together || 같이 아는 사람들
+
+# (what to read at a university)
+[subject]
+ | engineering || 공학
+ | law || 법학
+ | chemistry || 화학
+ | history || 역사
+ | nursing || 간호학
+ | marine biology || 해양 생물학
+ | French || 프랑스어
+ | computing || 전산학
+ | geology || 지질학
+ | drama || 연극
+ | architecture || 건축
+ | philosophy || 철학
+[grade]
+ | two Bs and a C || B 두 개에 C 하나
+ | three Bs || B 세 개
+ | an A and two Bs || A 하나에 B 두 개
+ | three Cs || C 세 개
+
+# (trouble at school, a sentence of the parent ~ of the child ~ what comes next) for the small and for the big
+[trouble.small]
+ | {b} has stopped putting a hand up.~I don't put my hand up any more.~it goes on the report || {b}[이] 손을 안 들어요.~이제 손 안 들어요.~생활 기록에 남아요
+ | {b} gets tummy ache every Monday, and it's gone by ten.~I get tummy ache on Mondays. It's real.~they'll send somebody round || {b}[이] 월요일마다 배가 아프다는데 열 시면 나아요.~월요일마다 배가 아파요. 진짜예요.~학교에서 사람이 올 거예요
+ | {b} says nobody wants to sit there.~I sit by the coats.~it'll be a different table every week || {b} 말로는 아무도 옆에 안 앉는대요.~옷걸이 옆에 앉아요.~자리만 매주 바뀔 거예요
+ | {b} reads everything twice, and the second time it says something else.~The words move about.~they'll keep {b.him} down || {b}[은] 뭐든 두 번 읽는데, 두 번째는 딴 말이 된대요.~글자가 자꾸 움직여요.~한 학년을 더 다녀야 해요
+ | Somebody's been taking {b}'s dinner money.~I don't want any dinner money.~I'll be there at the gate myself || 누가 {b} 점심값을 가져가요.~점심값 안 가져갈래요.~제가 교문에 가서 서 있을 거예요
+ | {b} draws in the margins, and they've counted the margins.~I like the edges of the paper.~he'll lose his playtimes || {b}[이] 공책 가장자리에 그림을 그리는데, 그걸 다 세어 봤대요.~종이 가장자리가 좋아요.~쉬는 시간이 없어져요
+[trouble.big]
+ | {b}'s been missing Fridays.~I go to the library, Fridays. It's warm.~there'll be a man with a form || {b}[이] 금요일마다 학교를 빠졌대요.~금요일엔 도서관에 가요. 따뜻하거든요.~서류 든 사람이 찾아올 거예요
+ | {b}'s name is on a wall, and not nicely.~Somebody wrote my name on the bus shelter.~they'll move everybody but the one with the pen || 누가 담벼락에 {b} 이름을 나쁘게 써 놨어요.~누가 정류장에 제 이름을 써 놨어요.~쓴 애만 빼고 다 반을 옮기게 될 거예요
+ | {b} was top in everything till Christmas, and now it's all 'see me'.~I'm tired. I'm just tired.~{b.he}'ll be put down a set || {b}[이] 크리스마스까진 다 일등이었는데, 이젠 죄다 ‘면담 요망’이에요.~피곤해요. 그냥 피곤해요.~아랫반으로 내려가요
+ | {b} answered back, about a coat.~It wasn't about the coat.~it's two days at home || {b}[이] 외투 때문에 말대꾸를 했대요.~외투 때문이 아니었어요.~이틀 정학이에요
+ | {b} eats lunch in the music room, by {b.himself}.~The music room's all right. Nobody comes in.~they'll lock it || {b}[이] 음악실에서 혼자 점심을 먹는대요.~음악실이 좋아요. 아무도 안 들어와요.~음악실을 잠근대요
+ | {b} did somebody else's homework, eleven times, for a pound.~It was two pounds for maths.~they'll take {b.him} off the trip || {b}[이] 일 파운드 받고 남의 숙제를 열한 번 해 줬대요.~수학은 이 파운드였어요.~수학여행에서 뺀대요
+
+# (where somebody was before he came home: 'He was {where}'; Korean before '있다가')
+[was_at]
+ | in Leeds with somebody called Gary~in Leeds with somebody called Tina || 리즈에서 누구랑 같이
+ | sharing a house with five nurses and a drum kit || 간호사 다섯이랑 드럼 하나 있는 집에
+ | in Swindon, with a mortgage || 스윈던에 대출 끼고 산 집에
+ | in a flat over a kebab shop in Bristol || 브리스틀 케밥 가게 위층에
+ | in London, being a manager || 런던에서 관리자로
+ | in Portsmouth, engaged || 포츠머스에서 약혼한 채로
+[room_now]
+ | a sewing room || 재봉방
+ | a room for the model railway || 철도 모형 방
+ | a study, with a lamp || 전등 달린 서재
+ | a place for the computer || 컴퓨터 방
+ | somewhere to dry the washing || 빨래 말리는 방
+ | a nursery for when the grandchildren come || 손주들 오면 쓸 방
+
+# (what to do with a windfall)
+[want]
+ | a new kitchen || 새 부엌
+ | a headstone, a proper one || 제대로 된 묘비
+ | a week in Madeira || 마데이라 여행 일주일
+ | a second-hand car || 중고차
+ | carpet all through || 온 집 안에 깔 양탄자
+ | a conservatory || 유리 온실
+ | double glazing || 이중창
+ | the piano mended || 피아노 수리
+ | a caravan || 캠핑카
+ | it left where it is || 그대로 놔두는 것
+
+# (a street and its scheme: English after 'It's' ~ what one gets ~ what it really is) Korean the same
+[scheme]
+ | the one-way system~lorries till midnight~the lights on the ceiling || 일방통행로 공사~자정까지 트럭 소리~천장에 비치는 전조등
+ | the mast on the corner~a hum~a red light, all night || 길모퉁이 통신탑~웅웅거리는 소리~밤새 켜진 빨간 불
+ | the car park where the trees are~the whole of Saturday, reversing~the third tree from the end || 가로수를 베고 만드는 주차장~토요일 내내 후진하는 차~끝에서 셋째 나무
+ | the club in the old chapel hall~taxis at two in the morning~the last bus, and then the quiet || 옛 교회 강당에 여는 클럽~새벽 두 시 택시들~막차가 가고 난 뒤의 고요
+ | the widening~a bus where the wall is~the wall my father built || 도로 확장~담 있던 자리로 다니는 버스~아버지가 쌓은 담
+ | the block of offices~shade till four~the washing || 새 사무 건물~네 시까지 그늘~빨래 말릴 햇볕
+ | shutting the footbridge~a mile round to the shops~the way I've always gone || 육교 폐쇄~가게까지 돌아가는 길~늘 다니던 길
+ | the skip yard~skips at six~the view || 폐기물 적치장~새벽 여섯 시 쓰레기차~창밖 풍경
+
+# (what somebody wants to start: idea)
+[idea]
+cooking/catering | a lunch counter, soup and one other thing || 수프 파는 점심 가게
+hair | a salon with two chairs || 의자 두 개짜리 미용실
+f sewing | alterations while you wait || 옷 수선집
+sewing | curtains, made to measure || 맞춤 커튼 가게
+baking | a bakery that opens at five || 새벽 다섯 시에 여는 빵집
+engines | a garage of my own || 자동차 정비소
+electronics/computers/computers_h | mending computers for people who shout at them || 컴퓨터 수리점
+computers_h/games | a place with six computers and coffee || 컴퓨터 여섯 대 놓은 카페
+joinery/building | staircases, and nothing but staircases || 계단 전문 목공소
+guitar/band/records | a record stall || 음반 좌판
+photography_h/photography | portraits, in a proper studio || 사진관
+gardening | other people's gardens || 정원 관리
+care/nursing | a day place for old people, with a proper cook || 어르신 주간 돌봄방
+children/kids | an after-school club || 방과 후 교실
+cycling | a cycle workshop || 자전거 정비소
+driving/buses/haulage/taxis | one lorry, with my name on it || 제 이름 붙인 화물차 한 대
+teaching/books | a second-hand bookshop || 헌책방
+fishing/boats | trips round the light in a small boat || 등대 유람선
+cinema_goer | a film club with cushions || 방석 깔린 영화 모임방
+dog | walking other people's dogs || 개 산책 대행
+ | a shop that mends anything || 뭐든 고치는 가게
+ | tea and cakes, with real cups || 진짜 찻잔 쓰는 찻집
+ | cleaning ovens || 오븐 청소업
+ | a stall with one good thing on it || 한 가지만 파는 좌판
+
+# (first job: what one is sent for ~ Korean before '심부름'; how one does it; the trip; behind what)
+[fetch]
+ | tea || 차
+ | sandwiches || 샌드위치
+ | left-handed screwdriver || 왼손잡이용 드라이버
+ | post || 우편물
+ | bacon rolls || 베이컨 빵
+[doing_it]
+shop/market/hair | wrap things || 물건 싸는
+typing/council/banking/insurance/telephone_sales | answer the phone || 전화받는
+catering/cooking/pubs/hotels | carry plates || 접시 나르는
+building/engineering/shipbuilding/joinery | hold a hammer || 망치 잡는
+ | sweep || 바닥 쓰는
+ | carry things || 짐 나르는
+[lads_trip]
+ | coach to Blackpool || 버스로 블랙풀 여행
+ | ferry, for the weekend || 주말에 배 타러
+ | camping || 캠핑
+ | trip to the Isle of Wight || 와이트섬 여행
+[hide]
+ | boiler || 보일러
+ | big freezer || 큰 냉동고
+ | filing cabinet || 서류함
+ | bins || 쓰레기통
+ | stock || 재고 상자
+
+# (exams: subject; plan ~ and what they would sooner do)
+[exam]
+ | maths || 수학
+ | English || 영어
+ | French || 프랑스어
+ | science || 과학
+ | history || 역사
+ | geography || 지리
+[exam.big]
+ | chemistry || 화학
+ | physics || 물리
+ | maths || 수학
+ | English || 영문학
+ | history || 역사
+[plan]
+ | A levels || 대입 과정
+ | the bank || 은행 일
+ | an apprenticeship || 견습공
+ | nursing || 간호사
+ | the office || 사무직
+ | hairdressing at the Tech || 미용 과정
+ | the navy || 해군
+[plan.big]
+ | medicine || 의학
+ | law || 법학
+ | accountancy || 회계학
+ | teaching || 교사
+ | engineering || 공학
+[really]
+drawing | art || 미술
+guitar/band/records | music || 음악
+football | football coaching || 축구 지도자
+computers_h/games | games, making them || 게임 만들기
+baking | cakes || 제과
+walker/birds | something outdoors || 바깥에서 하는 일
+am_dram/cinema_goer | lights, in a theatre || 극장 조명
+ | boats || 배 만들기
+ | cooking || 요리
+ | photography || 사진
+ | motorbikes || 오토바이 정비
+ | clothes, designing them || 옷 만들기
+
+# (a thing two children have together: 'a {thing}'; Korean before '하는데')
+[together]
+ | comic || 만화책 만들기
+ | detective agency || 탐정 놀이
+ | radio programme || 라디오 방송 놀이
+ | puppet show || 인형극
+ | secret alphabet || 암호 편지
+ | museum in a shed || 창고 박물관
+ | model village || 종이 마을 만들기
+ | shop || 가게 놀이
+
+# (saved for: thing ~ price) and how the money is earned, and what to give up
+[toy]
+a<10 | a hamster cage with a tunnel~14.99 || 터널 달린 햄스터 집
+a<10 | roller skates~17.99 || 롤러스케이트
+a<11 | a microscope~19.99 || 현미경
+a<11 | a doll's house with a light~24.99 || 불 켜지는 인형 집
+ | a skateboard~29.99 || 스케이트보드
+ | a football shirt, the real one~34.99 || 진짜 축구 유니폼
+ | a tent~32.50 || 텐트
+ | a telescope~44.99 || 망원경
+a>9 | a personal stereo~27.99 || 휴대용 카세트
+a>9 | half a bicycle~60 || 자전거 반쪽 값
+a>10 | a computer game~39.99 || 컴퓨터 게임
+a>8 | a fishing rod~21.50 || 낚싯대
+ | a magic set~15.99 || 마술 상자
+ | a recorder that isn't plastic~23 || 플라스틱 아닌 리코더
+[chore]
+ | the bins || 쓰레기 버리기
+ | the washing-up || 설거지
+ | washing steps || 문간 닦기
+ | walking next door's dog || 옆집 개 산책
+ | the car, inside as well || 세차
+ | shelling peas || 콩 까기
+ | running to the shop || 가게 심부름
+[naughty]
+ | biting my nails || 손톱 물어뜯기
+ | crisps || 감자칩
+ | arguing about bath night || 목욕 날 떼쓰기
+ | drumming on the table || 식탁 두드리기
+ | reading under the covers || 이불 속에서 책 읽기
+
+# (broken by a ball: thing) and the game
+[broken]
+ | greenhouse || 온실 유리
+ | front window || 앞 창문
+ | cold frame || 모종 상자 유리
+ | gnome || 난쟁이 인형
+ | wing mirror || 자동차 거울
+ | garden light || 정원 등
+ | birdbath || 새 물그릇
+[ball]
+ | football || 축구
+ | cricket || 크리켓
+ | rounders || 라운더스
+ | catch || 공 던지기
+
+# (done with a grandparent: '{thing}'; Korean before '했어요')
+[with_nan]
+ | jigsaws || 퍼즐 맞추기
+ | dominoes || 도미노
+ | snap || 카드놀이
+ | the crossword || 십자말풀이
+ | baking || 빵 굽기
+ | feeding the ducks || 오리 밥 주기
+ | songs || 노래 부르기
+
+# (what is on for the young: event ~ role ~ place) by club or pastime
+[event.band]
+ | the band contest~third cornet~second || 악단 경연 대회~셋째 코넷~이 등
+ | the bandstand concert~on the bass drum~out in one piece || 야외 음악당 연주회~큰북 담당~무사 완주
+[event.juniors]
+ | the cup semi-final~on the left wing~through to the final || 컵 대회 준결승~왼쪽 공격수~결승 진출
+ | the five-a-side~in goal~third || 다섯 명이 하는 축구 대회~골키퍼~삼 등
+[event.scouts]
+ | the raft race~at the back, steering~fourth, still floating || 뗏목 경주~뒤에서 방향 잡는 사람~사 등
+[event.swimming_h]
+ | the gala relay~on the third leg~second by a hand || 수영 대회 계주~셋째 주자~손 하나 차이로 이 등
+[event.football]
+ | the schools' cup~a substitute, nearly~out on penalties || 학교 대항 축구~후보 선수~승부차기 패배
+[event.drawing]
+ | the poster competition~the one doing the sea~second || 포스터 대회~바다를 그리는 사람~이 등
+[event.other]
+ | the school play~the tree, with lines~on without falling over || 학교 연극~대사 있는 나무~안 넘어지고 끝까지
+ | the choir at the Minster~the first four bars, alone~right at the end together || 대성당 합창 무대~첫 네 마디 독창~끝 음까지 딱
+ | the quiz against the other school~captain on geography~first by a point || 학교 대항 퀴즈~지리 담당~일 점 차 일 등
+ | the sponsored walk~the one with the map~in before the rain || 자선 걷기 대회~지도 든 사람~비 오기 전에 도착
+ | the talent night~the one with the dog~third, and the dog first || 장기 자랑~개를 데리고 나가는 사람~삼 등
+
+# (seen in the street at night: 'I saw {what}')
+[seen]
+ | a car hit a man and not stop || 차가 사람을 치고 그냥 가는 것
+ | three lads at the back door of a chemist's || 약국 뒷문에 붙어 있던 청년 셋
+ | a lorry unloading into a van with its lights off || 불 끈 트럭에서 승합차로 짐을 옮기는 것
+ | somebody put a brick through a window and wait to be noticed || 누가 창문에 벽돌을 던지고 서 있는 것
+ | a man go down some steps, and he hadn't gone down by himself || 누가 떠밀려 계단에서 떨어지는 것
+ | a bag go off the footbridge || 육교에서 가방이 떨어지는 것
+[errand]
+dog | the dog || 개 산책
+smoker | cigarettes || 담배
+ | some milk || 우유
+ | air || 산책
+ | a paper || 신문
+[visit_for]
+ | a funeral || 장례식
+ | a reunion || 동창회
+ | a wedding || 결혼식
+ | an exhibition at the museum || 박물관 전시
+ | the flower show || 꽃 전시회
+ | no reason given || 별 이유 없이
+[meet_at]
+ | tearoom in the Grand || 그랜드 호텔 찻집
+ | cafe on Cheap Street || 칩 스트리트 카페
+ | station buffet || 역 식당
+ | far end of the pier || 부두 끝
+[hidden]
+ | biscuit tin || 과자 통
+ | atlas, at Portugal || 지도책 포르투갈 쪽
+ | piano stool || 피아노 의자
+ | sewing box || 반짇고리
+ | back of the clock || 시계 뒤
+[deed]
+ | take the ashes to the light at the end of the mole~urn || 유골을 방파제 등대에 뿌리겠다고~유골함
+ | learn to swim~costume || 수영을 배우겠다고~수영복
+ | go and see the brother nobody spoke to~address || 아무도 말 안 하던 형제를 찾아가겠다고~주소 적은 종이
+ | finish the boat~paint || 만들던 배를 완성하겠다고~페인트 통
+ | give the letters back~letters || 편지를 돌려주겠다고~편지 꾸러미
+ | plant the tree~tree || 나무를 심겠다고~묘목
+ | play it once, in front of people~violin case || 사람들 앞에서 한 번 연주하겠다고~바이올린 가방
+ | sort out the shed~key || 창고를 정리하겠다고~창고 열쇠
+ | take the medal back to where it was won~medal || 훈장을 받은 곳에 도로 갖다 놓겠다고~훈장
+[drive_to]
+ | the cemetery || 묘지
+ | the allotment || 텃밭
+ | my sister's grave at Marsh End || 마시엔드 여동생 무덤
+ | the bowls || 잔디 볼링장
+ | the day centre, where I do the teas || 차 타 드리러 다니는 노인 회관
+[course]
+ | English, from the beginning || 처음부터 다시 영어
+ | bookkeeping || 부기
+ | car mechanics || 자동차 정비
+ | history || 역사
+ | computers || 컴퓨터
+ | Spanish || 스페인어
+ | law, the first year of it || 법학 첫 과정
+ | plumbing || 배관
+
+# (a soft animal)
+[beast]
+ | rabbit || 토끼 인형
+ | bear || 곰 인형
+ | elephant || 코끼리 인형
+ | dog || 강아지 인형
+ | lion || 사자 인형
+ | penguin || 펭귄 인형
+ | duck || 오리 인형
+ | crocodile || 악어 인형
+ | monkey || 원숭이 인형
+[beast_name]
+ | Mister || 미스터
+ | Bun || 번
+ | Potato || 포테이토
+ | Gravy || 그레이비
+ | Captain || 캡틴
+ | Dave || 데이브
+ | Number Two || 넘버투
+ | Nana || 나나
+ | Bus || 버스
+ | Toast || 토스트
+ | Mrs Hat || 모자 아줌마
+ | Colin || 콜린
+ | Splash || 스플래시
+ | Soup || 수프
+ | Rusty || 러스티
+ | Sir || 나리
+ | Jam || 잼
+ | Button || 버튼
+ | Wellington || 웰링턴
+ | Moss || 모스
+ | Doctor Ted || 테드 박사
+ | Pickle || 피클
+ | Rocket || 로켓
+ | Biscuit || 비스킷
+ | Old One || 헌이
+ | Not Tim || 팀 아님
+ | Socks || 삭스
+ | Grandad || 할아부지
+ | Bump || 범프
+ | Peas || 피스
+ | Lady || 레이디
+ | Horace || 호러스
+ | Tractor || 트랙터
+ | Big Ears || 큰귀
+ | Mashed || 매시드
+ | Lorry || 트럭
+ | Doreen || 도린
+ | Fluff || 플러프
+ | Mr Tuesday || 화요일 씨
+ | Custard || 커스터드
+ | Pocket || 포켓
+ | Snore || 스노어
+ | Blanket Jim || 담요 짐
+ | Marmalade || 마멀레이드
+
+# ---- tails: a word after the matter. {f} a friend, {g} a neighbour, {street} their own, {firm} their work, {k} one of the house, {yo}/{yt} an older year of theirs
+[tail]
+yr_laid | It was {firm0} in {y0}, and I thought then I'd had my turn. || {y0}년엔 {firm0}[이었는데]. 그때 제 차례는 지난 줄 알았죠.
+yr_wid | I'd have asked {late} what to do. I still do, about three in the morning. || 예전 같으면 {late}한테 물어봤을 거예요. 지금도 새벽 세 시쯤이면 물어보죠.
+yr_strike | I stood on a picket line in {y0}, and it was warmer than this. || {y0}년엔 파업 대열에도 섰는데, 그때가 이보다 따뜻했어요.
+yr_came | I came here in {y0} with one bag. You remember that, when it gets like this. || {y0}년에 가방 하나 들고 여기 왔어요. 이럴 땐 그 생각이 나죠.
+yr_war | I've been frightened by better things than this, in {y0}. || {y0}년엔 이보다 훨씬 무서운 일도 겪었어요.
+wor+ friend | {f} says I worry for the whole of {street}. Somebody has to. || {f}[은] 제가 {street} 걱정을 혼자 다 한대요. 누군가는 해야죠.
+wor+ friend | I rang {f} about it, and rang back to say not to worry. || {f}한테 전화해서 다 말하고, 다시 전화해서 걱정하지 말라고 했어요.
+wor- friend | {f}'s more worried than I am. I had to make {f.him} a cup of tea. || {f}[이] 저보다 더 걱정해요. 제가 차를 끓여 줘야 했다니까요.
+tal- | I've told you more than I've told {f}, and I've known {f} since {fy}. || {fy}년부터 안 {f}한테도 이만큼은 말 안 했어요.
+tal- near | {g} next door asked how I was, and I said 'fine', and that was the whole of it. || 옆집 {g}[이] 잘 지내느냐기에 ‘네’ 했어요. 그게 다예요.
+tal+ friend | I've told {f}, so that's everybody told. || {f}한테 말했으니 온 동네에 말한 거나 마찬가지예요.
+tal+ near | {g}'s heard it twice, and she was only taking her milk in. || {g}[은] 우유 들여놓으러 나왔다가 이 얘기를 두 번이나 들었죠.
+pri+ near | {g} doesn't know, and I'd thank you not to be the one. || {g}[은] 몰라요. 그쪽 입에서 나가는 일은 없었으면 해요.
+pri+ | I keep the front step on {street} clean, whatever's behind the door. || 문 뒤야 어떻든 {street} 우리 집 문간은 깨끗이 닦아 둬요.
+pri- | I'd take help from anybody, me. {f} lent me an ear and I've still got it. || 전 누구 도움이든 받아요. {f}[이] 귀를 빌려줬는데 아직 안 돌려줬죠.
+hum+ friend | {f} laughed till {f.he} had to sit down, and then {f.he} said 'sorry'. || {f}[은] 주저앉을 때까지 웃더니, 미안하다고 하더라고요.
+hum+ | If I put it in a letter to {f}, {f.he}'d think I'd made it up. || 편지에 쓰면 {f}[은] 제가 지어낸 줄 알 거예요.
+hum- | {f} made a joke about it. I didn't. || {f}[은] 그걸로 농담을 하던데, 전 안 웃었어요.
+agg+ | I said what I thought, and they heard me on {street2}. || 할 말은 했어요. {street2}까지 들렸을걸요.
+agg+ friend | {f} had to hold my coat, and then my arm. || {f}[이] 제 외투를 붙잡더니, 나중엔 팔을 붙잡더라고요.
+agg- | I ought to make a fuss. {f} says so. I get as far as clearing my throat. || 따져야 한다고 {f}[이] 그러는데, 전 헛기침까지만 하고 말아요.
+cou- | I walk round by {street2} so as not to run into anybody who'll ask. || 누가 물어볼까 봐 {street2}[으로] 돌아서 다녀요.
+cou+ | Well, I've been down worse streets than {street}. || 뭐, {street}보다 험한 길도 걸어 봤으니까요.
+neat+ | I've put it all in a folder. {k} says the folder's the worst part. || 서류철에 다 정리해 놨어요. {k}[은] 그 서류철이 제일 무섭대요.
+neat- | The papers are somewhere in the kitchen at {addr}, under something. || 서류는 {addr_ko} 부엌 어딘가, 뭐 밑에 깔려 있어요.
+pat+ | I've waited for the number nine bus on {street2} in January. I can wait. || 일월에 {street2}에서 버스도 기다려 본 사람이에요. 기다리는 건 잘하죠.
+pat- | I want it over with. {k} has hidden the calendar. || 빨리 끝났으면 좋겠어요. {k}[이] 달력을 숨겨 놨어요.
+tru- | They all smile at you. I've seen {firm} smile. || 다들 웃는 얼굴이죠. {firm} 사람들 웃는 거 많이 봤어요.
+tru+ | People have been kind. {g} left a pie on the step and rang the bell and ran. || 다들 친절해요. {g}[은] 문간에 파이를 놓고 종을 누르고 도망갔어요.
+war+ | It's {k} I think of, more than me. || 저보다 {k}[이] 더 걱정이에요.
+war+ friend | {f}'s got worse, and {f.he} asked after me. || {f}[은] 더 힘든데도 제 안부부터 묻더라고요.
+war- | I don't want sympathy. {f} tried, and I gave {f.him} {f.his} coat. || 동정은 싫어요. {f}[이] 하려고 하길래 외투를 건네줬죠.
+gardening/allotment | I do my thinking on my knees, in the beds, and {g} thinks I'm praying. || 꽃밭에 무릎 꿇고 생각을 하는데, {g}[은] 제가 기도하는 줄 알아요.
+walker | I've walked it off as far as {street2} and back, and it was still in the hall. || {street2}까지 걸어갔다 왔는데도 그 일은 현관에서 기다리고 있더라고요.
+dog | I tell the dog, along {street}. He's very good. He's heard it all from {g}'s dog. || {street}[을] 걸으며 개한테 털어놔요. 참 잘 들어 줘요. {g}네 개한테 벌써 들었나 봐요.
+churchgoer | I lit a candle about it, and {f} lit the one next to it. || 그 일로 초를 켰더니, {f}[이] 그 옆에 하나 더 켜 주더라고요.
+crossword | It's like the last clue. {f} says leave it and come back. I can't leave it. || 십자말풀이 마지막 칸 같아요. {f}[은] 뒀다가 다시 보라지만, 못 두겠어요.
+baking | I baked. {g} had two loaves, and {f} had one, and it hasn't changed anything. || 빵을 구웠어요. {g}한테 두 덩이, {f}한테 한 덩이 줬는데, 달라진 건 없더라고요.
+rovers | It's like being a Rovers man. {f} knows. You go anyway. || 로버스 응원하는 거랑 같아요. {f}[은] 알죠. 그래도 가는 거예요.
+television | I watched a whole programme about penguins and told {f} it was very good, and I couldn't tell you a thing about it. || 펭귄 나오는 방송을 끝까지 보고 {f}한테 좋았다고 했는데, 하나도 기억이 안 나요.
+car | I went and sat in the car on {street} for a bit. It's the only room with a lock. || {street}에 세워 둔 차에 가서 좀 앉아 있었어요. 잠글 수 있는 방은 거기뿐이거든요.
+smoker | I'd given up smoking, till this. {f} gave me a look, and then a light. || 이 일 전까진 담배를 끊었었는데. {f}[이] 흘겨보더니 불을 붙여 주더라고요.
+drinker | {f} bought me one and didn't ask, and that's a friend. || {f}[이] 아무것도 안 묻고 한 잔 사 줬어요. 그게 친구죠.
+muslim | I say my prayers and leave it there, and then I go back and pick it up. {f} says everybody does. || 기도하고 맡겨 둔 다음에, 도로 가서 집어 들어요. {f}[은] 다들 그런대요.
+sikh | {f} said at the langar, eat first, then worry. So I ate. || 구르드와라 공동 식사 때 {f}[이] 먼저 먹고 걱정하라더라고요. 그래서 먹었어요.
+hindu | {f} says it's written. I'd like a word about the handwriting. || {f}[은] 다 정해진 일이래요. 그럼 글씨 좀 알아보게 써 주지.
+esl | In my own language I could tell it to you properly. In English it's only what happened. || 우리말로 하면 제대로 말할 텐데. 영어로 하면 그냥 일어난 일일 뿐이에요.
+esl friend | {f} and I talk about it at home, in our language, and there it's nearly funny. || {f}[이랑] 우리말로 얘기할 땐 우습기까지 해요.
+a>69 | I'm {age}. I've had this week before, with different names in it. || 전 {age}살이에요. 이런 일은 이름만 바뀌어서 전에도 겪었죠.
+a>69 near | {g}'s mother had the same, in {street}, before the war. You don't live long enough to stop seeing it. || {g} 어머니도 전쟁 전에 {street}에서 똑같은 일을 겪으셨어요. 오래 살면 다 다시 보게 돼요.
+grown | I haven't told {k} the half. You don't. They ring up. || {k}한텐 절반도 말 안 했어요. 원래 그러잖아요. 전화가 오니까요.
+kids | {k} did me a drawing of it. I'm the one with big hands. || {k}[이] 그 일을 그림으로 그려 줬어요. 손 큰 사람이 저래요.
+smallkid | And then {k} wants a biscuit, and you go and get the biscuit. || 그러다가 {k}[이] 과자를 달라면, 가서 과자를 꺼내는 거죠.
+worker | I did a whole shift at {firm} on Tuesday and couldn't tell you one thing I did. || 화요일에 {firm}에서 종일 일했는데, 뭘 했는지 하나도 기억이 안 나요.
+worker | {w} at work knows. {w.He} doesn't say. {w.He} does the heavy end. || 직장에서 {w}[은] 알아요. 말은 안 하고 힘든 쪽을 대신 들어 주죠.
+worker | They think I'm quiet, at {firm}. I'm counting. || {firm}에선 제가 조용한 줄 알아요. 속으로 계산 중인데요.
+near | {g} asked was I all right, and I said I was putting the bins out. I hadn't got the bins. || {g}[이] 괜찮으냐기에 쓰레기 버리러 나왔다고 했어요. 빈손으로요.
+near | You could ask {g}. {g.He}'ll tell you it better, and wrong. || {g}한테 물어봐도 돼요. 저보다 재미있게, 틀리게 말해 줄걸요.
+friend | {f} says it'll look different by the summer. {f} said that last summer. || {f}[은] 여름이면 달라 보일 거래요. 작년 여름에도 그랬는데.
+friend | I've known {f} since {fy}, and {f.he} just put the kettle on. That was the right answer. || {fy}년부터 안 {f}[은] 그냥 주전자를 올리더라고요. 그게 정답이었어요.
+friend | {f} went through the same, and got a rash. || {f}[도] 똑같은 일을 겪었는데, 두드러기가 났대요.
+hasmate | {k} says sleep on it, and then lies there not sleeping on it, right beside me. || {k}[은] 자고 나서 생각하라더니, 옆에 누워서 같이 못 자요.
+single | You notice, in the evening, that there's nobody to be brave at. || 저녁이 되면 씩씩한 척할 상대가 없다는 걸 알게 돼요.
+[tail.child]
+friend | {f} knows. {f} said {f.he} wouldn't tell, and {f.he}'s only told two people. || {f}[은] 알아요. 말 안 한다더니 두 명한테만 했어요.
+friend | {f} says it'll be fine. {f}'s nearly always right about that. || {f}[은] 괜찮을 거래요. 그런 건 거의 다 맞혀요.
+ | I told {k}, and {k} said 'we'll see'. That means no, or it means yes. || {k}한테 말했더니 ‘두고 보자’ 했어요. 안 된다는 뜻이거나, 된다는 뜻이에요.
+ | I've written it in my book, the one with the lock. {k} knows where the key is, but {k.he} doesn't look. || 자물쇠 달린 공책에 써 놨어요. {k}[은] 열쇠가 어디 있는지 알지만 안 봐요.
+near | {g} gave me a biscuit about it. || 그 일로 {g}[이] 과자를 줬어요.
+dog | I told the dog, and he put his head on my foot. || 개한테 말했더니 제 발에 머리를 얹었어요.
+friend | {f} wants to do a petition. {f} always wants to do a petition. || {f}[은] 서명 운동을 하재요. {f}[은] 뭐든 서명 운동을 하재요.
+a>11 | {k} asked what was up and I said 'nothing', and {k.he} gave me toast. || {k}[이] 무슨 일이냐길래 ‘아무것도’ 했더니 토스트를 줬어요.
+
+# ---- what a neighbour adds when he tells it. {o} the one talked of
+[opinion]
+war+ | I'd do anything for {o}, if I knew what. || {o}[을] 위해서라면 뭐든 하겠는데, 뭘 해야 할지 모르겠어요.
+war+ | I took {o} some soup, and we talked about the soup. || {o}한테 수프를 갖다줬는데, 수프 얘기만 하다 왔어요.
+war- | It's {o.his} own look-out, if you ask me. || 제 생각엔 {o} 본인이 알아서 할 일이에요.
+agg+ | I told {o} what I'd do. {o.He} won't. || {o}한테 저라면 어떻게 하겠다고 말해 줬죠. 안 할 거예요.
+tru- | That's what {o} says. I'd want to see it written down. || {o} 말로는 그래요. 전 서류로 봐야 믿겠어요.
+tru+ | If {o} says so, it's so. || {o}[이] 그렇다면 그런 거예요.
+wor+ | I lay awake over it, and it isn't even mine. {o} slept, I expect. || 제 일도 아닌데 제가 잠을 설쳤어요. {o}[은] 잘 잤겠죠.
+hum+ | {o} laughs about it. I've heard better laughs. || {o}[은] 웃어넘기는데, 웃음소리가 영 시원찮아요.
+pri+ | I wouldn't repeat it, only everybody on {ostreet} knows. || 남의 말은 안 하는데, {ostreet} 사람은 다 알아서요.
+tal+ | You didn't hear it from me, and if {o} asks, I was at the shops. || 제가 말했다고 하지 마세요. {o}[이] 물으면 전 가게에 있었던 거예요.
+tal- | I don't know any more than that. {o} didn't say, and I didn't ask. || 그 이상은 몰라요. {o}[이] 말 안 했고, 저도 안 물었어요.
+pat+ | It'll come right for {o}. It takes as long as it takes. || {o} 일은 잘 풀릴 거예요. 걸릴 만큼 걸리겠지만요.
+cou- | I crossed over when I saw {o}. I didn't know what to say. I wish I hadn't. || {o}[이] 보이길래 길을 건너 버렸어요. 무슨 말을 할지 몰라서요. 그러지 말걸.
+neat+ | {o} wants to write it all down, in columns. || {o}[은] 그걸 죄다 표로 적어 봐야 해요.
+a>65 | I knew {o}'s sort of trouble when it was called something else. || {o} 같은 일은 옛날에 다른 이름으로 부를 때부터 봐 왔죠.
+a<30 | I thought {o} had it all sorted out. It turns out nobody has. || {o}[은] 다 잘 풀린 사람인 줄 알았는데. 그런 사람은 없나 봐요.
+ | I felt for {o}, I did. || {o}[이] 안됐더라고요, 정말.
+ | {o} would do the same for me, and has. || {o}[도] 저한테 똑같이 해 줄 사람이에요. 해 준 적도 있고요.
+ | And {o} still said good morning. || 그런데도 {o}[은] 아침 인사를 하더라고요.
+ | I never liked to ask {o} the rest. || 나머지는 {o}한테 차마 못 묻겠더라고요.
+
+[visit]
+ | a man with a meter who said 'ooh' || 계측기를 들고 ‘어이구’ 하고 간 남자 하나
+ | a survey asking if I liked the letters || 편지가 마음에 드셨느냐는 설문지
+ | a young woman who photographed the wrong wall || 엉뚱한 벽 사진을 찍어 간 아가씨
+ | a pot of paint and a leaflet || 페인트 한 통이랑 안내문
+ | two men who agreed with me and left || 맞는 말씀이라면서 그냥 간 남자 둘
+ | a reference number, and then a different one || 접수 번호 하나, 그다음엔 다른 번호 하나
+ | an appointment on Boxing Day || 크리스마스 다음 날로 잡힌 방문 약속
+ | a card saying they'd called, on a day I never went out || 집에 있던 날 꽂혀 있던 ‘부재중’ 쪽지
+ | advice to open a window || 창문을 열어 두라는 조언
+ | a lad with a clipboard who leaned on it, and it moved || 벽에 기댔다가 벽이 움직여서 놀란 직원 하나
+ | a second letter thanking me for the first || 첫 편지에 감사한다는 편지
+ | somebody else's file, with somebody else's trouble in it || 남의 집 사정이 적힌 남의 서류
+ | a promise of a man, and the man's gone to another council || 벌써 다른 시로 옮겨 간 사람을 보내겠다는 약속
+ | a visit from the one who does trees || 가로수 담당 직원의 방문
+[drip]
+ | When it rains I can tell you which one by the note. || 비가 오면 소리만 듣고 어느 양동이인지 알아요.
+ | I empty them at two and again at five. || 새벽 두 시에 비우고 다섯 시에 또 비워요.
+ | One's the good saucepan. || 하나는 제일 좋은 냄비예요.
+ | I've moved the bed three times, and it follows me. || 침대를 세 번 옮겼는데 물방울이 따라와요.
+ | The carpet's up, and you can see what they put under it in 1961. || 양탄자를 걷었더니 1961년에 깔아 둔 신문지가 보이더라고요.
+ | Visitors think it's for washing. || 손님들은 빨래하는 줄 알아요.
+ | I've stopped watching the forecast. I go by the ceiling. || 일기 예보는 안 봐요. 천장을 보죠.
+ | I lie there and do sums, so many drips to the pint. || 누워서 계산해요, 몇 방울이면 한 잔인지.
+ | There's a mark up there the shape of Ireland, and it's got Scotland now. || 천장 얼룩이 아일랜드 모양이었는데, 이젠 스코틀랜드까지 생겼어요.
+ | The electric's in that corner, and nobody but me seems to mind. || 전기선이 바로 그 구석인데, 걱정하는 사람이 저뿐이에요.
+ | My sister won't sit down when she comes. || 여동생이 와도 앉지를 않아요.
+[cover]
+ | plumber || 배관공
+ | dentist || 치과
+ | bins || 쓰레기 버리는 날
+ | gas man || 가스 검침
+ | library books || 책 반납
+ | chiropodist || 발 치료
+ | window cleaner || 창문 청소
+ | jumble sale || 바자회
+ | optician || 안경점
+ | meeting || 회의
+[wear]
+ | a cardigan || 카디건
+ | the good hat || 좋은 모자
+ | the blue || 파란 옷
+ | scent || 향수
+ | a tie || 넥타이
+ | lipstick || 립스틱
+ | the camel coat || 낙타색 외투
+ | a brooch || 브로치
+ | new shoes || 새 구두
+ | a clean handkerchief, showing, || 앞주머니에 꽂은 손수건
+[knew]
+ | I'd know the g's anywhere. || 글씨만 봐도 알겠더라고요.
+ | The stamp was on crooked. It always was. || 우표가 비뚤게 붙어 있었어요. 늘 그랬거든요.
+ | It took me a day to open it. || 뜯는 데 하루가 걸렸어요.
+ | It was addressed to who I used to be. || 봉투에 제 옛날 이름이 적혀 있었어요.
+ | It's one page, and I've read it like a book. || 한 장짜리인데 책처럼 읽었어요.
+ | The postman stood there till I'd stopped looking at it. || 제가 다 볼 때까지 집배원이 서 있더라고요.
+ | I'd thought that one was dead. || 죽은 줄 알았거든요.
+ | It says 'I don't expect you'll remember'. || ‘기억 못 하겠지만’이라고 시작하더라고요.
+ | I put it behind the clock, and then the clock looked at me. || 시계 뒤에 꽂아 뒀더니, 시계가 저를 쳐다보는 것 같아요.
+[found]
+ | in the bread bin || 빵 통에서
+ | under the ironing || 다림질거리 밑에서
+ | in the car, with the map || 차 안 지도 사이에서
+ | down the side of the chair || 의자 틈에서
+ | in my work bag, with the sandwiches || 도시락 가방에서
+ | in the airing cupboard || 이불장에서
+ | behind the clock || 시계 뒤에서
+ | in the shed || 헛간에서
+ | inside the television paper || 텔레비전 편성표 사이에서
+ | in the drawer with the string || 끈 넣어 두는 서랍에서
+[avoid]
+ | now I know what that back looks like, going round a corner || 요즘은 모퉁이로 사라지는 뒷모습만 보네요
+ | these days I get a wave from the other pavement || 요즘은 길 건너에서 손만 흔들어요
+ | we talk about the weather now, very thoroughly || 요즘은 날씨 얘기만 아주 자세히 해요
+ | I've had more Christmas cards than usual || 올해는 유난히 카드를 자주 보내네요
+ | the telephone rings twice and stops || 전화벨이 두 번 울리다 끊겨요
+ | there's always a bus just coming, now || 요즘은 만나기만 하면 버스가 막 온대요
+ | I've been told about a bad back four times || 허리가 아프다는 얘기만 네 번 들었어요
+ | now it's all 'we must', and nobody does || 만나면 ‘한번 봐야지’만 하고, 보지는 않죠
+ | I'm asked how I am, much too kindly || 요즘 제 안부를 지나치게 다정하게 물어요
+ | we've stopped sitting at the same end || 이젠 같은 쪽 자리에 안 앉아요

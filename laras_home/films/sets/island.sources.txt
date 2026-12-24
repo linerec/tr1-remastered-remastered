@@ -1,0 +1,7 @@
+sand, wet sand: by program (sets/island.py)
+strata (rock of the hill, boulders, models/shell.py): by program over a picture of Nano Banana 3: "seamless texture of sun-baked volcanic desert rock, ochre and rust brown, flowing layers and crumbling cracks, sand lying in the cracks, seen straight on, even light"
+palm_trunk (also models/palm.py): Nano Banana 3: "seamless texture of the trunk of a coconut palm seen straight on, grey-brown, ring scars one above the other, fine fibres, even light"
+planks, wood, steel, water: the town's materials of these names
+models/gold.py: Nano Banana 3, relief: "seamless greyscale height map, white high, black low, no lighting: large rectangular metal plates of an unknown ancient machine, joined edge to edge, with a maze of straight shallow canals that turn only at right angles, small stepped rectangles between them, few round knobs, sharp clean edges"; colour: "seamless texture of very old hammered gold plate, deep yellow, tiny dents and scratches, reddish tarnish in the hollows, even light, no pattern, no ornament"
+models/yacht_burnt.py: Nano Banana 3: "white painted fibreglass boat side that has been close to a large fire, brown and black scorch marks that fade from left to right, blistered paint, small burnt holes, straight on, even light, no letters, no stripe, no window"
+models/column.py, yacht.py, palm_leaf.py, flask.py, mast.py: by program, plain colours

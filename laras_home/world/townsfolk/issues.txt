@@ -1,0 +1,906 @@
+# What is on their minds in 1997, and how it goes on by itself. Everybody has one to three of these.
+#
+# == key | a=conditions of the one | b=relation:conditions of the other | w=weight | max=how many | name=choice~Korean,choice~Korean
+# a 04-17! o~tired | English || Korean
+#   who says it, from which day (! the town's own date, else a few days either way), how far it goes: o to anybody, c to a friend,
+#   t only to somebody trusted; ~ the mood it leaves. A later line of the same reach takes the place of the earlier one.
+# {b} the other one's name as this one says it, {B} the same with what he is to him, {b.he} {b.him} {b.his}; [이] [은] ... as in events.txt.
+
+# ------------------------------------------------------------------------------------------------ the works
+== yard | a=emp:straker | w=100 | max=400
+a 02-20! o~wary | There's no ship booked into the yard after May. Everybody can count to May. || 오월 뒤로는 조선소에 들어올 배가 없어요. 다들 오월까지는 셀 줄 알죠.
+a 02-20! c | They've asked for the overtime sheets. That's never for a party. || 초과 근무 기록을 달라더라고요. 좋은 일로 달란 적은 없어요.
+a 02-20! t~wary | I've written off to another yard already, and I've not told my mates. || 다른 조선소에 벌써 지원서를 냈어요. 동료들한텐 말 안 했고요.
+a 04-07! o~wary | The notice went up at Straker's: consultation. It means they've decided and want us to nod. || 스트레이커에 협의 공고가 붙었어요. 다 정해 놓고 고개만 끄덕이라는 거죠.
+a 04-17! o~wary | We voted today, hands up in the plate shop. Fight it, by nineteen votes. || 오늘 철판 공장에서 투표했어요. 열아홉 표 차이로 싸우기로 했죠.
+a 04-17! c | It was nearer than it looked. Some hands went up slowly. || 보기보다 아슬아슬했어요. 천천히 올라가는 손들이 있었거든요.
+a 05-30! o~angry | Thirty-one of us get the letter today. They're handing them out by the alphabet. || 오늘 서른한 명이 통지서를 받아요. 이름 순서대로 나눠 주더라고요.
+a 08-12! o~cheerful | The ferry's coming in for her refit after all. Eleven weeks' work. You'd think it was Christmas. || 여객선 정비를 결국 우리가 맡았어요. 십일 주 일감이죠. 크리스마스 같아요.
+a 10-31! o~tired | The big slip shut today. They let the hooter go one last time and it stuck. || 오늘 큰 선대가 문을 닫았어요. 마지막 고동을 울리는데 안 멈추더라고요.
+a 12-01! o~calm | Twenty-two men have taken on the dry dock themselves. They've put the kettle in the manager's office. || 스물두 명이 건선거를 직접 맡았어요. 소장실에 주전자부터 갖다 놨더라고요.
+
+== yard_wife | a=spouse:straker a>20 | w=60 | max=60
+a 03-01 o~wary | My other half's at Straker's. He's stopped talking about summer. || 같이 사는 사람이 스트레이커에 다녀요. 여름휴가 얘기를 안 하네요.
+a 03-01 c | I've been putting the housekeeping in two tins. One he knows about. || 생활비를 깡통 두 개에 나눠 넣어요. 하나는 말해 줬고요.
+a 04-18! o~wary | They voted to fight. I'm proud, and I've cancelled the carpet. || 싸우기로 투표했대요. 자랑스럽죠. 그래도 양탄자 주문은 취소했어요.
+a 05-31! o~tired | The letters went out at the yard. Every wife on our street was at her window. || 조선소에서 통지서가 나왔어요. 우리 거리 여자들이 다 창가에 서 있었죠.
+a 08-14! o~cheerful | There's work till November. I bought a melon. || 십일월까지 일감이 생겼어요. 그래서 멜론을 샀죠.
+a 11-03! o~calm | We'll see what the new year does. I've heard that before. || 새해가 되면 알겠죠. 전에도 들은 말이지만요.
+
+== fish_boat | a=emp:fish a>24 | w=100 | max=40
+a 03-05 o~wary | There's a scheme: they pay you to saw your boat in half. Grown men cry at it. || 정부에서 돈을 줄 테니 배를 반으로 자르래요. 다 큰 남자들이 울어요.
+a 03-05 c | I've got the form in the drawer with the cutlery. || 신청서는 숟가락 서랍에 넣어 뒀어요.
+a 05-20 o~wary | Seven boats on the quay today. When I started you could walk across on them. || 오늘 부두에 배가 일곱 척이에요. 제가 시작할 땐 배를 밟고 건넜는데요.
+a 05-20 t~tired | I dream about the sawing. I've not told them at home. || 배 자르는 꿈을 꿔요. 집에는 말 안 했어요.
+a 09-10 o~tired | They cut the Good Hope up on Tuesday. It took them a morning. || 화요일에 굿호프호를 잘랐어요. 한나절밖에 안 걸리더라고요.
+a 11-20 o~calm | We're still going out. Fewer of us, so there's more to be cross with each other about. || 아직 바다에 나가요. 배가 줄어드니 서로 투덜댈 일은 늘었네요.
+
+== fish_market | a=emp:fish/emp:polar | w=70 | max=50
+a 03-10 o~wary | They want the fish market out on Racecourse Road, with a car park. Fish don't drive. || 어시장을 레이스코스 로드로 옮기재요. 주차장이 있다면서요. 생선이 운전하나요.
+a 06-16! o~calm | We had the public meeting. The man had a model. Somebody moved the little trees. || 공청회를 했어요. 모형을 갖고 왔던데, 누가 꼬마 나무를 옮겨 놨더라고요.
+a 09-22 o~cheerful | They've put it off till the spring. That's how things are saved round here. || 봄으로 미뤘대요. 여기선 늘 그렇게 살아남아요.
+
+== power_close | a=emp:electric | w=100 | max=200
+a 03-01 o~calm | We run three days in the week now, and polish the other two. || 요즘은 일주일에 사흘만 돌리고 이틀은 닦아요.
+a 06-26! o~wary | They've told us: Weir Lane closes next March. A man in a new hard hat told us. || 위어 레인은 내년 삼월에 닫는대요. 새 안전모를 쓴 사람이 와서 말하더라고요.
+a 06-26! c | They've offered me a place in the north. I can't pronounce it. || 북쪽에 자리를 주겠대요. 발음도 못 하겠는 동네예요.
+a 06-26! t~tired | I walk round at night and put my hand on the casings. Daft. || 밤에 돌면서 기계를 손으로 짚어 봐요. 바보 같죠.
+a 10-01 o~tired | Half the control room's gone already. You can hear the clock. || 제어실 절반이 벌써 떠났어요. 시계 소리가 들려요.
+a 12-08 o~calm | There's a list for who wants the big switch. My name's on it. || 큰 스위치를 누가 가질지 명단을 만들었어요. 제 이름도 있죠.
+
+== morse | a=emp:coast | w=100 | max=20
+a 03-01! o~calm | The station's stopping Morse at the end of the year. Satellites don't need spelling. || 올해를 끝으로 모스 통신을 그만둬요. 위성은 철자가 필요 없으니까요.
+a 03-01! t~tired | I can hear who's sending by the hand. When it stops I'll lose about forty people. || 치는 소리로 누군지 알아요. 끝나면 마흔 명쯤 잃는 셈이죠.
+a 09-01! o~calm | Ships have started saying goodbye early. You'd be surprised what they send. || 배들이 벌써 작별 인사를 보내요. 별말을 다 보낸답니다.
+a 12-15! o~wary | We've drawn lots for the last night. I didn't look at mine for an hour. || 마지막 밤 근무를 제비로 뽑았어요. 한 시간 동안 못 펴 봤죠.
+
+== council_cuts | a=emp:council | w=60 | max=120
+a 03-01 o~tired | The council's saving money. They've formed three committees to do it. || 시청이 돈을 아낀대요. 그러려고 위원회를 세 개 만들었어요.
+a 03-01 c | My post's 'under review'. So is the reviewer. || 제 자리도 ‘검토 중’이에요. 검토하는 사람 자리도요.
+a 05-12 o~calm | New government, same stairs. We've been told to await guidance. || 정부는 바뀌었는데 계단은 그대로예요. 지침을 기다리래요.
+a 07-14 o~wary | They're letting out the {svc} to a private firm. We may bid for our own jobs. || {svc_ko} 일을 민간에 넘긴대요. 우리 일자리에 우리가 입찰하는 거죠.
+a 11-10 o~calm | We won the bid for our own work. We're cheaper than ourselves by a tenth. || 우리 일을 우리가 따냈어요. 원래보다 십 분의 일 싸게요.
+$ svc=payroll~급여,bins~쓰레기 수거,parks~공원 관리,typing~문서 작성
+
+== ward_nights | a=emp:infirmary | w=80 | max=160
+a 03-01 o~tired | There's talk of shutting casualty at night. People will have to break their legs by ten. || 응급실을 밤에 닫는다는 말이 있어요. 다리는 열 시 전에 부러져야겠네요.
+a 03-01 c~tired | I did two doubles last week and cried in the linen room. Everybody does. || 지난주에 이틀이나 밤낮없이 근무하고 침구실에서 울었어요. 다들 그래요.
+a 05-19! o~wary | The petition's got four thousand names. One of them's the surgeon. || 반대 서명이 사천 명이에요. 외과 의사 이름도 있어요.
+a 09-01! o~angry | Casualty shut at ten last night for the first time. We could hear somebody trying the door. || 어젯밤 처음으로 열 시에 응급실을 닫았어요. 누가 문을 두드리는 소리가 들렸죠.
+a 11-24! o~cheerful | They're opening nights again after Christmas. Nobody will say whose idea it was to stop. || 크리스마스 지나면 밤에 다시 연대요. 누가 닫자고 했는지는 아무도 말 안 하고요.
+
+== headsets | a=emp:direct a>17 | w=90 | max=140
+a 03-01 o~tired | They time how long we're in the toilet at Meridian Direct. There's a chart. || 메리디언 다이렉트에선 화장실 시간을 재요. 표까지 있어요.
+a 03-01 c | A few of us have been to see a union man, in the Three Cormorants, in separate cars. || 몇 명이서 노조 사람을 만났어요. 가마우지 술집에서, 차도 따로 타고요.
+a 05-14 o~wary | Eighty of us have signed for a union. They've put biscuits in the break room. || 여든 명이 노조에 서명했어요. 회사는 휴게실에 과자를 갖다 놨고요.
+a 07-28 o~cheerful | They've taken the toilet chart down. Officially there never was one. || 화장실 시간표를 뗐어요. 공식적으로는 원래 없었대요.
+a 11-03 o~calm | There's a machine now that answers first. It's very polite. We hate it. || 이젠 기계가 먼저 받아요. 아주 공손하죠. 다들 미워해요.
+
+== biscuit_line | a=emp:biscuits | w=90 | max=140
+a 03-01 o~calm | There's a new line coming from Holland. It does custard creams with nobody watching. || 네덜란드에서 새 기계가 와요. 아무도 안 봐도 크림 과자를 만든대요.
+a 06-02 o~wary | The new line's in. It ate a mop on the first day. || 새 기계가 들어왔어요. 첫날 대걸레를 먹더라고요.
+a 06-02 c | They want eighteen names by August. They'd sooner we chose them. || 팔월까지 열여덟 명을 내보낸대요. 우리더러 고르라는 눈치예요.
+a 08-18 o~tired | The night shift finished on Friday. We had a cake, and it wasn't one of ours. || 금요일로 야간조가 없어졌어요. 케이크를 먹었는데 우리 회사 건 아니었죠.
+a 11-10 o~cheerful | Christmas tins. We're flat out, and they've asked the night shift back. || 크리스마스 선물 깡통 때문에 정신없어요. 야간조를 다시 불렀고요.
+
+== box_night | a=emp:port | w=90 | max=120
+a 03-01 o~calm | They want the cranes worked by two men where it was four. || 넷이 하던 크레인을 둘이서 하래요.
+a 05-06 o~wary | We're working to rule. You'd not notice unless you know how fast we were. || 규정대로만 일하고 있어요. 원래 속도를 모르면 티도 안 나죠.
+a 07-07 o~calm | Three men to a crane. Everyone says they won. || 크레인 하나에 셋으로 정해졌어요. 다들 자기가 이겼대요.
+a 10-13 o~tired | A big ship's coming that won't fit the lock. They're measuring her again with their fingers crossed. || 갑문에 안 들어갈 큰 배가 온대요. 행운을 빌면서 다시 재고 있죠.
+
+== new_paint | a=emp:rail | w=80 | max=90
+a 03-01 o~calm | New company, new waistcoats. The trains are the same age as me. || 회사가 바뀌어 조끼도 새거예요. 기차는 저랑 동갑이고요.
+a 04-01! o~wary | As of today I've never worked for British Rail, according to my badge. || 오늘부로 제 명찰엔 영국 국철이 없어요. 평생 다녔는데 말이죠.
+a 06-23 o~tired | We cancelled eleven trains and apologised for nine. || 기차 열한 편을 취소하고 아홉 편만 사과했어요.
+a 10-27 o~calm | They've repainted one carriage. People go and look at it. || 객차 한 량을 새로 칠했어요. 다들 구경 가요.
+
+== route_nine | a=emp:buses | w=80 | max=100
+a 03-01 o~calm | The nine goes from the wrong side of Station Parade now. I tell forty people a day. || 9번이 이제 스테이션 퍼레이드 반대편에서 떠나요. 하루에 마흔 명한테 말해 주죠.
+a 05-26 o~tired | They've cut four minutes off my run. The hill hasn't got any shorter. || 운행 시간을 사 분 줄였어요. 언덕은 그대로인데요.
+a 09-08! o~angry | With Old Bridge shut I'm going round by Victoria Bridge, and so's everybody. || 옛 다리가 막혀서 빅토리아 다리로 돌아가요. 다들 그리로 오고요.
+a 11-17! o~cheerful | Bridge is open. I got a cheer on the top deck. || 다리가 열렸어요. 이층에서 박수가 나왔죠.
+
+== operator | a=emp:telephones | w=80 | max=40
+a 03-01 o~calm | They're taking the last switchboard out in October. It was the last with cords. || 시월에 마지막 교환대를 뜯어내요. 줄 꽂는 건 그게 마지막이었죠.
+a 07-14 o~tired | People ring just to say they'll miss a voice. Then they ask for the time. || 사람 목소리가 그리울 거라고 전화들을 해요. 그러고는 시간을 묻죠.
+a 10-13! o~tired | We pulled the plugs on Friday, all at once, on three. || 금요일에 셋을 세고 다 같이 플러그를 뽑았어요.
+a 11-10 o~calm | I've been offered a desk at Meridian Direct. Same ears, half the talk. || 메리디언 다이렉트에서 자리를 준대요. 귀는 같은 귀인데 말은 반도 못 해요.
+
+== milk_round | a=field:milk | w=90 | max=30
+a 03-03! o~wary | One door in three still wants milk. We went to Parliament about it, with a float. || 이젠 세 집 중 한 집만 우유를 받아요. 배달차를 끌고 의회까지 갔죠.
+a 06-10 o~tired | Another nineteen notes in bottles this week. 'No more, thank you. Sorry.' || 이번 주에도 병에 쪽지가 열아홉 장이에요. ‘이제 그만 주세요. 죄송해요.’
+a 10-06 o~calm | We've started doing potatoes as well. It's a sort of milk round with corners. || 감자도 같이 배달하기로 했어요. 울퉁불퉁한 우유 배달이죠.
+
+== tarn_sale | a=emp:tarn/title:landlord | w=70 | max=110
+a 03-12 o~wary | Somebody's offered for Tarn's. The old man says over his dead body, and he's eighty-one. || 누가 탄 양조장을 사겠대요. 회장님은 눈에 흙 들어가기 전엔 안 된다는데, 여든하나시죠.
+a 05-22 o~calm | A man in loafers came round and asked what we do with the smell. || 웬 신사가 와서 이 냄새는 어떻게 하느냐고 묻더라고요.
+a 07-31! o~cheerful | Mr Tarn turned them down. He did it on the back of a beer mat, and it's been framed. || 탄 회장이 거절했어요. 맥주 받침에 써서요. 액자에 넣어 걸어 놨죠.
+a 11-27 o~wary | They've come back with a bigger number. And the mat's gone missing. || 더 큰 액수를 들고 다시 왔대요. 그리고 그 받침이 없어졌어요.
+
+== marshend_move | a=emp:marshend | w=90 | max=90
+a 03-01 o~calm | We make the bit that clicks. You've one in your pocket, I expect. || 딸깍 소리 나는 부품을 만들어요. 아마 주머니에 하나 있을걸요.
+a 06-09 o~wary | A party of visitors photographed every machine from four sides. You don't do that for the album. || 손님들이 기계를 네 방향에서 다 찍어 갔어요. 기념사진은 아니겠죠.
+a 09-15 o~angry | Half the line's going to Hungary. They want us to go and teach them. || 라인 절반이 헝가리로 간대요. 우리더러 가서 가르치래요.
+a 11-24 o~calm | I went. They were lovely. It's worse when they're lovely. || 갔다 왔어요. 다들 좋은 사람들이더라고요. 그래서 더 힘들어요.
+
+== old_bridge | a=title:shopkeeper/title:manager_shop/title:landlord near:old | w=60 | max=70
+a 03-15 o~calm | They'll shut Old Bridge in September for the stones. We've had a leaflet. || 구월에 돌 고친다고 옛 다리를 막는대요. 전단이 왔어요.
+a 09-08! o~angry | Old Bridge is shut, and my till's gone quiet with it. || 옛 다리가 막히니까 계산대도 조용해졌어요.
+a 09-08! c~wary | I'm paying the rent out of the holiday tin. || 휴가비 모은 걸로 가게 세를 내고 있어요.
+a 10-20 o~tired | Six weeks they said. They found a skeleton of a horse and everything stopped. || 육 주면 된다더니 말 뼈가 나와서 다 멈췄어요.
+a 11-17! o~cheerful | The bridge is open. First one over was a woman with a pushchair who only wanted stamps. || 다리가 열렸어요. 처음 건너온 손님은 유모차 끄는 분인데, 우표만 사 가셨죠.
+
+== windfall | a=a>30 !gen1 !idle | w=16 | max=520
+a 03-01 o~calm | I've a book with the Savings Bank, so I'll get shares in June. I never won a raffle in my life. || 저축은행 통장이 있어서 유월에 주식을 받아요. 평생 뽑기 한 번 된 적 없는데요.
+a 06-02! o~cheerful | The Savings Bank shares came. {amt} pounds, for having once been given a piggy bank. || 저축은행 주식이 나왔어요. {amt_ko} 파운드요. 어릴 때 저금통 받은 덕분이죠.
+a 06-02! c | {plan}. || {plan_ko}.
+a 09-05 o~calm | The windfall's gone on {thing}. It was nice being rich for a summer. || 공돈은 {thing_ko}[이] 됐어요. 여름 한 철 부자 노릇은 했네요.
+$ amt=1100~천백,1400~천사백,1900~천구백,2300~이천삼백 | plan=I haven't told my sister~동생한테는 말 안 했어요|We've had words about it at home~집에서 이걸로 말다툼을 했어요|I want to keep it, and I'm outvoted~저는 두고 싶은데 식구들이 반대예요|I've put it where I can't get at it~손 못 대게 묶어 뒀어요 | thing=a conservatory with a leak~비 새는 온실,a week in Tenerife~테네리페 여행,new windows~새 창문,the car~자동차,a bed that doesn't creak~삐걱대지 않는 침대
+
+== windfall_not | a=a>30 | w=6 | max=160
+a 03-10 o~calm | I shut my account with the Savings Bank at Christmas. Everyone else gets shares in June. || 크리스마스에 저축은행 계좌를 없앴어요. 유월에 다들 주식을 받는다는데요.
+a 06-02! o~angry | The street got its shares today. I got a circular about double glazing. || 오늘 온 동네가 주식을 받았어요. 저는 창문 광고지를 받았고요.
+a 06-02! t | I worked it out. It cost me nineteen hundred pounds to save a walk to the branch. || 계산해 보니 은행까지 걷기 싫어서 천구백 파운드를 날렸더라고요.
+a 08-20 o~calm | I've stopped counting other people's windows. Nearly. || 남의 집 새 창문은 이제 그만 세요. 거의요.
+
+== duty_free | a=emp:nightstar | w=80 | max=110
+a 03-01 o~calm | They say duty-free will go in two years. Half my passengers only come for the shop. || 이 년 뒤엔 면세가 없어진대요. 우리 손님 절반은 가게 때문에 타는데요.
+a 08-09 o~tired | Full every night this week. A man brought his own trolley from the Co-op. || 이번 주는 매일 만선이에요. 마트 카트를 끌고 탄 사람도 있었죠.
+a 11-30! o~angry | Farmers have blocked the ramp. We've got nine hundred people and one of them's a bride. || 농민들이 승선로를 막았어요. 승객이 구백 명인데 신부도 한 명 있어요.
+a 12-04! o~calm | They let us out at last. I've never been so pleased to see a buoy. || 드디어 나갔어요. 부표가 그렇게 반가운 건 처음이었죠.
+
+== market_rent | a=field:market | w=100 | max=80
+a 03-01 o~wary | They want to make the Market Hall 'heritage'. It means candles, and rent. || 시장 건물을 ‘문화유산’으로 만들겠대요. 양초 팔고 자릿세 올리겠다는 거죠.
+a 04-21 o~angry | My pitch goes up by half in the autumn. Cabbages don't go up by half. || 가을부터 자릿세가 반이나 올라요. 양배추는 그렇게 안 오르는데요.
+a 07-22! o~cheerful | Planning threw it out, eight to seven. Someone shouted 'Turnips!' and I'll not say who. || 도시계획위에서 팔 대 칠로 부결됐어요. 누가 ‘순무!’라고 외쳤는데, 누군진 말 안 해요.
+a 11-18 o~wary | They've appealed. They've got a barrister. We've got a petition and a goose. || 저쪽이 이의 신청을 냈어요. 거긴 변호사가 있고, 우린 서명이랑 거위가 있죠.
+
+== rovers_season | a=rovers a>9 | w=26 | max=330
+a 03-01 o~wary | Rovers need seven points from eight games. I've stopped eating on Saturdays. || 로버스가 남은 여덟 경기에서 승점 칠 점을 따야 해요. 토요일엔 밥이 안 넘어가요.
+a 05-03! o~cheerful | We stayed up! One-nil, off somebody's knee, in the last minute. || 강등은 면했어요! 일 대 영, 막판에 누구 무릎에 맞고 들어갔죠.
+a 06-11 o~angry | Now they want to sell Weir Park for houses. You'd be able to live on the penalty spot. || 이제 위어 파크를 팔아 집을 짓겠대요. 페널티 지점에서 살 수도 있겠네요.
+a 08-09! o~cheerful | First match tomorrow. New strip. It looks like a deckchair, and I've bought one. || 내일 첫 경기예요. 새 유니폼이 접이의자 같은데, 샀어요.
+a 10-14 o~tired | Bottom of the table and it's raining in. This is what I mean by loyalty. || 꼴찌인데 비까지 새요. 이런 게 충성이죠.
+a 12-26! o~cheerful | We beat Port Athletic on Boxing Day. I kissed a policeman. || 크리스마스 다음 날 포트 애슬레틱을 이겼어요. 경찰관한테 뽀뽀했죠.
+
+== rovers_player | a=title:footballer | w=100 | max=30
+a 03-01 o~wary | We're one place off the drop. In the chip shop they serve me last. || 강등권 바로 위예요. 튀김집에서 저를 맨 나중에 줘요.
+a 05-03! o~cheerful | We stayed up on the last day. An old man gave me his scarf and then wanted it back. || 마지막 날 잔류했어요. 할아버지 한 분이 목도리를 주더니 도로 달래요.
+a 07-01 o~wary | My contract's up. They've offered me the same again, with less money. || 계약이 끝났어요. 똑같은 조건인데 돈만 적게 주겠대요.
+a 09-20 c~tired | It's the knee. The physio knows, the manager doesn't. || 무릎이 문제예요. 물리 치료사는 아는데 감독은 몰라요.
+a 12-26! o~cheerful | We beat Port Athletic. For one night I can buy my own chips. || 포트 애슬레틱을 이겼어요. 하룻밤은 당당하게 튀김을 살 수 있죠.
+
+== beef | a=field:butchery/trade:butcher | w=100 | max=20
+a 03-01 o~calm | Since the beef scare I sell more chicken than my father saw in his life. || 쇠고기 파동 뒤로 닭이 더 나가요. 아버지가 평생 본 닭보다 많이 팔죠.
+a 12-03! o~angry | They're banning beef on the bone. I've a petition on the counter and it's got gravy on it. || 뼈 붙은 쇠고기를 금지한대요. 계산대에 서명지를 뒀는데 국물이 묻었어요.
+a 12-15! o~angry | Last day for ribs. There's a queue to the corner. It's like a funeral with sprouts. || 갈비를 파는 마지막 날이에요. 줄이 모퉁이까지 섰죠. 장례식 같아요.
+a 12-16! o~calm | From today I can sell you the meat and point at the bone. || 오늘부터는 살코기만 팔고 뼈는 손가락으로만 보여 드려요.
+
+== school_merge | a=field:teaching/kids:provost/kids:stagnes a>20 | w=26 | max=150
+a 03-01 o~wary | They say there's one primary school too many. They won't say which. || 초등학교가 하나 많대요. 어디가 많은지는 말을 안 하고요.
+a 05-14! o~angry | It's Provost Street or St Agnes. They've set the parents on each other very neatly. || 프로보스트 스트리트 아니면 세인트애그니스래요. 학부모끼리 싸움을 붙여 놨어요.
+a 07-09 o~calm | Three hundred children marched to City Hall and asked for the toilet. || 아이들 삼백 명이 시청까지 행진해서 화장실을 찾았어요.
+a 09-29! o~cheerful | They're keeping both, and sharing a head. She's got a bicycle. || 둘 다 남기고 교장을 한 분만 두기로 했어요. 자전거를 사셨더라고요.
+
+== library | a=field:books/crossword/history a>50 | w=20 | max=70
+a 03-01 o~wary | They're shutting the library on Mondays and Thursday afternoons. Knowledge has a half day. || 도서관을 월요일이랑 목요일 오후에 닫아요. 지식도 반나절 쉬나 봐요.
+a 06-24 o~calm | We read aloud on the steps for a whole Thursday. It was the wettest day of the year. || 목요일 내내 계단에서 소리 내어 책을 읽었어요. 올해 비가 제일 많이 온 날이었죠.
+a 10-06 o~cheerful | They've given us Thursday back. Monday's for the internet to rest. || 목요일은 되찾았어요. 월요일은 인터넷이 쉬는 날이래요.
+
+== superstore | a=title:shopkeeper | w=34 | max=130
+a 03-01 o~wary | There's a superstore going up on the Ringway. Forty tills, and no chairs for anybody. || 순환 도로에 대형 마트가 들어서요. 계산대가 마흔 개인데 앉을 데는 없대요.
+a 06-19 o~wary | It opened with a brass band. My best customer sent me a postcard of it. || 악단까지 불러 개점했어요. 제 단골이 그 그림엽서를 보냈더라고요.
+a 06-19 c~tired | I took {amt} pounds on Tuesday. The lights cost more. || 화요일 매상이 {amt} 파운드였어요. 전기세가 더 나와요.
+a 09-24 o~calm | They come back for the odd things. I sold a man one screw. || 자잘한 걸 사러 다시 와요. 나사 하나를 팔았죠.
+a 12-10 o~cheerful | Not a bad Christmas, considering. People like to be asked how their mother is. || 그런대로 괜찮은 크리스마스예요. 사람들은 어머니 안부를 물어 주는 걸 좋아하거든요.
+$ amt=19,27,34,41
+
+== shop_lease | a=title:shopkeeper | w=24 | max=90
+a 03-08 o~wary | The lease is up at midsummer and the landlord's stopped ringing back. || 한여름에 가게 계약이 끝나는데 건물 주인이 전화를 안 받아요.
+a 06-24 o~tired | He wants half as much again. I said, for that you can have the damp as well. || 반을 더 올려 달래요. 그럼 곰팡이도 도로 가져가시라고 했죠.
+a 08-04 t~wary | I've been to look at a unit on Mercer Road. I felt like I was carrying on with it. || 머서 로드에 있는 가게를 보러 갔어요. 바람피우는 기분이더라고요.
+a 10-01 o~calm | We've signed, for five years. I'll be {age5} when it's up. || 오 년 계약을 했어요. 끝나면 제가 {age5}살이에요.
+
+== inspector | a=field:cooking/field:catering/trade:curry/trade:chinese/trade:cafe | w=26 | max=70
+a 03-15 o~wary | The health inspector's due. We've scrubbed things that were never dirty. || 위생 검사가 나온대요. 더럽지도 않은 것까지 닦았어요.
+a 05-08 o~cheerful | He came, he looked in the fridge, he ordered the special. || 와서 냉장고를 보더니 특선 메뉴를 시키더라고요.
+a 09-17 o~calm | We got a line in the Courier. 'Generous.' It's on the window. || 쿠리어 신문에 한 줄 났어요. ‘푸짐하다.’ 창문에 붙여 놨죠.
+
+== handover | a=hongkong/chinese_sea a>14 | w=100 | max=90
+a 03-01 o~calm | My family talk about June and nothing else. The phone bill's like a novel. || 우리 식구는 유월 얘기만 해요. 전화 요금 고지서가 소설책이에요.
+a 03-01 c | One uncle's staying, one's going to Vancouver, and they're not speaking. || 삼촌 한 분은 남고 한 분은 밴쿠버로 가요. 두 분은 말도 안 하시고요.
+a 06-30! o~tired | We watched the flag come down, in the restaurant, at five in the afternoon. It rained there too. || 오후 다섯 시에 식당에서 깃발 내리는 걸 봤어요. 거기도 비가 왔죠.
+a 07-20 o~calm | My cousin says the buses still come. He sounded a bit disappointed. || 사촌 말로는 버스는 여전히 다닌대요. 좀 실망한 목소리였어요.
+a 10-28! o~wary | The market fell there on Monday. My uncle rang to say he isn't worried, four times. || 월요일에 거기 증시가 떨어졌어요. 삼촌이 걱정 안 된다고 네 번이나 전화했죠.
+
+== seoul | a=korean a>17 | w=100 | max=60
+a 03-01 o~calm | A company in Seoul went under in January, and another now. My husband says ours is sound. || 한국에서 일월에 큰 회사가 쓰러지고, 또 하나 쓰러졌어요. 우리 회사는 괜찮대요.
+a 07-15 o~wary | They sent a fax about saving paper. It was nine pages long. || 종이를 아끼라는 팩스가 왔어요. 아홉 장이었죠.
+a 11-22! o~wary | The won is falling every hour. At home they're lending each other money for the milk. || 원화가 시간마다 떨어져요. 고향에선 우윳값도 서로 꿔 준대요.
+a 11-22! t~scared | If the office closes, the children go back in the middle of a school year. I haven't said it to them. || 사무소가 닫히면 애들은 학년 중간에 돌아가야 해요. 아직 말 못 했어요.
+a 12-12! o~tired | Half of us are called home for the new year. We're giving the rice cookers away. || 절반이 새해에 귀국 발령을 받았어요. 밥솥을 나눠 주고 있죠.
+
+== roof_fund | a=churchgoer a>30 | w=16 | max=70
+a 03-01 o~calm | I collect for the Minster roof. We're halfway, and so's the rain. || 대성당 지붕 모금을 해요. 절반 모았는데, 비도 절반은 새요.
+a 05-25! o~cheerful | St Aldhelm's Fair made eleven hundred pounds, and somebody bought the vicar's trousers by mistake. || 세인트올덤 축일 장터에서 천백 파운드를 모았어요. 누가 목사님 바지를 잘못 사 갔고요.
+a 12-25! o~tired | The gale had the weathercock down. It's in the Dean's pond, still pointing. || 강풍에 풍향계가 떨어졌어요. 주임 신부님 연못에 빠졌는데 아직 방향을 가리켜요.
+
+# ------------------------------------------------------------------------------------------------ over the wall
+== party_wall | a=owner a>28 | b=neighbour:owner a>28 | w=22 | max=60
+a 02-10 o~calm | The wall between me and {b} leans, and we can't agree which way. || {b} 집이랑 우리 집 사이 담이 기울었는데, 어느 쪽으로 기울었는지 서로 말이 달라요.
+a 02-10 c | {b.He} says it's my wall. I've got the deeds, but I can't find the deeds. || {b} 말로는 우리 담이래요. 집문서를 보면 되는데, 집문서를 못 찾겠어요.
+a 04-19 o~angry | I took the top course of bricks off one Sunday. {b.He} watched me from the landing. || 일요일에 맨 위 벽돌을 걷어 냈어요. {b}[이] 이층 창에서 내내 보더라고요.
+a 06-28 o~tired | We've each got a solicitor now, and the wall's still leaning. || 이제 둘 다 변호사가 있어요. 담은 여전히 기울었고요.
+a 09-13 o~calm | It fell down in the night, on to nobody. We both came out in our dressing gowns. || 밤새 저절로 무너졌어요. 다친 사람은 없고요. 둘 다 잠옷 바람으로 나왔죠.
+a 11-02 o~cheerful | {b} and I built it up together. It leans a bit. || {b}[과] 같이 다시 쌓았어요. 살짝 기울었지만요.
+b 02-10 o~calm | {a} next door has started on about the wall. It was here before either of us. || 옆집 {a}[이] 담 얘기를 꺼냈어요. 우리 둘보다 먼저 있던 담인데 말이죠.
+b 02-10 c | I'd have paid half if {a.he}'d asked. {a.He} told me. || 부탁했으면 절반 냈을 거예요. 그런데 통보를 하더라고요.
+b 04-19 o~angry | {a.He} took bricks off it on a Sunday. I counted them. Thirty-one. || 일요일에 {a}[이] 벽돌을 뺐어요. 세어 봤죠. 서른한 장이요.
+b 06-28 o~tired | It's gone to solicitors. A hundred and ten pounds, for a letter to a man I can hear sneeze. || 변호사까지 갔어요. 재채기 소리도 들리는 사람한테 편지 한 장 보내는 데 백십 파운드래요.
+b 09-13 o~calm | The wall came down by itself. First time {a} and I have laughed since Easter. || 담이 저절로 무너졌어요. 부활절 이후로 {a}[과] 처음 웃었네요.
+b 11-02 o~cheerful | {a} did the mixing and I did the laying. Don't look at it too hard. || {a}[이] 시멘트를 개고 제가 쌓았어요. 너무 자세히 보진 마세요.
+
+== drums | a=a>12 a<18 m | b=neighbour:a>35 | w=26 | max=26
+a 03-10 o~cheerful | I've got a drum kit. It's second-hand. It's not even that loud. || 드럼을 샀어요. 중고요. 그렇게 시끄럽지도 않아요.
+a 05-10 o~wary | {b} next door bangs on the wall. {b.He}'s got quite good timing. || 옆집 {b}[이] 벽을 쳐요. 박자는 꽤 잘 맞아요.
+a 07-19 o~calm | I've got to play between four and six. We wrote it down and signed it. || 네 시부터 여섯 시까지만 쳐야 해요. 종이에 써서 서명까지 했어요.
+a 11-08 o~cheerful | {b} came to our gig. {b.He} wore earplugs, but {b.he} came. || {b}[이] 우리 공연에 왔어요. 귀마개를 했지만, 그래도 왔어요.
+b 03-10 o~tired | The lad next door's been given drums. I'd like a word with whoever gave them. || 옆집 애한테 드럼이 생겼어요. 사 준 사람이랑 얘기 좀 하고 싶네요.
+b 05-10 o~angry | I bang on the wall. He thinks I'm joining in. || 벽을 치면 같이 연주하는 줄 알아요.
+b 07-19 o~calm | We've got a treaty. Four till six, and never the Sunday. || 조약을 맺었어요. 네 시부터 여섯 시, 일요일은 금지요.
+b 11-08 o~cheerful | I went to hear {a} play. He's no better, but he's very happy. || {a} 공연에 갔어요. 실력은 그대론데 아주 행복해 보이더라고요.
+
+== spare_key | a=a>74 single | b=neighbour:a>25 | w=26 | max=70
+a 03-01 o~calm | {b} next door has my spare key. {b.He} looks in, and I pretend I was about to go out. || 옆집 {b}[이] 우리 집 열쇠를 갖고 있어요. 들여다보러 오면 막 나가려던 척을 하죠.
+a 03-01 t | I had a fall in February. I told {b.him} I'd been looking for a pen. || 이월에 넘어졌어요. {b}한텐 펜을 찾고 있었다고 했죠.
+a 06-10 o~calm | They want me to wear a button round my neck. I've hung it on the cat. || 목에 비상 단추를 걸고 다니래요. 고양이한테 걸어 줬어요.
+a 10-15 o~tired | {b}'s asking if I've thought about a home. I've got one. It's got my chair in it. || {b}[이] 요양원 생각은 해 봤냐고 물어요. 집은 있어요. 제 의자가 있는 집이요.
+b 03-01 o~calm | I keep an eye on {a} next door. {a.He} thinks {a.he} keeps an eye on me. || 옆집 {a}[을] 들여다봐요. 본인은 저를 돌본다고 생각하시지만요.
+b 03-01 c | I found {a.him} on the kitchen floor. {a.He} said {a.he} was looking for a pen. || 부엌 바닥에 쓰러져 계신 걸 봤어요. 펜을 찾고 있었다고 하시더라고요.
+b 06-10 o~calm | They gave {a} an alarm button. The cat set it off on Tuesday. || {a}한테 비상 단추를 줬는데, 화요일에 고양이가 눌렀어요.
+b 10-15 o~wary | I rang {a.his} family. They said, how kind of you. That's not the same as coming. || 가족한테 전화했어요. 참 친절하시다고 하더라고요. 온다는 말은 없고요.
+
+== leeks | a=allotment a>40 | b=club:allotment | w=70 | max=26
+a 03-01 o~wary | {b}'s leeks are up already. I'd like to know what {b.he}'s putting on them. || {b} 파가 벌써 올라왔어요. 뭘 주는지 궁금하네요.
+a 06-15 o~calm | All this rain. My leeks think it's a holiday, and so do the slugs. || 비가 이렇게 오니 파도 신났고, 달팽이도 신났어요.
+a 06-15 t | I went down at dusk and measured {b.his}. I took a ruler. I'm not proud. || 해 질 녘에 가서 {b} 파를 재 봤어요. 자까지 들고요. 자랑은 아니에요.
+a 09-06! o~wary | It's the show today, on Alder Green. I've not slept, and nor have the leeks. || 오늘 올더 그린 품평회예요. 저도 파도 한숨 못 잤어요.
+a 09-07! o~cheerful | We were both beaten, by a child of nine with a marrow. || 둘 다 졌어요. 호박 들고 나온 아홉 살짜리한테요.
+b 03-01 o~cheerful | {a} keeps walking past my leeks very slowly. || {a}[이] 우리 파 옆을 자꾸 아주 천천히 지나가요.
+b 06-15 c | Somebody's been measuring them. There's a dent in the soil the length of a ruler. || 누가 재고 갔어요. 흙에 자 모양 자국이 있더라고요.
+b 09-06! o~wary | Show day. {a} said 'good luck' and I didn't care for the way {a.he} said it. || 품평회 날이에요. {a}[이] ‘행운을 빌어요’ 하는데 말투가 마음에 안 들어요.
+b 09-07! o~cheerful | A little lad won with a marrow. {a} and I went for a drink and said nothing about leeks. || 꼬마가 호박으로 우승했어요. {a}[과] 한잔하면서 파 얘기는 안 했죠.
+
+== solo | a=club:choir | b=club:choir | w=90 | max=20
+a 03-01 o~wary | There's one solo in the summer concert and two of us who can count. || 여름 음악회에 독창은 하나인데 부를 사람은 둘이에요.
+a 05-10 o~angry | They gave it to {b}. I said I was glad. I've been glad all week. || {b}한테 줬대요. 기쁘다고 했어요. 일주일 내내 기뻐하고 있죠.
+a 07-12! o~cheerful | {b} lost {b.his} voice on the night. I knew it by heart, as it happens. || 공연 날 {b} 목이 쉬었어요. 마침 제가 다 외우고 있었죠.
+a 07-12! t | I didn't pray for it. I may have mentioned it. || 목 쉬라고 기도한 건 아니에요. 말씀은 드렸을지도 몰라요.
+b 03-01 o~calm | I'd like the solo. I'd never say so to {a}. || 독창을 하고 싶어요. {a}한텐 절대 말 안 하지만요.
+b 05-10 o~cheerful | I've got the solo. {a} congratulated me with {a.his} whole face except the eyes. || 독창을 맡았어요. {a}[이] 눈만 빼고 온 얼굴로 축하해 줬죠.
+b 07-12! o~tired | My voice went at six o'clock on the day. {a} sang it. It was very good. I'll live. || 공연 날 여섯 시에 목이 쉬었어요. {a}[이] 불렀죠. 아주 잘했어요. 뭐, 살아야죠.
+
+== band_room | a=club:band | w=60 | max=30
+a 03-01 o~calm | The Harbour Band's lost its room. We need one with thick walls. || 항구 악단이 연습실을 잃었어요. 벽 두꺼운 방이 필요해요.
+a 05-02 o~wary | We tried the crypt. The Verger says we woke somebody. || 지하 납골당에서 해 봤어요. 성당지기가 누굴 깨웠다고 하더라고요.
+a 08-02! o~cheerful | We played the carnival on the back of a coal lorry. My tuba's still black. || 석탄 트럭 짐칸에서 축제 연주를 했어요. 튜바가 아직도 까매요.
+a 10-20 o~cheerful | Tarn's have given us the empty cask store. We sound wonderful. We sound like beer. || 탄 양조장이 빈 술통 창고를 내줬어요. 소리가 기막혀요. 맥주 같은 소리죠.
+
+== am_dram | a=club:drama | b=club:drama | w=90 | max=16
+a 03-01 o~cheerful | The players are doing a murder in June and I'm the body. Three lines, then dead. || 극단에서 유월에 살인극을 해요. 전 시체 역이죠. 세 마디 하고 죽어요.
+a 06-14! o~cheerful | I sneezed. Dead for forty minutes and I sneezed. It got a round of applause. || 재채기를 했어요. 사십 분 죽어 있다가요. 박수가 나왔죠.
+a 10-04 o~wary | {b}'s got the dame in the pantomime. I've got the back of the cow. || {b}[이] 성탄 무대 주인공을 맡았어요. 저는 소 뒷다리고요.
+a 12-19! o~cheerful | The cow's stealing it every night. I've got the legs for it. || 매일 밤 소가 인기를 다 가져가요. 제 다리가 한몫하죠.
+b 03-01 o~cheerful | I'm the inspector in the June play. I've to find out who killed {a}. || 유월 연극에서 형사 역이에요. {a}[을] 누가 죽였는지 밝혀야 하죠.
+b 06-14! o~tired | I'd just said 'he's been dead two hours' when {a} sneezed. || 제가 ‘죽은 지 두 시간 됐군’ 하는 순간 {a}[이] 재채기를 했어요.
+b 10-04 o~cheerful | I'm the dame this Christmas. Four frocks, and one of them has lights. || 이번 성탄 무대 주인공이에요. 드레스가 네 벌인데 하나는 불이 들어와요.
+b 12-19! o~tired | Nobody's looking at my frocks. They're looking at the back of the cow. || 아무도 제 드레스를 안 봐요. 다들 소 뒷다리만 보죠.
+
+# ------------------------------------------------------------------------------------------------ home and family
+== wedding | a=a>40 grown | b=child:a>19 a<36 hasmate | w=80 | max=46
+a 02-15 o~cheerful | {B}'s getting married on the fourteenth of June. I've got the hat. It's the rest that's trouble. || {B}[이] 유월 십사일에 결혼해요. 모자는 샀는데 나머지가 골치예요.
+a 02-15 c | The list's gone from forty to ninety, and there's one name on it we don't say. || 하객이 마흔 명에서 아흔 명으로 늘었어요. 입에 안 올리는 이름도 하나 있고요.
+a 04-26 o~wary | We've asked the wrong cousin. Same name, different end of the family. He's accepted. || 엉뚱한 사촌을 초대했어요. 이름만 같은 다른 집 사람인데, 온대요.
+a 06-14! o~cheerful | It's today. It's pouring, and I've never seen anything so lovely as that awful car. || 오늘이에요. 비가 퍼붓는데, 저 촌스러운 차가 세상에서 제일 예쁘네요.
+a 07-05 o~calm | It went off all right. The wrong cousin gave the best speech. || 잘 끝났어요. 잘못 부른 사촌이 축사를 제일 잘했죠.
+b 02-15 o~cheerful | We're getting married in June. I wanted a registry office and chips. || 유월에 결혼해요. 저는 시청에서 하고 튀김이나 먹자고 했는데요.
+b 02-15 c~tired | {A} has taken over. I've been told what colour I like. || {A}[이] 다 정하세요. 제가 무슨 색을 좋아하는지도 알려 주시더라고요.
+b 04-26 o~wary | There's a man coming to my wedding that nobody knows. Mum asked the wrong one. || 결혼식에 아무도 모르는 사람이 와요. 집에서 초대장을 잘못 보냈거든요.
+b 06-14! o~cheerful | I'm getting married. I'm getting married at two. Is my hair flat? || 오늘 결혼해요. 두 시에요. 머리 눌렸어요?
+b 07-05 o~cheerful | Married life's the same but with more towels. || 결혼해도 똑같아요. 수건만 많아졌죠.
+
+== baby_due | a=f hasmate a>19 a<42 !baby | b=spouse: | w=60 | max=70
+a 03-01 o~tired | I'm expecting, in August. I can't be in the same room as an egg. || 팔월에 아기가 나와요. 달걀이랑 같은 방에 못 있겠어요.
+a 05-15 o~cheerful | It kicks when the shipping forecast comes on. || 해상 예보가 나오면 발로 차요.
+a 08-09! o~tired | It's thirty degrees and I'm nine days late. Ask me anything but how I am. || 삼십 도인데 예정일이 아흐레나 지났어요. 몸 어떠냐는 말만 빼고 다 물어보세요.
+a 08-19! o~cheerful | {gb}. Eight pounds, and very cross. || {gb_ko}. 삼 점 육 킬로그램인데 아주 화가 났어요.
+a 10-25 o~tired | I slept five hours together on Tuesday. I rang my mother to tell her. || 화요일에 다섯 시간을 내리 잤어요. 엄마한테 전화해서 자랑했죠.
+b 03-01 o~cheerful | We're having a baby in August. I've bought a book. {a}'s hidden the book. || 팔월에 아기가 태어나요. 책을 샀는데 {a}[이] 숨겼어요.
+b 05-15 o~calm | I've painted the small room yellow. It's come out custard. || 작은방을 노란색으로 칠했어요. 커스터드색이 됐지만요.
+b 08-09! o~wary | Nine days late. I've had the car facing downhill all week. || 예정일이 아흐레 지났어요. 일주일째 차를 내리막으로 세워 뒀죠.
+b 08-19! o~cheerful | {gb}. I cried in a car park. || {gb_ko}. 주차장에서 울었어요.
+b 10-25 o~tired | I put the milk in the airing cupboard and the towels in the fridge. || 우유를 옷장에 넣고 수건을 냉장고에 넣었어요.
+$ gb=It's a girl~딸이에요,It's a boy~아들이에요
+
+== new_baby | a=baby a<45 | w=80 | max=130
+a 03-01 o~tired | The baby thinks four in the morning's the afternoon. || 아기는 새벽 네 시가 오후인 줄 알아요.
+a 06-01 o~calm | There's a tooth. You'd think we'd made it ourselves. || 이가 났어요. 우리가 만든 것처럼 뿌듯하네요.
+a 09-20 o~cheerful | Pulls everything off everything now. We live at waist height. || 이젠 뭐든 다 끌어내려요. 물건을 다 허리 위로 올려놨죠.
+a 12-05 o~cheerful | Walking, as of Tuesday. Mostly into the door. || 화요일부터 걸어요. 주로 문에다 박지만요.
+
+== hip | a=a>62 | w=30 | max=120
+a 02-01 o~tired | I'm on the list for a new hip. It's a long list, and we're none of us getting up it fast. || 고관절 수술 대기 중이에요. 줄이 긴데, 다들 빨리 못 가는 사람들이죠.
+a 05-20 o~tired | I had a date for the hip, and then I had another letter. || 수술 날짜가 나왔는데, 편지가 또 왔어요.
+a 05-20 t | I do the stairs on my backside when there's nobody in. || 집에 아무도 없으면 앉아서 계단을 내려와요.
+a 09-04 o~wary | It's Monday week. I've bought slippers with a back to them. || 다음다음 주 월요일이래요. 뒤축 있는 실내화를 샀어요.
+a 10-30 o~cheerful | New hip. I set off the alarm at the library. || 새 고관절이에요. 도서관 경보기가 울리더라고요.
+
+== results | a=a>38 | w=16 | max=90
+a 03-05 o~wary | I'm waiting on some results. It's probably nothing. Everybody says so, very quickly. || 검사 결과를 기다려요. 별일 아닐 거래요. 다들 아주 빨리 그렇게 말해요.
+a 03-05 t~scared | I've not told them at home. I said I was at the dentist. || 집에는 말 안 했어요. 치과에 갔다고 했죠.
+a 04-24 o~cheerful | The results came. It's nothing. I went and sat on a bench for an hour. || 결과가 나왔어요. 괜찮대요. 벤치에 한 시간 앉아 있었어요.
+a 07-01 o~calm | I said I'd do things differently after that. I've changed my toothpaste. || 그 뒤로 다르게 살겠다고 했는데, 치약은 바꿨어요.
+
+== wandering | a=a>38 a<74 | b=parent:a>70 | w=90 | max=60
+a 02-01 o~tired | {B} forgets things. Last week {b.he} put the kettle to bed. || {B}[이] 자꾸 잊으세요. 지난주엔 주전자를 침대에 눕히셨죠.
+a 02-01 c~tired | {b.He} called me by my aunt's name, and I answered to it. || 저를 이모 이름으로 부르시길래 그냥 대답했어요.
+a 05-25 o~wary | A policeman brought {b.him} back from the old tram stop. It's not been a stop since 1952. || 경찰이 옛 전차 정류장에서 모셔 왔어요. 1952년에 없어진 정류장인데요.
+a 05-25 t~tired | I shouted at {b.him} on Sunday. I've not told anyone that. || 일요일에 소리를 질렀어요. 아무한테도 말 못 했어요.
+a 09-16 o~calm | {b.He} knew the eclipse was on. {b.He} knew the moon, and my name, all evening. || 월식 하는 날인 건 아시더라고요. 저녁 내내 달도, 제 이름도 아셨어요.
+a 11-20 o~tired | There's a place at Belvedere House. They've given us till the new year to say. || 벨비디어 요양원에 자리가 났어요. 새해까지 답을 달래요.
+b 02-01 o~calm | They all fuss. I know perfectly well what day it is. It's washing day. || 다들 유난이에요. 오늘이 무슨 날인지는 나도 알아요. 빨래하는 날이잖아요.
+b 05-25 o~calm | I waited for the tram, and a nice young man said it was late. || 전차를 기다렸는데, 착한 젊은이가 늦는다고 하더라고요.
+b 09-16 o~cheerful | Did you see the moon? My father held me up to one like that. || 달 봤어요? 아버지가 저런 달을 보여 주려고 나를 안아 올렸죠.
+b 11-20 o~wary | They're talking about me in the kitchen. They shut the door for it. || 부엌에서 내 얘기들을 해요. 문까지 닫고요.
+
+== brother_rang | a=a>38 sib_away | w=70 | max=60 | o=sib_away
+a 02-20 o~wary | {O} rang, after eleven years. I said 'who?' and I knew perfectly well. || {O}[이] 십일 년 만에 전화했어요. ‘누구세요?’ 했지만 다 알고 있었죠.
+a 02-20 c | It was over our mother's clock. It doesn't even go. || 어머니 시계 때문에 싸웠어요. 가지도 않는 시계요.
+a 05-04 o~wary | {o} wants to come in August. I've said the spare room's full. It's full of one box. || {o}[이] 팔월에 오고 싶대요. 빈방이 없다고 했어요. 상자 하나 있는 방인데.
+a 08-16! o~calm | {o}'s here. We've talked about the weather in two countries. || {o}[이] 왔어요. 두 나라 날씨 얘기만 했네요.
+a 08-16! t | {o}'s got our father's walk. I had to go and look in a cupboard. || 걸음걸이가 아버지랑 똑같아요. 괜히 찬장을 들여다봤어요.
+a 09-02 o~cheerful | {o}'s gone home, with the clock. It went off in the taxi. || {o}[은] 시계를 갖고 돌아갔어요. 택시 안에서 종이 울렸대요.
+
+== will | a=a>40 sibs | b=sibling:a>38 | w=26 | max=50
+a 03-01 o~wary | We're clearing our mother's house, {b} and me. It's three rooms, and it's taking a year. || {b}[과] 어머니 집을 정리해요. 방이 세 개인데 일 년이 걸리네요.
+a 03-01 c | There's a list of who gets what. There's two lists, both in her writing. || 누가 뭘 가질지 적은 종이가 있어요. 두 장인데 둘 다 어머니 글씨예요.
+a 07-20 o~angry | {b.He} took the sideboard. {b.He} says {b.he} asked. {b.He} asked the dog. || {b}[이] 찬장을 가져갔어요. 물어봤다는데, 개한테 물어봤나 봐요.
+a 11-15 o~calm | We found a tin of our school reports. We sat on the floor and read them out. || 우리 성적표가 든 깡통이 나왔어요. 바닥에 앉아 서로 읽어 줬죠.
+b 03-01 o~tired | {a} and I are clearing Mum's house. {a.He} wants to talk about every spoon. || {a}[과] 어머니 집을 치워요. {a}[은] 숟가락 하나까지 얘기하고 싶어 해요.
+b 03-01 c | One list says me and one says {a.him}. She'd have enjoyed that. || 목록 하나엔 제 이름이, 하나엔 {a} 이름이 있어요. 어머니가 재미있어하셨을걸요.
+b 07-20 o~wary | I took the sideboard, because it was raining in on it. Now I'm a thief. || 비가 새서 찬장을 옮겨 놨더니 이젠 도둑이래요.
+b 11-15 o~cheerful | {a}'s school report says 'could be kind'. I've had it framed for {a.him}. || {a} 성적표에 ‘다정할 수도 있음’이라고 적혀 있어요. 액자에 넣어 선물했죠.
+
+== lent_money | a=a>25 | b=friend:a>25 | w=22 | max=70
+a 02-10 o~wary | A friend's borrowed some money. I've started noticing {b.his} shoes. || 친구가 돈을 빌려 갔어요. 요즘 그 사람 구두가 눈에 들어와요.
+a 02-10 c | It's {amt} pounds, and it's {b}. {b.He} crosses the road now. || {b}한테 {amt_ko} 파운드를 빌려줬어요. 이젠 길을 건너 피하더라고요.
+a 06-07 o~angry | {b.He}'s bought a video. I'm not saying anything. I'm saying it to you. || 비디오를 샀대요. 전 아무 말 안 했어요. 지금 하고 있지만요.
+a 10-11 o~cheerful | I got it back, in fivers, in a bag that had had a pasty in it. || 돌려받았어요. 오 파운드짜리로, 고기 파이 담았던 봉지에요.
+b 02-10 o~wary | I owe somebody money, and this is a very small town when you do. || 빚을 졌어요. 빚이 있으면 도시가 아주 좁아지죠.
+b 02-10 t~tired | It's {a}. It was for the electric, and then it was for the other thing. || {a}한테요. 전기세 때문이었는데, 그다음엔 딴 데 썼어요.
+b 06-07 t~scared | The video's hired. I couldn't tell {a.him} that. || 비디오는 대여한 거예요. {a}한테 그 말을 못 했어요.
+b 10-11 o~cheerful | I've paid {a} back. I walked down the middle of the street. || {a}한테 다 갚았어요. 길 한가운데로 걸었죠.
+$ amt=80~팔십,150~백오십,240~이백사십,400~사백
+
+== betting | a=bets a>24 | w=60 | max=60
+a 02-15 o~calm | I have a small interest in horses. The horses don't return it. || 경마에 관심이 좀 있어요. 말들은 저한테 관심이 없고요.
+a 02-15 t~scared | I owe a man at the Three Cormorants {amt} pounds, and he's very patient. || 가마우지 술집 남자한테 {amt_ko} 파운드를 빚졌어요. 아주 참을성 있는 사람이죠.
+a 04-07! o~tired | They ran the National on a Monday. I'd changed my mind by the Monday. || 그랜드 내셔널을 월요일에 다시 했어요. 전 그새 마음을 바꿨고요.
+a 07-10 c~wary | I've sold the {thing}. I said it was in the way. || {thing_ko}[을] 팔았어요. 자리를 차지한다고 둘러댔죠.
+a 10-02 c~calm | Nine weeks without. I walk round by the river so as not to pass the door. || 구 주째 안 해요. 그 문 앞을 안 지나려고 강가로 돌아가요.
+a 12-20 o~cheerful | Paid off. I bought him a drink, and he looked quite sorry to lose me. || 다 갚았어요. 한잔 사 줬더니 저를 잃는 게 아쉬운 눈치더라고요.
+$ amt=300~삼백,550~오백오십,900~구백 | thing=bicycle~자전거,record player~전축,garden shed~정원 창고,camera~사진기
+
+== boat_sale | a=ev:boat_own/fishing/field:boats a>28 | w=70 | max=36
+a 03-01 o~calm | I'm selling the boat. {thing}, one careful owner. Well, one owner. || 배를 팔려고요. {thing_ko}, 한 사람이 아껴 탔음. 아니, 그냥 한 사람이 탔어요.
+a 03-01 c | It's her or the car, and the car's never made me sing. || 배 아니면 차를 팔아야 해요. 차는 타도 노래가 안 나오는데요.
+a 05-31 o~tired | A man came to see her and kicked her. You don't kick a boat. || 웬 사람이 보러 와서 발로 차 보더라고요. 배는 발로 차는 거 아니에요.
+a 08-23 o~wary | I've had an offer. I said I'd think. I went and sat in her instead. || 사겠다는 사람이 나왔어요. 생각해 본다고 하고는 배에 가서 앉아 있었죠.
+a 10-12 o~cheerful | I've taken the card out of the window. She's mine. We'll walk. || 가게 창에 붙인 광고를 뗐어요. 그냥 갖기로 했죠. 걸어 다니면 돼요.
+$ thing=Eighteen foot clinker~십팔 피트짜리 목선,A two-berth sloop~두 명 자는 범선,A dayboat with an engine that knows me~저를 알아보는 엔진 달린 작은 배
+
+== mot | a=car a>18 | w=22 | max=170
+a 03-05 o~wary | The car's due its MOT. I've been talking to it nicely. || 자동차 정기 검사 때예요. 요즘 차한테 다정하게 말하고 있죠.
+a 04-11 o~angry | It failed. On eleven things, and one of them was me shouting. || 떨어졌어요. 열한 가지나요. 하나는 제가 소리 질러서고요.
+a 04-11 c | {amt} pounds to put right. The car's worth ninety. || 고치는 데 {amt} 파운드래요. 차값은 구십 파운드인데.
+a 06-20 o~cheerful | It passed. The mechanic shook its wing mirror. || 통과했어요. 정비사가 사이드 미러를 잡고 악수하더라고요.
+a 11-29 o~calm | It won't start in the wet. We've come to an understanding: neither do I. || 비 오면 시동이 안 걸려요. 서로 이해하기로 했어요. 저도 그러니까요.
+$ amt=210,280,340
+
+== driving_test | a=a>16 a<60 !car worker/student/home | w=20 | max=150
+a 03-01 o~wary | I'm learning to drive. My instructor closes his eyes at roundabouts. || 운전을 배워요. 강사가 로터리에서 눈을 감아요.
+a 05-13 o~tired | I failed. I was very courteous to a hedge. || 떨어졌어요. 울타리한테 너무 양보했거든요.
+a 08-27 o~wary | Second go tomorrow. I dream about the Dock Road roundabout. || 내일 두 번째 시험이에요. 독 로드 로터리가 꿈에 나와요.
+a 08-28 o~cheerful | I passed! I drove home and couldn't park, so I drove round again. || 붙었어요! 집에 왔는데 주차를 못 해서 한 바퀴 더 돌았죠.
+
+== reading | a=a>28 edu0 !gen1 | w=7 | max=26
+a 03-01 o~calm | I'm doing a class on Wednesdays. Just a class. || 수요일마다 수업을 들어요. 그냥 수업이요.
+a 03-01 t~wary | I'm learning to read. I'm {age}. I've been leaving my glasses at home for thirty years. || 글을 배워요. {age}살에요. 삼십 년 동안 안경을 두고 왔다고 둘러댔죠.
+a 06-25 t~cheerful | I read a whole bus timetable. It was sad in places. || 버스 시간표를 끝까지 읽었어요. 군데군데 슬프더라고요.
+a 09-18 c~cheerful | I read a bedtime story on Sunday. I did the voices, so nobody noticed how slow I was. || 일요일에 잠자리 동화를 읽어 줬어요. 목소리 흉내를 내니까 느린 티가 안 나더라고요.
+a 12-12 o~cheerful | I've sent Christmas cards this year. I wrote every one. || 올해는 성탄 카드를 보냈어요. 전부 제 손으로 썼죠.
+
+== job_hunt | a=idle a>17 a<60 | w=100 | max=400
+a 03-01 o~tired | I'm looking for work. I've {n} letters from people who'll keep me on file. || 일자리를 찾고 있어요. 이름을 적어 두겠다는 편지가 {n}통이에요.
+a 03-01 c | You stop going in the pub. It isn't the money, it's being asked. || 술집에 안 가게 돼요. 돈보다도, 자꾸 물어보니까요.
+a 04-30 o~wary | Interview on Thursday. I've borrowed a tie with a small duck on it. || 목요일에 면접이에요. 넥타이를 빌렸는데 작은 오리가 그려져 있네요.
+a 04-30 o~wary | Interview on Thursday. I've borrowed a jacket, and I mustn't lift my arms. || 목요일에 면접이에요. 재킷을 빌렸는데 팔은 못 들어요.
+a 07-07 o~tired | They went for someone younger. Or older. They ring and you can hear them eating. || 더 젊은 사람을 뽑았대요. 아니, 더 나이 든 사람이던가. 전화하면서 뭘 먹더라고요.
+a 09-23 o~calm | I've got three weeks at the biscuit works. It's a start, and it's broken ones on Fridays. || 과자 공장에서 삼 주 일해요. 그게 어디예요. 금요일엔 부서진 과자도 주고요.
+a 11-18 o~cheerful | They've kept me on. I bought a round. My hand shook. || 계속 쓰겠대요. 한 잔씩 돌렸어요. 손이 떨리더라고요.
+$ n=9,14,22,31,47
+
+== last_months | a=worker a>58 | w=100 | max=90
+a 03-01 o~calm | I finish in September. I've a calendar in the locker with holes in it. || 구월에 퇴직해요. 사물함 달력에 구멍을 하나씩 내고 있죠.
+a 03-01 c | Everybody asks what I'll do. I say fishing. I don't like fish. || 다들 뭐 할 거냐고 물어요. 낚시라고 하죠. 생선도 안 좋아하면서.
+a 07-01 o~wary | They've asked me to show the new lad. He's written it all down. All of it, on one page. || 새로 온 친구를 가르치래요. 다 받아 적던데, 한 장에 다 들어가더라고요.
+a 09-26 o~tired | That's me done. They gave me a carriage clock and my own mug back. || 끝났어요. 탁상시계를 하나 주고, 제 컵은 돌려주더라고요.
+a 11-05 o~calm | I went past at dinner time. Nobody looked up. That's how you know you did it properly. || 점심때 지나가 봤어요. 아무도 안 쳐다봐요. 일을 제대로 넘겼다는 뜻이죠.
+
+== underfoot | a=retired hasmate a>58 | b=spouse:a>54 | w=24 | max=90
+a 03-01 o~calm | I'm retired. I've rearranged the larder. I've been asked to put it back. || 은퇴했어요. 찬장을 다시 정리했더니 원래대로 해 놓으래요.
+a 06-05 o~tired | {b} says I breathe loudly. I've always breathed. || {b}[이] 제 숨소리가 크대요. 원래 숨은 쉬었는데요.
+a 09-10 o~cheerful | I've got a shed. {b} suggested it. {b.He} suggested it twice. || 창고가 생겼어요. {b}[이] 권하더라고요. 두 번이나요.
+b 03-01 o~tired | {a}'s retired. I married {a.him} for better or worse but not for lunch. || {a}[이] 은퇴했어요. 기쁠 때나 슬플 때나라고 했지, 점심때라고는 안 했는데요.
+b 06-05 o~tired | {a.He} follows me round Fenwicke's and asks what things cost. || 가게마다 따라다니면서 값을 물어봐요.
+b 09-10 o~cheerful | I've got {a.him} a shed. You can hear {a.him} whistling. It's the ideal distance. || 창고를 마련해 줬어요. 휘파람 소리가 들리죠. 딱 좋은 거리예요.
+
+== first_year | a=widow_new | w=100 | max=140
+a 02-01 o~tired | It's not long since I lost {lost}. People bring casseroles, and then they stop. || {lost_ko}[을] 보낸 지 얼마 안 됐어요. 다들 음식을 갖다주다가, 어느 날 그치죠.
+a 02-01 c | I've not done the wardrobe. I open it, and I shut it. || 옷장은 아직 못 치웠어요. 열었다가 도로 닫아요.
+a 05-18 o~calm | I went to the pictures on my own. I bought two ices by mistake, and ate them both. || 혼자 영화관에 갔어요. 버릇처럼 아이스크림을 두 개 사서 다 먹었죠.
+a 09-06! o~tired | Everybody was crying at the television today. I thought, now you know. || 오늘은 온 나라가 텔레비전 앞에서 울더라고요. 이제들 아시겠지, 싶었어요.
+a 11-22 o~calm | I took the coats to the charity shop. On Friday I saw one go by on Dock Road. || 외투를 자선 가게에 갖다줬어요. 금요일에 독 로드에서 그 외투가 지나가더라고요.
+
+== ashes | a=widow a>58 | w=14 | max=40
+a 03-20 o~calm | I've {lost} on the sideboard still, in the jar. {he} never liked that sideboard. || {lost_ko}[을] 아직 단지에 담아 찬장 위에 모셔 뒀어요. 그 찬장을 싫어했는데 말이죠.
+a 06-07 c | It was to be off the mole. But I'd have to go home afterwards. || 방파제에서 뿌리기로 했는데, 그러고 나면 혼자 집에 가야 하잖아요.
+a 08-24 o~calm | We did it on Sunday, with the wind behind us, like {he} said to. || 일요일에 뿌렸어요. 본인 말대로 바람을 등지고요.
+
+== weekends | a=ev:parted kids_away a>24 a<56 | w=60 | max=70
+a 03-01 o~calm | I have the children every other weekend. We're very good at swimming baths. || 아이들은 격주 주말에 봐요. 수영장이라면 도사가 됐죠.
+a 03-01 c~tired | It's the Sunday, about five. You drive back and the car's too tidy. || 일요일 다섯 시쯤이 문제예요. 데려다주고 오면 차가 너무 깨끗하거든요.
+a 07-26 o~cheerful | I've got them for a whole fortnight. I've bought a tent and a lot of beans. || 보름 내내 같이 지내요. 텐트를 하나 사고, 콩 통조림은 잔뜩 샀죠.
+a 12-23 o~wary | I've got them Boxing Day. We're having Christmas then. The turkey won't know. || 크리스마스 다음 날 와요. 그날을 크리스마스로 치면 돼요. 칠면조는 모를 테니까요.
+
+== maintenance | a=ev:parted kids a>22 a<50 | w=50 | max=60
+a 03-01 o~tired | I bring them up on what I earn and what their father remembers. || 애들은 제 월급이랑, 애 아빠가 기억날 때 주는 돈으로 키워요.
+a 05-30 o~angry | The agency's written to him. They wrote to the wrong one. He's paid up, bless him. || 양육비 기관이 엉뚱한 사람한테 편지를 보냈어요. 그분이 돈을 냈더라고요, 착하기도 하지.
+a 08-29 o~wary | Two pairs of school shoes. I sat in the shop and did sums on the foot measure. || 학교 신발 두 켤레예요. 가게에 앉아 발 재는 자에다 계산을 했죠.
+a 12-06 o~cheerful | He's paid three months at once. I've hidden it from myself. || 석 달 치를 한꺼번에 줬어요. 저 자신한테도 숨겨 놨죠.
+
+== apart | a=hasmate a>28 a<62 | b=spouse: | w=14 | max=50
+a 03-01 o~calm | Things are a bit quiet at home just now. || 요즘 집이 좀 조용해요.
+a 03-01 t~tired | {b} and I are being very polite. It's like living in a hotel. || {b}[과] 서로 아주 예의 바르게 지내요. 호텔에 사는 것 같죠.
+a 05-22 c~wary | {b.He}'s staying with a friend for a bit. We've told people it's the decorating. || {b}[이] 당분간 친구네서 지내요. 남들한텐 도배 때문이라고 했어요.
+a 09-27 c~calm | We had supper on Saturday, at a table, like people do. {b.He} brought back my umbrella. || 토요일에 둘이서 남들처럼 식탁에 앉아 저녁을 먹었어요. 제 우산도 갖다주더라고요.
+a 12-14 o~cheerful | {b}'s home. We've still not decorated. || {b}[이] 돌아왔어요. 도배는 여태 안 했고요.
+b 03-01 o~calm | We're all right. Everybody's all right, aren't they. || 우린 괜찮아요. 다들 괜찮죠, 뭐.
+b 03-01 t~tired | I've started talking to the radio, because it finishes its sentences. || 라디오한테 말을 걸게 됐어요. 거긴 말을 끝까지 하거든요.
+b 05-22 c~tired | I'm on a friend's sofa. {a} thinks it's a rest. So do I, till about three in the morning. || 친구네 소파에서 자요. {a}[은] 쉬는 거라고 생각하죠. 저도 새벽 세 시까진 그래요.
+b 09-27 c~calm | I had supper at home on Saturday. I nearly washed up. || 토요일에 집에서 저녁을 먹었어요. 설거지까지 할 뻔했죠.
+b 12-14 o~cheerful | I'm home. I'd forgotten which stair creaks. || 집에 돌아왔어요. 어느 계단이 삐걱대는지 잊었더라고요.
+
+== promotion | a=worker a>24 a<55 status3 | b=workmate:a>24 | w=26 | max=90
+a 03-10 o~wary | There's one job going upstairs, and two of us with clean shoes. || 윗자리가 하나 났는데 구두를 닦아 신은 사람이 둘이에요.
+a 03-10 c | It's me or {b}. We've started holding doors for each other. || 저 아니면 {b}[이에요]. 요즘 서로 문을 잡아 주죠.
+a 05-16 o~cheerful | I got it. I get a desk by the window and nobody to have lunch with. || 제가 됐어요. 창가 자리가 생겼는데 점심 먹을 사람이 없네요.
+a 05-16 t~tired | I'd sooner have been asked than have got it. || 되긴 했는데, 먼저 맡아 달라고 했으면 더 좋았을 거예요.
+a 10-08 o~calm | {b} and I went for a drink. We talked about the carpet tiles, and then about it. || {b}[과] 한잔했어요. 바닥재 얘기를 하다가, 결국 그 얘기를 했죠.
+b 03-10 o~calm | {a} and I are both in for the same job. May the best man get the parking space. || {a}[이랑] 같은 자리에 지원했어요. 이긴 사람이 주차 자리를 갖는 거죠.
+b 05-16 o~angry | They gave it to {a}. {a.He}'s good. I'm better, and I'm fine about it. || {a}[이] 됐어요. 잘하는 사람이죠. 제가 더 잘하지만, 괜찮아요.
+b 05-16 c~tired | I trained {a.him}. I showed {a.him} where the forms are. || 제가 가르쳤어요. 서류가 어디 있는지도 제가 알려 줬죠.
+b 10-08 o~calm | {a} bought me a pint and didn't ask my advice. I gave it anyway. || {a}[이] 한잔 사면서 조언은 안 구하더라고요. 그래도 해 줬어요.
+
+== till_short | a=field:shop/field:market/field:banking/field:catering a>17 a<60 | w=20 | max=50
+a 03-12 o~wary | The till was forty pounds down, and I was the last one on it. || 계산대에서 사십 파운드가 비었는데, 마지막으로 만진 게 저예요.
+a 03-12 c~angry | I didn't take it. And I know who was behind me with the coats. || 제가 안 가져갔어요. 뒤에서 외투 들고 있던 사람이 누군지도 알고요.
+a 05-02 o~tired | They're nice to me now. Careful nice. They count it in front of me. || 이젠 다들 친절해요. 조심스럽게요. 제 앞에서 돈을 세죠.
+a 07-23 o~cheerful | They found it. It had been put in the wrong bag, by the manager, on the Tuesday. || 찾았대요. 화요일에 책임자가 엉뚱한 주머니에 넣어 둔 거였어요.
+
+== witness | a=ev:burgled a>20 | w=26 | max=50
+a 03-01 o~wary | They've caught the lad who did our house. I've to go and be a witness. || 우리 집 턴 애를 잡았대요. 증인으로 나가야 해요.
+a 05-21 o~tired | It was adjourned. I'd had my hair done. || 재판이 미뤄졌어요. 머리까지 하고 갔는데요.
+a 07-30 o~calm | He was nineteen, and he had a cold. I'd practised being angry. || 열아홉 살인데 감기에 걸렸더라고요. 화낼 연습을 하고 갔는데.
+a 07-30 t | I said I wasn't sure. I was sure. || 확실하지 않다고 했어요. 사실은 확실했는데.
+
+== jury | a=a>18 a<69 worker/home/retired | w=8 | max=36
+a 04-01 o~calm | I've been called for jury service in May. I'm not allowed to say what I think of it. || 오월에 배심원으로 불려 가요. 제 생각은 말하면 안 된대요.
+a 05-12 o~wary | I'm on a jury. I can't talk about it. There's a goat in it. || 배심원 하는 중이에요. 말하면 안 돼요. 염소가 나온다는 것까지만요.
+a 05-30 o~calm | It's over. Eleven strangers, and we've agreed to have a curry every month. || 끝났어요. 남 열한 명이랑 매달 카레를 먹기로 했죠.
+
+== syndicate | a=worker a>22 | b=workmate:a>22 | w=26 | max=70
+a 02-05! o~cheerful | Six of us at work do the lottery. {b} buys the ticket. || 직장에서 여섯이 복권을 같이 사요. 표는 {b}[이] 사고요.
+a 04-19 o~angry | Our numbers came up, five of them, the one week {b} forgot. || 우리 번호가 다섯 개나 나왔는데, 하필 {b}[이] 깜빡한 주였어요.
+a 04-19 c | It'd have been two hundred and eighty pounds each. We've all been very good about it. Very quiet. || 한 사람당 이백팔십 파운드였어요. 다들 참 점잖아요. 아주 조용하죠.
+a 08-06 o~calm | {b}'s been bringing doughnuts since April. I think we're about square. || {b}[이] 사월부터 도넛을 사 와요. 이만하면 됐죠.
+b 02-05! o~calm | I do the lottery run at work. Six pounds a week, and my responsibility. || 직장 복권은 제가 사 와요. 일주일에 육 파운드, 제 책임이죠.
+b 04-19 o~scared | I forgot the ticket. Of all the weeks. I'd got as far as the shop, and it was raining. || 복권 사는 걸 잊었어요. 하필 그 주에요. 비가 와서 가게 앞까지만 갔거든요.
+b 04-19 t~tired | I lay there and thought about changing my name. || 누워서 이름을 바꿀까 생각했어요.
+b 08-06 o~calm | A hundred and four doughnuts so far. {a} had two today. I think that's forgiveness. || 여태 도넛 백네 개를 샀어요. {a}[이] 오늘 두 개를 먹더라고요. 용서한 것 같아요.
+
+== marathon | a=running a>17 | w=90 | max=60
+a 03-01 o~cheerful | I'm training for the Mere Marathon. I run to the mole and ring for a lift. || 미어 마라톤을 준비해요. 방파제까지 뛰고 데리러 오라고 전화하죠.
+a 06-14 o~tired | It's rained for a fortnight. I've got webbed socks. || 이 주째 비가 와요. 양말에 물갈퀴가 생기겠어요.
+a 09-20 o~wary | Twenty miles on Sunday. I saw my grandfather at the gasworks. He's been dead since 1970. || 일요일에 삼십이 킬로미터를 뛰었어요. 가스 공장 앞에서 1970년에 돌아가신 할아버지를 봤죠.
+a 10-05! o~cheerful | I did it! Four hours and something. A horse overtook me. Two men in a horse. || 해냈어요! 네 시간 좀 넘게요. 말이 저를 앞질렀어요. 두 사람이 들어간 말이요.
+a 10-20 o~calm | Never again, I said. The form's on the fridge. || 다신 안 한다고 했는데, 신청서가 냉장고에 붙어 있네요.
+
+== quitting | a=smoker a>18 | w=20 | max=190
+a 03-12! o~wary | I stopped smoking on No Smoking Day. That's {n} days, if you don't count the wedding. || 금연의 날에 담배를 끊었어요. 결혼식 날만 빼면 계속 안 피웠죠.
+a 05-06! o~angry | I had one when it snowed. Well, it snowed in May. || 눈 오던 날 한 대 피웠어요. 오월에 눈이 왔잖아요.
+a 08-01 o~calm | I've put on half a stone and I can smell everything. It's not all good news. || 삼 킬로그램 찌고 냄새는 다 맡아요. 좋은 냄새만 있는 건 아니더라고요.
+a 11-30 o~cheerful | Still stopped. I've a jar with the money in it. It's a good heavy jar. || 아직 안 피워요. 담뱃값을 단지에 모으는데 제법 묵직해요.
+$ n=ten,a hundred
+
+== quiet_bottle | a=a>30 !muslim drinker | w=6 | max=40
+a 03-01 o~calm | I'm all right. I'm having a quiet year. || 괜찮아요. 올해는 조용히 지내려고요.
+a 03-01 t~tired | It's the drink. I put the empties in next door's bin. || 술이 문제예요. 빈 병은 옆집 쓰레기통에 버리죠.
+a 05-27 t~wary | I went to a meeting, in a room over the bank. I said my first name and sat down. || 은행 위층 모임에 나갔어요. 이름만 말하고 앉았죠.
+a 09-09 c~calm | A hundred and five days. I've taken up walking, and I've met every dog in the town. || 백닷새째 안 마셔요. 걷기를 시작했더니 온 동네 개를 다 알게 됐죠.
+a 12-24! c~cheerful | I'll have a lemonade tonight, and I'll have it on purpose. || 오늘 밤은 레모네이드를 마실 거예요. 일부러요.
+
+== bad_back | a=health:back a>28 a<64 | w=40 | max=60
+a 03-01 o~tired | It's my back. The doctor said rest, and the foreman said ha. || 허리 때문에요. 의사는 쉬라고 하고 반장은 코웃음을 치죠.
+a 06-17 o~tired | I'm on the sick. I've read every magazine in that surgery. I know a lot about 1991. || 병가 중이에요. 병원 잡지는 다 읽었어요. 1991년 일은 훤하죠.
+a 09-29 o~calm | They've given me exercises. I lie on the carpet and the dog joins in. || 운동을 하래요. 양탄자에 누우면 개도 따라 누워요.
+a 12-01 o~cheerful | Back at work, light duties. I hand people things. || 다시 일해요. 가벼운 일로요. 사람들한테 물건을 건네주죠.
+
+== lift | a=tower a>12 | w=36 | max=260
+a 03-01 o~angry | The lift's out again in {block}. I'm on the {floor}. || {block_ko} 승강기가 또 고장이에요. 전 {floor_ko}층에 사는데요.
+a 05-19 o~tired | A man came to mend it and got stuck in it. We passed him biscuits. || 고치러 온 사람이 갇혔어요. 틈으로 과자를 넣어 줬죠.
+a 05-19 c | There's a lady on the top floor hasn't been out since Easter. We take it in turns. || 꼭대기 층 할머니는 부활절 이후로 못 나오셨어요. 우리가 돌아가면서 올라가요.
+a 08-25 o~cheerful | We've a lift! Somebody's put a plant in it. || 승강기가 움직여요! 누가 화분도 갖다 놨어요.
+a 11-12 o~angry | It's out again. The plant's on the ninth floor and doing well. || 또 멈췄어요. 화분은 구 층에서 잘 자라고 있대요.
+
+== damp | a=flat/tower/house poorish a>20 | w=24 | max=150
+a 03-01 o~angry | There's damp on the bedroom wall. The council says it's my breathing. || 침실 벽에 곰팡이가 피었어요. 시청에선 제가 숨을 쉬어서래요.
+a 03-01 c | It's in the shape of a dog. The children have given it a name. || 개 모양이에요. 애들이 이름까지 지어 줬죠.
+a 07-08 o~tired | They sent a man to look at it. He looked at it. || 보러 사람을 보냈더라고요. 보고 갔어요.
+a 10-29 o~calm | It's been treated and painted. The children were quite upset about the dog. || 약을 치고 칠도 했어요. 애들은 개가 없어졌다고 속상해했고요.
+
+== transfer | a=tower/flat kids a>22 a<50 | w=30 | max=90
+a 03-01 o~wary | We're down for a transfer. Four of us, two bedrooms, and a bicycle. || 이사 신청을 해 뒀어요. 네 식구에 방 둘, 자전거까지 있거든요.
+a 06-30 o~calm | We're eighty-third on the list. In March we were eighty-fifth. Somebody must have died. || 대기 순번이 팔십삼 번이에요. 삼월엔 팔십오 번이었죠. 누가 돌아가셨나 봐요.
+a 10-17 o~cheerful | They've offered us a house, with a gate. I keep opening the gate. || 집이 나왔어요. 대문도 있어요. 자꾸 열어 보게 돼요.
+a 12-02 o~tired | We're in. We've no curtains, and we've met everyone. || 이사했어요. 커튼이 없어서 온 동네랑 인사했죠.
+
+== first_flat | a=worker a>22 a<38 nokids !tower | w=16 | max=70
+a 03-01 o~wary | I'm trying to buy a flat. I've seen eleven. One had a bath in the kitchen, with a lid. || 집을 사려고 해요. 열한 군데 봤는데, 부엌에 뚜껑 덮인 욕조가 있는 집도 있었어요.
+a 05-08! o~wary | The rate's gone up a quarter. A quarter doesn't sound much till you've got the form in your hand. || 금리가 영 점 이오 올랐어요. 신청서를 쥐고 있으면 작게 안 들려요.
+a 08-22 o~angry | Gazumped. Somebody offered two thousand more on the day. || 계약 당일에 누가 이천 파운드를 더 불러서 뺏겼어요.
+a 11-14 o~cheerful | I've got the keys to a place. It's got a view of a wall, but it's my wall. || 열쇠를 받았어요. 창밖이 벽이지만, 제 벽이에요.
+
+== papers | a=gen1 a>22 late | w=70 | max=110
+a 03-01 o~wary | I'm waiting for a letter from the Home Office. It's a year now. || 내무부 편지를 기다려요. 이제 일 년째예요.
+a 03-01 c~wary | Every time the letter box goes, everybody stops chewing. || 우편함 소리만 나면 온 식구가 씹다가 멈춰요.
+a 07-03 o~tired | They wrote to ask for a paper I sent them in January. I've sent a copy of the copy. || 일월에 보낸 서류를 또 보내 달래요. 사본의 사본을 보냈죠.
+a 10-21 o~cheerful | It came. We can stay. My son read it out and then I read it, and then the neighbours did. || 왔어요. 살아도 된대요. 아들이 읽고, 제가 읽고, 이웃들도 읽었죠.
+a 12-11 o~calm | I'm learning the names of the kings, in case. Nobody else here knows them. || 혹시 몰라 왕 이름을 외워요. 여기 사람들은 아무도 모르더라고요.
+
+== remit | a=gen1 a>22 worker | w=26 | max=80
+a 03-01 o~calm | I send money home on the first of the month. They think I own the ferry. || 매달 첫날 고향에 돈을 보내요. 제가 여객선 주인인 줄 알아요.
+a 03-01 t~tired | I do two jobs for it. In the photographs I stand next to other people's cars. || 그래서 두 군데서 일해요. 사진은 남의 차 옆에서 찍어 보내고요.
+a 07-20 o~wary | There's to be a wedding at home, and I'm to pay for the band. || 고향에 결혼식이 있는데 악단 비용은 제 몫이래요.
+a 10-10 o~cheerful | They sent the video. Three hours. You can hear them thank me, near the end. || 비디오가 왔어요. 세 시간짜리요. 끝 무렵에 저한테 고맙다고 해요.
+
+== no_letter | a=somali/bosnian/kurdish/tamil/iranian/vietnamese a>16 | w=80 | max=110
+a 03-01 o~wary | I have family still there. There's been no letter since the autumn. || 가족이 아직 거기 있어요. 가을 이후로 편지가 없네요.
+a 05-24 c~wary | I ring a shop, and the shopkeeper sends a boy. Twice the boy came back alone. || 가게에 전화하면 주인이 심부름꾼을 보내 줘요. 두 번이나 혼자 돌아왔대요.
+a 08-13 o~cheerful | He's alive. My brother. He's in another town, selling cigarettes. We danced in the kitchen. || 살아 있대요. 동생이요. 다른 도시에서 담배를 판대요. 부엌에서 춤을 췄죠.
+a 11-26 o~calm | I've sent the forms for him. Now I wait for two letter boxes. || 동생 초청 서류를 보냈어요. 이제 기다릴 우편함이 두 개네요.
+
+== mixed_match | a=gen1/catholic/muslim/sikh/hindu a>42 | b=child:a>18 a<34 | w=30 | max=60
+a 03-01 o~wary | {B} is seeing somebody. Nice manners. Nobody we know. || {B}[이] 누굴 만나요. 예의는 바른데, 우리가 아는 집안이 아니에요.
+a 03-01 t~wary | I said things on Sunday I heard my own father say. || 일요일엔 제가 우리 아버지 하던 말을 그대로 하고 있더라고요.
+a 06-22 o~calm | They came to dinner. Ate three helpings. Asked for the recipe, which is unfair. || 저녁을 먹으러 왔어요. 세 그릇을 먹더라고요. 요리법까지 묻고, 반칙이죠.
+a 11-09 o~cheerful | There's talk of a ring. I've asked if there could be two sorts of dancing. || 반지 얘기가 나와요. 춤은 두 가지로 추면 안 되겠냐고 했어요.
+b 03-01 o~calm | I'm seeing someone. It's not a secret. It's just not been mentioned. || 만나는 사람이 있어요. 비밀은 아니고, 말을 안 했을 뿐이에요.
+b 03-01 c~wary | {A} found out from a cousin with a bus pass. They see everything. || {A}[이] 버스 타고 다니는 친척한테 들었대요. 못 보는 게 없어요.
+b 06-22 o~cheerful | We had dinner at home, all of us. Nobody cried till the pudding. || 다 같이 집에서 저녁을 먹었어요. 후식 때까진 아무도 안 울었죠.
+b 11-09 o~cheerful | We're engaged. {A}'s asked about dancing. I think that's a yes. || 약혼했어요. {A}[이] 춤 얘기를 하시더라고요. 허락인 것 같아요.
+
+== dust | a=was:shipbuilding/was:engineering/was:welding/was:power m a>55 | w=50 | max=40
+a 03-01 o~tired | It's the chest. We used to throw the lagging at each other like snowballs. || 가슴이 문제예요. 석면을 눈싸움하듯 던지고 놀았거든요.
+a 03-01 c | There's a claim in, eleven of us. There were fourteen. || 열한 명이 보상 소송을 냈어요. 원래 열네 명이었죠.
+a 06-18 o~tired | The insurers want to know what year I coughed first. || 보험사는 제가 처음 기침한 해가 언제냐고 물어요.
+a 10-23 o~calm | They've settled. It's a fair sum. I said I'd have the lungs instead, if they had any. || 합의했어요. 액수는 괜찮아요. 폐가 있으면 그걸로 달라고 했죠.
+
+== second_job | a=worker poorish a>19 a<55 | w=22 | max=120
+a 03-01 o~tired | I'm doing evenings as well, till we're straight. I fall asleep in the bath. || 형편이 풀릴 때까지 저녁 일도 해요. 욕조에서 잠들죠.
+a 06-26 o~tired | I said 'Meridian Direct, how can I help' to my own mother. || 우리 엄마한테 ‘무엇을 도와드릴까요’ 했지 뭐예요.
+a 10-04 o~calm | One more month of two jobs. I've drawn a little chart, with a sun on it. || 두 탕 뛰는 것도 한 달 남았어요. 달력에 해를 그려 놨죠.
+a 12-07 o~cheerful | I've given in my notice for the evenings. I sat down at six o'clock. I didn't know what to do with my hands. || 저녁 일은 그만뒀어요. 여섯 시에 앉았는데 손을 어디 둘지 모르겠더라고요.
+
+== teen_exams | a=a>30 | b=child:a>14 a<17 | w=70 | max=80
+a 03-01 o~wary | {B}'s got exams in June. I can hear revision going on. It's got a bass line. || {B}[이] 유월에 시험을 봐요. 공부하는 소리가 들리는데, 쿵쿵거리네요.
+a 03-01 c | We've had the door slammed so often I've oiled it. || 문을 하도 쾅쾅 닫아서 경첩에 기름을 쳤어요.
+a 06-09! o~tired | It's maths today. I've made a breakfast nobody could eat. || 오늘은 수학이에요. 아무도 못 먹을 아침을 차렸죠.
+a 08-21! o~cheerful | Results today. {b} said 'all right', and went out. That's as good as fireworks. || 오늘 결과가 나왔어요. {b}[이] ‘괜찮아요’ 하고 나갔죠. 그 정도면 불꽃놀이예요.
+b 03-01 o~tired | I've got my GCSEs in June. I've made a revision timetable. It's got four colours. || 유월에 졸업 시험이에요. 공부 계획표를 만들었어요. 네 가지 색으로요.
+b 03-01 c~wary | I've not done any of the timetable. I've done the colours. || 계획대로 한 건 없어요. 색칠만 했죠.
+b 06-09! o~scared | Maths today. I can remember the lyrics to everything and no angles. || 오늘 수학 시험이에요. 노래 가사는 다 외우는데 각도는 하나도 모르겠어요.
+b 08-21! o~cheerful | I got my results. I did all right. I did quite all right, actually. Don't tell them I ran. || 결과 나왔어요. 괜찮았어요. 사실 꽤 잘 봤어요. 뛰어왔다고는 말하지 마세요.
+
+== a_levels | a=a>16 a<19 student | w=100 | max=70
+a 03-01 o~wary | I've got A-levels in June, and a place at {uni} if I get the grades. || 유월에 대입 시험을 봐요. 점수가 되면 {uni_ko} 대학에 가요.
+a 03-01 t | I don't know if I want to go. Everyone's so pleased about it. || 가고 싶은지 잘 모르겠어요. 다들 너무 좋아해서 말을 못 하겠어요.
+a 06-11! o~tired | I've written so much my hand's gone into a claw. || 하도 써서 손이 갈고리가 됐어요.
+a 08-14! o~cheerful | I got in. I read it four times, and then my dad read it, and he's a slow reader. || 붙었어요. 네 번 읽었어요. 아빠도 읽었는데, 원래 천천히 읽으시거든요.
+a 09-27! o~wary | I go tomorrow. I've packed a kettle. I keep saying goodbye to the wrong things. || 내일 떠나요. 주전자를 챙겼어요. 자꾸 엉뚱한 것들한테 인사하게 되네요.
+$ uni=Leeds~리즈,Hull~헐,Cardiff~카디프,Leicester~레스터,Norwich~노리치,Sheffield~셰필드
+
+== nest | a=a>38 a<60 | b=child:a>16 a<19 student | w=40 | max=40
+a 03-01 o~calm | {B}'s off to university in September, if the grades come. I've been teaching {b.him} rice. || {B}[이] 점수가 나오면 구월에 대학에 가요. 요즘 밥 짓는 법을 가르치죠.
+a 08-14! o~cheerful | {b} got the grades. I told the bus. The whole bus. || {b}[이] 붙었어요. 버스에서 자랑했죠. 온 버스에다가요.
+a 09-28! o~tired | We drove {b.him} up on Sunday. It's a long way back with an empty seat and a duvet bag. || 일요일에 데려다줬어요. 빈자리와 빈 이불 가방만 싣고 오는 길이 멀더라고요.
+a 11-30 o~calm | {b} rings on Sundays, to ask how long things boil. || {b}[이] 일요일마다 전화해서 이걸 얼마나 삶느냐고 물어요.
+b 03-01 o~calm | {A} is teaching me to cook rice. We're both pretending it's about rice. || {A}[이] 밥 짓는 걸 가르쳐 줘요. 둘 다 밥 얘기인 척하고 있죠.
+b 08-14! o~cheerful | I got in! {A} told a whole bus. || 붙었어요! {A}[이] 온 버스에 대고 자랑했대요.
+b 09-28! o~wary | I'm here one more day, and then I'm not. || 오늘까지만 여기 있고, 내일부턴 없어요.
+
+== soldier_son | a=a>42 grown | w=9 | max=36 | o=child_away
+a 03-01 o~wary | {O}'s in the army, in Bosnia. He says it's mostly mud. || {O}[이] 군인인데 보스니아에 있어요. 대부분 진흙이래요.
+a 03-01 c~scared | I turn the news on, and I stand up to watch it. || 뉴스를 켜면 앉지를 못하고 서서 봐요.
+a 08-05 o~cheerful | He's home on leave. He's eaten the whole of Tuesday. || 휴가 나왔어요. 화요일 하루치를 혼자 다 먹었죠.
+a 12-20 o~wary | He'll be there for Christmas. I've sent a cake. It could stop a door. || 크리스마스엔 거기 있을 거래요. 케이크를 보냈어요. 문도 받쳐 놓을 만한 걸로요.
+
+== found_mother | a=a>28 a<56 adopted | w=100 | max=20
+a 03-01 o~calm | I've been doing a bit of family history. It's harder than it looks. || 집안 내력을 좀 알아보고 있어요. 보기보다 어렵네요.
+a 03-01 t~wary | I'm adopted. I've sent for the first certificate. I've a different name on it. || 저는 입양됐어요. 원래 출생증명서를 신청했죠. 거긴 다른 이름이 적혀 있어요.
+a 07-05 t~scared | She's living, and she's in Marsh End. It's six miles. I must have stood behind her in shops. || 살아 계시고, 마시엔드에 사신대요. 겨우 십 킬로미터예요. 가게에서 뒤에 서 있었을지도 모르죠.
+a 10-18 t~cheerful | We had tea. We've got the same hands. Neither of us knew where to put them. || 차를 마셨어요. 손이 똑같더라고요. 둘 다 그 손을 어디 둘지 몰랐죠.
+
+== attic | a=owner a>30 | w=9 | max=60
+a 03-08 o~cheerful | We found a tin in the attic, behind the tank. Letters, tied up, from 1916. || 다락방 물탱크 뒤에서 깡통이 나왔어요. 1916년 편지 묶음이요.
+a 06-21 o~calm | He signs himself 'your Bertie'. The last one's in somebody else's writing. || ‘당신의 버티’라고 서명했어요. 마지막 편지만 글씨가 달라요.
+a 11-11! o~calm | I looked for him on the war memorial. He's there, third column. I'd walked past him for years. || 전쟁 기념비에서 찾아봤어요. 셋째 줄에 있더라고요. 몇 년을 그냥 지나쳤네요.
+
+== computer | a=a>45 | w=14 | max=110
+a 03-10 o~wary | I'm learning the computer, at the library. The man said double click, and I did it over two days. || 도서관에서 컴퓨터를 배워요. 두 번 누르라길래 이틀에 걸쳐 눌렀죠.
+a 07-15 o~cheerful | I sent an email to Canada. I rang up to ask if it had arrived. || 캐나다로 전자 우편을 보냈어요. 도착했느냐고 전화했죠.
+a 11-24 o~calm | I've my own page on it now. Eleven people have seen it. I was nine of them. || 이제 제 홈페이지가 있어요. 열한 명이 봤는데 아홉 번은 저예요.
+
+== dry_patch | a=health:nerves a>20 | w=40 | max=90
+a 03-01 o~tired | I'm a bit off colour. It comes and goes. || 요즘 좀 가라앉아 있어요. 왔다 갔다 해요.
+a 03-01 t~tired | Some mornings it takes an hour to do the shoes. I'm seeing somebody about it, on Thursdays. || 어떤 아침엔 신발 신는 데 한 시간이 걸려요. 목요일마다 상담을 받아요.
+a 06-15 c~calm | The doctor said go and look at the sea. I thought, I live here. But I'd stopped looking. || 의사가 바다를 보래요. 여기 사는데 싶었죠. 그런데 안 본 지 오래됐더라고요.
+a 10-10 o~calm | Better, on the whole. I laughed at a pigeon on Wednesday. || 대체로 나아졌어요. 수요일엔 비둘기 보고 웃었어요.
+
+== stroke | a=a>52 hasmate | b=spouse:a>58 | w=16 | max=40
+a 02-20 o~tired | {B} had a stroke in the new year. I do the buttons now. || {B}[이] 새해에 뇌졸중이 왔어요. 이제 단추는 제가 채워 줘요.
+a 02-20 c~tired | {b.He} says 'Tuesday' for everything. You'd be surprised how much you can tell from a Tuesday. || 뭐든 ‘화요일’이라고 해요. 화요일 한마디로도 참 많은 걸 알 수 있어요.
+a 06-19 o~calm | {b.He} swore on Friday, quite clearly. We had a sherry. || 금요일에 아주 또렷하게 욕을 했어요. 기념으로 술 한잔했죠.
+a 11-07 o~cheerful | {b} walked to the postbox. We posted an empty envelope, for the look of it. || {b}[이] 우체통까지 걸었어요. 빈 봉투를 부쳤죠, 기분이라도 내려고.
+b 02-20 o~tired | Words won't... they queue up. You go on. || 말이… 줄을 서 있어요. 그쪽이 먼저 해요.
+b 06-19 o~calm | Slow. Getting there. {a} does the talking. || 천천히요. 나아지고 있어요. 말은 {a}[이] 해요.
+b 11-07 o~cheerful | Walked to the post. There. And back. || 우체통까지 걸었어요. 갔다가. 왔죠.
+
+== day_centre | a=a>70 single | w=26 | max=170
+a 03-01 o~calm | The week's long at my end of it. I go to the day centre on Wednesdays, for the arguments. || 이 나이엔 일주일이 길어요. 수요일엔 복지관에 가요. 말다툼하려고요.
+a 05-30 o~cheerful | There's a gentleman there cheats at dominoes. I've not felt so alive for years. || 도미노에서 속임수 쓰는 양반이 있어요. 이렇게 살아 있는 기분은 오랜만이죠.
+a 09-05 o~wary | They're putting the fare up. Forty pence. I've told them I'll cheat as well. || 요금을 사십 펜스 올린대요. 그럼 저도 속임수를 쓰겠다고 했죠.
+a 12-17 o~cheerful | We had the Christmas dinner. I wore the hat home on the bus. || 크리스마스 점심을 먹었어요. 종이 모자를 쓴 채 버스 타고 왔죠.
+
+== window_seat | a=care | w=100 | max=80
+a 03-01 o~calm | I'd like the chair by the window. She's had it since October. She doesn't even look out. || 창가 자리에 앉고 싶어요. 시월부터 그 양반 차지예요. 밖을 보지도 않으면서.
+a 06-24 o~cheerful | They took us to the pier in a minibus. I had a whelk. I'm not supposed to have a whelk. || 버스로 부두 놀이터에 데려다줬어요. 소라를 먹었죠. 먹으면 안 되는데.
+a 09-16! o~calm | We all sat up for the eclipse, with blankets. Matron let us have the lights off. || 다 같이 담요 두르고 월식을 봤어요. 불까지 꺼 주더라고요.
+a 12-08 o~calm | She's gone, the one by the window. They've offered me the chair. I've said not yet. || 창가에 앉던 양반이 떠났어요. 자리를 주겠다는데, 아직은 됐다고 했어요.
+
+== hundred | a=a>98 | w=100 | max=6
+a 03-01 o~cheerful | I'll be a hundred if I'm careful. I've never been careful. || 조심하면 백 살이 돼요. 조심해 본 적이 없지만요.
+a 07-01 o~cheerful | People ask what the secret is. I say, not dying. || 비결이 뭐냐고들 묻죠. 안 죽는 거라고 해요.
+
+== not_asked | a=grand a>52 | w=14 | max=80
+a 03-01 o~wary | There's a christening on the {dow}, and we've not been asked. We heard it from the milkman. || {dow_ko}에 세례식이 있는데 초대를 못 받았어요. 우유 배달원한테 들었죠.
+a 05-04 o~tired | We sent a spoon anyway, a silver one. || 그래도 은수저를 보냈어요.
+a 08-10 o~cheerful | They came on Sunday, with the baby. Nobody mentioned it. The spoon was in the bag. || 일요일에 아기를 데리고 왔어요. 아무도 그 얘긴 안 했죠. 가방에 수저가 들어 있더라고요.
+$ dow=twentieth~이십일,sixth~육일
+
+== emigrate | a=worker hasmate a>26 a<46 | b=spouse: | w=10 | max=26
+a 03-01 o~cheerful | We've got the forms for {to}. It's thirty degrees there now, and they've a pool in every garden. || {to_ko} 이민 신청서를 받아 왔어요. 거긴 지금 삼십 도고, 집집마다 수영장이 있대요.
+a 03-01 c~wary | {b} wants to go more than I do. Or I want to go more than I say. || 저보다 {b}[이] 더 가고 싶어 해요. 아니, 제가 말을 안 할 뿐인지도요.
+a 06-17 o~wary | We've told my mother. She said 'that's nice', and washed a clean cup. || 어머니께 말씀드렸어요. ‘잘됐구나’ 하시고는 깨끗한 컵을 씻으셨죠.
+a 10-06 o~calm | We've got the visas. They're in the drawer. Nobody opens the drawer. || 비자가 나왔어요. 서랍에 있는데 아무도 안 열어요.
+a 12-28 o~calm | We're staying. We've booked a fortnight. That'll do, the sun. || 안 가기로 했어요. 이 주 여행을 예약했죠. 햇볕은 그걸로 됐어요.
+b 03-01 o~cheerful | {to}. Think of it. I've been learning the birds. || {to_ko}요. 생각만 해도 좋아요. 거기 새 이름을 외우고 있어요.
+b 06-17 o~tired | {a}'s mother washed a clean cup when we told her. That was the whole conversation. || 얘기했더니 {a} 어머니가 깨끗한 컵을 씻으셨어요. 대화는 그게 다였죠.
+b 10-06 c~wary | The visas came, and I thought I'd shout. I went and hung out the washing. || 비자가 나오면 소리라도 지를 줄 알았는데, 빨래를 널었어요.
+b 12-28 o~calm | We're not going. I know the birds here as well. || 안 가요. 여기 새들도 다 아니까요.
+$ to=Australia~호주,New Zealand~뉴질랜드,Canada~캐나다
+
+== demo_tape | a=a>15 a<30 | w=20 | max=70
+a 03-01 o~cheerful | We've got a band. We've got a name and a van. We're nearly a band. || 밴드를 해요. 이름도 있고 승합차도 있어요. 거의 밴드죠.
+a 05-24 o~cheerful | We made a tape. You can hear a bus in the middle of the slow one. We've left it in. || 테이프를 녹음했어요. 느린 곡 중간에 버스 소리가 나는데, 그냥 뒀어요.
+a 08-30 o~wary | We've got Warehouse 9 on a Tuesday. The bass player's got work on Tuesdays. || 화요일에 웨어하우스 나인 무대에 서요. 근데 베이스가 화요일엔 일해요.
+a 11-21 o~tired | We've split up. It was about the van. || 해체했어요. 승합차 때문에요.
+a 12-19 o~cheerful | We're back together. It was only the van. || 다시 뭉쳤어요. 고작 승합차 때문이었는데요.
+
+== young_love | a=a>18 a<34 single worker | w=22 | max=170
+a 03-01 o~cheerful | There's somebody on my bus. We've got as far as 'cold, isn't it'. || 버스에서 보는 사람이 있어요. ‘춥죠?’까지는 갔어요.
+a 05-06! o~cheerful | It snowed, and I'd a use for my line at last. We talked till Station Parade. || 눈이 와서 드디어 할 말이 생겼죠. 스테이션 퍼레이드까지 얘기했어요.
+a 07-19 o~cheerful | We went on the big wheel. It stopped at the top. I'd like to thank the operator. || 대관람차를 탔는데 꼭대기에서 멈췄어요. 운전한 분께 감사드려요.
+a 10-25 o~calm | We're going out. My mother's started leaving two biscuits. || 사귀어요. 엄마가 과자를 두 개씩 놔두기 시작했죠.
+
+== small_ads | a=single a>32 a<66 | w=16 | max=110
+a 03-01 o~wary | I've put an advert in the Courier. 'Own teeth, likes walking.' My friend wrote it. || 신문에 짝 찾는 광고를 냈어요. ‘이 튼튼함, 산책 좋아함.’ 친구가 썼어요.
+a 04-28 o~calm | I've had four replies, and one was from my dentist. || 답장이 네 통 왔는데 하나는 제 치과 의사예요.
+a 07-13 o~cheerful | We met at the Minster Tea Rooms. We both had the wrong carnation. || 민스터 찻집에서 만났어요. 둘 다 엉뚱한 카네이션을 달고 왔죠.
+a 11-16 o~cheerful | We walk on Sundays. We've got as far as Netherfold. || 일요일마다 같이 걸어요. 네더폴드까지 갔답니다.
+
+== night_worker | a=night | w=30 | max=120
+a 03-01 o~tired | I work nights. I saw the comet every morning for a month and nobody to nudge. || 밤에 일해요. 한 달 내내 새벽마다 혜성을 봤는데 같이 볼 사람이 없었죠.
+a 05-15 o~angry | They're digging up the road outside. I sleep in the daytime. I've met the drill. || 집 앞 도로를 파요. 전 낮에 자는데요. 착암기랑 친해졌어요.
+a 09-12 o~tired | I had breakfast with my family, and it was their tea. || 식구들과 아침을 먹었는데, 식구들한텐 저녁이었어요.
+a 11-28 o~calm | I've put in for days. I'd like to see what they do with them. || 낮 근무를 신청했어요. 남들이 낮에 뭘 하는지 보고 싶어서요.
+
+== language_class | a=gen1 a>25 late | w=26 | max=70
+a 03-01 o~wary | I go to English class. Yesterday was 'the weather'. Today I'm ready for you. || 영어 수업에 다녀요. 어제는 ‘날씨’를 배웠죠. 오늘은 준비됐어요.
+a 06-12 o~cheerful | A lady asked me the way, and I knew it. And I had the words. I walked with her, to use more. || 어떤 분이 길을 물었는데, 길도 알고 말도 알았어요. 말을 더 하려고 같이 걸었죠.
+a 11-07 o~calm | I dream in it sometimes. In the dream my mother speaks it badly. || 가끔 영어로 꿈을 꿔요. 꿈에서 어머니가 영어를 서툴게 하세요.
+
+== dog_trouble | a=dog a>12 | w=26 | max=90
+a 03-01 o~calm | The dog's eaten a slipper, a hymn book and half of a gate. || 개가 실내화랑 찬송가책이랑 대문 반쪽을 먹었어요.
+a 05-11 o~wary | {vet}. Forty pounds, and he wagged at the bill. || {vet_ko}. 사십 파운드래요. 청구서를 보고 꼬리를 흔들더라고요.
+a 08-17 o~cheerful | He won 'dog with the most appealing eyes' at the carnival. He'd eaten the vicar's bun. || 축제에서 ‘눈이 제일 애처로운 개’ 상을 탔어요. 목사님 빵을 먹은 직후였죠.
+$ vet=The vet says it's his age~의사가 나이 탓이래요,The vet found a sock~의사가 배에서 양말을 꺼냈어요
+
+== lost_cat | a=home/retired/a<16 a>7 | w=6 | max=60
+a 03-01 o~tired | We've lost our cat. I've put cards up. I got a hedgehog and a wrong number. || 고양이를 잃어버렸어요. 전단을 붙였더니 고슴도치 제보랑 잘못 걸린 전화가 왔죠.
+a 04-26 o~calm | I still rattle the tin at the back door. || 아직도 뒷문에서 먹이 깡통을 흔들어요.
+a 07-04 o~cheerful | The cat's back. Fatter. She's got somebody else's collar on. || 고양이가 돌아왔어요. 살쪄서요. 남의 목걸이를 하고 있더라고요.
+
+== bridge_ill | a=worker a>22 near:south | w=5 | max=60
+a 09-08! o~angry | They've shut Old Bridge, and it's put an hour on my day. || 옛 다리를 막아서 출퇴근이 한 시간 늘었어요.
+a 03-01 o~calm | They say they'll shut Old Bridge in the autumn. I cross it four times a day. || 가을에 옛 다리를 막는대요. 전 하루에 네 번 건너는데요.
+a 11-17! o~cheerful | The bridge is open again. I walked over it twice, for nothing. || 다리가 다시 열렸어요. 볼일도 없이 두 번 건넜죠.
+
+== garden | a=owner a>45 | w=16 | max=140
+a 03-15 o~cheerful | Everything's a month early. The magnolia's out and it's only March. || 다 한 달은 빨라요. 삼월인데 목련이 폈어요.
+a 05-06! o~angry | Snow, on my beans. In May. I went out in my nightdress with a sheet. || 콩밭에 눈이 왔어요. 오월에요. 잠옷 바람으로 홑이불을 들고 나갔죠.
+a 06-20 o~tired | It's not a garden, it's a pond with roses in it. || 정원이 아니라 장미 심은 연못이에요.
+a 08-20 o~calm | The beans came to nothing, and the weeds have been magnificent. || 콩은 망했고 잡초는 훌륭하게 자랐어요.
+
+== comet_watch | a=a>8 | w=3 | max=120
+a 03-01 o~cheerful | I've been going up to the castle to look at the comet. You start whispering. || 혜성을 보러 성터에 올라가요. 저절로 속삭이게 되죠.
+a 04-25 o~calm | The comet's nearly gone. I waved. There was only a dog to see. || 혜성이 거의 사라졌어요. 손을 흔들었죠. 본 건 개뿐이고요.
+a 09-17! o~calm | I saw the eclipse, from the mole. The moon came up already wrong. || 방파제에서 월식을 봤어요. 달이 뜰 때부터 이미 이상했죠.
+
+== neighbours_new | a=a>16 | w=3 | max=120
+a 03-20 o~wary | There's somebody new moving in across the way. Two lamps and a cello, so far. || 길 건너에 새 사람이 이사 와요. 여태 등 두 개랑 첼로 하나가 들어갔어요.
+a 05-20 o~calm | They play the same four bars, the new people. I've started to hope for them. || 새 이웃이 늘 같은 네 마디만 연주해요. 저도 모르게 응원하게 됐죠.
+a 10-12 o~cheerful | I heard the whole tune last night. We all stood at our windows. || 어젯밤엔 끝까지 연주했어요. 다들 창가에 서 있었죠.
+
+== knitting | a=knitting a>40 | w=30 | max=60
+a 03-01 o~calm | I'm knitting a cardigan for a grandson who's stopped wearing cardigans. || 이제 카디건은 안 입겠다는 손자한테 카디건을 떠 주고 있어요.
+a 08-20 o~calm | He's grown. I've added a band. It looks deliberate. || 그새 컸더라고요. 단을 덧댔더니 일부러 그런 것 같아요.
+a 12-25! o~cheerful | He wore it. All day. I didn't look too much. || 하루 종일 입고 있더라고요. 너무 쳐다보진 않았어요.
+
+== quiz | a=pub a>25 | w=8 | max=120
+a 03-01 o~cheerful | We do the quiz on a Tuesday. We were second by one point, to four teachers. || 화요일마다 술집 퀴즈를 해요. 교사 넷한테 한 점 차로 졌죠.
+a 06-24 o~angry | They asked the capital of Australia, and a man fetched a map. || 호주 수도를 묻는데 어떤 사람이 지도를 가져왔어요.
+a 11-04 o~cheerful | We won. The prize was a meat tray, and two of us are vegetarian. || 이겼어요. 상품이 고기 한 판인데, 둘은 채식주의자예요.
+
+# ------------------------------------------------------------------------------------------------ school age
+== tv_retune | a=a>20 | w=3 | max=60
+a 03-01 o~wary | A man's coming to retune the video for the fifth channel. He knelt on the cat. || 다섯 번째 채널 때문에 비디오를 맞추러 온대요. 지난번엔 고양이를 깔고 앉았죠.
+a 03-31! o~calm | We've got the fifth channel. It's snowing on it. || 다섯 번째 채널이 나와요. 화면에 눈이 내리지만요.
+
+== best_friend | a=a>10 a<17 | b=friend:a>10 a<17 | w=40 | max=110
+a 03-01 o~angry | I'm not talking to {b}. Ask {b.him} why. {b.He} won't say either. || {b}[이랑] 말 안 해요. 왜냐고 걔한테 물어보세요. 걔도 말 안 할걸요.
+a 03-01 c | {b.He} told someone what I said about the poem. || 제가 그 시 보고 한 말을 걔가 딴 애한테 다 했거든요.
+a 05-17 o~calm | {b} lent me a ruler. It's a start. || {b}[이] 자를 빌려줬어요. 시작은 했죠.
+a 07-23! o~cheerful | We're fine now. We don't even know what it was. We do, but we don't. || 이젠 괜찮아요. 뭐 때문이었는지도 몰라요. 알지만, 몰라요.
+b 03-01 o~tired | {a}'s not speaking to me. I said sorry in a note. It had a drawing on it. || {a}[이] 저랑 말을 안 해요. 미안하다고 쪽지도 줬는데. 그림까지 그려서요.
+b 05-17 o~calm | I lent {a} my good ruler. {a.He} hasn't given it back, so we must be friends. || {a}한테 좋은 자를 빌려줬어요. 안 돌려주는 걸 보니 친구 맞아요.
+b 07-23! o~cheerful | Me and {a} are all right. We're going to the pier tomorrow, on our own. || {a}[이랑] 화해했어요. 내일 우리끼리 부두 놀이터에 가요.
+
+== saturday_job | a=a>13 a<18 student | w=40 | max=110
+a 03-01 o~cheerful | I've got a Saturday job. Two pounds an hour. I've spent it already, in my head. || 토요일 아르바이트를 구했어요. 한 시간에 이 파운드요. 머릿속으론 벌써 다 썼죠.
+a 06-07 o~tired | A woman brought back a shoe. One shoe. She said she'd changed her mind about that one. || 어떤 아줌마가 신발 한 짝을 물러 왔어요. 그 한 짝만 마음이 바뀌었대요.
+a 09-13 o~cheerful | I've saved for a {thing}. I've got the box as well. I sleep next to the box. || 돈을 모아서 {thing_ko}[을] 샀어요. 상자도 있어요. 상자 옆에서 자요.
+$ thing=stereo~오디오,pair of trainers~운동화,guitar~기타,games console~게임기
+
+== trial | a=a>10 a<17 m rovers | w=60 | max=40
+a 03-01 o~cheerful | There's a man from the Rovers comes to watch us on Sundays. He's got a flask. || 일요일마다 로버스 사람이 우리 경기를 보러 와요. 보온병을 들고요.
+a 05-11 o~wary | I've got a trial. I can't feel my feet when I think about it. || 입단 시험을 보러 오래요. 생각만 해도 발에 감각이 없어요.
+a 06-01 o~tired | They said come back next year. It was a kind letter. It had my name spelled right. || 내년에 다시 오래요. 친절한 편지였어요. 이름 철자도 맞았고요.
+a 10-19 o~cheerful | I scored four on Sunday. The man had brought a chair. || 일요일에 네 골 넣었어요. 그 아저씨가 의자까지 갖고 왔더라고요.
+
+== braces | a=a>10 a<16 | w=22 | max=70
+a 03-01 o~wary | I'm getting braces. I'm going to stop smiling until 1999. || 치아 교정을 해요. 1999년까지 안 웃으려고요.
+a 05-07 o~tired | I've got them. I had soup. I had soup again. || 교정기를 했어요. 수프를 먹었어요. 또 수프를 먹었어요.
+a 09-15 o~cheerful | Half my class has got them now. You can hear us eating crisps. || 우리 반 절반이 교정기예요. 과자 먹는 소리가 다 들려요.
+
+== big_school | a=a>9 a<12 primary | w=80 | max=130
+a 03-01 o~wary | I go up to the big school in September. They put your head down the toilet. Everyone says. || 구월에 중학교에 가요. 머리를 변기에 넣는대요. 다들 그래요.
+a 06-20 o~wary | We went to look round. There's nine hundred of them. The bell's really loud. || 학교를 구경했어요. 구백 명이나 있어요. 종소리도 엄청 커요.
+a 09-03! o~scared | It's my first day. My blazer comes down to here. || 오늘이 첫날이에요. 교복이 여기까지 내려와요.
+a 10-10 o~cheerful | It's all right. Nobody did the toilet. I got lost, and a prefect did too. || 괜찮아요. 변기 같은 건 없었어요. 길을 잃었는데, 선배도 같이 잃었어요.
+
+== egg | a=a>5 a<14 | w=60 | max=260
+a 03-01 o~calm | I'm saving up. I don't know what for yet. || 돈을 모으고 있어요. 뭘 살지는 아직 몰라요.
+a 05-10! o~cheerful | Everyone wants one of those egg things. You have to feed it, and it dies. || 다들 그 달걀 장난감을 갖고 싶어 해요. 밥 안 주면 죽어요.
+a 05-24 o~wary | I got one! It's a virtual pet. Can you hold it? I've got swimming, and it's hungry. || 저도 생겼어요! 가상 애완동물이요. 잠깐 들고 있을래요? 수영 가야 하는데 배고프대요.
+a 07-10 o~tired | Mine died in Maths. Miss had it in her drawer. We did a funeral at break. || 수학 시간에 죽었어요. 선생님 서랍에 있었거든요. 쉬는 시간에 장례식 했어요.
+a 10-01 o~calm | I've got a new one, but I haven't given it a name. You get attached. || 새로 하나 생겼는데 이름은 안 지었어요. 정들면 힘드니까요.
+
+== lengths | a=a>5 a<12 | w=44 | max=150
+a 03-01 o~cheerful | I can do four lengths. I need ten for the badge. || 수영장 끝까지 네 번 헤엄칠 수 있어요. 배지를 받으려면 열 번이에요.
+a 05-15 o~tired | I did seven, and then I swallowed some. || 일곱 번 가다가 물을 먹었어요.
+a 07-05 o~cheerful | I did ten! I did eleven, because I lost count. My mum's sewing it on. || 열 번 했어요! 까먹어서 열한 번 했어요. 엄마가 배지를 달아 준대요.
+a 11-01 o~calm | I'm doing the pyjamas one now. You have to rescue a brick. || 이제 잠옷 입고 하는 걸 해요. 물에 빠진 벽돌을 구해야 해요.
+
+== moving_away | a=a>5 a<12 | b=friend:a>5 a<12 | w=30 | max=60
+a 03-01 o~tired | {b}'s moving to Marsh End in the summer. That's a different sea. || {b}[이] 여름에 마시엔드로 이사 가요. 거긴 다른 바다예요.
+a 03-01 c | We buried a tin with our things in it. I can't tell you where. It's by the viaduct. || 우리 물건을 깡통에 넣어 묻었어요. 어딘지는 비밀이에요. 고가교 옆이요.
+a 08-02! o~tired | {b} went today. We waved till the van went round. || {b}[이] 오늘 갔어요. 트럭이 모퉁이를 돌 때까지 손 흔들었어요.
+a 10-26 o~cheerful | I went to stay with {b}. It's the same sea. It's just the other end. || {b} 집에서 자고 왔어요. 같은 바다였어요. 반대쪽 끝일 뿐이에요.
+b 03-01 o~tired | We're moving in the summer, because of my dad's job. I've said I'm not. || 아빠 일 때문에 여름에 이사 가요. 전 안 간다고 했어요.
+b 03-01 c | Me and {a} have got a tin buried. It's got a map in it. We need another map to find it. || {a}[이랑] 깡통을 묻었어요. 안에 지도도 있어요. 근데 그걸 찾으려면 지도가 또 있어야 돼요.
+b 08-02! o~tired | I'm going today. {a} gave me the good marble. || 오늘 가요. {a}[이] 제일 좋은 구슬을 줬어요.
+
+== new_sister | a=a>3 a<11 sibbaby | w=80 | max=60
+a 03-01 o~wary | We've got a baby. It doesn't do anything. It's got my room. || 우리 집에 아기가 있어요. 아무것도 못 해요. 제 방을 차지했어요.
+a 07-01 o~calm | The baby laughs at me. Only me. I do a face. || 아기가 저만 보면 웃어요. 저만요. 제가 웃긴 얼굴을 하거든요.
+a 11-01 o~cheerful | I taught it to say 'no'. Mum's not pleased. || 제가 ‘싫어’를 가르쳤어요. 엄마는 안 좋아해요.
+
+== window | a=a>6 a<14 | w=20 | max=60
+a 03-10 o~calm | We play football by the garages. I wasn't there on Sunday. || 차고 옆에서 축구해요. 일요일엔 저 거기 없었어요.
+a 03-10 t~scared | I broke a window. It was me. The ball went really well, and then it didn't. || 제가 유리창을 깼어요. 저예요. 공이 진짜 잘 날아갔는데, 너무 갔어요.
+a 05-05 t~tired | I put my money through the door. It was one pound sixty. || 그 집 문틈으로 제 돈을 넣었어요. 일 파운드 육십 펜스요.
+a 06-30 o~cheerful | The man gave us the ball back. He gave me my money back as well, and he winked. || 아저씨가 공을 돌려줬어요. 제 돈도 돌려주면서 눈을 찡긋했어요.
+
+== hamster | a=a>5 a<13 | w=30 | max=110
+a 03-01 o~cheerful | I've got a hamster called {thing}. He's behind the cooker. || 햄스터가 있어요. 이름은 {thing_ko}[이에요]. 지금 가스레인지 뒤에 있어요.
+a 04-14 o~cheerful | He came out! He'd got a whole cream cracker in his face. || 나왔어요! 볼에 크래커를 통째로 넣고요.
+a 08-15 o~tired | He was old. He was two. We put him under the roses in a tea box. || 할아버지였어요. 두 살이었거든요. 차 상자에 넣어서 장미 밑에 묻었어요.
+a 10-05 o~calm | I'm getting a goldfish. You can see where they are. || 이젠 금붕어를 키울 거예요. 어디 있는지 보이잖아요.
+$ thing=Gravy~그레이비,Captain~캡틴,Biscuit~비스킷,Mr Tibbs~팁스 씨,Elvis~엘비스
+
+== den | a=a>7 a<14 | w=26 | max=90
+a 03-01 o~cheerful | We've got a den. It's got a carpet. I'm not allowed to say where. || 비밀 기지가 있어요. 양탄자도 있어요. 어딘지는 말하면 안 돼요.
+a 06-12 o~tired | The den's flooded. The carpet floated. || 비밀 기지에 물이 찼어요. 양탄자가 둥둥 떴어요.
+a 08-06! o~cheerful | We slept in the den! Well, till eleven. Then there was an owl. || 비밀 기지에서 잤어요! 음, 열한 시까지요. 부엉이가 나왔거든요.
+a 11-05! o~cheerful | They've taken our den for the bonfire. We got to light it, though. || 우리 기지를 모닥불에 쓴다고 가져갔어요. 그래도 불은 우리가 붙였어요.
+
+== star | a=a>4 a<12 primary | w=30 | max=150
+a 03-01 o~cheerful | I did a project on the comet. I did it with cotton wool. || 혜성 숙제를 했어요. 솜으로 만들었어요.
+a 05-20 o~calm | I got a star for spelling. I got 'necessary'. || 받아쓰기로 별을 받았어요. ‘necessary’를 맞혔거든요.
+a 07-22! o~cheerful | We break up tomorrow! We're bringing games in. || 내일 방학이에요! 게임 가져가도 된대요.
+a 09-04! o~wary | I've got a new teacher. She's got a whistle. || 새 선생님이 왔어요. 호루라기가 있어요.
+a 12-01 o~wary | I'm in the nativity. I'm the {part}. I've got one line, and it's 'Look'. || 성탄 연극에 나가요. {part_ko} 역이에요. 대사는 하나예요. ‘저기 봐요.’
+a 12-18! o~cheerful | I did my line! I did it twice. || 대사 잘했어요! 두 번이나 했어요.
+$ part=second shepherd~둘째 목동,innkeeper~여관 주인,back of the donkey~당나귀 뒷다리,star~별
+
+== wobbly | a=a>4 a<8 | w=60 | max=160
+a 03-01 o~cheerful | I've got a wobbly tooth. Look. Look at it. || 이가 흔들려요. 봐요. 이거 봐요.
+a 04-10 o~cheerful | It came out in an apple. I got fifty pence. || 사과 먹다가 빠졌어요. 오십 펜스 받았어요.
+a 09-05! o~wary | I got fifty pence for the next one, but it was a little one. A little fifty. || 다음 이도 오십 펜스 받았는데, 작은 거였어요. 작은 오십 펜스요.
+
+== big_bed | a=a<5 a>1 | w=100 | max=600
+a 03-01 o~cheerful | I've got a big bed now. || 나 이제 큰 침대에서 자요.
+a 03-01 o~cheerful | I'm this many. || 나 이만큼 됐어요.
+a 03-01 o~cheerful | I've got wellies. They're yellow. || 장화 있어요. 노란색이에요.
+a 06-05 o~cheerful | I went in a puddle. In all of it. || 물웅덩이에 들어갔어요. 끝까지요.
+a 08-09! o~cheerful | I had an ice cream and it fell off. || 아이스크림 먹었는데 떨어졌어요.
+a 09-04! o~wary | I'm going to school. I've got a peg. It's got a snail on it. || 나 학교 가요. 옷걸이도 있어요. 달팽이 그림이에요.
+a 12-20! o~cheerful | He's coming down the chimney. We've got a gas fire. || 산타 할아버지가 굴뚝으로 와요. 우리 집은 가스 난로인데.
+
+== scouts | a=a>7 a<16 club:scouts | w=70 | max=60
+a 03-01 o~cheerful | We're going to camp in July. I can do a bowline behind my back. || 칠월에 야영 가요. 전 등 뒤로도 매듭을 묶을 수 있어요.
+a 07-19 o~tired | It rained in the tent. Not on the tent, in it. || 텐트 안에 비가 왔어요. 텐트 위가 아니라 안에요.
+a 10-11 o~cheerful | I've got my knots badge, and I'm teaching my gran. She's tied to the chair. || 매듭 배지를 땄어요. 할머니께 가르쳐 드리는 중인데, 의자에 묶이셨어요.
+
+== student_essay | a=a>17 a<27 student | w=100 | max=80
+a 03-01 o~tired | I've got an essay that was due in February. I've written the title. || 이월까지였던 과제가 있어요. 제목은 썼어요.
+a 05-19 o~tired | Exams. I've been living on toast and other people's notes. || 시험 기간이에요. 토스트랑 남의 필기로 살고 있죠.
+a 07-23! o~angry | They're bringing in fees next year. I got in under the wire, with an overdraft. || 내년부턴 등록금을 받는대요. 전 간신히 피했어요. 마이너스 통장이랑 같이요.
+a 10-06 o~wary | Last year of it. People keep asking 'and then what?' || 마지막 학년이에요. 자꾸들 ‘그다음엔 뭐 할래?’ 하고 물어요.
+
+== step_dad | a=a>9 a<18 stepfam | w=60 | max=40
+a 03-01 o~calm | Mum's got somebody living with us. He's all right. He does voices. || 엄마 친구가 같이 살아요. 괜찮은 사람이에요. 성대모사를 해요.
+a 06-15! o~wary | It was Father's Day. I didn't know what to do, so I did two cards. || 아버지의 날이었어요. 어떡할지 몰라서 카드를 두 장 만들었어요.
+a 10-22 o~cheerful | He came to parents' evening. He wrote things down. || 그 사람이 학부모 상담에 왔어요. 받아 적기까지 했어요.

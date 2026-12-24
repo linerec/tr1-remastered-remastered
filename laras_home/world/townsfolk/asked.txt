@@ -1,0 +1,401 @@
+# What Lara can ask, and advise, about each matter of matters.txt; the answers are the lines there, so a question fits its line.
+#
+# == key | what it is about, in two or three words || Korean
+# reach | question || Korean       s at stake, d to decide, c to a friend, t only if trusted, n what became of it (from stage 1)
+# +ending[/ending] | words by which a typed advice is known again, English and Korean, parted by commas
+#                  | the advice || Korean | what he says if it has moved him || Korean
+#   Only endings that are his own to choose stand here: a list, an exam, a surgeon or another person's answer is not moved by talk.
+#   Of two endings with a stroke between them the year decides: he has only chosen to wait for it.
+# {b} {c} .. people, as Lara would name them; in his own reply as he names them. {d1} {m1} .. dates and sums as in matters.txt.
+
+== cut | the job || 일자리
+s | What if it's you? || 본인이 걸리면 어떻게 돼요?
+d | How long have you got to decide? || 언제까지 정해야 하는데요?
+c | Has anybody signed already? || 벌써 서명한 사람도 있어요?
+t | Have you worked out how long the money would last? || 그 돈으로 얼마나 버틸지는 따져 봤어요?
+n | What happened with the job? || 일자리는 어떻게 됐어요?
++left | take the money,take it,sign,돈 받,받으세요,서명하 | Take the money and walk out on your own feet. || 돈 받고 제 발로 걸어 나오세요. | On my own feet. Yes. I'll sign, before {d1}, and I'll use my own pen. || 제 발로요. 그래요. {d1} 전에 서명할게요. 펜도 제 걸로 하고요.
++kept/gone | don't sign,stay,hold on,서명하지,버티,남으 | Don't sign. Let them say it to your face. || 서명하지 마세요. 얼굴 보고 말하게 하세요. | Then let them say it to my face. I'll not sign. They'll have to look up. || 그럼 제 얼굴 보고 말하라죠. 서명 안 해요. 고개는 들어야 할걸요.
+
+== rival | the post || 승진 자리
+s | What if {b} gets it? || {b}[이] 되면 어떻게 돼요?
+d | When is it settled? || 언제 정해져요?
+c | How are you two getting on? || 두 분 사이는 어때요?
+t | Is there something you know about {b}? || {b} 얘기, 뭔가 아는 게 있죠?
+n | Who got it in the end? || 결국 누가 됐어요?
+
+== blame | the warning || 경고
+s | What does a warning do to you? || 경고를 받으면 어떻게 되는데요?
+d | Can you fight it? || 따져 볼 수는 없어요?
+t | You know who it was, don't you? || 누가 그랬는지 아시죠?
+n | How did it end, the warning? || 경고 건은 어떻게 끝났어요?
++said | tell them,say who,speak up,the truth,말하세요,밝히,사실대로,털어놓 | Go to the hearing. Say who was in the room. || 심의에 나가세요. 그 방에 누가 있었는지 말하세요. | I'll go, on {d2}. I'll say who was in the room, and I'll say it quietly. || {d2}에 나갈게요. 누가 있었는지 말할게요, 조용히요.
++kept | sign it,let it go,keep quiet,서명하,넘기,덮 | Sign it. Some things cost less than being right. || 서명하세요. 옳은 것보다 싸게 먹히는 일도 있어요. | I'll sign, then. It's only ink. Somebody'll sleep for it, and it might as well be two of us. || 그럼 서명할게요. 잉크일 뿐이니까요. 누군가는 발 뻗고 자겠죠.
+
+== claim | the claim || 보상 건
+s | What did the others on the list do? || 같은 명단에 있던 분들은 어떻게 했어요?
+d | Will you take what they've offered? || 주겠다는 돈, 받으실 거예요?
+t | How do you sleep with it? || 밤에 잠은 주무세요?
+n | How did the claim go? || 보상 건은 어떻게 됐어요?
++took | take it,sign,받으세요,서명하 | Take it, and have the summer. || 받으시고, 올여름은 편히 지내세요. | The summer. Aye, well. I'll sign it before {d1} and spend it sitting down. || 여름이라. 그래요. {d1} 전에 서명하고, 그 돈은 앉아서 쓰죠.
++fought | fight,don't sign,tribunal,hold out,싸우,버티,심판정,서명하지 | Don't sign. Make them say it in front of people. || 서명하지 마세요. 사람들 앞에서 말하게 하세요. | In front of people. I'd like that. I'll not sign, and I'll wear the good jacket. || 사람들 앞에서. 그거 좋네요. 서명 안 할게요. 좋은 재킷 입고 가야겠어요.
+
+== last_day | retiring || 은퇴
+s | What will you do all day? || 종일 뭐 하실 거예요?
+d | Would they have you back at all? || 다시 나오라는 말은 없어요?
+t | Is there anything you always meant to learn? || 배우고 싶던 건 없었어요?
+n | How was the last day? || 마지막 날은 어땠어요?
++part | two days,go back,part time,이틀,나가세요 | Do the two days. Nobody has to stop all at once. || 이틀은 나가세요. 한꺼번에 그만둘 건 없잖아요. | Two days, then. I'll tell them before {d1}, and I'll keep my hook for my coat. || 그럼 이틀만요. {d1} 전에 말할게요. 외투 거는 자리도 지키고요.
++stop | stop,go clean,enough,그만두,쉬세요 | Shut the door behind you, and see what's outside. || 문 닫고 나오세요. 바깥에 뭐가 있나 보시고요. | Shut the door. Yes. I'll hand the key in myself. || 문을 닫으라고요. 그래요. 열쇠는 제 손으로 돌려줄게요.
+
+== lease | the shop || 가게
+s | What would you lose, if you left? || 접으면 뭘 잃게 되는데요?
+d | What are you thinking of doing? || 어떻게 할 생각이세요?
+t | Do you remember your first day there? || 가게 연 첫날, 기억나세요?
+n | What did you do about the shop? || 가게는 어떻게 하셨어요?
++sign | sign,keep it,stay,계약하,계속 하세요,지키 | Sign it. The street would be poorer without you. || 계약하세요. 그 거리가 아쉬워할 거예요. | You think so? I'll sign, then, by {d1}. I'll grumble, but I'll sign. || 그렇게 생각해요? 그럼 {d1}까지 계약할게요. 투덜대면서 하겠지만요.
++sold | sell,let it go,팔,넘기,접으 | Sell it while it's worth something, and sleep. || 값이 나갈 때 파시고, 잠 좀 주무세요. | Sleep. I'd forgotten about that. I'll ring the man. I'll not tell the shop till it's done. || 잠이라. 잊고 있었네요. 그 사람한테 전화할게요. 가게한텐 끝나고 말하고요.
++child | ask {b},hand it on,물려,물어보 | Ask {b}, straight out, and mean it. || {b}한테 솔직하게 물어보세요. 진심으로요. | Straight out. Before {d1}. And if {b.he} says no, I'll have asked. || 솔직하게요. {d1} 전에 물어볼게요. 싫다고 해도, 물어는 본 거니까요.
+
+== takings | the takings || 매상
+s | Is there a debt on it? || 빚도 걸려 있어요?
+d | What are the choices? || 방법이 뭐가 있는데요?
+t | Are you paying yourself? || 본인 몫은 챙기고 계세요?
+n | What did you do in the end, about the shop? || 결국 가게는 어떻게 했어요?
++let | let {b} go,not the house,집은 안,내보내 | Not the house. Never the house. || 집은 안 돼요. 집만은요. | No. Not the house. I'll tell {b} by {d1}, and I'll do it sitting down. || 그래요, 집은 아니죠. {d1}까지 {b}한테 말할게요. 앉아서 말해야죠.
++house | keep {b},put the house,담보,걸어 보,지켜 주 | Keep {b} on. You'd never forgive yourself. || {b}[은] 내보내지 마세요. 평생 후회할걸요. | I wouldn't, would I. I'll sign the house, then. Don't tell me what I've just said. || 후회하겠죠. 그럼 집을 걸게요. 제가 방금 뭐라고 했는지는 말하지 말아 줘요.
+
+== seek | looking for work || 일자리 찾는 일
+s | How are you managing? || 어떻게 버티고 계세요?
+d | Has anything come up? || 나온 자리는 없어요?
+c | Do people know? || 동네 분들도 알아요?
+n | Did you find something? || 일은 구했어요?
++took | take it,take the job,잡으세요,일단 하,들어가세요 | Take it, and look for the other one from inside. || 일단 들어가세요. 다른 자리는 거기서 찾으면 되죠. | From inside. That's a thought. I'll start on {d1}, and I'll keep my good shoes clean. || 거기서 찾는다. 그것도 방법이네요. {d1}부터 나갈게요. 좋은 구두는 아껴 두고요.
++held | hold out,wait,say no,기다리,거절하,버티 | You've a trade. Hold out for it. || 기술이 있잖아요. 제대로 된 자리를 기다리세요. | I have, haven't I. I'll tell them no. They can keep the hairnet. || 그렇죠, 기술이 있죠. 싫다고 할게요. 그 모자는 딴 사람 주라죠.
+
+== nights | the night work || 야간 일
+s | What do you miss, sleeping in the day? || 낮에 자느라 놓치는 건 없어요?
+d | Couldn't you change to days? || 낮 근무로 바꿀 순 없어요?
+t | Do you like it, out there at night? || 밤에 일하는 거, 좋으세요?
+n | Are you still on nights? || 아직 야간에 일하세요?
++days | days,take the day job,낮 일,낮 근무,바꾸세요 | Take the day job. Be in when they're in. || 낮 일을 하세요. 식구들 있을 때 집에 있으셔야죠. | In when they're in. I'll say yes by {d1}. I'll have to buy pyjamas. || 식구들 있을 때 있으라고요. {d1}까지 한다고 할게요. 잠옷부터 사야겠네요.
++stay | stay,keep the nights,밤에 계속,그대로 | If the night suits you, tell them so, and stay. || 밤이 맞으면 그렇게 말하고 그냥 계세요. | It does suit me. I've never said so. I'll say no to days, and I'll say why, for once. || 맞아요. 말한 적은 없지만요. 낮 일은 거절하고, 이번엔 이유도 말할게요.
+
+== parent_care | looking after {b} || {b} 모시는 일
+s | What would a home cost? || 요양원은 얼마나 드는데요?
+d | What are the choices? || 어떻게 하실 수 있는데요?
+c | Does {c} help? || {c}[이] 좀 도와줘요?
+t | Does {b} always know you? || {b}께서 늘 알아보세요?
+n | How is {b} now? || {b}[은] 이제 좀 어떠세요?
++room | take {b} in,your back room,집으로 모시,방을 내 | Give {b} the back room. You'll find the space. || 뒷방에 모시세요. 자리는 생기기 마련이에요. | I'll clear the back room, then. It's only things in there. || 그럼 뒷방을 치울게요. 물건들뿐이니까요.
++home | the home,take the room,요양원,보내 | Take the room. You're allowed to be tired. || 요양원에 자리를 잡으세요. 지쳐도 괜찮아요. | Am I? Nobody's said. I'll ring them before {d1}. || 그런가요? 그런 말은 처음 듣네요. {d1} 전에 전화할게요.
++stay | stay where,own house,그 집에 계시,살던 집 | Let {b} stay at home, and share the days out. || 살던 집에 계시게 하고, 날을 나눠 맡으세요. | Share them out. I'll have to ring {c} and say it as if it was easy. || 나눠 맡으라고요. {c}한테 전화해야겠네요. 별일 아닌 것처럼요.
+
+== rift | {b} || {b} 일
+s | Do you miss {b.him}? || 보고 싶지 않으세요?
+d | Has either of you tried? || 먼저 연락한 사람은 없어요?
+c | What was said? || 무슨 말이 있었는데요?
+t | Were you right, do you think? || 본인이 옳았다고 생각하세요?
+n | Did you ever ring {b}? || {b}한테 연락은 했어요?
++met | ring,call {b},write to,전화하,연락하,만나 | Ring {b.him}. Tonight, before you think. || 전화하세요. 오늘 밤, 생각하기 전에요. | Before I think. You don't know me at all, and that's just what I'd need. I'll ring. || 생각하기 전에. 저를 하나도 모르면서 딱 맞는 말을 하네요. 전화할게요.
++not | leave it,don't ring,놔두,하지 마 | Then leave it. Not every door wants opening. || 그럼 두세요. 모든 문을 다 열 필요는 없어요. | No. I'll put the card away, then. I'll know where it is. || 그렇죠. 카드는 넣어 둘게요. 어디 뒀는지는 아니까요.
+
+== estate | the house || 집 문제
+s | What is it worth? || 그 집이 얼마나 하는데요?
+d | Is there a buyer? || 사겠다는 사람은 있어요?
+t | Did they leave a will? || 유언 같은 건 없었어요?
+n | What became of the house? || 그 집은 어떻게 됐어요?
++sell | sell,let it go,파세요,팔아 | Sell it. You learned to walk there; you can walk out. || 파세요. 거기서 걸음마를 배웠으니, 걸어 나올 수도 있죠. | That's a hard way of putting it, and I think you're right. I'll sign by {d1}. || 매정한 말인데, 맞는 것 같네요. {d1}까지 서명할게요.
++buy | buy {b} out,keep it,사들,지키,남기 | If you want it that much, buy {b} out. || 그렇게 아쉬우면 {b} 몫을 사세요. | I do want it. There. It's {m2}, and I'll be paying till I'm bent, and I'll do it. || 아쉬워요. 그래요. {m2}[이고], 허리 휠 때까지 갚아야겠지만, 할게요.
+
+== wedding2 | the wedding || 결혼식
+s | Is everybody speaking to each other? || 다들 사이는 괜찮아요?
+d | Have you your speech ready? || 축사는 준비했어요?
+t | What do you think of {c}, really? || {c}[은] 솔직히 어떠세요?
+n | How was the wedding? || 결혼식은 어땠어요?
+
+== due | the baby || 아기
+s | Have you room for it? || 아기 방은 있어요?
+d | Who'll help you? || 도와줄 분은 있어요?
+t | Are you frightened? || 겁나세요?
+n | Any news of the baby? || 아기 소식은요?
+
+== custody | {c} || {c} 일
+s | How far away is it? || 거기가 얼마나 먼데요?
+d | Can you stop it? || 막을 수는 없어요?
+t | What does {c} want? || {c}[은] 뭘 원해요?
+n | What happened about {c}? || {c} 일은 어떻게 됐어요?
++train | shake hands,the train,보내 주,기차 | Learn the trains. Be the one who turns up. || 기차 시간표를 외우세요. 꼭 나타나는 사람이 되세요. | The one who turns up. I can do that. I'll tell {b} before {d1}, and I'll buy the railcard. || 꼭 나타나는 사람. 그건 할 수 있어요. {d1} 전에 {b}한테 말하고, 할인권도 살게요.
++court | court,say no,fight,법원,재판,싸우 | Go to court. {c} ought to know you said no. || 법원에 가세요. 싫다고 했다는 걸 {c}[도] 알아야죠. | I'd want {c.him} to know that. {d1}, then. I'll find the {m1}. || 그건 알았으면 좋겠네요. 그럼 {d1}[이에요]. {m1}[은] 어떻게든 마련하고요.
+
+== arrears | the rent || 밀린 집세
+s | How did it start? || 어쩌다 그렇게 됐어요?
+d | Is there a way out? || 방법은 없어요?
+t | Is there something you haven't opened? || 안 뜯어본 편지 같은 거, 있죠?
+n | Did you keep the house? || 집은 지켰어요?
++stay | ask {b},borrow,tell {b},빌리,부탁하,말하세요 | Ask {b}. Being asked is a kind of present. || {b}한테 부탁하세요. 부탁받는 게 선물일 때도 있어요. | A present. {b}'d laugh at that. I'll ask, though. I'll ask before {d1}, with my coat on. || 선물이라. {b}[이] 웃겠네요. 그래도 부탁할게요. {d1} 전에, 외투 입은 채로요.
+
+== offer | the flat || 집 문제
+s | Is anybody ill from it? || 그것 때문에 아픈 사람은 없어요?
+d | What have they offered? || 시청에선 뭐라고 해요?
+n | Did you move? || 이사는 했어요?
++go | take it,move,옮기세요,받으세요,이사 | Take it. You can get used to a lift. || 옮기세요. 높은 건 금방 익숙해져요. | You can't get used to damp, I'll say that. I'll tell them yes by {d1}. || 하긴 습기엔 영 익숙해지질 않죠. {d1}까지 간다고 할게요.
++wait | wait,stay,say no,기다리,거절하,남으 | Say no, and write letter number whatever-it-is. || 거절하고, 편지를 한 통 더 쓰세요. | I've the paper in. And the stamp. I'll say no, and I'll say it in capitals. || 종이도 있고 우표도 있어요. 싫다고 할게요. 큰 글씨로요.
+
+== wall2 | the wall || 담장
+s | Were you good neighbours? || 원래는 사이가 좋았어요?
+d | What will you do about it? || 어떻게 하실 거예요?
+t | Whose wall is it, really? || 사실은 누구 담이에요?
+n | Is the wall settled? || 담 문제는 해결됐어요?
++tea | go round,talk to {b},make peace,가 보,찾아가,화해 | Go round. Take the teapot, not the letter. || 찾아가세요. 편지 말고 찻주전자를 들고요. | The teapot. You've not seen my teapot. All right. I'll go round before {d1}. || 찻주전자라. 우리 집 주전자를 못 봐서 그래요. 알았어요, {d1} 전에 가 볼게요.
++law | send it,the letter,solicitor,보내,변호사 | Send the letter. Then at least it's said. || 편지를 보내세요. 그럼 할 말은 한 거죠. | It goes on {d1}, then. I'll post it in the other street, though. || 그럼 {d1}에 보낼게요. 우체통은 딴 거리 걸 쓰겠지만요.
+
+== loan | the money you lent || 빌려준 돈
+s | Can you do without it? || 없어도 괜찮은 돈이에요?
+d | Will you ask for it? || 달라고 할 거예요?
+c | Who was it? || 누군데요?
+n | Did you get the money back? || 돈은 받았어요?
+
+== tick | the horses || 경마
+s | Does {b} know? || {b}[도] 알아요?
+d | What does he want from you? || 그 사람이 뭘 원하는데요?
+t | How much is it? || 얼마나 되는데요?
+n | Are you still going to the races? || 아직도 경마 하세요?
++told | tell {b},stop,말하세요,털어놓,그만 | Tell {b}. Tonight, before the next race. || {b}한테 말하세요. 오늘 밤, 다음 경주 전에요. | Before the next race. You've met people like me. I'll tell {b.him}. I'll hand over the card first, so I can't not. || 다음 경주 전에. 저 같은 사람을 겪어 봤군요. 말할게요. 은행 카드부터 내놓고요, 물러서지 못하게.
+
+== operation | the operation || 수술
+s | How bad is it? || 얼마나 안 좋은데요?
+d | Is there any way to be seen sooner? || 더 빨리 받을 방법은 없어요?
+t | Are you frightened of it? || 수술이 무서우세요?
+n | Have you had it done? || 수술은 받았어요?
+
+== big_house | the house || 큰 집
+s | What does {b} say? || {b}[은] 뭐래요?
+d | Would you leave it? || 집을 떠날 생각은 있으세요?
+c | Do you get visitors? || 찾아오는 분은 있어요?
+t | Is it very quiet of an evening? || 저녁엔 많이 조용하죠?
+n | Are you still in the house? || 아직 그 집에 계세요?
++stay | stay,keep it,남으세요,그대로,계세요 | Stay. Shut the doors you don't need. || 그냥 계세요. 안 쓰는 방은 문을 닫으시고요. | Shut the doors. Now nobody's ever said that. I'll tell {b} I'm stopping. || 문을 닫으라고요. 그런 말은 아무도 안 해 줬네요. {b}한테 안 간다고 할게요.
++go | go,move,sell,가세요,옮기 | Go, while you can carry your own bag. || 가세요. 가방을 직접 들 수 있을 때요. | While I can carry it. Yes. I'd like to walk in, not be put. I'll tell {b} before {d1}. || 직접 들 수 있을 때. 그래요. 실려 가는 건 싫거든요. {d1} 전에 {b}한테 말할게요.
+
+== visa | getting {b} here || {b} 데려오는 일
+s | What do they want from you? || 뭘 내라고 하는데요?
+d | What can you still try? || 더 해 볼 방법이 있어요?
+t | What does {b} say? || {b}[은] 뭐래요?
+n | Is {b} coming? || {b}[은] 오게 됐어요?
+
+== back_home | {b} || {b} 일
+s | When did you last see {b.him}? || 마지막으로 본 게 언제예요?
+d | Will you go? || 가실 거예요?
+t | What does {c} say? || {c}[은] 뭐라고 해요?
+n | How is {b}? || {b}[은] 좀 어떠세요?
++go | go,fly,see {b.him},가세요,다녀오 | Go. Money can follow you. {b} can't. || 가세요. 돈은 나중에 보낼 수 있어도, 얼굴은 그럴 수 없잖아요. | No. No, {b.he} can't. I'll get the ticket before {d1}. || 그렇죠. 그럴 순 없죠. {d1} 전에 비행기 표를 살게요.
++send | send the money,hospital,보내세요,병원비 | Send it for the hospital. That's a way of being there. || 병원비로 보내세요. 그것도 곁에 있는 거예요. | Is it? I'll try and hear it like that. I'll send it by {d1}, and I'll ring, and talk about the weather. || 그럴까요? 그렇게 생각해 볼게요. {d1}까지 보내고, 전화해서 날씨 얘기나 하죠.
+
+== strain | home || 집안 분위기
+s | How long have you been together? || 함께한 지 얼마나 됐어요?
+d | Are you thinking of leaving? || 나갈 생각이세요?
+c | Do you two talk? || 두 분, 얘기는 해요?
+t | What is it, at the bottom? || 사실은 뭐 때문인데요?
+n | How are things at home now? || 집은 이제 좀 어때요?
++talk | talk,tell {b},have it out,말해 보,얘기해 보,대화 | Have it out. Loudly, if you must. || 털어놓고 말하세요. 큰 소리가 나더라도요. | Loudly. The neighbours'd enjoy that. All right. By {d1}. I'll put the kettle on first. || 큰 소리로요. 이웃들이 좋아하겠네요. 알았어요, {d1}까지요. 물부터 올리고요.
++left | leave,go to {c},나오세요,떠나 | Go, if you're only staying to be careful. || 조심하느라 남아 있는 거라면, 나오세요. | That's all it is, some days. I'll ask {c} about the room. || 어떤 날은 정말 그뿐이에요. {c}한테 방 얘기를 해 볼게요.
+
+== match2 | {c} || {c} 일
+s | What would your own mother have said? || 어머니라면 뭐라고 하셨을까요?
+d | Will you have {c} round? || {c}[을] 집에 부를 거예요?
+t | Have you said something you're sorry for? || 후회되는 말이라도 했어요?
+n | Did {c} come to supper? || {c}[이] 저녁 먹으러 왔어요?
+
+== going | {b}'s place || {b} 대학
+s | Can you afford it? || 형편은 되세요?
+d | How will you manage? || 어떻게 하실 거예요?
+t | Do you know what it is {b.he}'ll study? || 뭘 공부하는 건지는 아세요?
+n | Did {b} get in? || {b}[은] 붙었어요?
+
+== school | {b} at school || {b} 학교 일
+s | What if it goes on? || 계속 그러면 어떻게 돼요?
+d | What will you ask {c} for? || {c}한테 뭐라고 하실 거예요?
+t | What were you like at school? || 본인은 학교 다닐 때 어땠는데요?
+n | How is {b} getting on at school? || {b}[은] 학교에 잘 다녀요?
+
+== back_again | {b} at home || {b}[이] 돌아온 일
+s | Had you got used to the room? || 그 방은 딴 데 쓰고 있었어요?
+d | How long will {b} stay? || {b}[은] 얼마나 있을 거래요?
+t | Do you mind it, really? || 사실은 싫지 않으시죠?
+n | Is {b} still at home? || {b}[은] 아직 집에 있어요?
++stay | let {b} stay,ask for rent,있게,방세 | Ask for a bit of rent. Then nobody's a guest. || 방세를 조금 받으세요. 그럼 아무도 손님이 아니죠. | Then nobody's a guest. I'll use that. I'll say it before {d1}, over the washing up. || 아무도 손님이 아니다. 그 말 써먹을게요. {d1} 전에, 설거지하면서 말하죠.
++go | time to go,move out,내보내,나가 | Say it's time. {b.He} may be waiting to be told. || 이제 나갈 때라고 하세요. 그 말을 기다리는지도 몰라요. | Waiting to be told. {b.He} would be. I'll say it by {d1}, and then I'll go out for a bit. || 기다린다. 그럴 애죠. {d1}까지 말할게요. 말하고 나면 잠깐 나가 있어야겠어요.
+
+== leaving | {to} || {to} 가는 일
+s | Who would you leave behind? || 두고 가는 사람은 없어요?
+d | How long have you got? || 언제까지 답해야 해요?
+t | Have you made your mind up already? || 사실은 벌써 정한 거 아니에요?
+n | Did you take the job in {to}? || {to} 일은 하기로 했어요?
++go | go,take it,가세요,떠나 | Go. It will still have a sea when you come back. || 가세요. 돌아와도 바다는 그대로 있을 거예요. | It will, won't it. I'll write and say yes, before {d1}. || 그렇겠죠. {d1} 전에 간다고 편지할게요.
++stay | stay,say no,남으세요,가지 마 | Stay. You've been arguing for it all along. || 남으세요. 아까부터 남을 이유만 말하고 있잖아요. | Have I? I have. I'll write to them tonight, and then I'll sleep. || 그랬나요? 그랬네요. 오늘 밤에 편지 쓰고, 이제 좀 자야겠어요.
+
+== shares2 | the shares || 주식
+s | Were you close, before? || 전엔 사이가 좋았어요?
+d | What do you want to do with it? || 그걸로 뭘 하고 싶은데요?
+n | What became of the shares? || 주식은 어떻게 됐어요?
++split | halve,share,split,반씩,나누 | Halve it. You can't have supper with a share certificate. || 반씩 나누세요. 주식 증서랑 저녁을 먹을 순 없잖아요. | No, and it'd not wash up either. I'll tell {b}. Half. Before I change my mind. || 그렇죠, 설거지도 안 할 테고요. {b}한테 말할게요, 반씩이라고. 마음 바뀌기 전에요.
+
+== street | the works in your street || 거리 공사
+s | What will it do to you? || 공사를 하면 어떻게 되는데요?
+d | Will you speak at the meeting? || 공청회에서 말할 거예요?
+t | What is it you'd really lose? || 정말로 아까운 건 뭐예요?
+n | How did the meeting go? || 공청회는 어떻게 됐어요?
+
+== pension | the money || 생활비
+s | Are you warm enough? || 집은 따뜻해요?
+d | Isn't there something you can claim? || 신청할 수 있는 돈은 없어요?
+t | Have you anything put by? || 모아 둔 건 있으세요?
+n | Did you fill in the form? || 그 서류는 냈어요?
++yes | claim it,sign,신청하,서명하,받으세요 | Sign it. You paid for it, every week for years. || 서명하세요. 몇십 년을 매주 내신 돈이에요. | Every week. I did, too. Well, then. I'll sign it, by {d1}, and I'll have the fire on. || 매주 냈죠, 그럼요. 좋아요. {d1}까지 서명하고, 난로도 켤게요.
+
+== fees | the home || 요양원
+s | What does it cost? || 비용이 얼마나 드는데요?
+d | Do they let you out? || 외출은 시켜 줘요?
+t | What did you leave behind? || 두고 온 건 없으세요?
+n | Did you get to the pier? || 부두엔 다녀오셨어요?
+
+== start_up | the business || 새 가게
+s | What would you be giving up? || 뭘 포기해야 하는데요?
+d | What does the bank say? || 은행은 뭐래요?
+n | Did you do it? || 결국 시작했어요?
++go | do it,sign,go on,하세요,시작하,서명하 | Do it. You've already named it. || 하세요. 이름까지 지어 놨잖아요. | I have. You can't un-name a thing. I'll sign, before {d1}, before I'm sensible. || 그러네요. 지은 이름을 무를 순 없죠. {d1} 전에 서명할게요. 제정신 들기 전에요.
++no | don't,wait,하지 마,기다리,그만두 | Not with {m2} a month to find. Not yet. || 매달 {m2}[을] 마련해야 하는데, 아직은 아니에요. | Not yet. That's kinder than no. I'll tell the bank not yet. || 아직은. 안 된다는 말보다 낫네요. 은행엔 아직이라고 할게요.
+
+== first_job | the job || 첫 직장
+s | Is it for good? || 정식으로 된 거예요?
+d | Are your friends doing something without you? || 친구들은 다른 계획이 있어요?
+t | Have you done anything daft yet? || 벌써 사고 친 거 있죠?
+n | Did they keep you on? || 계속 다니게 됐어요?
+
+== exams | the exams || 시험
+s | What if you don't pass? || 떨어지면 어떻게 되는데요?
+d | Does anybody help you with it? || 도와주는 사람은 있어요?
+t | Is it what you want to do? || 정말 하고 싶은 일이에요?
+n | How did the exams go? || 시험은 어땠어요?
+
+== move_up | the new school || 새 학교
+s | What have you got, you two? || 둘이 같이 하는 건 뭐예요?
+d | Who gets to keep it? || 그건 누가 가져요?
+t | Are you worried about it? || 걱정돼요?
+n | Are you ready for the new school? || 새 학교 갈 준비는 됐어요?
+
+== own_room | the room || 방 얻는 일
+s | What if you stay where you are? || 그냥 있으면 어떻게 되는데요?
+d | When must you say? || 언제까지 답해야 해요?
+t | Does {b} know? || {b}[도] 알아요?
+n | Did you take the room? || 방은 얻었어요?
+
+== saving | saving up || 돈 모으기
+s | Does anybody you know have one? || 아는 사람 중에 가진 애 있어요?
+d | How will you get the rest? || 나머지는 어떻게 모을 거예요?
+t | Is that all you had? || 원래 그게 다였어요?
+n | Have you got it yet? || 이제 샀어요?
+
+== broke_it | the game in the street || 골목에서 놀던 일
+s | Who got told off? || 누가 혼났어요?
+d | Are you going to say? || 말할 거예요?
+t | It was you, wasn't it? || 솔직히, 그거 누가 그랬어요?
+n | Did you ever own up? || 결국 말했어요?
++told | tell {b},own up,say sorry,말해,사과해 | Tell {b}. The waiting's worse than the shouting. || {b}한테 말해요. 혼나는 것보다 기다리는 게 더 나쁘거든요. | It is, isn't it. I'll say it on the way home. I'll say it fast. || 진짜 그래요. 집에 가는 길에 말할게요. 엄청 빨리 말할 거예요.
++note | a note,편지,쪽지 | You could write it down. || 편지로 써도 돼요. | In capitals? I'll do it in capitals. || 큰 글씨로요? 큰 글씨로 쓸게요.
+
+== nan | {b} || {b} 일
+s | What did you use to do together? || 같이 뭐 하고 놀았어요?
+d | Do you still go? || 아직도 가요?
+t | Do you tell {b.him} it's not your name? || 그 이름 아니라고 말해요?
+n | Did {b} know you? || {b}[이] 알아봤어요?
+
+== team | {event} || 대회
+s | Who else is good? || 또 잘하는 애 있어요?
+d | Is it settled who's in? || 누가 나갈지 정했어요?
+t | Is {b} all right? || {b}[은] 괜찮아요?
+n | How did it go? || 대회는 어떻게 됐어요?
++in | you do it,go in,나가세요,나가,해 봐 | You do it. You've practised in the bath. || 직접 나가세요. 욕조에서까지 연습했잖아요. | I have. I'll tell {c} it's me. Do you think {b}'ll mind? || 맞아요. {c}한테 제가 한다고 할게요. {b}[이] 서운해할까요?
++out | let {b},양보,{b}[이] 나가 | Let {b} have this one, and clap the loudest. || 이번엔 {b}한테 양보하고, 제일 크게 박수 쳐 줘요. | The loudest. I'm quite loud. I'll tell {c}. || 제일 크게요. 저 목소리 커요. {c}한테 말할게요.
+
+== adopted | the family tree || 집안 내력 찾기
+s | Have you found an address? || 주소는 찾았어요?
+d | Will you write? || 편지할 거예요?
+c | Is it more than a hobby? || 그냥 취미는 아니죠?
+t | What did you find? || 뭘 알아냈는데요?
+n | Did you hear anything? || 소식은 왔어요?
+
+== lost_toy | {name} || {name}
+s | Can't you sleep without him? || 없으면 잠이 안 와요?
+d | What are you going to do? || 어떻게 할 거예요?
+t | How did he get lost? || 어쩌다 잃어버렸어요?
+n | Did you find {name}? || {name}[은] 찾았어요?
+
+== witness | what you saw || 그날 본 일
+s | Do they know you saw? || 본 걸 그쪽도 알아요?
+d | What will you say? || 뭐라고 말할 거예요?
+t | Were you on your own that night? || 그날 밤 혼자였어요?
+n | Did you go to court? || 법원엔 갔어요?
++said | say what you saw,the truth,본 대로,사실대로,말하세요 | Say what you saw. It was light enough. || 본 대로 말하세요. 그 정도면 밝았잖아요. | It was light enough. Yes. I'll say it, on {d1}, and look at the clock while I do. || 충분히 밝았죠. 그래요. {d1}에 말할게요. 시계를 보면서요.
++dark | say it was dark,keep out,어두웠다,빠지 | Say it was dark. You have to live here. || 어두웠다고 하세요. 여기서 계속 살아야 하잖아요. | I do have to live here. It was a bit dark. I'll say a bit dark. || 계속 살아야죠. 좀 어둡긴 했어요. 좀 어두웠다고 할게요.
+
+== old_flame | the letter || 편지
+s | Is it too late, do you think? || 너무 늦었다고 생각하세요?
+d | Will you go? || 나가실 거예요?
+c | What happened, back then? || 그땐 어떻게 된 거예요?
+t | Did you keep anything? || 간직해 둔 게 있어요?
+n | Did you go and see {name}? || {name}[은] 만나셨어요?
++went | go,meet,가세요,나가세요,만나 | Go. It's only tea. || 나가세요. 차 한 잔일 뿐이에요. | It's never only tea. I'll go, though. {d1}, at three. I'll get my hair seen to. || 차 한 잔으로 끝난 적은 없죠. 그래도 갈게요. {d1} 세 시. 머리부터 하고요.
++didnt | don't go,leave it,가지 마,놔두 | Leave it a letter. Some things are best at that size. || 편지로 남겨 두세요. 그 크기가 딱 좋은 일도 있어요. | At that size. You're right, it fits in the drawer. I'll not go in. || 그 크기라. 맞아요, 서랍에 들어가니까요. 안 나갈게요.
+
+== club_room | the club room || 모임 방
+s | How many are you? || 몇 분이나 되는데요?
+d | How will you vote? || 어느 쪽에 투표하실 거예요?
+t | Is the tin all right? || 회비는 맞아요?
+n | Did you keep the room? || 방은 지켰어요?
++stay | keep the room,vote no,지키세요,방을 | Keep the room. It's half of what you are. || 방을 지키세요. 그게 모임의 절반이잖아요. | The better half. I'll put my hand up for it, on {d1}, and I'll keep it up. || 좋은 쪽 절반이죠. {d1}에 손을 들게요. 끝까지 안 내리고요.
++join | join,go in with,합치 | Join them. A club is people, not a room. || 합치세요. 모임은 방이 아니라 사람이죠. | People, and a piano. Well. We could carry a piano. I'll vote for it. || 사람이랑 피아노죠. 피아노야 옮기면 되고. 그쪽에 투표할게요.
+
+== lodger | the lodger || 하숙인
+s | Do you need the money? || 그 돈이 꼭 필요하세요?
+d | What will you do about it? || 어떻게 하실 거예요?
+t | Do you think {name} is going? || {name}[이] 떠날 것 같아요?
+n | Is {name} still with you? || {name}[은] 아직 있어요?
++stay | talk to,knock,ask {name},물어보,얘기해 보 | Knock, and ask what's wrong. Not about the rent. || 문을 두드리고 무슨 일이냐고 물어보세요. 방세 얘기 말고요. | Not about the rent. I could do that with a bowl of soup. I'll knock tonight. || 방세 얘기 말고. 수프 한 그릇 들고 가면 되겠네요. 오늘 밤에 두드려 볼게요.
+
+== grandkids | {c} || {c} 일
+s | How old is {c}? || {c}[은] 몇 살이에요?
+d | Will they let you see {c.him}? || 만나게는 해 줘요?
+t | Have you seen {c.him} at all? || 멀리서라도 보셨어요?
+n | Have you seen {c}? || {c}[은] 만나셨어요?
+
+== promise | the promise || 약속
+s | Does {b} know it isn't done? || 아직 안 한 걸 {b}[도] 알아요?
+d | When will you do it? || 언제 하실 거예요?
+t | Why haven't you? || 왜 못 하고 계세요?
+n | Did you do what you promised? || 약속한 일은 하셨어요?
++did | do it,go,하세요,지키세요,가세요 | Do it, on the day. You can miss {late} without owing {late.him}. || 그날 하세요. 빚지지 않고도 그리워할 수는 있어요. | Without owing. I'd not thought of it as two things. {d1}, then. I'll put the wrong shoes on and go. || 빚지지 않고도. 그 둘이 다른 거란 생각은 못 했네요. 그럼 {d1}에요. 신발은 뭘 신든 갈게요.
++not | leave it,not yet,놔두,나중에 | Leave it by the door another year, if it's company. || 곁에 있는 게 위안이면, 한 해 더 두세요. | It is company. Nobody else has said so. I'll take it back upstairs. || 위안 맞아요. 그렇게 말해 준 사람은 없었는데. 도로 갖고 올라갈게요.
+
+== licence | the driving || 운전면허
+s | Where do you go in it? || 차로 어디 다니세요?
+d | Will you take the test? || 시험은 볼 거예요?
+t | Has anything happened? || 무슨 일이 있었던 건 아니죠?
+n | Are you still driving? || 아직 운전하세요?
++lost | hand it in,stop,give it up,반납하,그만두 | Hand it in while it's still your idea. || 스스로 정할 수 있을 때 반납하세요. | While it's my idea. That's the size of it. I'll hand it in on {d1}, and I'll go on the bus. || 스스로 정할 수 있을 때. 바로 그거네요. {d1}에 반납할게요. 갈 때는 버스 타고요.
+
+== night_class | the class || 야간 수업
+s | Why did you start? || 왜 시작하셨어요?
+d | Does it fit in with work? || 일이랑 겹치진 않아요?
+c | Do they know at work? || 직장에서도 알아요?
+t | What frightens you about it? || 뭐가 겁나는데요?
+n | Are you still going to the class? || 수업은 계속 나가세요?
++stuck | keep going,stay,계속 하세요,다니세요,포기하지 | Keep the class. The shifts will always be there. || 수업을 계속 하세요. 근무야 언제든 있잖아요. | They will. I won't. I'll tell {firm} no, before {d1}. || 그렇죠. 전 안 그럴 테고요. {d1} 전에 {firm}에 안 된다고 할게요.
++quit | take the money,the shifts,돈을 버,근무를 하 | Take the shifts now. The books will keep. || 지금은 근무를 하세요. 책은 어디 안 가요. | Books keep. It's me that goes off. But it's {m1}. I'll do the {day}s, for now. || 책은 그대로죠. 식는 건 저고요. 그래도 {m1}[이에요]. 당분간은 근무할게요.
+
+== wish | the list || 마지막 부탁
+s | Is there somebody who should be there? || 꼭 와 줬으면 하는 분이 있어요?
+d | What's left to write? || 뭐가 남았는데요?
+t | Are you afraid? || 두려우세요?
+n | Is the list finished? || 목록은 다 쓰셨어요?

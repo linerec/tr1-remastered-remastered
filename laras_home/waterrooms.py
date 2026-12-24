@@ -5,7 +5,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from trlev import read_level
 
-path = sys.argv[1] if len(sys.argv) > 1 else r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered\1\DATA\GYM.PHD'
+path = sys.argv[1] if len(sys.argv) > 1 else r'C:\Program Files (x86)\Steam\steamapps\common\Tomb Raider I-III Remastered\1\DATA\GYM.PHD'
 L = read_level(path)
 wet = {i for i, r in enumerate(L.rooms) if r.flags & 1}
 print('water rooms:', sorted(wet))

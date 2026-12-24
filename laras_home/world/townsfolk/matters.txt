@@ -1,0 +1,1092 @@
+# What each of them has at stake this year. folk/matters.py finds the facts (names, sums, dates); these are the words.
+#
+# == key
+# role stage[/ending] reach mood | English || Korean
+#   role: a who has it, b the other one, k a child of the house
+#   stage: 0 as it stands in March, then on; /word: only if it ends that way
+#   reach: o to anybody, s what is at stake, d what must be decided (- when it is settled), c to a friend, t to somebody trusted,
+#          h how others tell it: {o} is the one it is about, {o.he} and so on
+# {b} {c} {e} people; {d1} dates, {m1} sums, {y1} years, {n1} numbers, {firm} {t} {what} {street} {thing} ... as matters.py says.
+
+== cut
+a 0 o wary | {what} I've been a {t} at {firm} {n1} years, and they want {n2} of us gone. || {what} 전 {firm}에서 {t}[으로] {n1}년을 일했는데, {n2}명을 내보내겠대요.
+a 0 o wary | {what} {n2} jobs have to go at {firm}, and I've been there since {y1}. || {what} {firm}에서 {n2}명이 나가야 하는데, 전 {y1}년부터 다녔어요.
+a 0 s | If it's me, there's {m2} a month to find for {street}, and nobody here's taken on a {t} since {y2}. || 제가 걸리면 {street} 집에 매달 들어가는 {m2}[이] 문제예요. {y2}년 이후로 여기서 {t}[을] 뽑은 데가 없거든요.
+a 0 d | They'll pay {m1} to anyone who signs by {d1}. After that it's the list. || {d1}까지 서명하면 {m1}[을] 준대요. 그 뒤로는 명단대로고요.
+a 0 c | {c} signed the first morning. {n1} years I've sat next to {c.him}, and I found out from the noticeboard. || {c}[은] 첫날 아침에 서명했어요. {n1}년을 옆에서 일했는데, 게시판 보고 알았죠.
+a 0 t tired | I've done the sum for {m1} on the back of a rota four times, and it lasts till {when}. || 근무표 뒤에다 {m1}[을] 네 번이나 계산해 봤는데, {when}까지는 버티더라고요.
+a 1 o wary | It's {d1} any minute, and I've the form for the {m1} in my jacket and I've not taken the jacket off. || 서명 마감이 {d1}[인데], {m1}짜리 서류가 안주머니에 있어서 재킷을 못 벗고 있어요.
+a 2/kept o cheerful | The list went up at {firm} on {d2}, and I'm not on it. {c} is out, and I'm {n1} years in and still here. || {d2}에 {firm} 명단이 붙었는데 전 없었어요. {c}[은] 나갔고, 전 {n1}년째 그대로예요.
+a 2/kept d | -
+a 2/gone o angry | I was on the list on {d2}. {n1} years a {t}, and they spelled my name wrong. || {d2}에 명단에 올랐어요. {t}[으로] {n1}년인데, 이름 철자까지 틀렸더라고요.
+a 2/gone d | There's {m3} coming, the least they can give, and {firm2} wants somebody for nights. I've to ring by {d3}. || 최저로 쳐서 {m3}[이] 나와요. {firm2}에서 야간 할 사람을 찾는데, {d3}까지 전화해 줘야 해요.
+a 2/left o calm | I signed. {m1}, and {n1} years, and a handshake on {d2} from a man who'd started in January. || 서명했어요. {d2}에 {m1} 받고, {n1}년을 정리했죠. 악수해 준 사람은 일월에 입사한 사람이더라고요.
+a 2/left d | -
+a 3/kept o calm | We do {c}'s work as well now at {firm}. Nobody mentions {d2}. || 이젠 {firm}에서 {c} 몫까지 해요. {d2} 얘기는 아무도 안 꺼내죠.
+a 3/gone o calm | I'm on nights at {firm2}. It's {m4} a week less, and I see the milkman. || {firm2}에서 야간 일을 해요. 일주일에 {m4} 덜 받지만, 우유 배달원은 매일 만나죠.
+a 3/left o calm | I've put half the {m1} in the {bank}. I go past {firm} on the bus and look the other way, and then I look. || {m1}의 절반은 {bank}에 넣어 뒀어요. 버스로 {firm} 앞을 지날 때마다 고개를 돌렸다가, 결국 쳐다보죠.
+b 0 o wary | {a}'s job's at risk, at {firm}. {n1} years, and now {a.he} irons {a.his} own shirts, to be doing something. || {firm}에서 {a} 자리가 위태로워요. {n1}년을 다녔는데, 요즘은 뭐라도 하려고 셔츠를 손수 다려요.
+b 0 d | We've till {d1} to say yes to {m1}. {a} says it's up to me, and it isn't. || {m1}[을] 받을지 {d1}까지 정해야 해요. {a}[은] 저더러 정하라지만, 그럴 일은 아니잖아요.
+b 0 t | I've been through {a.his} pockets for that form. {a.He}'d filled in everything but the name. || 그 서류를 찾으려고 {a} 주머니를 뒤졌어요. 이름 칸만 빼고 다 써 놨더라고요.
+b 2/kept o cheerful | {a}'s all right. {c} isn't. We had {c} round for supper and nobody knew where to look. || {a}[은] 무사해요. {c}[은] 아니고요. {c}[을] 저녁에 불렀는데, 다들 눈 둘 데를 모르더라고요.
+b 2/gone o tired | They let {a} go on {d2}. {a.He} gets up at the same time and sits in the car. || {d2}에 {a}[이] 해고됐어요. 똑같은 시간에 일어나서 차에 앉아 있어요.
+b 2/left o calm | {a} took the money. {m1}, and now I've got {a.him} under my feet and the hall's been painted twice. || {a}[이] {m1}[을] 받고 나왔어요. 이제 종일 집에 있으면서 현관을 두 번이나 칠했죠.
+k 0 o wary | It's about {a}'s work, at {firm}. They stop talking when I come in, and then they ask me about school. || {firm} 다니는 {a} 일 때문이에요. 제가 들어가면 말을 뚝 그치고 학교 얘기를 물어봐요.
+k 0 s | If {a} loses it we might not stay at {street}. I heard that through the floor. || {a}[이] 일자리를 잃으면 {street}에서 못 살지도 몰라요. 바닥에 귀를 대고 들었어요.
+k 2/kept o cheerful | {a} kept the job. We had fish and chips on {d2}, and {a.he} let me have the big one. || {a}[이] 안 잘렸어요. {d2}에 피시 앤드 칩스를 먹었는데 큰 걸 제가 먹었어요.
+k 2/gone o tired | {a} got made redundant on {d2}. {a.He} helps me with my homework now. {a.He}'s not very good at it. || {a}[이] {d2}에 해고됐어요. 이젠 제 숙제를 도와주는데, 별로 잘하진 못해요.
+k 2/left o calm | {a}'s home all day since {d2}. It's nice. It's a bit much. || {a}[이] {d2}부터 종일 집에 있어요. 좋긴 한데, 종일은 좀 그래요.
+a 0 h | {o}'s job at {firm} is hanging by a thread. {n1} years, and {o.he} has to say by {d1}. || {firm} 다니는 {o} 자리가 간당간당하대요. {n1}년을 다녔는데 {d1}까지 정해야 한다나 봐요.
+a 2/kept h | {o} held on at {firm}, but {o.he} walks about as if {o.he}'d stolen something. || {o}[은] {firm}에 남았는데, 꼭 뭘 훔친 사람처럼 다녀요.
+a 2/gone h | {firm} finished {o} on {d2}, after {n1} years. {o.He} told the paper boy before {o.he} told the family. || {firm}에서 {d2}에 {o}[을] 내보냈대요. {n1}년 만에요. 식구들보다 신문 배달하는 애한테 먼저 말했다더라고요.
+a 2/left h | {o} took {m1} from {firm} and went. {o.He} hasn't bought a thing with it. || {o}[은] {firm}에서 {m1}[을] 받고 나왔대요. 그 돈으로 아무것도 안 샀대요.
+b 0 h | It's {o} I feel for. {a} may lose the job at {firm}, and {o.he}'s the one who has to be cheerful. || 전 {o}[이] 안쓰러워요. {a}[이] {firm}에서 잘릴지도 모르는데, 밝은 척은 혼자 다 하잖아요.
+a 0 h | They're finishing people at {firm}, and {o}'s one they've asked. It's {m1}, if {o.he} goes quietly. || {firm}에서 사람을 줄이는데 {o}한테도 말이 갔대요. 조용히 나가면 {m1}[이래요].
+
+== rival
+a 0 o wary | They're making somebody {post} at {firm}, for {m1} more a year. It's between me and {b}. || {firm}에서 {post_ko} 자리가 나요. 일 년에 {m1} 더 받는 자리죠. 저 아니면 {b}[이에요].
+a 0 o calm | It's the {post}'s job, at {firm}. {b} held the door for me the other day, and we both said 'after you'. || {firm} {post_ko} 자리 때문에요. 며칠 전에 {b}[이] 문을 잡아 줬는데, 둘이 서로 먼저 가라고 했어요.
+a 0 s | I've been there since {y1} and {b} came in {y2}. If it goes to {b.him}, I'll be asking {b.him} for my days off. || 전 {y1}년부터 있었고 {b}[은] {y2}년에 왔어요. {b}[이] 되면, 쉬는 날도 그 사람 허락을 받아야 해요.
+a 0 d | We see them on {d1}. {e} wants to know if I'd still stay if I didn't get it. || {d1}에 면접이에요. {e}[이] 안 돼도 남겠느냐고 묻더라고요.
+a 0 c | {b} and I had lunch together every day for {n1} years. Since the notice went up we've both been busy at twelve. || {b}[과] {n1}년을 같이 점심 먹었어요. 공고가 붙고부터는 둘 다 열두 시만 되면 바쁘죠.
+a 0 t | {b} made a mistake in February that cost {m2}, and I'm the only one who knows. I haven't said. I've thought about not having said. || {b}[이] 이월에 {m2}[을] 날린 실수를 했는데, 저만 알아요. 말 안 했어요. 말 안 했다는 생각은 자꾸 하지만요.
+a 1/won o cheerful | I'm {post} at {firm} as of {d2}. {b} shook my hand and said 'well done' to my tie. || {d2}부터 제가 {post_ko}[이에요]. {b}[이] 악수하면서 제 넥타이에 대고 축하한다더라고요.
+a 1/won d | I've to do {b}'s review in the autumn. {e} says be honest. {e} won't be in the room. || 가을엔 제가 {b} 평가를 써야 해요. {e}[은] 솔직하게 쓰래요. 자기는 그 자리에 없을 거면서요.
+a 1/lost o tired | They gave it to {b}, on {d2}. {m1} a year, and the desk I used to sort the post on. || {d2}에 {b}[이] 됐어요. 일 년에 {m1}, 그리고 제가 우편물 정리하던 그 책상까지요.
+a 1/lost d | {firm2} have asked me to come and talk. I've not told {b}. I've not told myself, really. || {firm2}에서 얘기 좀 하자네요. {b}한텐 말 안 했어요. 저 자신한테도 아직이고요.
+a 2/won o calm | {b} came to my office on {d3} and asked for a Friday off. We both nearly laughed. || {d3}에 {b}[이] 제 방에 와서 금요일을 쉬겠다고 하더라고요. 둘 다 웃음이 나올 뻔했죠.
+a 2/lost o calm | I stayed at {firm}. On {d3} {b} asked me how the filing works. I told {b.him}. Most of it. || {firm}에 남았어요. {d3}에 {b}[이] 서류 정리법을 묻길래 알려 줬죠. 거의 다요.
+b 0 o calm | There's a {post}'s job at {firm}, and {a} and I are both in for it. {a.He}'s been there longer. I've got the certificate. || {firm}에 {post_ko} 자리가 났는데 {a}[이랑] 저랑 둘 다 지원했어요. {a}[은] 더 오래 다녔고, 전 자격증이 있죠.
+b 0 o wary | {a} and I used to have our dinner together, at {firm}. Now we're both in for one job, and we have it at the same time. || {firm}에서 {a}[이랑] 늘 점심을 같이 먹었어요. 한 자리에 둘 다 지원하고부턴, 그냥 같은 시간에 먹죠.
+b 0 d | It's on {d1}. If I get it, {a} works for me, and I don't know who tells {a.him} what to do. || {d1}에 면접이에요. 제가 되면 {a}[이] 제 밑인데, 그 사람한테 누가 뭘 시키겠어요.
+b 0 t scared | I did something stupid in February, {m2} worth. I think {a} knows. {a.He} hasn't said, and that's worse. || 이월에 {m2}짜리 바보짓을 했어요. {a}[이] 아는 것 같아요. 아무 말도 안 하니까 더 무섭죠.
+b 1/won o tired | It went to {a} on {d2}. I said the right thing. I said it to {a.his} tie. || {d2}에 {a}[이] 됐어요. 할 말은 했어요. 넥타이를 보고 하긴 했지만요.
+b 1/lost o cheerful | I got it. {post}, from {d2}. {a}'s been very decent, and I wish {a.he} wouldn't. || {d2}부터 제가 {post_ko}[이에요]. {a}[이] 어찌나 점잖은지, 차라리 안 그랬으면 좋겠어요.
+a 0 h | {o} and {b} are after the same job at {firm}, and they used to share a sandwich. || {o}[이랑] {b}[이] {firm}에서 같은 자리를 놓고 다툰대요. 샌드위치도 나눠 먹던 사이인데요.
+a 1/won h | {o} got made {post}. {b} is being very good about it, very loudly. || {o}[이] {post_ko}[이] 됐대요. {b}[은] 아주 큰 소리로 축하하고 다니고요.
+a 1/lost h | It went to {b} in the end, not {o}. After all {o.he}'d done for that place since {y1}. || 결국 {o} 말고 {b}[이] 됐대요. {y1}년부터 그렇게 애썼는데 말이죠.
+a 0 h | There's a step up going at {firm}, and it's between {o} and {b}, on {d1}. || {firm}에 승진 자리가 하나 났는데 {o} 아니면 {b}[이래요]. {d1}에 정해진대요.
+
+== blame
+a 0 o angry | {thing} at {firm} on {d1}, and {b} has put my name on it. It was {m1}, and I wasn't even in the room. || {d1}에 {firm}에서 {thing_ko} 일이 있었는데 {b}[이] 제 이름을 적었어요. {m1}짜리 일이고, 전 그 방에 있지도 않았어요.
+a 0 o tired | It's got my name on it. That's all they can see, at {firm}. It wasn't me, and it was {m1}. || 제 이름이 적혀 있거든요. {firm}에선 그것만 봐요. 제가 한 게 아닌데, {m1}짜리 일이에요.
+a 0 s | It's a written warning. Two of those and you're out, and I've {n1} years in at {firm}. || 서면 경고예요. 두 번이면 잘리는데, 전 {firm}에 {n1}년을 다녔어요.
+a 0 d | I can sign {b}'s paper, or go to a hearing on {d2} and say who was in the room. || {b}[이] 내민 종이에 서명하든지, {d2} 심의에 나가서 그 방에 누가 있었는지 말하든지예요.
+a 0 t wary | It was {c}. {c.He}'s got a baby at home and {c.he} cried in the stockroom. I've said nothing. || {c}[이] 그랬어요. 집에 아기가 있는데, 창고에서 울더라고요. 전 아무 말 안 했어요.
+a 1/said o tired | I told them, on {d2}. {c} has been moved, and three people have stopped saying good morning. || {d2}에 다 말했어요. {c}[은] 딴 부서로 갔고, 세 사람이 저한테 인사를 안 해요.
+a 1/said d | -
+a 1/kept o calm | I signed. {b} said 'I'm surprised at you', and I said 'so am I'. || 서명했어요. {b}[이] ‘실망했어요’ 하길래, ‘저도요’ 했죠.
+a 1/kept d | If anything else goes wrong at {firm} before {d3} it's me. I've started writing down who's in every room. || {d3} 전에 {firm}에서 또 일이 나면 제 차례예요. 방마다 누가 있는지 적기 시작했어요.
+a 1/kept t | {c} brings me a coffee every morning now. Neither of us says why. || {c}[이] 이제 아침마다 커피를 갖다줘요. 왜냐고는 둘 다 말 안 하죠.
+a 2 o calm | The warning ran out on {d3}. {b} asked me to train the new one. || {d3}에 경고 기간이 끝났어요. {b}[이] 새로 온 사람을 가르치라더라고요.
+b 0 o tired | Somebody's cost {firm} {m1}, and it says {a} on the sheet. I don't think it was {a}. {a.He} won't say so. || 누가 {firm}에 {m1} 손해를 냈는데 장부엔 {a}[이] 적혀 있어요. 전 아닌 것 같은데, 본인이 말을 안 해요.
+b 0 o wary | It's {a}, at {firm}. {a.He}'s taking it for somebody. You can see {a.him} doing it. || {firm}에서 {a}[이] 누굴 감싸고 있어요. 감싸는 게 눈에 보여요.
+b 0 d | The hearing's on {d2}. If {a} doesn't speak, I've to put my name to something I don't believe. || {d2}에 심의예요. {a}[이] 입을 안 열면, 믿지도 않는 문서에 제가 서명해야 해요.
+b 1 o calm | It's settled about {a}. On paper. I've started locking up myself at {firm}. || {a} 일은 정리됐어요, 서류로는요. 이제 {firm} 문단속은 제가 직접 해요.
+a 0 h | {o}'s got a warning at {firm} over {m1}. Anyone who knows {o.him} knows it wasn't {o.him}. || {o}[이] {firm}에서 {m1} 때문에 경고를 받았대요. 아는 사람은 다 알아요, 그럴 사람 아니라는 거.
+a 1 h | {o} knows who it was at {firm}. {o.He} goes quiet when you ask. || {firm} 일, 누가 그랬는지 {o}[은] 알아요. 물으면 입을 다물죠.
+a 0 h | There's {m1} gone wrong at {firm}, and they've written {o}'s name at the top. || {firm}에서 {m1}짜리 사고가 났는데, 맨 위에 {o} 이름을 적었대요.
+
+== claim
+a 0 o tired | It's my {part}, from {n1} years at {firm}. There's a claim in, and {firm} have offered {m1}. || {firm}에서 {n1}년 일하다 얻은 {part_ko} 때문이에요. 보상을 신청했더니 {m1}[을] 주겠대요.
+a 0 o angry | {firm} have written. {m1}, for my {part}. I'd like to see that in a shop window with a ticket on. || {firm}에서 편지가 왔어요. {part_ko} 값이 {m1}[이래요]. 진열창에 가격표 붙여 놓은 꼴을 보고 싶네요.
+a 0 o tired | I gave {firm} {n1} years and my {part}. They'd like to settle up for the years. || {firm}에 {n1}년을 바쳤고, {part_ko}까지 바쳤어요. 햇수만 쳐주고 싶은가 봐요.
+a 0 o calm | You'd never think it to look at me. It's my {part}. {firm} think {m1}'d put it right. || 겉으로 봐선 모르죠. {part_ko} 말이에요. {firm}에선 {m1}[이면] 된다고 생각하더라고요.
+a 0 s | {c} was on the same list. {c.He} took {m2} in {y2} and it went on a holiday, and {c.he} couldn't walk about on it. || {c}[도] 같은 명단에 있었어요. {y2}년에 {m2}[을] 받아 여행을 갔는데, 걸어 다니지도 못했죠.
+a 0 d | If I sign by {d1} it's {m1} and done with. If I don't, it's a tribunal, and a doctor who's never met me. || {d1}까지 서명하면 {m1}[으로] 끝이에요. 아니면 심판정에 가서, 저를 본 적도 없는 의사 말을 들어야죠.
+a 0 t tired | I don't sleep flat any more. I've told {b} it's the pillow. || 이제 똑바로 누워 못 자요. {b}한테는 베개 때문이라고 했어요.
+a 0 t tired | At night I count the men from {firm}. There were eleven on our bench in {y1}. There's three. || 밤이면 {firm} 사람들을 세어 봐요. {y1}년엔 우리 작업대에 열한 명이었는데, 이젠 셋이에요.
+a 1/took o calm | I signed for the {m1}. The clerk said 'lucky you', and then she saw my face. || {m1}에 서명했어요. 직원이 ‘좋으시겠어요’ 하더니 제 얼굴을 보고 말을 멈추더라고요.
+a 1/took d | -
+a 1/fought o wary | I'm going through with it. {d2}, two o'clock, and {firm}'s sending three men in one suit. || 끝까지 가 보려고요. {d2} 두 시예요. {firm}에선 똑같은 양복 입은 사람 셋이 온대요.
+a 1/fought d | {c}'s son will speak for me, if I ask. It'd mean asking. || 부탁하면 {c} 아들이 증언해 준대요. 부탁을 해야 한다는 게 문제죠.
+a 2/took o calm | The money came. I bought {b} the coat {b.he}'d looked at, and I sat down on the way home, twice. || 돈이 나왔어요. {b}[이] 봐 둔 외투를 사 주고, 집에 오는 길에 두 번이나 앉아 쉬었죠.
+a 2/took o calm | The money's come from {firm}. {m1}. I've left it where it is. It knows what it's for. || {firm}에서 {m1}[이] 들어왔어요. 그냥 뒀어요. 어디 쓸 돈인지는 그 돈이 알겠죠.
+a 2/fought o cheerful | We won, on {d2}. {m3}. I read out the names of the bench, and the chairman wrote them down. || {d2}에 이겼어요. {m3}[이요]. 같이 일한 사람들 이름을 읽었더니 재판장이 받아 적더라고요.
+a 0 h | {o}'s never been right since {firm}. They've offered {m1}, for a pair of lungs, or a back, or whatever it is by now. || {o}[은] {firm} 다닌 뒤로 몸이 성치 않아요. 그걸 {m1}[으로] 퉁치자고 했다니까요.
+a 2 h | {o} got {o.his} money out of {firm}. {o.He} walks slower than it did. || {o}[이] {firm}에서 보상을 받긴 받았대요. 걸음은 더 느려졌지만요.
+a 0 h | {firm} have offered {o} {m1}, for the {part}. {o.He}'s to sign by {d1}. || {firm}에서 {o} {part_ko} 값으로 {m1}[을] 주겠대요. {d1}까지 서명하래요.
+
+== last_day
+a 0 o calm | I'm {n2} on {d1}, and that's me finished at {firm}. {n1} years, and they've already asked for the key. || {d1}[이면] {n2}살이라 {firm}[을] 그만둬요. {n1}년 다녔는데 벌써 열쇠를 달라네요.
+a 0 s | The pension's {m1} a week. I've worked out what I'll do till half past ten in the morning. || 연금이 일주일에 {m1}[이에요]. 아침 열 시 반까지 뭐 할지는 정해 놨어요.
+a 0 d | They'd have me back two days, on less. I've to say before {d1}. {b} says do as I like, in a voice. || 돈을 덜 받고 이틀만 나오라는데 {d1} 전에 답해야 해요. {b}[은] 마음대로 하래요, 그 말투로요.
+a 0 d | They'd have me back two days, on less, if I say so before {d1}. I keep not saying either thing. || {d1} 전에 말하면 이틀씩은 계속 나오게 해 준대요. 이렇다 저렇다 말을 못 하고 있죠.
+a 0 t | I never learned to do anything else. I got as far as {hob}, and then it rained. || 다른 건 배운 게 없어요. {hob_ko} 좀 해 보려다가 비가 와서 관뒀죠.
+a 1/stop o tired | That was it, on {d1}. {c} did a speech and got the year wrong. {n1} years. I didn't correct {c.him}. || {d1}에 끝났어요. {c}[이] 송별사를 했는데 연도를 틀렸죠. {n1}년인데. 그냥 뒀어요.
+a 1/stop d | -
+a 1/part o calm | I'm doing two days at {firm} since {d1}. The new one's had my chair lowered. || {d1}부터 {firm}에 이틀씩 나가요. 새로 온 사람이 제 의자를 낮춰 놨더라고요.
+a 1/part d | -
+a 2/stop o calm | I went in to {firm} for my mug. {c} was on the phone and waved. I waved. I'd forgotten the mug by then. || 컵을 가지러 {firm}에 갔어요. {c}[이] 통화하면서 손을 흔들길래 저도 흔들었죠. 컵은 깜빡하고 왔고요.
+a 2/part o cheerful | Tuesdays and Thursdays at {firm}. It turns out the rest of the week was the hard part. || {firm}에는 화요일, 목요일에 나가요. 힘든 건 나머지 날들이더라고요.
+b 0 o wary | {a} retires on {d1}. I've been measuring the shed. || {a}[이] {d1}에 은퇴해요. 전 창고 치수를 재고 있죠.
+b 0 c | {n1} years {a.he}'s been out of the house by seven. I've got a whole life in there {a.he} doesn't know about. || {n1}년 동안 일곱 시면 나가던 사람이에요. 그 사이 제가 꾸려 온 생활이 있다는 걸 몰라요.
+b 1 o tired | {a}'s been home since {d1}. {a.He} asked me where we keep the spoons. || {a}[이] {d1}부터 집에 있어요. 숟가락이 어디 있느냐고 묻더라고요.
+a 0 h | {o} finishes at {firm} on {d1}. {o.He} says {o.he} can't wait, and {o.he}'s gone grey saying it. || {o}[이] {d1}에 {firm}[을] 그만둔대요. 신난다고 하는데, 그 말 하면서 폭삭 늙었어요.
+a 1 h | {firm}'s not the same without {o}. Neither's {o}. || {o} 없는 {firm}[은] 예전 같지 않아요. {firm} 없는 {o}[도] 그렇고요.
+
+== lease
+a 0 o wary | The lease on {shop} runs out on {d1}, and they want {m1} a year where it was {m2}. || {shop} 계약이 {d1}에 끝나는데, 일 년에 {m2}[이던] 세를 {m1}[으로] 올리겠대요.
+a 0 o tired | If there's anything you want from {shop}, I've got it till {d1}. After that you'd have to look through the window. || {shop}에서 뭐 사실 거 있으면 {d1}까지예요. 그 뒤엔 창밖에서 보셔야 할지도 몰라요.
+a 0 s | I've had {shop} since {y1}. The stock's worth {m3}, and it's only worth that if I'm standing behind it. || {shop}[을] {y1}년부터 했어요. 물건값이 {m3}[인데], 제가 계산대에 서 있어야 그 값이죠.
+a 0 d | {b} could take it on. I've to ask {b.him} before {d1}, and I've to mean it when I say {b.he} can say no. || {b}[이] 물려받을 수도 있어요. {d1} 전에 물어봐야 하는데, 싫다고 해도 된다는 말을 진심으로 해야죠.
+a 0 d | There's a man who'll give me {m3} for the lot and turn it into {into}. He wants to know by {d1}. || 다 합쳐 {m3}[을] 줄 테니 {into_ko}[으로] 바꾸겠다는 사람이 있어요. {d1}까지 답을 달래요.
+a 0 t | In the back of {shop} there's a till roll from my first day. {m4}. I was so pleased. || {shop} 뒷방에 첫날 매상 영수증이 있어요. {m4}[이요]. 그땐 참 좋았는데.
+a 1/sign o calm | I've signed for {shop}. Five more years, {m1}. I'll be {n2}, and I'll have paid for his boat. || {shop} 계약을 했어요. 오 년 더, 일 년에 {m1}[으로요]. 끝나면 {n2}살이고, 주인 배 한 척은 사 준 셈이죠.
+a 1/sign d | -
+a 1/child o cheerful | {b}'s taking {shop} on. {b.He} wants to move the counter. I've gone out for a walk. || {b}[이] {shop}[을] 맡기로 했어요. 계산대를 옮기겠대서, 전 산책 나왔어요.
+a 1/child d | -
+a 1/sold o tired | I've sold {shop}. {m3}. He's going to do {into}. I left him the ladder. || {shop}[을] 팔았어요. {m3}[이요]. {into_ko}[을] 한대요. 사다리는 두고 나왔죠.
+a 1/sold d | -
+a 2/sign o calm | Half a year on the new rent. I sold {m5} worth on {d2}, and I danced a bit, behind the blind. || 오른 세를 낸 지 반년이에요. {d2}에 {m5}[을] 팔고, 블라인드 뒤에서 춤을 좀 췄죠.
+a 2/child o calm | I go in on Saturdays, to {b}'s shop. That's what {b.he} calls it, and {b.he}'s right. || 토요일마다 {b} 가게에 나가요. {b}[이] 그렇게 부르는데, 맞는 말이죠.
+a 2/sold o calm | It's {into} now, {shop}. I had a look in on {d2}. He's kept my shelf. || {shop}[은] 이제 {into_ko}[이에요]. {d2}에 들여다봤더니 제 선반은 그대로 쓰더라고요.
+b 0 o wary | {a} wants to know if I'd take on {shop}. {a.He} hasn't asked. {a.He} keeps showing me where things are. || {a}[이] {shop}[을] 저한테 맡기고 싶어 해요. 말은 안 하고, 자꾸 물건 있는 데를 알려 줘요.
+b 0 t | I don't want {shop}. I've dreamed about the bell on that door since I was {n3}. || 전 {shop}[이] 싫어요. {n3}살 때부터 그 문 종소리가 꿈에 나와요.
+b 1/child o cheerful | It's mine from {d1}, {shop}. I moved the counter. It's better. {a} said 'hm'. || {d1}부터 {shop}[은] 제 거예요. 계산대를 옮겼더니 훨씬 나아요. {a}[은] ‘흠’ 하시더라고요.
+b 1/sold o tired | {a} sold {shop}. I never said I didn't want it, and {a.he} never said that was why. || {a}[이] {shop}[을] 파셨어요. 전 싫다고 말한 적 없고, {a}[도] 그래서라고 말한 적은 없죠.
+a 0 h | They're putting {shop} up to {m1}. {o}'s been there since {y1}. It'll be a mobile phone shop, you watch. || {shop} 세를 {m1}[으로] 올린대요. {o}[이] {y1}년부터 한 가게인데. 두고 보세요, 전화기 가게가 될걸요.
+a 1/sign h | {o} signed again for {shop}. Pride, I call it, at {m1} a year. || {o}[이] {shop} 계약을 또 했대요. 일 년에 {m1}[이라니], 전 그걸 자존심이라고 불러요.
+a 1/child h | {o}'s handed {shop} to {b}, and stands outside looking in like a customer. || {o}[이] {shop}[을] {b}한테 물려주고는, 손님처럼 밖에서 들여다보고 있어요.
+a 1/sold h | {shop}'s gone. {o} got {m3} for it, and {o.he} can't walk down that side of the street. || {shop}[이] 없어졌어요. {o}[은] {m3}[을] 받았는데, 이젠 그쪽 길로는 못 다닌대요.
+
+== takings
+a 0 o tired | {shop} took {m1} last week. It was {m2} the same week last year. That's the superstore, and it's also me. || 지난주 {shop} 매상이 {m1}[이에요]. 작년 같은 주엔 {m2}[이었죠]. 대형 마트 탓이고, 제 탓이기도 해요.
+a 0 s | There's a loan of {m3} on it from {y1}, and the {bank} have moved me to a younger man. || {y1}년에 받은 대출 {m3}[이] 걸려 있는데, {bank}에서 담당을 더 젊은 사람으로 바꿨어요.
+a 0 d | I either let {b} go by {d1}, or I put the house on {street} up against it. || {d1}까지 {b}[을] 내보내든지, {street} 집을 담보로 넣든지 해야 해요.
+a 0 t scared | I pay {b} first and me after. There hasn't been an after since January. || {b} 월급부터 주고 제 몫을 챙기는데, 일월부터 제 몫이 없었어요.
+a 1/let o tired | I had to tell {b} on {d1}. {b.He} made me a cup of tea. {b.He} made ME one. || {d1}에 {b}한테 말해야 했어요. 그런데 {b}[이] 저한테 차를 끓여 주더라고요. 저한테요.
+a 1/let d | -
+a 1/house o wary | I've signed the house over against {shop}. I walked home and looked at it, and it looked at me. || {shop} 때문에 집을 담보로 넣었어요. 집에 가서 바라보니, 집도 저를 보더라고요.
+a 1/house d | {m3}, and the bank rate went up again on {d2}. I've to decide what we stop selling. || {m3}[인데] {d2}에 금리가 또 올랐어요. 뭘 그만 팔지 정해야 해요.
+a 2/let o calm | I do {shop} on my own now. {b} came in on {d3} as a customer, and bought something {b.he} didn't need. || 이제 {shop}[을] 혼자 봐요. {d3}에 {b}[이] 손님으로 와서 필요도 없는 걸 사 갔죠.
+a 2/house o cheerful | We cleared {m4} on {d3}. One day. I've started breathing out. || {d3} 하루에 {m4}[을] 벌었어요. 이제야 숨을 내쉬네요.
+b 0 o wary | It's quiet at {shop}. {a} checks the till when I'm at lunch, and then smiles at me. || {shop}[이] 한산해요. 제가 점심 먹는 사이 {a}[이] 계산대를 확인하고는, 저한테 웃어 보여요.
+b 0 s | If {a} lets me go there's {m5} a week gone, and I like it there. I like the bell. || {a}[이] 저를 내보내면 일주일에 {m5}[이] 없어져요. 전 거기가 좋은데. 문에 달린 종도요.
+b 1/let o tired | {a} let me go on {d1}. {a.He} couldn't say it. I said it for {a.him}. || {d1}에 {a}[이] 저를 내보냈어요. 말을 못 하길래, 제가 대신 해 줬죠.
+b 1/house o calm | {a}'s keeping me on at {shop}. {a.He} hasn't told me what it cost, and I've seen the letter. || {a}[이] {shop}에서 계속 일하래요. 얼마나 무리했는지 말 안 하지만, 전 편지를 봤어요.
+a 0 h | {shop}'s struggling. {o} keeps the lights off till somebody comes in. || {shop}[이] 어렵대요. {o}[은] 손님이 와야 불을 켜요.
+a 1/let h | {o} had to let {b} go from {shop}. They were both seen crying, in different streets. || {o}[이] {shop}에서 {b}[을] 내보냈대요. 둘 다 울더래요, 서로 다른 거리에서요.
+a 1/house h | {o}'s put the house up against {shop}. I'd have shut the shop. But then I'm not {o}. || {o}[이] {shop} 때문에 집을 담보로 넣었대요. 저라면 가게를 접었을 텐데, 전 {o}[이] 아니니까요.
+a 0 h | {shop} took {m1} last week. I know, because {o} told the bread man. || {shop}[이] 지난주에 {m1} 벌었대요. {o}[이] 빵 배달 아저씨한테 말했거든요.
+
+== seek
+a 0 o tired | I've been out of work since {when}. I was a {t}, at {firm2}. I've had {n1} letters, and I can tell by the weight. || {when}부터 일이 없어요. {firm2}에서 {t}[으로] 일했죠. 거절 편지를 {n1}통 받았는데, 이젠 무게만 들어 봐도 알아요.
+a 0 o tired | I left {school} last summer, and I've had {n1} letters since that begin 'Unfortunately'. {firm} is the only one that rang. || 작년 여름에 {school}[을] 졸업하고 ‘유감스럽게도’로 시작하는 편지를 {n1}통 받았어요. 전화가 온 건 {firm}뿐이에요.
+a 0 s | It's {m1} a week from the social, and the {bill} is {m2}. You go round the shops after five, for the stickers. || 실업 수당이 일주일에 {m1}[인데] {bill_ko}[이] {m2}[이에요]. 장은 다섯 시 넘어서 할인 딱지 붙을 때 봐요.
+a 0 d | {firm} would have me on {d1}, for {m3} an hour, and it's not what I do. If I say no to {firm} they stop the {m1}. || {firm}에서 {d1}부터 나오래요. 한 시간에 {m3}, 제 일도 아니에요. {firm}에 싫다고 하면 {m1}[이] 끊기고요.
+a 0 c | I leave the house at half past eight in my work coat, so {street} doesn't know. {street} knows. || {street} 사람들 모르라고 여덟 시 반에 작업복을 입고 나와요. 다들 알지만요.
+a 1/took o calm | I started at {firm} on {d1}. {m3} an hour. They showed me the fire exit first. || {d1}부터 {firm}에 다녀요. 한 시간에 {m3}[이요]. 비상구부터 알려 주더라고요.
+a 1/took d | -
+a 1/held o wary | I said no to {firm}. I've an interview on {d2} for a proper {t}'s job, and {n2} others have as well. || {firm}[은] 거절했어요. {d2}에 진짜 {t} 자리 면접이 있는데, 저 말고도 {n2}명이 더 본대요.
+a 1/held o wary | I told {firm} no, and there's {n2} of us up for the other thing on {d2}. I've bought a tie. || {firm}[은] 거절했어요. {d2}에 딴 데 면접이 있는데 {n2}명이 본대요. 넥타이까지 샀죠.
+a 1/held d | If I don't get it I'll have to sell the {thing}. I've had a look at what they fetch. || 떨어지면 {thing_ko}[을] 팔아야 해요. 얼마 받는지 벌써 알아봤어요.
+a 2/took o calm | Still at {firm}. They call me by the last fellow's name. I've started answering. || 아직 {firm}에 다녀요. 전에 있던 사람 이름으로 부르는데, 이젠 대답도 해요.
+a 2/held o cheerful | I got it, on {d3}. {t}. I rang {c}, and I couldn't say it, and {c.he} knew. || {d3}에 붙었어요. {t} 자리요. {c}한테 전화했는데 말이 안 나왔어요. 그래도 알아듣더라고요.
+a 2/held o cheerful | They took me on, on {d3}, out of {n2}. I rang {c} and just breathed. || {d3}에 붙었어요, {n2}명 중에서요. {c}한테 전화해서 숨만 쉬었죠.
+b 0 o wary | {a}'s been looking since {school}, and that's {n1} letters. {a.He} files them. In order. || {a}[이] {school} 졸업하고부터 일을 찾는데, 거절 편지가 벌써 {n1}통이에요. 그걸 차례대로 정리해 둬요.
+b 0 o wary | {a} hasn't worked since {when}. {a.He}'s mended everything in the house, and now {a.he}'s starting on things that work. || {a}[이] {when}부터 일을 못 해요. 집 안 물건은 다 고쳤고, 이젠 멀쩡한 것까지 손대요.
+b 0 t tired | I do the extra shift and say I like it. {a} says it's good I like it. || 일을 더 하면서 좋아서 한다고 해요. {a}[은] 좋다니 다행이래요.
+b 2/held o cheerful | {a} got it, on {d3}, out of {n2}. {a.He} slept eleven hours, on {a.his} back. || {d3}에 {a}[이] {n2}명 중에서 뽑혔어요. 똑바로 누워서 열한 시간을 자더라고요.
+b 1/took o calm | {a}'s at {firm} since {d1}. {a.He} comes home and doesn't take {a.his} coat off for a bit. || {a}[이] {d1}부터 {firm}에 나가요. 집에 와서도 한동안 외투를 안 벗어요.
+b 2/held o cheerful | {a} got a {t}'s job. {a.He} slept eleven hours, on {d3}, on {a.his} back. || {a}[이] {t} 자리를 구했어요. {d3}에 똑바로 누워서 열한 시간을 자더라고요.
+k 0 o calm | {a} hasn't got a job at the moment. {a.He} makes really good packed lunches. || {a}[이] 지금은 일이 없어요. 대신 도시락을 진짜 잘 싸 줘요.
+k 0 t | I said I didn't want to go on the trip in {when2}. I did want to go. It was {m2}. || {when2} 여행은 안 가고 싶다고 했어요. 사실은 가고 싶었어요. {m2}[이었거든요].
+k 2 o cheerful | {a}'s got work again. I got new shoes and I didn't even need them yet. || {a}[이] 다시 일해요. 새 신발을 받았는데, 아직 헌것도 신을 만한데요.
+a 0 h | {o}'s had {n1} letters and not one job, since {school}. I'd take {o.him} on, if I'd anything to take {o.him} on to. || {o}[은] {school} 졸업하고 편지만 {n1}통 받았대요. 줄 일이 있으면 저라도 데려다 쓰겠는데.
+a 2/held h | {o}'s got a job! {o.He} said good morning to a lamp post. || {o}[이] 취직했대요! 가로등한테도 인사하더라니까요.
+a 0 h | {o}'s still not found anything, since {when}. A good {t}, too. You daren't ask. || {o}[은] {when}부터 여태 일을 못 구했대요. 솜씨 좋은 {t}[인데]. 물어보기도 겁나요.
+a 1/took h | {o}'s taken a job at {firm}. It's beneath {o.him}, and {o.he} does it properly. || {o}[이] {firm}에서 일해요. 아까운 사람인데, 그 일도 제대로 하더라고요.
+a 2/held h | Did you hear, {o}'s back as a {t}. {o.He} said good morning to a lamp post. || 들었어요? {o}[이] 다시 {t}[으로] 일한대요. 가로등한테도 인사하더라니까요.
+a 0 h | {o}'s been after a job {n1} times. {b} counts them, I think. || {o}[이] 일자리에 {n1}번이나 지원했대요. {b}[이] 세고 있는 것 같아요.
+
+== nights
+a 0 o tired | I'm on {shift} at {firm}. {b} and I leave notes. I've got a drawer of them back to {y1}. || {firm}에서 {shift_ko} 근무를 해요. {b}[과]는 쪽지로 얘기하죠. {y1}년 것부터 서랍 하나 가득이에요.
+a 0 s | I missed {ev1}, and {ev2}. {c} told me about it very kindly, like you'd tell a visitor. || {ev1_ko}[도], {ev2_ko}[도] 못 갔어요. {c}[이] 손님한테 하듯 친절하게 얘기해 주더라고요.
+a 0 d | There's a day job going at {firm}, {m1} a week less. {e} wants an answer by {d1}. || {firm}에 낮 근무 자리가 났는데 일주일에 {m1} 덜 받아요. {e}[이] {d1}까지 답을 달래요.
+a 0 t | I like it, out there, at four in the morning. I've never told {b} that I like it. || 사실 새벽 네 시의 그 시간이 좋아요. {b}한테 좋다고 말한 적은 없어요.
+a 1/days o cheerful | I'm on days since {d2}. I had supper with {c}. {c.He} eats a lot. I'd no idea. || {d2}부터 낮에 일해요. {c}[이랑] 저녁을 먹었는데, 어찌나 잘 먹는지 몰랐어요.
+a 1/days d | -
+a 1/stay o tired | I said no to days. It's the {m1}. {b} said {b.he} understood, and it was the way {b.he} said it. || 낮 근무는 못 하겠다고 했어요. {m1} 때문에요. {b}[이] 이해한다는데, 그 말투가 좀 그랬죠.
+a 1/stay o tired | I'm staying on {shift}. {m1} a week is {m1} a week. {b} has stopped leaving notes. || 그냥 {shift_ko}[을] 하기로 했어요. 일주일에 {m1}[이면] 큰돈이니까요. {b}[은] 이제 쪽지를 안 남겨요.
+a 1/stay d | {b} wants us to talk to somebody, on {d3}. I'll be asleep. I'll have to be awake. || {b}[이] {d3}에 상담을 받자고 해요. 그 시간이면 자고 있을 텐데, 깨어 있어야겠죠.
+a 2 o calm | We had a whole Sunday on {d4}, {b} and me and {c}. We kept bumping into each other in the kitchen. || {d4} 일요일엔 {b}[이랑] {c}[이랑] 온종일 같이 있었어요. 부엌에서 자꾸 부딪쳤죠.
+b 0 o tired | {a}'s on {shift} at {firm}. We're like the little people on a weather house. || {a}[이] {firm}에서 {shift_ko} 근무예요. 날씨 인형 부부처럼 번갈아 들락거리죠.
+b 0 d | There's a day job. {a} has till {d1}. I'm not going to say it. I'm going to stand here and not say it. || 낮 근무 자리가 났고 {a}[은] {d1}까지 정해야 해요. 전 말 안 할 거예요. 여기 서서 말 안 하고 있을 거예요.
+b 1/days o cheerful | {a}'s on days. {a.He} snores. I'd forgotten that {a.he} snores. || {a}[이] 낮에 일해요. 코를 골더라고요. 코 고는 사람인 걸 잊고 있었어요.
+b 1/stay o angry | {a} turned the day job down, for {m1} a week. I've had it valued now, then. || {a}[이] 낮 근무를 거절했어요. 일주일에 {m1} 때문에요. 이제 제 값이 얼만지 알겠더라고요.
+k 0 o calm | {a} works {shift} at {firm}, so we have to be quiet till four. I can go down the stairs without touching any. || {a}[이] {firm_ko} {shift_ko} 근무라 네 시까진 조용해야 해요. 전 계단을 소리 하나 안 내고 내려가요.
+k 1/days o cheerful | {a} came to {ev3}. {a.He} clapped in the wrong place and I didn't mind. || {a}[이] {ev3_ko}에 왔어요. 엉뚱한 데서 박수를 쳤는데, 괜찮았어요.
+a 0 h | {o} and {b} haven't had the same bedtime since {y1}. It's {shift}, at {firm}. || {o}[이랑] {b}[은] {y1}년부터 같은 시간에 자 본 적이 없대요. {firm} {shift_ko} 근무 때문에요.
+a 1/days h | {o}'s come off {shift}. {b}'s had {b.his} hair done. || {o}[이] {shift_ko}[을] 그만뒀대요. {b}[은] 머리를 새로 했고요.
+a 1/stay h | {o} turned down days, for the money. I saw {b}'s face in the Co-op. || {o}[이] 돈 때문에 낮 근무를 거절했대요. 가게에서 {b} 얼굴을 봤는데, 말도 마세요.
+a 0 h | {o}'s been on {shift} since {y1}, and there's a day job going, for {m1} less. || {o}[이] {y1}년부터 {shift_ko} 근무인데, 낮 자리가 났대요. 대신 {m1} 덜 받고요.
+
+== parent_care
+a 0 o tired | It's {b}. {b.He}'s {n1}, and {b.he} {slip} on {d0}. Somebody has to be there now, and it's me or {c}. || {b} 때문이에요. {n1}세이신데 {d0}에 {slip_ko}. 이제 누가 곁에 있어야 하는데, 저 아니면 {c}[이에요].
+a 0 s | {home} wants {m1} a week, and to pay it we'd sell the house at {addr}. {b}'s been in it since {y1}. || {home_ko}[은] 일주일에 {m1}[이래요]. 그러려면 {addr_ko} 집을 팔아야 해요. {b}[이] {y1}년부터 산 집인데요.
+a 0 d | They'll hold the room till {d1}. Or {b} has my back room, and I give up {give}. || 방은 {d1}까지 잡아 준대요. 아니면 우리 집 뒷방에 모시고, 제가 {give_ko}[을] 포기하든지요.
+a 0 c | {c} says 'whatever you think best', and lives {far}. || {c}[은] ‘좋을 대로 해’ 하는데, {far_ko} 살거든요.
+a 0 t tired | {b} asked me who I was on {d2}, very politely. I said a friend. It was easier. || {d2}에 {b}[이] 아주 공손하게 누구시냐고 물으셨어요. 친구라고 했죠. 그게 편했어요.
+a 1/room o tired | {b}'s with us since {d1}. {b.He} folds things. We've never had so many folded things. || {d1}부터 {b}[을] 모시고 살아요. 뭐든 접으시더라고요. 온 집 안 물건이 다 접혀 있죠.
+a 1/room d | It can't go past {when}, {doc} says. I've not told {b}. I've not told {c} either, so {c.he} doesn't get to be right. || {doc_ko} 말로는 {when}[을] 못 넘긴대요. {b}한텐 말 못 했어요. {c}한테도요. 거봐라 소리 듣기 싫어서요.
+a 1/home o tired | {b} went into {home} on {d1}. {b.He} took {b.his} hat off when we got there, like it was somebody's house. || {d1}에 {b}[이] {home_ko}[으로] 들어가셨어요. 남의 집에 온 것처럼 모자를 벗으시더라고요.
+a 1/home d | The house at {addr} goes on the market on {d3}. {c} wants the clock, and I want {c} to have come and asked. || {addr_ko} 집은 {d3}에 내놔요. {c}[은] 시계를 갖고 싶대요. 전 {c}[이] 와서 직접 말했으면 좋겠고요.
+a 1/stay o tired | {b}'s stopping at {addr}. I go in at seven and at six, and {c} pays for the middle of the day. || {b}[은] {addr_ko}에 계속 계세요. 전 아침 일곱 시와 저녁 여섯 시에 들르고, 낮에 오는 사람 값은 {c}[이] 내요.
+a 1/stay d | It'll do till {when}, {doc} says. After that somebody has to sleep there, and I've not said who. || {doc_ko} 말로는 {when}까지는 된대요. 그다음엔 누가 거기서 자야 하는데, 누군지는 아직 말을 안 꺼냈어요.
+a 2/stay o calm | {b} rang me on {d4} to ask if I was managing. I was in {b.his} kitchen. || {d4}에 {b}[이] 저한테 전화해서 잘 지내느냐고 물으셨어요. 전 바로 그 집 부엌에 있었는데요.
+a 2/room o calm | {b} still has the back room. On {d4} {b.he} taught my neighbour to whistle. || {b}[은] 아직 뒷방에 계세요. {d4}엔 옆집 사람한테 휘파람을 가르치셨죠.
+a 2/home o calm | {b} has a friend at {home}. They hold hands and call each other the wrong names. || {b}[은] {home_ko}에서 친구가 생겼어요. 손을 꼭 잡고, 서로 틀린 이름으로 부르죠.
+b 0 o calm | {a} wants to know if I'm managing at {addr}, just because I {slip_i} once. Once. || {a}[이] 자꾸 {addr_ko}에서 혼자 괜찮으냐고 물어요. {slip_i_ko} 건 딱 한 번이에요. 한 번이요.
+b 0 s | I've been at {addr} since {y1}. I know it in the dark. That's not nothing. || {addr_ko}에 {y1}년부터 살았어요. 캄캄해도 다 알아요. 그게 아무나 되는 일인가요.
+b 0 t wary | {a} and {c} talk about {home} in the kitchen. My hearing's better than they've been told. || {a}[이랑] {c}[이] 부엌에서 {home_ko} 얘기를 해요. 제 귀는 걔들이 아는 것보다 밝아요.
+b 1/room o calm | I'm at {a}'s. It's very nice. I'm not allowed near the stove. || {a} 집에 있어요. 참 좋아요. 가스레인지 근처엔 못 가게 하지만.
+b 1/stay o calm | {a} comes in twice a day, at {addr}, and pretends it's to borrow something. I've run out of things to lend. || {a}[이] 하루에 두 번씩 {addr_ko}에 와요. 뭘 빌리러 온 척하는데, 이젠 빌려줄 것도 없어요.
+b 1/home o calm | I'm stopping at {home}. {a} comes on Wednesdays, and we both say how nice it is. || {home_ko}에 있어요. 수요일마다 {a}[이] 오면, 둘이서 여기 참 좋다고 하죠.
+a 0 h | {b}'s been wandering, they say, and {o} does it all. {c} sends a card. || {b}[이] 정신이 깜빡깜빡하신대요. {o}[이] 혼자 다 하고, {c}[은] 카드만 보내죠.
+a 1/room h | {o} has {b} living with them now. You can see it in {o.his} shoulders. || {o}[이] {b}[을] 모시고 살아요. 어깨만 봐도 알아요.
+a 1/stay h | {o}'s at {b}'s before it's light and again after dark. {c} sends money, and that's not nothing, but it's not soup. || {o}[은] 새벽에도 {b}한테 들르고 밤에도 또 들러요. {c}[은] 돈을 보내는데, 그것도 고맙지만 수프는 아니죠.
+a 1/home h | {o} put {b} into {home}. I don't say it was wrong. I say {o.he} walked home. || {o}[이] {b}[을] {home_ko}에 모셨대요. 잘못했다는 게 아니라, 집까지 걸어가더라고요.
+a 0 h | {o}'s been going to {b}'s twice a day. {b} put the kettle on with nothing in it. || {o}[이] 하루에 두 번씩 {b}한테 간대요. {b}[이] 빈 주전자를 올려놨다나 봐요.
+
+== rift
+a 0 o wary | I've a {kin} I don't speak to. {b}. It was {over}, in {y1}, and it's {n1} years now. || 말 안 하고 사는 {kin_ko}[이] 있어요. {b}[이요]. {y1}년에 {over_ko} 때문이었는데, 벌써 {n1}년이네요.
+a 0 c | {b} said a thing at {place} in {y1}, in front of everybody. I could tell you the wallpaper. || {b}[이] {y1}년에 {place_ko}에서, 다들 있는 데서 한 말이 있어요. 벽지 무늬까지 기억나요.
+a 0 s | {b} and I are neither of us young, and {who}'s not here to knock our heads together. || {b}[도] 저도 젊지 않아요. 우리 둘을 앉혀 놓고 야단칠 {who_ko}[도] 이제 안 계시고요.
+a 0 d | There's a card come from {b}, with a telephone number and 'if you like'. I've had it since {d0}. || {b}한테서 카드가 왔어요. 전화번호랑 ‘괜찮으면’이라는 말만 적혀서요. {d0}에 받고 아직이에요.
+a 0 t | I was wrong about {over}, and {b} was right. I've known since about {y2}. || {over_ko} 일은 제가 틀렸고 {b}[이] 맞았어요. {y2}년쯤부터 알고 있었죠.
+a 1/met o wary | I rang {b}. We talked about parking for eleven minutes. We're meeting on {d1}. || {b}한테 전화했어요. 십일 분 동안 주차 얘기만 했죠. {d1}에 만나기로 했어요.
+a 1/met d | I've to decide if I take {b} {over2}, or go with my hands empty. || {b}한테 {over2_ko}[을] 들고 갈지, 빈손으로 갈지 정해야 해요.
+a 1/not o tired | I didn't ring {b}. The card's behind the clock. I dust round it. || {b}한테 전화 안 했어요. 카드는 시계 뒤에 있고요. 먼지 털 때 거긴 비켜 가요.
+a 1/not d | {b}'s {n2} on {d1}. If I don't send something then, I don't think I ever shall. || {d1}[이면] {b}[이] {n2}살이에요. 그날도 아무것도 안 보내면, 영영 못 보낼 것 같아요.
+a 2/met o cheerful | We met, {b} and me, on {d1}. {b.He}'s got old. {b.He} said the same, with {b.his} eyes. || {d1}에 {b}[을] 만났어요. 늙었더라고요. 그쪽도 눈으로 똑같은 말을 했죠.
+a 2/not o calm | I sent {b} a card on {d1}. I wrote 'from us all'. There's only me who knew. || {d1}에 {b}한테 카드를 보냈어요. ‘온 식구가’라고 썼는데, 저 말고는 아무도 몰라요.
+b 0 o wary | I wrote to {a}. We've not spoken since {y1}. I put the number small, so {a.he} could miss it. || {a}한테 편지를 썼어요. {y1}년부터 말을 안 했거든요. 못 본 척할 수 있게 번호는 작게 적었죠.
+b 0 c | It was {over}, at {place}, in {y1}. I've got the thing itself in the cupboard, and I can't stand the sight of it. || {y1}년에 {place_ko}에서, {over_ko} 때문이었어요. 그 물건은 찬장에 있는데, 꼴도 보기 싫어요.
+b 1/met o wary | {a} rang me. {a.He} breathed first. I knew the breath. || {a}[이] 전화했어요. 먼저 숨소리가 들렸는데, 그 숨소리를 알겠더라고요.
+b 1/not o tired | {a} never rang. I've stopped jumping when it goes. Nearly. || {a}[은] 전화 안 했어요. 벨이 울려도 이젠 안 놀라요. 거의요.
+b 2/met o cheerful | I saw {a} on {d1}. We stood in the doorway like two coats. || {d1}에 {a}[을] 봤어요. 문간에 외투 두 벌처럼 서 있었죠.
+a 0 h | {o} and {b} haven't spoken since {y1}, over {over}. The rest of us have to do two Christmases. || {o}[이랑] {b}[은] {y1}년부터 말을 안 해요. {over_ko} 때문에요. 덕분에 남들은 크리스마스를 두 번 치르죠.
+a 2/met h | {o} and {b} made it up. {n1} years, and it took a pot of tea. || {o}[이랑] {b}[이] 화해했대요. {n1}년 걸린 일이 차 한 주전자로 풀렸다더라고요.
+
+== estate
+a 0 o wary | It's {who}'s house, at {addr}. {b} wants to sell it and I want to want to. || {who_ko} 집 때문이에요, {addr_ko}. {b}[은] 팔자는데, 저도 그러고 싶어지면 좋겠어요.
+a 0 s | It's worth {m1}, they say, which is {m2} each. I learned to walk in that hall. || {m1}[은] 나간대요. 한 사람 앞에 {m2}[이죠]. 전 그 집 현관에서 걸음마를 배웠어요.
+a 0 d | There's a buyer, till {d1}. Either I sign, or I find {m2} and buy {b} out. || 사겠다는 사람이 {d1}까지 기다린대요. 서명하든지, {m2}[을] 마련해서 {b} 몫을 사든지예요.
+a 0 t | There are two lists of who gets what, both in {who}'s writing. I've only shown {b} the one. || 누가 뭘 가질지 적은 종이가 두 장이에요, 둘 다 {who_ko} 글씨로요. {b}한텐 한 장만 보여 줬어요.
+a 1/sell o tired | We sold it, {addr}. I went round on {d2} and turned off the lights, and they weren't on. || {addr_ko} 집을 팔았어요. {d2}에 가서 불을 끄려는데, 켜져 있지도 않더라고요.
+a 1/sell d | -
+a 1/buy o wary | I'm buying {b} out. {m2}, over fifteen years. {b} said 'you always wanted it', and I thought, did I? || {b} 몫을 제가 사요. {m2}[을] 십오 년에 걸쳐서요. {b}[이] ‘늘 갖고 싶어 했잖아’ 하는데, 그랬나 싶더라고요.
+a 1/buy d | -
+a 2/sell o calm | There's people in it now. They've painted the door. {b} rang to tell me the colour. || 이제 다른 사람들이 살아요. 문을 새로 칠했더라고요. {b}[이] 전화해서 무슨 색인지 알려 줬어요.
+a 2/buy o cheerful | I slept there on {d3}, at {addr}, in the front bedroom. I'd never been allowed in the front bedroom. || {d3}에 {addr_ko} 큰방에서 잤어요. 어릴 땐 못 들어가던 방이죠.
+b 0 o tired | {a} and I have {who}'s house to sort out. {a} picks a thing up, and that's the afternoon gone. || {a}[이랑] {who_ko} 집을 정리해요. {a}[이] 물건 하나를 집어 들면 그날 오후는 끝이죠.
+b 0 s | I could do with the {m2}. There, I've said it. {a} looks at me as if I'd priced the cat. || 전 {m2}[이] 필요해요. 네, 말했어요. {a}[은] 고양이 팔아넘긴 사람 보듯 저를 쳐다봐요.
+b 1/sell o calm | It's sold. {a} kept the key. I pretended not to see. || 팔았어요. {a}[이] 열쇠를 챙기길래 못 본 척했죠.
+b 1/buy o calm | {a}'s keeping the house. {a.He} pays me on the first of the month, in an envelope, like the milk. || {a}[이] 그 집을 갖기로 했어요. 매달 첫날 우윳값처럼 봉투에 넣어 줘요.
+a 0 h | {o} and {b} have {who}'s house round their necks, and you know what a will does. || {o}[이랑] {b}[이] {who_ko} 집 때문에 골치래요. 유산이 사람을 어떻게 만드는지 아시잖아요.
+a 1 h | It's settled, {who}'s house. {o} and {b} are speaking. You can hear it from here. || {who_ko} 집 일은 정리됐대요. {o}[이랑] {b}[은] 다시 말을 해요. 여기까지 들리게요.
+
+== wedding2
+a 0 o cheerful | {b}'s getting married on {d1}, to {c}. There's {n1} coming, and {m1} going. || {b}[이] {d1}에 {c}[과] 결혼해요. 하객이 {n1}명이고, 나가는 돈이 {m1}[이에요].
+a 0 s | {ex} will be there. I've not been in a room with {ex} since {y1}, and it's to be the same table. || {ex}[도] 와요. {y1}년 뒤로 한방에 있어 본 적이 없는데, 같은 식탁이래요.
+a 0 s | {b} is the first of ours to go. I've {m1} saved, and I've been telling everyone it's less. || {b}[이] 우리 집에서 처음 떠나요. {m1}[을] 모아 놨는데, 남들한텐 줄여서 말하죠.
+a 0 d | {b} wants me to say a few words. I've till {d1} to find out what they are. || {b}[이] 한마디 해 달래요. {d1}까지 그 한마디를 찾아야 하죠.
+a 0 t | I don't think {c}'s good enough. I didn't think I was, either, and look. || {c}[이] 부족해 보여요. 저도 그런 사람이었으니, 뭐 할 말은 없죠.
+a 1 o cheerful | They're married! {d1}, and it poured. {b} walked in as if the rain had been ordered. || 결혼했어요! {d1}에 비가 퍼부었는데, {b}[은] 비까지 주문한 사람처럼 걸어 들어왔죠.
+a 1 d | -
+a 2 o calm | {b}'s room's got an ironing board in it. I go in there to iron. I stand there a bit. || {b} 방엔 이제 다리미판이 있어요. 다림질하러 들어가서 한참 서 있곤 하죠.
+c 0 o cheerful | I'm marrying {b} on {d1}. My side's a minibus, and {a}'s side is {n1}. || {d1}에 {b}[이랑] 결혼해요. 우리 쪽은 승합차 한 대인데, {a} 쪽은 {n1}명이에요.
+c 0 d | {b} wants to tell {a} we've cut it to {n2}. I've said I'll hold the coats. || {b}[이] 손님을 {n2}명으로 줄였다고 {a}한테 말하겠대요. 전 외투나 들고 있겠다고 했죠.
+c 0 t wary | I sat in the car on Sunday and cried, and told {b} it was nothing. It's only that everybody's so sure. || 일요일에 차에 앉아서 울었어요. {b}한텐 아무것도 아니라고 했고요. 다들 너무 확신에 차 있어서 그래요.
+c 1 o cheerful | I'm married to {b}, since {d1}. {a} calls me by my name now, and it sounds like a present. || {d1}에 {b}[과] 결혼했어요. {a}[이] 이제 제 이름을 부르는데, 선물 받는 기분이에요.
+b 0 o cheerful | I'm marrying {c} on {d1}. {a} has a folder. The folder has a folder. || {d1}에 {c}[과] 결혼해요. {a}[은] 서류철까지 만들었어요. 서류철 안에 또 서류철이 있죠.
+b 0 d | I've got to tell {a} we've booked {n2}, not {n1}. I've got to do it before the cake. || 손님을 {n1}명이 아니라 {n2}명으로 잡았다고 {a}한테 말해야 해요. 케이크 주문하기 전에요.
+b 0 t wary | {c} cried in the car on Sunday, and said it was nothing. It'll have been something. || 일요일에 {c}[이] 차에서 울었어요. 아무것도 아니래요. 아무것도 아닌 건 아니겠죠.
+b 1 o cheerful | I'm married. {c} snores. Nobody tells you, and then they all say 'oh yes'. || 결혼했어요. {c}[이] 코를 골아요. 아무도 말 안 해 주더니, 이제 와서 다들 ‘그럼’ 하네요.
+b 2 o calm | {c} and I had our first row on {d2}. It was about a colander. We've still got it. || {d2}에 {c}[과] 처음 싸웠어요. 채반 때문에요. 그 채반은 아직 있어요.
+a 0 h | {o}'s got {b}'s wedding on {d1}, and {m1} to find. I offered to do the flowers. {o.He} said 'we'll see', so that's a no. || {o}네 {b}[이] {d1}에 결혼하는데 {m1}[이] 든대요. 꽃은 제가 하겠다니까 ‘봐서요’ 하던데, 싫다는 뜻이죠.
+a 1 h | It was a lovely wedding, {o}'s {b}. Somebody sang who hadn't been asked. || {o}네 {b} 결혼식은 참 좋았어요. 시키지도 않은 사람이 노래를 불렀죠.
+a 0 h | {b}'s getting married on {d1}. {o} says it's {n1} coming and I don't think {o.he}'s breathed out since. || {b}[이] {d1}에 결혼한대요. 하객이 {n1}명이래요. {o}[은] 그 말 하고는 숨도 못 쉬는 것 같더라고요.
+
+== due
+a 0 o tired | There's a baby coming, on {d1} if it's got any manners. It'll be our {nth}. || {d1}[이면] 아기가 나와요. 예의 바른 애라면요. 우리 {nth_ko}[이죠].
+a 0 s | I lose {m1} a week when I stop at {firm}, and we're in {rooms} at {street}. || {firm}[을] 쉬면 일주일에 {m1}[이] 줄어요. {street}에서 {rooms_ko}에 살고 있고요.
+a 0 s | We're in {rooms} at {street}, and there's {m1} between us and nothing till the money comes on Thursday. || {street}에서 {rooms_ko}에 살아요. 목요일에 돈이 들어올 때까지 {m1}[이] 전부예요.
+a 0 d | {c} would have us till it's walking. {b} says over {b.his} dead body, but nicely. We've to tell {c} by {d0}. || {c}[이] 애가 걸을 때까지 같이 살자세요. {b}[은] 죽어도 싫대요, 점잖게요. {d0}까지 {c}한테 답해야 해요.
+a 0 t scared | I lost one in {y1}. I count the kicks. I count them on the bus. || {y1}년에 한 번 잃었어요. 그래서 태동을 세요. 버스에서도 세죠.
+a 1 o tired | It's {n1} days late. I've walked to the mole and back. {b} walks behind me with {b.his} arms out. || 예정일이 {n1}일이나 지났어요. 방파제까지 걸어갔다 왔는데, {b}[이] 두 팔 벌리고 뒤따라오더라고요.
+a 1 d | -
+a 2 o cheerful | {name}. {d2}, twenty to four in the morning. {b} told the bus driver. || {name}[이에요]. {d2} 새벽 세 시 사십 분에 나왔어요. {b}[이] 버스 기사한테 자랑했죠.
+a 2 s | {name} has {who}'s ears. Nobody's said so yet. We're all waiting for somebody else to. || {name} 귀가 {who_ko} 귀예요. 아직 아무도 말 안 했어요. 서로 먼저 말하길 기다리는 중이죠.
+b 0 o wary | {a}'s having a baby in the summer. I've put up a shelf. It's the only thing I can do, so I've put up another. || 여름에 {a}[이] 아기를 낳아요. 선반을 달았어요. 할 줄 아는 게 그거라, 하나 더 달았죠.
+b 0 t scared | My dad left when I was {n2}. I don't know how you do it. I mean how you stay. || 아버지는 제가 {n2}살 때 떠났어요. 전 어떻게 하는 건지 몰라요. 떠나는 거 말고, 남는 거요.
+b 2 o cheerful | {name}! Look. No, that's my thumb. That's {name}. || {name}[이에요]! 봐요. 아니, 그건 제 엄지고요. 이쪽이 {name}[이에요].
+a 0 h | {o}'s expecting, {d1}. In {rooms}! They'll be putting it in a drawer. || {o}[이] {d1}에 아기를 낳는대요. {rooms_ko}에서요! 서랍에라도 재울 셈인가 봐요.
+a 2 h | {o} had it, on {d2}. {name}. It looks like all of them at once. || {o}[이] {d2}에 낳았대요. {name}[이래요]. 온 식구를 한꺼번에 닮았어요.
+
+== custody
+a 0 o wary | {b} has {c} in the week, and I have {c.him} every other weekend. Now {b} wants to take {c.him} to live in {to}. || 평일엔 {b}[이] {c}[을] 데리고 있고, 전 격주 주말에 봐요. 그런데 {b}[이] {c}[을] 데리고 {to_ko}[으로] 가겠대요.
+a 0 s | {c}'s {n1}. It's {n2} miles. You can't take somebody swimming down a telephone. || {c}[은] {n1}살이에요. 거긴 {n2}마일이나 돼요. 전화로 수영장에 데려갈 수는 없잖아요.
+a 0 d | I can go to court on {d1} and say no, for {m1}, or shake hands and learn the trains. || {m1} 들여서 {d1}에 법정에 나가 안 된다고 하든지, 악수하고 기차 시간표를 외우든지예요.
+a 0 t | {c} told me not to tell {b} {c.he} likes it at mine. So I haven't, and now I'm the only one who knows. || {c}[이] 우리 집이 좋다는 말을 {b}한테는 하지 말래요. 그래서 안 했더니, 이제 저만 알아요.
+a 1/court o tired | We were in court on {d1}. They called {c} 'the child'. {b} and I both said {c.his} name at once. || {d1}에 법정에 갔어요. 자꾸 ‘그 아이’라고 하길래, {b}[이랑] 제가 동시에 이름을 말했죠.
+a 1/court d | -
+a 1/train o calm | {c} goes to {to} on {d2}. I've a card with the trains on. I've been up and back once, to practise. || {c}[이] {d2}에 {to_ko}[으로] 가요. 기차 시간표를 갖고 다녀요. 연습 삼아 한 번 다녀왔죠.
+a 1/train d | -
+a 2/court o cheerful | They're staying. {b} rang to say. {c}'s here on {d2}, and we're having beans. || 안 가기로 했어요. {b}[이] 전화해 주더라고요. {d2}에 {c}[이] 와요. 콩 통조림 먹을 거예요.
+b 0 o wary | I've been offered a job in {to}, a good one, {m2} a year. {a} thinks I made it up to spite {a.him}. || {to_ko}에 좋은 일자리가 났어요, 일 년에 {m2}[이요]. {a}[은] 제가 자기 골탕 먹이려고 지어낸 줄 알아요.
+b 0 d | I've to tell them by {d1}. If I go, {c} loses {c.his} Saturdays. If I stay, I'm the one who stayed. || {d1}까지 답해야 해요. 가면 {c}[이] 토요일을 잃고, 안 가면 제가 또 주저앉은 사람이 되죠.
+b 1/court o tired | It went to court. I'm not going to {to}. {a} held the door for me on the way out, and I could've screamed. || 법정까지 갔고, {to_ko}[은] 못 가게 됐어요. 나오는데 {a}[이] 문을 잡아 주더라고요. 소리를 지를 뻔했죠.
+b 1/train o wary | We go up on {d2}, {c} and me. {a} carried the boxes. {a.He} labelled them. || {d2}에 {c}[이랑] 올라가요. {a}[이] 상자를 날라 줬어요. 이름표까지 붙여서요.
+k 0 o calm | I live with {b} and I see {a} at weekends. They might move me. Nobody's asked me yet. They keep asking if I'm all right. || {b}[이랑] 살고 주말에 {a}[을] 봐요. 이사 갈지도 몰라요. 저한텐 안 물어봤어요. 괜찮으냐고만 물어봐요.
+a 0 h | {b} wants to take little {c} off to {to}, and {o}'s in bits. {o.He} talks about train times. || {b}[이] 어린 {c}[을] 데리고 {to_ko}[으로] 간대요. {o}[은] 넋이 나갔어요. 기차 시간 얘기만 해요.
+a 1 h | {o} went and saw a solicitor about {c}. There's no good end to those. There's only ends. || {o}[이] {c} 일로 변호사를 만났대요. 그런 일엔 좋은 끝이 없어요. 그냥 끝이 있을 뿐이죠.
+
+== arrears
+a 0 o tired | We're {n1} months behind on {street}. {m1}. I could've told you it in my sleep, and I do. || {street} 집 {what_ko}[이] {n1}달이나 밀렸어요. {m1}[이요]. 자다가도 말할 수 있어요. 실제로 하고요.
+a 0 o wary | Was that somebody knocking? No. It's a habit. We're {n1} months behind, on {street}. || 방금 누가 문 두드렸어요? 아니네요. 버릇이 돼서요. {street} 집이 {n1}달 밀렸거든요.
+a 0 s | It began when {why}, and it's {m1} now. You rob the gas to pay the {what}, and then the gas writes. || {why_ko}부터 쌓여서 {m1}[이] 됐어요. {what_ko} 내느라 가스비를 못 내면, 이번엔 가스 회사에서 편지가 와요.
+a 0 d | There's a hearing on {d1}, and if I can show them {m2} by then they'll let us stay. {b} would lend it. I'd have to say what for. || {d1}에 심리가 있는데, 그때까지 {m2}[을] 보여 주면 살게 해 준대요. {b}[이] 빌려줄 텐데, 왜 필요한지 말해야 하죠.
+a 0 d | There's a hearing on {d1}, and if I can show them {m2} by then we stay on {street}. I've been round the house looking at things as money. || {d1}에 심리가 있는데, 그때까지 {m2}[을] 마련하면 {street}에 계속 살 수 있대요. 집 안을 돌며 물건마다 값을 매겨 봤죠.
+a 0 t scared | There's a letter in the bread bin at {street} I've not opened, since {d0}. We've been buying rolls. || {street} 집 빵 통에 {d0}부터 안 뜯은 편지가 있어요. 그래서 요즘은 빵을 안 넣어 두죠.
+a 1/stay o calm | I stood up on {d1} and said {m2}, and the lady said 'thank you', as if I'd passed the salt. || {d1}에 일어나서 {m2}[을] 마련했다고 했더니, 담당자가 소금이라도 건네받은 것처럼 ‘고맙습니다’ 하더라고요.
+a 1/stay d | It's {m3} a week on top for {street}, till {when}. I've to choose what we don't have. || {when}까지 {street} 집에 일주일에 {m3}[을] 더 내야 해요. 뭘 줄일지 골라야 하죠.
+a 1/lose o tired | We've to be out of {street} by {d2}. I've cleaned the windows. I don't know who for. || {d2}까지 {street} 집을 비워야 해요. 창문을 닦았어요. 누구 보라고 닦았는지 모르겠지만요.
+a 1/lose d | The council's offering {flat}. It's yes or no, and they don't write no down. || 시청에서 {flat_ko}[을] 주겠대요. 받든지 말든지인데, 말든지는 적는 칸도 없더라고요.
+a 2/stay o calm | We're down to {m4}. I've opened the bread bin. || 이제 {m4} 남았어요. 빵 통도 열어 봤고요.
+a 2/lose o calm | We're at {flat}. The key's a different shape. You keep trying the old way round. || 이제 {flat_ko}에 살아요. 열쇠 모양이 달라요. 자꾸 옛날 방향으로 돌리게 되죠.
+b 0 o wary | {a}'s worrying about money, and hasn't told me. I know the face. {a.He} had it when {a.he} was nine. || {a}[이] 돈 걱정을 하는데 말을 안 해요. 그 얼굴을 알죠. 아홉 살 때도 그 얼굴이었거든요.
+b 1 o calm | I lent {a} {m2}. I said there was no hurry, and I wish I'd said it differently. || {a}한테 {m2}[을] 빌려줬어요. 천천히 갚으라고 했는데, 그 말을 다르게 할 걸 그랬어요.
+k 0 o wary | We don't answer the door on Fridays, me and {a}. It's a sort of game. You lie on the floor. || {a}[이랑] 저는 금요일엔 누가 와도 문을 안 열어요. 일종의 놀이예요. 바닥에 엎드려 있는 거죠.
+k 1/lose o tired | We're moving out of {street}. I've got one box. I've put the box in first, to see. || 우리 {street}에서 이사 가요. 제 상자는 하나예요. 어떤가 보려고 제가 먼저 들어가 봤어요.
+a 0 h | {o}'s behind on {street}, {n1} months, and too proud to say. I left a pie. I said I'd made two. || {o}네가 {street} 집세를 {n1}달 밀렸대요. 자존심에 말은 안 하고요. 파이를 갖다줬어요. 두 개 구웠다고 하고요.
+a 1/stay h | {o} saw them off about {street}. I don't know what {o.he} sold. The {thing}'s gone from the window. || {o}[이] {street} 집을 지켰대요. 뭘 팔았는지는 몰라도, 창가에 있던 {thing_ko}[이] 안 보여요.
+a 1/lose h | They've to leave {street}, {o} and them. It could be any of us, and we all said so, indoors. || {o}네가 {street}[을] 떠난대요. 남 일이 아니라고들 했어요, 집 안에서만요.
+
+== offer
+a 0 o angry | It's the {fault} at {addr}. {n1} letters to the council since {y1}, and what's come of it is {visit}. || {addr_ko} {fault_ko} 때문이에요. {y1}년부터 시청에 편지를 {n1}통 보냈는데, 돌아온 건 {visit_ko}[이었어요].
+a 0 o tired | I write to the council, and they send {visit}. That's {n1} letters, and the {fault} no better for any of them. || 시청에 편지를 쓰면 {visit_ko}[이] 와요. {n1}통을 썼는데 {fault_ko}[은] 그대로고요.
+a 0 o wary | If you ever come to {addr}, mind the {fault}. We've had that since {y1}, it's nearly family. || {addr_ko}에 오실 일이 있으면 {fault_ko}[을] 조심하세요. {y1}년부터라, 이젠 식구나 다름없어요.
+a 0 o tired | I've stopped asking people in. It's the {fault}. I tell them we're decorating. || 이젠 사람을 집에 안 불러요. {fault_ko} 때문에요. 도배 중이라고 둘러대죠.
+a 0 o calm | I've kept copies. {n1} letters, since {y1}, about the {fault}. One day somebody'll want to read them. || 사본을 다 모아 뒀어요. {y1}년부터 {n1}통, 전부 {fault_ko} 얘기예요. 언젠가 읽고 싶어 할 사람이 있겠죠.
+a 0 s | {b} has a chest. {b.He} was in the Infirmary {n2} nights in January. I can hear {b.him} through the wall, breathing the house. || {b} 가슴이 안 좋아요. 일월엔 병원에 {n2}일이나 누워 있었어요. 벽 너머로 이 집 공기를 들이쉬는 소리가 들려요.
+a 0 s | There's {n2} buckets out at {addr}. {drip} || {addr_ko}에 양동이가 {n2}개 나와 있어요. {drip_ko}
+a 0 d | They've offered {flat}, {n3} floors up, and I've till {d1} to say. It's dry, and {c} wouldn't be downstairs. || {flat_ko} {n3}층을 주겠다는데, {d1}까지 답해야 해요. 보송보송하지만, 아래층에 {c}[이] 없잖아요.
+a 1/go o calm | We've taken it, {flat}. {c} from downstairs came with a cake, and a list of what's wrong with it. || {flat_ko}[으로] 가기로 했어요. {c}[이] 케이크랑, 그 집 문제점 목록을 들고 왔더라고요.
+a 1/go d | -
+a 1/wait o wary | I said no to {flat}. They've put me back to {n4} on the list. I can still hear the drip. || {flat_ko}[은] 거절했어요. 대기 순번이 {n4}번으로 밀렸죠. 물방울 소리는 여전하고요.
+a 1/wait d | {c} says stop paying till they mend it. If I do that and I'm wrong, we're out. || {c}[은] 고쳐 줄 때까지 집세를 내지 말래요. 그랬다가 틀리면 쫓겨나는데 말이죠.
+a 2/go o cheerful | You can see the mole from {flat}, and on {d2} the sun came right in and sat down. || {flat_ko}에선 방파제가 보이고, {d2}엔 햇볕이 방 안까지 들어와 앉더라고요.
+a 2/wait o cheerful | They came to {street} on {d2} and did the {fault}. Four men. I made fourteen cups of tea, and then I cried. || {d2}에 {street}[으로] 와서 {fault_ko}[을] 고쳤어요. 네 명이서요. 차를 열네 잔 끓이고 나서 울었죠.
+a 0 h | {o}'s {fault}! I've seen it. You could grow cress. {n1} letters, and they've sent {o.him} a survey about letters. || {o}네 {fault_ko} 말이에요, 직접 봤는데 새싹도 키우겠더라고요. 편지를 {n1}통 보냈더니, 편지에 대한 설문지가 왔대요.
+a 1/go h | {o}'s going to {flat}. We'll lose {o.him}. It's only across the road, but you do lose them. || {o}[이] {flat_ko}[으로] 간대요. 코앞이지만, 그래도 멀어지게 되더라고요.
+a 1/wait h | {o} told the council where to put {flat}. I'd have liked to see it. || {o}[이] {flat_ko}[을] 거절했대요. 그 자리에 저도 있었어야 했는데.
+a 0 h | {o}'s got {fault}, on {street}, and {n1} letters off the council to show for it. || {o}네 집에 {fault_ko} 문제가 있는데, 시청에서 편지만 {n1}통 왔대요.
+a 0 h | They've offered {o} {flat}, instead of mending the {fault}. It's {n3} floors up. || {o}네 {fault_ko}[은] 안 고쳐 주고, 대신 {flat_ko}[으로] 가라고 했대요. {n3}층이나 올라가야 한대요.
+
+== wall2
+a 0 o angry | It's {b}'s wall. Mine, {b.he} says. It came down across my {plants} on {d0}, and it's {m1} to put back. || {b} 집 담이에요. {b}[은] 우리 담이라지만요. {d0}에 우리 {plants_ko} 위로 무너졌는데, 다시 쌓는 데 {m1}[이래요].
+a 0 s | We've lived either side of it since {y1}. {b} held my ladder, in {y2}. || {y1}년부터 그 담을 사이에 두고 살았어요. {y2}년엔 {b}[이] 제 사다리를 잡아 줬는데.
+a 0 d | I've a solicitor's letter ready, {m2}, and it'll go on {d1} if {b} doesn't come round first. || 변호사 편지를 써 놨어요, {m2} 들여서요. {d1}까지 {b}[이] 먼저 안 오면 보낼 거예요.
+a 0 t | The deeds say it's mine, not {b}'s. I looked, on {d2}. I've put them back in the drawer and I'm still cross. || {d2}에 집문서를 보니 {b}네가 아니라 우리 담이 맞더라고요. 서랍에 도로 넣고, 화는 계속 내고 있죠.
+a 1/law o tired | The letter went on {d1}. {b}'s sent one back. We passed each other on {street}, each looking at the other's shoes. || {d1}에 편지를 보냈더니 {b}[도] 답장을 보냈어요. {street}에서 마주쳤는데 서로 신발만 봤죠.
+a 1/law d | It's {m3} so far, for a wall. Somebody has to stop. I'd like it to be a tie. || 담 하나에 벌써 {m3} 들었어요. 누군가 멈춰야 하는데, 비긴 걸로 했으면 좋겠어요.
+a 1/tea o calm | {b} came round on {d1}, with half the {m1} and a trowel. I'd got the letter in my hand. I used it to wipe my feet. || {d1}에 {b}[이] {m1}의 절반이랑 흙손을 들고 왔어요. 마침 편지를 들고 있었는데, 그걸로 신발을 닦았죠.
+a 1/tea d | -
+a 2/law o calm | It's fenced. Six foot of fence, and {m3}. You can hear {b} on the other side being right. || 울타리를 쳤어요. 높이 이 미터에 {m3}[이요]. 저쪽에서 {b}[이] 으스대는 소리가 들려요.
+a 2/tea o cheerful | The wall's up. {b} did one end and I did the other, and it doesn't quite meet. || 담을 다시 쌓았어요. {b}[이] 이쪽 끝, 제가 저쪽 끝을 했는데, 딱 안 맞아요.
+b 0 o wary | {a} says I owe {a.him} a wall. It was leaning {a.his} way in {y1}. It wanted to go. || {a}[이] 저더러 담값을 내래요. {y1}년부터 그쪽으로 기울어 있었어요. 그쪽으로 가고 싶었던 거죠.
+b 0 d | I could go round. It's eleven steps. I'd sooner it was {a} that did them. || 찾아가면 되죠. 열한 걸음이에요. {a}[이] 먼저 그 열한 걸음을 걸어왔으면 좋겠어요.
+b 1/law o angry | I've had a solicitor's letter from {a}, on {d1}. It called me 'your client's neighbour'. I taught {a.him} to prune. || {d1}에 {a} 변호사한테서 편지가 왔어요. 저를 ‘귀하의 이웃’이라고 썼더라고요. 가지치기를 가르쳐 준 게 누군데.
+b 1/tea o calm | I took half the money round to {a}. We looked at the hole for a bit. It's a good hole. || {a}한테 반값을 들고 갔어요. 둘이서 무너진 자리를 한참 봤죠. 꽤 훌륭한 구멍이더라고요.
+b 2/law o calm | There's a fence between me and {a}. I've grown a clematis on my side. It's going over. || {a}네랑 우리 사이에 울타리가 생겼어요. 제 쪽에 덩굴을 심었는데, 넘어가고 있어요.
+b 2/tea o cheerful | We built it back, {a} and me, on {street}. People come and look at where it doesn't meet. || {a}[이랑] {street} 담을 다시 쌓았어요. 안 맞는 데를 사람들이 구경하러 와요.
+a 0 h | {o} and {b} are at war on {street} over a wall. They're both right, and I've told them both so. || {street}에서 {o}[이랑] {b}[이] 담 때문에 전쟁이에요. 둘 다 옳다고, 각자한테 말해 줬죠.
+a 1/law h | {m3} on solicitors, {o} and {b}, over eleven yards of brick. || {o}[이랑] {b}[이] 벽돌 담 십 미터 때문에 변호사비를 {m3}[이나] 썼대요.
+a 1/tea h | {o} and {b} have made it up. They're building it together. It's the noisiest peace I ever heard. || {o}[이랑] {b}[이] 화해하고 담을 같이 쌓는대요. 그렇게 시끄러운 평화는 처음 봐요.
+
+== loan
+a 0 o wary | Somebody owes me {m1}. It was {for}, and it was to be back by {d0}. || 저한테 {m1} 빚진 사람이 있어요. {for_ko} 때문이었고, {d0}까지 갚기로 했죠.
+a 0 o tired | I lent {m1} to somebody, and now we talk about the weather. We never used to talk about the weather. || 누구한테 {m1}[을] 빌려줬는데, 그 뒤로 날씨 얘기만 해요. 전엔 날씨 얘기 같은 건 안 했거든요.
+a 0 o calm | You'll think I'm mean. It's only {m1}. It's only that {d0}'s been and gone. || 쩨쩨하다고 하시겠지만, {m1}[이] 문제가 아니에요. {d0}[이] 그냥 지나갔다는 게 문제죠.
+a 0 o wary | It was for {for}, so I lent it. {m1}. They cross the road now, and so do I, to save them the bother. || {for_ko}[이라고] 해서 {m1}[을] 빌려줬어요. 이젠 서로 길을 건너 피해 다니죠.
+a 0 c | It's {b}. I've known {b.him} since {y1}, and {avoid}. || {b}[이에요]. {y1}년부터 아는 사이인데, {avoid_ko}.
+a 0 s | That {m1} was for {need}, and I said there was no hurry. That's what you say. || 그 {m1}[은] 사실 {need_ko}에 쓸 돈이었는데, 천천히 갚으라고 했어요. 원래 다들 그렇게 말하잖아요.
+a 0 s | {m1} is {need}, near enough, and they know it, and that's why they look at my shoes. || {m1}[이면] 딱 {need_ko}에 쓸 돈인데, 그 사람도 그걸 알아서 제 신발만 쳐다봐요.
+a 0 d | I either ask for the {m1}, or I let it go and keep a friend. I've given it till {d1}. || {m1}[을] 달라고 하든지, 포기하고 친구를 지키든지예요. {d1}까지만 기다려 보려고요.
+a 1/paid o cheerful | {b} paid me, on {d1}. In coins, some of it. We went to {pub} and spent a bit of it. || {d1}에 {b}[이] 갚았어요. 일부는 동전으로요. 같이 {pub_ko}에 가서 좀 썼죠.
+a 1/paid d | -
+a 1/gone o tired | I asked {b}, on {d1}. {b.He} said 'I thought we were friends', and I thought, so did I. || {d1}에 {b}한테 말을 꺼냈어요. ‘우리 친구인 줄 알았는데’ 하더라고요. 저도 그런 줄 알았죠.
+a 1/gone d | I could tell {c}. Everybody'd know by the evening. It's in my mouth most days. || {c}한테 말하면 저녁이면 온 동네가 알 거예요. 거의 매일 목구멍까지 올라와요.
+a 2/gone o calm | {m1} came through the door on {d2}, in an envelope, no note. I went after {b.him} in my socks. || {d2}에 {m1}[이] 문틈으로 들어왔어요, 쪽지도 없이요. 양말 바람으로 {b}[을] 쫓아갔죠.
+a 2/paid o calm | {b} and I are all right. {b.He} always gets the first round now, and it's costing {b.him} more than the {m1}. || {b}[과]는 괜찮아요. 이젠 첫 잔을 꼭 {b}[이] 사는데, {m1}보다 더 나갈걸요.
+b 0 o wary | I'm a bit short till {d1}, so don't walk me past {street}. It's a small town when you're short. || {d1}까지 돈이 좀 모자라요. 그러니 {street} 쪽으론 가지 말아요. 모자랄 땐 도시가 좁아지죠.
+b 0 o wary | I'm watching the pennies till {d1}, and I was down to {m2} this morning. || {d1}까지 한 푼이 아쉬워요. 오늘 아침엔 {m2}밖에 없더라고요.
+b 0 o wary | Pay day's {d1}, and I've got {m2} and a tin of peaches. || 월급날은 {d1}[인데], 가진 건 {m2}[이랑] 복숭아 통조림 하나예요.
+b 0 o tired | Do you ever count what's in your pocket without taking your hand out? I'm at {m2}. || 손을 안 빼고 주머니 속 돈을 세어 본 적 있어요? 지금 {m2} 있네요.
+b 0 o calm | I walk everywhere now. They say it's good for you, and it's only till {d1}. || 요즘은 어디든 걸어 다녀요. 몸에도 좋다잖아요. {d1}까지만이고요.
+b 0 t tired | I owe {a} {m1}. It was {for}, and then it was something else. Since {d0} I've been going home by {street}, the long way. || {a}한테 {m1}[을] 빚졌어요. {for_ko} 때문에 빌렸는데, 딴 데 써 버렸죠. {d0}부터는 {street}[으로] 멀리 돌아서 집에 가요.
+b 0 d | I get paid on {d1}. It's {a} or the electric. || {d1}에 월급이 나와요. {a}한테 갚을지, 전기세를 낼지예요.
+b 1/paid o cheerful | I squared it with {a}. I walked down the middle of {street}. || {a}한테 다 갚았어요. {street} 한가운데로 걸었죠.
+b 1/gone t tired | {a} asked me for it in the street. I said a terrible thing. I said it because {a.he} was right. || {a}[이] 길에서 돈 얘기를 하길래 심한 말을 했어요. 맞는 말이라서 더 그랬죠.
+b 2/gone o calm | I put it through {a}'s door, all {m1}. I'd got as far as the corner when I heard {a.him} running. || {a} 집 문틈에 {m1}[을] 다 넣고 왔어요. 모퉁이까지 갔는데 뛰어오는 소리가 들리더라고요.
+a 0 h | {o} lent somebody {m1}, for {for}. {o.He} won't say who. {o.He} looks at everybody's shoes. || {o}[이] {for_ko} 때문에 누구한테 {m1}[을] 빌려줬대요. 누군지는 말 안 해요. 온 동네 구두만 쳐다보죠.
+b 0 h | {o}'s going the long way round by {street}. That's money, that is, when people do that. || {o}[이] 요즘 {street}[으로] 돌아서 다녀요. 사람이 그러면 돈 문제죠.
+a 0 h | {o}'s short by {m1}, and it isn't {o.his} own doing. {o.He} lent it, for {for}. || {o}[이] {m1}[이] 빈대요. 자기가 쓴 것도 아니에요. {for_ko} 때문에 빌려줬다나 봐요.
+a 0 h | Somebody's got {m1} of {o}'s. It was to be back in {street} by {d0}. || 누가 {o}한테 {m1}[을] 빌려 갔대요. {d0}까지 갚기로 했다는데.
+
+== tick
+a 0 o calm | I like a race. I know a man at {pub} who likes me liking it. || 경마를 좋아해요. {pub_ko}에 그런 저를 좋아하는 남자가 있죠.
+a 0 o cheerful | It's only a bit of fun. I'm nearly level. I've been nearly level since {when}. || 그냥 재미로 하는 거예요. 거의 본전이고요. {when}부터 쭉 거의 본전이에요.
+a 0 t scared | I owe him {m1}. It was {m2} at {when}. He never raises his voice. He asks after {b}, by name. || 그 사람한테 {m1}[을] 빚졌어요. {when}[에는] {m2}[이었는데]. 큰소리는 절대 안 내요. {b} 안부를 물어요, 이름을 대면서요.
+a 0 s | {b} thinks the {thing}'s being mended. It's in the window of the second-hand place on {street}. || {b}[은] {thing_ko}[을] 수리 맡긴 줄 알아요. 사실은 {street} 중고 가게 진열창에 있죠.
+a 0 d | He wants {m3} on {d1}. I could tell {b}, or I could have one more go, and I know what that sentence is. || {d1}에 {m3}[을] 갚으래요. {b}한테 털어놓든지, 한 판만 더 하든지요. 그게 어떤 말인지는 저도 알아요.
+a 1/told c tired | I told {b}, on {d1}. {b.He} put {b.his} coat on and I thought that was it. {b.He} was going to fetch the {thing}. || {d1}에 {b}한테 다 말했어요. 외투를 입길래 끝났구나 했는데, {thing_ko}[을] 찾으러 가는 거더라고요.
+a 1/told o calm | I'm keeping out of {pub} for a bit. {b}'s got the bank card. I asked {b.him} to. || 한동안 {pub_ko}[은] 안 가려고요. 은행 카드는 {b}[이] 갖고 있어요. 제가 부탁했죠.
+a 1/told d | -
+a 1/hid o wary | I've been lucky. One came in at nines, on {d1}. That's what's wrong with it. || 운이 좋았어요. {d1}에 아홉 배짜리가 들어왔죠. 그게 문제예요.
+a 1/hid t scared | It's {m4} now. I've written {b} a letter, and it's in my shoe. || 이제 {m4}[이에요]. {b}한테 편지를 썼는데, 제 구두 속에 있어요.
+a 1/hid d | If {b} finds the letter before I give it to {b.him}, that's one thing. If I give it to {b.him}, that's another. || {b}[이] 먼저 발견하는 거랑 제가 주는 거랑은 다르죠. 그걸 정해야 해요.
+a 2 o calm | {n1} weeks, and {b} has a mark on the calendar for each. I walk round by the river so as not to pass the door. I've seen a kingfisher. || {n1}주째 안 했어요. {b}[이] 달력에 하나씩 표시해 줘요. 그 문 앞을 안 지나려고 강가로 돌아가요. 물총새를 봤죠.
+b 0 o tired | {a}'s hiding something. The {thing}'s been 'at the menders' since {when}. || {a}[이] 뭘 숨기고 있어요. {thing_ko}[이] {when}부터 ‘수리 중’이래요.
+b 0 o wary | Would you pay to get your own {thing} back? I walked past a window on {street}, and there it all was. || 자기 {thing_ko}[을] 돈 주고 도로 찾아오시겠어요? {street} 진열창 앞을 지나다 봤거든요.
+b 1/told o tired | It was the horses. {m1}. I went and got the {thing} back before I shouted. I wanted something in my hands. || 경마 때문이었대요. {m1}[이요]. 소리 지르기 전에 {thing_ko}부터 찾아왔어요. 손에 뭐라도 들고 있고 싶었거든요.
+b 1/hid t wary | There's a letter in {a}'s shoe. I've seen it. I'm waiting to be given it. || {a} 구두 속에 편지가 있어요. 봤어요. 직접 주기를 기다리는 중이에요.
+b 2 o calm | {a} hands me {a.his} wages now. I hand {a.him} back a pound for the ice cream. || {a}[이] 이제 월급을 봉투째 줘요. 전 아이스크림 사 먹으라고 일 파운드를 돌려주죠.
+a 0 h | {o} spends a lot of time in {pub} for somebody who doesn't drink much. || {o}[은] 술도 별로 안 마시면서 {pub_ko}에 오래 있어요.
+a 2 h | You don't see {o} in {pub} now. I'm glad. I miss {o.him}, and I'm glad. || 요즘 {pub_ko}에서 {o}[을] 못 봐요. 다행이죠. 보고 싶긴 하지만, 다행이에요.
+
+== operation
+a 0 o tired | I'm down for {op}, with {doc}, and it was to be {d0}, and then it wasn't. I'm number {n2} on the list, since {y1}. || {doc_ko}한테 {op_ko} 수술을 받기로 했는데, {d0}[이라고] 했다가 미뤄졌어요. {y1}년부터 대기 중인데 아직 {n2}번이죠.
+a 0 o tired | It's {op} I need, and I'm number {n2} on {doc}'s list. {b} rang them on {d0}, and I was still number {n2}. || {op_ko} 수술을 받아야 하는데, {doc_ko} 대기 명단에서 {n2}번이에요. {d0}에 {b}[이] 전화해 봤는데, 그대로 {n2}번이더라고요.
+a 0 o calm | There's a bag packed in my hall, since {d0}. It's for {op}, with {doc}. I step round it. || {d0}부터 현관에 가방을 싸 놨어요. {doc_ko}한테 {op_ko} 수술을 받으려고요. 이젠 피해서 지나다녀요.
+a 0 o wary | Do you know what comes after number {n2}? Number {n2}. It's {op}. I've been on the list since {y1}. || {n2}번 다음이 몇 번인지 아세요? {n2}번이에요. {op_ko} 수술 대기 명단이요. {y1}년부터 그래요.
+a 0 s | {doc} says I won't {cant} by the winter without it, and {b} was there and heard it. || 안 하면 겨울엔 {cant_ko}[도] 못 할 거라고 {doc_ko}[이] 그랬어요. {b}[도] 옆에서 들었죠.
+a 0 s | {n1} months I've been like this. I can't {cant} without {b} pretending not to look. || 이런 지 {n1}달째예요. {cant_ko} 하나에도 {b}[이] 안 보는 척을 해 줘야 하죠.
+a 0 d | They've a cancellation on {d1}, at two days' notice. Who'd see to {e}? I've to ring back. || {d1}에 자리가 났는데 이틀 안에 정하래요. {e}[은] 누가 돌보죠? 전화해 줘야 하는데.
+a 0 d | They've a cancellation on {d1}, at two days' notice. I'd have to ask {b} to sit in for the gas man. || {d1}에 자리가 났대요, 이틀 안에 정하래요. 그러려면 {b}한테 집을 봐 달라고 부탁해야 해요.
+a 0 t scared | {who} went in for something simple, in {y2}. That's all. That's all I'll say about that. || {y2}년에 {who_ko}[이] 간단한 수술이라고 들어갔어요. 거기까지만 할게요.
+a 1/done o tired | I had it on {d1}, {op}, and {b} was there when I came round. {doc} drew an arrow on me so as not to do the wrong one. || {d1}에 {op_ko} 수술을 했는데, 깨어 보니 {b}[이] 옆에 있더라고요. 엉뚱한 데 할까 봐 {doc_ko}[이] 화살표를 그려 놨고요.
+a 1/done d | -
+a 1/late o angry | They rang on the morning, with my bag in the hall. No beds. It's {d2} now. || 당일 아침에 가방까지 싸 놨는데 전화가 왔어요. 병상이 없대요. 이제 {d2}[이에요].
+a 1/late d | {firm} will do it for {m1}, next week, in a building with a fountain. It's what I'd put by for {fund}. || {firm_ko}에서 {m1}[이면] 다음 주에 해 준대요, 분수 있는 건물에서요. {fund_ko} 몫으로 모은 돈인데.
+a 2/done o cheerful | I did {can} on {d3}, and nobody clapped. I looked round. || {d3}에 {can_ko}[을] 했는데 아무도 박수를 안 치더라고요. 둘러봤는데도요.
+a 2/late o cheerful | It's done. {d2}, in the end. {b} brought grapes and ate them. || 드디어 했어요. 결국 {d2}에요. {b}[이] 포도를 사 와서는 자기가 다 먹었죠.
+b 0 o wary | {a} needs {op}. {a.He} won't make a fuss, so I'm making one. || {a}[이] {op_ko} 수술을 받아야 해요. 본인이 가만있으니 저라도 난리를 쳐야죠.
+b 0 o tired | It's {a}. It's {op}. 'There's others worse,' {a.he} says, and folds the letter up small. || {a} 때문에요. {op_ko} 수술이요. ‘더 급한 사람도 많아’ 하면서 편지를 조그맣게 접어요.
+b 0 o wary | I ring the hospital on Mondays, about {a}. It's {op}. We're on first names, the desk and me, and no nearer a date. || 월요일마다 {a} 때문에 병원에 전화해요. {op_ko} 수술이요. 접수 직원이랑 서로 이름까지 아는데, 날짜는 그대로예요.
+b 1/done o calm | {a}'s had it done. {a.He}'s a terrible patient. {a.He} apologises to the chair. || {a}[이] 수술했어요. 환자로는 빵점이에요. 의자한테도 사과하거든요.
+b 1/late o angry | They sent {a} home from {op}, with {a.his} slippers on. I rang {doc}'s secretary, and I used my telephone voice. || {op_ko} 수술 하러 간 {a}[을] 실내화 차림으로 돌려보냈어요. {doc_ko} 비서한테 전화해서 정식으로 따졌죠.
+a 0 h | {o}'s still waiting on {op}. Since {y1}! You could learn to do it yourself. || {o}[은] {op_ko} 수술을 여태 기다린대요. {y1}년부터요! 차라리 배워서 직접 하겠어요.
+a 1/done h | {o}'s had {op}. {o.He} showed me. I hadn't asked. || {o}[이] {op_ko} 수술을 했대요. 보여 주더라고요. 보여 달란 말은 안 했는데.
+a 1/late h | They cancelled {o} on the morning of it. {o.He}'d had {o.his} hair cut. || 수술 당일 아침에 {o}[을] 취소시켰대요. 이발까지 했는데 말이죠.
+a 0 h | {o}'s down for {op}. {b} rings them up every week, and {o.he}'s number {n2}. || {o}[이] {op_ko} 수술을 기다린대요. {b}[이] 매주 전화하는데 {n2}번이래요.
+
+== big_house
+a 0 o calm | There's just me at {street} since {y1}. {n1} rooms, and I live in two of them and visit the others. || {y1}년부터 {street} 집에 혼자예요. 방이 {n1}개인데 둘만 쓰고, 나머지는 가끔 들러 보죠.
+a 0 s | {b} thinks I should sell, and go to {there}. {b.He}'s got a leaflet. It's got a photograph of somebody laughing at a salad. || {b}[은] 집을 팔고 {there_ko}[으로] 가래요. 안내 책자도 가져왔어요. 샐러드를 보고 웃는 사람 사진이 있더라고요.
+a 0 s | I could sell {street}, and go to {there}. The leaflet's got a photograph of somebody laughing at a salad. || {street} 집을 팔고 {there_ko}[으로] 갈까 해요. 안내 책자에 샐러드를 보고 웃는 사람 사진이 있더라고요.
+a 0 d | They've a place from {d1}. I'd have to choose what comes. {thing} won't go through the door. || {d1}부터 자리가 있대요. 뭘 가져갈지 골라야 해요. {thing_ko}[은] 그 문으로 안 들어가요.
+a 0 c | {c} comes on Thursdays, for the crossword. {c.He} has {late}'s chair. I moved the chair first. || 목요일마다 {c}[이] 십자말풀이를 하러 와요. {late_ko} 의자에 앉죠. 그 전에 의자 자리를 옮겨 놨어요.
+a 0 t | I talk to {late}. I tell {late.him} what things cost now. {late.He} wouldn't believe it. || {late_ko}한테 말을 해요. 요즘 물건값을 알려 주죠. 안 믿을 거예요.
+a 1/stay o cheerful | I'm staying put at {street}. I've told {b}. I've shut two doors and I don't visit. || {street}에 그냥 살기로 했어요. {b}한테도 말했고요. 방 두 개는 문을 닫고, 이제 안 들러요.
+a 1/stay d | -
+a 1/go o tired | I've said yes to {there}. I go on {d2}. I've been saying goodbye to the stairs, one at a time. || {there_ko}[으로] 가기로 했어요. {d2}에요. 계단 하나하나에 작별 인사를 하고 있죠.
+a 1/go d | -
+a 2/stay o calm | I've let the back room at {street}, to a lad from the college. He hums. It's {late}'s tune, and he doesn't know. || {street} 뒷방을 전문학교 학생한테 세놨어요. 콧노래를 부르는데, 그게 {late_ko}[이] 부르던 곡이에요. 걔는 모르죠.
+a 2/go o calm | It's warm at {there}. I had salad on {d3}. I looked at it. || {there_ko}[은] 따뜻해요. {d3}에 샐러드가 나왔어요. 가만히 쳐다봤죠.
+b 0 o wary | {a}'s on {a.his} own in that house on {street}, {n1} rooms. I ring at six, and I count the rings. || {a}[이] {street}의 방 {n1}개짜리 집에 혼자 계세요. 여섯 시마다 전화하면서 신호음을 세요.
+b 0 d | I've put {a}'s name down at {there}, for {d1}. I haven't told {a.him} I've signed it. || {there_ko}에 {a} 이름을 올려놨어요, {d1}[으로요]. 서명까지 한 건 아직 말씀 못 드렸어요.
+b 1/stay o calm | {a} won't move. {a.He} said 'I've shut two doors for you', as if that was {there}. || {a}[은] 안 가신대요. ‘널 봐서 방 두 개는 닫았다’ 하시더라고요.
+b 1/go o tired | {a} goes on {d2}. {a.He} gave me {thing}, and I've nowhere to put it, and I took it. || {a}[이] {d2}에 옮기세요. {thing_ko}[을] 주셨는데, 놓을 데도 없으면서 받아 왔어요.
+a 0 h | {o} rattles about in that house on {street}. {n1} rooms! And {c}'s bicycle outside, of a Thursday. || {o}[은] {street} 그 큰 집에 혼자 살아요. 방이 {n1}개나 되는데! 목요일이면 {c} 자전거가 문 앞에 서 있고요.
+a 1/stay h | {o}'s not going anywhere. {b} brought a leaflet, and it's under a leg of the table. || {o}[은] 어디 안 간대요. {b}[이] 갖다준 안내 책자는 식탁 다리를 받치고 있더라고요.
+a 1/go h | {street} won't be the same, when {o} goes to {there}. Who'll take in the parcels? || {o}[이] {there_ko}[으로] 가면 {street}[도] 달라지겠죠. 이제 소포는 누가 받아 주나요?
+
+== visa
+a 0 o wary | I'm trying to bring {b} here from {from}. {b.He}'s {n1}. There's a form, and the form has a form. || {from_ko}에 있는 {b}[을] 데려오려고 해요. {n1}살이에요. 서류가 있고, 그 서류를 위한 서류가 또 있죠.
+a 0 s | They want proof I'm {b.his} {kin}. I've a photograph from {y1}, all of us on a wall. They want a stamp on it. || 제가 {b}[의] {kin_ko}[이라는] 증거를 대래요. {y1}년에 온 식구가 담에 앉아 찍은 사진이 있는데, 거기 도장이 있어야 한대요.
+a 0 d | The solicitor wants {m1} by {d1}, to try once more. Or I send {b} the {m1} and {b.he} stays, and eats. || 한 번 더 해 보려면 {d1}까지 변호사한테 {m1}[을] 줘야 해요. 아니면 그 돈을 {b}한테 보내서, 거기서 먹고살게 하든지요.
+a 0 t tired | {b} thinks I'm not trying, and it's cost {m1} so far. I can hear it in how {b.he} says 'never mind'. || 여태 {m1}[이나] 들었는데, {b}[은] 제가 애를 안 쓰는 줄 알아요. ‘괜찮다’ 하는 말투에서 들리죠.
+a 1 o wary | I paid. It's with a man in Croydon now. {c} read me the letter twice, to see if it got better. || 돈을 냈어요. 이제 크로이던의 어떤 사람 손에 달렸죠. {c}[이] 편지를 두 번 읽어 줬어요. 두 번째는 나을까 봐서요.
+a 1 d | -
+a 2/yes o cheerful | {b}'s coming. {d2}, the twenty to nine flight. I've painted the room, and it's got nothing in it but a coat. || {b}[이] 와요. {d2} 여덟 시 사십 분 비행기로요. 방을 칠했어요. 아직 외투 한 벌뿐이지만요.
+a 2/no o angry | They said no, on {d2}. They 'were not satisfied'. I've never satisfied anyone so little for {m1}. || {d2}에 안 된다고 왔어요. ‘충분히 납득하지 못했다’고요. {m1} 주고 이렇게 납득 못 시키기도 처음이에요.
+a 2/no d | I can go, and see {b}, and maybe not be let back in. I've got the ticket price in my head all day. || 제가 {b}[을] 보러 갈 수도 있죠. 다시 못 들어올지도 모르지만요. 온종일 비행깃값이 머리에서 안 떠나요.
+k 0 o calm | We're getting {b} from {from}. I've only met {b.him} on the phone. {b.He} says my name really nicely. || {from_ko}에서 {b}[이] 올 거예요. 전화로만 만나 봤어요. 제 이름을 진짜 예쁘게 불러요.
+a 0 h | {o}'s been two years trying to get {b} over from {from}. {m1} it's cost, and all {o.he}'s got is a better class of letter. || {o}[이] {from_ko}에서 {b}[을] 데려오려고 이 년째래요. {m1}[이나] 썼는데, 돌아온 건 점잖은 편지뿐이죠.
+a 2/yes h | {o}'s {b} is here! They stood in the street and nobody could get past, and nobody minded. || {o}네 {b}[이] 왔어요! 길 한복판에 서 있는데 아무도 못 지나가고, 아무도 뭐라 안 했어요.
+a 2/no h | They turned {o}'s {b} down. {o.He} still went to work. I don't know how you do that. || {o}네 {b}[이] 거절당했대요. 그런데도 일하러 나왔더라고요. 어떻게 그럴 수 있는지.
+a 0 h | {o}'s to find {m1} by {d1} to get {b} here. They want proof of what anyone could see. || {o}[이] {b}[을] 데려오려면 {d1}까지 {m1}[이] 있어야 한대요. 누가 봐도 아는 걸 증명하라면서요.
+
+== back_home
+a 0 o wary | {b}'s not well, in {from}. {c} rang on {d0}, and started with the weather. || {from_ko}에 계신 {b}[이] 편찮으세요. {d0}에 {c}[이] 전화했는데, 날씨 얘기부터 꺼내더라고요.
+a 0 o tired | It's {b}, in {from}. I keep the phone where I can hear it, and I pick it up now and then to see if it's working. || {from_ko}에 계신 {b} 때문에요. 전화기를 소리 들리는 데 두고, 고장 안 났나 가끔 수화기를 들어 봐요.
+a 0 s | I've not been back to {from} since {y1}. {b} still asks, every letter since, if I'm warm enough in {street}. || {y1}년 뒤로 {from_ko}에 못 가 봤어요. {b}[은] 편지마다 {street}[은] 춥지 않으냐고 물으세요.
+a 0 d | It's {m1} to go, or {m1} to send for the hospital, and I've to say by {d1}. I haven't got {m1} twice. || {d1}까지 정해야 해요. 가는 데 {m1}, 병원비로 보내도 {m1}인데, 두 번 낼 돈은 없죠.
+a 0 t | {c} said 'do as you think best'. {c.He}'s been saying it since I left. || {c}[이] ‘알아서 해’ 하더라고요. 제가 떠난 날부터 그 소리예요.
+a 1/go o tired | I'm going, on {d1}. I've bought {b} a cardigan, and I'm wearing it, to get it on the plane. || {d1}에 가요. {b} 드릴 스웨터를 샀는데, 짐이 넘쳐서 제가 입고 타려고요.
+a 1/go d | -
+a 1/send o wary | I sent the money. {c} rang to say it had come. {c.He} didn't say anything else, for quite a long time. || 돈을 보냈어요. {c}[이] 받았다고 전화했죠. 그러고는 한참 아무 말도 안 하더라고요.
+a 1/send d | -
+a 2/go o calm | I got back on {d2}. {b} knew me. {b.He} said I'd got thin, and said it to {c}. || {d2}에 돌아왔어요. {b}[이] 저를 알아보셨어요. {c}한테 제가 말랐다고 하시더라고요.
+a 2/go o calm | I got back on {d2}. {b} knew me. We sat, and the tea went cold, and it was the best tea. || {d2}에 돌아왔어요. {b}[이] 저를 알아보셨죠. 말없이 앉아 있다가 차가 식었는데, 그게 제일 맛있는 차였어요.
+a 2/send o tired | {b} died on {d2}. I heard it in a phone box on {street}, with somebody waiting. || {d2}에 {b}[이] 돌아가셨어요. {street} 공중전화에서 들었죠. 뒤에 기다리는 사람이 있었어요.
+a 0 h | {o}'s had bad news from {from}. {o.He} says it's nothing. {o.He}'s counting on {o.his} fingers. || {o}[이] {from_ko}에서 안 좋은 소식을 들었대요. 별일 아니라면서 손가락으로 뭘 세고 있더라고요.
+a 1/go h | {o}'s flying to {from} on {d1}. We had a whip-round. {o.He} looked at the envelope as if it was a bird. || {o}[이] {d1}에 {from_ko}[으로] 간대요. 돈을 좀 모아 줬더니, 봉투를 다친 새 보듯 들여다보더라고요.
+a 2/send h | {o} lost {b}, over in {from}. You don't know what to do. I took the bins out for {o.him}. || {o}[이] {from_ko}에서 {b}[을] 여의었대요. 어떻게 해야 할지 모르겠어서, 쓰레기통을 내다 줬어요.
+a 0 h | {o}'s to find {m1} by {d1}. It's {b}, over in {from}, and it isn't good. || {o}[이] {d1}까지 {m1}[을] 구해야 한대요. {from_ko}에 있는 {b} 때문인데, 상태가 안 좋대요.
+
+== strain
+a 0 o calm | We're ticking along. {b} had a cold. || 그럭저럭 지내요. {b}[이] 감기에 걸렸었고요.
+a 0 o tired | {b} and I had our tea last night. It was very nice. You could hear the clock. || 어제저녁엔 {b}[이랑] 저녁을 먹었어요. 맛있었어요. 시계 소리가 다 들리더라고요.
+a 0 c tired | {b} and I haven't had a proper talk since {when}. It's all 'have you got the keys'. || {when} 이후로 {b}[이랑] 제대로 얘기한 적이 없어요. ‘열쇠 챙겼어?’가 다예요.
+a 0 t tired | It's {root}, and {b} and I never talk about it. We're so careful we could carry eggs. || {root_ko} 때문인데, {b}[이랑] 저는 절대 그 얘기를 안 해요. 달걀이라도 나르는 것처럼 조심조심 살아요.
+a 0 s | It's {n1} years with {b}. There's {what}, and the way {b.he} laughs in another room. || {b}[이랑] {n1}년을 살았어요. {what_ko}[도] 있고, 옆방에서 들리는 웃음소리도 있죠.
+a 0 d | {c} has a spare room. I've got as far as knowing which bag. I said I'd see how things were on {d1}. || {c}네 빈방이 있어요. 어느 가방을 쌀지까지는 정했죠. {d1}까지만 두고 보려고요.
+a 1/left c tired | I'm at {c}'s since {d1}. {b} thinks it's for a few days. I took the good scissors. || {d1}부터 {c}네 있어요. {b}[은] 며칠인 줄 알아요. 좋은 가위를 챙겨 왔는데 말이죠.
+a 1/left o calm | I'm stopping with {c} for a bit, on {street}. It's handier for work. || 당분간 {street}에 있는 {c}네서 지내요. 출퇴근하기 편해서요.
+a 1/left d | {b} rang, on {d2}, and said the boiler was making the noise. It isn't about the boiler. I've to say if I'm coming to look at it. || {d2}에 {b}[이] 보일러에서 또 소리가 난다고 전화했어요. 보일러 얘기가 아니죠. 보러 갈지 말지 답해야 해요.
+a 1/talk o calm | {b} and I had it out, on {d1}. It took till two. The neighbours could've joined in. || {d1}에 {b}[이랑] 다 털어놓고 얘기했어요. 새벽 두 시까지요. 옆집도 끼려면 낄 수 있었을걸요.
+a 1/talk d | -
+a 2/left o calm | I went and looked at the boiler, on {d3}. We both looked at it. It was fine. || {d3}에 보일러를 보러 갔어요. 둘이서 같이 봤죠. 멀쩡하더라고요.
+a 2/talk o cheerful | {b} and I went to the pictures on {d3}. It was a terrible film, and we held hands, to get through it. || {d3}에 {b}[이랑] 영화를 봤어요. 영화가 어찌나 형편없던지, 손을 꼭 잡고 버텼죠.
+b 0 o calm | {a}'s fine. We're fine. {a.He}'s taken up walking. || {a}[은] 잘 지내요. 우리 잘 지내요. 요즘 산책을 시작했더라고요.
+b 0 o wary | Ask {a}. {a.He}'ll tell you we're fine. || {a}한테 물어보세요. 괜찮다고 할 거예요.
+b 0 t tired | I know which bag {a} would take. I moved it, and put it back. || {a}[이] 떠난다면 어느 가방을 들지 알아요. 다른 데로 치웠다가, 도로 갖다 놨죠.
+b 1/left c tired | {a}'s at {c}'s. {a.He} took the good scissors, and left the comb. I've been working out which one counts. || {a}[은] {c}네 있어요. 좋은 가위는 가져가고 빗은 두고 갔더라고요. 어느 쪽이 진심인지 생각 중이에요.
+b 1/talk o calm | {a} and I cleared the air, on {d1}. It turns out we'd both been polite about the same thing. || {d1}에 {a}[이랑] 속을 다 털어놨어요. 알고 보니 똑같은 일로 서로 눈치만 봤더라고요.
+b 2/left o cheerful | {a} came to look at the boiler on {d3}, and stayed for {a.his} tea, and it's a week. || {d3}에 {a}[이] 보일러를 보러 왔다가 저녁을 먹었는데, 그게 일주일이 됐어요.
+k 0 o wary | {a} and {b} are being really nice to each other. It's horrible. || {a}[이랑] {b}[이] 서로 엄청 친절해요. 무서울 정도로요.
+k 1/left o tired | {a}'s staying at {c}'s. It's for work. I'm not six. || {a}[은] {c}네서 지내요. 일 때문이래요. 저 여섯 살 아니거든요.
+k 2 o cheerful | {a} and {b} had a row about the dishes, a normal one. I turned the telly down so I could hear it. || {a}[이랑] {b}[이] 설거지로 싸웠어요, 평범하게요. 그게 듣고 싶어서 텔레비전 소리를 줄였어요.
+a 0 h | {o} and {b}. I'm not saying anything. But I heard nothing at all through that wall for a week, and that's not natural. || {o}[이랑] {b} 말이에요. 딱히 할 말은 없는데, 벽 너머가 일주일째 조용해요. 그게 더 이상하죠.
+a 1/left h | {o}'s at {c}'s with a bag. 'Handy for work.' It's further. || {o}[이] 가방을 들고 {c}네 와 있대요. ‘출근하기 편해서’라는데, 거기가 더 멀거든요.
+a 1/talk h | {o} and {b} had words, on {d1}, till two in the morning. We put the kettle on. || {d1}에 {o}[이랑] {b}[이] 새벽 두 시까지 다퉜어요. 우린 차를 끓여 놓고 들었죠.
+a 2 h | {o} and {b} are arm in arm again. You'd think they'd invented it. || {o}[이랑] {b}[은] 다시 팔짱을 끼고 다녀요. 자기들이 발명한 줄 아나 봐요.
+
+== match2
+a 0 o wary | {b} has met somebody. {c}. {c.He}'s {cof}, and we're {aof}. {b} told me on {d0}, with the car running. || {b}[이] 만나는 사람이 있대요. {c}[이요]. {cof_ko} 집안이고, 우린 {aof_ko} 집안이죠. {d0}에 차 시동을 켜 놓은 채로 말하더라고요.
+a 0 o tired | {b}'s bringing somebody home. {c}. I've washed the curtains, and I couldn't tell you why. || {b}[이] 누굴 데려온대요. {c}[이라고]. 커튼을 다 빨았는데, 왜 빨았는지는 저도 모르겠어요.
+a 0 s | My mother would have turned to the wall about {c}. I'm not my mother. I've got her apron on. || {c} 얘기를 들으셨으면 우리 어머니는 벽을 보고 돌아누우셨을 거예요. 전 우리 어머니가 아니죠. 어머니 앞치마를 두르고 있긴 하지만요.
+a 0 d | They want to bring {c} on {d1}, to eat with us. Do I cook what we have, or what {c.he}'s used to? || {d1}에 {c}[을] 데려와 같이 밥을 먹겠대요. 우리 음식을 할까요, 그 사람이 먹던 걸 할까요?
+a 0 t | I said something to {b} in {when}, about 'that sort of person'. {b.He} was already seeing {c}. {b.He} just nodded. || {when}[에] {b}한테 ‘그런 사람들’ 어쩌고 한 적이 있어요. 그땐 이미 {c}[을] 만나고 있었던 거죠. 그냥 고개만 끄덕이더라고요.
+a 1 o calm | {c} came, on {d1}. {c.He} ate three helpings, and asked who the woman in the photograph was. Nobody asks. || {d1}에 {c}[이] 왔어요. 세 그릇이나 먹고, 사진 속 여자분이 누구냐고 묻더라고요. 아무도 안 묻는 건데.
+a 1 d | {b} says there's going to be a wedding, and two sorts of aunt. I've to tell {rel}, and I've to do it before somebody on a bus does. || {b}[이] 결혼하겠대요. 양쪽 이모님들까지 다 모시고요. 버스 탄 누군가가 먼저 말하기 전에 {rel_ko}한테 제가 알려야 해요.
+a 2 o cheerful | It's to be in the spring. {c} rang me, not {b}, about the menu. We were an hour. || 봄에 식을 올려요. {b} 말고 {c}[이] 직접 음식 때문에 전화했어요. 한 시간이나 얘기했죠.
+c 0 o wary | I'm seeing {b}. {b}'s people are {aof}, and mine are {cof}, and {b} and I are just hungry. || {b}[이랑] 만나고 있어요. 그쪽은 {aof_ko} 집안, 우린 {cof_ko} 집안인데, 저희 둘은 그냥 배고픈 사람들이죠.
+c 0 o calm | I've learned {b}'s street by its curtains. They move when I come up it. || {b}네 골목은 커튼으로 외웠어요. 제가 지나가면 움직이거든요.
+c 0 d | I'm to go there on {d1} and eat with {a}. I've to decide what to do about my hands. || {d1}에 가서 {a}[이랑] 같이 밥을 먹어야 해요. 손을 어떻게 둘지부터 정해야죠.
+c 0 t wary | {a} looked at me once in the street, and I smiled, and I don't think {a.he} knew who I was. I did. || 길에서 {a}[이] 저를 쳐다봐서 웃어 드렸어요. 누군지 모르셨을 거예요. 전 알았지만요.
+c 1 o cheerful | {a} gave me the big plate, on {d1}. {b} went red. I didn't know, and I ate the lot. || {d1}에 {a}[이] 저한테 큰 접시를 주셨어요. {b} 얼굴이 빨개지더라고요. 전 모르고 다 먹었죠.
+c 2 o cheerful | {b} and I are getting married in the spring. {a} rings me up, about rice. || 봄에 {b}[이랑] 결혼해요. {a}[이] 쌀 얘기로 저한테 전화하세요.
+b 0 o wary | I'm going out with {c}. My family's {aof}. It shouldn't be a sentence with a 'but' in it. || {c}[이랑] 사귀어요. 우리 집은 {aof_ko} 집안이고요. ‘그런데’가 붙을 말은 아닌데 말이죠.
+b 0 o cheerful | {c} laughs with {c.his} whole face. I've not told them at home that that's the reason. || {c}[은] 온 얼굴로 웃어요. 그게 이유라고 집에는 아직 말 못 했어요.
+b 0 d | I'm taking {c} home on {d1}. I've told {c} what not to say, and it's nearly everything. || {d1}에 {c}[을] 집에 데려가요. 하면 안 될 말을 알려 줬는데, 거의 전부예요.
+b 1 o cheerful | {a} gave {c} the big plate. You don't know what that means. We do. || {a}[이] {c}한테 큰 접시를 줬어요. 무슨 뜻인지 모르시겠지만, 우린 알아요.
+b 2 o cheerful | We're getting married in the spring. {a} and {c} talk on the telephone. About me, I think. || 봄에 결혼해요. {a}[이랑] {c}[이] 전화 통화를 해요. 제 얘기 같아요.
+a 0 h | {o}'s {b} is walking out with {c}, and {o}'s gone very quiet, for {o}. || {o}네 {b}[이] {c}[이랑] 사귄대요. {o}[이] 그 사람답지 않게 아주 조용해졌어요.
+a 2 h | There's to be a wedding, {o}'s {b} and {c}. Two sorts of music. I've said I'll dance to either. || {o}네 {b}[이랑] {c}[이] 결혼한대요. 음악도 두 가지래요. 전 뭐든 추겠다고 했죠.
+a 0 h | {b}'s courting, and it's {c}, and {o} heard it from me, which I'm sorry for. || {b}[이] {c}[이랑] 사귄대요. {o}[이] 그걸 저한테 듣고 알았어요. 미안한 일이죠.
+
+== going
+a 0 o cheerful | {b}'s got a place at {uni}, for {subj}, if the grades come. Nobody's gone from our house before. || {b}[이] 점수만 나오면 {uni_ko} 대학에 가요. {subj_ko}[을] 한대요. 우리 집에선 처음이죠.
+a 0 s | It's {m1} a year to keep somebody in {uni}, and I bring home {m2} a week. I've done it in pencil. || {uni_ko}에서 지내려면 일 년에 {m1}[이] 드는데, 제가 버는 건 일주일에 {m2}[이에요]. 연필로 계산해 봤죠.
+a 0 d | I can take the extra shift at {firm}, or tell {b} to try for somewhere {b.he} can come home from. By {d1}. || {firm}에서 일을 더 하든지, {b}한테 집에서 다닐 만한 데로 바꾸라고 하든지, {d1}까지 정해야 해요.
+a 0 t | I don't understand what {subj} is. I looked it up, at the library, and I still don't, and I put the book back upside down. || {subj_ko}[이] 뭔지 모르겠어요. 도서관에서 찾아봤는데도 모르겠더라고요. 책을 거꾸로 꽂아 놓고 왔죠.
+a 1/yes o cheerful | {d2}, it came. {b} read it on the stairs, and I knew by the stairs. || {d2}에 결과가 왔어요. {b}[이] 계단에서 읽었는데, 계단 소리로 알았죠.
+a 1/yes d | -
+a 1/no o tired | {b} missed it by one grade, on {d2}. {b.He} said 'never mind', to me. || {d2}에 {b}[이] 한 등급 차이로 떨어졌어요. 저한테 ‘괜찮아요’ 하더라고요.
+a 1/no d | {b} can try again, or {firm2} would start {b.him} on {d3}. I'm not going to say which, and {b.he} keeps looking at me. || 다시 해 보든지, {d3}부터 {firm2}에 나가든지예요. 전 말 안 하려고요. 자꾸 저를 쳐다보지만.
+a 2/yes o tired | We drove {b} up on {d3}. I made the bed. {b.He} let me. || {d3}에 {b}[을] 데려다줬어요. 침대를 정리해 줬는데, 가만히 두더라고요.
+a 2/no o calm | {b}'s sitting it again. {b.He} works at the kitchen table, and we eat round {b.him}. || {b}[이] 다시 준비해요. 부엌 식탁에서 공부하니까, 우린 그 둘레에서 밥을 먹죠.
+b 0 o wary | I've got a place to do {subj} at {uni}. I need {grade}. {a} tells people on buses. || {uni_ko} 대학 {subj_ko}과에 조건부로 붙었어요. {grade_ko}[을] 받아야 해요. {a}[은] 버스에서 자랑하고 다녀요.
+b 0 t wary | I heard {a} doing the sums. {m1}. I could just not go. I could say I'd changed my mind. || {a}[이] 계산하는 소리를 들었어요. {m1}[이래요]. 그냥 안 간다고, 마음이 바뀌었다고 할까 봐요.
+b 1/yes o cheerful | I got in! {grade}! I had to read it to the banister. || 붙었어요! {grade_ko}[이요]! 난간한테 먼저 읽어 줬어요.
+b 1/no o tired | I missed it. One grade. {a} made a cake anyway, and we both looked at it. || 떨어졌어요. 한 등급 차이로요. {a}[이] 그래도 케이크를 구워 줬는데, 둘이서 쳐다만 봤어요.
+b 2/yes o wary | I go on {d3}. I've got a saucepan. || {d3}에 떠나요. 냄비는 챙겼어요.
+b 2/no o calm | I'm doing {subj} again. I know where I went wrong. It was June. || {subj_ko}[을] 다시 준비해요. 어디서 틀렸는지 알아요. 유월에 틀렸죠.
+a 0 h | {o}'s {b} is off to {uni}, to do {subj}. {o.He}'s told everyone but {b} how proud {o.he} is. || {o}네 {b}[이] {uni_ko}에 {subj_ko} 공부하러 간대요. {b}만 빼고 온 동네에 자랑했더라고요.
+a 1/no h | {o}'s {b} didn't get {uni}. I sent a card with a boat on it. What do you put? || {o}네 {b}[이] {uni_ko}에 떨어졌대요. 배 그림 카드를 보냈는데, 뭐라고 써야 할지 모르겠더라고요.
+a 0 h | {b} has a place at {uni}, if the marks come. {o}'s doing sums on envelopes. || {b}[이] 성적만 나오면 {uni_ko}에 간대요. {o}[은] 봉투마다 계산을 하고 있고요.
+
+== school
+a 0 o wary | It's {b}, at {school}. {trouble} I've to see {c} about it on {d1}. || {school} 다니는 {b} 때문이에요. {trouble_ko} {d1}에 {c}[을] 만나야 해요.
+a 0 o tired | The school rang. {school}. You go cold, don't you, when they say 'nothing to worry about'. {trouble} || {school}에서 전화가 왔어요. ‘걱정하실 일은 아니고요’ 하면 오히려 덜컥하잖아요. {trouble_ko}
+a 0 o wary | {b} used to tell me everything, all the way home. Now I get 'fine'. {trouble} || {b}[은] 집에 오는 내내 조잘대던 애예요. 요즘은 ‘괜찮아’가 다죠. {trouble_ko}
+a 0 o wary | I've got to go and sit on one of those little chairs, on {d1}, and talk to {c}. {trouble} || {d1}에 그 조그만 의자에 앉아서 {c}[이랑] 얘기해야 해요. {trouble_ko}
+a 0 s | {b}'s {n1}. If it goes on, {next}. And {b.he} used to run there in the mornings. || {b}[은] {n1}살이에요. 이대로 가면 {next_ko}. 전엔 아침마다 학교로 뛰어갔는데.
+a 0 d | {c} will want to know what we'd like done. I'd like it not to be happening. That's not on the form. || {c}[이] 어떻게 하면 좋겠느냐고 물을 텐데. 그런 일이 없었으면 좋겠어요. 서류에 그런 칸은 없지만요.
+a 0 t | I was just the same at {school}. I haven't told {b}. {c}'s going to look at me across that desk, and then at {b}, and see it. || 저도 {b}만 할 때 똑같았어요. 아직 말 못 했죠. {c}[이] 저랑 {b}[을] 번갈아 보면 알 거예요.
+a 1/ok o calm | {c} was all right, on {d1}. {c.He}'d noticed. {c.He} said 'leave it with me', and I think {c.he} meant it. || {d1}에 만난 {c}[은] 괜찮은 분이었어요. 벌써 알고 있더라고요. 맡겨 달라는데, 진심 같았어요.
+a 1/ok d | -
+a 1/move o wary | We're taking {b} out of {school}. {other} can have {b.him} from {d2}. {b} asked if {b.he}'d done something. || {b}[을] {school}에서 빼려고요. {d2}부터 {other}에서 받아 준대요. {b}[은] 자기가 뭘 잘못했냐고 묻더라고요.
+a 1/move d | -
+a 2 o cheerful | {b} brought somebody home for tea on {d3}. Two of them, laughing at a spoon. I went and stood in the hall. || {d3}에 {b}[이] 친구를 집에 데려왔어요. 둘이서 숟가락을 보고 웃더라고요. 전 복도에 나가 서 있었죠.
+b 0 o calm | {c}'s lessons are all right. {school}'s all right. || {c} 수업은 괜찮아요. {school}[도] 괜찮고요.
+b 0 o calm | School's school. I like the bell at the end. || 학교는 그냥 학교죠. 끝나는 종은 좋아요.
+b 0 o tired | It's all right. {school}. Can we talk about something else? || 괜찮아요, {school}[이요]. 딴 얘기 하면 안 돼요?
+b 0 o wary | {c} says I'm quiet. I'm not quiet. I'm just not saying anything. || {c}[이] 저더러 조용하대요. 조용한 게 아니라, 그냥 말을 안 하는 거예요.
+b 0 c wary | {mine} {a}'s going to see {c}. I said don't. || {mine_ko} {a}[이] {c}[을] 만나러 간대요. 가지 말라고 했는데.
+b 0 t tired | I go the long way, by {street}. I get there after the bell so there's nobody in the corridor. || {street}[으로] 멀리 돌아서 가요. 종 친 다음에 들어가면 복도에 아무도 없거든요.
+b 1/ok o calm | {c} moved me next to {f}. {f} draws horses. I do the legs. || {c}[이] 저를 {f} 옆자리로 옮겨 줬어요. {f}[은] 말을 그리고, 전 다리를 그려요.
+b 1/move o wary | I'm going to {other}, from {d2}. Nobody knows me there. That's the good bit and the bad bit. || {d2}부터 {other}에 다녀요. 거긴 저를 아는 애가 없어요. 좋은 점이자 나쁜 점이죠.
+b 2 o cheerful | {f} came to mine. We made a horse out of the clothes horse. || {f}[이] 우리 집에 놀러 왔어요. 빨래 건조대로 말을 만들었어요.
+a 0 h | {o}'s having trouble with {b}, at {school}. {b}'s a lovely child. {b.He} holds the gate for me. || {o}네 {b}[이] {school}에서 힘든가 봐요. 참 착한 애인데. 저만 보면 대문을 열어 줘요.
+a 2 h | {o}'s {b} has turned the corner. I heard {b.him} singing on {street}. It wasn't a hymn. || {o}네 {b}[이] 좋아졌나 봐요. {street}에서 노래하는 걸 들었어요. 찬송가는 아니었지만요.
+a 0 h | {b}'s not been going in to {school}. {o} found out from the school. || {b}[이] {school}에 안 갔대요. {o}[은] 학교에서 듣고 알았고요.
+
+== back_again
+a 0 o tired | {b}'s come home. {b.He}'s {n1}. {b.He} was {where}, and then on {d0} there was a taxi and two bin bags. || {b}[이] 집에 돌아왔어요. {n1}살인데요. {where_ko} 있다가, {d0}에 택시를 타고 쓰레기봉투 두 개를 들고 왔죠.
+a 0 s | I'd turned that room into {room}. {b} sleeps beside it. We don't mention it. || 그 방을 {room_ko}[으로] 꾸며 놨는데, {b}[이] 그 옆에서 자요. 서로 말은 안 하죠.
+a 0 d | It was to be a fortnight. I've to say something to {b} about money by {d1}, or it's for ever. || 두 주만 있는다고 했어요. {d1}까지 {b}한테 돈 얘기를 안 꺼내면 평생 갈 거예요.
+a 0 t | I like it. I hear the bath run and I like it. I'd never tell {b}. || 사실 좋아요. 목욕물 받는 소리가 들리면 좋거든요. {b}한텐 절대 말 안 하지만요.
+a 1/stay o calm | {b} pays {m1} a week, and puts the bins out. We shook hands on it. My own child. || {b}[이] 일주일에 {m1}[을] 내고 쓰레기도 내놔요. 악수까지 했죠. 제 자식인데요.
+a 1/stay d | -
+a 1/go o wary | {b}'s found a place, on {street2}, from {d2}. I said 'good'. I said it too quickly. || {b}[이] {d2}부터 {street2}에 방을 구했대요. ‘잘됐네’ 했는데, 너무 빨리 말했어요.
+a 1/go d | -
+a 2/stay o cheerful | {b} cooked on {d3}. I sat there like a visitor. It was an egg, but it was an egg on a plate. || {d3}에 {b}[이] 밥을 차렸어요. 전 손님처럼 앉아 있었죠. 달걀 하나였지만, 접시에 담긴 달걀이었어요.
+a 2/go o calm | {b} comes on Sundays now, and brings the washing. It's the best of both. || 이제 {b}[은] 일요일마다 빨래를 들고 와요. 그게 딱 좋아요.
+b 0 o tired | I'm back at {a}'s, on {street}, for now. I'm {n1}, and I've got a bedtime. || {a} 집에 돌아와 살아요. 당분간이요. {n1}살인데 자는 시간이 정해져 있죠.
+b 0 t tired | I owe {m2} on a card, and {ex} has the sofa. {a} hasn't asked. {a.He} just gives me the big potato. || 카드빚이 {m2}[이고], 소파는 {ex}[이] 가졌어요. {a}[은] 안 물어요. 그냥 큰 감자를 저한테 줘요.
+b 0 d | I've to find a place by {d1}, or find a way of asking {a} not to. || {d1}까지 방을 구하든지, {a}한테 안 나가도 되느냐고 물어볼 방법을 찾든지 해야 해요.
+b 1/stay o calm | I'm stopping on at {a}'s. I give {a.him} {m1} a week and {a.he} puts it in a jar with my name on. I've seen the jar. || 계속 {a} 집에 있기로 했어요. 일주일에 {m1}[을] 드리는데, 제 이름 적힌 병에 넣어 두시더라고요. 병을 봤어요.
+b 1/go o cheerful | I've got a room on {street2}. It's got a sink in it. {a} came to see it and wiped the sink. || {street2}에 방을 구했어요. 방 안에 개수대도 있죠. {a}[이] 보러 와서 그걸 닦고 가셨어요.
+a 0 h | {o}'s got {b} back. {n1}, with bin bags. {o.He} complains to everybody, and {o.he}'s bought a bigger saucepan. || {o}네 {b}[이] 돌아왔대요. {n1}살에 쓰레기봉투를 들고요. 온 동네에 투덜대면서, 냄비는 더 큰 걸로 샀더라고요.
+a 1 h | {o} and {b} have come to an arrangement. You can hear them being reasonable. || {o}[이랑] {b}[이] 합의를 봤대요. 서로 점잖게 구는 소리가 들려요.
+a 0 h | {b}'s home again, with {o}, since {d0}. {b.He} was {where}. || {b}[이] {d0}부터 {o} 집에 와 있대요. {where_ko} 있었다는데.
+
+== leaving
+a 0 o wary | There's work in {to}, for a {t}, {m1} a year. {b} says go, and says it very evenly, and goes on reading about {to}. || {to_ko}에 {t} 자리가 있어요, 일 년에 {m1}[이요]. {b}[은] 가래요. 아주 담담하게요.
+a 0 o calm | How do you pack a street? There's a job in {to}. {m1} a year. || 골목은 어떻게 싸 가죠? {to_ko}에 일자리가 났어요. 일 년에 {m1}[이래요].
+a 0 s | {c} is {n1}, and on {street}, and has never once said 'don't go'. {c.He} said 'you'll want a coat'. || {street}에 사는 {c}[은] {n1}세예요. 가지 말란 말은 한 번도 안 하세요. ‘외투가 필요하겠구나’ 하셨죠.
+a 0 s | Everything I've got is on {street}, and it'd go in one van to {to}. I measured it, by eye. || 제가 가진 건 다 {street}에 있는데, 트럭 한 대면 {to_ko}까지 다 실려 가요. 눈으로 재 봤죠.
+a 0 d | They'll keep it open in {to} till {d1}. After that it's somebody else's. || {to_ko}에서 {d1}까지 자리를 비워 두겠대요. 그 뒤엔 남의 자리죠.
+a 0 t | I took the letter from {to} out on the mole, on {d0}, to throw it in, and the wind brought it back. || {d0}에 방파제에서 {to_ko}에서 온 편지를 던져 버리려고 했는데, 바람이 도로 갖다주더라고요.
+a 1/go o wary | We've said yes. {d2}. I've started seeing the place. There's a lamp post I'd never noticed. || 가기로 했어요, {d2}에요. 갑자기 동네가 눈에 들어와요. 처음 보는 가로등이 있더라고요.
+a 1/go d | -
+a 1/stay o calm | I wrote and said no, on {d1}. {b} hung the washing out, singing. {b.He}'d been even for weeks. || {d1}에 안 간다고 편지를 썼어요. {b}[이] 노래하며 빨래를 널더라고요. 몇 주째 담담하던 사람이.
+a 1/stay o calm | I wrote and said no to {to}, on {d1}. I posted it, and I stood there in case it came out. || {d1}에 {to_ko}엔 안 간다고 편지를 보냈어요. 도로 나올까 봐 우체통 앞에 서 있었죠.
+a 1/stay d | -
+a 2/go o tired | The van's coming on {d3}. {c} gave me a coat. || {d3}에 이삿짐 차가 와요. {c}[이] 외투를 주셨어요.
+a 2/stay o calm | {b} heard how it is in {to}. It's nice. I had chips on the mole, and thought, well. || {b}[이] {to_ko} 소식을 듣고 왔어요. 좋다더라고요. 방파제에서 감자튀김을 먹으면서, 뭐 어때 싶었죠.
+b 0 o wary | {a}'s been offered {to}. I've said 'go' so nicely I nearly believed it. || {a}[이] {to_ko}에 일자리가 났어요. 어찌나 상냥하게 가라고 했는지, 저도 믿을 뻔했죠.
+b 0 o tired | {a} has a map of {to} on the kitchen table. You have to eat round it. I said what a nice map. || {a}[이] 부엌 식탁에 {to_ko} 지도를 펴 놨어요. 그 둘레에서 밥을 먹어야 하죠. 지도 참 좋다고 해 줬어요.
+b 0 t | If we go I'll never see {c2} again, not properly. {a} hasn't thought of that. I'm waiting to see if {a.he} does. || 가면 {c2}[을] 다시는 제대로 못 봐요. {a}[은] 그 생각을 못 했어요. 언제 떠올리나 기다리는 중이에요.
+b 1/go o tired | We're off to {to}, on {d2}. I've labelled everything 'kitchen'. || {d2}에 {to_ko}[으로] 가요. 상자마다 다 ‘부엌’이라고 써 놨어요.
+b 1/stay o cheerful | {a} said no to {to}! I mean, we're not going. I'm being calm about it. || {a}[이] {to_ko}[을] 거절했어요! 그러니까, 안 가요. 침착하게 말하는 중이에요.
+a 0 h | {o} might be off to {to}. {o.He} asked me what I'd do, and I told {o.him}, and I wish I hadn't. || {o}[이] {to_ko}[으로] 갈지도 모른대요. 저라면 어쩌겠느냐기에 대답해 줬는데, 괜히 그랬나 봐요.
+a 1/go h | {o}'s going, to {to}. That's another light out on {street}. || {o}[이] {to_ko}[으로] 간대요. {street}에 불 하나가 또 꺼지는 거죠.
+a 1/stay h | {o} turned down {to}. Good. Selfish of me, but good. || {o}[이] {to_ko}[을] 거절했대요. 잘됐죠. 이기적이지만, 잘됐어요.
+
+== shares2
+a 0 o wary | There's {m1} in shares coming from the Savings Bank, on the book {who} opened in {y1}. {b} says it's half {b.hers}. || {y1}년에 {who_ko}[이] 만든 저축은행 통장으로 주식 {m1}어치가 나와요. {b}[은] 절반이 자기 거래요.
+a 0 s | {b} and I never had anything to fall out over before. We'd nothing. We were very close. || {b}[이랑] 저는 전엔 다툴 거리가 없었어요. 가진 게 없었으니까요. 참 가까웠죠.
+a 0 d | It lands on {d1}. I want {want}, and {b} wants {want2}, and it won't do both. || {d1}에 들어와요. 전 {want_ko}, {b}[은] {want2_ko}[을] 원하는데, 둘 다는 안 돼요.
+a 1/split o calm | We halved it, {m2} each. We did it at the table, with a ruler, for some reason. || {m2}씩 반으로 나눴어요. 식탁에 앉아서, 왜인지 자까지 대고요.
+a 1/split d | -
+a 1/row o angry | {b} rang the bank behind my back, on {d1}. The girl put us both on the line at once. || {d1}에 {b}[이] 저 몰래 은행에 전화했어요. 직원이 실수로 둘을 한꺼번에 연결해 줬죠.
+a 1/row d | It's sitting there, {m1}, getting bigger, and neither of us will touch it. Somebody has to ring first. || {m1}[이] 그대로 불어나고 있는데 아무도 손을 안 대요. 누군가 먼저 전화해야죠.
+a 2/split o cheerful | We've got {want}, {m2} worth. {b} came to see it, and only said one thing. || {m2} 들여 {want_ko}[을] 장만했어요. {b}[이] 구경 와서 딱 한마디만 하더라고요.
+a 2/row o calm | {b} and I had it out in the {bank}, on {d2}. The girl gave us both a tissue, and a leaflet. || {d2}에 {bank}에서 {b}[이랑] 다 털어놓고 얘기했어요. 직원이 휴지를 한 장씩 주더라고요, 안내문도요.
+b 0 o wary | {a}'s got shares coming, {m1}, on {who}'s old book. I paid into that book. I had a paper round. || {a}한테 {who_ko} 통장으로 주식 {m1}어치가 나온대요. 저도 그 통장에 돈을 넣었어요. 신문 배달해서요.
+b 1/split o calm | {a} gave me half, {m2}. {a.He} ruled a line down the paper. Like {who} did with cake. || {a}[이] 절반을 줬어요, {m2}[이요]. 종이에 줄을 그어서요. {who_ko}[이] 케이크 나눠 줄 때처럼요.
+b 1/row o angry | It's not the {m1}. It's that {a} said 'my' book. || {m1} 때문이 아니에요. {a}[이] ‘내’ 통장이라고 해서 그래요.
+a 0 h | {o} and {b} are counting {m1} they haven't got yet. {who}'d have been ashamed. || {o}[이랑] {b}[이] 아직 들어오지도 않은 {m1}[을] 세고 있대요. {who_ko}[이] 보셨으면 부끄러워하셨을 거예요.
+a 1/split h | {o} went halves with {b}. You'd be surprised how few did. || {o}[은] {b}[이랑] 반씩 나눴대요. 그런 집이 얼마나 드문지 몰라요.
+a 1/row h | {o} and {b} aren't speaking, over {m1}. It's done more damage than the storm, that bank. || {m1} 때문에 {o}[이랑] {b}[이] 말을 안 한대요. 그 은행이 폭풍보다 더 많이 무너뜨렸어요.
+
+== street
+a 0 o wary | It's {scheme}, on {street}. It'll come within {n1} yards of my front step. || {street}에 {scheme_ko}[을] 한대요. 우리 집 문간에서 {n1}미터까지 와요.
+a 0 o angry | They've put a notice on the lamp post, on {street}. {scheme}. They've put it where you'd have to be nine foot tall. || {street} 가로등에 공고를 붙여 놨어요. {scheme_ko}[이래요]. 키가 삼 미터는 돼야 읽겠더라고요.
+a 0 s | I've been on {street} since {y1}. You'll get {harm}, and they've called it 'improvement'. || {y1}년부터 {street}에 살았어요. {harm_ko}[이] 생길 텐데, 그걸 ‘개선’이라고 부르더라고요.
+a 0 d | There's a meeting on {d1}. {b} wants me to speak. I've got it on a card. It says 'no', and then I've run out. || {d1}에 주민 모임이 있어요. {b}[이] 저더러 발언하래요. 카드에 적어 봤는데, ‘안 됩니다’ 다음이 생각 안 나요.
+a 0 t | {thing}, that's what it is, and I've only told {b}. I'd see it from the bed. I wouldn't say that at a meeting. || 사실은 {thing_ko} 때문인데, {b}한테만 말했어요. 침대에서 보이거든요. 모임에선 그런 말 못 하죠.
+a 1 o calm | I spoke, on {d1}. {n2} people. I said it about the drains. {b} squeezed my arm. || {d1}에 발언했어요. {n2}명 앞에서요. 하수구 얘기를 했는데, {b}[이] 제 팔을 꼭 쥐더라고요.
+a 1 d | {n3} of us on {street} want to stand in front of the digger, if it comes to that. I've to say if I'm one. || 여차하면 굴착기 앞에 서겠다는 사람이 {street}에 {n3}명이에요. 저도 낄지 정해야 해요.
+a 2/won o cheerful | They've dropped it. {d2}. {street} had a party, and nobody'd brought anything but sausage rolls. || {d2}에 취소됐어요. {street}에서 잔치를 했는데, 다들 소시지 빵만 가져왔더라고요.
+a 2/lost o tired | It's going through. {d2}, seven votes to five. The man shook hands with all of us. He had soft hands. || {d2}에 통과됐어요, 일곱 대 다섯으로요. 그 사람이 우리 모두와 악수했는데, 손이 참 곱더라고요.
+a 0 h | {o}'s up in arms about {scheme}. {o.He}'s been on {street} since {y1}, and {o.he}'s never been up in anything. || {o}[이] {scheme_ko} 때문에 들고일어났어요. {y1}년부터 {street}에 살면서 그런 적이 없는 사람인데.
+a 1 h | {o} stood up in front of {n2} people about {street}. {o.He} shook like a leaf, and {o.he} said it. || {o}[이] {street} 일로 {n2}명 앞에서 말했어요. 사시나무 떨듯 떨면서도, 할 말은 다 했죠.
+a 2/won h | It was {o} saved {street}, whatever the Courier says. || 신문엔 뭐라고 났든, {street}[을] 지킨 건 {o}[이에요].
+a 2/lost h | {o} took it hard about {street}. {o.He}'s bought thicker curtains. || {street} 일로 {o}[이] 많이 상심했어요. 두꺼운 커튼을 샀더라고요.
+a 0 h | It's {scheme}, on {street}, and it was {o} who read the notice through to the end. || {street}에 {scheme_ko} 얘기가 있잖아요. 공고문을 끝까지 읽은 사람이 {o}[이었어요].
+
+== pension
+a 0 o tired | It's {m1} a week, and the {bill} was {m2}. I sat down to read it, and I'm glad I did. || 연금이 일주일에 {m1}[인데] {bill_ko}[이] {m2}[이나] 나왔어요. 앉아서 읽길 잘했죠.
+a 0 o calm | I've done it on the back of an envelope. {m1} a week, and {m2} for the {bill}. I've tried it upside down. || 봉투 뒷면에 셈을 해 봤어요. 일주일에 {m1} 들어오는데 {bill_ko}[이] {m2}[이에요]. 거꾸로 놓고도 해 봤죠.
+a 0 o tired | I go to the library for the reading. The reading's by the radiator. || 도서관에는 책 읽으러 가요. 책은 난로 옆에 있고요.
+a 0 s | I wear my coat indoors till six. I tell {b} I'm just off out. || 여섯 시까지는 집에서도 외투를 입어요. {b}한텐 막 나가려던 참이라고 하죠.
+a 0 d | There's money I could claim, {b} says, {m3} a week. There's a form, and it asks what I've got left. I've to sign by {d1}. || 신청하면 일주일에 {m3}[을] 더 받는대요, {b} 말로는요. 가진 게 뭐가 남았는지 적으라는 서류인데, {d1}까지예요.
+a 0 t | I've {m4} in a tin, for the funeral. I'd sooner be cold than have them pass a hat round. || 장례비로 깡통에 {m4}[을] 모아 놨어요. 남들이 돈 걷게 하느니 추운 게 나아요.
+a 1/yes o calm | I signed it. A young woman came, and wrote down my rings. It's {m3} a week. I had the fire on, on {d2}, both bars. || 서명했어요. 젊은 여자가 와서 제 반지까지 적어 갔죠. 일주일에 {m3}[이에요]. {d2}엔 난로를 두 칸 다 켰어요.
+a 1/yes d | -
+a 1/no o wary | I sent the form back. I've managed since {y1} without anybody knowing what's in my drawers. || 서류는 돌려보냈어요. {y1}년부터 제 서랍에 뭐가 있는지 아무도 모르게 살았거든요.
+a 1/no d | I'll have to sell {thing}, then, before the winter. A man on {street} gives a fair price, they say. || 그럼 겨울 전에 {thing_ko}[을] 팔아야죠. {street}에 값을 제대로 쳐주는 사람이 있대요.
+a 2/yes o cheerful | I bought a whole cake on {d3}, and had {b} in. Not a slice. I didn't know what to do with my face. || {d3}에 케이크를 통째로 사서 {b}[을] 불렀어요. 한 조각 말고요. 표정을 어떻게 해야 할지 모르겠더라고요.
+a 2/no o tired | {thing} went, on {d3}. {m5}. There's a mark on the wall where it was. I've not put anything there. || {d3}에 {thing_ko}[을] 팔았어요. {m5} 받았죠. 있던 자리에 자국이 남았는데, 아무것도 안 놨어요.
+a 0 h | {o} sits in {o.his} coat, with the gas off. {o.He} said {o.he} was just going out. {o.He}'d no shoes on. || {o}[이] 가스를 끄고 외투를 입은 채 앉아 있더라고요. 막 나가려던 참이라는데, 맨발이었어요.
+a 1/yes h | {o}'s got {o.his} money at last. {o.He} gave me a biscuit, and watched me eat it. || {o}[이] 드디어 지원금을 받는대요. 저한테 과자를 주고는, 먹는 걸 지켜보더라고요.
+a 1/no h | {o} won't take a penny from them. I've stopped arguing. I take soup. || {o}[은] 한 푼도 안 받겠대요. 더는 안 다퉈요. 그냥 수프를 갖다주죠.
+a 0 h | There's {m3} a week {o} could have, and {o.he} won't ask for it. {b} got the form. || {o}[이] 신청만 하면 일주일에 {m3}[을] 더 받는데 안 한대요. 서류는 {b}[이] 받아다 줬고요.
+
+== fees
+a 0 o calm | I'm at {home} now. {b} sold the house on {street} to keep me in it, and tells me about the garden. || 전 이제 {home_ko}에 살아요. {b}[이] 여기 비용을 대려고 {street} 집을 팔고는, 정원 얘기만 해 줘요.
+a 0 s | It's {m1} a week. {m2} it fetched. I can still divide. || 일주일에 {m1}[이에요]. 집은 {m2}에 팔렸고요. 나눗셈은 아직 할 줄 알아요.
+a 0 d | {c} down the corridor wants us to go to the pier, the two of us, on {d1}. You're meant to sign out. I've been thinking about the word 'meant'. || 복도 끝 {c}[이] {d1}에 둘이서 부두에 가재요. 외출 서명을 해야 한다는데, 꼭 그래야 하나 생각 중이에요.
+a 0 t | I didn't like leaving {thing}. {b} said it wouldn't fit. It'd have fitted. || {thing_ko}[을] 두고 온 게 마음에 걸려요. {b}[은] 자리가 없다는데, 있었어요.
+a 1 o cheerful | We went, {c} and me. {d1}. We had a whelk each, and there was a search party. || {c}[이랑] 갔다 왔어요, {d1}에요. 소라를 하나씩 먹었는데, 여기선 수색대를 꾸렸더라고요.
+a 1 d | -
+a 2 o calm | {c}'s poorly. I sit with {c.him}. We don't say much. We say 'whelk'. || {c}[이] 많이 아파요. 곁에 앉아 있죠. 말은 별로 안 해요. ‘소라’ 하면 둘 다 웃어요.
+a 0 h | {o}'s at {home}, on {b}'s money, or {o.his} own, it's the same roof. {o.He} asked me how the hedge was. || {o}[은] {home_ko}에 있어요. {b}[이] 집을 팔아서요. 울타리는 잘 있느냐고 묻더라고요.
+a 1 h | {o} and {c} got out of {home}, on {d1}! They found them on the pier. Eating. || {d1}에 {o}[이랑] {c}[이] {home_ko}[을] 빠져나갔대요! 부두에서 찾았는데, 뭘 먹고 있더래요.
+
+== start_up
+a 0 o cheerful | I'm going to try it on my own. {idea}, on {street}. I've got a name for it, and {m1}, and {b} to talk me out of it. || 제 일을 해 보려고요. {street}에서 {idea_ko}[이요]. 이름도 지었고 {m1}[도] 있고, 말리는 {b}[도] 있죠.
+a 0 o wary | Tell me if it's daft. {idea}. I've got {m1}, and I'm about not to have it. || 황당한지 좀 들어 봐 주세요. {idea_ko}[이요]. {m1}[이] 있는데, 곧 없어질 참이거든요.
+a 0 o cheerful | I've had fifty cards printed, for {idea}. I've given out one, to {b}. || {idea_ko} 명함을 오십 장 찍었어요. {b}한테 한 장 줬고요.
+a 0 o calm | I do the sums at night, for {idea}. At night they come out lovely. || 밤마다 셈을 해 봐요. {idea_ko}[을] 해 보려고요. 밤에 하면 딱 맞아떨어지는데.
+a 0 o cheerful | Did you ever want to be the one who says when it's closing time? I do. {idea}. I've got {m1} towards it. || 문 닫는 시간을 직접 정해 보고 싶었던 적 있으세요? 전 있어요. {idea_ko}[이요]. 모은 돈은 {m1}[이고요].
+a 0 s | I'd have to give up {firm}, after {n1} years, with {m2} a month to find whatever happens. || {n1}년 다닌 {firm}[을] 그만둬야 해요. 무슨 일이 있어도 매달 나가는 돈이 {m2}[이고요].
+a 0 s | I'd be {n2}, starting, and {who} never left a job in {who.his} life, and says so. || 시작하면 {n2}살인데, {who_ko}[은] 평생 직장을 그만둔 적이 없다면서, 자꾸 그 말씀을 하세요.
+a 0 d | The {bank} will match the {m1}, if I sign by {d1}. {b} says 'it's your neck', and does the ironing at it. || {d1}까지 서명하면 {bank}에서 {m1}[을] 더 빌려준대요. {b}[은] ‘네 인생이지’ 하면서 다리미질만 해요.
+a 0 d | The {bank} will match the {m1}, if I sign by {d1}. I've practised my signature. It's got longer. || {d1}까지 서명하면 {bank}에서 {m1}[을] 더 빌려준대요. 서명 연습을 했더니 자꾸 길어지네요.
+a 1/go o wary | I've signed. {d1}. I handed my notice in at {firm}, and {c} said 'lucky you', and meant 'you fool'. || {d1}에 서명했어요. {firm}에 사표를 냈더니 {c}[이] ‘좋겠다’ 하는데, ‘바보’라는 뜻이더라고요.
+a 1/go d | -
+a 1/no o tired | I didn't sign for {idea}. I got to the door of the {bank} on {d1}, and somebody held it open for me, and that did it. || {idea_ko}[은] 서명 못 했어요. {d1}에 {bank} 문 앞까지 갔는데, 누가 문을 잡아 주더라고요. 그 순간 무너졌죠.
+a 1/no d | It'll be there next year, {idea}. I've to decide if I believe that, at {n2}. || 내년에 {n2}살이 돼도 {idea_ko}[을] 할 수는 있겠죠. 그 말을 믿을지 정해야 해요.
+a 2/go o cheerful | {n3} customers on {d2}. One of them was my mother. {n4}, then. || {d2}에 손님이 {n3}명 왔어요. 하나는 엄마였으니, {n4}명이죠.
+a 2/no o calm | I'm still at {firm}. I do it Sundays, small, for people I know. Don't tell the {bank}. || 아직 {firm}에 다녀요. 일요일에만 아는 사람들한테 조금씩 해요. {bank}엔 비밀이에요.
+a 0 h | {o} wants to chuck in {firm} and do {idea}. I said, on {street}? || {o}[이] {firm}[을] 때려치우고 {idea_ko}[을] 하겠대요. 전 그랬죠, {street}에서?
+a 1/go h | {o}'s only gone and done it. {idea}. I went in, and I bought something, and I didn't know what it was. || {o}[이] 정말 {idea_ko}[을] 시작했어요. 가서 하나 샀는데, 그게 뭔지는 모르겠더라고요.
+a 1/no h | {o} backed out, at the door of the bank. {o.He} told me it was the interest rate. || {o}[이] 은행 문 앞에서 돌아섰대요. 저한텐 금리 때문이라더라고요.
+a 0 h | It's to be {idea}, on {street}. {o}'s got {m1} and a name for it. || {o}[이] {street}에서 {idea_ko}[을] 한대요. {m1}[이랑] 가게 이름은 있다더라고요.
+
+== first_job
+a 0 o cheerful | I'm at {firm}, my first proper job. {m1} a week. I'm the one who gets the {fetch}. || {firm}에서 일해요. 첫 직장이죠. 일주일에 {m1}[이요]. {fetch_ko} 심부름은 제 몫이에요.
+a 0 s | It's a trial till {d1}. {b} watches how I {do}. {b.He} breathes in. || {d1}까지는 수습이에요. 제가 {do_ko} 걸 {b}[이] 지켜보면서 숨을 들이쉬어요.
+a 0 d | {f} and the rest are off on the {trip} in {when}. If I ask for the days, that's me the one who asked for the days. || {when}에 {f}[이랑] 친구들이 {trip_ko} 가요. 휴가를 달라고 하면, 전 휴가 달라고 한 애가 되겠죠.
+a 0 t | I broke something, in the first week. {m2}. It's behind the {behind}. || 첫 주에 뭘 부쉈어요. {m2}짜리요. {behind_ko} 뒤에 숨겨 놨어요.
+a 1/kept o cheerful | They've kept me on! {d1}. {b} said 'you'll do'. I've told nine people. || {d1}에 정식으로 뽑혔어요! {b}[이] ‘쓸 만하네’ 했어요. 아홉 명한테 말했죠.
+a 1/kept d | -
+a 1/out o tired | They let me go on {d1}. {b} said it wasn't me, it was the orders, and then {b.he} said some things that were me. || {d1}에 그만 나오래요. {b}[이] 제 탓이 아니라 일감 탓이라더니, 제 탓인 얘기를 몇 개 하더라고요.
+a 1/out d | {firm2} are taking on, and my {rel}'s spoken for me. I'd be '{rel}'s kid'. I've till {d2}. || {firm2}에서 사람을 뽑는데, {rel_ko}[이] 말을 넣어 줬어요. 들어가면 ‘누구네 애’가 되겠죠. {d2}까지 정해야 해요.
+a 2/kept o calm | There's a new one started at {firm}. I sent {o2} for the {fetch}. || {firm}에 신입이 들어왔어요. 이제 {fetch_ko} 심부름은 걔가 해요.
+a 2/out o calm | I'm at {firm2}. I am {rel}'s kid. It's not that bad. {rel} waves. || {firm2}에 다녀요. 진짜로 ‘누구네 애’가 됐죠. 그렇게 나쁘진 않아요. {rel_ko}[이] 손을 흔들어 줘요.
+a 0 h | {o}'s started at {firm}. In a tie! I changed that child's nappy. || {o}[이] {firm}에 다녀요. 제대로 차려입고요! 제가 기저귀를 갈아 준 애인데.
+a 1 h | They're pleased with {o}, or they're not, at {firm}. It depends which end of the counter you ask. || {firm}에서 {o}[을] 좋아한다나, 아니라나. 누구한테 묻느냐에 따라 달라요.
+a 0 h | {o}'s at {firm} now, on {m1} a week, and came out of the gate walking like {o.his} own father. || {o}[이] {firm}에서 일주일에 {m1} 받고 일해요. 나오는 걸음걸이가 딱 자기 아버지더라고요.
+
+== exams
+a 0 o wary | I've got {n1} exams, from {d1}. I'm all right except {subj}. It's {subj} everyone asks about. || {d1}부터 시험이 {n1}개예요. {subj_ko}만 빼면 괜찮아요. 다들 하필 {subj_ko}[을] 물어보죠.
+a 0 s | If I don't get {subj} I can't do {plan}, and {b}'s told people. || {subj_ko}[을] 못 넘기면 {plan_ko}[을] 못 해요. {b}[이] 벌써 다 말하고 다녔는데.
+a 0 d | {c} does extra {subj} on Thursdays. If I go, everyone'll know I go. || {c}[이] 목요일마다 {subj_ko} 보충을 해 줘요. 가면, 제가 다니는 걸 다들 알게 되죠.
+a 0 t | I don't want to do {plan}. I want to do {really}. I haven't said that out loud before. || 사실 {plan_ko}[은] 하기 싫어요. {really_ko}[을] 하고 싶어요. 소리 내어 말한 건 처음이에요.
+a 1 o tired | It's going on now. I had {subj} on {d1}. There was a wasp, and I got to know the wasp. || 시험 중이에요. {d1}에 {subj_ko}[을] 봤어요. 말벌이 한 마리 있었는데, 말벌이랑 친해졌죠.
+a 1 d | -
+a 2/pass o cheerful | I got it. {subj}. {d2}. {c} was by the gate, not looking at me, really hard. || {d2}에 {subj_ko} 합격했어요. {c}[이] 교문 옆에서, 저를 안 보는 척 엄청 애쓰고 있었어요.
+a 2/pass d | I've got to tell {b} about {really}. I've got the grades now. That makes it worse. || 이제 {b}한테 {really_ko} 얘기를 해야 해요. 점수까지 나왔으니 더 어렵죠.
+a 2/fail o tired | I got everything but {subj}, on {d2}. {b} said 'well, that's eight'. You could hear the nine. || {d2}에 {subj_ko}만 빼고 다 붙었어요. {b}[이] ‘그래, 많이 붙었네’ 하는데, 빠진 하나가 들리더라고요.
+a 2/fail d | I can sit {subj} again in November, or go to {firm}, who don't care. || 십일월에 {subj_ko}[을] 다시 보든지, 그런 거 안 따지는 {firm}에 가든지예요.
+a 3/pass o calm | I told {b}. About {really}. {b.He} didn't say anything, and then {b.he} said 'would you need a special bag?' || {b}한테 {really_ko} 얘기를 했어요. 한참 말이 없더니 ‘그러면 전용 가방이 필요하니?’ 하시더라고요.
+a 3/fail o calm | I've done {subj} again. I came out and rang nobody. I got chips. || {subj_ko}[을] 다시 봤어요. 나와서 아무한테도 전화 안 하고 감자튀김을 사 먹었죠.
+b 0 o wary | {a} has {n1} exams, from {d1}. I made a chart. {a} turned it over and drew on it. || {a}[이] {d1}부터 시험을 {n1}개 봐요. 계획표를 만들어 줬더니 뒷면에 그림을 그렸더라고요.
+b 0 t | I left school with nothing. I hear myself telling {a} it matters, and I sound like the man who told me. || 전 졸업장 하나 없이 나왔어요. {a}한테 중요하다고 말하다 보면, 저한테 그러던 선생이랑 똑같아요.
+b 2/pass o cheerful | {a} got {subj}. {d2}. I went and told the car. || {d2}에 {a}[이] {subj_ko}[을] 통과했어요. 차에 가서 혼자 소리 질렀죠.
+b 2/fail o tired | {a} missed {subj}. I said the wrong thing. I counted. || {a}[이] {subj_ko}에서 떨어졌어요. 제가 말을 잘못했죠. 개수를 셌거든요.
+a 0 h | {o}'s got exams coming. You see the light on till one. Then you see {o.him} in the chip shop. || {o}[이] 곧 시험이래요. 새벽 한 시까지 불이 켜져 있어요. 그러고는 튀김집에서 보이죠.
+a 0 h | {o}'s got {n1} exams from {d1}, and it's {subj} that's the trouble. || {o}[이] {d1}부터 시험이 {n1}개래요. {subj_ko}[이] 문제고요.
+
+== move_up
+a 0 o wary | I go up to {school} in September. {b}'s going to {other}. We've been in the same class since we were four. || 구월에 {school}에 가요. {b}[은] {other}에 가고요. 우린 네 살 때부터 같은 반이었어요.
+a 0 s | We've got a {thing}, me and {b}, and it needs two people. || {b}[이랑] 저랑 {thing_ko}[을] 하는데, 그건 둘이 있어야 돼요.
+a 0 d | We've got to decide who has {thing} when we split up, me or {b}. We've got till {d1}. || 갈라지면 {thing_ko}[을] 저랑 {b} 중에 누가 가질지 정해야 해요. {d1}까지요.
+a 0 t | I don't think I'm clever enough for {school}. {c} said I was. {c.He}'d have to say that. || 전 {school}에 다닐 만큼 똑똑하지 않은 것 같아요. {c}[은] 똑똑하대요. 그렇게 말할 수밖에 없겠죠.
+a 1 o scared | I start at {school} on {d2}. I've got the wrong sort of bag. I can tell already. || {d2}에 {school}에 가요. 가방을 잘못 샀어요. 벌써 알겠어요.
+a 1 d | -
+a 2 o calm | {school}'s all right. I sit next to somebody called {f}. I told {b}, and {b} said 'oh'. || {school}[은] 괜찮아요. {f}[이라는] 애 옆에 앉아요. {b}한테 말했더니 ‘아’ 했어요.
+a 3 o cheerful | {b} came round on {d3} and we did the {thing}, and {f} did it as well. It can be three. || {d3}에 {b}[이] 놀러 와서 {thing_ko}[을] 했어요. {f}[도] 같이요. 셋이서도 되더라고요.
+b 0 o wary | {a}'s going to {school} and I'm not. My mum says we'll still see each other. That's what they said about my cousin. || {a}[은] {school}에 가고 전 안 가요. 엄마는 계속 볼 거래요. 사촌 때도 그렇게 말했는데.
+b 2 o calm | {a}'s got a friend called {f}. I've got friends as well. I've got two. || {a}한테 {f}[이라는] 친구가 생겼어요. 저도 친구 있어요. 둘이나요.
+b 3 o cheerful | I went to {a}'s. {f} is all right, actually. {f} can burp the alphabet. || {a} 집에 갔어요. {f}[은] 꽤 괜찮은 애예요. 트림으로 알파벳을 해요.
+a 0 h | {o} and {b} are going to different schools. They're drawing a map of how to get to each other's. || {o}[이랑] {b}[이] 다른 학교로 간대요. 서로 찾아가는 지도를 그리고 있더라고요.
+
+== own_room
+a 0 o wary | There's a room going on {street2}, {m1} a week, and I'm on {m2} at {firm}. I've done the sum three ways, and one of them I eat. || {street2}에 방이 하나 났는데 일주일에 {m1}[이에요]. {firm_ko}에서 {m2}[을] 받고요. 세 가지로 계산해 봤는데, 그중 하나만 밥을 먹을 수 있더라고요.
+a 0 o cheerful | I went to see a room on {street2}, on {d0}. {m1} a week, a bed, a chair, and a window you can hear {street} from. || {d0}에 {street2}에 방을 보러 갔어요. 일주일에 {m1}[이고], 침대 하나, 의자 하나, 창문 하나요.
+a 0 o cheerful | How long does it take a person to learn to cook? I've got till I find the {m1} a week. || 요리는 배우는 데 얼마나 걸려요? 일주일에 {m1}[을] 마련할 때까진데.
+a 0 s | If I stay I'll be {n2} and still asking {b} what's for tea. If I go it's {m1} out of {m2}, every week, and nobody to ask. || 안 나가면 {n2}살에도 {b}한테 저녁 뭐냐고 물을 거예요. 나가면 {m2} 중에 매주 {m1}[이] 나가고, 물어볼 사람도 없고요.
+a 0 d | I've to say yes or no by {d1}. That's the easy one. I've to tell {b}. || {d1}까지 답해야 해요. 그건 쉬워요. {b}한테 말하는 게 문제죠.
+a 0 t | {b} heard me on the phone about it, on {d0}. Nothing was said. There was my favourite pudding, three nights running. || {d0}에 제가 전화로 방 얘기하는 걸 {b}[이] 들었어요. 아무 말 없이, 사흘 내리 제가 좋아하는 푸딩만 나오더라고요.
+a 1 o calm | I said no to {street2}, on {d1}. I'm giving {b} {m3} a week, and I've got a kettle of my own upstairs. || {d1}에 {street2} 방은 안 하겠다고 했어요. {b}한테 일주일에 {m3}[을] 드리고, 위층에 제 주전자를 놨죠.
+a 1 d | -
+a 2 o cheerful | {b} comes up and knocks now, and I put the kettle on, and we have it on the bed like visitors. {m3} a week, that costs me. || 이젠 {b}[이] 올라와서 문을 두드려요. 제가 물을 끓이고, 손님처럼 침대에 앉아 차를 마시죠. 일주일에 {m3}짜리예요.
+b 0 o wary | {a} thinks I don't know about the room on {street2}. I washed the jeans with the address in. || {a}[은] {street2} 방을 제가 모르는 줄 알아요. 주소가 든 청바지를 제가 빨았는데.
+b 0 o tired | {a}'s been pricing kettles. Nobody prices a kettle who's stopping. || {a}[이] 주전자 값을 알아보고 다녀요. 눌러살 사람은 주전자 값을 안 알아보죠.
+b 0 o calm | I've said {a} can have the good saucepan. We were only talking about saucepans. || 좋은 냄비는 {a}한테 준다고 했어요. 둘 다 냄비 얘기인 척하면서요.
+b 0 s | It's {m1} a week for a bed and a chair. {a.He}'d be {n1} with a tin opener. || 침대 하나 의자 하나에 일주일에 {m1}[이래요]. {n1}살짜리가 깡통 따개 하나 들고 살겠죠.
+b 0 d | They want an answer by {d1}. If {a} asks me I've got to say go. I've been practising it in the bathroom. || {d1}까지 답을 줘야 한대요. {a}[이] 물으면 가라고 해야죠. 욕실에서 연습 중이에요.
+b 0 t | When I left home nobody turned round from the sink. I've been practising turning round, for {a}. || 제가 집을 나올 때 아무도 설거지하다 돌아보지 않았어요. {a}[이] 나갈 때 돌아보는 연습을 하고 있죠.
+b 1 o cheerful | {a}'s stopping, for now. {m3} a week, and a kettle upstairs. I'm to knock. || {a}[이] 당분간은 안 나간대요. 일주일에 {m3}[을] 내고, 위층에 주전자도 놓고요. 전 문을 두드려야 한대요.
+b 1 d | -
+a 0 h | {o}'s been to see a room on {street2}, {m1} a week. {b} told me, and {b} isn't supposed to know. || {o}[이] {street2}에 방을 보러 갔대요, 일주일에 {m1}[이래요]. {b}한테 들었는데, 그 집에선 모르는 척하고 있죠.
+a 1 h | {o}'s not going to {street2} after all. I heard a second kettle through the wall. || {o}[은] {street2}[으로] 안 나간대요. 벽 너머로 주전자 소리가 두 개 들리더라고요.
+a 0 h | {o}'s after leaving home. It's {m1} a week, on {street2}, and {o.he}'s on {m2}. || {o}[이] 집을 나가려나 봐요. {street2}에 일주일 {m1}짜리 방이래요. {m2}밖에 못 받는데.
+
+== saving
+a 0 o cheerful | I'm saving up for {thing}. It's {m1}. I've got {m2}. I get {m3} for {chore}. || {thing_ko}[을] 사려고 돈을 모아요. {m1}[인데] 지금 {m2} 있어요. {chore_ko}[을] 하면 {m3}[을] 받아요.
+a 0 o cheerful | It takes ages, {chore}. It's {m3} a go. But it's for {thing}. || {chore_ko}[은] 진짜 오래 걸려요. 한 번에 {m3}[이고요]. 그래도 {thing_ko}[을] 살 거니까요.
+a 0 o calm | I've got {m2}, and I count it every night in case. It has to be {m1}. It's for {thing}. || 지금 {m2} 있는데, 혹시 몰라서 밤마다 세어 봐요. {m1}[이] 돼야 해요. {thing_ko}[을] 살 거라서요.
+a 0 s | {b}'s got one. {b.He} lets me have a go, but {b.he} stands there. || {b}[은] 벌써 있어요. 해 보게는 해 주는데, 옆에 딱 서 있어요.
+a 0 d | {c} says {c.he}'ll put the rest in, if I give up {give}. I've got to say by {d1}. || {give_ko}[을] 그만두면 나머지는 {c}[이] 내 준대요. {d1}까지 말해야 해요.
+a 0 t | I had {m4}. I lent {m5} to {b}, and I can't remember if I said lent. || 원래 {m4} 있었어요. {b}한테 {m5}[을] 빌려줬는데, 빌려준다고 말했는지 기억이 안 나요.
+a 1/got o cheerful | I got {thing} on {d2}! I've read the box. Do you want to see the box? || {d2}에 {thing_ko}[을] 샀어요! 상자에 적힌 것도 다 읽었어요. 상자 볼래요?
+a 1/got d | -
+a 1/spent o tired | I spent it. {m2}. It was {who}'s birthday, and there was a thing in a window. It's only got one ear. || 다 썼어요, {m2}[이요]. {who_ko} 생일이었는데, 진열장에 딱 맞는 게 있었거든요. 귀가 한쪽뿐이지만요.
+a 1/spent d | I've got to start again from {m6}, for {thing}. Or I could want something else. || {thing_ko}[을] 사려면 {m6}부터 다시 모아야 해요. 아니면 딴 걸 갖고 싶어 하든지요.
+a 2/got o calm | It broke. {b} mended it. It works now if you hold it like this. || 고장 났는데 {b}[이] 고쳐 줬어요. 이렇게 들고 있으면 돼요.
+a 2/spent o cheerful | {who} keeps the thing with one ear by the bed. I'm up to {m2} again. || {who_ko}[은] 귀 한쪽짜리를 침대 옆에 두셨어요. 전 다시 {m2}까지 모았고요.
+a 0 h | {o} washed my step for {m3}. {o.He}'s saving for {thing}. {o.He} did the step next door as well, by mistake. || {o}[이] {m3} 받고 우리 집 문간을 닦아 줬어요. {thing_ko}[을] 사려고 모은대요. 실수로 옆집 문간까지 닦았더라고요.
+a 0 h | {o}'s got {m2} towards {thing}. I've been shown it, in the tin. || {o}[이] {thing_ko} 사려고 {m2} 모았대요. 깡통까지 보여 줬어요.
+
+== broke_it
+a 0 o calm | We play {game} at the back of {street}. I wasn't there on {d0}. || {street} 뒤에서 {game_ko}[을] 하고 놀아요. {d0}엔 저 거기 없었어요.
+a 0 t scared | It was me. {b}'s {thing}, on {d0}. It made a really long noise. {c} ran, so I ran. || 제가 그랬어요. {d0}에 {b} {thing_ko}[을] 깼어요. 소리가 진짜 길게 났어요. {c}[이] 뛰길래 저도 뛰었어요.
+a 0 s | {b} thinks it was {wrong}. {wrong} got told off, for nothing. || {b}[은] {wrong}[이] 그런 줄 알아요. {wrong}[은] 아무 잘못 없이 혼났고요.
+a 0 d | I've got {m1}. I've got to say it was me before {d1}, when {b} goes on holiday. Or after. || {m1} 있어요. {b}[이] 여행 가는 {d1} 전에 제가 그랬다고 말해야 해요. 아니면 갔다 온 다음에요.
+a 1/told o calm | I told {b} about the {thing}. {b.He} said 'I know'. {b.He}'d known the whole time! || {b}한테 {thing_ko} 얘기를 했어요. ‘알고 있었다’ 하셨어요. 처음부터 아셨대요!
+a 1/told d | -
+a 1/note o wary | I put {m1} through {b}'s door, and a note. I didn't put my name. I did it in capitals. || {b} 집 문틈에 {m1}[이랑] 쪽지를 넣었어요. 이름은 안 썼어요. 대문자로만 썼어요.
+a 1/note d | -
+a 2/told o cheerful | I help {b} on Saturdays now. We're mending the {thing}. {b.He} lets me hold the putty. || 토요일마다 {b}[을] 도와드려요. {thing_ko}[을] 고치는 중이에요. 접착제는 제 담당이에요.
+a 2/note o calm | {b} came to our school, for something else, and winked at me. At ME. || {b}[이] 다른 일로 우리 학교에 왔다가 저한테 윙크했어요. 저한테요.
+a 0 h | Somebody's had {b}'s {thing}. {o}'s been carrying my shopping, ever since. I've put two and two together. || 누가 {b} {thing_ko}[을] 깼대요. 그날부터 {o}[이] 제 짐을 들어 줘요. 대충 알 만하죠.
+
+== nan
+a 0 o wary | {b}'s not very well. {b.He} keeps calling me {name}. {name} was {who}. || {b}[이] 좀 편찮으세요. 자꾸 저를 {name}[이라고] 부르세요. {name}[은] {who_ko}[이었어요].
+a 0 s | We used to do {thing}, on {day}s. I still go. We just don't do it as fast. || {day_ko}마다 같이 {thing_ko}[을] 했어요. 지금도 가요. 전보다 천천히 할 뿐이에요.
+a 0 d | {c} says I needn't go on {day}s if it upsets me, when {b} calls me {name}. It does. I want to go. || {b}[이] {name}[이라고] 불러서 속상하면 {day_ko}에 안 가도 된다고 {c}[이] 그랬어요. 속상해요. 그래도 가고 싶어요.
+a 0 t | I answer to {name} now. {b} looks so pleased. Is that lying? || 이제 {name}[이라고] 부르면 대답해요. {b}[이] 정말 좋아하시거든요. 그것도 거짓말일까요?
+a 1 o calm | {b} knew me on {d1}. {b.He} said 'you've grown', and then {b.he} said it again. || {d1}엔 {b}[이] 저를 알아보셨어요. ‘많이 컸구나’ 하셨죠. 조금 있다가 또 하셨고요.
+a 2 o calm | I taught {b} {thing}. It used to be {b.him} that taught me. We both laughed. || 제가 {b}한테 {thing_ko}[을] 가르쳐 드렸어요. 원래는 {b}[이] 저한테 가르쳐 주신 건데. 둘 다 웃었어요.
+b 0 o cheerful | That child comes every {day}. We do {thing}. {a}, that's it. I had it a minute ago. || {day_ko}마다 오는 애가 있어요. 같이 {thing_ko}[을] 하죠. {a}, 그래, {a}[이에요]. 금방까지 기억났는데.
+b 1 o calm | {a} was here. We did {thing}. I won, or somebody did. || {a}[이] 왔다 갔어요. {thing_ko}[을] 했죠. 제가 이겼나, 누가 이기긴 했어요.
+a 0 h | {o} sits with {b} every {day}. You don't get many who would, at that age. || {o}[은] {day_ko}마다 {b} 곁에 있어 줘요. 그 나이에 그러는 애가 어디 흔한가요.
+a 0 h | {b} calls {o} {name}, and {o} answers to it. Every {day}. || {b}[이] {o}[을] {name}[이라고] 부르는데, 그냥 대답해 준대요. {day_ko}마다요.
+
+== team
+a 0 o cheerful | It's {event}, on {d1}, for {club}. I'm {role}. || {d1}에 {club_ko} {event_ko}[이] 있어요. 전 {role_ko}[이에요].
+a 0 o wary | I can't eat, and it's not till {d1}. {event}. I'm {role}. || 밥이 안 넘어가요. {d1}[인데] 벌써요. {event_ko}[이요]. 전 {role_ko}[이에요].
+a 0 o cheerful | I'm {role}! For {club}. It's {event}, and it's on {d1}, and I've told everybody. || 저 {role_ko}[이에요]! {club_ko}에서요. {d1}에 {event_ko}[이] 있는데, 벌써 다 말하고 다녔어요.
+a 0 s | {b}'s better than me. {c} knows it. I practise in the bath. || {b}[이] 저보다 잘해요. {c}[도] 알고요. 전 욕조에서까지 연습해요.
+a 0 d | {c} says one of us has to drop out, me or {b}. We've got to tell {c.him} by {d0}, and {b} hasn't said anything. || {c}[이] {b}[이랑] 저 중 하나는 빠져야 한대요. {d0}까지 말해야 하는데, {b}[은] 아무 말도 안 해요.
+a 0 t | I heard {b} being sick before the last one. Nobody else knows. {b.He} looked at me in the mirror. || 지난번 시작 전에 {b}[이] 토하는 걸 들었어요. 저만 알아요. 거울로 저를 쳐다봤어요.
+a 1/in o cheerful | I did it! {d1}. We came {place}. {b} held my coat. || {d1}에 해냈어요! {place_ko}[이에요]. {b}[이] 제 외투를 들고 있어 줬어요.
+a 1/in d | -
+a 1/out o tired | I said {b} could do it. {d1}. {b.He} was amazing. I clapped till my hands went red. || {b}[이] 하라고 했어요. {d1}에 보니 진짜 대단했어요. 손이 빨개질 때까지 박수 쳤죠.
+a 1/out d | -
+a 2/in o calm | There's another one, on {d2}. {b}'s doing it with me. We asked if it could be two. || {d2}에 또 있어요. 이번엔 {b}[이랑] 같이 해요. 둘이 하면 안 되냐고 물어봤거든요.
+a 2/out o cheerful | {c} asked me for {d2}. By myself. {b} said 'about time'. || {c}[이] {d2}에는 저더러 하래요. 저 혼자요. {b}[이] ‘이제야’ 했어요.
+b 0 o wary | It's {event} on {d1}. {a} really wants it. I just seem to be able to do it. || {d1}에 {event_ko}[이] 있어요. {a}[은] 진짜 하고 싶어 해요. 전 그냥 되는 거고요.
+b 0 o calm | {a} practises till the light goes. I just turn up. It doesn't feel very nice. || {a}[은] 깜깜해질 때까지 연습해요. 전 그냥 가면 되고요. 기분이 별로예요.
+b 0 o tired | It'd be easier if I was rubbish. It's {event}, on {d1}, and {a} wants it so much. || 차라리 제가 못하면 편할 텐데요. {d1}에 {event_ko}[이] 있는데, {a}[이] 너무 하고 싶어 해요.
+b 1/in o calm | {a} did it on {d1}. I had a stomach ache. I hadn't, really. || {d1}엔 {a}[이] 했어요. 전 배가 아팠거든요. 사실 안 아팠지만요.
+b 1/out o cheerful | I did it, on {d1}, and I could hear {a} clapping. You can always tell {a}'s. || {d1}에 제가 했는데, {a} 박수 소리가 들렸어요. {a} 박수는 딱 알아요.
+a 0 h | {o} is in {event}, for {club}, on {d1}. I've heard it through the wall so often I could go on myself. || {o}[이] {d1}에 {club_ko} {event_ko}에 나가요. 벽 너머로 하도 들어서 저도 나갈 수 있겠어요.
+a 0 h | {o} and {b} are both after the one place, for {event}, on {d1}. || {d1} {event_ko}에 한 자리뿐인데, {o}[이랑] {b}[이] 둘 다 나가고 싶대요.
+
+== adopted
+a 0 o calm | I'm looking into the family, since {d0}. There's a gap in it, about my size. || {d0}부터 집안 내력을 알아보고 있어요. 딱 저만 한 구멍이 있더라고요.
+a 0 o wary | Who do you look like? I've been asking people that. It's surprising what they know. || 누구 닮으셨어요? 요즘 사람들한테 그걸 물어봐요. 다들 바로 대답하더라고요.
+a 0 t wary | I'm adopted. I've had the first certificate since {d0}. I was called {name}. I tried it out loud, in the car. || 전 입양됐어요. {d0}에 처음 출생증명서를 받았죠. 거기선 이름이 {name}[이에요]. 차 안에서 소리 내어 불러 봤어요.
+a 0 s | There's an address in {place}, from {y1}. It's {n1} miles. I must have bought bread behind her. || {y1}년 주소가 {place_ko}[이에요]. {n1}마일밖에 안 돼요. 빵집에서 그분 뒤에 서 있었을지도 몰라요.
+a 0 d | I can write, or I can leave it. {b} says leave it, and then says 'would you, though?' I've given myself till {d1}. || 편지를 쓰든지, 그냥 두든지예요. {b}[은] 두라더니, ‘그런데 정말 안 쓸 거야?’ 하더라고요. {d1}까지 정하기로 했어요.
+a 0 d | I can write, or I can leave it. I've given myself till {d1}. I've bought the paper. || 편지를 쓰든지, 그냥 두든지, {d1}까지 정하기로 했어요. 편지지는 사 놨고요.
+a 1 t scared | She wrote back. Two pages about the weather, and then 'I have thought of you on the {day}, every year'. That's my birthday. || 답장이 왔어요. 두 장이 날씨 얘기고, 끝에 ‘해마다 {day_ko}[이면] 네 생각을 했다’고요. 그날이 제 생일이에요.
+a 1 d | -
+a 2 c calm | We had tea, on {d2}. We've got the same hands. Neither of us knew where to put them. || {d2}에 같이 차를 마셨어요. 손이 똑같더라고요. 둘 다 그 손을 어디 둘지 몰랐죠.
+a 2 o cheerful | I've somebody to buy a card for. {d2}, that was. I stood in the shop an hour. || 카드를 보낼 사람이 생겼어요. {d2}부터요. 가게에서 한 시간을 서 있었죠.
+a 0 h | {o}'s been at the records office. Family history, {o.he} says. {o.He} came out looking like {o.he}'d met somebody. || {o}[이] 기록 보관소에 다녀요. 집안 내력을 찾는대요. 누굴 만난 얼굴로 나오더라고요.
+a 0 h | {o}'s found an address, in {place}. {o.He} told me the street and not what it was for. || {o}[이] {place_ko} 주소를 하나 찾았대요. 무슨 주소인지는 말 안 하고요.
+
+== lost_toy
+a 0 o tired | {name} is lost. He's a {beast}, and he was on {street}, and then he wasn't. || {name}[이] 없어졌어요. {beast_ko}[인데], {street}에 있었는데 없어졌어요.
+a 0 o scared | Have you seen {name}? He's a {beast}. He's not used to being out by himself. || {name} 못 보셨어요? {beast_ko}[인데요]. 혼자 밖에 있어 본 적이 없어요.
+a 0 o tired | I've looked on {street} three times. {name}'s a {beast}. He doesn't know our number. || {street}[을] 세 번이나 찾아봤어요. {name}[은] {beast_ko}[인데], 우리 집 번지를 몰라요.
+a 0 o tired | We were going home and I had {name}, and then I had just my hand. || 집에 가는 길에 {name}[을] 들고 있었는데요, 보니까 손만 있었어요.
+a 0 o calm | {name}'s having a night out, {c} says. He's a {beast}. They don't have nights out. || {c}[이] 그러는데 {name}[은] 하룻밤 놀러 나간 거래요. {beast_ko}[인데요]. 그런 애들은 놀러 안 나가요.
+a 0 s | I can't sleep without {name}. {c} put a {other} in my bed, and {g} said that would do, and it isn't {name}. || {name}[이] 없으면 못 자요. {c}[이] {other_ko}[을] 넣어 줬고 {g}[도] 그거면 됐대요. 근데 걔는 {name}[이] 아니에요.
+a 0 d | {c} says we can make a poster for {name} or get a new one, on {d1}. I don't want a new one. || {c}[이] {d1}에 {name} 찾는 종이를 붙이거나 새 걸 사재요. 새 건 싫어요.
+a 0 t | I threw {name}, on {street}, and {c} doesn't know. I didn't mean it that far. || 제가 {street}에서 {name}[을] 던졌는데, {c}[은] 몰라요. 그렇게 멀리 던지려던 건 아니에요.
+a 1 o cheerful | {g} found {name}! On {d2}. He was in a hedge. He's had a bath and he smells wrong. || {d2}에 {g}[이] {name}[을] 찾아 줬어요! 울타리 속에 있었대요. 목욕해서 냄새가 달라졌어요.
+a 1 d | -
+a 2 o calm | {name} stays in the bag now, when we go down {street}. He looks out of the top. || {street} 갈 때 {name}[은] 가방에 넣고 가요. 머리만 내놓고 구경해요.
+a 0 h | {o}'s lost {name}, that's a {beast}. There's a poster on every lamp post in {street}. || {o}[이] {name}[이라는] {beast_ko}[을] 잃어버렸대요. {street} 가로등마다 종이가 붙어 있어요.
+a 1 h | It was {g} who found {o}'s {beast}, on {d2}. We all came out to look. || {d2}에 {o}네 {beast_ko}[을] 찾아 준 건 {g}[이에요]. 다들 나와서 구경했죠.
+a 0 h | There's a {beast} missing off {street}. It's {o}'s, it's called {name}, and I've been asked twice. || {street}에서 {beast_ko}[이] 없어졌대요. {o} 건데 이름이 {name}[이래요]. 저한테 두 번이나 물어봤어요.
+
+== witness
+a 0 o wary | On {street2}, on {d0}, I saw {what}, and I've been asked to say so in front of people. || {d0}에 {street2}에서 {what_ko}[을] 봤는데, 사람들 앞에서 증언해 달래요.
+a 0 o wary | It was {d0}, on {street2}, about twenty to eleven. I was only out for {errand}, and I saw {what}. || {d0} 밤 열한 시 이십 분 전쯤이었어요. {errand_ko} 때문에 {street2}에 나갔다가 {what_ko}[을] 봤죠.
+a 0 o scared | I was in the wrong place, on {d0}. {street2}. I saw {what}, and now there's a letter with a crown on it. || {d0}에 하필 {street2}에 있었어요. {what_ko}[을] 봤는데, 이젠 왕관 찍힌 편지가 와요.
+a 0 s | The one who did it knows {b}, and nods to me on {street} now. || 그 사람이 {b}[이랑] 아는 사이라, 이젠 {street}에서 저한테 고개를 까딱해요.
+a 0 d | It's {d1}, at the court, and {b} will be sitting there. I can say what I saw, or I can say it was dark. It was a bit dark. || {d1}에 법원에 나가야 하는데, {b}[도] 거기 앉아 있을 거예요. 본 대로 말하든지, 어두웠다고 하든지요. 좀 어둡긴 했거든요.
+a 0 t scared | I was with {c}, that night. {c} was meant to be somewhere else. If I stand up they'll ask who I was with. || 그날 밤 {c}[이랑] 같이 있었어요. {c}[은] 딴 데 있는 걸로 돼 있었고요. 제가 나서면 누구랑 있었느냐고 물을 거예요.
+a 1/said o calm | I said what I saw, on {d1}, and {b} was at the back, and I looked at {b.his} hat. It took four minutes. || {d1}에 본 대로 말했어요. {b}[이] 맨 뒤에 있길래 그 모자만 쳐다봤죠. 사 분 걸렸어요.
+a 1/said d | -
+a 1/dark o tired | I told them on {d1} it was dark on {street2}. The man wrote 'dark'. {b} said 'well, it was', and changed the subject. || {d1}에 {street2}[이] 어두웠다고 했어요. 그 사람이 ‘어두움’이라고 적더라고요. {b}[은] ‘어둡긴 했지’ 하고는 딴 얘기를 했고요.
+a 1/dark d | I can write to them and say I've remembered {street2} better. There's till {d2}. || {street2} 일이 더 잘 기억났다고 편지를 쓸 수도 있어요. {d2}까지래요.
+a 2/said o calm | He got six months. I still go down {street2}, and I still look at the place, and {b} still walks with me. || 그 사람은 육 개월 형을 받았어요. 전 여전히 {b}[이랑] {street2}[으로] 다니고, 여전히 그 자리를 쳐다봐요.
+a 2/dark o calm | I wrote, on {d2}. Two lines. It took me longer than the walk to the postbox on {street2}. || {d2}에 편지를 썼어요. 두 줄이요. {street2} 우체통까지 걸어가는 것보다 오래 걸렸죠.
+b 0 o wary | {a} saw something on {street2}, and it's somebody I know. I've been trying not to have an opinion near {a}. || {a}[이] {street2}에서 뭘 봤는데, 하필 제가 아는 사람이에요. {a} 앞에선 아무 의견도 안 내려고 해요.
+b 0 o tired | {a} was on {street2}, that night, and saw it. I wish it had been anybody else. So does {a}. || 그날 밤 {a}[이] {street2}에서 다 봤대요. 딴 사람이 봤으면 좋았을 텐데. 본인도 그렇대요.
+b 0 o wary | It's about {street2}. {a} has to stand up and say what happened, and I know the family. || {street2} 일이요. {a}[이] 사람들 앞에서 본 대로 말해야 하는데, 제가 그 집 식구들을 알거든요.
+b 0 o calm | {a} and I used to talk about anything. Now there's one street we don't mention. || {a}[이랑] 무슨 얘기든 했는데, 이젠 서로 안 꺼내는 길 이름이 하나 생겼어요.
+b 0 d | {a}'s in court on {d1}. I could have a word with the other side. I could have one with {a}. I could keep my mouth shut. || {a}[이] {d1}에 법정에 나가요. 저쪽에 한마디 할 수도, {a}한테 할 수도, 입을 다물 수도 있죠.
+b 1/said o calm | {a} told them. The other lot don't speak to me now, and I find I can stand it. || {a}[이] 다 말했어요. 저쪽 사람들이 저랑 말을 안 하는데, 견딜 만하더라고요.
+b 1/dark o tired | {a} said it was dark. I know why {a.he} said it, and it's about my size. || {a}[이] 어두웠다고 했대요. 왜 그랬는지 알아요. 딱 저만 한 이유죠.
+a 0 h | {o} saw what happened on {street2}, that night. {o.He}'s to stand up on {d1} and say so. I wouldn't sleep. || {o}[이] 그날 밤 {street2} 일을 봤대요. {d1}에 증언해야 한다던데, 저라면 잠이 안 올 거예요.
+a 1/said h | {o} stood up and said it, about {street2}. You think you know who's brave. || {o}[이] {street2} 일을 다 증언했대요. 누가 용감한지는 겪어 봐야 알아요.
+a 1/dark h | {o} says now it was dark on {street2}. There's a lamp there. I'm only saying there's a lamp. || {o}[이] 이제 와서 {street2}[이] 어두웠대요. 거기 가로등이 있어요. 있다고만 할게요.
+a 0 h | {o} was out on {street2} the night it happened, and {o.he}'s been sent for, for {d1}. || {o}[이] 그날 밤 {street2}에 있었대요. {d1}에 나오라고 통지를 받았다나 봐요.
+
+== old_flame
+a 0 o wary | I've had a letter from somebody I knew in {y1}, {name}. {knew} || {y1}년에 알던 {name}한테서 편지가 왔어요. {knew_ko}
+a 0 o cheerful | The post came, and I sat down on the stairs with my coat on. {name}. I hadn't heard that name since {y1}. || 우편물을 받고 외투도 안 벗은 채 계단에 주저앉았어요. {name}. {y1}년 이후로 처음 듣는 이름이에요.
+a 0 o wary | Do you keep letters? I've one I ought to answer. {name}. {knew} || 편지를 모아 두세요? 답장을 써야 할 게 하나 있어요. {name}한테요. {knew_ko}
+a 0 o cheerful | I've been humming all week, and it's a tune from {y1}. There's been a letter. {name}. || 일주일 내내 {y1}년 노래를 흥얼거리고 있어요. 편지가 왔거든요, {name}한테서.
+a 0 s | {name} is coming to Kingsmere on {d1}, for {event}. {name}'s free now and so am I, and that's {n1} years too late, or it isn't. || {name}[이] {d1}에 {event_ko} 때문에 킹스미어에 온대요. 이제 {name}[도] 저도 혼자예요. {n1}년이나 늦은 건지, 아닌 건지.
+a 0 d | It says 'the {place}, at three, if you'd like'. I've got {name} written on the calendar for {d1}, and '{cover}' written over it. || ‘세 시에 {place_ko}에서, 괜찮으시면’이라고 적혀 있어요. 달력 {d1} 칸에 {name}[이라고] 쓰고, 그 위에 ‘{cover_ko}’[이라고] 덮어 썼죠.
+a 0 c | I was meant to go with {name}, in {y1}, to {to}. I got as far as the station. I've told {b}, and that makes two people. || {y1}년에 {name}[이랑] {to_ko}[으로] 떠나기로 했었어요. 역까지는 갔죠. {b}한테 말했으니, 이제 두 사람이 알아요.
+a 0 t | I kept the ticket to {to}, from {y1}. It's in the {hide}. It's a single. || {y1}년에 산 {to_ko} 가는 표를 아직 갖고 있어요. {hide_ko} 속에요. 편도예요.
+a 1/went o cheerful | I went, on {d1}. {name}'s got a stick, and the same laugh. We had the {place} to ourselves, or it felt like it. || {d1}에 나갔어요. {name}[은] 지팡이를 짚는데, 웃음소리는 그대로더라고요. {place_ko}에 우리 둘뿐인 것 같았어요.
+a 1/went d | {name} has asked me up to {to}, for a week. {b} says pack. I've got as far as the slippers. || {name}[이] {to_ko}에 일주일 놀러 오래요. {b}[은] 짐을 싸라는데, 실내화까지는 넣었어요.
+a 1/didnt o tired | I walked past the {place} on {d1}, on the other side. {name} was at the window, with a newspaper. || {d1}에 {place_ko} 건너편으로 지나갔어요. {name}[이] 신문을 들고 창가에 앉아 있더라고요.
+a 1/didnt d | I could write to {name} and say I was ill, on {d1}. I'd have to decide what with. || {name}한테 {d1}에 아팠다고 편지를 쓸까 해요. 무슨 병이었는지부터 정해야죠.
+a 2/went o calm | I've been to {to}. It's got a very good bus. {name} rings on Sundays, and I do my hair for it. || {to_ko}에 다녀왔어요. 버스가 참 좋더라고요. 일요일마다 {name}[이] 전화하는데, 전화받으려고 머리를 만져요.
+a 2/didnt o calm | There was a card from {name}. 'I saw you go by', it says. 'You still walk like that.' || {name}한테서 카드가 왔어요. ‘지나가시는 거 봤어요. 걸음걸이가 여전하시네요’라고요.
+b 0 o cheerful | {a}'s had a letter from an old flame, and asked me if {wear} was too much. || {a}한테 옛사랑이 편지를 보냈대요. {wear_ko}[은] 과하냐고 저한테 묻더라고요.
+b 0 o calm | {a}'s had the good coat cleaned. There's been a letter. I'm not supposed to have noticed. || {a}[이] 좋은 외투를 세탁소에 맡겼어요. 편지가 왔거든요. 전 모르는 척해야 하고요.
+b 0 o cheerful | {a} asked me did I think people change. In the queue, with a cauliflower. It's somebody from years back. || {a}[이] 사람이 변하는 것 같냐고 묻더라고요. 줄 서서, 콜리플라워를 들고요. 옛날에 알던 사람 때문이에요.
+b 0 o wary | I'm keeping something for {a}, and it isn't heavy. I'm only saying I might smile. || {a} 비밀을 하나 맡아 두고 있는데, 무거운 건 아니에요. 제가 웃더라도 그러려니 하세요.
+b 1/went o cheerful | {a} went, on {d1}. I walked up and down outside for an hour in case. || {a}[이] {d1}에 나갔어요. 전 혹시 몰라 밖에서 한 시간을 왔다 갔다 했죠.
+b 1/didnt o tired | {a} didn't go in. I'd lent {a.him} the good umbrella. || {a}[은] 안 들어갔대요. 좋은 우산까지 빌려줬는데.
+a 0 h | {o}'s had a letter from somebody from years back, {name}. {o.He}'s had {o.his} coat cleaned. || {o}한테 옛날 사람이 편지를 보냈대요. {name}[이라던가]. 외투를 세탁소에 맡겼더라고요.
+a 1/went h | {o} was seen in the {place} with somebody, on {d1}, and they'd both stopped eating. || {d1}에 {o}[이] {place_ko}에서 누구랑 있더래요. 둘 다 먹는 것도 잊고요.
+a 0 h | {o} knew somebody called {name}, in {y1}, and {name}'s written. || {o}[이] {y1}년에 알던 {name}[이라는] 사람이 편지를 보냈대요.
+
+== club_room
+a 0 o wary | It's {club}. We've met in the same room since {y1}, and they want {m1} a year for it now. || {club_ko} 때문이에요. {y1}년부터 같은 방에서 모였는데, 이제 일 년에 {m1}[을] 내라네요.
+a 0 s | There's {n1} of us, and I keep the money for {club}, and there's {m2} in the tin. || 회원이 {n1}명이고 제가 {club_ko} 총무인데, 통에 {m2} 있어요.
+a 0 d | We vote on {d1}. {b} wants to join up with the lot across the river. I want to know what I think before I put my hand up. || {d1}에 투표해요. {b}[은] 강 건너 모임이랑 합치재요. 손을 들기 전에 제 생각부터 알아야 할 텐데.
+a 0 t tired | There ought to be {m3} in that tin. I borrowed the rest, in {when}, and I've been putting it back in tens. || 통에 {m3}[이] 있어야 해요. {when}에 제가 좀 빌려 썼거든요. 십 파운드씩 채워 넣는 중이죠.
+a 1/stay o cheerful | We're keeping the room. On {d1} {b} put {b.his} hand up last, and it was the one we needed. || 방을 지켰어요. {d1}에 {b}[이] 맨 마지막에 손을 들었는데, 딱 그 한 표가 모자랐거든요.
+a 1/stay d | -
+a 1/join o tired | We're going in with the others, since {d1}. {b} says it's the same thing with more biscuits. It isn't {club}. || {d1}부터 저쪽이랑 합치기로 했어요. {b}[은] 과자만 많아질 뿐 똑같다지만, 그건 {club_ko}[이] 아니에요.
+a 1/join d | -
+a 2/stay o calm | {club} had an evening on {d2}, and we made {m4}. I counted it twice, and it was all there. All of it. || {d2}에 {club_ko} 행사를 해서 {m4}[을] 벌었어요. 두 번 셌는데 딱 맞더라고요. 전부 다요.
+a 2/join o calm | I went over there on {d2}. They'd put a label on my chair. {b} had done it. || {d2}에 저쪽 모임에 갔더니 제 의자에 이름표가 붙어 있더라고요. {b}[이] 해 놓은 거였어요.
+b 0 o wary | {club} is on its last legs, and {a} won't hear it. I've got the figures. Nobody likes the one with the figures. || {club_ko}[이] 곧 문을 닫을 판인데 {a}[이] 들으려고 안 해요. 저한테 숫자가 있는데, 숫자 든 사람은 다들 싫어하죠.
+b 1/stay o calm | I voted to keep the room, on {d1}. I'd meant to do the other thing. {a} was looking at the piano. || {d1}에 방을 지키는 데 표를 던졌어요. 반대할 생각이었는데, {a}[이] 피아노를 보고 있더라고요.
+b 1/join o calm | It's done, {club} and the others. I wrote {a}'s name on a label. I did it in my best. || {club_ko}[을] 합쳤어요. {a} 이름표를 제가 썼죠. 제일 예쁜 글씨로요.
+a 0 h | {club}'s in trouble. {o} has the tin, and {o.he}'s gone a funny colour about it. || {club_ko}[이] 어렵대요. {o}[이] 총무인데, 그 얘기만 나오면 얼굴색이 변해요.
+a 1/stay h | {o} saved {club}. {o.He} made a speech, and it was mostly the names of dead members. || {o}[이] {club_ko}[을] 살렸어요. 연설을 했는데, 거의 돌아가신 회원들 이름이었죠.
+
+== lodger
+a 0 o wary | I've a lodger, {name}, in the back room at {addr}. {name}'s paid on the nail since {y1}, and now {name} hasn't. || {addr_ko} 뒷방에 {name}[이라는] 하숙생이 있어요. {y1}년부터 꼬박꼬박 내더니, 요즘 못 내네요.
+a 0 o tired | My lodger says Friday. I've grown quite fond of the word. {name}'s been with me since {y1}. || 우리 하숙생은 금요일에 준대요. 이젠 그 말에 정이 들 지경이에요. {name}[은] {y1}년부터 같이 살았죠.
+a 0 s | It's {m1} a week, and I need it for the {bill}. And I'd miss {name}'s wireless through the wall. || 일주일에 {m1}[인데], 전 그걸로 {bill_ko}[을] 내요. 벽 너머 {name} 라디오 소리도 그리울 거고요.
+a 0 d | I've said {d1}. {b} says I'm soft. I've to be hard by {d1}, and I've never done it. || {d1}까지라고 했어요. {b}[은] 제가 물러 터졌대요. {d1}까지는 독해져야 하는데, 해 본 적이 없어서요.
+a 0 t | I went in to dust, and there's a case under {name}'s bed, packed. It's been packed a long time. The dust said so. || 먼지 털러 들어갔더니 {name} 침대 밑에 싸 놓은 가방이 있더라고요. 오래전부터 싸 놓은 거예요. 먼지를 보면 알죠.
+a 1/stay o calm | {name} told me, on {d1}. It was the hospital, not the money. We've come to an arrangement, and it's got soup in it. || {d1}에 {name}[이] 다 말했어요. 돈이 아니라 병원 때문이었대요. 서로 형편대로 하기로 했어요. 수프도 끓여 주고요.
+a 1/stay d | -
+a 1/gone o tired | {name}'d gone, on {d1}, before I was up. The bed was made, and there was {m2} on it, and that was too much. || {d1}에 일어나 보니 {name}[은] 떠나고 없었어요. 침대는 정리돼 있고 {m2}[이] 놓여 있더라고요. 받을 돈보다 많았죠.
+a 1/gone d | There's a girl wants {name}'s room, at {m3}. I've told her I've to paint it. It doesn't want painting. || {name} 방을 {m3}에 쓰겠다는 아가씨가 있어요. 칠을 새로 해야 한다고 했는데, 사실 멀쩡해요.
+a 2/stay o cheerful | {name} did the gutters, on {d2}, and won't be told it's worth more than the rent. || {d2}에 {name}[이] 홈통을 고쳤어요. 하숙비보다 값진 일이라는데 듣질 않아요.
+a 2/gone o calm | There's a card from {name}, from {to}, with nothing on it but a drawing of my kettle. || {to_ko}에서 {name}[이] 카드를 보냈어요. 우리 집 주전자 그림만 그려서요.
+b 0 o calm | {a} has a lodger who doesn't pay, and {a.he} knocks before {a.he} goes into {a.his} own back room. || {a}네 하숙생이 돈을 안 낸대요. 그런데도 자기 집 뒷방에 노크하고 들어가죠.
+b 0 o cheerful | You'd think {a} was the lodger. {a.He} goes past {a.his} own back room in {a.his} socks. || {a}[을] 보면 누가 하숙생인지 모르겠어요. 자기 집 뒷방 앞을 양말만 신고 지나가요.
+a 0 h | {o}'s lodger's behind with the rent, that {name}. {o.He} took {name} up a tray. That's not how you do it. || {o}네 하숙생 {name}[이] 하숙비를 밀렸대요. 그런데 {o}[은] 쟁반에 밥을 차려다 줬다니까요. 그렇게 하는 게 아닌데.
+a 1/gone h | {o}'s lodger flitted, on {d1}. {o.He}'s got the light on in that room, evenings. || {d1}에 {o}네 하숙생이 떠났대요. 저녁마다 그 방에 불을 켜 두더라고요.
+
+== grandkids
+a 0 o tired | I've not seen {c} since {when}. {b} and {ex} finished, and {c} went with the furniture. || {when} 이후로 {c}[을] 못 봤어요. {b}[이랑] {ex}[이] 헤어지면서, 가구랑 같이 가 버렸죠.
+a 0 s | {c}'s {n1}. I've {n2} birthday presents in the wardrobe, wrapped. The early ones will be too small. || {c}[은] {n1}살이에요. 옷장에 포장한 생일 선물이 {n2}개 있어요. 처음 것들은 이제 작겠죠.
+a 0 d | {ex} says I can come on {d1}, for an hour, if I don't tell {b}. I'd have to not tell {b}. || {ex}[이] {d1}에 한 시간만 와도 된대요. {b}한테 말 안 한다는 조건으로요. 그럼 {b}한테 숨겨야 하죠.
+a 0 t | I've sat on the bench across from the school in {to}. I'd a newspaper. I don't know what I'd have said if anyone had asked. || {to_ko}에 있는 학교 건너편 벤치에 앉아 있었던 적이 있어요. 신문을 들고요. 누가 물었으면 뭐라고 했을지 모르겠어요.
+a 1 o cheerful | I went, on {d1}. {c} showed me a fish. {c.He} called me by my first name. It's a start. || {d1}에 다녀왔어요. {c}[이] 물고기를 보여 주더라고요. 저를 이름으로 부르던데, 시작이 그 정도면 됐죠.
+a 1 d | I've to tell {b} where I was. I said the dentist, and now {b.he} keeps looking at my teeth. || 어디 갔었는지 {b}한테 말해야 해요. 치과라고 했더니, 자꾸 제 이를 쳐다봐요.
+a 2 o calm | {b} knows. {b.He} didn't say anything. {b.He} gave me a parcel for {c}, on {d2}, and it was the right size. || {b}[이] 알게 됐어요. 아무 말도 안 하더니, {d2}에 {c} 주라고 꾸러미를 건네더라고요. 치수가 딱 맞았어요.
+b 0 o tired | It's finished, {ex} and me. {a} took it worse than I did. {a} knitted for {c} right through it. || {ex}[이랑] 끝났어요. 저보다 {a}[이] 더 힘들어하세요. 그 와중에도 {c} 옷을 뜨셨죠.
+b 0 t | {a} goes somewhere on the train, and says it's the dentist. I know what's down that line. || {a}[이] 기차를 타고 어디 다녀오시면서 치과래요. 그 노선에 뭐가 있는지 전 알아요.
+b 2 o calm | I sent {c} a coat, by {a}. I'd guessed the size from the back, once, at a zebra crossing. || {a} 편에 {c}한테 외투를 보냈어요. 전에 횡단보도에서 뒷모습을 보고 치수를 짐작했거든요.
+a 0 h | {o} hasn't seen {o.his} grandchild since {when}. {o.He} still buys the comic, every week. || {o}[은] {when} 이후로 손주를 못 봤대요. 그래도 매주 만화책을 사요.
+a 1 h | {o} went off on the train with a cake tin, on {d1}, and came back without it. || {o}[이] {d1}에 케이크 통을 들고 기차를 탔는데, 빈손으로 돌아왔어요.
+
+== promise
+a 0 o calm | In {y1} I promised {late}, before the end, that I'd {deed}, and I still haven't. || {y1}년에 {late}[이] 떠나기 전에 {deed_ko} 약속했는데, 아직 못 지켰어요.
+a 0 o tired | There's a thing I said I'd do. To {late}, in {y1}. I think of it when I'm washing up. || 하겠다고 말해 놓은 일이 하나 있어요. {y1}년에 {late}한테요. 설거지할 때면 생각나요.
+a 0 o wary | Have you ever told somebody yes because there wasn't time to say anything else? I did, to {late}. I said I'd {deed}. || 딴말할 시간이 없어서 그러겠다고 한 적 있으세요? 전 {late}한테 그랬어요. {deed_ko}요.
+a 0 s | {b} thinks I've done it. I told {b} I had, at the time, and it was a kind thing to say, and now it's just a lie. || {b}[은] 제가 한 줄 알아요. 그땐 위로하려고 했다고 했는데, 이젠 그냥 거짓말이 됐죠.
+a 0 d | It'd have to be {d1}. That's the day. I've the {thing} by the door on {street}, and I walk round it. || 하려면 {d1}[이어야] 해요. 그날이거든요. {thing_ko}[을] {street} 집 문 앞에 두고 매일 비켜 다니고 있어요.
+a 0 t | It's not that I'm busy. I've had the {thing} since {y1}, and when I've done it, that's {late} finished asking me for things. || 바빠서가 아니에요. {y1}년부터 {thing_ko}[을] 갖고 있는데, 그걸 하고 나면 {late}[이] 저한테 부탁할 게 이제 없는 거잖아요.
+a 1/did o calm | I did it, on {d1}. It blew, and I'd the wrong shoes. {b} came. I hadn't asked. || {d1}에 했어요. 바람이 불었고 신발도 잘못 신었죠. 부르지도 않았는데 {b}[이] 왔더라고요.
+a 1/did d | -
+a 1/not o tired | {d1} came and went. I took the {thing} back upstairs, and {late} looked at me out of the frame. || {d1}[이] 그냥 지나갔어요. {thing_ko}[을] 도로 위층에 갖다 놨는데, 액자 속 {late}[이] 쳐다보더라고요.
+a 1/not d | There's next year, or there's telling {b}. One of them's worse and I can't work out which. || 내년에 하든지, {b}한테 털어놓든지예요. 어느 쪽이 더 나쁜지 모르겠어요.
+a 2 o calm | {b} and I had our tea by the photograph, on {d2}. We said {late} would have moaned about the weather. || {d2}에 {b}[이랑] 사진 앞에서 저녁을 먹었어요. {late}[이] 있었으면 날씨 투정을 했을 거라면서요.
+a 0 h | {o} promised {late} something, at the end, and hasn't done it. {o.He} stops in the middle of sentences. || {o}[이] {late}한테 마지막에 뭘 약속했는데 아직 못 지켰대요. 말하다가 자꾸 멈춰요.
+a 1/did h | {o} kept that promise to {late}, on {d1}. You could tell by the walk. || {d1}에 {o}[이] {late}[이랑] 한 약속을 지켰대요. 걸음걸이만 봐도 알겠더라고요.
+a 0 h | There's a thing {o} said {o.he}'d do for {late}, in {y1}, and it's still by the door. || {o}[이] {y1}년에 {late}한테 해 주기로 한 일이 있는데, 아직 문 옆에 그대로래요.
+
+== licence
+a 0 o wary | They want to take my driving licence. It's the eyes, {doc} says, and I've driven since {y1}. || 운전면허를 내놓으래요. {doc_ko} 말로는 눈 때문이라는데, 전 {y1}년부터 운전했어요.
+a 0 s | Without the car there's no getting to {place}. I go {day}s. {b} says there's a bus. {b}'s never waited for it. || 차가 없으면 {place_ko}에 못 가요. {day_ko}마다 가거든요. {b}[은] 버스가 있다는데, 기다려 본 적도 없으면서.
+a 0 d | I've the test on {d1}, and {b} is driving me there, which tells you something. I could hand it in before, or let a machine tell me. || {d1}에 검사를 받는데, {b}[이] 태워다 준대요. 그것부터가 답이죠. 그 전에 제 손으로 반납하든지, 기계한테 그 말을 듣든지예요.
+a 0 t scared | I clipped a bollard on {street2}, on {d0}. Nobody saw. I went back at night to look at it. || {d0}에 {street2}에서 말뚝을 긁었어요. 아무도 못 봤죠. 밤에 다시 가서 살펴봤어요.
+a 1/lost o tired | I handed it in, on {d1}, after driving since {y1}. The girl put a hole through it. I'd kept it nice. || {y1}년부터 몰았는데, {d1}에 면허증을 반납했어요. 직원이 구멍을 뚫더라고요. 깨끗하게 간직했는데.
+a 1/lost d | {b} wants the car. I'd sooner it was {b} than a stranger. I'd sooner it was me. || {b}[이] 차를 달래요. 모르는 사람보단 {b}[이] 낫죠. 제가 타는 것만은 못하지만.
+a 1/kept o cheerful | I passed, on {d1}. Daylight only. I drove {b} home so slowly a dog got there first. || {d1}에 통과했어요. 낮에만 운전하래요. {b}[을] 태우고 어찌나 천천히 왔는지 개가 먼저 도착했죠.
+a 1/kept d | -
+a 2/lost o calm | I got the bus to {place} on {d2}. The driver waited while I sat down. I've known worse. || {d2}에 버스로 {place_ko}에 갔어요. 제가 앉을 때까지 기사가 기다려 주더라고요. 나쁘지 않았어요.
+a 2/kept o calm | I still go to {place}, {day}s. I'm home by four. {b} rings at five past, and says it's about something else. || 여전히 {day_ko}마다 {place_ko}에 가요. 네 시까지는 돌아오죠. 네 시 오 분이면 {b}[이] 전화해서 딴 얘기를 하는 척해요.
+b 0 o wary | {a} oughtn't to be driving. I've been in the car to {place}. I've got the marks on my own hands. || {a}[은] 이제 운전하면 안 돼요. {place_ko}까지 타 봤거든요. 제 손에 손톱자국이 남았어요.
+b 0 d | It's on {d1}, the test. I could ring them first, and {a} would never know it was me. {a.He}'d know. || {d1}에 검사예요. 제가 먼저 전화해 버릴 수도 있어요. {a}[은] 누군지 모르겠죠. 아니, 알 거예요.
+b 1/lost o calm | {a} gave it up. I take {a.him} on {day}s. {a.He} drives from the passenger side. || {a}[이] 면허를 반납했어요. {day_ko}마다 제가 모셔다드리는데, 조수석에서 운전을 다 하시더라고요.
+b 1/kept o wary | {a} passed. I was so sure. I bought a cake that didn't say anything on it. || {a}[이] 통과했어요. 떨어질 줄 알았는데. 아무 글씨도 없는 케이크를 샀죠.
+a 0 h | They're after {o}'s licence. I've crossed the road in front of {o}, and I'd have said the same. || {o} 면허를 뺏으려나 봐요. {o} 차 앞을 건너 본 사람으로서, 그럴 만해요.
+a 1/lost h | {o}'s handed in the licence. {o.He} goes out and sits in the car, for the wireless. || {o}[이] 면허를 반납했대요. 요즘은 차에 앉아서 라디오만 들어요.
+
+== night_class
+a 0 o cheerful | I'm {n1}, I've got a pencil case, and {day} nights I go straight from {firm} to the Technical College, for {subj}. || {day_ko} 밤마다 {firm_ko}에서 바로 기술 전문학교에 가서 {subj_ko}[을] 배워요. {n1}살에 필통이 생겼죠.
+a 0 o calm | I got an answer right on {day}, in front of eleven people. I'm {n1}. || {day_ko}에 열한 명 앞에서 문제를 하나 맞혔어요. {n1}살에요.
+a 0 o wary | You haven't got a pencil you don't want, have you? I've homework for {day}. {subj}. || 혹시 안 쓰는 연필 있으세요? {day_ko}까지 숙제가 있거든요. {subj_ko}[이요].
+a 0 o cheerful | {subj}. That's what's in the bag. I go on {day}s, and I sit by the radiator, same as when I was ten. || 가방에 든 거요? {subj_ko} 책이에요. {day_ko}마다 가서 난로 옆에 앉아요. 열 살 때처럼요.
+a 0 s | I left school in {y1} with nothing on paper, and {b} knows it, and nobody else does. This'd be the first thing with my name on it that wasn't a bill. || {y1}년에 졸업장 하나 없이 학교를 나왔는데, {b}만 알아요. 고지서 말고 제 이름이 적힌 종이는 이게 처음일 거예요.
+a 0 d | {firm} want me on {day}s from {d1}. It's {m1} a week more, or it's {subj}. || {firm}에서 {d1}부터 {day_ko}에도 나오래요. 일주일에 {m1} 더 받든지, {subj_ko}[을] 배우든지예요.
+a 0 c | I haven't told them at {firm}. {b} found my essay, {found}. {b.He} read it out, and then {b.he} stopped, and read it properly. || {firm} 사람들한텐 말 안 했어요. {b}[이] {found_ko} 제 글을 찾았죠. 소리 내어 놀리다가, 멈추고 제대로 읽더라고요.
+a 0 t scared | There's reading out on {d1}, and I can't do it. I've been ill twice on the night. {c} takes the class, and I think {c} knows. || {d1}에 발표가 있는데 못 하겠어요. 발표 날만 두 번이나 아팠죠. 수업하는 {c}[이] 눈치챈 것 같아요.
+a 1/stuck o calm | I told {firm} no, on {d1}. I said it was my back. I got sixty-one per cent, for {c}, for an essay about herring. || {d1}에 {firm}에 못 한다고 했어요. 허리 핑계를 댔죠. 청어 얘기를 써 냈는데 {c}[이] 육십일 점을 줬어요.
+a 1/stuck d | -
+a 1/quit o tired | I took the {day}s, at {firm}. I told {c} it was only for now, and {c} said 'keep the books'. || {firm}에서 {day_ko} 근무를 받았어요. {c}한테 당분간만이라고 했더니, 책은 갖고 있으라더라고요.
+a 1/quit d | I could start {subj} again in September. I've to put my name down by {d2}, and I've walked past the form twice. || 구월에 {subj_ko}[을] 다시 시작할 수 있어요. {d2}까지 신청해야 하는데, 신청서 앞을 두 번이나 그냥 지나쳤죠.
+a 2/stuck o cheerful | I passed {subj}, on {d2}. {b} put it on the wall, over the damp. || {d2}에 {subj_ko} 시험에 합격했어요. {b}[이] 합격증을 벽에 걸어 줬어요. 습기 얼룩 위에요.
+a 2/quit o calm | I put my name down. {subj}, year one, again. {c} said 'there you are', as if I'd been in the next room. || 다시 신청했어요. {subj_ko} 첫 학년부터요. {c}[이] ‘왔네요’ 하더라고요. 옆방에 있다 온 사람처럼요.
+a 0 h | {o}'s going to classes, {day}s, at {o.his} age. {o.He} said something in the queue on Friday and I had to look it up. || {o}[이] {day_ko}마다 수업을 듣는대요, 그 나이에. 금요일에 줄 서서 무슨 말을 하던데, 사전을 찾아봐야 했어요.
+a 1/quit h | {o}'s given up the classes, for the money. {o.He} carries the book about, though. || {o}[이] 돈 때문에 수업을 그만뒀대요. 그래도 책은 들고 다녀요.
+a 0 h | {o}'s doing {subj}, of a {day} night, straight from {firm}. It was {b} told me. || {o}[이] {day_ko} 밤마다 {firm_ko}에서 바로 {subj_ko}[을] 배우러 간대요. {b}한테 들었어요.
+
+== wish
+a 0 o calm | I'm {n1}, and {b} is writing down my wishes. We've got as far as {thing}, and whether {b.he} or the rest of {street} is to have it. || 전 {n1}살이고, {b}[이] 제 뜻을 받아 적고 있어요. {thing_ko}[을] {b}[이] 가질지 {street} 이웃을 줄지까지 갔죠.
+a 0 o cheerful | Somebody ought to have the use of {thing}. It's all {b} and I talk about, and we laugh a good deal. || {thing_ko}[은] 쓸 사람이 가져야죠. 요즘 {b}[이랑] 그 얘기만 하는데, 꽤 많이 웃어요.
+a 0 s | There's nobody left who called me by my first name, on {street} or off it. When it's read out it'll sound like somebody else. || {street}에도 다른 데도, 저를 이름으로 부르던 사람은 이제 없어요. 나중에 이름이 불리면 남 얘기처럼 들리겠죠.
+a 0 d | {b} is coming on {d1} for the last page. It says 'music'. I've narrowed it to a hymn and a thing about a tram. || {b}[이] {d1}에 마지막 장을 적으러 와요. ‘음악’ 칸이죠. 찬송가 하나랑 전차 나오는 노래 하나로 좁혔어요.
+a 0 t | I don't mind going. I mind that {thing} will be sat on {street} not knowing where to look. || 가는 건 괜찮아요. {thing_ko}[이] {street}에 임자 없이 남는 게 마음에 걸리죠.
+a 1 o cheerful | It's done. On {d1} {b} and I sang both of them, to see. We're having the tram. || 다 적었어요. {d1}에 {b}[이랑] 둘 다 불러 봤는데, 전차 노래로 정했어요.
+a 1 d | -
+a 2 o calm | {b} has taken {thing} home already. I said why wait. I go and visit it. || {b}[이] {thing_ko}[을] 벌써 가져갔어요. 기다릴 게 뭐 있냐고 했죠. 가끔 보러 가요.
+b 0 o calm | I'm writing down what {a} wants, for after: {thing}, and who's to have it. {a.He} keeps putting in jokes, and I keep writing them down. || {a}[이] 나중 일을 불러 주면 제가 받아 적어요. {thing_ko}[은] 누구를 줄지 같은 거요. 자꾸 농담을 섞으시는데, 그것도 다 적고 있죠.
+b 0 o tired | We do a bit at a time, {a} and I, who's to have what. Then we have a biscuit. {a.He} won't be hurried. || {a}[이랑] 조금씩 정해요, 누구한테 뭘 줄지. 그러고 나서 비스킷을 먹죠. 서두르는 법이 없으세요.
+b 1 o cheerful | {a} and I sang at the kitchen table, on {d1}. I hadn't known {a.he} could. || {d1}에 {a}[이랑] 부엌 식탁에서 노래를 불렀어요. 그렇게 잘하시는 줄 몰랐죠.
+a 0 h | {o}'s putting {o.his} affairs in order, with {b} holding the pen. {n1}! {o.He}'ll see us all out. || {o}[이] {b}한테 받아 적게 하면서 신변을 정리한대요. {n1}살에! 우리보다 오래 사실걸요.

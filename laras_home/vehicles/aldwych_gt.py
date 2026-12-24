@@ -154,6 +154,16 @@ def hull_spec() -> dict:
     ]
 
     # Greenhouse window aperture rules (carved & recessed directly out of subdivided hull!)
+    # The doors' outline: over the sill, along the belt, and before the glass the sail with the mirror (see moorland90.py).
+    door = [(-284.0, 80.0), (265.0, 80.0), (265.0, 374.0), (150.0, 374.0), (74.0, 430.0), (74.0, 374.0), (-284.0, 374.0)]
+    bisect_planes += [
+        dict(pt=(0, 374, 220), no=(0, 1, 0), box=(-460, 460, 340, 412, 140, 300)),
+        dict(pt=(0, 374, 150), no=(0, -0.593, -0.805), box=(-460, 460, 366, 470, 40, 200)),
+        dict(pt=(0, 80, 0), no=(0, 1, 0), box=(-460, 460, 52, 175, -330, 310)),
+        dict(pt=(300, 400, 110), no=(1, 0, 0), box=(255, 350, 366, 450, 40, 200)),
+        dict(pt=(-300, 400, 110), no=(1, 0, 0), box=(-350, -255, 366, 450, 40, 200)),
+    ]
+
     window_rules = [
         # Steeply raked curved windscreen (bone 21 -> cloned to bone 22 cracked!) with razor-sharp A-pillars!
         dict(bone=21, seal_bone=0, map_mode='xh', ax=(0, 340), h=(386, 526), z=(-45, 288), nz_min=0.32,
@@ -189,8 +199,8 @@ def hull_spec() -> dict:
         # Narrow matte-black B-pillar divider between door glass & teardrop quarterlight!
         dict(bone=0, ax=(245, 440), z=(-310, -292), h=(374, 516), uv_key='matte_black', shader=0, ao=False),
         # Long coupé doors (bones 10 left, 12 right)
-        dict(bone=10, x=(-460, -320), z=(-284, 265), h=(75, 400), uv_key='paint', ao=True, backface_dark=False),
-        dict(bone=12, x=(320, 460), z=(-284, 265), h=(75, 400), uv_key='paint', ao=True, backface_dark=False),
+        dict(bone=10, x=(-460, -300), outline=door, h=(75, 440), uv_key='paint', ao=True, backface_dark=True, back_offset=14.0, fold=14.0, sill=(88.0, 110.0)),
+        dict(bone=12, x=(300, 460), outline=door, h=(75, 440), uv_key='paint', ao=True, backface_dark=True, back_offset=14.0, fold=14.0, sill=(88.0, 110.0)),
         # Dark underbody floorpan (bone 0, downward facing ONLY!)
         dict(bone=0, h=(0, 72), nh_max=-0.55, uv_key='matte_black', shader=0, ao=False),
     ]

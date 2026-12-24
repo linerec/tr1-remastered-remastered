@@ -1,0 +1,87 @@
+# On the way into Atlantis: the hill on the island breathes. One shot, as in 1996; what is new is that it is alive.
+# Set `island`: 0 0 0 is the middle of the hill, the works' landing lies south-west (-x, -z). The gold inside is @top.
+film pyramid
+title The Hill Breathes | 산이 숨을 쉰다
+shown On the way into Atlantis. | 아틀란티스에 들어가기 전에 나옵니다.
+plays stage atlantis
+instead PYRAMID
+then stage atlantis
+skip once
+
+cast shell own shell                     # the hill's skin of rock, in slabs: clips `whole`, `burst`
+cast gold own gold                       # the stepped pyramid under it: clips `still`, `breathe`
+cast column own column                   # the light itself: `rise`, `up`, `dies`
+cast mast own mast                       # the company's lamp mast with a tarpaulin, for the size of it all: `idle`, `drawn`, `blown`
+
+set island
+air hour 15.6 cloud .25 fog 0 wind .25 from 235 snow 0 rain 0 day 172 sun 222 34 sea 0 waves .25
+
+shot 1 8600
+  when !again
+  fade in 700
+  cam 0 world 1.5 44 7.5 -178 3 38 0 > 41.8 7.9 -174 3 39 0
+  ease no
+  hand .10
+  path mast 0 47 -147 343
+  act mast idle loop
+  path shell 0 0 0 0 0
+  act shell whole
+  path gold 0 0 0 0 0
+  act gold still
+  # It breathes in. Everything loose goes a hand's breadth towards the hill.
+  act mast drawn at 1150 blend 200
+  fx dust 1150 900 at 26 5 -110 to 8 34 -34 size 9 strength .35 colour b08a5c
+  shake 1200 .35 700
+  # The skin tears. The slabs come from the same side as they ever did.
+  act shell burst at 1700 blend 0 speed 1.55
+  shake 1700 1.1 1500
+  fx dust 1700 1900 at 0 58 0 size 22 spread 16 count 70 strength .55 colour 9a7850
+  fx glow 1720 900 at 4 58 -8 size 26 strength .8 colour ffd890
+  fx crumble 1650 2600 at 6 50 -20 size 9 spread 9 count 400
+  # sand runs off whatever lifts, and from the foot of it dust comes low over the ground
+  fx crumble 1750 2600 at -26 38 -52 size 12 spread 16 count 420
+  fx crumble 1800 2600 at 34 36 -48 size 12 spread 16 count 420
+  fx crumble 1950 2600 at 8 24 -86 size 12 spread 26 count 520
+  fx dust 2200 2100 at 6 2 -96 to 24 1 -138 size 9 spread 62 count 200 strength .5 colour b08e60
+  # And out.
+  act gold breathe at 2700 blend 300
+  act mast blown at 2900 blend 120
+  show column at 2850
+  path column 0 0 59 0 0
+  act column rise at 2850
+  act column up at 3400 blend 0 loop from .55
+  fx glow 2850 6000 at 0 62 0 size 30 strength .7 colour 9fd8ff
+  light column at 0 78 0 reach 260 colour a8dcff power 1.4 flicker .15 from 2850
+  fx dust 2900 1500 at 6 30 -80 to 40 6 -168 size 12 strength .22 colour b08a5c
+  sound island_wind 0 .5
+  sound hill_inhale 1050 .9
+  sound hill_tear 1700 1
+  sound rock_past 2200 .8
+  sound hill_exhale 2850 1
+  sound column 3000 .8
+  sound hill_inhale 7900 .5
+  music hill_wakes 0
+  fade out 800
+
+# She has been here before. It knows her step: it holds its breath, and then it goes on.
+shot 1 4200
+  fade in 500
+  cam 0 world 1.6 41.8 7.9 -174 3 38 0 > 40.4 8.1 -171 3 38 0
+  ease no
+  hand .08
+  path mast 0 47 -147 343
+  act mast blown loop
+  path shell 0 0 0 0 0
+  act shell burst from 9
+  path gold 0 0 0 0 0
+  act gold still
+  act gold breathe at 1500 blend 700
+  show column at 1700
+  path column 0 0 59 0 0
+  act column rise at 1700
+  act column up at 2250 blend 0 loop from .55
+  fx glow 1700 2600 at 0 62 0 size 30 strength .7 colour 9fd8ff
+  light column at 0 78 0 reach 260 colour a8dcff power 1.4 flicker .15 from 1700
+  sound island_wind 0 .5
+  sound hill_exhale 1650 .9
+  fade out 700

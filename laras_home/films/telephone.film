@@ -1,0 +1,435 @@
+# The telephone: the study of Lara's Home, out of white light. It stands where the first game had its cafe.
+# Live in her study, in the hour and weather of the game. Metres: 0 0 0 is the floor under the middle of the desk, x east, y up, z north.
+# The desk: x -.82 .. .82, z -.43 .. .43, top .99. Telephone -.21 .99 .14, lamp .50 -.15, blotter .25 .20. She stands north of it, at .05 .62.
+# The window seat: x -7.1 .. -4.7, z 3.3 .. 8.1, top .59, three arched windows behind it. The chimney breast: x 2.4 .. 7, its face at z 1.
+film telephone
+title The Telephone | 전화
+shown When she first wakes in the study. | 서재에서 처음 깨어날 때 나옵니다.
+plays study
+version full | The whole call | 전체 | first
+version short | The short one | 짧은 판 | again
+
+set home
+origin -44.829 8.848 17.880 0
+then stand 2.65 1.70 72                  # and there the player has her
+air game
+
+cast lara lara
+cast flask own shot_flask                 # 0 0 0 under its foot; the hole at y .122, along z
+cast flask_l own flask_left               # the same in her left hand, the hole before her eyes
+cast cup own cold_tea                     # 0 0 0 under the saucer; spot tea
+cast bag own buckled_bag
+cast boots own dusty_boots
+cast book own open_book                   # 0 0 0 in the fold, face down; lies on her face
+grade exposure .92 contrast 1.10 saturation .62 shadows b4c2dc lights fbf6ee vignette .35
+
+# ---------------------------------------------------------------------------------------------- the short one
+shot 90 2000
+  when again
+  fade white in 700
+  cam 0 world 2.6 -5.70 1.98 6.72 -7.05 2.30 6.86 > -5.62 1.97 6.70 -7.05 2.30 6.86
+  hide lara
+  pane .7
+  sound rain_glass 0 .9
+  sound phone_far 900 .5
+shot 91 2600
+  when again
+  cam 0 world 1.35 -2.05 .62 3.05 -5.10 .95 5.25 > -2.20 .72 3.20 -5.05 .98 5.15
+  path lara 0 -5.05 .59 5.05 0
+  act lara t_seat_aim at 0 from 3.2
+  hold lara right two_fingers at 300
+  path book 0 -5.07 .862 4.385 180
+  act book on_face at 0
+  shine book .20
+  sound phone_ring 0 1
+shot 92 3000
+  when again
+  cam 0 world 2.0 .42 1.12 -1.02 -.30 1.14 .60 > .34 1.13 -1.00 -.26 1.16 .60
+  focus .95 > .95 .5
+  path lara 0 -1.30 3.10 156 > .50 .05 .62 180 > 1 .05 .62 180
+  act lara t_come at 1300
+  hold lara right telephone at 2150
+  sound phone_ring 0 1
+  sound phone_lift 2150 1
+shot 93 5000
+  when again
+  cam 0 world 1.9 -1.32 1.60 1.79 .02 1.54 .62 > -1.22 1.60 1.69 .02 1.55 .62
+  focus 1.75 > 1.65 .5
+  path lara 0 .05 .62 -62
+  act lara t_window at 0 loop
+  hold lara right telephone
+  say lara|answering the telephone, composed, a little tired|Croft Manor.|크로프트 저택입니다.
+  say bea|warm and clear, stress the name|The Copper Kettle, in Kingsmere. Ask for a man called Larson.|킹스미어에 코퍼 케틀이라는 카페가 있어. 거기서 라슨이라는 남자를 찾아.
+
+# ---------------------------------------------------------------------------------------------- 1  white
+# White, and it is a sky behind wet glass. Whoever has seen the desert just before knows that light.
+shot 1 4000
+  when first
+  fade white in 1500
+  cam 0 world 2.6 -5.62 1.97 6.70 -7.05 2.30 6.86 > -5.10 1.93 6.52 -7.05 2.16 6.84
+  ease out
+  focus .5 > 1.5 .8
+  hide lara
+  if rain
+    pane .7
+    sound rain_glass 500 1
+  else
+    if snow
+      pane .3
+      sound wind_far 500 .5
+    else
+      sound wind_far 500 .3
+    end
+  end
+  music phone_note 0                        # on the pitch of the bell
+  caption 1300 2700 Kingsmere, 1997 | 킹스미어, 1997년
+  sound clock_study 1900 .5
+  sound phone_far 3200 .5
+
+# ---------------------------------------------------------------------------------------------- 2  the desk without her
+shot 2 2900
+  when first
+  hide lara
+  path cup 0 -.70 .988 .30 20
+  path flask 0 -.50 .988 .20 -13
+  cam 0 world 2.8 -1.06 1.22 1.12 -.62 1.05 .24 > -.84 1.20 .98 -.34 1.09 .15
+  focus 1.05 > 1.00 .8
+  act cup shiver at 2050
+  sound clock_study 0 .8
+  if rain
+    sound rain_glass 0 .5
+  end
+  sound phone_ring 2050 .9
+  music still_room 0
+
+# ---------------------------------------------------------------------------------------------- 3  somebody is at home
+# The rucksack is still buckled. The book settles on her face. The hand goes under the cushion where the pistols have always been, and there are none.
+shot 3 4700
+  when first
+  path bag 0 -4.42 0 6.92 115
+  path boots 0 -3.05 0 4.02 205
+  path lara 0 -5.05 .59 5.05 0
+  act lara t_seat_aim at 0
+  hold lara right two_fingers at 3700
+  path book 0 -5.07 .862 4.385 180
+  act book on_face at 0
+  shine book .20
+  cam 0 world 1.35 -2.05 .26 3.02 -4.10 .34 5.10 > -2.20 .74 3.32 -5.00 .92 5.40
+  focus 1.4 > 3.7 .45
+  sound clock_study 0 .5
+  if rain
+    sound rain_glass 0 .5
+  end
+  sound cloth_soft 2100 .7
+  sound phone_ring 2250 .7
+
+# ---------------------------------------------------------------------------------------------- 4  she takes aim all the same
+shot 4 2900
+  when first
+  path cup 0 -.70 .988 .30 20
+  path flask 0 -.50 .988 .20 -13
+  path book 0 -5.07 .862 4.385 180
+  act book on_face at 0
+  shine book .20
+  path lara 0 -5.05 .59 5.05 0
+  act lara t_seat_aim at 0 from 4.7
+  hold lara right two_fingers
+  hold lara right none at 2300
+  cam 0 world 1.7 -4.04 .88 3.93 -4.74 .82 4.44 > -4.07 .88 3.95 -4.74 .82 4.44
+  focus .74 > .74 .5
+  if rain
+    sound rain_glass 0 .5
+  end
+  sound phone_ring 450 .8
+
+# ---------------------------------------------------------------------------------------------- 5  hands
+shot 5 3300
+  when first
+  path cup 0 -.70 .988 .30 20
+  path flask 0 -.50 .988 .20 -13
+  cam 0 world 2.0 .42 1.12 -1.02 -.26 1.14 .40 > .34 1.13 -1.00 -.20 1.17 .40
+  focus 1.25 > 1.30 .5
+  path lara 0 -1.60 3.60 151 > .45 .05 .62 180 > 1 .05 .62 180
+  act lara t_come at 1500
+  hold lara right telephone at 2350
+  if rain
+    sound rain_glass 0 .5
+  end
+  sound steps_carpet 0 .7
+  sound phone_ring 700 1
+  sound phone_lift 2350 1
+
+# ---------------------------------------------------------------------------------------------- 6  a face
+shot 6 9800
+  when first
+  path lara 0 .05 .62 -62
+  act lara t_window at 0
+  hold lara right telephone
+  cam 0 world 2.0 -1.56 1.58 .74 .02 1.53 .64 > -1.38 1.58 .76 .03 1.55 .64
+  focus 1.60 > 1.42 .5
+  light sky at -2.6 2.4 3.4 reach 7 colour c8d8f0 power .9
+  light lamp at .50 1.42 -.15 reach 3.2 colour ffddb0 power .32
+  beat 0 distant
+  beat .30 attend
+  beat .46 amused
+  beat .80 distant
+  lead 500
+  sound phone_line 0 .4
+  if rain
+    sound rain_glass 0 .5
+  end
+  say lara|answering the telephone, composed, a little tired|Croft Manor.|크로프트 저택입니다.
+  say bea|delighted, bright, relieved to reach her|Lara! You're actually home. I've been ringing all week.|라라! 웬일로 집에 있네. 일주일 내내 전화했어.
+  say lara|warm recognition, dry|Bea. [brief pause] I've been abroad. Somewhere without telephones.|비어트리스. …외국에 있었어. 전화도 없는 데.
+
+# ---------------------------------------------------------------------------------------------- 7  the flask
+# The left hand has found the flask on the desk; it goes up before her eyes (motion second 2.25).
+shot 7 4300
+  when first
+  path cup 0 -.70 .988 .30 20
+  path flask 0 -.50 .988 .20 -13
+  hide flask at 950
+  hold lara left flask_l at 950
+  path lara 0 -.28 .62 -130
+  act lara t_flask at 0
+  hold lara right telephone
+  cam 0 world 1.7 -.60 1.44 -1.00 -.34 1.36 .50 > -.58 1.50 -.94 -.30 1.52 .52
+  focus 1.40 > 1.45 .4
+  light sky at -2.6 2.4 3.4 reach 7 colour c8d8f0 power .9
+  light lamp at .50 1.42 -.15 reach 3.2 colour ffddb0 power .28
+  beat 0 amused
+  beat .5 dismiss
+  sound phone_line 0 .4
+  if rain
+    sound rain_glass 0 .5
+  end
+  sound flask_tap 900 .8
+  say bea|curious, teasing|Somewhere nice?|좋은 데였어?
+  say lara|dry, deadpan|Hot. Dusty.|덥고, 먼지 날리고.
+
+# A round hole in the dark, and in it her eye.
+shot 8 3600
+  when first
+  hide flask
+  hold lara left flask_l
+  path lara 0 -.28 .62 -130
+  act lara t_flask at 0 from 3.9 speed .75      # and down again: her smile comes out behind it
+  hold lara right telephone
+  cam 0 lara.hand_l 3.0 -.17 .013 .042 .11 .010 .040 > -.16 .011 .041 .11 .010 .040
+  focus .19 > .30 .5                                                              # from the torn tin to her eye
+  cam .36 lara.head 2.4 -.10 .00 .62 .01 -.01 .10 > -.30 .00 .98 .00 -.03 .06
+  focus .53 > .92 .4
+  light sky at -2.6 2.4 3.4 reach 7 colour c8d8f0 power .9
+  light lamp at .50 1.42 -.15 reach 3.2 colour ffddb0 power .35
+  beat 0 rest                                                                     # her head is still while one looks through
+  beat .40 dismiss
+  beat .72 smirk
+  lead 250
+  sound phone_line 0 .4
+  if rain
+    sound rain_glass 0 .5
+  end
+  say lara|dry, deadpan|Somebody shot at me.|누가 총을 쏘더라.
+  say bea|amused, unsurprised|So, the usual.|평소랑 똑같네.
+
+# ---------------------------------------------------------------------------------------------- 9  what she wants
+shot 9 10000
+  when first
+  path cup 0 -.70 .988 .30 20
+  path flask 0 -.50 .988 .20 -13
+  path bag 0 -4.42 0 6.92 115
+  path lara 0 -.10 .56 -8
+  act lara t_lean at 0
+  hold lara right telephone
+  cam 0 world 1.1 -3.40 1.42 4.30 .50 1.18 .20 > -3.10 1.40 4.02 .45 1.18 .20
+  cam .48 world 2.0 -3.24 .40 6.10 -4.42 .27 6.92 > -3.30 .38 6.14 -4.42 .26 6.92        # the rucksack, buckled
+  cam .60 world 2.0 -1.42 1.50 2.36 -.12 1.46 .56 > -1.34 1.50 2.26 -.12 1.46 .56
+  sync .48 2 0
+  light sky at -2.6 2.4 3.4 reach 7 colour c8d8f0 power .9
+  light lamp at .50 1.42 -.15 reach 3.2 colour ffddb0 power .26
+  beat .10 attend
+  beat .55 dismiss
+  beat .86 doubt
+  sound phone_line 0 .4
+  if rain
+    sound rain_glass 0 .5
+  end
+  sound clock_study 0 .4
+  say bea|coming to it|Somebody wants to meet you. Jacqueline Natla, of Natla Technologies.|널 만나고 싶다는 사람이 있어. 재클린 나틀라. 나틀라 테크놀로지 회장.
+  say lara|tired, a small reproach|I haven't even unpacked.|나 아직 짐도 안 풀었어.
+  say bea|teasing|You unpack?|너도 짐을 풀어?
+  say lara|caught out, delayed answer|I was going to. Tomorrow.|풀려고 했어. …내일.
+
+# ---------------------------------------------------------------------------------------------- 10  a finger draws a room
+# She draws on the blotter with one finger while she is told: three sides of a square. At the word it stops, and the square stays open.
+shot 10 10700
+  when first
+  path lara 0 .05 .60 180
+  act lara t_trace at 0 speed .93
+  hold lara right telephone
+  cam 0 world 2.8 1.02 1.50 -.42 .26 1.00 .20 > .92 1.44 -.34 .25 1.00 .20
+  cam .44 world 2.0 -.10 1.52 -1.02 .06 1.46 .60 > -.09 1.52 -.96 .06 1.46 .60
+  cam .70 world 2.8 .92 1.40 -.32 .25 1.00 .20 > .80 1.34 -.24 .25 1.00 .20
+  focus 1.05 > .95 .6
+  light lamp at .50 1.42 -.15 reach 3.2 colour ffddb0 power .26
+  light sky at -2.6 2.4 3.4 reach 7 colour c8d8f0 power .8
+  beat .44 dismiss
+  sound phone_line 0 .4
+  if rain
+    sound rain_glass 0 .5
+  end
+  sound finger_leather 600 .8
+  sound finger_leather 3200 .8
+  say bea|drawing a friend in, confidential|Her people surveyed a burial chamber. Three archaeologists, separately.|그 회사 사람들이 석실 하나를 조사했대. 고고학자 셋이, 따로따로.
+  say bea|building suspense|Their plans match to the inch.|도면이 치수까지 똑같대.
+  say lara|bored, dry|Clever chaps.|재주들 좋네.
+  rest 300
+  say bea|low, a tiny smile, stress door|Except none of them drew a door.|그런데 셋 다 문을 안 그렸어.
+  sound clock_study 0 .5
+  sound silence 9990 1                      # clock, rain and line are gone; until she has her answer there is only music
+
+# ---------------------------------------------------------------------------------------------- 11  the question
+shot 11 7300
+  when first
+  path lara 0 .05 .62 -150
+  act lara t_alert at 0
+  hold lara right telephone
+  cam 0 world 2.7 -.38 1.58 -1.06 .00 1.55 .62 > -.27 1.59 -.76 .01 1.56 .62
+  focus 1.72 > 1.40 .7
+  light sky at -2.6 2.4 3.4 reach 7 colour c8d8f0 power 1.1
+  light lamp at .50 1.42 -.15 reach 3.2 colour ffddb0 power .26
+  beat 0 read
+  beat .30 attend
+  beat .62 engage
+  lead 500
+  music no_way_out 500
+  say lara|alert, clipped|The ceiling?|천장은?
+  say bea|quick, amused|Solid.|꽉 막혔어.
+  say lara|curious|The floor?|바닥은?
+  say bea|quick reply|Same again.|거기도.
+  say lara|quiet, suddenly curious|Then how did they get out?|그럼 어떻게 나왔는데?
+
+# ---------------------------------------------------------------------------------------------- 12  caught
+# The room is back: clock, rain, the line.
+shot 12 4600
+  when first
+  path lara 0 .05 .62 -62
+  act lara t_caught at 0
+  hold lara right telephone
+  cam 0 world 2.1 -.86 1.54 2.36 .03 1.50 .62 > -.80 1.54 2.26 .03 1.50 .62
+  focus 1.95 > 1.86 .5
+  light sky at -2.6 2.4 3.4 reach 7 colour c8d8f0 power .9
+  light lamp at .50 1.42 -.15 reach 3.2 colour ffddb0 power .32
+  beat 0 attend
+  beat .28 doubt
+  beat .55 amused
+  music no_way_out 0 0
+  sound phone_line 0 .4
+  if rain
+    sound rain_glass 0 .5
+  end
+  sound clock_study 0 .5
+  say bea|suppressing a laugh|Oh! I thought you were tired.|어머. 피곤하다며?
+  say lara|amused resignation|You're a dreadful friend.|친구 한번 잘 뒀네.
+
+# ---------------------------------------------------------------------------------------------- 13  the coast, and in it somewhere a tea shop
+shot 13 4000
+  when first
+  path lara 0 .05 .62 -62
+  act lara t_window at 0 from 4.2
+  hold lara right telephone
+  cam 0 world 1.3 1.32 1.66 -.12 -3.2 1.50 3.1 > 1.18 1.66 -.04 -3.2 1.54 3.1
+  focus 1.5 > 1.5 .3
+  light sky at -2.6 2.4 3.4 reach 7 colour c8d8f0 power .8
+  sound phone_line 0 .4
+  if rain
+    sound rain_glass 0 .5
+  end
+  sound clock_study 0 .4
+  say bea|warm and clear, stress the name|The Copper Kettle, in Kingsmere. Ask for a man called Larson.|킹스미어에 코퍼 케틀이라는 카페가 있어. 거기서 라슨이라는 남자를 찾아.
+
+# She takes the receiver from her ear and looks at it, as if it had said that by itself.
+shot 14 7400
+  when first
+  path lara 0 .05 .62 180
+  act lara t_quiet at 0 from 4
+  act lara t_disbelief at 4300 blend 400
+  hold lara right telephone
+  cam 0 world 1.9 .04 1.52 -1.12 .02 1.45 .56 > .03 1.52 -1.02 .02 1.46 .56
+  focus 1.66 > 1.55 .5
+  light sky at -2.6 2.4 3.4 reach 7 colour c8d8f0 power .7
+  light lamp at .50 1.42 -.15 reach 3.2 colour ffddb0 power .26
+  beat 0 doubt
+  beat .66 flat
+  sound phone_line 0 .4
+  if rain
+    sound rain_glass 0 .5
+  end
+  say lara|incredulous, read the name slowly|The chairwoman of Natla Technologies wants to meet me in a tea shop?|나틀라 테크놀로지 회장이… 나를 동네 찻집에서 보재?
+  say bea|suppressing laughter|She'll be joining you by telephone.|회장님은 전화로 참석하신대.
+
+# ---------------------------------------------------------------------------------------------- 15  the flask has heard that before
+shot 15 5800
+  when first
+  path cup 0 -.70 .988 .30 20
+  path flask 0 -.50 .988 .20 -13
+  path lara 0 .05 .62 -120
+  act lara t_quiet at 0
+  hold lara right telephone
+  cam 0 world 1.6 -1.42 1.20 .44 -.02 1.45 .42 > -1.36 1.18 .42 -.04 1.43 .39
+  focus 1.48 > 1.44 .5
+  cam .55 world 1.6 -1.36 1.18 .42 -.04 1.43 .39 > -1.31 1.16 .41 -.07 1.40 .36
+  focus 1.44 > .84 .8
+  light sky at -2.6 2.4 3.4 reach 7 colour c8d8f0 power .9
+  light lamp at .50 1.42 -.15 reach 3.2 colour ffddb0 power .26
+  beat 0 distant
+  beat .45 amused
+  sound phone_line 0 .4
+  if rain
+    sound rain_glass 0 .5
+  end
+  sound clock_study 0 .5
+  say bea|a sudden serious note|Lara.|라라.
+  rest 350
+  say bea|quiet concern|Be careful.|조심해.
+  say lara|easy reassurance|Always am.|늘 조심하지.
+  say bea|a rueful smile|That's what worries me.|그래서 걱정이야.
+
+# ---------------------------------------------------------------------------------------------- 16  into play
+shot 16 3000
+  when first
+  path cup 0 -.70 .988 .30 20
+  path flask 0 -.50 .988 .20 -13
+  path lara 0 .05 .62 180
+  act lara t_hang at 0
+  hold lara right telephone
+  hold lara right none at 1900
+  cam 0 world 1.5 -.56 1.24 -.90 -.06 1.27 .40 > -.52 1.25 -.86 -.02 1.32 .42
+  focus 1.05 > 1.45 .5
+  light lamp at .50 1.42 -.15 reach 3.2 colour ffddb0 power .28
+  light sky at -2.6 2.4 3.4 reach 7 colour c8d8f0 power .7
+  if rain
+    sound rain_glass 0 .5
+  end
+  sound phone_rest 1900 1
+  sound clock_study 0 .5
+  beat .60 distant
+
+# Out there it still rains, or not. She has seen it, and goes to change.
+shot 17 5000
+  when first
+  path book 0 -5.02 .60 4.66 30
+  path lara 0 .05 .62 -62 > .46 .05 .62 -62 > .58 .05 .62 72 > 1 2.65 1.70 72
+  cam 0 world 1.7 -1.70 1.50 1.60 .06 1.48 .64 > -1.62 1.50 1.56 .07 1.48 .64
+  cam .47 world 1.0 -2.50 2.05 .10 1.10 1.15 1.10 > -.60 1.95 .62 4.60 1.05 2.30
+  focus 1.9 > 1.8 .4
+  light sky at -2.6 2.4 3.4 reach 7 colour c8d8f0 power .9
+  if rain
+    sound rain_glass 0 .5
+  end
+  sound clock_study 0 .5
+  sound kettle_once 400 .5
+  sound steps_carpet 2700 .7
+  beat 0 distant
+  lead 500
+  say lara|muttered to herself, a weary sigh|Something waterproof, I think.|…젖어도 되는 옷이 낫겠네.

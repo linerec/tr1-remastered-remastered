@@ -1,0 +1,106 @@
+# Small talk, the third part: what the town talks about, by the day. The days are those of src/year_days.txt, the calendar and the Courier (laras_home/city/rooms_paper.txt);
+# what is said here must agree with them. MM-DD..MM-DD: on these days; h>17 not before that hour. Rules in small.txt.
+
+== news | plain
+en news, what's new, what's happening, anything new, anything happening, what's everyone talking about
+ko 소식, 뉴스, 새로운, 요즘무슨일, 시내에무슨, 동네에무슨일
+01-01..01-03 | Quiet. Half the town's still looking for its other glove. || 조용해요. 절반은 아직 숙취고, 절반은 장갑 한 짝을 찾고 있고요.
+01-02..01-05 | The boating lake's frozen. They've hired out the pedal boats as sledges. || 보트장 호수가 얼었어요. 페달보트를 썰매로 빌려주더라고요.
+01-06..01-08 | The trees go out. It looks as if a wood's walked through. || 다들 트리를 내놨어요. 길에 숲이 지나간 것 같아요.
+01-11..01-15 | It's thawed. Everybody's pipes have gone at once. || 날이 풀리니까 수도관이 한꺼번에 터졌어요. 배관공만 살판났죠.
+02-05..02-08 | The draw's on Wednesdays as well now. You can lose twice a week. || 복권 추첨이 이제 수요일에도 있대요. 일주일에 두 번 떨어지는 거죠.
+02-07..02-10 | It's the Year of the Ox. There was a lion all down Dock Road. || 음력설이라 독 로드에서 사자춤을 췄어요. 북소리가 대단했죠.
+02-11..02-13 | The pancake race. The winner went home hopping. || 팬케이크 경주 했잖아요. 우승한 사람이 발목을 삐었대요. 해마다 그래요.
+02-20..02-27 | There's nothing on the yard's board after May. || 조선소에 오월 뒤로 일감이 없대요.
+02-24..03-02 hum+ | They've made a sheep that's the same as another sheep. How would you know? || 똑같은 양을 만들었대요. 양은 원래 다 똑같지 않아요?
+03-10..03-13 | The fog. A man walked in front of the nine with a lamp, and got there first. || 안개가 엄청났어요. 차장이 등불 들고 9번 버스 앞을 걸어갔는데, 버스보다 먼저 도착했대요.
+03-17..03-27 | They've called the election. My letterbox will never be the same. || 선거 날짜가 잡혔어요. 우편함이 전단으로 꽉 찼고요.
+03-24..03-28 | Something ate the moon. I was up. I wished I'd had somebody to tell. || 새벽에 달이 거의 다 가려졌어요. 봤는데, 옆에 말할 사람이 없더라고요.
+03-28..04-22 !fog !rain | There's a comet over the gasworks. Two tails. || 저녁마다 가스 공장 쪽에 혜성이 보여요. 꼬리가 두 개예요.
+03-28..04-22 tal- | The comet. || 혜성이요.
+03-28..04-20 a<14 | There's a comet! I'm allowed up for it! || 혜성 떴어요! 그거 본다고 하면 늦게 자도 돼요!
+03-30..04-02 | The clocks went on. I've been an hour late for everything since. || 시계를 한 시간 앞당겼잖아요. 그 뒤로 뭐든 한 시간씩 늦어요.
+03-31..04-05 | There's a fifth channel. In our house it's snowing on it. || 텔레비전에 다섯 번째 채널이 생겼어요. 우리 집에선 화면에 눈만 내려요.
+04-01..04-06 | The trains belong to somebody else since the first. They're late in a new colour. || 일 일부터 철도 회사가 바뀌었어요. 늦는 건 똑같고요.
+04-01..04-04 hum+ | The paper said they'd turn the harbour round. Somebody turned up with a rope. || 만우절에 신문이 항구를 돌린다고 했거든요. 밧줄 들고 나온 사람이 있었대요.
+04-05..04-09 | Four hundred lorries slept on the Ringway. People took them tea. || 고속도로가 막혀서 트럭 사백 대가 순환 도로에서 잤대요. 동네 사람들이 차를 끓여다 줬고요.
+04-08..04-16 | It's the yard. They've put up a notice with "consultation" in it four times. || 조선소에 공고가 붙었어요. 협의한다는 말이 네 번 나온대요. 그럼 정해진 거죠.
+04-14..04-16 | A ship put her lights out, off the mole. Nobody on the quay said a word. || 앞바다에서 배 한 척이 불을 껐어요. 옛날에 가라앉은 배 때문에요. 부두에서 아무도 말을 안 했어요.
+04-17..04-24 | The yard's voted to fight. By nineteen. || 조선소가 싸우기로 했대요. 열아홉 표 차이로요.
+04-17..04-22 a>50 | I went to school with half of them. They'll fight till Christmas and not a day less. || 거기 반은 나랑 학교를 같이 다녔어요. 쉽게 물러날 사람들이 아니에요.
+04-17..04-21 h_rovers | We won the replay! Under the lights! I've not come down yet. || 재경기에서 이겼어요! 아직도 가슴이 뛰어요.
+04-10..04-24 | It's not rained for weeks. People are talking about baths in whispers. || 몇 주째 비가 안 와요. 이 동네에서요. 다들 불안해해요.
+04-25..04-29 | It rained. We went and stood in doorways to look at it. || 비가 왔어요. 오랜만이라 다들 문 앞에 나와서 구경했어요.
+04-20..04-30 | The election. There are two posters in one window at our end, and they're not speaking. || 다들 선거 얘기예요. 우리 골목엔 창문 하나에 포스터가 두 장 붙은 집이 있어요. 부부 싸움 했대요.
+05-01..05-01 | It's polling day. There was a dog in the queue. || 오늘 투표일이에요. 줄에 개도 서 있더라고요.
+05-02..05-08 | They're out, after eighteen years. Everybody looks as if they'd been to a wedding or a funeral. || 십팔 년 만에 정권이 바뀌었어요. 다들 잔칫집에서 오거나 초상집에서 온 얼굴이에요.
+05-02..05-05 tal- | The election. || 선거요.
+05-05..05-08 | They danced round the maypole in the rain, and the ribbons ran. || 비 오는데 오월 기둥 춤을 췄어요. 리본 물이 빠져서 애들이 초록색이 됐죠.
+05-06..05-11 | Snow! In May! I'd put the shovel away. || 오월에 눈이 왔잖아요. 삽을 벌써 치웠는데.
+05-06..05-10 h_gardening | The beans. I went out to them in my nightclothes with a sheet. || 눈 때문에 콩을 다 덮어 줬어요. 잠옷 바람으로 나가서요.
+05-10..05-20 | It's those eggs that beep. Grown men are feeding them. || 삐삐 우는 알 있잖아요. 다 큰 어른들이 그거 밥 준다고 회의를 나가요.
+05-10..05-24 a<14 | I've got an egg! It died on Tuesday, but you can start again. || 저 그 알 있어요! 화요일에 죽었는데 다시 태어났어요!
+05-12..05-16 | Rovers stayed up. Last minute, off somebody's knee. || 로버스가 강등을 면했어요. 마지막에 누구 무릎에 맞고 들어갔대요.
+05-12..05-16 h_rovers | We're staying up! It was a knee, and I don't care whose. || 살았어요! 무릎이든 뭐든 들어갔으면 된 거죠.
+05-18..05-25 | They won the Cup. Rovers! I'd not have believed it from a priest. || 로버스가 결승에서 이겼어요. 우리 로버스가요. 저도 아직 안 믿겨요.
+05-18..05-25 h_rovers | Two-one. I've kept the hailstone. || 2 대 1이요. 우박 떨어지고, 이기고, 울고. 그날 다 했어요.
+05-19..05-23 !h_rovers | Hail the size of humbugs, and then a cup. It was a long Saturday. || 토요일에 우박이 쏟아졌는데, 박하사탕만 했어요. 온실이 다 깨졌죠.
+05-26..05-30 | Two hundred and fourteen won. Ducks, not people. || 장난감 오리 천 마리를 다리에서 띄웠는데, 214번이 이겼어요. 제 건 아직 바다에 있고요.
+05-31..06-08 | Thirty-one of them got letters at the yard. || 조선소에서 서른한 명이 통지서를 받았어요. 다들 아는 사람들이라, 좀 그래요.
+06-02..06-10 | The Savings Bank's given everybody shares. Nobody trusts it. || 저축은행이 손님들한테 주식을 나눠 줬어요. 공짜라니까 다들 더 불안해해요.
+06-09..06-20 | It's exams. You could hear a pencil drop. || 학교마다 시험 기간이에요. 그래서 이렇게 조용한 거예요.
+06-17..06-26 | They had a model of the superstore, with little trees. Somebody kept moving the trees. || 대형 마트 모형을 전시했는데, 누가 자꾸 나무를 옮겨 놨대요.
+06-27..07-04 | They're shutting the power station, next March. What'll the ships look at? || 발전소가 내년 삼월에 문 닫는대요. 배들은 이제 뭘 보고 들어오나 몰라요.
+06-26..06-30 | The fair's on, and it's a bog. The goldfish are enjoying it. || 장터 놀이가 열렸는데 진흙탕이에요. 장화 신고 가세요.
+06-10..06-30 | Rain. It's had twenty-one days out of us this month. || 비 얘기죠, 뭐. 이달에 안 온 날이 며칠 없어요.
+06-30..07-05 | Everybody on Dock Road came out to watch one television. A flag came down in the rain. || 홍콩이 넘어가던 날, 독 로드 사람들이 다 나와서 텔레비전 한 대를 같이 봤어요. 비 맞으면서 깃발이 내려오는 거.
+07-05..07-14 | They've got a picture from Mars. It's all stones and nowhere to park. || 화성에서 사진이 왔잖아요. 돌밖에 없던데, 어디서 많이 본 풍경이에요.
+07-20..07-25 | The regatta. The Commodore fell in, and four ladies fished him out. || 요트 대회 시상식에서 회장이 물에 빠졌대요. 여자 선수들이 건져 줬고요.
+07-23..07-31 | They've thrown out the superstore, eight to seven. Somebody shouted "Turnips". || 대형 마트가 부결됐어요. 8 대 7로요. 누가 방청석에서 "순무!" 하고 소리쳤대요.
+07-23..08-05 a<14 | It's the holidays! Six weeks! || 방학이에요! 여섯 주나 돼요!
+07-23..08-05 kidsn a<50 | They've broken up. I've counted the days till September. || 애들 방학했어요. 개학까지 며칠 남았는지 벌써 세고 있어요.
+08-01..08-08 | Old Tarn's not selling the brewery. He wrote no on a beer mat. || 양조장 탄 씨가 안 판다고 했대요. 맥주잔 받침에다 써서 보냈다나요.
+08-10..08-16 | Thirty-one degrees. The road got somebody's sandal. || 31도였어요. 아스팔트가 녹아서 누구 샌들이 붙어 있다니까요.
+08-13..08-22 | The yard's got the ferry to do. Eleven weeks' work. They sounded the horn. || 조선소에 일이 들어왔어요. 여객선 정비, 십일 주 일감이래요. 고동을 다 울리더라고요.
+08-25..08-29 | A cathedral won the sandcastles. It rained on it. || 모래성 대회에서 대성당이 일등 했어요. 물론 비가 왔고요.
+08-31..09-06 | You'll have heard. Nobody's sounding a horn. || 들으셨죠. 요즘은 아무도 경적을 안 울려요.
+08-31..09-07 | The flowers go past the second lamp now. || 시청 앞에 꽃이 두 번째 가로등까지 갔어요.
+08-31..09-07 tal- | You know. || 다들 아는 그 얘기요.
+08-31..09-07 a<14 | Everybody's sad. I drew a picture. || 다들 슬퍼해요. 저는 그림 그려서 갖다 놨어요.
+09-09..09-20 | They've shut the Old Bridge. Ten weeks. I can see my work from here and I can't get to it. || 옛 다리를 막았어요. 십 주 동안요. 다들 빅토리아 다리로 돌아가느라 난리예요.
+09-17..09-21 | The moon came up dark, like a brick. Two thousand people, and you could hear the water. || 월식 때 달이 벽돌색으로 떴어요. 부두에 그렇게 사람이 많은데 조용하더라고요.
+09-19..09-24 h_rovers | We beat them, the foreign lot! At home! In September! || 외국 팀을 이겼어요! 홈에서요! 꿈인가 했어요.
+09-21..09-27 | The big yachts have gone, right round the world. They turned left at the mole. || 큰 요트들이 세계 일주를 떠났어요. 방파제에서 왼쪽으로요.
+10-05..10-10 | Six hundred tins at the Minster, and a marrow called Gerald. || 대성당에 통조림이 육백 개 넘게 쌓였어요. 호박도 하나 있는데 이름이 제럴드래요.
+10-12..10-16 | We won. The whole country, I mean. People were kissing the bus. || 우리나라가 이겼잖아요. 그날 밤엔 모르는 사람끼리 다 껴안았어요.
+10-15..10-19 h_rovers | We lost. After all that. I'd rather talk about the weather. || 로버스가 졌어요. 날씨 얘기나 하죠.
+10-18..10-22 | It's summer again. In October. I'd put my sandals in the loft. || 시월인데 여름이 다시 왔어요. 샌들은 벌써 치웠는데.
+10-26..10-30 | We got an hour back, and I spent it looking for my glasses. || 시계 되돌리면서 한 시간 벌었잖아요. 저는 그 시간에 안경 찾았어요.
+10-30..11-02 | There are lamps on the steps all down Inkerman Street. Go and look. || 잉커먼 스트리트에 집집마다 등불을 켜 놨어요. 가서 보세요, 예뻐요.
+10-31..11-06 | The big slip's shut. They sounded the horn, and it wouldn't stop. || 조선소 큰 선대가 문을 닫았어요. 마지막으로 고동을 울렸는데, 그게 안 멈추더라고요.
+10-31..11-02 a<14 | I was a ghost. I got nineteen toffees! || 저 유령 했어요! 사탕 열아홉 개 받았어요!
+11-05..11-09 | They've used up every banger in the county. || 폭죽을 올해까지만 판대요. 그래서 어젯밤에 다들 있는 대로 터뜨린 거예요.
+11-09..11-13 | A boy of nine read the names out, at the monument. He'd practised. || 기념비 앞에서 아홉 살짜리 애가 이름을 하나씩 읽었어요. 한 번도 안 틀리고요.
+11-09..11-12 | The television never goes off now. Where does one stop? || 이젠 텔레비전이 밤새 나와요. 언제 자라는 건지.
+11-18..11-22 | The bridge is open. The first across was a woman wanting a stamp. || 옛 다리가 다시 열렸어요. 시장님이 리본 자르기도 전에 유모차 민 사람이 먼저 지나갔대요.
+11-22..11-30 | The lights are on, by the bank. There's one reindeer facing the wrong way. || 은행 앞에 크리스마스 전구 켰어요. 순록 하나가 반대쪽을 보고 있던데요.
+12-01..12-06 | Farmers have blocked the ferry with tractors. There's a bride in the queue. || 농부들이 트랙터로 여객선 길을 막았어요. 기다리는 사람 중에 신부가 있대요.
+12-02..12-12 | Twenty-two of the yard men have taken on the small dock themselves. First thing they bought was a kettle. || 조선소 사람 스물두 명이 작은 건선거를 직접 맡았어요. 제일 먼저 산 게 주전자래요.
+12-06..12-14 kidsn a<50 | There's a doll nobody can get. I've been to five shops. || 올해 아무리 해도 못 구하는 인형이 있어요. 가게를 다섯 군데나 갔다니까요.
+12-15..12-20 | You can't buy beef on the bone now. It's gone under the counter. || 이제 뼈 붙은 소고기는 못 팔아요. 법이 그렇대요.
+12-21..12-23 | Four hundred lanterns, down to the quay. One was a teapot. || 등불 행렬 보셨어요? 사백 개나 됐어요. 찻주전자 모양도 있었고요.
+12-24..12-24 | It's blowing up. Tie down what you want to keep. || 오늘 밤에 강풍 분대요. 날아갈 만한 건 다 묶어 놓으세요.
+12-26..12-30 | The Minster's lost its weathercock. It's in the Dean's pond, still pointing. || 대성당 풍향계가 바람에 떨어져서 연못에 꽂혔어요. 아직도 방향은 가리킨대요.
+12-27..12-31 h_rovers | Two-one, against Port! Six years I've waited for that. || 포트 애슬레틱을 이겼어요! 2 대 1! 육 년 만이에요!
+12-28..12-31 | The coast station's sending its last Morse on New Year's Eve. || 해안 무선국이 올해까지만 모스를 친대요. 마지막 밤에 다들 부두로 간다던데요.
+ | Nothing much. That's news, here. || 별일 없어요. 여기선 그게 좋은 소식이죠.
+ | The buses. It's always the buses. || 버스 얘기죠, 뭐. 맨날 버스예요.
+ | Somebody's moved the bench outside the chemist's. There've been letters. || 약국 앞 벤치를 누가 옮겼대요. 신문에 편지까지 났어요.
+tal- | Nothing. || 별거 없어요.
+hum+ | A gull's had the lunch of a man from the council. We're all very sorry. || 갈매기가 시청 직원 점심을 물어 갔대요. 다들 안됐다면서 웃고 있어요.
+wor+ | They're talking about putting the bus fares up. || 버스 요금 오른다는 말이 있어요.
+a<14 | There's a new slide at the baths! || 수영장에 새 미끄럼틀 생겼대요!
+visitor | I don't live here. They were all very cross about a bench. || 저는 여기 안 살아서요. 아까 보니까 벤치 얘기로 다들 화나 있던데요.
+visitor | You're asking the wrong person. I only got off the train at ten. || 잘못 물어보셨어요. 저 아까 기차에서 내렸거든요.
+visitor | Everybody says good morning to me. Is that news? || 다들 저한테 인사를 하시네요. 이것도 소식인가요?
+visitor hum+ | I'm the news. I've been overcharged for a bun. || 제가 소식이에요. 빵을 바가지 쓰고 샀거든요.

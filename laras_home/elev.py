@@ -16,7 +16,7 @@ from trlev import read_level  # noqa: E402
 from trg import read_vertices, read_trg  # noqa: E402
 
 here = os.path.dirname(os.path.abspath(__file__))
-GAME_TEX = r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered\1\TEX'
+GAME_TEX = r'C:\Program Files (x86)\Steam\steamapps\common\Tomb Raider I-III Remastered\1\TEX'
 rooms = [int(v) for v in sys.argv[1].split(',')]
 axis, side = sys.argv[2], sys.argv[3]
 a0, a1 = [float(v) for v in sys.argv[4].split(',')]

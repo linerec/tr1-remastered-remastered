@@ -39,9 +39,9 @@ from objimport import AnimSet, write_pdp
 # Round 2 HD & Classic triangle budgets (modest HD curvature increase for Level-2 Catmull-Clark bodies; Classic unchanged)
 MODEL_BUDGETS: Dict[str, Tuple[int, int, int]] = {
     # key: (min_hd_tris, max_hd_tris, max_classic_tris)
-    'wendover':         (10000, 22000, 1600),
-    'wendover_taxi':    (10000, 22000, 1600),
-    'moorland90':       (16000, 26000, 2200),
+    'wendover':         (10000, 25000, 1600),
+    'wendover_taxi':    (10000, 25000, 1600),
+    'moorland90':       (16000, 27000, 2200),
     'aldwych_gt':       (18000, 28000, 2200),
     'wendover_wreck':   (4000,  6500,  800),
     'moorland90_wreck': (4000,  6500,  800),

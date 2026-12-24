@@ -213,25 +213,25 @@ detachable = no
 
 [light fl]
 bone = 24
-pos = -278 -455 795
+pos = -290 -453 806
 kind = headlight
 hp = 60
 
 [light fr]
 bone = 25
-pos = 278 -455 795
+pos = 290 -453 806
 kind = headlight
 hp = 60
 
 [light rl]
 bone = 26
-pos = -320 -405 -750
+pos = -342 -407 -754
 kind = taillight
 hp = 60
 
 [light rr]
 bone = 27
-pos = 320 -405 -750
+pos = 342 -407 -754
 kind = taillight
 hp = 60
 
@@ -269,13 +269,13 @@ roof_paint = 218 218 212
 show_extra = yes
 weight = 20
 
-[spawn market_mews]
-at = 22.78 86.50 2560 0
-room = 120
+[spawn forecourt]
+at = 81.50 42.35 2560 90
+room = 81
 livery = estate_green
 
-[spawn a37_farm_court]
-at = 28.80 317.80 2560 0
-room = 188
+[spawn farm_yard]
+at = 17.60 184.80 2048 60
+room = 130
 hours = 7 19
 weather = any

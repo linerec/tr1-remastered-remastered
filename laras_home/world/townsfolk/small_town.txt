@@ -1,0 +1,862 @@
+# Small talk, the second part: weather, work, the town, people, what he makes of the world, and Lara. Rules in small.txt.
+
+# ================================================================================================ the weather
+== fine_day | warm up
+en nice weather, lovely day, nice day, lovely weather, beautiful day, sunny, sunshine, what a day
+ko 날씨좋, 날씨가좋, 날좋, 날이좋, 화창, 맑네, 맑아, 햇빛, 햇볕, 날씨참좋
+rain | It's raining. || 비 오는데요?
+rain hum+ | If you're a duck. || 오리한테는 좋은 날씨죠.
+rain a<14 | It's raining! || 비 오는데요!
+fog | I can't see enough of it to say. || 보여야 좋은지 알죠. 안개밖에 없는데.
+fog a<14 | I can't see anything! || 하나도 안 보이는데요!
+snow a<14 | It's snowing! || 눈 와요!
+night a<14 | It's dark! || 깜깜한데요!
+snow | It's snowing. || 눈 오는데요?
+night | It's dark. But I'll take your word for it. || 깜깜한데요. 낮에는 좋았어요.
+dry !night | It is. Don't say it too loud. || 그러게요. 말하면 꼭 비 오던데.
+dry !night | Makes a change. || 오랜만에 해가 났어요.
+dry !night | You can get the washing out. || 이런 날엔 빨래를 해야 하는데.
+dry !night now_work | I've seen it through the window. || 창문으로만 봤어요. 일하느라.
+dry !night tal- | It is. || 그러네요.
+dry !night wor+ | We'll pay for it. || 이러다 또 비 오겠죠.
+dry !night war+ | It does you good to see it. || 이런 날은 괜히 기분이 좋아요.
+dry !night a<14 | Can I take my coat off? || 네! 밖에서 놀 수 있어요!
+dry !night a>65 | I bring a chair out on a day like this. || 이런 날은 의자 하나 내놓고 앉아 있어요.
+dry !night visitor | They told us to bring a mackintosh. || 비 온다고 해서 우산 가져왔는데, 짐만 됐어요.
+
+== rainy | dry up
+en rain, raining, wet, umbrella, pouring, soaked
+ko 비오, 비가오, 비가많이, 비많이, 비내리, 비가내, 우산, 비맞, 비그치, 비언제
+rain | Since this morning. It's not tired yet. || 아침부터 계속이에요. 지치지도 않나 봐요.
+rain | You get used to it. You don't, but you say so. || 여긴 원래 그래요. 익숙해졌다고들 하는데, 거짓말이에요.
+rain hum+ | It's only wet on the outside. || 겉만 젖는 거예요, 겉만.
+rain tal- | It does that. || 많이 오네요.
+rain tal+ | It got in at my neck and it's coming out at my shoes. || 목으로 들어와서 신발로 나와요. 관통하는 거죠.
+rain war+ | Come in under here a minute. || 이쪽으로 좀 들어오세요. 다 젖겠어요.
+rain wor+ | I've left a window open. I know I have. || 창문 열어 놓고 나온 것 같아요. 큰일이네.
+rain h_gardening | The beans needed it. || 콩한테는 좋은 비예요. 저한테는 아니고요.
+rain a<14 | I've got my wellies on! || 장화 신었어요! 웅덩이 다 밟을 거예요!
+rain a>65 | My knee told me on Tuesday. || 무릎이 엊그제부터 알려 줬어요.
+rain visitor | We'd read about it. || 듣던 대로네요, 뭐.
+!rain | It's not raining. Give it an hour. || 지금은 안 오는데요. 좀 있어 보세요, 올 거예요.
+!rain | I've got one with me. It's when you haven't that it starts. || 우산은 늘 들고 다녀요. 두고 나온 날만 비가 오거든요.
+!rain hum+ | I've left four on the bus this year. || 올해 버스에 두고 내린 우산이 네 개예요.
+!rain a<14 | It's not raining! || 비 안 오는데요!
+
+== sky_why | dry up
+en weather, what's the weather, this weather, forecast
+ko 날씨, 일기예보, 예보
+rain | It's what it does. || 원래 이래요. 이 동네 날씨에 이유가 어디 있어요.
+rain hum+ | You should have been here last week. It was worse. || 지난주에 오셨어야죠. 지난주는 더했어요.
+fog | It'll lift about dinner time. It generally does. || 점심때쯤 되면 걷힐 거예요. 보통은요.
+fog | The harbour keeps it for us. || 바다에서 들어온 거예요. 나갈 생각을 안 하네요.
+dry !night | It can't make up its mind. Mine's a coat. || 언제 변할지 몰라요. 그래서 늘 겉옷을 챙겨요.
+dry | They said rain. They always say rain, and then they're right by Thursday. || 예보엔 비 온다던데요. 늘 온다고 하니까 언젠간 맞겠죠.
+dry tal- | It'll do. || 이 정도면 괜찮죠.
+wor+ | I don't like the look of that cloud. || 저 구름이 좀 마음에 안 들어요.
+hum+ | We've two sorts here, and you've just missed the other. || 여긴 날씨가 둘뿐이에요. 비 오거나, 곧 오거나.
+snow | It's settling. The buses will stop at the first flake. || 쌓이겠는데요. 버스부터 멈출 거예요.
+a<14 | I want it to snow! || 눈 왔으면 좋겠어요!
+a>65 | We used to get proper summers. || 옛날엔 여름이 여름 같았는데.
+
+== hot | plain
+en hot, boiling, heat, warm today
+ko 더워, 덥네, 덥죠, 덥다, 더운, 푹푹
+hot | I've been standing by the fish counter. For the ice. || 아까 생선 가게 앞에 서 있었어요. 얼음 때문에요.
+hot | We're not built for it. || 우리나라 집은 더울 때 답이 없어요.
+hot tal- | It is. || 덥네요.
+hot a<14 | I've had two ice lollies! || 아이스크림 두 개 먹었어요!
+!hot | Is it? I've got a vest on. || 더워요? 저는 내복 입었는데.
+!hot hum+ | You've been walking up hills. || 언덕 올라오셨죠? 그럼 덥죠.
+!hot tal- | Not really. || 별로 안 더운데요.
+a>65 | I never take my cardigan off before June, nor after August. || 나는 유월 전에는 카디건 안 벗어요.
+
+== seasons | warm
+en spring, summer, autumn, winter, season, christmas, easter
+ko 계절, 봄, 여름, 가을, 겨울, 성탄, 크리스마스, 부활절, 새해
+d>330 | Don't mention Christmas. I've not started. || 크리스마스 얘기는 하지 마세요. 아직 아무것도 못 했어요.
+d>330 | It's the lights I like. The rest is a list. || 불 켜진 건 좋아요. 나머지는 다 일이고요.
+d>330 a<14 | I've written my letter. It's two pages. || 산타한테 편지 썼어요. 두 장이요!
+d>265 d<331 | Autumn. You can put a jumper on, and nobody asks you to go anywhere. || 가을이 좋아요. 스웨터 입고 집에 있어도 아무도 뭐라고 안 하잖아요.
+d>265 d<331 | The nights are drawing in. || 해가 많이 짧아졌어요.
+d>150 d<266 | Summer. It was on a Wednesday this year. || 여름이요. 올해는 하루 왔다 간 것 같아요.
+d>150 d<266 | The evenings. You can read outside till nine. || 저녁이 좋아요. 아홉 시까지 밖에서 책 읽을 수 있어요.
+d<151 | Spring. You find out what's died in the garden. || 봄이요. 겨우내 뭐가 죽었는지 알게 되는 때죠.
+d<151 | When the coats go. It's another shape, a town without coats. || 다들 외투 벗을 때가 좋아요. 동네가 가벼워 보여요.
+a<14 | Christmas! || 크리스마스요!
+a>65 | I like to get through one and see the next. || 하나 넘기고 다음 걸 또 보는 게 좋은 거죠.
+
+# ================================================================================================ work
+== work_how | plain
+en is it hard, hard work, your job hard, work hard, how's work, work going, at work
+ko 일힘들, 일힘드, 일은힘들, 일어때, 일은어때, 일은잘, 일많, 일이많, 손님많, 손님이많, 장사잘, 장사는, 일하기힘
+ | {work} || {work}
+now_work | It's quiet, so I'm waiting for it not to be. || 지금은 조용해요. 이러다 한꺼번에 와요.
+worker | It's not the work, it's the getting up. || 일보다 일어나는 게 힘들어요.
+worker | Some days it does itself. Not this one. || 술술 되는 날도 있는데, 오늘은 아니네요.
+worker hum+ | They pay me, so it can't be fun. || 돈을 주잖아요. 재밌으면 돈을 내라고 하겠죠.
+worker tal- | It's all right. || 할 만해요.
+worker pri+ | Somebody has to do it properly. || 누군가는 제대로 해야죠.
+worker wor+ | I dream about it. That should be overtime. || 꿈에서도 일해요. 그것도 수당 줘야 되는데.
+retired | I miss the people. I don't miss the bell. || 사람들은 보고 싶은데, 일은 안 보고 싶어요.
+idle | I'd like some to complain about. || 일이 있어야 힘들다고도 하죠.
+home | I start before anybody's up and I finish when they've gone to bed. || 식구들 일어나기 전에 시작해서 다 자야 끝나요.
+a<14 | Sums are hard. || 산수가 힘들어요.
+visitor | I'm not thinking about it. I'm thinking about not thinking about it. || 오늘은 일 생각 안 하기로 했는데, 물어보시니까 생각나네요.
+
+== pay | dry
+en earn, wages, salary, pay you, paid well, pay day, how much do you make, well paid
+ko 월급, 연봉, 얼마벌, 얼마나벌, 돈많이, 벌이, 봉급, 시급, 부자
+worker | It comes in on Friday, and it's gone by Friday. || 들어오자마자 나가요. 얼굴 볼 새도 없어요.
+worker | Enough to say no to a Saturday. Not every Saturday. || 먹고살 만큼은요. 남지는 않고요.
+worker hum+ | They count it out slowly, so it looks more. || 천천히 세어 주더라고요. 많아 보이라고.
+worker pri+ | That's between me and the envelope. || 그건 봉투랑 저만 아는 걸로 할게요.
+worker tal- | Not a lot. || 그냥 그래요.
+worker tru- | Why, who's asking? || 그건 왜요?
+retired | I've a pension. It's punctual, I'll say that. || 연금 받아요. 적은데, 날짜는 잘 지켜요.
+idle | Nothing, at present. You'd be surprised what it costs. || 지금은 없죠. 일 안 하는 데도 돈이 들더라고요.
+home | Nobody's ever mentioned it. || 월급이요? 그런 얘기 꺼낸 사람이 없는데요.
+visitor | Enough for a day return. || 당일치기 할 만큼은 벌어요.
+a>13 a<18 !worker | Pocket money. It's gone by Tuesday. || 용돈이요? 화요일이면 없어요.
+a<14 | I get fifty pence a week. If I tidy. || 일주일에 50펜스 받아요. 방 치우면요.
+
+== boss | dry look_round
+en boss, manager, your colleagues, workmates, people you work with, foreman
+ko 사장, 상사, 반장, 동료들, 직장사람, 같이일하, 회사사람
+worker | He's all right, when he's in the other room. || 옆방에 있을 땐 좋은 분이에요.
+worker | We get on. We've stopped trying to change each other. || 잘 지내요. 서로 고칠 생각을 안 하거든요.
+worker war+ | They're a good lot. Somebody always brings a cake. || 다들 좋아요. 꼭 누가 케이크를 가져와요.
+worker tal- | They're all right. || 괜찮아요.
+worker hum+ | There's one who hums. I can't say more, he's got ears. || 콧노래 부르는 사람이 하나 있어요. 더는 말 못 해요, 귀가 밝아서.
+worker tru- | Has somebody sent you? || 혹시 누가 시켜서 물어보시는 거예요?
+retired | I've been to most of their funerals. || 다들 은퇴했죠. 가끔 버스에서 만나요.
+home | I'm the boss. Ask the cat. || 집에선 제가 사장이에요. 직원이 없어서 그렇지.
+a<14 | Miss is nice, but she's got eyes in her back. || 우리 선생님은 착한데, 뒤에도 눈이 있어요.
+idle/visitor | I'll tell you when I'm further away from them. || 지금은 안 보니까 다들 좋은 사람 같네요.
+
+== other_job | plain think
+en another job, other job, if you could do anything, change jobs, what would you rather
+ko 다른일하, 다른직업, 직업바꾸, 하고싶은일, 다시태어나
+worker | I thought of the sea. Then I thought of the sea in January. || 배를 탈까 했는데, 일월 바다를 보고 접었어요.
+worker | Something where people are pleased to see you. An ice-cream van. || 사람들이 반가워하는 일이요. 아이스크림 장수 같은 거.
+worker hum+ | Weather forecaster. You can be wrong every day. || 일기 예보요. 매일 틀려도 안 잘리잖아요.
+worker pri+ | No. I'm good at this one. || 아뇨. 이 일을 잘하거든요.
+worker tal- | No. || 아뇨.
+retired | I'd have liked to play the organ. I've still got the hands. || 오르간을 쳐 보고 싶었어요. 손은 아직 멀쩡한데.
+idle | At the minute I'd rather any job. || 지금은 가릴 처지가 아니에요.
+a<14 | I'm going to drive the ferry. || 저는 배 운전할 거예요!
+a>13 a<20 | Not what my dad does. || 아빠가 하는 일만 아니면 돼요.
+visitor/home | I'd open a small shop, and shut it a lot. || 작은 가게 하나 열어서, 자주 쉬고 싶어요.
+
+# ================================================================================================ the town
+== town_like | warm
+en this town, kingsmere like, about kingsmere, like it here, like living here, good place to live, what's it like here, make of this town
+ko 이동네, 이도시, 이곳은, 여기어때, 여긴어때, 여기는어때, 살기좋, 살만해, 살기어때, 킹스미어어, 킹스미어는, 동네어때, 도시어때
+!visitor | It's all right. You can complain about it, but only if you're from here. || 살 만해요. 흉은 우리끼리만 보고요.
+!visitor | It's got the sea on one side, so there's only three ways to be wrong. || 한쪽이 바다라 길 잃을 일은 없어요.
+!visitor | Everybody knows your business, and somebody brings soup. || 남의 일을 다 알아요. 그 대신 아프면 누가 수프를 가져와요.
+!visitor tal- | It's home. || 뭐, 우리 동네죠.
+!visitor hum+ | You get used to the hills. Your calves don't. || 언덕이 많아서 다들 종아리가 굵어요.
+!visitor tru- | It was better. || 옛날이 나았죠.
+!visitor pri+ | You'll not find a better quay on this coast. || 이 해안에 여기만 한 부두 없어요.
+!visitor war+ | You'd like it. People say hello. || 살아 보시면 좋아요. 다들 인사하고 지내거든요.
+visitor | It's bigger than it looks on the map. || 지도에서 볼 때보다 크네요.
+visitor | I like it. I'd like it better downhill. || 좋네요. 언덕만 좀 적으면요.
+visitor tal- | Nice. Damp. || 좋아요. 좀 축축하고요.
+a<14 !visitor | There's a crab under the slipway. I'm not telling anybody. || 배 올리는 데 밑에 게 살아요. 아무한테도 말 안 했어요!
+a>13 a<20 !visitor | There's nothing to do. It's all right, though. || 할 게 없어요. 그래도 뭐, 나쁘진 않아요.
+a>65 !visitor | I've been going to leave since 1951. || 오십일 년부터 떠난다고 했는데 아직 있네요.
+
+== famous_for | plain point
+en famous for, known for, worth seeing, what is there to see, sights, what's here
+ko 유명한, 뭐가유명, 볼만한, 볼만해, 볼거, 구경할, 명물, 명소
+!visitor | The Minster, the quay and the wind. || 대성당, 부두, 그리고 바람이요.
+!visitor | Ships, biscuits and being damp. || 배랑 과자요. 비도 유명하고요.
+!visitor | The power station, if you like a chimney. You can see it from the sea. || 발전소 굴뚝이요. 바다에서도 저게 제일 먼저 보인대요.
+!visitor hum+ | We once had a whale. It was only passing. || 고래가 한 번 온 적 있어요. 지나가던 길이었대요.
+!visitor tal- | The Minster. || 대성당이요.
+!visitor a<14 | The boating lake. There's an island. || 보트장이요! 섬도 있어요!
+visitor | The Minster, it says here. And there's a lake with boats. || 책자에는 대성당이라고 나와 있네요. 보트 타는 호수도 있고요.
+a>65 !visitor | The market. It's older than the Minster, only nobody rings a bell about it. || 시장이요. 대성당보다 오래됐는데 아무도 안 알아줘요.
+visitor | I came for the pier. I've seen it. Now I don't know what to do. || 잔교 보러 왔는데 다 봤어요. 이제 뭘 해야 될지 모르겠네요.
+visitor | Gulls, as far as I can see. They've had half my lunch. || 제가 보기엔 갈매기요. 제 점심 반을 가져갔어요.
+visitor tal+ | You are, my sister says! There's somebody here who climbs things. || 여기 어디 막 올라가는 분이 산다던데요? 제 동생이 그랬어요!
+visitor tal- | Boats. || 배요.
+
+== where_go | plain point
+en where should i go, what should i do here, recommend, anything fun, what's fun, where's good
+ko 어디가면, 어디갈, 가볼만, 갈만한, 추천, 재밌는데, 재미있는데, 놀만한, 놀데
+!visitor | Down to the mole when the ferry comes in. It's free. || 배 들어올 때 방파제에 가 보세요. 공짜예요.
+!visitor | The boating lake. Not the swans, they bite. || 보트장이요. 백조한테는 가까이 가지 마시고요.
+!visitor marketday h<16 | The market, before they pack up. || 오늘 장 섰어요. 파하기 전에 가 보세요.
+!visitor rain | The museum. It's dry, and there's a mummy of a cat. || 비 오니까 박물관이요. 안 젖잖아요.
+!visitor h_books | Marlowe Books. Take your watch off first. || 말로 서점이요. 들어가면 시간 가는 줄 몰라요.
+!visitor h_records | Mere Records, on a wet afternoon. || 비 오는 날 오후엔 미어 레코드요.
+!visitor hum+ | You're asking me? I go home. || 저한테 물으시면 안 돼요. 전 집이 제일 좋거든요.
+!visitor tal- | The quay. || 부두요.
+!visitor night | At this hour? Bed. || 이 시간에요? 집이요.
+visitor | We're following a leaflet. It's sent us round twice. || 저희도 안내 책자 보고 다니는데, 같은 데가 두 번 나왔어요.
+a<14 | The pier! There's a machine that grabs teddies. || 잔교요! 인형 뽑는 기계 있어요!
+a>65 !visitor !lv1 | Find a bench out of the wind. That's my advice for most things. || 바람 안 부는 벤치를 찾아요. 그게 최고예요.
+visitor | We asked a man, and he told us his life. We've still not seen the harbour. || 어떤 분한테 물어봤다가 그분 인생 얘기를 다 들었어요. 항구는 아직 못 봤고요.
+visitor | Wherever that queue's going. || 저 줄 서 있는 데요. 뭔지는 몰라도요.
+visitor | I'm going where it's dry. || 저는 비 안 맞는 데로 가려고요.
+visitor hum+ | I've been to the station twice. It's very good. || 기차역은 두 번 가 봤어요. 괜찮던데요.
+visitor a<14 | The pier! The pier! The pier! || 잔교요! 잔교요! 잔교요!
+
+== where_eat | warm point
+en where can i eat, good place to eat, nice food, restaurant, somewhere to eat, where do you eat
+ko 맛있는데, 맛있는집, 맛집, 밥집, 식당, 먹을데, 먹을만한, 뭐가맛있, 어디서먹
+chippy !visitor | {chippy}. Have it on the quay, and mind the gulls. || {chippy} 가세요. 부두에서 드실 거면 갈매기 조심하시고요.
+cafe !visitor | {cafe}. The scones go by eleven. || {cafe}[이요]. 스콘은 열한 시면 다 나가요.
+pub !visitor a>17 | {pub} does a good pie. || {pub} 파이가 괜찮아요.
+!visitor | The Lantern, on a Friday, if you don't mind waiting. || 랜턴 중국집이요. 금요일엔 좀 기다려야 하고요.
+!visitor | The Star of Bengal. Say mild. They don't mean what you mean by it. || 스타 오브 벵골이요. 안 맵게 해 달라고 하세요. 그래도 매워요.
+!visitor hum+ | Our house. But then you'd have to do the dishes. || 저희 집이요. 그 대신 설거지는 하셔야 돼요.
+!visitor tal- | The chip shop. || 감자튀김집이요.
+visitor | We had pie at a pub. I'd have it again. || 술집에서 파이 먹었는데 괜찮았어요.
+visitor | I brought sandwiches. I've been regretting it since ten. || 도시락 싸 왔어요. 열 시부터 후회하고 있고요.
+a<14 | The ice cream place! || 아이스크림 가게요!
+visitor | We've been walking past the same chip shop for an hour. We're weakening. || 한 시간째 같은 튀김집 앞을 지나다니고 있어요. 이제 못 버티겠네요.
+visitor | Not where we went. || 저희가 간 데만 아니면 돼요.
+
+== toilet | plain point
+en toilet*, loo, lavatory, ladies, restroom, bathroom
+ko 화장실
+!visitor | By the market, the green door. Take your own paper. || 시장 쪽에 있어요. 초록색 문이요. 휴지는 챙겨 가시고요.
+!visitor | At the station. It's twenty pence and it keeps the change. || 역에 있어요. 20펜스 내야 돼요. 거스름돈은 안 나오고요.
+!visitor war+ | Go into a pub and look as if you're meeting somebody. || 아무 술집이나 들어가서 약속 있는 척하세요. 다들 그래요.
+!visitor tal- | The station. || 역에요.
+visitor | I've been wondering that for an hour. || 저도 한 시간째 찾고 있어요.
+a<14 | You can use ours! No, Mum'll be cross. || 우리 집 거 쓰세요! 아, 엄마한테 혼나겠다.
+visitor | I asked, and they said over there. There's a lot of over there. || 물어봤더니 '저쪽'이래요. 저쪽이 참 넓네요.
+visitor hum+ | If you find one, wave. || 찾으시면 손 좀 흔들어 주세요.
+
+== safe | plain
+en is it safe, dangerous, crime, robber*, thieves, burglar*
+ko 위험한, 위험해, 안전, 범죄, 도둑, 강도, 밤길
+!visitor | It's safe. They'll take your milk, but they'll say good morning. || 안전해요. 우유는 가끔 없어지지만요.
+!visitor | Mind the tram lines and the gulls. || 갈매기만 조심하시면 돼요.
+!visitor wor+ | I lock mine. And then I go back and see if I have. || 저는 문 잠그고, 잠갔는지 다시 가서 봐요.
+!visitor hum+ | Somebody took our gnome. We got a postcard from him. || 마당에 있던 난쟁이 인형이 없어졌는데, 나중에 엽서가 왔어요.
+!visitor tal- | Safe enough. || 괜찮아요.
+night | Keep to where the lamps are. || 밤엔 가로등 있는 길로 다니세요.
+visitor | They told us to watch our bags. Nobody's looked at them. || 가방 조심하라고 해서 꼭 붙들고 다녀요.
+a<14 | I'm not to talk to strangers. You're not strange, though. || 모르는 사람이랑 얘기하지 말랬는데. 근데 모르는 사람 같지가 않아요.
+a>65 | We never used to lock a door. There was nothing in there. || 옛날엔 문 안 잠그고 살았어요. 훔쳐 갈 게 없었거든요.
+visitor | Nobody's taken anything but my sandwich, and that was a gull. || 없어진 건 샌드위치뿐이에요. 갈매기 짓이었고요.
+visitor | It seems very nice. I've still got both hands on my bag. || 좋은 동네 같아요. 그래도 가방은 두 손으로 들고 있어요.
+
+== council | dry
+en council, mayor, town hall, councillor*
+ko 시장님, 시청, 시의원, 시의회, 구청, 행정
+!visitor | They've had a hole in our street since March. It's got a birthday coming. || 우리 길에 구멍 파 놓은 지가 언젠데 아직 그대로예요.
+!visitor | He opens things. I've never seen him shut one. || 시장님요? 뭐 여는 건 잘하세요. 개업식마다 오시거든요.
+!visitor hum+ | They sent a man to count the potholes. He's still counting. || 도로에 구멍 세는 사람을 보냈더라고요. 아직 세고 있을걸요.
+!visitor tal- | They're all the same. || 다 똑같죠, 뭐.
+!visitor tru- | I've a drawer of their letters. || 그 사람들이 보낸 편지만 서랍 하나예요. 답은 하나도 없고요.
+!visitor war+ | They do their best, I dare say. || 그분들도 힘들겠죠. 다들 욕만 하잖아요.
+!visitor pri+ | I'd do it better, and I wouldn't do it for the money. || 저라면 더 잘할 텐데, 하고 싶진 않아요.
+visitor | Is that him with the chain? || 목걸이 건 분이 시장님이에요?
+a<14 | He came to our school. He's got a gold chain! || 우리 학교에 왔었어요. 금목걸이 했어요!
+a>65 !visitor | I've seen eleven of them. The best one was asleep. || 시장을 열한 명 봤는데, 조용히 있던 사람이 제일 나았어요.
+
+== election | dry
+en election, vote, voted, voting, government, prime minister, politics, politician*
+ko 선거, 투표, 정부, 총리, 정치, 정권, 후보
+a<18 | I'm not old enough. || 저는 아직 투표 못 해요.
+a>17 d<120 | The first of May. They've all found out where we live. || 5월 1일이에요. 요즘 다들 집집마다 찾아다녀요.
+a>17 d<120 tal+ | I've had three of them at the door, and one admired my hedge. || 벌써 세 명 왔다 갔어요. 한 사람은 우리 집 울타리를 칭찬하더라고요.
+a>17 d>119 d<122 | I've been. It takes a minute, and then you worry for five years. || 하고 왔어요. 일 분 걸리고, 걱정은 오 년 하죠.
+a>17 d>121 d<200 | Eighteen years. I'd forgotten there was another sort. || 십팔 년 만에 바뀌었잖아요. 아직 안 익숙해요.
+a>17 d>121 | We'll see. They all smile in the first year. || 두고 봐야죠. 첫해엔 다들 웃어요.
+a>17 tal- | I don't talk about that. || 정치 얘기는 안 해요.
+a>17 hum+ | I voted for the one who shut the gate behind him. || 저는 나갈 때 대문 닫고 간 사람 찍어요.
+a>17 tru- | Whoever you vote for, it's them that gets in. || 누굴 뽑아도 똑같아요. 되고 나면 달라져요.
+a>65 | I've voted at every one since the war, and it's rained at most. || 전쟁 끝나고 한 번도 안 빠졌어요. 거의 다 비가 왔고요.
+
+== yard_shut | low
+en shipyard, the yard, straker*, yard clos*, closing down, redundan*, job losses, lay off
+ko 조선소, 스트레이커, 폐쇄, 문닫는, 해고, 정리해고, 실업
+d<98 !visitor | There's nothing on the board after May. Everybody knows, and nobody says it. || 오월 뒤로 일감이 없대요. 다들 아는데 말을 안 하죠.
+d>97 d<108 !visitor | They vote on the seventeenth. || 십칠 일에 투표한대요. 다들 그 얘기뿐이에요.
+d>107 d<149 !visitor | They voted to fight it. By nineteen. || 싸우기로 했대요. 열아홉 표 차로요.
+d>149 !visitor | Thirty-one, they let go. You can hear the difference at half past seven. || 서른한 명이 나갔어요. 아침 일곱 시 반에 길이 조용해졌죠.
+!visitor a>50 | My father worked there, and you could hear the horn at our table. || 저희 아버지가 거기 다니셨어요. 집에서도 고동 소리가 들렸죠.
+!visitor tal- | It's a shame. || 안됐죠.
+!visitor hum- | A town that's stopped building ships has to think what it's for. || 배 만들던 동네가 배를 안 만들면, 이제 뭘 해야 하나 싶죠.
+visitor | Is that the crane you can see from the train? || 기차에서 보이던 그 기중기가 거기예요?
+a<14 | My friend's dad works there. He's got his own hammer. || 친구 아빠가 거기 다녀요. 자기 망치도 있어요!
+
+== neighbours | dry
+en neighbour*, next door, people upstairs, people round here, folk round here
+ko 이웃, 옆집, 윗집, 아랫집, 동네사람들, 여기사람들
+!visitor | We nod. It's worked for nine years. || 마주치면 인사는 해요. 그 정도가 딱 좋아요.
+!visitor | I know what they have for dinner and not what they're called. || 저녁에 뭐 먹는지는 아는데 이름은 몰라요. 냄새가 다 오거든요.
+!visitor | They've a drum. || 옆집에 북 치는 애가 있어요.
+!visitor war+ | She takes my parcels in and I take hers. That's how it starts. || 소포를 서로 받아 줘요. 그러다 친해졌어요.
+!visitor hum+ | They're very quiet. I wonder what I've done. || 옆집이 너무 조용해요. 제가 뭐 잘못했나 싶을 정도로.
+!visitor tru- | They've got binoculars. For the birds, they say. || 쌍안경이 있더라고요. 새 본다던데, 글쎄요.
+!visitor tal- | They're all right. || 괜찮아요.
+!visitor pri+ | One keeps oneself to oneself. || 서로 선은 지키고 살죠.
+!visitor a<14 | There's a man who gives us apples, and one who keeps our ball. || 사과 주는 아저씨도 있고, 공 안 돌려주는 아저씨도 있어요.
+!visitor a>65 | They knock if my curtains aren't open by nine. || 아홉 시까지 내 커튼이 안 열리면 와서 문을 두드려요. 고마운 일이죠.
+visitor | They're feeding the cat. || 지금 우리 고양이 밥 주고 있을 거예요.
+visitor | They stare a bit here, don't they? Friendly, though. || 여기 분들은 좀 쳐다보시네요. 그래도 친절해요.
+
+== superstore | dry
+en superstore, supermarket, big shop, copse road
+ko 대형마트, 마트, 슈퍼마켓, 콥스로드
+!visitor d<200 | They want it out at Copse Road. The small shops are worried sick. || 콥스 로드에 짓겠대요. 작은 가게들은 잠을 못 자죠.
+!visitor | You can park, I'll give them that. You can't ask it how its mother is. || 주차는 편하겠죠. 근데 거기선 안부를 못 묻잖아요.
+!visitor hum+ | Eighty sorts of cereal, and none of them knows my name. || 시리얼이 여든 가지래요. 저는 한 가지만 먹는데.
+!visitor broke | If it's cheaper, I'll go. I'll wear a hat. || 싸면 가야죠. 모자 쓰고 갈 거예요.
+!visitor tal- | We'll see. || 두고 봐야죠.
+visitor | We've one at home. It ate the high street. || 저희 동네엔 있어요. 그거 생기고 시장이 없어졌죠.
+a<14 | Will there be a toy bit? || 거기 장난감도 팔아요?
+
+== old_town | warm
+en in the old days, the old days, used to be like, like here before, in the past, back then, changed here
+ko 옛날엔, 옛날에는, 예전엔, 예전에는, 옛날에여기, 많이변했, 많이바뀌
+a>55 !visitor | You could walk across the harbour on the boats. Now you'd get your feet wet. || 항구에 배가 하도 많아서 배 위로 건너다녔어요. 지금은 빠지죠.
+a>55 !visitor | Trams down the High Street, and a man who lit the lamps. || 하이 스트리트에 전차가 다녔어요. 가로등 켜는 아저씨도 있었고.
+a>55 !visitor | It smelt of coal and biscuits. I'd know it anywhere. || 석탄 냄새랑 과자 굽는 냄새가 났어요. 지금도 생각나요.
+a>55 !visitor hum+ | It was exactly the same, only we could see it better. || 똑같았어요. 우리 눈이 좋았을 뿐이지.
+a<56 a>17 !visitor | My mother says it was better. My grandmother said that, too. || 어머니는 옛날이 좋았대요. 할머니도 그러셨고요.
+a<56 a>17 !visitor | There was a sweet shop where the bank is. || 은행 자리에 사탕 가게가 있었어요. 아직도 거길 지나면 섭섭해요.
+a<14 | There were dinosaurs. || 옛날엔 공룡이 살았어요!
+a>13 a<18 | Ask my nan. Bring a chair. || 저희 할머니한테 물어보세요. 의자 챙겨 가시고요.
+visitor | It's in the leaflet. There was a king, and a lake, and a misunderstanding. || 책자에 나와 있던데요. 왕이 있었고, 호수가 있었고, 그랬대요.
+visitor | There's a plaque on everything. I've read nine. || 온 데 안내판이 붙어 있네요. 아홉 개까지 읽었어요.
+visitor | Old, isn't it? Ours was built in 1962. || 오래됐네요. 저희 동네는 1962년에 지었거든요.
+
+== war | low look_away
+en the war, in the war, bomb*, blitz, evacuat*, in the forces, soldier
+ko 전쟁, 폭격, 공습, 군대, 군인, 참전
+a>65 !visitor | We went down the cellar with the cat and a pack of cards. The cat won. || 고양이 안고 지하실에 들어가서 카드놀이를 했어요. 밤새도록.
+a>65 | You were frightened, and then it was breakfast. || 무섭다가도 아침이 되면 밥을 먹었어요. 그렇게 살았죠.
+a>65 | I don't tell the rest. || 웃기는 얘기만 해요. 나머지는 안 하고요.
+a>65 tal- | It was long. || 길었어요.
+a<66 a>17 | My father never spoke of it. He hummed. || 아버지는 전쟁 얘기를 안 하셨어요. 물으면 콧노래만 부르시고.
+a<66 a>17 !visitor | There's still a gap in some streets. You think it's a garden. || 거리 중간에 비어 있는 데가 있잖아요. 거기가 다 폭탄 떨어진 자리예요.
+a<18 | We did it at school. || 학교에서 배웠어요.
+a<14 | My great-grandad's got a medal in a sock. || 증조할아버지 훈장이 양말 속에 있어요.
+
+# ================================================================================================ people
+== how_met | warm
+en how did you meet, meet your husband, meet your wife, fall in love, first love
+ko 어떻게만났, 어떻게만나셨, 첫사랑, 연애, 처음만났
+hasmate a>17 | At a bus stop. The bus never came. || 버스 정류장에서요. 버스가 안 와서 만난 거죠.
+hasmate a>17 | At a dance. We both wanted to go home. || 춤추는 데서요. 둘 다 집에 가고 싶어 했거든요.
+hasmate a>17 hum+ | By mistake. We've kept it up. || 실수로 만났는데, 아직 살고 있네요.
+hasmate a>17 tal- | Through a friend. || 친구가 소개해 줬어요.
+widow | He — well. It was a long time ago, and I could tell you what we had for tea. || 오래된 얘기예요. 그날 뭘 먹었는지까지 기억나요.
+single a>17 | I'm still waiting to find out. || 저도 궁금해요. 아직 안 만났거든요.
+single a>17 tal- | There's nobody. || 없어요.
+a<18 | Ugh. || 으, 그런 거 몰라요.
+
+== friends_have | warm
+en have you many friends, best friend, your friends, any friends, got friends
+ko 친구많, 친한친구, 제일친한, 친구있, 친구는, 친구들은, 단짝
+ | {friend}. || {friend}[이요].
+tal+ | {friend}. You'd like them. Everybody does, till they start singing. || {friend}[이요]. 만나 보시면 좋아하실 거예요. 노래만 안 시키면요.
+ | Two good ones. You don't need more, you'd never get your washing done. || 친한 친구는 둘이요. 그 정도면 충분해요.
+lonely | They've moved away, one after another. || 하나둘 이사 가고, 이젠 별로 없어요.
+tal- | A few. || 몇 명 있어요.
+hum+ | One who borrows and one who lends. I stand in the middle. || 빌려 가는 친구 하나, 빌려주는 친구 하나요.
+a<14 | The one who sits next to me! We've got a den! || 옆자리 애요! 우리 비밀 기지도 있어요!
+a>65 | Fewer every winter. || 겨울 지날 때마다 줄어요.
+a<14 | I've got four. We've got a password. || 네 명 있어요. 우리끼리 암호도 있어요!
+a<14 | We fell out on Monday. We're all right now. || 월요일에 싸웠는데 지금은 괜찮아요.
+a<14 tal- | …One. He's enough. || …한 명이요. 한 명이면 돼요.
+a<14 | She can whistle with her fingers! || 걔는 손가락으로 휘파람 불 줄 알아요!
+
+== befriend | warm
+en be friends, be my friend, are we friends
+ko 친구할, 친구해, 친구하, 친하게지, 친해지, 우리친구
+friend | I thought we were. || 벌써 친구 아니었어요?
+friend hum+ | You've come back more than once. That's friends. || 여러 번 오셨잖아요. 그럼 친구죠.
+!friend | Say hello when you're passing. That's how it starts. || 지나가다 인사하세요. 그러다 친해지는 거죠.
+!friend | Buy me a cup of tea, and we'll see. || 그럼 차부터 한잔 사세요.
+!friend tal- | We'll see. || 천천히요.
+!friend tru- | What for? || 왜요?
+!friend lonely | I'd like that. || 저야 좋죠.
+!friend visitor | I'm only here for the day. But all right, for the day. || 전 오늘 가는데요. 그래도 오늘은 친구 하죠.
+a<14 | All right! What's your favourite colour? || 좋아요! 무슨 색 좋아해요?
+a>65 !friend | At my age one doesn't say no. || 이 나이에 그런 말 들으면 고맙죠.
+
+== birthday | merry
+en birthday
+ko 생일
+a<18 | I'm {a1} next! || 다음 생일이면 {a1}살이에요!
+a>17 | It's a day like any other, with a cake in it. || 그냥 케이크 먹는 날이죠.
+a>17 | I've asked for them to stop. || 이제 그만 왔으면 좋겠는데 꼬박꼬박 와요.
+a>17 hum+ | I've been thirty-nine several times. || 서른아홉을 여러 번 했어요.
+a>17 tal- | It's been. || 지났어요.
+a>65 | They send me one with a badge. As if I'd forget. || 배지 달린 카드가 와요. 내가 나이를 잊을까 봐.
+
+== children_like | warm
+en like children, young people, kids today, youth, teenagers
+ko 아이들좋아, 애들좋아, 요즘애들, 젊은사람, 요즘젊은, 청소년
+kidsn | Mine, yes. By about eight at night I like them asleep. || 우리 애들은요. 잘 때가 제일 예쁘고요.
+!kidsn a>17 | Other people's. You can give them back. || 남의 애들이 좋죠. 집에 돌려보낼 수 있잖아요.
+a>17 | They're the same as we were, only with better shoes. || 우리 때랑 똑같아요. 신발만 좋아졌죠.
+a>17 tru- | They don't look up. || 요즘 애들은 고개를 안 들어요.
+a>65 | They hold the door. It's the forty-year-olds you want to watch. || 애들은 문도 잡아 줘요. 마흔 먹은 사람들이 문제지.
+a>13 a<18 | We're not all the same, you know. || 다 똑같진 않은데요.
+a<14 | I'm not a kid. I'm nearly {a1}. || 저 애 아니에요. 곧 {a1}살이에요!
+
+# ================================================================================================ what he makes of the world
+== happy | warm think
+en are you happy, happy with your life, happy here, happiness
+ko 행복하세, 행복해요, 행복한, 행복이, 사는게즐, 살맛
+ | Most of the time. Not on Mondays. || 대체로요. 월요일만 빼면요.
+ | I've not thought about it. That's probably a yes. || 그런 생각 안 하고 사는 거 보면, 그런가 봐요.
+wor+ | Don't say it out loud. || 그런 말 하면 꼭 무슨 일이 생겨서요.
+low | Not today. || 오늘은 좀 아니네요.
+merry | Today I am. || 오늘은 그래요.
+tal- | I can't complain. || 그럭저럭요.
+hum+ | My teeth don't hurt. It's a start. || 이가 안 아프면 행복한 거죠.
+broke | Ask me on pay day. || 월급날 다시 물어봐 주세요.
+a<14 | Yes! || 네!
+a>65 | I've been unhappy. This isn't it. || 안 행복했던 때도 있어 봐서 아는데, 지금은 괜찮아요.
+
+== believe | plain think
+en god, church, pray, religion, believe in, heaven
+ko 하느님, 하나님, 종교, 교회, 성당다, 기도, 천국, 신을믿
+h_churchgoer | I go. Some weeks I'm even listening. || 다녀요. 설교는 가끔 들어요.
+h_churchgoer war+ | It's an hour in the week when nobody wants anything. || 일주일에 한 시간, 아무도 저를 안 찾는 시간이에요.
+!h_churchgoer | Weddings and funerals. || 결혼식이랑 장례식 때만 가요.
+!h_churchgoer | I like the building. || 건물은 좋아해요.
+!h_churchgoer hum+ | We've an arrangement. I don't bother Him in the week. || 서로 안 귀찮게 하기로 했어요.
+tal- | That's my own business. || 그런 얘기는 잘 안 해요.
+a<14 | I was a sheep at Christmas. || 크리스마스 연극에서 양 했어요!
+a>65 | I'll know soon enough. || 곧 알게 되겠죠, 뭐.
+
+== ghost | nervous look_round
+en ghost*, haunted, place haunted, spirit*, scary stor*
+ko 유령, 귀신, 무서운얘기, 흉가
+!visitor | There's something on the Minster stairs. It's cold, and it's not the draught. || 대성당 계단에 뭐가 있대요. 거기만 유난히 추워요.
+!visitor | A man in oilskins, by the slipway. He's always just going. || 비옷 입은 남자가 부두에 서 있대요. 말 걸면 막 가려던 참이고요.
+!visitor hum+ | Only the gas man. He never comes when you're in. || 가스 검침원이요. 왔다는데 본 사람이 없어요.
+tal- | No. || 아뇨.
+tru- | I don't hold with it. I don't go down there, either. || 안 믿어요. 근데 거기로 지나가진 않아요.
+wor+ | Don't. We've a stair that creaks. || 그런 얘기 하지 마세요. 밤에 계단 소리 난단 말이에요.
+visitor | It's in the leaflet, four pounds, with a lantern. || 등불 들고 유령 보러 다니는 게 있던데요. 4파운드래요.
+a<14 | I saw one! It was a coat. || 봤어요! 근데 외투였어요.
+a>65 | At my age they're mostly people I know. || 이 나이가 되면 다 아는 사람들이에요.
+visitor | At four pounds? He'd better be good. || 4파운드면 유령이 잘해야겠는데요.
+visitor wor+ | Don't. I'm sleeping here tonight. || 하지 마세요. 저 오늘 여기서 자야 돼요.
+
+== treasure | merry look_round
+en treasure, buried treasure, gold, buried, tomb, relic*, artefact*, artifact*
+ko 보물, 숨겨진보물, 보물같은, 금화, 유물, 무덤, 묻혀있
+!visitor | If there was any, the council's parked on it. || 있어도 지금쯤 주차장 밑에 있을걸요.
+!visitor | They found a Roman spoon when they did the drains. It's in the museum. || 하수도 공사하다가 로마 시대 숟가락이 나왔대요. 박물관에 있어요.
+!visitor hum+ | I found fifty pence down the sofa. I'm still digging. || 소파 틈에서 50펜스 나왔어요. 아직 파는 중이고요.
+!visitor tru- | If I knew I'd not say. || 알아도 말 안 하죠.
+knowsher | You'd know better than I would. || 그건 저보다 잘 아시잖아요.
+tal- | No. || 없어요.
+visitor | I bought a map of it for a pound. || 1파운드 주고 보물 지도 샀어요.
+a<14 | There's a cross on our playground. I'm going to dig it up. || 우리 운동장에 엑스 표시가 있어요. 거기 파 볼 거예요!
+a>65 | My mother's ring, in the harbour, 1936. You could look. || 어머니 반지가 항구 어딘가에 있어요. 삼십육 년에 빠뜨리셨죠.
+visitor | I found two pence on the beach. I'm having it valued. || 바닷가에서 2펜스 주웠어요. 감정받아 보려고요.
+visitor | The man said it was a real map. He had forty of them. || 진짜 지도라고 하더라고요. 똑같은 게 마흔 장 있던데.
+
+== museum | warm
+en museum, history, old things, archaeolog*, ancient
+ko 박물관, 역사, 고고학, 옛날물건, 유적, 고대
+!visitor | We went with the school. There's a ship made of matches. || 학교 다닐 때 갔어요. 성냥으로 만든 배가 있었는데.
+!visitor | It's free, and it's warm. I know it quite well. || 공짜고 따뜻해요. 그래서 자주 가요.
+!visitor tal- | I ought to go. || 가 봐야 하는데 말이에요.
+pri+ | People should know what they're standing on. || 자기가 뭘 밟고 사는지는 알아야죠.
+hum+ | I've things at home they'd be glad of. My cooker, for one. || 우리 집 가스레인지도 거기 갈 때가 됐어요.
+visitor | It was shut. We looked at the door. || 문 닫혀 있어서 문만 보고 왔어요.
+a<14 | They've got a skeleton! || 해골 있어요! 진짜예요!
+a>65 | They've got a mangle like ours. In a glass case. || 우리 집에 있던 빨래 짜는 기계가 유리장 안에 있더라고요.
+visitor | We're saving it for when it rains. So, in a minute. || 비 오면 가려고 아껴 뒀어요. 곧 가겠네요.
+visitor | We went. I liked the bench. || 갔다 왔어요. 의자가 편하던데요.
+
+== comet | warm up
+en comet, stars, moon, the sky, planet*, space, eclipse, mars
+ko 혜성, 달보, 달이, 별이, 별보, 우주, 화성, 월식, 하늘에
+d<113 !fog !rain | Look over the gasworks after dark. It's got two tails. || 어두워지면 가스 공장 쪽 하늘 보세요. 꼬리가 두 개예요.
+d<113 | Four thousand years, they say, till the next time. I'll look now. || 다음엔 이천 년도 더 있어야 온대요. 지금 봐 둬야죠.
+d<113 hum+ | It's come all that way, and it got the gasworks. || 그 먼 데서 와서 보는 게 가스 공장이라니.
+d>112 | It's gone, the comet. I still look. || 혜성은 갔어요. 그래도 습관이 돼서 올려다봐요.
+d>112 | You can't see many, for the lamps. You have to go up by the church. || 가로등 때문에 별이 잘 안 보여요. 언덕에 올라가야 돼요.
+d>184 d<215 | They've put a little car on Mars. They can't get one up Minster Hill. || 화성에 조그만 차를 보냈다면서요. 우리 언덕도 못 올라올 것 같던데.
+tal- | I don't look up much. || 잘 안 쳐다봐요.
+wor+ | It makes me feel small. || 보고 있으면 좀 무서워요. 너무 커서.
+a<14 | I'm going to go there. || 저 나중에 우주 갈 거예요!
+a>65 | It was up there before the wars and it'll be there after us. || 우리가 싸우든 말든 별은 가만있더라고요.
+
+== princess | low
+en princess, royal*, queen, king, palace
+ko 왕세자빈, 왕실, 여왕, 공주, 왕비, 궁전
+d>241 d<252 | I can't talk about it yet. I keep looking at the flowers. || 아직 실감이 안 나요. 시청 앞 꽃 보셨어요?
+d>241 d<252 tal- | It's a sad week. || 다들 말이 없죠.
+d>241 d<252 | I never met her, and I ironed all night. || 만난 적도 없는데, 왜 이렇게 마음이 안 좋은지 모르겠어요.
+d>251 | It still comes back, when it's quiet. || 아직도 가끔 생각나요.
+d<242 | They came to open the bridge. She waved at my aunt. || 다리 놓을 때 왔었어요. 이모한테 손을 흔들었대요. 이모 말로는요.
+d<242 hum+ | They've more bedrooms than I've socks. || 방이 그렇게 많으면 청소는 누가 해요.
+d<242 tal- | They're there. || 뭐, 있으니까 있나 보다 해요.
+a<14 d<242 | I was a princess at the party. I had a sword. || 생일잔치 때 공주 했어요. 칼도 있었어요!
+
+== school | plain
+en school, teacher*, lesson*, homework, exam*, class
+ko 학교, 선생님, 숙제, 수업, 시험, 공부, 학년, 반에서, !어디다, !어디예
+a<14 school | It's all right. Dinner time's the best. || 그냥 그래요. 점심시간이 제일 좋아요.
+a<14 school | We've got a hamster. It's my turn at the weekend. || 우리 반에 햄스터 있어요. 이번 주말은 제 차례예요!
+a<14 school | I like painting. I don't like spelling. || 그림 그리는 건 좋고, 받아쓰기는 싫어요.
+a<14 holiday | It's the holidays! Don't say school! || 지금 방학인데요! 학교 얘기 하지 마세요!
+a>13 a<20 school | It's all right. My mates are there. || 친구들 보러 가는 거죠, 뭐.
+a>13 a<20 school d>150 d<175 | I've got exams. I'm trying not to think. || 시험 기간이에요. 생각 안 하려고요.
+a<5 | I'm going when I'm big. || 저는 더 크면 가요.
+a>19 | I liked the walk home. || 집에 오는 길이 제일 좋았어요.
+a>19 hum+ | They said I'd go far. I've gone as far as the Ringway. || 선생님이 크게 될 거라고 했는데, 키만 컸어요.
+a>19 tal- | It was a long time ago. || 다 잊어버렸어요.
+kidsn a<50 a>19 | I do the homework, these days. They've made it harder. || 요즘은 애들 숙제를 제가 해요. 어렵더라고요.
+a>65 | Slates. You licked them clean. || 석판에 썼어요. 침 묻혀서 지웠고요.
+
+== grow_up | merry
+en when you grow up, want to be, going to be when
+ko 커서뭐, 크면뭐, 장래희망, 나중에뭐되, 뭐되고싶
+a<14 | A ferry captain. Or a vet. For fish. || 배 선장이요. 아니면 물고기 의사요!
+a<14 | I want to be a goalie. || 골키퍼 할 거예요!
+a<14 | I'm going to drive the bin lorry. || 쓰레기차 운전할 거예요. 뒤에 매달리는 거요!
+a<14 knowsher | What you are. Do you have to do sums? || 저도 커서 그거 할래요. 산수 잘해야 돼요?
+a>13 a<20 | Not here, for a start. || 일단 이 동네는 떠나려고요.
+a>13 a<20 | I've got to choose by Friday. I've got nothing. || 금요일까지 정하라는데, 아무것도 못 정했어요.
+a>19 a<66 | I've still not decided. || 아직도 못 정했어요.
+a>19 a<66 hum+ | Taller. || 키 크고 싶었어요.
+a>65 | Seventy, I thought, and here I am. || 이제 더 클 데도 없어요.
+
+== play | merry
+en do you play, what do you play, toy, toys, playing at, what are you playing
+ko 뭐하고놀, 놀이, 장난감, 뭐갖고놀, 뭐놀, 놀고있
+a<14 | We're playing explorers. You can be the bear. || 탐험 놀이 해요. 곰 역할 하실래요?
+a<14 | Marbles. I've won eleven. || 구슬치기요. 열한 개 땄어요!
+a<14 d>128 d<250 | I've got an egg that beeps. I've got to feed it at eleven. || 삐삐 우는 알 있어요. 열한 시에 밥 줘야 돼요.
+a<14 | We're not playing. It's serious. || 노는 거 아닌데요. 심각한 거예요.
+a>13 a<20 | I'm too old to play. We hang about. || 안 놀아요. 그냥 모여 있는 거예요.
+a>19 | I used to have a train set. I say used to. || 기차 모형이 있어요. 옛날 얘기라고 해 둘게요.
+a>65 | A hoop and a stick, and you were king. || 굴렁쇠 하나면 하루가 갔어요.
+
+# ================================================================================================ Lara
+== seen_you | warm
+en me on television, me on the telly, me in the paper, seen me on, saw me, seen me, recognise me, seen my picture, my photograph
+ko 텔레비전에서봤, 티비에서봤, 저봤어, 저보셨, 절봤, 절보셨, 저를본, 저본적, 제사진, 제얼굴, 신문에서봤, 저알아보, 본적있
+knowsher | You're smaller than on the television. || 텔레비전에서 봤어요. 생각보다 작으시네요.
+knowsher | I thought so. I said to myself, don't stare. || 아까부터 맞나 했어요. 안 쳐다보려고 했는데.
+knowsher tal- | I have, yes. || 네, 봤어요.
+knowsher hum+ | You were in the paper I had my chips in. || 네, 감자튀김 싼 신문에 나오셨던데요.
+knowsher tal+ | Wait till I tell them at home. They'll say it was somebody else. || 집에 가서 얘기해도 안 믿을걸요. 닮은 사람이라고 할 거예요.
+knowsher a<14 | You're her! You're really her! || 맞죠! 진짜 그 사람 맞죠!
+hername | The name, yes. The face I'd not have put to it. || 이름은 들었는데, 얼굴은 몰랐어요.
+!knowsher !hername | Should I have? || 제가 봤어야 했나요?
+!knowsher !hername | Were you reading the weather? || 혹시 일기 예보 하시는 분이에요?
+!knowsher !hername a<14 | Are you famous? || 유명한 사람이에요?
+!knowsher !hername a>65 | I've not got my glasses. || 안경을 두고 나와서 잘 모르겠네요.
+
+== deed_seen | plain
+en did you see me, see what i did, were you watching, you were there
+ko 저봤죠, 저봤지, 저보셨죠, 제가한거, 제가뭘했, 봤죠, 보셨죠, 거기계셨
+saw_good | I saw you, {when_}. {saw}. || {when_} {saw}죠? 저 그거 봤어요.
+saw_good war+ | {saw}, {when_}. It did me good to see it. || {when_} {saw}잖아요. 보기 좋던데요.
+saw_good hum+ | {saw}, {when_}. And I'd not even bought a ticket. || {when_} {saw}죠? 공짜로 잘 봤어요.
+saw_good tal+ | It was you! {saw}, {when_}. I've told four people. || {when_} {saw}죠? 맞죠? 제가 벌써 네 명한테 얘기했어요!
+saw_good tal- | {saw}, {when_}. || {when_} {saw}죠?
+saw_good a<14 | {saw}! I saw it! || {when_} {saw}잖아요! 제가 다 봤어요!
+saw_good a>65 !lv1 | {saw}, {when_}. I'd have done it myself, once. || {when_} {saw}죠? 나도 젊었으면 했을 텐데.
+saw_bad | {saw}, {when_}. I was standing there. || {when_} {saw}잖아요. 저도 거기 있었어요.
+saw_bad wor+ | {saw}, {when_}. My heart's still going. || {when_} {saw}잖아요. 아직도 가슴이 뛰어요.
+saw_bad pri+ | {saw}, {when_}. We don't do that here. || {when_} {saw}죠? 여기선 그러시면 안 돼요.
+saw_good/saw_bad | All of it. || 처음부터 끝까지 다 봤어요.
+saw_bad tal- | I saw, {when_}. || {when_} 일, 저도 봤어요.
+saw_bad hum+ | {saw}, {when_}. I'd stand over there, if it's all the same to you. || {when_} {saw}죠? 저는 좀 떨어져서 얘기할게요.
+saw_bad a<14 | {saw}. Mum says you're not to. || {when_} {saw}잖아요. 엄마가 그러면 안 된대요.
+told_of | {src} says {told_}. || {src}[이] 그러던데, {told_}다면서요?
+told_of hum+ | {src} says {told_}. It'll have been round the town twice by now. || {told_}다면서요? 여기선 하루면 다 퍼져요. 저는 {src}한테 들었어요.
+told_of tru- | {src} says {told_}. I said I'd wait and see. || {src} 말로는 {told_}다던데, 진짜예요?
+told_of tal+ | Is it true? {src} says {told_}. || 진짜예요? {told_}다면서요? {src}[이] 다 얘기해 줬어요!
+told_of a<14 | {src} says {told_}! || {told_}다면서요? {src}[이] 그랬어요!
+!saw_good !saw_bad !told_of | See what? || 뭘요?
+!saw_good !saw_bad !told_of | I must have been looking the other way. || 못 봤는데요. 딴 데 보고 있었나 봐요.
+!saw_good !saw_bad !told_of wor+ | No. Why, what's happened? || 아뇨. 왜요, 무슨 일 있었어요?
+!saw_good !saw_bad !told_of a<14 | No! What was it? || 못 봤어요! 뭔데요?
+saw_good/saw_bad later | I saw you before you saw me. || 저 봤어요. 그쪽은 저 못 보셨죠?
+saw_good/saw_bad neat+ | I was across the road. I missed nothing. || 길 건너에 있었는데, 하나도 안 놓치고 봤어요.
+saw_good/saw_bad tru- | I know what I saw. || 제가 본 건 본 거예요.
+told_of war+ | {src} says {told_}. I said, well, I'm sure there was a reason. || {src}[이] 그러던데, {told_}다면서요? 그럴 만한 이유가 있으셨겠죠, 했어요.
+told_of wor+ | {src} says {told_}. You weren't hurt? || {told_}다면서요? {src}한테 들었어요. 어디 다친 데는 없으세요?
+told_of tal- | You're the one {src} talks about. || {src}[이] 얘기하던 분이네요.
+told_of pri+ | One hears things. {src} says {told_}. || {told_}다는 얘기가 들리던데요. {src}[이] 그랬어요.
+
+== my_book | warm
+en my book, my books, read my, the book i wrote, my new book
+ko 제책, 내책, 제가쓴, 저의책
+hername/knowsher h_books | The one with the bell? I read it on the bus, and went past my stop. || 종 나오는 거요? 버스에서 읽다가 내릴 데를 지나쳤어요.
+hername/knowsher !h_books | I've seen it in Marlowe's window. I nearly went in. || 말로 서점 진열장에서 봤어요. 들어갈 뻔했죠.
+hername/knowsher hum+ | I'm waiting for the film. || 영화로 나오면 보려고요.
+hername/knowsher tal- | Not yet. || 아직이요.
+hername/knowsher a<14 | Has it got pictures? || 그림 많아요?
+!knowsher !hername | You write books? || 책 쓰시는 분이에요?
+!knowsher !hername h_books | What's it called? I'll look for it. || 제목이 뭔데요? 찾아볼게요.
+!knowsher !hername a<14 | Has it got a dog in it? || 거기 개 나와요?
+
+== what_say | dry look_round
+en people say about me, say about me, talk about me, heard about me, what do people think
+ko 사람들이저, 저에대해, 저에대해서뭐, 제얘기해, 제얘기하, 저를뭐라, 제소문, 절뭐라
+ | {tale} || {tale}
+told_of | That {told_}. || {told_}다고요. 저도 들은 얘기지만.
+saw_good | That {saw}. But I saw that myself. || {when_} {saw}잖아요. 그 얘기죠, 뭐.
+knowsher | That you're never in. || 집에 있는 걸 본 사람이 없대요.
+knowsher war+ | Nothing you'd mind. || 나쁜 얘기는 없어요. 걱정 마세요.
+knowsher hum+ | How long have you got? || 시간 많으세요?
+hername | That you've got a big house and you don't stop in it. || 집은 큰데 잘 안 계신다고요.
+!knowsher !hername | About you? Nothing. Should they? || 글쎄요, 들은 게 없는데요. 뭐 하시는 분인데요?
+tal- | I don't listen. || 저는 그런 거 안 들어요.
+a<14 | My brother says you can jump over a car. || 자동차도 뛰어넘는다던데, 진짜예요?
+
+== guns | nervous
+en gun, guns, pistol*, shoot, weapon*
+ko 총, 권총, 쏘면, 쏠
+!child | Not in the street. Please. || 길에서 그런 건 좀….
+!child | We don't do that here. || 여기선 그런 거 안 들고 다녀요.
+!child tal- | Put it away. || 넣어 두세요.
+!child wor+ | You haven't got one on you, have you? || 설마 지금 갖고 계신 건 아니죠?
+!child hum+ | I've a tin-opener. I don't wave that about, either. || 저는 깡통따개도 조심해서 써요.
+child | Mum says they're not toys. || 엄마가 그건 장난감 아니랬어요.
+
+== i_travel | warm
+en i'm going to, i've been to, i went to, i've been travelling, i'm off to, i was in, i've just come back, back from
+ko 저이집트, 여행다녀, 다녀왔어, 갔다왔어, 떠나요, 떠날, 여행갈, 저내일떠, 출장, 돌아왔어
+knowsher | Again? You've not unpacked from the last one. || 또 가세요? 짐도 아직 안 푸셨을 텐데.
+knowsher war+ | Bring yourself back in one piece. || 조심해서 다녀오세요. 다치지 말고요.
+knowsher hum+ | Bring us something that isn't cursed. || 선물 사 오세요. 저주 안 걸린 걸로요.
+ | Send a card. We like a stamp. || 엽서 보내 주세요. 우표 모으거든요.
+ | I hope it's drier than here. || 거긴 여기보다 비가 덜 오겠죠?
+ | Have you got clean socks? || 양말은 넉넉히 챙기셨어요?
+tal- | Nice. || 좋으시겠어요.
+wor+ | On an aeroplane? I couldn't. || 비행기로요? 저는 무서워서 못 타요.
+a<14 | Are there lions? || 거기 사자 있어요?
+a>65 | I went as far as Calais, and it rained. || 나는 칼레까지 가 봤어요. 거기도 비 옵디다.
+
+== my_house | warm
+en my house, my manor, croft manor, i live, my home, my butler, winston
+ko 우리집, 저희집, 제집, 저택, 집사, 윈스턴
+hername/knowsher | Up at the big house. Do you ever find all of it? || 그 큰 집이요. 방 다 들어가 보셨어요?
+hername/knowsher | That poor man with the tray. How is he? || 쟁반 들고 다니시는 할아버지, 잘 계시죠?
+hername/knowsher hum+ | I'd never find my slippers. || 저 같으면 슬리퍼 찾다가 하루 다 가겠어요.
+hername/knowsher tal- | I know it from the road. || 길에서 지붕은 봤어요.
+hername/knowsher a<14 | Is it true there's a maze? || 진짜 미로 있어요? 진짜요?
+!knowsher !hername | That's nice. Is it far? || 좋으시겠네요. 여기서 멀어요?
+!knowsher !hername tal- | Is it? || 아, 네.
+
+== guess_me | merry
+en guess my job, guess who, guess what i do, i'm an archaeologist, i'm famous, i'm an explorer
+ko 제직업, 맞혀, 맞춰, 저고고학, 저는고고학, 저유명, 탐험가예
+knowsher | I know what you do. It's you I'm surprised to see on foot. || 뭐 하시는지는 알죠. 걸어 다니시는 게 신기해서 그래요.
+!knowsher | Something with rope. || 밧줄 쓰는 일 같은데요.
+!knowsher | A postwoman? You've got the legs. || 집배원이요? 많이 걸으시는 것 같아서요.
+!knowsher hum+ | You're from the council. You've got that look. || 시청에서 나오셨죠. 딱 그 표정인데요.
+!knowsher tal- | No idea. || 모르겠는데요.
+!knowsher a<14 | A pirate! || 해적이요!
+a>65 !knowsher | Young people have such odd jobs now. || 요즘은 별별 직업이 다 있더라고요.
+
+== braid | merry
+en my hair, my plait, my braid, my coat, how do i look, do i look
+ko 제머리, 내머리, 제옷, 저어때보, 저예뻐, 저예쁘, 제외투, 저잘어울
+ | It suits you. || 잘 어울리세요.
+ | It must take you all morning, that. || 그 머리 땋으려면 아침 다 가겠어요.
+hum+ | You could moor a boat with it. || 그 머리로 배도 묶겠어요.
+tal- | Very nice. || 좋네요.
+wor+ | Mind it in the doors. || 문에 안 끼이게 조심하세요.
+a<14 | It's like a rope! Can I pull it? || 밧줄 같아요! 당겨 봐도 돼요?
+a>65 | I had one like that. I could sit on it. || 나도 옛날엔 그만큼 길었어요. 깔고 앉을 정도로.
+
+== handstand | merry
+en jump, climb, handstand, somersault, roof
+ko 물구나무, 점프, 재주, 기어올, 지붕, 난간, 매달
+knowsher | We've a staircase, you know. || 여기 계단도 있는데요.
+ | You'll put your back out. || 그러다 허리 나가요.
+ | I get dizzy on a kerb. || 저는 의자에만 올라가도 어지러워요.
+hum+ | The council will want a form for that. || 그거 시청에 신고하셔야 할걸요.
+wor+ | Please don't. I can't look. || 하지 마세요. 못 보겠어요.
+tal- | Mind yourself. || 조심하세요.
+a<14 | Do it! Do it! || 해 봐요! 해 봐요!
+a>65 | I went up the Minster scaffolding at your age. For a bet. || 나도 그 나이 땐 대성당 비계에 올라갔어요. 내기로.
+
+# ================================================================================================ odds and ends
+== joke | merry
+en joke, make me laugh, something funny
+ko 농담, 웃긴얘기, 웃겨줘, 웃겨주, 개그
+ | The bus timetable. That's the only one I know. || 농담이요? 버스 시간표가 제일 웃기죠.
+hum+ | My landlord says the damp's a feature. || 집주인이 그러는데, 벽에 핀 곰팡이가 원래 무늬래요.
+hum+ | A man goes into a pub on this coast and comes out dry. That's it. That's the joke. || 비 오는 날 우산을 샀더니 해가 났대요. 이게 우리 동네 농담이에요.
+tal- | I don't know any. || 그런 거 못 해요.
+pri+ | I don't do turns. || 시킨다고 하진 않아요.
+a<14 | Why don't crabs share? They're shellfish! || 세상에서 제일 뜨거운 바다는? 열바다!
+a<14 | What's brown and sticky? A stick! || 소가 웃으면? 우하하!
+a>65 | I know a hundred and I've lost the end of every one. || 백 개쯤 아는데, 끝이 하나도 생각이 안 나요.
+a<14 | What do you call a deer with no eyes? No idea! || 세상에서 제일 빠른 닭은? 후다닥!
+
+== story -> past
+en tell me a story, tell me something, tell me about yourself, something interesting
+ko 재밌는얘기, 재미있는얘기, 아무얘기, 얘기해주, 얘기좀해주, 자기소개, 본인얘기
+
+== secret | dry look_round
+en secret, secrets
+ko 비밀
+ | If I told you, it wouldn't be one. || 말하면 비밀이 아니죠.
+ | Everybody's got one. || 하나쯤은 다 있죠.
+ | I haven't any. I'm too tired for it. || 없어요. 비밀도 부지런해야 만들죠.
+tru- | Who's been talking? || 누가 뭐래요?
+tal+ | Don't tell me yours. I leak. || 저한테 비밀 얘기하지 마세요. 저 입 가벼워요.
+friend | Ask me again when there's nobody about. || 여기선 말고요. 사람 없을 때 얘기해요.
+tal- | No. || 없어요.
+a<14 | I've got one! I'm not telling! || 있어요! 근데 안 알려 줄 거예요!
+a>65 | They're all dead, the people it was a secret from. || 숨길 사람들이 다 돌아가셔서, 이젠 비밀도 아니에요.
+
+== advice | plain
+en advice, any tips, what would you do, wise words
+ko 조언, 충고, 교훈, 한마디해
+ | Wear shoes you can walk in. || 편한 신발 신으세요. 여긴 언덕이 많아요.
+ | Never feed one gull. || 갈매기한테 먹을 거 주지 마세요. 한 마리가 백 마리 돼요.
+ | Write it down. You think you'll remember, and you won't. || 적어 두세요. 기억날 것 같죠? 안 나요.
+pri+ | Finish one thing before you start the next. || 하나 끝내고 다음 걸 하세요.
+wor+ | Don't ask me. I'd have stayed in bed. || 저한테 물어보지 마세요. 저는 겁나서 아무것도 못 해요.
+tal- | Sleep on it. || 하룻밤 자고 생각하세요.
+hum+ | Never trust a cheap umbrella. || 싼 우산은 사지 마세요.
+a<14 | Don't tread on the cracks. || 보도블록 금 밟으면 안 돼요!
+a>65 !lv1 | Look after your knees. You'll want them. || 무릎을 아껴요. 나중에 고마울 거예요.
+
+== date_today | plain time
+en what day is it, what's the date, what date, day of the week
+ko 며칠, 무슨요일, 몇월, 날짜
+ | {date}. || {date}[이요].
+ | It's {date}. All day. || {date}[이에요]. 하루 종일요.
+tal- | {date}. || {date}[이요].
+hum+ | {date}. I had to look at the paper. || {date}[이에요]. 저도 신문 보고 알았어요.
+a<14 | {date}! We write it on the board. || {date}[이요]! 학교에서 칠판에 써요.
+a>65 | {date}. They ask me that at the doctor's. || {date}[이에요]. 병원에서도 맨날 그걸 물어봐요.
+
+== price | plain shrug
+en how much is, how much are, what does it cost, how much does
+ko 얼마예요, 얼마에요, 얼마죠, 얼마인가, 이거얼마
+now_work | It's on the ticket. If it isn't, it's a pound. || 표에 써 있어요. 안 써 있으면 안 파는 거고요.
+!now_work | I don't sell anything. || 저는 뭐 파는 사람이 아닌데요.
+!now_work hum+ | Me? I'm not for sale. || 저요? 저는 안 파는데요.
+tal- !now_work | Of what? || 뭐가요?
+a<14 | I'm not a shop! || 저 가게 아닌데요!
+
+== shots | nervous look_round
+en hear a shot, shots, gunshot, hear that, that noise, what was that
+ko 총소리, 무슨소리, 저소리, 방금그소리
+!child | A car, I expect. I'm telling myself it was a car. || 자동차 소리겠죠. 그렇게 믿으려고요.
+!child | They're breaking up a ship at the yard. It carries. || 조선소에서 나는 소리일 거예요. 여기까지 들려요.
+!child wor+ | Don't. I'd only just stopped worrying. || 그런 말 하지 마세요. 이제 겨우 마음 놨는데.
+!child hum+ | Next door's television. || 옆집 텔레비전이겠죠.
+!child tal- | No. || 못 들었는데요.
+child | No! Was there one? || 못 들었어요! 진짜 총이에요?
+
+== accident | plain look_round
+en accident, crash, ambulance, what happened here, what's going on here
+ko 사고, 구급차, 여기무슨일, 무슨일났, 무슨일있었
+ | I only saw people looking. So I looked. || 저도 사람들이 보길래 쳐다봤어요. 잘은 몰라요.
+ | Not that I've heard. || 글쎄요, 들은 건 없는데요.
+tal- | I don't know. || 몰라요.
+wor+ | Why, has something happened? || 왜요, 무슨 일 났어요?
+tal+ | If there had been I'd have been told by now. || 무슨 일이 있었으면 벌써 저한테까지 왔을 거예요.
+a<14 | I didn't do it! || 제가 안 그랬어요!
+
+== silly | dry
+en are you a robot, are you real, is this a game, are you an ai, what is this
+ko 로봇이, 로봇이에, 인공지능, 사람이에, 진짜사람, 게임이에, npc, 가짜
+ | I've not had my tea yet, if that's what you mean. || 아직 차를 안 마셔서 그래요. 원래는 안 이래요.
+ | I've a gas bill. That's real enough. || 저 가스 요금도 내는데요.
+hum+ | You should see me before breakfast. || 아침 먹기 전에는 더 심해요.
+tal- | What? || 네?
+tru- | Is this for the television? || 이거 몰래카메라예요?
+a<14 | I'm not a robot! Beep. || 저 로봇 아닌데요! 삐빅.
+a>65 | At my age I check every morning. || 이 나이엔 아침마다 확인해 봐요.
+
+# ================================================================================================ said to cards of prepared.py, not matched from words
+== trade | proud
+worker | {trade} || {trade}
+worker | {trade} Since {since}. || {trade} {since}년부터요.
+worker n<2 | {trade} I've only just started. I still say sorry to the machine. || {trade} 시작한 지 얼마 안 됐어요. 아직 다 신기해요.
+worker n>1 tal+ | {trade} {n} years of it. I could tell you some things. || {trade} {n}년 하다 보니 별일을 다 봤어요.
+worker n>3 hum+ | {trade} {n} years, and they still tell me where the kettle is. || {trade} {n}년째인데 아직도 배우는 중이에요.
+worker tal- | {trade} || {trade}
+worker wor+ | {trade} For now, anyway. || {trade} 안 잘리면 계속하려고요.
+worker n>2 wor+ | {trade} {n} years, and I still check everything twice. || {trade} {n}년 됐는데 아직도 두 번씩 확인해요.
+worker wor+ | {trade} I dream about it. || {trade} 꿈에서도 일해요.
+worker n>4 pri+ | {trade} {n} years. I could do it blindfold, but they won't let me. || {trade} {n}년 했으니까 이젠 눈 감고도 해요.
+worker war+ | {trade} It's the people I go in for. || {trade} 사람들이 좋아서 다녀요.
+worker n>20 | {trade} {n} years. I went in for the summer. || {trade} 여름 한 철만 하려고 했는데 {n}년 됐네요.
+worker tired | {trade} You can see it, can't you. || {trade} 얼굴에 써 있죠?
+retired | I'm finished with all that. {past} || {past} 지금은 은퇴했고요.
+retired tal+ | {past} I still wake up for it. || {past} 은퇴했는데 아직도 그 시간에 눈이 떠져요.
+retired hum+ | Nothing, now, and I'm getting good at it. {past} || 지금은 놀아요. 의외로 적성에 맞네요. {past}
+retired tal- | Retired. {past} || {past} 지금은 쉬고요.
+retired pri+ | {past} They still ring me up to ask. || {past} 지금도 모르는 게 있으면 저한테 전화가 와요.
+retired low | {past} Then one Friday it was over. || {past} 그러다 어느 금요일에 끝났죠.
+retired | This and that. I've given it all up. || 이것저것 했어요. 지금은 쉬고요.
+idle | I'm looking for work. {past} || 지금은 일을 찾고 있어요. {past}
+idle tal- | Nothing, at the moment. || 지금은 쉬고 있어요.
+idle hum+ | I'm a professional filler-in of forms. || 요즘은 이력서 쓰는 게 일이에요.
+idle pri+ | I'm between things. {past} || 잠깐 쉬는 중이에요. {past}
+sick | I'm signed off, at the moment. {past} || 몸이 안 좋아서 쉬고 있어요. {past}
+home | I'm at home. It's not the same as not working. || 집안일 해요. 이것도 일이에요.
+home hum+ | I run a house. The staff are terrible. || 집안일 해요. 식구들이 도와주면 일이 두 배가 되죠.
+home tal- | I'm at home. || 집안일 해요.
+school | I'm at school. {school}. || {school} 다녀요.
+school hum+ | School. They won't let me stop. || {school}[이요]. 그만두려고 했는데 안 된대요.
+tot | I don't go to work. I'm {age}. || 저 아직 어린데요. {age}살이에요.
+
+== today_plain | plain
+marketday h<16 | It's market day. They pack up at four. || 오늘 장 섰어요. 네 시까지요.
+marketday h>15 | It was market day. There's only cabbage leaves left. || 장이 섰었는데 지금은 다 파했어요. 배춧잎만 남았죠.
+matchday h_rovers | It's a match day! || 오늘 로버스 경기 있어요!
+matchday !h_rovers | There's a match on. I'd keep off the buses. || 오늘 축구 있대요. 버스가 붐빌 거예요.
+club_tonight | There's {club}, this evening. || 저녁에 {club_ko} 모임이 있어요.
+!marketday | Nothing at all. I've known worse. || 오늘은 별거 없어요. 그런 날도 있어야죠.
+!marketday | It's {date}. That's about all there is to say for it. || {date}[이잖아요]. 별일 있을 리가 없죠.
+hum+ !marketday | I'm out. That's the event. || 제가 밖에 나왔잖아요. 그게 오늘 행사예요.
+tal- !marketday | Nothing. || 없어요.
+a<14 !marketday | Nothing. It's boring. || 아무것도 없어요. 심심해요.
+visitor | It's all going on, for me. I'm only here for the day. || 저한텐 다 구경거리예요. 오늘 하루뿐이라서요.
+
+== dont_know | plain shrug
+ | I couldn't tell you. || 그건 잘 모르겠네요.
+ | That's one I've never been asked. || 그런 질문은 처음 들어 봐요.
+ | I'd have to think about that. Come back when I'm sitting down. || 생각 좀 해 봐야겠는데요. 바로는 모르겠어요.
+ | You'd want somebody cleverer than me. || 저보다 잘 아는 분한테 물어보셔야겠어요.
+ | The library would know. They like being asked. || 도서관에 물어보세요. 거긴 그런 거 좋아해요.
+tal- | Don't know. || 모르겠어요.
+hum+ | Ask me something easier. What day it is. || 좀 쉬운 걸로 물어봐 주세요. 오늘 무슨 요일인지 같은 거요.
+tru- | Why do you want to know? || 그건 왜 물으세요?
+war+ | I wish I knew. I'd tell you. || 알면 말씀드릴 텐데, 저도 모르겠네요.
+wor+ | Is that something I ought to know? || 그거 제가 알아야 하는 거예요?
+pri+ | I don't like to say when I don't know. || 모르는 걸 아는 척하긴 그렇네요.
+a<14 | Dunno. || 몰라요.
+a<14 | Ask my mum. She knows everything. || 엄마한테 물어보세요. 엄마는 다 알아요.
+a>65 | I used to know that. || 옛날엔 알았던 것 같은데.
+visitor | I'm not from here. I've no idea about anything. || 저는 여기 사람이 아니라서, 뭘 물어보셔도 잘 몰라요.
+
+== does_it_show | low
+ | Does it show? {own} || 티 나요? {own}
+ | Well. {own} || 그게요, {own}
+hum+ | And I was doing so well. {own} || 안 그런 척했는데. {own}
+tal- | {own} || {own}
+war+ | It's good of you to ask. {own} || 물어봐 줘서 고마워요. {own}
+pri+ | I'd hoped it didn't show. {own} || 티 안 내려고 했는데. {own}
+
+== just_met | plain
+ | You've only just come up to me. || 방금 만났잖아요.
+ | From a minute ago, yes. || 아까 말 거신 분이잖아요.
+hum+ | It's coming back to me. You were standing just there. || 가만있자… 방금 전에 여기서 뵌 것 같은데요.
+tal- | From just now. || 방금 봤죠.
+a<14 | You've only just come! || 방금 왔잖아요!

@@ -6,7 +6,7 @@ import sys
 from PIL import Image, ImageDraw
 
 here = os.path.dirname(os.path.abspath(__file__))
-GAME_TEX = r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered\1\TEX'
+GAME_TEX = r'C:\Program Files (x86)\Steam\steamapps\common\Tomb Raider I-III Remastered\1\TEX'
 ims = []
 for i in sys.argv[1:]:
     im = None

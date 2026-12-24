@@ -1,0 +1,2 @@
+pan, sand, boulder (colour, height, roughness): by program, sets/desert.py
+corrugated: the town's material, by name

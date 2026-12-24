@@ -1,0 +1,1613 @@
+; Kingsmere: the people of the three games who come to town on certain days, and what brings them (docs/QUESTS.md,
+; "Special occasions"). The town has twelve thousand citizens of its own; these are visitors. Each has a reason to be
+; there, a place at the edge of a pavement (laras_home/occasion_spots.py checks every one) and hours to keep.
+;
+; Coordinates: blocks of the level, x then z, and which way he faces (0 = +z, 90 = +x).
+; Their items wait in a closed room (road.txt, "wings"). An [npc] here has no `near`: he gets an item of his object when
+; he is wanted and gives it back when he has gone.
+
+[quest]
+level = 0
+title = Kingsmere
+
+; ------------------------------------------------------------------------------------------------- the commission
+
+[npc larson]
+object = 27             ; TR1 Larson
+name = Larson
+mouth = 98544 8 -335.4 65 15
+idle = 1214
+solid = 0.21
+look = 2
+gesture = connect 1213
+
+[npc punk]
+object = 9              ; TR3 PUNK1
+name = Callum
+mouth = 10560 14 -251 72 14
+look = 3
+idle = 6
+
+[npc porter]
+object = 32             ; TR1 Kold
+name = Geoffrey
+mouth = 30036 2 -410 76 18
+look = 3
+idle = 7
+
+[npc blackcoat]
+object = 12             ; TR2 CULT1
+name = Man in Black
+look = 3
+idle = 5
+
+; He waits in the cafe from the telephone call on, and is gone once somebody has been hired.
+[occasion commission_larson]
+title = The appointment
+cast = larson 15.42 560.30 16.5
+when = prologue, called, !hired
+
+[occasion commission_callum]
+title = Somebody to carry the cases
+cast = punk 18.61 574.12 91
+when = prologue, briefed, !hired
+
+[occasion commission_geoffrey]
+title = Somebody who keeps accounts
+cast = porter 18.64 569.19 89
+when = prologue, briefed, !hired
+
+; Once, when the mines lie behind her: he stands where she hired him. (The film before that stage has told her whose brother the man there is.
+; Nobody else in town brings it up, and he does not do so again.)
+[occasion geoffrey_again]
+title = Somebody who keeps accounts
+cast = porter 18.64 569.19 89
+when = hired_geoffrey, mines_done, !seen second_class
+days = mon tue wed thu fri
+hours = 8.5..18
+
+[talk second_class]
+on = talk porter
+when = hired_geoffrey, mines_done
+once = yes
+prompt = Speak to Geoffrey
+camera = auto
+say = porter: I understand you met my brother, Lady Croft.
+say = lara: Briefly.
+say = porter: We exchanged Christmas cards. ...Second class.
+
+; Somebody would like to know what became of the conversation in the cafe.
+[occasion watcher]
+title = A man with a newspaper
+cast = blackcoat 29.13 571.16 -132
+when = prologue, briefed, !gate_open
+
+[chat blackcoat]
+hello = seen watched | Still not following you, miss. We just happen to like the same pavement.
+hello = Lovely weather. I'm not following anyone. I just like this corner.
+scene = watched | Shall I tell you where I'm going next?
+ask = What are you reading? | The crossword, miss. Upside down. One has to come at it from all sides.
+ask = Who do you work for? | A large family firm. We don't discuss it. Father is particular about that.
+bye = I shall go for a walk now. In whichever direction you're going. By pure chance.
+
+[talk watched]
+on = talk blackcoat
+once = yes
+camera = auto
+say = lara: Home. To change my shoes. Then up a hill. You may want to write it down.
+say = blackcoat: ...How do you spell "shoes"?
+say = lara: Buy yourself a coffee. It'll be cold up there.
+
+; ----------------------------------------------------------------------------------------- the auditions, and others
+
+; Lara needs extras for the theme park on the hill (the building site: home.quest, foreman) and offers nine of them the
+; part their model really plays in the old games. Every yes sets `casting`; the applicants then turn up at Winston's
+; kitchen door. A talk's id is the actor's: the journal counts them (home_objectives.h).
+
+[npc businesswoman]
+object = 16             ; TR3 LON_BOSS
+name = Businesswoman
+look = 3
+idle = 7
+
+[occasion bidder]
+title = The auction of the customs house
+cast = businesswoman 86.41 821.86 -8
+days = tue thu
+hours = 10..17
+
+[chat businesswoman]
+hello = seen businesswoman | My lawyers have read the contract, Ms Croft. They have forty questions about the fuse box.
+hello = The auction is by invitation only. I took the liberty of buying all the invitations.
+scene = businesswoman | You wanted to see me?
+ask = seen businesswoman | It's a perfectly ordinary fuse box. | Then why does it have its own page?
+ask = What are you bidding on? | The old customs house. It has a leaking roof, a preservation order and a view of my competitors.
+ask = Do you ever lose? | I lost an umbrella in 1989. I bought the taxi firm.
+bye = Do shut the door behind you. Somebody may want to buy it.
+
+[talk businesswoman]
+on = talk businesswoman
+once = yes
+camera = auto
+say = businesswoman: Ms Croft. I've made three offers on your estate this year. You've turned down every one.
+say = lara: Four. You've forgotten the one with the helicopter pad. So this time I've an offer for you.
+say = businesswoman: I'm listening.
+say = lara: I need a villain. The last one, right before the exit. You'd have the whole roof of a London tower.
+say = businesswoman: The whole roof. And do I win?
+say = lara: The lighting will be marvellous.
+say = businesswoman: That wasn't an answer. Send me the contract.
+say = lara: Oh, and if you see me walking towards the fuse box, pay no attention.
+say = businesswoman: Why would I pay attention to a fuse box?
+say = lara: That's the spirit.
+do = set casting
+do = note Cast: the Businesswoman, as Last Villain (mind the fuse box)
+
+[npc mayor]
+object = 34             ; TR2 CHINESE1, in armour: his robes of office
+name = County Chairman
+look = 3
+idle = 33
+
+[npc clerk]
+object = 185            ; TR2 CHINESE3
+name = Council Clerk
+look = 3
+idle = 3
+
+[occasion county]
+title = The county comes to City Hall
+cast = mayor 83.26 765.65 -85
+cast = clerk 82.94 771.05 -143
+days = tue fri
+hours = 9.5..15
+
+[chat mayor]
+hello = seen mayor | I tried falling over in committee, Lady Croft. Twice. It got more applause than the budget.
+hello = The county is visiting the city today. Neither of us has enjoyed it so far.
+scene = mayor | I believe you write to my butler
+ask = Why the armour? | These are my robes of office. The last chairman wore velvet. Then he sat on the bypass committee.
+ask = What is on the agenda? | Item one, the minutes. Item two, whether item one was accurate. We break for lunch after item one.
+bye = Do vote. It doesn't matter for whom, we like the company.
+
+[talk mayor]
+on = talk mayor
+once = yes
+camera = over_lara      ; from behind him his armour hides her
+say = mayor: Lady Croft! Splendid. Now, about planning permission for that wall on the hill...
+say = lara: Have you ever done any acting, Mr Chairman?
+say = mayor: I'm a politician, Lady Croft.
+say = lara: Years of experience, then. And you've brought your own costume.
+say = mayor: These are my robes of office.
+say = lara: Even better. I've a part for a man who charges out with a spear and falls over.
+say = mayor: Falls over? Out of the question. There's always an election coming.
+say = lara: Your face would be on the poster. About this big.
+say = mayor: ...Which way do I fall?
+say = lara: Towards the planning permission. And bring your stamp.
+do = set casting
+do = note Cast: the County Chairman, as First Man Down
+
+[chat clerk]
+hello = The committee meets on Tuesdays. It argues on Tuesdays. It decides nothing on Tuesdays.
+ask = And on Fridays? | On Fridays we approve what was not decided on Tuesday.
+ask = Is there a file on my house? | There is a room on your house, Lady Croft. It has its own key.
+bye = I shall minute that as "a goodbye".
+
+[npc monk]
+object = 187            ; TR2 MONK1
+name = Monk
+look = 3
+idle = 0
+
+[npc brother]
+object = 188            ; TR2 MONK2
+name = Young Monk
+look = 3
+idle = 0
+
+[occasion bells]
+title = Guests of the bell-ringers
+cast = monk -9.50 758.59 -159
+cast = brother -10.80 758.49 -177
+days = sun wed
+hours = 9.5..17
+
+[chat monk]
+hello = seen monk | We are practising forgiveness. My young brother is not very good at it yet.
+hello = Good day. We are guests of the bell-ringers. They have eight bells and nine opinions.
+scene = monk | May I ask a monk something?
+ask = How do you like the bells? | One of them is flat. We asked which. Nobody has spoken to the tenor since.
+ask = How was the journey? | Three weeks. The first two were mountains. The third was the ferry terminal.
+bye = Go in peace. Mind the bicycles.
+
+[talk monk]
+on = talk monk
+once = yes
+camera = auto
+say = monk: Please. We are a long way from home, and your minster rings slightly flat. We are very calm.
+say = lara: I'm having a monastery put in, up on the mountain. I could do with some real monks. Do you fight at all?
+say = monk: We never strike first.
+say = lara: And if somebody clipped one of you? By accident?
+say = monk: ...Then we all do.
+say = lara: All of you?
+say = monk: The whole monastery. Everybody has one of these.
+say = lara: You're hired.
+say = monk: Are you planning an accident?
+say = lara: There's always one.
+do = set casting
+do = note Cast: the Monk, as Friend (for now)
+
+[chat brother]
+hello = My brother counts the pigeons. I count the people who feed them. We are both very busy.
+ask = What is the stick for? | It is for walking. If somebody is rude, it is for walking faster.
+ask = What have you liked best so far? | The machine by the sea. You put in a coin, and a claw does not give you a bear. It teaches patience.
+bye = Forty-one. Sorry. Goodbye.
+
+[npc loafer]
+object = 27             ; TR1 Larson's double: he hears it a lot
+name = Idler
+look = 3
+idle = 0
+
+[occasion idler]
+title = A man doing nothing
+cast = loafer 26.66 848.79 166
+days = wed sat
+hours = 9..19
+
+[chat loafer]
+hello = seen loafer | Not now. Rehearsing. ...There's more to a wall than you'd think.
+hello = Nice day for it.
+scene = loafer | For what?
+ask = Have we met? You look like somebody. | Everybody says that. It'll be my cousin. Big talker. I got the other half.
+ask = Are you waiting for that telephone? | No. It's waiting for me.
+bye = Can't walk you anywhere, sorry. I'm in the middle of something.
+
+[talk loafer]
+on = talk loafer
+once = yes
+camera = auto
+say = loafer: Dunno. Nothing, probably.
+say = lara: Are you good at it? Nothing?
+say = loafer: Best in town.
+say = lara: Then I've a job for you. You stand at the end of a corridor and stare at the wall, till somebody comes round the corner.
+say = loafer: Just the wall?
+say = lara: Just the wall. You don't turn round if you hear footsteps. You don't turn round if you hear gunfire.
+say = loafer: I do that now.
+say = lara: I know. I've been watching you for ten minutes.
+do = set casting
+do = note Cast: the Idler, as Man Facing Wall
+
+[npc exterminator]
+object = 125            ; TR3 FLAMETHROWER_BLOKE
+name = Exterminator
+look = 3
+idle = 12
+
+[occasion grain]
+title = The grain ship has passengers
+cast = exterminator 147.10 730.86 137
+days = mon thu
+hours = 7..15
+
+[chat exterminator]
+hello = seen exterminator | Been practising. Only frightening, like you said. That hedge of yours, though. Were you fond of it?
+hello = Keep back, miss. Grain ship's in. There's more legs on her than on the whole quay.
+scene = exterminator | Is it only ships you do?
+ask = How many rats has she got? | Captain says two. They all do. You never see one of them count.
+ask = Does the harbour master know about that thing? | He knows I'm very quick. He hasn't asked how.
+bye = If you smell toast, walk. Don't run. They like it when you run.
+
+[talk exterminator]
+on = talk exterminator
+once = yes
+camera = auto
+say = exterminator: Rats, wasps, moles. Big spiders, now and then. You'd be surprised what lives under a town.
+say = lara: I really wouldn't. What do you use on them?
+say = exterminator: Fire.
+say = lara: Indoors?
+say = exterminator: You won't see another rat.
+say = lara: And the house?
+say = exterminator: You won't see another rat.
+say = lara: ...I need someone to frighten my visitors. Only frighten them.
+say = exterminator: Only frighten. Right you are. So... medium?
+say = lara: Not even rare.
+do = set casting
+do = note Cast: the Exterminator, as Man with Fire (extinguisher sold separately)
+
+[npc butler]
+object = 149            ; TR3 WINSTON
+name = Old Butler
+look = 3
+idle = 2
+
+[occasion butlers]
+title = The butlers' Sunday tea at the Grand
+cast = butler 156.67 600.67 78
+days = sun
+hours = 13..18
+
+[chat butler]
+hello = seen butler | The answer is still no, madam. That sort of thing always ends with a click.
+hello = Good day, madam. Our Sunday tea at the Grand. Sixty butlers, and nobody will sit down first.
+scene = butler | Are you in service?
+ask = Do you know my butler? Winston? | By reputation, madam. We drink to him after the toast. Then we check the freezer door.
+ask = What do butlers talk about? | Silver. Knees. Never families, madam. Although we do sigh rather meaningfully.
+bye = I would show you to the door, madam, but we are on a promenade.
+
+[talk butler]
+on = talk butler
+once = yes
+camera = auto
+say = butler: Retired, madam. Forty years. I still lock the freezer out of habit.
+say = lara: Sensible man. You wouldn't consider a comeback? You'd follow my visitors about with that tray. Slowly. Rattling.
+say = butler: Is it a frightening part, madam?
+say = lara: Every time they turn round, there you are.
+say = butler: Then I have been rehearsing it for forty years.
+say = butler: One question, if I may. Will there be a freezer?
+say = lara: ...There might be one.
+say = butler: I must decline, madam.
+do = note Not cast: the Old Butler (talks broke down over a freezer)
+
+[npc hunter]
+object = 74             ; TR2 BANDIT2
+name = Hunter
+look = 3
+idle = 0
+shoulder = left         ; his gun is over the right one
+
+[occasion tackle]
+title = Large hooks at the tackle shop
+cast = hunter -9.22 831.07 143
+days = tue sat
+hours = 9..16
+
+[chat hunter]
+hello = seen hunter | Had a word with the yetis. They could do weekends.
+hello = Came in for hooks. Big ones. The young man in there asked what I was after. He's having a lie-down now.
+scene = hunter | What are you after?
+ask = seen hunter | I told you, there's no such thing. | Funny. That's what they said about you.
+ask = Is that gun licensed? | It's got a very good name. I didn't think it needed a licence as well.
+bye = If something knocks tonight, ask how tall it is.
+
+[talk hunter]
+on = talk hunter
+once = yes
+camera = auto
+say = hunter: I'm down from the mountains. Too many yetis this year.
+say = lara: There's no such thing.
+say = hunter: That's what they want you to think.
+say = lara: I do need somebody to play one, as it happens. Fur suit, ice cave, jumps out at people.
+say = hunter: What do you want a suit for? I'll get you the real thing.
+say = lara: ...How many?
+say = hunter: How many do you need?
+say = lara: There'll be children coming. Would that be all right?
+say = hunter: Oh, they love children.
+say = lara: ...Let's go with the suit.
+do = set casting
+do = note Cast: the Hunter, as Yeti (in a suit)
+
+[npc masked]
+object = 19             ; TR2 CULT3
+name = Masked Reveller
+look = 3
+idle = 2
+
+[occasion ball]
+title = Late for the masked ball
+cast = masked 66.48 834.28 95
+days = fri sat
+hours = 16..24
+
+[chat masked]
+hello = seen masked | I've been practising jumping out at people. The last one was a postbox. I did apologise.
+hello = Excuse me. Is this the theatre? I can only see it if I lean back.
+scene = masked | You look lost
+ask = Can you breathe in that? | Through the left nostril. The right one is papier mache.
+ask = What did you come as? | I've forgotten. I was hoping somebody would tell me.
+bye = Was that you leaving, or somebody arriving?
+
+[talk masked]
+on = talk masked
+once = yes
+camera = over_lara      ; from behind him his raised guns hide her
+say = masked: I'm looking for the masked ball.
+say = lara: That was last month.
+say = masked: ...Ah. That explains the looks.
+say = lara: And you've still got the mask on.
+say = masked: It won't come off.
+say = lara: Perfect. I've a part in Venice. You hide behind a door, and when somebody walks in, you jump out and fire both of those.
+say = masked: Fire them? I can hardly see a thing in this.
+say = lara: Even better. You're not supposed to hit anybody.
+say = masked: And when does somebody help me get it off?
+say = lara: End of the season.
+do = set casting
+do = note Cast: the Masked Reveller, as Gunman Who Misses
+
+[npc pilgrim]
+object = 76             ; TR2 DYING_MONK
+name = Sleeping Pilgrim
+eye = 160               ; he lies on the ground
+look = 0
+idle = 0
+
+[occasion cloister]
+title = Asleep by the minster wall
+cast = pilgrim -22.17 771.17 -144
+hours = 7..21
+chance = 50
+
+[talk pilgrim]
+on = talk pilgrim
+once = yes
+camera = auto
+say = pilgrim: Zzz... the tea... too strong... zzz...
+say = lara: Excuse me. I've a part here that's mostly lying down.
+say = pilgrim: Zzz...
+say = lara: You groan once, you close your eyes, and you don't get up till they've all gone past. Could you manage that?
+say = pilgrim: Uuurgh... zzz.
+say = lara: Good Lord. He's a natural.
+say = pilgrim: Zzz... half the fee... in advance... zzz...
+say = lara: ...You are asleep, aren't you?
+do = set casting
+do = note Cast: the Sleeping Pilgrim, as Dying Man (method actor)
+
+[talk pilgrim_again]
+on = talk pilgrim
+camera = auto
+say = pilgrim: Zzz... my dressing room... is draughty... zzz...
+say = lara: One audition, and he's a star already.
+
+; ------------------------------------------------------------------------------------------------- the market cross
+
+; A cheerful soul who lives in a cosy village-life game of their own. The talks come once each, in order; the one about
+; the pistols waits until she carries them.
+[npc villager]
+object = 7
+name = Cheery Villager
+look = 4
+reach = 1.8
+solid = 0.30
+idle = 6
+voice = babble
+; gestures from motion.py, after the seated ones (npcanim.py)
+gesture = wave 38
+gesture = chat 39
+gesture = cheer 40
+gesture = present 41
+greet = wave 3.5
+
+[occasion turnips]
+title = The turnip stall
+cast = villager 18.67 781.00 -140
+days = wed sat holiday
+dates = 01-02..12-24 12-27..12-31
+hours = 8..18
+
+[talk villager_1]
+on = talk villager
+once = yes
+camera = auto
+say = villager (wave): Hello, hello! A new face! You must be the one who's just moved in, bimble!
+say = lara: I was born here. In the big house over the ridge.
+say = villager (chat): Oh, everybody starts small. You'll have it paid off in no time, bimble!
+say = lara: Paid off?
+say = villager (chat): The loan! Four hundred thousand acorns. Most of us pay in fish. Sea bass fetch the best price, bimble!
+say = lara (shrug): I don't owe anybody acorns.
+say = villager (present): Not yet! Then there's beetles. And weeds: pull ten a day and the town goes up a star, bimble!
+say = lara (think): And what do the stars do?
+say = villager (cheer): Nothing! But you feel ever so proud, bimble!
+say = lara: I think you've got the wrong game. In mine, the wildlife bites first.
+say = villager (present): Then you'll want a bigger net! I'll lend you mine, bimble!
+
+[talk villager_2]
+on = talk villager
+when = seen villager_1
+once = yes
+camera = auto
+say = villager (cheer): Good news, bimble! The first payment on your house is due today!
+say = lara: There's no loan. My family has lived in that house for generations.
+say = villager (chat): Generations! Then it's ever so overdue. I'll need a bigger sack, bimble!
+say = lara: Take it up with my butler. Winston. He deals with the post.
+say = villager (chat): Oh, I've been! He gave me a cup of tea and closed the door ever so gently, bimble!
+say = lara (shrug): That's Winston for "no".
+say = villager (present): Is it? I left the bill under the door. And a turnip, so he won't feel left out, bimble!
+
+[talk villager_3]
+on = talk villager
+when = seen villager_2
+once = yes
+camera = auto
+say = villager (present): Look what I dug up on the hill, bimble! A fossil! I'm having it assessed!
+say = lara: That's a brick. From my wall.
+say = villager (cheer): An ancient wall brick! Ever so rare! Well, I've found forty-one, bimble.
+say = lara: Forty-one.
+say = villager (chat): All in the same spot! It's ever so good for fossils up there, bimble!
+say = lara (facepalm): So that's why it leans.
+
+[talk villager_4]
+on = talk villager
+when = seen villager_3, has pistols
+once = yes
+camera = auto
+say = villager (chat): I've been thinking about your interior, bimble! Those pistols of yours would look lovely on a wall.
+say = lara: They're not decorative.
+say = villager (present): Everything's decorative if you hang it the right way! Facing the door, bimble!
+say = lara: That's how I usually have them.
+say = villager (cheer): See? You've an eye for it! And a matching pair is three extra points, bimble!
+say = lara (think): ...They do match.
+
+[talk villager_5]
+on = talk villager
+when = seen villager_3
+camera = auto
+say = villager (cheer): Turnips are up to ninety acorns! I'd sell the house and buy, bimble!
+say = lara (shrug): Bimble.
+
+[npc salesman]
+object = 25             ; TR2 CULT2
+name = Stallholder
+look = 3
+idle = 0
+
+[npc grocer]
+object = 7              ; TR3 CIVVIE
+name = Greengrocer
+look = 3
+idle = 6
+
+[occasion antiquities]
+title = Genuine antiquities
+cast = salesman 20.86 782.37 -118
+days = sat holiday
+dates = 01-02..12-24 12-27..12-31
+hours = 8..15
+
+[occasion apples]
+title = Apples from the valley
+cast = grocer 14.39 779.25 61
+days = thu
+dates = 08-20..04-30
+hours = 7..14
+
+[chat salesman]
+hello = Genuine antiquities! Ancient relics! Straight out of the tomb!
+ask = That one was made in Brighton. | ...Not so loud, love. It was a very old part of Brighton.
+ask = Which tomb would that be? | Now you're asking. A big one. Pointy. You'd know better than me, I dare say.
+ask = Do you give receipts? | I give a handshake and a head start.
+bye = Tell your friends! Only the ones who can't read hieroglyphs.
+
+[chat grocer]
+hello = Apples? Pears? Your butler buys half my van every Thursday, you know.
+ask = Half a van? What for? | Says you never eat a bit of it. Says you live on biscuits and adrenaline.
+ask = What do you recommend? | The russets. They look dreadful and they're honest all through. I married on that principle.
+bye = I'll put the sprouts in with his. He won't have to know it was you.
+
+; ------------------------------------------------------------------------------------------------- about the town
+
+[npc tourist]
+object = 31             ; TR1 cowboy
+name = Tourist
+look = 3
+idle = 14
+
+[occasion castle]
+title = Looking for the castle
+cast = tourist 95.68 893.57 89
+days = mon thu
+hours = 10..18
+chance = 75
+
+[chat tourist]
+hello = Pardon me, ma'am. Leaflet here says there's a castle over the ridge.
+ask = That's not a castle. That's my house. | Well, I'll be. Folks live in that? ...They open Sundays?
+ask = Which leaflet is that? | Fella at the market sold it to me. Four pounds. The map was extra, so I'm going by the picture.
+ask = Where are you staying? | Little place by the station. Four stars, it says. That's through the hole above my bed. Five on a clear night.
+ask = You came all this way for a castle? | No, ma'am. I came for my sister's wedding. The castle's to get out of the rehearsal.
+bye = Much obliged. I'll wave if I see you on the battlements.
+
+[npc explorer]
+object = 124            ; TR3 WHITE_SOLDIER
+name = Polar Explorer
+look = 3
+idle = 12
+
+[occasion lecture]
+title = At the library: Ice, and How to Sit on It
+cast = explorer 95.19 803.22 64
+days = thu
+hours = 15..21
+
+[chat explorer]
+hello = finished antarctica | You were down there too, weren't you? I found a footprint. Size five, running.
+hello = Just back from the Antarctic. Is it always this warm here?
+ask = Warm? You're wearing two coats. | Three. The third one is for the bus. A man fainted on me at the stop. I'm told he only sat down.
+ask = What is your lecture about? | Ice. There are slides. They are all white, but I explain which way up they go.
+ask = finished antarctica | What else did you find down there? | A very large door somebody had not shut. I shut it. I should be glad if we left it at that.
+bye = Mind the draught. Lovely, isn't it?
+
+[npc colonel]
+object = 23             ; TR3 ARMY_WINSTON
+name = Old Soldier
+look = 3
+idle = 2
+
+[occasion regiment]
+title = The old regiment
+cast = colonel 85.71 827.17 172
+days = sun
+hours = 9.5..14
+
+[occasion two_minutes]
+title = Two minutes
+cast = colonel 85.71 827.17 172
+dates = 11-09..11-11
+hours = 9.5..16
+
+[chat colonel]
+hello = Knew your father, young lady. Shocking shot. Marvellous company.
+ask = Did he ever hit anything? | A weathercock. He had been aiming at a clay pigeon behind us.
+ask = And what do you hear of me? | I don't hear of you. I hear you. Every Sunday, half past six, when the wind's from the ridge. Very steady.
+ask = Who are you waiting for? | The regiment. There were four hundred of us, then forty. Today I expect I shall do all the voices.
+bye = Straight back, eyes front. And give the butler my regards.
+
+[npc dealer]
+object = 28             ; TR1 Pierre
+name = Antiques Dealer
+look = 3
+idle = 0
+
+[occasion antiques]
+title = A gentleman from Paris
+cast = dealer -29.50 811.38 131
+days = mon fri
+hours = 10..18
+when = !finished greece, !pierre_left      ; (the film before the Folly: "Pierre left yesterday")
+chance = 60
+
+[chat dealer]
+hello = Mademoiselle Croft. Should you ever find something... unusual, I am in town until Friday. Discretion assured.
+ask = That's what worries me. | You wound me. I have never been convicted in a country I still visit.
+ask = Do you dig, or only buy? | I have people for the digging. I have also people for the people. It is tiring to be charming at every level.
+ask = What would you call unusual? | Anything somebody else is already looking for.
+bye = Until we meet, Mademoiselle. It will look like a coincidence.
+
+[npc docker]
+object = 29             ; TR2 WORKER3
+name = Rig Hand
+look = 3
+idle = 11
+
+[npc deckhand]
+object = 33             ; TR2 WORKER3B
+name = Deckhand
+look = 3
+idle = 6
+
+[occasion shore_leave]
+title = Shore leave from a rig that is no longer there
+cast = docker 156.51 674.88 81
+cast = deckhand 155.93 677.30 81
+days = fri sat
+hours = 12..21
+when = finished rig
+
+[chat docker]
+hello = Used to work on an oil rig. Months out at sea. This is my holiday. I'm not enjoying it.
+ask = What happened to the rig? | Management said "restructuring". Then a wall fell on management.
+ask = What don't you like about it? | Nothing moves. I put my tea down last night and it stayed there. Gave me the creeps.
+bye = Mind how you go. Hold on to something.
+
+[chat deckhand]
+hello = My mate swears he saw a woman swim under our ship once. Under it. Never came up for air.
+ask = Did you believe him? | Not till the harpoons went missing. And his lunch.
+ask = What did she look like? | Wet. Plait. In a hurry. About your... no. No, she was taller.
+bye = If you ever meet her, tell her he kept the flipper.
+
+[npc constable]
+object = 10             ; TR3 MP1
+name = Military Policeman
+look = 3
+idle = 6
+
+[npc sergeant]
+object = 11             ; TR3 MP2
+name = Military Police Sergeant
+look = 3
+idle = 0
+
+[occasion desert_leave]
+title = Two men on leave from a desert
+cast = constable 151.41 575.66 99
+cast = sergeant 151.55 577.04 98
+days = sun holiday
+hours = 11..20
+when = finished nevada
+
+[chat constable]
+hello = Ma'am. Have we met? I never forget a pair of boots.
+ask = I have one of those faces. | Funny. It's the boots. I saw them go up a ventilation shaft.
+ask = Enjoying the seaside? | Yes, ma'am. Water on one side, sand on the other. Back home they only issue us the one.
+bye = You take care. And stay out of vents.
+
+[chat sergeant]
+hello = Seventeen reports that night, ma'am. A woman. In shorts. In a restricted area.
+ask = It does get warm in the desert. | Eighteen, then. Nobody mentioned the desert, ma'am.
+ask = What was she after? | I can't tell you that. Partly it's classified. Partly nobody has told me either.
+ask = What will you do if you find her? | Ask her how. We've put the fence up again since, and now the cook can't get his bicycle in.
+bye = We were never here. If anyone asks, neither was she.
+
+[npc musician]
+object = 123            ; TR3 BLOWPIPE
+name = Street Musician
+look = 3
+idle = 0
+
+[occasion busker]
+title = One tune, twice nightly
+cast = musician 33.24 660.24 -49
+days = fri sat
+hours = 13..23
+chance = 85
+
+[chat musician]
+hello = Requests? I know one tune. It's a good tune.
+ask = Play that, then. | I just did. You were still crossing the road. It's quite a short tune.
+ask = How long have you been learning it? | All my life. My father only knew half of it.
+bye = I'll do the encore when you're round the corner. It works better.
+
+[npc drifter]
+object = 73             ; TR3 LON_MERCENARY1
+name = Drifter
+look = 3
+idle = 12
+
+[occasion arches]
+title = Under the railway arches
+cast = drifter 136.64 763.44 93
+hours = 19.5..27
+chance = 40
+
+[chat drifter]
+hello = I know you. You're the one who goes down holes in the ground for a living.
+ask = Something like that. | Ever thought of a hole with a door on it? People do. They call it a house.
+ask = Are you warm enough? | The last train warms the bricks. The first one shakes the pigeons off. It's all provided for.
+ask = What does one hear down here? | Pianos. A lady mends them, a few arches along. She never plays a tune. Only the bit that was wrong.
+bye = Go on, then. Mind the holes.
+
+[npc plumber]
+object = 122            ; TR2 WORKER1
+name = Plumber
+look = 3
+idle = 5
+
+[occasion valve]
+title = A valve for the pool at the big house
+cast = plumber 34.73 765.69 89
+days = mon wed
+hours = 8..16
+
+[chat plumber]
+hello = Your butler rang about the pool again, Lady Croft. Says someone keeps diving in from the balcony.
+ask = has key1 | I was looking for a key. | They all are. Last week it was a harpoon. I've stopped writing it on the invoice.
+ask = Is it expensive? | The valve's four pounds. Climbing down past that statue with the look on its face, that's sixty.
+ask = Can it be made deeper? | It could. Your butler asked if it could be made fuller of concrete.
+bye = I'll be up on Friday. I always say Friday.
+
+[npc traveller]
+object = 24             ; TR3 STHPAC_MERCENARY
+name = Traveller
+look = 3
+idle = 12
+
+[occasion boatless]
+title = Somebody has mislaid a boat
+cast = traveller 141.21 518.14 94
+hours = 9..20
+chance = 25
+
+[chat traveller]
+hello = Just passing through. Lost my boat. Long story.
+ask = Where did you see it last? | Under me.
+ask = How does one lose a boat? | You tie it to something that turns out to be asleep.
+ask = Where are you sleeping, then? | In a room with a sea view. It's on the telly, when the aerial works.
+ask = What will you do now? | Wait. The sea brings most things back. Not in the same order.
+bye = If you see a green one going very fast with nobody in it, wave it over.
+
+[npc stranger]
+object = 20             ; TR3 TONY
+name = Stranger
+look = 3
+idle = 0
+
+[occasion column]
+title = The man who watches the column
+cast = stranger 90.20 828.12 -128
+days = mon fri
+hours = 17..24
+when = !finished india
+chance = 60
+
+[chat stranger]
+hello = Don't look at the monument too long, lady. It looks back.
+ask = I'll bear that in mind. | That's where it gets in.
+ask = What are you doing in Kingsmere? | Waiting for a friend to finish digging. He says it's only a stone. I said, so is that one up there.
+ask = Are you all right? | Never better. I'd lend you my gloves, but I had to stop wearing gloves.
+bye = Careful what you pick up, lady.
+
+[npc mechanic]
+object = 148            ; TR3 BOB
+name = Mechanic
+look = 3
+idle = 6
+
+[occasion workshop]
+title = Your quad bike is due a service
+cast = mechanic 35.66 650.29 132
+days = tue thu
+hours = 8..16
+chance = 60
+
+[chat mechanic]
+hello = Your quad bike's due a service, Lady Croft. And the jeep. And the... is that a motorboat?
+ask = What's wrong with the quad bike? | Nothing I've a word for. I found a crocodile's tooth in the air filter.
+ask = And the jeep? | Jeep's fine. It's the bits it's been through that want looking at.
+bye = Bring them down one at a time. By road, if you could manage it.
+
+[npc guard]
+object = 15             ; TR3 SECURITY_GUARD
+name = Bank Guard
+look = 3
+idle = 0
+
+[occasion bank]
+title = The bank is shut
+cast = guard 77.54 773.61 -140
+days = sun holiday
+hours = 9..18
+
+[chat guard]
+hello = Bank's shut, madam. Has been since the last lady asked how thick the vault door was.
+ask = How thick is it? | Nice try. Eighteen inches. ...Oh, for heaven's sake.
+ask = Do you guard it all day? | Only when it's shut. When it's open, people come in and take the money. That's called banking.
+bye = I never saw you. Company policy. I never see anybody.
+
+[npc fishmonger]
+object = 186            ; TR2 WORKER4
+name = Fishmonger
+look = 3
+idle = 12
+
+[occasion morning_fish]
+title = Fresh this morning
+cast = fishmonger 147.67 726.77 65
+days = tue fri
+hours = 5..11
+
+[chat fishmonger]
+hello = Fresh this morning! Well. This morning-ish.
+ask = Which morning? | One with an R in it.
+ask = Is that one still moving? | He's a slow learner. Give him a minute.
+bye = Keep it on ice! Or run!
+
+[npc watchman]
+object = 13             ; TR2 CULT1B
+name = Night Watchman
+look = 3
+idle = 0
+
+[occasion nights]
+title = He does nights
+cast = watchman 121.36 778.58 178
+days = tue thu
+hours = 10..16
+chance = 60
+
+[chat watchman]
+hello = I do nights. I'm out in the day because I can't sleep. Because I do nights.
+ask = What do you watch at night? | A warehouse. It hasn't tried anything so far.
+ask = Have you tried counting sheep? | They clock on at two. I'm not allowed to talk to them.
+bye = Good... whichever it is.
+
+[npc welder]
+object = 98             ; TR2 WORKER2
+name = Welder
+look = 3
+idle = 12
+
+[occasion railings]
+title = The railings want mending
+cast = welder 82.88 827.01 111
+days = wed
+hours = 8..15
+chance = 70
+
+[chat welder]
+hello = Mending the railings round the square. Somebody keeps vaulting over them.
+ask = Hm. | That's what everybody says. "Hm." And then they look at their boots.
+ask = Couldn't you leave a gap? | I did. She vaulted the bit beside it.
+bye = Use the steps! There's steps!
+
+[npc mountaineer]
+object = 26             ; TR2 BANDIT1
+name = Mountaineer
+look = 3
+idle = 0
+
+; Only between the hiring and the climb.
+[occasion climber]
+title = Advice for the hill
+cast = mountaineer 18.65 572.35 90
+when = prologue, hired, !gate_open
+
+[chat mountaineer]
+hello = Going up the mountain track? Wrap up warm. And take a sandwich.
+ask = What sort of sandwich? | Something you wouldn't mind sharing. Cheese. They don't care for ham, they've got their own.
+ask = Have you been to the top? | Twice. The second time was to fetch my hat. I still haven't got my hat.
+bye = It's always higher than it was yesterday. Everybody says so.
+
+[npc furtrader]
+object = 75             ; TR2 BANDIT2B
+name = Fur Trader
+look = 3
+idle = 0
+
+[npc woodcutter]
+object = 107            ; TR3 TRIBEAXE
+name = Woodcutter
+look = 3
+idle = 0
+
+[occasion winter_market]
+title = The winter market
+cast = furtrader 83.88 823.15 52
+cast = woodcutter 90.40 824.16 -69
+dates = 11-22..12-24
+hours = 10..20
+
+[chat furtrader]
+hello = Lovely coats! Warm as a tiger's back. Not from a tiger. Probably.
+ask = What is it from, then? | It never gave its name. We were both running at the time.
+ask = Do you have anything in brown leather? | For you? A small rucksack. Hardly used. More comes out of it than ever went in.
+bye = Come back when it snows! Or when it growls!
+
+[chat woodcutter]
+hello = Came for the market. Sold two trees. All the good ones round here are on your estate.
+ask = And you haven't touched them? | I introduced myself. A butler came out. He had a tray. I left.
+ask = Does it keep its needles? | Till Boxing Day. After that it's a hat stand.
+bye = Merry Christmas. Mind the axe.
+
+; ------------------------------------------------------------------------------------------- four errands of the downs
+
+; What they ask: country_quests.h, which has their words. What they want looked at is out in the country: the water mill,
+; the cider barn, the lighthouse, the listening post. While an errand is under way its giver is in town every day.
+
+[npc colin]
+object = 7
+name = Colin Zander
+look = 3
+reach = 1.7
+idle = 6
+
+[npc bram]
+object = 148
+name = Bram Thorne
+look = 3
+reach = 1.7
+idle = 6
+
+[npc amina]
+object = 16
+name = Amina Ndiaye
+look = 3
+reach = 1.7
+idle = 7
+
+[npc desmond]
+object = 7
+name = Desmond Neville
+look = 3
+reach = 1.7
+idle = 6
+
+; They cannot sit still: when she has seen the first half of it, whoever asked her has come out after her, and hears the rest there.
+; (South of the town the sixth number of a cast says about how high the ground is.)
+[occasion mill_track]
+title = The missing gallon
+cast = colin -20.2 166.2 199 stand 1280
+hours = 0..24
+when = seen downs_wend_1, !seen downs_wend_3
+
+[occasion orchard_track]
+title = Vintage '96
+cast = bram 1.2 306.1 -19 stand 1850
+hours = 0..24
+when = seen downs_pippin_1, !seen downs_pippin_3
+
+[occasion light_track]
+title = The red line
+cast = amina 142.6 329.4 111 stand 0
+hours = 0..24
+when = seen downs_bell_1, !seen downs_bell_3
+
+[occasion ridge_track]
+title = Dead air
+cast = desmond 112.5 468.4 36 stand 1536
+hours = 0..24
+when = seen downs_watch_1, !seen downs_watch_3
+
+[occasion water_board]
+title = The missing gallon
+cast = colin -59.47 739.33 96
+hours = 8..18
+also = errand_wend
+
+[occasion cider]
+title = Vintage '96
+cast = bram -56.88 681.57 28
+hours = 9..19
+also = errand_pippin
+
+[occasion keeper]
+title = The red line
+cast = amina 149.43 722.48 6
+hours = 8..18
+also = errand_bell
+
+[occasion wireless]
+title = Dead air
+cast = desmond -29.80 957.74 140
+hours = 9..21
+also = errand_watch
+
+; ---- the errands themselves. The ids downs_* are those of earlier versions: whoever has done one has done it.
+
+[errand wend]
+npc = colin
+title = The missing gallon
+steps = downs_wend_0 downs_wend_1 downs_wend_2 downs_wend_3
+
+[zone mill_wheel]
+area = -28.71 154.24 -26.99 155.96
+pin = 220
+
+[zone mill_barrels]
+area = -23.96 157.09 -22.24 158.81
+pin = 1060
+
+[chat colin]
+hello = seen downs_wend_3 | The river hasn't replied to my letter. A good sign, I think.
+hello = errand_wend | Miss Croft! Any sign of my gallon?
+hello = Water board, miss. Meter first. Tea second.
+scene = downs_wend_0 | You look like a man who's lost something.
+scene = downs_wend_3 | I found your gallon.
+ask = errand_wend, !seen downs_wend_1 | Remind me where the mill is? | Over the ridge on the A37, then the farm track on the right, just after the orchards. Wheel first, then the barrels on the loading deck.
+ask = Is it exciting work? | I read a meter on Tuesday that went backwards. I had to sit down.
+ask = Whose meter is the biggest? | A big house over the ridge. The pool. I'm told somebody keeps looking for things at the bottom.
+bye = Mind the puddles. They're all accounted for.
+
+[talk downs_wend_0]
+on = talk colin
+once = yes
+prompt = Accept · The missing gallon
+say = colin: Sorry, Miss Croft. The water mill beyond the ridge is down for twice the water. Could you check the wheel, then the barrels on the loading deck?
+say = lara: Has the river taken up drinking?
+do = set errand_wend
+do = note Watch the mill wheel
+
+[talk downs_wend_1]
+on = use mill_wheel
+when = seen downs_wend_0
+once = yes
+camera = none
+captions = yes
+prompt = Watch the mill wheel
+say = lara (think): The paddles tip every drop straight back into the Wend. Let's check the barrels on the north side.
+do = note Check the barrel hoops
+
+[talk downs_wend_2]
+on = use mill_barrels
+when = seen downs_wend_1
+once = yes
+camera = none
+captions = yes
+prompt = Check the barrel hoops
+say = lara (think): Two readings chalked on the same hoop. Same date, same hand. I'd better tell Colin.
+do = note Colin has followed you out. He is by the mill track
+
+[talk downs_wend_3]
+on = talk colin
+when = seen downs_wend_2
+once = yes
+prompt = Report to Colin
+say = colin: I couldn't sit still. I've walked up along the river, in case it dropped anything.
+say = lara: Two readings on one hoop. Same date, same hand.
+say = colin: My handwriting. I've invoiced the river twice. I'll put the second gallon down as an apology.
+do = clear errand_wend
+do = note Done · The missing gallon
+
+[errand pippin]
+npc = bram
+title = Vintage '96
+steps = downs_pippin_0 downs_pippin_1 downs_pippin_2 downs_pippin_3
+
+[zone cider_press]
+area = -5.95 317.48 -4.23 319.20
+pin = 2048
+
+[zone windfall]
+area = -2.52 313.79 -0.80 315.51
+pin = 2294
+
+[chat bram]
+hello = seen downs_pippin_3 | The pub wants another dozen. Still haven't told them what it is.
+hello = errand_pippin | Been up to the barn yet? I daren't open another bottle.
+hello = Cider, miss? Never hurry it. The customers manage that.
+scene = downs_pippin_0 | What's wrong with this bottle?
+scene = downs_pippin_3 | I know where the pears come from.
+ask = errand_pippin, !seen downs_pippin_1 | Where's the barn again? | Over the ridge on the A37, then the orchard track, first on the right past the bend. Press inside, windfalls to the east.
+ask = How strong is it? | The last vicar called it refreshing. We found him on Thursday.
+ask = What does an apple need? | Sun, rain, and somebody to blame.
+bye = Barrels in. Foxes out. That's all there is to it.
+
+[talk downs_pippin_0]
+on = talk bram
+once = yes
+prompt = Accept · Vintage '96
+say = bram: Every bottle tastes of pears. My barn's on the orchard track, over the ridge. Check the press inside, then try a windfall east of the barn.
+say = lara: An investigation with a tasting. How civilised.
+do = set errand_pippin
+do = note Inspect the cider press
+
+[talk downs_pippin_1]
+on = use cider_press
+when = seen downs_pippin_0
+once = yes
+camera = none
+captions = yes
+prompt = Inspect the cider press
+say = lara (think): No pears in the basket. Just a few pips and a very contented wasp. East to the trees.
+do = note Taste a fallen apple
+
+[talk downs_pippin_2]
+on = use windfall
+when = seen downs_pippin_1
+once = yes
+camera = none
+captions = yes
+prompt = Taste a fallen apple
+say = lara (think): Apple skin. Pear aftertaste. Bram's got a rather interesting tree.
+do = note Bram could not wait. He is by the orchard track
+
+[talk downs_pippin_3]
+on = talk bram
+when = seen downs_pippin_2
+once = yes
+prompt = Report to Bram
+say = bram: I couldn't wait. I've been stood by that tree, not looking.
+say = lara: Apple skin, pear aftertaste. That's rather an interesting tree.
+say = bram: Excellent. I'll charge extra for the mystery. Your first glass is on the house.
+do = clear errand_pippin
+do = note Done · Vintage '96
+
+[errand bell]
+npc = amina
+title = The red line
+steps = downs_bell_0 downs_bell_1 downs_bell_2 downs_bell_3
+
+[zone lifebuoy]
+area = 145.27 321.89 146.99 323.61
+pin = -256
+
+[zone sea_bench]
+area = 152.21 324.60 153.93 326.32
+pin = -256
+
+[chat amina]
+hello = seen downs_bell_3 | We now measure the tide in feet, not fingerprints.
+hello = errand_bell | Did you get out to the light? The harbour's still packed for a flood.
+hello = Wind backing. Tide's on time. Sorry, I keep the light. One gets into the habit.
+scene = downs_bell_0 | Is something wrong at the light?
+scene = downs_bell_3 | It wasn't the tide.
+ask = errand_bell, !seen downs_bell_1 | How do I get to the light? | Over the ridge on the A37. When you can see the beam, there's a track to the east. The lifebuoy's by the gate, the bench faces the sea.
+ask = Don't you get lonely out there? | Ships say hello. Very politely, and all night, with a horn.
+ask = Who minds the light while you're here? | A timer, and a gull called Kevin. I trust one of them.
+bye = If the beam goes out, ring the harbour. Don't ring Kevin.
+
+[talk downs_bell_0]
+on = talk amina
+once = yes
+prompt = Accept · The red line
+say = amina: There's a red mark on the lifebuoy by the lighthouse gate. Will you compare it with the mark by the seaward bench?
+say = lara: How high did last night's tide come?
+do = set errand_bell
+do = note Look over the lifebuoy
+
+[talk downs_bell_1]
+on = use lifebuoy
+when = seen downs_bell_0
+once = yes
+camera = none
+captions = yes
+prompt = Look over the lifebuoy
+say = lara (think): Fresh red paint on the rope. Too sticky for a tide mark. Now the bench by the sea.
+do = note Inspect the seaside bench
+
+[talk downs_bell_2]
+on = use sea_bench
+when = seen downs_bell_1
+once = yes
+camera = none
+captions = yes
+prompt = Inspect the seaside bench
+say = lara (think): Two red handprints on the seat. Someone painted the tower and sat down for tea.
+do = note Amina has come back. She is by the track to the light
+
+[talk downs_bell_3]
+on = talk amina
+when = seen downs_bell_2
+once = yes
+prompt = Report to Amina
+say = amina: I came back. You can't keep a light from the harbour. What was it, then?
+say = lara: Handprints. Somebody painted your tower and sat down for tea.
+say = amina: I can cancel the flood warning. I'll leave the wet paint one up.
+do = clear errand_bell
+do = note Done · The red line
+
+[errand watch]
+npc = desmond
+title = Dead air
+steps = downs_watch_0 downs_watch_1 downs_watch_2 downs_watch_3
+
+[zone aerial_west]
+area = 112.49 479.00 114.21 480.72
+pin = -1280
+height = -9000 -800
+
+[zone aerial_east]
+area = 120.10 479.09 121.82 480.81
+pin = -1280
+height = -9000 -800
+
+[chat desmond]
+hello = seen downs_watch_3 | Still listening. Rather fond of the forecast now.
+hello = errand_watch | Keep your voice down. Did you get to the aerials?
+hello = Test. One, two. Oh, you're not a transmission.
+scene = downs_watch_0 | What are you listening for?
+scene = downs_watch_3 | I found your spy.
+ask = errand_watch, !seen downs_watch_1 | Which way to the station? | First track on the left as you leave town on the A37. West stairs to the roof. West aerial first, then the east.
+ask = Who are we listening to? | Nobody, since 1991. They forgot to tell the night shift.
+ask = Were you good at it? | I once followed a submarine for nine days. It was a dishwasher in Leeds.
+bye = Over. ...And out. One should always say both.
+
+[talk downs_watch_0]
+on = talk desmond
+once = yes
+prompt = Accept · Dead air
+say = desmond: The listening post on the ridge closed in June. Something's still transmitting. Take the west stairs. Listen by each aerial, west first.
+say = lara: An abandoned listening post with an audience. Lovely.
+do = set errand_watch
+do = note Check the west aerial
+
+[talk downs_watch_1]
+on = use aerial_west
+when = seen downs_watch_0
+once = yes
+camera = none
+captions = yes
+prompt = Check the west aerial
+say = lara (think): Three clicks with every sweep. A voice counting down. Best try the eastern mast.
+do = note Check the east aerial
+
+[talk downs_watch_2]
+on = use aerial_east
+when = seen downs_watch_1
+once = yes
+camera = none
+captions = yes
+prompt = Check the east aerial
+say = lara (think): 'And now, the shipping forecast.' I think we've found our spy.
+do = note Desmond has followed you. He is at the end of the track
+
+[talk downs_watch_3]
+on = talk desmond
+when = seen downs_watch_2
+once = yes
+prompt = Report to Desmond
+say = desmond: Keep walking. No, stop. I've been following you since the hill. Best afternoon I've had since 1991. Well?
+say = lara: Three clicks, a countdown, and rain in the North Sea.
+say = desmond: Local radio. Six weeks I've been tracking the shipping forecast. Keep that bit classified.
+do = clear errand_watch
+do = note Done · Dead air
+
+; ------------------------------------------------------------------------------------------------- the crossings
+;
+; Three stages of Tomb Raider that no hall leads to. `do = journey` takes her there (stages.cpp); the flag `journeys` says
+; that it can. Each is sold when the story has come so far, or when Tomb Raider is finished; before that somebody has a
+; reason why nothing sails, and does not say where to.
+
+[npc window]
+citizen = yes
+name = Ticket Window
+
+[npc purser]
+citizen = yes
+name = Purser
+
+; Night Star Ferries, the glass front towards the town.
+[zone ferry_office]
+area = 219.67 776.13 221.17 777.63
+
+; Ocean Quay: the long bench in the customs hall, and the board by the cranes.
+[zone customs_bench]
+area = 291.03 713.50 292.53 715.00
+
+; The other end of the same desk: what has come by post.
+[zone purser_letters]
+area = 291.03 711.95 292.53 713.45
+
+[zone supply_board]
+area = 285.39 686.76 286.89 688.26
+
+[talk ferry_closed]
+on = use ferry_office
+when = !journeys
+camera = none
+prompt = Ask at the ticket window
+say = window: Nothing sails today, madam. The captain says the sea looked at him in a funny way.
+
+[talk ferry_waits]
+on = use ferry_office
+when = journeys, !finished peru
+camera = none
+prompt = Ask at the ticket window
+say = window: Nothing sails today, madam. The captain says the sea looked at him in a funny way.
+say = lara: And tomorrow?
+say = window: That depends which of them blinks.
+
+[talk journey_greece]
+on = use ferry_office
+when = journeys, finished peru
+once = yes
+camera = none
+prompt = Passage to Greece
+say = window: Greece. Single or return?
+say = lara: Return. One likes to be optimistic.
+say = window: St Francis' Folly, is it? There's nothing there but stairs, madam.
+say = lara: I know. I've come a long way for those stairs.
+do = journey greece
+
+[talk journey_greece_again]
+on = use ferry_office
+when = journeys, seen journey_greece
+camera = none
+prompt = Passage to Greece
+say = window: Greece again. They've kept the stairs for you.
+do = journey greece
+
+[talk quay_closed]
+on = use customs_bench
+when = !journeys
+camera = none
+prompt = Speak to the purser
+say = purser: No long passages today, madam. We have the ship and we have the crew. The rubber stamp is at lunch.
+
+[talk quay_waits]
+on = use customs_bench
+when = journeys, !finished greece
+camera = none
+prompt = Speak to the purser
+say = purser: No long passages today, madam. We have the ship and we have the crew. The rubber stamp is at lunch.
+say = lara: When does it come back?
+say = purser: It is a very good lunch.
+
+[talk journey_egypt]
+on = use customs_bench
+when = journeys, finished greece
+once = yes
+camera = none
+prompt = Passage to Egypt
+say = purser: Alexandria, and up the Nile. Anything to declare?
+say = lara: Two pistols and a pair of shorts.
+say = purser: ...I meant fruit, madam.
+do = journey egypt
+
+[talk journey_egypt_again]
+on = use customs_bench
+when = journeys, seen journey_egypt
+camera = none
+prompt = Passage to Egypt
+say = purser: Egypt. Still no fruit?
+say = lara: Still no fruit.
+do = journey egypt
+
+[talk board_closed]
+on = use supply_board
+when = !journeys
+camera = none
+captions = yes
+prompt = Read the board
+say = -: NO SAILING TODAY. THE BOAT KNOWS WHY.
+
+[talk board_waits]
+on = use supply_board
+when = journeys, !finished egypt
+camera = none
+captions = yes
+prompt = Read the board
+say = -: NO SAILING TODAY. THE BOAT KNOWS WHY.
+say = lara: I do like a boat that can keep a secret.
+
+[talk journey_island]
+on = use supply_board
+when = journeys, finished egypt
+once = yes
+camera = none
+prompt = Supply boat to Natla's island
+say = -: COMPANY SUPPLY BOAT. FREIGHT ONLY. NO PASSENGERS.
+say = lara: Lucky for me. I've been called worse than freight.
+do = journey island
+
+[talk journey_island_again]
+on = use supply_board
+when = journeys, seen journey_island
+camera = none
+prompt = Supply boat to Natla's island
+say = lara: One item of freight. This way up.
+do = journey island
+
+; The two that belong to Unfinished Business (`unfinished_business`: after Atlantis, or when her own records show that she has been
+; there): a bronze cat in the Toll House that will not stay on its shelf, and a freight bill nobody has paid. Whoever has been there
+; already hears only what comes after (journey_cat and journey_hive count as seen).
+[npc verity]
+citizen = Verity Lamb
+name = Verity Lamb
+
+[chat verity]
+hello = seen journey_cat | It's back. It was on the mat when I opened.
+hello = Two rooms, a stair and a cat. The cat's on loan.
+scene = journey_cat | That cat is looking at something.
+scene = journey_cat_again | Shall I take it home once more?
+bye = Mind the cat. No, it's all right, it minds itself.
+
+[talk journey_cat]
+on = talk verity
+when = journeys, unfinished_business
+once = yes
+prompt = Ask about the bronze cat
+say = verity: Mind the cat. No, don't move it. I've stopped moving it.
+say = lara: It's bronze.
+say = verity: That's what I told the insurance. I put it on the middle shelf at five, and in the morning it's by the window. Looking out. Always the same way.
+say = lara: South-east.
+say = verity: ...I'd have had to look that up. It came back from Egypt last week, with a page of somebody's notes round its feet. Nobody will own to it. Lovely hand.
+say = lara: May I?
+say = -: 'Temple of the Cat. Second visit.' It is Lara's handwriting.
+say = verity: You've gone ever so quiet.
+say = lara: I wrote this.
+say = verity: Oh, good! When were you there the second time?
+say = lara: I haven't been yet.
+say = verity: ...I'd take it home, if I were you. It's been ever so patient.
+do = journey cat
+
+[talk journey_cat_again]
+on = talk verity
+when = journeys, unfinished_business, seen journey_cat
+prompt = Take the cat home
+say = verity: It was on the mat when I opened. With sand on it.
+say = lara: Then it knows the way better than I do.
+do = journey cat
+
+[talk journey_hive]
+on = use purser_letters
+when = journeys, unfinished_business
+once = yes
+camera = none
+prompt = A letter at the purser's desk
+say = purser: There's a letter here, madam. 'For the lady with the shorts.'
+say = lara: That does narrow it down.
+say = purser: It's a freight bill. The island's. Nobody has paid it since the owner went away.
+say = lara: She left rather suddenly.
+say = purser: Only, somebody there still signs for the deliveries, madam. Every week. Here.
+say = -: Three strokes, side by side, right through the paper.
+say = lara: That isn't a signature. Count the fingers.
+say = purser: ...Three, madam. I had taken it for a short name.
+say = lara: I'll see that it's settled.
+do = journey hive
+
+[talk journey_hive_again]
+on = use purser_letters
+when = journeys, unfinished_business, seen journey_hive
+camera = none
+prompt = The island's freight bill
+say = purser: Still outstanding, madam. They've started signing with both hands.
+say = lara: I'll bring a longer pen.
+do = journey hive
+
+; She caught the supply boat from the saddle of her motorbike (the film before the island sets `bike_fished`), and somebody has brought it home.
+[zone bike_label]
+area = 58.2 42.2 61.2 45.6
+
+[talk bike_label]
+on = enter bike_label
+when = bike_fished
+once = yes
+captions = yes
+say = -: A label on the handlebars. HARBOUR POLICE. FOUND SWIMMING.
+say = lara: It takes after me.
+
+; And the way back, where she first set foot (`way_home`: she came by a crossing and can return).
+[quest]
+level = 5
+
+[zone folly_step]
+area = 16.10 38.10 18.90 40.90
+height = -700 300
+
+[talk home_from_greece]
+on = use folly_step
+when = way_home
+camera = none
+prompt = Home to Kingsmere
+say = lara: The stairs will keep.
+do = journey home
+
+[quest]
+level = 10
+
+[zone khamoon_step]
+area = 25.10 5.10 27.90 7.90
+height = -700 300
+
+[talk home_from_egypt]
+on = use khamoon_step
+when = way_home
+camera = none
+prompt = Home to Kingsmere
+say = lara: Sand in everything. Time for a proper cup of tea.
+do = journey home
+
+[quest]
+level = 13
+
+; (She swims where the Mines begin: the first dry ledge of that cave.)
+[zone island_step]
+area = 45.05 28.05 47.95 31.95
+height = -5700 -5200
+
+[talk home_from_island]
+on = use island_step
+when = way_home
+camera = none
+prompt = Home to Kingsmere
+say = lara: Let them guard it a little longer. They seem to enjoy it.
+do = journey home
+
+; Unfinished Business: where she first comes to her feet in its two pairs (`way_home`, as above).
+[quest]
+level = 16
+
+[zone cat_step]
+area = 36.05 8.05 38.95 11.95
+height = -10000 -9500
+
+[talk home_from_cat]
+on = use cat_step
+when = way_home
+camera = none
+prompt = Home to Kingsmere
+say = lara: Stay. ...I mean it this time.
+do = journey home
+
+[quest]
+level = 18
+
+[zone hive_step]
+area = 56.05 61.05 58.95 63.95
+height = -26200 -25500
+
+[talk home_from_hive]
+on = use hive_step
+when = way_home
+camera = none
+prompt = Home to Kingsmere
+say = lara: Consider it paid. They can keep the change.
+do = journey home

@@ -372,6 +372,15 @@ def _point_in_poly2d(u: float, v: float, poly: Sequence[Sequence[float]]) -> boo
     return inside
 
 
+def _within(u: float, v: float, poly: Sequence[Sequence[float]]) -> bool:
+    """Inside an outline, whichever way its edges run. (_point_in_poly2d takes one that runs down for level; the windows are fitted to that.)"""
+    inside = False
+    for (xi, yi), (xj, yj) in zip(poly, list(poly[1:]) + [poly[0]]):
+        if (yi > v) != (yj > v) and u < (xj - xi) * (v - yi) / (yj - yi) + xi:
+            inside = not inside
+    return inside
+
+
 def _classify_face(c: Vector, n: Vector, rules: Sequence[dict]) -> Optional[dict]:
     """Match face centroid (x, h, z) and normal (nx, nh, nz) against ordered classification rules."""
     x, h, z = float(c.x), -float(c.y), float(c.z)
@@ -406,6 +415,8 @@ def _classify_face(c: Vector, n: Vector, rules: Sequence[dict]) -> Optional[dict
             if not ok:
                 continue
         if 'zh_poly' in r and not _point_in_poly2d(z, h, r['zh_poly']):
+            continue
+        if 'outline' in r and not _within(z, h, r['outline']):
             continue
         if 'xz_poly' in r and not _point_in_poly2d(ax, z, r['xz_poly']):
             continue
@@ -621,6 +632,12 @@ def process_hull_job(job: dict) -> dict:
                 bb[2] = min(bb[2], -v.co.y); bb[3] = max(bb[3], -v.co.y)
                 bb[4] = min(bb[4], v.co.z); bb[5] = max(bb[5], v.co.z)
 
+    # A panel with a fold is sheet metal turned in at its edge, and so is the opening it leaves: nobody looks through a gap at bare sky.
+    def _panel(f):
+        return _classify_face(f.calc_center_median(), f.normal, panel_rules) or default_rule
+
+    folds = any('fold' in r for r in panel_rules)
+
     # Emit every body & window triangle
     for f in bm.faces:
         if len(f.verts) != 3:
@@ -720,6 +737,22 @@ def process_hull_job(job: dict) -> dict:
             um, vm = 0.5 * (u0 + u1), 0.5 * (v0 + v1)
             ao_rect = uv_table[uv_key] if pr.get('ao', True) else None
             _emit_tri(pts0, nrms, [(um, vm)] * 3, b_id, lay, sh, ao_rect)
+            for ei in range(3) if folds else ():
+                edge = bm.edges.get((vs[ei], vs[(ei + 1) % 3]))
+                other = [_panel(of) for of in edge.link_faces if of != f and face_win.get(of) is None] if edge else []
+                fold = max([float(o.get('fold', pr.get('fold', 0.0))) for o in other if int(o['bone']) != b_id], default=0.0)
+                if fold <= 0.0:
+                    continue
+                pa, pb = pts0[ei], pts0[(ei + 1) % 3]
+                sill = next((o['sill'] for o in other if 'sill' in o), None)          # (height, depth): the step under a door reaches in to the floor
+                if sill and 'sill' not in pr and abs(pa[1] - pb[1]) < 6.0 and max(-pa[1], -pb[1]) < sill[0]:
+                    fold = float(sill[1])
+                pa_i, pb_i = pa - nrms[ei] * fold, pb - nrms[(ei + 1) % 3] * fold
+                fn_s = np.cross(pb - pa, pa_i - pa)
+                fn_s = fn_s / max(1e-9, float(np.linalg.norm(fn_s)))
+                for tri in ((pa, pb, pb_i), (pa, pb_i, pa_i)):
+                    _emit_tri(tri[::-1], [-fn_s] * 3, [(um, vm)] * 3, b_id, lay, sh, ao_rect)
+                    _emit_tri(tri, [fn_s] * 3, [(um, vm)] * 3, b_id, lay, sh, ao_rect)
             # Optional dark underside lining on opening panels (bonnet/boot/doors) so open panels look solid!
             if pr.get('backface_dark', False):
                 back_uv = uv_table['matte_black']

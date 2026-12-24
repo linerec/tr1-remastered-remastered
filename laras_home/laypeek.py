@@ -3,7 +3,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from trg import read_trg
 from PIL import Image
 T = read_trg(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'build', 'GYM.TRG'), False)
-G = r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered\1\TEX'
+G = r'C:\Program Files (x86)\Steam\steamapps\common\Tomb Raider I-III Remastered\1\TEX'
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out', 'texpeek')
 lays = [int(a) for a in sys.argv[1:]]
 ims = []

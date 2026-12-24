@@ -1,0 +1,623 @@
+# The judgement of long ago: three rulers, one of them between two posts. Shot for shot in the original's order and time; people, dress, hall and words are ours.
+# Set `court`: a round hall open to the plain. She stands at 0 0 0, on a small round step in a pit in which five black leaves lie open (the case
+# that the desert will hide, laid out like a flower), and looks along +z; the two come to stand at z 6; eight columns on a ring of
+# 9 m; the sun goes down behind her right shoulder. The keeper waits at @keeper by the lever, outside the ring at her left.
+# Who is who by the light: the judges stand before their two dark columns, the low sun a hard edge on them (`air sun 305 8`); she stands in the open,
+# lit from the pit, the only red thing; the creature always has the sky behind it (`air sun 222 6`). Every shot says its own sun.
+film prison
+title The Third Vote | 세 번째 표
+shown When Atlantis has been finished. | 아틀란티스를 마치면 나옵니다.
+plays stage atlantis_end
+instead PRISON
+version whole | The whole film | 전체 | !flag prison_brief
+version brief | The short one | 짧은 판 | flag prison_brief
+
+cast natla game 1 PLAYER_2_CUT3 scale .88     # the player's own; over her a collar of plates and a cloak like two shut wings
+cast wings own wings scale 1.136         # they ride on her chest (j1), which is cast smaller: 1 / .88
+cast third own third                     # her piece of the talisman: hangs on her collar until shot 14
+cast qualopec own qualopec               # the eldest: narrow, a tall plain crown with light in it, one round crystal for an eye, knotted cords at the belt
+cast tihocan own tihocan                 # broad: a collar as wide as his arms, a bull's horns turned down, a slit from side to side
+cast keeper own keeper                   # one of hers: tall, hooded, three fingers of stone, a lamp for an eye
+cast posts own posts                     # two posts, two blocks of bronze that close round the forearms: `shut`
+cast tomb own tomb                       # floor, columns, roof, ring, cage, ice: `open`, `ring`, `close`, `sink`
+cast drawing own drawing                 # what it has scratched into the floor: her, at a desk, with wings
+cast bud own bud_closing                 # the case: `inlaid`, `close`, `sink`
+
+set court
+air hour 18.75 cloud .62 fog .02 wind .22 from 280 snow 0 rain 0 day 251 haze c86a4c
+grade contrast 1.05 saturation 1.12 vignette .25 lights ffe2c4
+
+# 1. Her face; and then how much room there is round it: back between the two who judge her.
+shot 1 5000
+  fade in 900
+  path natla 0 0 0 0
+  act wings shut
+  path wings in natla.j1 0 0 -1.397 -.019 0
+  path third in wings.clasp 0 0 0 0 0
+  act natla p_held loop
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 2.4 .10 1.74 2.35 0 1.70 0 > 0 1.95 13.8 0 2.3 0 lens 1.1
+  ease out
+  face natla 0 rest > .3 grin > .7 rest
+  look natla lens
+  path tihocan 0 -2.3 6.2 170
+  path qualopec 0 2.3 6.2 192
+  act tihocan p_speak2 loop from 6
+  act qualopec p_charge loop from 7
+  sound plain_wind 0 .6
+  sound bronze_hum 0 .5
+  music third_vote 0
+  air sun 222 7
+  light pit at -1.25 .75 .85 to 0 1.72 0 reach 4.5 colour ff5a30 power .85 flicker .12
+
+# 2. The eldest walks the length of the floor. He has never hurried in his life.
+shot 2 6200
+  when !flag prison_brief
+  path qualopec 0 2.3 -.04 10.9 180 > .72 2.3 -.04 6.2 180 > 1 2.3 -.04 6.2 184
+  act qualopec p_walk at 0 from .3 speed 1.6
+  act qualopec p_charge at 4400 blend 500
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 1.4 2.35 .45 4.3 2.25 .15 10.0 > 2.5 .55 4.1 2.2 .7 7.4          # from his other side: his crown in the sky, the column beside him (film4/sun.py)
+  cam .45 world 1.4 2.5 .55 4.1 2.2 .7 7.4 > 2.95 1.05 3.75 2.05 2.0 6.2
+  ease both
+  lead 2300
+  say qualopec|very old, unhurried, through bronze|We were three. For a very long time that was enough.|우리는 셋이었다. 아주 오랫동안 그걸로 충분했지.
+  sound step_bronze 250 .8
+  sound step_bronze 1550 .8
+  sound step_bronze 2850 .8
+  sound cords 900 .5
+  sound plain_wind 0 .6
+  air sun 305 8
+  light edge at 4.0 2.6 7.7 reach 6 colour ffc878 power 5
+  light mask at 3.0 1.4 4.3 to 2.3 2.05 6.2 reach 3 colour ffc890 power 2.6
+
+# 3. From behind her, past her arm: the other one.
+shot 3 3700
+  when !flag prison_brief
+  path natla 0 0 0 0
+  act wings shut
+  path wings in natla.j1 0 0 -1.397 -.019 0
+  path third in wings.clasp 0 0 0 0 0
+  act natla p_held loop from 1
+  path tihocan 0 -2.3 6.2 168
+  act tihocan p_speak2 from .3
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 1.6 -2.6 1.35 -2.3 -1.4 1.65 6.2 > -2.5 1.38 -2.15 -1.4 1.68 6.2
+  ease both
+  lead 300
+  say tihocan|dry, quick, a man who has read the files|It was enough because nobody looked in the cellar.|아무도 지하를 들여다보지 않았으니까요.
+  sound plain_wind 0 .6
+  air sun 305 8
+  light edge at -0.6 2.6 7.7 reach 6 colour ffc878 power 5
+
+# 4. Wide. The hall, black, before the end of the day; and something walks into the sun.
+shot 4 4000
+  when !flag prison_brief
+  path natla 0 0 0 0
+  act wings shut
+  path wings in natla.j1 0 0 -1.397 -.019 0
+  path third in wings.clasp 0 0 0 0 0
+  act natla p_held loop
+  path qualopec 0 2.3 6.2 250
+  path tihocan 0 -2.3 6.2 265
+  path keeper 0 -14.6 9.2 78 > .55 -12.6 9.8 78 > 1 -12.6 9.8 78
+  act qualopec p_charge loop from 2
+  act tihocan p_speak2 loop from 1
+  act keeper p_kwalk at 0 from .3
+  act keeper p_kshy at 2600 blend 500
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 1.2 1.2 1.5 22.6 -8 2.6 5.6 > 0 1.5 21.6 -9.1 2.6 5.0
+  ease both
+  lead 900
+  say qualopec|off|What is that?|저건 뭔가?
+  sound step_claw 300 .7
+  sound step_claw 1500 .7
+  sound plain_wind 0 .7
+  air sun 222 6
+
+# 5. Flat against the sky. Under the hood somebody lights a lamp.
+shot 5 5000
+  when !flag prison_brief
+  path keeper 0 -12.6 9.8 78
+  act keeper p_hood at 0 from .2
+  shine keeper 0 > 1
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 2.0 -10.3 1.10 12.3 -12.6 1.55 9.8 > -10.4 1.25 12.2 -12.6 2.05 9.8
+  ease both
+  look keeper natla
+  lead 200
+  say tihocan|off|One of hers. It came upstairs by itself. It wished to give evidence.|저 여자가 만든 겁니다. 제 발로 올라와서, 증언을 하겠답니다.
+  sound cloth_heavy 700 .6
+  sound keeper_breath 1800 .7
+  air sun 222 6
+
+# 5b. The three in one picture for the only time.
+shot 51 3400
+  when !flag prison_brief
+  path natla 0 0 0 0
+  act wings shut
+  path wings in natla.j1 0 0 -1.397 -.019 0
+  path third in wings.clasp 0 0 0 0 0
+  act natla p_held loop from 2
+  path tihocan 0 -2.3 6.2 150
+  path qualopec 0 2.3 6.2 200
+  act tihocan p_speak2 loop from 3
+  act qualopec p_charge loop from 7
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 1.3 -5.9 1.9 2.2 1.0 1.45 3.9 > -5.7 1.8 2.35 1.0 1.45 3.9
+  say natla|light, bored|It can't speak.|말도 못 하는데.
+  say tihocan|not looking at her|No. It drew.|못 하지. 그림으로 그렸더군.
+  sound plain_wind 0 .6
+  air sun 222 7
+  light pit at -1.25 .75 .85 to 0 1.72 0 reach 4.5 colour ff5a30 power .85 flicker .12
+
+# 5c. The evidence: with one finger, into the stone.
+shot 52 2200
+  when !flag prison_brief
+  path drawing 0 -11.5 9.3 222
+  path keeper 0 -12.5 9.7 78 > .45 -13.4 9.6 78 > 1 -13.4 9.6 78          # its hem leaves the picture: look what it has made
+  act keeper p_kshy loop from 1
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 2.7 -10.45 1.95 10.45 -11.46 0 9.34 > -10.5 1.88 10.4 -11.48 0 9.32
+  light show at -10.35 .34 8.55 reach 3.6 colour ffd9a8 power 3
+  ease no
+  sound plain_wind 0 .7
+  air sun 222 6
+
+# 6. The charge. Nobody raises his voice.
+shot 6 7600
+  path qualopec 0 2.3 6.2 190
+  act qualopec p_charge at 0 from .3
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 1.6 2.9 1.9 2.4 1.75 1.85 6.5 > 2.85 2.02 4.0 1.98 2.08 6.3
+  ease both
+  lead 700
+  say qualopec|each word set down like a stone|Natla. You were given a third of the world, and asked to keep it dry.|나틀라. 세상의 삼분의 일을 맡기면서, 젖지만 않게 하라고 했다.
+  sound plain_wind 0 .5
+  sound bronze_hum 0 .4
+  air sun 305 8
+  light edge at 4.0 2.6 7.7 reach 6 colour ffc878 power 5
+  light mask at 3.1 1.5 4.3 to 2.3 2.05 6.2 reach 3 colour ffc890 power 2.6
+
+# 7. Close, and quite still: her best line.
+shot 7 2100
+  path natla 0 0 0 0
+  act wings shut
+  path wings in natla.j1 0 0 -1.397 -.019 0
+  path third in wings.clasp 0 0 0 0 0
+  act natla p_held loop from 3
+  face natla 0 flat
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 3.0 0.85 1.6 1.95 0.24 1.71 -0.11
+  lead 250
+  say natla|reasonable|I was improving it.|개선하는 중이었어.
+  air sun 222 7
+  light pit at -1.25 .75 .85 to 0 1.72 0 reach 4.5 colour ff8050 power .5 flicker .12
+  light eyes at .95 1.95 1.75 to 0 1.72 0 reach 3 colour ffeada power .5
+
+# 8. He paces it out. Then nobody says anything, and one hears the wind.
+shot 8 5400
+  when !flag prison_brief
+  path tihocan 0 -3.1 5.9 100 > .45 -2.2 6.1 150 > .60 -2.3 6.2 172 > 1 -2.3 6.2 172
+  act tihocan p_pace2 at 0 from .3
+  act tihocan p_speak2 at 2300 blend 400
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 1.8 -2.9 1.72 2.3 -1.93 1.72 6.18 > -2.75 1.74 2.7 -1.97 1.78 6.2          # he walks out from before the column and stands with his horns in the sky
+  ease both
+  lead 400
+  say tihocan|reads from memory|Eleven cities went into the sea, the night you improved it.|네가 개선하던 그 밤에, 도시 열하나가 바다로 들어갔다.
+  sound plain_wind 2600 .9
+  air sun 197 10          # from the front, past the columns: his mask gold, the cool half of the sky behind it
+  light edge at -0.6 2.6 7.7 reach 6 colour ffc878 power 2
+  light mask at -2.1 1.5 4.1 to -2.3 1.85 6.2 reach 3 colour ffc890 power 2.6
+
+shot 9 1900
+  when !flag prison_brief
+  path natla 0 0 0 0
+  act wings shut
+  path wings in natla.j1 0 0 -1.397 -.019 0
+  path third in wings.clasp 0 0 0 0 0
+  act natla p_lean at 0 from 2.0
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 2.9 -0.55 1.22 1.95 -0.25 1.72 -0.02 > -0.53 1.24 1.85 -0.24 1.76 0.01
+  roll 5
+  lead 250
+  say natla|corrects him|Eleven drafts.|초안 열한 장이지.
+  air sun 222 7
+  light pit at -1.25 .75 .85 to 0 1.72 0 reach 4.5 colour ff8050 power .5 flicker .12
+  light eyes at -.6 1.75 1.75 to 0 1.72 0 reach 3 colour ffeada power .5
+
+shot 10 2800
+  when !flag prison_brief
+  path qualopec 0 2.3 6.2 190
+  act qualopec p_charge loop from 5
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 2.7 4.75 2.02 5.1 2.15 2.05 5.86 > 4.55 2.02 4.7 2.09 2.05 5.89
+  ease both
+  lead 450
+  say qualopec|quiet|There were people in them.|사람이 살고 있었다.
+  air sun 340 8
+
+shot 11 1700
+  when !flag prison_brief
+  path natla 0 0 0 0
+  act wings shut
+  path wings in natla.j1 0 0 -1.397 -.019 0
+  path third in wings.clasp 0 0 0 0 0
+  act natla p_held loop from 4
+  path tihocan 0 -2.3 6.2 168
+  act tihocan attend loop
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 2.5 -1.45 1.92 7.7 .05 1.62 0
+  focus 7.8 .6
+  lead 250
+  say natla|as one mentions the weather|There always are.|사람이야 어디나 있지.
+  air sun 222 7
+  light pit at -1.25 .75 .85 to 0 1.72 0 reach 4.5 colour ff5a30 power .85 flicker .12
+
+# 12. He comes for it. From below.
+shot 12 2000
+  when !flag prison_brief
+  path tihocan 0 -2.3 6.2 160 > 1 -1.1 3.3 160
+  act tihocan p_walk at 0 from .3
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 1.5 -.45 .62 1.9 -2.0 1.75 5.6 > -.40 .70 1.6 -1.25 1.95 3.6
+  ease both
+  lead 600
+  say tihocan|holds out a hand|Your third, please.|네 몫은 이리 다오.
+  air sun 305 8
+  light edge at -0.3 2.6 6.7 reach 6 colour ffc878 power 5
+
+# 12b. The vote: one hand, and then the other. From where she stands, against the evening.
+shot 121 2700
+  when !flag prison_brief
+  path qualopec 0 2.3 -.04 6.2 194
+  path tihocan 0 -1.1 3.3 166
+  act qualopec p_vote at 0 from .7
+  act tihocan p_vote2 at 0 from .25
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 1.25 .35 .85 .55 .15 1.58 5.0 > .35 .90 .70 .15 1.66 5.0
+  ease both
+  sound cloth_heavy 200 .6
+  sound cloth_heavy 900 .6
+  sound plain_wind 0 .6
+  air sun 305 8
+  light edge at 4.0 2.6 7.7 reach 6 colour ffc878 power 5
+
+shot 13 3200
+  when !flag prison_brief
+  path tihocan 0 -.25 1.45 172
+  act tihocan p_speak2 loop from 1
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 2.8 0.86 1.82 -0.62 -0.52 1.86 1.30 > 0.84 1.82 -0.56 -0.52 1.88 1.31
+  focus 2.3 .6
+  lead 200
+  say tihocan|for the record|Two of us have voted. The third was asked to leave the room.|둘이 찬성했다. 셋째는 당사자라 뺐고.
+  air sun 305 8
+  light edge at 1.4 2.6 3.0 reach 6 colour ffc878 power 5
+
+# 14. A hand; what it takes has been hers for longer than there have been cities.
+shot 14 3400
+  when !flag prison_brief
+  path tihocan 0 .15 -.25 1.0 186          # his palm meets the stone at 1.69 s (film4/reach.py); from the belt up nobody sees that he stands lower
+  act tihocan attend at 0 loop
+  act tihocan p_take at 640 blend 220 from .2
+  hold tihocan right third at 1700
+  path natla 0 0 0 0
+  act wings shut
+  path wings in natla.j1 0 0 -1.397 -.019 0
+  path third in wings.clasp 0 0 0 0 0
+  act natla p_held loop from 6
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 2.6 1.5 1.35 .75 .05 1.585 .35 > 1.45 1.38 .85 .1 1.57 .5          # her eyes on the upper third: how she looks at the hand is half of it
+  focus 1.58 > 1.38 .8
+  sound third_clicks 1650 .9
+  sound cloth_heavy 100 .5
+  sound bronze_hum 1700 .8
+  air sun 222 7
+  light pit at -1.25 .75 .85 to 0 1.72 0 reach 4.5 colour ff5a30 power .85 flicker .12
+
+shot 15 3800
+  when !flag prison_brief
+  path natla 0 0 0 0
+  act wings shut
+  path wings in natla.j1 0 0 -1.397 -.019 0
+  act natla p_laugh at 0 from .3
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  face natla 0 grin > .4 rest > .75 grin
+  look natla qualopec
+  cam 0 world 3.0 -0.18 1.6 1.95 0.26 1.70 0.03 > -0.15 1.6 1.8 0.25 1.70 0.02
+  focus 1.9 .6
+  lead 1100
+  say natla|almost kind|And how long is it for?|그래서, 얼마 동안인데?
+  air sun 222 7
+  light pit at -1.25 .75 .85 to 0 1.72 0 reach 4.5 colour ff8050 power .5 flicker .12
+  light eyes at -.25 1.95 1.75 to 0 1.72 0 reach 3 colour ffeada power .5
+
+# 16. From where it stands: small, and red, and a long way off.
+shot 16 3600
+  when !flag prison_brief
+  path natla 0 0 0 0
+  act wings shut
+  path wings in natla.j1 0 0 -1.397 -.019 0
+  act natla p_held loop
+  path tihocan 0 -.9 2.2 172
+  path qualopec 0 2.3 6.2 200
+  path keeper 0 -9.9 7.6 118
+  act tihocan attend loop
+  act qualopec p_charge loop from 2
+  act keeper p_kshy at 0 from .5
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 2.0 -12.2 2.0 10.8 -3.4 1.9 6.1 > -12.2 2.0 10.8 -4.0 1.9 5.2
+  focus 16.4 .5
+  lead 500
+  say qualopec|off, far|Until somebody lets you out.|누가 꺼내 줄 때까지.
+  air sun 222 7
+  light pit at -1.25 .75 .85 to 0 1.72 0 reach 4.5 colour ff5a30 power .85 flicker .12
+
+shot 17 4400
+  when !flag prison_brief
+  path tihocan 0 -.6 2.2 196
+  act tihocan p_speak2 loop from 4
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 3.0 -1.35 1.84 0.2 -0.35 1.88 2.11 > -1.32 1.84 0.32 -0.37 1.89 2.11
+  lead 400
+  say tihocan|satisfied, which is rare|We've picked a place where nobody will ever want to build.|아무도 뭘 지으려 들지 않을 땅으로 골랐다.
+  air sun 305 8
+  light edge at 1.1 2.6 3.7 reach 6 colour ffc878 power 5
+
+shot 18 3600
+  when !flag prison_brief
+  path qualopec 0 1.2 5.0 188
+  path natla 0 0 0 0
+  act wings shut
+  path wings in natla.j1 0 0 -1.397 -.019 0
+  act natla p_held loop from 7
+  act qualopec p_charge loop from 5
+  act qualopec p_sign at 1200
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 2.2 2.55 2.05 6.3 .9 1.95 4.2 > 2.5 2.05 6.2 .9 1.95 4.2
+  focus 6.8 .7
+  lead 300
+  say natla|off, to herself|Somebody always builds.|누군가는 꼭 짓더라고.
+  light sign on qualopec.eye reach .8 colour ff2010 power 0 > 3 from 1700
+  sound sign 1700 .8
+  air sun 222 7
+  light pit at -1.25 .75 .85 to 0 1.72 0 reach 4.5 colour ff5a30 power .85 flicker .12
+
+# 19. It understands every word.
+shot 19 2200
+  when !flag prison_brief
+  path keeper 0 -6.6 3.8 120
+  act keeper p_knod at 0 from .3          # his eye at her, a hand half up; and then the head goes down: he has heard her and does it all the same
+  act keeper p_kshy at 1250 blend 450 from 2.8
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 2.2 -4.7 1.7 2.3 -6.6 1.98 3.8
+  focus 2.3 .6
+  shine keeper 1
+  lead 350
+  say natla|off, softly|I made you.|널 만든 건 나야.
+  air sun 150 10
+
+shot 20 2600
+  when !flag prison_brief
+  path keeper 0 @keeper
+  act keeper p_lever at 0 from .3
+  look keeper natla
+  path tomb 0 0 0 0 0
+  act tomb open
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 2.4 @near_lever @keeper + 0 1.9 0
+  sound lever 1500 1
+  sound keeper_breath 200 .8
+  air sun 222 6
+
+shot 21 1500
+  when !flag prison_brief
+  path natla 0 0 0 0
+  act wings shut
+  path wings in natla.j1 0 0 -1.397 -.019 0
+  act natla p_held loop from 2
+  path tomb 0 0 0 0 0
+  act tomb open
+  act tomb ring at 300 blend 0
+  path bud 0 0 0 0 0
+  act bud inlaid
+  path posts 0 0 0 0 0
+  act posts shut
+  cam 0 world 1.3 1.4 6.4 -4.6 0 .9 .9 > 1.3 6.2 -4.4 0 .9 .9
+  air sun 222 7
+  light floor at 0 .1 0 to 0 4 0 reach 7 colour ffd68a power 0 > 7 from 250
+  sound floor_opens 200 1
+
+# 22. The posts let go of her; there is nowhere to go. A ring comes up and draws a mesh after it, the cold rises, the leaves shut. She talks until then.
+shot 22 11000
+  path natla 0 0 0 0
+  act wings shut
+  path wings in natla.j1 0 0 -1.397 -.019 0
+  act natla p_free at 0
+  path posts 0 0 0 0 0
+  act posts open at 200
+  path tomb 0 0 0 0 0
+  if !flag prison_brief
+    act tomb close_on at 0          # the ring goes on where 21 has left it
+  end
+  if flag prison_brief
+    act tomb close at 0
+  end
+  path bud 0 0 0 0 0
+  act bud inlaid
+  act bud close at 6500 blend 0
+  path keeper 0 7.4 3.6 250 > .62 7.4 3.6 250 > .7 4.6 5.6 230 > 1 4.4 5.8 200
+  act keeper p_kshy loop from 2
+  act keeper p_kwalk at 6400
+  face natla 0 rest > .15 consider > .38 grin
+  cam 0 world 1.15 0 1.7 9.6 0 1.9 0 > .1 1.9 13.2 0 2.4 0
+  air sun 222 7
+  ease no
+  fx steam 2400 6600 at 0 .1 0 size .8 spread 1.3 count 60 strength .55 colour cfe0f0
+  light floor at 0 .1 0 to 0 4 0 reach 7 colour cfe8ff power 3.5 > 1.2
+  lead 700
+  say natla|dictating|Put the date on it. I shall want to know how long you lasted.|날짜는 적어 둬. 너희가 얼마나 버텼는지 알고 싶을 테니까.
+  sound ring_down 0 1
+  sound cold_rises 2400 1
+  sound ice_takes 5200 1
+  sound shell_shuts 7000 1
+  sound shell_turns 9200 .9
+
+# 23. From outside and above: it goes down like a coin into a slot. The wind begins at once.
+shot 23 6600
+  path tomb 0 0 0 0 0
+  act tomb sink at 0
+  path bud 0 0 0 0 0
+  act bud sink at 0
+  path qualopec 0 1.6 11.5 188
+  path tihocan 0 -2.4 11.8 172
+  path keeper 0 -12.2 4.2 110
+  act qualopec p_around from 1.5
+  act tihocan p_around from .5
+  act keeper p_kshy loop
+  cam 0 world 1.1 0 17.5 34 0 1.5 -3 > 0 15.8 31.5 0 0 -1
+  ease both
+  air sun 222 7
+  light gold at 14 5 4 reach 26 colour ffb347 power 2.4
+  # dust out of the slot, all round the rim; thinner and darker where the lamp `gold` stands near
+  fx dust 2600 4000 at 0.0 .2 10.9 to 7.7 .2 7.7 size 3.6 count 40 strength 0.4 colour 4c3f35 seed 1
+  fx dust 2730 4000 at 7.7 .2 7.7 to 10.9 .2 0.0 size 3.6 count 40 strength 0.24 colour 3c322b seed 2
+  fx dust 2860 4000 at 10.9 .2 0.0 to 7.7 .2 -7.7 size 3.6 count 40 strength 0.4 colour 4c3f35 seed 3
+  fx dust 2990 4000 at 7.7 .2 -7.7 to 0.0 .2 -10.9 size 3.6 count 40 strength 0.5 colour 5c4a3e seed 4
+  fx dust 3120 4000 at 0.0 .2 -10.9 to -7.7 .2 -7.7 size 3.6 count 40 strength 0.5 colour 5c4a3e seed 5
+  fx dust 3250 4000 at -7.7 .2 -7.7 to -10.9 .2 -0.0 size 3.6 count 40 strength 0.5 colour 5c4a3e seed 6
+  fx dust 3380 4000 at -10.9 .2 -0.0 to -7.7 .2 7.7 size 3.6 count 40 strength 0.5 colour 5c4a3e seed 7
+  fx dust 3510 4000 at -7.7 .2 7.7 to -0.0 .2 10.9 size 3.6 count 40 strength 0.5 colour 5c4a3e seed 8
+  lead 2700
+  say tihocan|a thought|And if somebody finds it?|누가 찾아내면 어쩌실 겁니까?
+  say qualopec|looks at the plain|In this heat?|이 더위에?
+  sound temple_sinks 0 1
+  sound plain_wind 0 .8
+
+# 24. A light, a very long time later.
+shot 24 1200
+  path tomb 0 0 0 0 0
+  act tomb sink from 9
+  path bud 0 0 0 0 0
+  act bud sink from 9
+  cam 0 world 1.1 0 15.8 31.5 0 0 -1
+  fx flash 0 1200 at 0 3 0 size 80 strength 1
+  expose 6 > 30
+  fade white in 60
+  fade out 260
+  sound light_silence 0 1

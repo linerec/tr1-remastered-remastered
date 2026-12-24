@@ -59,8 +59,8 @@ with open(os.path.join(out, 'level.mtl'), 'w') as f:
         png = os.path.join(out, 'tex', f'{tid}.png')
         if not os.path.exists(png):
             for cand in (os.path.join(B, 'TEX', f'{tid}.DDS'),
-                         os.path.join(r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered', '1', 'TEX', f'{tid}.DDS'),
-                         os.path.join(r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered', '2', 'TEX', f'{tid}.DDS')):
+                         os.path.join(r'C:\Program Files (x86)\Steam\steamapps\common\Tomb Raider I-III Remastered', '1', 'TEX', f'{tid}.DDS'),
+                         os.path.join(r'C:\Program Files (x86)\Steam\steamapps\common\Tomb Raider I-III Remastered', '2', 'TEX', f'{tid}.DDS')):
                 if os.path.exists(cand):
                     subprocess.run([TEXC, '-nologo', '-y', '-ft', 'png', '-f', 'R8G8B8A8_UNORM', '-m', '1', '-o',
                                     os.path.join(out, 'tex'), cand], capture_output=True)

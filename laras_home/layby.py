@@ -325,10 +325,7 @@ def voices(source, destination):
             score = scores[path.stem]
             defs.extend(['','[sound '+score.stem+']','file = '+score.name,
                          'follow = '+path.stem,'bus = music','volume = 78'])
-    if room.is_file():
-        defs.extend(['','[space hill_bar]','rooms = 198','reverb = room 1',
-                     '','[bed hill_pub]','file = '+room.name,'where = hill_bar',
-                     'fade = 950','bus = sfx','volume = 78'])
+    # The bar's own murmur went with the inn: room 198 is a pasture now.
     for path in files + extras:
         if path.resolve() != (destination/path.name).resolve():
             shutil.copyfile(path,destination/path.name)

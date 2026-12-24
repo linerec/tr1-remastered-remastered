@@ -1,0 +1,116 @@
+# What a citizen tells her of the people who are in town today on a special occasion (laras_home/quests/kingsmere.quest, [occasion]):
+# one topic hint_ID each, said when she asks for news or what there is to see. The game says which of them are here and on what {there}.
+# The story's own (the commission's three, the man with the newspaper) are not hinted at. Syntax as in small.txt.
+# act "favour": somebody there wants a hand, and his errand is not done; said as well when she offers help.
+
+== hint_bidder | plain
+ | The old customs house is up for auction today. One lady's bought every seat in the room. || 오늘 옛 세관 건물을 경매에 부친대요. 어떤 여자분이 자리까지 전부 사 버렸고요.
+ | There's a lady in a very good coat on {there}. She looks at buildings the way I look at cake. || {there}에 옷 잘 입은 여자분이 있어요. 건물을 케이크 보듯이 봐요.
+== hint_county | amused
+ | The county's visiting the Council today. One of them's come in armour. || 오늘 주의회에서 시청에 손님이 왔어요. 한 분은 갑옷을 입고 왔고요.
+ | Go past City Hall if you can. The chairman clanks. || 시청 앞에 한번 가 보세요. 의장님이 걸을 때마다 철컥거려요.
+== hint_bells | plain
+ | The bell-ringers have monks staying. They travelled three weeks to hear eight bells. || 종지기들 집에 스님이 두 분 와 계세요. 종 여덟 개 들으려고 삼 주를 오셨대요.
+ | There are two monks by the Minster. One of them's counting the pigeons. || 대성당 앞에 스님 두 분이 계세요. 한 분은 비둘기를 세고 계시고요.
+== hint_idler | amused
+ | There's a man by the phone box on {there} doing nothing. He's very good at it. || {there} 공중전화 옆에 아무것도 안 하는 사람이 있어요. 아주 잘해요.
+ | You can't get near the phone box on {there} today. There's a man there. He isn't even phoning. || {there} 공중전화는 오늘 못 써요. 어떤 남자가 붙어 있거든요. 전화를 거는 것도 아니고요.
+== hint_grain | plain
+ | There's a grain ship in. They've sent for a man about the rats. I've never known rats need that much equipment. || 곡물선이 들어왔어요. 쥐 잡는 사람을 불렀다는데, 쥐 잡는 장비치곤 너무 커요.
+a<14 | There's a man by the water who fights rats! || 물가에 쥐랑 싸우는 아저씨 있어요!
+== hint_butlers | amused
+ | There are sixty butlers at the Grand this afternoon. Nobody will sit down first. || 오늘 그랜드 호텔에 집사가 예순 명 모였어요. 아무도 먼저 안 앉는대요.
+== hint_tackle | amused
+ | A big fellow came into the shop on {there} for hooks. The lad's having a lie-down. || {there} 가게에 덩치 큰 사냥꾼이 낚싯바늘을 사러 왔어요. 점원은 지금 누워 있대요.
+== hint_ball | amused
+ | There's a masked ball tonight. One of them's been lost on {there} all afternoon. || 오늘 밤에 가면무도회가 있어요. 손님 한 분은 벌써 {there}에서 길을 잃었고요. 가면 때문에 앞이 안 보인대요.
+== hint_cloister | soft
+ | There's a man asleep by the Minster wall. Everybody walks round him on tiptoe. || 대성당 담벼락 밑에서 자는 사람이 있어요. 그 앞에선 다들 살살 걸어요.
+== hint_turnips | plain
+ | The turnip stall's out today. You'd be surprised how much there is to say about a turnip. || 오늘 순무 노점이 나왔어요. 순무 하나로 그렇게 오래 얘기할 수 있는 줄 몰랐어요.
+== hint_antiquities | amused
+ | There's a man on the market selling things out of tombs. My neighbour's one says "Do not microwave". || 장터에 무덤에서 나온 물건을 파는 사람이 있어요. 옆집에서 하나 샀는데, 밑에 '전자레인지 사용 금지'라고 쓰여 있어요.
+knowsher | You know about old pots. There's a stall on the market you should see. Try not to laugh. || 골동품 잘 아시잖아요. 장터에 노점이 하나 섰는데 한번 보세요. 웃지는 마시고요.
+== hint_apples | plain
+ | The apple van's on the market. The ugly ones are the good ones. || 장터에 사과 트럭이 왔어요. 못생긴 게 맛있어요.
+== hint_castle | amused
+ | There's a tourist on {there} looking for a castle. I hadn't the heart to tell him. || {there}에 성을 찾는 관광객이 있어요. 차마 말을 못 해 줬어요.
+knowsher | If a gentleman on {there} asks you the way to a castle, be kind. It's your house he means. || {there}에서 누가 성이 어디냐고 물으면 잘 좀 대해 주세요. 그거 그쪽 집이거든요.
+== hint_lecture | plain
+ | There's a lecture at the library today. It's about ice. There are slides. || 오늘 도서관에서 강연이 있어요. 얼음 얘기래요. 슬라이드도 있고요.
+== hint_regiment | soft
+ | The old regiment meets on {there} on Sundays. There used to be a crowd of them. || 일요일이면 {there}에 옛날 연대 분들이 모여요. 예전엔 아주 북적북적했는데요.
+== hint_two_minutes | soft
+ | There's an old soldier on {there} with his medals on. People nod to him. Nobody knows what to say. || {there}에 훈장을 단 어르신이 서 계세요. 다들 고개만 숙이고 지나가요. 무슨 말을 해야 할지 모르겠어서요.
+11-11 h<11 | At eleven they stop for two minutes on {there}. Even the buses. || 열한 시에 {there}에서 2분 동안 다 멈춰요. 버스도 서요.
+== hint_antiques | plain
+ | There's a gentleman from Paris at the antique shop on {there}. He's asked the price of everything, the door included. || {there} 골동품 가게에 파리에서 온 신사가 있어요. 뭐든 값을 물어봐요. 문짝까지요.
+== hint_shore_leave | plain
+ | There are two men off a rig on {there}. They say they can't walk properly, nothing's moving. || {there}에 시추선에서 내린 사람이 둘 있어요. 땅이 안 흔들려서 못 걷겠대요.
+== hint_desert_leave | plain
+ | There are two soldiers down on the front. American, I should think. They keep admiring the water. || 바닷가에 군인이 둘 와 있어요. 미국 사람 같은데, 물만 보면 감탄해요.
+== hint_busker | plain
+ | There's a busker on {there} with one tune. He does it well, mind. || {there}에 곡을 하나만 아는 악사가 있어요. 그 한 곡은 잘해요.
+== hint_arches | soft
+ | There's a man living under the arches on {there}. He'll talk to you, as long as you don't bring advice. || {there} 철길 아치 밑에 사는 사람이 있어요. 충고만 안 하면 말은 잘 받아 줘요.
+== hint_valve | plain
+ | There's a plumber on {there} after a valve. It's for a pool in some big house. || {there}에 배관공이 밸브를 사러 왔어요. 어느 큰 집 수영장에 쓴대요.
+knowsher | There's a plumber on {there} after a valve for a pool. That'll be yours, won't it? || {there}에 배관공이 수영장 밸브를 사러 왔던데요. 그거 그쪽 집 거죠?
+== hint_boatless | amused
+ | There's a man on {there} who's lost his boat. He's staring at the sea till it owns up. || {there}에 배를 잃어버린 사람이 있어요. 바다가 자수할 때까지 쳐다보고 있어요.
+== hint_column | low
+ | There's a man stands by the monument on {there} of an evening. I go the long way round. || 저녁이면 {there} 기념비 옆에 서 있는 남자가 있어요. 저는 빙 돌아서 가요.
+== hint_workshop | plain
+ | The mechanic on {there} is asking whose quad bike it is. He looked worried for it. || {there} 정비소에서 사륜 바이크 주인을 찾던데요. 표정이 심각했어요.
+knowsher | The mechanic on {there} was asking after you. Something about a quad bike and a tooth. || {there} 정비사가 그쪽을 찾던데요. 사륜 바이크에서 이빨이 나왔다나.
+== hint_bank | amused
+ | The bank's shut, but the guard's there. He'll tell you at length what he can't tell you. || 은행은 닫았는데 경비원은 있어요. 말할 수 없는 걸 아주 자세히 알려 줘요.
+== hint_morning_fish | plain
+ | There's fish straight off the boat on {there}. Straight-ish. || {there}에서 생선 팔아요. 배에서 바로 내린 거래요. 대충 바로요.
+== hint_nights | amused
+ | There's a night watchman wandering about on {there}. It's the middle of the night for him, so be gentle. || {there}에 야경꾼이 돌아다녀요. 그 사람한텐 지금이 한밤중이니까 살살 대해 주세요.
+== hint_railings | amused
+ | They're mending the railings on {there}. Again. Somebody jumps them. || {there} 난간을 또 고치고 있어요. 누가 자꾸 뛰어넘는대요.
+knowsher | They're mending the railings on {there}. Somebody's been jumping them. I didn't say a word. || {there} 난간을 고치고 있어요. 누가 자꾸 뛰어넘는대요. 저는 아무 말 안 했어요.
+== hint_winter_market | warm
+ | The winter market's on {there}. There are coats, and trees, and a man who only talks about trees. || {there}에 겨울 장이 섰어요. 외투도 있고 나무도 있고, 나무 얘기만 하는 나무꾼도 있어요.
+
+== hint_water_board | plain favour
+ | There's a man from the water board on {there} who's a gallon short. He'd be glad of a hand. || {there}에 수도국 사람이 나와 있어요. 물 한 갤런이 어디로 갔는지 모르겠대요. 좀 도와주시면 좋아할 거예요.
+ | If you've an hour to spare, ask the meter man on {there} what he's lost. He talks of nothing else. || 시간 되시면 {there}에 있는 검침원한테 가 보세요. 뭘 잃어버렸다고 하루 종일 그 얘기만 해요.
+== hint_cider | amused favour
+ | Bram's in from the orchards, he's on {there}. His cider tastes of pears and he's beside himself. Somebody should help him. || 과수원 하는 브램이 {there}에 나왔어요. 사과주에서 배 맛이 난다고 울상이에요. 누가 좀 도와줘야 할 텐데요.
+ | There's a cider man on {there} who won't open another bottle. Go and ask him why. || {there}에 사과주 장수가 있는데, 병을 못 따겠대요. 왜 그런지 한번 물어보세요.
+== hint_keeper | plain favour
+ | Amina from the lighthouse is on {there}. She's worried about a red mark out there. She could do with somebody who doesn't mind the walk. || 등대지기 아미나가 {there}에 나와 있어요. 등대에 빨간 자국이 생겼다고 걱정하던데, 누가 좀 가 봐 주면 좋겠대요.
+ | They say there'll be a flood. Ask Amina, she keeps the light. She's on {there}. || 홍수가 난다는 말이 있어요. 등대지기 아미나한테 물어보세요. 지금 {there}에 있어요.
+== hint_wireless | plain favour
+ | There's an old boy on {there}, Desmond, who says somebody's transmitting from the ridge. Nobody listens to him. You might. || {there}에 데즈먼드라는 어르신이 계세요. 능선에서 누가 전파를 쏜다는데 아무도 안 믿어 줘요. 얘기 한번 들어 봐 주세요.
+ | Do you know anything about wirelesses? There's an old gentleman on {there} who needs somebody with good knees. || 무전 같은 거 좀 아세요? {there}에 계신 어르신이 대신 옥상에 올라가 줄 사람을 찾으세요.
+== hint_climber | plain
+ | There's a man on {there} who's been up the mountain twice. The second time was for his hat. || {there}에 산꼭대기까지 두 번 올라간 사람이 있어요. 두 번째는 모자 찾으러 갔대요.
+ | If you're thinking of the mountain, have a word with the climber on {there} first. He'll talk to you about sandwiches. || 산에 올라가실 거면 {there}에 있는 등산가한테 먼저 물어보세요. 샌드위치 얘기부터 하겠지만요.
+
+# The beginnings of the stories of errands.quest: only where one can walk up to somebody and hear of it; never how it goes on.
+== hint_pier_names | soft favour
+ | There's a lady at the end of the pier of an evening, saying names to the water. I've never liked to ask. || 저녁마다 잔교 끝에서 바다에 대고 이름을 부르는 할머니가 계세요. 왜 그러시는지 저는 차마 못 물어봤어요.
+ | Do you go on the pier at all? Mrs Oram's at the rail most evenings, on her own. She could do with somebody to talk to. || 잔교에 가 보셨어요? 오럼 할머니가 저녁마다 난간 앞에 혼자 서 계세요. 말동무가 있으면 좋을 텐데요.
+== hint_night_break | plain favour
+ | The night nurses have a smoke on {there} about midnight. There's nothing they don't hear. || 자정쯤 되면 {there}에 야간 간호사들이 바람 쐬러 나와요. 그 사람들은 모르는 얘기가 없어요.
+== hint_bakery_front | amused favour
+ | Old Pennington's on {there} with a wedding cake, and nobody to drive it. || 페닝턴 빵집 할아버지가 {there}에서 결혼식 케이크를 두고 발만 동동 구르고 계세요. 배달할 사람이 안 나왔대요.
+ | Can you drive? There's a baker on {there} who'd be very glad of you. || 운전하실 줄 아세요? {there}에 있는 빵집에서 아주 반가워할 거예요.
+== hint_ghost_walk | amused favour
+ | There's a ghost walk of an evening, on {there}. Two pounds. He's very good, and nobody goes. || 저녁에 {there}에서 유령 산책을 해요. 2파운드예요. 말은 참 잘하는데 손님이 없어요.
+== hint_plots | amused favour
+ | Somebody's been watering Mr Stock's beans in the night, up on Northfield Green. You'd think they'd robbed him. || 밤마다 누가 스톡 할아버지 콩밭에 물을 준대요. 노스필드 그린이요. 할아버지는 도둑이라도 맞은 것처럼 화가 나셨어요.
+== hint_rank | merry favour
+ | The taxi drivers are arguing on {there}. Who's quickest to the Fish Market. There's twenty pounds on it. || {there}에서 택시 기사들이 다투고 있어요. 어시장까지 누가 제일 빠르냐고요. 20파운드나 걸었대요.
+== hint_mooring | plain favour
+ | There's something up on the houseboats. Miss Hask on the end one won't let anybody look in. || 배에서 사는 동네에 무슨 일이 있나 봐요. 맨 끝 배의 해스크 할머니가 아무도 못 들여다보게 해요.
+== hint_sweep | soft favour
+ | Have you seen the sweep? He's going about looking up. He's lost his parrot. || 굴뚝 청소하는 턱 씨 보셨어요? 하늘만 보고 다녀요. 앵무새를 잃어버렸대요.
+== hint_stop | soft favour
+ | There's a bus stop on {there} that's never had a bus. They wait there all the same. Ask Marjorie. || {there}에 버스가 한 번도 온 적 없는 정류장이 있어요. 그래도 어르신들이 매일 기다리세요. 마저리 씨한테 물어보세요.
+== hint_safe | plain favour
+ | There's an old gentleman sits on {there} and looks at people's hands. They say he used to open safes. || {there}에 앉아서 지나가는 사람 손만 보는 할아버지가 계세요. 옛날에 금고를 열던 분이래요.

@@ -16,6 +16,8 @@ import wave
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+import stages
+STAGES = stages.load()
 CAST = {'bea':('Beatrice','비어트리스'), 'natla':('Natla','나틀라')}
 LIBRARY=json.loads((ROOT/'cinema_actors.json').read_text('utf8'))
 FACES = 'rest distant dismiss doubt glance attend engage consider grin read verify flat accuse stung irked amused drift register intent inquiry smirk beam sell caught wince puzzle'.split()
@@ -81,9 +83,13 @@ class Shot:
     lines: list = field(default_factory=list)
     changes: dict = field(default_factory=dict)
     proofs: list = field(default_factory=list)
+    put: tuple = ()
+    doors: list = field(default_factory=list)
+    push: str = ''
     clearance: float = 0.
     sync: tuple = ()
     performance: str = ''
+    stage: str = ''
 
     @property
     def role(self):
@@ -125,7 +131,7 @@ def parse(src):
     groups = {}
     ids = set()
     current = shot = None
-    gesture=''
+    gesture=stage=''
     for row, raw in enumerate(src.read_text('utf8').splitlines(),1):
         line = raw.strip()
         if not line or line.startswith('#'):
@@ -136,9 +142,13 @@ def parse(src):
                 check(re.fullmatch(r'[a-z][a-z0-9_]*',v) and v not in groups,'Invalid talk')
                 current=groups[v]=[]
                 shot=None
+                stage=''
+            elif k=='stage':
+                check(v in STAGES and not current,'Unknown stage, or not before the first shot')
+                stage=v
             elif k=='shot':
                 num,ms,body,face,*args=v.split()
-                shot=Shot(int(num),int(ms),body,face,*args)
+                shot=Shot(int(num),int(ms),body,face,*args,**({'stage':stage} if stage else {}))
                 check(0<shot.slate<10000 and shot.slate not in ids,'Duplicate or invalid shot')
                 check(100<=shot.length<=120000 and body in BODIES and face in FACES,'Bad performance')
                 check(shot.glass in ('rain','clear','video'),'Bad effect')
@@ -160,6 +170,16 @@ def parse(src):
             elif k=='play':
                 check(not shot.performance and v in LIBRARY['performances'],'Unknown or duplicate actor template')
                 shot.performance=v
+            elif k=='put':
+                check(not shot.put,'She is put down twice')
+                shot.put=points(v,4)
+            elif k=='push':
+                check(v in ('study','front') and not shot.push,'Invalid push')
+                shot.push=v
+            elif k=='door':
+                fraction,which,way=v.split()
+                check(0<=float(fraction)<1 and which in ('study','front') and way in ('open','shut'),'Invalid door')
+                shot.doors.append((float(fraction),which,way))
             elif k=='sync':
                 mark,line,part=v.split()
                 check(not shot.sync and 0<float(mark)<1 and 0<float(part)<1 and int(line)>0,'Invalid sync point')
@@ -202,6 +222,13 @@ def parse(src):
             check(all(a[0]<b[0] for a,b in zip(s.beats,s.beats[1:])),f'Check acting times on shot {s.slate}')
             if s.body in ('welcome','guide','greet'):
                 check(s.path and s.peer,f'Shot {s.slate} requires both actors')
+            if s.stage:
+                # From here on everything is in the level's own blocks.
+                there=STAGES[s.stage]
+                s.path=[there.mark(m) for m in s.path]
+                s.peer=[there.mark(m) for m in s.peer]
+                s.lenses=[(f,space,lens,*((there.eye(a),there.eye(b)) if space=='world' else (a,b)))
+                          for f,space,lens,a,b in s.lenses]
             for track in (s.path,s.peer):
                 # Splitting a camera move across lines must not send an actor
                 # the long way round at the +/-180 degree boundary.
@@ -274,6 +301,99 @@ def seconds(path):
         check(f.getframerate()==44100 and f.getsampwidth()==2 and f.getnchannels() in (1,2),str(path))
         return math.ceil(f.getnframes()*1000/44100)
 
+# Lara's own walk (motions/lara_walk.json, src/lara_walk.h): units a second in the loop; for getting going, for going through a
+# double door and for coming to rest: seconds, units, and at which frame of the loop it goes on.
+def gait():
+    clips=json.loads(Path(__file__).with_name('motions').joinpath('lara_walk.json').read_text('utf8'))['clips']
+    part=lambda c: ((len(c['way'])-1)/c['fps'],c['way'][-1],c.get('into',0))
+    return clips['stride']['units']/(len(clips['stride']['keys'])/clips['stride']['fps']),part(clips['walk_in']),part(clips['walk_out']),part(clips['push']),{
+        part(clips[k]):clips[k]['way'] for k in ('walk_in','push')}
+
+PACE, START, STOP, PUSH, ENTRY = gait()
+
+def walk_seconds(units, rise, rest, first=START):
+    if rise and not rest and units<first[1]:                           # the picture leaves her before that
+        way=ENTRY[first]
+        k=max(1,next((i for i,u in enumerate(way) if u>=units),len(way)-1))
+        return (k-1+(units-way[k-1])/((way[k]-way[k-1]) or 1.))/120
+    loop=max(units-first[1]*rise-STOP[1]*rest,0.)/610.4
+    if rise and rest:
+        part=(36-first[2])%432/432
+        loop=max(0.,math.floor(loop-part+.5))+part
+    return loop*1.2+first[0]*rise+STOP[0]*rest
+
+def own_pace(path, ms, slate=0, first_=START):
+    """Her marks for a shot of so many ms. They are written in parts of the shot, and a new recording makes it longer or
+    shorter: her pace does not change with it. She sets off later, or arrives later; where the picture leaves her on her
+    way she gets as far as she gets."""
+    path=[tuple(m) for m in path]
+    if len(path)<2 or ms<=0:
+        return path
+    far=lambda a,b: 1024*math.hypot(b[1]-a[1],b[2]-a[2])
+    seconds=ms/1000
+    walks=lambda a,b: b[0]>a[0] and far(a,b)>180*seconds*(b[0]-a[0])
+    k=1
+    while k<len(path):
+        if not walks(path[k-1],path[k]):
+            k+=1
+            continue
+        e=k
+        while e<len(path) and walks(path[e-1],path[e]):
+            e+=1
+        way=path[k-1:e]
+        steps=[0.]
+        for a,b in zip(way,way[1:]):
+            steps.append(steps[-1]+far(a,b))
+        units, f0, f1 = steps[-1], way[0][0], way[-1][0]
+        rise, rest = f0>0, f1<1
+        need=walk_seconds(units,rise,rest,first_)/seconds
+        if need/(f1-f0)>2 and units/434>2.5 and (f1-f0)*seconds<.5:    # put somewhere else while the picture is on another
+            k=e+1
+            continue
+        first=path[k-2][0] if k>1 else 0.                               # what stands before and after may give way
+        last=path[e][0] if e<len(path) else 1.
+        if rise and rest:
+            f1=f0+need
+            if f1>last-.01:
+                f1=last-.01
+                f0=f1-need
+        elif rise:
+            f0=1-need
+        elif rest:
+            f1=need
+        room=first+.01 if k>1 else 0.
+        if (rise and f0<room) or (rest and f1>last-.005):
+            check(rise and not rest,f'Shot {slate}: {ms} ms are too short for her way, {units/434:.1f} m in {need*seconds:.1f} s')
+            f0=min(max(room,way[0][0]),1.)                              # she walks on out of it: as far as she gets
+        if not rest:
+            t=(1-f0)*seconds
+            if not rise:
+                reach=t*PACE
+            elif t>=first_[0]:
+                reach=first_[1]+(t-first_[0])*PACE
+            else:
+                way_=ENTRY[first_]
+                k_=min(len(way_)-2,max(0,int(t*120)))
+                reach=way_[k_]+(way_[k_+1]-way_[k_])*(t*120-k_)
+            if rise and reach>units:
+                reach=units
+            lo=0. if rise else (units-reach)/2                         # all through the shot: about the same middle
+            def at(u):
+                j=max(1,min(len(steps)-1,next((i for i,s in enumerate(steps) if s>=u),len(steps)-1)))
+                q=(u-steps[j-1])/((steps[j]-steps[j-1]) or 1.)
+                return tuple(a+(b-a)*q for a,b in zip(way[j-1][1:],way[j][1:]))
+            inner=[(s,w) for s,w in zip(steps,way) if lo<s<lo+reach]
+            way=[(0.,*at(lo))]+[(0.,*w[1:]) for s,w in inner]+[(0.,*at(lo+reach))]
+            steps=[0.]+[s-lo for s,_ in inner]+[reach]
+            units=reach
+        way=[(f0+(f1-f0)*s/units,*w[1:]) for s,w in zip(steps,way)]
+        way[0], way[-1] = (f0,*way[0][1:]), (f1,*way[-1][1:])
+        path[k-1:e]=way
+        k=k-1+len(way)
+    for a,b in zip(path,path[1:]):
+        check(a[0]<b[0],f'Shot {slate}: her marks cross')
+    return path
+
 def compile_talk(name,shots,recordings,timing,bank,report):
     en,ko,dubs=[],[],[]
     clock=0
@@ -297,6 +417,13 @@ def compile_talk(name,shots,recordings,timing,bank,report):
                     line.duration=max(1400,bank[line.sound]+170)
             cursor+=line.duration
         total=cursor
+        if s.slate>4:                                                  # (up to the call she stands at her desk)
+            s.path=own_pace(s.path,total,s.slate,PUSH if s.push else START)
+            if s.put:
+                s.put=(s.path[0][1],s.path[0][2],s.put[2],s.path[0][3])
+            if s.clearance:
+                gap,when=closest_approach(s.path,s.peer)
+                check(gap>=s.clearance-.02,f'Shot {s.slate} at {when:.1%}: with these recordings only {gap:.3f} blocks between them')
         start=0
         en.append(f'; Shot {s.slate:02d}')
         report.append(dict(talk=name,shot=s.slate,ms=total,offset=clock,lines=[]))
@@ -315,6 +442,13 @@ def compile_talk(name,shots,recordings,timing,bank,report):
                 for f,face in part['face']:
                     ms=round(f*line.duration)
                     en.append(f'reaction = {n} {ms} {face}')
+            if s.put and not j:
+                en.append('put = '+' '.join(f'{x:.6g}' for x in s.put))
+            if s.push:
+                en.append('push = '+s.push)
+            for f,which,way in s.doors:
+                if start<=round(f*total)<end:
+                    en.append(f'door = {round(f*total)-start} {which} {way}')
             en.extend(motion(s,start,end,total,n))
             en.append(line.say(0))
             ko.append(line.say(1))
@@ -340,20 +474,6 @@ def render(source, templates, out, recordings, timing, bank):
         write(out/name,page)
     return report
 
-def furnish_cast(items):
-    """Keep existing CAB2 indices and append two guests exactly once."""
-    def actor(oid,x,z,yaw):
-        angle=round(((yaw+180)%360-180)*32768/180)
-        return [oid,198,round(x*1024),2560,round(z*1024),angle,-1,0]
-    guests=[actor(16,-8.21,172.50,90),actor(20,.69,175.78,0)]
-    check([i[0:2] for i in items[249:253]]==[[7,198],[148,198],[7,198],[27,198]]
-          and items[253:] in ([],guests),'Unexpected actors in the inn')
-    items[253:]=guests
-    for k,person in enumerate((actor(148,1.86,172.3,180),actor(7,-6.77,172.46,270),
-                               actor(27,-5.35,177.83,117)),250):
-        items[k][2:6]=person[2:6]
-
-
 def stage_level(src, out):
     """Patch only staging copies of a matched CAB2 level, keeping all other clips."""
     import trlev, build_home as bh, posebank, west_traffic as wt, cinema_motion
@@ -368,7 +488,6 @@ def stage_level(src, out):
     drv=bytearray((data/'GYM.DRV').read_bytes())
     check(drv[-72:-68]==b'CAB2' and struct.unpack_from('<I',drv,len(drv)-68)[0]==len(phd),
           'CAB2 driver file and level are from different builds')
-    furnish_cast(level.items)
     updated=trlev.write_tr1(level)
     struct.pack_into('<I',drv,len(drv)-68,len(updated))
     (out/'GYM.PHD').write_bytes(updated)

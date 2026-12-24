@@ -1,0 +1,196 @@
+# Now and then somebody asks her something back. She has three answers to choose from; which one she took is all that is kept, and only of those he means to remember.
+# small.py.
+#
+# == key | after | conditions    after: topics of small*.txt that lead up to it, * any
+#  | English || Korean           how he asks
+# > mark | English || Korean     what she can answer; the lines below it are what he says to that
+# < mark                         what he says of it when they meet again on another day ({x} nothing: whole lines)
+# Nothing of her answers may say where she has been, whom she has lost or what is still to come.
+
+== milk | tea eaten | a>17
+ | How do you take yours? || 차에 우유 넣어 드세요?
+> drop | A drop of milk. || 조금만 넣어요.
+ | Then we'll get on. || 그럼 저랑 잘 맞겠네요.
+tal- | Right. || 정답이에요.
+> black | Black. || 그냥 마셔요.
+ | Black! Well, it's your stomach. || 그냥요? 속 안 쓰리세요?
+hum+ | You must have seen some terrible milk. || 어디서 상한 우유를 드셨나 봐요.
+> coffee | I drink coffee. || 전 커피 마셔요.
+ | I'll not tell anybody. || 못 들은 걸로 할게요.
+pri+ | Each to his own. || 뭐, 취향이니까요.
+< drop | A drop of milk, wasn't it? I remember the important things. || 우유 조금 넣으신다고 했죠? 이런 건 안 잊어버려요.
+< black | You're the one who takes it black. || 차에 우유 안 넣으시는 분 맞죠?
+< coffee | Still on the coffee? || 요즘도 커피 드세요?
+
+== dogs | pets | !a<5
+ | Are you a dog person or a cat person? || 개가 좋으세요, 고양이가 좋으세요?
+> dog | Dogs. || 개요.
+h_dog | I knew it. You've the look. || 그럴 줄 알았어요. 보면 알아요.
+ | They don't hide what they think, do they? || 개는 속을 안 숨기잖아요. 그게 좋죠.
+a<14 | Me too! || 저도요!
+> cat | Cats. || 고양이요.
+h_dog | Well. Nobody's perfect. || 음. 뭐, 그럴 수도 있죠.
+ | They'd run the council, if they could be bothered. || 고양이가 시청에서 일하면 잘할 텐데, 안 하겠죠.
+a<14 | Cats scratch. || 고양이는 할퀴는데.
+> neither | Horses. || 저는 말이 좋아요.
+ | You'll need a bigger kitchen. || 그건 부엌에 못 들이겠네요.
+a<14 | Have you got one? Can I see it? || 말 있어요? 진짜요?
+< dog | I saw a dog this morning and thought of you. || 아침에 개를 봤는데 생각났어요. 개 좋아하신다고 했잖아요.
+< cat | There's a cat on our wall. I told it about you. || 우리 집 담벼락에 고양이가 있는데, 볼 때마다 생각나요.
+< neither | How's the horse? || 말은 잘 있어요?
+
+== rovers | rovers | h_rovers
+ | You're Rovers, aren't you? || 로버스 응원하시죠?
+> yes | Of course. || 그럼요.
+ | Good. I'd have had to move along. || 다행이네요. 아니면 얘기 그만하려고 했어요.
+> no | I don't follow football. || 축구는 잘 몰라요.
+ | You're spared a great deal. || 부럽네요. 속 썩을 일이 없잖아요.
+war+ | Come once. You'll be cold and you'll shout, and you'll feel better. || 한번 와 보세요. 춥고 소리 지르고 나면 속이 시원해요.
+> other | I just like the shouting. || 소리 지르는 게 좋아요.
+ | Then we're the club for you. || 그럼 저희 팀이 딱이네요.
+< yes | One of ours! || 우리 편 오셨네요!
+< no | Still not following the football? You're no worse off. || 아직도 축구 안 보세요? 잘하고 계신 거예요.
+< other | Been shouting at anything lately? || 요즘은 어디서 소리 지르세요?
+
+== liking | town_like famous_for where_go she_lost | !visitor a>13
+ | And what do you make of it here? || 그쪽은 어떠세요, 여기?
+> fond | I like it. || 좋아요.
+ | Say that in February. || 이월에도 그렇게 말씀하시나 볼게요.
+war+ | I'm glad. We grumble, but we like to hear it. || 기분 좋네요. 저희끼리는 흉봐도, 좋다고 하면 좋거든요.
+> wet | It's a bit wet. || 비가 많이 오네요.
+ | That's not rain, that's only the air. || 이건 비도 아니에요. 그냥 공기가 축축한 거죠.
+> steep | My legs ache. || 다리가 아파요.
+ | It's the hills. You'll have calves like a bus driver's wife. || 언덕 때문이에요. 한 달만 사시면 종아리가 튼튼해져요.
+< fond | Do you still like it here? || 아직도 여기가 좋으세요?
+< wet | It's wet again. I thought of you. || 또 비 많이 오죠? 생각났어요.
+< steep | How are the legs? || 다리는 좀 괜찮으세요?
+
+== live | my_house neighbours town_like | a>17
+ | Do you live alone, up there? || 혼자 사세요?
+> butler | There's Winston. || 윈스턴이 있어요.
+ | Give him my regards. He carried a tray past me once, very fast, for him. || 안부 전해 주세요. 한번 뵀는데, 쟁반 소리가 나더라고요.
+!knowsher !hername | Is that a dog? || 개 이름이에요?
+> alone | Mostly. || 거의요.
+ | It's quiet, isn't it? You can hear the fridge. || 조용하죠? 냉장고 소리까지 들리고요.
+lonely | Same here. I talk to the kettle. || 저도요. 저는 주전자한테 말 걸어요.
+> none | That's a personal question. || 그건 비밀이에요.
+ | So it is. I beg your pardon. || 아, 그러네요. 죄송해요.
+hum+ | So was the one about my wages. || 제 월급은 물어보셨으면서요.
+< butler | How's Winston? || 윈스턴 씨는 잘 계시죠?
+< alone | Still rattling about in there by yourself? || 아직 혼자 지내세요? 밥은 챙겨 드시고요?
+
+== afraid | she_bored handstand i_travel guns seen_you | knowsher
+ | Aren't you ever frightened? || 안 무서우세요, 그런 데 다니시면?
+> yes | Often. || 자주 무서워요.
+ | That's a relief. I thought it was only me. || 다행이네요. 저만 그런 줄 알았어요.
+a<14 | Really? Of what? Spiders? || 진짜요? 뭐가요? 거미요?
+> no | Not while it's happening. || 그 순간엔 몰라요.
+ | It comes later, with the washing-up. || 나중에 오죠. 설거지할 때쯤.
+> busy | There isn't time. || 그럴 시간이 없어요.
+ | I'm frightened, and I've plenty of time. || 저는 시간이 많아서 그런가 봐요.
+< yes | I told my family you get frightened. They were very pleased. || 라라 씨도 무서울 때가 있다고 하니까, 다들 좋아하던데요.
+< no | Been anywhere you oughtn't? || 요즘도 위험한 데 다니세요?
+
+== fetch | sweets shopping | a<14
+ | What's in your rucksack? || 그 가방에 뭐 들었어요?
+> rope | A rope. || 밧줄.
+ | Is that all? Can I hold it? || 그게 다예요? 만져 봐도 돼요?
+> lunch | My lunch. || 도시락.
+ | What sort? || 무슨 도시락이요?
+> dino | A dinosaur. || 공룡.
+ | There isn't! …Is there? || 에이, 거짓말. …진짜요?
+< rope | Have you still got the rope? || 밧줄 아직 있어요?
+< lunch | Did you eat your lunch? || 도시락 다 먹었어요?
+< dino | How's the dinosaur? || 공룡 잘 있어요?
+
+== colour | befriend friends_have play | a<14
+ | What's your favourite colour? || 무슨 색 좋아해요?
+> green | Green. || 초록색.
+ | Mine's green too! From now. || 저도 초록색이요! 지금부터요!
+> blue | Blue. || 파란색.
+ | That's what everybody says. || 다들 파란색이래요.
+> brown | Brown. || 갈색.
+ | Brown? Nobody likes brown! || 갈색이요? 갈색 좋아하는 사람 처음 봐요!
+< green | Look, I've got green socks on! || 이거 봐요, 초록색 양말 신었어요!
+< blue | I did a picture. It's mostly blue. || 그림 그렸는데, 거의 다 파란색이에요.
+< brown | I found something brown! It's a stick. || 갈색 찾았어요! 나뭇가지예요!
+
+== rainday | rainy sky_why fine_day | a>13
+ | What do you do when it rains? || 비 오는 날엔 뭐 하세요?
+> out | I go out. || 그래도 나가요.
+ | I can see that. || 네, 보니까 그러시네요.
+!rain | You would. || 그러실 것 같았어요.
+> read | I read. || 책 읽어요.
+h_books | There's nothing like it. || 그만한 게 없죠.
+ | You'll be well read, living here. || 여기 사시면 책 많이 읽으시겠어요.
+> sleep | I sleep. || 자요.
+ | I like you better already. || 갑자기 친근하네요.
+< out | Out in it again? || 또 나오셨네요. 비 오는 날도 나가신다더니.
+< read | Read anything good, in all that rain? || 비 올 때 뭐 좋은 거 읽으셨어요?
+< sleep | Have you been catching up on your sleep? || 요즘 잠은 많이 주무셨어요?
+
+== when | birthday | a>4
+ | When's yours? || 생일이 언제예요?
+> feb | In February. || 이월이에요.
+ | Well, then, many happy returns, whenever I next see you. || 그럼 다음에 뵐 때 축하해 드릴게요. 늦든 이르든요.
+a<14 | Do you get a cake? || 케이크 먹어요?
+> forget | I forget. || 자꾸 잊어버려요.
+ | That's one way to stay young. || 그것도 안 늙는 방법이네요.
+> spare | I've got a spare one, if you want it. || 필요하면 하나 드릴게요.
+ | I'm trying to get rid of mine. || 제 것도 남는데요.
+
+== work_like | other_job work_how boss | worker
+ | And yours? Do you like what you do? || 그쪽은요? 하시는 일 좋아하세요?
+> love | I'd do it for nothing. || 돈 안 받아도 할 거예요.
+ | Don't let them hear that. || 그 말은 어디 가서 하지 마세요. 진짜 안 줘요.
+> hate | Not on Mondays. || 월요일만 빼고요.
+ | Then you're one of us. || 그럼 우리랑 똑같네요.
+> what | Which part of it? || 어떤 부분이요?
+ | The part where you get home. || 집에 가는 부분이요. 저는 그게 제일 좋거든요.
+< love | Still doing it for nothing? || 아직도 돈 안 받고 일하세요?
+< hate | How was your Monday? || 월요일은 잘 넘기셨어요?
+
+== music_like | music dance | a>13
+ | What do you listen to? || 뭐 들으세요?
+> old | Old records. || 옛날 음반이요.
+h_records | Have you got a proper needle? || 바늘은 좋은 거 쓰세요?
+ | You can't beat a crackle. || 지직거리는 맛이 있죠.
+> quiet | Nothing. I like it quiet. || 아무것도요. 조용한 게 좋아요.
+ | You won't get that here. There's the gulls. || 여기선 힘드시겠네요. 갈매기 때문에.
+> tomb | Water dripping, mostly. || 주로 물 떨어지는 소리요.
+ | Want me to give you the name of a plumber? || 배관공 전화번호 드릴까요?
+< old | Found any good records? || 좋은 음반 좀 찾으셨어요?
+< quiet | Quiet enough for you today? || 오늘은 좀 조용하죠?
+< tomb | Is it still dripping? || 물은 아직도 새요?
+
+# ---- her open car (small_car.txt). hello: also behind his first words, while it stands there
+== carfast | her_car car_hello | a<16 car_here/car_saw
+ | How fast does it go? || 그 차 얼마나 빨라요?
+> true | Sixty-eight. || 시속 110킬로요.
+a<14 | Sixty-eight! …Is that a lot? || 110킬로! …그거 빠른 거예요?
+a>13 | Sixty-eight? With no roof? || 110이요? 지붕도 없이요?
+> hill | Faster downhill. || 내리막에선 더 빨라요.
+ | Which hill? || 어느 내리막이요?
+a<14 | I know a good hill! || 저 좋은 내리막 아는데!
+> slow | Slower than you'd think. || 생각보다 느려요.
+ | I won't tell anybody. || 비밀로 할게요.
+a<14 | It looks fast. That's what counts. || 그래도 빨라 보이잖아요. 그럼 됐죠, 뭐.
+< true | I told them sixty-eight. They said I'd made it up. || 애들한테 110킬로라고 했더니 뻥치지 말래요.
+< hill | I've found you a hill. It's got a pond at the bottom, though. || 내리막 하나 찾아 놨어요. 근데 그 밑에 연못이 있어요.
+< slow | I've not told anybody it's slow. || 느리다는 거, 아무한테도 말 안 했어요.
+
+== carname | her_car whose_car car_hello | a>15 car_here/car_saw
+ | Does it have a name? || 그 차, 이름은 있어요?
+> six | The Six. || 식스라고 불러요.
+ | Six. It knows how to count, then. || 식스요. 여섯까지는 셀 줄 아나 보네요.
+ears | Six. On a good day. || 식스요. 잘 돌 때는 그렇죠.
+tal- | Good name. || 좋네요.
+> harriet | Harriet. || 해리엇이요.
+ | It suits her. || 잘 어울리네요.
+by61 a>49 | After old Miss Croft. She'd have said it was about time. || 할머님 이름이네요. 진작 그럴 것이지, 하셨을 거예요.
+> car | It's a car. || 그냥 차예요.
+ | I shan't tell it you said that. || 그 말은 차한테 안 전할게요.
+hum+ | It'll hear you. It's got ears like dinner plates. || 다 들려요. 앞등이 그렇게 큰데.
+< six | How's the Six? || 식스는 잘 있어요?
+< harriet | And how is Harriet? || 해리엇은 잘 지내요?
+< car | How's the car that's only a car? || 그 '그냥 차'는 잘 있어요?

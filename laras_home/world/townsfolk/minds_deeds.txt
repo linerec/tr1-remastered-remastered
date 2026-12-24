@@ -1,0 +1,518 @@
+# What can happen in the street, and what it does to those it happens to, those who see it, those who only hear it and those
+# who are told. laras_home/city/minds.py words makes src/minds_deeds.inl of it. The order is minds::DeedKind.
+#
+# == NAME | see METRES hear METRES size 0-100 news 0-3 lasts day|vivid group GROUP
+#      size: as it usually is; a deed may say its own. news 0 nobody tells, 1 to those close, 2 it goes round, 3 the whole town
+#      group: which behaviour cards answer it (minds_cards.txt): none push scare crash hurt fun kind row sad odd splash steal fire death
+# to    FEELING+N .. | trust+N liking+N respect+N fear+N debt+N admiration+N envy+N wariness+N     the one it is done to; the second half only if Lara did it
+# saw   ..                                                            who saw it
+# told  ..                                                            who hears of it later
+# me  ENGLISH || KOREAN   what he says to Lara's face when she has done it to him, up to six; kid: a child instead
+# own ENGLISH || KOREAN   the same thing as the reason of his mood, where it is not told but only named
+# N ENGLISH || KOREAN     what is told: 0 as it was, 1 it has grown, 2 the wrong end of it, 3 nobody would know it again
+#      {at} where it was, with its blank: " outside The Three Herons", in Korean before what follows; nothing if there is nothing with a name near, or {at:what is said then}.
+# again good|bad ENGLISH || KOREAN   he has told her already what she did to him, and she asks whether they have met
+#      {who} {to} the two of it. [이] [을] [은] [과] [으로] follow the word before. A child is never the butt of it.
+
+again bad We have. It was over in a second. || 만났죠. 일 초도 안 걸렸지만요.
+again bad I'd know you anywhere. || 어디서 봐도 알아보죠.
+again bad We've met. Not for long, and not on purpose. || 만났어요. 잠깐이었고, 일부러 그런 건 아니었겠죠.
+again good Of course we have. I've told my sister about you. || 그럼요. 동생한테도 얘기했는걸요.
+again good We have. I'm glad we did. || 만났죠. 그래서 다행이었고요.
+again good I'd not forget that. || 그걸 어떻게 잊어요.
+
+== none | see 0 hear 0 size 0 news 0 lasts day group none
+0 nothing || 아무 일도 없었다
+
+== shove | see 18 hear 6 size 34 news 2 lasts vivid group push
+to Anger+37 Surprise+34 Fear+14 | trust-16 liking-24 respect-10 fear+10 admiration-14 wariness+24
+saw Surprise+10 Anger+8 | trust-6 liking-8 respect-5 fear+4 admiration-5 wariness+9
+told Surprise+6 Anger+6 | trust-3 liking-4 admiration-2 wariness+4
+0 {who} gave {to} a shove || {who}[이] {to}[을] 밀쳤다
+1 {who} knocked {to} clean over || {who}[이] {to}[을] 바닥에 넘어뜨렸다
+2 {to} started it, and {who} finished it || {to}[이] 먼저 시비를 걸었고 {who}[이] 끝을 냈다
+3 {who} threw {to} in the harbour, hat and all || {who}[이] {to}[을] 모자째 항구에 던졌다
+me You put your elbow in my ribs. They remember you. || 저 밀치신 분이죠? 제 갈비뼈가 기억하고 있어요.
+me You're looking where you're going today. That's nice. || 오늘은 앞을 보고 다니시네요. 다행이에요.
+me It was my good shoulder, too. || 하필 성한 쪽 어깨를 치셨어요.
+kid You pushed me! || 저 밀쳤잖아요!
+own a shove from {who} || {who}한테 밀린 일
+
+== shot | see 60 hear 160 size 88 news 3 lasts vivid group scare
+to Fear+80 Surprise+50 Anger+20 | trust-45 liking-40 respect-6 fear+60 admiration-20 wariness+60
+saw Fear+56 Surprise+40 | trust-20 liking-16 respect-4 fear+34 admiration-8 wariness+34
+told Fear+16 Surprise+18 | trust-10 liking-8 fear+16 admiration-4 wariness+18
+0 {who} let off a gun in the street{at} || {who}[이] {at:길에서 }총을 쐈다
+1 {who} shot out every lamp in the street || {who}[이] 거리의 가로등을 모조리 쏴 버렸다
+2 it was a car backfiring, and somebody fainted || 자동차 소리였는데 누가 기절했다
+3 there's been a bank robbery, with a getaway boat || 은행 강도가 들어 배를 타고 달아났다
+
+== crash | see 40 hear 90 size 56 news 2 lasts vivid group crash
+to Fear+34 Surprise+50 Anger+40 | trust-14 liking-18 respect-12 fear+8 admiration-8 wariness+16
+saw Surprise+40 Fear+18 | trust-4 liking-4 respect-5 fear+4 admiration-2 wariness+8
+told Surprise+12 | respect-3 wariness+3
+0 {who} ran into {to}'s car{at} || {who}[이] {at}{to} 차를 들이받았다
+1 {who} wrote off three cars and a bollard || {who}[이] 차 세 대와 말뚝 하나를 박살 냈다
+2 {to} was looking at the comet and drove into {who} || {to}[이] 혜성을 보다가 {who}[을] 들이받았다
+3 a lorry went through the front of the Co-op || 트럭이 생협 유리창을 뚫고 들어갔다
+
+== knocked_down | see 30 hear 24 size 72 news 3 lasts vivid group hurt
+to Fear+50 Surprise+50 Anger+44 | trust-40 liking-40 respect-20 fear+30 admiration-24 wariness+40
+saw Fear+34 Sorrow+24 Surprise+40 | trust-16 liking-18 respect-10 fear+14 admiration-12 wariness+22
+told Sorrow+12 Surprise+14 Anger+10 | trust-9 liking-10 fear+5 admiration-7 wariness+12
+0 {who} knocked {to} down with a car, and {to} got up again || {who}[이] {to}[을] 차로 쳤는데 {to}[은] 다시 일어났다
+1 {to} went right over the bonnet || {to}[이] 차 지붕을 넘어 날아갔다
+2 {to} walked out without looking || {to}[이] 보지도 않고 뛰어들었다
+3 they took {to} away in a helicopter || {to}[을] 헬리콥터가 실어 갔다
+me You had me over with that car. I can tell you the number plate. || 그 차로 저 치셨잖아요. 번호판도 외워요.
+me I get up slower than I did. You'll know why. || 제가 요즘 일어나는 게 좀 느려요. 왜 그런지는 아실 테고요.
+own being knocked down by {who} || {who} 차에 치인 일
+
+== help | see 14 hear 0 size 34 news 1 lasts vivid group kind
+to Joy+34 Fondness+40 Surprise+14 | trust+16 liking+18 respect+10 debt+12 admiration+8 wariness-14
+saw Fondness+12 Joy+8 | trust+5 liking+6 respect+4 admiration+3 wariness-5
+told Fondness+6 | trust+3 liking+3 respect+3 admiration+2 wariness-2
+0 {who} lent {to} a hand || {who}[이] {to}[을] 도와줬다
+1 {who} carried {to}'s shopping all the way home || {who}[이] {to}의 장바구니를 집까지 들어다 줬다
+2 {to} can't manage alone any more || {to}[은] 이제 혼자서는 힘들다
+3 {who} is moving in with {to} || {who}[이] {to}네 집에 들어가 산다
+me You were a help. I've not forgotten. || 그때 도와주신 거, 안 잊었어요.
+me If you want anything, you've only to say. || 필요한 거 있으면 말씀만 하세요.
+kid You helped! Mum says you're nice. || 도와주셨잖아요! 엄마가 좋은 사람이래요.
+own {who}'s help || {who}의 도움
+
+== gift | see 10 hear 0 size 30 news 1 lasts vivid group kind
+to Joy+44 Fondness+34 Surprise+26 | trust+10 liking+22 respect+4 debt+14 admiration+4 wariness-8
+saw Joy+8 Fondness+6 | liking+4 envy+3
+told Joy+4 | liking+3
+0 {who} gave {to} something || {who}[이] {to}한테 뭘 줬다
+1 {who} gave {to} a gold watch || {who}[이] {to}한테 금시계를 줬다
+2 {to} asked {who} for it, bold as brass || {to}[이] 뻔뻔하게 {who}한테 달라고 했다
+3 {to} has won the pools || {to}[이] 복권에 당첨됐다
+me I've still got what you gave me. It's on the shelf. || 주신 거 잘 갖고 있어요. 선반 위에 뒀어요.
+own {who}'s present || {who}[이] 준 선물
+
+== theft | see 12 hear 0 size 48 news 2 lasts vivid group steal
+to Anger+56 Surprise+34 Sorrow+20 | trust-50 liking-36 respect-24 fear+6 admiration-30 wariness+50
+saw Anger+20 Surprise+18 | trust-22 liking-14 respect-12 admiration-14 wariness+26
+told Anger+10 | trust-12 liking-6 respect-6 admiration-8 wariness+16
+0 {who} took something of {to}'s || {who}[이] {to}의 물건을 가져갔다
+1 {who} cleaned {to} out || {who}[이] {to}네를 싹 털어 갔다
+2 {to} left it on the bus || {to}[이] 버스에 두고 내렸다
+3 there's a gang of them, from up the line || 다른 도시에서 온 패거리가 있다
+me You went off with something of mine. I'd like it back. || 제 거 가져가신 분이죠? 돌려주시면 좋겠는데요.
+me I'm keeping one hand on my things. No offence. || 제 물건은 제가 좀 붙들고 있을게요. 오해는 마시고요.
+own what {who} went off with || {who}[이] 가져간 물건
+
+== rescue | see 30 hear 20 size 74 news 3 lasts vivid group kind
+to Joy+40 Fondness+60 Fear+20 | trust+44 liking+44 respect+40 debt+44 admiration+40 wariness-30
+saw Joy+34 Surprise+34 Pride+10 | trust+16 liking+16 respect+24 admiration+24 envy+4 wariness-10
+told Joy+10 Surprise+12 | trust+9 liking+9 respect+14 admiration+14 envy+3 wariness-4
+0 {who} got {to} out || {who}[이] {to}[을] 구해 냈다
+1 {who} dived in twice, in boots || {who}[이] 장화를 신은 채 두 번이나 뛰어들었다
+2 {to} got {who} out || {to}[이] {who}[을] 구해 냈다
+3 {who} fought off a shark || {who}[이] 상어와 싸웠다
+me I'd not be stood here but for you. || 그때 아니었으면 저 여기 못 서 있어요.
+own being alive, thanks to {who} || {who} 덕분에 살아 있는 것
+
+== dance | see 22 hear 8 size 24 news 1 lasts day group fun
+to Joy+30 Surprise+20 Shame+8 | liking+12 respect+2 admiration+3 wariness-4
+saw Joy+22 Surprise+14 | liking+5 admiration+3 envy+1
+told Joy+5 | liking+2
+0 {who} danced in the street{at} || {who}[이] {at:길에서 }춤을 췄다
+1 {who} got the whole queue dancing || {who}[이] 줄 선 사람을 다 춤추게 했다
+2 they're filming something || 뭔가 촬영 중이었다
+3 it's a sort of church || 새로 생긴 종교 비슷한 거다
+
+== in_harbour | see 40 hear 26 size 46 news 2 lasts vivid group hurt
+to Shame+40 Fear+34 Surprise+44 | trust-10
+saw Surprise+34 Fear+14 Joy+12 | respect-3
+told Joy+10 Surprise+8 | respect-1
+0 {to} went into the harbour || {to}[이] 항구에 빠졌다
+1 {to} went in off the crane || {to}[이] 크레인에서 떨어져 빠졌다
+2 {to} jumped, for a bet || {to}[이] 내기하느라 뛰어들었다
+3 {to} came out with a bicycle and a fish || {to}[이] 자전거와 물고기를 안고 나왔다
+
+== fight | see 26 hear 20 size 58 news 2 lasts vivid group row
+to Anger+60 Fear+30 Shame+14 | trust-28 liking-32 respect-4 fear+24 admiration-14 wariness+34
+saw Fear+26 Surprise+26 Anger+10 | trust-10 liking-10 respect-3 fear+12 admiration-6 wariness+16
+told Surprise+12 | trust-5 liking-4 fear+6 admiration-3 wariness+8
+0 {who} and {to} came to blows || {who}[과] {to}[이] 치고받았다
+1 {who} fought six of them outside the pub || {who}[이] 술집 앞에서 여섯 명과 싸웠다
+2 {to} had it coming || {to}[이] 맞을 짓을 했다
+3 it took the whole night shift to part them || 야간조가 다 달려들어 겨우 떼어 놨다
+
+== quarrel | see 14 hear 16 size 30 news 2 lasts day group row
+to Anger+40 Shame+14 Sorrow+10 | liking-14 respect-4 wariness+6
+saw Surprise+12 Shame+8 | liking-3
+told Surprise+6 Joy+4 | liking-1
+0 {who} had words with {to} || {who}[이] {to}[과] 말다툼을 했다
+1 {who} and {to} could be heard in the next street || {who}[과] {to} 목소리가 옆 거리까지 들렸다
+2 {who} and {to} are courting || {who}[과] {to}[이] 사귄다
+3 they're not speaking, and nor are the families || 두 집안이 다 말을 안 한다
+
+== kindness | see 9 hear 4 size 18 news 1 lasts day group kind
+to Joy+22 Fondness+22 | trust+5 liking+8 respect+2 admiration+3 wariness-6
+saw Fondness+8 Joy+5 | liking+2 wariness-2
+told Fondness+3 | liking+1
+0 {who} was kind to {to} || {who}[이] {to}한테 친절했다
+1 {who} sat with {to} for an hour || {who}[이] {to} 곁에 한 시간을 있어 줬다
+2 {who} wants something from {to} || {who}[이] {to}한테 바라는 게 있다
+3 {who} is {to}'s long-lost cousin || {who}[이] {to}의 잃어버린 사촌이다
+
+== insult | see 8 hear 8 size 26 news 1 lasts vivid group row
+to Anger+36 Sorrow+14 Shame+12 | trust-6 liking-22 respect-8 admiration-10 wariness+10
+saw Anger+8 Surprise+10 | liking-5 wariness+3
+told Anger+4 | liking-2
+0 {who} was rude to {to} || {who}[이] {to}한테 무례했다
+1 {who} said it to {to}'s face, in front of everybody || {who}[이] 다들 보는 데서 {to} 면전에 대고 말했다
+2 {to} said it first || {to}[이] 먼저 그랬다
+3 it was about {to}'s mother || {to} 어머니 얘기였다
+me I remember what you called me. I've looked it up. || 그때 저한테 하신 말, 기억해요. 사전도 찾아봤고요.
+own what {who} said || {who}[이] 한 말
+
+== praise | see 6 hear 6 size 16 news 0 lasts day group kind
+to Joy+20 Pride+30 Fondness+10 | liking+8 respect+3 admiration+2 wariness-3
+saw Joy+3 | liking+1
+told Joy+2 |
+0 {who} said something nice to {to} || {who}[이] {to}[을] 칭찬했다
+1 {who} said {to} was the best in town || {who}[이] {to}[을] 도시 최고라고 했다
+2 {who} was buttering {to} up || {who}[이] {to}한테 아부했다
+3 {to} is getting a medal || {to}[이] 훈장을 받는다
+me You said something nice to me. It got me to Thursday. || 저한테 좋은 말 해 주셨죠? 그걸로 며칠 버텼어요.
+own something kind that {who} said || {who}[이] 해 준 좋은 말
+
+== threat | see 12 hear 10 size 50 news 2 lasts vivid group scare
+to Fear+54 Anger+24 | trust-34 liking-32 respect-6 fear+42 admiration-20 wariness+46
+saw Fear+24 Surprise+14 | trust-12 liking-10 fear+14 admiration-8 wariness+20
+told Fear+8 | trust-6 liking-5 fear+7 admiration-4 wariness+10
+0 {who} threatened {to} || {who}[이] {to}[을] 위협했다
+1 {who} said {to} had till Friday || {who}[이] {to}한테 금요일까지라고 했다
+2 {to} owes {who} money || {to}[이] {who}한테 빚이 있다
+3 it's to do with diamonds || 다이아몬드와 관계가 있다
+me You can talk to me from there. || 하실 말씀 있으면 거기서 하세요.
+own what {who} said she'd do || {who}[이] 한 협박
+
+== promise | see 0 hear 0 size 12 news 0 lasts vivid group none
+to Joy+10 Fondness+8 | trust+3 liking+2
+0 {who} promised {to} something || {who}[이] {to}한테 약속을 했다
+
+== promise_kept | see 0 hear 0 size 26 news 1 lasts vivid group kind
+to Joy+30 Fondness+24 | trust+26 liking+12 respect+10 admiration+6 wariness-14
+told Fondness+4 | trust+4 respect+3
+0 {who} did what {who} had promised {to} || {who}[이] {to}[과] 한 약속을 지켰다
+me You came back. People say it, and they don't. || 정말 다시 오셨네요. 보통은 말만 하거든요.
+
+== promise_broken | see 0 hear 0 size 28 news 1 lasts vivid group sad
+to Sorrow+26 Anger+18 | trust-18 liking-12 respect-8 admiration-8 wariness+10
+told Sorrow+4 | trust-4 respect-2
+0 {who} never turned up for {to} || {who}[이] {to}[과] 한 약속을 어겼다
+1 {to} waited till they put the lights out || {to}[이] 불이 꺼질 때까지 기다렸다
+2 {to} got the day wrong || {to}[이] 날짜를 착각했다
+me You said you'd come back. I'd put the kettle on. || 다시 온다고 하셨잖아요. 물까지 올려 뒀는데.
+
+== confided | see 0 hear 0 size 20 news 0 lasts vivid group none
+to Fondness+22 Sorrow+4 Joy+6 | trust+10 liking+6 wariness-8
+0 {to} told {who} what it was about || {to}[이] {who}한테 속을 털어놨다
+
+== talked | see 0 hear 0 size 8 news 0 lasts day group none
+to Joy+5 Fondness+5 | liking+1 wariness-2
+0 {who} had a chat with {to} || {who}[이] {to}[과] 이야기를 나눴다
+
+== ignored | see 0 hear 0 size 14 news 0 lasts day group sad
+to Sorrow+10 Anger+10 | liking-6
+0 {who} walked off while {to} was talking || {to}[이] 말하는데 {who}[이] 가 버렸다
+me You walked off last time. I was in the middle of a sentence. || 지난번에 그냥 가셨죠? 제가 말하던 중이었는데.
+
+== splashed | see 16 hear 8 size 26 news 1 lasts day group splash
+to Anger+40 Surprise+34 Shame+10 | liking-14 respect-6 admiration-4 wariness+4
+saw Joy+10 Surprise+16 | respect-2
+told Joy+6 |
+0 {who} drove through a puddle and soaked {to} || {who}[이] 물웅덩이를 밟아 {to}[을] 흠뻑 적셨다
+1 {to} was swept off the kerb || {to}[이] 물살에 떠내려갔다
+2 the main burst, right under {to} || {to} 발밑에서 수도관이 터졌다
+me You drove through a puddle. I was behind it. || 차로 웅덩이 밟고 지나가셨죠? 그 옆에 제가 서 있었어요.
+me I've had this coat cleaned since. || 그 뒤로 이 코트 세탁소에 다녀왔어요.
+own a soaking from {who}'s car || {who} 차가 튀긴 흙탕물
+
+== near_miss | see 24 hear 20 size 40 news 1 lasts vivid group scare
+to Fear+48 Anger+34 Surprise+40 | trust-12 liking-14 respect-8 fear+12 admiration-8 wariness+16
+saw Fear+18 Surprise+24 Anger+8 | trust-5 liking-5 respect-5 fear+4 admiration-3 wariness+7
+told Surprise+6 | trust-2 respect-3 wariness+3
+0 {who} missed {to} by an inch || {who}[이] {to}[을] 아슬아슬하게 비껴갔다
+1 {to} felt the wing mirror go by || 거울이 {to} 옷깃을 스쳤다
+2 {to} stepped off without looking || {to}[이] 안 보고 찻길로 내려섰다
+3 {to} jumped clean over it || {to}[이] 차를 뛰어넘었다
+me You nearly had me under your wheels. || 저 그 차에 치일 뻔했어요.
+me Another inch and you'd be bringing me grapes. || 한 뼘만 더 왔으면 병문안 오셔야 했어요.
+me I put on ten years, jumping. I'd none to spare. || 그거 피하다가 십 년은 늙었어요. 남은 것도 별로 없는데.
+me I didn't know I could still jump like that. || 제가 아직 그렇게 뛸 수 있는 줄 몰랐어요.
+me You owe me a bag of eggs and a clean pair of knees. || 달걀 한 봉지랑 까진 무릎값, 물어 주셔야 해요.
+me I've started looking both ways. Twice. || 요즘은 길 건널 때 양쪽을 두 번씩 봐요.
+kid You went ever so fast. I'm not to stand near you. || 차가 엄청 빨랐어요. 엄마가 가까이 가지 말래요.
+own nearly being run over by {who} || {who} 차에 치일 뻔한 일
+
+== broke | see 22 hear 40 size 38 news 2 lasts day group odd
+to Anger+44 Surprise+30 | trust-12 liking-18 respect-14 admiration-8 wariness+12
+saw Surprise+26 | liking-4 respect-7 admiration-3 wariness+5
+told Surprise+6 | respect-3
+0 {who} broke something || {who}[이] 물건을 부쉈다
+1 {who} went through the lot like a bull || {who}[이] 황소처럼 다 부수고 갔다
+2 it was the wind || 바람 때문이었다
+3 there's a poltergeist || 귀신이 있다
+
+== stunt | see 34 hear 4 size 30 news 2 lasts day group fun
+saw Surprise+36 Joy+18 | respect+8 liking+3 admiration+12 envy+6
+told Surprise+8 Joy+4 | respect+4 admiration+6 envy+3
+0 {who} did a handstand on a railing || {who}[이] 난간 위에서 물구나무를 섰다
+1 {who} went up the outside of the Minster || {who}[이] 대성당 벽을 타고 올라갔다
+2 {who} fell off, and says it was meant || {who}[이] 떨어져 놓고 일부러 그랬다고 했다
+3 the circus is in town || 서커스단이 왔다
+
+== swim | see 30 hear 8 size 22 news 1 lasts day group fun
+saw Surprise+24 Joy+8 | respect+3 admiration+4
+told Surprise+5 Joy+3 | respect+1
+0 {who} went swimming in the harbour || {who}[이] 항구에서 헤엄을 쳤다
+1 {who} swam to the lighthouse and back || {who}[이] 등대까지 헤엄쳐 갔다 왔다
+2 {who} had dropped something || {who}[이] 뭘 빠뜨렸다
+3 there's a seal in the harbour, with a plait || 항구에 머리 땋은 물개가 산다
+
+== tears | see 12 hear 5 size 26 news 1 lasts day group sad
+to Sorrow+20 Shame+14 |
+saw Sorrow+12 Fondness+10 |
+told Sorrow+6 |
+0 {to} was crying in the street || {to}[이] 길에서 울었다
+1 {to} cried all the way home on the bus || {to}[이] 버스에서 내내 울었다
+2 it was the onions || 양파 때문이었다
+
+== embrace | see 12 hear 0 size 14 news 1 lasts day group kind
+to Fondness+30 Joy+20 | liking+8
+saw Fondness+10 | liking+1
+told Joy+4 |
+0 {who} and {to} had their arms round each other || {who}[과] {to}[이] 부둥켜안았다
+1 {who} and {to} are getting married || {who}[과] {to}[이] 결혼한다
+2 somebody had died || 누가 돌아가셨다
+
+== collapse | see 18 hear 6 size 62 news 2 lasts vivid group hurt
+to Fear+40 Shame+20 |
+saw Fear+24 Sorrow+20 Surprise+30 |
+told Sorrow+14 Fear+6 |
+0 {to} was taken ill in the street || {to}[이] 길에서 쓰러졌다
+1 {to} was dead for a minute || {to}[이] 일 분 동안 숨이 멎었다
+2 {to} hadn't had any breakfast || {to}[이] 아침을 굶었다
+3 {to} is in intensive care with something foreign || {to}[이] 외국 병에 걸려 중환자실에 있다
+
+== fire | see 90 hear 60 size 80 news 3 lasts vivid group fire
+to Fear+60 Sorrow+40 |
+saw Fear+30 Surprise+44 Sorrow+14 |
+told Surprise+20 Sorrow+10 |
+0 there was a fire || 불이 났다
+1 the whole street went up || 거리 하나가 다 탔다
+2 somebody had left the chip pan on || 누가 튀김 냄비를 올려놓고 나갔다
+3 it was for the insurance || 보험금 때문이었다
+
+== good_news | see 8 hear 8 size 34 news 2 lasts vivid group kind
+to Joy+56 Pride+24 Surprise+20 |
+saw Joy+14 Fondness+8 |
+told Joy+12 Surprise+8 |
+0 {to} had good news || {to}한테 좋은 소식이 왔다
+1 {to} is going on the television || {to}[이] 텔레비전에 나온다
+2 {to} is keeping very quiet about it || {to}[이] 입을 꼭 다물고 있다
+
+== bad_news | see 8 hear 4 size 40 news 2 lasts vivid group sad
+to Sorrow+54 Fear+18 |
+saw Sorrow+16 Fondness+10 |
+told Sorrow+14 |
+0 {to} had bad news || {to}한테 나쁜 소식이 왔다
+1 {to} has lost everything || {to}[이] 다 잃었다
+2 {to} had it coming, they say || {to}[이] 자초한 일이다
+
+== returned | see 10 hear 0 size 38 news 2 lasts vivid group kind
+to Joy+50 Surprise+40 Fondness+36 | trust+34 liking+26 respect+20 debt+16 admiration+12 wariness-16
+saw Joy+10 Surprise+8 | trust+6 liking+4 respect+4 admiration+3
+told Joy+6 Surprise+8 | trust+6 liking+4 respect+5 admiration+3
+0 {who} found what {to} had lost, and brought it back || {to}[이] 잃어버린 것을 {who}[이] 찾아 줬다
+1 {who} went down a mine for it || {who}[이] 그걸 찾으러 광산까지 내려갔다
+2 {who} had it all along || {who}[이] 처음부터 갖고 있었다
+3 it was in the harbour, inside a fish || 항구 물고기 배 속에 있었다
+me You brought it back, and nothing missing. I counted. Sorry. || 찾아 주셨는데 그대로더라고요. 세어 봤어요. 죄송해요.
+me There's not many would have walked after me with it. || 그걸 들고 따라와 주는 사람, 흔치 않아요.
+own getting it back from {who} || {who}[이] 돌려준 물건
+
+== paid | see 6 hear 0 size 24 news 1 lasts vivid group kind
+to Joy+34 Surprise+14 | trust+18 liking+8 respect+8 debt-20 wariness-8
+told Joy+3 | trust+4 respect+3
+0 {who} paid {to} what was owing || {who}[이] {to}한테 진 빚을 갚았다
+1 {who} paid {to} double || {who}[이] {to}한테 두 배로 갚았다
+2 {to} is still short || {to}[은] 아직 덜 받았다
+
+== bought | see 0 hear 0 size 8 news 0 lasts day group none
+to Joy+8 | liking+2
+0 {who} bought something from {to} || {who}[이] {to}한테서 물건을 샀다
+
+== asked | see 0 hear 0 size 6 news 0 lasts day group none
+to Pride+4 | liking+1
+0 {who} asked {to} the way || {who}[이] {to}한테 길을 물었다
+
+== stared | see 0 hear 0 size 8 news 0 lasts day group odd
+to Shame+10 Anger+6 | liking-2
+0 {who} stared at {to} || {who}[이] {to}[을] 빤히 쳐다봤다
+
+== weapon | see 20 hear 0 size 46 news 2 lasts vivid group scare
+to Fear+50 Surprise+20 | trust-26 liking-20 fear+40 admiration-8 wariness+40
+saw Fear+30 Surprise+18 | trust-10 liking-8 fear+18 admiration-3 wariness+22
+told Fear+8 Surprise+8 | trust-6 liking-4 fear+8 wariness+10
+0 {who} had a gun out in the street || {who}[이] 길에서 총을 꺼내 들고 있었다
+1 {who} carries two of them, one on each leg || {who}[은] 양쪽 허벅지에 하나씩 차고 다닌다
+2 {who} is with the police, in plain clothes || {who}[은] 사복 경찰이다
+3 {who} is something to do with tigers || {who}[은] 호랑이와 무슨 관계가 있다
+
+== trespass | see 14 hear 0 size 26 news 1 lasts day group odd
+to Anger+28 Surprise+30 Fear+14 | trust-12 liking-10 respect-3 fear+6 wariness+20
+saw Surprise+16 | trust-3 wariness+6
+told Surprise+6 | trust-2 wariness+3
+0 {who} was where {who} had no business || {who}[이] 들어가면 안 되는 데 들어갔다
+1 {who} was on the roof, looking in || {who}[이] 지붕에서 안을 들여다봤다
+2 {who} had come about the drains || {who}[은] 배수구 때문에 온 사람이었다
+3 {who} is buying the place || {who}[이] 그 집을 산다
+
+== animal | see 14 hear 14 size 22 news 1 lasts day group fun
+to Joy+14 Surprise+30 |
+saw Joy+20 Surprise+16 |
+told Joy+8 |
+0 a dog ran off with somebody's dinner || 개가 남의 점심을 물고 달아났다
+1 the dog had the whole string of sausages || 개가 소시지를 줄줄이 물고 갔다
+2 it was a fox || 여우였다
+3 it was the beast of the moor || 황야의 괴수였다
+
+== killed | see 46 hear 0 size 100 news 3 lasts vivid group death
+saw Fear+62 Surprise+50 Sorrow+30 | trust-50 liking-46 respect-20 fear+52 admiration-16 envy-10 wariness+60
+told Fear+22 Sorrow+18 Anger+14 | trust-28 liking-20 respect-10 fear+22 admiration-6 envy-6 wariness+40
+0 {who} killed {to} || {who}[이] {to}[을] 죽였다
+1 {who} killed three people || {who}[이] 세 사람을 죽였다
+2 {to} had a bad heart, they say || {to}[은] 원래 심장이 나빴다고 한다
+3 it was a man off a foreign ship || 외국 배에서 내린 남자였다고 한다
+
+== revealed | see 0 hear 0 size 40 news 1 lasts vivid group none
+to Anger+34 Shame+34 Surprise+20 | trust-34 liking-24 respect-10 admiration-10 wariness+26
+told Surprise+10 | trust-6 respect-3 wariness+6
+0 {who} told what {to} had kept to himself || {to}[이] 숨기던 일을 {who}[이] 말해 버렸다
+1 {who} told the whole street about {to} || {who}[이] {to} 일을 온 동네에 떠들었다
+
+== signed | see 8 hear 0 size 14 news 1 lasts vivid group kind
+to Joy+36 Fondness+16 Pride+14 | liking+12 respect+4 admiration+8 wariness-8
+saw Joy+4 | liking+1
+told Joy+3 | liking+1
+0 {who} wrote her name down for {to} || {who}[이] {to}한테 이름을 적어 줬다
+1 {who} signed {to}'s arm, and it's not been washed since || {who}[이] {to} 팔에 이름을 써 줬는데 그 뒤로 안 씻는다
+me I've still got your name. I show it to people. || 사인 잘 갖고 있어요. 사람들한테 보여 주고요.
+
+== refused | see 0 hear 0 size 10 news 1 lasts day group none
+to Sorrow+8 Shame+8 | liking-3
+told Surprise+2 |
+0 {to} asked {who} for her name, and she was in a hurry || {to}[이] {who}한테 이름을 적어 달랬는데 바쁘다고 했다
+
+== arrested | see 60 hear 10 size 62 news 3 lasts vivid group law
+saw Surprise+30 | trust-6 respect-8 admiration-4 wariness+8
+told Surprise+12 | trust-4 respect-6 admiration-3 wariness+6
+0 {who} was taken away by the police || {who}[이] 경찰에 잡혀갔다
+1 it took six constables and a dog || 경찰 여섯에 개까지 붙어서야 잡았다
+2 {who} was helping them with their enquiries || {who}[이] 경찰 수사에 협조했다
+3 it was a film, and she was the lead || 영화 촬영이었고 그 여자가 주인공이었다
+
+== chased | see 50 hear 12 size 40 news 2 lasts day group law
+saw Surprise+24 Joy+8 | respect-4 admiration+2 wariness+8
+told Surprise+8 Joy+4 | respect-3 wariness+4
+0 {who} ran from a constable || {who}[이] 경찰을 피해 달아났다
+1 {who} outran the whole station || {who}[이] 경찰서 전체를 따돌렸다
+2 {to} was running for the bus || {to}[이] 버스를 놓칠까 봐 뛰었다
+3 they were training for the fun run || 마라톤 연습이었다
+
+== on_the_car | see 20 hear 6 size 26 news 1 lasts day group car
+to Anger+30 Surprise+28 | trust-8 liking-12 respect-8 wariness+10
+saw Surprise+18 Joy+6 | respect-4 wariness+2
+told Surprise+4 Joy+4 | respect-2
+0 {who} stood on {to}'s car || {who}[이] {to}의 차 위에 올라섰다
+1 {who} went the length of Station Parade on car roofs || {who}[이] 차 지붕만 밟고 역 앞길을 끝까지 갔다
+2 {to} had left it on a double yellow line || {to}[이] 주차 금지 구역에 세워 둔 차였다
+3 it was a statue, for the festival || 축제 때 세운 동상이었다
+me That was my roof you were standing on. || 올라가 계시던 그 차요, 제 차예요.
+me There's a dent in it the shape of a boot. || 지붕에 신발 모양으로 움푹 들어간 데가 있어요.
+own {who} on the roof of the car || {who}[이] 차 지붕에 올라간 일
+
+== over_pavement | see 26 hear 14 size 38 news 2 lasts day group scare
+saw Anger+20 Fear+14 Surprise+18 | trust-8 liking-9 respect-9 fear+5 wariness+10
+told Anger+6 | respect-4 wariness+4
+0 {who} drove along the pavement{at} || {who}[이] {at}차로 인도를 달렸다
+1 {who} went in at the greengrocer's and out at the back || {who}[이] 채소 가게로 들어가 뒷문으로 나갔다
+2 the brakes had gone || 브레이크가 고장 난 차였다
+3 it's a cycle lane now, the council said so || 시청에서 그 길을 자전거 도로로 바꿨다
+
+== pushed_in | see 9 hear 3 size 30 news 2 lasts day group queue
+to Anger+26 Surprise+20 | liking-12 respect-12 admiration-4 wariness+4
+saw Anger+20 Surprise+10 | liking-8 respect-9 admiration-3
+told Anger+8 | liking-4 respect-5
+0 {who} pushed in at the front of the queue || {who}[이] 새치기를 했다
+1 {who} pushed in and had the last one || {who}[이] 새치기를 해서 마지막 남은 걸 가져갔다
+2 {who} was only asking the time || {who}[은] 그냥 시간을 물어본 거였다
+3 there's no bus till Thursday now || 이제 목요일까지 버스가 없다
+me I was before you in that queue. || 그 줄, 제가 먼저였어요.
+me After you. You generally are. || 먼저 가세요. 늘 그러시잖아요.
+own {who} and the queue || {who}[이] 새치기한 일
+
+== picked_up | see 12 hear 0 size 26 news 1 lasts vivid group kind
+to Joy+26 Fondness+26 Surprise+14 | trust+9 liking+12 respect+6 debt+5 wariness-9
+saw Fondness+8 Joy+5 | liking+4 respect+3 wariness-2
+told Fondness+4 | liking+2 respect+1
+0 {who} picked up {to}'s shopping || {to}[이] 떨어뜨린 장바구니를 {who}[이] 주워 줬다
+1 {who} chased an orange the length of Dock Road for {to} || {who}[이] 굴러가는 오렌지를 독 로드 끝까지 쫓아가 {to}한테 돌려줬다
+2 {to} threw it at her || {to}[이] {who}한테 장바구니를 던졌다
+3 there was a fight over an orange || 오렌지 하나 때문에 싸움이 났다
+me That was kind, with my shopping. I'd be chasing oranges yet. || 장바구니 주워 주셔서 고마워요. 아니었으면 아직도 오렌지 쫓아다녔을 거예요.
+me Most people step over it. You didn't. || 보통은 그냥 지나가거든요. 고마웠어요.
+own the help with the shopping || 장바구니를 주워 준 일
+
+== coin | see 12 hear 2 size 18 news 0 lasts day group kind
+to Joy+24 Fondness+10 | liking+7 respect+3
+saw Joy+4 | liking+2
+told Joy+2 | liking+1
+0 {who} put a pound in {to}'s case || {who}[이] {to}의 기타 가방에 1파운드를 넣었다
+me That was a pound you dropped in there. It was breakfast. || 가방에 1파운드 넣어 주셨죠? 그걸로 아침 먹었어요.
+own a pound from {who} || {who}[이] 넣어 준 1파운드
+
+== ran_inside | see 14 hear 10 size 24 news 1 lasts day group odd
+saw Surprise+18 Anger+8 | respect-4 wariness+3
+told Surprise+4 | respect-1
+0 {who} ran through the cafe || {who}[이] 카페 안을 뛰어서 지나갔다
+1 {who} took a scone on the way through || {who}[이] 뛰어가면서 스콘을 하나 집어 갔다
+2 {who} had left the bath running || {who}[이] 목욕물을 틀어 놓고 나왔다
+3 they've put in a running track || 카페에 달리기 트랙이 생겼다
+
+== umbrella | see 10 hear 0 size 22 news 1 lasts vivid group kind
+to Fondness+24 Joy+18 Shame+4 | trust+7 liking+12 wariness-9
+saw Fondness+8 Joy+6 | liking+3
+told Fondness+4 | liking+2
+0 {to} held an umbrella over {who} || {to}[이] {who}한테 우산을 씌워 줬다
+1 the two of them stood an hour under it || 둘이 그 우산 아래 한 시간을 서 있었다
+2 {who} went off with {to}'s umbrella || {who}[이] {to}의 우산을 가져가 버렸다
+3 {to} has opened an umbrella shop || {to}[이] 우산 가게를 열었다
+me We've shared an umbrella, you and I. || 우리 우산 같이 쓴 사이잖아요.
+own company under the umbrella || 우산을 같이 쓴 일
+
+# One drive is one thing. Whoever goes through the town like that nearly runs down a dozen people in a minute: from the third on it is this that is
+# seen and told, and only whoever had to jump himself keeps that too (city_mind_news.cpp, Spree). barged: the same on foot, from the fourth.
+== wild_drive | see 60 hear 40 size 60 news 3 lasts vivid group scare
+saw Fear+26 Surprise+34 Anger+26 | trust-11 liking-14 respect-12 fear+8 admiration-5 wariness+16
+told Surprise+12 Anger+8 | trust-4 liking-4 respect-6 fear+2 wariness+6
+0 {who} drove through the middle of town as if nobody lived there || {who}[이] 시내 한복판을 사람도 없는 것처럼 차로 내달렸다
+1 {who} went through the market and took the awnings with her || {who}[이] 시장 천막을 차에 매단 채 달렸다
+2 {who} had the police behind her || {who}[이] 경찰에 쫓겼다
+3 it was for a film, and they did it twice || 영화 촬영이었고, 두 번 찍었다
+
+== barged | see 24 hear 8 size 34 news 1 lasts day group push
+saw Surprise+12 Anger+7 | trust-1 liking-2 respect-3 wariness+3
+told Surprise+4 | liking-1 wariness+1
+0 {who} went through the crowd elbows first || {who}[이] 팔꿈치로 사람들을 헤치고 지나갔다
+1 {who} had half a bus queue over || {who}[이] 버스 줄을 절반이나 넘어뜨렸다
+2 {who} was after a thief || {who}[이] 소매치기를 쫓아갔다
+3 they're giving something away at the market || 시장에서 뭔가를 공짜로 나눠 줬다

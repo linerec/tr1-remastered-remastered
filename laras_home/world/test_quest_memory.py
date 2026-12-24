@@ -98,7 +98,7 @@ class Memory(unittest.TestCase):
         for phase, ko, en in [
             ('phone','아가씨 방 전화부터 받아 주십시오.','Please answer the phone in your room, Madam.'),
             ('change','외출복으로 갈아입으시지요.','Change into town clothes, Madam.'),
-            ('appointment','A37 다리 건너 여관에서 만나시지요.','Meet at the inn on the A37, Madam.'),
+            ('appointment','킹스미어의 코퍼 케틀에서 만나시지요.','Meet at the Copper Kettle in Kingsmere, Madam.'),
             ('companion','캘럼이나 제프리를 고용하시지요.','Hire Callum or Geoffrey, Madam.'),
             ('ready','준비가 끝났군요. 잠시 말씀 좀 나누시지요.','All set, Madam. A word before you leave?'),
             ('complete','산길은 열렸습니다. 찻잔은 두 개입니다.','The path is open. Shall I warm the pot?')]:
@@ -115,30 +115,30 @@ class Memory(unittest.TestCase):
         self.assertTrue(q.answer(card,'',dict(line=line),'ko','winston')[1])
         self.assertFalse(q.answer(card._replace(phase='waiting'),'',dict(line=line),'ko','winston')[1])
 
-    def test_inn_appointment(self):
+    def test_cafe_appointment(self):
         card = GATE._replace(phase='appointment')
         for lang, question, line in [
-            ('ko','어디죠?', 'A37 다리 건너 러스트 앤 레인 여관 카운터에서 만나시지요.'),
-            ('ko','어디죠?', 'A37의 Rust & Rain Inn 카운터에서 만나기로 하셨습니다.'),
-            ('en','Where?', 'Your meeting is at the Rust & Rain Inn counter just off the A37, Madam.')]:
+            ('ko','어디죠?', 'A37로 능선을 넘어 킹스미어의 카페 코퍼 케틀에서 만나시지요.'),
+            ('ko','어디죠?', '킹스미어의 코퍼 케틀에서 만나기로 하셨습니다.'),
+            ('en','Where?', 'Your meeting is at the Copper Kettle in Kingsmere, along the A37, Madam.')]:
             scene = dict(quest=q.scene(card,question,'',lang),language=lang,player_question=question)
             self.assertIn('A37',scene['quest']['required'])
-            self.assertIn('카운터' if lang=='ko' else 'counter',scene['quest']['required'])
+            self.assertIn('코퍼 케틀' if lang=='ko' else 'Copper Kettle',scene['quest']['required'])
             response, = providers.decode(json.dumps(dict(line=line)),scene)
             self.assertEqual(q.answer(card,question,response,lang,'winston'),(line,True))
         for lang, lines in (
-            ('ko',('A37 도로 끝 여관에서 만나시지요.', '여관에서 만나시지요.', 'A37 끝에서 만나시지요.', 'A37 여관입니다.',
-                   'A37 여관에서 3시에 만나시지요.', 'A37 여관에서 만나고 시청으로 오십시오.',
-                   'A37 여관에서 만나시지요. 외출복으로 갈아입으십시오.')),
-            ('en',('Meet at the inn at the end of the A37.', 'Meet at the inn on the A370.', 'Meet at the inn on the BA37.',
-                   'Meet at the inn by the A37 and A38.', 'Meet at the A37 inn at 5.',
-                   'Meet at the inn on the A37 by the town hall.', 'Meet for dinner on the A37.',
-                   'Meet at the A37 inn and hire Callum.'))):
+            ('ko',('A37 도로 끝 킹스미어 카페에서 만나시지요.', '카페에서 만나시지요.', '킹스미어에서 만나시지요.', '킹스미어 카페입니다.',
+                   '킹스미어 카페에서 3시에 만나시지요.', '킹스미어 카페에서 만나고 시청으로 오십시오.',
+                   '킹스미어 카페에서 만나시지요. 외출복으로 갈아입으십시오.')),
+            ('en',('Meet at the Kingsmere cafe at the end of the A37.', 'Meet at the Kingsmere cafe on the A370.', 'Meet at the Kingsmere cafe on the BA37.',
+                   'Meet at the Kingsmere cafe by the A37 and A38.', 'Meet at the Kingsmere cafe at 5.',
+                   'Meet at the Kingsmere cafe by the town hall.', 'Meet for dinner in Kingsmere.',
+                   'Meet at the Kingsmere cafe and hire Callum.'))):
             for line in lines:
                 with self.subTest(line=line):
                     self.assertEqual(q.answer(card,'',dict(line=line),lang,'winston'),(card.lines[0],False))
         phone = card._replace(phase='phone')
-        for line in ('Answer the phone in your room on the A37.', 'Answer the phone in your inn room.'):
+        for line in ('Answer the phone in your room on the A37.', 'Answer the phone in your cafe room.'):
             self.assertFalse(q.answer(phone,'',dict(line=line),'en','winston')[1])
 
     def test_known_phase_facts(self):

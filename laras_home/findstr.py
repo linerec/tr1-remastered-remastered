@@ -1,5 +1,5 @@
 import struct, sys
-p = r'D:/SteamLibrary/steamapps/common/Tomb Raider I-III Remastered/1/tomb1_orig.dll'
+p = r'C:/Program Files (x86)/Steam/steamapps/common/Tomb Raider I-III Remastered/1/tomb1_orig.dll'
 b = open(p,'rb').read()
 pe = struct.unpack_from('<I', b, 0x3c)[0]
 nsec = struct.unpack_from('<H', b, pe+6)[0]

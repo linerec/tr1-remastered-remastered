@@ -1,0 +1,218 @@
+# The prologue: before a new game. Somewhere the maps leave blank, a tower, a light, and what lay under it.
+# The beats are those everybody remembers; every picture, model, sound and word is ours.
+film prologue
+title The Second Sunrise | 두 번째 해돋이
+shown Before a new game. | 새 게임을 시작할 때 나옵니다.
+plays new_game
+instead CAFE
+coda 400 3400 Kingsmere, fifty-two years later | 킹스미어, 52년 뒤
+then talk natla_call
+
+cast snake own snake
+cast bud own bud
+cast her person ancient.f 1
+
+set desert
+air hour 10.6 cloud .06 fog 0 wind .14 from 250 snow 0 rain 0 day 196 sees 60000
+grade exposure 1.08 contrast 1.10 saturation 1.12 vignette .35
+
+# The clay, close to. Something slides past the lens.
+shot 1 6600
+fade in 1400
+path snake 0 -.86 .72 110 > 1 .92 .26 100
+act snake slide loop
+cam 0 world 1.9 .26 .17 -.40 -.42 .02 .62 > .24 .105 -.22 .56 .012 .30
+focus 1.12 > .60 .8
+hand .12
+sound desert_dawn 0 .8
+sound snake_slide 300 .7
+music prologue_dawn 0
+caption 1500 4600 A dry lake that is on no map. 1945 | 지도에 없는 마른 호수. 1945년
+
+# It is a small animal in a large place. Far out, thin as a hair, a tower.
+shot 2 5400
+path snake 0 -.55 .15 62 > 1 1.05 .95 60
+act snake slide loop
+cam 0 world 1.35 -1.15 .46 -1.5 5.6 3.2 60 > -.95 .62 -1.35 7.4 4.6 60
+fx haze always strength .5 from 60
+sound siren_far 1500 .6
+
+# It stops. It has felt something.
+shot 3 4800
+path snake 0 .35 1.45 200
+act snake raise
+cam 0 snake 2.4 .20 .14 .62 -.01 .10 0 > .13 .15 .50 -.01 .15 .02
+focus .62 > .50 .9
+hand .1
+sound snake_tongue 1500 .8
+sound snake_tongue 3400 .8
+
+# What it looks at: the tower in the hot air. And then there is no tower.
+shot 4 3400
+cam 0 world 11 .4 1.5 0 88 22 640 > .4 1.5 0 88 23 640
+ease no
+# (the air swims, the tower does not bend)
+fx haze always strength .38 from 40
+fx flash 2700 700 at 88 42 640 strength 6 size .5 fades .2 white 1
+# Light, and everything that could be heard is gone.
+sound desert_dawn 2700 0
+music prologue_dawn 2700 0
+fade white out 260
+
+# Light without a sound. The shadows run towards the lens.
+shot 5 3400
+air sun 7.8 6 bright 4.5 haze ffe2b8
+fade white in 1300
+path snake 0 .10 1.25 5
+act snake wary
+cam 0 world 1.5 .02 .115 -.10 .30 .18 6 > .02 .11 -.02 .30 .20 6
+focus 1.5 > 1.4 .55
+# Larger than the picture before one can see that it has an edge, and white; then it cools, and there is fire in it, and soot.
+fx blast 0 4000 at @tower age .15 speed 58 strength 1 heat 5.2 cool .42 size 2.2 dense .22 high 14 wide 72
+fx flash 0 3400 at 88 62 640 strength 3.4 size .50 fades 1.3 white .30
+grade exposure .92 contrast 1.25 saturation .9 vignette .4
+
+# The wall comes over the ground.
+shot 6 5200
+air sun 80 45 bright .8 haze c99a72
+path snake 0 .20 1.9 20 > .32 2.3 3.1 60 > .33 2.3 3.1 60
+hide snake 1650
+act snake slide loop speed 2.6
+cam 0 world 1.15 -.35 .42 -1.2 2.2 2.4 30 > -.35 .55 -1.6 2.2 3.4 30
+hand .25
+# It is behind the rock at 3.2 s, and at 3.5 there is no rock.
+# The wall is there with the first picture, as wide as the picture and wider, and comes on slowly: it is that large. (Its round end stood in the picture before.)
+fx blast 0 8000 at @tower age 14 speed 34 strength 1 high 58 wide 60 heat .9 up 175 ball 128
+fx dust 2700 2500 at -4.5 1 15 to -3.6 1.2 3 size 2.6 spread 6 strength 1 count 130 life 1.5
+fx flash 0 5200 at 88 110 640 strength .55 size .45 fades .7
+fx dust 3300 1900 at 0 .1 9 to 0 .4 -3 size 1.6 spread 7 strength .9 count 160 life 1.6
+fx crumble 3450 1700 at 0 1.5 5 to 0 1.2 -6 spread 9 count 500 fall 3
+# Grains go by in the brown; it is not nothing.
+fx wash 3700 1600 colour 8f5933 strength 1 in .45 out .2
+shake 1900 .25 1600
+shake 3450 1.2 1750
+sound blast_ground 200 1
+sound blast_wave 1900 1
+
+# From very far away, through a long lens, low, over a ridge of black rock: how large it is. It still rises, one feels it more than one sees it.
+shot 7 3800
+# Six kilometres of air lie before it: half the contrast, and the sky's grey in all its colours.
+air sun 70 13 bright 1.75 haze a3b0c2 cloud .12 sees 4200
+cam 0 world 2.6 -41 6 -301 78 131 640 > -38.6 6.4 -300.6 80 138 640
+ease no
+fx blast 0 9000 at @tower age 8.5 wall 430 high 24 wide 70 strength 1 heat .22
+fx dust always at 60 6 520 size 34 spread 230 count 90 strength .55 colour b3a89c rise 0 air .2
+grade exposure .92 contrast 1.28 saturation 1 shadows ffd9c8 lights fff0dc vignette .45
+sound blast_after 0 .8
+fade out 500
+
+# Where the tower stood. The ground has run like glass.
+set crater
+shot 8 7600
+# Low over the rim, against the last light. What melted ran to the bottom and stands there, level and still: the sky lies in it, the sun, and what the tower left.
+air hour 17.6 cloud .55 fog 0 wind .3 from 250 day 196 sees 1500 haze a8693f bright 3 skylight .8 sun 263 7 sea -4.6 waves .01 deep 05080a murky 6
+fade in 450
+fly 0 1.05 70 10.4 -40 -60 -3 -37 > .30 1.05 48 2.6 -39 -60 -1.5 -35 > .58 1.10 19 -2.9 -34 -22 -1.6 -20 > .80 1.25 5 -3.1 -31 -3 -3.4 -5 > 1 1.42 -1.6 -3.4 -25.5 .1 -5.2 0
+hand .15
+# There is something in the middle of it, black, that was there before.
+path bud 0 0 0 36
+act bud shut
+shine bud .5 > .9
+light veins on bud.light reach 12 colour 9cc4ff power .7 > 1
+fx glow always on bud.light size 3.2 strength .5 colour 9cc4ff
+fx crater_dust always at 0 0 -36 size 2.4 spread 34 count 140 strength .3
+fx smoke always at -16 -5 -44 size 2.2 spread 5 count 70 strength .8 rise 1.6
+fx smoke always at 19 -4 -52 size 2.6 spread 6 count 70 strength .8 rise 1.8
+fx embers always at 0 -7 -34 spread 24 count 300 size 1.6 air .5
+grade exposure 1.1 contrast 1.2 saturation 1 shadows d4dcf4 lights ffdcb8 vignette .45
+sound crater_bed 0 .9
+music prologue_light 600
+
+# Stone that nobody quarried. It hears that somebody has knocked.
+shot 9 5400
+# Under the pall: what went up hangs over it, and the light is brown and comes from everywhere.
+air hour 17.2 cloud .72 fog 0 wind .3 from 250 day 196 sees 620 haze 8a6750 bright 1.1 skylight .8 sun 214 24
+path bud 0 0 0 36
+act bud wake speed .60
+# The lines take light from below; when it has reached the tip the upper hoop gives way, and everything that hummed stops.
+shine bud 1.2 > 3 rise .1 > 4
+cam 0 world 1.7 -1.5 .7 -4.2 .10 1.5 0 > -1.0 .9 -3.5 .05 2.1 0
+focus 3.9 > 3.3 .5
+hand .12
+light veins on bud.light reach 7 colour 9cc4ff power 0 > 2.2
+fx crumble 1500 3800 at 0 3.3 0 spread 1.1 count 160
+fx dust 2600 2600 at 0 .2 -.6 size .5 spread .9 count 60 strength .6
+fx embers always at 0 -1 -9 spread 8 count 90 air .5
+grade exposure 1.05 contrast 1.10 saturation .95 shadows dcdcf4 lights ffe2c6 vignette .45
+sound capsule_hum 0 1
+sound hoop_slip 3950 1
+sound capsule_hum 4000 0
+sound crater_bed 4000 0
+music prologue_light 4000 0
+
+# The hoops spring; it opens as a flower does.
+shot 10 7200
+path bud 0 0 0 36
+act bud open
+shine bud 3 > 1.4
+path her 0 0 .35 .1 180
+act her film_rise at 2200
+hide her
+show her 2100
+flatten people 07060b .93
+cam 0 world 1.25 .9 .75 -6.4 0 1.35 0 > .5 .95 -5.2 0 1.55 0
+focus 6.4 > 5.3 .35
+hand .15
+shake 0 .9 700
+light core at 0 1.5 .9 reach 9 colour b9d6ff power .6 > 2.2
+fx glow always at 0 1.35 .9 size 2.2 strength .45 colour 8fb8ff
+fx steam 150 7000 at 0 .3 .2 size .7 spread .8 count 120 strength .45 rise .7
+fx steam 0 900 at 0 2.2 0 size 1.1 spread .6 count 60 strength .7 once 1 life 3
+fx shards 0 100 at 0 2.4 0 spread 6 count 120
+fx dust 200 3000 at 0 .1 0 size 1.5 spread 2.5 count 130 strength .8
+grade exposure 1.0 contrast 1.1 saturation .92 shadows d6dcff lights f6f0ff vignette .45
+sound capsule_seal 0 1
+sound steam_long 200 .8
+sound breath_first 5000 1
+
+# A bare foot, for the first time in a very long time.
+shot 11 1780
+path bud 0 0 0 36
+act bud open from 5.9 speed .01
+shine bud 1.4
+# (the ground's own map is too coarse for a foot this near: its height by the set's formula)
+path her 0 .05 -.002 -3.25 180
+act her film_walk from .15 speed .5
+# Half a stop darker and cooler than day: she is still in the shade of the leaves.
+flatten people 141a26 .42
+# One step: the left foot comes down in the middle of the picture, and with that the film goes on.
+cam 0 world 2.9 -1.05 .15 -5.45 .06 .19 -3.72 > -.95 .14 -5.40 .08 .16 -3.88
+focus 2.0 > 1.86 .6
+light core at 0 1.5 .9 reach 9 colour b9d6ff power 1.8
+fx steam always at 0 .1 -.2 size .6 spread 1.5 count 70 strength .28
+fx dust 1690 1200 at .10 .02 -3.9 size .16 spread .12 count 24 strength .8 once 1
+grade exposure .95 contrast 1.2 saturation .9 shadows cfd6ff lights ffeedd vignette .5
+# where her foot touches: 1.00 s of the take (SOUND, by its foot contacts), which begins at .15 and goes at half its speed
+sound glass_step 1670 1
+
+# The dust tears. The sun, the other one, is still where she left it.
+shot 12 7000
+air hour 17.9 cloud .15 sees 2600 haze b8683a bright 1.6 skylight 1 sun 252 9
+path bud 0 0 0 36
+act bud open from 5.9 speed .01
+shine bud 1.4 > .5
+path her 0 -3.7 -4.3 252
+act her film_look_up at 900 speed .55
+# One held note as her head begins to rise; it opens with the light, breaks off at six seconds, and one thin high note stays: the telephone's.
+music prologue_sun 2000
+act her film_turn_look at 4600 blend 500
+flatten people 0c0808 .94
+# She stands a third to the left; the sun is a hand's breadth right of her head.
+cam 0 her 1.35 .78 1.15 -2.6 .98 1.75 4 > .55 1.35 -1.9 1.00 2.0 4
+focus 2.4 > 1.9 .35
+hand .1
+fx crater_dust always at -20 -2 -14 size 3 spread 24 count 160 strength .7
+fx embers always at -8 -3 -10 spread 14 count 160 air .6
+fx haze always strength .7 from 20
+grade exposure 1.05 contrast 1.15 saturation 1.05 shadows d6d2ff lights ffe2c0 vignette .4
+fade white out 1500

@@ -100,7 +100,7 @@ def hull_spec(taxi: bool = False) -> dict:
             [0, 82], [240, 82], [302, 90], [316, 166], [320, 230], [308, 314], [284, 336], [216, 340], [0, 344]]),
         dict(z=838, crease=0.22, pts=[
             [0, 88], [224, 88], [288, 96], [304, 162], [308, 222], [296, 290], [270, 308], [202, 312], [0, 316]]),
-        # Sleek flat-faced early-1990s front fascia with softly rounded corners (ZERO tall boxy Volvo face!)
+        # Sleek flat-faced early-1990s front fascia with softly rounded corners (ZERO tall boxy face!)
         dict(z=886, crease=0.48, z_curve=[10, 10, 6, 2, 0, -4, -6, -8, -8], pts=[
             [0, 102], [180, 102], [250, 110], [276, 162], [282, 218], [272, 276], [244, 288], [182, 292], [0, 294]]),
     ]
@@ -153,6 +153,17 @@ def hull_spec(taxi: bool = False) -> dict:
         dict(pt=(-262, 402, -490), no=(0.914, -0.405, 0), box=(-304, -180, 392, 534, -638, -335)),
         # Crisp rear glass bottom cut at boot deck (h = 404)
         dict(pt=(0, 404, -620), no=(0, 1, 0), box=(-295, 295, 384, 428, -650, -570)),
+    ]
+
+    # The doors' outlines: over the sill, up the shut lines, along the pillars at the slope of the glass, under the gutter (see moorland90.py).
+    front = [(-90.0, 90.0), (345.0, 90.0), (345.0, 368.0), (320.0, 368.0), (320.0-168.0*1.253, 536.0), (-90.0, 536.0)]
+    rear = [(-90.0, 90.0), (-90.0, 536.0), (-462.0+168.0*0.6955, 536.0), (-462.0, 368.0), (-398.0, 368.0), (-398.0, 90.0)]
+    bisect_planes += [
+        dict(pt=(0, 536, 0), no=(0, 1, 0), box=(-365, 365, 490, 575, -430, 200)),
+        dict(pt=(0, 368, 320), no=(0, -0.782, -0.624), box=(-365, 365, 360, 560, 70, 372)),
+        dict(pt=(0, 368, 330), no=(0, 1, 0), box=(-365, 365, 345, 395, 290, 372)),
+        dict(pt=(0, 368, -462), no=(0, 0.571, -0.821), box=(-365, 365, 500, 560, -420, -300)),
+        dict(pt=(0, 90, 0), no=(0, 1, 0), box=(-365, 365, 60, 190, -440, 385)),
     ]
 
     window_rules = [
@@ -216,15 +227,15 @@ def hull_spec(taxi: bool = False) -> dict:
         dict(bone=16, x=(200, 350), z=(-470, -325), h=(368, 526), uv_key='matte_black', shader=0, ao=False,
              sym_planes=[(0.0, 368.0, -432.0, 0.0, 0.535, -0.845), (0.0, 368.0, -462.0, 0.0, -0.571, 0.821)]),
         # Front doors (bones 10/12; Hackney upper frames get cream Q1 roof paint!)
-        dict(bone=10, x=(-365, -200), z=(-90, 345), h=(374, 558), uv_key=roof_uv, ao=True, backface_dark=False),
-        dict(bone=12, x=(200, 365), z=(-90, 345), h=(374, 558), uv_key=roof_uv, ao=True, backface_dark=False),
-        dict(bone=10, x=(-365, -200), z=(-90, 345), h=(72, 374), uv_key='paint', ao=True, backface_dark=False),
-        dict(bone=12, x=(200, 365), z=(-90, 345), h=(72, 374), uv_key='paint', ao=True, backface_dark=False),
+        dict(bone=10, x=(-365, -200), outline=front, h=(374, 558), uv_key=roof_uv, ao=True, backface_dark=True, back_offset=14.0, fold=14.0, sill=(98.0, 110.0)),
+        dict(bone=12, x=(200, 365), outline=front, h=(374, 558), uv_key=roof_uv, ao=True, backface_dark=True, back_offset=14.0, fold=14.0, sill=(98.0, 110.0)),
+        dict(bone=10, x=(-365, -200), outline=front, h=(72, 374), uv_key='paint', ao=True, backface_dark=True, back_offset=14.0, fold=14.0, sill=(98.0, 110.0)),
+        dict(bone=12, x=(200, 365), outline=front, h=(72, 374), uv_key='paint', ao=True, backface_dark=True, back_offset=14.0, fold=14.0, sill=(98.0, 110.0)),
         # Rear doors (bones 14/16)
-        dict(bone=14, x=(-365, -200), z=(-398, -90), h=(374, 558), uv_key=roof_uv, ao=True, backface_dark=False),
-        dict(bone=16, x=(200, 365), z=(-398, -90), h=(374, 558), uv_key=roof_uv, ao=True, backface_dark=False),
-        dict(bone=14, x=(-365, -200), z=(-398, -90), h=(72, 374), uv_key='paint', ao=True, backface_dark=False),
-        dict(bone=16, x=(200, 365), z=(-398, -90), h=(72, 374), uv_key='paint', ao=True, backface_dark=False),
+        dict(bone=14, x=(-365, -200), outline=rear, h=(374, 558), uv_key=roof_uv, ao=True, backface_dark=True, back_offset=14.0, fold=14.0, sill=(98.0, 110.0)),
+        dict(bone=16, x=(200, 365), outline=rear, h=(374, 558), uv_key=roof_uv, ao=True, backface_dark=True, back_offset=14.0, fold=14.0, sill=(98.0, 110.0)),
+        dict(bone=14, x=(-365, -200), outline=rear, h=(72, 374), uv_key='paint', ao=True, backface_dark=True, back_offset=14.0, fold=14.0, sill=(98.0, 110.0)),
+        dict(bone=16, x=(200, 365), outline=rear, h=(72, 374), uv_key='paint', ao=True, backface_dark=True, back_offset=14.0, fold=14.0, sill=(98.0, 110.0)),
         # Roof & broad C-pillars on chassis (bone 0 -> cream Q1 on taxi, hero Q0 on saloon!)
         dict(bone=0, h=(376, 580), z=(-638, 368), uv_key=roof_uv, ao=True, backface_dark=False),
         # Underbody floor pan matte black

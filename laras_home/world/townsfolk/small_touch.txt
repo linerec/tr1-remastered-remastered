@@ -1,0 +1,109 @@
+# What somebody says when he and Lara have touched in the street (city::life_touched, src/city_life.h): one topic for each way it can
+# happen. Syntax as in small.txt. again: it is the third time or more that these two have met like that; fedup: the sixth, or he had enough of her before.
+# Said in passing: one breath, no question that wants an answer, and nothing about what he carries, for nobody here knows that.
+
+== touch_by | plain
+ | Sorry. || 아, 죄송해요.
+ | Oh, sorry. || 앗, 죄송해요.
+ | After you. || 먼저 지나가세요.
+ | Excuse me. || 잠시만요.
+ | My fault. || 제가 못 봤네요.
+hum+ | Narrow, isn't it. || 길이 참 좁죠.
+hum+ | I'd have breathed in. || 말씀하시지. 숨이라도 참을걸.
+war+ | Sorry, love. All right? || 죄송해요. 괜찮으세요?
+wor+ | Oh! I haven't hurt you? || 아이고, 안 다치셨어요?
+tal+ | Sorry, I was miles away. || 죄송해요. 딴생각하느라.
+tal- | Sorry. || 실례.
+cou- | …Sorry. || …죄송해요.
+blunt | Do you mind? || 좀 지나갈게요.
+rain | Sorry, I'd my head down. || 죄송해요. 비 와서 고개 숙이고 있었어요.
+fog | Oh! I took you for a lamp post. || 어, 가로등인 줄 알았어요.
+a>65 !lv1 | Go round me, dear. I don't steer. || 돌아서 가요. 난 방향을 잘 못 틀어.
+a>65 | Mind me. I'm slower than I look. || 조심하세요. 제가 보기보다 느려요.
+a<14 | Sorry, miss! || 죄송해요!
+a<14 | Oops! || 앗!
+a<14 | I'm not meant to run! || 뛰지 말랬는데!
+again | We must stop meeting like this. || 우리 자꾸 부딪히네요.
+fedup | You again. || 또 그쪽이에요?
+fedup | Is it me? || 저한테 왜 이러세요?
+a<14 again | You again! || 또 만났다!
+
+== touch_behind | nervous
+ | Ooh! || 어이쿠!
+ | You gave me a start. || 깜짝이야.
+ | I didn't hear you coming. || 오시는 줄 몰랐어요.
+ | Oh! Go on, go by. || 아, 먼저 가세요.
+hum+ | You want a bell on you. || 방울이라도 달고 다니셔야겠어요.
+war+ | Come by, love, I'm in no hurry. || 먼저 가세요. 저는 안 바빠요.
+wor+ | Don't do that! || 놀랐잖아요!
+tal- | Oh. || 어.
+blunt | There's a whole pavement. || 길 넓은데요.
+fog | Who's there? Oh. || 누구세요? 아.
+a>65 | You'll finish me off, creeping up like that. || 아이고, 간 떨어지겠네.
+a<14 | Aah! || 으악!
+a<14 | You're it! || 이제 제가 술래예요!
+again | I know that elbow. || 이젠 팔꿈치만 닿아도 누군지 알겠어요.
+
+== touch_into | cross
+ | Steady on! || 어어, 천천히요!
+ | Where's the fire? || 어디 불났어요?
+ | Look where you're going! || 앞 좀 보고 다니세요!
+ | Oof. || 윽.
+hum+ | It's all right, I've another shoulder. || 괜찮아요. 어깨는 하나 더 있어요.
+hum+ | There are brakes on most people. || 보통 사람한테는 브레이크가 있는데요.
+war+ | I'm all right, love. You mind yourself. || 저는 괜찮아요. 그쪽이나 조심하세요.
+wor+ | You'll have somebody over! || 그러다 누구 다쳐요!
+tal- | Careful. || 조심하세요.
+blunt | Oi! || 이보세요!
+rain | It's wet! You'll go flying! || 바닥 젖었어요! 그러다 미끄러져요!
+a>65 | One doesn't bounce, at my age. || 이 나이엔 넘어지면 큰일 나요.
+a>65 !lv1 | Slow down, dear. It'll still be there. || 천천히 가요. 어디 안 도망가니까.
+a<14 | Ow! || 아야!
+a<14 | You're not allowed to run! || 뛰면 안 된댔어요!
+knowsher | There's nothing buried up that way, you know. || 그쪽엔 아무것도 안 묻혀 있어요.
+again | Not again! || 또예요?
+fedup | I'll stand in a doorway till you've gone. || 다 지나가실 때까지 비켜서 있을게요.
+fedup | Have I done something to you? || 제가 뭐 잘못했어요?
+fedup | That's enough, now. || 이제 그만 좀 하세요.
+
+== touch_thick | plain
+ | Mind your backs. || 좀 지나갈게요.
+ | One at a time. || 한 사람씩요.
+ | No pushing. || 밀지 마세요.
+ | Can I just get by? || 여기 좀 지나갈게요.
+hum+ | That's my foot. I'd like it back. || 그거 제 발이에요. 돌려주세요.
+war+ | Squeeze in, love. || 이쪽으로 들어오세요.
+wor+ | I can't see the way out. || 나가는 데가 안 보여요.
+tal+ marketday | It's like this every market day. || 장날엔 맨날 이래요.
+blunt | Elbows! || 팔꿈치 좀요!
+a>65 | Let the old ones through. || 늙은이 먼저 좀 갈게요.
+a<14 | I can only see coats! || 외투밖에 안 보여요!
+a<14 | I'm under here! || 저 밑에 있어요!
+again | You've come round again. || 또 한 바퀴 도셨네요.
+
+== touch_shuffle | amused
+ | Shall we dance? || 춤이라도 출까요?
+ | You go left, and I'll go… oh. || 그럼 제가 왼쪽으로… 아.
+ | After you. No, after you. || 먼저 가세요. 아니, 먼저 가세요.
+ | You first. || 먼저 가세요.
+hum+ | We could be here till tea. || 이러다 저녁 되겠어요.
+hum+ | One of us will have to lead. || 한 사람은 가만히 있어야겠는데요.
+war+ | Oh, sorry, love. You go. || 아, 죄송해요. 먼저 가세요.
+wor+ | Sorry. Sorry. Oh, sorry. || 죄송해요. 아, 또 죄송해요.
+blunt | Make your mind up. || 어느 쪽인지 정하세요.
+a>65 !lv1 | I'll stand still, dear. You go round. || 내가 서 있을게요. 돌아서 가요.
+a<14 | I'm not copying you! || 저 따라 하는 거 아니에요!
+again | We're getting better at this. || 우리 이제 좀 맞는데요.
+
+== touch_dropped | plain
+ | Oh, now look. || 아이고, 이런.
+ | I'll get it. || 제가 주울게요.
+ | No harm done. I think. || 괜찮아요. 아마도요.
+hum+ | That's one way to lighten the load. || 덕분에 짐이 줄었네요.
+war+ | Leave it, love, I've got it. || 놔두세요. 제가 주울게요.
+wor+ | Oh no. Oh no. || 어떡해, 어떡해.
+tal- | Hm. || 음.
+blunt | Thank you very much. || 참 고맙네요.
+a>65 | Give me a minute. It's a long way down. || 잠깐만요. 이 나이엔 바닥이 멀어요.
+a<14 | I was told to hold on tight! || 꼭 잡으랬는데!
+again | Shall I just hand it to you next time? || 다음엔 그냥 바로 드릴까요?

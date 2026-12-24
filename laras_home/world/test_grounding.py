@@ -130,7 +130,7 @@ class Layers(unittest.TestCase):
     def test_natural_uncertainty_cannot_restore_a_person_or_time(self):
         p = THOMAS._replace(social=Social(vague=10, old_teller='brother', old_origin='brother'))
         q = '그 소문 말인데요. 누구한테 들었죠?'
-        a = '루크 벨라미 씨한테 들었어요. 자세한 건 이제 가물가물하네요.'
+        a = '루크 벨러미 씨한테 들었어요. 자세한 건 이제 가물가물하네요.'
         self.assertTrue(r.choose_answer(p, q, 'ko', a)[1])
         self.assertFalse(r.choose_answer(p, q, 'ko', a+' 라라가 그랬대요.')[1])
         b = '큰 소리가 났던 것만 어렴풋이 기억나요. 그 밖에는 확실히 말씀드릴 게 없습니다.'

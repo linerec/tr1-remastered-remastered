@@ -1,0 +1,360 @@
+# What the people of the special occasions (laras_home/quests, [chat]) say to a question their [chat] has no row for: she can say it
+# herself to them as well. Their own rows come first (src/city_small.cpp guest_row). small_words.py writes this file into the game.
+#   == npc how        how he speaks Korean: formal, polite, plain, old
+#   name, doing, life (family, home, age), lara (does he know her), any (three or more, for everything else)
+# Whoever is not here cannot be asked freely.
+
+== * formal
+hello | Good day again. || 네, 또 뵙습니다.
+thanks | Not at all. || 별말씀을요.
+== * polite
+hello | Hello again. || 네, 안녕하세요.
+thanks | You're welcome. || 아니에요, 뭘요.
+== * plain
+hello | Mm. Hello. || 어, 그래.
+thanks | Don't mention it. || 됐어, 뭘.
+== * old
+hello | Good day to you. || 그래요, 반갑소.
+thanks | Don't mention it. || 별말을 다 하시오.
+
+== blackcoat formal
+name | Smith. We're all Smith. It saves on door plates. || 스미스입니다. 저희는 다 스미스지요. 명패 값이 덜 들거든요.
+doing | Standing, miss. There's no law against a newspaper. || 그냥 서 있습니다. 신문 들고 서 있는 게 죄는 아니니까요.
+life | I'm not at liberty to have a family. There's a form for it. || 가족 문제는 말씀드릴 수 없습니다. 서식이 따로 있습니다.
+lara | Never seen you before. Not on Tuesday, and not at the station either. || 처음 뵙습니다. 화요일에도 못 봤고, 역 앞에서도 못 봤습니다.
+any | I couldn't say, miss. Which is to say I could. || 말씀드릴 수 없습니다. 알고는 있다는 뜻입니다.
+any | Would you spell that? It's for the crossword. || 몇 글자입니까? 십자말풀이 때문에 그럽니다.
+any | That's off my pavement, miss. || 그건 제 담당 구역이 아닙니다.
+
+== businesswoman polite
+name | It's on the building. || 건물에 쓰여 있을 텐데요.
+doing | Working. Standing still is how I do it. || 일하는 중이에요. 전 가만히 서서 일해요.
+life | I have a diary. It has no room for that. || 제 수첩엔 그런 걸 적을 칸이 없어요.
+lara | Croft. Country house, one butler, no mortgage. I read the file. || 크로프트 씨죠. 시골 저택, 집사 한 명, 빚 없음. 서류로 읽었어요.
+any | Put it in writing. One page. || 서면으로 주세요. 한 장으로요.
+any | Is that for sale? || 그거, 파는 거예요?
+any | My lawyers answer that sort of question. They charge by the word. || 그런 질문은 변호사들이 대답해요. 글자 수로 돈을 받죠.
+
+== mayor formal
+name | The county chairman, miss. There's a name plate on the armour, but I can't bend down to read it. || 주의회 의장입니다. 갑옷에 이름표가 있는데, 숙일 수가 없어서 저도 못 읽습니다.
+doing | Visiting. There was to be a handshake. We're still agreeing whose hand. || 방문 중입니다. 악수를 하기로 했는데, 누가 먼저 내밀지 아직 협의 중이지요.
+life | My wife calls the armour a phase. It's been eleven years. || 집사람은 이 갑옷을 한때라고 합니다. 십일 년째입니다만.
+lara | Everyone in the county knows the house, miss. It has its own item under "noise". || 저희 주에서 그 저택을 모르는 사람은 없습니다. '소음' 항목에 따로 올라 있지요.
+any | I'll set up a committee. || 위원회를 하나 꾸리겠습니다.
+any | That's a matter for the city. We in the county only have opinions. || 그건 시 소관입니다. 저희 주의회는 의견만 있습니다.
+any | Could you speak up? It's the helmet. || 크게 말씀해 주십시오. 투구 때문에 잘 안 들립니다.
+
+== clerk formal
+name | I record names. Nobody has asked for mine since the war. || 저는 이름을 적는 사람입니다. 제 이름을 물어본 분은 처음이군요.
+doing | Taking the minutes. You're in them now. || 회의록을 쓰고 있습니다. 방금 아가씨도 들어가셨습니다.
+life | Twenty-six years in the basement. There's a window on the stairs. || 지하실에서 이십육 년 일했습니다. 계단에 창문은 하나 있습니다.
+lara | Croft. Shelves four to nineteen. || 크로프트 아가씨. 4번 서가부터 19번 서가까지입니다.
+any | That will need form nineteen. Form nineteen is being redrafted. || 그건 19호 서식이 필요합니다. 19호 서식은 지금 고치는 중이고요.
+any | Noted. || 기록했습니다.
+any | The answer is in the annex. The annex is closed. || 답은 별관에 있습니다. 별관은 문을 닫았습니다.
+
+== monk formal
+name | I gave it up with my shoes. I miss the shoes. || 이름은 신발과 함께 내려놓았습니다. 신발은 가끔 생각납니다.
+doing | Standing here. It's harder than it looks. || 여기 서 있습니다. 보기보다 어렵습니다.
+life | A monastery, very high up. Most of the teaching is stairs. || 아주 높은 산에 있는 절에서 왔습니다. 가르침은 거의 계단입니다.
+lara | Everybody has met before. That is the trouble with rebirth. || 누구나 언젠가 한 번은 만난 사이입니다. 윤회란 게 그렇습니다.
+any | A good question. I'll carry it back up the mountain. || 좋은 질문입니다. 산에 가지고 올라가겠습니다.
+any | I don't know. It took me thirty years to say that quickly. || 모르겠습니다. 이 말을 빨리 하는 데 삼십 년 걸렸습니다.
+any | The bell-ringers would have nine answers to that. || 종지기들이라면 대답을 아홉 개 했을 겁니다.
+
+== brother formal
+name | "Young brother." There was a younger one, but he grew. || 젊은 형제라고 부릅니다. 더 젊은 형제도 있었는데, 컸습니다.
+doing | Counting. Thirty-eight. || 세고 있습니다. 서른여덟.
+life | We live where the road stops. Then there are the stairs. || 길이 끝나는 데 삽니다. 거기서부터 계단입니다.
+lara | You walk like somebody who doesn't use doors. || 걸음걸이를 보니 문으로 안 다니시는 분 같습니다.
+any | Now I've lost count. || 아, 어디까지 셌는지 잊어버렸습니다.
+any | I'm told silence is also an answer. I find it short. || 침묵도 대답이라고 배웠습니다. 저한테는 좀 짧더군요.
+any | Ask my brother. He enjoys not knowing. || 저쪽 형제에게 여쭤보십시오. 모른다고 하기를 좋아합니다.
+
+== loafer plain
+name | Use my cousin's. He's got four. || 사촌 이름이라도 써. 걘 네 개나 되거든.
+doing | This. || 이거.
+life | Here and there. Mostly there. || 여기저기. 주로 저기.
+lara | Not me. The wall might. || 난 몰라. 벽은 알지도.
+any | Could be. || 그럴지도.
+any | Long answer, that. Nice day, though. || 그건 얘기하자면 길어. 날은 좋네.
+any | Ask me when I've finished. || 하던 거 끝나면 물어봐.
+
+== exterminator formal
+name | Nobody asks the name. They ask how soon. || 이름은 아무도 안 물어봅니다. 언제 오느냐고만 묻지요.
+doing | Listening. When it goes quiet, that's when you worry. || 듣고 있습니다. 조용해지면 그때가 문제입니다.
+life | The wife keeps hamsters. We don't talk shop at home. || 집사람이 햄스터를 키웁니다. 그래서 집에선 일 얘기를 안 합니다.
+lara | You're the lady who isn't bothered by spiders. They talk about you at the depot. || 거미 봐도 안 놀라신다는 그분이죠? 사무실에서 얘기 많이 들었습니다.
+any | Couldn't tell you. If it had six legs, I could. || 그건 모르겠습니다. 다리가 여섯 개면 알았을 텐데요.
+any | Shh. ...No. Carry on. || 쉿. ...아닙니다. 말씀하십시오.
+any | Not now, miss. One looks away, and that's how they get you. || 나중에 하시죠. 한눈팔면 당합니다.
+
+== butler formal
+name | The name belongs to the house, madam. I only polish it. || 이름은 모시는 댁의 것이지요. 저는 닦기만 합니다.
+doing | Taking the air, madam. I've brought my own tray. || 바람을 쐬고 있습니다. 쟁반은 제 걸 들고 나왔습니다.
+life | Fifty-one years in service. I had a Tuesday off in 1962. || 집사 일을 한 지 51년입니다. 1962년에 화요일 하루를 쉬었습니다.
+lara | One has heard of the house, madam. One has heard it from some distance. || 댁 이야기는 들었습니다. 이야기보다 소리가 먼저 들립니다만.
+any | I'm sure I couldn't say, madam. || 제가 말씀드릴 일은 아닌 듯합니다, 아가씨.
+any | Very good, madam. || 잘 알겠습니다, 아가씨.
+any | That would be a question for the footman. We let him go in 1971. || 그런 건 하인에게 물으셔야 하는데, 1971년에 내보냈습니다.
+
+== hunter old
+name | The moose had one for me. I never learned to spell it. || 사슴들이 붙여 준 이름이 있는데, 받아 적질 못했소.
+doing | Buying hooks. Then home before dark. It's quicker in the dark than I am. || 낚싯바늘 사고, 어둡기 전에 돌아가야지. 어두우면 놈이 나보다 빠르거든.
+life | Cabin. Stove. Door with marks on it. || 오두막 하나, 난로 하나, 자국 난 문 하나. 그게 다요.
+lara | I've seen your tracks. You land on both feet. Not many do. || 발자국은 봤소. 꼭 두 발로 떨어지더군. 흔치 않지.
+any | Never saw one. Heard it, though. || 본 적은 없소. 소리는 들었지.
+any | Depends how big it is. || 얼마나 크냐에 달렸소.
+any | Quiet a minute. ...Bus. || 잠깐 조용. ...버스였군.
+
+== masked polite
+name | There's a label, but it's on the inside. || 이름표가 있긴 한데, 가면 안쪽에 있어요.
+doing | Looking for the others. Or they're all here, and being very good about it. || 일행을 찾고 있어요. 벌써 다 여기 있는데 시치미 떼는 건지도 모르고요.
+life | My mother sewed this. She said it'd be no trouble. She's not speaking to me. || 어머니가 만들어 주셨어요. 금방 된다고 하셨는데, 지금은 저랑 말을 안 하세요.
+lara | I can see a plait. Is there somebody on the end of it? || 땋은 머리는 보여요. 끝에 누가 달려 있긴 한가요?
+any | Sorry? It's mostly echo in here. || 네? 안에서 울려서 잘 안 들려요.
+any | Was that to me, or to the postbox? || 저한테 하신 말씀이에요, 우체통한테 하신 말씀이에요?
+any | I nodded. You couldn't tell, could you? || 방금 고개를 끄덕였는데, 티 안 났죠?
+
+== salesman polite
+name | Honest somebody. It's on the van, under the other names. || 정직한 아무개요. 트럭에 쓰여 있어요. 다른 이름들 밑에.
+doing | Selling history, love. By the pound. || 역사를 팔고 있죠, 아가씨. 무게로 달아서.
+life | Born on the coast. Don't tell the pharaoh. || 바닷가 출신이에요. 파라오한테는 비밀이고.
+lara | You're in the trade, aren't you? I can tell by the boots. No discount. || 같은 업계 분이죠? 부츠 보면 알아요. 할인은 안 돼요.
+any | That's extra. || 그건 따로 돈 받아요.
+any | It's cursed, that's all I'll say. Two for a fiver. || 저주받은 물건이라는 것까지만 말해 두죠. 두 개에 5파운드.
+any | Are you buying, or are you from the council? || 사실 거예요, 아니면 시청에서 나오셨어요?
+
+== grocer polite
+name | It's on the van, and on the apples. I ordered too many stickers. || 트럭에도 있고 사과에도 있어요. 스티커를 너무 많이 맞췄거든요.
+doing | Weighing. No thumb on the scale, look. || 저울질하죠. 보세요, 엄지는 안 올렸어요.
+life | Up at three. Four children, and not one of them eats greens. || 세 시에 일어나요. 애가 넷인데 채소 먹는 애가 하나도 없어요.
+lara | Course I do. You're the biscuits. || 그럼요. 그 비스킷 아가씨잖아요.
+any | Couldn't tell you, love. The carrots are good. || 그건 모르겠고, 당근이 좋아요.
+any | I'll ask your butler, Thursday. || 목요일에 집사 양반한테 물어볼게요.
+any | Do you want a bag for that? || 봉투 드려요?
+
+== tourist old
+name | It's inside the hat, ma'am. My sister sews them in. || 모자 안에 적혀 있소. 누이가 식구들 모자마다 이름을 꿰매 놔서.
+doing | Seeing the sights. I've seen the pigeons three times. || 구경하는 중이오. 비둘기 있는 데만 세 번 봤소.
+life | I'm from Nebraska, ma'am. Flat as a plate. You folks keep putting hills in the way. || 네브래스카에서 왔소. 접시처럼 평평한 곳이오. 여긴 자꾸 언덕이 나오는구먼.
+lara | Are you in the leaflet? || 혹시 안내서에 나오는 분이오?
+any | It doesn't say that in the leaflet. || 안내서엔 그런 말 없던데.
+any | Could you say that slower, ma'am? I've only been over here since Monday. || 천천히 좀 말해 주시오. 월요일에 와서 아직 귀가 안 트였소.
+any | Well now. How old is it? || 허, 그건 몇 년 된 거요?
+
+== explorer polite
+name | It was on the sledge. The sledge is still there. || 썰매에 적어 놨는데, 썰매를 두고 왔어요.
+doing | Sweating, mostly. || 주로 땀을 흘리고 있어요.
+life | My wife says I'm a draught with a beard. || 아내는 저더러 수염 달린 찬바람이래요.
+lara | I'm bad at faces. It's all goggles down there. || 얼굴은 잘 몰라요. 거긴 다들 고글을 쓰고 있어서.
+any | I'd need to see it frozen. || 얼려서 보여 주시면 알 것 같은데요.
+any | There's a slide about that. It's white. || 그것도 슬라이드가 있어요. 하얀 거요.
+any | Penguins never ask. I miss that. || 펭귄은 질문을 안 해요. 그게 그리워요.
+
+== colonel old
+name | "Colonel" will do, my dear. Nobody living uses the other. || 대령이면 되오. 이름으로 부르던 사람들은 이제 없소.
+doing | Being on time. It's the last thing I'm still good at. || 시간을 지키는 중이오. 아직 잘하는 건 이것뿐이라서.
+life | The garden was my wife's. I've the names of the roses written down. || 정원은 집사람이 가꾸던 거요. 나는 장미 이름만 적어 두었지.
+lara | You've your father's chin. And better aim, thank God. || 턱이 아버님을 닮았소. 사격은 안 닮아서 다행이고.
+any | Speak up. I stood next to a howitzer for a year. || 크게 말하시오. 일 년 동안 대포 옆에 서 있던 귀요.
+any | In my day one sent a runner to ask that. || 우리 때는 그런 걸 물으려면 전령을 보냈소.
+any | Carry on. || 계속하시오.
+
+== dealer formal
+name | On which invoice? || 어느 송장에 적힌 이름 말씀이십니까?
+doing | Admiring. It's what one does before one mentions the price. || 감상하고 있습니다. 값을 묻기 전에 꼭 거치는 순서지요.
+life | Paris. Geneva. A small boat. One must be from somewhere when they ask. || 파리, 제네바, 작은 배 한 척. 누가 물으면 어디 출신이긴 해야 하니까요.
+lara | Everybody in the trade knows you, Mademoiselle. You are why we get up early. || 이 업계에서 크로프트 양을 모르면 안 되지요. 저희가 일찍 일어나는 이유신데요.
+any | How much? || 얼마입니까?
+any | I didn't hear the question. I'd be glad if you hadn't asked it. || 못 들은 걸로 하겠습니다. 안 물으신 걸로 해 주시고요.
+any | There are two answers. The second has a price. || 대답은 두 가지입니다. 두 번째는 유료고요.
+
+== docker polite
+name | They called me "Oi". It carries over water. || 다들 '어이'라고 불렀어요. 바다에선 그게 제일 잘 들려서.
+doing | Relaxing. I've got a list. || 쉬는 중이에요. 뭘 하고 쉴지 목록도 만들어 왔어요.
+life | Two weeks out, two weeks home, for nineteen years. The kids think I'm twins. || 2주 나가 있고 2주 집에 있기를 19년 했어요. 애들은 제가 쌍둥이인 줄 알아요.
+lara | No. But I never met anybody ashore with that many buckles. || 아뇨. 근데 육지에서 버클을 그렇게 많이 단 분은 처음 봐요.
+any | Don't know. We had a man for that. || 몰라요. 그런 건 담당이 따로 있었어요.
+any | What? Sorry. I'm used to more wind. || 네? 죄송해요. 바람 소리가 없으니까 오히려 안 들려요.
+any | Is the floor all right where you are? || 거기 바닥은 괜찮아요? 안 흔들려요?
+
+== deckhand polite
+name | It's on my kitbag. My mate's got my kitbag. || 가방에 적혀 있는데, 가방을 동료가 갖고 있어요.
+doing | Waiting for the tide. It never waited for me. || 물때 기다려요. 물때는 절 기다려 준 적이 없지만.
+life | My mum thinks I'm the purser. || 어머니는 제가 사무장인 줄 아세요.
+lara | Do you swim at all? Just asking. For a mate. || 혹시 수영하세요? 그냥요. 동료가 궁금해해서.
+any | You'd have to ask my mate. He sees things. || 그건 제 동료한테 물어보세요. 걔는 별걸 다 보거든요.
+any | They don't pay me enough to know that. || 그런 것까지 알 만큼 월급을 안 줘요.
+any | Could be. The sea's full of could be. || 그럴 수도 있죠. 바다에선 다 그럴 수도 있거든요.
+
+== constable formal
+name | It's on the tag, ma'am. I'm told not to say it out loud. || 이름표에 있습니다. 소리 내서 말하지는 말라고 합니다.
+doing | Standing at ease, ma'am. It takes practice. || 쉬어 자세로 서 있습니다. 연습이 필요합니다.
+life | Folks back home think it's a weather station. || 고향 식구들은 제가 기상 관측소에서 일하는 줄 압니다.
+lara | It's the boots, ma'am. It'll come to me. || 부츠 때문에 그럽니다. 거의 생각날 것 같은데.
+any | I'd have to ask the sergeant. He'd have to ask somebody he can't name. || 중사님께 여쭤봐야 합니다. 중사님은 말 못 할 분께 여쭤봐야 하고요.
+any | I can't confirm that, ma'am. I can confirm the date. || 확인해 드릴 수 없습니다. 오늘 날짜는 확인해 드릴 수 있습니다.
+any | No, ma'am. Yes, ma'am. Which would you like? || 아닙니다. 네. ...어느 쪽이 좋으십니까?
+
+== sergeant formal
+name | Sergeant. The rest is blacked out. || 중사입니다. 나머지는 검은 줄로 지워져 있습니다.
+doing | Nothing, ma'am. I've got orders for it. || 아무것도 안 합니다. 그러라는 명령을 받았습니다.
+life | Married. She isn't cleared to know where I work either. || 결혼했습니다. 아내도 제가 어디서 일하는지는 알 자격이 없습니다.
+lara | I've seen a drawing. It was mostly plait. || 몽타주는 봤습니다. 거의 땋은 머리만 그려져 있더군요.
+any | You'd need clearance to ask that. || 그건 물어볼 자격부터 필요합니다.
+any | Put it in writing. Three copies. We'll lose two. || 서면으로 세 부 내십시오. 두 부는 저희가 잃어버립니다.
+any | I'd write that down, but then it would exist. || 적어 두고 싶지만, 적으면 있었던 일이 됩니다.
+
+== musician polite
+name | It's on the case. Under the stickers from places that asked me to leave. || 악기 가방에 있어요. 쫓겨난 동네 스티커들 밑에요.
+doing | Tuning. It sounds like playing. I get more for it. || 조율 중이에요. 연주인 줄 알고 돈을 더 주시더라고요.
+life | A tent, a van, and my father's half of the tune. || 천막에서 자고 차로 다녀요. 곡은 아버지한테 반쪽만 물려받았고요.
+lara | You'd make a tune. Quick, with a lot of jumps in it. || 곡으로 만들면 어울리겠어요. 빠르고, 음이 막 뛰어다니는 걸로.
+any | I could hum it. || 흥얼거려 볼 순 있어요.
+any | That's a different song. || 그건 다른 노래인데요.
+any | Sorry, I was counting the rests. || 죄송해요. 쉼표를 세고 있었어요.
+
+== drifter plain
+name | Had one. Swapped it for a coat. || 있었지. 외투랑 바꿨어.
+doing | Sitting. Somebody has to. || 앉아 있지. 누군가는 해야 하는 일이야.
+life | You pay the rent in noise down here. It's fair. || 여긴 집세를 소음으로 내. 그만하면 공평하지.
+lara | I said. Holes. || 말했잖아. 구멍.
+any | Train'll be along in a minute. Then it won't matter. || 좀 있으면 기차 와. 그럼 어차피 안 들려.
+any | Ask the pigeons. They were here first. || 비둘기한테 물어봐. 쟤들이 먼저 왔어.
+any | Used to know that. || 예전엔 알았는데.
+
+== plumber polite
+name | I'm in the book, under "Emergency". || 전화번호부에 '긴급'으로 나와 있어요.
+doing | Looking for a valve. They say nobody makes that size. Somebody does. || 밸브 찾고 있어요. 그런 크기는 안 나온대요. 나오거든요.
+life | My own tap's dripped for two years. || 우리 집 수도꼭지는 이 년째 새고 있어요.
+lara | Lady Croft. I know your pipes better than your face. || 크로프트 아가씨잖아요. 얼굴보다 배관을 더 잘 알죠.
+any | Could be the washer. || 패킹 문제일 수도 있어요.
+any | Ooh. That'll cost you. || 어이구. 그건 돈 좀 들겠는데요.
+any | I'd have to take the wall off to tell you. || 그건 벽을 뜯어 봐야 알아요.
+
+== traveller polite
+name | It was painted on the boat. || 배에 페인트로 써 놨었는데요.
+doing | Looking at the sea. We're not speaking. || 바다를 보고 있어요. 지금 서로 말 안 하는 사이예요.
+life | I lived on the boat. So, out there. Somewhere moving. || 배에서 살았어요. 그러니까 집은 지금 저기 어디쯤이요.
+lara | No. But I'd trust you with a rope. || 아뇨. 그래도 밧줄은 맡길 수 있을 것 같네요.
+any | It's out past the pier by now. || 지금쯤 잔교 너머까지 갔을걸요.
+any | I had a chart for that. || 그건 해도에 표시해 뒀었는데.
+any | Everything's a long story when you're wet. || 젖어 있으면 뭐든 긴 얘기가 돼요.
+
+== stranger old
+name | It's changed a little since. || 그때랑은 좀 달라졌소.
+doing | Waiting. He says it's only one more layer. || 기다리는 중이오. 한 겹만 더 파면 된다는데.
+life | A cold place. Good people. Fewer every week. || 추운 데였소. 사람들은 좋았지. 매주 줄어서 그렇지.
+lara | You've had one in your hand. It shows. || 그쪽도 손에 쥐어 본 적 있군. 보면 알지.
+any | It's humming again. Don't you hear it? || 또 웅웅거리는데. 안 들리쇼?
+any | Ask me in the dark. I'm brighter then. || 어두울 때 물어보쇼. 그땐 내가 좀 더 밝으니까.
+any | Don't touch the sleeve. || 소매는 만지지 마쇼.
+
+== mechanic polite
+name | It's on the overalls. Under the oil. || 작업복에 있어요. 기름 밑에.
+doing | Writing out your bill. It's got chapters. || 아가씨 청구서 쓰고 있어요. 1장, 2장으로 나눠서요.
+life | My wife goes by bicycle. She says one of us should know peace. || 아내는 자전거만 타요. 둘 중 하나는 평화로워야 한다면서.
+lara | By ear. Third gear, all the way down from the top road. || 소리로 알아요. 윗길부터 계속 3단으로 내려오시잖아요.
+any | Is it making a noise? What sort of noise? || 소리가 나요? 어떤 소리요?
+any | That'll be the previous owner. || 그건 전 주인 탓이에요.
+any | Thursday. I don't know what it is, but it'll be Thursday. || 목요일이요. 뭔지는 모르겠지만 목요일에 돼요.
+
+== guard formal
+name | I'm not supposed to give that out. It's on the badge. || 알려 드리면 안 됩니다. 명찰에 있습니다.
+doing | Guarding, madam. You've just walked into it. || 경비 서고 있습니다. 방금 그 한가운데로 걸어오셨고요.
+life | The wife says I stand like this in the kitchen. || 집사람 말로는 부엌에서도 이러고 서 있답니다.
+lara | There's a photograph in the hut, madam. It's taken from above, so I can't be sure. || 경비실에 사진이 한 장 있는데, 위에서 찍은 거라 확실치가 않습니다.
+any | I can't discuss the locks. All four of them. || 자물쇠 얘기는 할 수 없습니다. 네 개라는 것도요.
+any | No comment. It's my favourite part of the job. || 드릴 말씀 없습니다. 이 일에서 제가 제일 좋아하는 대목입니다.
+any | Is that a rucksack, madam? How much does it hold? || 그거 배낭입니까? 얼마나 들어가죠?
+
+== fishmonger polite
+name | Shout "haddock". I always turn round. || '대구!' 하고 불러요. 그럼 꼭 돌아봐요.
+doing | Shouting, love! It's mostly shouting! || 소리 지르고 있죠! 이 일은 거의 소리 지르는 거예요!
+life | Nobody sits next to me on the bus. I like it. || 버스에서 제 옆엔 아무도 안 앉아요. 편하고 좋죠.
+lara | Never forget a customer! Forget the fish, sometimes. || 손님 얼굴은 안 잊어요! 생선은 가끔 잊어도.
+any | Can't hear you! Cod? || 안 들려요! 대구요?
+any | That's not about fish, is it? Then I don't know. || 생선 얘기 아니죠? 그럼 몰라요.
+any | Lovely! Shall I wrap it? || 좋죠! 싸 드려요?
+
+== watchman polite
+name | Hang on. ...No. It usually comes back about four. || 잠깐만요. ...아, 네 시쯤 되면 생각나요.
+doing | Being awake. It's like work, only unpaid. || 깨어 있는 중이에요. 일이랑 비슷한데 돈은 안 나와요.
+life | My wife's on days. It's a very good marriage. We write. || 아내는 낮 근무예요. 사이는 아주 좋아요. 쪽지로요.
+lara | Are you real? I've started asking first. || 진짜 사람이세요? 요즘은 먼저 확인하거든요.
+any | Didn't I just answer that? Or was it yesterday? || 그거 방금 대답하지 않았나요? 어제였나.
+any | Sorry. I blinked, and it was a long one. || 죄송해요. 눈을 한번 깜빡였는데, 좀 길었어요.
+any | Leave me a note. I'll see it at ten. || 쪽지로 남겨 주세요. 열 시에 볼게요.
+
+== welder polite
+name | Nobody's seen my face, so I go by the mask. || 제 얼굴을 본 사람이 없어서, 그냥 마스크로 통해요.
+doing | Rail four. Again. || 4번 난간이요. 또.
+life | My dad put half of these up. I put them up again. || 이 난간 절반은 아버지가 세우셨어요. 저는 다시 세우고요.
+lara | I've a pair of boot prints on my bench. Would you mind lifting a foot? || 작업대에 부츠 자국 본을 떠 놨거든요. 발 한번 들어 보실래요?
+any | Don't look at the light. That's all I ever get to tell people. || 불꽃 보지 마세요. 제가 사람들한테 하는 말은 이게 다예요.
+any | What? Let me lift the visor. ...No, still don't know. || 네? 마스크 좀 올리고요. ...아뇨, 그래도 모르겠네요.
+any | If it's metal, I can join it. If it isn't, it's not my problem. || 쇠면 붙여 드려요. 쇠가 아니면 제 일이 아니고요.
+
+== mountaineer polite
+name | It's in the book at the top. Page one. And page two, for the hat. || 꼭대기 방명록에 있어요. 첫 장에요. 두 번째 장은 모자 때문에 썼고요.
+doing | Getting my breath back. It's still on its way down. || 숨 고르고 있어요. 숨은 아직 내려오는 중이거든요.
+life | I grew up somewhere with no hills at all. This is what comes of it. || 언덕 하나 없는 동네에서 자랐어요. 그래서 이렇게 됐죠.
+lara | You're the one who goes up without a rope. Please don't tell me about it. || 밧줄 없이 올라가시는 분이죠? 제발 얘기하지 마세요.
+any | It looks nearer from down here. Everything does. || 밑에서 보면 가까워 보여요. 뭐든 그래요.
+any | I'd want to sit down before I answered that. || 그건 앉아서 대답하고 싶은데요.
+any | Have you got gloves? || 장갑은 있으세요?
+
+== furtrader polite
+name | Depends. Is it about the moths? || 글쎄요. 좀나방 때문에 오신 거예요?
+doing | Brushing the stock. Some of it brushes back. || 물건에 빗질하고 있어요. 가끔은 그쪽에서도 해 줘요.
+life | I'm from somewhere with proper winters. || 겨울이 제대로 있는 데서 왔어요.
+lara | The lady in shorts. You're very bad for business. || 반바지 아가씨죠. 저희 장사엔 아주 안 좋은 분이에요.
+any | Feel that. No, go on, feel it. || 만져 보세요. 아니, 진짜로 만져 보시라니까요.
+any | I can do you that in mink. Well. In brown. || 밍크로 해 드릴게요. 뭐, 밍크색으로.
+any | No refunds. If it moves, that's natural. || 환불은 안 돼요. 움직이는 건 정상이고요.
+
+== woodcutter old
+name | The wife calls me "Boots". On account of the floor. || 집사람은 '장화'라고 부르오. 마룻바닥 때문에.
+doing | Selling trees. Stand still long enough and they sell themselves. || 나무 파는 중이오. 가만히 서 있으면 알아서들 사 가더군.
+life | A hut in the woods. The woods are further off than they were. My doing. || 숲속 오두막에 살지. 숲이 예전보다 멀어졌소. 내 탓이지만.
+lara | You're from the house with the tray. || 그 쟁반 나오는 집 아가씨 아니오.
+any | Couldn't say. I know trees. || 모르겠소. 난 나무만 알아서.
+any | Count the rings. || 나이테를 세어 보시오.
+any | That'd burn well. || 그거 불 잘 붙겠는데.
+
+== colin polite
+name | Colin Zander, water board. There's a badge somewhere under the waterproofs. || 수도국 콜린 잰더예요. 우비 밑에 명찰도 있어요.
+doing | Reading meters. They never write back. || 검침하고 있어요. 읽어 줘도 답장은 없네요.
+life | I was born in a wet August. I've kept a chart since. || 비 많은 8월에 태어났어요. 그때부터 강수량을 적고 있죠.
+lara | Croft, isn't it? Quarterly bill. Comes in a box. || 크로프트 씨죠? 분기 요금 고지서가 상자로 나가는 댁이요.
+any | I can only tell you that in litres. || 그건 리터로만 말씀드릴 수 있어요.
+any | That's sewerage. Different floor. || 그건 하수과예요. 층이 달라요.
+any | Let me look at the chart. ...It says "damp". || 표 좀 볼게요. ...'습함'이라고 돼 있네요.
+
+== bram polite
+name | Bram Thorne. It's on every barrel, facing the wall. || 브램 손이에요. 통마다 써 놨는데, 다 벽 쪽을 보고 있네요.
+doing | Selling a little, tasting a little. The books don't balance. || 조금 팔고 조금 맛보고 있어요. 장부가 안 맞아요.
+life | There were Thornes on that hill before there were apples. || 저희 집안은 사과나무보다 먼저 그 언덕에 살았어요.
+lara | Everyone round our way does, miss. The geese don't, so mind the yard. || 저희 동네에선 다들 알죠. 거위들은 모르니까 마당에선 조심하세요.
+any | Ask me after a glass. || 한 잔 마신 다음에 물어보세요.
+any | My father would have known. He'd not have told you. || 아버지라면 아셨을 텐데. 말씀은 안 해 주셨겠지만.
+any | Leave it alone and it'll clear. || 가만히 두면 맑아져요.
+
+== amina polite
+name | Amina Ndiaye. On the radio I'm just "the light". || 아미나 은디아예예요. 무전에선 그냥 '등대'고요.
+doing | Shopping. Lamp oil, biscuits. The biscuits are for the gull. || 장 보러 나왔어요. 등유랑 비스킷이요. 비스킷은 갈매기 거고요.
+life | One kettle, one bed, a hundred and twelve steps. Nobody drops in by accident. || 주전자 하나, 침대 하나, 계단 백열두 개요. 지나가다 들르는 사람은 없어요.
+lara | I've seen you go by. I write down everything that goes by. || 지나가시는 거 봤어요. 지나가는 건 다 적어 두거든요.
+any | I could signal it to you, if that helps. || 불빛으로 신호를 보내 드릴까요?
+any | The sea never answers that one either. || 그건 바다도 대답을 안 해 주더라고요.
+any | Say it again when the horn's stopped. || 뱃고동 그치면 다시 말해 주세요.
+
+== desmond plain
+name | Desmond Neville. You didn't hear it from me. || 데즈먼드 네빌. 나한테 들었다고는 하지 마.
+doing | Listening. That's all I'm allowed to say. || 듣고 있어. 거기까지만 말할 수 있어.
+life | One wireless, two aerials, and a kettle I don't entirely trust. || 무전기 하나, 안테나 둘, 그리고 영 수상한 주전자 하나.
+lara | You've a call sign. I gave it to you. "Bang." || 자네 호출 부호도 있어. 내가 붙였지. '쾅'이야.
+any | Say again, over. || 다시 말해 봐, 이상.
+any | You're breaking up. || 감도가 안 좋아.
+any | That's classified till 2021. Come back then. || 그건 2021년까지 기밀이야. 그때 다시 와.

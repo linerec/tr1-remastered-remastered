@@ -1,0 +1,388 @@
+# The island goes down. Six shots to the original's clock; then the way home, which it never had.
+# Set `island` as in pyramid.film: 0 0 0 the middle of the hill, south (-z) the long beach, east (+x) the point the yacht comes round, the sea at y 0.
+film end
+title The Way Home | 집으로 가는 길
+shown After the Great Pyramid, before the credits. | 대피라미드를 마치면 크레딧 전에 나옵니다.
+plays stage pyramid_end
+instead END
+version home | With the way home | 집으로 가는 길까지 | !flag end_island
+version island | Only the island | 섬까지만 | flag end_island
+
+cast lara lara outfit expedition         # what she wears in the levels: this begins at the Great Pyramid, not at home
+cast shell own shell
+cast rubble own shell scale .55          # rock out of the inside, three sizes with the shell's own
+cast rubble2 own shell scale .8
+cast gold own gold
+cast column own column
+cast yacht own yacht                     # hers for the afternoon; on the stern PRIOR ENGAGEMENT. Clips `afloat`, `under_way`, `sinks`
+cast palm own palm                       # clips `wind`, `gale`, `torn`
+cast winston game 2 WINSTON without 16    # his tray stays at home
+cast tflask own tea_flask
+cast cup own tea_cup
+cast cup2 own tea_cup
+cast served own tea_served
+cast saucer own tea_saucer
+cast purser person railway 3
+cast callum game 3 PUNK1 when companion callum
+cast geoffrey game 1 MERCENARY3 when companion geoffrey
+cast burnt own yacht_burnt               # what is left of her
+cast leaf own palm_leaf
+cast leaf2 own palm_leaf
+cast flask own flask                     # with two cups on a bollard
+
+set island
+air hour 16.4 cloud .3 fog .02 wind .45 from 230 snow 0 rain 0 day 172 sun 215 27 sea 0 waves .35
+
+# 1. One flight: from the beach over the palms to the top, over it, and back and up until the island is small. The column goes in; the first blow.
+shot 1 12000
+  fade in 700
+  fly 0 1.0 4 13 -330 2 44 0 > .14 1.0 4 15 -272 2 45 0 > .25 1.05 1 27 -190 0 52 0 > .335 1.15 -14 50 -92 0 63 0 > .42 1.05 -34 78 -62 0 60 0 > .50 1.0 -58 95 -112 0 47 0 > .62 1.0 -76 98 -158 2 40 0 > 1 1.1 -70 92 -150 2 40 0
+  expose .85
+  path shell 0 0 0 0 0
+  act shell burst from 9
+  path gold 0 0 0 0 0
+  act gold breathe loop
+  act gold gasp at 6700 blend 400
+  path column 0 0 59 0 0
+  act column up loop
+  act column dies at 6700 blend 0
+  hide column at 7700
+  fx glow 0 6900 at 0 62 0 size 30 strength .7 colour 9fd8ff
+  light column at 0 78 0 reach 260 colour a8dcff power 2.6 flicker .15 for 6900
+  fx glow 7800 1500 at 0 63 0 size 60 strength 1 colour ffe2b0
+  fx dust 7850 4100 at 0 62 0 size 16 spread 14 count 80 strength .7 colour 9a7850
+  fx sparks 7800 1800 at 0 62 0 size 30 strength .8
+  fx fire 8000 4000 at 0 60 0 size 12 strength .7
+  light heart at 0 50 -4 reach 120 colour ffb040 power 0 > 8 flicker .3 from 8000
+  shake 7800 .5 900
+  sound column 0 .9
+  sound column_dies 6700 1
+  sound blow_far 7800 .9
+  sound gold_groans 8800 .9
+  sound waves 0 .35
+  music end_run 0
+
+# 2. She runs at us; the hill goes; she is gone to the left and we are still looking.
+shot 2 8500
+  path lara 0 48.4 -126.4 153 > .635 56.2 -141.7 153 > 1 56.2 -141.7 153
+  act lara e_run at 0 loop
+  act lara e_fall at 5400 blend 130
+  look lara 0 60 0 at 2700
+  look lara lens at 3900
+  face lara 0 engage > .32 glance > .46 engage
+  cam 0 world 1.6 60.3 4.75 -149.2 46.0 8.6 -118 > 60.0 4.70 -148.4 46.4 8.0 -118
+  ease no
+  hand .35
+  path palm 0 64.6 -141.5 200
+  act palm gale loop
+  path shell 0 0 0 0 0
+  act shell burst from 9
+  path rubble 0 0 0 0 0
+  hide rubble
+  show rubble at 5600
+  act rubble burst at 5600
+  path gold 0 0 0 0 0
+  act gold broken at 5600 blend 0
+  fx fire -3000 11500 at 0 60 0 size 12 strength .8
+  fx flash 5600 260 at 0 55 0 size 200 strength .9
+  fx glow 5600 2900 at 0 52 0 size 120 strength 1 colour ffe9b8
+  fx fire 5650 2850 at 0 44 0 size 26 spread 18 count 90 strength 1
+  fx glow 6250 1600 at -8 40 -14 size 80 strength 1 colour ffc36a
+  fx sparks 5600 2900 at 0 52 0 size 70 strength 1
+  fx dust 5700 2800 at 0 30 0 size 34 spread 50 count 160 strength .8 colour 9a7850
+  fx dust 6050 2450 at 10 4 -72 to 44 2 -124 size 12 spread 52 count 240 strength .9 colour b08e60
+  fx kick 0 5500 on lara size .5 strength .8 colour c8a878
+  light heart at 0 48 -6 reach 210 colour ffc060 power 3 > 8 flicker .4
+  shake 5600 1.4 1600
+  sound steps_sand_run 0 .9
+  sound breath_run 0 .6
+  sound blow_near 5600 1
+  sound gold_rain 6200 .8
+
+# 3. From behind, at her shoulder: down the beach, into the water, and the boat is small. Cut on the dive.
+shot 3 5600
+  path lara 0 77.9 -183.6 153 > .86 84.95 -197.4 153 > 1 85.6 -198.7 153
+  act lara e_run at 0 loop
+  act lara e_dive at 4150 blend 130
+  path yacht 0 112 -.3 -250 62
+  act yacht afloat loop
+  path gold 0 0 0 0 0
+  act gold broken from 9
+  cam 0 world 1.35 76.6 3.75 -179.6 92 1.7 -211 > 82.9 1.45 -190.8 112 1.2 -232
+  ease no
+  hand .30
+  fx kick 0 2300 on lara size .5 strength .8 colour c8a878
+  fx splash 2300 2600 on lara size 1.0 strength .8
+  fx splash 4650 950 on lara size 2.6 strength 1
+  fx ripples 2300 3300 on lara size 4 strength .8
+  light fire at 0 48 -6 reach 260 colour ffc060 power 3 flicker .5
+  sound steps_sand_run 0 .9
+  sound waves 0 .5
+  sound swim_crawl 2300 .9
+  sound blow_far 1500 .45
+  sound rumble_far 0 .5
+
+# 4. Over the rail; the fire behind us paints the white side.
+shot 4 5200
+  path yacht 0 112 -.3 -250 62 > .45 112 -.3 -250 62 > .78 112 -.02 -250 62          # her stern would dip 10 cm under the water just then (film4/stern4.py)
+  act yacht afloat loop
+  path lara in yacht.stern 0 0 -.37 -.40 0 > .20 0 .16 -.17 0 > .30 0 .18 -.16 0 > 1 0 .18 -.08 0        # she rides with the platform at her stern
+  act lara e_climb at 0
+  act lara e_duck at 3700 blend 260
+  cam 0 world 1.9 110 1.5 -266.5 103.9 1.9 -255 > 109 1.5 -265.4 103.4 1.9 -255
+  hand .30
+  air hour 17.6 sun 235 7
+  light fire at 60 30 -170 reach 260 colour ff9a40 power 5 > 12 flicker .6
+  fx splash 0 900 on lara size 1.2 strength .8
+  sound water_off 300 .8
+  sound hull_knock 1500 .7
+  sound blow_far 700 .8
+  sound blow_far 2300 .9
+  sound engine_start 3900 .9
+
+# 5. The island from the sea. The yacht comes round the point and tears past; then silence; then all of it.
+shot 5 13900
+  cam 0 world 1.15 190 2.6 -330 70 21 -110 > 190 2.5 -330 74 19 -114
+  ease no
+  hand .25
+  path yacht 0 196 0 -170 200 > .14 205 0 -196 186 > .205 201.5 0 -262 184 > .235 199 .3 -300 184 > .285 194.5 .2 -345 188 > .40 172 0 -420 200          # past the lens on its right, 3.0 m off at the nearest (film4/pass5.py)
+  act yacht under_way loop
+  fx spray 0 5200 on yacht.bow size 2.4 strength .5
+  fx glow 400 1700 at 0 55 0 size 150 strength 1 colour ffe9b8
+  fx fire 400 2400 at 0 46 0 size 30 spread 22 count 90 strength 1
+  fx sparks 400 2600 at 0 50 0 size 110 strength 1
+  fx glow 3200 1500 at 30 34 -40 size 110 strength 1 colour ffd9a0
+  fx fire 3200 1700 at 26 30 -36 size 24 spread 16 count 70 strength 1
+  fx smoke 4600 5000 at 0 60 0 size 60 strength .7
+  path shell 0 0 0 0 0
+  act shell burst from 9
+  path gold 0 0 0 0 0
+  act gold broken from 6
+  fx smoke -6000 11000 at 0 58 0 size 40 strength .6
+  act gold gone at 8900 blend 0
+  path rubble 0 0 0 0 0
+  act rubble burst at 400
+  path rubble2 0 0 0 0 140
+  hide rubble2
+  show rubble2 at 8900
+  act rubble2 burst at 8900
+  air hour 16.8 sun 222 22
+  # the last one
+  fx flash 8900 700 at 0 30 0 size 300 strength 1
+  fx glow 8900 3600 at 10 26 -40 size 420 strength 1 colour fff4dc
+  fx fire 8900 2600 at 6 24 -30 size 60 spread 60 count 160 strength 1
+  fx dust 9000 4900 at 10 14 -90 size 80 spread 130 count 260 strength 1 colour 9a7850
+  fx smoke 9300 4600 at 0 40 0 size 70 spread 60 count 160 strength 1
+  fx dust 9300 4600 at 40 1 -150 size 46 spread 150 count 220 strength 1 colour a08058
+  fx steam 9500 4400 at 30 0 -130 size 34 spread 190 count 260 strength .9 colour f2f5f6
+  fx spray 9300 4600 at 40 0 -160 size 40 spread 170 count 160 strength .8
+  # what comes over the water at the lens: steam and spray, low and wide
+  fx steam 10000 3900 at 80 0 -205 to 182 2 -320 size 26 spread 60 count 300 strength 1 colour f2f5f6
+  fx spray 10300 3600 at 96 0 -224 to 186 1 -326 size 18 spread 44 count 260 strength 1
+  fx steam 11600 2300 at 150 2 -284 to 190 3 -330 size 16 spread 26 count 160 strength 1 colour ffffff
+  path palm 0 120 8 -210 0 > .66 120 8 -210 0 > .74 176 17 -318 220
+  act palm torn at 9000 loop
+  shake 400 .6 900
+  shake 8900 2 2600
+  light heart at 0 40 -20 reach 300 colour ffd080 power 6 > 3 flicker .5 for 8900
+  sound blow_near 400 .9
+  sound yacht_pass 2600 1
+  sound calm_after 5600 .6
+  sound waves 5600 0          # a loop runs on over the cuts until gain 0 ends it (SOUND): from here nothing but the sea
+  sound rumble_far 5600 0
+  sound blow_last 8900 1
+  sound ash_on_water 11000 .7
+  expose 1 > 1.15
+  fade white out 420
+
+# 6. She does not look back. Somebody asks.
+shot 6 10800
+  fade white in 700
+  air hour 17.9 cloud .35 wind .3 waves .45 sun 262 6
+  hide shell
+  hide gold
+  path yacht 0 420 0 -560 135 > .10 430 0 -570 135 > .5 447 0 -587 135 > 1 469 0 -609 134      # small, but there until the end
+  act yacht under_way loop
+  fx spray -2000 12800 on yacht.stern size 2.2 strength .5
+  cam 0 yacht 1.0 0 9 -19 0 3 6 > 0 9.4 -24 0 3 20
+  cam .10 world 1.1 412 13 -551 520 1 -655 > 408 15 -548 620 0 -748
+  ease out
+  lead 2600
+  say coastguard|radio, wide awake for once|Vessel leaving the exclusion zone, this is Kingsmere Coastguard. Do you require assistance?|통제 해역에서 나오는 선박, 여기는 킹스미어 해안경비대. 도움이 필요합니까?
+  say lara|dry, tired, into a hand microphone|No, thank you. It's all behind me.|아뇨, 괜찮아요. 다 지나갔어요.
+  sound engine_far 0 .7
+  sound radio_open 2300 .7
+  if flag end_island
+    fade out 1500
+  end
+  if !flag end_island
+    fade out 700
+  end
+
+# ---- the way home: the town itself, Ocean Quay before sunrise. 0 0 0 is the east edge of the pier where the supply boat lies when she lies
+# there; z to the land (west: cranes and the great liner behind them), x along the quay to the north; at low tide the water is 5.9 m down.
+set kingsmere
+air game hour 6.35
+origin 530.8 0 -180 270
+
+# 7. Before the sun. What is left of a very expensive boat.
+shot 7 7600
+  expose 1.35
+  when !flag end_island
+  fade in 900
+  cam 0 burnt 1.2 7.2 1.5 2.5 -1.5 2.0 7 > 6.0 2.9 -8.5 -1.2 2.9 14
+  ease out
+  hand .15
+  path burnt 0 -128 -5.9 -58 66 > 1 -84 -5.9 -38 66
+  act burnt under_way loop speed .4
+  path lara in burnt.helm 0 0 0 0 0
+  act lara e_steer loop
+  path leaf in burnt.rail 0 0 0 0 0
+  fx spray 0 7600 on burnt.bow size 2.4 strength .2 colour f4fbff
+  caption 1400 5000 Kingsmere. A few days later, a little before breakfast. | 킹스미어. 며칠 뒤, 아침 먹기 조금 전.
+  sound harbour_dawn 0 .8
+  sound calm_after 0 0
+  sound gulls_first 1800 .6
+  sound engine_tired 0 .8
+  music home_quay 0
+
+# 8. He has been here since five. So has the flask.
+shot 8 5800
+  expose 1.35
+  when !flag end_island
+  cam 0 world 1.9 2.6 1.45 -.55 -.35 1.42 2.3 > 2.35 1.5 -.35 -.3 1.42 2.3
+  focus 4.2 .6
+  hand .06
+  path winston 0 0 2.4 205
+  act winston e_watch at 0
+  act winston e_pour at 3000 blend 350
+  path tflask 0 -.825 .87 1.72 0
+  path cup 0 -.69 .797 1.615 40
+  path cup2 0 -.675 .797 1.755 20
+  light dawn at -.7 2.0 .8 to 0 1.4 2.4 reach 4 colour ffe4c6 power .6
+  hold winston right tflask level at 3350
+  hold winston left cup level at 3350
+  look winston -14 1.6 -60
+  look winston flask at 2900
+  face winston 0 distant > .55 attend > .8 grin
+  path flask 0 -.75 0 1.7 0
+  if companion callum
+    path callum 0 1.35 3.1 215
+    act callum e_warm loop
+    look callum winston
+  end
+  if companion geoffrey
+    path geoffrey 0 1.35 3.1 215
+    act geoffrey e_cupstand loop
+  end
+  sound watch_lid 700 .6
+  sound engine_tired 1700 .45
+  sound tea_pour 3600 .7
+
+# 9. Formalities, at the level of his shoes: a leaf comes over the edge, a hand, then she, on the ladder, and no further for the time being.
+shot 9 12200
+  expose 1.35
+  when !flag end_island
+  path burnt 0 .5 -5.9 -3.5 90
+  act burnt afloat loop
+  path lara 0 .6 -3.1 -.42 0 > .05 .6 -2.7 -.42 0 > .16 .6 -1.12 -.42 0 > 1 .6 -1.12 -.42 0
+  act lara e_give at 0 speed .3
+  hold lara left leaf at 0
+  path purser 0 .72 0 1.05 184
+  act purser papers loop
+  act purser stoop at 8300 blend 400
+  act purser e_leaf at 9500 blend 400 from 1.2
+  hold lara left none at 9400
+  path leaf2 0 .79 1.36 .75 290             # (people have no hands a thing could lie in: it lies where he holds them)
+  hide leaf2
+  show leaf2 at 9400
+  look lara purser
+  look purser lara
+  cam 0 world 1.35 -.55 .22 1.95 .62 .12 -.45 > -.50 .24 1.75 .62 .26 -.45
+  cam .26 world 1.7 1.75 .55 -1.05 .70 1.35 1.05 > 1.65 .55 -1.0 .70 1.30 1.05
+  cam .58 world 1.9 -.25 .30 1.35 .62 .46 -.45 > -.22 .32 1.25 .62 .46 -.45
+  cam .78 world 1.7 1.7 .60 -.95 .72 1.15 1.05 > 1.6 .60 -.9 .72 1.10 1.05
+  lead 2700
+  say purser|polite, before his first tea|Anything to declare, madam?|신고하실 물건은요, 손님?
+  say lara|flat, from below|No.|없어요.
+  rest 250
+  say purser|hopeful|Any fruit?|과일은요?
+  rest 700
+  say lara|gives it some thought|Part of a palm.|야자나무요. 일부만.
+  say purser|turns it over|...That's foliage, madam.|…그건 잎사귀입니다, 손님.
+  face lara 0 flat > .42 consider > .66 grin
+  sound hull_drips 0 .5
+
+# 10. Two cups.
+shot 10 12500
+  expose 1.35
+  when !flag end_island
+  path burnt 0 .5 -5.9 -3.5 90
+  act burnt afloat loop
+  path winston 0 .27 1.475 232
+  path flask 0 -.75 0 1.7 0
+  path lara 0 -.90 .87 52 > .10 -.6 1.1 52 > 1 -.6 1.1 52          # 93 cm from him: there her hands meet his (film4/meet.py)
+  act lara e_ashore at 0
+  act lara e_cupstand at 2700 blend 350 loop
+  hold winston right served level at 0
+  hold winston right saucer level at 7950            # ... after all
+  hold lara right cup level at 7950
+  path tflask 0 -.825 .87 1.72 0
+  path cup2 0 -.675 .797 1.755 20
+  act winston e_serve at 0 from 3.4 speed .28            # the calm part of it, all through: palm up, his left hand sinking
+  act lara e_cup at 7650 blend 300          # her palm is nearest to the cup at .3 s of it (film4/takeover.py)
+  look lara winston
+  look winston lara
+  face lara 0 rest > .22 verify > .4 grin
+  face winston 0 attend > .3 doubt > .5 attend
+  cam 0 winston 1.8 .52 1.62 -.72 -.12 1.52 1.1 > .50 1.62 -.64 -.12 1.52 1.1
+  cam .22 lara 1.8 .67 1.60 -.62 -.18 1.41 1.2 > .65 1.60 -.58 -.18 1.41 1.2          # cup, saucer and his hand whole in the lower third (film4/tilt.py)
+  cam .67 world 2.0 1.15 1.42 -.55 -.17 1.36 1.32 > 1.07 1.42 -.42 -.17 1.37 1.32
+  light dawn at .95 2.2 .35 to -.2 1.4 1.35 reach 4.5 colour ffe4c6 power .8            # the light over the sea, on both faces; from inside the railing, or that burns
+  focus 2.25 > 2.13 .4
+  lead 900
+  say winston|as if she had been to the shops|Good morning, miss. How was the island?|오셨습니까, 아가씨. 섬은 어떠셨습니까?
+  say lara|dead level|It went down rather well.|…이제 좀 가라앉았어.
+  say winston|holds out the cup|The second cup, miss. It has been necessary after all.|두 번째 잔입니다, 아가씨. 헛수고가 아니었습니다.
+  say lara|over the rim|Did you doubt it?|의심했어?
+  say winston|honest|Every morning, miss. At about this time.|매일 아침 했습니다, 아가씨. 꼭 이맘때쯤.
+  if companion callum
+    say callum|small voice|I held it for you. It's gone cold. Twice.|제가 들고 있었어요. 두 번 식었어요.
+  end
+  if companion geoffrey
+    say geoffrey|pencil ready|I have entered you as "pending", Lady Croft. May I cross it out?|'미결'로 적어 두었습니다, 크로프트 양. 이제 지워도 되겠습니까?
+  end
+
+# 11. Manners. Behind them lies the largest ship of the town, of which the same was once said.
+shot 11 9500
+  expose 1.35
+  when !flag end_island
+  cam 0 world 1.15 -13 -3.6 -26 -1.5 1.2 6 > -12.4 -3.4 -24.2 -1.5 1.6 6
+  ease no
+  hand .10
+  path lara 0 -.6 1.1 184
+  path winston 0 .25 1.2 180
+  act lara e_cupstand loop
+  act winston e_serve at 0 from 3.4 speed .28
+  if companion callum
+    path callum 0 1.2 1.3 178
+    act callum e_warm loop
+  end
+  if companion geoffrey
+    path geoffrey 0 1.2 1.3 178
+    act geoffrey e_cupstand loop
+  end
+  path burnt 0 -2.5 -5.9 -4.2 90
+  act burnt sinks at 2700
+  hold lara right cup level at 0
+  hold winston right served level at 0
+  act lara e_cup at 2100 blend 300 from 1.6
+  act lara e_cupstand at 5300 blend 400 loop
+  fx ripples 2900 9000 at -2.5 -5.9 -4.2 size 14 strength .8
+  fx bubbles 4600 6000 at -2.5 -6.4 -4.2 size 1.4 strength .7
+  lead 2700
+  say winston|looking straight ahead|Shall I see to the boat, miss?|배는 어떻게 할까요, 아가씨?
+  say lara|looking straight ahead as well|I think it's seeing to itself.|알아서 하고 있네.
+  sound yacht_sinks 2700 .9
+  sound gulls_first 5200 .6
+  fade out 1300

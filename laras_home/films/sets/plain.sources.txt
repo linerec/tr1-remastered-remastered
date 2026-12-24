@@ -1,0 +1,4 @@
+wall_brick, wall_flag, field (dry): Nano Banana, as in wall_hills.sources.txt
+field (green, earth), cart, bark, bronze, roof_tile, ashlar, rock, earth, far_hill: by program (films/pictures.py)
+flag: by program; the one sign on it is drawn from the letter shapes of the system's own Korean font (Batang) and worn by program
+all else: one colour, no picture

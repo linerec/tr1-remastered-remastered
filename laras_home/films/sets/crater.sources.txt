@@ -1,0 +1,2 @@
+floor: melted glass, burnt sand, broken rock (colour, height, roughness): by program, sets/crater.py and strata() of sets/desert.py
+rust, concrete: the town's materials, by name

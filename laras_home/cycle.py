@@ -1,5 +1,6 @@
 """Add a touring bicycle and a named motion bank to a Westborough sparring build."""
 import argparse
+import json
 import math
 from pathlib import Path
 import struct
@@ -17,6 +18,7 @@ from posebank import Bank, Skeleton, smooth
 import west_traffic
 import cycle_classic
 import pack
+from cinema_motion import walking
 
 OBJ = 118  # PUZZLE_HOLE1, unused in Home
 PIVOTS = np.array([(0,0,0), (0,-348,143), (0,-146,223), (0,-146,-223),
@@ -25,39 +27,36 @@ PIVOTS = np.array([(0,0,0), (0,-348,143), (0,-146,223), (0,-146,-223),
 TREE = [(2,0),(0,1),(3,0),(1,0),(2,4),(1,4)]
 
 
+MOUNT = HERE/'motions/cycle_mount.json'
+
+
+def mounts():
+    """Getting on from the right and from the left, and off again the same way back: whole takes, solved where they were made."""
+    clips = {}
+    for side, keys in json.loads(MOUNT.read_text('utf8'))['keys'].items():
+        frames = [walking(k, (-430,430,-1010,60,-560,440)) for k in keys]
+        clips['cycle.mount.'+side] = frames
+        clips['cycle.dismount.'+side] = frames[::-1]
+    return clips
+
+
 def rider(bank, data):
     sk = Skeleton(data, 0, 103)
     pedals = 40
 
-    def key(angle, crouch=0., lift=0., mount=1., side=1):
-        # A planted foot, a trailing leg swinging over the saddle, then two feet on the pedals.
-        u = smooth(mount)
-        mid = math.sin(math.pi*u)
-        pelvis = [-3, -444-22*lift+14*crouch+2*math.sin(angle*2), -81-14*crouch+19*lift]
-        root = sk.root*(1-u) + np.array(pelvis)*u + [side*30*mid,-68*mid,0]
-        sk.begin(root)
-        sk.set(0,rotation((-10*u, -side*19*mid, -3*u*math.sin(angle))))
-        sk.set(7,rotation((-(40+21*crouch+8*lift)*u-8*mid, -9*side*mid, -side*5*mid)))
-        sk.set(14,rotation(((-4-6*crouch)*u,-side*9*mid,0)))
+    def key(angle, crouch=0., lift=0.):
+        sk.begin(np.array([-3, -444-22*lift+14*crouch+2*math.sin(angle*2), -81-14*crouch+19*lift]))
+        sk.set(0,rotation((-10, 0, -3*math.sin(angle))))
+        sk.set(7,rotation((-(40+21*crouch+8*lift), 0, 0)))
+        sk.set(14,rotation((-4-6*crouch, 0, 0)))
         for i,s in ((4,1),(1,-1)):
             foot = np.array([s*58., -131-s*68*math.sin(angle)-51, -26+s*68*math.cos(angle)-38])
             foot[1] += 3*crouch
-            if u < 1:
-                a = smooth((mount-.12)/.83) if s != side else smooth((mount-.49)/.51)
-                foot = (1-a)*sk.p[i+2]+a*foot
-                if s != side:
-                    sweep = math.sin(a*math.pi)
-                    foot += [side*31*sweep, -425*sweep, -228*sweep]
-                else:
-                    foot += [s*86*math.sin(a*math.pi), -54*math.sin(a*math.pi),0]
             sk.solve((i,i+1,i+2),foot,[s*.19,0,1.])
-            sk.set(i+2,rotation((u*(-6+6*s*math.cos(angle)),0,0)))
+            sk.set(i+2,rotation((-6+6*s*math.cos(angle),0,0)))
         for i,s in ((8,1),(11,-1)):
-            a = smooth(mount/.57)
-            grip = np.array([s*106, -440, 105])
-            target = sk.p[i+2]*(1-a)+a*grip
-            sk.solve((i,i+1,i+2),target,[s*.68, .72, -.9])
-            sk.set(i+2,rotation((70*a, -s*8*a,0)))
+            sk.solve((i,i+1,i+2),np.array([s*106, -440, 105]),[s*.68, .72, -.9])
+            sk.set(i+2,rotation((70, -s*8, 0)))
         return sk.pack((-430,430,-960,48,-490,390))
 
     # The three reactions finish in the standing pose. If the player moves, the DLL
@@ -81,10 +80,8 @@ def rider(bank, data):
                 sk.solve((i,i+1,i+2),target,[side*.74,1,-.6])
             frames.append(sk.pack((-130,130,-858,16,-124,140)))
         bank.add(0,'recoil.'+name,frames)
-    for side,label in [(-1,'left'),(1,'right')]:
-        keys = [key(0,mount=t/28,side=side) for t in range(29)]
-        bank.add(0,'cycle.mount.'+label,keys)
-        bank.add(0,'cycle.dismount.'+label,reversed(keys))
+    for name, frames in mounts().items():
+        bank.add(0,name,frames)
     for name,crouch,lift in [('pedal',0,0),('compress',1,0),('air',0,1)]:
         bank.add(0,'cycle.'+name,(key(math.tau*t/pedals,crouch,lift) for t in range(pedals)),loop=True)
 

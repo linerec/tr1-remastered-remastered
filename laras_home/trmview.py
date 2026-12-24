@@ -8,7 +8,7 @@ import sys
 import numpy as np
 from PIL import Image
 
-G = r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered\1'
+G = r'C:\Program Files (x86)\Steam\steamapps\common\Tomb Raider I-III Remastered\1'
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 

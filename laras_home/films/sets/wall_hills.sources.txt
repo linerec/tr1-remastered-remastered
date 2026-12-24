@@ -1,0 +1,6 @@
+wall_brick: Nano Banana, "an old Chinese fortress wall of large grey bricks in running bond, about four bricks across and sixteen thin courses high, pale lime mortar, corners worn round, some lichen and long rain stains, seen straight on, even light."
+wall_flag: Nano Banana, "top-down view of an old walkway paved with large square grey bricks, about four by four, hollowed by feet, dry earth and a few blades of grass in the joints, even light."
+hill (dry): Nano Banana, "top-down aerial texture of short dry hill grass in late summer, straw yellow and faded green in soft patches, a few bare earthy spots, no paths, no shadows, even light."
+hill (green, earth), ashlar, rock, roof_tile, bark, earth, far_hill: by program (films/pictures.py)
+planks: the town's material planks
+all else: one colour, no picture

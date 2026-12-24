@@ -1,0 +1,325 @@
+# What happened to them, in their own words. kind | condition | English || Korean
+# {y} year  {o} the other one, as this person speaks of him  {why} how it ended  {at} where  {e} the firm  {t} the trade  {n} years  {st} a street
+# Korean: polite -yo form; [은] [이] [을] [과] [이랑] [으로] [이에요] [이었어요] [아] take the shape the word before them asks for.
+
+born | | I was born at {st}, and the midwife was late. || {st}에서 태어났어요. 산파가 늦게 왔대요.
+born | | I was born at {st}. || {st}에서 태어났어요.
+born | | Born at {st}, and I've not gone far. || {st}에서 태어나서 멀리 가 본 적이 없어요.
+
+left_school | rare | I left {sch} at {age}, on a Friday, and on the Monday I walked past it in a work coat. || {age}살에 {sch_ko}[을] 나왔어요. 금요일에 졸업하고, 월요일엔 작업복을 입고 그 앞을 지나갔죠.
+left_school | rare | At {age} I came out of {sch} with a certificate for attendance. It was all I'd done, attend. || {age}살에 {sch_ko}에서 개근상 하나 들고 나왔어요. 정말 출석만 했거든요.
+left_school | rare | The last thing I learned at {sch} was where the caretaker kept the key. I was {age}. || {sch_ko}에서 마지막으로 배운 건 관리인이 열쇠를 어디 두느냐였어요. {age}살이었죠.
+left_school | rare | I carved my name at {sch} the week I left, at {age}. They've had the desk out since. || {age}살에 {sch_ko}[을] 떠나던 주에 책상에 이름을 새겼어요. 그 책상은 벌써 치웠대요.
+left_school | | I'd have stayed on at {sch}, but there were five of us and I was {age} and could lift. || {sch_ko}에 더 다니고 싶었지만, 형제가 다섯인데 전 {age}살에 힘이 셌거든요.
+left_school | age>40 | I left school at {age} on a Friday and started work on the Monday. || {age}살에 금요일까지 학교 다니고 월요일부터 일했어요.
+left_school | age>40 | I was out of school at {age}. Nobody asked if I minded. || {age}살에 학교를 그만뒀어요. 싫으냐고 묻는 사람도 없었죠.
+left_school | | I left school at {age}. || {age}살에 학교를 마쳤어요.
+left_school | rare | I left school at {age} with a tie I never wore again. || {age}살에 학교를 마쳤어요. 그 넥타이는 다시 맨 적이 없네요.
+
+eleven_ok | rare | I passed the eleven-plus in {y} and went to the Minster School. It put a wall down the middle of our street. || {y}년에 중등 선발 시험에 붙어서 민스터 스쿨에 갔어요. 그 뒤로 동네 애들과 벽이 생겼죠.
+eleven_ok | rare | I passed for the Minster School in {y}. My mother bought the blazer two sizes too big. || {y}년에 민스터 스쿨에 붙었어요. 어머니가 교복을 두 치수나 크게 사 주셨죠.
+eleven_no | | I failed the eleven-plus in {y}. A letter in a brown envelope, and that was me sorted. || {y}년에 중등 선발 시험에 떨어졌어요. 갈색 봉투 한 장으로 제 앞날이 정해졌죠.
+eleven_no | rare | I failed the eleven-plus. I still know the question about the trains. || 중등 선발 시험에 떨어졌어요. 기차 문제는 아직도 기억나요.
+scholarship | rare | I won a scholarship to the Minster School in {y}, and we had to borrow the shoes. || {y}년에 장학생으로 민스터 스쿨에 갔어요. 구두는 빌려 신었죠.
+university | | I went up to university in {at} in {y}, first in the family. || {y}년에 {at_ko} 대학에 갔어요. 집안에서 처음이었어요.
+university | | I had three years at university in {at}, and came back talking differently, they say. || {at_ko}에서 대학 삼 년을 다녔어요. 말투가 바뀌어 왔다고들 해요.
+open_uni | | I started an Open University degree at the kitchen table in {y}. Lectures on the television before dawn. || {y}년에 부엌 식탁에서 방송 대학 공부를 시작했어요. 강의가 새벽에 텔레비전으로 나왔죠.
+night_school | | I did three winters of night school at the Technical College from {y}. || {y}년부터 기술 전문학교 야간반을 겨울마다 다녔어요. 세 해 동안요.
+
+came_work | | I came here from {frm} in {y} for the work. || {y}년에 일자리를 찾아 {frm_ko}에서 왔어요.
+came_family | | We came from {frm} in {y} to be near family. || {y}년에 가족 곁으로 오려고 {frm_ko}에서 이사 왔어요.
+came_marriage | | I came here from {frm} in {y} to get married, with one suitcase. || {y}년에 결혼하러 {frm_ko}에서 왔어요. 가방 하나 들고요.
+came_fresh_start | | I came from {frm} in {y} because nobody here knew me. || {y}년에 {frm_ko}에서 왔어요. 여긴 저를 아는 사람이 없었거든요.
+came_sea_air | | The doctor said sea air, so in {y} we left {frm}. || 의사가 바닷바람을 쐬라고 해서 {y}년에 {frm_ko}[을] 떠나왔어요.
+came_railway | | The railway moved me here from {frm} in {y}. || {y}년에 철도 회사가 {frm_ko}에서 이리로 발령을 냈어요.
+came_yard | | I came down from {frm} in {y} when Straker's was hiring. || {y}년에 스트레이커 조선소에서 사람을 뽑아 {frm_ko}에서 내려왔어요.
+came_navy | | The Navy brought me here in {y}, and I let it go on without me. || {y}년에 해군으로 왔다가 저만 남았어요.
+came_pits_shut | | The pit shut and I came from {frm} in {y}. || 탄광이 문을 닫아서 {y}년에 {frm_ko}에서 왔어요.
+came_teaching | | I came from {frm} in {y} to teach. || {y}년에 아이들을 가르치러 {frm_ko}에서 왔어요.
+came_post | | I came here for the post in {y}, from {frm}. || {y}년에 이 자리를 맡으러 {frm_ko}에서 왔어요.
+came_with | age_then<16 | I was brought here from {frm} in {y}. I was {age_then}. || {y}년, {age_then}살 때 {frm_ko}에서 부모님을 따라왔어요.
+came_with | | I came here from {frm} in {y}, with the family. || {y}년에 가족과 함께 {frm_ko}에서 왔어요.
+came_dock_work | | I came over from {frm} in {y}. There was work on the docks if you were at the gate by seven. || {y}년에 {frm_ko}에서 왔어요. 일곱 시까지 문 앞에 서 있으면 부두 일이 있었거든요.
+came_boat_train | | I came from {frm} in {y} on the boat train, meaning to stay a year. || {y}년에 {frm_ko}에서 배와 기차로 왔어요. 일 년만 있을 생각이었죠.
+came_nursing | | I came from {frm} in {y} to train as a nurse. They had written to us that England needed us. || {y}년에 간호 공부를 하러 {frm_ko}에서 왔어요. 영국에 우리가 꼭 있어야 한다는 편지를 받았거든요.
+came_building | | I came from {frm} in {y} to build other people's houses. || {y}년에 남의 집을 지으러 {frm_ko}에서 왔어요.
+came_no_work_home | | There was nothing at home, so I came over from {frm} in {y}. || 고향에 일이 없어서 {y}년에 {frm_ko}에서 건너왔어요.
+came_jumped_ship | | I came off a ship in {y} and it sailed without me. || {y}년에 배에서 내렸는데, 배가 저 없이 떠났어요.
+came_paid_off | | My ship was paid off here in {y}. I took a room for a week. || {y}년에 여기서 선원 계약이 끝났어요. 방을 일주일만 빌렸는데 여태 있네요.
+came_stokehold | | I came as a stoker from {frm} in {y}. After that heat, any weather is good weather. || {y}년에 {frm_ko}에서 화부로 왔어요. 그 열기를 겪고 나니 날씨는 다 좋더라고요.
+came_married_ashore | rare | I came ashore from {frm} in {y} and married the girl who sold me tobacco. || {y}년에 {frm_ko}에서 배를 타고 와서 담배 팔던 아가씨와 결혼했어요.
+came_ices | | My people came from {frm} in {y} with a barrow and a recipe for ices. || {y}년에 우리 식구가 {frm_ko}에서 왔어요. 손수레랑 아이스크림 만드는 법을 들고요.
+came_brickworks | | I came from {frm} in {y} on a contract for the brickworks. || {y}년에 벽돌 공장 계약으로 {frm_ko}에서 왔어요.
+came_hotels | | I came from {frm} in {y} to carry plates at the Grand. || {y}년에 {frm_ko}에서 그랜드 호텔 식당 일을 하러 왔어요.
+came_missed_boat | | We came from the east in {y} with tickets for America. The man had sold us half the journey. || {y}년에 미국행 표를 들고 동쪽에서 왔어요. 알고 보니 반만 오는 표였죠.
+came_pogrom | | We left at night in {y} and got as far as here. || {y}년에 밤중에 떠나 여기까지 왔어요.
+came_kindertransport | | I came on a children's train in {y}, with a number on a string round my neck. || {y}년에 어린이 열차를 타고 왔어요. 목에 번호표를 걸고요.
+came_refugee38 | | We got out in {y}, with two cases and my father's scales. || {y}년에 겨우 빠져나왔어요. 가방 두 개와 아버지 저울을 들고요.
+came_polish_army | | I came with the Polish army in {y}. There was no going home after. || {y}년에 폴란드군과 함께 왔어요. 그 뒤로 돌아갈 데가 없었죠.
+came_camp | | I came from a camp in {y}. The hut had a stove, and I thought, this will do. || {y}년에 수용소에서 왔어요. 막사에 난로가 있어서, 이만하면 됐다 싶었죠.
+came_dp | | I came in {y} as a European Volunteer Worker. That was the name they had for us. || {y}년에 유럽 자원 노동자로 왔어요. 우릴 그렇게 부르더라고요.
+came_war_bride | | I came from Germany in {y} to marry a sergeant from this street. Not everybody said good morning. || {y}년에 이 동네 병장과 결혼하러 독일에서 왔어요. 다들 인사를 받아 주진 않았죠.
+came_pow_stayed | | I was a prisoner of war on a farm here, and in {y} I asked to stay. || 여기 농장에서 포로로 지내다가 {y}년에 남겠다고 했어요.
+came_uprising | | I walked over the border from Budapest in the snow, and was here by {y}. || 부다페스트에서 눈길을 걸어 국경을 넘었어요. {y}년에 여기 왔죠.
+came_buses | | I came from {frm} in {y}. The bus company had paid my passage, and took it back weekly. || {y}년에 {frm_ko}에서 왔어요. 버스 회사가 뱃삯을 내주고 주급에서 떼어 갔죠.
+came_sent_for | | I came from {frm} in {y}, when I was sent for. || {y}년에 이제 오라는 편지를 받고 {frm_ko}에서 왔어요.
+came_foundry | rare | I came from {frm} in {y} with an address on a piece of paper. Eleven of us had that address. || {y}년에 주소 적힌 쪽지 하나 들고 {frm_ko}에서 왔어요. 그 주소로 온 사람이 열한 명이었어요.
+came_partition | | We lost the farm when the border was drawn, and in {y} I came here. || 국경이 그어지면서 농장을 잃었어요. {y}년에 여기로 왔고요.
+came_cousin | | My cousin wrote that there was work, so I came from {frm} in {y}. || 사촌이 일자리가 있다고 편지를 써서 {y}년에 {frm_ko}에서 왔어요.
+came_dam | | They built a dam and our village is under it. I came from {frm} in {y}. || 댐이 생겨서 고향 마을이 물에 잠겼어요. {y}년에 {frm_ko}에서 왔어요.
+came_kenya | | We came from Nairobi in {y}, before the door shut. || {y}년에 문이 닫히기 전에 나이로비에서 왔어요.
+came_uganda | | We had ninety days to leave Kampala. We landed in {y} with fifty pounds and summer clothes. || 구십 일 안에 캄팔라를 떠나야 했어요. {y}년에 오십 파운드와 여름옷만 들고 내렸죠.
+came_restaurant | | I came from {frm} in {y} to wash up in an uncle's restaurant. || {y}년에 삼촌 식당에서 설거지하러 {frm_ko}에서 왔어요.
+came_cafe_uncle | | I came from {frm} in {y} to my uncle's cafe. He met me at the station with an apron. || {y}년에 {frm_ko}에서 삼촌 카페로 왔어요. 역에 앞치마를 들고 마중 나오셨죠.
+came_cyprus74 | | We left Famagusta in {y} with the washing still on the line. || {y}년에 빨래도 못 걷고 파마구스타를 떠났어요.
+came_cyprus_trouble | | We came from Cyprus in {y}, when neighbours had stopped being neighbours. || {y}년에 키프로스에서 왔어요. 이웃이 더는 이웃이 아니게 됐거든요.
+came_tailoring | | I came from {frm} in {y}. They needed people who could sew. || {y}년에 {frm_ko}에서 왔어요. 바느질할 사람을 구하더라고요.
+came_paddy | | The rice was not worth growing any more, so in {y} I came from the New Territories. || 벼농사로는 먹고살 수가 없어서 {y}년에 홍콩 신계에서 왔어요.
+came_handover | | We came from Hong Kong in {y}. My father likes to have two doors to a house. || {y}년에 홍콩에서 왔어요. 아버지는 집에 문이 둘은 있어야 한다고 하시죠.
+came_coup | | We came from Chile in {y}. I had been a teacher, and on a list. || {y}년에 칠레에서 왔어요. 교사였는데, 명단에 이름이 올랐죠.
+came_boat | | We were nine days in an open boat, and in {y} they sent us here from the camp. || 지붕 없는 배로 아흐레를 떠다녔어요. {y}년에 난민촌에서 이리로 보내 줬고요.
+came_revolution | | We came from Tehran in {y} for six months, until things settled. || {y}년에 테헤란에서 왔어요. 잠잠해질 때까지 여섯 달만 있을 생각이었죠.
+came_studies | | I came from {frm} in {y} to study, and my grandmother is still asking when I finish. || {y}년에 공부하러 {frm_ko}에서 왔어요. 할머니는 아직도 언제 끝나느냐고 물으세요.
+came_war_lanka | | We came from Jaffna in {y}, after they burned the street. || 거리가 불탄 뒤 {y}년에 자프나에서 왔어요.
+came_village_burnt | | We came in {y}. The soldiers had emptied our village. || {y}년에 왔어요. 군인들이 마을을 비워 버렸거든요.
+came_war_somalia | | We came from Hargeisa in {y}. We walked the first part. || {y}년에 하르게이사에서 왔어요. 처음엔 걸어서 나왔죠.
+came_war_bosnia | | We came from Bosnia in {y} on a bus with the curtains shut. || {y}년에 커튼 친 버스를 타고 보스니아에서 왔어요.
+came_company | | The company posted us here from Seoul in {y}, for four years, they said. || {y}년에 회사 발령으로 서울에서 왔어요. 사 년이라고 했죠.
+came_sea | | I came on a ship from {frm} in {y}, and signed off. || {y}년에 {frm_ko}에서 배를 타고 와서, 그길로 뱃일을 그만뒀어요.
+came_working_holiday | | I came from {frm} in {y} for a summer and missed several flights home. || {y}년에 {frm_ko}에서 여름 한 철 있으러 왔는데, 돌아갈 비행기를 몇 번 놓쳤네요.
+
+evac | | I was evacuated in 1939, to {at}, with a gas mask and a label on my coat. || 1939년에 {at_ko}[으로] 피란 갔어요. 방독면 메고, 외투에 이름표 달고요.
+evac | | They put us on a train in 1939 and I was chosen last. It was {at}. || 1939년에 기차를 태워 보냈는데 제가 맨 나중에 뽑혔어요. {at_ko}[이었어요].
+bombed | rare | We were bombed out of {st} in March 1941. I remember the piano in the road. || 1941년 3월 공습으로 {st} 집을 잃었어요. 길 한복판에 피아노가 있던 게 기억나요.
+bombed | rare | The March raids of 1941 took our house on {st}. My mother swept the step anyway. || 1941년 3월 공습에 {st} 집이 무너졌어요. 어머니는 그래도 문간에 비질을 하셨죠.
+war2 | | I was called up in {y} and spent the war in {at}. || {y}년에 징집돼서 전쟁을 {at_ko}에서 보냈어요.
+war2 | | I was in {at} in the war. I'll tell you about the food. || 전쟁 때 {at_ko}에 있었어요. 먹은 얘기라면 해 드릴게요.
+war2_pow | rare | I was taken prisoner in {at} and was home by 1945, seven stone. || {at_ko}에서 포로로 잡혔다가 1945년에 돌아왔어요. 몸무게가 반이 됐죠.
+war1 | | I was in {at} in the first war. || 첫 전쟁 때 {at_ko}에 있었지요.
+war_f | | I did my bit from {y}: {at}. Best years, and I'd not say it in front of everyone. || {y}년부터 {at_ko}에서 전쟁 일을 했어요. 남들 앞에선 말 못 하지만, 제일 좋던 때였죠.
+ns | | I did my National Service from {y}, in {at}. Two years of boots and one good friend. || {y}년부터 {at_ko}에서 군 복무를 했어요. 군화만 닦은 이 년이지만 친구 하나는 건졌죠.
+ns | rare | I was in {at} for National Service. I learned to iron. || 군 복무를 {at_ko}에서 했어요. 다림질을 배웠죠.
+freeze | rare y<1950 | I remember the winter of 1947. We burned the shed, then the fence. || 1947년 겨울이 기억나요. 창고를 땔감으로 쓰고, 그다음엔 울타리를 땠죠.
+freeze | | In 1963 the sea froze at the edge and we walked on it. || 1963년엔 바다 가장자리가 얼어서 그 위를 걸었어요.
+last_tram | rare | I rode on the last tram in 1952. People put pennies on the rail to be flattened. || 1952년에 마지막 전차를 탔어요. 다들 선로에 동전을 올려 납작하게 만들었죠.
+last_tram | field:buses | I drove trams until the last one in 1952. They gave me a bus and a rule book. || 1952년 마지막 날까지 전차를 몰았어요. 그다음 날 버스와 규정집을 주더라고요.
+coronation | rare | Coronation Day, 1953: nineteen of us round one small television, and it rained. || 1953년 대관식 날, 작은 텔레비전 하나에 열아홉 명이 모였어요. 비가 왔고요.
+flood | | The river came into our front room in November 1960. You can still see the line behind the dresser. || 1960년 11월에 강물이 안방까지 들어왔어요. 찬장 뒤에 아직 물 자국이 있어요.
+jubilee | rare | At the Jubilee party in 1977 I was sick on a trestle table, in a paper hat. || 1977년 여왕 즉위 기념 잔치 때 종이 모자를 쓴 채 식탁에다 토했어요.
+storm | rare | The storm of October 1987 had our chimney off. It landed in next door's bath. || 1987년 10월 폭풍에 우리 집 굴뚝이 날아갔어요. 옆집 욕조에 떨어졌죠.
+storm | | In the great storm of 1987 we sat on the stairs till it got light. || 1987년 큰 폭풍 때 날이 밝을 때까지 계단에 앉아 있었어요.
+cleared | | They pulled down {st} in {y}, and gave us a bathroom and nobody to talk to. || {y}년에 {st}[이] 헐렸어요. 욕실은 생겼는데 말 붙일 사람이 없어졌죠.
+cleared | | We were moved out of {st} in {y}. The new flat had a lift, and it worked that week. || {y}년에 {st}에서 이주했어요. 새집엔 승강기가 있었고, 첫 주엔 움직였죠.
+strike | | I was out in the {y} strike. We ate a lot of potatoes. || {y}년 파업 때 저도 나갔어요. 감자를 참 많이 먹었죠.
+strike | | We were out in {y}. You remember who crossed the road to you, and who crossed it the other way. || {y}년에 파업했어요. 그때 누가 다가왔고 누가 피했는지는 안 잊어요.
+strike_scab | | I went in during the {y} strike. I had a child in hospital. Some still don't nod. || {y}년 파업 때 저는 일하러 들어갔어요. 아이가 입원해 있었거든요. 아직 인사 안 하는 사람도 있어요.
+
+spoke_for | | {o} spoke for me at {e} in {y}, and I got the start. || {y}년에 {o}[이] 말을 잘해 줘서 {e_ko}에 들어갔어요.
+laid_off | | I was laid off from {e} in {y} with {crowd} others, after {n} years. They gave us tea. || {y}년에 {e_ko}에서 {crowd}명과 함께 해고됐어요. {n}년 다녔는데 차 한 잔 주더라고요.
+laid_off | rare | {e} let {crowd} of us go in {y}. I'd been there {n} years, and I walked home the long way. || {y}년에 {e_ko}에서 {crowd}명이 잘렸어요. {n}년 다닌 곳이었죠. 그날은 멀리 돌아서 집에 갔어요.
+shut | rare | {e} shut in {y}. I was there on the last day, and I have the clocking-in card. || {y}년에 {e_ko}[이] 문을 닫았어요. 마지막 날까지 있었고, 출근 카드는 아직 갖고 있어요.
+shut | | I was at {e} when it closed in {y}. The quiet afterwards was what got you. || {y}년 {e_ko}[이] 문 닫을 때 거기 있었어요. 그 뒤의 조용함이 견디기 힘들었죠.
+trade_gone | rare | In {y} there was no more call for a {t}. A machine came in on a pallet. || {y}년에 {t_ko} 일이 없어졌어요. 기계 한 대가 실려 왔죠.
+worn_out | | My body gave out in {y}. The doctor signed me off heavy work for good. || {y}년에 몸이 말을 안 들었어요. 의사가 힘쓰는 일은 끝이라고 하더라고요.
+long_idle | rare | I was out of work for two years round {y}. You learn how long a Tuesday is. || {y}년 무렵 이 년을 놀았어요. 화요일이 얼마나 긴지 알게 되죠.
+retired | rare n>19 | I finished at {e} in {y} after {n} years. They gave me a clock, of all things. || {y}년에 {n}년 다닌 {e_ko}에서 퇴직했어요. 하필 시계를 주더라고요.
+retired | | I retired from {e} in {y}. || {y}년에 {e_ko}에서 퇴직했어요.
+retired | rare | I stopped work in {y}. I still wake at the same time. || {y}년에 일을 그만뒀어요. 아직도 같은 시간에 눈이 떠져요.
+own_shop | rare | I took over the shop in {y}, with a loan and a shelf of stock nobody wanted. || {y}년에 가게를 맡았어요. 빚과 안 팔리는 물건 한 선반도 같이요.
+own_shop | title:landlord | I got my own pub in {y}. I'd worked for enough other people's. || {y}년에 제 술집을 얻었어요. 남의 집 일은 할 만큼 했거든요.
+own_shop | rare | {y} was when I put my own key in that shop door. || {y}년에 처음 제 열쇠로 그 가게 문을 열었어요.
+took_over | | I took the business over from {o} in {y}. The sign stayed as it was. || {y}년에 {o}에게서 가게를 물려받았어요. 간판은 그대로 뒀고요.
+
+wed | | I married {o} in {y}. We met {how}. || {y}년에 {o}[과] 결혼했어요. {how_ko}.
+wed | | {o} and I were married in {y}. It rained, and nobody minded. || {y}년에 {o}[과] 결혼했어요. 비가 왔는데 아무도 신경 안 썼죠.
+together | | {o} and I moved in together in {y}. We met {how}. || {y}년부터 {o}[과] 같이 살아요. {how_ko}.
+parted_drink | | {o} and I split up in {y}. It was the drink, and it wasn't mine. || {y}년에 {o}[과] 헤어졌어요. 술 때문이었어요. 제 술은 아니었고요.
+parted_grew_apart | | {o} and I parted in {y}. There was no row. We'd run out of things to say. || {y}년에 {o}[과] 갈라섰어요. 싸운 건 아니에요. 할 말이 떨어졌을 뿐이죠.
+parted_somebody | | {o} and I parted in {y}. There was somebody else. || {y}년에 {o}[과] 헤어졌어요. 다른 사람이 있었죠.
+parted_money | | {o} and I parted in {y}, over money we never had. || {y}년에 {o}[과] 헤어졌어요. 있지도 않은 돈 때문에요.
+parted_nights | | {o} and I parted in {y}. One of us worked nights and the other days, for six years. || {y}년에 {o}[과] 헤어졌어요. 육 년 동안 한 사람은 밤에, 한 사람은 낮에 일했거든요.
+parted_temper | rare | {o} and I parted in {y}. I sleep better. || {y}년에 {o}[과] 헤어졌어요. 잠은 더 잘 자요.
+widowed | rare | I lost {o} in {y}. {why}. I still lay the wrong number of places. || {y}년에 {o}[을] 떠나보냈어요. {why_ko}. 아직도 상을 두 사람 몫으로 차려요.
+widowed | | {o} died in {y}. {why}. || {y}년에 {o}[이] 세상을 떠났어요. {why_ko}.
+widowed | rare | It was {y} when I lost {o}. {why}. The coat is still behind the door. || {o}[을] 잃은 게 {y}년이에요. {why_ko}. 외투가 아직 문 뒤에 걸려 있어요.
+father | | My father died in {y}. {why}. || {y}년에 아버지가 돌아가셨어요. {why_ko}.
+father | age_then<17 | My father died in {y}, when I was {age_then}. {why}. I grew up quickly after that. || {y}년, 제가 {age_then}살 때 아버지가 돌아가셨어요. {why_ko}. 그 뒤로 빨리 철들었죠.
+mother | | My mother died in {y}. {why}. || {y}년에 어머니가 돌아가셨어요. {why_ko}.
+mother | rare age_then<17 | I was {age_then} when my mother died, in {y}. {why}. I can't get her voice back, only the apron. || {y}년, 제가 {age_then}살 때 어머니가 돌아가셨어요. {why_ko}. 목소리는 안 떠오르고 앞치마만 기억나요.
+lost_child | | We lost our {kid} {o1} in {y}. {why}. || {y}년에 {kid_ko} {o1}[을] 잃었어요. {why_ko}.
+lost_sib | | My {kid} {o1} died in {y}. {why}. || {y}년에 {kid_ko} {o1}[이] 세상을 떠났어요. {why_ko}.
+raised_by | | From {y} I was brought up by {o}. || {y}년부터 {o} 손에 자랐어요.
+took_in | | We took {o} in, in {y}. You find the room. || {y}년에 {o}[을] 집에 들였어요. 방은 만들면 생기더라고요.
+moved_in_with | rare | I moved in with {o} in {y}. I have the back bedroom, and opinions. || {y}년에 {o} 집으로 들어왔어요. 뒷방을 쓰고, 잔소리도 좀 하죠.
+parents_parted | rare | My mum and dad split up in {y}. I learned to pack a bag. || {y}년에 부모님이 헤어지셨어요. 가방 싸는 데는 도사가 됐죠.
+sib_away | rare | {o} went to {where} in {y} on an assisted passage. I waved till I couldn't tell which one was waving back. || {y}년에 {o}[이] {where_ko}[으로] 이민을 갔어요. 누가 손 흔드는지 안 보일 때까지 흔들었죠.
+share | | I shared a place with {o} from {y}. || {y}년부터 {o}[과] 같은 집에서 지냈어요.
+care | | I came to live at the home in {y}. They call you by your first name whether you like it or not. || {y}년에 요양원으로 들어왔어요. 싫든 좋든 이름으로 부르더라고요.
+bought | rare | We bought our own house in {y}. I sat on the stairs, because we had no chairs. || {y}년에 우리 집을 샀어요. 의자가 없어서 계단에 앉아 있었죠.
+repossessed | | The building society took our house back in {y}. You hand the keys over a counter. || {y}년에 대출 때문에 집을 뺏겼어요. 열쇠를 창구에 내면 끝이더라고요.
+
+pools | | I won on the pools in {y}. Enough to be asked for some of it. || {y}년에 축구 복권에 당첨됐어요. 빌려 달라는 사람이 생길 만큼은요.
+bonds | rare | My premium bond came up in {y}: a thousand pounds. I told nobody till the Thursday. || {y}년에 채권 추첨에 천 파운드가 당첨됐어요. 목요일까지 아무한테도 말 안 했죠.
+lottery | rare | I had five numbers in {y}. Five. The sixth was my own birthday, and I'd changed it. || {y}년에 복권 번호 다섯 개를 맞혔어요. 여섯째가 제 생일이었는데, 그걸 바꿨지 뭐예요.
+burgled | rare | We were burgled in {y}. They took the video and left the drawers in a pile. || {y}년에 도둑이 들었어요. 비디오를 가져가고 서랍은 쌓아 두고 갔더라고요.
+rescue | rare | I pulled a boy out of the Old Dock in {y}. He never sent a card. || {y}년에 올드 독에서 남자애 하나를 건져 냈어요. 카드 한 장 안 보내데요.
+band | rare | I joined the Harbour Band in {y}. They were short of a cornet, and I had teeth. || {y}년에 항구 악단에 들어갔어요. 코넷 불 사람이 없는데 제 이가 멀쩡했거든요.
+marathon | rare | I ran the Mere Marathon in {y}. Four hours fifty, and I came home on a bus in a foil sheet. || {y}년에 미어 마라톤을 뛰었어요. 네 시간 오십 분 걸렸고, 은박지 두르고 버스로 왔죠.
+garden_cup | | I took the cup for onions at the Alder Green show in {y}. || {y}년에 올더 그린 품평회에서 양파로 우승컵을 탔어요.
+stage | rare | I was on the stage of the Halcyon in {y}. Third villager. || {y}년에 핼시언 극장 무대에 섰어요. 마을 사람 3이었죠.
+school_play | rare | I was a shepherd in the school play in {y}, and dropped the lamb. || {y}년 학교 연극에서 목동을 맡았는데, 양을 떨어뜨렸어요.
+swimming_cup | | I won the schools' swimming cup at the Baths in {y}. || {y}년에 수영장에서 열린 학교 대항전에서 우승했어요.
+trial | | I had a trial with City Rovers in {y}. Twenty minutes, and it was foggy. || {y}년에 시티 로버스 입단 시험을 봤어요. 이십 분 뛰었는데, 안개가 꼈었죠.
+fell_in | rare | I fell in the river off Mill Bridge in {y}, and got a hiding for the shoes. || {y}년에 물방아 다리에서 강에 빠졌어요. 신발 때문에 혼났죠.
+broken_leg | rare | I broke my leg in {y}. It tells me when rain's coming. || {y}년에 다리가 부러졌어요. 비가 오려면 다리가 먼저 알아요.
+ulcer | rare | I had an ulcer in {y}. Six weeks of boiled fish. || {y}년에 위궤양을 앓았어요. 육 주 동안 삶은 생선만 먹었죠.
+chest | rare | My chest went in {y}. I take the hill in two goes now. || {y}년부터 숨이 차요. 언덕은 두 번에 나눠 올라가요.
+nerves | | I had trouble with my nerves in {y}. I don't mind saying so now. || {y}년에 신경이 많이 안 좋았어요. 이젠 말해도 괜찮아요.
+back | rare | My back went in {y}, lifting something I'd been told not to. || {y}년에 허리를 다쳤어요. 들지 말라던 걸 들다가요.
+heart | rare | I had a heart attack in {y}, in the queue for the bank. || {y}년에 은행에서 줄 서다가 심장 발작이 왔어요.
+deaf | | My hearing started to go in {y}. Stand on my left. || {y}년부터 귀가 어두워졌어요. 왼쪽에 서 주세요.
+stopped_drinking | rare | I stopped drinking in {y}. I count it in Mondays. || {y}년에 술을 끊었어요. 월요일 수로 세고 있죠.
+stopped_smoking | rare | I gave up smoking in {y}. I still pat the pocket. || {y}년에 담배를 끊었어요. 아직도 주머니를 더듬어요.
+driving | rare | I passed my driving test in {y}, at the sixth go. || {y}년에 운전 면허를 땄어요. 여섯 번 만에요.
+court | rare | I was up before the magistrate in {y}. Something and nothing, but my mother wore a hat. || {y}년에 법정에 선 적이 있어요. 별일 아니었는데, 어머니는 모자까지 쓰고 오셨죠.
+picture_paper | rare | My picture was in the Courier in {y}, with the wrong name under it. || {y}년에 쿠리어 신문에 사진이 났어요. 밑에 남의 이름이 적혀 있었죠.
+first_flight | rare | I went up in an aeroplane for the first time in {y}. I kept my hat on. || {y}년에 처음 비행기를 탔어요. 모자를 끝까지 못 벗었죠.
+dog | rare | We got our first dog in {y}. He was meant to be a small one. || {y}년에 첫 개를 들였어요. 작은 종이라고 했는데 말이죠.
+tattoo | rare | I got a tattoo in {y}. It's spelled wrong. || {y}년에 문신을 했어요. 철자가 틀렸어요.
+found_faith | rare | I found my faith in {y}, in the back row, out of the rain. || {y}년에 믿음을 얻었어요. 비를 피해 들어간 맨 뒷줄에서요.
+lost_faith | rare | I stopped believing in {y}, somewhere between a bus stop and a funeral. || {y}년에 믿음을 잃었어요. 버스 정류장과 장례식 사이 어디쯤에서요.
+voice | rare | I sang a solo in the Minster in {y}. I couldn't feel my feet. || {y}년에 대성당에서 독창을 했어요. 발에 감각이 없었죠.
+allotment | | I got my allotment in {y}, after four years on the list. || {y}년에 텃밭을 얻었어요. 사 년 기다렸죠.
+boat_own | rare | I bought a boat in {y}. Best day of my life, till I sold it. || {y}년에 배를 샀어요. 그날이 제일 좋았죠, 팔던 날 빼고요.
+pigeons | rare | I raced pigeons from {y}. One is still out. || {y}년부터 비둘기 경주를 했어요. 한 마리는 아직 안 왔네요.
+sent_for | rare | I sent for {o} in {y}. I had painted the room twice. || {y}년에 {o}[을] 불러왔어요. 방을 두 번이나 칠해 놓고요.
+
+left_school | rare age>40 | I left school at {age}. My first wage packet was the size of a stamp. || {age}살에 학교를 마쳤어요. 첫 월급봉투가 우표만 했죠.
+left_school | rare age>40 | They let us out of school at {age}, and I ran, and then I stood there. || {age}살에 학교 문을 나섰어요. 신나게 뛰어나와서는 멍하니 서 있었죠.
+left_school | rare | I left school at {age}. The careers man had two leaflets. || {age}살에 학교를 마쳤어요. 진로 상담 선생님한텐 전단이 두 장뿐이었죠.
+left_school | rare | I was {age} when I left school. I handed in one book and kept another. || 학교를 마친 게 {age}살이에요. 책 한 권은 반납하고 한 권은 제가 가졌죠.
+left_school | rare | I finished school at {age}, on a day so hot the tar came up on our shoes. || {age}살에 학교를 마쳤어요. 어찌나 덥던지 신발에 아스팔트가 묻어났죠.
+left_school | rare | I left school at {age}, and the bell still goes off in my head at five to four. || {age}살에 학교를 마쳤는데, 네 시 오 분 전이면 아직도 머릿속에서 종이 울려요.
+left_school | rare | I left school at {age}. One teacher shook my hand, and it wasn't the one I'd have thought. || {age}살에 학교를 마쳤어요. 선생님 한 분이 악수해 주셨는데, 뜻밖의 분이었죠.
+eleven_no | rare | In {y} I failed the eleven-plus, and my dad took me fishing and never mentioned it. || {y}년에 중등 선발 시험에 떨어졌어요. 아버지는 낚시에 데려가면서 그 얘긴 안 꺼내셨죠.
+eleven_no | rare | I failed the eleven-plus in {y}. My best friend passed, and we never did find the way back from that. || {y}년에 중등 선발 시험에 떨어졌어요. 단짝은 붙었고, 그 뒤로 예전 같지 않았죠.
+eleven_no | rare | I was ill the day of the eleven-plus. I've told people that so long it may be true. || 중등 선발 시험 날 아팠어요. 하도 그렇게 말하고 다녀서 이젠 진짜 같아요.
+eleven_ok | rare | The eleven-plus, {y}. I passed, and my brother stopped lending me things. || {y}년에 중등 선발 시험에 붙었어요. 그러자 집안 애들이 저한테 물건을 안 빌려주더라고요.
+eleven_ok | rare | I passed the scholarship exam in {y}. There was a bicycle promised, and there was a bicycle. || {y}년에 선발 시험에 붙었어요. 자전거를 사 주기로 했는데, 정말 사 줬죠.
+wed | rare | {o} and I got married in {y}. The car wouldn't start, so we walked, and people clapped. || {y}년에 {o}[과] 결혼했어요. 차가 안 걸려서 걸어갔더니 다들 박수를 쳤죠.
+wed | rare | I married {o} in {y}. {o1} was late. I've never let it drop. || {y}년에 {o}[과] 결혼했어요. {o1}[이] 늦었는데, 그 얘긴 평생 써먹고 있죠.
+wed | rare | We were married in {y}, {o} and me, and we had forty people and thirty-two chairs. || {y}년에 {o}[과] 결혼했어요. 하객은 마흔인데 의자가 서른두 개였죠.
+wed | rare | It was {y} when I married {o}. We met {how}, and I didn't care for the hat. || {o}[과] 결혼한 게 {y}년이에요. {how_ko}. 그 모자는 마음에 안 들었지만요.
+together | rare | I moved in with {o} in {y}. Two kettles, one plug. || {y}년에 {o}[과] 살림을 합쳤어요. 주전자는 두 개, 콘센트는 하나였죠.
+together | rare | {o} came to stay in {y}, for the weekend. || {y}년에 {o}[이] 주말에 놀러 왔다가 여태 같이 살아요.
+came_work | rare | I came from {frm} in {y}, for a job that lasted a month. I've lasted longer. || {y}년에 {frm_ko}에서 왔어요. 그 일은 한 달 만에 없어졌는데, 저는 남았죠.
+came_work | | In {y} I came down from {frm} with a letter from an employer and a borrowed coat. || {y}년에 채용 편지와 빌린 외투를 들고 {frm_ko}에서 왔어요.
+came_work | rare | I came here from {frm} in {y}. I'd never seen a sea you couldn't see across. || {y}년에 {frm_ko}에서 왔어요. 건너편이 안 보이는 바다는 처음이었죠.
+came_family | | In {y} we moved from {frm}, because my mother wanted her sister round the corner. || {y}년에 {frm_ko}에서 이사 왔어요. 어머니가 이모 곁에 살고 싶어 하셨거든요.
+came_with | rare | We moved here from {frm} in {y}. The removal van had a goldfish in the front. || {y}년에 {frm_ko}에서 이사 왔어요. 이삿짐 트럭 앞자리에 금붕어를 태웠죠.
+came_post | | I took the post in {y} and came from {frm}. They told me it was mostly quiet. || {y}년에 이 일을 맡아 {frm_ko}에서 왔어요. 대체로 조용한 자리라고 하더라고요.
+came_post | rare | I left {frm} for this in {y}. I'd seen the advertisement in a dentist's. || {y}년에 {frm_ko}[을] 떠나 여기로 왔어요. 치과에서 채용 광고를 봤거든요.
+father | rare | We buried my father in {y}. {why}. The whole street stood at its doors. || {y}년에 아버지를 보내 드렸어요. {why_ko}. 온 동네가 문 앞에 나와 서 있었죠.
+father | rare | My father went in {y}. {why}. I've got his watch, and it's four minutes slow, and I leave it. || {y}년에 아버지가 돌아가셨어요. {why_ko}. 시계를 물려받았는데, 사 분 느린 채로 그냥 둬요.
+father | rare | I lost my father in {y}. {why}. We'd just started to get on. || {y}년에 아버지를 여의었어요. {why_ko}. 막 사이가 좋아지던 참이었죠.
+mother | rare | I lost my mother in {y}. {why}. I found six pairs of my gloves in her drawer. || {y}년에 어머니를 여의었어요. {why_ko}. 서랍에서 제 장갑이 여섯 켤레나 나왔죠.
+mother | rare | My mother went in {y}. {why}. Nobody's made the stuffing right since. || {y}년에 어머니가 돌아가셨어요. {why_ko}. 그 뒤로 그 맛을 내는 사람이 없어요.
+mother | rare | It was {y} that my mother died. {why}. I still save things up to tell her. || 어머니가 돌아가신 게 {y}년이에요. {why_ko}. 아직도 어머니한테 할 얘기를 모아 둬요.
+retired | rare | I gave up work in {y}. The first Monday I went and stood at the bus stop. || {y}년에 일을 그만뒀어요. 첫 월요일엔 버스 정류장에 가서 서 있었죠.
+retired | rare n>15 | {n} years at {e}, and I came out in {y} with a clock and a bad cold. || {e_ko}에서 {n}년 일하고 {y}년에 나왔어요. 시계 하나랑 감기를 얻어서요.
+widowed | | {o} went in {y}. {why}. People say it gets easier. It gets quieter. || {y}년에 {o}[이] 떠났어요. {why_ko}. 다들 나아진다고 하는데, 조용해질 뿐이에요.
+widowed | | I've been on my own since {y}, when {o} died. {why}. || {y}년에 {o}[이] 세상을 떠난 뒤로 혼자예요. {why_ko}.
+own_shop | rare | I signed for the shop in {y}. I'd never been so frightened of a pen. || {y}년에 가게 계약을 했어요. 펜이 그렇게 무서운 건 처음이었죠.
+own_shop | | In {y} I stopped working for somebody else. I've worked harder ever since. || {y}년에 남 밑에서 일하는 걸 그만뒀어요. 그 뒤로 더 열심히 일하죠.
+share | rare | {o} and I shared from {y}. We had a rota for the bath and never kept it. || {y}년부터 {o}[과] 같이 살았어요. 욕조 당번표를 만들었는데 지킨 적은 없죠.
+share | rare | {o} had a room going in {y}, and I had a mattress. We've divided the fridge by shelves. || {y}년에 {o}한텐 빈방이, 저한텐 매트리스가 있었죠. 냉장고는 칸으로 나눴어요.
+share | rare | I took the back room at {o}'s in {y}. I still label the milk. || {y}년에 {o}[의] 집 뒷방에 들어갔어요. 아직도 우유에 이름을 써 붙여요.
+share | rare | I moved in with {o} in {y}. We each thought the other one owned the cat. || {y}년에 {o}[과] 한집에 살게 됐어요. 고양이는 서로 상대방 건 줄 알았죠.
+strike | rare | {y}: we were on strike. Somebody's aunt sent us a ham and no letter. || {y}년에 파업을 했어요. 누구네 고모님이 편지도 없이 햄만 보내 주셨죠.
+nerves | rare | I had to stop for a while in {y}. The doctor called it nerves. I called it Tuesday. || {y}년에 한동안 쉬어야 했어요. 의사는 신경 때문이라고 했죠.
+nerves | rare | {y} was a bad winter for me. I got through it a cup of tea at a time. || {y}년 겨울이 힘들었어요. 차 한 잔씩 마시며 버텼죠.
+broken_leg | rare | I came off a bicycle in {y} and broke a leg. The bicycle was fine. || {y}년에 자전거에서 떨어져 다리가 부러졌어요. 자전거는 멀쩡했고요.
+allotment | rare | They gave me a plot in {y}. It had a bath on it, and somebody's rhubarb. || {y}년에 텃밭을 받았어요. 욕조 하나랑 남의 대황이 있더라고요.
+stage | rare | I did a play at the Halcyon in {y}. I had a moustache, and it stayed on till the second act. || {y}년에 핼시언 극장 연극에 나갔어요. 콧수염을 붙였는데 2막까지는 버텼죠.
+parted_grew_apart | | {o} and I called it a day in {y}. We still send each other's post on. || {y}년에 {o}[과] 정리했어요. 잘못 온 우편물은 아직도 서로 보내 줘요.
+parted_somebody | rare | {o} left in {y}, with somebody from the evening class. I'd paid for the evening class. || {y}년에 {o}[이] 야간 수업에서 만난 사람과 떠났어요. 수업료는 제가 냈는데 말이죠.
+parents_parted | rare | My parents parted in {y}. I got two Christmases and a lot of buses. || {y}년에 부모님이 헤어지셨어요. 크리스마스는 두 번이 됐고, 버스는 참 많이 탔죠.
+burgled | rare | Somebody got in through our kitchen in {y}. They'd wiped their feet, which made it worse. || {y}년에 부엌으로 도둑이 들었어요. 발은 닦고 들어왔던데, 그게 더 싫더라고요.
+band | rare | From {y} I played in the Harbour Band. Third cornet. There were three. || {y}년부터 항구 악단에서 불었어요. 셋째 코넷이요. 셋 중에서요.
+bought_solo | rare | I got the keys to my own place in {y}. I ate chips on the floor of every room. || {y}년에 제 집 열쇠를 받았어요. 방마다 바닥에 앉아 감자튀김을 먹었죠.
+bought_solo | rare | In {y} I signed for a house of my own. The man kept asking who else he should send it to. || {y}년에 제 이름으로 집을 샀어요. 직원이 서류를 또 누구한테 보내느냐고 자꾸 묻더라고요.
+bought | rare | We got the keys to our own place in {y}. We ate chips on the floor of every room. || {y}년에 우리 집 열쇠를 받았어요. 방마다 바닥에 앉아 감자튀김을 먹었죠.
+first_flight | rare | I flew for the first time in {y}. I waved at the town, in case. || {y}년에 처음 비행기를 탔어요. 혹시 몰라 도시에 손을 흔들었죠.
+ns | rare | They had me in {at} for my National Service, from {y}. I guarded a shed. || {y}년부터 {at_ko}에서 군 복무를 했어요. 창고 하나를 지켰죠.
+spoke_for | | I got in at {e} in {y} because {o} had a word. I've tried not to let it show. || {y}년에 {o}[이] 한마디 해 줘서 {e_ko}에 들어갔어요. 티 안 내려고 애썼죠.
+
+# ---- said plainly: where the lines above have gone round often enough
+left_school | plain | I left {sch} at {age}. || {age}살에 {sch_ko}[을] 나왔어요.
+left_school | plain | I was {age} when I left school. || 학교는 {age}살에 그만뒀어요.
+eleven_no | plain | I didn't pass the eleven-plus, in {y}. || {y}년에 중등 선발 시험에 떨어졌어요.
+eleven_ok | plain | I passed the eleven-plus in {y}, and went to the Minster School. || {y}년에 선발 시험에 붙어서 민스터 스쿨에 갔어요.
+night_school | plain | I went to evening classes at the Technical College from {y}. || {y}년부터 기술 전문학교 야간반에 다녔어요.
+open_uni | plain | I took an Open University course, from {y}. || {y}년부터 방송대 과정을 들었어요.
+university | plain | I went to university in {at}, in {y}. || {y}년에 {at_ko}에서 대학에 들어갔어요.
+wed | plain | I married {o} in {y}. || {y}년에 {o}[과] 결혼했어요.
+wed | plain | {o} and I were married in {y}. || {o}[과] 저는 {y}년에 결혼했어요.
+together | plain | {o} and I have lived together since {y}. || {y}년부터 {o}[과] 같이 살아요.
+parted_grew_apart | plain | {o} and I parted in {y}. || {y}년에 {o}[과] 헤어졌어요.
+parted_drink | plain | {o} and I parted in {y}, over the drink. || {y}년에 술 때문에 {o}[과] 헤어졌어요.
+parted_somebody | plain | {o} and I parted in {y}. There was somebody else. || {y}년에 {o}[과] 헤어졌어요. 다른 사람이 있었죠.
+parted_money | plain | {o} and I parted in {y}, over money. || {y}년에 돈 문제로 {o}[과] 헤어졌어요.
+parted_nights | plain | {o} and I parted in {y}. We were never in at the same time. || {y}년에 {o}[과] 헤어졌어요. 같이 집에 있는 시간이 없었죠.
+parted_temper | plain | {o} and I parted in {y}. || {y}년에 {o}[과] 헤어졌어요.
+widowed | plain | {o} died in {y}. {why}. || {y}년에 {o}[이] 세상을 떠났어요. {why_ko}.
+father | plain | My father died in {y}. {why}. || {y}년에 아버지가 돌아가셨어요. {why_ko}.
+mother | plain | My mother died in {y}. {why}. || {y}년에 어머니가 돌아가셨어요. {why_ko}.
+retired | plain | I retired in {y}, from {e}. || {y}년에 {e_ko}에서 은퇴했어요.
+own_shop | plain | I took over the shop in {y}. || {y}년에 가게를 맡았어요.
+took_over | plain | I took the business over from {o}, in {y}. || {y}년에 {o}한테서 가게를 물려받았어요.
+laid_off | plain | {e} laid me off in {y}, with {crowd} others. || {y}년에 {e_ko}에서 {crowd}명이랑 같이 해고됐어요.
+shut | plain | {e} closed in {y}, and I was there till the end. || {y}년에 {e_ko}[이] 문을 닫았어요. 끝까지 있었죠.
+trade_gone | plain | There was no more work for a {t} after {y}. || {y}년 뒤로는 {t_ko} 일자리가 없어졌어요.
+worn_out | plain | I had to give up heavy work in {y}. || {y}년에 힘쓰는 일을 그만둬야 했어요.
+strike | plain | I was out on strike in {y}. || {y}년에 파업을 했어요.
+share | plain | I shared a place with {o}, from {y}. || {y}년부터 {o}[과] 한집에 살았어요.
+bought | plain | We bought our house in {y}. || {y}년에 집을 샀어요.
+bought_solo | plain | I bought my own place in {y}. || {y}년에 제 집을 샀어요.
+nerves | plain | I was ill with my nerves in {y}. || {y}년에 신경이 쇠약해져서 앓았어요.
+back | plain | I hurt my back in {y}. || {y}년에 허리를 다쳤어요.
+chest | plain | My chest's been bad since {y}. || {y}년부터 가슴이 안 좋아요.
+heart | plain | I had a heart attack in {y}. || {y}년에 심장 발작이 왔어요.
+deaf | plain | My hearing's been going since {y}. || {y}년부터 귀가 어두워졌어요.
+ulcer | plain | I had an ulcer in {y}. || {y}년에 위궤양을 앓았어요.
+broken_leg | plain | I broke my leg in {y}. || {y}년에 다리가 부러졌어요.
+burgled | plain | We had burglars in {y}. || {y}년에 도둑이 들었어요.
+allotment | plain | I've had an allotment since {y}. || {y}년부터 텃밭을 가꿔요.
+stage | plain | I was in a play at the Halcyon in {y}. || {y}년에 핼시언 극장 무대에 섰어요.
+band | plain | I joined the Harbour Band in {y}. || {y}년에 항구 악단에 들어갔어요.
+first_flight | plain | I flew for the first time in {y}. || {y}년에 비행기를 처음 탔어요.
+dog | plain | We got a dog in {y}. || {y}년에 개를 키우기 시작했어요.
+lost_faith | plain | I stopped going to church in {y}. || {y}년부터 교회에 안 나가요.
+found_faith | plain | I started going to church in {y}. || {y}년부터 교회에 나가기 시작했어요.
+stopped_smoking | plain | I gave up smoking in {y}. || {y}년에 담배를 끊었어요.
+stopped_drinking | plain | I stopped drinking in {y}. || {y}년에 술을 끊었어요.
+voice | plain | I sang at the Minster in {y}. || {y}년에 대성당에서 노래했어요.
+ns | plain | I did my National Service from {y}, in {at}. || {y}년부터 {at_ko}에서 군 복무를 했어요.
+picture_paper | plain | My picture was in the Courier in {y}. || {y}년에 신문에 제 사진이 났어요.
+parents_parted | plain | My parents split up in {y}. || {y}년에 부모님이 헤어지셨어요.
+storm | plain | We had the chimney down in the storm of 1987. || 1987년 폭풍 때 굴뚝이 무너졌어요.
+cleared | plain | They cleared {st} in {y}, and we were moved. || {y}년에 {st}[이] 헐려서 집을 옮겼어요.
+spoke_for | plain | {o} got me the job at {e}, in {y}. || {y}년에 {o} 소개로 {e_ko}에 들어갔어요.
+garden_cup | plain | I won a cup for onions in {y}. || {y}년에 양파로 우승컵을 탔어요.
+driving | plain | I learned to drive in {y}. || {y}년에 운전을 배웠어요.
+court | plain | I was up before the magistrate once, in {y}. || {y}년에 즉결 재판을 받은 적이 있어요.
+rescue | plain | I pulled a boy out of the Old Dock in {y}. || {y}년에 올드 독에 빠진 아이를 건져 냈어요.
+school_play | plain | I was in the school play in {y}. || {y}년에 학교 연극에 나갔어요.
+marathon | plain | I ran the Mere Marathon in {y}. || {y}년에 미어 마라톤을 뛰었어요.
+swimming_cup | plain | I won a swimming cup in {y}. || {y}년에 수영 대회에서 우승했어요.
+tattoo | plain | I had a tattoo done in {y}. || {y}년에 문신을 했어요.
+boat_own | plain | I had a small boat, from {y}. || {y}년부터 작은 배가 한 척 있었어요.
+fell_in | plain | I fell in the river in {y}. || {y}년에 강에 빠졌어요.
+sib_away | plain | {o} went to {where} in {y}. || {y}년에 {o}[이] {where_ko}[으로] 떠났어요.
+came_work | plain | I came here from {frm} in {y}, for a job. || {y}년에 일자리 때문에 {frm_ko}에서 왔어요.
+came_with | plain | My family moved here from {frm} in {y}. || {y}년에 식구들이랑 {frm_ko}에서 이사 왔어요.
+came_family | plain | We moved here from {frm} in {y}, to be near family. || {y}년에 친척 가까이 살려고 {frm_ko}에서 왔어요.
+born | plain | I was born at {st}. || {st}에서 태어났어요.

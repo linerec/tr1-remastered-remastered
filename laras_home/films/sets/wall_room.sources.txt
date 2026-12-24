@@ -1,0 +1,7 @@
+wall_brick, wall_flag: Nano Banana, as in wall_hills.sources.txt
+gold_wall: height by Nano Banana, "a greyscale HEIGHT MAP (white high, black low, no lighting) of a carved wall panel in the old Chinese manner: rolling cloud scrolls and waves in shallow relief in a regular rhythm, no animals, no figures, no writing, slightly worn."; colour by program
+lacquer: Nano Banana (art/lacquer_door.jpg, our sentence in art/README.txt); hanging: art/silk_red.jpg, Nano Banana
+drum_face: height by Nano Banana (art/drum_height.jpg), colour by program
+beam, bronze, rope: by program (films/pictures.py, sets/wall_room.py)
+board: by program; its two signs are drawn from the letter shapes of the system's own Korean font (Batang) and worn by program
+all else: one colour, no picture

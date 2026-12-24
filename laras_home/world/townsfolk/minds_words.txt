@@ -1,0 +1,512 @@
+# What stands over somebody's head when "show minds" is on, and why he is as he is. laras_home/city/minds.py words makes
+# src/minds_words.inl of it. English || Korean, short: it is read in passing.
+#
+# mood N        the one word for it, in the order of minds::Mood
+# need N        the need when it presses
+# feel N        the feeling by its name
+# gauge N, scale N, panel KEY   names in the panel beside the person looked at; a gauge is full when all is well
+# tell KEY      what one sees at a glance, over his head: only what sets him apart from how he usually is. {x}: a matter, a first name
+# way KEY       what he is on his way to do, or does; {p}: the place
+# matter KEY    what is on his mind; the keys are those of matters.txt and issues.txt. New ones only at the end.
+# small WHERE WHO FEELING+N [FEELING+N] [hours N]    a small thing that happens to somebody on some day, and stays with him for some hours.
+#               WHERE: work school home shop street; WHO: any, or parted by commas smile back clock (his work asks that of
+#               him), kids small dog garden pub rovers alone widow night old child teen woman man bets books music car
+# why KEY       weather, the town, the body
+
+mood 0 | all right || 무난함
+mood 1 | cheerful || 기분 좋음
+mood 2 | tired || 지침
+mood 3 | on edge || 신경이 곤두섬
+mood 4 | cross || 짜증 남
+mood 5 | low || 가라앉음
+mood 6 | frightened || 겁먹음
+mood 7 | tender || 다정함
+mood 8 | proud || 뿌듯함
+mood 9 | tipsy || 얼큰함
+
+need 0 | hungry || 배고픔
+need 1 | worn out || 피곤함
+need 2 | needs the lavatory || 화장실이 급함
+need 3 | wants company || 말동무가 그리움
+need 4 | bored stiff || 지루함
+need 5 | uncomfortable || 몸이 불편함
+need 6 | short of money || 돈에 쪼들림
+need 7 | uneasy || 불안함
+
+feel 0 | glad || 기쁨
+feel 1 | angry || 화남
+feel 2 | afraid || 두려움
+feel 3 | sad || 슬픔
+feel 4 | ashamed || 부끄러움
+feel 5 | proud || 자랑스러움
+feel 6 | fond || 정다움
+feel 7 | surprised || 놀람
+
+gauge 0 | Fed || 배부름
+gauge 1 | Rested || 기운
+gauge 2 | Lavatory || 화장실
+gauge 3 | Company || 말벗
+gauge 4 | Fun || 재미
+gauge 5 | Comfort || 편안함
+gauge 6 | Money || 주머니
+gauge 7 | Safety || 안심
+
+scale 0 | trust || 믿음
+scale 1 | liking || 호감
+scale 2 | respect || 존중
+scale 3 | fear || 겁
+scale 4 | owes || 신세
+scale 5 | admires || 선망
+scale 6 | envies || 질투
+scale 7 | wary || 경계
+
+panel feels | feels || 감정
+panel needs | needs || 욕구
+panel weight | on the mind || 마음의 짐
+panel spirits | energy || 기력
+panel you | towards you || 나에 대한 마음
+panel heard | has heard || 들은 말
+panel saw | saw it || 직접 봄
+panel from | from || 전한 사람
+panel stranger | nothing in particular || 별생각 없음
+panel composed | seems all right || 겉으로는 평온함
+panel hides | does not say so || 내색은 안 함
+panel news | the news || 뉴스
+
+tell late | late || 늦음
+tell hurried | in a hurry || 서두르는 중
+tell worried | worried about {x} || {x} 걱정
+tell hopeful | pleased about {x} || {x}[이] 잘 풀림
+tell mulling | something on the mind || 고민이 있음
+tell hungry | hungry || 배고픔
+tell sleepless | slept badly || 잠을 설침
+tell baby | up all night || 밤새 아기를 봄
+tell tired | tired || 지침
+tell lavatory | needs the lavatory || 화장실이 급함
+tell lonely | lonely || 외로움
+tell bored | bored || 지루함
+tell waiting | tired of waiting || 기다리다 지침
+tell cold | cold || 추움
+tell soaked | soaked || 비에 젖음
+tell hot | too hot || 더위에 지침
+tell back | a bad back || 허리가 아픔
+tell knees | sore knees || 무릎이 아픔
+tell feet | sore feet || 발이 아픔
+tell skint | short of money || 돈이 궁함
+tell uneasy | uneasy || 불안함
+tell nervy | on edge || 신경이 곤두섬
+tell cross_with | cross with {x} || {x}한테 화남
+tell cross | cross || 짜증 남
+tell uneasy_with | uneasy with {x} || {x} 때문에 불편함
+tell flustered | flustered near {x} || {x} 앞에서 허둥댐
+tell this_is | {x} || {x}
+tell in_love | in love || 사랑에 빠짐
+tell fond_of | glad of {x} || {x}[과] 있어 좋음
+tell sad | sad || 슬픔
+tell proud | proud || 뿌듯함
+tell ashamed | embarrassed || 창피함
+tell happy | happy || 행복함
+tell lively | in high spirits || 신남
+tell tipsy | tipsy || 얼큰함
+tell startled | startled || 깜짝 놀람
+tell afraid | frightened || 겁먹음
+tell grateful | grateful to Lara || 라라한테 고마움
+tell cross_lara | cross with Lara || 라라한테 화남
+tell afraid_lara | afraid of Lara || 라라가 무서움
+tell grieves | mourning {x} || {x}[을] 잃은 슬픔
+tell hates_lara | hates Lara || 라라를 증오함
+tell amused | amused || 즐거워 보임
+tell put_out | a little put out || 살짝 언짢아 보임
+tell beside | beside himself || 몹시 화남
+tell downcast | a little low || 조금 가라앉음
+tell weeps | in tears || 눈물을 흘림
+tell on_guard | keeps his distance || 거리를 둠
+tell awe | in awe of Lara || 라라가 대단하고도 두려움
+tell betrayed | let down by Lara || 라라한테 실망함
+tell fan | a fan of Lara's || 라라를 동경함
+tell envies | envies Lara || 라라가 부러움
+tell wary | wary of Lara || 라라를 경계함
+tell heard_lara | has heard about Lara || 라라 소문을 들음
+tell sights | seeing the sights || 구경 중
+tell lost | lost || 길을 헤맴
+
+way work | off to work, {p} || {p}[으로] 출근하는 길
+way school | on the way to school || 학교 가는 길
+way shop | off to {p} || {p}에 가는 길
+way lunch | off to {p} for a bite || {p}에 밥 먹으러 가는 길
+way pub | off to {p} for a drink || {p}에 한잔하러 가는 길
+way home | on the way home || 집에 가는 길
+way see | off to {p} || {p}에 가는 길
+way market | going round the market || 장터를 도는 중
+way rest | off for a sit-down, {p} || {p}에 쉬러 가는 길
+way station | off to catch the bus || 버스 타러 가는 길
+way here | at {p} || {p}에 있음
+way with | with {x} || {x}[과] 함께
+
+# ---- matters.txt
+matter cut | the redundancies || 감원 소식
+matter rival | who gets the promotion || 승진 경쟁
+matter blame | being blamed at work || 직장에서 뒤집어쓴 일
+matter claim | the injury claim || 산재 보상
+matter last_day | the last day at work || 정년 퇴직
+matter lease | the lease on the shop || 가게 임대 계약
+matter takings | the shop's takings || 줄어든 매상
+matter seek | looking for work || 일자리 찾기
+matter nights | never seeing each other || 엇갈리는 근무
+matter parent_care | an old parent alone || 혼자 계신 부모
+matter rift | the one they don't speak to || 말 안 하는 식구
+matter estate | selling the old house || 물려받은 집
+matter wedding2 | the wedding || 결혼식
+matter due | the baby coming || 태어날 아기
+matter custody | who the child lives with || 아이 양육 문제
+matter arrears | being behind with the rent || 밀린 집값
+matter offer | the council and the repairs || 시청과 집수리
+matter wall2 | the neighbour's wall || 이웃과 담장 싸움
+matter loan | money lent and not back || 못 받은 돈
+matter tick | the betting debts || 노름빚
+matter operation | waiting for the operation || 수술 대기
+matter big_house | too big a house || 혼자 살기엔 큰 집
+matter visa | the Home Office form || 가족 비자
+matter back_home | somebody ill, far away || 고향의 아픈 식구
+matter strain | things quiet at home || 서먹한 부부 사이
+matter match2 | the match nobody likes || 집안이 반대하는 만남
+matter going | the place at university || 대학 합격
+matter school | trouble at school || 학교 문제
+matter back_again | living under one roof again || 다시 합친 살림
+matter leaving | the job in another town || 다른 도시의 일자리
+matter shares2 | sharing out the windfall || 나눠야 할 주식
+matter street | what they'll build outside || 집 앞 공사
+matter pension | the pension and the bill || 연금과 고지서
+matter fees | what the home costs || 요양원 비용
+matter start_up | starting up alone || 혼자 차릴 가게
+matter first_job | the first proper job || 첫 직장
+matter exams | the exams || 시험
+matter move_up | the big school || 중학교 입학
+matter own_room | a room of one's own || 독립할 방
+matter saving | saving up || 모으는 돈
+matter broke_it | the broken window || 깨진 유리창
+matter nan | Nan forgetting names || 이름을 잊는 할머니
+matter team | getting picked || 선발될까
+matter adopted | looking for the first family || 낳아 준 가족 찾기
+matter lost_toy | the lost toy || 잃어버린 인형
+matter witness | what was seen that night || 그날 밤 본 일
+matter old_flame | a letter from long ago || 옛사랑의 편지
+matter club_room | the club losing its room || 모임방 문제
+matter lodger | the lodger || 하숙인
+matter grandkids | the grandchild not seen || 못 보는 손주
+matter promise | a promise to the dead || 떠난 이와의 약속
+matter licence | the driving licence || 운전면허
+matter night_class | the evening class || 야간 수업
+matter wish | what is wanted, for after || 뒷일 부탁
+
+# ---- issues.txt
+matter yard | the shipyard || 조선소 일감
+matter yard_wife | the letter from the yard || 조선소 통지서
+matter fish_boat | sawing up the boat || 배를 자를까
+matter fish_market | the fish market moving || 어시장 이전
+matter power_close | the power station closing || 발전소 폐쇄
+matter morse | the end of Morse || 모스 부호의 끝
+matter council_cuts | the council's cuts || 시청 예산 삭감
+matter ward_nights | casualty shut at night || 응급실 야간 폐쇄
+matter headsets | the chart at the call centre || 콜센터 감시표
+matter biscuit_line | the new machine || 비스킷 공장 새 기계
+matter box_night | two men where it was four || 넷이 하던 일
+matter new_paint | the new railway company || 새 철도 회사
+matter route_nine | the number nine || 옮겨 간 구 번 정류장
+matter operator | the last switchboard || 마지막 교환대
+matter milk_round | the milk round || 줄어드는 우유 배달
+matter tarn_sale | the store being sold || 백화점 매각
+matter marshend_move | the factory leaving || 떠나는 공장
+matter old_bridge | Old Bridge shut || 옛 다리 폐쇄
+matter windfall | the shares in June || 유월에 나올 주식
+matter windfall_not | shares for everyone else || 나만 없는 주식
+matter duty_free | no more duty-free || 사라질 면세점
+matter market_rent | the market rent || 시장 자릿세
+matter rovers_season | the Rovers going down || 로버스 강등 걱정
+matter rovers_player | the last eight games || 남은 여덟 경기
+matter beef | the beef scare || 소고기 파동
+matter school_merge | one school too many || 학교 통폐합
+matter library | the library's half days || 도서관 단축 운영
+matter superstore | the superstore || 대형 마트
+matter shop_lease | the landlord not ringing || 연락 끊긴 건물주
+matter inspector | the health inspector || 위생 검사
+matter handover | Hong Kong in June || 유월의 홍콩
+matter seoul | the news from Seoul || 서울 소식
+matter roof_fund | the Minster roof || 대성당 지붕 모금
+matter party_wall | the leaning wall || 기운 담장
+matter drums | the drums || 드럼 소리
+matter spare_key | next door with the key || 열쇠 가진 이웃
+matter leeks | the neighbour's leeks || 이웃집 대파
+matter solo | the one solo || 독창 자리
+matter band_room | the band's lost room || 악단 연습실
+matter am_dram | the play in June || 유월 연극
+matter wedding | the wedding || 결혼식
+matter baby_due | the baby in August || 팔월에 나올 아기
+matter new_baby | nights with the baby || 밤마다 우는 아기
+matter hip | the new hip || 고관절 수술
+matter results | waiting for results || 검사 결과
+matter wandering | somebody forgetting || 깜빡깜빡하는 식구
+matter brother_rang | a call after eleven years || 십일 년 만의 전화
+matter will | clearing Mother's house || 어머니 집 정리
+matter lent_money | the friend and the money || 친구와 돈
+matter betting | the horses || 경마
+matter boat_sale | selling the boat || 배 팔기
+matter mot | the car's test || 자동차 검사
+matter driving_test | the driving test || 운전 시험
+matter reading | the Wednesday class || 수요일 수업
+matter job_hunt | the job letters || 입사 지원
+matter last_months | the last months at work || 남은 직장 생활
+matter underfoot | having nothing to do || 할 일 없는 은퇴
+matter first_year | the first year alone || 혼자된 첫해
+matter ashes | the ashes || 유골함
+matter weekends | every other weekend || 격주로 보는 아이들
+matter maintenance | what the father forgets || 안 오는 양육비
+matter apart | things quiet at home || 서먹한 집
+matter promotion | the job upstairs || 승진 자리
+matter till_short | the till was short || 비어 버린 계산대
+matter jury | jury service || 배심원 소집
+matter syndicate | the lottery syndicate || 복권 계모임
+matter marathon | the marathon || 마라톤
+matter quitting | not smoking || 금연
+matter quiet_bottle | not drinking || 금주
+matter bad_back | the back || 허리
+matter lift | the lift out again || 또 고장 난 승강기
+matter damp | the damp || 벽의 곰팡이
+matter transfer | too small a flat || 비좁은 집
+matter first_flat | buying a flat || 첫 집 장만
+matter papers | the Home Office letter || 체류 허가
+matter remit | money for home || 고향에 보낼 돈
+matter no_letter | no letter from home || 끊긴 고향 편지
+matter mixed_match | the one they're seeing || 만나는 사람
+matter dust | the chest || 가슴 병
+matter second_job | the second job || 부업
+matter teen_exams | the exams at home || 아이 시험
+matter a_levels | the A-levels || 대입 시험
+matter nest | the child leaving || 집 떠날 아이
+matter soldier_son | the one in Bosnia || 보스니아에 간 아들
+matter found_mother | the family history || 뿌리 찾기
+matter attic | the tin in the attic || 다락의 편지통
+matter computer | learning the computer || 컴퓨터 배우기
+matter dry_patch | feeling off colour || 몸이 영 안 좋음
+matter stroke | after the stroke || 뇌졸중 뒤 간병
+matter day_centre | the long week || 긴 일주일
+matter window_seat | the chair by the window || 창가 자리
+matter hundred | getting to a hundred || 백 살 앞두고
+matter not_asked | not being asked || 초대 못 받은 일
+matter emigrate | emigrating || 이민
+matter demo_tape | the band || 밴드
+matter young_love | the one on the bus || 버스에서 본 사람
+matter small_ads | the small ad || 신문에 낸 광고
+matter night_worker | working nights || 밤일
+matter language_class | learning English || 영어 공부
+matter dog_trouble | what the dog ate || 말썽쟁이 개
+matter lost_cat | the lost cat || 잃어버린 고양이
+matter bridge_ill | the shut bridge || 막힌 다리
+matter garden | the garden || 정원
+matter comet_watch | the comet || 혜성
+matter neighbours_new | the new neighbours || 새 이웃
+matter knitting | the cardigan || 뜨다 만 카디건
+matter quiz | the pub quiz || 술집 퀴즈
+matter tv_retune | the television man || 텔레비전 조정
+matter best_friend | not talking || 절교한 친구
+matter saturday_job | the Saturday job || 토요일 아르바이트
+matter trial | the football trial || 축구 입단 시험
+matter braces | the braces || 치아 교정기
+matter big_school | the big school || 중학교
+matter egg | the thing in the window || 갖고 싶은 장난감
+matter lengths | the swimming badge || 수영 배지
+matter moving_away | a friend moving away || 이사 가는 친구
+matter new_sister | the new baby || 새로 온 동생
+matter window | the football and the window || 공과 유리창
+matter hamster | the hamster || 사라진 햄스터
+matter den | the den || 비밀 기지
+matter star | the comet project || 혜성 숙제
+matter wobbly | the wobbly tooth || 흔들리는 이
+matter big_bed | the big bed || 새 침대
+matter scouts | the camp in July || 칠월 야영
+matter student_essay | the essay || 밀린 과제
+matter step_dad | Mum's friend || 엄마의 새 사람
+
+# ---- small things of a day
+small work smile Anger+34 hours 3 | a customer shouted || 손님이 소리를 질렀다
+small work smile Joy+26 hours 4 | a customer said thank you, and meant it || 손님이 진심으로 고맙다고 했다
+small work smile Shame+24 hours 3 | gave the wrong change || 거스름돈을 잘못 내줬다
+small work smile Fondness+22 hours 5 | an old regular came back || 뜸하던 단골이 돌아왔다
+small work back Sorrow+16 Anger+18 hours 4 | dropped the heavy end on a foot || 무거운 걸 발등에 떨어뜨렸다
+small work back Pride+28 hours 6 | shifted the lot before dinner || 점심 전에 다 옮겨 냈다
+small work back Anger+26 hours 3 | sent to do it all over again || 다시 하라는 소리를 들었다
+small work clock Anger+18 hours 3 | the machine jammed, twice || 기계가 두 번이나 걸렸다
+small work clock Joy+20 hours 3 | the wireless played the good one || 라디오에서 좋아하는 노래가 나왔다
+small work clock Sorrow+14 hours 4 | looked at the clock and it was ten past ten || 시계를 보니 겨우 열 시 십 분이었다
+small work any Joy+24 hours 4 | somebody brought a cake in || 누가 케이크를 가져왔다
+small work any Anger+28 hours 5 | told off in front of the others || 남들 앞에서 꾸중을 들었다
+small work any Pride+30 hours 7 | the boss said well done || 윗사람이 잘했다고 했다
+small work any Shame+22 hours 4 | rang somebody by the wrong name || 전화에서 이름을 틀리게 불렀다
+small work any Anger+16 hours 2 | the photocopier ate the only copy || 복사기가 하나뿐인 서류를 씹었다
+small work any Surprise+20 Joy+14 hours 2 | found a five-pound note in an old coat || 헌 외투에서 오 파운드가 나왔다
+small work any Anger+20 hours 3 | somebody had the last of the milk || 누가 우유를 다 마셔 버렸다
+small work any Sorrow+20 hours 6 | a leaving card went round || 떠나는 사람 카드가 돌았다
+small work any Joy+22 Fondness+16 hours 4 | a good laugh at tea break || 쉬는 시간에 실컷 웃었다
+small work night Sorrow+15 hours 6 | the whole town asleep and nobody to ring || 온 도시가 잠들어 전화할 데가 없었다
+small school child Joy+30 hours 4 | a gold star || 별 스티커를 받았다
+small school child Sorrow+30 hours 3 | nobody picked them till last || 맨 마지막에 뽑혔다
+small school child Anger+24 hours 2 | somebody took the good pencil || 누가 좋은 연필을 가져갔다
+small school child Pride+26 hours 5 | fed the class goldfish || 교실 금붕어 밥을 줬다
+small school child Shame+24 hours 3 | called the teacher Mum || 선생님을 엄마라고 불렀다
+small school teen Shame+30 hours 5 | the voice cracked in assembly || 조회 시간에 목소리가 갈라졌다
+small school teen Joy+28 hours 5 | a note got passed back || 쪽지에 답이 왔다
+small school teen Anger+24 hours 4 | detention for somebody else's laugh || 남이 웃었는데 대신 벌을 섰다
+small school teen Pride+24 hours 6 | the only one who got question nine || 구 번 문제를 혼자 맞혔다
+small home any Anger+14 hours 2 | burnt the toast || 토스트를 태웠다
+small home any Joy+18 hours 3 | a letter that wasn't a bill || 고지서가 아닌 편지가 왔다
+small home any Sorrow+18 Money hours 6 | a red letter came || 독촉장이 왔다
+small home any Fondness+24 hours 5 | an old friend rang || 옛 친구가 전화했다
+small home any Anger+20 hours 3 | words about the washing-up || 설거지 때문에 말다툼했다
+small home any Sorrow+16 hours 4 | that song came on || 하필 그 노래가 나왔다
+small home alone Sorrow+22 hours 7 | laid two places by mistake || 버릇처럼 수저를 두 벌 놓았다
+small home alone Joy+24 Fondness+18 hours 6 | next door brought soup || 옆집에서 수프를 가져왔다
+small home widow Sorrow+28 Fondness+22 hours 8 | found the other's glasses in a drawer || 서랍에서 그이 안경이 나왔다
+small home small Joy+30 Fondness+30 hours 6 | the little one said a new word || 막내가 새 말을 했다
+small home small Anger+22 hours 3 | jam in the video || 비디오에 잼이 들어갔다
+small home kids Pride+28 hours 6 | a good school report || 아이 성적표가 좋았다
+small home kids Anger+24 hours 3 | a football through the greenhouse || 축구공이 온실을 깼다
+small home dog Joy+20 Fondness+24 hours 4 | the dog learned to give a paw || 개가 손을 주는 걸 배웠다
+small home dog Anger+18 hours 3 | the dog had the Sunday joint || 개가 일요일 고기를 먹어 치웠다
+small home garden Joy+24 Pride+16 hours 6 | the first ones are up || 첫 싹이 올라왔다
+small home garden Anger+24 hours 5 | slugs had the lot || 민달팽이가 다 먹었다
+small home old Joy+26 Fondness+30 hours 8 | the grandchildren rang || 손주들이 전화했다
+small home old Sorrow+26 hours 8 | a name in the deaths column || 부고란에 아는 이름이 있었다
+small home books Joy+20 hours 5 | a very good chapter || 책이 아주 재미있어졌다
+small home music Joy+24 Pride+14 hours 5 | got the hard bit right || 어려운 대목을 제대로 해냈다
+small home bets Joy+34 Surprise+20 hours 7 | the horse came in || 건 말이 들어왔다
+small home bets Shame+22 Anger+14 hours 6 | the horse fell at the second || 건 말이 두 번째 울타리에서 넘어졌다
+small shop any Anger+16 hours 2 | they'd sold the last one || 마지막 하나가 방금 팔렸다
+small shop any Joy+20 hours 3 | half price, and only that week || 마침 반값이었다
+small shop any Shame+20 hours 2 | the card got refused || 카드가 안 됐다
+small shop any Joy+16 Fondness+12 hours 3 | a proper chat over the counter || 가게에서 실컷 수다를 떨었다
+small street any Anger+20 hours 2 | the bus went by without stopping || 버스가 서지도 않고 지나갔다
+small street any Shame+22 hours 2 | tripped, and somebody saw || 넘어졌는데 누가 봤다
+small street any Joy+22 hours 3 | a stranger held a door and smiled || 모르는 사람이 문을 잡아 주며 웃었다
+small street any Sorrow+14 hours 3 | saw somebody who looked just like him || 그 사람과 꼭 닮은 사람을 봤다
+small street car Anger+30 hours 5 | a parking ticket || 주차 딱지를 떼였다
+small street woman Anger+22 hours 2 | whistled at from a van || 지나가던 승합차에서 휘파람을 불었다
+small street rovers Joy+18 hours 3 | an old one at the stop remembered the '61 cup run || 정류장 노인이 61년 우승 얘기를 해 줬다
+small street child Joy+24 hours 3 | found a whole conker || 멀쩡한 밤을 주웠다
+small street old Fondness+22 hours 4 | a boy gave up his seat || 웬 아이가 자리를 비켜 줬다
+small street pub Joy+20 hours 4 | somebody paid a round owed since Christmas || 크리스마스 때부터 밀린 술을 얻어 마셨다
+
+# ---- weather, the town, the body
+why rain | soaked through || 비에 젖음
+why cold | chilled to the bone || 뼛속까지 추움
+why heat | too hot to think || 더위에 지침
+why gale | blown about || 바람에 시달림
+why fog | three days of fog || 며칠째 안개
+why grey | a week of rain || 일주일째 비
+why sun | the sun's out || 볕이 좋음
+why won | the Rovers won || 로버스가 이겼다
+why lost | the Rovers lost || 로버스가 졌다
+why polling | the election || 선거
+why hush | that sad week || 그 슬픈 한 주
+why feast | the holiday || 명절
+why friday | it's Friday || 금요일이다
+why monday | it's Monday || 월요일이다
+why night | a bad night || 잠을 설침
+why baby | up all night with the baby || 밤새 아기를 봄
+why ache | the old aches || 도지는 통증
+why hangover | last night's beer || 어젯밤 술
+why late | late || 늦었음
+why payday | payday || 월급날
+why brass | the end of the month || 월말이라 빠듯함
+why shift | the shift || 근무가 고됨
+why load | a heavy load || 짐이 무거움
+why alone | a long day alone || 종일 혼자
+why friends | in good company || 좋은 사람들과 함께
+why drink | a glass or two || 한두 잔 마심
+why meal | nothing since breakfast || 아침 뒤로 굶음
+why missed_meal | no breakfast || 아침을 걸렀음
+why walk | on the feet all day || 종일 서 있었음
+why well | , going well || , 잘 풀리는 중
+
+# What the police, the ambulance people and those they ask say (city_watch.cpp). Several lines of one key: one of them.
+watch hello | Excuse me, miss. Might I have a word? || 실례합니다. 잠깐 말씀 좀 나누시죠.
+watch hello | Just a moment, miss, if you would. || 잠깐만요. 잠시면 됩니다.
+watch hello | Good day, miss. You answer a description. || 안녕하세요. 인상착의가 딱 맞으시네요.
+watch stop | Stop there, please. || 거기 서 주세요.
+watch stop | I haven't finished, miss. || 아직 얘기 안 끝났습니다.
+watch run | Police! Stand still! || 경찰입니다! 서세요!
+watch run | Oi! You with the plait! || 거기 땋은 머리! 멈추세요!
+watch run | Stop! Oh, for heaven's sake. || 서세요! 아, 정말.
+watch guns | Put those away, miss. Nobody wants that. || 총 집어넣으세요. 여기서 그러시면 안 됩니다.
+watch guns | I'll wait here till you've put them down. || 총 내려놓으실 때까지 여기서 기다리겠습니다.
+watch off | If you'd leave that where it is a moment, miss, and step over here. || 그건 잠깐 세워 두시고 이리 와 보시죠.
+watch off | Engine off, miss. If it has one. || 시동부터 꺼 주시죠. 시동이 있다면요.
+watch down | Down you come, miss. In your own time. || 이제 내려오시죠. 천천히 하세요.
+watch lost | She went that way. I think. || 저쪽으로 갔는데. 아마도.
+watch lost | I'm too old for this. || 이 나이에 내가 뜀박질이라니.
+watch lost | Lost her. No, I am not out of breath. || 놓쳤습니다. 아뇨, 숨 안 찹니다.
+watch warn | We've had a complaint, miss. Several, in fact. Let's not have another. || 신고가 들어왔습니다. 사실 여러 건입니다. 더는 없었으면 합니다.
+watch warn | I could write this up, but it's nearly my tea. Mind how you go. || 조서를 쓸 수도 있는데 곧 퇴근이라서요. 조심해서 다니세요.
+watch warn | I shall be having a quiet word with your butler. || 댁 집사분하고 조용히 얘기 좀 하겠습니다.
+watch fine | There'll be a summons in the post, miss, and a fine. || 출석 통지서가 갈 겁니다. 벌금 고지서도요.
+watch fine | That's a fine, miss. We send the bill up to the house, as a rule. || 벌금입니다. 고지서는 늘 하던 대로 댁으로 보내겠습니다.
+watch fine_car | Is this your car, miss? No. I thought not. || 본인 차 맞으십니까? 아니죠. 그럴 것 같았습니다.
+watch arrest | I'm arresting you, miss. You do not have to say anything. But it may harm your defence if you do not mention now something you later rely on in court. || 체포합니다. 말씀하지 않으셔도 됩니다. 다만 지금 하지 않은 얘기를 나중에 법정에서 하시면 불리할 수 있습니다.
+watch crowd | Nothing to see here. Well, there is. But move along. || 구경하실 것 없습니다. 있긴 하지만, 그래도 지나가세요.
+watch crowd | Stand back, please. Thank you. And you, sir. || 뒤로 물러서 주세요. 고맙습니다. 거기 선생님도요.
+watch crowd | Other side of the road, please. It's just as good there. || 길 건너편으로 가 주세요. 거기도 똑같이 잘 보입니다.
+watch ask | Could you tell me what you saw? || 보신 대로 말씀해 주시겠어요?
+watch ask | In your own words. Not too many of them. || 편하게 말씀하세요. 짧을수록 좋고요.
+watch saw | A woman with a plait. In shorts. In this weather. || 머리를 땋은 여자였어요. 반바지를 입었고요. 이 날씨에.
+watch saw | She had two of them. One in each hand. || 총이 두 자루였어요. 양손에 하나씩.
+watch saw | I was looking the other way. I generally am. || 다른 데를 보고 있었어요. 대개 그래요.
+watch saw | It was over before I'd put my bag down. || 가방 내려놓기도 전에 끝났어요.
+watch saw | Tall. No, not tall. She stood tall. || 키가 컸어요. 아니, 크진 않은데 커 보였어요.
+watch saw_car | It never stopped. It didn't even slow down. || 멈추지도 않았어요. 속도도 안 줄이던데요.
+watch saw_car | She was driving. If you can call it that. || 그 여자가 몰았어요. 그걸 운전이라고 한다면요.
+watch room | Give us some room, please. || 자리 좀 내 주세요.
+watch there | You're all right, love. Don't try to get up. || 괜찮아요. 일어나지 마시고요.
+watch there | Can you tell me what day it is? || 오늘이 무슨 요일인지 아시겠어요?
+watch gone | I'm sorry. There's nothing more we can do. || 유감입니다. 더 할 수 있는 게 없습니다.
+watch night | One cell, one blanket, one cup of tea. The tea was refused. || 유치장 한 칸, 담요 한 장, 차 한 잔. 차는 사양했다.
+watch night | They asked the same questions until two in the morning. She gave the same answers. || 새벽 두 시까지 같은 질문이 이어졌다. 대답도 같았다.
+watch night | The sergeant had read one of her books. He had notes. || 당직 경사가 크로프트 양의 독자였다. 의견이 많았다.
+watch free | Released at eight, pending further enquiries. || 아침 여덟 시, 추가 조사를 조건으로 석방.
+watch free | Released at eight. Winston had sent a solicitor, and the solicitor will send a bill. || 아침 여덟 시 석방. 윈스턴이 변호사를 보냈고, 변호사는 청구서를 보낼 것이다.
+watch pistols | The pistols came back in a paper bag, against a signature. || 권총은 서명을 받고 종이봉투에 담아 돌려주었다.
+watch bill_car | for driving as if nobody else lived here || 도로교통법 위반
+watch bill_peace | for conduct likely to cause a breach of the peace || 공공장소 소란 행위
+# The Courier's lines about it, the morning after.
+watch paper_death | Police want to speak to a woman of about thirty with a brown plait, last seen in shorts. An officer said she would be cold by now. || 경찰이 갈색 머리를 땋은 서른 살가량의 여자를 찾고 있다. 마지막으로 목격됐을 때 반바지 차림이었다. 한 경찰관은 “지금쯤 추울 것”이라고 말했다.
+watch paper_found | A resident died in the street yesterday. Police have found the woman they were looking for. She had not gone far. || 어제 시내 길에서 주민 한 명이 숨졌다. 경찰은 찾던 여자를 찾았다. 멀리 가지도 않았다.
+watch paper_hurt | One person was taken to the Infirmary after being knocked down. The driver had a plait, and in the police's view no idea. || 한 사람이 차에 치여 병원으로 실려 갔다. 운전자는 머리를 땋은 여자였다. 경찰은 운전을 못 배운 사람으로 보고 있다.
+watch paper_shot | Shots were heard in the town. Two residents have complained, one of the noise and one of the aim. || 시내에서 총성이 들렸다. 주민 두 명이 항의했다. 한 명은 소음을, 한 명은 사격 솜씨를 문제 삼았다.
+watch paper_night | A woman helped the police with their enquiries overnight and was released at eight. She declined the tea. || 한 여성이 밤새 경찰 수사에 협조하고 아침 여덟 시에 풀려났다. 차는 사양했다.
+watch paper_drive | People in the middle of town had to jump for it yesterday. No two of them agree on the car. They all mention the plait. || 어제 시내에서 행인 여럿이 차를 피해 몸을 날렸다. 차에 대한 증언은 제각각이지만, 운전자가 머리를 땋았다는 데는 모두 같다.
+watch paper_drive | A car went through the town yesterday at a speed the police describe as unhelpful. They would like a word with the woman who drove it. || 어제 한 차량이 시내를 내달렸다. 경찰은 그 속도를 '도움이 안 되는 속도'라고 했다. 운전한 여자와 이야기를 나누고 싶다고 한다.
+watch paper_theft | A car left the town centre yesterday without its owner. He describes it as blue. He describes the driver at greater length. || 어제 시내에서 차 한 대가 주인 없이 떠났다. 주인은 차를 파란색이라고만 했고, 운전자에 대해서는 훨씬 길게 설명했다.
+watch paper_theft | The police remind residents that a car is not public transport. This follows an event yesterday. || 경찰은 남의 차가 대중교통이 아님을 다시 알렸다. 어제 있었던 일 때문이다.
+watch paper_desk | A woman walked into the police station yesterday and asked whether anybody was looking for her. Somebody was. || 어제 한 여자가 경찰서에 걸어 들어와 혹시 자기를 찾느냐고 물었다. 찾고 있었다.
+watch paper_chase | A constable who ran after somebody on foot is resting. The somebody is not thought to be. || 누군가를 뛰어서 쫓던 경찰관이 휴식 중이다. 쫓기던 쪽은 쉬지 않는 것으로 보인다.
+watch paper_fine | A motorist was fined in the street yesterday. She did not dispute it. The owner of the car did. || 어제 한 운전자가 길에서 벌금을 물었다. 본인은 이의가 없었다. 차 주인은 있었다.
+
+# The small things of a street (city_trifle.cpp): what the action key offers, and what they say.
+street pick_up | Help pick it up || 주워 주기
+street take_purse | Pick up the purse || 지갑 줍기
+street give_back | Give it back || 돌려주기
+street give_coin | Put a pound in || 1파운드 넣기
+street oh | Oh, for goodness' sake. || 아이고, 이런.
+street oh | There go the oranges. || 오렌지 다 굴러가네.
+street oh | Not again. || 또야.
+street thanks_bag | That's very kind. Most people just step over it. || 고마워요. 다들 그냥 넘어 다니던데.
+street thanks_bag | Bless you. Mind, that one's bruised. || 고맙습니다. 아, 그건 멍들었네요.
+street thanks_bag | Thank you. I'd have been here till Tuesday. || 고마워요. 혼자였으면 화요일까지 주웠을 거예요.
+street thanks_purse | My purse! I never even noticed. How far have you run? || 내 지갑! 떨어뜨린 줄도 몰랐어요. 얼마나 뛰어오신 거예요?
+street thanks_purse | Well, I never. And it's all still in it. || 세상에. 돈도 그대로 있네요.
+street thanks_purse | You are an honest woman. There's one in every town. || 정직한 분이시네요. 어느 동네에나 한 명은 있다더니.
+street thanks_coin | Thank you, miss. Any requests? I know four. || 고맙습니다. 신청곡 있으세요? 네 곡 할 줄 압니다.
+street thanks_coin | Much obliged. That's the bus home. || 고맙습니다. 집에 갈 버스비가 됐네요.
+street dry | You'll catch your death, standing there. || 그러고 서 계시면 감기 걸려요.
+street dry | There's room for two under this. || 이 우산, 둘은 들어가요.
+street dry | Lovely weather. || 날씨 참 좋네요.
+street dry_bye | Well, I must get on. Keep dry. || 그럼 저는 가 볼게요. 비 맞지 마세요.
+street dry_bye | That's my bus. Mind how you go. || 버스가 왔네요. 조심히 가세요.

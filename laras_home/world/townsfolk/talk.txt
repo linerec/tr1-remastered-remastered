@@ -1,0 +1,328 @@
+# What a citizen says when no model is connected: [topic], then conditions | English || Korean. city.py fills in the facts.
+# Conditions: traits (tal+ tal- hum+ war+ war- wor+ pri+ tru- agg+ neat+ pat-), age a>65, states (work home out school worker retired), knows (spoken to Lara before), night, rain.
+# {name} {first} {call} {age} {work} {firm} {since} {n} {home} {street} {kin} {mate} {doing} {next} {at} {time} {issue} {place} {way} {mins} {past} {day} {event} {like} {f}
+
+[name]
+ | {name}. Who's asking? || {name}[이에요]. 누구신데요?
+ | {name}. It's on the bell. || {name}[이에요]. 초인종에도 적혀 있죠.
+wor+ | {name}. Have I dropped something? || {name}[인데요]. 제가 뭐 떨어뜨렸나요?
+pat- | {name}, and I'm walking. || {name}[이에요]. 걸으면서 얘기해요.
+neat+ | {name}. Two l's or one, it depends who's writing. || {name}[이에요]. 받아 적는 사람마다 다르게 쓰더군요.
+ | It's {name}. Most people settle for {first}. || {name}[이에요]. 다들 그냥 {first}[이라고] 불러요.
+tal+ | {name}, and I'll save you the next question, I'm {age}. || {name}[이에요]. 다음 질문도 대답할게요. {age}살이요.
+tal- | {name}. || {name}[이요].
+hum+ | {name}. I've a card somewhere that says so. || {name}[이에요]. 어딘가 그렇게 적힌 카드도 있을 텐데.
+war+ | I'm {name}. And you look as if you could do with a sit-down, {call}. || {name}[이에요]. 좀 앉았다 가세요.
+pri+ | {name}, of {street}. || {street} 사는 {name}[이에요].
+tru- | {name}. Is this about something? || {name}[인데요]. 무슨 일 때문에 그러세요?
+a>65 | {name}. You'll have to come round this side, I hear better. || {name}[이에요]. 이쪽으로 와요, 이쪽 귀가 잘 들려요.
+a<14 | I'm {first}. {name}, on the register. || {first}[이에요]. 출석부에는 {name}[이고요].
+a<14 | {first}. I'm {age}, nearly {age1}. || {first}[이에요]. {age}살인데 곧 {age1}살 돼요.
+named | You had it off me last time. {name}. || 지난번에 말했잖아요. {name}[이요].
+
+[age]
+ | {age}. || {age}살이에요.
+ | I'm {age}. I'd have said less if you'd asked me sitting down. || {age}살이에요. 앉아 있을 때 물었으면 더 적게 말했을 텐데.
+hum+ | {age}, and I've the knees of a much older building. || {age}살이요. 무릎은 훨씬 오래된 건물이고요.
+pri+ | {age}. I don't put it on forms if I can help it. || {age}살이에요. 서류엔 되도록 안 적지만요.
+a>65 | {age}. It goes by like a bus you've just missed. || {age}살이에요. 막 놓친 버스처럼 지나가더군요.
+a<14 | {age}. When's it stop being rude to ask? || {age}살이요. 근데 몇 살부터 나이 물으면 실례예요?
+a<30 a>13 | {age}. People guess wrong both ways. || {age}살이에요. 다들 위로도 아래로도 틀리게 봐요.
+tal- | {age}. Why? || {age}살이요. 왜요?
+
+[work]
+worker | I'm {work}. Since {since}. || {work}[이에요]. {since}년부터요.
+worker tal+ | {work}, since {since}, and I could tell you some things. || {since}년부터 {work}[으로] 일해요. 얘기하자면 끝이 없죠.
+worker hum+ | {work}. {n} years. They keep thinking I'll get the hang of it. || {work}[이에요]. {n}년째인데, 다들 제가 언젠간 익숙해질 줄 알아요.
+worker tal- | {work}. || {work}[이요].
+worker pri+ | {work}, {n} years, and I've never been late but the once. || {work}[이에요]. {n}년 동안 딱 한 번 지각했죠.
+worker wor+ | {work}. For now, anyway. || {work}[이에요]. 일단 지금은요.
+retired | I'm finished with all that. {was}. || 이제 일은 안 해요. {was}.
+retired tal+ | Retired. {was}. I still wake up for it. || 은퇴했어요. {was}. 아직도 그 시간에 깨요.
+home | I'm at home. It's not the same as not working. || 집안일을 해요. 노는 거랑은 다르죠.
+home hum+ | I run a house. The staff are terrible. || 집을 하나 운영해요. 직원들이 말을 안 듣죠.
+idle | Nothing, at the moment. {was}. || 지금은 쉬고 있어요. {was}.
+idle pri+ | I'm between things. {was}. || 잠깐 쉬는 중이에요. {was}.
+school | I'm at {firm}. || {firm}에 다녀요.
+school | School. {firm}. It's all right. || {firm}에 다녀요. 다닐 만해요.
+tot | I don't go to work. I'm {age}. || 전 일 안 해요. {age}살이에요.
+
+visitor | I'm {work}. || {work}[이에요].
+visitor | Nothing, today. I'm {work}. || 오늘은 쉬어요. {work}[이거든요].
+visitor hum+ | Tourist, today. The rest of the time, {work}. || 오늘은 구경꾼이죠. 평소엔 {work}[이고요].
+
+[vis_home]
+ | Not here. {home}. || 여기 사람 아니에요. {home}[이요].
+ | {home}. I'm only passing through your town, if it's yours. || {home}에 살아요. 여긴 잠깐 온 거예요.
+ | I'm from {home}. Does it show? || {home}에서 왔어요. 티가 나요?
+tal+ | {home}. It's all right. It's got a bypass now. || {home}[이요]. 살 만해요. 이제 우회 도로도 생겼죠.
+war+ | {home}. You must come. No, nobody must. But you'd be welcome. || {home}[이에요]. 꼭 놀러 와요. 볼 건 없지만 환영할게요.
+
+[vis_way]
+ | I'm not from here. I've been following a pigeon. || 여기 사람이 아니라서요. 전 비둘기만 따라다녔어요.
+ | You've asked the wrong one. I got here this morning. || 사람을 잘못 골랐네요. 저도 오늘 아침에 왔거든요.
+ | I could tell you where I've been. It wouldn't help. || 제가 지나온 데는 알려 줄 수 있는데, 도움은 안 될 거예요.
+ | No idea. Up, I think. Everything's been up. || 모르겠어요. 위쪽 아닐까요. 여태 다 오르막이더라고요.
+wor+ | I'm lost myself. Don't tell the others. || 저도 길을 잃었어요. 일행한텐 말하지 마세요.
+
+[vis_heard]
+ | I don't know a soul here. You're the first who's asked me anything. || 여긴 아는 사람이 하나도 없어요. 저한테 말 건 사람도 처음이고요.
+ | Only what they were saying in the queue, and I'd come in half way through. || 줄 서서 들은 게 다인데, 그것도 중간부터 들었어요.
+ | I heard two women say 'well, she would, wouldn't she'. I've been thinking about it since. || 어떤 두 분이 ‘그 여자라면 그러고도 남지’ 하더군요. 그 뒤로 계속 궁금해요.
+
+[vis_lara]
+ | I don't think so. I'm not from here. Have you got one of those faces? || 아닐걸요. 전 여기 사람도 아닌데. 흔한 얼굴이란 말 들어요?
+ | Should I? I've only been here since this morning. || 알아야 하나요? 오늘 아침에 왔는데요.
+ | Wait, you were in a magazine at the dentist's. On a rope. || 잠깐, 치과에 있던 잡지에서 봤어요. 밧줄에 매달려 있었죠.
+
+[home]
+ | {home}. || {home}[이에요].
+ | {home}, since {hsince}. || {home}에 살아요. {hsince}년부터요.
+tru- | {street}. I'll not say the number. || {street}[이요]. 번지는 말 안 할래요.
+tal+ | {home}, and you'll have heard us before you see it. || {home}[이에요]. 보이기 전에 소리부터 들릴 거예요.
+hum+ | {home}. It's the one that needs painting. No, the other one. || {home}[이에요]. 칠이 벗겨진 집이요. 아니, 그 옆집 말고요.
+war+ | {home}. The kettle's not far from the door. || {home}[이에요]. 주전자가 문에서 멀지 않죠.
+wor+ | {home}. I did lock it. I think I locked it. || {home}[이에요]. 문을 잠갔나? 잠갔을 거예요.
+a<14 | {street}. I know the number, but I'm not meant to say. || {street}[이요]. 번지도 아는데, 말하면 안 된댔어요.
+home_far | I'm out at {home}. I come in on the bus. || {home}에 살아요. 버스 타고 들어와요.
+
+[family]
+hasmate kidsn | There's {mate}, and {kids}. || {mate}[이랑], {kids}[이] 있어요.
+hasmate !kidsn | Just me and {mate}. || {mate}[이랑] 둘이요.
+hasmate kidsn hum+ | {mate}, {kids}, and a queue for the bathroom. || {mate}, {kids}, 그리고 욕실 앞에 늘 줄이 있죠.
+single kidsn | {kids}. And me. || {kids}[이랑] 저요.
+single !kidsn !minor withup | I'm still at home, with {up}. || 아직 {up}[이랑] 같이 살아요.
+single !kidsn !minor withup | There's {up} and me, under the one roof. || {up}[이랑] 저, 한집에 살아요.
+single !kidsn !minor !withup | I live on my own. {kinhere}'s on {kinst}, so I'm not left alone. || 혼자 살아요. {kinhere}[이] {kinst}에 살아서 심심하진 않고요.
+single !kidsn !minor !withup | There's {kinhere}, on {kinst}. At home it's only me. || {kinst}에 {kinhere}[이] 있어요. 집엔 저 혼자고요.
+visitor single !kidsn commuter/student/rep | It's just me, when I get home. || 집에 가면 저 혼자예요.
+single !kidsn !minor !withup !kinhere_ !visitor | It's just me. || 저 혼자예요.
+visitor single !kidsn !commuter !student !rep !minor | I'm on my own today. || 오늘은 혼자 왔어요.
+visitor single !kidsn !commuter !student !rep !minor | Nobody with me, today. || 오늘은 저 혼자예요.
+single !kidsn !minor !withup !kinhere_ !visitor war+ | Just me. And whoever rings the bell. || 저 혼자예요. 초인종 누르는 사람까지 치면 둘이고요.
+single !kidsn !minor !withup !kinhere_ hum+ | Just me. We get on, mostly. || 저 혼자예요. 저랑은 대체로 잘 지내요.
+widow | I had {late}. {ly}, that was. || {late}[이] 있었는데, {ly}년에 갔어요.
+widow kidsn | I lost {late} in {ly}. There's {kids}. || {ly}년에 {late}[을] 보냈어요. {kids}[이] 있고요.
+minor | I live with {up}. And there's {sibs}. || {up}[이랑] 살아요. {sibs}[도] 있고요.
+minor !sibsn | I live with {up}. I haven't got any brothers or sisters. || {up}[이랑] 살아요. 형제는 없고 저 하나예요.
+minor !sibsn | {up} and me. It's quiet, but I get the front seat. || {up}[이랑] 저, 이렇게 살아요. 형제가 없어서 앞자리는 늘 제 거예요.
+
+[doing]
+ | {doing}. || {doing}.
+ | {doing}. And then {next}. || {doing}. 그다음엔 {next}.
+tal+ | {doing}, only I've stopped to talk to you, and I'm not sorry. || {doing}. 근데 이렇게 얘기하느라 섰네요. 좋아요.
+pat- | {doing}, and I'm late, so walk with me or don't. || {doing}. 늦었으니까 같이 걷든가, 아니면 말든가요.
+hum+ | {doing}. It looks more exciting from the outside. || {doing}. 겉보기엔 더 재밌어 보이죠.
+tal- | {doing}. || {doing}.
+wor+ | {doing}. I've a feeling I've forgotten something. || {doing}. 뭘 빼먹은 것 같은데.
+
+[issue]
+ | {issue} || {issue}
+tal- | You've asked, so. {issue} || 물어보시니까 말하는데요. {issue}
+tal+ | Have you got a minute? {issue} || 시간 좀 있어요? {issue}
+pri+ | I don't as a rule talk about it. {issue} || 원래 이런 얘기는 잘 안 해요. {issue}
+war+ | Oh, you don't want my troubles. {issue} || 제 걱정까지 들으실 건 없는데. {issue}
+wor+ | It goes round and round. {issue} || 머릿속에서 계속 맴돌아요. {issue}
+hum+ | Apart from my hair? {issue} || 머리 모양 말고요? {issue}
+
+[no_issue]
+ | Can't complain. I do, but I can't. || 불평할 건 없어요. 하긴 하지만요.
+
+[deeper]
+ | {more} || {more}
+ | Well. {more} || 글쎄요. {more}
+tal- | {more} || {more}
+wor+ | You'll not repeat this. {more} || 딴 데 말하지 말아요. {more}
+
+[another]
+ | There's that, and then there's this. {more} || 그것 말고도 있어요. {more}
+ | That's the one thing. {more} || 그건 그렇고, 또 있어요. {more}
+tal- | And {more} || 그리고 {more}
+
+[closed]
+ | That's as much as I tell people in the street. || 길에서 할 얘기는 여기까지예요.
+ | You'll have to know me a bit longer than this. || 그 얘긴 좀 더 친해지면요.
+tru- | And who wants to know that? || 그건 알아서 뭐 하시게요?
+hum+ | There's a second half, but it's for subscribers. || 뒷얘기가 있는데, 단골한테만 해요.
+war+ | Another day, {call}. || 그건 다음에 해요.
+pri+ | I'd sooner leave it there. || 그 얘긴 거기까지 할게요.
+a<16 | I'm not saying. || 말 안 할래요.
+
+[way]
+ | {place}? It's {where}. Go {way}, {mins} minutes on foot. || {place}[이요]? {where}. {way}[으로] 걸어서 {mins}분이에요.
+ | Go {way}. {place}'s {where}, {mins} minutes if you don't stop. || {way}[으로] 가세요. {place}[은] {where}. 쉬지 않으면 {mins}분이에요.
+ | {place}. Go {way}, past {past}. {mins} minutes. || {place}[이요]. 여기서 {way}, {past}[을] 지나서요. {mins}분 걸려요.
+hum+ | {place}'s {where}. Go {way}, {mins} minutes, and if you reach the sea you've been keen. || {place}[은] {where}. {way}[으로] {mins}분이요. 바다가 나오면 너무 간 거예요.
+tal+ | {place}! I've a cousin who got lost looking for it. Go {way}, past {past}, {mins} minutes, and it's {where}. || {place}[이요]! 우리 사촌은 거기 찾다가 길을 잃었어요. {way}, {past}[을] 지나 {mins}분이에요. {where}.
+pat- | Go {way}. {mins} minutes. {where}. || {way}[으로] {mins}분이요. {where}.
+a<14 | It's that way, {way}. {mins} minutes, but I can run it in less. || 저쪽이에요. 그러니까 {way}[이요]. {mins}분인데, 전 뛰면 더 빨라요.
+
+[way_here]
+ | You're stood at it. || 바로 여기예요.
+hum+ | You could reach out and touch it. || 손 뻗으면 닿는데요.
+
+[way_not]
+ | I don't know it. It might have changed its name. Things do, here. || 모르겠는데요. 이름이 바뀌었나 봐요. 여긴 자주 그래요.
+ | You've got me there. Try the library, they know what things used to be. || 그건 모르겠네요. 도서관에 물어봐요. 옛날 이름까지 다 아니까.
+
+[today]
+ | {event} || {event}
+tal+ | Have you not heard? {event} || 못 들었어요? {event}
+tal- | {event} || {event}
+hum+ | {event} That's Kingsmere for you. || {event} 킹스미어가 원래 이래요.
+a>65 | It's {day}, isn't it. {event} || {day}[이죠]? {event}
+
+[told]
+ | {src} told me. || {src}한테 들었어요.
+ | I had it from {src}. || {src}[이] 그러더군요.
+tru- | {src}. So take a bit off. || {src}한테서요. 그러니 좀 깎아서 들으세요.
+own | {src} did, to my face. || {src}[이] 직접 말해 줬어요.
+own hum+ | {src}. You can't get nearer the horse's mouth without a carrot. || {src} 본인한테서요. 그보다 확실할 순 없죠.
+
+[told_not]
+ | Nobody told me. I live here. || 누가 말해 준 게 아니라, 여기 살다 보면 알아요.
+ | I can't say who said it. It was in the air. || 누가 말했는지는 몰라요. 그냥 도는 얘기였어요.
+
+[heard]
+ | {hear} || {hear}
+tal+ | Well, since you're asking. {hear} || 물어보시니까 말인데요. {hear}
+pri+ | I'm not one for talk, as you know. {hear} || 저야 입이 무겁지만요. {hear}
+tru- | You hear all sorts. {hear} || 별소리를 다 듣죠. {hear}
+hum+ | I've got one, and it's slightly used. {hear} || 하나 있어요, 약간 중고지만. {hear}
+
+[heard_not]
+ | It's been quiet. I don't trust it. || 요즘 조용해요. 그래서 수상하죠.
+ | Nothing that would keep till you'd got home. || 집에 갈 때까지 기억날 만한 얘기는 없네요.
+
+[past]
+ | {past} || {past}
+tal- | {past} || {past}
+tal+ | How long have you got? {past} || 시간 많아요? {past}
+
+[knows]
+ | {f}? {between} || {f}[이요]? {between}
+ | I know {f}, yes. {between} || {f}[이라면] 알죠. {between}
+
+[knows_bare]
+ | {f}, yes. {rel}. || {f}, 알죠. {rel}.
+ | I do. {rel}. || 알아요. {rel}.
+
+[knows_not]
+ | I don't know the name. There's nine thousand of us. || 모르는 이름이에요. 여기 구천 명이 살거든요.
+ | Never heard of them, and I've heard of most. || 못 들어 봤어요. 웬만하면 아는데.
+
+[like]
+ | {like} || {like}
+ | You'll laugh. {like} || 웃지 마요. {like}
+
+[lara_new]
+ | I don't believe we've met. || 처음 뵙는 것 같은데요.
+ | No. I'd have remembered the plait. || 아뇨. 땋은 머리를 봤으면 기억했을 텐데요.
+tal+ | We've not met, but I've seen your picture. You were holding a pot. || 만난 적은 없지만 사진은 봤어요. 항아리를 들고 계셨죠.
+[lara_known]
+ | Of course. We talked {ago}. || 그럼요. {ago} 얘기했잖아요.
+ | I remember. You asked about {topic}. || 기억나요. {topic} 물어보셨죠.
+tal- | I do. {ago}. || 네. {ago} 봤잖아요.
+ | Of course. There's one plait like that in this town. || 그럼요. 땋은 머리는 이 동네에 한 분뿐이에요.
+ | I remember. Nobody forgets those boots. || 기억하죠. 그 부츠를 어떻게 잊어요.
+war+ | Of course I do. I'd been wondering how you were. || 그럼요. 안 그래도 어떻게 지내시나 했어요.
+tal+ | Of course I do! I went home and told them, and they were all jealous. || 당연하죠! 그날 집에 가서 얘기했더니 다들 부러워했어요.
+hum+ | I've tried to forget. I mean that nicely. || 잊으려고 해도 안 잊혀요. 좋은 뜻으로요.
+tal- | I do. || 네, 기억해요.
+a<14 | Yes! I remember you! || 네! 기억나요!
+[lara_faded]
+ | We've spoken, I think. Don't ask me when. || 얘기한 적은 있는 것 같은데, 언제였는지는 모르겠네요.
+
+[hello]
+ | Hello. || 안녕하세요.
+ | Morning, or whatever it is. || 안녕하세요. 벌써 이런 시간이네요.
+ | Hello there. Lost? || 안녕하세요. 길 잃으셨어요?
+ | Oh! You made me jump. || 아이고, 깜짝이야.
+ | Hello. Do I know you? || 안녕하세요. 저 아세요?
+ | Hello, {call}. || 안녕하세요.
+wor+ | Hello. Is something the matter? || 네? 무슨 일 났어요?
+pat- | Hello. Walk with me, if you're walking. || 안녕하세요. 얘기할 거면 걸으면서 해요.
+pri+ | Good day to you. || 네, 안녕하십니까.
+agg+ | What? Oh. Hello. || 뭐요? 아, 네. 안녕하세요.
+tal+ | Hello! You're a new face, and I know them all. || 안녕하세요! 처음 보는 얼굴인데. 전 다 알거든요.
+a>65 | Hello, {call}. Stand where I can see you. || 어서 와요. 잘 보이는 데로 서 봐요.
+a<20 a>13 | All right. || 네.
+ | You all right? || 별일 없으시죠?
+war+ | Hello, {call}. Lovely to see a face. || 어서 와요. 사람 얼굴 보니까 좋네요.
+tal- | Hello. || 네.
+tru- | Yes? || 네, 무슨 일이시죠?
+hum+ | Hello. If it's money, I was just leaving. || 안녕하세요. 돈 얘기면 막 가려던 참이에요.
+rain | Hello. You've picked a day for it. || 안녕하세요. 하필 이런 날 나오셨네요.
+night | Hello. It's late to be asking. || 안녕하세요. 늦은 시간이네요.
+a<14 | Hiya. || 안녕하세요!
+knows | Hello again. || 또 만났네요.
+knows war+ | It's you! I was only saying. || 또 오셨네요! 마침 생각하던 참인데.
+
+[bye]
+ | Mind how you go. || 조심히 가요.
+ | Right you are. || 네, 그럼.
+ | Ta-ra, then. || 그럼 또 봐요.
+war+ | Bye, {call}. Do your coat up. || 잘 가요. 외투 단추 채우고요.
+tal- | Right. || 네.
+a<14 | Bye! || 안녕히 가세요!
+
+[thanks]
+ | No bother. || 별말씀을요.
+ | You're welcome. || 천만에요.
+hum+ | That'll be fourpence. || 사 펜스만 주세요.
+tal- | Fine. || 네.
+
+[sorry]
+ | It's forgotten. || 다 잊었어요.
+ | No harm done. || 괜찮아요.
+tru- | We'll see. || 두고 보죠.
+
+[help]
+ | {decide} || {decide}
+ | That's kind. {decide} || 고마운 말이네요. {decide}
+pri+ | I'll manage. {decide} || 제가 알아서 할게요. {decide}
+tru- | What would it cost me? {decide} || 공짜는 아니겠죠? {decide}
+
+[weather]
+rain | It's what we have instead of a view. || 여긴 전망 대신 비가 있죠.
+rain | It'll stop when it's finished. || 다 오면 그치겠죠.
+!rain | It's holding. Don't look at it. || 아직은 버티네요. 쳐다보지 마요, 비 와요.
+!rain | Bright, isn't it. We'll pay for it. || 맑네요. 나중에 값을 치르겠죠.
+
+[time]
+ | It's {time}. || {time}[이에요].
+ | {time}, by the Exchange. || 거래소 시계로 {time}[이에요].
+
+[other]
+ | I couldn't tell you. || 그건 잘 모르겠어요.
+ | You'd want somebody cleverer than me. || 저보다 똑똑한 사람한테 물어보세요.
+ | That's a funny thing to ask in {street0}. || {street0}에서 그런 걸 다 물으시네요.
+tal+ | Now you've got me thinking. I'll be no use all day. || 생각하게 만드시네요. 오늘 일은 다 했네.
+tal- | Don't know. || 몰라요.
+hum+ | Say it again, slower, and I'll still not know. || 천천히 다시 말해 줘도 모를 거예요.
+war+ | I wish I knew, {call}. || 저도 알면 좋겠네요.
+tru- | Why do you ask? || 그건 왜 물어요?
+a<14 | Dunno. || 몰라요.
+a>65 | They didn't have that when I was a girl. They might have, but nobody told us. || 우리 땐 그런 게 없었어요. 있었는데 아무도 말을 안 해 줬는지도 모르죠.
+
+# ---- two of them, overheard. The one with the matter speaks first; {x} is the other.
+[pair_open]
+ | {issue} || {issue}
+ | I've not told you this, {x}. {issue} || {x}한테 말 안 했는데요. {issue}
+[pair_ask]
+ | And what will you do? || 그래서 어떻게 하려고요?
+ | You never said. || 왜 말 안 했어요.
+hum+ | Well, that's cheered me up. || 덕분에 기분이 아주 좋아졌네요.
+war+ | Oh, {x}. || 아이고, {x}.
+tal- | Ah. || 아.
+wor+ | You'll have to do something. || 가만있으면 안 되겠는데요.
+agg+ | I wouldn't stand for it. || 저라면 가만 안 있어요.
+tru- | And you believe them? || 그 말을 믿어요?
+[pair_end]
+together | We'll talk about it at home. || 집에 가서 얘기해요.
+!together | Come round. I'll put the kettle on. || 집에 들러요. 차 끓일게요.
+ | You know where I am. || 저 어디 사는지 알죠.
+hum+ | At least it's not raining. || 그래도 비는 안 오잖아요.
+hum+ rain | At least it's raining. || 그래도 비는 오잖아요.
+tal- | Well. || 뭐, 그래요.
+agg+ | You let me know, and I'll come with you. || 말만 해요, 같이 가 줄게요.

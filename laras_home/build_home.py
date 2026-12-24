@@ -23,6 +23,7 @@ from trlev import read_level, write_tr1, read_tex, write_tex, GAME  # noqa: E402
 from trg import (LAYER_PARAMS, VDT, check_budget, check_home_budget, engine_map, packed_vertices,  # noqa: E402
                  read_trg, read_vertices, remap_params, write_trg)
 import country  # noqa: E402
+import whitelight  # noqa: E402
 import extras  # noqa: E402
 import npcanim  # noqa: E402
 import motion  # noqa: E402
@@ -1499,7 +1500,7 @@ def main():
         new_rooms.append(dict(n44=1, r44=recs, flags=0, pad=new_rooms[C.r77]['pad'], m=0, r28=b''))
     # TR2's Great Wall: the tunnel, then the WALL rooms (wallport.py), records with all three index ranges
     secB0 = np.cumsum([0] + [r.nz * r.nx for r in B.rooms])
-    smp = TB['amb'][(secB0[98] + 3 * A.rooms[C.r77].nz + 10) * 24:(secB0[98] + 3 * A.rooms[C.r77].nz + 11) * 24]
+    smp = whitelight.cube(TB['amb'][(secB0[98] + 3 * A.rooms[C.r77].nz + 10) * 24:(secB0[98] + 3 * A.rooms[C.r77].nz + 11) * 24])
     whd = WP.hd(CL, layer_of, smp, coastland.Tris)
     nwall = 0
     for ni, recs, r28, m, rflags, pad, _amb in whd:
@@ -1539,6 +1540,8 @@ def main():
     allv = np.concatenate([VA, VBn] + ([np.array(extra, VDT)] if extra else []) + blocks)
     assert allidx.max() < len(allv)
     windows_in(allidx, allv)
+    # (the garden's rooms and the outside of the house: the coast's, from 87, are coastland.py's)
+    say('white daylight:', whitelight.turn(allidx, allv, [new_rooms[r]['r44'] for r in range(nA, 87) if A.rooms[r].flags & 0x100]), 'corners')
     # one record per distinct vertex that an index uses, in first-use order: the vertices are room-relative bytes,
     # so equal records mean the same thing in any room. Keeps the TRG small (the engine's limit: see below).
     nv0 = len(allv)
@@ -1558,7 +1561,7 @@ def main():
     amb = TA['amb'] + b''.join(TB['amb'][secB[e] * 24:secB[e] * 24 + A.rooms[newidx[e]].nx * A.rooms[newidx[e]].nz * 24]
                                for e in EX)
     r77 = A.rooms[C.r77]
-    sample = TB['amb'][(secB[98] + 3 * r77.nz + 10) * 24:(secB[98] + 3 * r77.nz + 11) * 24]
+    sample = whitelight.cube(TB['amb'][(secB[98] + 3 * r77.nz + 10) * 24:(secB[98] + 3 * r77.nz + 11) * 24])
     amb += C.amb(sample)
     amb += b''.join(ihd[r.index][3] for r in IB.rooms.values())
     amb += b''.join(sample * (r.nx * r.nz) for r in TW.rooms.values())       # the town: the forecourt's sunny cube

@@ -1,0 +1,477 @@
+# The film before the City of Khamoon, shot for shot after the one of 1996 (its seconds stand behind "was"). FILM3.
+# She puts the second piece to the first and sees what the pieces remember: an old round city, its three rulers, a judgement, the end.
+# In the old country everything is black before gold, like a paper theatre; nothing of the pictures of 1996 is in it.
+# Sets: dark (nothing at all), oldcity (0 0 0 the middle of the mountain; `origin 0 72 -520 0`: the rulers' terrace, looking north to the mountain),
+# redcanyon (0 0 0 the canyon's bend; the gate of Khamoon at @gate).
+
+film before_khamoon
+title What the Pieces Remember | 조각들의 기억
+shown On the way to the City of Khamoon. | 카문의 도시로 가는 길에 나옵니다.
+plays stage khamoon
+instead VISION
+version whole | The whole film | 전체 | first
+version near | As it was | 옛 영화처럼 | first & version original
+version short | On later voyages | 두 번째부터 | again
+version ship | When she goes by ship | 배를 타고 간다면 | first & by ship
+then stage khamoon
+
+cast lara person youngwoman 11 when stand_in
+cast lara lara outfit expedition                        # what she wears in the stage it leads to
+cast piece_a game 1 SCION_OPTION                        # a third each
+cast piece_b game 1 SCION_OPTION roll 120
+cast scion game 1 SCION_ITEM3 scale 9                   # whole, as it turns in the light
+cast third_a game 1 SCION_OPTION scale 9                # what is thrown away
+cast third_far game 1 SCION_OPTION scale 32             # the same over the desert, where it has to be seen
+cast comet own comet                                    # and what it is by night (models/comet.py)
+cast two_a game 1 SCION_OPTION scale 4
+cast two_b game 1 SCION_OPTION roll 120 scale 4
+cast lion game 1 LION
+cast qualopec own vision_qualopec                              # the three are FILM4's models, black here
+cast tihocan own vision_tihocan
+cast third game 1 NATLA_MUTANT without 8..17            # the third of them, as the player knows her, without her wings
+cast wings own wings                                    # collar and cloak like two shut wings (FILM4)
+cast giant_q own vision_qualopec scale 62
+cast giant_t own vision_tihocan scale 62
+cast giant_n game 1 NATLA_MUTANT without 8..17 scale 62
+cast giant_w own wings scale 62
+cast plinth_q own plinth                               # what they stand on
+cast plinth_t own plinth
+cast plinth_n own plinth
+cast guard1 person man 3
+cast guard2 person man 14
+cast staff own ruler_staff
+cast man person oldman 4
+cast egg own egg
+cast winged1 game 1 WARRIOR1
+cast winged2 game 1 WARRIOR1
+cast case own bud_closing                               # FILM4's: five black leaves that shut, the case of the desert
+cast wave own great_wave
+cast rays own sea_rays                                  # daylight that comes down through the sea
+cast run1 person woman 3
+cast run2 person man 7
+cast run3 person man 12
+cast run4 person woman 21
+cast orange own orange
+cast orange_piece own orange_piece
+cast bike own motorbike                                 # her own, laras_home/bike
+cast ferry city ferry
+
+# ------------------------------------------------------------------------------------------- later voyages: nine seconds
+shot 90 3600
+  when again & !version original
+  set redcanyon
+  air hour 9.2 cloud .1 fog .05 wind .1 from 90 day 200 sea -22 waves .16 deep 14302c murky 3
+  fade in 400
+  cam 0 world 1.35 1.2 1.1 150 .2 5 236 > 1.0 1.0 152 .2 3.4 236 lens 1.9
+  path bike 0 -.7 0 126 0 > .25 -.5 0 150.5 0 > .50 0 0 167 0 > .72 .2 0 174.5 0 > .86 .3 0 176 0 > 1 .3 0 176 0          # with its height: the set knows its ground only from x 334 on, here it rode 70 metres up
+  path lara in bike.seat 0 0 0 0
+  act lara b_ride at 0 loop
+  act lara b_stop at 2500 blend 400
+  fx dust 0 3000 on bike size 1.2 strength .5
+  sound bike_pass 550 .9                                     # she is beside the lens at .9 s
+  sound bike_off 3000 .8
+shot 91 6400
+  when again & !version original
+  set redcanyon
+  cam 0 world 2.2 1.9 1.55 216.6 .3 1.25 214 > 1.7 1.5 216.4 .3 1.25 214
+  path bike 0 .3 0 214 0
+  path lara in bike.seat 0 0 0 0
+  light fill on lara.head .5 .3 .9 reach 2.6 colour ffd6ae power .3
+  act lara b_bite at 0 from .7                                # the piece is at her lips from 2.1 to 2.6 s
+  hold lara left orange
+  hold lara right orange_piece at 1050
+  hold lara right none at 2520                                # eaten
+  sound silence_wind 0 .5
+  sound peel 700 .5
+  lead 3300
+  say lara|to herself, chewing, fair-minded|Well, he did ask.|물어보긴 했지.
+  fade out 700
+
+# ------------------------------------------------------------------------------------------- 1  the two pieces (was 0.0 - 3.9)
+shot 1 4400
+  when !again
+  set dark
+  air hour 0 cloud 1 bright 0 skylight 0 haze 000000 sees 60
+  fade in 500
+  cam 0 world 1.75 0 1.32 2.9 0 1.30 0 > 0 1.32 2.7 0 1.32 0
+  ease in
+  cam .52 world 1.75 0 1.32 2.7 0 1.32 0 > 0.084 1.679 0.422 0.084 1.679 0 lens 3.2
+  ease in
+  path lara 0 0 0 0
+  act lara v_join at 0
+  path piece_a 0.000 -0.209 1.088 0.310 0 > 0.061 -0.205 1.096 0.311 0 > 0.121 -0.193 1.110 0.312 0 > 0.182 -0.160 1.124 0.317 0 > 0.242 -0.125 1.139 0.322 0 > 0.303 -0.090 1.154 0.327 0 > 0.364 -0.055 1.168 0.332 0 > 0.424 -0.019 1.177 0.337 0 > 0.485 0.000 1.180 0.340 0 > 0.545 0.000 1.181 0.340 0 > 0.606 0.000 1.182 0.340 0 > 0.667 0.000 1.182 0.340 0 > 0.727 0.000 1.183 0.340 0 > 0.788 0.000 1.183 0.340 0 > 0.848 0.000 1.184 0.340 0 > 0.909 0.000 1.184 0.340 0 > 0.970 0.000 1.185 0.340 0 > 1.000 0.000 1.185 0.340 0
+  path piece_b 0.000 0.209 1.088 0.310 0 > 0.061 0.205 1.096 0.311 0 > 0.121 0.193 1.110 0.312 0 > 0.182 0.160 1.124 0.317 0 > 0.242 0.125 1.139 0.322 0 > 0.303 0.090 1.154 0.327 0 > 0.364 0.055 1.168 0.332 0 > 0.424 0.019 1.177 0.337 0 > 0.485 0.000 1.180 0.340 0 > 0.545 0.000 1.181 0.340 0 > 0.606 0.000 1.182 0.340 0 > 0.667 0.000 1.182 0.340 0 > 0.727 0.000 1.183 0.340 0 > 0.788 0.000 1.183 0.340 0 > 0.848 0.000 1.184 0.340 0 > 0.909 0.000 1.184 0.340 0 > 0.970 0.000 1.185 0.340 0 > 1.000 0.000 1.185 0.340 0
+  face lara still                                           # this shot lives by it (DIRECTOR)
+  light pieces on piece_a reach 1.8 colour ffc060 power .15 > 1.5 flicker .1
+  light upon at 0 1.44 .78 reach 1.5 colour ffc060 power 0 > 1.5 flicker .1          # from below still, but no longer so steep that her own nose blackens her face
+  fx glow 1950 2450 on piece_a size .22 strength .8 colour ffc870
+  sound pieces_click 1980 1
+  sound pieces_hum 2030 .9
+  music remember 1500
+
+# ------------------------------------------------------------------------------------------- 2  the rings (was 3.9 - 6.8)
+shot 2 2900
+  when !again
+  set oldcity
+  air hour 1 cloud 0 fog 0 bright .3 skylight .7 haze 0a1420 sees 2700 sea 0 waves .10 deep 0b2a30 murky 3
+  cam 0 world 1.1 0 1400 -2 0 0 0 > 0 760 -2 0 0 0
+  roll 0 > 70
+  ease in
+  light ring1 at 0 40 0 reach 260 colour 5f9cff power 11
+  light ring2 at 0 60 0 reach 460 colour 4a86ff power 8
+  path scion 0 0 1380 0 0 > 1 0 752 0 300
+  if !version original
+    fx flash 1150 260 on lens size 1 strength .8
+  end
+  path lion 0 0 1009 .9 180
+  show lion 1160
+  hide lion 1430
+  sound rings 0 .9
+  sound lion_far 1160 .5
+
+# ------------------------------------------------------------------------------------------- 3  the old country (was 6.8 - 12.1)
+shot 3 5300
+  when !again
+  fade white in 500
+  air hour 17.6 cloud .55 fog .15 wind .2 from 300 haze ffa92e sees 5200 sun 40 9 bright 1.7 skylight .8          # the sun from the side: its steps have light, middle and shadow; the colour lies behind it
+  grade contrast 1.25 saturation 1.15 vignette .35
+  cam 0 world 1.25 0 88 -640 0 104 0 > 0 100 -470 0 112 0
+  ease no
+  path giant_q 0 -330 60 520 170
+  path giant_t 0 150 60 560 184
+  path giant_n 0 300 40 500 196
+  path giant_w 0 300 40 500 196
+  path plinth_q 0 -330 -2 520 170
+  path plinth_t 0 150 -2 560 184
+  path plinth_n 0 300 -22 500 196
+  flatten plinth_q 7a3c08 .55
+  flatten plinth_t 7a3c08 .55
+  flatten plinth_n 7a3c08 .55
+  act giant_q v_ruler at 0 loop
+  act giant_t v_ruler at 0 from 2 loop
+  act giant_n v_ruler at 0 from 4 loop
+  flatten giant_q 7a3c08 .8
+  flatten giant_t 7a3c08 .8
+  flatten giant_n 7a3c08 .8
+  flatten giant_w 7a3c08 .8
+  fx embers 0 5300 at 0 96 -560 size 60 strength .5 colour ffd070
+  sound old_city 0 .7
+
+# ------------------------------------------------------------------------------------------- 4  three hands (was 12.1 - 13.1)
+# From here 0 0 0 is the middle of the rulers' terrace.
+shot 4 1200
+  when !again
+  origin 0 72 -520 0
+  cam 0 world 1.5 .1 .55 -.55 0 1.62 0 > .06 .60 -.50 0 1.62 0
+  path qualopec 0 -.62 .36 120
+  path tihocan 0 .62 .36 240
+  path third 0 0 -.72 0
+  path wings 0 0 -.72 0
+  act wings stir at 0 loop
+  act qualopec v_offer at 0 from 1.2
+  act tihocan v_offer at 0 from 1.2
+  act third v_offer at 0 from 1.2
+  flatten all 000000 .96
+  fx glow 500 700 at 0 1.62 0 size .5 strength 1 colour ffe9a0
+  sound pieces_join 700 1
+
+# ------------------------------------------------------------------------------------------- 5  the light goes up (was 13.1 - 14.9)
+shot 5 1800
+  when !again
+  origin 0 0 0 0
+  cam 0 world 1.35 -40 150 -420 0 178 0 > -30 175 -380 0 196 0
+  fx beam 0 1800 at 0 176 0 to 0 420 0 size 22 strength 1 colour ffe9a0
+  fx fire 0 1800 at 0 178 0 size 26 strength 1 colour ffcf60
+  light ring1 at 0 40 0 reach 240 colour ffd070 power 0 > 6 from 200
+  light ring2 at 0 60 0 reach 460 colour ffc050 power 0 > 5 from 700
+  sound light_up 0 1
+
+# ------------------------------------------------------------------------------------------- 6  the third (was 14.9 - 16.3)
+shot 6 1400
+  when !again
+  origin 0 72 -520 0
+  air hour 18.4 cloud .7 fog .32 haze e0400e sees 2600 sun 40 6 bright 1.4
+  cam 0 world 1.9 .2 1.05 -3.6 0 1.25 0 > .1 1.05 -3.2 0 1.25 0
+  path third 0 0 0 180
+  path wings 0 0 0 180
+  act wings stir at 0 loop
+  act third v_hold at 0 loop
+  flatten all 1a0402 .95
+  fx glow 0 1400 on third.hand_r size .7 strength 1 colour fff2c8
+  fx embers 500 900 on third.hand_r size .8 strength 1
+
+# ------------------------------------------------------------------------------------------- 7  what she keeps in the dark (was 16.3 - 20.3)
+# 0 0 0: the floor of the vault under the mountain, no light of the sky in it.
+shot 7 1300
+  when !again
+  sound old_city 0 0
+  origin 0 -70 0 0
+  air hour 0 cloud 1 bright 0 skylight 0 haze 000000 sea none
+  cam 0 world 1.6 -1.9 .9 -2.6 0 1.15 0 > -1.5 1.0 -2.3 0 1.15 0
+  path egg 0 0 0 0
+  act egg stir at 0
+  light within on egg.heart reach 3.4 colour 43ff7a power .4 > 1.6 flicker .3
+  sound heart 0 .9
+shot 8 1400
+  when !again
+  cam 0 world 3.6 .30 1.41 -1.52 .05 1.362 -.86
+  path egg 0 0 0 0
+  act egg eye at 0
+  light within on egg.heart reach 3.4 colour 43ff7a power 1.6 flicker .3
+  sound heart 0 1
+shot 9 1300
+  when !again
+  cam 0 world 2.2 -.9 .8 -1.9 .1 1.0 .4 > -.7 1.2 -1.6 .1 1.3 .4
+  path winged1 0 0 .5 190
+  act winged1 a8 at 0 loop                                  # the ninth move of the figure out of the player's own game: it stands and moves its wings
+  light within at -1.2 .5 -.6 reach 3 colour ff3020 power 1.6 flicker .3
+  sound skin 0 .8
+
+# ------------------------------------------------------------------------------------------- 10  she calls them (was 20.3 - 21.8)
+shot 10 1500
+  when !again
+  sound old_city 0 .5
+  origin 0 72 -520 0
+  air hour 18.4 cloud .7 fog .3 haze e8380c sun 0 6 bright 1.7 skylight 1 sees 2700 sea 0 waves .10 deep 0b2a30 murky 3
+  cam 0 world 1.7 0 .75 -3.4 0 1.75 0 > 0 .8 -3.1 0 1.85 0
+  path third 0 0 0 180
+  path wings 0 0 0 180
+  act wings stir at 0 loop
+  act third v_arms_up at 0 from .8 speed 1.6
+  flatten all 0a0202 .95
+  fx eyes 300 1200 on third.head colour ffffff size .05
+  path winged1 0 -6 1 9 180 > 1 -10 9 6 180
+  path winged2 0 5 0 10 180 > 1 9 8 8 180
+  act winged1 a24 at 0 loop                                 # flying
+  act winged2 a24 at 0 from .4 loop
+  sound wings 0 1
+
+# ------------------------------------------------------------------------------------------- 11  the judgement (was 21.8 - 24.0)
+shot 11 2400
+  when !again
+  air hour 17.6 cloud .5 fog .15 haze ffae30 sun 0 8 bright 1.7
+  cam 0 world 1.2 -.6 .62 -5.4 -.2 1.55 0 > -.2 .62 -5.2 .1 1.50 0
+  path third 0 -1.5 .2 95
+  path wings 0 -1.5 .2 95
+  act wings stir at 0 loop
+  path guard1 0 -2.1 .55 100
+  path guard2 0 -1.9 -.55 80
+  path qualopec 0 .9 .1 270
+  path tihocan 0 1.75 .5 262
+  path man 0 .25 -.9 75
+  act third v_held at 0
+  act guard1 stand at 0 loop
+  act guard2 stand at 0 loop
+  hold guard1 right staff
+  hold guard2 left staff
+  act qualopec v_accuse at 0
+  act tihocan v_ruler at 0 loop
+  act man v_bow at 0 from 2
+  flatten all 000000 .97
+  fx embers 0 2400 at 0 2 4 size 9 strength 1 colour ffe070
+  sound staffs 200 .9
+
+# ------------------------------------------------------------------------------------------- 12  torn off (was 24.0 - 26.0)
+shot 12 1900
+  when !again
+  cam 0 world 2.6 .15 1.35 -2.0 .05 1.42 0 > .10 1.35 -1.95 .10 1.42 0
+  path third 0 -.42 0 92
+  path wings 0 -.42 0 92
+  act wings stir at 0 loop
+  path qualopec 0 .52 0 270
+  act third v_held at 0 from 1.2
+  act qualopec v_tear at 0 from .4
+  flatten all 000000 .97
+  fx glow 0 1900 on third.back 0 .05 .28 size .16 strength 1 colour fffbe0
+  sound chain 1050 1
+
+# ------------------------------------------------------------------------------------------- 13  and thrown away (was 26.0 - 28.6)
+shot 13 2700
+  when !again
+  cam 0 world 1.7 -.5 .9 -2.9 .1 1.75 0 > -.2 .9 -2.8 .1 1.70 0
+  path qualopec 0 .1 0 235
+  act qualopec v_raise at 0
+  act qualopec v_throw at 1350 blend 200
+  flatten all 000000 .97
+  fx glow 0 2300 on qualopec.hand_r size .25 strength 1 colour fffbe0
+  sound throw 2250 1
+
+# ------------------------------------------------------------------------------------------- 14  shut in (was 28.6 - 30.0)
+shot 14 2200
+  when !again
+  cam 0 world 1.35 0 .7 -5.0 0 1.6 0 > 0 .75 -4.5 0 1.6 0
+  path case 0 0 0 180
+  path third 0 0 0 180
+  path wings 0 0 0 180
+  act wings stir at 0 loop
+  act case close at 0
+  act third v_case at 0 from 1
+  flatten all 000000 .95
+  fx steam 700 1500 at 0 1 0 size 1.4 strength .6 colour bfe8ff
+  sound ice 500 1
+
+# ------------------------------------------------------------------------------------------- 15  a third of it, over red hills (was 30.0 - 32.0)
+shot 15 1900
+  when !again
+  sound old_city 0 0
+  set redcanyon
+  air hour 18.2 cloud .4 fog .12 haze d0682a bright 1.3 sea -22 waves .16 deep 14302c murky 3
+  cam 0 world 1.3 -180 118 -420 -60 104 0 > -170 118 -420 -80 104 0
+  path third_far 0 -120 126 -396 0 > .2 -140 122 -380 400 > .8 -196 113 -330 1500 > 1 -260 104 -250 2000
+  fx glow 0 1900 on third_far size 7 strength .8 colour fff0b0
+  sound spin 0 .8
+# ------------------------------------------------------------------------------------------- 16  the fire (was 32.0 - 33.8)
+shot 16 1800
+  when !again
+  set oldcity
+  air hour 22 cloud .8 fog .1 haze 5a1a8c sees 5200 bright .34 skylight .6 sea 0 waves .10 deep 0b2a30 murky 3
+  cam 0 world 1.4 0 90 -640 60 300 0 > 0 90 -640 40 260 0
+  path comet 0 455 452 130 262 > 1 -70 276 56 262          # across the picture, so that its tail lies along its way
+  act comet fall at 0
+  light burning on comet.head reach 900 colour ff9040 power 5
+  sound fire_sky 0 1
+# ------------------------------------------------------------------------------------------- 17  it falls (was 33.8 - 35.4)
+shot 17 1600
+  when !again
+  air hour 19.3 cloud .6 fog .2 haze b01208 sun 20 1 bright 1 skylight .8
+  cam 0 world 1.5 -420 22 -780 30 100 0
+  path comet 0 430 440 166 241 > .44 240 14 60 241
+  act comet strike at 0
+  hide comet 700
+  light burning on comet.head reach 700 colour ff9040 power 5
+  fx blast 700 900 at 240 0 60 size 1.5 age .06 speed 640 high 70 wide 70 strength 1 colour d8602a
+  fx flash 690 260 at 240 24 60 size 2.5 strength 1
+  shake 720 1 880
+  sound impact 700 1
+# ------------------------------------------------------------------------------------------- 18  they run (was 35.4 - 36.4)
+shot 18 1000
+  when !again
+  origin 0 2 -372 0
+  air hour 18 cloud .3 fog .3 haze fff0c0 sun 0 9 bright 2.4 skylight 1
+  cam 0 world 1.5 .4 .5 -5 0 1.3 4
+  path run1 0 -1.2 3 170 > 1 -1.9 -2.2 180
+  path run2 0 -.4 3.4 172 > 1 -1.0 -1.9 182
+  path run3 0 1.4 5 186 > 1 1.8 -.6 184
+  path run4 0 2.6 6 190 > 1 3.0 1 188
+  act run1 flee at 0
+  act run2 flee at 0
+  act run3 v_flee at 0 from 1
+  act run4 flee at 0
+  flatten all 000000 .95
+  fx wash 0 1000 colour ffffff strength .8 in .9 out .1
+  shake 0 .8 1000
+  fade white out 350
+# ------------------------------------------------------------------------------------------- 19  over the sea (was 36.4 - 38.0)
+shot 19 1600
+  when !again
+  origin 0 0 1500 0
+  air hour 18.6 cloud .5 fog .25 haze c89050 sun 12 5 bright 1.1
+  cam 0 world 1.35 0 9 0 6 12 60
+  path third_a 0 -.6 9.6 3 40 > .4 -4 10.6 9 500 > 1 -9 11.4 42 1300
+  sound spin 0 .7
+  sound sea_slow 0 .5
+# ------------------------------------------------------------------------------------------- 20  the water comes (was 38.0 - 38.9)
+shot 20 1800
+  when !again
+  sound sea_slow 0 0
+  origin 0 0 0 0
+  air hour 18 cloud .8 fog .1 haze 24383c sees 5200 sun 0 15 bright 1.1          # the sun stands behind the wave: its crest is lit through, the city lies in its shadow
+  cam 0 world 1.3 -60 96 -700 0 130 0 > -50 96 -690 0 130 0
+  path wave 0 0 0 420 180 > 1 0 0 190 180
+  act wave break at 0
+  light ring2 at 0 60 0 reach 460 colour ffc050 power 4 > 0
+  sound great_wave 0 1
+# ------------------------------------------------------------------------------------------- 21  into a red gorge (was 38.9 - 40.6)
+shot 21 1700
+  when !again
+  set redcanyon
+  air hour 13 cloud .1 fog .06 haze c8a48c sun 150 44 bright 1 sea -22 waves .16 deep 14302c murky 3
+  cam 0 world 1.3 -60 92 -330 0 74 0
+  path third_a 0 -10 118 -160 0 > .5 -4 88 -90 700 > .8 0 62 -40 1100 > 1 0 8 -20 1400
+  sound spin 0 .6
+  sound clatter_far 1500 .5
+# ------------------------------------------------------------------------------------------- 22  under water (was 40.6 - 40.9)
+shot 22 900
+  when !again
+  set oldcity
+  origin 0 2 -372 0
+  air hour 12 cloud 0 fog 1 haze 0a4a54 sees 820 sun 150 60 bright .5 skylight .5 sea none
+  cam 0 world 1.3 0 1.2 -6 1 4.5 8
+  fx bubbles 0 900 at 0 0 3 size 5 strength 1
+  path rays 0 0 -1 0 0
+  act rays sway at 0 from 2 loop
+  fx wash 0 900 colour 08505a strength .46 in .01 out .01           # one looks through a sea, and the day comes down to it in rays
+  light last at 2.2 3 5 reach 5 colour ffb060 power 1.4 > 0
+  sound under 0 .9
+# ------------------------------------------------------------------------------------------- 23  the gorge, the gate, the dark behind it (was 40.9 - 46.0)
+shot 23 5100
+  when !again
+  set redcanyon
+  air hour 17.6 cloud .2 fog .07 sun 180 14 haze b0522a sees 2700 bright 1 skylight .8 sea -22 waves .16 deep 14302c murky 3
+  cam 0 world 1.1 0 7 -160 0 6 40 > .3 3.4 252 .1 3.0 300
+  ease in
+  cam .46 world 1.1 .3 3.4 252 .1 3.0 300 > 0 2.0 330 0 1.6 380
+  ease out
+  sound rush 0 1
+  light behind at 0 2 332 reach 14 colour ff4018 power .7 flicker .4
+# ------------------------------------------------------------------------------------------- 24  one part is missing (was 46.0 - 47.3)
+shot 24 1300
+  when !again
+  set dark
+  air hour 0 cloud 1 bright 0 skylight 0 haze 000000 sees 60 sea none
+  cam 0 world 1.4 0 1.6 -2 0 1.6 0
+  path two_a 0 0 1.6 9 0 > .6 0 1.6 2.2 500 > 1 .1 1.6 -1.75 760
+  path two_b 0 0 1.6 9 0 > .6 0 1.6 2.2 500 > 1 .1 1.6 -1.75 760
+  light pieces at 0 2 -1.5 reach 8 colour c8ff70 power 2
+  sound pieces_hum 0 1
+# ------------------------------------------------------------------------------------------- 25  out of her eye (was 47.3 - 50.7)
+shot 25 3600
+  when !again
+  cam 0 world 3.2 0.084 1.679 0.422 0.084 1.679 0 > 0 1.32 2.7 0 1.32 0 lens 1.75
+  ease out
+  path lara 0 0 0 0
+  act lara v_wake at 0
+  path piece_a 0.000 0.000 1.185 0.340 0 > 0.075 0.000 1.185 0.340 0 > 0.150 0.000 1.185 0.340 0 > 0.224 -0.069 1.175 0.408 0 > 0.299 -0.182 1.139 0.419 0 > 0.374 -0.198 1.099 0.441 0 > 0.449 -0.203 1.058 0.450 0 > 0.523 -0.188 1.017 0.446 0 > 0.598 -0.179 0.977 0.430 0 > 0.673 -0.185 0.959 0.403 0 > 0.748 -0.200 0.952 0.383 0 > 0.822 -0.204 0.944 0.366 0 > 0.897 -0.204 0.936 0.366 0 > 0.972 -0.202 0.929 0.369 0 > 1.000 -0.201 0.928 0.372 0
+  path piece_b 0.000 0.000 1.185 0.340 0 > 0.075 0.000 1.185 0.340 0 > 0.150 0.000 1.185 0.340 0 > 0.224 0.109 1.177 0.408 0 > 0.299 0.235 1.149 0.419 0 > 0.374 0.258 1.116 0.441 0 > 0.449 0.278 1.083 0.450 0 > 0.523 0.296 1.050 0.446 0 > 0.598 0.307 1.019 0.430 0 > 0.673 0.303 1.005 0.403 0 > 0.748 0.292 0.998 0.383 0 > 0.822 0.290 0.992 0.366 0 > 0.897 0.292 0.986 0.366 0 > 0.972 0.297 0.980 0.369 0 > 1.000 0.298 0.979 0.372 0
+  face lara still                                           # as in 1
+  light pieces on piece_b reach 1.8 colour ffc060 power 1.5 > .2
+  light upon at 0 1.44 .78 reach 1.5 colour ffc060 power 1.5 > .1
+  sound breath_in 500 .8
+# ------------------------------------------------------------------------------------------- 26  Egypt (was 50.7 - 54.0)
+shot 26 5600
+  when !again
+  dissolve 500
+  set redcanyon
+  air hour 9.2 sun 196 24 cloud .1 fog .03 wind .1 from 90 day 200 haze d2b49c sees 2700 bright 1 skylight 1 sea -22 waves .16 deep 14302c murky 3
+  cam 0 world 1.35 .9 1.35 -36 .2 5 60 > .9 1.35 -36 .1 9 60 lens 2.7
+  ease in
+  path bike 0 .2 1.2 -34 0 > .04 .2 0 -30.5 0 > .5 -.6 0 60 0 > 1 .2 0 175 0
+  path lara in bike.seat 0 0 0 0
+  act lara b_ride at 0 loop
+  fx dust 100 5500 on bike size 1.4 strength .7
+  caption 1900 3000 Khamoon, Egypt. | 이집트, 카문
+  sound bike_pass 0 1
+  sound bike_far 1500 .6
+  if !version original
+    lead 3300
+    say lara|half to herself, over the engine, from far off|Egypt, then.|이집트란 말이지.
+  end
+  if !by ship
+    fade out 900
+  end
+# ------------------------------------------------------------------------------------------- 27  the orange (ours, by ship)
+shot 27 6800
+  when !again & by ship & !version original
+  cam 0 world 2.2 1.9 1.55 216.6 .3 1.25 214 > 1.7 1.5 216.4 .3 1.25 214
+  path bike 0 .3 0 214 0
+  path lara in bike.seat 0 0 0 0
+  act lara b_stop at 0 from 2
+  act lara b_bite at 900 from 1.1 blend 400
+  hold lara left orange at 1000
+  hold lara right orange_piece at 1550
+  hold lara right none at 3020
+  sound silence_wind 0 .5
+  sound peel 1500 .5
+  lead 3900
+  say lara|to herself, chewing, fair-minded|Well, he did ask.|물어보긴 했지.
+  fade out 900

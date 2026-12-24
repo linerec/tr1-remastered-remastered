@@ -33,9 +33,9 @@ _TRACK = {
                    r'방|침실|\b(?:bed)?room\b', r'전화|telephone|phone', r'받|드십|answer|pick up'),
     'change': _fact('외출복으로 갈아입어야 함', 'Change into town clothes',
                     r'외출복|외출 옷|town clothes|dress for town', r'갈아입|바꿔|차려입|입으|입어|change|put on|dress'),
-    'appointment': _fact('A37 애비뉴 다리 건너 첫 사거리 왼편 러스트 앤 레인 여관 카운터에서 만날 약속',
-                         'Meet at the Rust & Rain Inn counter, first left across Avenue Bridge on the A37',
-                         'A37', r'여관|(?<![a-z])inn(?![a-z])',
+    'appointment': _fact('A37로 능선을 넘어 킹스미어 시내 첫 번째 큰 교차로의 코퍼 케틀 카페에서 만날 약속',
+                         'Meet at the Copper Kettle cafe in Kingsmere, over the ridge on the A37, first big crossing',
+                         r'킹스미어|kingsmere', r'코퍼 케틀|카페|(?<![a-z])(?:kettle|cafe)(?![a-z])',
                          r'약속|만나|만날|만남|뵙|기다|뵐|\b(?:meet|meeting|appointment|awaits?|waiting|expecting)\b'),
     'companion': _fact('캘럼 또는 제프리 중 한 명을 고용해야 함', 'Hire either Callum or Geoffrey',
                        '캘럼|callum', '제프리|geoffrey', r'또는|이나|혹은|한 명|한 분|한 사람|중 하나|\bor\b',
@@ -108,7 +108,7 @@ _TOPICS = (
     (r'전화|수화기|phone|call\b', ('phone','reminded')),
     (r'캘럼|제프리|고용|callum|geoffrey|hire', ('companion',)),
     (r'시청|시계탑|town hall|clock tower', ()),
-    (r'여관|러스트 앤 레인|카운터|\b(?:inn|counter)\b', ('appointment',)),
+    (r'카페|케틀|킹스미어|\b(?:cafe|kettle)\b', ('appointment','companion')),
     (r'옷|외출복|갈아입|운동복|탐험복|change|clothes|dress|outfit', ('change','before','equipped','clothed','ready','complete','carrying')),
     (r'열쇠|수영장|서재|key|pool|library', ('missing','carrying','complete')),
     (r'권총|늑대|pistol|wolves', ('before','clothed','equipped','ready')),
@@ -125,13 +125,12 @@ def answer(card, question, response, language, speaker):
     ko = language == 'ko'
     if type(line) is not str or not 1 <= len(line) <= 92 or line.strip() != line:
         return fallback
-    # The road number and inn sign are the only exceptions to the subtitle alphabet.
+    # The road number is the only exception to the subtitle alphabet.
     plain = line
     if card.phase == 'appointment':
         if re.search(r'도로 끝|A37.{0,8}끝|북쪽 끝|end of (?:the )?(?:road|A37)', line, re.I):
             return fallback
         plain = re.sub(r'(?<![A-Za-z0-9])A37(?![A-Za-z0-9])', ' ', line, count=1)
-        plain = plain.replace('Rust & Rain Inn', ' ', 1)
     if (not re.fullmatch(r"[가-힣 ,.!?…‘’\-]+" if ko else r"[A-Za-z ,.!?…’'\-]+", plain)
             or _UNSAFE.search(plain) or card.phase != 'reminded' and _PAST.search(line)
             or not all(check.search(line) for check in rule[2])):

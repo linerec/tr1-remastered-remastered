@@ -152,25 +152,25 @@ enter_ticks = 36
 
 [light fl]
 bone = -1
-pos = -350 -360 1365
+pos = -397 -308 1384
 kind = headlight
 hp = 80
 
 [light fr]
 bone = -1
-pos = 350 -360 1365
+pos = 397 -308 1384
 kind = headlight
 hp = 80
 
 [light rl]
 bone = -1
-pos = -370 -400 -1365
+pos = -397 -308 -1384
 kind = taillight
 hp = 80
 
 [light rr]
 bone = -1
-pos = 370 -400 -1365
+pos = 397 -308 -1384
 kind = taillight
 hp = 80
 
@@ -289,13 +289,13 @@ enter_ticks = 30
 
 [light fl]
 bone = -1
-pos = 0 -460 440
+pos = 0 -417 256
 kind = headlight
 hp = 35
 
 [light rl]
 bone = -1
-pos = 0 -410 -440
+pos = 0 -362 -499
 kind = taillight
 hp = 35
 

@@ -1,0 +1,966 @@
+# The film before Caves: the last slope of the hill behind the house, the great doors, the wolves.
+# Beat for beat after the opening film of 1996 (its seconds stand behind each shot as "was"), staged, spoken and built anew.
+# Metres of the gate (sets/home_gate.py): 0 0 0 is the middle of the doors' threshold, x east, y up, z north; the doors look north (yaw 0).
+# Facing the doors east is on the left: whoever comes up the track goes from left to right through the picture.
+
+film before_caves
+title The Mountain | 뒷산
+shown At the gate on the back hill. | 뒷산의 산문 앞에서 나옵니다.
+plays stage caves
+instead SNOW
+version full | The whole film | 전체 | first
+version short | The short one | 짧은 판 | again
+then stage caves
+
+set home                                  # the live level: the hill behind the house as it is just now
+origin 237.124 50.728 -14.157 0           # and in it the middle of the caves' threshold
+air game lies .05                         # hour, day, season and weather as the game has them now; but no deeper snow than this, or whoever lies there is gone
+air wind .8 from 130                      # up here it always blows
+
+cast lara lara outfit expedition          # what she wears in Caves, from the first picture on; never the clothes of the house
+cast cape own cape                        # hood and cape over whatever she wears; shapes, one for each clip of hers
+cast shades own sunglasses
+cast gorge own peak_gorge                 # far walls for shot 1, where the level has open sea
+cast doors own peak_doors                 # two leaves and the wolf's eye; clips closed, eye, open, opened, shut
+cast dark own peak_dark                   # the far end of the passage, where the level's own wall would stand lighter than the walls before it
+cast hook own climbing_hook scale 1.35 roll 98
+cast guide game 3 PUNK1 rough .9 bare 10 13 when companion callum        # whoever she has hired: the two of the quests, in what they wear there
+cast guide game 1 MERCENARY3 rough .9 scale .9 without 9 bare 5 8 when companion geoffrey
+cast pack own rucksack when !companion none
+cast stick own stick when !companion none
+cast blade own knife
+cast wolf1 game 1 WOLF
+cast wolf2 game 1 WOLF
+cast wolf3 game 1 WOLF
+cast wolf4 game 1 WOLF
+
+# ------------------------------------------------------------------------------------------- the short one: she has been here before
+shot 90 3200
+  when again
+  # the forecourt, her old footprints half blown over, the rope still on its hook
+  path doors 0 0 0 0 0
+  act doors closed
+  cam 0 world 1.15 5.6 1.3 9.6 1.2 3.6 0 > 5.0 1.25 9.4 .7 3.8 0
+  path lara 0 4.641 0.000 5.268 -110.0 > 0.3333 3.784 0.000 4.996 -110.0 > 0.6667 2.518 0.000 4.519 -110.0 > 1 1.339 0.000 4.102 -110.0
+  act lara bc_s90 at 0 blend 0
+  act cape bc_s90 at 0 with lara
+  hide lara.braid
+  sound wind_high 0 .8
+  fx spindrift 0 3200 at -2.5 0 3.2 size 3 strength .23                  # low, on the far side of her: it must not whiten the picture
+
+shot 91 2400
+  when again
+  cam 0 world 1.2 .5 .7 5.9 .1 4.2 0 > .45 .75 5.4 .1 3.9 -1
+  path lara 0 0.357 0.000 3.738 -179.0 > 0.5 0.371 0.000 2.368 -179.0 > 1 0.315 0.000 0.925 -179.0
+  act lara bc_s91 at 0 blend 0
+  act cape bc_s91 at 0 with lara
+  hide lara.braid
+  path doors 0 0 0 0 0
+  act doors open at 0 from 2.66 speed 1.4
+  sound doors_stone 0 .9
+  fx crumble 200 1800 at 0 7.1 .4 size 6 strength .6
+
+shot 92 4900
+  when again
+  # four pairs of eyes open in the black, near; they know her, and go out again one after another; one of them blinks when she speaks. Then she, going in
+  path doors 0 0 0 0 0
+  path dark 0 0 0 -21 0
+  act doors opened
+  grade exposure .46 contrast 1.24 saturation .74 shadows a9bfe0 lights e8efff vignette .45
+  cam 0 world 1.3 -.6 1.05 1.1 .15 .85 -6 > -.45 1.12 .6 .15 .88 -6
+  cam .80 world 1.7 -1.15 1.30 4.7 .35 1.20 -1 > -1.10 1.30 4.6 .35 1.20 -1.2
+  path lara 0 0.371 0.000 2.368 -179.0 > .80 0.371 0.000 2.368 -179.0 > 1 0.325 0.000 1.189 -179.0
+  act lara bc_s91 at 0 from 1.2 speed .001 blend 0
+  act lara bc_s91 at 3920 from 1.2 blend 0
+  act cape bc_s91 at 0 from 1.2 speed .001 with lara
+  act cape bc_s91 at 3920 from 1.2 with lara
+  hide lara.braid
+  hide lara.pack
+  fx eyes 450 1900 at -1.85 .74 -3.6 size 2 strength 1.6 seed 15 colour ffd35a
+  fx eyes 700 2500 at 1.20 .70 -3.1 size 2 strength 1.6 seed 77 colour ffd35a
+  fx eyes 1000 2300 at 1.95 .80 -4.7 size 2 strength 1.6 seed 89 colour ffd35a
+  fx eyes 1250 1500 at -.20 .72 -4.4 size 2 strength 1.6 seed 4 colour ffd35a
+  fx eyes 2900 2000 at -.20 .72 -4.4 size 2 strength 1.6 seed 5 colour ffd35a       # the same pair again: it has shut them for a moment
+  sound wolf_low 600 .5
+  sound wolf_whine 3300 .5
+  lead 2750
+  say lara|dry, low|Good dogs.|착하지.
+  fade out 600
+
+# ------------------------------------------------------------------------------------------- 1  the hill (was 0.0 - 13.6)
+shot 1 13600
+  when first
+  # Blue crags, a gorge, wind, a white slope: it might be the Andes. The lens stands on the track, as high as a face: two hoods come up
+  # out of the gorge, then shoulders, breath; it turns with them and has them in profile, the crags behind them all the time (DIRECTOR).
+  fade in 900
+  path gorge 0 0 0 0 0
+  cam 0 world 1.0 13.6 -.6 12.8 21.5 -3.6 28 > 13.6 -.7 12.6 20.5 -4.4 24
+  ease both
+  cam .55 world 1.0 13.6 -.7 12.6 20.5 -4.4 24 > 13.35 -.10 11.75 16.0 .02 12.7 lens 1.7
+  ease both
+  path lara 0 15.054 -7.300 24.039 180.0 > 0.07843 15.053 -6.895 23.231 180.0 > 0.1544 15.052 -6.454 22.347 180.0 > 0.2329 15.041 -5.992 21.425 180.0 > 0.3113 15.043 -5.534 20.508 180.0 > 0.3873 15.042 -5.072 19.584 180.0 > 0.4657 15.034 -4.604 18.648 180.0 > 0.5441 15.043 -4.162 17.764 180.0 > 0.6225 15.056 -3.711 16.863 180.0 > 0.6985 15.055 -3.270 15.979 180.0 > 0.7769 15.056 -2.811 15.063 180.0 > 0.8554 15.068 -2.343 14.126 180.0 > 0.9313 15.053 -1.898 13.236 180.0 > 1 15.050 -1.556 12.552 180.0
+  act lara bc_s01 at 0 blend 0
+  act cape bc_s01 at 0 with lara
+  act shades bc_s01 at 0 with lara
+  hide lara.braid
+  path guide 0 17.250 -6.372 22.185 180.0 > 0.07843 17.254 -5.967 21.374 180.0 > 0.1544 17.247 -5.501 20.442 180.0 > 0.2329 17.252 -5.041 19.523 180.0 > 0.3113 17.250 -4.586 18.613 180.0 > 0.3873 17.237 -4.159 17.759 180.0 > 0.4657 17.254 -3.691 16.823 180.0 > 0.5441 17.240 -3.220 15.881 180.0 > 0.6225 17.244 -2.763 14.966 180.0 > 0.6985 17.261 -2.331 14.102 180.0 > 0.7769 17.246 -1.860 13.161 180.0 > 0.8554 17.260 -1.413 12.266 180.0 > 0.9313 17.266 -0.967 11.374 180.0 > 1 17.272 -0.611 10.663 180.0
+  act guide bc_s01 at 0 blend 0
+  act pack bc_s01 at 0 with guide
+  act stick bc_s01 at 0 with guide
+  fx spindrift 3800 3400 at 17 -8.2 26 size 6 strength .4             # the gust, low over the snow and far from the lens
+  fx kick always on lara.foot_l
+  fx kick always on guide.foot_l
+  grade exposure .95 contrast 1.08 saturation .76 lights e9efff vignette 0
+  sound wind_high 0 1
+  sound steps_climb 0 1
+  sound gust_high 3600 1
+  music peak_climb 0
+  caption 2600 3600 The back hill. Ten minutes from the kitchen door. | 저택 뒷산. 부엌문에서 십 분 거리.
+
+# ------------------------------------------------------------------------------------------- 2  the wall (was 13.6 - 31.0)
+shot 2 16350
+  when first & !companion none
+  path doors 0 0 0 0 0
+  act doors closed
+  cam 0 world 1.68 .9 1.52 8.2 .55 1.62 0 > .9 1.52 8.2 .55 1.62 0
+  focus 4.8 > 4.8 .35
+  cam .36 world 1.68 .9 1.52 8.2 .55 1.62 0 > 1.0 1.50 8.3 .5 1.62 0
+  focus 1.25 > 1.25 .5
+  cam .771 world 1.68 1.0 1.50 8.3 .5 1.62 0 > 1.0 1.42 8.4 .2 8.7 0 lens 1.45
+  ease both
+  path guide 0 3.705 0.000 2.741 180.0 > 0.06327 2.732 0.000 2.213 180.0 > 0.1245 1.593 0.000 1.596 180.0 > 0.1878 0.534 0.000 0.980 180.0 > 0.249 0.163 0.000 0.757 180.0 > 0.3122 0.145 0.000 0.694 180.0 > 0.3755 0.149 0.000 0.693 180.0 > 0.4367 0.176 0.000 0.783 180.0 > 0.5 0.182 0.000 0.759 180.0 > 0.5633 0.177 0.000 0.788 180.0 > 0.6245 0.145 0.000 0.816 180.0 > 0.6878 0.143 0.000 0.767 180.0 > 0.751 0.129 0.000 0.763 180.0 > 0.8122 0.098 0.000 0.763 180.0 > 0.8755 0.109 0.000 0.773 180.0 > 0.9367 0.114 0.000 0.786 180.0 > 1 0.114 0.000 0.789 180.0
+  act guide bc_s02 at 0 blend 0
+  act pack bc_s02 at 0 with guide
+  act stick bc_s02 at 0 with guide
+  path lara 0 4.195 0.000 8.989 180.0 > 0.06327 4.195 0.000 8.989 180.0 > 0.1245 4.191 0.000 8.987 180.0 > 0.1878 3.789 0.000 8.716 180.0 > 0.249 2.841 0.000 8.126 180.0 > 0.3122 1.790 0.000 7.476 180.0 > 0.3755 1.158 0.000 7.081 180.0 > 0.4367 1.153 0.000 7.095 180.0 > 0.5 1.163 0.000 7.111 180.0 > 0.5633 1.137 0.000 7.113 180.0 > 0.6245 1.140 0.000 7.113 180.0 > 0.6878 1.154 0.000 7.096 180.0 > 0.751 1.112 0.000 7.064 180.0 > 0.8122 1.103 0.000 7.050 180.0 > 0.8755 1.100 0.000 7.048 180.0 > 0.9367 1.098 0.000 7.053 180.0 > 1 1.104 0.000 7.064 180.0
+  act lara bc_s02 at 0 blend 0
+  act cape bc_s02 at 0 with lara
+  act shades bc_s02 at 0 with lara
+  hide lara.braid
+  hide lara.pack                            # it looked through the cape as she raises her head
+  fx breath always on guide.mouth size .45 strength .5
+  fx breath always on lara.mouth size .45 strength .5
+  grade exposure .95 contrast 1.08 saturation .76 lights e9efff vignette 0
+  sound wind_wall 0 .8
+  sound steps_wall 0 1
+  sound push_stone 4600 .7
+  sound push_stone 5600 1
+  # He turns, lifts the arm and lets it fall.
+  lead 7050
+  if companion callum
+    say guide|out of breath, honest|Oh. It's shut.|어… 문 닫았는데요.
+  else
+    say guide|out of breath, impeccable|Is somebody expecting us?|안에서 기다리는 분이 계십니까?
+  end
+  # The hood turns: sunglasses, half a face.
+  sync .527 2 0
+  if companion callum
+    say lara|level|It only looks shut.|닫힌 척하는 거예요.
+  else
+    say lara|level|I do hope not.|없어야 할 텐데요.
+  end
+
+shot 2 11750
+  when first & companion none
+  path doors 0 0 0 0 0
+  act doors closed
+  # Nobody to explain it to: the same shot from where she comes in. She looks along the wall, and up.
+  cam 0 world 1.68 .9 1.52 8.2 .55 1.62 0 > .9 1.52 8.2 .55 1.62 0
+  focus 4.8 > 4.8 .35
+  cam 0.1094 world 1.68 .9 1.52 8.2 .55 1.62 0 > 1.0 1.50 8.3 .5 1.62 0
+  focus 1.25 > 1.25 .5
+  cam 0.6813 world 1.68 1.0 1.50 8.3 .5 1.62 0 > 1.0 1.42 8.4 .2 8.7 0 lens 1.45
+  ease both
+  path lara 0 2.303 0.000 7.793 180.0 > 0.04293 1.790 0.000 7.476 180.0 > 0.131 1.158 0.000 7.081 180.0 > 0.2162 1.153 0.000 7.095 180.0 > 0.3043 1.163 0.000 7.111 180.0 > 0.3923 1.137 0.000 7.113 180.0 > 0.4775 1.140 0.000 7.113 180.0 > 0.5656 1.154 0.000 7.096 180.0 > 0.6535 1.112 0.000 7.064 180.0 > 0.7387 1.103 0.000 7.050 180.0 > 0.8268 1.100 0.000 7.048 180.0 > 0.9119 1.098 0.000 7.053 180.0 > 1 1.104 0.000 7.064 180.0
+  act lara bc_s02 at 0 from 4.6 blend 0
+  act cape bc_s02 at 0 from 4.6 with lara
+  act shades bc_s02 at 0 from 4.6 with lara
+  hide lara.braid
+  hide lara.pack
+  fx breath always on lara.mouth size .45 strength .5
+  grade exposure .95 contrast 1.08 saturation .76 lights e9efff vignette 0
+  sound wind_wall 0 .8
+
+# ------------------------------------------------------------------------------------------- 3  the hook (was 31.0 - 33.8)
+shot 3 2700
+  when first
+  hide lara
+  path doors 0 0 0 0 0
+  act doors closed
+  grade exposure .95 contrast 1.08 saturation .76 lights e9efff vignette 0
+  cam 0 world 2.7 3.6 7.6 6.9 5.55 9.55 .7 > 3.65 7.65 6.85 5.60 9.50 .7 lens 2.9
+  path hook 0 4.2 -1.0 6.4 180 > .12 4.6 5.5 5.0 230 > .30 5.6 10.3 2.1 330 > .37 5.86 10.25 1.15 280 > .425 5.90 9.80 .95 270 > 1 5.90 9.80 .95 270      # up over the lintel's end, round, bites into the ledge
+  rope hook.eye > 4.2 -1.0 6.4 slack .9
+  fx kick 1130 500 at 5.9 9.80 .95 size .7             # the snow on the ledge jumps
+  fx crumble 1150 900 at 5.7 9.6 .9 size .5 strength .7
+  sound rope_whirr 0 .7
+  sound hook_bite 1130 1
+  sound rope_tight 1700 .8
+
+# ------------------------------------------------------------------------------------------- 4  the pull (was 33.8 - 36.3)
+shot 4 2600
+  when first
+  path doors 0 0 0 0 0
+  act doors closed
+  grade exposure .95 contrast 1.08 saturation .76 lights e9efff vignette 0
+  cam 0 world 1.0 .8 .55 7.9 .9 4.3 0 > .75 .55 7.95 .9 4.4 0
+  path lara 0 3.588 0.000 4.918 150.0 > 0.5 3.526 0.000 5.049 150.0 > 1 3.580 0.000 4.980 150.0
+  act lara bc_s04 at 0 blend 0
+  act cape bc_s04 at 0 with lara
+  act shades bc_s04 at 0 with lara
+  hide lara.braid
+  path hook 0 5.90 9.80 .95 270 > 1 5.90 9.80 .95 270
+  rope hook.eye > lara.hand_l slack .02 thick .016
+  rope lara.hand_l > lara.hand_r slack .004
+  rope lara.hand_r > 3.1 0 5.6 slack .1
+  path guide 0 -0.600 0.000 3.699 176.1 > 0.5 -0.626 0.000 3.703 176.1 > 1 -0.646 0.000 3.699 176.1
+  act guide bc_s04 at 0 blend 0
+  act pack bc_s04 at 0 with guide
+  act stick bc_s04 at 0 with guide
+  sound rope_tight 700 .8
+
+# ------------------------------------------------------------------------------------------- 5  the climb (was 36.3 - 43.2)
+shot 5 7200
+  when first
+  path doors 0 0 0 0 0
+  act doors closed
+  grade exposure .95 contrast 1.08 saturation .76 lights e9efff vignette 0
+  # more from her side: the hands on the rope are seen before her face
+  cam 0 world 2.05 .95 7.2 5.0 5.45 5.80 1.0 > 1.10 7.7 4.9 5.15 8.0 1.0 lens 2.05
+  path lara 0 5.742 0.000 1.193 -179.5 > 0.1435 5.740 0.000 1.211 -179.5 > 0.287 5.741 0.000 1.241 -179.5 > 0.4306 5.739 0.000 1.329 -179.5 > 0.5694 5.743 0.000 1.428 -179.5 > 0.713 5.476 0.000 1.382 -179.5 > 0.8565 4.965 0.000 1.325 -179.5 > 1 4.965 0.000 1.323 -179.5
+  act lara bc_s05 at 0 blend 0
+  act cape bc_s05 at 0 with lara
+  act shades bc_s05 at 0 with lara
+  hide lara.braid
+  path hook 0 5.90 9.80 .95 270 > 1 5.90 9.80 .95 270
+  rope hook.eye > lara.hand_l slack .004
+  rope lara.hand_l > 5.85 0 1.15 slack .03
+  fx crumble 3900 700 at 5.5 6 .8 size .5 strength .9
+  sound rope_creak 0 .8
+  sound boots_scrape 3850 .9
+  sound wind_wall 0 .7
+  lead 1200
+  if companion callum
+    say guide|calling up|What do I do if you fall?|떨어지시면 저는 어떡해요?
+    say lara|calling down, busy|Move.|비켜요.
+  end
+  if companion geoffrey
+    say guide|calling up|Is there anything I can do?|제가 도울 일은 없겠습니까?
+    say lara|calling down, busy|Hold your breath.|숨 참아요.
+  end
+
+# ------------------------------------------------------------------------------------------- 6  the wolf's eye (was 43.2 - 45.3)
+shot 6 2100
+  when first
+  # What she presses is the eye of the carved wolf. It goes in, and something behind it falls into place.
+  # wide enough to read the wolf's head; her palm on its eye
+  cam 0 world 1.75 5.05 8.10 2.75 4.42 8.45 .8 > 4.92 8.18 2.40 4.46 8.47 .8
+  focus 1.95 > 1.65 .35
+  path hook 0 5.90 9.80 .95 270 > 1 5.90 9.80 .95 270
+  rope hook.eye > lara.hand_l slack .12
+  path lara 0 5.125 0.000 1.339 179.2 > 0.5079 4.953 0.000 1.323 179.2 > 1 4.968 0.000 1.321 179.2
+  act lara bc_s06 at 0 blend 0
+  act cape bc_s06 at 0 with lara
+  act shades bc_s06 at 0 with lara
+  hide lara.braid
+  path doors 0 0 0 0 0
+  act doors eye at 450                     # the disc sinks by a hand's breadth
+  sound stone_slide 450 .9
+  sound stone_fall_deep 1500 1
+
+# ------------------------------------------------------------------------------------------- 7  on the lintel (was 45.3 - 47.6)
+shot 7 2400
+  when first
+  # Out in the air, as high again as the gate: she on her knees at the lintel's edge, the guide no bigger than a beetle below her, between them the doors, which begin to move.
+  grade exposure .97 contrast 1.06 saturation .78 lights ebf1ff vignette 0
+  cam 0 world 1.3 -7.0 21 11 1.9 6.6 1.6 > -6.6 20.4 10.7 1.8 6.3 1.7
+  path hook 0 5.90 9.80 .95 270 > 1 5.90 9.80 .95 270
+  rope hook.eye > lara.hand_r slack .12
+  path lara 0 3.634 9.660 0.655 -75.0 > 0.5 3.622 9.660 0.668 -75.0 > 1 3.619 9.660 0.646 -75.0
+  act lara bc_s07 at 0 blend 0
+  act cape bc_s07 at 0 with lara
+  act shades bc_s07 at 0 with lara
+  hide lara.braid
+  path doors 0 0 0 0 0
+  act doors open at 700
+  path guide 0 -0.528 0.000 4.133 178.0 > 0.5 -0.362 0.000 4.594 178.0 > 1 -0.490 0.000 5.105 178.0
+  act guide bc_s07 at 0 blend 0
+  act pack bc_s07 at 0 with guide
+  act stick bc_s07 at 0 with guide
+  fx crumble 700 1700 at 0 9.5 1 size 5 strength .8
+  shake 700 .5 1700
+  sound doors_stone 650 1
+
+# ------------------------------------------------------------------------------------------- 8  the doors open (was 47.6 - 52.9)
+shot 8 5600
+  when first & !companion none
+  cam 0 world 1.05 .45 .62 6.6 .1 3.9 0 > .3 .8 5.9 .1 3.3 -1
+  path guide 0 0.125 0.000 4.749 180.0 > 0.2024 0.126 0.000 3.669 180.0 > 0.3988 0.060 0.000 2.705 180.0 > 0.6012 0.050 0.000 2.487 180.0 > 0.7976 0.044 0.000 2.474 180.0 > 1 0.015 0.000 2.452 180.0
+  act guide bc_s08 at 0 blend 0
+  act pack bc_s08 at 0 with guide
+  act stick bc_s08 at 0 with guide
+  hide lara
+  path doors 0 0 0 0 0
+  act doors open at 0 from 1.70               # goes on where shot 7 has left it (1.7 of 7.6 s)
+  grade exposure .86 contrast 1.22 saturation .74 shadows a9bfe0 lights e8efff vignette .45
+  fx crumble 0 2600 at 0 7.1 .5 size 5 strength .8
+  shake 0 .4 2600
+  sound cave_breath 2300 .8
+  sound steps_open 0 1
+  lead 3700
+  if companion callum
+    say guide|into the dark, hopeful|Hello?|계세요?
+  else
+    say guide|into the dark, the hat in his hand|Good morning?|계십니까?
+  end
+
+shot 8 4400
+  when first & companion none
+  cam 0 world 1.05 .45 .62 6.6 .1 3.9 0 > .3 .7 6.2 .1 3.5 -1
+  hide lara
+  path doors 0 0 0 0 0
+  act doors open at 0 from 1.70               # goes on where shot 7 has left it (1.7 of 7.6 s)
+  fx crumble 0 2600 at 0 7.1 .5 size 5 strength .8
+  shake 0 .4 2600
+  sound cave_breath 2300 .8
+
+# ------------------------------------------------------------------------------------------- 9  his face (was 52.9 - 55.7)
+shot 9 1200
+  when first & !companion none
+  hide lara
+  path doors 0 0 0 0 0
+  act doors opened
+  if companion geoffrey
+    cam 0 world 2.3 1.30 1.70 -.80 .02 1.78 1.62 > 1.22 1.70 -.72 .02 1.78 1.60
+  else
+    # out of the dark, from the side he does not look at: his goggles, his breath before the light, and he has stopped
+    cam 0 world 2.3 1.30 1.52 -.80 .02 1.60 1.62 > 1.22 1.52 -.72 .02 1.60 1.60
+  end
+  focus 2.6 .5
+  flatten guide 16243c .6                 # his outline, his breath, the edge of his goggles
+  grade exposure .80 contrast 1.18 saturation .74 shadows a9bfe0 lights e8efff vignette .3
+  path guide 0 0.038 0.000 1.621 180.0 > 1 0.034 0.000 1.607 180.0
+  act guide bc_s09 at 0 blend 0
+  act pack bc_s09 at 0 with guide
+  face guide 0 attend
+  face guide .5 doubt
+  fx breath always on guide.mouth
+  sound wind_far 0 .4
+
+# ------------------------------------------------------------------------------------------- 10 the eyes (was 55.7 - 58.3)
+shot 10 1900
+  when first
+  hide lara
+  path doors 0 0 0 0 0
+  act doors opened
+  grade exposure .62 contrast 1.22 saturation .74 shadows a9bfe0 lights e8efff vignette .45
+  cam 0 world 2.1 .25 1.05 1.6 .1 .95 -12 > .22 1.04 1.2 .1 .93 -12
+  fx eyes 150 1750 at -1.25 0.74 -9.2 size 1.5 strength 1.6 seed 15 colour ffcf4a
+  fx eyes 480 1420 at 0.75 0.8 -10.4 size 1.5 strength 1.6 seed 77 colour ffcf4a
+  fx eyes 800 1100 at 1.75 0.7 -8.4 size 1.5 strength 1.6 seed 89 colour ffcf4a
+  fx eyes 1150 750 at -0.15 1.22 -7.4 size 1.5 strength 1.6 seed 4 colour ffcf4a
+  sound wolf_low 200 .8
+
+# ------------------------------------------------------------------------------------------- 11 the wolf looks at him (was 58.3 - 61.1)
+shot 11 3000
+  when first & !companion none
+  hide lara
+  path doors 0 0 0 0 0
+  act doors opened
+  grade exposure .8 contrast 1.22 saturation .74 shadows a9bfe0 lights e8efff vignette .45
+  # The lens is the wolf: low, slow, then it runs.
+  cam 0 world 1.15 .1 .75 -6.0 0 1.0 3 > .1 .75 -5.0 0 1.0 3
+  cam .55 world 1.15 .1 .75 -5.0 0 1.0 3 > .05 1.35 .9 0 1.6 2.6
+  ease in
+  hand .35
+  path guide 0 0.044 0.000 1.561 180.0 > 0.3333 -0.036 0.000 1.992 180.0 > 0.6667 -0.100 0.000 3.431 180.0 > 1 -0.152 0.000 5.018 180.0
+  act guide bc_s11 at 0 blend 0
+  act pack bc_s11 at 0 with guide
+  act stick bc_s11 at 0 with guide
+  face guide 0 doubt
+  face guide .5 stung
+  sound wolf_pant 0 .7
+  lead 600
+  if companion callum
+    say guide|very quietly|Those are big dogs.|…개가 좀 크네요.
+  else
+    say guide|as if a door had been opened to him|Ah. We are expected.|아. 기다리고 계셨군요.
+  end
+
+# ------------------------------------------------------------------------------------------- 12 out of the black (was 61.1 - 63.3)
+shot 12 2300
+  when first
+  hide lara
+  path doors 0 0 0 0 0
+  act doors opened
+  grade exposure .62 contrast 1.22 saturation .74 shadows a9bfe0 lights e8efff vignette .45
+  cam 0 world 1.25 .2 .5 .4 0 .75 -10 > .15 .42 .5 0 .8 -10
+  path wolf1 0 -1.3 -9.5 5 > .72 -1.05 .6 2 > 1 -1.1 3.6 0
+  path wolf2 0 .9 -11.5 -3 > .85 1.0 .5 0 > 1 1.05 2.6 0
+  path wolf3 0 2.0 -12.5 -6 > 1 1.2 .4 0
+  path wolf4 0 -2.0 -13.5 6 > 1 -1.4 -.8 0
+  act wolf1 a7 at 0 loop
+  act wolf2 a7 at 0 from .4 loop
+  act wolf3 a7 at 0 from .7 loop
+  act wolf4 a7 at 0 from .2 loop
+  sound wind_wall 0 .8
+  sound wolves_run 0 1
+  sound wolf_snarl 900 1
+
+# ------------------------------------------------------------------------------------------- 13 from above (was 63.3 - 64.4)
+shot 13 1170
+  when first & !companion none
+  path doors 0 0 0 0 0
+  act doors opened
+  grade exposure .72 contrast 1.22 saturation .74 shadows a9bfe0 lights e8efff vignette .45
+  # from above, past her: the cape, the glasses, and far below the grey backs running out into the snow
+  cam 0 world 1.6 4.8 13.2 1.5 -1.7 0 1.4 > 4.7 13.0 1.6 -1.9 -.1 1.5
+  path hook 0 5.90 9.80 .95 270 > 1 5.90 9.80 .95 270
+  rope hook.eye > lara.hand_r slack .12
+  path lara 0 3.620 9.660 0.636 -86.5 > 1 3.633 9.660 0.631 -86.5
+  act lara bc_s13 at 0 blend 0
+  act cape bc_s13 at 0 with lara
+  act shades bc_s13 at 0 with lara
+  hide lara.braid
+  path wolf1 0 -0.2 1.5 -5 > 1 -1.29 5.95 -13.6
+  path wolf2 0 0.8 0.2 -5 > 1 -0.14 4.41 -10.5
+  path wolf3 0 0.2 -1.6 0 > 1 0.51 2.69 3.1
+  path wolf4 0 -0.9 -3 0 > 1 -0.82 1.21 0.0
+  act wolf1 a7 at 0 loop
+  act wolf2 a7 at 0 from .4 loop
+  act wolf3 a7 at 0 from .7 loop
+  act wolf4 a7 at 0 from .2 loop
+  path guide 0 -1.503 0.000 5.887 -15.9 > 1 -3.529 0.000 5.475 -15.9
+  act guide bc_s13 at 0 blend 0
+  act pack bc_s13 at 0 with guide
+
+shot 13 1500
+  when first & companion none
+  path doors 0 0 0 0 0
+  act doors opened
+  grade exposure .72 contrast 1.22 saturation .74 shadows a9bfe0 lights e8efff vignette .45
+  # from above, past her: the cape, the glasses, and far below the grey backs. Nobody runs from them: they look about, and up
+  cam 0 world 1.6 4.8 13.2 1.5 -1.7 0 1.4 > 4.7 13.0 1.6 -1.9 -.1 1.5
+  path hook 0 5.90 9.80 .95 270 > 1 5.90 9.80 .95 270
+  rope hook.eye > lara.hand_r slack .12
+  path lara 0 3.620 9.660 0.636 -86.5 > 1 3.633 9.660 0.631 -86.5
+  act lara bc_s13 at 0 blend 0
+  act cape bc_s13 at 0 with lara
+  act shades bc_s13 at 0 with lara
+  hide lara.braid
+  path wolf1 0 -0.2 1.5 -5 > .24 -0.7 3.6 -12 > .42 -0.7 4.9 25 > .56 -0.1 5.5 95 > .66 0.3 5.3 140 > 1 0.3 5.3 140
+  path wolf2 0 0.8 0.2 -5 > .26 0.6 2.2 -5 > .44 0.6 3.7 20 > .57 1.0 4.1 95 > .68 1.3 3.9 141 > .76 1.3 3.9 141 > 1 1.54 3.6 141     # and one step nearer to the wall
+  path wolf3 0 0.2 -1.6 0 > .32 -0.1 0.9 -8 > .58 -0.7 2.9 -12 > .72 -0.6 3.5 60 > .82 -0.3 3.5 126 > 1 -0.3 3.5 126
+  path wolf4 0 -0.9 -3 0 > .48 -0.6 0.6 6 > .74 -0.2 2.0 20 > .86 0.1 2.3 80 > .93 0.3 2.3 117 > 1 0.3 2.3 117
+  act wolf1 a7 at 0 loop
+  act wolf1 a16 at 960 blend 160
+  act wolf2 a7 at 0 from .4 loop
+  act wolf2 a14 at 980 blend 140
+  act wolf2 a3 at 1140 loop blend 120
+  act wolf3 a7 at 0 from .7 loop
+  act wolf3 a14 at 1180 blend 160
+  act wolf4 a7 at 0 from .2 loop
+  act wolf4 a5 at 1330 loop blend 160
+
+# ------------------------------------------------------------------------------------------- 14 the knife (was 64.4 - 66.5)
+shot 14 2000
+  when first
+  path doors 0 0 0 0 0
+  act doors opened
+  grade exposure .66 contrast 1.22 saturation .74 shadows a9bfe0 lights e8efff vignette .45
+  light cold at 1.2 11.6 3.2 to 3.4 10.1 .5 reach 7 power .35 colour b4ccff            # one light on her, out of the snow
+  cam 0 world 2.1 .9 10.35 2.3 3.45 10.32 .55 > 1.05 10.4 2.2 3.45 10.72 .55 lens 2.1
+  focus 2.9 > 2.8 .4
+  path hook 0 5.90 9.80 .95 270 > 1 5.90 9.80 .95 270
+  rope hook.eye > lara.hand_l slack .12
+  path lara 0 3.550 9.660 0.581 -72.0 > 0.5 3.563 9.660 0.593 -72.0 > 1 3.493 9.660 0.604 -72.0
+  act lara bc_s14 at 0 blend 0
+  act cape bc_s14 at 0 with lara
+  act shades bc_s14 at 0 with lara
+  hide lara.braid
+  hide blade
+  show blade 700
+  act blade bc_s14 at 0 with lara
+  sound knife_out 900 .8
+
+# ------------------------------------------------------------------------------------------- 15 the cut (was 66.5 - 67.6)
+shot 15 1000
+  when first
+  path doors 0 0 0 0 0
+  act doors opened
+  grade exposure .84 contrast 1.22 saturation .74 shadows a9bfe0 lights e8efff vignette .45
+  cam 0 world 2.6 2.62 11.10 1.80 3.62 10.95 .80 > 2.66 11.09 1.75 3.62 10.95 .80
+  focus 1.38 > 1.36 .45
+  light edge at 5.3 10.4 2.4 reach 5 power .9 colour cfe0ff            # on hands, blade and rope: low, from the snow of the ledge
+  path hook 0 5.90 9.80 .95 270 > 1 5.90 9.80 .95 270
+  rope hook.eye > lara.hand_l slack .02 thick .016
+  path lara 0 3.501 9.660 0.499 0.0 > 1 3.517 9.660 0.506 0.0
+  act lara bc_s15 at 0 blend 0
+  act cape bc_s15 at 0 with lara
+  act shades bc_s15 at 0 with lara
+  hide lara.braid
+  act blade bc_s15 at 0 with lara
+  sound rope_cut 540 1
+
+# ------------------------------------------------------------------------------------------- 16 off with it (was 67.6 - 68.7)
+shot 16 1200
+  when first
+  path doors 0 0 0 0 0
+  act doors opened
+  grade exposure .70 contrast 1.22 saturation .74 shadows a9bfe0 lights e8efff vignette .45
+  light cold at 2.2 11.4 4.2 reach 8 power .35 colour b4ccff            # one light on her, out of the snow
+  cam 0 world 1.5 2.4 9.0 4.9 4.3 10.45 .8 > 3.4 8.6 5.4 6.9 9.75 1.2
+  path lara 0 4.060 9.660 0.716 55.0 > 1 7.315 9.660 1.078 55.0
+  act lara bc_s16 at 0 blend 0
+  act cape bc_s16 at 0 with lara
+  act shades bc_s16 at 0 with lara
+  hide lara.braid
+  sound cape_flap 350 1
+
+# ------------------------------------------------------------------------------------------- 17 down the buttress (was 68.7 - 70.7)
+shot 17 2100
+  when first
+  path doors 0 0 0 0 0
+  act doors opened
+  grade exposure .74 contrast 1.22 saturation .74 shadows a9bfe0 lights e8efff vignette .45
+  light cold at 5.0 8.6 6.4 reach 9 power .35 colour b4ccff            # one light on her, out of the snow
+  # The great slab beside the doors leans out like a slide, hard snow on its back.
+  cam 0 world 2.4 4.4 5.2 6.9 7.75 8.6 1.6 > 4.4 3.4 7.6 8.1 5.9 3.1 lens 2.2
+  path lara 0 7.826 0.000 1.516 -12.0 > 0.5079 8.042 0.000 1.860 -12.0 > 1 8.340 0.000 2.523 -12.0
+  act lara bc_s17 at 0 blend 0
+  hold lara right pistol
+  hold lara left pistol
+  fx muzzle 400 90 on lara.hand_l
+  fx muzzle 470 90 on lara.hand_r
+  fx muzzle 1100 90 on lara.hand_l
+  fx muzzle 1170 90 on lara.hand_r
+  fx kick always on lara.foot_l
+  sound slide_snow 0 1
+  sound pistols 400 1
+  sound pistols 470 0.8
+  sound pistols 1100 1
+  sound pistols 1170 0.8
+  beat 0 accuse
+  music peak_wolves 0
+
+# ------------------------------------------------------------------------------------------- 18 the first one falls (was 70.7 - 72.6)
+shot 18 1900
+  when first
+  hide lara
+  path doors 0 0 0 0 0
+  act doors opened
+  # at full run, hit, the shoulder gives way; three metres of sliding, and his muzzle lies a hand's breadth before the lens
+  cam 0 world 1.35 -2.10 .34 7.65 2.4 .62 4.4 > -2.08 .32 7.62 -.75 .34 6.75
+  path wolf1 0 4.63 3.06 -55.7 > .45 1.66 5.09 -55.7 > .58 .40 5.95 -55.7 > .70 -.42 6.51 -55.7 > .80 -.75 6.73 -55.7 > 1 -.82 6.78 -55.7
+  act wolf1 a7 at 0 loop
+  act wolf1 a20 at 860 speed 1.3 blend 100
+  act wolf1 a20 at 1600 from 1 speed .001 blend 0
+  fx kick 880 500 at .6 0 5.8 size 1.1
+  fx kick 1150 500 at -.3 0 6.4 size .9
+  sound wolf_yelp 880 .9
+  sound fall_snow 1050 1
+
+# ------------------------------------------------------------------------------------------- 19 the jump (was 72.6 - 74.7)
+shot 19 2100
+  when first
+  path doors 0 0 0 0 0
+  act doors opened
+  grade exposure .62 contrast 1.22 saturation .74 shadows a9bfe0 lights e8efff vignette .45
+  light cold at 2.6 3.4 5.4 reach 8 power .35 colour b4ccff            # one light on her, out of the snow
+  cam 0 world 1.1 .7 .75 8.4 2.2 3.2 1.2 > .75 .60 7.0 1.2 1.0 1.9 lens 1.6
+  ease out
+  path lara 0 6.776 0.000 2.666 -80.0 > 0.5079 1.639 0.000 1.871 -80.0 > 1 1.159 0.000 1.766 -80.0
+  act lara bc_s19 at 0 blend 0
+  hold lara right pistol
+  hold lara left pistol
+  fx eyes 0 2100 at -0.895 .75 -7 seed 5 colour ff5a30
+  fx kick 860 700 at 1.2 0 1.9 size 1.2
+  sound land_snow 870 1
+
+# ------------------------------------------------------------------------------------------- 20 both hands (was 74.7 - 76.8)
+shot 20 2000
+  when first
+  path doors 0 0 0 0 0
+  act doors opened
+  grade exposure .62 contrast 1.22 saturation .74 shadows a9bfe0 lights e8efff vignette .45
+  light cold at -2.6 2.6 4.6 reach 7 power .35 colour b4ccff            # one light on her, out of the snow
+  cam 0 world 1.05 -.95 .40 4.2 .35 1.25 1.8 > -.95 .40 4.0 .35 1.75 1.8
+  path lara 0 1.128 0.000 1.752 -6.0 > 0.5 0.883 0.000 1.736 -6.0 > 1 0.784 0.000 1.839 -6.0
+  act lara bc_s20 at 0 blend 0
+  hold lara right pistol
+  hold lara left pistol
+  fx muzzle 1250 90 on lara.hand_r
+  fx muzzle 1330 90 on lara.hand_l
+  sound pistols 1250 1
+  sound pistols 1330 0.8
+
+# ------------------------------------------------------------------------------------------- 21 fire (was 76.8 - 77.9)
+shot 21 1100
+  when first
+  path doors 0 0 0 0 0
+  act doors opened
+  grade exposure .62 contrast 1.22 saturation .74 shadows a9bfe0 lights e8efff vignette .45
+  light cold at -2.2 2.4 4.4 reach 7 power .35 colour b4ccff            # one light on her, out of the snow
+  # she in the left third, the dark behind her on the right: from there the wolf of 22 comes
+  cam 0 world 1.6 .30 1.40 4.6 -.05 1.32 1.9 > .32 1.40 4.4 -.03 1.34 1.9
+  path lara 0 0.781 0.000 1.834 2.0 > 1 0.801 0.000 1.858 2.0
+  act lara bc_s21 at 0 blend 0
+  hold lara right pistol
+  hold lara left pistol
+  fx muzzle 120 90 on lara.hand_r
+  fx muzzle 380 90 on lara.hand_l
+  fx muzzle 640 90 on lara.hand_r
+  fx muzzle 860 90 on lara.hand_l
+  shake 100 .4 700
+  sound pistols 120 1
+  sound pistols 380 0.8
+  sound pistols 640 1
+  sound pistols 860 0.8
+
+# ------------------------------------------------------------------------------------------- 22 he jumps (was 77.9 - 79.0)
+shot 22 900
+  when first
+  hide lara
+  path doors 0 0 0 0 0
+  act doors opened
+  cam 0 world 1.55 .15 .80 2.0 0 .80 9 > .12 1.15 1.9 .08 1.90 4.2
+  path wolf2 0 -.25 7.3 178 > .45 .0 5.5 178 > 1 .06 3.6 178
+  act wolf2 a7 at 0 loop
+  act wolf2 a9 at 480 blend 90                        # the cut comes while he is in the air, his jaws before the lens
+  fade white out 90
+  sound wolf_snarl 200 1
+
+# ------------------------------------------------------------------------------------------- 23 her face (was 79.0 - 80.1)
+shot 23 1000
+  when first
+  path doors 0 0 0 0 0
+  act doors opened
+  grade exposure .62 contrast 1.22 saturation .74 shadows a9bfe0 lights e8efff vignette .45
+  light cold at -1.4 2.2 3.6 reach 5 power .35 colour b4ccff            # one light on her, out of the snow
+  cam 0 world 2.5 1.02 1.60 3.75 .80 1.53 1.9 > 1.00 1.60 3.55 .80 1.53 1.9
+  focus 1.6 > 1.5 .5
+  path lara 0 0.776 0.000 1.836 2.0 > 1 0.775 0.000 1.836 2.0
+  act lara bc_s23 at 0 blend 0
+  hold lara right pistol
+  hold lara left pistol
+  beat 0 flat
+  beat .5 stung
+
+# ------------------------------------------------------------------------------------------- 24 the last one (was 80.1 - 83.0)
+shot 24 2200
+  when first
+  path doors 0 0 0 0 0
+  act doors opened
+  grade exposure .62 contrast 1.22 saturation .74 shadows a9bfe0 lights e8efff vignette .45
+  light cold at -2.8 2.4 5.2 reach 9 power .35 colour b4ccff            # one light on her, out of the snow
+  # low, close to the snow: her stance over the black of the door, the wolf thrown through the air before her
+  cam 0 world 1.45 -1.75 .38 6.2 1.75 1.00 2.2 > -1.60 .36 5.9 1.70 .90 2.3
+  path lara 0 0.878 0.000 1.964 66.0 > 0.5 1.083 0.000 2.309 66.0 > 1 1.139 0.000 2.271 66.0
+  act lara bc_s24 at 0 blend 0
+  hold lara right pistol
+  hold lara left pistol
+  path wolf2 0 7.8 5.10 -115 > .227 5.78 4.15 -115 > .30 4.55 3.57 -110 > .39 3.60 3.13 -80 > .50 3.16 2.93 -40 > .58 3.06 2.88 -25 > 1 3.06 2.88 -25      # hit at full run, he slides to rest half a metre before her boots
+  act wolf2 a7 at 0 loop
+  act wolf2 a20 at 490 speed 1.3 blend 100
+  act wolf2 a20 at 1230 from 1 speed .001 blend 0          # and lies: past the end of his move he would float
+  fx muzzle 400 90 on lara.hand_l
+  fx muzzle 480 90 on lara.hand_r
+  fx kick 520 500 at 5.0 0 3.8 size 1.1
+  fx kick 760 500 at 3.9 0 3.3 size .9
+  sound wolf_yelp 500 .9
+  sound fall_snow 780 1
+  sound pistols 400 1
+  sound pistols 480 0.8
+
+# ------------------------------------------------------------------------------------------- 25 it is quiet (was 83.0 - 84.7)
+shot 25 4500
+  when first
+  path doors 0 0 0 0 0
+  act doors opened
+  # From where the shot of 7 was: the black gate, she small before it, four grey heaps, and the guide face down. She goes to him; the cut
+  # to 26 lies in her kneeling: one movement, cut in two (inject.py).
+  grade exposure .97 contrast 1.06 saturation .78 lights ebf1ff vignette 0
+  cam 0 world 1.35 -7.0 18 13 -.2 .8 3.6 > -6.8 17.6 12.7 -.4 .7 3.9
+  if companion none
+    path lara 0 1.165 0.000 2.281 -20.0 > 0.2519 1.102 0.000 2.309 -20.0 > 0.5037 1.137 0.000 2.327 -20.0 > 0.7481 1.134 0.000 2.327 -20.0 > 1 1.139 0.000 2.328 -20.0
+    act lara bc_s25 at 0 blend 0
+    path cape 0 0.813 0.000 3.941 -14.7 > 1 0.813 0.000 3.941 -14.7        # there it lies, where she lifts it in 27
+    act cape bc_s57 at 0 speed .001
+  else
+    path lara 0 -0.508 0.000 4.748 -51.8 > 0.237 -1.235 0.000 5.332 -51.8 > 0.4742 -2.142 0.000 6.060 -51.8 > 0.7036 -2.917 0.000 6.575 -51.8 > 0.9408 -3.687 0.000 6.609 -51.8 > 1 -3.749 0.000 6.604 -51.8
+    act lara bc_s26 at 0 blend 0
+  end
+  path guide 0 -3.556 0.000 7.355 -9.0 > 0.2519 -3.555 0.000 7.355 -9.0 > 0.5037 -3.557 0.000 7.356 -9.0 > 0.7481 -3.556 0.000 7.356 -9.0 > 1 -3.555 0.000 7.355 -9.0
+  act guide bc_s25 at 0 blend 0
+  act pack bc_s25 at 0 with guide
+  if companion none
+    path wolf1 0 -4.6 6.3 -55.7 > 1 -4.6 6.3 -55.7        # not where she will turn round in 27
+  else
+    path wolf1 0 -.82 6.78 -55.7 > 1 -.82 6.78 -55.7
+  end
+  path wolf2 0 3.06 2.88 -25 > 1 3.06 2.88 -25
+  path wolf3 0 2.6 5.6 40 > 1 2.6 5.6 40
+  path wolf4 0 -3.2 3.4 -100 > 1 -3.2 3.4 -100
+  act wolf1 a20 at 0 from 1 speed .001 blend 0
+  act wolf2 a20 at 0 from 1 speed .001 blend 0
+  act wolf3 a20 at 0 from 1 speed .001 blend 0
+  act wolf4 a20 at 0 from 1 speed .001 blend 0
+  sound wind_wall 0 .9
+  if !companion none
+    sound steps_to_him 0 .6
+  end
+  music peak_still 0
+
+# ------------------------------------------------------------------------------------------- 26 is he ... (was 84.7 - 91.2)
+shot 26 5450
+  when first & !companion none
+  path doors 0 0 0 0 0
+  path dark 0 0 0 -21 0
+  act doors opened
+  # The original's picture: his head in front, she kneels, the hand. There he was dead.
+  # his hood and shoulder low in front, the pack thrown off: she comes down into the picture, knees, the hand on his neck, her head sinks. Then nothing.
+  grade exposure .97 contrast 1.06 saturation .78 lights ebf1ff vignette 0
+  if companion geoffrey
+    # he wears no hood: from further round, his bald head in front and hers above it
+    cam 0 world 1.34 -4.86 .56 8.62 -4.02 .33 6.80 > -4.84 .56 8.52 -4.04 .37 6.80 lens 1.42
+  else
+    cam 0 world 1.39 -3.461 .577 8.675 -3.827 .345 6.763 > -3.52 .57 8.55 -3.90 .47 6.80 lens 1.5
+  end
+  ease both
+  if companion geoffrey
+    path guide 0 -3.556 .100 7.355 -9.0 > 1 -3.555 .100 7.355 -9.0        # on the snow, not in it: her hands lie on him, and one sees the back of a bald head
+    path pack 0 -3.556 0.000 7.355 -9.0 > 1 -3.555 0.000 7.355 -9.0
+    act pack bc_s26 at 0
+  else
+    path guide 0 -3.556 0.000 7.355 -9.0 > 1 -3.555 0.000 7.355 -9.0
+    act pack bc_s26 at 0 with guide
+  end
+  act guide bc_s26 at 0 blend 0
+  path lara 0 -3.899 0.000 6.590 -51.8 > 0.02752 -3.934 0.000 6.587 -51.8 > 0.2232 -3.933 0.000 6.595 -51.8 > 0.419 -3.934 0.000 6.590 -51.8 > 0.6085 -3.928 0.000 6.593 -51.8 > 0.8043 -3.931 0.000 6.595 -51.8 > 1 -3.931 0.000 6.595 -51.8
+  act lara bc_s26 at 0 from 5.15 blend 0
+  if companion callum
+    act wolf1 a20 at 0 from 1 speed .001 blend 0
+    path wolf1 0 -.82 6.78 -55.7 > 1 -.82 6.78 -55.7
+  end
+  sound wind_wall 0 .7
+  sound kneel_snow 0 1
+  sound wind_wall 50 .15
+  sound hand_snow 650 1
+  sound wind_wall 2950 .6
+  # Nothing for as long as it can be borne. Then, without opening his eyes:
+  music peak_relief 2950
+  lead 2950
+  if companion callum
+    say guide|flat on his face, polite|Am I dead?|저 죽었어요?
+  else
+    say guide|flat on his face, composed|One moment, Lady Croft.|잠시만요, 크로프트 양.
+  end
+
+# ------------------------------------------------------------------------------------------- 27 he is not
+shot 27 5500
+  when first & companion callum
+  path doors 0 0 0 0 0
+  path dark 0 0 0 -21 0
+  act doors opened
+  grade exposure .97 contrast 1.06 saturation .78 lights ebf1ff vignette 0
+  cam 0 world 1.45 -4.9 .85 9.0 -3.1 .75 6.9 > -4.7 .85 8.9 -3.1 .8 6.9
+  # what he says of his trousers is seen in her face
+  cam .425 world 2.5 -5.35 1.08 8.35 -3.92 .98 6.90 > -5.26 1.07 8.28 -4.09 1.00 6.76 lens 2.9      # past him to her
+  cam .685 world 2.9 -5.26 1.07 8.28 -4.09 1.00 6.76 > -5.24 1.07 8.26 -4.09 1.00 6.76
+  path guide 0 -3.556 0.000 7.356 -9.0 > 0.2 -3.511 0.000 7.550 -9.0 > 0.4 -3.419 0.000 7.728 -9.0 > 0.6 -3.368 0.000 7.774 -9.0 > 0.8 -3.295 0.000 7.802 -9.0 > 1 -3.340 0.000 7.792 -9.0
+  act guide bc_s27 at 0 blend 0
+  act pack bc_s27 at 0 with guide
+  path lara 0 -3.932 0.000 6.597 -11.1 > 0.1879 -3.942 0.000 6.625 -11.1 > 0.3818 -3.974 0.000 6.779 -11.1 > 0.5698 -3.995 0.000 6.843 -11.1 > 0.7575 -3.994 0.000 6.841 -11.1 > 0.9516 -3.992 0.000 6.834 -11.1 > 1 -3.993 0.000 6.836 -11.1
+  act lara bc_s27 at 0 blend 0
+  beat 0 attend
+  beat .65 amused
+  say lara|matter of fact|No.|아뇨.
+  say guide|looks down at himself, a pause|My trousers are.|바지는 죽었는데요.
+  say lara|without a smile|Expenses.|경비로 쳐요.
+
+shot 27 9900
+  when first & companion geoffrey
+  path doors 0 0 0 0 0
+  path dark 0 0 0 -21 0
+  act doors opened
+  grade exposure .97 contrast 1.06 saturation .78 lights ebf1ff vignette 0
+  # round to the side: both faces, his as he lifts it to her
+  cam 0 world 1.40 -5.35 .86 8.45 -3.715 .82 6.983 > -5.24 .92 8.40 -3.624 1.0 6.934
+  cam .565 world 2.5 -5.35 1.08 8.35 -3.92 .98 6.90 > -5.26 1.07 8.28 -4.09 1.00 6.76 lens 2.9      # past him to her
+  cam .667 world 2.9 -5.26 1.07 8.28 -4.09 1.00 6.76 > -5.24 1.07 8.26 -4.09 1.00 6.76
+  path guide 0 -3.556 0.000 7.356 -9.0 > 0.2323 -3.511 0.000 7.550 -9.0 > 0.4646 -3.419 0.000 7.728 -9.0 > 0.697 -3.368 0.000 7.774 -9.0 > 0.9293 -3.295 0.000 7.802 -9.0 > 1 -3.309 0.000 7.799 -9.0
+  act guide bc_s27 at 0 blend 0
+  act pack bc_s27 at 0 with guide
+  path lara 0 -3.932 0.000 6.597 -11.1 > 0.1044 -3.942 0.000 6.625 -11.1 > 0.2121 -3.974 0.000 6.779 -11.1 > 0.3165 -3.995 0.000 6.843 -11.1 > 0.4209 -3.994 0.000 6.841 -11.1 > 0.5287 -3.992 0.000 6.834 -11.1 > 0.633 -3.995 0.000 6.843 -11.1 > 0.7408 -3.994 0.000 6.841 -11.1 > 0.8451 -3.992 0.000 6.834 -11.1 > 0.9495 -3.995 0.000 6.843 -11.1 > 1 -3.995 0.000 6.842 -11.1
+  act lara bc_s27 at 0 blend 0
+  beat 0 attend
+  beat .72 amused
+  hold guide left notebook at 3900
+  light snow at -4.45 .62 7.95 reach 1.15 power 2.3 colour a9c4ea            # what the snow throws up into his face, and no further: not on her
+  lead 4300                                                # first the pencil, then the question; her face listens to it
+  say guide|sits up, finds the pencil first, then the hat|Under what heading does one enter wolves?|늑대는 무슨 항목입니까?
+  rest 900
+  say lara|thinks about it honestly|Entertaining.|접대비요.
+
+shot 27 4400
+  when first & companion none
+  path doors 0 0 0 0 0
+  path dark 0 0 0 -21 0
+  act doors opened
+  # The way is the shot: out of 25 to where 29 finds her. She lifts the cape from the snow in passing and turns back to the doors with it; it hangs from her hand from now on.
+  grade exposure .97 contrast 1.06 saturation .78 lights ebf1ff vignette 0
+  cam 0 world 1.30 -2.30 1.05 9.15 .20 .90 5.4 > -2.20 1.10 9.10 -.20 .96 6.9
+  ease both
+  light cold at -2.5 1.45 8.5 reach 5 power .35 colour b4ccff            # one light on her, out of the snow: her face at the line
+  path lara 0 0.813 0.000 3.941 -14.7 > 0.25 0.491 0.000 5.101 -14.7 > 0.5 0.161 0.000 6.372 -14.7 > 0.75 -0.112 0.000 7.523 -14.7 > 1 -0.355 0.000 7.185 -14.7
+  act lara bc_s57 at 0 blend 0
+  act cape bc_s57 at 0 with lara
+  furrow 2467 1933 0.36 -0.68 6.15 > -0.76 6.19 > -0.58 6.52 > -0.50 6.69 > -0.48 6.72 > -0.45 6.76 > -0.42 6.79 > -0.39 6.80
+  path wolf2 0 3.06 2.88 -25 > 1 3.06 2.88 -25
+  path wolf3 0 2.6 5.6 40 > 1 2.6 5.6 40
+  path wolf4 0 -3.2 3.4 -100 > 1 -3.2 3.4 -100
+  act wolf2 a20 at 0 from 1 speed .001 blend 0
+  act wolf3 a20 at 0 from 1 speed .001 blend 0
+  act wolf4 a20 at 0 from 1 speed .001 blend 0
+  sound wind_wall 0 .8
+  sound cape_flap 2200 .5
+  beat 0 attend
+  beat .55 amused
+  lead 2500
+  say lara|holds it against the light|Winston can sew.|윈스턴이 꿰매 주겠지.
+
+# ------------------------------------------------------------------------------------------- 28 the second cup
+shot 28 8800
+  when first & companion callum
+  path doors 0 0 0 0 0
+  path dark 0 0 0 -21 0
+  act doors opened
+  # beside them, the open doors behind: she goes there, he stays large in front
+  grade exposure .97 contrast 1.06 saturation .78 lights ebf1ff vignette 0
+  cam 0 world 1.65 -6.2 1.40 9.5 -3.0 1.12 6.8 > -6.0 1.42 9.4 -2.55 1.12 6.1
+  path lara 0 -3.227 0.000 7.118 -50.0 > 0.125 -3.104 0.000 6.984 -50.0 > 0.25 -3.072 0.000 6.961 -50.0 > 0.375 -3.036 0.000 6.759 -50.0 > 0.5 -3.020 0.000 6.789 -50.0 > 0.625 -3.045 0.000 6.790 -50.0 > 0.75 -3.141 0.000 6.326 -50.0 > 0.875 -2.824 0.000 5.333 -50.0 > 1 -2.645 0.000 4.863 -50.0
+  act lara bc_s28 at 0 blend 0
+  path guide 0 -3.397 0.000 7.789 -87.7 > 0.125 -3.404 0.000 7.777 -87.7 > 0.25 -3.397 0.000 7.730 -87.7 > 0.375 -3.379 0.000 7.732 -87.7 > 0.5 -3.450 0.000 7.888 -87.7 > 0.625 -3.477 0.000 7.977 -87.7 > 0.75 -3.519 0.000 7.988 -87.7 > 0.875 -3.486 0.000 7.932 -87.7 > 1 -3.469 0.000 7.876 -87.7
+  act guide bc_s28 at 0 blend 0
+  act pack bc_s28 at 0 with guide
+  say lara|on the way up, the hand still out|Winston has laid for two. One of them is yours.|윈스턴이 찻잔을 두 개 놨어요. 하나는 그쪽 거예요.
+  say guide|calls after her|And if you don't come out?|안 나오시면요?
+  say lara|does not turn round|There's always the jumble sale.|짐은 바자회에 내요.
+
+shot 28 7300
+  when first & companion geoffrey
+  path doors 0 0 0 0 0
+  path dark 0 0 0 -21 0
+  act doors opened
+  # beside them, the open doors behind: she goes there, he stays large in front
+  grade exposure .97 contrast 1.06 saturation .78 lights ebf1ff vignette 0
+  # he is a head taller, and broad: a step to the side, so that she is not behind his back; the snow of the mountain's shoulder stays left of the picture
+  # it begins where she comes up from behind him, 1.5 s into the movement
+  cam 0 world 1.45 -6.75 1.45 9.15 -3.461 1.22 6.189 > -6.6 1.48 9.0 -2.993 1.24 5.566
+  path lara 0 -3.092 0.000 6.976 -50.0 > 0.09589 -3.072 0.000 6.961 -50.0 > 0.2466 -3.036 0.000 6.759 -50.0 > 0.3973 -3.020 0.000 6.789 -50.0 > 0.5479 -3.045 0.000 6.790 -50.0 > 0.6986 -3.141 0.000 6.326 -50.0 > 0.8493 -2.824 0.000 5.333 -50.0 > 1 -2.645 0.000 4.863 -50.0
+  act lara bc_s28 at 0 from 1.5 blend 0
+  path guide 0 -3.401 0.000 7.760 -87.7 > 0.09589 -3.397 0.000 7.730 -87.7 > 0.2466 -3.379 0.000 7.732 -87.7 > 0.3973 -3.450 0.000 7.888 -87.7 > 0.5479 -3.477 0.000 7.977 -87.7 > 0.6986 -3.519 0.000 7.988 -87.7 > 0.8493 -3.486 0.000 7.932 -87.7 > 1 -3.469 0.000 7.876 -87.7
+  act guide bc_s28 at 0 from 1.5 blend 0
+  act pack bc_s28 at 0 from 1.5 with guide
+  say lara|on the way up, the hand still out|Winston has laid for two. One of them is yours.|윈스턴이 찻잔을 두 개 놨어요. 하나는 그쪽 거예요.
+  say guide|calls after her|And when may we expect you?|언제쯤 나오십니까?
+  say lara|does not turn round|Put me down as pending.|미결로 해 둬요.
+
+# ------------------------------------------------------------------------------------------- 29 to the doors (was 91.2 - 95.4)
+shot 29 4600
+  when first
+  path doors 0 0 0 0 0
+  path dark 0 0 0 -21 0
+  act doors opened
+  grade exposure .97 contrast 1.06 saturation .78 lights ebf1ff vignette 0
+  cam 0 world 1.5 -.35 1.0 9.5 .05 1.85 0 > -.3 1.05 8.7 0 3.0 0 lens 1.12
+  if companion none
+    path lara 0 -0.345 0.000 6.877 177.0 > 0.2464 -0.236 0.000 5.662 177.0 > 0.5 -0.066 0.000 4.131 177.0 > 0.7536 0.033 0.000 2.421 177.0 > 1 0.194 0.000 1.022 177.0
+    act lara bc_s59 at 0 blend 0
+    path wolf2 0 3.06 2.88 -25 > 1 3.06 2.88 -25
+    path wolf3 0 2.6 5.6 40 > 1 2.6 5.6 40
+    path wolf4 0 -3.2 3.4 -100 > 1 -3.2 3.4 -100
+    act wolf2 a20 at 0 from 1 speed .001 blend 0
+    act wolf3 a20 at 0 from 1 speed .001 blend 0
+    act wolf4 a20 at 0 from 1 speed .001 blend 0
+    act cape bc_s59 at 0 with lara        # in her hand, and behind her in the snow
+    furrow 0 4600 0.30 -0.13 7.57 > -0.10 7.57 > -0.12 7.37 > -0.14 7.11 > -0.13 6.75 > -0.12 6.31 > -0.08 6.01 > -0.03 5.76 > -0.00 5.54 > 0.05 5.14 > 0.11 4.69 > 0.15 4.31 > 0.16 4.05 > 0.17 3.77 > 0.18 3.24 > 0.19 2.82 > 0.23 2.50 > 0.24 2.25 > 0.25 1.93
+  else
+    path lara 0 -0.337 0.000 7.035 177.0 > 0.2464 -0.323 0.000 6.055 177.0 > 0.5 -0.225 0.000 4.565 177.0 > 0.7536 -0.192 0.000 2.943 177.0 > 1 -0.160 0.000 1.452 177.0
+    act lara bc_s29 at 0 blend 0
+  end
+  sound steps_doors 0 1
+  sound wind_wall 0 .8
+  music peak_doors 0
+
+# ------------------------------------------------------------------------------------------- 30 the doors close (was 95.4 - 101.9)
+shot 30 4000
+  when first
+  # From inside. The light goes out of the passage with the doors; she hears them, turns round, looks up along them, and wonders (the owner's words).
+  grade exposure .97 contrast 1.06 saturation .78 lights ebf1ff vignette 0
+  cam 0 world 1.1 0 .55 -7.6 0 2.5 0 > 0 .70 -7.5 0 2.2 0
+  path lara 0 0.010 0.000 -1.762 180.0 > 0.2667 0.046 0.000 -2.953 180.0 > 0.525 0.087 0.000 -3.846 180.0 > 0.7833 0.085 0.000 -3.860 180.0 > 1 0.088 0.000 -3.865 180.0
+  act lara bc_s30 at 0 blend 0
+  if companion none
+    act cape bc_s60 at 0 with lara
+  end
+  path doors 0 0 0 0 0
+  act doors opened at 0 blend 0
+  act doors shut at 300 speed .676 blend 0
+  if !companion none
+  path guide 0 -1.300 0.000 7.598 172.0 > 0.2667 -1.299 0.000 7.600 172.0 > 0.525 -1.291 0.000 7.607 172.0 > 0.7833 -1.310 0.000 7.621 172.0 > 1 -1.321 0.000 7.615 172.0
+  act guide bc_s30 at 0 blend 0
+  act pack bc_s30 at 0 with guide
+  end
+  beat 0 distant
+  sound doors_closing 300 .9
+  sound wind_far 0 .5
+  lead 2280                                                # her last word ends 200 ms before the cut
+  think lara|wondering, half amused, to herself|How on earth does that work?|이건 도대체 어떻게 작동하는 거지?
+
+shot 31 2300
+  when first
+  # The last strip of daylight goes across her eyes, 40 cm, 10 cm, a hand: there the leaves knock against each other and rest. Then nothing at all.
+  cam 0 world 2.7 .34 1.66 -2.70 0 1.60 -4.3 > .30 1.65 -2.80 0 1.60 -4.3
+  path lara 0 0.000 0.000 -4.301 -0.4 > 0.4928 0.000 0.000 -4.302 -0.4 > 1 0.001 0.000 -4.301 -0.4
+  act lara bc_s31 at 0 blend 0
+  path doors 0 0 0 0 0
+  act doors shut at 0 from .82 speed .5
+  slit 0 1.7 1 0 .42 > .05 from 0 to 1300 dark .03 power 1.15 colour cfe0ff
+  beat 0 glance
+  beat .57 engage
+  sound wind_far 0 .3
+  sound wind_far 700 0
+  sound doors_knock 1300 1
+
+shot 32 4450
+  when first
+  # Cut in the silence: her eyes and the bridge of her nose, the hand of light on one of them. The question that matters; and the door answers it.
+  cam 0 world 5.8 .143 1.685 -3.64 .03 1.696 -4.25 > .140 1.685 -3.66 .03 1.696 -4.25
+  path lara 0 0.001 0.000 -4.301 -0.3 > 0.2472 0.001 0.000 -4.301 -0.3 > 0.4944 0.001 0.000 -4.301 -0.3 > 0.7416 0.001 0.000 -4.301 -0.3 > 0.9888 0.001 0.000 -4.301 -0.3 > 1 0.001 0.000 -4.301 -0.3
+  act lara bc_s32 at 0 blend 0
+  hide lara.braid
+  path doors 0 0 0 0 0
+  act doors closed
+  slit -.010 1.7 1 0 .035 > 0 from 4070 to 4320 dark .03 power 1.15 colour cfe0ff
+  beat 0 eyes_up
+  beat .506 eyes_up
+  beat .525 eyes_shut
+  beat .536 eyes_shut
+  beat .567 eyes_level                 # at "behind my house"
+  beat 1 eyes_level
+  lead 300
+  think lara|quieter, the real question|More to the point, what is it doing behind my house?|...그보다, 이런 게 왜 뒷산에 있는 거야?
+  sound crack_air 200 1
+  sound crack_air 4320 0
+  sound doors_shut 4320 1              # the door begins to answer 400 ms after her last word
+  fade out 350                         # it lies on the light: nothing of her stays when the door has fallen
+
+shot 33 1000
+  when first
+  # Nothing. The echo of the door.
+  cam 0 world 5.8 .140 1.685 -3.66 .03 1.696 -4.25
+  hide lara
+  path doors 0 0 0 0 0
+  act doors closed
+  fade out 1000000                     # black from its first picture

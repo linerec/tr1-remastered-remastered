@@ -1,5 +1,5 @@
 import re
-b = open(r'D:\SteamLibrary\steamapps\common\Tomb Raider I-III Remastered\tomb123.exe', 'rb').read()
+b = open(r'C:\Program Files (x86)\Steam\steamapps\common\Tomb Raider I-III Remastered\tomb123.exe', 'rb').read()
 for pat in (rb'[ -~]{0,40}(?i:graphic|remaster|classic|toggle)[ -~]{0,40}',):
     seen = set()
     for m in re.finditer(pat, b):
