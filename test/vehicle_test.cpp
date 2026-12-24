@@ -2229,7 +2229,7 @@ void suite_sim(const DefBank& bank) {
 }
 
 void suite_damage(const DefBank& bank) {
-    std::printf("Suite 3: 8-Stage GTA V Fire, Damage & Capabilities\n");
+    std::printf("Suite 3: 8-Stage Fire, Damage & Capabilities\n");
 
     const VehicleDef& wend = *bank.find("wendover");
     {
@@ -2595,6 +2595,36 @@ void suite_audio() {
               "wind opens up in stereo at road speed and stays silent at rest");
     }
     check(all_timbres_ok, "all 5 engine timbres produce bounded (|s|<=1), finite, non-silent audio");
+
+    {   // the open car of 1935: turns over, idles unevenly and misses now and then, is even when it pulls, crackles when she lifts
+        OldSix six;
+        OldSix::In in;
+        in.on = true;
+        float side = 0, pk = 0;
+        bool fin = true;
+        const auto run = [&](float seconds) {
+            double e = 0;
+            const int n = int(seconds * 44100);
+            for (int i = 0; i < n; ++i) { const float y = six.next(in, 1 / 44100.f, side); fin = fin && std::isfinite(y) && std::isfinite(side); pk = (std::max)(pk, std::fabs(y)); e += double(y) * y; }
+            return std::sqrt(e / n);
+        };
+        run(1); check(six.cold() > .95f, "the old six begins cold");
+        in.rpm = 2500; in.load = .7f; in.gear = 3; run(60); check(six.cold() < .05f, "a minute's driving warms it");
+        in.rpm = 600; in.load = 0; in.gear = 0; run(4);
+        const int before = six.missed();
+        const double idle = run(40);
+        const int idling = six.missed() - before;
+        check(idling >= 6 && idling <= 30, "warm and idling one cylinder misses every second to seventh second");
+        in.rpm = 2600; in.load = .7f; in.gear = 4; run(2);
+        const int pulling = six.missed();
+        const double loud = run(20);
+        check(six.missed() == pulling && loud > 2 * idle, "pulling it misses nothing and is louder");
+        in.on = false; run(3); check(six.sleeping(), "switched off it falls silent");
+        check(fin && pk < 3, "the old six stays finite and within bounds");
+        float parp = 0, after = 0;
+        for (int i = 0; i < 44100; ++i) { const float y = std::fabs(six.horn(i < 6000, 1 / 44100.f)); (i < 13000 ? parp : after) = (std::max)(i < 13000 ? parp : after, y); }          // even a short tap squeezes for a fifth of a second
+        check(parp > .2f && after < .3f * parp, "a tap on the bulb is one parp");
+    }
 
     bool distinct = true;
     for (int i = 0; i < 5; ++i) {

@@ -1,29 +1,25 @@
-// The dialogue overlay: what quest.cpp publishes (QuestUi), drawn with GDI+ into two layered windows over the game's
-// client area, in the TRR menus' look (dark glass, gold hairlines, Palatino Linotype names, Segoe UI text):
-//   * the bottom window: the letterbox's lower bar, the dialogue box (the speaker's name, the line typed out, then a
-//     key hint), or, outside a talk, the prompt for something in reach ("E  Talk to Winston");
-//   * the top window: the letterbox's upper bar and quest notes ("do = note ...": a few seconds, then gone);
+// What stands over the picture in play: what quest.cpp publishes (QuestUi) and what the machines, the rooms and the
+// vehicles have to say (hud.h), drawn in the mod's one look (look.h) into two layered windows over the game's client area:
+//   * the lower one: the letterbox's lower bar, whoever speaks, the one line of keys, a list she chooses from, voices;
+//   * the upper one: the letterbox's upper bar, a job's clock, notes, her loss, the skip bar;
 //   * the fade window: black over the whole client area, as dark as a talk's `fade` has it (under the other two).
-// Laid out on a 1920 x 1080 design scaled to the window (centred); the bars span the whole width. A window is drawn
-// again only when its picture changes (a new line, a letter typed, a fade), and hidden when it shows nothing, when the
+// Laid out on a 1920 x 1080 design scaled to the window (centred); the bars span the whole width. A window is only as
+// large as what it shows, is drawn again only when its picture changes, and is hidden when it shows nothing, when the
 // game is not in front, or while a TRR menu, the map or the weapon wheel is open.
 #include <windows.h>
-#include <objidl.h>
-#include <gdiplus.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <cwchar>
 #include <initializer_list>
-#include <mutex>
 #include <string>
 #include <vector>
 
 #include "common.h"
+#include "hud.h"
+#include "look.h"
 #include "quest.h"
-
-#pragma comment(lib, "gdiplus.lib")
-#pragma comment(lib, "gdi32.lib")
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 
@@ -31,531 +27,462 @@ namespace trmod {
 
 namespace {
 
-using namespace Gdiplus;
-
 SRWLOCK g_lock = SRWLOCK_INIT;
 QuestUi g_shared;
 
 // ------------------------------------------------------------------------------------------------- drawing
+//
+// One look (look.h) and one place for each kind of thing (docs/SCREEN.md):
+//   speech      whoever speaks, in the middle, its foot always on the same line;
+//   the keys    one line of them, under it;
+//   a list      what she can choose, at the right, so that she and whoever stands before her are seen;
+//   voices      overheard ones, at the left, over the minimap;
+//   the top     a job's clock, then a note; her loss at the left, the skip bar at the right.
 
-constexpr float kBar = 92.0f;            // letterbox bar height (design)
-constexpr float kBoxW = 1200.0f;
-constexpr float kPadX = 58.0f;
-constexpr float kTextSize = 29.0f, kLineH = 44.0f;
-constexpr float kNameSize = 27.0f;
+using Gdiplus::Bitmap;
+using Gdiplus::Graphics;
+using Gdiplus::RectF;
+using look::Page;
 
-Color C(int r, int g, int b, int a = 255) {
-    return Color(static_cast<BYTE>(a < 0 ? 0 : a > 255 ? 255 : a), static_cast<BYTE>(r), static_cast<BYTE>(g),
-                 static_cast<BYTE>(b));
-}
-Color fade(const Color& c, float k) { return C(c.GetR(), c.GetG(), c.GetB(), static_cast<int>(c.GetA() * k + 0.5f)); }
-
-const Color kGold = C(201, 163, 94), kGoldHi = C(236, 210, 154), kGoldDim = C(125, 103, 64);
-const Color kInk = C(240, 233, 219), kMuted = C(170, 159, 140);
-
-bool g_gdip = false, g_gdip_tried = false;
-FontFamily* g_disp = nullptr;
-FontFamily* g_body = nullptr;
-FontFamily* g_lang_family = nullptr;
-std::wstring g_lang_font;
-
-FontFamily* pick_family(const wchar_t* const* names, int n) {
-    for (int i = 0; i < n; ++i) {
-        auto* f = new FontFamily(names[i]);
-        if (f->IsAvailable()) return f;
-        delete f;
-    }
-    return FontFamily::GenericSansSerif()->Clone();
-}
-
-bool gdip() {
-    if (!g_gdip_tried) {
-        g_gdip_tried = true;
-        GdiplusStartupInput in;
-        ULONG_PTR token = 0;
-        g_gdip = GdiplusStartup(&token, &in, nullptr) == Ok;
-        if (g_gdip) {
-            static const wchar_t* const disp[] = {L"Palatino Linotype", L"Book Antiqua", L"Georgia", L"Times New Roman"};
-            static const wchar_t* const body[] = {L"Segoe UI", L"Tahoma", L"Arial"};
-            g_disp = pick_family(disp, 4);
-            g_body = pick_family(body, 3);
-        }
-    }
-    return g_gdip;
-}
-
-// The families for this text: a language file's font, if it names one that is there, for both.
-void families(const wchar_t* font, FontFamily** name, FontFamily** text) {
-    *name = g_disp;
-    *text = g_body;
-    if (!font || !*font) return;
-    if (g_lang_font != font) {
-        delete g_lang_family;
-        g_lang_family = nullptr;
-        g_lang_font = font;
-        auto* f = new FontFamily(font);
-        if (f->IsAvailable()) g_lang_family = f;
-        else delete f;
-    }
-    if (g_lang_family) *name = *text = g_lang_family;
-}
-
-struct Ctx {
-    Graphics* g;
-    float s, ox, oy;     // design -> pixels: x * s + ox, y * s + oy
-    float w, h;          // the buffer
-    float X(float x) const { return ox + x * s; }
-    float Y(float y) const { return oy + y * s; }
-};
+constexpr float kBar = 92.0f;            // letterbox bar height (of 1080 lines)
 
 // How far each animation is in (0..1), worked out by the overlay thread from the clock.
 struct Anim {
     float bars = 0, box = 0, prompt = 0, note = 0, impact = 0;
 };
-
 float ease(float t) { return t * t * (3 - 2 * t); }
 
-void hline_gold(const Ctx& c, float x, float y, float w, float a) {
-    LinearGradientBrush br(PointF(c.X(x), 0), PointF(c.X(x + w), 0), fade(kGold, 0), fade(kGold, 0));
-    const Color cols[3] = {fade(kGold, 0), fade(kGoldHi, a), fade(kGold, 0)};
-    const REAL pos[3] = {0.0f, 0.5f, 1.0f};
-    br.SetInterpolationColors(cols, pos, 3);
-    c.g->FillRectangle(&br, c.X(x), c.Y(y), w * c.s, 1.6f * c.s > 1 ? 1.6f * c.s : 1.0f);
-}
+bool korean(const QuestUi& u) { return !_wcsicmp(u.font, L"Malgun Gothic") || quest_in_korean(); }
 
-void corners(const Ctx& c, float x, float y, float w, float h, float len, const Color& col) {
-    Pen p(col, 1.6f * c.s);
-    const float L = len;
-    c.g->DrawLine(&p, c.X(x), c.Y(y), c.X(x + L), c.Y(y));
-    c.g->DrawLine(&p, c.X(x), c.Y(y), c.X(x), c.Y(y + L));
-    c.g->DrawLine(&p, c.X(x + w), c.Y(y), c.X(x + w - L), c.Y(y));
-    c.g->DrawLine(&p, c.X(x + w), c.Y(y), c.X(x + w), c.Y(y + L));
-    c.g->DrawLine(&p, c.X(x), c.Y(y + h), c.X(x + L), c.Y(y + h));
-    c.g->DrawLine(&p, c.X(x), c.Y(y + h), c.X(x), c.Y(y + h - L));
-    c.g->DrawLine(&p, c.X(x + w), c.Y(y + h), c.X(x + w - L), c.Y(y + h));
-    c.g->DrawLine(&p, c.X(x + w), c.Y(y + h), c.X(x + w), c.Y(y + h - L));
-}
-
-void diamond(const Ctx& c, float cx, float cy, float r, const Color& col) {
-    const PointF p[4] = {PointF(c.X(cx), c.Y(cy - r)), PointF(c.X(cx + r), c.Y(cy)), PointF(c.X(cx), c.Y(cy + r)),
-                         PointF(c.X(cx - r), c.Y(cy))};
-    SolidBrush b(col);
-    c.g->FillPolygon(&b, p, 4);
-}
-
-// A soft dark shadow around a rectangle (design units).
-void shadow(const Ctx& c, float x, float y, float w, float h, float a) {
-    for (int i = 6; i >= 1; --i) {
-        SolidBrush b(C(0, 0, 0, static_cast<int>(16 * a)));
-        const float g = i * 5.0f;
-        c.g->FillRectangle(&b, c.X(x - g), c.Y(y - g), (w + 2 * g) * c.s, (h + 2 * g) * c.s);
-    }
-}
-
-float text_w(const Ctx& c, const Font& f, const wchar_t* s, int n) {
-    if (n <= 0) return 0;
-    RectF r;
-    StringFormat fmt(StringFormat::GenericTypographic());
-    fmt.SetFormatFlags(fmt.GetFormatFlags() | StringFormatFlagsMeasureTrailingSpaces);
-    c.g->MeasureString(s, n, &f, PointF(0, 0), &fmt, &r);
-    return r.Width;
-}
-
-void text_at(const Ctx& c, const Font& f, const wchar_t* s, int n, float px, float py, const Color& col) {
-    if (n <= 0) return;
-    SolidBrush b(col);
-    StringFormat fmt(StringFormat::GenericTypographic());
-    c.g->DrawString(s, n, &f, PointF(px, py), &fmt, &b);
-}
-
-// A key cap with a letter, then a word: "[E] Next". Returns its width in pixels. right: x is its right end.
-float keyhint(const Ctx& c, const FontFamily* fam, const wchar_t* key, const wchar_t* word, float x, float y, float size,
-              float a, bool right) {
-    Font fk(fam, size * 0.82f * c.s, FontStyleBold, UnitPixel);
-    Font fw(fam, size * c.s, FontStyleRegular, UnitPixel);
-    const float kw = text_w(c, fk, key, static_cast<int>(wcslen(key)));
-    const float ww = text_w(c, fw, word, static_cast<int>(wcslen(word)));
-    const float cap = std::fmax(kw + 14 * c.s, size * 1.25f * c.s), gap = 10 * c.s;
-    const float total = cap + gap + ww;
-    const float left = right ? c.X(x) - total : c.X(x);
-    const float top = c.Y(y);
-    const float ch = size * 1.25f * c.s;
-    Pen p(fade(kGold, 0.9f * a), 1.4f * c.s);
-    SolidBrush bg(C(20, 18, 15, static_cast<int>(200 * a)));
-    c.g->FillRectangle(&bg, left, top, cap, ch);
-    c.g->DrawRectangle(&p, left, top, cap, ch);
-    text_at(c, fk, key, static_cast<int>(wcslen(key)), left + (cap - kw) / 2, top + (ch - fk.GetHeight(c.g)) / 2, fade(kGoldHi, a));
-    text_at(c, fw, word, static_cast<int>(wcslen(word)), left + cap + gap, top + (ch - fw.GetHeight(c.g)) / 2, fade(kMuted, a));
-    return total;
-}
-
-struct Span {
-    int start, len;
-};
-
-// Word wrap at max_w pixels: lines as spans of `t` (the spaces where a line breaks belong to no line). "\n" breaks.
-std::vector<Span> wrap(const Ctx& c, const Font& f, const wchar_t* t, float max_w) {
-    std::vector<Span> out;
-    const int n = static_cast<int>(wcslen(t));
-    int ls = 0;   // line start
-    while (ls <= n) {
-        int le = ls;   // the line ends before le
-        int i = ls;
-        while (true) {
-            int we = i;   // the next word's end
-            while (we < n && t[we] != L' ' && t[we] != L'\n') ++we;
-            if (text_w(c, f, t + ls, we - ls) > max_w && le > ls) break;   // the word goes to the next line
-            if (text_w(c, f, t + ls, we - ls) > max_w) {   // one word wider than the line: break inside it
-                int k = ls + 1;
-                while (k < we && text_w(c, f, t + ls, k + 1 - ls) <= max_w) ++k;
-                le = k;
-                break;
-            }
-            le = we;
-            if (we >= n || t[we] == L'\n') break;
-            i = we + 1;
+// "\u2191\u2193  Choose       E  Say it": hints written with their keys in them, as some still are, made into keys.
+std::wstring keyed(const std::wstring& t) {
+    std::wstring out;
+    size_t i = 0;
+    while (i < t.size()) {
+        while (i < t.size() && t[i] == L' ') ++i;
+        size_t e = t.find(L"   ", i);                                // three spaces part one from the next
+        if (e == std::wstring::npos) e = t.size();
+        std::wstring part = t.substr(i, e - i);
+        i = e;
+        if (part.empty()) continue;
+        const size_t gap = part.find(L' ');
+        std::wstring head = part.substr(0, gap);
+        const bool key = gap != std::wstring::npos && part[0] != L'{' &&
+                         (head == L"E" || head == L"R" || head == L"Enter" || head == L"Esc" || head == L"\u2191\u2193" || head == L"\u2190\u2192");
+        if (key) {
+            size_t from = gap;
+            while (from < part.size() && part[from] == L' ') ++from;
+            part = hud::token(head) + L" " + part.substr(from);
         }
-        out.push_back(Span{ls, le - ls});
-        if (le >= n) break;
-        ls = (t[le] == L' ' || t[le] == L'\n') ? le + 1 : le;
-        if (ls >= n && t[n - 1] != L'\n') break;
+        out += (out.empty() ? L"" : L"      ") + part;
     }
     return out;
 }
 
-// Recent voices at the left edge. Leave the centre free for direct replies.
-void draw_heard(const Ctx& c,const QuestUi& u){
-    if(!u.heard[0].serial || u.bicycle || u.scene || u.box || u.ambient[0] || u.beat>=0)return;
-    FontFamily *names,*body;
-    families(u.font,&names,&body);
-    const float size=std::fmax(23.f,std::fmin(33.f,8.8f/c.s));
-    Font caption(body,size*.89f*c.s,FontStyleBold,UnitPixel);
-    Font speech(body,size*c.s,FontStyleRegular,UnitPixel);
-    const float left=42, width=std::fmax(434.f,size*16.9f);
-    float y=u.prompt[0]?865.f:938.f;
-    for(int j=0;j<3;++j){
-        const auto& line=u.heard[j];
-        if(!line.serial)continue;
-        auto rows=wrap(c,speech,line.text,(width-43)*c.s);
-        int count=(std::min)(int(rows.size()),j?2:3);
-        const float h=size*(1.23f+1.25f*count)+16;
-        y-=h;
-        if(y<395)break;
-        const float alpha=1.f-.115f*j;
-        LinearGradientBrush bg(PointF(c.X(left),0),PointF(c.X(left+width),0),
-            fade(C(14,17,19,212),alpha),fade(C(14,17,19,140),alpha));
-        SolidBrush accent(fade(j?kGoldDim:kGoldHi,alpha));
-        c.g->FillRectangle(&bg,c.X(left),c.Y(y),width*c.s,h*c.s);
-        c.g->FillRectangle(&accent,c.X(left),c.Y(y),std::fmax(1.f,4*c.s),h*c.s);
-        wchar_t clock[12]{};
-        swprintf_s(clock,L"%02u:%02u",line.minute/60%24,line.minute%60);
-        text_at(c,caption,clock,5,c.X(left+18),c.Y(y+6),fade(kGoldHi,alpha));
-        text_at(c,caption,line.name,(std::min)(19,int(wcslen(line.name))),
-                c.X(left+18)+text_w(c,caption,clock,5)+17*c.s,c.Y(y+6),fade(kGoldHi,alpha));
-        for(int k=0;k<count;++k){
-            std::wstring text(line.text+rows[k].start,rows[k].len);
-            if(k==count-1 && int(rows.size())>count && !text.empty())text.back()=L'\u2026';
-            text_at(c,speech,text.c_str(),int(text.size()),c.X(left+18),
-                    c.Y(y+8+size*(1.18f+k*1.25f)),fade(kInk,alpha));
+// ---- speech
+struct Speech {
+    std::wstring who, words;
+    int typed = -1;                      // so many of its characters are there yet; -1: all
+    float done = -1;                     // spoken so far, 0..1: long words by pieces of two lines; -1: all at once
+    uint32_t ink = look::Paper;
+    float alpha = 1;
+    bool low = false;                    // in the strip under a sheet: smaller and wider
+    bool plate = true;                   // false: it stands on one with the keys
+};
+// Returns the line where it begins, for what stands over it.
+float draw_speech(const Page& page, const Speech& s, float foot) {
+    if (s.words.empty()) return foot;
+    Page p = page;
+    p.a *= s.alpha;
+    const float kWide = s.low ? 1560.f : 1130.f, kRow = s.low ? 38.f : 46.f, kName = s.low ? 30.f : 38.f, kPad = 30, size = s.low ? look::Body : look::Speech;
+    std::vector<std::wstring> rows = look::level(p, s.words, size, kWide);
+    float widest = 0;                    // of all of it, so that the plate stands still while the pieces change
+    for (const auto& r : rows) widest = std::fmax(widest, look::width(p, r, size));
+    if ((s.done >= 0 || s.low) && rows.size() > 2) {
+        const std::wstring now = hud::piece(rows, (std::max)(0.f, s.done), 2);
+        rows.clear();
+        for (size_t i = 0; i <= now.size();) {
+            const size_t e = (std::min)(now.find(L'\n', i), now.size());
+            rows.push_back(now.substr(i, e - i));
+            i = e + 1;
         }
-        y-=7;
     }
+    const bool named = !s.who.empty();
+    if (named) widest = std::fmax(widest, look::width(p, s.who, look::Name, look::Strong));
+    const float w = widest + 2 * kPad, h = (s.low ? 20 : 28) + (named ? kName : 0) + kRow * float(rows.size()), x = 960 - w / 2, y = foot - h;
+    if (s.plate) look::plate(p, x, y, w, h, look::Quiet);
+    float cy = y + (s.low ? 10 : 14);
+    if (named) {
+        look::centred(p, s.who, 960, cy + kName / 2, look::Name, look::Gold, 1, look::Strong);
+        cy += kName;
+    }
+    int left = s.typed;
+    for (const auto& r : rows) {
+        const float from = 960 - look::width(p, r, size) / 2;
+        const std::wstring there = s.typed < 0 ? r : r.substr(0, size_t((std::max)(0, (std::min)(left, int(r.size())))));
+        look::line(p, there, from, cy + kRow / 2, size, s.ink);
+        if (s.typed >= 0) left -= int(r.size()) + 1;
+        cy += kRow;
+    }
+    return y;
 }
 
-void draw_town(const Ctx& c,const QuestUi& u){
-    auto& p=u.town;
-    FontFamily *name,*body;
-    families(u.font,&name,&body);
-    Font heading(body,40*c.s,FontStyleBold,UnitPixel);
-    Font speech(body,39*c.s,FontStyleRegular,UnitPixel);
-    const bool options=p.mode==2;
-    Font detail(body,(options?35.f:32.f)*c.s,FontStyleRegular,UnitPixel);
-    const float x=options?292.f:226.f, y=options?218.f:710.f, w=1920-2*x,h=options?686.f:274.f;
-    shadow(c,x,y,w,h,1);
-    SolidBrush bg(C(12,20,23,233)),gold(kGoldHi),selected(C(107,87,47,130));
-    c.g->FillRectangle(&bg,c.X(x),c.Y(y),w*c.s,h*c.s);
-    c.g->FillRectangle(&gold,c.X(x),c.Y(y),w*c.s,4*c.s);
-    auto label=[&](const Font& f,const std::wstring& str,float l,float t,Color ink){
-        text_at(c,f,str.c_str(),int(str.size()),c.X(x+l),c.Y(y+t),ink);
-    };
-    label(heading,p.title,44,24,kGoldHi);
-    if(options){
-        const auto page=std::to_wstring(p.page+1)+L"  /  "+std::to_wstring(p.pages);
-        label(heading,page,w-44-text_w(c,heading,page.c_str(),int(page.size()))/c.s,24,kGoldHi);
-        for(int i=0;i<QuestUi::TownPanel::pageSize;++i){
-            std::wstring row(p.rows[i]);
-            auto split=row.find(L'\t');
-            if(split==std::wstring::npos)continue;
-            const float top=106.f+i*82;
-            if(i==p.selected){
-                c.g->FillRectangle(&selected,c.X(x+24),c.Y(y+top-11),(w-48)*c.s,72*c.s);
-                diamond(c,x+54,y+top+25,9,kGoldHi);
+// ---- the one line of keys
+void draw_keys(const Page& page, const std::wstring& t, float alpha, float cy, bool plate) {
+    if (t.empty() || alpha <= 0) return;
+    Page p = page;
+    p.a *= alpha;
+    constexpr float kMost = 1700;
+    float size = look::Body, w = look::width(p, t, size);
+    std::vector<std::wstring> rows{t};
+    if (w > kMost) {                     // smaller, then in two
+        size = look::Small;
+        w = look::width(p, t, size);
+        if (w > kMost) {
+            size_t cut = std::wstring::npos;
+            for (size_t at = t.find(L"      "); at != std::wstring::npos; at = t.find(L"      ", at + 6))
+                if (cut == std::wstring::npos || std::abs(int(at) - int(t.size() / 2)) < std::abs(int(cut) - int(t.size() / 2))) cut = at;
+            if (cut != std::wstring::npos) rows = {t.substr(0, cut), t.substr(cut + 6)};
+            w = 0;
+            for (const auto& r : rows) w = std::fmax(w, look::width(p, r, size));
+        }
+    }
+    const float row = size * 1.62f, h = row * float(rows.size()) + 14;
+    if (plate) look::plate(p, 960 - w / 2 - 24, cy - h / 2, w + 48, h);
+    for (size_t i = 0; i < rows.size(); ++i)
+        look::centred(p, rows[i], 960, cy - row * (float(rows.size()) - 1) / 2 + row * float(i), size, look::Paper);
+}
+
+// ---- a list at the right
+std::vector<RectF> g_rows;                      // where they stand in the game's picture (the overlay's thread; taken as it measures)
+void draw_list(const Page& p, const hud::Panel& l, float foot) {
+    if (p.reach) g_rows.clear();
+    constexpr float kLeast = 420, kMost = 700, kPad = 26, kRow = 47, kStep = 38;
+    float w = kLeast;
+    const auto fits = [&](float inner) { w = (std::max)(w, (std::min)(kMost, inner + 2 * kPad)); };
+    if (!l.title.empty()) fits(look::width(p, l.title, look::Head, look::Strong) + (l.side.empty() ? 0 : 40 + look::width(p, l.side, look::Body)));
+    if (!l.under.empty()) fits(look::width(p, l.under, look::Small));
+    bool turns = false;
+    float values = 0;
+    for (const auto& r : l.rows) {
+        turns = turns || r.turns;
+        if (!r.value.empty()) values = (std::max)(values, look::width(p, r.value, look::Body) + (r.turns ? 56.f : 0.f));
+    }
+    for (const auto& r : l.rows) fits(14 + look::width(p, r.text, look::Body) + (values > 0 ? values + 34 : 0));
+    const float inner = w - 2 * kPad, words = inner - 14 - (values > 0 ? values + 34 : 0);
+    // Rows that need two lines have them; what is under the list has room for its two whatever is chosen.
+    std::vector<std::vector<std::wstring>> text;
+    float h = 20;
+    if (!l.title.empty()) h += 50;
+    if (!l.under.empty()) h += 36;
+    if (!l.title.empty() || !l.under.empty()) h += 8;
+    for (const auto& r : l.rows) {
+        text.push_back(look::wrap(p, r.text, look::Body, words, 2));
+        h += kRow + kStep * float(text.back().size() - 1);
+    }
+    const auto about = l.foot.empty() ? std::vector<std::wstring>() : look::wrap(p, l.foot, look::Small, inner, 3);
+    if (!about.empty()) h += 18 + 33 * float((std::max)(size_t(2), about.size()));
+    h += 16;
+    const float x = 1920 - look::Margin - w, y = std::fmax(look::Margin, foot - h);
+    look::plate(p, x, y, w, h, look::Plate, true);
+    float cy = y + 20;
+    if (!l.title.empty()) {
+        const float side = l.side.empty() ? 0 : look::right(p, l.side, x + w - kPad, cy + 24, look::Body, look::Paper);
+        look::fitted(p, l.title, x + kPad, cy + 24, inner - side - (side > 0 ? 24 : 0), look::Head, look::Gold, 1, look::Strong);
+        cy += 50;
+    }
+    if (!l.under.empty()) { look::fitted(p, l.under, x + kPad, cy + 16, inner, look::Small, look::Soft); cy += 36; }
+    if (!l.title.empty() || !l.under.empty()) cy += 8;
+    for (size_t i = 0; i < l.rows.size(); ++i) {
+        const auto& r = l.rows[i];
+        const bool on = int(i) == l.at;
+        const float high = kRow + kStep * float(text[i].size() - 1);
+        if (p.reach) g_rows.push_back(RectF(p.X(x), p.Y(cy), w * p.s, high * p.s));
+        if (on) {
+            look::box(p, x + 12, cy, w - 24, high, look::Gold, .17f, 6);
+            look::box(p, x + 12, cy + 8, 4, high - 16, look::Gold, 1, 2);
+        }
+        const uint32_t ink = r.off ? look::Faint : on ? look::Gold : look::Paper;
+        for (size_t k = 0; k < text[i].size(); ++k) look::line(p, text[i][k], x + kPad + 8, cy + kRow / 2 + kStep * float(k), look::Body, ink);
+        if (!r.value.empty()) {
+            const float end = x + w - kPad;
+            if (r.turns && on) {
+                look::line(p, L"\u2039", end - values, cy + kRow / 2, look::Body, look::Gold);
+                look::right(p, L"\u203a", end, cy + kRow / 2, look::Body, look::Gold);
             }
-            const Color ink=p.fixed[i]?kMuted:kInk;
-            label(speech,row.substr(0,split),86,top,ink);
-            auto value=row.substr(split+1);
-            if(i==p.selected && !p.fixed[i])value=L"<   "+value+L"   >";
-            const float centre=w-278.f;
-            label(speech,value,centre-text_w(c,speech,value.c_str(),int(value.size()))/(2*c.s),
-                  top,i==p.selected?kGoldHi:ink);
+            if (turns) look::centred(p, r.value, end - values / 2, cy + kRow / 2, look::Body, ink);
+            else look::right(p, r.value, end, cy + kRow / 2, look::Body, r.off ? look::Faint : on ? look::Gold : look::Soft);
         }
-        label(detail,p.text,45,542,kInk);
-    }else{
-        auto rows=wrap(c,speech,p.text,(w-90)*c.s);
-        const int count=(std::min)(int(rows.size()),p.mode==1?2:3);
-        const int first=p.mode==1?int(rows.size())-count:0;
-        for(int k=0;k<count;++k){
-            auto& line=rows[k+first];
-            std::wstring text(p.text+line.start,line.len);
-            if(p.mode==3 && k==count-1 && int(rows.size())>count && !text.empty())text.back()=L'\u2026';
-            label(speech,text,45,93.f+52*k,kInk);
-        }
+        cy += high;
     }
-    label(detail,p.hint,45,h-64,kGoldHi);
+    if (!about.empty()) {
+        cy += 9;
+        look::box(p, x + kPad, cy, inner, 1.5f, look::Paper, .16f);
+        cy += 9;
+        for (const auto& r : about) { look::line(p, r, x + kPad, cy + 16, look::Small, look::Soft); cy += 33; }
+    }
 }
 
-// The bottom bar of the letterbox (the whole width), the dialogue box or the prompt. win_y: the window's top in the
-// client area (pixels), so the same design places both windows.
-void draw_bottom(const Ctx& c, const QuestUi& u, const Anim& a, ULONGLONG now) {
-    if (a.bars > 0) {
-        const float hpx = kBar * c.s * ease(a.bars);
-        SolidBrush b(C(0, 0, 0, 236));
-        c.g->FillRectangle(&b, 0.0f, c.h - hpx, c.w, hpx + 1);
+// What she types: over the line of keys, where speech stands.
+float draw_typing(const Page& p, const QuestUi::TownPanel& t, float foot) {
+    constexpr float w = 1200, x = 960 - w / 2, kPad = 30;
+    std::vector<std::wstring> offer;
+    for (int k = 0; k < 3; ++k) if (t.rows[k][0]) offer.push_back(t.rows[k]);
+    auto rows = look::wrap(p, t.text, look::Speech, w - 2 * kPad - 36);
+    if (rows.size() > 2) rows.erase(rows.begin(), rows.end() - 2);   // the end of it, where she is
+    const float field = 22 + 46 * float(rows.size()), h = 62 + field + (offer.empty() ? 0 : 12 + 40 * float(offer.size())) + 20, y = foot - h;
+    look::plate(p, x, y, w, h, look::Plate, true);
+    look::fitted(p, t.title, x + kPad, y + 34, w - 2 * kPad, look::Name, look::Gold, 1, look::Strong);
+    float cy = y + 62;
+    look::box(p, x + kPad, cy, w - 2 * kPad, field, 0x05090C, .55f, 6);
+    for (size_t i = 0; i < rows.size(); ++i) look::line(p, rows[i], x + kPad + 18, cy + 11 + 23 + 46 * float(i), look::Speech, look::Paper);
+    cy += field + 12;
+    for (const auto& o : offer) { look::fitted(p, o, x + kPad + 18, cy + 18, w - 2 * kPad - 36, look::Body, look::Soft); cy += 40; }
+    return y;
+}
+
+// Recent voices at the left edge, the newest at the bottom.
+void draw_heard(const Page& p, const QuestUi& u, float foot) {
+    constexpr float x = look::Margin, w = 480, kPad = 18;
+    float y = foot;
+    for (int j = 0; j < 3; ++j) {
+        const auto& line = u.heard[j];
+        if (!line.serial) continue;
+        const auto rows = look::wrap(p, line.text, look::Small + 1, w - 2 * kPad, j ? 2 : 3);
+        const float h = 20 + 32 + 33 * float(rows.size());
+        y -= h;
+        if (y < 330) break;
+        Page q = p;
+        q.a *= 1.f - .2f * float(j);
+        look::plate(q, x, y, w, h, look::Quiet);
+        look::fitted(q, line.name, x + kPad, y + 26, w - 2 * kPad, look::Small, look::Gold, 1, look::Strong);
+        for (size_t k = 0; k < rows.size(); ++k) look::line(q, rows[k], x + kPad, y + 58 + 33 * float(k), look::Small + 1, look::Paper);
+        y -= 8;
     }
-    FontFamily *name_fam, *text_fam;
-    families(u.font, &name_fam, &text_fam);
-    if(u.town.mode && !u.scene && !u.box){draw_town(c,u);return;}
-    draw_heard(c,u);
-    if (u.bicycle && !u.scene && !u.box) {
-        Font f(text_fam,41*c.s,FontStyleRegular,UnitPixel);
-        constexpr wchar_t caption[] = L"Ah... here we go again.";
-        const int n = int(wcslen(caption));
-        text_at(c,f,caption,n,c.X(960)-text_w(c,f,caption,n)/2,c.h-72*c.s,kInk);
-    }
-    if (!u.bicycle && !u.box && !u.scene && u.ambient[0]) {
-        Font fn(text_fam,30*c.s,FontStyleBold,UnitPixel);
-        Font ft(text_fam,36*c.s,FontStyleRegular,UnitPixel);
-        const auto lines = wrap(c,ft,u.ambient,1220*c.s);
-        const int count = (std::min)(3,int(lines.size()));
-        const float base = u.prompt[0] ? 890.f : 994.f;
-        const float top = base - 48*count - 51;
-        const int n = int(wcslen(u.resident));
-        float width = text_w(c,fn,u.resident,n)/c.s;
-        for (int j=0; j<count; ++j)
-            width = std::fmax(width,text_w(c,ft,u.ambient+lines[j].start,lines[j].len)/c.s);
-        const float left = 960-width/2-32;
-        SolidBrush bg(C(13,12,11,199));
-        c.g->FillRectangle(&bg,c.X(left),c.Y(top-11),(width+64)*c.s,(base-top+16)*c.s);
-        hline_gold(c,left,top-11,width+64,.8f);
-        text_at(c,fn,u.resident,n,c.X(960)-text_w(c,fn,u.resident,n)/2,c.Y(top),kGoldHi);
-        for (int j=0;j<count;++j) {
-            auto line = u.ambient+lines[j].start;
-            text_at(c,ft,line,lines[j].len,c.X(960)-text_w(c,ft,line,lines[j].len)/2,c.Y(top+42+j*48),kInk);
-        }
-    }
-    if (a.box > 0 && u.text[0]) {
-        const float k = ease(a.box);
-        Font ft(text_fam, kTextSize * c.s, FontStyleRegular, UnitPixel);
-        const float text_x = (1920.0f - kBoxW) / 2 + kPadX;
-        const std::vector<Span> lines = wrap(c, ft, u.text, (kBoxW - 2 * kPadX) * c.s);
-        const int nl = static_cast<int>(lines.size()) < 2 ? 2 : static_cast<int>(lines.size());
-        const bool named = u.speaker[0] != 0;
-        const float top_pad = named ? 70.0f : 40.0f;
-        const float bh = top_pad + nl * kLineH + 46.0f;
-        const float bx = (1920.0f - kBoxW) / 2, by = 1080.0f - 40.0f - bh + 16.0f * (1 - k);
-        shadow(c, bx, by, kBoxW, bh, k);
-        {
-            LinearGradientBrush bg(PointF(0, c.Y(by)), PointF(0, c.Y(by + bh)), C(18, 16, 14, static_cast<int>(226 * k)),
-                                   C(8, 8, 8, static_cast<int>(238 * k)));
-            c.g->FillRectangle(&bg, c.X(bx), c.Y(by), kBoxW * c.s, bh * c.s);
-        }
-        Pen frame(fade(kGold, 0.22f * k), 1.0f);
-        c.g->DrawRectangle(&frame, c.X(bx), c.Y(by), kBoxW * c.s, bh * c.s);
-        hline_gold(c, bx, by, kBoxW, 0.85f * k);
-        corners(c, bx, by, kBoxW, bh, 16, fade(kGold, 0.75f * k));
-        if (named) {
-            Font fn(name_fam, kNameSize * c.s, FontStyleBold, UnitPixel);
-            diamond(c, text_x - 2, by + 39, 5, fade(kGold, k));
-            text_at(c, fn, u.speaker, static_cast<int>(wcslen(u.speaker)), c.X(text_x + 14), c.Y(by + 22), fade(kGoldHi, k));
-        }
-        const int shown = quest_ui_shown(u, now);
-        for (size_t i = 0; i < lines.size(); ++i) {
-            const int vis = shown - lines[i].start;
-            if (vis <= 0) break;
-            text_at(c, ft, u.text + lines[i].start, vis < lines[i].len ? vis : lines[i].len, c.X(text_x),
-                    c.Y(by + top_pad + i * kLineH), fade(kInk, k));
-        }
-        if (shown >= static_cast<int>(wcslen(u.text)) && now >= u.line_ms)
-            keyhint(c, text_fam, L"E", u.more ? u.next : u.close, bx + kBoxW - kPadX + 10, by + bh - 44, 19, k, true);
-    }
-    if (a.prompt > 0 && u.prompt[0]) {
-        const float k = ease(a.prompt);
-        Font fp(text_fam, (u.beat_end ? 31 : 25) * c.s, FontStyleRegular, UnitPixel);
-        const float tw = text_w(c, fp, u.prompt, static_cast<int>(wcslen(u.prompt))) / c.s;
-        if (u.beat_end != 0) {
-            // The cursor and illuminated intervals are derived from the same simulation tick as contact.
-            const float y = 926, x = 754, w = 412;
-            SolidBrush bg(C(10,9,8,195));
-            c.g->FillRectangle(&bg,c.X(x-18),c.Y(y-9),(w+36)*c.s,72*c.s);
-            hline_gold(c,x-18,y-9,w+36,.8f);
-            text_at(c,fp,u.prompt,int(wcslen(u.prompt)),c.X(960-tw/2),c.Y(y),fade(kGoldHi,1));
-            if (u.beat_end > 0 && u.beat_end < 32) {
-                const float step = w/(u.beat_end+1);
-                const bool lit=u.beat>=0 && u.beat<=u.beat_end && (u.beat_windows & (1u<<u.beat));
-                SolidBrush dim(C(110,102,86,180)), gold(lit ? C(255,217,121,255) : C(183,145,75,255));
-                c.g->FillRectangle(&dim,c.X(x),c.Y(y+39),w*c.s,7*c.s);
-                for (int i=0;i<=u.beat_end;++i) if (u.beat_windows & (1u << i))
-                    c.g->FillRectangle(&gold,c.X(x+i*step),c.Y(y+39),step*c.s+.3f,7*c.s);
-                if (u.beat >= 0) diamond(c,x+(u.beat+.5f)*step,y+42.5f,lit?14.f:10.f,C(255,255,255,255));
+}
+
+hud::Panel list_of(const QuestUi::TownPanel& t) {
+    hud::Panel l;
+    l.at = t.selected;
+    if (t.mode == 4) {
+        for (int i = 0; i < (std::min)(t.choices, int(QuestUi::TownPanel::mostChoices)); ++i) {
+            std::wstring row = t.choice[i], price;              // "..., 80 pence": the price at the end of the line
+            const size_t cut = row.rfind(L", ");
+            if (cut != std::wstring::npos && cut + 3 < row.size() && row[cut + 2] >= L'0' && row[cut + 2] <= L'9') {
+                price = row.substr(cut + 2);
+                row.resize(cut);
             }
-            return;
+            l.rows.push_back({row, price, false, false});
         }
-        const float w = 44 + 12 + tw + 40, x = (1920 - w) / 2, y = 1080 - 168 + 10 * (1 - k);
-        SolidBrush bg(C(10, 9, 8, static_cast<int>(196 * k)));
-        c.g->FillRectangle(&bg, c.X(x), c.Y(y), w * c.s, 52 * c.s);
-        hline_gold(c, x, y, w, 0.7f * k);
-        hline_gold(c, x, y + 52, w, 0.35f * k);
-        keyhint(c, text_fam, L"E", u.prompt, x + 20, y + 10, 25, k, false);
+        return l;
+    }
+    l.title = t.title;
+    l.side = t.pages > 1 ? std::to_wstring(t.page + 1) + L" / " + std::to_wstring(t.pages) : L"";
+    l.foot = t.text;
+    for (int i = 0; i < QuestUi::TownPanel::pageSize; ++i) {
+        const std::wstring row(t.rows[i]);
+        const auto split = row.find(L'\t');
+        if (split != std::wstring::npos) l.rows.push_back({row.substr(0, split), row.substr(split + 1), t.fixed[i], !t.fixed[i]});
+    }
+    return l;
+}
+
+// The rhythm of a fight: its words, and where the hand of the clock is.
+void draw_beat(const Page& p, const QuestUi& u) {
+    const bool bar = u.beat_end > 0 && u.beat_end < 32;
+    const float w = (std::max)(412.f, look::width(p, u.prompt, look::Body, look::Strong)), x = 960 - w / 2, y = look::PromptMiddle - (bar ? 44.f : 30.f);
+    look::plate(p, x - 24, y, w + 48, bar ? 88.f : 60.f);
+    look::centred(p, u.prompt, 960, y + 30, look::Body, look::Gold, 1, look::Strong);
+    if (!bar) return;
+    // The cursor and illuminated intervals are derived from the same simulation tick as contact.
+    const float step = w / (u.beat_end + 1);
+    const bool lit = u.beat >= 0 && u.beat <= u.beat_end && (u.beat_windows & (1u << u.beat));
+    look::box(p, x, y + 61, w, 8, look::Paper, .26f);
+    for (int i = 0; i <= u.beat_end; ++i)
+        if (u.beat_windows & (1u << i)) look::box(p, x + i * step, y + 61, step + .3f, 8, look::Gold, lit ? 1.f : .62f);
+    if (u.beat >= 0) {
+        const float cx = x + (u.beat + .5f) * step, r = lit ? 12.f : 9.f;
+        look::box(p, cx - r, y + 65 - r, 2 * r, 2 * r, look::Paper, 1, r);
     }
 }
 
-void draw_top(const Ctx& c, const QuestUi& u, const Anim& a) {
-    if (a.bars > 0) {
-        const float hpx = kBar * c.s * ease(a.bars);
-        SolidBrush b(C(0, 0, 0, 236));
-        c.g->FillRectangle(&b, 0.0f, 0.0f, c.w, hpx);
+// Everything at the bottom and in the middle of the picture.
+void draw_bottom(const Page& p, const QuestUi& u, const hud::Seen& h, const Anim& a, ULONGLONG now) {
+    if (a.bars > 0) look::box(p, p.left - 1, p.bottom - kBar * ease(a.bars), p.right - p.left + 2, kBar * ease(a.bars) + 2, 0, .93f);
+    const bool talks = u.town.mode && !u.scene && !u.box, line = a.box > 0 && u.text[0];
+    const bool low = h.reads && !u.scene && !u.box && !talks;      // something to read fills the picture: all of it goes into the strip below
+    float foot = low ? look::LowFoot : look::SpeechFoot, top = foot;
+    std::wstring keys;
+    float keys_in = 1;
+    bool own = true;                         // the keys have a plate of their own
+    // ---- one speaker at a time: a quest's talk, a talk in town, a machine or a room, somebody in the street
+    if (line) {
+        Speech s;
+        s.who = u.speaker;
+        s.words = u.text;
+        s.typed = quest_ui_shown(u, now);
+        s.alpha = ease(a.box);
+        top = draw_speech(p, s, foot);
+        if (s.typed >= int(wcslen(u.text)) && now >= u.line_ms) keys = std::wstring(L"{use} ") + (u.more ? u.next : u.close);
+        keys_in = s.alpha;
+    } else if (talks) {
+        const auto& t = u.town;
+        keys = keyed(t.hint);
+        if (t.mode == 1) top = draw_typing(p, t, foot);
+        else if (t.mode == 2) draw_list(p, list_of(t), foot);
+        else {
+            Speech s;
+            s.who = t.title;
+            s.words = t.text;
+            top = draw_speech(p, s, foot);
+            if (t.mode == 4 && t.choices) draw_list(p, list_of(t), (std::min)(foot, top - 14));
+        }
+    } else if (u.bicycle && !u.scene && !u.box) {
+        Speech s;
+        s.words = L"Ah... here we go again.";
+        draw_speech(p, s, 1080 - kBar - 20);
+        return;
+    } else if (h.speaks && !u.scene) {
+        Speech s;
+        s.who = h.said.who;
+        s.words = h.said.words;
+        s.done = h.said.done;
+        if (h.said.ink) s.ink = h.said.ink;
+        s.low = low;
+        if (!h.keys.empty() && !u.prompt[0] && !h.has_panel) {      // what it says and its keys: one plate for both
+            RectF r;
+            Page m = p;
+            m.reach = &r;
+            draw_speech(m, s, foot);
+            draw_keys(m, h.keys, 1, low ? look::LowMiddle : look::PromptMiddle, true);
+            look::plate(p, (r.X - p.ox) / p.s, (r.Y - p.oy) / p.s, r.Width / p.s, r.Height / p.s, look::Quiet);
+            s.plate = own = false;
+        }
+        top = draw_speech(p, s, foot);
+    } else if (!u.scene && u.ambient[0]) {
+        Speech s;
+        s.who = u.resident;
+        s.words = u.ambient;
+        s.low = low;
+        top = draw_speech(p, s, foot);
     }
+    if (h.has_panel && !u.scene && !talks) draw_list(p, h.panel, (std::min)(foot, top - (top < foot ? 14 : 0)));
+    // ---- one line of keys: the panel that has them, else what the action key would do, else a machine's or a room's
+    if (keys.empty() && !line && !talks) {
+        if (h.has_panel) keys = h.keys;
+        else if (u.prompt[0] && a.prompt > 0) {
+            if (u.beat_end != 0) { draw_beat(p, u); return; }
+            keys = u.prompt[0] == L'{' ? std::wstring(u.prompt) : std::wstring(L"{use} ") + u.prompt;
+            keys_in = ease(a.prompt);
+        } else if (!u.scene) keys = h.keys;
+    }
+    draw_keys(p, keys, keys_in, u.scene ? p.bottom - kBar / 2 : low ? look::LowMiddle : look::PromptMiddle, !u.scene && own);
+    if (u.heard[0].serial && !low && !u.bicycle && !u.scene && !u.box && !talks && u.beat < 0)
+        draw_heard(p, u, (std::min)((std::min)(h.corner - 14, 1080 - look::Margin), top < foot ? top - 14 : 1080.f));
+}
+
+bool watched(const QuestUi& u) { return u.watch[0] && !u.scene && !u.box; }
+void draw_top(const Page& p, const QuestUi& u, const hud::Seen& h, const Anim& a) {
+    if (a.bars > 0) look::box(p, p.left - 1, p.top - 1, p.right - p.left + 2, kBar * ease(a.bars) + 1, 0, .93f);
     if (u.skip_hold > 0.0f) {
-        const float p = u.skip_hold < 0.0f ? 0.0f : (u.skip_hold > 1.0f ? 1.0f : u.skip_hold);
-        const float alpha = std::fmin(1.0f, p / 0.12f);
-        FontFamily *names, *body;
-        families(u.font, &names, &body);
-        const wchar_t* label = u.skip_label[0] ? u.skip_label : L"Hold to skip";
-        const float right = 1920.0f - 44.0f, top = 26.0f, size = 18.0f;
-        Font fk(body, size * 0.82f * c.s, FontStyleBold, UnitPixel);
-        Font fw(body, size * c.s, FontStyleRegular, UnitPixel);
-        const float kw = text_w(c, fk, L"Space", 5);
-        const float ww = text_w(c, fw, label, static_cast<int>(wcslen(label)));
-        const float total_px = std::fmax(kw + 14 * c.s, size * 1.25f * c.s) + 10 * c.s + ww;
-        const float total = total_px / c.s;
-        const float pad_x = 16.0f, pad_y = 8.0f;
-        const float box_w = total + 2 * pad_x, box_h = 40.0f;
-        const float bx = right - box_w, by = top - pad_y;
-        SolidBrush bg(C(10, 9, 8, static_cast<int>(168 * alpha)));
-        c.g->FillRectangle(&bg, c.X(bx), c.Y(by), box_w * c.s, box_h * c.s);
-        keyhint(c, body, L"Space", label, right - pad_x, top, size, 0.92f * alpha, true);
-        const float bar_y = top + 27.0f, bar_h = 3.5f;
-        SolidBrush track(C(96, 88, 74, static_cast<int>(150 * alpha)));
-        SolidBrush fill(fade(kGoldHi, 0.95f * alpha));
-        c.g->FillRectangle(&track, c.X(bx + pad_x), c.Y(bar_y), total * c.s, std::fmax(1.5f, bar_h * c.s));
-        c.g->FillRectangle(&fill, c.X(bx + pad_x), c.Y(bar_y), total * p * c.s, std::fmax(1.5f, bar_h * c.s));
+        const float k = u.skip_hold > 1.0f ? 1.0f : u.skip_hold;
+        Page q = p;
+        q.a *= std::fmin(1.0f, k / 0.12f);
+        const std::wstring t = std::wstring(L"{space} ") + (u.skip_label[0] ? u.skip_label : L"Hold to skip");
+        const float w = look::width(q, t, look::Small), x = 1920 - look::Margin - w - 22, y = 20;
+        look::plate(q, x - 22, y, w + 44, 60);
+        look::line(q, t, x, y + 26, look::Small, look::Paper);
+        look::box(q, x, y + 50, w, 4, look::Paper, .26f, 2);
+        look::box(q, x, y + 50, w * k, 4, look::Gold, 1, 2);
     }
-    if (a.impact > 0 && !u.scene && !u.bicycle) {
-        const float k=a.impact;
-        FontFamily *labels, *body;
-        families(u.font,&labels,&body);
-        Font label(labels,32*c.s,FontStyleBold,UnitPixel);
-        const auto loss=L"\u2212"+std::to_wstring(u.injury);
-        const auto left=std::to_wstring(u.health)+L" HP";
-        const float x=74,y=111,w=284;
-        SolidBrush shade(C(15,11,9,int(194*k))), track(C(104,94,89,int(220*k)));
-        SolidBrush red(C(225,78,54,int(255*k))), gold(fade(kGoldHi,k));
-        c.g->FillRectangle(&shade,c.X(x-16),c.Y(y-10),(w+32)*c.s,72*c.s);
-        text_at(c,label,loss.c_str(),int(loss.size()),c.X(x),c.Y(y),C(255,132,101,int(255*k)));
-        const float width=text_w(c,label,left.c_str(),int(left.size()));
-        text_at(c,label,left.c_str(),int(left.size()),c.X(x+w)-width,c.Y(y),fade(kInk,k));
-        auto bar=[&](SolidBrush& brush,int hp) {
-            const float f=std::fmin(1.f,std::fmax(0.f,hp*.001f));
-            c.g->FillRectangle(&brush,c.X(x),c.Y(y+44),w*f*c.s,8*c.s);
-        };
-        bar(track,1000);
-        bar(red,u.health+u.injury);
-        bar(gold,u.health);
+    if (a.impact > 0 && !u.scene && !u.bicycle && !h.reads) {
+        Page q = p;
+        q.a *= a.impact;
+        constexpr float x = look::Margin + 20, y = 100, w = 290;
+        look::plate(q, x - 20, y, w + 40, 76);
+        look::line(q, L"\u2212" + std::to_wstring(u.injury), x, y + 30, look::Head, look::Red, 1, look::Strong);
+        look::right(q, std::to_wstring(u.health) + L" HP", x + w, y + 30, look::Body, look::Paper);
+        const auto bar = [&](uint32_t c, float alpha, int hp) { look::box(q, x, y + 56, w * std::fmin(1.f, std::fmax(0.f, hp * .001f)), 7, c, alpha, 3); };
+        bar(look::Paper, .26f, 1000);
+        bar(look::Red, 1, u.health + u.injury);
+        bar(look::Paper, 1, u.health);
     }
-    if (a.note > 0 && u.note[0]) {
-        const float k = a.note;
-        FontFamily *name_fam, *text_fam;
-        families(u.font, &name_fam, &text_fam);
-        Font fl(name_fam, 19 * c.s, FontStyleBold, UnitPixel);
-        Font fn(text_fam, 27 * c.s, FontStyleRegular, UnitPixel);
-        const wchar_t* label = u.quest;
-        const float lw = text_w(c, fl, label, static_cast<int>(wcslen(label))) / c.s;
-        const float nw = text_w(c, fn, u.note, static_cast<int>(wcslen(u.note))) / c.s;
-        const float y = 120.0f + (a.bars > 0 ? 0 : -30.0f);
-        const float w = std::fmax(nw, lw) + 120;
-        shadow(c, (1920 - w) / 2, y - 6, w, 92, 0.6f * k);
-        SolidBrush bg(C(10, 9, 8, static_cast<int>(170 * k)));
-        c.g->FillRectangle(&bg, c.X((1920 - w) / 2), c.Y(y - 6), w * c.s, 92 * c.s);
-        hline_gold(c, (1920 - w) / 2, y - 6, w, 0.8f * k);
-        hline_gold(c, (1920 - w) / 2, y + 86, w, 0.4f * k);
-        text_at(c, fl, label, static_cast<int>(wcslen(label)), c.X((1920 - lw) / 2), c.Y(y + 4), fade(kGold, k));
-        text_at(c, fn, u.note, static_cast<int>(wcslen(u.note)), c.X((1920 - nw) / 2), c.Y(y + 36), fade(kInk, k));
+    float y = a.bars > 0 ? kBar + 22 : look::Margin - 24;
+    // What lasts stands in the middle; beside a sheet, or in the corner over a near look, while there is something to read.
+    const bool low = h.reads && !u.scene && !u.box && !u.town.mode;
+    const bool beside = low && h.side >= 352;
+    const float space = beside ? (std::min)(420.f, h.side - 92) : low ? 420.f : 1300.f;
+    const auto middle = [&](float w) { return !low ? 960.f : beside ? p.left + h.side - 16 - 26 - w / 2 : look::Margin + w / 2; };
+    if (!h.clock.empty() && !u.scene) {          // a job's time; when it is over, its medal's colour
+        static const uint32_t metal[] = {look::Red, 0xD79A62, 0xCBD3DA, look::Gold};
+        const float w = (std::min)(space, look::width(p, h.clock, look::Body, look::Strong)), at = middle(w);
+        look::plate(p, at - w / 2 - 26, y, w + 52, 58);
+        look::fitted(p, h.clock, at - w / 2, y + 29, w + 2, look::Body, h.medal >= 0 ? metal[(std::min)(3, h.medal)] : look::Paper, 1, look::Strong);
+        y += 58 + 12;
     }
-}
-
-void setup(Graphics& g) {
-    g.SetCompositingMode(CompositingModeSourceOver);
-    g.SetCompositingQuality(CompositingQualityHighSpeed);
-    g.SetSmoothingMode(SmoothingModeAntiAlias);
-    g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
-    g.SetPixelOffsetMode(PixelOffsetModeHighSpeed);
+    if (watched(u)) {                            // what lasts: a cake that has to arrive, a clock that runs
+        const bool bar = u.watch_share > 0;      // without a measure (somebody looks out for her) only the words
+        const float tw = (std::min)((std::min)(1000.f, space), look::width(p, u.watch, look::Body)), w = std::fmax(tw, bar ? 260.f : 0.f), high = bar ? 70.f : 58.f, at = middle(w);
+        look::plate(p, at - w / 2 - 26, y, w + 52, high);
+        look::fitted(p, u.watch, at - tw / 2, y + 29, tw + 2, look::Body, look::Paper);
+        if (bar) {
+            look::box(p, at - w / 2, y + 54, w, 5, look::Paper, .26f, 2.5f);
+            look::box(p, at - w / 2, y + 54, w * std::fmin(1.f, u.watch_share), 5, u.watch_share > .25f ? look::Gold : look::Red, 1, 2.5f);
+        }
+        y += high + 12;
+    }
+    const auto note = [&](const std::wstring& label, const std::wstring& t, float alpha) {
+        Page q = p;
+        q.a *= alpha;
+        const auto rows = look::level(q, t, look::Body, 1040, 3);
+        float w = label.empty() ? 0 : look::width(q, label, look::Small, look::Strong);
+        for (const auto& r : rows) w = std::fmax(w, look::width(q, r, look::Body));
+        const float h_ = 24 + (label.empty() ? 0 : 34) + 41 * float(rows.size());
+        look::plate(q, 960 - w / 2 - 30, y, w + 60, h_);
+        float cy = y + 12;
+        if (!label.empty()) { look::centred(q, label, 960, cy + 17, look::Small, look::Gold, 1, look::Strong); cy += 34; }
+        for (const auto& r : rows) { look::centred(q, r, 960, cy + 20, look::Body, look::Paper); cy += 41; }
+        y += h_ + 12;
+    };
+    if (low) return;                             // notes wait (tick)
+    if (a.note > 0 && u.note[0]) note(u.quest, u.note, a.note);
+    if (!h.note.empty()) note(L"", h.note, std::fmin(1.f, std::fmin(h.note_age * 3, (5 - h.note_age) * 1.4f)));
 }
 
 // The Home companion's mark, bottom right: a hollow dim ring for the built-in lines, a soft dot while an AI is
 // connected, a ring round it while it is answering. Its name shows for a few seconds after a change.
-void draw_ai(const Ctx& c, const QuestUi& u, ULONGLONG now) {
-    if (!u.ai_show || u.scene) return;
+void draw_ai(const Page& p, const QuestUi& u, ULONGLONG now) {
+    if (!u.ai_show || u.scene || u.ai == 0) return;          // nothing runs: nothing is drawn
     const float x = 1920 - 46.f, y = 1080 - 44.f, r = 6.5f;
     const float age = u.ai_ms && now >= u.ai_ms ? float(now - u.ai_ms) : 1e9f;
     const float label = u.ai_show > 1 && age < 6000 ? std::fmin(1.f, (6000 - age) / 900.f) : 0;
-    c.g->SetSmoothingMode(SmoothingModeAntiAlias);
-    if (u.ai == 0) return;          // nothing runs: nothing is drawn
-    if (u.ai == 1) {
-        Pen ring(fade(kMuted, .5f), std::fmax(1.f, 1.6f * c.s));
-        c.g->DrawEllipse(&ring, c.X(x - r), c.Y(y - r), 2 * r * c.s, 2 * r * c.s);
-    } else {
-        SolidBrush halo(C(120, 214, 190, u.ai == 3 ? 70 : 34)), dot(C(132, 226, 200, u.ai == 3 ? 235 : 150));
-        c.g->FillEllipse(&halo, c.X(x - 2.1f * r), c.Y(y - 2.1f * r), 4.2f * r * c.s, 4.2f * r * c.s);
-        c.g->FillEllipse(&dot, c.X(x - r), c.Y(y - r), 2 * r * c.s, 2 * r * c.s);
-        if (u.ai == 3) {
-            Pen ring(C(170, 240, 220, 210), std::fmax(1.f, 1.8f * c.s));
-            c.g->DrawEllipse(&ring, c.X(x - 1.75f * r), c.Y(y - 1.75f * r), 3.5f * r * c.s, 3.5f * r * c.s);
-        }
+    if (u.ai == 1) look::frame(p, x - r, y - r, 2 * r, 2 * r, look::Soft, .5f, r, 1.6f);
+    else {
+        look::box(p, x - 2.1f * r, y - 2.1f * r, 4.2f * r, 4.2f * r, look::Mint, u.ai == 3 ? .27f : .13f, 2.1f * r);
+        look::box(p, x - r, y - r, 2 * r, 2 * r, look::Mint, u.ai == 3 ? .92f : .6f, r);
+        if (u.ai == 3) look::frame(p, x - 1.75f * r, y - 1.75f * r, 3.5f * r, 3.5f * r, look::Mint, .82f, 1.75f * r, 1.8f);
     }
-    if (u.ai_line && u.ambient[0]) {   // this street line was written by the AI: a second small dot beside the mark
-        SolidBrush spark(C(236, 210, 154, 220));
-        c.g->FillEllipse(&spark, c.X(x - 3.6f * r), c.Y(y - .45f * r), .9f * r * c.s, .9f * r * c.s);
-    }
-    if (label > 0 && u.ai_label[0]) {
-        FontFamily *names, *body;
-        families(u.font, &names, &body);
-        Font f(body, 22 * c.s, FontStyleRegular, UnitPixel);
-        const int n = int(wcslen(u.ai_label));
-        text_at(c, f, u.ai_label, n, c.X(x - 3.2f * r) - text_w(c, f, u.ai_label, n) - 14 * c.s, c.Y(y - 15), fade(kInk, .8f * label));
-    }
+    if (u.ai_line && u.ambient[0]) look::box(p, x - 3.6f * r, y - .45f * r, .9f * r, .9f * r, look::Gold, .86f, .45f * r);   // this line is the AI's
+    if (label > 0 && u.ai_label[0]) look::right(p, u.ai_label, x - 3.2f * r - 14, y, look::Small, look::Paper, .8f * label);
 }
 
-// Draws one window's part. cw, ch: the client area; win_y: where this window's buffer starts in it.
-bool paint(void* bits, int w, int h, int cw, int ch, int win_y, bool bottom, const QuestUi& u, const Anim& a, ULONGLONG now) {
-    // A test-channel shot can paint the same UI into the game's framebuffer copy.
-    static std::mutex render;
-    std::lock_guard<std::mutex> lock(render);
-    if (!gdip()) return false;
+// Draws one window's part. cw, ch: the client area; at: where this window's picture stands in it. reach: only measures how
+// far what is drawn goes (in the client area's pixels), and draws nothing.
+bool paint(void* bits, int w, int h, int cw, int ch, POINT at, bool bottom, const QuestUi& u, const hud::Seen& seen, const Anim& a, ULONGLONG now, RectF* reach = nullptr) {
+    if (!look::ready()) return false;
+    static uint32_t one = 0;
+    if (reach) { bits = &one; w = h = 1; }
     memset(bits, 0, static_cast<size_t>(w) * h * 4);
     Bitmap bmp(w, h, w * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(bits));
     Graphics g(&bmp);
-    setup(g);
-    Ctx c;
-    c.g = &g;
-    const float sx = cw / 1920.0f, sy = ch / 1080.0f;
-    c.s = sx < sy ? sx : sy;
-    c.ox = (cw - 1920.0f * c.s) / 2;
-    c.oy = (ch - 1080.0f * c.s) / 2 - win_y;
-    c.w = static_cast<float>(w);
-    c.h = static_cast<float>(h);
-    if (bottom) { draw_bottom(c, u, a, now); draw_ai(c, u, now); }
-    else draw_top(c, u, a);
-    g.Flush(FlushIntentionSync);
+    look::prepare(g);
+    Page p = look::page(g, cw, ch, 0, korean(u), u.font);
+    p.ox -= float(at.x);
+    p.oy -= float(at.y);
+    p.reach = reach;
+    if (bottom) { draw_bottom(p, u, seen, a, now); draw_ai(p, u, now); }
+    else draw_top(p, u, seen, a);
+    g.Flush(Gdiplus::FlushIntentionSync);
     return true;
 }
 
@@ -582,7 +509,7 @@ struct Win {
     void* bits = nullptr;
     int w = 0, h = 0;
     bool visible = false;
-    RECT rect = {};
+    RECT client = {};
     uint64_t key = 0;     // what the last picture showed
 };
 Win g_top, g_bottom;
@@ -628,17 +555,28 @@ void hide(Win& W) {
     W.key = 0;
 }
 
-void show(Win& W, const RECT& r, bool bottom, const QuestUi& u, uint64_t key, ULONGLONG now, int cw, int ch) {
-    const int w = r.right - r.left, h = r.bottom - r.top;
-    if (w <= 0 || h <= 0 || !surface(W, w, h)) return;
-    const bool moved = !EqualRect(&r, &W.rect);
-    if (!moved && W.visible && key == W.key) return;
-    W.rect = r;
+// How large the window has to be, in the client area.
+RECT needs(int cw, int ch, bool bottom, const QuestUi& u, const hud::Seen& seen, const Anim& a, ULONGLONG now) {
+    RectF reach;
+    if (!paint(nullptr, 1, 1, cw, ch, POINT{0, 0}, bottom, u, seen, a, now, &reach) || reach.Width <= 0) return {};
+    return {(std::max)(0, int(std::floor(reach.X)) - 2), (std::max)(0, int(std::floor(reach.Y)) - 2),
+            (std::min)(cw, int(std::ceil(reach.GetRight())) + 2), (std::min)(ch, int(std::ceil(reach.GetBottom())) + 2)};
+}
+
+void show(Win& W, POINT o, bool bottom, const QuestUi& u, const hud::Seen& seen, uint64_t key, ULONGLONG now, int cw, int ch) {
+    const RECT client{o.x, o.y, o.x + cw, o.y + ch};
+    if (W.visible && key == W.key && EqualRect(&client, &W.client)) return;
     W.key = key;
-    if (!paint(W.bits, w, h, cw, ch, bottom ? ch - h : 0, bottom, u, g_anim, now)) return;
+    W.client = client;
+    const RECT r = needs(cw, ch, bottom, u, seen, g_anim, now);
+    const int x0 = r.left, y0 = r.top, w = r.right - r.left, h = r.bottom - r.top;
+    if (w <= 0 || h <= 0) { hide(W); return; }
+    if (!surface(W, w, h)) return;
+    W.key = key;
+    if (!paint(W.bits, W.w, W.h, cw, ch, POINT{x0, y0}, bottom, u, seen, g_anim, now)) return;
     BLENDFUNCTION bf{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-    POINT pos{r.left, r.top};
-    SIZE sz{w, h};
+    POINT pos{o.x + x0, o.y + y0};
+    SIZE sz{W.w, W.h};
     POINT src{0, 0};
     HDC scr = GetDC(nullptr);
     UpdateLayeredWindow(W.wnd, scr, &pos, &sz, W.mem, &src, 0, &bf, ULW_ALPHA);
@@ -660,8 +598,24 @@ void tick() {
     QuestUi u;
     quest_ui_read(&u);
     const ULONGLONG now = GetTickCount64();
+    const hud::Seen seen = hud::seen(now);
+    hud::lasting(!seen.clock.empty() || watched(u));
     const double dt = g_last ? static_cast<double>(now - g_last) : 0.0;
     g_last = now;
+    {   // a quest's note that came while she was reading: it is shown when she looks up
+        static std::wstring label, words;
+        static ULONGLONG since = 0;
+        if (u.note[0] && note_alpha(u, now) > 0) {
+            if (seen.reads) { label = u.quest; words = u.note; since = 0; }
+            else words.clear();
+        } else if (!words.empty() && !seen.reads && !u.scene && !u.box) {
+            if (!since) since = now;
+            wcsncpy_s(u.quest, label.c_str(), _TRUNCATE);
+            wcsncpy_s(u.note, words.c_str(), _TRUNCATE);
+            u.note_ms = since;
+            if (note_alpha(u, now) <= 0 && now > since + 1000) words.clear();
+        }
+    }
     g_anim.bars = step(g_anim.bars, u.scene || u.bicycle, dt, 420);
     g_anim.box = step(g_anim.box, u.box && now + 150 >= u.line_ms, dt, 200);   // after the camera has come in
     g_anim.prompt = step(g_anim.prompt, u.prompt[0] && !u.box && !u.scene, dt, 180);
@@ -671,27 +625,38 @@ void tick() {
         g_game = game_window();
         g_game_ms = now;
     }
-    const bool can = g_game && game_focused() && game_in_level() && !capture_mode() && !menu_is_open() && !map_is_open() &&
-                     !wheel_is_open();
+    const bool can = g_game && game_focused() && (game_in_level() || other_game()) && !capture_mode() && !menu_is_open() && !map_is_open() &&
+                     !wheel_is_open() && !hud::is_film(now);
     RECT cr{};
     POINT o{0, 0};
     if (can && GetClientRect(g_game, &cr) && ClientToScreen(g_game, &o) && cr.right > 0 && cr.bottom > 0) {
         const int cw = cr.right, ch = cr.bottom;
-        const float s = std::fmin(cw / 1920.0f, ch / 1080.0f);
-        const int oy = static_cast<int>((ch - 1080.0f * s) / 2);
-        const int bottom_h = static_cast<int>(oy + (u.town.mode==2?925:u.heard[0].serial?700:400) * s), top_h = static_cast<int>(oy + 240 * s);
         const int shown = quest_ui_shown(u, now);
         // what the pictures show: redrawn when any of it changes
-        uint64_t kb = mix(mix(mix(mix(u.serial, static_cast<uint64_t>(g_anim.bars * 1000)),
-                                  static_cast<uint64_t>(g_anim.box * 1000)), static_cast<uint64_t>(g_anim.prompt * 1000)),
-                          static_cast<uint64_t>(shown) + (now >= u.line_ms ? 7777 : 0));
-        uint64_t kt = mix(mix(u.serial, static_cast<uint64_t>(g_anim.bars * 1000)), static_cast<uint64_t>(g_anim.note * 1000));
-        const bool want_bottom = u.town.mode || u.heard[0].serial || u.ambient[0] || g_anim.bars > 0 || (g_anim.box > 0 && u.text[0]) || (g_anim.prompt > 0 && u.prompt[0]);
-        kt = mix(mix(kt, static_cast<uint64_t>(g_anim.impact * 1000)), static_cast<uint64_t>(u.skip_hold * 1000));
-        const bool want_top = g_anim.bars > 0 || g_anim.note > 0 || g_anim.impact > 0 || u.skip_hold > 0.0f;
-        if (want_bottom) show(g_bottom, RECT{o.x, o.y + ch - bottom_h, o.x + cw, o.y + ch}, true, u, kb | 1, now, cw, ch);
+        const uint64_t both = mix(mix(mix(u.serial, seen.of), static_cast<uint64_t>(keys::device())), static_cast<uint64_t>(g_anim.bars * 1000));
+        const uint64_t kb = mix(mix(mix(both, static_cast<uint64_t>(g_anim.box * 1000)), static_cast<uint64_t>(g_anim.prompt * 1000)),
+                                static_cast<uint64_t>(shown) + (now >= u.line_ms ? 7777 : 0) + static_cast<uint64_t>(seen.said.done * 200) * 100000 +
+                                    (u.ai && u.ai_show > 1 && now - u.ai_ms < 6300 ? (now - u.ai_ms) / 90 * 10000000 : 0));      // the companion's name goes by the clock
+        const uint64_t kt = mix(mix(mix(both, static_cast<uint64_t>(g_anim.note * 1000)), static_cast<uint64_t>(g_anim.impact * 1000)),
+                                static_cast<uint64_t>(u.skip_hold * 1000) + static_cast<uint64_t>(seen.note.empty() ? 0 : seen.note_age * 60) * 10000);
+        const bool want_bottom = u.town.mode || u.heard[0].serial || u.ambient[0] || g_anim.bars > 0 || (g_anim.box > 0 && u.text[0]) || (g_anim.prompt > 0 && u.prompt[0]) ||
+                                 seen.speaks || seen.has_panel || !seen.keys.empty() || (u.ai && u.ai_show);
+        const bool want_top = g_anim.bars > 0 || g_anim.note > 0 || g_anim.impact > 0 || u.skip_hold > 0.0f || !seen.note.empty() || !seen.clock.empty() || watched(u);
+        const bool list = !u.scene && !u.box && (seen.has_panel || u.town.mode == 2 || u.town.mode == 4);
+        if (list) {                                  // the mouse on it
+            static int on = -1;
+            hud::Hand h;
+            float x = 0, y = 0;
+            pointer_lend();
+            const bool out = pointer_take(&x, &y, &h.clicks, &h.backs, &h.notches);
+            if (out) h.row = quest_ui_row_at(x, y);
+            h.moved = h.row != on && h.row >= 0;
+            on = h.row;
+            hud::hand_on(h);
+        } else g_rows.clear();
+        if (want_bottom) show(g_bottom, o, true, u, seen, kb | 1, now, cw, ch);
         else hide(g_bottom);
-        if (want_top) show(g_top, RECT{o.x, o.y, o.x + cw, o.y + top_h}, false, u, kt | 1, now, cw, ch);
+        if (want_top) show(g_top, o, false, u, seen, kt | 1, now, cw, ch);
         else hide(g_top);
         if (!g_logged && (want_bottom || want_top)) {
             g_logged = true;
@@ -748,7 +713,7 @@ LRESULT CALLBACK fade_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
 
 LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
-        case WM_TIMER: tick(); return 0;
+        case WM_TIMER: shortage::spare(shortage::Pages, tick); return 0;
         case WM_PAINT: ValidateRect(h, nullptr); return 0;
         case WM_ERASEBKGND: return 1;
         case WM_NCHITTEST: return HTTRANSPARENT;
@@ -795,22 +760,26 @@ DWORD WINAPI ui_thread(LPVOID) {
 }  // namespace
 
 void quest_ui_publish(const QuestUi& u) {
-    AcquireSRWLockExclusive(&g_lock);
+    const shortage::Hold hold(g_lock);
     g_shared = u;
-    ReleaseSRWLockExclusive(&g_lock);
 }
 
 void quest_ui_read(QuestUi* u) {
-    AcquireSRWLockShared(&g_lock);
+    const shortage::Hold hold(g_lock, true);
     *u = g_shared;
-    ReleaseSRWLockShared(&g_lock);
 }
 
-float quest_ui_fade(const QuestUi& u, ULONGLONG now) {
+static float fade_alone(const QuestUi& u, ULONGLONG now) {
     if (u.fade_len <= 0 || now >= u.fade_ms + static_cast<ULONGLONG>(u.fade_len)) return u.fade_to;
     if (now <= u.fade_ms) return u.fade_from;
     const float t = static_cast<float>(now - u.fade_ms) / static_cast<float>(u.fade_len);
     return u.fade_from + (u.fade_to - u.fade_from) * t;
+}
+float quest_ui_fade(const QuestUi& u, ULONGLONG now) {
+    const float f = fade_alone(u, now);
+    if (!u.blink_ms || now < u.blink_ms || now >= u.blink_ms + BLINK_OVER) return f;
+    const float t = static_cast<float>(now - u.blink_ms);
+    return (std::max)(f, t < BLINK_DARK ? t / BLINK_DARK : t <= BLINK_LIGHTER ? 1.0f : (BLINK_OVER - t) / (BLINK_OVER - BLINK_LIGHTER));
 }
 
 // The typewriter: a character a step, a little pause after a full stop or a comma.
@@ -840,16 +809,36 @@ void quest_ui_start() {
     if (t) CloseHandle(t);
 }
 
-bool quest_ui_render_test(const QuestUi& u, ULONGLONG now, void* bits, int w, int h) {
+int quest_ui_row_at(float x, float y) {
+    for (size_t i = 0; i < g_rows.size(); ++i) if (g_rows[i].Contains(x, y)) return int(i);
+    return -1;
+}
+
+static Anim settled(const QuestUi& u, ULONGLONG now) {
     Anim a;
     a.bars = (u.scene || u.bicycle) ? 1.0f : 0.0f;
     a.box = u.box ? 1.0f : 0.0f;
     a.prompt = u.prompt[0] && !u.box && !u.scene ? 1.0f : 0.0f;
     a.note = note_alpha(u, now);
     a.impact = impact_alpha(u, now);
+    return a;
+}
+
+bool quest_ui_window_test(const QuestUi& u, ULONGLONG now, int w, int h, bool bottom, RECT* at, std::vector<uint32_t>* picture) {
+    const Anim a = settled(u, now);
+    const hud::Seen seen = hud::seen(hud::clock_ms());
+    *at = needs(w, h, bottom, u, seen, a, now);
+    const int pw = at->right - at->left, ph = at->bottom - at->top;
+    picture->assign(static_cast<size_t>(pw) * ph, 0);
+    return pw <= 0 || ph <= 0 || paint(picture->data(), pw, ph, w, h, POINT{at->left, at->top}, bottom, u, seen, a, now);
+}
+
+bool quest_ui_render_test(const QuestUi& u, ULONGLONG now, void* bits, int w, int h) {
+    const Anim a = settled(u, now);
+    const hud::Seen seen = hud::seen(hud::clock_ms());
     std::vector<uint32_t> part(static_cast<size_t>(w) * h);
-    if (!paint(bits, w, h, w, h, 0, true, u, a, now)) return false;
-    if (!paint(part.data(), w, h, w, h, 0, false, u, a, now)) return false;
+    if (!paint(bits, w, h, w, h, POINT{0, 0}, true, u, seen, a, now)) return false;
+    if (!paint(part.data(), w, h, w, h, POINT{0, 0}, false, u, seen, a, now)) return false;
     uint32_t* out = static_cast<uint32_t*>(bits);
     for (size_t i = 0; i < part.size(); ++i) {   // the top part over the bottom one (premultiplied "over")
         const uint32_t s = part[i];

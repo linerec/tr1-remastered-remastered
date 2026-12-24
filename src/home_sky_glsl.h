@@ -8,7 +8,7 @@
 //   photographed skies), and its clouds at every other hour: what differs from the photograph's clear sky is cloud
 //   (or the far land painted in), and keeps its shape and its shading, relit by the ratio of the light falling on a
 //   cloud now to the light at the photographed hour (sun and sky, a phase function for the silver lining), the
-//   cloud layers of GTA V lit by its time cycle;
+//   cloud layers lit by a time cycle;
 // - the sun's and the moon's discs, the stars turning round the pole;
 // - the far sea: the sky mirrored by Fresnel's law, its body's colour, the sun's or the moon's glitter path from
 //   a rough surface (a Gaussian of the wave slopes, rougher in the rain), the game's moving sea layers kept as detail;
@@ -20,7 +20,7 @@ namespace sky_glsl {
 const char* const kGlsl = R"GLSL(
 uniform sampler2D uAtmLut;     // the air now (rows of the lower half) and at the photographed hour (upper half)
 uniform sampler2D uAtmPhoto;   // the photograph's clear sky (rgb, an sRGB texture) and its clouds blurred (a)
-uniform vec4 uAtm[15];
+uniform vec4 uAtm[21];
 #define ATM_ON uAtm[0]     // x on, y the photograph's share, z overcast, w snow rather than rain
 #define ATM_SUN uAtm[1]    // xyz toward the sun (world, y down), w its disc
 #define ATM_SUNC uAtm[2]   // rgb the sunlight (exposed), w seconds
@@ -29,13 +29,19 @@ uniform vec4 uAtm[15];
 #define ATM_AMB uAtm[5]    // rgb the sky's light on a cloud (exposed), w the stars' turn (radians)
 #define ATM_AMBP uAtm[6]   // rgb the same at the photographed hour, w the town's glow
 #define ATM_SUNP uAtm[7]   // rgb the photographed sunlight, w the sea's roughness (0 calm .. 1 storm)
-#define ATM_PSUN uAtm[8]   // xyz toward the photographed sun
+#define ATM_PSUN uAtm[8]   // xyz toward the photographed sun, w which day it is (where its clouds are)
 #define ATM_LANDR uAtm[9]  // rgb the far land's light now over then
 #define ATM_DECK uAtm[10]  // rgb the overcast's colour (exposed)
 #define ATM_POLE uAtm[11]  // xyz the stars' pole
-#define ATM_PTAB uAtm[12]  // the photograph's table: x its first azimuth, y its top elevation, z its bottom
+#define ATM_PTAB uAtm[12]  // the photograph's table: x its first azimuth, y its top elevation, z its bottom; w how many of its clouds are there today, 0..1
 #define ATM_LAND uAtm[13]  // the land painted in: x, y its azimuths, z their fade, w up to (degrees)
 #define ATM_CLOUD uAtm[14] // rgb the photographed clouds' mean colour (linear)
+#define ATM_COMET uAtm[15] // xyz toward the comet (almanac.h), w its light (0 none)
+#define ATM_GAS uAtm[16]   // xyz toward the end of its blue tail of gas
+#define ATM_DUST uAtm[17]  // xyz toward the end of its tail of dust, w how far that one bends (radians)
+#define ATM_PHASE uAtm[18] // xyz toward the sun as the moon has it (its phase), w fog
+#define ATM_FOG uAtm[20]   // rgb what one sees of fog, w how much of it lies overhead (optical depth)
+#define ATM_SHADE uAtm[19] // xyz the earth's shadow from the moon's middle, w its radius: both in the moon's
 
 vec2 rk_atmo_uv(vec3 d, float upper) {
     float u = atan(d.x, d.z) * .15915494;
@@ -94,6 +100,13 @@ float rk_afbm(vec2 p) {
     for (int i = 0; i < 4; ++i) { s += a * rk_anoise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= .5; }
     return s / .9375;
 }
+// Not every day has all the clouds of the photograph: another part of them each day (year_air.h clouds_there).
+float rk_today(vec3 d) {
+    if (ATM_PTAB.w > .99) return 1.;
+    vec2 p = d.xz / (max(-d.y, 0.) + .35) * 1.3 + vec2(ATM_PSUN.w * 7.31, ATM_PSUN.w * 3.17);
+    float n = rk_anoise(p) * .68 + rk_anoise(p * 2.6 + 5.2) * .32, e = 1.05 - 1.1 * ATM_PTAB.w;
+    return smoothstep(e - .16, e + .16, n);
+}
 // the overcast deck toward d (n: its thickness there, 0..1)
 vec3 rk_deck(vec3 d, out float n) {
     float el = max(-d.y, 0.);
@@ -120,15 +133,53 @@ vec3 rk_atm_stars(vec3 d) {
     float tw = .75 + .25 * sin(ATM_SUNC.w * (3. + 5. * h2) + h3 * 40.);
     return mix(vec3(.75, .85, 1.), vec3(1., .9, .75), h2) * star * (.12 + 2.6 * mag) * tw * k;
 }
+// Hale-Bopp, spring 1997: a star with a blue tail of gas straight away from the sun and a broad pale one of dust that
+// lags behind. Worked out on the flat sky round its head, in radians.
+vec3 rk_atm_comet(vec3 d) {
+    float k = ATM_COMET.w * smoothstep(.01, .16, -d.y);
+    float c = dot(d, ATM_COMET.xyz);
+    if (k <= 0. || c < .82) return vec3(0.);
+    vec3 h = ATM_COMET.xyz, up = normalize(ATM_GAS.xyz - h * dot(ATM_GAS.xyz, h)), side = cross(h, up);
+    vec3 e = ATM_DUST.xyz - h * dot(ATM_DUST.xyz, h);
+    float lean = atan(dot(e, side), dot(e, up)), far = asin(clamp(length(e), 0., 1.)), gas = acos(clamp(dot(ATM_GAS.xyz, h), -1., 1.));
+    vec2 p = vec2(dot(d, side), dot(d, up)) / max(c, .1);
+    float r = length(p), a = atan(p.x, p.y);
+    float n = rk_anoise(vec2(a * 38., r * 9.)) * .6 + rk_anoise(vec2(a * 90., r * 14.)) * .4;
+    vec3 col = vec3(1., .95, .84) * (1.5 * exp(-r * r / 5.0e-6) + .55 * exp(-r / .0042) + .05 * exp(-r / .016));
+    float bend = lean - ATM_DUST.w * (1. - r / far);
+    float w = .105 + .10 * r / far, q = (a - bend) / w;
+    col += vec3(1., .90, .74) * exp(-q * q) * .46 * exp(-r / far * 2.3) * smoothstep(1.15, .35, r / far) * smoothstep(0., .012, r) * (.8 + .35 * n);
+    float t = a * r / (.0030 + .032 * r);
+    col += vec3(.34, .58, 1.) * exp(-t * t) * .24 * exp(-r / gas * 1.6) * smoothstep(1.15, .4, r / gas) * smoothstep(0., .01, r) * (.45 + n);
+    return col * k;
+}
+// The moon of that night: lit from where the sun is, its seas, the earth's shadow creeping over it in March and September.
+vec3 rk_atm_moon(vec3 d) {
+    const float R = .0095;
+    vec3 M = ATM_MOON.xyz, p = d - M * dot(d, M);
+    if (dot(d, M) < 0.) return vec3(0.);
+    float r = length(p) / R, full = .5 - .5 * dot(M, ATM_PHASE.xyz);
+    float under = length(ATM_SHADE.xyz), dark = clamp((ATM_SHADE.w + 1. - under) * .5, 0., 1.);
+    vec3 c = vec3(.55, .65, .85) * .05 * full * (1. - dark) * exp(-r * R * 25.);
+    if (r < 1.1) {
+        vec3 q = p / R, n = q - M * sqrt(max(0., 1. - r * r));
+        vec3 up = normalize(ATM_POLE.xyz - M * dot(ATM_POLE.xyz, M)), side = cross(M, up);
+        vec2 m = vec2(dot(q, side), dot(q, up)) * (1. + .16 * r * r);
+        float sea = rk_afbm(m * 1.7 + vec2(3.1, 7.7)), tone = mix(1., .60, smoothstep(.44, .60, sea)) * (.92 + .16 * rk_anoise(m * 9.));
+        vec3 s = vec3(.80, .83, .88) * tone * (smoothstep(-.02, .16, dot(n, ATM_PHASE.xyz)) + .010);
+        float e = length(q - ATM_SHADE.xyz), in_ = 1. - smoothstep(ATM_SHADE.w - .22, ATM_SHADE.w + .06, e);
+        vec3 red = mix(vec3(.20, .035, .010), vec3(.62, .17, .055), smoothstep(.1, 1., e / ATM_SHADE.w)) * tone;
+        c += mix(s, red, in_) * (1. - smoothstep(1. - .0011 / R, 1. + .0006 / R, r));
+    }
+    return c * ATM_MOON.w;
+}
 vec3 rk_atm_lights(vec3 d) {
     float a = acos(clamp(dot(d, ATM_SUN.xyz), -1., 1.));
     const float R = .0075;
     float q = clamp(a / R, 0., 1.);
     float disc = (1. - smoothstep(.85, 1.1, a / R)) * (.6 + .4 * sqrt(1. - q * q));
     vec3 c = ATM_SUNC.rgb * (disc * 60. + 1.4 * exp(-a * 80.)) * ATM_SUN.w;
-    float m = acos(clamp(dot(d, ATM_MOON.xyz), -1., 1.));
-    c += (vec3(.86, .9, .96) * (1. - smoothstep(.0085, .0105, m)) * .8 + vec3(.55, .65, .85) * .05 * exp(-m * 25.)) * ATM_MOON.w;
-    return c;
+    return ATM_MOON.w > 0. ? c + rk_atm_moon(d) : c;
 }
 // A light's glitter path on the sea toward d (down): a rough surface's facets (Beckmann's slopes, m), each a mirror
 // (Fresnel), the light l of colour lc. Long down the sea under a low light, as the slopes that send it to the eye
@@ -142,10 +193,10 @@ vec3 rk_glitter(vec3 d, vec3 l, vec3 lc, float m) {
 }
 // the far sea below the horizon (d), det: the game's moving sea as a brightness ratio
 vec3 rk_atm_sea(vec3 d, float det) {
-    float dep = max(d.y, 1e-4);
+    float dep = clamp(d.y, 1e-4, 1.);
     vec3 r = vec3(d.x, -d.y, d.z);
     float F = .02 + .98 * pow(1. - dep, 5.);
-    vec3 refl = mix(rk_atmo(r), ATM_CLOUD.rgb * rk_cloud_ratio(r), rk_atm_photo(r).a * .6 * (1. - ATM_ON.z));
+    vec3 refl = mix(rk_atmo(r), ATM_CLOUD.rgb * rk_cloud_ratio(r), rk_atm_photo(r).a * .6 * (1. - ATM_ON.z) * rk_today(r));
     float n;
     refl = mix(refl, rk_deck(r, n) * .9, ATM_ON.z);
     vec3 body = (ATM_AMB.rgb + ATM_SUNC.rgb * .15 * max(0., -ATM_SUN.y)) * vec3(.03, .075, .10);
@@ -175,15 +226,22 @@ vec3 rk_atm_sky(vec3 c0, vec3 d, float det) {
         a = rk_cloud_a(P, rk_atm_photo(d).rgb);
         float sd = degrees(acos(clamp(dot(d, ATM_PSUN.xyz), -1., 1.)));
         a *= smoothstep(6., 14., sd) * mix(smoothstep(.3, 2.5, degrees(el)), 1., land);
-        vec3 sky = rk_atmo(d) + rk_atm_lights(d) + rk_atm_stars(d);
+        if (a * (1. - land) > 0.) a *= mix(rk_today(d), 1., land);
+        a *= 1. - ATM_COMET.w * smoothstep(.80, .93, dot(d, ATM_COMET.xyz));   // (the photograph's clouds would stand there every night)
+        vec3 sky = rk_atmo(d) + rk_atm_lights(d) + rk_atm_stars(d) + rk_atm_comet(d);
         col = mix(sky, mix(P * rk_cloud_ratio(d), P * ATM_LANDR.rgb, land), a);
         if (ATM_ON.z > 0.) {
             float n;
             vec3 deck = rk_deck(d, n);
-            col = mix(col, deck, clamp(ATM_ON.z * (1.25 - .5 * n), 0., 1.) * (1. - land * a * .5));   // (the far hills in the mist)
+            col = mix(col, deck, clamp(ATM_ON.z * (1.25 - .5 * n), 0., 1.) * (1. - land * a * .5 * (1. - ATM_PHASE.w)));   // (the far hills in the mist)
         }
     } else {
         col = mix(rk_atm_sea(d, det), P * ATM_LANDR.rgb, land);
+    }
+    if (ATM_FOG.w > 0.) {     // fog: its own pale light, whole at the horizon, thinner overhead, brighter about the sun
+        float s = max(dot(d, ATM_SUN.xyz), 0.);
+        vec3 mist = ATM_FOG.rgb * (1. + .10 * max(el, 0.) + .16 * pow(s, 6.) * exp(-ATM_FOG.w * .5));
+        col = mix(col, mist, 1. - exp(-ATM_FOG.w / max(el, .02)));
     }
     // the town's lights on the air over it (more on a low cloud), and on the sea near the horizon
     col += vec3(1., .52, .22) * ATM_AMBP.w * exp(-abs(el) * (el > 0. ? 9. : 30.)) * (.35 + .65 * ATM_ON.z) * (.25 + .75 * rk_atm_land_az(d));
@@ -195,6 +253,7 @@ vec3 rk_atm_haze(vec3 Pb, vec3 d) {
     vec3 ratio = mix(clamp(rk_atmo(dd) / max(rk_atmo_p(dd), vec3(1e-6)), 0., 8.), ATM_LANDR.rgb, rk_atm_land(d));
     float n;
     vec3 c = mix(Pb * ratio, rk_deck(dd, n) * .85, ATM_ON.z * .9);
+    c = mix(c, ATM_FOG.rgb, smoothstep(0., .22, ATM_PHASE.w));
     return mix(c, Pb, ATM_ON.y);
 }
 )GLSL";

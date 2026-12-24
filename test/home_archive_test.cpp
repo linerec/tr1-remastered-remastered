@@ -38,6 +38,14 @@ int main(){
     HANDLE broken=CreateFileW(path(dir,first).c_str(),GENERIC_WRITE,0,nullptr,TRUNCATE_EXISTING,0,nullptr);
     assert(broken!=INVALID_HANDLE_VALUE);CloseHandle(broken);
     assert(!read(dir,first,&b,sizeof(b)) && list(dir).size()==1);
+    // As many errands as the town will ever have may be done, and she may wear any of the game's 45 outfits: the save is
+    // not refused for it.
+    const auto second=h.id;
+    h.done=5;h.outfit=15;
+    assert(append(dir,a) && a.unpack(h.id,f,s));
+    assert(DeleteFileW(path(dir,h.id).c_str()));
+    h.done=h.outfit=0;
+    h.id=second;
     Channel c;
     c.begin(dir);
     assert(c.post(c.generation,first) && !c.post(c.generation,create));

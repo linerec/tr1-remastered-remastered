@@ -171,6 +171,7 @@ uniform vec4 uOScene;      // xy the scene copy's viewport corner, zw its size
 uniform vec4 uOMaskO;      // xy the sea map's corner (world xz), zw 1 / its size
 uniform vec4 uOSink;       // x the sea's level (world y), y from how far (units), z how far under the level (units),
                           // w the old water's dark body under the level (units: sunk at any distance)
+uniform vec4 uODry;
 out vec4 fragColor;
 void main() {
     ivec2 at = ivec2(gl_FragCoord.xy - uOScene.xy);
@@ -182,6 +183,7 @@ void main() {
     vec3 w = vec3(uOV[0].w, uOV[1].w, uOV[2].w) + q.x * uOV[0].xyz + q.y * uOV[1].xyz + q.z * uOV[2].xyz;
     bool body = abs(w.y - (uOSink.x + uOSink.w)) < 12.0;
     if (w.y < uOSink.x + uOSink.z || (length(q) < uOSink.y && !body)) discard;
+    if (w.x > uODry.x && w.z > uODry.y && w.x < uODry.z && w.z < uODry.w) discard;
     if (texture(uOMask, (w.xz - uOMaskO.xy) * uOMaskO.zw).r < 0.5) discard;   // (no sea drawn there)
     fragColor = vec4(0.0);
     gl_FragDepth = 1.0;
@@ -246,8 +248,9 @@ vec3 rk_ocean_spec(vec3 ray, vec3 n, vec3 l, vec3 lc, float m2) {
     return lc * (F * D / (4.0 * max(dot(n, v), 0.05))) * smoothstep(-0.05, 0.1, nl);
 }
 float rk_ofbm(vec2 p) { return rk_anoise(p) * 0.55 + rk_anoise(p * 2.13 + 7.1) * 0.3 + rk_anoise(p * 4.7 + 3.3) * 0.15; }
+uniform vec4 uODry;        // world x0 z0 x1 z1: a hull keeps the sea out of there
 void main() {
-    if (vM.x < 0.5) discard;
+    if (vM.x < 0.5 || (vW.x > uODry.x && vW.z > uODry.y && vW.x < uODry.z && vW.z < uODry.w)) discard;
     vec3 cam = uOCam.xyz;
     vec3 v = vW - cam;
     float d = length(v);
@@ -269,12 +272,13 @@ void main() {
     vec3 n = normalize(vec3(-sl.x, -1.0, -sl.y));
     if (!gl_FrontFacing) n = -n;
     vec3 V = -ray;
-    float nv = max(dot(n, V), 1e-3);
+    float nv = clamp(dot(n, V), 1e-3, 1.0);
     // the far sea: rough at the grazing look, its glitter wide
     float F = 0.02 + 0.98 * pow(1.0 - nv, 5.0) / (1.0 + 6.0 * var);
     vec3 r = reflect(ray, n);
     r = normalize(vec3(r.x, min(r.y, -0.004), r.z));
-    vec3 sky = rk_ocean_sky(r);
+    float dim = smoothstep(0.0, 0.22, ATM_PHASE.w);   // in fog the mirror shows fog, and nothing is seen through the water
+    vec3 sky = mix(rk_ocean_sky(r), ATM_FOG.rgb, dim);
     // the water itself: its own colour (the light it scatters back) and, where it is shallow, the sea bed through it
     vec3 body = (ATM_AMB.rgb + ATM_SUNC.rgb * 0.15 * max(0.0, -ATM_SUN.y) + ATM_MOONC.rgb * 0.05) * vec3(0.030, 0.078, 0.096);
     vec2 suv = (gl_FragCoord.xy - uOScene.xy) / uOScene.zw;
@@ -290,7 +294,7 @@ void main() {
     if (seen > 0.2) {
         vec3 T = exp(-thick * vec3(0.46, 0.075, 0.055));
         vec3 bed = max(rk_dec(textureLod(uOSceneCol, ruv, 0.0).rgb) - uOFog.rgb * (1.0 - seen), vec3(0.0)) / seen;
-        refr = mix(body, bed * T + body * (1.0 - T), smoothstep(0.2, 0.6, seen));
+        refr = mix(body, bed * T + body * (1.0 - T), smoothstep(0.2, 0.6, seen) * (1.0 - dim));
     }
     vec3 col = sky * F + refr * (1.0 - F);
     // the sun's and the moon's glitter, as rough as the waves this pixel covers
@@ -340,7 +344,7 @@ vec3 rk_ocean_air(vec3 ray) {
     vec3 dd = normalize(vec3(ray.x, -0.025, ray.z));
     float n;
     vec3 c = mix(rk_atmo(dd), rk_deck(dd, n) * 0.85, ATM_ON.z * 0.9);
-    return mix(c, rk_atm_photo(dd).rgb, ATM_ON.y);
+    return mix(mix(c, rk_atm_photo(dd).rgb, ATM_ON.y), ATM_FOG.rgb, smoothstep(0.0, 0.22, ATM_PHASE.w));
 }
 )GLSL";
 }   // namespace ocean_glsl

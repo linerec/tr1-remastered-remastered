@@ -64,19 +64,19 @@ struct Panel {
             swprintf_s(s,L"%04u-%02u-%02u     %02u:%02u:%02u       %ls %d",t.wYear,t.wMonth,t.wDay,
                 t.wHour,t.wMinute,t.wSecond,ko?L"\uad6c\uc5ed":L"Room",a.room);
             say(s,y+line/3,chosen?gold:paper);
-            swprintf_s(s,ko?L"%u\uc77c\ucc28  %02u:%02u     \uccb4\ub825 %d%%     \uc9c0\uc5ed \uc758\ub8b0 %d/4":
-                L"Day %u  %02u:%02u     HP %d%%     Local jobs %d/4",
+            swprintf_s(s,ko?L"%u\uc77c\ucc28  %02u:%02u     \uccb4\ub825 %d%%     \uc9c0\uc5ed \uc758\ub8b0 %d":
+                L"Day %u  %02u:%02u     HP %d%%     Local jobs %d",
                 a.minute/1440+1,(a.minute/60)%24,a.minute%60,(a.hp+9)/10,a.done);
             say(s,y+line*2/3,muted);
         }
         const int foot=h-top-line;
         if(confirm){
             say(ko?L"\ubd88\ub7ec\uc624\uba74 \uc800\uc7a5\ud558\uc9c0 \uc54a\uc740 \uc9c4\ud589\uc744 \uc783\uc2b5\ub2c8\ub2e4.":L"Loading discards unsaved progress.",foot+line/3,gold);
-            say(ko?L"Enter   \ubd88\ub7ec\uc624\uae30       Esc   \ucde8\uc18c":L"Enter   Load save       Esc   Cancel",foot+line*2/3,paper);
+            say((keys::name(L"Enter",keys::PadA)+(ko?L"   \ubd88\ub7ec\uc624\uae30       ":L"   Load save       ")+keys::name(L"Esc",keys::PadB)+(ko?L"   \ucde8\uc18c":L"   Cancel")).c_str(),foot+line*2/3,paper);
         }else{
             wchar_t s[90];
-            swprintf_s(s,L"%d / %d      %ls",index+1,int(files.size())+1,ko?L"\u2191 \u2193   \uc120\ud0dd       Enter   \ud655\uc778       Esc   \uc9c0\ub3c4":
-                L"Up / Down   Select      Enter   OK      Esc   Map");
+            swprintf_s(s,ko?L"%d / %d      \u2191 \u2193   \uc120\ud0dd       %ls   \ud655\uc778       %ls   \uc9c0\ub3c4":L"%d / %d      \u2191 \u2193   Select      %ls   OK      %ls   Map",
+                index+1,int(files.size())+1,keys::name(L"Enter",keys::PadA).c_str(),keys::name(L"Esc",keys::PadB).c_str());
             say(s,foot+line/2,mint);
         }
     }

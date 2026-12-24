@@ -1,4 +1,4 @@
-// GTA-style Population Manager, single-owner native TR1 item-slot pooler,
+// Population Manager, single-owner native TR1 item-slot pooler,
 // bounded per-area Simulation LOD tiers (0..3), analytical route catch-up,
 // approaching-route cell-exit wake scheduling, min-heap due events, and
 // immutable PopulationSnapshot (docs/ENGINE_SCALE.md Sections 3.2, 3.4, 3.5).

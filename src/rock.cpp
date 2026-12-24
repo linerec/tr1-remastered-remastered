@@ -24,33 +24,70 @@
 // Settings: the Graphics panel (Customize, the Graphics row, Enter; or [rock] key) and the World panel it opens change
 // them live while the game waits behind them, and save them to [rock] in trr.ini when Graphics closes. The look's ten values match the browser tuning
 // sample; presets: custom (trr.ini), default, rough cliffs, subtle, near original.
+#include "home_tone.h"
+#include "screen_film.h"
 #include "common.h"
-#include "game_tr1.h"
+#include "film_menu.h"
+#include "engine.h"
 #include "junctions.h"
 #include "testctl.h"
 #include "room_visibility.h"
 #include "model.h"
 #include "relief.h"
 #include "rock_tex.h"
+#include "rock_tex2.h"
 #include "sha256.h"
 #include "swap_pick.h"
+#include "stage_images.h"
+#include "stages.h"
 #include "wide_tex.h"
 #include "home_props.h"
+#include "house_doors.h"
 #include "grip.h"
 #include "home_daylight.h"
 #include "home_land.h"
+#include "land_tiles.h"
+#include "stall.h"
+#include "mist_volume.h"
 #include "home_weather.h"
 #include "sky_atmo.h"
+#include "sky_events.h"
 #include "home_sky_glsl.h"
 #include "ocean_spec.h"
 #include "home_ocean_glsl.h"
 #include "weather.h"
+#include "year.h"
+#include "city_fame.h"
+#include "year_post.h"
 #include "snow_tracks.h"
 #include "home_objectives.h"
 #include "dialogue_pose.h"
 #include "vehicle_render.h"
 #include "home_stability.h"
+#include "look.h"
+#include "menu_words.h"
 #include "editor.h"
+#include "city_gl.h"
+#include "card_clock.h"
+#include "mem_note.h"
+#include "shortage.h"
+#include "governor.h"
+#include "city_rooms.h"
+#include "city_nods.h"
+#include "city_game.h"
+#include "film_home.h"
+#include "home_gate.h"
+#include "film_play.h"
+#include "film_shoot.h"
+#include "film_stage.h"
+#include "machines.h"
+#include "city_mind_play.h"
+#include "city_people.h"
+#include "city_sound.h"
+#include "year_show.h"
+#include "country_floor.h"
+#include "country_join.h"
+#include "country_year.h"
 
 #include <algorithm>
 #include <atomic>
@@ -60,6 +97,8 @@
 #include <cstdio>
 #include <cstring>
 #include <deque>
+#include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <new>
@@ -71,6 +110,11 @@
 #include <vector>
 
 namespace trmod {
+// (city_rooms_gl.h, machine_gl.h and year_gl.h do not go together with what is in here)
+namespace roomgl { int ahead(city::Loader); }
+namespace machgl { int ahead(city::Loader); }
+namespace yeargl { int ahead(city::Loader); }
+namespace tr1 = both;            // (what is read of the engine, in the game that is on: engine.h)
 namespace {
 
 // ------------------------------------------------------------------------------------------------ GL declarations
@@ -138,6 +182,7 @@ constexpr int kFogNoiseUnit = 11;  // the cold fog's tiling noise
 constexpr int kReliefUnit = 22;    // the relief maps of masonry and carvings (above the picture's 18..21)
 constexpr int kFogAirUnit = 23;    // the rooms' air (where the light shafts can go)
 constexpr int kSkyTopUnit = 32;    // Lara's Home: the topmost surface over each column (the weather's snow)
+constexpr int kPavedUnit = 33;     // Lara's Home: what one walks on in the country, and where it is a road (GYM.LND)
 constexpr GLenum GL_REPEAT = 0x2901;
 constexpr GLenum GL_TEXTURE_2D = 0x0DE1;
 constexpr GLenum GL_R8 = 0x8229;
@@ -191,6 +236,7 @@ struct Gl {
     void(RK_API* ProgramUniformMatrix4fv)(GLuint, GLint, GLsizei, GLboolean, const GLfloat*) = nullptr;
     void(RK_API* PatchParameteri)(GLenum, GLint) = nullptr;
     void(RK_API* TexImage3D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*) = nullptr;
+    void(RK_API* TexSubImage3D)(GLenum, GLint, GLint, GLint, GLint, GLsizei, GLsizei, GLsizei, GLenum, GLenum, const void*) = nullptr;
     void(RK_API* ActiveTexture)(GLenum) = nullptr;
     void(RK_API* BindBuffer)(GLenum, GLuint) = nullptr;
     GLboolean(RK_API* IsProgram)(GLuint) = nullptr;
@@ -247,6 +293,9 @@ struct Gl {
     // zero-GS grass pass (SSBO + glDrawArraysIndirect)
     void(RK_API* VertexAttribPointer)(GLuint, GLint, GLenum, GLboolean, GLsizei, const void*) = nullptr;
     void(RK_API* EnableVertexAttribArray)(GLuint) = nullptr;
+    void(RK_API* GetVertexAttribiv)(GLuint, GLenum, GLint*) = nullptr;
+    void(RK_API* GetVertexAttribPointerv)(GLuint, GLenum, void**) = nullptr;
+    void(RK_API* VertexAttribIPointer)(GLuint, GLint, GLenum, GLsizei, const void*) = nullptr;
     void(RK_API* GenBuffers)(GLsizei, GLuint*) = nullptr;
     void(RK_API* DeleteBuffers)(GLsizei, const GLuint*) = nullptr;
     void(RK_API* BufferData)(GLenum, ptrdiff_t, const void*, GLenum) = nullptr;
@@ -261,6 +310,7 @@ struct Gl {
     void(RK_API* GameDisable)(GLenum) = nullptr;
     void(RK_API* GameBlendFunc)(GLenum, GLenum) = nullptr;
     void(RK_API* GameDepthMask)(GLboolean) = nullptr;
+    void(RK_API* GameClear)(unsigned) = nullptr;
     void(RK_API* GameViewport)(GLint, GLint, GLsizei, GLsizei) = nullptr;
     BOOL(WINAPI* SwapBuffers)(HDC) = nullptr;
     void(RK_API* Finish)() = nullptr;
@@ -279,6 +329,7 @@ constexpr uint32_t EXE_GL_USEPROGRAM = 0xC6AB7E8;
 constexpr uint32_t EXE_GL_UNIFORM4FV = 0xC6AB898;
 constexpr uint32_t EXE_GL_UNIFORM1IV = 0xC6AB8C8;
 constexpr uint32_t EXE_GL_UNIFORMMATRIX4FV = 0xC6AB8E0;
+constexpr uint32_t EXE_GL_BINDFRAMEBUFFER = 0xC6AB8A0;
 constexpr uint32_t EXE_IAT_DRAWELEMENTS = 0x66438;
 // More of its imports (opengl32 / gdi32), so the GL state it sets is known without asking GL (a glGet waits for the
 // driver's thread on most drivers) and the end of every frame is seen.
@@ -287,6 +338,7 @@ constexpr uint32_t EXE_IAT_DISABLE = 0x66440;
 constexpr uint32_t EXE_IAT_BLENDFUNC = 0x66478;
 constexpr uint32_t EXE_IAT_DEPTHMASK = 0x66490;
 constexpr uint32_t EXE_IAT_VIEWPORT = 0x664B0;
+constexpr uint32_t EXE_IAT_CLEAR = 0x66400;
 constexpr uint32_t EXE_IAT_SWAPBUFFERS = 0x66008;
 constexpr uint32_t EXE_SWAP_INTERVAL = 0xF0B70;   // int32: the wglSwapIntervalEXT value the game set last (0xF7FE)
 
@@ -329,7 +381,7 @@ Settings g_set;
 // cards), the per-pixel shape normal (one height lookup with screen derivatives instead of three), the cracks, the
 // triplanar texture and the fine detail. Each tier is its own set of shaders (#define RK_Q), so the work left out is
 // not in them at all. Auto picks a tier from the graphics card, then measures the card's time per frame (timestamps)
-// in a level and steps down while it is slower than about 45 frames a second. Lowest is for older built-in graphics:
+// in a level and steps down while it cannot hold the monitor's rate, 60 a second at most. Lowest is for older built-in graphics:
 // the shapes barely tessellated, no bumps of its own on the rock (its colour patches stay), no water waves, a small
 // air volume, the cheapest picture finish. The shaders' RK_Q is the tier less one (Lowest -1, Low 0 ... Ultra 3).
 enum { Q_LOWEST, Q_LOW, Q_MEDIUM, Q_HIGH, Q_ULTRA, Q_TIERS };
@@ -537,7 +589,72 @@ const Atmos kAtmos[] = {
     {{0.86f, 0.46f, 0.36f}, 0.35f, 0.25f, 0.25f, 1.0f, SP_SPORES, 0.8f, 0.6f, {1.00f, 0.62f, 0.45f}, false, 1.0f},
 };
 constexpr int kAtmosLevels = sizeof kAtmos / sizeof kAtmos[0];
-const Atmos* atmos_of(int n) { return n >= 0 && n < kAtmosLevels ? &kAtmos[n] : nullptr; }
+// Tomb Raider II, 1 The Great Wall: a gorge in the hills early in the day, damp and cool, mist over its floor
+const Atmos kAirWall = {{0.62f, 0.72f, 0.74f}, 0.45f, 0.7f, 0.45f, 1.0f, SP_DUST, 0.5f, 1.2f, {0.97f, 0.97f, 0.90f}, false, 0.0f};
+const Atmos* atmos_of(int n) {
+    if (n >= eng::TWO_LEVELS) return n == eng::TWO_LEVELS + 1 ? &kAirWall : nullptr;
+    return n >= 0 && n < kAtmosLevels ? &kAtmos[n] : nullptr;
+}
+// The air as it is shown. It is the level's own, but when she walks from one stage into the next (stage_looks.inl) it
+// turns into that of the new one over some seconds, and a stage that is only looked at through the hall is seen in the
+// air she stands in. Render thread, once a frame.
+Atmos g_shown_air = kAtmos[0];
+int g_shown_level = -1000;
+bool g_shown_walk = false;     // the change was a walk
+float g_home_share = 1.0f;     // how far the air is Home's, whose colours go by the hour: 0 in the cave in its mountain
+const Atmos* air_of(int n) {
+    const Atmos* const own = atmos_of(n);
+    return own && g_shown_level > -1000 ? &g_shown_air : own;
+}
+void air_follow(int n) {
+    const int whose = n < 0 || n >= eng::TWO_LEVELS ? n : stages::air_level();
+    const Atmos* const to = atmos_of(whose);
+    static int whose_was = -1000;
+    static double was = 0.0;
+    LARGE_INTEGER t, f;
+    QueryPerformanceCounter(&t);
+    QueryPerformanceFrequency(&f);
+    const double now = static_cast<double>(t.QuadPart) / static_cast<double>(f.QuadPart);
+    const float dt = static_cast<float>((std::min)(0.1, now - was));
+    was = now;
+    if (!to) { g_shown_level = -1000; return; }
+    const float home = whose == 0 ? 1.0f : 0.0f;
+    if (n != g_shown_level && !g_shown_walk) g_shown_air = *to, g_home_share = home;
+    else if (whose != whose_was) g_shown_walk = true;                      // out of the hall, or into it
+    g_home_share += (home - g_home_share) * (1.0f - expf(-dt / 1.4f));
+    whose_was = whose;
+    g_shown_level = n;
+    if (!g_shown_walk) return;
+    Atmos& a = g_shown_air;
+    const float k = 1.0f - expf(-dt / 1.4f);
+    float rest = 0.0f;
+    auto ease = [&](float& v, float goal) {
+        v += (goal - v) * k;
+        rest = (std::max)(rest, fabsf(goal - v));
+    };
+    for (int i = 0; i < 3; ++i) {
+        ease(a.rgb[i], to->rgb[i]);
+        ease(a.shaft_rgb[i], to->shaft_rgb[i]);
+    }
+    ease(a.haze, to->haze);
+    ease(a.mist, to->mist);
+    ease(a.wisps, to->wisps);
+    ease(a.light, to->light);
+    ease(a.shafts, to->shafts);
+    ease(a.flesh, to->flesh);
+    ease(a.in_haze, to->in_haze);
+    ease(a.in_shafts, to->in_shafts);
+    if (a.speck != to->speck) {                    // one kind of speck goes, then the other comes
+        ease(a.specks, -0.05f);
+        if (a.specks <= 0.0f) a.specks = 0.0f, a.speck = to->speck;
+    } else {
+        ease(a.specks, to->specks);
+    }
+    a.breath = to->breath;
+    a.sea_y = to->sea_y;
+    a.fog_far = to->fog_far;
+    if (rest < 0.004f) a = *to, g_shown_walk = false;
+}
 // the colour of what floats in the air, per kind
 const float kSpeckRgb[6][3] = {{0, 0, 0}, {0.80f, 0.90f, 1.00f}, {1.00f, 0.92f, 0.78f}, {1.00f, 0.95f, 0.70f},
                                {1.00f, 0.55f, 0.18f}, {1.00f, 0.78f, 0.52f}};
@@ -757,37 +874,96 @@ uniform vec4 uSnowPlants; // Home hedge, ivy cards and lawn tufts, by actual HD 
 bool rk_planted(float layer) {
     return uSnowPlants.w > .5 && any(lessThan(abs(uSnowPlants.xyz - vec3(layer)),vec3(.45)));
 }
-uniform vec4 uSnowO;   // the map: xy world x / z of its corner, z units per texel, w texels across
+uniform vec4 uSnowO;   // the map: xy its corner, z units per texel, w texels across + 8192 x how often the level's
+                       // places are turned a quarter before the corner is taken off (map_uniform)
 uniform vec4 uSnowCol; // rgb the layer's colour on snow (its texture's average), w that texture's layer (-1 none, -2 snow
                        // that fell with the weather: it covers white paint as well)
 uniform vec4 uSandCol; // rgb on sand, w its layer
 uniform sampler2D uSnowDef;   // r pressed down (1 = to the floor), g pushed up, b the print's heading, a sole
-vec4 rk_def_lin(vec2 xz) {
+float rk_map_turns() { return floor(uSnowO.w / 8192.0); }
+float rk_map_n() { return uSnowO.w - 8192.0 * rk_map_turns(); }
+vec2 rk_map_at(vec2 xz) {   // in texels
+    float k = rk_map_turns();
+    return ((k < 0.5 ? xz : k < 1.5 ? vec2(xz.y, -xz.x) : k < 2.5 ? -xz : vec2(-xz.y, xz.x)) - uSnowO.xy) / uSnowO.z;
+}
+// Wheel tracks in the weather's snow on the manor's drive (nothing else has that snow): from the court through the arch along
+// the avenue, round the bend and north to the road, and out of the coach house. r pressed down, g pushed up beside it.
+vec2 rk_rut(float across, float along, float deep) {      // units from the way's middle, and along it
+    float a = across + 70.0 * rk_noise(vec3(along * (1.0 / 5200.0), 3.7, deep)) + 9.0 * rk_noise(vec3(along * (1.0 / 700.0), 8.1, deep));
+    float w = abs(abs(a) - 312.0);                        // two wheels, 1.44 m apart
+    float worn = clamp(deep + 0.22 * rk_noise(vec3(along * (1.0 / 900.0), a * (1.0 / 260.0), 5.9)), 0.0, 1.0);
+    return vec2(1.0 - smoothstep(30.0, 66.0, w), exp(-(w - 84.0) * (w - 84.0) * (1.0 / 700.0)) * 0.55) * worn;
+}
+// Somebody has swept: a straight path from where the cars stop to the front door, and the snow of it in heaps on both sides.
+// x how far down to the ground, y how much higher than the snow lies (in snow depths)
+vec2 rk_swept(vec2 xz) {
+    vec2 b = xz - vec2(64.9, 40.0) * 1024.0;
+    if (uSnowCol.w > -1.5 || b.x > 1000.0 || b.x < -8100.0 || abs(b.y) > 1000.0) return vec2(0.0);
+    float off = length(vec2(max(b.x, 0.0), b.y + 26.0 * rk_noise(vec3(b.x * (1.0 / 1500.0), 5.3, 1.9))));
+    off += 20.0 * rk_noise(vec3(xz * (1.0 / 130.0), 9.4));       // a broom leaves no ruler's edge
+    float lump = 0.5 + 0.5 * rk_noise(vec3(xz.x * (1.0 / 420.0), sign(b.y) * 3.0, 6.2));
+    float open = 1.0 - smoothstep(-200.0, 60.0, b.x);            // (no heap where one comes from the car)
+    float h = (off - 500.0 - 50.0 * lump) * (1.0 / 105.0);
+    return vec2(1.0 - smoothstep(305.0, 365.0, off), exp(-h * h) * (0.55 + 0.95 * lump + 0.25 * rk_noise(vec3(xz * (1.0 / 190.0), 2.6))) * open);
+}
+vec2 rk_ruts(vec2 xz) {
+    if (uSnowCol.w > -1.5 || xz.x < 56.0 * 1024.0 || xz.x > 92.5 * 1024.0 || xz.y < 38.0 * 1024.0 || xz.y > 77.0 * 1024.0) return vec2(0.0);
+    float broom = xz.x < 66.0 * 1024.0 ? 1.25 * rk_swept(xz).x : 0.0;
+    if (xz.x < 64.6 * 1024.0) return vec2(broom, 0.0);           // the wheels' tracks begin at the path's end
+    vec2 b = xz - vec2(86.0, 43.5) * 1024.0;              // the bend's middle; 3.5 blocks round it
+    float across, along;
+    if (b.x > 0.0 && b.y < 0.0) { across = length(b) - 3584.0; along = 3584.0 * atan(b.x, -b.y); }
+    else if (b.y >= 0.0) { across = b.x - 3584.0; along = 5630.0 + b.y; }
+    else { across = -b.y - 3584.0; along = b.x; }
+    vec2 r = vec2(0.0);
+    if (abs(across) < 700.0) {
+        r = rk_rut(across, along, 0.82);
+        r = max(r, rk_rut(across + 150.0, along, 0.5));   // and once more beside it, half snowed in again
+    }
+    vec2 c = xz - vec2(79.2, 44.6) * 1024.0;              // out of the coach house's first bay, a quarter round into the avenue
+    if (c.x < 0.0 && c.y < 700.0) {
+        float o = c.y < 0.0 ? length(c) - 4710.0 : -c.x - 4710.0;
+        if (abs(o) < 600.0) r = max(r, rk_rut(o, 90000.0 + (c.y < 0.0 ? 4710.0 * atan(-c.y, -c.x) : -c.y), 0.62) * min(1.0, c.x * (-1.0 / 2200.0)));   // (it is lost in the others' before it ends)
+    }
+    r *= smoothstep(64.6 * 1024.0, 65.1 * 1024.0, xz.x);
+    r.x = max(r.x, broom);
+    return r;
+}
+vec4 rk_and_ruts(vec4 d, vec2 xz) {
+    vec2 r = rk_ruts(xz);
+    d.r = max(d.r, r.x);
+    d.g = max(d.g, r.y * (1.0 - d.r));
+    return d;
+}
+vec4 rk_def_lin_map(vec2 xz) {
     if (uSnowO.w < 1.0) return vec4(0.0);
-    vec2 t = (xz - uSnowO.xy) / (uSnowO.z * uSnowO.w);
+    vec2 t = rk_map_at(xz) / rk_map_n();
     if (any(lessThan(t, vec2(0.0))) || any(greaterThan(t, vec2(1.0)))) return vec4(0.0);
     return textureLod(uSnowDef, t, 0.0);
 }
+vec4 rk_def_lin(vec2 xz) { return rk_and_ruts(rk_def_lin_map(xz), xz); }
 // smooth: a cubic B-spline of the map from four bilinear taps (no 6-unit texel steps in the slopes)
-vec4 rk_def(vec2 xz) {
+vec4 rk_def_map(vec2 xz) {
     if (uSnowO.w < 1.0) return vec4(0.0);
-    vec2 t = (xz - uSnowO.xy) / uSnowO.z - 0.5;
-    if (any(lessThan(t, vec2(1.0))) || any(greaterThan(t, vec2(uSnowO.w - 2.0)))) return vec4(0.0);
+    float N = rk_map_n();
+    vec2 t = rk_map_at(xz) - 0.5;
+    if (any(lessThan(t, vec2(1.0))) || any(greaterThan(t, vec2(N - 2.0)))) return vec4(0.0);
     vec2 i = floor(t), f = t - i, f2 = f * f, f3 = f2 * f;
     vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0;
     vec2 w2 = 1.0 - w0 - w1 - w3;
     vec2 g0 = w0 + w1, g1 = w2 + w3;
-    vec2 c0 = (i - 0.5 + w1 / g0) / uSnowO.w, c1 = (i + 1.5 + w3 / g1) / uSnowO.w;
+    vec2 c0 = (i - 0.5 + w1 / g0) / N, c1 = (i + 1.5 + w3 / g1) / N;
     return g0.y * (g0.x * textureLod(uSnowDef, c0, 0.0) + g1.x * textureLod(uSnowDef, vec2(c1.x, c0.y), 0.0))
          + g1.y * (g0.x * textureLod(uSnowDef, vec2(c0.x, c1.y), 0.0) + g1.x * textureLod(uSnowDef, c1, 0.0));
 }
+vec4 rk_def(vec2 xz) { return rk_and_ruts(rk_def_map(xz), xz); }
 // the map softened over ~10 units, for the geometry (tessellation pieces are 16 units at best)
 vec4 rk_def_soft(vec2 xz) {
     return 0.25 * (rk_def(xz + vec2(5.0, 5.0)) + rk_def(xz + vec2(-5.0, 5.0)) + rk_def(xz + vec2(5.0, -5.0))
                  + rk_def(xz + vec2(-5.0, -5.0)));
 }
 float rk_drift(vec2 xz) {
-    return 0.8 + uSnow.w * (0.3 * rk_noise(vec3(xz * (1.0 / 900.0), 7.7)) + 0.08 * rk_noise(vec3(xz * (1.0 / 210.0), 3.1)));
+    return 0.8 + uSnow.w * (0.3 * rk_noise(vec3(xz * (1.0 / 900.0), 7.7)) + 0.08 * rk_noise(vec3(xz * (1.0 / 210.0), 3.1))) + rk_swept(xz).y;
 }
 // Where the layer runs out: k = the floor corners' marks here (1 on a snow floor, falling to 0 across the stone next to
 // it); > 0 inside the layer. The line where it ends wanders between a fifth and four fifths of the way across.
@@ -828,8 +1004,19 @@ float rk_sky_open(vec3 p) {
     ivec2 sz = textureSize(uSkyTop, 0);
     ivec2 c = ivec2(floor((p.xz - uSkyO.xy) / uSkyO.z));
     if (c.x < 0 || c.y < 0 || c.x >= sz.x || c.y >= sz.y) return 1.0;
-    float top = texelFetch(uSkyTop, c, 0).r * 65535.0 - 32768.0;
+    float top = floor(texelFetch(uSkyTop, c, 0).r * 4095.9375 + 0.01) * 16.0 - 32768.0;
     return p.y <= top + 40.0 ? 1.0 : 0.0;
+}
+// 1 at the edge of a roof one can walk under, 0 from two metres on
+float rk_eaves(vec2 xz) {
+    if (uSkyO.w < 0.5) return 0.0;
+    vec2 t = (xz - uSkyO.xy) / uSkyO.z - 0.5, f = fract(t);
+    ivec2 i = ivec2(floor(t)), m = textureSize(uSkyTop, 0) - 2;
+    if (any(lessThan(i, ivec2(0))) || any(greaterThan(i, m))) return 0.0;
+    vec4 v = vec4(texelFetch(uSkyTop, i, 0).r, texelFetch(uSkyTop, i + ivec2(1, 0), 0).r,
+                  texelFetch(uSkyTop, i + ivec2(0, 1), 0).r, texelFetch(uSkyTop, i + 1, 0).r);
+    v = mod(floor(v * 65535.0 + 0.5), 16.0) * (1.0 / 15.0);
+    return mix(mix(v.x, v.y, f.x), mix(v.z, v.w, f.x), f.y);
 }
 // how far the layer lifts this point (P.y -= it). fn: the face's normal (up is -y). sw: x how much layer (0..1), y sand
 // (0..1; + 2 on a wall, a steep slope or a ceiling), z how high the lifted point stands above the floor's own level
@@ -871,8 +1058,13 @@ float rk_snow_field(vec3 p, vec3 fn, out vec4 sw) {
     }
     float kk = k.x + k.y;
     if (kk < 0.002) return 0.0;
-    float ls = rk_snow_h(p.xz, k);
     float dy = p.y - (uLatO.y + 256.0 * ky / kk);   // > 0: below the floor's level
+    float eaves = rk_eaves(p.xz);                   // before an arch it runs out: here a tongue reaches in, there it stops short
+    if (eaves > 0.0) eaves = clamp(eaves + 0.6 * rk_noise(vec3(p.xz * (1.0 / 780.0), 6.4)) * min(1.0, 5.0 * eaves), 0.0, 1.0);
+    k *= 1.0 - eaves;
+    kk = k.x + k.y;
+    if (kk < 0.002) return 0.0;
+    float ls = rk_snow_h(p.xz, k);
     float lift = ls * (1.0 - smoothstep(40.0, 40.0 + max(160.0, 1.7 * ls), abs(dy)));
     sw = vec4(min(kk, 1.0), k.y / kk + wall, lift - dy, ls);
     return lift;
@@ -926,6 +1118,8 @@ uniform vec4 uFogE;   // x the entries in uShot (rk_shot), y 1 when the rooms' a
                       // now (0..1)
 uniform vec4 uFogO;   // the volume's corner (world), w 1 when it is there
 uniform vec4 uFogN;   // its texels across x, y, z (1024 x 128 x 1024 units each)
+uniform vec4 uFogK;   // this stage's places into those of the first one of its chain: w quarter turns, then xyz (what
+                      // is made from noise by place goes on unbroken where she walks from one stage into the next)
 uniform vec4 uFogS;   // the light shafts: rgb their colour, w how strong (0 none)
 uniform vec4 uFogF;   // x the dust that shows them, y how far they are followed (units), z w how much less haze and how
                       // much weaker shafts under a roof (rk_roof)
@@ -996,6 +1190,19 @@ vec4 rk_fog_vol(vec3 p) {
                   (p.z - uFogO.z) / (1024.0 * uFogN.z));
     return textureLod(uFogVol, t, 0.0);
 }
+vec3 rk_base_dir(vec3 v) {
+    return uFogK.w < 0.5 ? v : uFogK.w < 1.5 ? vec3(v.z, v.y, -v.x) : uFogK.w < 2.5 ? vec3(-v.x, v.y, -v.z) : vec3(-v.z, v.y, v.x);
+}
+vec3 rk_base(vec3 p) {
+    const float s = 1024.0;
+    vec3 t = uFogK.w < 0.5 ? vec3(0.0) : uFogK.w < 1.5 ? vec3(0.0, 0.0, s) : uFogK.w < 2.5 ? vec3(s, 0.0, s) : vec3(s, 0.0, 0.0);
+    return rk_base_dir(p) + t + uFogK.xyz;
+}
+vec3 rk_unbase(vec3 q) {
+    q -= uFogK.xyz;
+    return uFogK.w < 0.5 ? q : uFogK.w < 1.5 ? vec3(1024.0 - q.z, q.y, q.x) : uFogK.w < 2.5 ? vec3(1024.0 - q.x, q.y, 1024.0 - q.z)
+                                                                                 : vec3(q.z, q.y, 1024.0 - q.x);
+}
 // The mip level of the noise at `scale` that averages about w units (a tile is 64 texels): what a value stands for
 // is the average over the stretch of air it covers, so a cell that slides through the clumps as the camera moves
 // changes smoothly instead of catching another clump every frame.
@@ -1017,6 +1224,7 @@ float rk_fog_layer(vec3 q, float near, float w) {
 }
 // the clumps at p, moved by the air (v: the volume there; w as above)
 float rk_fog_n(vec3 p, float near, vec4 v, float w) {
+    p = rk_base(p);
     const float T = 8.0;
     float f0 = fract(uFogC.x / T), f1 = fract(uFogC.x / T + 0.5);
     float w0 = 1.0 - abs(2.0 * f0 - 1.0);
@@ -1025,7 +1233,7 @@ float rk_fog_n(vec3 p, float near, vec4 v, float w) {
     float lit = smoothstep(0.15, 0.85, v.g);
     vec3 drift = vec3(cos(ang), -0.12, sin(ang)) * mix(4.0, 26.0, lit);   // (y is down: it rises a little)
     vec2 gd = v.ba * 2.0 - 1.0;
-    vec3 gust = vec3(gd.x, 0.0, gd.y) * mix(25.0, 130.0, lit);
+    vec3 gust = rk_base_dir(vec3(gd.x, 0.0, gd.y)) * mix(25.0, 130.0, lit);
     vec3 q0 = p - drift * (f0 * T) - gust * uFogC.y;
     vec3 q1 = p - drift * (f1 * T) - gust * uFogC.z + vec3(517.0, 211.0, 333.0);
     return mix(rk_fog_layer(q1, near, w), rk_fog_layer(q0, near, w), w0);
@@ -1611,7 +1819,7 @@ void main() {
     if (d0 >= 0.9999999 && (uAtm[0].x > .5 || uHomeTime.x > 0.)) {
         vec3 ray = rk_look((uIP * vec4(vUV*2.-1.,.5,1.)).xyz);
         if (uAtm[0].x > .5) {   // (the sky by the hour and the weather: home_sky_glsl.h)
-            float det = uHaze.x > .5 && uHaze.z > 0. ? rk_atm_detail(rk_dec(c0), textureLod(uSky, vUV, 4.).rgb) : 1.;
+            float det = uHaze.x > .5 && uHaze.z > 0. ? rk_atm_detail(rk_dec(c0), textureLod(uSky, vUV, uHazeE.w - 2.).rgb) : 1.;
             c0 = rk_atm_sky(c0, ray, det);
         } else
             c0 = rk_enc(max(vec3(0.),rk_clouds(rk_dec(c0),ray) + rk_stars(ray)));
@@ -2411,9 +2619,9 @@ float rk_snow_hp_d(vec2 xz, float fw, float e, float dr, float sand, vec4 d) {
     float h = max(D * (dr + uSnow.z * uSnow.y * d.g * lump - 1.05 * pr), min(10.0, 0.25 * D));
     float inside = smoothstep(0.55, 0.9, pr);
     if (uSnow2.y > 0.0 && inside > 0.0) {   // the sole's lugs at the bottom of a print, along its heading
-        ivec2 tc = clamp(ivec2((xz - uSnowO.xy) / uSnowO.z), ivec2(0), ivec2(int(uSnowO.w) - 1));
+        ivec2 tc = clamp(ivec2(rk_map_at(xz)), ivec2(0), ivec2(int(rk_map_n()) - 1));
         vec4 tx = texelFetch(uSnowDef, tc, 0);
-        float a = tx.b * 6.2831853;
+        float a = (tx.b - 0.25 * rk_map_turns()) * 6.2831853;
         vec2 fwd = vec2(sin(a), cos(a));
         float u = dot(xz, fwd) * (1.0 / 12.0), v = dot(xz, vec2(fwd.y, -fwd.x)) * (1.0 / 10.0);
         float ru = abs(fract(u) - 0.5), rv = abs(fract(v + 0.5 * floor(u)) - 0.5);
@@ -2526,6 +2734,11 @@ vec3 rk_snow_surface(vec3 x, vec3 wp, vec3 n, vec3 fn) {
                                                                   * smoothstep(-0.28, -0.06, t))   // and a few patches
                          // (a face painted white already keeps its own snow: covered, it stood out as a flat slab)
                          * (1.0 - white * (1.0 - sand) * keeps);
+        // in a wheel's track the ground shows through, in pieces
+        if (!own && keeps < 0.5) {
+            float rut = uSnow.y * rk_ruts(x.xz).x;
+            rk_sn_cover *= 1.0 - 0.9 * smoothstep(0.55, 0.95, rut + 0.20 * rk_noise(vec3(x.xz * (1.0 / 47.0), 7.3)) + 0.42 * rk_noise(vec3(x.xz * (1.0 / 520.0), 2.9)));
+        }
         // a road marking under the weather's snow is not drawn: the snow on the floor under it shows (its own colour
         // would only be the snow's with the paint's brightness). Any snow at all hides it (a thin edge too: the paint
         // would ride on the layer's slope); on bare ground it keeps its paint
@@ -2553,8 +2766,9 @@ vec3 rk_snow_surface(vec3 x, vec3 wp, vec3 n, vec3 fn) {
     rk_sn_def = rk_def(x.xz);
     rk_have_sndef = true;
     float h0 = rk_snow_hp_d(x.xz, fw, se, sd, sand, rk_sn_def);
-    float hx = rk_snow_hp(x.xz + vec2(e, 0.0), fw, se, sd, sand);
-    float hz = rk_snow_hp(x.xz + vec2(0.0, e), fw, se, sd, sand);
+    float heap = rk_swept(x.xz).y;   // (the drifts are too flat to be seen in the light, the heaps beside the path are not)
+    float hx = rk_snow_hp(x.xz + vec2(e, 0.0), fw, se, sd + rk_swept(x.xz + vec2(e, 0.0)).y - heap, sand);
+    float hz = rk_snow_hp(x.xz + vec2(0.0, e), fw, se, sd + rk_swept(x.xz + vec2(0.0, e)).y - heap, sand);
     // the surface is y = floor - h (y grows downward); its upward normal is (dh/dx, -1, dh/dz) negated in x and z
     vec3 ns = normalize(vec3(-(hx - h0) / e, -1.0, -(hz - h0) / e));
     return normalize(mix(n, ns, smoothstep(0.0, 0.3, max(rk_sn_k, rk_sn_cover))));
@@ -2590,6 +2804,34 @@ vec3 rk_snow_light(vec3 x, vec3 n, vec3 fn, vec3 pos, inout vec3 tint, inout vec
 )GLSL";
 // (one literal can hold only so much: the rest of the pixel shader's functions)
 const char* const kFsFuncs2 = R"GLSL(
+// The weather's snow on what stands about in the manor's court and out of its layer's reach: the tops of hedges and box
+// balls, window ledges, walls, roofs. Only a colour; nothing is lifted. x: the place, n: the pixel's normal (up is -y)
+bool rk_sn_rests = false;
+void rk_snow_rests(vec3 x, vec3 n) {
+    vec2 b = x.xz * (1.0 / 1024.0);
+    if (uSnowCol.w > -1.5 || uSnow4.w < 0.5 || b.x < 56.9 || b.x > 80.5 || b.y < 30.0 || b.y > 49.5) return;
+    float y = (2560.0 - x.y) * (1.0 / 434.0), up = -n.y, w = 0.0;       // metres over the court
+    float m = rk_noise(x * (1.0 / 60.0)), far = rk_noise(x * (1.0 / 420.0));
+    if (rk_planted(vLayer)) {
+        float cap = y < 1.0 ? smoothstep(0.55, 0.68, y + 0.05 * m + 0.03 * far) : smoothstep(0.10, 0.62, (y - 1.25) * (1.0 / 0.6) + 0.25 * m);
+        w = max(cap, smoothstep(0.35, 0.80, up + 0.30 * m) * smoothstep(0.1, 0.4, y));
+    } else if (up > 0.35) {
+        w = y > 0.25 ? smoothstep(0.45, 0.75, up + 0.10 * m + 0.08 * far) : 0.0;
+    } else if (abs(up) < 0.3 && int(rk_lcls(clamp(int(vLayer + 0.5), 0, 2047)) + 0.5) != 6) {     // the ledges are painted on the house: plinth and course under its windows
+        float at = y - (y < 5.0 ? 1.18 : 8.85), mid = abs(b.y - 40.0);
+        if (abs(at) < 0.2 && b.x < 60.6 && mid > 1.05 && mid < 8.45) {
+            float along = b.x + b.y, high = 0.075 + 0.035 * rk_noise(vec3(along * 2.3, at > 5.0 ? 1.0 : 4.0, 0.7)) + 0.012 * m;
+            w = smoothstep(-0.045, -0.025, at) * (1.0 - smoothstep(high - 0.012, high + 0.012, at));
+        }
+    }
+    if (w < 0.004 || rk_sky_open(x + vec3(n.x, 0.0, n.z) * 14.0) < 0.5) return;
+    w *= smoothstep(0.0, 25.0, uSnow.x);
+    if (w <= rk_sn_cover) return;
+    rk_sn_cover = w;
+    rk_sn_snow = w;
+    rk_sn_col = uSnowCol.rgb * (1.0 + 0.03 * far + 0.02 * m);
+    rk_sn_rests = true;
+}
 vec3 rk_detail(vec3 wp, vec3 n, out float ao, out vec3 tint) {
     // the class of the texture this face shows, and how much of the look it gets
     int layer = clamp(int(vLayer + 0.5), 0, 2047);
@@ -2792,6 +3034,12 @@ float rk_blade_thin(float d, float thin) {
     return thin * min(RK_GRASS_FULL * RK_GRASS_FULL / max(d * d, 1.0), 1.0) * (1.0 - smoothstep(0.6 * RK_GRASS_FAR, RK_GRASS_FAR, d));
 }
 )GLSL";
+// The builders tinted the country's turf green in its corners' colours, and no picture of winter gets past that: as the turf goes
+// pale (uYear.y) the light on what grows loses that hue. The same grey as the weather's snow measures it by.
+const char* const kPaleLight =
+    "        vec3 rk_h = clamp(vColor / pow(vec3(120.0, 124.0, 131.0) / 255.0, vec3(2.2)), vec3(0.1), vec3(2.5));\n"
+    "        rk_h = clamp(rk_h / dot(rk_h, vec3(1.0 / 3.0)), vec3(0.4), vec3(2.0));\n"
+    "        light /= mix(vec3(1.0), rk_h, 0.75 * uYear.y);\n";
 // Is the triangle on a lawn that has tufts of its own?
 const char* const kOwnGrass =
     "uniform vec4 uGrassOwn[16];\n"
@@ -2799,6 +3047,25 @@ const char* const kOwnGrass =
     "    for (int i = 0; i < 16 && uGrassOwn[i].w > 0.5; i += 2)\n"
     "        if (all(greaterThan(p, uGrassOwn[i].xyz)) && all(lessThan(p, uGrassOwn[i + 1].xyz))) return true;\n"
     "    return false;\n}\n";
+
+// Has a road been laid over this spot? The country's turf runs on under its roads, lanes and yards, a hand's breadth down, and
+// a blade is longer than that. uGrassTop: heights over the street by z and x, the lowest bit set where a way is.
+const char* const kPavedGrass = R"GLSL(
+uniform isampler2D uGrassTop;
+uniform vec4 uGrassTopO;      // the first sample's z and x, samples a unit, w on
+bool rk_paved(vec3 p) {
+    if (uGrassTopO.w <= 0.0) return false;
+    vec2 q = (p.zx - uGrassTopO.xy) * uGrassTopO.z;
+    ivec2 i = ivec2(floor(q));
+    if (any(lessThan(i, ivec2(0))) || any(greaterThanEqual(i + 1, textureSize(uGrassTop, 0)))) return false;
+    ivec4 t = ivec4(texelFetch(uGrassTop, i, 0).r, texelFetch(uGrassTop, i + ivec2(1, 0), 0).r,
+                    texelFetch(uGrassTop, i + ivec2(0, 1), 0).r, texelFetch(uGrassTop, i + ivec2(1, 1), 0).r);
+    if (((t.x | t.y | t.z | t.w) & 1) == 0 || any(equal(t, ivec4(-32768)))) return false;
+    q -= vec2(i);
+    vec4 h = vec4(t);
+    return p.y > 2564.0 - mix(mix(h.x, h.y, q.x), mix(h.z, h.w, q.x), q.y);
+}
+)GLSL";
 
 const char* const kGsBladeTail = R"GLSL(
     vec3 cam = vec3(uViewMatrix[0].w, uViewMatrix[1].w, uViewMatrix[2].w);
@@ -2877,13 +3144,16 @@ void main() {
     int k = idx & 1; idx >>= 1;
     int gx = (idx % 48) - 24;
     int gz = (idx / 48) - 24;
-    ivec2 base_c = ivec2(floor(cam.xz / s));
+    vec3 camb = rk_base(cam);          // (the columns lie in the chain's places: the specks stay when the stage changes)
+    ivec2 base_c = ivec2(floor(camb.xz / s));
     int cx = base_c.x + gx, cz = base_c.y + gz;
     vec3 h = rk_hash(vec3(float(cx), float(cz), 31.0 + 17.0 * float(k))) * 0.5 + 0.5;
     if (h.z > uIce.z * 0.4) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     vec2 pt = (vec2(float(cx), float(cz)) + 0.5) * s;
-    vec2 dxz = pt - cam.xz;
+    vec2 dxz = pt - camb.xz;
     if (dot(dxz, dxz) > 2650.0 * 2650.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    vec2 ptb = pt;
+    pt = rk_unbase(vec3(ptb.x, 0.0, ptb.y)).xz;
     ivec2 ic = ivec2(floor((pt - uFogO.xz) * (1.0 / 1024.0)));
     if (ic.x < 0 || ic.y < 0 || ic.x >= int(uFogN.x + 0.5) || ic.y >= int(uFogN.z + 0.5)) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -2910,10 +3180,10 @@ void main() {
     else if (kind == 2) { up = mod(h.x * H + t * (1.5 + 3.0 * h2.x) * (h2.z > 0.5 ? 1.0 : -1.0), H); sway = 30.0; size = 0.0030; }
     else { up = mod(h.x * H - t * (6.0 + 10.0 * h2.x), H); sway = 16.0; size = 0.0038; }
     float sp = kind == 4 ? 1.6 : 1.0;
-    vec3 c = vec3(pt.x + (h.y - 0.5) * s * 0.7 + sway * sin(t * sp * (0.21 + 0.2 * h2.y) + 6.28 * h2.z),
-                  fy - 25.0 - up,
-                  pt.y + (h2.y - 0.5) * s * 0.7 + sway * cos(t * sp * (0.17 + 0.2 * h2.x) + 6.28 * h.y));
-    if (kind >= 2) c += rk_curl(c * (1.0 / 900.0) + vec3(t * 0.03, t * 0.05, -t * 0.02)) * (kind == 4 ? 45.0 : 70.0);
+    vec3 c = rk_unbase(vec3(ptb.x + (h.y - 0.5) * s * 0.7 + sway * sin(t * sp * (0.21 + 0.2 * h2.y) + 6.28 * h2.z), 0.0,
+                            ptb.y + (h2.y - 0.5) * s * 0.7 + sway * cos(t * sp * (0.17 + 0.2 * h2.x) + 6.28 * h.y)));
+    c.y = fy - 25.0 - up;
+    if (kind >= 2) c += rk_curl(rk_base(c) * (1.0 / 900.0) + vec3(t * 0.03, t * 0.05, -t * 0.02)) * (kind == 4 ? 45.0 : 70.0);
     // In levels with indoor/outdoor air split (Lara's Home), dust specks belong indoors only so they never look like snow outdoors.
     if (uFogE.y > 0.5 && uFogF.z + uFogF.w > 0.0 && rk_roof(c) < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     if (uFogE.x > 0.5) c += rk_shot_move(c);   // moved with the air by gunfire (bullet wakes and muzzle puffs)
@@ -3040,7 +3310,7 @@ void main() {
             vec2 uv = (b.x * te_vTexCoord[0] + b.y * te_vTexCoord[1] + b.z * te_vTexCoord[2]).xy;
             vec3 a = textureLod(sTex0, vec3(uv, te_vLayer[0]), 3.0).rgb;
             float green = smoothstep(0.01, 0.05, a.g - max(a.r, a.b));
-            if (keep > cw * lod * green) continue;
+            if (keep > cw * lod * green || rk_paved(b.x * W0 + b.y * W1 + b.z * W2)) continue;
             ++made;
             rk_blade(b, b.x * W0 + b.y * W1 + b.z * W2, fn, h, cam, ws);
         }
@@ -3064,13 +3334,13 @@ struct Prog {
     std::vector<Uni> unis;
     // uRock, uRock2, uRock3, uShape, uLayerTab, uCls, uLatO, uRockLat, uGrass, uGrassCls, uSnow, uSnowO, uSnowLat,
     // uSnowDef, uSnow2, uSnow3, uSnow4, uRock4, uSnowPlants, uSnowCol, uSandCol, uRelief, (22 unused), sRelief, uGrassOwn,
-    // uSkyTop, uSkyO
-    GLint rock[27] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    // uSkyTop, uSkyO, uGrassTop, uGrassTopO, uYear
+    GLint rock[30] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
                       -1, -1};
     // uFogA, B, C, O, N, Vol, Noise, uShot, E, S, F, uWater, uWaterO, uWaterMap, uRipple, uFlesh, uFleshLat, uIce2, uIceC,
     // uBreath, uBreathD, uWaveTex, uWaveO, uSceneCol, uSceneDep, uScene, uScene2, uFrox, uFroxO, uFroxD, uFogAir, uRkFar
-    GLint fog[32] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-                     -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    GLint fog[33] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+                     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     // the game's uniforms the froxel pass takes from this program: uViewMatrix[0..3], uProjMatrix, uShadowMatrix,
     // uLightPos[0], uLightCol[0], sShadow (locations in q and in game program p, plus CPU-cached values)
     GLint cam[9] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
@@ -3088,6 +3358,7 @@ struct Prog {
     float fog_blend = -1.0f;   // what uFogN.w has: 0 the line's own way, 2 added light, 3 multiplied, 4 added light the game's fog fades too (-1 unknown)
     unsigned long long fog_frame = kNever, snow_frame = kNever;   // the frame its per-frame values are of
     float view_k = -1.0f;      // the uRock3 it has (the viewport's height goes into it)
+    int turned = 0;            // its shadow map and main light are turned so often a quarter (turn_lights)
 };
 struct Swap {
     bool checked = false;
@@ -3118,6 +3389,7 @@ struct Swap {
     bool fog_tried = false;
     bool surface = false;   // the water surface's copy (screen-space reflections, its own blending)
     int tier = -1;          // the quality tier its shaders are
+    signed char mirrors = -1;   // the game's program reads a reflection picture (window glass, polish); -1 not asked yet
     unsigned long long started = 0;   // when the copy's compile started (GetTickCount64)
 };
 std::unordered_map<GLuint, Swap> g_swaps;
@@ -3260,7 +3532,7 @@ bool gl_ready() {
               load(g.ProgramUniform2fv, "glProgramUniform2fv") & load(g.ProgramUniform3fv, "glProgramUniform3fv") &
               load(g.ProgramUniform4fv, "glProgramUniform4fv") & load(g.ProgramUniform4uiv, "glProgramUniform4uiv") & load(g.ProgramUniform1iv, "glProgramUniform1iv") &
               load(g.ProgramUniformMatrix4fv, "glProgramUniformMatrix4fv") &
-              load(g.PatchParameteri, "glPatchParameteri") & load(g.TexImage3D, "glTexImage3D") &
+              load(g.PatchParameteri, "glPatchParameteri") & load(g.TexImage3D, "glTexImage3D") & load(g.TexSubImage3D, "glTexSubImage3D") &
               load(g.ActiveTexture, "glActiveTexture") & load(g.BindBuffer, "glBindBuffer") &
               load(g.IsProgram, "glIsProgram") & load(g.BlendFuncSeparate, "glBlendFuncSeparate");
     g.Enable = reinterpret_cast<decltype(g.Enable)>(GetProcAddress(ogl, "glEnable"));
@@ -3313,6 +3585,9 @@ bool gl_ready() {
         opt(g.MemoryBarrier, "glMemoryBarrier");
         opt(g.VertexAttribPointer, "glVertexAttribPointer");
         opt(g.EnableVertexAttribArray, "glEnableVertexAttribArray");
+        opt(g.GetVertexAttribiv, "glGetVertexAttribiv");
+        opt(g.GetVertexAttribPointerv, "glGetVertexAttribPointerv");
+        opt(g.VertexAttribIPointer, "glVertexAttribIPointer");
         opt(g.GenBuffers, "glGenBuffers");
         opt(g.DeleteBuffers, "glDeleteBuffers");
         opt(g.BufferData, "glBufferData");
@@ -3328,11 +3603,11 @@ bool gl_ready() {
     g.GetIntegerv(0x821B /*GL_MAJOR_VERSION*/, &g_gl_major);
     g.GetIntegerv(0x821C /*GL_MINOR_VERSION*/, &g_gl_minor);
     g.GetIntegerv(0x9126 /*GL_CONTEXT_PROFILE_MASK*/, &g_gl_profile);
-    while (g.GetError && g.GetError()) {}
+    for (int e = 0; e < 16 && g.GetError && g.GetError(); ++e) {}
     if (g.GetProgramBinary && g.ProgramBinary && g.ProgramParameteri) {
         GLint nbin = 0;
         g.GetIntegerv(GL_NUM_PROGRAM_BINARY_FORMATS_, &nbin);
-        while (g.GetError && g.GetError()) {}
+        for (int e = 0; e < 16 && g.GetError && g.GetError(); ++e) {}
         g_bin_cache_ok = nbin > 0;
     }
     if (g_bin_cache_ok) (void)prog_cache_dir();   // initialize cache path once on the render thread
@@ -3342,7 +3617,7 @@ bool gl_ready() {
         g.GetIntegerv(0x90D6 /*GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS*/, &vs_ssbo);
         g.GetIntegerv(0x90D9 /*GL_MAX_TESS_EVALUATION_SHADER_STORAGE_BLOCKS*/, &tes_ssbo);
         g.GetIntegerv(0x90DB /*GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS*/, &cs_ssbo);
-        while (g.GetError && g.GetError()) {}
+        for (int e = 0; e < 16 && g.GetError && g.GetError(); ++e) {}
         g_grass_nogs_ok = g.ClearBufferData && g.BindBuffer && vs_ssbo >= 2 && tes_ssbo >= 2 && cs_ssbo >= 2;
     }
     // Remastered can expose a 3.2 context with newer extensions.
@@ -3565,10 +3840,10 @@ bool prog_cache_exists(const uint8_t key[32]) {
 
 GLuint prog_load_binary(GLenum fmt, const uint8_t* data, size_t len) {
     if (!g_bin_cache_ok || !data || !len) return 0;
-    while (g.GetError && g.GetError()) {}
+    for (int e = 0; e < 16 && g.GetError && g.GetError(); ++e) {}
     GLuint q = g.CreateProgram();
     g.ProgramBinary(q, fmt, data, static_cast<GLsizei>(len));
-    while (g.GetError && g.GetError()) {}
+    for (int e = 0; e < 16 && g.GetError && g.GetError(); ++e) {}
     GLint ok = 0;
     g.GetProgramiv(q, GL_LINK_STATUS, &ok);
     if (!ok) {
@@ -3630,7 +3905,7 @@ void prog_cache_save(const uint8_t key[32], GLuint q) {
     std::vector<uint8_t> bin(static_cast<size_t>(len));
     GLsizei got = 0;
     GLenum fmt = 0;
-    while (g.GetError && g.GetError()) {}
+    for (int e = 0; e < 16 && g.GetError && g.GetError(); ++e) {}
     g.GetProgramBinary(q, len, &got, &fmt, bin.data());
     if ((g.GetError && g.GetError()) || got <= 0 || static_cast<size_t>(got) > bin.size()) return;
     prog_cache_save_bytes(key, fmt, bin.data(), static_cast<size_t>(got));
@@ -3787,7 +4062,7 @@ DWORD WINAPI bg_worker_entry(LPVOID param) {
         if (prog_cache_exists(job.key)) {
             res.ok = true;
             res.on_disk = true;
-        } else {
+        } else if (!shortage::spare(shortage::Shaders, [&] {
             std::vector<GLuint> shs;
             bool compiled = true;
             for (const auto& st : job.stages) {
@@ -3828,7 +4103,7 @@ DWORD WINAPI bg_worker_entry(LPVOID param) {
                         res.bin.resize(static_cast<size_t>(len));
                         GLsizei got = 0;
                         GLenum fmt = 0;
-                        while (gl.GetError && gl.GetError()) {}
+                        for (int e = 0; e < 16 && gl.GetError && gl.GetError(); ++e) {}
                         gl.GetProgramBinary(q, len, &got, &fmt, res.bin.data());
                         if (!(gl.GetError && gl.GetError()) && got > 0 && static_cast<size_t>(got) <= res.bin.size()) {
                             res.bin.resize(static_cast<size_t>(got));
@@ -3847,11 +4122,14 @@ DWORD WINAPI bg_worker_entry(LPVOID param) {
             } else {
                 for (GLuint sh : shs) gl.DeleteShader(sh);
             }
+        })) {
+            res = BgResult();                                               // the game's own program draws on
+            res.err = "no memory";
         }
         {
             std::lock_guard<std::mutex> lk(g_bg->mu);
             g_bg->inflight.erase(job.hex);
-            g_bg->done[job.hex] = std::move(res);
+            shortage::spare(shortage::Shaders, [&] { g_bg->done[job.hex] = std::move(res); });
             if (job.gen == g_bg->cur_gen.load(std::memory_order_acquire))
                 g_bg->batch_done.fetch_add(1, std::memory_order_release);
             g_bg->active_jobs.fetch_sub(1, std::memory_order_acq_rel);
@@ -4094,7 +4372,7 @@ bool inject_fog(std::string& f, const char* rel, bool room = false) {
             else if (rel) home = "d.xyz = rk_lenses(d.xyz * rk_local_light(rk_fwp,vec3(0.),true),rk_fwp); ";
             else if (f.find("in vec3 vWorldPos;") != std::string::npos)
                 home = "d.xyz = rk_lenses(d.xyz * rk_local_light(vWorldPos,vec3(0.,-1.,0.),false),vWorldPos); ";
-            if (!home.empty()) home = "if ((uHomeTime.x > 0. || uShowers.x > 0. || uShowers.w > 0.) && uFogN.w < 1.5) { " + home + "} ";
+            if (!home.empty()) home = "if ((uHomeTime.x > 0. || uShowers.x > 0. || uShowers.w > 0. || uCityGlow.w > .5) && uFogN.w < 1.5) { " + home + "} ";
         }
         // braces: the game's line may be the whole body of an if / else
         const std::string f_of = std::string("rk_air(") + (rel ? rel : "vPos") + ")";
@@ -4393,10 +4671,12 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
         if (gl_at != std::string::npos) {
             fg.insert(gl_at,
                       "d.xyz *= mix(0.28, 1.15, clamp(vBladeV, 0.0, 1.0)); d.w = 1.0;\n"
+                      "    d.xyz = mix(d.xyz, vec3(0.56, 0.61, 0.66), uYear.x * (0.22 + 0.26 * clamp(vBladeV, 0.0, 1.0)));\n"
+                      + std::string(has(outs, "vColor") ? std::string("    if (uYear.y > 0.0) {\n") + kPaleLight + "    }\n" : std::string()) +
                       "    light += rk_flash_obj(vWorldPos) * 0.85;\n"
                       "    if (uRock3.w > 0.5) d.xyz = uRock3.w > 1.5 ? vec3(0.22, 0.62, 0.18) : vec3(0.42);\n    ");
         }
-        fg.insert(fg.find("out vec4 fragColor;"), "in float vBladeV;\nuniform vec4 uRock3;\n");
+        fg.insert(fg.find("out vec4 fragColor;"), "in float vBladeV;\nuniform vec4 uRock3;\nuniform vec4 uYear;\n");
         if (inject_uw(fg)) fg.insert(fg.find("out vec4 fragColor;"), std::string(kNoise) + kWater);
         if (inject_fog(fg, nullptr)) wrap_sight(fg, "vPos");
     }
@@ -4541,7 +4821,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
         for (const auto& o : outs) te_dummy += "in " + o.type + " tc_" + o.name + "[];\n";
         te_dummy += kNoise;
         te_dummy +=
-            kBladeThin +
+            kBladeThin + std::string(kPavedGrass) +
             "void main() {\n"
             "    gl_Position = vec4(0.0);\n"
             "    vec3 w0 = tc_vWorldPos[0], w1 = tc_vWorldPos[1], w2 = tc_vWorldPos[2];\n"
@@ -4562,7 +4842,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
             "        vec3 wp = b.x * w0 + b.y * w1 + b.z * w2;\n"
             "        float dist = length(wp - cam);\n"
             "        float thr = cw_eff * rk_blade_thin(dist, rk_thin);\n"
-            "        if (keep >= thr) continue;\n"
+            "        if (keep >= thr || rk_paved(wp)) continue;\n"
             "        vec2 uv = (b.x * tc_vTexCoord[0] + b.y * tc_vTexCoord[1] + b.z * tc_vTexCoord[2]).xy;\n"
             "        vec3 tex_a = textureLod(sTex0, vec3(uv, tc_vLayer[0]), 3.0).rgb;\n"
             "        float green = smoothstep(0.01, 0.05, tex_a.g - max(tex_a.r, tex_a.b));\n"
@@ -4737,6 +5017,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
         for (const auto& o : outs) gsrc += "in " + o.type + " te_" + o.name + "[];\nout " + o.type + " " + o.name + ";\n";
         gsrc += "in vec3 te_vFaceN[];\nout float vBladeV;\n";
         gsrc += kNoise;
+        gsrc += kPavedGrass;
         gsrc += kFarFog;
         gsrc += "void rk_blade_out(vec3 b, vec3 P, vec3 N, float v) {\n";
         for (const auto& o : outs) {
@@ -4757,6 +5038,18 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
     al = f2.find(anchor_l);
     ao = f2.find("out vec4 fragColor;");
     std::string at_l = "if (rk_sn_hide) discard;\n"
+                       "    if (uYear.y > 0.0 && rk_cls == 6) {\n" + std::string(kPaleLight) +
+                       "        float rk_far = rk_noise(rk_wp * (1.0 / 1900.0));\n"      // or a pasture is one sheet from afar
+                       "        d.xyz *= mix(vec3(1.0), vec3(1.0 + 0.16 * rk_far, 1.0 + 0.08 * rk_far, 1.0 - 0.06 * rk_far), uYear.y);\n"
+                       "    }\n"
+                       "    if (uYear.x > 0.0 && rk_cls == 6) {\n"          // turf from above, leaves and hedges along their upper sides
+                       // thin and everywhere, a little more in the shade, where it also stays longest
+                       "        float rk_sh = 1.0 - clamp(dot(rk_lbase - vColor, vec3(1.0)) / max(dot(vLight, vec3(1.0)), 0.001), 0.0, 1.0);\n"
+                       "        float rk_hoar = pow(uYear.x, mix(1.7, 0.6, rk_sh)) * mix(0.10, 0.40, smoothstep(0.25, 0.9, -normal.y))\n"
+                       "                      * (0.80 + 0.20 * rk_sh) * (0.80 + 0.20 * rk_noise(rk_wp * (1.0 / 420.0)));\n"
+                       // (a picture's colour comes multiplied with how solid it is: rime on the clear part of a card stood there as a grey pane)
+                       "        d.xyz = mix(d.xyz, vec3(0.80, 0.86, 0.92) * ((0.62 + 0.9 * dot(d.xyz, vec3(0.3, 0.55, 0.15))) * d.w), rk_hoar);\n"
+                       "    }\n"
                        // the snow layer's own colour. Lara's Home's builders bake each material's tint into both
                        // vertex lights (the road dark and blue, the pavement light and warm): the weather's snow over
                        // them is one white. The tint is the ambient colour over the builders' grey ambient; the snow's
@@ -4764,13 +5057,18 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
                        // without the tint would give it.
                        "    if (rk_sn_cover > 0.0) {\n"
                        "        vec3 rk_sc = rk_sn_col * rk_cao;\n"
+                       "        if (rk_sn_rests) rk_sc *= d.w;\n"      // (a leaf's clear part stays clear)
                        "        if (uSnowCol.w < -1.5) {\n"
                        "            vec3 rk_amb = pow(vec3(120.0, 124.0, 131.0) / 255.0, vec3(2.2));\n"
                        "            vec3 rk_t = clamp(vColor / rk_amb, vec3(0.1), vec3(2.5));\n"
                        // (and the sun white on it, a touch warm: the builders' sun is orange, and on the snow's
                        // bumps the lit sides came out peach)
                        "            vec3 rk_sun = max(rk_lbase - vColor, vec3(0.0)) / rk_t;\n"
-                       "            rk_sun = dot(rk_sun, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.0, 0.98, 0.94);\n"
+                       // and held: a slope in the sun was white from edge to edge, no step or drift to be seen in it. It comes
+                       // out near 240 now, with room for the bumps; while snow falls (uYear.z) half of the sun is gone, near 205
+                       "            float rk_sl = dot(rk_sun, vec3(0.2126, 0.7152, 0.0722));\n"
+                       "            rk_sl *= (1.0 - 0.5 * uYear.z) / sqrt(1.0 + rk_sl * rk_sl * 10.4);\n"
+                       "            rk_sun = rk_sl * vec3(1.0, 0.98, 0.94);\n"
                        "            vec3 rk_l2 = mix(light, light - rk_lbase + rk_sun + vColor / rk_t,\n"
                        "                             smoothstep(0.002, 0.006, dot(vColor, vec3(1.0 / 3.0))));\n"
                        "            float rk_b = uBrightness.x;\n"
@@ -4819,6 +5117,9 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
                        "        if (rk_w.y > 0.0) rk_add += (light + 0.15) * (rk_water_play(rk_wp) * 0.9 * rk_w.y);\n"
                        "    }\n"
                        "    if (uHomeTime.x > 0. || uShowers.x > 0. || uShowers.w > 0.) {\n"
+                       "        rk_sunny = clamp((rk_lbase - vColor) / max(rk_lbase, vec3(1e-4)), vec3(0.0), vec3(1.0));\n"
+                       "        rk_sunlight = vLight;\n"
+                       "        rk_golden = 1.0 - rk_sn_cover;\n"           // (fresh snow has a white of its own, above)
                        "        vec3 rk_lux = rk_local_light(rk_wp, normal, false);\n"
                        "        light *= rk_lux; rk_add *= rk_lux;\n"
                        "    }\n"
@@ -4854,6 +5155,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
         "            rk_n = rk_snow_surface(vUndisp, rk_wp, rk_n, rk_fn);\n"
         "            rk_tri_w *= 1.0 - smoothstep(0.0, 0.3, max(rk_sn_k, rk_sn_cover));\n"
         "        }\n"
+        "        rk_snow_rests(vUndisp, rk_n);\n"
         "#endif\n"
         "#if (RK_CUT & 512) == 0\n"
         "        normal = rk_detail(rk_wp, rk_n, rk_ao, rk_tint);\n"
@@ -4869,7 +5171,8 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
                                    "uniform vec4 uRock2;   // x detail, y cracks, z relief shading, w colour\n"
                                    "uniform vec4 uRock3;   // tessellation x, y, z; w view: 1 grey, 2 texture classes\n"
                                    "uniform vec4 uRock4;   // x the culling margin, z sharpen the texture, w fine detail\n"
-                                   "uniform vec4 uCls[8];         // per class: bumps, cracks, relief shading, colour\n") + kLayerTab +
+                                   "uniform vec4 uCls[8];         // per class: bumps, cracks, relief shading, colour\n"
+                                   "uniform vec4 uYear;           // what grows at Home (country_year.h): x hoar frost, y how pale it is, z how hard it snows\n") + kLayerTab +
                        kNoise + kHeight + kLattice + kSnowMap + kSnowLat + kRelief + kFsFuncs + kFsFuncs2 + kWater +
                        "#define texture(s, c) rk_tex(s, c)\n";
     f2.insert(ao, decl);
@@ -5181,13 +5484,13 @@ bool build_fog_copy(GLuint p, Swap& s, bool cache_only = false) {
 void fog_locations(GLuint q, Prog& r) {
     r.home.locate(q);
     r.veh.locate(q);
-    static const char* const kFogUni[32] = {"uFogA", "uFogB", "uFogC", "uFogO", "uFogN", "uFogVol", "uFogNoise",
+    static const char* const kFogUni[33] = {"uFogA", "uFogB", "uFogC", "uFogO", "uFogN", "uFogVol", "uFogNoise",
                                             "uShot" /* (gunfire; was uFogD) */, "uFogE", "uFogS", "uFogF",
                                             "uWater", "uWaterO", "uWaterMap",
                                             "uRipple", "uFlesh", "uFleshLat", "uIce2", "uIceC", "uBreath", "uBreathD",
                                             "uWaveTex", "uWaveO", "uSceneCol", "uSceneDep", "uScene", "uScene2",
-                                            "uFrox", "uFroxO", "uFroxD", "uFogAir", "uRkFar"};
-    for (int i = 0; i < 32; ++i) r.fog[i] = g.GetUniformLocation(q, kFogUni[i]);
+                                            "uFrox", "uFroxO", "uFroxD", "uFogAir", "uRkFar", "uFogK"};
+    for (int i = 0; i < 33; ++i) r.fog[i] = g.GetUniformLocation(q, kFogUni[i]);
     static const char* const kCam[9] = {"uViewMatrix[0]", "uViewMatrix[1]", "uViewMatrix[2]", "uViewMatrix[3]",
                                         "uProjMatrix", "uShadowMatrix", "uLightPos[0]", "uLightCol[0]", "sShadow"};
     for (int i = 0; i < 9; ++i) r.cam[i] = g.GetUniformLocation(q, kCam[i]);
@@ -5227,12 +5530,12 @@ int map_uniforms(GLuint p, GLuint q, Prog& r) {
             if (lq >= 0) r.unis.push_back({lp, lq, type});
         }
     }
-    static const char* const kRockUni[27] = {"uRock", "uRock2", "uRock3", "uShape", "uLayerTab", "uCls", "uLatO",
+    static const char* const kRockUni[30] = {"uRock", "uRock2", "uRock3", "uShape", "uLayerTab", "uCls", "uLatO",
                                              "uRockLat", "uGrass", "uGrassCls", "uSnow", "uSnowO", "uSnowLat",
                                              "uSnowDef", "uSnow2", "uSnow3", "uSnow4", "uRock4", "uSnowPlants",
                                              "uSnowCol", "uSandCol", "uRelief", "uLayerRelief", "sRelief",
-                                             "uGrassOwn", "uSkyTop", "uSkyO"};
-    for (int i = 0; i < 27; ++i) r.rock[i] = g.GetUniformLocation(q, kRockUni[i]);
+                                             "uGrassOwn", "uSkyTop", "uSkyO", "uGrassTop", "uGrassTopO", "uYear"};
+    for (int i = 0; i < 30; ++i) r.rock[i] = g.GetUniformLocation(q, kRockUni[i]);
     fog_locations(q, r);
     static const char* const kCam[9] = {"uViewMatrix[0]", "uViewMatrix[1]", "uViewMatrix[2]", "uViewMatrix[3]",
                                         "uProjMatrix", "uShadowMatrix", "uLightPos[0]", "uLightCol[0]", "sShadow"};
@@ -5390,12 +5693,21 @@ void copy_uniforms(GLuint p, Prog& s) {
 const char* const kLevelFile[] = {"GYM", "LEVEL1", "LEVEL2", "LEVEL3A", "LEVEL3B", "LEVEL4", "LEVEL5", "LEVEL6",
                                   "LEVEL7A", "LEVEL7B", "LEVEL8A", "LEVEL8B", "LEVEL8C", "LEVEL10A", "LEVEL10B",
                                   "LEVEL10C", "UB\\EGYPT", "UB\\CAT", "UB\\END", "UB\\END2"};
+// Tomb Raider II's, by its own number (0 there: a stage this file does not know: it is drawn as the game draws it). Its .TEX and
+// .TRG are laid out as the first game's; the .TR2 has the .PHD's rooms with a second light on each corner, lamp and thing.
+const char* const kTwoFile[] = {nullptr, "WALL"};
+const char* level_file(int number) {
+    const int n = number - eng::TWO_LEVELS;
+    if (n >= 0) return n < static_cast<int>(sizeof kTwoFile / sizeof kTwoFile[0]) ? kTwoFile[n] : nullptr;
+    return number >= 0 && number < static_cast<int>(sizeof kLevelFile / sizeof kLevelFile[0]) ? kLevelFile[number] : nullptr;
+}
 // A room as the fog needs it: its sectors' floor and ceiling (in 256s; floor -127 a wall; below != 255: no floor, a
 // way down), its ambient (0 bright .. 8191 dark) and lights, its flags (1: under water).
 struct FogSector { uint8_t below, above; int8_t floor, ceil; };   // (below, above: the room through it; 255 none)
 struct FogLight { int x, y, z, intensity, fade; };
 struct FogRoom {
     int rx = 0, rz = 0, snx = 0, snz = 0, ambient = 0, flags = 0;
+    bool snow = false;         // of a stage next to this one (stage_near.inl): its floors are snow
     std::vector<FogSector> sec;
     std::vector<FogLight> lights;
 };
@@ -5429,12 +5741,13 @@ struct Level {
     // sky_nx x sky_nz: the weather's snow lies only on it (rk_sky_open). decal_cells: the lattice cells over the road
     // markings (flat faces lying just over a floor; rk_decal)
     int sky_nx = 0, sky_nz = 0;
-    std::vector<uint16_t> sky_top;
+    std::vector<uint16_t> sky_top;        // the low 4 bits: how near a roof over a floor is (15 under it .. 0)
     std::vector<uint32_t> decal_cells;
     std::vector<uint32_t> exposed_snow;   // floor cells open to the sky; independent of weather
     // per cell, RGBA: the averaged inward normal of the faces meeting there (0.5 + 0.5 n) and the shape weight (255 =
     // the full shape). Displacing along this shared normal keeps the room closed and never slides points sideways.
     std::vector<uint8_t> weight;
+    bool shaped = false, misted = false;   // weight and flesh, or fog, were made: they are let go again once the card has them (spare)
     // per cell, RGBA: r 255 where a snow floor meets it, g a sand floor, b a wall's top, a a wall's foot
     std::vector<uint8_t> snow;
     // per cell: how many of the faces meeting there are Atlantis flesh (255 all)
@@ -5457,7 +5770,7 @@ struct Level {
     // is rock (two rooms one over the other share theirs, the rock between them as thin as nothing), unless the rooms
     // open into each other there; the light shafts are not let through it (rk_air_reach)
     std::vector<uint8_t> air;
-    std::vector<FogRoom> fog_rooms;
+    std::vector<FogRoom> fog_rooms, near_rooms;   // (near: of the stages next to it, stage_near.inl)
     std::vector<float> speck_floors;   // nx x nz x 4: up to 4 floor heights (y) per 1024 x 1024 column (1e8f = none)
     // Lara's Home: the old sea (the .TRG's additive layers lying at the sea's level; home_ocean.inl draws a real one in
     // their place): their draws ((byte offset of the run's first index << 32) | its count, sorted), and the cells
@@ -5465,6 +5778,9 @@ struct Level {
     std::vector<uint64_t> sea_draws;
     std::vector<int> sea_cells;
     int fog_maxy = 0;
+    // Lara's Home: the draw of the walls round each of the house's doors (its key as in sea_draws; 0: none), and the run
+    // of indices in it that are the front door's leaves as the level has them, open (home_doors.inl)
+    struct HouseDraw { uint64_t key = 0; uint32_t cut0 = 0, cut1 = 0; } house[doors::kShapes];
 };
 Level g_level;
 GLuint g_lat_tex = 0;
@@ -5523,7 +5839,8 @@ std::vector<uint8_t> rooms_indoors(const std::vector<FogRoom>& rooms) {
 // next to a wall is not darkened. After weigh_corners (the snow floors' marks).
 void build_fog_volume(Level& L) {
     if (!L.ok || L.snow.empty()) return;
-    const std::vector<FogRoom>& rooms = L.fog_rooms;
+    std::vector<FogRoom> rooms = L.fog_rooms;
+    rooms.insert(rooms.end(), L.near_rooms.begin(), L.near_rooms.end());
     const int maxy = L.fog_maxy;
     const float snow_top = 0.8f * sdepth();   // the layer's height at its usual drift
     L.fny = (maxy - L.y0) / 128 + 4;
@@ -5531,10 +5848,12 @@ void build_fog_volume(Level& L) {
     L.fog.assign(cells * 4, 0);
     L.air.assign(cells, 0);
     std::vector<uint8_t> inside(cells, 0);
+    std::vector<uint8_t> own(L.number == 0 ? cells : 0, 0);   // Home: this air is some room's own, not a neighbour's border
     auto at = [&](int x, int y, int z) { return static_cast<size_t>(x) + L.nx * (static_cast<size_t>(y) + static_cast<size_t>(L.fny) * z); };
     double lsum = 0;
     size_t lcount = 0;
-    const std::vector<uint8_t> indoors = rooms_indoors(rooms);
+    std::vector<uint8_t> indoors = rooms_indoors(L.fog_rooms);
+    for (const FogRoom& R : L.near_rooms) indoors.push_back(L.number == 0 || !(R.flags & 0x100));   // (what lies in Home's mountain)
     for (const FogRoom& R : rooms) {
         const bool water = (R.flags & 1) != 0;
         const uint8_t air = indoors[static_cast<size_t>(&R - rooms.data())] ? kAirIn : kAirOut;
@@ -5556,15 +5875,20 @@ void build_fog_volume(Level& L) {
                     if (X < L.nx && Z < L.nz)
                         snowy = snowy || L.snow[(static_cast<size_t>(X) + L.nx * (static_cast<size_t>(jl) + static_cast<size_t>(L.ny) * Z)) * 4] > 0;
                 }
-                const float base = snowy ? snow_top : 0.0f;
+                const float base = snowy ? snow_top : R.snow ? 0.8f * g_snow.depth : 0.0f;
                 // its air: off the floor and the ceiling (their texels are the rock), into the room below or above
                 // where it opens into one
                 const bool up = s.above != 255, down = s.below != 255;
                 for (int j = 0; j < L.fny; ++j) {
                     const float yc = static_cast<float>(L.y0 + 128 * j);
                     if ((up ? yc >= cy : yc > cy + 32) && (down ? yc <= fy : yc < fy - 32)) {
-                        uint8_t& a = L.air[at(ix, j, iz)];
-                        a = max(a, air);   // (where rooms meet: outdoors)
+                        const size_t k = at(ix, j, iz);
+                        uint8_t& a = L.air[k];
+                        // (where rooms meet: outdoors. But a room's border is a block of the next room: behind the manor's
+                        // front door it rained on the last block of the hall)
+                        const bool border = !own.empty() && (!sx || !sz || sx == R.snx - 1 || sz == R.snz - 1);
+                        if (!border && !own.empty() && !own[k]) { own[k] = 1; a = air; }
+                        else if (!border || !own[k]) a = max(a, air);
                     }
                     if (yc < cy || yc > fy) continue;
                     const size_t c = at(ix, j, iz);
@@ -5588,54 +5912,9 @@ void build_fog_volume(Level& L) {
                 }
             }
     }
-    // the air's light spread into the texels around (walls, the rock between rooms): the filtering then does not
-    // darken the air near them
-    std::vector<uint8_t> g2(cells, 0);
-    for (int z = 0; z < L.nz; ++z)
-        for (int y = 0; y < L.fny; ++y)
-            for (int x = 0; x < L.nx; ++x) {
-                const size_t c = at(x, y, z);
-                if (inside[c]) continue;
-                int best = 0;
-                const int nb[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-                for (const auto& o : nb) {
-                    const int X = x + o[0], Y = y + o[1], Z = z + o[2];
-                    if (X < 0 || Y < 0 || Z < 0 || X >= L.nx || Y >= L.fny || Z >= L.nz) continue;
-                    const size_t d = at(X, Y, Z);
-                    if (inside[d] && L.fog[d * 4 + 1] > best) best = L.fog[d * 4 + 1];
-                }
-                g2[c] = static_cast<uint8_t>(best);
-            }
-    for (size_t c = 0; c < cells; ++c)
-        if (!inside[c]) L.fog[c * 4 + 1] = g2[c];
-    // the way gusts blow (b, a): from the lit side into the dark, down the air's light smoothed over a few blocks
-    // (each height on its own); as strong as the light changes there (by 0.1 a block or more: full)
-    std::vector<float> lt(cells), tmp(cells);
-    for (size_t c = 0; c < cells; ++c) lt[c] = L.fog[c * 4 + 1] / 255.0f;
-    for (int pass = 0; pass < 3; ++pass) {
-        for (int z = 0; z < L.nz; ++z)
-            for (int y = 0; y < L.fny; ++y)
-                for (int x = 0; x < L.nx; ++x)
-                    tmp[at(x, y, z)] = (lt[at(max(x - 1, 0), y, z)] + lt[at(x, y, z)] + lt[at(min(x + 1, L.nx - 1), y, z)]) / 3.0f;
-        for (int z = 0; z < L.nz; ++z)
-            for (int y = 0; y < L.fny; ++y)
-                for (int x = 0; x < L.nx; ++x)
-                    lt[at(x, y, z)] = (tmp[at(x, y, max(z - 1, 0))] + tmp[at(x, y, z)] + tmp[at(x, y, min(z + 1, L.nz - 1))]) / 3.0f;
-    }
-    int gusty = 0;
-    for (int z = 0; z < L.nz; ++z)
-        for (int y = 0; y < L.fny; ++y)
-            for (int x = 0; x < L.nx; ++x) {
-                const float gx = 0.5f * (lt[at(min(x + 1, L.nx - 1), y, z)] - lt[at(max(x - 1, 0), y, z)]);
-                const float gz = 0.5f * (lt[at(x, y, min(z + 1, L.nz - 1))] - lt[at(x, y, max(z - 1, 0))]);
-                const float len = sqrtf(gx * gx + gz * gz);
-                const float s = len * 10.0f > 1.0f ? 1.0f : len * 10.0f;
-                const float vx = len > 1e-4f ? -gx / len * s : 0.0f, vz = len > 1e-4f ? -gz / len * s : 0.0f;
-                uint8_t* t = &L.fog[at(x, y, z) * 4];
-                t[2] = static_cast<uint8_t>((0.5f + 0.5f * vx) * 255.0f + 0.5f);
-                t[3] = static_cast<uint8_t>((0.5f + 0.5f * vz) * 255.0f + 0.5f);
-                gusty += inside[at(x, y, z)] && s > 0.5f;
-            }
+    const mist::Volume all = {L.fog.data(), inside.data(), L.nx, L.fny, L.nz};
+    mist::light_into_rock(all);
+    const int gusty = mist::gusts(all);
     int amin = INT_MAX, amax = INT_MIN, imin = INT_MAX, imax = INT_MIN, nlights = 0;
     int lit_air = 0, lit_face = 0, lit_rock = 0;   // the lights: in the air, set into a floor, ceiling or wall, behind rock
     auto air_at = [&](int x, int y, int z) {
@@ -5657,6 +5936,7 @@ void build_fog_volume(Level& L) {
             else ++lit_rock;
         }
     }
+    L.misted = true;
     size_t nair = 0, nin = 0;
     for (uint8_t a : L.air) { nair += a != 0; nin += a == kAirIn; }
     log("rock: level %d: fog volume %d x %d x %d, the air's light %.2f on average (ambient %d..%d, %d lights %d..%d), "
@@ -5665,11 +5945,13 @@ void build_fog_volume(Level& L) {
         nlights, imin, imax, gusty, nair, nin, lit_air, lit_face, lit_rock);
 }
 
-// HD texture `id` (1\TEX\<id>.DDS, BC7 with mips): its 16 x 16 mip (the last 256 bytes or so of the file) decoded into
+// HD texture `id` (1\TEX\<id>.DDS, or 2\TEX for a level of the second game; BC7 with mips): its 16 x 16 mip (the last 256 bytes or so of the file) decoded into
 // 256 RGBA8 pixels (r in the low byte). False if the file is not one.
-bool texture_mip16(int id, uint32_t out[256]) {
+// Where a game's files are: both have a folder of their own beside the exe.
+std::wstring files_of(int level) { return std::wstring(module_dir()) + (level >= eng::TWO_LEVELS ? L"\\..\\2" : L""); }
+bool texture_mip16(int id, uint32_t out[256], int level = 0) {
     wchar_t path[MAX_PATH];
-    swprintf_s(path, L"%s\\TEX\\%d.DDS", module_dir(), id);
+    swprintf_s(path, L"%s\\TEX\\%d.DDS", files_of(level).c_str(), id);
     HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE) return false;
     bool ok = false;
@@ -5712,10 +5994,10 @@ bool texture_mip16(int id, uint32_t out[256]) {
 // twigs, ivy), not ground: blades there stood in the air, and the trees of Lara's Home used up the list of blades, so
 // that squares of its lawns stayed bare. The hedge of the maze has its leaves modelled (such cards) all over.
 constexpr int kTexHedge = 3046, kTexTufts = 1142;   // (kTexTufts: the blades of the mansion's own lawns, trg_textures)
-bool texture_green(int id) {
-    if (id == kTexHedge || id == kTexTufts) return false;
+bool texture_green(int id, int level = 0) {
+    if (level < eng::TWO_LEVELS && (id == kTexHedge || id == kTexTufts)) return false;
     uint32_t px[256];
-    if (!texture_mip16(id, px)) return false;
+    if (!texture_mip16(id, px, level)) return false;
     int n = 0, clear = 0;
     for (uint32_t c : px) {
         const int r = c & 0xFF, gg = (c >> 8) & 0xFF, bl = (c >> 16) & 0xFF, a = c >> 24;
@@ -5727,9 +6009,9 @@ bool texture_green(int id) {
 
 // The texture's average colour (0..1), all its pixels (the snow textures' alpha is near 0, yet they are drawn whole).
 // False if it cannot be read.
-bool texture_average(int id, float rgb[3]) {
+bool texture_average(int id, float rgb[3], int level = 0) {
     uint32_t px[256];
-    if (!texture_mip16(id, px)) return false;
+    if (!texture_mip16(id, px, level)) return false;
     double s[3] = {0, 0, 0};
     int n = 0;
     for (uint32_t c : px) {
@@ -5747,12 +6029,17 @@ bool texture_average(int id, float rgb[3]) {
 // around them in the room's coordinates.
 struct OwnGrass { int room, lo[3], hi[3]; };
 
+// The leaves that also show in the distance: the old trees', the country's trees, apples and standing corn.
+bool country_far(int id) { return id == 867 || id == 6606 || id == 6613 || id == 6621; }
+
 // The HD texture ids the remastered room meshes use, in the order of their layers (<LEVEL>.TRG: its own list, not the
 // .TEX's). Read past the big blocks without loading them, unless the level has tufts of its own (Lara's Home): `own`.
 // sea: where the old sea is (Lara's Home): its draws and the room cells under it (room, x, z: sectors from the room's
 // corner), the additive layers whose every corner lies at sea_y. flats: the thin flat triangles of the HD mesh (room,
 // x0, z0, x1, z1, y from the room's corner; the road markings drawn there only are among them)
-struct SeaFound { int sea_y = 5120; std::vector<uint64_t> draws; std::vector<int> cells; };
+// undrawn: per room of the old level, 1 where the HD mesh has nothing at all: spare rooms of 1996, three of them right over
+// the manor's court
+struct SeaFound { int sea_y = 5120; std::vector<uint64_t> draws; std::vector<int> cells; std::vector<uint8_t> undrawn; Level::HouseDraw house[doors::kShapes]; };
 bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vector<OwnGrass>& own, home_night::Map* home,
                   SeaFound* sea = nullptr, std::vector<int>* flats = nullptr, DistantScene* distant = nullptr) {
     ids.clear();
@@ -5783,6 +6070,7 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
     for (int i = 0; ok && i < rooms; ++i) {
         int32_t n = 0;
         get(&n, 4);
+        const size_t before = parts.size();
         for (int32_t k = 0; ok && k < n; ++k) {   // the meshes: a kind, a box, three runs of indices
             int32_t m[11] = {};
             get(m, sizeof m);
@@ -5790,6 +6078,7 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
                 if (m[j + 1] > 0) parts.push_back({i, m[j], m[j + 1], j==5 ? m[0] : -1, m[0]});
             if (sea && m[0] == 1) added.push_back({i, {m[5], m[6], m[7], m[8], m[9], m[10]}});
         }
+        if (sea) sea->undrawn.push_back(i < 62 && parts.size() == before);   // (the city's are drawn by city_rooms.cpp)
         skip(4);   // the room's flags
         get(&n, 4);
         skip(static_cast<int64_t>(n) * 28);
@@ -5857,7 +6146,7 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
             }
         }
         if (home && more) rooms::extents().done(rooms);
-        if (more && distant && rooms==254) {
+        if (more && distant && rooms==::tr1::HOME_ROOMS) {
             // Index the large surfaces once while the original mesh is in
             // memory. Omit tiny fittings, decals and grass. The game still
             // provides the high detail layers through its room portals.
@@ -5881,7 +6170,7 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
                         if (corner[0]>=vtx.size() || corner[1]>=vtx.size() || corner[2]>=vtx.size()) continue;
                         const V& v0=vtx[corner[0]];
                         const int layer=wide::decode(v0.layer,v0.p[3],nullptr);
-                        if (layer<=0 || size_t(layer)>ids.size() || (a.kind==7 && ids[layer-1]!=867)) continue;
+                        if (layer<=0 || size_t(layer)>ids.size() || (a.kind==7 && !country_far(ids[layer-1]))) continue;   // the crowns of trees
                         const int16_t *p0=v0.p, *p1=vtx[corner[1]].p, *p2=vtx[corner[2]].p;
                         const float ax=float(p1[0]-p0[0]), ay=float(p1[1]-p0[1]), az=float(p1[2]-p0[2]);
                         const float bx=float(p2[0]-p0[0]), by=float(p2[1]-p0[1]), bz=float(p2[2]-p0[2]);
@@ -5950,6 +6239,40 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
                 flats->insert(flats->end(), {a.room, lo[0], lo[2], hi[0], hi[2], (lo[1] + hi[1]) / 2});
             }
         }
+        for (int d = 0; d < doors::kShapes && more && sea; ++d) {       // the house's doors and its table: the walls they stand by
+            const doors::Door& door = doors::kDoor[doors::kFront];
+            const Part* walls = nullptr;
+            for (const Part& a : parts) if (a.room == doors::kRoom[d] && a.kind == 0 && a.first >= 0 && a.count > 0 && (!walls || a.count > walls->count)) walls = &a;
+            if (!walls || static_cast<size_t>(walls->first) + walls->count > idx.size()) continue;
+            auto& h = sea->house[d];
+            h.key = (static_cast<uint64_t>(walls->first) * 4u) << 32 | static_cast<uint32_t>(walls->count);
+            if (d != doors::kFront) continue;
+            // Its leaves as they were built, open: whatever lies within one of them. x and z here are from the corner of room 60.
+            const float rx = 57344, rz = 32768;
+            uint32_t first = 0, last = 0, n = 0;
+            for (int32_t k = 0; k + 2 < walls->count; k += 3) {
+                bool in = true;
+                for (int c = 0; c < 3 && in; ++c) {
+                    const uint32_t v = idx[static_cast<size_t>(walls->first) + k + c];
+                    in = v < vtx.size();
+                    if (!in) break;
+                    const float x = vtx[v].p[0] + rx, y = vtx[v].p[1], z = vtx[v].p[2] + rz;
+                    bool leaf = false;
+                    for (int s = 0; s < 2 && !leaf; ++s) {
+                        const doors::Turn t = doors::turn(door, s, 80.f / door.open);
+                        const doors::P3 q{x - t.at.x, 0, z - t.at.z};
+                        const float a = doors::dot(q, t.a), b = doors::dot(q, t.d);
+                        leaf = a > -6 && a < 960 && b > -door.leaf[s].thick - 6 && b < 6 && y > door.top - 4 && y < door.bottom + 4;
+                    }
+                    in = leaf;
+                }
+                if (!in) continue;
+                if (!n++) first = static_cast<uint32_t>(k);
+                last = static_cast<uint32_t>(k) + 3;
+            }
+            if (n && last - first == n * 3) { h.cut0 = first; h.cut1 = last; }
+            log("rock: Home: the front door as built: %u triangles, %s", n, h.cut1 ? "one run" : "not in one run; they stay");
+        }
         std::vector<uint32_t> cells;   // (room << 20 | (x + 512) << 10 | (z + 512))
         for (const Layer& a : added) {
             if (!more) break;
@@ -5992,14 +6315,19 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
 }
 
 // Reads the level's files into L. False (and L.ok false) when they are not there or do not parse.
-bool load_level(int number, Level& L) {
+#include "stage_near.inl"
+
+// `bare`: only the rooms and the face corners (stage_near.inl).
+bool load_level(int number, Level& L, bool bare = false) {
     L.ok = false;
     L.number = number;
     L.corners.clear();
     L.exposed_snow.clear();
     L.weight.clear();
     L.fog.clear();
+    L.shaped = L.misted = false;
     L.fog_rooms.clear();
+    L.near_rooms.clear();
     L.speck_floors.clear();
     L.fny = 0;
     memset(L.layer_cls, 4, sizeof L.layer_cls);
@@ -6014,13 +6342,17 @@ bool load_level(int number, Level& L) {
     L.distant = {};
     L.sea_draws.clear();
     L.sea_cells.clear();
-    if (number < 0 || number >= static_cast<int>(sizeof kLevelFile / sizeof kLevelFile[0])) return false;
+    const char* const file = level_file(number);
+    if (!file) return false;
+    const bool second = number >= eng::TWO_LEVELS;
+    const auto face_class = [second](int id) { return second ? rocktex::class_of_two(id, true) : class_of_texture(id); };
+    const auto snow_texture = [second](int id) { return !second && texture_is_snow(id); };
     wchar_t name[32];
-    MultiByteToWideChar(CP_UTF8, 0, kLevelFile[number], -1, name, 32);
-    const std::wstring base = std::wstring(module_dir()) + L"\\DATA\\" + name;
+    MultiByteToWideChar(CP_UTF8, 0, file, -1, name, 32);
+    const std::wstring base = files_of(number) + L"\\DATA\\" + name;
     std::vector<uint8_t> phd, tex;
-    if (!read_file(base + L".PHD", phd) || !read_file(base + L".TEX", tex)) {
-        log("rock: level %d: %ls.PHD / .TEX not readable; no texture classes here", number, base.c_str());
+    if (!read_file(base + (second ? L".TR2" : L".PHD"), phd) || !read_file(base + L".TEX", tex)) {
+        log("rock: level %d: %ls.%s / .TEX not readable; no texture classes here", number, base.c_str(), second ? "TR2" : "PHD");
         return false;
     }
     // .TEX (u16s): the count n, then n HD texture ids (1\TEX\<id>.DDS, the layers of the game's texture array in this
@@ -6039,8 +6371,8 @@ bool load_level(int number, Level& L) {
     uint8_t face_cls[256], face_kind[256] = {};   // per .TEX layer
     memset(face_cls, 4, sizeof face_cls);
     for (size_t i = 0; i < nids && i < 256; ++i) {
-        face_cls[i] = static_cast<uint8_t>(class_of_texture(ids[i]));
-        if (face_cls[i] == 3) face_kind[i] = texture_is_snow(ids[i]) ? 1 : 2;
+        face_cls[i] = static_cast<uint8_t>(face_class(ids[i]));
+        if (face_cls[i] == 3) face_kind[i] = snow_texture(ids[i]) ? 1 : 2;
     }
     std::vector<uint16_t> hd;
     std::vector<OwnGrass> own;
@@ -6048,18 +6380,20 @@ bool load_level(int number, Level& L) {
     SeaFound sea;
     std::vector<int> tflat;   // (trg_textures: flats)
     if (const Atmos* at = atmos_of(number)) sea.sea_y = at->sea_y != 0.0f ? static_cast<int>(at->sea_y) : 5120;
-    const bool own_list = cfg_int(L"rock", L"debug_layers", 0) == 0 &&
+    const bool own_list = !bare && cfg_int(L"rock", L"debug_layers", 0) == 0 &&
                           trg_textures(base + L".TRG", hd, own, number == 0 ? &L.home : nullptr, number == 0 ? &sea : nullptr,
                                        number == 0 ? &tflat : nullptr, number == 0 ? &L.distant : nullptr);
     if (own_list) L.sea_draws = sea.draws;
+    for (int d = 0; d < doors::kShapes; ++d) L.house[d] = own_list ? sea.house[d] : Level::HouseDraw{};
+    if (number == 0) furniture::hallReady().store(L.house[doors::kTable].key != 0);
     if (!own_list) L.home = {};
     if (own_list) {
         L.tex_ids.assign(1, 0xFFFF);   // layer 0: none
         L.tex_ids.insert(L.tex_ids.end(), hd.begin(), hd.end());
         if (L.tex_ids.size() > static_cast<size_t>(kLayers)) L.tex_ids.resize(kLayers);   // (wide::MAX_IDS)
     } else {
-        L.tex_ids.assign(ids, ids + (nids < 256 ? nids : 256));
-        log("rock: level %d: the layers of the .TEX stand in for the .TRG's", number);
+        L.tex_ids.assign(ids, ids + (bare ? 0 : nids < 256 ? nids : 256));
+        if (!bare) log("rock: level %d: the layers of the .TEX stand in for the .TRG's", number);
     }
     constexpr int plant_ids[] = {kTexHedge,1140,kTexTufts};
     for (int j=0; j<3; ++j) {
@@ -6070,21 +6404,23 @@ bool load_level(int number, Level& L) {
     }
     int green = 0;
     for (size_t i = own_list ? 1 : 0; i < L.tex_ids.size(); ++i) {
-        L.layer_cls[i] = static_cast<uint8_t>(own_list ? look_of_texture(L.tex_ids[i]) : class_of_texture(L.tex_ids[i]));
-        if (L.layer_cls[i] == 3) L.layer_kind[i] = texture_is_snow(L.tex_ids[i]) ? 1 : 2;
-        if (kGrassClass[L.layer_cls[i]] > 0.0f && texture_green(L.tex_ids[i])) {
+        L.layer_cls[i] = static_cast<uint8_t>(!own_list ? face_class(L.tex_ids[i]) : second ? rocktex::class_of_two(L.tex_ids[i], false) : look_of_texture(L.tex_ids[i]));
+        if (L.layer_cls[i] == 3) L.layer_kind[i] = snow_texture(L.tex_ids[i]) ? 1 : 2;
+        if (kGrassClass[L.layer_cls[i]] > 0.0f && texture_green(L.tex_ids[i], number)) {
             L.layer_grass[i] = 1;
             L.grass = true;
             ++green;
         }
     }
-    log("rock: level %d: %d of %zu textures can grow grass", number, green, L.tex_ids.size() - (own_list ? 1 : 0));
+    if (!bare) log("rock: level %d: %d of %zu textures can grow grass", number, green, L.tex_ids.size() - (own_list ? 1 : 0));
     int floors_on[256] = {};   // floor faces per snow / sand layer
     std::vector<FogRoom> frooms;
     // .PHD: the rooms' vertices and faces
     Rd r{phd.data(), phd.size()};
-    if (r.get<uint32_t>() != 0x20) return false;
-    r.skip(static_cast<size_t>(r.get<uint32_t>()) * 65536);
+    if (r.get<uint32_t>() != (second ? 0x2Du : 0x20u)) return false;
+    if (second) r.skip(256 * 3 + 256 * 4);                         // the palettes
+    const size_t pages = r.get<uint32_t>();
+    r.skip(pages * (second ? 65536 + 131072 : 65536));             // (the second game has each page in 16 bits too)
     r.get<uint32_t>();
     const int nrooms = r.get<uint16_t>();
     struct Pt { int x, y, z; uint8_t cls; int8_t n[3]; uint8_t kind, wall; };
@@ -6094,6 +6430,7 @@ bool load_level(int number, Level& L) {
     struct SkyFace { int n; bool up; int x[4], y[4], z[4]; };
     std::vector<SkyFace> sfaces;   // Lara's Home: every face but the walls (the sky map, the road markings)
     for (size_t k = 0; k + 5 < tflat.size(); k += 6) tflat[k] = -1 - tflat[k];   // (the room loop moves them: room -1 - r)
+    const auto undrawn = [&](int ri) { return own_list && static_cast<size_t>(ri) < sea.undrawn.size() && sea.undrawn[ri] != 0; };
     int minx = INT_MAX, miny = INT_MAX, minz = INT_MAX, maxx = INT_MIN, maxy = INT_MIN, maxz = INT_MIN;
     for (int ri = 0; ri < nrooms && !r.bad; ++ri) {
         const int rx = r.get<int32_t>(), rz = r.get<int32_t>();
@@ -6129,7 +6466,7 @@ bool load_level(int number, Level& L) {
             p.x = rx + r.get<int16_t>();
             p.y = r.get<int16_t>();
             p.z = rz + r.get<int16_t>();
-            r.get<int16_t>();
+            r.skip(second ? 6 : 2);                                    // its light; the second game: and how it changes
         }
         for (int kind = 0; kind < 2 && !r.bad; ++kind) {   // quads, then triangles
             const int corners = kind == 0 ? 4 : 3;
@@ -6162,7 +6499,7 @@ bool load_level(int number, Level& L) {
                 for (int k = 0; k < 3; ++k) n8[k] = static_cast<int8_t>(fnv[k] / len * 127.0);
                 const uint8_t fkind = layer < 256 ? face_kind[layer] : 0;
                 const bool wall = n8[1] > -64 && n8[1] < 64;
-                if (number == 0 && !wall) {
+                if (number == 0 && !wall && !bare && !undrawn(ri)) {
                     SkyFace sf{corners, n8[1] < -88, {}, {}, {}};
                     for (int c = 0; c < corners; ++c) {
                         const Pt& q = v[idx[c]];
@@ -6216,6 +6553,7 @@ bool load_level(int number, Level& L) {
             s.ceil = r.get<int8_t>();
         }
         fr.ambient = r.get<int16_t>();
+        if (second) r.skip(4);                                     // (the other light, and what changes between them)
         const int nl = r.get<uint16_t>();
         for (int li = 0; li < nl && !r.bad; ++li) {   // x, y, z, intensity, fade
             FogLight l;
@@ -6223,17 +6561,37 @@ bool load_level(int number, Level& L) {
             l.y = r.get<int32_t>();
             l.z = r.get<int32_t>();
             l.intensity = r.get<int16_t>();   // signed: a negative light darkens
+            if (second) r.skip(2);
             l.fade = static_cast<int>(r.get<uint32_t>());
+            if (second) r.skip(4);
             fr.lights.push_back(l);
         }
-        r.skip(static_cast<size_t>(r.get<uint16_t>()) * 18);   // static meshes
+        const size_t things = r.get<uint16_t>();
+        r.skip(things * (second ? 20 : 18));                    // static meshes
         r.get<int16_t>();                                       // the alternate room
         fr.flags = r.get<int16_t>();
+        if (second) fr.flags = (fr.flags & ~0x100) | (fr.flags & 8 ? 0x100 : 0);   // (open to the sky: Home says it with another bit)
         frooms.push_back(std::move(fr));
     }
     if (r.bad || pts.empty()) {
-        log("rock: level %d: %ls.PHD did not parse; no texture classes here", number, base.c_str());
+        log("rock: level %d: %ls: its rooms did not parse; no texture classes here", number, base.c_str());
         return false;
+    }
+    if (!bare) {
+        NearRooms near_by;
+        near_rooms(number, near_by);
+        // (Lara's Home is as large as the lattice may be: what lies outside is left out)
+        const bool grow = number != 0;
+        for (const NearCorner& c : near_by.corners) {
+            if (!grow && (c.x < minx || c.x > maxx || c.y < miny || c.y > maxy || c.z < minz || c.z > maxz)) continue;
+            pts.push_back({c.x, c.y, c.z, c.cls, {c.n[0], c.n[1], c.n[2]}, c.kind, c.wall});
+        }
+        if (grow && !near_by.corners.empty()) {
+            minx = min(minx, near_by.lo[0]); maxx = max(maxx, near_by.hi[0]);
+            miny = min(miny, near_by.lo[1]); maxy = max(maxy, near_by.hi[1]);
+            minz = min(minz, near_by.lo[2]); maxz = max(maxz, near_by.hi[2]);
+        }
+        L.near_rooms = std::move(near_by.rooms);
     }
     auto fl = [](int a, int step) { return a >= 0 ? a / step * step : -((-a + step - 1) / step) * step; };
     L.x0 = fl(minx, 1024);
@@ -6288,9 +6646,43 @@ bool load_level(int number, Level& L) {
                     at = min(at, static_cast<int>(floor(y)));
                 }
         }
+        // The coach house stands in the HD mesh only (laras_home/shire/sights.py): its roof, or it snows on her cars.
+        for (int k = 0; k < L.sky_nz; ++k)
+            for (int i = 0; i < L.sky_nx; ++i) {
+                const float x = (L.x0 + T * i + T / 2) / 1024.0f, z = (L.z0 + T * k + T / 2) / 1024.0f;
+                if (z > 48.72f) break;
+                if (x > 71.0f && x < 80.0f && z > 44.98f) top[static_cast<size_t>(k) * L.sky_nx + i] = min(top[static_cast<size_t>(k) * L.sky_nx + i], 870);
+            }
         L.sky_top.resize(top.size());
         for (size_t i = 0; i < top.size(); ++i)
-            L.sky_top[i] = top[i] == INT_MAX ? 65535 : static_cast<uint16_t>(max(0, min(65534, top[i] + 32768)));
+            L.sky_top[i] = static_cast<uint16_t>(top[i] == INT_MAX ? 0xFFF0 : max(0, min(0xFFE0, top[i] + 32768 + 15)) & 0xFFF0);
+        // Under an arch or a porch no snow lies, and beside it less and less. (A wall or a hedge is no roof: there is no
+        // floor under its top. Nor is a house: with the floors indoors every front stood three metres in bare gravel.)
+        constexpr int kEaves = 7;    // columns of 128: 2 m
+        for (const FogRoom& R : frooms) {
+            if (R.snx > 128 || !(R.flags & 0x100) || undrawn(static_cast<int>(&R - frooms.data()))) continue;
+            for (int sx = 1; sx < R.snx - 1; ++sx)
+                for (int sz = 1; sz < R.snz - 1; ++sz) {
+                    const FogSector& f = R.sec[static_cast<size_t>(sz) + static_cast<size_t>(sx) * R.snz];
+                    if (f.floor == -127 || f.below != 255) continue;
+                    constexpr int n = 1024 / T;
+                    const int ci = (R.rx + 1024 * sx - L.x0) / T, ck = (R.rz + 1024 * sz - L.z0) / T;
+                    if (ci < 0 || ck < 0 || ci + n > L.sky_nx || ck + n > L.sky_nz) continue;
+                    for (int k = ck; k < ck + n; ++k)
+                        for (int i = ci; i < ci + n; ++i) {
+                            const int roof = top[static_cast<size_t>(k) * L.sky_nx + i];
+                            if (roof == INT_MAX || roof + 700 > f.floor * 256) continue;
+                            const int reach = i == ci || k == ck || i == ci + n - 1 || k == ck + n - 1 ? kEaves : 0;
+                            for (int z = max(0, k - reach); z <= min(L.sky_nz - 1, k + reach); ++z)
+                                for (int x = max(0, i - reach); x <= min(L.sky_nx - 1, i + reach); ++x) {
+                                    const float away = sqrtf(static_cast<float>((x - i) * (x - i) + (z - k) * (z - k))) / kEaves;
+                                    const int near_ = static_cast<int>(15.0f * (1.0f - away) + 0.5f);
+                                    uint16_t& v = L.sky_top[static_cast<size_t>(z) * L.sky_nx + x];
+                                    if (near_ > (v & 15)) v = static_cast<uint16_t>((v & 0xFFF0) | near_);
+                                }
+                        }
+                }
+        }
         // the markings: each floor face's middle against the floor faces under it (found by 1024 x 1024 cell)
         const int cnx = (maxx - L.x0) / 1024 + 2, cnz = (maxz - L.z0) / 1024 + 2;
         std::vector<std::vector<uint32_t>> bins(static_cast<size_t>(cnx) * cnz);
@@ -6385,15 +6777,15 @@ bool load_level(int number, Level& L) {
     // out next to a snow-textured one)
     L.snow_rgb[0] = 0.815f; L.snow_rgb[1] = 0.823f; L.snow_rgb[2] = 0.83f;
     L.sand_rgb[0] = 0.66f; L.sand_rgb[1] = 0.5f; L.sand_rgb[2] = 0.3f;
-    if (snow_id >= 0) texture_average(snow_id, L.snow_rgb);
-    if (sand_id >= 0) texture_average(sand_id, L.sand_rgb);
+    if (snow_id >= 0) texture_average(snow_id, L.snow_rgb, number);
+    if (sand_id >= 0) texture_average(sand_id, L.sand_rgb, number);
     if (best_snow || best_sand)
         log("rock: level %d: snow colour %.3f %.3f %.3f, sand %.3f %.3f %.3f", number, L.snow_rgb[0], L.snow_rgb[1],
             L.snow_rgb[2], L.sand_rgb[0], L.sand_rgb[1], L.sand_rgb[2]);
     int per[8] = {};
     for (size_t i = own_list ? 1 : 0; i < L.tex_ids.size(); ++i) ++per[L.layer_cls[i]];
-    log("rock: level %d (%s): %zu textures (N%d R%d G%d S%d M%d O%d P%d F%d), %d rooms, %zu face corners (%d off the "
-        "grid), lattice %d x %d x %d", number, kLevelFile[number], L.tex_ids.size() - (own_list ? 1 : 0), per[0], per[1], per[2], per[3], per[4], per[5],
+    if (!bare) log("rock: level %d (%s): %zu textures (N%d R%d G%d S%d M%d O%d P%d F%d), %d rooms, %zu face corners (%d off the "
+        "grid), lattice %d x %d x %d", number, file, L.tex_ids.size() - (own_list ? 1 : 0), per[0], per[1], per[2], per[3], per[4], per[5],
         per[6], per[7], nrooms, pts.size(), off, L.nx, L.ny, L.nz);
     L.fog_rooms = std::move(frooms);
     L.fog_maxy = maxy;
@@ -6412,7 +6804,8 @@ bool load_level(int number, Level& L) {
         for (int iz = iz0; iz <= iz1; ++iz)
             for (int ix = ix0; ix <= ix1; ++ix) add_speck_floor(ix, iz, static_cast<float>(ff.y));
     }
-    for (const FogRoom& R : L.fog_rooms) {
+    for (const std::vector<FogRoom>* list : {&L.fog_rooms, &L.near_rooms})
+      for (const FogRoom& R : *list) {
         if (R.flags & 1) continue;
         for (int sx = 0; sx < R.snx; ++sx)
             for (int sz = 0; sz < R.snz; ++sz) {
@@ -6480,6 +6873,8 @@ void weigh_corners(Level& L) {
         o[2] = static_cast<uint8_t>((z / len * 0.5f + 0.5f) * 255.0f + 0.5f);
         o[3] = wmin[i];
     }
+    near_edges(L);
+    L.shaped = true;
 }
 
 // The floor-to-sky test depends on level geometry only. Do it once after
@@ -6508,6 +6903,33 @@ void cache_snow_cells(Level& L) {
         seen[c.cell] = true;
         if (open_above(c.cell)) L.exposed_snow.push_back(c.cell);
     }
+    // The corners are the classic mesh's. Where that has no floor (the manor's forecourt), the rooms' own floors say where
+    // the ground is; without them the snow on the drive broke off in one line, a block before the gap. Only at the height
+    // of the grounds (ten clicks): the ledges of the house and the country keep what they had.
+    const std::vector<bool> drawn = seen;
+    size_t more = 0;
+    for (const FogRoom& R : L.fog_rooms) {
+        if (!(R.flags & 0x100) || (R.flags & 1) || R.snx > 128) continue;
+        for (int sx = 1; sx < R.snx - 1; ++sx)
+            for (int sz = 1; sz < R.snz - 1; ++sz) {
+                const FogSector& f = R.sec[static_cast<size_t>(sz) + static_cast<size_t>(sx) * R.snz];
+                if (f.floor == -127 || f.below != 255 || f.floor < 8) continue;
+                const int x = (R.rx + 1024 * sx - L.x0) / 1024, y = (f.floor * 256 - L.y0) / 256, z = (R.rz + 1024 * sz - L.z0) / 1024;
+                if (x < 0 || z < 0 || x + 1 >= L.nx || z + 1 >= L.nz || y < 3 || y + 2 >= L.ny) continue;
+                uint32_t at[4];
+                bool known = false;
+                for (int k = 0; k < 4; ++k) {
+                    at[k] = static_cast<uint32_t>(x + (k & 1) + L.nx * (y + L.ny * (z + (k >> 1))));
+                    for (int j = -2; j <= 2; ++j) known = known || drawn[at[k] + L.nx * j];
+                }
+                for (int k = 0; k < 4 && !known; ++k) {
+                    if (seen[at[k]]) continue;
+                    seen[at[k]] = true;
+                    if (open_above(at[k])) { L.exposed_snow.push_back(at[k]); ++more; }
+                }
+            }
+    }
+    log("rock: snow can lie on %zu corners, %zu of them on floors the classic mesh does not have", L.exposed_snow.size(), more);
 }
 
 // Runs `put` with texture unit `unit` active and `tex` (made if 0) bound to `target`, unpacking from client memory
@@ -6537,7 +6959,7 @@ void with_texture(int unit, GLenum target, GLuint& tex, F put) {
     g.ActiveTexture(static_cast<GLenum>(active));
 }
 
-GLuint g_snow_lat_tex = 0;
+GLuint g_snow_lat_tex = 0, g_sky_top_tex = 0, g_flesh_tex = 0;
 void upload_snow_lattice(const Level& L) {
     with_texture(kSnowLatUnit, GL_TEXTURE_3D, g_snow_lat_tex, [&] {
         g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_RGBA8), L.nx, L.ny, L.nz, 0, GL_RGBA, GL_UNSIGNED_BYTE,
@@ -6545,6 +6967,7 @@ void upload_snow_lattice(const Level& L) {
     });
 }
 
+void upload_tops(const Level& L);
 // The corner normals / weights (unit kLatUnit) and the snow corners (kSnowLatUnit) as 3D textures.
 void upload_lattice(const Level& L) {
     if (!L.ok || L.weight.empty()) return;
@@ -6553,19 +6976,56 @@ void upload_lattice(const Level& L) {
                      L.weight.data());
     });
     upload_snow_lattice(L);
-    static GLuint sky_tex = 0;
-    with_texture(kSkyTopUnit, GL_TEXTURE_2D, sky_tex, [&] {   // (a texel of nothing elsewhere: uSkyO.w says)
+    upload_tops(L);
+}
+void upload_tops(const Level& L) {
+    with_texture(kSkyTopUnit, GL_TEXTURE_2D, g_sky_top_tex, [&] {   // (a texel of nothing elsewhere: uSkyO.w says)
         static const uint16_t none = 65535;
         const bool have = !L.sky_top.empty();
         g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(0x822A /*GL_R16*/), have ? L.sky_nx : 1, have ? L.sky_nz : 1, 0,
                      GL_RED, static_cast<GLenum>(0x1403 /*GL_UNSIGNED_SHORT*/), have ? static_cast<const void*>(L.sky_top.data()) : &none);
     });
-    static GLuint flesh_tex = 0;
-    with_texture(10, GL_TEXTURE_3D, flesh_tex, [&] {   // (kFleshUnit)
-        g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_R8), L.nx, L.ny, L.nz, 0, GL_RED, GL_UNSIGNED_BYTE,
-                     L.flesh.data());
+    with_texture(10, GL_TEXTURE_3D, g_flesh_tex, [&] {   // (kFleshUnit)
+        static const uint8_t none = 0;                           // (only Atlantis has any: elsewhere one texel says so, for Home's 20 MB)
+        const bool any = L.flesh_cells > 0;
+        g.TexImage3D(GL_TEXTURE_3D, 0, static_cast<GLint>(GL_R8), any ? L.nx : 1, any ? L.ny : 1, any ? L.nz : 1, 0, GL_RED, GL_UNSIGNED_BYTE,
+                     any ? L.flesh.data() : &none);
     });
 }
+
+// The country's ways for the blades of grass (kPavedGrass), once for every GYM.LND that is read.
+GLuint g_paved_tex = 0;
+float g_paved_o[4] = {0, 0, 0, 0};
+bool upload_paved() {
+    static unsigned serial = 0;
+    if (g_level.number != 0 || country::field_serial() == serial) return false;
+    serial = country::field_serial();
+    const country::Field& f = country::field();
+    std::vector<int16_t> t(f.h.size());
+    for (size_t i = 0; i < t.size(); ++i) {
+        const uint8_t k = f.kind[i];
+        const bool way = k == country::Asphalt || k == country::Track || k == country::Path || k == country::Wood;
+        t[i] = f.h[i] == country::OWN ? f.h[i] : static_cast<int16_t>((f.h[i] & ~1) | (way ? 1 : 0));
+    }
+    const int16_t none = 0;
+    with_texture(kPavedUnit, GL_TEXTURE_2D, g_paved_tex, [&] {
+        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(0x8233 /*GL_R16I*/), t.empty() ? 1 : f.nz, t.empty() ? 1 : f.nx, 0,
+                     static_cast<GLenum>(0x8D94 /*GL_RED_INTEGER*/), static_cast<GLenum>(0x1402 /*GL_SHORT*/), t.empty() ? &none : t.data());
+    });
+    with_texture(kPavedUnit, GL_TEXTURE_2D, g_paved_tex, [&] {   // whole numbers are not filtered
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(GL_NEAREST));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(GL_NEAREST));
+    });
+    g_paved_o[0] = f.z0 * 1024.0f;
+    g_paved_o[1] = f.x0 * 1024.0f;
+    g_paved_o[2] = f.sub / 1024.0f;
+    g_paved_o[3] = t.empty() ? 0.0f : 1.0f;
+    return true;
+}
+
+// What only the card reads, given back: at Home 98 MB of shapes, 156 MB of mist.
+void spare_shapes(Level& L) { std::vector<uint8_t>().swap(L.weight); std::vector<uint8_t>().swap(L.flesh); }
+void spare_mist(Level& L) { std::vector<uint8_t>().swap(L.fog); }
 
 // ------------------------------------------------------------------------------------------------ relief
 // The parallax of masonry and carvings (the pixel shader's rk_relief): a height map of each of the level's masonry and
@@ -6581,7 +7041,7 @@ struct ReliefSet {
     float slice_of[kLayers] = {};             // per layer: its slice + 1 (0: none)
 };
 std::mutex g_relief_mx;
-std::shared_ptr<ReliefSet> g_relief_done;   // made, waiting for the render thread to upload it
+std::vector<std::shared_ptr<ReliefSet>> g_relief_done;   // made, waiting for the render thread to upload them
 std::atomic<int> g_relief_want{-1000};      // the level being made (a newer level stops an older job)
 GLuint g_relief_tex = 0;
 bool g_relief_ready = false;                // the array holds the current level's maps
@@ -6590,20 +7050,17 @@ float g_relief = 1.0f;                      // the panel's depth: 0 off .. 2
 constexpr float kReliefDepth = 28.0f;       // the deepest groove at 1, units (a block is 1024, Lara about 760 tall)
 constexpr float kReliefFar = 5000.0f;       // how far from the camera it reaches, units
 
-// Render thread, when a level loads: the maps of its masonry (M) and carving (O) layers are made in the background.
-void relief_start(const Level& L) {
-    g_relief_ready = false;
-    memset(g_layer_relief, 0, sizeof g_layer_relief);
-    g_relief_want = L.number;
-    if (!L.ok || L.tex_ids.empty()) return;
-    struct Job { int layer, id; bool infer; };
-    std::vector<Job> todo;
+// The maps of a level's masonry (M) and carving (O) layers. Any thread; null when `stop` said so, or for no layers.
+struct ReliefJob { int layer, id; bool infer; };
+std::vector<ReliefJob> relief_todo(const Level& L) {
+    std::vector<ReliefJob> todo;
     for (size_t i = 1; i < L.tex_ids.size() && i < kLayers; ++i)
         todo.push_back({static_cast<int>(i), L.tex_ids[i], L.layer_cls[i] == 4 || L.layer_cls[i] == 5});
-    if (todo.empty()) return;
-    const int level = L.number;
-    const std::wstring dir = module_dir();
-    std::thread([todo, level, dir] {
+    return todo;
+}
+std::shared_ptr<ReliefSet> relief_make(const std::vector<ReliefJob>& todo, int level, const std::wstring& dir,
+                                       const std::function<bool()>& stop, unsigned threads) {
+        if (todo.empty()) return nullptr;
         LARGE_INTEGER fq, t0, t1;
         QueryPerformanceFrequency(&fq);
         QueryPerformanceCounter(&t0);
@@ -6613,7 +7070,7 @@ void relief_start(const Level& L) {
         std::atomic<size_t> next{0};
         auto work = [&] {
             for (size_t j; (j = next++) < todo.size();) {
-                if (g_relief_want != level) return;
+                if (stop()) return;
                 if (relief_material(dir.c_str(), todo[j].id, &maps[j])) {
                     ++supplied;
                     continue;
@@ -6626,13 +7083,15 @@ void relief_start(const Level& L) {
                     maps[j].swap(hm);
             }
         };
+        std::atomic<bool> all{true};
+        const auto hand = [&] { if (!shortage::spare(shortage::Relief, work)) { all = false; next = todo.size(); } };
         unsigned n = std::thread::hardware_concurrency();
-        n = n > 2 ? (n - 1 < 4 ? n - 1 : 4) : 1;
+        n = n > 2 ? (n - 1 < threads ? n - 1 : threads) : 1;
         std::vector<std::thread> pool;
-        for (unsigned i = 1; i < n; ++i) pool.emplace_back(work);
-        work();
+        shortage::spare(shortage::Relief, [&] { pool.reserve(n); for (unsigned i = 1; i < n; ++i) pool.emplace_back(hand); });
+        hand();
         for (auto& t : pool) t.join();
-        if (g_relief_want != level) return;
+        if (!all || stop()) return nullptr;
         auto set = std::make_shared<ReliefSet>();
         set->level = level;
         set->tried = static_cast<int>(todo.size());
@@ -6674,47 +7133,109 @@ void relief_start(const Level& L) {
         }
         QueryPerformanceCounter(&t1);
         set->ms = 1000.0 * (t1.QuadPart - t0.QuadPart) / fq.QuadPart;
-        std::lock_guard<std::mutex> lock(g_relief_mx);
-        g_relief_done = set;
-    }).detach();
+        return set;
 }
-
-// Render thread, every frame: the maps, once made, into the texture array.
-void relief_poll() {
-    std::shared_ptr<ReliefSet> s;
-    {
-        std::lock_guard<std::mutex> lock(g_relief_mx);
-        if (!g_relief_done) return;
-        s.swap(g_relief_done);
-    }
-    if (s->level != g_level.number) return;
-    log("rock: level %d: relief maps for %d of %d layers (%d supplied, %.0f ms)", s->level, s->slices, s->tried,
-        s->supplied, s->ms);
-    if (!s->slices) return;
-    GLint units = 0, combined = 0;
-    g.GetIntegerv(0x8872 /*GL_MAX_TEXTURE_IMAGE_UNITS*/, &units);
-    g.GetIntegerv(0x8B4D /*GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS*/, &combined);
-    if (units <= kReliefUnit || combined <= kReliefUnit) {
-        log("rock: no relief here (texture units %d / %d)", units, combined);
-        return;
-    }
-    with_texture(kReliefUnit, GL_TEXTURE_2D_ARRAY_, g_relief_tex, [&] {
-        for (size_t m = 0; m < s->mips.size(); ++m) {
-            const GLsizei w = kReliefSize >> m;
-            g.TexImage3D(GL_TEXTURE_2D_ARRAY_, static_cast<GLint>(m), static_cast<GLint>(s->supplied ? GL_RG8 : GL_R8),
-                         w, w, s->slices, 0, s->supplied ? GL_RG : GL_RED, GL_UNSIGNED_BYTE, s->mips[m].data());
-        }
+// Render thread, when a level loads: its maps are made in the background.
+void relief_start(const Level& L) {
+    g_relief_ready = false;
+    memset(g_layer_relief, 0, sizeof g_layer_relief);
+    g_relief_want = L.number;
+    if (!L.ok) return;
+    shortage::spare(shortage::Relief, [&] {
+        std::thread([todo = relief_todo(L), level = L.number, dir = files_of(L.number)] {
+            shortage::spare(shortage::Relief, [&] {
+                const auto set = relief_make(todo, level, dir, [level] { return g_relief_want != level; }, 4);
+                if (!set) return;
+                std::lock_guard<std::mutex> lock(g_relief_mx);
+                g_relief_done.push_back(set);
+            });
+        }).detach();
     });
-    with_texture(kReliefUnit, GL_TEXTURE_2D_ARRAY_, g_relief_tex, [&] {   // the textures tile
-        g.TexParameteri(GL_TEXTURE_2D_ARRAY_, GL_TEXTURE_WRAP_S, static_cast<GLint>(GL_REPEAT));
-        g.TexParameteri(GL_TEXTURE_2D_ARRAY_, GL_TEXTURE_WRAP_T, static_cast<GLint>(GL_REPEAT));
-        g.TexParameteri(GL_TEXTURE_2D_ARRAY_, GL_TEXTURE_MIN_FILTER, 0x2703 /*GL_LINEAR_MIPMAP_LINEAR*/);
-        g.TexParameteri(GL_TEXTURE_2D_ARRAY_, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(GL_LINEAR));
-        g.TexParameteri(GL_TEXTURE_2D_ARRAY_, 0x813D /*GL_TEXTURE_MAX_LEVEL*/, static_cast<GLint>(s->mips.size()) - 1);
-    });
+}
+// Render thread, every frame: the maps, once made, into a texture array of their own, some megabytes a picture (Home's 40 MB at
+// once held one picture up for 149 ms). When it is whole it takes the place of the level's old one.
+constexpr size_t kPortion = 8u << 20;       // bytes to the card in one picture while she plays
+struct ReliefUp {
+    std::shared_ptr<ReliefSet> set;
+    GLuint tex = 0;
+    size_t mip = 0;
+    int slice = 0;
+};
+ReliefUp g_relief_up;
+void look_relief(const std::shared_ptr<ReliefSet>& s, GLuint tex);     // stage_looks.inl
+void relief_take(const std::shared_ptr<ReliefSet>& s, GLuint tex) {    // into the statics' level
+    if (g_relief_tex) wide::delete_textures(1, &g_relief_tex);
+    g_relief_tex = tex;
     memcpy(g_layer_relief, s->slice_of, sizeof g_layer_relief);
     g_relief_ready = true;
     ++g_params_gen;
+}
+void relief_bind() {
+    GLint active = 0;
+    g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    g.ActiveTexture(GL_TEXTURE0 + kReliefUnit);
+    g.BindTexture(GL_TEXTURE_2D_ARRAY_, g_relief_tex);
+    g.ActiveTexture(static_cast<GLenum>(active));
+}
+void relief_poll() {
+    ReliefUp& u = g_relief_up;
+    if (!u.set) {
+        {
+            std::lock_guard<std::mutex> lock(g_relief_mx);
+            if (g_relief_done.empty()) return;
+            u.set.swap(g_relief_done.front());
+            g_relief_done.erase(g_relief_done.begin());
+        }
+        u.tex = 0, u.mip = 0, u.slice = 0;
+        log("rock: level %d: relief maps for %d of %d layers (%d supplied, %.0f ms)", u.set->level, u.set->slices, u.set->tried, u.set->supplied, u.set->ms);
+        GLint units = 0, combined = 0;
+        g.GetIntegerv(0x8872 /*GL_MAX_TEXTURE_IMAGE_UNITS*/, &units);
+        g.GetIntegerv(0x8B4D /*GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS*/, &combined);
+        if (units <= kReliefUnit || combined <= kReliefUnit) {
+            log("rock: no relief here (texture units %d / %d)", units, combined);
+            u.set.reset();
+            return;
+        }
+        if (!u.set->slices) {
+            u.set.reset();
+            return;
+        }
+        with_texture(kReliefUnit, GL_TEXTURE_2D_ARRAY_, u.tex, [&] {
+            for (size_t m = 0; m < u.set->mips.size(); ++m) {
+                const GLsizei w = kReliefSize >> m;
+                g.TexImage3D(GL_TEXTURE_2D_ARRAY_, static_cast<GLint>(m), static_cast<GLint>(u.set->supplied ? GL_RG8 : GL_R8),
+                             w, w, u.set->slices, 0, u.set->supplied ? GL_RG : GL_RED, GL_UNSIGNED_BYTE, nullptr);
+            }
+        });
+        with_texture(kReliefUnit, GL_TEXTURE_2D_ARRAY_, u.tex, [&] {   // the textures tile
+            g.TexParameteri(GL_TEXTURE_2D_ARRAY_, GL_TEXTURE_WRAP_S, static_cast<GLint>(GL_REPEAT));
+            g.TexParameteri(GL_TEXTURE_2D_ARRAY_, GL_TEXTURE_WRAP_T, static_cast<GLint>(GL_REPEAT));
+            g.TexParameteri(GL_TEXTURE_2D_ARRAY_, GL_TEXTURE_MIN_FILTER, 0x2703 /*GL_LINEAR_MIPMAP_LINEAR*/);
+            g.TexParameteri(GL_TEXTURE_2D_ARRAY_, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(GL_LINEAR));
+            g.TexParameteri(GL_TEXTURE_2D_ARRAY_, 0x813D /*GL_TEXTURE_MAX_LEVEL*/, static_cast<GLint>(u.set->mips.size()) - 1);
+        });
+        relief_bind();
+        return;
+    }
+    const size_t channels = u.set->supplied ? 2 : 1;
+    with_texture(kReliefUnit, GL_TEXTURE_2D_ARRAY_, u.tex, [&] {
+        for (size_t left = kPortion; left && u.mip < u.set->mips.size();) {
+            const GLsizei w = kReliefSize >> u.mip;
+            const size_t one = static_cast<size_t>(w) * w * channels;
+            const int n = static_cast<int>((std::min)(static_cast<size_t>(u.set->slices - u.slice), (std::max)(size_t(1), left / one)));
+            g.TexSubImage3D(GL_TEXTURE_2D_ARRAY_, static_cast<GLint>(u.mip), 0, 0, u.slice, w, w, n, channels == 2 ? GL_RG : GL_RED,
+                            GL_UNSIGNED_BYTE, u.set->mips[u.mip].data() + one * u.slice);
+            left -= (std::min)(left, one * n);
+            u.slice += n;
+            if (u.slice >= u.set->slices) u.slice = 0, ++u.mip;
+        }
+    });
+    if (u.mip >= u.set->mips.size()) {
+        if (u.set->level == g_level.number) relief_take(u.set, u.tex);
+        else look_relief(u.set, u.tex);                    // (a stage beside, or one she has left since)
+        u.set.reset();
+    }
+    relief_bind();
 }
 
 // Tiling gradient noise, 64^3 (two octaves: 8 and 16 cells across), 0..1 around 0.5: the fog's clumps.
@@ -6747,6 +7268,7 @@ float fog_perlin(float x, float y, float z, int P) {
 }
 GLuint g_fog_tex = 0, g_fog_noise_tex = 0, g_speck_floor_tex = 0, g_fog_air_tex = 0;
 bool g_fog_air = false;   // the rooms' air is on its unit (the shafts stop at the rock)
+void upload_specks(const Level& L);
 void upload_fog(const Level& L) {
     if (!g_fog_noise_tex) {
         constexpr int N = 64;
@@ -6808,6 +7330,9 @@ void upload_fog(const Level& L) {
         });
         g_fog_air = true;
     }
+    upload_specks(L);
+}
+void upload_specks(const Level& L) {
     if (!L.speck_floors.empty()) {
         with_texture(18 /*kPostUnit*/, GL_TEXTURE_2D, g_speck_floor_tex, [&] {
             g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(0x8814 /*GL_RGBA32F*/), L.nx, L.nz, 0, GL_RGBA, GL_FLOAT,
@@ -6847,6 +7372,7 @@ uint8_t g_tile_tex[kTiles * kTiles];   // the texture's copy of it is not all ze
 std::vector<int> g_dirty;              // the dirty tiles
 float g_def_pending[4] = {0, 0, kDefCell, 0};   // the map's place, for the shaders once its tiles are uploaded
 GLuint g_def_tex = 0;
+unsigned long long g_look_epoch = 0;    // counts the changes of stage within the frames: what is set once a frame is set again
 float g_def_uniform[4] = {0, 0, kDefCell, 0};   // what the shaders get: corner x, z; units per texel; texels across
 float g_refill_acc = 0.0f;
 
@@ -6919,6 +7445,37 @@ void def_mark(int x0, int z0, int x1, int z1) {
         }
 }
 
+// The map lies in the places of the first stage of her chain (stages.h, to_base): when she walks from one stage into
+// the next it stays as it is. Everything here says where in the places of g_def_level, the level she is in.
+struct MapWay { int level = -1000; stages::Way to, from; } g_map_way;
+const MapWay& map_way() {
+    if (g_map_way.level != g_def_level) {
+        g_map_way.level = g_def_level;
+        g_map_way.to = stages::to_base(g_def_level);
+        g_map_way.from = stages::inverse(g_map_way.to);
+    }
+    return g_map_way;
+}
+void by_way(const stages::Way& w, float& x, float& z) {
+    for (int i = 0; i < w.k; ++i) {
+        const float x0 = x;
+        x = z;
+        z = 1024.0f - x0;
+    }
+    x += w.x;
+    z += w.z;
+}
+// uSnowO for the level that is drawn.
+void map_uniform(int level, float* u) {
+    const stages::Way w = stages::to_base(level);
+    float x = 0.0f, z = 0.0f;
+    by_way(w, x, z);
+    u[0] = g_def_uniform[0] - x;
+    u[1] = g_def_uniform[1] - z;
+    u[2] = g_def_uniform[2];
+    u[3] = g_def_uniform[3] < 1.0f ? 0.0f : g_def_uniform[3] + 8192.0f * w.k;
+}
+
 // A stamp presses down what was there (old piles included); its own pile rises around it, but hardly inside a hollow.
 void put(uint8_t* t, float press, float rim, uint8_t yaw8, uint8_t sole) {
     rim *= 1.0f - 0.8f * t[0] / 255.0f;
@@ -6927,7 +7484,7 @@ void put(uint8_t* t, float press, float rim, uint8_t yaw8, uint8_t sole) {
     const float p = press * 255.0f;
     if (p > t[0] + 0.5f) {
         t[0] = static_cast<uint8_t>(min(255.0f, p));
-        t[2] = yaw8;
+        t[2] = static_cast<uint8_t>(yaw8 + 64 * g_map_way.to.k);
         t[3] = sole;
     }
 }
@@ -6935,13 +7492,17 @@ void put(uint8_t* t, float press, float rim, uint8_t yaw8, uint8_t sole) {
 // Runs f(texel pointer, world x, world z) over the texels within `reach` of (x, z), and marks them changed.
 template <typename F>
 void each_texel(float x, float z, float reach, F f) {
+    const MapWay& way = map_way();
+    by_way(way.to, x, z);
     const int r = static_cast<int>(reach / kDefCell) + 2;
     const int cx = static_cast<int>(floorf((x - g_def_ox) / kDefCell)), cz = static_cast<int>(floorf((z - g_def_oz) / kDefCell));
     if (cx + r < 0 || cz + r < 0 || cx - r >= kDefN || cz - r >= kDefN) return;
     for (int tz = max(0, cz - r); tz <= min(kDefN - 1, cz + r); ++tz)
-        for (int tx = max(0, cx - r); tx <= min(kDefN - 1, cx + r); ++tx)
-            f(&g_def[(static_cast<size_t>(tz) * kDefN + tx) * 4], g_def_ox + (tx + 0.5f) * kDefCell,
-              g_def_oz + (tz + 0.5f) * kDefCell);
+        for (int tx = max(0, cx - r); tx <= min(kDefN - 1, cx + r); ++tx) {
+            float wx = g_def_ox + (tx + 0.5f) * kDefCell, wz = g_def_oz + (tz + 0.5f) * kDefCell;
+            by_way(way.from, wx, wz);
+            f(&g_def[(static_cast<size_t>(tz) * kDefN + tx) * 4], wx, wz);
+        }
     def_mark(cx - r, cz - r, cx + r, cz + r);
 }
 
@@ -7130,6 +7691,7 @@ void def_refill() {
 
 // The map placed around (x, z) again, in whole tiles, so what is in it moves along. Prints that come into it are
 // drawn again when the snow stays.
+// (x, z in the map's own places)
 void def_recentre(float x, float z) {
     const int half = static_cast<int>(kDefN * kDefCell / 2), step = static_cast<int>(kTile * kDefCell);
     const int nox = static_cast<int>(floorf((x - half) / step)) * step, noz = static_cast<int>(floorf((z - half) / step)) * step;
@@ -7164,7 +7726,9 @@ void def_recentre(float x, float z) {
     if (g_snow.refill <= 0.0f) {   // the snow stays: prints that were outside the old map come back
         const float span = kDefN * kDefCell;
         for (const Step& s : g_steps) {
-            const bool was_in = !fresh && s.x >= oox && s.x < oox + span && s.z >= ooz && s.z < ooz + span;
+            float sx = s.x, sz = s.z;
+            by_way(map_way().to, sx, sz);
+            const bool was_in = !fresh && sx >= oox && sx < oox + span && sz >= ooz && sz < ooz + span;
             if (!was_in) stamp_print(s);
         }
     }
@@ -7246,14 +7810,14 @@ LaraNow lara_now() {
 // Items that leave a mark: pickups lying about (a hollow under them) and live creatures on the ground (they wade).
 struct Thing { int x, y, z; uint16_t yaw; int16_t speed; uint8_t what; };   // what: 1 pickup, 2 creature
 bool is_pickup(int obj) {
+    if (obj == tr1::O_PICKUP1 || obj == tr1::O_PICKUP2 || (obj >= tr1::O_PUZZLE1 && obj < tr1::O_PUZZLE1 + 4) || (obj >= tr1::O_KEY1 && obj < tr1::O_KEY1 + 4)) return true;
+    if (eng::two()) return obj >= ::tr2::O_PISTOLS && obj <= ::tr2::O_FLARES;
     switch (obj) {
-        case tr1::O_PISTOLS: case tr1::O_SHOTGUN: case tr1::O_MAGNUMS: case tr1::O_UZIS: case tr1::O_SG_AMMO:
-        case tr1::O_MAG_AMMO: case tr1::O_UZI_AMMO: case tr1::O_MEDI: case tr1::O_BIGMEDI: case tr1::O_LEADBAR:
-        case tr1::O_PICKUP1: case tr1::O_PICKUP2:
+        case ::tr1::O_PISTOLS: case ::tr1::O_SHOTGUN: case ::tr1::O_MAGNUMS: case ::tr1::O_UZIS: case ::tr1::O_SG_AMMO:
+        case ::tr1::O_MAG_AMMO: case ::tr1::O_UZI_AMMO: case ::tr1::O_MEDI: case ::tr1::O_BIGMEDI: case ::tr1::O_LEADBAR:
             return true;
         default:
-            return (obj >= tr1::O_PUZZLE1 && obj <= tr1::O_PUZZLE4) || (obj >= tr1::O_KEY1 && obj <= tr1::O_KEY4) ||
-                   (obj >= tr1::O_SCION1 && obj <= tr1::O_SCION4);
+            return obj >= ::tr1::O_SCION1 && obj <= ::tr1::O_SCION4;
     }
 }
 int scan_things(Thing* out, int max_n) {
@@ -7275,7 +7839,7 @@ int scan_things(Thing* out, int max_n) {
                 const int obj = *reinterpret_cast<const int16_t*>(it + tr1::ITEM_OBJECT);
                 uint8_t what = 0;
                 if (is_pickup(obj)) what = 1;
-                else if (obj >= 6 && obj <= 34 && *reinterpret_cast<const int16_t*>(it + tr1::ITEM_HITPOINTS) > 0 &&
+                else if (!eng::two() && obj >= 6 && obj <= 34 && *reinterpret_cast<const int16_t*>(it + tr1::ITEM_HITPOINTS) > 0 &&
                          !(flags & 0x08))
                     what = 2;   // a creature (evil Lara .. the torso), alive, not in the air
                 if (!what) continue;
@@ -7326,8 +7890,10 @@ void snow_post() {
         leg_was_ok = ank_ok = prt_ok[0] = prt_ok[1] = false;
     }
     const float half = kDefN * kDefCell / 2;
-    if (g_def_ox == INT_MIN || fabsf(l.x - (g_def_ox + half)) > half * 0.5f || fabsf(l.z - (g_def_oz + half)) > half * 0.5f)
-        def_recentre(static_cast<float>(l.x), static_cast<float>(l.z));
+    float hx = static_cast<float>(l.x), hz = static_cast<float>(l.z);
+    by_way(map_way().to, hx, hz);
+    if (g_def_ox == INT_MIN || fabsf(hx - (g_def_ox + half)) > half * 0.5f || fabsf(hz - (g_def_oz + half)) > half * 0.5f)
+        def_recentre(hx, hz);
     const float dx = static_cast<float>(l.x - lx), dz = static_cast<float>(l.z - lz);
     float d = have ? sqrtf(dx * dx + dz * dz) : 0.0f;
     if (d > 300.0f) d = 0.0f;   // a jump in position (a new level, a flip, a teleport)
@@ -7401,7 +7967,9 @@ void snow_post() {
     ++ticks;
     for (int i = 0; i < nthings; ++i) {
         const Thing& t = things[i];
-        if (fabsf(t.x - (g_def_ox + half)) > half || fabsf(t.z - (g_def_oz + half)) > half) continue;
+        float tx = static_cast<float>(t.x), tz = static_cast<float>(t.z);
+        by_way(map_way().to, tx, tz);
+        if (fabsf(tx - (g_def_ox + half)) > half || fabsf(tz - (g_def_oz + half)) > half) continue;
         const int k = ground_kind(t.x, t.y, t.z);
         if (!k) continue;
         if (t.what == 1 && (ticks & 3) == 0)
@@ -7463,7 +8031,7 @@ void upload_prints() {
 
 int level_number_now() {
     __try {
-        return *reinterpret_cast<const int32_t*>(g_base + tr1::RVA_LEVEL_NUMBER);
+        return tr1::level();                           // (Tomb Raider II's from eng::TWO_LEVELS on)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return -1;
     }
@@ -7496,7 +8064,11 @@ struct Profile {
     double cpu_frame[CP_N] = {};    // this frame (the slow-frame line)
     ULONGLONG t0 = 0, cut_asked = 0;
 };
+Governor g_governor;            // what gives way when the card cannot keep up with the monitor
+bool g_govern = true;            // [rock] governor=0: nothing does
+bool g_city_whole = false;       // [city] one_program=1: Kingsmere as it was drawn before, the long way
 Profile g_pf;
+card::Clock g_clock;            // pass by pass, the city's with them
 bool gp_ok() { return g_pf.on && g.QueryCounter && g.GenQueries; }
 void gp_mark(int cat) {
     if (!gp_ok()) return;
@@ -7504,9 +8076,9 @@ void gp_mark(int cat) {
     std::vector<GLuint>& q = g_pf.q[s];
     if (q.size() < (g_pf.n[s] + 1) * 2) {
         const size_t old = q.size();
+        g_pf.cat[s].resize((old + 256) / 2);
         q.resize(old + 256);
         g.GenQueries(256, &q[old]);
-        g_pf.cat[s].resize(q.size() / 2);
     }
     g.QueryCounter(q[g_pf.n[s] * 2], GL_TIMESTAMP_);
     g_pf.cat[s][g_pf.n[s]] = static_cast<uint8_t>(cat);
@@ -7535,19 +8107,38 @@ struct CpuSpan {
 
 // Render thread, when a room program is about to be swapped in: a new level loads its data; changed weights upload.
 unsigned g_land_level = 0;
+bool look_change(int level);
+void looks_tick();
 void level_tick() {
     const int n = g_base ? level_number_now() : -1;
-    if (n != g_level.number) {
+    if (n != g_level.number && look_change(n)) {
         stable::home_hd().finish(false,false);
-        load_level(n, g_level);
-        ++g_land_level;
-        relief_start(g_level);
-        g_wsnow_marks = false;
-        weigh_corners(g_level);
-        upload_lattice(g_level);
-        build_fog_volume(g_level);
-        cache_snow_cells(g_level);
-        upload_fog(g_level);
+    } else if (n != g_level.number) {
+        stable::home_hd().finish(false,false);
+        static unsigned lands = 0;
+        mem_note("before a level");
+        shortage::anew(1u << shortage::Country);             // (the engine has asked for her floor before the first picture)
+        g_land_level = ++lands;
+        shortage::open(shortage::Shapes, n == 0 ? 850 : 150, [&] {
+            load_level(n, g_level);
+            mem_note("rooms and faces read");
+            relief_start(g_level);
+            g_wsnow_marks = false;
+            weigh_corners(g_level);
+            upload_lattice(g_level);
+            build_fog_volume(g_level);
+            cache_snow_cells(g_level);
+            upload_fog(g_level);
+            mem_note("shapes and mist made and on the card");
+            spare_shapes(g_level);
+            spare_mist(g_level);
+            return true;
+        }, [&] { g_level = Level(); });
+        if (shortage::out(shortage::Shapes)) {                              // the game's own picture, plain; not asked for again every frame
+            g_level.ok = false;
+            g_level.number = n;
+        }
+        mem_note("ours of them given back");
         samplers_tune();
         g_weights_dirty = false;
         ++g_params_gen;
@@ -7566,6 +8157,7 @@ void level_tick() {
     } else if (g_weights_dirty.exchange(false)) {
         weigh_corners(g_level);
         upload_lattice(g_level);
+        spare_shapes(g_level);
         ++g_params_gen;
         std::lock_guard<std::mutex> lock(g_def_mx);
         g_ground.has_snow = g_level.has_snow;
@@ -7573,7 +8165,9 @@ void level_tick() {
         if (g_level.ok && (g_level.has_snow || g_level.has_sand)) g_ground.m = g_level.snow;
         else g_ground.m.clear();
     }
+    if (upload_paved()) ++g_params_gen;
     relief_poll();
+    looks_tick();
     if ((g_level.has_snow && sdepth() > 0.0f) || (g_level.has_sand && g_snow.sand > 0.0f) ||
         weather::snow_cover() > 0.03f)   // snow that fell with the weather keeps its tracks in the same map
         upload_prints();
@@ -7591,7 +8185,8 @@ int viewport_h();
 void set_view(Prog& s) {
     const Tier& t = kTier[tier_now()];
     const int h = viewport_h();
-    const float sc = g_dyn_tess < 1.0f ? 1.0f : (g_dyn_tess > 2.5f ? 2.5f : g_dyn_tess);
+    const float give = (std::max)(g_dyn_tess, kLongerPieces[g_governor.step]);
+    const float sc = give < 1.0f ? 1.0f : (give > 2.5f ? 2.5f : give);
     const float k = (t.px * sc) * 2.0f / static_cast<float>(h > 64 ? h : 1080);
     if (s.rock[2] < 0 || (k == s.view_k && s.params_gen == g_params_gen)) return;
     s.view_k = k;
@@ -7644,6 +8239,10 @@ void set_params(Prog& s) {
         g.ProgramUniform4uiv(s.q, s.rock[4], kLayers / 8, tab);
     }
     if (s.rock[24] >= 0) g.ProgramUniform4fv(s.q, s.rock[24], 16, g_level.own_grass[0]);
+    const GLint pu = kPavedUnit;
+    const float po[4] = {g_paved_o[0], g_paved_o[1], g_paved_o[2], g_level.number == 0 ? g_paved_o[3] : 0.0f};
+    if (s.rock[27] >= 0) g.ProgramUniform1iv(s.q, s.rock[27], 1, &pu);
+    if (s.rock[28] >= 0) g.ProgramUniform4fv(s.q, s.rock[28], 1, po);
     const bool wsn = g_wsnow_marks.load();
     if (s.rock[18] >= 0) {
         const auto* a = g_level.snow_plants;
@@ -7670,7 +8269,7 @@ void set_params(Prog& s) {
     }
     if (s.rock[5] >= 0) g.ProgramUniform4fv(s.q, s.rock[5], 8, cl);
     const float lo[4] = {static_cast<float>(g_level.x0), static_cast<float>(g_level.y0), static_cast<float>(g_level.z0),
-                         g_level.ok && !g_level.weight.empty() ? 1.0f : 0.0f};
+                         g_level.ok && g_level.shaped ? 1.0f : 0.0f};
     if (s.rock[6] >= 0) g.ProgramUniform4fv(s.q, s.rock[6], 1, lo);
     const GLint unit = kLatUnit;
     if (s.rock[7] >= 0) g.ProgramUniform1iv(s.q, s.rock[7], 1, &unit);
@@ -7689,7 +8288,7 @@ void set_params(Prog& s) {
 // Once a frame: the snow (the footprint map moves with Lara), then the blades' density, height, wind and clock.
 unsigned long long frame_id();
 void set_grass(Prog& s) {
-    const unsigned long long fr = frame_id();
+    const unsigned long long fr = frame_id() + g_look_epoch;
     if (s.snow_frame == fr) return;
     s.snow_frame = fr;
     const Snow& w = g_snow;
@@ -7702,14 +8301,26 @@ void set_grass(Prog& s) {
     if (s.rock[14] >= 0) g.ProgramUniform4fv(s.q, s.rock[14], 1, s2);
     if (s.rock[15] >= 0) g.ProgramUniform4fv(s.q, s.rock[15], 1, s3);
     if (s.rock[16] >= 0) g.ProgramUniform4fv(s.q, s.rock[16], 1, s4);
-    if (s.rock[11] >= 0) g.ProgramUniform4fv(s.q, s.rock[11], 1, g_def_uniform);
-    if (s.rock[8] < 0) return;
+    if (s.rock[11] >= 0) {
+        float o[4];
+        map_uniform(g_level.number, o);
+        g.ProgramUniform4fv(s.q, s.rock[11], 1, o);
+    }
+    float hoar = 0.f, high = 1.f, pale = 0.f;
+    if (g_level.number == 0) {
+        high = country::stands(year::today());
+        pale = country::pale(year::today());
+        hoar = country::frost(year::today(), year::hour(), weather::wet(), weather::snow_cover());
+    }
+    const float yv[4] = {hoar, pale, g_level.number == 0 ? home_night::frame.snowfall : 0.f, 0.f};
+    if (s.rock[29] >= 0) g.ProgramUniform4fv(s.q, s.rock[29], 1, yv);
+    if (s.rock[8] < 0) return;                           // (the rooms' own programs have no blades, but they have a year)
     LARGE_INTEGER f, t;
     QueryPerformanceFrequency(&f);
     QueryPerformanceCounter(&t);
     if (!g_t0.QuadPart) g_t0 = t;
     const float sec = static_cast<float>(static_cast<double>(t.QuadPart - g_t0.QuadPart) / f.QuadPart);
-    const float gv[4] = {g_grass.density, g_grass.height, g_grass.wind, fmodf(sec, 3600.0f)};
+    const float gv[4] = {g_grass.density, g_grass.height * high, g_grass.wind * (g_level.number == 0 ? .35f + 2.2f * weather::wind() : 1.f), fmodf(sec, 3600.0f)};
     g.ProgramUniform4fv(s.q, s.rock[8], 1, gv);
 }
 
@@ -7738,7 +8349,7 @@ double fog_seconds() {
     QueryPerformanceFrequency(&f);
     QueryPerformanceCounter(&t);
     if (!g_t0.QuadPart) g_t0 = t;
-    return static_cast<double>(t.QuadPart - g_t0.QuadPart) / f.QuadPart;
+    return filmshoot::seconds(static_cast<double>(t.QuadPart - g_t0.QuadPart) / f.QuadPart);
 }
 void air_tick() {
     FogAir& a = g_air;
@@ -8116,6 +8727,8 @@ void upload_water() {
     log("rock: level %d: water map %d x %d, %d cells of water surface", g_water.level, g_water.nx, g_water.nz, g_water.cells);
 }
 
+#include "stage_looks.inl"
+
 // Game thread, every tick: the water map when the rooms changed; rings where Lara swims, climbs in or out, falls in;
 // her breath in the cold.
 void water_post() {
@@ -8126,7 +8739,7 @@ void water_post() {
     static bool have = false;
     if (!rock_mod.on || !g_base) return;
     const int level = level_number_now();
-    if ((ticks++ % 15) == 0 || level != g_water.level) water_build(level);
+    if (level == g_level.number && ((ticks++ % 15) == 0 || level != g_water.level)) water_build(level);   // (its place is there)
     const LaraNow l = lara_now();
     if (!l.ok) { have = false; return; }
     const int ws = water_status_now();
@@ -8151,7 +8764,7 @@ void water_post() {
     lz = l.z;
     have = true;
     // the breath: her head's joint (mesh 14; its z axis faces forward, its -y is up)
-    const Atmos* at = atmos_of(level);
+    const Atmos* at = atmos_of(eng::two() ? level : stages::air_level());
     if (!at || !at->breath || g_fog.breath <= 0.0f || ws == 1) {
         std::lock_guard<std::mutex> lock(g_breath_mx);
         g_breath.on = false;
@@ -8176,6 +8789,7 @@ void water_post() {
 void eyes_post();
 void far_engine();
 void rock_post() {
+    rock_knows_stage() = atmos_of(level_number_now()) != nullptr;
     water_post();
     snow_post();
     snow_weather_post();
@@ -8297,7 +8911,7 @@ void wave_recentre(float x, float z) {
 // Render thread, at a water copy's bind: the steps due since the last frame, then the upload.
 void wave_frame() {
     Waves& w = g_wv;
-    if (w.h.empty()) {
+    if (w.up.empty()) {                            // (the last one made: no memory half-way, and it is begun again)
         const size_t n = static_cast<size_t>(kWaveN) * kWaveN;
         w.h.assign(n, 0.0f); w.prev.assign(n, 0.0f); w.tmp.assign(n, 0.0f); w.wet.assign(n, 0);
         w.depth.assign(n, 0.0f); w.caus.assign(n, 1.0f); w.up.assign(n * 2, 0.0f);
@@ -8453,10 +9067,13 @@ float g_flash_p[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 float g_flash_d[4] = {0.0f, 0.0f, 1.0f, 4600.0f};
 
 bool far_eye(float* eye);
+const float* game_fog();        // the game's own colour of it (linear), null: not read yet
+float eye_x();
+float eye_z();
 #include "home_sky.inl"
 
 float g_sight_target[4] = {};
-// Render-thread diagnostics for Home F7 captures.
+// Render-thread diagnostics for the films of Home (F10).
 bool g_weather_ready = false, g_weather_home = false;
 struct HDTrace {
     int render=-1, swap=-1;
@@ -8464,9 +9081,10 @@ struct HDTrace {
     unsigned late=0;
 } g_hd_trace;
 void fog_tick() {
-    const bool ring = game_polling(400) && game_poll_caller() == tr1::RVA_RING_POLL_RET;
-    const Atmos* at = g_level.ok ? atmos_of(g_level.number) : nullptr;
-    const bool on = rock_mod.on && at && !g_level.fog.empty() && !ring;
+    const bool ring = game_polling(400) && game_poll_caller() == tr1::RVA_RING_POLL_RET.rva();
+    if (!images::peeking()) air_follow(g_level.ok ? g_level.number : -1);
+    const Atmos* at = g_level.ok ? air_of(g_level.number) : nullptr;
+    const bool on = rock_mod.on && at && g_level.misted && !ring;
     auto& sun = home_night::light;
     static stable::World world;
     static stable::WeatherChoice choice;
@@ -8476,7 +9094,7 @@ void fog_tick() {
     const bool town = rock_mod.on && g_level.number == 0 && g_base;
     const auto iface = town ? *reinterpret_cast<uint8_t* const*>(g_base+tr1::RVA_IFACE_PTR) : nullptr;
     g_hd_trace.render = iface ? int(iface[tr1::IFACE_FLAGS] & tr1::IFACE_NEW_GFX) : -1;
-    g_hd_trace.terrain = at && !g_level.fog.empty();
+    g_hd_trace.terrain = at && g_level.misted;
     g_hd_trace.injected = false;
     if (town && cfg_testing()) {
         auto& gap = testctl::weather_gap();
@@ -8503,18 +9121,27 @@ void fog_tick() {
     const int ticks=daylight::clock_ticks().load(std::memory_order_relaxed);
     {   // the player's weather and hour (weather.h) over the town's forecast and clock
         static double last = 0;
-        const auto fc = weather::sample(ticks);
-        weather::feed(fc.rate, fc.wet);
+        const auto fc = year::now();
+        static int moved = 0;                      // (the date or the hour was moved by hand: no waiting for the rain)
+        if (moved != year::passing()) { moved = year::passing(); weather::state().hurry = true; }
+        weather::feed(fc.rain, fc.wet, fc.snow, fc.cover);
+        auto& ws = weather::state();
+        ws.cloud = fc.cloud; ws.wind = fc.wind; ws.low = fc.low; ws.fret = fc.fret;
+        ws.fog = fc.fog * year::in_fret(fc.fret, eye_x() / 1024.f + 180.f);     // (the city's western side, city::kX)
+         ws.from_x = fc.from[0]; ws.from_z = fc.from[1];
         if (home && on) {
             const int selected = choice.sample(weather::mode(), weather::speed()==3, now);
             weather::tick(last > 0 ? static_cast<float>(now - last) : 0.f, selected);
         }
         last = now;
     }
-    sun=home ? daylight::sample(weather::light_ticks(ticks)) : daylight::Light{};
+    sun=home ? year::light(ticks) : daylight::Light{};
     auto& streetLight=home_night::frame;
     streetLight.rain=home ? weather::effective(ticks) : weather::Fall{};
     streetLight.rain.wet*=weather::wet_scale();   // (as drawn: the panel's Wet ground and pools)
+    // A scene that has its own shower has its own pools; else those that have run together (weather.h).
+    streetLight.mist=home ? weather::low() : 0.f;
+    streetLight.pools=home ? (weather::shower().load()>=0.f && weather::mode()==weather::kAuto ? streetLight.rain.wet : weather::pools()*weather::wet_scale()) : 0.f;
     streetLight.snowfall=home ? weather::snow() : 0.f;
     streetLight.cover=home ? weather::snow_cover() : 0.f;
     streetLight.seconds=float(fmod(now,4096.0));
@@ -8522,7 +9149,8 @@ void fog_tick() {
     {
         const float cv = streetLight.cover;
         const bool want = cv > 0.004f;
-        g_wsnow_depth = want ? g_wsnow_full * cv : -1.0f;
+        const float most = filmplay::snow_at_most();                       // a film in the live level is made for so much snow and no more
+        g_wsnow_depth = !want ? -1.0f : most < 0 ? g_wsnow_full * cv : (std::min)(g_wsnow_full * cv, most * float(film_home::kMetre));
         if (want != g_wsnow_marks.exchange(want) && g_level.ok && g_level.number == 0) {
             // Only the snow channel changes. Re-uploading the entire normal,
             // flesh and sky textures here used to cost a full frame or more.
@@ -8538,7 +9166,13 @@ void fog_tick() {
         }
     }
     streetLight.lie[1]=streetLight.snowfall;
-    home_sky::tick(home, sun.hour, streetLight.rain.rate, streetLight.snowfall, sun.lamps, streetLight.seconds);
+    {   // the colour of the daylight, and from where it falls on her: in Kingsmere from the town's sun (home_tone.h)
+        static float town_sun[3];
+        static int day = -1;
+        if (const int today = year::today(); home && today != day) city::sun_of(day = today, town_sun);
+        streetLight.gold = tone::tick(g_base, home && !images::peeking(), home ? year::sky_hour(ticks) : 12.f, eye_z(), town_sun);
+    }
+    home_sky::tick(home, home ? year::sky_hour(ticks) : 12.f, streetLight.rain.rate, streetLight.snowfall, sun.lamps, streetLight.seconds);
     memcpy(streetLight.atm, home_sky::st.haze, sizeof streetLight.atm);
     float eye[3];
     const float* camera=home && far_eye(eye) ? eye : nullptr;
@@ -8546,11 +9180,12 @@ void fog_tick() {
     streetLight.select(g_level.home, camera);
     if (on) memcpy(g_fog_rgb, at->rgb, sizeof g_fog_rgb);
     if (streetLight.atm[3] > .5f)   // (the air's colour by the hour and the weather, as the sky's haze: home_sky.inl)
-        for (int i = 0; i < 3; ++i) g_fog_rgb[i] *= streetLight.atm[i];
+        for (int i = 0; i < 3; ++i) g_fog_rgb[i] *= 1.f + g_home_share * (streetLight.atm[i] - 1.f);
     else if (sun.night > 0.f) {
-        g_fog_rgb[0] *= 1.f - .942f*sun.night + .18f*sun.amber;
-        g_fog_rgb[1] *= 1.f - .903f*sun.night;
-        g_fog_rgb[2] *= 1.f - .818f*sun.night;
+        const float share = g_level.number == 0 ? g_home_share : 1.f;
+        g_fog_rgb[0] *= 1.f + share * (-.942f*sun.night + .18f*sun.amber);
+        g_fog_rgb[1] *= 1.f - share * .903f*sun.night;
+        g_fog_rgb[2] *= 1.f - share * .818f*sun.night;
     }
     g_fog_on = on;
     if (on) air_tick();
@@ -8589,6 +9224,7 @@ bool breath_now(float* b, float* bd) {
 // was made for, and its near end, log(far / near), slices, 1 when it is there
 constexpr int kFroxUnit = 16, kFroxScatterUnit = 17;   // (the game uses the first few units; ours go from 6 up)
 float g_frox_o[4] = {0, 0, 1, 1};
+float shaft_share();     // how much of its lamp the air shows already (ShaftLamp)
 float g_frox_d[4] = {60.0f, 5.3f, 64.0f, 0.0f};
 
 // The view's reach in level `level` (Far): the fog distance and its falloff's power, and how far the world is drawn
@@ -8598,7 +9234,7 @@ struct FarVals {
     float fog, shape, reach;
 };
 FarVals far_vals(int level) {
-    const Atmos* at = atmos_of(level);
+    const Atmos* at = atmos_of(level);           // (the stage's own, whatever air she is in: how far one sees)
     const bool air = at && at->fog_far > 0.0f;   // (a level that says how far its air lets you see: Lara's Home)
     const float blocks = g_far.fog > 0.0f ? g_far.fog : (air ? at->fog_far : 0.0f);
     FarVals v;
@@ -8614,6 +9250,7 @@ FarVals far_vals(int level) {
     const float asked = view * 1024.0f;
     v.reach = hidden > 65536.0f ? hidden : 65536.0f;
     if (v.reach > asked) v.reach = asked;
+    if (level >= eng::TWO_LEVELS && v.reach > 65536.0f) v.reach = 65536.0f;       // (far_engine)
     return v;
 }
 // Indoors (Lara's Home): the fog stands for the open country's air, its colour the evening sky's, so no part of a look
@@ -8646,6 +9283,8 @@ void far_indoors(unsigned long long frame) {
         fresh = true;
         return;
     }
+    // Kingsmere has no rooms' air: its streets are out of doors, its roofs are city::shelter()'s.
+    if (town && city::ready() && eye[2] > city::kZ * 1024.f) { g_far_in = 0.0f; shelter = {}; fresh = true; return; }
     if (!town) shelter = {};
     int observed = -1;
     const int x = static_cast<int>(floorf((eye[0] - L.x0) / 1024.0f));
@@ -8673,15 +9312,28 @@ void far_indoors(unsigned long long frame) {
 // further may be cut by the engine, whose test is by depth, not distance), the falloff's power. Indoors all of them
 // go out of reach (far_indoors).
 float g_far_reach = 65536.0f;   // (render thread: how far the world is drawn this frame, units)
+namespace city_pass { bool near_(); }   // (city_pass.inl)
 float g_ocean_far = 0.0f;       // while the sea is drawn (home_ocean.inl): the camera's far plane, past the horizon
 const float* far_uniform() {
     static float u[4] = {15000.0f, 0.0f, 0.0f, 2.0f};
     static unsigned long long at_frame = ~0ull;
     const unsigned long long frame = frame_id();
-    if (at_frame == frame) return u;
+    if (images::peeking()) {   // another stage seen through the hall: its own fog; the way into Home is indoors
+        static float p[4];
+        const FarVals v = far_vals(g_level.number);
+        const float k = g_level.number == 0 ? 1e4f : 1.0f;
+        p[0] = v.fog * k, p[1] = v.reach * 0.86f * k, p[2] = v.reach * 0.98f * k, p[3] = v.shape;
+        return p;
+    }
+    static int at_level = -1000;       // (she may change over after the first look at it in a frame)
+    if (at_frame == frame && at_level == g_level.number) return u;
     at_frame = frame;
+    at_level = g_level.number;
     const FarVals v = far_vals(g_level.ok ? g_level.number : -1);
+    const float thick = g_level.ok && g_level.number == 0 ? weather::fog() : 0.f;
     g_far_real[0] = v.fog;
+    if (thick > .004f) g_far_real[0] = min(v.fog, year::sees(thick) * 434.f / powf(3.f, 1.f / v.shape));     // (what the city's own shaders say: a twentieth is left at that distance)
+    g_far_real[0] *= film_home::clear_air();             // a film looks down from over the roofs (film_home.h)
     g_far_real[1] = v.reach * 0.86f;
     g_far_real[2] = v.reach * 0.98f;
     g_far_real[3] = v.shape;
@@ -8716,10 +9368,11 @@ const GLfloat* far_proj(const GLfloat* v, GLboolean tr, GLfloat* out) {
             ? stable::drive_scale().load(std::memory_order_relaxed) : 1.f;
     }
     const float scripted = acting::lens().load();
-    const float zoom = scripted != 1.f ? scripted : drive;
+    const float zoom = scripted != 1.f ? scripted : drive * machines::hooks().lens.load(std::memory_order_relaxed);
     if (rock_mod.on) far_uniform();
     float f = rock_mod.on && g_far_reach * 1.02f > 65536.0f ? g_far_reach * 1.02f : 65536.0f;
     if (rock_mod.on && g_ocean_far > f && g_level.number == 0) f = g_ocean_far;
+    if (rock_mod.on && g_level.number == 0 && f < city::kFar && city_pass::near_()) f = city::kFar;
     if (f <= zf + 1.0f && zoom == 1.f) return v;
     memcpy(out, v, 16 * sizeof(GLfloat));
     out[at(0,0)] *= zoom;
@@ -8736,7 +9389,8 @@ const GLfloat* far_proj(const GLfloat* v, GLboolean tr, GLfloat* out) {
 void far_engine() {
     static int checked = 0;   // 1 the code is the one expected, -1 not (then nothing is touched)
     static int32_t put = 0x40000000;
-    if (!g_base) return;
+    // (Tomb Raider II keeps its 64 blocks: it reads its far z, 0x309A10, in other places than the first game does. far_vals)
+    if (!g_base || eng::two()) return;
     uint8_t* ins = g_base + 0x759BA;
     if (!checked) {
         static const uint8_t kMov[10] = {0xC7, 0x05, 0x18, 0x5F, 0x25, 0x00, 0x00, 0x00, 0x00, 0x40};
@@ -8769,17 +9423,58 @@ void far_engine() {
     if (*far_z != want) *far_z = want;
 }
 
+// The game works out its main light and the shadow map once a frame, round the eye and along the live stage's axes. A
+// stage seen through the hall may lie the other way round (stages.h): for it both are turned.
+void turn_lights(Prog& s) {
+    const int k = images::peeking()
+        ? stages::then(stages::to_base(images::here()), stages::inverse(stages::to_base(g_level.number))).k : 0;
+    if (!k && !s.turned) return;
+    s.turned = k;
+    if (s.cam[5] >= 0 && (s.c_mask & (1u << 5))) {
+        float m[16];
+        memcpy(m, s.c_shm, sizeof m);
+        for (int i = 0; i < k; ++i)                                        // (a point is turned back before it: x = -z', z = x')
+            for (int r = 0; r < 4; ++r) {
+                const float x = m[r];
+                m[r] = m[8 + r];
+                m[8 + r] = -x;
+            }
+        g.ProgramUniformMatrix4fv(s.q, s.cam[5], 1, 0, m);
+    }
+    if (s.rock[6] >= 0 && s.cam[6] >= 0 && (s.c_mask & (1u << 6))) {       // (the rooms': what stands in them has lights of its own)
+        float l[4];
+        memcpy(l, s.c_lpos, sizeof l);
+        for (int i = 0; i < k; ++i) {
+            const float x = l[0];
+            l[0] = l[2];
+            l[2] = -x;
+        }
+        g.ProgramUniform4fv(s.q, s.cam[6], 1, l);
+    }
+}
+
 void set_fog(Prog& s) {
     const unsigned long long frame = frame_id();
     // Programs bound before the first world draw need a second upload
     // when the viewport and camera have become available.
     const bool ready = s.sight >= 0 && g_sight_frame == frame;
-    if (s.fog_frame == frame && s.sight_ready == ready) return;
+    if (s.fog_frame == frame + g_look_epoch && s.sight_ready == ready) return;
     s.sight_ready = ready;
-    s.fog_frame = frame;
-    home_night::frame.apply(s.q, s.home, g_level.home, g_far_in);
+    s.fog_frame = frame + g_look_epoch;
+    turn_lights(s);
+    static daylight::Light home_light = {};      // Home's hour when she was last there: so it is seen from Caves
+    if (g_level.number == 0 && !images::peeking()) home_light = home_night::light;
+    if (images::peeking()) {
+        static const home_night::Frame plain;
+        const daylight::Light now = home_night::light;
+        home_night::light = g_level.number == 0 ? home_light : daylight::Light{};
+        plain.apply(s.q, s.home, g_level.home, 1.0f);
+        home_night::light = now;
+    } else {
+        home_night::frame.apply(s.q, s.home, g_level.home, g_far_in);
+    }
     const FogAir& w = g_air;
-    const Atmos* at = atmos_of(g_level.number);
+    const Atmos* at = air_of(g_level.number);
     const Atmos none = {{0.5f, 0.5f, 0.5f}, 0, 0, 0, 1, SP_NONE, 0, 0, {1, 1, 1}, false, 0};
     if (!at) at = &none;
     const float sec = static_cast<float>(fmod(w.t, 20000.0));   // (20000 s: a whole number of 8 s phases)
@@ -8793,10 +9488,11 @@ void set_fog(Prog& s) {
     const float e[4] = {static_cast<float>(nshots), g_fog_air ? 1.0f : 0.0f, 0.0f, w.gust};
     if (nshots > 0) put(7, shots, 3 * nshots);
     const float o[4] = {static_cast<float>(g_level.x0), static_cast<float>(g_level.y0), static_cast<float>(g_level.z0),
-                        g_level.ok && !g_level.fog.empty() ? 1.0f : 0.0f};
+                        g_level.ok && g_level.misted ? 1.0f : 0.0f};
     const float n[4] = {static_cast<float>(g_level.nx), static_cast<float>(g_level.fny), static_cast<float>(g_level.nz),
                         0.0f};
-    const float sh[4] = {at->shaft_rgb[0], at->shaft_rgb[1], at->shaft_rgb[2], g_fog.shafts * at->shafts * (1.f - .94f*home_night::light.night)};
+    const float day = g_level.number == 0 ? (1.f - tone::of_the_hour()) * g_home_share : 0.f;      // shafts of white daylight (home_tone.h)
+    const float sh[4] = {at->shaft_rgb[0], at->shaft_rgb[1] + (.985f - at->shaft_rgb[1]) * day, at->shaft_rgb[2] + (.955f - at->shaft_rgb[2]) * day, g_fog.shafts * at->shafts * (1.f - .94f*home_night::light.night) * shaft_share()};
     const float sf[4] = {0.7e-4f, 7000.0f, at->in_haze, at->in_shafts};
     const float wa[4] = {g_fog.caustics, g_fog.ripples, g_fog.wet, sec};
     const float fl[4] = {g_fog.flesh * at->flesh, sec, 0.0f, 0.0f};
@@ -8805,6 +9501,15 @@ void set_fog(Prog& s) {
     unit(5, kFogUnit); unit(6, kFogNoiseUnit); unit(13, kWaterUnit); unit(16, kFleshUnit); unit(21, 8);   // (kWaveUnit)
     unit(27, kFroxUnit); put(28, g_frox_o); put(29, g_frox_d);
     put(31, far_uniform());
+    {
+        static int of = -1000;
+        static float k[4] = {0, 0, 0, 0};
+        if (of != g_level.number) {
+            const stages::Way base = stages::to_base(of = g_level.number);
+            k[0] = static_cast<float>(base.x), k[1] = static_cast<float>(base.y), k[2] = static_cast<float>(base.z), k[3] = static_cast<float>(base.k);
+        }
+        put(32, k);
+    }
     unit(30, g_fog_air ? kFogAirUnit : kFogUnit);
     if (s.sight >= 0) {
         const float off[4] = {};
@@ -8995,6 +9700,7 @@ void tick() {
             char gpu[64] = "";
             if (g_fr.stat_gpu_n)
                 sprintf_s(gpu, ", the card %.1f ms a frame", g_fr.stat_gpu_ms / g_fr.stat_gpu_n);
+            mem_note("(ten seconds more)");
             log("rock: last 10 s: %u swapped binds, %u tessellated draws, %u other draws with the game's program, %u "
                 "extras passes; %.1f frames a second%s; quality %s (%s)",
                 g_stat_binds, g_stat_patches, g_stat_other, g_stat_ice, g_fr.stat_frames * 1000.0 / (now - g_stat_t), gpu,
@@ -9075,7 +9781,7 @@ void drop_swap(Swap& s) {
 }
 // The card on the screen while the copies are made (precompile_draw): what it says.
 struct CardText {
-    int state = 0;          // 0 compiling, 1 warming the card up, 2 ready, 3 loading from the disk cache
+    int state = 0;          // 0 compiling, 1 warming the card up, 2 ready, 3 loading from the disk cache, 4 Kingsmere's programs
     int pct = 0;            // 0..100
     int eta_s = 0;          // seconds left (not when ready)
     double took_s = 0.0;    // how long it took (ready)
@@ -9108,6 +9814,7 @@ struct CompileWatch {
     bool on = false;         // a batch is under way
     bool shown = false;      // its card is up
     bool compiled = false;   // some of it is compiled (not only loaded from the cache)
+    bool city = false;       // what is left are Kingsmere's (city_pass::title)
     int total = 0, done = 0, left = 0;
     int logged_q = 0;        // the last quarter written to trr.log
     ULONGLONG t0 = 0, finished_at = 0;
@@ -9393,7 +10100,7 @@ void ahead_finish(GLuint now_bound) {
 }
 
 // ------------------------------------------------------------------------------------------------ hooks
-void RK_API hk_use_program(GLuint p) {
+void use_program(GLuint p) {
     CpuSpan span(CP_HOOKS);
     g_game_prog = p;
     g_cur = nullptr;
@@ -9405,12 +10112,14 @@ void RK_API hk_use_program(GLuint p) {
         }
         const unsigned long long fr = frame_id();
         const bool level_changed = g_base && level_number_now() != g_level.number;
-        if (g_level_tick_frame != fr || level_changed || g_weights_dirty.load(std::memory_order_relaxed)) {
+        if (images::peeking()) {
+            // another stage, looked at through the hall: its things are in place (rock_stage_look), the frame is not its
+        } else if (g_level_tick_frame != fr || level_changed || g_weights_dirty.load(std::memory_order_relaxed)) {
             g_level_tick_frame = fr;
             CpuSpan lv(CP_LEVEL);
             level_tick();
         }
-        if (g_fog_tick_frame != fr || level_changed) {
+        if (!images::peeking() && (g_fog_tick_frame != fr || level_changed)) {
             g_fog_tick_frame = fr;
             fog_tick();
         }
@@ -9461,6 +10170,11 @@ void RK_API hk_use_program(GLuint p) {
     }
     g.UseProgram(p);
 }
+void RK_API hk_use_program(GLuint p) {
+    if (shortage::spare(shortage::Picture, [p] { use_program(p); })) return;
+    g_cur = nullptr;
+    g.UseProgram(p);
+}
 
 void RK_API hk_delete_program(GLuint p) {
     auto it = g_swaps.find(p);
@@ -9486,7 +10200,7 @@ struct FacePalette {
 };
 static FacePalette facePalette;
 
-void RK_API hk_uniform4fv(GLint loc, GLsizei n, const GLfloat* v) {
+void do_uniform4fv(GLint loc, GLsizei n, const GLfloat* v) {
     // One marked sway batch per corner. Update both copies through the
     // usual uniform path, even when the player changes graphics presets.
     float signal[4];
@@ -9498,7 +10212,7 @@ void RK_API hk_uniform4fv(GLint loc, GLsizei n, const GLfloat* v) {
         signal[3]=v[3];
         v=signal;
     }
-    if (n==96 && v && acting::channel().on.load(std::memory_order_acquire)) {
+    if (n==96 && v && (acting::channel().on.load(std::memory_order_acquire) || grip::tool().load(std::memory_order_relaxed))) {
         facePalette.program=g_game_prog;
         facePalette.location=loc;
         facePalette.frame=frame_id();
@@ -9519,7 +10233,11 @@ void RK_API hk_uniform4fv(GLint loc, GLsizei n, const GLfloat* v) {
                     break;
                 }
             }
-            if (loc == m.cam_p[6]) { memcpy(m.c_lpos, v, 4 * sizeof(float)); m.c_mask |= (1u << 6); }
+            if (loc == m.cam_p[6]) {
+                memcpy(m.c_lpos, v, 4 * sizeof(float));
+                m.c_mask |= (1u << 6);
+                if (m.turned) turn_lights(m);
+            }
             if (loc == m.cam_p[7]) { memcpy(m.c_lcol, v, 4 * sizeof(float)); m.c_mask |= (1u << 7); }
         }
         const bool grass_active = g_grass.density > 0.0f && g_level.grass;
@@ -9541,8 +10259,11 @@ void RK_API hk_uniform4fv(GLint loc, GLsizei n, const GLfloat* v) {
     }
     g.Uniform4fv(loc, n, v);
 }
+void RK_API hk_uniform4fv(GLint loc, GLsizei n, const GLfloat* v) {
+    if (!shortage::spare(shortage::Picture, [&] { do_uniform4fv(loc, n, v); })) g.Uniform4fv(loc, n, v);
+}
 
-void RK_API hk_uniform1iv(GLint loc, GLsizei n, const GLint* v) {
+void do_uniform1iv(GLint loc, GLsizei n, const GLint* v) {
     if (g_cur) {
         g.ProgramUniform1iv(g_game_prog, loc, n, v);
         Prog& m = g_cur->m;
@@ -9568,8 +10289,11 @@ void RK_API hk_uniform1iv(GLint loc, GLsizei n, const GLint* v) {
     }
     g.Uniform1iv(loc, n, v);
 }
+void RK_API hk_uniform1iv(GLint loc, GLsizei n, const GLint* v) {
+    if (!shortage::spare(shortage::Picture, [&] { do_uniform1iv(loc, n, v); })) g.Uniform1iv(loc, n, v);
+}
 
-void RK_API hk_uniform_matrix4fv(GLint loc, GLsizei n, GLboolean tr, const GLfloat* v) {
+void do_uniform_matrix4fv(GLint loc, GLsizei n, GLboolean tr, const GLfloat* v) {
     GLfloat far_m[16];
     if (n == 1 && v && (rock_mod.on || acting::lens().load()!=1.f)) v = far_proj(v, tr, far_m);
     if (g_cur) {
@@ -9582,6 +10306,7 @@ void RK_API hk_uniform_matrix4fv(GLint loc, GLsizei n, GLboolean tr, const GLflo
             if (!tr) memcpy(dst, v, 16 * sizeof(float));
             else for (int r0 = 0; r0 < 4; ++r0) for (int c0 = 0; c0 < 4; ++c0) dst[c0 * 4 + r0] = v[r0 * 4 + c0];
             m.c_mask |= (1u << (loc == m.cam_p[4] ? 4 : 5));
+            if (m.turned && dst == m.c_shm) turn_lights(m);
         }
         const bool grass_active = g_grass.density > 0.0f && g_level.grass;
         if (g_cur->x.q) {
@@ -9601,6 +10326,9 @@ void RK_API hk_uniform_matrix4fv(GLint loc, GLsizei n, GLboolean tr, const GLflo
         return;
     }
     g.UniformMatrix4fv(loc, n, tr, v);
+}
+void RK_API hk_uniform_matrix4fv(GLint loc, GLsizei n, GLboolean tr, const GLfloat* v) {
+    if (!shortage::spare(shortage::Picture, [&] { do_uniform_matrix4fv(loc, n, tr, v); })) g.UniformMatrix4fv(loc, n, tr, v);
 }
 
 // Persistent GPU ring buffers and once-per-frame reset compute shader for the zero-GS grass pipeline.
@@ -9823,7 +10551,7 @@ bool copy_frame(SceneCopy& c) {
     GLenum fmt = c.fmt;
     GLint ds = 0, ss = 0, ct = 0;
     if (need_probe) {
-        while (g.GetError()) {}
+        for (int e = 0; e < 16 && g.GetError(); ++e) {}
         const GLenum att = drawfb ? GL_DEPTH_ATTACHMENT_ : GL_DEPTH_;
         g.GetFramebufferAttachmentParameteriv(GL_READ_FRAMEBUFFER_, att, GL_ATT_DEPTH_SIZE, &ds);
         g.GetFramebufferAttachmentParameteriv(GL_READ_FRAMEBUFFER_, att, GL_ATT_STENCIL_SIZE, &ss);
@@ -9899,8 +10627,11 @@ bool copy_frame(SceneCopy& c) {
     if (scissor_was) g.Disable(0x0C11);
     g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, c.fbo);
     if (rb == GL_NONE_) g.ReadBuffer(drawfb ? GL_COLOR_ATTACHMENT0_ : GL_BACK_);
+    const GLboolean enc = g.IsEnabled(0x8DB9 /*GL_FRAMEBUFFER_SRGB*/);   // (the bytes as they are: a blit from the sheet would decode them)
+    if (enc) g.Disable(0x8DB9);
     g.BlitFramebuffer(vp[0], vp[1], vp[0] + vp[2], vp[1] + vp[3], 0, 0, vp[2], vp[3], 0x4000 /*colour*/, GL_NEAREST);
     g.BlitFramebuffer(vp[0], vp[1], vp[0] + vp[2], vp[1] + vp[3], 0, 0, vp[2], vp[3], 0x100 /*depth*/, GL_NEAREST);
+    if (enc) g.Enable(0x8DB9);
     if (rb == GL_NONE_) g.ReadBuffer(GL_NONE_);
     if (scissor_was) g.Enable(0x0C11);
     restore();
@@ -9984,6 +10715,35 @@ struct Frox {
     GLuint shadow_tex = 0;
 };
 Frox g_fx;
+// The shafts and the motes in the air hang on one lamp, the one the game gives the shadow. When Lara runs into the next room it
+// takes another, within a picture, and all the air lit up at once (the owner's film of 23 December, 15.33 s). The new lamp's share
+// comes in over half a second instead; a cut of the camera is a cut for the air, too.
+struct ShaftLamp {
+    float at[4] = {}, eye[3] = {}, share = 1.0f;
+    double when = -1.0;
+    void follow(const float* lamp, const float* view, double now) {
+        const float cam[3] = {view[3], view[7], view[11]};
+        const bool hangs = lamp[3] > 0.5f;       // (the place of a lamp is given from the eye, the way of the sun as it is)
+        float p[4] = {lamp[0], lamp[1], lamp[2], lamp[3]}, moved = 0, went = 0;
+        for (int i = 0; i < 3; ++i) {
+            if (hangs) p[i] += cam[i];
+            moved += (p[i] - at[i]) * (p[i] - at[i]);
+            went += (cam[i] - eye[i]) * (cam[i] - eye[i]);
+        }
+        const bool other = p[3] != at[3] || moved > (hangs ? 400.0f * 400.0f : 0.09f);
+        const bool cut = when < 0.0 || now - when > 0.25 || went > 1500.0f * 1500.0f;
+        const float dt = static_cast<float>(now - when);
+        if (other && cfg_testing())
+            log("rock: the lamp of the shafts: %.0f %.0f %.0f (%.0f) to %.0f %.0f %.0f (%.0f)%s", at[0], at[1], at[2], at[3], p[0], p[1], p[2], p[3],
+                cut ? ", a cut" : "");
+        share = cut ? 1.0f : other ? 0.0f : (std::min)(1.0f, share + dt / 0.5f);
+        memcpy(at, p, sizeof at);
+        memcpy(eye, cam, sizeof eye);
+        when = now;
+    }
+    float in() const { return share * share * (3.0f - 2.0f * share); }
+} g_shaft_lamp;
+float shaft_share() { return g_shaft_lamp.in(); }
 float g_cam_proj[16] = {}, g_cam_ip[16] = {};   // the main camera's projection and its inverse, as last read
 unsigned long long g_cam_frame = kNever;        // the frame they are of
 // where the main camera's eye was, as last read (world)
@@ -10192,7 +10952,8 @@ void sight_begin(Prog& cur, const GLint* vp, unsigned long long frame) {
     const float d2 = dx*dx + dz*dz;
     if (d2 <= 700.f*700.f || d2 > 8192.f*8192.f) return;
     if (bike_riding()) {
-        const float own = weather::driving_cover(weather::channel().read(), g_fx.view[3], g_fx.view[11]);
+        const float share = float(*reinterpret_cast<const int32_t*>(g_base + tr1::RVA_FRAME_FRAC)) / 256.f;
+        const float own = weather::driving_cover(weather::drawn(weather::channel().read(), share), g_fx.view[3], g_fx.view[11]);
         if (own <= 0.f) return;
         // rk_cover adds another 245 units of clearance at this endpoint.
         const float shift = own / std::sqrt(d2);
@@ -10280,7 +11041,9 @@ void froxel_pass(Prog& cur) {
             g.GetUniformiv(cur.q, cur.cam[8], &f.shadow_unit);
         }
     }
+    if (shadow) g_shaft_lamp.follow(f.lpos, f.view, fog_seconds());
     gp_mark(GP_FROX);
+    card::part(card::Froxels);
     GLint active = 0, vp[4] = {};
     g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
     g.GetIntegerv(GL_VIEWPORT_, vp);
@@ -10450,7 +11213,7 @@ void specks_pass() {
     s.done = frame;
     if (!g_fog_on || (g_cut & 32) || !kTier[tier_now()].extras || !g_speck_floor_tex) return;
     float amount = 0.0f, bright = 1.0f;
-    speck_amounts(atmos_of(g_level.number), &amount, &bright);
+    speck_amounts(air_of(g_level.number), &amount, &bright);
     bool breath = false;
     {
         std::lock_guard<std::mutex> lock(g_breath_mx);
@@ -10490,7 +11253,10 @@ void specks_pass() {
     if (s.u_proj >= 0) g.ProgramUniformMatrix4fv(s.prog, s.u_proj, 1, 0, g_cam_proj);
     if (s.u_shm >= 0) g.ProgramUniformMatrix4fv(s.prog, s.u_shm, 1, 0, g_fx.shm);
     if (s.u_lpos >= 0) g.ProgramUniform4fv(s.prog, s.u_lpos, 1, g_fx.lpos);
-    if (s.u_lcol >= 0) g.ProgramUniform4fv(s.prog, s.u_lcol, 1, g_fx.lcol);
+    {
+        const float k = g_shaft_lamp.in(), lit[4] = {g_fx.lcol[0] * k, g_fx.lcol[1] * k, g_fx.lcol[2] * k, g_fx.lcol[3]};
+        if (s.u_lcol >= 0) g.ProgramUniform4fv(s.prog, s.u_lcol, 1, lit);
+    }
     if (g_fx.shadow_unit >= 0 && s.u_sh >= 0) g.ProgramUniform1iv(s.prog, s.u_sh, 1, &g_fx.shadow_unit);
     const GLsizei instances = amount > 0.0f ? (5 + 48 * 48 * 2 * 2) : 5;
     g.DrawArraysInstanced(0x0005 /*GL_TRIANGLE_STRIP*/, 0, 4, instances);
@@ -10573,6 +11339,7 @@ int eye_head_mesh(int16_t obj) {
 }
 
 int eyes_collect(EyeSample tmp[kMaxEyes]) {
+    if (eng::two()) return 0;                            // (whose eyes shine is known by the first game's numbers)
     __try {
         uint8_t* lara = tr1::lara_item();
         if (lara != g_eyes_level) {
@@ -10785,8 +11552,11 @@ bool eye_build() {
 
 #include "home_props_gl.inl"
 void editor_world_pass();   // (editor_gl.inl)
+namespace city_pass { void draw(); }   // (city_pass.inl)
 void eyes_pass() {
+    city_pass::draw();
     g_props.draw();
+    filmplay::house_drawn();
     editor_world_pass();
     EyePass& e = g_ep;
     const unsigned long long frame = frame_id();
@@ -10885,8 +11655,13 @@ struct SkyHaze {
     unsigned long long view_frame = ~0ull;
 };
 SkyHaze g_sky;
+const float* game_fog() { return g_sky.fog_ok ? g_sky.fog : nullptr; }
+float eye_x() { return g_fx.view[3]; }
+float eye_z() { return g_fx.view[11]; }
 #include "home_ocean.inl"
 #include "home_distance.inl"
+#include "city_pass.inl"
+#include "country_season.inl"
 #include "home_land.inl"
 #define VEH_GL_PART2
 #include "vehicle_fx_gl.inl"
@@ -11058,7 +11833,9 @@ void post_targets(int w, int h) {
         make(p.bl[i], p.bl_fb[i], p.bw[i], p.bh[i], static_cast<GLint>(0x8C3A /*GL_R11F_G11F_B10F*/), 0x1907 /*GL_RGB*/, GL_FLOAT);
     }
     make(p.fix, p.fix_fb, w, h, static_cast<GLint>(GL_RGBA8), GL_RGBA, GL_UNSIGNED_BYTE);
+    mem_note("before the finish's pictures");
     make(p.aa, p.aa_fb, w, h, static_cast<GLint>(GL_RGBA8), GL_RGBA, GL_UNSIGNED_BYTE);
+    mem_note("the last of the finish's pictures");
     g.BindTexture(GL_TEXTURE_2D, static_cast<GLuint>(bound));
     g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
     if (unpack) g.BindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(unpack));
@@ -11069,9 +11846,14 @@ void post_targets(int w, int h) {
 
 // a level's grading colours: the shadows toward its air, the highlights toward its light (each at brightness 1)
 void post_tints(float* ts, float* th) {
-    const Atmos* at = atmos_of(g_level.number);
-    const float a[3] = {at ? at->rgb[0] : 1.0f, at ? at->rgb[1] : 1.0f, at ? at->rgb[2] : 1.0f};
-    const float l[3] = {at ? at->shaft_rgb[0] : 1.0f, at ? at->shaft_rgb[1] : 1.0f, at ? at->shaft_rgb[2] : 1.0f};
+    const Atmos* at = air_of(g_level.number);
+    float a[3] = {at ? at->rgb[0] : 1.0f, at ? at->rgb[1] : 1.0f, at ? at->rgb[2] : 1.0f};
+    float l[3] = {at ? at->shaft_rgb[0] : 1.0f, at ? at->shaft_rgb[1] : 1.0f, at ? at->shaft_rgb[2] : 1.0f};
+    if (g_level.number == 0) {                                 // Home: by day hardly a tint, the shadows a shade cool (home_tone.h)
+        const float day = (1.0f - tone::of_the_hour()) * g_home_share;
+        static const float air[3] = {0.755f, 0.76f, 0.775f}, sun[3] = {1.0f, 0.985f, 0.955f};
+        for (int i = 0; i < 3; ++i) a[i] += (air[i] - a[i]) * day, l[i] += (sun[i] - l[i]) * day;
+    }
     const float la = 0.2126f * a[0] + 0.7152f * a[1] + 0.0722f * a[2], ll = 0.2126f * l[0] + 0.7152f * l[1] + 0.0722f * l[2];
     for (int i = 0; i < 3; ++i) {
         ts[i] = a[i] / (la > 0.05f ? la : 0.05f);
@@ -11119,13 +11901,17 @@ void sky_capture(GLenum mode, GLsizei count, GLenum type, const void* idx) {
         log("rock: the sky haze: the sky is program %u", g_game_prog);
     }
     g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &drawfb);
-    if (!g_sky.tex || g_sky.w != vp[2] || g_sky.h != vp[3]) {
+    // The finish reads it at half its size and far less, but for the photographed sea's horizon. On a large picture it is drawn no
+    // larger than it is read (half: post_pass takes a step off its mips).
+    const int part = vp[3] > 1200 && g.GenerateMipmap && ocean::active(frame) && !(card::trial & 2) ? 2 : 1;
+    const int sw = vp[2] / part, sh = vp[3] / part;
+    if (!g_sky.tex || g_sky.w != sw || g_sky.h != sh) {
         g.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
         g.ActiveTexture(GL_TEXTURE0 + kSkyUnit);
         g.GetIntegerv(GL_TEXTURE_BINDING_2D_, &bound);
         if (!g_sky.tex) g.GenTextures(1, &g_sky.tex);
         g.BindTexture(GL_TEXTURE_2D, g_sky.tex);
-        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(0x8C43 /*GL_SRGB8_ALPHA8*/), vp[2], vp[3], 0, GL_RGBA,
+        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(0x8C43 /*GL_SRGB8_ALPHA8*/), sw, sh, 0, GL_RGBA,
                      GL_UNSIGNED_BYTE, nullptr);
         if (g.GenerateMipmap) g.GenerateMipmap(GL_TEXTURE_2D);   // (the levels' storage)
         g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
@@ -11146,12 +11932,13 @@ void sky_capture(GLenum mode, GLsizei count, GLenum type, const void* idx) {
             g_sky.broken = true;
             return;
         }
-        g_sky.w = vp[2];
-        g_sky.h = vp[3];
+        g_sky.w = sw;
+        g_sky.h = sh;
     }
+    card::part(card::SkyCopy);
     const GLboolean scissor = g.IsEnabled(GL_SCISSOR_TEST_);
     g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, g_sky.fb);
-    g.Viewport(0, 0, vp[2], vp[3]);
+    g.Viewport(0, 0, sw, sh);
     if (scissor) g.Disable(GL_SCISSOR_TEST_);
     g.Disable(GL_DEPTH_TEST_);
     if (g.ClearBufferfv) {
@@ -11173,7 +11960,12 @@ void sky_capture(GLenum mode, GLsizei count, GLenum type, const void* idx) {
     g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
     g.Viewport(vp[0], vp[1], vp[2], vp[3]);
     g_sky.frame = frame;
+    card::part(card::None);
 }
+
+// The sheet the game draws on (sheet_begin, below), if it is there and may be read as it lies: 0 colour if not.
+struct Drawn { GLuint fb, colour, depth; int w, h; };
+Drawn drawn_on();
 
 void post_pass() {
     Post& p = g_pp;
@@ -11181,9 +11973,24 @@ void post_pass() {
     if (p.done == frame) return;
     if (g_cam_frame != frame || !post_build()) return;
     gp_mark(GP_POST);
+    card::part(card::SceneCopy);
     const GLint drawfb_was = [] { GLint f = 0; g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &f); return f; }();
-    if (!copy_frame(p.frame)) { gp_done(); return; }
-    const int W = p.frame.w, H = p.frame.h;
+    // The picture as the world left it. On the sheet it is a texture already, and the first pass writes into another one; without
+    // our sheet, or without a pass between it and the last one, it is copied first.
+    SceneCopy lent;
+    const Drawn sheet = drawn_on();
+    {
+        GLint vp[4] = {};
+        g.GetIntegerv(GL_VIEWPORT_, vp);
+        if (sheet.colour && sheet.fb == static_cast<GLuint>(drawfb_was) && !vp[0] && !vp[1] && vp[2] == sheet.w && vp[3] == sheet.h &&
+            !(g_cut & 32768) && !(card::trial & 2)) {
+            lent.col = sheet.colour; lent.dep = sheet.depth; lent.w = sheet.w; lent.h = sheet.h;
+            memcpy(lent.vp, vp, sizeof lent.vp);
+        }
+    }
+    if (!lent.col && !copy_frame(p.frame)) { card::part(card::None); gp_done(); return; }
+    const SceneCopy& seen = lent.col ? lent : p.frame;
+    const int W = seen.w, H = seen.h;
     post_targets(W, H);
     GLint vao = 0, active = 0, prog = 0;
     g.GetIntegerv(GL_VERTEX_ARRAY_BINDING_, &vao);
@@ -11203,18 +12010,19 @@ void post_pass() {
     g.BindVertexArray(p.vao);
     auto bind = [](int unit, GLuint tex) { g.ActiveTexture(GL_TEXTURE0 + unit); g.BindTexture(GL_TEXTURE_2D, tex); };
     auto draw = [] { g.DrawArraysInstanced(GL_TRIANGLES, 0, 3, 1); };
-    bind(kPostUnit, p.frame.col);
-    bind(kPostUnit + 1, p.frame.dep);
+    bind(kPostUnit, seen.col);
+    bind(kPostUnit + 1, seen.dep);
     const GLint uc = kPostUnit, ud = kPostUnit + 1, ua = kPostUnit + 2, ub = kPostUnit + 3;
     const int tier = tier_now();
     const float px[4] = {1.0f / W, 1.0f / H, 2.0f / W, 2.0f / H};
     // the occlusion
     const bool ao = tier >= Q_MEDIUM && g_post.ao > 0.0f && !(g_cut & 4096);
     if (ao) {
+        card::part(card::Occlusion);
         g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.ao_fb[0]);
         g.Viewport(0, 0, W / 2 > 1 ? W / 2 : 1, H / 2 > 1 ? H / 2 : 1);
         g.UseProgram(p.p_ao);
-        const float aov[4] = {220.0f, tier >= Q_ULTRA ? 16.0f : tier >= Q_HIGH ? 12.0f : 8.0f, 7000.0f, 0.0f};
+        const float aov[4] = {220.0f - 188.0f * machines::hooks().close.load(std::memory_order_relaxed), tier >= Q_ULTRA && !g_governor.step ? 16.0f : tier >= Q_HIGH && !g_governor.step ? 12.0f : 8.0f, 7000.0f, 0.0f};
         g.ProgramUniform1iv(p.p_ao, p.ao_dep, 1, &ud);
         g.ProgramUniformMatrix4fv(p.p_ao, p.ao_p, 1, 0, g_cam_proj);
         g.ProgramUniformMatrix4fv(p.p_ao, p.ao_ip, 1, 0, g_cam_ip);
@@ -11235,10 +12043,11 @@ void post_pass() {
     const int levels = g_post.bloom <= 0.0f || (g_cut & 2048) ? 0 : tier == Q_LOWEST ? 0 : tier == Q_LOW ? 3 : 5;
     const bool bloom_late = !(g_cut & 32768) && home_sky::live();
     auto bloom = [&] {
+        card::part(card::Bloom);
         g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.bl_fb[0]);
         g.Viewport(0, 0, p.bw[0], p.bh[0]);
         g.UseProgram(p.p_bright);
-        const float bv[4] = {0.9f - .11f * home_night::light.lamps, 0.08f, 0.0f, 0.0f};   // (only what is near white: the snow lit full on, lights)
+        const float bv[4] = {0.9f - .11f * home_night::light.lamps * g_home_share, 0.08f, 0.0f, 0.0f};   // (only what is near white: the snow lit full on, lights)
         g.ProgramUniform1iv(p.p_bright, p.br_col, 1, &uc);
         g.ProgramUniform4fv(p.p_bright, p.br_bloom, 1, bv);
         draw();
@@ -11269,6 +12078,7 @@ void post_pass() {
     if (levels && !bloom_late) bloom();
     // the pinholes filled (the finish reads this picture from here on)
     if (!(g_cut & 32768)) {
+        card::part(card::Fill);
         g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.fix_fb);
         g.Viewport(0, 0, W, H);
         g.UseProgram(p.p_fix);
@@ -11300,19 +12110,20 @@ void post_pass() {
             memcpy(g_sky.view, g_fx.view, sizeof g_sky.view);
             g_sky.view_frame = frame;
         }
+        const bool half_sky = g_sky.w==W/2 && g_sky.h==H/2;
         const bool haze = g_level.number==0 && g_sky.tex && !g_sky.broken && g_sky.level==0 &&
-            g_sky.w==W && g_sky.h==H && !(g_cut & 65536) && g_sky.view_frame==g_sky.frame &&
+            (half_sky || (g_sky.w==W && g_sky.h==H)) && !(g_cut & 65536) && g_sky.view_frame==g_sky.frame &&
             g_sky.frame<=frame && stable::recent_sky(frame-g_sky.frame,g_fx.view,g_sky.view);
         const GLint us = kSkyUnit;
         if (haze) bind(kSkyUnit, g_sky.tex);
-        const Atmos* at = atmos_of(g_level.number);
+        const Atmos* at = air_of(g_level.number);
         const float* fu = far_uniform();
         const bool sea = ocean::shown(frame);   // (the sea drawn: no picture of one under the horizon to keep sharp)
-        const float hz[4] = {haze ? 1.0f : 0.0f, fu[0], g.GenerateMipmap ? 1.0f : 0.0f, at && !sea ? at->sea_y : 0.0f};
+        const float hz[4] = {haze ? 1.0f : 0.0f, fu[0], !g.GenerateMipmap ? 0.0f : half_sky ? 0.001f : 1.0f, at && !sea ? at->sea_y : 0.0f};
         const float oc[4] = {sea ? 1.0f : 0.0f, at ? at->sea_y : 5120.0f, g_far_reach,
-                             static_cast<float>(ocean::s.haze > 0 ? ocean::s.haze : 1)};
+                             ocean::thin()};
         if (p.fx_ocean >= 0) g.ProgramUniform4fv(p.p_fix, p.fx_ocean, 1, oc);
-        const float he[4] = {fu[1], fu[2], fu[3], g.GenerateMipmap ? 6.0f : 0.0f};
+        const float he[4] = {fu[1], fu[2], fu[3], !g.GenerateMipmap ? 0.0f : half_sky ? 5.0f : 6.0f};
         g.ProgramUniform4fv(p.p_fix, p.fx_hazee, 1, he);
         g.ProgramUniform4fv(p.p_fix, p.fx_hazev, 4, g_fx.view);
         g.ProgramUniform1iv(p.p_fix, p.fx_sky, 1, &us);
@@ -11336,6 +12147,7 @@ void post_pass() {
     // the anti-aliasing: the picture with its edges smoothed, which the finish then reads (before it sharpens)
     const bool aa = g_post.aa > 0.0f && !(g_cut & 16384);
     if (aa) {
+        card::part(card::Smooth);
         g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.aa_fb);
         g.Viewport(0, 0, W, H);
         g.UseProgram(p.p_aa);
@@ -11349,6 +12161,7 @@ void post_pass() {
     }
     // the finish into the game's framebuffer (it draws with sRGB writes on, but the copy already holds the stored,
     // encoded values: written through the conversion they were encoded twice and the picture went pale)
+    card::part(card::Finish);
     const GLboolean srgb = g.IsEnabled(GL_FRAMEBUFFER_SRGB_);
     if (srgb) g.Disable(GL_FRAMEBUFFER_SRGB_);
     static bool told = false;
@@ -11357,8 +12170,9 @@ void post_pass() {
         log("rock: the picture's finish: %d x %d, the game writes %s", W, H, srgb ? "through sRGB conversion" : "plainly");
     }
     g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb_was));
-    g.Viewport(p.frame.vp[0], p.frame.vp[1], p.frame.vp[2], p.frame.vp[3]);
-    bind(kPostUnit + 2, ao ? p.ao[1] : p.frame.col);
+    g.Viewport(seen.vp[0], seen.vp[1], seen.vp[2], seen.vp[3]);
+    bind(kPostUnit + 2, ao ? p.ao[1] : lent.col ? p.fix : p.frame.col);
+    bind(kPostUnit + 1, p.fix);             // (nobody reads the depth here, and it may hang on what is drawn on)
     bind(kPostUnit + 3, p.bl[0]);
     g.UseProgram(p.p_final);
     float ts[4], th[4];
@@ -11393,6 +12207,8 @@ void post_pass() {
     if (scissor) g.Enable(GL_SCISSOR_TEST_);
     if (stencil) g.Enable(GL_STENCIL_TEST_);
     if (depth_test) g.Enable(GL_DEPTH_TEST_);
+    card::part(card::None);
+    card::part(card::None);
     gp_done();
 }
 
@@ -11477,17 +12293,51 @@ void world_extras(unsigned long long frame) {
     if (clip) g.Enable(GL_SCISSOR_TEST_);
 }
 
-void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx) {
+#include "home_doors.inl"
+
+// The world of this frame stands: the country and the sea behind it, what hangs in its air, and the finish over it all.
+void world_ends(unsigned long long frame) {
+    if (g_level.number == 0 && !g_level.sea_draws.empty()) {
+        card::part(card::Country); countryside::draw(frame); card::part(card::Sea); ocean::draw(frame); card::part(card::None);
+    }
+    world_extras(frame);
+    if (!(g_cut & 1024) && g_pp.done != frame) post_pass();
+}
+// What she has just picked up is shown at the edge of the picture, a solid thing for which the game empties the depth in the middle of a frame.
+// The finish waited for the first half transparent draw behind the world, which comes later: by then nothing had any depth, and at Home the hall
+// was taken for sky, dark places blue and light ones for clouds; elsewhere the occlusion went. So whoever empties it behind a drawn world
+// is told to wait until that world is finished. (Some draws must have been: a sky that is drawn first has its depth emptied, too.)
+unsigned long long g_drawn_in = kNever;
+int g_drawn = 0;                             // draws of the world in that frame
+void RK_API hk_clear(unsigned mask) {
+    const unsigned long long frame = frame_id();
+    if ((mask & 0x100 /*GL_DEPTH_BUFFER_BIT*/) && g_fog_on && g_level.ok && g_pp.world == frame && g_cam_frame == frame && g_pp.done != frame &&
+        g_drawn_in == frame && g_drawn >= 4 && !images::peeking() && !partial_scissor()) {
+        static int told = -1000;
+        if (told != g_level.number) { told = g_level.number; log("rock: level %d: the depth is emptied behind %d draws of the world; it is finished before", told, g_drawn); }
+        world_ends(frame);
+    }
+    g.GameClear(mask);
+}
+
+void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx);
+void do_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx) {
+    if (g_level.number == 0 && !house::busy) {
+        const int door = house::which(count, type, idx);
+        if (door >= 0) { house::draw(door, mode, count, type, idx, hk_draw_elements); return; }
+    }
     CpuSpan span(CP_HOOKS);
     trace_draw(mode, count);
     if (blob_under_layer()) return;
     const unsigned long long frame = frame_id();
     if (g_level.number == 0 && !g_level.sea_draws.empty() && st().blend) {   // the sea (home_ocean.inl)
-        if (g_pp.world == frame) { countryside::draw(frame); ocean::draw(frame); }
+        if (g_pp.world == frame && !images::peeking()) { card::part(card::Country); countryside::draw(frame); card::part(card::Sea); ocean::draw(frame); card::part(card::None); }
         if (ocean::hides(frame, count, idx)) return;
     }
     if (g_fog_on) {
         if (g_cur) {
+            if (g_drawn_in != frame) { g_drawn_in = frame; g_drawn = 0; }
+            ++g_drawn;
             g_pp.world = frame;
             sky_fog_note();
         } else if (g_pp.world == frame && g_cam_frame == frame && g_pp.done != frame &&
@@ -11501,7 +12351,7 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
             }
         }
     }
-    if (g_cur && g_fog_on && g_cur->m.fog[27] >= 0) froxel_pass(g_cur->m);   // (once a frame, before the first)
+    if (g_cur && g_fog_on && g_cur->m.fog[27] >= 0) { froxel_pass(g_cur->m); if (card::listener) card::part(card::None); }   // (once a frame, before the first)
     if (g_cur && (g_cur->m.water_ip >= 0 || g_cur->m.scene3 >= 0) && g_cur->m.ip_frame != frame) {
         g_cur->m.ip_frame = frame;
         const bool have_ip = g_cam_frame == frame;
@@ -11522,11 +12372,21 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
             if (((g_level.has_snow && sdepth() > 0.0f) || (g_level.has_sand && g_snow.sand > 0.0f)) &&
                 !(g_cut & (8 | 256)))
                 g_layer_frame = frame;
+            // The manor's window glass is see-through, yet the game lets it write its depth. The finish turns to the hour what
+            // has the sky's depth, so behind a pane the photographed day sky stayed day, beside an open door full of night.
+            // Glass leaves no depth: behind it lie the sky and the country as they are.
+            bool pane = false;
+            if (g_level.number == 0 && st().blend && st().depth_write && st().src == 1 && st().dst == 0x0303) {
+                if (g_cur->mirrors < 0) g_cur->mirrors = g.GetUniformLocation(g_game_prog, "sTex0_mirror") >= 0 ? 1 : 0;
+                pane = g_cur->mirrors > 0;
+            }
             gp_mark(GP_ROOM);
+            if (pane) st_depth_mask(false);
             g.DrawElements(GL_PATCHES, count, type, idx);
+            if (pane) st_depth_mask(true);
             gp_done();
             ++g_stat_patches;
-            if (!g_level.distant.tiles.empty()) distance_view::note(frame);
+            if (g_level.number == 0) { distance_view::note(frame); country_season::tick(frame); }
             ++g_home_draws.rooms;
             if (g_pp.done == frame) ++g_home_draws.late;
             if (!(g_cut & 32)) extras_pass(*g_cur, count, type, idx);
@@ -11543,15 +12403,13 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
     }
     if (!g_cur) sky_capture(mode, count, type, idx);
     gp_mark(g_cur ? GP_AIR : GP_GAME);
-    // The seated regular and the tide surveyor use LON_BOSS.
+    // The lighthouse keeper uses LON_BOSS and has no use for her staff (occasions.inl).
     // The two contiguous staff materials
     // (1226, 1227) occupy [4608,9486) in its opaque range. Keep both hands
     // and the separate transparent face draw. The town rig stays intact.
     if(count==72033 && g_level.number==0 && mode==GL_TRIANGLES &&
        (type==0x1403 || type==GL_UNSIGNED_INT) &&
-       ((props::saloonReady() && std::abs(g_fx.view[11]-174.f*1024)<12288.f &&
-         std::abs(g_fx.view[3]+2560.f)<13312.f) ||
-        (std::abs(g_fx.view[11]-325.f*1024)<16384.f && std::abs(g_fx.view[3]-151.f*1024)<16384.f))){
+       stage_set::empty_hands().load(std::memory_order_relaxed)){
         const uintptr_t offset=9486u*(type==GL_UNSIGNED_INT?4u:2u);
         g.DrawElements(mode,4608,type,idx);
         g.DrawElements(mode,count-9486,type,reinterpret_cast<const void*>(uintptr_t(idx)+offset));
@@ -11559,22 +12417,89 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
         return;
     }
     const bool homeActor=g_level.number==0 && mode==GL_TRIANGLES && acting::channel().on.load();
+    // HGP2 is opt-in. Each draw resolves a pair of wrist-local rows from
+    // the same instant as the object matrix. Existing film cues take priority.
+    if(g_props.handTexture && grip::handMesh(count) && g_level.number==0 && mode==GL_TRIANGLES &&
+       g_cur && g_cur->m.speech>=0 && facePalette.program==g_game_prog && facePalette.frame==frame){
+        const int gear=homeActor?0:grip::tool().load(std::memory_order_relaxed);
+        float hands[8]={-1,-1,count==8436?937.f:1245.f,-5.f,0,0,0,0};
+        bool legacy=false;
+        if(homeActor){
+            const auto set=props::channel().read();
+            legacy=set.penGrip>0 || set.phoneGrip>0 || grip::pointing().load()>0 || grip::bookEdge().load()>0;
+        }
+        for(int side=0;side<2 && !legacy;++side) {
+            auto cue=homeActor?contactpose::channel(side).get():contactpose::Cue{};
+            if(!homeActor && cfg_testing())cue=contactpose::channel(side,true).get();
+            if(!cue.name && !(side && gear))continue;
+            const int row=g_props.handAtlas.find(count,side,cue.name,gear);
+            if(row<0)continue;
+            const auto& record=g_props.handAtlas.list[row];
+            if(record.tool && (!cue.name || cue.held))
+                g_props.bind_tool(facePalette.pose,g_cur->m.c_view,int(record.tool),side,&record);
+            hands[side]=float(row*contactpose::keys); hands[4+side]=cue.name?cue.phase:1.f;
+            if(cfg_testing()) {
+                static int shown[2]={-1,-1};
+                if(shown[side]!=row){
+                    log("hand: fit side=%d row=%d count=%d tool=%u",side,row,count,record.tool);
+                    shown[side]=row;
+                }
+            }
+        }
+        if(hands[0]>=0 || hands[1]>=0){
+            GLint active=0,bound=0;
+            g.GetIntegerv(GL_ACTIVE_TEXTURE,&active);
+            g.ActiveTexture(GL_TEXTURE0+7);
+            g.GetIntegerv(GL_TEXTURE_BINDING_2D_,&bound);
+            g.BindTexture(GL_TEXTURE_2D,g_props.handTexture);
+            g.Uniform4fv(g_cur->m.speech,2,hands);
+            g.DrawElements(mode,count,type,idx);
+            const float clear[8]{};
+            g.Uniform4fv(g_cur->m.speech,2,clear);
+            g.BindTexture(GL_TEXTURE_2D,GLuint(bound));
+            g.ActiveTexture(GLenum(active));
+            gp_done();
+            return;
+        }
+    }
     // Use the skinned hand draw only. Never leave the pose on the next actor.
     if(grip::handMesh(count) && g_level.number==0 && mode==GL_TRIANGLES && !homeActor){
-        const float weight=grip::read();
+        const int toolId=grip::tool().load(std::memory_order_relaxed);
+        const bool heldTool=toolId && g_cur && facePalette.program==g_game_prog && facePalette.frame==frame;
+        if(heldTool)g_props.bind_tool(facePalette.pose,g_cur->m.c_view,toolId);
+        const float weight=heldTool?1.f:grip::read();
         if(weight>0 && g_cur && g_cur->m.speech>=0){
-            const auto curl=grip::curl(weight);
+            const auto curl=heldTool?grip::Curl{1.16f,1.28f,4.f}:grip::curl(weight);
             const float hands[]={curl.index,curl.little,curl.thumb,-2.f}, clear[4]{};
             g.Uniform4fv(g_cur->m.speech,1,hands);
             g.DrawElements(mode,count,type,idx);
             g.Uniform4fv(g_cur->m.speech,1,clear);
-            if(cfg_testing()){
+            if(cfg_testing() && !heldTool){
                 static unsigned long long last=kNever;
                 if(last!=frame){
                     log("pair: finger %d weight %.2f",count,weight);
                     last=frame;
                 }
             }
+            gp_done();
+            return;
+        }
+    }
+    if(const float two=homeActor && grip::handMesh(count) ? grip::pointing().load(std::memory_order_relaxed) : 0.f; two>0 && g_cur && g_cur->m.speech>=0){
+        const float hands[]={two,0,0,-3.f}, clear[4]{};
+        g.Uniform4fv(g_cur->m.speech,1,hands);
+        g.DrawElements(mode,count,type,idx);
+        g.Uniform4fv(g_cur->m.speech,1,clear);
+        gp_done();
+        return;
+    }
+    if(homeActor && count==8436 && g_cur && g_cur->m.speech>=0){
+        const float load=grip::bookEdge().load(std::memory_order_relaxed);
+        if(load>0){
+            const float hands[]={load,0,0,-4.f}, clear[4]{};
+            g.Uniform4fv(g_cur->m.speech,1,hands);
+            g.DrawElements(mode,count,type,idx);
+            g.Uniform4fv(g_cur->m.speech,1,clear);
             gp_done();
             return;
         }
@@ -11665,11 +12590,14 @@ void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void
     g.DrawElements(mode, count, type, idx);
     gp_done();
 }
+void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx) {
+    if (!shortage::spare(shortage::Picture, [&] { do_draw_elements(mode, count, type, idx); })) g.DrawElements(mode, count, type, idx);
+}
 
 // ------------------------------------------------------------------------------------------------ frames
 // The end of each frame (the game's SwapBuffers): the card's time for the frame (GL timestamps at the start and end
 // of each frame, read a few frames later, never waited for), the statistics, auto quality: in a level, while the card
-// takes over 22 ms a frame (slower than about 45 frames a second) for 4 s, one tier lower (the lowest is Low). Also
+// takes longer than the monitor waits (up to 60 a second) for 8 s and the governor has nothing left to give, one tier lower. Also
 // the GL state read again (in case anything besides the game changed it).
 struct Timer {
     GLuint q[8][2] = {};    // a ring of frames: their start and end timestamps
@@ -11686,6 +12614,7 @@ struct Timer {
 Timer g_tm;
 void frame_timer_end() {
     if (!g_tm.ok) return;
+    if (g_pf.on) g_clock.stop();
     g.QueryCounter(g_tm.q[g_tm.slot][1], GL_TIMESTAMP_);
     g_tm.used[g_tm.slot] = true;
 }
@@ -11714,6 +12643,7 @@ void frame_timer_start() {
     g_tm.slot = (g_tm.slot + 1) & 7;
     g.QueryCounter(g_tm.q[g_tm.slot][0], GL_TIMESTAMP_);
 }
+double monitor_ms();     // the monitor's time for one picture (SwapWait, below)
 void auto_quality(double frame_ms, double gpu_ms) {
     Timer& t = g_tm;
     if (g_quality != 0) {
@@ -11721,7 +12651,7 @@ void auto_quality(double frame_ms, double gpu_ms) {
         t.win_frames = t.win_gpu_n = t.slow_wins = 0;
         return;
     }
-    const bool in_level = game_in_level() && g_fog_on;   // (in a level, not in the inventory ring)
+    const bool in_level = in_any_level() && g_fog_on;   // (in a level, not in the inventory ring)
     bool pending = false;
     for (const auto& kv : g_swaps) pending = pending || kv.second.pending || kv.second.bg_wait;
     if (!in_level || frame_ms > 250.0 || pending || !rock_mod.on) {   // loading, menus, a hitch, copies being made
@@ -11742,8 +12672,13 @@ void auto_quality(double frame_ms, double gpu_ms) {
     t.win_ms = t.win_gpu = 0;
     t.win_frames = t.win_gpu_n = 0;
     const int tier = tier_now();
-    const bool slow = gpu >= 0 ? gpu > 20.5 : fps < 42.0;
-    const bool fast = gpu >= 0 ? gpu < 13.5 : fps > 56.0;
+    // Against the monitor's own time for a picture, as far as 60 a second: with V-sync a card that takes 18 ms makes 30 or 40, not 55.
+    // On faster monitors 60 is still what a quality is chosen for. The governor gives way first, what is finest and least missed;
+    // only when it has no step left does a whole quality go.
+    const double budget = (std::max)(1000.0 / 60.0, (std::min)(1000.0 / 30.0, monitor_ms()));
+    const bool spent = !g_govern || g_governor.step == Governor::kSteps;
+    const bool slow = gpu >= 0 ? gpu > 1.02 * budget && spent && Governor::brakes(gpu, 1000.0 / fps) : fps < 0.7 * 1000.0 / budget;
+    const bool fast = gpu >= 0 ? gpu < .81 * budget : fps > .93 * 1000.0 / budget;
     if (!g_parallel) {
         // On sync-compile drivers (e.g. Intel Arc), scale tessellation dynamically via uniforms instead of rebuilding
         // shaders mid-game (avoids first-draw ISA compile stalls and visual pop, and recovers detail when load drops).
@@ -11777,12 +12712,20 @@ void auto_quality(double frame_ms, double gpu_ms) {
     t.changed = GetTickCount64();
     g_rebuild = true;
 }
+// Between that and the quality chosen: the finest details give way while a picture takes the card longer than the monitor waits.
+void govern(double frame_ms, double gpu_ms) {
+    if (!g_govern || !rock_mod.on || (card::trial & 4)) { if (g_governor.step) ++g_params_gen; g_governor.step = 0; return; }
+    if (!in_any_level() || !g_fog_on || frame_ms > 250.0) { g_governor.rest(); return; }
+    if (gpu_ms < 0 || !g_governor.frame(gpu_ms, monitor_ms(), frame_ms)) return;
+    ++g_params_gen;                                 // (the pieces' length goes to every program: set_view)
+    log("rock: the card takes %.1f ms of the monitor's %.1f: step %d of %d gives way", gpu_ms, monitor_ms(), g_governor.step, Governor::kSteps);
+}
 // The measuring at the end of a frame: the slow-frame line; with profile=1 the draws' timestamps of 4 frames ago,
 // the 2 s line, and the cuts ([rock] debug_cut, read every 2 s: a change makes the copies again).
 int g_shot_want = 0, g_shot_done = 0;   // the measuring mode's screenshot (debug_shot below)
 void prof_frame(double ms, double gpu) {
     Profile& p = g_pf;
-    if (ms > 60.0 && game_in_level() && g_fog_on) {
+    if (ms > 60.0 && in_any_level() && g_fog_on) {
         static ULONGLONG last = 0;
         const ULONGLONG now = GetTickCount64();
         if (now - last > 1000) {
@@ -11794,6 +12737,11 @@ void prof_frame(double ms, double gpu) {
     }
     for (double& c : p.cpu_frame) c = 0.0;
     if (!p.on) return;
+    if (!card::listener) {
+        g_clock.gen = g.GenQueries; g_clock.count = g.QueryCounter; g_clock.get = g.GetQueryObjectiv; g_clock.time = g.GetQueryObjectui64v;
+        card::listener = [](int part) { g_clock.mark(part); };
+    }
+    g_clock.turn();
     p.slot = (p.slot + 1) & 3;
     const int s = p.slot;   // (its draws are from 4 frames ago; this frame's go into it next)
     if (p.n[s] && gp_ok()) {
@@ -11867,6 +12815,26 @@ void prof_frame(double ms, double gpu) {
         }
     }
     log("%s", line);
+    if (g_clock.pictures) {
+        double all = 0;
+        for (double t : g_clock.sum) all += t;
+        at = sprintf_s(line, "rock: passes (way %d, step %d), %.2f ms of the card:", card::trial.load(), g_governor.step, all / g_clock.pictures);
+        for (int c = 0; c < card::Parts; ++c)
+            if (g_clock.sum[c] > .005 * g_clock.pictures && at < static_cast<int>(sizeof line) - 60)
+                at += sprintf_s(line + at, sizeof line - at, " %s %.2f,", card::kName[c], g_clock.sum[c] / g_clock.pictures);
+        log("%s", line);
+        const double each = g_clock.rounds ? 1.0 / g_clock.rounds : 0.0;
+        double own = 0;
+        for (double t : g_clock.busy) own += t;
+        at = sprintf_s(line, "rock: processor, %.2f ms a picture and %.2f waiting:", own * each, g_clock.wait * each);
+        for (int c = 0; c < card::Parts; ++c)
+            if (g_clock.busy[c] * each > .02 && at < static_cast<int>(sizeof line) - 60)
+                at += sprintf_s(line + at, sizeof line - at, " %s %.2f,", card::kName[c], g_clock.busy[c] * each);
+        log("%s", line);
+        if (ocean::sight.asked) log("rock: the sea was in the picture in %u of %u", ocean::sight.seen, ocean::sight.asked);
+        ocean::sight.asked = ocean::sight.seen = 0;
+        g_clock.clear();
+    }
     for (int c = 0; c < GP_N; ++c) { p.gpu[c] = 0; p.draws[c] = 0; }
     for (double& c : p.cpu) c = 0;
     p.gpu_frames = p.frames = p.slow = 0;
@@ -12113,7 +13081,7 @@ void warmup_program(GLuint prog, bool tess, bool bind_ssbo) {
         w.ok = g.CheckFramebufferStatus(GL_DRAW_FRAMEBUFFER_) == GL_FRAMEBUFFER_COMPLETE_;
         g.GenVertexArrays(1, &w.vao);
         g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, static_cast<GLuint>(drawfb));
-        while (g.GetError()) {}
+        for (int e = 0; e < 16 && g.GetError(); ++e) {}
     }
     if (!w.ok || !w.vao) return;
     const GLboolean depth_test = g.IsEnabled(GL_DEPTH_TEST_), stencil = g.IsEnabled(GL_STENCIL_TEST_),
@@ -12154,7 +13122,7 @@ void warmup_program(GLuint prog, bool tess, bool bind_ssbo) {
     if (scissor) g.Enable(GL_SCISSOR_TEST_);
     if (stencil) g.Enable(GL_STENCIL_TEST_);
     if (depth_test) g.Enable(GL_DEPTH_TEST_);
-    while (g.GetError()) {}
+    for (int e = 0; e < 16 && g.GetError(); ++e) {}
 }
 
 // How long a copy takes to compile on this PC, so the card can say how long is left before the first copy of a batch
@@ -12205,6 +13173,19 @@ int card_eta(double elapsed, int done, int total, double each) {
 // The batch of copies pending now, outside the worker contexts' precompile (CompileWatch): once a frame.
 void compile_watch_tick(ULONGLONG now) {
     int left = g_ahead_left, fresh = g_ahead_left;
+    // Kingsmere's programs, when the game's own are done (g_ahead: they were begun; if there are none, after five seconds). From the driver's
+    // cache they come at once: then no word of them.
+    static ULONGLONG city_since = 0, first = 0;
+    int city = 0;
+    if (!first) first = now;
+    if (!in_any_level() && (city_since || (!left && !g_cw.on && !g_pc.active && (g_ahead || now - first > 5000)))) {
+        if (!city_since) { city_since = now; log("city: its programs are handed to the driver"); }
+        city = city_pass::title();
+        static bool told = false;
+        if (!city && !told) { told = true; log("city: its programs are ready, %.1f s", double(now - city_since) / 1000); }
+        left += city;
+        if (now - city_since > 1500) fresh += city;
+    }
     for (const auto& kv : g_swaps) {
         const Swap& s = kv.second;
         if (!s.pending && !s.bg_wait) continue;
@@ -12223,6 +13204,7 @@ void compile_watch_tick(ULONGLONG now) {
     else w.total += left - w.left;
     w.left = left;
     if (fresh) w.compiled = true;
+    w.city = city && left == city;
     const double el = static_cast<double>(now - w.t0) / 1000.0;
     const char* what = w.compiled ? "compiling" : "loading";
     if (!w.shown && left > 0 && (w.compiled || el >= 1.0)) {
@@ -12294,155 +13276,48 @@ CardText watch_text(ULONGLONG now) {
         swprintf_s(t.count, L"Ready: %d / %d shader copies", tot, tot);
         return t;
     }
-    t.state = w.compiled ? 0 : 3;
+    t.state = w.city ? 4 : w.compiled ? 0 : 3;
     t.pct = w.done * 100 / tot > 99 ? 99 : w.done * 100 / tot;
     t.eta_s = card_eta(el, w.done, tot, w.compiled ? pace_compile() : kPaceLoad);
     swprintf_s(t.count, L"%ls: %d / %d shader copies", w.compiled ? L"Compiling" : L"Loading", w.done, tot);
     return t;
 }
 
-// Paint the card (title and percentage, the bar, the count and the time left, a note) into g_pc.tex with GDI.
-void precompile_paint(int win_w, const CardText& t, int tier) {
+// Paint the card (what, how far, how long, a bar) into g_pc.tex, in the look of everything over the picture (look.h).
+void precompile_paint(int W, int H, const CardText& t) {
+    if (!look::ready()) return;
     Precompile& pc = g_pc;
-    const bool finished = t.state == 2, warming = t.state == 1 || t.state == 3;
-    int w = win_w * 44 / 100;
-    if (w < 480) w = 480;
-    if (w > 680) w = 680;
-    const int ht = 114;
-    HDC dc = CreateCompatibleDC(nullptr);
-    if (!dc) return;
-    BITMAPINFO bi = {};
-    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
-    bi.bmiHeader.biWidth = w;
-    bi.bmiHeader.biHeight = -ht;   // top-down
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    bi.bmiHeader.biCompression = BI_RGB;
-    void* bits = nullptr;
-    HBITMAP bm = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-    if (!bm || !bits) {
-        if (bm) DeleteObject(bm);
-        DeleteDC(dc);
-        return;
-    }
-    HGDIOBJ ob = SelectObject(dc, bm);
-    const COLORREF bg_col = RGB(16, 19, 25);
-    const COLORREF accent = finished ? RGB(92, 206, 132) : (warming ? RGB(92, 184, 238) : RGB(224, 174, 68));
-    const COLORREF accent_hi = finished ? RGB(144, 232, 174) : (warming ? RGB(148, 214, 252) : RGB(248, 210, 118));
-    const COLORREF border_col = finished ? RGB(88, 192, 124) : (warming ? RGB(86, 168, 220) : RGB(196, 152, 68));
-    const COLORREF trough_bg = RGB(32, 38, 50);
-    const COLORREF trough_bd = RGB(66, 76, 94);
-    HBRUSH br_bg = CreateSolidBrush(bg_col);
-    HBRUSH br_bd = CreateSolidBrush(border_col);
-    HBRUSH br_acc = CreateSolidBrush(accent);
-    HBRUSH br_hi = CreateSolidBrush(accent_hi);
-    HBRUSH br_tr = CreateSolidBrush(trough_bg);
-    HBRUSH br_tbd = CreateSolidBrush(trough_bd);
-    RECT full = {0, 0, w, ht};
-    FillRect(dc, &full, br_bg);
-    FrameRect(dc, &full, br_bd);
-    RECT top_bar = {1, 1, w - 1, 3};
-    FillRect(dc, &top_bar, br_acc);
-
-    const int pad = 18;
-    const double frac = t.pct / 100.0;
-
-    // The bar
-    const int bx0 = pad, bx1 = w - pad, by0 = 42, by1 = 58;
-    RECT bar_rc = {bx0, by0, bx1, by1};
-    FillRect(dc, &bar_rc, br_tr);
-    FrameRect(dc, &bar_rc, br_tbd);
-    const int fill_w = static_cast<int>(static_cast<double>(bx1 - bx0 - 2) * frac + 0.5);
-    if (fill_w > 0) {
-        RECT fl = {bx0 + 1, by0 + 1, bx0 + 1 + fill_w, by1 - 1};
-        FillRect(dc, &fl, br_acc);
-        RECT fl_hi = {bx0 + 1, by0 + 1, bx0 + 1 + fill_w, by0 + 4};
-        FillRect(dc, &fl_hi, br_hi);
-    }
-
-    HFONT f_title = CreateFontW(-17, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                                CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-    HFONT f_body = CreateFontW(-13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                               CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-    HFONT f_hint = CreateFontW(-11, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                               CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-    SetBkMode(dc, TRANSPARENT);
-    const char* tier_name = kTier[(tier >= 0 && tier < Q_TIERS) ? tier : tier_now()].name;
-
-    // Title and percentage
-    HGDIOBJ of = SelectObject(dc, f_title);
-    wchar_t title[128];
-    if (finished) swprintf_s(title, L"TRR Shaders Ready  -  %hs", tier_name);
-    else if (t.state == 1) swprintf_s(title, L"TRR Warming Up Shaders  -  %hs", tier_name);
-    else if (t.state == 3) swprintf_s(title, L"TRR Loading Shaders  -  %hs", tier_name);
-    else swprintf_s(title, L"TRR Compiling Shaders  -  %hs", tier_name);
-    SetTextColor(dc, RGB(242, 245, 250));
-    RECT r_title = {pad, 13, w - pad - 72, 36};
-    DrawTextW(dc, title, -1, &r_title, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-
-    wchar_t pct_s[16];
-    swprintf_s(pct_s, L"%d%%", t.pct);
-    SetTextColor(dc, accent_hi);
-    RECT r_pct = {w - pad - 76, 12, w - pad, 36};
-    DrawTextW(dc, pct_s, -1, &r_pct, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-
-    // The count and the time left
-    SelectObject(dc, f_body);
-    SetTextColor(dc, RGB(214, 220, 232));
-    RECT r_left = {pad, 65, w - pad - 180, 86};
-    DrawTextW(dc, t.count, -1, &r_left, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
-
-    wchar_t eta_s[64];
-    if (finished) swprintf_s(eta_s, L"Done in %.1f s", t.took_s);
-    else if (t.eta_s <= 1) swprintf_s(eta_s, L"Almost done");
-    else if (t.eta_s >= 60) swprintf_s(eta_s, L"About %d min %d s left", t.eta_s / 60, t.eta_s % 60);
-    else swprintf_s(eta_s, L"About %d s left", t.eta_s);
-    SetTextColor(dc, finished || warming ? accent_hi : RGB(242, 212, 134));
-    RECT r_eta = {w - pad - 185, 65, w - pad, 86};
-    DrawTextW(dc, eta_s, -1, &r_eta, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-
-    // A note
-    SelectObject(dc, f_hint);
-    SetTextColor(dc, RGB(144, 156, 176));
-    RECT r_hint = {pad, 90, w - pad, 108};
-    const wchar_t* hint = finished       ? L"Kept on disk: the next start loads them in a moment."
-                          : t.state == 3 ? L"Loading the copies compiled at an earlier start from the disk cache."
-                                         : L"Made once for each graphics quality and kept on disk. You can play meanwhile.";
-    DrawTextW(dc, hint, -1, &r_hint, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-
-    GdiFlush();
-    // GDI leaves the alpha byte 0: the card's own colour slightly see-through, everything drawn on it solid.
-    uint8_t* px = static_cast<uint8_t*>(bits);
-    for (int y = 0; y < ht; ++y) {
-        for (int x = 0; x < w; ++x) {
-            uint8_t* p = px + (static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)) * 4;
-            const bool edge = (x == 0 || x == w - 1 || y <= 2 || y == ht - 1);
-            const bool is_bg = (p[0] == 25 && p[1] == 19 && p[2] == 16);
-            p[3] = (edge || !is_bg) ? 255 : 226;
-        }
+    const bool ko = quest_in_korean();
+    const float s = (std::min)(float(W) / 1920.f, float(H) / 1080.f);
+    const int w = (std::max)(16, int(620 * s)), ht = (std::max)(16, int(92 * s));
+    std::vector<uint32_t> bits(static_cast<size_t>(w) * static_cast<size_t>(ht));
+    {
+        Gdiplus::Bitmap bmp(w, ht, w * 4, PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(bits.data()));
+        Gdiplus::Graphics gr(&bmp);
+        look::prepare(gr);
+        look::Page p = look::page(gr, W, H, 0, ko);
+        p.ox = p.oy = 0;
+        look::plate(p, 0, 0, 620, 92);
+        static const wchar_t* const what[5] = {L"Compiling shaders", L"Warming up shaders", L"Shaders ready", L"Loading shaders", L"Preparing Kingsmere"};
+        wchar_t left[64];
+        if (t.state == 2) wcscpy_s(left, L"100%");
+        else if (t.eta_s <= 1) swprintf_s(left, L"%d%%  \u00B7  almost done", t.pct);
+        else if (t.eta_s >= 60) swprintf_s(left, L"%d%%  \u00B7  about %d min %d s left", t.pct, t.eta_s / 60, t.eta_s % 60);
+        else swprintf_s(left, L"%d%%  \u00B7  about %d s left", t.pct, t.eta_s);
+        look::line(p, menu_word(what[t.state > 4 || t.state < 0 ? 0 : t.state], ko), 26, 34, look::Small, look::Paper);
+        look::right(p, menu_word(left, ko), 594, 34, look::Small, look::Soft);
+        look::box(p, 26, 64, 568, 5, look::Paper, .26f, 2);
+        look::box(p, 26, 64, 568 * float((std::max)(0, (std::min)(100, t.pct))) / 100, 5, t.state == 2 ? look::Mint : look::Gold, 1, 2);
+        gr.Flush(Gdiplus::FlushIntentionSync);
     }
     with_texture(kPostUnit, GL_TEXTURE_2D, pc.tex, [&] {
-        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), w, ht, 0, GL_RGBA, GL_UNSIGNED_BYTE, bits);
+        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), w, ht, 0, GL_RGBA, GL_UNSIGNED_BYTE, bits.data());
     });
     pc.tw = w;
     pc.th = ht;
     pc.drawn = t;
     pc.drawn_ok = true;
     pc.drawn_at = GetTickCount64();
-
-    SelectObject(dc, of);
-    SelectObject(dc, ob);
-    DeleteObject(f_title);
-    DeleteObject(f_body);
-    DeleteObject(f_hint);
-    DeleteObject(br_bg);
-    DeleteObject(br_bd);
-    DeleteObject(br_acc);
-    DeleteObject(br_hi);
-    DeleteObject(br_tr);
-    DeleteObject(br_tbd);
-    DeleteObject(bm);
-    DeleteDC(dc);
 }
 
 // The card, once a frame (from SwapBuffers): while copies are compiled or loaded, and for 1.8 s once they are ready.
@@ -12451,14 +13326,12 @@ void precompile_draw(HDC dc) {
     const ULONGLONG now = GetTickCount64();
     const bool pc_finished = !pc.active && pc.finished_at != 0 && (now - pc.finished_at < 1800);
     CardText ct;
-    int tier = tier_now();
     if (pc.active || pc_finished) {
         g_cw.on = false;   // (the worker contexts' own count shows)
         const int comp_done = g_bg ? g_bg->batch_done.load(std::memory_order_acquire) : 0;
         const int comp_total = g_bg ? g_bg->batch_total.load(std::memory_order_acquire) : 0;
         const bool warming = pc.active && (!g_bg || g_bg->active_jobs.load(std::memory_order_acquire) <= 0);
         ct = precompile_text(warming, pc_finished, comp_done, comp_total);
-        tier = pc.tier;
     } else {
         compile_watch_tick(now);
         const CompileWatch& w = g_cw;
@@ -12481,7 +13354,7 @@ void precompile_draw(HDC dc) {
     const int W = rc.right, H = rc.bottom;
     const bool need_paint = !pc.tex || pc.tw <= 0 || !pc.drawn_ok || !ct.same(pc.drawn) ||
                             (ct.state != 2 && now - pc.drawn_at >= 250);
-    if (need_paint) precompile_paint(W, ct, tier);
+    if (need_paint) precompile_paint(W, H, ct);
     if (!pc.tex || pc.tw <= 0) return;
     const Post& p = g_pp;
     GLint drawfb = 0, vao = 0, active = 0, prog = 0, vp[4] = {};
@@ -12505,8 +13378,7 @@ void precompile_draw(HDC dc) {
     if (!blend) st_enable(GL_BLEND, true);
     st_blend_func(GL_ONE_, GL_ONE_MINUS_SRC_ALPHA_);
     g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, 0);
-    const int x0 = (W - pc.tw) / 2;
-    const int y0 = H / 16 > 20 ? H / 16 : 20;
+    const int x0 = W - pc.tw - H * 80 / 1080, y0 = H * 46 / 1080;      // bottom right, clear of speech, keys and lists (docs/SCREEN.md)
     g.Viewport(x0, y0, pc.tw, pc.th);
     g.BindVertexArray(p.vao);
     g.ActiveTexture(GL_TEXTURE0 + kPostUnit);
@@ -12567,6 +13439,7 @@ struct SwapWait {
     double deadline = 0;
     LARGE_INTEGER present = {};
 } g_sw;
+double monitor_ms() { return g_sw.period; }
 
 // Keep one picture per refresh while the driver's blocking wait is
 // unreliable. Carry fractional milliseconds forward. Never catch up a
@@ -12735,13 +13608,14 @@ bool home_present_hold(unsigned long long frame) {
     if (town && game_in_level()) hd_report(frame,draws.rooms,complete);
     const bool active = town && stable::home_hd().resolve(true,g_hd_trace.swap==1) && !(g_cut & (16 | 1024)) &&
         (editor_active() || game_in_level()) && !map_is_open() && !menu_is_open() && !wheel_is_open() &&
-        !(game_polling(400) && game_poll_caller() == tr1::RVA_RING_POLL_RET);
+        !(game_polling(400) && game_poll_caller() == tr1::RVA_RING_POLL_RET.rva());
     if (!active) {
         history = {};
         return false;
     }
     const bool same = camera && !memcmp(previous, g_fx.view, sizeof previous);
-    const bool keep = history.hold(true, complete, draws.rooms, same);
+    const bool missing = history.hold(true, complete, draws.rooms, same);
+    const bool keep = missing || (camera && !editor_active() && film_home::between_shots(g_fx.view[3], g_fx.view[7], g_fx.view[11]));
     if (camera) memcpy(previous, g_fx.view, sizeof previous);
     if (!keep && testctl::burst_left().load() > 0)
         log("burst: %llu %d %u %u %u %d %d %d %d %.2f %.2f %.2f %.5f %.5f %.5f %.3f %.1f",
@@ -12779,6 +13653,144 @@ bool home_present_hold(unsigned long long frame) {
 
 #include "editor_gl.inl"
 
+// ---- the sheet the picture is drawn on
+// Windows shows the last picture for a while longer than the driver thinks: for a moment, and at times for a second on end, the buffer the
+// game had begun to draw its next picture in was still the one on the monitor. What one saw there was that beginning: the game's
+// flat day fog (its clear colour) with a few walls in it, or a picture without its grading, sky and weather. "Day flashes up in the night"
+// (the owner's film of 23 December: 98 such pictures of 2918). Waiting before SwapBuffers cannot help, for it is the next picture that shows.
+// So nothing is drawn in the window's own buffers any more. The game draws on a sheet of ours, and only the finished picture goes over, in
+// one copy: whichever buffer Windows looks at, and whenever, there is a whole picture in it.
+struct Sheet {
+    GLuint fb = 0, colour = 0, depth = 0;
+    int w = 0, h = 0;
+    bool live = false, off = false, plain = false;     // plain: its bytes can be read as they are, without the sRGB conversion
+} g_sheet;
+Drawn drawn_on() { return g_sheet.live && g_sheet.plain ? Drawn{g_sheet.fb, g_sheet.colour, g_sheet.depth, g_sheet.w, g_sheet.h} : Drawn{}; }
+void(RK_API* g_game_bind_fb)(GLenum, GLuint) = nullptr;
+void RK_API hk_bind_framebuffer(GLenum target, GLuint fb) { g_game_bind_fb(target, fb == 0 && g_sheet.live ? g_sheet.fb : fb); }
+
+// After the swap: the next picture begins, on the sheet.
+void sheet_begin(HDC dc) {
+    Sheet& s = g_sheet;
+    if (s.off || !g_game_bind_fb || !g_ssr_ok || !g.GenFramebuffers || !g.BlitFramebuffer) return;
+    RECT rc = {};
+    if (!GetClientRect(WindowFromDC(dc), &rc) || rc.right < 16 || rc.bottom < 16 || rc.right > 16384 || rc.bottom > 16384) { s.live = false; g.BindFramebuffer(GL_FRAMEBUFFER_, 0); return; }
+    if (!s.fb || s.w != rc.right || s.h != rc.bottom) {
+        s.live = false;
+        g.BindFramebuffer(GL_FRAMEBUFFER_, 0);
+        GLint samples = 0, ds = 0, ss = 0;
+        g.GetIntegerv(0x80A9 /*GL_SAMPLES*/, &samples);
+        for (int e = 0; e < 16 && g.GetError(); ++e) {}
+        g.GetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER_, GL_DEPTH_, GL_ATT_DEPTH_SIZE, &ds);
+        g.GetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER_, GL_DEPTH_, GL_ATT_STENCIL_SIZE, &ss);
+        if (g.GetError() || samples > 1 || ds != 24) {
+            s.off = true;
+            log("rock: the sheet: not here (samples %d, depth %d bits, stencil %d): the game draws in the window's own buffer", samples, ds, ss);
+            return;
+        }
+        // Does the window's buffer convert to sRGB when the game asks for it? Drivers answer that question wrongly, so it is tried.
+        static const HMODULE ogl = GetModuleHandleW(L"opengl32.dll");
+        static const auto Clear = reinterpret_cast<void(RK_API*)(unsigned)>(GetProcAddress(ogl, "glClear"));
+        static const auto ClearColor = reinterpret_cast<void(RK_API*)(GLfloat, GLfloat, GLfloat, GLfloat)>(GetProcAddress(ogl, "glClearColor"));
+        static const auto Scissor = reinterpret_cast<void(RK_API*)(GLint, GLint, GLsizei, GLsizei)>(GetProcAddress(ogl, "glScissor"));
+        static const auto ReadPixels = reinterpret_cast<void(RK_API*)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void*)>(GetProcAddress(ogl, "glReadPixels"));
+        static const auto GetFloatv = reinterpret_cast<void(RK_API*)(GLenum, GLfloat*)>(GetProcAddress(ogl, "glGetFloatv"));
+        if (!Clear || !ClearColor || !Scissor || !ReadPixels || !GetFloatv) { s.off = true; return; }
+        GLfloat was[4] = {};
+        GLint box[4] = {}, pack = 0;
+        GetFloatv(0x0C22 /*GL_COLOR_CLEAR_VALUE*/, was);
+        g.GetIntegerv(0x0C10 /*GL_SCISSOR_BOX*/, box);
+        g.GetIntegerv(0x88ED /*GL_PIXEL_PACK_BUFFER_BINDING*/, &pack);
+        const GLboolean sc = g.IsEnabled(0x0C11), enc = g.IsEnabled(0x8DB9 /*GL_FRAMEBUFFER_SRGB*/);
+        if (pack) g.BindBuffer(0x88EB, 0);
+        if (!sc) g.Enable(0x0C11);
+        if (!enc) g.Enable(0x8DB9);
+        Scissor(0, 0, 1, 1);
+        ClearColor(.5f, .5f, .5f, 1.f);
+        Clear(0x4000);
+        uint8_t px[4] = {};
+        ReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+        const bool srgb = px[0] > 160;
+        ClearColor(was[0], was[1], was[2], was[3]);
+        Scissor(box[0], box[1], box[2], box[3]);
+        if (!enc) g.Disable(0x8DB9);
+        if (!sc) g.Disable(0x0C11);
+        if (pack) g.BindBuffer(0x88EB, static_cast<GLuint>(pack));
+
+        GLint bound = 0, unpack = 0;
+        g.GetIntegerv(GL_TEXTURE_BINDING_2D_, &bound);
+        g.GetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
+        if (unpack) g.BindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        if (!s.colour) g.GenTextures(1, &s.colour);
+        if (!s.depth) g.GenTextures(1, &s.depth);
+        if (!s.fb) g.GenFramebuffers(1, &s.fb);
+        g.BindTexture(GL_TEXTURE_2D, s.colour);
+        g.TexImage2D(GL_TEXTURE_2D, 0, srgb ? 0x8C43 /*GL_SRGB8_ALPHA8*/ : static_cast<GLint>(GL_RGBA8), rc.right, rc.bottom, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        for (GLenum f : {GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER}) g.TexParameteri(GL_TEXTURE_2D, f, static_cast<GLint>(GL_LINEAR));
+        for (GLenum f : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T}) g.TexParameteri(GL_TEXTURE_2D, f, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+        for (int e = 0; e < 16 && g.GetError(); ++e) {}
+        if (srgb) g.TexParameteri(GL_TEXTURE_2D, 0x8A48 /*GL_TEXTURE_SRGB_DECODE_EXT*/, 0x8A4A /*GL_SKIP_DECODE_EXT*/);
+        s.plain = !g.GetError();                 // (the finish wants the stored values; a card that cannot say so gets its copy)
+        g.BindTexture(GL_TEXTURE_2D, s.depth);
+        g.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(ss ? GL_DEPTH24_STENCIL8_ : GL_DEPTH_COMPONENT24_), rc.right, rc.bottom, 0,
+                     ss ? GL_DEPTH_STENCIL_ : GL_DEPTH_COMPONENT_, ss ? GL_UNSIGNED_INT_24_8_ : GL_UNSIGNED_INT, nullptr);
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(GL_NEAREST));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(GL_NEAREST));
+        for (GLenum f : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T}) g.TexParameteri(GL_TEXTURE_2D, f, static_cast<GLint>(GL_CLAMP_TO_EDGE));
+        g.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE_, 0);
+        g.BindTexture(GL_TEXTURE_2D, static_cast<GLuint>(bound));
+        if (unpack) g.BindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(unpack));
+        g.BindFramebuffer(GL_FRAMEBUFFER_, s.fb);
+        g.FramebufferTexture2D(GL_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_, GL_TEXTURE_2D, s.colour, 0);
+        g.FramebufferTexture2D(GL_FRAMEBUFFER_, ss ? GL_DEPTH_STENCIL_ATTACHMENT_ : GL_DEPTH_ATTACHMENT_, GL_TEXTURE_2D, s.depth, 0);
+        const bool ok = g.CheckFramebufferStatus(GL_FRAMEBUFFER_) == GL_FRAMEBUFFER_COMPLETE_ && !g.GetError();
+        log("rock: the sheet: %ld x %ld, %s, depth 24 bits, stencil %d: %s", rc.right, rc.bottom, srgb ? "sRGB" : "plain", ss, ok ? "the game draws on it" : "NOT COMPLETE");
+        if (!ok) {
+            s.off = true;
+            g.BindFramebuffer(GL_FRAMEBUFFER_, 0);
+            return;
+        }
+        s.w = rc.right;
+        s.h = rc.bottom;
+    }
+    s.live = true;
+    g.BindFramebuffer(GL_FRAMEBUFFER_, s.fb);
+}
+// A live film must reach the window as one picture. The monitor can see the
+// first blit before SwapBuffers, including a frame without focus, bars or words
+// if grading is deferred to the window. The film passes use the bound FBO.
+bool finish_film(bool held) {
+    const Sheet& s = g_sheet;
+    if (!s.live || !g_level.ok || g_level.number != 0 || !filmplay::live()) return false;
+    if (!held) {
+        g.BindFramebuffer(GL_FRAMEBUFFER_, s.fb);
+        filmplay::colours(s.w, s.h);
+        filmplay::overlay(s.w, s.h);
+    }
+    return true;
+}
+
+// The finished picture goes over once. Debug and menu UI still go on the window.
+// Held: nothing is shown this time, and what is on the monitor stays there.
+void sheet_show(bool held) {
+    Sheet& s = g_sheet;
+    if (!s.live) return;
+    if (!held) {
+        card::part(card::Sheet);
+        const GLboolean sc = g.IsEnabled(0x0C11), enc = g.IsEnabled(0x8DB9);
+        if (sc) g.Disable(0x0C11);
+        if (enc) g.Disable(0x8DB9);              // the bytes as they are
+        g.BindFramebuffer(GL_READ_FRAMEBUFFER_, s.fb);
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, 0);
+        g.BlitFramebuffer(0, 0, s.w, s.h, 0, 0, s.w, s.h, 0x4000, GL_NEAREST);
+        if (enc) g.Enable(0x8DB9);
+        if (sc) g.Enable(0x0C11);
+    }
+    g.BindFramebuffer(GL_FRAMEBUFFER_, 0);
+    s.live = false;
+    card::part(card::Overlay);
+}
+
 // The screens change their shape under the game when somebody takes the PC over from afar, or one is switched off. For a
 // moment the driver has nothing to present to, and a picture handed over just then ended the game inside the driver
 // (nvoglv64 into d3d11, 3840x2160 to 1680x1050). So nothing is handed over until they have kept their shape for a
@@ -12807,9 +13819,15 @@ bool screens_settle(HDC dc) {
     return true;
 }
 
-BOOL WINAPI hk_swap_buffers(HDC dc) {
+BOOL swap_buffers(HDC dc, bool& shown) {
     g_fr.hooked = true;
+    stall::beat(stall::Draws);
     const bool gl = g_gl_ready;
+    if (const int t = card::tier.exchange(-1); t >= 0) {
+        g_quality = 0;
+        g_auto_tier = t;
+        if (t != tier_now()) { g_tier = t; g_rebuild = true; }
+    }
     if (gl && rock_mod.on) {
         if (g_rebuild.exchange(false)) {
             rebuild_all();
@@ -12836,19 +13854,17 @@ BOOL WINAPI hk_swap_buffers(HDC dc) {
         g_trace_lines = 0;
         log("rock: trace: the next frame");
     }
-    if (gl && g_fog_on && g_pp.world == frame_id()) {
-        if (g_level.number == 0 && !g_level.sea_draws.empty()) {   // no blended draw this frame
-            countryside::draw(frame_id());
-            ocean::draw(frame_id());
-        }
-        world_extras(frame_id());
-        if (!(g_cut & 1024) && g_pp.done != frame_id()) post_pass();   // (no HUD this frame)
-    }
+    if (gl && g_fog_on && g_pp.world == frame_id()) world_ends(frame_id());        // (no HUD this frame, or no blended draw)
     const unsigned room_draws=g_home_draws.rooms;
     const bool hold = gl && (screens_settle(dc) || home_present_hold(frame_id()));
+    const bool filmFinished = gl && finish_film(hold);
+    if (gl) sheet_show(hold);
     if (gl) home_record::tick(dc,room_draws,hold);
     if (gl && ::trmod::veh_rt::active_in_level()) ::trmod::veh_rt::lod_stats().on_render_frame();
     if (gl) ocean::frame_end(frame_id());
+    if (gl) mindplay::overlay(dc);
+    if (gl) machines::overlay(dc);
+    if (gl) city_pass::overlay(dc, filmFinished);
     if (gl) hud_draw(dc);
     if (gl) precompile_draw(dc);
     if (gl) editor_hud_draw(dc);
@@ -12868,6 +13884,7 @@ BOOL WINAPI hk_swap_buffers(HDC dc) {
         QueryPerformanceFrequency(&freq);
         pace_home(off,freq);
     } else if (gl && !hold) swap_before(dc);
+    shown = true;
     const BOOL r = hold ? TRUE : g.SwapBuffers(dc);
     if (gl && !hold && !hidden) swap_after();
     ++g_fr.n;
@@ -12883,13 +13900,22 @@ BOOL WINAPI hk_swap_buffers(HDC dc) {
             g_fr.stat_gpu_ms += gpu;
             ++g_fr.stat_gpu_n;
         }
-        auto_quality(ms, gpu);
+        const double felt = gpu > 0 ? gpu * card::percent / 100. : gpu;
+        auto_quality(ms, felt);
+        govern(ms, felt);
         prof_frame(ms, gpu);
         hud_count(ms, gpu);
         frame_timer_start();
         if (g_st.hooked) st_read();   // (the state as GL has it, once a frame)
     }
+    if (gl) sheet_begin(dc);
     return r;
+}
+BOOL WINAPI hk_swap_buffers(HDC dc) {
+    bool shown = false;
+    BOOL r = TRUE;
+    if (shortage::spare(shortage::Picture, [&] { r = swap_buffers(dc, shown); }) || shown) return r;
+    return g.SwapBuffers(dc);
 }
 
 // The game's samplers (it draws through sampler objects): anisotropic filtering at the tier's level, trilinear between
@@ -12926,7 +13952,7 @@ void samplers_tune() {
             ++raised;
         }
     }
-    while (g.GetError && g.GetError()) {}   // (a sampler without the extension's state: nothing to keep)
+    for (int e = 0; e < 16 && g.GetError && g.GetError(); ++e) {}   // (a sampler without the extension's state: nothing to keep)
     log("rock: textures: %d samplers with mips (anisotropic filtering was up to %.0fx; %d now %.0fx, %d made trilinear)", n,
         was, raised, want, tri);
 }
@@ -12994,6 +14020,7 @@ bool init() {
     g_swap_full = cfg_int(L"rock", L"swap_full", 1);
     g_swap_pick = cfg_int(L"rock", L"swap_pick", 1) != 0;
     if (g_quality < 0 || g_quality > Q_TIERS) g_quality = 0;
+    g_govern = cfg_int(L"rock", L"governor", 1) != 0;
     if (g_quality) g_tier = g_quality - 1;
     g_sharpen = cfg_f(L"tex_sharpen", 1.0f, 0.0f, 2.0f, 100.0f);
     g_fine = cfg_f(L"tex_detail", 1.0f, 0.0f, 2.0f, 100.0f);
@@ -13006,6 +14033,9 @@ bool init() {
     weather::set_speed(cfg_int(L"weather", L"changes", 1));
     weather::set_wet_scale(static_cast<float>(cfg_int(L"weather", L"wet", 100)) / 100.0f);
     weather::set_tracks(cfg_int(L"weather", L"tracks", 1) != 0);
+    { const int m = cfg_int(L"city", L"minds", 0); mindplay::hooks().show = m < 0 || m >= mindplay::Shows ? 0 : m; }
+    mindplay::hooks().killing = cfg_int(L"city", L"killing", 0) != 0;
+    g_city_whole = cfg_int(L"city", L"one_program", 0) != 0;
     {
         const int d = cfg_int(L"weather", L"snow_depth", 90);
         g_wsnow_full = static_cast<float>(d < 0 ? 0 : (d > 300 ? 300 : d));
@@ -13045,8 +14075,10 @@ bool init() {
                        hook_slot(exe, EXE_IAT_BLENDFUNC, &hk_blend_func, &g.GameBlendFunc, "glBlendFunc") &&
                        hook_slot(exe, EXE_IAT_DEPTHMASK, &hk_depth_mask, &g.GameDepthMask, "glDepthMask");
     g_st.hooked = st_ok;   // (until the first frame's read, the state is asked from GL)
+    hook_slot(exe, EXE_IAT_CLEAR, &hk_clear, &g.GameClear, "glClear");
     if (!hook_slot(exe, EXE_IAT_VIEWPORT, &hk_viewport, &g.GameViewport, "glViewport")) g_vp_h = 0;
     const bool frames = hook_slot(exe, EXE_IAT_SWAPBUFFERS, &hk_swap_buffers, &g.SwapBuffers, "SwapBuffers");
+    if (frames && !hook_slot(exe, EXE_GL_BINDFRAMEBUFFER, &hk_bind_framebuffer, &g_game_bind_fb, "glBindFramebuffer")) g_game_bind_fb = nullptr;
     log("rock: hooks in place (%s, per texture %s; GL state %s, frames %s)", rock_mod.on ? "on" : "off",
         g_per_texture ? "on" : "off", st_ok ? "followed" : "asked", frames ? "seen" : "not seen");
     // Lara's shots for the air (the FireWeapon hook is hitfx.cpp's; it is put in place once, whoever asks first)
@@ -13059,16 +14091,21 @@ bool init() {
 // Graphics: the switch, quality, the frame rate, the picture's and the textures' values (kValues[0, kPictureValues)),
 // then the row that opens World. World: the switch, rough rock's look, per texture, the view, then the other values.
 // Lara's Home: the weather and the hour, how hard and how fast, the rain's pools, the snow lying, the AI companion.
-enum RowKind { RK_SWITCH, RK_QUALITY, RK_FPS, RK_WORLD, RK_HOME, RK_LOOK, RK_PER_TEXTURE, RK_VIEW, RK_VALUE, RK_WEATHER, RK_TIME,
-               RK_W_STRENGTH, RK_W_SPEED, RK_W_WET, RK_W_DEPTH, RK_W_TRACKS, RK_W_CLEAR, RK_AI, RK_NONE };
+enum RowKind { RK_SWITCH, RK_QUALITY, RK_GOVERN, RK_FPS, RK_LOOK, RK_PER_TEXTURE, RK_VIEW, RK_VALUE, RK_WEATHER, RK_TIME, RK_DATE, RK_MARKED, RK_DAY, RK_FAME,
+               RK_W_STRENGTH, RK_W_SPEED, RK_W_WET, RK_W_DEPTH, RK_W_TRACKS, RK_W_CLEAR, RK_MINDS, RK_KILLING, RK_WALK_ON, RK_HOME_FIRST, RK_GREAT_WALL, RK_SHEET, RK_ROUTE, RK_NONE };
 const wchar_t* const kWeatherLabel[4] = {L"Clear", L"Rain", L"Snow", L"Auto"};
 const wchar_t* const kTimeLabel[5] = {L"Auto", L"Morning", L"Noon", L"Evening", L"Night"};
+const wchar_t* const kDayLabel[year::kPaces] = {L"24 minutes", L"72 minutes", L"3 hours", L"A real day"};
+const wchar_t* const kFameLabel[fame::Settings] = {L"By my progress", L"Unknown", L"World famous"};
 const wchar_t* const kSpeedLabel[weather::kSpeeds] = {L"Slow", L"Natural", L"Fast", L"At once"};
-const RowKind kHomeRows[] = {RK_WEATHER, RK_TIME, RK_W_STRENGTH, RK_W_SPEED, RK_W_WET, RK_W_DEPTH,
-                             RK_W_TRACKS, RK_W_CLEAR, RK_AI};
+const RowKind kHomeRows[] = {RK_WEATHER, RK_TIME, RK_DATE, RK_MARKED, RK_DAY, RK_W_STRENGTH, RK_W_SPEED, RK_W_WET, RK_W_DEPTH, RK_W_TRACKS, RK_W_CLEAR};
+const RowKind kTownRows[] = {RK_WALK_ON, RK_HOME_FIRST, RK_GREAT_WALL, RK_SHEET, RK_ROUTE, RK_FAME, RK_MINDS, RK_KILLING};
+constexpr int kTownRowsN = static_cast<int>(sizeof(kTownRows) / sizeof(kTownRows[0]));
+const wchar_t* const kSheetLabel[3] = {L"By day and night", L"Always light", L"Always dark"};
+const wchar_t* const kMindsLabel[mindplay::Shows] = {L"Off", L"A word", L"Gauges"};
 constexpr int kHomeRowsN = static_cast<int>(sizeof(kHomeRows) / sizeof(kHomeRows[0]));
 constexpr int kPictureValues = 12;
-constexpr int kGraphicsHead = 3, kWorldHead = 4;   // the rows before the values
+constexpr int kGraphicsHead = 4, kWorldHead = 4;   // the rows before the values
 struct ValueRow {
     const wchar_t* name;
     const wchar_t* group;
@@ -13225,7 +14262,7 @@ const wchar_t* const kViewLabel[3] = {L"Normal", L"Shapes only", L"Texture class
 
 }  // namespace
 
-Mod rock_mod = {"rock", "Graphics", init, nullptr, rock_post, nullptr, false, false};
+Mod rock_mod = {"rock", "Graphics", init, nullptr, rock_post, nullptr, false, false, BOTH_GAMES};
 
 namespace {
 // What row i of a panel is (k: the value's index in kValues).
@@ -13234,15 +14271,16 @@ RowKind row_kind(int panel, int i, int* k) {
     if (panel == kPanelGraphics) {
         if (i == 0) return RK_SWITCH;
         if (i == 1) return RK_QUALITY;
-        if (i == 2) return RK_FPS;
+        if (i == 2) return RK_GOVERN;
+        if (i == 3) return RK_FPS;
         if (i >= kGraphicsHead && i < kGraphicsHead + kPictureValues) {
             *k = i - kGraphicsHead;
             return RK_VALUE;
         }
-        if (i == kGraphicsHead + kPictureValues + 1) return RK_HOME;
-        return i == kGraphicsHead + kPictureValues ? RK_WORLD : RK_NONE;
+        return RK_NONE;
     }
     if (panel == kPanelHome) return i >= 0 && i < kHomeRowsN ? kHomeRows[i] : RK_NONE;
+    if (panel == kPanelTown) return i >= 0 && i < kTownRowsN ? kTownRows[i] : RK_NONE;
     if (panel != kPanelWorld) return RK_NONE;
     if (i == 0) return RK_SWITCH;
     if (i == 1) return RK_LOOK;
@@ -13255,9 +14293,12 @@ RowKind row_kind(int panel, int i, int* k) {
 }
 }  // namespace
 
+int picture_tier() { return tier_now(); }                  // (common.h)
 int rock_panel_rows(int panel) {
     if (panel == kPanelAi) return ai_panel_rows();
-    if (panel == kPanelGraphics) return kGraphicsHead + kPictureValues + 2;
+    if (panel == kPanelFilms) return films::panel_rows();
+    if (panel == kPanelGraphics) return kGraphicsHead + kPictureValues;
+    if (panel == kPanelTown) return kTownRowsN;
     if (panel == kPanelHome) return kHomeRowsN;
     if (panel == kPanelWorld) return kWorldHead + kValueRows - kPictureValues;
     return 0;
@@ -13269,6 +14310,7 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
         ai_panel_row(i, r);
         return;
     }
+    if (panel == kPanelFilms) return film_panel_row(i, r);
     int k;
     switch (row_kind(panel, i, &k)) {
         case RK_SWITCH:
@@ -13288,6 +14330,13 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
             if (g_quality == 0) swprintf_s(r->value, L"Auto (%hs)", kTier[tier_now()].name);
             else wcscpy_s(r->value, kQualityLabel[g_quality]);
             return;
+        case RK_GOVERN:
+            r->name = L"Keep it smooth";
+            r->desc = L"When the graphics card cannot keep up with the monitor, the finest details give way one step at a time, "
+                      L"and come back as soon as there is room.";
+            r->kind = 0;
+            r->on = g_govern;
+            return;
         case RK_FPS:
             r->name = L"Frame rate";
             r->desc = L"Top left on the screen: the frames a second, the time of a frame (and the slowest of the last "
@@ -13295,28 +14344,11 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
             r->kind = 0;
             r->on = g_hud_on;
             return;
-        case RK_WORLD:
-            r->name = L"Rock, plants, snow, air, water";
-            r->group = L"WORLD";
-            r->desc = L"The places themselves: rough rock, grass and leaves, deep snow, the air of each level and the "
-                      L"water, how much of each and how it looks. Enter here, or W from any row, opens them.";
-            r->kind = 3;
-            r->opens = kPanelWorld;
-            wcscpy_s(r->value, L"Open");
-            return;
-        case RK_HOME:
-            r->name = L"Weather, time of day, snow, AI";
-            r->desc = L"Lara\u2019s Home: the weather and the hour, how hard it rains or snows and how fast it changes, the "
-                      L"pools, the snow lying and its tracks, and the AI companion. Enter here, or H from any row.";
-            r->kind = 3;
-            r->opens = kPanelHome;
-            wcscpy_s(r->value, L"Lara\u2019s Home");
-            return;
         case RK_WEATHER:
             r->name = L"Weather";
             r->group = L"WEATHER AND TIME";
             r->desc = L"Rain wets the ground and fills pools that mirror the lamps and the sky; they dry again slowly. "
-                      L"Snow falls and settles. Auto follows the town's own forecast. It changes while you watch.";
+                      L"Snow falls and settles. Auto has the weather that day of 1997 had. It changes while you watch.";
             r->kind = 1;
             wcscpy_s(r->value, kWeatherLabel[weather::mode()]);
             return;
@@ -13326,6 +14358,44 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
                       L"that hour: the sun, the dusk, the street lamps, the lit windows and the coast's sky follow.";
             r->kind = 1;
             wcscpy_s(r->value, kTimeLabel[weather::time_choice()]);
+            return;
+        case RK_DATE: {
+            static const wchar_t* const week[] = {L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat", L"Sun"};
+            static const wchar_t* const month[] = {L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"June", L"July", L"Aug", L"Sept", L"Oct", L"Nov", L"Dec"};
+            const auto d = almanac::date(year::today());
+            r->name = L"Date in 1997";
+            r->desc = L"The day it is, in the home and in the city beyond the ridge: the sky, the weather, the trees, the "
+                      L"streets and what people are doing in them. The year begins again when it ends.";
+            r->kind = 1;
+            swprintf_s(r->value, L"%s %d %s", week[d.weekday], d.day, month[d.month - 1]);
+            if (quest_in_korean()) swprintf_s(r->value, L"%d\uc6d4 %d\uc77c %c\uc694\uc77c", d.month, d.day, L"\uc6d4\ud654\uc218\ubaa9\uae08\ud1a0\uc77c"[d.weekday]);
+            return;
+        }
+        case RK_MARKED: {
+            const year::Marked* list;
+            year::marked(&list);
+            const int on_ = year::marked_on(year::today());
+            r->name = L"A marked day";
+            r->desc = L"To the next day somebody has ringed on the calendar, or the one before. There is a calendar to tear "
+                      L"and a bed to sleep in at Bankside 31 as well.";
+            r->kind = 1;
+            swprintf_s(r->value, L"%.40s", on_ < 0 ? L"-" : quest_in_korean() && list[on_].ko ? list[on_].ko : list[on_].name);
+            return;
+        }
+        case RK_DAY:
+            r->name = L"A day lasts";
+            r->desc = L"How long a day and its night take. 72 minutes is the town's own pace; at a machine the clock goes as a "
+                      L"clock does.";
+            r->kind = 1;
+            wcscpy_s(r->value, kDayLabel[year::pace()]);
+            return;
+        case RK_FAME:
+            r->name = L"Her fame in Kingsmere";
+            r->group = L"THE PEOPLE";
+            r->desc = L"Who knows Lara there, and for what. By my progress: what you have finished in the three games has been in "
+                      L"the papers; nothing you have not finished is ever mentioned.";
+            r->kind = 1;
+            wcscpy_s(r->value, kFameLabel[fame::setting()]);
             return;
         case RK_W_STRENGTH: {
             const float s = weather::strength();
@@ -13375,21 +14445,58 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
             r->name = L"Clear the ground now";
             r->desc = L"Enter: the snow lying and the wet ground gone at once (whatever is falling goes on falling).";
             r->kind = 6;
-            wcscpy_s(r->value, L"Clear");
+            wcscpy_s(r->value, L"Clear it");
             return;
-        case RK_AI: {
-            wchar_t label[20] = L"";
-            const int st = ai_companion(label, 20);
-            r->name = L"AI companion";
-            r->group = L"TOWNSFOLK";
-            r->desc = L"Who gives the townsfolk their words: an AI you choose, or lines written in advance. Its own "
-                      L"panel: the service, the model, a key, how much it may do; start and stop. A from Customize too.";
-            r->kind = 3;
-            r->opens = kPanelAi;
-            if (st >= 2) swprintf_s(r->value, L"%ls, connected", label[0] ? label : L"AI");
-            else wcscpy_s(r->value, st == 1 ? L"Built-in lines" : L"Not running");
+        case RK_KILLING:
+            r->name = L"Citizens can be killed";
+            r->desc = L"Kingsmere: on, a shot or a fast car can kill a grown man or woman, for good, and the town does not forget it. "
+                      L"Never a child. Off: they duck, run, or get up again.";
+            r->kind = 0;
+            r->on = mindplay::hooks().killing.load();
             return;
-        }
+        case RK_MINDS:
+            r->name = L"Show minds";
+            r->desc = L"Kingsmere: how the people round you are, over their heads. A word: how they feel, and why for the one "
+                      L"you look at. Gauges: what that one needs, feels and thinks of you. Off: it shows in how they walk.";
+            r->kind = 1;
+            wcscpy_s(r->value, kMindsLabel[mindplay::hooks().show.load() % mindplay::Shows]);
+            return;
+        case RK_WALK_ON:
+            r->name = L"Walk on into the next level";
+            r->group = L"THE JOURNEY";
+            r->desc = L"Where one level ends in the hall the next one begins in, Lara simply walks on, and can walk back. Taken up when the game "
+                      L"is started again.";
+            r->kind = 0;
+            r->on = cfg_int(L"stages", L"enabled", 1) != 0;
+            return;
+        case RK_HOME_FIRST:
+            r->name = L"Home between the games";
+            r->desc = L"After the Tomb of Qualopec and the Tomb of Tihocan she comes home to Kingsmere first, and sails on from its quays. "
+                      L"Off: straight on, as in the game.";
+            r->kind = 0;
+            r->on = cfg_int(L"stages", L"home_first", 0) != 0;
+            return;
+        case RK_GREAT_WALL:
+            r->name = L"The gate to the Great Wall";
+            r->desc = L"Once TR1 is finished, the door in the wall behind the house leads into Tomb Raider II's Great Wall, and back; "
+                      L"TRR's camera, map and weapon wheel go along. "
+                      L"Off: the game changes over to Tomb Raider II.";
+            r->kind = 0;
+            r->on = cfg_int(L"stages", L"great_wall", 0) != 0;
+            return;
+        case RK_SHEET:
+            r->name = L"The town plan";
+            r->group = L"THE MAP";
+            r->desc = L"Light like paper by day, dark by night; or always the one or the other.";
+            r->kind = 1;
+            wcscpy_s(r->value, kSheetLabel[map_sheet() % 3]);
+            return;
+        case RK_ROUTE:
+            r->name = L"The way on the ground";
+            r->desc = L"The way to the mark, on the map and the minimap, along the streets.";
+            r->kind = 0;
+            r->on = map_route();
+            return;
         case RK_LOOK:
             r->name = L"Look";
             r->group = L"ROUGH ROCK";
@@ -13434,6 +14541,7 @@ void rock_panel_step(int panel, int i, int dir) {
         ai_panel_step(i, dir);
         return;
     }
+    if (panel == kPanelFilms) return film_panel_step(i, dir);
     int k;
     switch (row_kind(panel, i, &k)) {
         case RK_SWITCH:
@@ -13457,6 +14565,23 @@ void rock_panel_step(int panel, int i, int dir) {
         case RK_TIME:
             weather::set_time_choice((weather::time_choice() + (dir < 0 ? 4 : 1)) % 5);
             log("weather: time of day %ls", kTimeLabel[weather::time_choice()]);
+            return;
+        case RK_DATE:
+            if (dir) year::go(year::today() + dir);
+            return;
+        case RK_MARKED: {
+            const year::Marked* list;
+            const int n = year::marked(&list), now = year::today();
+            int to = dir < 0 ? n - 1 : year::next_marked(now);
+            if (dir < 0) for (int m = 0; m < n && list[m].first < now; ++m) to = m;
+            year::go(list[to].first);
+            return;
+        }
+        case RK_DAY:
+            year::set_pace(year::pace() + (dir < 0 ? -1 : 1));
+            return;
+        case RK_FAME:
+            fame::set_setting(fame::setting() + (dir < 0 ? -1 : 1));
             return;
         case RK_W_STRENGTH:
             if (dir) weather::set_strength(static_cast<float>(static_cast<int>(weather::strength() * 10.0f + 0.5f) + dir) / 10.0f);
@@ -13484,7 +14609,24 @@ void rock_panel_step(int panel, int i, int dir) {
                 log("weather: the ground cleared");
             }
             return;
+        case RK_WALK_ON: cfg_set_int(L"stages", L"enabled", cfg_int(L"stages", L"enabled", 1) ? 0 : 1); return;
+        case RK_HOME_FIRST: cfg_set_int(L"stages", L"home_first", cfg_int(L"stages", L"home_first", 0) ? 0 : 1); return;
+        case RK_GREAT_WALL: cfg_set_int(L"stages", L"great_wall", cfg_int(L"stages", L"great_wall", 0) ? 0 : 1); return;
+        case RK_SHEET: map_sheet_set((map_sheet() + (dir < 0 ? 2 : 1)) % 3); return;
+        case RK_ROUTE: map_route_set(!map_route()); return;
+        case RK_KILLING:
+            mindplay::hooks().killing = !mindplay::hooks().killing.load();
+            log("minds: citizens can be killed: %s", mindplay::hooks().killing.load() ? "on" : "off");
+            return;
+        case RK_MINDS:
+            mindplay::hooks().show = (mindplay::hooks().show.load() + (dir < 0 ? mindplay::Shows - 1 : 1)) % mindplay::Shows;
+            log("minds: shown %ls", kMindsLabel[mindplay::hooks().show.load()]);
+            return;
 
+        case RK_GOVERN:
+            g_govern = !g_govern;
+            cfg_set_int(L"rock", L"governor", g_govern ? 1 : 0);
+            return;
         case RK_FPS:
             g_hud_on = !g_hud_on;
             log("rock: frame rate on the screen %s", g_hud_on ? "on" : "off");
@@ -13576,6 +14718,8 @@ void rock_panel_closed() {
     cfg_set_int(L"weather", L"wet", static_cast<int>(weather::wet_scale() * 100 + 0.5f));
     cfg_set_int(L"weather", L"snow_depth", static_cast<int>(g_wsnow_full + 0.5f));
     cfg_set_int(L"weather", L"tracks", weather::tracks() ? 1 : 0);
+    cfg_set_int(L"city", L"minds", mindplay::hooks().show.load());
+    cfg_set_int(L"city", L"killing", mindplay::hooks().killing.load() ? 1 : 0);
     cfg_set_int(L"rock", L"fps", g_hud_on ? 1 : 0);
     cfg_set_int(L"rock", L"tex_sharpen", static_cast<int>(g_sharpen * 100 + 0.5f));
     cfg_set_int(L"rock", L"tex_detail", static_cast<int>(g_fine * 100 + 0.5f));
@@ -13608,5 +14752,94 @@ void rock_panel_closed() {
     for (const FogKey& k : kFogKeys) cfg_set_int(L"rock", k.key, static_cast<int>(g_fog.*k.field * 100.0f + 0.5f));
     log_preset("saved:");
 }
+int today_1997() { return home_sky::today(); }              // for city_ears.cpp
+
+void rock_prepare_stage(int level) {
+    if (rock_mod.available && gl_ready()) look_prepare(level);
+}
+void rock_want_stages(const int* levels, int n) {
+    if (rock_mod.available && gl_ready()) looks_want(levels, n);
+}
+double rock_await_stages(const int* levels, int n, double most_ms) {
+    return rock_mod.available && gl_ready() ? looks_await(levels, n, most_ms) : 0;
+}
+bool rock_stage_ready(int level, bool to_go) { return !rock_mod.available || !gl_ready() || look_ready(level) || (to_go && look_given_up(level)); }
+// The program that is current stays so when the stage changes under it (the game does not choose it again), so it is
+// given the other stage's values here.
+void refresh_current() {
+    if (g_cur && g_cur->m.q) prog_ready(g_game_prog, g_cur->m, g_cur->tess);
+}
+void rock_stage_walk(int from, int to) {
+    const stages::Way w = stages::then(stages::to_base(from), stages::inverse(stages::to_base(to)));
+    if (cfg_testing() && (!from || !to))
+        log("rock: at the gate: night %.2f amber %.2f lamps %.2f hour %.1f; Home's haze %.2f %.2f %.2f %.0f; the air's colour %.3f %.3f %.3f",
+            home_night::light.night, home_night::light.amber, home_night::light.lamps, home_night::light.hour, home_night::frame.atm[0],
+            home_night::frame.atm[1], home_night::frame.atm[2], home_night::frame.atm[3], g_fog_rgb[0], g_fog_rgb[1], g_fog_rgb[2]);
+    // the camera of the last picture, by which the next one is judged before it has its own (indoors or not, how far)
+    by_way(w, g_fx.view[3], g_fx.view[11]);
+    g_fx.view[7] += w.y;
+    for (int r = 0; r < 3; ++r)
+        for (int i = 0; i < w.k; ++i) {
+            const float x0 = g_fx.view[4 * r];
+            g_fx.view[4 * r] = g_fx.view[4 * r + 2];
+            g_fx.view[4 * r + 2] = -x0;
+        }
+    {
+        std::lock_guard<std::mutex> lock(g_def_mx);
+        if (g_def_ox != INT_MIN && g_def_level == from) {
+            for (auto& s : g_steps) {
+                by_way(w, s.x, s.z);
+                s.yaw = static_cast<uint16_t>(w.heading(static_cast<int16_t>(s.yaw)));
+            }
+            g_def_level = to;                                              // (the map itself lies in the chain's places)
+        }
+    }
+    // the things of the level at once: a figure may be drawn before the first room, and the air is made with it
+    if (rock_mod.available && gl_ready() && level_number_now() == to && g_level.number == from) {
+        level_tick();
+        refresh_current();
+    }
+}
+void rock_stage_look(int level, bool on) {
+    if (rock_mod.available && gl_ready()) {
+        look_peek(level, on);
+        refresh_current();
+    }
+}
 
 }  // namespace trmod
+
+#ifdef TRR_SHORT                                          // test/shortage_rig.cpp: Kingsmere without the game and without a card
+namespace trmod {
+void rig_home(bool there) {
+    if (!gl_ready()) log("rig: no GL");
+    g_level.number = there ? 0 : 5;
+    g_level.ok = there;
+    g_level.fog_rooms.resize(there ? ::tr1::HOME_ROOMS : 0);
+    ++g_land_level;
+    shortage::anew();
+    shortage::spare(shortage::Picture, [] { city_pass::open(); });        // (as under use_program_hook and the others)
+}
+void rig_frame(float x, float y, float z, float yaw) {
+    g_fr.hooked = true;
+    ++g_fr.n;
+    g_far_in = 0.f;
+    const float s = std::sin(yaw), c = std::cos(yaw);
+    const float rows[12] = {c, 0, -s, x, 0, 1, 0, y, s, 0, c, z}, proj[16] = {1.f, 0, 0, 0, 0, 1.78f, 0, 0, 0, 0, 1.f, 1.f, 0, 0, -20.f, 0};
+    memcpy(g_fx.view, rows, sizeof rows);
+    memcpy(g_cam_proj, proj, sizeof proj);
+    g_cam_frame = frame_id();
+    shortage::spare(shortage::Picture, [] { city_pass::draw(); });
+    shortage::spare(shortage::Picture, [] { city::rooms_overlay(1920, 1080); });
+}
+int rig_trg(const wchar_t* path, bool home) {              // home: with all that Lara's Home is looked through for
+    std::vector<uint16_t> ids;
+    std::vector<OwnGrass> own;
+    SeaFound sea;
+    std::vector<int> flats;
+    auto map = std::make_unique<home_night::Map>();
+    auto distant = std::make_unique<DistantScene>();
+    return trg_textures(path, ids, own, home ? map.get() : nullptr, home ? &sea : nullptr, home ? &flats : nullptr, home ? distant.get() : nullptr) ? int(ids.size()) : -1;
+}
+}
+#endif

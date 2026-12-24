@@ -90,12 +90,12 @@ void paint(Layer& l,bool ko,boards::Transport::View v){
         GetTextExtentPoint32W(l.tdc,sub,int(wcslen(sub)),&size);
         text(l,sub,size.cx>w-2*m?l.f_small:l.f_big,w/2,(base+b)/2,1,paper);
     }else{
-        const wchar_t* hint=ko?L"Space   \uc77c\uc2dc \uc815\uc9c0       \u2190  \u2192   \ucef7 \uc774\ub3d9       Esc   \uc9c0\ub3c4":
-                               L"Space   Pause       Left / Right   Cut       Esc   Map";
-        if(v.paused)hint=ko?L"Space   \uc7ac\uc0dd       \u2190  \u2192   \ucef7 \uc774\ub3d9       Esc   \uc9c0\ub3c4":
-                             L"Space   Play       Left / Right   Cut       Esc   Map";
-        if(v.ended)hint=ko?L"Space   \ucc98\uc74c\ubd80\ud130       Esc   \uc9c0\ub3c4":L"Space   Replay       Esc   Map";
-        text(l,hint,l.f_small,w/2,(base+b)/2,1,muted);
+        const auto space=keys::name(L"Space",keys::PadY),out=keys::name(L"Esc",keys::PadB)+(ko?L"   \uc9c0\ub3c4":L"   Map");
+        const std::wstring what=v.ended?(ko?L"   \ucc98\uc74c\ubd80\ud130       ":L"   Replay       "):
+            (v.paused?(ko?L"   \uc7ac\uc0dd       ":L"   Play       "):(ko?L"   \uc77c\uc2dc \uc815\uc9c0       ":L"   Pause       "))+
+            std::wstring(ko?L"\u2190  \u2192   \ucef7 \uc774\ub3d9       ":L"\u2190  \u2192   Cut       ");
+        const std::wstring hint=space+what+out;
+        text(l,hint.c_str(),l.f_small,w/2,(base+b)/2,1,muted);
     }
     if(v.paused)text(l,v.ended?(ko?L"\ub05d":L"END"):(ko?L"\uc77c\uc2dc \uc815\uc9c0":L"PAUSED"),l.f_small,w/2,y,1,gold);
     rect(l,0,b-3,w,3,0xff39434b);

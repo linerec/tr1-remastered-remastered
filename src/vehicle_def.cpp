@@ -218,6 +218,7 @@ bool parse_timbre(const std::string& v, Timbre& out) {
     if (l == "diesel4x4" || l == "diesel_4x4") { out = Timbre::Diesel4x4; return true; }
     if (l == "bus_diesel" || l == "busdiesel") { out = Timbre::BusDiesel; return true; }
     if (l == "twin_bike" || l == "twinbike") { out = Timbre::TwinBike; return true; }
+    if (l == "old_six" || l == "oldsix") { out = Timbre::OldSix; return true; }
     if (l == "pedal_silent" || l == "pedalsilent" || l == "pedal" || l == "silent") { out = Timbre::PedalSilent; return true; }
     return false;
 }
@@ -229,6 +230,7 @@ bool parse_horn(const std::string& v, HornKind& out) {
     if (l == "air_horn" || l == "airhorn") { out = HornKind::AirHorn; return true; }
     if (l == "sport") { out = HornKind::Sport; return true; }
     if (l == "bike_beep" || l == "bikebeep") { out = HornKind::BikeBeep; return true; }
+    if (l == "bulb" || l == "bulb_horn") { out = HornKind::Bulb; return true; }
     if (l == "cycle_bell" || l == "cyclebell" || l == "bell") { out = HornKind::CycleBell; return true; }
     return false;
 }
@@ -999,7 +1001,7 @@ const VehicleDef* DefBank::find(const char* id) const {
 
 const VehicleDef* DefBank::by_object(int object_id, int level) const {
     for (const VehicleDef& d : defs) {
-        if (d.object_id == object_id && (level < 0 || d.level == level)) return &d;
+        if (d.object_id == object_id && (level < 0 || d.level == level) && std::strncmp(d.id, "km_", 3)) return &d;
     }
     return nullptr;
 }
@@ -1868,6 +1870,41 @@ bool resolve_and_validate(DefBank& bank) {
     }
 
     return !bank.defs.empty() && !any_fatal;
+}
+
+VehicleFiles load_vehicle_files(std::vector<VehicleFile> files, DefBank& bank) {
+    const auto homes = [](const std::string& name) {
+        const std::string n = lower_ascii(name);
+        return n == "aldwych_gt.vehicle" || n == "legacy.vehicle" || n == "moorland90.vehicle" || n == "westborough.vehicle";
+    };
+    files.erase(std::remove_if(files.begin(), files.end(), [](const VehicleFile& f) { return is_locale_vehicle_filename(f.name); }), files.end());
+    std::stable_sort(files.begin(), files.end(), [&](const VehicleFile& a, const VehicleFile& b) {
+        const bool x = homes(a.name), y = homes(b.name);
+        return x != y ? x : lower_ascii(a.name) < lower_ascii(b.name);
+    });
+    VehicleFiles r;
+    std::vector<std::string> said;                          // over every new beginning
+    std::vector<const VehicleFile*> good;
+    const auto hear = [&](size_t from) { said.insert(said.end(), bank.problems.begin() + std::ptrdiff_t((std::min)(from, bank.problems.size())), bank.problems.end()); };
+    bank = DefBank{};
+    for (const VehicleFile& f : files) {
+        const size_t before = bank.defs.size(), told = bank.problems.size();
+        const bool ok = parse_vehicle_text(f.name, f.text, bank);
+        hear(told);
+        r.whole = r.whole && ok;
+        // A file beyond all measure empties the table it is read into: once more, then, without it.
+        if (bank.defs.size() >= before && bank.defs.size() <= kMaxBankDefs) { good.push_back(&f); ++r.read; continue; }
+        said.push_back("vehicle: " + f.name + ": the whole file is left out");
+        ++r.broken;
+        r.whole = false;
+        bank = DefBank{};
+        for (const VehicleFile* g : good) parse_vehicle_text(g->name, g->text, bank);
+    }
+    const size_t told = bank.problems.size();
+    if (!resolve_and_validate(bank)) r.whole = false;       // it keeps the good ones
+    hear(told);
+    bank.problems = std::move(said);
+    return r;
 }
 
 }} // namespace trmod::veh

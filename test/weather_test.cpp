@@ -21,22 +21,31 @@ int main() {
         bool grid = true, valid = true;
         for (const auto* a : {&xs,&zs})
             for (size_t i=1; i<a->size(); ++i) grid = grid && (*a)[i] > (*a)[i-1];
-        for (int z=-10; z<=458; ++z)
-            for (int x=-19; x<=216; ++x) {
+        float top = 0;
+        for (int z=-1200; z<=2200; z+=7)
+            for (int x=-1500; x<=1500; x+=7) {
                 auto s=land::sample(float(x),float(z));
                 valid = valid && s.y > -65000.f && s.y < 8000.f && s.water>=0.f && s.water<=1.f;
+                if (land::outside(float(x),float(z),-112,-56,332,1000) < 200.f && 2560.f - s.y > top) top = 2560.f - s.y;
             }
         check(grid && xs.front() < -4000 && zs.back() > 4000, "continuous country grid through distant hills");
-        check(valid, "height defined throughout the estate, city, coast and northern road");
-        check(land::surfaced(51,196) && land::surfaced(42,450) && land::surfaced(-1,160) &&
-              !land::surfaced(72,278) && !land::surfaced(-19,151) && !land::surfaced(30,458),
-              "keep the background behind the streets, inn and A-road");
-        check(land::sample(51,196).y>2560 && land::sample(42,450).y>2560 &&
-              land::sample(-16,172).y>2560, "terrain stays beneath town, A-road and inn");
-        check(land::sample(72,140).y>5120 && land::sample(194,210).y>5120 &&
-              land::sample(-32,140).water>.9f, "river meets valley and sea remains open");
-        check(land::sample(-44,196).y<0 && land::sample(106,380).y<0,
-              "hills on the exposed west side and beyond the road");
+        check(valid, "height defined to the horizon");
+        check(top < 12000.f, "no mountain looks over the roofs of Kingsmere");
+        check(land::sample(240,60).y>5120 && land::sample(240,210).y>5120 && land::sample(200,1300).y>5120, "the sea stays open in the east");
+        // With the level's own field: the same ground at its samples, and no step where it ends.
+        country::Field f;
+        f.x0=-112; f.z0=-56; f.nx=657; f.nz=1113; f.sub=2;
+        f.h.assign(size_t(f.nx)*f.nz,1234);
+        f.kind.assign(f.h.size(),country::Grass);
+        f.kind[size_t((-60-f.x0)*2)*f.nz+(140-f.z0)*2]=country::Water;
+        check(land::sample(-80,300,&f).y==2560.f-1234.f && land::sample(20,300,&f).y>2560.f-1234.f, "the field is the ground where it reaches, a step lower under the rooms");
+        check(land::sample(-60,140,&f).water==1.f && land::sample(-59,140,&f).water==0.f, "the brook runs on past the last hedge");
+        bool joined = true;
+        for (int z=-40; z<480; ++z) {
+            float last=land::sample(-112,float(z),&f).y;
+            for (int x=-113; x>-240; --x) { const float y=land::sample(float(x),float(z),&f).y; joined = joined && fabsf(y-last)<700.f; last=y; }
+        }
+        check(joined, "no wall between the last field and the first hill");
     }
     {
         weather::Fleet f{};
@@ -148,12 +157,18 @@ int main() {
     run(30);
     check(weather::rain() == 1.0f && weather::wet() == 1.0f, "soaked after half a minute");
     check(weather::effective(0).rate == 1.0f && weather::effective(0).wet == 1.0f, "the renderer sees the chosen rain");
+    check(weather::pools() > 0.f && weather::pools() < 0.7f, "water runs together only on soaked ground, and slowly");
+    run(60);
+    check(weather::pools() == 1.f, "pools stand after a minute and a half of heavy rain");
 
     weather::set(weather::Clear);
     run(10);
     check(weather::rain() == 0 && weather::wet() > 0.7f, "the rain stops, the ground is still wet");
     run(100);
     check(weather::wet() == 0, "dry after a minute and a half");
+    check(weather::pools() > 0.3f && weather::pools() < 0.8f, "the pools outlast the wet tar");
+    run(200);
+    check(weather::pools() == 0.f, "and are gone after some four minutes");
 
     weather::set(weather::Snow);
     run(20);
@@ -220,11 +235,30 @@ int main() {
     run(5);
     check(std::fabs(daylight::sample(weather::light_ticks(0)).hour - 7.f) < 0.05f, "morning the short way round midnight");
     weather::exposure() = 90 * 60;
-    check(weather::light_ticks(5) == 90 * 60, "a scene's own hour comes first");
-    weather::exposure() = -1;
+    check(std::fabs(daylight::sample(weather::light_ticks(5)).hour - 7.f) < 0.05f, "the player's hour holds through a scene");
     weather::set_time(-1);
     run(0.1f);
+    check(weather::light_ticks(5) == 90 * 60, "a scene's own hour goes before the town's clock");
+    weather::exposure() = -1;
     check(weather::light_ticks(77) == 77, "back to the clock");
+
+    // A lamp stays on its body in the pictures between two ticks.
+    {
+        weather::Channel road;
+        weather::Fleet f;
+        f.count = 1;
+        f.car[0].item_idx = 7;
+        f.car[0].x = 1000.f; f.car[0].z = 5000.f; f.car[0].dx = 0.f; f.car[0].dz = 1.f;
+        road.publish(f);
+        f.car[0].z = 5110.f; f.car[0].dx = 1.f; f.car[0].dz = 0.f;
+        road.publish(f);
+        const weather::Fleet half = weather::drawn(road.read(), .5f), last = weather::drawn(road.read(), 1.f);
+        check(std::fabs(half.car[0].z - 5055.f) < .01f && std::fabs(last.car[0].z - 5110.f) < .01f, "a lamp is drawn where its body is");
+        check(std::fabs(half.car[0].dx - half.car[0].dz) < .001f && std::fabs(std::hypot(half.car[0].dx, half.car[0].dz) - 1.f) < .001f, "and looks the way it does");
+        f.car[0].z = 90000.f;
+        road.publish(f);
+        check(weather::drawn(road.read(), .5f).car[0].z == 90000.f, "one that was put elsewhere does not fly there");
+    }
 
     printf(g_fail ? "FAILED: %d\n" : "ALL PASS\n", g_fail);
     return g_fail ? 1 : 0;

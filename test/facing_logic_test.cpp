@@ -32,6 +32,9 @@ static int g_test_view_off = 0;   // what the Modern Camera's shoulder shift tur
 int aim_view_offset() { return g_test_view_off; }
 bool g_test_riding = false;
 bool bike_riding() { return g_test_riding; }
+static bool g_in_bus = false, g_own_eyes = false;
+namespace city { bool bus_hides_her() { return g_in_bus; } bool rooms_hides_her() { return g_own_eyes; } }
+namespace filmplay { bool without_her() { return false; } bool live() { return false; } }
 // The DrawLara hook: keep the hook so the test can call it, and hand back a fake "original" that records what it saw.
 static void(__fastcall* g_draw_hook)(uint8_t*) = nullptr;
 static bool g_hook_ok = true;
@@ -365,6 +368,10 @@ int main() {
     drive(tr1::ST_RUN, 0x1, 0, 256, kRef);           // running straight ahead
     facing_mod.post();
     check(draw() == 0 && g_draw_calls == 1 && g_seen_torso == 0x0100, "W only: drawn as is");
+    for (bool* why : {&g_in_bus, &g_own_eyes}) {
+        *why = true;  draw(); check(g_draw_calls == 0, "one sees with her eyes, or she sits in the bus: not drawn");
+        *why = false; draw(); check(g_draw_calls == 1, "and drawn again");
+    }
     const int16_t sstep = static_cast<int16_t>(15.0 / 360.0 * 65536.0 + 0.5);   // split_turn 15 degrees
     drive(tr1::ST_RUN, 0x5, 256, 256, kRef);         // W+A: she moves 45 degrees left, facing stays at kRef
     facing_mod.post();

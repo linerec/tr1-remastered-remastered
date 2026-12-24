@@ -9,9 +9,10 @@
 #include <cstdlib>
 
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 int g_trigger = 110;   // a fall faster than this (units/tick) becomes a float
@@ -41,7 +42,7 @@ void featherfall_tick() {
     __try {
         uint8_t* item = tr1::lara_item();
         if (!item || *reinterpret_cast<int16_t*>(item + tr1::ITEM_HITPOINTS) < 1 ||
-            *reinterpret_cast<int16_t*>(tr1::lara_info() + tr1::INFO_WATER_STATUS) != 0 ||
+            !tr1::on_land() ||
             (*reinterpret_cast<uint16_t*>(item + tr1::ITEM_FLAGS) & tr1::ITEM_AIRBORNE) == 0) {
             g_floating = false;   // landed, swimming, dead or between levels
             return;
@@ -65,6 +66,6 @@ void featherfall_tick() {
 }  // namespace
 
 Mod featherfall_mod = {"featherfall", "Feather Fall (no fall damage)", featherfall_init, featherfall_tick, featherfall_tick,
-                       nullptr, false, false};
+                       nullptr, false, false, BOTH_ON_FOOT};
 
 }  // namespace trmod

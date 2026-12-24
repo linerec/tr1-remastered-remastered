@@ -31,6 +31,7 @@
 // bottom corners (with 2+ slots in the gaps between two slots, so a flick toward a slot does not end on one) and are
 // reached by pushing the pointer past the ring (kReach); near a slot's middle the slot wins. (Give Weapons / Give
 // Items, cheats, moved to the cheat menu, F11.)
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -39,7 +40,9 @@
 #include <vector>
 
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
+#include "keys.h"
+#include "menu_words.h"
 #include "model.h"
 #include "editor.h"
 
@@ -47,6 +50,7 @@ extern "C" IMAGE_DOS_HEADER __ImageBase;
 #pragma comment(lib, "gdi32.lib")
 
 namespace trmod {
+namespace tr1 = both;
 
 int wheel_pick(double px, double py, int n, double dead);
 int wheel_target(double px, double py);
@@ -55,7 +59,7 @@ void wheel_key(bool down, bool can);
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr int kMaxSlots = 8;
+constexpr int kMaxSlots = 12;
 constexpr int kButtonBase = 100;   // wheel_target(): kButtonBase + button for an outer button
 constexpr double kReach = 1.3;     // pointer this far out (1 = the ring's rim) reaches the outer buttons
 constexpr double kPtrMax = 1.6;    // how far out the pointer goes (1 without outer buttons)
@@ -63,24 +67,32 @@ constexpr double kProtect = 12.0 * kPi / 180.0;   // this close to a slot's midd
 constexpr ULONGLONG kStaleMs = 400;  // the mouse hook lets everything through when the drawing thread stops ticking
 constexpr ULONGLONG kGameStaleMs = 1000;   // and the game runs on (the wheel closes) when it stops for this long
 
-enum Kind { K_PISTOLS, K_SHOTGUN, K_MAGNUMS, K_UZIS, K_SMALL_MEDI, K_LARGE_MEDI, K_FLARE, K_COUNT };
+enum Kind { K_PISTOLS, K_SHOTGUN, K_MAGNUMS, K_UZIS, K_SMALL_MEDI, K_LARGE_MEDI, K_FLARE,
+            K_HARPOON, K_M16, K_GRENADE, K_FLARES, K_COUNT };   // (from K_HARPOON on only in the second game)
 struct KindDef {
     const wchar_t* key;     // name in [wheel] slots
     const wchar_t* name;    // shown in the middle
     const wchar_t* label;   // shown in the slot
     int hotkey;             // IFACE_HOTKEY value, -1: not a game hotkey
-    int16_t option;         // inventory option object, 0: none
+    eng::Num option;        // inventory option object, 0: none in that game
     int16_t gun;            // gun type (INFO_GUN_TYPE), 0: an item
 };
 const KindDef kKinds[K_COUNT] = {
-    {L"pistols", L"Pistols", L"Pistols", tr1::HOTKEY_PISTOLS, tr1::O_PISTOL_OPTION, 1},
-    {L"shotgun", L"Shotgun", L"Shotgun", tr1::HOTKEY_SHOTGUN, tr1::O_SHOTGUN_OPTION, 4},
-    {L"magnums", L"Magnums", L"Magnums", tr1::HOTKEY_MAGNUMS, tr1::O_MAGNUM_OPTION, 2},
-    {L"uzis", L"Uzis", L"Uzis", tr1::HOTKEY_UZIS, tr1::O_UZI_OPTION, 3},
-    {L"small_medi", L"Small Medipack", L"Small Medi", tr1::HOTKEY_SMALL_MEDI, tr1::O_MEDI_OPTION, 0},
-    {L"large_medi", L"Large Medipack", L"Large Medi", tr1::HOTKEY_LARGE_MEDI, tr1::O_BIGMEDI_OPTION, 0},
-    {L"flare", L"Flashlight", L"Flashlight", -1, 0, 0},
+    {L"pistols", L"Pistols", L"Pistols", tr1::HOTKEY_PISTOLS, {::tr1::O_PISTOL_OPTION, ::tr2::O_PISTOL_OPTION}, 1},
+    {L"shotgun", L"Shotgun", L"Shotgun", tr1::HOTKEY_SHOTGUN, {::tr1::O_SHOTGUN_OPTION, ::tr2::O_SHOTGUN_OPTION}, 4},
+    {L"magnums", L"Magnums", L"Magnums", tr1::HOTKEY_MAGNUMS, {::tr1::O_MAGNUM_OPTION, ::tr2::O_MAGNUM_OPTION}, 2},
+    {L"uzis", L"Uzis", L"Uzis", tr1::HOTKEY_UZIS, {::tr1::O_UZI_OPTION, ::tr2::O_UZI_OPTION}, 3},
+    {L"small_medi", L"Small Medipack", L"Small Medi", tr1::HOTKEY_SMALL_MEDI, {::tr1::O_MEDI_OPTION, ::tr2::O_MEDI_OPTION}, 0},
+    {L"large_medi", L"Large Medipack", L"Large Medi", tr1::HOTKEY_LARGE_MEDI, {::tr1::O_BIGMEDI_OPTION, ::tr2::O_BIGMEDI_OPTION}, 0},
+    {L"flare", L"Flashlight", L"Flashlight", -1, {0, 0}, 0},
+    {L"harpoon", L"Harpoon Gun", L"Harpoon", ::tr2::HOTKEY_HARPOON, {0, ::tr2::O_HARPOON_OPTION}, ::tr2::GUN_HARPOON},
+    {L"m16", L"M16", L"M16", ::tr2::HOTKEY_M16, {0, ::tr2::O_M16_OPTION}, ::tr2::GUN_M16},
+    {L"grenade", L"Grenade Launcher", L"Grenades", ::tr2::HOTKEY_GRENADE, {0, ::tr2::O_GRENADE_OPTION}, ::tr2::GUN_GRENADE},
+    {L"flares", L"Flares", L"Flares", ::tr2::HOTKEY_FLARE, {0, ::tr2::O_FLARE_OPTION}, 0},
 };
+// The second game's magnums are automatic pistols.
+const wchar_t* name_of(int kind) { return kind == K_MAGNUMS && eng::two() ? L"Automatic Pistols" : kKinds[kind].name; }
+const wchar_t* label_of(int kind) { return kind == K_MAGNUMS && eng::two() ? L"Automatics" : kKinds[kind].label; }
 
 enum Button { B_FAST_SWAP, B_CROSSHAIR, B_COUNT };
 struct ButtonDef {
@@ -90,18 +102,25 @@ struct ButtonDef {
     double want_deg;        // where it should go (the bottom corners); it snaps to the nearest slot gap
 };
 const ButtonDef kButtons[B_COUNT] = {
-    {L"Fast Weapon Swap", L"Fast Swap", L"3x faster draw and holster", 135.0},
-    {L"Aim Crosshair", L"Crosshair", L"The aim mode's crosshair", 225.0},
+    {L"Fast Weapon Swap", L"Fast Swap", L"Three times as fast", 135.0},
+    {L"Aim Crosshair", L"Crosshair", L"Shown while she aims", 225.0},
 };
 
-// The remastered inventory model of each slot (1\ITEM\<file>.TRM, model.cpp) and the angle it rests at: yaw, then
+// The remastered inventory model of each slot (1\ITEM\<file>.TRM, in the second game 2\ITEM; model.cpp) and the angle it rests at: yaw, then
 // pitch (radians). The flare has none (TR1 has no flare model): its slot shows a glow as bright as the dimmer is set.
 struct ModelView { const wchar_t* file; float yaw, pitch; };
 const ModelView kModelViews[K_COUNT] = {
     {L"GUN_OPTION", 0.0f, 0.9f},      {L"SHOTGUN_OPTION", 0.0f, 0.35f}, {L"MAGNUM_OPTION", 0.0f, 0.9f},
     {L"UZI_OPTION", 0.0f, 0.9f},      {L"MEDI_OPTION", 0.0f, 1.0f},     {L"BIGMEDI_OPTION", 3.1416f, 0.3f},
-    {nullptr, 0.0f, 0.0f},
+    {nullptr, 0.0f, 0.0f},            {L"HARPOON_OPTION", 1.5708f, 0.35f}, {L"M16_OPTION", 1.5708f, 0.35f},
+    {L"ROCKET_OPTION", 0.0f, 0.35f},  {L"FLAREBOX_OPTION", 0.0f, 0.6f},
 };
+// The second game's pistols and automatics lie a quarter turn from the first one's in their files.
+ModelView view_of(int kind) {
+    ModelView v = kModelViews[kind];
+    if (eng::two() && (kind == K_PISTOLS || kind == K_MAGNUMS)) v.yaw += 1.5708f;
+    return v;
+}
 constexpr double kSpinRate = 0.0012;   // radians per ms the pointed-at model turns (about 70 degrees a second)
 
 // settings
@@ -149,9 +168,9 @@ using ControlFn = int64_t(__fastcall*)(int, int);
 using HotkeysFn = void(__fastcall*)();
 using DrawFn = int(__fastcall*)();
 using RequestFn = int(__fastcall*)(int);
-ControlFn g_orig_control = nullptr;
-HotkeysFn g_orig_hotkeys = nullptr;
-DrawFn g_orig_draw = nullptr;
+eng::Orig<ControlFn> g_orig_control;
+eng::Orig<HotkeysFn> g_orig_hotkeys;
+eng::Orig<DrawFn> g_orig_draw;
 bool g_held = false;        // ticks were held back since the last one that ran: draw the latest tick as it is
 bool g_warned = false;
 int g_check_ticks = 0;      // ticks until the "1.5 s after it closed" log line
@@ -180,12 +199,13 @@ void publish() {
     View v = {};
     auto request = reinterpret_cast<RequestFn>(g_base + tr1::RVA_INV_REQUEST);
     const int16_t req = info16(tr1::INFO_REQUEST_GUN);
-    const int16_t gun = (req >= 1 && req <= 4) ? req : info16(tr1::INFO_GUN_TYPE);
+    const int16_t gun = (req >= 1 && req <= (eng::two() ? ::tr2::GUN_HARPOON : 4)) ? req : info16(tr1::INFO_GUN_TYPE);
     v.flare_on = flare_mod.available && flare_mod.on;
     for (int i = 0; i < g_n; ++i) {
         const KindDef& k = kKinds[g_kind[i]];
         SlotState& s = v.s[i];
         if (g_kind[i] == K_FLARE) { s.have = v.flare_on; s.infinite = true; continue; }
+        if (!k.option) continue;                 // (a gun of the other game)
         const int carried = request(k.option);
         s.have = carried > 0;
         if (k.gun) {
@@ -193,7 +213,10 @@ void publish() {
             if (g_kind[i] == K_PISTOLS) s.infinite = true;
             else if (g_kind[i] == K_SHOTGUN) s.count = info32(tr1::INFO_SHOTGUN_AMMO) / tr1::SHOTGUN_AMMO_CLIP;
             else if (g_kind[i] == K_MAGNUMS) s.count = info32(tr1::INFO_MAGNUM_AMMO);
-            else s.count = info32(tr1::INFO_UZI_AMMO);
+            else if (g_kind[i] == K_UZIS) s.count = info32(tr1::INFO_UZI_AMMO);
+            else if (g_kind[i] == K_HARPOON) s.count = info32(::tr2::INFO_HARPOON_AMMO);
+            else if (g_kind[i] == K_M16) s.count = info32(::tr2::INFO_M16_AMMO);
+            else s.count = info32(::tr2::INFO_GRENADE_AMMO);
         } else {
             s.count = carried;
         }
@@ -229,7 +252,7 @@ int64_t __fastcall control_hook(int ticks, int demo) {
         if (demo == 0 && ticks > 0 && tr1::lara_item()) {
             g_level_ms = GetTickCount64();
             hold = g_open && wheel_mod.on;
-            map_hold = map_holds_game() || menu_holds_game() || editor_holds_game();   // the map, a TRR menu, the editor
+            map_hold = map_holds_game() || menu_holds_game() || (!eng::two() && editor_holds_game());   // the map, a TRR menu, the editor
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         hold = map_hold = false;
@@ -242,16 +265,22 @@ int64_t __fastcall control_hook(int ticks, int demo) {
     hold = hold || map_hold;
     if (!hold) {
         g_held = false;
-        return g_orig_control(ticks, demo);
+        if (eng::two()) return g_orig_control(ticks, demo);
+        const StageHooks& stage = stage_hooks();
+        if (stage.before) shortage::spare(shortage::Stage, [&] { stage.before(demo); });
+        const int64_t result = g_orig_control(ticks, demo);
+        if (stage.after) shortage::spare(shortage::Stage, [&] { stage.after(result, demo); });
+        return result;
     }
     g_held = true;
+    keys::pump();
     return 0;
 }
 
 // The draw phase: after it the exe writes how far the next picture is between the last two ticks; while ticks are
 // held back that is the latest tick, as it is (otherwise everything that moved in the last tick slides back and forth).
 int __fastcall draw_hook() {
-    editor_frame_tick();   // (the map editor: its keys and view, also while the game is held)
+    if (!eng::two()) shortage::spare(shortage::Tick, editor_frame_tick);   // (the map editor: its keys and view, also while the game is held)
     const int ticks = g_orig_draw();
     if (g_held) {
         __try {
@@ -415,7 +444,7 @@ void apply(int target) {
         return;
     }
     g_hotkey = kKinds[kind].hotkey;   // the game's hotkey handler takes it next tick
-    log("wheel: %ls (gun status %d, gun %d, requested %d)", kKinds[kind].name, info16(tr1::INFO_GUN_STATUS),
+    log("wheel: %ls (gun status %d, gun %d, requested %d)", name_of(kind), info16(tr1::INFO_GUN_STATUS),
         info16(tr1::INFO_GUN_TYPE), info16(tr1::INFO_REQUEST_GUN));
 }
 
@@ -514,10 +543,14 @@ uint32_t* g_tpix = nullptr;                       // scratch for text: white on 
 float* g_rad = nullptr;                           // per pixel of the ring's square: distance from the middle
 float* g_ang = nullptr;                           // ... and angle, 0 = up, clockwise, 0..2pi
 HFONT g_f_label = nullptr, g_f_count = nullptr, g_f_title = nullptr, g_f_sub = nullptr;
-ItemModel g_model[K_COUNT];                       // loaded once, the first time the wheel opens
-bool g_models_loaded = false;
-std::vector<uint32_t> g_icon[K_COUNT];            // each model at its resting angle, g_icon_size square
-int g_icon_size = 0;
+struct Models {                                   // of either game, loaded once, the first time the wheel opens there
+    bool loaded = false;
+    ItemModel item[K_COUNT];
+    std::vector<uint32_t> icon[K_COUNT];          // each model at its resting angle, icon_size square
+    int icon_size = 0;
+};
+Models g_models[2];
+Models& models() { return g_models[eng::two() ? 1 : 0]; }
 std::vector<uint32_t> g_layer;                    // the painted wheel without the turning model
 std::vector<uint32_t> g_spin;                     // the turning model, this frame
 int g_spin_slot = -1;                             // the slot whose model turns (pointed at), -1 none
@@ -548,9 +581,13 @@ void free_surface() {
     g_dim = g_cw = g_ch = 0;
 }
 
+bool g_korean = false;      // what the fonts are for
+// Up to eight slots have the room they were drawn for. The second game can have eleven: picture and words get smaller there.
+bool g_many = false;        // and that the fonts are for
+float tight() { return g_vn > 8 ? 7.2f / g_vn : 1.f; }
 HFONT make_font(int h, int weight) {
     return CreateFontW(-h, 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                       CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+                       CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, g_korean ? L"Malgun Gothic" : L"Segoe UI");
 }
 
 bool make_dib(int w, int h, HDC* dc, HBITMAP* bmp, uint32_t** bits) {
@@ -596,7 +633,9 @@ void window_size(int d, int* w, int* h) {
 bool ensure_surface(int d) {
     int w, h;
     window_size(d, &w, &h);
-    if (d == g_dim && w == g_cw && h == g_ch && g_pix) return true;
+    if (d == g_dim && w == g_cw && h == g_ch && g_pix && g_korean == quest_in_korean() && g_many == (g_vn > 8)) return true;
+    g_korean = quest_in_korean();
+    g_many = g_vn > 8;
     free_surface();
     if (!make_dib(w, h, &g_mem, &g_bmp, &g_pix) || !make_dib(w, h, &g_tdc, &g_tbmp, &g_tpix)) { free_surface(); return false; }
     g_rad = new float[static_cast<size_t>(d) * d];
@@ -610,10 +649,12 @@ bool ensure_surface(int d) {
             g_rad[y * d + x] = std::sqrt(dx * dx + dy * dy);
             g_ang[y * d + x] = a;
         }
-    g_f_label = make_font(d * 40 / 1000 > 11 ? d * 40 / 1000 : 11, FW_SEMIBOLD);
-    g_f_count = make_font(d * 36 / 1000 > 10 ? d * 36 / 1000 : 10, FW_NORMAL);
+    const int label = d * (g_many ? 33 : 40) / 1000;
+    g_f_label = make_font(label > 11 ? label : 11, FW_SEMIBOLD);
+    const int number = d * (g_many ? 31 : 39) / 1000;
+    g_f_count = make_font(number > 10 ? number : 10, FW_NORMAL);
     g_f_title = make_font(d * 50 / 1000 > 13 ? d * 50 / 1000 : 13, FW_SEMIBOLD);
-    g_f_sub = make_font(d * 32 / 1000 > 10 ? d * 32 / 1000 : 10, FW_NORMAL);
+    g_f_sub = make_font(d * 39 / 1000 > 10 ? d * 39 / 1000 : 10, FW_NORMAL);
     SetBkMode(g_tdc, TRANSPARENT);
     SetTextColor(g_tdc, RGB(255, 255, 255));
     g_dim = d;
@@ -653,7 +694,7 @@ float ang_diff(float a, float b) {
 }
 
 // The ring with n slots (ring index j = slot g_vis[j]); n = 0 draws it empty.
-void paint_ring(const View& v, int n, int hl, bool ptr_valid, float ptr_ang) {
+void paint_ring(const View& v, int n, int hl) {
     const int d = g_dim;
     const float R = d * kOuter, rin = R * kInner, rc = R * kDisc;
     const float w = static_cast<float>(2.0 * kPi) / (n > 0 ? n : 1);
@@ -667,8 +708,6 @@ void paint_ring(const View& v, int n, int hl, bool ptr_valid, float ptr_ang) {
             if (disc > 0.f) over(p, 0.03f, 0.03f, 0.045f, 0.88f * disc);
             const float line = clamp01(1.2f - std::fabs(r - rc));
             if (line > 0.f) over(p, 0.78f, 0.63f, 0.24f, 0.45f * line);
-            if (ptr_valid && std::fabs(r - rc) < 3.5f && ang_diff(a, ptr_ang) * rc < R * 0.10f)
-                over(p, 1.f, 0.85f, 0.45f, 0.95f * clamp01(3.5f - std::fabs(r - rc)));
             const float ring = clamp01(R + 0.5f - r) * clamp01(r - rin + 0.5f);
             if (ring > 0.f && n == 0) {
                 over(p, 0.045f, 0.045f, 0.05f, 0.66f * ring);
@@ -689,6 +728,24 @@ void paint_ring(const View& v, int n, int hl, bool ptr_valid, float ptr_ang) {
                 }
             }
             g_pix[(g_oy + y) * g_cw + g_ox + x] = store(p);
+        }
+}
+
+// The mark on the rim of the middle that shows where the pointer is.
+void paint_pointer(float at) {
+    const int d = g_dim;
+    const float R = d * kOuter, rc = R * kDisc, c = d * 0.5f, reach = R * 0.11f + 5;
+    const float mx = c + rc * std::sin(at), my = c - rc * std::cos(at);
+    const int x0 = (std::max)(0, int(mx - reach)), x1 = (std::min)(d - 1, int(mx + reach)), y0 = (std::max)(0, int(my - reach)), y1 = (std::min)(d - 1, int(my + reach));
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x) {
+            const float off = std::fabs(g_rad[y * d + x] - rc);
+            if (off >= 3.5f || ang_diff(g_ang[y * d + x], at) * rc >= R * 0.10f) continue;
+            uint32_t& q = g_pix[(g_oy + y) * g_cw + g_ox + x];
+            float p[4];
+            load(q, p);
+            over(p, 1.f, 0.85f, 0.45f, 0.95f * clamp01(3.5f - off));
+            q = store(p);
         }
 }
 
@@ -728,6 +785,7 @@ void dot(float cx, float cy, float rad) {
 // Text centred at (cx, cy) in the window: drawn white on black in the scratch bitmap, whose brightness is then the
 // coverage for a soft shadow and the colour.
 void text(const wchar_t* s, HFONT font, int cx, int cy, COLORREF col) {
+    s = menu_word(s, g_korean);
     const int len = static_cast<int>(wcslen(s));
     if (len == 0) return;
     SelectObject(g_tdc, font);
@@ -772,17 +830,17 @@ void slot_count_text(int kind, const SlotState& s, bool flare_on, wchar_t* out, 
 
 // `hl`: what the pointer is on, as wheel_target() says (a ring index, kButtonBase + button, -1).
 void centre_text(const View& v, int hl, wchar_t* title, wchar_t* sub, wchar_t* hint, size_t n) {
-    wcscpy_s(hint, n, L"release to select");
+    wcscpy_s(hint, n, L"Let go to take it");
     if (hl < 0) {
         if (g_vn == 0) {
             wcscpy_s(title, n, L"Nothing yet");
-            wcscpy_s(sub, n, L"No weapons or medipacks carried");
-            wcscpy_s(hint, n, g_buttons ? L"release here to cancel" : L"release to close");
+            wcscpy_s(sub, n, L"Neither guns nor medipacks");
+            wcscpy_s(hint, n, g_buttons ? L"Let go to close" : L"Let go to close");
             return;
         }
-        wcscpy_s(title, n, L"Cancel");
+        wcscpy_s(title, n, L"Nothing");
         wcscpy_s(sub, n, L"Point at a slot");
-        wcscpy_s(hint, n, L"release here to cancel");
+        wcscpy_s(hint, n, L"Let go to close");
         return;
     }
     if (hl >= kButtonBase) {
@@ -790,42 +848,45 @@ void centre_text(const View& v, int hl, wchar_t* title, wchar_t* sub, wchar_t* h
         wcscpy_s(title, n, kButtons[b].name);
         wcscpy_s(sub, n, kButtons[b].about);
         const int st = button_state(b);
-        if (!button_usable(b)) wcscpy_s(hint, n, L"switched off in trr.ini");
-        else if (st >= 0) wcscpy_s(hint, n, st ? L"ON \x00B7 release: turn off" : L"OFF \x00B7 release: turn on");
-        else wcscpy_s(hint, n, L"release to get it now");
+        if (!button_usable(b)) wcscpy_s(hint, n, L"Off in trr.ini");
+        else if (st >= 0) wcscpy_s(hint, n, st ? L"On. Let go: off" : L"Off. Let go: on");
+        else wcscpy_s(hint, n, L"Let go to take it");
         return;
     }
     const int kind = g_kind[g_vis[hl]];
     const SlotState& s = v.s[g_vis[hl]];
-    wcscpy_s(title, n, kKinds[kind].name);
+    wcscpy_s(title, n, name_of(kind));
     if (kind == K_FLARE) {
-        wcscpy_s(sub, n, v.flare_on ? L"Light one / throw it" : L"Turn the Flare mod on first");
-        if (v.flare_on) swprintf_s(hint, n, L"scroll: brightness %d%%", flare_brightness());
+        wcscpy_s(sub, n, v.flare_on ? L"On her chest" : L"Off in Features");
+        if (v.flare_on) swprintf_s(hint, n, L"Turn the wheel: %d%%", flare_brightness());
     } else if (kKinds[kind].gun) {
         if (!s.have) wcscpy_s(sub, n, L"Not found yet");
-        else if (s.infinite) wcscpy_s(sub, n, s.active ? L"Unlimited ammo  \x00B7  selected" : L"Unlimited ammo");
-        else swprintf_s(sub, n, s.active ? L"Ammo %d  \x00B7  selected" : L"Ammo %d", s.count);
-    } else if (s.have) swprintf_s(sub, n, L"%d left  \x00B7  health %d%%", s.count, v.health);
-    else swprintf_s(sub, n, L"None left  \x00B7  health %d%%", v.health);
+        else if (s.infinite) wcscpy_s(sub, n, s.active ? L"No end of rounds, in use" : L"No end of rounds");
+        else swprintf_s(sub, n, s.active ? L"%d rounds, in use" : L"%d rounds", s.count);
+    } else if (kind == K_FLARES) swprintf_s(sub, n, L"%d left", s.count);
+    else if (s.have) swprintf_s(sub, n, L"%d left, health %d%%", s.count, v.health);
+    else swprintf_s(sub, n, L"None left, health %d%%", v.health);
 }
 
 // Middle of ring slot j's area in the window; its model sits above it, the name and count below.
 void slot_centre(int j, float* cx, float* cy) {
-    const float R = g_dim * kOuter, rm = (R + R * kInner) * 0.5f;
+    const float R = g_dim * kOuter, rm = (R + R * kInner) * (g_vn > 8 ? 0.515f : 0.5f);
     const double th = 2.0 * kPi * j / (g_vn > 0 ? g_vn : 1);
     *cx = g_cw * 0.5f + rm * static_cast<float>(std::sin(th));
     *cy = g_ch * 0.5f - rm * static_cast<float>(std::cos(th));
 }
 
-bool has_model(int kind) { return g_models_cfg && kind < K_COUNT && g_model[kind].ok(); }
+bool has_model(int kind) { return g_models_cfg && kind < K_COUNT && models().item[kind].ok(); }
 
 // The game's remastered inventory models (and their textures), read once from the game folder.
 void load_models() {
-    g_models_loaded = true;
+    models().loaded = true;
+    wchar_t dir[MAX_PATH];
+    swprintf_s(dir, eng::two() ? L"%ls\\..\\2" : L"%ls", module_dir());
     int n = 0;
     for (int k = 0; k < K_COUNT; ++k)
-        if (kModelViews[k].file && model_load(module_dir(), kModelViews[k].file, 1, &g_model[k])) ++n;
-    log("wheel: %d item model(s) loaded from %ls\\ITEM", n, module_dir());
+        if (kModelViews[k].file && (eng::two() || k < K_HARPOON) && model_load(dir, kModelViews[k].file, 1, &models().item[k])) ++n;
+    log("wheel: %d item model(s) loaded from %ls\\ITEM", n, dir);
 }
 
 // A premultiplied size x size picture centred at (cx, cy), over the window; `dim` < 1 darkens it (not carried).
@@ -880,7 +941,21 @@ void paint(const View& v, int hl, double px, double py, int spin_slot) {
     const double pr = std::sqrt(px * px + py * py);
     float ptr_ang = static_cast<float>(std::atan2(px, -py));
     if (ptr_ang < 0.f) ptr_ang += static_cast<float>(2.0 * kPi);
-    paint_ring(v, n, hl, pr > 0.14, ptr_ang);
+    {   // the ring as it is but for the pointer: kept while nothing on it changes
+        static std::vector<uint32_t> kept;
+        static uint64_t of = 0;
+        uint64_t is = 1469598103934665603ull;
+        for (uint64_t q : {uint64_t(d), uint64_t(g_cw), uint64_t(n), uint64_t(hl + 1)}) is = (is ^ q) * 1099511628211ull;
+        for (int k = 0; k < n; ++k) is = (is ^ uint64_t(g_vis[k] * 4 + (v.s[g_vis[k]].have ? 1 : 0) + (v.s[g_vis[k]].active ? 2 : 0))) * 1099511628211ull;
+        const size_t all = static_cast<size_t>(g_cw) * g_ch;
+        if (is == of && kept.size() == all) memcpy(g_pix, kept.data(), all * 4);
+        else {
+            paint_ring(v, n, hl);
+            kept.assign(g_pix, g_pix + all);
+            of = is;
+        }
+    }
+    if (pr > 0.14) paint_pointer(ptr_ang);
     const float R = d * kOuter;
     const float cxw = g_cw * 0.5f, cyw = g_ch * 0.5f;
     const int lh = d * 42 / 1000;
@@ -895,14 +970,14 @@ void paint(const View& v, int hl, double px, double py, int spin_slot) {
         wchar_t cnt[24];
         slot_count_text(kind, s, v.flare_on, cnt, 24);
         if (pictures) {   // picture above, the name and the count below it
-            const float my = cy - d * 0.048f;
-            if (kind == K_FLARE) flare_glow(cx, my, static_cast<float>(g_icon_size), v.flare_on);
-            else if (has_model(kind) && k != spin_slot && !g_icon[kind].empty())
-                blit(g_icon[kind], g_icon_size, cx, my, s.have ? 1.f : 0.35f);
-            text(kKinds[kind].label, g_f_label, static_cast<int>(cx), static_cast<int>(cy + d * 0.050f), name_col);
-            text(cnt, g_f_count, static_cast<int>(cx), static_cast<int>(cy + d * 0.083f), count_col);
+            const float my = cy - d * 0.048f * tight();
+            if (kind == K_FLARE) flare_glow(cx, my, static_cast<float>(models().icon_size), v.flare_on);
+            else if (has_model(kind) && k != spin_slot && !models().icon[kind].empty())
+                blit(models().icon[kind], models().icon_size, cx, my, s.have ? 1.f : 0.35f);
+            text(label_of(kind), g_f_label, static_cast<int>(cx), static_cast<int>(cy + d * (g_many ? 0.037f : 0.052f)), name_col);
+            text(cnt, g_f_count, static_cast<int>(cx), static_cast<int>(cy + d * (g_many ? 0.069f : 0.092f)), count_col);
         } else {
-            text(kKinds[kind].label, g_f_label, static_cast<int>(cx), static_cast<int>(cy) - lh / 2, name_col);
+            text(label_of(kind), g_f_label, static_cast<int>(cx), static_cast<int>(cy) - lh / 2, name_col);
             text(cnt, g_f_count, static_cast<int>(cx), static_cast<int>(cy) + lh * 6 / 10, count_col);
         }
     }
@@ -919,22 +994,22 @@ void paint(const View& v, int hl, double px, double py, int spin_slot) {
             wchar_t state[32];
             COLORREF state_col = sel ? RGB(255, 230, 170) : RGB(200, 190, 160);
             const int st = button_state(b);
-            if (!usable) wcscpy_s(state, L"off in trr.ini");
+            if (!usable) wcscpy_s(state, L"Off in trr.ini");
             else if (st >= 0) {
                 wcscpy_s(state, st ? L"ON" : L"OFF");
                 if (!sel) state_col = st ? RGB(120, 235, 130) : RGB(150, 150, 150);
             } else wcscpy_s(state, L"one press");
             const COLORREF name_col = sel ? RGB(255, 248, 230) : (usable ? RGB(236, 236, 236) : RGB(120, 120, 126));
             text(kButtons[b].label, g_f_label, static_cast<int>(bx), static_cast<int>(by) - lh / 2, name_col);
-            text(state, g_f_count, static_cast<int>(bx), static_cast<int>(by) + lh * 6 / 10, usable ? state_col : RGB(105, 105, 110));
+            text(state, g_f_count, static_cast<int>(bx), static_cast<int>(by) + lh * 58 / 100, usable ? state_col : RGB(105, 105, 110));
         }
     }
     wchar_t title[64], sub[96], hint[64];
     centre_text(v, hl, title, sub, hint, 64);
     const int c = static_cast<int>(cxw), cy = static_cast<int>(cyw);
-    text(title, g_f_title, c, cy - d * 32 / 1000, hl >= 0 ? RGB(255, 215, 120) : RGB(170, 170, 176));
-    text(sub, g_f_sub, c, cy + d * 20 / 1000, RGB(205, 205, 210));
-    text(hint, g_f_sub, c, cy + d * 62 / 1000, RGB(130, 130, 138));
+    text(title, g_f_title, c, cy - d * 40 / 1000, hl >= 0 ? RGB(240, 200, 110) : RGB(180, 192, 198));
+    text(sub, g_f_sub, c, cy + d * 16 / 1000, RGB(205, 205, 210));
+    text(hint, g_f_sub, c, cy + d * 66 / 1000, RGB(150, 160, 168));
 }
 
 // Low-level mouse hook, only while the wheel is open. It lives on a thread of its own (mouse_thread) that does nothing
@@ -1034,17 +1109,59 @@ void present(POINT pos, int alpha) {
     g_pos_shown = pos;
 }
 
+// The ring in a picture of that size; with the outer buttons the whole thing is about 4/5 of the height.
+int ring_size(int cw, int ch) {
+    int d = ch * (g_buttons ? 56 : 62) / 100;
+    if (d > cw * 80 / 100) d = cw * 80 / 100;
+    return (d < 240 ? 240 : (d > 1240 ? 1240 : d)) & ~1;
+}
+
+// The models of the slots at rest, for a ring of d; loaded the first time, drawn again for a new size. How large they are.
+int rest_icons(int d) {
+    if (g_models_cfg && !models().loaded) load_models();
+    const int icon = int(d * 165 / 1000 * tight()) & ~1;
+    if (icon != models().icon_size) {   // the models at rest, drawn again for a new size
+        models().icon_size = icon;
+        for (int k = 0; k < K_COUNT; ++k)
+            if (has_model(k)) {
+                models().icon[k].assign(static_cast<size_t>(icon) * icon, 0);
+                model_render(models().item[k], view_of(k).yaw, view_of(k).pitch, 0.f, icon, models().icon[k].data());
+            }
+        g_sig = 0;
+    }
+    return icon;
+}
+
+keys::Pad g_pad;
 constexpr ULONGLONG kSpinFrameMs = 33;   // the pointed-at model is drawn again at most this often (about 30 a second)
 ULONGLONG g_spin_drawn = 0;
 
 void tick() {
     const ULONGLONG now = GetTickCount64();
-    const bool down = (GetAsyncKeyState(static_cast<int>(g_vk)) & 0x8000) != 0;
+    // On a pad the same button held (a tap is the map); its right stick points, and what it pointed at last still counts
+    // when the thumb lets go of it first.
+    g_pad.read();
+    // With the Classic bindings the right shoulder is the game's: there it is Back held alone, and pressed shortly, the inventory.
+    static bool by_back = false;
+    constexpr uint32_t cross = keys::Pad::bit(keys::PadU) | keys::Pad::bit(keys::PadD) | keys::Pad::bit(keys::PadL) | keys::Pad::bit(keys::PadR);
+    const bool rb = keys::ours(keys::Wheel, keys::PadRB);
+    if (!g_pad.held(keys::PadBack) || rb) by_back = false;
+    else if (!by_back && g_pad.now == keys::Pad::bit(keys::PadBack) && g_pad.held(keys::PadBack, 320) && !g_key_prev && keys::back_alone()) by_back = true;
+    else if (by_back && (g_pad.now & cross)) { by_back = false; g_px = g_py = 0; }        // something else with Back: nothing is taken from here
+    const bool pad_ = rb ? g_pad.held(keys::PadRB, keys::Pad::Tap) : by_back;
+    if (pad_ && g_open) {
+        static ULONGLONG pointed = 0;
+        float x, y;
+        if (keys::stick(true, &x, &y) && x * x + y * y > .3f) { g_px = x * 1.05; g_py = -y * 1.05; pointed = now; }
+        else if (now - pointed > 260) g_px = g_py = 0;
+    }
+    const bool down = (GetAsyncKeyState(static_cast<int>(g_vk)) & 0x8000) != 0 || pad_;
     const bool can = !town_editing() && wheel_mod.on && g_n > 0 && game_focused() && !menu_is_open() && !map_is_open() &&
                      now - g_level_ms < 300;
     const bool was = g_open;
     wheel_key(down, can);
     if (g_open && !was) {
+        if (by_back) keys::taken();
         g_open_ms = now;
         g_game = game_window();
         g_sig = 0;
@@ -1063,22 +1180,9 @@ void tick() {
     POINT o = {0, 0};
     ClientToScreen(g_game, &o);
     const int cw = cr.right - cr.left, ch = cr.bottom - cr.top;
-    int d = ch * (g_buttons ? 56 : 62) / 100;   // with the outer buttons the whole thing is about 4/5 of the height
-    if (d > cw * 80 / 100) d = cw * 80 / 100;
-    d = d < 240 ? 240 : (d > 1000 ? 1000 : d);
-    d &= ~1;
+    const int d = ring_size(cw, ch);
     if (!ensure_surface(d)) { hide(); return; }
-    if (g_models_cfg && !g_models_loaded) load_models();
-    const int icon = (d * 165 / 1000) & ~1;
-    if (icon != g_icon_size) {   // the models at rest, drawn again for a new size
-        g_icon_size = icon;
-        for (int k = 0; k < K_COUNT; ++k)
-            if (has_model(k)) {
-                g_icon[k].assign(static_cast<size_t>(icon) * icon, 0);
-                model_render(g_model[k], kModelViews[k].yaw, kModelViews[k].pitch, 0.f, icon, g_icon[k].data());
-            }
-        g_sig = 0;
-    }
+    const int icon = rest_icons(d);
     View v;
     AcquireSRWLockShared(&g_view_lock);
     v = g_view;
@@ -1117,13 +1221,13 @@ void tick() {
     bool spun = false;
     if (spin >= 0 && g_layer.size() == static_cast<size_t>(g_cw) * g_ch && (repaint || now - g_spin_drawn >= kSpinFrameMs)) {
         const int kind = g_kind[g_vis[spin]];
-        g_spin.assign(static_cast<size_t>(g_icon_size) * g_icon_size, 0);
-        const float yaw = kModelViews[kind].yaw + static_cast<float>((now - g_spin_ms) * kSpinRate);
-        model_render(g_model[kind], yaw, kModelViews[kind].pitch, 0.f, g_icon_size, g_spin.data());
+        g_spin.assign(static_cast<size_t>(icon) * icon, 0);
+        const float yaw = view_of(kind).yaw + static_cast<float>((now - g_spin_ms) * kSpinRate);
+        model_render(models().item[kind], yaw, view_of(kind).pitch, 0.f, icon, g_spin.data());
         memcpy(g_pix, g_layer.data(), g_layer.size() * 4);
         float cx, cy;
         slot_centre(spin, &cx, &cy);
-        blit(g_spin, g_icon_size, cx, cy - d * 0.048f, 1.f);
+        blit(g_spin, icon, cx, cy - d * 0.048f * tight(), 1.f);
         g_spin_drawn = now;
         spun = true;
     }
@@ -1138,7 +1242,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
         case WM_TIMER:
             __try {
-                tick();
+                shortage::spare(shortage::Pages, tick);
             } __except (EXCEPTION_EXECUTE_HANDLER) {
                 g_open = false;
                 warn_once("drawing");
@@ -1188,7 +1292,20 @@ void read_slots() {
         for (int k = 0; k < K_COUNT; ++k)
             if (_wcsicmp(t, kKinds[k].key) == 0) kind = k;
         if (kind < 0) { log("wheel: unknown slot '%ls' in [wheel] slots, skipped", t); continue; }
-        g_kind[g_n++] = kind;
+        if (kind < K_HARPOON) g_kind[g_n++] = kind;
+    }
+}
+// The second game's own, when the mod goes along into it (engine.h): only what she carries is shown. The guns behind the last
+// gun, the flares behind them.
+void second_slots() {
+    for (int i = 0; i < g_n; ++i) if (g_kind[i] >= K_HARPOON) return;
+    int at = 0;
+    for (int i = 0; i < g_n; ++i)
+        if (kKinds[g_kind[i]].gun) at = i + 1;
+    for (int k = K_HARPOON; k < K_COUNT && g_n < kMaxSlots; ++k, ++at) {
+        for (int i = g_n; i > at; --i) g_kind[i] = g_kind[i - 1];
+        g_kind[at] = k;
+        ++g_n;
     }
 }
 
@@ -1202,6 +1319,7 @@ bool wheel_init() {
     g_buttons = cfg_int(L"wheel", L"buttons", 1) != 0;
     g_models_cfg = cfg_int(L"wheel", L"models", 1) != 0;
     read_slots();
+    eng::on_two() = &second_slots;
     if (g_n < 1) { log("wheel: no slots in [wheel] slots; wheel off"); return false; }
     g_vn = 0;
     place_buttons(g_n);
@@ -1219,6 +1337,7 @@ bool wheel_init() {
             return false;
         }
         g_orig_hotkeys = reinterpret_cast<HotkeysFn>(orig);
+        eng::also(tr1::RVA_HOTKEYS, reinterpret_cast<void*>(&hotkeys_hook), g_orig_hotkeys, "the hotkeys");
     }
     char key[32];
     WideCharToMultiByte(CP_UTF8, 0, g_key_name, -1, key, 32, nullptr, nullptr);
@@ -1253,6 +1372,19 @@ void wheel_camera_mouse(bool on) {
     g_camera_mouse_until = on ? GetTickCount64() + 250 : 0;
     hook_mouse(on);
 }
+
+// For the offline test: the wheel as it stands now in a picture of cw x ch, without the models.
+bool wheel_test_paint(int cw, int ch, std::vector<uint32_t>* px, int* w, int* h) {
+    if (!ensure_surface(ring_size(cw, ch))) return false;
+    paint(g_view, wheel_target(g_px, g_py), g_px, g_py, -1);
+    px->assign(g_pix, g_pix + static_cast<size_t>(g_cw) * g_ch);
+    *w = g_cw;
+    *h = g_ch;
+    return true;
+}
+
+// For the offline test: the models too, for a picture of that size.
+void wheel_test_models(int cw, int ch) { rest_icons(ring_size(cw, ch)); }
 
 // The slot under the pointer (x right, y down; 1 = the rim): slot 0 is at the top, then clockwise. -1 inside the dead
 // zone.
@@ -1345,11 +1477,13 @@ bool pause_hooks_install() {
                                 reinterpret_cast<void*>(&control_hook), &orig))
             return false;
         g_orig_control = reinterpret_cast<ControlFn>(orig);
+        eng::also(tr1::RVA_CONTROL_PHASE, reinterpret_cast<void*>(&control_hook), g_orig_control, "the control phase");
         if (!g_orig_draw) {
             if (install_entry_hook(g_base + tr1::RVA_DRAW_PHASE, draw_expect, sizeof(draw_expect), 9,
-                                   reinterpret_cast<void*>(&draw_hook), &orig))
+                                   reinterpret_cast<void*>(&draw_hook), &orig)) {
                 g_orig_draw = reinterpret_cast<DrawFn>(orig);
-            else
+                eng::also(tr1::RVA_DRAW_PHASE, reinterpret_cast<void*>(&draw_hook), g_orig_draw, "the draw phase");
+            } else
                 log("wheel: draw phase hook not in place: the picture may shake while the game is stopped");
         }
     }
@@ -1358,7 +1492,8 @@ bool pause_hooks_install() {
 
 // A level is being played: the control phase ran in a level within the last 300 ms (it still runs, without ticks,
 // while the wheel or the map holds the game). Any thread.
-bool game_in_level() { return GetTickCount64() - g_level_ms < 300; }
+bool game_in_level() { return !eng::two() && GetTickCount64() - g_level_ms < 300; }
+bool in_any_level() { return GetTickCount64() - g_level_ms < 300; }
 bool capture_mode() {
     if (!g_base) return false;
     const uint8_t* ifc = *reinterpret_cast<uint8_t* const*>(g_base + tr1::RVA_IFACE_PTR);
@@ -1389,6 +1524,6 @@ int wheel_visible(int* slots) {
     return g_vn;
 }
 
-Mod wheel_mod = {"wheel", g_label, wheel_init, wheel_pre, nullptr, nullptr, false, false};
+Mod wheel_mod = {"wheel", g_label, wheel_init, wheel_pre, nullptr, nullptr, false, false, BOTH_ON_FOOT};
 
 }  // namespace trmod

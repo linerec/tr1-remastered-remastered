@@ -8,7 +8,8 @@ struct Track {
     street::Frame raw{},visible{};
 };
 Track hero, residents[street::capacity];
-street::Rig playerRig{};
+street::Rig playerRig{}, wholeRig{};     // the second with her arms, for contact_ik.h
+crowdpose::Layer among;
 float landingSpeed=0;
 int ticks=0,steps=0;
 int follow=-1,viewTicks=0,viewX=-530,viewY=-485,viewZ=-1480;
@@ -29,6 +30,8 @@ void reset() {
     hero={};
     for (auto& r:residents) r=Track{};
     playerRig={};
+    wholeRig={};
+    among.reset();
     ticks=steps=viewTicks=0;
     playclip=Playclip{};
     slip=corrected=landingSpeed=0;
@@ -49,6 +52,16 @@ bool skeleton() {
         rig.bones[j]={int16_t(j==4?0:j-1),int16_t(b[1]),int16_t(b[2]),int16_t(b[3])};
     }
     playerRig=rig;
+    static const int8_t up[15]={-1,0,1,2,0,4,5,0,7,8,9,7,11,12,7};
+    for (int j=1;j<15;++j) {
+        auto b=bones+(j-1)*4;
+        rig.bones[j]={int16_t(up[j]),int16_t(b[1]),int16_t(b[2]),int16_t(b[3])};
+    }
+    // Named as in contact_ik.h: the arms begin with her right one (meshes 8 to 10), the head comes last.
+    for (int j=1;j<=6;++j) rig.joint[j]=uint8_t(j);
+    for (int j=7;j<=12;++j) rig.joint[j]=uint8_t(j+1);
+    rig.joint[13]=14;
+    wholeRig=rig;
     return true;
 }
 bool sample(int anim,float offset,int n,street::Frame& out) {
@@ -113,6 +126,7 @@ void animate(Track& track,uint8_t* item,const street::Rig& rig,int index,int scr
         float pace=std::fabs(at<int32_t>(a,12)/65536.f);
         phase=actor.stride(pose,mode,key,pace,at<int16_t>(a,tr1::ANIM_FRAME_END)-first+1);
     }
+    if (player && (anim==0 || anim==1)) phase=(std::max)(0.f,phase-city::crowd_pose().lag);
     street::Frame frame{};
     if (!sample(anim,phase,rig.n,frame)) { actor.reset(); return; }
     if (player && anim==1 && rig.n==15) catwalk(frame,phase);
@@ -138,15 +152,38 @@ void animate(Track& track,uint8_t* item,const street::Rig& rig,int index,int scr
             ++steps;
         }
     }
-    if(player && fight.swing.active()){
+    const auto& press=city::crowd_guard();
+    const int toolId=player?grip::tool().load(std::memory_order_relaxed):0;
+    if(toolId && rig.n==15){
+        street::Frame rest{};
+        // Idle, sprint and guard have different lengths. Never sample guard using the gait's frame.
+        const float breathe=.5f-.43f*std::cos(phase*.085f);
+        if(sample(spar::first+spar::Guard,breathe*float(spar::length[spar::Guard]-1),15,rest))
+            crowdpose::upper(frame,rest,toolId==2 || toolId==4?.69f:toolId==6?.59f:.78f,8,10);
+    }
+    if(player && press.kind>=0 && rig.n==15){
+        const int move=press.held?spar::Guard:toolId?spar::Right:press.kind==0?spar::Right:press.kind==1?spar::Left:spar::Body;
+        const float at_=press.held?float(press.age%48):float(press.age)*float(spar::length[move]-1)/14;
+        street::Frame take{};
+        if(sample(spar::first+move,at_,15,take)) {
+            const float mix=press.held?.95f:(std::min)(1.f,float((std::min)(press.age+1,15-press.age))*.35f);
+            crowdpose::upper(frame,take,mix);
+            if(toolId && !press.held) street::tool_stroke(wholeRig,frame,toolId,press.age,press.kind);
+        }
+        among.reset();
+    }else if(player && fight.swing.active()){
         street::Frame upper{};
         if(sample(spar::first+fight.swing.move,float(fight.swing.age),15,upper))
             fight.swing.overlay(frame,upper);
+        among.reset();
+    }else if(player){
+        if(feet && wholeRig.n==15)among.lay(frame,wholeRig,pose,anim,phase);
     }else if(!player && !bodies[index].routine.active && bodies[index].mind.mood==spar::Calm && !bodies[index].attention.remaining)
         social::glance(frame,rig,bodies[index].personal.look);
     track.raw=raw;
     track.visible=frame;
-    home_draw::stage(index,item,scratch,frame);
+    const bool guard=player && (press.kind>=0 || fight.swing.active() || anim>=spar::first);     // (her hands stay where they guard and hit)
+    home_draw::stage(index,item,scratch,frame,guard?(anim==1409?0.f:1.f):-1.f,0,!guard);   // 1409: a blow has hit her (spar_recoil), she closes
 }
 bool moving_clip(uint8_t* lara) {
     const int anim=at<int16_t>(lara,tr1::ITEM_ANIM);
@@ -161,8 +198,13 @@ int setTalk=-1;
 bool lounge(uint8_t* actor,street::Frame& f,const acting::Pose& pose){
     const int ti=g_scene.on?g_scene.talk:g_run.on?g_run.talk:-1;
     if(ti<0 || size_t(ti)>=g_script.talks.size() || !story::state().inHome ||
-       at<int16_t>(actor,tr1::ITEM_ROOM)!=198)return false;
-    const int dx=30167+props::snugX-at<int32_t>(actor,tr1::ITEM_POS_X), dz=674227+props::snugZ-at<int32_t>(actor,tr1::ITEM_POS_Z);
+       !stage_set::now().on)return false;
+    // To the seat, as her own frame has it: right and ahead.
+    const auto& seat=stage_set::now();
+    float dx=0,dz=0;
+    seat.own(seat.x-at<int32_t>(actor,tr1::ITEM_POS_X),seat.z-at<int32_t>(actor,tr1::ITEM_POS_Z),
+             at<int16_t>(actor,tr1::ITEM_ROT_Y)*street::pi/32768,dx,dz);
+    dz-=36;                                 // she leans back into the cushion, behind her mark
     const auto& id=g_script.talks[ti].id;
     const StageCue* c=cinema_cue();
     if(c && c->body!="sit" && c->body!="listen" && c->body!="chin" && c->body!="palm" &&
@@ -170,7 +212,7 @@ bool lounge(uint8_t* actor,street::Frame& f,const acting::Pose& pose){
     const bool bill=id=="appointment", call=id=="hill_call", aside=id=="weighing_up";
     const bool approach=id=="take_counter" && !g_scene.on && at<int16_t>(actor,tr1::ITEM_ANIM)==103;
     if(!approach && ((!bill && !call && !aside) || !g_scene.on ||
-                     std::abs(dx)>300 || std::abs(dz)>300))return false;
+                     std::fabs(dx)>300 || std::fabs(dz)>300))return false;
     const auto& bank=poses::bank();
     auto sit=bank.find(0,"inn.sit"),listen=bank.find(0,"inn.listen"),palm=bank.find(0,"inn.palm"),
          chin=bank.find(0,"inn.chin"),breath=bank.find(0,"inn.breath");
@@ -299,27 +341,28 @@ void dialogue(uint8_t* actor,int anim,const acting::Pose& pose) {
     const int elapsedLine=line_clock(GetTickCount64());
     const bool approach=setup && setup->body=="sit" && elapsedLine<setup->duration-2320;
     const bool seated=!approach && (paired(actor,f) || lounge(actor,f,pose));
-    bool staged=false;
+    bool staged=false, idle=!seated && anim==103;   // idle: she stands and does nothing, her arms hang (posture.h)
     if(auto c=cinema_cue()){
         const int localMs=line_clock(GetTickCount64());
         const int elapsed=shot_clock(localMs);
         const auto& bank=poses::bank();
         if(!seated){
             const std::string key=approach || c->body=="welcome" || c->body=="guide" || c->body=="stride"?"stage.poise":"stage."+c->body;
-            const bool move=g_scene.stride>=0;
-            const auto clip=bank.find(0,move?"stage.stride":key.c_str());
-            const float phase=move?float(g_scene.stride):
-                              (clip && c->role=="greet" && c->body=="greet")?c->phase(localMs)*(clip->size()-1):
-                              (c->body=="lift" ? (std::max)(0,localMs-c->duration+1600):
+            const bool move=g_scene.walk.on;
+            const auto clip=bank.find(0,move?lara_walk::kNames[g_scene.walk.now.clip]:key.c_str());
+            const float phase=(clip && c->role=="greet" && c->body=="greet")?c->phase(localMs)*(clip->size()-1):
+                              (c->body=="lift" ? (std::max)(470,localMs-c->duration+1600):       // from the first her hand is on it
                                c->body=="hook" ? localMs:elapsed)*.030f;
-            if(clip){f=clip->sample(phase);staged=f.n==15;}
+            // Her walk is taken as it is: mixing two frames rounds them once more, and she trembles.
+            if(clip){f=move?clip->at(g_scene.walk.now.frame):clip->sample(phase);staged=f.n==15;idle=!move && key=="stage.poise";}
         }
     }
     if(!staged && !seated && anim==103){
-        if(const auto clip=poses::bank().find(0,"stage.poise")){
+        if(const auto clip=poses::bank().find(0,phone::speaking()?"stage.phone":"stage.poise")){
             float time=g_scene.on?float(GetTickCount64()-g_scene.start_ms):float(GetTickCount64()%100000);
             f=clip->sample(.03f*time);
             staged=f.n==15;
+            idle=!phone::speaking();
         }
     }
     if(!staged && !seated && anim!=103 && !lara_gesturing(actor))return;
@@ -360,11 +403,12 @@ void dialogue(uint8_t* actor,int anim,const acting::Pose& pose) {
         const float t=acting::ease((local-6)/21.f)*acting::ease((span-local-12)/25.f);
         turn(8,-14.f*t,6.f*t,0);
     }
-    home_draw::stage(home_draw::player,actor,1409,f);
+    home_draw::stage(home_draw::player,actor,1409,f,staged && g_scene.walk.on ? posture::kWalks : 1.f,float(idle));
 }
 void tick(uint8_t* lara) {
     home_draw::clear();
     setTalk=-1;
+    if (film_live::directs(lara)) return;
     acting::Pose expression{};
     const bool event=g_scene.on || g_run.on;
     const bool directed=(enabled || event) && line_pose(expression);
@@ -376,7 +420,7 @@ void tick(uint8_t* lara) {
             const poses::Clip* c = poses::bank().find(0, playclip.name);
             if (c && c->size() > 0) {
                 const int fi = (playclip.frame < 0) ? 0 : ((playclip.frame >= c->size()) ? (c->size() - 1) : playclip.frame);
-                home_draw::stage(home_draw::player, lara, 1409, c->at(fi));
+                home_draw::stage(home_draw::player, lara, 1409, c->at(fi), 1, float(!std::strcmp(playclip.name, "stage.poise")));
                 ++playclip.frame;
                 if (playclip.frame >= c->size()) {
                     if (c->loop) playclip.frame = 0;
@@ -411,7 +455,7 @@ void tick(uint8_t* lara) {
     const bool free=!g_scene.on && !g_run.on && !bike_riding() && !menu_is_open() && !wheel_is_open();
     int anim=at<int16_t>(lara,tr1::ITEM_ANIM);
     if (directed || event) dialogue(lara,anim,expression);
-    if (directed && cfg_testing() && !cinema_cue() && at<int16_t>(lara,tr1::ITEM_ROOM)==198) {
+    if (directed && cfg_testing() && !cinema_cue() && stage_set::near_(p.x,p.z,16000)) {
         static int last=-1;
         int key=g_scene.talk*100+g_scene.line;
         if(setTalk<0 || !home_draw::cache().sample[home_draw::player].item)log("Home: seat missing %d",key);

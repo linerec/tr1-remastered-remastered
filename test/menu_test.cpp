@@ -17,7 +17,10 @@
 #include <vector>
 
 #include "../src/common.h"
+#include "../src/engine.h"
+#include "../src/film_menu.h"
 #include "../src/game_tr1.h"
+#include "../src/keys.h"
 #include "../src/menu_ui.h"
 #include "../src/road_checks.h"
 #include "../src/home_story.h"
@@ -60,7 +63,10 @@ bool wheel_is_open() { return false; }
 bool map_is_open() { return false; }
 static bool g_in_level = false;
 bool game_in_level() { return g_in_level; }
+bool in_any_level() { return g_in_level; }
 bool demo_running() { return false; }
+static bool g_korean = false;
+bool quest_in_korean() { return g_korean; }
 bool pause_hooks_install() { return true; }
 static int g_give_w = 0, g_give_i = 0;
 void giveall_request(bool w, bool i) { g_give_w += w; g_give_i += i; }
@@ -116,7 +122,8 @@ int g_home_steps = 0, g_home_kind = 0;
 float g_home_frac = -1;   // what the mouse set on a bar
 int rock_panel_rows(int panel) {
     if (panel == kPanelAi) return ai_panel_rows();
-    return panel == kPanelGraphics ? 4 : panel == kPanelWorld ? 4 : panel == kPanelHome ? 9 : 0;
+    if (panel == kPanelFilms) return films::panel_rows();
+    return panel == kPanelGraphics ? 4 : panel == kPanelWorld ? 4 : panel == kPanelHome ? 9 : panel == kPanelTown ? 7 : 0;
 }
 void rock_panel_row(int panel, int i, RockRowInfo* r) {
     *r = RockRowInfo{};
@@ -124,6 +131,7 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
         ai_panel_row(i, r);
         return;
     }
+    if (panel == kPanelFilms) return film_panel_row(i, r);
     static const wchar_t* const looks[] = {L"My look", L"Default", L"Rough cliffs"};
     static const wchar_t* const tiers[] = {L"Auto (High)", L"Lowest", L"Low"};
     if (panel == kPanelHome) {   // (as rock.cpp has them)
@@ -132,7 +140,7 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
         static const H h[] = {{L"Weather", L"WEATHER AND TIME", 1, 0, nullptr}, {L"Time of day", nullptr, 1, 0, L"Evening"},
                               {L"How hard it falls", nullptr, 2, 0.8f, L"80%"}, {L"Changes", nullptr, 1, 0, L"Natural"},
                               {L"Wet ground and pools", L"RAIN", 2, 0.67f, L"1.0\u00D7"}, {L"Snow depth", L"SNOW", 2, 0.3f, L"90"},
-                              {L"Tracks of cars and people", nullptr, 0, 0, nullptr}, {L"Clear the ground now", nullptr, 6, 0, L"Clear"},
+                              {L"Tracks of cars and people", nullptr, 0, 0, nullptr}, {L"Clear the ground now", nullptr, 6, 0, L"Clear it"},
                               {L"AI companion", L"TOWNSFOLK", 3, 0, L"Built-in lines"}};
         r->name = h[i].name; r->group = h[i].group; r->kind = h[i].kind; r->frac = h[i].frac; r->on = true;
         if (i == 2 && g_home_frac >= 0) {
@@ -143,6 +151,15 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
         }
         if (i == 8) r->opens = kPanelAi;
         if (i == 0) r->desc = L"Rain wets the ground and fills pools; snow falls and lies deep.";
+        return;
+    }
+    if (panel == kPanelTown) {   // (as rock.cpp has them)
+        struct T { const wchar_t *name, *group; int kind; const wchar_t* value; };
+        static const T t[] = {{L"Home between the games", L"THE JOURNEY", 0, L""}, {L"The gate to the Great Wall", nullptr, 0, L""}, {L"The town plan", L"THE MAP", 1, L"By day and night"},
+                              {L"The way on the ground", nullptr, 0, L""}, {L"Her fame in Kingsmere", L"THE PEOPLE", 1, L"By my progress"}, {L"Show minds", nullptr, 1, L"A word"}, {L"Citizens can be killed", nullptr, 0, L""}};
+        r->name = t[i].name; r->group = t[i].group; r->kind = t[i].kind; r->on = i == 0 || i == 3;
+        wcscpy_s(r->value, t[i].value);
+        r->desc = i == 0 ? L"After the Tomb of Qualopec and the Tomb of Tihocan she comes home to Kingsmere first, and sails on from its quays. Off: straight on, as in the game." : L"Off";
         return;
     }
     if (i == 0) { r->name = L"Graphics"; r->kind = 0; r->on = rock_mod.on; r->desc = L"Switch it to compare."; return; }
@@ -161,6 +178,7 @@ void rock_panel_step(int panel, int i, int dir) {
         ai_panel_step(i, dir);
         return;
     }
+    if (panel == kPanelFilms) return film_panel_step(i, dir);
     ++g_rock_steps;
     if (panel == kPanelHome) {
         ++g_home_steps;
@@ -204,6 +222,7 @@ bool menu_test_editing();
 void menu_test_right_click();
 namespace testctl {
 uint32_t poll(uint32_t flags, void*) { return flags; }   // (the test channel is off here)
+void shot(const char*, bool) {}
 }  // namespace testctl
 }  // namespace trmod
 
@@ -215,7 +234,7 @@ static void check(bool ok, const char* what) {
     if (!ok) ++g_fail;
 }
 
-enum { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_ESC, K_R, K_OPTIONS, K_CHEATS, K_ROCK, K_G, K_W, K_H, K_A };
+enum { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_ESC, K_R, K_OPTIONS, K_CHEATS, K_ROCK, K_G, K_W, K_H, K_A, K_K, K_F };
 static void key(int k, int times = 1) {
     for (int i = 0; i < times; ++i) menu_test_key(k);
 }
@@ -303,11 +322,20 @@ static void pointer_over(std::vector<uint32_t>& px, int w, int h, float fx, floa
         }
 }
 
+namespace trmod { namespace thought { void budget_text(wchar_t* out, int n, bool) { if (out && n > 0) *out = 0; } } }      // city_thought.cpp's line
 int main() {
     Mod* mods[] = {&giveall_mod, &wheel_mod, &map_mod, &minimap_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod,
                    &noslide_mod, &grab_mod, &facing_mod, &dash_mod, &weapon_mod, &jump_mod, &infjump_mod, &camera_mod,
                    &aim_mod, &fireproof_mod, &flare_mod, &aimfire_mod, &fair_mod, &hitfx_mod, &headshot_mod};
     const int nmods = static_cast<int>(sizeof(mods) / sizeof(mods[0]));
+    {   // hints as for keys and mouse
+        static uint8_t dll[tr1::RVA_IFACE_PTR + 16], table[0x1000];
+        table[tr1::IFACE_PAD_SCHEME] = 5;
+        *reinterpret_cast<uint8_t**>(dll + tr1::RVA_IFACE_PTR) = table;
+        g_base = dll;
+        keys::tick();
+        g_base = nullptr;
+    }
 
     printf("1. What is in the menus\n");
     menu_test_setup(mods, nmods);
@@ -390,9 +418,9 @@ int main() {
     check(view().sel == -1, "Down from the last: the TRR switch");
     key(K_R);
     v = view();
-    check(v.master && v.f[feature(L"Map")].on && v.f[feature(L"Flashlight")].on && !v.f[feature(L"Modern Camera")].on &&
+    check(v.master && v.f[feature(L"Map")].on && v.f[feature(L"Flashlight")].on && v.f[feature(L"Modern Camera")].on &&
               v.f[feature(L"Remote Mouse")].on,
-          "R: the recommended set (Flashlight on, Modern Camera off; Remote Mouse keeps its value)");
+          "R: the recommended set (Flashlight on, Modern Camera on; Remote Mouse keeps its value)");
     key(K_CHEATS);
     check(menu_test_screen() == ui::S_CUSTOMIZE, "F11 does nothing while Customize is open");
     key(K_OPTIONS);
@@ -565,6 +593,14 @@ int main() {
         const bool have_bg = GetFileAttributesW(back) != INVALID_FILE_ATTRIBUTES;
         const bool ok = ui::save_png_over(px.data(), W, H, have_bg ? back : nullptr, out);
         printf("    saved %ls: %s\n", out, ok ? "ok" : "FAILED");
+        if (v.screen == ui::S_NONE) return;
+        g_korean = true;                    // and the same in Korean
+        std::vector<uint32_t> ko(W * H);
+        ui::render(view(), ko.data(), W, H);
+        swprintf_s(out, L"%hs\\%hs_ko.png", dir, name);
+        ui::save_png_over(ko.data(), W, H, have_bg ? back : nullptr, out);
+        g_korean = false;
+        ui::render(view(), ko.data(), W, H);
     };
     menu_test_start();
     v = view();
@@ -704,17 +740,20 @@ int main() {
     check(view().sel == -1 && view().graphics_key, "Customize, on the TRR switch; G shown");
     check(ui::render(view(), px.data(), W, H), "Customize painted with G Graphics");
     {
-        // With 16 features in 4 groups, rows must have 36-unit spacing with zero hit-area overlap.
-        bool spacing_ok = true;
-        float prev_y = -1.0f;
+        // The list is longer than the page: each row is there when it is the chosen one, and no two share a place.
+        bool there = true, apart = true;
         for (int i = 0; i < 16; ++i) {
-            float rx = 0, ry = 0;
-            if (!point(ui::HIT_FEATURE, i, ui::PART_ROW, &rx, &ry)) { spacing_ok = false; break; }
-            if (prev_y >= 0.0f && ry - prev_y < 35.5f) spacing_ok = false;
-            if (ui::hit_at(rx, ry - 17.0f).index != i || ui::hit_at(rx, ry + 17.0f).index != i) spacing_ok = false;
-            prev_y = ry;
+            key(K_DOWN);
+            ui::render(view(), px.data(), W, H);
+            float rx = 0, ry = 0, before = -100;
+            there = there && view().sel == i && point(ui::HIT_FEATURE, i, ui::PART_ROW, &rx, &ry) && ui::hit_at(rx, ry - 17.0f).index == i && ui::hit_at(rx, ry + 17.0f).index == i;
+            for (int k = 0; k < 16; ++k)
+                if (point(ui::HIT_FEATURE, k, ui::PART_ROW, &rx, &ry)) { apart = apart && ry - before > 35; before = ry; }
         }
-        check(spacing_ok, "Customize 16 rows: 36-unit hit areas do not overlap");
+        key(K_DOWN);
+        check(there, "Customize, 16 rows: each is on the page when it is chosen");
+        check(apart, "and no two share a place");
+        ui::render(view(), px.data(), W, H);
     }
     shot("menu_customize_graphics", "bg_level.png");
     key(K_UP, 2);   // Remote Mouse selected (for visual inspection of the 16-row highlight & description)
@@ -869,7 +908,8 @@ int main() {
     check(click(ui::HIT_FEATURE, mm) && view().sel == mm && view().f[mm].on != before, "Customize: a click switches a row");
     click(ui::HIT_FEATURE, mm);
     ui::render(view(), px.data(), W, H);
-    check(click(ui::HIT_KEY, ui::KEY_H) && view().rock_panel == kPanelHome, "the keys line: H, Lara's Home");
+    key(K_H);
+    check(view().rock_panel == kPanelHome, "H: the weather");
     ui::render(view(), px.data(), W, H);
     const int st = g_home_steps;
     click(ui::HIT_ROCK, 6);
@@ -946,34 +986,57 @@ int main() {
     v = view();
     check(menu_test_screen() == ui::S_HUB && menu_holds_game() && input_gate_active(),
           "F11: the TRR menu, the game held, its input shut");
-    check(v.hub_n == 6 && wcscmp(v.hub[0].name, L"Features") == 0 && wcscmp(v.hub[1].name, L"Graphics") == 0 &&
-              wcscmp(v.hub[2].name, L"World") == 0 && wcscmp(v.hub[3].name, L"Weather") == 0 &&
-              wcscmp(v.hub[4].name, L"AI Companion") == 0 && wcscmp(v.hub[5].name, L"Cheats") == 0,
-          "six rows: Features, Graphics, World, Weather, AI Companion, Cheats");
+    check(v.hub_n == 8 && v.hub[5].hidden && wcscmp(v.hub[0].name, L"Features") == 0 && wcscmp(v.hub[1].name, L"Graphics") == 0 &&
+              wcscmp(v.hub[2].name, L"World") == 0 && wcscmp(v.hub[3].name, L"Weather and time") == 0 &&
+              wcscmp(v.hub[4].name, L"Kingsmere") == 0 && wcscmp(v.hub[6].name, L"AI companion") == 0 && wcscmp(v.hub[7].name, L"Cheats") == 0,
+          "seven rows: Features, Graphics, World, Weather, Kingsmere, AI companion, Cheats; Films is not drawn while there are none");
     bool open_all = true;
-    for (int i = 0; i < v.hub_n; ++i) open_all = open_all && v.hub[i].enabled && v.hub[i].desc && v.hub[i].desc[0];
+    for (int i = 0; i < v.hub_n; ++i) open_all = open_all && (v.hub[i].enabled || v.hub[i].hidden) && v.hub[i].desc && v.hub[i].desc[0];
     check(open_all, "with the Graphics mod every row can open, each with its line");
     check(wcscmp(v.hub[0].key, L"Home") == 0 && wcscmp(v.hub[1].key, L"G") == 0 && wcscmp(v.hub[2].key, L"W") == 0 &&
-              wcscmp(v.hub[3].key, L"H") == 0 && wcscmp(v.hub[4].key, L"A") == 0 && v.hub[5].key == nullptr,
-          "the keys shown beside them: Home, G, W, H, A");
+              wcscmp(v.hub[3].key, L"H") == 0 && wcscmp(v.hub[4].key, L"K") == 0 && wcscmp(v.hub[6].key, L"A") == 0 && v.hub[7].key == nullptr,
+          "the keys that open them: Home, G, W, H, K, A");
     {
         wchar_t feat[48];
         swprintf_s(feat, L"%d of %d on", v.features_on, v.features_total);
         check(wcscmp(v.hub[0].status, feat) == 0 && wcscmp(v.hub[1].status, rock_mod.on ? L"On" : L"Off") == 0 &&
-                  v.hub[2].status[0] == 0 && wcscmp(v.hub[4].status, L"Not running") == 0 &&
-                  wcscmp(v.hub[5].status, L"All off") == 0,
+                  v.hub[2].status[0] == 0 && wcscmp(v.hub[6].status, L"Not running") == 0 &&
+                  wcscmp(v.hub[7].status, L"All off") == 0,
               "how each stands: the features on, Graphics on or off, the AI companion, the cheats");
     }
-    check(v.hub_sel == 5, "on Cheats, the row last opened");
+    check(v.hub_sel == 7, "on Cheats, the row last opened");
+    {   // Tomb Raider II is played: what does nothing there is grey and says why
+        static const int32_t second = 1;
+        const auto was = eng::state().game;
+        eng::state().game = &second;
+        const auto open_ = [&](int row) { return view().hub[row].enabled; };
+        rock_knows_stage() = true;
+        check(open_(0) && open_(1) && open_(2) && !open_(3) && !open_(4) && !open_(6) && open_(7), "at the Great Wall: Weather, Kingsmere and the AI grey, Graphics and World open");
+        check(wcsstr(view().hub[3].desc, L"none of it") && !view().hub[3].key && wcsstr(view().hub[1].desc, L"Quality"), "each with a line why, and no key");
+        rock_knows_stage() = false;
+        check(open_(0) && !open_(1) && !open_(2) && !open_(4) && open_(7) && wcsstr(view().hub[1].desc, L"Great Wall"), "in its other stages: Graphics and World as well");
+        key(K_DOWN);
+        check(view().hub_sel == 0, "Down goes on to Features");
+        key(K_DOWN);
+        check(view().hub_sel == 1, "and to Graphics: grey, but one can stand on it and read why");
+        key(K_ENTER);
+        check(menu_test_screen() == ui::S_HUB && view().hub_sel == 1, "Enter there opens nothing");
+        check(ui::render(view(), px.data(), W, H), "painted");
+        shot("menu_hub_two", "bg_level.png");
+        for (int i = 0; i < 5; ++i) key(K_DOWN);
+        check(view().hub_sel == 7, "five further down: Cheats");
+        eng::state().game = was;
+        rock_knows_stage() = true;
+        check(open_(1) && open_(3) && open_(4) && open_(6), "back in the first game all of them open");
+    }
     key(K_DOWN);
     check(view().hub_sel == 0, "Down from the last row: the first");
     key(K_UP);
-    check(view().hub_sel == 5, "Up from the first: the last");
+    check(view().hub_sel == 7, "Up from the first: the last");
     key(K_DOWN);
     v = view();
     check(ui::render(v, px.data(), W, H), "the TRR menu painted");
-    check(alpha_at(px, W, 960, 560) > 225 && alpha_at(px, W, 100, 540) > 60 && alpha_at(px, W, 100, 540) < 250,
-          "its panel solid in the middle, the game behind dimmed");
+    check(alpha_at(px, W, 900, 200) > 225 && alpha_at(px, W, 1500, 540) == 0, "its page solid at the left, the game clear beside it");
     shot("menu_hub", "bg_level.png");
     printf("    a redraw of the TRR menu: %.1f ms\n", redraw_ms());
 
@@ -1010,23 +1073,32 @@ int main() {
           "Esc: saved, back in the TRR menu on Weather");
     key(K_DOWN);
     key(K_ENTER);
-    check(menu_test_screen() == ui::S_ROCK && view().rock_panel == kPanelAi,
-          "Enter on AI Companion: the AI panel at once");
+    check(menu_test_screen() == ui::S_ROCK && view().rock_panel == kPanelTown,
+          "Enter on Kingsmere: its panel at once");
+    ui::render(view(), px.data(), W, H);
+    shot("menu_kingsmere", "bg_level.png");
     key(K_ESC);
     check(menu_test_screen() == ui::S_HUB && view().hub_sel == 4 && g_rock_saves == saves + 4,
-          "Esc: saved, back in the TRR menu on AI Companion");
+          "Esc: saved, back in the TRR menu on Kingsmere");
+    key(K_DOWN);
+    key(K_ENTER);
+    check(menu_test_screen() == ui::S_ROCK && view().rock_panel == kPanelAi,
+          "Enter on AI companion: the AI panel at once");
+    key(K_ESC);
+    check(menu_test_screen() == ui::S_HUB && view().hub_sel == hub_row(L"AI companion") && g_rock_saves == saves + 5,
+          "Esc: saved, back in the TRR menu on AI companion");
     key(K_DOWN);
     key(K_ENTER);
     check(menu_test_screen() == ui::S_CHEATS, "Enter on Cheats: the Cheats panel");
     ui::render(view(), px.data(), W, H);
-    check(click(ui::HIT_KEY, ui::KEY_ESC) && menu_test_screen() == ui::S_HUB && view().hub_sel == 5,
+    check(click(ui::HIT_KEY, ui::KEY_ESC) && menu_test_screen() == ui::S_HUB && view().hub_sel == hub_row(L"Cheats"),
           "Cheats' keys line: Esc clicked, back in the TRR menu on Cheats");
     v = view();
     check(ui::render(v, px.data(), W, H), "the TRR menu painted with Cheats chosen");
     shot("menu_hub_cheats", "bg_level.png");
 
     printf("13b. Panels within panels, the keys, F11, the right button\n");
-    key(K_UP, 4);
+    key(K_UP, 5);
     key(K_ENTER);
     key(K_W);
     check(view().rock_panel == kPanelWorld, "Graphics from the TRR menu, W: World");
@@ -1043,9 +1115,94 @@ int main() {
     check(view().rock_panel == kPanelHome && view().rock_sel == 8, "Esc: back in Lara's Home on that row");
     key(K_ESC);
     check(menu_test_screen() == ui::S_HUB && view().hub_sel == 3, "Esc: back in the TRR menu on Weather");
+    {   // the page Films, with somebody who says he has three
+        static films::MenuFilm film[3];
+        static int watched = -1;
+        film[0] = {{L"The Mountain", L"\ub4b7\uc0b0"}, {L"On the way into the Caves.", L"\ub3d9\uad74\ub85c \ub4e4\uc5b4\uac00\uae30 \uc804\uc5d0 \ub098\uc635\ub2c8\ub2e4."}, films::New, true, 2, -1, films::Ready};
+        film[1] = {{L"The Old Man's Story", L"\ub178\uc778\uc758 \uc61b\uc774\uc57c\uae30"}, {L"Before the Great Wall, the first time.", L"\ub9cc\ub9ac\uc7a5\uc131\uc5d0 \ucc98\uc74c \uac08 \ub54c \ub098\uc635\ub2c8\ub2e4."}, films::New, true, 0, -1, films::Ready};
+        film[2] = {{L"The Back Way In", L"\ub4b7\uae38"}, {L"Before the Great Wall.", L"\ub9cc\ub9ac\uc7a5\uc131\uc73c\ub85c \ub118\uc5b4\uac08 \ub54c \ub098\uc635\ub2c8\ub2e4."}, films::Own, false, 2, 1, films::NotSeen};
+        static const films::MenuSource source = {
+            [] { return 3; }, [](int i, films::MenuFilm* out) { if (i < 0 || i > 2) return false; *out = film[i]; return true; },
+            [](int i, int k, bool ko, wchar_t* out, int n) {
+                static const wchar_t* const name[2][2][2] = {{{L"With Callum", L"\uce98\ub7fc\uacfc \ud568\uaed8"}, {L"The first time", L"\ucc98\uc74c \ubcfc \ub54c"}},
+                                                             {{L"By helicopter", L"\ud5ec\ub9ac\ucf65\ud130\ub85c"}, {L"Over the crane", L"\ud06c\ub808\uc778\uc73c\ub85c"}}};
+                wcscpy_s(out, size_t(n), name[i == 2][k & 1][ko]);
+            },
+            [](int i, int shown) { film[i].shown = shown; }, [](int i, int k) { film[i].version = k; }, [](int i) { watched = i; }};
+        films::menu_source(&source);
+        check(!view().hub[5].hidden && view().hub[5].enabled && view().hub[5].key && wcscmp(view().hub[5].key, L"F") == 0, "with films the menu has the page, on F");
+        check(ui::render(view(), px.data(), W, H), "painted");
+        shot("menu_hub_films", "bg_level.png");
+        key(K_F);
+        v = view();
+        check(menu_test_screen() == ui::S_ROCK && v.rock_panel == kPanelFilms && v.rock_n == 8, "F: three films in eight rows; the one without versions has two");
+        check(v.rock[0].group && wcscmp(v.rock[0].group, L"The Mountain") == 0 && !v.rock[1].group && v.rock[3].group && wcscmp(v.rock[3].group, L"The Old Man's Story") == 0, "each under its title");
+        check(wcsstr(v.rock_desc, L"On the way into the Caves.") == v.rock_desc && wcscmp(v.rock[0].value, L"The new film") == 0, "when it comes, and that ours is shown");
+        ui::render(v, px.data(), W, H);
+        shot("menu_films", "bg_level.png");
+        key(K_RIGHT);
+        check(film[0].shown == films::Own && wcscmp(view().rock[0].value, L"The game's own") == 0 && view().rock[1].dim, "Right: the game's own; the version of ours fades");
+        key(K_LEFT);
+        key(K_LEFT);
+        check(film[0].shown == films::Neither && wcscmp(view().rock[0].value, L"Straight on") == 0, "Left twice: neither");
+        key(K_RIGHT);
+        key(K_DOWN);
+        key(K_LEFT);
+        check(film[0].version == 1 && wcscmp(view().rock[1].value, L"The first time") == 0, "the version: Left from 'as it comes' to the last");
+        key(K_RIGHT);
+        check(film[0].version == -1 && wcscmp(view().rock[1].value, L"As it comes") == 0, "and round again");
+        key(K_DOWN, 5);
+        key(K_UP);
+        check(view().rock_sel == 5, "the third film's first row");
+        key(K_LEFT);
+        check(film[2].shown == films::New, "where the game has none of its own there are two choices");
+        key(K_DOWN, 2);
+        check(view().rock[7].kind == 4 && view().rock[7].dim && wcscmp(view().rock[7].value, L"Not seen yet") == 0 && wcsstr(view().rock_desc, L"Once you have seen it"), "one not seen yet cannot be watched, and says so");
+        ui::render(view(), px.data(), W, H);
+        shot("menu_films_unseen", "bg_level.png");
+        key(K_ENTER);
+        check(watched == -1 && menu_test_screen() == ui::S_ROCK, "Enter there does nothing");
+        film[2].watch = films::NotHere;
+        check(view().rock[7].kind == 4 && view().rock[7].dim && wcscmp(view().rock[7].value, L"Not here") == 0 && wcsstr(view().rock_desc, L"at Lara's Home"), "one that plays at Home says so while she is elsewhere, swims or drives");
+        shot("menu_films_elsewhere", "bg_level.png");
+        key(K_ENTER);
+        check(watched == -1 && menu_test_screen() == ui::S_ROCK, "and Enter does nothing there either");
+        key(K_UP, 5);
+        check(view().rock_sel == 2 && view().rock[2].kind == 6, "the first film's button");
+        key(K_LEFT);
+        check(watched == -1, "Left on a button does nothing");
+        key(K_ENTER);
+        check(watched == 0 && menu_test_screen() == ui::S_NONE && !menu_holds_game(), "Enter: the film is asked for, the menu is gone, the game goes on");
+        {   // a dozen: the list moves, the chosen row is always on the page
+            static const films::MenuSource many = {
+                [] { return 12; }, [](int i, films::MenuFilm* out) { if (i < 0 || i > 11) return false; *out = film[i % 3]; swprintf_s(out->title[0], L"Film %d", i + 1); return true; },
+                source.version_name, [](int, int) {}, [](int, int) {}, [](int) {}};
+            films::menu_source(&many);
+            key(K_CHEATS);
+            key(K_F);
+            const int rows = view().rock_n;
+            bool there = rows == 32;
+            for (int i = 0; i < rows; ++i, key(K_DOWN)) {
+                ui::render(view(), px.data(), W, H);
+                float rx = 0, ry = 0;
+                const bool found = point(ui::HIT_ROCK, view().rock_sel, ui::PART_ROW, &rx, &ry);
+                there = there && found;
+                if (i == 1) shot("menu_films_many_1", "bg_level.png");
+                if (i == 13) shot("menu_films_many_13", "bg_level.png");
+                if (i == 31) shot("menu_films_many_31", "bg_level.png");
+            }
+            check(there, "twelve films in 32 rows: whatever is chosen is on the page");
+            key(K_ESC, 3);
+        }
+        films::menu_source(nullptr);
+        key(K_CHEATS);
+        check(menu_test_screen() == ui::S_HUB && view().hub[5].hidden, "without films it is gone again");
+        for (int i = 0; i < 8 && view().hub_sel != 3; ++i) key(K_DOWN);
+        check(view().hub_sel == 3, "and Down passes over it");
+    }
     struct { int k; const wchar_t* row; int screen, panel; } direct[] = {
         {K_G, L"Graphics", ui::S_ROCK, kPanelGraphics}, {K_W, L"World", ui::S_ROCK, kPanelWorld},
-        {K_H, L"Weather", ui::S_ROCK, kPanelHome},      {K_A, L"AI Companion", ui::S_ROCK, kPanelAi},
+        {K_H, L"Weather and time", ui::S_ROCK, kPanelHome},      {K_A, L"AI companion", ui::S_ROCK, kPanelAi}, {K_K, L"Kingsmere", ui::S_ROCK, kPanelTown},
         {K_OPTIONS, L"Features", ui::S_CUSTOMIZE, -1},
     };
     bool direct_ok = true;
@@ -1055,7 +1212,7 @@ int main() {
         key(K_ESC);
         direct_ok = direct_ok && opened && menu_test_screen() == ui::S_HUB && view().hub_sel == hub_row(d.row);
     }
-    check(direct_ok, "G, W, H, A and Home in the TRR menu: their panels at once, Esc back on their rows");
+    check(direct_ok, "G, W, H, K, A and Home in the TRR menu: their panels at once, Esc back on their rows");
     saves = g_rock_saves;
     key(K_G);
     key(K_CHEATS);
@@ -1107,6 +1264,8 @@ int main() {
     ui::render(view(), px.data(), W, H);
     menu_test_mouse(hx, hy, 0, 0, -1);
     check(view().hub_sel == 4, "the wheel down: the next row");
+    menu_test_mouse(hx, hy, 0, 0, -1);
+    check(view().hub_sel == hub_row(L"AI companion"), "and again: AI companion");
     ui::render(view(), px.data(), W, H);
     check(click(ui::HIT_KEY, ui::KEY_ESC) && menu_test_screen() == ui::S_NONE, "Esc clicked in the TRR menu: closed");
 
@@ -1114,23 +1273,23 @@ int main() {
     menu_test_setup(mods, nmods);
     key(K_CHEATS);
     v = view();
-    check(v.hub[0].enabled && !v.hub[1].enabled && !v.hub[2].enabled && !v.hub[3].enabled && v.hub[4].enabled &&
-              v.hub[5].enabled,
-          "Graphics, World and Weather greyed; Features, AI Companion and Cheats not");
+    check(v.hub[0].enabled && !v.hub[1].enabled && !v.hub[2].enabled && !v.hub[3].enabled && !v.hub[4].enabled && v.hub[6].enabled &&
+              v.hub[7].enabled,
+          "Graphics, World, Weather and Kingsmere greyed; Features, AI companion and Cheats not");
     check(wcsstr(v.hub[1].desc, L"[rock] enabled=0") && v.hub[1].key == nullptr && v.hub[1].status[0] == 0,
           "a greyed row says why, without a key or a status");
-    check(v.hub_sel == 4, "still on AI Companion");
+    check(v.hub_sel == hub_row(L"AI companion"), "still on AI companion");
     key(K_UP);
-    check(view().hub_sel == 0, "Up from AI Companion: Features (the greyed rows skipped)");
+    check(view().hub_sel == 0, "Up from AI companion: Features (the greyed rows skipped)");
     key(K_DOWN);
-    check(view().hub_sel == 4, "Down from Features: AI Companion");
+    check(view().hub_sel == hub_row(L"AI companion"), "Down from Features: AI companion");
     key(K_G);
     key(K_H);
     check(menu_test_screen() == ui::S_HUB, "G, H: nothing (their panels cannot open)");
     ui::render(view(), px.data(), W, H);
     point(ui::HIT_HUB, 2, ui::PART_ROW, &hx, &hy);
     menu_test_mouse(hx, hy, 1, 1, 0);
-    check(menu_test_screen() == ui::S_HUB && view().hub_sel == 4, "a click on a greyed row: nothing");
+    check(menu_test_screen() == ui::S_HUB && view().hub_sel == hub_row(L"AI companion"), "a click on a greyed row: nothing");
     v = view();
     ui::render(v, px.data(), W, H);
     shot("menu_hub_no_graphics", "bg_level.png");
@@ -1138,7 +1297,7 @@ int main() {
     saves = g_rock_saves;
     key(K_ENTER);
     check(menu_test_screen() == ui::S_ROCK && view().rock_panel == kPanelAi,
-          "Enter on AI Companion: the AI panel (it needs no Graphics mod)");
+          "Enter on AI companion: the AI panel (it needs no Graphics mod)");
     key(K_G);
     key(K_W);
     key(K_H);

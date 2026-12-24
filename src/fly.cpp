@@ -8,9 +8,10 @@
 // Oxygen is topped up so she never drowns. Turning it off simply stops flagging the
 // room, and the engine's own logic makes her fall to the floor.
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 uint16_t* g_flag_ptr = nullptr;  // room flags we modified this tick
@@ -78,6 +79,6 @@ void fly_post() {
 
 }  // namespace
 
-Mod fly_mod = {"fly", "Fly Mode (swim anywhere)", fly_init, fly_pre, fly_post, nullptr, false, false};
+Mod fly_mod = {"fly", "Fly Mode (swim anywhere)", fly_init, fly_pre, fly_post, nullptr, false, false, BOTH_ON_FOOT};
 
 }  // namespace trmod

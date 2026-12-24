@@ -9,6 +9,7 @@
 #include <windows.h>
 
 #include "vehicle_garage.h"
+#include "pace.h"
 
 #include <algorithm>
 #include <atomic>
@@ -878,29 +879,29 @@ float estimate_finish_height_u(float car_x_u, float car_z_u) {
 const ActivityDef kBuiltInActivities[] = {
     // 0..2: Built-in Checkpointed Time Trials (first-clear full purse, 40% repeat + 60% improvement)
     {
-        0, ActivityKind::TimeTrial, "A37 Country Loop", 6,
+        0, ActivityKind::TimeTrial, "A37, Gate to Kingsmere", 6,
         {
-            {23.5f, 268.0f, 4.5f},
-            {23.5f, 340.0f, 4.5f},
-            {23.5f, 416.0f, 4.5f},
-            {38.5f, 447.0f, 4.5f}, // true A37 North Bend apex
-            {53.5f, 355.0f, 4.5f},
-            {38.0f, 260.5f, 4.5f}
+            {92.1f, 105.8f, 4.5f},
+            {70.2f, 181.1f, 4.5f},
+            {30.3f, 256.4f, 4.5f},
+            {98.1f, 311.0f, 4.5f}, // before the lighthouse bend
+            {41.8f, 416.3f, 4.5f}, // the lay-by on the ridge
+            {24.6f, 450.9f, 4.5f}
         },
-        2700, 2100, 1650,
+        1740, 1320, 1020,
         15000, 30000, 50000
     },
     {
-        1, ActivityKind::TimeTrial, "Seafront & Market Sprint", 6,
+        1, ActivityKind::TimeTrial, "Sands to Lighthouse Sprint", 6,
         {
-            {166.0f, 212.0f,  4.5f},
-            {166.0f, 170.0f,  4.5f},
-            {133.0f, 156.75f, 4.5f},
-            {89.5f,  152.0f,  4.5f},
-            {89.5f,  88.0f,   4.5f},
-            {23.5f,  86.5f,   4.5f}
+            {164.0f, 166.5f, 4.5f},
+            {120.0f, 171.4f, 4.5f},
+            {70.2f,  181.1f, 4.5f},
+            {30.3f,  256.4f, 4.5f},
+            {98.1f,  311.0f, 4.5f},
+            {138.0f, 330.4f, 4.5f}
         },
-        2400, 1800, 1350,
+        1650, 1230, 930,
         15000, 30000, 50000
     },
     {
@@ -915,51 +916,51 @@ const ActivityDef kBuiltInActivities[] = {
             {163.5f, 52.0f, 4.0f},
             {158.0f, 35.5f, 5.0f}
         },
-        3000, 2340, 1800,
+        2340, 1830, 1410,
         15000, 30000, 50000
     },
     // 3..4: Timed Courier Runs (GBP 80-220 + 40% intact-cargo bonus when damage rise < 5%)
     {
-        3, ActivityKind::Courier, "Harbour Fragile Parcel", 4,
+        3, ActivityKind::Courier, "Mill Flour, Handle with Care", 4,
         {
-            {166.0f, 188.5f,  4.5f},
-            {133.0f, 156.75f, 4.5f},
-            {23.5f,  86.5f,   4.5f},
-            {75.5f,  42.0f,   4.5f}
+            {-8.0f, 171.0f, 4.5f},
+            {43.2f, 208.5f, 4.5f},
+            {88.3f, 135.2f, 4.5f},
+            {75.5f, 42.0f,  4.5f}
         },
-        2400, 1800, 1350,
+        1740, 1290, 960,
         8000, 14000, 22000
     },
     {
-        4, ActivityKind::Courier, "A37 Inn Cellar Run", 4,
+        4, ActivityKind::Courier, "Pippin Fold Cider Run", 4,
         {
-            {23.5f, 86.5f,  4.5f},
-            {6.5f,  162.6f, 4.5f},
-            {23.5f, 268.0f, 4.5f},
-            {56.0f, 275.5f, 4.5f}
+            {12.0f, 279.0f, 4.5f},
+            {30.3f, 256.4f, 4.5f},
+            {88.3f, 135.2f, 4.5f},
+            {89.5f, 84.0f,  4.5f}
         },
-        2700, 2100, 1500,
+        1890, 1470, 1050,
         10000, 16000, 22000
     },
     // 5..6: Hackney Taxi Fares (GBP 40-90)
     {
-        5, ActivityKind::TaxiFare, "Station to Esplanade Fare", 3,
+        5, ActivityKind::TaxiFare, "Church to Sands Fare", 3,
         {
-            {23.5f,  86.5f,   4.5f},
-            {133.0f, 156.75f, 4.5f},
-            {166.0f, 188.5f,  4.5f}
+            {92.1f,  105.8f, 4.5f},
+            {84.8f,  149.2f, 4.5f},
+            {164.0f, 166.5f, 4.5f}
         },
-        2100, 1500, 1050,
+        1560, 1110, 780,
         4000, 6500, 9000
     },
     {
-        6, ActivityKind::TaxiFare, "Inn to Manor Gate Fare", 3,
+        6, ActivityKind::TaxiFare, "Lighthouse to Manor Gate Fare", 3,
         {
-            {6.5f,  162.6f, 4.5f},
+            {138.0f, 330.4f, 4.5f},
             {89.5f, 84.0f,  4.5f},
             {74.0f, 40.5f,  4.5f}
         },
-        2100, 1500, 1050,
+        1560, 1110, 780,
         4500, 7000, 9000
     }
 };
@@ -973,7 +974,7 @@ const BaySpot kManorBays[kGarageBays] = {
     {78.125f, 46.80f, 2560.0f, 180.0f, 81}
 };
 
-const BaySpot kCoachworksBay = {60.00f, 275.50f, 2560.0f, 270.0f, 174};
+const BaySpot kCoachworksBay = {74.00f, 43.00f, 2560.0f, 180.0f, 77};
 
 void garage_init_default(GarageData& g) {
     g = GarageData{};
@@ -1400,8 +1401,16 @@ bool garage_save_file(const wchar_t* prod_path, const GarageData& g, bool testin
         return false;
     }
 
-    if (!MoveFileExW(unique_tmp.c_str(), target.canonical_file.c_str(),
-                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+    // A scanner or a backup that looks at the file for a moment is no reason to give up the garage for the whole run.
+    BOOL moved = FALSE;
+    for (int attempt = 0; attempt < 10 && !moved; ++attempt) {
+        if (attempt) Sleep(20);
+        moved = MoveFileExW(unique_tmp.c_str(), target.canonical_file.c_str(),
+                            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+        const DWORD why = GetLastError();
+        if (!moved && why != ERROR_SHARING_VIOLATION && why != ERROR_ACCESS_DENIED && why != ERROR_LOCK_VIOLATION) break;
+    }
+    if (!moved) {
         DeleteFileW(unique_tmp.c_str());
         latch_session_path(target.canonical_file);
         g.read_only = true;
@@ -2119,6 +2128,25 @@ bool garage_tow_flooded(GarageData& g, int bay, const VehicleDef& def, HealthSta
     return true;
 }
 
+bool garage_heirloom(GarageData& g, const VehicleDef& def, int want, const uint8_t paint[3]) {
+    if (g.read_only || def.rarity != Rarity::OneOff || one_off_state(g, def.id) != 0 || one_off_is_world_live(g, def.id)) return false;
+    for (const OwnedSlot& s : g.bays) if (s.occupied && !std::strcmp(s.def_id, def.id)) return false;
+    for (int i = -1; i < kGarageBays; ++i) {
+        const int bay = i < 0 ? want : i;
+        if (bay < 0 || bay >= kGarageBays || g.bays[bay].occupied) continue;
+        if (!set_one_off_state(g, def.id, 1)) return false;
+        OwnedSlot& slot = g.bays[bay];
+        reset_bay_to_spot(slot, bay);
+        slot.occupied = true;
+        slot.insured = true;
+        copy_fixed_str(slot.def_id, sizeof(slot.def_id), def.id);
+        std::memcpy(slot.paint, paint, 3);
+        bump_bay_gen(g, bay);
+        return true;
+    }
+    return false;
+}
+
 bool garage_buy_one_off_cover(GarageData& g, int bay, const VehicleDef& def) {
     if (!valid_bay_def_match(g, bay, def)) return false;
     OwnedSlot& car = g.bays[bay];
@@ -2192,8 +2220,20 @@ bool garage_recover_wreck(GarageData& g, int bay, const VehicleDef& def, HealthS
 }
 
 int built_in_activities(const ActivityDef** out_list) {
-    if (out_list) *out_list = kBuiltInActivities;
-    return static_cast<int>(sizeof(kBuiltInActivities) / sizeof(kBuiltInActivities[0]));
+    constexpr int n = static_cast<int>(sizeof(kBuiltInActivities) / sizeof(kBuiltInActivities[0]));
+    // Whoever has made the vehicles slower (vehicle_speed in trr.ini) gets the time for it; who has made them faster, nothing taken off.
+    static ActivityDef list[n];
+    static float made_for = 0.0f;
+    const float share = (std::min)(1.0f, speeds::chosen().load());
+    if (made_for != share) {
+        for (int i = 0; i < n; ++i) {
+            list[i] = kBuiltInActivities[i];
+            for (int* t : {&list[i].bronze_ticks, &list[i].silver_ticks, &list[i].gold_ticks}) *t = static_cast<int>(static_cast<float>(*t) / share);
+        }
+        made_for = share;
+    }
+    if (out_list) *out_list = list;
+    return n;
 }
 
 void activity_start(ActivityState& a, const ActivityDef& def, float current_damage_ratio) {

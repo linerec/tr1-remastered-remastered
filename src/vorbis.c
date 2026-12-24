@@ -3,6 +3,7 @@
    mono or stereo. Its own warnings are not ours to fix. */
 #define STB_VORBIS_NO_STDIO
 #define STB_VORBIS_NO_PUSHDATA_API
+#define STB_VORBIS_NO_COMMENTS       // (nobody asks for them, and a damaged length would have 2 GB reserved and written)
 #define STB_VORBIS_MAX_CHANNELS 2
 #pragma warning(push, 0)
 #include "stb_vorbis.c"

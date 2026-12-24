@@ -109,9 +109,12 @@ int main() {
     s.active = false;
     check(render(mix,s,8820,1500).back() == 0, "title, disabled and other-game state silence");
     s.active = true; render(mix,s,8820,1500);
-    check(render(mix,s,100,1500,30000).back() == 32767, "positive saturation");
+    const int full = render(mix,s,100,1500,30000).back();
+    check(full > 31500 && full < 32700, "what is too much bends towards the top and does not reach it");
     Bank negative = bed(constant(-12000)); Mixer neg; State ns = state(negative); render(neg,ns,22050);
-    check(render(neg,ns,100,1000,-30000).back() == -32768, "negative saturation");
+    const int low = render(neg,ns,100,1000,-30000).back();
+    check(low < -31500 && low > -32700, "and towards the bottom");
+    s.active = false; Mixer still; check(render(still,s,100,1500,31000).back() == 31000, "without a sound of ours the game's own is left as it is"); s.active = true;
 
     Clip seam = constant(0,44100,1,4410);
     for (size_t i = 0; i < seam.pcm.size(); ++i) seam.pcm[i] = static_cast<int16_t>(-12000 + 24000 * static_cast<int>(i) / 4409);
@@ -280,10 +283,12 @@ int main() {
         w.scene=sc::Phone;
         check(director.update(w,3,all)==sc::Phone,"phone starts immediately");
         w.scene=sc::Cheque;
-        check(director.update(w,4,all)==sc::Cheque,"inn score follows the scene");
+        check(director.update(w,4,all)==sc::Cheque,"cafe score follows the scene");
         check(director.update(w,5,1u<<sc::City)==sc::Quiet,"absent story recording leaves original cue alone");
-        w={}; w.room=120; w.x=24; w.z=92;
-        check(director.update(w,6,all)==sc::Market,"walking through Westborough");
+        w={}; w.room=253; w.x=24; w.z=788;
+        check(director.update(w,6,all)==sc::Market,"on foot by Kingsmere's market cross");
+        w.x=90; w.z=820;
+        check(sc::Director{}.choose(w,6)==sc::Quiet,"elsewhere on foot the town has its own sounds");
         w.driving=true; w.speed=82;
         check(director.update(w,7,all)==sc::Market && director.update(w,67,all)==sc::City,"stable driving switches music");
         w.nightRain=true;
@@ -313,11 +318,28 @@ int main() {
             s1.cue=sc::City;
             auto cross=render(mx,s1,44100);
             check(cross.front()>7900 && cross.back()<-7900 && jump(cross)<10,"crossfade without clicks");
+            mx.take_music_starts();
+            s1.carRadio=true;
+            auto off=render(mx,s1,6000);
+            check(off.front()<-7900 && off.back()==0 && jump(off)<10 && !peak(render(mx,s1,4096)),"car radio silences score smoothly");
+            s1.carRadio=false;
+            auto back=render(mx,s1,21000);
+            check(back.front()==0 && back.back()<-7900 && jump(back)<10 && !mx.take_music_starts(),"radio off restores score without a restart");
             s1.dialogue=true;
             const int duck=render(mx,s1,44100).back();
             check(duck<-4000 && duck>-4250,"conversation lowers the music");
             s1.music=0;
             check(peak(render(mx,s1,44100))>0 && peak(render(mx,s1,4096))==0,"music slider mutes the score");
+        }
+        {
+            Bank amb=bed(constant(2300));
+            amb.entries.front().music=true;   // wind and water can share the music volume slider
+            State radio=state(amb);
+            radio.carRadio=true;
+            Mixer mx;
+            check(render(mx,radio,44100).back()>2200,"car radio leaves unscored music-bus ambience audible");
+            amb.entries.front().music=false;
+            check(render(mx,radio,4096).back()>2200,"car radio leaves effects audible");
         }
         Bank invalid;
         parse("[bed wrong]\nscore=bad\nfile=a.ogg\n[level]\nlevel=1\n[bed other]\nscore=city\nfile=a.ogg\n","bad.sound",invalid);

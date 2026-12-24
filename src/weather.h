@@ -1,5 +1,5 @@
 // The weather and the hour the player chose (Customize, [weather] in trr.ini, the test channel), laid over
-// Westborough's own forecast and clock (home_weather.h, home_daylight.h). Header only; every value is an atomic, so
+// the year's weather and the town's clock (home_weather.h, home_daylight.h). Header only; every value is an atomic, so
 // the render thread, the sound thread and the game thread may all read. tick() belongs to the render thread.
 #pragma once
 #include <atomic>
@@ -8,7 +8,7 @@
 
 namespace trmod { namespace weather {
 enum Kind : int { Clear = 0, Rain = 1, Snow = 2 };
-constexpr int kAuto = 3;                       // the forecast decides (rain showers; it never snows by itself)
+constexpr int kAuto = 3;                       // the day decides (year_air.h)
 constexpr float kHours[5] = {-1.f, 7.f, 12.5f, 18.6f, 23.f};   // Auto, Morning, Noon, Evening, Night
 
 struct State {
@@ -18,8 +18,12 @@ struct State {
     std::atomic<int> applied{kAuto};
     std::atomic<int> time{0};                  // index into kHours
     std::atomic<float> rain{0}, snow{0}, wet{0}, cover{0};
+    std::atomic<float> pools{0};                // 0..1 how much water stands: slow to gather, slower to go
     std::atomic<float> shown{-1.f};            // the hour on show while the player's choice is in force (-1: the clock)
-    std::atomic<float> forecast_rate{0}, forecast_wet{0};
+    std::atomic<float> forecast_rate{0}, forecast_wet{0}, forecast_snow{0}, forecast_cover{0};
+    std::atomic<float> cloud{0}, fog{0}, wind{.2f}, from_x{-.7f}, from_z{-.7f};    // as the day has them, whatever falls
+    std::atomic<float> low{0}, fret{1};          // mist on the water; how far the sea's fog has come in (year_air.h)
+    std::atomic<bool> hurry{false};            // the date was changed: everything at once
     // the Lara's Home panel's settings
     std::atomic<float> strength{1.f};          // how hard the rain or the snow the player chose falls (0.1..1)
     std::atomic<int> speed{1};                 // how fast it all changes: 0 slow, 1 natural, 2 fast, 3 at once
@@ -46,11 +50,13 @@ inline void set_tracks(bool on) { state().tracks.store(on, std::memory_order_rel
 inline void clear_ground() {
     state().cover.store(0.f, std::memory_order_relaxed);
     state().wet.store(0.f, std::memory_order_relaxed);
+    state().pools.store(0.f, std::memory_order_relaxed);
 }
 
 inline float rain() { return state().rain.load(std::memory_order_relaxed); }         // 0..1 falling now
 inline float snow() { return state().snow.load(std::memory_order_relaxed); }         // 0..1 falling now
 inline float wet() { return state().wet.load(std::memory_order_relaxed); }           // 0..1 ground wetness
+inline float pools() { return state().pools.load(std::memory_order_relaxed); }       // 0..1 standing water
 inline float snow_cover() { return state().cover.load(std::memory_order_relaxed); }  // 0..1 snow lying
 inline Kind kind() {
     const int m = mode();
@@ -68,10 +74,17 @@ inline void set_time(float hour) {
 }
 
 // The forecast's rain as it is now (Auto follows it). Fed by the render thread before tick().
-inline void feed(float rate, float water) {
+inline void feed(float rate, float water, float snow_ = 0.f, float lying = 0.f) {
     state().forecast_rate.store(rate, std::memory_order_relaxed);
     state().forecast_wet.store(water, std::memory_order_relaxed);
+    state().forecast_snow.store(snow_, std::memory_order_relaxed);
+    state().forecast_cover.store(lying, std::memory_order_relaxed);
 }
+// Cloud without rain, fog and wind. A sky the player chose is the sky he chose; the wind is the day's all the same.
+inline float cloud() { return mode() == kAuto ? state().cloud.load(std::memory_order_relaxed) : 0.f; }
+inline float fog() { return mode() == kAuto ? state().fog.load(std::memory_order_relaxed) : 0.f; }
+inline float low() { return mode() == kAuto ? state().low.load(std::memory_order_relaxed) : 0.f; }
+inline float wind() { return state().wind.load(std::memory_order_relaxed); }
 
 inline float toward(float x, float goal, float step) {
     return x < goal ? std::fmin(goal, x + step) : std::fmax(goal, x - step);
@@ -83,14 +96,14 @@ inline void tick(float dt, int m = mode()) {
     if (!(dt > 0)) return;
     if (dt > 0.25f) dt = 0.25f;
     static const float kPace[kSpeeds] = {.35f, 1.f, 4.f, 1e4f};   // (at once: every goal reached in this tick)
-    dt *= kPace[speed()];
     State& s = state();
+    dt *= s.hurry.exchange(false) ? 1e4f : kPace[speed()];
     const float str = strength();
     float r = s.rain.load(std::memory_order_relaxed), n = s.snow.load(std::memory_order_relaxed);
     float w = s.wet.load(std::memory_order_relaxed), c = s.cover.load(std::memory_order_relaxed);
     if (m == kAuto) {
         r = toward(r, s.forecast_rate.load(std::memory_order_relaxed), dt / 3.f);
-        n = toward(n, 0.f, dt / 5.f);
+        n = toward(n, s.forecast_snow.load(std::memory_order_relaxed), dt / 5.f);
         w = toward(w, s.forecast_wet.load(std::memory_order_relaxed), dt / 6.f);
     } else {
         r = toward(r, m == Rain ? str : 0.f, dt / 4.f);
@@ -98,9 +111,17 @@ inline void tick(float dt, int m = mode()) {
         if (r > 0.05f) w = toward(w, 1.f, dt * r / 18.f);          // soaked after some 18 s of full rain
         else w = toward(w, c > 0.2f ? 0.15f : 0.f, dt / (n > 0.05f ? 25.f : 90.f));   // dries in a minute and a half
     }
-    if (n > 0.05f) { if (c < str) c = toward(c, str, dt * n / 45.f); }   // a full cover after some 45 s of snow
+    const float lying = s.forecast_cover.load(std::memory_order_relaxed);
+    if (m == kAuto) {                                            // what lies is the day's too; a May flurry only greys the grass
+        const float goal_ = std::fmax(lying, n > 0.05f ? .10f : 0.f);
+        c = toward(c, goal_, dt / (goal_ > c ? 12.f : 20.f));
+    } else if (n > 0.05f) { if (c < str) c = toward(c, str, dt * n / 45.f); }   // a full cover after some 45 s of snow
     else c = toward(c, 0.f, dt * (r > 0.05f ? 1.f / 20.f : 1.f / 120.f));
     if (c > 0 && n <= 0.05f) w = std::fmax(w, std::fmin(0.6f, c));   // melting snow leaves the ground wet
+    {   // Water runs together only once the ground is soaked, and stands when the tar round it is dry again.
+        const float p = s.pools.load(std::memory_order_relaxed);
+        s.pools.store(r > .05f && w > .5f ? toward(p, std::fmin(1.f, .25f + r), dt * r / 45.f) : toward(p, 0.f, dt / 260.f), std::memory_order_relaxed);
+    }
     s.rain.store(r, std::memory_order_relaxed); s.snow.store(n, std::memory_order_relaxed);
     s.wet.store(w, std::memory_order_relaxed); s.cover.store(c, std::memory_order_relaxed);
 
@@ -131,14 +152,14 @@ inline Fall effective(int ticks) {
     if (scene >= 0 || test != Mode::Auto) return current(ticks, test);
     return Fall{rain(), wet()};
 }
-// The clock the light is taken from: a scene's own hour, the player's, or the town's.
+// The clock the light is taken from: the player's own choice wins in every scene, as the weather's does; then a scene's hour, then
+// the town's. (A scene's hour came first: with Night chosen, the telephone in the study lit up an afternoon and rang off into night.)
 inline int light_ticks(int ticks) {
     float h = test_hour().load(std::memory_order_relaxed);
     if (h < 0) {
-        const int scene = exposure().load();
-        if (scene >= 0) return scene;
         h = state().shown.load(std::memory_order_relaxed);
-        if (h < 0) return ticks;
+        const int scene = exposure().load();
+        if (h < 0) return scene >= 0 ? scene : ticks;
     }
     int t = static_cast<int>((h * 60.f - 480.f) * 90.f);
     if (t < 0) t += 1440 * 90;

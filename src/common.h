@@ -3,10 +3,13 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <cstdint>
+#include <atomic>
+#include <string>
+#include "shortage.h"
 
 // Release version: shown in the menu title and trr.log; package.ps1 reads it for the zip name.
-#define TRMOD_VERSION "3.0.0"
-#define TRMOD_VERSION_W L"3.0.0"
+#define TRMOD_VERSION "4.0.0"
+#define TRMOD_VERSION_W L"4.0.0"
 
 namespace trmod {
 
@@ -21,6 +24,7 @@ bool cfg_testing();   // a trr_test.ini is there
 namespace testctl {
 // Set once during proxy startup, before the input/UI threads start.
 inline bool& background_window() { static bool on = false; return on; }
+void shot(const char* path, bool ui = false);
 }
 int  cfg_int(const wchar_t* section, const wchar_t* key, int def);
 UINT cfg_vk(const wchar_t* section, const wchar_t* key, const wchar_t* def_name);
@@ -37,6 +41,7 @@ void beep_async(int freq_hz);  // short non-blocking tone, used as toggle feedba
 // A toggleable mod. pre() runs right before the original LaraControl on every game tick,
 // post() right after it (reverse order). `on` is flipped from the menu thread, so mods must
 // treat it as a hint and keep pre/post self-consistent (e.g. always restore in post()).
+enum Games : uint8_t { ONE_GAME, BOTH_GAMES, BOTH_ON_FOOT };   // Tomb Raider I alone; the second too (engine.h), there not in a vehicle
 struct Mod {
     const char* name;           // ini section, e.g. "fly"
     const char* label;          // text shown in the menu
@@ -46,6 +51,7 @@ struct Mod {
     void (*on_toggle)(bool on); // optional, called from the menu thread
     volatile bool on;           // runtime state
     bool available;             // set by the proxy from init()
+    Games games = ONE_GAME;
 };
 
 extern Mod fly_mod;
@@ -82,6 +88,11 @@ extern Mod bike_mod;        // bike.cpp: the motorbike of a level that has one (
 // (0 nothing, 1 get on, 2 get off); do it; the level is over.
 bool bike_riding();
 int bike_offer();
+bool bike_offer_at(float& x, float& z);     // while that says 1 or 4: where it lies, seen from her
+unsigned pad_cross();                       // the pad's cross alone, not the stick: 1 up 2 down 4 left 8 right
+bool two_riding(float* half = nullptr, float* length = nullptr);    // on a motorcycle, moped or bicycle of the city; its size
+const wchar_t* two_prompt(bool ko);
+bool bike_stopping();                   // the action key was pressed on the move: she brakes and gets off then
 bool cycle_prompt();
 bool cycle_intro(bool allowed);
 bool estate_car_prompt();
@@ -93,6 +104,30 @@ void bike_level_end();
 bool quest_camera(int* x, int* y, int* z, int* tx, int* ty, int* tz);
 // quest.cpp: a talk is playing (or its camera is still easing back): hide the crosshair, the minimap. Any thread.
 bool quest_scene_on();
+bool quest_afoot();                          // she stands, walks or runs on the ground: alive, in no car, on no bus, not in the water. Game thread
+// quest.cpp: she is on her marks in a staged house of Kingsmere, and nothing else may move her. Game thread.
+bool quest_staged();
+// quest.cpp: it goes black, she stands somewhere else, `words` say how, and it is light again (carried.inl): out of a yard nobody
+// opens to her, out of a wedged car, the morning after. Game thread. False: a scene has the stage, or she is being carried.
+struct Carry {
+    double x = 0, z = 0;                // level blocks
+    int y = 0;                          // about her feet's height there, level units
+    float yaw = 0;                      // degrees, 0 = +z, 90 = +x
+    float hour = -1;                    // the town's clock goes on to it; -1: not
+    int minutes = 0;                    // or by so many, days if need be
+    int health = 0;                     // hit points then; 0: as they are
+    int black = 700;                    // so long it stays dark, ms
+    std::wstring words;
+    void (*in_the_dark)() = nullptr;    // called before she is put there: her ride ends
+};
+bool quest_carry(const Carry& c);
+bool quest_carrying();                  // from the first dark tick until she can walk again
+bool quest_drive_offer();               // the garage key would skip the drive now (skip_drive.inl)
+namespace roads { struct Point; }
+bool ride_trip(uint8_t* lara, const roads::Point* p);   // bike.cpp: she and what she rides stand there, at rest; null: could they be moved so?
+// quest.cpp: Natla's man waits in the cafe, or she has not hired anybody yet: the house is open day and night, its keeper
+// is behind the counter and nobody has the corner table. Any thread.
+bool quest_commission();
 void quest_test_follow(int item, int ticks, int dx=-530, int dy=-485, int dz=-1480);
 void quest_test_town(const char* cmd);
 bool quest_in_korean();   // quest.cpp: the talks' language now, for the vehicles' own lines
@@ -101,7 +136,38 @@ bool quest_test_gesture(const char* name);   // trr_test.ini only, a named gestu
 bool quest_test_playclip(const char* kind, const char* id, int start_frame); // trr_test.ini only: mot/pdp/stop
 // quest.cpp: the quest flags (live for the level session), for code that sets them itself. Game thread.
 bool quest_flag(const char* name);
+void quest_blink();                   // a quarter of a second of black over the game (quest.h: BLINK_DARK ...); it plays on, no key is lost
+bool quest_is_dark();                 // nothing is to be seen just now
+bool quest_knows(const char* name);   // as a condition in a .quest file: "campaign", "gate_open", ...
 void quest_set_flag(const char* name, bool on);
+// quest.cpp: she walks out of Home and the stage stays in memory (stages.cpp): what was asked and told is kept, the
+// barriers' floors are given back; and she comes back. Game thread, Home live, before she goes and after she came.
+// lara_hd.cpp: Lara's outfit with several stages in memory. Game thread.
+void lara_hd_tidy(bool all);
+bool lara_hd_wear(int outfit);
+bool lara_hd_outfit(int outfit);     // the same in a level of the game's own way: Home, and where a quest dresses her
+int lara_hd_wears();
+// What a film puts into her hands, by name (pistol, uzi, magnum, shotgun, flare; anything else: nothing). armed: pistols in her holsters
+// as long as they are not in her hands. over(): her own again; armed: the pistols stay in the holsters.
+void lara_hd_holds(const char* right, const char* left, bool armed);
+void lara_hd_holds_over(bool armed);
+// Her braid, which goes by its own rules through a hood and a cape: away for a film's shot, and back. forget(): the level ends under the film.
+void lara_hd_braid(bool there);
+void lara_hd_pack(bool there);       // and the rucksack of the outfit she wears (posture_skin.h)
+int lara_hd_number(const char* name);     // TR1_CLASSIC, 7 ..: which outfit that is, 0 if none
+std::string lara_hd_file(int outfit = 0);     // the name of the model she wears: OUTFIT_TR1_CLASSIC ...; or of that outfit
+int picture_tier();                  // rock.cpp: the quality of pictures in force, Auto's choice included: 0 low .. 3 ultra
+float sound_volume(bool music);      // the player's two sliders, 0..1; any thread
+void lara_hd_leaves();
+void lara_hd_returns();
+void quest_leaves_home();
+void quest_comes_home(bool anew = false);     // anew: Home is loaded, not taken up again
+void quest_prompt(const wchar_t* text);       // the prompt line while another game is on (stage_two.inl); L"": none
+inline std::atomic<bool>& supply_boat() { static std::atomic<bool> goes{false}; return goes; }   // to Natla's island (quest.cpp): no card on its board
+namespace city { double game_loudness(); }     // a test: dB of what the exe itself has played since the last call (city_ears.cpp)
+inline bool& other_game() { static bool on = false; return on; }   // Tomb Raider II is being played inside this one
+std::string quest_home_state();               // what Home knew when she went, as text for the stages' files; "": nothing, or she is there
+void quest_home_state(const std::string& s);
 // quest.cpp: item `item` is an NPC of the quests (the map must not mark it, whatever object slot it uses). Game thread.
 bool quest_npc_item(int item);
 // quest.cpp: (x, y, z) is within `radius` of a person one cannot walk through; the way out of there. Game thread.
@@ -120,10 +186,12 @@ void wheel_camera_mouse(bool on);
 // rock.cpp: the Graphics panels (menu.cpp draws them; Customize, the Graphics row, Enter).
 //   kPanelGraphics: the switch, quality, the frame rate readout, the picture, the textures, and a row opening World.
 //   kPanelWorld: the switch, rough rock's look and values, plants, snow, the air, the water.
-//   kPanelHome: Lara's Home: the weather, the hour, the rain, the snow lying.
+//   kPanelHome: the weather, the hour and the day of the year, the rain, the snow lying.
+//   kPanelTown: Kingsmere: the journey between the games, the map, the people.
+//   kPanelFilms: the films (film_panel.cpp): which is shown, in which version, and to watch it again.
 //   kPanelAi: the AI companion (ai_panel.cpp): which service, its model, address and key, how much it may do, start/stop.
 // Any thread; changes show at once, rock_panel_closed() saves them to trr.ini.
-constexpr int kPanelGraphics = 0, kPanelWorld = 1, kPanelHome = 2, kPanelAi = 3;
+constexpr int kPanelGraphics = 0, kPanelWorld = 1, kPanelHome = 2, kPanelAi = 3, kPanelTown = 4, kPanelFilms = 5;
 struct RockRowInfo {
     const wchar_t* name;
     const wchar_t* group;    // a heading before this row (null: none)
@@ -144,6 +212,9 @@ int ai_indicator();
 void ai_indicator_set(int show);
 // ai_panel.cpp: the AI panel's rows (rock.cpp hands kPanelAi to them), the companion it starts (python, world.py) and
 // stops; the game itself never goes online, the companion does. ai_test: the test channel ("start demo", "stop").
+// film_panel.cpp, film_menu.h: the page "Films" (rock.cpp hands kPanelFilms to it).
+void film_panel_row(int i, RockRowInfo* r);
+void film_panel_step(int i, int dir);
 int ai_panel_rows();
 void ai_panel_row(int i, RockRowInfo* r);
 void ai_panel_step(int i, int dir);
@@ -192,14 +263,31 @@ bool wheel_is_open();
 // (from either's init); a level is being played (any thread); the title demo is playing (game thread).
 bool pause_hooks_install();
 bool game_in_level();
+bool in_any_level();      // the same, or a level of the second game with the mod on in it (engine.h). Any thread.
 bool capture_mode();      // the game's photo mode is on (wheel.cpp); asked live: Lara's own tick, and what it publishes, stops then
 bool demo_running();
 extern Mod map_mod;         // map.cpp: press a key for a map of where she has been ([map])
 extern Mod minimap_mod;     // map.cpp: the same map, small and round, in a corner while playing ([minimap])
+// proxy.cpp: all of them, for whoever looks one up by its name (testctl.cpp).
+struct ModList { Mod* const* mods; int n; };
+inline ModList& mod_list() { static ModList l = {nullptr, 0}; return l; }
 // map.cpp: the map is on screen (any thread); the control phase should hold the game for it (game thread).
 bool map_is_open();
 void map_click_test(int x,int y);
+void map_walked(int x,int y,int z,int room);     // she has been there, if only between two cuts of a scene: the map knows it. Game thread
+void map_play_test(const char* steps);
 bool map_render_test(uint32_t* pixels, int w, int h, int target);
+void menu_play_test(const char* steps);                       // menu.cpp: "open, down 2, enter, shot FILE, close"
+bool menu_render_test(uint32_t* pixels, int w, int h);
+// menu.cpp: its mouse lent to a list while nothing of the menu is open (say it again every tick): the game gets no mouse, a
+// pointer is out once it has moved. What it did since last asked, in the pixels of the game's picture; false: not out yet.
+void pointer_lend();
+bool pointer_take(float* x, float* y, int* clicks, int* backs, int* notches);
+// The town plan: 0 light by day and dark by night, 1 always light, 2 always dark; and the way to the mark on it. Saved at once.
+int map_sheet();
+void map_sheet_set(int light);
+bool map_route();
+void map_route_set(bool on);
 bool map_holds_game();
 // giveall.cpp: give every gun with ammo (weapons) and / or medipacks plus every item lying in the level (items) on the
 // next game tick. Any thread (the weapon wheel's outer buttons).
@@ -263,8 +351,29 @@ bool push_direction(uint32_t raw, int16_t ax0, int16_t ax1, int16_t* dir);
 // steers her air yaw this tick and has applied it; otherwise the caller sets her yaw itself. Call from a pre().
 bool facing_air_redirect(int16_t dir);
 
+// proxy.cpp: for an __except filter of a whole tick: what it was and where, for the linker's map file. (A C++ exception,
+// out of memory for one, is E06D7363; such a handler catches it too.) It always says: handle it.
+int fault_here(const char* what, const EXCEPTION_POINTERS* e);
+
 // Folder of this DLL (where trr.ini lives), without a trailing backslash.
 const wchar_t* module_dir();
+
+// rock.cpp: the Graphics' things of a level she may walk into, made ahead on a thread (stage_looks.inl). Game thread.
+void rock_prepare_stage(int level);
+// Whether Graphics has a look for the stage that is played (all of the first game's; of the second one's, the Great Wall). Any thread.
+inline std::atomic<bool>& rock_knows_stage() { static std::atomic<bool> yes{true}; return yes; }
+void rock_want_stages(const int* levels, int n);           // the ones she will be able to walk into, the nearest first: begin now
+double rock_await_stages(const int* levels, int n, double most_ms);   // behind the loading picture: until these are ready; how long it took
+bool rock_stage_ready(int level, bool to_go = false);              // it can be drawn as it should look; to_go: or never will be, and she may go there all the same
+void rock_stage_walk(int from, int to);       // she changed over: her tracks in the snow go along
+void rock_stage_look(int level, bool on);      // its things in place while it is looked at (stage_view.cpp), and back
+// stages.cpp: called round the control phase (wheel.cpp), once per call of it: before with the demo flag, after with
+// what it returned too.
+struct StageHooks {
+    void (*before)(int demo) = nullptr;
+    void (*after)(int64_t result, int demo) = nullptr;
+};
+inline StageHooks& stage_hooks() { static StageHooks s; return s; }
 
 // --- shared one-shot level-loop hook (0x174C0, independent of [sound] enabled=0) ---
 using LevelLifecycleFn = void(*)(int demo, bool exiting);
@@ -291,10 +400,12 @@ inline void level_lifecycle_register(LevelLifecycleFn fn) {
 inline int __fastcall level_lifecycle_hook(int demo) {
     auto& lc = level_lifecycle();
     InterlockedIncrement(&lc.gen);
-    for (int i = 0; i < lc.count; ++i) if (lc.cbs[i]) lc.cbs[i](demo, false);
+    shortage::anew();
+    // (what one of them throws must not run through the game's frames)
+    for (int i = 0; i < lc.count; ++i) if (lc.cbs[i]) shortage::spare(shortage::Tick, [&] { lc.cbs[i](demo, false); });
     const int r = lc.orig ? lc.orig(demo) : 0;
     InterlockedIncrement(&lc.gen);
-    for (int i = 0; i < lc.count; ++i) if (lc.cbs[i]) lc.cbs[i](demo, true);
+    for (int i = 0; i < lc.count; ++i) if (lc.cbs[i]) shortage::spare(shortage::Tick, [&] { lc.cbs[i](demo, true); });
     return r;
 }
 inline bool level_lifecycle_install() {
@@ -346,14 +457,17 @@ inline TestctlVehFn& testctl_veh_handler() { static TestctlVehFn fn = nullptr; r
 
 // --- input gate (gate.cpp): while a TRR screen that takes the keyboard is open the game reads no input; afterwards
 // what is still held is ignored until let go. Any thread. ---
-enum { GATE_MENU = 1, GATE_MAP = 2, GATE_DIALOGUE = 4, GATE_TOWN = 8, GATE_EDITOR = 16 };
+enum { GATE_MENU = 1, GATE_MAP = 2, GATE_DIALOGUE = 4, GATE_TOWN = 8, GATE_EDITOR = 16, GATE_MACHINE = 32, GATE_LAW = 64, GATE_FILM = 128 };
 inline volatile LONG& town_editor(){static volatile LONG mode=0;return mode;}
 inline bool town_editing(){return town_editor()!=0;}
 void input_gate_set(int source, bool on);
 bool input_gate_active();
+void input_gate_let(uint32_t flags);   // of what is held when the gate opens next, this goes on without being let go first
+void input_gate_mute(bool on);     // the poll answers "nothing" and changes nothing (stage_images.cpp)
 void input_gate_tick();   // puts the wrapper into the game's interface table (again); from an overlay thread's timer
 bool game_polling(ULONGLONG within_ms);   // TR1's own code read input that recently (title, inventory, a level)
 uint32_t game_poll_caller();              // where in the game DLL the last poll came from (return address offset)
+void input_gate_mouse(int* dx, int* dy);  // the mouse movement of the same polls
 uint32_t input_gate_take_shut();          // the input flags the game read while shut, since the last call (a talk's
                                           // Action, from the keyboard or a pad)
 

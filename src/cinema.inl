@@ -12,7 +12,53 @@ int shot_clock(int ms) {
     for(int j=g_scene.line-1;j>=0 && list[j].slate==c->slate;--j)ms+=list[j].duration;
     return ms;
 }
-bool mark_on_floor(uint8_t* it,const std::vector<Mark>& path,int ms,bool lead=false){
+// The house's keeper is one of the town's own people: he turns to her and talks, as he would in the street.
+void keeper_speaks(int ms){
+    auto lara=tr1::lara_item();
+    for(const auto& s:g_script.stages){
+        if(s.level!=g_sess.level || !lara || (!s.kx && !s.kz))continue;
+        const auto p=street_pose(lara);
+        const float yaw=std::atan2(float(s.kx)-p.x,float(s.kz)-p.z);
+        city::Faced f;      // from a step before him
+        if(!city::life_faced(float(s.kx)-430*std::sin(yaw),float(s.floor),float(s.kz)-430*std::cos(yaw),yaw,f))continue;
+        city::life_hold(f.who.citizen,p.x,p.z,ms*.001f);
+        minds::Perform a;
+        a.act=city::ActTalk;a.seconds=ms*.001f;a.first=a.seconds;
+        minds::perform(f.who.citizen,a);
+        return;
+    }
+}
+// The house waits for her at any hour, keeps the table in the corner free, and holds its breath while a scene plays.
+void house_tick(bool commission){
+#ifdef STAGE_HOUSE
+    static bool was[3]={};
+    const auto* c=cinema_cue();
+    auto lara=tr1::lara_item();
+    const auto p=lara?street_pose(lara):street::Pose{};
+    const bool scene=c && lara && stage_set::near_(p.x,p.z,16000);
+    const bool now[3]={commission,commission && scene,scene};
+    if(now[0]!=was[0])city::cafe::wait_up(now[0]);
+    if(now[0]!=was[0] || now[1]!=was[1])city::cafe::reserve(now[0],now[1]);
+    if(now[2]!=was[2])city::cafe::hush(now[2]);
+    for(int i=0;i<3;++i)was[i]=now[i];
+    // "Doesn't leak." The bucket has the last word, 5.65 s into the shot in which she sits down.
+    static int told=0;
+    const int ms=scene && c->slate==19?shot_clock(line_clock(GetTickCount64())):0;
+    if(ms<4500)told=0;
+    if(!told && ms>=5650-int(city::cafe::kFall*1000)){told=1;city::cafe::drip();}
+#else
+    (void)commission;
+#endif
+    // The way out ends on the coach house: somebody has put the lamps on for her. They burn until she drives, or goes for a walk.
+    static bool lamps=false;
+    const auto* shot=cinema_cue();
+    if(shot && (shot->slate==44 || shot->slate==47 || shot->slate==48)){if(!lamps && cfg_int(L"quests",L"tourer_lamps",1))veh_rt::tourer_lamps(lamps=true);}       // ([quests] tourer_lamps=0: they stay dark)
+    else if(lamps && !shot){
+        const auto a=street_pose(tr1::lara_item());
+        if(veh_rt::is_riding() || g_sess.level!=0 || std::hypot(a.x-74.6f*1024,a.z-46.8f*1024)>30*1024.f)veh_rt::tourer_lamps(lamps=false);
+    }
+}
+bool mark_on_floor(uint8_t* it,const std::vector<Mark>& path,int ms,bool lead=false,const Stroll* walk=nullptr,const int* level=nullptr){
     if(lead)g_scene.turnLead=g_scene.turnWeight=0;
     if(path.empty())return false;
     const Mark* a=&path.front();
@@ -24,17 +70,28 @@ bool mark_on_floor(uint8_t* it,const std::vector<Mark>& path,int ms,bool lead=fa
     }
     const double u=a==b?0:double(ms-a->ms)/(b->ms-a->ms);
     const double t=u;
-    const int x=int(std::lround(kBlock*(a->x+t*(b->x-a->x))));
-    const int z=int(std::lround(kBlock*(a->z+t*(b->z-a->z))));
+    const bool strolls=walk && walk->on;
+    const int x=int(std::lround(kBlock*(strolls?walk->x:a->x+t*(b->x-a->x))));
+    const int z=int(std::lround(kBlock*(strolls?walk->z:a->z+t*(b->z-a->z))));
     int16_t room=at<int16_t>(it,tr1::ITEM_ROOM);
     const int y=at<int32_t>(it,tr1::ITEM_POS_Y);
     if(std::hypot(x-at<int32_t>(it,tr1::ITEM_POS_X),z-at<int32_t>(it,tr1::ITEM_POS_Z))>16*kBlock)return false;
     int ceiling=0;
-    const int h=floor_at(x,y-256,z,&room,&ceiling);
-    if(h==tr1::NO_HEIGHT || std::abs(y-h)>384 || h-ceiling<768 || room!=at<int16_t>(it,tr1::ITEM_ROOM))return false;
+    int h=floor_at(x,y-256,z,&room,&ceiling);
+    if(lead && h==tr1::NO_HEIGHT){          // a cut has just set her down, and the game's own tick has put her back into the room she came from
+        const int r=carriedOff::room_at(x,y,z);
+        if(r>=0){room=int16_t(r);h=floor_at(x,y-256,z,&room,&ceiling);}
+        if(h!=tr1::NO_HEIGHT && room!=at<int16_t>(it,tr1::ITEM_ROOM))reinterpret_cast<NewRoomFn>(g_base+tr1::RVA_ITEM_NEW_ROOM)(item_index(it),room);
+    }
+    if(h==tr1::NO_HEIGHT || std::abs(y-h)>384 || h-ceiling<768 || (room!=at<int16_t>(it,tr1::ITEM_ROOM) && !strolls)){
+        if(cfg_testing() && !g_scene.failed)log("cinema: no floor for her at %.2f %.2f: floor %d, ceiling %d, room %d; she is at %d in room %d, %d ms",
+            x/double(kBlock),z/double(kBlock),h,ceiling,int(room),y,int(at<int16_t>(it,tr1::ITEM_ROOM)),ms);
+        return false;
+    }
+    if(room!=at<int16_t>(it,tr1::ITEM_ROOM))reinterpret_cast<NewRoomFn>(g_base+tr1::RVA_ITEM_NEW_ROOM)(item_index(it),room);   // through a door
     at<int32_t>(it,tr1::ITEM_POS_X)=x;
     at<int32_t>(it,tr1::ITEM_POS_Z)=z;
-    at<int32_t>(it,tr1::ITEM_POS_Y)=h;
+    at<int32_t>(it,tr1::ITEM_POS_Y)=level?*level:h;     // (through the study's door she walks on over the step: the picture ends at her waist)
     const double d=std::remainder(b->yaw-a->yaw,360.);
     double yaw=a->yaw+d*u*u*(3-2*u);
     // Standing still, Lara looks before she turns. The hips start late and
@@ -57,10 +114,12 @@ bool mark_on_floor(uint8_t* it,const std::vector<Mark>& path,int ms,bool lead=fa
     return true;
 }
 void place_cast(uint8_t* actor,const StageCue& c,int ms){
-    g_scene.stride=g_scene.peerStride=-1;
+    g_scene.walk={};
+    g_scene.peerStride=-1;
     const auto& cues=g_script.talks[g_scene.talk].cues;
-    if(mark_on_floor(actor,c.path,ms,true)){
-        g_scene.stride=stride_frame(cues,g_scene.line,ms,false);
+    const Stroll walk=stroll(cues,g_scene.line,ms);
+    if(mark_on_floor(actor,c.path,ms,true,&walk,c.push>=0 && c.put?&c.py:nullptr)){
+        g_scene.walk=walk;
         if(at<int16_t>(actor,tr1::ITEM_ANIM)!=tr1::ANIM_STOP)lara_stand(actor);
     }else if(!c.path.empty() && !g_scene.failed){
         g_scene.failed=true;
@@ -127,10 +186,7 @@ void direct_cast(uint8_t* actor,const StageCue* c,int ms){
     const int background=g_scene.still>=0?shot_clock(ms)*30/1000:tick;
     if(g_scene.npc>=0 && g_script.npcs[g_scene.npc].id=="winston")
         play_cast(4,"winston",184,1436,"stage.concern",background);
-    if(at<int16_t>(actor,tr1::ITEM_ROOM)!=198)return;
-    play_cast(1,"landlord",7,1433,"stage.polish",background+27);
-    play_cast(2,"regular",7,1434,"stage.survey",background+41);
-    play_cast(3,"biker",148,1435,"stage.cuff",background+95);
+    if(!stage_set::near_(float(at<int32_t>(actor,tr1::ITEM_POS_X)),float(at<int32_t>(actor,tr1::ITEM_POS_Z)),16000))return;
     // Foot contact follows distance. Between steps, use the line timing
     // authored for this role, including the silent part of a reaction.
     if(c && !c->role.empty()){

@@ -24,9 +24,10 @@
 #include <cstdlib>
 
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 
 namespace trmod {
+namespace tr1 = both;
 
 // Floor height (engine Y: smaller = higher; tr1::NO_HEIGHT for a wall) at a world point, looked up from `room`.
 // nullptr = the engine's GetFloor/GetHeight. The offline test puts a fake level here.
@@ -160,7 +161,7 @@ void grab_pre() {
         if (!grab_mod.on) return;
         uint8_t* item = tr1::lara_item();
         if (!item || *reinterpret_cast<int16_t*>(item + tr1::ITEM_HITPOINTS) < 1) return;
-        if (*reinterpret_cast<int16_t*>(tr1::lara_info() + tr1::INFO_WATER_STATUS) != 0) return;
+        if (!tr1::on_land()) return;
         auto* in = reinterpret_cast<uint32_t*>(g_base + tr1::RVA_INPUT_FLAGS);
         const auto* ax = reinterpret_cast<const int16_t*>(g_base + tr1::RVA_INPUT_AXES);
         const uint32_t raw = *in;
@@ -245,6 +246,6 @@ void grab_post() {
 
 }  // namespace
 
-Mod grab_mod = {"grab", "Auto Grab (ledges, climb-ups)", grab_init, grab_pre, grab_post, nullptr, false, false};
+Mod grab_mod = {"grab", "Auto Grab (ledges, climb-ups)", grab_init, grab_pre, grab_post, nullptr, false, false, BOTH_ON_FOOT};
 
 }  // namespace trmod

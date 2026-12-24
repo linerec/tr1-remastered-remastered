@@ -4,7 +4,7 @@ namespace townEdit {
 namespace j=borough::journal;
 using namespace neighbours;
 using Panel=QuestUi::TownPanel;
-enum { Chat=1, Options=2, Reply=3 };
+enum { Chat=1, Options=2, Reply=3, Talk=4 };        // Talk: rows to choose from, with somebody of the city; F6 is a short cut to Chat
 // The same table drives selection, editing and the visible page. A null
 // member is an informational row, never an editable value.
 enum class Unit { Fixed, Days, Hours, Notes, Blocks };
@@ -52,6 +52,9 @@ struct Input {
     int mode=0,row=0;
     Policy draft{};
     std::wstring text,composing;
+    std::wstring offer[3];                  // the questions somebody of the city can be asked by their number
+    int pick=0,move=0;                      // Talk: a row by its number; steps up or down
+    bool back=false;                        // Chat, opened out of a talk: it goes on there
 };
 Input input;
 std::mutex lock;
@@ -68,10 +71,48 @@ void open(int mode){
     InterlockedExchange(&town_editor(),mode);
 }
 void close(){
+    cityTalk::end();
+    guestTalk::end();
     input={};target=-1;simulated=false;
     input_gate_set(GATE_TOWN,false);
     InterlockedExchange(&town_editor(),0);
     g_ui.town={};ui_dirty();
+}
+// Kingsmere: the action key has been pressed before somebody (cityTalk::offered), or a word has been typed and the rows follow.
+void rows(bool hello){
+    const bool sim=simulated,on=input.enabled;
+    input={};input.enabled=on;simulated=sim;
+    open(Talk);
+    input.started=input.changed=false;target=cityTalk::target;
+    if(hello)cityTalk::begin(true);
+    cityTalk::talk.held=true;cityTalk::talk.let=false;cityTalk::talk.fresh=true;
+    input_gate_take_shut();
+}
+void guest_rows(){                          // THOUGHT: the same with somebody of an occasion
+    const bool sim=simulated,on=input.enabled;
+    input={};input.enabled=on;simulated=sim;
+    open(Talk);
+    input.started=input.changed=false;target=guestTalk::target;
+    guestTalk::back();
+    input_gate_take_shut();
+}
+bool speak(){
+    std::lock_guard<std::mutex> guard(lock);
+    if(input.mode || !input.enabled)return false;
+    simulated=cfg_testing();
+    rows(true);
+    return true;
+}
+// The same with somebody who is in town on an occasion.
+bool greet(int k){
+    std::lock_guard<std::mutex> guard(lock);
+    if(input.mode || !input.enabled)return false;
+    input={};input.enabled=true;simulated=cfg_testing();
+    open(Talk);
+    input.started=input.changed=false;target=guestTalk::target;
+    guestTalk::begin(k);
+    input_gate_take_shut();
+    return true;
 }
 void reset(){
     std::lock_guard<std::mutex> guard(lock);
@@ -81,6 +122,11 @@ void reset(){
 void edit(int key){
     if(key==VK_ESCAPE){input.cancel=true;return;}
     if(key==VK_RETURN){if(input.composing.empty())input.apply=true;return;}
+    if(input.mode==Talk){
+        if(key>='1' && key<='9')input.pick=key-'0';
+        if(simulated && (key==VK_UP || key==VK_DOWN))input.move+=key==VK_UP?-1:1;     // the test channel; else cityTalk::step reads them
+        return;
+    }
     if(input.mode==Chat){
         if(key==VK_BACK && input.composing.empty() && !input.text.empty())input.text.pop_back();
     }else{
@@ -98,11 +144,15 @@ void edit(int key){
     input.changed=true;
 }
 void append(wchar_t ch){
+    if(input.text.empty() && ch>=L'1' && ch<=L'3' && !input.offer[ch-L'1'].empty()){
+        input.text=input.offer[ch-L'1'];input.apply=true;return;
+    }
     if(ch>=32 && ch!=127 && !(ch>=0xd800 && ch<=0xdfff) && input.text.size()<240){
         input.text+=ch;input.changed=true;
     }
 }
 LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM w,LPARAM l){
+    if((msg==WM_SYSKEYDOWN || msg==WM_SYSKEYUP) && w==VK_F10)return 0;     // the film's key, and not Windows' way into a menu bar
     const bool im=msg==WM_IME_COMPOSITION;
     if(msg==WM_KEYDOWN || msg==WM_KILLFOCUS || msg==WM_CHAR || im || msg==WM_IME_ENDCOMPOSITION){
         std::unique_lock<std::mutex> guard(lock);
@@ -119,6 +169,14 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM w,LPARAM l){
                 }
                 if(msg==WM_CHAR){
                     if(input.mode==Chat && !input.apply)append(wchar_t(w));
+                    return 0;
+                }
+                if(input.mode==Talk && im){                  // E with the Korean keyboard on is no letter here
+                    guard.unlock();
+                    if(HIMC context=ImmGetContext(h)){
+                        ImmNotifyIME(context,NI_COMPOSITIONSTR,CPS_CANCEL,0);
+                        ImmReleaseContext(h,context);
+                    }
                     return 0;
                 }
                 if(input.mode==Chat && msg==WM_IME_ENDCOMPOSITION){input.composing.clear();input.changed=true;}
@@ -296,10 +354,16 @@ void render(){
     auto& p=g_ui.town;
     p={};p.mode=input.mode;
     if(input.mode==Chat){
-        set_wstr(p.title,96,borough::name(target)+(life::live.owner?(ko?L"   \u00b7   \uc5f0\uacb0\ub428  /  API \uc0ac\uc6a9 \uc2dc \uc9c8\ubb38 \uc804\uc1a1":L"   /   Companion  (sends to API if enabled)"):
+        if(target==guestTalk::target)set_wstr(p.title,96,guestTalk::name());
+        else set_wstr(p.title,96,(target==cityTalk::target?cityTalk::label(cityTalk::s.who.citizen):borough::name(target))+(life::live.owner?(ko?L"   \u00b7   \uc5f0\uacb0\ub428  /  API \uc0ac\uc6a9 \uc2dc \uc9c8\ubb38 \uc804\uc1a1":L"   /   Companion  (sends to API if enabled)"):
             (ko?L"   \u00b7   \ub85c\uceec \ub300\ud654":L"   /   Local chat")));
         set_wstr(p.text,256,(input.text+input.composing).substr(0,240)+L"_");
         set_wstr(p.hint,112,ko?L"Enter  \ubcf4\ub0b4\uae30       Esc  \ub2eb\uae30":L"Enter  Send       Esc  Cancel");
+        for(int k=0;k<3;++k){
+            input.offer[k]=target==cityTalk::target && !input.back?cityTalk::offer(k):L"";      // out of a talk she has just seen them
+            if(!input.offer[k].empty() && input.text.empty() && input.composing.empty())
+                set_wstr(p.rows[k],80,std::to_wstring(k+1)+L"   "+input.offer[k]);
+        }
     }else{
         set_wstr(p.title,96,ko?L"\uc6e8\uc2a4\ud2b8\ubc84\ub7ec    /    \uc8fc\ubbfc \uae30\uc5b5":L"Westborough    /    Resident memory");
         p.page=input.row/Panel::pageSize;
@@ -338,27 +402,89 @@ void tick(uint8_t* lara){
             life::cancel_question();
         }
     }
-    if(g_ui.town.mode==Reply && (!input.enabled || borough::day.ticks>=until)){
+    cityTalk::tick(lara,input.enabled,(input.mode==Chat || input.mode==Talk) && target==cityTalk::target);
+    if(g_ui.town.mode==Reply && !cityTalk::busy() && (!input.enabled || borough::day.ticks>=until)){
         g_ui.town={};ui_dirty();
     }
+    ++guestTalk::now;
     if(!input.mode)return;
-    if(!input.enabled || input.cancel || (!simulated && !game_focused())){close();return;}
+    const bool there=input.enabled && (simulated || game_focused());
+    if(there && (input.mode==Talk || input.mode==Options)){                     // the mouse on the rows
+        const hud::Hand hand=hud::hand();
+        if(hand.backs)input.cancel=true;
+        if(input.mode==Talk){
+            const int n=target==guestTalk::target?int(guestTalk::s.rows.size()):int(cityTalk::talk.rows.size()),at_=target==guestTalk::target?guestTalk::s.row:cityTalk::talk.row;
+            if(hand.moved && hand.row<n)input.move=hand.row-at_;
+            input.move-=hand.notches;
+            if(hand.clicks){if(n && hand.row>=0 && hand.row<n)input.pick=hand.row+1;else if(!n)input.apply=true;}
+        }else{
+            const int row=input.row/Panel::pageSize*Panel::pageSize+hand.row;
+            if(hand.row>=0 && row<settingCount && settings[row].field){
+                if(hand.moved){input.row=row;input.changed=true;}
+                for(int k=0;k<hand.clicks;++k)edit(VK_RIGHT);
+            }
+            for(int k=0;k<std::abs(hand.notches);++k)edit(hand.notches>0?VK_RIGHT:VK_LEFT);
+        }
+    }
+    if(there && input.cancel && input.mode==Chat && input.back){if(target==guestTalk::target)guest_rows();else rows(false);return;}      // out of the box, back to the rows
+    const auto finish=[&](guestTalk::Turn turn){
+        const int scene=turn==guestTalk::Plays?guestTalk::s.scene:-1;
+        std::string words;
+        const int whom=guestTalk::s.npc;
+        const auto who=guestTalk::name(),last=turn==guestTalk::Leaves?guestTalk::bye(&words):std::wstring();
+        close();
+        if(scene>=0)start_talk(scene,0);
+        else if(!last.empty()){const int t=spoken::word(whom,words);show(who,last,t?t+12:75+int(last.size())*(ko?4:2));}
+    };
+    if(input.mode==Chat && target==guestTalk::target)actkey::within(actkey::Person);
+    if(there && input.mode==Talk && target==guestTalk::target){
+        if(!guestTalk::still(lara)){close();return;}
+        const auto turn=input.cancel?guestTalk::Leaves:guestTalk::step(input.pick,input.move,input.apply);
+        input.pick=input.move=0;input.apply=false;
+        if(turn==guestTalk::Goes_on){if(guestTalk::s.fresh)guestTalk::draw();return;}
+        if(turn==guestTalk::Types){
+            const bool sim=simulated;
+            input={};input.enabled=true;simulated=sim;
+            open(Chat);input.started=false;input.back=true;target=guestTalk::target;
+        }else finish(turn);
+        return;
+    }
+    if(there && input.mode==Talk){
+        if(!cityTalk::still(lara) || cityTalk::parted(lara)){cityTalk::clear();close();return;}         // he has gone, or she was carried off
+        const auto turn=input.cancel?cityTalk::Leaves:cityTalk::step(input.pick,input.move,input.apply);
+        input.pick=input.move=0;input.apply=false;
+        if(turn==cityTalk::Types){
+            const bool sim=simulated;
+            input={};input.enabled=true;simulated=sim;
+            open(Chat);input.started=false;input.back=true;target=cityTalk::target;
+        }else if(turn!=cityTalk::Goes_on){
+            const int scene=turn==cityTalk::Off?cityTalk::talk.scene:-1;
+            close();
+            if(scene>=0){start_talk(scene,0);return;}
+            if(turn==cityTalk::Leaves)cityTalk::part();
+        }else if(cityTalk::talk.fresh)cityTalk::draw();
+        return;
+    }
+    if(!there || input.cancel){close();return;}
     if(input.started){
         input.started=false;
         if(input.mode==Options)input.draft=j::options;
         else{
             target=choose(lara);
-            if(target<0 || life::question.serial){
+            if(target<0 && cityTalk::find(lara)){
+                target=cityTalk::target;
+                cityTalk::begin(false);
+            }else if(target<0 || life::question.serial){
                 close();
                 show(ko?L"\ub300\ud654":L"Chat",life::question.serial?(ko?L"\ub2f5\uc744 \uae30\ub2e4\ub9ac\uace0 \uc788\uc5b4\uc694.":L"Waiting for a reply."):
                     (ko?L"\uc8fc\ubbfc\uc5d0\uac8c \uc870\uae08 \ub354 \uac00\uae4c\uc774 \ub2e4\uac00\uac00\uc138\uc694.":L"Move closer to a neighbour."),68);
                 return;
             }
-            j::update(target,lara);
+            if(target>=0)j::update(target,lara);
             if(cfg_testing())log("town: editor target %d",target);
         }
     }
-    if(input.mode==Chat && !reachable(target,lara)){close();return;}
+    if(input.mode==Chat && !(target==cityTalk::target?cityTalk::still(lara):target==guestTalk::target?guestTalk::still(lara):reachable(target,lara))){close();return;}
     if(input.apply){
         if(input.mode==Options){
             j::options=input.draft;j::dirty=true;
@@ -368,8 +494,20 @@ void tick(uint8_t* lara){
         }
         const int i=target;
         const auto text=input.text;
+        const bool nothing=text.find_first_not_of(L" \t")==std::wstring::npos;
+        if(i==cityTalk::target && (!nothing || input.back)){
+            rows(false);
+            if(!nothing)cityTalk::question(text);
+            return;
+        }
+        if(i==guestTalk::target){
+            guest_rows();
+            const auto turn=nothing?guestTalk::Goes_on:guestTalk::word(text);
+            if(turn!=guestTalk::Goes_on)finish(turn);
+            return;
+        }
         close();
-        if(text.find_first_not_of(L" \t")==std::wstring::npos)return;
+        if(nothing)return;
         if(life::live.owner && life::live.actors[i].present){
             life::send_question(i,text);
             life::clear_caption();
@@ -381,6 +519,7 @@ void tick(uint8_t* lara){
         }
         return;
     }
+    if(input.mode==Chat && target==cityTalk::target && input.text.empty() && input.offer[0]!=cityTalk::offer(0))input.changed=true;   // they have come
     if(input.changed)render();
 }
 void test(const std::string& cmd){
@@ -415,15 +554,25 @@ void test(const std::string& cmd){
                           daylight::advance(borough::day.ticks,cmd.c_str()+5);
         if(minutes<0 || borough::day.ticks>1900000000)return;
         borough::day.ticks+=minutes*90;
-        daylight::publish(borough::day.ticks);
+        daylight::publish(year::show(borough::day.ticks));
         log("town: minute %d",town::minutes(borough::day.ticks)%1440);
         for(auto& r:borough::day.people)r.today={};
     }
     else if(cmd=="close")close();
-    else if(cmd=="menu" || cmd.substr(0,5)=="chat "){
+    else if(cmd=="who"){
+        const auto& t=cityTalk::talk;
+        log("town: talk %d keeper %d rows %u at %d, key %d before k%05u for %d",int(t.on),int(t.keeper),unsigned(t.rows.size()),t.row,int(cityTalk::has_key),cityTalk::before,cityTalk::before_for);
+    }
+    else if(cmd=="menu" || cmd=="chat" || cmd.substr(0,5)=="chat "){
         close();simulated=true;open(cmd=="menu"?Options:Chat);
-        if(input.mode==Chat)for(auto c:widen(cmd.substr(5)))append(c);
-    }else if(cmd=="send")edit(VK_RETURN);
+        if(input.mode==Chat && cmd.size()>5)for(auto c:widen(cmd.substr(5)))append(c);
+    }else if(cmd.size()==5 && cmd.compare(0,4,"key ")==0){if(input.mode==Talk)edit(cmd[4]);else append(wchar_t(cmd[4]));}
+    else if(cmd.compare(0,5,"type ")==0){if(input.mode==Chat)for(auto c:widen(cmd.substr(5)))append(c);}      // into the open box
+    else if(cmd=="back")edit(VK_BACK);
+    else if(cmd=="lang ko" || cmd=="lang en")wcscpy_s(g_lang,widen(cmd.substr(5)).c_str());         // of the talk; the quests keep the words they were loaded with
+    else if(cmd.compare(0,4,"car ")==0)cityAside::car(cmd.substr(4));
+    else if(cmd=="esc")edit(VK_ESCAPE);
+    else if(cmd=="send")edit(VK_RETURN);
     else if(cmd=="up")edit(VK_UP);
     else if(cmd=="down")edit(VK_DOWN);
     else if(cmd=="right")edit(VK_RIGHT);

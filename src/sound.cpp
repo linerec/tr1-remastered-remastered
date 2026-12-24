@@ -3,12 +3,17 @@
 #include "common.h"
 #include "game_tr1.h"
 #include "sound.h"
+#include "mem_note.h"
 #include "sound_mix.h"
 #include "storyboard.h"
 #include "home_weather.h"
 #include "weather.h"
 #include "home_stability.h"
 #include "dialogue_pose.h"
+#include "film_sound.h"
+#include "speech.h"
+#include "city_game.h"
+#include "machine_hooks.h"
 #include <mmsystem.h>
 #include <algorithm>
 #include <atomic>
@@ -115,6 +120,12 @@ MMRESULT WINAPI write_hook(HWAVEOUT device, LPWAVEHDR header, UINT size) {
             if(boards::audio().active.load())
                 boards::audio().render(reinterpret_cast<int16_t*>(header->lpData),int(header->dwBufferLength/4),
                     g_enabled.load()?g_beds:0.f);
+            // The street first, then the machines: whoever shuts the door of a telephone box shuts out all that is in the buffer by then.
+            city::mix(reinterpret_cast<int16_t*>(header->lpData), header->dwBufferLength / 4, state.active);
+            if (const auto f = machines::hooks().sound.load()) f(reinterpret_cast<int16_t*>(header->lpData), int(header->dwBufferLength / 4));
+            filmsound::render(reinterpret_cast<int16_t*>(header->lpData), int(header->dwBufferLength / 4));      // while a film runs it is all one hears, but for what is said
+            speech::render(reinterpret_cast<int16_t*>(header->lpData), int(header->dwBufferLength / 4));
+            city::taped(reinterpret_cast<const int16_t*>(header->lpData), header->dwBufferLength / 4);
         } else g_mixer.silence(state.bank); // still acknowledge banks so acoustics can reload without supported audio
         g_audio_bank.store(g_mixer.bank(), std::memory_order_release);
         g_rendering.clear(std::memory_order_release);
@@ -171,10 +182,7 @@ void listener() {
     const uint64_t now = GetTickCount64();
     const int room = at<int16_t>(g_base, tr1::RVA_CAMERA_ROOM);
     g_state.eye = camera_point();
-    const auto& p=g_state.eye;
-    // The inn and the A37 flyover share their rooms with open streets.
-    g_state.underCover=(room==198 && p.x>=-11 && p.x<6 && p.z>=167 && p.z<181 && p.y>-1.1f) ||
-                       (room==190 && p.x>=18 && p.x<29 && p.z>=352 && p.z<357 && p.y>-.75f);
+    g_state.underCover = false;
     const bool outside = outside_room(room);
     g_state.outside = g_out_hold.update(outside ? 1 : 0, now) != 0;
     const int space = g_bank ? choose_space(*g_bank, g_level, room, g_state.eye, outside) : -1;
@@ -363,10 +371,18 @@ void service_files(uint64_t now) {
             for (const auto& problem : job->bank->problems) log("sound: %s", problem.c_str());
             g_retiring = std::move(g_bank); g_bank = std::move(job->bank);
             g_bank_generation = g_generation;
+            // A space with walls whose rooms all lie under the open sky belongs to a level that is gone: the inn's bar is a meadow now.
+            auto& known = g_bank->spaces;
+            known.erase(std::remove_if(known.begin(), known.end(), [](const Space& s) {
+                const bool gone = !s.rooms.empty() && !s.area && s.type && std::all_of(s.rooms.begin(), s.rooms.end(), [](int r) { return outside_room(r); });
+                if (gone) log("sound: space %s is out of doors in this level; ignored, and its beds with it", s.id.c_str());
+                return gone;
+            }), known.end());
             g_state.controls = {}; g_last_variant.fill(-1); g_place_hold = Hold(); g_region = -1;
             if (g_bank->scoreMask) log("sound: Home score mask %X", g_bank->scoreMask);
             if (g_bank->drive.ready()) log("sound: drive.trva loaded (7 vehicles, 17 effects)");
             log("sound: level %d loaded: %zu spaces, %zu sounds", g_level, g_bank->spaces.size(), g_bank->entries.size());
+            mem_note("the sounds");
         }
     }
     if (!g_worker && !g_retiring && now >= g_check) {
@@ -399,6 +415,20 @@ void classify_rooms() {
     log("sound: level %d classified: %zu rooms, %zu outdoors (level-start portals)", g_level, g_indoors.size(),
         static_cast<size_t>(std::count(g_indoors.begin(), g_indoors.end(), uint8_t(0))));
 }
+// Somebody speaks: a spoken take is one with lip timing, or a long one on the effects bus of a scene.
+float words_now() {
+    float says = 0;
+    if (g_bank && g_audio_hook) for (size_t i = 0; i < g_bank->entries.size(); ++i) {
+        const Entry& e = g_bank->entries[i];
+        const Control& c = g_state.controls[i];
+        if (!c.playing || e.bed || e.music || !e.follow.empty() || c.variant < 0 || size_t(c.variant) >= e.clips.size()) continue;
+        const Clip& clip = e.clips[size_t(c.variant)];
+        if (clip.phones.empty() && !(g_state.dialogue && length(clip) > size_t(clip.rate))) continue;
+        const int ms = g_mixer.cursor(i, c.serial);
+        if (ms >= 0) says = 1;
+    }
+    return (std::max)(says, g_state.dialogue ? .35f : 0.f);
+}
 void tick() {
     const uint64_t now = GetTickCount64();
     g_enabled.store(sound_mod.on);
@@ -410,6 +440,7 @@ void tick() {
     if (level != g_level || tr1::rooms() != g_rooms || tr1::lara_item() != g_lara || timer < g_timer) {
         restore_reverb(); g_level = level; g_rooms = tr1::rooms(); g_lara = tr1::lara_item();
         g_score = {}; g_state.cue = score::Quiet;
+        speech::quiet();
         ++g_generation; g_stamp = 0; g_check = 0; g_place_hold = Hold(); g_out_hold = Hold(); g_region = -1;
         for (Control& c : g_state.controls) { c.serial = ++g_serial; c.playing = false; }
         classify_rooms();
@@ -423,6 +454,7 @@ void tick() {
     g_state.rain=level==0 && rock_mod.on && hd ?
         weather::effective(daylight::clock_ticks().load()).rate : 0.f;
     g_state.sfx = limit(at<int16_t>(host, 0x85C), int16_t(0), int16_t(10)) / 10.0f;
+    g_state.carRadio = level == 0 && machines::hooks().carRadio.load();
     g_state.music = limit(at<int16_t>(host, 0x85E), int16_t(0), int16_t(10)) / 10.0f;
     if (level == 0 && g_bank && g_bank_generation == g_generation && g_bank->scoreMask) {
         auto w = score::world();
@@ -439,8 +471,15 @@ void tick() {
         g_state.dialogue = w.dialogue;
     } else {
         g_state.cue = score::Quiet;
-        g_state.dialogue = false;
+        g_state.dialogue = level == 0 && score::world().dialogue;
     }
+    g_state.own = city::ears_own();
+    {                                                      // what a story says (speech.h): it stands still under a menu, and all else steps back
+        const float ear[3] = {g_state.eye.x * 1024, g_state.eye.y * 1024, g_state.eye.z * 1024};
+        speech::ears(ear, g_state.forward_x, g_state.forward_z);
+        speech::tick(menu_is_open() || map_is_open(), g_state.active ? g_state.sfx : 0.f);
+    }
+    g_state.speech = (std::max)(words_now(), speech::speaking());
     listener(); publish();
     if (cfg_testing()) {
         const unsigned music = g_mixer.take_music_starts();
@@ -453,7 +492,7 @@ void tick() {
 }
 void pre() {
     if (g_dead) return;
-    __try { tick(); }
+    __try { shortage::spare(shortage::Tick, tick); }
     __except (EXCEPTION_EXECUTE_HANDLER) {
         g_dead = true; g_lara_outside = false; g_enabled.store(false);
         log("sound: game memory read failed; custom sound disabled for this run");
@@ -461,7 +500,7 @@ void pre() {
 }
 void post() {
     if (g_dead || !g_state.active) return;
-    __try { listener(); g_state.tick = GetTickCount64(); publish(); }
+    __try { shortage::spare(shortage::Tick, [] { listener(); g_state.tick = GetTickCount64(); publish(); }); }
     __except (EXCEPTION_EXECUTE_HANDLER) { g_dead = true; g_enabled.store(false); log("sound: camera read failed; custom sound disabled"); }
 }
 void sound_level_enter(int demo) {
@@ -499,6 +538,7 @@ bool init() {
     level_lifecycle_register(&sound_lifecycle_cb);
     g_level_orig = level_lifecycle().orig;
     if (!hook_reverb()) g_reverb = 0;
+    filmsound::open((std::wstring(module_dir()) + L"\\trr_films\\sounds").c_str(), (std::wstring(module_dir()) + L"\\SFX\\MAIN.SFX").c_str());
     auto* host = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
     // The host's import table outlives a FreeLibrary of this DLL: keep the DLL mapped for as long as the process runs.
     HMODULE pinned = nullptr;
@@ -516,6 +556,9 @@ bool init() {
 
 namespace sound {
 bool outdoors() { return !g_dead && g_session && g_lara_outside; }
+bool open_air() { return g_dead || !g_session || !g_state.active || g_state.outside; }
+bool drowned() { return !g_dead && g_session && g_state.active && g_state.water; }
+float speaking() { return g_dead || !g_session || !g_state.active ? 0.f : g_state.speech; }
 // Publish a line and its optional music together. Followers are single takes with their own bus.
 // Their controls have the same start and stop commands, but never drive subtitle timing.
 static void command(size_t index, int variant, bool playing) {
@@ -592,4 +635,9 @@ void stop(const char* id) {
 }
 }
 Mod sound_mod = {"sound", "Sound", init, pre, post, toggle, true, false};
+float sound_volume(bool music) {
+    const auto* const host = g_base ? *reinterpret_cast<uint8_t* const*>(g_base + tr1::RVA_IFACE_PTR) : nullptr;
+    if (!host) return 1.f;
+    return (std::min)(10, (std::max)(0, int(*reinterpret_cast<const int16_t*>(host + (music ? 0x85E : 0x85C))))) / 10.f;
+}
 }

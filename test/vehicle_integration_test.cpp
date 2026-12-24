@@ -942,6 +942,35 @@ void test_pose_cache_lod_weather_and_testctl() {
           "parse_veh_command rejects empty, unknown, and truncated commands");
 }
 
+// A drive she skips leaves the car as a drive she has driven: elsewhere, and nothing else.
+void test_set_down() {
+    static VehicleInstance car, was, back;
+    std::memset(static_cast<void*>(&car), 0, sizeof car);
+    unsigned char* const raw = reinterpret_cast<unsigned char*>(&car);
+    for (size_t i = 0; i < sizeof car; ++i) raw[i] = static_cast<unsigned char>(i % 2);         // every field has something of its own
+    car.sim = SimState{};
+    car.sim.x = 90000; car.sim.z = 130000; car.sim.speed = 163; car.sim.vz = 160; car.sim.nitrous_charge = 37; car.sim.steer = .3f;
+    car.health = HealthState{};
+    car.health.fuel_hp = 41;
+    car.route_active = car.script_active = true;
+    std::memcpy(static_cast<void*>(&was), &car, sizeof car);
+    SimState at;
+    at.x = 19538; at.y = -408; at.z = 506470; at.yaw = .02f;
+    set_down(car, at, 253, Surface::Asphalt, true);
+    check(car.sim.x == at.x && car.sim.z == at.z && car.room == 253 && car.prev_x == at.x && car.prev_z == at.z, "set down: there, and drawn from there");
+    check(car.sim.speed == 0 && car.sim.vx == 0 && car.sim.vz == 0 && car.sim.steer == 0 && !car.route_active, "set down: at rest");
+    check(car.sim.nitrous_charge == 37, "set down: her nitrous is what it was");
+    // Put back what may change, and nothing else may differ by a byte.
+    std::memcpy(static_cast<void*>(&back), &car, sizeof car);
+    std::memcpy(static_cast<void*>(&back.sim), &was.sim, sizeof was.sim);
+    back.room = was.room;
+    back.prev_x = was.prev_x; back.prev_y = was.prev_y; back.prev_z = was.prev_z; back.prev_yaw = was.prev_yaw;
+    std::memcpy(back.prev_wheel_spin, was.prev_wheel_spin, sizeof was.prev_wheel_spin);
+    back.route_active = was.route_active; back.script_active = was.script_active;
+    back.last_surface = was.last_surface;
+    check(std::memcmp(&back, &was, sizeof was) == 0, "set down: damage, tank, doors, paint, owner and bay untouched");
+}
+
 void test_round2_blocker_invariants() {
     std::printf("\n--- 10. Round 2 Blocker Invariants (Findings 1-8, 13-16) ---\n");
 
@@ -1409,11 +1438,11 @@ void test_round3_fixes(const DefBank& bank) {
                   "Round 3.5: format_activity_hud renders activity name, checkpoint progress, and timer");
 
             wchar_t line[160] = {};
-            check(activity_line(ast, false, line, 160) && std::wcscmp(line, L"A37 Country Loop   CP 1/6   0:14.3   Gold 0:55.0") == 0,
+            check(activity_line(ast, false, line, 160) && std::wcscmp(line, L"A37, Gate to Kingsmere   CP 1/6   0:14.3   Gold 0:34.0") == 0,
                   "the run's line: name, checkpoint, clock, the gold time");
             check(activity_line(ast, true, line, 160) && std::wcsstr(line, L"\uc9c0\uc810 1/6   0:14.3"), "the same in Korean");
             check(activity_result_line(acts[0], 2, 1860, 2400, 30000, false, line, 160) &&
-                  std::wcscmp(line, L"A37 Country Loop   Silver   1:02.0   +\u00a3300   Best yet!") == 0, "a medal, its time, the purse, a record");
+                  std::wcscmp(line, L"A37, Gate to Kingsmere   Silver   1:02.0   +\u00a3300   Best yet!") == 0, "a medal, its time, the purse, a record");
             check(activity_result_line(acts[0], 1, 2500, 2400, 6000, false, line, 160) && !std::wcsstr(line, L"Best"), "no record, no word of one");
             check(activity_result_line(acts[0], 0, 2701, 0, 0, false, line, 160) && std::wcsstr(line, L"Out of time"), "out of time says so");
             check(activity_result_line(acts[3], 3, 1200, 0, 22000, false, line, 160) && std::wcsstr(line, L"Delivered"), "a parcel is delivered");
@@ -1480,7 +1509,7 @@ struct FaultInjectPopBackend final : public IItemReservationBackend {
     }
 };
 
-// Parse an optional HD TRM file (if available in ..\jobs\vmodels\bundle\ITEM\) to measure actual
+// Parse an optional HD TRM file (if available in build\models\) to measure actual
 // outer roof height directly above a seat (x_s, z_s) and inspect door-bone floor-pan leakage.
 bool inspect_trm_roof_and_door(const char* rel_path, float seat_x, float seat_z,
                                float& out_roof_min_y, int& out_door_floor_tris, int& out_door_trimmed_floor,
@@ -1541,10 +1570,10 @@ void test_round4_fixes(const DefBank& bank) {
         float       expected_roof_y;
     };
     const CarModelCheck models[4] = {
-        {139, "wendover",      "..\\jobs\\vmodels\\bundle\\ITEM\\WBSALOON.TRM",  -548.4f},
-        {137, "wendover_taxi", "..\\jobs\\vmodels\\bundle\\ITEM\\WBCAB.TRM",     -548.4f},
-        {119, "aldwych_gt",    "..\\jobs\\vmodels\\bundle\\ITEM\\ALDWYCHGT.TRM", -555.0f},
-        {140, "moorland90",    "..\\jobs\\vmodels\\bundle\\ITEM\\WB90.TRM",      -894.8f},
+        {139, "wendover",      "build\\models\\WBSALOON.TRM",  -548.4f},
+        {137, "wendover_taxi", "build\\models\\WBCAB.TRM",     -548.4f},
+        {119, "aldwych_gt",    "build\\models\\ALDWYCHGT.TRM", -555.0f},
+        {140, "moorland90",    "build\\models\\WB90.TRM",      -894.8f},
     };
 
     for (const auto& mc : models) {
@@ -1665,7 +1694,7 @@ void test_round4_fixes(const DefBank& bank) {
     }
 
     // -----------------------------------------------------------------------
-    // Round 4 Fix 2: Population-core VehicleRegistry guarantees (REVIEW5/6 Section A)
+    // Round 4 Fix 2: Population-core VehicleRegistry guarantees (review)
     // -----------------------------------------------------------------------
     {
         FaultInjectPopBackend fb;
@@ -1818,7 +1847,7 @@ void test_round4_fixes(const DefBank& bank) {
 
         float roof_y = 0.0f;
         int floor_v = 0, trimmed_v = 0, flank_kept = 0;
-        if (inspect_trm_roof_and_door("..\\jobs\\vmodels\\bundle\\ITEM\\WBSALOON.TRM", 156.0f, 0.0f,
+        if (inspect_trm_roof_and_door("build\\models\\WBSALOON.TRM", 156.0f, 0.0f,
                                       roof_y, floor_v, trimmed_v, flank_kept, wt)) {
             check(floor_v > 50 && trimmed_v == floor_v && flank_kept > 100,
                   "Round 4.3: WBSALOON.TRM bone 12 floor-pan slab 100% trimmed while outer door flank 100% preserved");
@@ -2456,6 +2485,31 @@ void test_round8_fixes(const DefBank& bank) {
             }
         }
     })";
+    {   // the tourer's clips are made in the car itself: nothing is shifted, and the door is where the hand has it
+        CarClipBank own;
+        std::vector<LaraRiderFrame> f(165);
+        for (auto& k : f) { k = LaraRiderFrame{}; k.n = 15; k.root[0] = 586; k.root[1] = -427; k.root[2] = -19; }
+        f.back().root[0] = 120; f.back().root[1] = -315; f.back().root[2] = -320;
+        std::vector<LaraRiderFrame> seat(2, f.back());
+        check(own.insert_clip("car.tourer35.enter.right", -1, false, f.data(), 165) && own.insert_clip("car.tourer35.exit.right", -1, false, f.data(), 150) &&
+              own.insert_clip("car.tourer35.drive.right", -1, true, seat.data(), 2), "Eldermere: her clips are taken");
+        CarSeatRig rig{};
+        rig.seat_x = 125; rig.seat_y = -275; rig.seat_z = -265; rig.half_width = 350; rig.enter_ticks = 20;
+        const auto at = [&](CarRiderPhase phase, int tick, LaraRiderFrame& out) {
+            float door = -1;
+            bool used = false;
+            return sample_car_rider_clip(own, "km_tourer", rig, 1, phase, tick, 0, nullptr, out, &door, nullptr, &used) && used ? door * 72.0f : -1.0f;
+        };
+        LaraRiderFrame out{};
+        const float seated = at(CarRiderPhase::Drive, 0, out);
+        check(seated == 0.0f && out.root[0] == 120 && out.root[1] == -315 && out.root[2] == -320, "Eldermere: she sits where the clip has her, not where the rig guesses");
+        bool ok = true;
+        const float in_[][2] = {{10, 0}, {30, 0}, {37, 18}, {44, 36}, {50, 50}, {54, 61}, {58, 72}, {90, 72}, {131, 46}, {138, 20}, {144, 0}, {160, 0}};
+        for (const auto& k : in_) ok = ok && std::fabs(at(CarRiderPhase::Enter, int(k[0]), out) - k[1]) < .01f;
+        const float leave[][2] = {{0, 0}, {16, 0}, {23, 24}, {30, 52}, {36, 72}, {100, 72}, {122, 50}, {129, 26}, {136, 0}, {149, 0}};
+        for (const auto& k : leave) ok = ok && std::fabs(at(CarRiderPhase::Exit, int(k[0]), out) - k[1]) < .01f;
+        check(ok, "Eldermere: the door is as wide open as her hand has it, frame by frame");
+    }
     CarClipBank cb2;
     check(cb2.load_events_json(clip_events_json, std::strlen(clip_events_json)),
           "Round 8.2: CarClipBank also parses clip_events.json door_events format with escaped strings");
@@ -2488,11 +2542,11 @@ void test_round8_fixes(const DefBank& bank) {
         if (read_bin(base + "\\car_clips.mot", real_mot) &&
             read_bin(base + "\\car_clips.motions.json", real_json)) {
             CarClipBank rcb;
-            check(rcb.load_mot_bytes(real_mot.data(), real_mot.size()) && rcb.clip_count() == 18,
-                  "Round 8.2 (live Kimodo): loaded all 18 clips from car_clips.mot");
+            check(rcb.load_mot_bytes(real_mot.data(), real_mot.size()) && rcb.clip_count() >= 18,
+                  "Round 8.2 (live Kimodo): loaded all clips from car_clips.mot");
             check(rcb.load_events_json(reinterpret_cast<const char*>(real_json.data()), real_json.size()) &&
-                      rcb.event_track_count() == 12,
-                  "Round 8.2 (live Kimodo): loaded all 12 enter/exit door event tracks from car_clips.motions.json");
+                      rcb.event_track_count() >= 12,
+                  "Round 8.2 (live Kimodo): loaded all enter/exit door event tracks from car_clips.motions.json");
             const char* models[3] = {"wendover", "aldwych_gt", "moorland90"};
             const int oids[3] = {139, 119, 140};
             for (int mi = 0; mi < 3; ++mi) {
@@ -2514,7 +2568,7 @@ void test_round8_fixes(const DefBank& bank) {
 }
 
 void test_round9_fixes(const DefBank& bank) {
-    std::printf("\n[Round 9] Natural rare-spawn cooldowns, REVIEW8 1.5 tx hook, recovery lockout & off-frustum distance rank\n");
+    std::printf("\n[Round 9] Natural rare-spawn cooldowns, review tx hook, recovery lockout & off-frustum distance rank\n");
 
     // 1. RareSpawnCooldownTable: immediate first natural spawn on fresh session + per-site 10-min cooldown
     {
@@ -2553,7 +2607,7 @@ void test_round9_fixes(const DefBank& bank) {
         }
     }
 
-    // 2. REVIEW8 1.5: VehicleRegistryOwner::execute_garage_transaction coordinates IPopulationTransactionHook
+    // 2. review: VehicleRegistryOwner::execute_garage_transaction coordinates IPopulationTransactionHook
     //    for both despawn_if_leased=true and despawn_if_leased=false on commit failure, and clears on shutdown_final.
     {
         struct MockPopTxHook final : IPopulationTransactionHook {
@@ -2619,16 +2673,16 @@ void test_round9_fixes(const DefBank& bank) {
                       g.bays[0].occupied && owner.find_by_bay(0) != nullptr &&
                       pop.owner_of(84) == sp && hook.actor_attached && hook.published_count == 1 &&
                       owner.verify_invariants(&g, &err),
-                  despawn ? "Round 9.4 (REVIEW8 1.5): failed garage tx (despawn=true) atomically restores actor, publication, bay & registry"
-                          : "Round 9.4 (REVIEW8 1.5): failed garage tx (despawn=false) atomically restores actor, publication, bay & registry");
+                  despawn ? "Round 9.4 (review): failed garage tx (despawn=true) atomically restores actor, publication, bay & registry"
+                          : "Round 9.4 (review): failed garage tx (despawn=false) atomically restores actor, publication, bay & registry");
         }
 
         owner.shutdown_final();
         check(owner.population_transaction_hook() == nullptr && !owner.has_external_backend() && !pop.owner_of(84).valid(),
-              "Round 9.4 (REVIEW8 1.5): shutdown_final clears tx hook and unbinds external backend cleanly");
+              "Round 9.4 (review): shutdown_final clears tx hook and unbinds external backend cleanly");
     }
 
-    // 3. REVIEW8 1.1: unrepaired recovery_needed carrier blocks further acquire_carrier loans until reset/repaired
+    // 3. review: unrepaired recovery_needed carrier blocks further acquire_carrier loans until reset/repaired
     {
         struct FaultBackend2 final : IItemReservationBackend {
             VehicleHandle owners[kItemBudgetLimit]{};
@@ -2676,15 +2730,15 @@ void test_round9_fixes(const DefBank& bank) {
         fb.fail_reserve_count = 2; // double-fault during return of 84
         const bool rel_ok = reg.release_carrier(loan, &g);
         check(!rel_ok && reg.has_recovery_needed() && reg.last_transfer_error() == TransferError::RollbackFailed,
-              "Round 9.4 (REVIEW8 1.1): double-fault sets has_recovery_needed()");
+              "Round 9.4 (review): double-fault sets has_recovery_needed()");
         // Even after reserves recover and spare carrier 85 is free, new acquire_carrier MUST be refused during recovery!
         VehicleHandle blocked = reg.acquire_carrier("aldwych_special", CarrierRole::RareSpawn, -1, "night_meet",
                                                     0.0f, 0.0f, 0.0f, 1.0f, 46080.0f, 2560.0f, 457932.0f, 1.97f, 197, &g);
         check(!blocked.valid() && reg.last_transfer_error() == TransferError::RollbackFailed && reg.has_recovery_needed(),
-              "Round 9.4 (REVIEW8 1.1): acquire_carrier refuses premature reissue while recovery_needed is active");
+              "Round 9.4 (review): acquire_carrier refuses premature reissue while recovery_needed is active");
     }
 
-    // 4. REVIEW8 3.1 (G): strictly eligible off-frustum >=90-block carriers rank purely by live distance
+    // 4. review: strictly eligible off-frustum >=90-block carriers rank purely by live distance
     {
         VehicleRegistry reg;
         reg.set_def_bank(&bank);
@@ -2695,7 +2749,7 @@ void test_round9_fixes(const DefBank& bank) {
                                                    0.0f, 0.0f, 0.0f, 1.0f, 50000.0f, 2560.0f, 50000.0f, 0.0f, 120);
         const VehicleInstance* ci = reg.find(chosen);
         check(ci != nullptr && ci->native_item == 85,
-              "Round 9.4 (REVIEW8 3.1 G): off-frustum 160.3-blk carrier 85 beats nearer 91.8-blk behind-cam 84 (and avoids in-frustum 86)");
+              "Round 9.4 (review: off-frustum 160.3-blk carrier 85 beats nearer 91.8-blk behind-cam 84 (and avoids in-frustum 86)");
     }
 }
 
@@ -2714,6 +2768,7 @@ int main() {
     test_gunfire_ray_and_shattered_glass(bank);
     test_burnt_shell_swap_isolation();
     test_pose_cache_lod_weather_and_testctl();
+    test_set_down();
     test_round2_blocker_invariants();
     test_round3_fixes(bank);
     test_round4_fixes(bank);

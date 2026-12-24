@@ -9,11 +9,11 @@ struct Point {
     int x, y, z, room, yaw;
 };
 constexpr Point points[] = {
-    {L"A37  /  Long straight", 24064,2560,318464,188,0},
-    {L"A37  /  Underpass", 24064,2560,350720,190,0},
-    {L"Westborough  /  High Street", 24064,2560,93696,120,90},
-    {L"Manor road  /  Hill climb", 91648,2560,87552,123,180},
-    {L"Manor road  /  Downhill", 91648,1792,66560,82,180}
+    {L"A37  /  Manor gate", 91712,1776,87041,199,2},
+    {L"A37  /  Beech Hollow", 36138,494,274916,173,32},
+    {L"A37  /  Lighthouse bend", 104583,1279,323287,229,37},
+    {L"A37  /  Down to Kingsmere", 34979,-1487,437355,194,329},
+    {L"Coast lane  /  To the sands", 89572,2186,172283,132,64}
 };
 constexpr int count = int(sizeof(points)/sizeof(points[0]));
 inline std::atomic<bool>& available() { static std::atomic<bool> a{false}; return a; }

@@ -12,6 +12,7 @@
 
 #include "common.h"
 #include "game_tr1.h"
+#include "posture_skin.h"
 #include "wide_tex.h"
 
 namespace trmod {
@@ -25,6 +26,7 @@ using PathFn = void(__fastcall*)(const char* name, char* out);
 using LoadTexFn = void(__fastcall*)(const char* path, uint16_t* ids, int first, int count);
 
 std::set<uint8_t*> g_mine;     // slots loaded here this session
+std::set<uint8_t*> g_mine_home;   // the same of Home, while she is away
 int g_level_outfit = -1;       // the outfit the level loaded (its slot is good)
 bool g_logged_gear = false;
 
@@ -83,10 +85,62 @@ const Gear kGear[] = {
     {tr1::O_PISTOLS, 11, 28, 1}, {tr1::O_UZIS, 12, 29, 2}, {tr1::O_SHOTGUN, 13, 26, 3}, {tr1::O_MAGNUMS, 14, 30, 4},
 };
 
+struct Held { const char* name; int hand, bare, holster; };
+const Held kHeld[] = {{"pistol", 11, 28, 1}, {"uzi", 12, 29, 2}, {"shotgun", 13, 26, 3}, {"magnum", 14, 30, 4}, {"flare", 22, 27, 0}};
+uint8_t g_gear_was[5] = {};
+bool g_gear_lent = false;
+std::set<uint8_t*> g_asked;                                               // slots a film has asked for: each once
+const Held* held(const char* name) {
+    for (const Held& h : kHeld) if (name && !strcmp(name, h.name)) return &h;
+    return nullptr;
+}
+void there(uint8_t* slot, const char* name) {
+    if (!*reinterpret_cast<void**>(slot + tr1::HD_SLOT_DATA) && g_asked.insert(slot).second) load_slot(slot, name);
+}
+void there(const Held& h) {
+    there(hand_slot(h.hand), hand_name(h.hand));
+    there(hand_slot(h.bare), hand_name(h.bare));
+    if (h.holster) there(holster_slot(h.holster), holster_name(h.holster));
+}
+
 }  // namespace
+
+// The braid's model lies in the outfits' first slot, and without one the game draws none (0x55C90).
+namespace { void* g_braid = nullptr; }
+void lara_hd_braid(bool there_) {
+    void*& data = *reinterpret_cast<void**>(g_base + tr1::RVA_HD_OUTFITS + tr1::HD_SLOT_DATA);
+    if (!there_ && data) { g_braid = data; data = nullptr; }
+    else if (there_ && g_braid) { if (!data) data = g_braid; g_braid = nullptr; }
+}
+void lara_hd_pack(bool there_) { posture::packed() = there_; }
+void lara_hd_holds(const char* right, const char* left, bool armed) {
+    uint8_t* const ifc = iface();
+    if (!ifc) return;
+    uint8_t* const g = ifc + tr1::IFACE_HANDS;                             // left hand, right hand, left thigh, right thigh, back
+    if (!g_gear_lent) { memcpy(g_gear_was, g, sizeof g_gear_was); g_gear_lent = true; }
+    const Held *const r = held(right), *const l = held(left);
+    if (armed) there(kHeld[0]);
+    if (r) there(*r);
+    if (l) there(*l);
+    int own = g_gear_was[2] ? g_gear_was[2] : g_gear_was[3];               // drawn when the film began: they were in her hands
+    for (const Held& h : kHeld) if (!own && g_gear_was[1] == h.hand) own = h.holster;
+    if (!own && armed) own = 1;
+    g[0] = uint8_t(l ? l->hand : 0); g[1] = uint8_t(r ? r->hand : 0);
+    g[2] = uint8_t(l && l->holster == own ? 0 : own); g[3] = uint8_t(r && r->holster == own ? 0 : own);
+}
+void lara_hd_holds_over(bool armed) {
+    uint8_t* const ifc = iface();
+    if (!g_gear_lent || !ifc) return;
+    g_gear_lent = false;
+    memcpy(ifc + tr1::IFACE_HANDS, g_gear_was, sizeof g_gear_was);
+    if (armed && !g_gear_was[0] && !g_gear_was[1] && !g_gear_was[2]) ifc[tr1::IFACE_HANDS + 2] = ifc[tr1::IFACE_HANDS + 3] = 1;
+}
 
 // A new level session: forget what was loaded (the level loaded its own models).
 void lara_hd_session() {
+    g_asked.clear();
+    g_gear_lent = false;                                                   // the level has written them anew
+    g_braid = nullptr;
     g_mine.clear();
     g_logged_gear = false;
     uint8_t* ifc = iface();
@@ -109,6 +163,51 @@ bool lara_hd_outfit(int outfit) {
     const bool ok = *reinterpret_cast<void**>(slot + tr1::HD_SLOT_DATA) != nullptr;
     log("lara_hd: outfit %d (%s)%s", outfit, *reinterpret_cast<const char**>(slot), ok ? "" : ": NO model loaded");
     return ok;
+}
+
+// ---- several stages in memory (stages.cpp): each has slots of its own ----
+// Before a stage is loaded beside the live one (`all`: its slots are still copies of the live one's), or once the live
+// one has started (`all` false: the outfit it loaded is good, what the others hold is from an earlier level): empty.
+void lara_hd_tidy(bool all) {
+    uint8_t* ifc = iface();
+    const int own = ifc && !all ? *reinterpret_cast<int32_t*>(ifc + tr1::IFACE_OUTFIT) : -1;
+    auto empty = [](uint8_t* slot) { *reinterpret_cast<void**>(slot + tr1::HD_SLOT_DATA) = nullptr; };
+    for (int i = all ? 0 : 1; i < 45; ++i)                                 // (slot 0 is the braid: every level has it)
+        if (i != own) empty(g_base + tr1::RVA_HD_OUTFITS + static_cast<size_t>(i) * tr1::HD_SLOT_STRIDE);
+    for (int i = 0; all && i < 41; ++i) empty(hand_slot(i));
+    for (int i = 0; all && i < 13; ++i) empty(holster_slot(i));
+}
+// She wears `outfit` in the live stage, whose slots are tidy: loaded if it is not there yet.
+bool lara_hd_wear(int outfit) {
+    uint8_t* ifc = iface();
+    if (!ifc || outfit < 1 || outfit > 14) return false;
+    uint8_t* slot = g_base + tr1::RVA_HD_OUTFITS + static_cast<size_t>(outfit) * tr1::HD_SLOT_STRIDE;
+    if (!*reinterpret_cast<const char**>(slot)) return false;
+    *reinterpret_cast<int32_t*>(ifc + tr1::IFACE_OUTFIT) = outfit;
+    reinterpret_cast<VoidFn>(g_base + tr1::RVA_HD_SET_OUTFIT)();           // (loads only an empty slot)
+    return *reinterpret_cast<void**>(slot + tr1::HD_SLOT_DATA) != nullptr;
+}
+std::string lara_hd_file(int outfit) {
+    const int o = outfit > 0 ? outfit : lara_hd_wears();
+    if (!g_base || o < 1 || o > 44) return "";
+    const char* const n = *reinterpret_cast<const char**>(g_base + tr1::RVA_HD_OUTFITS + static_cast<size_t>(o) * tr1::HD_SLOT_STRIDE);
+    return n ? n : "";
+}
+int lara_hd_number(const char* name) {                                     // of an outfit by its name without OUTFIT_, or by its number; 0: none
+    if (!g_base || !name || !*name) return 0;
+    if (const int n = atoi(name)) return n >= 1 && n <= 14 ? n : 0;
+    for (int i = 1; i <= 14; ++i) {
+        const char* const n = *reinterpret_cast<const char**>(g_base + tr1::RVA_HD_OUTFITS + static_cast<size_t>(i) * tr1::HD_SLOT_STRIDE);
+        if (n && !_strnicmp(n, "OUTFIT_", 7) && !_stricmp(n + 7, name)) return i;
+    }
+    return 0;
+}
+int lara_hd_wears() { return iface() ? *reinterpret_cast<int32_t*>(iface() + tr1::IFACE_OUTFIT) : -1; }
+// Home is laid aside, and live again: which slots were loaded here goes on being known.
+void lara_hd_leaves() { g_mine_home = g_mine; }
+void lara_hd_returns() {
+    g_mine = g_mine_home;
+    g_logged_gear = true;
 }
 
 // Every tick: in Lara's Home, the hands and holster of each gun she carries (once a session).

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "bike_sim.h"
+#include "world_contacts.h"
 #include "common.h"
 #include "game_tr1.h"
 #include "street_traffic.h"
@@ -74,7 +75,8 @@ public:
             return true;
         }
         double px = 0, pz = 0;
-        if (!quest_npc_push(x, y, z, street::probeRadius, &px, &pz, vehicleItem, motion, &contactedCar, ignoreFleet)) return false;
+        if (!contacts::field().push(room_,int(y),x,z,int(kGap),px,pz) &&
+            !quest_npc_push(x, y, z, street::probeRadius, &px, &pz, vehicleItem, motion, &contactedCar, ignoreFleet)) return false;
         *dx = static_cast<float>(px);
         *dz = static_cast<float>(pz);
         return true;

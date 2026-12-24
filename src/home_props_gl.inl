@@ -14,6 +14,39 @@ struct PropPass {
         unsigned long long frame=kNever;
         street::V point{},axis{},clip{};
     } nib;
+    struct ToolFit {
+        unsigned long long frame=kNever;
+        street::V centre{}, x{}, y{}, z{};
+        int kind=0;
+    } toolsHeld[2];
+    contactpose::Atlas handAtlas;
+    GLuint handTexture=0;
+    void loadHands(uint32_t modelSum) {
+        wchar_t path[MAX_PATH]; FILE* input=nullptr;
+        if(swprintf_s(path,L"%ls\\DATA\\GYM.HGP",module_dir())<0 || _wfopen_s(&input,path,L"rb") || !input)return;
+        std::vector<float> pixels;
+        bool ok=handAtlas.load(input,modelSum,pixels);
+        fclose(input);
+        if(ok)with_texture(7,GL_TEXTURE_2D,handTexture,[&](){
+            g.TexImage2D(GL_TEXTURE_2D,0,0x8814,contactpose::width,GLsizei(handAtlas.list.size()*contactpose::keys),0,GL_RGBA,GL_FLOAT,pixels.data());
+            g.TexParameteri(GL_TEXTURE_2D,0x813D,0);
+        });
+        if(cfg_testing())log("hand: atlas valid=%d rows=%d",int(ok),int(handAtlas.list.size()));
+    }
+    void bind_tool(const float* joints,const float* viewRow,int kind,int side=1,const contactpose::Record* fit=nullptr){
+        using street::V;
+        const auto m=joints+(side?10:13)*12;
+        const street::Mat wrist{{m[0],m[4],m[8]},{m[1],m[5],m[9]},{m[2],m[6],m[10]}};
+        const V origin{viewRow[3]+m[3],viewRow[7]+m[7],viewRow[11]+m[11]};
+        auto vector=[](const float* a){return V{a[0],a[1],a[2]};};
+        const V p=origin+wrist*(fit?vector(fit->centre):V{42,54,1});
+        auto axis=[&](int i,V fallback){return street::unit(wrist*(fit?vector(fit->axes[i]):fallback));};
+        toolsHeld[side]={frame_id(),p,axis(0,{1,0,0}),axis(1,{0,1,0}),axis(2,{0,0,1}),kind};
+        if(cfg_testing()){
+            static int prev=-1;
+            if(prev!=kind){ prev=kind; log("rewind: grip %d at %.2f %.2f %.2f",kind,p.x,p.y,p.z); }
+        }
+    }
     void bind_pen(const float* joints,const float* viewRow){
         using street::V;
         const auto m=joints+13*12;
@@ -63,7 +96,7 @@ struct PropPass {
         if(cfg_testing())log("Home: fitted hand shapes ready");
     }
     GLint drawMesh=-1;
-    struct Range { GLint first=0; GLsizei count=0; } models[props::modelCount];
+    struct Range { GLint first=0; GLsizei count=0; } models[props::availableModels];
     // Original local Blender mesh library. Upload once, keep item-space
     // motion separate, and never change the host VAO's attribute bindings.
     void load_set(){
@@ -90,6 +123,49 @@ struct PropPass {
         if(!ok || !std::all_of(data.begin(),data.end(),[](float v){return std::abs(v)<32768.f;})){
             log("Home: bad GYM.SET");return;
         }
+        // Classic rooms do not contain the HD hall table. Reuse its exact
+        // triangles, including the drawer and turned legs, in the prop VAO.
+        // The local joinery axes (a,y,d) are world (z,y,x).
+        auto& table = models[props::HallTable];
+        table.first = GLint(data.size()/10);
+        for (const auto& piece : doors::pieces()) if (piece.door == doors::kTable) {
+            data.reserve(data.size()+piece.tri.size()*30);
+            for (const auto& tri : piece.tri) for (const auto& v : tri.q) {
+                const bool brass = tri.pic == doors::kGilt;
+                const auto rgb = brass ? doors::P3{.74f,.54f,.26f} : doors::P3{.34f,.115f,.044f};
+                data.insert(data.end(), {v.p.z-doors::kTableX,v.p.y-doors::kTableTop,v.p.x-doors::kTableZ0,
+                            v.n.z,v.n.y,v.n.x,rgb.x*v.tint.x,rgb.y*v.tint.y,rgb.z*v.tint.z,brass?.26f:.68f});
+            }
+        }
+        table.count = GLsizei(data.size()/10)-table.first;
+        uint32_t modelSum=0;
+        // Independent, optional set. A damaged file must not suppress the phone or the house.
+        if(swprintf_s(path,L"%ls\\DATA\\GYM.RWT",module_dir())>0 && !_wfopen_s(&f,path,L"rb") && f) {
+            constexpr int tools=props::availableModels-props::HallTable-1;
+            uint32_t h[1+tools]{};
+            const size_t base=data.size();
+            bool valid=fread(h,4,4,f)==4 && (h[0]==0x31545752 || h[0]==0x32545752);
+            const int total=h[0]==0x31545752 ? 3 : tools;
+            if(valid && total>3)valid=fread(h+4,4,total-3,f)==size_t(total-3);
+            for(int i=1; i<=total && valid; ++i) {
+                const size_t n=h[i],off=data.size();
+                if(n<3 || n>48000 || n%3){valid=false;break;}
+                data.resize(off+10*n);
+                valid=fread(data.data()+off,40,n,f)==n;
+            }
+            valid=valid && fgetc(f)==EOF && std::all_of(data.begin()+base,data.end(),[](float v){return std::abs(v)<1024.f;});
+            fclose(f);
+            if(valid){
+                if(h[0]==0x32545752)
+                    modelSum=contactpose::checksum(data.data()+base,(data.size()-base)*4,contactpose::checksum(h,sizeof h));
+                GLint first=GLint(base/10);
+                for(int i=1;i<=total;++i) {
+                    models[props::HallTable+i]={first,GLsizei(h[i])};
+                    first+=GLint(h[i]);
+                }
+            }else data.resize(base);
+            if(cfg_testing())log("rewind: tool pack %d",int(valid));
+        }
         GLint oldVao=0,oldBuffer=0;
         g.GetIntegerv(0x85B5,&oldVao);
         g.GetIntegerv(0x8894,&oldBuffer);
@@ -104,6 +180,7 @@ struct PropPass {
         }
         g.BindBuffer(0x8892,GLuint(oldBuffer));g.BindVertexArray(GLuint(oldVao));
         load_grips();
+        loadHands(modelSum);
         props::saloonReady()=header[1]==props::modelCount;
         props::modelsReady()=true;
         log("Home: Blender set ready, %zu triangles",data.size()/30);
@@ -368,7 +445,7 @@ void main(){
     vec3 sun=normalize(vec3(.49,-.86,.3));
     if(panel.z<0.){
         vec3 view=normalize(eye);
-        bool pub=panel.y>13.5;
+        bool pub=panel.y>13.5 && panel.y<14.5;
         int kind=pub?int(panel.x+.001):0;
         float rough=pub?fract(panel.x):panel.x;
         vec3 paint=pub?saloon(albedo,n,kind):albedo;
@@ -440,10 +517,12 @@ void main(){
         done=frame;
         inn_link::prepare();
         auto scene=props::channel().read();
+        for(const auto& tool:toolsHeld)if(tool.frame==frame && tool.kind>0 && tool.kind<props::availableModels-props::HallTable && !menu_is_open() && !map_is_open())
+            scene.place(props::Model(props::HallTable+tool.kind),tool.centre,tool.x,tool.y,tool.z);
         props::Part badges[objectives::capacity]{};
         static_assert(objectives::capacity<=props::capacity,"badges use the parts buffer");
         int n=0;
-        if(game_in_level() && !capture_mode() && !map_is_open() && !menu_is_open() && !wheel_is_open()){
+        if(game_in_level() && !filmplay::live() && !capture_mode() && !map_is_open() && !menu_is_open() && !wheel_is_open()){
             const auto page=objectives::channel().read();
             for(int i=0;i<page.count;++i){
                 const auto& pin=page.pins[i];
@@ -455,7 +534,7 @@ void main(){
                 b.x.x=(side?.82f:1.f)*std::fmax(.040f,23.f/std::fmax(320.f,float(g_vp_h)));
             }
         }
-        if((!scene.count && !scene.meshes && !scene.doorsLocked && !n) || !init())return;
+        if((!scene.count && !scene.meshes && !n) || !init())return;
         props::channel().available=true;
         GLint lastVao=0,lastProgram=0;
         g.GetIntegerv(GL_VERTEX_ARRAY_BINDING_,&lastVao);
@@ -498,17 +577,6 @@ void main(){
             g.ProgramUniform4fv(program,parts,4*batch.count,reinterpret_cast<const float*>(batch.parts));
             g.DrawArraysInstanced(GL_TRIANGLES,0,6*16*6,batch.count);
         };
-        // Static doors have their own batch. Never take slots from the
-        // 60 dynamic parts used by the market, the desk and loose objects.
-        if(scene.doorsLocked){
-            static const props::Scene doors=[](){
-                props::Scene d;
-                d.closedDoor(46107,-1024,51712,512,1792);
-                d.closedDoor(58395,2560,40960,958,1725);
-                return d;
-            }();
-            drawParts(doors);
-        }
         drawParts(scene);
         if(scene.shadowCount && drawMesh>=0){
             static_assert(sizeof(props::Scene::Shade)==8*sizeof(float),"contact shadow layout");
@@ -525,7 +593,8 @@ void main(){
             st_enable(GL_BLEND,false);
         }
         if(n){
-            st_depth_mask(false);
+            // With its depth: the sky and the air come later and would cover whatever stands before them.
+            st_depth_mask(true);
             g.ProgramUniform4fv(program,parts,4*n,reinterpret_cast<const float*>(badges));
             g.DrawArraysInstanced(GL_TRIANGLES,0,6,n);
         }

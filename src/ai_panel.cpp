@@ -8,6 +8,7 @@
 // Its output goes to trr_companion.log beside trr.log; the panel shows its last line when it stops.
 #include "common.h"
 #include "ai_companion.h"
+#include "city_thought.h"
 
 #include <atomic>
 #include <mutex>
@@ -432,6 +433,11 @@ void status_text(wchar_t* out, size_t n) {
         swprintf_s(out, n, L"Stopped: %ls", g_last.empty() ? L"no message" : g_last.c_str());
     } else {
         wcscpy_s(out, n, L"Not running");
+    }
+    if (st >= 2) {                                          // what the city's talks have used (city_thought.h)
+        wchar_t used[64];
+        thought::budget_text(used, 64, false);
+        if (used[0] && wcslen(out) + wcslen(used) + 4 < n) { wcscat_s(out, n, L" \u00B7 "); wcscat_s(out, n, used); }
     }
     if (mine && g_changed && wcslen(out) + 24 < n) wcscat_s(out, n, L" (Restart to apply)");
 }

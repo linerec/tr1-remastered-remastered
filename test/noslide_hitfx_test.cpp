@@ -50,6 +50,7 @@ bool install_entry_hook(uint8_t* fn, const uint8_t* expect, size_t, size_t stole
     }
     return false;
 }
+namespace city { namespace tops { bool lean(int, int, int8_t&, int8_t&) { return false; } } }      // nothing to stand on but the level here
 }  // namespace trmod
 
 using namespace trmod;

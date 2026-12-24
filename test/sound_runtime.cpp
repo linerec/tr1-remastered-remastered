@@ -14,6 +14,18 @@ const wchar_t* module_dir() { return L"."; }
 bool demo_running() { return false; }
 bool cfg_testing() { return false; }
 void bike_level_end() {}
+namespace city { void mix(int16_t*, size_t, bool) {} void taped(const int16_t*, size_t) {} bool ears_own() { return false; } }   // city_ears.cpp has a game to listen to
+bool map_is_open() { return false; }
+bool menu_is_open() { return false; }
+int spoken = 0, hushed = 0;                                 // what of a story's words (speech.cpp has a file and a thread of its own) went by here
+namespace speech {
+void render(int16_t*, int) { ++spoken; }
+void quiet() { ++hushed; }
+void tick(bool, float) {}
+void ears(const float*, float, float) {}
+float speaking() { return 0; }
+}
+namespace filmsound { void render(int16_t*, int) {} void open(const wchar_t*, const wchar_t*) {} }
 bool install_entry_hook(uint8_t*, const uint8_t*, size_t, size_t, void*, void**) { return false; }
 }
 
@@ -129,6 +141,7 @@ int sound_runtime_tests() {
     header.lpData = reinterpret_cast<LPSTR>(output.data()); header.dwBufferLength = 11760; header.dwFlags = WHDR_PREPARED;
     write_hook(device,&header,sizeof(header));
     check(writes == 1 && output.back() > 0 && g_read.load() == 8 && g_audio_bank.load() == g_bank.get(), "waveOut hook consumes snapshots, mixes and acknowledges bank without a device");
+    check(spoken == 1, "and a story's words are mixed once into each buffer that is played");
     std::fill(output.begin(),output.end(), int16_t(123)); fmt.nSamplesPerSec = 48000; open_hook(&device,0,&fmt,0,0,0);
     write_hook(device,&header,sizeof(header));
     check(g_format.load() == -1 && std::all_of(output.begin(),output.end(),[](int16_t v) { return v == 123; }), "observed unsupported format never modifies host samples");

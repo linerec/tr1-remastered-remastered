@@ -1,0 +1,480 @@
+# Who answers in Kingsmere and what they say. laras_home/city/words.py turns this into src/exchange_words.inl.
+#
+# == NUMBER kind | name in the directory | street | door | voice Hz, size, pace, loud | hours ; hours | flags
+#    kind: home shop office. hours: days from-to, open on those days; kept in half hours. flags: machine (an answerphone), busy=.2
+#    ("== ring NAME": a call that comes to a box in the street; "== note NAME": left on Lara's own machine)
+# -- when it is said: days=3/29-4/22 hours=6-12 week=mon,thu need=FLAG not=FLAG once set=FLAG machine
+# K the other one, L Lara, S the same person when Lara has said nothing, ! silence. English || Korean || how it is said (for the recording: laras_home/city/voices.py).
+# {box} {street} {cross} {time} {part} {weather} {sunset} {moon} {comet} {ferry} {lost} {drop} {tape} {date} {rain} are filled in.
+
+== 960114 home | Pell, Mrs D. | Bankside | 31 | 208 .96 .98 1 | mon,wed,thu,sat,sun 6:30-22:30 ; tue,fri 6:30-10 ; tue,fri 12-22:30 | busy=.08
+-- once set=ROOM
+K Kingsmere nine six oh, one one four. If it's about the drains, he's been. || 킹스미어 960114입니다. 하수구 때문이면 벌써 다녀갔어요. || brisk, she takes the caller for a plumber
+L It's Lara Croft. I believe you have a room for me. || 라라 크로프트예요. 방을 하나 맡아 두셨다고 들었는데요. || polite, businesslike
+K I have a room with your name on the bell, dear. Thirty-one, Bankside. The door sticks. Push as if you meant it. || 초인종에 이름까지 써 뒀답니다. 뱅크사이드 31번지예요. 문이 뻑뻑하니까 작정하고 미세요. || warms at once, a little proud of the bell
+L Is there a telephone in it? || 방에 전화도 있나요? || practical, curious
+K And a machine that answers it, which is more than I do after ten. There's change in the dish. That's what the dish is for. || 대신 받아 주는 기계도 있어요. 난 열 시 넘으면 안 받거든요. 접시에 잔돈 있어요. 쓰라고 둔 거예요. || matter of fact, then a landlady's quiet pride in the dish
+S If you're selling windows, I have windows. || 창문 팔려는 거면, 우리 집에도 창문 있어요. || short, dismissive, not unkind
+-- days=3/30-3/30
+K Kingsmere one one four. Are you the man about the video? || 114번입니다. 비디오 맞춰 주는 분인가요? || hopeful, has been waiting for him
+L I'm afraid not. || 아닌데요. || polite, faintly amused
+K Pity. The last one was here an hour. I've five channels now, and a dent in the carpet where he knelt. || 아쉽네요. 지난번 기사는 한 시간이나 있다 갔어요. 이제 채널이 다섯 개고, 양탄자엔 무릎 자국이 남았죠. || mild grievance, dry
+S I can hear you breathing. The video man breathed as well. || 숨소리 다 들려요. 비디오 기사도 숨은 쉬더라고요. || dry, comparing
+-- need=RAIN
+K Kingsmere one one four. Your window's shut. I went up and shut it. || 114번입니다. 그 방 창문 닫았어요. 내가 올라가서 닫았지. || as if reporting a small household fact
+L That was kind of you. || 고맙습니다. || touched, sincere
+K It was my carpet. || 내 양탄자니까요. || flat, honest, no sentiment
+S It's raining, and somebody's ringing me up to say nothing. That's a Tuesday, that is. || 비는 오고, 전화한 사람은 말이 없고. 딱 화요일이네. || patient complaint to nobody in particular
+-- hours=6-12
+K Kingsmere one one four. I'm in the middle of an egg. || 114번입니다. 지금 달걀 먹는 중이에요. || busy, spoon in hand
+L I'll be quick. Any messages? || 짧게 할게요. 메시지 온 거 있나요? || quick, considerate
+K On the machine, dear. It blinks once for each. If it's going like a lighthouse, put the kettle on first. || 기계에 있어요. 한 통에 한 번씩 깜빡여요. 등대처럼 깜빡이면 주전자부터 올려요. || instructive, enjoying the lighthouse
+S The egg's going cold. I'm telling you so you know what you've done. || 달걀이 식고 있어요. 무슨 짓을 했는지는 알려 줘야죠. || reproachful but calm
+-- hours=12-18
+K Mrs Pell. If you want the room at the back, it's a cupboard. || 펠이에요. 뒷방 얘기면, 거긴 벽장이에요. || guarded, she has had this call before
+L It's about my room. Is everything all right? || 제 방 말인데요. 별일 없죠? || a little puzzled, friendly
+K The recorder was my husband's. It chews. If it chews, there's a pencil. Everything I know about marriage, really. || 응답기는 남편이 쓰던 거예요. 테이프를 씹어요. 씹으면 연필로 살살 감으세요. 결혼 생활도 다 그렇게 했어요. || fond and dry, the last sentence with a small laugh held back
+S He used to do that. Ring up and say nothing. I married him for it. || 우리 남편도 그랬어요. 전화해 놓고 말을 안 해. 그래서 결혼했죠. || tender for a second, then practical
+-- hours=18-23
+K Mrs Pell. My programme's on, so talk in the adverts. || 펠이에요. 드라마 하는 중이니까 말은 광고 때 해요. || hushed, one eye on the television
+L Nothing urgent. || 급한 건 아니에요. || easy, unbothered
+K Then it can have the next one. || 그럼 다음 광고 때 해요. || dry verdict on her messages
+S That's the music. Goodnight. || 시작 음악 나오네요. 끊어요. || final, already hanging up
+
+== 960109 shop | Purbright Radio & Television | Cheap Street | 14 | 118 1.08 .96 1 | mon,tue,thu,fri,sat 9-17:30 ; wed 9-13 | machine busy=.12
+-- machine
+K Purbright Radio and Television, fourteen Cheap Street. We are shut. The sets in the window are not. || 퍼브라이트 라디오 텔레비전, 칩 스트리트 14번지입니다. 가게는 닫았지만 진열창 텔레비전은 켜져 있어요. || recorded greeting: courteous shopkeeper, slow and clear
+K Put your fingers to the pad on the glass and they'll do as they're told. Speak after the tone. It's a good tone. || 유리에 붙은 번호판을 누르시면 시키는 대로 할 겁니다. 용건은 신호음 뒤에 남겨 주세요. 신호음이 아주 좋습니다. || recorded greeting: pleased with his window and with his tone
+-- days=3/29-4/8
+K Purbright. If it's snow on the fifth channel, that isn't weather. || 퍼브라이트입니다. 5번 채널에 눈이 오는 거라면, 날씨 탓이 아닙니다. || helpful, technical, a little weary
+L What is it? || 그럼 뭐 때문이죠? || curious
+K Your video, sitting in the same seat. There's a little screw at the back. Not the big screw. Everybody turns the big screw. || 비디오가 같은 자리에 앉아서 그래요. 뒤에 작은 나사가 있습니다. 큰 거 말고요. 다들 꼭 큰 걸 돌리시더라고요. || confiding a trade secret, stresses the big screw
+S That's the noise it makes, yes. We've a leaflet. || 네, 딱 그런 소리가 나죠. 안내문 있습니다. || professional admiration for a noise
+-- days=8/6-8/14
+K Purbright. We have sold every fan. We are now selling the idea of a fan. || 퍼브라이트입니다. 선풍기는 다 나갔습니다. 지금은 선풍기라는 개념을 팔고 있습니다. || selling with a straight face, very hot
+L How much is the idea? || 개념은 얼마인가요? || playing along
+K Stand near the televisions and think of January. No charge. || 텔레비전 옆에 서서 1월을 떠올리세요. 공짜입니다. || serene salesman
+S Too hot to speak. I understand completely. || 더워서 말도 안 나오시죠. 다 압니다. || exhausted, sympathetic
+-- days=9/1-12/31 once
+K Purbright. I should warn you, the till doesn't know the new fifty pence yet. || 퍼브라이트입니다. 미리 말씀드리는데, 계산대가 새 50펜스를 아직 몰라요. || apologetic warning about his till
+L Does it know the old one? || 옛날 건 아나요? || dry
+K They were very close. It's taking it badly. || 아주 친했죠. 지금 많이 힘들어합니다. || sad, as if speaking of two relatives
+S Take your time. The till is. || 천천히 하세요. 계산대도 그러고 있으니. || gentle, waiting
+-- days=11/7-11/8
+K Purbright. If you want to watch the television stop, it's tomorrow night, or tonight, depending how you count midnight. || 퍼브라이트입니다. 텔레비전이 멈추는 걸 보시려면 내일 밤, 아니면 오늘 밤입니다. 자정을 어떻게 세느냐에 달렸죠. || an announcement of something solemn
+L Stop? || 멈춘다고요? || surprised
+K Close down. Clock, tune, dot. After this they'll never turn it off again. I'm leaving one set on in the window for it. || 방송 종료요. 시계가 나오고, 노래가 나오고, 점이 하나 남죠. 앞으로는 아예 안 끈답니다. 마지막이니 진열창에 한 대 켜 둘 겁니다. || quiet, a man at a funeral of something he loved
+S Quiet, isn't it. You'll miss that. || 조용하죠. 곧 그리워질 겁니다. || whispering into the silence
+--
+K Purbright Radio and Television, Mr Purbright. There is no Mrs. There was a stereogram. || 퍼브라이트 라디오 텔레비전, 퍼브라이트입니다. 아내는 없습니다. 전축은 한 대 있었죠. || introduces himself, then the sadness of the stereogram
+L Your window's on all night. || 진열창이 밤새 켜져 있던데요. || observing
+K It sells more than I do. Page one hundred is the front page. Type a number, then wait. The waiting's included. || 저보다 많이 팝니다. 문자 방송은 100쪽이 첫 쪽이에요. 번호를 누르고 기다리세요. 기다리는 건 덤입니다. || wry, then instructive about teletext
+S Is that the tape running out? Lovely machine. Lovely. || 테이프 다 돌아간 소리인가요? 좋은 기계죠. 참 좋아. || affectionate, listening to the machine
+--
+K Purbright. Repairs, sales and disappointment. || 퍼브라이트입니다. 수리, 판매, 그리고 실망. || trade slogan spoken without hope
+L A cassette has come off its reel. || 카세트테이프가 풀려 버렸어요. || practical, has a problem
+K Pencil. Six sides, fits the hub, six turns. People think they were made for writing. || 연필이요. 육각이라 구멍에 딱 맞습니다. 여섯 바퀴. 다들 글 쓰는 물건인 줄 알죠. || expert, relishing the pencil
+S Hello? If it's stopped talking, turn it off and on. || 여보세요? 말을 안 하면 껐다 켜 보세요. || tapping the receiver
+--
+K Purbright. You've caught me with a lid off. || 퍼브라이트입니다. 지금 뚜껑을 열어 놓은 참이에요. || caught in the middle of work, friendly
+L I'm only asking what you've sold today. || 오늘 뭐가 팔렸나 해서요. || light
+K One aerial. He wanted it for a coat hanger. I said, usually it's the other way about. || 안테나 하나요. 옷걸이로 쓴대요. 보통은 그 반대라고 했죠. || delighted by the memory, deadpan
+S I'll put you by the kettle until you've something to say. || 하실 말씀 생길 때까지 주전자 옆에 놔둘게요. || kindly, going back to work
+
+== 960122 shop | The Three Cormorants | Dock Road | 6 | 104 1.12 1.02 1.1 | mon,tue,wed,thu,fri,sat 11-23 ; sun 12-22:30 | busy=.15
+-- need=DEREK not=DEREKTOLD once set=DEREKTOLD
+K Three Cormorants. || 세 가마우지 술집입니다. || landlord, loud over a bar
+L Is Derek there? || 데릭 있나요? || lowering her voice
+K He says he isn't. || 없다는데요. || covering for him badly
+L Tell him somebody rang the wrong box. || 누가 엉뚱한 공중전화로 전화했다고 전해 주세요. || conspiratorial
+K He says which box. ... I've told him. He's put his coat on. He's left half a pint. He's never left half a pint. || 어느 공중전화냐는데요. ... 말했어요. 외투를 입네요. 반 잔을 남기고 갔어요. 저 친구가 술 남기는 건 처음 봐요. || quick, reporting in pieces, astonished at the half pint
+S If that's you, Derek, you're standing in front of me. || 데릭, 너라면 지금 내 앞에 서 있잖아. || exasperated with a man in front of him
+-- week=thu hours=19.5-22.5
+K Cormorants, quick, it's the quiz. Capital of Bolivia? || 가마우지입니다, 빨리요, 퀴즈 중이에요. 볼리비아의 수도? || rushed, half shouting across the room
+L There are two. || 두 곳이에요. || precise
+K There's two! ... They say who is this. || 두 곳이래! ... 누구시냐는데요. || triumphant, then handing on a question
+L Somebody who has been asked to leave both. || 양쪽에서 다 나가 달란 말을 들은 사람이요. || very dry
+S That's not an answer. Well, it is, it's what table four put. || 그건 답이 아니죠. 아, 맞다, 4번 테이블이 그렇게 냈네요. || weighing the answer, amused
+-- hours=22.8-23.1
+K That was last orders. This is the sound after last orders. || 마지막 주문 끝났습니다. 지금 들리는 게 그다음 소리고요. || tired and pleased that it is over
+L It sounds like furniture. || 가구 끄는 소리 같은데요. || listening, amused
+K It's regulars. || 단골들이에요. || plain fact
+S Quite right. Save your voice, you'll want it for the taxi. || 잘하셨어요. 목청 아끼세요. 택시 잡을 때 써야죠. || approving of silence
+-- hours=11-14
+K Three Cormorants. Pie's off. || 세 가마우지입니다. 파이 떨어졌어요. || flat
+L I hadn't asked. || 안 물어봤는데요. || slightly surprised
+K You sounded like you were going to. || 물어볼 것 같은 목소리여서요. || unbothered
+S No, it's off. || 아뇨, 떨어졌다니까요. || patient, firm
+--
+K Three Cormorants. || 세 가마우지입니다. || landlord, loud over a bar
+L Is it busy? || 붐비나요? || friendly
+K There's four in and one of them's a dog. The dog's bought a round. || 넷인데 하나는 개예요. 방금 그 개가 한 잔씩 돌렸어요. || deadpan, fond of the dog
+S Whoever it is, they've drunk the telephone. || 누군지 몰라도 전화기까지 마셨나 보네. || giving up on the line
+
+== 960131 office | The Minster, Verger | Paternoster Lane | 1 | 96 1.10 .86 .8 | mon,tue,wed,thu,fri,sat 8-18 ; sun 7-9 ; sun 13-18 | busy=.05
+-- days=3/29-4/22 hours=8-18
+K The Minster. If it's the comet, the tower is two hundred and eleven steps, and I count them back in. || 대성당입니다. 혜성 때문이면, 탑은 211계단이고 내려올 때 인원을 셉니다. || elderly verger, kindly routine
+L Is it worth the climb? || 올라갈 만한가요? || interested
+K From up there it's exactly the same size. But so are you. {comet} || 올라가도 크기는 똑같습니다. 보는 분도 그대로고요. {comet} || gently wise, lets it hang
+S You are in good company. We get a great deal of silence here. || 잘 오셨습니다. 여기는 말 없는 분들이 아주 많이 찾으시지요. || courteous to silence
+-- days=12/24-12/24
+K The Minster. The carols are at six, wind permitting. The weathercock is in the Dean's pond. || 대성당입니다. 성탄 찬송은 여섯 시입니다. 바람이 봐준다면요. 풍향계가 주임사제님 연못에 있습니다. || solemn notice with a worry in it
+L Is it still pointing? || 아직 방향은 가리키나요? || keeping a straight face
+K Down. It has given up on the other three. || 아래요. 나머지 세 방향은 포기했습니다. || resigned
+S That wasn't you. That was the roof. || 방금은 그쪽 소리가 아니라 지붕 소리였군요. || looking up at the roof
+--
+K The Minster. We are open, we are cold, and we are four thousand pounds short of a roof. || 대성당입니다. 문은 열렸고, 춥고, 지붕 값이 사천 파운드 모자랍니다. || three facts in the same tone, the last one hurts
+L I've some experience with old roofs. || 오래된 지붕은 좀 다뤄 봤어요. || offering help, dry
+K Holding them up? || 떠받치는 쪽으로요? || hopeful
+L Not as a rule. || 대개는 아니에요. || honest
+S Take a moment. Most do. || 천천히 하십시오. 다들 그러십니다. || pastoral, no hurry
+--
+K The Minster, and I must ask you to speak up. The bell is four yards from my head and has been since nineteen sixty. || 대성당입니다. 크게 말씀해 주십시오. 종이 제 머리에서 네 걸음 거리에 있습니다. 1960년부터요. || speaking up himself, a deaf man on the telephone
+L When does it ring? || 종은 언제 치나요? || raising her voice a little
+K I have never been certain. I feel it in the teeth. || 글쎄요. 늘 이가 먼저 압니다. || puzzled, then matter of fact
+S No, I'm sorry, it's gone. The hearing, I mean. || 아, 죄송합니다, 나갔네요. 제 귀 말입니다. || regretful, a small joke at himself
+
+== 960140 office | City Library | Library Road | 20 | 236 .94 .92 .34 | tue,wed,fri 9:30-19 ; thu 9:30-13 ; sat 9:30-16 | busy=.1
+-- once
+K City Library. || 시립 도서관입니다. || whispering librarian
+L Why are we whispering? || 왜 속삭이세요? || whispering too, amused
+K You rang a library. ... Is that Croft with a C? You have The Golden Bough, abridged. Eleven weeks. || 도서관에 거셨잖아요. ... C로 시작하는 크로프트 씨죠? 『황금가지』 축약판, 11주 연체입니다. || whispered reproach, then she looks it up and becomes stern
+L I left it in Peru. || 페루에 두고 왔어요. || whispered confession
+K We don't have a branch in Peru. || 페루에는 분관이 없습니다. || whispered, factual, merciless
+S Thank you. Perfect. || 고맙습니다. 완벽해요. || whispered delight at silence
+-- days=6/1-6/30
+K City Library. We are very full. It's raining. || 시립 도서관입니다. 꽉 찼어요. 비가 와서요. || whispered, a little breathless
+L Reading? || 다들 책을 읽나요? || whispered hope
+K Drying. || 말리는 중이에요. || whispered, flat
+S That's the spirit. || 바로 그 자세예요. || whispered approval
+--
+K City Library. The internet is on the second table. || 시립 도서관입니다. 인터넷은 두 번째 책상에 있어요. || whispered, proud of the machine
+L Can I use it? || 쓸 수 있나요? || whispered
+K It's booked until Thursday. || 목요일까지 예약이 찼습니다. || whispered regret
+L All of it? || 인터넷 전부요? || whispered disbelief
+K Half an hour at a time. || 30분씩요. || whispered, conceding
+S You may stay on the line. You're no trouble. || 끊지 않으셔도 돼요. 전혀 방해 안 되니까. || whispered kindness
+--
+K City Library. Before you ask, yes, we have the book about the tomb. || 시립 도서관입니다. 먼저 말씀드리면, 네, 그 무덤 책 있습니다. || whispered, she knows what is coming
+L Is it any good? || 괜찮은 책인가요? || whispered
+K Somebody has corrected it in pencil. In four places. In your handwriting. || 누가 연필로 고쳐 놨어요. 네 군데. 손님 글씨로요. || whispered, slow, enjoying each point of the evidence
+S I'll put you down as a renewal. || 대출 연장으로 적을게요. || whispered, making a note
+
+== 960147 home | Tolley, D. | Alma Street | 22 | 132 1.02 1.12 1 | mon,tue,wed,thu,fri,sat,sun 2-4 | machine
+-- machine days=3/29-4/12
+K This is Derek. I'm not here, I'm not in the Cormorants, and I'm not in the box on Dock Road. || 데릭입니다. 여기 없고, 가마우지에도 없고, 독 로드 공중전화에도 없습니다. || answering machine, jumpy, denying too much
+K If you're the man about the tape, I haven't got it, and I didn't leave it anywhere. After the tone. || 테이프 때문이면, 저한텐 없고, 어디 두고 오지도 않았습니다. 용건은 신호음 뒤에. || answering machine, worse and worse at lying
+-- machine days=6/29-7/2
+K This is Derek. I'm away till Wednesday. My cousin's flying back from Hong Kong with eleven suitcases and a rice cooker. || 데릭입니다. 수요일까지 없습니다. 사촌이 홍콩에서 여행 가방 열한 개랑 밥솥을 들고 돌아와서요. || answering machine, cheerful, showing off his cousin
+K He says it's the same city, it's just had its name read out. Speak after the tone. || 도시는 그대로고 문패만 바뀌었대요. 신호음 뒤에 말씀하세요. || answering machine, repeating a story he likes
+-- machine
+K This is Derek's machine. It's the best one they had. It can hold thirty messages. It's holding two, and one of them's me. || 데릭의 응답기입니다. 제일 좋은 걸로 샀죠. 서른 통이 들어갑니다. 지금 두 통 있는데 하나는 제 목소리예요. || answering machine, boasting and then deflating
+K Go on. Double it. || 자, 두 배로 늘려 주세요. || answering machine, egging the caller on
+--
+K Who's dead? || 누가 죽었어요? || woken at three in the morning, hoarse, alarmed
+L Nobody. || 아무도요. || calm
+K Then who's alive? It's three in the morning. || 그럼 살아 있는 건 누군데요? 새벽 세 시라고요. || still frightened, hoarse
+L Did you leave something in a telephone box, Derek? || 공중전화에 뭐 두고 왔죠, 데릭? || quiet, knows the answer
+K ... No. And if you find it, don't play the end near a telephone. Goodnight. || ... 아뇨. 혹시 찾으면, 끝부분은 전화기 옆에서 틀지 마요. 잘 자요. || long guilty pause, then low and fast
+S Mum? || 엄마? || small voice, suddenly a boy
+
+== 960158 shop | Regal Cars | Station Parade | 3 | 172 .98 1.16 1 | mon,tue,wed,thu,fri,sat,sun 0-24 | busy=.22
+-- once
+K Regal Cars. || 리걸 콜택시입니다. || bored despatcher, chewing something
+L How long for a car to {street}? || {street}까지 얼마나 걸리죠? || practical
+K Five minutes. || 5분이요. || instantly, without looking
+L I haven't told you where on {street}. || {street} 어디쯤인지 말도 안 했는데요. || patient
+K It's five minutes from everywhere, love. It's the last bit that takes the time. || 어디서든 5분이에요. 오래 걸리는 건 그 마지막 5분이죠. || worldly, tired charm
+S Five minutes. || 5분이요. || automatic
+-- need=RAIN
+K Regal Cars, it's raining, so it's five minutes. || 리걸입니다. 비가 오니까 5분이요. || bored, rain on the window
+L And when it isn't raining? || 비 안 오면요? || testing her
+K Five minutes. But you'd believe me. || 5분이요. 그땐 믿으시겠죠. || honest for once, almost kind
+S I'll take that as a booking. || 예약하신 걸로 할게요. || writing it down
+-- hours=23-24
+K Regal Cars, there's a queue from the Cormorants to the river, are you in it? || 리걸입니다. 가마우지에서 강까지 줄이 섰는데, 거기 계세요? || loud, Friday night behind her
+L I'm in a telephone box. || 전 공중전화 안이에요. || plain
+K Then you're the only dry one. Stay there. || 그럼 혼자만 멀쩡하시네요. 거기 계세요. || practical advice with affection
+S Hang up, sing outside, somebody'll stop. || 끊고 밖에서 노래하세요. 누가 서 줄 거예요. || shouting over noise, cheerful
+--
+K Regal Cars. || 리걸 콜택시입니다. || bored despatcher, chewing something
+L I rang twenty minutes ago. || 20분 전에 전화했는데요. || accusing, polite
+K Then it's nearly five. || 그럼 5분 다 돼 가네요. || unmoved arithmetic
+S He's just round the corner. He's always just round the corner. He lives there. || 막 모퉁이 돌았대요. 늘 모퉁이예요. 거기 살거든요. || a little poetic by accident
+
+== 960163 shop | Launderette | Abbey Road | 40 | 184 .97 1.04 1 | mon,tue,wed,thu,fri,sat,sun 7-21 | busy=.06
+-- hours=7-11
+K Hello, launderette. I don't work here. || 여보세요, 빨래방이요. 저 여기 직원 아니에요. || woman customer caught by a ringing telephone, over the noise of machines
+L Nor do I. || 저도요. || amused
+K There's a notice says please do not put the telephone in the machines. So somebody has. || 전화기를 세탁기에 넣지 말라는 안내문이 있어요. 넣은 사람이 있단 얘기죠. || reading a notice aloud, drawing her conclusion
+S It's gone to spin. The phone, I mean, not you. || 탈수로 넘어갔네요. 손님 말고, 전화기가요. || shouting over the spin
+-- hours=11-16
+K Launderette. Is this about the red sock? || 빨래방입니다. 빨간 양말 때문인가요? || second woman, tired, suspicious
+L What red sock? || 무슨 빨간 양말이요? || wary
+K Everybody's, now. || 이제 모두의 양말이요. || grim resignation
+S If you're ashamed, that's a start. || 창피하시죠? 거기서부터 시작이에요. || severe, then softer
+--
+K Launderette, hello, is that Colin? || 빨래방인데요, 콜린이에요? || third woman, giggling, hopeful
+L No. || 아뇨. || sorry to disappoint
+K Good, because I'm wearing his shirt while mine's in. || 다행이다. 제 거 빠는 동안 콜린 셔츠를 입고 있거든요. || relieved and conspiratorial
+S Colin, it's not what it looks like. It's blue. || 콜린, 네가 생각하는 거 아니야. 파란색이야. || guilty laugh
+
+== 960170 office | Lost Property Office | Station Parade | 2 | 90 1.14 .84 .9 | mon,tue,wed,thu,fri 9-12:30 ; mon,tue,wed,thu,fri 13:30-17 ; sat 9-12 | busy=.08
+--
+K Lost Property. What have you lost? || 분실물 보관소입니다. 뭘 잃어버리셨죠? || slow official behind a counter
+L What have you found? || 뭘 찾으셨는데요? || turning it round
+K It doesn't work that way round. ... {lost}. And an umbrella. There is always an umbrella. || 순서가 반대입니다. ... {lost}. 그리고 우산이요. 우산은 늘 있습니다. || slow official patience, then reading from a shelf list
+S You've lost your voice. We have two. || 목소리를 잃어버리셨군요. 두 개 있습니다. || the same slow voice, making an offer
+--
+K Lost Property. || 분실물 보관소입니다. || slow official behind a counter
+L I've lost some coins in a telephone box. || 공중전화에서 동전을 잃어버렸어요. || trying it on
+K That isn't lost, madam, that's spent. || 그건 분실이 아니라 지출입니다. || delivering a judgment
+S If you can't describe it, we can't return it. || 설명을 못 하시면 돌려드릴 수 없습니다. || quoting the rule
+--
+K Lost Property, Mr Lusk. Is it the glass eye? || 분실물 보관소, 러스크입니다. 의안 때문인가요? || hopeful for once
+L No. || 아뇨. || sorry
+K It's been looking at the door since February. || 2월부터 문만 바라보고 있어서요. || uneasy, lowering his voice
+S I'll tell it you rang. || 전화하셨다고 전하겠습니다. || gently, about the eye
+
+== 960175 home | Quill, Dr I. | Observatory Road | 3 | 196 .95 .94 .95 | mon,tue,wed,thu,fri,sat,sun 0-4 ; mon,tue,wed,thu,fri,sat,sun 11-12 ; mon,tue,wed,thu,fri,sat,sun 17-24 | busy=.05
+-- hours=11-12
+K It's the middle of the night. || 지금 한밤중이에요. || furious whisper of someone woken
+L It's eleven in the morning. || 오전 열한 시인데요. || reasonable
+K That's what I said. I'm an astronomer. || 그러니까요. 난 천문학자예요. || with dignity
+S A star would at least twinkle. || 별이라면 반짝이기라도 하지. || cutting
+-- days=3/29-5/1
+K Quill. If you're looking at the comet, you're holding the telephone in the way. || 퀼이에요. 혜성을 보고 있다면, 수화기가 가리고 있어요. || absorbed, reproving
+L Where should I look? || 어디를 보면 되죠? || ready to learn
+K {comet} Go somewhere without a lamp. Then don't look at it. Look beside it. It's shy. || {comet} 가로등 없는 데로 가요. 똑바로 보지 말고 그 옆을 봐요. 수줍음을 타니까. || soft, precise, as if near a shy animal
+S Good. Neither does the comet. || 좋아요. 혜성도 말이 없죠. || approving
+-- days=9/15-9/16
+K Quill. The moon will come up already eaten. Seven sixteen, out of the sea. || 퀼이에요. 오늘 달은 이미 먹힌 채로 떠요. 일곱 시 십육 분, 바다에서. || quiet excitement, an appointment
+L The whole of it? || 전부 다요? || impressed
+K You'll think the shop is shut. Wait an hour, it opens. || 셔터 내린 줄 알 거예요. 한 시간만 기다려요. 다시 여니까. || reassuring a frightened customer
+S Save it for the moon. She'll want it. || 그 침묵은 달한테 주세요. 필요할 테니. || protective of the moon
+--
+K Quill. {moon} || 퀼이에요. {moon} || awake and content at night
+L I only rang to see if you were awake. || 깨어 계신지 궁금해서요. || apologising for the hour
+K One of us has to watch it. || 누군가는 지켜봐야죠. || gentle, serious
+S Quite. It's best without commentary. || 그렇죠. 해설 없는 게 최고예요. || approving of silence
+--
+K Quill. Is there cloud where you are? || 퀼이에요. 거긴 구름 있어요? || asking as a scientist
+L {weather} || {weather} || looking up
+K Then we have the same sky. People forget that. They think it's local. || 그럼 같은 하늘이네요. 다들 잊어요. 자기 동네 하늘인 줄 알죠. || pleased, thinking aloud
+S That bad. || 그 정도군요. || sympathetic
+
+== 960181 home | Marsh, T. & J. | Primrose Road | 17 | 188 .96 1.04 1 | mon,tue,wed,thu,fri 15:30-22 ; sat,sun 8-22 | busy=.14
+-- week=mon,tue,wed,thu,fri hours=15.5-17.25 days=5/9-7/20
+K Hello, Marsh house, can you hold something? || 여보세요, 마시네 집인데요, 뭐 좀 들고 있어 줄래요? || girl of eight, breathless, holding something
+L What is it? || 뭔데? || interested
+K It's an egg. It's hungry. It's banned at school so it's had to be at Nan's. It's got three hearts. It's more than Nan. || 알이에요. 배고프대요. 학교에서 금지라 할머니 집에 있었어요. 하트가 세 개예요. 할머니보다 많아요. || girl of eight, urgent, then very important
+L Then feed it, and don't tell people on the telephone where your Nan is. || 그럼 밥을 주고, 전화로 할머니 어디 계신지 말하면 안 돼. || amused, turning into good advice
+S Are you an egg? || 아줌마도 알이에요? || girl of eight, hopeful
+-- week=mon,tue,wed,thu,fri hours=15.5-17.25
+K Hello, Mum says to say she's in the bath. || 여보세요, 엄마가 목욕 중이라고 하래요. || boy of ten, reciting what he was told
+L Then that is exactly what you should say. || 그럼 그렇게 말하면 되겠네. || grave agreement
+K She's been in it since Monday. || 월요일부터 계속 목욕 중이에요. || boy of ten, giving everything away
+S If you're a burglar, we've got a dog. It's quite small. It's a fish. || 도둑이면 우리 개 있어요. 좀 작아요. 물고기예요. || boy of ten, bluffing and losing
+-- hours=17-22
+K Hello? No, not in the hall. ... Sorry. Jenny Marsh. || 여보세요? 아니, 복도에선 안 돼. ... 죄송해요. 제니 마시예요. || mother with a hand over the receiver, calling into the hall, then collecting herself
+L Wrong number, I think. || 잘못 건 것 같아요. || polite
+K You're the third today. The other two wanted Billie. She's eight. || 오늘 세 번째예요. 앞의 둘은 빌리를 찾던데. 여덟 살이라고요. || tired, telling it as a joke
+S Billie, it's for you. || 빌리, 네 전화다. || calling up the stairs
+--
+K Marsh's. || 마시네입니다. || teenage son, one word is already too many
+L Is it a bad time? || 바쁘신가요? || considerate
+K There's four people in this house and one plug. || 식구는 넷인데 콘센트는 하나예요. || the mother, at the end of her patience
+S Well, I'm glad somebody's having a rest. || 누구라도 쉬고 있다니 다행이네요. || the mother, dry
+
+== 960188 home | Finch, A. | Prospect Road | 8 | 112 1.04 .90 1 | mon,tue,wed,thu,fri,sat,sun 8-21 |
+-- once
+K Hello! Wrong number? || 여보세요! 잘못 거셨나요? || lonely old man, delighted by a ring
+L I'm afraid so. || 그런 것 같네요. || apologetic
+K Don't be. That's three this week. Most people hang up. It's like being handed a door. || 미안해할 거 없어요. 이번 주에 세 번째예요. 대부분 그냥 끊죠. 문짝만 덜렁 건네받는 기분이에요. || glowing, a little shy
+L Who were they looking for? || 누구를 찾던가요? || drawn in
+K The gas board, a Sandra, and God. I did my best with all three. || 가스 회사, 샌드라라는 분, 그리고 하느님이요. 셋 다 성심껏 모셨습니다. || listing them with affection
+S Shy ones are the best. I'll do both halves. How are you? Oh, not so bad. || 수줍은 분들이 제일 좋아요. 제가 둘 다 하죠. 잘 지내세요? 뭐, 그럭저럭요. || doing both voices, playful
+-- days=4/28-5/1
+K Hello! Are you a poll? || 여보세요! 여론 조사인가요? || hopeful
+L No. || 아뇨. || honest
+K Six have rung. I told each of them something different. I feel I've been very well represented. || 여섯 통이 왔는데 매번 다르게 답했어요. 제 뜻이 이렇게 골고루 반영되긴 처음입니다. || proud of his mischief
+S Undecided. I'll put you down as undecided. || 부동층이시군요. 그렇게 적을게요. || writing with relish
+--
+K Hello! Is it you again? I hoped it was. || 여보세요! 또 그분이죠? 그러길 바랐어요. || overjoyed
+L It might still be a wrong number. || 이번에도 잘못 건 걸 수도 있어요. || gentle
+K It's getting less wrong. || 갈수록 덜 잘못 거시네요. || sly
+S I've made tea. I'll drink it at you. || 차를 끓였어요. 대신 마셔 드리죠. || companionable
+--
+K Hello! I've been practising. Kingsmere nine six oh, one eight eight, and how may I not help you? || 여보세요! 연습했습니다. 킹스미어 960188, 무엇을 못 도와드릴까요? || performing an operator he has rehearsed
+L I'd like nothing, please. || 아무것도 필요 없어요. || playing the customer
+K Certainly. Will you be taking it with you? || 네, 포장해 드릴까요? || the perfect waiter
+S That one always gets them. || 이 말엔 다들 말문이 막히죠. || pleased with himself
+
+== 960193 office | Weir Lane Power Station | Weir Lane | 1 | 100 1.10 .92 1 | mon,tue,wed,thu,fri,sat,sun 0-24 | busy=.05
+-- days=3/30-3/30 hours=17-20
+K Control room. You've not put a kettle on? || 제어실입니다. 주전자 올리신 거 아니죠? || engineer watching dials, suspicious
+L No. || 아뇨. || innocent
+K Six o'clock, new channel, then the first adverts. If it's any good I'm fine. If it's boring they'll all get up at once. || 여섯 시에 새 채널, 그다음 첫 광고. 재미있으면 난 괜찮은데, 지루하면 다들 동시에 일어나거든요. || explaining, tense, a countdown in his voice
+S Whoever you are, sit down and stay sat. || 누구신지 몰라도, 앉아 계세요. 계속. || an order, calm
+-- hours=22-24
+K Control room. The pubs shut, the ovens go on. You can see a pie from here. || 제어실입니다. 술집이 닫으면 오븐이 켜져요. 여기선 파이도 보입니다. || engineer at ease late at night
+L On the dials? || 계기판에요? || intrigued
+K It's a small bump, but it's gravy. || 작은 언덕인데, 그레이비예요. || precise and fond
+S That dip was you. || 방금 푹 꺼진 게 그쪽이었군요. || accusing the caller lightly
+--
+K Control room. Are you ringing to say it's gone off? || 제어실입니다. 정전됐다고 전화하셨나요? || expecting a complaint
+L It's on. || 들어와 있는데요. || cheerful
+K Nobody ever rings to say that. Thank you. I'll write it in the book. || 그 말 하려고 전화하는 사람은 없는데. 고마워요. 일지에 적어 두죠. || touched, unused to it
+S Well, the telephone's got power. That's something. || 전화기엔 전기가 있네요. 다행이지. || finding the good in it
+
+== 960199 office | Toll House Museum | Embankment | 1 | 214 .95 .97 .95 | thu,fri,sat,sun 10-16 | machine busy=.03
+-- machine
+K The Toll House Museum is open Thursday to Sunday, ten till four, or whenever I'm in, which is not the same thing. || 톨하우스 박물관은 목요일부터 일요일, 열 시부터 네 시까지 엽니다. 아니면 제가 있을 때요. 둘은 다릅니다. || recorded greeting: museum lady, courteous, then slipping into honesty
+K If you have something from an ordinary Tuesday, please bring it. After the tone. || 평범한 화요일에서 온 물건이 있으면 가져다주세요. 신호음 뒤에 말씀하세요. || recorded greeting: a sincere request
+-- once
+K Toll House Museum. There are two of us in, and one is a ship's figurehead. || 톨하우스 박물관입니다. 지금 둘이 있는데 하나는 뱃머리 조각상이에요. || light, introducing the figurehead
+L What do you collect? || 뭘 모으시나요? || interested
+K Tuesdays. Everybody gives me coronations. Nobody thinks to keep a bus ticket. || 화요일이요. 다들 대관식 기념품만 줘요. 버스표를 남겨 둘 생각은 아무도 안 하죠. || passionate about a small thing, dry about coronations
+L I usually look for older things. || 전 보통 더 오래된 걸 찾는데요. || friendly
+K So did I, until I ran out of people who remembered them. || 저도 그랬죠. 기억하는 사람들이 다 떠나기 전까지는. || rueful, true
+S That's how the figurehead talks. You'd get on. || 조각상도 그렇게 말해요. 둘이 잘 맞겠네요. || sociable
+--
+K Toll House Museum, Verity Lamb. Mind, the wire's short, I'm answering you from under the desk. || 톨하우스 박물관, 베리티 램입니다. 전화선이 짧아서 책상 밑에서 받고 있어요. || from under a desk, slightly squashed
+L Any visitors? || 관람객은 있나요? || friendly
+K A gentleman came in to ask the way to the museum. || 한 신사분이 박물관 가는 길을 물으러 오셨어요. || delighted at the absurdity
+S I'll wait. It's what we do here. || 기다릴게요. 그게 저희 일이니까. || at peace with waiting
+
+== 960310 office | Radio Kingsmere, requests | Exchange Square | 8 | 150 1.0 1.08 1 | mon,tue,wed,thu,fri 7-22 ; sat,sun 8-22 | busy=.25
+-- set=REQUEST
+K Radio Kingsmere. You're not on the air, so you can breathe. || 라디오 킹스미어입니다. 방송 중 아니니까 숨 쉬셔도 돼요. || bright studio secretary, quick, putting a nervous caller at ease
+L Could you play something for whoever is standing on {street}? || {street}에 서 있는 사람을 위해 한 곡 틀어 주실래요? || light
+K Is that somebody you know? || 아는 분인가요? || professionally discreet
+L We've met. || 본 적은 있어요. || with a secret
+K Lovely. It'll be the next one but one. We've eleven records, so it might be one you've heard. || 좋네요. 다다음 곡으로 틀게요. 음반이 열한 장이라 들어 본 곡일 수도 있어요. || charmed, then honest about the shelf
+S Dead air. I have nightmares about that. || 방송 사고네요. 전 그런 악몽을 꿔요. || comic horror
+
+== 960377 home | (not listed) | | 0 | 124 1.0 1.0 .9 | | machine
+-- machine need=PLAYED set=UNDERTOW
+K You've reached nobody. We're still talking about your tape. Somebody rang to ask who the bit in the middle was. || 여긴 아무 데도 아닙니다. 아직도 그 테이프 얘기를 해요. 중간에 나온 게 누구냐고 전화가 왔어요. || disguised, low, close to the tape machine, amused
+K It was the pause button. Do another if you like. Same place. || 일시 정지 버튼이었는데. 또 만들고 싶으면 만들어요. 놓는 곳은 같아요. || disguised, low, inviting
+-- machine set=UNDERTOW
+K You've reached nobody. This is Undertow. If you've made a tape, leave your mistakes in. || 여긴 아무 데도 아닙니다. 언더토예요. 테이프를 만들었으면, 실수는 지우지 말아요. || disguised, low, close to the tape machine
+K The box on {drop}, behind the directory, before eight. We play it at nine. The whole town hears it, whether it likes it or not. || {drop} 공중전화, 전화번호부 뒤에, 여덟 시 전에. 아홉 시에 틉니다. 온 도시가 듣습니다. 좋든 싫든. || disguised, giving instructions like a spy who enjoys it
+K If you're from the Ministry, hello, Geoffrey. || 당국에서 듣고 있다면, 안녕, 제프리. || disguised, sudden cheerfulness at the enemy
+
+== 960420 shop | Neptune Fish Bar | Wharf Road | 52 | 126 1.06 1.06 1.05 | mon,tue,wed,thu,fri,sat 11:30-14 ; mon,tue,wed,thu,fri,sat,sun 16:30-23 | busy=.2
+-- week=fri
+K Neptune, it's Friday, it's a forty minute queue, and it's out in the road. || 넵튠입니다. 금요일이고, 줄은 40분이고, 차도까지 나갔어요. || shouting over a fryer, Friday rush
+L I only wanted to ask what's good. || 뭐가 맛있는지만 물어보려고요. || patient
+K Being at the front. || 맨 앞에 서는 거요. || wisdom of the queue
+S Salt and vinegar on that? || 소금 식초 뿌려 드려요? || automatic, to the wrong person
+--
+K Neptune. || 넵튠입니다. || shouting over a fryer
+L What do you recommend? || 추천 메뉴가 있나요? || friendly
+K The fish. Not the pie. I shouldn't say that, I make the pie. || 생선이요. 파이는 말고. 이런 말 하면 안 되는데, 파이는 제가 만들거든요. || sincere, then embarrassed for his pie
+S Mind the fat, you'll make it spit. || 기름 조심하세요. 튀어요. || warning
+--
+K Neptune, small cod's gone, large cod's going. || 넵튠입니다. 작은 대구는 나갔고, 큰 대구는 나가는 중이에요. || fast, selling out
+L And the haddock? || 해덕은요? || hopeful
+K The haddock's never been in. We just like to have it on the board. || 해덕은 들어온 적이 없어요. 메뉴판에 있으면 보기 좋아서요. || cheerful confession
+S Two pickled eggs, was it? || 달걀 피클 두 개 맞죠? || serving somebody else at the same time
+
+== 960448 office | Bathhouse Road Baths | Bathhouse Road | 5 | 160 1.0 1.0 1 | mon,tue,wed,thu,fri 7-20 ; sat,sun 9-17 | busy=.08
+-- days=8/1-8/20
+K Baths. Yes, we're open. No, there's no room. It's standing only in the deep end. || 수영장입니다. 네, 열었어요. 아뇨, 자리 없어요. 깊은 쪽도 서서만 들어가요. || harassed attendant, echoing hall
+L How do they stand? || 거기서 어떻게 서요? || puzzled
+K On each other, mostly. || 주로 서로를 딛고요. || deadpan
+S Hold it as long as you can. That's the test. || 참을 수 있을 때까지 참으세요. 그게 시험입니다. || encouraging a swimmer
+--
+K Baths. No, it hasn't got warmer. || 수영장입니다. 아뇨, 물 안 따뜻해졌어요. || attendant who has been asked a hundred times
+L I've been in colder. || 더 찬 데도 들어가 봤어요. || proud
+K Where? || 어디요? || sceptical, short
+L With a wolf on the bank. || 물가에 늑대가 있었죠. || off hand
+K We've got a verruca bath. || 저흰 발 소독조가 있어요. || beaten, offering what he has
+S Is that water? You're not ringing from in it? || 물소리예요? 설마 안에서 거신 건 아니죠? || suspicious
+
+== 960456 office | Coast Radio Station | Coastguard Road | 1 | 108 1.06 .98 .9 | mon,tue,wed,thu,fri,sat,sun 0-24 | busy=.1
+-- days=12/29-12/31
+K Coast station. We shut the Morse at midnight on the thirty-first. || 해안 무선국입니다. 모스 부호는 31일 자정에 끝납니다. || coast radio officer, formal, then sad
+L Will anybody answer it afterwards? || 그 뒤엔 누가 답하나요? || quiet
+K A satellite. It doesn't say good night, I've asked. We will, though. By hand. || 위성이요. 잘 자라는 인사는 못 한답니다. 물어봤어요. 그래도 우리는 할 겁니다. 손으로 쳐서. || low pride, a promise
+S ... Dah dit dah. That means go ahead. || ... 다 디 다. 말하라는 뜻입니다. || after listening, explaining the code
+--
+K Coast station. Ships only, madam. || 해안 무선국입니다. 선박 전용입니다, 손님. || coast radio officer, official
+L I've been on a few. || 배는 몇 척 타 봤어요. || modest
+K Did they come back? || 돌아왔나요? || curious in spite of himself
+L One of them. || 한 척은요. || plain truth
+K Then you'll want five hundred kilocycles, and a short message. || 그럼 500킬로사이클로, 짧게 치십시오. || respect, turning professional
+S If you're sinking, tap. || 가라앉는 중이면 두드리십시오. || dry professional advice
+
+== ring derek
+-- once set=DEREK not=DEREK
+K Derek? Is that the box on {tape}? || 데릭? {tape} 공중전화 맞지? || hushed, in a hurry, expecting a friend
+L It's the box on {street}. || 여긴 {street} 공중전화예요. || calm
+K ... You're not Derek. || ... 데릭이 아니군요. || shocked, realising
+L No. || 네. || plain
+K If you see him, tell him it's still behind the directory. ... No. Don't tell him. Forget the street. || 보거든 아직 전화번호부 뒤에 있다고 전해 줘요. ... 아니, 말하지 마요. 거리 이름도 잊어요. || thinking on his feet, loses his nerve
+S Derek, say something. ... That's not Derek. Derek would have said something stupid. || 데릭, 뭐라고 말 좀 해. ... 데릭이 아니군. 데릭이면 바보 같은 소리를 했을 텐데. || first coaxing, then certain and cross
+
+== ring light
+--
+K Good {part}, Kingsmere Telephones, box survey. Is that nine six oh, {box}? || 안녕하세요, 킹스미어 전화국 공중전화 점검입니다. 960-{box} 맞습니까? || recorded survey voice trying to be friendly
+L It says so on the wall. || 벽에 그렇게 쓰여 있네요. || obliging
+K And is the light working? || 전등은 들어옵니까? || reading the next question
+L As far as I can see. || 보이는 걸로는요. || with a very small joke
+K That is what everybody says. Thank you. You are in the survey. || 다들 그렇게 말씀하세요. 감사합니다. 조사에 포함되셨습니다. || reading the thanks, satisfied
+S I shall put dark. || 꺼짐으로 적겠습니다. || recorded, noting it down
+
+== ring bus
+-- hours=14-18
+K Is my mum at the bus stop? She's got a green coat. || 버스 정류장에 우리 엄마 있어요? 초록 외투 입었어요. || small boy of seven, worried, brave
+L I can't see her from here. || 여기선 안 보이는데. || gentle
+K She said she'd ring this one if she missed it. So she hasn't missed it. Thank you. || 버스 놓치면 이 전화로 건다고 했거든요. 그럼 안 놓친 거네요. 고맙습니다. || working it out aloud, relieved
+S Mum? ... Mum, you have to put the money in first. || 엄마? ... 엄마, 돈부터 넣어야 돼. || patient, explaining money to a grown up
+
+== ring callback
+--
+K You left a message. I'm ringing it back. || 메시지를 남기셨더군요. 다시 전화드리는 겁니다. || out of breath, hopeful
+L That was quick. || 빠르시네요. || surprised
+K I ran up the stairs. I thought it might be somebody. || 계단을 뛰어 올라왔어요. 누군가 싶어서. || out of breath, shy
+S I rang back and nobody's there. That's my week, that is. || 다시 걸었더니 아무도 없네. 이번 주가 늘 이래. || let down, telling himself
+
+== note pell
+-- once
+K Is it on? There's a light. This is Mrs Pell. I'm downstairs. I'm only seeing whether it works. || 켜진 건가? 불은 들어왔는데. 펠이에요. 아래층이요. 되나 보려고 걸어 봤어요. || unsure whether the machine runs, too loud, too near
+-- once need=TAPE
+K Mrs Pell again. A gentleman called for you. He wouldn't leave a name, so I described him to himself until he went away. || 또 펠이에요. 어떤 남자분이 찾아왔어요. 이름을 안 밝히길래, 갈 때까지 그 사람 생김새를 본인한테 읊어 줬죠. || confidential, pleased with how she dealt with him
+
+== note lamb
+-- once
+K Verity Lamb, at the Toll House Museum. Somebody has left a cassette for the lady with the plait. || 톨하우스 박물관의 베리티 램이에요. 누가 머리 땋은 숙녀분 앞으로 카세트를 두고 갔어요. || careful, a little thrilled
+K It's in the telephone box on {tape}, behind the directory. I haven't touched it. I have looked at it quite hard. || {tape} 공중전화, 전화번호부 뒤에 있어요. 만지진 않았어요. 아주 열심히 쳐다보긴 했죠. || whispering the hiding place, very honest
+
+== note derek
+-- once need=TAPE
+K It's Derek. You don't know me. If you've got the tape, side two is private. The end of side two is very private. || 데릭이에요. 저 모르시죠. 테이프를 가지셨다면, 뒷면은 사적인 거예요. 뒷면 끝은 아주 사적이고요. || panicking politely
+K Whatever you do, don't hold it up to a telephone. ... I've just told you what to do, haven't I. || 무슨 일이 있어도 전화기에 대지 마세요. ... 방금 제가 방법을 다 알려 드렸네요. || hears what he has just said, dismay
+
+== note undertow
+-- once need=PLAYED
+K That was your tape. We had eleven calls. One of them was a complaint, and it was about the weather. || 방금 그쪽 테이프였어요. 전화가 열한 통 왔어요. 한 통은 항의였는데, 날씨가 문제라네요. || disguised, amused, proud of the calls
+
+== ring lamps
+-- need=Q_LAMPS not=T_LAMPS set=T_LAMPS
+K Don't hang up. This is the coast station. I've rung every box on the water and you're the first that's answered. || 끊지 마세요. 해안 무선국입니다. 물가 공중전화를 다 돌렸는데 받은 분은 처음이에요. || urgent, relieved that somebody answers
+L I'm here. What's wrong? || 듣고 있어요. 무슨 일이죠? || alert, steady
+K A crab boat, past the mole. Two men, no radio, and the light on the mole's gone out. They're steering by nothing. || 방파제 너머에 게잡이배가 있어요. 두 사람, 무전도 끊겼고, 방파제 등은 꺼졌습니다. 아무것도 안 보고 오는 거예요. || giving facts fast, fear held down
+L What do you need? || 뭐가 필요해요? || practical at once
+K Something bright, low down, at the end of the mole. There's a car on the quay with its keys in. Stand it on the end, lamps to the sea, and stay in it. || 방파제 끝에, 낮고 환한 거요. 부두에 열쇠 꽂힌 차가 한 대 있습니다. 끝에 세우고 전조등을 바다로 비추세요. 내리지 말고요. || clear orders to a stranger, hoping
+L For how long? || 얼마나요? || brief
+K Till they turn. You'll know. ... Thank you. I'd come myself, but somebody has to hold the telephone. || 배가 방향을 틀 때까지요. 보면 압니다. ... 고맙습니다. 직접 가고 싶지만, 누군가는 전화를 붙들고 있어야 해서요. || rough with gratitude, then half a joke
+S I can hear the rain, so I know you're there. A car, the end of the mole, lamps to the sea. Two men. ... Please. || 비 오는 소리가 들리니 거기 계신 건 압니다. 차를 몰고 방파제 끝으로, 전조등은 바다로. 배에 두 사람이 있어요. ... 부탁합니다. || pleading, very quiet at the end
+
+== ring wrong
+-- need=Q_WRONG not=T_WRONG set=T_WRONG
+K Is that the speaking clock? || 시간 안내 전화인가요? || hopeful, polite
+L It's a telephone box, Mr Finch. || 공중전화예요, 핀치 씨. || dry, fond of him
+K I know. I've started ringing them. People walk past a telephone all day, and nobody ever asks it anything. || 알아요. 요즘은 내가 걸고 있거든. 다들 온종일 전화기 옆을 지나가는데, 아무도 말을 안 걸더라고. || explaining a new hobby, a little ashamed, then not at all
+L And if a stranger answers? || 모르는 사람이 받으면요? || curious
+K I say, 'Sorry, wrong number,' and then we get talking. I've got a fishmonger coming to dominoes. || '죄송합니다, 잘못 걸었네요' 하지. 그러다 보면 얘기가 돼. 생선 장수 하나가 도미노 치러 오기로 했어. || proud, twinkling
+S Sorry. Wrong number. ... Unless you play dominoes. || 죄송합니다. 잘못 걸었네요. ... 도미노 치시면 모르지만. || embarrassed, then inviting

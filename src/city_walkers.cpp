@@ -1,0 +1,1994 @@
+// The people of Kingsmere. See city_walkers.h; ways and places are made by laras_home/city/walks.py.
+//
+// Three layers: the diary (a pure function of who and which day), the route (shortest way over the network with a
+// little
+// taste of one's own), and the step (a point ahead on the route, the pavement's edges as walls, and everybody near him
+// as somebody who also gives way: optimal reciprocal collision avoidance).
+#include "city_walkers.h"
+#include "city_people.h"
+#include "city_traffic.h"
+#include <algorithm>
+#include <cstdio>
+
+namespace trmod { namespace walkers {
+using namespace trmod::traffic;
+using walkers::Doing;                   // traffic has a Doing of its own
+namespace {
+constexpr float M = kMetre, kRadius = .24f * M, kCell = 2 * kBlock;
+constexpr int kCells = 256;
+constexpr uint8_t kBears = 131;                             // city::ActBearFore, as soon as the people have it: whoever goes with him walks behind
+constexpr float kNowhere = 1e9f;
+enum Folk : uint8_t { Kid, Worker, Keeper, Retired, Visitor, Housekeeper };
+constexpr uint32_t bit(int k) { return 1u << k; }
+constexpr uint32_t kEat = bit(Cafe) | bit(Shop) | bit(Pub), kRest = bit(Bench) | bit(Grass) | bit(Quay),
+                   kSights = bit(Monument) | bit(Church) | bit(Quay) | bit(Stall) | bit(Cafe) | bit(Shop);
+
+uint32_t draw(uint32_t id, uint32_t what) { return mix(id * 0x9e3779b1u ^ what * 0x85ebca6bu ^ 0x5bd1e995u); }
+float chance(uint32_t id, uint32_t what) { return float(draw(id, what) >> 8) * (1.f / 16777216.f); }
+float span(uint32_t id, uint32_t what, float a, float b) { return a + (b - a) * chance(id, what); }
+
+bool doorway(int kind) {
+    return kind <= Hall;
+}
+bool lined(int kind) { return kind == BusStop || kind == Phone || kind == Post || kind == News; }
+constexpr int kAround = 140;                        // people within fifteen metres of her: from here on nobody more sets out for the market
+constexpr int kSquare = 720;                        // and so many altogether at the stalls or on their way there, for where she comes to next
+constexpr int kMilling = 100;                        // so many at most stand about or drift between the stalls, with all who are with them; where she is rather than beyond the next row
+// walks.py gives each half of a stall two. On a market day they stand elbow to elbow in the aisle she is in; beyond the next row of stalls,
+// where she sees heads, two will do: more than three hundred within fifteen metres are too many for a weaker card (review).
+int holds(const Place& p, const Scene& w) {
+    if (p.kind != Stall) return p.room;
+    const float a = p.yaw * (2 * kPi / 65536);
+    return fabsf((w.x - p.x) * sinf(a) + (w.z - p.z) * cosf(a)) < 4.6f * M ? 4 : 2;
+}
+Doing habit(int kind) {
+    switch (kind) {
+    case Bench: return Sit;
+    case Grass: return Lie;
+    case Quay: return Lean;
+    case Stall: return Browse;
+    case Monument: return Stand;
+    case Phone: return Call;
+    case BusStop: case Post: case News: return Queue;
+    default: return Away;
+    }
+}
+
+// ---- reciprocal avoidance (van den Berg and others 2011), in units and seconds
+struct V { float x, z; };
+V operator+(V a, V b) { return {a.x + b.x, a.z + b.z}; }
+V operator-(V a, V b) { return {a.x - b.x, a.z - b.z}; }
+V operator*(V a, float k) { return {a.x * k, a.z * k}; }
+float dot(V a, V b) { return a.x * b.x + a.z * b.z; }
+float det(V a, V b) { return a.x * b.z - a.z * b.x; }
+struct Half { V p, d; };                                    // the free side is to the left of d
+
+bool on_line(const Half* h, int n, float r, V want, bool dir, V& out) {
+    const float a = dot(h[n].p, h[n].d), disc = a * a + r * r - dot(h[n].p, h[n].p);
+    if (disc < 0) return false;
+    const float q = sqrtf(disc);
+    float lo = -a - q, hi = -a + q;
+    for (int i = 0; i < n; ++i) {
+        const float den = det(h[n].d, h[i].d), num = det(h[i].d, h[n].p - h[i].p);
+        if (fabsf(den) < 1e-5f) { if (num < 0) return false; continue; }
+        const float t = num / den;
+        if (den >= 0) hi = (std::min)(hi, t); else lo = (std::max)(lo, t);
+        if (lo > hi) return false;
+    }
+    const float t = dir ? (dot(want, h[n].d) > 0 ? hi : lo) : clampf(dot(h[n].d, want - h[n].p), lo, hi);
+    out = h[n].p + h[n].d * t;
+    return true;
+}
+int solve2(const Half* h, int n, float r, V want, bool dir, V& out) {
+    if (dir) out = want * r;
+    else if (dot(want, want) > r * r) out = want * (r / sqrtf(dot(want, want)));
+    else out = want;
+    for (int i = 0; i < n; ++i)
+        if (det(h[i].d, h[i].p - out) > 0) {
+            const V was = out;
+            if (!on_line(h, i, r, want, dir, out)) { out = was; return i; }
+        }
+    return n;
+}
+// too crowded: hurt as little as possible
+void solve3(const Half* h, int n, int walls, int from, float r, V& out) {
+    float worst = 0;
+    Half p[24];
+    for (int i = from; i < n; ++i) {
+        if (det(h[i].d, h[i].p - out) <= worst) continue;
+        int m = 0;
+        for (; m < walls; ++m) p[m] = h[m];
+        for (int j = walls; j < i; ++j) {
+            Half q;
+            const float d = det(h[i].d, h[j].d);
+            if (fabsf(d) < 1e-5f) {
+                if (dot(h[i].d, h[j].d) > 0) continue;
+                q.p = (h[i].p + h[j].p) * .5f;
+            } else q.p = h[i].p + h[i].d * (det(h[j].d, h[i].p - h[j].p) / d);
+            q.d = h[j].d - h[i].d;
+            const float l = sqrtf(dot(q.d, q.d));
+            if (l < 1e-5f) continue;
+            q.d = q.d * (1 / l);
+            p[m++] = q;
+        }
+        const V was = out;
+        if (solve2(p, m, r, {-h[i].d.z, h[i].d.x}, true, out) < m) out = was;
+        worst = det(h[i].d, h[i].p - out);
+    }
+}
+}
+
+// ------------------------------------------------------------------------------------------------ who they are
+constexpr int kDay = 24;                                    // lines of a day
+struct Person { uint8_t folk; bool commutes; int home, work; };
+
+bool Walkers::start(Net& net, const Settings& s, const Book* book) {
+    net_ = &net;
+    set_ = s;
+    book_ = book && book->citizens() > 0 ? book : nullptr;
+    citizens_ = uint32_t((std::max)(1, (std::min)(book_ ? book_->citizens() : s.citizens, 60000)));
+    set_.most = (std::max)(8, (std::min)(s.most, 4000));
+    dice_.s = s.seed ^ 0x51ab;
+    for (auto& v : by_kind_) v.clear();
+    homes_.clear();
+    float all = 0;
+    for (uint32_t i = 0; i < net.places.n; ++i) {
+        const Place& p = net.places[i];
+        by_kind_[p.kind].push_back(uint16_t(i));
+        if (p.kind == Home) { all += p.room; homes_.push_back({all, uint16_t(i)}); }
+    }
+    if (homes_.empty()) return false;
+    slot_.assign(citizens_, -1);
+    late_.assign(citizens_, 0.f);
+    done_.assign(citizens_, 0xFFFF);
+    kept_.assign(citizens_, uint8_t(0));
+    crowd_.assign(net.ways.n, 0.f);
+    barred_.assign(net.ways.n, uint8_t(0));
+    barred_key_ = 0;
+    nshun_ = 0;
+    path_cost_.assign(net.nodes.n, 0.f);
+    path_mark_.assign(net.nodes.n, 0u);
+    path_from_.assign(net.nodes.n, -1);
+    cell_.assign(size_t(kCells) * kCells, -1);
+    clear();
+    return true;
+}
+void Walkers::clear() {
+    men_.assign(size_t(set_.most), Man());
+    out_.assign(size_t(set_.most), Walker{});
+    next_.assign(size_t(set_.most), -1);
+    spare_.clear();
+    for (int i = set_.most - 1; i >= 0; --i) spare_.push_back(i);
+    std::fill(slot_.begin(), slot_.end(), -1);
+    taken_.assign(net_->places.n, uint8_t(0));
+    side_.assign(net_->places.n, uint8_t(0));
+    line_.assign(net_->places.n, {});
+    std::fill(cell_.begin(), cell_.end(), -1);
+    cell_used_.clear();
+    sights_.clear();
+    reach_ = set_.reach;
+    tick_ = cursor_ = 0;
+    stats_ = Stats{};
+    stats_.citizens = int(citizens_);
+}
+
+int Walkers::lead(uint32_t c) const {                       // couples, friends, a mother with her child
+    const uint32_t r = c & 3;
+    if (r == 1 && chance(c >> 2, 7) < .42f) return int(c - 1);
+    if (r == 2 && chance(c >> 2, 7) < .13f) return int(c - 2);
+    return int(c);
+}
+void Walkers::person(uint32_t c, Person& p) const {
+    c = uint32_t(lead(c));
+    const float t = chance(c, 1);
+    p.folk = t < .10f   ? Kid
+             : t < .50f ? Worker
+             : t < .60f ? Keeper
+             : t < .74f ? Retired
+             : t < .84f ? Visitor
+                        : Housekeeper;
+    // she has the child by the hand
+    if (p.folk == Kid && (c & 3) == 0 && chance(c >> 2, 7) < .42f) p.folk = Housekeeper;
+    p.commutes = p.folk == Worker && chance(c, 2) < .34f || p.folk == Visitor && chance(c, 2) < .75f;
+    const Net& n = *net_;
+    if (p.commutes) {
+        const float k = chance(c, 3);
+        const auto& v = by_kind_[k < .35f && !by_kind_[Station].empty()   ? Station
+                                 : k < .75f && !by_kind_[BusStop].empty() ? BusStop
+                                                                          : Brink];
+        p.home = v.empty() ? homes_[0].second : v[draw(c, 4) % v.size()];
+    } else {
+        const float k = chance(c, 5) * homes_.back().first;
+        p.home = std::lower_bound(homes_.begin(), homes_.end(), k, [](const auto& a, float b) {
+                     return a.first < b;
+                 })->second;
+    }
+    const Place& h = n.places[p.home];
+    p.work = p.folk == Kid ? pick(draw(c, 6), bit(School), h.x, h.z, kNowhere)
+             : p.folk == Keeper
+                 ? pick(draw(c, 6), bit(Shop) | bit(Pub) | bit(Cafe), h.x, h.z, 170 * kBlock)
+                 : pick(draw(c, 6), bit(Office) | bit(Office) | (chance(c, 8) < .35f ? bit(Works) : 0) | bit(Hall), h.x,
+                        h.z, 190 * kBlock);
+}
+// One place of these kinds, by lot but not at the other end of town. The same seed finds the same one.
+int Walkers::pick(uint32_t seed, uint32_t kinds, float x, float z, float reach) const {
+    size_t all = 0;
+    for (int k = 0; k < PlaceKinds; ++k) if (kinds & bit(k)) all += by_kind_[k].size();
+    if (!all) return homes_[0].second;
+    int best = -1;
+    float least = 1e30f;
+    for (uint32_t i = 0; i < 4; ++i) {
+        size_t r = mix(seed + i * 0x9e3779b9u) % all;
+        int k = 0;
+        for (;; ++k) {
+            if (!(kinds & bit(k))) continue;
+            if (r < by_kind_[k].size()) break;
+            r -= by_kind_[k].size();
+        }
+        const int p = by_kind_[k][r];
+        const float d = hypotf(net_->places[p].x - x, net_->places[p].z - z);
+        const float cost = reach > 1e8f ? d : fabsf(d - reach * .3f);       // a walk, not a journey
+        if (cost < least) { least = cost; best = p; }
+    }
+    return best;
+}
+float Walkers::pace(uint32_t c) const {
+    if (book_) return M * book_->pace(c);
+    Person p;
+    person(c, p);
+    return M * (p.folk == Retired   ? span(c, 11, .85f, 1.15f)
+                : p.folk == Visitor ? span(c, 11, .95f, 1.25f)
+                : p.folk == Kid     ? span(c, 11, 1.1f, 1.4f)
+                                    : span(c, 11, 1.2f, 1.6f));
+}
+float Walkers::walk_hours(int from, int to, float v) const {
+    const Place& a = net_->places[from];
+    const Place& b = net_->places[to];
+    return hypotf(a.x - b.x, a.z - b.z) * 1.35f / v / 3600.f * rate_;
+}
+
+// A day. Hours run from four in the morning; what comes after midnight has more than 24.
+int Walkers::book_day(uint32_t c, Line* out, int room) const {
+    const int n = book_->day(c, plan_, out, room);
+    return will_.alter ? will_.alter(c, out, n, room) : n;
+}
+int Walkers::written(uint32_t c, Line* out, int room) const { return book_ ? book_day(c, out, room) : 0; }
+float Walkers::arrives(uint32_t c, const Entry* e, int i) const { return i > 0 && net_ && c < citizens_ ? e[i].from + walk_hours(e[i - 1].place, e[i].place, pace(c)) : e[0].from; }
+int Walkers::diary(uint32_t citizen, int day, Entry* e, int room) const {
+    if (!net_ || citizen >= citizens_ || room < 2) return 0;
+    if (book_) {                                             // somebody knows him better
+        Line l[kDay];
+        const int m = book_day(citizen, l, (std::min)(room, kDay));
+        for (int i = 0; i < m; ++i) {
+            const int at = l[i].place < net_->places.n ? l[i].place : 0, kind = net_->places[at].kind;
+            e[i] = {l[i].from, i + 1 < m ? l[i + 1].from : 28.f, uint16_t(at), l[i].purpose, uint8_t(l[i].inside ? Away : habit(kind))};
+        }
+        return m;
+    }
+    const uint32_t c = uint32_t(lead(citizen)), s = draw(c, 100 + uint32_t(day));
+    Person p;
+    person(c, p);
+    const float v = pace(c);
+    int n = 0;
+    float t = 4;
+    const auto at = [&]() -> const Place& { return net_->places[e[n - 1].place]; };
+    const auto put = [&](float from, int place, uint8_t why) {
+        if (n >= room || place < 0) return;
+        from = (std::max)(from, t);
+        const int kind = net_->places[place].kind;
+        const float way = n ? walk_hours(e[n - 1].place, place, v) : 0.f;
+        // too late for that, or too far
+        if (why != ToHome && from + way + walk_hours(place, p.home, v) > 28) return;
+        if (n) e[n - 1].until = from;
+        e[n++] = {from, (std::max)(28.f, from), uint16_t(place), why,
+                  uint8_t(kind == BusStop && why == ToHome ? Queue : habit(kind))};
+        t = from + way;                                      // he is there, not before
+    };
+    // to be there at
+    const auto by = [&](float hour, int place, uint8_t why) {
+        put(hour - walk_hours(e[n - 1].place, place, v), place, why);
+    };
+    const auto go = [&](uint32_t q, uint32_t kinds, float reach) {
+        // The houses that have an inside are the ones people talk about: whoever wants such a place and has one in reach goes
+        // there now and then.
+        int near_[4], k = 0;
+        for (int p : known_)
+            if (k < 4 && (kinds & bit(net_->places[p].kind)) && hypotf(net_->places[p].x - at().x, net_->places[p].z - at().z) < reach) near_[k++] = p;
+        if (k && chance(s, q + 700) < .24f) return near_[draw(s, q + 900) % uint32_t(k)];
+        return pick(draw(s, q), kinds, at().x, at().z, reach);
+    };
+    put(4, p.home, AtHome);
+    const bool weekend = day % 7 == 0 || day % 7 == 6;
+    const bool sunday = day % 7 == 0;
+    const float shift = span(s, 1, -.25f, .25f);
+    int folk = p.folk;
+    if (weekend && (folk == Worker || folk == Kid))
+        folk = p.commutes ? -1 : folk == Kid ? int(Visitor) : int(Housekeeper);
+    if (sunday && folk == Keeper) folk = Housekeeper;
+    // Saturday is market day: some of those who are free go round the stalls first.
+    if (day % 7 == 6 && (folk == Housekeeper || folk == Retired || folk == Visitor) && chance(s, 90) < .13f) {
+        put(span(s, 91, 6.7f, 11.2f), go(92, bit(Stall), 260 * kBlock), ToMarket);
+        for (uint32_t k = 0, more = 2 + draw(s, 93) % 4; k < more; ++k) {
+            t += span(s, 94 + k, .08f, .32f);
+            put(t, go(100 + k, bit(Stall), 18 * kBlock), ToMarket);
+        }
+        t += span(s, 106, .08f, .32f);
+    }
+    switch (folk) {
+    case Kid:
+        by(8.75f + shift * .5f, p.work, ToSchool);
+        if (chance(s, 2) < .4f) {
+            put(15.5f + shift, go(3, bit(Shop) | bit(Grass) | bit(Bench) | bit(Quay), 60 * kBlock), ToShop);
+            t += span(s, 4, .2f, .6f);
+        }
+        put((std::max)(t, 15.5f + shift), p.home, ToHome);
+        if (chance(s, 5) < .35f) {
+            put(17 + shift, go(6, kRest | bit(Monument), 60 * kBlock), ToRest);
+            t += span(s, 7, .5f, 1.4f);
+            put(t, p.home, ToHome);
+        }
+        break;
+    case Worker:
+    case Keeper: {
+        const float opens = folk == Keeper ? 8.6f : 7.6f + 1.6f * chance(c, 21);
+        by(opens + shift, p.work, ToWork);
+        if (chance(s, 2) < .72f) {                          // out for lunch
+            const float noon = span(s, 3, 11.9f, 13.3f);
+            put(noon, go(4, kEat | (chance(s, 5) < .5f ? kRest | bit(Stall) : 0u), 45 * kBlock), ToLunch);
+            t += span(s, 6, .25f, .6f);
+            if (chance(s, 7) < .4f) {
+                put(t, go(8, kRest | bit(Stall) | bit(Post) | bit(Phone) | bit(News), 35 * kBlock), ToRest);
+                t += span(s, 9, .15f, .4f);
+            }
+            put(t, p.work, ToWork);
+        }
+        const float ends = (folk == Keeper ? 17.7f : 16.6f + 1.6f * chance(c, 22)) + shift;
+        t = (std::max)(t, ends);
+        if (chance(s, 10) < .38f) {
+            put(t, go(11, bit(Pub) | (ends < 17.6f ? bit(Shop) : 0u), 60 * kBlock), ends < 17.6f ? ToShop : ToPub);
+            t += span(s, 12, .4f, 1.6f);
+        }
+        put(t, p.home, ToHome);
+        if (!p.commutes && chance(s, 13) < .4f && t < 21) {
+            put((std::max)(t + .7f, span(s, 14, 19, 20.8f)), go(15, bit(Pub) | bit(Cafe), 80 * kBlock), ToPub);
+            t = (std::max)(t + .8f, span(s, 16, 21.5f, 23.2f));
+            put(t, p.home, ToHome);
+        }
+        break;
+    }
+    case Retired:
+        put(span(s, 2, 8.8f, 11),
+            go(3, sunday ? bit(Church) : bit(Shop) | bit(Stall) | bit(Post) | bit(Cafe), 90 * kBlock), ToShop);
+        t += span(s, 4, .3f, .9f);
+        put(t, go(5, kRest | bit(Stall), 50 * kBlock), ToRest);
+        t += span(s, 6, .4f, 1.3f);
+        put(t, p.home, ToHome);
+        if (chance(s, 7) < .6f) {
+            put((std::max)(t + .6f, span(s, 8, 14, 16)), go(9, kRest | bit(Cafe) | bit(Monument), 90 * kBlock), ToRest);
+            t += span(s, 10, .5f, 1.4f);
+            put(t, p.home, ToHome);
+        }
+        break;
+    case Visitor: {
+        put(span(s, 2, 9, 11), go(3, kSights, 140 * kBlock), ToSee);
+        const float until = span(s, 4, 15.5f, 19);
+        for (uint32_t k = 0; k < 7 && t < until && n < room - 3; ++k) {
+            t += span(s, 20 + k, .15f, .7f);
+            put(t, go(30 + k, k == 3 ? kEat : kSights | kRest, 70 * kBlock), k == 3 ? ToLunch : ToSee);
+        }
+        t += span(s, 5, .3f, .8f);
+        put(t, p.home, ToHome);
+        break;
+    }
+    case Housekeeper: {
+        put(span(s, 2, 9, 11.3f), go(3, bit(Shop) | bit(Stall), 80 * kBlock), chance(s, 4) < .3f ? ToMarket : ToShop);
+        for (uint32_t k = 0; k < 3 && chance(s, 40 + k) < .62f; ++k) {
+            t += span(s, 50 + k, .15f, .6f);
+            put(t,
+                go(60 + k, bit(Shop) | bit(Stall) | bit(Cafe) | bit(Post) | bit(Phone) | bit(News) | bit(Bench),
+                   40 * kBlock),
+                ToShop);
+        }
+        t += span(s, 5, .2f, .6f);
+        put(t, p.home, ToHome);
+        if (chance(s, 6) < .62f) {
+            put((std::max)(t + .8f, span(s, 7, 14, 16.5f)), go(8, bit(Shop) | kRest | bit(Stall), 70 * kBlock), ToShop);
+            t += span(s, 9, .3f, 1.f);
+            put(t, p.home, ToHome);
+        }
+        if (weekend && chance(s, 10) < .45f) {
+            put((std::max)(t + 1, span(s, 11, 19, 20.5f)), go(12, bit(Pub), 80 * kBlock), ToPub);
+            t = (std::max)(t + .8f, span(s, 13, 22, 23.4f));
+            put(t, p.home, ToHome);
+        }
+        break;
+    }
+    default: break;                                          // a commuter's day off is spent elsewhere
+    }
+    return n;
+}
+int Walkers::now_line(const Entry* e, int n, float hour) const {
+    if (hour < 4) hour += 24;
+    int k = 0;
+    while (k + 1 < n && e[k + 1].from <= hour) ++k;
+    return k;
+}
+int Walkers::slot_of(uint32_t citizen) const { return citizen < slot_.size() ? slot_[citizen] : -1; }
+
+// ------------------------------------------------------------------------------------------------ the way there
+bool Walkers::route(Man& m, int to) {
+    const Place& p = net_->places[to];
+    return route(m, p.way, p.s, p.x, p.z);
+}
+bool Walkers::route(Man& m, uint32_t way, float at_s, float to_x, float to_z) {
+    const Net& n = *net_;
+    const struct { uint32_t way; float s, x, z; } p = {way, at_s, to_x, to_z};
+    const Way& a = n.ways[m.way];
+    const Way& b = n.ways[p.way];
+    m.nleg = m.leg = 0;
+    m.last = false;
+    ++routes_;
+    if (m.way == p.way) { m.back = p.s < m.s; m.last = true; return true; }
+    ++mark_;
+    heap_.clear();
+    const auto more = [](const auto& x, const auto& y) { return x.first > y.first; };
+    const auto far_ = [&](uint32_t k) { return hypotf(n.nodes[k].x - p.x, n.nodes[k].z - p.z); };
+    const auto push = [&](uint32_t k, float cost, int32_t from) {
+        if (path_mark_[k] == mark_ && path_cost_[k] <= cost) return;
+        path_mark_[k] = mark_;
+        path_cost_[k] = cost;
+        path_from_[k] = from;
+        heap_.push_back({cost + far_(k), uint16_t(k)});
+        std::push_heap(heap_.begin(), heap_.end(), more);
+    };
+    push(a.a, m.s, -1);
+    push(a.b, a.length - m.s, -1);
+    float best = kNowhere;
+    int end = -1;
+    while (!heap_.empty()) {
+        std::pop_heap(heap_.begin(), heap_.end(), more);
+        const auto t = heap_.back();
+        heap_.pop_back();
+        if (t.first >= best) break;
+        const uint32_t k = t.second;
+        const float cost = path_cost_[k];
+        if (t.first > cost + far_(k) + 1) continue;
+        if (k == b.a && cost + p.s < best) { best = cost + p.s; end = int(k); }
+        if (k == b.b && cost + b.length - p.s < best) { best = cost + b.length - p.s; end = int(k); }
+        const Node& q = n.nodes[k];
+        for (int i = 0; i < q.count; ++i) {
+            const uint16_t w = n.node_ways[q.first + i];
+            const Way& e = n.ways[w];
+            // everybody has his own way to work
+            float d = e.length * (1 + .22f * float(mix(w * 7919u ^ m.id) & 255) / 255.f);
+            d *= 1 + 2.5f * (std::max)(0.f, crowd_[w] - .35f);
+            if (!m.near_ && barred_[w] & (m.shy > 0 ? 3 : 1)) d += 300 * M;                    // past what lies there only if there is no other way
+            // past other people's front doors only if he lives there
+            if (e.kind == Doorway && w != p.way) d += 40 * M;
+            if (e.kind == Over && e.crossing >= 0 && m.near_ && m.brisk > 0) d += 4.f * M;               // on duty: straight over
+            else if (e.kind == Over && e.crossing >= 0)
+                d += n.crossings[e.crossing].kind == Gap ? (e.length > 8.5f * kBlock   ? 130.f
+                                                            : e.length > 6.5f * kBlock ? 70.f
+                                                                                       : 14.f) *
+                                                               M
+                                                         : 6.f * M;
+            push(e.a == k ? e.b : e.a, cost + d, int32_t(w));
+        }
+    }
+    if (end < 0) return false;
+    uint16_t back_[256];
+    int len = 0;
+    uint32_t k = uint32_t(end);
+    while (path_from_[k] >= 0 && len < 255) {
+        const uint16_t w = uint16_t(path_from_[k]);
+        const bool against = n.ways[w].a == k;               // walked from b to a
+        back_[len++] = uint16_t(w | (against ? 0x8000 : 0));
+        k = against ? n.ways[w].b : n.ways[w].a;
+    }
+    m.back = k == a.a && !(a.a == a.b && m.s > a.length * .5f);
+    const int keep = (std::min)(len, 63);
+    for (int i = 0; i < keep; ++i) m.route[i] = back_[len - 1 - i];
+    m.nleg = uint8_t(keep);
+    if (keep == len) m.route[m.nleg++] = uint16_t(p.way | (uint32_t(end) == b.b ? 0x8000 : 0));
+    return true;
+}
+void Walkers::set_out(Man& m, int me, int place) {
+    leave_place(m, me);
+    m.place = int16_t(place);
+    m.doing = Walk;
+    m.crossing = net_->ways[m.way].kind == Over;
+    m.wait = m.stuck = 0;
+    if (!route(m, place)) { m.nleg = 0; m.last = true; }                // never on a whole net
+}
+void Walkers::leave_place(Man& m, int me) {
+    if (m.seated && m.place >= 0) {
+        auto& q = line_[m.place];
+        const auto it = std::find(q.begin(), q.end(), int16_t(me));
+        if (it != q.end()) q.erase(it);
+        else if (taken_[m.place]) {
+            --taken_[m.place];
+            side_[m.place] &= uint8_t(~(1u << (m.rank & 7)));
+        }
+    }
+    m.seated = false;
+}
+void Walkers::remove(int me) {
+    Man& m = men_[me];
+    leave_place(m, me);
+    if (m.id < slot_.size() && slot_[m.id] == me) slot_[m.id] = -1;
+    Line l[kDay];
+    const int written_ = written(m.id, l, kDay);
+    for (int k = 0; k < 4; ++k) {                           // those he goes about with walk on by themselves
+        const uint32_t c = !book_ ? k < 2 ? m.id + 1 + k : ~0u : m.line < written_ && k < l[m.line].many ? l[m.line].with[k] : ~0u;
+        if (c < citizens_ && slot_[c] >= 0 && men_[slot_[c]].with == me) {
+            Man& o = men_[slot_[c]];
+            o.place = o.aim = m.place;                       // to the same door
+            o.there = m.there;
+            o.purpose = m.purpose;
+            o.with = -1;
+            o.nleg = o.leg = 0;
+            o.last = false;
+        }
+    }
+    m = Man();
+    out_[me].doing = Away;
+    out_[me].hid = false;
+    spare_.insert(spare_.begin(), me);                      // the oldest free slot is used first
+}
+
+bool Walkers::hidden(const Scene& w, float x, float z, float near_) const {
+    if (!w.watched) return true;
+    const float dx = x - w.ex, dz = z - w.ez, d = hypotf(dx, dz);
+    if (d > w.far_) return true;
+    if (d < near_) return false;
+    if (dx * w.lx + dz * w.lz < w.cone * d) return true;
+    return !net_->sees(w.ex, w.ez, x, z);
+}
+
+// Is this citizen out of doors now, and near? Then here he is.
+bool Walkers::wake(const Scene& w, uint32_t c, bool anywhere) {
+    if (slot_[c] >= 0 || kept_[c] || (!book_ && uint32_t(lead(c)) != c)) return false;
+    const Net& n = *net_;
+    Entry e[kDay];
+    const int count = diary(c, w.day, e, kDay);
+    const float hour = w.hour < 4 ? w.hour + 24 : w.hour;
+    int k = now_line(e, count, hour);
+    if (k == 0) return false;
+    if (late_[c] > 0) {
+        // Behind his own plan: still at what he set out for.
+        while (k > 0 && hour - late_[c] < e[k].from) --k;
+        if (k == 0) { late_[c] = 0; return false; }
+    }
+    const Entry& now = e[k];
+    Line line[kDay];
+    if (book_ && written(c, line, kDay) > k && line[k].lead >= 0) {
+        // With somebody: who comes out with him, if he is not out already.
+        const uint32_t l = uint32_t(line[k].lead);
+        if (l < citizens_ && slot_[l] < 0 && done_[l] != done_[c]) return false;
+    }
+    const Place& to = n.places[now.place];
+    const Place& from = n.places[e[k - 1].place];
+    if (now.purpose == ToStation && (now.doing == Away || (to.kind == BusStop && from.kind == BusStop))) return false;      // he is on the bus, or in somebody's car
+    if (to.kind == Stall && (around_ > kAround || square_ > kSquare)) return false;     // the square is full where she is: he comes when somebody has gone
+    const float v = pace(c), need = walk_hours(e[k - 1].place, now.place, v), gone = hour - late_[c] - now.from;
+    const float f = need > 1e-4f && done_[c] != uint16_t(w.day * 32 + k) ? gone / need : 2.f;
+    ++stats_.abroad;
+    const bool must = int64_t(c) == followed_;
+    const float reach = must ? kNowhere : reach_;
+    if (f >= 1) {
+        // the bus has long come
+        if (now.doing == Away || to.kind == BusStop && gone - need > .5f) { --stats_.abroad; return false; }
+        if (nshun_ && shut(now.place, 0)) return false;     // nobody is found standing beside it
+        const float d = hypotf(to.x - w.x, to.z - w.z);
+        if (d > reach || !anywhere && !must && !hidden(w, to.x, to.z, 30 * M)) return false;
+        if (lined(to.kind) ? line_[now.place].size() >= to.room : taken_[now.place] >= holds(to, w) && (to.kind != Stall || milling_ >= kMilling)) return false;
+    } else {
+        const float x = from.x + (to.x - from.x) * f, z = from.z + (to.z - from.z) * f;
+        if (hypotf(x - w.x, z - w.z) > reach + 24 * kBlock) return false;
+        if (routes_ >= 6 && !anywhere) { cursor_ = c; return false; }       // enough for one step
+    }
+    uint32_t group[5] = {c};
+    int needs = 1;
+    if (book_) {
+        for (int i = 0; i < line[k].many; ++i)
+            if (line[k].with[i] < citizens_ && slot_[line[k].with[i]] < 0 && !kept_[line[k].with[i]]) group[needs++] = line[k].with[i];
+    } else
+        for (uint32_t i = 1; i < 3 && c + i < citizens_ && uint32_t(lead(c + i)) == c; ++i) group[needs++] = c + i;
+    if (int(spare_.size()) < needs) return false;
+    Man m;
+    m.id = c;
+    m.pace = v;
+    m.lane = span(c, 12, -1.f, 1.f);
+    Person who;
+    person(c, who);
+    if (book_) m.extra = uint8_t(book_->extra(c) | (now.purpose == ToSchool ? Uniform : 0));
+    else m.extra =
+        uint8_t((who.folk == Retired ? Old_ : 0) | (who.folk == Kid ? Child : 0) | (who.folk == Visitor ? Tourist : 0) |
+                (chance(c, 13) < .33f ? Bag : 0) | (who.folk == Kid && chance(c, 14) < .7f ? Uniform : 0));
+    m.purpose = now.purpose;
+    m.there = now.doing;
+    m.line = uint16_t(k);
+    m.place = m.aim = int16_t(now.place);
+    m.way = from.way;
+    m.s = from.s;
+    m.x = from.x;
+    m.z = from.z;
+    m.d = from.d;
+    m.doing = Walk;
+    if (f >= 1) {
+        m.way = to.way;
+        m.s = to.s;
+        m.x = to.x;
+        m.z = to.z;
+        m.last = true;
+    } else {
+        if (!route(m, now.place)) return false;
+        // Along it as far as he has come.
+        float all = m.last ? fabsf(to.s - m.s) : (m.back ? m.s : n.ways[m.way].length - m.s);
+        for (int i = 0; i + 1 < m.nleg; ++i) all += n.ways[m.route[i] & 0x7FFF].length;
+        if (m.nleg) all += m.route[m.nleg - 1] & 0x8000 ? n.ways[to.way].length - to.s : to.s;
+        const float along = clampf(f, 0.f, 1.f) * all, seconds = along / v;
+        float left = along;
+        const bool door = seconds < 7 && doorway(from.kind);
+        if (seconds > 7 || !door) {
+            float rest = m.last ? fabsf(to.s - m.s) : (m.back ? m.s : n.ways[m.way].length - m.s);
+            while (left > rest && m.leg < m.nleg) {
+                left -= rest;
+                const uint16_t q = m.route[m.leg++];
+                m.way = q & 0x7FFF;
+                m.back = (q & 0x8000) != 0;
+                m.s = m.back ? n.ways[m.way].length : 0.f;
+                rest = n.ways[m.way].length;
+            }
+            m.s = clampf(m.s + (m.back ? -left : left), 0.f, n.ways[m.way].length);
+            m.last = m.leg >= m.nleg && m.way == to.way;
+            const bool on = n.ways[m.way].kind == Over;
+            // too long to remember: the rest of it
+            if (m.leg >= m.nleg && !m.last && (on || !route(m, now.place))) return false;
+            float l, r;
+            if (n.ways[m.way].kind == Over) m.crossing = true;
+            Spot q = n.walk(m.way, m.s, 0, l, r);
+            m.d = (m.back ? -m.lane : m.lane) > 0 ? fabsf(m.lane) * .7f * l : -fabsf(m.lane) * .7f * r;
+            q = n.walk(m.way, m.s, m.d, l, r);
+            m.x = q.x;
+            m.z = q.z;
+        }
+        const float d = hypotf(m.x - w.x, m.z - w.z);
+        if (d > reach) return false;
+        for (int i = 0; i < nshun_; ++i) if (hypotf(m.x - shun_[i].x, m.z - shun_[i].z) < shun_[i].r) return false;
+        // Out of his door before everybody's eyes, or out of the bus; otherwise only where nobody looks.
+        const bool bus = from.kind == BusStop && from.link >= 0 && n.halt[from.link].bus >= 0 && seconds < 40;
+        if (!anywhere && !must && !door && !bus && !hidden(w, m.x, m.z, 30 * M)) return false;
+    }
+    float l, r;
+    const Spot q = n.walk(m.way, m.s, m.d, l, r);
+    m.left = l;
+    m.right = r;
+    m.yaw = q.yaw + (m.back ? kPi : 0.f);
+    int first = -1;
+    for (int i = 0; i < needs; ++i) {
+        const uint32_t who_ = group[i];
+        if (slot_[who_] >= 0) continue;                      // walks by herself already
+        const int me = spare_.back();
+        spare_.pop_back();
+        Man& t = men_[me];
+        t = m;
+        t.id = who_;
+        if (i && book_) t.extra = uint8_t(book_->extra(who_) | (now.purpose == ToSchool ? Uniform : 0));
+        t.ox = t.x;
+        t.oz = t.z;
+        t.oyaw = t.yaw;
+        t.phase = chance(t.id, 15);
+        slot_[t.id] = me;
+        if (i == 0) first = me;
+        else {
+            t.with = int16_t(first);
+            t.party = i == 1 ? .85f : i == 2 ? -.85f : i == 3 ? 1.7f : -1.7f;
+            t.lane = span(t.id, 12, -1.f, 1.f);
+            if (!book_ && chance(c >> 2, 9) < .3f) t.extra |= Child;
+            t.x -= cosf(t.yaw) * t.party * .3f * kBlock;
+            t.z += sinf(t.yaw) * t.party * .3f * kBlock;
+            t.ox = t.x;
+            t.oz = t.z;
+        }
+        Walker& o = out_[me];
+        o = Walker{};
+        o.id = t.id;
+        o.look = draw(t.id, 0x10);
+        o.was = o.now = {t.x, n.height(t.x, t.z), t.z, t.yaw};
+        o.doing = Walk;
+    }
+    if (first >= 0 && hypotf(m.x - w.x, m.z - w.z) < 15 * M) around_ += needs;
+    if (first >= 0 && to.kind == Stall) square_ += needs;
+    if (f >= 1) arrive(men_[first], first, w);
+    return true;
+}
+
+int Walkers::places() const { return net_ ? int(net_->places.n) : 0; }
+int Walkers::party(uint32_t c) const {
+    if (c >= citizens_) return 0;
+    if (book_) return 1;
+    if (uint32_t(lead(c)) != c) return 0;
+    return uint32_t(lead(c + 1)) == c && c + 1 < citizens_ ? uint32_t(lead(c + 2)) == c && c + 2 < citizens_ ? 3 : 2 : 1;
+}
+bool Walkers::let_out(uint32_t c, const Scene& w) {
+    if (c >= citizens_) return false;
+    kept_[c] = 0;
+    Entry e[kDay];
+    const int n = diary(c, w.day, e, kDay);
+    const float hour = w.hour < 4 ? w.hour + 24 : w.hour;
+    const int k = now_line(e, n, hour);
+    if (k == 0) return false;
+    late_[c] = clampf(hour - e[k].from, 0.f, 3.f);              // however long he took over his glass, he leaves now
+    return wake(w, c, true);
+}
+Walker Walkers::guise(uint32_t c, uint8_t purpose) const {
+    Walker o{};
+    o.id = c;
+    o.look = draw(c, 0x10);
+    o.purpose = purpose;
+    o.with = -1;
+    if (book_) { o.extra = book_->extra(c); return o; }
+    Person who;
+    person(c, who);
+    const uint32_t first = uint32_t(lead(c));
+    o.extra = uint8_t((who.folk == Retired ? Old_ : 0) | (who.folk == Kid ? Child : 0) | (who.folk == Visitor ? Tourist : 0) |
+                      (c != first && chance(first >> 2, 9) < .3f ? Child : 0));
+    return o;
+}
+int Walkers::lives_at(uint32_t c) const {
+    if (c >= citizens_) return -1;
+    if (book_) return book_->home(c);
+    Person p;
+    person(c, p);
+    return p.home;
+}
+int Walkers::works_at(uint32_t c) const {
+    if (c >= citizens_) return -1;
+    if (book_) {
+        Line l[kDay];
+        const int n = written(c, l, kDay);
+        for (int i = 0; i < n; ++i) if (l[i].purpose == ToWork) return l[i].place;
+        return -1;
+    }
+    Person p;
+    person(c, p);
+    return p.folk == Worker || p.folk == Keeper ? p.work : -1;
+}
+
+// ------------------------------------------------------------------------------------------------ at the place
+void Walkers::queue_spot(int place, int rank, float& x, float& z, float& yaw) const {
+    const Place& p = net_->places[place];
+    yaw = p.yaw * (2 * kPi / 65536);
+    const float fx = sinf(yaw), fz = cosf(yaw);
+    // along the kerb, back from the pole; they look where the bus comes from
+    if (p.kind == BusStop) {
+        x = p.x - fz * rank * .36f * kBlock * -1.f - fx * (rank % 2) * .07f * kBlock;
+        z = p.z + fx * rank * .36f * kBlock * -1.f - fz * (rank % 2) * .07f * kBlock;
+        float l, r;                                          // no further than the pavement goes
+        const Spot q = net_->walk(p.way, p.s, 0, l, r);
+        (void)q;
+    } else {
+        x = p.x - fx * rank * .4f * kBlock;
+        z = p.z - fz * rank * .4f * kBlock;
+    }
+}
+void Walkers::arrive(Man& m, int me, const Scene& w) {
+    const Net& n = *net_;
+    const Place& p = n.places[m.place];
+    m.vx = m.vz = 0;
+    m.wait = 0;
+    if (m.trip) { m.trip = false; m.arrived = m.halt = true; m.doing = Stand; m.ask = 0; return; }       // the detour, not his day
+    ++stats_.arrived;
+    // How far behind the day's plan? What was lost on the way he does not make up.
+    if (m.with < 0) {
+        Entry e[kDay];
+        const int count = diary(m.id, w.day, e, kDay);
+        const float hour = w.hour < 4 ? w.hour + 24 : w.hour;
+        for (int k = count - 1; k > 0; --k)
+            if (e[k].place == uint16_t(m.aim) && e[k].from <= hour) {
+                done_[m.id] = uint16_t(w.day * 32 + k);
+                Line l[kDay];
+                if (m.there == Away && written(m.id, l, kDay) > k)          // and so are those with him
+                    for (int i = 0; i < l[k].many; ++i) {
+                        const uint32_t o = l[k].with[i];
+                        if (o >= citizens_) continue;
+                        Line q[kDay];
+                        const int many = written(o, q, kDay);
+                        for (int j = many - 1; j > 0; --j)
+                            if (q[j].lead == int32_t(m.id) && q[j].from <= hour) { done_[o] = uint16_t(w.day * 32 + j); break; }
+                        if (slot_[o] >= 0 && men_[slot_[o]].with == me) remove(slot_[o]);
+                    }
+                late_[m.id] = k + 1 == count
+                                  ? 0.f
+                                  : clampf(hour - e[k].from - walk_hours(e[k - 1].place, e[k].place, m.pace), 0.f, 3.f);
+                break;
+            }
+    }
+    if (m.there == Away) { remove(me); return; }
+    const bool line = lined(p.kind);
+    if (line ? line_[m.place].size() >= p.room : taken_[m.place] >= holds(p, w)) {
+        // Somebody sits there. The next free one, if it is not far.
+        int best = -1;
+        float least = 16 * kBlock;
+        if (m.tries < 3)
+            for (uint16_t k : by_kind_[p.kind]) {
+                const Place& q = n.places[k];
+                const float d = hypotf(q.x - m.x, q.z - m.z);
+                if (d < least && k != m.place && (line ? line_[k].size() < q.room : taken_[k] < holds(q, w))) {
+                    least = d;
+                    best = k;
+                }
+            }
+        ++m.tries;
+        if (best >= 0) { set_out(m, me, best); return; }
+        if (mill(m, me, w)) return;
+        m.doing = Stand;
+        m.until = 6 + 10 * dice_.unit();
+        return;
+    }
+    m.tries = 0;
+    m.mills = false;
+    m.seated = true;
+    if (line) line_[m.place].push_back(int16_t(me));
+    else {
+        ++taken_[m.place];
+        m.rank = 0;
+        while (m.rank < 7 && side_[m.place] >> m.rank & 1) ++m.rank;
+        side_[m.place] |= uint8_t(1u << m.rank);
+    }
+    m.doing = m.there;
+    m.until = p.kind == Phone ? 45 + 90 * dice_.unit() : p.kind == Post ? 5.f : p.kind == News ? 12.f : 0.f;
+    m.phase = 0;
+}
+// No room at the boards. With somebody he stands in the middle of the aisle and has something to tell, alone he drifts from stall to
+// stall; now and then he looks whether there is room again. false: he has nothing more to do here.
+bool Walkers::mill(Man& m, int me, const Scene& w) {
+    const Net& n = *net_;
+    if (m.with >= 0 || m.place < 0 || n.places[m.place].kind != Stall || (!m.mills && milling_ >= kMilling)) return false;
+    Entry e[kDay];
+    const int count = diary(m.id, w.day, e, kDay), k = now_line(e, count, (w.hour < 4 ? w.hour + 24 : w.hour) - late_[m.id]);
+    if (n.places[e[k].place].kind != Stall) return false;
+    int with = 0;
+    bool room = true;                                       // never two knots side by side: somewhere across there is a way through
+    for (size_t i = 0; i < men_.size(); ++i) {
+        const Man& o = men_[i];
+        if (o.doing == Away || int(i) == me) continue;
+        with += o.with == me;
+        room = room && !(o.mills && o.with < 0 && o.doing == Stand && hypotf(o.x - m.x, o.z - m.z) < 2.6f * M);
+    }
+    m.mills = true;
+    m.tries = 0;
+    if (room && taken_[m.place] >= holds(n.places[m.place], w) && (with || dice_.unit() < .2f)) { m.doing = Stand; m.until = 14 + 26 * dice_.unit(); return true; }
+    int next = -1;
+    float seen = 0;
+    for (uint16_t q : by_kind_[Stall]) if (taken_[q] < holds(n.places[q], w) && hypotf(n.places[q].x - m.x, n.places[q].z - m.z) < 12 * M) next = q;
+    if (next >= 0 && next != m.place) { set_out(m, me, next); return true; }
+    next = -1;
+    for (uint16_t q : by_kind_[Stall]) {
+        const float d = hypotf(n.places[q].x - m.x, n.places[q].z - m.z);
+        const float likes = hypotf(n.places[q].x - w.x, n.places[q].z - w.z) < 9 * M ? 1.f : .12f;
+        if (q != m.place && d > 5 * M && d < 30 * M && dice_.unit() * (seen += likes) < likes) next = q;
+    }
+    if (next < 0) return false;
+    set_out(m, me, next);
+    return true;
+}
+void Walkers::errand(Man& m, int me, const Scene& w) {
+    if (m.with >= 0) return;
+    Entry e[kDay];
+    const int count = diary(m.id, w.day, e, kDay);
+    float hour = (w.hour < 4 ? w.hour + 24 : w.hour) - late_[m.id];
+    int k = now_line(e, count, hour);
+    // After the place he is at, if his day goes on.
+    if (e[k].place == uint16_t(m.aim) && m.until > 0 && k + 1 < count) {
+        late_[m.id] = (std::min)(0.f, late_[m.id]);
+        ++k;
+    } else if (e[k].place == uint16_t(m.aim)) return;
+    m.purpose = e[k].purpose;
+    m.there = e[k].doing;
+    m.tries = 0;
+    m.mills = false;
+    m.aim = int16_t(e[k].place);
+    m.line = uint16_t(k);
+    Line l[kDay];
+    if (written(m.id, l, kDay) > k) company(m, me, l[k]);
+    if (m.with < 0) set_out(m, me, e[k].place);
+}
+// The next line of his day has others in it, or he has others in his: they join up if they are near each other, and part.
+void Walkers::company(Man& m, int me, const Line& l) {
+    const auto near_ = [&](const Man& o) { return hypotf(o.x - m.x, o.z - m.z) < 6 * kBlock; };
+    if (l.lead >= 0) {
+        const int s = slot_of(uint32_t(l.lead));
+        if (s >= 0 && s != me && men_[s].with < 0 && near_(men_[s])) {
+            leave_place(m, me);
+            m.with = int16_t(s);
+            m.party = chance(m.id, 13) < .5f ? .85f : -.85f;
+            m.doing = Walk;
+            m.nleg = m.leg = 0;
+        }
+        return;
+    }
+    const auto mine = [&](uint32_t id) { for (int i = 0; i < l.many; ++i) if (l.with[i] == id) return true; return false; };
+    for (size_t i = 0; i < men_.size(); ++i) {
+        Man& o = men_[i];
+        if (o.doing == Away || int(i) == me) continue;
+        if (o.with == me && !mine(o.id)) {                  // goes home alone from here
+            o.with = -1;
+            o.nleg = o.leg = 0;
+            o.last = false;
+            o.place = o.aim = m.place;
+            o.doing = Stand;
+            o.until = .5f;
+        } else if (o.with < 0 && mine(o.id) && near_(o) && o.fear <= 0) {
+            leave_place(o, int(i));
+            o.with = int16_t(me);
+            o.party = o.id & 1 ? .85f : -.85f;
+            o.doing = Walk;
+            o.nleg = o.leg = 0;
+        }
+    }
+}
+bool Walkers::hold(uint32_t citizen, float x, float z, float seconds) {
+    const int s = slot_of(citizen);
+    if (s < 0) return false;
+    Man* m = &men_[s];
+    if (m->fear > 0 || m->doing == Run || m->doing == Board || m->doing == Cower) return false;
+    m->fx = x;
+    m->fz = z;
+    if (m->with >= 0) m = &men_[m->with];                   // the one he goes with waits for him
+    if (m->seated || m->over >= 0) return m->over < 0;      // from his bench he only looks up; on the road he does not stop
+    if (m->doing != Talk) { m->vx = m->vz = 0; m->phase = 0; }
+    m->doing = Talk;
+    m->until = seconds;
+    m->fx = x;
+    m->fz = z;
+    m->chat = 90;
+    return true;
+}
+
+void Walkers::linger(uint32_t citizen, float seconds) {
+    const int s = slot_of(citizen);
+    if (s >= 0 && men_[s].doing == Talk && men_[s].with < 0) men_[s].until = (std::max)(men_[s].until, seconds);
+}
+
+void Walkers::stand(Man& m, int me, const Scene& w, float dt) {
+    Net& n = *net_;
+    m.wait += dt;
+    m.phase += dt;
+    float x = m.x, z = m.z, yaw = m.yaw;
+    if (m.with >= 0) {
+        const Man& a = men_[m.with];
+        if (a.doing == Walk || a.doing == Hurry || a.doing == Run || a.doing == WaitKerb) { m.doing = Walk; return; }
+        yaw = atan2f(a.x - m.x, a.z - m.z);
+        float ax, az;
+        if (m.act != minds::kActNone && m.look == minds::LookAt && will_.where && will_.where(m.at, ax, az) && hypotf(ax - m.x, az - m.z) > .5f * M) yaw = atan2f(ax - m.x, az - m.z);
+    } else if (m.seated && m.place >= 0) {
+        const Place& p = n.places[m.place];
+        x = p.x;
+        z = p.z;
+        yaw = p.yaw * (2 * kPi / 65536);
+        if (p.kind == Stall) {                              // elbow to elbow before the boards, the middle ones first
+            static constexpr float kAlong[8] = {-.31f, .31f, -.93f, .93f, 0.f, 0.f, 0.f, 0.f};
+            const float off = kAlong[m.rank & 7] * M, on = .8f * M;
+            x += cosf(yaw) * off + sinf(yaw) * on;
+            z += cosf(yaw) * on - sinf(yaw) * off;
+        } else if (p.room == 2) {                           // side by side
+            const float off = (m.rank ? .5f : -.5f) * (p.kind == Grass ? 1.f : .66f) * M;
+            x += cosf(yaw) * off;
+            z -= sinf(yaw) * off;
+        }
+        if (lined(p.kind)) {
+            const auto& q = line_[m.place];
+            m.rank = int16_t(std::find(q.begin(), q.end(), int16_t(me)) - q.begin());
+            queue_spot(m.place, m.rank, x, z, yaw);
+            if (p.kind != BusStop) m.doing = m.rank ? uint8_t(Queue) : p.kind == Phone ? uint8_t(Call) : uint8_t(Queue);
+            if (p.kind == BusStop && p.link >= 0) {
+                StopBoard& h = n.halt[p.link];
+                if (h.bus >= 0 && m.rank < 2 && h.seats > 0) {
+                    m.doing = Board;
+                    h.boarding = 2;
+                    m.stare += dt;
+                    x = p.x + sinf(yaw) * .5f * kBlock;
+                    z = p.z + cosf(yaw) * .5f * kBlock;
+                    if (m.stare > 1.6f) { h.seats -= 1; late_[m.id] = 0; remove(me); return; }
+                } else { m.doing = Queue; m.stare = 0; }
+            } else if (m.rank == 0 && (m.until -= dt) <= 0) {
+                m.until = .01f;
+                errand(m, me, w);
+                return;
+            }
+        } else if (w.rain > .3f && (m.doing == Sit || m.doing == Lie || m.doing == Lean) &&
+                   m.wait > 5 + 20 * chance(m.id, 31)) {
+            m.until = .01f;
+            errand(m, me, w);
+            return;
+        }
+    } else if (m.doing == Gape || m.doing == Talk || m.doing == Cower) {
+        m.until -= dt;
+        if (m.doing == Gape) yaw = atan2f(m.fx - m.x, m.fz - m.z);
+        else if (m.doing == Talk) yaw = atan2f(m.fx - m.x, m.fz - m.z);
+        if (m.until <= 0) { m.doing = Walk; if (m.place >= 0 && !m.nleg && !m.last) set_out(m, me, m.place); return; }
+    } else if (m.doing == Stand && (m.until -= dt) <= 0) {
+        if (m.mills && mill(m, me, w)) return;
+        m.until = .01f;
+        errand(m, me, w);
+        if (m.doing == Stand) m.until = 8;
+        return;
+    }
+    // Shuffles to his spot, turns his face.
+    const float dx = x - m.x, dz = z - m.z, d = hypotf(dx, dz), go = (std::min)(d, (m.by.rest > 0 ? 0.f : minds_her(w) ? .45f : .8f) * M * dt);
+    if (d > 1) { m.x += dx / d * go; m.z += dz / d * go; }
+    m.vx = m.vz = 0;
+    m.yaw += clampf(turn_to(m.yaw, yaw), -3.f * dt, 3.f * dt);
+    // Time to go on?
+    if (m.with < 0 && m.place >= 0 && m.seated && (tick_ + uint32_t(me)) % 32 < uint32_t(m.every) &&
+        n.places[m.place].kind != BusStop)
+        errand(m, me, w);
+}
+
+// ------------------------------------------------------------------------------------------------ a step on foot
+void Walkers::steer(Man& m, int me, const Scene& w, float dt, float px, float pz, float top, bool walls, float left,
+                    float right, float nx, float nz, float d) {
+    // Everybody within a few steps.
+    struct Near { float d2; int k; } near_[7];
+    int count = 0;
+    const int cx = int(m.x / kCell), cz = int(m.z / kCell);
+    const float look = 3.4f * M;
+    for (int i = (std::max)(cx - 1, 0); i <= (std::min)(cx + 1, kCells - 1); ++i)
+        for (int j = (std::max)(cz - 1, 0); j <= (std::min)(cz + 1, kCells - 1); ++j)
+            for (int32_t k = cell_[size_t(i) * kCells + j]; k >= 0; k = next_[k]) {
+                if (k == me) continue;
+                const Man& o = men_[k];
+                const float dx = o.x - m.x, dz = o.z - m.z, d2 = dx * dx + dz * dz;
+                if (d2 > look * look) continue;
+                // Those behind him are not his business.
+                if (dx * m.vx + dz * m.vz < 0 && d2 > .9f * M * .9f * M) continue;
+                if (count == 7 && d2 >= near_[6].d2) continue;
+                int at = count < 7 ? count++ : 6;
+                for (; at && near_[at - 1].d2 > d2; --at) near_[at] = near_[at - 1];
+                near_[at] = {d2, int(k)};
+            }
+    Half h[14];                                             // two walls, seven who are near, what is shunned, the player, two who only stand there: 13
+    int n = 0;
+    if (walls) {                                            // v . n <= room / time, on both sides
+        const float t = 1 / .45f;
+        const float l = (std::max)(left - d, 0.f) * t, r = (std::max)(right + d, 0.f) * t;
+        h[n++] = {{nx * l, nz * l}, {-nz, nx}};
+        h[n++] = {{-nx * r, -nz * r}, {nz, -nx}};
+    }
+    const int fixed = n;
+    const V v{m.vx, m.vz};
+    const auto line = [&](V rel, V vel, float rad, float share, float tau) {
+        const float d2 = dot(rel, rel), inv = 1 / tau;
+        const V u0 = v - vel;
+        Half q;
+        V u;
+        if (d2 > rad * rad) {
+            const V wv = u0 - rel * inv;
+            const float wl = dot(wv, wv), dp = dot(wv, rel);
+            if (dp < 0 && dp * dp > rad * rad * wl) {
+                const float l = sqrtf(wl) + 1e-3f;
+                const V unit = wv * (1 / l);
+                q.d = {unit.z, -unit.x};
+                u = unit * (rad * inv - l);
+            } else {
+                const float leg = sqrtf(d2 - rad * rad);
+                if (det(rel, wv) > 0) q.d = V{rel.x * leg - rel.z * rad, rel.x * rad + rel.z * leg} * (1 / d2);
+                else q.d = V{rel.x * leg + rel.z * rad, -rel.x * rad + rel.z * leg} * (-1 / d2);
+                u = q.d * dot(u0, q.d) - u0;
+            }
+        } else {
+            const float it = 1 / (std::max)(dt, .1f);
+            const V wv = u0 - rel * it;
+            const float l = sqrtf(dot(wv, wv)) + 1e-3f;
+            const V unit = wv * (1 / l);
+            q.d = {unit.z, -unit.x};
+            u = unit * (rad * it - l);
+        }
+        q.p = v + u * share;
+        h[n++] = q;
+    };
+    if (!m.bold)
+        for (int i = 0; i < count; ++i) {
+            const Man& o = men_[near_[i].k];
+            const bool friend_ = o.with == me || m.with == near_[i].k || o.with >= 0 && o.with == m.with;
+            const bool still = o.doing != Walk && o.doing != Hurry && o.doing != Run;
+            // Who comes off the road squeezes through those who wait to go.
+            const float rad = friend_                              ? 1.25f * kRadius
+                              : o.doing == WaitKerb && m.over >= 0 ? .8f * kRadius
+                                                                   : 2 * kRadius + .06f * M;
+            line({o.x - m.x, o.z - m.z}, {o.vx, o.vz}, m.push > 0 ? .62f * rad : rad, friend_ ? .3f : still ? 1.f : .5f,
+                 friend_ ? .8f : 2.f);
+        }
+    if (nshun_ && !m.near_ && !(m.with >= 0 && men_[m.with].near_)) {        // round what lies there, never nearer than he is
+        float least = kNowhere;
+        V rel{0, 0};
+        for (int i = 0; i < nshun_; ++i) {
+            const V to{shun_[i].x - m.x, shun_[i].z - m.z};
+            const float d2 = dot(to, to), gap = sqrtf(d2) - shun_[i].r;
+            if (gap < least && gap < 5 * M) { least = gap; rel = to; }
+        }
+        if (least < 5 * M) { const float now = sqrtf(dot(rel, rel)), rad = (std::min)(m.slips ? 1.6f * M : now - least, now - .12f * M); if (rad > .3f * M) line(rel, {0, 0}, rad, 1.f, 2.2f); }
+    }
+    if (w.person && !minds_her(w)) {                        // the player in a car: they do all the giving way
+        const V rel{w.px - m.x, w.pz - m.z};
+        const float rad = (std::max)(w.phalf, (std::min)(w.plen, 2.2f * w.phalf)) + kRadius + .1f * M;
+        if (dot(rel, rel) < (6 * M + rad) * (6 * M + rad)) line(rel, {w.pvx, w.pvz}, rad, 1.f, 1.6f);
+    }
+    for (int i = 0, most = 0; i < w.stills && most < 2; ++i) {
+        const V rel{w.still[i].x - m.x, w.still[i].z - m.z};
+        if (dot(rel, rel) > 5 * M * 5 * M) continue;
+        line(rel, {0, 0}, 2 * kRadius + .1f * M, 1.f, 1.8f);
+        ++most;
+    }
+    V want{px, pz};
+    if (m.by.live && m.fear <= 0) {                         // she is near, on foot: city_crowd.h
+        const float l = hypotf(px, pz);
+        const float side = l > 1 ? (nx * pz - nz * px) / l : 0.f;         // is the way's left on his right?
+        const float a = (std::max)(left - d, 0.f), b = (std::max)(right + d, 0.f);
+        const auto go = gives(m, me, w, dt, px, pz, side > 0 ? b : a, side > 0 ? a : b);
+        want = {go.x, go.z};
+    }
+    V out;
+    const int bad = solve2(h, n, top, want, false, out);
+    if (bad < n) solve3(h, n, fixed, bad, top, out);
+    // Legs do not change their minds at once.
+    const float grip = m.doing == Run ? 9 * M : 4.5f * M;
+    const V dv = out - v;
+    const float l = sqrtf(dot(dv, dv)), most = grip * dt;
+    const V now = l > most ? v + dv * (most / l) : out;
+    m.vx = now.x;
+    m.vz = now.z;
+}
+
+// Back to his own way after whatever kept him.
+void Walkers::let_go(Man& m, int me) {
+    const bool stood = m.halt;
+    m.halt = m.trip = m.goal = m.hid = false;
+    m.off = 0;
+    if (stood && m.doing == Stand) m.doing = Walk;
+    if (m.aside) {
+        m.aside = false;
+        if (m.with < 0 && m.aim >= 0 && m.fear <= 0) set_out(m, me, m.aim);
+    }
+}
+void Walkers::heed(Man& m, int me, const Scene& w, float dt) {
+    m.ask -= dt;
+    if (m.ask > 0 && !will_.call()[me]) return;
+    const minds::Move v = will_.move(me, w.minute);
+    const Net& n = *net_;
+    m.act = v.act;
+    m.as = v.as;
+    m.manner = v.manner;
+    m.look = v.look;
+    m.at = v.at;
+    m.card = v.card;
+    m.arrived = m.barred = false;
+    m.ask = clampf(v.seconds, .1f, 240.f);
+    bool walks = m.halt || m.doing == Walk || m.doing == Hurry;
+    // On the road one goes on to the other side first; whoever is on duty has no time for that.
+    const bool road = !v.into && (m.over >= 0 || (m.crossing && m.doing != WaitKerb) || n.ways[m.way].kind == Over);
+    if (v.at >= 0 && v.at & minds::kOffAt) {                // away from there, or up to it
+        if (!road) set_off(m, me, v, walks);
+        else { m.act = minds::kActNone; m.haste = v.haste; m.ask = .4f; }       // off the road first
+        return;
+    }
+    if (m.off && m.own_ && v.act == minds::kActNone && !v.up) { m.act = minds::kActNone; return; }          // he is on his way out of there
+    if (m.off) { m.off = 0; m.slips = m.own_ = false; m.nleg = m.leg = 0; m.last = false; }
+    m.haste = v.haste;
+    m.brisk = v.pace * M;
+    m.near_ = v.into;
+    m.shy = v.off * M;
+    if (v.up && !road && (!walks || m.with >= 0)) { rouse(m, me); walks = true; }
+    if (m.doing == Lie) { m.act = minds::kActNone; return; }
+    if (!walks || m.with >= 0 || road) {                    // at the kerb, on a bench, beside somebody: he only looks it
+        if (road && m.with < 0) m.act = minds::kActNone;
+        m.goal = m.trip = m.hid = false;
+        return;
+    }
+    if (v.act == city::ActFlee) {                          // he, and nobody else
+        float x = m.x, z = m.z;
+        m.act = minds::kActNone;
+        if (will_.where(v.at, x, z)) flee(m, me, x, z);
+        return;
+    }
+    const bool place = minds::at_place(v.at);
+    if (v.act == minds::kActInside || (v.act == city::ActWalk && place)) {
+        const Place& p = n.places[place ? minds::at_number(v.at) : (std::max)(int(m.place), 0)];
+        const bool here = hypotf(p.x - m.x, p.z - m.z) < 1.7f * M;
+        m.hid = v.act == minds::kActInside && here;
+        if (here) { m.halt = true; m.doing = Stand; m.vx = m.vz = 0; m.arrived = v.act == city::ActWalk; if (m.arrived) m.ask = 0; return; }
+        if (!place) return;
+        m.halt = false;
+        if (m.trip && !m.goal && m.place == int16_t(minds::at_number(v.at)) && (m.nleg || m.last)) return;           // on his way there
+        set_out(m, me, minds::at_number(v.at));
+        m.aside = m.trip = true;
+        return;
+    }
+    m.hid = false;
+    if (v.act == city::ActWalk) {                           // up to somebody, to where it happened, or a few steps back
+        // Back only as far as the pavement goes on which he is: never over the road he has just crossed.
+        const float room = (std::min)(7 * M, (m.back ? n.ways[m.way].length - m.s : m.s) - 1.5f * M);
+        float x = m.x - sinf(m.yaw) * room, z = m.z - cosf(m.yaw) * room;
+        if (v.at == minds::kBackAt && room < 2 * M) { m.act = minds::kActNone; let_go(m, me); return; }
+        m.goal = v.at == minds::kBackAt || will_.where(v.at, x, z);
+        m.gx = x; m.gz = z;
+        m.gr = v.at == minds::kBackAt ? .6f * M : v.reach > 0 ? v.reach * M : v.into || minds::at_slot(v.at) ? 1.15f * M : 1.9f * M;
+        m.trip = m.halt = false;
+        m.aside = true;                                     // from there he looks for his way anew
+        if (m.doing == Stand) m.doing = Walk;
+        m.act = minds::kActNone;
+        return;
+    }
+    m.goal = m.trip = false;
+    if (v.act == minds::kActNone) { let_go(m, me); return; }
+    m.halt = true;
+    m.doing = Stand;
+    m.vx = m.vz = 0;
+}
+void Walkers::think(Man& m, int me, const Scene& w, float dt) {
+    Net& n = *net_;
+    m.ox = m.x;
+    m.oz = m.z;
+    m.oyaw = m.yaw;
+    m.fear = (std::max)(0.f, m.fear - dt);
+    m.chat = (std::max)(0.f, m.chat - dt);
+    if (will_.move && m.fear <= 0 && m.doing != Run && m.doing != Board && m.doing != Cower && (m.doing != Lie || will_.call()[me])) heed(m, me, w, dt);
+    else if (m.halt || m.aside || m.act != minds::kActNone || m.as != minds::kActNone) { m.act = m.as = minds::kActNone; m.at = -1; if (m.fear > 0) { m.halt = m.trip = m.goal = m.hid = m.aside = false; m.off = m.haste = 0; } else if (m.doing != Lie) let_go(m, me); }
+    if (m.halt && m.doing != Stand) m.halt = m.hid = false;                                // something stronger has come
+    if (m.halt) {
+        m.phase += dt;
+        if (nshun_ && m.with < 0 && !m.near_ && !m.hid) make_room(m, me, dt);
+        float x, z, yaw = m.yaw;
+        const bool place = minds::at_place(m.at);
+        const Place* p = m.aside && m.place >= 0 && hypotf(n.places[m.place].x - m.x, n.places[m.place].z - m.z) < 2 * M ? &n.places[m.place] : nullptr;
+        if (m.look == minds::LookLara && w.person) yaw = atan2f(w.px - m.x, w.pz - m.z);
+        else if (m.look == minds::LookAt && will_.where(m.at, x, z)) {
+            if (hypotf(x - m.x, z - m.z) > .7f * M) yaw = atan2f(x - m.x, z - m.z);
+            else if (place) yaw = n.places[minds::at_number(m.at)].yaw * (2 * kPi / 65536) + kPi;                // before the window, looking in
+        } else if (p) yaw = p->yaw * (2 * kPi / 65536);
+        m.yaw += clampf(turn_to(m.yaw, yaw), -3.2f * dt, 3.2f * dt);
+        return;
+    }
+    if (m.doing != Walk && m.doing != Hurry && m.doing != Run && m.doing != WaitKerb) { stand(m, me, w, dt); return; }
+    const Man* a = m.with >= 0 ? &men_[m.with] : nullptr;
+    // lost each other
+    if (a && (m.d > m.left + 1.2f * kBlock || m.d < -m.right - 1.2f * kBlock ||
+              hypotf(a->x - m.x, a->z - m.z) > 3 * kBlock)) {
+        m.with = -1;
+        a = nullptr;
+        m.nleg = 0;
+        m.leg = 1;
+    }
+    // left alone: his own way from here
+    if (m.with < 0 && m.leg > m.nleg) { m.nleg = m.leg = 0; m.last = false; }
+    if (nshun_ && !a && !m.off && !m.near_ && !m.goal && m.fear <= 0 && m.over < 0 && !m.crossing && (tick_ + uint32_t(me)) % 6 < uint32_t(m.every)) {
+        keep_clear(m, me);
+        if (m.halt) return;
+    }
+    if (!a && !m.off && !m.nleg && !m.last && m.fear <= 0 && m.place >= 0) set_out(m, me, m.place);
+    if (m.off && !a && m.fear <= 0) {
+        if (off_done(m, me)) { off_stop(m); return; }
+        m.last = false;
+        const float end = m.back ? m.s : n.ways[m.way].length - m.s;
+        if (m.leg >= m.nleg && end < 1.3f * kBlock && !off_next(m) && end < .35f * kBlock) { off_stop(m); return; }      // no further that way
+    }
+    if (m.last && !a && m.place >= 0) m.back = n.places[m.place].s < m.s;
+
+    static const float gait[] = {1, 1.13f, .86f, .84f, 1.10f, 1.04f, 1.07f, .80f, .76f, .82f, .94f};       // city::Manner
+    float speed = m.pace * (m.manner < 11 ? gait[m.manner] : 1.f) * (m.extra & Umbrella ? .97f : 1 + .28f * clampf(w.rain * 1.6f, 0.f, 1.f));
+    const bool late =
+        m.purpose == ToWork && late_[m.id] > .15f || m.purpose == ToSchool && w.hour > 8.6f && w.hour < 10;
+    if (late) speed *= 1.22f;
+    if (m.mills) speed *= .44f;
+    if (m.haste) speed *= m.extra & Old_ ? 1.16f : 1.36f;
+    if (m.brisk > 0) speed = m.brisk;
+    if (m.fear > 0) speed = (std::max)(speed, (m.extra & Old_ ? 2.2f : 3.6f) * M * (.85f + .3f * chance(m.id, 41)));
+    m.doing = m.fear > 0 ? Run : late || m.haste || w.rain > .35f && !(m.extra & Umbrella) ? Hurry : Walk;
+
+    float tx, tz, left, right;
+    int to_way = -1, to_leg = 0;                            // where on the route that point is
+    float to_s = 0;
+    bool to_back = false;
+    // ---- where to
+    if (a && m.fear <= 0) {
+        // Beside the one he goes with, behind him where it is narrow.
+        if (a->doing != Walk && a->doing != Hurry && a->doing != Run && a->doing != WaitKerb &&
+            hypotf(a->x - m.x, a->z - m.z) < 1.1f * kBlock) {
+            m.doing = Talk;
+            m.until = 1e6f;
+            m.wait = 0;
+            return;
+        }
+        m.way = a->way;
+        m.back = a->back;
+        m.leg = a->leg;
+        m.crossing = a->crossing;
+        m.last = a->last;
+        m.nleg = 0;
+        const Spot q = n.walk(a->way, a->s, 0, left, right);
+        const float yaw = q.yaw + (a->back ? kPi : 0.f), fx = sinf(yaw), fz = cosf(yaw);
+        const bool abreast = left + right > .42f * kBlock;
+        const bool arm = a->as == city::ActLeads || a->as == city::ActWithChild, bears = a->as == kBears;       // an arm round him: at his right, close by
+        // Lara comes towards the two of them: most let go and walk one behind the other for some steps, some hold on.
+        const float file = m.by.live && !arm && !bears && abreast ? lets_go(m, *a, w, dt) : 0.f;
+        const float side = bears ? 0.f : arm ? (a->as == city::ActLeads ? .48f : .42f) * M : abreast ? m.party * (.31f - .24f * file) * kBlock : m.party * .05f * kBlock,
+                    along = bears ? -2.5f * M : arm ? (a->as == city::ActLeads ? 0.f : .1f * M) : abreast ? -.36f * kBlock * file : -.42f * kBlock * fabsf(m.party);
+        const float ahead = (std::max)(hypotf(a->vx, a->vz), .3f * M) * .9f;
+        tx = a->x - fz * side + fx * (along + ahead);
+        tz = a->z + fx * side + fz * (along + ahead);
+        m.s = a->s;
+        const float d = hypotf(tx - m.x, tz - m.z),
+                    v = clampf((d - ahead) * 1.4f + hypotf(a->vx, a->vz), 0.f, speed * 1.5f);
+        if (a->doing == WaitKerb && d < ahead + .25f * kBlock) speed = 0; else speed = v;
+        if (a->doing == WaitKerb) m.doing = WaitKerb;
+    } else if (m.goal && m.fear <= 0) {
+        if (m.at >= 0 && m.at != minds::kBackAt) will_.where(m.at, m.gx, m.gz);
+        const float d = hypotf(m.gx - m.x, m.gz - m.z);
+        if (d < m.gr) { m.goal = false; m.arrived = m.halt = true; m.doing = Stand; m.ask = 0; m.vx = m.vz = 0; return; }
+        tx = m.gx;
+        tz = m.gz;
+        speed = (std::min)(speed, .45f * M + d * (m.brisk > 2.6f * M ? 3.f : 1.1f));
+    } else {
+        if (m.fear > 0 && !m.fled) {                        // away from it, whichever end of the way that is
+            turn_from(m, m.fx, m.fz);
+            m.nleg = m.leg = 0;
+            m.last = false;
+            m.fled = true;
+        } else if (m.fear <= 0 && m.fled) {
+            m.fled = m.slips = false;
+            m.bold = false;
+            if (chance(m.id ^ tick_, 42) < .25f) {
+                m.doing = Cower;
+                m.until = 4 + 8 * dice_.unit();
+                m.nleg = 0;
+                m.last = false;
+                return;
+            }
+            set_out(m, me, m.place);
+        }
+        // A point ahead on the way.
+        const float ahead =
+            m.bold ? .45f * kBlock : clampf(.5f * kBlock + hypotf(m.vx, m.vz) * .55f, .7f * kBlock, 1.8f * kBlock);
+        uint16_t way = m.way;
+        bool back = m.back;
+        float s = m.s, rest = m.last ? fabsf(n.places[m.place].s - s) : back ? s : n.ways[way].length - s, go = ahead;
+        int leg = m.leg;
+        float halt = kNowhere;                               // distance to a kerb he must not leave yet
+        while (go > rest && !(m.last && leg >= m.nleg) && leg < m.nleg) {
+            const uint16_t q = m.route[leg];
+            const Way& e = n.ways[q & 0x7FFF];
+            if (e.kind == Over && !m.crossing && e.crossing >= 0) { halt = ahead - go + rest; go = rest; break; }
+            go -= rest;
+            way = q & 0x7FFF;
+            back = (q & 0x8000) != 0;
+            ++leg;
+            const bool end = leg >= m.nleg && way == n.places[m.place].way;
+            rest = end ? (back ? e.length - n.places[m.place].s : n.places[m.place].s) : e.length;
+            s = back ? e.length : 0.f;
+        }
+        const bool ending = !m.off && leg >= m.nleg && way == n.places[(std::max)(int(m.place), 0)].way && m.fear <= 0;
+        const float step_ = (std::min)(go, rest);
+        s += back ? -step_ : step_;
+        float l, r;
+        Spot q = n.walk(way, s, 0, l, r);
+        // Over a road and where it is narrow one keeps to the left, or two streams never get past each other. Whoever
+        // is
+        // stuck keeps to the middle: that is free.
+        const float taste = n.ways[way].kind == Over || halt < kNowhere || m.over >= 0 || l + r < 1.1f * kBlock
+                                ? .35f + .6f * fabsf(m.lane)
+                                : m.lane;
+        const float mine = m.bold ? 0.f : back ? -taste : taste;
+        const float d = clampf(mine > 0 ? mine * l * .75f : mine * r * .75f, -(std::min)(r, 1.6f * kBlock),
+                               (std::min)(l, 1.6f * kBlock));
+        q = n.walk(way, s, d, l, r);
+        tx = q.x;
+        tz = q.z;
+        if (ending && go >= rest - .05f * kBlock) { tx = n.places[m.place].x; tz = n.places[m.place].z; }
+        to_way = way;
+        to_leg = leg;
+        to_s = s;
+        to_back = back;
+        if (halt < kNowhere) {
+            // The kerb: green, a gap, or somebody who stops.
+            const uint16_t t = m.route[leg];
+            const Way& e = n.ways[t & 0x7FFF];
+            const Crossing& x = n.crossings[e.crossing];
+            CrossBoard& b = n.cross[e.crossing];
+            const float need = (e.length + .4f * kBlock) / (std::max)(speed, .8f * M);
+            // The near half first; the far one when he gets there.
+            const int side = t & 0x8000 ? 1 : 0;
+            const float near_ = b.come[side], far_side = b.come[1 - side];
+            const auto gap = [&](float much) {
+                return near_ > (need * .55f + .5f) * much && far_side > (need + .4f) * much;
+            };
+            bool ok;
+            if (m.fear > 0) ok = true;
+            else if (m.brisk > 0 && m.near_) ok = m.wait > 1.6f || gap(.6f);               // on duty: a hand up, and over
+            else if (x.kind == LightsX) ok = b.relief <= 0 && n.walkers_go(x.joint, need) && near_ > 1.5f ||
+                     // this is England
+                     m.wait > 2 + 16 * chance(m.id, 47) && b.relief <= 0 && b.held <= 0 && n.lamps[x.joint].quiet > 3 && gap(1.2f);
+            else if (x.kind == ZebraX) ok = b.relief <= 0 && gap(.85f);
+            else ok = b.relief <= 0 && gap(1.2f - .35f * clampf(m.wait / 25, 0.f, 1.f));
+            if (x.kind != LightsX && b.held > (x.kind == ZebraX ? 8.f : 5.f) && b.relief <= -9)
+                b.relief = 6 + e.length / (1.15f * M) + .15f * (std::min)(b.held, 80.f);      // until the last of them is over, and one or two cars
+            if (ok && halt < .8f * kBlock) m.crossing = true;
+            else if (halt < .62f * kBlock || m.doing == WaitKerb ||
+                     (hypotf(m.vx, m.vz) < .25f * M && halt < 1.6f * kBlock)) {
+                m.doing = WaitKerb;
+                m.wait += dt;
+                m.phase += dt;
+                m.vx *= .5f;
+                m.vz *= .5f;
+                const float look = atan2f(tx - m.x, tz - m.z);
+                const Node& far_ = n.nodes[t & 0x8000 ? e.a : e.b];
+                (void)look;
+                m.yaw += clampf(turn_to(m.yaw, atan2f(far_.x - m.x, far_.z - m.z)), -2.5f * dt, 2.5f * dt);
+                m.x += m.vx * dt;
+                m.z += m.vz * dt;
+                return;
+            // the drivers see him coming
+            } else if (x.kind != LightsX && halt < 1.2f * kBlock)
+                b.gather = uint8_t((std::min)(int(b.gather) + 1, 200));
+        } else if (n.ways[m.way].kind != Over) m.wait = 0;
+        if (ending && m.leg + 1 >= m.nleg && m.place >= 0) {
+            const Place& p = n.places[m.place];
+            const float e = hypotf(p.x - m.x, p.z - m.z);
+            if (e < (doorway(p.kind) ? .22f : .3f) * kBlock || e < .8f * kBlock && m.stuck > 2) {
+                arrive(m, me, w);
+                return;
+            }
+            speed = (std::min)(speed, .5f * M + e * 1.3f);
+        }
+    }
+    // Something to look at, somebody to talk to.
+    if (!a && !m.goal && !m.trip && !m.off && m.fear <= 0 && m.doing == Walk && n.ways[m.way].kind != Over && m.over < 0 &&
+        (tick_ + uint32_t(me) * 7) % 24 < uint32_t(m.every)) {
+        for (const Sight& s : sights_) {
+            const float d = hypotf(s.x - m.x, s.z - m.z);
+            if (d > 19 * kBlock || m.stared || chance(m.id ^ uint32_t(s.x), 43) > .62f) continue;
+            if (d < (4 + 9 * chance(m.id, 44)) * kBlock || dice_.unit() < .12f) {
+                m.doing = Gape;
+                m.until = (std::min)(s.left, 5 + 16 * dice_.unit());
+                m.fx = s.x;
+                m.fz = s.z;
+                m.stared = true;
+                m.vx = m.vz = 0;
+                return;
+            }
+        }
+        if (!will_.move && dice_.unit() < .02f && !late && m.chat <= 0) {
+            const int cx = int(m.x / kCell), cz = int(m.z / kCell);
+            for (int32_t k = cell_[size_t(clampf(float(cx), 0, kCells - 1.f)) * kCells +
+                                   size_t(clampf(float(cz), 0, kCells - 1.f))];
+                 k >= 0; k = next_[k]) {
+                Man& o = men_[k];
+                if (k == me || o.doing != Walk || o.with >= 0 || o.chat > 0 || o.vx * m.vx + o.vz * m.vz >= 0 ||
+                    n.ways[o.way].kind == Over || o.over >= 0 || hypotf(o.x - m.x, o.z - m.z) > 1.6f * M)
+                    continue;
+                m.doing = o.doing = Talk;                    // they know each other
+                m.until = o.until = 6 + 22 * dice_.unit();
+                m.chat = o.chat = 90;
+                m.fx = o.x; m.fz = o.z; o.fx = m.x; o.fz = m.z;
+                m.vx = m.vz = o.vx = o.vz = 0;
+                return;
+            }
+        }
+    }
+    // ---- the step
+    const Spot q = n.walk(m.way, m.s, 0, left, right);
+    const float hx = sinf(q.yaw), hz = cosf(q.yaw), nx = -hz, nz = hx;       // left of the way seen from its node a
+    float d = (m.x - q.x) * nx + (m.z - q.z) * nz;
+    const float dx = tx - m.x, dz = tz - m.z, far_ = (std::max)(hypotf(dx, dz), 1.f);
+    if (injury) speed *= injury(m.id);
+    const float v = (std::min)(speed, far_ * 3.f);
+    // A car or a mad woman comes right at him.
+    bool leap = false;
+    if (w.person && !minds_her(w) && w.pvx * w.pvx + w.pvz * w.pvz > 3 * M * 3 * M) {
+        const float rx = m.x - w.px, rz = m.z - w.pz, sp = hypotf(w.pvx, w.pvz), ux = w.pvx / sp, uz = w.pvz / sp,
+                    on = rx * ux + rz * uz, off = rx * uz - rz * ux;
+        if (on > 0 && on < sp * 1.3f + w.plen && fabsf(off) < w.phalf + .8f * M) {
+            leap = true;
+            m.leapt = w.phalf > .5f * M;
+            const float side = off > 0 ? 1.f : -1.f;
+            m.vx += (uz * side * 4.5f * M - m.vx) * (std::min)(1.f, dt * 7);
+            m.vz += (-ux * side * 4.5f * M - m.vz) * (std::min)(1.f, dt * 7);
+            m.doing = Run;
+            m.mood = Scared;
+            if (on < w.plen + kRadius && fabsf(off) < w.phalf + .5f * kRadius && !m.struck) {
+                ++stats_.hit;
+                m.struck = true;
+            }
+        }
+    }
+    if (!leap) {
+        const bool final_ = (m.last && m.leg >= m.nleg && far_ < 1.4f * kBlock && !a) || (m.goal && m.near_);
+        steer(m, me, w, dt, dx / far_ * v, dz / far_ * v, (std::max)(v * 1.15f, .4f * M), !final_ && !m.bold, left,
+              right, nx, nz, d);
+    }
+    m.x += m.vx * dt;
+    m.z += m.vz * dt;
+    const float went = hypotf(m.vx, m.vz) * dt;
+    // Back onto the way: how far along, and not over its edge.
+    const float along = (m.x - q.x) * hx + (m.z - q.z) * hz;
+    m.s = m.s + along;
+    d = (m.x - q.x) * nx + (m.z - q.z) * nz;
+    const bool home = m.last && m.leg >= m.nleg && !a && far_ < 1.6f * kBlock;
+    const float over = d > left ? d - left : d < -right ? d + right : 0.f;
+    if (m.goal && m.near_ && over != 0 && n.lies(m.x, m.z) & 16) { m.x -= m.vx * dt; m.z -= m.vz * dt; }       // up to it across the square, not through a house
+    else if (over != 0 && !home && !m.bold && !(m.goal && m.near_)) {
+        const float push = clampf(over, -2.2f * M * dt, 2.2f * M * dt);
+        m.x -= nx * push;
+        m.z -= nz * push;
+        d -= push;
+    }
+    m.d = d;
+    m.left = left;
+    m.right = right;
+    // A way that doubles back on itself: he is at the point he was heading for, whatever the measuring rod says.
+    if (!a && to_way >= 0 && far_ < .16f * kBlock && !(m.last && m.leg >= m.nleg) && m.fear <= 0 && m.leg <= m.nleg) {
+        if (n.ways[m.way].kind == Over && to_way != m.way) m.crossing = false;
+        m.way = uint16_t(to_way);
+        m.leg = uint8_t(to_leg);
+        m.back = to_back;
+        m.s = to_s;
+        m.last = m.leg >= m.nleg && m.place >= 0 && m.way == n.places[m.place].way;
+    } else if (m.goal) m.s = clampf(m.s, 0.f, n.ways[m.way].length);
+    else if (!a) {
+        const float length = n.ways[m.way].length;
+        const float past = m.back ? -m.s : m.s - length;
+        const float near_end = m.back ? m.s : length - m.s;
+        const uint16_t node = m.back ? n.ways[m.way].a : n.ways[m.way].b;
+        // Round a corner on the inside he never reaches the node itself.
+        if (past >= 0 || near_end < .16f * kBlock + .8f * fabsf(d)) {
+            const bool was_over = n.ways[m.way].kind == Over;
+            if (m.leg < m.nleg) {
+                const uint16_t t = m.route[m.leg];
+                if (n.ways[t & 0x7FFF].kind == Over && !m.crossing) m.s = m.back ? 0.f : length;     // not yet
+                else {
+                    ++m.leg;
+                    m.way = t & 0x7FFF;
+                    m.back = (t & 0x8000) != 0;
+                    const Way& e = n.ways[m.way];
+                    // Where he is beside the new way, not merely at its beginning.
+                    float l, r;
+                    const Spot b0 = n.walk(m.way, m.back ? e.length : 0.f, 0, l, r);
+                    const float on = clampf((m.x - b0.x) * sinf(b0.yaw) + (m.z - b0.z) * cosf(b0.yaw),
+                                            m.back ? -e.length : 0.f, m.back ? 0.f : e.length);
+                    m.s = clampf((m.back ? e.length : 0.f) + on, 0.f, e.length);
+                    m.last = m.leg >= m.nleg && m.place >= 0 && m.way == n.places[m.place].way;
+                    if (was_over) { m.crossing = false; m.wait = 0; }
+                    // the route was longer than he can remember
+                    if (m.off) m.last = false;
+                    else if (m.leg >= m.nleg && !m.last && m.fear <= 0) set_out(m, me, m.place);
+                }
+            } else if (m.fear > 0) {
+                float best = -1e30f;
+                int pick_ = -1;
+                const Node& k = n.nodes[node];
+                for (int i = 0; i < k.count; ++i) {
+                    const uint16_t t = n.node_ways[k.first + i];
+                    const Way& e = n.ways[t];
+                    if (t == m.way || e.kind == Doorway) continue;
+                    const Node& o = n.nodes[e.a == node ? e.b : e.a];
+                    const float gain = (hypotf(o.x - m.fx, o.z - m.fz) - hypotf(k.x - m.fx, k.z - m.fz)) /
+                                           (std::max)(e.length, kBlock) -
+                                       (e.kind == Over ? .7f : 0.f) + .4f * dice_.unit();
+                    if (gain > best) { best = gain; pick_ = t; }
+                }
+                if (pick_ >= 0 && best > -.6f) {
+                    m.back = n.ways[pick_].b == node;
+                    m.way = uint16_t(pick_);
+                    m.s = m.back ? n.ways[pick_].length : 0.f;
+                    m.crossing = n.ways[pick_].kind == Over;
+                } else if (hypotf(m.x - m.fx, m.z - m.fz) < 11 * M && escape(m, 15 * M)) m.s = clampf(m.s, 0.f, length);
+                else {                                      // no way out: down behind the nearest thing
+                    m.fear = 0;
+                    m.fled = m.last = false;
+                    m.nleg = m.leg = 0;
+                    m.s = clampf(m.s, 0.f, length);
+                    m.doing = Cower;
+                    m.until = 6 + 10 * dice_.unit();
+                }
+            } else if (m.off) { m.s = clampf(m.s, 0.f, length); if (!off_next(m)) { off_stop(m); return; } }
+            else if (!m.last) { m.s = clampf(m.s, 0.f, length); set_out(m, me, m.place); }
+        }
+        m.s = clampf(m.s, 0.f, n.ways[m.way].length);
+    }
+    if (!m.last && m.fear <= 0 && !a && !m.bold && !m.goal) {
+        float l, r;
+        const Spot at = n.walk(m.way, m.s, 0, l, r);
+        if (hypotf(at.x - m.x, at.z - m.z) > (std::max)(l, r) + 1.6f * kBlock) {
+            ++stats_.lost;
+            m.bold = true;
+            m.stuck = 7;
+            lost_ = int(m.id);
+        }
+    }
+    // Feet and face.
+    const float sp = hypotf(m.vx, m.vz);
+    if (sp > .12f * M) m.yaw += clampf(turn_to(m.yaw, atan2f(m.vx, m.vz)), -6.f * dt, 6.f * dt);
+    m.phase += went / (m.doing == Run ? 2.3f * M : (.55f + .62f * sp / M) * M);        // a stride is two steps
+    if (m.phase > 4096) m.phase -= 4096;
+    if (went < .18f * M * dt + 1 && speed > .4f * M) m.stuck += dt;
+    else m.stuck = (std::max)(0.f, (std::min)(m.stuck, 9.f) - dt * 2);
+    // No further after some seconds than a few steps, or carried off by the crowd: he has had enough of it and shoves.
+    m.push = (std::max)(0.f, m.push - dt);
+    m.swept = !leap && !a && speed > .4f * M && m.vx * dx + m.vz * dz < 0 ? m.swept + dt : 0.f;
+    if (m.swept > 1) m.push = 2.5f;
+    if ((m.since += dt) > 7) {
+        if (hypotf(m.x - m.ax, m.z - m.az) < 1.8f * M && speed > .4f * M && m.crossing == false) m.push = 5;
+        m.ax = m.x;
+        m.az = m.z;
+        m.since = 0;
+    }
+    if (m.stuck > 3 && !m.bold && !a) {
+        m.lane = -m.lane * .8f + .2f * (dice_.unit() - .5f);
+        if (m.stuck > 6) m.bold = true;
+    } else if (m.push > 0) m.bold = true;
+    else if (m.bold && m.fear <= 0 && m.stuck <= 0) m.bold = false;
+}
+
+// ------------------------------------------------------------------------------------------------ all of them
+void Walkers::grid() {
+    for (int32_t c : cell_used_) cell_[c] = -1;
+    cell_used_.clear();
+    for (size_t i = 0; i < men_.size(); ++i) {
+        const Man& m = men_[i];
+        if (m.doing == Away || m.hid) continue;
+        const int c = int(clampf(m.x / kCell, 0, kCells - 1.f)) * kCells + int(clampf(m.z / kCell, 0, kCells - 1.f));
+        if (cell_[c] < 0) cell_used_.push_back(c);
+        next_[i] = cell_[c];
+        cell_[c] = int32_t(i);
+    }
+}
+void Walkers::populate(const Scene& w) {
+    if (tick_ % 8 == 1) {
+        milling_ = around_ = square_ = 0;
+        for (const Man& m : men_) if (m.doing != Away) {
+            milling_ += m.mills || (m.with >= 0 && men_[size_t(m.with)].mills);
+            around_ += hypotf(m.x - w.x, m.z - w.z) < 15 * M;
+            square_ += net_->places[m.place].kind == Stall;
+        }
+    }
+    const bool first = tick_ == 1, moved = !first && hypotf(w.x - at_x_, w.z - at_z_) > 12 * kBlock;
+    at_x_ = w.x;
+    at_z_ = w.z;
+    if (first || moved) {
+        // She was not here a moment ago, so nobody can say who was: everybody at once, the near ones first. After a
+        // jump only the neighbourhood, for routes take time; the rest comes in out of sight as always.
+        if (moved)
+            for (size_t i = 0; i < men_.size(); ++i)
+                if (men_[i].doing != Away && int64_t(men_[i].id) != followed_ &&
+                    hypotf(men_[i].x - w.x, men_[i].z - w.z) > 60 * kBlock)
+                    remove(int(i));
+        const float full = first ? reach_ : (std::max)(reach_, 60 * kBlock);
+        reach_ = 42 * kBlock;
+        for (uint32_t c = 0; c < citizens_; ++c) wake(w, c, true);
+        reach_ = full;
+        if (first) {
+            stats_.abroad = 0;
+            for (uint32_t c = 0; c < citizens_; ++c) wake(w, c, true);
+        }
+        abroad_ = stats_.abroad;
+        stats_.abroad = 0;
+        cursor_ = 0;
+        return;
+    }
+    // Too many for the slots: the circle shrinks.
+    const int left = int(spare_.size());
+    if (left < set_.most / 40) reach_ = (std::max)(reach_ - .25f * kBlock, 20 * kBlock);
+    else if (left > set_.most / 12) reach_ = (std::min)(reach_ + .1f * kBlock, set_.reach);
+    const uint32_t many = (std::max)(1u, citizens_ / 120);
+    for (uint32_t i = 0; i < many; ++i) {
+        if (cursor_ >= citizens_) { cursor_ = 0; abroad_ = stats_.abroad; stats_.abroad = 0; }
+        const uint32_t c = cursor_++;
+        wake(w, c, false);
+        if (cursor_ == c) break;                             // the routes for this step are used up
+    }
+    if (followed_ >= 0 && followed_ < int64_t(citizens_) && tick_ % 8 == 0)
+        wake(w, book_ ? uint32_t(followed_) : uint32_t(lead(uint32_t(followed_))), false);
+    for (size_t i = tick_ % 8; i < men_.size(); i += 8) {
+        const Man& m = men_[i];
+        if (m.doing == Away || int64_t(m.id) == followed_) continue;
+        const float d = hypotf(m.x - w.x, m.z - w.z);
+        if (d > (kept_[m.id] ? set_.reach * 1.6f : reach_ * 1.1f) && hidden(w, m.x, m.z, 30 * M)) remove(int(i));             // kept: he is out on duty, and she waits for him
+    }
+}
+void Walkers::divert(int slot, const Walker& pose) {
+    if (slot < 0 || slot >= size() || out_[slot].id != pose.id || out_[slot].doing == Away) return;
+    out_[slot] = pose;
+    auto& m = men_[slot];
+    m.x = m.ox = pose.now.x;
+    m.z = m.oz = pose.now.z;
+    m.yaw = m.oyaw = pose.now.yaw;
+    m.vx = m.vz = 0; m.every = 1;
+}
+void Walkers::step(const Scene& w, const Traffic&) {
+    if (!net_ || men_.empty()) return;
+    Net& n = *net_;
+    ++tick_;
+    routes_ = 0;
+    rate_ = clampf(w.rate, 1.f, 240.f);
+    plan_ = w.plan >= 0 ? w.plan : (w.day % 7 + 6) % 7;
+    if (tick_ == 1) reach_ = set_.reach;
+    for (Sight& s : sights_) s.left -= kStep;
+    sights_.erase(std::remove_if(sights_.begin(), sights_.end(), [](const Sight& s) { return s.left <= 0; }),
+                  sights_.end());
+    shunning();
+    populate(w);
+    grid();
+    if (tick_ % 60 == 0) {
+        for (float& c : crowd_) c *= .6f;
+        for (const Man& m : men_)
+            if (m.doing != Away && m.way < crowd_.size()) {
+                const float wide = clampf((m.left + m.right) / M + .6f, 1.f, 6.f),
+                            length = (std::max)(n.ways[m.way].length / M, 4.f);
+                crowd_[m.way] += .4f / (wide * length);
+            }
+    }
+    stats_.out = stats_.waiting = stats_.queueing = stats_.sitting = stats_.stuck = stats_.stepped = 0;
+    for (size_t i = 0; i < men_.size(); ++i) {
+        Man& m = men_[i];
+        if (m.doing == Away) continue;
+        if (diverted && out_[i].doing != Away && diverted(out_[i])) {
+            out_[i].was = out_[i].now; out_[i].touch = 0; ++stats_.out; continue;
+        }
+        const uint32_t turn = (tick_ + uint32_t(i)) % m.every;
+        if (turn == 0) {
+            const float d = hypotf(m.x - w.x, m.z - w.z), e = w.watched ? hypotf(m.x - w.ex, m.z - w.ez) : d;
+            const int every = (std::min)(d, e) < 32 * kBlock ? 1 : (std::min)(d, e) < 60 * kBlock ? 2 : 4;
+            const uint32_t umbrella = w.rain > .2f && chance(m.id, 45) < .58f ? Umbrella : 0;
+            m.extra = uint8_t((m.extra & ~Umbrella) | umbrella);
+            const float hx = m.x - w.px, hz = m.z - w.pz;
+            const bool by_her = minds_her(w) && hx * hx + hz * hz < 64 * M * M;
+            if (by_her) { m.by.live = true; sense(m, int(i), w, m.every * kStep); }
+            else if (m.by.live) m.by = {};
+            think(m, int(i), w, m.every * kStep);
+            if (by_her) touched(m, int(i), w, m.every * kStep);
+            // Whoever she touches is nudged aside, standing or walking.
+            if (w.person && !minds_her(w) && m.doing != Away && m.doing != Sit && m.doing != Lie && m.doing != Board) {
+                float dx = m.x - w.px, dz = m.z - w.pz, l = hypotf(dx, dz);
+                const float rad = w.phalf + .8f * kRadius;
+                if (l < rad && w.phalf < .5f * M) {
+                    if (l < 1) { dx = -w.pvz; dz = w.pvx; l = (std::max)(hypotf(dx, dz), 1.f); }
+                    const float go = (std::min)(rad - l, 2.6f * M * m.every * kStep) / l;
+                    if (!(n.lies(m.x + dx * go * 3, m.z + dz * go * 3) & 16)) { m.x += dx * go; m.z += dz * go; }
+                }
+            }
+            ++stats_.stepped;
+            if (m.doing == Away) continue;
+            if (every != m.every && (tick_ + uint32_t(i)) % every == 0) m.every = uint8_t(every);
+        }
+        ++stats_.out;
+        // What he shows.
+        Walker& o = out_[i];
+        const float f = float((tick_ + uint32_t(i)) % m.every + 1) / m.every;
+        o.was = o.now;
+        o.now.x = m.ox + (m.x - m.ox) * f;
+        o.now.z = m.oz + (m.z - m.oz) * f;
+        o.now.yaw = o.was.yaw + turn_to(o.was.yaw, m.oyaw + turn_to(m.oyaw, m.yaw) * f);
+        const bool over = n.ways[m.way].kind == Over;
+        o.now.y = n.height(o.now.x, o.now.z) - (over && n.lies(o.now.x, o.now.z) & 8 ? kKerb : 0.f);
+        o.speed = hypotf(m.vx, m.vz);
+        o.phase = m.phase;
+        o.id = m.id;
+        o.doing = m.doing == Hurry && m.brisk > 2.6f * M && o.speed > 1.9f * M ? uint8_t(Run) : m.doing;
+        o.purpose = m.purpose;
+        o.extra = m.extra;
+        o.place = m.place;
+        o.with = m.with;
+        const bool walks = m.doing == Walk || m.doing == Hurry || m.doing == Run;
+        o.act = walks || m.act == minds::kActInside ? uint8_t(minds::kActNone) : m.act;
+        o.as = walks ? m.as : uint8_t(minds::kActNone);
+        o.manner = m.manner;
+        o.eyes = m.look;
+        o.at = m.at;
+        o.card = m.card;
+        o.arrived = m.arrived;
+        o.off = m.off;
+        o.barred = m.barred;
+        o.hid = m.hid;
+        o.leapt = m.leapt;
+        o.struck = m.struck;
+        m.leapt = false;
+        o.touch = m.by.touch;
+        m.by.touch = 0;
+        // Shoulders over hips go so far (29 degrees at 127, city_people.h); for the rest he turns as a whole.
+        const float layer = clampf(m.by.turned, -.5f, .5f);
+        o.turned = int8_t(layer / .5f * 127);
+        o.now.yaw -= m.by.turned - layer;
+        for (int k = 0; k < 2; ++k) o.sway[k] = int8_t(m.by.sway[k] * 127);
+        o.glances = m.by.eyes > 0 || m.by.back > 0;
+        o.smiles = m.by.smile > 0;
+        o.react = m.by.step != 0xFF ? m.by.step : m.by.after > 0 ? uint8_t(m.by.round_ > 0 ? city::ActLooksAfterRight : city::ActLooksAfterLeft) : uint8_t(0xFF);
+        o.gives = m.by.u != 0 || m.by.ex != 0 || m.by.ez != 0;
+        if (m.hid) o.doing = Away;
+        const float t = chance(m.id, 46);
+        o.mood = m.fear > 0                                          ? uint8_t(Scared)
+                 : m.mood == Scared && m.struck                      ? uint8_t(Scared)
+                 : m.stuck > 4 || m.doing == WaitKerb && m.wait > 25 ? uint8_t(Angry)
+                 : m.doing == Gape                                   ? uint8_t(Wary)
+                 : w.hour > 17 && m.purpose == ToHome && t < .4f     ? uint8_t(Tired)
+                 : t > .7f || m.with >= 0 && t > .4f                 ? uint8_t(Cheerful)
+                                                                     : uint8_t(Calm);
+        // The board.
+        if (over && m.crossing) m.over = n.ways[m.way].crossing;
+        else if (m.over >= 0) {
+            // Off it at last? The raster is coarse: who stands about beside the kerb is.
+            if (!(n.lies(o.now.x, o.now.z) & 8) || m.doing != Walk && m.doing != Hurry && m.doing != Run) m.over = -1;
+        }
+        if (m.over >= 0) {
+            const int xi = m.over;
+            const Crossing& x = n.crossings[xi];
+            const float vx = m.vx, vz = m.vz, nx = -x.dz, nz = x.dx, c = (m.x - x.x) * nx + (m.z - x.z) * nz,
+                        go = (vx * nx + vz * nz) * 1.4f;
+            const float lo = (std::min)(c, c + go) - .35f * M, hi = (std::max)(c, c + go) + .35f * M,
+                        all = x.left + x.right;
+            const int i0 = int(clampf((x.left - hi) / all * 32, 0.f, 31.f)),
+                      i1 = int(clampf((x.left - lo) / all * 32, 0.f, 31.f));
+            n.cross[xi].next |= (i1 >= 31 ? 0xFFFFFFFFu : (1u << (i1 + 1)) - 1) & ~((1u << i0) - 1);
+        } else if (m.crossing && m.leg < m.nleg && n.ways[m.route[m.leg] & 0x7FFF].crossing >= 0) {
+            CrossBoard& b = n.cross[n.ways[m.route[m.leg] & 0x7FFF].crossing];        // one foot off the kerb
+            b.gather = uint8_t((std::min)(int(b.gather) + 1, 200));
+        }
+        if (m.doing == WaitKerb && m.with < 0 && m.leg < m.nleg) {
+            const int xi = n.ways[m.route[m.leg] & 0x7FFF].crossing;
+            if (xi >= 0) {
+                n.cross[xi].gather = uint8_t((std::min)(int(n.cross[xi].gather) + 1, 200));
+                n.cross[xi].asking = (std::max)(n.cross[xi].asking, m.wait);
+            }
+            ++stats_.waiting;
+        }
+        if (m.doing == Queue || m.doing == Board) ++stats_.queueing;
+        if (m.doing == Sit || m.doing == Lie || m.doing == Lean) ++stats_.sitting;
+        if (m.stuck > 6) ++stats_.stuck;
+        if (!over && !m.crossing && m.over < 0 && m.doing != WaitKerb) {
+            const int s = n.lies(m.x, m.z);
+            if (s >= 0 && s & 8 && n.lies(m.x + 150, m.z) & 8 && n.lies(m.x - 150, m.z) & 8 &&
+                n.lies(m.x, m.z + 150) & 8 && n.lies(m.x, m.z - 150) & 8 && m.fear <= 0)
+                ++stats_.astray;
+        }
+    }
+    stats_.most_stuck = (std::max)(stats_.most_stuck, stats_.stuck);
+    for (CrossBoard& b : n.cross) {
+        b.on = b.next;
+        b.next = 0;
+        b.waiting = b.gather;
+        b.gather = 0;
+        b.asks = b.asking;
+        b.asking = 0;
+    }
+    for (StopBoard& h : n.halt) { if (h.boarding) --h.boarding; }
+    stats_.abroad_all = abroad_;
+}
+int Walkers::last_lost() const { return lost_; }
+Pose Walkers::pose(int slot, float t) const {
+    const Walker& w = out_[slot];
+    return {w.was.x + (w.now.x - w.was.x) * t, w.was.y + (w.now.y - w.was.y) * t, w.was.z + (w.now.z - w.was.z) * t,
+            w.was.yaw + turn_to(w.was.yaw, w.now.yaw) * t};
+}
+
+// ------------------------------------------------------------------------------------------------ what happens to them
+void Walkers::alarm(float x, float z, float reach) {
+    for (size_t i = 0; i < men_.size(); ++i) {
+        Man& m = men_[i];
+        if (m.doing == Away || m.doing == Board || hypotf(m.x - x, m.z - z) > reach) continue;
+        flee(m, int(i), x, z);
+    }
+}
+#include "city_walk_off.inl"
+#include "city_walk_crowd.inl"
+void Walkers::flee(Man& m, int me, float x, float z) {
+    leave_place(m, me);
+    m.halt = m.trip = m.goal = m.hid = m.aside = false;
+    m.off = m.haste = 0;
+    m.act = minds::kActNone;
+    m.fear = 10 + 12 * dice_.unit();
+    m.fx = x;
+    m.fz = z;
+    m.fled = false;
+    if (m.with >= 0) m.with = -1;
+    m.crossing = true;
+    m.doing = Run;
+    m.nleg = 0;
+    m.last = false;
+}
+void Walkers::explain(int slot, char* text, int size) const {
+    const Man& m = men_[slot];
+    const Way& w = net_->ways[m.way];
+    snprintf(
+        text, size_t(size),
+        "#%u slot %d at %.2f %.2f doing %d purpose %d place %d kind %d way %d kind %d back %d s %.1f of %.1f d "
+        "%.2f (%.2f %.2f) leg %d of %d last %d next %d v %.2f stuck %.0f wait %.0f with %d%s%s fear %.0f over %d",
+        m.id, slot, m.x / kBlock, m.z / kBlock, m.doing, m.purpose, m.place,
+        m.place >= 0 ? net_->places[m.place].kind : -1, m.way, w.kind, m.back, m.s / M, w.length / M, m.d / M,
+        -m.right / M, m.left / M, m.leg, m.nleg, m.last, m.leg < m.nleg ? m.route[m.leg] & 0x7FFF : -1,
+        hypotf(m.vx, m.vz) / M, m.stuck, m.wait, m.with, m.crossing ? " crossing" : "", m.bold ? " bold" : "", m.fear,
+        m.over);
+}
+void Walkers::spectacle(float x, float z, float seconds) {
+    if (sights_.size() < 8) sights_.push_back({x, z, seconds});
+}
+int Walkers::set_down(uint32_t c, float x, float z, float yaw) {
+    if (!net_ || c >= citizens_ || spare_.empty()) return -1;
+    if (slot_[c] >= 0) remove(slot_[c]);
+    Man m;
+    if (!way_at(x, z, 24 * M, m.way, m.s)) return -1;
+    m.id = c;
+    m.pace = pace(c);
+    m.lane = span(c, 12, -1.f, 1.f);
+    if (book_) m.extra = book_->extra(c);
+    m.purpose = ToWork;
+    m.there = Away;
+    m.place = m.aim = int16_t((std::max)(works_at(c), 0));
+    m.x = m.ox = x; m.z = m.oz = z; m.yaw = m.oyaw = yaw;
+    m.doing = Stand;
+    m.halt = m.aside = m.near_ = true;
+    m.act = city::ActStand;
+    m.ask = 0;
+    m.until = 8;
+    float l, r;
+    const Spot q = net_->walk(m.way, m.s, 0, l, r);
+    m.left = l; m.right = r;
+    m.d = (x - q.x) * -cosf(q.yaw) + (z - q.z) * sinf(q.yaw);
+    const int me = spare_.back();
+    spare_.pop_back();
+    men_[me] = m;
+    slot_[c] = me;
+    kept_[c] = 1;
+    Walker& o = out_[me];
+    o = Walker{};
+    o.id = c;
+    o.look = draw(c, 0x10);
+    o.was = o.now = {x, net_->height(x, z), z, yaw};
+    o.doing = Stand;
+    o.purpose = ToWork;
+    o.place = m.place;
+    o.with = -1;
+    return me;
+}
+void Walkers::take_in(uint32_t c) {
+    if (c >= citizens_) return;
+    if (slot_[c] >= 0) remove(slot_[c]);
+    kept_[c] = 0;
+}
+void Walkers::release(uint32_t c) {
+    if (c >= citizens_) return;
+    kept_[c] = 0;
+    if (slot_[c] < 0) return;
+    Man& m = men_[slot_[c]];
+    if (m.with >= 0) rouse(m, slot_[c]);
+    m.near_ = false;
+    m.aside = true;
+    m.ask = 0;
+}
+void Walkers::go_alone(uint32_t c) {
+    if (c >= citizens_ || slot_[c] < 0) return;
+    Man& m = men_[slot_[c]];
+    if (m.with >= 0) rouse(m, slot_[c]);
+    m.ask = 0;
+}
+bool Walkers::go_with(uint32_t c, uint32_t whom) {
+    const int a = c < citizens_ ? slot_[c] : -1, b = whom < citizens_ ? slot_[whom] : -1;
+    if (a < 0 || b < 0 || a == b || men_[b].with >= 0) return false;
+    Man& m = men_[a];
+    leave_place(m, a);
+    m.halt = m.trip = m.goal = false;
+    m.off = 0;
+    m.with = int16_t(b);
+    m.party = .85f;
+    m.doing = Walk;
+    m.nleg = m.leg = 0;
+    return true;
+}
+bool Walkers::take(int slot, Handover& out) {
+    if (slot < 0 || slot >= int(men_.size()) || men_[slot].doing == Away) return false;
+    const Man& m = men_[slot];
+    const Walker& w = out_[slot];
+    out = {w.now, m.vx, m.vz, m.id, w.look, w.mood, m.extra};
+    remove(slot);
+    return true;
+}
+} }

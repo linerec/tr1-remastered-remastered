@@ -1,11 +1,12 @@
 // The TRR menus' look, drawn with GDI+ (anti-aliased text, gradients, per-pixel alpha) into a buffer the overlay window
 // shows with UpdateLayeredWindow. Laid out on a 1920 x 1080 design (scaled to the game window, centred), in the game
-// title screen's colours: dark glass, gold hairlines, Palatino Linotype headings, Segoe UI text (both ship with
-// Windows). The cheat panel is crimson on purpose. Arrows and other symbols are written as \u escapes.
+// title screen's colours on the start screen (dark glass, gold hairlines, Palatino Linotype); in play one page for all of
+// them, in the mod's own look (look.h). What they say comes in English and is looked up in menu_words.h.
 #include <windows.h>
 #include <objidl.h>
 #include <gdiplus.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -13,7 +14,11 @@
 #include <string>
 #include <vector>
 
+#include "common.h"
+#include "keys.h"
+#include "look.h"
 #include "menu_ui.h"
+#include "menu_words.h"
 
 #pragma comment(lib, "gdiplus.lib")
 
@@ -24,8 +29,9 @@ namespace {
 using namespace Gdiplus;
 
 bool g_started = false, g_ok = false;
-FontFamily* g_disp = nullptr;
+FontFamily* g_disp = nullptr;        // of the screen being drawn
 FontFamily* g_body = nullptr;
+bool g_korean = false;
 
 FontFamily* pick_family(const wchar_t* const* names, int n) {
     for (int i = 0; i < n; ++i) {
@@ -36,6 +42,7 @@ FontFamily* pick_family(const wchar_t* const* names, int n) {
     return FontFamily::GenericSansSerif()->Clone();
 }
 
+FontFamily* g_of[2][2] = {};
 bool startup() {
     if (!g_started) {
         g_started = true;
@@ -45,10 +52,15 @@ bool startup() {
         if (g_ok) {
             static const wchar_t* const disp[] = {L"Palatino Linotype", L"Book Antiqua", L"Georgia", L"Times New Roman"};
             static const wchar_t* const body[] = {L"Segoe UI", L"Tahoma", L"Arial"};
-            g_disp = pick_family(disp, 4);
-            g_body = pick_family(body, 3);
+            static const wchar_t* const hangul[] = {L"Malgun Gothic", L"Gulim", L"Segoe UI"};
+            g_of[0][0] = pick_family(disp, 4);
+            g_of[0][1] = pick_family(body, 3);
+            g_of[1][0] = g_of[1][1] = pick_family(hangul, 3);
         }
     }
+    g_korean = quest_in_korean();
+    g_disp = g_of[g_korean][0];
+    g_body = g_of[g_korean][1];
     return g_ok;
 }
 
@@ -57,8 +69,6 @@ Color with_alpha(const Color& c, int a) { return C(c.GetR(), c.GetG(), c.GetB(),
 
 const Color kGold = C(201, 163, 94), kGoldHi = C(236, 210, 154), kGoldDim = C(125, 103, 64);
 const Color kInk = C(239, 230, 214), kMuted = C(163, 152, 134), kFaint = C(111, 103, 91);
-const Color kCrimson = C(192, 80, 74), kCrimsonDim = C(110, 46, 42);
-const Color kMoss = C(169, 196, 98), kMossHi = C(206, 226, 150), kMossDim = C(84, 102, 50);   // the Rough Rock panel
 
 // The places the mouse can use, as the screen is painted: the cached layer's (the panel, the keys line) and the
 // rows' (painted every time). Later ones lie over earlier ones.
@@ -99,6 +109,7 @@ const StringFormat* fmt() {
 }
 
 float text_w(const Ctx& c, const wchar_t* s, const Font& f) {
+    s = menu_word(s, g_korean);
     RectF r;
     c.g->MeasureString(s, -1, &f, PointF(0, 0), fmt(), &r);
     return r.Width;
@@ -106,6 +117,7 @@ float text_w(const Ctx& c, const wchar_t* s, const Font& f) {
 
 // align: 0 left, 1 centre, 2 right of x. y is the top of the line.
 float text(const Ctx& c, const wchar_t* s, const Font& f, const Color& col, float x, float y, int align = 0) {
+    s = menu_word(s, g_korean);
     const float w = text_w(c, s, f);
     if (align == 1) x -= w / 2;
     else if (align == 2) x -= w;
@@ -126,6 +138,8 @@ float spaced_w(const Ctx& c, const wchar_t* s, const Font& f, float gap) {
 }
 
 float spaced(const Ctx& c, const wchar_t* s, const Font& f, const Color& col, float x, float y, float gap, int align = 0) {
+    s = menu_word(s, g_korean);
+    if (g_korean) gap *= .15f;                    // syllables stand apart by themselves
     const float w = spaced_w(c, s, f, gap);
     if (align == 1) x -= w / 2;
     else if (align == 2) x -= w;
@@ -141,6 +155,7 @@ float spaced(const Ctx& c, const wchar_t* s, const Font& f, const Color& col, fl
 
 // Word-wrapped paragraph; returns the y below its last line.
 float wrap(const Ctx& c, const wchar_t* s, const Font& f, const Color& col, float x, float y, float maxw, float lineh) {
+    s = menu_word(s, g_korean);
     std::wstring line, word;
     auto flush = [&](bool force) {
         if (line.empty() && !force) return;
@@ -226,46 +241,10 @@ void shadow(const Ctx& c, const RectF& r, int alpha, int steps, float step) {
     }
 }
 
-void pill_path(GraphicsPath* p, float x, float y, float w, float h) {
-    p->AddArc(x, y, h, h, 90, 180);
-    p->AddArc(x + w - h, y, h, h, 270, 180);
-    p->CloseFigure();
-}
-
-// A switch, 54 x 26 at the design size. `red` = the cheat panel's colours; `dim` = drawn faded.
-void switch_(const Ctx& c, float x, float y, bool on, bool red, bool dim) {
-    const float w = c.L(54), h = c.L(26), k = c.L(18);
-    const int a = dim ? 110 : 255;
-    GraphicsPath p;
-    pill_path(&p, x, y, w, h);
-    if (on) {
-        const Color top = red ? C(208, 104, 95, a) : C(216, 180, 108, a);
-        const Color bot = red ? C(156, 58, 51, a) : C(168, 132, 63, a);
-        LinearGradientBrush b(PointF(x, y - 1), PointF(x, y + h + 1), top, bot);
-        c.g->FillPath(&b, &p);
-        Pen pen(red ? C(240, 149, 140, a) : C(232, 201, 138, a), c.L(1));
-        c.g->DrawPath(&pen, &p);
-        SolidBrush knob(C(255, 247, 230, a));
-        c.g->FillEllipse(&knob, x + w - k - c.L(4), y + (h - k) / 2, k, k);
-    } else {
-        SolidBrush b(C(43, 39, 34, a));
-        c.g->FillPath(&b, &p);
-        Pen pen(C(74, 67, 57, a), c.L(1));
-        c.g->DrawPath(&pen, &p);
-        SolidBrush knob(C(122, 112, 100, a));
-        c.g->FillEllipse(&knob, x + c.L(4), y + (h - k) / 2, k, k);
-    }
-}
-
 void diamond(const Ctx& c, float cx, float cy, float r, const Color& col) {
     const PointF pts[4] = {PointF(cx, cy - r), PointF(cx + r, cy), PointF(cx, cy + r), PointF(cx - r, cy)};
     SolidBrush b(col);
     c.g->FillPolygon(&b, pts, 4);
-}
-
-void dot(const Ctx& c, float cx, float cy, float r, const Color& col) {
-    SolidBrush b(col);
-    c.g->FillEllipse(&b, cx - r, cy - r, 2 * r, 2 * r);
 }
 
 bool has_symbol(const wchar_t* s) {
@@ -287,39 +266,6 @@ void hint(const Ctx& c, const wchar_t* key, const wchar_t* rest, float x, float 
         text(c, key, kf, pass == 0 ? C(0, 0, 0, 190) : C(241, 217, 163), x + o * 0.5f, ky + o);
         text(c, rest, disp, pass == 0 ? C(0, 0, 0, 190) : C(216, 183, 122), x + kw + o * 0.5f, y + o);
     }
-}
-
-// Several runs on one line: odd parts are keys (coloured `key`), even parts plain; align 2 = right of x.
-// ids: for each key and its words, the KeyId a click on them presses (null or KEY_NONE: none).
-void keyline(const Ctx& c, const wchar_t* const* parts, int n, float x, float y, int align, const Color& key,
-             const Color& plain, float size, const int* ids = nullptr) {
-    Font body(g_body, c.L(size), FontStyleRegular, UnitPixel);
-    Font disp(g_disp, c.L(size), FontStyleRegular, UnitPixel);
-    auto font_of = [&](int i) -> const Font& { return (i % 2 == 0 && !has_symbol(parts[i])) ? disp : body; };
-    float total = 0;
-    for (int i = 0; i < n; ++i) total += text_w(c, parts[i], font_of(i));
-    if (align == 2) x -= total;
-    for (int i = 0; i < n; ++i) {
-        const float x0 = x;
-        x = text(c, parts[i], font_of(i), i % 2 == 0 ? key : plain, x, y);
-        if (ids && i % 2 == 1 && ids[i / 2] != KEY_NONE) {
-            const float start = x0 - text_w(c, parts[i - 1], font_of(i - 1));
-            add_hit(start - c.L(6), y - c.L(6), x + c.L(2), y + c.L(size * 1.5f), HIT_KEY, ids[i / 2]);
-        }
-    }
-}
-
-// s cut to fit maxw: from the front (an address, a path: its end matters) or from the back, with an ellipsis.
-std::wstring fit(const Ctx& c, const wchar_t* s, const Font& f, float maxw, bool keep_end) {
-    std::wstring t = s;
-    if (text_w(c, t.c_str(), f) <= maxw) return t;
-    while (t.size() > 1) {
-        if (keep_end) t.erase(0, 1);
-        else t.pop_back();
-        const std::wstring shown = keep_end ? L"\u2026" + t : t + L"\u2026";
-        if (text_w(c, shown.c_str(), f) <= maxw) return shown;
-    }
-    return t;
 }
 
 // ---------------------------------------------------------------- the veils behind (straight into the pixels: a
@@ -459,519 +405,288 @@ void start_fg(const Ctx& c, const View& v) {
     }
 }
 
-// ---------------------------------------------------------------- customize
+// ---------------------------------------------------------------- the pages in play
+//
+// The TRR menu, Features, the panels and Cheats are one page: a plate at the left in the mod's one look (look.h), its rows,
+// what the chosen one is, and its keys. The game stands beside it, so that every change is seen as it is made. A list
+// longer than the page moves with the chosen row.
 
-// Where each row and each group header goes (design units). Returns the row pitch (36 for up to 16 rows).
-float customize_layout(const View& v, float* row_y, float* head_y) {
-    // 36 a row and 36 a group heading (no gap before the first group), tightening inter-group space before pitch
-    int groups = 0;
-    const wchar_t* prev = nullptr;
-    for (int i = 0; i < v.n; ++i)
-        if (!prev || wcscmp(prev, v.f[i].group) != 0) {
-            ++groups;
-            prev = v.f[i].group;
-        }
-    const int gaps = groups > 0 ? groups - 1 : 0;
-    float row_h = 36, gap = 12, head = 24;
-    const float y0 = 245, room = 935 - y0;
-    if (v.n > 0 && v.n * row_h + groups * head + gaps * gap > room) {
-        gap = 10;
-        head = 21;
-        if (v.n * row_h + groups * head + gaps * gap > room) {
-            gap = 6;
-            head = 20;
-            row_h = (room - groups * head - gaps * gap) / v.n;
-        }
-    }
-    float y = y0;
-    prev = nullptr;
-    for (int i = 0; i < v.n; ++i) {
-        head_y[i] = -1;
-        if (!prev || wcscmp(prev, v.f[i].group) != 0) {
-            if (prev) y += gap;
-            head_y[i] = y;
-            y += head;
-            prev = v.f[i].group;
-        }
-        row_y[i] = y;
-        y += row_h;
-    }
-    return row_h;
-}
+using look::Page;
 
-void customize_bg(const Ctx& c, const View& v) {
-    const RectF panel(c.X(340), c.Y(64), c.L(1240), c.L(952));
-    shadow(c, panel, 170, 8, c.L(7));
-    fill(c, panel, C(13, 11, 9, 232));
-    frame(c, panel, C(201, 163, 94, 115), c.L(1));
-    corners(c, panel, kGoldHi, c.L(22), c.L(2));
-    Font eyebrow(g_disp, c.L(21), FontStyleRegular, UnitPixel);
-    Font h1(g_disp, c.L(46), FontStyleRegular, UnitPixel);
-    Font group(g_disp, c.L(17), FontStyleRegular, UnitPixel);
-    spaced(c, L"TRR  \u00B7  FEATURES", eyebrow, kGold, c.X(394), c.Y(104), c.L(21 * 0.42f));
-    text(c, L"Customize", h1, kInk, c.X(394), c.Y(144));
-    if (v.version && *v.version) {
-        Font ver(g_body, c.L(15), FontStyleRegular, UnitPixel);
-        text(c, v.version, ver, kFaint, c.X(1526), c.Y(108), 2);
-    }
-    hrule(c, c.X(394), c.Y(229), c.L(1132), kGold, kGoldDim);
-    float row_y[kMaxFeatures], head_y[kMaxFeatures];
-    customize_layout(v, row_y, head_y);
-    for (int i = 0; i < v.n; ++i)
-        if (head_y[i] >= 0) spaced(c, v.f[i].group, group, kGold, c.X(410), c.Y(head_y[i]), c.L(17 * 0.34f));
-    fill(c, RectF(c.X(1080), c.Y(249), c.L(1), c.L(676)), C(201, 163, 94, 51));
-    fill(c, RectF(c.X(394), c.Y(944), c.L(1132), c.L(1)), C(201, 163, 94, 51));
-    add_hit(panel.X, panel.Y, panel.X + panel.Width, panel.Y + panel.Height, HIT_PANEL);
-    const wchar_t* left[] = {L"\u2191\u2193", L"  Select    ", L"Enter", L"  Switch    ", L"R", L"  Recommended    ",
-                             L"A", L"  AI    ", L"G", L"  Graphics    ", L"H", L"  Home"};
-    static const int ids[] = {KEY_NONE, KEY_NONE, KEY_R, KEY_A, KEY_G, KEY_H};
-    keyline(c, left, v.graphics_key ? 12 : 8, c.X(394), c.Y(962), 0, kGold, kMuted, 19, ids);
-    const wchar_t* right[] = {L"Esc", L"  Done  \u00B7  saved"};
-    static const int ids_esc[] = {KEY_ESC};
-    keyline(c, right, 2, c.X(1526), c.Y(962), 2, kGold, kMuted, 19, ids_esc);
-}
-
-void customize_fg(const Ctx& c, const View& v) {
-    Font master(g_disp, c.L(24), FontStyleRegular, UnitPixel);
-    Font row(g_body, c.L(21), FontStyleRegular, UnitPixel);
-    Font deyebrow(g_disp, c.L(16), FontStyleRegular, UnitPixel);
-    Font dtitle(g_disp, c.L(40), FontStyleRegular, UnitPixel);
-    Font dpara(g_body, c.L(21), FontStyleRegular, UnitPixel);
-    Font meta(g_body, c.L(18), FontStyleRegular, UnitPixel);
-
-    // the TRR switch, top right
-    const float xr = c.X(1526), cy = c.Y(179);
-    const wchar_t* state = v.master ? L"ON" : L"OFF";
-    const float sw_w = spaced_w(c, state, master, c.L(24 * 0.18f));
-    const float pill_x = xr - c.L(64) - c.L(18) - c.L(54);
-    const float trr_w = spaced_w(c, L"TRR", master, c.L(24 * 0.18f));
-    const float trr_x = pill_x - c.L(18) - trr_w;
-    add_hit(trr_x - c.L(20), cy - c.L(28), xr + c.L(16), cy + c.L(28), HIT_MASTER);
-    if (v.sel == -1) {
-        RectF hl(trr_x - c.L(20), cy - c.L(28), xr + c.L(16) - (trr_x - c.L(20)), c.L(56));
-        fill(c, hl, C(201, 163, 94, 40));
-        frame(c, hl, C(201, 163, 94, 170), c.L(1));
-        corners(c, hl, kGoldHi, c.L(12), c.L(2));
-    }
-    spaced(c, L"TRR", master, v.sel == -1 ? kGoldHi : kMuted, trr_x, cy - c.L(16), c.L(24 * 0.18f));
-    switch_(c, pill_x, cy - c.L(13), v.master, false, false);
-    spaced(c, state, master, v.master ? kGoldHi : kMuted, xr - c.L(64) + (c.L(64) - sw_w), cy - c.L(16), c.L(24 * 0.18f));
-    if (v.master_changed) dot(c, xr + c.L(8), cy - c.L(14), c.L(3.5f), kGoldHi);
-
-    // the rows
-    float row_y[kMaxFeatures], head_y[kMaxFeatures];
-    const float row_h = customize_layout(v, row_y, head_y);
-    for (int i = 0; i < v.n; ++i) {
-        const Feature& f = v.f[i];
-        const float y = row_y[i];
-        const RectF r(c.X(394), c.Y(y), c.L(640), c.L(row_h));
-        add_hit(r.X, r.Y, r.X + r.Width, r.Y + r.Height, HIT_FEATURE, i);
-        const bool sel = v.sel == i;
-        if (sel) {
-            LinearGradientBrush b(PointF(r.X - 1, r.Y), PointF(r.X + r.Width + 1, r.Y), C(201, 163, 94, 60), C(201, 163, 94, 8));
-            c.g->FillRectangle(&b, r);
-            fill(c, RectF(r.X, r.Y, c.L(3), r.Height), kGoldHi);
-        }
-        const bool active = v.master || f.independent;
-        const Color name_col = sel ? C(255, 244, 220) : (active ? C(217, 207, 191) : C(150, 141, 127));
-        const float end = text(c, f.name, row, name_col, c.X(410), c.Y(y + 4));
-        if (f.changed) dot(c, end + c.L(12), c.Y(y + 19), c.L(3.5f), kGoldHi);
-        switch_(c, c.X(394 + 640 - 16 - 54), c.Y(y + 5), f.on, false, !active);
-    }
-
-    // the description of what is selected
-    const float dx = c.X(1126);
-    if (v.sel < 0) {
-        spaced(c, L"MODE", deyebrow, kGold, dx, c.Y(272), c.L(16 * 0.42f));
-        text(c, v.master ? L"TRR" : L"Classic", dtitle, kGoldHi, dx, c.Y(300));
-        wrap(c,
-             v.master ? L"TRR is on: the features switched on below are used. Switch it off to play Classic, the "
-                        L"original game with nothing added; your choices below are kept for when you switch it on again."
-                      : L"Classic: the original game, with nothing added. Switch TRR on to use the features switched "
-                        L"on below.",
-             dpara, C(207, 197, 180), dx, c.Y(376), c.L(400), c.L(34));
-    } else if (v.sel < v.n) {
-        const Feature& f = v.f[v.sel];
-        spaced(c, f.group, deyebrow, kGold, dx, c.Y(272), c.L(16 * 0.42f));
-        text(c, f.name, dtitle, kGoldHi, dx, c.Y(300));
-        float yy = wrap(c, f.desc, dpara, C(207, 197, 180), dx, c.Y(376), c.L(400), c.L(34));
-        yy += c.L(24);
-        for (int k = 0; k < 2; ++k) {
-            if (!f.meta_key[k]) continue;
-            text(c, f.meta_key[k], meta, kGold, dx, yy);
-            const float next = wrap(c, f.meta_val[k], meta, kMuted, dx + c.L(110), yy, c.L(290), c.L(27));
-            yy = next + c.L(7);
-        }
-    }
-}
-
-// ---------------------------------------------------------------- cheats
-
-struct CheatLayout {
-    float rows_y, foot_y, h;
-    int switches, actions;
+struct Row {
+    std::wstring name, group, value;
+    int kind = 3;                 // as RockRow
+    bool on = false, off = false, changed = false, dim = false;
+    float frac = 0;
+    int what = HIT_NONE, index = 0;
+};
+struct Sheet {
+    std::wstring title, under, about;
+    std::vector<Row> rows;
+    int at = 0, anchor = 0;       // the chosen row; the one that is kept in view
+    int about_lines = 3;          // (no description of the table is longer)
+    uint32_t accent = look::Gold;
+    struct Act { const wchar_t* key; const wchar_t* word; int id; };
+    std::vector<Act> keys;
 };
 
-CheatLayout cheat_layout(const View& v) {
-    CheatLayout l{};
-    for (int i = 0; i < v.cheat_n; ++i) (v.c[i].action ? l.actions : l.switches)++;
-    l.rows_y = 284;
-    const float end = l.rows_y + l.switches * 42 + (l.actions ? 21 + l.actions * 42 : 0);
-    l.foot_y = end + 18;
-    l.h = l.foot_y + 24 + 28 - 96;
-    return l;
-}
+constexpr float kX = 54, kTop = 32, kWide = 880, kIn = 34, kRowsTop = kTop + 112;
+constexpr float kFoot = 1048;     // no page goes lower
 
-void cheats_bg(const Ctx& c, const View& v) {
-    const CheatLayout l = cheat_layout(v);
-    const RectF panel(c.X(96), c.Y(96), c.L(620), c.L(l.h));
-    shadow(c, panel, 150, 6, c.L(6));
-    glow(c, panel, kCrimson, 20, 10, c.L(3));
-    vgrad(c, panel, C(34, 14, 13, 242), C(12, 8, 8, 242));
-    frame(c, panel, C(192, 80, 74, 160), c.L(1));
-    Font eyebrow(g_disp, c.L(21), FontStyleRegular, UnitPixel);
-    Font h1(g_disp, c.L(42), FontStyleRegular, UnitPixel);
-    Font sub(g_body, c.L(18), FontStyleRegular, UnitPixel);
-    spaced(c, L"SECRETS", eyebrow, kCrimson, c.X(136), c.Y(132), c.L(21 * 0.42f));
-    text(c, v.roads ? L"Driving checkpoints" : L"Cheats", h1, kInk, c.X(136), c.Y(162));
-    text(c, v.roads ? L"Keep your ride. On foot, start in a Wendover." : L"Not saved  \u00B7  everything here is off whenever the game starts", sub, C(168, 143, 138), c.X(136), c.Y(226));
-    hrule(c, c.X(136), c.Y(266), c.L(540), kCrimson, kCrimsonDim);
-    if (l.actions && l.switches)
-        fill(c, RectF(c.X(136), c.Y(l.rows_y + l.switches * 42 + 10), c.L(540), c.L(1)), C(192, 80, 74, 64));
-    add_hit(panel.X, panel.Y, panel.X + panel.Width, panel.Y + panel.Height, HIT_PANEL);
-    const wchar_t* left[] = {L"\u2191\u2193", L"  Select     ", L"Enter", v.roads ? L"  Drive" : L"  Use"};
-    keyline(c, left, 4, c.X(136), c.Y(l.foot_y), 0, kCrimson, C(156, 135, 131), 17);
-    const wchar_t* right[] = {L"Esc", L"  Back     ", v.cheat_key, L"  Close"};   // (back to the TRR menu)
-    static const int ids_close[] = {KEY_ESC, KEY_CHEATS};
-    keyline(c, right, 4, c.X(676), c.Y(l.foot_y), 2, kCrimson, C(156, 135, 131), 17, ids_close);
-}
+const wchar_t* W(const wchar_t* s) { return menu_word(s, g_korean); }
 
-void cheats_fg(const Ctx& c, const View& v) {
-    const CheatLayout l = cheat_layout(v);
-    Font row(g_body, c.L(21), FontStyleRegular, UnitPixel);
-    Font give(g_disp, c.L(16), FontStyleRegular, UnitPixel);
-    float y = l.rows_y;
-    bool sep_done = false;
-    for (int i = 0; i < v.cheat_n; ++i) {
-        const Cheat& ch = v.c[i];
-        if (ch.action && !sep_done) {
-            y += 21;
-            sep_done = true;
+Sheet sheet_of(const View& v) {
+    Sheet s;
+    const wchar_t* const saved = W(L"saved when you close");
+    const auto act = [&](const wchar_t* key, const wchar_t* word, int id = KEY_NONE) { s.keys.push_back({key, W(word), id}); };
+    if (v.screen == S_HUB) {
+        s.title = L"TRR";
+        const wchar_t* const number = v.version ? wcschr(v.version, L'v') : nullptr;       // "TRR  v3.0.0"
+        s.under = number ? number : L"";
+        s.about_lines = 2;
+        s.at = s.anchor = v.hub_sel;
+        for (int i = 0; i < v.hub_n && i < kMaxHub; ++i) {
+            const HubRow& h = v.hub[i];
+            if (h.hidden) continue;
+            if (i == v.hub_sel) s.at = s.anchor = int(s.rows.size());
+            Row r;
+            r.name = W(h.name);
+            r.value = h.enabled ? W(h.status) : L"";
+            r.off = !h.enabled;
+            r.what = HIT_HUB;
+            r.index = i;
+            if (h.gap) r.group = L" ";
+            s.rows.push_back(r);
+            if (i == v.hub_sel) s.about = W(h.desc);
         }
-        const RectF r(c.X(136), c.Y(y), c.L(540), c.L(42));
-        add_hit(r.X, r.Y, r.X + r.Width, r.Y + r.Height, HIT_CHEAT, i);
-        const bool sel = v.cheat_sel == i;
-        if (sel) {
-            LinearGradientBrush b(PointF(r.X - 1, r.Y), PointF(r.X + r.Width + 1, r.Y), C(192, 80, 74, 75), C(192, 80, 74, 8));
-            c.g->FillRectangle(&b, r);
-            fill(c, RectF(r.X, r.Y, c.L(3), r.Height), C(240, 138, 128));
+        act(L"{updown}", L"Choose");
+        if (v.hub_sel < 0 || v.hub_sel >= v.hub_n || v.hub[v.hub_sel].enabled) act(L"{enter}", L"Open");
+        act(L"{back}", L"Close", KEY_ESC);
+    } else if (v.screen == S_CUSTOMIZE) {
+        s.title = W(L"Features");
+        s.under = saved;
+        s.about_lines = 5;
+        s.at = s.anchor = v.sel + 1;
+        Row m;
+        m.name = L"TRR";
+        m.kind = 0; m.on = v.master; m.changed = v.master_changed; m.what = HIT_MASTER; m.index = -1;
+        s.rows.push_back(m);
+        const wchar_t* group = nullptr;
+        for (int i = 0; i < v.n; ++i) {
+            const Feature& f = v.f[i];
+            Row r;
+            r.name = W(f.name);
+            if (!group || wcscmp(group, f.group)) r.group = W(group = f.group);
+            r.kind = 0; r.on = f.on; r.changed = f.changed; r.dim = !(v.master || f.independent); r.what = HIT_FEATURE; r.index = i;
+            s.rows.push_back(r);
         }
-        text(c, ch.name, row, sel ? C(255, 236, 232) : C(230, 214, 210), c.X(152), c.Y(y + 7));
-        if (ch.action) {
-            const wchar_t* button = ch.button ? ch.button : L"GIVE";
-            const float gw = spaced_w(c, button, give, c.L(16 * 0.24f));
-            const RectF b(c.X(136 + 540 - 16) - gw - c.L(28), c.Y(y + 8), gw + c.L(28), c.L(26));
-            if (sel) fill(c, b, C(192, 80, 74, 60));
-            frame(c, b, C(192, 80, 74, sel ? 230 : 180), c.L(1));
-            spaced(c, button, give, C(240, 179, 172), b.X + c.L(14), b.Y + c.L(4), c.L(16 * 0.24f));
-        } else {
-            switch_(c, c.X(136 + 540 - 16 - 54), c.Y(y + 8), ch.on, true, false);
+        if (v.sel < 0) s.about = W(v.master ? L"TRR is on: the features switched on below are used. Switch it off to play Classic, the "
+                                              L"original game with nothing added; your choices below are kept for when you switch it on again."
+                                            : L"Classic: the original game, with nothing added. Switch TRR on to use the features switched on below.");
+        else if (v.sel < v.n) {
+            const Feature& f = v.f[v.sel];
+            s.about = W(f.desc);
+            for (int k = 0; k < 2; ++k) if (f.meta_key[k]) s.about += std::wstring(L"\n") + W(f.meta_key[k]) + L":  " + W(f.meta_val[k]);
         }
-        y += 42;
-    }
-}
-
-// ---------------------------------------------------------------- the TRR menu (F11)
-// A panel in the middle, like the game's own menus: one large row a panel it opens, its name (and the key that opens
-// it from here), a line of what is in it (or why it cannot open), how it stands on the right, an arrow. The left edge
-// of each row has its panel's colour: gold Customize, moss the Graphics panels, crimson Cheats.
-
-constexpr float kHubX = 520, kHubW = 880, kHubTop = 104;
-constexpr float kHubRowsTop = kHubTop + 206, kHubRowH = 86, kHubGap = 16;
-
-struct HubLayout {
-    float row_y[kMaxHub];
-    float end;   // below the last row
-};
-
-HubLayout hub_layout(const View& v) {
-    HubLayout l{};
-    float y = kHubRowsTop;
-    for (int i = 0; i < v.hub_n && i < kMaxHub; ++i) {
-        if (v.hub[i].gap && i > 0) y += kHubGap;
-        l.row_y[i] = y;
-        y += kHubRowH;
-    }
-    l.end = y;
-    return l;
-}
-
-struct Accent {
-    Color base, hi, dim;
-};
-Accent accent_of(int a) {
-    if (a == 1) return Accent{kMoss, kMossHi, kMossDim};
-    if (a == 2) return Accent{kCrimson, C(240, 138, 128), kCrimsonDim};
-    return Accent{kGold, kGoldHi, kGoldDim};
-}
-
-void hub_bg(const Ctx& c, const View& v) {
-    const HubLayout l = hub_layout(v);
-    const RectF panel(c.X(kHubX), c.Y(kHubTop), c.L(kHubW), c.L(l.end + 84 - kHubTop));
-    shadow(c, panel, 170, 8, c.L(7));
-    vgrad(c, panel, C(22, 19, 15, 238), C(10, 9, 7, 240));
-    frame(c, panel, C(201, 163, 94, 115), c.L(1));
-    corners(c, panel, kGoldHi, c.L(22), c.L(2));
-    add_hit(panel.X, panel.Y, panel.X + panel.Width, panel.Y + panel.Height, HIT_PANEL);
-    Font eyebrow(g_disp, c.L(21), FontStyleRegular, UnitPixel);
-    Font h1(g_disp, c.L(54), FontStyleRegular, UnitPixel);
-    Font sub(g_body, c.L(19), FontStyleRegular, UnitPixel);
-    const float x0 = kHubX + 56, x1 = kHubX + kHubW - 56;
-    spaced(c, L"REMASTERED REMASTERED", eyebrow, kGold, c.X(x0), c.Y(kHubTop + 42), c.L(21 * 0.42f));
-    spaced(c, L"TRR", h1, kInk, c.X(x0), c.Y(kHubTop + 72), c.L(6));
-    if (v.version && *v.version) {
-        Font ver(g_body, c.L(15), FontStyleRegular, UnitPixel);
-        text(c, v.version, ver, kFaint, c.X(x1), c.Y(kHubTop + 46), 2);
-    }
-    text(c, L"Choose a panel  \u00B7  Esc there comes back here", sub, kMuted, c.X(x0), c.Y(kHubTop + 146));
-    hrule(c, c.X(x0), c.Y(kHubTop + 188), c.L(x1 - x0), kGold, kGoldDim);
-    for (int i = 1; i < v.hub_n && i < kMaxHub; ++i)   // a hairline between the groups
-        if (v.hub[i].gap)
-            fill(c, RectF(c.X(x0), c.Y(l.row_y[i] - kHubGap / 2 - 1), c.L(x1 - x0), c.L(1)), C(201, 163, 94, 45));
-    fill(c, RectF(c.X(x0), c.Y(l.end + 12), c.L(x1 - x0), c.L(1)), C(201, 163, 94, 51));
-    const wchar_t* left[] = {L"\u2191\u2193", L"  Select    ", L"Enter", L"  Open"};
-    keyline(c, left, 4, c.X(x0), c.Y(l.end + 30), 0, kGold, kMuted, 19);
-    const wchar_t* right[] = {L"Esc", L"  Close"};
-    static const int ids_esc[] = {KEY_ESC};
-    keyline(c, right, 2, c.X(x1), c.Y(l.end + 30), 2, kGold, kMuted, 19, ids_esc);
-}
-
-void hub_fg(const Ctx& c, const View& v) {
-    const HubLayout l = hub_layout(v);
-    Font name(g_disp, c.L(34), FontStyleRegular, UnitPixel);
-    Font desc(g_body, c.L(19), FontStyleRegular, UnitPixel);
-    Font badge(g_body, c.L(15), FontStyleRegular, UnitPixel);
-    Font chevron(g_disp, c.L(40), FontStyleRegular, UnitPixel);
-    const float x0 = kHubX + 40, x1 = kHubX + kHubW - 40;
-    for (int i = 0; i < v.hub_n && i < kMaxHub; ++i) {
-        const HubRow& r = v.hub[i];
-        const Accent a = accent_of(r.accent);
-        const float y = l.row_y[i];
-        const RectF box(c.X(x0), c.Y(y + 3), c.L(x1 - x0), c.L(kHubRowH - 6));
-        add_hit(box.X, box.Y, box.X + box.Width, box.Y + box.Height, HIT_HUB, i);
-        const bool sel = r.enabled && v.hub_sel == i;
-        if (sel) {
-            LinearGradientBrush b(PointF(box.X - 1, box.Y), PointF(box.X + box.Width + 1, box.Y),
-                                  with_alpha(a.base, 72), with_alpha(a.base, 6));
-            c.g->FillRectangle(&b, box);
-            frame(c, box, with_alpha(a.base, 130), c.L(1));
-            corners(c, box, a.hi, c.L(14), c.L(2));
+        act(L"{updown}", L"Choose"); act(L"{enter}", L"Switch"); act(L"{reset}", L"Recommended", KEY_R); act(L"{back}", L"Done", KEY_ESC);
+    } else if (v.screen == S_CHEATS) {
+        s.title = W(v.roads ? L"Driving checkpoints" : L"Cheats");
+        s.under = W(v.roads ? L"Keep your ride. On foot, start in a Wendover." : L"never saved");
+        s.about_lines = 0;
+        s.accent = look::Red;
+        s.at = s.anchor = v.cheat_sel;
+        bool parted = false;
+        for (int i = 0; i < v.cheat_n; ++i) {
+            const Cheat& h = v.c[i];
+            Row r;
+            r.name = W(h.name);
+            r.kind = h.action ? 6 : 0;
+            r.on = h.on;
+            r.value = h.action ? W(h.button ? h.button : L"GIVE") : L"";
+            if (h.action && !parted && i) { r.group = L" "; parted = true; }
+            r.what = HIT_CHEAT;
+            r.index = i;
+            s.rows.push_back(r);
         }
-        fill(c, RectF(box.X, box.Y, c.L(sel ? 4.0f : 3.0f), box.Height),
-             sel ? a.hi : with_alpha(a.base, r.enabled ? 150 : 45));
-        const float tx = c.X(x0 + 28);
-        const float end = text(c, r.name, name, !r.enabled ? kFaint : sel ? C(255, 244, 220) : C(217, 207, 191), tx,
-                               c.Y(y + 12));
-        if (r.key && *r.key) {   // the key that opens it from here, in a small frame
-            float kw = text_w(c, r.key, badge) + c.L(14);
-            if (kw < c.L(24)) kw = c.L(24);
-            const RectF kb(end + c.L(16), c.Y(y + 24), kw, c.L(24));
-            frame(c, kb, sel ? a.base : with_alpha(a.base, 110), c.L(1));
-            text(c, r.key, badge, sel ? a.hi : with_alpha(a.base, 210), kb.X + kw / 2, kb.Y + c.L(3), 1);
-        }
-        float right_room = 0;
-        if (r.enabled) {
-            text(c, L"\u203A", chevron, sel ? a.hi : kFaint, c.X(x1 - 22), c.Y(y + 14), 2);
-            if (r.status[0]) text(c, r.status, desc, sel ? a.hi : kMuted, c.X(x1 - 58), c.Y(y + 22), 2);
-            right_room = 70;
-        }
-        const std::wstring d = fit(c, r.desc, desc, c.L(x1 - x0 - 28 - right_room), false);
-        text(c, d.c_str(), desc, !r.enabled ? kFaint : sel ? C(214, 204, 186) : kMuted, tx, c.Y(y + 54));
-    }
-}
-
-// ---------------------------------------------------------------- rough rock
-// A narrow panel on the left (moss green), so the game behind shows every change while a value is moved.
-
-// It starts higher than the other panels and packs its rows closer. Rows that do not fit a 1080-line screen scroll:
-// the list moves with the selection (in proportion), so the selected row is always in view.
-constexpr float kRockTop = 40;
-constexpr float kRockRow = 27;
-constexpr float kRockRowsTop = kRockTop + 184;
-constexpr float kRockRowsEnd = 916;   // the rows end here at the most; the description and keys fit below
-
-// row_y / head_y: where each row and heading is (head_y -1: none); a row outside kRockRowsTop..end is not shown.
-// Returns how far the list is scrolled.
-float rock_layout(const View& v, float* row_y, float* head_y, float* end_y) {
-    float y = kRockRowsTop;
-    for (int i = 0; i < v.rock_n; ++i) {
-        head_y[i] = -1;
-        if (v.rock[i].group) {
-            y += 6;
-            head_y[i] = y;
-            y += 22;
-        }
-        row_y[i] = y;
-        y += kRockRow;
-    }
-    float scroll = 0;
-    if (y > kRockRowsEnd && v.rock_n > 1) {
-        const int sel = v.rock_anchor < 0 ? 0 : (v.rock_anchor >= v.rock_n ? v.rock_n - 1 : v.rock_anchor);
-        scroll = static_cast<float>(static_cast<int>((y - kRockRowsEnd) * sel / (v.rock_n - 1)));
+        act(L"{updown}", L"Choose"); act(L"{enter}", v.roads ? L"Drive" : L"Do it"); act(L"{back}", L"Back", KEY_ESC); act(L"{menu}", L"Close", KEY_CHEATS);
+    } else {
+        static const wchar_t* const name[] = {L"Graphics", L"World", L"Weather and time", L"AI companion", L"Kingsmere", L"Films"};
+        s.title = W(name[v.rock_panel >= 0 && v.rock_panel < 6 ? v.rock_panel : 0]);
+        s.under = saved;
+        s.at = v.rock_sel;
+        s.anchor = v.rock_anchor;
+        s.about = W(v.rock_desc);
         for (int i = 0; i < v.rock_n; ++i) {
-            row_y[i] -= scroll;
-            if (head_y[i] >= 0) head_y[i] -= scroll;
+            const RockRow& k = v.rock[i];
+            Row r;
+            r.name = W(k.name);
+            if (k.group) r.group = W(k.group);
+            r.kind = k.kind; r.on = k.on; r.frac = k.frac; r.dim = k.dim;
+            r.value = k.kind == 5 ? k.value : W(k.value);
+            r.what = HIT_ROCK;
+            r.index = i;
+            s.rows.push_back(r);
         }
-        y = kRockRowsEnd;
+        const int kind = v.rock_sel >= 0 && v.rock_sel < v.rock_n ? v.rock[v.rock_sel].kind : 0;      // what the chosen row does
+        act(L"{updown}", L"Choose");
+        if (kind < 3) act(L"{leftright}", L"Change");
+        if (kind != 4) act(L"{enter}", kind == 6 ? L"Do it" : kind == 3 ? L"Open" : L"Switch");
+        act(L"{back}", v.rock_back || v.rock_panel ? L"Back" : L"Done", KEY_ESC);
     }
-    *end_y = y;
-    return scroll;
-}
-bool rock_row_shown(float y, float end) { return y >= kRockRowsTop - 0.5f && y + kRockRow <= end + 0.5f; }
-
-float rock_panel_h(const View& v) {
-    float row_y[kMaxRockRows], head_y[kMaxRockRows], end;
-    rock_layout(v, row_y, head_y, &end);
-    return end + 16 + 84 + 44 - kRockTop;   // description, keys
+    return s;
 }
 
-void rock_bg(const Ctx& c, const View& v) {
-    const RectF panel(c.X(96), c.Y(kRockTop), c.L(640), c.L(rock_panel_h(v)));
-    shadow(c, panel, 150, 6, c.L(6));
-    glow(c, panel, kMoss, 16, 10, c.L(3));
-    vgrad(c, panel, C(22, 26, 18, 236), C(10, 12, 9, 236));
-    frame(c, panel, C(169, 196, 98, 150), c.L(1));
-    Font eyebrow(g_disp, c.L(21), FontStyleRegular, UnitPixel);
-    Font h1(g_disp, c.L(42), FontStyleRegular, UnitPixel);
-    Font sub(g_body, c.L(18), FontStyleRegular, UnitPixel);
-    Font group(g_disp, c.L(16), FontStyleRegular, UnitPixel);
-    add_hit(panel.X, panel.Y, panel.X + panel.Width, panel.Y + panel.Height, HIT_PANEL);
-    const bool world = v.rock_panel == 1, home = v.rock_panel == 2, ai = v.rock_panel == 3, inner = world || home || ai;
-    spaced(c, ai ? L"TRR  \u00B7  AI" : inner ? L"TRR  \u00B7  GRAPHICS" : L"TRR  \u00B7  LOOK", eyebrow, kMoss, c.X(136),
-           c.Y(kRockTop + 34), c.L(21 * 0.42f));
-    text(c, world ? L"World" : home ? L"Lara\u2019s Home" : ai ? L"AI companion" : L"Graphics", h1, kInk, c.X(136),
-         c.Y(kRockTop + 62));
-    text(c, home ? L"Weather, the hour, the snow  \u00B7  saved when you close"
-         : ai    ? L"Who gives the townsfolk their words  \u00B7  saved when you close"
-                 : L"Every change shows at once  \u00B7  saved when you close",
-         sub, C(160, 168, 140), c.X(136), c.Y(kRockTop + 124));
-    hrule(c, c.X(136), c.Y(kRockTop + 164), c.L(560), kMoss, kMossDim);
-    float row_y[kMaxRockRows], head_y[kMaxRockRows], end;
-    rock_layout(v, row_y, head_y, &end);
-    for (int i = 0; i < v.rock_n; ++i)   // a heading shows with its row
-        if (head_y[i] >= 0 && rock_row_shown(row_y[i], end))
-            spaced(c, v.rock[i].group, group, kMoss, c.X(152), c.Y(head_y[i]), c.L(17 * 0.34f));
-    fill(c, RectF(c.X(136), c.Y(end + 10), c.L(560), c.L(1)), C(169, 196, 98, 60));
-    const float foot = end + 16 + 84;
-    const wchar_t* left_inner[] = {L"\u2191\u2193", L"  Select    ", L"\u2190\u2192", L"  Change    ", L"Enter", L"  Switch"};
-    const wchar_t* left_top[] = {L"\u2191\u2193", L"  Select    ", L"\u2190\u2192", L"  Change    ", L"W", L"  World    ",
-                                 L"H", L"  Home"};
-    static const int ids_top[] = {KEY_NONE, KEY_NONE, KEY_W, KEY_H};
-    keyline(c, inner ? left_inner : left_top, inner ? 6 : 8, c.X(136), c.Y(foot), 0, kMoss, C(150, 156, 132), 17,
-            inner ? nullptr : ids_top);
-    const wchar_t* right[] = {L"Esc", inner || v.rock_back ? L"  Back" : L"  Done"};
-    static const int ids_esc[] = {KEY_ESC};
-    keyline(c, right, 2, c.X(696), c.Y(foot), 2, kMoss, C(150, 156, 132), 17, ids_esc);
-}
-
-void rock_fg(const Ctx& c, const View& v) {
-    Font row(g_body, c.L(19), FontStyleRegular, UnitPixel);
-    Font val(g_body, c.L(17), FontStyleRegular, UnitPixel);
-    Font desc(g_body, c.L(17), FontStyleRegular, UnitPixel);
-    float row_y[kMaxRockRows], head_y[kMaxRockRows], end;
-    const float scroll = rock_layout(v, row_y, head_y, &end);
-    const float right = 696 - 16;
-    if (scroll > 0 || (v.rock_n > 0 && !rock_row_shown(row_y[v.rock_n - 1], end))) {   // more rows above / below
-        Font arrow(g_body, c.L(15), FontStyleRegular, UnitPixel);
-        if (scroll > 0) text(c, L"\u25B2", arrow, kFaint, c.X(right + 34), c.Y(kRockRowsTop + 4), 2);
-        if (!rock_row_shown(row_y[v.rock_n - 1], end)) text(c, L"\u25BC", arrow, kFaint, c.X(right + 34), c.Y(end - 20), 2);
+void switch_look(const Page& p, float right, float cy, bool on, bool dim, uint32_t accent) {
+    const float w = 56, h = 28, x = right - w, y = cy - h / 2, a = dim ? .45f : 1.f;
+    if (on) {
+        look::box(p, x, y, w, h, accent, .92f * a, h / 2);
+        look::box(p, x + w - h + 4, y + 4, h - 8, h - 8, look::Ground, a, (h - 8) / 2);
+    } else {
+        look::box(p, x, y, w, h, 0x05090C, .6f * a, h / 2);
+        look::frame(p, x + 1, y + 1, w - 2, h - 2, look::Soft, .7f * a, h / 2 - 1, 2);
+        look::box(p, x + 5, y + 5, h - 10, h - 10, look::Soft, .85f * a, (h - 10) / 2);
     }
-    for (int i = 0; i < v.rock_n; ++i) {
-        const RockRow& r = v.rock[i];
-        const float y = row_y[i];
-        if (!rock_row_shown(y, end)) continue;
-        const RectF box(c.X(136), c.Y(y), c.L(560), c.L(kRockRow));
-        const bool sel = v.rock_sel == i;
+}
+
+void draw_sheet(const Ctx& c, const View& v) {
+    const Sheet s = sheet_of(v);
+    const Page p = look::page(*c.g, c.w, c.h, 0, g_korean);
+    const auto hit = [&](float x0, float y0, float x1, float y1, int what, int index, int part = PART_ROW, float b0 = 0, float b1 = 0) {
+        add_hit(p.X(x0), p.Y(y0), p.X(x1), p.Y(y1), what, index, part, b0, b1);
+    };
+    // ---- where each row stands: closer together when that brings all of them on the page, else the list moves
+    const int n = int(s.rows.size());
+    const float x0 = kX + kIn, x1 = kX + kWide - kIn;
+    const float about = s.about_lines ? 20 + 33 * float(s.about_lines) : 0, most = kFoot - 58 - about - 12;
+    float kRow = 42, kGroup = 42, y = 0;
+    std::vector<float> top(size_t(n) + 1, 0.f);
+    const auto lay = [&] {
+        y = kRowsTop;
+        for (int i = 0; i < n; ++i) {
+            if (!s.rows[size_t(i)].group.empty()) y += s.rows[size_t(i)].group == L" " ? 14 : i ? kGroup + 6 : kGroup;
+            top[size_t(i)] = y;
+            y += kRow;
+        }
+    };
+    lay();
+    if (y > most) {
+        kGroup = 34;
+        kRow = 35.6f;
+        lay();
+        if (y > most + .5f) { kRow = 40; kGroup = 40; lay(); }
+    }
+    const bool longer = y > most + .5f && n > 1;
+    const float end = longer ? most : y;
+    const int anchor = (std::max)(0, (std::min)(n - 1, s.anchor));
+    float gone = longer ? (y - end) * float(anchor) / float(n - 1) : 0;
+    // The name of the group one is in stays at the top when its own line has gone: else nobody knows whose rows these are.
+    const auto named = [&](int i) { const std::wstring& g = s.rows[size_t(i)].group; return !g.empty() && g != L" "; };
+    float roof = kRowsTop;
+    int over = -1;
+    if (longer && named(0)) {
+        gone = (std::max)(0.f, (std::min)(gone, top[size_t(anchor)] - kRowsTop - kGroup));      // and never over the chosen row
+        if (gone > .5f) roof += kGroup;
+        int f = 0;
+        while (f < n - 1 && top[size_t(f)] - gone < roof - .5f) ++f;
+        if (roof > kRowsTop && !(named(f) && top[size_t(f)] - gone - kGroup >= kRowsTop - .5f)) for (over = f; over > 0 && !named(over);) --over;
+    }
+    const float foot = end + 12 + about + 28;
+    look::plate(p, kX, kTop, kWide, foot + 30 - kTop, 236, true);
+    hit(kX, kTop, kX + kWide, foot + 30, HIT_PANEL, -1);
+    const float t = look::line(p, s.title, x0, kTop + 44, 40, s.accent, 1, look::Strong);
+    if (v.screen != S_HUB) look::right(p, L"TRR", x1, kTop + 44, look::Small, look::Faint, 1, look::Strong);
+    (void)t;
+    look::fitted(p, s.under, x0, kTop + 84, x1 - x0, look::Small, look::Soft);
+    // ---- the rows
+    const float right = x1 - 12, edge = 560;                       // where a bar begins
+    for (int i = 0; i < n; ++i) {
+        const Row& r = s.rows[size_t(i)];
+        const float at = top[size_t(i)] - gone, cy = at + kRow / 2;
+        if (i == over) look::line(p, r.group, x0, kRowsTop + kGroup / 2 + 3, look::Small, s.accent, 1, look::Strong);
+        if (at < roof - .5f || at + kRow > end + .5f) continue;
+        if (!r.group.empty() && r.group != L" " && at - kGroup >= kRowsTop - .5f) look::line(p, r.group, x0, at - kGroup / 2 + 3, look::Small, s.accent, 1, look::Strong);
+        if (r.group == L" " && i) look::box(p, x0, at - 8, x1 - x0, 1.5f, look::Paper, .16f);
+        const bool sel = i == s.at;
         if (sel) {
-            LinearGradientBrush b(PointF(box.X - 1, box.Y), PointF(box.X + box.Width + 1, box.Y), C(169, 196, 98, 70),
-                                  C(169, 196, 98, 8));
-            c.g->FillRectangle(&b, box);
-            fill(c, RectF(box.X, box.Y, c.L(3), box.Height), kMossHi);
+            look::box(p, x0 - 14, at, x1 - x0 + 28, kRow, s.accent, .17f, 6);
+            look::box(p, x0 - 14, at + 7, 4, kRow - 14, s.accent, 1, 2);
         }
-        text(c, r.name, row, sel ? C(246, 250, 232) : C(214, 218, 198), c.X(152), c.Y(y + 2));
-        add_hit(box.X, box.Y, box.X + box.Width, box.Y + box.Height, HIT_ROCK, i);
-        const Color faint_val = C(132, 140, 116);
-        if (r.kind == 5) {   // a text field: what is set (or typed), its end in view
-            const bool editing = v.edit_row == i;
-            const RectF fb(c.X(392), c.Y(y + 1), c.X(right + 10) - c.X(392), c.L(kRockRow - 2));
-            fill(c, fb, editing ? C(8, 10, 7, 230) : C(16, 19, 13, sel ? 220 : 160));
-            frame(c, fb, editing ? kMossHi : sel ? C(169, 196, 98, 150) : C(169, 196, 98, 60), c.L(1));
-            const float maxw = fb.Width - c.L(18);
-            if (editing) {
-                const std::wstring t = fit(c, v.edit_text, val, maxw - c.L(6), true);
-                if (v.edit_all && !t.empty()) {
-                    RectF tb;
-                    c.g->MeasureString(t.c_str(), -1, &val, PointF(0, 0), &tb);
-                    fill(c, RectF(fb.X + c.L(6), c.Y(y + 4), tb.Width, c.L(19)), C(169, 196, 98, 110));
-                }
-                const float tail = text(c, t.c_str(), val, C(240, 244, 228), fb.X + c.L(8), c.Y(y + 3));
-                if (v.edit_caret) fill(c, RectF(tail + c.L(1), c.Y(y + 5), c.L(1.5f), c.L(17)), kMossHi);
-            } else {
-                const std::wstring t = fit(c, r.value, val, maxw, true);
-                text(c, t.c_str(), val, r.dim ? faint_val : sel ? kMossHi : C(196, 206, 170), fb.X + c.L(8), c.Y(y + 3));
+        hit(x0 - 14, at, x1 + 14, at + kRow, r.what, r.index);
+        const uint32_t ink = r.off ? look::Faint : sel ? look::Gold : r.dim && r.kind == 0 ? look::Soft : look::Paper;
+        const uint32_t val = r.off || r.dim ? look::Faint : sel ? look::Gold : look::Soft;
+        const float vw = r.kind == 5 ? 420 : (std::min)(430.f, look::width(p, r.value, look::Small));
+        const float room = r.kind == 0 ? 80.f : r.kind == 2 ? right - edge + 24 : r.kind == 5 ? 440.f : vw + (r.kind == 1 ? 76.f : r.kind == 6 ? 60.f : 50.f);
+        const float nw = look::fitted(p, r.name, x0, cy, right - x0 - room, 27, ink);
+        if (r.changed) look::box(p, x0 + nw + 12, cy - 4, 8, 8, look::Mint, 1, 4);
+        switch (r.kind) {
+            case 0: switch_look(p, right, cy, r.on, r.dim, s.accent); break;
+            case 1:
+                look::right(p, L"\u203A", right, cy, look::Body, sel ? look::Gold : look::Faint);
+                look::fitted(p, r.value, right - 28 - vw, cy, vw + 1, look::Small, val);
+                look::right(p, L"\u2039", right - 28 - vw - 18, cy, look::Body, sel ? look::Gold : look::Faint);
+                hit(right - 28 - vw - 44, at, right - 28 - vw / 2, at + kRow, r.what, r.index, PART_LESS);
+                hit(right - 28 - vw / 2, at, x1 + 14, at + kRow, r.what, r.index, PART_MORE);
+                break;
+            case 2: {
+                const float bw = 190, f = (std::max)(0.f, (std::min)(1.f, r.frac));
+                look::box(p, edge, cy - 2, bw, 4, look::Paper, .26f, 2);
+                look::box(p, edge, cy - 2, bw * f, 4, sel ? look::Gold : look::Soft, 1, 2);
+                look::box(p, edge + bw * f - (sel ? 9 : 7), cy - (sel ? 9 : 7), sel ? 18.f : 14.f, sel ? 18.f : 14.f, sel ? look::Gold : look::Soft, 1, 9);
+                look::fitted(p, r.value, edge + bw + 18, cy, right - edge - bw - 18, look::Small, val, 1, look::Text, 1);
+                hit(edge - 12, at, edge + bw + 12, at + kRow, r.what, r.index, PART_BAR, p.X(edge), p.X(edge + bw));
+                break;
             }
-            continue;
-        }
-        if (r.kind == 6) {   // a button
-            const float bw = text_w(c, r.value, val) + c.L(30);
-            const RectF bb(c.X(right + 10) - bw, c.Y(y + 1), bw, c.L(kRockRow - 2));
-            fill(c, bb, sel ? C(169, 196, 98, 120) : C(169, 196, 98, 34));
-            frame(c, bb, sel ? kMossHi : C(169, 196, 98, 120), c.L(1));
-            text(c, r.value, val, sel ? C(250, 252, 240) : C(214, 222, 186), bb.X + bw / 2, c.Y(y + 3), 1);
-            continue;
-        }
-        if (r.kind == 1) {
-            const float vw = text_w(c, r.value, val);
-            const float mid = c.X(right - 18) - vw / 2;
-            add_hit(c.X(right - 26) - vw - c.L(16), box.Y, mid, box.Y + box.Height, HIT_ROCK, i, PART_LESS);
-            add_hit(mid, box.Y, c.X(right + 16), box.Y + box.Height, HIT_ROCK, i, PART_MORE);
-        }
-        if (r.kind == 2) {
-            const float bx = 420, bw = 190;
-            add_hit(c.X(bx - 10), box.Y, c.X(bx + bw + 10), box.Y + box.Height, HIT_ROCK, i, PART_BAR, c.X(bx), c.X(bx + bw));
-        }
-        if (r.kind == 0) {
-            switch_(c, c.X(right - 54), c.Y(y + 0.5f), r.on, false, false);
-        } else if (r.kind == 1) {
-            const Color vc = sel ? kMossHi : C(196, 206, 170);
-            text(c, L"\u203A", val, sel ? kMossHi : kFaint, c.X(right), c.Y(y + 3), 2);
-            const float vw = text_w(c, r.value, val);
-            text(c, r.value, val, vc, c.X(right - 18) - vw, c.Y(y + 3));
-            text(c, L"\u2039", val, sel ? kMossHi : kFaint, c.X(right - 26) - vw, c.Y(y + 3), 2);
-        } else if (r.kind == 4) {   // a value only shown (cut to the room beside the name)
-            const float room = c.X(right) - (c.X(152) + text_w(c, r.name, row) + c.L(24));
-            const std::wstring t = fit(c, r.value, val, room, false);
-            text(c, t.c_str(), val, r.dim ? faint_val : sel ? kMossHi : C(176, 184, 156), c.X(right), c.Y(y + 3), 2);
-        } else if (r.kind == 3) {   // opens a panel: what is in it, and an arrow
-            const float vw = text_w(c, r.value, val);
-            text(c, r.value, val, sel ? kMossHi : kFaint, c.X(right - 18) - vw, c.Y(y + 3));
-            text(c, L"\u203A", row, sel ? kMossHi : C(196, 206, 170), c.X(right), c.Y(y + 1), 2);
-        } else {
-            const float bx = 420, bw = 190, by = y + 12.5f;
-            fill(c, RectF(c.X(bx), c.Y(by), c.L(bw), c.L(3)), C(70, 78, 58));
-            const float f = r.frac < 0 ? 0 : (r.frac > 1 ? 1 : r.frac);
-            fill(c, RectF(c.X(bx), c.Y(by), c.L(bw * f), c.L(3)), sel ? kMossHi : kMoss);
-            dot(c, c.X(bx + bw * f), c.Y(by + 1.5f), c.L(sel ? 7.0f : 5.5f), sel ? kMossHi : C(196, 206, 170));
-            text(c, r.value, val, sel ? kMossHi : C(196, 206, 170), c.X(right), c.Y(y + 3), 2);
+            case 4: look::right(p, r.value, right, cy, look::Small, val); break;
+            case 5: {                                                     // what is set, or what is being typed, its end in view
+                const bool typing = v.edit_row == r.index && v.screen == S_ROCK;
+                const float fx = right - 420, fw = 432;
+                look::box(p, fx, at + 3, fw, kRow - 6, 0x05090C, typing ? .8f : .45f, 6);
+                if (typing || sel) look::frame(p, fx, at + 3, fw, kRow - 6, look::Gold, typing ? 1.f : .5f, 6, 1.5f);
+                std::wstring text = typing ? v.edit_text : r.value;
+                const std::wstring all = text;
+                while (text.size() > 1 && look::width(p, text, look::Small) > fw - 34) text.erase(0, text[0] == L'\u2026' ? 2 : 1).insert(0, L"\u2026");
+                if (typing && v.edit_all && !all.empty()) look::box(p, fx + 10, cy - 15, look::width(p, text, look::Small) + 6, 30, look::Gold, .35f, 3);
+                const float tw = look::line(p, text, fx + 13, cy, look::Small, typing ? look::Paper : val);
+                if (typing && v.edit_caret) look::box(p, fx + 14 + tw, cy - 14, 2, 28, look::Gold, 1);
+                break;
+            }
+            case 6: {
+                const float bx = right - vw - 36;
+                look::box(p, bx, at + 4, vw + 48, kRow - 8, s.accent, sel ? .45f : .18f, 6);
+                look::line(p, r.value, bx + 24, cy, look::Small, sel ? look::Paper : look::Soft);
+                break;
+            }
+            default:
+                look::right(p, L"\u203A", right, cy, look::Body, sel ? look::Gold : look::Faint);
+                look::right(p, r.value, right - 28, cy, look::Small, val);
+                break;
         }
     }
-    wrap(c, v.rock_desc ? v.rock_desc : L"", desc, C(190, 194, 176), c.X(136), c.Y(end + 22), c.L(560), c.L(25));
+    if (longer) {                                                  // how far down the list one is
+        const float h = end - kRowsTop, part = (std::max)(50.f, h * h / (y - kRowsTop)), at = kRowsTop + (h - part) * gone / (y - end);
+        look::box(p, kX + kWide - 12, kRowsTop, 4, h, look::Paper, .12f, 2);
+        look::box(p, kX + kWide - 12, at, 4, part, look::Soft, .8f, 2);
+    }
+    // ---- about the chosen row, and the keys
+    if (s.about_lines) {
+        look::box(p, x0, end + 12, x1 - x0, 1.5f, look::Paper, .16f);
+        float line = end + 12 + 22;
+        for (const auto& r : look::wrap(p, s.about, look::Small, x1 - x0, s.about_lines)) { look::line(p, r, x0, line, look::Small, look::Soft); line += 33; }
+    }
+    float x = x0;
+    for (const auto& k : s.keys) {
+        const std::wstring text = std::wstring(k.key) + L" " + k.word;
+        const float w = look::width(p, text, look::Small);
+        if (!keys::cap(k.key + 1, int(wcslen(k.key)) - 2).there) continue;
+        look::line(p, text, x, foot, look::Small, look::Soft);
+        if (k.id != KEY_NONE) hit(x - 8, foot - 22, x + w + 8, foot + 22, HIT_KEY, k.id);
+        x += w + 30;
+    }
 }
 
 // ---------------------------------------------------------------- the cached layer
 
-// The parts of a screen that do not change while it is open (the veil, the panel, headings, key hints), drawn once
-// per screen and window size; every redraw copies it and draws only what changes on top.
+// What does not change while a screen is open, drawn once per screen and window size; every redraw copies it.
 struct Layer {
     int w = 0, h = 0, key = -1;
     std::vector<uint32_t> px;
@@ -996,13 +711,10 @@ Ctx make_ctx(Graphics* g, int w, int h) {
     return c;
 }
 
+// The veil behind: the start screen's with its headings; a darker title screen behind a page; nothing in play.
 int layer_key(const View& v) {
-    if (v.screen == S_CUSTOMIZE) return 100 + (v.in_level ? 1 : 0) + v.n * 2;
-    if (v.screen == S_CHEATS) return 300 + v.cheat_n + (v.roads ? 32 : 0);
-    if (v.screen == S_ROCK)   // (headings scroll with the selection; each panel its own title)
-        return 500 + v.rock_n + (v.rock_back ? 100 : 0) + 1000 * v.rock_anchor + 1000000 * v.rock_panel;
-    if (v.screen == S_HUB) return 900000000 + (v.in_level ? 1 : 0) + v.hub_n * 2;
-    return v.screen;
+    if (v.screen == S_START) return 1 + (g_korean ? 4 : 0);
+    return !v.in_level && (v.screen == S_CUSTOMIZE || v.screen == S_HUB) ? 2 : 3;
 }
 
 void build_layer(const View& v, int w, int h) {
@@ -1011,19 +723,14 @@ void build_layer(const View& v, int w, int h) {
     g_layer.key = layer_key(v);
     g_layer.px.assign(static_cast<size_t>(w) * h, 0);
     g_layer.hits.clear();
+    if (g_layer.key == 2) veil_radial(g_layer.px.data(), w, h, 90, 200);
+    if (v.screen != S_START) return;
+    veil_start(g_layer.px.data(), w, h);
     g_sink = &g_layer.hits;
-    if (v.screen == S_START) veil_start(g_layer.px.data(), w, h);
-    else if (v.screen == S_CUSTOMIZE) veil_radial(g_layer.px.data(), w, h, v.in_level ? 90 : 120, v.in_level ? 190 : 240);
-    else if (v.screen == S_HUB) veil_radial(g_layer.px.data(), w, h, v.in_level ? 80 : 120, v.in_level ? 185 : 240);
     Bitmap bmp(w, h, w * 4, PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(g_layer.px.data()));
     Graphics g(&bmp);
     setup_graphics(g);
-    const Ctx c = make_ctx(&g, w, h);
-    if (v.screen == S_START) start_bg(c, v);
-    else if (v.screen == S_CUSTOMIZE) customize_bg(c, v);
-    else if (v.screen == S_CHEATS) cheats_bg(c, v);
-    else if (v.screen == S_ROCK) rock_bg(c, v);
-    else if (v.screen == S_HUB) hub_bg(c, v);
+    start_bg(make_ctx(&g, w, h), v);
     g.Flush(FlushIntentionSync);
     g_sink = nullptr;
 }
@@ -1053,6 +760,7 @@ void shader_strip(const Ctx& c, const View& v) {
     const wchar_t* what = ready ? L"Shaders ready"
                           : v.shader_state == 1 ? L"Warming up shaders"
                           : v.shader_state == 3 ? L"Loading shaders"
+                          : v.shader_state == 4 ? L"Preparing Kingsmere"
                                                 : L"Compiling shaders";
     wchar_t right[64];
     if (ready) wcscpy_s(right, L"100%");
@@ -1063,12 +771,12 @@ void shader_strip(const Ctx& c, const View& v) {
     const float x0 = c.X(660), x1 = c.X(1260), y = c.Y(1018);
     fill(c, RectF(x0 - c.L(18), y - c.L(10), x1 - x0 + c.L(36), c.L(58)), C(10, 8, 6, 170));
     Font f(g_body, c.L(18), FontStyleRegular, UnitPixel);
-    text(c, what, f, ready ? kMossHi : kGoldHi, x0, y);
+    text(c, what, f, ready ? kGoldHi : kGold, x0, y);
     text(c, right, f, kInk, x1, y, 2);
     const float by = y + c.L(32), bh = c.L(4);
     fill(c, RectF(x0, by, x1 - x0, bh), C(201, 163, 94, 45));
     const float fw = (x1 - x0) * (v.shader_pct < 0 ? 0 : v.shader_pct > 100 ? 100 : v.shader_pct) / 100.0f;
-    if (fw > 0) fill(c, RectF(x0, by, fw, bh), ready ? kMoss : kGold);
+    if (fw > 0) fill(c, RectF(x0, by, fw, bh), ready ? kGoldHi : kGold);
 }
 
 bool render(const View& v, void* bits, int w, int h) {
@@ -1089,14 +797,8 @@ bool render(const View& v, void* bits, int w, int h) {
         Graphics g(&bmp);
         setup_graphics(g);
         const Ctx c = make_ctx(&g, w, h);
-        switch (v.screen) {
-            case S_START: start_fg(c, v); break;
-            case S_CUSTOMIZE: customize_fg(c, v); break;
-            case S_CHEATS: cheats_fg(c, v); break;
-            case S_ROCK: rock_fg(c, v); break;
-            case S_HUB: hub_fg(c, v); break;
-            default: break;
-        }
+        if (v.screen == S_START) start_fg(c, v);
+        else draw_sheet(c, v);
         shader_strip(c, v);
         g.Flush(FlushIntentionSync);
     }

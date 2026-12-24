@@ -1,7 +1,6 @@
 // Included from proxy.cpp after patch_call. The original front end owns
 // movie playback, module changes and both New Game initialisers.
 namespace campaign {
-using Film=int(__fastcall*)(const char*);
 using Run=int(__fastcall*)(int);
 using Title=int(__fastcall*)();
 uint8_t* second=nullptr;
@@ -20,40 +19,31 @@ void loadCompletion(){
     if(cfg_testing() || story::state().earned)return;
     const auto file=marker(false);
     if(file.empty())return;
-    HANDLE h=CreateFileW(file.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
-    if(h==INVALID_HANDLE_VALUE)return;
-    char bytes[8]{};DWORD n=0;
-    if(ReadFile(h,bytes,sizeof(bytes),&n,nullptr) && n==8 && !memcmp(bytes,"TRR1-END",8))story::state().earned=true;
-    CloseHandle(h);
+    std::vector<uint8_t> bytes;
+    if(kept::bytes(file,bytes,64)==1 && bytes.size()>=8 && !memcmp(bytes.data(),"TRR1-END",8))story::state().earned=true;
 }
 int __fastcall finale(const char* name){
-    int result=reinterpret_cast<Film>(g_base+0x73a60)(name);
+    int result=stages::film(name);
     if(_stricmp(name,"END.FMV") || *reinterpret_cast<int*>(g_base+tr1::RVA_LEVEL_NUMBER)!=15)return result;
     story::state().earned=true;
     const auto file=marker(true);
-    if(!file.empty()){
-        HANDLE h=CreateFileW(file.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
-        if(h!=INVALID_HANDLE_VALUE){
-            DWORD n=0;
-            if(!WriteFile(h,"TRR1-END",8,&n,nullptr) || n!=8)log("story: could not record completion");
-            CloseHandle(h);
-        }else if(GetLastError()!=ERROR_FILE_EXISTS)log("story: completion in memory only");
-    }
+    // (over whatever lies there: an empty one, left by a power cut, would keep the Wall shut for ever)
+    if(!file.empty() && !kept::write(file,"TRR1-END",8,nullptr,0,false))log("story: completion in memory only");
     return result;
 }
 bool showCafe(){
     log("story: starting CAFE at the town hall");
-    auto film=reinterpret_cast<Film>(g_base+0x73a60);
-    film("CAFE.FMV");
+    stages::film("CAFE.FMV",true);
     log("story: CAFE returned to Home");
     return true;
 }
 int __fastcall opening(const char* name){
+    if(stages::quiet_start())return 0;
     if(!_stricmp(name,"CAFE.FMV") && story::state().consumeCafe()){
         log("story: CAFE already shown, continue with SNOW");
         return 0;
     }
-    return reinterpret_cast<Film>(g_base+0x73a60)(name);
+    return stages::film(name);
 }
 int __fastcall title2(){
     if(!enteringWall)return reinterpret_cast<Title>(second+0x75060)();
@@ -85,10 +75,13 @@ int __fastcall level(int number){
     int result=0;
     s.resuming=s.reloading=false;
     for(;;){   // (again while the map editor reloads the level in place, editor.h)
+        const int option=stages::starting(number);
+        if(!option)number=0;
         if(number==0){loadCompletion();s.reset(false);}
         if(number!=1)s.suppress=false;
         editor_level_starting(number);
-        result=reinterpret_cast<Run>(g_base+0x17180)(number);
+        result=reinterpret_cast<Run>(g_base+0x17180)(option);
+        if(const int on=stages::next_stage(result);on>=0){number=on;s.resuming=s.reloading=false;continue;}
         if(number==0 && s.reloading){
             s.reloading=false;
             s.resuming=true;

@@ -11,19 +11,37 @@
 #include <cstring>
 #include <cwchar>
 #include <cwctype>
+#include <locale.h>
 #include <share.h>
 
+#include "home_tone.h"
+#include "stall.h"
 #include "common.h"
+#include "film_play.h"
+#include "city_gl.h"
+#include "city_game.h"
+#include "machines.h"
 #include "game_tr1.h"
+#include "engine.h"
+#include "action_key.h"
+#include "keys.h"
+#include "dash_input.h"
 #include "room_visibility.h"
+#include "film_home.h"
 #include "sha256.h"
 #include "trg_size.h"
+#include "test_guard.h"
 #include "testctl.h"
 #include "home_story.h"
 #include "vehicle_rt.h"
 #include <string>
 #include "wide_tex.h"
 #include "editor.h"
+#include "stages.h"
+#include "kept_file.h"
+#include "shortage.h"
+#include "stage_images.h"
+#include "posture_skin.h"
 
 // Targets of the exported stubs in stubs.asm (jmp [g_fwd_*]). Until the original DLL is found they point
 // at missing_original(), so a broken install shows a message instead of jumping to address 0.
@@ -74,58 +92,29 @@ bool on_foot_only(const Mod* m) {
     return false;
 }
 
-using LaraControlFn = void(__fastcall*)(uintptr_t);
-LaraControlFn g_orig_lara_control = nullptr;
-
-uintptr_t g_hook_arg = 0;
-bool g_snap_valid = false;
-uint32_t g_snap_flags = 0;
-int16_t g_snap_axes[2] = {0, 0};
-
-bool snapshot_input() {
-    __try {
-        g_snap_flags = *reinterpret_cast<uint32_t*>(g_base + tr1::RVA_INPUT_FLAGS);
-        auto* ax = reinterpret_cast<int16_t*>(g_base + tr1::RVA_INPUT_AXES);
-        g_snap_axes[0] = ax[0];
-        g_snap_axes[1] = ax[1];
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
-    }
-}
-
-void restore_input() {
-    __try {
-        *reinterpret_cast<uint32_t*>(g_base + tr1::RVA_INPUT_FLAGS) = g_snap_flags;
-        auto* ax = reinterpret_cast<int16_t*>(g_base + tr1::RVA_INPUT_AXES);
-        ax[0] = g_snap_axes[0];
-        ax[1] = g_snap_axes[1];
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        g_snap_valid = false;
-    }
-}
-
-uint32_t g_raw_flags = 0;   // this tick's input before any Mod::pre() (raw_input_flags)
-int16_t g_raw_axes[2] = {0, 0};
+eng::LaraControlFn g_orig_lara_control = nullptr;
 
 void __fastcall lara_control_hook(uintptr_t arg) {
     menu_suppress_game_input();  // no-op unless the menu is open
-    if (snapshot_input()) {
-        g_raw_flags = g_snap_flags;
-        g_raw_axes[0] = g_snap_axes[0];
-        g_raw_axes[1] = g_snap_axes[1];
-    }
+    // What one of ours throws (no memory) must not run through the game's frames: it ends that one's tick, nothing else.
+    const auto ours = [](auto f) { shortage::spare(shortage::Tick, f); };
+    ours([] { filmplay::tick(); });               // a film in the live level: its clock, before anything of the game moves
+    ours([] { city::before_lara(); });
+    ours([] { actkey::turn(); });                  // whose the action key is this tick
+    eng::tick_begins();
+    stall::beat(stall::Plays);
     bool riding = false;         // decided by the bike's own pre(), the first; the same for every pre and post
     for (int i = 0; i < k_mod_count; ++i) {
-        if (k_mods[i]->available && k_mods[i]->pre && !(riding && on_foot_only(k_mods[i]))) k_mods[i]->pre();
+        if (k_mods[i]->available && k_mods[i]->pre && !(riding && on_foot_only(k_mods[i]))) ours([i] { k_mods[i]->pre(); });
         if (i == 0) riding = bike_riding();
     }
-    g_hook_arg = arg;
-    g_snap_valid = snapshot_input();
-    g_orig_lara_control(arg);
+    eng::tick_control(g_orig_lara_control, arg);
     for (int i = k_mod_count - 1; i >= 0; --i)
-        if (k_mods[i]->available && k_mods[i]->post && !(riding && on_foot_only(k_mods[i]))) k_mods[i]->post();
-    g_snap_valid = false;
+        if (k_mods[i]->available && k_mods[i]->post && !(riding && on_foot_only(k_mods[i]))) ours([i] { k_mods[i]->post(); });
+    ours([] { city::after_lara(); });
+    ours([] { city::listen(); });
+    ours([] { machines::tick(); });
+    eng::tick_ends();
 }
 
 // Find executable memory within +-2GB of `target` so a rel32 call can reach it.
@@ -275,6 +264,11 @@ void hair_range_patch() {
     log("braid: Lara's hair works beyond 128 blocks");
 }
 
+// A film puts her where the level has no floor for her: her braid hangs there as in the game's own cut scenes.
+void hair_control(int scene, int object) {
+    reinterpret_cast<void (*)(int, int)>(g_base + tr1::RVA_HAIR_CONTROL)(filmplay::live() ? 1 : scene, object);
+}
+
 // Redirect the `call expected` at `site` to `hook`. Refuses to patch if the bytes
 // don't match, so an unexpected game build is left untouched.
 bool patch_call(uint8_t* site, void* expected, void* hook) {
@@ -347,26 +341,40 @@ void* trg_buffer(int32_t size, void* file) {
 int __fastcall editor_level_runner(int number) {
     for (;;) {
         editor_level_starting(number);
-        const int r = reinterpret_cast<int(__fastcall*)(int)>(g_base + 0x17180)(number);
+        const int option = stages::starting(number);
+        if (!option) number = 0;
+        const int r = reinterpret_cast<int(__fastcall*)(int)>(g_base + 0x17180)(option);
+        if (const int on = stages::next_stage(r); on >= 0) {
+            number = on;
+            continue;
+        }
         if (!editor_reload_take(number)) return r;
     }
 }
 
+// The title that would follow the credits: who has a home in this life goes there instead (stages.cpp). 0 is Lara's Home.
+int __fastcall title_or_home() {
+    return stages::after_the_end() ? 0 : reinterpret_cast<int(__fastcall*)()>(g_base + 0x42fb0)();
+}
+
 // The level runner's opening film (0x171BE: MANSION.FMV for Lara's Home...), not shown for the editor's reload.
 int __fastcall editor_level_film(const char* name) {
+    if (stages::quiet_start()) return 0;
     if (story::state().resuming && !_stricmp(name,"MANSION.FMV")) return 0;
     if (editor_skip_film()) {
         log("editor: %s skipped (reload in place)", name);
         return 0;
     }
-    return reinterpret_cast<int(__fastcall*)(const char*)>(g_base + 0x73a60)(name);
+    return stages::film(name);
 }
+int __fastcall any_film(const char* name) { return stages::film(name); }
 
 // LoadTRG, then the big buffer goes: everything it keeps is copied out (the geometry to the GPU, the records into
 // the level memory pool) by the time it returns.
 uint64_t load_trg_hook(const char* level) {
     g_trg_size = 0;
     const uint64_t ok = g_load_trg(level);
+    if (ok) tone::loaded(g_base, level);
     if (g_trg_size > 0) {
         const int32_t used = *reinterpret_cast<const int32_t*>(g_base + trg::RVA_POOL_USED);
         const int32_t left = *reinterpret_cast<const int32_t*>(g_base + trg::RVA_POOL_LEFT);
@@ -379,6 +387,47 @@ uint64_t load_trg_hook(const char* level) {
         g_trg_big = nullptr;
     }
     return ok;
+}
+
+// The level memory pool: 512 MiB of our own instead of the exe's 32, reserved; what a level or a stage beside it needs is granted
+// (images::pool_grant). A level's
+// rooms take 12 bytes a sector and its light 24 more: Kingsmere, one room of 264,196 sectors, broke the 32. Three places (one a kind of level start) fetch the buffer with
+//   call [rax+28h] ; xor ebx, ebx ; mov dword [POOL_LEFT], 2000000h
+// The first two become a call to a stub that does the same with our buffer. It is never freed: the exe outlives this DLL.
+void level_pool_patch() {
+    constexpr uint32_t sites[] = {0x936A9, 0x939FD, 0x93C12};
+    constexpr uint32_t big = 0x20000000, old_size = 0x2000000;
+    static const uint8_t expect[] = {0xFF, 0x50, 0x28, 0x33, 0xDB, 0xC7, 0x05};
+    for (const uint32_t r : sites) {
+        int32_t rel;
+        memcpy(&rel, g_base + r + 7, 4);
+        if (memcmp(g_base + r, expect, sizeof expect) || memcmp(g_base + r + 11, &old_size, 4) || r + 15 + rel != trg::RVA_POOL_LEFT) {
+            log("pool: the level start's bytes differ at +0x%X; the level memory stays at 32 MiB", r);
+            return;
+        }
+    }
+    void* const pool = VirtualAlloc(nullptr, big, MEM_RESERVE, PAGE_READWRITE);
+    images::g_pool = static_cast<uint8_t*>(pool);
+    auto* const stub = pool && images::pool_grant(0) ? static_cast<uint8_t*>(alloc_near(g_base + sites[0], 16)) : nullptr;
+    if (!stub) { images::g_pool = nullptr; log("pool: no memory; the level memory stays at 32 MiB"); return; }
+    images::g_pool = images::g_pool_at = static_cast<uint8_t*>(pool);
+    void* const where = &images::g_pool_at;
+    stub[0] = 0x48; stub[1] = 0xA1;            // mov rax, [images::g_pool_at]: a stage laid beside gets its own part
+    memcpy(stub + 2, &where, 8);
+    stub[10] = 0x33; stub[11] = 0xDB;          // xor ebx, ebx
+    stub[12] = 0xC3;                           // ret
+    for (const uint32_t r : sites) {
+        uint8_t* const at = g_base + r;
+        const int32_t rel = static_cast<int32_t>(stub - (at + 5));
+        DWORD was;
+        if (!VirtualProtect(at, 15, PAGE_EXECUTE_READWRITE, &was)) continue;
+        at[0] = 0xE8;
+        memcpy(at + 1, &rel, 4);
+        memcpy(at + 11, &big, 4);
+        VirtualProtect(at, 15, was, &was);
+        FlushInstructionCache(GetCurrentProcess(), at, 15);
+    }
+    log("pool: level memory %u MiB, 128 of them granted", big >> 20);
 }
 
 void trg_size_patch() {
@@ -445,10 +494,32 @@ bool init(HINSTANCE self) {
     const bool legacy_ini = GetFileAttributesW(g_ini) == INVALID_FILE_ATTRIBUTES;
     if (legacy_ini) swprintf_s(g_ini, L"%s\\trmod.ini", g_dir);   // the 1.x name: keeps old settings working
     log("TRR proxy starting, version %s, dir=%ls", TRMOD_VERSION, g_dir);
+    shortage::state().log = [](const char* line) { log("%s", line); };
     log("settings: %ls%s", g_ini, legacy_ini ? " (1.x file name; rename it to trr.ini)" : "");
     swprintf_s(g_test_ini, L"%s\\trr_test.ini", g_dir);
     g_test_ini_on = GetFileAttributesW(g_test_ini) != INVALID_FILE_ATTRIBUTES;
-    if (g_test_ini_on) log("settings: test overrides from %ls", g_test_ini);
+    if (g_test_ini_on) {   // Never in the game somebody plays: a test belongs in a copy outside Steam's library.
+        wchar_t low[MAX_PATH];
+        wcscpy_s(low, g_dir);
+        _wcslwr_s(low);
+        if (wcsstr(low, L"\\steamapps\\common\\")) {
+            g_test_ini_on = false;
+            log("settings: a trr_test.ini lies here, but this is the installed game: left alone");
+        }
+    }
+    if (g_test_ini_on) {
+        log("settings: test overrides from %ls", g_test_ini);
+        wchar_t host[MAX_PATH] = {};
+        GetModuleFileNameW(nullptr, host, MAX_PATH);
+        const wchar_t* const name = wcsrchr(host, L'\\');
+        if (name && !_wcsicmp(name, L"\\tomb123.exe") && !guard::program(reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr)))) {
+            log("test: this tomb123.exe is not the one known: the player's saves and achievements cannot be kept out of a test, so there is none");
+            TerminateProcess(GetCurrentProcess(), 3);
+        }
+    } else if (!kept::claim(L"Local\\TRR-one-game")) {
+        kept::second() = true;
+        log("another Tomb Raider I with TRR runs already: what is done in Kingsmere, the map and the garage are not written from this one");
+    }
 
     // Load the real game DLL by full path and point the export stubs (stubs.asm) at it.
     wchar_t origp[MAX_PATH];
@@ -511,28 +582,53 @@ static bool start_mods() {
         log("editor: the level runner wrapped (reload in place)");
     if (!patch_call(g_base + 0x171be, g_base + 0x73a60, reinterpret_cast<void*>(&editor_level_film)))
         log("editor: the level's film stays on a reload in place");
+    // The film behind Atlantis; and where the campaign has not put its own (home_flow.inl) those before Caves and at the end.
+    bool films = patch_call(g_base + 0x179c3, g_base + 0x73a60, reinterpret_cast<void*>(&any_film));
+    if (!story::state().installed)
+        films = patch_call(g_base + 0x171da, g_base + 0x73a60, reinterpret_cast<void*>(&any_film)) &&
+                patch_call(g_base + 0x17a9d, g_base + 0x73a60, reinterpret_cast<void*>(&any_film)) && films;
+    if (!films) log("films: not every place could be reached; there the old ones play");
     room_bounds_guard();
     room_links();
+    city::ground_install();
+    city::ears_install();
+    city::her_install();
     hair_range_patch();
+    if (!patch_call(g_base + tr1::RVA_HAIR_CALL, g_base + tr1::RVA_HAIR_CONTROL, reinterpret_cast<void*>(&hair_control))) log("braid: in films it asks for the floor as in play");
     trg_size_patch();
+    level_pool_patch();
+    if (stages::install() && !patch_call(g_base + 0x43c60, g_base + 0x42fb0, reinterpret_cast<void*>(&title_or_home)))
+        log("stages: behind the credits comes the title");
     wide::setup();
+    shortage::spare(shortage::Picture, [] { filmplay::open(); });
     testctl::install();   // (only with trr_test.ini; before rock, whose SwapBuffers hook goes around it)
 
     for (int i = 0; i < k_mod_count; ++i) {
         k_mods[i]->available = k_mods[i]->init ? k_mods[i]->init() : true;
         log("mod '%s': %s", k_mods[i]->name, k_mods[i]->available ? "available" : "not listed (disabled, or applied at start-up)");
     }
+    posture::skin_begin();                               // after Face Forward, which has read [lara] upright
     editor_init();
     wide::hook_shaders();   // after rock's hooks: the room shaders are linked again before it copies them
 
-    g_orig_lara_control = reinterpret_cast<LaraControlFn>(g_base + tr1::RVA_LARA_CONTROL);
+    g_orig_lara_control = reinterpret_cast<eng::LaraControlFn>(g_base + tr1::RVA_LARA_CONTROL);
     if (!patch_call(g_base + tr1::RVA_LARA_CALL, g_base + tr1::RVA_LARA_CONTROL,
                     reinterpret_cast<void*>(&lara_control_hook))) {
         log("hook NOT installed; game runs unmodded");
         return false;
     }
     log("hook installed at tomb1_orig+0x%X", tr1::RVA_LARA_CALL);
+    eng::start(k_mods, k_mod_count);
     remote_mouse_init();
+    {   // what the prompts call the mod's own keys (keys.h), and where a pad has them
+        using namespace keys;
+        bind(Map, cfg_vk(L"map", L"key", L"M")); bind(Wheel, cfg_vk(L"wheel", L"key", L"MButton")); bind(Menu, cfg_vk(L"menu", L"cheat_key", L"F11"));
+        bind(Features, cfg_vk(L"menu", L"key", L"Home")); bind(Dash, cfg_vk(L"dash", L"key", L"Shift")); bind(Torch, cfg_vk(L"flare", L"key", L"F"));
+        if (cfg_int(L"menu", L"pad", 1)) { bind(Map, OnPad | PadRB); bind(Wheel, OnPad | PadRB); bind(Wheel, OnPad | WithBack | PadBack);
+            bind(Map, OnPad | WithBack | PadU); bind(Menu, OnPad | WithBack | PadD); bind(Lights, OnPad | WithBack | PadR);
+            bind(Garage, OnPad | Shared | PadLB); bind(Station, OnPad | Shared | PadLB); bind(Pager, OnPad | Shared | PadLB); bind(Horn, OnPad | Shared | PadL3); bind(Reset, OnPad | Shared | PadX); }
+    }
+    mod_list() = {k_mods, k_mod_count};
     menu_start(k_mods, k_mod_count);
     return true;
 }
@@ -542,7 +638,7 @@ UINT parse_vk(const wchar_t* s) {
     if (s[0] == L'0' && (s[1] == L'x' || s[1] == L'X')) return static_cast<UINT>(wcstoul(s, nullptr, 16));
     struct Named { const wchar_t* n; UINT vk; };
     static const Named names[] = {
-        {L"insert", VK_INSERT}, {L"delete", VK_DELETE}, {L"home", VK_HOME}, {L"end", VK_END},
+        {L"shift", VK_SHIFT}, {L"insert", VK_INSERT}, {L"delete", VK_DELETE}, {L"home", VK_HOME}, {L"end", VK_END},
         {L"pageup", VK_PRIOR}, {L"pagedown", VK_NEXT}, {L"pause", VK_PAUSE}, {L"scrolllock", VK_SCROLL},
         {L"numlock", VK_NUMLOCK}, {L"backspace", VK_BACK}, {L"tab", VK_TAB}, {L"capslock", VK_CAPITAL},
         {L"num0", VK_NUMPAD0}, {L"num1", VK_NUMPAD1}, {L"num2", VK_NUMPAD2}, {L"num3", VK_NUMPAD3},
@@ -605,33 +701,27 @@ bool install_entry_hook(uint8_t* fn, const uint8_t* expect, size_t expect_len, s
 
 const wchar_t* module_dir() { return g_dir; }
 
-uint32_t raw_input_flags() { return g_raw_flags; }
-int16_t raw_input_axis(int i) { return g_raw_axes[i & 1]; }
-
-void lara_extra_steps(int n) {
-    if (n <= 0 || !g_orig_lara_control || !g_snap_valid) return;
-    if (n > 3) n = 3;
-    for (int i = 0; i < n; ++i) {
-        bool alive = false;
-        __try {
-            uint8_t* item = tr1::lara_item();
-            alive = item && *reinterpret_cast<int16_t*>(item + tr1::ITEM_HITPOINTS) > 0;
-        } __except (EXCEPTION_EXECUTE_HANDLER) {
-        }
-        if (!alive) return;  // never fast-forward a dead Lara or a level transition
-        restore_input();
-        g_orig_lara_control(g_hook_arg);
-    }
+int fault_here(const char* what, const EXCEPTION_POINTERS* e) {
+    HMODULE m = nullptr;
+    wchar_t name[MAX_PATH] = L"";
+    const auto* const at = static_cast<const char*>(e->ExceptionRecord->ExceptionAddress);
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<const wchar_t*>(at), &m)) GetModuleFileNameW(m, name, MAX_PATH);
+    const wchar_t* const leaf = wcsrchr(name, L'\\');
+    static int told = 0;
+    if (++told <= 40) log("%s: fault %08lX at %ls+0x%llX", what, e->ExceptionRecord->ExceptionCode, leaf ? leaf + 1 : L"?", static_cast<unsigned long long>(at - reinterpret_cast<const char*>(m)));
+    return EXCEPTION_EXECUTE_HANDLER;
 }
 
 void log(const char* fmt, ...) {
     if (!g_log) return;
     SYSTEMTIME st;
     GetLocalTime(&st);
+    // (a locale of its own: in the C locale a line ends at the first letter of a path that is not English, a Korean folder's)
+    static const _locale_t letters = _create_locale(LC_CTYPE, ".UTF8");
     fprintf(g_log, "[%02d:%02d:%02d.%03d] ", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
     va_list ap;
     va_start(ap, fmt);
-    vfprintf(g_log, fmt, ap);
+    _vfprintf_l(g_log, fmt, letters, ap);
     va_end(ap);
     fputc('\n', g_log);
     fflush(g_log);
@@ -658,26 +748,29 @@ int cfg_int(const wchar_t* section, const wchar_t* key, int def) {
 void cfg_str(const wchar_t* section, const wchar_t* key, const wchar_t* def, wchar_t* out, int out_len) {
     if (g_test_ini_on && GetPrivateProfileStringW(section, key, L"", out, out_len, g_test_ini) > 0) {
         log("config: [%ls] %ls = %ls (trr_test.ini)", section, key, out);
-        return;
+    } else {
+        GetPrivateProfileStringW(section, key, def, out, out_len, g_ini);
     }
-    GetPrivateProfileStringW(section, key, def, out, out_len, g_ini);
+    // Keep labels, key prompts and gameplay in sync for installations with the old default.
+    if (out_len >= 6 && !_wcsicmp(section, L"dash") && !_wcsicmp(key, L"key") && dash_input::old_default(out))
+        wcscpy_s(out, out_len, L"Shift");
 }
 
 void cfg_set_int(const wchar_t* section, const wchar_t* key, int value) {
     wchar_t buf[16];
     swprintf_s(buf, L"%d", value);
-    if (!WritePrivateProfileStringW(section, key, buf, g_ini)) log("config: could not write [%ls] %ls (%lu)", section, key, GetLastError());
+    if (!WritePrivateProfileStringW(section, key, buf, g_test_ini_on ? g_test_ini : g_ini)) log("config: could not write [%ls] %ls (%lu)", section, key, GetLastError());
 }
 
 void cfg_set_str(const wchar_t* section, const wchar_t* key, const wchar_t* value) {
-    if (!WritePrivateProfileStringW(section, key, value, g_ini)) log("config: could not write [%ls] %ls (%lu)", section, key, GetLastError());
+    if (!WritePrivateProfileStringW(section, key, value, g_test_ini_on ? g_test_ini : g_ini)) log("config: could not write [%ls] %ls (%lu)", section, key, GetLastError());
 }
 
 const wchar_t* cfg_dir() { return g_dir; }
 
 UINT cfg_vk(const wchar_t* section, const wchar_t* key, const wchar_t* def_name) {
     wchar_t buf[64];
-    GetPrivateProfileStringW(section, key, def_name, buf, 64, g_ini);
+    cfg_str(section, key, def_name, buf, 64);
     UINT vk = parse_vk(buf);
     if (!vk) {
         log("config: unrecognized key '%ls' for [%ls] %ls, using '%ls'", buf, section, key, def_name);

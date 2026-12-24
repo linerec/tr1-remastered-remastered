@@ -23,26 +23,33 @@
 //     aspect ratio (menu.cpp).
 // Published for the other mods: aim_view_offset() (yaw of the drawn view minus the camera->target line),
 // aim_crosshair_wanted() (overlay thread) and aim_ray() (the crosshair ray, used by aimfire.cpp).
+#include <intrin.h>
 #include <cmath>
 #include <cstdlib>
 #include <initializer_list>
 
 #include "common.h"
+#include "city_bus.h"
+#include "city_game.h"
+#include "city_rooms.h"
 #include "street_traffic.h"
-#include "game_tr1.h"
+#include "engine.h"
 #include "quest_logic.h"
 #include "testctl.h"
 #include "vehicle_render.h"
 #include "home_stability.h"
 #include "editor.h"
+#include "film_home.h"
+#include "machine_hooks.h"
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 using LookAtFn = void(__fastcall*)(int, int, int, int, int, int, int);
 using GetFloorFn = void*(__fastcall*)(int, int, int, int16_t*);
 using GetHeightFn = int(__fastcall*)(void*, int, int, int);
-LookAtFn g_orig_lookat = nullptr;
+eng::Orig<LookAtFn> g_orig_lookat;
 
 quest::LookEase g_look_ease;
 bool g_look_on = false;
@@ -124,8 +131,7 @@ double aim_blend() {
 double shoulder_blend() {
     double target = 1.0;
     if (g_center_unarmed) {
-        const int16_t gs = *reinterpret_cast<const int16_t*>(tr1::lara_info() + tr1::INFO_GUN_STATUS);
-        target = (gs == 2 || gs == 4) ? 1.0 : 0.0;   // drawing or ready, as aim_mode_now()
+        target = tr1::armed() ? 1.0 : 0.0;   // drawing or ready, as aim_mode_now()
     }
     if (!g_arm_init) { g_arm = target; g_arm_init = true; }
     const double step = g_blend_ms > 0.0 ? g_dt / g_blend_ms : 1.0;
@@ -133,6 +139,9 @@ double shoulder_blend() {
     else if (g_arm > target) g_arm = std::fmax(target, g_arm - step);
     return g_arm * g_arm * (3.0 - 2.0 * g_arm);   // smoothstep
 }
+
+// On the motorbike; in the second game in its boat or on its skidoo.
+bool riding() { return eng::two() ? tr1::in_vehicle() : bike_riding(); }
 
 bool gate(int tx, int tz) {
     uint8_t* item = tr1::lara_item();
@@ -271,7 +280,7 @@ void transform(int& x, int& y, int& z, int& tx, int& ty, int& tz) {
     // Normal modern camera: pulled in, look-at shifted to the right (with center_unarmed only while armed).
     // On the motorbike it stays back where bike.cpp wants it: the bike has to be in the picture, and the road.
     static double ride = 0.0;
-    ride = clampd(ride + (bike_riding() ? g_dt : -g_dt) / 900.0, 0.0, 1.0);
+    ride = clampd(ride + (riding() ? g_dt : -g_dt) / 900.0, 0.0, 1.0);
     const double near_by = g_dist + (1.0 - g_dist) * ride * ride * (3.0 - 2.0 * ride);
     const double nx = gx + (cx - gx) * near_by, ny = gy + (cy - gy) * near_by - g_height, nz = gz + (cz - gz) * near_by;
     double lx = gx, ly = gy, lz = gz;
@@ -288,7 +297,7 @@ void transform(int& x, int& y, int& z, int& tx, int& ty, int& tz) {
     }
     double fx = nx, fy = ny, fz = nz, fl_x = lx, fl_y = ly, fl_z = lz;
     // Look over the upper deck without lifting the chase view through a ceiling.
-    if(street::state().ready && street::state().model==138 && b<=0.0){
+    if(!eng::two() && street::state().ready && street::state().model==138 && b<=0.0){
         const double start[3]={fx,fy,fz},up[3]={0,-1520,0};
         const double raise=clear_fraction(start,up)*ride;
         fy-=1520*raise;
@@ -699,7 +708,20 @@ void road_eye(int x, int& y, int z, int ground) {
 }
 
 void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int roll) {
+    // A cut scene's camera is the scene's own. Neither game says so in the camera's type (it stays at "chase"), but their loops
+    // ask from a place of their own.
+    if (eng::offset_of(reinterpret_cast<uintptr_t>(_ReturnAddress())) == tr1::RVA_SCENE_LOOKAT_RET.rva()) {
+        g_cross_ms = GetTickCount64();
+        g_view_off = 0;
+        g_cross_want = false;
+        g_ray_valid = false;
+        g_chase.valid = false;
+        g_render_eye[0] = x, g_render_eye[1] = y, g_render_eye[2] = z;
+        g_orig_lookat(x, y, z, tx, ty, tz, roll);
+        return;
+    }
     const int engine_eye[] = {x, y, z};
+    const bool first_game = !eng::two();   // Home, its town, the talks, the editor: only there
     const double pivot[3] = {double(tx), double(ty), double(tz)}; // before the shoulder transform shifts the target
     // A reset may come from a reload, outside LookAt. Resolve the next ordinary view's room afresh instead of
     // leaving the last orbit's room attached to the engine's chase position.
@@ -730,16 +752,16 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
     bool looking = false;
     __try { looking = look_view(x, y, z, tx, ty, tz, pivot); }
     __except (EXCEPTION_EXECUTE_HANDLER) { camera_look_reset(); }
-    const bool editor_cam = editor_camera(&x, &y, &z, &tx, &ty, &tz);   // (the editor's free camera over all)
-    const bool quest_cam = editor_cam || quest_camera(&x, &y, &z, &tx, &ty, &tz);
-    const bool test_cam  = !editor_cam && apply_test_orbit_camera(&x, &y, &z, &tx, &ty, &tz);
+    const bool editor_cam = first_game && editor_camera(&x, &y, &z, &tx, &ty, &tz);   // (the editor's free camera over all)
+    const bool quest_cam = editor_cam || (first_game && (film_home::camera(&x, &y, &z, &tx, &ty, &tz) || machines::eye(&x, &y, &z, &tx, &ty, &tz) || city::rooms_camera(&x, &y, &z, &tx, &ty, &tz) || city::bus_camera(&x, &y, &z, &tx, &ty, &tz) || quest_camera(&x, &y, &z, &tx, &ty, &tz)));
+    const bool test_cam  = first_game && !editor_cam && apply_test_orbit_camera(&x, &y, &z, &tx, &ty, &tz);
     if (quest_cam || looking || test_cam) {   // a talk's or test orbit camera over the free look
         g_view_off = 0;
         g_cross_want = false;
         g_ray_valid = false;
     }
     __try {
-        if (camera_mod.on && !quest_cam && !looking && !test_cam && g_blend == 0 && g_arm == 0 &&
+        if (first_game && camera_mod.on && !quest_cam && !looking && !test_cam && g_blend == 0 && g_arm == 0 &&
             *reinterpret_cast<int32_t*>(g_base + tr1::RVA_LEVEL_NUMBER) == 0 &&
             *reinterpret_cast<int32_t*>(g_base + tr1::RVA_CAMERA_TYPE) == 0 &&
             !(g_kick_amp > 0 && g_cross_ms - g_kick_ms < kKickMs) && gate(tx, tz)) {
@@ -756,13 +778,13 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
     {
         static stable::Lens lens;
         static stable::Arm arm;
-        const bool veh_active = veh_rt::active_in_level();
+        const bool veh_active = first_game && veh_rt::active_in_level();
         const auto cfx = veh_active ? veh_rt::snapshot_camera_fx() : veh_rt::VehicleCameraFx{};
         bool chase = false;
         __try {
             // The original roadster, motorbike and older traffic carriers
             // have no car FX packet. They still need the clearance filter.
-            const bool driving = (cfx.active || bike_riding()) && !quest_cam && !looking && !test_cam &&
+            const bool driving = first_game && (cfx.active || bike_riding()) && !quest_cam && !looking && !test_cam &&
                 *reinterpret_cast<int32_t*>(g_base + tr1::RVA_LEVEL_NUMBER) == 0 &&
                 *reinterpret_cast<int32_t*>(g_base + tr1::RVA_CAMERA_TYPE) == 0;
             chase = driving && gate(tx,tz);
@@ -825,6 +847,7 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
                 int(quest_cam || looking || test_cam));
         }
     }
+    if (first_game && !editor_active() && !quest_cam && !test_cam) city::eye(tx, ty, tz, x, y, z);
     g_render_eye[0]=x;
     g_render_eye[1]=y;
     g_render_eye[2]=z;
@@ -841,6 +864,7 @@ bool lookat_install() {
                             reinterpret_cast<void*>(&lookat_hook), &orig))
         return false;
     g_orig_lookat = reinterpret_cast<LookAtFn>(orig);
+    eng::also(tr1::RVA_LOOKAT, reinterpret_cast<void*>(&lookat_hook), g_orig_lookat, "LookAt");
     g_hooked = true;
     return true;
 }
@@ -882,9 +906,9 @@ bool camera_init() {
         log("camera: LookAt hook not installed; camera mod unavailable");
         return false;
     }
-    camera_mod.on = cfg_int(L"camera", L"default_on", 0) != 0;
+    camera_mod.on = cfg_int(L"camera", L"default_on", 1) != 0;
     log("camera: hooked LookAt at +0x%X; distance=%.2f shoulder=%.2f%s height=%.0f side=%ls default_on=%d",
-        tr1::RVA_LOOKAT, g_dist, g_shoulder, g_center_unarmed ? " (weapons out only)" : "", g_height, side,
+        tr1::RVA_LOOKAT.one, g_dist, g_shoulder, g_center_unarmed ? " (weapons out only)" : "", g_height, side,
         (int)camera_mod.on);
     log("camera: aiming over the shoulder: her upper body at %.2f of the screen width; back %.0f (min %.0f), side up "
         "to %.0f, up %.0f, view turn up to %.0f deg near walls, blend %.0f ms", g_screen_x, g_aim_back, g_aim_back_min,
@@ -1016,6 +1040,6 @@ bool aim_ray(double origin[3], double dir[3]) {
     return true;
 }
 
-Mod camera_mod = {"camera", "Modern Camera (close, over-shoulder)", camera_init, nullptr, nullptr, nullptr, false, false};
+Mod camera_mod = {"camera", "Modern Camera (close, over-shoulder)", camera_init, nullptr, nullptr, nullptr, false, false, BOTH_GAMES};
 
 }  // namespace trmod

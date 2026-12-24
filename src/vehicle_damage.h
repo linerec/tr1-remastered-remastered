@@ -1,4 +1,4 @@
-// Per-part vehicle health, 8-stage GTA V fire/explosion lifecycle, fuel leak trail, and driving effects.
+// Per-part vehicle health, 8-stage fire/explosion lifecycle, fuel leak trail, and driving effects.
 #pragma once
 #include <cstdint>
 #include "vehicle_def.h"

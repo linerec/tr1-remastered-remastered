@@ -101,6 +101,8 @@ void snow_weather_post() {
         snowtracks::foot(static_cast<int>((ticks + static_cast<unsigned>(i) * 3u) / 10u), w.x, w.z, fx, fz, px, pz);
         track_patch(px, pz, fx, fz, 27.0f, 10.0f, 0.85f);
     }
+    // the people of a film that plays here
+    for (filmplay::Print p; filmplay::take_print(p);) track_patch(p.x, p.z, sinf(p.yaw), cosf(p.yaw), p.along, p.across, p.deep);
     // Lara on foot only: suppress walking footprints while mounted in any vehicle!
     if (!bike_riding() && !l.air && ticks % 6u == 0 && !g_wsnow_marks.load()) {
         const float yaw = l.yaw * (6.2831853f / 65536.0f), fx = sinf(yaw), fz = cosf(yaw);

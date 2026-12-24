@@ -8,9 +8,10 @@
 #include <initializer_list>
 #include <queue>
 
-#include "game_tr1.h"
+#include "engine.h"
 
 namespace trmap {
+namespace tr1 = trmod::both;
 
 namespace {
 
@@ -55,6 +56,7 @@ bool read_rooms(const uint8_t* rooms, int count, const uint16_t* fd, Level* out)
     if (!rooms || !fd || count <= 0 || count > tr1::MAX_ROOMS_SANITY) return false;
     std::vector<Room> next(static_cast<size_t>(count));
     std::vector<uint8_t> twin(static_cast<size_t>(count), 0);
+    bool city = false;
     for (int i = 0; i < count; ++i) {
         const int16_t f = rd<int16_t>(rooms + static_cast<size_t>(i) * tr1::ROOM_SIZE, tr1::ROOM_FLIPPED);
         if (f >= 0 && f < count) twin[f] = 1;
@@ -66,7 +68,22 @@ bool read_rooms(const uint8_t* rooms, int count, const uint16_t* fd, Level* out)
         R.z = rd<int32_t>(r, tr1::ROOM_Z);
         R.nz = rd<int16_t>(r, tr1::ROOM_NZ);
         R.nx = rd<int16_t>(r, tr1::ROOM_NX);
-        if (R.nx < 1 || R.nz < 1 || R.nx > 256 || R.nz > 256) return false;
+        if (R.nx < 1 || R.nz < 1) return false;
+        R.open = (rd<uint16_t>(r, tr1::ROOM_FLAGS) & 0x100) != 0;
+        if (R.nx > 256 || R.nz > 256) {     // Kingsmere: its ground is not in the sectors, and no map of rooms can show it.
+            city = true;
+            R.nx = R.nz = 1;                // One shut sector in its corner, so that the map of all the others is there.
+            R.water = false;
+            R.floor.assign(1, -127);
+            R.ceil.assign(1, -127);
+            R.tilt_x.assign(1, 0);
+            R.tilt_z.assign(1, 0);
+            R.pit.assign(1, kNoRoom);
+            R.sky.assign(1, kNoRoom);
+            R.door.assign(1, -1);
+            R.seen.assign(1, 0);
+            continue;
+        }
         R.water = (rd<uint16_t>(r, tr1::ROOM_FLAGS) & 1) != 0;
         R.twin = twin[i] != 0;
         const uint8_t* sec = rd<const uint8_t*>(r, tr1::ROOM_SECTORS);
@@ -121,6 +138,7 @@ bool read_rooms(const uint8_t* rooms, int count, const uint16_t* fd, Level* out)
                 return a.x==b.x && a.z==b.z && a.nx==b.nx && a.nz==b.nz && a.twin==b.twin &&
                        a.water==b.water && a.floor==b.floor && a.pit==b.pit && a.door==b.door;
             })) out->plan=make_plan(next);
+        out->plan.city=city;
     } else out->plan={};
     out->rooms.swap(next);
     return true;
@@ -256,6 +274,8 @@ int mark_kind(int o, int* sub) {
     } else if (o == tr1::O_SWITCH1 || o == tr1::O_SWITCH2) {
         k = kMarkLever;
         s = o - tr1::O_SWITCH1;
+    } else if (trmod::eng::two() && (o == ::tr2::O_SWITCH0 || o == ::tr2::O_SMALL_SWITCH1 || o == ::tr2::O_SMALL_SWITCH2)) {
+        k = kMarkLever;
     } else if (o >= tr1::O_DOOR1 && o <= tr1::O_DOOR1 + 7) {
         k = kMarkDoor;
     } else if (o == tr1::O_TRAPDOOR1 || o == tr1::O_TRAPDOOR2) {
@@ -344,8 +364,8 @@ template <class Fn> void each_trigger(const uint8_t* rooms, int count, const uin
                         if (act == kActObject) fn(type, ref, w & 0x3FF);
                         if (act == kActCamera) end = (*p++ & 0x8000) != 0;
                     }
-                } else if (fn_type != 5) {
-                    break;   // not a TR1 entry: stop here
+                } else if (fn_type != 5 && fn_type != 6) {   // (5: lava; 6, the second game's: a wall to climb)
+                    break;   // not an entry: stop here
                 }
                 if (e & 0x8000) break;
             }
@@ -559,6 +579,12 @@ inline void over(uint32_t& d, uint32_t s) {
         out |= v << sh;
     }
     d = out;
+}
+
+// The same onto something opaque, two channels at a time: the plan's floors are many layers of a whole screen.
+inline void lay(uint32_t& d, uint32_t s) {
+    const uint32_t k = 256 - ((s >> 24) + (s >> 31));
+    d = 0xff000000u | (((d & 0xff00ff) * k >> 8 & 0xff00ff) + (s & 0xff00ff)) | (((d & 0xff00) * k >> 8 & 0xff00) + (s & 0xff00));
 }
 
 void fill_rect(uint32_t* pix, int w, int h, int x0, int y0, int x1, int y1, uint32_t c) {
@@ -888,13 +914,21 @@ void paint_marks(const Level& L, const MarkView& v, uint32_t* pix, int w, int h)
     }
 }
 
+// On the town plan the floors have its colours.
+static Rgb sheet_floor(bool night, bool hole, bool water, bool open) {
+    if (hole) return night ? Rgb{.09f, .10f, .11f} : Rgb{.62f, .57f, .50f};
+    if (water) return night ? Rgb{.13f, .22f, .30f} : Rgb{.68f, .80f, .85f};
+    if (open) return night ? Rgb{.19f, .27f, .21f} : Rgb{.76f, .84f, .66f};
+    return night ? Rgb{.33f, .30f, .28f} : Rgb{.95f, .90f, .80f};
+}
+
 void paint(const Level& L, const View& v, uint32_t* pix) {
     const int w = v.w, h = v.h;
     if (w <= 0 || h <= 0) return;
     const uint32_t bg = premul(0.030f, 0.035f, 0.050f, v.bg_alpha);
     const bool home = L.number == 0;
-    std::fill_n(pix,size_t(w)*h,home ? 0xff101b25u : bg);
-    if (home) {
+    if (!v.sheet) std::fill_n(pix,size_t(w)*h,home ? 0xff101b25u : bg);
+    if (home && !v.sheet) {
         draw_plan(L.plan, v, pix);
         if (v.overview) return;
     }
@@ -908,12 +942,14 @@ void paint(const Level& L, const View& v, uint32_t* pix) {
         if (R.twin) continue;
         // Only the manor needs the height-sorted floor plan over the street map.
         // Reject whole off-screen rooms before touching their sectors.
-        if (home && L.plan.town && !manor_room(R)) continue;
+        if (home && L.plan.town && !manor_room(R) && (!v.sheet || R.open || R.water)) continue;
+        if (v.sheet && R.open && R.x < 26 * kSector) continue;
         if ((R.x-v.cx)*v.ppu > w*.5 || (R.x-v.cx+R.nx*kSector)*v.ppu < -w*.5 ||
             (R.z-v.cz)*v.ppu > h*.5 || (R.z-v.cz+R.nz*kSector)*v.ppu < -h*.5) continue;
         for (int k = 0; k < R.sectors(); ++k) {
             if ((!home && !R.seen[k]) || R.floor[k] == kWall || R.door[k] >= 0) continue;
             const int fy = floor_y(R, k, 512, 512);
+            if (v.sheet && std::abs(fy - ref) > 4600) continue;     // the plan has the house from outside: no ghosts of far storeys
             cells.push_back({std::abs(fy - ref), r, k, fy});
         }
     }
@@ -926,27 +962,55 @@ void paint(const Level& L, const View& v, uint32_t* pix) {
     const int tw = std::max(2, static_cast<int>(std::lround(S * 0.10)));   // wall line
     const int tl = std::max(1, static_cast<int>(std::lround(S * 0.05)));   // ledge line
     const bool grid = !home && S >= 12.0;
+    // On the plan heights only tint the floors: it has its own light.
+    const auto lit = [&](int up) { const float k = shade(up); return v.sheet ? 1.f + (k - 1.f) * .4f : k; };
     for (const Cell& c : cells) {
         const Room& R = L.rooms[c.room];
         const int xi = c.idx / R.nz, zi = c.idx % R.nz;
         const double wx = R.x + static_cast<double>(xi) * kSector, wz = R.z + static_cast<double>(zi) * kSector;
         const double sx0 = (wx - v.cx) * v.ppu + w * 0.5, sy1 = h * 0.5 - (wz - v.cz) * v.ppu;
-        const int X0 = static_cast<int>(std::floor(sx0 + 0.5)), X1 = static_cast<int>(std::floor(sx0 + S + 0.5));
-        const int Y0 = static_cast<int>(std::floor(sy1 - S + 0.5)), Y1 = static_cast<int>(std::floor(sy1 + 0.5));
-        if (X1 <= 0 || X0 >= w || Y1 <= 0 || Y0 >= h || X1 <= X0 || Y1 <= Y0) continue;
+        // The far edges by the neighbour's own sum: `sx0 + S` may round the other way and leave a gap of a pixel, a line
+        // across the floor like a wall that is not there.
+        const double sx1 = (wx + kSector - v.cx) * v.ppu + w * 0.5, sy0 = h * 0.5 - (wz + kSector - v.cz) * v.ppu;
+        const int X0 = static_cast<int>(std::floor(sx0 + 0.5)), X1 = static_cast<int>(std::floor(sx1 + 0.5));
+        const int Y0 = static_cast<int>(std::floor(sy0 + 0.5)), Y1 = static_cast<int>(std::floor(sy1 + 0.5));
+        if (X1 <= v.left || X0 >= w || Y1 <= 0 || Y0 >= h || X1 <= X0 || Y1 <= Y0) continue;
         const float la = layer_alpha(c.dist);
         const bool hole = R.pit[c.idx] != kNoRoom;
-        const Rgb base = hole ? kHole : (R.water ? kWater : home ? Rgb{.35f,.45f,.50f} : kSand);
-        const float fa = la * (hole ? 0.55f : 0.96f);
+        const Rgb base = v.sheet ? sheet_floor(v.sheet == 2, hole, R.water, R.open) : hole ? kHole : (R.water ? kWater : home ? Rgb{.35f,.45f,.50f} : kSand);
+        const float fa = la * (hole ? 0.55f : v.sheet ? 1.f : 0.96f);
         const bool sloped = (R.tilt_x[c.idx] || R.tilt_z[c.idx]) && S >= 6.0 && !hole;
         const int ys = std::max(0, Y0), ye = std::min(h, Y1), xs = std::max(0, X0), xe = std::min(w, X1);
         if (!sloped) {
-            const float k = hole ? 1.f : shade(ref - c.fy);
+            const float k = hole ? 1.f : lit(ref - c.fy);
             const uint32_t col = premul(base.r * k, base.g * k, base.b * k, fa);
             const uint32_t line = premul(base.r * k * 0.82f, base.g * k * 0.82f, base.b * k * 0.82f, fa);
             for (int y = ys; y < ye; ++y) {
                 uint32_t* row = pix + static_cast<size_t>(y) * w;
+                if (v.sheet) {
+                    const int a = std::max(xs, v.left);
+                    if ((col >> 24) == 255) std::fill(row + a, row + std::max(a, xe), col);
+                    else for (int x = a; x < xe; ++x) lay(row[x], col);
+                    continue;
+                }
                 for (int x = xs; x < xe; ++x) over(row[x], grid && (x == X0 || y == Y0) ? line : col);
+            }
+        } else if (v.sheet) {
+            // A slope is a plane: its light goes evenly from corner to corner, and sixty-four steps of it are enough.
+            const auto at = [&](int fx, int fz) { return static_cast<double>(floor_y(R, c.idx, fx, fz)); };
+            const double f0 = at(0, 0), fxs = (at(1023, 0) - f0) / S, fzs = (at(0, 1023) - f0) / S;
+            const double lo = std::min({f0, at(1023, 0), at(0, 1023), at(1023, 1023)}), hi = std::max({f0, at(1023, 0), at(0, 1023), at(1023, 1023)});
+            uint32_t steps[64];
+            for (int i = 0; i < 64; ++i) {
+                const float k = lit(ref - static_cast<int>(lo + (hi - lo) * i / 63));
+                steps[i] = premul(base.r * k, base.g * k, base.b * k, fa);
+            }
+            const double per = 63 / std::max(1., hi - lo);
+            for (int y = ys; y < ye; ++y) {
+                uint32_t* row = pix + static_cast<size_t>(y) * w;
+                const int a = std::max(xs, v.left);
+                double at_ = (f0 + (sy1 - (y + 0.5)) * fzs + (a + 0.5 - sx0) * fxs - lo) * per + .5;
+                for (int x = a; x < xe; ++x, at_ += fxs * per) lay(row[x], steps[clampi(static_cast<int>(at_), 0, 63)]);
             }
         } else {
             for (int y = ys; y < ye; ++y) {
@@ -954,7 +1018,7 @@ void paint(const Level& L, const View& v, uint32_t* pix) {
                 const int fz = clampi(static_cast<int>((sy1 - (y + 0.5)) / S * kSector), 0, 1023);
                 for (int x = xs; x < xe; ++x) {
                     const int fx = clampi(static_cast<int>((x + 0.5 - sx0) / S * kSector), 0, 1023);
-                    float k = shade(ref - floor_y(R, c.idx, fx, fz));
+                    float k = lit(ref - floor_y(R, c.idx, fx, fz));
                     if (grid && (x == X0 || y == Y0)) k *= 0.82f;
                     over(row[x], premul(base.r * k, base.g * k, base.b * k, fa));
                 }
@@ -962,7 +1026,8 @@ void paint(const Level& L, const View& v, uint32_t* pix) {
         }
         // Edges: a wall (no opening through it) gets a bright line, a drop of two clicks or more a dark one on the
         // higher side.
-        const uint32_t wall = premul(kWallCol.r, kWallCol.g, kWallCol.b, 0.95f * la);
+        const Rgb line_ = v.sheet == 1 ? Rgb{.36f, .27f, .22f} : v.sheet ? Rgb{.86f, .80f, .70f} : kWallCol;
+        const uint32_t wall = premul(line_.r, line_.g, line_.b, 0.95f * la);
         const uint32_t ledge = premul(0.08f, 0.07f, 0.05f, 0.55f * la);
         struct Side { int dx, dz; };
         const Side sides[4] = {{-1, 0}, {1, 0}, {0, 1}, {0, -1}};   // west, east, north (up), south (down)

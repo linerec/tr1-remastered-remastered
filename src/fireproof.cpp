@@ -13,16 +13,16 @@
 //       are given back.
 // The hit flag (ITEM_FLAGS bit 0x10) those calls set is put back as well, so she does not flinch.
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 using LavaBurnFn = void(__fastcall*)(uint64_t);
 using FxControlFn = void(__fastcall*)(int16_t);
 LavaBurnFn g_orig_lava_burn = nullptr;
-FxControlFn g_orig_flame = nullptr;
-FxControlFn g_orig_lava_fx = nullptr;
+eng::Orig<FxControlFn> g_orig_flame, g_orig_lava_fx, g_orig_jet;
 int g_logged = 0;
 
 constexpr uint16_t kHitFlag = 0x10;   // ITEM_FLAGS: hit this frame
@@ -67,16 +67,18 @@ void __fastcall lava_burn_hook(uint64_t a) {
     g_orig_lava_burn(a);
 }
 
-void __fastcall flame_hook(int16_t fx) {
-    if (!fireproof_mod.on) { g_orig_flame(fx); return; }
+void no_flame(const eng::Orig<FxControlFn>& control, int16_t fx, const char* what) {
+    if (!fireproof_mod.on) { control(fx); return; }
     const Saved s = save_lara();
     auto* ws = reinterpret_cast<int16_t*>(tr1::lara_info() + tr1::INFO_WATER_STATUS);
     const int16_t ws_saved = *ws;
     *ws = 3;   // the engine's own "cannot burn" case
-    g_orig_flame(fx);
+    control(fx);
     if (*ws == 3) *ws = ws_saved;
-    give_back(s, "a flame");
+    give_back(s, what);
 }
+void __fastcall flame_hook(int16_t fx) { no_flame(g_orig_flame, fx, "a flame"); }
+void __fastcall jet_hook(int16_t fx) { no_flame(g_orig_jet, fx, "a flame-thrower"); }   // (the second game's men)
 
 void __fastcall lava_fx_hook(int16_t fx) {
     if (!fireproof_mod.on) { g_orig_lava_fx(fx); return; }
@@ -94,7 +96,7 @@ bool fireproof_init() {
         void* o1 = nullptr;
         void* o2 = nullptr;
         void* o3 = nullptr;
-        const bool ok1 = install_entry_hook(g_base + tr1::RVA_LAVA_BURN, lava, sizeof(lava), 5,
+        const bool ok1 = install_entry_hook(g_base + ::tr1::RVA_LAVA_BURN, lava, sizeof(lava), 5,
                                             reinterpret_cast<void*>(&lava_burn_hook), &o1);
         const bool ok2 = ok1 && install_entry_hook(g_base + tr1::RVA_FLAME_CONTROL, flame, sizeof(flame), 8,
                                                    reinterpret_cast<void*>(&flame_hook), &o2);
@@ -104,6 +106,10 @@ bool fireproof_init() {
         if (ok1) g_orig_lava_burn = reinterpret_cast<LavaBurnFn>(o1);
         if (ok2) g_orig_flame = reinterpret_cast<FxControlFn>(o2);
         if (ok3) g_orig_lava_fx = reinterpret_cast<FxControlFn>(o3);
+        // The second game's lava floor burns her in its trigger code itself, where nothing can be hooked: that stays deadly.
+        if (ok2) eng::also(tr1::RVA_FLAME_CONTROL, reinterpret_cast<void*>(&flame_hook), g_orig_flame, "FlameControl"),
+                 eng::also(eng::Rva{0, ::tr2::RVA_FLAME_JET_CONTROL}, reinterpret_cast<void*>(&jet_hook), g_orig_jet, "the flame-throwers");
+        if (ok3) eng::also(tr1::RVA_LAVA_FX_CONTROL, reinterpret_cast<void*>(&lava_fx_hook), g_orig_lava_fx, "LavaControl");
         if (!ok3) {
             log("fireproof: hooks not all installed (lava %d, flame %d, lava drops %d); fireproof unavailable", (int)ok1,
                 (int)ok2, (int)ok3);
@@ -112,13 +118,13 @@ bool fireproof_init() {
         }
     }
     fireproof_mod.on = cfg_int(L"fireproof", L"default_on", 0) != 0;
-    log("fireproof: hooked LavaBurn +0x%X, flame +0x%X, lava drops +0x%X; default_on=%d", tr1::RVA_LAVA_BURN,
-        tr1::RVA_FLAME_CONTROL, tr1::RVA_LAVA_FX_CONTROL, (int)fireproof_mod.on);
+    log("fireproof: hooked LavaBurn +0x%X, flame +0x%X, lava drops +0x%X; default_on=%d", ::tr1::RVA_LAVA_BURN,
+        ::tr1::RVA_FLAME_CONTROL, ::tr1::RVA_LAVA_FX_CONTROL, (int)fireproof_mod.on);
     return true;
 }
 
 }  // namespace
 
-Mod fireproof_mod = {"fireproof", "Fireproof (no burning, lava safe)", fireproof_init, nullptr, nullptr, nullptr, false, false};
+Mod fireproof_mod = {"fireproof", "Fireproof (no burning, lava safe)", fireproof_init, nullptr, nullptr, nullptr, false, false, BOTH_GAMES};
 
 }  // namespace trmod

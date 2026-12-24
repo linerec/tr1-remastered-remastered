@@ -51,6 +51,33 @@ bool safe(const Header& h){
     return room==h.room && floor!=tr1::NO_HEIGHT && std::abs(floor-h.y)<=128 &&
            ceiling!=tr1::NO_HEIGHT && h.y-ceiling>=740;
 }
+// A record of the time before Kingsmere may lie in a street that is no more. Then she wakes inside her own gate, with all
+// she had.
+bool moved=false;
+bool find_place(Header& h){
+    moved=false;
+    if(safe(h))return true;
+    if(!tr1::rooms() || h.rooms<199 || roomCount()<=82)return false;
+    Header gate=h;
+    gate.rooms=roomCount();gate.room=82;gate.geometry=geometry(82);
+    gate.x=91648;gate.y=1792;gate.z=73728;gate.yaw=0;
+    if(!safe(gate))return false;
+    h=gate;
+    return moved=true;
+}
+// What the old town had half begun ends kindly: Winston has a letter. A scene that was broken off begins again.
+void settle(){
+    const GameWorld w;
+    for(const auto& e:g_script.errands){
+        const int step=errand_step(e,w);
+        if(!step || step>=int(e.steps.size()) || g_flags.count("errand_"+e.id))continue;
+        for(const auto& t:e.steps)g_seen.insert(t);
+        g_flags.insert("errands_settled");
+        log("home journal: the errand %s is settled",e.id.c_str());
+    }
+    if(!w.flag("briefed"))for(const char* t:{"rain_entrance","appointment","hill_call"})g_seen.erase(t);
+    without_having_been();
+}
 void message(const wchar_t* en,const wchar_t* ko){
     ui_note(_wcsicmp(g_lang,L"ko")?en:ko);
     log("home journal: %ls",en);
@@ -82,12 +109,17 @@ bool save(uint8_t* l,const std::wstring& dir){
     h.smallKits=carried(tr1::O_MEDI);
     h.largeKits=carried(tr1::O_BIGMEDI);
     h.watched=story::state().watched;
-    for(const auto& r:country::rounds)if(country::progress(r,GameWorld{})==4)++h.done;
+    for(const auto& e:g_script.errands)if(errand_step(e,GameWorld{})==int(e.steps.size()))++h.done;
     record.town=j::disk;
     memset(record.ids+h.used,0,sizeof(record.ids)-h.used);
     if(cfg_testing())log("home journal: capture %d %d %d room %d safe %d outfit %d meds %d/%d",
         h.x,h.y,h.z,h.room,int(safe(h)),h.outfit,h.smallKits,h.largeKits);
-    return safe(h) && archive::append(dir,record);
+    if(!safe(h) || !archive::append(dir,record))return false;
+    machines::keep_beside(dir,h.id);
+    year::keep_beside(dir,h.id);
+    mindplay::keep_beside(dir,h.id);
+    stages::keep_beside(dir,h.id);
+    return true;
 }
 // Match the game's pickup: unlink the item so returning to the pool or beach
 // cannot give the same key or pistols twice.
@@ -131,6 +163,7 @@ void restore(uint8_t* l){
     g_flags.swap(flags);
     g_seen.swap(seen);
     story::state().watched=h.watched!=0;
+    settle();
     if(h.key)hidePickup(item_of("poolkey"));
     if(h.guns)hidePickup(item_nearest(tr1::O_PISTOLS,true,166.4,91.45,{}));
     bool ok=inventory(tr1::O_KEY1,h.key);
@@ -138,7 +171,7 @@ void restore(uint8_t* l){
     ok=inventory(tr1::O_MEDI,h.smallKits) && ok;
     ok=inventory(tr1::O_BIGMEDI,h.largeKits) && ok;
     auto iface=at<uint8_t*>(g_base,tr1::RVA_IFACE_PTR);
-    if(h.outfit && iface && h.outfit!=at<int32_t>(iface,tr1::IFACE_OUTFIT))ok=lara_hd_outfit(h.outfit) && ok;
+    if(h.outfit && h.outfit<=14 && iface && h.outfit!=at<int32_t>(iface,tr1::IFACE_OUTFIT))ok=lara_hd_outfit(h.outfit) && ok;
     at<int32_t>(l,tr1::ITEM_POS_X)=h.x;
     at<int32_t>(l,tr1::ITEM_POS_Y)=h.y;
     at<int32_t>(l,tr1::ITEM_POS_Z)=h.z;
@@ -146,7 +179,11 @@ void restore(uint8_t* l){
     at<int16_t>(l,tr1::ITEM_HITPOINTS)=int16_t(h.hp);
     if(h.room!=at<int16_t>(l,tr1::ITEM_ROOM))
         reinterpret_cast<NewRoomFn>(g_base+tr1::RVA_ITEM_NEW_ROOM)(item_index(l),h.room);
-    if(ok)message(L"Home restored",L"\ub77c\ub77c\uc758 \uc9d1\uc744 \ubd88\ub7ec\uc654\uc2b5\ub2c8\ub2e4.");
+    machines::recall_from(archive::channel().directory,h.id);
+    year::recall_from(archive::channel().directory,h.id);
+    mindplay::recall_from(archive::channel().directory,h.id);
+    if(ok && moved)message(L"Home restored. The old town is gone; you are at your own gate.",L"\ub77c\ub77c\uc758 \uc9d1\uc744 \ubd88\ub7ec\uc654\uc2b5\ub2c8\ub2e4. \uc61b \ub9c8\uc744\uc740 \uc774\uc81c \uc5c6\uc5b4\uc11c, \uc800\ud0dd \ub300\ubb38 \uc548\uc5d0\uc11c \uc2dc\uc791\ud569\ub2c8\ub2e4.");
+    else if(ok)message(L"Home restored",L"\ub77c\ub77c\uc758 \uc9d1\uc744 \ubd88\ub7ec\uc654\uc2b5\ub2c8\ub2e4.");
     else message(L"Home restored. Check equipment.",L"\ubcf5\uc6d0 \ud6c4 \uc7a5\ube44\ub97c \ud655\uc778\ud574 \uc8fc\uc138\uc694.");
     if(cfg_testing())inspect();
 }
@@ -167,10 +204,11 @@ bool tick(uint8_t* l){
         else message(L"Could not save. Check the floor and disk.",L"\uc800\uc7a5 \uc2e4\ud328. \ubc14\ub2e5\uacfc \uc800\uc7a5 \uacf5\uac04\uc744 \ud655\uc778\ud558\uc138\uc694.");
         return false;
     }
-    if(!archive::read(dir,id,&record,sizeof(record)) || !record.unpack(id,flags,seen) || !safe(record.h)){
+    if(!archive::read(dir,id,&record,sizeof(record)) || !record.unpack(id,flags,seen) || !find_place(record.h)){
         message(L"Damaged or incompatible save",L"\uc190\uc0c1\ub418\uc5c8\uac70\ub098 \ud638\ud658\ub418\uc9c0 \uc54a\ub294 \uae30\ub85d\uc785\ub2c8\ub2e4.");return false;
     }
     state.reloading=true;
+    stages::recall_from(dir,id);
     *reinterpret_cast<int32_t*>(g_base+0x126284)=1;
     log("home journal: loading %016llX",id);
     return true;

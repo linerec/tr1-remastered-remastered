@@ -42,6 +42,15 @@ int main() {
     const float rise = crossing(3.f, 9.f), set = crossing(16.f, 23.f);
     printf("    sunrise %.2f, sunset %.2f, noon elevation %.1f\n", rise, set, deg(elevation(sun_dir(kNoon))));
     check(std::fabs(rise - 6.17f) < .15f && std::fabs(set - 19.08f) < .15f, "it rises and sets with the town's golden light");
+    // By the season: as high at noon as it should be, never backwards, and the photographed morning, sunrise and sunset as they were.
+    for (float want : {16.f, 39.f, 53.f, 62.5f}) {
+        float last = -90.f;
+        bool up = true;
+        for (float h = 5.f; h <= kNoon; h += .05f) { const float e = deg(elevation(sun_dir(h, want * kDeg))); up = up && e > last; last = e; }
+        const V3 p = sun_dir(kPhotoHour, want * kDeg), n = sun_dir(kNoon, want * kDeg), d = sun_dir(10.f, want * kDeg);
+        check(up && std::fabs(deg(elevation(n)) - want) < .2f && std::fabs(deg(elevation(p)) - kPhotoEl) < .05f && std::fabs(len(d) - 1.f) < 1e-3f &&
+              std::fabs(azimuth(d) - azimuth(sun_dir(10.f))) < 1e-3f && std::fabs(sun_dir(6.f, want * kDeg).y - sun_dir(6.f).y) < 1e-6f, "the sun of another season keeps its hours and its place, not its height");
+    }
     check(deg(elevation(sun_dir(kNoon))) > 45.f && deg(elevation(sun_dir(1.f))) < -20.f, "high at noon, far down at night");
     const V3 m = moon_dir(23.f);
     check(std::fabs(dot(m, sun_dir(23.f)) + 1.f) < .05f && elevation(m) > 0, "the full moon is up at night, across from the sun");

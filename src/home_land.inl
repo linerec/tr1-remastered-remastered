@@ -18,8 +18,12 @@ const char* const kFs = R"GLSL(#version 430 core
 in vec4 ground;
 in float distanceToEye;
 uniform vec4 season; // night, snow, rain, framebuffer needs encoding
-uniform vec4 mist;
-uniform vec4 scene;
+uniform vec2 yearly; // how pale the turf is, hoar frost
+uniform vec4 mist;         // the air's colour and the reach of the picture, as in home_distance.inl
+uniform vec4 scene;        // z a depth copy is there, w how far one sees
+uniform vec4 eye[4];
+uniform vec4 sea;          // under water: its colour, how fast it closes in
+uniform vec4 berth;        // x0 z0 x1 z1: dug out below this land
 layout(binding=31) uniform sampler2D worldDepth;
 out vec4 fragColor;
 float hash(vec2 p) {
@@ -33,6 +37,11 @@ float noise(vec2 p) {
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
 void main() {
+    // Seen from the mountain's tunnel the land stays out of the cave beside it (stage_gate.cpp).
+    vec3 at = vec3(eye[0].w, eye[1].w, eye[2].w) / vec3(1024., 256., 1024.), here = ground.xyz / 1024.;
+    if (at.x > 100. && at.x < 165. && at.z > 8. && at.z < 22.5 && at.y > -90. && at.y < -55. &&
+        here.x > 60. && here.x < 149.1 && here.z > -20. && here.z < 24.) discard;
+    if (ground.x>berth.x && ground.z>berth.y && ground.x<berth.z && ground.z<berth.w && ground.y>5120.) discard;
     // Only fill missing rooms behind the town. Changing projected Z here
     // would move the reconstructed surface below sea level in the haze pass.
     if (ground.w<0. && scene.z>.5 &&
@@ -49,27 +58,39 @@ void main() {
     vec2 h=smoothstep(.466-fw,.492+fw,border);
     float hedge=max(h.x,h.y)*(1.-smoothstep(120000.,350000.,distanceToEye));
     float plot=hash(floor(f));
+    float wood=smoothstep(.60,.66,noise(p*.019+7.)*.72+.28*noise(p*.11));      // hangers and copses
     float slope=smoothstep(.08,.4,1.-abs(n.y));
+    float bed=smoothstep(5000.,5500.,ground.y)*step(480000.,ground.z);     // the harbour's: silt and sand, no fields
+    hedge*=(1.-bed)*(1.-wood);
+    wood*=1.-bed;
     vec3 soil=mix(vec3(.076,.135,.033),vec3(.255,.218,.094),plot*plot);
+    soil=mix(soil,mix(vec3(.122,.130,.060),vec3(.158,.142,.086),plot),.8*yearly.x);
     soil=mix(soil,vec3(.17,.155,.123),slope);
+    soil=mix(soil,mix(vec3(.105,.10,.078),vec3(.215,.195,.14),smoothstep(.3,.7,noise(p*.35)*.7+.3*noise(p*2.9))),bed);
+    soil=mix(soil,mix(vec3(.030,.062,.022),vec3(.066,.055,.042),yearly.x)*(.7+.7*noise(p*.9)),wood);
     soil*=.75+.4*tuft+.16*noise(p*1.7);
+    soil=mix(soil,vec3(.46,.51,.56),yearly.y*(.30+.25*tuft)*(1.-.6*slope)*(1.-.5*wood));
     float snow=season.y*smoothstep(.06,.66,tuft*.56+noise(p*.061)*.54+.20-.55*slope);
     soil=mix(soil,vec3(.72,.78,.86),snow);
-    soil=mix(soil,vec3(.025,.058,.021),hedge*.72);
+    soil=mix(soil,mix(vec3(.025,.058,.021),vec3(.050,.044,.032),yearly.x),hedge*.72);
     soil*=light*(1.-.25*season.z);
     float river=smoothstep(.03,.9,ground.w);
     vec3 c=mix(soil,vec3(.115,.168,.19)*(.9+.24*noise(p*vec2(.47,4.))),river);
     c*=mix(vec3(1.),vec3(.047,.078,.15),season.x);
-    float air=1.-exp(-max(distanceToEye-22000.,0.)*(.000004+.000003*season.z));
-    c=mix(c,mist.rgb,air*.63);
+    // The finish takes exactly this much of exactly this colour for air and puts the sky's there (kPostFix). Any other
+    // fade came out twice: the far hills stood like snow against a clear noon.
+    c=mix(mist.rgb,c,exp(-distanceToEye/max(scene.w,1.))*(1.-smoothstep(.86*mist.w,.98*mist.w,distanceToEye)));
+    if (sea.w>0.) c=mix(sea.rgb,c,exp(-distanceToEye*sea.w));
     if (season.w>.5) c=pow(max(c,vec3(0.)),vec3(1./2.2));
     fragColor=vec4(c,1.);
 }
 )GLSL";
 struct Mesh {
     GLuint q=0, vao=0, vertices=0, indices=0;
-    GLint eye=-1, projection=-1, season=-1, mist=-1, scene=-1;
+    GLint eye=-1, projection=-1, season=-1, yearly=-1, mist=-1, scene=-1, berth=-1, sea=-1;
     GLsizei count=0;
+    std::vector<land::Tile> tiles;
+    std::vector<land::Run> runs;
     bool tried=false;
     unsigned built=0;
     unsigned long long drawn=kNever;
@@ -78,58 +99,43 @@ Mesh mesh;
 struct Corner { float x,y,z,water; };
 
 void build_mesh(Mesh& m, const Level& l) {
-    const auto xs=land::axis(-32,192), zs=land::axis(-24,464);
+    auto xs=land::axis(-32,192), zs=land::axis(-24,464);
+    // Kingsmere brings its own ground (city_gl.cpp): a hole with straight edges, and hills that come down to them.
+    const bool town=l.fog_rooms.size()==::tr1::HOME_ROOMS && city::ready();
+    if (town) {
+        auto edge=[](std::vector<int>& v,std::initializer_list<int> at) {
+            v.insert(v.end(),at);
+            std::sort(v.begin(),v.end());
+            v.erase(std::unique(v.begin(),v.end()),v.end());
+        };
+        edge(xs,{city::kX,city::kX+16,city::kX+city::kSide-16,city::kX+city::kSide});
+        edge(zs,{city::kZ,city::kZ+16,city::kZ+city::kSide-16,city::kZ+city::kSide});
+    }
     const unsigned w=static_cast<unsigned>(xs.size());
     std::vector<Corner> v;
     std::vector<unsigned> idx;
     v.reserve(xs.size()*zs.size());
-    idx.reserve((xs.size()-1)*(zs.size()-1)*6);
-    const bool downs=l.fog_rooms.size()==253 && l.fog_rooms[200].rx==-49*1024 &&
-                     l.fog_rooms[200].rz==69*1024;
+    const country::Field& field=country::field();
     for (int z:zs) for (int x:xs) {
-        auto a=land::sample(static_cast<float>(x),static_cast<float>(z));
-        if (downs) {
-            // Continue the edge grade into the distant hills. Clamping only
-            // the columns with floors leaves a sheer wall one sector out.
-            const float u=float(x), northing=float(z);
-            float west=land::outside(u,northing,-48,10,1,130);
-            west=land::low(west,land::outside(u,northing,-48,152,12,458));
-            float north=land::outside(u,northing,-18,458,162,488);
-            float d=land::low(land::low(west,north),land::outside(u,northing,72,248,162,458));
-            float edge=2750.f-4350.f*land::ramp(24,48,-u)*(1.f-land::ramp(425,458,northing));
-            edge-=2730.f*land::ramp(458,488,northing);
-            // The coast has rolling hills along Z. It meets the town and
-            // northern plateau at street height, including their corners.
-            edge-=2700.f*land::ramp(80,111,u)*land::ramp(248,276,northing)*(1.f-land::ramp(420,458,northing));
-            edge=land::mix(edge,5400.f,land::ramp(0.f,14.f,d)*.18f);
-            a.y=land::high(a.y,land::mix(edge,a.y,land::ramp(0,58,d)));
-            if (z>=248 && x>=82) {
-                // Widen the headland into a gentle falloff in the distance.
-                // At the playable shore the real cliff owns the last strip.
-                const float offshore=land::ramp(480,620,northing);
-                const float tip=150.f-offshore*(8.f+6.f*sinf(.039f*northing));
-                const float tide=land::ramp(tip-8.f-42.f*offshore,tip,u);
-                a.y=land::mix(a.y,7700.f,tide);
-            }
+        auto a=land::sample(static_cast<float>(x),static_cast<float>(z),&field);
+        if (town && z>=city::kZ) {
+            const float d=land::outside(float(x),float(z),float(city::kX),float(city::kZ),float(city::kX+city::kSide),float(city::kZ+city::kSide));
+            const float rim=2560.f-city::height((std::min)((std::max)(float(x),float(city::kX)),float(city::kX+city::kSide))*1024.f,
+                                               (std::min)(float(z),float(city::kZ+city::kSide))*1024.f);
+            if (x<150 || a.y<5400.f) a.y=land::mix(rim+40.f,a.y,land::ramp(0.f,54.f,d));
+            if (d<=0.f && x>city::kX && x<city::kX+city::kSide && z>city::kZ && z<city::kZ+city::kSide) { a.y=7800.f; a.water=-1.f; }
         }
         // A corner belongs to four columns. Stay under all floors, including
         // basements, sloping roads, water and the lowest tier of a bridge.
-        bool reserve = false;
         for (int j=z-l.z0/1024-1;j<=z-l.z0/1024;++j)
             for (int i=x-l.x0/1024-1;i<=x-l.x0/1024;++i) {
                 if (i<0 || j<0 || i>=l.nx || j>=l.nz) continue;
-                if (land::surfaced(i+l.x0/1024,j+l.z0/1024)) reserve=true;
                 const float* f=&l.speck_floors[(static_cast<size_t>(j)*l.nx+i)*4];
                 for (int k=0;k<4 && f[k]<1e7f;++k) a.y=land::high(a.y,f[k]+160.f);
             }
-        if (reserve) {
-            a.water=-1.f;
-            a.y=land::high(a.y,3100.f);
-        }
-        const unsigned p=static_cast<unsigned>(v.size());
         v.push_back({float(x*1024),a.y,float(z*1024),a.water});
-        if (p>=w && p%w) idx.insert(idx.end(),{p-w-1,p-w,p,p-w-1,p,p-1});
     }
+    land::tiles(w,static_cast<unsigned>(zs.size()),24,[&](unsigned i,float* q) { q[0]=v[i].x; q[1]=v[i].y; q[2]=v[i].z; },idx,m.tiles);
     g.BindBuffer(0x8892,m.vertices);
     g.BufferData(0x8892,static_cast<ptrdiff_t>(v.size()*sizeof(Corner)),v.data(),0x88E4);
     g.VertexAttribPointer(0,4,GL_FLOAT,0,sizeof(Corner),nullptr);
@@ -157,13 +163,17 @@ void draw(unsigned long long frame) {
         m.eye=g.GetUniformLocation(m.q,"eye[0]");
         m.projection=g.GetUniformLocation(m.q,"projection");
         m.season=g.GetUniformLocation(m.q,"season");
+        m.yearly=g.GetUniformLocation(m.q,"yearly");
         m.mist=g.GetUniformLocation(m.q,"mist");
         m.scene=g.GetUniformLocation(m.q,"scene");
+        m.berth=g.GetUniformLocation(m.q,"berth");
+        m.sea=g.GetUniformLocation(m.q,"sea");
         g.GenVertexArrays(1,&m.vao);
         g.GenBuffers(1,&m.vertices);
         g.GenBuffers(1,&m.indices);
     }
     if (!m.q || !m.vao || !m.vertices || !m.indices) return;
+    city_pass::open();   // the hills keep out of the city: it has to be there first
     // The first transparent draw may be inside one room's portal.
     // Draw all landscape geometry under the same full-view depth test.
     const bool cut=g.IsEnabled(GL_SCISSOR_TEST_)!=0, masked=g.IsEnabled(GL_STENCIL_TEST_)!=0;
@@ -198,17 +208,31 @@ void draw(unsigned long long frame) {
     if (!depth) g.Enable(GL_DEPTH_TEST_);
     const auto& light=home_night::frame;
     const float season[]={home_night::light.night,light.cover,light.rain.rate,g.IsEnabled(GL_FRAMEBUFFER_SRGB_)?0.f:1.f};
-    const float mist[]={g_fog_rgb[0],g_fog_rgb[1],g_fog_rgb[2],0.f};
+    float mist[]={0.f,0.f,0.f,g_far_reach};
+    distance_view::air(mist);
     g.UseProgram(m.q);
     g.ProgramUniform4fv(m.q,m.eye,4,g_fx.view);
     g.ProgramUniformMatrix4fv(m.q,m.projection,1,0,g_cam_proj);
     g.ProgramUniform4fv(m.q,m.season,1,season);
+    const float yearly[]={country::pale(year::today()),country::frost(year::today(),year::hour(),weather::wet(),light.cover)};
+    g.ProgramUniform2fv(m.q,m.yearly,1,yearly);
     g.ProgramUniform4fv(m.q,m.mist,1,mist);
-    const float scene[]={float(g_sc.vp[0]),float(g_sc.vp[1]),copy?1.f:0.f,0.f};
+    const float scene[]={float(g_sc.vp[0]),float(g_sc.vp[1]),copy?1.f:0.f,g_far_real[0]};
     g.ProgramUniform4fv(m.q,m.scene,1,scene);
+    float berth[4]={};
+    city::hold(berth,true);
+    g.ProgramUniform4fv(m.q,m.berth,1,berth);
+    const float day=1.f-.94f*home_night::light.night;
+    const bool under=city::sunk(g_fx.view[3],g_fx.view[7],g_fx.view[11]);
+    const float sea[]={.030f*day,.082f*day,.070f*day,under?1.f/(3.6f*1024.f):0.f};       // as in city_pass
+    g.ProgramUniform4fv(m.q,m.sea,1,sea);
     const bool offset=g.IsEnabled(0x8037 /* GL_POLYGON_OFFSET_FILL */)!=0;
     if (offset) g.Disable(0x8037);
-    g.DrawElements(GL_TRIANGLES,m.count,GL_UNSIGNED_INT,nullptr);
+    if (card::trial & 32) g.DrawElements(GL_TRIANGLES,m.count,GL_UNSIGNED_INT,nullptr);
+    else {
+        land::seen(m.tiles,g_fx.view,g_cam_proj,m.runs);
+        for (const auto& r:m.runs) g.DrawElements(GL_TRIANGLES,static_cast<GLsizei>(r.count),GL_UNSIGNED_INT,reinterpret_cast<const void*>(size_t(r.first)*4));
+    }
     if (offset) g.Enable(0x8037);
     if (copy) {
         g.BindTexture(GL_TEXTURE_2D,static_cast<GLuint>(binding));

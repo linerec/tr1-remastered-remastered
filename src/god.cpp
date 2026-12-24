@@ -7,9 +7,10 @@
 // sequence never starts. A trap that keeps touching her may "kill" her again each tick; she is revived each time and
 // can walk out. A Lara who was already dead before (God Mode switched on afterwards) is left alone.
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 bool g_revive = true;
@@ -30,9 +31,8 @@ void set_anim(uint8_t* item, int16_t anim, int16_t state) {
 void revive(uint8_t* item) {
     *reinterpret_cast<int16_t*>(item + tr1::ITEM_HITPOINTS) = tr1::LARA_MAX_HITPOINTS;
     uint8_t* info = tr1::lara_info();
-    const int16_t water = *reinterpret_cast<int16_t*>(info + tr1::INFO_WATER_STATUS);
     const int16_t anim = *reinterpret_cast<int16_t*>(item + tr1::ITEM_ANIM);
-    if (water == 0) {   // on land: back on her feet (or falling, in the air); in water the swim code copes
+    if (tr1::on_land()) {   // on land: back on her feet (or falling, in the air); in water the swim code copes
         if (*reinterpret_cast<uint16_t*>(item + tr1::ITEM_FLAGS) & tr1::ITEM_AIRBORNE) {
             set_anim(item, tr1::ANIM_FALL_FORWARD, tr1::ST_FORWARD_JUMP);
         } else {
@@ -82,6 +82,6 @@ bool god_init() {
 }  // namespace
 
 Mod god_mod = {"god", "God Mode (infinite health, cannot be crushed)", god_init, god_tick, god_tick, nullptr, false,
-               false};
+               false, BOTH_GAMES};
 
 }  // namespace trmod

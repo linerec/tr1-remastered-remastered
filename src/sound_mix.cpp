@@ -7,28 +7,20 @@
 #include <sstream>
 
 namespace trmod { namespace sound {
-// One voice's Ogg decoder. Only the audio thread touches it. buf holds frames [start, start + count), and the
-// decoder delivers frame start + count next.
+// One clip's Ogg decoder; a clip has one voice at most. After decode_ogg() only the audio thread touches it. buf holds frames
+// [start, start + count), and the decoder delivers frame start + count next.
 struct Stream {
     static constexpr size_t kChunk = 4096;
     stb_vorbis* dec = nullptr;
-    const Clip* clip = nullptr;
     size_t start = 0, count = 0;
     bool failed = false;
     int16_t buf[kChunk * 2];
     ~Stream() { if (dec) stb_vorbis_close(dec); }
     float at(const Clip& c, size_t f, int ch);
 };
-void StreamFree::operator()(Stream* s) const { delete s; }
 
 float Stream::at(const Clip& c, size_t f, int ch) {
-    if (clip != &c) {
-        if (dec) stb_vorbis_close(dec);
-        int code = 0;
-        dec = stb_vorbis_open_memory(c.ogg.data(), static_cast<int>(c.ogg.size()), &code, nullptr);
-        clip = &c; start = count = 0; failed = !dec;
-    }
-    if (failed) return 0;
+    if (failed || !dec) return 0;
     const size_t k = static_cast<size_t>(c.channels);
     if (f - start < count) return buf[(f - start) * k + ch];
     // Behind the buffer (a loop or a restart) or far ahead: seek. Just ahead: decode on and drop the frames between.
@@ -69,6 +61,12 @@ bool safe_file(const std::string& s) {
 }
 uint16_t u16(const uint8_t* p) { return static_cast<uint16_t>(p[0] | (p[1] << 8)); }
 uint32_t u32(const uint8_t* p) { return p[0] | (p[1] << 8) | (p[2] << 16) | (uint32_t(p[3]) << 24); }
+// Loud things on top of each other bend towards the top; they do not hit it.
+float round_top(float v) {
+    constexpr float knee = 25000, over = 7500;
+    const float a = std::fabs(v);
+    return a <= knee ? v : std::copysign(knee + over * std::tanh((a - knee) / over), v);
+}
 float approach(float v, float target, float step) { return v + clamp(target - v, -step, step); }
 float sample(const Clip& c, double pos, int channel) {
     const size_t frames = c.pcm.size() / c.channels;
@@ -78,19 +76,15 @@ float sample(const Clip& c, double pos, int channel) {
     const float a = static_cast<float>(c.pcm[i * c.channels + ch]);
     return a + (static_cast<float>(c.pcm[j * c.channels + ch]) - a) * static_cast<float>(pos - i);
 }
-Stream* new_stream() {
-    try { return new Stream(); } catch (...) { return nullptr; }
-}
 // A clip's sample at a fractional frame: whole WAVs from memory, Ogg clips from their head or the voice's decoder.
-float voice_sample(Voice& v, const Clip& c, double pos, int channel) {
+float voice_sample(const Clip& c, double pos, int channel) {
     if (c.ogg.empty()) return sample(c, pos, channel);
     const size_t n = c.frames, head = c.pcm.size() / c.channels;
     const size_t i = (std::min)(static_cast<size_t>(pos), n - 1), j = (std::min)(i + 1, n - 1);
     const int ch = c.channels == 1 ? 0 : channel;
     auto at = [&](size_t f) -> float {
         if (f < head) return static_cast<float>(c.pcm[f * c.channels + ch]);
-        if (!v.stream) v.stream.reset(new_stream());
-        return v.stream ? v.stream->at(c, f, ch) : 0.0f;
+        return c.stream ? c.stream->at(c, f, ch) : 0.0f;
     };
     const float a = at(i);
     return a + (at(j) - a) * static_cast<float>(pos - i);
@@ -225,6 +219,7 @@ void parse(const std::string& text, const std::string& file, Bank& bank) {
                 entry.cue = score::parse(value.c_str());
                 if (entry.cue == score::Quiet) problem("invalid score cue");
             }
+            else if (key == "stand_in" && entry.bed && (value == "yes" || value == "no")) entry.stand_in = value == "yes";
             else if (key == "where" && entry.bed && !value.empty()) { entry.where = words(value); placed = true; }
             else if (key == "near" && entry.bed && count(2)) { entry.positioned = true; entry.at.x = f[0]; entry.at.z = f[1]; }
             else if (key == "at" && !entry.bed && count(3)) {
@@ -381,6 +376,9 @@ bool decode_ogg(std::vector<uint8_t> bytes, Clip& clip, std::string& error) {
     if (why) { clip = Clip(); error = why; return false; }
     clip.rate = static_cast<int>(info.sample_rate); clip.channels = info.channels; clip.frames = frames;
     clip.ogg = std::move(bytes);
+    clip.stream = std::make_shared<Stream>();
+    clip.stream->dec = stb_vorbis_open_memory(clip.ogg.data(), static_cast<int>(clip.ogg.size()), &code, nullptr);
+    if (!clip.stream->dec) { clip = Clip(); error = "no decoder for this Ogg file"; return false; }
     error.clear(); return true;
 }
 
@@ -422,7 +420,7 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
         bool fresh = false;   // a one-shot starting from silence: its place is right from the first sample
         if (e.bed) {
             bool match = e.cue != score::Quiet && e.cue == state.cue, outdoor_bed = false;
-            if (match && audible && v.envelope == 0 && state.music > 0)
+            if (match && audible && !state.carRadio && v.envelope == 0 && state.music > 0)
                 music_starts_.fetch_or(1u << e.cue, std::memory_order_relaxed);
             const bool region = state.region >= 0 && static_cast<size_t>(state.region) < bank_->spaces.size();
             for (const std::string& w : e.where) {
@@ -432,7 +430,7 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
                 if (state.space >= 0 && static_cast<size_t>(state.space) < bank_->spaces.size()) match = match || w == bank_->spaces[state.space].id;
             }
             if (!match && outdoor_bed && !state.outside) { match = true; muffled = 0.18f; }
-            wanted = wanted && match;
+            wanted = wanted && match && !(e.stand_in && state.own);
             if (v.variant < 0) { v.variant = 0; v.playing = true; }
         } else {
             if (bank_ == state.bank && v.serial != control.serial && v.envelope == 0) {
@@ -457,7 +455,7 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
             if (!e.bed) p = pan(state.eye, e.at, state.forward_x, state.forward_z);
         }
         targets[i] = wanted ? 1.0f : 0.0f;
-        const float bedGain = e.cue != score::Quiet ? (state.dialogue ? .52f : 1.f) : e.bed ? state.beds : 1.f;
+        const float bedGain = e.cue != score::Quiet ? (state.dialogue ? .52f : 1.f) : e.bed ? state.beds * (1 - .55f * state.speech) : 1.f;
         gains[i] = e.volume * (e.music ? state.music : state.sfx) * bedGain * dist * muffled * (state.water ? 0.45f : 1);
         filters[i] = state.water ? 0.045f : muffled < 1 ? 0.08f : 1 - far * 0.88f;
         left[i] = e.positioned && !e.bed ? std::sqrt((1 - p) * 0.5f) : 1;
@@ -467,7 +465,10 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
     // The motorbike's engine: where the listener hears it, then in pieces into the mix below.
     EngineSound engine = state.engine;
     const float ex = state.engine_at.x - state.eye.x, ey = state.engine_at.y - state.eye.y, ez = state.engine_at.z - state.eye.z;
-    engine.gain *= state.sfx * distance_gain(std::sqrt(ex * ex + ey * ey + ez * ez), 4, 60) * (state.water ? 0.45f : 1);
+    // Motors made by code came out 3.8 dB above the same ones with recorded layers (tools/citywalk.cpp, 25 to 90 km/h): one loudness for both.
+    const float made = bank_ && bank_->drive.ready() ? 1.f : .65f;
+    const float aside = 1 - .62f * clamp(state.speech, 0.f, 1.f);              // under a voice the engine is 8 dB further away
+    engine.gain *= aside * state.sfx * distance_gain(std::sqrt(ex * ex + ey * ey + ez * ez), 4, 60) * (state.water ? 0.45f : 1);
     engine.pan = pan(state.eye, state.engine_at, state.forward_x, state.forward_z) * 0.6f;
     engine.on = engine.on && running;
     // CAB2-only traffic also passes through sound::engine. Render the car
@@ -485,7 +486,7 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
                          engine.car_model == 138 ? veh::Timbre::BusDiesel :
                          engine.car_model == 140 ? veh::Timbre::Diesel4x4 :
                          engine.car_model == 119 ? veh::Timbre::Turbo6 : veh::Timbre::Inline4;
-            car.gain = engine.gain;
+            car.gain = engine.gain * made;
             car.pan = engine.pan;
             car.rpm = engine.rpm;
             car.redline = engine.redline;
@@ -509,7 +510,7 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
         veh_tail_ = 0;
     }
     for (int i = 0; i < n_vcues; ++i) {
-        float cgain = vcues[i].trig.intensity * state.sfx;
+        float cgain = vcues[i].trig.intensity * state.sfx * aside;
         float cpan  = vcues[i].trig.pan;
         if (vcues[i].positioned) {
             const Point cp{vcues[i].pos[0], vcues[i].pos[1], vcues[i].pos[2]};
@@ -527,7 +528,7 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
     const Point vpos{vsnap.pos[0], vsnap.pos[1], vsnap.pos[2]};
     const float vx = vpos.x - state.eye.x, vy = vpos.y - state.eye.y, vz = vpos.z - state.eye.z;
     const float vd = std::sqrt(vx * vx + vy * vy + vz * vz);
-    vpar.gain *= state.sfx * distance_gain(vd, 4.0f, 60.0f) * (state.water ? 0.45f : 1.0f);
+    vpar.gain *= made * aside * state.sfx * distance_gain(vd, 4.0f, 60.0f) * (state.water ? 0.45f : 1.0f);
     vpar.pan = pan(state.eye, vpos, state.forward_x, state.forward_z) * 0.6f;
     vpar.on = vpar.on && running;
     vpar.horn_on = vpar.horn_on && running;
@@ -560,6 +561,9 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
             memset(vpiece, 0, sizeof(vpiece));
             if (veh_mix_on) veh_audio_.render(vpiece[0], vpiece[1], static_cast<int>(chunk), 44100.0f);
         }
+        // Leave the cue running under the car radio. Keep ambience on the music bus,
+        // speech, the engine and local radios audible. Fade out in 120 ms, in over 450 ms.
+        scoreGain_ = approach(scoreGain_, state.carRadio ? 0.f : 1.f, 1.f / (state.carRadio ? 5292 : 19845));
         master_ = approach(master_, audible ? 1.0f : 0.0f, 1.0f / 4410);
         float sum[2] = {};
         if (rainGain>0 || waterGain_>0) {
@@ -592,13 +596,14 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
             // Equal-power place fade. Smooth 10 ms overlap joins even a badly cut ambience file.
             const double seam = (std::min)(c.rate * 0.01, static_cast<double>(n) / 4);
             float gain = std::sin(v.envelope * 1.57079632679f) * v.gain * master_;
+            if (e.cue != score::Quiet) gain *= scoreGain_;
             if (!e.bed) gain *= static_cast<float>((std::min)(1.0, (n - v.pos) / (c.rate * 0.01)));
             for (int ch = 0; ch < 2; ++ch) {
-                float s = voice_sample(v, c, v.pos, ch);
+                float s = voice_sample(c, v.pos, ch);
                 if (e.bed && seam >= 1 && v.pos >= n - seam) {
                     const double t = v.pos - (n - seam);
                     const float mix = static_cast<float>(t / seam);
-                    s = s * (1 - mix) + voice_sample(v, c, t, ch) * mix;
+                    s = s * (1 - mix) + voice_sample(c, t, ch) * mix;
                 }
                 v.low[ch] += v.filter * (s - v.low[ch]);
                 sum[ch] += v.low[ch] * gain * (ch ? v.right : v.left);
@@ -623,7 +628,8 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
             }
             if (veh_tail_ > 0) --veh_tail_;
         }
-        for (int ch = 0; ch < 2; ++ch) stereo[frame * 2 + ch] = static_cast<int16_t>(clamp(static_cast<float>(stereo[frame * 2 + ch]) + sum[ch], -32768.0f, 32767.0f));
+        for (int ch = 0; ch < 2; ++ch) if (sum[ch] != 0 && std::isfinite(sum[ch]))
+            stereo[frame * 2 + ch] = static_cast<int16_t>(clamp(round_top(static_cast<float>(stereo[frame * 2 + ch]) + sum[ch]), -32768.0f, 32767.0f));
     }
     const uint64_t starts = street_audio_.take_starts() | veh_audio_.take_starts();
     if (starts) drive_starts_.fetch_or(starts, std::memory_order_relaxed);

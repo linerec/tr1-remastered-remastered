@@ -27,6 +27,7 @@
 // LaraDoClimbLeftRight, 0x58310 LaraTestHangOnClimbWall) with TR1's floor functions.
 #include "common.h"
 #include "game_tr1.h"
+#include "city_gl.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -637,7 +638,44 @@ bool in_water(uint8_t* it, int dy) {
 // swimming routines take her room from after this frame (LaraSurface y + 100, LaraUnderWater y)
 bool wet(uint8_t* it) { return in_water(it, -381) || in_water(it, 100); }
 
+// Kingsmere's quays stand at any angle and no square of the level knows their stairs: from the surface onto a landing
+// at arm's height, whichever way she faces it. The engine's own way out (animation 111) with the ledge found by feel.
+constexpr int A_SURF_OUT = 111;
+constexpr int16_t ST_WATER_OUT = 55;
+bool landing_climb(uint8_t* it) {
+    if (!city::ready() || !action_held() || gun_status() != 0 || Z(it) < city::kZ * 1024) return false;
+    const double a = (ROT(it) & 0xFFFF) * (6.283185307179586 / 65536.0), sx = sin(a), cz = cos(a);
+    const float water = 2560.f - city::kWater;
+    const auto top = [&](double d, float& h) {
+        city::Ground g;
+        if (!city::ground(float(X(it) + sx * d), water - 700.f, float(Z(it) + cz * d), g) || g.water) return false;
+        h = g.height - city::kWater;
+        return h > 40.f && h < 520.f;
+    };
+    float h = 0.f, inner = 0.f;
+    double edge = 40.0;
+    for (; edge < 460.0 && !top(edge, h); edge += 12.0) {}
+    if (edge >= 460.0 || !top(edge + 110.0, inner) || fabsf(inner - h) > 60.f) return false;
+    X(it) += static_cast<int32_t>(lround(sx * (edge + 100.0)));
+    Z(it) += static_cast<int32_t>(lround(cz * (edge + 100.0)));
+    Y(it) = static_cast<int32_t>(lroundf(water - inner));
+    at<int16_t>(it, tr1::ITEM_ROT_X) = 0;
+    at<int16_t>(it, ITEM_ROT_Z) = 0;
+    at<int16_t>(tr1::lara_info(), INFO_WATER_STATUS) = 0;
+    memset(tr1::lara_info() + INFO_HEAD_TORSO, 0, 12);
+    set_anim(it, A_SURF_OUT);
+    STATE(it) = ST_WATER_OUT;
+    GOAL(it) = 2;                            // stand
+    at<int16_t>(it, tr1::ITEM_SPEED) = 0;
+    at<int16_t>(it, tr1::ITEM_FALL_SPEED) = 0;
+    at<uint16_t>(it, tr1::ITEM_FLAGS) &= static_cast<uint16_t>(~tr1::ITEM_AIRBORNE);
+    gun_status() = 1;
+    if (g_logged++ < 20) log("climb: out of the river at %d %d %d", X(it), Y(it), Z(it));
+    return true;
+}
+
 void water_climb(uint8_t* it, uint8_t* coll, bool surface) {
+    if (g_ready && (surface || Y(it) < 2560 - int(city::kWater) + 450) && landing_climb(it)) return;
     if (!climb_mod.on || !g_ready || !action_held() || gun_status() != 0) return;
     const int q = quadrant(it);
     const int16_t dev = static_cast<int16_t>(ROT(it) - q * 0x4000);

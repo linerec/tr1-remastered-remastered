@@ -121,6 +121,7 @@ struct VehicleInstance {
     int                  object_id     = -1;
     int                  wreck_object_id = -1;
     int                  room          = 0;
+    int                  city_thing    = -1;    // one of Kingsmere's cars (city_cars.h): drawn by the city, native mesh hidden
     CarrierRole          role          = CarrierRole::TrafficPatrol;
     int                  bay_index     = -1;    // 0..3 if owned
     uint32_t             bay_gen       = 0;     // matches GarageData::bay_generation[bay]
@@ -157,7 +158,7 @@ struct VehicleInstance {
     int                  script_tick   = 0;
     bool                 script_active = false;
     // Per-instance testctl road-following steering route (`veh route`, pure physics Input)
-    static constexpr int kMaxRoutePoints = 24;
+    static constexpr int kMaxRoutePoints = 64;
     float                route_x[kMaxRoutePoints] = {}; // world units
     float                route_z[kMaxRoutePoints] = {}; // world units
     int                  route_count     = 0;
@@ -173,6 +174,18 @@ struct VehicleInstance {
     veh::UpgradeLevels   upgrades{};
     veh::DriveEffects    fx{};
 };
+
+// She and her car are somewhere else, at rest: the road checks, a drive she skips. Only where it is changes; what it has been
+// through, whose it is and how it looks stay (test/vehicle_integration_test.cpp compares every byte).
+inline void set_down(VehicleInstance& car, veh::SimState at, int room, veh::Surface under, bool driven) {
+    if (driven) at.nitrous_charge = car.sim.nitrous_charge;
+    car.sim = at;
+    car.room = room;
+    car.prev_x = at.x; car.prev_y = at.y; car.prev_z = at.z; car.prev_yaw = at.yaw;
+    std::memset(car.prev_wheel_spin, 0, sizeof car.prev_wheel_spin);
+    car.route_active = car.script_active = false;
+    car.last_surface = under;
+}
 
 // Optional external check preventing carrier theft from occupied/owned native traffic items.
 using CarrierOccupiedFn = bool (*)(int native_item, void* ctx);
@@ -335,7 +348,7 @@ enum class TransactionOutcome : uint8_t {
 // Single lifetime owner for the runtime VehicleRegistry.
 // Optional population-side transaction hook (borrowed, never owned or dereferenced in ~VehicleRegistryOwner)
 // so a future population coordinator can snapshot & restore actor membership and publications inside the
-// exact same VehicleRegistryOwner::execute_garage_transaction() as GarageData and VehicleRegistry (REVIEW8 1.5).
+// exact same VehicleRegistryOwner::execute_garage_transaction() as GarageData and VehicleRegistry (review).
 struct IPopulationTransactionHook {
     virtual ~IPopulationTransactionHook() = default;
     virtual bool begin_transaction(uint64_t& out_token) = 0;
@@ -811,6 +824,8 @@ bool  solve_car_rider_frame(const CarSeatRig& rig, int enter_side, CarRiderPhase
 bool  solve_car_walk_frame(float walk_phase_rad, LaraRiderFrame& out);
 bool  solve_car_walk_frame_local(float walk_phase_rad, float car_lx, float car_lz, float rel_yaw_rad,
                                  LaraRiderFrame& out);
+// Kingsmere's vehicles (km_*) borrow the clips of the mod's saloon and off-roader: a frame moved to their own seat and flank.
+void  fit_rider(const class CarClipBank& bank, const char* def_id, const CarSeatRig& rig, int side, LaraRiderFrame& f);
 bool  eval_lara_frame_pose(const LaraRiderFrame& frame, LaraPoseEval& out);
 
 // Kimodo / animtool named car clips (MOT1 binary + motions.json / clip_events.json door timing).
@@ -908,6 +923,7 @@ bool format_activity_hud(const veh::ActivityState& st, char* out, size_t out_cap
 // The same line in the player's language, and what came of the run: medal 1..3 with its time and purse, or 0 when the
 // time ran out. best_ticks is the record before this run (0: none).
 bool activity_line(const veh::ActivityState& st, bool korean, wchar_t* out, size_t out_cap);
+const wchar_t* activity_name(const veh::ActivityDef& def, bool korean, wchar_t (&buf)[96]);
 bool activity_result_line(const veh::ActivityDef& def, int medal, int ticks, int best_ticks, int pence, bool korean,
                           wchar_t* out, size_t out_cap);
 int  emit_checkpoint_beacon_billboards(const veh::ActivityState& st, uint32_t tick,

@@ -22,6 +22,7 @@
 #include <thread>
 #include <vector>
 
+#include "shortage.h"
 #include "sky_photo.h"
 
 namespace trmod { namespace sky {
@@ -69,7 +70,20 @@ inline V3 world(V3 e) {
     const float c = std::cos(turn()), s = std::sin(turn());
     return {e.x * c + e.y * s, -e.z, e.y * c - e.x * s};
 }
-inline V3 sun_dir(float hour) { return world(enu((hour - kNoon) * 15.f * kDeg, declination())); }
+// noon: how high the sun gets that day, radians (year_air.h noon_height); 0: the painted path as it is, 53 degrees. Up to the height of
+// the photographed morning nothing changes, so the photograph, sunrise and sunset stay; above it the path is bent to end where it should.
+// Its place round the horizon stays the painted one.
+inline V3 sun_dir(float hour, float noon = 0.f) {
+    const V3 d = world(enu((hour - kNoon) * 15.f * kDeg, declination()));
+    if (noon <= 0.f) return d;
+    static const float top = std::asin(-world(enu(0.f, declination())).y);
+    const float low = kPhotoEl * kDeg, el = std::asin((std::max)(-1.f, (std::min)(1.f, -d.y)));
+    if (el <= low) return d;
+    const float r = ((std::max)(noon, low + .02f) - low) / (top - low), x = (el - low) / (top - low);
+    const float to = low + (top - low) * x / (1.f + (1.f / r - 1.f) * x);
+    const float k = std::cos(to) / (std::max)(1e-4f, std::cos(el));
+    return {d.x * k, -std::sin(to), d.z * k};
+}
 inline V3 moon_dir(float hour) { return world(enu((hour - kNoon) * 15.f * kDeg + kPi, -declination())); }
 inline V3 pole() { return world({0.f, std::cos(kLat * kDeg), std::sin(kLat * kDeg)}); }   // the stars turn round it
 inline float star_turn(float hour) { return (hour - kNoon) * 15.f * kDeg; }
@@ -222,7 +236,7 @@ struct Sky {
 };
 
 // The raw sky (not yet exposed) toward d, sun and moon both, with the eye at the bottom of the air.
-inline V3 radiance(const Tables& tb, V3 d, V3 sun, V3 moon) {
+inline V3 radiance(const Tables& tb, V3 d, V3 sun, V3 moon, float moonlight = 1.f) {
     const Air& a = tb.air;
     const float r = a.bottom + a.eye, mu = -d.y;
     const bool ground = mu < 0 && r * r * (mu * mu - 1.f) + a.bottom * a.bottom >= 0;
@@ -245,7 +259,7 @@ inline V3 radiance(const Tables& tb, V3 d, V3 sun, V3 moon) {
         const V3 sc = rs + v3(ms);
         const float mus = dot(zen, sun), mum = dot(zen, moon);
         const V3 S = (tb.T(hh, mus) * (rs * prs + v3(ms * pms)) + tb.Psi(hh, mus) * sc) +
-                     (tb.T(hh, mum) * (rs * prm + v3(ms * pmm)) + tb.Psi(hh, mum) * sc) * kMoonTint * kMoon;
+                     (tb.T(hh, mum) * (rs * prm + v3(ms * pmm)) + tb.Psi(hh, mum) * sc) * kMoonTint * (kMoon * moonlight);
         const V3 step = vexp(e * -dt);
         L = L + thr * (S - S * step) / e;
         thr = thr * step;
@@ -287,15 +301,17 @@ inline float calibrate(const Tables& tb) {
 
 // One hour, one weather (haze: the Mie density's multiplier). k_photo: calibrate() of the clear air; a_photo: the
 // adaptation light at the photographed hour.
-inline void bake(const Tables& tb, float hour, float k_photo, float a_photo, Sky& out) {
+// moon: where it really stands and how bright; without it the full one across from the sun.
+struct Moon { V3 dir{0.f, -1.f, 0.f}; float light = 1.f; bool real = false; };
+inline void bake(const Tables& tb, float hour, float k_photo, float a_photo, Sky& out, const Moon& moon = {}, float noon = 0.f) {
     out.hour = hour;
     out.haze = tb.haze;
-    out.sun = sun_dir(hour);
-    out.moon = moon_dir(hour);
+    out.sun = sun_dir(hour, noon);
+    out.moon = moon.real ? moon.dir : moon_dir(hour);
     std::vector<V3> raw(kSW * kSH);
     for (int j = 0; j < kSH; ++j) {
         const float el = sky_el((j + .5f) / kSH);
-        for (int i = 0; i < kSW; ++i) raw[j * kSW + i] = radiance(tb, from((i + .5f) / kSW * 2.f * kPi, el), out.sun, out.moon);
+        for (int i = 0; i < kSW; ++i) raw[j * kSW + i] = radiance(tb, from((i + .5f) / kSW * 2.f * kPi, el), out.sun, out.moon, moon.light);
     }
     V3 amb = v3(0), ring = v3(0);
     float wa = 0, wr = 0;
@@ -323,22 +339,26 @@ inline void bake(const Tables& tb, float hour, float k_photo, float a_photo, Sky
     out.ring = ring * k;
     // the light of the sun and the moon reaching the eye (exposed: per steradian of the disc, the shader scales it)
     out.sun_c = tb.T(tb.air.eye, -out.sun.y) * k;
-    out.moon_c = tb.T(tb.air.eye, -out.moon.y) * kMoonTint * (kMoon * k);
+    out.moon_c = tb.T(tb.air.eye, -out.moon.y) * kMoonTint * (kMoon * k * moon.light);
 }
 
 // The worker: the render thread asks (want) for an hour and a haze and takes (take) the sky when it is ready; the
 // tables of the clear air and the photographed hour are made once, first.
 class Baker {
 public:
-    void want(float hour, float haze) {
+    void want(float hour, float haze, const Moon& moon = {}, float noon = 0.f) {
         std::lock_guard<std::mutex> lk(mx_);
-        if (std::fabs(hour - want_hour_) < 1e-4f && std::fabs(haze - want_haze_) < 1e-4f) return;
+        if (std::fabs(hour - want_hour_) < 1e-4f && std::fabs(haze - want_haze_) < 1e-4f && std::fabs(noon - want_noon_) < 1e-4f && dot(moon.dir, want_moon_.dir) > .99995f &&
+            std::fabs(moon.light - want_moon_.light) < .02f && moon.real == want_moon_.real) return;
+        want_moon_ = moon;
         want_hour_ = hour;
         want_haze_ = haze;
+        want_noon_ = noon;
         dirty_ = true;
         if (!started_) {
             started_ = true;
-            std::thread([this] { run(); }).detach();
+            // (once: without it the painted sky stays)
+            shortage::spare(shortage::Sky, [this] { std::thread([this] { shortage::spare(shortage::Sky, [this] { run(); }); }).detach(); });
         }
         cv_.notify_one();
     }
@@ -357,7 +377,7 @@ public:
         return true;
     }
     // the whole work at once, on this thread (tests)
-    static void once(float hour, float haze, Sky& out, Sky* at_photo = nullptr) {
+    static void once(float hour, float haze, Sky& out, Sky* at_photo = nullptr, float noon = 0.f) {
         Tables clear;
         clear.build(1.f);
         const float k = calibrate(clear);
@@ -366,11 +386,11 @@ public:
         const float a = adapt_light(clear, p.amb * (1.f / p.exposure), p.sun);
         bake(clear, kPhotoHour, k, a, p);
         if (at_photo) *at_photo = p;
-        if (std::fabs(haze - 1.f) < 1e-4f) bake(clear, hour, k, a, out);
+        if (std::fabs(haze - 1.f) < 1e-4f) bake(clear, hour, k, a, out, {}, noon);
         else {
             Tables t;
             t.build(haze);
-            bake(t, hour, k, a, out);
+            bake(t, hour, k, a, out, {}, noon);
         }
     }
 
@@ -391,13 +411,16 @@ private:
         Tables weather;
         float built = -1.f;
         for (;;) {
-            float hour, haze;
+            float hour, haze, noon;
+            Moon moon;
             {
                 std::unique_lock<std::mutex> lk(mx_);
                 cv_.wait(lk, [this] { return dirty_; });
                 dirty_ = false;
                 hour = want_hour_;
                 haze = want_haze_;
+                noon = want_noon_;
+                moon = want_moon_;
             }
             const Tables* tb = &clear;
             if (std::fabs(haze - 1.f) > .01f) {
@@ -405,7 +428,7 @@ private:
                 tb = &weather;
             }
             Sky s;
-            bake(*tb, hour, k, a, s);
+            bake(*tb, hour, k, a, s, moon, noon);
             std::lock_guard<std::mutex> lk(mx_);
             ready_ = std::move(s);
             fresh_ = true;
@@ -414,7 +437,8 @@ private:
     std::mutex mx_;
     std::condition_variable cv_;
     bool started_ = false, dirty_ = false, fresh_ = false, photo_ready_ = false;
-    float want_hour_ = -100.f, want_haze_ = -100.f;
+    float want_hour_ = -100.f, want_haze_ = -100.f, want_noon_ = 0.f;
+    Moon want_moon_;
     Sky ready_, photo_;
 };
 
@@ -428,13 +452,26 @@ inline float overcast(float rain, float snow) {
     const float s = (std::max)(rain, snow);
     return smooth(0.f, .08f, s) * (.55f + .45f * (std::min)(1.f, s / .6f));
 }
+// A few clouds are the photograph's; from half the sky on they close.
+inline float dull(float cloud) { return smooth(.38f, .92f, cloud); }
 inline float haze_of(float ov) { return 1.f + 3.f * ov; }   // (the Mie density: the air thickens under cloud)
 // The photograph's share: whole around its own hour in clear weather, none an hour and a half away or under cloud.
 inline float photo_share(float hour, float ov) {
     return (1.f - smooth(.35f, 1.4f, std::fabs(hour - kPhotoHour))) * (1.f - smooth(.05f, .35f, ov));
 }
+// What one sees of thick fog: light from everywhere, whatever way one looks. By day it is bright.
+inline V3 fog_light(const Sky& now, float rain, const Moon& real) {
+    const V3 moon = real.real ? real.dir : moon_dir(now.hour);
+    const float up = elevation(now.sun), above = lum(now.amb) * 2.f + lum(now.sun_c) * .6f * (std::max)(0.f, -now.sun.y) + lum(now.moon_c) * .3f * (std::max)(0.f, -moon.y);
+    const float l = .70f * (1.f - std::exp(-above * .50f)) * (1.f - .25f * rain), low = 1.f - smooth(.02f, .30f, up);
+    return (V3{.965f, 1.f, 1.03f} * (1.f - low) + V3{1.07f, .985f, .90f} * low) * l;
+}
 struct Look {
     float hour = 12.f, rain = 0.f, snow = 0.f, lamps = 0.f, seconds = 0.f;
+    float cloud = 0.f;                         // a dull sky without rain
+    float noon = 0.f;                          // as for sun_dir
+    float clouds = 1.f, which = 0.f;           // how many of the photograph's clouds are there, and another part of them for every number
+    Moon moon;
 };
 // now: the baked sky nearest the hour; then: the photographed hour's. u: uAtm[15]; haze: uAtmHaze (rgb the haze's
 // colour over the photographed hour's, w 1). The sun, the moon and the stars are where they were for the air baked (a
@@ -442,9 +479,9 @@ struct Look {
 inline void uniforms(const Sky& now, const Sky& then, const Look& l, float u[15][4], float haze[4]) {
     auto put = [&](int i, V3 v, float w) { u[i][0] = v.x; u[i][1] = v.y; u[i][2] = v.z; u[i][3] = w; };
     const float hour = now.hour >= 0.f ? now.hour : l.hour;
-    const float ov = overcast(l.rain, l.snow), snowy = l.snow / (std::max)(1e-4f, l.rain + l.snow);
+    const float ov = (std::max)(overcast(l.rain, l.snow), dull(l.cloud)), snowy = l.snow / (std::max)(1e-4f, l.rain + l.snow);
     const float share = photo_share(hour, ov);
-    const V3 sun = sun_dir(hour), moon = moon_dir(hour);
+    const V3 sun = now.hour >= 0.f ? now.sun : sun_dir(hour, l.noon), moon = l.moon.real ? l.moon.dir : moon_dir(hour);
     const float se = elevation(sun), me = elevation(moon);
     const float night = smooth(-.03f, -.15f, se);
     put(0, {1.f, share, ov}, snowy);
@@ -455,7 +492,7 @@ inline void uniforms(const Sky& now, const Sky& then, const Look& l, float u[15]
     put(5, now.amb, star_turn(hour));
     put(6, then.amb, .035f * l.lamps);
     put(7, then.sun_c, (std::min)(1.f, l.rain * 1.2f + ov * .3f));
-    put(8, {kPhotoSun[0], kPhotoSun[1], kPhotoSun[2]}, 0.f);
+    put(8, {kPhotoSun[0], kPhotoSun[1], kPhotoSun[2]}, l.which);
     // the overcast's underside: a share of all the light above it, greyer and darker in rain, white in snow
     const float above = lum(now.amb) * 2.f + lum(now.sun_c) * .6f * (std::max)(0.f, -sun.y) +
                         lum(now.moon_c) * .3f * (std::max)(0.f, -moon.y);
@@ -472,7 +509,7 @@ inline void uniforms(const Sky& now, const Sky& then, const Look& l, float u[15]
     put(9, clampv(land, .003f, 4.f), 0.f);
     put(10, deck, 0.f);
     put(11, pole(), 0.f);
-    put(12, {kPhotoAz0, kPhotoElTop, kPhotoElBot}, 0.f);
+    put(12, {kPhotoAz0, kPhotoElTop, kPhotoElBot}, l.clouds);
     put(13, {kLand[0], kLand[1], kLand[2]}, kLand[3]);
     put(14, {kCloudMean[0], kCloudMean[1], kCloudMean[2]}, 0.f);
     // the haze of the distance: the sky's lowest band now over then; under cloud the deck's

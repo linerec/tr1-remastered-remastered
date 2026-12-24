@@ -27,11 +27,19 @@ struct Map {
 };
 struct Uniforms {
     GLint time = -1, pairs = -1, lamps = -1, info = -1;
-    GLint shower=-1, cars=-1, car_ext=-1, project=-1, snow=-1;
+    GLint shower=-1, cars=-1, car_ext=-1, car_lamp=-1, project=-1, snow=-1;
     GLint lying=-1, snowmap=-1, snowo=-1;   // home_snow.inl
     GLint atm=-1;   // home_sky.inl
+    GLint glow=-1;  // city_game.h her_light()
+    GLint dry=-1, drys=-1;   // home_rain.inl rk_dry()
+    GLint over=-1, over_at=-1;   // and rk_under()
     void locate(GLuint q) {
         atm=g.GetUniformLocation(q,"uAtmHaze");
+        glow=g.GetUniformLocation(q,"uCityGlow");
+        dry=g.GetUniformLocation(q,"uDry[0]");
+        drys=g.GetUniformLocation(q,"uDryN");
+        over=g.GetUniformLocation(q,"uOver");
+        over_at=g.GetUniformLocation(q,"uOverAt");
         shower=g.GetUniformLocation(q,"uShowers");
         snow=g.GetUniformLocation(q,"uSnowAir");
         lying=g.GetUniformLocation(q,"uSnowFall");
@@ -39,6 +47,7 @@ struct Uniforms {
         snowo=g.GetUniformLocation(q,"uSnowMapO");
         cars=g.GetUniformLocation(q,"uHomeCar[0]");
         car_ext=g.GetUniformLocation(q,"uHomeCarExt[0]");
+        car_lamp=g.GetUniformLocation(q,"uHomeCarLamp[0]");
         project=g.GetUniformLocation(q,"uHomeProj");
         time = g.GetUniformLocation(q, "uHomeTime");
         pairs = g.GetUniformLocation(q, "uHomePair[0]");
@@ -49,17 +58,20 @@ struct Uniforms {
 daylight::Light light = {};
 struct Frame {
     weather::Fall rain{};
-    float snowfall=0, cover=0;
+    float gold=-1;   // home_tone.h: what tick() said
+    float snowfall=0, cover=0, pools=0, mist=0;
     float lie[4]={};   // home_snow.inl: lying 0..1, falling 0..1, -, the snow map is bound
     float atm[4]={1.f,1.f,1.f,0.f};   // home_sky.inl: the haze's colour by the hour and the weather
     int cars=0;
     float engine[weather::visible*2][4]={};
     float engine_ext[weather::visible][4]={};
+    float engine_lamp[weather::visible*2][4]={};
     float seconds=0;
     void traffic(const float* eye) {
         cars=0;
         if(!eye)return;
-        const auto fleet=weather::channel().read();
+        const float share=g_base ? float(*reinterpret_cast<const int32_t*>(g_base+tr1::RVA_FRAME_FRAC))/256.f : 1.f;
+        const auto fleet=weather::drawn(weather::channel().read(),share);
         const bool lit = (light.lamps>0 || rain.rate>0 || rain.wet>0);
         float dist[weather::visible]={};
         for(int i=0;i<fleet.count;++i){
@@ -75,10 +87,16 @@ struct Frame {
                 dist[j]=dist[j-1];
                 memcpy(engine[2*j],engine[2*j-2],2*sizeof engine[0]);
                 memcpy(engine_ext[j],engine_ext[j-1],sizeof engine_ext[0]);
+                memcpy(engine_lamp[2*j],engine_lamp[2*j-2],2*sizeof engine_lamp[0]);
                 --j;
             }
             dist[j]=d;
-            const float pose[]={c.x,c.y,c.z,c.brake}, axis[]={c.dx,c.dz,c.halfTrack,c.length};
+            float f[4], r[4];
+            weather::lamps_of(c,0,f);
+            weather::lamps_of(c,1,r);
+            const float pose[]={c.x+c.dz*f[3],c.y+f[0],c.z-c.dx*f[3],c.brake}, axis[]={c.dx,c.dz,f[1],f[2]},
+                        tail[2][4]={{r[0]-f[0],r[1],r[2],r[3]-f[3]},{f[0],0,0,0}};
+            memcpy(engine_lamp[j*2],tail,sizeof tail);
             memcpy(engine[j*2],pose,sizeof pose);
             memcpy(engine[j*2+1],axis,sizeof axis);
             weather::pack_car_lamp_ext(c, engine_ext[j]);
@@ -110,18 +128,37 @@ struct Frame {
     }
     void apply(GLuint q, const Uniforms& u, const Map& map, float inside) const {
         if (u.time < 0) return;
-        const float t[4] = {light.night, light.amber, light.lamps, light.hour};
+        const bool all=gold==3.f && tone::always();      // the old look of a level that is neutral now: the shaders have to turn it at noon, too
+        const float t[4] = {all ? (std::max)(light.night,1e-5f) : light.night, light.amber, light.lamps, light.hour};
         g.ProgramUniform4fv(q, u.time, 1, t);
         if (u.atm >= 0) g.ProgramUniform4fv(q, u.atm, 1, atm);
-        const float weather[4]={rain.rate,rain.wet,seconds,float(cars)};
+        // Kingsmere's rooms: boxes the weather stays out of. Whoever is in one still sees the rain through the window.
+        static float room[32][4];
+        bool within=false;
+        int dry_rooms=city::rooms_dry(room,6,&within);
+        dry_rooms+=home_gate::dry(room+4*dry_rooms,8-dry_rooms);     // the passage of the caves' entrance on the hill
+        const float rooms[4]={float(dry_rooms),0.f,0.f,0.f};
+        if(u.drys>=0)g.ProgramUniform4fv(q,u.drys,1,rooms);
+        if(u.dry>=0 && rooms[0]>0.f)g.ProgramUniform4fv(q,u.dry,4*GLsizei(rooms[0]),room[0]);
+        if(u.over>=0 && u.over_at>=0) {
+            GLuint tex=0;
+            float at[4]={};
+            const GLint unit=69;                         // where the city has it bound
+            if(!city::overhead(tex,at)) memset(at,0,sizeof at);
+            g.ProgramUniform1iv(q,u.over,1,&unit);
+            g.ProgramUniform4fv(q,u.over_at,1,at);
+        }
+        const float open=within ? 1.f : 1.f-city::shelter(), weather[4]={rain.rate*open,rain.wet*open,seconds,float(cars)};
         if(u.shower>=0)g.ProgramUniform4fv(q,u.shower,1,weather);
-        const float flakes[4]={snowfall,cover,0.f,0.f};
+        if(u.glow>=0)g.ProgramUniform4fv(q,u.glow,1,city::her_light());
+        const float flakes[4]={snowfall,cover,pools*open,mist*open};
         if(u.snow>=0)g.ProgramUniform4fv(q,u.snow,1,flakes);
         if(u.lying>=0){const float s[4]={lie[0],lie[1],seconds,lie[3]};g.ProgramUniform4fv(q,u.lying,1,s);}
         if(u.cars>=0 && cars)g.ProgramUniform4fv(q,u.cars,2*cars,engine[0]);
         if(u.car_ext>=0 && cars)g.ProgramUniform4fv(q,u.car_ext,cars,engine_ext[0]);
-        if (light.night == 0.f && rain.wet<=0 && rain.rate<=0 && cars==0) return;
-        const float data[4] = {float(map.bulbs), float(count), inside, 0.f};
+        if(u.car_lamp>=0 && cars)g.ProgramUniform4fv(q,u.car_lamp,2*cars,engine_lamp[0]);
+        if (!all && light.night == 0.f && rain.wet<=0 && rain.rate<=0 && pools<=0 && mist<=0 && cars==0) return;
+        const float data[4] = {float(map.bulbs), float(count), inside, gold};
         if (u.info >= 0) g.ProgramUniform4fv(q, u.info, 1, data);
         if (u.pairs >= 0 && light.lamps > 0.f) g.ProgramUniform4fv(q, u.pairs, 5, map.pairs[0]);
         if (u.lamps >= 0 && count) g.ProgramUniform4fv(q, u.lamps, count, lamps[0]);
@@ -135,6 +172,12 @@ uniform vec4 uHomeTime; // night, amber, street lights, hour
 uniform vec4 uShowers; // rain, road film, seconds, number of powered vehicles
 uniform vec4 uHomeCar[12]; // position and braking, then XZ heading and lamp offsets
 uniform vec4 uHomeCarExt[6]; // lamp_mask (bits 0..3 fl/fr/rl/rr), beam_mul, hazard, twin_lamps
+uniform vec4 uHomeCarLamp[12]; // the tail lamps against those in front: lower by, half their distance, how far behind, to the right; then the front ones' height
+// uHomeCar has the front lamps; at the other end they sit elsewhere.
+void rk_tail(int i, inout vec4 c, inout vec4 b) {
+    vec4 t=uHomeCarLamp[2*i];
+    c.xz+=t.w*vec2(b.y,-b.x); c.y+=t.x; b.zw=t.yz;
+}
 uniform vec4 uAtmHaze; // the sky by the hour (home_sky.inl): rgb the haze over the photographed hour's, w on
 float rk_driving() { return max(uHomeTime.z,smoothstep(.04,.6,uShowers.x)); }
 vec3 rk_horizon(vec3 c) {
@@ -147,20 +190,12 @@ vec3 rk_horizon(vec3 c) {
 // Before the room's normal lighting, so that specular highlights, the
 // flashlight and the actual lamps can still add light after sunset.
 const char* const surface = R"GLSL(
-uniform vec4 uHomeInfo; // bulb layer, local lights, camera indoors
+uniform vec4 uHomeInfo; // bulb layer, local lights, camera indoors, the golden hour (home_tone.h)
 uniform vec4 uHomeLamp[12];
 uniform sampler3D uFogAir;
 uniform vec4 uFogO;
 uniform vec4 uFogE;
 float rk_inside(vec3 p) {
-    // The Rust & Rain has a mesh ceiling in an outdoor room. Match the
-    // interior of _shell in layby_inn, faded across the carriage entrance.
-    if (uHomeInfo.x > .5 && p.y > -1100. && p.y < 2770.) {
-        vec2 b = p.xz / 1024.;
-        if (b.x > -10.1 && b.x < 5.1 && b.y > 167.93 && b.y < 180.08) return .94;
-        if (b.x > -6. && b.x < -3. && b.y > 167. && b.y <= 167.93)
-            return .94 * smoothstep(167.,167.93,b.y);
-    }
     if (uFogE.y < .5) return uHomeInfo.z;
     ivec3 c = ivec3(floor((p-uFogO.xyz) / vec3(1024.,128.,1024.) + vec3(0.,.5,0.)));
     if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(uFogN.xyz+.5)))) return 0.;
@@ -180,6 +215,7 @@ vec3 rk_beam(vec3 p, vec3 normal, bool actor) {
         int mask=int(ext.x+.5);
         float hz=ext.z*step(.5,fract(uShowers.z*2.2));
         if(drv<=.001 && hz<=.001) continue;
+        if(dot(p.xz-c.xz,b.xy)<0.) rk_tail(i,c,b);
         vec3 d=p-c.xyz;
         vec2 side=vec2(b.y,-b.x);
         float along=dot(d.xz,b.xy);
@@ -188,6 +224,7 @@ vec3 rk_beam(vec3 p, vec3 normal, bool actor) {
         float maxReach=(along>0. ? 6650.*ext.y : 1460.);
         if (reach < -32. || reach > maxReach) continue;
         float len=max(0.,reach);
+        if(along>0.) d.y+=uHomeCarLamp[2*i+1].x*min(1.,len/1100.);       // from high up it is dipped the more, and meets the road where the others do
         float spread=along>0. ? 154.+.265*len : 210.+.53*len;
         float cut=smoothstep(-140.-len*.035,36.,d.y);
         float facing=actor?1.:.34+.66*max(0.,dot(normal,normalize(vec3(-b.x*sign(along),-.4,-b.y*sign(along)))));
@@ -218,6 +255,7 @@ vec3 rk_lenses(vec3 base, vec3 p) {
         int mask=int(ext.x+.5);
         float hz=ext.z*step(.5,fract(uShowers.z*2.2));
         if(drv<=.001 && hz<=.001) continue;
+        if(dot(p.xz-c.xz,b.xy)<0.) rk_tail(i,c,b);
         vec3 d=p-c.xyz;
         float along=dot(d.xz,b.xy);
         float gap=abs(along)-b.w;
@@ -239,13 +277,38 @@ vec3 rk_lenses(vec3 base, vec3 p) {
     return base;
 }
 
+uniform vec4 uCityGlow;     // the light on her in Kingsmere, reckoned where she stands
+// What was taken out of the light baked into the ground (home_tone.h): of the country's sun and shade so much; the coast and the hill had
+// suns of several hues, orange beside white, and a neutral shade: there each hue was pressed together (kPressed) and is drawn apart again.
+// A room says how much of its light is sun, of what colour, and how much of it lies under fresh snow.
+vec3 rk_sunny = vec3(.5), rk_sunlight = vec3(1.,.917,.797);
+float rk_golden = 1.;
+vec3 rk_gold(vec3 world, bool actor) {
+    if (actor) return vec3(1.17,1.,.68);
+    if (world.x > 135680. && world.z < 108544.) {
+        const vec3 lum = vec3(.2126,.7152,.0722);
+        vec3 s = max(rk_sunlight / max(max(rk_sunlight.r, rk_sunlight.g), max(rk_sunlight.b, 1e-4)), vec3(1e-3));
+        vec3 o = pow(s, vec3(1./.15));
+        o *= dot(s, lum) / max(dot(o, lum), 1e-4);
+        return mix(vec3(1.), clamp(o / s, vec3(1.,.85,.25), vec3(1.6,1.05,1.)), rk_sunny);
+    }
+    return mix(vec3(1.1325,1.0224,.7353), vec3(1.1221,.9869,.700), rk_sunny);
+}
 vec3 rk_local_light(vec3 world, vec3 normal, bool actor) {
-    float dark = uHomeTime.x;
+    if (actor && uCityGlow.w > .5 && world.z > 499712.) return uCityGlow.rgb;
     float roof = rk_inside(world + normal*96.);
+    // The cave beside the mountain's tunnel is the next stage's (stage_gate.cpp): Home's hour ends in the tunnel.
+    float dark = uHomeTime.x;
+    if (roof > .5 && uHomeInfo.x > .5 && world.z > -20480. && world.z < 24576. && world.x > 61440. && world.y < -14080.)
+        dark *= smoothstep(150.*1024., 154.*1024., world.x);
     vec3 night = actor ? vec3(.235,.294,.408) : vec3(.105,.149,.254);
     vec3 ambient = mix(vec3(1.), mix(night, vec3(.89,.75,.60), roof), dark);
     float sun = actor ? .55 : clamp((uHomeTime.w < 12. ? normal.x : -normal.x) - normal.y*.42,0.,1.);
-    ambient += uHomeTime.y * (1.-roof) * vec3(.51*sun,.145*sun,-.128);
+    // By day the light is white, in the data too; in its hours the gold comes back by what was taken out (home_tone.h).
+    float tone = uHomeInfo.w, gold = tone > 1.5 ? tone-2. : tone;
+    bool turned = tone > 1.5 || (actor && tone >= 0.);
+    ambient += uHomeTime.y * (turned ? gold : 1.) * (1.-roof) * vec3(.51*sun,.145*sun,-.128);
+    if (turned && gold > 0.) ambient *= mix(vec3(1.), rk_gold(world, actor), gold*rk_golden*(1.-roof));
     float bright = 0.;
     for (int i=0; i<int(uHomeInfo.y); ++i) {
         vec3 ray = uHomeLamp[i].xyz - world;

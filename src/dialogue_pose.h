@@ -47,7 +47,11 @@ inline bool direction(const char* id, Pose& out) {
         {"caught",  { .12f,-.08f,.91f,-.24f,.08f,-2, 1, 1,0,1}},
         {"wince",   { .17f,-.24f,-.36f,.73f,-.37f,-3, 2, 2,-1,2}},
         {"puzzle",  {-.13f,-.08f,.65f,.04f,-.26f,-1,-2, 3,0,1}},
-        {"amused",  {-.13f, .04f, .72f,.09f, .79f,  0, 0, 0, 1, 0}}
+        {"amused",  {-.13f, .04f, .72f,.09f, .79f,  0, 0, 0, 1, 0}},
+        // Eyes alone, for a lens that sees nothing else: the head stays as "engage" left it.
+        {"eyes_up",   { .02f,1.35f,.34f,-.22f,.02f, 2,-3,-2, 6,-3}},
+        {"eyes_shut", { .02f,-.20f,.16f,2.8f,.03f, 2,-3,-2, 6,-3}},        // quite: 6.5 units lie between the rims, the lids follow for three quarters
+        {"eyes_level",{ .00f, .00f,.30f,-.04f,.06f, 2,-3,-2, 6,-3}}
     };
     for(const auto& m:marks) if(std::strcmp(id,m.id)==0){out=m.p;return true;}
     return false;

@@ -17,9 +17,10 @@
 #include <cstdlib>
 
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 constexpr int kMaxItems = 2048;
@@ -41,8 +42,8 @@ double g_kick = 1.0;
 int g_logged = 0;
 
 // --- the shot hooks ---
-FireFn g_orig_fire = nullptr;
-SpheresFn g_orig_spheres = nullptr;
+eng::Orig<FireFn> g_orig_fire;
+eng::Orig<SpheresFn> g_orig_spheres;
 bool g_hooks_tried = false;
 uint8_t* g_fire_target = nullptr;   // while FireWeapon runs
 int g_fire_best = -1;
@@ -155,10 +156,11 @@ void shot_to_air(int weapon, int result, uint8_t* target, const int16_t* angles,
     }
     if (reach < 0.0) reach = 0.0;
     // the muzzle
-    const bool left = weapon != 4 && ret == reinterpret_cast<uintptr_t>(g_base + tr1::RVA_FIRE_RET_LEFT);
+    const bool both_hands = tr1::two_handed(weapon);         // the shotgun, and the second game's M16
+    const bool left = !both_hands && ret == reinterpret_cast<uintptr_t>(g_base + tr1::RVA_FIRE_RET_LEFT);
     const int32_t* j = reinterpret_cast<const int32_t*>(lara + tr1::ITEM_JOINT_MATRICES +
                                                         (left ? tr1::JOINT_HAND_L : tr1::JOINT_HAND_R) * tr1::JOINT_STRIDE);
-    static const double kAlong[5] = {0.0, 155.0, 155.0, 180.0, 285.0}, kAcross[5] = {0.0, 55.0, 55.0, 55.0, 0.0};
+    static const double kAlong[6] = {0.0, 155.0, 155.0, 180.0, 285.0, 285.0}, kAcross[6] = {0.0, 55.0, 55.0, 55.0, 0.0, 0.0};
     const double base[3] = {static_cast<double>(lx), static_cast<double>(ly), static_cast<double>(lz)};
     double m[3];
     for (int k = 0; k < 3; ++k)
@@ -168,15 +170,15 @@ void shot_to_air(int weapon, int result, uint8_t* target, const int16_t* angles,
     const double r2 = rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2];
     const bool hand_ok = (j[3] | j[7] | j[11]) != 0 && along > -50.0 && r2 - along * along < 450.0 * 450.0;
     if (!hand_ok)   // (no hand drawn yet, or a pose far off the shot: in front of her chest instead)
-        for (int k = 0; k < 3; ++k) m[k] = base[k] + (k == 1 ? -tr1::GUN_HEIGHT : 0) + d[k] * (weapon == 4 ? 330.0 : 150.0);
+        for (int k = 0; k < 3; ++k) m[k] = base[k] + (k == 1 ? -tr1::GUN_HEIGHT : 0) + d[k] * (both_hands ? 330.0 : 150.0);
     const double end = reach - ((m[0] - s.x) * d[0] + (m[1] - s.y) * d[1] + (m[2] - s.z) * d[2]);
     const float fm[3] = {static_cast<float>(m[0]), static_cast<float>(m[1]), static_cast<float>(m[2])};
     const float fd[3] = {static_cast<float>(d[0]), static_cast<float>(d[1]), static_cast<float>(d[2])};
-    gunfire_air(weapon, fm, fd, static_cast<float>(end > 0.0 ? end : 0.0));
+    gunfire_air(weapon == 5 ? 3 : weapon, fm, fd, static_cast<float>(end > 0.0 ? end : 0.0));    // (the M16's cartridges: as the uzis')
     if (g_air_logged < 8) {
         ++g_air_logged;
         log("hitfx: shot for the air: gun %d (%s), muzzle %.0f %.0f %.0f (%s), dir %.3f %.3f %.3f (%s), %.0f units%s",
-            weapon, weapon == 4 ? "shotgun" : (left ? "left" : "right"), m[0], m[1], m[2], hand_ok ? "hand" : "chest",
+            weapon, both_hands ? "both hands" : (left ? "left" : "right"), m[0], m[1], m[2], hand_ok ? "hand" : "chest",
             d[0], d[1], d[2], from_matrix ? "matrix" : "arm angles", end, result == 1 ? " (hit)" : "");
     }
 }
@@ -184,7 +186,7 @@ void shot_to_air(int weapon, int result, uint8_t* target, const int16_t* angles,
 int __fastcall fire_hook(int weapon, uint8_t* target, uint8_t* src, int16_t* angles) {
     const int16_t hp0 = target ? *reinterpret_cast<int16_t*>(target + tr1::ITEM_HITPOINTS) : 0;
     const uintptr_t ret = reinterpret_cast<uintptr_t>(_ReturnAddress());   // (the hook is jumped to: the caller's)
-    if (VehicleShotFn intercept = hitfx_vehicle_interceptor()) {
+    if (VehicleShotFn intercept = eng::two() ? nullptr : hitfx_vehicle_interceptor()) {
         bool caught = false;
         __try {
             caught = intercept(weapon, target, src, angles, ret);
@@ -197,7 +199,7 @@ int __fastcall fire_hook(int weapon, uint8_t* target, uint8_t* src, int16_t* ang
     g_fire_best = -1;
     const int r = g_orig_fire(weapon, target, src, angles);
     g_fire_target = nullptr;
-    if (r != 0 && weapon >= 1 && weapon <= 4 && gunfire_air_wanted()) {
+    if (r != 0 && weapon >= 1 && weapon <= (eng::two() ? 5 : 4) && gunfire_air_wanted()) {
         __try {
             shot_to_air(weapon, r, target, angles, ret);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -303,12 +305,14 @@ bool shot_hooks_install() {
         return false;
     }
     g_orig_spheres = reinterpret_cast<SpheresFn>(os);
+    eng::also(tr1::RVA_GET_SPHERES, reinterpret_cast<void*>(&spheres_hook), g_orig_spheres, "GetSpheres");
     if (!install_entry_hook(g_base + tr1::RVA_FIRE_WEAPON, fire_bytes, sizeof(fire_bytes), 6,
                             reinterpret_cast<void*>(&fire_hook), &of)) {
         log("hitfx: FireWeapon hook not in place");
         return false;   // the GetSpheres hook stays, passing everything through
     }
     g_orig_fire = reinterpret_cast<FireFn>(of);
+    eng::also(tr1::RVA_FIRE_WEAPON, reinterpret_cast<void*>(&fire_hook), g_orig_fire, "FireWeapon");
     return true;
 }
 
@@ -332,6 +336,6 @@ int hit_marker() {
     return 0;
 }
 
-Mod hitfx_mod = {"hitfx", "Hit Feedback (crosshair marker, shotgun kick)", hitfx_init, nullptr, hitfx_post, nullptr, false, false};
+Mod hitfx_mod = {"hitfx", "Hit Feedback (crosshair marker, shotgun kick)", hitfx_init, nullptr, hitfx_post, nullptr, false, false, BOTH_GAMES};
 
 }  // namespace trmod

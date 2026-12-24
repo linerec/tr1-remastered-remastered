@@ -27,6 +27,7 @@
 #include "common.h"
 #include "editor.h"
 #include "game_tr1.h"
+#include "home_furniture.h"
 #include "map_core.h"
 #include "testctl.h"
 #include "weather.h"
@@ -93,7 +94,7 @@ std::string fmt(const char* f, ...) {
 // ------------------------------------------------------------------------------------------------ settings
 struct Cfg {
     bool enabled = true;
-    UINT key = VK_F8;
+    UINT key = VK_F8, film_key = VK_F10;
     bool backquote = true;   // ` switches it as well (the debug watcher's old key)
     double speed = 6144.0;   // units a second
     double sens = 0.12;      // degrees of turn a pixel of mouse
@@ -515,10 +516,10 @@ DWORD WINAPI ui_thread(LPVOID) {
             if (g_prompt_want) {
                 g_prompt_want = false;
                 open = true;
-                summary = g_prompt_summary;
+                summary.swap(g_prompt_summary);
             }
         }
-        if (open && !testctl::background_window() && !g_prompt_wnd.load()) prompt_open(summary);
+        if (open && !testctl::background_window() && !g_prompt_wnd.load()) shortage::spare(shortage::Pages, [&] { prompt_open(summary); });
         HWND pw = g_prompt_wnd.load();
         if (pw && !g_on.load()) DestroyWindow(pw);
     }
@@ -676,7 +677,7 @@ int find_room(int x, int y, int z, int from) {
 // visited (which can be hundreds of blocks away). Do not turn void into
 // a pickable sector or move the camera itself.
 int aerial_room(int x,int y,int z,int previous) {
-    if (g_level!=0 || g_L.rooms.size()!=253) return previous;
+    if (g_level!=0 || g_L.rooms.size()<253) return previous;
     if (y>=-12000) {   // inside a house or a hedge: the room it was entered from, until that is well behind
         const trmap::Room* r=room_at(previous);
         if (r && x>r->x-2048 && x<r->x+(r->nx+2)*1024 && z>r->z-2048 && z<r->z+(r->nz+2)*1024) return previous;
@@ -1135,6 +1136,20 @@ void build_overlay() {
         box_faces(g, c, kColStaticFace);
         box_lines(g.lines, c, kColStatic);
         ++st.statics;
+    }
+    // The same solids used for augmented Home furniture on the game thread.
+    if (g_level == 0) {
+        const unsigned mask = furniture::shown().load();
+        for (const auto& b : furniture::kBoxes) {
+            if (!(mask & b.part) || b.x0 > cx+reach || b.x1 < cx-reach || b.z0 > cz+reach || b.z1 < cz-reach) continue;
+            const double lo[3] = {double(b.x0), double(b.top), double(b.z0)};
+            const double hi[3] = {double(b.x1), double(b.floor), double(b.z1)};
+            double c[8][3];
+            aabb_corners(lo, hi, c);
+            box_faces(g, c, kColStaticFace);
+            box_lines(g.lines, c, kColStatic);
+            ++st.statics;
+        }
     }
     // what is only drawn (no collision of its own)
     if (g_level == 0)
@@ -1792,9 +1807,10 @@ bool tick(int* x, int* y, int* z, int* tx, int* ty, int* tz) {
     // is in front (keys typed in other windows are theirs); a press that does nothing is logged with why it did not,
     // and makes a low beep.
     static bool recording_key=false;
-    const bool f7=focus && !g_prompt_open.load() && (GetAsyncKeyState(VK_F7)&0x8000)!=0;
-    if (in_level && f7 && !recording_key && g_cfg.key!=VK_F7) editor_record_requested()=true;
-    recording_key=f7;
+    // F10 films ([editor] film_key). It was F7, which the talk in the town has too.
+    const bool film=focus && !g_prompt_open.load() && !(GetAsyncKeyState(VK_MENU)&0x8000) && (GetAsyncKeyState(int(g_cfg.film_key))&0x8000)!=0;
+    if (in_level && film && !recording_key && g_cfg.key!=g_cfg.film_key) editor_record_requested()=true;
+    recording_key=film;
     const int fake = g_fake_press.exchange(0);
     const bool f8 = fake == 1 || (GetAsyncKeyState(static_cast<int>(g_cfg.key)) & 0x8000) != 0;
     const bool bq = fake == 2 || (g_cfg.backquote && (GetAsyncKeyState(VK_OEM_3) & 0x8000) != 0);
@@ -2039,6 +2055,8 @@ bool tick_safe(int* x, int* y, int* z, int* tx, int* ty, int* tz) {
 void editor_init() {
     g_cfg.enabled = cfg_int(L"editor", L"enabled", 1) != 0;
     g_cfg.key = cfg_vk(L"editor", L"key", L"F8");
+    g_cfg.film_key = cfg_vk(L"editor", L"film_key", L"F10");
+    if (!g_cfg.film_key) g_cfg.film_key = VK_F10;
     g_cfg.speed = clampv(cfg_int(L"editor", L"speed", 6144), 256, 131072);
     g_cfg.sens = clampv(cfg_int(L"editor", L"mouse", 12), 1, 100) / 100.0;
     g_cfg.radius = clampv(cfg_int(L"editor", L"radius", 28), 4, 96);
@@ -2082,8 +2100,9 @@ bool editor_test(const char* line) {
         g_fake_press = !strcmp(rest, "esc") ? 3 : !strcmp(rest, "bq") ? 2 : 1;
         return true;
     }
+    // Setup and the individual test can both request an inactive editor.
+    if (!strcmp(op, "off")) { if (g_on.load()) leave("test channel"); return true; }
     if (!g_on.load()) return false;
-    if (!strcmp(op, "off")) { leave("test channel"); return true; }
     if (!strcmp(op, "place")) return placement::command(rest);
     if (!strcmp(op, "hold")) {   // hold <keys> <ms>: w a s d q e, + Shift, < > ^ v the arrows
         char ks[24] = {};
@@ -2234,6 +2253,7 @@ void editor_level_starting(int level) {
 }
 
 bool g_skip_film = false;
+bool editor_reload_wanted() { return g_reload_want; }
 bool editor_reload_take(int level) {
     if (!g_reload_want) return false;
     g_reload_want = false;

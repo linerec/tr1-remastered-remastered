@@ -67,10 +67,20 @@ void main() {
     frag=vec4(mix(mist.rgb,c,fade),1.);
 }
 )GLSL";
+// The colour of the air. The finish subtracts rk_horizon(uHazeC) before applying the sky: use exactly that linear colour
+// rather than the volumetric fog.
+void air(float* rgb) {
+    const auto& sun=home_night::light;
+    const float hue[]={1.f-.955f*sun.night+.20f*sun.amber,1.f-.925f*sun.night+.044f*sun.amber,
+                       1.f-.85f*sun.night-.012f*sun.amber};
+    const auto& atm=home_sky::st.haze;
+    for (int i=0;i<3;++i) rgb[i]=g_sky.fog[i]*(atm[3]>.5f?atm[i]:hue[i]);
+}
+
 void draw(unsigned long long frame, bool copy) {
     auto& s=state;
     auto& a=g_level.distant;
-    if (a.tiles.empty() || g_level.fog_rooms.size()!=253 || s.noted!=frame ||
+    if (a.tiles.empty() || g_level.fog_rooms.size()<253 || s.noted!=frame ||
         !s.atlas || g_cam_frame!=frame || g_far_in>.98f) return;
     if (!s.tried) {
         s.tried=true;
@@ -123,14 +133,8 @@ void draw(unsigned long long frame, bool copy) {
     if (!depth) g.Enable(GL_DEPTH_TEST_);
     const auto& time=home_night::frame;
     const float light[]={home_night::light.night,time.cover,time.rain.rate,g_far_real[0]};
-    // The finish subtracts rk_horizon(uHazeC) before applying the sky.
-    // Use exactly that linear colour rather than the volumetric fog.
-    const auto& sun=home_night::light;
-    float hue[]={1.f-.955f*sun.night+.20f*sun.amber,1.f-.925f*sun.night+.044f*sun.amber,
-                 1.f-.85f*sun.night-.012f*sun.amber};
-    const auto& atm=home_sky::st.haze;
     float mist[]={0,0,0,g_far_reach};
-    for (int i=0;i<3;++i) mist[i]=g_sky.fog[i]*(atm[3]>.5f?atm[i]:hue[i]);
+    air(mist);
     g.UseProgram(s.q);
     g.ProgramUniform4fv(s.q,s.eye,4,g_fx.view);
     g.ProgramUniformMatrix4fv(s.q,s.projection,1,0,g_cam_proj);

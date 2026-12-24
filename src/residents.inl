@@ -1,5 +1,6 @@
 // Inside quest.cpp, simulation thread only. The companion owns the mapping and the
 // opt-in lifetime. No background process, file, HTTP client or key is started by TRR.
+namespace cityTalk { void exchange(residents::Packet&); }     // city_talk.inl
 namespace life {
 using namespace residents;
 struct Resident {
@@ -98,12 +99,12 @@ struct Channel {
     Packet* packet = nullptr;
     bool locked = false;
     bool open() {
-        mutex = OpenMutexW(SYNCHRONIZE | MUTEX_MODIFY_STATE,FALSE,L"Local\\TRR.Home.World.v7.lock");
+        mutex = OpenMutexW(SYNCHRONIZE | MUTEX_MODIFY_STATE,FALSE,L"Local\\TRR.Home.World.v8.lock");
         if (!mutex) return false;
         DWORD r = WaitForSingleObject(mutex,0);
         locked = r == WAIT_OBJECT_0 || r == WAIT_ABANDONED;
         if (r != WAIT_OBJECT_0) return false;
-        handle = OpenFileMappingW(FILE_MAP_WRITE,FALSE,L"Local\\TRR.Home.World.v7");
+        handle = OpenFileMappingW(FILE_MAP_WRITE,FALSE,L"Local\\TRR.Home.World.v8");
         if (handle) packet = static_cast<Packet*>(MapViewOfFile(handle,FILE_MAP_WRITE,0,0,sizeof(Packet)));
         return packet && fresh(packet->header,GetTickCount());
     }
@@ -154,7 +155,7 @@ void collect(uint8_t* lara, Packet& data) {
         const auto& r = g_npc[k];
         const auto& d = g_script.npcs[k];
         int i = r.item;
-        if (!street::person(i) || d.id.size() >= sizeof(Sample::id)) continue;
+        if (!street::person(i) || d.guest || d.id.size() >= sizeof(Sample::id)) continue;
         auto it = item_at(i);
         if (at<int16_t>(it,tr1::ITEM_OBJECT) != street::state().slots[i].oid ||
             (at<uint16_t>(it,tr1::ITEM_FLAGS)&tr1::ITEM_STATUS_MASK) == tr1::ITEM_STATUS_MASK) continue;
@@ -252,7 +253,7 @@ void ai_mark(bool home) {
     if (show < 0) g_ai_show = show = cfg_int(L"residents", L"ai_indicator", 2);
     AiStatus s{};
     if (home) {   // (read with the mark off too: the AI panel shows it)
-        if (HANDLE h = OpenFileMappingW(FILE_MAP_READ, FALSE, L"Local\\TRR.Home.World.v7.status")) {
+        if (HANDLE h = OpenFileMappingW(FILE_MAP_READ, FALSE, L"Local\\TRR.Home.World.v8.status")) {
             if (void* v = MapViewOfFile(h, FILE_MAP_READ, 0, 0, sizeof s)) { memcpy(&s, v, sizeof s); UnmapViewOfFile(v); }
             CloseHandle(h);
         }
@@ -319,6 +320,7 @@ void poll(uint8_t* lara) {
             memcpy(p.social,snap.social,sizeof(p.social));
             memcpy(p.quests,snap.quests,sizeof(p.quests));
             p.question=(live.owner==p.header.owner && p.header.count)?question:Question{};
+            cityTalk::exchange(p);
             connected = true;
         } else if (c.mutex && !c.locked) {
             // Retry a busy writer. A stalled process cannot retain control indefinitely.

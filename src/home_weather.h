@@ -63,7 +63,14 @@ struct Car {
     uint8_t grounded_mask = 0x0Fu; // bits 0..3: grounded wheels for snow tracks
     float rear = 0.f; // rear extent of the body in world units
     int16_t item_idx = -1;         // TR1 item index for boarded-car deduplication
+    float lamp[2][4] = {};         // front, rear: the middle between its lamps, below y; half their distance; how far ahead or behind; to the right. 0 0 0 0: not known
+    float was[5] = {0, 0, 0, 0, 1};    // x y z dx dz of the tick before, Channel::publish()
 };
+// Where the lamps of one end are, for the shaders.
+inline void lamps_of(const Car& c, int end, float out[4]) {
+    const float old[4] = {0.f, c.halfTrack, c.length, 0.f};
+    for (int k=0; k<4; ++k) out[k] = c.lamp[end][2]>0.f ? c.lamp[end][k] : old[k];
+}
 inline void pack_car_lamp_ext(const Car& c, float out[4]) {
     out[0] = static_cast<float>(c.lamp_mask & 0x0Fu);
     out[1] = c.high_beam ? 1.55f : 1.0f;
@@ -75,6 +82,21 @@ struct Fleet {
     int count = 0;
     int boarded_item = -1;
 };
+// The fleet as this picture shows it. The game counts thirty times a second and draws sixty: a body in the picture between two
+// ticks stands between their two places. Lamps left at the later one were half a tick ahead of it, up to a hand's breadth
+// and more at speed, so tail lamps, the beam on the road and its light on the rider went on and off in every other picture.
+inline Fleet drawn(Fleet f, float share) {
+    share=share<0.f ? 0.f : share>1.f ? 1.f : share;
+    for (int i=0; i<f.count; ++i) {
+        Car& c=f.car[i];
+        c.x=c.was[0]+(c.x-c.was[0])*share;
+        c.y=c.was[1]+(c.y-c.was[1])*share;
+        c.z=c.was[2]+(c.z-c.was[2])*share;
+        const float dx=c.was[3]+(c.dx-c.was[3])*share, dz=c.was[4]+(c.dz-c.was[4])*share, l=std::hypot(dx,dz);
+        if (l>.01f) { c.dx=dx/l; c.dz=dz/l; }
+    }
+    return f;
+}
 // How far to move the end of the view corridor toward the camera.
 // Keep the driven chassis opaque. Do not allocate a sight layer for
 // empty roads or cars in the next lane.
@@ -131,8 +153,24 @@ struct Track {
 struct Channel {
     std::mutex lock;
     Fleet fleet{};
-    void publish(const Fleet& f) {
+    void publish(Fleet f) {
         std::lock_guard<std::mutex> guard(lock);
+        for (int i=0; i<f.count; ++i) {
+            Car& c=f.car[i];
+            const float now[5]={c.x,c.y,c.z,c.dx,c.dz};
+            for (int k=0; k<5; ++k) c.was[k]=now[k];
+            if (c.item_idx<0) continue;
+            for (int j=0; j<fleet.count; ++j) {
+                const Car& o=fleet.car[j];
+                if (o.item_idx!=c.item_idx) continue;
+                // Further than any ride in one tick: it was put elsewhere.
+                if (std::fabs(o.x-c.x)+std::fabs(o.y-c.y)+std::fabs(o.z-c.z)<900.f) {
+                    const float before[5]={o.x,o.y,o.z,o.dx,o.dz};
+                    for (int k=0; k<5; ++k) c.was[k]=before[k];
+                }
+                break;
+            }
+        }
         fleet=f;
     }
     Fleet read() {

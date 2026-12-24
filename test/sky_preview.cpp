@@ -7,6 +7,9 @@
 //   build\sky_preview.exe <dir>\dome_eq.rgb <out dir> [hour weather ...]   (weather: clear rain snow)
 #include <windows.h>
 #include <GL/gl.h>
+#pragma comment(lib, "user32.lib")
+#pragma comment(lib, "gdi32.lib")
+#pragma comment(lib, "opengl32.lib")
 
 #include <cstdio>
 #include <cstdlib>
@@ -14,6 +17,8 @@
 #include <vector>
 
 #include "../src/sky_atmo.h"
+#include "../src/sky_events.h"
+#include "../src/year_air.h"
 #include "../src/home_sky_glsl.h"
 
 using namespace trmod;
@@ -209,19 +214,23 @@ int main(int argc, char** argv) {
 
     for (const auto& c : cases) {
         const float rain = c.second == "rain" ? 1.f : 0.f, snow = c.second == "snow" ? 1.f : 0.f;
-        const float ov = sky::overcast(rain, snow);
+        const char* const date = getenv("SKY_DATE");   // month and day: 330. With it the sun climbs as high as on that day, and that day's cloud is up there
+        const int day = date ? almanac::day_of(atoi(date) / 100, atoi(date) % 100) : 0;
+        const float noon = date ? year::noon_height(day) : 0.f, cloud = date && !rain && !snow ? year::air(day, 12.f).cloud : 0.f;
+        const float ov = (std::max)(sky::overcast(rain, snow), sky::dull(cloud));
         sky::Sky now, then;
-        sky::Baker::once(c.first, sky::haze_of(ov), now, &then);
+        sky::Baker::once(c.first, sky::haze_of(ov), now, &then, noon);
         glActiveTexture(GL_TEXTURE0 + 1);
         glBindTexture(GL_TEXTURE_2D, lut);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, sky::kSW, sky::kSH, GL_RGBA, GL_FLOAT, now.rgba.data());
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, sky::kSH, sky::kSW, sky::kSH, GL_RGBA, GL_FLOAT, then.rgba.data());
         sky::Look look;
-        look.hour = c.first; look.rain = rain; look.snow = snow; look.seconds = 100.f;
+        look.hour = c.first; look.rain = rain; look.snow = snow; look.seconds = 100.f; look.cloud = cloud; look.noon = noon; look.clouds = date ? year::clouds_there(day, 12.f) : 1.f; look.which = float(day % 97);
         look.lamps = sky::smooth(.0f, -.1f, sky::elevation(sky::sun_dir(c.first)));
-        float u[15][4], haze[4];
+        float u[21][4] = {}, haze[4];
         sky::uniforms(now, then, look, u, haze);
-        glUniform4fv(glGetUniformLocation(prog, "uAtm"), 15, u[0]);
+        sky::events(day, look.hour, u[4][3], u + 15);
+        glUniform4fv(glGetUniformLocation(prog, "uAtm"), 21, u[0]);
         // the panorama on top, the two views side by side below
         const float res[4] = {1.f / OW, 1.f / OH, 0.f, 0.f};
         glUniform4fv(glGetUniformLocation(prog, "uRes"), 1, res);
@@ -232,7 +241,8 @@ int main(int argc, char** argv) {
         const float vres[4] = {1.f / VW, 1.f / VH, 0.f, 0.f};
         for (int v = 0; v < 2; ++v) {
             glUniform4fv(glGetUniformLocation(prog, "uRes"), 1, vres);
-            const float view[4] = {1.f, v ? 290.f : 70.f, 6.f, 62.f};
+            float view[4] = {1.f, v ? 290.f : 70.f, 6.f, 62.f};
+            if (const char* w = v ? getenv("SKY_VIEW") : nullptr) sscanf_s(w, "%f %f %f", view + 1, view + 2, view + 3);   // azimuth, pitch, FOV
             glUniform4fv(glGetUniformLocation(prog, "uView"), 1, view);
             glViewport(v * VW, 0, VW, VH);
             glDrawArrays(GL_TRIANGLES, 0, 3);
@@ -241,7 +251,7 @@ int main(int argc, char** argv) {
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadPixels(0, 0, OW, OH + VH, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
         char path[MAX_PATH];
-        sprintf_s(path, "%s\\sky_%05.2f_%s.bmp", argv[2], c.first, c.second.c_str());
+        sprintf_s(path, "%s\\sky_%s%05.2f_%s.bmp", argv[2], date ? date : "", c.first, c.second.c_str());
         write_bmp(path, OW, OH + VH, px);
         printf("%s  exposure %.3g  sun el %.1f az %.0f  amb %.3f %.3f %.3f  sun %.2f %.2f %.2f  haze %.2f %.2f %.2f  share %.2f\n",
                path, now.exposure, sky::elevation(now.sun) / sky::kDeg, sky::azimuth(now.sun) / sky::kDeg, now.amb.x,

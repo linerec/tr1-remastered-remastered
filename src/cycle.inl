@@ -71,7 +71,7 @@ void load(){
     for (auto name:{"cycle.mount.left","cycle.mount.right","cycle.dismount.left","cycle.dismount.right",
                     "cycle.pedal","cycle.compress","cycle.air"}) {
         auto k=poses::bank().find(0,name);
-        if (!k || k->at(0).n!=15 || k->size()!=(k->loop?40:29)) return;
+        if (!k || k->at(0).n!=15 || (k->loop ? k->size()!=40 : k->size()<2)) return;
     }
     at<void*>(o,tr1::OBJECT_CONTROL)=reinterpret_cast<void*>(&control_none);
     at<void*>(o,tr1::OBJECT_COLLISION)=reinterpret_cast<void*>(&parked);
@@ -123,6 +123,7 @@ void leave(uint8_t* lara){
     stand_up(lara);
     update_her_room(lara);
     put();
+    veh_rt::rest_boarding();
     log("cycle: dismounted");
 }
 void pose(uint8_t* lara,const street::Frame& key,float dx,float dz,float angle) {
@@ -175,12 +176,13 @@ bool tick(uint8_t* lara){
     }
     if (r.phase==GETTING_ON || r.phase==GETTING_OFF) {
         bool on=r.phase==GETTING_ON;
-        float u=ease(float(r.frame),0,28);
-        float away=on?1-u:u;
         const char* name=on ? (r.side<0?"cycle.mount.left":"cycle.mount.right") :
                               (r.side<0?"cycle.dismount.left":"cycle.dismount.right");
-        pose(lara,poses::bank().find(0,name)->at(r.frame),r.dx*away,r.dz*away,r.angle*away);
-        if (++r.frame==29) {
+        const auto& clip=*poses::bank().find(0,name);
+        float u=ease(float(r.frame),0,float(clip.size()-1));
+        float away=on?1-u:u;
+        pose(lara,clip.at(r.frame),r.dx*away,r.dz*away,r.angle*away);
+        if (++r.frame>=clip.size()) {
             if (on) { r.phase=RIDING; log("cycle: riding"); }
             else {
                 at<int32_t>(lara,tr1::ITEM_POS_Y)=whole(r.floor);
@@ -204,7 +206,8 @@ bool tick(uint8_t* lara){
         sound::play("cycle_lift");
     }
     float roll=s.spin_f;
-    bike::step(s,in,w,cycle::tuning(),0);
+    static const bike::Tuning tune=[]{auto t=cycle::tuning();speeds::quicken(t);return t;}();
+    bike::step(s,in,w,tune,0);
     auto& traffic=street::state();
     traffic.drag=0;
     street_contact(item,object,before,{s.x,s.y(),s.z,s.yaw},true);
@@ -238,7 +241,7 @@ bool tick(uint8_t* lara){
             r.crank=s.speed=s.lean=s.steer=0;
         } else {
             r.stop=false;
-            street::state().blocked=1;
+            if(!off_in_the_dark(s.x,s.y(),s.z,at<int16_t>(lara,tr1::ITEM_ROOM),[]{if(tr1::lara_item())leave(tr1::lara_item());veh_rt::rest_boarding();}))street::state().blocked=1;
         }
     }
     float phase=r.crank*40/(2*kPi);

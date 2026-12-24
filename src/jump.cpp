@@ -10,9 +10,10 @@
 #include <cstdlib>
 
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 constexpr int kMinAirTicks = 3;  // ignore the key press that started the first jump
@@ -81,8 +82,7 @@ void jump_pre() {
 
         if (!item || !(jump_mod.on || infjump_mod.on)) { g_used = false; g_air_ticks = 0; return; }
         const bool airborne = (*reinterpret_cast<uint16_t*>(item + tr1::ITEM_FLAGS) & tr1::ITEM_AIRBORNE) != 0;
-        const int16_t ws = *reinterpret_cast<int16_t*>(tr1::lara_info() + tr1::INFO_WATER_STATUS);
-        if (!airborne || ws != 0 || *reinterpret_cast<int16_t*>(item + tr1::ITEM_HITPOINTS) < 1) {
+        if (!airborne || !tr1::on_land() || *reinterpret_cast<int16_t*>(item + tr1::ITEM_HITPOINTS) < 1) {
             g_used = false;  // landed / in water / dead: next jump is fresh
             g_air_ticks = 0;
             return;
@@ -119,8 +119,8 @@ void jump_pre() {
 
 }  // namespace
 
-Mod jump_mod = {"jump", "Double Jump", jump_init, jump_pre, nullptr, nullptr, false, false};
+Mod jump_mod = {"jump", "Double Jump", jump_init, jump_pre, nullptr, nullptr, false, false, BOTH_ON_FOOT};
 // Shares jump_pre (registered on jump_mod); this entry is the menu switch and the settings.
-Mod infjump_mod = {"infjump", "Infinite Jump (any direction)", infjump_init, nullptr, nullptr, nullptr, false, false};
+Mod infjump_mod = {"infjump", "Infinite Jump (any direction)", infjump_init, nullptr, nullptr, nullptr, false, false, BOTH_ON_FOOT};
 
 }  // namespace trmod

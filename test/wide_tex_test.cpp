@@ -91,6 +91,12 @@ int main() {
     check(wide::slices_for(400, 768, 2048, true) == 768 && wide::slices_for(100, 768, 2048, true) == 768,
           "in a level it never shrinks");
     check(wide::slices_for(800, 768, 2048, true) == 896, "in a level it grows when it must");
+    check(wide::slices_for(94, 32, 2048, false, true) == 128 && wide::slices_for(64, 32, 2048, false, true) == 128 && wide::slices_for(20, 384, 2048, false, true) == 64,
+          "a stage laid beside: 94 pictures 128 slices, 20 pictures 64");
+    check(wide::slices_for(120, 128, 2048, true, true) == 128 && wide::slices_for(130, 128, 2048, true, true) == 192, "it grows by itself when more are loaded for it");
+    check(wide::slices_for(100, 128, 2048, true) == 128, "and is left as it is when it becomes the live one");
+    check(wide::slices_for(140, 128, 2048, true) == 384, "until an outfit asks for more: then it is one like any other");
+    check(wide::slices_for(100, 128, 2048, false) == 384, "a level start has 384 again");
 
     // the shader patch
     std::string s = k_sway;

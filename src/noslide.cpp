@@ -11,16 +11,18 @@
 //   * GetCollisionInfo 0x6890 treats a steep slope ahead as a wall (slopes_are_walls) or a drop (slopes_are_pits)
 //     in most states, so she would stand but could not walk off. With walk_slopes=1 those two flags are cleared,
 //     only for her own collision inside LaraControl (between this mod's pre and post).
+#include "city_tops.h"
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 using TestSlideFn = int(__fastcall*)(uint8_t*, uint8_t*);
 using CollInfoFn = void(__fastcall*)(uint8_t*, int, int, int, int16_t, int);
-TestSlideFn g_orig_slide = nullptr;
-CollInfoFn g_orig_coll = nullptr;
+eng::Orig<TestSlideFn> g_orig_slide;
+eng::Orig<CollInfoFn> g_orig_coll;
 bool g_walk_slopes = true;
 bool g_in_lara = false;   // inside LaraControl (game thread)
 int g_logged = 0;
@@ -44,6 +46,8 @@ void __fastcall coll_info_hook(uint8_t* coll, int x, int y, int z, int16_t room,
         *reinterpret_cast<uint16_t*>(coll + tr1::COLL_FLAGS) &=
             static_cast<uint16_t>(~(tr1::COLL_SLOPES_ARE_WALLS | tr1::COLL_SLOPES_ARE_PITS));
     g_orig_coll(coll, x, y, z, room, height);
+    int8_t tx, tz;                                          // a windscreen has no tilt in the level's data
+    if (g_in_lara && !eng::two() && city::tops::lean(x, z, tx, tz)) { coll[tr1::COLL_TILT_X] = uint8_t(tx); coll[tr1::COLL_TILT_Z] = uint8_t(tz); }
 }
 
 // A running slide becomes the standing animation, the way the engine itself stops her (anim 11, state 2/2, speed 0).
@@ -91,16 +95,18 @@ bool noslide_init() {
             return false;
         }
         g_orig_slide = reinterpret_cast<TestSlideFn>(o1);
+        eng::also(tr1::RVA_TEST_SLIDE, reinterpret_cast<void*>(&test_slide_hook), g_orig_slide, "TestLaraSlide");
         if (install_entry_hook(g_base + tr1::RVA_COLL_INFO, coll_bytes, sizeof(coll_bytes), 5,
                                reinterpret_cast<void*>(&coll_info_hook), &o2)) {
             g_orig_coll = reinterpret_cast<CollInfoFn>(o2);
+            eng::also(tr1::RVA_COLL_INFO, reinterpret_cast<void*>(&coll_info_hook), g_orig_coll, "GetCollisionInfo");
         } else {
             g_walk_slopes = false;   // still no sliding; she just cannot walk onto steep slopes
             log("noslide: GetCollisionInfo hook not installed; walk_slopes off");
         }
     }
     noslide_mod.on = cfg_int(L"noslide", L"default_on", 0) != 0;
-    log("noslide: hooked TestLaraSlide +0x%X%s; walk_slopes=%d default_on=%d", tr1::RVA_TEST_SLIDE,
+    log("noslide: hooked TestLaraSlide +0x%X%s; walk_slopes=%d default_on=%d", tr1::RVA_TEST_SLIDE.one,
         g_orig_coll ? " and GetCollisionInfo" : "", (int)g_walk_slopes, (int)noslide_mod.on);
     return true;
 }
@@ -108,6 +114,6 @@ bool noslide_init() {
 }  // namespace
 
 Mod noslide_mod = {"noslide", "Sure Footing (no sliding on slopes)", noslide_init, noslide_pre, noslide_post, nullptr,
-                   false, false};
+                   false, false, BOTH_ON_FOOT};
 
 }  // namespace trmod

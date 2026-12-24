@@ -1,7 +1,8 @@
-// Westborough in sectors. Y increases downwards. Keep the relief independent
-// of the renderer so an editor can sample it at any position, including gaps
-// between visible rooms. Existing room floors and collisions take precedence.
+// The land nobody walks in, in sectors; y increases downwards. Where the country's own height field reaches
+// (country_floor.h, with the level) it is the ground; past its edge it rolls on into hills of the same kind, so that
+// what lies behind the last hedge joins what lies before it. No renderer in here: the tests and tools sample it too.
 #pragma once
+#include "country_floor.h"
 #include <cmath>
 #include <vector>
 
@@ -17,50 +18,33 @@ inline float outside(float x, float z, float l, float b, float r, float t) {
     const float dx = high(0.f, high(l - x, x - r)), dz = high(0.f, high(b - z, z - t));
     return sqrtf(dx * dx + dz * dz);
 }
-// Render a deep reserve under existing streets. Their rooms can disappear
-// individually with portal culling. Keep a continuous surface behind them.
-// Coordinates here refer to the lower cell corner.
-inline bool surfaced(int x, int z) {
-    if (x>=12 && x<171 && z>=80 && z<248) {
-        if (z<128 && x>=148) return false;  // cove
-        if (z<92 && x>=100) return false;   // church and shore
-        return true;
-    }
-    return (x>=12 && x<72 && z>=248 && z<458) ||
-           (x>=-18 && x<12 && z>=152 && z<182);
-}
 struct Sample { float y, water; };
-inline Sample sample(float x, float z) {
-    // Three overlapping reserves: estate and coast, town, the A-road and inn.
-    const float town = outside(x,z,12,78,171,248);
-    const float manor = outside(x,z,0,-10,170,80);
-    const float inn = outside(x,z,-18,152,12,182);
-    const float road = outside(x,z,12,247,72,458);
-    const float d = low(low(town,manor), low(inn,road));
-    const float distanceBlend = ramp(48.f, 270.f, d);
-    const float contours = .43f * sinf(.044f*x + .018f*z) + .29f * cosf(.057f*z - .036f*x)
-                         + .19f * cosf(.082f*x + .029f*z) + .09f * sinf(.134f*z + .062f*x);
-    float hills = (9300.f + 6700.f * contours) * ramp(0.f, 31.f, d);
-    hills += distanceBlend * (20500.f + 17200.f * sinf(.017f*x + .012f*z) * cosf(.014f*z - .009f*x));
-    // The edge of the old western pasture rises to about 35 clicks.
-    const float pasture = ramp(75,87,z) * (1.f - ramp(232,253,z)) * ramp(4,30,-x+12);
-    hills = high(hills, 9550.f * pasture * ramp(0,21,inn) * (1.f - ramp(0,22,-19-x)));
-    float y = 2784.f - hills;
-    // Retain the existing east coast and round it off beyond the old map.
-    float coast = mix(148.f, 171.f, ramp(115,138,z));
-    coast -= ramp(248,288,z) * (10.f + 4.f*sinf(z*.055f) + 6.f*sinf(z*.013f));
-    y = mix(y, 7600.f, ramp(coast-5,coast+2,x));
-    // Continue the Wend out of the city. The original calm water finishes
-    // at x=-19. Upstream the river narrows and bends into the downs.
-    const float u = high(0.f, -19.f - x);
-    const float bend = ramp(0,60,u) * (18.f*sinf(.052f*u) + 38.f*sinf(.015f*u));
-    const float channel = fabsf(z - 140.f - bend) - mix(10.f, 4.f, ramp(0,105,u));
-    const float valley = ramp(0,23,channel);
-    const float bank = mix(5200.f, 2750.f, ramp(0,2.5f,channel));
-    if (x < 12.f) y = mix(bank,y,valley);
-    if (x >= 12.f && z >= 130.f && z <= 150.f) y = high(y, 6200.f);
-    const float water = x < -19.f ? 1.f - ramp(-.7f,.5f,channel) : 0.f;
-    return {y,water};
+// Downs: long backs with a steeper side, 10 to 20 m high near the estate and Kingsmere, 40 m at the horizon.
+inline float hills(float x, float z) {
+    const float d = outside(x, z, -112, -56, 332, 1000);
+    const float a = sinf(.031f * x + .013f * z + 1.1f * sinf(.011f * z + .4f)), b = cosf(.027f * z - .019f * x + .9f * sinf(.013f * x));
+    const float c = sinf(.071f * x - .043f * z) * cosf(.053f * z + .029f * x + 1.7f);
+    const float back = .5f + .5f * (.58f * a + .42f * b);
+    return 900.f + (3800.f + 5200.f * ramp(40, 260, d) + 7000.f * ramp(260, 900, d)) * (back * back * (3.f - 2.f * back)) + 620.f * c;
+}
+// Where the sea begins, off the estate and further north. Kingsmere brings its own shore.
+inline float shore(float z) {
+    return mix(150.f, 158.f, ramp(128, 200, z)) - ramp(480, 620, z) * (4.f + 6.f * sinf(z * .039f)) + 5.f * sinf(z * .023f) * ramp(1000, 1100, z);
+}
+inline Sample sample(float x, float z, const country::Field* f = nullptr) {
+    const float edge = shore(z);
+    float y = country::STREET - hills(x, z);
+    y = mix(y, 7700.f, ramp(edge - 6.f - 30.f * ramp(1000, 1100, z), edge + 2.f, x));
+    if (!f || f->h.empty()) return {y, 0.f};
+    const int x1 = f->x0 + (f->nx - 1) / f->sub, z1 = f->z0 + (f->nz - 1) / f->sub;
+    const int i = int(floorf(low(high(x, float(f->x0)), float(x1)) + .5f)), j = int(floorf(low(high(z, float(f->z0)), float(z1)) + .5f));
+    const float d = outside(x, z, float(f->x0), float(f->z0), float(x1), float(z1));
+    float up;
+    if (d >= 60.f || !country::ground(*f, i, j, up)) return {y, 0.f};
+    const bool wet = f->kind[size_t((i - f->x0) * f->sub) * f->nz + (j - f->z0) * f->sub] == country::Water && up > -2500.f;
+    // Under the rooms it lies a step lower than their own ground and comes up to it behind the last hedge.
+    const float under = 200.f * (1.f - ramp(1, 7, outside(x, z, -48, 10, 206, 488)));
+    return {mix(country::STREET - up + under, y, ramp(0, 60, d)), wet ? 1.f - ramp(0, 30, d) : 0.f};
 }
 // Unit spacing through the rooms, expanding out to distant ridges.
 // Both sides of every cell use identical vertices, including LOD boundaries.

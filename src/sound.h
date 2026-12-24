@@ -11,6 +11,11 @@ namespace sound {
 
 // Game thread. Lara's room lies under the open sky (false: indoors, a cave, or no level).
 bool outdoors();
+// The same for the camera, who hears it: held for a moment at a doorway. And whether it is under water.
+bool open_air();
+bool drowned();
+// Game thread. 0..1: somebody speaks who must be understood (1: a voice; less: a scene with words to read).
+float speaking();
 
 // Game thread. Starts the one-shot [sound <id>] of the current level (again: from its beginning). false: there is no
 // such sound here, its file is missing, or the mod's sounds are off.

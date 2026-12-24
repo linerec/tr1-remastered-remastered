@@ -10,9 +10,10 @@
 #include <initializer_list>
 
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 using AddItemFn = int(__fastcall*)(int);
@@ -27,14 +28,11 @@ int add(int obj) { return reinterpret_cast<AddItemFn>(g_base + tr1::RVA_INV_ADD_
 int carried(int obj) { return reinterpret_cast<RequestFn>(g_base + tr1::RVA_INV_REQUEST)(obj); }
 
 bool collectable(int obj) {
-    switch (obj) {
-        case tr1::O_PISTOLS: case tr1::O_SHOTGUN: case tr1::O_MAGNUMS: case tr1::O_UZIS:
-        case tr1::O_SG_AMMO: case tr1::O_MAG_AMMO: case tr1::O_UZI_AMMO: case tr1::O_MEDI: case tr1::O_BIGMEDI:
-        case tr1::O_LEADBAR: case tr1::O_PICKUP1: case tr1::O_PICKUP2:
-            return true;
-        default:
-            return (obj >= tr1::O_PUZZLE1 && obj <= tr1::O_PUZZLE4) || (obj >= tr1::O_KEY1 && obj <= tr1::O_KEY4);
-    }
+    const auto in = [obj](int first, int last) { return obj >= first && obj <= last; };
+    if (in(tr1::O_PUZZLE1, tr1::O_PUZZLE1 + 3) || in(tr1::O_KEY1, tr1::O_KEY1 + 3) || in(tr1::O_PICKUP1, tr1::O_PICKUP2)) return true;
+    // Guns, ammunition, medipacks and, in the second game, flares lie in one row (its secrets are left alone).
+    if (eng::two()) return in(::tr2::O_PISTOLS, ::tr2::O_FLARES);
+    return in(::tr1::O_PISTOLS, ::tr1::O_UZIS) || in(::tr1::O_SG_AMMO, ::tr1::O_UZI_AMMO) || in(::tr1::O_MEDI, ::tr1::O_BIGMEDI) || obj == ::tr1::O_LEADBAR;
 }
 
 // Pick up every collectable item still in the level's rooms. Returns how many.
@@ -75,7 +73,8 @@ int collect_level() {
 
 void give_weapons() {
     int guns = 0;
-    for (int g : {tr1::O_PISTOLS, tr1::O_SHOTGUN, tr1::O_MAGNUMS, tr1::O_UZIS})
+    const int first = tr1::O_PISTOLS, last = eng::two() ? int(::tr2::O_GRENADE) : int(::tr1::O_UZIS);   // (in one row in both games)
+    for (int g = first; g <= last; ++g)
         if (carried(g) == 0) {
             add(g);
             if (carried(g) > 0) ++guns;   // counted by what she carries after: the game's add reports 0 for a gun
@@ -84,6 +83,9 @@ void give_weapons() {
     for (int i = 0; i < g_sg_boxes; ++i) boxes += add(tr1::O_SG_AMMO) ? 1 : 0;
     for (int i = 0; i < g_mag_boxes; ++i) boxes += add(tr1::O_MAG_AMMO) ? 1 : 0;
     for (int i = 0; i < g_uzi_boxes; ++i) boxes += add(tr1::O_UZI_AMMO) ? 1 : 0;
+    if (eng::two())   // harpoons, M16 clips, grenades: ten boxes each; and flares
+        for (int o : {int(::tr2::O_HARPOON_AMMO), int(::tr2::O_M16_AMMO), int(::tr2::O_GRENADE_AMMO), int(::tr2::O_FLARES)})
+            for (int i = 0; i < 10; ++i) boxes += add(o) ? 1 : 0;
     // ammo for a gun she owns goes straight to the counter, and Inv_AddItem reports 0 for that: count by owned guns
     const uint8_t* info = tr1::lara_info();
     log("giveall: weapons: %d new gun(s); ammo now shotgun %d, magnums %d, uzis %d (%d boxes as items)", guns,
@@ -147,6 +149,6 @@ void giveall_request(bool weapons, bool items) {
 }
 
 // No menu label: these are one-shot actions on the weapon wheel, the toggle menu only has switches.
-Mod giveall_mod = {"giveall", nullptr, giveall_init, giveall_pre, nullptr, giveall_toggle, false, false};
+Mod giveall_mod = {"giveall", nullptr, giveall_init, giveall_pre, nullptr, giveall_toggle, false, false, BOTH_GAMES};
 
 }  // namespace trmod

@@ -58,11 +58,14 @@ TimbreProfile profile_for(Timbre t) {
         return {6, 380, {54.f, 112.f, 240.f, 640.f}, {1.5f, 2.0f, 2.2f, 1.9f}, {1.65f, 1.35f, 0.65f, 0.35f}, 0.11f, 1.30f, 0.18f};
     case Timbre::TwinBike:
         return {2, 262, {88.f, 172.f, 395.f, 880.f}, {1.6f, 2.2f, 2.6f, 2.0f}, {1.50f, 1.25f, 0.75f, 0.40f}, 0.18f, 1.45f, 0.08f};
+    case Timbre::OldSix:                                    // speaks for itself (old_six.h)
     case Timbre::PedalSilent:
     default:
         return {0, 128, {120.f, 240.f, 480.f, 960.f}, {1.5f, 1.5f, 1.5f, 1.5f}, {0.f, 0.f, 0.f, 0.f}, 0.f, 1.0f, 0.f};
     }
 }
+
+constexpr float kWind = .62f, kTyre = 1.55f, kSix = .62f;        // at 380 units a tick, 95 km/h; the engine of the open car beside the others
 
 struct Motor {
     float idle, base, sweep, engine, exhaust, shift, cutoff, uneven;
@@ -116,6 +119,8 @@ float cue_duration(SoundCue c) {
     case SoundCue::ExplosionBoom: return 1.40f;
     case SoundCue::BailRoll:      return 0.38f;
     case SoundCue::CycleBell:     return 0.68f;
+    case SoundCue::DoorClunk:
+    case SoundCue::DoorThin:      return 0.34f;
     default:                      return 0.25f;
     }
 }
@@ -203,6 +208,8 @@ void VehicleAudio::reset() {
     back_ = hiss_ = dc_ = prev_turbo_ = flutter_env_ = 0.f;
     fire_lp_ = skid_lp_ = rim_lp_ = rev_clock_ = 0.f;
     prev_backfire_ = prev_bell_horn_ = false;
+    six_.quiet();
+    horn_tail_ = 0;
     res_timbre_ = -1;
     res_rate_ = 0.f;
 }
@@ -212,8 +219,8 @@ void VehicleAudio::set(const AudioParams& p) {
     clean.rpm = clampf(san(p.rpm, 850.f), 0.f, 18000.f);
     clean.redline = clampf(san(p.redline, 6500.f), 1000.f, 18000.f);
     clean.load = clampf(san(p.load, 0.f), 0.f, 1.f);
-    clean.speed = clampf(san(p.speed, 0.f), -500.f, 600.f);
-    clean.top_speed = clampf(san(p.top_speed, 220.f), 20.f, 600.f);
+    clean.speed = clampf(san(p.speed, 0.f), -500.f, 900.f);
+    clean.top_speed = clampf(san(p.top_speed, 220.f), 20.f, 900.f);
     clean.turbo = clampf(san(p.turbo, 0.f), 0.f, 2.f);
     clean.skid_slip = clampf(san(p.skid_slip, 0.f), 0.f, 1.5f);
     clean.rim_spark = clampf(san(p.rim_spark, 0.f), 0.f, 1.f);
@@ -229,7 +236,7 @@ void VehicleAudio::set(const AudioParams& p) {
     prev_bell_horn_ = (clean.horn_on && clean.horn == HornKind::CycleBell);
 
     // Engine-only transients (backfire / turbo flutter) trigger only when powered engine is active
-    const bool powered_on = (clean.on && clean.timbre != Timbre::PedalSilent);
+    const bool powered_on = (clean.on && clean.timbre != Timbre::PedalSilent && clean.timbre != Timbre::OldSix);
     if (powered_on && clean.backfire && !prev_backfire_) {
         pop_ = std::max(pop_, 0.95f);
     }
@@ -297,7 +304,7 @@ void VehicleAudio::trigger(SoundCue cue, float intensity, float pan) {
     } else {
         if (cue == SoundCue::LampBreak || cue == SoundCue::GlassCrack) { v.cue = SoundCue::GlassShatter; v.amp *= .55f; }
         if (cue == SoundCue::Dent || cue == SoundCue::Crush) v.cue = SoundCue::CrashThud;
-        if (cue == SoundCue::PanelTear || cue == SoundCue::DoorClunk) v.cue = SoundCue::PanelRattle;
+        if (cue == SoundCue::PanelTear) v.cue = SoundCue::PanelRattle;
         if (cue == SoundCue::BikeSlide) v.cue = SoundCue::MetalScrape;
     }
 }
@@ -320,9 +327,12 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
     }
 
     // Engine-active check excludes PedalSilent so stationary bicycles sleep at ~0.004 ms/s
-    const bool engine_want = (target_.on && target_.timbre != Timbre::PedalSilent);
-    const bool horn_cont = (target_.horn_on && target_.horn != HornKind::CycleBell);
-    const bool any_cont = engine_want || on_env_ > 1e-4f || horn_cont || target_.alarm_on ||
+    const bool six = target_.timbre == Timbre::OldSix && (target_.on || !six_.sleeping());
+    const bool engine_want = (target_.on && target_.timbre != Timbre::PedalSilent && !six);
+    const bool bulb = target_.horn == HornKind::Bulb;
+    if (bulb && target_.horn_on) horn_tail_ = .8f;
+    const bool horn_cont = (target_.horn_on && target_.horn != HornKind::CycleBell && !bulb);
+    const bool any_cont = engine_want || six || horn_tail_ > 0 || on_env_ > 1e-4f || horn_cont || target_.alarm_on ||
                           target_.fire_intensity > 1e-3f || cur_.fire_intensity > 1e-3f ||
                           target_.skid_slip > 0.05f || cur_.skid_slip > 1e-3f ||
                           target_.rim_spark > 1e-3f || cur_.rim_spark > 1e-3f ||
@@ -408,6 +418,7 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
         if (flutter_env_ > 0.f) { flutter_env_ *= d_flut; if (flutter_env_ < 1e-4f) flutter_env_ = 0.f; }
 
         const float n = next_noise(rng_);
+        const float under = 1.f - .16f * clampf(std::fabs(cur_.speed) / 380.f, 0.f, 1.f);       // the air takes over from the engine
         float mono = 0.f, side = 0.f;
         if (shift_env_ > .0001f) shift_env_ *= d_shift;
         else shift_env_ = 0.f;
@@ -492,7 +503,7 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
             const float lp_cut = 0.085f + 0.14f * eff_load + 0.085f * high;
             out_lp_ += (eng - out_lp_) * lp_cut;
             if (!motor) {
-                mono += out_lp_ * (0.30f + 0.18f * eff_load + 0.05f * high) * on_env_;
+                mono += out_lp_ * (0.30f + 0.18f * eff_load + 0.05f * high) * on_env_ * under;
             } else {
                 // Continuous fractional cursors. Only the crank and firing orders are
                 // phase locked. The three microphone layers drift independently.
@@ -534,11 +545,17 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
                     d.shift_pos += 44100.0 / sr;
                     if (d.shift_pos >= x.size()) d.shift = -1;
                 }
-                mono += body * on_env_ * 1.33f;
+                mono += body * on_env_ * 1.33f * under;
                 side += d.width[d.head] * on_env_ * .13f;
                 d.width[d.head] = body;
                 if (++d.head == 395) d.head = 0;
             }
+        }
+
+        if (six) {
+            float beside = 0;
+            mono += kSix * six_.next({target_.on, target_.shift_dip, cur_.rpm, target_.redline, cur_.load, target_.gear}, dt, beside);
+            side += kSix * beside;
         }
 
         // 2. Bicycle freewheel ratchet clicks & soft tyre hum (PedalSilent)
@@ -560,7 +577,7 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
                 if (skid_lp_ < 1e-4f) skid_lp_ = 0.f;
             }
             wind_lp_ += (n - wind_lp_) * 0.06f;
-            mono += wind_lp_ * clampf(abs_spd / 90.f, 0.f, 1.f) * 0.045f;
+            mono += wind_lp_ * clampf(abs_spd / 110.f, 0.f, 1.f) * 0.055f;
         } else if (skid_lp_ > 0.f && cur_.skid_slip <= 0.12f) {
             skid_lp_ *= d_fw;
             if (skid_lp_ < 1e-4f) skid_lp_ = 0.f;
@@ -568,6 +585,7 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
 
         // 3. Tyre screech, loose surface crunch, wet spray & bare-rim grind
         const float road_speed = clampf(abs_spd / target_.top_speed, 0.f, 1.35f);
+        const float pace = clampf(abs_spd / 380.f, 0.f, 1.7f);
         if (cur_.skid_slip > 0.20f) {
             const float slip_amt = clampf((cur_.skid_slip - 0.20f) / 0.80f, 0.f, 1.f);
             scrub_ += (n - scrub_) * 0.23f;
@@ -585,7 +603,7 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
             }
         }
         if (target_.wet > 0.10f && abs_spd > 15.f) {
-            const float sp = clampf(abs_spd / target_.top_speed, 0.f, 1.f) * target_.wet;
+            const float sp = (std::min)(1.6f, std::pow(pace, 1.2f)) * target_.wet;
             mono += (n - hiss_) * sp * 0.052f;
         }
         if (cur_.rim_spark > 0.02f) {
@@ -597,17 +615,17 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
         // 4. Speed-scaled wind rush
         if (abs_spd > 20.f) {
             const float v_n = clampf(abs_spd / target_.top_speed, 0.f, 1.5f);
-            wind_lp_ += (n - wind_lp_) * 0.045f;
-            const float open_mul = target_.open_air ? 1.35f : 1.0f;
+            wind_lp_ += (n - wind_lp_) * (.030f + .018f * pace);        // the faster, the brighter
+            const float open_mul = target_.open_air || target_.timbre == Timbre::OldSix ? 1.35f : 1.0f;
             // A centred motor with a wider air stream around it. Share
             // the wind between ears at low speed and open it up at pace.
             if (target_.timbre != Timbre::PedalSilent) {
-                const float air = clampf((abs_spd - 20.f) / 195.f, 0.f, 1.24f);
+                // By the speed itself, not by its share of what the car can do: 380 units a tick are 95 km/h in a saloon as in a van.
                 crosswind_ += (next_noise(rng_) - crosswind_) * .075f;
                 gust_ += (crosswind_ - gust_) * .008f;
-                const float rush = air * air * open_mul;
-                side += (crosswind_ - gust_) * .21f * rush;
-                mono += wind_lp_ * (.14f*v_n*v_n + .30f*rush);
+                const float rush = kWind * std::pow(pace, 1.9f) * open_mul * (1.f + 1.6f * gust_);
+                side += (crosswind_ - gust_) * .46f * rush;
+                mono += wind_lp_ * rush;
             } else {
                 mono += wind_lp_ * (v_n * v_n) * 0.24f * open_mul;
             }
@@ -616,7 +634,7 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
                 road_ += (noise - road_) * 0.025f;
                 tread_ += (noise - tread_) * 0.115f;
                 const float rough = target_.surface == Surface::Asphalt ? 0.09f : 0.22f;
-                mono += (road_ * 0.48f + (tread_ - road_) * rough) * road_speed;
+                mono += (road_ * 0.48f + (tread_ - road_) * rough) * kTyre * std::pow(pace, 1.25f);
             }
         }
 
@@ -645,6 +663,7 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
             const float h = std::tanh((std::sin(horn_phase_) + std::sin(horn_phase2_)) * 1.25f);
             mono += h * amp;
         }
+        if (horn_tail_ > 0) { mono += six_.horn(target_.horn_on && bulb, dt); horn_tail_ -= dt; }
         if (target_.alarm_on) {
             alarm_clock_ += dt;
             if (alarm_clock_ > 10.f) alarm_clock_ -= 10.f;
@@ -749,6 +768,24 @@ void VehicleAudio::render(float* left, float* right, int frames, float sample_ra
                     const float beat = 0.5f + 0.5f * std::sin(v.t * kTwoPi * 9.f);
                     v.phase += kTwoPi * 95.f * dt;
                     s_cue = (std::sin(v.phase) * 0.55f + n * 0.55f) * beat * (1.f - u) * 0.42f;
+                    break;
+                }
+                case SoundCue::DoorClunk:
+                case SoundCue::DoorThin: {
+                    // A few notes of the panel, the latch, and the latch again as the leaf comes back. The old one: ash and thin steel, no window, no seal.
+                    struct Tone { float hz, amp, fall; };
+                    static const Tone heavy[6] = {{74, 1.f, 26}, {131, .62f, 34}, {212, .34f, 48}, {355, .20f, 70}, {760, .10f, 120}, {1480, .05f, 190}};
+                    static const Tone thin[6] = {{168, .55f, 46}, {294, .62f, 52}, {471, .48f, 60}, {835, .34f, 84}, {1390, .24f, 110}, {2420, .15f, 150}};
+                    const bool old = v.cue == SoundCue::DoorThin;
+                    const Tone* const q = old ? thin : heavy;
+                    const float again = old ? .046f : .031f, t2 = v.t - again;
+                    for (int k = 0; k < 6; ++k) {
+                        s_cue += q[k].amp * std::exp(-q[k].fall * v.t) * std::sin(kTwoPi * q[k].hz * v.t);
+                        if (t2 > 0) s_cue += .42f * q[k].amp * std::exp(-1.3f * q[k].fall * t2) * std::sin(kTwoPi * q[k].hz * 1.06f * t2);
+                    }
+                    v.phase += (n - v.phase) * (old ? .55f : .30f);
+                    s_cue += v.phase * (std::exp(-v.t * 420.f) * .8f + (t2 > 0 ? std::exp(-t2 * 520.f) * .6f : 0.f) + (old ? .10f * std::exp(-v.t * 24.f) * (.5f + .5f * std::sin(kTwoPi * 41.f * v.t)) : .16f * std::exp(-v.t * 40.f)));
+                    s_cue *= old ? .42f : .46f;
                     break;
                 }
                 case SoundCue::CycleBell: {

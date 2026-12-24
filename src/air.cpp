@@ -2,9 +2,10 @@
 // 0xA8C), so we learn it: whenever the engine refills air (surfacing) we remember the highest
 // value seen for the current level, and clamp to that while the mod is on.
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 uint8_t* g_last_item = nullptr;
@@ -35,6 +36,6 @@ bool air_init() {
 
 }  // namespace
 
-Mod air_mod = {"air", "Infinite Oxygen", air_init, top_up, nullptr, nullptr, false, false};
+Mod air_mod = {"air", "Infinite Oxygen", air_init, top_up, nullptr, nullptr, false, false, BOTH_GAMES};
 
 }  // namespace trmod

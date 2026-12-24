@@ -22,6 +22,7 @@ struct HubRow {
     int accent;               // the colour of the panel it opens: 0 gold, 1 moss, 2 crimson
     bool gap;                 // a hairline and a little room before it
     bool enabled;             // false: greyed, it cannot be chosen
+    bool hidden;              // not drawn at all: there is nothing of it here
 };
 
 // A row of the Graphics / World panel (rock.cpp fills it).
@@ -73,7 +74,7 @@ struct View {
     // the TRR menu (F11)
     int hub_sel = 0, hub_n = 0;
     HubRow hub[kMaxHub] = {};
-    // graphics (panel 0), world (panel 1) and Lara's Home (panel 2)
+    // graphics (panel 0), world (1), the weather (2), the AI companion (3), Kingsmere (4)
     int rock_panel = 0;
     int rock_sel = 0, rock_n = 0;
     int rock_anchor = 0;              // the row the list scrolls to keep in view (the keys' selection; the mouse wheel)

@@ -8,6 +8,8 @@
 #include <windows.h>
 
 #include "../src/vehicle_garage.h"
+#include "../src/vehicle_names.h"
+#include "../src/city_gl.h"
 
 #include <cmath>
 #include <cstdio>
@@ -472,6 +474,13 @@ static void suite_wire_and_file_safety() {
     OwnedSlot fresh_slot{};
     bool all_ones = true;
     for (int p = 0; p < 32; ++p) if (fresh_slot.part_norm[p] != 1.0f) all_ones = false;
+    {
+        using namespace trmod::vehicle_names;
+        bool all = true;
+        for (const Row& r : kRows) all = all && r.ko[0] && in_sentence(r.name, false).size() > 4 && in_sentence(r.name, true) == title(r.name, true);
+        check(all && in_sentence("Milk float", false) == L"the milk float" && in_sentence("Ashdown Regent", false) == L"the Ashdown Regent" && title("Ashdown Regent", false) == L"Ashdown Regent" &&
+                  in_sentence("Somebody's own", true) == L"Somebody's own", "every vehicle is called something in a sentence, in both languages");
+    }
     check(all_ones, "OwnedSlot default-initializes all 32 PartSlotId health norms to 1.0f");
 
     std::string col_a, col_b;
@@ -798,12 +807,13 @@ static void suite_garage_economy_and_oneoffs() {
         }
     }
     check(spots_ok, "kManorBays[0..3] match exact North Forecourt coordinates (72.875..78.125, 46.80, rooms 77/81)");
-    check(near_f(kCoachworksBay.x_blk, 60.00f) && near_f(kCoachworksBay.z_blk, 275.50f) &&
-          near_f(kCoachworksBay.y_u, 2560.0f) && near_f(kCoachworksBay.yaw_deg, 270.0f) &&
-          kCoachworksBay.room == 174 &&
-          at_coachworks_bay(60.00f * 1024.0f, 275.50f * 1024.0f, 174) &&
-          !at_coachworks_bay(60.00f * 1024.0f, 275.50f * 1024.0f, 77),
-          "kCoachworksBay matches exact Westborough Coachworks bay (60.00, 275.50, yaw 270, room 174)");
+    check(near_f(kCoachworksBay.x_blk, 74.00f) && near_f(kCoachworksBay.z_blk, 43.00f) &&
+          near_f(kCoachworksBay.y_u, 2560.0f) && near_f(kCoachworksBay.yaw_deg, 180.0f) &&
+          kCoachworksBay.room == 77 &&
+          at_coachworks_bay(74.00f * 1024.0f, 43.00f * 1024.0f, 77) &&
+          !at_coachworks_bay(74.00f * 1024.0f, 43.00f * 1024.0f, 81) &&
+          !at_coachworks_bay(72.875f * 1024.0f, 46.80f * 1024.0f, 77),
+          "kCoachworksBay is the forecourt of the manor coach house (74.00, 43.00, yaw 180, room 77), clear of its bays");
 
     GarageData g{};
     garage_init_default(g);
@@ -928,7 +938,7 @@ static void suite_trials_couriers_and_taxis() {
 
     int trial_n = 0, courier_n = 0, taxi_n = 0;
     bool coords_valid = true;
-    bool saw_north_bend = false;
+    bool saw_ridge = false;
     for (int i = 0; i < count; ++i) {
         const ActivityDef& a = list[i];
         if (a.kind == ActivityKind::TimeTrial) ++trial_n;
@@ -945,12 +955,12 @@ static void suite_trials_couriers_and_taxis() {
                 cp.x_blk < -20.0f || cp.x_blk > 210.0f || cp.z_blk < 15.0f || cp.z_blk > 460.0f) {
                 coords_valid = false;
             }
-            if (a.id == 0 && near_f(cp.x_blk, 38.5f) && near_f(cp.z_blk, 447.0f))
-                saw_north_bend = true;
+            if (a.id == 0 && near_f(cp.x_blk, 41.8f) && near_f(cp.z_blk, 416.3f))
+                saw_ridge = true;
         }
     }
-    check(trial_n == 3 && courier_n >= 1 && taxi_n >= 1 && coords_valid && saw_north_bend,
-          "all 3 built-in trials have valid coordinates including A37 North Bend apex (38.5, 447.0)");
+    check(trial_n == 3 && courier_n >= 1 && taxi_n >= 1 && coords_valid && saw_ridge,
+          "all 3 built-in trials have valid coordinates, the A37's over the ridge (41.8, 416.3) among them");
 
     GarageData g{};
     garage_init_default(g);
@@ -1055,6 +1065,28 @@ static void suite_round2_review_regressions() {
     GetTempPathW(MAX_PATH, tmp_dir);
     const DWORD pid = GetCurrentProcessId();
     const std::wstring r2_base = std::wstring(tmp_dir) + L"trr_vgarage_r2_" + std::to_wstring(pid);
+
+    // --- somebody looks at the file for a twentieth of a second while it is saved: the garage goes on being saved ---
+    {
+        wchar_t folder[MAX_PATH]{}, name[MAX_PATH]{};
+        GetTempPathW(MAX_PATH, folder);
+        GetTempFileNameW(folder, L"gar", 0, name);
+        DeleteFileW(name);
+        GarageData held{};
+        garage_init_default(held);
+        bool ok = garage_load_file(nullptr, held, true, name) && garage_save_file(nullptr, held, true, name);
+        const HANDLE h = CreateFileW(name, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        const HANDLE let = CreateThread(nullptr, 0, [](void* p) -> DWORD { Sleep(50); CloseHandle(static_cast<HANDLE>(p)); return 0; }, h, 0, nullptr);
+        held.pence += 100;
+        ok = garage_save_file(nullptr, held, true, name) && ok;
+        WaitForSingleObject(let, INFINITE);
+        CloseHandle(let);
+        GarageData again{};
+        garage_init_default(again);
+        check(ok && !held.read_only && garage_load_file(nullptr, again, true, name) && again.pence == held.pence,
+              "a file held for a moment does not end the saving of the garage");
+        DeleteFileW(name);
+    }
 
     // --- Finding 1 (Blocker): \\?\ extended prefix & missing Garage.bin isolation ---
     {
@@ -1779,7 +1811,7 @@ static void suite_round2_review_regressions() {
     {
         const ActivityDef* list = nullptr;
         built_in_activities(&list);
-        const ActivityDef& t_bg = list[1]; // gold 1350, silver 1800, bronze 2400
+        const ActivityDef& t_bg = list[1]; // gold 930, silver 1230, bronze 1650
 
         GarageData g_bg{}, g_gb{};
         garage_init_default(g_bg); g_bg.pence = 0;
@@ -1789,9 +1821,9 @@ static void suite_round2_review_regressions() {
         int32_t p1 = 0, p2 = 0, q1 = 0, q2 = 0;
         uint8_t m1 = 0, m2 = 0;
 
-        // Order A: Bronze (2000 ticks) then Gold (900 ticks)
+        // Order A: Bronze (1600 ticks) then Gold (900 ticks)
         activity_start(st, t_bg, 0.0f);
-        st.elapsed_ticks = 1994;
+        st.elapsed_ticks = 1594;
         for (int c = 0; c < t_bg.checkpoint_count; ++c) {
             activity_tick(st, t_bg, t_bg.points[c].x_blk * 1024.f, t_bg.points[c].z_blk * 1024.f,
                           0.0f, g_bg, &p1, &m1, ev);
@@ -1803,7 +1835,7 @@ static void suite_round2_review_regressions() {
                           0.0f, g_bg, &p2, &m2, ev);
         }
 
-        // Order B: Gold (900 ticks) then Bronze (2000 ticks)
+        // Order B: Gold (900 ticks) then Bronze (1600 ticks)
         activity_start(st, t_bg, 0.0f);
         st.elapsed_ticks = 894;
         for (int c = 0; c < t_bg.checkpoint_count; ++c) {
@@ -1811,7 +1843,7 @@ static void suite_round2_review_regressions() {
                           0.0f, g_gb, &q1, &m1, ev);
         }
         activity_start(st, t_bg, 0.0f);
-        st.elapsed_ticks = 1994;
+        st.elapsed_ticks = 1594;
         for (int c = 0; c < t_bg.checkpoint_count; ++c) {
             activity_tick(st, t_bg, t_bg.points[c].x_blk * 1024.f, t_bg.points[c].z_blk * 1024.f,
                           0.0f, g_gb, &q2, &m2, ev);
@@ -1823,7 +1855,80 @@ static void suite_round2_review_regressions() {
     }
 }
 
+static void suite_heirloom() {
+    VehicleDef car, other;
+    set_cstr(car.id, sizeof(car.id), "km_tourer");
+    car.rarity = Rarity::OneOff;
+    set_cstr(other.id, sizeof(other.id), "wendover");
+    const uint8_t green[3] = {12, 44, 28};
+    const auto count = [&](const GarageData& g) { int n = 0; for (const auto& s : g.bays) n += s.occupied && !std::strcmp(s.def_id, car.id); return n; };
+
+    GarageData g;
+    garage_init_default(g);
+    check(!garage_heirloom(g, other, 1, green) && count(g) == 0, "Heirloom: only a one-off is given");
+    check(garage_heirloom(g, car, 1, green) && g.bays[1].occupied && g.bays[1].insured && g.bays[1].paint[1] == 44 &&
+          one_off_state(g, car.id) == 1 && g.bays[1].parked_x == kManorBays[1].x_blk * 1024.0f && g.bays[1].part_norm[7] == 1.0f,
+          "Heirloom: a new garage has it in the bay asked for, whole, covered and green");
+    check(!garage_heirloom(g, car, 1, green) && !garage_heirloom(g, car, 0, green) && count(g) == 1, "Heirloom: once");
+
+    std::vector<uint8_t> wire(4096);
+    size_t n = 0;
+    GarageData back;
+    garage_init_default(back);
+    check(garage_serialize_wire(g, wire.data(), wire.size(), &n) && garage_deserialize_wire(wire.data(), n, back) && count(back) == 1 &&
+          !garage_heirloom(back, car, 1, green) && count(back) == 1, "Heirloom: written and read again, it is not given a second time");
+
+    garage_init_default(g);                                    // somebody who plays on, with a car in that bay
+    g.bays[1].occupied = true;
+    set_cstr(g.bays[1].def_id, sizeof(g.bays[1].def_id), "wendover");
+    check(garage_heirloom(g, car, 1, green) && !std::strcmp(g.bays[1].def_id, "wendover") && !std::strcmp(g.bays[0].def_id, car.id), "Heirloom: never over a car that stands there");
+
+    garage_init_default(g);
+    for (auto& s : g.bays) { s.occupied = true; set_cstr(s.def_id, sizeof(s.def_id), "wendover"); }
+    check(!garage_heirloom(g, car, 1, green) && one_off_state(g, car.id) == 0 && count(g) == 0, "Heirloom: a full garage waits");
+    g.bays[3] = OwnedSlot{};
+    check(garage_heirloom(g, car, 1, green) && !std::strcmp(g.bays[3].def_id, car.id), "Heirloom: and gets it when a bay is free");
+    n = 0;
+    check(garage_serialize_wire(g, wire.data(), wire.size(), &n) && n > 0, "Heirloom: such a garage can be written");
+
+    garage_init_default(g);
+    g.read_only = true;
+    check(!garage_heirloom(g, car, 1, green) && count(g) == 0, "Heirloom: a garage that may not be written is left alone");
+    garage_init_default(g);
+    set_one_off_state(g, car.id, 2);
+    check(!garage_heirloom(g, car, 1, green), "Heirloom: what is lost for good does not come back");
+}
+
+// The bays lie farther from Kingsmere than its pass is drawn from: what stands there is drawn by itself (View.only), under this roof.
+static void suite_coach_house() {
+    const trmod::city::Shed s;
+    bool in_ = true, clear = true, out_ = true, far_ = true;
+    for (int i = 0; i < kGarageBays; ++i) {
+        const BaySpot& b = kManorBays[i];
+        const float x = b.x_blk * 1024.0f, z = b.z_blk * 1024.0f;
+        const float nose[3] = {x, b.y_u - 300.0f, z - 959.0f}, tail[3] = {x, b.y_u - 300.0f, z + 1093.0f};
+        in_ = in_ && s.holds(nose) && s.holds(tail) && near_f(b.y_u, s.floor);
+        const float vice = 48.17f * 1024.0f;                // what stands out farthest from the wall
+        for (int turn = -60; turn <= 60; turn += 15) for (float out = 0; out < 3600.0f; out += 40.0f) {      // from the bay to the forecourt
+            const float a = turn * 0.0174533f, t[3] = {x, b.y_u - 560.0f, z - out};
+            float eye[3] = {t[0] + 2900.0f * std::sin(a), t[1] - 900.0f, t[2] + 2900.0f * std::cos(a)}, ahead[3] = {t[0], t[1] - 500.0f, t[2] - 3000.0f};
+            s.lens(t, eye);
+            s.lens(t, ahead);
+            clear = clear && eye[2] < vice - 60.0f && (out > 300.0f || (eye[2] - t[2] > 250.0f || turn <= -45 || turn >= 45)) &&
+                    (t[2] < s.z0 || (eye[0] - s.x0 > 99.0f && s.x1 - eye[0] > 99.0f)) && (eye[2] < s.z0 || s.floor - eye[1] < 1451.0f);
+            out_ = out_ && near_f(ahead[2], t[2] - 3000.0f, .1f) && near_f(ahead[0], t[0], .1f);
+        }
+        far_ = far_ && trmod::city::kZ - b.z_blk > 420.0f;
+    }
+    check(in_, "Coach house: a car of the Eldermere's length stands under its roof in every bay");
+    check(clear, "Coach house: the camera behind the driver stands free of the bench and the shelf, from the bay to the forecourt");
+    check(out_, "Coach house: nothing holds the camera at its open front");
+    check(far_, "Coach house: the town's own pass does not reach it, so View.only has to draw what stands there");
+}
+
 int main() {
+    suite_heirloom();
+    suite_coach_house();
     suite_wire_and_file_safety();
     suite_spawn_and_rarity();
     suite_theft_and_alarm();

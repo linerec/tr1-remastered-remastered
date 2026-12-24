@@ -665,7 +665,7 @@ bool VehicleRegistry::bind_to_bay(VehicleHandle h, int bay, veh::GarageData& g) 
     car_state.parked_z = inst->sim.z;
     car_state.parked_yaw = inst->sim.yaw;
     car_state.parked_room = inst->room;
-    // Preserve actual world position when claiming outside Croft Manor bay (e.g. Westborough Coachworks)
+    // Preserve actual world position when claiming outside Croft Manor bay (e.g. on the forecourt of the coach house)
     car_state.outside_garage = (veh::garage_bay_at(inst->sim.x, inst->sim.z, inst->room) != bay);
 
     if (!veh::garage_claim_bay(g, bay, *def, car_state, inst->health)) {
@@ -1936,7 +1936,7 @@ bool parse_veh_command(const char* args, VehCmd& out) {
     if (std::strcmp(verb, "drive") == 0) {
         int id = -1;
         char sc[128] = {};
-        if (sscanf_s(args, "%d %127[^\r\n]", &id, sc, static_cast<unsigned>(sizeof(sc))) != 2 || id <= 0) return false;
+        if (sscanf_s(args, "%d %127[^\r\n]", &id, sc, static_cast<unsigned>(sizeof(sc))) != 2 || id < 0) return false;     // 0: the one she drives
         out.kind = VehCmdKind::Drive;
         out.inst_id = id;
         copy_str(out.script, sc);
@@ -1946,7 +1946,7 @@ bool parse_veh_command(const char* args, VehCmd& out) {
         int id = -1;
         float max_spd = 0.0f;
         int consumed = 0;
-        if (sscanf_s(args, "%d %f%n", &id, &max_spd, &consumed) < 2 || id <= 0 || max_spd <= 5.0f || max_spd > 350.0f) {
+        if (sscanf_s(args, "%d %f%n", &id, &max_spd, &consumed) < 2 || id < 0 || max_spd <= 5.0f || max_spd > 900.0f) {
             return false;
         }
         const char* p = args + consumed;
@@ -2114,7 +2114,7 @@ bool compute_route_input(VehicleInstance& inst, const veh::VehicleDef& def, veh:
     }
 
     // Pure-pursuit lookahead point projected onto active polyline (converges smoothly onto road centerline)
-    const float lookahead = clampf(1500.0f + std::fabs(s.speed) * 14.0f, 1500.0f, 3400.0f);
+    const float lookahead = clampf(1500.0f + std::fabs(s.speed) * 14.0f, 1500.0f, 5200.0f);
     float tx = wx, tz = wz;
     {
         const float sx = wx - inst.route_seg_x0;
@@ -2148,7 +2148,7 @@ bool compute_route_input(VehicleInstance& inst, const veh::VehicleDef& def, veh:
     const float wb = clampf((def.body.front + def.body.rear) * 0.58f, 600.0f, 2200.0f);
     const float max_steer_rad = (std::max)(0.15f, clampf(def.handling.steer_deg, 1.0f, 75.0f) * (3.14159265f / 180.0f));
 
-    float target_spd = clampf(inst.route_max_speed, 18.0f, def.handling.top_speed * 0.85f);
+    float target_spd = clampf(inst.route_max_speed, 18.0f, def.handling.top_speed * (inst.occupied_by_player ? 1.0f : 0.85f));
     if (tdist > 32.0f) {
         const float want_yaw = std::atan2(dx, dz);
         const float err = veh::wrap_angle(want_yaw - s.yaw);
@@ -2164,7 +2164,7 @@ bool compute_route_input(VehicleInstance& inst, const veh::VehicleDef& def, veh:
             const float safe_lat = 4.2f * clampf(def.handling.grip, 0.25f, 3.0f);
             float v_curv = std::sqrt(safe_lat / abs_k);
             if (std::fabs(want_steer) > max_steer_rad * 0.60f) {
-                v_curv = (std::min)(v_curv, (std::max)(28.0f, def.handling.top_speed * 0.24f));
+                v_curv = (std::min)(v_curv, clampf(def.handling.top_speed * 0.24f, 28.0f, 70.0f));
             }
             target_spd = (std::min)(target_spd, (std::max)(26.0f, v_curv));
         }
@@ -2473,6 +2473,26 @@ const street::Rig& rider_contact_rig() {
 
 CarSeatRig car_seat_rig(int object_id, const veh::VehicleDef* def) {
     CarSeatRig r{};
+    if (def && !std::strncmp(def->id, "km_", 3) && def->seat_count > 0) {   // laras_home/city/drive.py
+        const veh::Vec3 p = def->seats[0].pos;
+        const bool upright = p.y < -300.0f;
+        r.seat_x = p.x; r.seat_y = p.y + 3.0f; r.seat_z = p.z;
+        r.wheel_x = p.x; r.wheel_y = p.y - (upright ? 215.0f : 190.0f); r.wheel_z = p.z + 148.0f;
+        r.wheel_ax = 0.0f; r.wheel_ay = upright ? -0.70f : -0.45f; r.wheel_az = upright ? 0.71f : 0.89f; r.wheel_radius = upright ? 88.0f : 64.0f;
+        r.pedal_y = p.y + (upright ? 100.0f : 50.0f); r.pedal_z = p.z + 262.0f;
+        r.entry_x = def->body.half_width + 167.0f; r.entry_z = p.z; r.sill_y = p.y + 80.0f;
+        r.roof_outer_y = -def->body.height; r.roof_inner_y = -def->body.height + 24.0f; r.seat_cushion_y = p.y;
+        r.pelvis_recline_deg = upright ? 5.0f : 8.0f; r.torso_recline_deg = upright ? 7.0f : 12.0f; r.head_pitch_deg = upright ? -8.0f : -14.0f;
+        r.half_width = def->body.half_width; r.enter_ticks = 20;
+        if (!std::strcmp(def->id, "km_tourer")) {                        // laras_home/city/tourer.py: no roof, a large thin wheel, in from the running board
+            r.wheel_y = -456.6f; r.wheel_z = -195.3f; r.wheel_ay = -0.545f; r.wheel_az = 0.839f; r.wheel_radius = 88.5f;
+            r.pedal_y = -198.0f; r.pedal_z = 3.5f;
+            r.entry_z = -118.0f; r.sill_y = -202.0f;
+            r.roof_outer_y = -1200.0f; r.roof_inner_y = -1176.0f;
+            r.pelvis_recline_deg = 9.0f; r.torso_recline_deg = 12.0f; r.head_pitch_deg = -10.0f;
+        }
+        return r;
+    }
     if (object_id == 139 || object_id == 137) {
         // Wendover 2000 & Westborough Hackney Cab (HD TRM roof_outer=-548.4, headliner=-529, seat cushion=-165)
         r.seat_x = 156.0f; r.seat_y = -162.0f; r.seat_z = 52.0f;
@@ -3192,20 +3212,21 @@ bool format_activity_hud(const veh::ActivityState& st, char* out, size_t out_cap
 
 namespace {
 // The built-in runs by id (vehicle_garage.cpp kBuiltInActivities).
-const wchar_t* activity_name(const veh::ActivityDef& def, bool korean, wchar_t (&buf)[96]) {
-    static const wchar_t* const ko[] = {
-        L"A37 \uc2dc\uace8\uae38 \uc77c\uc8fc", L"\ud574\uc548\uacfc \uc2dc\uc7a5 \uc9c8\uc8fc",
-        L"\uc800\ud0dd, \ud574\uc548, \uc0b0\uae38 \ub300\uc9c8\uc8fc", L"\ud56d\uad6c\uc758 \uae68\uc9c0\uae30 \uc26c\uc6b4 \uc18c\ud3ec",
-        L"A37 \uc5ec\uad00 \uc9c0\ud558\uc2e4 \ubc30\ub2ec", L"\uc5ed\uc5d0\uc11c \ud574\uc548 \uc0b0\ucc45\ub85c\uae4c\uc9c0", L"\uc5ec\uad00\uc5d0\uc11c \uc800\ud0dd \uc815\ubb38\uae4c\uc9c0"};
-    if (korean && def.id >= 0 && def.id < int(sizeof(ko) / sizeof(ko[0]))) return ko[def.id];
-    swprintf_s(buf, L"%hs", def.name[0] ? def.name : "Activity");
-    return buf;
-}
 void clock_text(int ticks, wchar_t (&buf)[24]) {
     const int tenths = ticks > 0 ? ticks / 3 : 0;
     swprintf_s(buf, L"%d:%02d.%d", tenths / 600, tenths / 10 % 60, tenths % 10);
 }
 }  // namespace
+
+const wchar_t* activity_name(const veh::ActivityDef& def, bool korean, wchar_t (&buf)[96]) {
+    static const wchar_t* const ko[] = {
+        L"A37, \uc800\ud0dd \ubb38\uc5d0\uc11c \ud0b9\uc2a4\ubbf8\uc5b4\uae4c\uc9c0", L"\ubaa8\ub798\ud1b1\uc5d0\uc11c \ub4f1\ub300\uae4c\uc9c0 \uc9c8\uc8fc",
+        L"\uc800\ud0dd, \ud574\uc548, \uc0b0\uae38 \ub300\uc9c8\uc8fc", L"\ubc29\uc557\uac04 \ubc00\uac00\ub8e8, \uc0b4\uc0b4 \ub2e4\ub8f0 \uac83",
+        L"\ud53c\ud540 \ud3f4\ub4dc \uc0ac\uacfc\uc8fc \ubc30\ub2ec", L"\uad50\ud68c\uc5d0\uc11c \ubaa8\ub798\ud1b1\uae4c\uc9c0", L"\ub4f1\ub300\uc5d0\uc11c \uc800\ud0dd \uc815\ubb38\uae4c\uc9c0"};
+    if (korean && def.id >= 0 && def.id < int(sizeof(ko) / sizeof(ko[0]))) return ko[def.id];
+    swprintf_s(buf, L"%hs", def.name[0] ? def.name : "Activity");
+    return buf;
+}
 
 bool activity_line(const veh::ActivityState& st, bool korean, wchar_t* out, size_t out_cap) {
     if (!out || out_cap == 0) return false;
@@ -3689,6 +3710,12 @@ const char* CarClipBank::canonical_clip_model(const char* def_id) {
     if (ieq(def_id, "wendover") || ieq(def_id, "wendover_taxi")) return "wendover";
     if (ieq(def_id, "aldwych_gt") || ieq(def_id, "aldwych_special")) return "aldwych_gt";
     if (ieq(def_id, "moorland90")) return "moorland90";
+    if (!std::strcmp(def_id, "km_tourer")) return "tourer35";          // (without its clips the pose is worked out from car_seat_rig)
+    if (!std::strncmp(def_id, "km_", 3)) {
+        for (const char* tall : {"van_large", "ambulance", "milk_float", "lorry", "fire_engine", "bus_"})
+            if (!std::strncmp(def_id + 3, tall, std::strlen(tall))) return "moorland90";
+        return "wendover";
+    }
     return def_id;
 }
 
@@ -3768,7 +3795,34 @@ void blend_rider_frames(const LaraRiderFrame& a, const LaraRiderFrame& b, float 
     }
 }
 
-bool sample_car_rider_clip(const CarClipBank& bank, const char* def_id, const CarSeatRig& rig,
+void fit_rider(const CarClipBank& bank, const char* def_id, const CarSeatRig& rig, int side, LaraRiderFrame& f) {
+    float seat[3];
+    if (!def_id || std::strncmp(def_id, "km_", 3) || !std::strcmp(def_id, "km_tourer") || !bank.drive_seat_root(def_id, side, seat)) return;      // (the tourer's were made in it)
+    const bool tall = !std::strcmp(CarClipBank::canonical_clip_model(def_id), "moorland90");
+    const float flank = tall ? 432.0f : 358.0f, in = std::fabs(seat[0]);
+    // By how far she is in: the flank's share of the difference outside, the seat's inside.
+    const float x = static_cast<float>(f.root[0]), out = std::fabs(x);
+    const float s = 1.0f - smoothstep01((x < 0) == (seat[0] < 0) ? out : 0.0f, in, flank + 60.0f);
+    const float wide = (rig.half_width - flank) * (1.0f - s) + (rig.seat_x - in) * s;
+    const auto put = [](int16_t& v, float by) { v = static_cast<int16_t>(std::lround((std::min)(32000.0f, (std::max)(-32000.0f, static_cast<float>(v) + by)))); };
+    put(f.root[0], x < 0 ? -wide : wide);
+    put(f.root[1], (rig.seat_y - seat[1]) * s);
+    put(f.root[2], rig.seat_z - seat[2]);
+}
+
+// The tourer's door is as wide open as the hand on it says, frame by frame: degrees of its 72.
+static float tourer_door(CarRiderPhase phase, float frame) {
+    static constexpr float in_[][2] = {{30, 0}, {37, 18}, {44, 36}, {50, 50}, {58, 72}, {124, 72}, {131, 46}, {138, 20}, {144, 0}},
+                           out[][2] = {{16, 0}, {23, 24}, {30, 52}, {36, 72}, {108, 72}, {122, 50}, {129, 26}, {136, 0}};
+    const auto (*k)[2] = phase == CarRiderPhase::Enter ? in_ : out;
+    const int n = phase == CarRiderPhase::Enter ? int(sizeof in_ / sizeof *in_) : int(sizeof out / sizeof *out);
+    if (frame <= k[0][0] || frame >= k[n - 1][0]) return 0.0f;
+    int i = 1;
+    while (frame > k[i][0]) ++i;
+    return (k[i - 1][1] + (k[i][1] - k[i - 1][1]) * (frame - k[i - 1][0]) / (k[i][0] - k[i - 1][0])) / 72.0f;
+}
+
+static bool sample_clip_unfitted(const CarClipBank& bank, const char* def_id, const CarSeatRig& rig,
                            int enter_side, CarRiderPhase phase, int phase_tick, float steer,
                            const LaraRiderFrame* exit_from_drive,
                            LaraRiderFrame& out, float* out_door_open,
@@ -3780,6 +3834,7 @@ bool sample_car_rider_clip(const CarClipBank& bank, const char* def_id, const Ca
         const int tk = (phase_tick < 0) ? 0 : phase_tick;
         if (out_total_ticks) *out_total_ticks = tot;
         if (out_used_clip) *out_used_clip = true;
+        const bool own_door = !std::strcmp(clip->name, phase == CarRiderPhase::Enter ? "car.tourer35.enter.right" : "car.tourer35.exit.right");
 
         if (phase == CarRiderPhase::Enter) {
             const int cl = (tk < tot) ? tk : (tot - 1);
@@ -3792,7 +3847,7 @@ bool sample_car_rider_clip(const CarClipBank& bank, const char* def_id, const Ca
                 blend_rider_frames(out, drv->at(0), bt, out);
             }
             if (out_door_open) {
-                *out_door_open = evaluate_clip_door_curve(static_cast<float>(cl), tot, clip->door);
+                *out_door_open = own_door ? tourer_door(phase, static_cast<float>(cl)) : evaluate_clip_door_curve(static_cast<float>(cl), tot, clip->door);
             }
             return true;
         }
@@ -3813,7 +3868,7 @@ bool sample_car_rider_clip(const CarClipBank& bank, const char* def_id, const Ca
             blend_rider_frames(*start_pose, out, bt, out);
         }
         if (out_door_open) {
-            *out_door_open = evaluate_clip_door_curve(static_cast<float>(cl), tot, clip->door);
+            *out_door_open = own_door ? tourer_door(phase, static_cast<float>(cl)) : evaluate_clip_door_curve(static_cast<float>(cl), tot, clip->door);
         }
         return true;
     }
@@ -3834,6 +3889,19 @@ bool sample_car_rider_clip(const CarClipBank& bank, const char* def_id, const Ca
         if (out_door_open) *out_door_open = 0.0f;
     }
     return solve_car_rider_frame(rig, side, phase, ff, steer, out);
+}
+
+bool sample_car_rider_clip(const CarClipBank& bank, const char* def_id, const CarSeatRig& rig,
+                           int enter_side, CarRiderPhase phase, int phase_tick, float steer,
+                           const LaraRiderFrame* exit_from_drive,
+                           LaraRiderFrame& out, float* out_door_open,
+                           int* out_total_ticks, bool* out_used_clip) {
+    bool clip = false;
+    const bool ok = sample_clip_unfitted(bank, def_id, rig, enter_side, phase, phase_tick, steer, exit_from_drive, out,
+                                         out_door_open, out_total_ticks, &clip);
+    if (out_used_clip) *out_used_clip = clip;
+    if (ok && clip) fit_rider(bank, def_id, rig, enter_side < 0 ? -1 : 1, out);
+    return ok;
 }
 
 }} // namespace trmod::veh_rt

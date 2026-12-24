@@ -1,4 +1,4 @@
-// Per-part vehicle damage, GTA V 8-stage fire/explosion lifecycle, fuel trail, and driving effect modifiers.
+// Per-part vehicle damage, 8-stage fire/explosion lifecycle, fuel trail, and driving effect modifiers.
 #include "vehicle_damage.h"
 
 #include <algorithm>

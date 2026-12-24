@@ -16,8 +16,8 @@ enum class HingeKind : uint8_t { None, Front, Rear, Lift, Slide, SideLeft, SideR
 enum class DoorKind  : uint8_t { Door, Bonnet, Boot, Hatch, Tailgate };
 enum class PartKind  : uint8_t { Bumper, Wing, GlassFront, GlassRear, RoofExtra };
 enum class LightKind : uint8_t { Headlight, Taillight, TaxiSign };
-enum class Timbre    : uint8_t { Inline4, Turbo6, Diesel4x4, BusDiesel, TwinBike, PedalSilent };
-enum class HornKind  : uint8_t { DualTone, Truck, AirHorn, Sport, BikeBeep, CycleBell };
+enum class Timbre    : uint8_t { Inline4, Turbo6, Diesel4x4, BusDiesel, TwinBike, PedalSilent, OldSix };        // OldSix: the open car of 1935 (old_six.h)
+enum class HornKind  : uint8_t { DualTone, Truck, AirHorn, Sport, BikeBeep, CycleBell, Bulb };
 enum class Zone      : uint8_t { Front, Rear, FL, FR, RL, RR, Roof };
 enum class RiderSet  : uint8_t { CarPdp, Tr3Bike, MotCycle };
 
@@ -181,5 +181,12 @@ bool is_locale_vehicle_filename(const std::string& filename);
 bool parse_vehicle_text(const std::string& filename, const std::string& text, DefBank& bank);
 bool apply_vehicle_locale(const std::string& filename, const std::string& text, DefBank& bank);
 bool resolve_and_validate(DefBank& bank); // resolves base_def, computes caps, rejects invalid entries
+
+// All the .vehicle files of a folder, as the game loads them. One bad definition is left out and takes no other with it, a
+// broken file neither; Home's own four come first, so that nothing in another file can touch them. Why something is missing
+// stands in bank.problems: file, line, reason. whole: nothing had to be left out.
+struct VehicleFile { std::string name, text; };
+struct VehicleFiles { int read = 0, broken = 0; bool whole = true; };
+VehicleFiles load_vehicle_files(std::vector<VehicleFile> files, DefBank& bank);
 
 }} // namespace trmod::veh

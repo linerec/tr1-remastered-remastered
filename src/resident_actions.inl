@@ -26,7 +26,6 @@ bool peaceful() {
     return social::scene.valid && street::state().cabinBytes && !g_ui.bicycle &&
         !fight.alarm;
 }
-bool onTrip(int i);
 int companion(int i,uint8_t* lara) {
     const auto a=street_pose(item_at(i)),player=street_pose(lara);
     float best=100000.f;
@@ -35,7 +34,7 @@ int companion(int i,uint8_t* lara) {
         int j=r.item;
         const bool date=ledger::together(i,j);
         if((ledger::due(i) || ledger::due(j)) && !date)continue;
-        if(j==i || seller(j) || !street::person(j) || onTrip(j) || (!date && r.route_moving) || !freeActor(r))continue;
+        if(j==i || !street::person(j) || (!date && r.route_moving) || !freeActor(r))continue;
         const auto& s=bodies[j];
         if(s.routine.active || s.personal.friction || s.personal.displaced ||
            life::live.speaker==j || life::live.focus==j)continue;
@@ -59,51 +58,12 @@ struct Situation {
     Options choices;
     int partner=-1;
     uint64_t excluded=0;
-    int dest[Telephone+1]{};
     uint64_t mask() const {return choices.mask()&~excluded;}
-    void scan(int i,uint8_t* lara) {
-        if(choices.meeting || choices.tense || bodies[i].personal.displaced)return;
-        auto it=item_at(i);
-        const auto p=street_pose(it);
-        const int room=at<int16_t>(it,tr1::ITEM_ROOM);
-        if((room!=103 && !waterfront(room)) || std::fabs(p.y-2560)>40)return;
-        const int oid=street::state().slots[i].oid;
-        for(int n=0;n<placeCount;n++){
-            const Place& site=places[n];
-            if((site.kind==Coast)!=waterfront(room))continue;
-            if(seller(i)!=(site.kind==Market) || !site.serves(i,p.x,p.z))continue;
-            if(site.exclusive()){
-                bool busy=false;
-                for(const auto& npc:g_npc){
-                    const int other=npc.item;
-                    if(other!=i && street::person(other) && bodies[other].routine.site==n){busy=true;break;}
-                }
-                if(busy)continue;
-                if(site.kind!=Market) {
-                    // Do not start a walk that will cancel itself at the view boundary.
-                    const auto viewer=street_pose(lara);
-                    if(std::hypot(site.x-viewer.x,site.z-viewer.z)>4050)continue;
-                    int k=row(i);
-                    if(k<0 || patrol_occupied(size_t(k),lara,site.x,site.z) ||
-                       !patrol_clear(it,g_script.npcs[k],site.x,site.z))continue;
-                }
-            }
-            if(int prev=dest[site.kind]){
-                const auto& old=places[prev-1];
-                if(std::hypot(old.x-p.x,old.z-p.z)<=std::hypot(site.x-p.x,site.z-p.z))continue;
-            }
-            dest[site.kind]=n+1;
-            for(const auto& a:library)if(a.context==site.kind){
-                auto* clip=poses::bank().find(oid,a.clip);
-                if(clip && clip->frames.front().n==street::state().rigs[oid].n)choices.nearby|=bit(a.id);
-            }
-        }
-    }
 };
 Situation context(int i,float distance,uint8_t* lara) {
     const bool tense=bodies[i].personal.friction>0 && distance<1450;
     const bool meeting=distance<1450;
-    int j=!seller(i) && !tense && !meeting && !bodies[i].personal.displaced && social::scene.clock>=social::scene.nextPair?
+    int j=!tense && !meeting && !bodies[i].personal.displaced && social::scene.clock>=social::scene.nextPair?
           companion(i,lara):-1;
     Situation situation{{freeHands(i),j<0?-1:freeHands(j),meeting,tense},j};
     if(borough::shaken(i) || borough::shaken(j)){
@@ -115,7 +75,7 @@ Situation context(int i,float distance,uint8_t* lara) {
                       !(borough::shaken(j) && borough::day.people[j].checkedIn))quiet|=bit(28)|bit(31);
             situation.excluded=~quiet;
         }
-    }else situation.scan(i,lara);
+    }
     // Neighbours may join an exchange but should never mirror the same idle.
     auto b=street_pose(item_at(i));
     for(const auto& npc:g_npc) {
@@ -129,9 +89,7 @@ Situation context(int i,float distance,uint8_t* lara) {
     }
     return situation;
 }
-namespace jobs {uint64_t offer(int i);bool owns(int i);}
 uint64_t offered(int i,uint8_t* lara) {
-    if(jobs::owns(i) || onTrip(i))return 0;
     if(!peaceful() || !street::person(i) || bodies[i].routine.peer>=0)return 0;
     int k=row(i);
     if(k<0 || !freeActor(g_npc[k]))return 0;
@@ -139,7 +97,7 @@ uint64_t offered(int i,uint8_t* lara) {
     const float d=std::hypot(p.x-b.x,p.z-b.z);
     if(std::fabs(p.y-b.y)>170 || d<506 || d>4100 || !spar_clear(lara,item_at(i)))return 0;
     if(d<1800 && (fight.busy || fight.swing.active() || fight.recoil>=0))return 0;
-    return context(i,d,lara).mask()|jobs::offer(i);
+    return context(i,d,lara).mask();
 }
 void finish(int i,bool completed,bool restore) {
     auto& r=bodies[i].routine;
@@ -161,10 +119,7 @@ void stop(int i,bool completed,bool restore) {
     if(street::person(j) && bodies[j].routine.peer==i)finish(j,completed,true);
 }
 #include "errands.inl"
-#include "town_trips.inl"
-bool onTrip(int i){return i>=0 && i<street::capacity && trips[i].trip;}
 void interrupted(int i) {
-    if(jobs::owns(i)){jobs::end(jobs::marketActor(i),false,i);return;}
     if(street::person(i) && bodies[i].routine.active)stop(i,false,false);
 }
 bool stillValid(int i,const daily::Script& a,float d,uint8_t* lara) {
@@ -172,15 +127,6 @@ bool stillValid(int i,const daily::Script& a,float d,uint8_t* lara) {
     if(r.directed) {
         auto p=life::plan(i);
         if(!p || r.requested(p->session,p->revision,p->stage))return false;
-    }
-    if(r.site>=0) {
-        const int room=at<int16_t>(item_at(i),tr1::ITEM_ROOM);
-        if(a.context==Coast?!waterfront(room):room!=103)return false;
-        if(d<840 && (a.context!=Seat || r.approaching))return false;
-        if(!r.approaching && places[r.site].exclusive()) {
-            auto p=street_pose(item_at(i));
-            if(std::hypot(p.x-places[r.site].x,p.z-places[r.site].z)>68)return false;
-        }
     }
     if(a.context==Meet || a.context==Tense)return d<1760;
     if(a.context==Solo && d<1250 && !r.met && r.arrived>20 && !r.directed)return false;
@@ -218,48 +164,8 @@ bool play(street::Frame& frame,const street::Frame& idle,int oid,const daily::Sc
     street::blend(frame,idle,key,u*u*(3-2*u));
     return true;
 }
-bool approach(size_t k,uint8_t* it,uint8_t* lara,const street::Frame& idle) {
-    const int i=g_npc[k].item;
-    auto& s=bodies[i];
-    auto& r=s.routine;
-    const auto& target=places[r.site];
-    const int now=social::scene.clock;
-    const auto p=street_pose(it);
-    const float dx=target.x-p.x,dz=target.z-p.z,dist=std::hypot(dx,dz);
-    const bool walk=!target.stationary() && target.kind!=Market && dist>6;
-    if(!walk && !target.serves(i,p.x,p.z)) {stop(i,false,true);return false;}
-    auto& yaw=at<int16_t>(it,tr1::ITEM_ROT_Y);
-    const int16_t aim=walk || (target.stationary() && target.kind!=Coast)?
-        yaw_to(dx,dz):yaw_to(target.fx,target.fz);
-    yaw=turn_toward(yaw,aim,0x590);
-    if(!walk && yaw==aim) {
-        r.approaching=false;r.start=now+1;s.pace={};
-        if(cfg_testing())log("routine: %d at place %d (%.0f %.0f) after %.0f",i,r.site,p.x,p.z,r.travel);
-    }
-    auto& frame=s.body.out;
-    frame=idle;
-    if(walk && std::abs(int(int16_t(aim-yaw)))<0x700){
-        const float stride=std::fmin(dist,std::fmax(1.f,s.pace.advance(22.f,dist)));
-        if(social::step(k,it,lara,dx*stride/dist,dz*stride/dist)){
-            const auto q=street_pose(it);
-            r.travel+=std::hypot(q.x-p.x,q.z-p.z);
-            r.blocked=0;
-            if(!s.personal.displaced){
-                s.personal.homeX=p.x;s.personal.homeZ=p.z;s.personal.displaced=true;
-            }
-            spar::Mind walkPose{};
-            walkPose.mood=spar::Return;walkPose.travel=r.travel;
-            const int oid=street::state().slots[i].oid;
-            if(!stroll_pose(oid,frame,r.travel,dist))
-                spar_pose(street::state().rigs[oid],frame,walkPose,true,freeHands(i)<2);
-        }else ++r.blocked;
-    }
-    if(now-r.start>165 || r.blocked>17){stop(i,false,true);return false;}
-    update_body(it,i,s);
-    return true;
-}
 void exchange(int item,const Routine& r,const daily::Script& script,int t){
-    if(script.context!=Pair || r.reply || t<0)return;
+    if(script.context!=Pair || r.reply || t<0 || guests::plays(item) || guests::plays(r.peer))return;     // they have lines of their own
     const bool second=t==script.lead[0].ticks+8;
     if(t!=6 && !second)return;
     if(neighbourTalk::exchange(item,r.peer,second,borough::shaken(item)||borough::shaken(r.peer)))return;
@@ -321,7 +227,6 @@ bool tick(size_t k,uint8_t* it,uint8_t* lara) {
     auto& npc=g_npc[k];
     const int i=npc.item;
     if(!street::person(i))return false;
-    if(jobs::owns(i))return jobs::tick(k,it,lara);
     auto& s=bodies[i];
     auto& r=s.routine;
     auto& scene=social::scene;
@@ -352,18 +257,16 @@ bool tick(size_t k,uint8_t* it,uint8_t* lara) {
             ledger::bound[i]->date.waited=ledger::clock();
         const bool greeting=d<1450 && !r.met;
         const int offset=int(crowd::detail::mix(unsigned(i))%76);
-        if(!request && !date && (jobs::waiting(i) || now<r.ready || r.arrived<(greeting?18+offset%11:42+offset)))return false;
+        if(!request && !date && (now<r.ready || r.arrived<(greeting?18+offset%11:42+offset)))return false;
         const bool passing=!date && npc.route_moving && (!greeting || d>1090);
-        // The esplanade has long continuous patrols. Permit a break along
-        // the seaward pavement, without stopping walkers in a crossing.
         const bool meetOnRoute=passing && d<2880 && now>r.ready+315 && borough::day.people[i].today.duty!=town::Deliver;
-        if(!request && passing && !waterfront(at<int16_t>(it,tr1::ITEM_ROOM)) && !meetOnRoute)return false;
+        if(!request && passing && !meetOnRoute)return false;
         if(!request && !greeting && ((now+offset)%15))return false;
         if(!spar_clear(lara,it))return false;
         const auto env=context(i,d,lara);
         const uint64_t mask=env.mask();
         if(date && !greeting && env.partner<0)return false;
-        if(!request && passing && !(meetOnRoute && env.partner>=0) && (!(mask&env.choices.nearby) || (r.turn && now<r.ready+540)))return false;
+        if(!request && passing && !(meetOnRoute && env.partner>=0))return false;
         if(env.partner>=0 && (date || ledger::news(i,env.partner)))request=0;
         unsigned chosen=(mask&bit(request))?request:0;
         const bool directed=chosen!=0;
@@ -379,26 +282,14 @@ bool tick(size_t k,uint8_t* it,uint8_t* lara) {
                 preferred=Meet;
             }else if(env.partner>=0 && (date || ledger::news(i,env.partner) || meetOnRoute || borough::shaken(i) || (!r.turn && d<2900))
                      && r.choose(mask,Pair,who,i))preferred=Pair;
-            else if((mask&env.choices.nearby) && (passing || r.turn%3!=1 ||
-                (env.dest[Phone] && !(bit(r.last)&mask&env.choices.nearby)))){
-                for(Context c:{Seat,Market,Phone,Clock,Memorial,Coast}){
-                    if(r.choose(mask,c,who,i)){preferred=c;break;}
-                }
-            }else if(env.partner>=0 && (r.turn==0 || (i+int(r.turn))%2==0)
+            else if(env.partner>=0 && (r.turn==0 || (i+int(r.turn))%2==0)
                      && r.choose(mask,Pair,who,i))preferred=Pair;
-            if(preferred==Solo && npc.site>=0 && npc.route.waiting && npc.route.advance &&
-               npc.route.wait_ticks>0 && !borough::shaken(i) && mask)
-                chosen=rounds::task(npc.site,npc.route.target,mask&~bit(r.last));
             if(!chosen)chosen=r.choose(mask,preferred,who,i);
         }
         if(!chosen)return false;
         const auto& script=library[chosen-1];
         int j=script.context==Pair?env.partner:-1;
         r.begin(chosen,now,j,false,directed);
-        if(script.context>=Seat){
-            r.site=env.dest[script.context]-1;
-            r.approaching=true;
-        }
         if(j>=0) {
             auto& peer=bodies[j].routine;
             peer.begin(chosen,now,i,true);
@@ -441,7 +332,6 @@ bool tick(size_t k,uint8_t* it,uint8_t* lara) {
         return false;
     }
     npc.route_moving=false;npc.route_anim=0;
-    if(r.approaching)return approach(k,it,lara,idle);
     if(script.context!=Solo && r.site<0) {
         auto target=r.peer<0?player:street_pose(item_at(r.peer));
         auto& yaw=at<int16_t>(it,tr1::ITEM_ROT_Y);

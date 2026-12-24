@@ -29,15 +29,24 @@
 
 #include "bike_sim.h"
 #include "cycle_sim.h"
+#include "pace.h"
 #include "pose_bank.h"
 #include "bike_world.h"
 #include "home_draw.h"
 #include "fight_style.h"
 #include "estate_drive.h"
 #include "common.h"
+#include "city_cars.h"
+#include "city_game.h"
+#include "city_life.h"
+#include "city_physics.h"
+#include "city_tops.h"
+#include "city_twos.h"
 #include "engine_voice.h"
 #include "game_tr1.h"
 #include "sound.h"
+#include "two_rider.h"
+#include "vehicle_pool.h"
 #include "vehicle_rt.h"
 #include "vehicle_sound_bridge.h"
 
@@ -195,7 +204,7 @@ void __fastcall draw_hook(uint8_t* item) {
 void __fastcall control_none(int16_t) {}
 // Walking into it: solid, like any object (TR3 takes this moment to get on; here she asks, see bike_offer()).
 void __fastcall collision(int16_t number, uint8_t* lara, uint8_t* coll) {
-    if (bike_riding()) return;
+    if (bike_riding() || city::tops::over(number)) return;       // (she stands on it)
     uint8_t* item = item_at(number);
     const auto touch = reinterpret_cast<int(__fastcall*)(uint8_t*, uint8_t*, int)>(g_base + RVA_TEST_BOUNDS);
     const auto push = reinterpret_cast<void(__fastcall*)(uint8_t*, uint8_t*, uint8_t*, int, int)>(g_base + RVA_ITEM_PUSH_LARA);
@@ -542,6 +551,29 @@ void stand_up(uint8_t* lara) {
     at<int16_t>(tr1::lara_info(), tr1::INFO_GUN_STATUS) = 0;
     memset(tr1::lara_info() + INFO_HEAD_Y, 0, 12);
 }
+// Between two walls there is no side to get off to. Asked a second time, she climbs over it: dark, and she stands where there is
+// room (quest_carry). ends: her ride's own end.
+bool off_in_the_dark(float x, float y, float z, int room, void (*ends)()) {
+    static ULONGLONG asked = 0;
+    const ULONGLONG t = GetTickCount64();
+    const bool twice = asked && t - asked < 15000;
+    asked = t;
+    Carry c;
+    if (!twice || quest_carrying() || !veh_rt::room_beside(x, y, z, room, 420, c)) return false;
+    asked = 0;
+    c.in_the_dark = ends;
+    c.words = quest_in_korean() ? L"\uc548\uc7a5\uc744 \ud0c0\ub118\uc5b4 \ub0b4\ub838\ub2e4. \uc6b0\uc544\ud558\uc9c0\ub294 \uc54a\uc558\ub2e4." : L"Off over the back. It was not elegant.";
+    return quest_carry(c);
+}
+void home_bike_ends() {
+    g_ride.phase = PARKED;
+    g_ride.want_off = false;
+    set_vehicle(false);
+    if (uint8_t* const lara = tr1::lara_item()) stand_up(lara);
+    sound::engine(EngineSound(), 0, 0, 0);
+    veh_rt::set_legacy_bike_state(false, g_data.item, g_ride.s.x, g_ride.s.y(), g_ride.s.z, g_ride.s.yaw, 0.0f, g_ride.s.ground());
+    veh_rt::rest_boarding();
+}
 void stand_beside(uint8_t* lara) {   // TR3: 0x9E510
     Ride& r = g_ride;
     const float a = bike::wrap(r.s.yaw - r.side * kPi / 2);           // facing the bike
@@ -559,6 +591,7 @@ void stand_beside(uint8_t* lara) {   // TR3: 0x9E510
     stand_up(lara);
     update_her_room(lara);
     r.phase = PARKED;
+    veh_rt::rest_boarding();
     set_vehicle(false);
     log("bike: she gets off at %.1f %.1f", r.s.x / 1024, r.s.z / 1024);
 }
@@ -568,7 +601,7 @@ void camera() {
     // The engine's camera trails what it follows by four ticks of its speed, which is all the distance speed needs.
     // After a look round with the mouse the view comes back behind her.
     const float v = clampf(std::fabs(g_ride.s.speed) / g_tuning.top, 0, 1);
-    global<int32_t>(RVA_CAMERA_DISTANCE) = static_cast<int32_t>(1400 - 480 * v);
+    global<int32_t>(RVA_CAMERA_DISTANCE) = static_cast<int32_t>(1400 - 480 * v - clampf((std::fabs(g_ride.s.speed) - 210) * 1.6f, 0, 420));
     if (!modern() || g_ride.phase == PARKED) return;
     int16_t* yaw = &global<int16_t>(tr1::RVA_MOVE_REF_YAW);
     g_ride.mouse_still = yaw[0] != g_ride.mouse ? 0 : g_ride.mouse_still + 1;
@@ -595,6 +628,16 @@ void sound_tick() {
     sound::engine(e, r.s.x / 1024, r.s.y() / 1024, r.s.z / 1024);
 }
 
+// Kingsmere's walls and lamp posts (city_game.cpp).
+void city_contact(const street::Pose& was) {
+    bike::State& s = g_ride.s;
+    float y = s.y(), vx = std::sin(s.dir) * s.speed, vz = std::cos(s.dir) * s.speed, speed = s.speed, turn = s.turn;
+    const auto k = city::ride({was.x, was.y, was.z, was.yaw, &s.x, &y, &s.z, &s.yaw, &vx, &vz, &speed, &turn, 150.f, 470.f, 470.f, 520.f, 290.f, 9001});
+    if (k.dv < .5f) return;
+    s.speed = speed;
+    if (k.dv > s.crash) { s.crash = k.dv; s.crash_side = std::fabs(k.lx) > std::fabs(k.lz) * .5f ? (k.lx < 0 ? 2 : 3) : k.lz > 0 ? 0 : 1; }
+}
+
 void riding(uint8_t* lara) {
     Ride& r = g_ride;
     bike::Input in = read_controls();
@@ -615,9 +658,11 @@ void riding(uint8_t* lara) {
         w.vehicleItem=g_data.item;
         w.motion=true;
         bike::step(r.s, in, w, g_tuning, FOOT_LEAN);
+        city_contact(before);
         street::state().rider={{r.s.x,r.s.y(),r.s.z,r.s.yaw},r.s.speed,182};
-        if (r.s.crash > 14.f)
-            veh_audio::push_cue_3d(veh::impact_sound(r.s.crash, true), std::fmin(1.f, .25f + r.s.crash/125.f),
+        const float blow = speeds::old(r.s.crash);
+        if (blow > 14.f)
+            veh_audio::push_cue_3d(veh::impact_sound(blow, true), std::fmin(1.f, .25f + blow/125.f),
                                    r.s.x/1024, r.s.y()/1024, r.s.z/1024);
         if (r.s.crash>0 && w.contactedCar) street_crash(lara,r.s.crash,false,w.contactedCar);
         if(street::state().ready){
@@ -638,6 +683,7 @@ void riding(uint8_t* lara) {
     head = static_cast<int16_t>(head + (static_cast<int>(r.s.steer * 0x1400) - head) / 5);
     if (r.want_off && std::fabs(r.s.speed) < 1 && r.s.ground() && r.anim == A_IDLE && !start_off()) {
         r.want_off = false;
+        if (!off_in_the_dark(r.s.x, r.s.y(), r.s.z, at<int16_t>(lara, tr1::ITEM_ROOM), &home_bike_ends)) street::state().blocked = 1;
         log("bike: no room to get off here");
     }
 }
@@ -684,6 +730,7 @@ void ride_tick(uint8_t* lara) {
 #include "resident_skin.inl"
 #include "estate_car.inl"
 #include "cycle.inl"
+#include "two_wheels.inl"
 
 // Off the bike at once, wherever that is.
 void let_go(uint8_t* lara) {
@@ -705,6 +752,7 @@ void give_up(const char* where) {
 bool ride_guarded(uint8_t* lara) {   // true: this was Lara's tick
     __try {
         if (veh_rt::handle_lara_tick(lara)) return true;
+        if (two::now.active()) return two::tick(lara);
         if (road::ride.active()) {
             const bool handled = road::tick(lara);
             veh_rt::set_legacy_cycle_state(road::ride.active(), road::item,
@@ -727,6 +775,7 @@ bool ride_guarded(uint8_t* lara) {   // true: this was Lara's tick
                                       g_ride.s.yaw, g_ride.s.speed, g_ride.s.ground());
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
+        two::reset();
         road::reset();
         give_up("while she rides");
     }
@@ -822,6 +871,7 @@ void load_level(int level) {
     estate_load(level);
     if (level == 0) resident_skin::load();
     if (level == 0) road::load();
+    two::load();
 }
 
 void test_tick() {
@@ -891,8 +941,8 @@ void test_tick() {
 
 // Runs only on the game thread. Do not carry the old room, motion or
 // camera interpolation across a checkpoint boundary.
-bool road_trip(uint8_t* lara,const roads::Point& p) {
-    if (!lara || quest_scene_on() || drive.active() || p.room<0 || p.room>=global<int16_t>(tr1::RVA_ROOM_COUNT) ||
+bool road_trip(uint8_t* lara,const roads::Point& p,bool scene=false) {
+    if (!lara || two::now.active() || (quest_scene_on() && !scene) || drive.active() || p.room<0 || p.room>=global<int16_t>(tr1::RVA_ROOM_COUNT) ||
         at<int16_t>(lara,tr1::ITEM_HITPOINTS)<=0 ||
         at<int16_t>(tr1::lara_info(),tr1::INFO_WATER_STATUS)!=0) return false;
     const bool pedal=road::ride.active();
@@ -947,6 +997,7 @@ void level_tick() {
                                 ((lp - ip) / tr1::ITEM_STRIDE) < 255u);
     const int level = global<int32_t>(tr1::RVA_LEVEL_NUMBER);
     if (lara != g_loaded_item || level != g_loaded_level || (g_loaded_item && !ptrs_coherent)) {
+        two::reset();
         road::reset();
         estate_reset();
         if (lara && ptrs_coherent) {
@@ -976,6 +1027,7 @@ void level_tick() {
     veh_rt::set_legacy_cycle_state(road::ride.active(), road::item,
                                    road::ride.s.x, road::ride.s.y(), road::ride.s.z, road::ride.s.yaw,
                                    road::ride.s.speed, road::ride.s.ground());
+    if (two::now.active()) { two::missed(lara); return; }
     if (road::ride.active()) {
         if (++road::ride.missed > 2) {
             road::leave(lara);
@@ -1040,6 +1092,8 @@ bool bike_init() {
     const float steering = cfg_float(L"steering", 1, 0.4f, 2.5f);
     g_tuning.top = cfg_float(L"top_speed", g_tuning.top, 60, 320);
     g_tuning.accel = cfg_float(L"acceleration", g_tuning.accel, 1, 15);
+    speeds::choose(static_cast<float>(cfg_int(L"vehicles", L"vehicle_speed", 100)));
+    speeds::quicken(g_tuning);                                // 210 is 460 today (pace.h)
     g_tuning.circle /= steering;
     g_tuning.side *= steering;
     g_engine_volume = cfg_float(L"engine_volume", 100, 0, 200) / 100;
@@ -1067,10 +1121,47 @@ bool bike_init() {
 }  // namespace
 
 bool bike_riding() {
-    return veh_rt::is_riding() || road::ride.active() || drive.active() ||
+    return veh_rt::is_riding() || two::now.active() || road::ride.active() || drive.active() ||
            (g_data.ready && (g_ride.phase != PARKED || g_ride.starting));
 }
 
+// Only while she rides, and nothing of the town's two-wheelers: road_trip() would lend her a car on foot.
+bool ride_trip(uint8_t* lara, const roads::Point* p) {
+    if (!lara || two::now.active() || drive.active()) return false;
+    veh_rt::Drives d;
+    const bool can = (road::ride.active() && road::ride.phase == RIDING) || (g_data.ready && g_ride.phase == RIDING) || veh_rt::drives(d);
+    return can && (!p || road_trip(lara, *p, true));
+}
+
+bool two_riding(float* half, float* length) {
+    if (two::now.thing < 0) return false;
+    if (half) *half = two::pedals() ? 130.f : 160.f;
+    if (length) *length = two::now.kind.axle + two::now.kind.radius;
+    return true;
+}
+// Words for the action key beside one of Kingsmere's two-wheelers or on it; nullptr: it has nothing to do with them.
+const wchar_t* two_prompt(bool ko) {
+    int k = 0;
+    city::TwoNear n;
+    city::TwoKind kind = two::now.kind;
+    __try { k = two::offer(tr1::lara_item(), &n); } __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; }
+    if (!k) return nullptr;
+    if (bike_stopping()) return ko ? L"\uba48\ucd94\ub294 \uc911" : L"Stopping";
+    if (k == 2) return ko ? L"\ub0b4\ub9ac\uae30" : L"Get off";
+    if (k != 1 && k != 4) return L"";
+    if (!city::two_kind(n.kind, kind)) return nullptr;
+    const int which = kind.pedals ? 2 : kind.mass > 150 ? 0 : 1;
+    static const wchar_t* const en[2][3] = {{L"Ride motorcycle", L"Ride moped", L"Ride bicycle"},
+                                            {L"Pick up motorcycle", L"Pick up moped", L"Pick up bicycle"}};
+    static const wchar_t* const kr[2][3] = {
+        {L"\uc624\ud1a0\ubc14\uc774 \ud0c0\uae30", L"\uc2a4\ucfe0\ud130 \ud0c0\uae30", L"\uc790\uc804\uac70 \ud0c0\uae30"},
+        {L"\uc624\ud1a0\ubc14\uc774 \uc77c\uc73c\ud0a4\uae30", L"\uc2a4\ucfe0\ud130 \uc77c\uc73c\ud0a4\uae30", L"\uc790\uc804\uac70 \uc77c\uc73c\ud0a4\uae30"}};
+    return (ko ? kr : en)[k == 4][which];
+}
+bool bike_stopping() {
+    return (two::now.thing >= 0 && two::now.r.phase == RIDING && two::now.r.want_off) || (g_ride.phase == RIDING && g_ride.want_off) ||
+           (road::ride.phase == RIDING && road::ride.stop) || (drive.phase == RIDING && drive.stop);
+}
 bool cycle_prompt() { return road::ride.ready && (road::ride.active() || road::offer()==1); }
 bool cycle_intro(bool allowed) {
     auto& r=road::ride;
@@ -1110,6 +1201,7 @@ bool estate_car_blocks(double x,double y,double z,double radius,double fromX,dou
 
 int bike_offer() {
     __try {
+        if (const int k = two::offer(tr1::lara_item())) return k < 0 ? 0 : k;
         const int vo = veh_rt::offer(tr1::lara_item(), nullptr, false);
         if (vo || veh_rt::is_riding()) return vo;
         const int roadster=road::offer();
@@ -1121,7 +1213,32 @@ int bike_offer() {
         return 0;
     }
 }
+bool bike_offer_at(float& x, float& z) {      // THOUGHT: city_talk.inl
+    __try {
+        uint8_t* lara = tr1::lara_item();
+        city::TwoNear n;
+        const int k = two::offer(lara, &n);
+        if (k == 1 || k == 4) { x = n.x; z = n.z; return true; }
+        if (veh_rt::offer_at(lara, x, z)) return true;
+        const int item = road::offer() == 1 ? 240 : estate_offer() == 1 ? drive.candidate : -1;
+        if (item >= 0) {
+            x = static_cast<float>(at<int32_t>(item_at(item), tr1::ITEM_POS_X));
+            z = static_cast<float>(at<int32_t>(item_at(item), tr1::ITEM_POS_Z));
+            return true;
+        }
+        if (g_data.ready && offer() == 1) { x = g_ride.s.x; z = g_ride.s.z; return true; }
+        return false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+unsigned pad_cross() {
+    XINPUT_GAMEPAD pad = {};
+    return read_pad(&pad) ? pad.wButtons & 15u : 0u;
+}
 void bike_act() {
+    if (veh_rt::boarding_rests() && !bike_riding()) return;             // the press that got her off, or one more in haste
+    if (two::act(tr1::lara_item())) return;
     if (veh_rt::act(tr1::lara_item())) return;
     if (road::ride.active()) {
         if (road::ride.phase==RIDING) road::ride.stop=true;
@@ -1146,6 +1263,7 @@ void bike_act() {
 void bike_level_end() {
     veh_rt::on_level_exit(false);
     resident_skin::clear();
+    two::reset();
     if (road::ride.ready) g_loaded_item=nullptr;
     road::reset();
     street::reset();

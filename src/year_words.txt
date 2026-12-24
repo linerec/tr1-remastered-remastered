@@ -1,0 +1,100 @@
+# What is said about the things with a label, in the Toll House Museum, and on three nights of the year.
+# key | voice: hertz, size of the throat, pace | who, Korean | English || Korean      (made into year_words.inl by telling.py)
+# A thing says little. Nobody explains.
+
+# ---- the labelled things, by the ones who tied the labels on
+video      | 196 .95 1.02 | Ada Marsh, 에이다 마시          | It has said twelve o'clock since nineteen ninety-one. || 91년부터 줄곧 12시야.
+video2     | 196 .95 1.02 | Ada Marsh, 에이다 마시          | Twice a day it's right. I do look forward to it. || 하루에 두 번은 맞지. 난 그때가 기다려져.
+coin       | 176 .98 1.08 | Farida Malik, 파리다 말릭       | That was for the two sizes of ten pence. I kept it. They'll do it again, you'll see. || 10펜스가 두 가지일 때 쓰던 거예요. 안 버렸죠. 두고 봐요, 또 그럴걸요.
+coin2      | 176 .98 1.08 | Farida Malik, 파리다 말릭       | What did I say? Two sizes of fifty. They hold them up to me like baby birds. || 내가 뭐랬어요? 이제 50펜스가 두 가지예요. 다들 아기 새처럼 나한테 들어 보여요.
+card       | 128 1.0 1.0  | Rodel, 로델                     | Two units left on it. My daughter says one word, and it cuts us off. || 이제 두 통화분 남았어요. 딸이 한마디 하면 끊겨요.
+card2      | 128 1.0 1.0  | Rodel, 로델                     | She thinks all week about which word. || 어떤 말을 할지 일주일 내내 고민한대요.
+sign       | 104 1.07 .94 | Len Ormerod, 렌 오머로드        | Thirty-one years I polished that. They sent a lad with a screwdriver. || 31년을 내가 닦았소. 떼러 온 건 드라이버 든 애 하나였지.
+sign2      | 104 1.07 .94 | Len Ormerod, 렌 오머로드        | He'd got every screw out but one. That one's mine. || 나사를 다 뺐는데 하나만 안 빠지더군. 그건 내가 조인 거요.
+sea        | 282 .80 1.10 | Josie Pell, 조시 펠              | Forty-one octopuses. Nobody has found a dragon. || 문어 마흔한 마리. 용은 아직 아무도 못 찾았어.
+sea2       | 282 .80 1.10 | Josie Pell, 조시 펠              | I found the dragon. I'm not saying where. || 용 찾았다. 어디서 찾았는지는 비밀.
+spike      | 184 .97 1.05 | Mrs Lau, 라우 부인              | Every order since January. My father says a year should be this high. || 1월부터 받은 주문 전부예요. 아버지는 한 해가 이만큼은 쌓여야 한대요.
+spike2     | 184 .97 1.05 | Mrs Lau, 라우 부인              | We opened at five that day. We always open at five. || 그날도 다섯 시에 열었어요. 우린 언제나 다섯 시에 열어요.
+lead       | 112 1.05 .92 | Reg, 레지                       | Bess. Fourteen years. She always stopped here, for the sausages. || 베스였소. 14년. 늘 여기서 멈췄지, 소시지 때문에.
+lead2      | 112 1.05 .92 | Reg, 레지                       | I still stop. || 난 아직도 멈춰요.
+deckchair  | 202 .94 1.0  | Joan Tully, 조앤 털리           | That patch was my going-away dress. Nineteen fifty-eight. || 저 기운 천이 내 신혼여행 원피스였어요. 58년.
+deckchair2 | 202 .94 1.0  | Joan Tully, 조앤 털리           | It's been sat on by three mayors. || 시장님 세 분이 깔고 앉으셨죠.
+bell       | 188 .96 .98  | Miss Okoro, 오코로 선생님       | One ring, and grown men look at their shoes. || 한 번만 울려도 다 큰 어른들이 자기 신발을 내려다봐요.
+boat       | 108 1.06 .93 | Arthur Gaunt, 아서 곤트         | Sold her in March. They've called her Fun Times. || 3월에 팔았소. 새 이름이 펀 타임스라더군.
+boat2      | 108 1.06 .93 | Arthur Gaunt, 아서 곤트         | So I kept the front. || 그래서 뱃머리는 내가 가졌지.
+wireless   | 190 .96 .96  | Mrs Vane, 베인 부인             | It takes a minute to warm up. So do we. || 데워지는 데 1분 걸려요. 우리도 그래요.
+pot        | 136 1.0 1.12 | Number 14, 14번지               | There's nothing under there! || 거기 아무것도 없어요!
+pot2       | 136 1.0 .95  | Number 14, 14번지               | Well. Put it back when you're done. || 뭐... 다 봤으면 제자리에 놔요.
+boots      | 116 1.04 .98 | D. Pike, 파이크                 | One goal, nineteen seventy-four. I still get drinks for it. || 74년에 딱 한 골. 아직도 그걸로 술을 얻어먹어요.
+boots2     | 116 1.04 .98 | D. Pike, 파이크                 | I was trying to get it off the pitch. || 사실은 밖으로 걷어내려던 거였어요.
+milk       | 198 .95 1.05 | Number 27, 27번지               | Two pints, please, and a small miracle. The miracle can wait. || 우유 두 병하고 작은 기적 하나 부탁해요. 기적은 천천히 주셔도 돼요.
+milk2      | 198 .95 1.05 | Number 27, 27번지               | One today, please. He's home. || 오늘은 세 병이요. 그이가 왔어요.
+scope      | 148 1.0 .96  | The Society, 천문 동호회        | Don't move it. Just look. || 건드리지 말고, 그냥 보세요.
+
+# ---- the museum
+shut       | 206 .95 1.0  | ,                                | Thursday to Sunday, ten till four. || 목요일부터 일요일, 10시부터 4시까지.
+lamb1      | 206 .95 1.0  | Verity Lamb, 베리티 램          | Mind the step. It was here before the bridge. || 문턱 조심하세요. 다리보다 오래된 문턱이에요.
+lamb2      | 206 .95 1.0  | Verity Lamb, 베리티 램          | Eleven coronation mugs. Not one bus ticket. That's what people think a museum wants. || 대관식 머그잔은 열한 개. 버스표는 한 장도 없어요. 박물관은 그런 것만 원하는 줄 알거든요.
+lamb3      | 206 .95 1.0  | Verity Lamb, 베리티 램          | You dig things up, don't you? What did they leave lying about, on a Tuesday? || 발굴하는 분이죠? 옛날 사람들은 화요일에 뭘 흘리고 다녔나요?
+lara3      | 188 .94 1.0  | Lara, 라라                      | Pins. Pots. A shopping list, once. I kept that one. || 핀, 항아리. 장 볼 목록이 나온 적도 있어요. 그건 안 내줬죠.
+lamb4      | 206 .95 1.0  | Verity Lamb, 베리티 램          | Then bring me something. From an ordinary Tuesday. Nothing important. || 그럼 하나 가져다주세요. 평범한 화요일 물건으로. 중요한 건 말고요.
+lamb5      | 206 .95 1.0  | Verity Lamb, 베리티 램          | It has to be a Tuesday. Mondays try too hard. || 꼭 화요일이어야 해요. 월요일은 너무 애를 쓰거든요.
+give       | 188 .94 1.0  | Lara, 라라                      | Tuesday. It was on a wall. || 화요일에, 담 위에 있었어요.
+gave0      | 206 .95 .98  | Verity Lamb, 베리티 램          | A bus ticket. Single. So they walked back. || 버스표네요. 편도. 올 때는 걸어왔군요.
+gave1      | 206 .95 .98  | Verity Lamb, 베리티 램          | Eggs, bulbs, something for the cough. Somebody was looked after. || 달걀, 전구, 기침약. 누군가를 돌보고 있었네요.
+gave2      | 206 .95 .98  | Verity Lamb, 베리티 램          | A chip fork. Two prongs. Not one of them has ever gone to a museum. || 감자튀김 포크. 두 갈래짜리. 박물관에 온 건 얘가 처음이에요.
+gave3      | 206 .95 .98  | Verity Lamb, 베리티 램          | A milk bottle top. The birds used to open them. || 우유병 뚜껑. 새들이 쪼아서 열곤 했죠.
+gave4      | 206 .95 .98  | Verity Lamb, 베리티 램          | Cloakroom, two hundred and six. There's a coat still waiting. || 외투 보관표 206번. 아직 기다리는 외투가 있겠네요.
+gave5      | 206 .95 .98  | Verity Lamb, 베리티 램          | Half a pencil. Somebody bit it. That's a person, that is. || 몽당연필. 깨문 자국이 있어요. 이게 바로 사람이죠.
+gave6      | 206 .95 .98  | Verity Lamb, 베리티 램          | A matchbox, and one match kept back. You always keep one back. || 성냥갑에 성냥 한 개비. 꼭 하나는 남겨 두죠.
+gave7      | 206 .95 .98  | Verity Lamb, 베리티 램          | A postman's rubber band. The most ordinary thing in England. || 우체부의 고무줄. 영국에서 제일 흔한 물건이네요.
+lamb6      | 206 .95 .94  | Verity Lamb, 베리티 램          | In two thousand years somebody is going to cry over that. || 이천 년 뒤에 누군가 이걸 보고 울 거예요.
+lamb7      | 206 .95 1.0  | Verity Lamb, 베리티 램          | People ask about your Tuesday. Nobody asks about the mugs. || 다들 가져다주신 화요일을 물어봐요. 머그잔은 아무도 안 묻는데.
+lamb8      | 206 .95 1.0  | Verity Lamb, 베리티 램          | The labels? They tie them on themselves. I only leave the string out. || 꼬리표요? 사람들이 직접 매다는 거예요. 난 끈만 내놔요.
+lamb9      | 206 .95 1.0  | Verity Lamb, 베리티 램          | You've been reading my labels. Don't rush them. || 꼬리표를 읽고 다니시는군요. 천천히 보세요.
+lamb10     | 206 .95 .96  | Verity Lamb, 베리티 램          | All of them. Then there's one label left. It's blank. It's yours. || 전부 보셨네요. 그럼 한 장 남았어요. 비어 있는 거. 그건 손님 거예요.
+lara10     | 188 .94 .94  | Lara, 라라                      | I'll keep it blank a while. || 당분간은 비워 둘게요.
+case_      | 206 .95 1.0  | Verity Lamb, 베리티 램          | There's a space there. I dust it every morning. || 거기 자리 하나 비워 뒀어요. 아침마다 먼지를 털죠.
+case2      | 206 .95 1.0  | Verity Lamb, 베리티 램          | A tin of somebody's buttons. She'd labelled them by coat. || 누군가의 단추 깡통이에요. 외투별로 이름표가 붙어 있었어요.
+mugs       | 206 .95 1.0  | Verity Lamb, 베리티 램          | One of them is for a king who never turned up. They'd made thousands. || 하나는 대관식에 안 나타난 왕이에요. 수천 개나 만들어 놨는데.
+lady       | 206 .95 1.0  | Verity Lamb, 베리티 램          | She came round the Horn four times. Then a car park. || 혼곶을 네 번 돌았대요. 그다음엔 주차장에 있었고요.
+book_rain  | 206 .95 1.0  | Verity Lamb, 베리티 램          | Today: rain. One visitor. You. || 오늘: 비. 방문객 한 명. 손님이요.
+book_fog   | 206 .95 1.0  | Verity Lamb, 베리티 램          | Today: fog. One visitor, I think. || 오늘: 안개. 방문객 한 명. 아마도요.
+book_snow  | 206 .95 1.0  | Verity Lamb, 베리티 램          | Today: snow. One visitor. Boots off next time. || 오늘: 눈. 방문객 한 명. 다음엔 신발을 털고 오세요.
+book_hot   | 206 .95 1.0  | Verity Lamb, 베리티 램          | Today: too hot for museums. One visitor. || 오늘: 박물관 오기엔 너무 더움. 방문객 한 명.
+book_dry   | 206 .95 1.0  | Verity Lamb, 베리티 램          | Today: dry. One visitor. A good day. || 오늘: 맑음. 방문객 한 명. 좋은 날.
+
+# ---- 16 September, the quay: a man who cannot see it asks
+moon1      | 104 1.08 .92 | A man on the quay, 부두의 남자  | Excuse me. They've all gone quiet. What colour is it? || 실례합니다. 다들 조용해졌네요. 달이 무슨 색인가요?
+moon1a     | 188 .94 1.0  | Lara, 라라                      | An old penny. || 오래된 1페니 동전이요.
+moon1b     | 188 .94 1.0  | Lara, 라라                      | The last of a fire. || 다 타고 남은 불씨요.
+moon1c     | 188 .94 1.0  | Lara, 라라                      | Rust. The good kind. || 녹이요. 보기 좋은 녹.
+moon2a     | 104 1.08 .92 | A man on the quay, 부두의 남자  | I've held a few of those. And how big? || 그거라면 만져 봤죠. 크기는요?
+moon2b     | 104 1.08 .92 | A man on the quay, 부두의 남자  | I can feel that one on my face. And how big? || 그건 얼굴로 느껴지네요. 크기는요?
+moon2c     | 104 1.08 .92 | A man on the quay, 부두의 남자  | In this town, it would be. And how big? || 이 동네 달답네요. 크기는요?
+moon3a     | 188 .94 1.0  | Lara, 라라                      | Your thumb would cover it. || 엄지손가락으로 가려져요.
+moon3b     | 188 .94 1.0  | Lara, 라라                      | Bigger than the ships. || 배들보다 커요.
+moon3c     | 188 .94 1.0  | Lara, 라라                      | Smaller than you'd think, for all this fuss. || 이 소란에 비하면 생각보다 작아요.
+moon4      | 104 1.08 .92 | A man on the quay, 부두의 남자  | And the people? What are they doing? || 사람들은요? 뭘 하고 있나요?
+moon5a     | 188 .94 1.0  | Lara, 라라                      | Holding on to each other. || 서로 붙잡고 있어요.
+moon5b     | 188 .94 1.0  | Lara, 라라                      | Nothing. It's wonderful. || 아무것도요. 근사해요.
+moon5c     | 188 .94 1.0  | Lara, 라라                      | Standing like you. Faces up. || 그쪽처럼 서 있어요. 고개를 들고.
+moon6      | 104 1.08 .90 | A man on the quay, 부두의 남자  | Thank you. That'll last me years. || 고맙습니다. 몇 년은 두고 볼 수 있겠네요.
+told1a     | 104 1.08 .92 | A man on the quay, 부두의 남자  | It's an old penny, tonight. A young woman told me. || 오늘 밤 달은 오래된 1페니래요. 젊은 아가씨가 말해 줬어요.
+told1b     | 104 1.08 .92 | A man on the quay, 부두의 남자  | It's the last of a fire, tonight. A young woman told me. || 오늘 밤 달은 다 타고 남은 불씨래요. 젊은 아가씨가 말해 줬어요.
+told1c     | 104 1.08 .92 | A man on the quay, 부두의 남자  | It's rust, tonight. The good kind. A young woman told me. || 오늘 밤 달은 보기 좋은 녹이래요. 젊은 아가씨가 말해 줬어요.
+told2a     | 104 1.08 .92 | A man on the quay, 부두의 남자  | You could cover it with a thumb. || 엄지손가락으로 가려진대요.
+told2b     | 104 1.08 .92 | A man on the quay, 부두의 남자  | It's bigger than the ships. || 배들보다 크대요.
+told2c     | 104 1.08 .92 | A man on the quay, 부두의 남자  | It's smaller than you'd think. || 생각보다 작대요.
+
+# ---- the last closing down of a channel, the night of 8 November; from an open window on Bankside
+close1     | 118 1.05 .92 | The television upstairs, 위층 텔레비전 | And that is all from us tonight. || 오늘 방송은 여기까지입니다.
+close2     | 118 1.05 .92 | The television upstairs, 위층 텔레비전 | From tomorrow we shall be here all night, so nobody will need to say this again. || 내일부터는 밤새 방송합니다. 그러니 이 말도 다시 할 일이 없겠지요.
+close3     | 118 1.05 .90 | The television upstairs, 위층 텔레비전 | Please remember to switch off your set. Good night. || 텔레비전을 꼭 꺼 주십시오. 안녕히 주무십시오.
+close4     | 190 .95 .95  | Upstairs, 위층                  | Good night, love. || 잘 자요, 그쪽도.
+
+# ---- 31 December, the last by hand
+morse1     | 0 1 1 | , | ALL SHIPS ALL SHIPS DE KINGSMERE RADIO || 모든 배에 알림. 여기는 킹스미어 무선국.
+morse2     | 0 1 1 | , | THIS IS OUR LAST WATCH ON 500 || 500킬로헤르츠 마지막 당직입니다.
+morse3     | 0 1 1 | , | WE HAVE LISTENED SINCE 1908 || 1908년부터 듣고 있었습니다.
+morse4     | 0 1 1 | , | THANK YOU FOR CALLING GOOD NIGHT || 불러 주셔서 고마웠습니다. 안녕히.

@@ -10,9 +10,10 @@
 #include <mutex>
 
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
@@ -47,7 +48,7 @@ bool push_light(int x, int y, int z, int falloff, int r, int g, int b) {
     if (r < 0) r = 0; else if (r > 255) r = 255;
     if (g < 0) g = 0; else if (g > 255) g = 255;
     if (b < 0) b = 0; else if (b > 255) b = 255;
-    auto& count = at<int32_t>(g_base, tr1::RVA_DYN_COUNT);
+    auto& count = at<int32_t>(g_base + tr1::RVA_DYN_COUNT, 0);
     if (count < 0 || count >= tr1::DYN_MAX) {
         if (g_full_logged++ < 3) log("flashlight: the dynamic light list is full (%d); no light this tick", count);
         return false;
@@ -57,7 +58,7 @@ bool push_light(int x, int y, int z, int falloff, int r, int g, int b) {
     at<int32_t>(e, tr1::DYN_Y) = y;
     at<int32_t>(e, tr1::DYN_Z) = z;
     at<uint16_t>(e, tr1::DYN_FALLOFF) = static_cast<uint16_t>(falloff);
-    e[tr1::DYN_TYPE] = g_base[tr1::RVA_DYN_TYPE];
+    e[tr1::DYN_TYPE] = *(g_base + tr1::RVA_DYN_TYPE);
     e[tr1::DYN_ON] = 1;
     e[tr1::DYN_R] = static_cast<uint8_t>(r);
     e[tr1::DYN_G] = static_cast<uint8_t>(g);
@@ -71,11 +72,11 @@ struct ProbeGuard {
     int32_t height_type;
     void* trigger_index;
     ProbeGuard()
-        : height_type(at<int32_t>(g_base, tr1::RVA_HEIGHT_TYPE)),
-          trigger_index(at<void*>(g_base, tr1::RVA_TRIGGER_INDEX)) {}
+        : height_type(at<int32_t>(g_base + tr1::RVA_HEIGHT_TYPE, 0)),
+          trigger_index(at<void*>(g_base + tr1::RVA_TRIGGER_INDEX, 0)) {}
     ~ProbeGuard() {
-        at<int32_t>(g_base, tr1::RVA_HEIGHT_TYPE) = height_type;
-        at<void*>(g_base, tr1::RVA_TRIGGER_INDEX) = trigger_index;
+        at<int32_t>(g_base + tr1::RVA_HEIGHT_TYPE, 0) = height_type;
+        at<void*>(g_base + tr1::RVA_TRIGGER_INDEX, 0) = trigger_index;
     }
 };
 
@@ -156,12 +157,12 @@ void compute_chest_beam(uint8_t* lara, float pos[3], float dir[3]) {
     }
 
     // Gently blend in camera vertical pitch so looking up at cave ceilings or down into pits tilts the beam naturally
-    const float cx = static_cast<float>(at<int32_t>(g_base, tr1::RVA_CAMERA_POS_X));
-    const float cy = static_cast<float>(at<int32_t>(g_base, tr1::RVA_CAMERA_POS_X + 4));
-    const float cz = static_cast<float>(at<int32_t>(g_base, tr1::RVA_CAMERA_POS_X + 8));
-    const float tx = static_cast<float>(at<int32_t>(g_base, tr1::RVA_CAMERA_TARGET_X));
-    const float ty = static_cast<float>(at<int32_t>(g_base, tr1::RVA_CAMERA_TARGET_X + 4));
-    const float tz = static_cast<float>(at<int32_t>(g_base, tr1::RVA_CAMERA_TARGET_X + 8));
+    const float cx = static_cast<float>(at<int32_t>(g_base + tr1::RVA_CAMERA_POS_X, 0));
+    const float cy = static_cast<float>(at<int32_t>(g_base + tr1::RVA_CAMERA_POS_X + 4, 0));
+    const float cz = static_cast<float>(at<int32_t>(g_base + tr1::RVA_CAMERA_POS_X + 8, 0));
+    const float tx = static_cast<float>(at<int32_t>(g_base + tr1::RVA_CAMERA_TARGET_X, 0));
+    const float ty = static_cast<float>(at<int32_t>(g_base + tr1::RVA_CAMERA_TARGET_X + 4, 0));
+    const float tz = static_cast<float>(at<int32_t>(g_base + tr1::RVA_CAMERA_TARGET_X + 8, 0));
     const float cdx = tx - cx, cdy = ty - cy, cdz = tz - cz;
     const float cdist = std::sqrt(cdx * cdx + cdy * cdy + cdz * cdz);
     if (cdist > 16.0f && cdist < 65536.0f) {
@@ -328,6 +329,6 @@ bool flashlight_is_on() {
     return g_state.on && g_state.power > 0.001f;
 }
 
-Mod flare_mod = {"flare", "Flashlight (F: on / off)", flare_init, nullptr, flare_post, nullptr, false, false};
+Mod flare_mod = {"flare", "Flashlight (F: on / off)", flare_init, nullptr, flare_post, nullptr, false, false, BOTH_GAMES};
 
 }  // namespace trmod

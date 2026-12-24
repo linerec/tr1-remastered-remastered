@@ -234,18 +234,26 @@ void step(State& s, const Input& raw, World& w, const Tuning& t, float idle_lean
 
     // moving, and out of whatever it ran into
     const float flat = std::cos(s.pitch());
-    Pose p = {s.x + std::sin(s.dir) * s.speed * flat, s.z + std::cos(s.dir) * s.speed * flat, s.yaw};
-    const Pose aim = p;
-    const Body body(w, t, s, old);
+    const float gone_x = std::sin(s.dir) * s.speed * flat, gone_z = std::cos(s.dir) * s.speed * flat;
+    // In legs shorter than a lamp post is thick with its margin; the first that meets something is the last of the tick.
+    const int legs = std::max(1, std::min(24, static_cast<int>(std::ceil(std::fabs(s.speed) / 45.0f))));
+    Pose p = {s.x, s.z, s.yaw}, aim = p, from = old;
     bool hit = false, clear = false;
     float front = 0, side = 0;
+    for (int leg = 0; leg < legs && !hit; ++leg) {
+    if (leg) from = p;
+    p.x += gone_x / legs;
+    p.z += gone_z / legs;
+    aim = p;
+    const Body body(w, t, s, from);
+    clear = false;
     for (int round = 0; round < 4 && !clear; ++round) {
         clear = true;
         float mx = 0, mz = 0, twist = 0;
         const float sn = std::sin(p.yaw), cs = std::cos(p.yaw);
         for (int i = 0; i < kCount; ++i) {
             float ox, oz, nx, nz, dx = 0, dz = 0;
-            old.at(kProbes[i], &ox, &oz);
+            from.at(kProbes[i], &ox, &oz);
             p.at(kProbes[i], &nx, &nz);
             if (!body.skip[i] && body.blocked(i, nx, nz)) shift_out(body, i, ox, oz, nx, nz, &dx, &dz);
             float px = 0, pz = 0;
@@ -268,7 +276,9 @@ void step(State& s, const Input& raw, World& w, const Tuning& t, float idle_lean
         p.z += mz;
         if (round < 2) p.yaw = wrap(p.yaw + clamp(twist, -0.05f, 0.05f));
     }
-    if (hit && !clear) p = {old.x, old.z, old.yaw};                     // wedged: back to where it stood
+    }
+    if (hit && !clear) p = from;                                        // wedged: back to where it stood
+    const Body body(w, t, s, from);
     if (hit) {
         // What it met pushed it out along its normal. The speed into it is lost; the speed along it stays, and the nose
         // follows. Only a square hit stops the bike.

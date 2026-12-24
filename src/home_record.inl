@@ -1,7 +1,8 @@
-// F7: local, opt-in Home diagnosis. Copy only the game's back buffer.
+// F10: a film of what the player sees (screen_film.h) and, at Home, the numbers and small pictures of the last twelve seconds
+// from inside the game beside it, for finding faults. Local, only when asked for.
 // One scaled GPU blit per present while armed. No readback until stopped.
 namespace home_record {
-constexpr int W=320, H=180, cols=18, capacity=360;
+constexpr int W=320, H=180, cols=18, capacity=720;
 struct Stamp {
     unsigned long long ms, id;
     unsigned rooms;
@@ -81,7 +82,7 @@ bool save(Recorder& r) {
     for(int j=0;j<4;++j) g.PixelStorei(fields[j],layout[j]);
     if (pack) g.BindBuffer(0x88EB,GLuint(pack));
     const int a=fclose(raw), b=fclose(csv);
-    log("Home F7: %d frames, %llu, saved=%d",r.n-first,r.start,ok && !a && !b);
+    log("Home film: %d frames, %llu, saved=%d",r.n-first,r.start,ok && !a && !b);
     return ok && !a && !b;
 }
 
@@ -92,6 +93,24 @@ void tick(HDC dc, unsigned rooms, bool held) {
     const auto now=GetTickCount64();
     if (message && !r.armed && now>=r.notice) show(nullptr,0);
     const bool home=g_level.ok && g_level.number==0 && (game_in_level() || editor_active());
+    // The film goes by itself: in every level, and on when the small recorder has to stop.
+    static std::wstring film_name;
+    if (key) {
+        if (film::running()) { film::stop(); }
+        else if (!r.armed) {
+            const std::wstring root=std::wstring(module_dir())+L"\\trr_editor";
+            CreateDirectoryW(root.c_str(),nullptr);
+            CreateDirectoryW((root+L"\\captures").c_str(),nullptr);
+            SYSTEMTIME t;
+            GetLocalTime(&t);
+            wchar_t name[64];
+            swprintf_s(name,L"%04d-%02d-%02d_%02d-%02d-%02d",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond);
+            film_name=root+L"\\captures\\"+name;
+            film::start(WindowFromDC(dc),(film_name+L".mp4").c_str());
+            log("film: %ls.mp4 (tick %llu)",name,now);
+            if (!home) show(L"REC   F10 to save",now+3000);
+        } else if (!home) show(L"F10   Saved",now+2500);
+    }
     if (!r.armed && (!key || !home)) return;
     RECT rc={};
     if (!g_ssr_ok || !g.PixelStorei || !g.BindBuffer || !GetClientRect(WindowFromDC(dc),&rc)) return;
@@ -108,7 +127,7 @@ void tick(HDC dc, unsigned rooms, bool held) {
     g.BindFramebuffer(GL_READ_FRAMEBUFFER_,0);
     g.GetIntegerv(GL_READ_BUFFER_,&rb);
     g.ReadBuffer(GL_BACK_);
-    const bool stop=r.armed && (key || !home || now-r.start>=30000);
+    const bool stop=r.armed && (key || !home || now-r.start>=60000);
     if (!r.armed) {
         if (!r.tex) g.GenTextures(1,&r.tex);
         if (!r.fb) g.GenFramebuffers(1,&r.fb);
@@ -120,14 +139,15 @@ void tick(HDC dc, unsigned rooms, bool held) {
         r.armed=r.fb && r.tex && g.CheckFramebufferStatus(GL_DRAW_FRAMEBUFFER_)==GL_FRAMEBUFFER_COMPLETE_;
         r.start=now;
         r.n=0;
-        show(r.armed?L"REC   F7 to save":L"REC unavailable",now+3000);
+        show(r.armed?L"REC   F10 to save":L"REC unavailable",now+3000);
     }
     if (stop) {
         const bool ok=save(r);
         r.armed=false;
         g.BindTexture(GL_TEXTURE_2D,r.tex);
         g.TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,1,1,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);
-        show(ok?L"F7   Saved":L"F7   Save failed",GetTickCount64()+2500);
+        film::stop();
+        show(ok?L"F10   Saved":L"F10   Save failed",GetTickCount64()+2500);
     } else if (r.armed && !held) {
         const int slot=r.n++%capacity;
         const auto id=frame_id();

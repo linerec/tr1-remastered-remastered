@@ -7,6 +7,7 @@
 //   float x, y, z; u8 normal x, y, z; u8 texture slot; u8 joints[3]; u8 u; u8 weights[3]; u8 v.
 // The textures are DX10 DDS files in BC7 (DXGI 98), 512 x 512 with mips.
 #include "model.h"
+#include "film_pictures.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -251,6 +252,7 @@ void bc7_block(const uint8_t block[16], uint32_t out[16]) {
                  (static_cast<uint32_t>(c[3]) << 24);
     }
 }
+namespace { [[maybe_unused]] const bool kLent = (filmpics::reader() = &bc7_block, true); }       // the films' pictures are read by it too (film_pictures.h)
 
 bool trm_parse(const uint8_t* d, size_t n, ItemModel* m, uint16_t* texture_id) {
     size_t o = 0;

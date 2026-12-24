@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <vector>
 #include <cstring>
 #include <cwchar>
 
@@ -37,6 +38,8 @@ UINT cfg_vk(const wchar_t*, const wchar_t*, const wchar_t*) { return VK_MBUTTON;
 bool game_focused() { return true; }
 bool menu_is_open() { return false; }
 HWND game_window() { return nullptr; }
+static bool g_korean = false;
+bool quest_in_korean() { return g_korean; }
 Mod flare_mod = {"flare", "flare", nullptr, nullptr, nullptr, nullptr, false, true};
 static int g_flares = 0;
 void flare_press_key() { ++g_flares; }
@@ -97,6 +100,7 @@ void wheel_key(bool down, bool can);
 bool wheel_slot(int i, int* kind, bool* have, int* count, bool* active);
 void wheel_pointer(double* x, double* y);
 void wheel_mouse_move(int dx, int dy);
+bool wheel_test_paint(int cw, int ch, std::vector<uint32_t>* px, int* w, int* h);
 int wheel_target(double px, double py);
 double wheel_button_deg(int b);
 int wheel_visible(int* slots);
@@ -512,6 +516,47 @@ int main() {
     check(!demo_running(), "and its end");
     check(pause_hooks_install(), "installing the hooks again (the map's init) is harmless");
 
+    printf("What is drawn\n");
+    {   // the words of the middle inside it, whatever is chosen, in both languages; as pictures with TRR_WHEEL_BMP=<folder>
+        char dir[MAX_PATH] = "";
+        const bool save = GetEnvironmentVariableA("TRR_WHEEL_BMP", dir, MAX_PATH) > 0;
+        g_map_holds = false;
+        for (int ko = 0; ko < 2; ++ko) {
+            g_korean = ko != 0;
+            wheel_key(false, true);
+            wheel_key(true, true);
+            bool drawn = true;
+            double ms = 0;
+            for (int k = 0; k < 5; ++k) {
+                static const int way[5][2] = {{0, 0}, {0, -120}, {120, 60}, {-120, 30}, {150, 150}};
+                wheel_mouse_move(-1000, -1000);
+                wheel_mouse_move(1000, 1000);
+                double x, y;
+                wheel_pointer(&x, &y);
+                wheel_mouse_move(int(-x * 150), int(-y * 150));
+                wheel_mouse_move(way[k][0], way[k][1]);
+                std::vector<uint32_t> px;
+                int w = 0, h = 0;
+                LARGE_INTEGER t0, t1, hz;
+                QueryPerformanceFrequency(&hz);
+                QueryPerformanceCounter(&t0);
+                drawn = drawn && wheel_test_paint(3840, 2160, &px, &w, &h) && w > 1000;
+                QueryPerformanceCounter(&t1);
+                ms += double(t1.QuadPart - t0.QuadPart) * 1000 / double(hz.QuadPart);
+                if (!save) continue;
+                char path[MAX_PATH];
+                sprintf_s(path, "%s\\wheel_%s%d.bmp", dir, ko ? "ko" : "en", k);
+                BITMAPFILEHEADER f = {0x4D42, DWORD(54 + px.size() * 4), 0, 0, 54};
+                BITMAPINFOHEADER b = {40, w, -h, 1, 32};
+                for (auto& p : px) { const uint32_t a = 255 - (p >> 24); p += (70 * a / 255) * 0x010101; }
+                FILE* out = nullptr;
+                if (!fopen_s(&out, path, "wb") && out) { fwrite(&f, 14, 1, out); fwrite(&b, 40, 1, out); fwrite(px.data(), 4, px.size(), out); fclose(out); }
+            }
+            wheel_key(false, true);
+            check(drawn, ko ? "the wheel in Korean, 4K" : "the wheel in English, 4K");
+            printf("    %.1f ms a picture\n", ms / 5);
+        }
+    }
     printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);
     return g_fail ? 1 : 0;
 }

@@ -82,16 +82,20 @@ inline int decode(uint8_t n3, int16_t p3, int* weight) {
 // The slices class 3 should have for a list of n ids (slice 0 stays unused, as in the game). At a level start
 // (grow_only false) 384 while it fits, else room for n and 64 more in steps of 128 (fewer remakes when an outfit or a
 // held model adds some); in the middle of a level only ever more. Never over the GL limit.
-inline int slices_for(int n, int have, int gl_max, bool grow_only) {
+// `beside`: for a stage laid beside the live one. There are four at Home with 64 to 94 pictures each, and 384 slices are 134 MB: they get
+// room for 32 more, in steps of 32.
+inline int slices_for(int n, int have, int gl_max, bool grow_only, bool beside = false) {
     const int need = n + 1;
     int want;
     if (grow_only && need <= have) want = have;
+    else if (beside) want = (need + 32 + 31) / 32 * 32;
     else if (!grow_only && need <= GAME_SLICES) want = GAME_SLICES;
     else want = (need + 64 + 127) / 128 * 128;
     if (want > gl_max) want = gl_max;
-    if (want < GAME_SLICES) want = GAME_SLICES;
+    if (want < GAME_SLICES && !beside && !(grow_only && want == have)) want = GAME_SLICES;
     return want;
 }
+extern bool g_beside;          // the level that loads now is such a stage (stage_images.cpp)
 
 // The room vertex shader with the wide layer decode, or false if it is not one (or already has it).
 inline bool patch_vs(std::string& s) {
@@ -166,6 +170,7 @@ inline bool retarget_lea(uint8_t* at, uintptr_t to, uintptr_t to2) {
 bool setup();          // proxy init: the list, the .TRM cap and the loaders (false: the game's limits stay)
 void hook_shaders();   // proxy init, after the mods (rock first): the room shaders are linked again at the first draw
 uint16_t* list();      // the level's HD texture id list, wherever it is now
+void delete_textures(int n, const uint32_t* names);   // glDeleteTextures, once GL is there
 
 }  // namespace wide
 }  // namespace trmod

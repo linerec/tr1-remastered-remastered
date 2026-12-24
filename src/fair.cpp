@@ -23,11 +23,11 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "common.h"
+#include "engine.h"
 #include "fair_math.h"
-#include "game_tr1.h"
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 using AiInfoFn = void(__fastcall*)(uint8_t*, uint8_t*);
@@ -35,10 +35,13 @@ using CreatureAnimFn = int64_t(__fastcall*)(int16_t, int16_t, int16_t);
 using ShotLaraFn = bool(__fastcall*)(uint8_t*, int, int32_t*, int16_t);
 using HurtLaraFn = int(__fastcall*)(int, int, unsigned, char, uint8_t*);
 
-AiInfoFn g_orig_ai = nullptr;
-CreatureAnimFn g_orig_anim = nullptr;
+using ShotTwoFn = int(__fastcall*)(uint8_t*, uint8_t*, int32_t*, int16_t, int);   // (the second game's)
+
+eng::Orig<AiInfoFn> g_orig_ai;
+eng::Orig<CreatureAnimFn> g_orig_anim;
 ShotLaraFn g_orig_shot = nullptr;
-HurtLaraFn g_orig_hurt = nullptr;
+eng::Orig<ShotTwoFn> g_orig_shot_two;
+eng::Orig<HurtLaraFn> g_orig_hurt;
 bool g_hooks_tried = false;
 bool g_dead = false;   // a hook faulted: everything passes through
 
@@ -103,9 +106,24 @@ double rnd01() {
 }
 
 // Not a boss (they keep the original behaviour), an animal (the melee chasers), a human (the shooters).
-bool is_boss(int id) { return id == 18 || id == 23 || (id >= 27 && id <= 34); }
-bool is_human(int id) { return id == 27 || id == 28 || id == 30 || id == 31 || id == 32; }
-bool is_animal(int id) { return id == 7 || id == 8 || (id >= 10 && id <= 17) || id == 19; }
+// The second game: boss: the dragon, Bartoli, the stone guards, the guardian of the Talion, the dinosaur; human: whoever's
+// control calls ShotLara; animal: dog, mouse, spiders, tiger, yeti (birds and fish, as the first game's bats, are neither).
+bool is_boss(int id) {
+    if (eng::two()) return id == 22 || id == 23 || (id >= 40 && id <= 44) || id == 46 || id == 214;
+    return id == 18 || id == 23 || (id >= 27 && id <= 34);
+}
+bool is_human(int id) {
+    if (eng::two()) return (id >= 16 && id <= 18) || id == 20 || id == 30 || id == 31 || id == 34 || (id >= 48 && id <= 50) || id == 52;
+    return id == 27 || id == 28 || id == 30 || id == 31 || id == 32;
+}
+bool is_animal(int id) {
+    if (eng::two()) return id == 15 || id == 21 || id == 36 || id == 37 || id == 39 || id == 45;
+    return id == 7 || id == 8 || (id >= 10 && id <= 17) || id == 19;
+}
+// It is after her, not (second game) after one of its own kind.
+bool after_her(const uint8_t* creature) {
+    return !eng::two() || *reinterpret_cast<uint8_t* const*>(creature + ::tr2::CREATURE_ENEMY) == tr1::lara_item();
+}
 
 bool modern_controls() {
     uint8_t* iface = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR);
@@ -181,7 +199,7 @@ void fail(const char* where) {
 void notice_filter(uint8_t* item, uint8_t* ai) {
     if (!g_c.notice) return;
     const uint8_t* cr = *reinterpret_cast<uint8_t**>(item + tr1::ITEM_CREATURE);
-    if (!cr) return;
+    if (!cr || !after_her(cr)) return;
     const int id = rd16(item, tr1::ITEM_OBJECT);
     const int idx = item_index(item);
     if (idx < 0 || is_boss(id)) return;
@@ -212,8 +230,9 @@ void __fastcall ai_info_hook(uint8_t* item, uint8_t* ai) {
 }
 
 // ---- ranged (ShotLara) ----
-int shot_filter(uint8_t* item, int d2) {
-    if (d2 < 0 || d2 >= tr1::SHOT_MISS_DIST2) return d2;
+// How far she is for this shot: as it is, or `miss_d2`: it is to miss.
+int shot_filter(uint8_t* item, int d2, int miss_d2) {
+    if (d2 < 0 || d2 >= miss_d2) return d2;
     const int idx = item_index(item);
     View v;
     if (idx < 0 || !read_view(&v)) return d2;
@@ -228,15 +247,31 @@ int shot_filter(uint8_t* item, int d2) {
     }
     if (!miss && g_c.shooters && r.t > 0.25 && !take_token(idx)) { miss = true; ++g_n.miss_crowd; }
     if (!miss && g_c.shot < 1.0 && r.t > 0.0 && rnd01() >= fairmath::lerp(1.0, g_c.shot, r.t)) { miss = true; ++g_n.miss_back; }
-    return miss ? tr1::SHOT_MISS_DIST2 : d2;
+    return miss ? miss_d2 : d2;
 }
 
 bool __fastcall shot_hook(uint8_t* item, int d2, int32_t* gun, int16_t dmg) {
     int use = d2;
     if (enabled()) {
-        __try { use = shot_filter(item, d2); } __except (EXCEPTION_EXECUTE_HANDLER) { fail("ShotLara"); use = d2; }
+        __try { use = shot_filter(item, d2, ::tr1::SHOT_MISS_DIST2); } __except (EXCEPTION_EXECUTE_HANDLER) { fail("ShotLara"); use = d2; }
     }
     return g_orig_shot(item, use, gun, dmg);
+}
+
+// The second game does not fire at all at who is too far, so a shot that is to miss keeps its distance and gets an unlucky
+// throw of the game's own dice: it fires, and the bullet strikes beside her.
+int __fastcall shot_two_hook(uint8_t* item, uint8_t* ai, int32_t* gun, int16_t turn, int dmg) {
+    if (enabled()) {
+        __try {
+            const uint8_t* cr = *reinterpret_cast<uint8_t**>(item + tr1::ITEM_CREATURE);
+            const int d2 = rd32(ai, tr1::AI_DISTANCE);
+            if (cr && after_her(cr) && shot_filter(item, d2, ::tr2::SHOT_FAR_DIST2) != d2) {
+                uint32_t& seed = *reinterpret_cast<uint32_t*>(eng::state().base + ::tr2::RVA_RANDOM);
+                for (int i = 0; i < 1000 && ((seed * 0x41C64E6Du + 0x3039u) >> 10 & 0x7FFF) < 0x7100; ++i) seed = seed * 0x41C64E6Du + 0x3039u;
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) { fail("ShotLara"); }
+    }
+    return g_orig_shot_two(item, ai, gun, turn, dmg);
 }
 
 // ---- grace (DamageLara) ----
@@ -289,7 +324,7 @@ bool snap_before(const uint8_t* it, Snap* s) {
 void shape_move(uint8_t* it, int idx, const Snap& s) {
     uint8_t* cr = *reinterpret_cast<uint8_t**>(it + tr1::ITEM_CREATURE);
     View v;
-    if (!cr || !read_view(&v)) return;
+    if (!cr || !after_her(cr) || !read_view(&v)) return;
     Enemy& e = g_en[idx];
     const int id = rd16(it, tr1::ITEM_OBJECT);
     const int mood = rd32(cr, tr1::CREATURE_MOOD);
@@ -422,16 +457,16 @@ bool fair_init() {
         void *o1 = nullptr, *o2 = nullptr, *o3 = nullptr, *o4 = nullptr;
         const bool a = install_entry_hook(g_base + tr1::RVA_CREATURE_AI_INFO, ai_bytes, sizeof(ai_bytes), 8,
                                           reinterpret_cast<void*>(&ai_info_hook), &o1);
-        if (a) g_orig_ai = reinterpret_cast<AiInfoFn>(o1);
+        if (a) g_orig_ai = reinterpret_cast<AiInfoFn>(o1), eng::also(tr1::RVA_CREATURE_AI_INFO, reinterpret_cast<void*>(&ai_info_hook), g_orig_ai, "AIInfo");
         const bool m = install_entry_hook(g_base + tr1::RVA_CREATURE_ANIM, anim_bytes, sizeof(anim_bytes), 10,
                                           reinterpret_cast<void*>(&anim_hook), &o2);
-        if (m) g_orig_anim = reinterpret_cast<CreatureAnimFn>(o2);
+        if (m) g_orig_anim = reinterpret_cast<CreatureAnimFn>(o2), eng::also(tr1::RVA_CREATURE_ANIM, reinterpret_cast<void*>(&anim_hook), g_orig_anim, "CreatureAnimation");
         const bool s = install_entry_hook(g_base + tr1::RVA_SHOT_LARA, shot_bytes, sizeof(shot_bytes), 6,
                                           reinterpret_cast<void*>(&shot_hook), &o3);
-        if (s) g_orig_shot = reinterpret_cast<ShotLaraFn>(o3);
+        if (s) g_orig_shot = reinterpret_cast<ShotLaraFn>(o3), eng::also(tr1::RVA_SHOT_LARA, reinterpret_cast<void*>(&shot_two_hook), g_orig_shot_two, "ShotLara");
         const bool h = install_entry_hook(g_base + tr1::RVA_DAMAGE_LARA, hurt_bytes, sizeof(hurt_bytes), 9,
                                           reinterpret_cast<void*>(&hurt_hook), &o4);
-        if (h) g_orig_hurt = reinterpret_cast<HurtLaraFn>(o4);
+        if (h) g_orig_hurt = reinterpret_cast<HurtLaraFn>(o4), eng::also(tr1::RVA_DAMAGE_LARA, reinterpret_cast<void*>(&hurt_hook), g_orig_hurt, "DamageLara");
         log("fair: hooks: AIInfo %s, CreatureAnimation %s, ShotLara %s, DamageLara %s", a ? "ok" : "NOT in place",
             m ? "ok" : "NOT in place", s ? "ok" : "NOT in place", h ? "ok" : "NOT in place");
     }
@@ -450,6 +485,6 @@ bool fair_init() {
 
 }  // namespace
 
-Mod fair_mod = {"fair", "Fair Combat (enemies play fair with free aim)", fair_init, fair_pre, nullptr, nullptr, false, false};
+Mod fair_mod = {"fair", "Fair Combat (enemies play fair with free aim)", fair_init, fair_pre, nullptr, nullptr, false, false, BOTH_GAMES};
 
 }  // namespace trmod

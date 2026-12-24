@@ -1,12 +1,28 @@
 // The test channel (testctl.h): commands from <dir>\trr_cmd.txt, keys held inside the game, pictures read back from GL.
+#include "city_crowd_play.h"
+#include "film_loop.h"
+#include "home_gate.h"
+#include "film_play.h"
+#include "film_shoot.h"
+#include "city_game.h"
+#include "city_rooms.h"
+#include "city_bus.h"
+#include "city_rooms_cafe.h"
+#include "city_rooms_care.h"
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 #include "testctl.h"
+#include "card_clock.h"
 #include "street_traffic.h"
 #include "quest.h"
 #include "weather.h"
 #include "vehicle_render.h"
 #include "editor.h"
+#include "machine_hooks.h"
+#include "year.h"
+#include "mind_hooks.h"
+#include "posture.h"
+#include "stages.h"
 
 #include <cmath>
 #include <cstdio>
@@ -18,6 +34,7 @@
 #include <vector>
 
 namespace trmod {
+namespace tr1 = both;           // (tp, the report and the keys work in the second game too)
 void map_board_test(const char* cmd);
 namespace testctl {
 namespace {
@@ -37,6 +54,7 @@ bool g_busy = false;       // a file's commands are running (or the last picture
 int g_wait = 0;            // ticks the queue still waits
 ViewSweep g_sweep;
 int16_t g_test_axes[2] = {};
+DashKey g_dash = DashKey::None, g_dash_poll = DashKey::None;
 uint32_t g_keys = 0;       // keys held
 int g_keys_left = 0;       // for so many more ticks
 
@@ -131,6 +149,10 @@ void take_shot(HDC dc, const std::string& path, bool with_ui, int map, FILE* str
         std::vector<uint32_t> overlay(static_cast<size_t>(width)*height);
         if (with_ui ? quest_ui_render_test(u,GetTickCount64(),overlay.data(),width,height)
                     : map_render_test(overlay.data(),width,height,map)) {
+            // an open menu stands over all of it
+            std::vector<uint32_t> menu(with_ui && menu_is_open() ? overlay.size() : 0);
+            if (!menu.empty() && menu_render_test(menu.data(), width, height))
+                for (size_t i = 0; i < overlay.size(); ++i) if (menu[i]) overlay[i] = menu[i];
             for (size_t i=0; i<overlay.size(); ++i) {
                 const uint32_t pixel = overlay[i], alpha = pixel >> 24;
                 for (int j=0; j<3; ++j) {
@@ -203,6 +225,7 @@ BOOL WINAPI swap_hook(HDC dc) {
             --burst_left();
         }
     }
+    filmshoot::swap(dc);
     if (offscreen().load() && background_window() && GetForegroundWindow()!=WindowFromDC(dc))
         return TRUE;
     return g_swap(dc);
@@ -211,7 +234,7 @@ BOOL WINAPI swap_hook(HDC dc) {
 void teleport(int x, int y, int z, int room, double yaw) {
     uint8_t* const lara = tr1::lara_item();
     uint8_t* const items = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_ITEMS_PTR);
-    const int rooms = *reinterpret_cast<int16_t*>(g_base + 0x420C30);
+    const int rooms = *reinterpret_cast<int16_t*>(g_base + tr1::RVA_ROOM_COUNT);
     if (!lara || !items || room < 0 || room >= rooms) {
         log("testctl: tp: no Lara, or no room %d (0..%d)", room, rooms - 1);
         return;
@@ -251,15 +274,25 @@ void write_done() {
     }
     FILE* f = nullptr;
     if (_wfopen_s(&f, g_done.c_str(), L"w") == 0 && f) {
-        fprintf(f, "done %d level %d lara %d %d %d %d %.0f\n", g_ran, *reinterpret_cast<int32_t*>(g_base + tr1::RVA_LEVEL_NUMBER),
+        fprintf(f, "done %d level %d lara %d %d %d %d %.0f\n", g_ran, tr1::level(),
                 x, y, z, room, yaw);
         fclose(f);
     }
 }
 
+int g_until = -1, g_there = 0, g_waited = 0, g_enough = 45;   // the level waited for, polls it is there, polls waited; how many are enough
 // Runs commands until one waits or requests a shot. True while work, a wait, or a shot is pending.
 bool run_queue() {
     if (wait_tick_consume(g_wait)) return true;
+    if (g_until >= 0) {                                 // `until N`: the live level is N and she stands in it (0x18: another game is on)
+        // (the first game's own number, whichever is on; the second game's stages are 201 and on, with the mod in it)
+        const bool there = eng::two() && g_until > eng::TWO_LEVELS ? tr1::level() == g_until && tr1::lara_item()
+            : *reinterpret_cast<int32_t*>(g_base + ::tr1::RVA_LEVEL_NUMBER) == g_until && (::tr1::lara_item() || g_until == 0x18);
+        g_there = there ? g_there + 1 : 0;
+        if (g_there < g_enough && ++g_waited < 2400) return true;
+        if (g_there < g_enough) log("testctl: level %d did not come", g_until);
+        g_until = -1;
+    }
     {
         std::lock_guard<std::mutex> lk(g_shot_mx);
         if (!g_shot_path.empty()) {
@@ -288,6 +321,26 @@ bool run_queue() {
             else if (what == "near" && in >> n && n >= 1 && n <= 64) room_mode() = n;
             else if (what == "normal" || what == "off") room_mode() = what == "off" ? -1 : 0;
             else log("testctl: rooms near <1..64> | normal | off | list");
+        } else if (op == "care") {                              // the station's cell, a fine, somebody in the visitors' bed (city_rooms_care.h)
+            std::string what, says;
+            in >> what;
+            log("testctl: %s", city::care::test(what, says) ? says.c_str() : "care lock|morning|state|fine|hurt|home");
+        } else if (op == "cafe") {                              // the Copper Kettle: what a staged scene asks of it (city_rooms_cafe.h)
+            std::string what;
+            int on = 1;
+            in >> what >> on;
+            if (what == "reserve") city::cafe::reserve(on != 0);
+            else if (what == "cut") city::cafe::reserve(true, true);
+            else if (what == "hush") city::cafe::hush(on != 0);
+            else if (what == "wait") city::cafe::wait_up(on != 0);
+            else if (what == "drip") city::cafe::drip();
+            else if (what == "who") city::rooms_log();
+            else log("testctl: cafe reserve|hush|wait 0|1, cut, drip, who");
+        } else if (op == "ears") {                              // ears tape SECONDS (city_ears.cpp)
+            std::string what;
+            int seconds = 0;
+            in >> what >> seconds;
+            if (what == "tape") city::ears_tape(seconds);
         } else if (op == "mouseinfo") {
             remote_mouse_test_status();
         } else if (op == "hold") {
@@ -295,18 +348,54 @@ bool run_queue() {
             int ticks = 0;
             in >> keys >> ticks;
             int x=0,y=0;
+            uint32_t mask = 0;
+            DashKey dash = DashKey::None;
             if (!(in >> x >> y)) x=y=0;
             if (x < -256 || x > 256 || y < -256 || y > 256) {
                 log("testctl: hold: axes out of range");
-            } else if (parse_keys(keys, g_keys)) {
+            } else if (parse_keys(keys, mask, &dash)) {
+                g_keys = mask;
+                g_dash = dash;
                 g_test_axes[0]=static_cast<int16_t>(x);
                 g_test_axes[1]=static_cast<int16_t>(y);
                 g_keys_left=ticks;
             }
             else log("testctl: hold: no key '%s'", keys.c_str());
+        } else if (op == "hotkey") {   // the game's own weapon and medipack keys by number (game_tr1.h, game_tr2.h)
+            int n = -1;
+            uint8_t* const ifc = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR);
+            if (in >> n && ifc && n >= 0 && n <= 10) *reinterpret_cast<int32_t*>(ifc + tr1::IFACE_HOTKEY) = n;
+        } else if (op == "picture") {  // picture classic|modern: 1996's or the remastered one, as F1 has it (the exe flips this bit in its poll, 0x2989)
+            std::string which;
+            in >> which;
+            uint8_t* const ifc = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR);
+            if (!ifc || (which != "classic" && which != "modern")) { log("testctl: picture classic|modern"); continue; }
+            uint8_t& bits = ifc[tr1::IFACE_FLAGS];
+            bits = static_cast<uint8_t>(which == "modern" ? bits | tr1::IFACE_NEW_GFX : bits & ~tr1::IFACE_NEW_GFX);
+            log("testctl: picture %s", which.c_str());
         } else if (op == "release") {
             g_keys = 0;
             g_keys_left = 0;
+        } else if (op == "trial") {    // card_clock.h: one spot drawn in another way, for the times in "rock: passes"
+            int way = 0;
+            in >> way;
+            card::trial = in ? way : 0;
+            log("testctl: trial %d", card::trial.load());
+        } else if (op == "card") {     // card_clock.h: as if the graphics card needed N percent of the time
+            int n = 100, t = -1;
+            in >> n;
+            card::percent = in && n >= 10 && n <= 2000 ? n : 100;
+            in >> t;
+            card::tier = in && t >= 0 && t <= 4 ? t : -1;
+            log("testctl: card %d percent, quality %d", card::percent.load(), in ? t : -1);
+        } else if (op == "until") {
+            int n = -1;
+            if (in >> n && n >= 0) {
+                g_until = n;
+                g_there = g_waited = 0;
+                g_enough = in >> n && n > 0 ? n : 45;
+                return true;
+            }
         } else if (op == "wait") {
             int n = 0;
             if (in >> n && wait_command_begin(g_wait, n)) return true;
@@ -314,7 +403,7 @@ bool run_queue() {
             int index=0, side=1;
             auto base=*reinterpret_cast<uint8_t**>(g_base+tr1::RVA_ITEMS_PTR);
             if(in>>index>>side && street::fleet(index) && (side==1 || side==-1) && base &&
-               *reinterpret_cast<int32_t*>(g_base+tr1::RVA_LEVEL_NUMBER)==0 &&
+               tr1::level()==0 &&
                street::state().ready && !bike_riding()){
                 auto it=base+index*tr1::ITEM_STRIDE;
                 auto pos=[&](int off){return *reinterpret_cast<int32_t*>(it+off);};
@@ -343,6 +432,10 @@ bool run_queue() {
             if (!ai_test(cmd.c_str())) log("testctl: ai refused: %s", cmd.c_str());
         } else if (op == "alarm") {
             quest_test_alarm();
+        } else if (op == "gate") {    // gate shut|open|slowly|auto: the leaves of the caves' entrance (home_gate.h)
+            std::string how;
+            in >> how;
+            home_gate::leaves(how == "shut" ? home_gate::Shut : how == "open" ? home_gate::Open : how == "slowly" ? home_gate::Slowly : home_gate::ByThemselves);
         } else if (op == "gesture") {
             std::string name;
             if (!(in >> name) || !quest_test_gesture(name.c_str()))
@@ -384,6 +477,27 @@ bool run_queue() {
                     cc.target == CamTargetKind::Vehicle ? "veh " : "lara",
                     cc.target == CamTargetKind::Vehicle ? std::to_string(cc.veh_inst_id).c_str() : "");
             }
+        } else if (op == "film") {    // film watch NAME (film_loop.h): a film of ours, from Home, though none is due
+            std::string what, name;
+            int turn = -1;
+            in >> what >> name;
+            if (what == "auto") { filmplay::by_itself(name == "1"); continue; }                      // film auto 1: the ones that come by themselves (the flight over the house), too
+            if (what == "key") { int length = 0; in >> length; filmplay::key_at(std::atoi(name.c_str()), length); continue; }      // film key AT MS: the key that leaves a film, held so long
+            if (what == "way") { if (!filmshoot::way(name)) log("testctl: no pictures of the way into %s", name.c_str()); continue; }      // film way DIR: a picture every 100 ms from the film's last one on (film_shoot.h)
+            if (what == "shoot") {                                                                   // film shoot NAME DIR 30 [TURN] (film_shoot.h)
+                std::string dir;
+                int fps = 30;
+                in >> dir >> fps;
+                if (!(in >> turn)) turn = -1;
+                if (!filmshoot::ask(dir, fps) || !filmplay::watch_file(name.c_str(), turn)) log("testctl: film cannot be shot: %s into %s", name.c_str(), dir.c_str());
+                continue;
+            }
+            if (!(in >> turn)) turn = -1;
+            if (what != "watch" || (!filmplay::watch_file(name.c_str(), turn) && !film::watch(name.c_str()))) log("testctl: film refused: %s %s", what.c_str(), name.c_str());
+        } else if (op == "stage") {   // stage goto N | save | load | state (stages.cpp)
+            std::string cmd;
+            std::getline(in >> std::ws, cmd);
+            if (!stages::test(cmd.c_str())) log("testctl: stage refused: %s", cmd.c_str());
         } else if (op == "sky") {   // sky <hour 0..24> | clock: the light's hour, over a scene's and the player's
             std::string h;
             in >> h;
@@ -414,6 +528,47 @@ bool run_queue() {
             std::string rest;
             std::getline(in >> std::ws, rest);
             if (!editor_test(rest.c_str())) log("testctl: editor refused: %s", rest.c_str());
+        } else if (op == "machine") {  // machine <...>: a telephone, a television, a recorder (machines.cpp, tests())
+            std::string rest;
+            std::getline(in >> std::ws, rest);
+            if (const auto f = machines::hooks().test.load()) f(rest.c_str()); else log("testctl: no machines here");
+        } else if (op == "year") {     // year <...>: the calendar of Kingsmere (year_play.cpp)
+            std::string rest;
+            std::getline(in >> std::ws, rest);
+            if (const auto f = year::hooks().test.load()) f(rest.c_str()); else log("testctl: no year here");
+        } else if (op == "mind") {     // mind <...>: what the people of Kingsmere think (city_mind_play.cpp)
+            std::string rest;
+            std::getline(in >> std::ws, rest);
+            if (const auto f = mindplay::hooks().test.load()) f(rest.c_str()); else log("testctl: no minds here");
+        } else if (op == "crowd") {    // crowd <...>: people before her, to brush past (city_crowd_play.cpp)
+            std::string rest;
+            std::getline(in >> std::ws, rest);
+            int to[4] = {};
+            if (city::crowd_test(rest.c_str(), to)) teleport(to[0], to[1], to[2], 253, to[3]);
+        } else if (op == "bus") {      // bus <...>: the number 9 and the A37 (city_bus.cpp)
+            std::string rest;
+            std::getline(in >> std::ws, rest);
+            city::bus_test(rest.c_str());
+        } else if (op == "feature") {  // feature <name> 0|1: one of the mod's things on or off for this test ("rock" is Graphics)
+            std::string name;
+            int on = -1;
+            in >> name >> on;
+            bool done = false;
+            for (int i = 0; i < mod_list().n && (on == 0 || on == 1); ++i) {
+                Mod* const m = mod_list().mods[i];
+                if (name != m->name || !m->available) continue;
+                m->on = on != 0;
+                if (m->on_toggle) m->on_toggle(m->on);
+                done = true;
+            }
+            log(done ? "testctl: %s %s" : "testctl: feature <name> 0|1 (%s %s)", name.c_str(), on > 0 ? "on" : "off");
+        } else if (op == "upright") {  // upright 0..1: how much of her carriage (posture.h), to see her with and without it
+            float v = 1;
+            if (in >> v) posture::much() = v < 0 ? 0 : v > 1 ? 1 : v;
+            log("testctl: upright %.2f", posture::much());
+        } else if (op == "wear") {     // wear 1..14: her clothes (lara_hd.cpp), not kept
+            int n = 0;
+            if (!(in >> n) || eng::two() || !lara_hd_wear(n)) log("testctl: she cannot wear %d", n);
         } else if (op == "tp") {
             g_sweep.left=0;
             int x = 0, y = 0, z = 0, room = -1;
@@ -435,6 +590,12 @@ bool run_queue() {
         } else if (op=="mapclick") {
             int x=0,y=0;
             if (in>>x>>y) map_click_test(x,y);
+        } else if (op=="map" && background_window()) {
+            std::string steps;
+            if(std::getline(in >> std::ws,steps))map_play_test(steps.c_str());
+        } else if (op == "menu" && background_window()) {      // menu open, down 2, enter, shot FILE, close
+            std::string steps;
+            if (std::getline(in >> std::ws, steps)) menu_play_test(steps.c_str());
         } else if (op == "shot" || op == "shotui" || op == "shotmap") {
             int target = -2;
             if (op == "shotmap" && (!(in>>target) || target < -1)) continue;
@@ -454,6 +615,14 @@ bool run_queue() {
 }
 
 }  // namespace
+
+void shot(const char* path, bool ui) {      // from inside a tick that lasts (stage_two.inl): the next picture into a file
+    std::lock_guard<std::mutex> lk(g_shot_mx);
+    g_shot_path = path;
+    g_shot_ui = ui;
+    g_shot_map = -2;
+    g_shot_done = false;
+}
 
 void install() {
     if (!cfg_testing()) return;
@@ -497,6 +666,8 @@ void install() {
         background_window() ? "kept where [test] window= says" : "where the game puts it");
 }
 
+DashKey dash_key() { return g_dash_poll; }
+
 uint32_t poll(uint32_t flags, void* block) {
     if (!g_on) return flags;
     if (!g_busy) {
@@ -525,7 +696,7 @@ uint32_t poll(uint32_t flags, void* block) {
         write_done();
     }
     if (g_sweep.left) {
-        if (!block || !game_in_level() || *reinterpret_cast<int32_t*>(g_base+tr1::RVA_LEVEL_NUMBER)!=0) {
+        if (!block || !game_in_level() || tr1::level()!=0) {
             g_sweep.left=0;
         } else {
             auto* view=reinterpret_cast<int16_t*>(static_cast<uint8_t*>(block)+4);
@@ -534,6 +705,7 @@ uint32_t poll(uint32_t flags, void* block) {
             view[6]=view[tr1::CAMERA_INPUT_PITCH/2];
         }
     }
+    g_dash_poll = g_keys_left > 0 ? g_dash : DashKey::None;
     if (g_keys_left > 0) {
         --g_keys_left;
         flags |= g_keys;

@@ -22,9 +22,10 @@
 #include <cstdlib>
 
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 using ExplodeFn = int(__fastcall*)(int16_t, uint32_t, int16_t);
@@ -105,7 +106,7 @@ const HeadInfo& head_of(int16_t obj) {
         if (f & 0x1C) head = i;
     }
     wchar_t key[24];
-    swprintf_s(key, L"head_%d", obj);
+    swprintf_s(key, eng::two() ? L"head2_%d" : L"head_%d", obj);   // (another game, other object numbers)
     const int ov = cfg_int(L"headshot", key, -2);
     if (ov != -2) head = ov >= 1 && ov < n ? ov : -1;
     if (head < 1) {
@@ -496,7 +497,7 @@ bool headshot_on_hit(int16_t idx, uint8_t* item, int best, const int32_t (*sph)[
     if (idx >= 0 && idx < kMaxItems && hp_before > g_maxhp[idx]) g_maxhp[idx] = hp_before;   // every hit, headshot or not
     if (!headshot_mod.on) return false;
     const int16_t obj = at<int16_t>(item, tr1::ITEM_OBJECT);
-    if (obj < 0 || obj >= kMaxObj || obj == tr1::OBJ_EVIL_LARA) return false;
+    if (obj < 0 || obj >= kMaxObj || (!eng::two() && obj == ::tr1::OBJ_EVIL_LARA)) return false;
     const HeadInfo& h = head_of(obj);
     if (h.state != 1 || h.mesh >= n) return false;
     if (!(at<uint32_t>(item, tr1::ITEM_MESH_BITS) >> h.mesh & 1)) return false;   // already headless
@@ -525,7 +526,7 @@ bool headshot_on_hit(int16_t idx, uint8_t* item, int best, const int32_t (*sph)[
     if (hp1 > 0 && nhp <= 0) ++*reinterpret_cast<int32_t*>(g_base + tr1::RVA_KILL_STAT);
     for (int k = 0; k < 4; ++k) head[k] = sph[h.mesh][k];
     if (g_blood) head_burst(item, head, nhp <= 0);
-    if (nhp <= 0 && g_decap && g_orig_part && obj != tr1::OBJ_NATLA && g_npending < 8) {
+    if (nhp <= 0 && g_decap && !eng::two() && g_orig_part && obj != ::tr1::OBJ_NATLA && g_npending < 8) {
         bool dup = false;
         for (int i = 0; i < g_npending; ++i) dup = dup || g_pending[i].idx == idx;
         if (!dup) {
@@ -550,6 +551,6 @@ bool headshot_on_hit(int16_t idx, uint8_t* item, int best, const int32_t (*sph)[
 bool shared_anim_hooks_install() { return install_shared_part_and_skin(); }
 
 Mod headshot_mod = {"headshot", "Headshots (extra damage on the head)", headshot_init, headshot_pre, nullptr,
-                    nullptr, false, false};
+                    nullptr, false, false, BOTH_GAMES};
 
 }  // namespace trmod

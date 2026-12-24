@@ -1,12 +1,13 @@
 // Versioned, local-only exchange with the optional Home companion (laras_home/world).
 // No pointers, commands, level writes, arbitrary destinations or credentials cross this boundary.
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <string>
 
 namespace trmod { namespace residents {
-constexpr uint32_t magic = 0x37575254;  // TRW7
+constexpr uint32_t magic = 0x38575254;  // TRW8
 constexpr int capacity = 8;
 enum Event : uint32_t { Arrival, Greeting, Hit, Witness, Alarm, Recovered, ApologyAccepted, ApologyRefused };
 enum Activity : uint32_t { Routine, Rest, Observe, Stroll, Hurry };
@@ -73,6 +74,17 @@ struct QuestCard {
     char topic[40],type[12],phase[24];
     wchar_t cue[136],line[3][96];
 };
+// Somebody of Kingsmere: what Lara asks him, and what he says (city_talk.inl, laras_home/world/citizens.py).
+struct CitizenAsk {
+    uint32_t serial, citizen, minute, place, partner, flags;    // 1 a question, 2 two of them overheard, 4 rain
+    wchar_t text[242];
+};
+struct CitizenLine { uint32_t who; wchar_t text[192]; };
+struct CitizenSaid {
+    uint32_t serial, citizen, source, trust;                    // source: 1 built in, 2 a model
+    wchar_t name[48];
+    CitizenLine line[4];
+};
 struct Packet {
     Header header;
     Sample people[capacity];
@@ -81,8 +93,11 @@ struct Packet {
     Social social[capacity];
     Question question;
     QuestCard quests[capacity][3];
+    CitizenAsk ask;
+    CitizenSaid said;
 };
-static_assert(sizeof(Header) == 32 && sizeof(Sample) == 336 && sizeof(Plan) == 560 && sizeof(HeardLine)==488 && sizeof(Social)==376 && sizeof(Question)==496 && sizeof(QuestCard)==928 && sizeof(Packet)==56400,
+static_assert(sizeof(Header) == 32 && sizeof(Sample) == 336 && sizeof(Plan) == 560 && sizeof(HeardLine)==488 && sizeof(Social)==376 && sizeof(Question)==496 && sizeof(QuestCard)==928 &&
+              sizeof(CitizenAsk)==508 && sizeof(CitizenSaid)==1664 && offsetof(Packet,ask)==56400 && sizeof(Packet)==58576,
               "Update the companion protocol together with this layout");
 
 template<size_t N> inline bool plain(const char (&s)[N]) {

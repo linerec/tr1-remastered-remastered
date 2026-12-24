@@ -1,4 +1,4 @@
-#include "../src/market_props.h"
+#include "../src/home_props.h"
 #include <cstdio>
 using namespace trmod;
 using namespace propfx;
@@ -21,11 +21,6 @@ int main(){
     b={1500,5,0};
     rope.tick(a,b,485,{0,0,1},table);
     CHECK(norm(rope.x[9]-b*.5f)<10);
-    World<3,1> small;
-    for(int i=0;i<3;++i)CHECK(small.add({{},market::fruit,0,0})==i);
-    CHECK(small.add({})==-1);
-    CHECK(small.release(0,{10,0,0}) && !small.release(1,{}));
-    small.reset();CHECK(small.release(1,{}) && small.active==1);
     // Check the actual desk pose, both sockets and the table projection.
     props::modelsReady()=true;
     Cable flex;
@@ -50,47 +45,27 @@ int main(){
     desk.writingDesk(flex,1,{38932,-1280,49019},street::pi,false,0,&wrist);
     auto handset=desk.mesh[2].transform;
     CHECK(norm(handset.centre+handset.x*43-wrist-V{38892,-1984,49028})<.02f);
-    V delta{};
-    CHECK(market::push({14336,2560,51100},111,delta) && delta.z==-84 && !delta.x);
-    CHECK(!market::push({14336,1800,51100},111,delta));
-    market::Square s;
-    auto floor=[](V,V,float& h){h=2560;return true;};
-    auto advance=[&](float x,float z,bool foot=true){s.tick({x,2560,z},foot,floor);};
-    advance(13225,49000);
-    advance(13225,49100);
-    CHECK(!s.hits && !s.steps);
-    advance(13225,49200);
-    CHECK(s.hits==1 && s.awake==1);
-    for(int k=0;k<180;++k)advance(13225,49200);
-    auto bin=s.world.body(0);
-    CHECK(bin && bin->asleep() && !s.steps && bin->p.z>49450);
-    if(bin){
-        CHECK(std::fabs(bin->p.y+bin->support(market::galvanised)-2560)<1);
-        CHECK(std::fabs(std::sin(bin->angle))>.9f);
+    // The table in the cafe: everything on its top and before her, whichever way the house stands.
+    for(double yaw:{0.,130.5,310.54}){
+        const auto seat=stage_set::Frame::of(15315,2370,573293,yaw);
+        props::Scene t;
+        t.lounge(3,seat);t.counter(true,true,seat);
+        CHECK(t.meshes==5 && t.count==2 && t.broadcast==3);
+        for(int i=0;i<t.meshes;++i){
+            const auto& p=t.mesh[i].transform;
+            const V d=p.centre-V{seat.x,seat.y,seat.z};
+            const float ahead=dot(d,props::vec(seat.ahead())),right=dot(d,props::vec(seat.right()));
+            CHECK(ahead>660 && ahead<950 && std::fabs(right)<520 && d.y<=-props::tableTop);
+            CHECK(std::fabs(dot(p.x,p.y))<1e-3f && std::fabs(dot(p.x,p.z))<1e-3f);
+        }
+        for(float ms:{0.f,1500.f,2300.f,3000.f}){
+            props::Scene c;
+            c.cheque(ms,seat);
+            CHECK(c.count==1);
+            const V d=c.parts[0].centre-V{seat.x,seat.y,seat.z};
+            if(ms==3000.f)CHECK(std::fabs(dot(d,props::vec(seat.right()))-225.3f)<.1f && std::fabs(dot(d,props::vec(seat.ahead()))-788.5f)<.1f && std::fabs(-d.y-399)<.1f);
+        }
     }
-    CHECK(!s.strike({{13400,1000,50350},{13400,1000,50500},0,385,932,932,1200}));
-    CHECK(s.strike({{14336,2560,50100},{14336,2560,50300},0,385,932,932,1200}));
-    CHECK(s.hits==9);
-    props::Scene scene;s.draw(scene);
-    CHECK(scene.count==44 && scene.shadowCount==2);
-    for(int k=0;k<240;++k)advance(13225,49200);
-    CHECK(!s.awake && !s.steps);
-    int dropped=0;
-    for(int i=2;i<s.world.count;++i)if(auto f=s.world.body(i)){
-        if(f->p.y>2500)++dropped;
-        CHECK(f->p.y<=2529 && f->asleep());
-    }
-    CHECK(dropped>=4);
-    for(int k=0;k<239;++k)advance(38912,48720);
-    CHECK(s.world.active==9);
-    advance(38912,48720);
-    CHECK(s.world.active==0);
-    advance(13225,49450);
-    CHECK(s.world.active==0);
-    Body l,r;
-    l.p={-20,0,0};r.p={20,0,0};l.v={30,0,0};r.quiet=12;
-    collide(l,market::fruit,r,market::fruit);
-    CHECK(!r.asleep() && r.v.x>l.v.x && norm(l.p-r.p)>=63);
     std::printf("%s\n",errors?"FAIL":"ALL PASS");
     return errors?1:0;
 }

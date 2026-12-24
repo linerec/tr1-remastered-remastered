@@ -34,18 +34,33 @@
 #include <vector>
 
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
+#include "kept_file.h"
+#include "hud.h"
+#include "keys.h"
 #include "map_core.h"
 #include <mutex>
 #include "storyboard.h"
 #include "home_objectives.h"
 #include "home_archive.h"
 #include "vehicle_pool.h"
+#include "home_daylight.h"
+#include "weather.h"
+#undef near
+#undef far
+#include "map_plan.h"
+#include "testctl.h"
+#include <memory>
+#include <atomic>
+#include <set>
+#include <sstream>
+#include <string>
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 #pragma comment(lib, "gdi32.lib")
 
 namespace trmod {
+namespace tr1 = both;
 
 namespace {
 
@@ -75,7 +90,14 @@ Pose g_pose = {};
 volatile LONG g_seen_ver = 0;     // bumps when sectors were newly marked
 volatile LONG g_have_level = 0;
 volatile LONG g_session=0, g_geometry=0;
-volatile LONG g_pointer_dx=0, g_pointer_dy=0, g_pin_request=0, g_route_input=0;
+// The game's level loop (level_lifecycle, common.h): from its first line to its last a level is there. Between two of them
+// nothing is, however long the next one loads, and its first tick may take half a second (the stages beside it).
+bool g_loops = false;                                // the hook is in: g_running tells
+bool loops() { return g_loops && !eng::two(); }      // (the second game's loop has no hook: there the ticks tell)
+volatile LONG g_running = 0;
+volatile ULONGLONG g_first_ms = 0;                   // when she had her first tick in this level, 0 not yet
+constexpr ULONGLONG kStartMs = 1500;                 // so long after it a key pressed too early still counts
+volatile LONG g_pointer_dx=0, g_pointer_dy=0, g_pin_request=0, g_route_input=0, g_light_request=0;
 
 // Game thread.
 uint8_t* g_rooms_ptr = nullptr;
@@ -86,6 +108,7 @@ int g_refresh_ticks = 0;                             // ticks since the rooms we
 constexpr int kRefreshTicks = 60;                    // read them again every 2 s
 bool g_key_logged = false;                           // ([map] debug)
 bool g_dirty = false;
+bool g_unsure = false;                               // read before its first tick: that one says whether it is a new game
 int g_save_ticks = 0;
 volatile LONG g_save_req = 0;
 bool g_warned = false;
@@ -102,8 +125,31 @@ volatile LONG g_close_req = 0, g_centre_req = 0;
 volatile LONG g_pan = 0;                 // held pan keys: 1 up, 2 down, 4 left, 8 right
 volatile LONG g_passed = 0;              // input events the hooks let through while the map was open (late drawing thread)
 bool g_key_prev = false;
+ULONGLONG g_asked_ms = 0;                // drawing thread: the key was pressed and has not been answered yet
 
-const wchar_t* level_name(int n) {
+const wchar_t* level_name(int n, bool ko = false) {
+    static const wchar_t* const kTwo[] = {
+        L"Lara's Home", L"The Great Wall", L"Venice", L"Bartoli's Hideout", L"Opera House", L"Offshore Rig",
+        L"Diving Area", L"40 Fathoms", L"Wreck of the Maria Doria", L"Living Quarters", L"The Deck",
+        L"Tibetan Foothills", L"Barkhang Monastery", L"Catacombs of the Talion", L"Ice Palace", L"Temple of Xian",
+        L"Floating Islands", L"The Dragon's Lair", L"Home Sweet Home"};
+    static const wchar_t* const kTwoKorean[] = {
+        L"\ub77c\ub77c\uc758 \uc9d1", L"\ub9cc\ub9ac\uc7a5\uc131", L"\ubca0\ub124\uce58\uc544",
+        L"\ubc14\ub974\ud1a8\ub9ac\uc758 \uc740\uc2e0\ucc98", L"\uc624\ud398\ub77c \ud558\uc6b0\uc2a4",
+        L"\ud574\uc0c1 \uad74\ucc29 \uae30\uc9c0", L"\uc7a0\uc218 \uad6c\uc5ed", L"\ud574\uc800 40\ud328\ub364",
+        L"\ub9c8\ub9ac\uc544 \ub3c4\ub9ac\uc544\ud638\uc758 \uc794\ud574", L"\uc120\uc6d0 \uac70\uc8fc \uad6c\uc5ed",
+        L"\uac11\ud310", L"\ud2f0\ubca0\ud2b8\uc758 \uc0b0\uae30\uc2ad", L"\ubc14\ub974\uce89 \uc218\ub3c4\uc6d0",
+        L"\ud0c8\ub9ac\uc628\uc758 \uc9c0\ud558 \ubb18\uc9c0", L"\uc5bc\uc74c \uad81\uc804",
+        L"\uc2dc\uc548\uc758 \uc0ac\uc6d0", L"\ub5a0 \uc788\ub294 \uc12c", L"\uc6a9\uc758 \uc18c\uad74",
+        L"\uc990\uac70\uc6b4 \ub098\uc758 \uc9d1"};
+    if (n >= eng::TWO_LEVELS) {
+        n -= eng::TWO_LEVELS;
+        return n < static_cast<int>(sizeof(kTwo) / sizeof(kTwo[0])) ? (ko ? kTwoKorean : kTwo)[n] : nullptr;
+    }
+    static const wchar_t* const kKorean[] = {
+        L"\ub77c\ub77c\uc758 \uc9d1", L"\ub3d9\uad74", L"\ube4c\uce74\ubc24\ubc14", L"\uc783\uc5b4\ubc84\ub9b0 \uacc4\uace1", L"\ucf78\ub85c\ud399\uc758 \ubb34\ub364", L"\uc138\uc778\ud2b8 \ud504\ub79c\uc2dc\uc2a4 \ud3f4\ub9ac", L"\ucf5c\ub85c\uc138\uc6c0", L"\ubbf8\ub2e4\uc2a4\uc758 \uad81\uc804", L"\uc800\uc218\uc870", L"\ud2f0\ud638\uce78\uc758 \ubb34\ub364", L"\uce74\ubb38\uc758 \ub3c4\uc2dc", L"\uce74\ubb38\uc758 \uc624\ubca8\ub9ac\uc2a4\ud06c", L"\uc0ac\uc774\uc628\uc758 \uc131\uc18c", L"\ub098\ud2c0\ub77c\uc758 \uad11\uc0b0", L"\uc544\ud2c0\ub780\ud2f0\uc2a4",
+        L"\ub300\ud53c\ub77c\ubbf8\ub4dc", L"\ub2e4\uc2dc \uc774\uc9d1\ud2b8\ub85c", L"\uace0\uc591\uc774 \uc2e0\uc804", L"\uc544\ud2c0\ub780\ud2f0\uc2a4 \uc694\uc0c8", L"\ub465\uc9c0"};
+    if (ko && n >= 0 && n < static_cast<int>(sizeof(kKorean) / sizeof(kKorean[0]))) return kKorean[n];
     static const wchar_t* const kNames[] = {
         L"Lara's Home", L"Caves", L"City of Vilcabamba", L"Lost Valley", L"Tomb of Qualopec", L"St. Francis' Folly",
         L"Colosseum", L"Palace Midas", L"The Cistern", L"Tomb of Tihocan", L"City of Khamoon", L"Obelisk of Khamoon",
@@ -121,16 +167,16 @@ void file_path(const trmap::Level& L, wchar_t* out, size_t n) {
 void save_now() {
     std::vector<uint8_t> data;
     wchar_t path[MAX_PATH];
-    AcquireSRWLockShared(&g_lock);
+    shortage::Hold look(g_lock, true);
     const bool any = !g_level.rooms.empty();
     if (any) {
         data = trmap::save_seen(g_level);
         file_path(g_level, path, MAX_PATH);
     }
-    ReleaseSRWLockShared(&g_lock);
+    look.done();
     g_dirty = false;
     g_save_ticks = 0;
-    if (!any) return;
+    if (!any || kept::second()) return;
     wchar_t dir[MAX_PATH], tmp[MAX_PATH + 8];
     swprintf_s(dir, L"%ls\\trr_map", module_dir());
     CreateDirectoryW(dir, nullptr);
@@ -154,24 +200,17 @@ void save_now() {
 bool load_file(trmap::Level& L) {
     wchar_t path[MAX_PATH];
     file_path(L, path, MAX_PATH);
-    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (f == INVALID_HANDLE_VALUE) return false;
-    LARGE_INTEGER size = {};
     std::vector<uint8_t> data;
-    if (GetFileSizeEx(f, &size) && size.QuadPart > 0 && size.QuadPart < (16 << 20)) {
-        data.resize(static_cast<size_t>(size.QuadPart));
-        DWORD got = 0;
-        if (!ReadFile(f, data.data(), static_cast<DWORD>(data.size()), &got, nullptr) || got != data.size()) data.clear();
-    }
-    CloseHandle(f);
-    const bool ok = !data.empty() && trmap::load_seen(L, data.data(), data.size());
+    const int got = kept::bytes(path, data, 16 << 20);          // (it waits for whoever has the file open just now)
+    if (!got) return false;
+    const bool ok = got > 0 && trmap::load_seen(L, data.data(), data.size());
     if (!ok) log("map: %ls does not fit this level; starting it empty", path);
     return ok;
 }
 
 // ---- the game thread ----
 
-void publish_pose(const uint8_t* lara) {
+Pose pose_of(const uint8_t* lara) {
     Pose p;
     p.ok = true;
     p.x = *reinterpret_cast<const int32_t*>(lara + tr1::ITEM_POS_X);
@@ -183,9 +222,17 @@ void publish_pose(const uint8_t* lara) {
     const int32_t* tgt = reinterpret_cast<const int32_t*>(g_base + tr1::RVA_CAMERA_TARGET_X);
     const double dx = static_cast<double>(tgt[0]) - cam[0], dz = static_cast<double>(tgt[2]) - cam[2];
     p.cam = (dx != 0.0 || dz != 0.0) ? std::atan2(dx, dz) : p.yaw * (2.0 * 3.14159265358979323846 / 65536.0);
-    AcquireSRWLockExclusive(&g_lock);
+    return p;
+}
+// The game thread's hold on g_level. A fault in between is caught by look_at_level(), which lets go of it.
+bool g_holding = false;
+void hold_level() { AcquireSRWLockExclusive(&g_lock); g_holding = true; }
+void let_level() { g_holding = false; ReleaseSRWLockExclusive(&g_lock); }
+void publish_pose(const uint8_t* lara) {
+    const Pose p = pose_of(lara);
+    hold_level();
     g_pose = p;
-    ReleaseSRWLockExclusive(&g_lock);
+    let_level();
 }
 
 // ---- markers (game thread) ----
@@ -217,8 +264,8 @@ bool update_marks(trmap::Level& L, bool* keep) {
         const int16_t obj = *reinterpret_cast<const int16_t*>(it + tr1::ITEM_OBJECT);
         const int16_t state = *reinterpret_cast<const int16_t*>(it + tr1::ITEM_STATE);
         const int status = (*reinterpret_cast<const uint16_t*>(it + tr1::ITEM_FLAGS) & tr1::ITEM_STATUS_MASK) >> 1;
-        const bool hidden = status == 3 || trmap::mark_kind(obj, nullptr) != m.kind || quest_npc_item(m.item) ||
-                            veh_rt::vehicle_is_item(m.item);
+        const bool hidden = status == 3 || trmap::mark_kind(obj, nullptr) != m.kind ||
+                            (!eng::two() && (quest_npc_item(m.item) || veh_rt::vehicle_is_item(m.item)));
         bool done = m.done, have = m.have, used = m.used;
         switch (m.kind) {
             case trmap::kMarkKeyhole:
@@ -253,44 +300,59 @@ bool update_marks(trmap::Level& L, bool* keep) {
     return changed;
 }
 
-// Read the same material cells as the vehicles once at level entry.
-// Keep the street grid in town, where courtyards also have asphalt.
+// What is road and track in the country, from the ground the vehicles drive on: read once, as the level is entered.
 void country_roads(trmap::Level& level) {
-    if (!level.plan.town || level.plan.north<488) return;
+    if (!level.plan.town) return;
     wchar_t file[MAX_PATH];
     swprintf_s(file,L"%ls\\DATA\\GYM.SRF",module_dir());
     veh_rt::SrfMap ground;
     if (!ground.load_file(file) || ground.room_count()!=level.rooms.size()) return;
-    for (int i=175;i<int(level.rooms.size());++i) {
+    for (int i=0;i<int(level.rooms.size());++i) {
         auto& room=level.rooms[i];
-        if (i>177 && i<200 && i!=198 && i!=196 && i!=188 && i!=189 && i!=192 &&
-            i!=193 && i!=194 && i!=195) continue;
+        // The house and its gardens have no surfaces of their own.
+        if (!room.open || room.water || (room.x<71*1024 && room.z<68*1024 && room.x>=26*1024)) continue;
         room.lanes.resize(room.sectors());
         for (int k=0;k<room.sectors();++k) {
-            const int x=room.x/1024+k/room.nz, z=room.z/1024+k%room.nz;
-            if (i==198 && !(x<-15 && z>=159 && z<164)) continue;
-            if (i==196 && !(x>=36 && x<42 && z>=449)) continue;
-            if (i>=188 && i<=195 && !((x<19 || x>=57) &&
-                (std::abs(z-325)<=4 || std::abs(z-385)<=4 || std::abs(z-420)<=4))) continue;
-            const auto mat=ground.sample(i,x*1024.f+512,z*1024.f+512,veh::Surface::Grass);
-            room.lanes[k]=mat==veh::Surface::Gravel ||
-                          (mat==veh::Surface::Asphalt && (z>=458 || i==196));
+            const auto mat=ground.sample(i,room.x+k/room.nz*1024.f+512,room.z+k%room.nz*1024.f+512,veh::Surface::Grass);
+            room.lanes[k]=mat==veh::Surface::Gravel || mat==veh::Surface::Asphalt;
         }
     }
     trmap::refresh_plan(level);
 }
 
-void tick_level() {
+// The level she was in is over: nothing of it is drawn any more, from the drawing thread's next look on.
+void leave_level() {
+    if (g_dirty) save_now();
+    g_dirty = false;
+    hold_level();
+    g_have_level = 0;
+    g_level = trmap::Level();
+    g_pose = Pose();
+    InterlockedIncrement(&g_session);
+    let_level();
+    g_rooms_ptr = nullptr;
+    g_room_count = -1;
+    g_level_no = g_last_timer = -999;
+    g_first_ms = 0;
+}
+
+// The level as it is now: from the level loop's first line, or, where stages lie side by side, in the tick in which she
+// has walked over into one that was there already. ticking: she moves in it; her place is published with it.
+ULONGLONG g_again_ms = 0;          // not before this is a level read again for which there was no memory
+void tick_level(bool ticking) {
     const uint8_t* lara = tr1::lara_item();
-    if (!lara || demo_running()) return;
+    if (!lara || (ticking && demo_running())) return;
+    if (g_again_ms) { if (GetTickCount64() < g_again_ms) return; g_again_ms = 0; }
     uint8_t* rooms = tr1::rooms();
     const int count = *reinterpret_cast<const int16_t*>(g_base + tr1::RVA_ROOM_COUNT);
-    const int number = *reinterpret_cast<const int32_t*>(g_base + tr1::RVA_LEVEL_NUMBER);
+    const int number = tr1::level();
     const int timer = *reinterpret_cast<const int32_t*>(g_base + tr1::RVA_LEVEL_TIMER);
     const int flip = *reinterpret_cast<const int32_t*>(g_base + tr1::RVA_FLIP_STATUS);
     const uint16_t* fd = *reinterpret_cast<uint16_t* const*>(g_base + tr1::RVA_FLOOR_DATA);
 
     if (rooms != g_rooms_ptr || count != g_room_count || number != g_level_no) {
+        LARGE_INTEGER t0, t1, hz;
+        QueryPerformanceCounter(&t0);
         if (g_dirty) save_now();
         g_rooms_ptr = rooms;
         g_room_count = count;
@@ -300,9 +362,9 @@ void tick_level() {
         L.number = number;
         if (!trmap::read_rooms(rooms, count, fd, &L)) {
             log("map: level %d: the rooms (%d) could not be read; no map here", number, count);
-            AcquireSRWLockExclusive(&g_lock);
+            hold_level();
             g_level = trmap::Level();
-            ReleaseSRWLockExclusive(&g_lock);
+            let_level();
             g_have_level = 0;
             return;
         }
@@ -321,32 +383,37 @@ void tick_level() {
             twins += R.twin ? 1 : 0;
             sectors += R.sectors();
         }
+        // Rooms, her place and the number of it all change at once: no picture has one of them from the other level.
+        hold_level();
+        std::swap(g_level, L);
+        g_pose = pose_of(lara);
+        InterlockedIncrement(&g_session);
+        g_have_level = 1;
+        let_level();
+        QueryPerformanceCounter(&t1);
+        QueryPerformanceFrequency(&hz);
         const wchar_t* name = level_name(number);
         int locked = 0, found = 0;
-        for (const trmap::Mark& m : L.marks) {
+        for (const trmap::Mark& m : g_level.marks) {
             locked += m.lock >= trmap::kLockOther ? 1 : 0;
             found += m.found ? 1 : 0;
         }
         log("map: level %d (%ls), %d rooms (%d flip-map twins), %d sectors; %s%d explored; %d markers (%d doors that "
-            "need a key, a lever or more; %d found)", number, name ? name : L"?", count, twins, sectors,
+            "need a key, a lever or more; %d found); %.1f ms", number, name ? name : L"?", count, twins, sectors,
             fresh ? "started from its beginning: empty map, " : (loaded ? "from the file: " : "no file yet: "),
-            trmap::count_seen(L), static_cast<int>(L.marks.size()), locked, found);
-        AcquireSRWLockExclusive(&g_lock);
-        g_level = std::move(L);
-        InterlockedIncrement(&g_session);
-        ReleaseSRWLockExclusive(&g_lock);
-        g_have_level = 1;
+            trmap::count_seen(g_level), static_cast<int>(g_level.marks.size()), locked, found, double(t1.QuadPart - t0.QuadPart) * 1000 / double(hz.QuadPart));
         g_last_timer = timer;
         g_level_ms = GetTickCount64();
         g_marks_ticks = 0;
         g_look = true;
         InterlockedIncrement(&g_seen_ver);
-        if (fresh) save_now();   // an old file of this level (another game) must not come back with a later save
+        g_unsure = !ticking;
+        if (fresh && ticking) save_now();   // an old file of this level (another game) must not come back with a later save
     } else if (timer < g_last_timer && timer < kFreshTicks) {
-        AcquireSRWLockExclusive(&g_lock);
+        hold_level();
         trmap::clear_seen(g_level);
         InterlockedIncrement(&g_session);
-        ReleaseSRWLockExclusive(&g_lock);
+        let_level();
         log("map: level %d started again from its beginning: empty map", number);
         g_look = true;
         InterlockedIncrement(&g_seen_ver);
@@ -354,9 +421,9 @@ void tick_level() {
     } else if (flip != g_flip) {
         g_flip = flip;
         InterlockedIncrement(&g_geometry);
-        AcquireSRWLockExclusive(&g_lock);
+        hold_level();
         const bool ok = trmap::read_rooms(rooms, count, fd, &g_level);
-        ReleaseSRWLockExclusive(&g_lock);
+        let_level();
         log("map: flip map %d: rooms %s", flip, ok ? "read again" : "could not be read again (kept as they were)");
         g_look = true;
         g_refresh_ticks = 0;
@@ -365,11 +432,11 @@ void tick_level() {
         // Doors open and shut (a shut door's sectors are walls in the game's rooms) and blocks get pushed: the rooms
         // are read again now and then, so an opened door does not stay a wall on the map.
         g_refresh_ticks = 0;
-        AcquireSRWLockExclusive(&g_lock);
+        hold_level();
         const uint32_t before = trmap::geometry_sig(g_level);
         const bool ok = trmap::read_rooms(rooms, count, fd, &g_level);
         const uint32_t after = trmap::geometry_sig(g_level);
-        ReleaseSRWLockExclusive(&g_lock);
+        let_level();
         if (ok && before != after) {
             InterlockedIncrement(&g_geometry);
             if (g_debug) log("map: debug: the rooms changed (a door, a block...); read again");
@@ -384,22 +451,33 @@ void tick_level() {
         g_key_logged = false;
     }
     g_last_timer = timer;
-    if (!g_have_level) return;
+    if (!g_have_level || !ticking) return;
+    if (g_unsure) {
+        g_unsure = false;
+        if (timer < kFreshTicks) save_now();
+        else if (!trmap::count_seen(g_level)) {
+            hold_level();
+            if (load_file(g_level)) trmap::find_marks(g_level, 0);
+            let_level();
+            InterlockedIncrement(&g_seen_ver);
+        }
+    }
 
     publish_pose(lara);
+    if (!g_first_ms) g_first_ms = GetTickCount64();
     const int x = *reinterpret_cast<const int32_t*>(lara + tr1::ITEM_POS_X);
     const int y = *reinterpret_cast<const int32_t*>(lara + tr1::ITEM_POS_Y);
     const int z = *reinterpret_cast<const int32_t*>(lara + tr1::ITEM_POS_Z);
     const int room = *reinterpret_cast<const int16_t*>(lara + tr1::ITEM_ROOM);
     if (map_mod.on && (g_look || room != g_rroom || std::abs(x - g_rx) + std::abs(y - g_ry) + std::abs(z - g_rz) >= 128)) {
         g_look = false;
-        AcquireSRWLockExclusive(&g_lock);
+        hold_level();
         const int added = trmap::reveal(g_level, x, y, z, room, g_radius);
         const ULONGLONG now = GetTickCount64();
         const int found = added && g_marks_on
                               ? trmap::find_marks(g_level, now - g_level_ms > 2000 ? static_cast<uint32_t>(now) | 1u : 0u)
                               : 0;
-        ReleaseSRWLockExclusive(&g_lock);
+        let_level();
         if (found) {
             g_dirty = true;
             InterlockedIncrement(&g_seen_ver);
@@ -417,9 +495,9 @@ void tick_level() {
     if (g_marks_on && ++g_marks_ticks >= kMarksTicks) {
         g_marks_ticks = 0;
         bool keep = false;
-        AcquireSRWLockExclusive(&g_lock);
+        hold_level();
         const bool changed = update_marks(g_level, &keep);
-        ReleaseSRWLockExclusive(&g_lock);
+        let_level();
         if (changed) InterlockedIncrement(&g_seen_ver);
         if (keep) g_dirty = true;
     }
@@ -427,16 +505,35 @@ void tick_level() {
     if (g_dirty && (asked || ++g_save_ticks >= kSaveTicks)) save_now();
 }
 
-void map_pre() {
+// No memory for the level's rooms, or half of them read: no map for now, and nothing of it may be saved over the file.
+void no_level() {
+    if (!g_holding) hold_level();
+    g_level = trmap::Level();
+    g_have_level = 0;
+    let_level();
+    g_dirty = false;
+    g_rooms_ptr = nullptr;
+    g_again_ms = GetTickCount64() + 10000;
+}
+void look_at_level(bool ticking) {
     __try {
-        tick_level();
+        if (!shortage::spare(shortage::Map, [&] { tick_level(ticking); })) no_level();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (g_holding) let_level();            // (else the next one who wants it, she herself, waits for ever)
         if (!g_warned) log("map: access violation reading the level; the map is switched off");
         g_warned = true;
         g_open = false;
         map_mod.on = false;
         g_have_level = 0;
     }
+}
+void map_pre() { look_at_level(true); }
+
+// The game's level loop begins (its rooms are read, nothing has moved yet) and ends. Game thread.
+void level_loop(int demo, bool exiting) {
+    leave_level();
+    InterlockedExchange(&g_running, !exiting && !demo);
+    if (g_running) look_at_level(false);
 }
 
 // ---- drawing (overlay thread) ----
@@ -527,7 +624,7 @@ bool ensure_layer(Layer& L, int w, int h, int big_px, int small_px, bool ko = fa
 
 // Text with its left edge (align 0), centre (1) or right edge (2) at x, centred on y: drawn white on black in the
 // scratch bitmap, whose brightness is then the coverage of a soft shadow and the colour.
-void text(Layer& L, const wchar_t* s, HFONT font, int x, int y, int align, COLORREF col) {
+void text(Layer& L, const wchar_t* s, HFONT font, int x, int y, int align, COLORREF col, float alpha = 1.f) {
     const int len = static_cast<int>(wcslen(s));
     if (!len) return;
     SelectObject(L.tdc, font);
@@ -548,7 +645,7 @@ void text(Layer& L, const wchar_t* s, HFONT font, int x, int y, int align, COLOR
         const int o = pass == 0 ? 1 : 0;
         for (int yy = y0 + o; yy < y1; ++yy)
             for (int xx = x0 + o; xx < x1; ++xx) {
-                const float cov = (L.tpix[static_cast<size_t>(yy - o) * L.w + (xx - o)] & 0xFF) / 255.f;
+                const float cov = alpha * (L.tpix[static_cast<size_t>(yy - o) * L.w + (xx - o)] & 0xFF) / 255.f;
                 if (cov <= 0.f) continue;
                 uint32_t& d = L.pix[static_cast<size_t>(yy) * L.w + xx];
                 const float a = pass == 0 ? 0.8f * cov : cov;
@@ -586,8 +683,32 @@ void present(Layer& L, POINT pos, int alpha) {
     L.pos_shown = pos;
 }
 
+// The test channel plays the real map in the running game (`map <steps>`, testctl.h): its own ticks and windows, but
+// far off the desktop and as large as the test says. Nothing of it needs the game in front, a key or the mouse.
+struct Play {
+    std::mutex lock;
+    std::vector<std::string> steps;                     // those to come
+    std::atomic<bool> on{false};
+    int w = 3840, h = 2160;                             // the screen it plays on
+    bool mini = true, press = false;                    // press: the map's key, as far as the map is concerned
+    ULONGLONG asked = 0;                                // since when an `open` waits for the map
+    int light = 0;                                      // the player's own choice, put back at the end
+    ULONGLONG until = 0, since = 0;
+    double sum[2] = {}, worst[2] = {};                  // ms: the big map's ticks, the minimap's
+    int n[2] = {};
+};
+Play& play() { static Play& p = *new Play; return p; }
+constexpr ULONGLONG kPlayMs = 240000;                   // a turn is over by then: never leave the map open
+bool in_front() { return play().on || game_focused(); }
+
 // The game window's client area on the screen (looked up again every second).
 bool game_client(POINT* o, int* w, int* h) {
+    if (play().on) {
+        *o = POINT{-30000, -30000};
+        *w = play().w;
+        *h = play().h;
+        return true;
+    }
     const ULONGLONG now = GetTickCount64();
     if (!g_game || !IsWindow(g_game) || now - g_game_ms > 1000) {
         g_game = game_window();
@@ -610,11 +731,19 @@ Pose read_pose() {
     return p;
 }
 
+// What she is asked to do belongs to Home; its last page may still lie there when she has left.
+objectives::Page journal() {
+    AcquireSRWLockShared(&g_lock);
+    const bool home = g_have_level && g_level.number == 0;
+    ReleaseSRWLockShared(&g_lock);
+    return home ? objectives::channel().read() : objectives::Page();
+}
+
 double min_ppu() { return g_big.h / (160.0 * trmap::kSector); }
 double max_ppu() { return g_big.h / (6.0 * trmap::kSector); }
 
 // The big map's key to the markers, bottom left: one row for each sort of marker she has found, with how many.
-void paint_key(Layer& L, const std::vector<trmap::Mark>& marks, int m, int bottom = 0) {
+void paint_key(Layer& L, const std::vector<trmap::Mark>& marks, bool korean, int m, int bottom = 0) {
     struct Row {
         const wchar_t* label;
         trmap::Mark look;
@@ -682,7 +811,7 @@ void paint_key(Layer& L, const std::vector<trmap::Mark>& marks, int m, int botto
         const double cx = m + s * 1.6, cy = y;
         trmap::mark_icon(L.pix, L.w, L.h, cx, cy, s, rows[i].look);
         wchar_t t[80];
-        swprintf_s(t, L"%ls  %d", bottom ? (L.korean ? ko[i] : en[i]) : rows[i].label, rows[i].n);
+        swprintf_s(t, L"%ls  %d", korean ? ko[i] : bottom ? en[i] : rows[i].label, rows[i].n);
         const bool urgent = trmap::mark_urgent(rows[i].look);
         text(L, t, L.f_small, static_cast<int>(cx + s * 2.2), static_cast<int>(cy), 0,
              urgent ? RGB(250, 236, 196) : RGB(196, 190, 176));
@@ -695,20 +824,7 @@ bool boardAvailable=false;
 #include "map_board.inl"
 #include "map_notebook.inl"
 
-// A permanent north-up overview keeps Lara in sight while inspecting a
-// distant objective. Both panes use the very same level and world units.
-namespace atlas {
-// Aim for an entrance, rather than the top of the building under the icon.
-struct Site { int x,z; const wchar_t *ko,*en; };
-constexpr Site sites[]={
-    {-24,158,L"\uc6ec\ub4dc \ubc29\uc557\uac04",L"Wend Mill"},
-    {-6,321,L"\ud53c\ud540 \uacfc\uc218\uc6d0",L"Pippin Fold"},
-    {147,324,L"\ubca8\uc6e8\ub354 \ub4f1\ub300",L"Bellweather Point"},
-    {104,478,L"\ub178\uc2a4\uc6cc\uce58 \uae30\uc9c0",L"Northwatch"}
-};
-int spot(int sector) { return sector*1024+512; }
-int radius(int h) { return std::max(4,h/118); }
-
+// Her mark on every map of Home: an arrow on a dark disc.
 void player(Layer& l, double x, double y, double yaw, double size) {
     const int r=int(size*.75);
     for (int j=-r-1;j<=r+1;++j) {
@@ -724,200 +840,16 @@ void player(Layer& l, double x, double y, double yaw, double size) {
     trmap::arrow(l.pix,l.w,l.h,x,y,yaw,size,1.f,1.f,1.f);
 }
 
-void overview(Layer& l,int panel,const trmap::View& map,const std::vector<uint32_t>& pixels,
-              int left,const trmap::View& detail,const objectives::Page& page,int focus,bool town,bool show_sites) {
-    using namespace guide;
-    const int w=map.w, h=l.h, m=std::max(13,h/30), mid=panel+w/2;
-    for (int y=0;y<h;++y)
-        std::copy_n(pixels.data()+y*w,w,l.pix+y*l.w+panel);
-    const auto X=[&](double x){return mid+int(std::round((x-map.cx)*map.ppu));};
-    const auto Y=[&](double z){return h/2+int(std::round((map.cz-z)*map.ppu));};
-    const double k=map.ppu/detail.ppu;
-    const int cx=X(detail.cx+left*.5/detail.ppu), cy=Y(detail.cz);
-    const int dx=std::max(3,int((l.w-left)*.5*k)), dy=std::max(3,int(h*.44*k));
-    const int a=std::max(panel,cx-dx), b=std::min(left-1,cx+dx);
-    const int c=std::max(m*2,cy-dy), d=std::min(h-m*2,cy+dy);
-    const int t=std::max(1,h/900);
-    if (b>a && d>c) {
-        rect(l,a,c,b-a,t,0xffabe8fa);
-        rect(l,a,d,b-a,t,0xffabe8fa);
-        rect(l,a,c,t,d-c,0xffabe8fa);
-        rect(l,b,c,t,d-c+t,0xffabe8fa);
-    }
-    const int lx=X(detail.lara_x), ly=Y(detail.lara_z);
-    if (show_sites) for (const auto& site:sites) {
-        const int x=X(spot(site.x)), y=Y(spot(site.z)), n=radius(h);
-        if (std::hypot(x-lx,y-ly)<n*2 || x<panel+n || x>=left-n) continue;
-        for (int j=-n;j<=n;++j) {
-            int span=n-std::abs(j);
-            rect(l,x-span-1,y+j,span*2+3,1,0xff192631);
-            rect(l,x-span,y+j,span*2+1,1,0xffffcc6d);
-        }
-        if (h>=480 && w>=h*.5) {
-            const auto* name=page.ko?site.ko:site.en;
-            SelectObject(l.tdc,l.f_small);
-            SIZE sz{};
-            GetTextExtentPoint32W(l.tdc,name,int(wcslen(name)),&sz);
-            // Stagger the two places on the same parallel.
-            const int u=x+(site.x<0 ? n+4 : -sz.cx-n-4);
-            const int v=y+(site.z==324 ? -sz.cy : site.z==321 ? sz.cy : 0);
-            if (u>panel && u+sz.cx<left && (lx<u-n*2 || lx>u+sz.cx+n*2 || std::abs(v-ly)>sz.cy))
-                text(l,name,l.f_small,u,v,0,RGB(255,218,149));
-        }
-    }
-    const int r=std::max(4,h/112);
-    for (int i=page.count-1;i>=0;--i) {
-        const auto& pin=page.pins[i];
-        const int x=X(pin.x), y=Y(pin.z);
-        if (std::hypot(x-lx,y-ly)<r*3 || x<panel+r || x>left-r || y<r || y>h-r) continue;
-        badge(l,x,y,r,side(pin.goal),focus==i);
-    }
-    if (detail.lara && lx>=panel && lx<left && ly>=0 && ly<h)
-        player(l,lx,ly,detail.lara_yaw*(6.283185307179586/65536.),std::max(12.,h*.021));
-    rect(l,left-1,0,1,h,0xff4c6370);
-    if (town && w>=h*.45 && h>=400) {
-        const int roadX=X(23.5*1024), roadY=Y(362*1024);
-        if (std::abs(roadY-cy)>dy+m && std::abs(roadY-ly)>m) {
-            rect(l,roadX-m,roadY-m/2,2*m,m,0xff224b6b);
-            text(l,L"A37",l.f_small,roadX,roadY,1,paper);
-        }
-    }
-    text(l,page.ko?L"\uc804\uccb4 \uc9c0\ub3c4":L"AREA MAP",l.f_small,mid,m,1,paper);
-    text(l,town ? (page.ko?L"\uc6e8\uc2a4\ud2b8\ubc84\ub7ec":L"WESTBOROUGH") :
-                  (page.ko?L"\ud06c\ub85c\ud504\ud2b8 \uc800\ud0dd":L"CROFT MANOR"),
-         l.f_small,mid,h-m,1,muted);
-}
+double sheet_ui=1;          // the game's window over 1080 lines: big map and minimap share their tiles
+#include "map_sheet.inl"
 
-void labels(Layer& l,const trmap::View& v,int left,const objectives::Page& page,
-            const trmap::Navigation& nav,bool show_sites) {
-    const int pad=std::max(11,l.h/51), line=std::max(16,l.h/33);
-    const double s=v.ppu*trmap::kSector;
-    const int lx=int((v.lara_x-v.cx)*v.ppu+l.w*.5), ly=int((v.cz-v.lara_z)*v.ppu+l.h*.5);
-    auto label=[&](int x,int z,const wchar_t* ko,const wchar_t* en) {
-        const int u=int(l.w*.5+x*s-v.cx*v.ppu), j=int(l.h*.5+v.cz*v.ppu-z*s);
-        if (j<line*4 || j>l.h-line*4 || u<left || u>=l.w) return;
-        const auto* name=page.ko?ko:en;
-        SelectObject(l.tdc,l.f_small);
-        SIZE size{};
-        GetTextExtentPoint32W(l.tdc,name,int(wcslen(name)),&size);
-        const int half=size.cx/2+pad/2;
-        if (u-half<left+pad || u+half>l.w-pad || (std::abs(u-lx)<half+line && std::abs(j-ly)<line*2)) return;
-        if (nav.active() && std::abs((nav.point().x-x*1024)*v.ppu)<half+line &&
-            std::abs((nav.point().z-z*1024)*v.ppu)<line*2) return;
-        for (int i=0;i<page.count;++i)
-            if (std::abs((page.pins[i].x-x*1024)*v.ppu)<half+line &&
-                std::abs((page.pins[i].z-z*1024)*v.ppu)<line*2) return;
-        guide::rect(l,u-half,j-line/2,half*2,line,0xff192c39);
-        text(l,name,l.f_small,u,j,1,guide::paper);
-    };
-    if (show_sites) for (const auto& site:sites) label(site.x,site.z,site.ko,site.en);
-    label(48,36,L"\ud06c\ub85c\ud504\ud2b8 \uc800\ud0dd",L"Croft Manor");
-    label(-3,175,L"\ub7ec\uc2a4\ud2b8 \uc564 \ub808\uc778",L"Rust & Rain");
-    label(45,116,L"\uc2dc\uacc4\ud0d1 \uad11\uc7a5",L"Clock Square");
-    label(23,140,L"\uc560\ube44\ub274 \uad50",L"Avenue Bridge");
-    label(133,164,L"\uc2dc\uacc4\ud0d1 \uad11\uc7a5",L"Clock Square");
-    label(155,212,L"\ud574\uc548 \uad11\uc7a5",L"Seafront Square");
-    label(23,281,L"A37",L"A37");
-    label(23,413,L"A37",L"A37");
-    label(154,59,L"\uc0b0\uae38",L"Mountain track");
-}
-
-double initial_zoom(int h,bool quests,bool home) {
-    return h/((home?60.:quests?18.:32.)*trmap::kSector);
-}
-} // namespace atlas
-
-namespace guidance {
-// Overlay and offscreen tests own separate caches. No routing work runs in
-// the input hook, or under the game lock apart from copying the floor data.
-struct State {
-    trmap::Navigation nav;
-    LONG session=-1, geometry=-1;
-    int x=-1,y=-1,request=0;
-    bool invalid=false, cursor=false;
-
-    void update(const Pose& p,const trmap::View* detail=nullptr,const trmap::View* area=nullptr,
-                int panel=0,int left=0,bool show_sites=false) {
-        if (session!=g_session) {
-            session=g_session;
-            geometry=-1;
-            nav={};
-            invalid=false;
-        }
-        const int action=request;
-        request=0;
-        if (action==3) { nav.clear(); invalid=false; return; }
-        trmap::Destination dest{};
-        bool set=false;
-        if (action && detail && area) {
-            if (action==2) {
-                set=trmap::destination_at(*detail,(detail->w+left)/2,detail->h/2,dest);
-            } else if (y>=std::max(24,detail->h/16) && y<detail->h-std::max(24,detail->h/16)) {
-                set=x<left ? trmap::destination_at(*area,x-panel,y,dest) :
-                             trmap::destination_at(*detail,x,y,dest);
-                if (show_sites && set && x<left) for (const auto& site:atlas::sites) {
-                    const int u=atlas::spot(site.x),v=atlas::spot(site.z);
-                    if (std::hypot(dest.x-u,dest.z-v)*area->ppu<=atlas::radius(area->h)+2) {
-                        dest={u,v};
-                        break;
-                    }
-                }
-            }
-        }
-        if (!set && !nav.active()) return;
-        if (geometry!=g_geometry) {
-            if (!set) { dest=nav.point(); set=true; }
-            trmap::Level snapshot;
-            AcquireSRWLockShared(&g_lock);
-            geometry=g_geometry;
-            snapshot.number=g_level.number;
-            snapshot.rooms=g_level.rooms;
-            snapshot.plan=g_level.plan;
-            ReleaseSRWLockShared(&g_lock);
-            nav.build(snapshot);
-        }
-        if (set) invalid=!nav.set(dest,p.y);
-        if (p.ok) nav.track(p.x,p.y,p.z);
-    }
-
-    void hud(Layer& l,int left,int panel,bool ko) const {
-        const int bar=std::max(24,l.h/16);
-        const bool small=l.w-left<std::max(290,l.h*63/100);
-        const wchar_t* status=invalid ? (ko?L"\uae38 \uc5c6\uc74c":L"No path") :
-            !nav.active() ? (ko?L"\ud074\ub9ad  \ubaa9\uc801\uc9c0":L"Click  Set waypoint") :
-            !nav.routed() ? (ko?L"\uc5f0\uacb0\ub41c \uae38 \uc5c6\uc74c":L"No route") :
-            (ko?L"\uacbd\ub85c \uc548\ub0b4":L"Route active");
-        if (nav.routed() && !small) {
-            const int mid=(left+l.w)/2, t=std::max(2,bar/13);
-            guide::rect(l,mid-bar*3/2,bar/2-t/2,bar/2,t,0xffa966ff);
-            text(l,ko?L"\ucc28\ub3c4":L"Road",l.f_small,mid-bar*7/8,bar/2,0,guide::paper);
-            for (int i=0;i<3;++i)
-                guide::rect(l,mid+bar/5+i*bar/6,bar/2-t/2,t,t,0xffd4afff);
-            text(l,ko?L"\ub3c4\ubcf4":L"Walk",l.f_small,mid+bar*4/5,bar/2,0,guide::paper);
-        } else text(l,status,l.f_small,small?left+bar/3:(l.w+left)/2,bar/2,small?0:1,RGB(218,176,255));
-        if (cursor && x>=panel && y>=bar && y<l.h-bar) {
-            const int r=std::max(6,l.h/70),gap=std::max(2,r/3),t=std::max(1,r/9);
-            for (int s:{-1,1}) for (int j=1;j>=0;--j) {
-                const auto colour=j?0xff170f2cu:0xffffffffu;
-                int a=s>0?gap:-r;
-                guide::rect(l,x+a-j,y-t-j,r-gap+2*j,2*t+2*j,colour);
-                guide::rect(l,x-t-j,y+a-j,2*t+2*j,r-gap+2*j,colour);
-            }
-        }
-    }
-};
-State live, test;
-} // namespace guidance
-
+// The map of rooms: the ordinary levels, and a Home without its town plan.
 void paint_big(Layer& L, const Pose& pose, double cx, double cz, double ppu,
-               const objectives::Page& page, int focus,guidance::State& gps) {
-    AcquireSRWLockShared(&g_lock);
+               const objectives::Page& page, int focus) {
+    const bool ko = page.ko || quest_in_korean();
+    shortage::Hold look(g_lock, true);
     const bool home=g_level.number==0;
-    const bool town=home && g_level.plan.town;
-    const bool show_sites=town && g_level.plan.sites;
-    const int panel = page.count ? guide::width(L.w,L.h) : 0;
-    const int area=home ? std::min(L.h*55/100,(L.w-panel)*42/100) : 0;
-    const int left=panel+area;
+    const int left = page.count ? guide::width(L.w,L.h) : 0;
     trmap::View v;
     v.cx = cx - left*.5/ppu;
     v.cz = cz;
@@ -931,79 +863,80 @@ void paint_big(Layer& L, const Pose& pose, double cx, double cz, double ppu,
     v.lara_yaw = pose.yaw;
     v.marks = g_marks_on;
     v.now_ms = static_cast<uint32_t>(GetTickCount64());
-    int number = -1;
-    std::vector<trmap::Mark> marks;
-    trmap::View map;
-    std::vector<uint32_t> pixels;
-    if (area) {
-        map=trmap::overview(g_level.plan,area,L.h,L.h/12);
-        pixels.resize(size_t(area)*L.h);
-        trmap::paint(g_level,map,pixels.data());
-    }
     v.marker=!home;
     trmap::paint(g_level, v, L.pix);
-    number = g_level.number;
+    const int number = g_level.number;
+    std::vector<trmap::Mark> marks;
     if (g_marks_on) marks = g_level.marks;
-    ReleaseSRWLockShared(&g_lock);
+    look.done();
     const int m = std::max(18, L.h * 30 / 1000);
-    if (left) {
-        if (town) {
-            gps.update(pose,&v,&map,panel,left,show_sites);
-            gps.nav.draw(map,pixels.data(),std::max(1.1,L.h*.0028));
-            gps.nav.draw(v,L.pix,std::max(2.,L.h*.006));
-            atlas::labels(L,v,left,page,gps.nav,show_sites);
-        }
-        if (home && veh_rt::active_in_level()) guide::vehicle_pins(L,v,left);
-        if (page.count) guide::pins(L,page,focus,v,left);
-        if (home) {
-            const int bar=std::max(24,L.h/16);
-            guide::rect(L,left,0,L.w-left,bar,guide::ink);
-            guide::rect(L,left,L.h-bar,L.w-left,bar,guide::ink);
-            const double x=(pose.x-v.cx)*ppu+L.w*.5, y=(v.cz-pose.z)*ppu+L.h*.5;
-            if (pose.ok && x>=left && x<L.w && y>=bar && y<L.h-bar)
-                atlas::player(L,x,y,pose.yaw*(6.283185307179586/65536.),std::max(15.,L.h*.027));
-            atlas::overview(L,panel,map,pixels,left,v,page,focus,town,show_sites);
-            const bool centred=std::abs(cx-pose.x)<1 && std::abs(cz-pose.z)<1;
-            const auto* title=centred ? (page.ko?L"\ub0b4 \uc704\uce58":L"YOUR LOCATION") :
-                                        (page.ko?L"\uc0c1\uc138 \uc9c0\ub3c4":L"DETAIL");
-            if (!town || L.w-left>=std::max(290,L.h*63/100))
-                text(L,title,L.f_small,left+bar/2,bar/2,0,RGB(125,222,255));
-            if (town) gps.hud(L,left,panel,page.ko);
-            text(L,L"N",L.f_small,L.w-bar,bar/2,1,guide::paper);
-            trmap::arrow(L.pix,L.w,L.h,L.w-bar*.45,bar*.5,0.,bar*.4,.93f,.88f,.76f);
-        }
-        if (panel) {
-            guide::panel(L,page,focus,panel);
-            paint_key(L,marks,std::max(3,L.h/72),L.h-std::max(14,L.h*49/1000)*5);
-        }
-        wchar_t keys[120];
-        const bool small=L.w-left<std::max(260,L.h/2);
-        swprintf_s(keys,small ? L"WASD   + / \u2212   %ls" :
-                     page.ko ? L"WASD  \uc774\ub3d9    + / \u2212  \ud655\ub300\u00b7\ucd95\uc18c    %ls  \ub2eb\uae30" :
-                               L"WASD  Pan    + / \u2212  Zoom    %ls  Close",g_key_name);
-        if (town) swprintf_s(keys,small ? L"Enter   Del   + / \u2212   %ls" :
-            page.ko ? L"\ud074\ub9ad \u00b7 Enter  \ubaa9\uc801\uc9c0    Del  \ud574\uc81c    + / \u2212  \ud655\ub300    %ls  \ub2eb\uae30" :
-                      L"Click / Enter  Set    Del  Clear    + / \u2212  Zoom    %ls  Close",g_key_name);
-        text(L,keys,L.f_small,(L.w+left)/2,L.h-std::max(12,L.h/32),1,guide::muted);
-        return;
+    if (page.count) guide::pins(L,page,focus,v,left,0);
+    if (home && pose.ok) {
+        const double x=(pose.x-v.cx)*ppu+L.w*.5, y=(v.cz-pose.z)*ppu+L.h*.5;
+        if (x>=left && x<L.w && y>=0 && y<L.h) player(L,x,y,pose.yaw*(6.283185307179586/65536.),std::max(15.,L.h*.027));
     }
-    const wchar_t* name = level_name(number);
+    if (left) {
+        guide::panel(L,page,focus,left,ko ? L"\ub77c\ub77c\uc758 \uc9d1" : L"Lara\u2019s Home");
+        paint_key(L,marks,ko,std::max(3,L.h/72),L.h-std::max(14,L.h*49/1000)*5);
+    }
+    const wchar_t* name = level_name(number,ko);
     wchar_t title[64];
     if (name) wcscpy_s(title, name);
     else swprintf_s(title, L"Level %d", number);
-    text(L, title, L.f_big, m, m + L.h * 17 / 1000, 0, RGB(242, 230, 200));
+    if (!left) text(L, title, L.f_big, m, m + L.h * 17 / 1000, 0, RGB(242, 230, 200));
     // Compass in the top right corner.
     const double cs = std::max(14.0, L.h * 0.022);
     const double ccx = L.w - m - cs, ccy = m + cs * 1.9;
     trmap::arrow(L.pix, L.w, L.h, ccx, ccy, 0.0, cs, 0.93f, 0.88f, 0.76f);
     text(L, L"N", L.f_small, static_cast<int>(ccx), static_cast<int>(ccy - cs * 1.25), 1, RGB(230, 220, 195));
-    wchar_t hint[160];
-    swprintf_s(hint, L"drag / W A S D: move   \x00B7   wheel / + -: zoom   \x00B7   right click / Space: Lara   \x00B7   %ls / Esc: close",
+    wchar_t hint[200];
+    swprintf_s(hint, ko ? L"\ub04c\uae30 / W A S D: \uc774\ub3d9   \x00B7   \ud720 / + -: \ud655\ub300\u00b7\ucd95\uc18c   \x00B7   \uc624\ub978\ucabd \ud074\ub9ad / Space: \ub77c\ub77c   \x00B7   %ls / Esc: \ub2eb\uae30"
+                       : L"drag / W A S D: move   \x00B7   wheel / + -: zoom   \x00B7   right click / Space: Lara   \x00B7   %ls / Esc: close",
                g_key_name);
-    text(L, hint, L.f_small, L.w / 2, L.h - m, 1, RGB(150, 150, 160));
-    if (number == 0 && veh_rt::active_in_level()) guide::vehicle_pins(L, v, 0);
-    if (g_marks_on) paint_key(L, marks, m);
+    if (keys::device() != keys::Keyboard)
+        wcscpy_s(hint, ((ko ? L"\uc2a4\ud2f1: \uc774\ub3d9   \x00B7   LT RT: \ud655\ub300\u00b7\ucd95\uc18c   \x00B7   " : L"stick: move   \x00B7   LT RT: zoom   \x00B7   ") + keys::name(L"", keys::PadY) +
+                        (ko ? L": \ub77c\ub77c   \x00B7   " : L": Lara   \x00B7   ") + keys::name(L"", keys::PadB) + (ko ? L": \ub2eb\uae30" : L": close")).c_str());
+    text(L, hint, L.f_small, (L.w + left) / 2, L.h - m, 1, RGB(150, 150, 160));
+    if (g_marks_on && !left) paint_key(L, marks, ko, m);
 }
+
+int g_level_to = -1;                // the sheet's scale she has asked for
+
+// ---- the pad on the open map: the stick or the cross moves it, the triggers bring it nearer; what else there is, below.
+// The game reads nothing meanwhile, so every button is free.
+keys::Pad g_pad;
+void pad_on_map(ULONGLONG now) {
+    static ULONGLONG zoomed = 0;
+    static bool moved = false;
+    float x, y;
+    if (!keys::stick(false, &x, &y)) { if (moved) InterlockedExchange(&g_pan, 0); moved = false; return; }
+    const bool list = shelf::showing || review::showing;
+    LONG way = 0;
+    if (!list) way = (y > .3f || g_pad.held(keys::PadU) ? 1 : 0) | (y < -.3f || g_pad.held(keys::PadD) ? 2 : 0) | (x < -.3f || g_pad.held(keys::PadL) ? 4 : 0) |
+                     (x > .3f || g_pad.held(keys::PadR) ? 8 : 0);
+    if (way || moved) InterlockedExchange(&g_pan, way);
+    moved = way != 0;
+    if (now - zoomed > 130 && (g_pad.held(keys::PadLT) || g_pad.held(keys::PadRT))) {
+        zoomed = now;
+        if (g_pad.held(keys::PadRT)) InterlockedIncrement(&g_notches); else InterlockedDecrement(&g_notches);
+    }
+    const auto send = [&](int code, UINT vk) { if (g_pad.hit(code)) InterlockedCompareExchange(&shelf::pending, LONG(vk), 0); };
+    if (list) {
+        send(keys::PadA, VK_RETURN); send(keys::PadB, VK_ESCAPE); send(keys::PadU, VK_UP); send(keys::PadD, VK_DOWN);
+        send(keys::PadL, VK_LEFT); send(keys::PadR, VK_RIGHT); send(keys::PadY, VK_SPACE); send(keys::PadBack, 'R');
+        return;
+    }
+    if (g_pad.hit(keys::PadB)) InterlockedExchange(&g_close_req, 1);
+    if (g_pad.hit(keys::PadY)) InterlockedExchange(&g_centre_req, 1);
+    if (!g_route_input) return;
+    if (g_pad.hit(keys::PadA)) InterlockedExchange(&g_pin_request, 2);
+    if (g_pad.hit(keys::PadX)) InterlockedExchange(&g_pin_request, 3);
+    if (g_pad.hit(keys::PadRB)) InterlockedIncrement(&guide::next);
+    if (g_pad.hit(keys::PadL3)) InterlockedExchange(&g_light_request, 1);
+    send(keys::PadBack, 'R');
+    send(keys::PadR3, 'V');
+}
+ULONGLONG g_settled = 0;            // since when it has been that one
 
 void open_map() {
     shelf::livePanel.visible=false;
@@ -1033,8 +966,9 @@ void open_map() {
     InterlockedExchange(&g_pin_request,0);
     InterlockedExchange(&g_pointer_dx,0);
     InterlockedExchange(&g_pointer_dy,0);
-    guidance::live.cursor=false;
-    guidance::live.x=-1;
+    sheet::live.cursor=false;
+    sheet::live.x=-1;
+    g_level_to=-1;
     // [map] debug=1: the room she is in, to trr.log: # wall, digits/letters = an opening into that room (mod 36),
     // . floor, * explored, @ her, rows north (top) to south, then the floor heights in clicks.
     if (g_debug && p.room >= 0 && p.room < static_cast<int>(g_level.rooms.size())) {
@@ -1075,6 +1009,7 @@ void close_map(const char* why) {
     ReleaseSRWLockShared(&g_lock);
     g_open = false;
     g_mm_sig=0;
+    sheet::store().tiles.trim(12u << 20);       // the minimap needs a handful
     InterlockedExchange(&g_save_req, 1);
     log("map: closed (%s)", why);
 }
@@ -1083,7 +1018,7 @@ HANDLE g_input_evt = nullptr;   // set when g_open changes: the input thread put
 
 // The big map, while it is open.
 void tick_big(ULONGLONG now) {
-    const auto page = objectives::channel().read();
+    const auto page = journal();
     POINT o;
     int w, h;
     if (!game_client(&o, &w, &h) ||
@@ -1101,14 +1036,21 @@ void tick_big(ULONGLONG now) {
         }
         return;
     }
-    if (g_ppu <= 0.0) {
-        AcquireSRWLockShared(&g_lock);
-        g_ppu=atlas::initial_zoom(h,page.count!=0,g_level.number==0);
-        ReleaseSRWLockShared(&g_lock);
+    sheet_ui = h / 1080.;
+    bool plan_ = false;
+    {
+        const std::lock_guard<std::mutex> hold(sheet::store().gate);
+        plan_ = sheet::wanted();
     }
-    g_ppu = std::min(max_ppu(), std::max(min_ppu(), g_ppu));
+    if (!plan_ && g_ppu <= 0.0) g_ppu = h / ((page.count ? 18. : 32.) * trmap::kSector);
+    if (!plan_) g_ppu = std::min(max_ppu(), std::max(min_ppu(), g_ppu));
     const Pose pose = read_pose();
     // Input from the hooks: drag, held pan keys, zoom steps, centre on her.
+    if (plan_ && g_level_to < 0) {      // opened: a few streets round her, or the house she is in
+        g_level_to = sheet::plan::level_near(h / (sheet::in_house(pose) ? 44. : 165.), sheet_ui);
+        g_ppu = sheet::plan::level_scale(g_level_to, sheet_ui) / 1024;
+        g_settled = 0;
+    }
     const double dt = std::min<ULONGLONG>(now - g_last_ms, 100) / 1000.0;
     g_last_ms = now;
     const LONG dx = InterlockedExchange(&g_drag_x, 0), dy = InterlockedExchange(&g_drag_y, 0);
@@ -1123,7 +1065,31 @@ void tick_big(ULONGLONG now) {
     if (pan & 4) g_cx -= step;
     if (pan & 8) g_cx += step;
     const LONG notches = InterlockedExchange(&g_notches, 0);
-    if (notches) g_ppu = std::min(max_ppu(), std::max(min_ppu(), g_ppu * std::pow(1.25, notches)));
+    if (notches && !plan_) g_ppu = std::min(max_ppu(), std::max(min_ppu(), g_ppu * std::pow(1.25, notches)));
+    auto& gps=sheet::live;
+    if (plan_) {
+        if (notches) g_level_to = std::max(0, std::min(sheet::plan::level_near(h / 14., sheet_ui), g_level_to + int(notches)));
+        const double want = sheet::plan::level_scale(g_level_to, sheet_ui) / 1024, off = std::log(want / g_ppu);
+        if (std::fabs(off) > 1e-9) {    // it glides there, round the pointer if she has moved it
+            const double was_ppu = g_ppu;
+            g_ppu = std::fabs(off) < .012 ? want : g_ppu * std::exp(off * std::min(1., dt * 17));
+            if (gps.cursor) {
+                const int left = page.count ? guide::width(w, h) : 0;
+                const double ax = gps.x - (left + (w - left) * .5), ay = (h - std::max(24, h / 20)) * .5 - gps.y;
+                g_cx += ax / was_ppu - ax / g_ppu;
+                g_cz += ay / was_ppu - ay / g_ppu;
+            }
+            g_settled = g_ppu == want ? now : 0;
+        } else if (!g_settled) g_settled = now;
+        double x = g_cx / 1024, z = g_cz / 1024;
+        sheet::limit(x, z, g_ppu * 1024, h);
+        g_cx = x * 1024;
+        g_cz = z * 1024;
+    }
+    if (InterlockedExchange(&g_light_request, 0)) {
+        sheet::g_light = sheet::dark() ? 1 : 2;             // the other one, from now on
+        cfg_set_str(L"map", L"sheet", sheet::g_light == 2 ? L"night" : L"day");
+    }
     const int jumps = InterlockedExchange(&guide::next,0);
     if (guide::focus>=page.count) guide::focus=-1;
     if (jumps && page.count) {
@@ -1135,16 +1101,16 @@ void tick_big(ULONGLONG now) {
         guide::focus = -1;
         g_cx = pose.x;
         g_cz = pose.z;
+        gps.cursor = false;
     }
     uint64_t sig = 1469598103934665603ull;
     auto mix = [&](uint64_t x) { sig = (sig ^ x) * 1099511628211ull; };
     mix(static_cast<uint64_t>(w) << 32 | static_cast<uint32_t>(h));
+    mix(static_cast<uint64_t>(keys::device()));
     mix(page.revision);
-    auto& gps=guidance::live;
     if (g_route_input) {
         const int panel=page.count ? guide::width(w,h) : 0;
-        const int left=panel+std::min(h*55/100,(w-panel)*42/100);
-        if (gps.x<0) { gps.x=(w+left)/2; gps.y=h/2; }
+        if (gps.x<0) { gps.x=(w+panel)/2; gps.y=h/2; }
         const int mx=InterlockedExchange(&g_pointer_dx,0),my=InterlockedExchange(&g_pointer_dy,0);
         if (mx || my) gps.cursor=true;
         gps.x=std::max(panel,std::min(w-1,gps.x+mx));
@@ -1152,6 +1118,13 @@ void tick_big(ULONGLONG now) {
         gps.request=InterlockedExchange(&g_pin_request,0);
         if (gps.request==2) gps.cursor=false;
         mix(gps.x); mix(gps.y); mix(gps.cursor); mix(g_geometry);
+    }
+    // Names come once the scale stands still.
+    const float words = !g_settled ? 0.f : float(std::min(1., double(now - g_settled) / 110));
+    if (plan_) {
+        mix(uint64_t(sheet::store().tiles.version()));
+        mix(uint64_t(words * 32));
+        mix(sheet::dark());
     }
     mix(guide::focus+1);
     mix(static_cast<uint64_t>(std::llround(g_cx * 4.0)));
@@ -1163,7 +1136,13 @@ void tick_big(ULONGLONG now) {
         static_cast<uint64_t>(pose.y));
     const bool repaint = sig != g_sig || gps.request!=0;
     if (repaint) {
-        paint_big(g_big,pose,g_cx,g_cz,g_ppu,page,guide::focus,gps);
+        if (plan_) {
+            const std::lock_guard<std::mutex> hold(sheet::store().gate);
+            sheet::paint(g_big, pose, g_cx, g_cz, g_ppu * 1024, page, guide::focus, gps, false, words);
+            // What was on the screen before can be painted again; a few screens of it are kept.
+            const size_t screen = size_t(w) * h * 4;
+            if (sheet::store().tiles.bytes() > screen * 7 / 2) sheet::store().tiles.trim(screen * 2);
+        } else paint_big(g_big,pose,g_cx,g_cz,g_ppu,page,guide::focus);
         shelf::livePanel.paint(g_big,page.ko);
         g_sig = sig;
     }
@@ -1175,8 +1154,8 @@ void tick_big(ULONGLONG now) {
 
 int mini_size(int h) { return std::max(96, std::min(600, static_cast<int>(h * g_mm_size))) & ~1; }
 
-void paint_mini(Layer& L, const Pose& pose, const objectives::Page& page, double rot, ULONGLONG now,
-                std::vector<uint32_t>& scratch,guidance::State& gps) {
+// Of the map of rooms.
+void paint_mini(Layer& L, const Pose& pose, double rot, ULONGLONG now, std::vector<uint32_t>& scratch) {
     const int size = L.w;
     const int d = size + 4;
     scratch.resize(static_cast<size_t>(d) * d);
@@ -1191,15 +1170,11 @@ void paint_mini(Layer& L, const Pose& pose, const objectives::Page& page, double
     v.lara_x = pose.x;
     v.lara_y = pose.y;
     v.lara_z = pose.z;
-    AcquireSRWLockShared(&g_lock);
+    shortage::Hold look(g_lock, true);
     const bool home=g_level.number==0;
     trmap::paint(g_level, v, scratch.data());
-    ReleaseSRWLockShared(&g_lock);
+    look.done();
     const double yaw = pose.yaw * (2.0 * 3.14159265358979323846 / 65536.0);
-    if (home) {
-        gps.update(pose);
-        gps.nav.draw(v,scratch.data(),std::max(2.,size*.014));
-    }
     trmap::minimap(scratch.data(), d, rot, yaw, size, L.pix);
     if (g_marks_on) {
         trmap::MarkView mv;
@@ -1212,15 +1187,12 @@ void paint_mini(Layer& L, const Pose& pose, const objectives::Page& page, double
         mv.lara_y = pose.y;
         mv.icon = std::min(11.0, std::max(5.5, size * 0.032));
         mv.now_ms = static_cast<uint32_t>(now);
-        AcquireSRWLockShared(&g_lock);
+        const shortage::Hold again(g_lock, true);
         trmap::paint_marks(g_level, mv, L.pix, size, size);
-        ReleaseSRWLockShared(&g_lock);
     }
-    if (page.count) guide::mini(L,page,pose,rot,v.ppu);
-    if (home && veh_rt::active_in_level()) guide::vehicle_mini(L,pose,rot,v.ppu);
     if (home) {
-        atlas::player(L,size*.5,size*.5,yaw-rot,std::max(12.,size*.066));
-    } else if (g_marks_on || page.count) {
+        player(L,size*.5,size*.5,yaw-rot,std::max(12.,size*.066));
+    } else if (g_marks_on) {
         // Her arrow stays on top of a marker she stands on.
         const double a = std::min(20.0, std::max(9.0, size * 0.075));
         trmap::arrow(L.pix, size, size, size * 0.5, size * 0.5, yaw - rot, a, 1.f, 0.66f, 0.20f);
@@ -1237,24 +1209,34 @@ void tick_mini(ULONGLONG now) {
     const Pose pose = read_pose();
     POINT o;
     int w, h;
-    const bool want = minimap_mod.on && map_mod.on && g_have_level && pose.ok && !capture_mode() && !g_open &&
-                      game_focused() && !menu_is_open() && !wheel_is_open() && game_in_level() && !quest_scene_on();
+    const bool want = minimap_mod.on && map_mod.on && g_have_level && (g_first_ms || !loops()) && pose.ok && !capture_mode() && !g_open &&
+                      in_front() && (!play().on || play().mini) && !menu_is_open() && !wheel_is_open() && in_any_level() && !quest_scene_on() && !hud::is_away(now);
     if (!want || !game_client(&o, &w, &h)) {
         hide(L);
+        hud::corner_from(1080);
         g_mm_shown_ms = 0;
         return;
     }
     const int size = mini_size(h);
-    if (!ensure_layer(L, size, size, std::max(11, size * 9 / 100), std::max(10, size * 8 / 100))) {
+    sheet_ui = h / 1080.;
+    const auto page = journal();
+    bool plan_ = false;
+    {
+        const std::lock_guard<std::mutex> hold(sheet::store().gate);
+        plan_ = sheet::wanted();
+    }
+    const int cap = plan_ ? sheet::caption_room(size) : 0;      // over it, or under it at the top of the screen
+    const bool ko = plan_ && (page.ko || quest_in_korean());
+    if (!ensure_layer(L, size, size + cap, std::max(11, size * 9 / 100), std::max(10, size * (plan_ ? 7 : 8) / 100), ko)) {
         hide(L);
         return;
     }
     const int m = std::max(12, h * 25 / 1000);
-    const POINT pos = {o.x + ((g_mm_corner & 1) ? w - size - m : m), o.y + ((g_mm_corner & 2) ? h - size - m : m)};
+    const POINT pos = {o.x + ((g_mm_corner & 1) ? w - size - m : m), o.y + ((g_mm_corner & 2) ? h - size - cap - m : m)};
+    hud::corner_from(g_mm_corner == 2 ? float(pos.y - o.y) * 1080.f / float(h) : 1080.f);      // what is said at the left stands over it
     const double rot = g_mm_rotate ? pose.cam : 0.0;
     uint64_t sig = 1469598103934665603ull;
     auto mix = [&](uint64_t x) { sig = (sig ^ x) * 1099511628211ull; };
-    const auto page = objectives::channel().read();
     mix(static_cast<uint64_t>(size));
     mix(g_geometry);
     // Ordinary movement outside the minimap must not cost a redraw.
@@ -1276,40 +1258,181 @@ void tick_mini(ULONGLONG now) {
         ReleaseSRWLockShared(&g_lock);
         if (ping) mix(now / 33);
     }
+    if (plan_) {
+        mix(uint64_t(sheet::store().tiles.version()));
+        mix(uint64_t(sheet::near_live.caption * 24) + (sheet::dark() ? 100 : 0));
+        if (sheet::near_live.speed > .05 || (sheet::near_live.caption > 0 && sheet::near_live.caption < 1) || now - sheet::near_live.changed < 7000) mix(now / 33);
+    }
     if (g_mm_shown_ms == 0) g_mm_shown_ms = now;
     const int alpha = now - g_mm_shown_ms >= 200 ? 255 : static_cast<int>((now - g_mm_shown_ms) * 255 / 200);
     const bool repaint = sig != g_mm_sig && now - g_mm_drawn >= 30;   // at most about 30 pictures a second
     if (repaint) {
-        paint_mini(L,pose,page,rot,now,g_mm_src,guidance::live);
+        if (plan_) {
+            const std::lock_guard<std::mutex> hold(sheet::store().gate);
+            sheet::follow(sheet::live, page, pose);
+            sheet::paint_mini(L, pose, page, rot, now, g_mm_src, sheet::live, sheet::near_live, false);
+        } else paint_mini(L,pose,rot,now,g_mm_src);
         g_mm_sig = sig;
         g_mm_drawn = now;
     }
     if (repaint || alpha != L.alpha_shown || pos.x != L.pos_shown.x || pos.y != L.pos_shown.y) present(L, pos, alpha);
 }
 
+double ms_since(const LARGE_INTEGER& from) {
+    LARGE_INTEGER now, hz;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&hz);
+    return double(now.QuadPart - from.QuadPart) * 1000 / double(hz.QuadPart);
+}
+
+// What is on the test's screen, as a file: the big map, or the minimap in its corner.
+bool play_shot(const std::string& path) {
+    const Layer& l = g_open ? g_big : g_mini;
+    if (!l.pix || !l.shown) return false;
+    std::vector<uint8_t> rgba(size_t(l.w) * l.h * 4), png;
+    for (size_t i = 0; i < size_t(l.w) * l.h; ++i) {
+        const uint32_t p = l.pix[i], a = p >> 24, back = (255 - a) * 80 / 255;
+        rgba[i * 4] = uint8_t(std::min(255u, (p >> 16 & 255) + back));
+        rgba[i * 4 + 1] = uint8_t(std::min(255u, (p >> 8 & 255) + back));
+        rgba[i * 4 + 2] = uint8_t(std::min(255u, (p & 255) + back));
+        rgba[i * 4 + 3] = 255;
+    }
+    testctl::png_encode(l.w, l.h, rgba.data(), png);
+    FILE* f = nullptr;
+    if (fopen_s(&f, path.c_str(), "wb") || !f) return false;
+    const bool ok = fwrite(png.data(), 1, png.size(), f) == png.size();
+    fclose(f);
+    return ok;
+}
+
+// The steps that are due; `wait` lets the ticks go on. True while it plays.
+bool play_steps(ULONGLONG now) {
+    Play& p = play();
+    if (!p.on) return false;
+    const std::lock_guard<std::mutex> hold(p.lock);
+    const auto end = [&](const char* why) {
+        if (g_open) close_map("test");
+        p.steps.clear();
+        p.on = false;
+        sheet::g_light = p.light;
+        log("map: play: %s", why);
+    };
+    if (now - p.since > kPlayMs) { end("too long, ended"); return false; }
+    const auto tell = [&](const char* what) {
+        const Pose at_ = read_pose();
+        log("map: play: %s, the level's clock %d, she is at %d %d", what, *reinterpret_cast<int32_t*>(g_base + tr1::RVA_LEVEL_TIMER), at_.x, at_.z);
+    };
+    if (p.asked) {
+        if (g_open) {
+            tell("open");
+            if (now - p.asked > 40) log("map: play: it opened %llu ms after the key", now - p.asked);
+        } else if (now - p.asked > 4000) log("map: play: IT DID NOT OPEN");
+        else return true;
+        p.asked = 0;
+    }
+    while (!p.steps.empty() && now >= p.until) {
+        std::istringstream in(p.steps.front());
+        p.steps.erase(p.steps.begin());
+        std::string op;
+        in >> op;
+        int a = 0, b = 0;
+        if (op == "size" && in >> a >> b) {
+            p.w = std::min(7680, std::max(640, a));
+            p.h = std::min(4320, std::max(360, b));
+        } else if (op == "open") {
+            p.press = !g_open;
+            p.asked = now;
+        } else if (op == "close") {
+            if (g_open) close_map("test");
+            tell("close");
+        } else if (op == "wait" && in >> a) {
+            p.until = now + std::max(0, std::min(30000, a));
+        } else if (op == "zoom" && in >> a) {
+            InterlockedExchangeAdd(&g_notches, a);
+        } else if (op == "drag" && in >> a >> b) {
+            InterlockedExchangeAdd(&g_drag_x, a);
+            InterlockedExchangeAdd(&g_drag_y, b);
+        } else if (op == "pan" && in >> a) {            // held keys: 1 up, 2 down, 4 left, 8 right, 0 none
+            InterlockedExchange(&g_pan, a);
+        } else if (op == "point" && in >> a >> b) {
+            InterlockedExchangeAdd(&g_pointer_dx, a);
+            InterlockedExchangeAdd(&g_pointer_dy, b);
+        } else if (op == "pin") InterlockedExchange(&g_pin_request, 1);
+        else if (op == "wipe") InterlockedExchange(&g_pin_request, 3);
+        else if (op == "centre") InterlockedExchange(&g_centre_req, 1);
+        else if (op == "next") InterlockedIncrement(&guide::next);
+        else if (op == "light" && in >> a) sheet::g_light = std::min(2, std::max(0, a));        // not kept in trr.ini
+        else if (op == "mini" && in >> a) p.mini = a != 0;
+        else if (op == "shot") {
+            std::string path;
+            std::getline(in >> std::ws, path);
+            log("map: play: %s %s", play_shot(path) ? "drawn" : "NO PICTURE", path.c_str());
+        } else if (op == "time") {
+            std::string what;
+            std::getline(in >> std::ws, what);
+            const auto mean = [&](int i) { return p.n[i] ? p.sum[i] / p.n[i] : 0.; };
+            log("map: play: %s: big map %d ticks, %.2f ms each, worst %.1f; minimap %d ticks, %.2f ms each, worst %.1f; way %.0f blocks; tiles %zu KB",
+                what.c_str(), p.n[0], mean(0), p.worst[0], p.n[1], mean(1), p.worst[1], sheet::live.way.set ? sheet::live.way.left : 0., sheet::store().tiles.bytes() / 1024);
+            for (int i = 0; i < 2; ++i) { p.sum[i] = p.worst[i] = 0; p.n[i] = 0; }
+        } else if (op == "end") { end("done"); return false; }
+        else log("map: play: no step '%s'", op.c_str());
+        if (op == "open" || op == "close" || op == "pin" || op == "wipe" || op == "next" || op == "centre" || op == "zoom") break;     // a tick of its own
+    }
+    return true;
+}
+
+// Another level (or none, or this one from its beginning): the way, her own mark, the street's name and the pictures were
+// the old one's. The drawing thread's own things only; the game's memory may just now be that of a stage beside this one.
+void other_level() {
+    static LONG drawn = 0;
+    if (g_session == drawn) return;
+    drawn = g_session;
+    if (g_open) close_map("another level");
+    g_asked_ms = 0;
+    g_sig = g_mm_sig = 0;
+    guide::focus = -1;
+    const std::lock_guard<std::mutex> hold(sheet::store().gate);
+    sheet::live = sheet::Guide();
+    sheet::test = sheet::Guide();
+    sheet::near_live = sheet::Near();
+    if (!sheet::here()) sheet::store().tiles.trim(0);
+}
+
 void tick() {
     const ULONGLONG now = GetTickCount64();
     g_tick_ms = now;
-    const bool down = (GetAsyncKeyState(static_cast<int>(g_vk)) & 0x8000) != 0;
-    const bool can = !town_editing() && map_mod.on && g_have_level && game_focused() && !menu_is_open() && !wheel_is_open() &&
-                     game_in_level();
+    other_level();
+    const bool plays = play_steps(now);
+    const bool down = !plays && (GetAsyncKeyState(static_cast<int>(g_vk)) & 0x8000) != 0;      // whoever types elsewhere means something else
+    const bool can = !town_editing() && map_mod.on && g_have_level && in_front() && !menu_is_open() && !wheel_is_open() &&
+                     in_any_level();
+    g_pad.read();
+    const bool tapped = !plays && ((g_pad.tapped(keys::PadRB) && keys::ours(keys::Map, keys::PadRB)) || g_pad.layer(keys::Map));     // held, it is the weapon wheel
+    // Once open it holds the game, so a tick that takes long is no reason to shut it.
+    const bool can_stay = !town_editing() && map_mod.on && g_have_level && in_front() && !menu_is_open() && !wheel_is_open();
     const bool was = g_open;
     bool by_key = false;
     if (!g_open) {
-        if (down && !g_key_prev && can) open_map();
-    } else if (!can) {
+        if ((down && !g_key_prev) || tapped || play().press) g_asked_ms = now;
+        play().press = false;
+        // Pressed while the level is still about to begin (its first tick may take its time): it counts as soon as it can.
+        const bool begins = loops() && g_running && (!g_first_ms || now - g_first_ms < kStartMs);
+        if (g_asked_ms && can && (g_first_ms || !loops())) { g_asked_ms = 0; open_map(); }
+        else if (!begins) g_asked_ms = 0;
+    } else if (loops() ? !can_stay || !g_running : !can) {
         char why[160];
         HWND fg = GetForegroundWindow();
         wchar_t cls[64] = L"";
         if (fg) GetClassNameW(fg, cls, 64);
         sprintf_s(why, "%s%s%s%s%s(foreground: %ls)", map_mod.on && g_have_level ? "" : "map off, ",
-                  game_focused() ? "" : "game not in front, ", menu_is_open() ? "TRR menu open, " : "",
-                  wheel_is_open() ? "wheel open, " : "", game_in_level() ? "" : "no level running, ", cls);
+                  in_front() ? "" : "game not in front, ", menu_is_open() ? "TRR menu open, " : "",
+                  wheel_is_open() ? "wheel open, " : "", in_any_level() ? "" : "no level running, ", cls);
         close_map(why);
     } else if (InterlockedExchange(&g_close_req, 0)) {
         close_map("key");
         by_key = true;
     }
+    if (g_open && !plays) pad_on_map(now);
     if(g_open && g_route_input){
         const LONG k=InterlockedExchange(&shelf::pending,0);
         if(k){
@@ -1327,16 +1450,28 @@ void tick() {
     if (g_open != was && g_input_evt) SetEvent(g_input_evt);
     input_gate_set(GATE_MAP, g_open);   // the game reads no input while the map is open (gate.cpp)
     if(!g_open && review::showing)review::close();
-    if (g_open) tick_big(now);
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    const auto timed = [&](int i) {
+        Play& p = play();
+        if (!plays) return;
+        const double ms = ms_since(t);
+        p.sum[i] += ms;
+        p.worst[i] = std::max(p.worst[i], ms);
+        ++p.n[i];
+        QueryPerformanceCounter(&t);
+    };
+    if (g_open) { tick_big(now); timed(0); }
     else hide(g_big);
     tick_mini(now);
+    if (!g_open && (!plays || play().mini)) timed(1);
 }
 
 LRESULT CALLBACK wndproc(HWND hw, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
         case WM_TIMER:
             __try {
-                tick();
+                shortage::spare(shortage::Map, tick);        // no memory: not this picture, the next
             } __except (EXCEPTION_EXECUTE_HANDLER) {
                 g_open = false;
                 if (!g_warned) log("map: access violation while drawing; the map and minimap are switched off");
@@ -1501,6 +1636,7 @@ LRESULT CALLBACK kb_hook(int code, WPARAM w, LPARAM l) {
             else if (vk == VK_SUBTRACT || vk == VK_OEM_MINUS || vk == VK_NEXT || vk == 'Q') InterlockedDecrement(&g_notches);
             else if (g_route_input && vk==VK_RETURN) InterlockedExchange(&g_pin_request,2);
             else if (g_route_input && vk==VK_DELETE) InterlockedExchange(&g_pin_request,3);
+            else if (g_route_input && vk=='N') InterlockedExchange(&g_light_request,1);
             else if (vk == VK_TAB) InterlockedIncrement(&guide::next);
             else if (vk == VK_SPACE || vk == 'C') InterlockedExchange(&g_centre_req, 1);
         }
@@ -1555,6 +1691,13 @@ bool map_init() {
     g_radius = std::min(8, std::max(1, blocks)) * trmap::kSector;
     g_debug = cfg_int(L"map", L"debug", 0) != 0;
     g_marks_on = cfg_int(L"map", L"marks", 1) != 0;
+    sheet::g_guide = cfg_int(L"map", L"route", 1) != 0;
+    wchar_t light[16];
+    cfg_str(L"map", L"sheet", L"auto", light, 16);
+    sheet::g_light = _wcsicmp(light, L"day") == 0 ? 1 : _wcsicmp(light, L"night") == 0 ? 2 : 0;
+    g_loops = level_lifecycle_install();
+    if (g_loops) level_lifecycle_register(&level_loop);
+    else log("map: no hook on the level's loop: another level is noticed with its first tick");
     if (!pause_hooks_install()) log("map: the game cannot be stopped while the map is open (control phase hook missing)");
     char key[32];
     WideCharToMultiByte(CP_UTF8, 0, g_key_name, -1, key, 32, nullptr, nullptr);
@@ -1598,6 +1741,17 @@ bool minimap_init() {
 
 bool map_is_open() { return g_open; }
 
+int map_sheet() { return sheet::g_light; }
+void map_sheet_set(int light) {
+    sheet::g_light = light % 3;
+    cfg_set_str(L"map", L"sheet", sheet::g_light == 2 ? L"night" : sheet::g_light == 1 ? L"day" : L"auto");
+}
+bool map_route() { return sheet::g_guide; }
+void map_route_set(bool on) {
+    sheet::g_guide = on;
+    cfg_set_int(L"map", L"route", on ? 1 : 0);
+}
+
 // wheel.cpp's control phase hook (game thread, before the control phase polls the input): hold the game while the map
 // is open (and the drawing thread still answers). The game sees the keys pressed on the map although the low-level
 // hook keeps them from Windows (Esc there opened the inventory as the map closed), so on the first tick after it every
@@ -1632,8 +1786,33 @@ void map_board_test(const char* cmd) {
     ReleaseSRWLockShared(&g_lock);
     if(ok || !strcmp(cmd,"close"))review::command(cmd);
 }
+// Steps by commas, after those still to come.
+void map_play_test(const char* line) {
+    Play& p = play();
+    const std::lock_guard<std::mutex> hold(p.lock);
+    std::istringstream in(line);
+    std::string step;
+    while (std::getline(in, step, ',')) {
+        const size_t a = step.find_first_not_of(" \t\r"), b = step.find_last_not_of(" \t\r");
+        if (a != std::string::npos) p.steps.push_back(step.substr(a, b - a + 1));
+    }
+    if (p.on || p.steps.empty()) return;
+    p.since = GetTickCount64();
+    p.until = 0;
+    p.mini = true;
+    p.light = sheet::g_light;
+    for (int i = 0; i < 2; ++i) { p.sum[i] = p.worst[i] = 0; p.n[i] = 0; }
+    p.on = true;
+}
+void map_walked(int x, int y, int z, int room) {
+    if (!map_mod.on || !g_have_level || room < 0) return;
+    hold_level();
+    const int added = trmap::reveal(g_level, x, y, z, room, g_radius);
+    let_level();
+    if (added) { g_dirty = true; InterlockedIncrement(&g_seen_ver); }
+}
 void map_click_test(int x,int y) {
-    auto& gps=guidance::test;
+    auto& gps=sheet::test;
     gps.x=x;
     gps.y=y;
     gps.request=x<0 ? 3 : 1;
@@ -1641,56 +1820,135 @@ void map_click_test(int x,int y) {
 
 // Test channel: run the same painting code without opening overlay windows,
 // pausing the simulation or installing the map's input hooks.
-bool map_render_test(uint32_t* pixels, int w, int h, int target) {
+bool test_paint(uint32_t* pixels, int w, int h, int target, double cx, double cz, double scale) {
     const auto pose = read_pose();
     if (!pose.ok || !g_have_level || !pixels || w<240 || h<180) return false;
-    const auto page = objectives::channel().read();
+    const auto page = journal();
+    const bool ko = page.ko || quest_in_korean();
+    const std::lock_guard<std::mutex> hold(sheet::store().gate);
+    const bool plan_ = sheet::wanted();
+    const double ui = sheet_ui;
+    sheet_ui = h / 1080.;
     Layer l;
+    bool ok = false;
     if (target == -1) {
-        const int size = mini_size(h);
-        if (!ensure_layer(l,size,size,std::max(11,size*9/100),std::max(10,size*8/100))) return false;
-        std::vector<uint32_t> scratch;
-        paint_mini(l,pose,page,g_mm_rotate?pose.cam:0.,GetTickCount64(),scratch,guidance::test);
-        const int m = std::max(12,h*25/1000);
-        const int x=(g_mm_corner&1)?w-size-m:m, y=(g_mm_corner&2)?h-size-m:m;
-        if (x>=0 && x+size<=w && y>=0 && y+size<=h)
-            for (int j=0; j<size; ++j) memcpy(pixels+(j+y)*w+x,l.pix+j*size,size*sizeof(*pixels));
-    } else {
-        if (!ensure_layer(l,w,h,std::max(16,h*34/1000),std::max(11,h*19/1000),page.ko)) return false;
+        const int size = mini_size(h), cap = plan_ ? sheet::caption_room(size) : 0;
+        ok = ensure_layer(l,size,size+cap,std::max(11,size*9/100),std::max(10,size*(plan_?7:8)/100),plan_ && ko);
+        if (ok) {
+            std::vector<uint32_t> scratch;
+            const double rot = g_mm_rotate?pose.cam:0.;
+            if (plan_) {
+                sheet::follow(sheet::test, page, pose);
+                sheet::paint_mini(l,pose,page,rot,GetTickCount64(),scratch,sheet::test,sheet::near_test,true);
+            } else paint_mini(l,pose,rot,GetTickCount64(),scratch);
+            const int m = std::max(12,h*25/1000);
+            const int x=(g_mm_corner&1)?w-size-m:m, y=(g_mm_corner&2)?h-size-cap-m:m;
+            if (x>=0 && x+size<=w && y>=0 && y+size+cap<=h)
+                for (int j=0; j<size+cap; ++j) memcpy(pixels+(j+y)*w+x,l.pix+j*size,size*sizeof(*pixels));
+        }
+    } else if (ensure_layer(l,w,h,std::max(16,h*34/1000),std::max(11,h*19/1000),ko)) {
         const int i = target>0 && target<=page.count ? target-1 : -1;
+        if (scale <= 0) {
+            cx = i<0?pose.x:page.pins[i].x;
+            cz = i<0?pose.z:page.pins[i].z;
+        }
         AcquireSRWLockShared(&g_lock);
         const bool home=g_level.number==0;
         ReleaseSRWLockShared(&g_lock);
-        paint_big(l,pose,i<0?pose.x:page.pins[i].x,i<0?pose.z:page.pins[i].z,
-                  atlas::initial_zoom(h,page.count!=0,home),page,i,guidance::test);
+        if (plan_) {
+            if (scale <= 0) scale = h / (sheet::in_house(pose) && i < 0 ? 44. : 165.);
+            const double s = sheet::plan::level_scale(sheet::plan::level_near(scale, sheet_ui), sheet_ui);
+            double x = cx / 1024, z = cz / 1024;
+            sheet::limit(x, z, s, h);
+            LARGE_INTEGER t0, t1, hz;
+            QueryPerformanceFrequency(&hz);
+            QueryPerformanceCounter(&t0);
+            sheet::paint(l, pose, x * 1024, z * 1024, s, page, i, sheet::test, true, 1.f);
+            QueryPerformanceCounter(&t1);
+            const double first = double(t1.QuadPart - t0.QuadPart) * 1000 / double(hz.QuadPart);
+            sheet::paint(l, pose, x * 1024, z * 1024, s, page, i, sheet::test, true, 1.f);     // as while one looks at it
+            QueryPerformanceCounter(&t0);
+            log("map: test: the sheet %.1f ms, again %.1f ms, its tiles %zu KB", first, double(t0.QuadPart - t1.QuadPart) * 1000 / double(hz.QuadPart),
+                sheet::store().tiles.bytes() / 1024);
+        } else paint_big(l,pose,cx,cz,scale > 0 ? scale / 1024 : h/((page.count?18.:32.)*trmap::kSector),page,i);
         if(home){
             shelf::testPanel.paint(l,page.ko);
             std::lock_guard<std::mutex> lock(review::testLock);
             if(review::testing)review::paint(l,page.ko,boards::audio().view());
         }
-        const auto& n=guidance::test.nav;
-        log("map: test waypoint %d, path %d, goal %d %d",int(n.active()),n.steps(),
-            n.active()?n.point().x:0,n.active()?n.point().z:0);
-        memcpy(pixels,l.pix,w*h*sizeof(*pixels));
+        const auto& way=sheet::test.way;
+        log("map: test way %d, %d points, %.0f blocks, to %.1f %.1f",int(way.set),int(way.steps.size()),way.left,way.tx,way.tz);
+        memcpy(pixels,l.pix,size_t(w)*h*sizeof(*pixels));
+        ok = true;
     }
     free_layer(l);
-    return true;
+    sheet_ui = ui;
+    return ok;
 }
+bool map_render_test(uint32_t* pixels, int w, int h, int target) { return test_paint(pixels,w,h,target,0,0,0); }
 
 // For the offline test.
 bool map_test_view(trmap::Level* out, int* x, int* z) {
-    AcquireSRWLockShared(&g_lock);
+    shortage::Hold look(g_lock, true);
     *out = g_level;
     *x = g_pose.x;
     *z = g_pose.z;
-    ReleaseSRWLockShared(&g_lock);
+    look.done();
     return g_have_level != 0;
 }
 void map_test_open(bool open) { g_open = open; g_tick_ms = GetTickCount64(); }
 void map_test_save() { save_now(); }
+bool map_test_shot(uint32_t* pixels, int w, int h, double cx, double cz, double scale) { return test_paint(pixels, w, h, 0, cx, cz, scale); }
+void map_test_seen() {
+    AcquireSRWLockExclusive(&g_lock);
+    for (auto& room : g_level.rooms) std::fill(room.seen.begin(), room.seen.end(), uint8_t(1));
+    for (auto& mark : g_level.marks) mark.found = true;
+    ReleaseSRWLockExclusive(&g_lock);
+}
+void map_test_mini(double blocks_a_second) { sheet::near_test = sheet::Near(); sheet::near_test.forced = blocks_a_second; }
+void map_test_light(int light) { sheet::g_light = light; }
+void map_test_wipe() { sheet::test = sheet::Guide(); }
+const wchar_t* map_test_region(double x, double z, bool ko) { return sheet::region(x, z, ko); }
+// Where the marks of a page are drawn, in pixels from Lara: x, y, the letter's side.
+void map_test_marks(const objectives::Page& page, double x, double z, double ppu, int h, double* out) {
+    const auto all = guide::settle(page, x, z, ppu, h);
+    for (int i = 0; i < page.count; ++i) {
+        *out++ = (page.pins[i].x - x) * ppu + all[i].x;
+        *out++ = (z - page.pins[i].z) * ppu + all[i].y;
+        *out++ = all[i].side;
+    }
+}
+// The map key, and one tick of the overlay's thread, for a window nobody sees.
+void map_test_press() { g_open ? close_map("test") : open_map(); }
+const uint32_t* map_test_tick(bool big, int notches, int dx, int dy, int* w, int* h, double* scale) {
+    InterlockedExchangeAdd(&g_notches, notches);
+    InterlockedExchangeAdd(&g_drag_x, dx);
+    InterlockedExchangeAdd(&g_drag_y, dy);
+    const ULONGLONG now = GetTickCount64();
+    g_tick_ms = now;
+    big ? tick_big(now) : tick_mini(now);
+    const Layer& l = big ? g_big : g_mini;
+    *w = l.w;
+    *h = l.h;
+    *scale = g_ppu * 1024;
+    return l.pix;
+}
+void map_test_thread() { tick(); }
+void map_test_loop(int demo, bool exiting) { g_loops = true; level_loop(demo, exiting); }
+void map_test_unhook() { g_loops = false; g_running = 0; }
+void map_test_key() { g_open ? (void)InterlockedExchange(&g_close_req, 1) : (void)(play().press = true); }
+// What is on the screen: 0 nothing, 1 the minimap, 2 the big map; is it the town plan's, and is there a way on it.
+int map_test_screen(bool* plan, bool* way, int* w, int* h) {
+    const Layer& l = g_open ? g_big : g_mini;
+    *w = l.w;
+    *h = l.h;
+    *way = sheet::live.way.set;
+    *plan = sheet::here();
+    return !l.shown ? 0 : g_open ? 2 : 1;
+}
 void map_test_carried(int (*fn)(int)) { g_carried = fn ? fn : game_carried; }
 
-Mod map_mod = {"map", g_label, map_init, map_pre, nullptr, nullptr, false, false};
-Mod minimap_mod = {"minimap", "Minimap", minimap_init, nullptr, nullptr, nullptr, false, false};
+Mod map_mod = {"map", g_label, map_init, map_pre, nullptr, nullptr, false, false, BOTH_GAMES};
+Mod minimap_mod = {"minimap", "Minimap", minimap_init, nullptr, nullptr, nullptr, false, false, BOTH_GAMES};
 
 }  // namespace trmod

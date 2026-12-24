@@ -14,28 +14,31 @@
 #include <cstring>
 
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 struct Saved { uint8_t raw[tr1::WEAPON_STRIDE]; };
-Saved g_orig[tr1::WEAPON_COUNT];
-bool g_ready = false;   // the table matched and the originals are saved
+// The weapon table of either game, as shipped. ready: it matched and is saved.
+struct Table { uint8_t* at; int n; bool ready; Saved orig[::tr2::WEAPON_COUNT]; };
+Table g_table[2] = {};
 double g_lock = 1.3, g_range = 1.25, g_speed = 1.5, g_acc = 0.6;
 
-uint8_t* entry(int k) { return g_base + tr1::RVA_WEAPON_TABLE + static_cast<size_t>(k) * tr1::WEAPON_STRIDE; }
+uint8_t* entry(const Table& t, int k) { return t.at + static_cast<size_t>(k) * tr1::WEAPON_STRIDE; }
 
 // Pistols, magnums, uzis, shotgun exactly as shipped: lock yaw +-10920 (60 degrees at 182 units/degree), range 8192, and
 // the sample numbers 8, 44, 43, 45. Anything else (another game build) leaves the table alone.
-bool table_matches() {
-    static const int16_t kSample[tr1::WEAPON_COUNT] = {8, 44, 43, 45};
-    for (int k = 0; k < tr1::WEAPON_COUNT; ++k) {
-        const uint8_t* e = entry(k);
+// The second game: automatic pistols for the magnums (21), then M16 (range 12288), grenade launcher and harpoon gun.
+bool table_matches(const Table& t) {
+    static const int16_t kSample[2][::tr2::WEAPON_COUNT] = {{8, 44, 43, 45}, {8, 21, 43, 45, 0, 0, 0}};
+    for (int k = 0; k < t.n; ++k) {
+        const uint8_t* e = entry(t, k);
         if (*reinterpret_cast<const int16_t*>(e + tr1::WI_LOCK) != -10920) return false;
         if (*reinterpret_cast<const int16_t*>(e + tr1::WI_LOCK + 2) != 10920) return false;
-        if (*reinterpret_cast<const int32_t*>(e + tr1::WI_TARGET_DIST) != 8192) return false;
-        if (*reinterpret_cast<const int16_t*>(e + tr1::WI_SAMPLE) != kSample[k]) return false;
+        if (*reinterpret_cast<const int32_t*>(e + tr1::WI_TARGET_DIST) != (k == ::tr2::GUN_M16 - 1 ? 12288 : 8192)) return false;
+        if (*reinterpret_cast<const int16_t*>(e + tr1::WI_SAMPLE) != kSample[&t - g_table][k]) return false;
     }
     return true;
 }
@@ -57,12 +60,12 @@ double read_scale(const wchar_t* key, const wchar_t* def, double lo, double hi) 
 }
 
 // Write the scaled values (on) or the saved originals (off).
-void apply(bool on) {
-    if (!g_ready) return;
+void apply(Table& t, bool on) {
+    if (!t.ready) return;
     __try {
-        for (int k = 0; k < tr1::WEAPON_COUNT; ++k) {
-            uint8_t* e = entry(k);
-            memcpy(e, g_orig[k].raw, tr1::WEAPON_STRIDE);
+        for (int k = 0; k < t.n; ++k) {
+            uint8_t* e = entry(t, k);
+            memcpy(e, t.orig[k].raw, tr1::WEAPON_STRIDE);
             if (!on) continue;
             // 12 angles: lock, left arm, right arm; each is yaw min, yaw max, pitch min, pitch max
             for (int i = 0; i < 12; ++i) {
@@ -79,38 +82,54 @@ void apply(bool on) {
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         log("aim: access violation while writing the weapon table; giving up");
-        g_ready = false;
+        t.ready = false;
     }
 }
 
-bool aim_init() {
-    g_ready = false;
-    if (!cfg_int(L"aim", L"enabled", 1)) return false;
+// Saves the table of the game that is on. False: it is not the known one.
+bool take(Table& t) {
+    t.at = g_base + tr1::RVA_WEAPON_TABLE;
+    t.n = tr1::WEAPON_COUNT;
     __try {
-        if (!table_matches()) {
+        if (!table_matches(t)) {
             log("aim: weapon table does not look like the known build; aim assist unavailable");
             return false;
         }
-        for (int k = 0; k < tr1::WEAPON_COUNT; ++k) memcpy(g_orig[k].raw, entry(k), tr1::WEAPON_STRIDE);
+        for (int k = 0; k < t.n; ++k) memcpy(t.orig[k].raw, entry(t, k), tr1::WEAPON_STRIDE);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         log("aim: access violation while reading the weapon table; aim assist unavailable");
         return false;
     }
-    g_ready = true;
+    return t.ready = true;
+}
+
+bool aim_init() {
+    g_table[0].ready = false;
+    if (!cfg_int(L"aim", L"enabled", 1) || !take(g_table[0])) return false;
     g_lock = read_scale(L"lock_scale", L"1.3", 1.0, 2.0);
     g_range = read_scale(L"range_scale", L"1.25", 1.0, 2.0);
     g_speed = read_scale(L"aim_speed_scale", L"1.5", 1.0, 4.0);
     g_acc = read_scale(L"accuracy_scale", L"0.6", 0.0, 1.0);
     aim_mod.on = cfg_int(L"aim", L"default_on", 1) != 0;
-    apply(aim_mod.on);
+    apply(g_table[0], aim_mod.on);
     log("aim: lock x%.2f range x%.2f aim speed x%.2f spread x%.2f default_on=%d", g_lock, g_range, g_speed, g_acc, (int)aim_mod.on);
     return true;
 }
 
-void aim_toggle(bool on) { apply(on); }
+void aim_toggle(bool on) {
+    for (Table& t : g_table) apply(t, on);
+}
+
+// The second game's table, once: its DLL comes after the mods have started.
+void aim_pre() {
+    static bool tried = false;
+    if (!eng::two() || tried) return;
+    tried = true;
+    if (take(g_table[1])) apply(g_table[1], aim_mod.on);
+}
 
 }  // namespace
 
-Mod aim_mod = {"aim", "Aim Assist (wider lock-on, steadier aim)", aim_init, nullptr, nullptr, aim_toggle, false, false};
+Mod aim_mod = {"aim", "Aim Assist (wider lock-on, steadier aim)", aim_init, aim_pre, nullptr, aim_toggle, false, false, BOTH_GAMES};
 
 }  // namespace trmod

@@ -10,16 +10,24 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
 
+#include "../src/house_doors.h"
+#include "../src/pace.h"
 #include "../src/common.h"
 #include "../src/quest.h"
 #include "../src/quest_logic.h"
+#include "../src/quest_away.h"
+#include "../src/film_hook.h"
 #include "../src/home_story.h"
 #include "../src/home_objectives.h"
-#include "../src/country_quests.h"
+#include "../src/occasions.h"
+#include "../src/stage_set.h"
+#include "../src/city_fame.h"
+#include "../src/errand_play.h"
 
 #pragma comment(lib, "gdiplus.lib")
 
@@ -38,7 +46,10 @@ bool game_in_level() { return true; }
 bool capture_mode() { return false; }
 bool menu_is_open() { return false; }
 bool map_is_open() { return false; }
+void pointer_lend() {}
+bool pointer_take(float*, float*, int*, int*, int*) { return false; }
 bool wheel_is_open() { return false; }
+bool quest_in_korean() { return false; }
 HWND game_window() { return nullptr; }
 }  // namespace trmod
 
@@ -119,39 +130,717 @@ static const char* kScript =
     "camera = none\n"
     "say = lara: There they are.\n";
 
-static void test_country(){
-    CHECK(country::shift(359)==2 && country::shift(360)==0 && country::shift(2160)==1);
-    for(bool ko:{false,true}){
-        Script script;
-        FakeWorld world;
-        for(const auto& round:country::rounds) country::append(script,round,ko);
-        CHECK(script.zones.size()==8 && script.topics.size()==4);
-        for(int n=0;n<country::count;++n){
-            const auto& a=country::rounds[n];
-            for(int j=0;j<=4;++j){
-                const bool inspect=j==1 || j==2;
-                CHECK(country::progress(a,world)==j);
-                CHECK(current_phase(script.topics[n],0,world)==j);
-                CHECK(current_phase(script.topics[n],1,world)==-1);
-                int ask=pick(script,0,Trigger::kTalk,a.resident,world);
-                CHECK(ask>=0);
-                if(ask<0)return;
-                if(inspect)CHECK(script.talks[ask].actions.empty());
-                for(int q=1;q<=2;++q){
-                    int u=pick(script,0,Trigger::kUse,country::key(a,q),world);
-                    CHECK((u>=0)==(q==j));
-                    if(u>=0)ask=u;
-                }
-                const auto& t=script.talks[ask];
-                CHECK(t.id==country::key(a,j));
-                CHECK(!t.lines.empty() && !t.lines[0].text.empty());
-                if(j<4)CHECK(t.actions.size()==1 && t.actions[0].kind==Action::kNote);
-                world.seen_.insert(t.id);
-            }
-            CHECK(country::progress(a,world)==4);
+// ---- the real quest files (laras_home/quests): what the game will read
+static const int kGone[][4] = {      // x0 x1 z0 z1 in blocks: the rooms of the first town, its roads and its fields, which are no more
+    {-18, 12, 152, 182}, {1, 27, 23, 37}, {1, 27, 37, 53}, {1, 27, 53, 67}, {12, 34, 80, 104}, {12, 34, 104, 128},
+    {12, 34, 128, 152}, {12, 34, 152, 176}, {12, 34, 176, 200}, {12, 34, 200, 224}, {12, 34, 224, 248}, {12, 42, 248, 278},
+    {12, 42, 278, 308}, {12, 42, 308, 338}, {12, 42, 338, 368}, {12, 42, 368, 398}, {12, 42, 398, 428}, {12, 42, 428, 458},
+    {20, 27, 67, 80}, {34, 56, 80, 104}, {34, 56, 104, 128}, {34, 56, 128, 152}, {34, 56, 152, 176}, {34, 56, 176, 200},
+    {34, 56, 200, 224}, {34, 56, 224, 248}, {42, 72, 248, 278}, {42, 72, 278, 308}, {42, 72, 308, 338}, {42, 72, 338, 368},
+    {42, 72, 368, 398}, {42, 72, 398, 428}, {42, 72, 428, 458}, {56, 78, 80, 104}, {56, 78, 104, 128}, {56, 78, 128, 152},
+    {56, 78, 152, 176}, {56, 78, 176, 200}, {56, 78, 200, 224}, {56, 78, 224, 248}, {78, 100, 80, 104}, {78, 100, 104, 128},
+    {78, 100, 128, 152}, {78, 100, 152, 176}, {78, 100, 176, 200}, {78, 100, 200, 224}, {78, 100, 224, 248}, {88, 91, 76, 80},
+    {100, 122, 128, 152}, {100, 122, 152, 176}, {100, 122, 176, 200}, {100, 122, 200, 224}, {100, 122, 224, 248}, {122, 144, 128, 152},
+    {122, 144, 152, 176}, {122, 144, 176, 200}, {122, 144, 200, 224}, {122, 144, 224, 248}, {144, 166, 128, 152}, {144, 166, 152, 176},
+    {144, 166, 176, 200}, {144, 166, 200, 224}, {144, 166, 224, 248}, {166, 188, 128, 152}, {188, 210, 128, 152},
+};
+static bool in_ruins(double x, double z) {
+    for (const auto& r : kGone) if (x > r[0] && x < r[1] && z > r[2] && z < r[3] && z < 468) return true;
+    return false;
+}
+struct HomeWorld : FakeWorld {
+    uint32_t chapters = 0;
+    bool finished(int c) const override { return c >= 0 && (chapters >> c & 1u); }
+};
+static bool letters(const std::wstring& s) { for (wchar_t c : s) if ((c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z')) return true; return false; }
+static bool hangul(const std::wstring& s) { for (wchar_t c : s) if (c >= 0xAC00 && c <= 0xD7A3) return true; return false; }
+
+// Lara walks at her own pace in every scene: the marks give her the time she needs. How many walks do not?
+static int hurried(const quest::Script& s) {
+    int bad = 0;
+    for (const quest::Talk& t : s.talks) for (size_t j = 0; j < t.cues.size(); ++j) {
+        double told = 0;
+        for (int ms = 0; ms < t.cues[j].duration; ms += 20) {
+            const quest::Stroll w = quest::stroll(t.cues, int(j), ms);
+            if (!w.on || w.haste == told) continue;
+            told = w.haste;
+            const bool wrong = w.haste < .9 || w.haste > 1.12;
+            printf("%s%s, slate %d, line %zu: she walks %.1f m, haste %.2f\n", wrong ? "FAIL " : "    ", t.id.c_str(), t.cues[j].slate, j, w.units / 434, w.haste);
+            bad += wrong;
         }
-        CHECK(world.flags.empty() && world.items.empty());
     }
+    return bad;
+}
+
+static void test_real_files() {
+    Script en, ko;
+    load_dir(L"laras_home\\quests", L"en", en);
+    load_dir(L"laras_home\\quests", L"ko", ko);
+    CHECK(en.files == 3 && ko.files == 6);
+    for (const Script* s : {&en, &ko}) for (const auto& p : s->problems) { printf("    %s\n", p.c_str()); ++g_fail; }
+    if (g_fail) return;
+    // Both languages say everything, and neither speaks of what is gone. (The stories know at what hour they play.)
+    std::string of;
+    auto both = [&](const std::string& where, const std::wstring& a, const std::wstring& b) {
+        if (letters(a) && !hangul(b)) { printf("FAIL not in Korean: %s\n", where.c_str()); ++g_fail; }
+        if (hangul(a)) { printf("FAIL Korean in the English file: %s\n", where.c_str()); ++g_fail; }
+        for (const wchar_t* w : {L"Rust &", L"Avenue Bridge", L"Westborough", L" inn ", L"Inn ", L"in the square", L"estate gate", L"ood evening", L"ood morning"})
+            if (a.find(w) != std::wstring::npos && (of != "errands.quest" || !wcsstr(w, L"ood "))) { printf("FAIL an old place or an hour in %s\n", where.c_str()); ++g_fail; }
+        for (const wchar_t* w : {L"\uc5ec\uad00", L"\uc560\ube44\ub274", L"\uc6e8\uc2a4\ud2b8\ubc84\ub7ec", L"\ub7ec\uc2a4\ud2b8 \uc564"})
+            if (b.find(w) != std::wstring::npos) { printf("FAIL an old place in the Korean of %s\n", where.c_str()); ++g_fail; }
+    };
+    for (size_t i = 0; i < en.npcs.size(); ++i) both("npc " + en.npcs[i].id, en.npcs[i].name, ko.npcs[i].name);
+    for (size_t i = 0; i < en.talks.size(); ++i) {
+        const Talk &a = en.talks[i], &b = ko.talks[i];
+        of = a.file;
+        both("prompt of " + a.id, a.prompt, b.prompt);
+        CHECK(a.lines.size() == b.lines.size() && a.actions.size() == b.actions.size());
+        for (size_t k = 0; k < a.lines.size() && k < b.lines.size(); ++k) both("talk " + a.id, a.lines[k].text, b.lines[k].text);
+        for (size_t k = 0; k < a.lines.size() && k < b.lines.size(); ++k) CHECK(!a.lines[k].words.empty() && a.lines[k].words == b.lines[k].words);     // one recording for both languages
+        for (size_t k = 0; k < a.actions.size() && k < b.actions.size(); ++k) both("note of " + a.id, a.actions[k].text, b.actions[k].text);
+    }
+    for (size_t i = 0; i < en.watches.size(); ++i) both("watch " + en.watches[i].id, en.watches[i].title, ko.watches[i].title);
+    for (size_t i = 0; i < en.cars.size(); ++i) both("car " + en.cars[i].id, en.cars[i].name, ko.cars[i].name);
+    for (size_t i = 0; i < en.occasions.size(); ++i) both("occasion " + en.occasions[i].id, en.occasions[i].title, ko.occasions[i].title);
+    for (size_t i = 0; i < en.errands.size(); ++i) both("errand " + en.errands[i].id, en.errands[i].title, ko.errands[i].title);
+    size_t spoken = 0;
+    for (size_t i = 0; i < en.chats.size(); ++i) {
+        const Chat &a = en.chats[i], &b = ko.chats[i];
+        of = a.file;
+        const std::pair<const std::vector<ChatLine>*, const std::vector<ChatLine>*> lists[] = {{&a.hello, &b.hello}, {&a.rows, &b.rows}, {&a.bye, &b.bye}};
+        for (const auto& l : lists) for (size_t k = 0; k < l.first->size(); ++k) {
+            both("chat " + a.npc, (*l.first)[k].ask, (*l.second)[k].ask);
+            both("chat " + a.npc, (*l.first)[k].answer, (*l.second)[k].answer);
+            CHECK((*l.second)[k].ask.size() < 80 && (*l.second)[k].answer.size() < 256);
+            ++spoken;
+        }
+        CHECK(a.rows.size() <= 8);          // the panel holds nine, one of them her leave
+        HomeWorld nobody;
+        CHECK(hello_of(a, nobody) == int(a.hello.size()) - 1);
+    }
+    for (size_t i = 0; i < en.topics.size(); ++i) for (size_t k = 0; k < en.topics[i].phases.size(); ++k) for (int n = 0; n < 3; ++n)
+        both("card " + en.topics[i].id, en.topics[i].phases[k].line[n], ko.topics[i].phases[k].line[n]);
+    // Nothing lies in the old town.
+    for (const Zone& z : en.zones) if (z.level == 0 && z.id != "mountain_view" && in_ruins((z.x0 + z.x1) / 2, (z.z0 + z.z1) / 2)) { printf("FAIL zone %s lies where the old town was\n", z.id.c_str()); ++g_fail; }
+    for (const Npc& n : en.npcs) if (n.has_near && in_ruins(n.x, n.z)) { printf("FAIL npc %s stands where the old town was\n", n.id.c_str()); ++g_fail; }
+    for (const Occasion& o : en.occasions) for (const Cast& c : o.cast) CHECK(!c.placed || c.z >= 488 || (c.has_y && !in_ruins(c.x, c.z)));      // out in the country only with a height
+    for (const Talk& t : en.talks) {
+        CHECK(t.camera != Shot::kView || !in_ruins(t.view[0] / 1024, t.view[2] / 1024));
+        for (const auto& c : t.cues) for (const auto* path : {&c.path, &c.partner}) for (const Mark& m : *path) CHECK(!in_ruins(m.x, m.z));
+        for (const Action& a : t.actions) CHECK((a.kind != Action::kWalk && a.kind != Action::kMove) || !in_ruins(a.x, a.z));
+    }
+    // The stage: every mark of the three scenes is in its house or on the pavement before it, and Larson is in the house.
+    CHECK(en.stages.size() == 1);
+    const StageSet& kettle = en.stages[0];
+    CHECK(kettle.room == 253 && en.npc_index("landlord") >= 0 && en.npcs[en.npc_index("landlord")].citizen);
+    auto inside = [&](double x, double z) { return kettle.contains(x, z); };
+    CHECK(inside(14.96, 559.86) && inside(17.2, 562.6) && !inside(19.88, 560.41) && !inside(16.35, 558.39));       // the corner, the bar; both pavements
+    for (const char* id : {"appointment", "hill_call", "weighing_up"})
+        for (const auto& c : en.talks[en.talk_index(id)].cues) {
+            for (const Mark& m : c.partner) CHECK(inside(m.x, m.z));
+            for (const Mark& m : c.path) CHECK(std::hypot(m.x - 18.294, m.z - 561.77) < 8.5);
+        }
+    CHECK(hurried(en) == 0);
+    const Occasion& host = en.occasions[en.occasion_index("commission_larson")];
+    CHECK(inside(host.cast[0].x, host.cast[0].z));
+    printf("    %zu talks, %zu occasions, %zu chats with %zu lines\n", en.talks.size(), en.occasions.size(), en.chats.size(), spoken);
+
+    // The way of the prologue: each step has its talk, wherever it is broken off.
+    HomeWorld w;
+    auto talk = [&](Trigger on, const char* target) { const int t = pick(en, 0, on, target, w); return t < 0 ? std::string() : en.talks[t].id; };
+    w.flags = {"campaign", "prologue", "door_open"};
+    CHECK(talk(Trigger::kEnter, "study_exit") == "natla_call" && talk(Trigger::kEnter, "kettle_door").empty() && talk(Trigger::kEnter, "kettle").empty());
+    w.flags.insert("called"); w.seen_.insert("natla_call");
+    CHECK(talk(Trigger::kUse, "wardrobe") == "change_for_town");
+    w.flags.insert("town_clothes"); w.seen_.insert("change_for_town");
+    CHECK(talk(Trigger::kEnter, "kingsmere_road") == "into_town");
+    CHECK(talk(Trigger::kEnter, "kettle_door") == "rain_entrance");
+    w.seen_.insert("rain_entrance");
+    CHECK(talk(Trigger::kEnter, "kettle") == "appointment");
+    w.seen_.insert("appointment");
+    CHECK(talk(Trigger::kEnter, "kettle") == "hill_call");
+    w.seen_.insert("hill_call"); w.flags.insert("briefed");
+    CHECK(talk(Trigger::kEnter, "kettle") == "weighing_up" && talk(Trigger::kTalk, "punk") == "hire_callum" && talk(Trigger::kTalk, "porter") == "hire_geoffrey");
+    w.flags.insert("hired");
+    CHECK(talk(Trigger::kEnter, "kettle").empty() && talk(Trigger::kTalk, "punk") != "hire_callum");
+
+    // The errands: asked, two things to look at, told; and then he is content.
+    CHECK(en.errands.size() == 17);
+    for (const Errand& e : en.errands) {
+        if (e.file != "kingsmere.quest") continue;
+        HomeWorld v;
+        CHECK(e.steps.size() == 4);
+        for (int k = 0; k < 4; ++k) {
+            CHECK(errand_step(e, v) == k);
+            const Talk& t = en.talks[en.talk_index(e.steps[k])];
+            CHECK(e.steps[k] == "downs_" + e.id + "_" + std::to_string(k));      // as in the records of earlier versions
+            const bool look = k == 1 || k == 2;
+            CHECK(t.on == (look ? Trigger::kUse : Trigger::kTalk));
+            CHECK(pick(en, 0, t.on, t.target, v) == en.talk_index(e.steps[k]));
+            if (look) CHECK(en.zones[en.zone_index(t.target)].pin != 0);
+            CHECK(v.flag("errand_" + e.id) == (k > 0));
+            v.seen_.insert(t.id);
+            for (const Action& a : t.actions) {
+                if (a.kind == Action::kSet) v.flags.insert(a.arg);
+                if (a.kind == Action::kClear) v.flags.erase(a.arg);
+            }
+        }
+        CHECK(errand_step(e, v) == 4 && v.flags.empty() && pick(en, 0, Trigger::kTalk, e.npc, v) < 0);
+    }
+    // The crossings: each when the story has come so far, and never a word of it before.
+    const char* const sea[3][3] = {{"ferry_office", "ferry_waits", "journey_greece"}, {"customs_bench", "quay_waits", "journey_egypt"}, {"supply_board", "board_waits", "journey_island"}};
+    for (int k = 0; k < 3; ++k) {
+        HomeWorld v;
+        auto at = [&]() { const int t = pick(en, 0, Trigger::kUse, sea[k][0], v); return t < 0 ? std::string() : en.talks[t].id; };
+        CHECK(at().find("closed") != std::string::npos);
+        v.flags.insert("journeys");
+        CHECK(at() == sea[k][1]);
+        for (const auto& l : en.talks[en.talk_index(sea[k][1])].lines) for (const wchar_t* spoil : {L"Greece", L"Egypt", L"Natla", L"island"}) CHECK(l.text.find(spoil) == std::wstring::npos);
+        v.chapters = 1u << k;
+        CHECK(at() == sea[k][2]);
+        const auto& acts = en.talks[en.talk_index(sea[k][2])].actions;
+        CHECK(!acts.empty() && acts.back().kind == Action::kJourney && std::string(sea[k][2]) == "journey_" + acts.back().arg);
+        v.seen_.insert(sea[k][2]);
+        CHECK(at() == std::string(sea[k][2]) + "_again");
+    }
+    for (const auto& back : {std::pair<int, const char*>{5, "folly_step"}, {10, "khamoon_step"}, {13, "island_step"}}) {
+        HomeWorld v;
+        CHECK(pick(en, back.first, Trigger::kUse, back.second, v) < 0);
+        v.flags.insert("way_home");
+        const int t = pick(en, back.first, Trigger::kUse, back.second, v);
+        CHECK(t >= 0 && en.talks[t].actions.back().kind == Action::kJourney && en.talks[t].actions.back().arg == "home");
+    }
+}
+
+static void test_occasions() {
+    Script s;
+    parse("[quest]\nlevel = 0\n[npc a]\nobject = 7\n[npc b]\nobject = 7\n[npc c]\ncitizen = yes\nname = Len\n"
+          "[occasion fair]\ntitle = Fair\ncast = a 10 500 90\ndays = sat holiday\nhours = 9..12 14..17\n"
+          "[occasion night]\ncast = b 20 500 0\nhours = 22..26\ndates = 12-30..01-02\n"
+          "[occasion late]\ncast = a 30 500 0\ncast = b 31 500 0\nhours = 8..20\nwhen = finished greece, !busy\nalso = asked\ndays = mon\n"
+          "[occasion rare]\ncast = b 40 500 0\nchance = 25\n"
+          "[chat a]\nhello = seen t | Again.\nhello = Hello.\nask = asked | Why? | Because.\nscene = t | Shall we?\nbye = Bye.\n"
+          "[talk t]\non = talk a\nsay = a: Yes.\n", "o.quest", s, false);
+    parse("[npc c]\nname = X\n[chat a]\nhello = 1\nhello = 2\nask = 3 | 4\nscene = 5\nbye = 6\n[occasion fair]\ntitle = 7\n", "o.ko.quest", s, true);
+    check(s);
+    for (const auto& p : s.problems) printf("    %s\n", p.c_str());
+    CHECK(s.problems.empty() && s.npcs[0].guest && s.npcs[1].guest && s.npcs[2].citizen && !s.npcs[2].guest);
+    CHECK(s.chats[0].hello[1].answer == L"2" && s.chats[0].rows[0].answer == L"4" && s.chats[0].rows[1].ask == L"5" && s.occasions[0].title == L"7");
+    CHECK(s.chats[0].rows[1].talk == "t" && s.chats[0].rows[0].when.size() == 1);
+    // Whatever language is shown, a recording is found by the words of the main file.
+    CHECK(s.chats[0].hello[1].answer_words == "Hello." && s.chats[0].rows[0].ask_words == "Why?" && s.chats[0].rows[0].answer_words == "Because." && s.chats[0].rows[1].ask_words == "Shall we?" && s.chats[0].bye[0].answer_words == "Bye.");
+    HomeWorld w;
+    auto at = [&](const char* id, int day, double hour) { return due(s.occasions[s.occasion_index(id)], Moment{day, day, hour}, w); };
+    // 1 January 1997 was a Wednesday: the 4th a Saturday; Good Friday was 28 March (day 86).
+    CHECK(at("fair", 3, 9) && at("fair", 3, 16.9) && !at("fair", 3, 12) && !at("fair", 3, 13) && !at("fair", 4, 10));
+    CHECK(rest_day(0) && at("fair", 0, 10) && rest_day(86) && at("fair", 86, 10) && !at("fair", 87 + 5, 10));
+    CHECK(at("night", 0, 1.5) && at("night", 0, 23) && at("night", 363, 22.5) && at("night", 2, 1) && !at("night", 2, 23) && !at("night", 363, 1) && !at("night", 180, 23));
+    CHECK(!at("late", 5, 10));
+    w.chapters = 1u << chapter_number("greece");
+    CHECK(at("late", 5, 10) && !at("late", 6, 10));
+    w.flags.insert("asked");
+    CHECK(at("late", 6, 10) && !at("late", 6, 21));             // what is begun is ended on any day, at his hours
+    w.flags.insert("busy");
+    CHECK(!at("late", 5, 10));
+    int days = 0;
+    for (int d = 0; d < 365; ++d) {
+        const bool there = at("rare", d, 9);
+        CHECK(there == at("rare", d, 21) && there == at("rare", d, 12));
+        days += there;
+    }
+    CHECK(days > 60 && days < 125);
+    // One role each: the first occasion in the file has him.
+    w.flags = {};
+    const auto roles = occasions::today(s, 0, Moment{5, 5, 10}, w);
+    CHECK(roles[0].occasion == s.occasion_index("late") && roles[1].occasion == s.occasion_index("late") && !roles[2].on());
+    CHECK(!occasions::today(s, 1, Moment{5, 5, 10}, w)[0].on());
+    const char* const bad[] = {"[occasion x]\ncast = nobody 1 500 0\n", "[npc a]\nobject = 7\n[occasion x]\ncast = a\n", "[npc a]\nobject = 7\n[occasion x]\ncast = a 1 500 0\nhours = 9\n",
+                               "[npc a]\nobject = 7\n[occasion x]\ncast = a 1 500 0\ndates = 02-30\n", "[npc a]\nobject = 7\n[occasion x]\ncast = a 1 500 0\nwhen = finished moon\n",
+                               "[npc a]\nobject = 7\n[chat a]\nhello = seen t | X\nbye = Y\n", "[npc a]\ncitizen = yes\n[occasion x]\ncast = a 1 500 0\n",
+                               "[errand e]\nnpc = a\n", "[talk t]\non = auto\ndo = journey moon\n"};
+    for (const char* text : bad) { Script b; parse(text, "bad.quest", b, false); check(b); CHECK(!b.problems.empty()); }
+    // The names of the chapters are those the town knows her fame by.
+    CHECK(chapter_number("peru") == fame::Peru && chapter_number("greece") == fame::Greece && chapter_number("atlantis") == fame::Atlantis &&
+          chapter_number("hive") == fame::Hive && chapter_number("wall") == fame::GreatWall && chapter_number("vegas") == fame::Vegas &&
+          chapter_number("india") == fame::India && chapter_number("artifact") == fame::Artifact && chapter_number("before") == -1);
+    // Out of sight: behind her, far off, or behind a wall; never beside her.
+    using occasions::Sight;
+    occasions::View v; v.ex = 0; v.ez = 0; v.lz = 1; v.px = 0; v.pz = 1500;
+    CHECK(occasions::sight(v, 0, 3000) == Sight::Seen && occasions::sight(v, 0, -3000) == Sight::Seen);
+    CHECK(occasions::sight(v, 0, -9000) == Sight::Never && occasions::sight(v, 0, 95 * 1024) == Sight::Never);
+    CHECK(occasions::sight(v, 3000, 20000) == Sight::Walls && occasions::sight(v, 20000, 12000) == Sight::Walls && occasions::sight(v, 20000, 1000) == Sight::Never);
+}
+
+// She leaves the house: five looks, two doors. Watched or skipped at any moment she stands before the front door in the end,
+// and she never walks through a leaf that is still on its way.
+struct Leaving {
+    std::vector<std::string> seen, done;
+    double x = 0, z = 0, yaw = 0;
+    int y = 0, puts = 0;
+    void on_seen(const Talk& t) { seen.push_back(t.id); }
+    void on_cue_mark(const Talk&, bool, const Mark& m) { x = m.x; z = m.z; yaw = m.yaw; }
+    void on_action(const Talk&, const Action& a) {
+        done.push_back((a.kind == Action::kSet ? "+" : a.kind == Action::kClear ? "-" : a.kind == Action::kPut ? "put " : a.kind == Action::kNote ? "note " : "") + a.arg);
+        if (a.kind == Action::kPut) { x = a.x; z = a.z; y = int(a.y); yaw = a.deg; ++puts; }
+    }
+};
+static void way_out(const Talk& t, double least, double most, int shut);
+static void test_leaving() {
+    Script s;
+    load_dir(L"laras_home\\quests", L"en", s);
+    const int change = s.talk_index("change_for_town"), leave = s.talk_index("leave_house");
+    CHECK(change >= 0 && leave >= 0);
+    if (change < 0 || leave < 0) return;
+    const Talk& t = s.talks[leave];
+    CHECK(t.cues.size() == 5 && t.cuts.size() >= 5);
+    // Skipped from her change on, and from each of its cuts: the same end.
+    std::vector<std::string> end;
+    for (int from = 0; from < 2; ++from) {
+        Leaving q;
+        CHECK(skip_chain(s, from ? leave : change, 0, from != 0, -1, 0, q) == (from ? 1 : 2));
+        CHECK(q.puts == 1 && std::fabs(q.x - 74.3) < .01 && std::fabs(q.z - 41.7) < .01 && q.y == 2560 && q.yaw == 20);
+        for (const char* d : {"-study_shut"}) CHECK(std::find(q.done.begin(), q.done.end(), d) != q.done.end());
+        if (!from) for (const char* d : {"+town_clothes", "+front_shut", "+study_shut"}) CHECK(std::find(q.done.begin(), q.done.end(), d) != q.done.end());
+        CHECK(std::find(q.done.begin(), q.done.end(), "-front_shut") == q.done.end());
+    }
+    way_out(t, 12000, 18500, 1);
+    // Dressed for the mountain: the same, in two cuts, and the front door stays open behind her.
+    const int out = s.talk_index("expedition_out"), dressed = s.talk_index("leave_dressed"), first = s.talk_index("expedition_case");
+    CHECK(out >= 0 && dressed >= 0 && first >= 0);
+    if (out < 0 || dressed < 0 || first < 0) return;
+    Leaving q;
+    CHECK(skip_chain(s, first, 0, false, -1, 0, q) == 3 && std::fabs(q.x - 74.3) < .01 && std::fabs(q.z - 41.7) < .01 && q.y == 2560 && q.yaw == 20);
+    CHECK(std::find(q.done.begin(), q.done.end(), "+dressed") != q.done.end());
+    HomeWorld w;
+    w.flags = {"campaign", "prologue", "hired", "town_clothes", "door_open"};
+    w.items.insert(item_object("key1"));
+    CHECK(pick(s, 0, Trigger::kUse, "wardrobe", w) == first);
+    w.flags.insert("dressed");
+    CHECK(pick(s, 0, Trigger::kUse, "wardrobe", w) == dressed);     // broken off: it takes her out
+    w.seen_.insert("leave_dressed");
+    CHECK(pick(s, 0, Trigger::kUse, "wardrobe", w) != dressed);
+    way_out(s.talks[dressed], 10000, 13000, 0);
+}
+// One way out of the house, played tick by tick. shut: how the front door is in the end.
+static void way_out(const Talk& t, double least, double most, int shut) {
+    doors::Swing swing[doors::kDoors];
+    double length = 0;
+    for (size_t j = 0; j < t.cues.size(); ++j) {
+        for (const DoorMove& m : t.cues[j].doors) if (!m.ms) swing[m.which].rest(m.open);
+        if (t.cues[j].push >= 0) swing[t.cues[j].push].rest(false);
+        const StageCue& c = t.cues[j];
+        CHECK(c.put && !c.path.empty() && std::hypot(c.px - c.path[0].x, c.pz - c.path[0].z) < .001 && std::fabs(c.pyaw - c.path[0].yaw) < .1);
+        length += c.duration;
+        double nearest[2] = {1e9, 1e9};
+        for (int ms = 0; ms < c.duration; ms += 33) {
+            const Stroll walk = stroll(t.cues, int(j), ms);
+            int asked[doors::kDoors];                               // as house_tick.inl has it, by the same function
+            doors_asked(t.cues, int(j), ms, asked, doors::kDoors);
+            for (int d = 0; d < doors::kDoors; ++d) {
+                if (d == c.push) { swing[d].hold((std::max)(walk.on ? doors::pushed(d, walk.seconds) : 0.f, swing[d].share)); continue; }
+                if (asked[d] >= 0) swing[d].go(asked[d] != 0);
+                swing[d].tick(1 / 30.f);
+                bool open = false;                                  // she has opened it, and no picture since has shut it
+                for (size_t k = 0; k < j; ++k) {
+                    open = open || t.cues[k].push == d;
+                    for (const DoorMove& m : t.cues[k].doors) if (m.which == d) open = m.open;
+                }
+                if (open && c.doors.empty() && !swing[d].share) CHECK(!"a door she has opened is shut");
+            }
+            const double x = (walk.on ? walk.x : ms < c.path.back().ms ? c.path.front().x : c.path.back().x) * 1024, z = (walk.on ? walk.z : c.path.front().z) * 1024;
+            for (int d = 0; d < doors::kDoors; ++d) for (int leaf = 0; leaf < 2; ++leaf) {
+                const doors::Turn at = doors::turn(doors::kDoor[d], leaf, swing[d].share);
+                const double ux = x - at.at.x, uz = z - at.at.z, w = doors::kDoor[d].leaf[leaf].width;
+                const double along = (std::min)(w, (std::max)(0., ux * at.a.x + uz * at.a.z));
+                nearest[d] = (std::min)(nearest[d], std::hypot(ux - along * at.a.x, uz - along * at.a.z));
+            }
+        }
+        // Her palms and the wood: neither a hand's breadth apart nor one through the other while she pushes.
+        if (c.push >= 0) {
+            const doors::Door& door = doors::kDoor[c.push];
+            const double middle = .5 * (door.leaf[0].z + door.leaf[1].z), wood = door.leaf[0].x - door.leaf[0].thick;
+            CHECK(std::fabs(c.pz * 1024 - middle) < 3 && std::fabs(wood - c.px * 1024 - 520) < 6);
+            for (int f = lara_walk::kTouch; f <= lara_walk::kLeave; f += 6) {
+                const doors::Turn at = doors::turn(door, 0, doors::pushed(c.push, double(f) / lara_walk::kRate));
+                // the inner face of the leaf, 120 units beside the middle
+                const doors::P3 face = at.at - at.d * door.leaf[0].thick;
+                const double along = (middle - 120 - face.z) / at.a.z, x = face.x + along * at.a.x;
+                CHECK(std::fabs(x - (wood + lara_walk::kPalms[f] * .1)) < 26);
+            }
+            CHECK(doors::pushed(c.push, 1.) == 0 && doors::pushed(c.push, 6.) > .97f);
+            for (double sec = 0, was = 0; sec < 6; sec += .01) { const float now = doors::pushed(c.push, sec); CHECK(now >= was - 1e-6 && now <= 1 && now - was < .03); was = now; }
+        }
+        const bool study = c.push == doors::kStudy, front = c.push == doors::kFront || (c.slate > 43 && c.pz == 40);
+        if (study || front) printf("    leaving, slate %d: %.0f units from her middle to the nearest leaf\n", c.slate, nearest[study ? 0 : 1]);
+        if (study || front) CHECK(nearest[study ? 0 : 1] > (c.push >= 0 ? 100 : 170));      // half her shoulders and a hand's breadth; with her hands on it, half her shoulders
+    }
+    CHECK(length >= least && length <= most);
+    // A cue that shuts what an earlier one has opened is obeyed at its time, not at the end of the scene.
+    for (size_t j = 0; j < t.cues.size(); ++j) for (const DoorMove& m : t.cues[j].doors) if (m.ms) {
+        int asked[doors::kDoors];
+        doors_asked(t.cues, int(j), m.ms - 1, asked, doors::kDoors);
+        CHECK(asked[m.which] == !m.open);
+        doors_asked(t.cues, int(j), m.ms, asked, doors::kDoors);
+        CHECK(asked[m.which] == int(m.open));
+    }
+    // When she is the player's, the second bay of the coach house (74.625 46.8, its nose at 45.9) is in the picture, and not behind her.
+    {
+        const Mark& e = t.cues.back().path.back();
+        const double r = e.yaw * 3.14159265 / 180, ex = e.x - 1.22 * std::sin(r), ez = e.z - 1.22 * std::cos(r);
+        const auto side = [&](double x, double z) { return std::atan2(x - ex, z - ez) * 180 / 3.14159265 - e.yaw; };
+        const double left = side(74.625 - .35, 45.9), right = side(74.625 + .35, 45.9), hers = std::atan2(.185, 1.22) * 180 / 3.14159265;
+        printf("    the player's first look: the car %.0f to %.0f degrees, she %.0f to %.0f\n", left, right, -hers, hers);
+        CHECK(left > -28 && right < -hers + 3);
+    }
+    CHECK((shut ? swing[doors::kFront].share == 0 : swing[doors::kFront].share > .97f) && (!shut || swing[doors::kStudy].share == 1));
+    printf("    leaving the house: %.1f seconds\n", length / 1000);
+}
+
+// The twelve stories, played in every order a player can think of: whoever begins one can end it, from wherever he stands.
+struct Told { std::set<std::string> flags, seen; bool operator<(const Told& o) const { return flags != o.flags ? flags < o.flags : seen < o.seen; } };
+struct ToldWorld : World {
+    const Told* t = nullptr;
+    bool flag(const std::string& n) const override { return n == "contract" || n == "prologue" || n == "door_open" || !n.compare(0, 4, "car_") || t->flags.count(n) != 0; }     // (the main line gives them, and the town)
+    bool has(int) const override { return false; }
+    bool seen(const std::string& n) const override { return t->seen.count(n) != 0; }
+};
+static bool could_hold(const std::vector<Cond>& when, const World& w, bool* waits = nullptr) {       // but for how things are just now, which she can wait for
+    std::vector<Cond> firm;
+    for (const Cond& c : when) if (c.kind != Cond::kIs) firm.push_back(c); else if (waits) *waits = true;
+    return holds(firm, w);
+}
+// The call: a film when there is one, else the long scene at the study's door; either way she is told where to go, once.
+static void test_telephone() {
+    for (const wchar_t* lang : {L"en", L"ko"}) {
+        Script s;
+        load_dir(L"laras_home\\quests", lang, s);
+        const int film_ = s.talk_index("telephone"), call = s.talk_index("natla_call");
+        CHECK(film_ >= 0 && call >= 0);
+        if (film_ < 0 || call < 0) return;
+        const Talk &f = s.talks[size_t(film_)], &c = s.talks[size_t(call)];
+        HomeWorld w;
+        w.flags = {"campaign", "prologue"};
+        CHECK(pick(s, 0, Trigger::kAuto, "", w) == film_ && f.lines.empty() && f.actions.size() == 1 + c.actions.size() && f.actions[0].kind == Action::kFilm && f.actions[0].arg == "study");
+        for (size_t i = 0; i < c.actions.size(); ++i) CHECK(f.actions[i + 1].kind == c.actions[i].kind && f.actions[i + 1].arg == c.actions[i].arg && f.actions[i + 1].text == c.actions[i].text);
+        w.seen_.insert("telephone");                            // no film was shown: nothing of it is done
+        CHECK(pick(s, 0, Trigger::kAuto, "", w) != film_ && pick(s, 0, Trigger::kEnter, "study_exit", w) == call);
+        w.flags.insert("called");                               // one was
+        CHECK(pick(s, 0, Trigger::kEnter, "study_exit", w) != call && pick(s, 0, Trigger::kCall, "home", w) < 0);
+        w.flags.insert("town_clothes"); w.flags.insert("door_open");                                    // at the wardrobe: still nobody rings
+        CHECK(pick(s, 0, Trigger::kCall, "home", w) < 0);
+        w.flags.insert("hired"); w.flags.insert("contract");      // back from town
+        CHECK(pick(s, 0, Trigger::kCall, "home", w) == s.talk_index("wrong_0"));
+    }
+}
+// What films mark in the story: taken back where nobody has gone, kept where she has been, and brought home when she was away.
+static void test_marks_of_films() {
+    const auto flags_of = [](std::set<std::string> flags, std::set<int> been) {
+        for (const FilmFlag& m : unearned(flags, [&](int level) { return been.count(level) != 0; })) flags.erase(m.flag);
+        return flags;
+    };
+    using Set = std::set<std::string>;
+    const Set both = {"called", "gate_open", "pierre_left", "bike_fished"};
+    CHECK(flags_of(both, {}) == (Set{"called", "gate_open"}));                                  // watched from the menu, at Home
+    CHECK(flags_of(both, {0, 1, 2, 3, 4}) == (Set{"called", "gate_open"}));                     // she has done Peru, no more
+    CHECK(flags_of(both, {1, 5}) == (Set{"called", "gate_open", "pierre_left"}));               // she stood in the Folly
+    CHECK(flags_of(both, {1, 7}) == (Set{"called", "gate_open", "pierre_left"}));
+    CHECK(flags_of(both, {5, 9, 10, 12}) == (Set{"called", "gate_open", "pierre_left"}));       // Egypt is not the island
+    CHECK(flags_of(both, {13}) == (Set{"called", "gate_open", "bike_fished"}));
+    CHECK(flags_of(both, {5, 13}) == both);                                                     // both rightly: nothing changes
+    CHECK(flags_of({"called"}, {5, 13}) == (Set{"called"}));                                    // and nothing is given
+    // Every film that marks the story is in the table, with the stage it plays before; what is said because of it is there.
+    Script s;
+    load_dir(L"laras_home\\quests", L"en", s);
+    size_t found = 0;
+    for (const FilmFlag& m : kFilmFlags) {
+        CHECK(!*m.heard || s.talk_index(m.heard) >= 0);
+        bool asked = false;
+        for (const Occasion& o : s.occasions) for (const Cond& c : o.when) asked = asked || (c.kind == Cond::kFlag && c.arg == m.flag);
+        for (const Talk& t : s.talks) for (const Cond& c : t.when) asked = asked || (c.kind == Cond::kFlag && c.arg == m.flag);
+        CHECK(asked);
+    }
+    std::wstring dir = GetFileAttributesW(L"laras_home\\films") != INVALID_FILE_ATTRIBUTES ? L"laras_home\\films\\" : L"..\\laras_home\\films\\";
+    WIN32_FIND_DATAW d;
+    const HANDLE h = FindFirstFileW((dir + L"*.film").c_str(), &d);
+    CHECK(h != INVALID_HANDLE_VALUE);
+    if (h != INVALID_HANDLE_VALUE) do {
+        FILE* f = nullptr;
+        if (_wfopen_s(&f, (dir + d.cFileName).c_str(), L"rb") || !f) { CHECK(false); continue; }
+        char line[1024], place[64] = "", flag[64];
+        while (fgets(line, sizeof line, f)) {
+            if (!strncmp(line, "plays stage ", 12)) sscanf_s(line + 12, "%63s", place, unsigned(sizeof place));
+            if (strncmp(line, "sets flag ", 10) || sscanf_s(line + 10, "%63s", flag, unsigned(sizeof flag)) != 1) continue;
+            const FilmFlag* m = nullptr;
+            for (const FilmFlag& k : kFilmFlags) if (!strcmp(k.flag, flag)) m = &k;
+            int level = -1;
+            for (const film::Place& p : film::k_places) if (!strcmp(p.place, place)) level = p.before;
+            if (!m || m->from != level) printf("FAIL %ls marks %s before level %d: not so in quest_away.h\n", d.cFileName, flag, level);
+            CHECK(m && m->from == level);
+            ++found;
+        }
+        fclose(f);
+    } while (FindNextFileW(h, &d));
+    if (h != INVALID_HANDLE_VALUE) FindClose(h);
+    CHECK(found == sizeof kFilmFlags / sizeof *kFilmFlags);
+    // She sails, the film plays on the way, she saves out there, and comes home: it is still marked.
+    Away a;
+    a.set = a.watched = true;
+    a.flags = {"called", "hired"};
+    a.seen = {"second_class"};
+    a.flags.insert("pierre_left");
+    const Away b = unpack(pack(a));
+    CHECK(b.set && b.watched && b.flags == a.flags && b.seen == a.seen && !b.back);
+    const Away old = unpack("w0\nfcalled\nshill_call\n");                                     // a save from before
+    CHECK(old.set && !old.watched && old.flags == (Set{"called"}) && old.seen == (Set{"hill_call"}));
+    CHECK(pack(Away()).empty() && !unpack("").set);
+    Away peru;                                                                                  // a game begun in Peru has no Home to remember, but the film
+    peru.flags.insert("bike_fished");
+    peru = unpack(pack(peru));
+    CHECK(!peru.set && peru.flags.count("bike_fished"));
+    begun_in_peru(peru);
+    CHECK(peru.set && peru.watched && peru.flags.count("bike_fished") && peru.flags.count("gate_open") && peru.flags.size() == 7);
+}
+// Geoffrey's brother: once, only if he was the one hired and the mines are behind her, and then never again.
+static void test_second_class() {
+    for (const wchar_t* lang : {L"en", L"ko"}) {
+        Script s;
+        load_dir(L"laras_home\\quests", lang, s);
+        const int t = s.talk_index("second_class"), k = s.npc_index("porter");
+        CHECK(t >= 0 && k >= 0);
+        if (t < 0 || k < 0) return;
+        HomeWorld w;
+        w.flags = {"campaign", "prologue", "called", "briefed", "town_clothes", "door_open", "hired", "contract", "hired_geoffrey"};
+        const auto there = [&](int day, double hour) { return occasions::today(s, 0, Moment{day, day, hour}, w)[size_t(k)].on(); };
+        int days = 0;
+        for (int d = 0; d < 365; ++d) days += there(d, 11);
+        CHECK(!days && pick(s, 0, Trigger::kTalk, "porter", w) != t);
+        w.flags.insert("mines_done");
+        for (int d = 0; d < 365; ++d) days += there(d, 11);
+        CHECK(days > 240 && days < 262 && !there(10, 20) && pick(s, 0, Trigger::kTalk, "porter", w) == t);
+        w.seen_.insert("second_class");
+        for (int d = 0; d < 365; ++d) if (there(d, 11)) CHECK(false);
+        CHECK(pick(s, 0, Trigger::kTalk, "porter", w) < 0);
+        w.seen_.clear(); w.flags.erase("hired_geoffrey"); w.flags.insert("hired_callum");
+        CHECK(pick(s, 0, Trigger::kTalk, "porter", w) != t && !there(10, 11));
+        CHECK(s.talks[size_t(t)].lines.size() == 3 && s.talks[size_t(t)].actions.empty());
+    }
+}
+// Whom Lara rings up herself is heard out of a receiver, and nobody who stands beside her is.
+static void test_rung_up() {
+    Script s;
+    load_dir(L"laras_home\\quests", L"en", s);
+    std::map<std::string, std::string> r;
+    for (const Talk& t : s.talks) if (!t.rings.empty()) r[t.id] = t.rings;
+    CHECK(r == (std::map<std::string, std::string>{{"ninth_2", "solveig"}, {"clarinet_2", "roz"}}));
+}
+// By night at the plots: from behind the shed (laras_home/city/allotment.py prints that place) she hears him, and nobody else is heard so far off.
+static void test_behind_the_shed() {
+    Script s;
+    load_dir(L"laras_home\\quests", L"en", s);
+    const int t = s.talk_index("beans_2"), k = s.npc_index("fallow");
+    CHECK(t >= 0 && k >= 0);
+    double x = 0, z = 0;
+    for (const Occasion& o : s.occasions) if (o.id == "waterer") for (const Cast& c : o.cast) if (c.npc == "fallow") { x = c.x; z = c.z; }
+    const double metres = std::hypot(x - 32.53, z - 905.05) * 1024 / 434;
+    printf("    behind the shed: %.1f metres from him, she hears %.1f\n", metres, t < 0 ? 0. : s.talks[size_t(t)].ear);
+    if (t >= 0) CHECK(metres + .8 < s.talks[size_t(t)].ear);
+    for (const Talk& q : s.talks) if (q.id != "beans_2") CHECK(q.ear == 6.5);
+}
+// Christmas in Kingsmere, and the four in the country who come out after her.
+static void test_days_and_givers() {
+    Script s;
+    load_dir(L"laras_home\\quests", L"en", s);
+    HomeWorld w;
+    auto at = [&](const char* id, int day, double hour) { const int k = s.occasion_index(id); CHECK(k >= 0); return k >= 0 && due(s.occasions[size_t(k)], Moment{day, day, hour}, w); };
+    // Thursday, 25 December; Friday, 26 December; Wednesday, 1 January. The week before and after they come as ever.
+    CHECK(!at("apples", 358, 9) && at("apples", 351, 9) && !at("turnips", 0, 10) && at("turnips", 7, 10) && !at("antiquities", 359, 11) && !at("turnips", 358, 10) && !at("turnips", 359, 10));
+    CHECK(!at("apples", 358 - 7 * 30, 9));                       // the end of May: no russets
+    for (const Occasion& o : s.occasions) if (o.days && !(o.days >> 7 & 1)) for (const int day : {0, 86, 358, 359}) CHECK(!due(o, Moment{day, day, 12}, w));
+    CHECK(at("mooring", 358, 12));                              // what goes by no weekday does not stop for Christmas
+    const struct { const char *who, *first, *last, *near_; } four[] = {{"colin", "downs_wend_1", "downs_wend_3", "mill_track"}, {"bram", "downs_pippin_1", "downs_pippin_3", "orchard_track"},
+                                                                       {"amina", "downs_bell_1", "downs_bell_3", "light_track"}, {"desmond", "downs_watch_1", "downs_watch_3", "ridge_track"}};
+    for (const auto& q : four) {
+        w = HomeWorld();
+        const int k = s.npc_index(q.who), near_ = s.occasion_index(q.near_);
+        CHECK(k >= 0 && near_ >= 0);
+        if (k < 0 || near_ < 0) continue;
+        for (int d = 0; d < 7; ++d) { const auto r = occasions::today(s, 0, Moment{100 + d, 100 + d, 12}, w); CHECK(r[size_t(k)].on() && r[size_t(k)].occasion != near_); }      // any day of the week
+        w.seen_.insert(q.first);
+        for (double hour : {3., 12., 23.}) CHECK(occasions::today(s, 0, Moment{101, 101, hour}, w)[size_t(k)].occasion == near_);
+        const Cast& c = s.occasions[size_t(near_)].cast[0];
+        CHECK(c.placed && c.has_y && c.z < 488);                 // on the level's own ground (occasions.inl, country)
+        w.seen_.insert(q.last);
+        CHECK(occasions::today(s, 0, Moment{101, 101, 12}, w)[size_t(k)].occasion != near_);
+    }
+}
+static void test_stories() {
+    Script s;
+    load_dir(L"laras_home\\quests", L"en", s);
+    size_t stories = 0, states = 0;
+    std::set<std::string> everybody;
+    for (const Errand& e : s.errands) {
+        if (e.file != "errands.quest") continue;
+        ++stories;
+        const std::string stem = e.steps[0].substr(0, e.steps[0].find('_') + 1);
+        std::vector<int> talks;
+        for (size_t i = 0; i < s.talks.size(); ++i) if (s.talks[i].file == e.file && s.talks[i].id.compare(0, stem.size(), stem) == 0) talks.push_back(int(i));
+        CHECK(talks.size() >= e.steps.size() && e.steps.size() >= 3);
+        // Somebody is there to be spoken to: an occasion has him, he follows, or he goes about his own day.
+        auto there = [&](const std::string& who, const World& w) {
+            const int k = s.npc_index(who);
+            if (k < 0) return false;
+            const Npc& n = s.npcs[k];
+            if (!n.follows.empty() && w.flag(n.follows)) return true;
+            for (const Walk& q : s.walks) if (q.npc == who && could_hold(q.when, w)) return true;
+            for (const Occasion& o : s.occasions) for (const Cast& c : o.cast)
+                if (c.npc == who && could_hold(o.when, w)) return true;
+            return !n.guest && !n.called.empty();
+        };
+        std::set<std::string> company;                        // whom the story puts into the town, in some situation of it
+        std::map<Told, std::vector<Told>> graph;
+        std::vector<Told> todo = {Told()};
+        graph[Told()];
+        auto play = [&](Told q, int ti) {
+            for (int depth = 0; ti >= 0 && depth < 9; ++depth) {
+                const Talk& t = s.talks[ti];
+                ti = -1;
+                q.seen.insert(t.id);
+                for (const Action& a : t.actions) {
+                    if (a.kind == Action::kSet) q.flags.insert(a.arg);
+                    if (a.kind == Action::kClear) q.flags.erase(a.arg);
+                    if (a.kind == Action::kPlay) ti = s.talk_index(a.arg);
+                }
+            }
+            return q;
+        };
+        while (!todo.empty() && graph.size() < 60000) {
+            const Told at = todo.back();
+            todo.pop_back();
+            ToldWorld w;
+            w.t = &at;
+            for (const Npc& n : s.npcs) if (n.file == e.file && !company.count(n.id) && there(n.id, w)) company.insert(n.id);
+            std::vector<Told> next;
+            std::set<std::pair<int, std::string>> taken;          // of one place and trigger the first in the file has it, unless it waits for the weather
+            for (int i : talks) {
+                const Talk& t = s.talks[i];
+                const auto who = std::make_pair(int(t.on), t.on == Trigger::kAuto ? t.id : t.target);
+                if (taken.count(who)) continue;
+                bool waits = false;
+                if ((t.once || t.on == Trigger::kAuto) && w.seen(t.id)) continue;
+                if (!could_hold(t.when, w, &waits)) continue;
+                if ((t.on == Trigger::kTalk || t.on == Trigger::kHear) && !there(t.target, w)) continue;
+                if (!waits) taken.insert(who);
+                next.push_back(play(at, i));
+            }
+            for (const Walk& q : s.walks) if (q.id.compare(0, stem.size() - 1, stem, 0, stem.size() - 1) == 0 && !w.flag(q.over) && could_hold(q.when, w)) { Told n = at; n.flags.insert(q.over); next.push_back(n); }
+            for (const Strain& q : s.watches) if (q.id.compare(0, stem.size() - 1, stem, 0, stem.size() - 1) == 0 && !w.flag(q.over) && could_hold(q.when, w)) { Told n = at; n.flags.insert(q.over); next.push_back(n); }
+            for (const char* call : {"lamps", "clarinet", "wrong"}) if (at.flags.count(std::string("phone_") + call)) { Told n = at; n.flags.erase(std::string("phone_") + call); n.flags.insert(std::string("phone_") + call + "_told"); next.push_back(n); }
+            for (const Told& n : next) { graph[at].push_back(n); if (!graph.count(n)) { graph[n]; todo.push_back(n); } }
+        }
+        states += graph.size();
+        everybody.insert(company.begin(), company.end());
+        // Backwards from the ends.
+        std::map<Told, std::vector<const Told*>> back;
+        std::vector<const Told*> good;
+        std::set<const Told*> fine;
+        for (const auto& g : graph) {
+            ToldWorld w;
+            w.t = &g.first;
+            if (errand_step(e, w) == int(e.steps.size())) { good.push_back(&g.first); fine.insert(&g.first); }
+            for (const Told& n : g.second) back[n].push_back(&g.first);
+        }
+        const size_t ends = good.size();
+        while (!good.empty()) {
+            const Told* q = good.back();
+            good.pop_back();
+            for (const Told* p : back[*q]) if (fine.insert(p).second) good.push_back(p);
+        }
+        size_t lost = 0;
+        for (const auto& g : graph) if (!fine.count(&g.first)) {
+            if (!lost++) {
+                printf("FAIL %s: no way on from here:", e.id.c_str());
+                for (const auto& f : g.first.flags) printf(" %s", f.c_str());
+                printf(" |");
+                for (const auto& f : g.first.seen) printf(" %s", f.c_str());
+                printf("\n");
+            }
+        }
+        if (lost || !ends) { printf("FAIL %s: %zu of %zu situations lead nowhere, %zu ends\n", e.id.c_str(), lost, graph.size(), ends); ++g_fail; }
+        // What it has set in motion has come to rest at its end: nobody follows her for ever, no clock runs.
+        for (const auto& g : graph) {
+            ToldWorld w;
+            w.t = &g.first;
+            if (errand_step(e, w) < int(e.steps.size()) || !g.second.empty()) continue;
+            for (const Npc& n : s.npcs) if (n.file == e.file && !n.follows.empty()) CHECK(!w.flag(n.follows));
+            for (const Strain& q : s.watches) CHECK(!could_hold(q.when, w) || w.flag(q.over));
+            CHECK(!w.flag(e.id + "_on"));
+        }
+        printf("    %s: %zu talks, %zu situations, %zu ends\n", e.id.c_str(), talks.size(), graph.size(), ends);
+    }
+    CHECK(stories == 13);
+    for (const Npc& n : s.npcs) if (n.file == "errands.quest" && n.guest && !everybody.count(n.id)) { printf("FAIL %s is in no story\n", n.id.c_str()); ++g_fail; }
+    printf("    %zu stories, %zu situations\n", stories, states);
+}
+
+// The real calendar, hour by hour for a year, in four moments of the story.
+static void test_year_of_guests() {
+    Script s;
+    load_dir(L"laras_home\\quests", L"en", s);
+    if (s.occasions.empty()) { CHECK(false); return; }
+    HomeWorld worlds[5];
+    worlds[0].flags = {"campaign", "prologue"};
+    worlds[1].flags = {"campaign", "prologue", "called", "briefed", "town_clothes", "door_open"};
+    worlds[2].flags = {"campaign", "tr1_complete", "gate_open", "hired", "called", "briefed", "door_open"}; worlds[2].chapters = 0xF;
+    worlds[3] = worlds[2]; worlds[3].chapters = 0xFFFFFFu;
+    for (const char* e : {"wend", "pippin", "bell", "watch"}) worlds[3].flags.insert(std::string("errand_") + e);
+    worlds[4] = worlds[1]; worlds[4].flags.insert("hired");
+    std::set<std::string> met;
+    std::map<int, int> most;                                    // of one object at a time
+    for (int n = 0; n < 5; ++n) {
+        long sum = 0, by_day = 0, hours = 0;
+        int top = 0, empty = 0, stories = 0, crowd = 0;
+        for (int day = 0; day < 365; ++day) for (int h = 0; h < 24; ++h) {
+            const auto roles = occasions::today(s, 0, Moment{day, day, h + .5}, worlds[n]);
+            std::map<int, int> same;
+            std::vector<std::pair<double, double>> at;
+            int here = 0, told = 0;
+            for (size_t k = 0; k < roles.size(); ++k) if (roles[k].on()) {
+                const Cast& c = s.occasions[roles[k].occasion].cast[roles[k].cast];
+                met.insert(s.npcs[k].id);
+                if (!c.placed) continue;                        // the church has its own
+                if (s.npcs[k].file == "errands.quest") ++told; else ++here;       // the guests have their figures in the level; the stories' people are the city's
+                const int o = s.npcs[k].object;
+                most[o] = (std::max)(most[o], ++same[o]);
+                for (const auto& p : at) if (std::hypot(p.first - c.x, p.second - c.z) < .7) { printf("FAIL two on one spot: %s, day %d hour %d\n", s.npcs[k].id.c_str(), day, h); ++g_fail; }
+                at.push_back({c.x, c.z});
+            }
+            sum += here; top = (std::max)(top, here); ++hours;
+            stories = (std::max)(stories, told);
+            for (const auto& p : at) { int round = 0; for (const auto& q : at) round += std::hypot(p.first - q.first, p.second - q.second) < 48; crowd = (std::max)(crowd, round); }
+            if (h >= 10 && h < 17) { by_day += here; empty += !here; }
+        }
+        printf("    world %d: %.1f guests at a time over the year, %.1f between ten and five, %d at most, %d daytime hours with nobody\n",
+               n, double(sum) / hours, double(by_day) / (365 * 7), top, empty);
+        printf("             and %d people of the stories at most; %d within one walk of each other\n", stories, crowd);
+        CHECK(top <= 18 && top + stories <= 32 && crowd <= 12);           // the crowd steers round 32 of them at most (occasions.inl, life_guests)
+    }
+    for (const Npc& n : s.npcs) if (n.guest && n.file != "errands.quest" && !met.count(n.id)) {      // (test_stories looks after its own)
+         printf("FAIL %s never comes to town\n", n.id.c_str()); ++g_fail; }
+    for (const auto& m : most) if (m.second > 1) printf("    object %d: %d at a time\n", m.first, m.second);
+}
+
+static void test_stage_frame() {
+    using stage_set::Frame;
+    const Frame f = Frame::of(1000, 2370, 5000, 90);            // she looks along +x: her right is -z
+    const auto p = f.at(100, 380, 900);
+    CHECK(std::fabs(p.x - 1900) < .1 && std::fabs(p.y - 1990) < .1 && std::fabs(p.z - 4900) < .1);
+    float r = 0, a = 0;
+    f.own(0, -36, 90 * 3.14159265f / 180, r, a);                // 36 to her right
+    CHECK(std::fabs(r - 36) < .1 && std::fabs(a) < .1);
+    f.own(-36, 0, 90 * 3.14159265f / 180, r, a);
+    CHECK(std::fabs(r) < .1 && std::fabs(a + 36) < .1);
+    const Frame o = Frame::of(0, 2560, 0, 0);
+    CHECK(o.right().x == 1 && o.ahead().z == 1 && std::fabs(o.at(5, 0, 7).x - 5) < .01 && std::fabs(o.at(5, 0, 7).z - 7) < .01);
 }
 
 static void test_quest_memory(){
@@ -410,6 +1099,12 @@ static void test_fade() {
     u.fade_to = 0;
     u.fade_len = 0;
     CHECK(quest_ui_fade(u, 1000) == 0.0f);
+    u.blink_ms = 2000;                                  // a blink: black at once, and gone by itself
+    CHECK(quest_ui_fade(u, 1999) == 0.0f && std::fabs(quest_ui_fade(u, 2000 + BLINK_DARK / 2) - 0.5f) < 0.01f);
+    CHECK(quest_ui_fade(u, 2000 + BLINK_DARK) == 1.0f && quest_ui_fade(u, 2000 + BLINK_LIGHTER) == 1.0f);
+    CHECK(quest_ui_fade(u, 2000 + BLINK_OVER) == 0.0f && quest_ui_fade(u, 99999) == 0.0f && BLINK_OVER <= 280);
+    u.fade_to = 1;                                      // a talk's own black is not made lighter by it
+    CHECK(quest_ui_fade(u, 2000 + BLINK_OVER - 1) == 1.0f);
 }
 
 static void test_view() {
@@ -543,7 +1238,7 @@ static int check_dir(const char* dir, const char* lang) {
         printf("[talk %s]%s%s\n", t.id.c_str(), t.prompt.empty() ? "" : " prompt: ", narrow(t.prompt).c_str());
         for (const auto& l : t.lines) printf("  %s: %s\n", l.speaker.c_str(), narrow(l.text).c_str());
     }
-    return s.problems.empty() ? 0 : 1;
+    return s.problems.empty() && !hurried(s) ? 0 : 1;
 }
 
 static void test_places_routes_look() {
@@ -682,7 +1377,7 @@ static void test_home_objectives() {
     FakeWorld w;
     bool key=false, guns=false;
     objectives::Page p;
-    std::set<std::string> targets;
+    std::set<std::string> targets, away;
     auto update = [&]() {
         p = {};
         targets.clear();
@@ -690,7 +1385,7 @@ static void test_home_objectives() {
             CHECK(p.count < objectives::capacity);
             CHECK(targets.insert(id).second);
             if (p.count < objectives::capacity) p.pins[p.count++].goal=goal;
-        });
+        },[&](const char* id) { return away.count(id) != 0; });
     };
     update();
     CHECK(p.count==0);
@@ -703,7 +1398,11 @@ static void test_home_objectives() {
     w.flags.insert("town_clothes");
     w.flags.insert("door_open");
     update();
-    CHECK(p.pins[0].goal==Goal::Inn && targets.count("villager") && !targets.count("punk"));
+    CHECK(p.pins[0].goal==Goal::Inn && targets.count("kettle_door") && targets.count("villager") && !targets.count("punk") && !p.absent);
+    away={"villager","monk","mayor"};                           // not in town today: counted, but without a pin
+    update();
+    CHECK(p.absent==3 && !targets.count("villager") && !targets.count("mayor") && targets.count("butler"));
+    away.clear();
     w.flags.insert("briefed");
     update();
     CHECK(p.pins[0].goal==Goal::Callum && p.pins[1].goal==Goal::Geoffrey && targets.count("porter"));
@@ -732,7 +1431,10 @@ static void test_home_objectives() {
     w.flags.insert("casting");
     w.seen_.insert("villager_4");
     update();
-    CHECK(p.pins[0].goal==Goal::Cave && targets.count("foreman") && targets.count("winston"));
+    CHECK(p.pins[0].goal==Goal::Cave && !targets.count("foreman") && targets.count("winston"));     // the way to him goes down only
+    w.seen_.insert("flight");
+    update();
+    CHECK(p.pins[0].goal==Goal::Cave && targets.count("foreman"));
     CHECK(!targets.count("villager"));
     w.seen_.insert("winston_casting");
     for (auto id: objectives::cast) w.seen_.insert(id);
@@ -781,6 +1483,33 @@ static void test_home_campaign() {
     CHECK(stride_frame(walk,1,500,true)==512./22.);
     CHECK(stride_frame(walk,2,0,false)==0);
     CHECK(stride_frame(walk,1,1500,false)<0);
+    // Cut off while she gets going: still her pace.
+    std::vector<StageCue> brief(1);
+    brief[0].slate=5; brief[0].duration=1900;
+    double some=0;
+    for(int k=0;k<=108;++k)some=lara_walk::kIn[k]*.1;               // 0.9 s of it
+    brief[0].path={{0,0,0,90},{1000,0,0,90},{1900,some/1024,0,90}};
+    CHECK(std::fabs(stroll(brief,0,1300).haste-1)<.03 && std::fabs(stroll(brief,0,1899).x*1024-some)<6);
+    // Her own walk: over two lines of a shot, out of a stand and into one.
+    std::vector<StageCue> way(3);
+    way[0].slate=way[1].slate=18; way[2].slate=19;
+    way[0].duration=2500; way[1].duration=6000; way[2].duration=2000;
+    way[0].path={{0,0,0,90},{1000,0,0,90},{2500,.55,0,90}};
+    way[1].path={{0,.55,0,90},{4000,2.1,0,90},{6000,2.1,0,90}};
+    CHECK(!stroll(way,0,999).on && !stroll(way,1,4000).on && !stroll(way,2,0).on && !stroll(way,3,0).on);
+    double before=0,leap=0;
+    int in=0,loop=0,out=0;
+    for(int ms=1000;ms<6500;++ms){
+        const auto s=ms<2500?stroll(way,0,ms):stroll(way,1,ms-2500);
+        CHECK(s.on && s.z==0 && s.x>=before-1e-9);
+        leap=(std::max)(leap,s.x-before);
+        before=s.x;
+        in+=s.now.clip==lara_walk::In;loop+=s.now.clip==lara_walk::Loop;out+=s.now.clip==lara_walk::Out;
+    }
+    CHECK(stroll(way,0,1000).x==0 && std::fabs(before-2.1)<.002 && in>800 && loop>1000 && out>800);
+    CHECK(in+loop+out==5500);
+    printf("    her walk: %.1f units at most from one millisecond to the next, haste %.2f\n",leap*1024,stroll(way,0,1500).haste);
+    CHECK(leap*1024<4.5);           // one frame of the start and the stop: 120 a second
     Script broken;
     parse("[talk call]\non = auto\ncamera = portrait\ncue = 4 1500 0 phone rain -\n"
           "mark = 12 48 48 0\npeer = 0 38 45 0\nmark = 2000 0 0 0\n"
@@ -932,6 +1661,135 @@ static void test_home_campaign() {
     CHECK(s.depart(Exit::caves, true) && s.returned(1) == Exit::caves && !s.consumeCafe());
 }
 
+// Somebody at her side, somebody ahead of her, a cake on the seat, a watchman.
+static void test_company() {
+    using namespace errand;
+    const Pace old = {.95f, 1.4f, 0};
+    auto at = [](float x, float y, float z) { return P3{x * kMetre, y * kMetre, z * kMetre}; };
+    Trail t;
+    Companion c;
+    c.put(at(1.4f, 0, 0), 0);
+    P3 her = at(0, 0, 0);
+    float most = 0;
+    for (int i = 0; i < 30 * 40; ++i) {                     // she walks round a corner at 1.3 m/s; an old man keeps up by hurrying
+        const float s = i * kTick * 1.3f;
+        her = s < 20 ? at(0, 0, s) : at(s - 20, 0, 20);
+        t.add(her);
+        const P3 was = c.p;
+        c.step(t, her, old);
+        most = (std::max)(most, flat(c.p, her));
+        CHECK(flat(was, c.p) <= 1.4f * kTick * 1.6f);
+    }
+    printf("    company: %.1f m behind at most, %.2f at the end, gait %d, yaw %.3f, %d %d\n", most, flat(c.p, her), int(c.gait), c.yaw, int(c.joined), int(c.stuck));
+    CHECK(c.joined && !c.stuck && most < 7 && flat(c.p, her) > 1.2f && std::fabs(std::remainder(c.yaw - 1.5708f, 6.2832f)) < .1f);
+    CHECK(c.p.z > 19.5f * kMetre);                          // round the corner, not across it
+    for (int i = 0; i < 30 * 8; ++i) { t.add(her); c.step(t, her, old); }
+    CHECK(c.gait == Gait::Stands && flat(c.p, her) > 1.f && flat(c.p, her) < 1.8f && std::fabs(std::remainder(c.yaw - toward(c.p, her), 6.2832f)) < .1f);
+    // She climbs a wall: he stops at its foot. When she is down again beyond it he is still there.
+    const P3 foot = her;
+    for (int i = 1; i < 90; ++i) { her = at(32 + i * .05f, -2.5f, 20); t.add(her); c.step(t, her, old); }
+    CHECK(c.stuck && c.gait == Gait::Stands && flat(c.p, foot) < .4f && c.behind_by(t) > 3);
+    c.behind(t, 0);
+    CHECK(!c.stuck && std::fabs(c.p.y - her.y) < 1);
+    // With somebody who can run nobody has to wait long.
+    Companion lad;
+    lad.put(her, 0);
+    for (int i = 0; i < 30 * 12; ++i) { her.x += 4.4f * kTick * kMetre; t.add(her); lad.step(t, her, {1.3f, 2.1f, 4.6f}); }
+    CHECK(lad.gait == Gait::Runs && flat(lad.p, her) < 14);
+    Trail far_;
+    for (int i = 0; i < 30000; ++i) far_.add(at(i * .1f, 0, 0));
+    CHECK(far_.from() > 2000 && far_.length() > 2990 && std::fabs(far_.at(2900.05f).x / kMetre - 2900.05f) < .3f);
+
+    // A guide: two points, she dawdles after the first.
+    Guide g;
+    g.put(at(0, 0, 0), 0);
+    std::vector<double> way = {0, 12. * kMetre, 9. * kMetre, 12. * kMetre};
+    her = at(0, 0, -1);
+    int stood = 0;
+    for (int i = 0; i < 30 * 60 && !g.there; ++i) {
+        if (i > 240 && i < 600) {}                          // she looks into a window
+        else if (flat(her, g.p) > 1.5f) { const float a = toward(her, g.p); her.x += std::sin(a) * 1.5f * kTick * kMetre; her.z += std::cos(a) * 1.5f * kTick * kMetre; }
+        g.step(way, her, 5, old);
+        stood += g.waiting;
+        CHECK(flat(g.p, her) < 5.3f);
+    }
+    CHECK(g.there && stood > 60 && std::fabs(g.p.x / kMetre - 9) < .2f && std::fabs(g.p.z / kMetre - 12) < .2f);
+
+    // Driving: a start, a hard stop, a corner do no harm; a wall does, once.
+    Knocks k;
+    float v = 0;
+    for (int i = 0; i < 90; ++i) { v += 4 * kTick; k.step(0, 0, v, true); }
+    for (int i = 0; v > 0; ++i) { v -= 9 * kTick; k.step(0, 0, (std::max)(0.f, v), true); }
+    for (int i = 0; i < 180; ++i) { const float u = (std::min)(10.f, i * .14f); k.step(u * std::sin(i * .03f), 0, u * std::cos(i * .03f), true); }
+    CHECK(k.count == 0);
+    {   // the same kerb at the same place on the pedal, today and when the numbers were found (pace.h): neither counts
+        Knocks old_, now_;
+        const float up = 1.7f, s = speeds::share();
+        for (int i = 0; i < 40; ++i) { const float y = i == 20 ? up : 0; old_.step(0, y, 8, true); now_.step(0, speeds::old(y * s), speeds::old(8 * s), true); }
+        CHECK(s > 1.5f && old_.count == now_.count && std::fabs(old_.hardest - now_.hardest) < .01f);
+        Knocks raw;
+        for (int i = 0; i < 40; ++i) raw.step(0, i == 20 ? 1.7f * 1.73f : 0, 8 * 1.73f, true);
+        CHECK(raw.count == 1 && now_.count == 0);           // uncorrected the cake would be done for
+    }
+    k.step(0, 0, 0, true); k.step(-2, 0, 0, true); k.step(0, 0, 0, true);
+    CHECK(k.count == 1 && k.hardest > 9);
+    k.step(0, 0, 0, false);                                 // she gets out
+    CHECK(k.count == 1);
+    for (int i = 0; i < 40; ++i) k.step(0, 0, 0, false);
+    for (int i = 0; i < 15; ++i) k.step(0, i * .33f, 0, false);        // from one and a quarter metres: no
+    k.step(0, 0, 0, false);
+    CHECK(k.count == 1);
+    for (int i = 0; i < 40; ++i) k.step(0, 0, 0, false);
+    for (int i = 0; i < 24; ++i) k.step(0, i * .33f, 0, false);        // from three: yes
+    k.step(0, 0, 0, false);
+    CHECK(k.count == 2);
+
+    CHECK(in_view(at(0, 0, 0), 0, at(0, 0, 9), 14) && !in_view(at(0, 0, 0), 0, at(0, 0, 15), 14) && !in_view(at(0, 0, 0), 0, at(0, 0, -9), 14));
+    CHECK(in_view(at(0, 0, 0), 0, at(0, 0, -1), 14) && !in_view(at(0, 0, 0), 0, at(0, -4, 1), 14) && in_view(at(0, 0, 0), 1.5708f, at(8, 0, 3), 14));
+}
+static void test_errand_script() {
+    Script s;
+    parse("[npc emmett]\ncitizen = Emmett Vale\nbears = tired\nfollows = with_emmett\nname = Emmett Vale\n"
+          "[npc ghost]\nlooks = oldwoman 7\n[npc len]\ncitizen = yes\n"
+          "[occasion walk]\ncast = emmett 10 20 90 lean\ncast = ghost 12 20 -90 stand -300\nhours = 19..25\n"
+          "[zone bridge]\narea = 1 1 3 3\npin = -40\n"
+          "[car cake_van]\nkind = van_small\nat = 4 5 90\ntint = a0b0c0\nwhen = has_van\nname = The baker's van\n"
+          "[watch cake]\nwhen = has_cake, is driving cake_van\nknocks = 4\nover = cake_ruined\ntitle = The cake\n"
+          "[walk first]\nnpc = emmett\nwhen = tour_1\nway = 1 2 3 4\nway = 5 6\nover = at_bridge\nwaits = 7\n"
+          "[prop bird]\nmodel = nod_crow\nat = 1 2 90 -400\nscale = .8\ntint = 909090\nwhen = !caught\n"
+          "[talk ghosts_0]\non = talk emmett\nsay = emmett (sad): One of them is true.\nsay = lara: Which?\ndo = befriend emmett\ndo = pay 20\n"
+          "[talk ghosts_1]\non = hear ghost\nsay = ghost: Nine.\nsay = emmett: Ten.\n"
+          "[talk ghosts_2]\non = enter bridge\ncaptions = yes\nwhen = is hour 21..28, is rain, !is driving, is near emmett 6\nwhere = bridge\nsay = lara: Wet.\n"
+          "[talk ring]\non = call home\ncamera = portrait\nsay = lara: Hello?\n"
+          "[errand ghosts]\nnpc = emmett\ntitle = Eleven ghosts\nsteps = ghosts_0 ghosts_1 ghosts_2\nsecret = yes\n", "e.quest", s, false);
+    check(s);
+    for (const auto& p : s.problems) printf("    %s\n", p.c_str());
+    CHECK(s.problems.empty());
+    CHECK(s.npcs[0].townsman() && s.npcs[0].called == "Emmett Vale" && s.npcs[1].townsman() && !s.npcs[2].townsman() && s.npcs[2].citizen && s.npcs[0].guest);
+    CHECK(s.occasions[0].cast[0].act == "lean" && !s.occasions[0].cast[0].has_y && s.occasions[0].cast[1].y == -300);
+    CHECK(s.walks[0].way.size() == 6 && s.walks[0].waits == 7 && s.watches[0].knocks == 4 && s.cars[0].tint == 0xa0b0c0 && s.props[0].y == -400 && s.errands[0].secret);
+    CHECK(s.talks[1].captions && s.talks[1].on == Trigger::kHear && s.talks[2].captions && s.talks[3].on == Trigger::kCall && s.talks[2].mark == "bridge");
+    CHECK(s.talks[0].actions[0].kind == Action::kBefriend && s.talks[0].actions[1].count == 20);
+    parse("[watch cake]\ntitle = \xEC\xBC\x80\xEC\x9D\xB4\xED\x81\xAC\n[car cake_van]\nname = V\n[walk first]\nway = 9 9\n", "e.ko.quest", s, true);
+    CHECK(s.problems.empty() && s.watches[0].title.size() == 3 && s.cars[0].name == L"V" && s.walks[0].way.size() == 6);
+
+    CHECK(clock_between(22, 21, 28) && clock_between(3, 21, 28) && !clock_between(5, 21, 28) && !clock_between(20.9, 21, 28) && clock_between(9, 8, 10));
+    const State q = state_of("driving km_milk_float"), d = state_of("day sat sun holiday"), y = state_of("date 12-20..01-06");
+    CHECK(q.what == State::Driving && q.who == "km_milk_float" && d.days == (96u | 128u) && y.what == State::Dates && y.from == 353 && y.to == 5);
+    for (const char* bad : {"", "raining", "hour 9", "hour 9..8", "date 13-01..14-01", "near emmett", "radio nobody", "day someday", "still now"}) CHECK(state_of(bad).what == State::Unknown);
+    CHECK(act_word("sad") && act_word("sit") && !act_word("juggle") && manner_word("old") == 10 && manner_word("mad") < 0);
+
+    for (const char* wrong : {"[talk a]\non = hear nobody\nsay = -: x\n", "[watch w]\nwhen = a\nover = b\n", "[watch w]\nwhen = a\nover = b\nseconds = 3\nknocks = 2\n", "[walk w]\nnpc = x\nwhen = a\nover = b\nway = 1 2\n",
+                              "[car c]\nkind = hatch80\n", "[prop p]\nat = 1 2 3\n", "[talk a]\non = auto\ncamera = none\nwhen = is sunny\nsay = -: x\n", "[talk a]\non = auto\ncamera = none\nwhen = is near ann 4\nsay = -: x\n",
+                              "[npc a]\nlooks = oldman 3\n[occasion o]\ncast = a\n", "[npc a]\nlooks = oldman 3\n[occasion o]\ncast = a 1 2 3 juggle\n", "[talk a]\non = call office\ncamera = none\nsay = -: x\n"}) {
+        Script t;
+        parse(wrong, "w.quest", t, false);
+        check(t);
+        CHECK(t.problems.size() == 1);
+        if (t.problems.size() != 1) printf("    %u problems in: %s\n", unsigned(t.problems.size()), wrong);
+    }
+}
+
 int main(int argc, char** argv) {
     if (argc >= 3 && strcmp(argv[1], "--check") == 0) return check_dir(argv[2], argc >= 4 ? argv[3] : "en");
     Gdiplus::GdiplusStartupInput in;
@@ -939,7 +1797,10 @@ int main(int argc, char** argv) {
     Gdiplus::GdiplusStartup(&token, &in, nullptr);
     test_home_campaign();
     test_home_objectives();
-    test_country();
+    test_real_files();
+    test_occasions();
+    test_year_of_guests();
+    test_stage_frame();
     test_quest_memory();
     test_parse();
     test_pick();
@@ -952,6 +1813,16 @@ int main(int argc, char** argv) {
     test_places_routes_look();
     test_typewriter();
     test_draw();
+    test_company();
+    test_errand_script();
+    test_days_and_givers();
+    test_telephone();
+    test_behind_the_shed();
+    test_rung_up();
+    test_second_class();
+    test_marks_of_films();
+    test_stories();
+    test_leaving();
     printf(g_fail ? "quest_test: %d FAILED\n" : "quest_test: all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

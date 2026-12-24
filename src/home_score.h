@@ -33,14 +33,15 @@ struct Director {
             return w.driving && w.speed > (current==Chase ? 95.f : 135.f) ? Chase : Escape;
         if (w.room==90 || w.room==91 || w.room==105 || (w.room>=107 && w.room<=118)) return Pass;
         if (w.room==98 || w.room==99) return Quiet; // church organ
-        // The manor approach crosses town room 123 on a raised lane.
-        const bool lane = w.room==123 && w.x>=82 && w.x<97 && w.z>=62 && w.z<91;
-        if (lane && w.driving && w.speed > (current==Fields ? 36.f : 68.f)) return Fields;
-        const bool town = (w.room>=102 && w.room<=104) || (w.room>=119 && w.room<=172);
-        if (town && w.nightRain) return Rain;
-        if (w.driving && w.x>=12 && w.x<=36 && w.z>=248) return A37;
+        // Kingsmere has its own sounds: music at the wheel, on a wet night, and on foot only round the market cross.
+        if (w.z>=488) {
+            if (w.nightRain) return Rain;
+            if (w.driving) return City;
+            const float mx = w.x-18, mz = w.z-782;
+            return mx*mx+mz*mz < (current==Market ? 30.f*30.f : 24.f*24.f) ? Market : Quiet;
+        }
+        if (w.driving && w.x<130 && w.z>=150) return A37;
         if (w.room==89 || (w.x>=163 && w.x<=200 && w.z>=70 && w.z<=248)) return Coast;
-        if (town) return w.driving ? City : Market;
         if (w.driving && w.speed > (current==Fields ? 36.f : 68.f)) return Fields;
         if (w.x>=0 && w.x<76 && w.z>=0 && w.z<70) return Manor;
         return Quiet;

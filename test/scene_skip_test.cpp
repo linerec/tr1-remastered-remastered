@@ -36,7 +36,10 @@ bool game_in_level() { return true; }
 bool capture_mode() { return false; }
 bool menu_is_open() { return false; }
 bool map_is_open() { return false; }
+void pointer_lend() {}
+bool pointer_take(float*, float*, int*, int*, int*) { return false; }
 bool wheel_is_open() { return false; }
+bool quest_in_korean() { return false; }
 HWND game_window() { return nullptr; }
 namespace testctl {
 uint32_t poll(uint32_t flags, void*) { return flags; }

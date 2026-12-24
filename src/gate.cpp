@@ -12,20 +12,25 @@
 #include <cstring>
 
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
+#include "keys.h"
+#include "test_guard.h"
 #include "testctl.h"
 #include "home_stability.h"
 
 namespace trmod {
+namespace tr1 = both;
 
 namespace {
 
 using PollFn = uint32_t(__fastcall*)(void* block, int demo);
 PollFn volatile g_orig = nullptr;
 volatile LONG g_sources = 0;   // GATE_* bits of what is open
+volatile LONG g_let = 0;       // input that may go on through the opening gate: she walks out of a talk
 volatile LONG g_rearm = 0;     // the last screen closed: hold back what the next poll still sees
 uint32_t g_held = 0;           // game thread: input held back until it is let go
 volatile LONG g_shut = 0;      // what the game read while shut, since input_gate_take_shut()
+volatile LONG g_shut_x = 0, g_shut_y = 0;   // the mouse of the same polls, input_gate_mouse()
 volatile ULONGLONG g_last_poll_ms = 0;
 volatile uint32_t g_last_caller = 0;   // the return address of the last poll, as an offset in the game DLL
 bool g_logged = false;
@@ -35,9 +40,12 @@ ULONGLONG g_camera_until = 0;
 // this poll's mouse movement int32 at +0x24 / +0x28.
 constexpr size_t kCamFrom = 4, kCamTo = 0x12, kMouseX = 0x24, kMouseY = 0x28;
 
+volatile LONG g_mute = 0;      // a stage is being loaded beside the live one: its poll is not the player's
+
 uint32_t __fastcall poll_hook(void* block, int demo) {
+    if (g_mute) return 0;
     g_last_poll_ms = GetTickCount64();
-    g_last_caller = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(_ReturnAddress()) - reinterpret_cast<uintptr_t>(g_base));
+    g_last_caller = eng::offset_of(reinterpret_cast<uintptr_t>(_ReturnAddress()));
     const PollFn orig = g_orig;
     const bool shut = g_sources != 0;
     const bool camera = g_last_poll_ms < g_camera_until;
@@ -46,13 +54,25 @@ uint32_t __fastcall poll_hook(void* block, int demo) {
     if ((shut || camera) && b) memcpy(cam, b + kCamFrom, sizeof cam);
     // Observe only the game's graphics bit, on both sides of its input
     // callback. The test channel runs afterwards; no desktop key sampling.
-    const bool home=g_base && *reinterpret_cast<const int32_t*>(g_base+tr1::RVA_LEVEL_NUMBER)==0;
+    const bool home=g_base && !eng::two() && *reinterpret_cast<const int32_t*>(g_base+tr1::RVA_LEVEL_NUMBER)==0;
     auto hd=[]() {
         const auto* p=*reinterpret_cast<const uint8_t* const*>(g_base+tr1::RVA_IFACE_PTR);
         return p ? int(p[tr1::IFACE_FLAGS] & tr1::IFACE_NEW_GFX) : -1;
     };
     const int before=home ? hd() : -1;
     uint32_t f = orig ? orig(block, demo) : 0;
+    if (testctl::background_window()) {
+        // A test in a window nobody plays in. The game asks the keyboard itself, not its window: what somebody types elsewhere on
+        // this PC walked Lara about and ended the level (22 December, 23:37). Only the test channel moves her.
+        f = 0;
+        if (b) {
+            memset(b, 0, 4);
+            *reinterpret_cast<int32_t*>(b + kMouseX) = 0;
+            *reinterpret_cast<int32_t*>(b + kMouseY) = 0;
+        }
+        if (g_base)
+            if (uint8_t* ifc = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR)) *reinterpret_cast<int32_t*>(ifc + tr1::IFACE_HOTKEY) = -1;
+    }
     if (home) {
         stable::home_hd().before.store(before,std::memory_order_relaxed);
         stable::home_hd().after.store(hd(),std::memory_order_relaxed);
@@ -70,6 +90,8 @@ uint32_t __fastcall poll_hook(void* block, int demo) {
             int16_t* axes = reinterpret_cast<int16_t*>(b);
             axes[0] = 0;
             axes[1] = 0;
+            InterlockedExchangeAdd(&g_shut_x, *reinterpret_cast<int32_t*>(b + kMouseX));
+            InterlockedExchangeAdd(&g_shut_y, *reinterpret_cast<int32_t*>(b + kMouseY));
             *reinterpret_cast<int32_t*>(b + kMouseX) = 0;
             *reinterpret_cast<int32_t*>(b + kMouseY) = 0;
         }
@@ -78,14 +100,14 @@ uint32_t __fastcall poll_hook(void* block, int demo) {
             if (ifc) *reinterpret_cast<int32_t*>(ifc + tr1::IFACE_HOTKEY) = -1;
         }
         const uint32_t injected = testctl::poll(0, block);
-        if (injected && (g_sources & GATE_DIALOGUE)) {
+        if (injected && (g_sources & (GATE_DIALOGUE | GATE_MACHINE | GATE_TOWN | GATE_LAW))) {
             // Let a background test advance the same line as Action on a controller.
             InterlockedOr(&g_shut, static_cast<LONG>(injected));
             return 0;
         }
         return injected;
     }
-    if (g_rearm && InterlockedExchange(&g_rearm, 0)) g_held |= f;
+    if (g_rearm && InterlockedExchange(&g_rearm, 0)) g_held = (g_held | f) & ~static_cast<uint32_t>(InterlockedExchange(&g_let, 0));
     if (g_held) {
         g_held &= f;
         f &= ~g_held;
@@ -104,7 +126,9 @@ void input_gate_set(int source, bool on) {
     }
 }
 
+void input_gate_let(uint32_t flags) { InterlockedExchange(&g_let, static_cast<LONG>(flags)); }
 bool input_gate_active() { return g_sources != 0; }
+void input_gate_mute(bool on) { InterlockedExchange(&g_mute, on ? 1 : 0); }
 void input_camera_hold(bool on) { g_camera_until = on ? GetTickCount64() + 250 : 0; }
 
 bool game_polling(ULONGLONG within_ms) {
@@ -114,12 +138,15 @@ bool game_polling(ULONGLONG within_ms) {
 
 uint32_t game_poll_caller() { return g_last_caller; }
 
+void input_gate_mouse(int* dx, int* dy) { *dx = InterlockedExchange(&g_shut_x, 0); *dy = InterlockedExchange(&g_shut_y, 0); }
 uint32_t input_gate_take_shut() { return static_cast<uint32_t>(InterlockedExchange(&g_shut, 0)); }
 
 void input_gate_tick() {
     __try {
         uint8_t* ifc = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR);
         if (!ifc) return;
+        keys::tick();
+        if (testctl::background_window()) guard::player(ifc);
         void* volatile* slot = reinterpret_cast<void* volatile*>(ifc + tr1::IFACE_POLL);
         void* cur = *slot;
         if (!cur || cur == reinterpret_cast<void*>(&poll_hook)) return;

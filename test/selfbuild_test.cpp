@@ -3,6 +3,7 @@
 #include "home_import_test.h"
 #include "home_anim_test.h"
 #include "home_town_test.h"
+#include "home_weave_test.h"
 #include "../src/sha256.h"
 #include <cassert>
 #include <filesystem>
@@ -33,6 +34,7 @@ int main() {
     homeImportTests();
     homeAnimTests();
     homeTownTests();
+    homeWeaveTests();
     auto dir=fs::temp_directory_path()/("trr-test-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(GetTickCount64()));
     assert(fs::create_directory(dir));
     auto one=dir/"1", source=dir/"2/DATA/A.TR2", plan=one/"trr_home/home.recipe";
@@ -127,6 +129,64 @@ int main() {
         "\nfile DATA/GYM.TRG 20 "+hash(v)+"\ncopy 0 4294967295 20\nend\ndone\n");
     runTest(Result::failed);
     assert(!fs::exists(one/"DATA/GYM.TRG"));
+    // A first build longer than the file it becomes.
+    string shorter;
+    for (unsigned n:{0x314e5755u,20u,4u,1u,4u,6u}) dword(shorter,n);
+    auto small="0/"+hash(shorter)+".bin";
+    put(one/"trr_home"/small.substr(2),shorter);
+    const string pieces="\nsource "+blob+" 20 "+hash(v)+"\nsource "+small+" 24 "+hash(shorter);
+    const string tail(v,6,4), leaf="\nfile trr_quests/home.quest 4 "+hash(tail)+"\n";
+    put(plan,"TRRH1"+pieces+leaf+"copy 0 0 20\ndelta 1\nend\ndone\n");
+    runTest(Result::failed);
+    put(plan,"TRRH1"+pieces+leaf+"first 20\ncopy 0 0 20\ndelta 1\nend\ndone\n");
+    runTest(Result::installed);
+    assert(get(one/"trr_quests/home.quest")==tail);
+    // Kingsmere's files come beside the recipe: missing or of another version, nothing is touched.
+    const string town="need trr_city/city.trc 4 "+hash("city")+"\n", old="gone trr_quests/westborough.quest\n";
+    const string quiet="TRRH1"+pieces+"\n"+town+old+"prior trr_quests/westborough.quest "+hash("streets")+leaf+"first 20\ncopy 0 0 20\ndelta 1\nend\ndone\n";
+    put(plan,quiet);
+    put(one/"trr_quests/westborough.quest","streets");
+    runTest(Result::failed);
+    assert(why.find("trr_city/city.trc")!=string::npos && fs::exists(one/"trr_quests/westborough.quest"));
+    put(one/"trr_city/city.trc","town");
+    runTest(Result::failed);
+    assert(fs::exists(one/"trr_quests/westborough.quest"));
+    put(one/"trr_city/city.trc","city");
+    // A file only earlier versions read goes, and stays in the cache; somebody else's of that name stays where it is.
+    runTest(Result::installed);
+    assert(!fs::exists(one/"trr_quests/westborough.quest") && get(cache/hash("streets"))=="streets");
+    runTest(Result::current);
+    put(one/"trr_quests/westborough.quest","mine");
+    runTest(Result::current);
+    assert(get(one/"trr_quests/westborough.quest")=="mine");
+    fs::remove(one/"trr_city/city.trc");
+    runTest(Result::failed);
+    put(one/"trr_city/city.trc","city");
+    // The entrance on the hill lies in the films' folder; the films themselves are nobody's need, and no other place is.
+    const string gate="need trr_films/sets/home_gate/city.trc 4 "+hash("gate")+"\nneed trr_films/models/peak_doors.fmd 5 "+hash("doors")+"\n";
+    put(plan,quiet.substr(0,quiet.find(town))+town+gate+quiet.substr(quiet.find(town)+town.size()));
+    put(one/"trr_films/sets/home_gate/city.trc","gate");
+    runTest(Result::failed);
+    assert(why.find("trr_films/models/peak_doors.fmd: copy the folder trr_films too")!=string::npos);
+    put(one/"trr_films/models/peak_doors.fmd","doors");
+    put(one/"trr_films/models/dragon.fmd","anything");
+    runTest(Result::installed);
+    runTest(Result::current);
+    for (const char* invalidName : {"trr_films/before_caves.film","trr_films/sets/city.trc","trr_films/sets/../home_gate/a","trr_films/sets/a/b/c","trr_quests/sets/a/b","trr_films/sounds/a.ogg"}) {
+        put(plan,quiet.substr(0,quiet.find(town))+"need "+invalidName+" 4 "+hash("gate")+"\n"+quiet.substr(quiet.find(town)+town.size()));
+        runTest(Result::failed);
+        assert(why.find("bad need name")!=string::npos);
+    }
+    put(plan,quiet);
+    runTest(Result::installed);
+    // Cut short after the old file went: it comes back first.
+    fs::remove(one/"trr_quests/westborough.quest");
+    put(cache/"pending",hash("x")+"\ntrr_quests/westborough.quest "+hash("streets")+" -\n");
+    put(plan,"broken");
+    runTest(Result::failed);
+    assert(get(one/"trr_quests/westborough.quest")=="streets" && !fs::exists(cache/"pending"));
+    put(plan,"TRRH1\nneed ../trr.ini 3 "+hash("old")+"\nfile DATA/GYM.TRG 2 "+hash("AB")+"\nword 16961\nend\ndone\n");
+    runTest(Result::failed);
     fs::remove_all(dir);
     std::cout<<"RESULT: ALL PASS\n";
 }

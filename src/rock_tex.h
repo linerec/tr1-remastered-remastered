@@ -40,6 +40,9 @@ constexpr TextureRange kMoreTextures[] = {
     {3046, 3047, 'P'}, {3048, 3048, 'M'},
     // Westborough's optional setts and ashlar. The glazed storefronts keep the lighter carving relief.
     {6100, 6102, 'M'}, {6108, 6108, 'M'},
+    // The country (laras_home/shire/paint.py): tar, chalk, crops and soil, shingle, signs, leaves, bark, tar.
+    {6600, 6602, 'O'}, {6603, 6603, 'G'}, {6604, 6604, 'G'}, {6605, 6605, 'R'}, {6606, 6606, 'P'}, {6607, 6607, 'G'}, {6608, 6608, 'P'}, {6609, 6609, 'G'}, {6610, 6612, 'O'},
+    {6613, 6615, 'P'}, {6616, 6616, 'O'}, {6617, 6617, 'P'}, {6618, 6618, 'O'}, {6619, 6619, 'P'}, {6620, 6620, 'O'}, {6621, 6621, 'P'}, {6622, 6622, 'G'}, {6623, 6625, 'O'}, {6626, 6626, 'R'},
     {7039, 7039, 'P'}, {7065, 7066, 'N'}, {7068, 7068, 'N'}, {7508, 7510, 'P'}, {7513, 7514, 'R'},
 };
 

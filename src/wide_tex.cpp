@@ -1,6 +1,7 @@
 // More HD pictures in one level: the engine change described in wide_tex.h.
 #include "common.h"
 #include "wide_tex.h"
+#include "mem_note.h"
 #include "trg_size.h"
 
 #include <string>
@@ -8,6 +9,7 @@
 
 namespace trmod {
 namespace wide {
+bool g_beside = false;
 namespace {
 
 // Memory within +-2 GB of `target` (a rip-relative lea there can reach it), as proxy.cpp's alloc_near.
@@ -157,6 +159,7 @@ void remake(int slices) {
     if (err == 0) {
         log("wide: the HD picture array made again with %d slices (was %d; %.0f MB)", slices, old,
             slices * 349440.0 / 1e6);
+        mem_note("the HD pictures' array");
         return;
     }
     log("wide: the GPU refused %d slices of 512 x 512 (GL error 0x%X); back to %d", slices, err, GAME_SLICES);
@@ -172,7 +175,7 @@ int fit(int n, bool grow_only, bool* remade) {
         log("wide: the GPU takes texture arrays of up to %d slices", m);
     }
     const int have = class3()[2];
-    const int want = slices_for(n, have, g_gl_max, grow_only);
+    const int want = slices_for(n, have, g_gl_max, grow_only, g_beside);
     *remade = want != have;
     if (*remade) remake(want);
     const int room = class3()[2] - 1;
@@ -430,6 +433,9 @@ void WINAPI use_program_hook(GLuint p) {
 
 }  // namespace
 
+void delete_textures(int n, const uint32_t* names) {
+    if (gl_basic()) gl.DeleteTextures(n, names);
+}
 uint16_t* list() { return g_list ? g_list : (g_base ? reinterpret_cast<uint16_t*>(g_base + RVA_LIST) : nullptr); }
 
 bool setup() {

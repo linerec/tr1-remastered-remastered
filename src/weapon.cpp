@@ -6,9 +6,10 @@
 #include <cstdlib>
 
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 float g_speed = 3.f;
@@ -58,6 +59,6 @@ void weapon_post() {
 }  // namespace
 
 // In the Game Options menu; the weapon wheel's Fast Swap button also switches it while playing.
-Mod weapon_mod = {"weapon", "Fast Weapon Swap (3x draw / holster)", weapon_init, nullptr, weapon_post, nullptr, false, false};
+Mod weapon_mod = {"weapon", "Fast Weapon Swap (3x draw / holster)", weapon_init, nullptr, weapon_post, nullptr, false, false, BOTH_ON_FOOT};
 
 }  // namespace trmod

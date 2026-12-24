@@ -49,12 +49,20 @@ constexpr uint32_t RVA_CAMERA_TARGET_X = 0x420C50;  // D: int32 camera look-at x
 // LookAt(x,y,z, tx,ty,tz, roll) builds the final view; every camera mode and the renderer end up here.
 // Entry bytes: 48 89 5C 24 08 | 48 89 74 24 10 | 57 | 48 83 EC 20 (mov [rsp+8],rbx; mov [rsp+10h],rsi; ...)
 constexpr uint32_t RVA_LOOKAT        = 0x74A40;  // V (decompiled + disassembled)
+constexpr uint32_t RVA_SCENE_LOOKAT_RET = 0x62F9;   // back into the camera of the cut scenes (0x6120, called by their loop 0x5FB0 alone)
 constexpr uint32_t RVA_CAMERA_TYPE   = 0x420C60;  // D: int32 0=chase 1=fixed 2=look 3=combat 4=cinematic
 constexpr uint32_t RVA_CAMERA_FIXED  = 0x420C6C;  // D: int32, non-zero while a fixed camera is forced
 constexpr uint32_t RVA_MOVE_REF_YAW  = 0x420CC4;  // D: int16 camera yaw the modern controls steer by (lara_as_run: target = atan(axes) + this)
 constexpr uint32_t IN_ACTION_CLASSIC = 0x40;       // D: classic "action" input bit (grab / fire / interact)
 constexpr uint32_t IN_ACTION_MODERN  = 0x2000000;  // D: the action bit Modern Controls read (LaraTestClimb, lara_as_forwardjump, LaraGun)
 constexpr uint32_t IFACE_PAD_SCHEME  = 0x6D0;      // D: int32 interface field; 6 makes the classic code read the modern action bit
+// D (2026-12-23, from the exe's own reading of keys and pads): the same field is the device touched last: 0 Xbox, 1 and 2
+// PlayStation, 3 Switch, 5 keys and mouse. A byte for each of its 117 key numbers, down or not (0x5C..0x6B the buttons of a
+// pad); and the bindings, two schemes (Classic, Modern) of 14 rows {int32 input bit, int32 key, int32 button}. See keys.h.
+constexpr uint32_t IFACE_KEYS_DOWN   = 0x6F4;
+constexpr uint32_t IFACE_BINDINGS    = 0x888;
+constexpr uint32_t IFACE_STICK_LEFT  = 0xB08;      // int32 x, y, -127..127, y up; and the other one
+constexpr uint32_t IFACE_STICK_RIGHT = 0xB60;
 constexpr uint32_t RVA_WEAPON_TABLE  = 0x11C6C0;   // D: WEAPON_INFO[4] (pistols, magnums, uzis, shotgun) in .data, stride 0x30
 constexpr uint32_t WEAPON_STRIDE     = 0x30;
 constexpr uint32_t RVA_GLYPH_TABLE_JA = 0xCF740;   // D,V: CJK glyph table of the Japanese font: 1233 x {code point, 0x1000C, glyph index, 0}, sorted, in .rdata
@@ -82,6 +90,10 @@ constexpr uint32_t RVA_LAVA_FX_CONTROL = 0x48470;  // D: void(int16 fx): lava em
 constexpr uint32_t RVA_DAMAGE_LARA     = 0x5AEF0;  // D: int(dmg, dmg_alt, time, flag, src): every hit on Lara; dmg < 0 kills; sets ITEM_FLAGS 0x10 (hit)
 constexpr uint32_t RVA_LANDED_BAD      = 0x26800;  // D: landing damage: none while fall_speed <= 140 (0x8C), death above 154; FAST_FALL above 133
 constexpr uint32_t RVA_EFFECTS_PTR     = 0x41AB68; // D: FX* effects, stride 0x44: object +0x2A, counter +0x36
+// The pose photo mode shows her in (D, 2026-12-23): DrawLara takes 0x7C360 instead of her animation while bit 9 of LARA_INFO+0x40 is
+// set and this int32 is not -1. What she does otherwise is the frozen game's.
+constexpr uint32_t RVA_PHOTO_POSE      = 0x1262C8;
+constexpr uint32_t INFO_FLAGS_40       = 0x40;     // D: uint32; bits 2, 3 the guns' flashes, bit 9 photo mode
 constexpr uint32_t INFO_FLAGS_3C       = 0x3C;     // D: uint16 LARA_INFO+0x3C (0x33E91C): 0x10 burning, 0x2000/0x4000 modern-control locks
 
 // --- camera, line of sight, targeting (camera.cpp, aimfire.cpp) ---
@@ -117,6 +129,9 @@ constexpr int      GUN_HEIGHT          = 650;      // D: TargetInfo/GetNewTarget
 // head below the torso. Arms: unarmed and shotgun hang off the torso; pistols, magnums and uzis (gun_status 2..4) copy
 // the ITEM matrix rotation and add RotYXZ(arm y,x,z), so their aim does not follow the hips or the torso.
 constexpr uint32_t RVA_DRAW_LARA     = 0x137D0;   // D: void DrawLara(ITEM*); prologue 40 53 | 48 83 EC 40 | 8B 05 (rip-relative)
+// She gets into the picture by another function, objects[0]'s second draw routine (0x420DD8; DrawRooms calls it at 0xDC6B if nobody has):
+// body, guns' flashes and hair, from the joints in the item, once a picture whether DrawLara ran or not.
+constexpr uint32_t RVA_SHOW_LARA     = 0xFF60;    // D: void(ITEM*); prologue 40 55 | 41 54 | 48 83 EC 48
 constexpr uint32_t INFO_GUN_TYPE     = 0x04;      // D: int16 0=none 1=pistols 2=magnums 3=uzis 4=shotgun (the arm switch in the bone chain)
 constexpr uint32_t INFO_TORSO_Y_ROT  = 0x106;     // D: int16 torso yaw on top of the hips (photo mode saves it; head yaw is +0x100)
 constexpr uint32_t INFO_LEFT_ARM_Y   = 0x11E;     // D: int16; LARA_ARM (0x18 bytes) at +0x110: frame_base, frame +8, lock +0xA, y +0xE, x +0x10, z +0x12, flash +0x14
@@ -149,6 +164,7 @@ constexpr uint32_t RVA_DISPLAY_PICKUP = 0x54730;  // void AddDisplayPickup(int16
 constexpr uint32_t RVA_PICKUP_STAT    = 0x4F4BE6; // uint8 pickups found this level (incremented on each pickup)
 constexpr uint32_t RVA_ROOM_COUNT     = 0x420C30; // int16
 constexpr uint32_t ROOM_STRIDE        = 0xA8;
+constexpr int      HOME_ROOMS         = 254;       // of Lara's Home with the country before Kingsmere (laras_home/itemcheck.py reads it here)
 constexpr uint32_t ROOM_ITEM_LIST     = 0x60;     // int16 first item in the room (chained through ITEM_NEXT_ITEM)
 constexpr uint32_t ITEM_OBJECT        = 0x10;     // int16 object id
 constexpr uint32_t ITEM_NEXT_ITEM     = 0x1E;     // int16 next item in the room
@@ -189,6 +205,14 @@ constexpr uint32_t RVA_SET_ROOM_BOUNDS = 0xE0A0;
 // 262144 too low: the braid then points straight up or sideways. The two stores, r14 = the segment, the one before it
 // at r14 - 0x94:  +0x57548 sar r8d,14 / mov [r14],r8d  and  +0x5755C sar ecx,14 / mov [r14+8],ecx.
 constexpr uint32_t RVA_HAIR_STORE_X = 0x57548;
+// The braid hangs from joint 14 of the item's matrices, which are those of the last picture drawn (0x55160), at the item's place of now.
+// 0x55750 void (int object): straight down, at rest, anew with the next HairControl; that is void (int in a scene, int object).
+constexpr uint32_t RVA_HAIR_CONTROL = 0x568D0, RVA_HAIR_ANEW = 0x55750;
+constexpr int      OBJ_HAIR = 0xBD;
+constexpr uint32_t RVA_HAIR_LINKS = 0x377500, HAIR_STRIDE = 0x94;      // seven: int32 x y z in the level, its angles, +0x28 the way it last went
+// Its first argument is 1 in the game's own cut scenes: then it asks for no floor and no water. In play it does, and beside a wall, in a doorway,
+// on a rope the answer is NO_HEIGHT: every link counts as sunk into the ground, stays where it was, and the braid stands out like a rod.
+constexpr uint32_t RVA_HAIR_CALL = 0x90FB;       // in the control phase, once a tick
 constexpr uint32_t RVA_HAIR_STORE_Z = 0x5755C;
 constexpr uint32_t ROOM_BOUND_ACTIVE = 0x4D;   // uint8
 constexpr uint32_t ROOM_BOUND_LEFT = 0x50, ROOM_BOUND_RIGHT = 0x52, ROOM_BOUND_TOP = 0x54, ROOM_BOUND_BOTTOM = 0x56;  // int16
@@ -411,6 +435,7 @@ constexpr uint32_t RVA_JOINT_ABS_POS = 0x55160;
 // void SoundEffect(int sample, PHD_3DPOS* pos, int flags) / void StopSoundEffect(int sample) (D): FlameControl plays
 // sample 150 (fire) every tick and stops it when the flame goes out.
 constexpr uint32_t RVA_SOUND_EFFECT = 0x88480;
+constexpr uint32_t RVA_SOUND_MAP = 0x377920;       // int16[]: a sound's entry in the level's details, -1 none, -2 asked for and none
 constexpr uint32_t RVA_STOP_SOUND   = 0x88E80;
 constexpr int      SFX_FIRE         = 150;
 
@@ -437,6 +462,11 @@ constexpr uint32_t IFACE_POLL        = 0x60;       // uint32 (*)(void* block, in
 constexpr uint32_t RVA_RING_POLL_RET = 0x1B8C1;
 constexpr uint32_t IFACE_HOTKEY      = 0x6B0;      // int32
 constexpr uint32_t IFACE_HELD_MASK   = 0x6E4;      // uint32
+// D (2026-12-23), a pad in the hotkeys (0x53910): Back held with A, B, X, Y, RT, LB, LT or RB is a weapon's key; IFACE_BACK_ALONE says
+// that Back was pressed and nothing with it yet, and only then does letting go of it open the inventory (input 0x200100). A chord sets
+// it to 0 and IFACE_HELD_MASK to ~0. L3 let go is the quick load and R3 the quick save (hotkeys 12, 11) wherever the bindings leave
+// them free, as the Classic ones do with R3. L3 and R3 together, or F3, are photo mode (the exe, 0x2997: input bit 31).
+constexpr uint32_t IFACE_BACK_ALONE  = 0x6B4;      // int32
 constexpr uint32_t RVA_DEMO_INDEX    = 0x41D17C;   // int32, the poll's second argument
 // D (2026-12-06): int DrawPhase() 0xD900, called by the game loop before every ControlPhase: draws the frame, then
 // ticks = IFACE+0x80(&RVA_FRAME_FRAC), which it returns (and the loop hands to ControlPhase). RVA_FRAME_FRAC is how
@@ -502,6 +532,9 @@ constexpr uint32_t IFACE_LANGUAGE    = 0x850;      // int32: the game's text lan
                                                    // (EN DE FR IT ES CS FI EL HU NL PL PT RU UK SK SV TR DA JA CN); read by 0x8B580
 constexpr uint32_t IFACE_OUTFIT      = 0x348;
 constexpr uint32_t IFACE_DLC_LOAD    = 0xAE4;
+constexpr uint32_t IFACE_HANDS       = 0x34C;      // int8[5]: the HAND_* model on her left and her right, the HOLSTER_* on her left and right thigh
+                                                   // and on her back; 0 a resting hand, an empty holster. 0x6E7C0 draws them; the game writes them
+                                                   // only when she draws or puts away a gun and when a level begins (0x159A4, 0x27857, 0x2B75A)
 constexpr uint32_t IFACE_CB_PATH     = 0x10;       // void (const char* name, char* out)
 constexpr uint32_t IFACE_CB_GET_GAME = 0x18;       // int (): 0 = TR1
 constexpr uint32_t IFACE_CB_SET_GAME = 0x20;       // void (int)

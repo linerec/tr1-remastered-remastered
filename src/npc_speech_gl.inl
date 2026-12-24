@@ -8,7 +8,63 @@ void add_speech(std::string& vs,std::string& fs){
     vs.insert(p+std::strlen(decl),R"GLSL(
     rkLip=vec4(0.);
     if(uSpeech[0].w<0.){
-        if(uSpeech[0].w==-2.){
+        if(uSpeech[0].w==-5.){
+            int n=int(uSpeech[0].z);
+            int side=gl_VertexID<n?0:1;
+            float row=uSpeech[0][side];
+            if(row>=0. && gl_VertexID>=0 && gl_VertexID<n*2 &&
+               ((side==0 && coord.x<0. && abs(aLight.x-13.)<1.1) ||
+                (side==1 && coord.x>0. && abs(aLight.x-10.)<1.1))){
+                int vertex=gl_VertexID-side*n;
+                float stage=uSpeech[1][side]*3.;
+                int lo=min(2,int(stage));
+                int y=int(row)+lo;
+                vec4 q=texelFetch(uGrip,ivec2(vertex,y),0);
+                vec3 prev=lo==0?vec3(0.):texelFetch(uGrip,ivec2(vertex,y-1),0).xyz;
+                coord.xyz+=mix(prev,q.xyz,stage-float(lo))*q.w;
+            }
+        }else if(uSpeech[0].w==-4.){
+            // Book-local millimetres, measured from the inside of the held
+            // board. Seat the pads, keeping the nail side rounded. The thumb
+            // rolls onto the overhang so the free leaves can close past it.
+            if(coord.x<0. && abs(aLight.x-13.)<1.1 && coord.y>24.){
+                vec3 p=(coord.xyz+vec3(68.,-5.,4.))*vec3(1.,-1.,1.)*(1000./434.);
+                vec3 up=vec3(-.724,-.531,-.441), endAxis=vec3(-.397,.842,-.365);
+                float y=dot(p,up)-23., z=dot(p,endAxis)+222.;
+                float index=smoothstep(-.4,4.,coord.z);
+                float curl=mix(3.4,8.0,index)*(1.-smoothstep(71.,102.,z));
+                float dy=-min(curl,max(0.,y-16.1))*smoothstep(9.,17.,y);
+                float thumb=(1.-smoothstep(-3.,7.,y))*smoothstep(6.,10.,coord.z)*
+                            (1.-smoothstep(108.,133.,z));
+                dy+=thumb*min(12.,max(0.,10.-y));
+                vec3 slide=dy*up+thumb*6.4*endAxis;
+                // The shorter outside fingers have to reach the edge before
+                // pressing down. Stop at the cover, also at the UV seams.
+                vec3 surface=vec3(-.745,-.544,-.386), along=vec3(-.352,.812,-.465);
+                float reach=(1.-smoothstep(-14.,-8.,coord.z))*smoothstep(42.,58.,coord.y);
+                slide-=along*13.*reach;
+                float depth=dot(p+slide,along)+215.32;
+                float padHeight=dot(p+slide,surface)-23.98;
+                float outside=1.-smoothstep(-9.,-1.,coord.z);
+                float settle=(1.-smoothstep(92.,111.,depth))*smoothstep(10.,16.,padHeight);
+                float pressure=1.8+1.6*outside+5.2*reach;
+                slide-=surface*min(pressure,max(0.,padHeight-16.05))*settle;
+                coord.xyz+=slide*vec3(1.,-1.,1.)*(.434*uSpeech[0].x);
+            }
+        }else if(uSpeech[0].w==-3.){
+            // Two fingers out, ring and little finger folded at both joints, the thumb up beside them. The same bind space as below.
+            if(abs(aLight.x-10.)<1.1 && coord.x>0. && coord.y>22.){
+                vec3 p=coord.xyz;
+                float fold=uSpeech[0].x*(1.-smoothstep(-6.,-1.,p.z))*smoothstep(36.,48.,p.y);
+                vec2 e=p.xy-vec2(59.,67.);
+                float b=1.45*fold*smoothstep(-3.,5.,e.y), c=cos(b), s=sin(b);
+                if(e.y>-3.)p.xy=vec2(59.,67.)+mat2(c,s,-s,c)*e;
+                vec2 d=p.xy-vec2(59.,44.);
+                b=1.40*fold; c=cos(b); s=sin(b);
+                p.xy=vec2(59.,44.)+mat2(c,s,-s,c)*d;
+                coord.xyz=p;
+            }
+        }else if(uSpeech[0].w==-2.){
             // Positive X is the right bare or gloved hand. Bind space keeps
             // duplicate seam points together and leaves the cuff untouched.
             if(abs(aLight.x-10.)<1.1 && coord.x>0. && coord.y>22.){
@@ -24,8 +80,27 @@ void add_speech(std::string& vs,std::string& fs){
             }
         }else if(gl_VertexID>=0 && gl_VertexID<1874){
             int side=gl_VertexID<937?0:1;
-            if((side==0 && abs(aLight.x-13.)<1.1) || (side==1 && abs(aLight.x-10.)<1.1))
-                coord.xyz+=texelFetch(uGrip,ivec2(gl_VertexID,side),0).xyz*uSpeech[0][side];
+            if((side==0 && abs(aLight.x-13.)<1.1) || (side==1 && abs(aLight.x-10.)<1.1)){
+                float load=uSpeech[0][side];
+                vec3 delta=texelFetch(uGrip,ivec2(gl_VertexID,side),0).xyz;
+                if(side==1 && load>0.){
+                    // Wrap middle and ring first, index then thumb. Use bind
+                    // coordinates so vertices shared across UV seams agree.
+                    vec3 p=coord.xyz;
+                    float thumb=smoothstep(5.,13.,p.z)*(1.-smoothstep(49.,61.,p.x))*(1.-smoothstep(45.,58.,p.y));
+                    float late=.15*smoothstep(2.,14.,p.z)+.09*smoothstep(5.,17.,-p.z)+.13*thumb;
+                    float curl=smoothstep(late,.83+.55*late,load);
+                    vec3 end=p+delta;
+                    float pad=smoothstep(49.,72.,p.y)*(1.-thumb);
+                    // Roll the tips towards the inside edge of the arch.
+                    float a=pad*(.15+.06*smoothstep(-10.,9.,p.z));
+                    vec2 r=end.xy-vec2(55.,45.);
+                    end.xy=vec2(55.,45.)+mat2(cos(a),sin(a),-sin(a),cos(a))*r;
+                    end.xz+=thumb*vec2(-.8,-1.4)*smoothstep(22.,40.,p.y);
+                    coord.xyz=mix(p,end,curl);
+                    coord.x-=2.1*pad*4.*curl*(1.-curl);
+                }else coord.xyz+=delta*load;
+            }
         }
     }
     if(uSpeech[0].w>0.){
@@ -36,9 +111,9 @@ void add_speech(std::string& vs,std::string& fs){
         bool matchActor=length(dist.xz)<155. && abs(dist.y)<900.;
         // Keep the two Home performances empty-handed. The stock meshes
         // attach stage props to one hand, one as two disjoint index spans.
-        // The inn guest shares his rig with a stage encounter. Only his
-        // separate prop material, only at the inn, is suppressed.
-        if(uSpeech[0].w==3. && length(anchor.xz-vec2(-1700.,177000.))<9600. &&
+        // Natla's man shares his rig with a stage encounter. Only his
+        // separate prop material, only in Kingsmere, is suppressed.
+        if(uSpeech[0].w==3. && anchor.z>499712. &&
            gl_VertexID>=17724 && gl_VertexID<=18802 && abs(aLight.x-13.)<.25)
             rkLip.w=-1.;
         bool hood=uSpeech[3].w==1.;

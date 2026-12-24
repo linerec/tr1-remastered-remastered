@@ -17,12 +17,13 @@ struct Room {
     int nx = 0, nz = 0;                   // sectors along x / z; sector (xi, zi) is index zi + xi * nz
     bool water = false;
     bool twin = false;                    // the unused half of a flip-map pair: nothing leads there, it is not drawn
+    bool open = false;                    // under the sky
     std::vector<int8_t> floor, ceil;      // clicks; floor kWall = a wall
     std::vector<int8_t> tilt_x, tilt_z;   // floor slope (the game's tilt bytes), 0 = flat
     std::vector<uint8_t> pit, sky;        // room below / above through the sector, kNoRoom = none
     std::vector<int16_t> door;            // room seen through a wall sector (an opening in the wall), -1 = none
     std::vector<uint8_t> seen;            // 1 = explored
-    std::vector<uint8_t> lanes; // optional country road mask from GYM.SRF
+    std::vector<uint8_t> lanes;           // Home: 1 = a road or a track (GYM.SRF)
     bool lane(int k) const { return !lanes.empty() && lanes[k]!=0; }
     int sectors() const { return nx * nz; }
 };
@@ -63,12 +64,13 @@ bool mark_urgent(const Mark& m);
 // A door or hatch she cannot just walk through: shut, and a key, a puzzle piece, a lever or something else opens it.
 bool mark_locked(const Mark& m);
 
-// Static geography is separate from discoveries and never serialized.
+// Home's floors as one picture, for a Home whose town plan (map_plan.h) is not there. Never kept in the file.
 struct HomePlan {
     struct Run { int x, end, z, floor; uint32_t colour; };
     std::vector<Run> rows;
     int west = 0, east = 0, south = 0, north = 0;
-    bool town = false, sites = false;
+    bool town = false;                    // there is a country beyond the gardens
+    bool city = false;                    // and Kingsmere: a room no map of rooms can show
 };
 
 struct Level {
@@ -92,21 +94,25 @@ class Navigation {
         int x,z,y,room,below;
         bool road;
         int edge[4]={-1,-1,-1,-1};
-        int cost=0, next=-1, distance=0;
+        int cost=0, next=-1, distance=0, piece=-1;
     };
     std::vector<Cell> nodes;
     std::vector<int> heads, path;
     int west=0,south=0,width=0,height=0;
     int target=-1, origin=-1;
     int bucket(int x,int z) const;
-    int nearest(int x,int z,int y,int radius,bool start) const;
+    int nearest(int x,int z,int y,int radius,bool start,int piece=-1) const;
 public:
     void build(const Level& level);
-    bool set(Destination point,int y);
+    // piece: only floors that hang together with that one (from()); a key at the bottom of a pool is looked for from its rim.
+    bool set(Destination point,int y,int piece=-1);
+    int from(int x,int y,int z) const;              // the piece of floor she stands on, -1 none
     void clear() { target=origin=-1; path.clear(); }
     void track(int x,int y,int z);
     bool active() const { return target>=0; }
     bool routed() const { return !path.empty(); }
+    struct Pace { double x, z; bool road; };        // blocks
+    void trace(std::vector<Pace>& out) const;       // the path, its corners taken off on open ground
     int steps() const { return int(path.size()); }
     Destination point(int index=-1) const;
     void draw(const View& view,uint32_t* pix,double thickness) const;
@@ -160,6 +166,8 @@ struct View {
     int lara_x = 0, lara_y = 0, lara_z = 0;
     int lara_yaw = 0;            // 65536 = 360 degrees; 0 = +z (up on the map), 0x4000 = +x (right)
     bool overview = false;
+    int sheet = 0;               // Home's floors onto a finished picture of the plan: 1 by day, 2 by night
+    int left = 0;                // columns that something else will cover
     bool marks = false;          // draw the markers (under her marker)
     uint32_t now_ms = 0;         // the clock, for the ping of a marker just found
 };

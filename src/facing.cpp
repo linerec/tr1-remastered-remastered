@@ -49,10 +49,15 @@
 #include <cstdlib>
 
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 #include "home_draw.h"
+#include "posture_play.h"
+#include "city_bus.h"
+namespace trmod { namespace city { bool rooms_hides_her(); } }      // city_rooms.h
+namespace trmod { namespace filmplay { bool without_her(); bool live(); } }      // film_play.h
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 int g_max_angle = 10923;  // largest accepted deviation from straight ahead, in 1/65536 turns (60 degrees)
@@ -72,7 +77,7 @@ int16_t g_last_move = 0;
 
 // split body
 using DrawLaraFn = void(__fastcall*)(uint8_t* item);
-DrawLaraFn g_orig_draw = nullptr;
+eng::Orig<DrawLaraFn> g_orig_draw;
 bool g_split = true;        // [facing] split
 int g_split_turn = 2731;    // how fast the hips swing to the run direction per tick (15 degrees)
 int g_split_max = 10923;    // largest twist between hips and upper body (60 degrees)
@@ -172,13 +177,13 @@ void keep_aim(int delta) {
     uint8_t* info = tr1::lara_info();
     const int16_t gs = *reinterpret_cast<int16_t*>(info + tr1::INFO_GUN_STATUS);
     const int16_t gt = *reinterpret_cast<int16_t*>(info + tr1::INFO_GUN_TYPE);
-    if (gs < 2 || gs > 4 || gt < 1 || gt > 4) return;
+    if (gs < 2 || gs > 4 || gt < 1 || (gt > 3 && !tr1::two_handed(gt))) return;
     auto* l = reinterpret_cast<int16_t*>(info + tr1::INFO_LEFT_ARM_Y);
     auto* r = reinterpret_cast<int16_t*>(info + tr1::INFO_RIGHT_ARM_Y);
     auto* t = reinterpret_cast<int16_t*>(info + tr1::INFO_TORSO_Y_ROT);
     *l = static_cast<int16_t>(*l - delta);
     *r = static_cast<int16_t>(*r - delta);
-    *t = static_cast<int16_t>(*t - (gt == 4 ? delta : delta / 2));
+    *t = static_cast<int16_t>(*t - (tr1::two_handed(gt) ? delta : delta / 2));
 }
 
 // Set her yaw to `v` from inside a swap, keeping the aim (see keep_aim): post() uses it to go back to the facing.
@@ -222,8 +227,11 @@ int clamp_angle(int v, int lim) { return v > lim ? lim : (v < -lim ? -lim : v); 
 
 // Drawing wrapper (see the top of the file). Runs on the game thread right after the tick's LaraControl.
 void __fastcall draw_lara_hook(uint8_t* item) {
+    if (!eng::two() && item == tr1::lara_item() && (city::bus_hides_her() || city::rooms_hides_her() || filmplay::without_her())) return;       // she sits in the bus (city_bus.h), or one sees with her eyes (city_rooms.h)
     int off = 0;
-    if (bike_riding()) g_hips_valid = false;      // her hips belong to the saddle
+    if (eng::two() ? tr1::in_vehicle() : bike_riding()) g_hips_valid = false;      // her hips belong to the saddle
+    // In a film she stands as the script has her: from one shot to the next is no turn of hers, for her hips to come after.
+    if (!eng::two() && filmplay::live()) g_hips_valid = false;
     if (g_split && facing_mod.on && g_hips_valid && item && item == g_hips_item && item == tr1::lara_item()) {
         if (GetCurrentThreadId() == g_control_thread) {
             off = clamp_angle(static_cast<int16_t>(g_hips - *reinterpret_cast<int16_t*>(item + tr1::ITEM_ROT_Y)), g_split_max);
@@ -232,8 +240,11 @@ void __fastcall draw_lara_hook(uint8_t* item) {
             log("facing: DrawLara runs on thread %lu, LaraControl on %lu; split body skipped", GetCurrentThreadId(), g_control_thread);
         }
     }
+    // (The second game draws her itself; the first one's Home does it with models of its own.)
+    auto draw = [&] { if (eng::two()) g_orig_draw(item); else home_draw::render(home_draw::player,item,g_orig_draw.one); };
     const unsigned before_hd = home_draw::cache().heroDraws;
     auto note_player_draw = [&](int split_off) {
+        if (eng::two()) return;
         auto& c = home_draw::cache();
         c.playerUsedHome = (c.heroDraws != before_hd);
         c.playerAnim = item ? *reinterpret_cast<const int16_t*>(item + tr1::ITEM_ANIM) : static_cast<int16_t>(0);
@@ -241,7 +252,8 @@ void __fastcall draw_lara_hook(uint8_t* item) {
         c.playerSplit = static_cast<int16_t>(split_off);
         c.playerCalls.fetch_add(1u, std::memory_order_release);
     };
-    if (off == 0) { home_draw::render(home_draw::player,item,g_orig_draw); note_player_draw(0); return; }
+    const auto carry = [&] { posture::lay(item, !eng::two() && home_draw::cache().heroDraws != before_hd); };
+    if (off == 0) { draw(); carry(); note_player_draw(0); return; }
     uint8_t* info = tr1::lara_info();
     auto* yaw = reinterpret_cast<int16_t*>(item + tr1::ITEM_ROT_Y);
     auto* torso = reinterpret_cast<int16_t*>(info + tr1::INFO_TORSO_Y_ROT);
@@ -257,7 +269,8 @@ void __fastcall draw_lara_hook(uint8_t* item) {
         *larm = static_cast<int16_t>(s_l - off);
         *rarm = static_cast<int16_t>(s_r - off);
     }
-    home_draw::render(home_draw::player,item,g_orig_draw);
+    draw();
+    carry();
     *yaw = s_yaw;
     *torso = s_torso;
     if (item_arms) { *larm = s_l; *rarm = s_r; }
@@ -274,7 +287,7 @@ void update_hips(uint8_t* item, bool split_tick) {
     if (!split_tick) {
         const int d = static_cast<int16_t>(g_hips - yaw);
         const bool alive_dry = *reinterpret_cast<int16_t*>(item + tr1::ITEM_HITPOINTS) >= 1 &&
-                               *reinterpret_cast<int16_t*>(tr1::lara_info() + tr1::INFO_WATER_STATUS) == 0;
+                               tr1::on_land();
         // Rolls, ledges, water, death, a reload...: no twist at all. Plain running/standing/jumping: ease back to straight.
         if (!facing_mod.on || !alive_dry || g_engine_air || !(ground_state(state) || air_state(state)) ||
             std::abs(d) > g_split_max) {
@@ -288,8 +301,22 @@ void update_hips(uint8_t* item, bool split_tick) {
     g_hips = static_cast<int16_t>(yaw + clamp_angle(static_cast<int16_t>(g_hips - yaw), g_split_max));
 }
 
+bool wrap_draw() {
+    if (g_orig_draw) return true;
+    static const uint8_t expect[8] = {0x40, 0x53, 0x48, 0x83, 0xEC, 0x40, 0x8B, 0x05};
+    void* orig = nullptr;
+    if (!install_entry_hook(g_base + tr1::RVA_DRAW_LARA, expect, sizeof(expect), 6, reinterpret_cast<void*>(&draw_lara_hook), &orig)) {
+        log("facing: DrawLara hook not installed; split body unavailable, her carriage as the game has it");
+        return false;
+    }
+    g_orig_draw = reinterpret_cast<DrawLaraFn>(orig);
+    eng::also(tr1::RVA_DRAW_LARA, reinterpret_cast<void*>(&draw_lara_hook), g_orig_draw, "DrawLara");
+    return true;
+}
+
 bool facing_init() {
-    if (!cfg_int(L"facing", L"enabled", 1)) return false;
+    if (posture::begin()) wrap_draw();                                   // her carriage (posture.h) is there without this mod, too
+    if (!cfg_int(L"facing", L"enabled", 1)) { g_split = false; return false; }
     const double max_angle = read_deg(L"max_angle", L"60", 0.0, 90.0);
     const double turn = read_deg(L"turn", L"12", 1.0, 90.0);
     const double air_turn = read_deg(L"air_turn", L"3", 0.0, 90.0);
@@ -301,17 +328,7 @@ bool facing_init() {
     g_split_turn = static_cast<int>(split_turn / 360.0 * 65536.0 + 0.5);
     g_split_max = static_cast<int>(split_max / 360.0 * 65536.0 + 0.5);
     g_split = cfg_int(L"facing", L"split", 1) != 0 && g_split_max > 0;
-    if (g_split && !g_orig_draw) {
-        static const uint8_t expect[8] = {0x40, 0x53, 0x48, 0x83, 0xEC, 0x40, 0x8B, 0x05};
-        void* orig = nullptr;
-        if (install_entry_hook(g_base + tr1::RVA_DRAW_LARA, expect, sizeof(expect), 6,
-                               reinterpret_cast<void*>(&draw_lara_hook), &orig)) {
-            g_orig_draw = reinterpret_cast<DrawLaraFn>(orig);
-        } else {
-            log("facing: DrawLara hook not installed; split body unavailable");
-        }
-    }
-    g_split = g_split && g_orig_draw;
+    g_split = g_split && wrap_draw();
     g_hips_valid = false;
     g_air_valid = false;
     g_last_valid = false;
@@ -465,10 +482,7 @@ void armed_back(uint8_t* item, int16_t state, uint32_t raw, uint32_t* in, int16_
     note_lock(true, raw, 0x8000, false);
 }
 
-bool armed_now() {
-    const int16_t gs = *reinterpret_cast<int16_t*>(tr1::lara_info() + tr1::INFO_GUN_STATUS);
-    return gs == 2 || gs == 4;   // drawing or ready, as aim_mode_now() and the engine's own check (0x76EE0)
-}
+bool armed_now() { return tr1::armed(); }   // drawing or ready, as aim_mode_now() and the engine's own check (0x76EE0)
 
 // Side steps and walking backwards are slow (anim speed 9); run them strafe_speed times as fast.
 void aim_extra_steps(uint8_t* item) {
@@ -498,7 +512,7 @@ void facing_pre() {
         if (!facing_mod.on || !modern_controls()) { g_air_valid = false; g_engine_air = false; return; }
         uint8_t* item = tr1::lara_item();
         if (!item || *reinterpret_cast<int16_t*>(item + tr1::ITEM_HITPOINTS) < 1 ||
-            *reinterpret_cast<int16_t*>(tr1::lara_info() + tr1::INFO_WATER_STATUS) != 0) {
+            !tr1::on_land()) {
             g_air_valid = false;
             g_engine_air = false;
             note_lock(false, raw, 0, false);
@@ -632,10 +646,7 @@ bool aim_mode_now() {
         if (!modern_controls()) return false;
         uint8_t* item = tr1::lara_item();
         if (!item || *reinterpret_cast<int16_t*>(item + tr1::ITEM_HITPOINTS) < 1) return false;
-        uint8_t* info = tr1::lara_info();
-        if (*reinterpret_cast<int16_t*>(info + tr1::INFO_WATER_STATUS) != 0) return false;
-        const int16_t gs = *reinterpret_cast<int16_t*>(info + tr1::INFO_GUN_STATUS);
-        return gs == 2 || gs == 4;   // drawing or ready (the engine's own armed check, 0x76EE0)
+        return tr1::on_land() && tr1::armed() && !tr1::in_vehicle();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
     }
@@ -684,6 +695,6 @@ void facing_debug(int16_t* hips, int16_t* move, bool* hips_valid) {
     *hips_valid = g_hips_valid;
 }
 
-Mod facing_mod = {"facing", "Face Forward (modern strafe-run)", facing_init, facing_pre, facing_post, nullptr, false, false};
+Mod facing_mod = {"facing", "Face Forward (modern strafe-run)", facing_init, facing_pre, facing_post, nullptr, false, false, BOTH_ON_FOOT};
 
 }  // namespace trmod

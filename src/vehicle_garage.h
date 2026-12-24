@@ -25,7 +25,7 @@ constexpr int32_t  kLiveryPence        = 14000;       // GBP 140 authored livery
 struct BaySpot { float x_blk, z_blk, y_u, yaw_deg; int room; };
 // Verified obstacle-free North Forecourt Carriage House (rooms 77 + 81)
 extern const BaySpot kManorBays[kGarageBays];
-// Verified Westborough Coachworks bay (room 174, empty 3rd A37 court bay)
+// The coachworks: the forecourt of the coach house at the manor (room 77), before its bays
 extern const BaySpot kCoachworksBay;
 
 enum class TheftPhase : uint8_t { None, SmashWindow, Hotwire, Complete, Aborted };
@@ -158,6 +158,9 @@ bool garage_apply_upgrade(GarageData& g, int bay, const VehicleDef& def, Upgrade
 bool garage_apply_paint(GarageData& g, int bay, const uint8_t rgb[3], const char* livery_id, bool show_extra, int32_t cost_pence);
 bool garage_apply_livery(GarageData& g, int bay, const VehicleDef& def, const char* livery_id, int32_t cost_pence = kLiveryPence);
 bool garage_tow_flooded(GarageData& g, int bay, const VehicleDef& def, HealthState& h, int32_t tow_pence = kFloodTowPence);
+// A one-off that was hers all along: into the bay `want`, or the next free one, once in a garage's life (its record among the
+// one-offs says so). Covered, so a wreck is rebuilt and never lost. False: she has it, had it, or every bay is taken.
+bool garage_heirloom(GarageData& g, const VehicleDef& def, int want, const uint8_t paint[3]);
 bool garage_buy_one_off_cover(GarageData& g, int bay, const VehicleDef& def);
 bool garage_on_owned_wreck(GarageData& g, int bay, const VehicleDef& def); // false => invalid/stale OR one-off lost permanently!
 bool garage_on_owned_wreck_gen(GarageData& g, int bay, uint32_t expected_gen, const VehicleDef& def,

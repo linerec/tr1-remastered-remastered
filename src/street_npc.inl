@@ -46,7 +46,6 @@ void update_body(uint8_t* it,int item,PhysicalNpc& s){
 void contact_people(int vehicle,int model,street::Pose from,street::Pose to,bool player){
     if(!street::state().ready||g_sess.level!=0||g_scene.on||g_run.on)return;
     if(std::fabs(to.x-from.x)+std::fabs(to.z-from.z)<1)return;
-    dressing::vehicle(model,from,to);
     const bool alert=std::hypot(to.x-from.x,to.z-from.z)>38 &&
         (player || std::hypot(to.x-street_pose(tr1::lara_item()).x,to.z-street_pose(tr1::lara_item()).z)<5400);
     for(size_t k=0;k<g_npc.size();k++){
@@ -73,6 +72,7 @@ void contact_people(int vehicle,int model,street::Pose from,street::Pose to,bool
         }
         // Creeping past a mirror must not launch someone already alongside.
         if((s.down && s.source==vehicle) || borough::inside(item))continue;
+        h.speed=speeds::old(h.speed);
         const int loss=street::damage(h.speed,model);
         if(model==118)h.speed*=.67f;
         else if(model==182)h.speed*=.86f;
@@ -101,7 +101,7 @@ void contact_people(int vehicle,int model,street::Pose from,street::Pose to,bool
         npc.walking=npc.turning=false;
         update_body(it,item,s);
         if(player){
-            ui_note(L"NPC  HP  "+std::to_wstring(s.hp)+L" / 100");
+            ui_note((_wcsicmp(g_lang,L"ko")?L"Hit somebody. Health left: ":L"\uc0ac\ub78c\uc744 \ucce4\ub2e4. \ub0a8\uc740 \uccb4\ub825 ")+std::to_wstring(s.hp));
             camera_kick(std::fmin(1.65,double(h.speed)/92));
             const float drag=model==118?.24f:model==138?.04f:model==182?.17f:.085f;
             street::state().drag=std::fmin(.25f,street::state().drag+drag);

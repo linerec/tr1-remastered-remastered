@@ -40,6 +40,11 @@ static bool g_aiming = true;
 bool aim_mode_now() { return g_aiming; }
 bool quest_camera(int*, int*, int*, int*, int*, int*) { return false; }
 bool editor_camera(int*, int*, int*, int*, int*, int*) { return false; }
+namespace film_home { bool camera(int*, int*, int*, int*, int*, int*) { return false; } }
+namespace city { bool rooms_camera(int*, int*, int*, int*, int*, int*) { return false; } }
+namespace city { bool bus_camera(int*, int*, int*, int*, int*, int*) { return false; } }
+bool editor_active() { return false; }
+namespace city { void eye(int, int, int, int&, int&, int&) {} }
 static bool g_riding = false;
 bool bike_riding() { return g_riding; }
 static bool g_camera_held = false, g_mouse_held = false;

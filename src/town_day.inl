@@ -86,8 +86,10 @@ void begin(uint8_t* lara){
         day.ticks=int(journal::clock()-480)*90;
         journal::flushAt=day.ticks+150;
     }
-    ++day.ticks;
-    daylight::publish(day.ticks);
+    if(!machines::holds_clock())day.ticks+=year::step();
+    day.ticks+=year::leap();
+    year::tick(day.ticks);
+    daylight::publish(year::show(day.ticks));
     journal::world.minute=town::minutes(day.ticks);
     if(day.ticks>=journal::flushAt){journal::save();journal::flushAt=day.ticks+150;}
     for(int j=0;j<3;++j)if(g_ui.heard[j].serial && day.ticks>=day.expiry[j]){
@@ -95,7 +97,7 @@ void begin(uint8_t* lara){
     }
     for(size_t k=0;k<g_npc.size();++k){
         int i=g_npc[k].item;
-        if(!street::person(i))continue;
+        if(!street::person(i) || g_script.npcs[k].guest)continue;      // a guest keeps no diary here
         auto& c=day.people[i];
         if(!journal::key(i))journal::bind(i,g_script.npcs[k].id);
         if(start || (day.ticks+i)%15==0)journal::update(i,lara);
@@ -107,6 +109,7 @@ std::wstring name(int i){
     if(!personalised.empty())return personalised;
     for(size_t k=0;k<g_npc.size();++k)
         if(g_npc[k].item==i){
+            if(g_script.npcs[k].guest)return g_script.npcs[k].name;
             auto label=tag(g_script.npcs[k]);
             return !_wcsicmp(g_lang,L"ko")?std::wstring(label.ko):widen(label.name);
         }

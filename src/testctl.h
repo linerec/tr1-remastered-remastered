@@ -7,11 +7,16 @@
 //   hold <keys> <polls>    keys held for that many polls, from now on: names joined by '+' (fwd back left right jump
 //                          draw action walk look stepl stepr roll inv enter esc) or a hex mask
 //                          optional trailing axis pair X Y (-256..256), defaults to 0 0
+//                          shift, rshift or vkey also exercise Dash, never injected into the OS
 //   sweep <polls> <period> <yaw> <low> <high>   Home: pan +/- yaw degrees about the current heading,
 //                          pitch low..high degrees (positive up). Runs alongside hold. sweep 0 cancels.
 //   release                no keys held
+//   picture classic|modern the picture of 1996 or the remastered one, as the player's F1 has it. The game may keep it: end with modern
 //   wait <polls>           the next command waits that long
+//   film watch <name>      at Home: a film of ours, by the old one's name (SNOW) or its place (mountain_gate), though none is due (film_loop.h)
+//   until <level> [polls]  the next command waits until that level is live and she is in it for 45 polls, or so many (24: another game is on); 2400 at most
 //   tp <x> <y> <z> <room> <yaw degrees>     Lara there (ItemNewRoom), the camera just above her
+//   feature <name> 0|1     one of the mod's things on or off for this test, by its section in trr.ini (rock is Graphics, god, camera ...)
 //   follow <item> <polls> [dx dy dz]  Home test camera. Optional world offset from feet.
 //                                    -1 selects the player, 0 polls stops the camera.
 //   beside <item> <side>   position beside a Home road vehicle (84..129, right 1 or left -1)
@@ -27,6 +32,7 @@
 //   town time HH:MM       advance to that borough time (00:00 through 23:59, next day if earlier)
 //   town later/day/week   advance only the isolated borough clock by three hours, a day or a week
 //   town checkpoint       write, validate and remove a temporary test memory file
+//   gate shut|open|slowly|auto   the two great leaves of the caves' entrance on the hill (home_gate.h)
 //   gesture <name>        play a [lara] gesture from the level's quest while standing
 //   playclip mot <name> [start_frame]   play a GYM.MOT clip on Lara (via home_draw slot 1409)
 //   playclip pdp <anim_id> [start_frame] play a 15-mesh PDP animation on Lara
@@ -38,6 +44,10 @@
 //   veh road <1..5>       queue the same Home trip as Cheats > Driving checkpoints
 //   veh <subcommand>      vehicle runtime test commands (spawn, cash, damage, burn, aim_shot, drive, bail, exit, state)
 //   mapclick <x> <y>  click at client pixels on the next big shotmap (-1 -1 clears)
+//   map <step>, <step> ...   plays the real map, its own ticks, for a window far off the desktop: size <w> <h>, open, close,
+//                          wait <ms>, zoom <notches>, drag <x> <y>, pan <1 up|2 down|4 left|8 right|0>, point <x> <y>, pin,
+//                          wipe, centre, next, light <0|1|2>, mini <0|1>, shot <file.png>, time <words>, end. The game stands
+//                          still while it is open, this channel too: open and close belong in one line
 //   shotmap <n> <file.png> map from its live state, 0 Lara, 1..n objective, -1 minimap
 //   shotui <file.png>     the game frame plus the current quest overlay rendered from its state
 //   shot <file.png>        the next frame as the game shows it (after Rough Rock's finish), read back from GL
@@ -45,6 +55,7 @@
 // "done <n> level <level> lara <x> <y> <z> <room> <yaw degrees>" (lara 0 0 0 -1 0 without her).
 // trr_test.ini [test] window=x,y,w,h (optional): keep the window there without activating it.
 // This also isolates mouse look from the desktop and disables the interactive overlay input hooks.
+//   cafe reserve|hush|wait 0|1, cut, drip, who   what a staged scene asks of the Copper Kettle; who: who is in the room she is in
 //   mouseinfo              log counts of virtual reads and suppressed cursor operations (no positions)
 // <dir>\trr_focus.txt (optional, read at start): the window handle (decimal) that was in front when the test started
 // the game; the game takes the front when it starts and gives it back there during its first 30 seconds.
@@ -117,7 +128,10 @@ void install();   // proxy init, before the mods: the SwapBuffers hook (rock's t
 uint32_t poll(uint32_t flags, void* block);
 
 // The keys a `hold` names ("fwd+jump", "0x11"), or false.
-inline bool parse_keys(const std::string& s, uint32_t& out) {
+enum class DashKey { None, Left, Right, V };
+DashKey dash_key();    // only the current poll, separate from the 32 game bits
+inline bool parse_keys(const std::string& s, uint32_t& out, DashKey* dash = nullptr) {
+    if (dash) *dash = DashKey::None;
     struct K { const char* name; uint32_t bits; };
     static const K k[] = {{"fwd", 0x1}, {"back", 0x2}, {"left", 0x4}, {"right", 0x8}, {"jump", 0x10},
                           {"draw", 0x20}, {"action", 0x40 | 0x2000000}, {"walk", 0x80}, {"look", 0x200},
@@ -135,6 +149,11 @@ inline bool parse_keys(const std::string& s, uint32_t& out) {
         if (plus == std::string::npos) plus = s.size();
         const std::string name = s.substr(at, plus - at);
         bool found = false;
+        if (dash && (name == "shift" || name == "rshift" || name == "vkey")) {
+            if (*dash != DashKey::None) return false;
+            *dash = name == "shift" ? DashKey::Left : name == "rshift" ? DashKey::Right : DashKey::V;
+            found = true;
+        }
         for (const K& e : k)
             if (name == e.name) {
                 out |= e.bits;

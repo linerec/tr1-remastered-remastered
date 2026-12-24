@@ -41,42 +41,42 @@ void load(){
         if(!CreateDirectoryW(path.c_str(),nullptr) && GetLastError()!=ERROR_ALREADY_EXISTS){readOnly=true;return;}
         path+=L"\\Westborough.bin";
     }
-    HANDLE f=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr);
-    if(f==INVALID_HANDLE_VALUE){
-        readOnly=GetLastError()!=ERROR_FILE_NOT_FOUND;
-        return;
-    }
     static File incoming;
-    DWORD got=0;
-    const DWORD size=GetFileSize(f,nullptr);
-    if(size==sizeof(LegacyFile)){
-        static LegacyFile legacy;
-        readOnly=!ReadFile(f,&legacy,size,&got,nullptr) || got!=size || !incoming.upgrade(legacy);
-    }else if(size==sizeof(PreviousFile)){
-        static PreviousFile previous;
-        readOnly=!ReadFile(f,&previous,size,&got,nullptr) || got!=size || !incoming.upgrade(previous);
-    }else{
-        readOnly=size!=sizeof(File) || !ReadFile(f,&incoming,sizeof(File),&got,nullptr)
-              || got!=sizeof(File) || !incoming.valid();
-    }
-    CloseHandle(f);
-    if(!readOnly)disk=incoming;
-    else log("town: memory file unreadable or incompatible, leaving it alone");
+    std::vector<uint8_t> in;
+    int was=0;
+    const auto looks=[](const std::vector<uint8_t>& v){
+        bool ok=false;
+        if(v.size()==sizeof(LegacyFile)){
+            static LegacyFile legacy;
+            memcpy(&legacy,v.data(),sizeof(legacy));
+            ok=incoming.upgrade(legacy);
+        }else if(v.size()==sizeof(PreviousFile)){
+            static PreviousFile previous;
+            memcpy(&previous,v.data(),sizeof(previous));
+            ok=incoming.upgrade(previous);
+        }else if(v.size()==sizeof(File)){
+            memcpy(&incoming,v.data(),sizeof(File));
+            ok=incoming.valid();
+        }
+        // A size or a mark we do not know may be a later version's; ours with a wrong sum is broken, and so are zeros.
+        uint32_t magic=0;
+        if(v.size()>=4)memcpy(&magic,v.data(),4);
+        if(ok)return kept::Whole;
+        return magic && (v.size()!=sizeof(File) || magic!=File().magic)?kept::Later:kept::Broken;
+    };
+    const auto found=kept::read(path,in,sizeof(File)*4,looks,&was);
+    if(was)log("town: the memory file was broken and lies aside; %s",was==1?"the one before it is read":"they begin anew");
+    readOnly=found==kept::NotOurs;
+    if(found==kept::Good)disk=incoming;
+    else if(readOnly)log("town: a memory file that is held or not known, leaving it alone");
 }
 void save(){
     if(replay || !loaded || readOnly || !dirty || path.empty())return;
-    const auto temp=path+L".tmp";
     disk.seal();
-    HANDLE f=CreateFileW(temp.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
-    DWORD bytes=0;
-    if(f!=INVALID_HANDLE_VALUE){
-        bool ok=WriteFile(f,&disk,sizeof(File),&bytes,nullptr) && bytes==sizeof(File);
-        CloseHandle(f);
-        if(ok && MoveFileExW(temp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING)){dirty=false;return;}
-        DeleteFileW(temp.c_str());
-    }
-    log("town: could not save local memories");
-    readOnly=true;
+    if(kept::write(path,&disk,sizeof(File))){dirty=false;return;}
+    static bool told=false;
+    if(!told)log("town: could not save local memories (%lu); tried again later",GetLastError());
+    told=true;
 }
 // Exercise the same file format and replacement path on an isolated test file.
 void checkpoint(){
@@ -94,6 +94,7 @@ void checkpoint(){
     bool ok=!dirty && !readOnly && world.minute==prior && disk.valid();
     world.minute=prior;
     readOnly=false;
+    DeleteFileW((path+L".old").c_str());
     path.clear();
     if(!DeleteFileW(file))ok=false;
     log("town: isolated checkpoint %s (%u bytes)",ok?"passed":"FAILED",unsigned(sizeof(File)));

@@ -22,9 +22,9 @@ struct Header {
         return magic==format && id==expected && id>create && rooms>0 && rooms<=1024 &&
             room>=0 && room<rooms && x>=-2000000 && x<=2000000 && z>=-2000000 && z<=2000000 &&
             y>=-32768 && y<=32767 && yaw>=-32768 && yaw<=32767 && hp>0 && hp<=1000 &&
-            outfit>=0 && outfit<=14 && key>=0 && key<=1 && guns>=0 && guns<=1 &&
+            outfit>=0 && outfit<45 && key>=0 && key<=1 && guns>=0 && guns<=1 &&
             smallKits>=0 && smallKits<=255 && largeKits>=0 && largeKits<=255 && watched>=0 && watched<=1 &&
-            done>=0 && done<=4 && minute>=480 && minute<=20000000;
+            done>=0 && done<=1000 && minute>=480 && minute<=20000000;
     }
 };
 using Names=std::set<std::string>;

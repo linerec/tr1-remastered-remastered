@@ -48,8 +48,8 @@ struct State {
     GLint s_t = -1, s_l = -1, f_dir = -1, o_f = -1;
     GLint d_v = -1, d_p = -1, d_lev = -1, d_cam = -1, d_geo = -1, d_cas = -1, d_masko = -1, d_disp = -1, d_mask = -1,
           d_der = -1, d_var = -1, d_shade = -1, d_haze = -1, d_fog = -1, d_scene = -1, d_ip = -1, d_scol = -1,
-          d_sdep = -1, d_res = -1, d_lut = -1, d_photo = -1, d_atm = -1, d_dbg = -1;
-    GLint k_dep = -1, k_mask = -1, k_ip = -1, k_v = -1, k_scene = -1, k_masko = -1, k_sink = -1;
+          d_sdep = -1, d_res = -1, d_lut = -1, d_photo = -1, d_atm = -1, d_dbg = -1, d_dry = -1;
+    GLint k_dep = -1, k_mask = -1, k_ip = -1, k_v = -1, k_scene = -1, k_masko = -1, k_sink = -1, k_dry = -1;
     int mask_level = -1000;
     size_t mask_cells = 0;
     float mask_o[4] = {};
@@ -172,9 +172,10 @@ bool build() {
     s.d_sdep = L(q, "uOSceneDep"); s.d_res = L(q, "uRes"); s.d_lut = L(q, "uAtmLut"); s.d_photo = L(q, "uAtmPhoto");
     s.d_atm = L(q, "uAtm");
     s.d_dbg = L(q, "uODbg");
+    s.d_dry = L(q, "uODry");
     if (const GLuint ks = s.p_sink) {
         s.k_dep = L(ks, "uOSceneDep"); s.k_mask = L(ks, "uOMask"); s.k_ip = L(ks, "uOIP"); s.k_v = L(ks, "uOV");
-        s.k_scene = L(ks, "uOScene"); s.k_masko = L(ks, "uOMaskO"); s.k_sink = L(ks, "uOSink");
+        s.k_scene = L(ks, "uOScene"); s.k_masko = L(ks, "uOMaskO"); s.k_sink = L(ks, "uOSink"); s.k_dry = L(ks, "uODry");
     }
     // the textures: the waves' working fields and what the surface reads (mipmapped)
     int levels = 0;
@@ -229,13 +230,17 @@ bool build() {
     s.made = new Made;
     Made* mk = s.made;
     const ocean_spec::Setup st = s.setup;
-    std::thread([mk, st] {
-        ocean_spec::h0(st, kCalm, mk->h[0]);
-        ocean_spec::h0(st, kStorm, mk->h[1]);
-        mk->sl[0] = ocean_spec::slopes(st, kCalm);
-        mk->sl[1] = ocean_spec::slopes(st, kStorm);
-        mk->done.store(true);
-    }).detach();
+    shortage::spare(shortage::Sea, [&] {               // (without them it stays as flat as it is until they are there)
+        std::thread([mk, st] {
+            shortage::spare(shortage::Sea, [&] {
+                ocean_spec::h0(st, kCalm, mk->h[0]);
+                ocean_spec::h0(st, kStorm, mk->h[1]);
+                mk->sl[0] = ocean_spec::slopes(st, kCalm);
+                mk->sl[1] = ocean_spec::slopes(st, kStorm);
+                mk->done.store(true);
+            });
+        }).detach();
+    });
     log("rock: the sea: %d x %d waves in 3 grids, rings of %d x %d cells from %.0f units", s.N, s.N, n, n, s.c0);
     s.ok = true;
     return true;
@@ -336,6 +341,8 @@ bool mask_ready() {
     return true;
 }
 
+// The air is thinner over the open sea; fog is not.
+float thin() { const float h = s.haze > 0 ? static_cast<float>(s.haze) : 1.f; return h + (1.f - h) * sky::smooth(0.f, .22f, weather::fog()); }
 float storm_share() { return home_sky::st.u[7][3]; }   // (ATM_SUNP.w: the sea's roughness by the weather)
 
 // the waves this frame: the spectrum run forward, the two FFT passes, the fields and their mips
@@ -406,7 +413,7 @@ void surface(bool copy) {
             var[c * 8 + l] = s.made->sl[0].lost[c][l] * (1.f - st_k) + s.made->sl[1].lost[c][l] * st_k;
     const float sub = s.made->sl[0].sub * (1.f - st_k) + s.made->sl[1].sub * st_k;
     const GLboolean srgb = g.IsEnabled(GL_FRAMEBUFFER_SRGB_);
-    const float shade[4] = {sub, 1.6f * s.foam / 100.f, static_cast<float>(s.haze > 0 ? s.haze : 1), srgb ? 0.f : 1.f};
+    const float shade[4] = {sub, 1.6f * s.foam / 100.f, thin(), srgb ? 0.f : 1.f};
     const float* fu = far_uniform();
     const float haze[4] = {fu[0], fu[3], g_far_reach, copy ? s.shore / 100.f : 0.f};
     float fog[4] = {g_sky.fog[0], g_sky.fog[1], g_sky.fog[2], 0.f};
@@ -432,6 +439,9 @@ void surface(bool copy) {
     g.ProgramUniform4fv(q, s.d_res, 1, res);
     const float dbg[4] = {static_cast<float>(s.debug), 0.f, 0.f, 0.f};
     g.ProgramUniform4fv(q, s.d_dbg, 1, dbg);
+    float dry[4] = {};
+    city::hold(dry);
+    g.ProgramUniform4fv(q, s.d_dry, 1, dry);
     const GLint ud = kDispUnit, ur = kDerUnit, um = kMaskUnit, uc = kColUnit, up = kDepUnit;
     g.ProgramUniform1iv(q, s.d_disp, 1, &ud);
     g.ProgramUniform1iv(q, s.d_der, 1, &ur);
@@ -489,6 +499,9 @@ void sink() {
     g.ProgramUniform4fv(k, s.k_scene, 1, scene);
     g.ProgramUniform4fv(k, s.k_masko, 1, s.mask_o);
     g.ProgramUniform4fv(k, s.k_sink, 1, sk);
+    float dry[4] = {};
+    city::hold(dry);
+    g.ProgramUniform4fv(k, s.k_dry, 1, dry);
     g.ActiveTexture(GL_TEXTURE0 + kMaskUnit); g.BindTexture(GL_TEXTURE_2D, s.mask);
     g.ActiveTexture(GL_TEXTURE0 + kDepUnit); g.BindTexture(GL_TEXTURE_2D, g_sc.dep);
     GLint func = 0x0201 /*GL_LESS*/;
@@ -505,6 +518,110 @@ void sink() {
     st_enable(GL_BLEND, false);
 }
 
+// Is any of it in the picture? In most streets of the city not a drop, and it cost a millisecond all the same. A flat sheet as high as the
+// highest crest is laid over the world first, seen by nobody; whoever sees the sea (or anything under its level) looks through that sheet.
+// The card itself decides then, in the same picture, whether the waves are drawn: we never wait and nothing comes late. What it answered
+// for the last pictures we read as well, when it is there: hidden eight times on end, the waves are not worked out at all.
+struct Sight {
+    void(RK_API* Begin)(GLenum, GLuint) = nullptr;
+    void(RK_API* End)(GLenum) = nullptr;
+    void(RK_API* If)(GLuint, GLenum) = nullptr;
+    void(RK_API* EndIf)() = nullptr;
+    GLuint query[4] = {}, p = 0;
+    GLint v = -1, proj = -1, high = -1, at = -1, masko = -1, mask = -1;
+    int turn = 0, hidden = 0;                      // hidden: how many pictures on end
+    unsigned asked = 0, seen = 0;                  // for the log
+    bool out[4] = {}, tried = false, ok = false;   // out: no answer read yet
+} sight;
+constexpr float kCrest = 4.f * kUnits;             // storm waves are 2 m from trough to crest on the average, the highest twice that
+const char* const kSightVs = R"GLSL(#version 430 core
+uniform vec4 uOV[4];
+uniform mat4 uOP;
+uniform float uHigh;           // the sheet's height from the eye (down is more)
+out vec3 vQ;
+void main() {
+    vec3 q = vec3(float(gl_VertexID & 1)*2.4e7-1.2e7, uHigh, float(gl_VertexID >> 1)*2.4e7-1.2e7);
+    vQ = q;
+    gl_Position = uOP * vec4(dot(uOV[0].xyz,q),dot(uOV[1].xyz,q),dot(uOV[2].xyz,q),1.);
+}
+)GLSL";
+// A sunken road or the river's bed in the town lies under the sheet as well, but there is no sea. So the sea's own map is asked, all the way
+// from the sheet down to the sea's level, one and a half blocks to every side.
+const char* const kSightFs = R"GLSL(#version 430 core
+in vec3 vQ;
+uniform vec4 uAt;              // the eye's x and z, the sea's level from the eye, the sheet's
+uniform vec4 uOMaskO;
+uniform sampler2D uOMask;
+out vec4 none;
+float sea(vec2 p) { return texture(uOMask,(p-uOMaskO.xy)*uOMaskO.zw).r; }
+void main() {
+    float any_ = 0.;
+    for (int i=0;i<8;++i) {
+        vec2 p = uAt.xy+vQ.xz*mix(1.,uAt.z/uAt.w,float(i)/7.);
+        any_ = max(any_,max(max(sea(p),max(sea(p+vec2(1536.,0.)),sea(p-vec2(1536.,0.)))),max(sea(p+vec2(0.,1536.)),sea(p-vec2(0.,1536.)))));
+    }
+    if (any_ < .02) discard;
+    none = vec4(0.);
+}
+)GLSL";
+bool sight_begin(float sea_y) {
+    Sight& w = sight;
+    if (!w.tried) {
+        w.tried = true;
+        w.ok = load(w.Begin, "glBeginQuery") && load(w.End, "glEndQuery") && load(w.If, "glBeginConditionalRender") && load(w.EndIf, "glEndConditionalRender") && g.GenQueries && g.GetQueryObjectiv;
+        const std::string vs = kSightVs, fs = kSightFs;
+        const StageSrc k[2] = {{GL_VERTEX_SHADER, &vs}, {GL_FRAGMENT_SHADER, &fs}};
+        w.p = w.ok ? link(k, 2, "is the sea in sight") : 0;
+        w.ok = w.p != 0;
+        if (w.ok) {
+            g.GenQueries(4, w.query);
+            w.v = g.GetUniformLocation(w.p, "uOV"); w.proj = g.GetUniformLocation(w.p, "uOP"); w.high = g.GetUniformLocation(w.p, "uHigh");
+            w.at = g.GetUniformLocation(w.p, "uAt"); w.masko = g.GetUniformLocation(w.p, "uOMaskO"); w.mask = g.GetUniformLocation(w.p, "uOMask");
+        }
+    }
+    for (int i = 1; w.ok && i <= 4; ++i) {         // the oldest first
+        const int k = (w.turn + i) & 3;
+        GLint there = 0, any = 1;
+        if (w.out[k]) g.GetQueryObjectiv(w.query[k], GL_QUERY_RESULT_AVAILABLE_, &there);
+        if (!there) continue;
+        g.GetQueryObjectiv(w.query[k], GL_QUERY_RESULT_, &any);
+        w.out[k] = false;
+        ++w.asked;
+        w.seen += any != 0;
+        w.hidden = any ? 0 : w.hidden + 1;
+    }
+    const float high = sea_y - kCrest - g_fx.view[7];
+    // At the water's edge and in it: always. And the first time, for the foam has to begin somewhere.
+    if (!w.ok || s.fresh || high < 128.f || (card::trial & 64)) { w.hidden = 0; return false; }
+    const GlState& t = st();
+    const GLenum src = t.src, dst = t.dst;
+    st_enable(GL_BLEND, true);
+    st_blend_func(0 /*GL_ZERO*/, 1 /*GL_ONE*/);
+    st_depth_mask(false);
+    g.UseProgram(w.p);
+    g.ProgramUniform4fv(w.p, w.v, 4, g_fx.view);
+    g.ProgramUniformMatrix4fv(w.p, w.proj, 1, 0, g_cam_proj);
+    g.ProgramUniform1fv(w.p, w.high, 1, &high);
+    const float eye[4] = {g_fx.view[3], g_fx.view[11], sea_y - g_fx.view[7], high};
+    const GLint unit = kMaskUnit;
+    g.ProgramUniform4fv(w.p, w.at, 1, eye);
+    g.ProgramUniform4fv(w.p, w.masko, 1, s.mask_o);
+    g.ProgramUniform1iv(w.p, w.mask, 1, &unit);
+    g.ActiveTexture(GL_TEXTURE0 + kMaskUnit);
+    g.BindTexture(GL_TEXTURE_2D, s.mask);
+    g.BindVertexArray(s.vao);
+    const GLuint q = w.query[w.turn = (w.turn + 1) & 3];
+    w.Begin(0x8C2F /*GL_ANY_SAMPLES_PASSED*/, q);
+    g.DrawArraysInstanced(0x0005 /*GL_TRIANGLE_STRIP*/, 0, 4, 1);
+    w.End(0x8C2F);
+    w.out[w.turn] = true;
+    st_depth_mask(true);
+    st_blend_func(src, dst);
+    st_enable(GL_BLEND, false);
+    w.If(q, 0x8E13 /*GL_QUERY_WAIT: the card waits, not we*/);
+    return true;
+}
+
 // Once a frame, at the first blended draw after the world (rock.cpp hk_draw_elements).
 void draw(unsigned long long frame) {
     if (s.drawn == frame) return;
@@ -519,14 +636,17 @@ void draw(unsigned long long frame) {
     const GlState& t = st();
     const bool blend = t.blend, cull = t.cull, depth_write = t.depth_write;
     const GLboolean depth_test = g.IsEnabled(GL_DEPTH_TEST_);
-    simulate();
     const bool copy = scene_copy();
     if (blend) st_enable(GL_BLEND, false);
     if (cull) st_enable(GL_CULL_FACE, false);
     if (!depth_write) st_depth_mask(true);
     if (!depth_test) g.Enable(GL_DEPTH_TEST_);
+    const Atmos* at = atmos_of(0);
+    const bool only_if = sight_begin(at && at->sea_y != 0.f ? at->sea_y : 5120.f);
+    if (!only_if || sight.hidden < 8) simulate();
     if (copy) sink();
     surface(copy);
+    if (only_if) sight.EndIf();
     if (!depth_test) g.Disable(GL_DEPTH_TEST_);
     if (!depth_write) st_depth_mask(false);
     if (cull) st_enable(GL_CULL_FACE, true);

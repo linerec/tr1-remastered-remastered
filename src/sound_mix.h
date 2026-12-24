@@ -26,6 +26,7 @@ struct Space {
     bool outside = false, area = false, height = false;
     float x0 = 0, z0 = 0, x1 = 0, z1 = 0, y0 = 0, y1 = 0;
 };
+struct Stream;   // an Ogg decoder (sound_mix.cpp): opened with the clip, on the loader's thread, used by the audio thread alone
 // A WAV is decoded whole into pcm. An Ogg Vorbis file (a game's own TRACKS\*.OGG) stays compressed in ogg and is
 // decoded while it plays; pcm then holds only its first kHead frames, and frames its whole length.
 struct Clip {
@@ -34,12 +35,13 @@ struct Clip {
     std::vector<uint8_t> ogg;
     size_t frames = 0;
     std::vector<lip::Cue> phones;
+    std::shared_ptr<Stream> stream;   // of an Ogg clip; goes with the bank, so that nothing is allocated or freed while it sounds
 };
 inline size_t length(const Clip& c) { return c.ogg.empty() ? c.pcm.size() / c.channels : c.frames; }
 struct Entry {
     std::string id, source, follow;
     int line = 0, level = 0;
-    bool bed = false, music = false, begin = false, positioned = false;
+    bool bed = false, music = false, begin = false, positioned = false, stand_in = false;
     Point at;
     float volume = 1, fade = 2000, inner = 8, outer = 140;
     std::vector<std::string> where, files;
@@ -80,6 +82,7 @@ struct State {
     bool active = false, outside = false, water = false;
     Point eye;
     float forward_x = 0, forward_z = 1, sfx = 1, music = 1, beds = 1;
+    bool carRadio = false;
     std::array<Control, kMaxSounds> controls{};
     EngineSound engine;   // the motorbike (bike.cpp), at engine_at
     Point engine_at;
@@ -87,24 +90,23 @@ struct State {
     bool underCover = false;
     score::Cue cue = score::Quiet;
     bool dialogue = false;
+    bool own = false;  // Home has a sound of its own now (city_ears.cpp): the beds that stand in for one are silent
+    float speech = 0;  // 0..1: somebody speaks; beds step back
 };
-struct Stream;   // an Ogg decoder of one voice (sound_mix.cpp); it reads its clip's bytes in the Bank
-struct StreamFree { void operator()(Stream* s) const; };
 struct Voice {
     double pos = 0;
     float envelope = 0, gain = 0, left = 1, right = 1, filter = 1, low[2] = {};
     uint32_t serial = 0;
     int variant = -1;
     bool playing = false;
-    std::unique_ptr<Stream, StreamFree> stream;   // opened by the audio thread on first use, closed with the voice
 };
 class Mixer {
 public:
-    // Only the audio thread calls render. bank() acknowledges ownership to the producer. Voices (and their Ogg
-    // decoders, which read the bank's bytes) are reset before a new bank is acknowledged.
+    // Only the audio thread calls render. bank() acknowledges ownership to the producer. Voices are
+    // reset before a new bank is acknowledged; their decoders belong to the old one.
     void render(int16_t* stereo, size_t frames, const State& state, uint64_t now);
     void silence(const Bank* bank) {
-        bank_ = bank; master_ = 0; voices_ = {};
+        bank_ = bank; master_ = 0; scoreGain_ = 1; voices_ = {};
         veh_audio_.bind(bank ? &bank->drive : nullptr);
         street_audio_.bind(bank ? &bank->drive : nullptr);
         veh_tail_ = street_tail_ = 0;
@@ -116,7 +118,7 @@ public:
     int cursor(size_t index, uint32_t serial) const;
 private:
     const Bank* bank_ = nullptr;
-    float master_ = 0;
+    float master_ = 0, scoreGain_ = 1;
     std::array<Voice, kMaxSounds> voices_{};
     std::array<std::atomic<uint64_t>, kMaxSounds> clocks_{};
     // Two independent, band-limited fields of impacts. No assets or

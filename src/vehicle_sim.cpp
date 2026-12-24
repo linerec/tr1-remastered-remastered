@@ -472,11 +472,11 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
     const bool has_abs = def.handling.abs || (upg.brakes >= 1);
     const float v_eff = std::max(10.f, safe_top * clampf(dmg.top_mul, 0.05f, 2.f) * upg_top * nitrous_top);
 
-    // Subdivide by BOTH horizontal and vertical travel (keeps travel <= 30 u per substep)
+    // Subdivide by BOTH horizontal and vertical travel (keeps travel <= 30 u per substep, up to 960 u a tick)
     const float v_horiz = std::max(std::fabs(s.speed), std::hypot(s.vx, s.vz));
     const float v_vert = std::fabs(s.vy) + kGravity;
     const float travel_est = std::max(v_horiz, v_vert) * tick_dt;
-    const int substeps = std::max(1, std::min(16, static_cast<int>(std::ceil(travel_est / 30.0f))));
+    const int substeps = std::max(1, std::min(32, static_cast<int>(std::ceil(travel_est / 30.0f))));
     const float dt_sub = tick_dt / static_cast<float>(substeps);
 
     Probe2D wall_probes[6];
@@ -780,7 +780,10 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
 
         const float steer_rate = (std::fabs(in.steer) > std::fabs(s.steer) && in.steer * s.steer >= 0.f) ? 0.16f : 0.28f;
         const float slop_mul = 1.0f - clampf(dmg.steer_slop, 0.f, 0.75f);
-        s.steer = approach(s.steer, in.steer, steer_rate * slop_mul * dt_sub);
+        // At speed the wheel goes over more slowly: a tap of a key is a lane, not a ditch. Back to the middle as quick as ever.
+        const float calm = in.steer * s.steer >= 0.f && std::fabs(in.steer) > std::fabs(s.steer)
+            ? 1.f - 0.45f * clampf((std::hypot(s.vx, s.vz) - 180.f) / 260.f, 0.f, 1.f) : 1.f;
+        s.steer = approach(s.steer, in.steer, steer_rate * calm * slop_mul * dt_sub);
 
         const float v_fwd_0 = s.vx * sn + s.vz * cs;
         const float v_lat_0 = s.vx * cs - s.vz * sn;
@@ -932,7 +935,7 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
             const float steer_rad = steer_eff * (safe_steer_deg * kDegToRad) * drop;
 
             float eff_grip = safe_grip * std::max(0.20f, avg_mu) * load_share;
-            if (abs_v > 200.f) eff_grip *= dmg.aero_rear_mul;
+            if (abs_v > 0.70f * safe_top) eff_grip *= dmg.aero_rear_mul;
             const bool drifting = (in.handbrake && !burnout_hold && def.archetype != Archetype::Pedal && abs_v > 25.f);
             const float rear_grip_mul = drifting ? clampf(def.handling.handbrake_grip, 0.15f, 0.9f) : 1.0f;
 
@@ -1135,6 +1138,17 @@ void step_one_tick(SimState& s, const Input& in, WorldQuery& w, const VehicleDef
                     ++dyn_hits;
                 }
             } else {
+                // A post that has come in between two probes of the bumper shows its flank and would only push us aside, and
+                // past it we go. In the middle of a face nothing but something thin can do that: it is square before us.
+                const float ahead = v_fwd_sub >= 0.f ? solid_probes[i].lz : -solid_probes[i].lz;
+                const float reach = v_fwd_sub >= 0.f ? def.body.front : def.body.rear;
+                const float going = std::hypot(s.vx, s.vz);
+                if (going > 6.f && ahead > reach - 60.f && std::fabs(solid_probes[i].lx) < def.body.half_width - 40.f &&
+                    pdx * s.vx + pdz * s.vz > -0.35f * std::hypot(pdx, pdz) * going) {
+                    const float back = going * dt_sub + 1.f;
+                    pdx = -s.vx / going * back;
+                    pdz = -s.vz / going * back;
+                }
                 if (std::fabs(pdx) > std::fabs(stat_mx)) stat_mx = pdx;
                 if (std::fabs(pdz) > std::fabs(stat_mz)) stat_mz = pdz;
                 stat_local_sum.x += solid_probes[i].lx;
@@ -1466,7 +1480,7 @@ void step_traffic_ai(SimState& s, WorldQuery& w, const VehicleDef& def,
             const float safe_lat = 5.5f * clampf(def.handling.grip, 0.1f, 5.f);
             float v_corner = std::sqrt(safe_lat * r_est);
             if (std::fabs(want_steer_rad) > max_steer_rad * 0.65f) {
-                v_corner = std::min(v_corner, std::max(30.f, def.handling.top_speed * 0.30f));
+                v_corner = std::min(v_corner, clampf(def.handling.top_speed * 0.30f, 30.f, 85.f));
             }
             corner_speed = std::min(corner_speed, std::max(28.f, v_corner));
         }

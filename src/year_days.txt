@@ -1,0 +1,59 @@
+# The days of 1997 that Kingsmere marks. python -B -I run.py days ../../src/year_days.txt ../../src/year_days.inl
+# month/day[-month/day] | name in the menu | what Mrs Pell has pencilled on the calendar || the same in Korean
+1/1 | New Year's Day | Feet up. || 푹 쉬기.
+1/2-1/4 | Snow, and sledges on the castle hill | Snow! Coal man. || 눈! 석탄 시킬 것.
+1/6 | Twelfth Night: the trees go out | Tree out or bad luck. || 트리 치울 것. 안 그러면 재수 없음.
+2/5 | The draw goes twice a week | Draw is Weds as well now. || 추첨이 이제 수요일에도 있음.
+2/7-2/9 | The Year of the Ox | Mrs Lau's new year. || 라우 부인네 설날.
+2/11 | The pancake race | Eggs. Lemons. Do NOT enter. || 달걀, 레몬. 경주는 절대 나가지 말 것.
+2/13-2/15 | What the sea brought in | Josie, tide 7.10. || 조시, 물때 7시 10분.
+2/14 | St Valentine's Day | Nothing. As usual. || 없음. 늘 그렇듯.
+3/9 | Mothering Sunday | Ring the girls. || 딸들에게 전화.
+3/10 | The great fog | Fog. Stay in. || 안개. 나가지 말 것.
+3/14 | The man in the bath | Coppers for the bath man. || 욕조 남자 줄 동전.
+3/17 | The election is called | Oh Lord. Leaflets. || 아이고. 전단이 쏟아지겠네.
+3/24 | Most of the moon eaten, before dawn | Moon 4.39 (am!!) || 달 4시 39분 (새벽!!)
+3/29 | The comet over the rooftops | Comet. Look NW after tea. || 혜성. 저녁 먹고 북서쪽.
+3/30 | Clocks on; a fifth channel at six | CLOCKS ON. New telly 6.00. || 시계 한 시간 앞으로. 새 방송 6시.
+3/31 | The old railway's last night | Len's last train. || 렌의 마지막 기차.
+4/1 | All Fools' Day | Ha ha. || 하하.
+4/14 | A ship puts out her lights | Leave a lamp lit. || 등불 하나 켜 둘 것.
+5/1 | Polling day, and the count | VOTE. School hall, 7-10. || 투표. 학교 강당, 7시부터 10시.
+5/2 | The morning after | Well! || 세상에!
+5/5 | The maypole | Maypole. Mac. || 오월 기둥 춤. 비옷.
+5/6 | Snow in May | SNOW??? || 눈???
+5/9 | One each | Vivian wants an egg. A what? || 비비언이 알을 갖고 싶다네. 무슨 알?
+5/11 | The last day of the season | Rovers at home 3.00. || 로버스 홈경기 3시.
+5/17 | The Cup Final, and hail | Final. Get in before the pubs. || 결승전. 술집보다 먼저 들어갈 것.
+5/26 | A thousand ducks | DUCKS 2.00, mine is 214. || 오리 2시, 내 건 214번.
+6/2 | The building society wakes up a bank | Passbook?? || 통장은??
+6/9 | Exam weeks | Quiet past the school. || 학교 앞에서는 조용히.
+6/26-6/29 | The wet fair | Fair. Wellingtons. || 장터 놀이. 장화.
+6/30 | Five o'clock, Monday | Mrs Lau, 5.00. Take a cake. || 라우 부인, 5시. 케이크 가져갈 것.
+7/4 | A picture from Mars | Mars on telly. || 텔레비전에 화성.
+7/20 | Ships in their flags | Regatta. Hat. || 요트 대회. 모자.
+7/23 | School's out | They break up. Heaven help us. || 방학. 하늘이시여.
+8/1 | A new letter | New number plates. So what. || 새 번호판. 그래서 뭐.
+8/10 | The hottest day | Too hot. || 너무 더움.
+8/25 | Sandcastles, whatever the weather | Sandcastles. Rain, obviously. || 모래성 대회. 당연히 비.
+8/31-9/6 | A quiet week | Ring Joan. || 조앤에게 전화.
+9/7 | The Sunday after | Open the windows. || 창문 열기.
+9/16 | The moon comes up dark | MOON from the quay, 7.00. || 부두에서 달, 7시.
+9/21 | The long race | Yachts off, 2.00. || 요트 출발, 2시.
+10/5 | Harvest festival | Tin of peaches for the Minster. || 대성당에 복숭아 통조림.
+10/18 | A borrowed summer | Washing OUT. || 빨래 널 것.
+10/26 | An hour that comes twice | CLOCKS BACK. Lie in. || 시계 한 시간 뒤로. 늦잠.
+10/30 | Lamps on the doorsteps | Lamps at the Maliks'. || 말릭네 등불.
+10/31 | Hallowe'en | Toffee. Turn hall light off. || 토피. 현관 불 끌 것.
+11/5 | Bonfire night | Cat in by 5. || 고양이 5시 전에 들일 것.
+11/8 | The last closedown | Stay up for it. || 그날은 안 자고 볼 것.
+11/9 | Remembrance Sunday | 11.00. || 11시.
+11/11 | Two minutes | 11.00. || 11시.
+11/22 | The lights go on | Lights 5.00, stand by the bank. || 점등 5시, 은행 앞에 설 것.
+12/6 | The doll nobody can get | Don't ask me. || 나한테 묻지 말 것.
+12/15 | Last ribs | Ribs. Last chance. || 갈비. 마지막 기회.
+12/21 | The lantern walk | Lanterns 4.30. || 등불 행렬 4시 반.
+12/24 | The Christmas Eve gale | Tie the bins down. || 쓰레기통 묶을 것.
+12/25 | Christmas Day | Sprouts on. || 방울양배추 올리기.
+12/26 | The Boxing Day dip | They are all mad. || 다들 미쳤지.
+12/31 | The last Morse | Quay at midnight. Coat. || 자정에 부두. 외투.

@@ -25,6 +25,7 @@
 #include "home_mesh.h"
 #include "home_tail.h"
 #include "home_town.h"
+#include "home_weave.h"
 #pragma comment(lib, "bcrypt.lib")
 
 namespace trmod {
@@ -104,7 +105,7 @@ void validate(const string& rel, bool output) {
     if (dir == "data") {
         if (output) {
             static const std::set<string> types = {".phd",".trg",".pdp",".tex",".map",".mot",".bik",
-                ".clb",".drv",".srf",".grp",".set",".motions.json"};
+                ".clb",".drv",".srf",".lnd",".grp",".set",".motions.json"};
             ok = stem == "gym" && types.count(ext);
         } else ok = ext == ".phd" || ext == ".tr2" || ext == ".pdp" || ext == ".trg" || ext == ".map" || ext == ".tex";
     }
@@ -113,6 +114,16 @@ void validate(const string& rel, bool output) {
         (dir=="trr_quests" && (ext==".quest" || ext==".ko.quest")) ||
         (dir=="trr_vehicles" && (ext==".vehicle" || ext==".mot" || ext==".motions.json"));
     check(ok, "unsupported asset: " + rel);
+}
+// What lies beside trr_home and is only looked at: Kingsmere's files, and of the films' folder what stands in the live level (the entrance
+// of the caves on the hill). trr_city/NAME, trr_films/models/NAME, trr_films/sets/SET/NAME. The other films are nobody's need.
+bool beside(const string& name) {
+    std::vector<string> part(1);
+    for (char c : name) { if (c=='/') part.emplace_back(); else part.back()+=c; }
+    for (const auto& s : part)
+        if (s.empty() || s.size()>=40 || s[0]=='.' || s.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-.")!=string::npos) return false;
+    return (part[0]=="trr_city" && part.size()==2) ||
+           (part[0]=="trr_films" && ((part.size()==3 && part[1]=="models") || (part.size()==4 && part[1]=="sets")));
 }
 struct File {
     string name, sha;
@@ -131,6 +142,8 @@ struct Plan {
     std::vector<File> inputs;
     std::vector<Output> outputs;
     std::set<string> prior;   // "name sha" of files older TRR versions copied in: replaced like our own
+    std::vector<string> gone; // files earlier versions made and this one has no use for
+    std::vector<File> needs;  // files that come beside trr_home and are only looked at (beside)
     string hash;
 };
 Plan parse(const Bytes& raw) {
@@ -168,6 +181,17 @@ Plan parse(const Bytes& raw) {
             check(!inside && (in >> name >> sha) && isHash(sha) && p.prior.size()<4096,"bad prior record");
             validate(name,true);
             p.prior.insert(lower(name)+" "+sha);
+        } else if (cmd=="gone") {
+            string name;
+            check(!inside && (in >> name) && p.gone.size()<1024 && names.insert(lower(name)).second,"bad gone record");
+            validate(name,true);
+            p.gone.push_back(name);
+        } else if (cmd=="need") {
+            File f;
+            check(!inside && (in >> f.name >> f.size >> f.sha) && f.size && f.size<=maxFile && isHash(f.sha) && p.needs.size()<64,
+                  "bad need record");
+            check(beside(f.name),"bad need name");
+            p.needs.push_back(f);
         } else if (cmd=="end") {
             check(inside && !p.outputs.back().ops.empty(), "missing operations");
             inside=false;
@@ -179,6 +203,7 @@ Plan parse(const Bytes& raw) {
             op.kind=cmd;
             check(inside && ++nops <= 1000000 && (in>>op.id), "invalid operation");
             if (cmd=="word") check(op.id<=65535, "invalid ID");
+            else if (cmd=="first") check(op.id && op.id<=maxFile, "bad first build");
             else if (cmd=="repeat") {
                 check((in>>op.count) && op.count && op.count<=maxFile,"bad repeat");
             } else if (cmd=="estate") {
@@ -195,7 +220,7 @@ Plan parse(const Bytes& raw) {
                     check((in>>source) && source<p.inputs.size(),"bad DDS input");
                     op.ids.push_back(source);
                 }
-            } else if (cmd=="town") {
+            } else if (cmd=="town" || cmd=="weave") {
                 check(op.id<p.inputs.size() && (in>>op.off>>op.count) && op.off<p.inputs.size() &&
                       op.count<p.inputs.size(),"bad town input");
             } else if (cmd=="delta") {
@@ -254,15 +279,21 @@ void frame(Bytes& dst, const unsigned char* p, size_t n, unsigned bones) {
 }
 Bytes compose(const Output& o, const std::vector<Bytes>& sources) {
     Bytes b;
-    b.reserve(o.file.size);
+    size_t limit=o.file.size;   // a first build that a later operation replaces may be longer than the file
+    b.reserve(limit);
     scene::Result scenery, village;
     size_t sceneId=sources.size();
     auto append=[&](const Bytes& part) {
-        check(part.size()<=o.file.size-b.size(),"Home output overrun");
+        check(part.size()<=limit-b.size(),"Home output overrun");
         b.insert(b.end(),part.begin(),part.end());
     };
     for (const auto& op : o.ops) {
-        size_t remain=o.file.size-b.size();
+        if (op.kind=="first") {
+            check(b.empty(),"late first build");
+            b.reserve(limit=op.id);
+            continue;
+        }
+        size_t remain=limit-b.size();
         if (op.kind=="word") {
             check(remain>=2,"ID overrun");
             word(b,op.id);
@@ -293,10 +324,17 @@ Bytes compose(const Output& o, const std::vector<Bytes>& sources) {
         // Both replace what the operations before them made: the level of version 3.0.
         if (op.kind=="town") {
             b=town::build(s,sources[op.off],sources[op.count],b,o.file.size);
+            limit=o.file.size;
+            continue;
+        }
+        if (op.kind=="weave") {
+            b=weave::build(s,sources[op.off],sources[op.count],b,o.file.size);
+            limit=o.file.size;
             continue;
         }
         if (op.kind=="delta") {
             b=town::delta({s.data(),s.size()},{b.data(),b.size()},o.file.size);
+            limit=o.file.size;
             continue;
         }
         if (op.kind=="scene") {
@@ -410,7 +448,7 @@ Changes load(const Path& path, string& key) {
     Change e;
     while (in>>e.name) {
         validate(e.name,true);
-        check((in>>e.before>>e.after) && (e.before=="-" || isHash(e.before)) && isHash(e.after),"bad journal");
+        check((in>>e.before>>e.after) && (e.before=="-" || isHash(e.before)) && (e.after=="-" || isHash(e.after)),"bad journal");
         list.push_back(e);
     }
     check(!list.empty() && b==record(key,list),"truncated journal");
@@ -464,6 +502,14 @@ struct Store {
         std::map<string,string> wanted;
         for (auto& o:p.outputs) wanted[lower(o.file.name)]=o.file.sha;
         bool same=key==p.hash;
+        // What comes beside trr_home: that it is there and whole. Its hash is looked at only before a build.
+        for (const auto& f:p.needs) {
+            const Path path=asset(one,f.name);
+            const string folder=f.name.substr(0,f.name.find('/'));
+            check(present(path),"missing "+f.name+": copy the folder "+folder+" too");
+            check(fs::file_size(path)==f.size && (same || digest(read(path,f.size))==f.sha),
+                  "not of this version: "+f.name+": copy the folder "+folder+" again");
+        }
         for (const auto& f:p.inputs) {
             Path path;
             if (f.name[0]=='0') path=data/f.name.substr(2);
@@ -496,6 +542,13 @@ struct Store {
             }
             list.push_back({f.name,current,f.sha});
         }
+        // Files of earlier versions that this one does not read. Only TRR's own bytes go, and a copy stays in the cache.
+        for (auto& gone:p.gone) {
+            const string name=lower(gone), current=fingerprint(asset(one,gone));
+            if (current=="-" || (current!=last[name] && !p.prior.count(name+" "+current))) continue;
+            same=false;
+            list.push_back({gone,current,"-"});
+        }
         if (same) return Result::current;
         if (!present(cache)) fs::create_directory(cache);
         auto tmp=cache/"write.tmp";
@@ -519,6 +572,7 @@ struct Store {
                 }
                 check(fingerprint(old)==e.before,"corrupt backup");
             }
+            if (e.after=="-") continue;
             save(stage,compose(p.outputs[i],src));
             check(fingerprint(stage)==e.after,"staging mismatch");
         }
@@ -531,7 +585,8 @@ struct Store {
                 if (e.before==e.after) continue;
                 Path dst=asset(one,e.name);
                 check(fingerprint(dst)==e.before,"destination changed: "+e.name);
-                move(stages[i],dst);
+                if (e.after=="-") erase(dst);
+                else move(stages[i],dst);
             }
             move(journal,cache/"installed");
         } catch (...) {

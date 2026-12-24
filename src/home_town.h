@@ -80,6 +80,20 @@ inline Bytes delta(Span d, Span base, size_t limit) {
 
 struct Pose { unsigned part; double x, y, z, a, b, sy, tint[3]; };
 
+inline Pose pose(const Span& posed, unsigned k) {
+    Pose t;
+    double v[9];
+    t.part = posed.get<unsigned>(k * poseSize);
+    for (unsigned j = 0; j < 9; ++j) {
+        v[j] = posed.get<double>(k * poseSize + 4 + 8 * j);
+        check(std::isfinite(v[j]) && std::abs(v[j]) <= 1e7);
+    }
+    t.x = v[0]; t.y = v[1]; t.z = v[2]; t.a = v[3]; t.b = v[4]; t.sy = v[5];
+    std::copy(v + 6, v + 9, t.tint);
+    check(t.part < 2 && (t.a != 0 || t.b != 0));
+    return t;
+}
+
 inline void grow(unsigned char* out, const trees::Prototype& tree, const Pose& t) {
     const unsigned first = t.part ? trees::trunk : 0;
     const unsigned count = t.part ? trees::vertexCount - trees::trunk : trees::trunk;
@@ -130,18 +144,9 @@ inline Bytes build(const Bytes& payload, const Bytes& plants, const Bytes& assau
     std::vector<unsigned> foot(poses);
     size_t total = size_t(baseVertices) + ownVertices;
     for (unsigned k = 0; k < poses; ++k) {
-        Pose& t = stands[k];
-        double v[9];
-        t.part = posed.get<unsigned>(k * poseSize);
-        for (unsigned j = 0; j < 9; ++j) {
-            v[j] = posed.get<double>(k * poseSize + 4 + 8 * j);
-            check(std::isfinite(v[j]) && std::abs(v[j]) <= 1e7);
-        }
-        t.x = v[0]; t.y = v[1]; t.z = v[2]; t.a = v[3]; t.b = v[4]; t.sy = v[5];
-        std::copy(v + 6, v + 9, t.tint);
-        check(t.part < 2 && (t.a != 0 || t.b != 0));
+        stands[k] = pose(posed, k);
         foot[k] = static_cast<unsigned>(total);
-        total += t.part ? trees::vertexCount - trees::trunk : trees::trunk;
+        total += stands[k].part ? trees::vertexCount - trees::trunk : trees::trunk;
     }
     check(total < 0x7fffffff && 20ull * total <= 1ull << 32);
     Bytes pool(total * 20);

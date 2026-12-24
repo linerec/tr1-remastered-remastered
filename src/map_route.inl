@@ -38,18 +38,7 @@ void Navigation::build(const Level& level) {
             const int x=room.x/kSector+k/room.nz,z=room.z/kSector+k%room.nz;
             const int slot=bucket(x,z);
             if (slot<0) continue;
-            // Westborough buildings use raised floor sectors for their roofs.
-            if (z>=80 && z<248 && x>=12 && x<171 && (x<100 || z>=128) &&
-                (floor<7 || floor>10)) continue;
-            if (x>=-18 && x<12 && z>=152 && z<182 && floor<7) continue;
-            if (p.sites && ((x>=149 && x<152 && z>=321 && z<324) ||
-                            (x>=147 && x<152 && z>=326 && z<329) ||
-                            (x>=-26 && x<-20 && z>=153 && z<157) ||
-                            (x==-27 && z>=154 && z<156) ||
-                            ((x==-7 || x==-4) && z>=314 && z<320) ||
-                            (x>=117 && x<119 && z>=477 && z<479))) continue;
-            const bool street=room.lane(k) || street_cell(x,z,floor);
-            nodes.push_back({x,z,floor_y(room,k,512,512),r,heads[slot],street});
+            nodes.push_back({x,z,floor_y(room,k,512,512),r,heads[slot],room.lane(k)});
             heads[slot]=int(nodes.size())-1;
         }
     }
@@ -82,9 +71,26 @@ void Navigation::build(const Level& level) {
         if (a.road) for (int j:a.edge)
             if (j<0 || !nodes[j].road) a.cost+=4; // favour the middle of the carriageway
     }
+    std::vector<int> todo;
+    for (int i=0,piece=0;i<int(nodes.size());++i) {
+        if (nodes[i].piece>=0) continue;
+        nodes[i].piece=piece;
+        todo.assign(1,i);
+        while (!todo.empty()) {
+            const int k=todo.back();
+            todo.pop_back();
+            for (int j:nodes[k].edge) if (j>=0 && nodes[j].piece<0) { nodes[j].piece=piece; todo.push_back(j); }
+        }
+        ++piece;
+    }
 }
 
-int Navigation::nearest(int x,int z,int y,int radius,bool start) const {
+int Navigation::from(int x,int y,int z) const {
+    const int n=nearest(x,z,y,1,true);
+    return n<0 ? -1 : nodes[n].piece;
+}
+
+int Navigation::nearest(int x,int z,int y,int radius,bool start,int piece) const {
     int best=-1;
     double score=1e20;
     const int cx=x>>10, cz=z>>10;
@@ -94,6 +100,7 @@ int Navigation::nearest(int x,int z,int y,int radius,bool start) const {
         for (int n=heads[slot];n>=0;n=nodes[n].below) {
             const auto& a=nodes[n];
             if (a.edge[0]<0 && a.edge[1]<0 && a.edge[2]<0 && a.edge[3]<0) continue;
+            if (piece>=0 && a.piece!=piece) continue;
             const double dy=std::abs(double(y)-a.y)/kSector;
             if (start && dy>2.5) continue;
             const double d=std::hypot(i+.5-x/double(kSector),j+.5-z/double(kSector));
@@ -105,9 +112,10 @@ int Navigation::nearest(int x,int z,int y,int radius,bool start) const {
     return best;
 }
 
-bool Navigation::set(Destination point,int y) {
+bool Navigation::set(Destination point,int y,int piece) {
     clear();
-    target=nearest(point.x,point.z,y,6,false);
+    target=nearest(point.x,point.z,y,6,false,piece);
+    if (target<0 && piece>=0) target=nearest(point.x,point.z,y,6,false);
     if (target<0) return false;
     using Entry=std::pair<int,int>;
     std::priority_queue<Entry,std::vector<Entry>,std::greater<Entry>> todo;
@@ -131,6 +139,23 @@ bool Navigation::set(Destination point,int y) {
         }
     }
     return true;
+}
+
+void Navigation::trace(std::vector<Pace>& out) const {
+    out.clear();
+    for (int i:path) out.push_back({nodes[i].x+.5,nodes[i].z+.5,nodes[i].road});
+    // The search goes by squares. On a road the steps of a slanting line are averaged away; indoors every corner counts.
+    const auto raw=out;
+    const int n=int(raw.size());
+    for (int i=2;i+2<n;++i) {
+        int r=0;
+        while (r<4 && i-r-1>=0 && i+r+1<n && raw[i-r-1].road && raw[i+r+1].road && raw[i].road) ++r;
+        if (!r) continue;
+        double x=0,z=0;
+        for (int j=i-r;j<=i+r;++j) { x+=raw[j].x; z+=raw[j].z; }
+        out[i].x=x/(2*r+1);
+        out[i].z=z/(2*r+1);
+    }
 }
 
 Destination Navigation::point(int index) const {

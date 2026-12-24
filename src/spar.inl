@@ -105,8 +105,8 @@ bool walking_free(uint8_t* lara) {
         performance::moving_clip(lara);
 }
 bool attack_button(uint32_t raw) {
-    if(!fight.busy && !fight.swing.active() && !(raw&0x20) && g_ui.prompt[0] &&
-        rounds::focused(life::live.focus))return false;
+    if(!fight.busy && !fight.swing.active() && !(raw&0x20) &&
+        actkey::holder().who!=actkey::Nobody)return false;     // the key is a talk's, a car's, a door's: no fist
     if((game_focused() && (GetAsyncKeyState('E') & 0x8000)) || cycle_prompt() || estate_car_prompt())return false;
     auto iface=at<uint8_t*>(g_base,tr1::RVA_IFACE_PTR);
     const bool modern=iface && (iface[tr1::IFACE_FLAGS]&2) && at<int32_t>(iface,tr1::IFACE_SCHEME)!=3;
@@ -727,7 +727,7 @@ bool spar_reaction(size_t k, uint8_t* it, uint8_t* lara) {
         }
     }
     const auto guard=mind.hostile() ? motion(walk?"spar.advance":"spar.guard") : nullptr;
-    if(mind.mood==Watch && mind.hits){
+    if(mind.mood==spar::Watch && mind.hits){
         const float t=1.f-mind.life/94.f;
         street::gesturePose(s.body.out,stand,rig,t<.5f?street::Flinch:street::KeepBack,
                             t<.5f?2*t:2*t-1,i%2?1:-1,street::carriesTray(slot.oid));

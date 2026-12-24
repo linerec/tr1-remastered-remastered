@@ -12,8 +12,12 @@ struct Sample {
     uint8_t* item=nullptr;
     uint8_t* table=nullptr;
     int16_t source=0, key=0, slot=0;
+    bool cinema=false;
+    bool loose=true;                        // no hand of hers holds anything (posture.h)
     int32_t tick=0;
     uint32_t thread=0;
+    float upright=-1, stands=0;             // her carriage (posture.h) in this pose: how much of it (-1: as in the game's own state), and whether she only stands there
+    float near_[2]={};                      // from how near a hand goes with her head (posture.h), 0: as in all our moves
     alignas(8) uint8_t data[sizeof(street::Frame)*2];
 };
 struct Cache {
@@ -32,7 +36,7 @@ inline int16_t& field(uint8_t* item,int off) {
 }
 inline uint8_t* table() { return *reinterpret_cast<uint8_t**>(g_base+tr1::RVA_ANIMS_PTR); }
 inline int32_t tick() { return *reinterpret_cast<int32_t*>(g_base+tr1::RVA_LEVEL_TIMER); }
-inline bool stage(int index,uint8_t* item,int slot,const street::Frame& f) {
+inline bool stage(int index,uint8_t* item,int slot,const street::Frame& f,float upright=-1,float stands=0,bool loose=true,const float* near_=nullptr) {
     if (index<0 || index>player) return false;
     cache().sample[index].item=nullptr;
     if (!item || !table() || f.n<14 || f.n>27) return false;
@@ -48,6 +52,11 @@ inline bool stage(int index,uint8_t* item,int slot,const street::Frame& f) {
     s.key=field(item,tr1::ITEM_FRAME);
     s.tick=tick();
     s.thread=GetCurrentThreadId();
+    s.upright=upright;
+    s.stands=stands;
+    s.cinema=false;
+    s.loose=loose;
+    for (int k=0; k<2; ++k) s.near_[k]=near_?near_[k]:0;
     const int bytes=street::bytes(f.n);
     std::memcpy(s.data,&f,bytes);
     std::memcpy(s.data+bytes,&f,bytes);

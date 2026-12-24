@@ -50,6 +50,7 @@ void editor_frame_tick();
 // ended, whether the editor wants the same level again (Ctrl+R, reload in place: the level's files read anew).
 void editor_level_starting(int level);
 bool editor_reload_take(int level);
+bool editor_reload_wanted();   // (the same without taking it)
 bool editor_skip_film();   // the runner's opening film: once, right after editor_reload_take said yes
 
 }  // namespace trmod

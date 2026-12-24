@@ -268,6 +268,7 @@ void estate_leave(uint8_t* lara){
     stand_up(lara);
     update_her_room(lara);
     drive.phase=PARKED;drive.request=drive.stop=false;
+    veh_rt::rest_boarding();
     drive.car.speed=drive.car.steer=0;
     estate_camera(false);estate_pose(0);estate_unselect();
     sound::engine(EngineSound(),0,0,0);

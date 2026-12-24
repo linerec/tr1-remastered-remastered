@@ -11,6 +11,8 @@
 #include <cstring>
 #include <cmath>
 
+#include "almanac.h"
+#include "city_people.h"
 #include "quest.h"
 #include "quest_logic.h"
 #include <map>
@@ -120,11 +122,13 @@ struct Parser {
     bool lang;
     int line = 0;
     int level = -1;
-    enum Sec { kNone, kQuest, kStrings, kLara, kNpc, kZone, kBarrier, kItem, kTalk, kMemory, kSkip } sec = kNone;
+    enum Sec { kNone, kQuest, kStrings, kLara, kNpc, kZone, kBarrier, kItem, kTalk, kMemory, kOccasion, kChat, kErrand, kStage, kWalk, kWatch, kCar, kProp, kSkip } sec = kNone;
     int idx = -1;                 // the element of the section (base file), or the one a language section replaces
     bool lang_said = false;       // this language section has replaced the talk's lines already
     int lang_note = 0;            // notes replaced so far in this language section
-    std::vector<std::string> lang_moves;   // the gestures of the lines it replaces, which the translation keeps
+    int lang_hello = 0, lang_row = 0, lang_bye = 0;     // lines of a [chat] replaced so far
+    std::vector<std::string> lang_moves;
+    std::vector<std::string> lang_words;   // the gestures of the lines it replaces, which the translation keeps
 
     Parser(Script& s_, const std::string& f, bool l) : s(s_), file(f), lang(l) {}
 
@@ -163,11 +167,19 @@ struct Parser {
             } else if (w.size() == 2 && w[0] == "seen") {
                 c.kind = Cond::kSeen;
                 c.arg = w[1];
+            } else if (w.size() == 2 && w[0] == "finished") {
+                c.kind = Cond::kFinished;
+                c.arg = w[1];
+                if (chapter_number(c.arg) < 0) problem("no chapter '%s'", c.arg.c_str());
+            } else if (w.size() >= 2 && w[0] == "is") {
+                c.kind = Cond::kIs;
+                c.arg = t.substr(t.find(w[1], 2));
+                if (state_of(c.arg).what == State::Unknown) problem("nothing says whether it is '%s'", c.arg.c_str());
             } else if (w.size() == 1) {
                 c.kind = Cond::kFlag;
                 c.arg = w[0];
             } else {
-                problem("cannot read the condition '%s' (a flag, has <item> or seen <talk>, each may start with !)",
+                problem("cannot read the condition '%s' (a flag, has <item>, seen <talk>, finished <chapter> or is <state>, each may start with !)",
                         t.c_str());
                 return false;
             }
@@ -236,6 +248,25 @@ struct Parser {
             }
             return true;
         }
+        if (verb == "car" && w.size() == 3 && (lower(w[2]) == "tries" || lower(w[2]) == "starts" || lower(w[2]) == "goes")) {
+            a->kind = Action::kCar;
+            a->arg = lower(w[1]);
+            a->gesture = lower(w[2]);
+            return true;
+        }
+        if (verb == "film" && w.size() == 2) {
+            a->kind = Action::kFilm;
+            a->arg = lower(w[1]);
+            return true;
+        }
+        if (verb == "put" && w.size() == 6 && lower(w[1]) == "lara") {
+            a->kind = Action::kPut;
+            a->arg = "lara";
+            a->has_deg = true;
+            if (number(w[2], &a->x) && number(w[3], &a->z) && number(w[4], &a->y) && number(w[5], &a->deg) && std::fabs(a->y) < 32000) return true;
+            problem("put lara <x> <z> <y> <facing>: blocks, units, degrees");
+            return false;
+        }
         if ((verb == "walk" || verb == "move") && (w.size() == 4 || w.size() == 5)) {
             a->kind = verb == "walk" ? Action::kWalk : Action::kMove;
             a->arg = lower(w[1]);
@@ -275,11 +306,25 @@ struct Parser {
             }
             return true;
         }
+        if (verb == "journey" && w.size() == 2) {
+            a->arg = lower(w[1]);
+            if (a->arg == "greece" || a->arg == "egypt" || a->arg == "island" || a->arg == "cat" || a->arg == "hive" || a->arg == "home") { a->kind = Action::kJourney; return true; }
+        }
+        if (verb == "befriend" && w.size() == 2) {
+            a->kind = Action::kBefriend;
+            a->arg = lower(w[1]);
+            return true;
+        }
+        if (verb == "pay" && w.size() == 2 && integer(w[1], &a->count) && a->count >= 1 && a->count <= 1000) {
+            a->kind = Action::kPay;
+            return true;
+        }
         if(verb=="chapter" && w.size()==2 && (w[1]=="cafe" || w[1]=="briefing" || w[1]=="caves" || w[1]=="wall")){
             a->kind=Action::kChapter;
             a->arg=w[1];
             return true;
         }
+        if (verb == "fade" && w.size() == 4 && lower(w[3]) == "on") { a->on = true; w.pop_back(); }     // and go on meanwhile
         if (verb == "fade" && (w.size() == 2 || w.size() == 3)) {
             a->kind = Action::kFade;
             const std::string dir = lower(w[1]);
@@ -321,8 +366,187 @@ struct Parser {
             return true;
         }
         problem("cannot read the action '%s' (set, clear, give, take, walk, turn, move, anim, wait, fade, outfit, open, "
-                "close, note, play, sound, cue, stop_sound, look, chapter)", v.c_str());
+                "close, note, play, sound, cue, stop_sound, look, chapter, journey, befriend, pay)", v.c_str());
         return false;
+    }
+
+    // What an [occasion] says of its time.
+    static int day_named(const std::string& w) {
+        static const char* const name[] = {"mon", "tue", "wed", "thu", "fri", "sat", "sun", "holiday"};
+        for (int i = 0; i < 8; ++i) if (w == name[i]) return 1 << i;
+        return w == "weekdays" ? 31 : w == "weekend" ? 96 : 0;
+    }
+    static bool date_named(const std::string& w, int* out) {
+        int m = 0, d = 0;
+        if (w.size() != 5 || w[2] != '-' || !integer(w.substr(0, 2), &m) || !integer(w.substr(3), &d) || m < 1 || m > 12 || d < 1 || d > 31) return false;
+        *out = almanac::day_of(m, d);
+        const almanac::Date back = almanac::date(*out);
+        return back.month == m && back.day == d;
+    }
+    static bool span(const std::string& w, std::string* a, std::string* b) {
+        const size_t at = w.find("..");
+        *a = w.substr(0, at);
+        *b = at == std::string::npos ? *a : w.substr(at + 2);
+        return !a->empty() && !b->empty();
+    }
+    // "a | b | c", each trimmed.
+    static std::vector<std::string> parts(const std::string& v) {
+        std::vector<std::string> out;
+        for (size_t i = 0;;) {
+            const size_t j = v.find('|', i);
+            out.push_back(trim(v.substr(i, j == std::string::npos ? j : j - i)));
+            if (j == std::string::npos) return out;
+            i = j + 1;
+        }
+    }
+    void occasion(const std::string& k, const std::string& v, const std::vector<std::string>& w) {
+        Occasion& o = s.occasions[idx];
+        if (k == "title") { o.title = widen(v); return; }
+        if (lang) { problem("a language file changes only an occasion's title"); return; }
+        if (k == "cast") {
+            Cast c;
+            bool ok = w.size() == 1 || (w.size() >= 4 && w.size() <= 6);
+            if (ok) c.npc = lower(w[0]);
+            if (ok && w.size() >= 4) {
+                ok = number(w[1], &c.x) && number(w[2], &c.z) && number(w[3], &c.yaw) && std::fabs(c.x) < 2048 && std::fabs(c.z) < 2048 && std::fabs(c.yaw) <= 360;
+                c.placed = true;
+            }
+            if (ok && w.size() >= 5) { c.act = lower(w[4]); if (!act_word(c.act)) problem("cast: nobody can '%s'", c.act.c_str()); }
+            if (ok && w.size() == 6) { ok = integer(w[5], &c.y); c.has_y = true; }
+            if (!ok || o.cast.size() >= 16) problem("cast: <npc> [x z yaw [what he does [height]]], sixteen at most");
+            else o.cast.push_back(c);
+        } else if (k == "days") {
+            for (const auto& d : w) {
+                const int bit = day_named(lower(d));
+                if (!bit) problem("days: mon tue wed thu fri sat sun weekdays weekend holiday, not '%s'", d.c_str());
+                o.days |= unsigned(bit);
+            }
+        } else if (k == "dates") {
+            for (const auto& d : w) {
+                std::string a, b;
+                Occasion::Span q{};
+                if (!span(d, &a, &b) || !date_named(a, &q.first) || !date_named(b, &q.last)) problem("dates: MM-DD or MM-DD..MM-DD, not '%s'", d.c_str());
+                else o.dates.push_back(q);
+            }
+        } else if (k == "hours") {
+            for (const auto& d : w) {
+                std::string a, b;
+                Occasion::Hours q{};
+                if (!span(d, &a, &b) || !number(a, &q.from) || !number(b, &q.to) || q.from < 0 || q.from >= 24 || q.to <= q.from || q.to > q.from + 24) problem("hours: 9..17.5 or 21..26, not '%s'", d.c_str());
+                else o.hours.push_back(q);
+            }
+        } else if (k == "when") conds(v, &o.when);
+        else if (k == "also") conds(v, &o.also);
+        else if (k == "chance") {
+            if (!integer(v, &o.chance) || o.chance < 1 || o.chance > 100) problem("chance: 1 to 100 of a hundred days");
+        } else problem("[occasion]: unknown key '%s'", k.c_str());
+    }
+    void chat(const std::string& k, const std::string& v) {
+        Chat& c = s.chats[idx];
+        std::vector<std::string> p = parts(v);
+        const bool row = k == "ask" || k == "scene";
+        auto& list = k == "hello" ? c.hello : row ? c.rows : c.bye;
+        if (k != "hello" && k != "bye" && !row) { problem("[chat]: unknown key '%s'", k.c_str()); return; }
+        if (lang) {                                     // the words only, in the main file's order
+            int& at = k == "hello" ? lang_hello : row ? lang_row : lang_bye;
+            const bool two = k == "ask";
+            if (at >= int(list.size()) || p.size() != (two ? 2u : 1u) || (row && two != list[at].talk.empty())) {
+                problem("[chat %s]: %s: a line the main file does not have there", c.npc.c_str(), k.c_str());
+                return;
+            }
+            ChatLine& l = list[at++];
+            (row ? l.ask : l.answer) = text_of(p[0]);
+            if (two) l.answer = text_of(p[1]);
+            return;
+        }
+        ChatLine l;
+        const size_t words_ = row ? 2 : 1;              // before them, if there is one part more, what must hold
+        if (p.size() == words_ + 1) {
+            if (!conds(p[0], &l.when)) return;
+            p.erase(p.begin());
+        }
+        if (p.size() != words_) { problem("%s = %s", k.c_str(), k == "ask" ? "[conditions |] question | answer" : k == "scene" ? "[conditions |] talk | what she says" : "[conditions |] line"); return; }
+        for (const auto& q : p) if (q.empty()) { problem("%s: an empty part", k.c_str()); return; }
+        if (k == "scene") { l.talk = lower(p[0]); l.ask = text_of(p[1]); l.ask_words = p[1]; }
+        else if (k == "ask") { l.ask = text_of(p[0]); l.answer = text_of(p[1]); l.ask_words = p[0]; l.answer_words = p[1]; }
+        else { l.answer = text_of(p[0]); l.answer_words = p[0]; }
+        if (l.ask.size() > 78 || l.answer.size() > 250) problem("[chat %s]: longer than the panel holds (78 and 250)", c.npc.c_str());
+        list.push_back(l);
+    }
+    void errand(const std::string& k, const std::string& v, const std::vector<std::string>& w) {
+        Errand& e = s.errands[idx];
+        if (k == "title") e.title = widen(v);
+        else if (lang) problem("a language file changes only an errand's title");
+        else if (k == "npc" && w.size() == 1) e.npc = lower(w[0]);
+        else if (k == "steps") for (const auto& t : w) {
+            const size_t cut = t.find('/');
+            e.steps.push_back(lower(t.substr(0, cut)));
+            e.other.push_back(cut == std::string::npos ? std::string() : lower(t.substr(cut + 1)));
+        }
+        else if (k == "secret") { if (!yes(w.empty() ? "" : w[0], &e.secret)) problem("secret: yes or no"); }
+        else problem("[errand]: npc, title, steps and secret, not '%s'", k.c_str());
+    }
+    void walk(const std::string& k, const std::string& v, const std::vector<std::string>& w) {
+        Walk& q = s.walks[idx];
+        if (k == "npc" && w.size() == 1) q.npc = lower(w[0]);
+        else if (k == "over" && w.size() == 1) q.over = lower(w[0]);
+        else if (k == "when") conds(v, &q.when);
+        else if (k == "waits" && w.size() == 1 && number(w[0], &q.waits) && q.waits >= 2 && q.waits <= 60) return;
+        else if (k == "way" && !w.empty() && w.size() % 2 == 0) {
+            for (const auto& a : w) {
+                double d;
+                if (!number(a, &d) || std::fabs(d) > 2048) { problem("way: x z x z .. in blocks"); return; }
+                q.way.push_back(d);
+            }
+        } else problem("[walk]: npc, when, way = x z x z .., over = <flag>, waits = <metres>; not '%s'", k.c_str());
+    }
+    void watch(const std::string& k, const std::string& v, const std::vector<std::string>& w) {
+        Strain& q = s.watches[idx];
+        if (k == "title") q.title = widen(v);
+        else if (lang) problem("a language file changes only a watch's title");
+        else if (k == "over" && w.size() == 1) q.over = lower(w[0]);
+        else if (k == "when") conds(v, &q.when);
+        else if (k == "seconds" && w.size() == 1 && number(w[0], &q.seconds) && q.seconds > 0 && q.seconds <= 3600) return;
+        else if (k == "knocks" && w.size() == 1 && integer(w[0], &q.knocks) && q.knocks > 0 && q.knocks < 100) return;
+        else if (k == "seen_by" && w.size() == 2 && number(w[1], &q.metres) && q.metres > 0 && q.metres <= 60) q.seer = lower(w[0]);
+        else problem("[watch]: title, when, over = <flag>, and seconds, knocks or seen_by = <npc> <metres>; not '%s'", k.c_str());
+    }
+    bool colour(const std::string& w, uint32_t* out) {
+        if (w.size() != 6 || w.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) return false;
+        *out = uint32_t(std::strtoul(w.c_str(), nullptr, 16));
+        return true;
+    }
+    void wheels(const std::string& k, const std::string& v, const std::vector<std::string>& w) {
+        Wheels& c = s.cars[idx];
+        if (k == "name") c.name = widen(v);
+        else if (lang) problem("a language file changes only a car's name");
+        else if (k == "kind" && w.size() == 1) c.kind = lower(w[0]);
+        else if (k == "at" && w.size() == 3 && number(w[0], &c.x) && number(w[1], &c.z) && number(w[2], &c.yaw)) return;
+        else if (k == "tint" && w.size() == 1 && colour(w[0], &c.tint)) return;
+        else if (k == "stalled") { if (!yes(v, &c.stalled)) problem("stalled: yes or no"); }
+        else if (k == "when") conds(v, &c.when);
+        else problem("[car]: kind, at = x z yaw, tint = rrggbb, stalled = yes, when, name; not '%s'", k.c_str());
+    }
+    void prop(const std::string& k, const std::string& v, const std::vector<std::string>& w) {
+        Prop& c = s.props[idx];
+        if (k == "model" && w.size() == 1) c.model = lower(w[0]);
+        else if (k == "at" && (w.size() == 3 || w.size() == 4) && number(w[0], &c.x) && number(w[1], &c.z) && number(w[2], &c.yaw) && (w.size() == 3 || integer(w[3], &c.y))) c.has_y = w.size() == 4;
+        else if (k == "scale" && w.size() == 1 && number(w[0], &c.scale) && c.scale > 0 && c.scale <= 20) return;
+        else if (k == "tint" && w.size() == 1 && colour(w[0], &c.tint)) return;
+        else if (k == "when") conds(v, &c.when);
+        else if (k == "light" && w.size() == 2 && number(w[0], &c.light) && number(w[1], &c.power) && c.light > 0 && c.light <= 12 && c.power > 0 && c.power <= 3) return;
+        else problem("[prop]: model, at = x z yaw [height], scale, tint = rrggbb, light = metres power, when; not '%s'", k.c_str());
+    }
+    void stage(const std::string& k, const std::vector<std::string>& w) {
+        StageSet& t = s.stages[idx];
+        std::vector<double> d(w.size());
+        bool ok = w.size() <= 32;
+        for (size_t i = 0; ok && i < w.size(); ++i) ok = number(w[i], &d[i]);
+        if (k == "seat" && ok && w.size() == 3) { t.x = d[0]; t.z = d[1]; t.yaw = d[2]; }
+        else if (k == "house" && ok && w.size() >= 6 && w.size() % 2 == 0) t.house = d;
+        else if (k == "keeper" && ok && w.size() == 2) { t.kx = d[0]; t.kz = d[1]; }
+        else if ((k == "floor" || k == "room") && ok && w.size() == 1) (k == "floor" ? t.floor : t.room) = int(d[0]);
+        else problem("[stage]: seat x z yaw, floor y, room n, house x z x z .. (its corners, blocks), keeper x z; the rest in units");
     }
 
     // gesture = <name> <animation>
@@ -344,6 +568,7 @@ struct Parser {
         idx = -1;
         lang_said = false;
         lang_note = 0;
+        lang_hello = lang_row = lang_bye = 0;
         lang_moves.clear();
         if (w.empty()) {
             problem("an empty [section]");
@@ -429,6 +654,58 @@ struct Parser {
             s.topics.emplace_back();
             auto& m=s.topics.back();
             m.id=id;m.file=file;m.level=level;sec=kMemory;
+        } else if (type == "errand") {
+            for (size_t i = 0; i < s.errands.size(); ++i) if (s.errands[i].id == id) idx = int(i);
+            if (lang ? idx < 0 : idx >= 0) { problem(lang ? "[errand %s] is not in the main file" : "[errand %s] again", id.c_str()); return; }
+            if (!lang) {
+                Errand e;
+                e.id = id; e.file = file; e.level = level;
+                s.errands.push_back(e);
+                idx = int(s.errands.size()) - 1;
+            }
+            sec = kErrand;
+        } else if (type == "walk" || type == "watch" || type == "car" || type == "prop") {
+            auto open = [&](auto& list, Sec one, bool words_) {
+                for (size_t i = 0; i < list.size(); ++i) if (list[i].id == id) idx = int(i);
+                if (lang && !words_) return;
+                if (lang ? idx < 0 : idx >= 0) { problem(lang ? "[%s %s] is not in the main file" : "[%s %s] again", type.c_str(), id.c_str()); return; }
+                if (!lang) {
+                    list.emplace_back();
+                    list.back().id = id; list.back().file = file; list.back().level = level;
+                    idx = int(list.size()) - 1;
+                }
+                sec = one;
+            };
+            if (type == "walk") open(s.walks, kWalk, false);
+            else if (type == "watch") open(s.watches, kWatch, true);
+            else if (type == "car") open(s.cars, kCar, true);
+            else open(s.props, kProp, false);
+        } else if (type == "occasion" || type == "chat" || type == "stage") {
+            const bool party = type == "occasion", words_ = type == "chat";
+            idx = party ? s.occasion_index(id) : words_ ? s.chat_index(id) : -1;
+            for (size_t i = 0; !party && !words_ && i < s.stages.size(); ++i) if (s.stages[i].id == id) idx = int(i);
+            if (lang) {
+                if (idx < 0) problem("[%s %s] is not in the main file", type.c_str(), id.c_str());
+                else if (party || words_) sec = party ? kOccasion : kChat;
+                return;
+            }
+            if (idx >= 0) { problem("[%s %s] again", type.c_str(), id.c_str()); return; }
+            if (party) {
+                Occasion o;
+                o.id = id; o.file = file; o.level = level;
+                s.occasions.push_back(o);
+                idx = int(s.occasions.size()) - 1; sec = kOccasion;
+            } else if (words_) {
+                Chat c;
+                c.npc = id; c.file = file;
+                s.chats.push_back(c);
+                idx = int(s.chats.size()) - 1; sec = kChat;
+            } else {
+                StageSet t;
+                t.id = id; t.file = file; t.level = level;
+                s.stages.push_back(t);
+                idx = int(s.stages.size()) - 1; sec = kStage;
+            }
         } else if (type == "talk") {
             sec = kTalk;
             idx = s.talk_index(id);
@@ -444,12 +721,13 @@ struct Parser {
             s.talks.push_back(t);
             idx = static_cast<int>(s.talks.size()) - 1;
         } else {
-            problem("unknown section [%s] (quest, lara, npc, zone, barrier, item, memory, talk%s)", type.c_str(), lang ? ", strings" : "");
+            problem("unknown section [%s] (quest, lara, npc, zone, barrier, item, memory, talk, occasion, chat, errand, stage, walk, watch, car, prop%s)", type.c_str(), lang ? ", strings" : "");
         }
     }
 
     void key(const std::string& k, const std::string& raw) {
         const std::string v = (k == "detail" || k == "aside" || k == "say" || k == "do" || k == "name" || k == "title" || k == "prompt" ||
+                               (sec == kChat) ||
                                k == "font" || k == "lara") ? raw : uncomment(raw);
         const std::vector<std::string> w = words(v);
         double d;
@@ -481,6 +759,14 @@ struct Parser {
                 else if (k == "quest") s.ui_quest = widen(v);
                 else problem("[strings]: unknown key '%s'", k.c_str());
                 return;
+            case kOccasion: if (idx >= 0) occasion(k, v, w); return;
+            case kChat: if (idx >= 0) chat(k, v); return;
+            case kErrand: if (idx >= 0) errand(k, v, w); return;
+            case kStage: if (idx >= 0) stage(k, w); return;
+            case kWalk: if (idx >= 0) walk(k, v, w); return;
+            case kWatch: if (idx >= 0) watch(k, v, w); return;
+            case kCar: if (idx >= 0) wheels(k, v, w); return;
+            case kProp: if (idx >= 0) prop(k, v, w); return;
             case kLara:
                 if (k == "gesture") gesture(w, &s.lara_gestures);
                 else problem("[lara]: unknown key '%s'", k.c_str());
@@ -496,6 +782,22 @@ struct Parser {
                     return;
                 }
                 if (k == "gesture") { gesture(w, &n.gestures); return; }
+                if (k == "citizen") {               // yes: only a name over his lines; a name: that one of the town's book
+                    if (!yes(v, &n.citizen)) n.called = v;
+                    return;
+                }
+                if (k == "looks") {
+                    if (w.size() != 2 || !integer(w[1], &n.seed) || n.seed < 0) problem("looks = <kind of the crowd> <number>");
+                    else n.looks = lower(w[0]);
+                    return;
+                }
+                if (k == "bears") { if (manner_word(n.bears = lower(v)) < 0) problem("bears: plain brisk tired low cross merry nervous drunk limping strolling old, not '%s'", v.c_str()); return; }
+                if (k == "follows") {
+                    if (w.empty() || w.size() > 2 || (w.size() == 2 && (!number(w[1], &n.gap) || n.gap < 1 || n.gap > 20))) problem("follows = <flag> [metres behind her]");
+                    else n.follows = lower(w[0]);
+                    return;
+                }
+                if (k == "vanishes") { if (!yes(v, &n.vanishes)) problem("vanishes: yes or no"); return; }
                 if (k == "greet") {
                     if (w.empty() || w.size() > 2 ||
                         (w.size() == 2 && (!number(w[1], &n.greet_at) || n.greet_at <= 0 || n.greet_at > 30)))
@@ -589,6 +891,8 @@ struct Parser {
                     }
                     z.y0 = std::min(a[0], a[1]);
                     z.y1 = std::max(a[0], a[1]);
+                } else if (k == "pin") {
+                    if (!integer(v, &z.pin)) problem("pin: a height in units");
                 } else {
                     problem("[zone]: unknown key '%s'", k.c_str());
                 }
@@ -683,12 +987,15 @@ struct Parser {
                     }
                     if (l.speaker == "-") l.speaker.clear();
                     l.text = text_of(trim(v.substr(c + 1)));
+                    if (!lang) l.words = trim(v.substr(c + 1));
                     if (lang && !lang_said) {
-                        for (const Line& o : t.lines) lang_moves.push_back(o.gesture);
+                        lang_words.clear();
+                        for (const Line& o : t.lines) { lang_moves.push_back(o.gesture); lang_words.push_back(o.words); }
                         t.lines.clear();
                         lang_said = true;
                     }
                     if (lang && l.gesture.empty() && t.lines.size() < lang_moves.size()) l.gesture = lang_moves[t.lines.size()];
+                    if (lang && t.lines.size() < lang_words.size()) l.words = lang_words[t.lines.size()];
                     t.lines.push_back(l);
                     return;
                 }
@@ -713,12 +1020,16 @@ struct Parser {
                     const std::string t0 = w.empty() ? "" : lower(w[0]);
                     if (t0 == "auto" && w.size() == 1) {
                         t.on = Trigger::kAuto;
+                    } else if ((t0 == "hear" || t0 == "call") && w.size() == 2) {
+                        t.on = t0 == "hear" ? Trigger::kHear : Trigger::kCall;
+                        t.target = lower(w[1]);
+                        if (t.on == Trigger::kHear) t.captions = true;
                     } else if ((t0 == "enter" || t0 == "use" || t0 == "talk") && w.size() == 2) {
                         t.on = t0 == "enter" ? Trigger::kEnter : t0 == "use" ? Trigger::kUse : Trigger::kTalk;
                         t.target = lower(w[1]);
                         if (t.on == Trigger::kTalk && t.npc.empty()) t.npc = t.target;
                     } else {
-                        problem("on: enter <zone>, use <zone>, talk <npc> or auto");
+                        problem("on: enter <zone>, use <zone>, talk <npc>, hear <npc>, call home or auto");
                     }
                 } else if (k == "npc") {
                     t.npc = lower(v);
@@ -726,6 +1037,16 @@ struct Parser {
                     conds(v, &t.when);
                 } else if (k == "once") {
                     if (!yes(v, &t.once)) problem("once: yes or no");
+                } else if (k == "rings") {
+                    if (w.size() == 1) t.rings = lower(w[0]); else problem("rings: one NPC, who is rung up in this talk");
+                } else if (k == "ear") {
+                    if (w.size() != 1 || !number(w[0], &t.ear) || t.ear < 2 || t.ear > 20) problem("ear: metres, 2 to 20, from which she hears two who talk");
+                } else if (k == "captions") {
+                    if (!yes(v, &t.captions)) problem("captions: yes or no");
+                } else if (k == "at_once") {
+                    if (!yes(v, &t.at_once)) problem("at_once: yes or no");
+                } else if (k == "where") {
+                    t.mark = lower(v);
                 } else if (k == "camera") {
                     const std::string l = lower(v);
                     if (l == "auto") t.camera = Shot::kAuto;
@@ -778,6 +1099,21 @@ struct Parser {
                         c.body=w[3]; c.glass=w[4]; c.sound=w[5];
                         t.cues.push_back(c);
                     }
+                } else if (k == "put") {        // put = x z y facing: this cue begins there
+                    if (t.cues.empty() || t.cues.back().put || w.size() != 4 || !number(w[0], &t.cues.back().px) || !number(w[1], &t.cues.back().pz) ||
+                        !integer(w[2], &t.cues.back().py) || !number(w[3], &t.cues.back().pyaw))
+                        problem("put: after its cue, x and z in blocks, y in units, facing");
+                    else t.cues.back().put = true;
+                } else if (k == "push") {       // push = study|front: she opens it with her hands
+                    const int which = w.size() == 1 ? w[0] == "study" ? 0 : w[0] == "front" ? 1 : -1 : -1;
+                    if (t.cues.empty() || which < 0) problem("push: after its cue, study or front");
+                    else t.cues.back().push = which;
+                } else if (k == "door") {       // door = ms study|front open|shut
+                    DoorMove m;
+                    const int which = w.size() == 3 ? w[1] == "study" ? 0 : w[1] == "front" ? 1 : -1 : -1;
+                    if (t.cues.empty() || which < 0 || !integer(w[0], &m.ms) || m.ms < 0 || m.ms > t.cues.back().duration || (w[2] != "open" && w[2] != "shut"))
+                        problem("door: ms within its cue, study or front, open or shut");
+                    else { m.which = which; m.open = w[2] == "open"; t.cues.back().doors.push_back(m); }
                 } else if(k=="role"){
                     double a=0,b=0;
                     if(t.cues.empty() || !t.cues.back().role.empty() || w.size()!=3 ||
@@ -933,6 +1269,138 @@ int Script::talk_index(const std::string& id) const {
     return -1;
 }
 
+int Script::chat_index(const std::string& npc) const {
+    for (size_t i = 0; i < chats.size(); ++i)
+        if (chats[i].npc == npc) return static_cast<int>(i);
+    return -1;
+}
+int Script::car_index(const std::string& id) const {
+    for (size_t i = 0; i < cars.size(); ++i)
+        if (cars[i].id == id) return static_cast<int>(i);
+    return -1;
+}
+int Script::occasion_index(const std::string& id) const {
+    for (size_t i = 0; i < occasions.size(); ++i)
+        if (occasions[i].id == id) return static_cast<int>(i);
+    return -1;
+}
+
+// The chapters as city_fame.h numbers them.
+int chapter_number(const std::string& name) {
+    static const char* const names[] = {"peru", "greece", "egypt", "atlantis", "cat", "hive", "wall", "venice", "rig", "tibet", "xian",
+                                        "home", "mask", "vegas", "india", "pacific", "london", "nevada", "antarctica", "hallows", "artifact"};
+    for (int i = 0; i < int(sizeof names / sizeof *names); ++i)
+        if (name == names[i]) return i;
+    return -1;
+}
+bool clock_between(double hour, double from, double to) {
+    return (hour >= from && hour < to) || (hour + 24 >= from && hour + 24 < to);
+}
+State state_of(const std::string& what) {
+    State s;
+    const auto w = words(lower(what));
+    if (w.empty()) return s;
+    static const struct { const char* name; State::What what; } one[] = {
+        {"night", State::Night}, {"rain", State::Rain}, {"snow", State::Snow}, {"fog", State::Fog}, {"wet", State::Wet}, {"driving", State::Driving},
+        {"still", State::Still}, {"lamps", State::Lamps}, {"swimming", State::Swimming}, {"radio", State::Radio}};
+    State::What k = State::Unknown;
+    for (const auto& o : one) if (w[0] == o.name) k = o.what;
+    if (k != State::Unknown && (w.size() == 1 || (w.size() == 2 && (k == State::Driving || k == State::Radio)))) {
+        s.what = k;
+        if (w.size() == 2) s.who = w[1];
+        if (k == State::Radio && w.size() == 2 && s.who != "kingsmere" && s.who != "undertow") s.what = State::Unknown;
+        return s;
+    }
+    std::string a, b;
+    if (w[0] == "hour" && w.size() == 2 && Parser::span(w[1], &a, &b) && number(a, &s.from) && number(b, &s.to) && s.from >= 0 && s.from < 24 && s.to > s.from && s.to <= s.from + 24) s.what = State::Hour;
+    else if (w[0] == "date" && w.size() == 2 && Parser::span(w[1], &a, &b)) {
+        int from = 0, to = 0;
+        if (Parser::date_named(a, &from) && Parser::date_named(b, &to)) { s.what = State::Dates; s.from = from; s.to = to; }
+    } else if (w[0] == "day" && w.size() >= 2) {
+        s.what = State::Days;
+        for (size_t i = 1; i < w.size(); ++i) {
+            const int bit = Parser::day_named(w[i]);
+            if (!bit) s.what = State::Unknown;
+            s.days |= unsigned(bit);
+        }
+    } else if (w[0] == "near" && w.size() == 3 && number(w[2], &s.from) && s.from > 0) { s.what = State::Near; s.who = w[1]; }
+    else if (w.size() == 2 && (w[0] == "room" || w[0] == "with" || w[0] == "told")) {
+        s.what = w[0] == "room" ? State::Room : w[0] == "with" ? State::With : State::Told;
+        s.who = w[1];
+    }
+    return s;
+}
+const ActWord* act_word(const std::string& name) {
+    using namespace city;
+    static const ActWord list[] = {
+        // for a cast: what he is at while nobody speaks to him
+        {"stand", ActTalkRelaxed, ActStand, MienPlain}, {"wait", ActTalkRelaxed, ActWait, MienPlain}, {"sit", ActSitTalk, ActSit, MienPlain}, {"chair", ActChairTalk, ActChair, MienPlain},
+        {"lean", ActTalkRelaxed, ActLean, MienPlain}, {"rail", ActTalkRelaxed, ActRail, MienThought}, {"read", ActTalkRelaxed, ActRead, MienPlain}, {"sitread", ActSitTalk, ActSitRead, MienPlain},
+        {"smoke", ActTalkRelaxed, ActSmoke, MienPlain}, {"phone", ActTalkRelaxed, ActPhone, MienPlain}, {"pace", ActTalkNervous, ActPace, MienThought}, {"work", ActTalkRelaxed, ActWork, MienPlain},
+        {"eat", ActTalkRelaxed, ActEat, MienPlain}, {"papers", ActPapers, ActPapers, MienThought}, {"listen", ActTalkRelaxed, ActListen, MienThought}, {"lookup", ActTalkRelaxed, ActLookUp, MienThought},
+        {"glass", ActTalkRelaxed, ActGlass, MienJoy}, {"dance", ActTalkExcited, ActDance, MienJoy}, {"kneel", ActKneel, ActKneel, MienThought}, {"grief", ActTalkSad, ActGrief, MienSorrow},
+        // for a line: how he says it, and how he listens after it
+        {"relaxed", ActTalkRelaxed, ActHearRelaxed, MienPlain}, {"sure", ActTalkSure, ActHearSure, MienPlain}, {"proud", ActTalkSure, ActHearSure, MienPride}, {"sad", ActTalkSad, ActHearSad, MienSorrow},
+        {"angry", ActTalkAngry, ActHearAngry, MienAnger}, {"nervous", ActTalkNervous, ActHearNervous, MienFear}, {"excited", ActTalkExcited, ActHearExcited, MienJoy}, {"warm", ActTalkRelaxed, ActHearRelaxed, MienFondness},
+        {"tired", ActTalkSad, ActHearRelaxed, MienTired}, {"awe", ActTalkRelaxed, ActFrozen, MienAwe}, {"yes", ActYes, ActHearRelaxed, MienPlain}, {"no", ActNo, ActHearRelaxed, MienPlain}, {"shrug", ActShrug, ActHearRelaxed, MienPlain},
+        {"think", ActThink, ActThink, MienThought}, {"calm", ActCalm, ActHearRelaxed, MienPlain}, {"laugh", ActLaughLow, ActHearRelaxed, MienJoy}, {"laughs", ActLaughLoud, ActHearRelaxed, MienJoy}, {"cheer", ActCheer, ActHearExcited, MienJoy},
+        {"clap", ActClap, ActHearExcited, MienJoy}, {"wave", ActWave, ActHearRelaxed, MienJoy}, {"point", ActPoint, ActHearRelaxed, MienPlain}, {"hand", ActHandOver, ActHearRelaxed, MienPlain}, {"note", ActNote, ActHearRelaxed, MienThought},
+        {"photo", ActPhoto, ActHearRelaxed, MienJoy}, {"cough", ActCough, ActHearRelaxed, MienPain}, {"watch", ActWatch, ActHearNervous, MienThought}, {"round", ActLookRound, ActHearNervous, MienFear}, {"sorry", ActSorry, ActHearNervous, MienShame},
+        {"breath", ActBreath, ActHearSad, MienSorrow}, {"nod", ActNod, ActHearRelaxed, MienPlain}, {"aghast", ActAghast, ActHearNervous, MienFear}, {"frozen", ActFrozen, ActFrozen, MienSurprise}, {"tears", ActGrief, ActHearSad, MienSorrow},
+        {"sits", ActSitTalk, ActSit, MienPlain}};
+    for (const auto& a : list) if (name == a.name) return &a;
+    return nullptr;
+}
+int manner_word(const std::string& name) {
+    static const char* const list[] = {"plain", "brisk", "tired", "low", "cross", "merry", "nervous", "drunk", "limping", "strolling", "old"};
+    static_assert(sizeof list / sizeof *list == city::kManners, "every manner has its word");
+    for (int i = 0; i < city::kManners; ++i) if (name == list[i]) return i;
+    return -1;
+}
+bool rest_day(int day) {                                    // year::holiday() has the same
+    const almanac::Date d = almanac::date(day);
+    const int k = d.month * 100 + d.day;
+    return k == 101 || k == 328 || k == 331 || k == 505 || k == 526 || k == 825 || k == 1225 || k == 1226;
+}
+namespace {
+// Of a day and an hour that belongs to it, 0..48.
+bool on_day(const Occasion& o, int day, int count, double hour, bool begun) {
+    bool in = false;
+    for (const auto& h : o.hours) in = in || (hour >= h.from && hour < h.to);
+    if (!in) return false;
+    if (begun) return true;
+    const almanac::Date d = almanac::date(day);
+    // New Year's Day, Good Friday, Christmas Day and Boxing Day: a weekday is none then, and only what keeps holidays goes on.
+    const bool shut = day == 0 || day == 86 || day == 358 || day == 359;
+    if (o.days && !((o.days >> d.weekday & 1) && !shut) && !((o.days >> 7 & 1) && rest_day(day))) return false;
+    bool dated = o.dates.empty();
+    for (const auto& q : o.dates) dated = dated || (q.first <= q.last ? day >= q.first && day <= q.last : day >= q.first || day <= q.last);
+    if (!dated) return false;
+    if (o.chance >= 100) return true;
+    uint32_t n = 2166136261u;                               // the same all day, and another one tomorrow
+    for (char c : o.id) n = (n ^ uint8_t(c)) * 16777619u;
+    n = (n ^ uint32_t(count)) * 16777619u;
+    n ^= n >> 15; n *= 0x846ca68bu; n ^= n >> 13;
+    return int(n % 100u) < o.chance;
+}
+}
+bool due(const Occasion& o, const Moment& now, const World& w) {
+    if (!holds(o.when, w)) return false;
+    const bool begun = !o.also.empty() && holds(o.also, w);
+    return on_day(o, now.day, now.count, now.hour, begun) || on_day(o, (now.day + 364) % 365, now.count - 1, now.hour + 24., begun);
+}
+int hello_of(const Chat& c, const World& w) {
+    for (size_t i = 0; i < c.hello.size(); ++i)
+        if (holds(c.hello[i].when, w)) return int(i);
+    return -1;
+}
+
+int errand_step(const Errand& e, const World& w) {
+    int n = 0;
+    while (n < int(e.steps.size()) && (w.seen(e.steps[n]) || (n < int(e.other.size()) && !e.other[n].empty() && w.seen(e.other[n])))) ++n;
+    return n;
+}
+
 int gesture_anim(const std::vector<Gesture>& list, const std::string& name) {
     for (const Gesture& g : list)
         if (g.name == name) return g.anim;
@@ -953,6 +1421,7 @@ void check(Script& s) {
     };
     auto moves = [&](const std::string& who, const std::string& gesture) {
         const int k = s.npc_index(who);
+        if (k >= 0 && s.npcs[k].townsman()) return gesture.empty() || act_word(gesture) != nullptr;
         return gesture.empty() || (who == "lara" ? gesture_anim(s.lara_gestures, gesture) >= 0
                                                  : k < 0 || gesture_anim(s.npcs[k].gestures, gesture) >= 0);
     };
@@ -967,7 +1436,24 @@ void check(Script& s) {
         }
         if(!m.valid)bad(m.file,"[memory %s]: check npc, type, match, conditions, lines and limit of three topics per resident%s",m.id,"");
     }
+    // Whom and what the "is" conditions name.
+    auto stated = [&](const std::vector<Cond>& when, const std::string& file, const std::string& where) {
+        for (const Cond& c : when) {
+            if (c.kind != Cond::kIs) continue;
+            const State q = state_of(c.arg);
+            if ((q.what == State::Near || q.what == State::With) && s.npc_index(q.who) < 0) bad(file, "%s: no [npc %s]", where, q.who);
+            if (q.what == State::Driving && !q.who.empty() && s.car_index(q.who) < 0 && q.who.compare(0, 3, "km_")) bad(file, "%s: no [car %s]", where, q.who);
+        }
+    };
     for (const Talk& t : s.talks) {
+        stated(t.when, t.file, "[talk " + t.id + "]");
+        if (t.on == Trigger::kHear && s.npc_index(t.target) < 0) bad(t.file, "[talk %s]: no [npc %s]", t.id, t.target);
+        if (!t.rings.empty() && std::none_of(t.lines.begin(), t.lines.end(), [&](const Line& l) { return l.speaker == t.rings; })) bad(t.file, "[talk %s]: rings: %s says nothing in it", t.id, t.rings);
+        if (t.on == Trigger::kCall && t.target != "home") bad(t.file, "[talk %s]: only the telephone at home rings here, not '%s'", t.id, t.target);
+        if (!t.mark.empty() && s.zone_index(t.mark) < 0 && s.npc_index(t.mark) < 0 && s.car_index(t.mark) < 0) bad(t.file, "[talk %s]: where: nothing is called '%s'", t.id, t.mark);
+        if (t.at_once && !t.captions) bad(t.file, "[talk %s]: at_once goes with captions%s", t.id, "");
+        if (t.captions) for (const Line& l : t.lines) if (l.text.size() > 190) { bad(t.file, "[talk %s]: longer than 190 letters: %s", t.id, l.speaker); break; }
+        if (t.captions && t.camera != Shot::kAuto && t.camera != Shot::kNone) bad(t.file, "[talk %s]: captions have no camera%s", t.id, "");
         if ((t.on == Trigger::kEnter || t.on == Trigger::kUse) && s.zone_index(t.target) < 0 &&
             !(t.on == Trigger::kEnter && builtin_place(t.target)))
             bad(t.file, "[talk %s]: no [zone %s]", t.id, t.target);
@@ -980,13 +1466,14 @@ void check(Script& s) {
                 bad(t.file, "[talk %s]: '%s' speaks but is not an NPC (lara, an NPC id, or -)", t.id, l.speaker);
         for (const Action& a : t.actions) {
             const bool who = a.kind == Action::kWalk || a.kind == Action::kTurn || a.kind == Action::kMove ||
-                             a.kind == Action::kAnim || (a.kind == Action::kWait && !a.arg.empty());
+                             a.kind == Action::kAnim || a.kind == Action::kBefriend || (a.kind == Action::kWait && !a.arg.empty());
             if (who && a.arg != "lara" && s.npc_index(a.arg) < 0)
                 bad(t.file, "[talk %s]: '%s' is neither lara nor an [npc]", t.id, a.arg);
             if (a.kind == Action::kAnim && !moves(a.arg, a.gesture))
                 bad(t.file, "%s%s", "[talk " + t.id + "]: '" + a.arg + "' has no gesture ", "'" + a.gesture + "'");
             if ((a.kind == Action::kOpen || a.kind == Action::kClose) && s.item_index(a.arg) < 0)
                 bad(t.file, "[talk %s]: no [item %s] to open or close", t.id, a.arg);
+            if (a.kind == Action::kCar && (s.car_index(a.arg) < 0 || !s.cars[size_t(s.car_index(a.arg))].stalled)) bad(t.file, "[talk %s]: car: no stalled [car %s]", t.id, a.arg);
             if (a.kind == Action::kPlay && s.talk_index(a.arg) < 0) bad(t.file, "[talk %s]: play: no [talk %s]", t.id, a.arg);
         }
         for (const Cond& c : t.when)
@@ -1014,16 +1501,71 @@ void check(Script& s) {
         }
         if (!t.dub.empty() && t.dub.size() != t.lines.size())
             bad(t.file, "[talk %s]: dub needs one sound id per line%s", t.id, "");
-        if (t.camera != Shot::kNone && t.camera != Shot::kView && t.camera != Shot::kPortrait && t.npc.empty() && !t.lines.empty())
+        if (t.camera != Shot::kNone && t.camera != Shot::kView && t.camera != Shot::kPortrait && t.npc.empty() && !t.lines.empty() && !t.captions)
             bad(t.file, "[talk %s]: a camera shot needs an npc (or camera = none)%s", t.id, "");
     }
+    auto known = [&](const std::vector<Cond>& when, const std::string& file, const std::string& where) {
+        for (const Cond& c : when)
+            if (c.kind == Cond::kSeen && s.talk_index(c.arg) < 0) bad(file, "%s: seen: no [talk %s]", where, c.arg);
+        stated(when, file, where);
+    };
+    for (Occasion& o : s.occasions) {
+        if (o.cast.empty()) bad(o.file, "[occasion %s]: nobody is cast%s", o.id, "");
+        if (o.hours.empty()) o.hours.push_back({0., 24.});
+        known(o.when, o.file, "[occasion " + o.id + "]");
+        known(o.also, o.file, "[occasion " + o.id + "]");
+        for (const Cast& c : o.cast) {
+            const int k = s.npc_index(c.npc);
+            if (k < 0 || s.npcs[k].citizen) { bad(o.file, "[occasion %s]: no [npc %s] to cast", o.id, c.npc); continue; }
+            s.npcs[k].guest = true;
+            if (!c.placed && (!s.npcs[k].has_near || s.npcs[k].townsman())) bad(o.file, "[occasion %s]: %s has no place", o.id, c.npc);
+        }
+    }
+    for (const Chat& c : s.chats) {
+        const std::string where = "[chat " + c.npc + "]";
+        if (s.npc_index(c.npc) < 0) bad(c.file, "%s: no such [npc]%s", where, "");
+        if (c.hello.empty() || !c.hello.back().when.empty() || c.bye.empty() || !c.bye.back().when.empty())
+            bad(c.file, "%s: needs a hello and a bye, the last of each without conditions%s", where, "");
+        for (const auto* list : {&c.hello, &c.rows, &c.bye})
+            for (const ChatLine& l : *list) {
+                known(l.when, c.file, where);
+                if (!l.talk.empty() && s.talk_index(l.talk) < 0) bad(c.file, "%s: scene: no [talk %s]", where, l.talk);
+            }
+    }
+    for (const Errand& e : s.errands) {
+        if (s.npc_index(e.npc) < 0 || e.steps.size() < 2 || e.title.empty()) bad(e.file, "[errand %s]: needs an npc, a title and two steps or more%s", e.id, "");
+        for (const auto* list : {&e.steps, &e.other}) for (const auto& t : *list) if (!t.empty() && s.talk_index(t) < 0) bad(e.file, "[errand %s]: no [talk %s]", e.id, t);
+    }
+    for (const Walk& q : s.walks) {
+        const std::string where = "[walk " + q.id + "]";
+        const int k = s.npc_index(q.npc);
+        if (k < 0 || !s.npcs[k].townsman()) bad(q.file, "%s: '%s' is nobody the city draws", where, q.npc);
+        if (q.when.empty() || q.over.empty() || q.way.size() < 2) bad(q.file, "%s: needs when, a way and over%s", where, "");
+        known(q.when, q.file, where);
+    }
+    for (const Strain& q : s.watches) {
+        const std::string where = "[watch " + q.id + "]";
+        if (q.when.empty() || q.over.empty() || (!(q.seconds > 0) + !q.knocks + q.seer.empty()) != 2) bad(q.file, "%s: needs when, over and one of seconds, knocks, seen_by%s", where, "");
+        if (!q.seer.empty() && s.npc_index(q.seer) < 0) bad(q.file, "%s: no [npc %s]", where, q.seer);
+        known(q.when, q.file, where);
+    }
+    for (const Wheels& c : s.cars) {
+        if (c.kind.empty() || (!c.x && !c.z)) bad(c.file, "[car %s]: needs a kind and a place%s", c.id, "");
+        known(c.when, c.file, "[car " + c.id + "]");
+    }
+    for (const Prop& c : s.props) {
+        if (c.model.empty() || (!c.x && !c.z)) bad(c.file, "[prop %s]: needs a model and a place%s", c.id, "");
+        known(c.when, c.file, "[prop " + c.id + "]");
+    }
+    for (const StageSet& t : s.stages)
+        if (!t.floor || t.house.empty() || t.room < 0) bad(t.file, "[stage %s]: needs seat, floor, room and house%s", t.id, "");
     for (const Npc& n : s.npcs) {
-        if (n.object < 0) bad(n.file, "[npc %s]: no object%s", n.id, "");
+        if (n.object < 0 && !n.citizen && !n.townsman()) bad(n.file, "[npc %s]: no object%s", n.id, "");
         if (!n.greet.empty() && gesture_anim(n.gestures, n.greet) < 0) bad(n.file, "[npc %s]: greet: no gesture '%s'", n.id, n.greet);
         if (!n.greet.empty() && n.greet_at > n.look) bad(n.file, "[npc %s]: greet farther away than it looks at her%s", n.id, "");
         if (!n.route.empty()) {
             if (n.route.size() < 2) bad(n.file, "[npc %s]: route needs at least two way points%s", n.id, "");
-            if (n.anim_walk < 0) bad(n.file, "[npc %s]: route needs a walk animation%s", n.id, "");
+            if (n.anim_walk < 0 && !n.townsman()) bad(n.file, "[npc %s]: route needs a walk animation%s", n.id, "");
             for (size_t i = 0; i < n.route.size(); ++i) {
                 const Waypoint& p = n.route[i];
                 const Waypoint& q = n.route[(i + 1) % n.route.size()];
@@ -1051,6 +1593,8 @@ bool holds(const std::vector<Cond>& when, const World& w) {
                 break;
             }
             case Cond::kSeen: v = w.seen(c.arg); break;
+            case Cond::kFinished: v = w.finished(chapter_number(c.arg)); break;
+            case Cond::kIs: v = w.is(c.arg); break;
         }
         if (v == c.neg) return false;
     }

@@ -25,9 +25,10 @@
 #include <cstdlib>
 
 #include "common.h"
-#include "game_tr1.h"
+#include "engine.h"
 
 namespace trmod {
+namespace tr1 = both;
 namespace {
 
 struct GameVector {
@@ -41,8 +42,7 @@ using GetFloorFn = void*(__fastcall*)(int, int, int, int16_t*);
 using TargetPosFn = void(__fastcall*)(uint8_t*, GameVector*);
 using AnglesFn = void(__fastcall*)(int, int, int, int16_t*);
 
-WinfoFn g_orig_info = nullptr;
-WinfoFn g_orig_new = nullptr;
+eng::Orig<WinfoFn> g_orig_info, g_orig_new;
 bool g_cfg = true;
 double g_assist = 0.0698;      // radians (4 degrees): full pull to the enemy's centre inside this
 double g_assist_fade = 0.1396; // radians (8 degrees): no pull from here on
@@ -123,6 +123,25 @@ double assist_pull(const OnRay& r, double scale) {
     return p < 0.0 ? 0.0 : (p > 1.0 ? 1.0 : p);
 }
 
+// Calls f(item) for whoever may be aimed at: in the first game whatever is active, in the second whoever holds a creature's slot
+// (game_tr2.h), as either game's own auto-aim does.
+template <class F> void each_candidate(uint8_t* items, F f) {
+    if (eng::two()) {
+        const uint8_t* slot = *reinterpret_cast<uint8_t**>(eng::state().base + ::tr2::RVA_CREATURES_PTR);
+        for (int i = 0; slot && i < ::tr2::CREATURE_SLOTS; ++i, slot += ::tr2::CREATURE_STRIDE) {
+            const int16_t n = *reinterpret_cast<const int16_t*>(slot + ::tr2::CREATURE_ITEM);
+            if (n >= 0) f(items + static_cast<size_t>(n) * tr1::ITEM_STRIDE);
+        }
+        return;
+    }
+    int guard = 0;
+    for (int16_t n = *reinterpret_cast<int16_t*>(g_base + tr1::RVA_NEXT_ITEM_ACTIVE); n != -1 && guard < 1024; ++guard) {
+        uint8_t* it = items + static_cast<size_t>(n) * tr1::ITEM_STRIDE;
+        n = *reinterpret_cast<int16_t*>(it + tr1::ITEM_NEXT_ACTIVE);
+        f(it);
+    }
+}
+
 // lara.target = the enemy the crosshair is on (or nearest to), or none.
 void pick_target(const int16_t* winfo, const double o[3], const double d[3]) {
     uint8_t* lara = tr1::lara_item();
@@ -132,26 +151,23 @@ void pick_target(const int16_t* winfo, const double o[3], const double d[3]) {
     const GameVector gun = gun_point(lara);
     uint8_t* best = nullptr;
     double best_angle = 1e9;
-    int guard = 0;
-    for (int16_t n = *reinterpret_cast<int16_t*>(g_base + tr1::RVA_NEXT_ITEM_ACTIVE); n != -1 && guard < 1024; ++guard) {
-        uint8_t* it = items + static_cast<size_t>(n) * tr1::ITEM_STRIDE;
-        n = *reinterpret_cast<int16_t*>(it + tr1::ITEM_NEXT_ACTIVE);
-        if (it == lara || *reinterpret_cast<int16_t*>(it + tr1::ITEM_HITPOINTS) <= 0) continue;
+    each_candidate(items, [&](uint8_t* it) {
+        if (it == lara || *reinterpret_cast<int16_t*>(it + tr1::ITEM_HITPOINTS) <= 0) return;
         const double ex = static_cast<double>(*reinterpret_cast<int32_t*>(it + tr1::ITEM_POS_X)) - gun.x;
         const double ey = static_cast<double>(*reinterpret_cast<int32_t*>(it + tr1::ITEM_POS_Y)) - gun.y;
         const double ez = static_cast<double>(*reinterpret_cast<int32_t*>(it + tr1::ITEM_POS_Z)) - gun.z;
         const double dist2 = ex * ex + ey * ey + ez * ez;
-        if (dist2 > static_cast<double>(range) * range) continue;
+        if (dist2 > static_cast<double>(range) * range) return;
         GameVector tp;
         target_pos(it, &tp);
         const OnRay r = relate(o, d, tp);
         const double pick_radius = g_pick_radius * close_scale(std::sqrt(dist2));
-        if (r.along <= 0.0 || !(r.angle <= g_cone || r.perp <= pick_radius) || r.angle >= best_angle) continue;
+        if (r.along <= 0.0 || !(r.angle <= g_cone || r.perp <= pick_radius) || r.angle >= best_angle) return;
         GameVector to = tp;
-        if (!los(gun, &to)) continue;
+        if (!los(gun, &to)) return;
         best = it;
         best_angle = r.angle;
-    }
+    });
     *reinterpret_cast<uint8_t**>(tr1::lara_info() + tr1::INFO_TARGET) = best;
     if (best != g_last_target) {
         g_last_target = best;
@@ -278,6 +294,7 @@ bool aimfire_init() {
             return false;
         }
         g_orig_info = reinterpret_cast<WinfoFn>(o1);
+        eng::also(tr1::RVA_TARGET_INFO, reinterpret_cast<void*>(&target_info_hook), g_orig_info, "LaraTargetInfo");
         if (!install_entry_hook(g_base + tr1::RVA_GET_NEW_TARGET, new_bytes, sizeof(new_bytes), 5,
                                 reinterpret_cast<void*>(&new_target_hook), &o2)) {
             log("aimfire: GetNewTarget hook not installed; modern aiming unavailable");
@@ -285,6 +302,7 @@ bool aimfire_init() {
             return false;
         }
         g_orig_new = reinterpret_cast<WinfoFn>(o2);
+        eng::also(tr1::RVA_GET_NEW_TARGET, reinterpret_cast<void*>(&new_target_hook), g_orig_new, "LaraGetNewTarget");
     }
     aimfire_mod.on = true;
     log("aimfire: modern aiming in aim mode: assist full within %.1f deg / %.0f units, fading out by %.1f deg / %.0f units; "
@@ -296,6 +314,6 @@ bool aimfire_init() {
 }  // namespace
 
 // No menu entry (label nullptr): part of the aim mode, switched with [aimmode] modern_aim.
-Mod aimfire_mod = {"aimfire", nullptr, aimfire_init, nullptr, aimfire_post, nullptr, true, false};
+Mod aimfire_mod = {"aimfire", nullptr, aimfire_init, nullptr, aimfire_post, nullptr, true, false, BOTH_ON_FOOT};
 
 }  // namespace trmod

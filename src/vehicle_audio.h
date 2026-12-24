@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <array>
 #include <vector>
+#include "old_six.h"
 #include "vehicle_def.h"
 #include "vehicle_sim.h"
 
@@ -11,7 +12,7 @@ namespace trmod { namespace veh {
 enum class SoundCue : uint8_t {
     CrashThud, MetalScrape, GlassShatter, StarterCrank, TyreBurst,
     PanelRattle, SuspThud, FireRoar, ExplosionBoom, BailRoll, CycleBell,
-    Dent, Crush, LampBreak, PanelTear, BikeSlide, DoorClunk, GlassCrack
+    Dent, Crush, LampBreak, PanelTear, BikeSlide, DoorClunk, GlassCrack, DoorThin
 };
 
 struct SoundTrigger { SoundCue cue; float intensity = 1.f; float pan = 0.f; };
@@ -84,6 +85,8 @@ private:
     float on_env_ = 0, bang_ = 0, bang_gain_ = 1, rise_ = 0, puff_ = 0, pop_ = 0;
     float back_ = 0, hiss_ = 0, dc_ = 0, prev_turbo_ = 0, flutter_env_ = 0;
     float fire_lp_ = 0, skid_lp_ = 0, rim_lp_ = 0, rev_clock_ = 0;
+    OldSix six_;
+    float horn_tail_ = 0;
     bool prev_backfire_ = false, prev_bell_horn_ = false;
     int res_timbre_ = -1;
     float res_rate_ = 0;

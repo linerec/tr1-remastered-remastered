@@ -34,6 +34,12 @@ int main() {
     check(!sweep.left && yaw==24576 && !pitch,"one full cycle");
     check(!sweep.read(invalid) && !sweep.left && sweep.read(stop),"invalid period and cancel");
     uint32_t k = 0;
+    testctl::DashKey dash{};
+    check(testctl::parse_keys("fwd+shift", k, &dash) && k == 1 && dash == testctl::DashKey::Left, "left Shift outside game flags");
+    check(testctl::parse_keys("walk+rshift+fwd", k, &dash) && k == 0x81 && dash == testctl::DashKey::Right, "right Shift and walk");
+    check(testctl::parse_keys("vkey+fwd", k, &dash) && k == 1 && dash == testctl::DashKey::V, "old Dash key");
+    check(testctl::parse_keys("fwd", k, &dash) && dash == testctl::DashKey::None, "release modifier on next hold");
+    check(!testctl::parse_keys("shift+vkey", k, &dash), "reject ambiguous test keys");
     check(testctl::parse_keys("fwd", k) && k == 1, "fwd = 1");
     check(testctl::parse_keys("fwd+jump", k) && k == 0x11, "fwd+jump = 0x11");
     check(testctl::parse_keys("action", k) && k == (0x40 | 0x2000000), "action: the classic and the Modern Controls bit");
