@@ -51,13 +51,19 @@ This writes an editable shot block. Put it under the desired talk with a unique 
 
 After a correction, update the shared performance for repeatable acting changes and the reel for set-specific framing. Rebuild and compare the same timestamps. Save a regression test for any repeatable failure. The first use of a different rig needs its own fitted joints, face profile and native clip binding.
 
-## The Rust & Rain
+## The Copper Kettle
 
-Room 198 has a public counter on the north side, window seats, a billiards area and a screened snug. The stage builder keeps the 253 original item indices, repositions the biker, regular and host, then adds two patrons. Pat and Alf have native idle loops in slots 1442 and 1443. Rebuilding the same staged level must leave all four level files byte-identical.
+The three scenes with Larson play in a cafe of Kingsmere, on the corner of Kingsway and Ringway. The room belongs to the city (`laras_home/city/places_cafe.py`); `laras_home/stages.json` has what the scenes need of it: where its floor plan lies in the level, the walls, the furniture and the marks.
 
-The fourteenth SET mesh is built by `inn_fittings.furnish`. Supply the Home builder directory on Blender's module path. Its origin is (0, 2560, 174 × 1024) in game units. A block is 1024 units. The two horizontal Blender axes point along world X and Z, with height measured up from the floor. Furniture materials use the integer part of the finish for the surface and the fractional part for roughness. Keep collision footprints in `npcs_push` in sync with new joinery.
+A talk with the line `stage kettle` right under `talk id` gives its `path`, `peer` and `cam ... world` in metres of that room: x along the front as seen from the street, z out of the front, y up from the floor, yaw 0 looking out, 90 along x. `cinema.py` writes them into the quest in blocks and units of the level. If the house moves, change `stages.json`, the `[stage]` in `home.quest` and run `cinema.py OUT --write-source`.
 
-Use the new SET for this reel. The original 13-mesh pack still loads for older scenes but lacks the tables, partitions and bar fittings. The snug's seated mark is (-4.54, 177.46). Its tabletop is 380 units above the floor. Move the laptop, telephone and cheque landing together with the table. Keep the cheque grip relative to the seated actor. Check shots 18, 19 and 32 in motion, plus the video insert in 21 and both cheque angles in 23. In a Home test session, `follow 253 60 770 -802 -824` frames the seated guest and `follow 254 60 -1710 -900 -1460` frames the order. End with `follow -1 0`.
+```powershell
+python -B laras_home/stage_plan.py OUT --shots 18,19,32
+```
+
+This draws every slate from above and lists what can be proved on paper: an eye outside the free room or behind something, a face that is not seen, an actor who walks through a wall, a table or the other. It knows nothing of light, hair or the fit of a hand. `test_cinema.py` runs the same check.
+
+The seated mark is (-6.5, -3.25), the tabletop is 380 units and the seat's top 226 units above the floor. The laptop, the telephone, the envelope and the cheque are drawn by `home_props.h`, measured from the seat. Keep the cheque grip relative to the seated actor. Check shots 18, 19 and 32 in motion, plus the video insert in 21 and both cheque angles in 23.
 
 ## Local build
 

@@ -30,7 +30,11 @@ function Assert-HomeRecipe([string]$Folder, [string]$Catalog) {
             $outputs[$name] = $true
         } elseif ($line -cmatch '^prior (\S+) ([a-f0-9]{64})$') {
             if ($info.prior.($Matches[1]) -cnotcontains $Matches[2]) { throw "Unknown prior file $line" }
-        } elseif ($line -cnotmatch '^(TRRH1|done|end|(word|copy|vertices|frames|tile|layer|repeat|rider|grips|pages|objects|rooms|meshes|scene|dds|nav|lighting|estate|town|delta)( [0-9]+){1,10})$') {
+        } elseif ($line -cmatch '^gone (\S+)$') {
+            if ($info.gone -cnotcontains $Matches[1] -or $info.files.($Matches[1])) { throw "Unexpected removal $line" }
+        } elseif ($line -cmatch '^need ((?:trr_city|trr_films/models|trr_films/sets/[a-z0-9_]+)/[a-z0-9_.]+) [1-9][0-9]* ([a-f0-9]{64})$') {
+            if ($info.needs.($Matches[1]) -cne $Matches[2]) { throw "Unreviewed companion file $line" }
+        } elseif ($line -cnotmatch '^(TRRH1|done|end|(word|copy|vertices|frames|tile|layer|repeat|rider|grips|pages|objects|rooms|meshes|scene|dds|nav|lighting|estate|first|town|weave|delta)( [0-9]+){1,10})$') {
             throw 'Malformed Home recipe'
         }
     }
@@ -49,6 +53,30 @@ function Assert-HomeRecipe([string]$Folder, [string]$Catalog) {
             throw "Unexpected Home content $($file.Name)"
         }
     }
+}
+
+# What lies beside the recipe: Kingsmere's files (trr_city/NAME) and the entrance on the hill (trr_films/...), names and hashes as the
+# recipe asks for them.
+function Get-HomeNeeds([string]$Catalog) {
+    $info = Get-Content -LiteralPath $Catalog -Raw -Encoding UTF8 | ConvertFrom-Json
+    $needs = @{}
+    foreach ($p in $info.needs.PSObject.Properties) { $needs[$p.Name] = $p.Value }
+    return $needs
+}
+# $Stage: the folder 1 of the archive. Nothing else may lie in its trr_city and trr_films.
+function Assert-HomeNeeds([string]$Stage, [string]$Catalog) {
+    $needs = Get-HomeNeeds $Catalog
+    if (!($needs.Keys | Where-Object { $_ -like 'trr_city/*' })) { throw 'The catalog names no files of Kingsmere' }
+    $root = (Resolve-Path -LiteralPath $Stage).Path.TrimEnd('\')
+    foreach ($folder in 'trr_city', 'trr_films') {
+        if (!(Test-Path -LiteralPath "$root\$folder")) { continue }
+        foreach ($file in Get-ChildItem -LiteralPath "$root\$folder" -Recurse -File -Force) {
+            $name = $file.FullName.Substring($root.Length + 1).Replace('\', '/')
+            if (!$needs[$name] -or (Get-FileHash -LiteralPath $file.FullName).Hash -ne $needs[$name]) { throw "Unreviewed file beside the recipe: $name" }
+            $needs.Remove($name)
+        }
+    }
+    if ($needs.Count) { throw "Missing files beside the recipe: $($needs.Keys -join ', ')" }
 }
 
 function Assert-NoGameFiles([string]$Stage, [string]$Game, [string]$Catalog) {

@@ -1,5 +1,77 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+4.0.0  (Kingsmere, a city of 1997; a country road; stages that touch)
+- Kingsmere: a harbour city beyond the ridge north of Lara's Home, in the year 1997. Streets on hills, a river with
+  docks and stairs, a minster, a railway with trains, boats on the swell, a big wheel, and a liner at Ocean Quay. It is
+  TRR's own work and lies in a folder of its own, trr_city.
+- Its people: nine thousand residents with homes, work, families, friends and something at stake, who follow the hours,
+  the weather and the calendar. E opens a talk with questions to pick. They see and tell each other what Lara does, and
+  treat her accordingly. What she has finished in the three games gets about as well. In a crowd they make room for
+  her, and she for them. Twelve of them have a story to ask her into.
+- Police and ambulance come when something bad has happened: a word, a fine or a night at the station. After a death in
+  Lara's Home or Kingsmere somebody has found her, and she plays on with what she had.
+- Houses with an inside: the Copper Kettle, the Old Dock and other pubs, shops, a library, an arcade that can be played,
+  the Toll House Museum, a church, a cinema, the Grand Hotel, the post office, the station, a radio studio, a workshop,
+  a flat up a lift. Sit down, order, play, read.
+- Vehicles of 1997 along the kerbs and in the traffic: get into any of them, and onto motorcycles, mopeds and bicycles.
+  Damage shows where it happened. What is loose on the pavement flies. Lara can stand on them, and ride there.
+- The number 9 bus between the station and the manor, by its timetable, upstairs or down; trains to ride; traffic on
+  the A37. In the coach house stands the Eldermere Six, an open tourer of 1935, for her to drive.
+- The days of 1997: each has the weather it had, a paper, programmes on television, a text service and the wireless,
+  feasts and a comet in the spring sky. Telephones, televisions, recorders and radios can be worked by hand. Radio
+  Kingsmere has its programme, and the shop windows, boards and market change with the months.
+- Winston's post lies on the hall table, by season and by what Lara has done.
+- A country road, the A37: from the manor's gate past the church, a farm, a water mill and woods, over the ridge and down
+  into the city. It takes the place of the towns that lay beside the manor and of the old A37.
+- The story now leads to Kingsmere: Larson waits at the Copper Kettle on Kingsway. Visitors from Tomb Raider I, II and
+  III come to town on certain days, and ships leave the quays for Greece, Egypt and the island.
+- Stages that touch: where one stage of Tomb Raider I ends in the hall the next begins in, Lara walks on without a break,
+  and back again. [stages] in trr.ini.
+- The map of Lara's Home and Kingsmere is one printed sheet, light by day and dark by night: streets, quarters, sights, a
+  way to the objective, and on the minimap the street's name and more road ahead the faster she drives.
+- A pad reaches everything the mod has, and prompts show its buttons (README, ON A PAD).
+- Two switches for Tomb Raider II, both off by default ([stages] in trr.ini): great_wall=1, Lara walks from her Home onto
+  the Great Wall and back, once Tomb Raider I is finished; tr2_mod=1, the camera, aiming, movement helps, weapon wheel and
+  map in Tomb Raider II, with its own guns and flares on the wheel. Off, Tomb Raider II is exactly as it is.
+- Rewind '97, an outbreak in Kingsmere for those who want it: a tape at Victory Video starts it, never the game by
+  itself. The bitten turn within minutes, police and radio react. Two rescues, a serum, a broadcast to defend, seven
+  things to strike with, three of them put together from others and each with its own grip in Lara's hand, counters and
+  chains of blows, and a grade. README, REWIND '97.
+- A shot in town is felt where it hits: people flinch, limp or hold an arm and recover after a while, and constables are
+  slower on a hurt leg.
+- Recorded sounds: footsteps by ground and shoe in 23 kinds, the two doors of the house, car doors and the telephone. While
+  a car's radio plays, the music of the place makes room for it.
+- Furniture is solid: the desk in the study, the telephone's table, the bench and the rack in the dressing room, the
+  walls and fittings that lay off the game's own grid, and in town what one could still walk through: beach huts, signals,
+  capstans, chimneys, the liner's tables and chairs.
+- Dash is on Shift now ([dash] in trr.ini: an old key=V means Shift, key=0x56 is V). In the Classic controls, where Shift
+  walks, the left one runs faster and the right one walks.
+- The closer modern camera is on for new installs. A trr.ini that is already there stays as it is.
+- At Kingsmere Central the board, the announcements, the ticket office and the trains tell the same time and place.
+- On the way to Kingsmere a piano tuner's car has broken down beside the A37: a first small errand. Whoever drives one of
+  the cars that have stalled in the traffic can be spoken to as well.
+- Somebody sits at the wheel of every car, bus and lorry of the traffic that is near enough to be seen.
+- What stands in the street answers to a shot: loose things get a push, others give sparks or dust and their own sound.
+- The shotgun, the magnums and the uzis are heard in Lara's Home as well.
+- The doors of the Wendover, the taxi, the Moorland and the Aldwych open with clean edges, and the lamps of all vehicles
+  shine from their glass.
+- The mark over a person can be seen before the sky, too.
+- Films of our own in place of some of the game's, drawn by the game while they run. They are a third, optional archive
+  (README, step 5); under Films in the TRR menu each can be watched again or changed back to the game's own.
+- The caves are entered through a mountain on the hill behind the house, with two great doors.
+- Lara casts a shadow in Kingsmere and stands in the light of the place she is in.
+- Steadier picture: only finished frames reach the screen in full screen and in the scenes that play in a level, the ground
+  of Lara's Home no longer flashes on the run, and the picture survives a change of the desktop's size.
+- The TRR menu is one page now, in English and Korean, beside the game instead of over it. Everything the mod writes over
+  the game has one look and one place.
+- If memory runs short, or a file is missing, a part is left out and a line says so; the game goes on.
+- Weather and hour chosen by the player now hold in the scenes as well.
+- The press that gets Lara out of a car does not put her back in. Time trials, deliveries and fares say how they ended.
+- Building Lara's Home: files that only earlier versions read are taken away by the build. If it is refused, a notice
+  names the file and what to do. Copy the folders trr_home, trr_city, trr_films and trr_video
+  (README, step 4).
+- THIRD_PARTY.txt names the work of others in TRR and the licences.
+
 3.0.0  (Lara's Home built from your own games; cars, traffic and a map editor)
 - Lara's Home is built on your PC from your own copy of the three games. Copy the folder trr_home into the game's
   folder 1 (README, step 4): the first time Tomb Raider I starts, a small card shows the progress (about ten
@@ -28,7 +100,7 @@ TRR (Tomb Raider Remastered Remastered) - changes
   [camera] remote_mouse and remote_mouse_edge in trr.ini).
 - Steadier frames in Lara's Home: a frame waits for a valid camera and recovers from long stalls.
 
-2.11.0-beta  (weather, sky and sea for Lara's Home)
+2.11.0  (weather, sky and sea for Lara's Home)
 - Weather and time of day (Lara's Home, with Graphics on): Home, H opens the Lara's Home panel. Weather: Clear, Rain,
   Snow or Auto (the forecast). Time of day: Auto (the clock runs), Morning, Noon, Evening or Night. Also how hard it
   falls, how fast it changes, how wet the ground looks, how deep the snow lies, and a Clear button. They change
@@ -68,7 +140,7 @@ TRR (Tomb Raider Remastered Remastered) - changes
 - The opening's sound effects (rain on the window, the pen, the chair, the cheque and more) are new recorded-
   sounding takes; the old synthesized placeholders are gone.
 
-2.10.0-beta  (Westborough and Lara's Home: the voiced prologue)
+2.10.0  (Westborough and Lara's Home: the voiced prologue)
 - Leave Lara's room to start a voiced prologue. Follow the call to the Rust & Rain, meet Larson and Natla,
   then choose who will help with the expedition. English voices with English and Korean subtitles.
 - The inn has a public bar, a screened snug, window seats, billiards and regulars. The cast moves through
@@ -81,7 +153,7 @@ TRR (Tomb Raider Remastered Remastered) - changes
 - Updating the optional Home requires copying LarasHome\1 again. Start a fresh visit from the title screen.
   Back up your files and keep your own trr.ini. See the README for controls and limitations.
 
-2.9.0-beta  (Westborough, a town west of the house)
+2.9.0  (Westborough, a town west of the house)
 - Westborough (new, in the extended Lara's Home): a British town west of the house. Out through the door in
   the sunken garden's wall, right along the house wall and past the bank guard: 260 buildings along cobbled streets,
   three squares with clock towers, eight small parks, red phone boxes and street lamps, and at the market entry a row
@@ -96,7 +168,7 @@ TRR (Tomb Raider Remastered Remastered) - changes
   often enough, they stay down until Lara's Home is started again, even someone Lara still had to talk to.
 - If you use the extended Lara's Home, copy the folder LarasHome\1 over the game folder again (README, INSTALL step 4).
 
-2.8.0-beta
+2.8.0
 - Lara's motorbike (new; the extended Lara's Home): the one on the loading screen stands in front of the house now, and
   Lara rides it: out of the gate, down the avenue, through the lanes to the church, the coast and up to the mountain.
   Action gets on beside it, and stops and gets off again. Forward is the gas, back the brake and reverse, left and
@@ -137,7 +209,7 @@ TRR (Tomb Raider Remastered Remastered) - changes
 - Photo mode (F3): the minimap and the "Talk to ..." line stay out of the picture.
 - If you use the extended Lara's Home, copy the folder LarasHome\1 over the game folder again (README, INSTALL step 4).
 
-2.7.0-beta
+2.7.0
 - Lara's Home (extended): past the gate on the mountain, a tunnel now leads out onto the Great Wall of Tomb Raider II:
   the ravine the game opens with, and the foot of the wall. Its east tower is boarded up as a building site, with a
   foreman who has questions about it. A side branch of the tunnel slopes down to Caves and ends the level. There is
@@ -158,25 +230,25 @@ TRR (Tomb Raider Remastered Remastered) - changes
   more doubled window panes where Tomb Raider II's front met Tomb Raider I's windows.
 - If you use the extended Lara's Home, copy the folder LarasHome\1 over the game folder again (README, INSTALL step 4).
 
-2.6.2-beta
+2.6.2
 - Lara's Home (extended): the beach. Lara still wades in only as far as before, but the seabed no longer rises
   in a ridge just past the shallows with the sky's picture behind it: it goes on far out under the sea and
   fades into the sea painted on the sky.
 - Graphics, Lara's Home: what is far away fades into the picture of the sky behind it instead of into a flat
   pale band, and the far water no longer turns white with distance: it fades into the painted sea.
 
-2.6.1-beta
+2.6.1
 - Graphics: the shaders' progress shows whenever they are compiled or loaded, on every graphics card: a card on
   the game's picture says what is done, how far it is (per cent) and how long is left, and while a TRR menu is
   open (changing Quality in the Graphics panel, say) a line at its foot says the same. The copies are taken up as
   soon as the driver has them ready: on a GeForce RTX 4070 SUPER the first start after an update compiles them
   in about 2 s instead of 19 s, and changing Quality no longer holds the game for seconds.
 - Fixed: with Graphics on, pale nested rectangles still showed round Lara's head at the mouth of Caves, with the
-  flashlight on or off; 2.6.0-beta's change to the light shafts had not removed them. The flashlight's light and
+  flashlight on or off; 2.6.0's change to the light shafts had not removed them. The flashlight's light and
   the soft fill round Lara were put onto the game's glowing sprites, which add their light to the picture, over
   each sprite's whole square. Those sprites now get neither.
 
-2.6.0-beta
+2.6.0
 - Lara's Home, extended (new, optional: the folder LarasHome in this archive; README, INSTALL step 4): the
   grounds round the house, the estate's countryside, a village church with a bell tower, a golden coast with
   the sound of the sea, a mountain track up to a gate in the snow, and a town with some forty townsfolk from
@@ -211,14 +283,14 @@ TRR (Tomb Raider Remastered Remastered) - changes
   of nested rectangles. The light now fades out toward the edge of the area the game's shadow map covers
   instead of stopping there.
 
-2.5.1-beta
+2.5.1
 - Fixed: with Graphics on, the screen smeared into old frames and Lara seemed to vanish as soon as water came into
   view (first in City of Vilcabamba). The game narrows its drawing area to the water while it draws a water
   surface; the picture finish copied the frame at that moment and painted the stale rest back over the screen.
   The copy now always takes the whole picture, and the finish waits until the water is done.
 - Lara's Home: something there does not look right yet; it is being worked on.
 
-2.5.0-beta
+2.5.0
 - Graphics (new, Customize group Look; on by default, not in the recommended set): a modern picture and richer
   places. G on the start screen or anywhere in Customize (or Enter on its row) opens the Graphics panel:
   PERFORMANCE (Quality, Frame rate), PICTURE (anti-aliasing and the finish), TEXTURES, and a row that opens the
@@ -318,7 +390,7 @@ TRR (Tomb Raider Remastered Remastered) - changes
   or falls in; the waves run out and bounce off the pool's walls, and the floor's net of light follows them.
 - Dust, pollen, spores and embers drift on little swirls of air instead of in straight lines.
 
-2.4.0-beta
+2.4.0
 - TRR now starts the way an expansion would: on Tomb Raider I's title screen, under the game's own logo, it asks
   how you want to play: Classic (the original game, no TRR feature) or TRR (your set). Left / Right choose, Enter
   starts; the choice is kept ([menu] trr) and comes up chosen next time. Down: Customize. [menu] show_at_start=0
@@ -343,7 +415,7 @@ TRR (Tomb Raider Remastered Remastered) - changes
 - A close request sent to one of TRR's windows (menu, map, minimap, wheel), as some tools do when they close "the
   program's main window", now closes the game; before, that TRR window vanished and the game stayed open.
 
-2.3.0-beta
+2.3.0
 - Map (new, on by default; menu entry "Map (M)"): press M for a map of the places Lara has seen. It fills in as she
   goes, a few blocks around her ([map] reveal, 3), stopped by walls, floors above her eyes and low ceilings, so
   nothing she has not been near is on it: no items, enemies, switches, secrets or exits. From above, north up:
@@ -356,7 +428,7 @@ TRR (Tomb Raider Remastered Remastered) - changes
 - The keys pressed while the map is open do not reach the game afterwards (Esc there no longer opens the inventory
   as the map closes): the game ignores every key still down until it is let go, as after its own menus.
 
-2.2.0-beta
+2.2.0
 - Weapon Wheel (new, on by default; menu entry "Weapon Wheel (hold MButton)"): hold the middle mouse button, move
   the mouse toward a slot and let go to take that gun or use that medipack, without the ring inventory. Pistols,
   shotgun, magnums, uzis, the flare (with the Flare mod on) and both medipacks, with ammo and counts; only what
@@ -382,7 +454,7 @@ TRR (Tomb Raider Remastered Remastered) - changes
   facing back to the direction she jumped in. From such a spin (also the mid-air rolls) until she lands or hangs the
   game now steers her on its own.
 
-2.1.0-beta
+2.1.0
 - Flare (new, off by default; menu entry "Flare (F: light / throw)"): Tomb Raider III's flare, as light only
   (TR1 has no flare model). F lights one in her left hand, F again throws it. Like in TR3 it flares up, burns a
   warm red-orange for about 27 seconds, sputters and dies, and it lights the place around it through the game's
@@ -398,7 +470,7 @@ TRR (Tomb Raider Remastered Remastered) - changes
   facing the same way, also with the Modern Camera off. The game used to turn her round and run toward the
   camera. [facing] armed_back=0 restores that.
 
-2.0.0-beta (first TRR release)
+2.0.0 (first TRR release)
 - The mod is now called TRR. The settings file is trr.ini and the log trr.log; a 1.x trmod.ini is still read when
   there is no trr.ini.
 - No more installer: the download is a plain zip with tomb1.dll, trr.ini and a README with the three manual

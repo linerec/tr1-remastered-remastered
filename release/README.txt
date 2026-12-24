@@ -1,21 +1,32 @@
 TRR  v@VERSION@  -  Tomb Raider Remastered Remastered
-A fan-made gameplay mod for Tomb Raider I-III Remastered (Steam). Changes Tomb Raider I only; II and III
-are not touched.
+A fan-made gameplay mod for Tomb Raider I-III Remastered (Steam). Made for Tomb Raider I; II and III stay
+exactly as they are. (Two switches in trr.ini under [stages], both off by default, bring Tomb Raider II in: great_wall=1
+lets Lara walk from her Home onto the Great Wall and back once she has finished Tomb Raider I, and tr2_mod=1 brings the
+camera, aiming, movement helps, weapon wheel and map into Tomb Raider II.)
 
 Features you switch on and off in the game (Customize, Home): a weapon wheel, a map and minimap that mark the
 keyholes, levers and locked doors Lara has found, modern over-the-shoulder aiming with a crosshair, face-forward
 strafing, auto ledge grab and climb, dash, a chest flashlight, headshots, hit feedback, modern graphics, NPCs and
 dialogue, and cheats such as God Mode and Fly Mode. And an extended Lara's Home (optional, folder LarasHome): the
-grounds, a town, a church, the coast and the mountains around the house, with people to talk to.
+grounds, a church, the coast, the mountains and a country road over the ridge into Kingsmere, a harbour city in the
+year 1997 with nine thousand residents.
 The extended Lara's Home is built on your PC from your own copy of the three games the first time the game
 starts: the download carries none of their levels, models, pictures or sounds. It backs up the files it replaces
-in folder 1 first, and folders 2 and 3 are only read.
+in folder 1 first, and folders 2 and 3 are only read. Kingsmere is TRR's own work.
 
 
 REQUIREMENTS
 - Tomb Raider I-III Remastered, Steam version, build 25209630.
 - Windows 10 or 11, 64-bit.
-- For the optional Home, use the matching DLL, Remastered graphics, NPCs and modern graphics.
+- For the optional Home: the matching DLL, Remastered graphics, and NPCs and Graphics switched on in Customize.
+- Graphics: a card with OpenGL 4. Kingsmere: a card with OpenGL 4.5, as nearly every card made since 2015 has. On
+  another card the road ends at the city's edge and a line on the screen says so. Kingsmere takes 2 to 3 GB of the card's
+  memory, more in 4K than in a small window.
+- Memory: with Kingsmere the game works in about 2.5 GB and reserves up to 7 GB. Leave Windows' paging file switched on,
+  above all on a PC with 8 GB. If memory runs short all the same, TRR leaves out a part of Kingsmere, says so on the
+  screen and tries again the next time. Building Lara's Home the first time takes 1.7 GB for a moment.
+- Disk: about 1.5 GB for the extended Lara's Home with Kingsmere, and up to 0.4 GB more when it replaces an older one:
+  TRR keeps a copy of what it replaces in 1\trr_home_cache. The films take 0.7 GB more.
 - For aim mode and Face Forward: "Modern" controls in the game's options.
 TRR checks the game's own file (a SHA-256 fingerprint) every time the game starts. On any other version it
 switches itself off, the game runs normally, and trr.log says why.
@@ -23,15 +34,16 @@ switches itself off, the game runs normally, and trr.log says why.
 
 UPDATING TRR
 Already using TRR? Close the game and replace only TRR's tomb1.dll. Keep tomb1_orig.dll and trr.ini.
-If you use the extended Lara's Home of 3.0 or later, also copy the new trr_home folder over the old one (step 4).
+If you use the extended Lara's Home of 3.0 or later, also copy the new folders trr_home, trr_city, trr_films and
+trr_video over the old ones (step 4). The next start builds the new level and takes away the files only the old one
+needed.
+Your saves of the original game, the saves of Lara's Home, the garage and your settings stay as they are. A Home save
+made in the town that Kingsmere replaces wakes Lara at the manor's gate, with everything she had and had done.
 Coming from TRR 2.x with its extended Lara's Home (copied in as files)? Clean up once, with the game closed:
   a. In Steam: right-click the game > Properties > Installed Files > Verify integrity of game files. This puts
      back the game's own Lara's Home and sound file, and also the game's own tomb1.dll.
-  b. In folder 1 delete the folder trr_quests and these files that 2.x added:
-     DATA\GYM.DRV, DATA\GYM.MOT, ITEM\WB90.TRM, ITEM\WBCAB.TRM, ITEM\WBSALOON.TRM,
-     TEX\1188.DDS, TEX\1204.DDS, TEX\1205.DDS, TEX\1206.DDS
-  c. Copy TRR's tomb1.dll from this archive into folder 1 again, replacing the one the check put back (keep
-     your tomb1_orig.dll), then do step 4.
+  b. Copy TRR's tomb1.dll from this archive into folder 1 again, replacing the one the check put back (keep
+     your tomb1_orig.dll), then do step 4. What else 2.x had copied in, TRR knows and replaces by itself.
 
 FIRST INSTALL
 1. Close the game. In Steam: right-click Tomb Raider I-III Remastered > Manage > Browse local files, then open
@@ -40,16 +52,22 @@ FIRST INSTALL
    the game from tomb1_orig.dll.
 3. Copy tomb1.dll and trr.ini from this archive into that same folder 1. Start Tomb Raider I and choose
    Classic or TRR on the title screen.
-4. (Optional) The extended Lara's Home: copy the folders trr_home and trr_video from this archive's
-   LarasHome\1 into the game's folder 1 (trr_video is the video player of the opening, with its license
-   notices). Start Tomb Raider I: the first time, a small card shows TRR building Lara's Home from your own
-   copy of the three games (about ten seconds on a fast disk). Later starts only check the result. Choose TRR
-   on the title screen, then Lara's Home. The files it replaces are backed up in 1\trr_home_cache: keep that
-   folder. If the game closes during the build, start it again: TRR puts the files right first.
-   If Lara's Home still looks like the game's own, the build was refused and 1\trr.log says why, in a line
-   starting "selfbuild: failed". "need original Steam 25209630" names a game file another mod has changed:
-   Steam's Verify integrity puts it back. "preserving unknown file" names a file TRR does not know (for
-   example one left over from 2.x, see UPDATING): delete it. Then start again.
+4. (Optional) The extended Lara's Home: copy the folders trr_home, trr_city, trr_films and trr_video from the archive
+   TRR-@VERSION@-LarasHome, folder LarasHome\1, into the game's folder 1 (trr_city is Kingsmere, trr_films the
+   entrance of the caves on the hill, trr_video the video player of the opening, with its license notices). Start
+   Tomb Raider I: the first time, a small card shows TRR building Lara's Home from your own copy of the three games
+   (less than a minute on a fast disk). Later starts only check the result. Choose TRR on the title screen, then
+   Lara's Home. The files it replaces are backed up in 1\trr_home_cache: keep that folder. If the game closes during
+   the build, start it again: TRR puts the files right first.
+   If Lara's Home still looks like the game's own, the build was refused and 1\trr.log says why, in a line starting
+   "selfbuild: failed". "need original Steam 25209630" names a game file another mod has changed: Steam's Verify
+   integrity puts it back. "preserving unknown file" names a file TRR does not know: move it somewhere else.
+   "trr_city" or "trr_films" in the line means that folder is missing or of another version: copy it again. Then
+   start again.
+5. (Optional, after step 4) The films: copy the folder trr_films from the archive TRR-@VERSION@-Films, folder
+   Films\1, into the game's folder 1 as well; it joins the one of step 4. These films take the place of some of the
+   game's own. The game draws them while they run, and they follow it: what Lara wears, the season, who came along.
+   TRR menu, Films: watch them again, or put the game's own back. Without this archive the game shows its own films.
 
 If you copied TRR's tomb1.dll over the game's before renaming, the game's own file is gone: in Steam,
 right-click the game > Properties > Installed Files > Verify integrity, then start again from step 2.
@@ -62,8 +80,8 @@ UNINSTALL
 Delete 1\tomb1.dll (TRR's) and rename 1\tomb1_orig.dll back to tomb1.dll. Steam's "Verify integrity of game
 files" does the same. Delete trr.ini and trr.log if you like.
 Saves stay compatible: TRR does not change the save format.
-The extended Lara's Home: with the game closed, delete the folder 1\trr_home first (so it is not built
-again), then use Steam's "Verify integrity of game files" to put back the game's own Lara's Home and sound
+The extended Lara's Home: with the game closed, delete the folders 1\trr_home (so it is not built again),
+1\trr_city and 1\trr_films first, then use Steam's "Verify integrity of game files" to put back the game's own Lara's Home and sound
 file. The files TRR added are listed in the "file" lines of home.recipe (paths inside folder 1); delete
 those you want gone and keep unrelated files. After that, 1\trr_home_cache can be deleted too.
 
@@ -83,16 +101,32 @@ next time, so most of the time it is one Enter. Down, then Enter: Customize.
 In trr.ini: [menu] show_at_start=0 leaves the start screen out (the kept choice is used).
 
 CUSTOMIZE (Home, at any time)
-The TRR switch at the top (off = Classic) and every feature with its own switch, grouped, with a description of
-the one you are on. Up / Down select, Enter (or Left / Right) switch, R puts back the recommended set, Esc closes:
-the changes apply together and are saved for the next start. In a level the game waits while it is open.
+The TRR switch at the top (off = Classic) and every feature with its own switch, grouped, with a description of the one
+you are on. The menus are in English, and in Korean when the game is. Up / Down select, Enter (or Left / Right) switch,
+R puts back the recommended set, Esc closes: the changes apply together and are saved for the next start. In a level
+the game waits while it is open.
 While a TRR menu is open the game reads none of your keys.
 ReShade also uses Home by default. If both open, change one of them: in trr.ini, [menu] key=Insert.
+
+ON A PAD
+Hold Back (it may be called View, Share or Create on the pad) and press the cross:
+  up      the map
+  down    the TRR menu
+  right   the lamps of the car she is in
+With the Modern bindings the right shoulder does it too: a tap is the map, held it is the weapon wheel, and the right
+stick points. With the Classic bindings the right shoulder is walk, so there the weapon wheel is Back held by itself.
+In a car: triggers for gas and brake, left stick to steer, left stick pressed for the horn, left shoulder for the radio,
+or for the garage when she stands in a bay.
+In a menu: the cross chooses, A does it, B goes back.
+On the map: the left stick or the cross moves it, the triggers bring it nearer, A sets a mark, X clears it, Y goes back
+to Lara.
+A short press of Back is still the game's inventory, Back with a button is still a weapon, and both sticks pressed are
+still photo mode. Prompts show the buttons of the pad in use. [menu] pad=0 in trr.ini switches all of it off.
 
 NPCS, DIALOGUE AND QUESTS
 TRR plays story scenes written in plain text: characters who stand in a level and talk to Lara, places that start a
 talk when she walks in, and paths that stay closed until she has done what the story asks. They come from .quest
-files in the folder 1\trr_quests (the extended Lara's Home brings one; level mods can bring their own). Near a
+files in the folder 1\trr_quests (the extended Lara's Home brings its own, and so can level mods). Near a
 character, "Talk to ..." shows at the bottom: Action or E talks. In a talk, Action, E, Enter or Space shows the
 whole line and then the next one; Esc skips the rest. Writing your own: QUESTS.md in this archive.
 
@@ -104,31 +138,73 @@ reverb=all makes the outdoor places of every level dry too, and enabled=0 turns 
 sounds of their own (wind, sea, music, a bell) in the folder 1\trr_sounds: SOUNDS.md in this archive.
 
 LARA'S HOME (extended; folder LarasHome, optional)
-Lara's Home opens up outside the house: the grounds, the estate's countryside with its lanes, fields and woods,
-a village church with a bell tower, a golden coast with a beach and the sound of the sea, a mountain track up
-to a gate in the snow, and, through a door in the sunken garden's wall, a town with some forty townsfolk from
-Tomb Raider II and III, some of whom walk about. Winston has things to say about where Lara is going, and the house
-has a few new doors. A soft wind blows outdoors and the sea joins in near the coast; the church has its bell, its
-organ and its people in the pews.
+Lara's Home opens up outside the house: the grounds, a village church with a bell tower, a golden coast with a beach
+and the sound of the sea, a mountain track up to a gate in the snow, and the A37, a winding road past fields, woods, a
+water mill and a farm, over the ridge and down into Kingsmere. Winston has things to say about where Lara is going, and
+the house has a few new doors.
 
 THE OPENING
-Leave Lara's bedroom to start the call. Change into town clothes, then follow the map to the Rust & Rain.
-Cross Avenue Bridge on the A37 and take the first left. Meet Larson at the inn. Choose Callum or Geoffrey,
-then prepare for the expedition and speak to Winston. M opens the map. Tab cycles objectives and Space
-returns to Lara. Voices are in English, with English and Korean dialogue text. The small video display
-uses your copy of CAFE.OGV. If the decoder or movie is unavailable, the conversation continues on audio.
+Leave Lara's bedroom to start the call. Change into town clothes, then take the A37 to Kingsmere and meet Larson at the
+Copper Kettle, the corner cafe on Kingsway where the road comes into town. In the coach house stands a car for it: the
+Eldermere Six, an open tourer of 1935 that belonged to Lara's great-aunt. The number 9 stops at the gate as well.
+Choose Callum or Geoffrey, then prepare for the expedition and speak to Winston. M opens the map. Tab goes through the
+objectives and Space returns to Lara.
+Voices are in English, with English and Korean dialogue text. The small video display uses your copy of CAFE.OGV. If
+the decoder or movie is unavailable, the conversation continues on audio.
 
-WESTBOROUGH (extended Lara's Home)
-Watch for traffic. A collision can hurt Lara or knock someone down. Approach a cab, saloon or bus from
-the side. Use the interaction prompt to board. A driver may get out. Forward accelerates, back brakes
-and reverses, left and right steer, and Jump stops hard. Use Action to leave when there is space.
-The bicycle is between the shops opposite the chemist and bakery. Use Action to ride, hold Space or
-Jump to crouch and release to hop. The rain, lamps and road reflections change with the time of day.
+KINGSMERE (extended Lara's Home)
+A harbour city in 1997: hills, a river with docks, a minster, a railway, a market on Saturdays and a paper that comes
+out every day. The calendar follows the days of 1997, with the weather each had.
+- People: some nine thousand live here, each with a home, work, family, friends and something on his mind. E beside
+  somebody opens a talk: pick a question or say goodbye. What Lara does is seen, told and remembered, and how people
+  meet her changes with it. In a crowd they make room for each other. [city] minds in trr.ini, or Show minds in the TRR
+  menu under Kingsmere, writes over their heads how they are. Shots and fast cars make people duck, run or get up again;
+  a shot is felt where it hits: they flinch, limp or hold an arm for a while. Whether it can kill somebody is a switch in
+  the same place, off by default. Children can never be hurt.
+- Police and ambulance come when something bad has happened. A constable has a word with Lara, a fine, or a night at the
+  station for her. A death in Kingsmere ends at the infirmary the next morning, one at Lara's Home with Winston and a
+  cup of tea: she plays on with what she had.
+- Twelve stories of the town, each with a beginning, a turn and an end: people ask her, some at a door, some on the
+  telephone. A small errand waits before the town already, where a car has broken down beside the A37: E beside its driver.
+- Houses: pubs, shops, a cinema, a hotel, the post office, the station, a library, an arcade, a museum, a church, a
+  radio studio and homes have an inside. Walk through the door in opening hours. The action key sits down, orders,
+  plays, reads, rides the lift.
+- Vehicles: E beside a parked car gets in, from any side. Forward accelerates, back brakes and reverses, left and right
+  steer, Jump is the handbrake, Action gets out. Motorcycles, mopeds and bicycles too. H is the horn, L the lamps.
+  Boats run by themselves. The number 9 bus goes from the station to the manor and back by its timetable: wait at the
+  stop, get on, pay, sit upstairs or down, ring the bell. Watch for traffic: a car can knock Lara down.
+- Visitors from Tomb Raider I, II and III come to town on certain days, each with a reason to be there.
+- From the quays she can sail to where the first game's later chapters begin, once she has finished the ones before.
+- Machines of 1997: telephones, televisions with teletext, radios and tape decks work. Radio Kingsmere has its own
+  programme round the clock. What it says about the roads is true.
+- The year: weather, shop windows, boards, a market with a tree in December, and Winston's post on the hall table at home
+  follow the calendar.
+- Two games of Tomb Raider I at once: the second one reads what Kingsmere keeps and writes none of it, and says so.
+The game runs locally. The optional AI companion for free conversation is a Python program and not in these archives:
+it is in the source on GitHub, folder laras_home\world. Copy that folder to 1\laras_home\world and set it up in the AI
+Companion panel (F11). What it knows of the residents lies in trr_city\kingsmere.folk. Models and API keys are yours.
 
-With empty hands, Attack near a person can hit them. Use E to talk. Hold Aim to guard and time separate
-Attack presses to chain hits. With equipment in inventory, hold Walk while entering guard.
-Press F6 near a resident to ask a question, Enter to send or Esc to cancel. F7 opens the memory settings.
-The game runs locally. The optional AI companion, model downloads and API credentials are outside this ZIP.
+REWIND '97 (Kingsmere, only if you start it)
+A tape at Victory Video on Seaview Road, near the Sovereign Cinema, turns an evening in Kingsmere into an outbreak. Hold Z
+for 1.5 seconds at the shop's entrance. Nothing of it starts by itself, and the outbreak is never written into a save:
+leaving the level ends it, and so does Ctrl + Shift + Z, held for two seconds. What Lara has lost in health, used up or
+been given by then stays as it is. (Shift + Z, held in front of somebody, starts a small one with that one person, without
+rescues and grade.)
+- V strikes, Shift + V strikes hard, with the guns away. Two hits and a third in time finish stronger. A blow against an
+  attack that is just coming is a counter.
+- B takes a lid, a plank or a brick from bins, pallets and crates, or takes the other thing into her hand; Shift + B puts
+  two of them together. Each lasts for so many hits.
+- E, five times quickly, gets Lara out of a hold.
+- Z at the police station on Mercer Road: a shotgun, or a shield. Z at Casualty, by the library: the serum, and then Z in
+  front of a patient. Z at Radio Kingsmere on Exchange Square sends the code, to be defended for 15 seconds. Two calls for
+  help come in on the way.
+- Hits, rescues and people treated add up to a grade.
+
+STAGES THAT TOUCH
+Where one stage of Tomb Raider I ends in the hall the next begins in, Lara simply walks on, and back again: from Lara's
+Home through the mountain into the Caves and on to the Tomb of Qualopec, from St. Francis' Folly to the Tomb of Tihocan,
+and from the City of Khamoon to the Sanctuary of the Scion. [stages] in trr.ini; enabled=0 ends every level as in the
+original game.
 
 THE MOTORBIKE (extended Lara's Home)
 It stands in front of the house, to the left as Lara comes out of the front door. Beside it, Action (E) gets on.
@@ -179,7 +255,7 @@ TRR FEATURES (in Customize; default state in brackets)
 - Face Forward [on]: with Modern controls, W+A / W+D run diagonally while her body, aim and camera keep
   facing forward; her hips and legs turn toward where she runs. Also while jumping. With weapons out, S walks
   backwards instead of turning her round.
-- Modern Camera [off]: closer, over-the-shoulder camera. Lara stays in the middle of the screen while her
+- Modern Camera [on]: closer, over-the-shoulder camera. Lara stays in the middle of the screen while her
   weapons are away and moves to the side when she draws them. Turns on aim mode (below).
 - Remote Mouse [off]: mouse look for a streamed single window (such as Workdock), applying to all three games' mouse
   look (and kept under Classic). Turns by cursor movement instead of centring the cursor, ignores stream re-sync jumps,
@@ -188,7 +264,9 @@ TRR FEATURES (in Customize; default state in brackets)
 - Aim Assist [on]: the game's own lock-on gets a wider cone, longer range, faster arms and a tighter spread.
 - Auto Grab [on]: with empty hands she reaches for a ledge by herself when there is one ahead in a jump,
   climbs up after the grab (hold back to stay hanging) and climbs 2-3 block walls she runs into.
-- Dash [on]: hold V while running to sprint.
+- Dash [on]: hold Shift while running to sprint. In Modern controls Alt still walks.
+  When Walk uses Shift (Classic), use left Shift to sprint forward and right Shift to walk.
+  Existing [dash] key=V entries now mean Shift. Use key=0x56 for an explicit V binding.
 - Flashlight [on]: a tactical flashlight on Lara's chest (it replaces the Flare). The light is off when the
   game starts; F (or its slot on the weapon wheel) switches it on and off.
   The beam cuts through the mist and lights the rough rock; animal eyes glow in the dark. Key, click sound and
@@ -254,7 +332,7 @@ CHEATS (F11; all off at every start)
 
 
 AIM MODE
-Switch on Modern Camera, use Modern controls and draw the weapons. A crosshair appears in the middle of the
+With Modern Camera on, use Modern controls and draw the weapons. A crosshair appears in the middle of the
 screen, the camera moves in over her right shoulder and she always faces where the camera looks:
 W runs, A / D side-step, S walks backwards, the diagonals mix them (her hips turn, the upper body keeps
 aiming). Jump plus a direction gives forward / side / back jumps. The crosshair decides where she aims and
@@ -283,13 +361,10 @@ KNOWN ISSUES
 - The first start after installing a new version takes longer (up to a few minutes on some graphics cards):
   the card compiles the Graphics shaders once, with a progress overlay at the start. Later starts are quick.
 - In aim mode, changing direction still plays the game's own stop animations (up to about half a second).
-- Use Remastered graphics in the extended Home. To return from the Great Wall ravine,
-  choose Lara's Home on the title screen again.
-- Most shops are facades. Traffic follows fixed routes. People and vehicles can clip scenery.
-  Hand contact and close-ups may vary with the camera angle. Some background
-  actions repeat. Start a fresh Home visit if an older level or interrupted event leaves a quest stuck.
-- The opening and weather were tested with Remastered graphics. The wet-road effect depends on the
-  camera angle and the visible scene. Use the matching Home recipe and DLL together.
+- Use Remastered graphics in the extended Home. In the ravine under the Great Wall "Get back up" is offered after half a
+  minute. Where Lara is shut in between houses in Kingsmere, push on for a few seconds and a way out is offered.
+- People and vehicles can clip scenery. Hand contact and close-ups may vary with the camera angle.
+- Use the Home folders and the DLL of the same archive together.
 
 
 SOURCE CODE
@@ -298,11 +373,9 @@ tomb1.dll and the build and test scripts.
 
 
 CREDITS
-AI-generated content includes code, dialogue and synthetic voice performances under the author's
-direction and in-game testing. Development tools include Claude and OpenAI Codex.
-Theorafile and its Ogg, Vorbis and Theora libraries retain their notices in the trr_video folder.
-The video link reads the installed movie locally. This ZIP includes no movie or model weights.
-TRR's own files include no game files. The extended Lara's Home (folder LarasHome) is Lara's Home rebuilt from
-the game's own Tomb Raider I-III Remastered data; it works only with the game installed.
-The gestures of its people were made with NVIDIA Kimodo.
+Code, dialogue, synthetic voices and texts were made with AI tools (Claude and OpenAI Codex among them) under the
+author's direction and in-game testing. No recording of a person was used to make a voice. The people of Kingsmere are made from the
+Microsoft Rocketbox avatars, its walls and streets from ambientCG's materials. Physics: Jolt. THIRD_PARTY.txt in this
+archive names everybody, with their licences. This ZIP includes no movie, no model weights and no file of the three
+games.
 Unofficial: not affiliated with or endorsed by the game's developers or publishers.

@@ -103,6 +103,7 @@ A box on the floor plan. Talks start when Lara walks into it (`on = enter`) or p
 [zone gate]
 area = 150 64.0 153 65.75      ; x0 z0 x1 z1 in blocks (any order)
 height = -5000 -3000           ; optional: y0 y1 in units
+pin = -4200                    ; optional: how high the thing lies, for the mark on the map
 ```
 
 An `enter` talk fires once each time Lara comes in. It fires again only after she has left the zone. If she is in the
@@ -213,6 +214,7 @@ Comma separated. All must hold. Put `!` (or `not `) in front of a condition to n
 | `dressed` | The flag `dressed` is set |
 | `has pistols` | Lara carries the item (names below) |
 | `seen gate_pass` | That talk has played |
+| `finished greece` | Lara has really finished that chapter of the three games. The names are those of `city_fame.h` |
 
 Item names: `pistols shotgun magnums uzis pistol_ammo shotgun_ammo magnum_ammo uzi_ammo medipack big_medipack
 puzzle1..puzzle4 leadbar key1..key4 pickup1 pickup2 scion`.
@@ -229,6 +231,7 @@ puzzle1..puzzle4 leadbar key1..key4 pickup1 pickup2 scion`.
 | `note Find your pistols` | A short quest note at the top of the screen |
 | `play other_talk` | Another talk follows at once |
 | `sound bell` | Starts the named one-shot from `trr_sounds/*.sound` |
+| `journey greece` | Takes her to a stage no hall leads to (`greece`, `egypt`, `island`; `cat` and `hive`, the two pairs of Unfinished Business) or `home` again. The flag `unfinished_business` is there once Atlantis is finished, or when the player's own saves say that she has been in one of its two pairs. The flag `journeys` says that the build can do it, `way_home` that she is there and can return |
 | `look 117.5 81.25 -9000 3` | Turns the view toward x z (blocks), y (units), for 3 seconds; duration defaults to 3 |
 
 `walk` stops early if the floor ahead is a wall or a step. The NPC may change rooms on the way.
@@ -307,12 +310,155 @@ comes from the main file.
 To check a folder without starting the game, `build\quest_test.exe --check <folder> ko` loads it as the game would and
 prints its problems and every talk's lines in that language (UTF-8; redirect it to a file).
 
+## Special occasions
+
+People who are not of the town, such as the models of the three games, do not stand about in Kingsmere. They come on certain
+days, for a reason. An `[occasion]` says who, where, when and on what condition:
+
+```
+[npc colonel]
+object = 23
+name = Colonel         ; no `near`: he gets an item of this object while he is wanted
+
+[occasion regiment]
+title = The old regiment
+cast = colonel 85.71 827.17 172   ; who, x z in blocks, which way he faces; up to sixteen lines
+days = sun holiday                ; mon .. sun, weekdays, weekend, holiday (the bank holidays of 1997); none: every day
+dates = 11-09..11-11 12-24        ; MM-DD or a span, also over the year's end; none: all year
+hours = 9.5..14 22..26            ; hours of the clock; past midnight counts on. None: all day
+when = finished greece, !briefed  ; the usual conditions
+also = errand_bell                ; while this holds only the hours count: what has been begun can be ended
+chance = 60                       ; in so many of a hundred of those days, the same all day long
+```
+
+- A cast without a place appears where his own `near` item stands: the congregation in the church.
+- He comes and goes only where Lara cannot see it: behind her, far off, or behind a house. Changing the date or the hour by
+  hand moves everybody at once.
+- On New Year's Day, Good Friday, Christmas Day and Boxing Day a weekday in `days` counts for nothing: only `holiday` brings somebody out then.
+  An occasion without `days`, and what `also` keeps going, does not stop for them.
+- South of Kingsmere (z under 488) the ground is the level's own. There a cast needs its height, about: `cast = bram 1.2 306.1 -19 stand 1850`.
+  The word before it is what a townsman would do; the models of the three games only stand.
+- One npc has one role at a time. Of two occasions that want him the first in the file has him. If all items of his object
+  are taken, he stays away.
+- The people of the town walk round a guest. The journal counts an audition whose actor is away, but shows no pin.
+- `python -B laras_home/occasion_spots.py check CITY.trc laras_home/quests/kingsmere.quest` tests every place: out of the
+  houses, the lanes and the doorways, with enough of the pavement left. `find CITY.trc U V` proposes places near a point.
+
+### What he has to say
+
+With a `[chat]` the action key opens the panel the citizens talk in. Without one it starts his `on = talk` talk directly.
+
+```
+[chat colonel]
+hello = seen regiment_talk | Back again? Good.       ; the first that fits; the last one has no condition
+hello = Your father was a terrible shot.
+scene = regiment_talk | You knew my father?          ; a talk he would have for her now, and what she says to begin it
+ask = Who are you waiting for? | The regiment.       ; asked once a conversation; `conditions |` may stand in front
+bye = Shoulders back, eyes front.
+```
+
+A question has 78 letters at most, an answer 250. The panel shows eight rows and her goodbye. A language file repeats the lines in the same order without
+conditions and talk ids (`ask = question | answer`).
+
+### Errands
+
+```
+[errand bell]
+npc = amina
+title = The red line
+steps = downs_bell_0 downs_bell_1 downs_bell_2 downs_bell_3
+```
+
+The steps are talks: asked, things to look at (`on = use` a zone with a `pin`), told. The journal counts finished errands and
+the map shows the next step of what she has taken on.
+
+### Townspeople
+
+One of the town's own people can have a part. The city goes on drawing him; the story borrows him for as long as it needs him.
+
+```
+[npc emmett]
+citizen = Emmett Clinker          ; his name in citizens.dat ("yes": only a name over what he says)
+name = Emmett Clinker
+bears = brisk                     ; plain brisk tired low cross merry nervous drunk limping strolling old
+
+[npc skipper]
+looks = docker 14                 ; nobody of the town: a kind of person and a number
+follows = bus_on 1.8              ; goes with her while this flag is set, so many metres behind; into a car with her as well
+route = 82.30 777.30 14 169       ; x z, seconds he stays, which way he looks then; several lines: his round
+vanishes = yes                    ; is gone when nobody looks
+```
+
+`cast = emmett 24.95 756.18 170 read [height]` says what he does there: stand wait sit chair lean rail read sitread smoke phone pace
+work eat papers listen lookup glass dance kneel grief ... The same words stand in brackets behind a speaker: `say = emmett (point): There.`
+
+A `[chat]` of a townsman stands in the panel of his own life, beside what he would talk about anyway.
+
+### Stories
+
+An errand may have any number of steps, `secret = yes` (it is in the journal only once it has begun), and `a/b` where talk `b` does as well
+as `a`. The twelve stories stand in `errands.quest`; `quest_test` plays every order of their talks and looks for a way to the end from
+every situation. What they are made of:
+
+```
+[talk ride]
+on = hear emmett                  ; she passes two who talk; the words run under the picture and hold nobody
+on = call home                    ; the telephone in her study rings
+captions = yes                    ; the words run under the picture; at_once = yes: what it does, it does while she speaks
+where = car_of_the_story          ; the pin of this step on the map: a zone, somebody, a car
+when = has_cake, is driving cake_van, is still, is near bride 14
+do = befriend emmett              ; he thinks better of her for good
+do = pay 20
+
+[walk to_the_arch]                ; somebody walks ahead, waits for her, and the flag says that they are there
+npc = emmett
+when = ghosts_on
+way = 24.9 756.2 26.1 749.0
+over = at_the_arch
+
+[watch cake_knocks]               ; a strain: a clock, knocks to the car, or somebody who must not see her
+when = has_cake, is driving cake_van
+knocks = 5                        ; or seconds = 240, or seen_by = tapp 12 (metres)
+over = cake_ruined                ; the flag when it is lost, or the time is up
+title = The cake
+
+[car cake_van]                    ; stands ready for her while its condition holds
+kind = van_small
+at = 17.70 924.36 -3
+tint = d8c8a0
+
+[prop bean_row]                   ; a thing of the city's own, by its name there
+model = hedge
+at = 28.20 898.40 0               ; x z, facing, and a height if it does not stand on the ground
+scale = .4
+```
+
+`is` asks how things are just now: night rain snow fog wet still swimming lamps, `is driving [car or kind]`, `is hour 22..29`,
+`is date 12-24..12-26`, `is day fri`, `is radio kingsmere`, `is room NAME`, `is near NPC METRES`, `is with NPC`, `is told WORD`. Any of them may
+begin with `!`. The flag `phone_lamps` lets the box she stands at ring with the call `== ring lamps` of `src/exchange_words.txt`;
+`phone_lamps_told` says that she has had it.
+
+### A room of the town as a stage
+
+```
+[stage kettle]
+room = 253
+seat = 15315.2 573292.9 310.54    ; Lara's place at the table, in units and degrees
+floor = 2370                      ; the floor of the house, which the engine does not know
+house = 15.13 558.17 18.57 562.20 ; its corners inside, x z in blocks, three or more
+keeper = 16346.9 576236.2         ; who keeps it stands here
+```
+
+The props of a scene, the seated clips and the floor under the actors are measured from the seat, whichever way the house stands.
+`citizen = yes` in an `[npc]` makes him one of the town's own people: he needs no item, only his name over his lines, and he turns
+to Lara when he speaks.
+
 ## The Home prologue and timed dialogue
 
-In the 199-room Westborough build, `[quests] prologue=1` (default) enables
-the desk call, wardrobe, Rust & Rain Inn appointment, recruitment and gate.
+`[quests] prologue=1` (default) enables the desk call, wardrobe, the appointment
+at the Copper Kettle in Kingsmere, recruitment and gate.
 Use `prologue=0` for the earlier gate rules. `original_briefing=1` plays the
-installed CAFE movie at the inn in place of the new conversation.
+installed CAFE movie at the cafe's door in place of the new conversation.
 The regular New Game sequence remains available from the title screen.
 
 - `chapter briefing` records the completed in-world call. `chapter cafe`
@@ -369,6 +515,27 @@ cut = 1 2600 3400 player -540 680 750 50 570 38 to -330 680 520 32 620 40
   fails the floor, ceiling or 32-block distance check. Check furniture in
   game because floor data cannot describe every prop.
 
+### Somewhere else, and the doors of the house
+
+A cue can begin in another place. She is put there, in whatever room it is, and the picture cuts:
+
+```
+cue = 43 2700 -1 poise clear -
+put = 56.53 40 2560 90            ; x z in blocks, y, which way she looks
+door = 891 front open             ; milliseconds into the cue; study or front; open or shut
+mark = 351 56.53 40 90
+mark = 2700 57.48 40 90
+```
+
+`do = put lara 59.9 40 2560 48` does the same as an action, in Kingsmere and out of the water too. A skipped scene does every action it has, so its last one says where she stands
+in the end, watched or not; the map knows the rooms of every `put`. `do = fade in 500 on` goes on while the picture comes up.
+
+Lara walks at her own pace (`src/lara_walk.h`: out of a stand, on, and into one). The marks have to give her the time for it; `cinema.py` sees to that
+when a recording makes a cue longer or shorter, and `quest_test --check DIR` names every walk that is hurried.
+
+The two doors (`src/house_doors.h`) are shut until she is dressed for the town. The flags `study_shut` and `front_shut` keep one shut after that; the
+front door opens again, and stays open, when she comes back to it.
+
 ## Dialogue acting in Home
 
 Add beats to a talk to direct the listener. Each line uses the same clock
@@ -391,8 +558,8 @@ Additional directions include `dismiss`, `doubt`, `grin`, `read`, `stung`
 and `irked`. Repeat the
 current pose before a new beat to delay the reaction. Eyes lead the brow,
 then the neck and shoulders catch up. Standing gestures retain their
-original animation clock. At the inn mark, `appointment`, `hill_call` and
-`weighing_up` use the sofa performance instead. A player-relative camera
+original animation clock. At the seat of the `[stage]`, `appointment`, `hill_call` and
+`weighing_up` use the seated performance instead. A player-relative camera
 there follows the neck displacement, keeping a close shot stable through
 a change of posture. The optical axis still allows small head rotations.
 The draw overrides leave movement and collision with the game.
@@ -446,7 +613,7 @@ Calibrate these per model. The effect checks the speaker's position
 as well as the draw and joint. Unconfigured NPCs keep their usual face.
 This requires Home motion and the supported HD draw path.
 
-## F6 quest dialogue
+## Quest dialogue in the player's own words
 
 A `[memory]` topic belongs to a particular NPC and level. It reads the same
 conditions as the scripted talks. The player's question cannot set a flag,
@@ -518,7 +685,12 @@ flags =              ; set at every level start (testing)
 | --- | --- |
 | `src/quest_script.cpp` | Parsing, language files, conditions, choosing the talk (no game access; `test/quest_test.cpp` covers it). |
 | `src/quest.cpp` | The game side, run after LaraControl each tick: sessions, barriers (sector edits, restored byte for byte), NPC animation through the engine's own animation chain (`ANIM_NEXT_ANIM`), solidity, triggers and the talk itself. The dialogue camera is applied in the shared LookAt hook (`camera.cpp`), which also moves the camera's room so the right rooms draw. |
-| `src/quest_ui.cpp` | The overlay: two layered windows (top: letterbox bar and notes; bottom: bar, box, prompt) drawn with GDI+. |
+| `src/quest_ui.cpp` | The overlay: two layered windows (top: letterbox bar and notes; bottom: bar, speech, keys, lists) in the mod's look (`SCREEN.md`). |
 | `src/gate.cpp` | The input gate (`GATE_DIALOGUE`): it holds the game's input back during a talk and passes the Action presses to the talk (`input_gate_take_shut`). |
 
 Other mods can read and set flags with `quest_flag` / `quest_set_flag` (`common.h`).
+
+A `[car]` with `stalled = yes` has broken down: it blinks, nobody can drive it, and the flag `car_ID` holds while it stands there, so that its
+driver does not wait beside nothing. `do = car ID tries` (the starter, in vain), `starts`, `goes` (it pulls out and is traffic from then on).
+Example: `olive`, the first errand on the way to town. The drivers of the traffic's own breakdowns say a line or two when E is pressed beside
+them (`src/roadside.inl`).

@@ -1,0 +1,118 @@
+TRR  v@VERSION@  -  other people's work in it
+
+TRR itself is under the MIT License (Copyright (c) 2026 linerec; the text is the same as the one under "The MIT
+License" below). It is an unofficial fan work. Tomb Raider and its characters belong to their owners. No level, model,
+picture, sound or film of the three games is in this archive: TRR builds the extended Lara's Home on your PC from your
+own copy.
+
+What follows is in the archive or was used to make it.
+
+
+IN tomb1.dll
+
+  Jolt Physics 5.7.0, by Jorrit Rouwe.  https://github.com/jrouwe/JoltPhysics
+      Copyright 2021 Jorrit Rouwe.  MIT License (below).
+      Unchanged. It moves the loose things and the vehicles of Kingsmere.
+
+  stb_vorbis 1.25, by Sean Barrett and contributors.  https://github.com/nothings/stb
+      Copyright (c) 2017 Sean Barrett.  MIT License (below), one of the two licences it offers.
+      Unchanged. It decodes Ogg Vorbis sound.
+
+
+IN LarasHome\1\trr_video
+
+  Theorafile, by Ethan Lee, based on TheoraPlay by Ryan C. Gordon.  https://github.com/FNA-XNA/Theorafile
+      zlib licence, trr_video\LICENSE.
+  libogg, libvorbis and libtheora, by the Xiph.Org Foundation.  https://xiph.org
+      BSD licences, trr_video\libogg.LICENSE, libvorbis.LICENSE and libtheora.LICENSE.
+      All four are in libtheorafile.dll, which plays the small video display of the telephone calls.
+
+
+IN LarasHome\1\trr_city
+
+  Microsoft Rocketbox Avatar Library.  https://github.com/microsoft/Microsoft-Rocketbox
+      Copyright (c) 2020 Microsoft.  MIT License (below, and in trr_city\LICENSE.txt).
+      The people of Kingsmere (people.trp, people.tex) are made from its avatars and move by its captured animations.
+      TRR changed them: cut apart and put together anew, dyed, relaid, simplified, lettering and badges painted out.
+      The figurehead in the Toll House Museum (rooms.trr) has the mean of eight of its heads for a face.
+
+  ambientCG, by Lennart Demes.  https://ambientcg.com
+      Creative Commons CC0 1.0 (public domain).
+      34 photographed materials are the ground of Kingsmere's walls, roofs, streets and leaves (city.tex), changed in
+      light and colour: Bark014, Bricks059, Bricks074, Bricks101, Bricks105, Bricks113A, Concrete008, Concrete044A,
+      CorrugatedSteel005, Granite005A, Grass004, Gravel041, Ground103, LeafSet017, LeafSet024, Metal058C,
+      PaintedMetal012, PavingStones070, PavingStones109, PavingStones126A, PavingStones142, Planks023A, Planks023B,
+      Plaster001, Road012A, Road012C, Road015C, RoofingTiles003, RoofingTiles011B, Rust009, Tiles107, Tiles133A,
+      Tiles139, Tiles143.
+
+  Recordings, all Creative Commons CC0 1.0 (public domain). TRR cut them, evened them out and set their loudness.
+      BigSoundBank, by Joseph Sardin.  https://bigsoundbank.com
+        steps and the soles of shoes (footsteps.snd): 0137, 0179, 0495, 0514, 0606, 0690, 0839, 0854, 1254, 1318, 1517,
+        1845, 3202, 3216; car doors (footsteps.snd): 0655, 0971, 1524, 1526; the two doors of the house, which come with
+        trr_home: 0015, 0377, 1702, 1704, 3205.
+      Fantozzi's Footsteps (Grass/Sand & Stone), by Fantozzi, put up by qubodup (footsteps.snd).
+        https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+      Freesound.  https://freesound.org
+        footsteps.snd: FOSSarts 740294, IENBA 698697, izzylikesnoise 761118, qdo 530579, xkeril 611277.
+        rewind.snd, the calls of the turned in Rewind '97: drdock 740007, Ezcah 204821, HenKonen 682137, mvVoiceActing 238644
+        and 347349, PaulMorek 196721, qubodup 813270, tonsil5 555416, vmgraw 257709 and 257710.
+
+
+IN Films\1\trr_films
+
+  Microsoft Rocketbox Avatar Library, as above, MIT License (below).
+      Bodies, heads, hands and feet under the clothes and armour of the monks, the elder, the archer, the general, the
+      keeper of the tomb and the two rulers. The clothes, the armour and everything else on them are TRR's.
+  ambientCG, as above, Creative Commons CC0 1.0: ground, walls and wood of some sets, out of the same 34 materials.
+  Recordings, as above, Creative Commons CC0 1.0: the telephone (BigSoundBank, Joseph Sardin: 3300, 3301, 3350, 3353, 3354)
+      and Lara's steps on the carpet of the study (Freesound, izzylikesnoise 761118).
+      Everything else in the films is made by TRR's own programs or listed under MADE WITH. Lara and whoever else
+      belongs to the games is drawn from your own copy while a film runs; nothing of them is in the archive.
+
+
+MADE WITH
+
+These tools and models are not in the archive. What they made is.
+
+  NVIDIA Kimodo (code: Apache License 2.0) with its model kimodo-soma-rp (NVIDIA Open Model License): the gestures and
+      some of the movements of the people, and all motions made for the films. https://github.com/nv-tlabs/kimodo
+  Fish Audio Drama 3 (Fish Audio Community License 1.0): the voices of the story's scenes. Every voice was designed from
+      a written description. No voice of a real person was copied. Built with Fish Audio. https://fish.audio
+  Qwen3-TTS by the Qwen team of Alibaba Cloud (Apache License 2.0), run with qwentts.cpp (MIT License): the voices of
+      the films, of Kingsmere's people and stories, telephones, radio, television and stations (trr_city\voices.trv).
+      They are synthetic. Many were designed from written descriptions; Lara's and others go on from a few seconds
+      spoken by Ming-3.0-tts by inclusionAI (MIT License) in a voice that is built into that model, changed in pitch,
+      throat, melody and pace. https://huggingface.co/Qwen  https://huggingface.co/inclusionAI
+  Stable Audio 3, by Stability AI: sound effects of the opening and of the films. https://stability.ai
+  Google Gemini image models: the coast's morning sky, material maps, and pictures in the films (cloth, armour, skin,
+      rock, carvings), ordered with TRR's own sentences.
+  Blender, NumPy, SciPy, Numba, Shapely, Pillow, meshoptimizer and Microsoft's texconv: models, pictures, city.
+  Anthropic's Claude and OpenAI's Codex: code, dialogue and texts, under the author's direction.
+
+Kingsmere's buildings, vehicles, machines and rooms, its pictures and its other sounds are made by TRR's own programs,
+which are part of the source code; only the materials, people and recordings named above are not. Lettering on signs, papers and covers was
+drawn as pictures with fonts installed on the author's PC. No font is in the archive: menus and papers use the fonts
+Windows brings.
+
+The firms, papers, bands, books and people of Kingsmere are invented.
+
+
+THE MIT LICENSE
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

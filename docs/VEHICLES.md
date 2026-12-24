@@ -67,10 +67,10 @@ Every first-wave vehicle is first produced as a coherent 7-layer concept pack pl
 | `L5` | `<id>_L5_details.png` | Close-up detail sheet: wheel (rim & tyre), headlight, tail light, grille, mirrors and handles. |
 | `L6` | `<id>_L6_damage.png` | Five progressive damage states from the same 3/4 angle: intact, scraped, dented, heavily damaged (hanging panel, shattered glass, flat tyre), wrecked burnt-out shell. |
 | `L7` | `<id>_L7_liveries.png` | Colour and livery variants (including Wendover Hackney Taxi and Aldwych Special `night_meet_gold`). |
-| `FIRE` | `shared/fire_sequence.png`, `shared/fx_{flame,smoke,scorch}.png` | Multi-stage GTA-style fire reference sequence (white steam -> grey smoke -> thick black smoke -> under-bonnet & wheel-arch engine fire -> full roaring fire -> upward blast explosion -> smouldering burnt shell) + flat square flame, smoke and scorch texture sheets. |
+| `FIRE` | `shared/fire_sequence.png`, `shared/fx_{flame,smoke,scorch}.png` | Multi-stage fire reference sequence (white steam -> grey smoke -> thick black smoke -> under-bonnet & wheel-arch engine fire -> full roaring fire -> upward blast explosion -> smouldering burnt shell) + flat square flame, smoke and scorch texture sheets. |
 | `TEX` | `<id>_tex_{body,wheel,glass_lights,interior,damage}.png`, `shared/veh_env.png` | Flat square (`>= 512 × 512`) unlit textures following the UV quadrant contract in Section 9.3, ready for `texconv` BC7_UNORM conversion. |
 
-Exact Nano Banana 3 prompts live in `TASK_art.md`.
+The pictures were made with an image model from written descriptions.
 
 ---
 
@@ -84,8 +84,8 @@ The shared vehicle system separates **pure, game-independent C++ logic** (compil
 | --- | --- | --- |
 | `src/vehicle_def.h/.cpp` | Pure C++ | Parses `1\trr_vehicles\*.vehicle` + `<stem>.<lang>.vehicle` overlays with `PresentFlags` inheritance, cycle/bounds checks, and non-fatal error log; exposes `VehicleDef` and `DefBank`. |
 | `src/vehicle_sim.h/.cpp` | Pure C++ | Sub-stepped 30 Hz arcade per-wheel physics (4-wheel suspension/slip + 2-wheel lean/hop), normalized aero drag, gears/turbo/backfire/nitrous, surface & weather grip, momentum crashes, slipstream, empty-vehicle coasting after bail-out, and damage-aware Ackermann traffic AI. |
-| `src/vehicle_damage.h/.cpp` | Pure C++ | Per-part `HealthState` (including per-pane door glass HP, burnout wear, rollover timer, fuel-leak trail), 8-stage GTA V fire/explosion progression, capability flags for legacy/pedal models, `DriveEffects` modifiers, `DentSpot[6]`, `mesh_bits`, and upgraded max-HP scaling. |
-| `src/vehicle_audio.h/.cpp` | Pure C++ | Multi-timbre 44.1 kHz procedural `VehicleAudio` synthesizer (5 engine timbres + bicycle freewheel/tyre/bell), gear dips, rev limiter, turbo spool/flutter, overrun pops, misfires, tyre screech/gravel/wet spray/rim sparks, wind rush, horns, alarm, and discrete `SoundEvent` trigger queue (crashes, glass shatter, starter crank, rattles, thuds, fire roar, explosion boom, bail roll). |
+| `src/vehicle_damage.h/.cpp` | Pure C++ | Per-part `HealthState` (including per-pane door glass HP, burnout wear, rollover timer, fuel-leak trail), 8-stage fire and explosion progression, capability flags for legacy/pedal models, `DriveEffects` modifiers, `DentSpot[6]`, `mesh_bits`, and upgraded max-HP scaling. |
+| `src/vehicle_audio.h/.cpp` | Pure C++ | Multi-timbre 44.1 kHz procedural `VehicleAudio` synthesizer (5 engine timbres, `old_six` with its bulb horn for the open car of 1935 in `src/old_six.h` + bicycle freewheel/tyre/bell), gear dips, rev limiter, turbo spool/flutter, overrun pops, misfires, tyre screech/gravel/wet spray/rim sparks, wind rush, horns, alarm, and discrete `SoundEvent` trigger queue (crashes, glass shatter, starter crank, rattles, thuds, fire roar, explosion boom, bail roll). |
 | `src/vehicle_garage.h/.cpp` | Pure C++ | Rarity & spawn eligibility, lock/window-smash/alarm/hotwire state machine, Croft Manor 4-bay garage & Coachworks ledger (`GarageData`, British pence), repairs/wash/upgrades/cover/recovery, built-in time trials & courier runs, and explicit fixed-width versioned binary codec (`VEH1`) for `%LOCALAPPDATA%\TRR\Garage.bin`. |
 | `src/vehicle_events.h` | Pure C++ | Plain gameplay notification structs (`EventQueue`) bridging non-critical bystander/UI/memory notifications (`TheftStarted`, `AlarmPulse`, `HornHonk`, `CrashImpact`, `Explosion`, `BailOut`, `TrialComplete`); critical state transitions never depend on queue capacity. |
 | `src/vehicle_sound_bridge.h` | Runtime | Integration-owned adapter pushing `AudioParams` and `SoundEvent`s into `sound_mix.cpp` without modifying the protected `src/sound.h` contract. |
@@ -136,7 +136,7 @@ The handling model (`src/vehicle_sim.h/.cpp`) aims for **arcade-sim weight and r
 | **Horn / Cycle Bell** | `H` | `L3` (Left Stick click) | Vehicle-specific horn or bicycle brass bell; nudges pedestrians/traffic. |
 | **Headlights** | `L` | `D-Pad Right` | Cycles `Auto -> Low -> High -> Off`. |
 | **Nitrous Boost (N2O)** | `Sprint` / `Walk` (`Shift`) | `RB` / R1 | Active only when owned car has Nitrous upgrade installed. |
-| **Garage / Coachworks Menu** | `G` (or `Walk + E` stopped in bay) | `D-Pad Up` (or `LB + X`) | Only when stationary inside a Manor Garage bay or Westborough Coachworks bay; never clashes with plain `E` exit! |
+| **Garage / Coachworks Menu** | `G`, stopped in a bay or standing in one | `D-Pad Up` (or `LB + X`) | Only when stationary inside a Manor Garage bay or Westborough Coachworks bay; never clashes with plain `E` exit! |
 | **Free Camera Look** | Mouse | Right Stick | Auto-recenters cleanly behind vehicle after ~35 idle ticks while moving. |
 
 ### Driving checkpoints in Lara's Home
@@ -202,7 +202,7 @@ Pure C++ tests verify achieved top speeds, stopping distances, class separation 
 
 ---
 
-## 4. Part-by-Part Damage & GTA V Fire / Explosion System
+## 4. Part-by-Part Damage & Fire / Explosion System
 
 Every impact routes energy to the struck zone using local hit coordinates `(lx, ly, lz)`, closing speed (`dv`), attacker mass, pre-impact gunfire calibre (`pistols 12, uzis 9, magnums 28, shotgun 14 × 6 pellets`), hard landing `vy`, or blast distance. Low-speed bumps (`dv < 18 u/t`) leave scuffs without disabling the vehicle.
 
@@ -229,8 +229,8 @@ Every `.vehicle` carries explicit capability flags derived from its archetype an
 | `steering` | `120 / 200 / 105` | Front-corner / underbody hits | Front wheel alignment offset & cabin steering-wheel tilt | `<50%`: constant alignment drift; `<20%`: sloppy delayed response + rattle. |
 | `roof_extra` / `spare_wheel` / `roof_rack` | `50 / 90 / 45` | Rollovers, gunfire, hard rear/roof hits | Intact -> Detached (`0%`, flies off as debris) | Taxi sign goes dark; GT Special wing loss cuts high-speed rear grip `-12%` above `200 u/t`. |
 
-### 4.3 GTA V Multi-Stage Fire, Fuel Leak & Explosion Lifecycle
-Powered vehicles (`can_burn = yes`) progress through **eight unmistakable, player-readable stages** modelled directly on GTA V:
+### 4.3 Multi-Stage Fire, Fuel Leak & Explosion Lifecycle
+Powered vehicles (`can_burn = yes`) progress through **eight unmistakable, player-readable stages**:
 
 | Stage | Trigger | Duration / Decay | Visual Look (HD / Classic) | Audio & Warning | Driving Effect |
 | --- | --- | --- | --- | --- | --- |
@@ -249,7 +249,7 @@ Powered vehicles (`can_burn = yes`) progress through **eight unmistakable, playe
 
 ---
 
-## 5. GTA-Style Bail-Out From Moving Vehicles
+## 5. Bail-Out From Moving Vehicles
 
 Jumping out of a moving car, motorbike, or bicycle works identically across all archetypes while preserving existing slow get-off controls:
 
@@ -1316,7 +1316,7 @@ owner_npc = yes
 
 ### 8.4 Adding a New Vehicle (Zero C++)
 1. Author the HD `.TRM`, compatible padded-rig burnt `.TRM`, Classic `.PHD` meshes, and `512 × 512` BC7 `.DDS` textures from a depth-first `rig_manifest.py` entry.
-2. Assign an orchestrator-verified free object slot (`0..189`) in the post-layby vehicle patch (`laras_home/vehicles/patch_level.py`) and `GYM.MAP`.
+2. Assign an free object slot (`0..189`) in the post-layby vehicle patch (`laras_home/vehicles/patch_level.py`) and `GYM.MAP`.
 3. Drop `<name>.vehicle` into `1\trr_vehicles\`. Handling, damage, fire, bail-out, boarding, doors, lights, snow tracks, sound, theft, carrier leasing and garage ownership apply automatically.
 
 ---
@@ -1360,6 +1360,45 @@ Full reproducible release build order (orchestrator-run with staged game inputs)
 6. `python -B -I laras_home/vehicles/patch_level.py <target_build> --bundle <vmodels_bundle>` *(replaces slots `137, 139, 140`, adds `119` and padded burnt shells `58..60`, bakes `bail.*` / `moorland.enter.left` / `aldwych.*` clips into `GYM.MOT`, refreshes static A37 Classic proxies, updates `GYM.MAP`, regenerates `PHY2`/`MOT1`/`CAB2` sizes + `VEH2` trailer in `GYM.DRV`)*
 7. `powershell -ExecutionPolicy Bypass -File build.ps1 -Test`
 8. `powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome <town_out> [-Cinema <cinema_out>]` *(stages `laras_home/vehicles_def/*.vehicle` into `LarasHome\1\trr_vehicles\`)*
+
+## 10. Traffic out of Kingsmere, and the number 9
+
+The city's drivers (`src/city_traffic.*`, lanes in the `T...` sections of `city.trc`) go on over the A37 to the manor's gate.
+
+- **Lanes**: `laras_home/city/country.py` lays them from `laras_home/shire/plan.py`: the A37, Coast Lane, the tracks to Home Farm and the lighthouse, a yard to turn in at the end of each, stops, places to
+  stand. `run.py traffic add` does it at its end; `run.py country CITY.trc OUT.trc [GYM.LND PICTURE.png]` does it to a finished file, any number of times (`off` takes them out), and proves it against the
+  ground. Sections TEND (where the roads lead), TTIM (timetable), TCTY (what the file was like before).
+- **Ground**: `Net::land` is `GYM.LND`; without it the A37 stays empty.
+- **Who drives there** (`src/city_traffic_out.inl`): by the hour, day of the week and month; a milk float before eight, coaches to the manor in August, one tractor from Home Farm. All of them are real cars along
+  the whole road while Lara is within 235 blocks of it: they come out of the town, stand in a yard for a while and go home. Overtaking needs a slow one ahead, sight, and a gap; hills slow the heavy ones.
+- **Breakdowns**: about one in twenty minutes: hazard lamps, on to the verge, a triangle 27 m behind, the driver at the bonnet, and on again after two to four minutes.
+- **What they see**: Lara or her car, cars left about (`veh_rt::left_standing`), wreckage (`cityphys::strays`), and whatever is given to `city::life_block()`. In the city physics takes a car that is hit
+  (`life_hit`); south of it, where there is none, `life_ride()` settles the blow and `Traffic::strike()` lets the car slide, stand dazed and drive on.
+- **Police and ambulance**: `summon`, `hold`, `there`, `lamps`, `send`.
+- **The number 9** (`src/city_bus.*`): Station Parade to Croft Manor every two hours of the town's time, from 05.00 and 08.00, eight times a day each way; poles and shelter are drawn by `city_life.cpp`. The action key at a pole opens the
+  timetable, at the open door it boards (70p out of her purse, or on the house), in the bus it rings the bell, at a stop it gets off. Left and right change the seat, up and down the deck, jump shows the bus from outside.
+- **Tests**: `test/city_traffic_test.cpp` with a city file as its argument and `GYM_LND` in the environment; `ONE=road1|slow|nine|sirens|manners|days` runs a single one, `DAYS=7` a week. Test channel: `bus who|board|
+  seat N|outside 0|1|ring|off|break`.
+
+## How fast they are (since 23 December)
+
+One unit a tick is a quarter of a km/h (434 units a metre, 30 ticks a second). The `.vehicle` files, the damage, the hurts and the thresholds in the code are written in the measure of the first version, in which a saloon did 220.
+`src/pace.h` multiplies the top speed of whatever is read from a file, by the kind of vehicle, and brings speeds back into that measure where they hurt (`speeds::old`). `vehicle_speed` in `trr.ini`, `[vehicles]`, is a percentage on top; 58 is what it was.
+
+| | in the file | units a tick | km/h | 0 to 60 | stops in |
+|---|---|---|---|---|---|
+| Wendover | 220 | 381 | 95 | 2.1 s | 26 m |
+| Hackney cab | 205 | 355 | 88 | 2.5 s | 23 m |
+| Moorland 90 | 208 | 340 | 85 | 2.5 s | 22 m |
+| Aldwych GT | 285 | 510 | 127 | 1.2 s | 27 m |
+| Aldwych Special | 310 | 530 | 132 | 1.0 s | 27 m |
+| Bus | 146 | 239 | 60 | | 17 m |
+| Motorbike at Home | 210 (`trr.ini`) | 460 | 115 | 1.9 s | 37 m |
+| Bicycle | 88 | 110 | 27 | | 3 m |
+
+- Write new vehicles in the old measure: 254 becomes 447, 111 km/h. Nothing is made faster than 530; tuning and nitrous come on top (up to 750).
+- `test/pace_test.cpp` measures all this, drives the A37 with a pad and with keys, dry and wet (`GYM_LND` for the real ground), and meets thin posts and a rail at 220 to 800 a tick, with a car and with the motorbike.
+- Test channel: `veh route 0 SPEED x,z x,z ...` drives the car she sits in, up to 64 points.
 
 ## Optional vehicle recordings
 

@@ -1,16 +1,26 @@
-# Makes the TRR release zip in dist\ from build\tomb1.dll and release\. Run build.ps1 -Test first, or pass -Build.
-# -LarasHome accepts only the reviewed home_compile.py output, never an installed level.
+# Makes the TRR release zips in dist\ from build\tomb1.dll and release\. Run build.ps1 -Test first, or pass -Build.
+# TRR-<version>.zip is the mod: the DLL, the settings and the texts. With -LarasHome a second one, TRR-<version>-LarasHome.zip,
+# holds the optional Lara's Home: the recipe (only the reviewed output of home_compile.py and home_update.py, never an
+# installed level), Kingsmere's files (-City) and the video player (-Video). A new DLL alone is then a small download.
+# -Gate: a trr_films folder with the entrance on the hill, which belongs to the level and so to this archive.
+# With -Films a third one, TRR-<version>-Films.zip: the reviewed films, sets and models (laras_home/film_release.json).
 param([switch]$Build,
       [string]$LarasHome = '',
+      [string]$City = '',
       [string]$Game = $env:TR123_GAME,
-      [string]$Video = '')
+      [string]$Video = '',
+      [string]$Gate = '',
+      [string]$Films = '')
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $zipBase = 'TRR'
 . "$root\release\home_check.ps1"
+. "$root\release\film_check.ps1"
 $catalog = "$root\laras_home\home_assets.json"
 if ($Video -and !$LarasHome) { throw '-Video needs -LarasHome' }
+if ([bool]$City -ne [bool]$LarasHome) { throw '-LarasHome and -City belong together' }
 if ($LarasHome) { Assert-HomeRecipe $LarasHome $catalog }
+if ($Films) { Assert-Films $Films "$root\laras_home\film_release.json" $catalog }
 if ($Build) { & "$root\build.ps1" -Test }
 
 $ver = [regex]::Match((Get-Content "$root\src\common.h" -Raw), '#define TRMOD_VERSION "([^"]+)"').Groups[1].Value
@@ -58,17 +68,32 @@ Copy-Item $dll "$top\tomb1.dll"
 $ini = [regex]::Replace((Get-Content "$root\trr.ini" -Raw), '(?ms)^\[korean\].*?(?=^\[)', '')
 if ($ini -match '(?m)^\[korean\]') { throw 'could not strip [korean] from trr.ini' }
 Write-Text "$top\trr.ini" $ini
-foreach ($f in 'README.txt', 'CHANGELOG.txt') {
+foreach ($f in 'README.txt', 'CHANGELOG.txt', 'THIRD_PARTY.txt') {
     Write-Text "$top\$f" (Get-Content "$root\release\$f" -Raw)
 }
 # The quest authoring guide (Markdown, UTF-8: its translation example has Korean in it).
 Write-Text "$top\QUESTS.md" (Get-Content "$root\docs\QUESTS.md" -Raw -Encoding UTF8)
 Write-Text "$top\SOUNDS.md" (Get-Content "$root\docs\SOUNDS.md" -Raw -Encoding UTF8)
+$homeTop = "$stage\$folder-LarasHome"
+if (Test-Path -LiteralPath $homeTop) {
+    if ((Get-Item -LiteralPath $homeTop).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unsafe stage: $homeTop" }
+    Remove-Item -LiteralPath $homeTop -Recurse -Force
+}
 if ($LarasHome) {
-    $dst = "$top\LarasHome\1\trr_home"
+    $dst = "$homeTop\LarasHome\1\trr_home"
     New-Item -ItemType Directory -Force $dst | Out-Null
     Get-ChildItem -LiteralPath $LarasHome -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dst }
     Assert-HomeRecipe $dst $catalog
+    $cityDir = "$homeTop\LarasHome\1\trr_city"
+    foreach ($name in (Get-HomeNeeds $catalog).Keys) {
+        $from, $rest = $name -split '/', 2
+        $source = if ($from -eq 'trr_city') { $City } elseif ($Gate) { $Gate } else { throw "$name is needed: pass -Gate TRR_FILMS" }
+        New-Item -ItemType Directory -Force (Split-Path "$homeTop\LarasHome\1\$name") | Out-Null
+        Copy-Item -LiteralPath "$source\$rest" -Destination "$homeTop\LarasHome\1\$name"
+    }
+    Assert-HomeNeeds "$homeTop\LarasHome\1" $catalog
+    Write-Text "$cityDir\LICENSE.txt" (Get-Content "$root\laras_home\city\ROCKETBOX-LICENSE.txt" -Raw)
+    foreach ($f in 'README.txt', 'THIRD_PARTY.txt') { Copy-Item "$top\$f" "$homeTop\$f" }
     if ($Video) {
         $notices = @{
             'libogg.LICENSE' = '89CE280BCFCEC3F2FC97993DD78C7EE4B274784E630E561C9DDC88DDC1CA75B3'
@@ -77,33 +102,50 @@ if ($LarasHome) {
             'libvorbis.LICENSE' = '6011A60D81D2C185281C82B88AF140C6FFFED1DCF2250980500DCEA953EA4442'
             'LICENSE' = 'E44EAAE01F38C2FBCD8195EB58A6A4B98ED3E6516BCC7F5D70477643F3CECEB9'
         }
-        $videoDir = "$top\LarasHome\1\trr_video"
+        $videoDir = "$homeTop\LarasHome\1\trr_video"
         New-Item -ItemType Directory $videoDir | Out-Null
         foreach ($name in $notices.Keys) {
             Copy-Item -LiteralPath "$Video\$name" -Destination $videoDir
             if ((Get-FileHash -LiteralPath "$videoDir\$name").Hash -ne $notices[$name]) { throw "Unreviewed $name" }
         }
     }
-    Assert-NoGameFiles $top $Game $catalog
+    Assert-NoGameFiles $homeTop $Game $catalog
 }
+$filmTop = "$stage\$folder-Films"
+if (Test-Path -LiteralPath $filmTop) {
+    if ((Get-Item -LiteralPath $filmTop).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unsafe stage: $filmTop" }
+    Remove-Item -LiteralPath $filmTop -Recurse -Force
+}
+if ($Films) {
+    New-Item -ItemType Directory -Force "$filmTop\Films\1" | Out-Null
+    Copy-Item -LiteralPath $Films -Destination "$filmTop\Films\1\trr_films" -Recurse
+    Assert-Films "$filmTop\Films\1\trr_films" "$root\laras_home\film_release.json" $catalog
+    foreach ($f in 'README.txt', 'THIRD_PARTY.txt') { Copy-Item "$top\$f" "$filmTop\$f" }
+}
+$tops = @($top) + @(if ($LarasHome) { $homeTop }) + @(if ($Films) { $filmTop })
 # Text files stay ASCII: nothing in the package depends on a code page.
-Get-ChildItem $top -Recurse -File -Include *.txt, *.ini | ForEach-Object {
+Get-ChildItem $tops -Recurse -File -Include *.txt, *.ini | ForEach-Object {
     if ([IO.File]::ReadAllBytes($_.FullName) | Where-Object { $_ -gt 127 } | Select-Object -First 1) { throw "non-ASCII text in $($_.Name)" }
 }
 # No script or installer may sneak into the package.
-$bad = Get-ChildItem $top -Recurse -File | Where-Object { $_.Extension -in '.bat', '.cmd', '.ps1', '.py', '.vbs', '.js', '.exe' }
+$bad = Get-ChildItem $tops -Recurse -File | Where-Object { $_.Extension -in '.bat', '.cmd', '.ps1', '.py', '.vbs', '.js', '.exe' }
 if ($bad) { throw "scripts or executables in the package: $($bad.Name -join ', ')" }
 
-$zip = "$root\dist\$zipBase-$ver.zip"
-Remove-Item $zip -ErrorAction SilentlyContinue
-& "$env:SystemRoot\System32\tar.exe" -a -c -f $zip -C $stage $folder
-if ($LASTEXITCODE -ne 0) { throw "tar failed ($LASTEXITCODE)" }
+$zips = foreach ($t in $tops) {
+    $zip = "$root\dist\$(Split-Path $t -Leaf).zip"
+    Remove-Item $zip -ErrorAction SilentlyContinue
+    & "$env:SystemRoot\System32\tar.exe" -a -c -f $zip -C $stage (Split-Path $t -Leaf)
+    if ($LASTEXITCODE -ne 0) { throw "tar failed ($LASTEXITCODE)" }
+    $zip
+}
 
-$hashed = @($zip, "$top\tomb1.dll")
+$hashed = @($zips) + "$top\tomb1.dll"
 if ($LarasHome) { $hashed += "$dst\home.recipe" }
 $sums = foreach ($p in $hashed) { '{0}  {1}' -f (Get-FileHash $p -Algorithm SHA256).Hash, (Split-Path $p -Leaf) }
 Set-Content "$root\dist\SHA256SUMS.txt" $sums -Encoding ascii
-Write-Host "zip: $zip ($([math]::Round((Get-Item $zip).Length / 1KB)) KB)"
 $sums | ForEach-Object { Write-Host $_ }
-& "$env:SystemRoot\System32\tar.exe" -t -v -f $zip
-if ($LASTEXITCODE -ne 0) { throw 'Unable to read release zip' }
+foreach ($zip in $zips) {
+    Write-Host "zip: $zip ($([math]::Round((Get-Item $zip).Length / 1KB)) KB)"
+    & "$env:SystemRoot\System32\tar.exe" -t -v -f $zip
+    if ($LASTEXITCODE -ne 0) { throw 'Unable to read release zip' }
+}

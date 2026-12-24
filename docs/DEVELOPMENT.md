@@ -54,7 +54,7 @@ draw once more, just before the game's own, into a texture of our own (no depth 
 mipmapped); the first finish pass (`kPostFix`) then swaps the flat fog colour for the sky behind the pixel by the same
 amount, blurred where the face is only partly gone (no clouds through the sea stacks), sharp at the far edge. The fog
 colour is read from a world draw's `uFogColor` (the sky's program has none). Sky pixels (depth 1) are left alone.
-`[rock] debug_cut` 65536 turns it off. Seen in game by Claude (2026-12-11): the beach looking E, NE and SE, the
+`[rock] debug_cut` 65536 turns it off. Seen in the game (2026-12-11): the beach looking E, NE and SE, the
 parkland W and SSW; no seam where the sea faces end. Not seen: other screen sizes, Graphics off (then the band stays).
 Then the water (owner: the far water went white with distance): faces under the sea's surface (`Atmos::sea_y`, 5120
 in Lara's Home; world y from the depth and the game's view, `uHazeV`) take the sky sharp, so the water becomes the
@@ -76,7 +76,7 @@ edge fade start/end, falloff power), and the sky haze in `kPostFix` became aeria
 the sky's blurred colour (air) and stay solid; only the last 86-98% of the drawn reach fades into the sharp sky, so
 the engine's cut (by depth, not distance) never shows. (4) The reach is never more than what the fog leaves 1/500
 of (but at least the game's 64 blocks), so thick fog costs nothing extra. Fog distance Auto: the game's fog, or the
-level's `Atmos::fog_far` (Lara's Home 160 blocks, exponential). Seen in game by Claude (2026-12-12, Lara's Home):
+level's `Atmos::fog_far` (Lara's Home 160 blocks, exponential). Seen in the game (2026-12-12, Lara's Home):
 the avenue toward the house (35 blocks) solid where the old build showed it see-through; the lookout over the
 church; GPU 3D load the same as before at the same spot (about 25 %). Not seen: other levels with a long fog
 distance, other screen sizes. Past 128 blocks would need a far-field of our own (the engine cannot place it).
@@ -89,7 +89,7 @@ hedge maze's lanes). (1) While the eye is indoors (`far_indoors`, over half a se
 leave the far fog out (`uRkFar` scaled out of reach) and `kPostFix` puts it in only for the stretch of each pixel's look
 that is outdoors (`rk_in_len`), so the hills seen through a door keep their haze. This needs the sky haze running; where
 it does not, the old fog stays. (2) `Atmos::in_haze`, `in_shafts`: 80% less haze and 70% weaker shafts at a point under
-a roof (`rk_roof`); 0 for every other level. Seen in game by Claude (2026-12-12, old and new build from the same camera):
+a roof (`rk_roof`); 0 for every other level. Seen in the game (2026-12-12, old and new build from the same camera):
 hall, library, museum, church, gym, the Great Wall's passage clearer and darker in the darks; the avenue outdoors the
 same to within noise; running out of the church door, no jump. Not seen: the GPU's load, the layered (non-compute)
 volume, a camera outdoors looking far into a building.
@@ -153,6 +153,48 @@ inventory and photo mode while riding, the keyboard. Not seen: a pad in a hand, 
 not cure the window (44, 30, 15 and 2 times). Now a window swaps at once after `glFinish` and waits for the composition (`DwmFlush`): 0 old
 pictures in 12 seconds, against 19 the game's own way in the same run; the owner finds it much better. Full screen does `glFinish` before the
 swap: no flash in 24 seconds, against one in 23 the game's own way (too few to be sure). `[rock] swap_mode` (window) and `swap_full`, 0..5, for comparing; only with a `trr_test.ini`. Nothing changes when V-sync is off.
+**The sheet** (23 December, `sheet_begin`, `sheet_show`). The flash in full screen came back, up to twenty pictures on end: a film of the
+monitor (F10, `screen_film.cpp`) showed 98 unfinished pictures of 2918, first the game's flat fog colour, then walls without sky or grading. Windows
+still showed the buffer the game had begun its next picture in, so no waiting before the swap can cure it. The game now draws on a picture of
+our own (its `glBindFramebuffer(0)` is sent there) and only the finished one is copied to the window. The recorder inside the game (F8) reads
+finished pictures only and never saw this: for flicker use the film of the monitor. In the same film: window glass wrote its depth, so the finish
+took the sky behind it for a surface and left it the photographed day (`mirrors`); and a story scene's hour went before the hour the player had
+chosen, so the telephone in the study lit up an afternoon at night (`weather::light_ticks`).
+**How Kingsmere is drawn** (23 December, `city_gl.cpp`, `city_shaders.h`). In the owner's session of 23 December the card took 22 to 26 ms a
+picture in the town at 3840 x 2160, 33 to 39 pictures a second. It was not the triangles (under a million) but one program for all paint: it
+held room for a shop's shelves on every brick, painted what stood behind something else as well, and read each number of the frame from the
+card's memory. Now: (1) `Frame`, `Tables`, `Mats` and `Rooms` are uniform blocks, binding points 8 to 11. (2) Depth goes first, with next to no
+program; only leaves and letters say there where they are not. Then every point is painted once (GL_EQUAL). For that the corners must come out
+the same to the last bit: `invariant gl_Position` in `mesh_vs` and `front_vs`, and no change of a position in one variant only. (3) When the file is
+opened the triangles of every mesh are sorted by paint (`sort_triangles`), and each kind has a program of its own (`PLAIN`, `DENTS`, `WINDOWS`,
+`SPECIAL`, `LEAVES` in `mesh_fs`). (4) The rooms one can go into are drawn before the streets are painted. Offline on a 4070 SUPER at 2505 MHz, old
+and new in turns: High Street 22.1 to 2.7 ms, market 41.0 to 4.4, the cafe from inside 19.2 to 2.2, with the same picture (at most 0.19 % of the
+points apart, people who had moved on). The old way is still there (`whole()`): a card that refuses one of the small programs gets it by itself, trr.log
+says which program and why, and `[city] one_program=1` asks for it. A new material flag belongs in `of()` of `sort_triangles` and in the right variant.
+**Passes and their time** (`card_clock.h`). With `[rock] profile=1` in a `trr_test.ini` the log has "rock: passes" (the card) and "rock: processor"
+every two seconds. `tools/cityview.cpp` prints the same offline: `time N` in its list of views, `trials A B` draws one view in several ways in turns
+and keeps a picture of each. `trial N` on the test channel does it in the game: 1 the city's old way, 2 the finish from a copy, 4 the governor's hands
+off, 8 the distances of a picture of 1080 lines, 32 all of the country's ground, 64 the sea in any case; the numbers add up. `card 300 2` plays a
+weaker card on this one: the governor and Auto believe that each picture took three times as long and that Auto had chosen Medium.
+**What is not in the picture is not drawn.** The country's ground lies in squares (`land_tiles.h`), of which those in view go to the card. The sea
+is decided by the card: a flat sheet at the height of the highest crest is tested against the world's depth, and the waves are worked out and drawn
+only if some of it shows (`sight_begin` in `home_ocean.inl`, glBeginConditionalRender). Neither ever leaves out something for being far off.
+**Programs are handed over early** (`made.h`). A driver makes a program when somebody asks whether it is good. So `Maker` hands over all, asks in
+`settle()` at the end, and keeps them: whoever asks again with the same words gets the same program, and nobody deletes one. `ahead()` of the city, its
+people, rooms, machines and year is called at the title, one program a picture; the card on the screen says "Preparing Kingsmere". Before, the first
+start after an update made them all in the first picture of Lara's Home, 11 s without a sign of life. So no number out of a file may stand in the words
+of a program: make it a uniform. `CITY_COLD=1` and `CITY_AHEAD=1` measure a first start with cityview, `CITY_STRICT=1` asks NVIDIA's compiler what
+others would refuse.
+**Who holds the picture up?** (`stall.h`) With a `trr_test.ini`, when no picture has come for 150 ms, a thread looks every 20 ms where the drawing and
+the playing thread are, and trr.log gets the most frequent places ("stall:"). The addresses have their names in `build\tomb1.map` of the same build.
+**The governor** (`governor.h`, `test/governor_test.cpp`). When most of 32 pictures took the card longer than the monitor leaves for one, the finest
+details give way a step; they come back when they would surely fit, and once in a while on trial, because a card with little to do clocks itself down
+and then looks busy. What a step takes stands in `governor.h`: longer pieces of rock and ground, coarser shapes nearer, fewer samples, paint for two or
+four points at once. `[rock] governor=0` leaves it out. Automatic quality goes down only when no step is left.
+**Memory.** What only the card reads is let go after loading (`shed.h`, `spare_shapes`, `spare_mist`): `city.trc` has no corners in memory afterwards
+(`city::shape()` fetches a thing's from the disk), and of the 512 MiB for levels only the parts in use are granted (`images::pool_grant`). With a
+`trr_test.ini` the log says after each step of loading what it cost ("memory: ..."), and what the program has on the card. A rule for NVIDIA's driver,
+measured: a texture takes its size on the card once more of the PC's committed memory, a buffer twice, however it is made. Only smaller ones help.
 The even way is not for every computer: the day after, with a virtual display beside the real one and the card at 660 MHz, the same build made 27
 frames a second in a window and the game's own way 60 (`DwmFlush` alone came back 52 times a second there, every eighth time after two pictures).
 So `swap_pick.h` times the frames, tries the game's own way for a second when they come late, keeps the faster one and looks again after 2, 4, 8 ...
@@ -184,7 +226,7 @@ whole-world positions in a matrix has the same limit; everything else seen so fa
 (11) `capture_mode()` (wheel.cpp): overlays ask for the game's photo mode themselves. The minimap took it from what Lara's tick publishes, and that tick
 stands still in photo mode.
 
-**2.9.0-beta** (2026-12-15; from `trr-dev`; a preview, the town is unfinished): **Westborough and driving.** The town
+**2.9.0-beta** (2026-12-15; from `trr-dev`): **Westborough and driving.** The town
 was built on 2026-12-14/15 by another agent session in the game folder's `TR1-Gray-City`, `TR1-Westborough`,
 `TR1-Westborough-Drive` and `TR1-Westborough-Traffic` work folders (each with Before/Build copies, a manifest and an
 Install/Restore pair; not part of the release), in four steps on top of the 2.8 Lara's Home:
@@ -200,14 +242,14 @@ bodies that fall, get up, or stay down at 0). Checked in the game before the upl
 (window 1600 x 1000, Ultra), the 90 driven up the high street, log "Traffic v2 active, 46 road vehicles, 168 physical
 NPCs". Not checked in the game: driving a cab or a bus, hitting people, the Classic graphics.
 
-**2.10.0-beta** (2026-12-17, on Nexus; an unfinished preview). A voiced Home prologue, the A37 and Rust & Rain,
+**2.10.0-beta** (2026-12-17, on Nexus). A voiced Home prologue, the A37 and Rust & Rain,
 objective markers, the bicycle, traffic boarding, street combat, local conversations and memory, weather
 and night lighting. The offline companion is optional and ships separately as source. See
 [CINEMA](CINEMA.md) for the staging pipeline, [ROADSTER](../laras_home/ROADSTER.md) for controls and
 [residents](../laras_home/world/README.md) for the player-facing settings. Check both language packs,
 all active WAV references and the matching motion, vehicle and level headers before distributing.
 
-**2.11.0-beta** (2026-12-18, 5c991f3, on Nexus; still an unfinished preview; Lara's Home files: the 2.10.0-beta town
+**2.11.0-beta** (2026-12-18, 5c991f3, on Nexus; Lara's Home files: the 2.10.0-beta town
 build with the opening's new cinema output, `package.ps1 -LarasHome <town> -Cinema <reel>`): weather and the hour
 at Lara's Home (panel H), a sky worked out by the hour and the weather (`src/home_sky.inl`, `sky_atmo.h`,
 `sky_photo.h`), a moving ocean (`src/home_ocean.inl`, `ocean_spec.h`), the F11 TRR menu (`menu.cpp` hub), the
@@ -320,6 +362,20 @@ pictures must be the same but for the waves.
   own geometry), GYM.PHD and GYM.DRV a `delta`, TRR's own files are replaced whole. It refuses a payload that holds
   bytes of a game file. Install its `built/` files before the last check in the game, then use `--pin`.
   FIRST and BASE are always the 3.0 output (firstRecipe and firstFiles in home_assets.json), whatever came between.
+- The level with the country (laras_home/shire) is packed anew, so its vertices no longer lie where the first build put
+  them. Build it with `home_trace.py DATA KEEP EDGE OUT` instead of `shire/run.py build`: the same bytes, and
+  `trace.npz` beside them with the number each vertex had in DATA. Then
+  `home_update.py GAME FIRST BASE TARGET NEW --trace OUT/trace.npz --via DATA/GYM.TRG --town PAYLOAD`, where PAYLOAD is the
+  `town` payload DATA began as. GYM.TRG becomes a `weave` operation (home_weave.py, twin src/home_weave.h): numbers of
+  vertices of the first build and of grown ASSAULT trees, places in their index buffers, differences, and TRR's own
+  geometry. It comes out byte for byte as it was tested, so nothing has to be installed over TARGET.
+- `home_release.json` names what a version adds, what it takes away and what lies beside `trr_home`. `first BYTES` says how
+  long the first build is where a later operation makes a shorter file of it. `gone NAME` takes away a file that only
+  earlier versions read, if its bytes are TRR's. `need trr_city/NAME SIZE SHA-256` lets the build refuse, before anything is
+  touched, when Kingsmere's folder is missing or of another version; later starts look at the sizes only.
+- Is anything of the games in what we ship? Three looks, all to be repeated before a release: `tools/scan_games.cpp` finds
+  every run of 47 bytes of any file of the three games in the staged packages; `home_update.py` refuses such bytes in a
+  new payload; and pictures and own geometry are compared by what they show, since pressing or moving changes the bytes.
 - `prior NAME SHA-256` lines name files of earlier TRR versions, from the 2.x zips on. They are replaced like our own
   and kept in the cache. The six originals 2.x copied over still have to come back from Steam first.
 - A refused build shows a notice for half a minute with the file and what to do (home_card.cpp).
@@ -327,10 +383,14 @@ pictures must be the same but for the waves.
   `1/trr_home_cache`. After verifying staged outputs, the DLL writes a pending journal, replaces files
   and finally renames pending to installed. A restart rolls back an interrupted transaction before
   trying again. An unknown modified destination stops the build. Keep the cache when updating.
-- Only a reviewed production recipe may enter `package.ps1 -LarasHome DIRECTORY -Game GAME`
-  (optionally `-Video DECODER_DIRECTORY`). release/home_check.ps1 validates the exact recipe hash,
+- `package.ps1` makes `TRR-<version>.zip`, the mod alone, and with `-LarasHome DIRECTORY -City TRR_CITY -Video DECODER_DIRECTORY
+  -Game GAME` also `TRR-<version>-LarasHome.zip`. Only a reviewed production recipe may enter it, and only files of
+  Kingsmere with the hashes the recipe asks for. release/home_check.ps1 validates the exact recipe hash,
   permitted payload hashes, output names, reference hashes and stock-file collisions. Never use the
   local fixture as a release input. The old town and cinema staging folders are developer inputs only.
+- `package.ps1 -Films TRR_FILMS` makes `TRR-<version>-Films.zip` as well: the films, their sets and models, which anybody can leave
+  out. `release/film_check.ps1` lets in only what `laras_home/film_release.json` lists, whole, each set and model with its origin. The
+  build of Lara's Home neither knows nor needs them.
 
 - Needs Visual Studio 2022 or its Build Tools (C++ workload). `build.ps1` finds MSVC and the game (Steam registry,
   or the `TR123_GAME` variable). The game is only read; a scratch copy is used.
@@ -386,19 +446,40 @@ pictures must be the same but for the waves.
   `autopilot` and `kofont` are developer tools (Korean glyph slot proof of concept)
   without menu entries. `menu.cpp`: the start screen, Customize and Cheats (state machine `handle(Key)`, the
   feature table `kFeatures`, saving), one per-pixel-alpha overlay window (UpdateLayeredWindow) and the crosshair /
-  hit marker window; `menu_draw.cpp` paints a `ui::View` (`menu_ui.h`) with GDI+ (a cached layer for what does not
-  change on a screen, the rest per redraw: a few ms at 1080p). `gate.cpp` wraps the game's input poll (IFACE+0x60) so no game loop reads input while a TRR menu
+  hit marker window; `menu_draw.cpp` paints a `ui::View` (`menu_ui.h`): the title's start screen in its own look, every
+  other page in the mod's (`docs/SCREEN.md`: all that is written over the game, its places, key names, pads, words). `gate.cpp` wraps the game's input poll (IFACE+0x60) so no game loop reads input while a TRR menu
   or the map is open (`input_gate_set(GATE_MENU / GATE_MAP)`).
 - `map_core.cpp` (no game access: rooms read from raw memory, GetFloor-like lookup, sight rays, markers (keyholes,
   slots, levers, doors and their locks from the floor-data triggers), file format, drawing,
   the minimap's turned picture; tested by `test/map_test.cpp`) and `map.cpp` (the game side of the map and minimap:
   level tracking, trr_map files, overlay windows, input hooks). The control / draw phase hooks that stop the game are
   in `wheel.cpp` (`pause_hooks_install`, shared by the wheel and the map).
+- Lara's Home with Kingsmere is drawn from a town plan instead of its rooms: `trr_city\kingsmere.map`, about 250 KB of
+  polygons, names and a net of streets, written by `laras_home/city/townplan.py` from the city's plan, the city file,
+  the level (`GYM.PHD`, `.SRF`, `.LND`) and the country road's line. Run it again when one of them changes. `map_plan.*`
+  (no game access) reads it, paints 256-pixel tiles of it on threads of its own, by day and by night, and finds the way
+  along the streets; `map_names.cpp` places the names. For each of the 26 scales they are placed once, on the whole
+  sheet and by rank (Lara and the quests' pins first), so panning can neither move nor drop one; every label from outside
+  (cars, objectives) goes through the same placing as an `Extra`. `map_sheet.inl` puts it all on the screen: Home's
+  floors on the plan, the way (floors by `map_route.inl`, streets by `plan::Net`), the inset, the minimap with the
+  street's name, places named once she has been at their door (`trr_map\places.txt`). A Home without that file, or
+  without the city, gets the map of rooms. `tools/mapview.cpp` loads a level without the game and writes what map.cpp
+  draws as pictures, runs the overlay's ticks for a window nobody sees and times them. In the running game the test channel's
+  `map size 3840 2160, open, wait 900, zoom -40, shot FILE, time world, close, end` (testctl.h) plays the real map, on its
+  own thread and with the game held as ever, for a window far off the desktop.
 - Quests: `quest_script.cpp` (parsing, languages, conditions, which talk plays; no game access, tested by
   `test/quest_test.cpp`), `quest.cpp` (NPCs, zones, barriers, talks, the dialogue camera through `camera.cpp`'s
-  LookAt hook), `quest_ui.cpp` (the GDI+ dialogue box), `lara_hd.cpp` (outfit switch, gun hands for Lara's Home).
+  LookAt hook), `quest_ui.cpp` (speech, prompts, lists, notes; `docs/SCREEN.md`), `lara_hd.cpp` (outfit switch, gun hands for Lara's Home).
   The format for level authors is `docs/QUESTS.md`, which `package.ps1` puts in the zip. `quest_logic.h`: routes and
   zones without game access.
+- Her carriage: `posture.h` (a layer over her fifteen pieces, whoever made the pose: chest, shoulders, how arms hang; numbers and where
+  they were measured at its head; no game access, `test/posture_test.cpp`), `posture_play.h` (over the engine's own Lara, at the end of
+  DrawLara in `facing.cpp`, in both games: how much of it in which state, clothes, photo mode), `film_gl.cpp` (the Lara of the films' own
+  sets). `[lara] upright` in `trr.ini`. Clips are made as before: nothing of it belongs into them.
+  The skin at her shoulders goes with them: `posture_skin.h` (which corners of an outfit, and the two bones they get, 30 and 31 of the
+  shader's 32) and `posture_skin.cpp` (in memory while the game loads an outfit, both games; `film_gl.cpp` does it to the films' Lara).
+  `[lara] skin`. A hand at her head (ear, brow, eyes) goes with the head, every other one stays where the clip has it: `near_` in
+  `posture.h`; so a clip needs no correction for her carriage. An outfit that is new needs nothing; it is made with bone 7 for the chest as they all are.
 - Sound: `sound_mix.cpp` (`.sound` files, WAV and IMA decoding, the games' Ogg tracks streamed through stb_vorbis
   (`stb_vorbis.c`, public domain, compiled once in `vorbis.c`), the mixer; no game access, `test/sound_test.cpp`) and
   `sound.cpp` (the hooks, which room is what space, the host's volumes; `test/sound_runtime.cpp`). The format is
@@ -457,6 +538,43 @@ Item fields: +0x10 object id, +0x1C room, +0x22 speed, +0x26 hit points, +0x28 b
 The engine has no camera or "in view" notion, no crouch/cover states, and at most 20 thinking enemies.
 Prologue bytes used by the entry hooks are in `test/harness.cpp` and `src/fair.cpp`.
 
+### Tomb Raider II: one source, two engines (`src/engine.h`, `src/engine.cpp`, `src/game_tr2.h`)
+
+The mod works inside `tomb2.dll` when the gate to the Great Wall is on (`[stages] great_wall=1`), or for itself with
+`tr2_mod=1` (both off by default), whichever way the game got there: changed over by the exe, or run inside a tick of the first
+game by the gate (docs/STAGES.md, "The other game"). The gate may be switched on while a game runs: `to_the_wall()` puts the
+hooks in before the second game starts (`eng::gate_opens()`).
+
+- `tomb2.dll` is the same code base as `tomb1_orig.dll`: 1198 of 1441 functions have a partner, and the structures (ITEM,
+  LARA_INFO, ROOM, SECTOR, FX, ANIM, OBJECT_INFO, camera, input, lights) are laid out alike. `game_tr2.h` has the addresses and
+  the differences: ammunition, the vehicle at LARA_INFO+0x28, water status 4 (she wades), guns 5 to 9, all object numbers.
+- A module that serves both says `namespace tr1 = both;` and stays as it was: `g_base + tr1::RVA_X` is the address in the game
+  that is on, `tr1::lara_item()` her item there. What has no partner does not compile. Something of the first game alone is
+  written `::tr1::X`, behind `!eng::two()`.
+- `eng::two()` reads the exe's own variable (0xF0438), so it is right in every hook and on every thread.
+- Hooks: after the first game's `install_entry_hook`, `eng::also(address, hook, original, name)` asks for the same in the second
+  one; the original is an `eng::Orig<F>`, which holds both and calls the right one. `k_entries` says how many bytes a hook takes.
+- `Mod::games`: `BOTH_GAMES`, or `BOTH_ON_FOOT` (not in its boat or on its skidoo). Without it a module does not tick there.
+- `tomb2.dll` is hooked from the loader's own notice, before any of its code runs, and only with the known checksum. Switched
+  off, not a byte of it changes. The mod ships addresses, never its code or data; wheel models come from the player's `2\ITEM`.
+- Do not hook 0x75060 or the entry of 0x25840: the gate does, or compares their bytes.
+- `game_in_level()` is the first game's alone, `in_any_level()` is true in both. Levels are numbered from 200 on in the map's files.
+- In the menu, pages that would do nothing in the second game are grey; one can stand on them, and their line says why (`hub_idle()`).
+- Test: `test/two_mod_test.cpp`, both real engines in one process, each feature off and on, in the first game and in the second.
+
+Graphics: `rock.cpp` says `namespace tr1 = both;` too. All 97 shaders are in the exe and none in a game's DLL, so its copies of
+the programs serve both games; what it needs besides is the level.
+
+- `load_level()` reads the `.TR2` (version 0x2D) as it reads a `.PHD`: two palettes and 16-bit pages in front, and in each room
+  6 bytes more a corner, 4 after the ambient, 6 more a light, 2 more a thing. `.TEX` and `.TRG` are laid out the same, the sky as
+  one more room of the `.TRG` among it. Bit 3 of a room's flags (open sky) becomes Home's 0x100.
+- A stage has a look when it is in `kTwoFile`, its textures in `rock_tex2.h` (the numbers mean other pictures than the first
+  game's; `files_of(level)` is the folder) and its air in `atmos_of()`. That is the Great Wall. Any other is drawn as the game
+  draws it, and `rock_knows_stage()` has the menu's Graphics and World rows grey there.
+- `look_change()` lays Home aside for the visit and takes it back, as for a stage next door.
+- Left out there: the far plane (the second game reads its own, 0x309A10, in other places than the first), eyes that shine, and
+  creatures' tracks in snow.
+
 ## 6. Fair Combat (`src/fair.cpp`, `src/fair_math.h`, `test/fair_test.cpp`)
 
 Problem: with free aim an enemy that runs behind Lara, hugs her back or shoots from behind the camera can only be
@@ -502,7 +620,7 @@ Play-test checklist (nothing below has been seen in the game yet):
 11. Weapon Wheel (src/wheel.cpp, 2026-12-04, uncommitted): hold [wheel] key (MButton), point, release. The choice is
    written into the game's own hotkey slot (IFACE_HOTKEY) right before the hotkey handler 0x8750 runs; the control
    phase 0x8CF0 is hooked to stop the game while it is open; a WH_MOUSE_LL hook on the wheel's overlay thread takes the mouse
-   while it is open. Seen in game by Claude (SendInput in Lara's Home, Give Everything): all five test directions
+   while it is open. Seen in the game (SendInput in Lara's Home, Give Everything): all five test directions
    picked the right slot, the shotgun appeared on her back after choosing it, the camera stayed still, mouse look
    came back after closing. What did not work and why: undoing the camera turn in the poll block (the exe keeps its
    own running total and the camera caught up after closing); the poll block's mouse fields (0x420CE4) stay 0 in a
@@ -511,7 +629,7 @@ Play-test checklist (nothing below has been seen in the game yet):
    Outer buttons (owner's request, same day): Give Weapons / Give Items (giveall.cpp split, giveall_request) and
    Fast Swap (weapon_mod, now default on); giveall and weapon have no menu label any more (the menu shows 18
    toggles). The buttons sit in the slot gaps nearest top-left / top-right / bottom and need the pointer past
-   kReach 1.3 (it goes to 1.6). Seen in game by Claude: all three worked, the menu no longer lists them.
+   kReach 1.3 (it goes to 1.6). Seen in the game: all three worked, the menu no longer lists them.
    Then a fourth button, Crosshair on / off (menu.cpp crosshair_set, [aimmode] crosshair is the start value); the
    four buttons now sit at the corners (fast swap bottom right, crosshair bottom left).
    Item models (src/model.cpp): the game's 1\ITEM\*_OPTION.TRM and its 1\TEX\<id>.DDS (BC7, mip 1 = 256x256) are
@@ -520,7 +638,7 @@ Play-test checklist (nothing below has been seen in the game yet):
    BC7: all 8 modes; the 3-subset partition / anchor tables are from memory (modes 0 and 2 are under 3 % of these
    textures' blocks; a wrong entry would only tint a block). Flare dimmer: [flare] brightness scales the light's
    colour and a third of its reach; the wheel's mouse hook turns WM_MOUSEWHEEL on the Flare slot into 10 % steps
-   and cfg_set_int writes it back. Seen in game by Claude: 6 models loaded, the shotgun turned, the dimmer went
+   and cfg_set_int writes it back. Seen in the game: 6 models loaded, the shotgun turned, the dimmer went
    90/80/70/80 and trr.ini kept 80. Not seen: how the dimmed flare light looks in a level.
    2026-12-05, owner's report: the picture stuttered badly while the wheel was open, after using it movement and the
    aim mode stopped working, and guns she did not have were on the wheel. Changes (uncommitted):
@@ -589,7 +707,7 @@ Play-test checklist (nothing below has been seen in the game yet):
    held-input mask IFACE+0x6E4 is set to all bits, so every key still down is ignored until let go (seen in game:
    Esc no longer opens the inventory). The minimap is a second overlay window on the map's thread: paint() into a
    north-up picture round her, turned by the camera heading (camera position -> target) and cut round.
-   Seen in game by Claude (Lara's Home, Modern Controls): level 0 named, the map opens / closes with M and Esc, zoom,
+   Seen in the game (Lara's Home, Modern Controls): level 0 named, the map opens / closes with M and Esc, zoom,
    drag (each injected mouse step moved it 55 px: Windows' pointer speed applies), right click centres, the map
    grows as she runs (20 -> 44 sectors), the minimap turns with the camera and hides under the TRR menu, the menu
    lists "Map (M)" and "Minimap". Not seen: a real level with water, holes, several storeys and flip maps; a saved
@@ -638,7 +756,7 @@ Play-test checklist (nothing below has been seen in the game yet):
    - Cheats (`[menu] cheat_key`, F11): `kCheats` switched off in `build` whatever default_on says; Give calls
      `giveall_request` (it runs when the game goes on). Holds the game too. Same key for both: the cheats keep it,
      Customize moves to Home (End if the clash is Home).
-   - Look (`menu_draw.cpp`): 1920 x 1080 design scaled to the window and centred; Palatino Linotype / Segoe UI;
+   - Look (`menu_draw.cpp`; since 23 December one page at the left for all but the start screen, `docs/SCREEN.md`): 1920 x 1080 design scaled to the window and centred;
      symbols as `\u` escapes (the compiler reads the source as the ANSI code page: raw UTF-8 arrows came out garbled).
      Every screen has a cached layer (veil computed per pixel, panel, headings, key hints) rebuilt only when the
      screen or the size changes; a redraw copies it and paints the rows: 2-5 ms in the game at 1080p (the first
@@ -655,7 +773,7 @@ Play-test checklist (nothing below has been seen in the game yet):
      the mouse turns inside the poll (+4..+0x11) and sets IFACE_HOTKEY to -1. When the last source clears, the first
      poll after it holds back everything it sees until let go (covers a menu that closes before the game polls
      again). `test/menu_test.cpp` covers rows, draft / Apply / Cancel, cheats off, Give, and the gate.
-   - Seen in the game by Claude (2026-12-07, SendInput): the start screen opens as the title ring comes up (the
+   - Seen in the game (2026-12-07, SendInput): the start screen opens as the title ring comes up (the
      same millisecond in the log), also with the window focused from the first second; with it open Left / Enter
      never reach the ring, and with it closed the same Left turns the ring; Down + Enter opens Customize over the
      title, a switch marks its row, Esc returns to the start screen, Enter starts as TRR; in Lara's Home, Home and
@@ -692,7 +810,7 @@ Play-test checklist (nothing below has been seen in the game yet):
      (red + a badge of what opens it when locked, light when shut, thin green when open); trapdoors a square; two
      rings for 1.5 s when found. Minimap: clipped to its circle, ready markers outside get a pointer on the rim, her
      arrow drawn again on top. Big map: a key in the bottom left, one row per kind with counts, ready rows bright.
-   - Seen in game by Claude (Lara's Home, 2026-12-11): 7 markers read (museum door, bell-tower lever, scenery door 22,
+   - Seen in the game (Lara's Home, 2026-12-11): 7 markers read (museum door, bell-tower lever, scenery door 22,
      4 NPCs); the museum door shows red with the lever badge from the library, the lever cyan with a halo when she
      reaches the tower top; pulled (E): lever state 1 -> 0, door state 0 -> 1, the map shows the lever grey and the
      door green; no markers on the town NPCs. map_test section 13 covers the parse, locks, found, state changes,
@@ -722,221 +840,3 @@ Play-test checklist (nothing below has been seen in the game yet):
 Not built (ideas from the research): melee token / slot ring (limit simultaneous melee), chase hesitation, off-view
 threat indicator, quick turn. Roadmap: a signature/AOB fallback so a game update does not switch the mod off,
 optional exe-level render hook, signed installer or FOMOD (code signing is on hold).
-
-## 8. Release and Nexus
-
-- Mod page: Nexus "Tomb Raider I-III Remastered" mod 1147, name "Tomb Raider I Remastered Remastered" (not renamed).
-  The 2.0.0-beta zip (tomb1.dll, trr.ini, README, CHANGELOG, no scripts) was uploaded as an update of the main file;
-  the old 1.0.0 and 1.0.1 files (with Install.bat and PowerShell scripts) sit under "Old files" and were quarantined.
-- 2026-12-03: `TRR-2.1.0-beta.zip` (from 138fd6e, tomb1.dll SHA-256 DC3C70B8...B555) was uploaded with "Update existing
-  file" on the 2.0.0-beta main file, which moved 2.0.0-beta to "Old files" (not archived). The mod version is
-  2.1.0-beta, and the file got a 4-line changelog. The short description now says 19 mods with a flare. In the full
-  description: the intro, a Flare highlight, a Flare line in "All mods", the commit and hash, and 2.1.0-beta lines
-  under "Changes since 1.0.1". It was listed with a green check right after the upload.
-- 2026-12-06: `TRR-2.2.0-beta.zip` (from b444800, tomb1.dll SHA-256 67AAE482...3987) was uploaded the same way
-  ("Update existing file" on the 2.1.0-beta main file, not archived; 2.1.0-beta is under "Old files"). The mod
-  version is 2.2.0-beta (set by the file form's "Update mod version" box), and the file got a 5-line changelog.
-  Short description: the weapon wheel and 18 mods (the field takes 350 characters; its counter shows 0 whatever
-  is typed). Full description: the intro, a Weapon Wheel highlight first ("new" taken off Fair Combat and the
-  Flare), the "All mods" list with Weapon Wheel in place of Give Everything and without Fast Weapon Draw/Holster,
-  the commit and hash, and two 2.2.0-beta lines under "Changes since 1.0.1". The description editor is SCEditor:
-  `sceditor.instance(<the bbcode textarea>).val(...)` sets it, and a typed key afterwards makes the form save it.
-  The mod's own "Virus scan" line still read "Some suspicious files" right after (the old 1.0.x files); the new
-  file offered a manual download.
-- 2026-12-07: `TRR-2.3.0-beta.zip` (from 146ab07, tomb1.dll SHA-256 DE277EC9...B3FE, zip 2ACE5CFD...25D9) was uploaded
-  the same way ("Update existing file" on the 2.2.0-beta main file, not archived; 2.2.0-beta is under "Old files"),
-  mod version 2.3.0-beta, a 5-line changelog; the new file had its green scan check right away. Short description:
-  the weapon wheel, the map and minimap and 20 mods (343 of 350 characters). Full description (changed in place
-  from the page's own text, so the rest stayed byte for byte): intro (20 mods, 2.3.0-beta), a "Map and Minimap
-  (new)" highlight first ("new" taken off the wheel), Map and Minimap in "All mods", commit and hash, two 2.3.0-beta
-  lines under "Changes since 1.0.1", a known issue (the map takes mouse and keyboard only). Gallery: map, minimap and
-  a new menu picture (20 switches, v2.3.0-beta) uploaded with captions and placed 2nd, 3rd and 6th; the old
-  18-switch menu picture is hidden, not deleted. Gallery order only changes by dragging: a script that sends
-  pointerdown on the card's grab handle, 25 pointermoves and pointerup works, then Save. The screenshots were taken
-  in Lara's Home (the title ring ignored injected arrow keys this time, so Caves could not be started).
-- 2026-12-07: `TRR-2.4.0-beta.zip` (from 1631cea, tomb1.dll SHA-256 B773C3BA...9598, zip D831D099...E4F0) was uploaded
-  with "Update existing file" on the 2.3.0-beta main file (not archived; 2.3.0-beta is under "Old files"), "Update
-  mod version" ticked (2.4.0-beta), a 5-line changelog; the new file had its green scan check right away. The
-  Update button opens a native file picker: upload with file_upload to the hidden input instead. Short description
-  rewritten for the start screen / Customize / Cheats (347 of 350). Full description changed in place by exact
-  anchors (careful: the masked readout shows `=` as `_`, the real text has `[size=4]`): intro, a "Start screen,
-  Customize and Cheats (new)" highlight first, the wheel's two buttons, "All mods" split into Features (Customize)
-  and Cheats (F11), install step 3, "imports kernel32, user32, gdi32 and gdiplus", commit and hash, two 2.4.0-beta
-  lines, known issues (Customize, keyboard only). SCEditor adds a line break after `[/list]` before a heading.
-  Gallery: every picture of the old interface deleted (the three wheel shots with Give buttons, the 20-switch menu,
-  the hidden 1.0 and 18-switch menus); six new ones (start screen, Customize on the title and in Caves, Cheats, the
-  two-button wheel, the flare dimmer) with captions, placed first, the start screen as the thumbnail. Captions:
-  hover a card, the ... menu, Edit title. Order: the same pointer-event drag on the card's grip svg, then Save.
-  Screenshots: tr123-mods\release\nexus\screenshots (README.ko.md there lists files, order and captions).
-- 2026-12-10: `TRR-2.5.0-beta.zip` (from 99fda95, tomb1.dll SHA-256 0E589F24...A160, zip 19B48792...2060) was uploaded
-  with "Update existing file" on the 2.4.0-beta main file (not archived; 2.4.0-beta is under "Old files"), "Update
-  mod version" ticked (2.5.0-beta), a 5-line changelog, the file description with the new commit and hash; the new
-  file had its green scan check right away. The Update button only arms the hidden second file input: click it with
-  HTMLInputElement.prototype.click patched to swallow the file input's click (no native picker), then file_upload to
-  that input. Short description: Graphics added (350 of 350). Full description changed in place by exact anchors:
-  "gameplay and graphics mod", intro and version, a "Graphics (new)" highlight first ("new" taken off the start
-  screen), "Graphics [on]" in Features, commit and hash, "the graphics draw through the game's own OpenGL" (the DLL
-  still imports only kernel32, user32, gdi32, gdiplus), two 2.5.0-beta lines, a Graphics known issue (lower Quality
-  or switch it off). Gallery: six Graphics shots (Caves air, deep snow, Egypt relief, Atlantis, Lara's Home finish,
-  the Graphics panel; 1920x1080 on Ultra, DLL 0E589F24) with captions, placed first; the start screen stays the
-  thumbnail. An image title with an apostrophe got a 403 from media/save: write captions without apostrophes.
-- 2026-12-11: `TRR-2.5.1-beta.zip` (from 8053d7f on branch `hotfix-2.5.1`, which starts at f13572a, the 2.5.0-beta
-  code without the two later trr-dev commits; tomb1.dll SHA-256 74C810CE...6E69, zip 8B31AD7F...7EFF) was uploaded
-  with "Update existing file" on the 2.5.0-beta main file (not archived; 2.5.0-beta is under "Old files"), "Update
-  mod version" ticked (2.5.1-beta), a 4-line changelog, the file description with the branch, commit and hash. Same
-  steps as 2.5.0-beta (patched input click, then file_upload). Full description changed in place by exact anchors:
-  the intro's version, branch/commit/hash, "(2.0.0-beta to 2.5.1-beta)" and one 2.5.1-beta line; the short
-  description has no version and was not touched. The fix was checked in game first: a 2.5.0-beta build froze in
-  Vilcabamba on the run north to the first pool, this build did not. Reply posted under TarukNightclaw's report
-  (10 Dec 5:33PM) with the update steps and the Graphics-off fallback. The game's mod page path is
-  `tombraidertrilogyremastered`, not `tombraideriiiiremastered`. Unlike the last uploads, the virus scan was still
-  running several minutes after this one.
-- 2026-12-11: `TRR-2.6.0-beta.zip` (from 69ff606 on `trr-dev` and `main`; tomb1.dll SHA-256 0FF56B92...003A, zip
-  73508656...60B6, 98.1 MB with the extended Lara's Home in `LarasHome\1`) was uploaded with "Update existing file" on
-  the 2.5.1-beta main file (not archived), "Update mod version" ticked (2.6.0-beta), a 5-line changelog, the file
-  description with branch, commit and hash. The zip is far over the Chrome extension's 10 MB file_upload limit, and a
-  page on nexusmods.com cannot fetch from a local server (Chrome blocks it). What worked: split the zip into 9 MB
-  parts, file_upload each part into a file input added to the page, join them in the page into one File (SHA-256
-  checked in the page against the local zip), arm the row's Update (patched input click) and set the File on that
-  input with a DataTransfer plus input/change events. Description: an author's note at the top (stabilizing next,
-  report bugs at once with trr.log, Lara's Home ideas welcome, an apology to GOG players: Steam build 25209630 only,
-  GOG to be bought and tested, no promise), Lara's Home and Map markers highlights, the Flashlight in place of the
-  Flare (highlight, Features, Weapon Wheel text), install step 4 and its uninstall, "no game files" in About the DLL,
-  commit and hash, three 2.6.0-beta lines, two known issues (long first start after a new version, Lara's Home a
-  work in progress). Short description rewritten (350 of 350). Gallery: four pictures placed first (the coast, the
-  town square, townsfolk talking, the map markers) and the two Flare pictures hidden (Hidden images, not deleted).
-  The gallery's drag needs a pause after pointerdown (400 ms) and about 1.5 s between drags.
-- 2026-12-11: `TRR-2.6.1-beta.zip` (from 203f1c5 on `trr-dev` and `main`; tomb1.dll SHA-256 C676A886...59E7, zip
-  D2607B26...3966, 98.1 MB, the Lara's Home files byte for byte those of 2.6.0-beta) was uploaded with "Update
-  existing file" on the 2.6.0-beta main file (not archived), display name "TRR 2.6.1-beta", "Update mod version"
-  ticked (2.6.1-beta), a 4-line changelog, the file description with the new commit and hash. Same 9 MB parts as
-  2.6.0-beta; the extension takes one part per file_upload call (two in one batch exceed its 10 MB limit). The form
-  guessed the file version "2.6.1" from the zip name: type the full "2.6.1-beta". Full description changed in place
-  by exact anchors: the intro's version, commit and hash, "(2.0.0-beta to 2.6.1-beta)", one 2.6.1-beta line (the
-  rectangles round Lara, the shader progress) and the first-start known issue now names the progress card; the
-  short description has no version and was not touched. The virus scan was in progress right after the upload.
-- 2026-12-11: `TRR-2.6.2-beta.zip` (from b269dc0 on `trr-dev` and `main`, Lara's Home files from `trr_home` a7a6b44;
-  tomb1.dll SHA-256 3B025A3D...3E66, zip 8FAED8BC...F4E3, 98.3 MB; against 2.6.1-beta only CHANGELOG, README,
-  tomb1.dll, GYM.PHD and GYM.TRG differ) was uploaded the same way: "Update existing file" on the 2.6.1-beta main
-  file (not archived), display name "TRR 2.6.2-beta", file version typed in full, "Update mod version" ticked, a
-  4-line changelog (the seabed, far things into the sky picture, no white far water, the two changed GYM files), the
-  file description with the new commit and hash. Full description by anchors: the intro's version, commit and hash,
-  "(2.0.0-beta to 2.6.2-beta)" and one 2.6.2-beta line. One Chrome profile's new-site session had gone stale
-  ("You have been logged out", then "Failed to fetch mod settings (403)" on every edit page while the account page
-  still showed the user signed in); another Chrome window where the user was signed in worked at once. The virus
-  scan was in progress right after the upload.
-- 2026-12-13: `TRR-2.7.0-beta.zip` (from b11b579 on `trr-dev`, `main` the same day; tomb1.dll SHA-256 0655676F...5CDA, zip
-  5FD93E28...EB0E, 105 MB with Lara's Home from `laras_home/`: GYM.CLB and 20 TEX files are new, GYM.PDP/PHD/TEX/TRG and
-  the quest files changed) was uploaded the same way (13 parts): "Update existing file" on the 2.6.2-beta main file (not
-  archived), display name "TRR 2.7.0-beta", file version typed in full, "Update mod version" ticked, the file
-  description with the new commit and hash. Saving the file then opened an "Add changelog" window that wants the file
-  chosen: type "2.7.0" in its list, pick it, Save (a 6-line changelog, on the page once). The virus scan was in progress
-  right after. Full description by anchors (intro, the Lara's Home and Graphics highlights, updating, commit and hash,
-  three 2.7.0-beta lines, a known issue). Its first saves answered 403 with a Cloudflare challenge ("Failed to save
-  mod", `cf-mitigated: challenge`); opening the edit page afresh and saving once more a little later went through. If
-  a check for people comes up on the page itself, that is the owner's to answer.
-  The owner then could not find 2.7.0 on the page: the first heading read "A note from the author (2.6.0-beta)" and the
-  news sat only in the change list far below. So a section "New in <version>" now stands above that note, and the short
-  description (348 of 350) names the news too. At every release: rewrite both, leave the author's note to the owner.
-  Pictures the same day: six 1920x1080 ones went into the gallery (26 items) and stand first: the Great Wall, the
-  foreman, climbing, the far view in 2.6.2-beta and 2.7.0-beta side by side, Winston at the gate, the casting; the
-  start screen stays the thumbnail. Three of them (wall, climbing, far view) also stand in "New in 2.7.0-beta" as
-  `[img]` with the gallery picture's own address, so deleting one from the gallery empties its place in the text. The
-  note's heading lost its version, "A note from the author"; its text is unchanged. The extension's 10 MB limit counts
-  for a whole batch: two pictures per batch. A card dragged onto the first place lands second, so drag them up in
-  reverse order and at the end drag the old first one down behind them. For pictures of a talk the game must stay in
-  front: the mod's overlay, talk box included, hides while another program has the focus.
-  Checked in game first with this DLL: the new English talks at the gate, the dressing room and the pistols; the way
-  from the tunnel into Caves; Caves' air as before.
-- 2026-12-14: `TRR-2.8.0-beta.zip` (from 26a45a3 on `trr-dev` and `main`; tomb1.dll SHA-256 B74DD83D...D0B3, zip
-  B5362653...6B84, 121.6 MB; new against 2.7.0-beta: SOUNDS.md, `1\trr_sounds`, GYM.BIK and MOTORBIKE.TRM) was uploaded
-  the same way (14 parts): "Update existing file" on the 2.7.0-beta main file (not archived), display name
-  "TRR 2.8.0-beta", file version typed in full, "Update mod version" ticked. This time the form had an "Add changelog"
-  part of its own, so nothing was asked after Save; a file's menu has "Edit changelog" for later. The virus scan was in
-  progress right after. Short description rewritten (350 of 350), "New in 2.8.0-beta" in place of the 2.7.0 section with
-  four gallery pictures as `[img]`, the Lara's Home highlight, install step 4 and uninstall (`1\trr_sounds`), commit and
-  hash, four 2.8.0-beta lines, a known issue (the motorbike's handling). Gallery: six pictures placed first (32 items):
-  the motorbike, the coast, the lane to the church, the congregation, the gestures, the avenue; a card dragged onto the
-  first place landed first this time. The pictures come from the frame itself ([rock] profile=1 and debug_shot=n in a
-  `trr_test.ini`), so nothing of the desktop is in them and the game need not be in front.
-  The check in game before the upload paid off: the first build of 2.8.0-beta (e0e4d23) made 27 frames a second in a
-  window on that PC (open item 9, Frames to the screen) and was never uploaded.
-- 2026-12-15: `TRR-2.9.0-beta.zip` (from 42fee50 on `trr-dev` and `main`; tomb1.dll SHA-256 838DF5BF...67A8, zip
-  C0D15E54...4BDD, 122.7 MB, 258 files; new against 2.8.0-beta: GYM.DRV, four TRMs, two TEX pictures and
-  `westborough.quest`) was uploaded the same way (14 parts of 9 MB; the browser tool takes about 10 MB per call, and a
-  batch of calls counts as one): "Update existing file" on the 2.8.0-beta main file (not archived), "Update mod
-  version" ticked, seven changelog lines that start with UNFINISHED PREVIEW. Short description 344 of 350; "New in
-  2.9.0-beta: Westborough, an UNFINISHED town (a preview)" with a "Please note" line, four `[img]` pictures and a "Not
-  there yet" item; the Lara's Home highlight, commit, hash, two 2.9.0-beta lines and a known issue (Westborough is
-  unfinished). The description box is SCEditor: setting the hidden textarea is not saved, only
-  `sceditor.instance(textarea).val(...)` plus `updateOriginal()` and one typed key (a space and Backspace). Gallery:
-  five pictures with captions placed first (37 items). Mouse drags did nothing this time; pointer events sent from
-  the page (pointerdown on the card, 30 pointermoves, pointerup) moved the last card onto the first place, so the
-  five went up in reverse order. The pictures come from the frame (`debug_shot`), with Lara put in place by
-  `Teleport.ps1` (positive yaw only) and the camera turned by `CamAim.ps1`.
-- 2026-12-17: `TRR-2.10.0-beta.zip` (packaged by Codex from 4d36ab9 on `trr-dev` and `main`; tomb1.dll SHA-256
-  1D704FAD...FD6B7, zip 9B3E3995...DEDA3, 227.2 MB, with `1\trr_materials` and `1\trr_video`: libtheorafile.dll and
-  four licence notices) was uploaded the same way (27 parts of 9 MB, joined in the page and checked there by SHA-256):
-  "Update existing file" on the 2.9.0-beta main file (not archived), "Update mod version" ticked, eight changelog lines
-  that start with UNFINISHED PREVIEW. Before the upload: `build.ps1 -Test` passed, a fresh DLL matched the zip's except
-  the PE timestamp, and Lara's Home loaded in a small background window (393 HD pictures, a 512-slice array, "Traffic
-  v2 active, 46 road vehicles, 168 physical NPCs"). In the background the game runs at about 4 frames a second with the
-  2.9 DLL too: that is the background window, not 2.10. Short description 328 of 350; "New in 2.10.0-beta: A call at
-  Croft Manor (an UNFINISHED preview)" with a "Please note" line, five `[img]` pictures and a "Not there yet" item; the
-  intro, the Lara's Home highlight, install step 4 (`1\trr_materials`, `1\trr_video`), the imports (imm32 is new),
-  commit, DLL and zip hashes, two 2.10.0-beta lines, and the known issue now covers the opening as well as the town.
-  Gallery: Codex's five pictures of the Rust & Rain with captions, placed first (42 items) by the same pointer events
-  sent from the page. "Generative AI usage" on the General page: AI-Generated ticked for the mod content and for media
-  (the page text), with a line on how AI was used. One Save answered 403; the same Save went through on the next try.
-  The file's scan: "Safe to use"; the mod page's "Virus scan" line read "Some suspicious files" that day and "Safe
-  to use" by the next.
-- 2026-12-18: `TRR-2.11.0-beta.zip` (from 5c991f3 on `trr-dev` and `main`, CI green on both; tomb1.dll SHA-256
-  6D3CE4DC...2DD3F, zip 3092EE5A...14E49, 230.0 MB; Lara's Home from the 2.10.0-beta town build plus the opening's new
-  cinema output) was uploaded the same way (26 parts of 9 MB, joined and checked in the page): "Update existing file"
-  on the 2.10.0-beta main file, which moved to "Old files", "Update mod version" ticked, eight changelog lines that
-  start with UNFINISHED PREVIEW. Before the upload: `build.ps1 -Test` passed, the zip's Lara's Home files matched the
-  installed ones byte for byte, and the new DLL loaded Lara's Home in a small background window. Short description
-  329 of 350. Description: "New in 2.11.0-beta: Weather, sky and sea (an UNFINISHED preview)" with five items and
-  seven `[img]` pictures, then the 2.10 text under "Also in this preview (since 2.10.0-beta)"; the intro, the cheats
-  now reached through the F11 menu (three places), commit and hashes, a 2.11.0-beta line under the changes, a known
-  issue for the new weather, and the new sound effects named as AI-generated. Gallery: eight pictures with captions
-  placed first (50 items) by the pointer events sent from the page; the coast ones were taken in clear weather set
-  through `trr_test.ini` (`[weather] kind=0`, `wet=0`), because the saved setting was snow, and the menu picture
-  was redrawn by `menu_test` (`TRR_MENU_PNG`) so that it shows the new version. Every Save went through first time;
-  the mod page's "Virus scan" line reads "Safe to use".
-- 2026-12-20: `TRR-3.0.0.zip` (from 2f41042 on `trr-dev` and `main`, CI green on both; tomb1.dll SHA-256 37CCAE55...0391B, zip
-  EEF48713...BCB8, 139,435,165 bytes, shown as 133.0 MB). `LarasHome\1\trr_home` now holds the 421 mod `.bin` files
-  and `home.recipe` (591F3B66...2768) instead of built game files, next to `trr_video`; the DLL builds Lara's Home
-  from the player's own folders 1, 2 and 3 at the first start. Uploaded the same way (15 parts of 9 MB, joined and
-  checked in the page): "Update existing file" on the 2.11.0-beta main file, which moved to "Old files", "Update mod
-  version" ticked, six changelog lines, the file description with commit and DLL hash. The first `Update` click went
-  to the "Update" category chip above the list, which has the same text: click the button inside the file's row.
-  Before the upload: `build.ps1 -Test` passed (53 of 53 tests, the harness ALL PASS); the 421 `.bin` files share no run
-  of 512 bytes or more with any of the 441 game inputs (stock TR1 GYM and MAIN.SFX, TR2, TR3); in the Steam depot
-  manifests only the six stock GYM files and MAIN.SFX are among the 776 output paths. Claude did not run this DLL in
-  the game (the game was in use); Codex's real-game run of the same recipe took 9.6 s at the first start and 2.5 s at
-  the next. Short description 332 of 350 (the GraphQL API returns only its first 240 or so characters). The
-  description was rewritten for 3.0.0 with no preview or beta wording (nine `[img]` pictures, a "New in 3.0.0" list,
-  install step 4 with `trr_home` and `trr_video`, updating from 3.0+ and from 2.x). The 16 gallery captions with
-  preview or beta wording were renamed through the page's own `POST /api/flamework/mods/media/images`
-  (`{"action":"edit-title","gameId":6144,"imageId":...,"title":...}`, the id is in the card's React props) followed
-  by `POST /api/flamework/mods/media/save`. After a reload the General page asks "Leave site?" because SCEditor
-  re-normalises the saved text; leaving loses nothing.
-- Updating from 2.x: the 2.x Lara's Home was copied into the game, and the builder refuses to overwrite files it does
-  not know. After Steam's Verify a 2.x player still has `1\trr_quests` and nine leftovers (`DATA\GYM.DRV`,
-  `DATA\GYM.MOT`, `ITEM\WB90.TRM`, `ITEM\WBCAB.TRM`, `ITEM\WBSALOON.TRM`, `TEX\1188.DDS`, `1204`, `1205`, `1206`);
-  README.txt (UPDATING) lists them. Otherwise only `trr.log` says "selfbuild: failed: preserving unknown file" and the
-  game's own Lara's Home loads.
-- Nexus comments: the tester Binhuxt (03 Dec) reported the camera, ledge-grab and two-heads issues. The reply under it
-  (owenkdev, 03 Dec 10:46PM) asks for the exact ledge-grab moves (open item 10).
-- What was learned about the quarantine: Nexus publishes no list of blocked file types. Its help page names
-  "potentially malicious file types", scanner hits, nested archives, password protected and unreadable archives. A
-  support answer quoted on the Nexus forum says most .bat and almost all .exe/installers are quarantined, and a
-  clean VirusTotal report is not enough. The 1.0.1 zip scored 1 of 67 on VirusTotal (one vendor, a generic
-  heuristic) and carried `contains-pe`, `obfuscated`, `detect-debug-environment`, `long-sleeps` tags, which a
-  hooking DLL naturally triggers. Which of scripts, DLL or the one detection caused the quarantine is not known.
-- Every new upload restarts the scan. Do not delete a blocked file while a review is pending (it breaks the version
-  history). Support is reached at support@nexusmods.com with the mod link, the source link and build steps; a
-  ticket for the 1.0.x quarantine is open. A follow-up mail about the new upload has not been sent.
-- The version label `2.0.0-beta` was chosen to say "not play-tested". Changing it means a rebuild, a new zip and a
-  new upload.

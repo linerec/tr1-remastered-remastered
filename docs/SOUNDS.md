@@ -19,8 +19,8 @@ reverb = hall 3
 rooms = 105
 reverb = echo 2
 
-[space town]
-rooms = 102-104 119-172
+[space heights]
+rooms = 90 91 107 111-118
 reverb = off
 
 [space outside]
@@ -36,10 +36,10 @@ fade = 3000
 bus = music
 start = resume
 
-[bed town]
-track = 3:73
+[bed heights]
+track = 2:29
 file = wind.wav
-where = town
+where = heights
 volume = 60
 bus = music
 
@@ -78,7 +78,9 @@ A room without sky also counts as outdoors when at least a fifth of its non-wall
 into outdoor rooms; this propagates through stacked rooms. Classification is taken once at level start,
 including save loads and restarts. Door movements and room flips do not reclassify it during play.
 
-Use `rooms = 98 99 119-172` (numbers and inclusive ranges) and/or `area = x0 z0 x1 z1`. Areas include their edges. Either selector can match.
+A space with a reverb whose `rooms` all lie under the open sky in this level is ignored, with a line in the log: it belongs to a house that is gone.
+
+Use `rooms = 98 99 111-118` (numbers and inclusive ranges) and/or `area = x0 z0 x1 z1`. Areas include their edges. Either selector can match.
 Optional `height = y0 y1` restricts both selectors. X and Z are floor tiles (1024 world units); heights
 are world units, increasing downwards. The first matching explicit space wins. `where = outdoors` is a
 fallback for unclaimed outdoor rooms. The selected camera space and indoor/outdoor state must remain
@@ -104,11 +106,12 @@ A bed loops while its place is audible. Several beds can overlap: wind continues
 | `near` | Optional X Z in blocks; distance is horizontal for beds. Beds retain their stereo image. |
 | `range` | Full volume inside the first distance, silent beyond the second; smooth falloff between. Default `8 140`. |
 | `bus` | `sfx` (default) or `music`; follows that game volume setting. |
+| `stand_in` | `yes`: silent where Home has a sound of its own (Kingsmere and the country, below); heard in an install or a level without it. Default `no`. |
 | `start` | `resume` (default) resumes a silent bed where it stopped; `begin` restarts after it has faded completely out. |
 
 Outdoor beds remain audible indoors at 18% gain with a low-pass filter: beds of `outdoors`, and beds of the
-outdoor space the camera was last in (before any, the `where = outdoors` fallback space). So a town's bed, not
-the countryside's, is heard muffled inside a town house. If another word in `where` already matches the indoor
+outdoor space the camera was last in (before any, the `where = outdoors` fallback space). So the mountain's wind, not
+the countryside's, is heard muffled inside a cave up there. If another word in `where` already matches the indoor
 place, it plays normally there. This is a simple wall-muffling rule, not portal tracing;
 it can be heard throughout an interior. Use `near` / `range` to localize exterior sources. Space-only beds,
 such as the organ, fade completely out when the camera leaves that space.
@@ -177,6 +180,10 @@ rules only to levels having spaces in loaded `.sound` files; `all` also removes 
 TR1 level; `off` leaves the original reverb behavior while custom sounds still work. Switching off restores
 Studio B at the next game tick; leaving the level restores it at the level loop's return.
 
+While somebody speaks (a take with lip timing, or a long one during a dialogue) beds and engines step back by 7 to 8 dB and Kingsmere by 9.
+Loud things on top of each other are rounded towards the top (above 25000 of 32767) instead of cut. Decoders of Ogg files are
+opened by the loader, not by the thread that mixes; that thread takes no lock, allocates nothing and frees nothing.
+
 The custom mix fades to silence when ticks stop for 250 ms (inventory, pause, menus or loading), and fades
 back in over 100 ms. It also stops at level exit, in title demos, and outside TR1. Underwater custom sounds
 are low-passed and reduced to 45%. The host's final buffer is saturated after adding the custom sounds;
@@ -209,7 +216,7 @@ An optional music bed can use one `score` value instead of `where` or `near`. Th
 ```ini
 [level]
 level = 0
-[bed westborough_drive]
+[bed city_drive]
 file = drive.ogg
 score = city
 volume = 32
@@ -223,12 +230,77 @@ Install the definition and the referenced Ogg Vorbis recordings side by side in 
 | --- | --- |
 | manor | House and estate |
 | phone | Study call from shot 4 |
-| market, city | Walking or driving in Westborough |
-| a37, fields | A37 corridor or fast country driving |
+| market, city | On foot round Kingsmere's market cross; driving in the town |
+| a37, fields | Driving on the A37 beyond the bridge; fast country driving |
 | coast | Cove and waterfront |
-| cheque | Video call at the inn |
+| cheque | Video call in the cafe |
 | rain | Wet night in town |
 | escape, chase | Recent combat, gunshot or contested theft, escalating with driving speed |
 | pass | Mountain and cave approach |
 
 Ordinary changes settle for two seconds. Scenes take priority immediately. Test logs list selected cues and mixer start masks in cue order from bit 1 through bit 12.
+
+The player's car radio fades Home score cues out over 120 ms and back in over 450 ms on switch-off or exit.
+The cue continues to advance while muted. A street radio does not trigger this fade. Ambience on the music bus,
+voices and vehicle sounds keep their own levels.
+
+## Kingsmere and the country
+
+Kingsmere and the country between it and Lara's gate share a separate mixer.
+
+| Part | What it is |
+| --- | --- |
+| `trr_city\city.snd` | The bank: some 400 sounds made by code alone, `laras_home/city/sounds.py` (`run.py sounds OUT\city.snd`). |
+| `trr_city\footsteps.snd` | Optional single-step recordings loaded alongside the main bank. |
+| the sound map | Sections `SNDH SNDN SNDB SNDE SNDP` of `city.trc`, `laras_home/city/soundmap.py`: how loud each bed is where, how closed and how hard every place is, and the points: bells, pubs, buoys, masts, doors, gutters. |
+| `src/city_sound.cpp` | The director. Once a step it knows the hour, the weekday, the season, the weather and the wind, and orders up to 48 voices. `src/city_mix.cpp` plays them: two ears, walls and air, echoes off what stands round, wind, a limiter. |
+| `src/city_sound_land.inl` | The same director's part for the country. `DATA\GYM.LND` (`src/country_floor.h`) tells what lies where and how high: from that follow the places of larks, hedge and wood birds, the brook, the breakers, the wind in leaves, twigs and barley, and which hill stands between one and the sea. Houses, flocks and fields are named in `settle()`. Hours, seasons and weather are in `field_live()`. |
+
+`[sound] city = 0..100` in `trr.ini` is its loudness (default 100); the game's sound slider applies too. `kingsmere.sound` in
+`trr_sounds` keeps the engine's reverb out of the city.
+
+Lara's steps are the director's everywhere at Home: `footing()` in `city_sound.cpp` asks the city's ground, GYM.LND, or whoever called
+`citysound::sole()`; `sole_of()` in `city_ears.cpp` knows the house and its grounds (GYM.SRF). She is barefoot in the gym's outfit only.
+
+### Optional footstep recordings
+
+With the game closed, place `footsteps.snd` beside `city.snd`. Restart to reload. Remove just the optional file
+to restore the base recordings and sound effects. The worker checks the whole pack before publishing it.
+A missing pack is silent in the log. A rejected pack logs `city: ignoring footstep pack` and leaves the base bank intact.
+
+Use the `TRCSND01` layout in `laras_home/city/sound_kit.py`. Each take should contain one contact, including
+the decay of the sole on the surface. Use mono PCM16, 8 to 48 kHz, 16 frames through one second per take,
+no loops or cycle data, zero group flags, and unique group names beginning with `step_` or `bare_`.
+The same optional pack can contain four short car sounds. The player and traffic use `car_latch` when opening,
+`car_cabin` when boarding, `car_outside` when leaving or when a passing car shuts its door. Street ambience
+uses `car_door`. The existing vehicle cues remain the fallback when the city mixer cannot play a recording.
+Limits are 8 MiB on disk, 4,194,304 frames total, 32 groups and 512 takes. Match the loudness target below.
+Keep the source, creator, license and edit boundaries of each take with the pack.
+
+A matching name replaces only that group. The additional names recognised by `footing()` and `tread()` are
+
+| Group | Use when present | Without the group |
+| --- | --- | --- |
+| `step_asphalt` | Paved road | Stone |
+| `step_earth` | Dry earth and paths | Gravel |
+| `step_run_hard`, `step_run_grass` | Running in shoes on paving or grass | Ordinary step on that material |
+| `step_tile` | Indoor tile with shoes | Stone |
+| `bare_wood` | Barefoot on floorboards | Skin and board layers |
+
+### Levels and new sounds
+
+How loud things are: a voice about -20 dB (K-weighted), her steps -30 to -33, a street at noon -30, a market -30, her own car -26 to -29,
+a field in the wind -33, a passage -39, a quiet night -48 to -53. Keep new sounds within that. `citywalk ... table=FILE` measures any scene.
+
+To add a sound: write a function with `@sound('name', variants, level=.., near=.., reach=..)` in `sound_short.py` (happens
+once) or `sound_long.py` (goes on), add the name to `EVERY_SOUND` in `city_sound.cpp`, and either give a kind of point a
+line in `HABITS` (which hour, how often, how loud) and put such points on the map in `soundmap.py`, or start it with
+`citysound::play("name", place)`. `run.py sounds x name sheet=a.png wav=FOLDER` makes one alone, with its spectrogram.
+All sounds are brought to one loudness (-23 dB, K-weighted, the loudest eighth of a second or a whole loop); `level` is
+what the source is above that at `near` metres.
+
+With `from=OLD.snd` only the sounds named are made and the rest is taken from an old bank, with the levels of today.
+
+`tools/citywalk.cpp` walks through the city and the country for the ears alone and writes a WAV. In the game the test channel's log has a line
+`city: sound ...` every five seconds with the director's time, the voices and the level of each bus, and a file `trr_rec.txt`
+with a number of seconds beside the DLL makes it write what goes to the loudspeakers to `trr_rec.wav`.
