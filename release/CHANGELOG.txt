@@ -1,5 +1,9 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+4.1.1  (The game waits until you are back)
+- After F2 the game stands still until you return to its window. In 4.1.0 it went on behind the browser as soon as the
+  page with the report opened.
+
 4.1.0  (TRR keeps itself up to date, and listens)
 - F2, or Tell us in the TRR menu (F11): something wrong, an improvement, an idea, a new story or a new feature, written
   down on the spot while the game waits. A picture of the game, the place and TRR's log can go with it. A page on your

@@ -1663,6 +1663,23 @@ Repeat g_rep_up, g_rep_down, g_rep_left, g_rep_right;
 // open the TRR menu and close it (both sticks are the game's photo mode). While a menu is open the wheel's hook has the exe read the pads (keys::pump).
 keys::Pad g_pad;
 
+// The report's key: in a level the TRR menu behind the window holds the game.
+void report_key() {
+    if (g_screen == ui::S_NONE && in_any_level()) {
+        g_hub_sel = HUB_REPORT;
+        open_hub("report key");
+        g_report_key = true;
+    }
+    report::ask()();
+}
+// Sent or closed. The page is in the browser then, and the game would run on behind it: it stands still until the
+// player is back in its window.
+void report_tick(bool focused) {
+    if (!g_report_key || !focused || report::window().load()) return;
+    g_report_key = false;
+    if (g_screen == ui::S_HUB) close_menu("report done");
+}
+
 void tick() {
     const ULONGLONG now = GetTickCount64();
     g_alive_ms = now;
@@ -1706,14 +1723,8 @@ void tick() {
     const bool typing = g_editing || now < g_edit_quiet;   // (the keys were pressed for the text)
     if (focused && !town_editing() && !typing) {
         if (g_screen == ui::S_NONE && (k_report || k_cheat) && report::look()) report::look()();
-        if (k_report && report::ask()) {                   // in a level the TRR menu behind it holds the game
-            if (g_screen == ui::S_NONE && in_any_level()) {
-                g_hub_sel = HUB_REPORT;
-                open_hub("report key");
-                g_report_key = true;
-            }
-            report::ask()();
-        } else if (k_opt && g_screen != ui::S_ROCK) handle(K_OPTIONS);
+        if (k_report && report::ask()) report_key();
+        else if (k_opt && g_screen != ui::S_ROCK) handle(K_OPTIONS);
         else if (k_cheat && (g_screen != ui::S_ROCK || g_rock_from == FROM_HUB)) handle(K_CHEATS);
         else if (k_rock) handle(K_ROCK);
         else if (g_screen != ui::S_NONE) {
@@ -1749,10 +1760,7 @@ void tick() {
     } else if (!focused) {
         g_focus_since = 0;
     }
-    if (g_report_key && !report::window().load()) {
-        g_report_key = false;
-        if (g_screen == ui::S_HUB) close_menu("report done");
-    }
+    report_tick(focused);
     if (testctl::background_window()) menu_play_tick(now);
     edit_poll();
     if (g_edit_dirty.exchange(false)) g_dirty = true;
@@ -1944,6 +1952,8 @@ bool menu_render_test(uint32_t* px, int w, int h) {
 // For the offline test (no thread, no window): build, press keys, look at what would be drawn.
 void menu_test_setup(Mod* const* mods, int count) { setup(mods, count); }
 void menu_test_key(int k) { handle(static_cast<Key>(k)); }
+void menu_test_report() { report_key(); }
+void menu_test_report_tick(bool focused) { report_tick(focused); }
 // The mouse as the test moves it (the overlay's pixels of the last render): presses, releases, wheel notches.
 void menu_test_mouse(float x, float y, int press, int release, int wheel) {
     const bool moved = !g_ptr_on || x != g_px || y != g_py;

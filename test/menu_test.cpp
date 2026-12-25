@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 
+#include "../src/report.h"
 #include "../src/common.h"
 #include "../src/engine.h"
 #include "../src/film_menu.h"
@@ -212,6 +213,8 @@ void rock_panel_text(int panel, int i, const wchar_t* text) {
 
 void menu_test_setup(Mod* const* mods, int count);
 void menu_test_key(int k);
+void menu_test_report();
+void menu_test_report_tick(bool focused);
 void menu_test_start();
 int menu_test_screen();
 bool menu_test_trr();
@@ -978,6 +981,31 @@ int main() {
     check(view().start_sel == 1, "and at TRR");
     key(K_ESC);
     g_in_level = false;
+
+    printf("12b. The report's key: the game stands still until the player is back in its window\n");
+    g_in_level = true;
+    report::ask() = [] { report::window() = GetDesktopWindow(); };   // (any window will do)
+    menu_test_report();
+    menu_test_report_tick(false);
+    check(report::window().load() && menu_test_screen() == ui::S_HUB && menu_holds_game(), "F2 in a level: the window is open, the game held");
+    report::window() = nullptr;                            // sent: the browser is in front now
+    menu_test_report_tick(false);
+    check(menu_test_screen() == ui::S_HUB && menu_holds_game(), "sent, the browser in front: still held");
+    menu_test_report_tick(true);
+    check(menu_test_screen() == ui::S_NONE && !menu_holds_game() && !input_gate_active(), "back in the game's window: it goes on");
+    key(K_CHEATS);
+    menu_test_report();
+    report::window() = nullptr;
+    menu_test_report_tick(true);
+    check(menu_test_screen() == ui::S_HUB, "with the TRR menu open before, the menu stays");
+    key(K_UP, 2);                                          // on Cheats, where the next part begins
+    key(K_ESC);
+    g_in_level = false;
+    menu_test_report();
+    report::window() = nullptr;
+    menu_test_report_tick(true);
+    check(menu_test_screen() == ui::S_NONE, "on the title only the window opens");
+    report::ask() = nullptr;
 
     printf("13. The TRR menu (F11): a row a panel, each opened at once, Esc back to it\n");
     g_in_level = true;
