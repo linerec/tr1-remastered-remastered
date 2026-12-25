@@ -986,10 +986,10 @@ int main() {
     v = view();
     check(menu_test_screen() == ui::S_HUB && menu_holds_game() && input_gate_active(),
           "F11: the TRR menu, the game held, its input shut");
-    check(v.hub_n == 8 && v.hub[5].hidden && wcscmp(v.hub[0].name, L"Features") == 0 && wcscmp(v.hub[1].name, L"Graphics") == 0 &&
+    check(v.hub_n == 10 && wcscmp(v.hub[9].name, L"Tell us") == 0 && wcscmp(v.hub[8].name, L"Updates") == 0 && wcscmp(v.hub[8].status, L"By hand") == 0 && v.hub[5].hidden && wcscmp(v.hub[0].name, L"Features") == 0 && wcscmp(v.hub[1].name, L"Graphics") == 0 &&
               wcscmp(v.hub[2].name, L"World") == 0 && wcscmp(v.hub[3].name, L"Weather and time") == 0 &&
               wcscmp(v.hub[4].name, L"Kingsmere") == 0 && wcscmp(v.hub[6].name, L"AI companion") == 0 && wcscmp(v.hub[7].name, L"Cheats") == 0,
-          "seven rows: Features, Graphics, World, Weather, Kingsmere, AI companion, Cheats; Films is not drawn while there are none");
+          "nine rows: Features, Graphics, World, Weather, Kingsmere, AI companion, Cheats, Updates, Tell us; Films is not drawn while there are none");
     bool open_all = true;
     for (int i = 0; i < v.hub_n; ++i) open_all = open_all && (v.hub[i].enabled || v.hub[i].hidden) && v.hub[i].desc && v.hub[i].desc[0];
     check(open_all, "with the Graphics mod every row can open, each with its line");
@@ -1016,6 +1016,8 @@ int main() {
         rock_knows_stage() = false;
         check(open_(0) && !open_(1) && !open_(2) && !open_(4) && open_(7) && wcsstr(view().hub[1].desc, L"Great Wall"), "in its other stages: Graphics and World as well");
         key(K_DOWN);
+        check(view().hub_sel == 8, "Down: Updates, also there");
+        key(K_DOWN, 2);
         check(view().hub_sel == 0, "Down goes on to Features");
         key(K_DOWN);
         check(view().hub_sel == 1, "and to Graphics: grey, but one can stand on it and read why");
@@ -1029,10 +1031,10 @@ int main() {
         rock_knows_stage() = true;
         check(open_(1) && open_(3) && open_(4) && open_(6), "back in the first game all of them open");
     }
-    key(K_DOWN);
+    key(K_DOWN, 3);
     check(view().hub_sel == 0, "Down from the last row: the first");
     key(K_UP);
-    check(view().hub_sel == 7, "Up from the first: the last");
+    check(view().hub_sel == 9, "Up from the first: the last");
     key(K_DOWN);
     v = view();
     check(ui::render(v, px.data(), W, H), "the TRR menu painted");

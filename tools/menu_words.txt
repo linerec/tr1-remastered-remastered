@@ -2,6 +2,22 @@
 # "#" stands for a number, kept in its order ("#2": the second of them). tools/menu_words.py makes src/menu_words.inl of it and says what is missing.
 
 # ---- the pages
+= Updates
+k 업데이트
+= Tell us
+k 제보와 아이디어
+= Something wrong, an idea, a new story: write it down here and now, with a picture of the game
+k 문제, 아이디어, 새 시나리오를 바로 적어 보내세요. 게임 화면 사진도 함께 담깁니다
+= By hand
+k 직접 받기
+= Automatic
+k 자동
+= Ask first
+k 먼저 묻기
+= Looks for a new version at every start and puts it in. Enter: ask first, or by itself
+k 게임을 켤 때마다 새 버전을 확인해 설치합니다. Enter: 자동 / 먼저 묻기
+= New versions are on the mod's page. The edition that updates itself: linerec.github.io/trr-site (Enter opens it)
+k 새 버전은 모드 페이지에 올라옵니다. 스스로 업데이트되는 버전은 linerec.github.io/trr-site에 있습니다 (Enter: 열기)
 = Features
 k 기능
 = TRR on or off, and each feature: map, weapon wheel, camera, aiming

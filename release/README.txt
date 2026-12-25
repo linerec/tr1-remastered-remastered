@@ -32,8 +32,25 @@ TRR checks the game's own file (a SHA-256 fingerprint) every time the game start
 switches itself off, the game runs normally, and trr.log says why.
 
 
+TELL US
+F2 in the game (or F11, Tell us): choose what it is, write, and press Ctrl+Enter. The game waits meanwhile. Your browser
+then opens a page on your PC with your words, the picture, the version, the place in the game, the graphics card and
+the end of trr.log without your name and folders. Look it over, change or delete what you like, and send it: on GitHub
+(public, needs a free account) or on Nexus Mods. Nothing is sent before that. The pages stay in 1\trr_reports. English and
+Korean are both welcome. [menu] report_key in trr.ini changes the key.
+
+
 UPDATING TRR
-Already using TRR? Close the game and replace only TRR's tomb1.dll. Keep tomb1_orig.dll and trr.ini.
+There are two editions of TRR with the same content:
+- The one from https://linerec.github.io/trr-site updates itself. Each time Tomb Raider I starts it looks for a newer
+  version on TRR's GitHub page, downloads only what has changed, puts it in and starts the game again. "Not now" puts it
+  off to the next start. It sends nothing about you; TRR menu (F11), Updates: ask first. trr.ini, [update]: off.
+- The one from other download sites never goes online: F11, Updates shows where new versions are. To change to the
+  other edition replace only tomb1.dll, or use its download as described below.
+A file of TRR you have changed yourself is copied to 1\trr_update\yours before it is replaced. If something goes wrong
+the version you had stays, and 1\trr.log says why in a line starting "update:".
+
+By hand, or from a version before 4.1.0: Close the game and replace only TRR's tomb1.dll. Keep tomb1_orig.dll and trr.ini.
 If you use the extended Lara's Home of 3.0 or later, also copy the new folders trr_home, trr_city, trr_films and
 trr_video over the old ones (step 4). The next start builds the new level and takes away the files only the old one
 needed.
@@ -53,7 +70,7 @@ FIRST INSTALL
 3. Copy tomb1.dll and trr.ini from this archive into that same folder 1. Start Tomb Raider I and choose
    Classic or TRR on the title screen.
 4. (Optional) The extended Lara's Home: copy the folders trr_home, trr_city, trr_films and trr_video from the archive
-   TRR-@VERSION@-LarasHome, folder LarasHome\1, into the game's folder 1 (trr_city is Kingsmere, trr_films the
+   with LarasHome in its name (4.0.0 fits this version), folder LarasHome\1, into the game's folder 1 (trr_city is Kingsmere, trr_films the
    entrance of the caves on the hill, trr_video the video player of the opening, with its license notices). Start
    Tomb Raider I: the first time, a small card shows TRR building Lara's Home from your own copy of the three games
    (less than a minute on a fast disk). Later starts only check the result. Choose TRR on the title screen, then
@@ -64,8 +81,8 @@ FIRST INSTALL
    integrity puts it back. "preserving unknown file" names a file TRR does not know: move it somewhere else.
    "trr_city" or "trr_films" in the line means that folder is missing or of another version: copy it again. Then
    start again.
-5. (Optional, after step 4) The films: copy the folder trr_films from the archive TRR-@VERSION@-Films, folder
-   Films\1, into the game's folder 1 as well; it joins the one of step 4. These films take the place of some of the
+5. (Optional, after step 4) The films: copy the folder trr_films from the archive with Films in its name (4.0.0
+   fits this version), folder Films\1, into the game's folder 1 as well; it joins the one of step 4. These films take the place of some of the
    game's own. The game draws them while they run, and they follow it: what Lara wears, the season, who came along.
    TRR menu, Films: watch them again, or put the game's own back. Without this archive the game shows its own films.
 
@@ -77,7 +94,7 @@ their defaults. The full list is in the trr.ini of this archive.
 
 
 UNINSTALL
-Delete 1\tomb1.dll (TRR's) and rename 1\tomb1_orig.dll back to tomb1.dll. Steam's "Verify integrity of game
+Delete 1\trr_update and 1\trr_reports if they are there. Delete 1\tomb1.dll (TRR's) and rename 1\tomb1_orig.dll back to tomb1.dll. Steam's "Verify integrity of game
 files" does the same. Delete trr.ini and trr.log if you like.
 Saves stay compatible: TRR does not change the save format.
 The extended Lara's Home: with the game closed, delete the folders 1\trr_home (so it is not built again),

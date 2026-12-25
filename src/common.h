@@ -8,8 +8,8 @@
 #include "shortage.h"
 
 // Release version: shown in the menu title and trr.log; package.ps1 reads it for the zip name.
-#define TRMOD_VERSION "4.0.0"
-#define TRMOD_VERSION_W L"4.0.0"
+#define TRMOD_VERSION "4.1.0"
+#define TRMOD_VERSION_W L"4.1.0"
 
 namespace trmod {
 

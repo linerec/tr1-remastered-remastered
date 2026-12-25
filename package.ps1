@@ -3,6 +3,7 @@
 # holds the optional Lara's Home: the recipe (only the reviewed output of home_compile.py and home_update.py, never an
 # installed level), Kingsmere's files (-City) and the video player (-Video). A new DLL alone is then a small download.
 # -Gate: a trr_films folder with the entrance on the hill, which belongs to the level and so to this archive.
+# TRR-<version>-GitHub.zip is the mod with the DLL that may ask GitHub for updates; it is not for other sites.
 # With -Films a third one, TRR-<version>-Films.zip: the reviewed films, sets and models (laras_home/film_release.json).
 param([switch]$Build,
       [string]$LarasHome = '',
@@ -10,7 +11,9 @@ param([switch]$Build,
       [string]$Game = $env:TR123_GAME,
       [string]$Video = '',
       [string]$Gate = '',
-      [string]$Films = '')
+      [string]$Films = '',
+      [string]$Previous = '',
+      [string]$Note = '')
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $zipBase = 'TRR'
@@ -122,7 +125,16 @@ if ($Films) {
     Assert-Films "$filmTop\Films\1\trr_films" "$root\laras_home\film_release.json" $catalog
     foreach ($f in 'README.txt', 'THIRD_PARTY.txt') { Copy-Item "$top\$f" "$filmTop\$f" }
 }
-$tops = @($top) + @(if ($LarasHome) { $homeTop }) + @(if ($Films) { $filmTop })
+# The same mod with the DLL that may ask GitHub for a newer version: for the GitHub release only (docs/UPDATES.md).
+$gitTop = "$stage\$folder-GitHub"
+if (Test-Path -LiteralPath $gitTop) {
+    if ((Get-Item -LiteralPath $gitTop).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unsafe stage: $gitTop" }
+    Remove-Item -LiteralPath $gitTop -Recurse -Force
+}
+Copy-Item -LiteralPath $top -Destination $gitTop -Recurse
+Copy-Item "$root\build\online\tomb1.dll" "$gitTop\tomb1.dll" -Force
+if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$top\tomb1.dll")) -match '(?i)winhttp') { throw 'The DLL for download sites can go online' }
+$tops = @($top, $gitTop) + @(if ($LarasHome) { $homeTop }) + @(if ($Films) { $filmTop })
 # Text files stay ASCII: nothing in the package depends on a code page.
 Get-ChildItem $tops -Recurse -File -Include *.txt, *.ini | ForEach-Object {
     if ([IO.File]::ReadAllBytes($_.FullName) | Where-Object { $_ -gt 127 } | Select-Object -First 1) { throw "non-ASCII text in $($_.Name)" }
@@ -139,12 +151,19 @@ $zips = foreach ($t in $tops) {
     $zip
 }
 
+# -Previous: the list of the last release (release\update). Makes the update from it: dist\update.
+if ($Previous) {
+    if (!$LarasHome -or !$Films) { throw '-Previous needs all three archives' }
+    & python -B -I "$root\tools\update_pack.py" --version $ver --mod $top --home $homeTop --films $filmTop --online "$gitTop\tomb1.dll" --previous $Previous --note $Note --out "$root\dist\update"
+    if ($LASTEXITCODE -ne 0) { throw 'update_pack.py failed' }
+    $zips = @($zips) + "$root\dist\update\TRR-$ver-Update.zip" + "$root\dist\update\TRR-$ver.pack" + "$root\dist\update\trr-update.txt"
+}
 $hashed = @($zips) + "$top\tomb1.dll"
 if ($LarasHome) { $hashed += "$dst\home.recipe" }
 $sums = foreach ($p in $hashed) { '{0}  {1}' -f (Get-FileHash $p -Algorithm SHA256).Hash, (Split-Path $p -Leaf) }
 Set-Content "$root\dist\SHA256SUMS.txt" $sums -Encoding ascii
 $sums | ForEach-Object { Write-Host $_ }
-foreach ($zip in $zips) {
+foreach ($zip in $zips | Where-Object { $_ -like '*.zip' }) {
     Write-Host "zip: $zip ($([math]::Round((Get-Item $zip).Length / 1KB)) KB)"
     & "$env:SystemRoot\System32\tar.exe" -t -v -f $zip
     if ($LASTEXITCODE -ne 0) { throw 'Unable to read release zip' }

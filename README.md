@@ -33,7 +33,9 @@ Where the first game's stages touch, Lara walks on from one into the next, and b
 authors, the [cinema guide](docs/CINEMA.md) covers the in-game scenes and the [resident guide](laras_home/world/README.md)
 the optional companion program for free conversation, which is not part of the download.
 
-- Download and description: [Nexus Mods](https://www.nexusmods.com/tombraidertrilogyremastered/mods/1147)
+- Download: [the edition that updates itself](https://linerec.github.io/trr-site/#install), which looks for a new version at every start,
+  or [Nexus Mods](https://www.nexusmods.com/tombraidertrilogyremastered/mods/1147), which you update by hand. The content is the same ([how it works](docs/UPDATES.md)).
+- Something wrong, an improvement, an idea, a story, a feature: press **F2** in the game, or [write here](https://github.com/linerec/tr1-remastered-remastered/issues). English and Korean are both welcome.
 - Requires the Steam version, build 25209630, on Windows 10/11 64-bit. Graphics needs a card with OpenGL 4, Kingsmere one
   with OpenGL 4.5 and 2 to 3 GB of the card's memory. With Kingsmere the game works in about 2.5 GB of memory and reserves up to 7 GB, so Windows' paging file
   should stay on. The extended Lara's Home takes about 1.5 GB on the disk, the films 0.7 GB more.

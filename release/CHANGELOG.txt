@@ -1,5 +1,16 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+4.1.0  (TRR keeps itself up to date, and listens)
+- F2, or Tell us in the TRR menu (F11): something wrong, an improvement, an idea, a new story or a new feature, written
+  down on the spot while the game waits. A picture of the game, the place and TRR's log can go with it. A page on your
+  PC shows all of it first; you change or remove what you like and send it from there. Nothing is sent by itself.
+- An edition that updates itself, on https://linerec.github.io/trr-site: when Tomb Raider I starts it looks for a newer
+  version, downloads only what has changed, adds, replaces and removes TRR's own files, and starts the game again. In
+  the TRR menu (F11), Updates, it can be told to ask first.
+- Settings and saves are left alone, a file you have changed yourself is kept as a copy in 1\trr_update\yours, and an
+  update that is broken off leaves the version you had.
+- The edition from other download sites never goes online. F11, Updates shows where new versions are.
+
 4.0.0  (Kingsmere, a city of 1997; a country road; stages that touch)
 - Kingsmere: a harbour city beyond the ridge north of Lara's Home, in the year 1997. Streets on hills, a river with
   docks and stairs, a minster, a railway with trains, boats on the swell, a big wheel, and a liner at Ocean Quay. It is

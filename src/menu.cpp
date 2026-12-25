@@ -53,6 +53,8 @@
 #include "keys.h"
 #include "engine.h"
 #include "menu_ui.h"
+#include "report.h"
+#include "update_net.h"
 #include "road_checks.h"
 #include "testctl.h"
 
@@ -174,7 +176,7 @@ int road_row() { return g_nc + int(story::state().installed) + (g_give ? 2 : 0);
 int cheat_rows() { return g_roads ? roads::count : road_row() + int(show_roads()); }
 
 // The TRR menu (F11): its rows, in this order. key: the key that opens it from there (null: the Customize key).
-enum HubEntry { HUB_FEATURES, HUB_GRAPHICS, HUB_WORLD, HUB_WEATHER, HUB_TOWN, HUB_FILMS, HUB_AI, HUB_CHEATS, HUB_N };
+enum HubEntry { HUB_FEATURES, HUB_GRAPHICS, HUB_WORLD, HUB_WEATHER, HUB_TOWN, HUB_FILMS, HUB_AI, HUB_CHEATS, HUB_UPDATES, HUB_REPORT, HUB_N };
 struct HubDef {
     const wchar_t* name;
     const wchar_t* desc;
@@ -195,6 +197,8 @@ const HubDef kHub[HUB_N] = {
     {L"AI companion", L"Who gives the townsfolk their words: an AI you choose, or lines written in advance", nullptr, L"A", 1, false},
     {L"Cheats", L"God Mode, Fly Mode, all weapons and items  \u00B7  never saved", L"No cheats available", nullptr, 2,
      true},
+    {L"Updates", nullptr, nullptr, nullptr, 0, true},   // (its line depends on the DLL)
+    {L"Tell us", L"Something wrong, an idea, a new story: write it down here and now, with a picture of the game", nullptr, L"F2", 0, false},
 };
 
 // ---------------------------------------------------------------- state (the menu thread; g_screen read anywhere)
@@ -220,7 +224,8 @@ int g_rock_from = FROM_KEY;          // where the first Graphics panel was opene
 UINT g_vk_rock = 0;                  // [rock] key: opens the Graphics panel directly (none by default)
 bool g_dirty = true;
 
-UINT g_vk_options = VK_HOME, g_vk_cheats = VK_F11;
+UINT g_vk_options = VK_HOME, g_vk_cheats = VK_F11, g_vk_report = VK_F2;
+bool g_report_key = false;           // the report was opened with its key: the menu behind it goes with it
 wchar_t g_key_options[32] = L"Home", g_key_cheats[32] = L"F11";
 bool g_show_at_start = true;
 bool g_start_done = false;
@@ -709,7 +714,7 @@ bool hub_enabled(int i) {
         case HUB_FEATURES: return g_nf > 0;
         case HUB_GRAPHICS: case HUB_WORLD: case HUB_WEATHER: case HUB_TOWN: return rock_feat() != nullptr;
         case HUB_FILMS: return films::panel_films() > 0 && rock_feat() != nullptr;   // the city's renderer draws them
-        case HUB_AI: return true;
+        case HUB_AI: case HUB_UPDATES: case HUB_REPORT: return true;
         case HUB_CHEATS: return cheat_rows() > 0;
         default: return false;
     }
@@ -879,6 +884,12 @@ void hub_open(int i, const char* why) {
         case HUB_FILMS: open_rock(FROM_HUB, why, kPanelFilms); break;
         case HUB_AI: open_rock(FROM_HUB, why, kPanelAi); break;
         case HUB_CHEATS: open_cheats(why); break;
+        case HUB_REPORT: if (report::ask()) report::ask()(); break;
+        case HUB_UPDATES:                                  // a switch where the DLL updates itself; elsewhere the page that has that one
+            if (update::online()) cfg_set_int(L"update", L"auto", !cfg_int(L"update", L"auto", 1));
+            else update::open_page();
+            g_dirty = true;
+            break;
         default: break;
     }
 }
@@ -898,6 +909,8 @@ void hub_status(int i, wchar_t* out, int n) {
         const int st = ai_companion(label, 20);
         if (st >= 2) swprintf_s(out, n, L"%ls, connected", label[0] ? label : L"AI");
         else wcscpy_s(out, n, st == 1 ? L"Built-in lines" : L"Not running");
+    } else if (i == HUB_UPDATES) {
+        wcscpy_s(out, n, !update::online() ? L"By hand" : cfg_int(L"update", L"auto", 1) ? L"Automatic" : L"Ask first");
     } else if (i == HUB_CHEATS) {
         int on = 0;
         for (int c = 0; c < g_nc; ++c) on += g_cheat[c]->on ? 1 : 0;
@@ -1096,7 +1109,9 @@ void build_view(ui::View& v) {
         o.enabled = hub_enabled(i);
         o.hidden = i == HUB_FILMS && films::panel_films() == 0;
         const wchar_t* const idle = hub_idle(i);
-        o.desc = idle ? idle : o.enabled || !d.off ? d.desc : d.off;
+        o.desc = idle ? idle : i == HUB_UPDATES ? (update::online() ? L"Looks for a new version at every start and puts it in. Enter: ask first, or by itself"
+                                                                    : L"New versions are on the mod's page. The edition that updates itself: linerec.github.io/trr-site (Enter opens it)")
+                      : o.enabled || !d.off ? d.desc : d.off;
         o.key = o.enabled ? (d.key ? d.key : (i == HUB_FEATURES ? g_key_options : nullptr)) : nullptr;
         o.accent = d.accent;
         o.gap = d.gap;
@@ -1669,6 +1684,7 @@ void tick() {
     const bool with_back = pad.held(keys::PadBack);
     const bool k_opt = edge(static_cast<int>(g_vk_options));
     const bool k_cheat = edge(static_cast<int>(g_vk_cheats)) | pad.layer(keys::Menu);
+    const bool k_report = edge(static_cast<int>(g_vk_report));
     const bool up_p = edge(VK_UP) | edge(VK_NUMPAD8) | pad.hit(keys::PadU), down_p = edge(VK_DOWN) | edge(VK_NUMPAD2) | (pad.hit(keys::PadD) && !with_back);
     const bool up_d = (GetAsyncKeyState(VK_UP) & 0x8000) || (GetAsyncKeyState(VK_NUMPAD8) & 0x8000) || pad.held(keys::PadU);
     const bool down_d = (GetAsyncKeyState(VK_DOWN) & 0x8000) || (GetAsyncKeyState(VK_NUMPAD2) & 0x8000) || pad.held(keys::PadD);
@@ -1689,7 +1705,15 @@ void tick() {
 
     const bool typing = g_editing || now < g_edit_quiet;   // (the keys were pressed for the text)
     if (focused && !town_editing() && !typing) {
-        if (k_opt && g_screen != ui::S_ROCK) handle(K_OPTIONS);
+        if (g_screen == ui::S_NONE && (k_report || k_cheat) && report::look()) report::look()();
+        if (k_report && report::ask()) {                   // in a level the TRR menu behind it holds the game
+            if (g_screen == ui::S_NONE && in_any_level()) {
+                g_hub_sel = HUB_REPORT;
+                open_hub("report key");
+                g_report_key = true;
+            }
+            report::ask()();
+        } else if (k_opt && g_screen != ui::S_ROCK) handle(K_OPTIONS);
         else if (k_cheat && (g_screen != ui::S_ROCK || g_rock_from == FROM_HUB)) handle(K_CHEATS);
         else if (k_rock) handle(K_ROCK);
         else if (g_screen != ui::S_NONE) {
@@ -1724,6 +1748,10 @@ void tick() {
         }
     } else if (!focused) {
         g_focus_since = 0;
+    }
+    if (g_report_key && !report::window().load()) {
+        g_report_key = false;
+        if (g_screen == ui::S_HUB) close_menu("report done");
     }
     if (testctl::background_window()) menu_play_tick(now);
     edit_poll();
@@ -1803,6 +1831,7 @@ void menu_start(Mod* const* mods, int count) {
     g_vk_options = cfg_vk(L"menu", L"key", L"Home");
     cfg_str(L"menu", L"cheat_key", L"F11", g_key_cheats, 32);
     g_vk_cheats = cfg_vk(L"menu", L"cheat_key", L"F11");
+    g_vk_report = cfg_vk(L"menu", L"report_key", L"F2");
     if (g_vk_options == g_vk_cheats) {   // e.g. key=F11 from before the cheats had a menu of their own
         const bool home = g_vk_cheats == VK_HOME;
         g_vk_options = home ? VK_END : VK_HOME;

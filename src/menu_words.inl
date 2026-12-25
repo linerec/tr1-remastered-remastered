@@ -1,4 +1,12 @@
 // Made by tools/menu_words.py from tools/menu_words.txt: do not edit.
+{L"Updates", nullptr, L"\uc5c5\ub370\uc774\ud2b8"},
+{L"Tell us", nullptr, L"\uc81c\ubcf4\uc640 \uc544\uc774\ub514\uc5b4"},
+{L"Something wrong, an idea, a new story: write it down here and now, with a picture of the game", nullptr, L"\ubb38\uc81c, \uc544\uc774\ub514\uc5b4, \uc0c8 \uc2dc\ub098\ub9ac\uc624\ub97c \ubc14\ub85c \uc801\uc5b4 \ubcf4\ub0b4\uc138\uc694. \uac8c\uc784 \ud654\uba74 \uc0ac\uc9c4\ub3c4 \ud568\uaed8 \ub2f4\uae41\ub2c8\ub2e4"},
+{L"By hand", nullptr, L"\uc9c1\uc811 \ubc1b\uae30"},
+{L"Automatic", nullptr, L"\uc790\ub3d9"},
+{L"Ask first", nullptr, L"\uba3c\uc800 \ubb3b\uae30"},
+{L"Looks for a new version at every start and puts it in. Enter: ask first, or by itself", nullptr, L"\uac8c\uc784\uc744 \ucf24 \ub54c\ub9c8\ub2e4 \uc0c8 \ubc84\uc804\uc744 \ud655\uc778\ud574 \uc124\uce58\ud569\ub2c8\ub2e4. Enter: \uc790\ub3d9 / \uba3c\uc800 \ubb3b\uae30"},
+{L"New versions are on the mod's page. The edition that updates itself: linerec.github.io/trr-site (Enter opens it)", nullptr, L"\uc0c8 \ubc84\uc804\uc740 \ubaa8\ub4dc \ud398\uc774\uc9c0\uc5d0 \uc62c\ub77c\uc635\ub2c8\ub2e4. \uc2a4\uc2a4\ub85c \uc5c5\ub370\uc774\ud2b8\ub418\ub294 \ubc84\uc804\uc740 linerec.github.io/trr-site\uc5d0 \uc788\uc2b5\ub2c8\ub2e4 (Enter: \uc5f4\uae30)"},
 {L"Features", nullptr, L"\uae30\ub2a5"},
 {L"TRR on or off, and each feature: map, weapon wheel, camera, aiming", nullptr, L"TRR \uc804\uccb4 \ucf1c\uace0 \ub044\uae30, \uc9c0\ub3c4\uc640 \ubb34\uae30 \ud720, \uce74\uba54\ub77c, \uc870\uc900"},
 {L"No TRR features available", nullptr, L"\uc4f8 \uc218 \uc788\ub294 \uae30\ub2a5\uc774 \uc5c6\uc2b5\ub2c8\ub2e4"},

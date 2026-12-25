@@ -11,7 +11,7 @@ enum Screen { S_NONE, S_START, S_CUSTOMIZE, S_CHEATS, S_ROCK, S_HUB };
 constexpr int kMaxFeatures = 20;
 constexpr int kMaxCheats = 12;
 constexpr int kMaxRockRows = 64;
-constexpr int kMaxHub = 8;
+constexpr int kMaxHub = 10;
 
 // A row of the TRR menu (F11): one panel it opens.
 struct HubRow {

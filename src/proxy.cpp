@@ -17,6 +17,8 @@
 #include "home_tone.h"
 #include "stall.h"
 #include "common.h"
+#include "report.h"
+#include "update_net.h"
 #include "film_play.h"
 #include "city_gl.h"
 #include "city_game.h"
@@ -477,6 +479,7 @@ static bool start_mods();
 static bool pending_home = false;
 
 bool init(HINSTANCE self) {
+    update::wait_for_last();                               // its log is ours now
     wchar_t path[MAX_PATH];
     GetModuleFileNameW(self, path, MAX_PATH);
     wcscpy_s(g_dir, path);
@@ -520,6 +523,8 @@ bool init(HINSTANCE self) {
         kept::second() = true;
         log("another Tomb Raider I with TRR runs already: what is done in Kingsmere, the map and the garage are not written from this one");
     }
+
+    update::begin();                                       // before a file of TRR is read: an update that was broken off goes back
 
     // Load the real game DLL by full path and point the export stubs (stubs.asm) at it.
     wchar_t origp[MAX_PATH];
@@ -569,6 +574,7 @@ bool init(HINSTANCE self) {
 
 extern "C" void trr_build_home();
 extern "C" void trr_prepare_home() {
+    update::at_start();
     if (!pending_home) return;
     pending_home = false;
     trr_build_home();
@@ -629,6 +635,7 @@ static bool start_mods() {
             bind(Garage, OnPad | Shared | PadLB); bind(Station, OnPad | Shared | PadLB); bind(Pager, OnPad | Shared | PadLB); bind(Horn, OnPad | Shared | PadL3); bind(Reset, OnPad | Shared | PadX); }
     }
     mod_list() = {k_mods, k_mod_count};
+    report::install();
     menu_start(k_mods, k_mod_count);
     return true;
 }
@@ -782,7 +789,7 @@ UINT cfg_vk(const wchar_t* section, const wchar_t* key, const wchar_t* def_name)
 bool game_focused() {
     if (testctl::background_window()) return false;   // test commands own input even during a window transition
     HWND fg = GetForegroundWindow();
-    if (!fg || editor_owns_window(fg)) return false;   // (typing into the editor's prompt is not playing)
+    if (!fg || editor_owns_window(fg) || fg == report::window().load()) return false;   // (typing into the editor's prompt is not playing)
     DWORD pid = 0;
     GetWindowThreadProcessId(fg, &pid);
     return pid == GetCurrentProcessId();
