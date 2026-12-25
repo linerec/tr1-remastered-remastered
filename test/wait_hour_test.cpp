@@ -96,6 +96,7 @@ int main() {
     for (const Errand& e : s.errands) for (int q = 0; q < 7 * 96; ++q) {
         Life w;
         w.flags = {"campaign", "door_open"};
+        if (e.id == "olive") { w.flags.insert("prologue"); w.flags.insert("car_tuner_car"); }       // the first drive, and the car stands there: the game says so, no hour does
         w.now = {100 + q / 96, 100 + q / 96, q % 96 / 4.};
         play(w, s.talk_index(e.steps[0]));
         ++runs;
