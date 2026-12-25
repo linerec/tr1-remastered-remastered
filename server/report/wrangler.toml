@@ -1,0 +1,20 @@
+name = "trr-reports"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[[ratelimits]]
+name = "NEAR"
+namespace_id = "4201"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "ALL"
+namespace_id = "4202"
+simple = { limit = 60, period = 60 }
+
+[[d1_databases]]
+binding = "DB"
+database_name = "trr-reports"
+database_id = "put the number here that `wrangler d1 create trr-reports` shows"

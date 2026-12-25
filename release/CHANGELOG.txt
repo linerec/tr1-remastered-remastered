@@ -1,5 +1,11 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+4.2.0  (One button, no account)
+- F2, then Send: a report goes to the maker of TRR without an account. Nobody else can read it, and neither your name
+  nor your network address is kept. GitHub and Nexus Mods stay as other ways, for when you would like an answer.
+- The edition that updates itself sends from the game's own window, or shows you everything first; a copy of what went
+  out stays in 1\trr_reports. The other edition still never goes online itself: your browser sends the page.
+
 4.1.1  (The game waits until you are back)
 - After F2 the game stands still until you return to its window. In 4.1.0 it went on behind the browser as soon as the
   page with the report opened.

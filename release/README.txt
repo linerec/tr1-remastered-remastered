@@ -33,11 +33,15 @@ switches itself off, the game runs normally, and trr.log says why.
 
 
 TELL US
-F2 in the game (or F11, Tell us): choose what it is, write, and press Ctrl+Enter. The game waits meanwhile. Your browser
-then opens a page on your PC with your words, the picture, the version, the place in the game, the graphics card and
-the end of trr.log without your name and folders. Look it over, change or delete what you like, and send it: on GitHub
-(public, needs a free account) or on Nexus Mods. Nothing is sent before that. The pages stay in 1\trr_reports. English and
-Korean are both welcome. [menu] report_key in trr.ini changes the key.
+F2 in the game (or F11, Tell us): choose what it is and write. The game waits until you are back. With it can go a
+picture of the game and the end of trr.log without your name and folders; the version, the place in the game and the
+graphics card always do. Ctrl+Enter:
+- The edition that updates itself sends it from the game. "Look it over first" shows you everything in your browser,
+  where you can change or delete what you like. A copy of what went out stays in 1\trr_reports.
+- The other edition opens that page, and you press Send there.
+No account is needed. Only the maker of TRR reads it, and neither your name nor your network address is kept. For an
+answer, write on GitHub or Nexus Mods instead (public, free account); the page has buttons for both. Nothing is sent
+before you press the button. English and Korean are both welcome. [menu] report_key in trr.ini changes the key.
 
 
 UPDATING TRR

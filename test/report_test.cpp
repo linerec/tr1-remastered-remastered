@@ -33,8 +33,18 @@ int main(int argc, char** argv) {
         check(p.find("<script>alert") == std::string::npos && p.find("&lt;/textarea&gt;&lt;script&gt;alert(1)") != std::string::npos, "what was typed stays text");
         check(p.find("value=\"[Story] &lt;/textarea") != std::string::npos && p.find("&quot;quoted&quot; &amp; \xEB\x9D\xBC\xEB\x9D\xBC\"") != std::string::npos, "its first line is the title");
         check(p.find("second line") != std::string::npos && p.find("TRR 9.9") != std::string::npos && p.find("a ''' b") != std::string::npos && p.find("data:image/bmp;base64,Qk0xMjM=") != std::string::npos, "words, facts, log and picture are in");
+        check(p.find("id=\"now\"") != std::string::npos && p.find("id=\"with\"") != std::string::npos, "one button sends it, with or without the picture");
         if (argc > 1) std::ofstream(std::string(argv[1]) + (ko ? "_ko.html" : "_en.html"), std::ios::binary) << p;
     }
+    d.sent = "ABC234";
+    const std::string copy = page(d);
+    check(copy.find("ABC234") != std::string::npos && copy.find("id=\"now\"") == std::string::npos, "the copy of a sent one has its number and no button to send it again");
+    std::string line;
+    const std::string f = form(d, "\xFF\xD8\xFF picture", line);
+    size_t parts = 0;
+    for (size_t i = 0; (i = f.find("--" + line + "\r\n", i)) != std::string::npos; ++i) ++parts;
+    check(parts == 6 && f.substr(f.size() - line.size() - 6) == "--" + line + "--\r\n", "the form for the server has its six parts and an end");
+    if (argc > 1) std::ofstream(std::string(argv[1]) + "_form.bin", std::ios::binary) << line << "\n" << f;
     printf(bad ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", bad);
     return bad;
 }

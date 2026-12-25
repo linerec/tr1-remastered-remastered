@@ -57,9 +57,48 @@ bool get(const std::string& what, const std::wstring& range, int wait_ms, uint64
         if (!sink(b.data(), got)) { why = "cannot write in trr_update"; return false; }
     }
 }
+// A GET, or a POST of `body`; the answer, if it is short and says 200.
+bool talk(const std::wstring& url, const std::wstring& head, const std::string& body, std::string& answer, std::string& why) {
+    const auto lost = [&](const char* s) { why = std::string(s) + " (" + std::to_string(GetLastError()) + ")"; return false; };
+    wchar_t host[256] = L"", path[512] = L"";
+    URL_COMPONENTS u{};
+    u.dwStructSize = sizeof(u);
+    u.lpszHostName = host; u.dwHostNameLength = 256;
+    u.lpszUrlPath = path; u.dwUrlPathLength = 512;
+    if (!WinHttpCrackUrl(url.c_str(), 0, 0, &u) || u.nScheme != INTERNET_SCHEME_HTTPS) { why = "no https address"; return false; }
+    const Net s(WinHttpOpen(L"TRR", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
+    if (!s.h) return lost("no network");
+    WinHttpSetTimeouts(s.h, 5000, 5000, 15000, 15000);
+    const Net c(WinHttpConnect(s.h, host, u.nPort, 0));
+    const Net r(c.h ? WinHttpOpenRequest(c.h, body.empty() ? L"GET" : L"POST", path, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr);
+    if (!r.h) return lost("no connection");
+    if (!WinHttpSendRequest(r.h, head.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : head.c_str(), DWORD(-1), body.empty() ? WINHTTP_NO_REQUEST_DATA : const_cast<char*>(body.data()), DWORD(body.size()), DWORD(body.size()), 0) ||
+        !WinHttpReceiveResponse(r.h, nullptr)) return lost("no answer");
+    DWORD code = 0, n = sizeof(code), got = 0;
+    WinHttpQueryHeaders(r.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &code, &n, WINHTTP_NO_HEADER_INDEX);
+    if (code != 200) { why = "the answer is " + std::to_string(code); return false; }
+    char b[1024];
+    for (answer.clear(); answer.size() < 8192 && WinHttpReadData(r.h, b, sizeof(b), &got) && got;) answer.append(b, got);
+    return true;
+}
+std::string field(const std::string& json, const char* name) {      // of a flat one of ours
+    const size_t k = json.find(std::string("\"") + name + "\""), a = k == std::string::npos ? k : json.find('"', json.find(':', k));
+    const size_t b = a == std::string::npos ? a : json.find('"', a + 1);
+    return b == std::string::npos ? std::string() : json.substr(a + 1, b - a - 1);
+}
 }  // namespace
 
 bool online() { return true; }
+// The site says where reports go, so that the place can change, or close, without a new TRR.
+bool send_report(const std::string& form, const std::string& boundary, std::string& number, std::string& why) {
+    std::string a;
+    if (!talk(L"https://linerec.github.io/trr-site/report.json", L"", "", a, why)) return false;
+    const std::string to = field(a, "send");
+    if (!talk(std::wstring(to.begin(), to.end()), L"Content-Type: multipart/form-data; boundary=" + std::wstring(boundary.begin(), boundary.end()), form, a, why)) return false;
+    number = field(a, "id");
+    if (number.empty()) why = "no number came back";
+    return !number.empty();
+}
 bool fetch_list(std::string& text, std::string& why) {
     Progress p;
     text.clear();
@@ -85,6 +124,7 @@ bool fetch_pack(const Pack& k, uint64_t at, uint64_t n, const std::wstring& to, 
 namespace trmod {
 namespace update {
 bool online() { return false; }
+bool send_report(const std::string&, const std::string&, std::string&, std::string& why) { why = "offline version"; return false; }
 bool fetch_list(std::string&, std::string& why) { why = "offline version"; return false; }
 bool fetch_pack(const Pack&, uint64_t, uint64_t, const std::wstring&, Progress&, std::string& why) { why = "offline version"; return false; }
 }  // namespace update
