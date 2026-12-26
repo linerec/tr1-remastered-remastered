@@ -105,7 +105,7 @@ void validate(const string& rel, bool output) {
     if (dir == "data") {
         if (output) {
             static const std::set<string> types = {".phd",".trg",".pdp",".tex",".map",".mot",".bik",
-                ".clb",".drv",".srf",".lnd",".grp",".set",".motions.json"};
+                ".clb",".drv",".srf",".lnd",".grp",".hgp",".rwt",".wcl",".set",".motions.json"};
             ok = stem == "gym" && types.count(ext);
         } else ok = ext == ".phd" || ext == ".tr2" || ext == ".pdp" || ext == ".trg" || ext == ".map" || ext == ".tex";
     }

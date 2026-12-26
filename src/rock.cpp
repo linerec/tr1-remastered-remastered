@@ -4249,6 +4249,21 @@ GLuint bg_take_program(const uint8_t key[32], std::string* err_out = nullptr) {
     return prog_cache_load(key);
 }
 
+// A program of ours that is wanted now: at the first start on a new PC the driver needs seconds for some of them. The window goes on
+// asking for its messages meanwhile (none is taken or sent on), or Windows calls the game hung and offers to close it.
+void linked(GLuint q, const char* what) {
+    const unsigned long long t0 = GetTickCount64();
+    MSG m;
+    for (GLint done = 0;;) {
+        PeekMessageW(&m, nullptr, 0, 0, PM_NOREMOVE | PM_QS_INPUT);
+        if (!g_parallel) break;                          // the question after it waits by itself
+        g.GetProgramiv(q, GL_COMPLETION_STATUS_ARB, &done);
+        if (done || GetTickCount64() - t0 > 180000) break;
+        Sleep(3);
+    }
+    const unsigned long long ms = GetTickCount64() - t0;
+    if (ms > 700) log("rock: %s: the driver needed %llu ms", what, ms);
+}
 GLuint compile(GLenum type, const std::string& src0, const char* what, GLuint game_prog) {
     GLuint s = g.CreateShader(type);
     const bool salt = !g_src_salt.empty() && (!g_salt_only || g_salt_only == type);
@@ -10820,6 +10835,7 @@ bool frox_build() {
                 g.AttachShader(q, cs);
                 if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(q, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
                 g.LinkProgram(q);
+                linked(q, "a pass of ours");
                 GLint ok = 0;
                 g.GetProgramiv(q, GL_LINK_STATUS, &ok);
                 g.DetachShader(q, cs);
@@ -10859,6 +10875,7 @@ bool frox_build() {
             g.AttachShader(q, fs);
             if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(q, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
             g.LinkProgram(q);
+            linked(q, what);
             GLint ok = 0;
             g.GetProgramiv(q, GL_LINK_STATUS, &ok);
             if (!ok) {
@@ -11180,6 +11197,7 @@ bool speck_build() {
         g.AttachShader(q, fs);
         if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(q, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
         g.LinkProgram(q);
+        linked(q, "a pass of ours");
         GLint ok = 0;
         g.GetProgramiv(q, GL_LINK_STATUS, &ok);
         if (!ok) {
@@ -11530,6 +11548,7 @@ bool eye_build() {
         g.AttachShader(q, fs);
         if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(q, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
         g.LinkProgram(q);
+        linked(q, "a pass of ours");
         GLint ok = 0;
         g.GetProgramiv(q, GL_LINK_STATUS, &ok);
         g.DetachShader(q, vs); g.DeleteShader(vs);
@@ -11711,6 +11730,7 @@ bool post_build() {
         g.AttachShader(q, fs);
         if (g_bin_cache_ok && g_src_salt.empty()) g.ProgramParameteri(q, GL_PROGRAM_BINARY_RETRIEVABLE_HINT_, 1);
         g.LinkProgram(q);
+        linked(q, what);
         GLint ok = 0;
         g.GetProgramiv(q, GL_LINK_STATUS, &ok);
         if (!ok) {

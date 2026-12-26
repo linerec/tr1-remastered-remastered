@@ -1,5 +1,10 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+4.2.1  (Lara's Home is built again)
+- Lara's Home and Kingsmere were not built on a new installation: the log said "unsupported asset: DATA/GYM.HGP" and the
+  mansion stayed as it was. They are built now, at the first start after this update; nothing has to be downloaded again.
+- At the very first start the game's window keeps answering while the graphics driver prepares TRR's shaders.
+
 4.2.0  (One button, no account)
 - F2, then Send: a report goes to the maker of TRR without an account. Nobody else can read it, and neither your name
   nor your network address is kept. GitHub and Nexus Mods stay as other ways, for when you would like an answer.
